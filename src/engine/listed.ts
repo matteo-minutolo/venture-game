@@ -40,7 +40,11 @@ export function executeIpo(w: World, companyId: Id): void {
   addNews(w, { kind: 'ipo', companyId, personId: null, data: { price, shares, raised } });
 }
 
-/** Moves every listed price: a random walk pulled towards the true value. */
+/**
+ * Moves every listed price: a random walk pulled towards the true value. Prices
+ * are rounded up or down at random, in proportion to the fraction of a cent, so
+ * that even a price of 1 cent can rise. Each company takes the same random draws.
+ */
 export function stepPricesDay(w: World): void {
   const pull = Math.LN2 / PRICE_HALF_LIFE_DAYS;
   const { priceDailyVol } = w.pack.params.model.mna;
@@ -48,7 +52,7 @@ export function stepPricesDay(w: World): void {
     if (!c.listed || c.price === null) continue;
     const gap = Math.log(trueValuePerShare(w, c) / c.price);
     const change = pull * gap + priceDailyVol * randNormal(w, 0, 1);
-    c.price = Math.max(1, Math.round(c.price * Math.exp(change)));
+    c.price = Math.max(1, Math.floor(c.price * Math.exp(change) + rand(w)));
   }
 }
 

@@ -162,6 +162,24 @@ describe('executeAcquisition refused', () => {
     unchanged(w, () => executeAcquisition(w, c.id, poorFund, PRICE));
   });
 
+  it('needs the cash to cover the negative balance of the target too', () => {
+    for (const kind of ['company', 'pe'] as const) {
+      const w = mkWorld(1);
+      const { c } = mkTarget(w, -5_000_00);
+      const needed = 1_000_000 * PRICE + 5_000_00;
+      const acquirerId = kind === 'pe' ? mkPe(w, needed - 1) : mkBuyer(w, needed - 1).id;
+      unchanged(w, () => executeAcquisition(w, c.id, acquirerId, PRICE));
+      give(w, acquirerId, 1);
+      w.pack.params.model.mna.cashCoverage = 1.1;
+      unchanged(w, () => executeAcquisition(w, c.id, acquirerId, PRICE));
+      w.pack.params.model.mna.cashCoverage = 1;
+      expect(executeAcquisition(w, c.id, acquirerId, PRICE)).toBe(true);
+      // The company pays off the overdraft; the fund leaves it in the company it now owns.
+      expect(balance(w, acquirerId)).toBe(kind === 'pe' ? 5_000_00 : 0);
+      expect(totalCash(w)).toBe(0);
+    }
+  });
+
   it('does nothing when the target is gone, listed, the acquirer or one of its holders', () => {
     const w = mkWorld(1);
     const { c } = mkTarget(w);
@@ -258,6 +276,20 @@ describe('stepAcquisitionsMonth', () => {
       stepAcquisitionsMonth(w);
       expect(acquisitions(w), `case ${i}`).toEqual([]);
     });
+  });
+
+  it('counts the negative balance of the target in the cash an acquirer needs', () => {
+    const offersWith = (cash: Cents) => {
+      const { w, c } = certain();
+      w.pack.params.acquisitionPremium = [0.2, 0.2];
+      transfer(w, c.id, WORLD, balance(w, c.id) + 700_000_00, 'costs');
+      const price = Math.round(trueValuePerShare(w, c) * 1.2);
+      mkPe(w, 1_000_000 * price + cash);
+      stepAcquisitionsMonth(w);
+      return acquisitions(w).length;
+    };
+    expect(offersWith(700_000_00 - 1)).toBe(0);
+    expect(offersWith(700_000_00)).toBe(1);
   });
 
   it('accepts a pe fund whose profile matches, unless it already owns everything', () => {

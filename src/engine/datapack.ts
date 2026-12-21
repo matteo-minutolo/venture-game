@@ -159,7 +159,7 @@ export interface ModelParams {
     offerProbabilityM: Record<Exclude<Stage, 'idea'>, number>;
     /** The chance is multiplied by this while the company seeks a sale. */
     seekingSaleMultiplier: number;
-    /** Cash an acquirer needs in order to make an offer, as a multiple of what it would pay. */
+    /** Cash an acquirer needs, as a multiple of the price plus the target's negative balance. */
     cashCoverage: number;
     /** Quarterly chance that a company meeting every requirement proposes to be listed. */
     ipoQuarterlyProbability: number;

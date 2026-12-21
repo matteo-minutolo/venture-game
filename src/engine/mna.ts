@@ -21,6 +21,13 @@ function sharesToBuy(target: Company, acquirerId: Id): number {
   return target.sharesOutstanding - (target.shares[acquirerId] ?? 0);
 }
 
+/** Whether the acquirer has the cash for the shares it lacks and for the target's overdraft. */
+function canAfford(w: World, target: Company, acquirerId: Id, pricePerShare: Cents): boolean {
+  const overdraft = Math.max(0, -balance(w, target.id));
+  const cost = sharesToBuy(target, acquirerId) * pricePerShare + overdraft;
+  return balance(w, acquirerId) >= w.pack.params.model.mna.cashCoverage * cost;
+}
+
 /** False for the company itself and for one it has shares in. */
 function canBeAcquiredBy(w: World, target: Company, acquirerId: Id): boolean {
   const heldInAcquirer = w.companies[acquirerId]?.shares[target.id] ?? 0;
@@ -40,11 +47,8 @@ function offerProbability(w: World, c: Company): number {
 
 /** Who could buy the target at this price, by ascending id. */
 function eligibleAcquirers(w: World, target: Company, pricePerShare: Cents): Id[] {
-  const { cashCoverage } = w.pack.params.model.mna;
-  const affordable = (id: Id) => {
-    const shares = sharesToBuy(target, id);
-    return shares > 0 && balance(w, id) >= cashCoverage * shares * pricePerShare;
-  };
+  const affordable = (id: Id) =>
+    sharesToBuy(target, id) > 0 && canAfford(w, target, id, pricePerShare);
   const leastValue = ACQUIRER_VALUE_RATIO * trueValuation(w, target);
 
   const companies = Object.values(w.companies).filter(
@@ -146,7 +150,7 @@ export function executeAcquisition(
   if (target === undefined || target.listed) return false;
   if (acquirer === undefined && w.funds[acquirerId] === undefined) return false;
   if (!canBeAcquiredBy(w, target, acquirerId)) return false;
-  if (balance(w, acquirerId) < sharesToBuy(target, acquirerId) * pricePerShare) return false;
+  if (!canAfford(w, target, acquirerId, pricePerShare)) return false;
 
   for (const { holderId, shares } of holdersOf(w, targetId)) {
     if (holderId === acquirerId) continue;

@@ -167,6 +167,18 @@ describe('stepPricesDay', () => {
     }
   });
 
+  it('lets a price of one cent recover with the company', () => {
+    for (const seed of [1, 2, 3]) {
+      const w = mkWorld(seed);
+      const c = mkCompany(w, { stage: 'mature', listed: true, price: 1 });
+      issueShares(w, c.id, mkPerson(w).id, 1_000_000);
+      give(w, c.id, 5_000 * 1_000_000);
+      expect(trueValuePerShare(w, c)).toBe(5_000);
+      for (let i = 0; i < 720; i++) stepPricesDay(w);
+      expect(c.price).toBeGreaterThan(1_000);
+    }
+  });
+
   it('leaves private companies alone and does not depend on insertion order', () => {
     const run = (ids: Id[]) => {
       const w = mkWorld(1);

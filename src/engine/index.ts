@@ -13,6 +13,7 @@ export * from './captable';
 export * from './macro';
 export * from './financials';
 export * from './valuation';
+export * from './knowledge';
 export * from './people';
 export * from './governance';
 export * from './investors';

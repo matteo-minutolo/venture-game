@@ -111,6 +111,39 @@ describe('cancelAllShares', () => {
   });
 });
 
+describe('heldSince', () => {
+  it('records the day a holding starts, not later additions', () => {
+    const { w, id } = setup();
+    const first = w.day;
+    w.day += 10;
+    issueShares(w, id, A, 1);
+    issueShares(w, id, C, 1);
+    transferShares(w, id, B, A, 1);
+    expect(w.heldSince).toEqual({
+      [`${A}:${id}`]: first, [`${B}:${id}`]: first, [`${C}:${id}`]: first + 10,
+    });
+  });
+
+  it('forgets a holding sold out, and starts again when bought back', () => {
+    const { w, id } = setup();
+    w.day += 10;
+    transferShares(w, id, B, C, 400_000);
+    expect(`${B}:${id}` in w.heldSince).toBe(false);
+    expect(w.heldSince[`${C}:${id}`]).toBe(w.day);
+    w.day += 10;
+    transferShares(w, id, C, B, 1);
+    expect(w.heldSince[`${B}:${id}`]).toBe(w.day);
+  });
+
+  it('forgets every holding in a company whose shares are cancelled', () => {
+    const { w, id } = setup();
+    const other = mkCompany(w).id;
+    issueShares(w, other, A, 10);
+    cancelAllShares(w, id);
+    expect(w.heldSince).toEqual({ [`${A}:${other}`]: w.day });
+  });
+});
+
 describe('holdersOf', () => {
   it('sorts by shares descending, then holder id ascending', () => {
     const w = mkWorld(1);

@@ -179,6 +179,18 @@ export interface News {
   concernsPlayer: boolean;
 }
 
+/** What an observer knows of a figure (see knowledge.ts); `low` equals `high` when exact. */
+export interface Estimate {
+  low: Cents;
+  high: Cents;
+  exact: boolean;
+}
+
+export type Field = 'revenueY' | 'profitY' | 'cash' | 'valuation';
+
+/** How close the observer is to a company. */
+export type Access = 'holder' | 'listed' | 'outsider';
+
 /** State of the sfc32 generator: four unsigned 32-bit integers. */
 export interface Rng {
   a: number;
@@ -222,6 +234,8 @@ export interface World {
   rounds: Record<Id, Round>;
   /** Oldest first. */
   news: News[];
+  /** "holderId:companyId" -> day the holding last started (kept by captable.ts). */
+  heldSince: Record<string, Day>;
   /** "holderId:companyId" -> listed shares bought and sold today (kept by listed.ts). */
   tradedToday: Record<string, number>;
   macro: Macro;

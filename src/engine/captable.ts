@@ -1,6 +1,7 @@
 /**
- * The share ledger of companies. `company.shares` (company -> holders) and
- * `world.holdings` (holder -> companies) are only ever changed here, together.
+ * The share ledger of companies. `company.shares` (company -> holders),
+ * `world.holdings` (holder -> companies) and `world.heldSince` (when each holding
+ * started) are only ever changed here, together.
  * Holders with no shares and holders with no companies have no entry at all.
  */
 import type { Id, World } from './types';
@@ -16,12 +17,14 @@ function addToIndex(w: World, holderId: Id, companyId: Id): void {
   ids.push(companyId);
   ids.sort((a, b) => a - b);
   w.holdings[holderId] = ids;
+  w.heldSince[`${holderId}:${companyId}`] = w.day;
 }
 
 function removeFromIndex(w: World, holderId: Id, companyId: Id): void {
   const ids = (w.holdings[holderId] ?? []).filter((id) => id !== companyId);
   if (ids.length > 0) w.holdings[holderId] = ids;
   else delete w.holdings[holderId];
+  delete w.heldSince[`${holderId}:${companyId}`];
 }
 
 export function issueShares(w: World, companyId: Id, holderId: Id, n: number): void {

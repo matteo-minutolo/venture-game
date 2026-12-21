@@ -1,25 +1,20 @@
 /** Investors run by the game: how they value companies, what they commit, where their money comes from. */
-import { ymd } from './calendar';
+import { estimate } from './knowledge';
 import { balance, transfer } from './ledger';
 import { hash01 } from './rng';
 import { WORLD } from './types';
 import type { Cents, Id, InvestorProfile, Round, World } from './types';
 import { companyOf, mulDiv } from './util';
-import { trueValuation } from './valuation';
 
-/** An estimate is the true value times 1 ± this at most. */
-const ESTIMATE_ERROR = 0.25;
 /** How far above the price an investor's own estimate must be, as a fraction. */
 const VALUE_MARGIN = 0.05;
 /** Keeps the hash behind the ticket size apart from the one behind the day. */
 const TICKET_SALT = 1;
 
-/** What the holder believes the company is worth: a noisy guess, renewed every quarter. */
+/** What the holder believes the company is worth: the middle of what they can tell. */
 export function aiEstimateValue(w: World, holderId: Id, companyId: Id): Cents {
-  const { y, m } = ymd(w.day);
-  const quarterIndex = y * 4 + Math.floor((m - 1) / 3);
-  const noise = 2 * hash01(w.seed, holderId, companyId, quarterIndex) - 1;
-  return Math.round(trueValuation(w, companyOf(w, companyId)) * (1 + ESTIMATE_ERROR * noise));
+  const { low, high } = estimate(w, holderId, companyOf(w, companyId), 'valuation');
+  return Math.round((low + high) / 2);
 }
 
 /** The only day on which the investor looks at the round: 1 to `roundOpenDays` days after opening. */

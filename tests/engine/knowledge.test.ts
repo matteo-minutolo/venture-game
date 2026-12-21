@@ -1,0 +1,281 @@
+import { describe, expect, it } from 'vitest';
+import { dayFromIso } from '../../src/engine/calendar';
+import { issueShares } from '../../src/engine/captable';
+import { balance, transfer } from '../../src/engine/ledger';
+import { accessOf, estimate, stars } from '../../src/engine/knowledge';
+import { WORLD } from '../../src/engine/types';
+import type { Company, Field, Id, MonthPoint, World } from '../../src/engine/types';
+import { annualProfit, annualRevenue, trueValuation } from '../../src/engine/valuation';
+import { mkCompany, mkPerson, mkWorld } from './helpers';
+
+const FIELDS: Field[] = ['revenueY', 'profitY', 'cash', 'valuation'];
+
+/** Month points from the first of `year`-01, each different from the others. */
+function points(year: number, n: number): MonthPoint[] {
+  return Array.from({ length: n }, (_, i) => {
+    const month = `${year + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}-01`;
+    return {
+      day: dayFromIso(month),
+      revenue: 100_000_00 + i * 1_000_00,
+      profit: 10_000_00 + i * 100_00,
+      cash: 500_000_00 + i * 10_000_00,
+      valuation: 0,
+    };
+  });
+}
+
+/** 15 May 2027: a company with history up to May, one holder and one outsider. */
+function setup(overrides: Partial<Company> = {}, seed = 1) {
+  const w = mkWorld(seed);
+  w.day = dayFromIso('2027-05-15');
+  const ceo = mkPerson(w, { skill: 0.75 }).id;
+  const c = mkCompany(w, {
+    stage: 'growth', quality: 0.6, ceoId: ceo, history: points(2025, 29), ...overrides,
+  });
+  transfer(w, WORLD, c.id, 777_000_00, 'seed');
+  const holder = mkPerson(w).id;
+  const outsider = mkPerson(w).id;
+  issueShares(w, c.id, holder, 1_000_000);
+  return { w, c, holder, outsider };
+}
+
+const truths = (w: World, c: Company): Record<Field, number> => ({
+  revenueY: annualRevenue(c),
+  profitY: annualProfit(c),
+  cash: balance(w, c.id),
+  valuation: trueValuation(w, c),
+});
+
+const exact = (value: number) => ({ low: value, high: value, exact: true });
+
+describe('accessOf', () => {
+  it('puts holding before listing', () => {
+    const { w, c, holder, outsider } = setup();
+    expect([accessOf(w, holder, c), accessOf(w, outsider, c)]).toEqual(['holder', 'outsider']);
+    c.listed = true;
+    c.price = 5_00;
+    expect([accessOf(w, holder, c), accessOf(w, outsider, c)]).toEqual(['holder', 'listed']);
+  });
+});
+
+describe('estimate', () => {
+  it('never consumes world rng and is stable within a quarter', () => {
+    const { w, c, outsider } = setup();
+    const before = JSON.stringify(w.rng);
+    const a = estimate(w, outsider, c, 'revenueY');
+    w.day = dayFromIso('2027-06-30');
+    expect(estimate(w, outsider, c, 'revenueY')).toEqual(a);
+    expect(JSON.stringify(w.rng)).toBe(before);
+    w.day += 1;
+    expect(estimate(w, outsider, c, 'revenueY')).not.toEqual(a);
+  });
+
+  it('gives outsiders a range of the set width that contains the truth', () => {
+    const { w, c } = setup();
+    const e = w.pack.params.knowledge.outsiderFinancialError;
+    const truth = truths(w, c);
+    for (const field of FIELDS) {
+      const centres: number[] = [];
+      for (let observer = 1000; observer < 1300; observer++) {
+        const got = estimate(w, observer, c, field);
+        expect(got.exact).toBe(false);
+        expect(Number.isSafeInteger(got.low) && Number.isSafeInteger(got.high)).toBe(true);
+        expect(got.low).toBeLessThanOrEqual(truth[field]);
+        expect(got.high).toBeGreaterThanOrEqual(truth[field]);
+        expect((got.high - got.low) / truth[field]).toBeCloseTo(2 * e, 6);
+        centres.push((got.low + got.high) / 2 / truth[field]);
+      }
+      expect(Math.min(...centres)).toBeGreaterThanOrEqual(1 - 0.8 * e - 1e-6);
+      expect(Math.min(...centres)).toBeLessThan(1 - 0.7 * e);
+      expect(Math.max(...centres)).toBeLessThanOrEqual(1 + 0.8 * e + 1e-6);
+      expect(Math.max(...centres)).toBeGreaterThan(1 + 0.7 * e);
+    }
+  });
+
+  it('contains a negative truth', () => {
+    const losing = points(2025, 29).map((p) => ({ ...p, profit: -p.profit }));
+    const { w, c, outsider } = setup({ history: losing });
+    transfer(w, c.id, WORLD, 2_000_000_00, 'costs');
+    for (const field of ['profitY', 'cash'] as const) {
+      const got = estimate(w, outsider, c, field);
+      expect(got.low).toBeLessThan(truths(w, c)[field]);
+      expect(got.high).toBeGreaterThan(truths(w, c)[field]);
+      expect(got.high).toBeLessThan(0);
+    }
+  });
+
+  it('gives outsiders nothing but zero, not exact, when the truth is zero', () => {
+    const { w, c, outsider } = setup({ history: [] });
+    transfer(w, c.id, WORLD, balance(w, c.id), 'costs');
+    for (const field of ['revenueY', 'profitY', 'cash'] as const) {
+      expect(estimate(w, outsider, c, field)).toEqual({ low: 0, high: 0, exact: false });
+    }
+  });
+
+  it('never goes below zero for revenue and valuation', () => {
+    const { w, c, outsider } = setup();
+    w.pack.params.knowledge.outsiderFinancialError = 1;
+    for (let observer = outsider; observer < outsider + 100; observer++) {
+      expect(estimate(w, observer, c, 'revenueY').low).toBeGreaterThanOrEqual(0);
+      expect(estimate(w, observer, c, 'valuation').low).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('gives two observers different ranges', () => {
+    const { w, c, outsider } = setup();
+    for (const field of FIELDS) {
+      expect(estimate(w, outsider, c, field)).not.toEqual(estimate(w, outsider + 500, c, field));
+    }
+  });
+
+  it('shows holders the current financials exactly', () => {
+    const { w, c, holder } = setup();
+    for (const field of ['revenueY', 'profitY', 'cash'] as const) {
+      expect(estimate(w, holder, c, field)).toEqual(exact(truths(w, c)[field]));
+    }
+  });
+
+  it('shows holders of a private company the valuation within 10%', () => {
+    const { w, c } = setup();
+    const truth = trueValuation(w, c);
+    const centres: number[] = [];
+    for (let observer = 1000; observer < 1300; observer++) {
+      issueShares(w, c.id, observer, 1);
+      const value = trueValuation(w, c);
+      const got = estimate(w, observer, c, 'valuation');
+      expect(got.exact).toBe(false);
+      expect(got.low).toBeLessThanOrEqual(value);
+      expect(got.high).toBeGreaterThanOrEqual(value);
+      expect((got.high - got.low) / value).toBeCloseTo(0.2, 6);
+      centres.push((got.low + got.high) / 2 / truth);
+    }
+    expect(Math.min(...centres)).toBeLessThan(0.92);
+    expect(Math.max(...centres)).toBeGreaterThan(1.08);
+    expect(Math.min(...centres)).toBeGreaterThanOrEqual(0.9 - 1e-6);
+    expect(Math.max(...centres)).toBeLessThanOrEqual(1.1 + 1e-6);
+  });
+
+  it('shows everyone a listed company exactly, the market value at today\'s price', () => {
+    const { w, c, holder, outsider } = setup({ listed: true, price: 7_00 });
+    for (const observer of [holder, outsider]) {
+      for (const field of FIELDS) expect(estimate(w, observer, c, field).exact).toBe(true);
+      expect(estimate(w, observer, c, 'valuation')).toEqual(exact(7_00 * c.sharesOutstanding));
+    }
+  });
+
+  it('shows non-holders of a listed company the figures of the last quarter start', () => {
+    const { w, c, outsider } = setup({ listed: true, price: 7_00 });
+    const published = c.history.slice(16, 28); // May 2026 .. April 2027
+    const sum = (key: 'revenue' | 'profit') => published.reduce((total, p) => total + p[key], 0);
+    expect(estimate(w, outsider, c, 'revenueY')).toEqual(exact(sum('revenue')));
+    expect(estimate(w, outsider, c, 'profitY')).toEqual(exact(sum('profit')));
+    expect(estimate(w, outsider, c, 'cash')).toEqual(exact(published.at(-1)!.cash));
+  });
+
+  it('annualises a short published history', () => {
+    const { w, c, outsider } = setup({ listed: true, price: 7_00, history: points(2027, 5) });
+    const sum = c.history.slice(0, 4).reduce((total, p) => total + p.revenue, 0);
+    expect(estimate(w, outsider, c, 'revenueY')).toEqual(exact(sum * 3));
+  });
+
+  it('falls back to the current truth when nothing was published yet', () => {
+    const { w, c, outsider } = setup({
+      listed: true, price: 7_00, history: points(2027, 5).slice(4),
+    });
+    for (const field of ['revenueY', 'profitY', 'cash'] as const) {
+      expect(estimate(w, outsider, c, field)).toEqual(exact(truths(w, c)[field]));
+    }
+  });
+});
+
+describe('stars', () => {
+  /** The ranges seen by 300 observers, shareholders or not. */
+  function seen(holding: boolean, what: 'quality' | 'ceo', overrides: Partial<Company> = {}) {
+    const { w, c } = setup(overrides);
+    return Array.from({ length: 300 }, (_, i) => {
+      if (holding) issueShares(w, c.id, 1000 + i, 1);
+      return stars(w, 1000 + i, c, what);
+    });
+  }
+
+  function assertSound(ranges: { low: number; high: number }[], truth: number): void {
+    for (const { low, high } of ranges) {
+      expect([low * 2, high * 2].every(Number.isInteger)).toBe(true);
+      expect(low).toBeGreaterThanOrEqual(1);
+      expect(high).toBeLessThanOrEqual(5);
+      expect(high - low).toBeGreaterThanOrEqual(1);
+      expect(low).toBeLessThanOrEqual(truth);
+      expect(high).toBeGreaterThanOrEqual(truth);
+    }
+  }
+
+  const widest = (ranges: { low: number; high: number }[]) =>
+    Math.max(...ranges.map((r) => r.high - r.low));
+
+  it('are a range around the truth, narrower for holders', () => {
+    const holders = seen(true, 'quality');
+    const others = seen(false, 'quality');
+    assertSound(holders, 1 + 4 * 0.6);
+    assertSound(others, 1 + 4 * 0.6);
+    expect(widest(holders)).toBeLessThanOrEqual(1.5);
+    expect(widest(others)).toBe(3);
+    expect(new Set(others.map((r) => r.low)).size).toBeGreaterThan(2);
+  });
+
+  it('rate the CEO, taken as average when missing', () => {
+    assertSound(seen(false, 'ceo'), 1 + 4 * 0.75);
+    assertSound(seen(true, 'ceo', { ceoId: 9999 }), 3);
+  });
+
+  it('keep a width of one at the ends of the scale', () => {
+    for (const quality of [0, 0.02, 0.98, 1]) {
+      assertSound(seen(true, 'quality', { quality }), 1 + 4 * quality);
+      assertSound(seen(false, 'quality', { quality }), 1 + 4 * quality);
+    }
+  });
+
+  it('narrow by half a star after three years as holder, never below half', () => {
+    // An average company, so that neither width reaches the ends of the scale.
+    const { w, c, holder } = setup({ quality: 0.5 });
+    w.pack.params.knowledge.holderStarsHalfWidth = 1;
+    w.heldSince[`${holder}:${c.id}`] = dayFromIso('2027-05-15');
+    const width = () => {
+      const { low, high } = stars(w, holder, c, 'quality');
+      return high - low;
+    };
+    w.day = dayFromIso('2030-05-14');
+    expect(width()).toBe(2);
+    w.day += 1;
+    expect(width()).toBe(1);
+    w.pack.params.knowledge.holderStarsHalfWidth = 0.5;
+    expect(width()).toBe(1);
+  });
+
+  it('are stable within a year and never consume the rng', () => {
+    const { w, c, outsider } = setup();
+    const before = JSON.stringify(w.rng);
+    const observers: Id[] = Array.from({ length: 20 }, (_, i) => outsider + i);
+    const all = () => observers.map((id) => stars(w, id, c, 'quality'));
+    const first = all();
+    w.day = dayFromIso('2027-12-31');
+    expect(all()).toEqual(first);
+    w.day += 1;
+    expect(all()).not.toEqual(first);
+    expect(JSON.stringify(w.rng)).toBe(before);
+  });
+});
+
+describe('looking', () => {
+  it('never changes the world', () => {
+    for (const listed of [false, true]) {
+      const { w, c, holder, outsider } = setup({ listed, price: listed ? 3_00 : null });
+      const before = JSON.stringify(w);
+      for (const observer of [holder, outsider]) {
+        accessOf(w, observer, c);
+        for (const field of FIELDS) estimate(w, observer, c, field);
+        for (const what of ['quality', 'ceo'] as const) stars(w, observer, c, what);
+      }
+      expect(JSON.stringify(w)).toBe(before);
+    }
+  });
+});

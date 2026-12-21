@@ -1,0 +1,342 @@
+/**
+ * Creates the world of a new game: people, investors and companies with a past,
+ * placed some months before the start date and then left to live until it.
+ */
+import { addMonths, dayFromIso, monthsBetween, ymd } from './calendar';
+import { issueShares } from './captable';
+import { sectorById } from './datapack';
+import type { DataPack, WorldgenInvestors } from './datapack';
+import { monthlyCosts, wantedStaff } from './financials';
+import { balance, newId, transfer } from './ledger';
+import { foundCompany, MAX_FOUNDERS } from './lifecycle';
+import { createPerson, randomBirthDay } from './people';
+import { chance, pick, rand, randInt, randNormal, seedRng } from './rng';
+import { advanceDays } from './tick';
+import { PUBLIC, WORLD } from './types';
+import type {
+  Cents, Company, Day, Fund, Id, InvestorProfile, MonthPoint, Person, Stage, World,
+} from './types';
+import { annualRevenue, trueValuation, trueValuePerShare } from './valuation';
+
+const WORLD_VERSION = 1;
+const DEFAULT_START = '2027-01-01';
+/** The youngest age at which a person can have invested. */
+const INVESTOR_MIN_AGE_DAYS = 22 * 366;
+const STAGES = ['idea', 'seed', 'early', 'growth', 'mature', 'decline'] as const;
+const INVESTOR_KINDS = ['angel', 'vc', 'pe', 'familyHolding'] as const;
+
+export interface NewGameOptions {
+  seed: number;
+  /** `YYYY-MM-DD`; 1 January 2027 if missing. */
+  startIso?: string;
+  /** Size of the world relative to the one in the data pack; 1 if missing. */
+  scale?: number;
+}
+
+function emptyWorld(pack: DataPack, seed: number, day: Day, startDay: Day): World {
+  return {
+    version: WORLD_VERSION,
+    seed,
+    pack,
+    day,
+    startDay,
+    rng: seedRng(seed),
+    nextId: 10,
+    cash: {},
+    persons: {},
+    families: {},
+    roles: [],
+    companies: {},
+    companyIds: [],
+    tombstones: {},
+    holdings: {},
+    playerId: null,
+    motions: {},
+    motionIds: [],
+    funds: {},
+    investorProfiles: {},
+    rounds: {},
+    roundIds: [],
+    news: [],
+    playerNewsCount: 0,
+    heldSince: {},
+    tradedToday: {},
+    macro: { sentiment: 0, growth: 0, rate: pack.params.model.macro.rateMean },
+  };
+}
+
+/** An integer between the two, every order of magnitude equally likely; `skew` above 1 favours the low end. */
+function randMagnitude(w: World, [min, max]: readonly [number, number], skew = 1): number {
+  if (min <= 0) return randInt(w, min, max);
+  return Math.min(max, Math.round(min * (max / min) ** (rand(w) ** skew)));
+}
+
+function between(w: World, [min, max]: readonly [number, number]): number {
+  return min + rand(w) * (max - min);
+}
+
+/** One of the options at random, in proportion to its weight. */
+function pickWeighted<T>(w: World, options: readonly T[], weight: (option: T) => number): T {
+  let left = rand(w) * options.reduce((sum, option) => sum + weight(option), 0);
+  for (const option of options) {
+    left -= weight(option);
+    if (left < 0) return option;
+  }
+  return options.filter((option) => weight(option) > 0).at(-1)!; // only reached through rounding
+}
+
+/** Some of the elements, all different, in their original order. */
+function pickSome<T>(w: World, xs: readonly T[], n: number): T[] {
+  const left = xs.map((_, i) => i);
+  const chosen = Array.from({ length: Math.min(n, xs.length) }, () =>
+    left.splice(randInt(w, 0, left.length - 1), 1)[0]!);
+  return chosen.sort((a, b) => a - b).map((i) => xs[i]!);
+}
+
+function give(w: World, id: Id, amount: Cents): void {
+  transfer(w, WORLD, id, amount, 'seed');
+}
+
+/** A new person with some savings. */
+function settledPerson(w: World, opts: Parameters<typeof createPerson>[1] = {}): Person {
+  const person = createPerson(w, opts);
+  give(w, person.id, randMagnitude(w, w.pack.params.model.worldgen.personCash));
+  return person;
+}
+
+/** Two or more consecutive stages of those the kind follows, where it has as many. */
+function preferredStages(w: World, stages: Stage[]): Stage[] {
+  const length = randInt(w, Math.min(2, stages.length), stages.length);
+  const from = randInt(w, 0, stages.length - length);
+  return stages.slice(from, from + length);
+}
+
+function createFund(w: World, kind: Fund['kind']): Fund {
+  const { names, country, currency } = w.pack;
+  const family = kind === 'familyHolding' ? pick(w, Object.values(w.families)) : null;
+  const fund: Fund = {
+    id: newId(w),
+    name: `${family?.name ?? pick(w, names.companyPrefix)} ${pick(w, names.fund[kind])}`,
+    kind,
+    familyId: family?.id ?? null,
+    country,
+    currency,
+  };
+  w.funds[fund.id] = fund;
+  return fund;
+}
+
+function createInvestor(w: World, kind: InvestorProfile['kind'], p: WorldgenInvestors): void {
+  const holderId = kind === 'angel' ? createPerson(w).id : createFund(w, kind).id;
+  const sectors = w.pack.sectors.map((s) => s.id);
+  const ticketMin = randMagnitude(w, p.ticketMin);
+  give(w, holderId, randMagnitude(w, p.cash));
+  w.investorProfiles[holderId] = {
+    holderId,
+    kind,
+    stages: preferredStages(w, p.stages),
+    sectors: chance(w, p.anySectorProbability) ? null : pickSome(w, sectors, randInt(w, ...p.sectors)),
+    ticketMin,
+    ticketMax: Math.max(ticketMin, randMagnitude(w, p.ticketMax)),
+  };
+}
+
+/** Investors of every kind in proportion to their weights, at least one of each. */
+function createInvestors(w: World, total: number): void {
+  const { investors } = w.pack.params.model.worldgen;
+  const weights = INVESTOR_KINDS.reduce((sum, kind) => sum + investors[kind].weight, 0);
+  // Angels come first: family holdings need a family.
+  for (const kind of INVESTOR_KINDS) {
+    const wanted = Math.max(1, Math.round((total * investors[kind].weight) / weights));
+    for (let i = 0; i < wanted; i++) createInvestor(w, kind, investors[kind]);
+  }
+}
+
+interface Plan {
+  stage: Stage;
+  sectorId: string;
+  foundedDay: Day;
+}
+
+/** The companies to create, oldest first. */
+function planCompanies(w: World, total: number): Plan[] {
+  const { stageMix, ageMonths } = w.pack.params.model.worldgen;
+  const plans = Array.from({ length: total }, (): Plan => {
+    const stage = pickWeighted(w, STAGES, (s) => stageMix[s]);
+    const sector = pickWeighted(w, w.pack.sectors, (s) => s.foundingRate);
+    const months = randInt(w, ...ageMonths[stage]);
+    const latest = addMonths(w.day, -months);
+    // Within a month of the date, so that the completed months are exactly `months`.
+    const earliest = addMonths(w.day, -months - 1) + 1;
+    return { stage, sectorId: sector.id, foundedDay: randInt(w, earliest, latest) };
+  });
+  return plans.sort((a, b) => a.foundedDay - b.foundedDay);
+}
+
+/** Investors who could have joined a round of the company at that stage, on that day. */
+function possibleBackers(w: World, c: Company, stage: Stage, day: Day): Id[] {
+  return Object.values(w.investorProfiles)
+    .filter(({ holderId, stages, sectors }) => {
+      const born = w.persons[holderId]?.birthDay;
+      return (
+        stages.includes(stage) &&
+        (sectors === null || sectors.includes(c.sectorId)) &&
+        (born === undefined || day - born >= INVESTOR_MIN_AGE_DAYS)
+      );
+    })
+    .map(({ holderId }) => holderId);
+}
+
+/** Shares to issue so that they make up `part` of the company afterwards. */
+function sharesForPart(c: Company, part: number): number {
+  return Math.max(1, Math.round((part * c.sharesOutstanding) / (1 - part)));
+}
+
+/** Issues the shares sold in past funding rounds; the money has long been spent. */
+function addPastRounds(w: World, c: Company): void {
+  const { pastRounds, roundDilution, roundInvestors } = w.pack.params.model.worldgen;
+  const today = w.day;
+  const days = Array.from({ length: randInt(w, ...pastRounds[c.stage]) }, () =>
+    randInt(w, c.foundedDay, today)).sort((a, b) => a - b);
+  days.forEach((day, i) => {
+    const reached = c.stage === 'decline' ? 'mature' : c.stage;
+    const stage = STAGES[Math.min(i, STAGES.indexOf(reached))]!;
+    const backers = pickSome(w, possibleBackers(w, c, stage, day), randInt(w, ...roundInvestors));
+    if (backers.length === 0) return;
+    const shares = sharesForPart(c, between(w, roundDilution));
+    const each = Math.max(1, Math.floor(shares / backers.length));
+    w.day = day; // the day their holdings start
+    for (const backer of backers) issueShares(w, c.id, backer, each);
+    c.roundsClosed += 1;
+  });
+  w.day = today;
+}
+
+/** First days of the last months the company has lived through, oldest first. */
+function accountedMonths(w: World, c: Company): Day[] {
+  const days: Day[] = [];
+  let day = w.day - ymd(w.day).d + 1;
+  while (day > c.foundedDay && days.length < w.pack.params.model.worldgen.historyMonths) {
+    days.push(day);
+    day = addMonths(day, -1);
+  }
+  return days.reverse();
+}
+
+/** Monthly revenue that grew as the stage usually does, up to the given yearly amount. */
+function pastRevenue(w: World, c: Company, days: Day[], revenueY: Cents): Cents[] {
+  const { baseGrowth, noiseSd, monthlyGrowthBand, stageGates } = w.pack.params.model;
+  const growth = baseGrowth[c.stage] + sectorById(w.pack, c.sectorId).growth / 12;
+  const [min, max] = monthlyGrowthBand;
+  // Backwards from 1 in the last month; a new company sells nothing at first.
+  let level = 1;
+  const levels = [...days].reverse().map((day) => {
+    const selling = monthsBetween(c.foundedDay, day) >= stageGates.seed.minAgeMonths;
+    const now = selling ? level : 0;
+    level /= 1 + Math.min(max, Math.max(min, growth + randNormal(w, 0, noiseSd[c.stage])));
+    return now;
+  });
+  const lastYear = levels.slice(0, 12);
+  const mean = lastYear.reduce((sum, x) => sum + x, 0) / lastYear.length;
+  const scale = mean > 0 ? revenueY / 12 / mean : 0;
+  return levels.reverse().map((x) => Math.round(x * scale));
+}
+
+/** Gives the company the size, cash and accounts of its stage. */
+function addPast(w: World, c: Company): void {
+  const { revenueY, cashMonths } = w.pack.params.model.worldgen;
+  const sector = sectorById(w.pack, c.sectorId);
+  const days = accountedMonths(w, c);
+  const largest = Math.floor(sector.marketSize / 4);
+  const yearly = Math.min(largest, randMagnitude(w, revenueY[c.stage], 2));
+  const revenues = pastRevenue(w, c, days, yearly);
+  const points = days.map((day, i): MonthPoint => {
+    c.revenueM = revenues[i]!;
+    c.employees = wantedStaff(w, c, sector);
+    c.costsM = monthlyCosts(w, c, sector);
+    return { day, revenue: c.revenueM, profit: c.revenueM - c.costsM, cash: 0, valuation: 0 };
+  });
+
+  const wanted = Math.round(between(w, cashMonths[c.stage]) * c.costsM);
+  give(w, c.id, Math.max(0, wanted - balance(w, c.id)));
+  let cash = balance(w, c.id);
+  for (const point of [...points].reverse()) {
+    point.cash = cash;
+    // Where the profits do not explain the cash, dividends or investors do.
+    cash = Math.max(0, cash - point.profit);
+  }
+  for (const point of points) {
+    c.history.push(point);
+    point.valuation = trueValuation(w, c, point.cash);
+  }
+  if (sector.marketSize > 0) c.marketShare = Math.min(1, annualRevenue(c) / sector.marketSize);
+  if (c.stage === 'decline') c.badYears = 2;
+}
+
+/** Puts some of the large companies on the stock market, as if listed some time ago. */
+function maybeList(w: World, c: Company): void {
+  const { ipoMinRevenueY, ipoFloat, model } = w.pack.params;
+  if (c.stage !== 'mature' || annualRevenue(c) < ipoMinRevenueY) return;
+  if (!chance(w, model.worldgen.listedProbability)) return;
+  const today = w.day;
+  w.day = randInt(w, Math.floor((c.foundedDay + today) / 2), today);
+  issueShares(w, c.id, PUBLIC, sharesForPart(c, between(w, ipoFloat)));
+  w.day = today;
+  c.listed = true;
+  c.price = trueValuePerShare(w, c);
+}
+
+/** Creates the companies in order of foundation, together with their founders. */
+function createCompanies(w: World, total: number): void {
+  const { founding, worldgen } = w.pack.params.model;
+  const today = w.day;
+  /** Founders not running a company, who may found others. */
+  const available: Id[] = [];
+  const cofounder = (): Id => {
+    if (available.length > 0 && chance(w, founding.existingFounderProbability)) {
+      return available.splice(randInt(w, 0, available.length - 1), 1)[0]!;
+    }
+    return settledPerson(w, { birthDay: randomBirthDay(w, worldgen.founderAge) }).id;
+  };
+
+  for (const { stage, sectorId, foundedDay } of planCompanies(w, total)) {
+    w.day = foundedDay;
+    const founders = Array.from({ length: randInt(w, 1, MAX_FOUNDERS) }, cofounder);
+    const c = foundCompany(w, sectorId, founders);
+    available.push(...founders.slice(1));
+    w.day = today;
+    c.stage = stage;
+    addPastRounds(w, c);
+    addPast(w, c);
+    maybeList(w, c);
+  }
+}
+
+/** Adds people who founded nothing until there are `total`, most of them relatives of others. */
+function fillPopulation(w: World, total: number): void {
+  const { relativeProbability } = w.pack.params.model.worldgen;
+  const families = Object.keys(w.families).map(Number);
+  for (let n = Object.keys(w.persons).length; n < total; n++) {
+    if (chance(w, relativeProbability)) settledPerson(w, { familyId: pick(w, families) });
+    else families.push(settledPerson(w).familyId);
+  }
+}
+
+/** A new world on its start date, after `warmupMonths` of life. */
+export function createWorld(pack: DataPack, o: NewGameOptions): World {
+  const scale = o.scale ?? 1;
+  if (!Number.isFinite(scale) || scale <= 0) throw new RangeError(`invalid scale ${scale}`);
+  const { initialCompanies, initialPersons, initialInvestors, warmupMonths } = pack.params;
+  const sized = (n: number) => Math.max(1, Math.round(n * scale));
+
+  const startDay = dayFromIso(o.startIso ?? DEFAULT_START);
+  const w = emptyWorld(pack, o.seed, addMonths(startDay, -warmupMonths), startDay);
+  createInvestors(w, sized(initialInvestors));
+  createCompanies(w, sized(initialCompanies));
+  fillPopulation(w, sized(initialPersons));
+  // The log starts with the warm-up: foundations of decades ago are not news.
+  w.news = [];
+
+  advanceDays(w, startDay - w.day);
+  return w;
+}

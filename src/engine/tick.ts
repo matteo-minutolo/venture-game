@@ -1,0 +1,110 @@
+/**
+ * The passage of time: calls the steps of every module in a fixed order.
+ * Changing the order changes the history of every seed.
+ */
+import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
+import { stepCompanyMonth } from './financials';
+import { aiVote, stepMotionsDay } from './governance';
+import { stepFundsYear } from './investors';
+import {
+  endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
+} from './lifecycle';
+import { executeIpo, maybeProposeIpo, resetDailyTrading, stepPricesDay } from './listed';
+import { stepMacro } from './macro';
+import { executeAcquisition, stepAcquisitionsMonth } from './mna';
+import { addNews } from './news';
+import { appointNewCeo, settleDeath, stepPeopleYear } from './people';
+import { hasOpenRound, maybeProposeRound, openRound, stepRoundsDay } from './rounds';
+import type { Company, Motion, World } from './types';
+
+/** Days for which a company stays up for sale after its shareholders decide so. */
+const SEEKING_SALE_DAYS = 365;
+
+/** Runs the step for every company of today, by ascending id, skipping those that end meanwhile. */
+function forEachCompany(w: World, step: (c: Company) => void): void {
+  for (const id of [...w.companyIds]) {
+    const company = w.companies[id];
+    if (company !== undefined) step(company);
+  }
+}
+
+/** Carries out a passed motion; does nothing if the company is gone or it is no longer possible. */
+function applyMotion(w: World, m: Motion): void {
+  const company = w.companies[m.companyId];
+  if (m.status !== 'passed' || company === undefined) return;
+  switch (m.kind) {
+    case 'capitalIncrease':
+      if (!hasOpenRound(w, company.id)) openRound(w, company.id, m.payload.targetAmount!);
+      break;
+    case 'acquisition':
+      executeAcquisition(w, company.id, m.payload.acquirerId!, m.payload.pricePerShare!);
+      break;
+    case 'ipo':
+      if (!company.listed) executeIpo(w, company.id);
+      break;
+    case 'dividend':
+      payDividend(w, company.id, m.payload.total!);
+      break;
+    case 'replaceCeo': {
+      const ceo = appointNewCeo(w, company);
+      const data = { name: `${ceo.firstName} ${ceo.lastName}` };
+      addNews(w, { kind: 'ceoChanged', companyId: company.id, personId: ceo.id, data });
+      break;
+    }
+    case 'liquidation':
+      endCompany(w, company.id, 'liquidated');
+      break;
+    case 'seekSale':
+      company.seekingSaleUntil = w.day + SEEKING_SALE_DAYS;
+      break;
+  }
+}
+
+/** Tells the player how a vote in one of their companies ended. */
+function reportMotion(w: World, m: Motion): void {
+  const player = w.playerId;
+  if (player === null || (w.companies[m.companyId]?.shares[player] ?? 0) === 0) return;
+  const data = { motionId: m.id, motion: m.kind, outcome: m.status };
+  addNews(w, { kind: 'motionResolved', companyId: m.companyId, personId: null, data });
+}
+
+function stepDay(w: World): void {
+  resetDailyTrading(w);
+  stepPricesDay(w);
+  for (const motion of stepMotionsDay(w, (m, holderId) => aiVote(w, m, holderId))) {
+    // Before the outcome, which may leave the player without shares.
+    reportMotion(w, motion);
+    applyMotion(w, motion);
+  }
+  stepRoundsDay(w);
+}
+
+function stepMonth(w: World): void {
+  stepMacro(w);
+  forEachCompany(w, (c) => {
+    stepCompanyMonth(w, c);
+    stepDistressMonth(w, c);
+    if (w.companies[c.id] !== undefined) maybeProposeRound(w, c);
+  });
+  stepFoundingMonth(w);
+  stepAcquisitionsMonth(w);
+}
+
+function stepYear(w: World): void {
+  for (const personId of stepPeopleYear(w)) settleDeath(w, personId);
+  stepFundsYear(w);
+  forEachCompany(w, (c) => maybeProposeDividend(w, c));
+}
+
+/** Moves the world to the next day. */
+export function advanceDay(w: World): void {
+  w.day += 1;
+  stepDay(w);
+  if (isMonthStart(w.day)) stepMonth(w);
+  if (isQuarterStart(w.day)) forEachCompany(w, (c) => maybeProposeIpo(w, c));
+  if (isYearStart(w.day)) stepYear(w);
+}
+
+export function advanceDays(w: World, n: number): void {
+  for (let i = 0; i < n; i++) advanceDay(w);
+}

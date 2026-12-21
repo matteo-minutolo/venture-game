@@ -1,0 +1,184 @@
+/**
+ * Health check of the whole world, for tests and long runs: each part of the
+ * world is read once, so it can be called every month even at full scale.
+ */
+import { balance, totalCash } from './ledger';
+import { escrowExpected } from './rounds';
+import { ESCROW, PUBLIC } from './types';
+import type { Company, Id, World } from './types';
+
+type Report = (problem: string) => void;
+
+function isAlive(w: World, personId: Id): boolean {
+  return w.persons[personId]?.deathDay === null;
+}
+
+function isValidHolder(w: World, id: Id): boolean {
+  return (
+    id === PUBLIC || isAlive(w, id) || w.funds[id] !== undefined || w.companies[id] !== undefined
+  );
+}
+
+/** Reports every value that is not an integer (NaN and infinities included). */
+function checkIntegers(report: Report, what: string, values: Record<string, number | null>): void {
+  for (const key in values) {
+    const value = values[key]!;
+    if (value !== null && !Number.isSafeInteger(value)) report(`${what}: ${key} is ${value}`);
+  }
+}
+
+function checkFinite(report: Report, what: string, values: Record<string, number>): void {
+  for (const key in values) {
+    if (!Number.isFinite(values[key])) report(`${what}: ${key} is ${values[key]}`);
+  }
+}
+
+/** Checks a list of keys kept beside a record: the same ids, ascending. */
+function checkIds(report: Report, what: string, ids: Id[], record: Record<Id, unknown>): void {
+  if (ids.some((id, i) => i > 0 && id <= ids[i - 1]!)) report(`${what} is not ascending`);
+  for (const id of ids) if (record[id] === undefined) report(`${what} lists missing ${id}`);
+  if (ids.length !== Object.keys(record).length) report(`${what} does not list everything`);
+}
+
+function checkCash(w: World, report: Report): void {
+  const total = totalCash(w);
+  if (total !== 0) report(`total cash is ${total}`);
+  checkIntegers(report, 'cash', w.cash);
+  for (const [name, holders] of [['person', w.persons], ['fund', w.funds]] as const) {
+    for (const id in holders) {
+      const cash = balance(w, Number(id));
+      if (cash < 0) report(`${name} ${id} has negative cash ${cash}`);
+    }
+  }
+  const [held, expected] = [balance(w, ESCROW), escrowExpected(w)];
+  if (held !== expected) report(`escrow holds ${held}, open commitments are ${expected}`);
+}
+
+function checkFamilies(w: World, report: Report): void {
+  let members = 0;
+  for (const family of Object.values(w.families)) {
+    const ids = family.memberIds;
+    members += ids.length;
+    ids.forEach((id, i) => {
+      if (i > 0 && id <= ids[i - 1]!) report(`family ${family.id}: members not ascending`);
+      if (!isAlive(w, id)) report(`family ${family.id}: member ${id} is dead or missing`);
+      else if (w.persons[id]!.familyId !== family.id) {
+        report(`family ${family.id}: member ${id} is of another family`);
+      }
+    });
+  }
+  const living = Object.values(w.persons).filter((p) => p.deathDay === null).length;
+  if (members !== living) report(`families have ${members} members, ${living} people are alive`);
+}
+
+function checkCompany(w: World, c: Company, report: Report): void {
+  const what = `company ${c.id}`;
+  if (!isAlive(w, c.ceoId)) report(`${what}: CEO ${c.ceoId} is dead or missing`);
+  const { revenueM, costsM, debt, price, sharesOutstanding, employees } = c;
+  checkIntegers(report, what, { revenueM, costsM, debt, price, sharesOutstanding, employees });
+  checkFinite(report, what, { quality: c.quality, marketShare: c.marketShare });
+  for (const p of c.history) {
+    // Added up first: this runs over every month of every company.
+    if (Number.isSafeInteger(p.revenue + p.profit + p.cash + p.valuation)) continue;
+    const { revenue, profit, cash, valuation } = p;
+    checkIntegers(report, `${what} on day ${p.day}`, { revenue, profit, cash, valuation });
+  }
+}
+
+/**
+ * Shares and the index of holdings, read together: companies come by ascending
+ * id, so each must be the next one in the list of each of its holders.
+ */
+function checkCapTables(w: World, report: Report): void {
+  const unread = new Map<Id, { ids: Id[]; next: number }>();
+  for (const [key, ids] of Object.entries(w.holdings)) {
+    if (!isValidHolder(w, Number(key))) report(`holder ${key} does not exist`);
+    if (ids.length === 0) report(`holdings of ${key}: empty entry`);
+    unread.set(Number(key), { ids, next: 0 });
+  }
+
+  let holdings = 0;
+  for (const c of Object.values(w.companies)) {
+    let sum = 0;
+    for (const [key, shares] of Object.entries(c.shares)) {
+      sum += shares;
+      holdings += 1;
+      if (!Number.isSafeInteger(shares) || shares <= 0) {
+        report(`company ${c.id}: holder ${key} has ${shares} shares`);
+      }
+      const list = unread.get(Number(key));
+      if (list?.ids[list.next] === c.id) list.next += 1;
+      else report(`holdings of ${key}: company ${c.id} is missing or out of place`);
+    }
+    if (sum !== c.sharesOutstanding) {
+      report(`company ${c.id}: shares sum to ${sum}, outstanding is ${c.sharesOutstanding}`);
+    }
+  }
+  for (const [holderId, { ids, next }] of unread) {
+    if (next < ids.length) report(`holdings of ${holderId}: no shares of company ${ids[next]}`);
+  }
+
+  // Only counted: looking up hundreds of thousands of text keys would take most of the check.
+  const starts = Object.keys(w.heldSince).length;
+  if (starts !== holdings) report(`heldSince has ${starts} entries, there are ${holdings} holdings`);
+}
+
+function checkMotions(w: World, report: Report): void {
+  let pending = 0;
+  for (const m of Object.values(w.motions)) {
+    checkIntegers(report, `motion ${m.id}`, m.payload);
+    const company = w.companies[m.companyId];
+    if (m.status === 'open' && company === undefined) {
+      report(`motion ${m.id} is open for missing company ${m.companyId}`);
+    }
+    if (m.reported || m.status === 'void') continue;
+    pending += 1;
+    if (company !== undefined && !company.pendingMotionIds.includes(m.id)) {
+      report(`motion ${m.id} is not pending for company ${m.companyId}`);
+    }
+  }
+  const listed = Object.values(w.companies).reduce((n, c) => n + c.pendingMotionIds.length, 0);
+  if (listed !== pending) report(`${listed} motions listed as pending, ${pending} are`);
+}
+
+function checkRounds(w: World, report: Report): void {
+  const latest: Record<Id, Id> = {};
+  for (const round of Object.values(w.rounds)) {
+    const { id, companyId, targetAmount, pricePerShare, minTicket, raised } = round;
+    checkIntegers(report, `round ${id}`, { targetAmount, pricePerShare, minTicket, raised });
+    checkIntegers(report, `round ${id}`, round.commitments);
+    latest[companyId] = Math.max(id, latest[companyId] ?? id);
+    if (round.status !== 'open') continue;
+    const company = w.companies[companyId];
+    if (company === undefined) report(`round ${id} is open for missing company ${companyId}`);
+    else if (company.lastRoundId !== id) report(`round ${id} is open but not the latest`);
+  }
+  for (const c of Object.values(w.companies)) {
+    const expected = latest[c.id] ?? null;
+    if (c.lastRoundId !== expected) {
+      report(`company ${c.id}: last round is ${expected}, not ${c.lastRoundId}`);
+    }
+  }
+}
+
+/** Describes everything wrong with the world; empty if it is healthy. */
+export function checkInvariants(w: World): string[] {
+  const problems: string[] = [];
+  const report: Report = (problem) => problems.push(problem);
+
+  checkFinite(report, 'macro', { ...w.macro });
+  checkCash(w, report);
+  checkFamilies(w, report);
+  for (const c of Object.values(w.companies)) checkCompany(w, c, report);
+  checkCapTables(w, report);
+  checkMotions(w, report);
+  checkRounds(w, report);
+  checkIds(report, 'companyIds', w.companyIds, w.companies);
+  checkIds(report, 'motionIds', w.motionIds, w.motions);
+  checkIds(report, 'roundIds', w.roundIds, w.rounds);
+  const aboutPlayer = w.news.reduce((n, entry) => n + (entry.concernsPlayer ? 1 : 0), 0);
+  if (aboutPlayer !== w.playerNewsCount) {
+    report(`${aboutPlayer} news about the player, ${w.playerNewsCount} counted`);
+  }
+  return problems;
+}

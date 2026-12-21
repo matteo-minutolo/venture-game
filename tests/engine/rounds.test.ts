@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { assertCapTableConsistent, issueShares, stake } from '../../src/engine/captable';
 import { castVote, openMotion } from '../../src/engine/governance';
-import { aiEstimateValue, distributeExit, stepFundsYear } from '../../src/engine/investors';
+import {
+  aiEstimateValue, chooseTicket, distributeExit, stepFundsYear,
+} from '../../src/engine/investors';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { settleDeath } from '../../src/engine/people';
 import { rand } from '../../src/engine/rng';
@@ -128,6 +130,33 @@ describe('commit and withdraw', () => {
   });
 });
 
+describe('commit below the minimum ticket', () => {
+  /** A 2% holder whose pro-rata of the target, 4,000 euros, is below the 5,000 floor. */
+  function small() {
+    const s = setup([980_000, 20_000]);
+    const holder = s.holders[1]!;
+    give(s.w, holder, 10_000_00);
+    const r = openRound(s.w, s.co, 200_000_00);
+    return { ...s, holder, r };
+  }
+
+  it('lets an existing holder commit up to their pro-rata', () => {
+    const { w, r, holder } = small();
+    expect(r.minTicket).toBe(5_000_00);
+    expect(commit(w, r.id, holder, 4_000_00)).toBe('ok');
+    expect(commit(w, r.id, holder, 1)).toBe('ok');
+    assertSound(w);
+  });
+
+  it('asks everyone else, and holders above their pro-rata, for the minimum', () => {
+    const { w, r, holder, angel } = small();
+    expect(commit(w, r.id, angel, 4_000_00)).toBe('belowMinTicket');
+    expect(commit(w, r.id, holder, 4_000_01)).toBe('belowMinTicket');
+    for (const none of [0, -1]) expect(commit(w, r.id, holder, none)).toBe('belowMinTicket');
+    expect(commit(w, r.id, holder, 5_000_00)).toBe('ok');
+  });
+});
+
 describe('closing', () => {
   it('fills a round, dilutes, and conserves money', () => {
     const { w, co, founder, vc, angel } = setup();
@@ -222,6 +251,16 @@ describe('closing', () => {
     commit(w, again.id, angel, 500_000_00);
     closeNow(w, again);
     expect(again.status).toBe('closed');
+  });
+
+  it('measures the minimum fill exactly', () => {
+    // 0.07 * 10,000,000 is 700000.0000000001 in floating point.
+    const { w, co, angel } = setup();
+    w.pack.params.roundMinFill = 0.07;
+    const r = openRound(w, co, 100_000_00);
+    commit(w, r.id, angel, 7_000_00);
+    closeNow(w, r);
+    expect(r.status).toBe('closed');
   });
 
   it('fails when nobody can afford a whole share', () => {
@@ -365,6 +404,16 @@ describe('maybeProposeRound', () => {
     expect(maybeProposeRound(w, c)).not.toBeNull();
   });
 
+  it('stays quiet while a passed capital increase waits to be applied', () => {
+    const { w, c } = burning();
+    const m = maybeProposeRound(w, c)!;
+    castVote(w, m.id, Number(Object.keys(c.shares)[0]), 'yes');
+    expect([m.status, m.reported]).toEqual(['passed', false]);
+    expect(maybeProposeRound(w, c)).toBeNull();
+    m.reported = true;
+    expect(maybeProposeRound(w, c)).not.toBeNull();
+  });
+
   it('can be asked again after a rejection', () => {
     const { w, c } = burning();
     const m = maybeProposeRound(w, c)!;
@@ -457,6 +506,19 @@ describe('AI investors', () => {
     const expected = Math.floor((r.targetAmount * 52_631) / company.sharesOutstanding);
     play(w, r.closesDay - w.day);
     expect(r.commitments).toEqual({ [holder]: expected });
+  });
+
+  it('computes a large pro-rata exactly', () => {
+    const { w, co, company, r } = bargain(10_000_000_101);
+    const holder = person(w, 100_000_000_00);
+    const profile = mkInvestor(w, holder, { ticketMax: 100_000_000_000 });
+    // 999,801 of 999,999 shares: the plain product is above 2^53 and rounds one cent low.
+    company.shares = {};
+    w.holdings = {};
+    company.sharesOutstanding = 0;
+    issueShares(w, co, holder, 999_801);
+    issueShares(w, co, person(w, 0), 198);
+    expect(chooseTicket(w, profile, r)).toBe(9_998_020_099);
   });
 
   it('leaves no money or profile with the dead', () => {

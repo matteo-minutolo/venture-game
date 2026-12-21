@@ -3,13 +3,8 @@
  * `world.holdings` (holder -> companies) are only ever changed here, together.
  * Holders with no shares and holders with no companies have no entry at all.
  */
-import type { Company, Id, World } from './types';
-
-function companyOf(w: World, companyId: Id): Company {
-  const company = w.companies[companyId];
-  if (company === undefined) throw new Error(`unknown company ${companyId}`);
-  return company;
-}
+import type { Id, World } from './types';
+import { companyOf } from './util';
 
 function assertShareCount(n: number): void {
   if (!Number.isSafeInteger(n) || n <= 0) throw new Error(`invalid number of shares: ${n}`);

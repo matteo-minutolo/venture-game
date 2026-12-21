@@ -6,7 +6,7 @@ import { age, createPerson, netWorth, settleDeath, stepPeopleYear } from '../../
 import { WORLD } from '../../src/engine/types';
 import type { Cents, Id, Person, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
-import { mkCompany, mkWorld } from './helpers';
+import { mkCompany, mkInvestor, mkWorld } from './helpers';
 
 /** The birthday of someone who is exactly `years` old today. */
 function bornYearsAgo(w: World, years: number): number {
@@ -193,6 +193,16 @@ describe('settleDeath', () => {
     die(w, dead);
     expect([balance(w, dead.id), balance(w, heir.id)]).toEqual([0, -400]);
     expect(totalCash(w)).toBe(0);
+  });
+
+  it('lets an heir who already invests keep their own profile', () => {
+    const w = mkWorld(6);
+    const dead = personAged(w, 80);
+    const heir = createPerson(w, { familyId: dead.familyId });
+    mkInvestor(w, dead.id, { ticketMin: 1_00 });
+    const own = { ...mkInvestor(w, heir.id, { ticketMin: 2_00 }) };
+    die(w, dead);
+    expect(w.investorProfiles).toEqual({ [heir.id]: own });
   });
 
   it('appoints a new CEO to every company the dead person led, and drops their roles', () => {

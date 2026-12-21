@@ -3,7 +3,8 @@ import { ymd } from './calendar';
 import { balance, transfer } from './ledger';
 import { hash01 } from './rng';
 import { WORLD } from './types';
-import type { Cents, Company, Id, InvestorProfile, Round, World } from './types';
+import type { Cents, Id, InvestorProfile, Round, World } from './types';
+import { companyOf, mulDiv } from './util';
 import { trueValuation } from './valuation';
 
 /** An estimate is the true value times 1 ± this at most. */
@@ -12,12 +13,6 @@ const ESTIMATE_ERROR = 0.25;
 const VALUE_MARGIN = 0.05;
 /** Keeps the hash behind the ticket size apart from the one behind the day. */
 const TICKET_SALT = 1;
-
-function companyOf(w: World, companyId: Id): Company {
-  const company = w.companies[companyId];
-  if (company === undefined) throw new Error(`unknown company ${companyId}`);
-  return company;
-}
 
 /** What the holder believes the company is worth: a noisy guess, renewed every quarter. */
 export function aiEstimateValue(w: World, holderId: Id, companyId: Id): Cents {
@@ -50,7 +45,7 @@ export function chooseTicket(w: World, profile: InvestorProfile, round: Round): 
   if (fairPrice <= round.pricePerShare * (1 + VALUE_MARGIN)) return null;
 
   const held = company.shares[holderId] ?? 0;
-  const proRata = Math.floor((round.targetAmount * held) / company.sharesOutstanding);
+  const proRata = mulDiv(round.targetAmount, held, company.sharesOutstanding).quotient;
   if (proRata >= least) return Math.min(proRata, most);
 
   const suitable =

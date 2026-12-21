@@ -6,6 +6,7 @@
 import { holdersOf, stake } from './captable';
 import { newId } from './ledger';
 import type { Company, Id, Motion, MotionKind, World } from './types';
+import { companyOf } from './util';
 
 const RETENTION_DAYS = 365;
 
@@ -20,12 +21,6 @@ const THRESHOLDS: Record<MotionKind, Motion['threshold']> = {
 };
 
 type Outcome = 'passed' | 'rejected';
-
-function companyOf(w: World, companyId: Id): Company {
-  const company = w.companies[companyId];
-  if (company === undefined) throw new Error(`unknown company ${companyId}`);
-  return company;
-}
 
 function motionsById(w: World): Motion[] {
   return Object.values(w.motions).sort((a, b) => a.id - b.id);

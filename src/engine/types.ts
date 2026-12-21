@@ -86,6 +86,29 @@ export interface MonthPoint {
   valuation: Cents;
 }
 
+export type MotionKind =
+  | 'acquisition' | 'capitalIncrease' | 'ipo' | 'liquidation' | 'seekSale'
+  | 'dividend' | 'replaceCeo';
+
+/** A shareholders' vote (kept by governance.ts). */
+export interface Motion {
+  id: Id;
+  companyId: Id;
+  kind: MotionKind;
+  /** Null when the company itself proposes. */
+  proposerId: Id | null;
+  openedDay: Day;
+  deadlineDay: Day;
+  threshold: 'simple' | 'twoThirds';
+  /** Holder -> vote; weighted by the shares held when counting. */
+  votes: Record<Id, 'yes' | 'no'>;
+  /** Terms of the decision, by kind. */
+  payload: Record<string, number>;
+  status: 'open' | 'passed' | 'rejected' | 'void';
+  /** True once `stepMotionsDay` has returned it, so its outcome is applied only once. */
+  reported: boolean;
+}
+
 export interface Tombstone {
   id: Id;
   name: string;
@@ -132,5 +155,6 @@ export interface World {
   /** Holder -> company ids (kept by captable.ts). */
   holdings: Record<Id, Id[]>;
   playerId: Id | null;
+  motions: Record<Id, Motion>;
   macro: Macro;
 }

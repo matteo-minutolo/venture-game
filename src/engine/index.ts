@@ -14,3 +14,4 @@ export * from './macro';
 export * from './financials';
 export * from './valuation';
 export * from './people';
+export * from './governance';

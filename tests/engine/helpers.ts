@@ -1,8 +1,9 @@
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { dayFromIso } from '../../src/engine/calendar';
 import { loadDataPack } from '../../src/engine/datapack';
+import { stepMotionsDay } from '../../src/engine/governance';
 import { seedRng } from '../../src/engine/rng';
-import type { Company, Person, World } from '../../src/engine/types';
+import type { Company, Id, Motion, Person, World } from '../../src/engine/types';
 
 /** An empty but valid world. */
 export function mkWorld(seed: number): World {
@@ -23,6 +24,7 @@ export function mkWorld(seed: number): World {
     tombstones: {},
     holdings: {},
     playerId: null,
+    motions: {},
     macro: { sentiment: 0, growth: 0, rate: 0.03 },
   };
 }
@@ -81,4 +83,18 @@ export function mkPerson(w: World, overrides: Partial<Person> = {}): Person {
   };
   w.persons[id] = person;
   return person;
+}
+
+/** Lets `n` days pass for the open motions only; returns those resolved along the way. */
+export function runDays(
+  w: World,
+  n: number,
+  aiVote: (m: Motion, holderId: Id) => 'yes' | 'no' | null = () => null,
+): Motion[] {
+  const resolved: Motion[] = [];
+  for (let i = 0; i < n; i++) {
+    w.day++;
+    resolved.push(...stepMotionsDay(w, aiVote));
+  }
+  return resolved;
 }

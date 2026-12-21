@@ -9,3 +9,4 @@ export * from './rng';
 export * from './calendar';
 export * from './ledger';
 export * from './datapack';
+export * from './captable';

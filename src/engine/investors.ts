@@ -11,10 +11,10 @@ const VALUE_MARGIN = 0.05;
 /** Keeps the hash behind the ticket size apart from the one behind the day. */
 const TICKET_SALT = 1;
 
-/** What the holder believes the company is worth: the middle of what they can tell. */
+/** What the holder believes the company is worth: the geometric middle of what they can tell. */
 export function aiEstimateValue(w: World, holderId: Id, companyId: Id): Cents {
   const { low, high } = estimate(w, holderId, companyOf(w, companyId), 'valuation');
-  return Math.round((low + high) / 2);
+  return Math.round(Math.sqrt(low * high));
 }
 
 /** The only day on which the investor looks at the round: 1 to `roundOpenDays` days after opening. */

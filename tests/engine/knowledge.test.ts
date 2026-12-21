@@ -70,7 +70,7 @@ describe('estimate', () => {
     expect(estimate(w, outsider, c, 'revenueY')).not.toEqual(a);
   });
 
-  it('gives outsiders a range of the set width that contains the truth', () => {
+  it('gives outsiders a range that strictly contains the truth', () => {
     const { w, c } = setup();
     const e = w.pack.params.knowledge.outsiderFinancialError;
     const truth = truths(w, c);
@@ -80,16 +80,38 @@ describe('estimate', () => {
         const got = estimate(w, observer, c, field);
         expect(got.exact).toBe(false);
         expect(Number.isSafeInteger(got.low) && Number.isSafeInteger(got.high)).toBe(true);
-        expect(got.low).toBeLessThanOrEqual(truth[field]);
-        expect(got.high).toBeGreaterThanOrEqual(truth[field]);
-        expect((got.high - got.low) / truth[field]).toBeCloseTo(2 * e, 6);
-        centres.push((got.low + got.high) / 2 / truth[field]);
+        expect(got.low).toBeLessThan(truth[field]);
+        expect(got.high).toBeGreaterThan(truth[field]);
+        centres.push(Math.sqrt(got.low * got.high) / truth[field]);
       }
-      expect(Math.min(...centres)).toBeGreaterThanOrEqual(1 - 0.8 * e - 1e-6);
-      expect(Math.min(...centres)).toBeLessThan(1 - 0.7 * e);
-      expect(Math.max(...centres)).toBeLessThanOrEqual(1 + 0.8 * e + 1e-6);
-      expect(Math.max(...centres)).toBeGreaterThan(1 + 0.7 * e);
+      const reach = (1 + e) ** 0.9;
+      expect(Math.min(...centres)).toBeGreaterThanOrEqual(1 / reach - 1e-6);
+      expect(Math.min(...centres)).toBeLessThan(1 / reach + 0.02);
+      expect(Math.max(...centres)).toBeLessThanOrEqual(reach + 1e-6);
+      expect(Math.max(...centres)).toBeGreaterThan(reach - 0.02);
     }
+  });
+
+  it('does not let the truth be computed from the ends of a range', () => {
+    const e = mkWorld(1).pack.params.knowledge.outsiderFinancialError;
+    const centres = new Set<string>();
+    for (let seed = 1; seed <= 100; seed++) {
+      const small = setup({}, seed);
+      const large = setup(
+        { history: points(2025, 29).map((p) => ({ ...p, revenue: p.revenue * 7 })) }, seed,
+      );
+      expect(annualRevenue(large.c)).toBe(7 * annualRevenue(small.c));
+      for (const { w, c, outsider } of [small, large]) {
+        for (const observer of [outsider, outsider + 500]) {
+          const { low, high } = estimate(w, observer, c, 'revenueY');
+          // The width says nothing beyond the centre, which is off by an unknown factor.
+          expect(high / low).toBeCloseTo((1 + e) ** 2, 5);
+          centres.add((Math.sqrt(low * high) / annualRevenue(c)).toFixed(3));
+        }
+      }
+    }
+    // 200 independent draws (the two companies share theirs), told apart to three decimals.
+    expect(centres.size).toBeGreaterThan(100);
   });
 
   it('contains a negative truth', () => {
@@ -101,6 +123,8 @@ describe('estimate', () => {
       expect(got.low).toBeLessThan(truths(w, c)[field]);
       expect(got.high).toBeGreaterThan(truths(w, c)[field]);
       expect(got.high).toBeLessThan(0);
+      const e = w.pack.params.knowledge.outsiderFinancialError;
+      expect(got.low / got.high).toBeCloseTo((1 + e) ** 2, 5);
     }
   });
 
@@ -144,15 +168,16 @@ describe('estimate', () => {
       const value = trueValuation(w, c);
       const got = estimate(w, observer, c, 'valuation');
       expect(got.exact).toBe(false);
-      expect(got.low).toBeLessThanOrEqual(value);
-      expect(got.high).toBeGreaterThanOrEqual(value);
-      expect((got.high - got.low) / value).toBeCloseTo(0.2, 6);
-      centres.push((got.low + got.high) / 2 / truth);
+      expect(got.low).toBeLessThan(value);
+      expect(got.high).toBeGreaterThan(value);
+      expect(got.high / got.low).toBeCloseTo(1.1 ** 2, 5);
+      centres.push(Math.sqrt(got.low * got.high) / truth);
     }
-    expect(Math.min(...centres)).toBeLessThan(0.92);
-    expect(Math.max(...centres)).toBeGreaterThan(1.08);
-    expect(Math.min(...centres)).toBeGreaterThanOrEqual(0.9 - 1e-6);
-    expect(Math.max(...centres)).toBeLessThanOrEqual(1.1 + 1e-6);
+    const reach = 1.1 ** 0.9;
+    expect(Math.min(...centres)).toBeLessThan(0.93);
+    expect(Math.max(...centres)).toBeGreaterThan(1.07);
+    expect(Math.min(...centres)).toBeGreaterThanOrEqual(1 / reach - 1e-6);
+    expect(Math.max(...centres)).toBeLessThanOrEqual(reach + 1e-6);
   });
 
   it('shows everyone a listed company exactly, the market value at today\'s price', () => {
@@ -217,7 +242,7 @@ describe('stars', () => {
     const others = seen(false, 'quality');
     assertSound(holders, 1 + 4 * 0.6);
     assertSound(others, 1 + 4 * 0.6);
-    expect(widest(holders)).toBeLessThanOrEqual(1.5);
+    expect(widest(holders)).toBe(2);
     expect(widest(others)).toBe(3);
     expect(new Set(others.map((r) => r.low)).size).toBeGreaterThan(2);
   });
@@ -234,21 +259,33 @@ describe('stars', () => {
     }
   });
 
-  it('narrow by half a star after three years as holder, never below half', () => {
-    // An average company, so that neither width reaches the ends of the scale.
-    const { w, c, holder } = setup({ quality: 0.5 });
-    w.pack.params.knowledge.holderStarsHalfWidth = 1;
-    w.heldSince[`${holder}:${c.id}`] = dayFromIso('2027-05-15');
-    const width = () => {
-      const { low, high } = stars(w, holder, c, 'quality');
+  it('narrow by half a star after three years as holder', () => {
+    // An average company, so that a holder's range never reaches the ends of the scale.
+    const { w, c } = setup({ quality: 0.5 });
+    const observers = Array.from({ length: 300 }, (_, i) => 1000 + i);
+    const widths = () => observers.map((id) => {
+      const { low, high } = stars(w, id, c, 'quality');
       return high - low;
-    };
+    });
+    w.day = dayFromIso('2027-05-15');
+    const outsiders = widths();
+    for (const id of observers) issueShares(w, c.id, id, 1);
+    const recent = widths();
     w.day = dayFromIso('2030-05-14');
-    expect(width()).toBe(2);
+    expect(new Set(widths())).toEqual(new Set([2]));
     w.day += 1;
-    expect(width()).toBe(1);
+    expect(new Set(widths())).toEqual(new Set([1]));
+    expect(new Set(recent)).toEqual(new Set([2]));
+    expect(Math.min(...outsiders)).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...outsiders)).toBe(3);
+  });
+
+  it('are never sharper than half a star either way', () => {
+    const { w, c, holder } = setup({ quality: 0.5 });
     w.pack.params.knowledge.holderStarsHalfWidth = 0.5;
-    expect(width()).toBe(1);
+    w.day = dayFromIso('2031-01-01');
+    const { low, high } = stars(w, holder, c, 'quality');
+    expect(high - low).toBe(1);
   });
 
   it('are stable within a year and never consume the rng', () => {

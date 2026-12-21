@@ -561,13 +561,14 @@ describe('AI investors', () => {
 });
 
 describe('aiEstimateValue', () => {
-  it('is a stable guess within 25% of the truth, renewed every quarter', () => {
+  it('is a stable guess around the truth for an outsider, renewed every quarter', () => {
     const { w, co, company } = setup();
     const truth = trueValuation(w, company);
     const guesses = Array.from({ length: 300 }, (_, i) => aiEstimateValue(w, 1000 + i, co) / truth);
-    expect(Math.min(...guesses)).toBeGreaterThanOrEqual(0.75);
+    const reach = (1 + w.pack.params.knowledge.outsiderFinancialError) ** 0.9;
+    expect(Math.min(...guesses)).toBeGreaterThanOrEqual(1 / reach - 1e-6);
     expect(Math.min(...guesses)).toBeLessThan(0.8);
-    expect(Math.max(...guesses)).toBeLessThanOrEqual(1.25);
+    expect(Math.max(...guesses)).toBeLessThanOrEqual(reach + 1e-6);
     expect(Math.max(...guesses)).toBeGreaterThan(1.2);
     const first = aiEstimateValue(w, 1000, co);
     w.day += 89; // 31 March

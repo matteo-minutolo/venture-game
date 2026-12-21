@@ -12,9 +12,9 @@ import { annualProfit, annualRevenue, trueValuation } from './valuation';
 /** Position of each field in the hash behind its error. */
 const FIELD_INDEX: Record<Field, number> = { revenueY: 0, profitY: 1, cash: 2, valuation: 3 };
 const WHAT_INDEX = { quality: 0, ceo: 1 } as const;
-/** How far the centre of an outsider's range strays, as a part of its half-width. */
-const OUTSIDER_SHIFT = 0.8;
-/** Half-width, and largest shift of the centre, of a holder's valuation of a private company. */
+/** How far the centre of a range strays, as a part of its error; below 1, so the truth stays in. */
+const CENTRE_REACH = 0.9;
+/** Error of a holder's valuation of a private company. */
 const HOLDER_VALUATION_ERROR = 0.1;
 /** Skill of a CEO nobody knows about. */
 const AVERAGE_SKILL = 0.5;
@@ -60,44 +60,38 @@ function published(w: World, c: Company, f: Exclude<Field, 'valuation'>): Cents 
 }
 
 /**
- * A range of `halfWidth` around the truth moved by a stable error of at most
- * `maxShift`, both as fractions of the truth. It always contains the truth.
+ * A range from centre / (1 + error) to centre × (1 + error), where the centre is
+ * the truth's magnitude times (1 + error) raised to a stable power within
+ * ±`CENTRE_REACH`. It always contains the truth, and its width depends on the
+ * centre alone, so the truth cannot be worked out from its ends.
  */
-function blurred(
-  w: World,
-  observerId: Id,
-  c: Company,
-  f: Field,
-  maxShift: number,
-  halfWidth: number,
-): Estimate {
+function blurred(w: World, observerId: Id, c: Company, f: Field, error: number): Estimate {
   const truth = truthOf(w, c, f);
   if (truth === 0) return { low: 0, high: 0, exact: false };
 
   const { y, m } = ymd(w.day);
   const quarterIndex = y * 4 + Math.floor((m - 1) / 3);
   const u = 2 * hash01(w.seed, observerId, c.id, FIELD_INDEX[f], quarterIndex) - 1;
-  const centre = truth * (1 + maxShift * u);
-  const half = halfWidth * Math.abs(truth);
+  const spread = 1 + error;
+  const centre = Math.abs(truth) * spread ** (CENTRE_REACH * u);
+  const near = centre / spread;
+  const far = centre * spread;
 
-  let low = Math.min(truth, Math.floor(centre - half));
-  if (f === 'revenueY' || f === 'valuation') low = Math.max(0, low);
-  // Adding 0 turns the -0 that rounding up can give into 0.
-  const high = Math.max(truth, Math.ceil(centre + half)) + 0;
-  return { low, high, exact: false };
+  // Rounded outwards. Adding 0 turns the -0 that rounding up can give into 0.
+  const [low, high] = truth > 0 ? [near, far] : [-far, -near];
+  return { low: Math.floor(low), high: Math.ceil(high) + 0, exact: false };
 }
 
 /** What the observer can tell about one figure of the company, in cents. */
 export function estimate(w: World, observerId: Id, c: Company, f: Field): Estimate {
   const access = accessOf(w, observerId, c);
   if (access === 'outsider') {
-    const error = w.pack.params.knowledge.outsiderFinancialError;
-    return blurred(w, observerId, c, f, OUTSIDER_SHIFT * error, error);
+    return blurred(w, observerId, c, f, w.pack.params.knowledge.outsiderFinancialError);
   }
   if (f === 'valuation') {
     // The market tells everyone what a listed company is worth.
     if (c.listed && c.price !== null) return exactly(c.price * c.sharesOutstanding);
-    return blurred(w, observerId, c, f, HOLDER_VALUATION_ERROR, HOLDER_VALUATION_ERROR);
+    return blurred(w, observerId, c, f, HOLDER_VALUATION_ERROR);
   }
   return exactly(access === 'holder' ? truthOf(w, c, f) : published(w, c, f));
 }

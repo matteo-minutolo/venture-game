@@ -49,7 +49,7 @@
   "knowledge": {
     "outsiderFinancialError": 0.3,
     "outsiderStarsHalfWidth": 1.5,
-    "holderStarsHalfWidth": 0.5
+    "holderStarsHalfWidth": 1.0
   },
   "model": {
     "baseGrowth": {

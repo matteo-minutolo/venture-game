@@ -124,6 +124,9 @@ describe('data pack', () => {
     ['params.model.founding.seedCapital', (r) => (r.params.model.founding.seedCapital = [2, 1])],
     ['params.model.founding.founderCash.0', (r) => (r.params.model.founding.founderCash = [-1, 1])],
     ['params.model.dividendPayout', (r) => (r.params.model.dividendPayout = 1.5)],
+    ['params.model.mna.cashCoverage', (r) => (r.params.model.mna.cashCoverage = 0.9)],
+    ['params.model.mna.offerProbabilityM.seed', (r) => (r.params.model.mna.offerProbabilityM.seed = 2)],
+    ['params.model.mna.priceDailyVol', (r) => (r.params.model.mna.priceDailyVol = -0.1)],
   ])('rejects a bad %s', (path, edit) => {
     const problems = problemsOf(broken(edit));
     expect(problems).toHaveLength(1);

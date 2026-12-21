@@ -182,6 +182,19 @@
       "existingFounderProbability": 0.15,
       "sentimentOnFounding": 0.5
     },
-    "dividendPayout": 0.4
+    "dividendPayout": 0.4,
+    "mna": {
+      "offerProbabilityM": {
+        "seed": 0.002,
+        "early": 0.004,
+        "growth": 0.005,
+        "mature": 0.003,
+        "decline": 0.004
+      },
+      "seekingSaleMultiplier": 5,
+      "cashCoverage": 1,
+      "ipoQuarterlyProbability": 0.1,
+      "priceDailyVol": 0.012
+    }
   }
 }

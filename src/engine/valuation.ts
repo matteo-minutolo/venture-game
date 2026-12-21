@@ -51,3 +51,8 @@ function businessValue(w: World, c: Company): number {
 export function trueValuation(w: World, c: Company): Cents {
   return Math.max(0, Math.round(businessValue(w, c)) + balance(w, c.id) - c.debt);
 }
+
+/** What one share is really worth, rounded down, at least 1 cent. */
+export function trueValuePerShare(w: World, c: Company): Cents {
+  return Math.max(1, Math.floor(trueValuation(w, c) / c.sharesOutstanding));
+}

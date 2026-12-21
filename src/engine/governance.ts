@@ -86,6 +86,16 @@ export function openMotion(
   return motion;
 }
 
+/** True if an acquisition or a listing is being voted, or has passed but is not applied yet. */
+export function isDecidingExit(w: World, companyId: Id): boolean {
+  return Object.values(w.motions).some(
+    (m) =>
+      m.companyId === companyId &&
+      (m.kind === 'acquisition' || m.kind === 'ipo') &&
+      (m.status === 'open' || (m.status === 'passed' && !m.reported)),
+  );
+}
+
 /** Records or replaces a vote; closes the motion if that settles it. */
 export function castVote(w: World, motionId: Id, holderId: Id, vote: 'yes' | 'no'): void {
   const motion = w.motions[motionId];

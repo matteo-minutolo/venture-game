@@ -19,3 +19,5 @@ export * from './investors';
 export * from './rounds';
 export * from './news';
 export * from './lifecycle';
+export * from './mna';
+export * from './listed';

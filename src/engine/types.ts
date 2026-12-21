@@ -222,5 +222,7 @@ export interface World {
   rounds: Record<Id, Round>;
   /** Oldest first. */
   news: News[];
+  /** "holderId:companyId" -> listed shares bought and sold today (kept by listed.ts). */
+  tradedToday: Record<string, number>;
   macro: Macro;
 }

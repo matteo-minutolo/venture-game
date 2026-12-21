@@ -1,0 +1,160 @@
+/** Acquisitions of private companies, by a larger company of the sector or by a private-equity fund. */
+import { companiesOf, holdersOf, transferShares } from './captable';
+import { isDecidingExit, openMotion, voidMotionsOf } from './governance';
+import { distributeExit } from './investors';
+import { balance, transfer } from './ledger';
+import { endCompany } from './lifecycle';
+import { addNews, concernsPlayer } from './news';
+import { chance, rand } from './rng';
+import { isRaising, voidRoundsOf } from './rounds';
+import type { Cents, Company, Id, World } from './types';
+import { companyOf } from './util';
+import { trueValuation, trueValuePerShare } from './valuation';
+
+/** An acquiring company is worth at least this many times the target. */
+const ACQUIRER_VALUE_RATIO = 3;
+/** Relative change of the chance of an offer at full sentiment. */
+const SENTIMENT_ON_OFFERS = 0.5;
+
+/** Shares an acquirer has to pay for: all but its own. */
+function sharesToBuy(target: Company, acquirerId: Id): number {
+  return target.sharesOutstanding - (target.shares[acquirerId] ?? 0);
+}
+
+/** False for the company itself and for one it has shares in. */
+function canBeAcquiredBy(w: World, target: Company, acquirerId: Id): boolean {
+  const heldInAcquirer = w.companies[acquirerId]?.shares[target.id] ?? 0;
+  return acquirerId !== target.id && heldInAcquirer === 0;
+}
+
+function offerProbability(w: World, c: Company): number {
+  if (c.listed || c.stage === 'idea' || c.sharesOutstanding === 0) return 0;
+  const { offerProbabilityM, seekingSaleMultiplier } = w.pack.params.model.mna;
+  const seeking = c.seekingSaleUntil !== null && c.seekingSaleUntil > w.day;
+  return (
+    offerProbabilityM[c.stage] *
+    (seeking ? seekingSaleMultiplier : 1) *
+    (1 + SENTIMENT_ON_OFFERS * w.macro.sentiment)
+  );
+}
+
+/** Who could buy the target at this price, by ascending id. */
+function eligibleAcquirers(w: World, target: Company, pricePerShare: Cents): Id[] {
+  const { cashCoverage } = w.pack.params.model.mna;
+  const affordable = (id: Id) => {
+    const shares = sharesToBuy(target, id);
+    return shares > 0 && balance(w, id) >= cashCoverage * shares * pricePerShare;
+  };
+  const leastValue = ACQUIRER_VALUE_RATIO * trueValuation(w, target);
+
+  const companies = Object.values(w.companies).filter(
+    (c) =>
+      c.sectorId === target.sectorId &&
+      (c.stage === 'growth' || c.stage === 'mature') &&
+      canBeAcquiredBy(w, target, c.id) &&
+      affordable(c.id) &&
+      trueValuation(w, c) >= leastValue,
+  );
+  const funds = Object.values(w.funds).filter((f) => {
+    const profile = w.investorProfiles[f.id];
+    return (
+      f.kind === 'pe' &&
+      profile !== undefined &&
+      profile.stages.includes(target.stage) &&
+      (profile.sectors === null || profile.sectors.includes(target.sectorId)) &&
+      affordable(f.id)
+    );
+  });
+  return [...companies, ...funds].map(({ id }) => id).sort((a, b) => a - b);
+}
+
+/** One of the holders at random, the more likely the more cash it has; all have some. */
+function pickByCash(w: World, ids: Id[]): Id {
+  let left = rand(w) * ids.reduce((sum, id) => sum + balance(w, id), 0);
+  for (const id of ids) {
+    left -= balance(w, id);
+    if (left < 0) return id;
+  }
+  return ids[ids.length - 1]!; // only reached through rounding
+}
+
+/** This month's offers: each opens a motion for the shareholders of the target. */
+export function stepAcquisitionsMonth(w: World): void {
+  const [minPremium, maxPremium] = w.pack.params.acquisitionPremium;
+  for (const target of Object.values(w.companies).sort((a, b) => a.id - b.id)) {
+    const probability = offerProbability(w, target);
+    if (probability === 0 || !chance(w, probability)) continue;
+    if (isRaising(w, target.id) || isDecidingExit(w, target.id)) continue;
+
+    const premium = minPremium + rand(w) * (maxPremium - minPremium);
+    const pricePerShare = Math.round(trueValuePerShare(w, target) * (1 + premium));
+    const acquirers = eligibleAcquirers(w, target, pricePerShare);
+    if (acquirers.length === 0) continue;
+    const acquirerId = pickByCash(w, acquirers);
+    openMotion(w, target.id, 'acquisition', null, { acquirerId, pricePerShare });
+  }
+}
+
+/** Moves everything the target has into the acquirer and ends it. */
+function absorb(w: World, target: Company, acquirer: Company): void {
+  acquirer.revenueM += target.revenueM;
+  acquirer.costsM += target.costsM;
+  acquirer.employees += target.employees;
+  acquirer.debt += target.debt;
+  for (const companyId of companiesOf(w, target.id)) {
+    const held = companyOf(w, companyId).shares[target.id]!;
+    transferShares(w, companyId, target.id, acquirer.id, held);
+  }
+  // The target must end with no cash, or `endCompany` would pay it to the former holders.
+  const cash = balance(w, target.id);
+  if (cash >= 0) transfer(w, target.id, acquirer.id, cash, 'acquisition');
+  else transfer(w, acquirer.id, target.id, -cash, 'acquisition');
+  endCompany(w, target.id, 'acquired', acquirer.id);
+}
+
+/** Makes the fund, which has already paid, the only holder of a company that lives on. */
+function takeOver(w: World, target: Company, fundId: Id): void {
+  // Asked now: the player is about to lose their shares.
+  const aboutPlayer = concernsPlayer(w, target.id, null);
+  for (const { holderId, shares } of holdersOf(w, target.id)) {
+    if (holderId !== fundId) transferShares(w, target.id, holderId, fundId, shares);
+  }
+  voidMotionsOf(w, target.id);
+  voidRoundsOf(w, target.id);
+  // It was the former holders who wanted to sell.
+  target.seekingSaleUntil = null;
+  const data = { name: target.name, acquirerId: fundId };
+  addNews(w, { kind: 'acquired', companyId: target.id, personId: null, data }, aboutPlayer);
+}
+
+/**
+ * Buys every share the acquirer does not hold yet, at the same price for all.
+ * Does nothing and returns false if the deal is no longer possible: one side is
+ * gone, the acquirer cannot pay, or the target has been listed in the meantime.
+ */
+export function executeAcquisition(
+  w: World,
+  targetId: Id,
+  acquirerId: Id,
+  pricePerShare: Cents,
+): boolean {
+  if (!Number.isSafeInteger(pricePerShare) || pricePerShare <= 0) {
+    throw new RangeError(`invalid price per share ${pricePerShare}`);
+  }
+  const target = w.companies[targetId];
+  const acquirer = w.companies[acquirerId];
+  if (target === undefined || target.listed) return false;
+  if (acquirer === undefined && w.funds[acquirerId] === undefined) return false;
+  if (!canBeAcquiredBy(w, target, acquirerId)) return false;
+  if (balance(w, acquirerId) < sharesToBuy(target, acquirerId) * pricePerShare) return false;
+
+  for (const { holderId, shares } of holdersOf(w, targetId)) {
+    if (holderId === acquirerId) continue;
+    const proceeds = shares * pricePerShare;
+    transfer(w, acquirerId, holderId, proceeds, 'acquisition');
+    if (w.funds[holderId] !== undefined) distributeExit(w, holderId, proceeds);
+  }
+  if (acquirer !== undefined) absorb(w, target, acquirer);
+  else takeOver(w, target, acquirerId);
+  return true;
+}

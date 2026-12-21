@@ -50,7 +50,7 @@ export interface MortalityBand {
 
 /**
  * Coefficients of the model (macro.ts, financials.ts, valuation.ts, people.ts, investors.ts,
- * lifecycle.ts).
+ * lifecycle.ts, mna.ts, listed.ts).
  * All growth figures are monthly fractions; quality and skill count as their
  * distance from the average, 0.5.
  */
@@ -153,6 +153,19 @@ export interface ModelParams {
   };
   /** Share of a yearly profit that a mature company proposes to pay as dividend. */
   dividendPayout: number;
+  /** Acquisitions and the stock market. */
+  mna: {
+    /** Monthly chance of receiving an offer at neutral sentiment, by stage of the target. */
+    offerProbabilityM: Record<Exclude<Stage, 'idea'>, number>;
+    /** The chance is multiplied by this while the company seeks a sale. */
+    seekingSaleMultiplier: number;
+    /** Cash an acquirer needs in order to make an offer, as a multiple of what it would pay. */
+    cashCoverage: number;
+    /** Quarterly chance that a company meeting every requirement proposes to be listed. */
+    ipoQuarterlyProbability: number;
+    /** Standard deviation of the daily change of listed prices. */
+    priceDailyVol: number;
+  };
 }
 
 export interface Params {
@@ -314,6 +327,15 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
     sentimentOnFounding: fraction,
   }),
   dividendPayout: fraction,
+  mna: z.strictObject({
+    offerProbabilityM: z.strictObject({
+      seed: fraction, early: fraction, growth: fraction, mature: fraction, decline: fraction,
+    }),
+    seekingSaleMultiplier: nonNegative,
+    cashCoverage: z.number().min(1),
+    ipoQuarterlyProbability: fraction,
+    priceDailyVol: nonNegative,
+  }),
 });
 
 const paramsSchema: z.ZodType<Params> = z.strictObject({

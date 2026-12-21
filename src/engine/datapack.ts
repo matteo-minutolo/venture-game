@@ -234,6 +234,10 @@ const fraction = z.number().min(0).max(1);
 const range = z
   .tuple([fraction, fraction])
   .refine(([min, max]) => min <= max, { error: 'range minimum is above its maximum' });
+// Below 1: selling all of a company as new shares would take infinitely many.
+const floatRange = z
+  .tuple([fraction, z.number().min(0).lt(1)])
+  .refine(([min, max]) => min <= max, { error: 'range minimum is above its maximum' });
 const names = z.array(text).min(1);
 const moneyRange = z
   .tuple([money, money])
@@ -354,7 +358,7 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   distressGraceMonths: count,
   acquisitionPremium: range,
   ipoMinRevenueY: money,
-  ipoFloat: range,
+  ipoFloat: floatRange,
   listedDailyVolumeCap: fraction,
   taxRate: fraction,
   fundDistributionRate: fraction,

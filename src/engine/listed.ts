@@ -4,7 +4,7 @@ import { isDecidingExit, openMotion } from './governance';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
 import { chance, rand, randNormal } from './rng';
-import { isRaising } from './rounds';
+import { isRaising, voidRoundsOf } from './rounds';
 import { PUBLIC } from './types';
 import type { Company, Id, Motion, World } from './types';
 import { companyOf, mulDiv } from './util';
@@ -22,10 +22,14 @@ export function maybeProposeIpo(w: World, c: Company): Motion | null {
   return chance(w, model.mna.ipoQuarterlyProbability) ? openMotion(w, c.id, 'ipo', null) : null;
 }
 
-/** Lists the company, selling new shares to the public at their true value. */
+/**
+ * Lists the company, selling new shares to the public at their true value. An
+ * open round is voided first: its price dates from before the listing.
+ */
 export function executeIpo(w: World, companyId: Id): void {
   const company = companyOf(w, companyId);
   if (company.listed) throw new Error(`company ${companyId} is already listed`);
+  voidRoundsOf(w, companyId);
   const [min, max] = w.pack.params.ipoFloat;
   const float = min + rand(w) * (max - min);
   // So that the new shares are `float` of the total after the issue.

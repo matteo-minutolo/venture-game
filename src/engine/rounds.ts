@@ -5,7 +5,7 @@
  */
 import { issueShares } from './captable';
 import { monthlyBurn, runwayMonths } from './financials';
-import { openMotion } from './governance';
+import { isDecidingExit, openMotion } from './governance';
 import { chooseTicket, considersRoundToday } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { ESCROW } from './types';
@@ -63,7 +63,10 @@ export function isRaising(w: World, companyId: Id): boolean {
   );
 }
 
-/** Opens a motion for a capital increase if the company is running out of cash. */
+/**
+ * Opens a motion for a capital increase if the company is running out of cash,
+ * unless its shareholders are deciding on a sale or a listing.
+ */
 export function maybeProposeRound(w: World, c: Company): Motion | null {
   const { roundRunwayTriggerMonths, roundTargetMonths, minTicketFloor } = w.pack.params;
   // Before its first month a new idea has no history: its costs are its burn.
@@ -71,7 +74,8 @@ export function maybeProposeRound(w: World, c: Company): Motion | null {
   const burn = isNewIdea ? c.costsM : monthlyBurn(c);
   const runway = isNewIdea ? Math.max(0, balance(w, c.id)) / burn : runwayMonths(w, c);
   if (runway >= roundRunwayTriggerMonths) return null;
-  if ((c.listed && annualProfit(c) > 0) || isRaising(w, c.id)) return null;
+  if (c.listed && annualProfit(c) > 0) return null;
+  if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return null;
 
   const wanted = Math.max(burn * roundTargetMonths, minTicketFloor * MIN_TARGET_TICKETS);
   const targetAmount = Math.round(wanted / CENTS_PER_EURO) * CENTS_PER_EURO;

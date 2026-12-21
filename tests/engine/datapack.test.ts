@@ -107,6 +107,8 @@ describe('data pack', () => {
     ['params.roundMinFill', (r) => (r.params.roundMinFill = -0.1)],
     ['params.ipoFloat.1', (r) => (r.params.ipoFloat = [0.1, 1.5])],
     ['params.ipoFloat', (r) => (r.params.ipoFloat = [0.3, 0.2])],
+    ['params.ipoFloat.1', (r) => (r.params.ipoFloat = [1, 1])],
+    ['params.ipoFloat.1', (r) => (r.params.ipoFloat = [0.2, 1])],
     ['params.acquisitionPremium', (r) => (r.params.acquisitionPremium = [0.5, 0.2])],
     ['params.starts.large.lifestyle', (r) => (r.params.starts.large.lifestyle = 3)],
     ['params', (r) => (r.params.taxrate = 0.26)],

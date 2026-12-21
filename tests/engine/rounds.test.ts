@@ -356,6 +356,19 @@ describe('maybeProposeRound', () => {
     expect(Object.keys(w.motions)).toHaveLength(1);
   });
 
+  it('proposes nothing while the shareholders are deciding on a way out', () => {
+    for (const kind of ['ipo', 'acquisition'] as const) {
+      const { w, c } = burning();
+      const exit = openMotion(w, c.id, kind, null, { acquirerId: 1, pricePerShare: 1 });
+      expect(maybeProposeRound(w, c)).toBeNull();
+      // Passed but not applied yet.
+      exit.status = 'passed';
+      expect(maybeProposeRound(w, c)).toBeNull();
+      exit.reported = true;
+      expect(maybeProposeRound(w, c)).not.toBeNull();
+    }
+  });
+
   it('asks for whole euros, and never too little', () => {
     const odd = burning({ history: months(3, 0, -100_000_33) });
     expect(maybeProposeRound(odd.w, odd.c)!.payload.targetAmount).toBe(2_000_007_00);

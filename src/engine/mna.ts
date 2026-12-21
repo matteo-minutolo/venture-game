@@ -72,7 +72,7 @@ function eligibleAcquirers(w: World, target: Company, pricePerShare: Cents): Id[
   return [...companies, ...funds].map(({ id }) => id).sort((a, b) => a - b);
 }
 
-/** One of the holders at random, the more likely the more cash it has; all have some. */
+/** One of the candidate acquirers at random, the more likely the more cash it has; all have some. */
 function pickByCash(w: World, ids: Id[]): Id {
   let left = rand(w) * ids.reduce((sum, id) => sum + balance(w, id), 0);
   for (const id of ids) {

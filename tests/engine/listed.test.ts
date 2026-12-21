@@ -5,8 +5,8 @@ import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import {
   executeIpo, maybeProposeIpo, resetDailyTrading, stepPricesDay, tradeListed,
 } from '../../src/engine/listed';
-import { openRound } from '../../src/engine/rounds';
-import { PUBLIC, WORLD } from '../../src/engine/types';
+import { commit, openRound } from '../../src/engine/rounds';
+import { ESCROW, PUBLIC, WORLD } from '../../src/engine/types';
 import type { Cents, Company, Id, World } from '../../src/engine/types';
 import { trueValuePerShare } from '../../src/engine/valuation';
 import { mkCompany, mkPerson, mkWorld } from './helpers';
@@ -105,6 +105,19 @@ describe('executeIpo', () => {
       floats.add(sold);
     }
     expect(floats.size).toBeGreaterThan(40);
+  });
+
+  it('voids the open round and gives the commitments back before listing', () => {
+    const { w, c } = setup();
+    const investor = mkPerson(w).id;
+    give(w, investor, 1_000_000_00);
+    const round = openRound(w, c.id, 1_000_000_00);
+    expect(commit(w, round.id, investor, 123_456_78)).toBe('ok');
+    executeIpo(w, c.id);
+    expect(round.status).toBe('void');
+    expect(balance(w, investor)).toBe(1_000_000_00);
+    expect(balance(w, ESCROW)).toBe(0);
+    expect(totalCash(w)).toBe(0);
   });
 
   it('throws if the company is already listed, without side effects', () => {

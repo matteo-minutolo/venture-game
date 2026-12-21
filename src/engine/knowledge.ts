@@ -12,6 +12,11 @@ import { annualProfit, annualRevenue, trueValuation } from './valuation';
 /** Position of each field in the hash behind its error. */
 const FIELD_INDEX: Record<Field, number> = { revenueY: 0, profitY: 1, cash: 2, valuation: 3 };
 const WHAT_INDEX = { quality: 0, ceo: 1 } as const;
+/**
+ * How close an observer looks. Each level draws its own errors: were they shared,
+ * comparing the ranges of two levels would give the truth away.
+ */
+const LEVEL = { outsider: 0, holder: 1, seniorHolder: 2 } as const;
 /** How far the centre of a range strays, as a part of its error; below 1, so the truth stays in. */
 const CENTRE_REACH = 0.9;
 /** Error of a holder's valuation of a private company. */
@@ -48,11 +53,17 @@ function truthOf(w: World, c: Company, f: Field): Cents {
   }
 }
 
+/** Counts quarters: year × 4, plus 0 for January to March up to 3 for October to December. */
+function quarterIndex(d: Day): number {
+  const { y, m } = ymd(d);
+  return y * 4 + Math.floor((m - 1) / 3);
+}
+
 /** The figure as of the last quarter start, or today's if nothing had been recorded by then. */
 function published(w: World, c: Company, f: Exclude<Field, 'valuation'>): Cents {
-  const { y, m } = ymd(w.day);
-  const month = String(m - ((m - 1) % 3)).padStart(2, '0');
-  const quarterStart: Day = dayFromIso(`${y}-${month}-01`);
+  const quarter = quarterIndex(w.day);
+  const month = String((quarter % 4) * 3 + 1).padStart(2, '0');
+  const quarterStart = dayFromIso(`${Math.floor(quarter / 4)}-${month}-01`);
   const past = { ...c, history: c.history.filter((p) => p.day <= quarterStart) };
   const last = past.history.at(-1);
   if (last === undefined) return truthOf(w, c, f);
@@ -65,13 +76,19 @@ function published(w: World, c: Company, f: Exclude<Field, 'valuation'>): Cents 
  * ±`CENTRE_REACH`. It always contains the truth, and its width depends on the
  * centre alone, so the truth cannot be worked out from its ends.
  */
-function blurred(w: World, observerId: Id, c: Company, f: Field, error: number): Estimate {
+function blurred(
+  w: World,
+  observerId: Id,
+  c: Company,
+  f: Field,
+  level: number,
+  error: number,
+): Estimate {
   const truth = truthOf(w, c, f);
   if (truth === 0) return { low: 0, high: 0, exact: false };
 
-  const { y, m } = ymd(w.day);
-  const quarterIndex = y * 4 + Math.floor((m - 1) / 3);
-  const u = 2 * hash01(w.seed, observerId, c.id, FIELD_INDEX[f], quarterIndex) - 1;
+  const draw = hash01(w.seed, observerId, c.id, FIELD_INDEX[f], quarterIndex(w.day), level);
+  const u = 2 * draw - 1;
   const spread = 1 + error;
   const centre = Math.abs(truth) * spread ** (CENTRE_REACH * u);
   const near = centre / spread;
@@ -86,27 +103,32 @@ function blurred(w: World, observerId: Id, c: Company, f: Field, error: number):
 export function estimate(w: World, observerId: Id, c: Company, f: Field): Estimate {
   const access = accessOf(w, observerId, c);
   if (access === 'outsider') {
-    return blurred(w, observerId, c, f, w.pack.params.knowledge.outsiderFinancialError);
+    const error = w.pack.params.knowledge.outsiderFinancialError;
+    return blurred(w, observerId, c, f, LEVEL.outsider, error);
   }
   if (f === 'valuation') {
     // The market tells everyone what a listed company is worth.
     if (c.listed && c.price !== null) return exactly(c.price * c.sharesOutstanding);
-    return blurred(w, observerId, c, f, HOLDER_VALUATION_ERROR);
+    return blurred(w, observerId, c, f, LEVEL.holder, HOLDER_VALUATION_ERROR);
   }
   return exactly(access === 'holder' ? truthOf(w, c, f) : published(w, c, f));
 }
 
-function starsHalfWidth(w: World, observerId: Id, c: Company): number {
+/** How sharply the observer sees stars. */
+function starsSight(w: World, observerId: Id, c: Company): { level: number; half: number } {
   const { holderStarsHalfWidth, outsiderStarsHalfWidth } = w.pack.params.knowledge;
+  let level: number = LEVEL.outsider;
   let half = outsiderStarsHalfWidth;
   if (accessOf(w, observerId, c) === 'holder') {
+    level = LEVEL.holder;
     half = holderStarsHalfWidth;
     const since = w.heldSince[`${observerId}:${c.id}`];
     if (since !== undefined && yearsBetween(since, w.day) >= SENIORITY_YEARS) {
+      level = LEVEL.seniorHolder;
       half -= SENIORITY_GAIN;
     }
   }
-  return Math.max(MIN_STARS_HALF_WIDTH, half);
+  return { level, half: Math.max(MIN_STARS_HALF_WIDTH, half) };
 }
 
 const toHalfStars = (x: number) => Math.round(x * 2) / 2;
@@ -120,8 +142,8 @@ export function stars(
   what: 'quality' | 'ceo',
 ): { low: number; high: number } {
   const value = what === 'quality' ? c.quality : (w.persons[c.ceoId]?.skill ?? AVERAGE_SKILL);
-  const half = starsHalfWidth(w, observerId, c);
-  const u = 2 * hash01(w.seed, observerId, c.id, WHAT_INDEX[what], ymd(w.day).y) - 1;
+  const { level, half } = starsSight(w, observerId, c);
+  const u = 2 * hash01(w.seed, observerId, c.id, WHAT_INDEX[what], ymd(w.day).y, level) - 1;
   const centre = 1 + 4 * value + u * (half - STARS_MARGIN);
 
   // Rounding moves an end by 0.25 at most, so the truth stays inside.

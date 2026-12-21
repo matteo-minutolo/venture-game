@@ -180,6 +180,22 @@ describe('estimate', () => {
     expect(Math.max(...centres)).toBeLessThanOrEqual(reach + 1e-6);
   });
 
+  it('draws afresh for holders, so that two ranges do not give the truth away', () => {
+    const e = mkWorld(1).pack.params.knowledge.outsiderFinancialError;
+    let unrelated = 0;
+    for (let seed = 1; seed <= 100; seed++) {
+      const { w, c, outsider } = setup({}, seed);
+      const uOf = ({ low, high }: { low: number; high: number }, value: number, error: number) =>
+        Math.log(Math.sqrt(low * high) / value) / (0.9 * Math.log(1 + error));
+      const before = uOf(estimate(w, outsider, c, 'valuation'), trueValuation(w, c), e);
+      issueShares(w, c.id, outsider, 1);
+      const after = uOf(estimate(w, outsider, c, 'valuation'), trueValuation(w, c), 0.1);
+      if (Math.abs(before - after) > 0.05) unrelated++;
+    }
+    // Two independent draws in -1..1 fall within 0.05 of each other one time in twenty.
+    expect(unrelated).toBeGreaterThan(85);
+  });
+
   it('shows everyone a listed company exactly, the market value at today\'s price', () => {
     const { w, c, holder, outsider } = setup({ listed: true, price: 7_00 });
     for (const observer of [holder, outsider]) {
@@ -278,6 +294,29 @@ describe('stars', () => {
     expect(new Set(recent)).toEqual(new Set([2]));
     expect(Math.min(...outsiders)).toBeGreaterThanOrEqual(2);
     expect(Math.max(...outsiders)).toBe(3);
+  });
+
+  it('err independently for outsiders, holders and long-standing holders', () => {
+    const middles = (quality: number) => {
+      const { w, c } = setup({ quality });
+      return Array.from({ length: 300 }, (_, i) => {
+        const id = 1000 + i;
+        const middle = () => {
+          const { low, high } = stars(w, id, c, 'quality');
+          return (low + high) / 2;
+        };
+        w.day = dayFromIso('2027-05-15');
+        const outsider = middle();
+        issueShares(w, c.id, id, 1);
+        const holder = middle();
+        // The same year, so that only the seniority differs.
+        w.heldSince[`${id}:${c.id}`] = dayFromIso('2024-05-15');
+        return { outsider, holder, senior: middle() };
+      });
+    };
+    // With one draw scaled by the width, these pairs could never disagree.
+    expect(middles(0.5).some((m) => (m.outsider - 3) * (m.holder - 3) < 0)).toBe(true);
+    expect(middles(0.55).some((m) => m.senior > 3.2 && m.holder < 3.2)).toBe(true);
   });
 
   it('are never sharper than half a star either way', () => {

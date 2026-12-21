@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import {
+  dayFromIso, isMonthStart, isoFromDay, isQuarterStart, isYearStart, yearsBetween, ymd,
+} from '../../src/engine/calendar';
+
+describe('calendar', () => {
+  it('calendar round-trips incl. leap years', () => {
+    expect(isoFromDay(dayFromIso('2027-01-01'))).toBe('2027-01-01');
+    expect(dayFromIso('2028-03-01') - dayFromIso('2028-02-28')).toBe(2);
+    expect(isQuarterStart(dayFromIso('2027-04-01'))).toBe(true);
+  });
+
+  it('counts days from 2000-01-01, also backwards', () => {
+    expect(dayFromIso('2000-01-01')).toBe(0);
+    expect(dayFromIso('1999-12-31')).toBe(-1);
+    expect(isoFromDay(-1)).toBe('1999-12-31');
+    expect(ymd(dayFromIso('1965-07-09'))).toEqual({ y: 1965, m: 7, d: 9 });
+  });
+
+  it('rejects strings that are not real dates', () => {
+    expect(() => dayFromIso('2027-02-29')).toThrow();
+    expect(() => dayFromIso('2027-13-01')).toThrow();
+    expect(() => dayFromIso('01/01/2027')).toThrow();
+  });
+
+  it('recognises month, quarter and year starts', () => {
+    expect(isMonthStart(dayFromIso('2027-02-01'))).toBe(true);
+    expect(isMonthStart(dayFromIso('2027-02-02'))).toBe(false);
+    expect(isQuarterStart(dayFromIso('2027-02-01'))).toBe(false);
+    expect(isQuarterStart(dayFromIso('2027-10-01'))).toBe(true);
+    expect(isYearStart(dayFromIso('2028-01-01'))).toBe(true);
+    expect(isYearStart(dayFromIso('2028-04-01'))).toBe(false);
+  });
+
+  it('counts completed years between two days', () => {
+    const born = dayFromIso('2000-06-15');
+    expect(yearsBetween(born, dayFromIso('2027-06-14'))).toBe(26);
+    expect(yearsBetween(born, dayFromIso('2027-06-15'))).toBe(27);
+    expect(yearsBetween(dayFromIso('2027-06-15'), born)).toBe(-27);
+    expect(yearsBetween(born, born)).toBe(0);
+    const leap = dayFromIso('2028-02-29');
+    expect(yearsBetween(leap, dayFromIso('2029-02-28'))).toBe(0);
+    expect(yearsBetween(leap, dayFromIso('2029-03-01'))).toBe(1);
+  });
+});

@@ -4,6 +4,7 @@
  * `World` must stay plain JSON: no Map, Set, Date, class instances,
  * undefined-valued keys, NaN or Infinity.
  */
+import type { DataPack } from './datapack';
 
 export type Id = number;
 /** Day index, 0 = 2000-01-01. */
@@ -106,6 +107,8 @@ export interface Rng {
 export interface World {
   version: number;
   seed: number;
+  /** World content and tunable parameters, fixed at creation. */
+  pack: DataPack;
   day: Day;
   startDay: Day;
   rng: Rng;

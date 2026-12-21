@@ -1,4 +1,6 @@
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { dayFromIso } from '../../src/engine/calendar';
+import { loadDataPack } from '../../src/engine/datapack';
 import { seedRng } from '../../src/engine/rng';
 import type { World } from '../../src/engine/types';
 
@@ -8,6 +10,7 @@ export function mkWorld(seed: number): World {
   return {
     version: 1,
     seed,
+    pack: loadDataPack(rawFittizioIt),
     day: start,
     startDay: start,
     rng: seedRng(seed),

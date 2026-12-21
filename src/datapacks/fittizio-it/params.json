@@ -1,0 +1,54 @@
+{
+  "initialCompanies": 2000,
+  "initialPersons": 5000,
+  "initialInvestors": 150,
+  "warmupMonths": 24,
+  "founderShares": 1000000,
+  "roundRunwayTriggerMonths": 6,
+  "roundTargetMonths": 20,
+  "roundOpenDays": 45,
+  "roundMinFill": 0.5,
+  "minTicketFloor": 500000,
+  "motionDays": 14,
+  "agendaThreshold": 0.1,
+  "distressGraceMonths": 3,
+  "acquisitionPremium": [
+    0.2,
+    0.5
+  ],
+  "ipoMinRevenueY": 5000000000,
+  "ipoFloat": [
+    0.15,
+    0.25
+  ],
+  "listedDailyVolumeCap": 0.01,
+  "taxRate": 0.26,
+  "fundDistributionRate": 0.8,
+  "lifestyles": [
+    200000,
+    400000,
+    1000000
+  ],
+  "starts": {
+    "modest": {
+      "cash": 5000000,
+      "salary": 250000,
+      "lifestyle": 0
+    },
+    "medium": {
+      "cash": 50000000,
+      "salary": 0,
+      "lifestyle": 1
+    },
+    "large": {
+      "cash": 500000000,
+      "salary": 0,
+      "lifestyle": 2
+    }
+  },
+  "knowledge": {
+    "outsiderFinancialError": 0.3,
+    "outsiderStarsHalfWidth": 1.5,
+    "holderStarsHalfWidth": 0.5
+  }
+}

@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { DataPackError, loadDataPack } from '../../src/engine/datapack';
+import { mkWorld } from './helpers';
+
+/** A private, freely editable copy of the raw pack. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const broken = (edit: (raw: any) => void): unknown => {
+  const raw = structuredClone(rawFittizioIt);
+  edit(raw);
+  return raw;
+};
+
+const problemsOf = (raw: unknown): string[] => {
+  try {
+    loadDataPack(raw);
+  } catch (e) {
+    expect(e).toBeInstanceOf(DataPackError);
+    return (e as DataPackError).problems;
+  }
+  return [];
+};
+
+describe('data pack', () => {
+  it('fittizio-it loads and is coherent', () => {
+    const p = loadDataPack(rawFittizioIt);
+    expect(p.sectors.length).toBeGreaterThanOrEqual(12);
+    expect(new Set(p.sectors.map((s) => s.id)).size).toBe(p.sectors.length);
+    expect(p.names.last.length).toBeGreaterThanOrEqual(300);
+    expect(p.country).toBe('IT');
+    expect(p.currency).toBe('EUR');
+  });
+
+  it('has enough distinct names', () => {
+    const { names } = loadDataPack(rawFittizioIt);
+    const minimum = { male: 150, female: 150, last: 300, companyPrefix: 80, companySuffix: 30 };
+    for (const [list, min] of Object.entries(minimum)) {
+      const xs = names[list as keyof typeof minimum];
+      expect(xs.length, list).toBeGreaterThanOrEqual(min);
+      expect(new Set(xs).size, list).toBe(xs.length);
+    }
+  });
+
+  it('has plausible sector numbers', () => {
+    const { sectors } = loadDataPack(rawFittizioIt);
+    for (const s of sectors) {
+      expect(s.growth >= -0.01 && s.growth <= 0.12, `${s.id} growth`).toBe(true);
+      expect(s.margin >= 0.03 && s.margin <= 0.35, `${s.id} margin`).toBe(true);
+      expect(s.revenueMultiple >= 0.5 && s.revenueMultiple <= 8, `${s.id} revenue`).toBe(true);
+      expect(s.ebitdaMultiple >= 4 && s.ebitdaMultiple <= 14, `${s.id} ebitda`).toBe(true);
+    }
+    const founded = sectors.reduce((sum, s) => sum + s.foundingRate, 0);
+    expect(founded).toBeGreaterThanOrEqual(250);
+    expect(founded).toBeLessThanOrEqual(400);
+  });
+
+  it('is carried by the world as plain JSON', () => {
+    const w = mkWorld(1);
+    expect(w.pack.id).toBe('fittizio-it');
+    expect(JSON.parse(JSON.stringify(w.pack))).toStrictEqual(w.pack);
+  });
+
+  it('rejects a broken pack with all problems listed', () => {
+    expect(() => loadDataPack({ id: 'x', sectors: [{ id: 'a', growth: 'fast' }] })).toThrowError(
+      /sectors.*growth/s,
+    );
+  });
+
+  it('puts every problem in the error and in its message', () => {
+    const raw = broken((r) => {
+      r.sectors[0].growth = 'fast';
+      r.sectors[2].id = r.sectors[1].id;
+      r.names.male = [];
+      r.params.taxRate = 2;
+    });
+    const problems = problemsOf(raw);
+    expect(problems).toHaveLength(4);
+    for (const path of ['sectors.0.growth', 'sectors.2.id', 'names.male', 'params.taxRate']) {
+      expect(problems.some((p) => p.startsWith(`${path}: `)), path).toBe(true);
+    }
+    expect(() => loadDataPack(raw)).toThrowError(problems.join('\n'));
+  });
+
+  it.each<[string, (r: any) => void]>([ // eslint-disable-line @typescript-eslint/no-explicit-any
+    ['sectors.1.id', (r) => (r.sectors[1].id = r.sectors[0].id)],
+    ['sectors', (r) => (r.sectors = [])],
+    ['names.last', (r) => (r.names.last = [])],
+    ['names.female.0', (r) => (r.names.female[0] = '')],
+    ['params.minTicketFloor', (r) => (r.params.minTicketFloor = 10.5)],
+    ['params.minTicketFloor', (r) => (r.params.minTicketFloor = -1)],
+    ['params.starts.modest.salary', (r) => (r.params.starts.modest.salary = -1)],
+    ['params.lifestyles.0', (r) => (r.params.lifestyles[0] = 0.5)],
+    ['sectors.0.marketSize', (r) => (r.sectors[0].marketSize = -100)],
+    ['sectors.0.margin', (r) => (r.sectors[0].margin = 1.2)],
+    ['params.roundMinFill', (r) => (r.params.roundMinFill = -0.1)],
+    ['params.ipoFloat.1', (r) => (r.params.ipoFloat = [0.1, 1.5])],
+    ['params.ipoFloat', (r) => (r.params.ipoFloat = [0.3, 0.2])],
+    ['params.acquisitionPremium', (r) => (r.params.acquisitionPremium = [0.5, 0.2])],
+    ['params.starts.large.lifestyle', (r) => (r.params.starts.large.lifestyle = 3)],
+    ['params', (r) => (r.params.taxrate = 0.26)],
+    ['params.motionDays', (r) => delete r.params.motionDays],
+  ])('rejects a bad %s', (path, edit) => {
+    const problems = problemsOf(broken(edit));
+    expect(problems).toHaveLength(1);
+    expect(problems[0]?.startsWith(`${path}: `), problems[0]).toBe(true);
+  });
+
+  it('rejects input that is not an object', () => {
+    expect(problemsOf(null)).not.toHaveLength(0);
+  });
+});

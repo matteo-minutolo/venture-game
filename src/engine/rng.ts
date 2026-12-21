@@ -63,7 +63,7 @@ export function hash01(...parts: number[]): number {
   let h = mix32(parts.length);
   for (const part of parts) {
     // Explicit byte order, so the result is the same on every machine.
-    view.setFloat64(0, part, true);
+    view.setFloat64(0, part + 0, true); // turns -0 into 0
     h = mix32(h ^ view.getUint32(0, true));
     h = mix32(h ^ view.getUint32(4, true));
   }

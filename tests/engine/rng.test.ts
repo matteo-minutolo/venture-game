@@ -77,4 +77,22 @@ describe('rng', () => {
     expect(xs.reduce((s, x) => s + x, 0) / xs.length).toBeCloseTo(0.5, 1);
     expect(new Set(xs).size).toBeGreaterThan(9_990);
   });
+
+  it('hash01 treats -0 and 0 as the same number', () => {
+    expect(hash01(-0)).toBe(hash01(0));
+    expect(hash01(1, -0, 3)).toBe(hash01(1, 0, 3));
+  });
+
+  // Golden vectors: saved games depend on these exact outputs. A failure here
+  // means the algorithm changed and old saves would replay differently.
+  it('rand keeps its exact sequence for seed 42', () => {
+    expect(draw(mkWorld(42), 5)).toEqual([
+      0.23955312534235418, 0.5859209857881069, 0.09323416277766228,
+      0.19866962218657136, 0.44710162095725536,
+    ]);
+  });
+
+  it('hash01 keeps its exact output', () => {
+    expect(hash01(1, 2, 3)).toBe(0.9972435589879751);
+  });
 });

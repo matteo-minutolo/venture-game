@@ -5,7 +5,7 @@ import type { Sector } from './datapack';
 import { balance, transfer } from './ledger';
 import { randNormal } from './rng';
 import { WORLD } from './types';
-import type { Cents, Company, MonthPoint, Stage, World } from './types';
+import type { Cents, Company, MonthPoint, World } from './types';
 import { annualRevenue, trueValuation } from './valuation';
 
 const HISTORY_MONTHS = 120;
@@ -65,24 +65,36 @@ function monthlyCosts(w: World, c: Company, sector: Sector): Cents {
   return Math.round(overhead + staff + variable);
 }
 
-/** True if the last 12 months earned too little compared with the 12 before them. */
-function hasFallenYearOnYear(w: World, c: Company): boolean {
-  if (c.history.length < 24) return false;
+/**
+ * The yearly check of an established company, once every 12 months of age:
+ * two bad years in a row turn mature into decline, a year of growth turns it back.
+ */
+function checkYear(w: World, c: Company): void {
+  if (monthsBetween(c.foundedDay, w.day) % 12 !== 0 || c.history.length < 24) return;
   const revenue = (months: MonthPoint[]) => months.reduce((sum, m) => sum + m.revenue, 0);
   const before = revenue(c.history.slice(-24, -12));
-  const { declineYoYThreshold } = w.pack.params.model;
-  return revenue(c.history.slice(-12)) < before * (1 - declineYoYThreshold);
+  const last = revenue(c.history.slice(-12));
+  const fallen = last < before * (1 - w.pack.params.model.declineYoYThreshold);
+  c.badYears = fallen ? c.badYears + 1 : 0;
+  if (c.stage === 'mature' && c.badYears >= 2) {
+    c.stage = 'decline';
+  } else if (c.stage === 'decline' && last > before) {
+    c.stage = 'mature';
+    c.badYears = 0;
+  }
 }
 
-/** At most one step a month; only a mature company can decline, and decline is final. */
-function nextStage(w: World, c: Company): Stage {
-  if (c.stage === 'decline') return 'decline';
-  const p = w.pack.params.model;
-  if (c.stage === 'mature') return hasFallenYearOnYear(w, c) ? 'decline' : 'mature';
+/** At most one step a month towards maturity; after that, only the yearly check moves it. */
+function updateStage(w: World, c: Company): void {
+  if (c.stage === 'mature' || c.stage === 'decline') {
+    checkYear(w, c);
+    return;
+  }
   const next = NEXT_STAGE[c.stage];
-  const gate = p.stageGates[next];
-  const ready = annualRevenue(c) >= gate.minRevenueY && monthsBetween(c.foundedDay, w.day) >= gate.minAgeMonths;
-  return ready ? next : c.stage;
+  const gate = w.pack.params.model.stageGates[next];
+  const ready =
+    annualRevenue(c) >= gate.minRevenueY && monthsBetween(c.foundedDay, w.day) >= gate.minAgeMonths;
+  if (ready) c.stage = next;
 }
 
 /** Advances a company by one month; cash may go negative. */
@@ -108,7 +120,7 @@ export function stepCompanyMonth(w: World, c: Company): void {
   // Share, stage and valuation all read the history just updated.
   c.marketShare =
     sector.marketSize > 0 ? Math.min(1, annualRevenue(c) / sector.marketSize) : 0;
-  c.stage = nextStage(w, c);
+  updateStage(w, c);
   point.valuation = trueValuation(w, c);
 }
 

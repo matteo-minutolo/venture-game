@@ -173,15 +173,16 @@ describe('stepCompanyMonth', () => {
     expect(ready.stage).toBe('growth');
   });
 
-  it('declines when a year of revenue falls well below the year before, despite the noise', () => {
+  it('declines after the second bad year in a row, despite the noise', () => {
     const w = mkWorld(8);
     w.pack.params.model.baseGrowth.mature = -0.025;
+    for (const s of w.pack.sectors) s.growth = 0; // or fast-growing sectors soften the fall
     const cs = cohort(w, () => ({ stage: 'mature', revenueM: 1_000_000_00 }));
-    run(w, 23);
-    // Less than two years of history: nothing to compare yet.
-    expect(cs.every((c) => c.stage === 'mature')).toBe(true);
-    run(w, 37);
-    expect(cs.every((c) => c.stage === 'decline')).toBe(true);
+    // The first check with two years of history to compare is the first bad year.
+    run(w, 35);
+    expect(cs.every((c) => c.stage === 'mature' && c.badYears === 1)).toBe(true);
+    run(w, 1);
+    expect(cs.every((c) => c.stage === 'decline' && c.badYears === 2)).toBe(true);
   });
 
   it('stays mature while revenue grows, despite the noise', () => {
@@ -202,22 +203,76 @@ describe('stepCompanyMonth', () => {
     expect(c.stage).toBe('mature');
   });
 
-  it('declines only past the year-on-year threshold', () => {
-    // A year at `before` followed by a year at about `after`, with no noise or drift.
-    const stageAfter = (after: Cents) => {
-      const w = mkWorld(8);
-      w.pack.params.model.noiseSd.mature = 0;
-      w.pack.params.model.baseGrowth.mature = 0;
-      for (const s of w.pack.sectors) s.growth = 0;
-      const before = 1_000_000_00;
-      const c = mkCompany(w, {
-        stage: 'mature', revenueM: after, history: flat(12, before).concat(flat(11, after)),
-      });
+  /** A world where revenue only changes when a test sets it. */
+  const stillWorld = () => {
+    const w = mkWorld(8);
+    w.pack.params.model.noiseSd.mature = w.pack.params.model.noiseSd.decline = 0;
+    w.pack.params.model.baseGrowth.mature = w.pack.params.model.baseGrowth.decline = 0;
+    for (const s of w.pack.sectors) s.growth = 0;
+    return w;
+  };
+  const BEFORE = 1_000_000_00;
+  /** A company one month short of its yearly check, a year at `BEFORE` then one at `after`. */
+  const beforeCheck = (w: World, after: Cents, overrides: Partial<Company> = {}) =>
+    mkCompany(w, {
+      stage: 'mature',
+      foundedDay: dayFromIso('2025-02-01'),
+      revenueM: after,
+      history: flat(12, BEFORE).concat(flat(11, after)),
+      ...overrides,
+    });
+
+  it('counts a bad year only past the year-on-year threshold', () => {
+    const badYearsAfter = (after: Cents) => {
+      const w = stillWorld();
+      const c = beforeCheck(w, after);
       run(w, 1);
-      return c.stage;
+      return c.badYears;
     };
-    expect(stageAfter(930_000_00)).toBe('mature'); // -7%
-    expect(stageAfter(910_000_00)).toBe('decline'); // -9%
+    expect(badYearsAfter(930_000_00)).toBe(0); // -7%
+    expect(badYearsAfter(910_000_00)).toBe(1); // -9%
+  });
+
+  it('checks once every 12 months of age, not every month', () => {
+    const w = stillWorld();
+    const c = beforeCheck(w, 500_000_00, { foundedDay: dayFromIso('2025-04-01') });
+    run(w, 2);
+    expect([c.stage, c.badYears]).toEqual(['mature', 0]);
+    run(w, 1);
+    expect([c.stage, c.badYears]).toEqual(['mature', 1]);
+    run(w, 11);
+    expect([c.stage, c.badYears]).toEqual(['mature', 1]);
+  });
+
+  it('forgets a bad year when the next one is flat', () => {
+    const w = stillWorld();
+    const c = beforeCheck(w, 500_000_00);
+    run(w, 1);
+    expect([c.stage, c.badYears]).toEqual(['mature', 1]);
+    run(w, 12);
+    expect([c.stage, c.badYears]).toEqual(['mature', 0]);
+    c.revenueM = 400_000_00;
+    run(w, 12);
+    expect([c.stage, c.badYears]).toEqual(['mature', 1]);
+  });
+
+  it('returns a declining company to mature after a year of growth', () => {
+    const w = stillWorld();
+    const grown = beforeCheck(w, BEFORE + 100, { stage: 'decline', badYears: 2 });
+    const same = beforeCheck(w, BEFORE, { stage: 'decline', badYears: 2 });
+    run(w, 1);
+    expect([grown.stage, grown.badYears]).toEqual(['mature', 0]);
+    expect(same.stage).toBe('decline');
+    run(w, 12);
+    expect([grown.stage, same.stage]).toEqual(['mature', 'decline']);
+  });
+
+  it('counts no bad years before maturity', () => {
+    const w = stillWorld();
+    w.pack.params.model.noiseSd.growth = 0;
+    const c = beforeCheck(w, 500_000_00, { stage: 'growth' });
+    run(w, 1);
+    expect([c.stage, c.badYears]).toEqual(['growth', 0]);
   });
 
   it('hires as revenue grows and shrinks in decline', () => {

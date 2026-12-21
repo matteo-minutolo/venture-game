@@ -72,7 +72,7 @@ export interface ModelParams {
   firstRevenueM: Cents;
   /** What it takes to advance to each stage. */
   stageGates: Record<'seed' | 'early' | 'growth' | 'mature', StageGate>;
-  /** A mature company declines when a year's revenue is this fraction below the year before. */
+  /** A year is bad when its revenue is this fraction below the year before; two in a row mean decline. */
   declineYoYThreshold: number;
   /** Monthly fixed costs other than staff, by stage. */
   overheadM: Record<Stage, Cents>;

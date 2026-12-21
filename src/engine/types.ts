@@ -73,6 +73,8 @@ export interface Company {
   /** Per share, listed only. */
   price: Cents | null;
   distressMonths: number;
+  /** Yearly checks in a row with revenue well below the year before (see financials.ts). */
+  badYears: number;
   seekingSaleUntil: Day | null;
   /** Last 120 months. */
   history: MonthPoint[];

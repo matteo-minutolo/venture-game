@@ -4,7 +4,8 @@ import { companiesOf, stake, transferShares } from './captable';
 import { balance, newId, transfer } from './ledger';
 import { chance, pick, randInt, randNormal } from './rng';
 import { withdrawAll } from './rounds';
-import type { Cents, Family, Id, Person, World } from './types';
+import type { Cents, Company, Family, Id, Person, World } from './types';
+import { companiesById } from './util';
 import { trueValuation } from './valuation';
 
 const ADULT_AGE = 18;
@@ -14,14 +15,14 @@ const NEW_HEIR_AGE = [25, 45] as const;
 const DAYS_PER_YEAR = 365.2425;
 
 /** A birthday that makes someone today between `min` and `max` years old. */
-function randomBirthDay(w: World, [min, max]: readonly [number, number]): number {
+export function randomBirthDay(w: World, [min, max]: readonly [number, number]): number {
   const years = randInt(w, min, max);
   // The margins absorb leap days, so the completed years are exactly `years`.
   return w.day - Math.ceil(years * DAYS_PER_YEAR) - 2 - randInt(w, 0, 360);
 }
 
 function createFamily(w: World, name: string): Family {
-  const family = { id: newId(w), name };
+  const family: Family = { id: newId(w), name, memberIds: [] };
   w.families[family.id] = family;
   return family;
 }
@@ -57,6 +58,7 @@ export function createPerson(
     isPlayer: false,
   };
   w.persons[person.id] = person;
+  w.families[person.familyId]!.memberIds.push(person.id);
   return person;
 }
 
@@ -93,14 +95,10 @@ export function stepPeopleYear(w: World): Id[] {
 
 /** The oldest living adult of the family, or else a new one. */
 function heirOf(w: World, dead: Person): Person {
-  const [eldest] = Object.values(w.persons)
-    .filter(
-      (p) =>
-        p.familyId === dead.familyId &&
-        p.id !== dead.id &&
-        p.deathDay === null &&
-        age(w, p) >= ADULT_AGE,
-    )
+  // Relatives who died on the same day may still be waiting for their own `settleDeath`.
+  const [eldest] = w.families[dead.familyId]!.memberIds
+    .map((id) => w.persons[id]!)
+    .filter((p) => p.deathDay === null && age(w, p) >= ADULT_AGE)
     .sort((a, b) => a.birthDay - b.birthDay || a.id - b.id);
   return (
     eldest ??
@@ -117,12 +115,23 @@ function passInvestorProfile(w: World, dead: Person, heir: Person): void {
   w.investorProfiles[heir.id] = { ...profile, holderId: heir.id };
 }
 
+/** Puts someone new to the world at the head of the company, in place of whoever leads it. */
+export function appointNewCeo(w: World, company: Company): Person {
+  const ceo = createPerson(w);
+  w.roles = w.roles.filter((r) => r.companyId !== company.id || r.kind !== 'ceo');
+  w.roles.push({ personId: ceo.id, companyId: company.id, kind: 'ceo', sinceDay: w.day });
+  company.ceoId = ceo.id;
+  return ceo;
+}
+
 /** Passes everything a dead person holds to an heir and fills the posts they held. */
 export function settleDeath(w: World, personId: Id): void {
   const dead = w.persons[personId];
   if (dead === undefined) throw new Error(`unknown person ${personId}`);
   if (dead.deathDay === null) throw new Error(`person ${personId} is alive`);
 
+  const family = w.families[dead.familyId]!;
+  family.memberIds = family.memberIds.filter((id) => id !== dead.id);
   const heir = heirOf(w, dead);
   passInvestorProfile(w, dead, heir);
   // The dead subscribe to nothing: what they had in escrow is inherited as cash.
@@ -135,11 +144,9 @@ export function settleDeath(w: World, personId: Id): void {
   }
 
   w.roles = w.roles.filter((r) => r.personId !== dead.id);
-  for (const company of Object.values(w.companies)) {
+  for (const company of companiesById(w)) {
     if (company.ceoId !== dead.id) continue;
-    const ceo = createPerson(w);
-    company.ceoId = ceo.id;
-    w.roles.push({ personId: ceo.id, companyId: company.id, kind: 'ceo', sinceDay: w.day });
+    appointNewCeo(w, company);
   }
 }
 

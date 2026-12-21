@@ -43,21 +43,27 @@ function nextRevenue(w: World, c: Company, sector: Sector): Cents {
   return Math.min(revenue, Math.floor(sector.marketSize / 12));
 }
 
-/** Staff follows revenue with a delay, always by at least one person. */
-function nextEmployees(w: World, c: Company, sector: Sector): number {
+/** The staff that this month's revenue calls for. */
+export function wantedStaff(w: World, c: Company, sector: Sector): number {
   const p = w.pack.params.model;
   const payroll = c.revenueM * (1 - sector.margin) * p.payrollShare;
-  const wanted = Math.max(
+  return Math.max(
     p.minStaff[c.stage],
     Math.round((p.staffing[c.stage] * payroll) / p.employeeCostM),
   );
-  const gap = wanted - c.employees;
+}
+
+/** Staff follows revenue with a delay, always by at least one person. */
+function nextEmployees(w: World, c: Company, sector: Sector): number {
+  const p = w.pack.params.model;
+  const gap = wantedStaff(w, c, sector) - c.employees;
   return gap >= 0
     ? c.employees + Math.ceil(gap * p.hireRate)
     : c.employees - Math.ceil(-gap * p.fireRate);
 }
 
-function monthlyCosts(w: World, c: Company, sector: Sector): Cents {
+/** Overhead, staff and what varies with revenue. */
+export function monthlyCosts(w: World, c: Company, sector: Sector): Cents {
   const p = w.pack.params.model;
   const overhead = p.overheadM[c.stage] * (1 + p.capitalOverhead * sector.capitalIntensity);
   const staff = c.employees * p.employeeCostM;

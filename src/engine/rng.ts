@@ -57,15 +57,22 @@ export function pick<T>(w: World, xs: readonly T[]): T {
   return xs[randInt(w, 0, xs.length - 1)] as T;
 }
 
+/** Only a workspace for `hash01`, which overwrites it before reading it. */
+const scratch = new DataView(new ArrayBuffer(8));
+
+function absorb(h: number, part: number): number {
+  // Explicit byte order, so the result is the same on every machine.
+  scratch.setFloat64(0, part + 0, true); // turns -0 into 0
+  return mix32(mix32(h ^ scratch.getUint32(0, true)) ^ scratch.getUint32(4, true));
+}
+
 /** Stateless hash of a list of numbers to [0,1). Never touches `world.rng`. */
 export function hash01(...parts: number[]): number {
-  const view = new DataView(new ArrayBuffer(8));
-  let h = mix32(parts.length);
-  for (const part of parts) {
-    // Explicit byte order, so the result is the same on every machine.
-    view.setFloat64(0, part + 0, true); // turns -0 into 0
-    h = mix32(h ^ view.getUint32(0, true));
-    h = mix32(h ^ view.getUint32(4, true));
-  }
-  return h / TWO_32;
+  return parts.reduce(absorb, mix32(parts.length)) / TWO_32;
+}
+
+/** Same as `hash01(a, b, last)` for many values of `last`, faster. */
+export function hashWithLast(a: number, b: number): (last: number) => number {
+  const h = absorb(absorb(mix32(3), a), b);
+  return (last) => absorb(h, last) / TWO_32;
 }

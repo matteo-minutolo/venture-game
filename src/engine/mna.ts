@@ -8,7 +8,7 @@ import { addNews, concernsPlayer } from './news';
 import { chance, rand } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
 import type { Cents, Company, Id, World } from './types';
-import { companyOf } from './util';
+import { companiesById, companyOf } from './util';
 import { trueValuation, trueValuePerShare } from './valuation';
 
 /** An acquiring company is worth at least this many times the target. */
@@ -51,7 +51,7 @@ function eligibleAcquirers(w: World, target: Company, pricePerShare: Cents): Id[
     sharesToBuy(target, id) > 0 && canAfford(w, target, id, pricePerShare);
   const leastValue = ACQUIRER_VALUE_RATIO * trueValuation(w, target);
 
-  const companies = Object.values(w.companies).filter(
+  const companies = companiesById(w).filter(
     (c) =>
       c.sectorId === target.sectorId &&
       (c.stage === 'growth' || c.stage === 'mature') &&
@@ -85,7 +85,7 @@ function pickByCash(w: World, ids: Id[]): Id {
 /** This month's offers: each opens a motion for the shareholders of the target. */
 export function stepAcquisitionsMonth(w: World): void {
   const [minPremium, maxPremium] = w.pack.params.acquisitionPremium;
-  for (const target of Object.values(w.companies).sort((a, b) => a.id - b.id)) {
+  for (const target of companiesById(w)) {
     const probability = offerProbability(w, target);
     if (probability === 0 || !chance(w, probability)) continue;
     if (isRaising(w, target.id) || isDecidingExit(w, target.id)) continue;

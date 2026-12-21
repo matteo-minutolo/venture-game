@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assertCapTableConsistent, issueShares, stake } from '../../src/engine/captable';
-import { castVote, openMotion } from '../../src/engine/governance';
+import { castVote, openMotion, stepMotionsDay } from '../../src/engine/governance';
 import {
   aiEstimateValue, chooseTicket, distributeExit, stepFundsYear,
 } from '../../src/engine/investors';
@@ -364,7 +364,7 @@ describe('maybeProposeRound', () => {
       // Passed but not applied yet.
       exit.status = 'passed';
       expect(maybeProposeRound(w, c)).toBeNull();
-      exit.reported = true;
+      expect(stepMotionsDay(w, () => null)).toEqual([exit]);
       expect(maybeProposeRound(w, c)).not.toBeNull();
     }
   });
@@ -417,13 +417,28 @@ describe('maybeProposeRound', () => {
     expect(maybeProposeRound(w, c)).not.toBeNull();
   });
 
+  it('waits 90 days after a round that failed, not after one that was called off', () => {
+    const { w, c } = burning();
+    openRound(w, c.id, 1_000_000_00);
+    voidRoundsOf(w, c.id);
+    expect(c.lastFailedRoundDay).toBeNull();
+    expect(maybeProposeRound(w, c)).not.toBeNull();
+    const failed = burning();
+    closeNow(failed.w, openRound(failed.w, failed.c.id, 1_000_000_00));
+    expect(failed.c.lastFailedRoundDay).toBe(failed.w.day);
+    failed.w.day += 89;
+    expect(maybeProposeRound(failed.w, failed.c)).toBeNull();
+    failed.w.day += 1;
+    expect(maybeProposeRound(failed.w, failed.c)).not.toBeNull();
+  });
+
   it('stays quiet while a passed capital increase waits to be applied', () => {
     const { w, c } = burning();
     const m = maybeProposeRound(w, c)!;
     castVote(w, m.id, Number(Object.keys(c.shares)[0]), 'yes');
     expect([m.status, m.reported]).toEqual(['passed', false]);
     expect(maybeProposeRound(w, c)).toBeNull();
-    m.reported = true;
+    expect(stepMotionsDay(w, () => null)).toEqual([m]);
     expect(maybeProposeRound(w, c)).not.toBeNull();
   });
 

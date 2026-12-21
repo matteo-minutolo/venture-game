@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  dayFromIso, isMonthStart, isoFromDay, isQuarterStart, isYearStart, monthsBetween, yearsBetween, ymd,
+  addMonths, dayFromIso, isMonthStart, isoFromDay, isQuarterStart, isYearStart, monthsBetween,
+  yearsBetween, ymd,
 } from '../../src/engine/calendar';
 
 describe('calendar', () => {
@@ -50,5 +51,15 @@ describe('calendar', () => {
     expect(monthsBetween(from, dayFromIso('2027-02-15'))).toBe(1);
     expect(monthsBetween(from, dayFromIso('2029-03-20'))).toBe(26);
     expect(monthsBetween(dayFromIso('2027-02-15'), from)).toBe(-1);
+  });
+
+  it('adds and takes away months, keeping the day where it exists', () => {
+    const later = (iso: string, n: number) => isoFromDay(addMonths(dayFromIso(iso), n));
+    expect(later('2027-01-01', -24)).toBe('2025-01-01');
+    expect(later('2027-11-15', 3)).toBe('2028-02-15');
+    expect(later('2027-03-31', -1)).toBe('2027-02-28');
+    expect(later('2028-01-31', 1)).toBe('2028-02-29');
+    expect(later('2001-05-10', -480)).toBe('1961-05-10');
+    expect(later('2027-05-31', 0)).toBe('2027-05-31');
   });
 });

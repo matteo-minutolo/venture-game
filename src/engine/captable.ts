@@ -5,17 +5,16 @@
  * Holders with no shares and holders with no companies have no entry at all.
  */
 import type { Id, World } from './types';
-import { companyOf } from './util';
+import { companyOf, insertAscending } from './util';
 
 function assertShareCount(n: number): void {
   if (!Number.isSafeInteger(n) || n <= 0) throw new Error(`invalid number of shares: ${n}`);
 }
 
+/** Records that a holder without shares of the company is about to have some. */
 function addToIndex(w: World, holderId: Id, companyId: Id): void {
   const ids = w.holdings[holderId] ?? [];
-  if (ids.includes(companyId)) return;
-  ids.push(companyId);
-  ids.sort((a, b) => a - b);
+  insertAscending(ids, companyId);
   w.holdings[holderId] = ids;
   w.heldSince[`${holderId}:${companyId}`] = w.day;
 }
@@ -32,9 +31,10 @@ export function issueShares(w: World, companyId: Id, holderId: Id, n: number): v
   assertShareCount(n);
   const outstanding = company.sharesOutstanding + n;
   if (!Number.isSafeInteger(outstanding)) throw new Error(`too many shares: ${outstanding}`);
-  company.shares[holderId] = (company.shares[holderId] ?? 0) + n;
+  const held = company.shares[holderId] ?? 0;
+  if (held === 0) addToIndex(w, holderId, companyId);
+  company.shares[holderId] = held + n;
   company.sharesOutstanding = outstanding;
-  addToIndex(w, holderId, companyId);
 }
 
 export function transferShares(w: World, companyId: Id, from: Id, to: Id, n: number): void {
@@ -49,8 +49,9 @@ export function transferShares(w: World, companyId: Id, from: Id, to: Id, n: num
   } else {
     company.shares[from] = held - n;
   }
-  company.shares[to] = (company.shares[to] ?? 0) + n;
-  addToIndex(w, to, companyId);
+  const heldByTo = company.shares[to] ?? 0;
+  if (heldByTo === 0) addToIndex(w, to, companyId);
+  company.shares[to] = heldByTo + n;
 }
 
 /** Voids every share of a company (bankruptcy or absorption). */

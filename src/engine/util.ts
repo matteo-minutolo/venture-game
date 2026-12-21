@@ -8,6 +8,18 @@ export function companyOf(w: World, companyId: Id): Company {
   return company;
 }
 
+/** Every live company, by ascending id. */
+export function companiesById(w: World): Company[] {
+  return w.companyIds.map((id) => w.companies[id]!);
+}
+
+/** Puts the id in its place in an ascending list that does not have it; new ids go last. */
+export function insertAscending(ids: Id[], id: Id): void {
+  let i = ids.length;
+  while (i > 0 && ids[i - 1]! > id) i--;
+  ids.splice(i, 0, id);
+}
+
 /** floor(a * b / divisor) and its remainder, exact even where a * b exceeds 2^53. */
 export function mulDiv(
   a: number,

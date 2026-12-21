@@ -52,7 +52,8 @@ export function executeIpo(w: World, companyId: Id): void {
 export function stepPricesDay(w: World): void {
   const pull = Math.LN2 / PRICE_HALF_LIFE_DAYS;
   const { priceDailyVol } = w.pack.params.model.mna;
-  for (const c of Object.values(w.companies).sort((a, b) => a.id - b.id)) {
+  for (const id of w.companyIds) {
+    const c = w.companies[id]!;
     if (!c.listed || c.price === null) continue;
     const gap = Math.log(trueValuePerShare(w, c) / c.price);
     const change = pull * gap + priceDailyVol * randNormal(w, 0, 1);

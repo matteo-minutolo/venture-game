@@ -13,13 +13,10 @@ export function concernsPlayer(w: World, companyId: Id | null, personId: Id | nu
   return companyId !== null && (w.companies[companyId]?.shares[player] ?? 0) > 0;
 }
 
-/** Drops the oldest entries over the limit, never those about the player. */
+/** Drops the oldest entry not about the player when there are too many. */
 function trim(w: World): void {
-  if (w.news.length <= KEPT_ENTRIES) return;
-  let excess = -KEPT_ENTRIES;
-  for (const n of w.news) if (!n.concernsPlayer) excess++;
-  if (excess <= 0) return;
-  w.news = w.news.filter((n) => n.concernsPlayer || excess-- <= 0);
+  if (w.news.length - w.playerNewsCount <= KEPT_ENTRIES) return;
+  w.news.splice(w.news.findIndex((n) => !n.concernsPlayer), 1);
 }
 
 /**
@@ -32,5 +29,6 @@ export function addNews(
   aboutPlayer: boolean = concernsPlayer(w, entry.companyId, entry.personId),
 ): void {
   w.news.push({ ...entry, id: newId(w), day: w.day, concernsPlayer: aboutPlayer });
+  if (aboutPlayer) w.playerNewsCount += 1;
   trim(w);
 }

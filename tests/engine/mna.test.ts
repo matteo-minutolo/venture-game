@@ -7,7 +7,7 @@ import { commit, openRound } from '../../src/engine/rounds';
 import { ESCROW, WORLD } from '../../src/engine/types';
 import type { Cents, Company, Id, Motion, World } from '../../src/engine/types';
 import { trueValuation, trueValuePerShare } from '../../src/engine/valuation';
-import { mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, runDays } from './helpers';
+import { dropMotions, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, runDays } from './helpers';
 
 const PRICE = 137;
 
@@ -236,10 +236,14 @@ describe('stepAcquisitionsMonth', () => {
       const { w, c, people } = certain();
       mkBuyer(w);
       stepAcquisitionsMonth(w);
-      const before = JSON.stringify([w.cash, w.companies, w.holdings, w.tombstones]);
+      const state = () => {
+        const companies = Object.values(w.companies).map((x) => ({ ...x, pendingMotionIds: [] }));
+        return JSON.stringify([w.cash, companies, w.holdings, w.tombstones]);
+      };
+      const before = state();
       const resolved = runDays(w, 20, () => vote);
       expect(resolved.map((m) => m.status)).toEqual([vote === 'yes' ? 'passed' : 'rejected']);
-      expect(JSON.stringify([w.cash, w.companies, w.holdings, w.tombstones])).toBe(before);
+      expect(state()).toBe(before);
       if (vote === 'no') continue;
       const { acquirerId, pricePerShare } = resolved[0]!.payload;
       expect(executeAcquisition(w, c.id, acquirerId!, pricePerShare!)).toBe(true);
@@ -338,7 +342,7 @@ describe('stepAcquisitionsMonth', () => {
       for (let i = 0; i < 2_000; i++) {
         stepAcquisitionsMonth(w);
         count += acquisitions(w).length;
-        w.motions = {};
+        dropMotions(w);
       }
       return count / 2_000;
     };
@@ -363,8 +367,8 @@ describe('stepAcquisitionsMonth', () => {
       stepAcquisitionsMonth(twin);
       expect(JSON.stringify(twin.motions)).toBe(JSON.stringify(w.motions));
       wins[acquisitions(w)[0]!.payload.acquirerId!]! += 1;
-      w.motions = {};
-      twin.motions = {};
+      dropMotions(w);
+      dropMotions(twin);
     }
     expect(wins[rich]! / 1_000).toBeGreaterThan(0.68);
     expect(wins[rich]! / 1_000).toBeLessThan(0.82);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assertCapTableConsistent, companiesOf, issueShares } from '../../src/engine/captable';
-import { castVote, openMotion } from '../../src/engine/governance';
+import { castVote, openMotion, stepMotionsDay } from '../../src/engine/governance';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import {
   endCompany, foundCompany, maybeProposeDividend, payDividend, stepDistressMonth,
@@ -349,7 +349,7 @@ describe('stepDistressMonth', () => {
     for (let i = 0; i < 4; i++) stepDistressMonth(w, c);
     castVote(w, motion.id, holders[0]!, 'yes');
     stepDistressMonth(w, c);
-    motion.reported = true;
+    expect(stepMotionsDay(w, () => null)).toEqual([motion]);
     const round = openRound(w, c.id, 100_000_00);
     stepDistressMonth(w, c);
     expect([c.distressMonths, c.id in w.companies]).toEqual([6, true]);

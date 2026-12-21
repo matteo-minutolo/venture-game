@@ -3,12 +3,24 @@
  * are not applied here: the daily tick does that with the motions returned by
  * `stepMotionsDay`. Every holder, the player included, votes the same way.
  */
+import { yearsBetween } from './calendar';
 import { holdersOf, stake } from './captable';
+import { runwayMonths } from './financials';
+import { aiEstimateValue } from './investors';
+import { stars } from './knowledge';
 import { newId } from './ledger';
+import { PUBLIC } from './types';
 import type { Company, Id, Motion, MotionKind, World } from './types';
 import { companyOf } from './util';
+import { annualProfit } from './valuation';
 
 const RETENTION_DAYS = 365;
+/** What a founder still running the company wants on top of its value to sell it. */
+const FOUNDER_CEO_PREMIUM = 0.2;
+/** A CEO who seems worse than this many stars should go. */
+const POOR_CEO_STARS = 2.5;
+/** After this many years a fund wants its money back. */
+const FUND_EXIT_YEARS = 6;
 
 const THRESHOLDS: Record<MotionKind, Motion['threshold']> = {
   acquisition: 'twoThirds',
@@ -22,8 +34,24 @@ const THRESHOLDS: Record<MotionKind, Motion['threshold']> = {
 
 type Outcome = 'passed' | 'rejected';
 
-function motionsById(w: World): Motion[] {
-  return Object.values(w.motions).sort((a, b) => a.id - b.id);
+/** The company's motions that are open, or closed by a vote but not yet returned by `stepMotionsDay`. */
+export function pendingMotions(w: World, companyId: Id): Motion[] {
+  return companyOf(w, companyId).pendingMotionIds.map((id) => w.motions[id]!);
+}
+
+/** Forgets the motions that ended long ago. */
+function forgetOldMotions(w: World): void {
+  const isOld = (id: Id) => {
+    const m = w.motions[id]!;
+    return m.status !== 'open' && w.day - m.openedDay > RETENTION_DAYS;
+  };
+  // Ids ascend with the opening day.
+  if (w.motionIds.length === 0 || !isOld(w.motionIds[0]!)) return;
+  w.motionIds = w.motionIds.filter((id) => {
+    if (!isOld(id)) return true;
+    delete w.motions[id];
+    return false;
+  });
 }
 
 /** Yes and no votes, weighted by the shares held now. */
@@ -64,9 +92,9 @@ export function openMotion(
   proposerId: Id | null,
   payload: Record<string, number> = {},
 ): Motion {
-  companyOf(w, companyId);
-  const duplicate = Object.values(w.motions).some(
-    (m) => m.status === 'open' && m.companyId === companyId && m.kind === kind,
+  const company = companyOf(w, companyId);
+  const duplicate = pendingMotions(w, companyId).some(
+    (m) => m.status === 'open' && m.kind === kind,
   );
   if (duplicate) throw new Error(`a ${kind} motion is already open for company ${companyId}`);
   const motion: Motion = {
@@ -83,16 +111,15 @@ export function openMotion(
     reported: false,
   };
   w.motions[motion.id] = motion;
+  w.motionIds.push(motion.id);
+  company.pendingMotionIds.push(motion.id);
   return motion;
 }
 
 /** True if an acquisition or a listing is being voted, or has passed but is not applied yet. */
 export function isDecidingExit(w: World, companyId: Id): boolean {
-  return Object.values(w.motions).some(
-    (m) =>
-      m.companyId === companyId &&
-      (m.kind === 'acquisition' || m.kind === 'ipo') &&
-      (m.status === 'open' || (m.status === 'passed' && !m.reported)),
+  return pendingMotions(w, companyId).some(
+    (m) => (m.kind === 'acquisition' || m.kind === 'ipo') && m.status !== 'rejected',
   );
 }
 
@@ -116,35 +143,77 @@ export function canPropose(w: World, companyId: Id, holderId: Id): boolean {
 }
 
 /**
+ * How a holder run by the game votes, out of economic interest; null (abstaining)
+ * for the public, the player and whoever is not a person, a fund or a live company.
+ */
+export function aiVote(w: World, m: Motion, holderId: Id): 'yes' | 'no' | null {
+  const person = w.persons[holderId];
+  if (holderId === PUBLIC || holderId === w.playerId || person?.isPlayer) return null;
+  const isFund = w.funds[holderId] !== undefined;
+  if (person === undefined && !isFund && w.companies[holderId] === undefined) return null;
+  return isInFavour(w, companyOf(w, m.companyId), m, holderId, isFund) ? 'yes' : 'no';
+}
+
+function isInFavour(w: World, c: Company, m: Motion, holderId: Id, isFund: boolean): boolean {
+  switch (m.kind) {
+    case 'acquisition': {
+      const offer = m.payload.pricePerShare! * c.sharesOutstanding;
+      // A CEO only holds shares as a founder, and gives up more than money by selling.
+      const attachment = holderId === c.ceoId ? FOUNDER_CEO_PREMIUM : 0;
+      return offer >= aiEstimateValue(w, holderId, c.id) * (1 + attachment);
+    }
+    case 'capitalIncrease': {
+      const needsMoney = runwayMonths(w, c) < w.pack.params.roundRunwayTriggerMonths;
+      return needsMoney && !(stake(w, c.id, holderId) > 0.5 && annualProfit(c) > 0);
+    }
+    case 'ipo':
+    case 'dividend':
+      return true;
+    case 'replaceCeo': {
+      const { low, high } = stars(w, holderId, c, 'ceo');
+      return (low + high) / 2 < POOR_CEO_STARS;
+    }
+    case 'liquidation':
+      return c.stage === 'decline' && annualProfit(c) < 0;
+    case 'seekSale': {
+      const since = w.heldSince[`${holderId}:${c.id}`] ?? w.day;
+      // On the anniversary itself it is exactly that many years, not more.
+      return c.stage === 'decline' || (isFund && yearsBetween(since, w.day - 1) >= FUND_EXIT_YEARS);
+    }
+  }
+}
+
+/**
  * Collects the AI votes of motions opened yesterday, closes what is settled or
  * due, and returns every motion passed or rejected since the previous call
- * (votes cast in between included), by ascending id. `aiVote` returning null
+ * (votes cast in between included), by ascending id. `voteOf` returning null
  * means abstaining.
  */
 export function stepMotionsDay(
   w: World,
-  aiVote: (m: Motion, holderId: Id) => 'yes' | 'no' | null,
+  voteOf: (m: Motion, holderId: Id) => 'yes' | 'no' | null,
 ): Motion[] {
   const resolved: Motion[] = [];
-  for (const m of motionsById(w)) {
+  for (const id of w.motionIds) {
+    const m = w.motions[id]!;
+    if (m.reported || m.status === 'void') continue;
+    const company = companyOf(w, m.companyId);
     if (m.status === 'open') {
       if (w.day === m.openedDay + 1) {
         for (const { holderId } of holdersOf(w, m.companyId)) {
           if (m.votes[holderId] !== undefined) continue;
-          const vote = aiVote(m, holderId);
+          const vote = voteOf(m, holderId);
           if (vote !== null) m.votes[holderId] = vote;
         }
       }
       m.status = earlyOutcome(w, m) ?? (w.day >= m.deadlineDay ? finalOutcome(w, m) : 'open');
     }
     if (m.status === 'open') continue;
-    if (!m.reported && m.status !== 'void') {
-      m.reported = true;
-      resolved.push(m);
-    } else if (w.day - m.openedDay > RETENTION_DAYS) {
-      delete w.motions[m.id];
-    }
+    m.reported = true;
+    company.pendingMotionIds = company.pendingMotionIds.filter((pending) => pending !== id);
+    resolved.push(m);
   }
+  forgetOldMotions(w);
   return resolved;
 }
 
@@ -153,7 +222,6 @@ export function stepMotionsDay(
  * those closed by a vote but not yet returned by `stepMotionsDay`.
  */
 export function voidMotionsOf(w: World, companyId: Id): void {
-  for (const m of Object.values(w.motions)) {
-    if (m.companyId === companyId && !m.reported) m.status = 'void';
-  }
+  for (const m of pendingMotions(w, companyId)) m.status = 'void';
+  companyOf(w, companyId).pendingMotionIds = [];
 }

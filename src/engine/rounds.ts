@@ -5,8 +5,8 @@
  */
 import { issueShares } from './captable';
 import { monthlyBurn, runwayMonths } from './financials';
-import { isDecidingExit, openMotion } from './governance';
-import { chooseTicket, considersRoundToday } from './investors';
+import { isDecidingExit, openMotion, pendingMotions } from './governance';
+import { chooseTicket, considersToday } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { ESCROW } from './types';
 import type { Cents, Company, Id, Motion, Round, World } from './types';
@@ -18,6 +18,8 @@ const MIN_TICKET_SHARE = 0.005;
 /** Smallest target proposed, in minimum tickets. */
 const MIN_TARGET_TICKETS = 4;
 const RETENTION_DAYS = 365;
+/** After a failed round, days in which the company does not ask for money again. */
+const RETRY_DAYS = 90;
 const CENTS_PER_EURO = 100;
 
 /** By number of rounds closed before; later ones are all 'D+'. */
@@ -30,7 +32,7 @@ function roundOf(w: World, roundId: Id): Round {
 }
 
 function roundsById(w: World): Round[] {
-  return Object.values(w.rounds).sort((a, b) => a.id - b.id);
+  return w.roundIds.map((id) => w.rounds[id]!);
 }
 
 function commitmentsById(round: Round): { holderId: Id; amount: Cents }[] {
@@ -43,31 +45,38 @@ function committedTotal(round: Round): Cents {
   return Object.values(round.commitments).reduce((sum, amount) => sum + amount, 0);
 }
 
+/** The company's latest round, or undefined if it had none lately. */
+function lastRound(w: World, companyId: Id): Round | undefined {
+  const { lastRoundId } = companyOf(w, companyId);
+  return lastRoundId === null ? undefined : w.rounds[lastRoundId];
+}
+
+export function hasOpenRound(w: World, companyId: Id): boolean {
+  return lastRound(w, companyId)?.status === 'open';
+}
+
 /**
  * True if a round is open or closed just today, or the shareholders are deciding
  * on one or have approved one that is not applied yet.
  */
 export function isRaising(w: World, companyId: Id): boolean {
+  const round = lastRound(w, companyId);
   return (
-    Object.values(w.rounds).some(
-      (r) =>
-        r.companyId === companyId &&
-        (r.status === 'open' || (r.status === 'closed' && r.closesDay === w.day)),
-    ) ||
-    Object.values(w.motions).some(
-      (m) =>
-        m.companyId === companyId &&
-        m.kind === 'capitalIncrease' &&
-        (m.status === 'open' || (m.status === 'passed' && !m.reported)),
+    round?.status === 'open' ||
+    (round?.status === 'closed' && round.closesDay === w.day) ||
+    pendingMotions(w, companyId).some(
+      (m) => m.kind === 'capitalIncrease' && m.status !== 'rejected',
     )
   );
 }
 
 /**
  * Opens a motion for a capital increase if the company is running out of cash,
- * unless its shareholders are deciding on a sale or a listing.
+ * unless its shareholders are deciding on a sale or a listing, or investors have
+ * turned it down in the last 90 days (or it could put off bankruptcy forever).
  */
 export function maybeProposeRound(w: World, c: Company): Motion | null {
+  if (c.lastFailedRoundDay !== null && w.day - c.lastFailedRoundDay < RETRY_DAYS) return null;
   const { roundRunwayTriggerMonths, roundTargetMonths, minTicketFloor } = w.pack.params;
   // Before its first month a new idea has no history: its costs are its burn.
   const isNewIdea = c.stage === 'idea' && c.history.length === 0 && c.costsM > 0;
@@ -89,7 +98,7 @@ export function openRound(w: World, companyId: Id, targetAmount: Cents): Round {
     throw new RangeError(`invalid round target ${targetAmount}`);
   }
   if (company.sharesOutstanding === 0) throw new Error(`company ${companyId} has no shares`);
-  if (Object.values(w.rounds).some((r) => r.companyId === companyId && r.status === 'open')) {
+  if (hasOpenRound(w, companyId)) {
     throw new Error(`a round is already open for company ${companyId}`);
   }
   const { minTicketFloor, roundOpenDays } = w.pack.params;
@@ -107,6 +116,8 @@ export function openRound(w: World, companyId: Id, targetAmount: Cents): Round {
     raised: 0,
   };
   w.rounds[round.id] = round;
+  w.roundIds.push(round.id);
+  company.lastRoundId = round.id;
   return round;
 }
 
@@ -204,6 +215,7 @@ function closeRound(w: World, round: Round): void {
   // Commitments may all be smaller than the price of one share.
   if (!results.some((r) => r.won > 0)) {
     refundAll(w, round, 'failed');
+    company.lastFailedRoundDay = w.day;
     return;
   }
   for (const { holderId, amount, won } of results) {
@@ -217,16 +229,33 @@ function closeRound(w: World, round: Round): void {
   company.roundsClosed += 1;
 }
 
+/** Forgets the rounds that ended long ago. */
+function forgetOldRounds(w: World): void {
+  const isOld = (id: Id) => {
+    const round = w.rounds[id]!;
+    return round.status !== 'open' && w.day - round.openedDay > RETENTION_DAYS;
+  };
+  // Ids ascend with the opening day.
+  if (w.roundIds.length === 0 || !isOld(w.roundIds[0]!)) return;
+  w.roundIds = w.roundIds.filter((id) => {
+    if (!isOld(id)) return true;
+    const company = w.companies[w.rounds[id]!.companyId];
+    if (company?.lastRoundId === id) company.lastRoundId = null;
+    delete w.rounds[id];
+    return false;
+  });
+}
+
 /** AI commitments of the day, then the rounds due today; forgets those over for long. */
 export function stepRoundsDay(w: World): void {
-  const investors = Object.values(w.investorProfiles).sort((a, b) => a.holderId - b.holderId);
+  const investors = Object.values(w.investorProfiles)
+    .sort((a, b) => a.holderId - b.holderId)
+    .map((profile) => ({ profile, looksAt: considersToday(w, profile.holderId) }));
+  forgetOldRounds(w);
   for (const round of roundsById(w)) {
-    if (round.status !== 'open') {
-      if (w.day - round.openedDay > RETENTION_DAYS) delete w.rounds[round.id];
-      continue;
-    }
-    for (const profile of investors) {
-      if (!considersRoundToday(w, profile, round)) continue;
+    if (round.status !== 'open') continue;
+    for (const { profile, looksAt } of investors) {
+      if (!looksAt(round)) continue;
       // Whoever has already committed has already decided.
       if (round.commitments[profile.holderId] !== undefined) continue;
       const ticket = chooseTicket(w, profile, round);

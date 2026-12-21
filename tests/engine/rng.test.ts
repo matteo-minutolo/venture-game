@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chance, hash01, pick, rand, randInt, randNormal, seedRng } from '../../src/engine/rng';
+import { chance, hash01, hashWithLast, pick, rand, randInt, randNormal, seedRng } from '../../src/engine/rng';
 import type { World } from '../../src/engine/types';
 import { mkWorld } from './helpers';
 
@@ -81,6 +81,11 @@ describe('rng', () => {
   it('hash01 treats -0 and 0 as the same number', () => {
     expect(hash01(-0)).toBe(hash01(0));
     expect(hash01(1, -0, 3)).toBe(hash01(1, 0, 3));
+  });
+
+  it('hashWithLast agrees with hash01', () => {
+    const f = hashWithLast(42, 1234);
+    for (const last of [0, 7, -3, 0.5, 2 ** 40]) expect(f(last)).toBe(hash01(42, 1234, last));
   });
 
   // Golden vectors: saved games depend on these exact outputs. A failure here

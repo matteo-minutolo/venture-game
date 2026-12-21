@@ -1,7 +1,7 @@
 /** Birth, yearly dividends, distress and death of companies. */
 import { cancelAllShares, holdersOf, issueShares } from './captable';
 import { sectorById } from './datapack';
-import { openMotion, voidMotionsOf } from './governance';
+import { openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
 import { createPerson } from './people';
@@ -9,10 +9,10 @@ import { chance, pick, randInt, randNormal } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
 import { WORLD } from './types';
 import type { Cents, Company, Id, Motion, Tombstone, World } from './types';
-import { companyOf, mulDiv } from './util';
+import { companiesById, companyOf, mulDiv } from './util';
 import { annualProfit } from './valuation';
 
-const MAX_FOUNDERS = 3;
+export const MAX_FOUNDERS = 3;
 /** Smallest part of a new company a founder holds: 1 / this. */
 const MIN_FOUNDER_PART = 10;
 /** Range of the random weights that split the founder shares. */
@@ -28,13 +28,13 @@ const NAME_ATTEMPTS = 10;
 /** A name no live company has. */
 function companyName(w: World): string {
   const { companyPrefix, companySuffix } = w.pack.names;
-  const taken = new Set(Object.values(w.companies).map((c) => c.name));
+  const isTaken = (name: string) => w.companyIds.some((id) => w.companies[id]!.name === name);
   const draw = () => `${pick(w, companyPrefix)} ${pick(w, companySuffix)}`;
   let name = draw();
-  for (let i = 1; i < NAME_ATTEMPTS && taken.has(name); i++) name = draw();
-  if (!taken.has(name)) return name;
+  for (let i = 1; i < NAME_ATTEMPTS && isTaken(name); i++) name = draw();
+  if (!isTaken(name)) return name;
   let n = 2;
-  while (taken.has(`${name} ${n}`)) n++;
+  while (isTaken(`${name} ${n}`)) n++;
   return `${name} ${n}`;
 }
 
@@ -86,10 +86,14 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
     distressMonths: 0,
     badYears: 0,
     roundsClosed: 0,
+    lastFailedRoundDay: null,
     seekingSaleUntil: null,
+    pendingMotionIds: [],
+    lastRoundId: null,
     history: [],
   };
   w.companies[company.id] = company;
+  w.companyIds.push(company.id);
   w.roles.push({ personId: ceoId, companyId: company.id, kind: 'ceo', sinceDay: w.day });
 
   const total = params.founderShares;
@@ -108,7 +112,7 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
 
 /** Living people who may found again: not the player, not running a company. */
 function possibleFounders(w: World): Id[] {
-  const ceos = new Set(Object.values(w.companies).map((c) => c.ceoId));
+  const ceos = new Set(companiesById(w).map((c) => c.ceoId));
   return Object.values(w.persons)
     .filter((p) => p.deathDay === null && !p.isPlayer && p.id !== w.playerId && !ceos.has(p.id))
     .map((p) => p.id);
@@ -152,8 +156,8 @@ export function maybeProposeDividend(w: World, c: Company): Motion | null {
   const spare = balance(w, c.id) - DIVIDEND_RESERVE_MONTHS * c.costsM;
   const total = Math.min(Math.floor(w.pack.params.model.dividendPayout * profit), spare);
   if (total <= 0) return null;
-  const pending = Object.values(w.motions).some(
-    (m) => m.companyId === c.id && m.kind === 'dividend' && m.status === 'open',
+  const pending = pendingMotions(w, c.id).some(
+    (m) => m.kind === 'dividend' && m.status === 'open',
   );
   return pending ? null : openMotion(w, c.id, 'dividend', null, { total });
 }
@@ -221,6 +225,7 @@ export function endCompany(
     id: companyId, name, sectorId, foundedDay, endedDay: w.day, fate, ...acquirer,
   };
   delete w.companies[companyId];
+  w.companyIds.splice(w.companyIds.indexOf(companyId), 1);
   const data: Record<string, number | string> = { name };
   if (acquirerId !== undefined) data.acquirerId = acquirerId;
   addNews(w, { kind: fate, companyId, personId: null, data }, aboutPlayer);

@@ -40,6 +40,8 @@ export interface Person {
 export interface Family {
   id: Id;
   name: string;
+  /** Living members, ascending (kept by people.ts). */
+  memberIds: Id[];
 }
 
 export interface Role {
@@ -77,7 +79,13 @@ export interface Company {
   badYears: number;
   /** Funding rounds closed successfully so far. */
   roundsClosed: number;
+  /** When its latest funding round failed. */
+  lastFailedRoundDay: Day | null;
   seekingSaleUntil: Day | null;
+  /** Its motions still awaiting an outcome, ascending (kept by governance.ts). */
+  pendingMotionIds: Id[];
+  /** Its latest funding round, as long as `world.rounds` remembers it (kept by rounds.ts). */
+  lastRoundId: Id | null;
   /** Last 120 months. */
   history: MonthPoint[];
 }
@@ -223,17 +231,25 @@ export interface World {
   families: Record<Id, Family>;
   roles: Role[];
   companies: Record<Id, Company>;
+  /** Keys of `companies`, ascending: listing those of a large record is slow. */
+  companyIds: Id[];
   tombstones: Record<Id, Tombstone>;
   /** Holder -> company ids (kept by captable.ts). */
   holdings: Record<Id, Id[]>;
   playerId: Id | null;
   motions: Record<Id, Motion>;
+  /** Keys of `motions`, ascending. */
+  motionIds: Id[];
   funds: Record<Id, Fund>;
   /** By holder id. */
   investorProfiles: Record<Id, InvestorProfile>;
   rounds: Record<Id, Round>;
+  /** Keys of `rounds`, ascending. */
+  roundIds: Id[];
   /** Oldest first. */
   news: News[];
+  /** How many entries of `news` concern the player (kept by news.ts). */
+  playerNewsCount: number;
   /** "holderId:companyId" -> day the holding last started (kept by captable.ts). */
   heldSince: Record<string, Day>;
   /** "holderId:companyId" -> listed shares bought and sold today (kept by listed.ts). */

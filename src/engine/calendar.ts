@@ -38,6 +38,13 @@ export function isYearStart(d: Day): boolean {
   return date.d === 1 && date.m === 1;
 }
 
+/** The same day of the month `n` months later (or earlier); the last day where that month is too short. */
+export function addMonths(day: Day, n: number): Day {
+  const { y, m, d } = ymd(day);
+  const lastOfMonth = new Date(Date.UTC(y, m + n, 0)).getUTCDate();
+  return (Date.UTC(y, m - 1 + n, Math.min(d, lastOfMonth)) - EPOCH_MS) / DAY_MS;
+}
+
 /** Completed years from a to b (an age); negative if b is before a. */
 export function yearsBetween(a: Day, b: Day): number {
   if (b < a) return 0 - yearsBetween(b, a);

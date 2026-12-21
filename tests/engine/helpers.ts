@@ -4,6 +4,7 @@ import { loadDataPack } from '../../src/engine/datapack';
 import { stepMotionsDay } from '../../src/engine/governance';
 import { seedRng } from '../../src/engine/rng';
 import { stepRoundsDay } from '../../src/engine/rounds';
+import { insertAscending } from '../../src/engine/util';
 import type {
   Company, Fund, Id, InvestorProfile, Motion, Person, Round, World,
 } from '../../src/engine/types';
@@ -24,14 +25,18 @@ export function mkWorld(seed: number): World {
     families: {},
     roles: [],
     companies: {},
+    companyIds: [],
     tombstones: {},
     holdings: {},
     playerId: null,
     motions: {},
+    motionIds: [],
     funds: {},
     investorProfiles: {},
     rounds: {},
+    roundIds: [],
     news: [],
+    playerNewsCount: 0,
     heldSince: {},
     tradedToday: {},
     macro: { sentiment: 0, growth: 0, rate: 0.03 },
@@ -64,15 +69,19 @@ export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
     distressMonths: 0,
     badYears: 0,
     roundsClosed: 0,
+    lastFailedRoundDay: null,
     seekingSaleUntil: null,
+    pendingMotionIds: [],
+    lastRoundId: null,
     history: [],
     ...overrides,
   };
   w.companies[id] = company;
+  insertAscending(w.companyIds, id);
   return company;
 }
 
-/** Inserts a minimal valid person and returns it. */
+/** Inserts a minimal valid person, with a family if theirs is missing, and returns it. */
 export function mkPerson(w: World, overrides: Partial<Person> = {}): Person {
   const id = overrides.id ?? w.nextId;
   w.nextId = Math.max(w.nextId, id + 1);
@@ -93,6 +102,8 @@ export function mkPerson(w: World, overrides: Partial<Person> = {}): Person {
     ...overrides,
   };
   w.persons[id] = person;
+  w.families[person.familyId] ??= { id: person.familyId, name: person.lastName, memberIds: [] };
+  if (person.deathDay === null) insertAscending(w.families[person.familyId]!.memberIds, id);
   return person;
 }
 
@@ -124,6 +135,13 @@ export function mkInvestor(
   };
   w.investorProfiles[holderId] = profile;
   return profile;
+}
+
+/** Forgets every motion, as if none had been opened. */
+export function dropMotions(w: World): void {
+  w.motions = {};
+  w.motionIds = [];
+  for (const c of Object.values(w.companies)) c.pendingMotionIds = [];
 }
 
 /** Jumps to the round's closing day and runs the round step. */

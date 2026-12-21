@@ -1,7 +1,7 @@
 /** Investors run by the game: how they value companies, what they commit, where their money comes from. */
 import { estimate } from './knowledge';
 import { balance, transfer } from './ledger';
-import { hash01 } from './rng';
+import { hash01, hashWithLast } from './rng';
 import { WORLD } from './types';
 import type { Cents, Id, InvestorProfile, Round, World } from './types';
 import { companyOf, mulDiv } from './util';
@@ -17,11 +17,17 @@ export function aiEstimateValue(w: World, holderId: Id, companyId: Id): Cents {
   return Math.round(Math.sqrt(low * high));
 }
 
-/** The only day on which the investor looks at the round: 1 to `roundOpenDays` days after opening. */
-export function considersRoundToday(w: World, profile: InvestorProfile, round: Round): boolean {
-  const window = round.closesDay - round.openedDay;
-  const delay = 1 + Math.floor(hash01(w.seed, profile.holderId, round.id) * window);
-  return w.day === round.openedDay + delay;
+/**
+ * Tells whether today is the only day on which the investor looks at a round:
+ * 1 to `roundOpenDays` days after opening. The part that depends on the investor
+ * alone is worked out once, since every open round is checked every day.
+ */
+export function considersToday(w: World, holderId: Id): (round: Round) => boolean {
+  const drawFor = hashWithLast(w.seed, holderId);
+  return (round) => {
+    const window = round.closesDay - round.openedDay;
+    return w.day === round.openedDay + 1 + Math.floor(drawFor(round.id) * window);
+  };
 }
 
 /**

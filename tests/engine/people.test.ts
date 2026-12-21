@@ -40,7 +40,9 @@ describe('createPerson', () => {
     for (const p of people) {
       expect(p.sex === 'm' ? names.male : names.female).toContain(p.firstName);
       expect(names.last).toContain(p.lastName);
-      expect(w.families[p.familyId]).toEqual({ id: p.familyId, name: p.lastName });
+      expect(w.families[p.familyId]).toEqual({
+        id: p.familyId, name: p.lastName, memberIds: [p.id],
+      });
       expect(age(w, p)).toBeGreaterThanOrEqual(22);
       expect(age(w, p)).toBeLessThanOrEqual(70);
       expect(p.skill).toBeGreaterThanOrEqual(0.02);

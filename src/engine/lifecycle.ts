@@ -1,0 +1,241 @@
+/** Birth, yearly dividends, distress and death of companies. */
+import { cancelAllShares, holdersOf, issueShares } from './captable';
+import { sectorById } from './datapack';
+import { openMotion, voidMotionsOf } from './governance';
+import { balance, newId, transfer } from './ledger';
+import { addNews, concernsPlayer } from './news';
+import { createPerson } from './people';
+import { chance, pick, randInt, randNormal } from './rng';
+import { isRaising, voidRoundsOf } from './rounds';
+import { WORLD } from './types';
+import type { Cents, Company, Id, Motion, Tombstone, World } from './types';
+import { companyOf, mulDiv } from './util';
+import { annualProfit } from './valuation';
+
+const MAX_FOUNDERS = 3;
+/** Smallest part of a new company a founder holds: 1 / this. */
+const MIN_FOUNDER_PART = 10;
+/** Range of the random weights that split the founder shares. */
+const MAX_WEIGHT = 1_000;
+/** A founder never puts in more than 1 / this of their cash. */
+const MAX_CASH_PART = 2;
+const QUALITY = { mean: 0.45, sd: 0.2, min: 0.02, max: 0.98 };
+/** Months of costs a dividend leaves in the company. */
+const DIVIDEND_RESERVE_MONTHS = 6;
+/** Names drawn before falling back to numbering one. */
+const NAME_ATTEMPTS = 10;
+
+/** A name no live company has. */
+function companyName(w: World): string {
+  const { companyPrefix, companySuffix } = w.pack.names;
+  const taken = new Set(Object.values(w.companies).map((c) => c.name));
+  const draw = () => `${pick(w, companyPrefix)} ${pick(w, companySuffix)}`;
+  let name = draw();
+  for (let i = 1; i < NAME_ATTEMPTS && taken.has(name); i++) name = draw();
+  if (!taken.has(name)) return name;
+  let n = 2;
+  while (taken.has(`${name} ${n}`)) n++;
+  return `${name} ${n}`;
+}
+
+/** Random parts of `total`, each at least a tenth of it, adding up to it exactly. */
+function splitShares(w: World, total: number, parts: number): number[] {
+  const least = Math.ceil(total / MIN_FOUNDER_PART);
+  const free = total - parts * least;
+  const weights = Array.from({ length: parts }, () => randInt(w, 1, MAX_WEIGHT));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const split = weights.map((weight) => least + mulDiv(free, weight, sum).quotient);
+  split[0]! += total - split.reduce((a, b) => a + b, 0);
+  return split;
+}
+
+/** A new company of 1 to 3 living founders; the first one runs it. */
+export function foundCompany(w: World, sectorId: string, founders: Id[]): Company {
+  const sector = sectorById(w.pack, sectorId);
+  if (founders.length < 1 || founders.length > MAX_FOUNDERS) {
+    throw new Error(`a company has 1 to ${MAX_FOUNDERS} founders, not ${founders.length}`);
+  }
+  if (new Set(founders).size !== founders.length) throw new Error('repeated founder');
+  for (const id of founders) {
+    if (w.persons[id]?.deathDay !== null) throw new Error(`founder ${id} is not a living person`);
+  }
+
+  const { country, currency, params } = w.pack;
+  const name = companyName(w);
+  const quality = randNormal(w, QUALITY.mean, QUALITY.sd);
+  const ceoId = founders[0]!;
+  const company: Company = {
+    id: newId(w),
+    name,
+    sectorId: sector.id,
+    country,
+    currency,
+    stage: 'idea',
+    foundedDay: w.day,
+    employees: founders.length,
+    revenueM: 0,
+    costsM: 0,
+    debt: 0,
+    quality: Math.min(QUALITY.max, Math.max(QUALITY.min, quality)),
+    marketShare: 0,
+    ceoId,
+    shares: {},
+    sharesOutstanding: 0,
+    listed: false,
+    price: null,
+    distressMonths: 0,
+    badYears: 0,
+    roundsClosed: 0,
+    seekingSaleUntil: null,
+    history: [],
+  };
+  w.companies[company.id] = company;
+  w.roles.push({ personId: ceoId, companyId: company.id, kind: 'ceo', sinceDay: w.day });
+
+  const total = params.founderShares;
+  const seedCapital = randInt(w, ...params.model.founding.seedCapital);
+  splitShares(w, total, founders.length).forEach((shares, i) => {
+    const founder = founders[i]!;
+    issueShares(w, company.id, founder, shares);
+    const due = mulDiv(seedCapital, shares, total).quotient;
+    const affordable = Math.max(0, Math.floor(balance(w, founder) / MAX_CASH_PART));
+    transfer(w, founder, company.id, Math.min(due, affordable), 'investment');
+  });
+
+  addNews(w, { kind: 'founded', companyId: company.id, personId: null, data: { name } });
+  return company;
+}
+
+/** Living people who may found again: not the player, not running a company. */
+function possibleFounders(w: World): Id[] {
+  const ceos = new Set(Object.values(w.companies).map((c) => c.ceoId));
+  return Object.values(w.persons)
+    .filter((p) => p.deathDay === null && !p.isPlayer && p.id !== w.playerId && !ceos.has(p.id))
+    .map((p) => p.id);
+}
+
+/** Someone starting out, with the savings they bring. */
+function newFounder(w: World): Id {
+  const { id } = createPerson(w);
+  transfer(w, WORLD, id, randInt(w, ...w.pack.params.model.founding.founderCash), 'seed');
+  return id;
+}
+
+/** This month's new companies of every sector, more of them when the market mood is good. */
+export function stepFoundingMonth(w: World): void {
+  const { sentimentOnFounding, existingFounderProbability } = w.pack.params.model.founding;
+  const mood = 1 + sentimentOnFounding * w.macro.sentiment;
+  // Each existing person founds at most once a month.
+  const pool = possibleFounders(w);
+  const founder = () => {
+    if (pool.length === 0 || !chance(w, existingFounderProbability)) return newFounder(w);
+    return pool.splice(randInt(w, 0, pool.length - 1), 1)[0]!;
+  };
+
+  for (const sector of w.pack.sectors) {
+    const expected = Math.max(0, (sector.foundingRate / 12) * mood);
+    const count = Math.floor(expected) + (chance(w, expected % 1) ? 1 : 0);
+    for (let i = 0; i < count; i++) {
+      const founders = Array.from({ length: randInt(w, 1, MAX_FOUNDERS) }, founder);
+      foundCompany(w, sector.id, founders);
+    }
+  }
+}
+
+/**
+ * Opens a motion to pay out part of the yearly profit of a mature company, as
+ * long as six months of costs stay in it.
+ */
+export function maybeProposeDividend(w: World, c: Company): Motion | null {
+  const profit = annualProfit(c);
+  if (c.stage !== 'mature' || profit <= 0) return null;
+  const spare = balance(w, c.id) - DIVIDEND_RESERVE_MONTHS * c.costsM;
+  const total = Math.min(Math.floor(w.pack.params.model.dividendPayout * profit), spare);
+  if (total <= 0) return null;
+  const pending = Object.values(w.motions).some(
+    (m) => m.companyId === c.id && m.kind === 'dividend' && m.status === 'open',
+  );
+  return pending ? null : openMotion(w, c.id, 'dividend', null, { total });
+}
+
+/**
+ * Pays the same whole number of cents on every share; the remainder, and any
+ * part of `total` the company no longer has, stays in it.
+ */
+export function payDividend(w: World, companyId: Id, total: Cents): void {
+  const company = companyOf(w, companyId);
+  if (!Number.isSafeInteger(total) || total < 0) {
+    throw new RangeError(`invalid dividend ${total}`);
+  }
+  const available = Math.min(total, Math.max(0, balance(w, companyId)));
+  const perShare =
+    company.sharesOutstanding > 0 ? Math.floor(available / company.sharesOutstanding) : 0;
+  if (perShare === 0) return;
+  for (const { holderId, shares } of holdersOf(w, companyId)) {
+    transfer(w, companyId, holderId, shares * perShare, 'dividend');
+  }
+  addNews(w, {
+    kind: 'dividend',
+    companyId,
+    personId: null,
+    data: { total: perShare * company.sharesOutstanding, perShare },
+  });
+}
+
+/** Leaves the company's balance at exactly zero: to the holders, or written off. */
+function settleCash(w: World, companyId: Id): void {
+  const cash = balance(w, companyId);
+  if (cash < 0) {
+    transfer(w, WORLD, companyId, -cash, 'liquidation');
+  } else {
+    const { sharesOutstanding } = companyOf(w, companyId);
+    for (const { holderId, shares } of holdersOf(w, companyId)) {
+      const part = mulDiv(cash, shares, sharesOutstanding).quotient;
+      transfer(w, companyId, holderId, part, 'liquidation');
+    }
+    transfer(w, companyId, WORLD, balance(w, companyId), 'liquidation');
+  }
+  delete w.cash[companyId];
+}
+
+/** Removes a company for good, settling everything tied to it; only a tombstone stays. */
+export function endCompany(
+  w: World,
+  companyId: Id,
+  fate: Tombstone['fate'],
+  acquirerId?: Id,
+): void {
+  const { name, sectorId, foundedDay } = companyOf(w, companyId);
+  // Asked now: the shares are about to be cancelled.
+  const aboutPlayer = concernsPlayer(w, companyId, null);
+
+  voidMotionsOf(w, companyId);
+  voidRoundsOf(w, companyId);
+  settleCash(w, companyId);
+  cancelAllShares(w, companyId);
+  w.roles = w.roles.filter((r) => r.companyId !== companyId);
+
+  const acquirer: { acquirerId?: Id } = {};
+  if (acquirerId !== undefined) acquirer.acquirerId = acquirerId;
+  w.tombstones[companyId] = {
+    id: companyId, name, sectorId, foundedDay, endedDay: w.day, fate, ...acquirer,
+  };
+  delete w.companies[companyId];
+  const data: Record<string, number | string> = { name };
+  if (acquirerId !== undefined) data.acquirerId = acquirerId;
+  addNews(w, { kind: fate, companyId, personId: null, data }, aboutPlayer);
+}
+
+/**
+ * Counts the months in a row with negative cash; after the grace period the
+ * company goes bankrupt, unless it is still raising capital.
+ */
+export function stepDistressMonth(w: World, c: Company): void {
+  if (balance(w, c.id) >= 0) {
+    c.distressMonths = 0;
+    return;
+  }
+  c.distressMonths += 1;
+  if (c.distressMonths < w.pack.params.distressGraceMonths || isRaising(w, c.id)) return;
+  endCompany(w, c.id, 'bankrupt');
+}

@@ -47,7 +47,7 @@ function committedTotal(round: Round): Cents {
  * True if a round is open or closed just today, or the shareholders are deciding
  * on one or have approved one that is not applied yet.
  */
-function isRaising(w: World, companyId: Id): boolean {
+export function isRaising(w: World, companyId: Id): boolean {
   return (
     Object.values(w.rounds).some(
       (r) =>

@@ -17,3 +17,5 @@ export * from './people';
 export * from './governance';
 export * from './investors';
 export * from './rounds';
+export * from './news';
+export * from './lifecycle';

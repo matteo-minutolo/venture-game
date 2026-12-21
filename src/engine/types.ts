@@ -161,6 +161,24 @@ export interface Tombstone {
   acquirerId?: Id;
 }
 
+export type NewsKind =
+  | 'founded' | 'roundOpened' | 'roundClosed' | 'roundFailed' | 'acquired' | 'ipo' | 'dividend'
+  | 'bankrupt' | 'liquidated' | 'ceoChanged' | 'motionOpened' | 'motionResolved' | 'death'
+  | 'playerTrade' | 'playerForcedSale' | 'pendingCancelled';
+
+/** An entry of the event log (kept by news.ts). */
+export interface News {
+  id: Id;
+  day: Day;
+  kind: NewsKind;
+  companyId: Id | null;
+  personId: Id | null;
+  /** Details by kind; the text itself is written by the UI. */
+  data: Record<string, number | string>;
+  /** About the player or a company they held then; such entries are never dropped. */
+  concernsPlayer: boolean;
+}
+
 /** State of the sfc32 generator: four unsigned 32-bit integers. */
 export interface Rng {
   a: number;
@@ -202,5 +220,7 @@ export interface World {
   /** By holder id. */
   investorProfiles: Record<Id, InvestorProfile>;
   rounds: Record<Id, Round>;
+  /** Oldest first. */
+  news: News[];
   macro: Macro;
 }

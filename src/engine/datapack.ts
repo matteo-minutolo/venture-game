@@ -49,7 +49,8 @@ export interface MortalityBand {
 }
 
 /**
- * Coefficients of the model (macro.ts, financials.ts, valuation.ts, people.ts, investors.ts).
+ * Coefficients of the model (macro.ts, financials.ts, valuation.ts, people.ts, investors.ts,
+ * lifecycle.ts).
  * All growth figures are monthly fractions; quality and skill count as their
  * distance from the average, 0.5.
  */
@@ -139,6 +140,19 @@ export interface ModelParams {
     /** Relative change of the inflow at full sentiment. */
     sentimentOnInflow: number;
   };
+  /** New companies. */
+  founding: {
+    /** [min, max] capital the founders aim to put in a new company, all together. */
+    seedCapital: [Cents, Cents];
+    /** [min, max] savings of a person who appears in order to found. */
+    founderCash: [Cents, Cents];
+    /** Chance that a founder is someone already in the world. */
+    existingFounderProbability: number;
+    /** Relative change of the founding rate at full sentiment. */
+    sentimentOnFounding: number;
+  };
+  /** Share of a yearly profit that a mature company proposes to pay as dividend. */
+  dividendPayout: number;
 }
 
 export interface Params {
@@ -208,6 +222,9 @@ const range = z
   .tuple([fraction, fraction])
   .refine(([min, max]) => min <= max, { error: 'range minimum is above its maximum' });
 const names = z.array(text).min(1);
+const moneyRange = z
+  .tuple([money, money])
+  .refine(([min, max]) => min <= max, { error: 'range minimum is above its maximum' });
 
 const sectorSchema: z.ZodType<Sector> = z.strictObject({
   id: text,
@@ -290,6 +307,13 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
     inflowY: z.strictObject({ vc: money, pe: money, familyHolding: money }),
     sentimentOnInflow: fraction,
   }),
+  founding: z.strictObject({
+    seedCapital: moneyRange,
+    founderCash: moneyRange,
+    existingFounderProbability: fraction,
+    sentimentOnFounding: fraction,
+  }),
+  dividendPayout: fraction,
 });
 
 const paramsSchema: z.ZodType<Params> = z.strictObject({

@@ -121,6 +121,9 @@ describe('data pack', () => {
     ['params.model.mortality', (r) => r.params.model.mortality.reverse()],
     ['params.model.mortality.0.probability', (r) => (r.params.model.mortality[0].probability = 2)],
     ['params.motionDays', (r) => delete r.params.motionDays],
+    ['params.model.founding.seedCapital', (r) => (r.params.model.founding.seedCapital = [2, 1])],
+    ['params.model.founding.founderCash.0', (r) => (r.params.model.founding.founderCash = [-1, 1])],
+    ['params.model.dividendPayout', (r) => (r.params.model.dividendPayout = 1.5)],
   ])('rejects a bad %s', (path, edit) => {
     const problems = problemsOf(broken(edit));
     expect(problems).toHaveLength(1);

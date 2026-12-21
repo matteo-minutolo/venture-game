@@ -31,6 +31,7 @@ export function mkWorld(seed: number): World {
     funds: {},
     investorProfiles: {},
     rounds: {},
+    news: [],
     macro: { sentiment: 0, growth: 0, rate: 0.03 },
   };
 }

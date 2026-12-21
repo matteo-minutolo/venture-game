@@ -175,6 +175,13 @@
         "familyHolding": 300000000
       },
       "sentimentOnInflow": 0.5
-    }
+    },
+    "founding": {
+      "seedCapital": [1000000, 10000000],
+      "founderCash": [1000000, 20000000],
+      "existingFounderProbability": 0.15,
+      "sentimentOnFounding": 0.5
+    },
+    "dividendPayout": 0.4
   }
 }

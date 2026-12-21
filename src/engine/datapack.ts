@@ -4,7 +4,7 @@
  * caller passes the raw data to `loadDataPack`.
  */
 import { z } from 'zod';
-import type { Cents, Fund, Stage } from './types';
+import type { Cents, Fund, InvestorProfile, Stage } from './types';
 
 export interface Sector {
   id: string;
@@ -48,9 +48,56 @@ export interface MortalityBand {
   probability: number;
 }
 
+/** The investors of one kind present when a world is created. */
+export interface WorldgenInvestors {
+  /** Share of all initial investors, relative to the other kinds. */
+  weight: number;
+  /** [min, max] cash. */
+  cash: [Cents, Cents];
+  /** [min, max] smallest ticket. */
+  ticketMin: [Cents, Cents];
+  /** [min, max] largest ticket. */
+  ticketMax: [Cents, Cents];
+  /** Stages in order; each investor follows some consecutive ones. */
+  stages: Stage[];
+  /** Chance of investing in any sector. */
+  anySectorProbability: number;
+  /** [min, max] sectors followed by the others. */
+  sectors: [number, number];
+}
+
+/** The world as first created, before the warm-up; money and revenue are spread evenly by order of magnitude. */
+export interface WorldgenParams {
+  /** Share of each stage among the companies, relative to the others. */
+  stageMix: Record<Stage, number>;
+  /** [min, max] completed months since foundation, by stage. */
+  ageMonths: Record<Stage, [number, number]>;
+  /** [min, max] yearly revenue, by stage; small companies are the most common. */
+  revenueY: Record<Stage, [Cents, Cents]>;
+  /** [min, max] cash, in months of costs, by stage. */
+  cashMonths: Record<Stage, [number, number]>;
+  /** [min, max] funding rounds already closed, by stage. */
+  pastRounds: Record<Stage, [number, number]>;
+  /** [min, max] part of the company sold in each of them. */
+  roundDilution: [number, number];
+  /** [min, max] investors in each of them. */
+  roundInvestors: [number, number];
+  /** Chance that a mature company with enough revenue is already listed. */
+  listedProbability: number;
+  /** Months of accounts written for companies old enough. */
+  historyMonths: number;
+  /** [min, max] age of the founders when they founded. */
+  founderAge: [number, number];
+  /** [min, max] cash of a person. */
+  personCash: [Cents, Cents];
+  /** Chance that a person who founded nothing belongs to an existing family. */
+  relativeProbability: number;
+  investors: Record<InvestorProfile['kind'], WorldgenInvestors>;
+}
+
 /**
  * Coefficients of the model (macro.ts, financials.ts, valuation.ts, people.ts, investors.ts,
- * lifecycle.ts, mna.ts, listed.ts).
+ * lifecycle.ts, mna.ts, listed.ts, worldgen.ts).
  * All growth figures are monthly fractions; quality and skill count as their
  * distance from the average, 0.5.
  */
@@ -166,6 +213,7 @@ export interface ModelParams {
     /** Standard deviation of the daily change of listed prices. */
     priceDailyVol: number;
   };
+  worldgen: WorldgenParams;
 }
 
 export interface Params {
@@ -212,6 +260,8 @@ export interface DataPack {
     last: string[];
     companyPrefix: string[];
     companySuffix: string[];
+    /** What follows the name of a fund, by kind. */
+    fund: Record<Fund['kind'], string[]>;
   };
   params: Params;
 }
@@ -269,6 +319,45 @@ const byStage = <T extends z.ZodType>(value: T) =>
 const nonNegative = z.number().nonnegative();
 const monthlyRate = z.number().min(-1).max(1);
 const stageGate = z.strictObject({ minRevenueY: money, minAgeMonths: count });
+
+const ordered = (value: z.ZodType<number>) =>
+  z
+    .tuple([value, value])
+    .refine(([min, max]) => min <= max, { error: 'range minimum is above its maximum' });
+/** Amounts spread by order of magnitude cannot start from 0. */
+const positiveMoneyRange = ordered(positiveCount);
+const countRange = ordered(count);
+
+const worldgenInvestors = z.strictObject({
+  weight: nonNegative,
+  cash: positiveMoneyRange,
+  ticketMin: positiveMoneyRange,
+  ticketMax: positiveMoneyRange,
+  stages: z.array(z.enum(['idea', 'seed', 'early', 'growth', 'mature', 'decline'])).min(1),
+  anySectorProbability: fraction,
+  sectors: ordered(positiveCount),
+});
+
+const worldgenSchema: z.ZodType<WorldgenParams> = z.strictObject({
+  stageMix: byStage(nonNegative).refine((mix) => Object.values(mix).some((share) => share > 0), {
+    error: 'every share is 0',
+  }),
+  ageMonths: byStage(countRange),
+  revenueY: byStage(countRange),
+  cashMonths: byStage(ordered(nonNegative)),
+  pastRounds: byStage(countRange),
+  roundDilution: floatRange,
+  roundInvestors: ordered(positiveCount),
+  listedProbability: fraction,
+  historyMonths: count.max(120),
+  founderAge: countRange,
+  personCash: positiveMoneyRange,
+  relativeProbability: fraction,
+  investors: z.strictObject({
+    angel: worldgenInvestors, vc: worldgenInvestors, pe: worldgenInvestors,
+    familyHolding: worldgenInvestors,
+  }),
+});
 
 const modelSchema: z.ZodType<ModelParams> = z.strictObject({
   baseGrowth: byStage(monthlyRate),
@@ -340,6 +429,7 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
     ipoQuarterlyProbability: fraction,
     priceDailyVol: nonNegative,
   }),
+  worldgen: worldgenSchema,
 });
 
 const paramsSchema: z.ZodType<Params> = z.strictObject({
@@ -383,6 +473,7 @@ const packSchema: z.ZodType<DataPack> = z.strictObject({
     last: names,
     companyPrefix: names,
     companySuffix: names,
+    fund: z.strictObject({ vc: names, pe: names, familyHolding: names }),
   }),
   params: paramsSchema,
 });

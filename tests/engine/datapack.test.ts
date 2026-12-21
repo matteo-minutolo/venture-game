@@ -33,7 +33,7 @@ describe('data pack', () => {
 
   it('has enough distinct names', () => {
     const { names } = loadDataPack(rawFittizioIt);
-    const minimum = { male: 150, female: 150, last: 300, companyPrefix: 80, companySuffix: 30 };
+    const minimum = { male: 150, female: 150, last: 300, companyPrefix: 400, companySuffix: 60 };
     for (const [list, min] of Object.entries(minimum)) {
       const xs = names[list as keyof typeof minimum];
       expect(xs.length, list).toBeGreaterThanOrEqual(min);
@@ -128,6 +128,16 @@ describe('data pack', () => {
     ['params.model.dividendPayout', (r) => (r.params.model.dividendPayout = 1.5)],
     ['params.model.mna.cashCoverage', (r) => (r.params.model.mna.cashCoverage = 0.9)],
     ['params.model.mna.offerProbabilityM.seed', (r) => (r.params.model.mna.offerProbabilityM.seed = 2)],
+    ['params.model.worldgen.stageMix', (r) => {
+      for (const s in r.params.model.worldgen.stageMix) r.params.model.worldgen.stageMix[s] = 0;
+    }],
+    ['params.model.worldgen.ageMonths.seed', (r) => (r.params.model.worldgen.ageMonths.seed = [9, 1])],
+    ['params.model.worldgen.personCash.0', (r) => (r.params.model.worldgen.personCash = [0, 1])],
+    ['params.model.worldgen.roundDilution.1', (r) => (r.params.model.worldgen.roundDilution = [0, 1])],
+    ['params.model.worldgen.historyMonths', (r) => (r.params.model.worldgen.historyMonths = 121)],
+    ['params.model.worldgen.investors.vc.stages.0',
+      (r) => (r.params.model.worldgen.investors.vc.stages = ['late'])],
+    ['names.fund.pe', (r) => (r.names.fund.pe = [])],
     ['params.model.mna.priceDailyVol', (r) => (r.params.model.mna.priceDailyVol = -0.1)],
   ])('rejects a bad %s', (path, edit) => {
     const problems = problemsOf(broken(edit));

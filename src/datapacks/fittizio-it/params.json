@@ -195,6 +195,88 @@
       "cashCoverage": 1,
       "ipoQuarterlyProbability": 0.1,
       "priceDailyVol": 0.012
+    },
+    "worldgen": {
+      "stageMix": {
+        "idea": 0.08, "seed": 0.28, "early": 0.3, "growth": 0.21, "mature": 0.1, "decline": 0.03
+      },
+      "ageMonths": {
+        "idea": [0, 8],
+        "seed": [9, 30],
+        "early": [18, 72],
+        "growth": [36, 180],
+        "mature": [96, 480],
+        "decline": [120, 480]
+      },
+      "revenueY": {
+        "idea": [0, 0],
+        "seed": [6000000, 28000000],
+        "early": [32000000, 180000000],
+        "growth": [220000000, 4000000000],
+        "mature": [5200000000, 300000000000],
+        "decline": [1000000000, 50000000000]
+      },
+      "cashMonths": {
+        "idea": [3, 12],
+        "seed": [4, 18],
+        "early": [6, 20],
+        "growth": [5, 18],
+        "mature": [2, 8],
+        "decline": [1, 6]
+      },
+      "pastRounds": {
+        "idea": [0, 0],
+        "seed": [0, 1],
+        "early": [1, 2],
+        "growth": [1, 4],
+        "mature": [0, 4],
+        "decline": [0, 3]
+      },
+      "roundDilution": [0.1, 0.25],
+      "roundInvestors": [1, 4],
+      "listedProbability": 0.2,
+      "historyMonths": 60,
+      "founderAge": [25, 45],
+      "personCash": [500000, 50000000],
+      "relativeProbability": 0.8,
+      "investors": {
+        "angel": {
+          "weight": 0.6,
+          "cash": [20000000, 1000000000],
+          "ticketMin": [500000, 2000000],
+          "ticketMax": [5000000, 40000000],
+          "stages": ["idea", "seed", "early"],
+          "anySectorProbability": 0.4,
+          "sectors": [2, 6]
+        },
+        "vc": {
+          "weight": 0.2,
+          "cash": [500000000, 6000000000],
+          "ticketMin": [10000000, 50000000],
+          "ticketMax": [100000000, 1000000000],
+          "stages": ["idea", "seed", "early", "growth"],
+          "anySectorProbability": 0.4,
+          "sectors": [3, 7]
+        },
+        "pe": {
+          "weight": 0.08,
+          "cash": [5000000000, 50000000000],
+          "ticketMin": [200000000, 1000000000],
+          "ticketMax": [2000000000, 10000000000],
+          "stages": ["growth", "mature", "decline"],
+          "anySectorProbability": 0.6,
+          "sectors": [4, 8]
+        },
+        "familyHolding": {
+          "weight": 0.12,
+          "cash": [500000000, 10000000000],
+          "ticketMin": [20000000, 100000000],
+          "ticketMax": [200000000, 2000000000],
+          "stages": ["early", "growth", "mature"],
+          "anySectorProbability": 0.3,
+          "sectors": [2, 5]
+        }
+      }
     }
   }
 }

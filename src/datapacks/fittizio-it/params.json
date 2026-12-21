@@ -157,6 +157,16 @@
       "ratePerSentiment": 0.02,
       "rateReversion": 0.05,
       "rateSd": 0.0015
-    }
+    },
+    "mortality": [
+      { "fromAge": 0, "probability": 0.001 },
+      { "fromAge": 50, "probability": 0.004 },
+      { "fromAge": 60, "probability": 0.01 },
+      { "fromAge": 70, "probability": 0.025 },
+      { "fromAge": 80, "probability": 0.07 },
+      { "fromAge": 90, "probability": 0.22 },
+      { "fromAge": 100, "probability": 0.45 },
+      { "fromAge": 105, "probability": 1 }
+    ]
   }
 }

@@ -54,6 +54,18 @@ describe('data pack', () => {
     expect(founded).toBeLessThanOrEqual(400);
   });
 
+  it('has a mortality that rises with age and is certain by 105', () => {
+    const { mortality } = loadDataPack(rawFittizioIt).params.model;
+    mortality.slice(1).forEach((band, i) => {
+      expect(band.probability).toBeGreaterThanOrEqual(mortality[i]!.probability);
+    });
+    for (const band of mortality) {
+      if (band.fromAge < 50) expect(band.probability).toBeLessThanOrEqual(0.002);
+    }
+    expect(mortality.at(-1)!.probability).toBe(1);
+    expect(mortality.at(-1)!.fromAge).toBeLessThanOrEqual(105);
+  });
+
   it('is carried by the world as plain JSON', () => {
     const w = mkWorld(1);
     expect(w.pack.id).toBe('fittizio-it');
@@ -104,6 +116,10 @@ describe('data pack', () => {
     ['params.model.valuationFloor.early', (r) => delete r.params.model.valuationFloor.early],
     ['params.model.growthFactor', (r) => (r.params.model.growthFactor.min = 99)],
     ['params.model.declineYoYThreshold', (r) => (r.params.model.declineYoYThreshold = 1.5)],
+    ['params.model.mortality', (r) => (r.params.model.mortality = [])],
+    ['params.model.mortality', (r) => (r.params.model.mortality[0].fromAge = 1)],
+    ['params.model.mortality', (r) => r.params.model.mortality.reverse()],
+    ['params.model.mortality.0.probability', (r) => (r.params.model.mortality[0].probability = 2)],
     ['params.motionDays', (r) => delete r.params.motionDays],
   ])('rejects a bad %s', (path, edit) => {
     const problems = problemsOf(broken(edit));

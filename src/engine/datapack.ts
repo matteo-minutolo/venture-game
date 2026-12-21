@@ -42,8 +42,14 @@ export interface StageGate {
   minAgeMonths: number;
 }
 
+/** Probability of dying within a year, from this age until the next band. */
+export interface MortalityBand {
+  fromAge: number;
+  probability: number;
+}
+
 /**
- * Coefficients of the economic model (macro.ts, financials.ts, valuation.ts).
+ * Coefficients of the model (macro.ts, financials.ts, valuation.ts, people.ts).
  * All growth figures are monthly fractions; quality and skill count as their
  * distance from the average, 0.5.
  */
@@ -124,6 +130,8 @@ export interface ModelParams {
     /** Monthly volatility of the rate. */
     rateSd: number;
   };
+  /** By ascending age, the first band from 0. */
+  mortality: MortalityBand[];
 }
 
 export interface Params {
@@ -264,6 +272,13 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
     rateReversion: fraction,
     rateSd: nonNegative,
   }),
+  mortality: z
+    .array(z.strictObject({ fromAge: count, probability: fraction }))
+    .min(1)
+    .refine(
+      (bands) => bands.every((b, i) => (i === 0 ? b.fromAge === 0 : b.fromAge > bands[i - 1]!.fromAge)),
+      { error: 'ages must start at 0 and ascend' },
+    ),
 });
 
 const paramsSchema: z.ZodType<Params> = z.strictObject({

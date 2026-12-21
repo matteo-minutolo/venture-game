@@ -9,7 +9,7 @@ import type { Cents, Company, MonthPoint, World } from './types';
 import { annualRevenue, trueValuation } from './valuation';
 
 const HISTORY_MONTHS = 120;
-const RUNWAY_MONTHS = 3;
+const BURN_MONTHS = 3;
 /** Quality and skill of an average company or CEO. */
 const AVERAGE = 0.5;
 
@@ -124,10 +124,15 @@ export function stepCompanyMonth(w: World, c: Company): void {
   point.valuation = trueValuation(w, c);
 }
 
+/** Average monthly loss of the last 3 months; 0 if not burning. */
+export function monthlyBurn(c: Company): number {
+  const recent = c.history.slice(-BURN_MONTHS);
+  const lost = -recent.reduce((sum, p) => sum + p.profit, 0);
+  return lost > 0 ? lost / recent.length : 0;
+}
+
 /** Months of cash left at the average burn of the last 3; Infinity if not burning. */
 export function runwayMonths(w: World, c: Company): number {
-  const recent = c.history.slice(-RUNWAY_MONTHS);
-  const lost = -recent.reduce((sum, p) => sum + p.profit, 0);
-  if (lost <= 0) return Infinity;
-  return Math.max(0, balance(w, c.id)) / (lost / recent.length);
+  const burn = monthlyBurn(c);
+  return burn > 0 ? Math.max(0, balance(w, c.id)) / burn : Infinity;
 }

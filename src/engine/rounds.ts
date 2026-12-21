@@ -1,0 +1,234 @@
+/**
+ * Funding rounds: a company offers new shares at a fixed price, investors
+ * commit cash that waits in escrow, and on the closing day the shares are
+ * issued and what was not spent is given back.
+ */
+import { issueShares } from './captable';
+import { monthlyBurn, runwayMonths } from './financials';
+import { openMotion } from './governance';
+import { chooseTicket, considersRoundToday } from './investors';
+import { balance, newId, transfer } from './ledger';
+import { ESCROW } from './types';
+import type { Cents, Company, Id, Motion, Round, World } from './types';
+import { annualProfit, trueValuation } from './valuation';
+
+/** Smallest ticket as a fraction of the target. */
+const MIN_TICKET_SHARE = 0.005;
+/** Smallest target proposed, in minimum tickets. */
+const MIN_TARGET_TICKETS = 4;
+const RETENTION_DAYS = 365;
+const CENTS_PER_EURO = 100;
+
+/** By number of rounds closed before; later ones are all 'D+'. */
+const LABELS = ['pre-seed', 'seed', 'A', 'B', 'C'] as const;
+
+function companyOf(w: World, companyId: Id): Company {
+  const company = w.companies[companyId];
+  if (company === undefined) throw new Error(`unknown company ${companyId}`);
+  return company;
+}
+
+function roundOf(w: World, roundId: Id): Round {
+  const round = w.rounds[roundId];
+  if (round === undefined) throw new Error(`unknown round ${roundId}`);
+  return round;
+}
+
+function roundsById(w: World): Round[] {
+  return Object.values(w.rounds).sort((a, b) => a.id - b.id);
+}
+
+function commitmentsById(round: Round): { holderId: Id; amount: Cents }[] {
+  return Object.entries(round.commitments)
+    .map(([holderId, amount]) => ({ holderId: Number(holderId), amount }))
+    .sort((a, b) => a.holderId - b.holderId);
+}
+
+function committedTotal(round: Round): Cents {
+  return Object.values(round.commitments).reduce((sum, amount) => sum + amount, 0);
+}
+
+/** True if a round is open or closed just today, or the shareholders are deciding on one. */
+function isRaising(w: World, companyId: Id): boolean {
+  return (
+    Object.values(w.rounds).some(
+      (r) =>
+        r.companyId === companyId &&
+        (r.status === 'open' || (r.status === 'closed' && r.closesDay === w.day)),
+    ) ||
+    Object.values(w.motions).some(
+      (m) => m.companyId === companyId && m.kind === 'capitalIncrease' && m.status === 'open',
+    )
+  );
+}
+
+/** Opens a motion for a capital increase if the company is running out of cash. */
+export function maybeProposeRound(w: World, c: Company): Motion | null {
+  const { roundRunwayTriggerMonths, roundTargetMonths, minTicketFloor } = w.pack.params;
+  // Before its first month a new idea has no history: its costs are its burn.
+  const isNewIdea = c.stage === 'idea' && c.history.length === 0 && c.costsM > 0;
+  const burn = isNewIdea ? c.costsM : monthlyBurn(c);
+  const runway = isNewIdea ? Math.max(0, balance(w, c.id)) / burn : runwayMonths(w, c);
+  if (runway >= roundRunwayTriggerMonths) return null;
+  if ((c.listed && annualProfit(c) > 0) || isRaising(w, c.id)) return null;
+
+  const wanted = Math.max(burn * roundTargetMonths, minTicketFloor * MIN_TARGET_TICKETS);
+  const targetAmount = Math.round(wanted / CENTS_PER_EURO) * CENTS_PER_EURO;
+  return openMotion(w, c.id, 'capitalIncrease', null, { targetAmount });
+}
+
+/** Offers new shares at today's true value. One open round per company. */
+export function openRound(w: World, companyId: Id, targetAmount: Cents): Round {
+  const company = companyOf(w, companyId);
+  if (!Number.isSafeInteger(targetAmount) || targetAmount <= 0) {
+    throw new RangeError(`invalid round target ${targetAmount}`);
+  }
+  if (company.sharesOutstanding === 0) throw new Error(`company ${companyId} has no shares`);
+  if (Object.values(w.rounds).some((r) => r.companyId === companyId && r.status === 'open')) {
+    throw new Error(`a round is already open for company ${companyId}`);
+  }
+  const { minTicketFloor, roundOpenDays } = w.pack.params;
+  const round: Round = {
+    id: newId(w),
+    companyId,
+    label: LABELS[company.roundsClosed] ?? 'D+',
+    targetAmount,
+    pricePerShare: Math.max(1, Math.round(trueValuation(w, company) / company.sharesOutstanding)),
+    minTicket: Math.max(minTicketFloor, Math.round(MIN_TICKET_SHARE * targetAmount)),
+    openedDay: w.day,
+    closesDay: w.day + roundOpenDays,
+    commitments: {},
+    status: 'open',
+    raised: 0,
+  };
+  w.rounds[round.id] = round;
+  return round;
+}
+
+/** Puts cash in escrow for the round, in place of any earlier commitment by the same holder. */
+export function commit(
+  w: World,
+  roundId: Id,
+  holderId: Id,
+  amount: Cents,
+): 'ok' | 'belowMinTicket' | 'insufficientCash' | 'roundClosed' {
+  const round = roundOf(w, roundId);
+  if (!Number.isSafeInteger(amount)) throw new RangeError(`commit: invalid amount ${amount}`);
+  if (round.status !== 'open') return 'roundClosed';
+  if (amount < round.minTicket) return 'belowMinTicket';
+  if (amount > balance(w, holderId) + (round.commitments[holderId] ?? 0)) return 'insufficientCash';
+  withdraw(w, roundId, holderId);
+  transfer(w, holderId, ESCROW, amount, 'investment');
+  round.commitments[holderId] = amount;
+  return 'ok';
+}
+
+/** Gives a commitment back; does nothing if there is none or the round is no longer open. */
+export function withdraw(w: World, roundId: Id, holderId: Id): void {
+  const round = roundOf(w, roundId);
+  const amount = round.commitments[holderId];
+  if (round.status !== 'open' || amount === undefined) return;
+  transfer(w, ESCROW, holderId, amount, 'refund');
+  delete round.commitments[holderId];
+}
+
+/** Gives back everything the holder has committed to open rounds. */
+export function withdrawAll(w: World, holderId: Id): void {
+  for (const round of roundsById(w)) withdraw(w, round.id, holderId);
+}
+
+/** floor(a * b / divisor) and its remainder, exact even where a * b exceeds 2^53. */
+function mulDiv(a: number, b: number, divisor: number): { quotient: number; remainder: number } {
+  const product = BigInt(a) * BigInt(b);
+  const d = BigInt(divisor);
+  return { quotient: Number(product / d), remainder: Number(product % d) };
+}
+
+/**
+ * Shares won by each commitment, by ascending holder id. When demand exceeds
+ * the offer, shareholders are first served up to their pro-rata, then what is
+ * left is split in proportion to the demand still unmet; the shares lost to
+ * rounding go to the largest remainders, so the whole offer is assigned.
+ */
+function allocate(company: Company, round: Round): { holderId: Id; amount: Cents; won: number }[] {
+  const offered = Math.floor(round.targetAmount / round.pricePerShare);
+  const bids = commitmentsById(round).map(({ holderId, amount }) => {
+    const demand = Math.floor(amount / round.pricePerShare);
+    return { holderId, amount, demand, won: demand };
+  });
+  if (bids.reduce((sum, b) => sum + b.demand, 0) <= offered) return bids;
+
+  for (const b of bids) {
+    const held = company.shares[b.holderId] ?? 0;
+    b.won = Math.min(b.demand, mulDiv(offered, held, company.sharesOutstanding).quotient);
+  }
+  const left = offered - bids.reduce((sum, b) => sum + b.won, 0);
+  const unmet = bids.reduce((sum, b) => sum + b.demand - b.won, 0);
+  const split = bids.map((bid) => ({ bid, ...mulDiv(left, bid.demand - bid.won, unmet) }));
+  for (const { bid, quotient } of split) bid.won += quotient;
+  const odd = left - split.reduce((sum, s) => sum + s.quotient, 0);
+  split.sort((a, b) => b.remainder - a.remainder || a.bid.holderId - b.bid.holderId);
+  for (const { bid } of split.slice(0, odd)) bid.won += 1;
+  return bids;
+}
+
+/** Ends an open round without issuing shares and gives everything back. */
+function refundAll(w: World, round: Round, status: 'failed' | 'void'): void {
+  for (const { holderId, amount } of commitmentsById(round)) {
+    transfer(w, ESCROW, holderId, amount, 'refund');
+  }
+  round.status = status;
+}
+
+function closeRound(w: World, round: Round): void {
+  const company = companyOf(w, round.companyId);
+  const enough = committedTotal(round) >= w.pack.params.roundMinFill * round.targetAmount;
+  const results = enough ? allocate(company, round) : [];
+  // Commitments may all be smaller than the price of one share.
+  if (!results.some((r) => r.won > 0)) {
+    refundAll(w, round, 'failed');
+    return;
+  }
+  for (const { holderId, amount, won } of results) {
+    const paid = won * round.pricePerShare;
+    transfer(w, ESCROW, company.id, paid, 'investment');
+    transfer(w, ESCROW, holderId, amount - paid, 'refund');
+    if (won > 0) issueShares(w, company.id, holderId, won);
+    round.raised += paid;
+  }
+  round.status = 'closed';
+  company.roundsClosed += 1;
+}
+
+/** AI commitments of the day, then the rounds due today; forgets those over for long. */
+export function stepRoundsDay(w: World): void {
+  const investors = Object.values(w.investorProfiles).sort((a, b) => a.holderId - b.holderId);
+  for (const round of roundsById(w)) {
+    if (round.status !== 'open') {
+      if (w.day - round.openedDay > RETENTION_DAYS) delete w.rounds[round.id];
+      continue;
+    }
+    for (const profile of investors) {
+      if (!considersRoundToday(w, profile, round)) continue;
+      // Whoever has already committed has already decided.
+      if (round.commitments[profile.holderId] !== undefined) continue;
+      const ticket = chooseTicket(w, profile, round);
+      if (ticket !== null) commit(w, round.id, profile.holderId, ticket);
+    }
+    if (w.day >= round.closesDay) closeRound(w, round);
+  }
+}
+
+/** Cancels the company's open round and refunds it; the company itself may already be gone. */
+export function voidRoundsOf(w: World, companyId: Id): void {
+  for (const round of roundsById(w)) {
+    if (round.companyId === companyId && round.status === 'open') refundAll(w, round, 'void');
+  }
+}
+
+/** What escrow must hold: the commitments of every open round. */
+export function escrowExpected(w: World): Cents {
+  return Object.values(w.rounds)
+    .filter((r) => r.status === 'open')
+    .reduce((sum, r) => sum + committedTotal(r), 0);
+}

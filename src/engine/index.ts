@@ -15,3 +15,5 @@ export * from './financials';
 export * from './valuation';
 export * from './people';
 export * from './governance';
+export * from './investors';
+export * from './rounds';

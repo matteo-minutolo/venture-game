@@ -75,6 +75,8 @@ export interface Company {
   distressMonths: number;
   /** Yearly checks in a row with revenue well below the year before (see financials.ts). */
   badYears: number;
+  /** Funding rounds closed successfully so far. */
+  roundsClosed: number;
   seekingSaleUntil: Day | null;
   /** Last 120 months. */
   history: MonthPoint[];
@@ -109,6 +111,44 @@ export interface Motion {
   status: 'open' | 'passed' | 'rejected' | 'void';
   /** True once `stepMotionsDay` has returned it, so its outcome is applied only once. */
   reported: boolean;
+}
+
+/** An investment vehicle run by the game; it holds cash and shares under its own id. */
+export interface Fund {
+  id: Id;
+  name: string;
+  kind: 'vc' | 'pe' | 'familyHolding';
+  familyId: Id | null;
+  country: string;
+  currency: string;
+}
+
+/** What an AI investor looks for; the holder is a person (angel) or a fund. */
+export interface InvestorProfile {
+  holderId: Id;
+  kind: 'angel' | Fund['kind'];
+  stages: Stage[];
+  /** Null for any sector. */
+  sectors: string[] | null;
+  ticketMin: Cents;
+  ticketMax: Cents;
+}
+
+/** A capital increase open to subscription (kept by rounds.ts). */
+export interface Round {
+  id: Id;
+  companyId: Id;
+  label: 'pre-seed' | 'seed' | 'A' | 'B' | 'C' | 'D+';
+  targetAmount: Cents;
+  pricePerShare: Cents;
+  minTicket: Cents;
+  openedDay: Day;
+  closesDay: Day;
+  /** Holder -> amount asked for; held in escrow while the round is open, then kept as a record. */
+  commitments: Record<Id, Cents>;
+  status: 'open' | 'closed' | 'failed' | 'void';
+  /** Paid for the shares issued; 0 until closed. */
+  raised: Cents;
 }
 
 export interface Tombstone {
@@ -158,5 +198,9 @@ export interface World {
   holdings: Record<Id, Id[]>;
   playerId: Id | null;
   motions: Record<Id, Motion>;
+  funds: Record<Id, Fund>;
+  /** By holder id. */
+  investorProfiles: Record<Id, InvestorProfile>;
+  rounds: Record<Id, Round>;
   macro: Macro;
 }

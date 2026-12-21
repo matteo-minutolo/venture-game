@@ -1,0 +1,542 @@
+import { describe, expect, it } from 'vitest';
+import { assertCapTableConsistent, issueShares, stake } from '../../src/engine/captable';
+import { castVote, openMotion } from '../../src/engine/governance';
+import { aiEstimateValue, distributeExit, stepFundsYear } from '../../src/engine/investors';
+import { balance, totalCash, transfer } from '../../src/engine/ledger';
+import { settleDeath } from '../../src/engine/people';
+import { rand } from '../../src/engine/rng';
+import {
+  commit, escrowExpected, maybeProposeRound, openRound, stepRoundsDay, voidRoundsOf, withdraw,
+} from '../../src/engine/rounds';
+import { ESCROW, WORLD } from '../../src/engine/types';
+import type { Cents, Company, Id, MonthPoint, World } from '../../src/engine/types';
+import { trueValuation } from '../../src/engine/valuation';
+import { closeNow, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld } from './helpers';
+
+function give(w: World, holderId: Id, cash: Cents): void {
+  transfer(w, WORLD, holderId, cash, 'seed');
+}
+
+function person(w: World, cash: Cents): Id {
+  const { id } = mkPerson(w);
+  give(w, id, cash);
+  return id;
+}
+
+/** A company worth `value` whose first holders have the given numbers of shares. */
+function setup(shares: number[] = [1_000_000], value: Cents = 4_000_000_00) {
+  const w = mkWorld(1);
+  const company = mkCompany(w);
+  give(w, company.id, value - trueValuation(w, company));
+  const holders = shares.map((n) => {
+    const id = person(w, 0);
+    issueShares(w, company.id, id, n);
+    return id;
+  });
+  const vc = mkFund(w).id;
+  const angel = person(w, 5_000_000_00);
+  give(w, vc, 5_000_000_00);
+  return { w, company, co: company.id, holders, founder: holders[0]!, vc, angel };
+}
+
+function assertSound(w: World): void {
+  expect(balance(w, ESCROW)).toBe(escrowExpected(w));
+  expect(totalCash(w)).toBe(0);
+  for (const id of Object.keys(w.companies)) assertCapTableConsistent(w, Number(id));
+}
+
+const months = (n: number, revenue: Cents, profit: Cents): MonthPoint[] =>
+  Array.from({ length: n }, () => ({ day: 0, revenue, profit, cash: 0, valuation: 0 }));
+
+describe('openRound', () => {
+  it('prices the round at the true value per share', () => {
+    const { w, co } = setup();
+    const r = openRound(w, co, 1_000_000_00);
+    expect(w.rounds[r.id]).toBe(r);
+    expect(r).toStrictEqual({
+      id: r.id, companyId: co, label: 'pre-seed', targetAmount: 1_000_000_00, pricePerShare: 4_00,
+      minTicket: 5_000_00, openedDay: w.day, closesDay: w.day + w.pack.params.roundOpenDays,
+      commitments: {}, status: 'open', raised: 0,
+    });
+  });
+
+  it('asks at least 0.5% of the target, and at least 1 cent per share', () => {
+    const { w, company, co } = setup();
+    company.debt = 1_000_000_000_00;
+    const r = openRound(w, co, 10_000_000_00);
+    expect([r.minTicket, r.pricePerShare]).toEqual([50_000_00, 1]);
+  });
+
+  it('is labelled by the rounds closed before', () => {
+    const { w, company, co } = setup();
+    const labels = [0, 1, 2, 3, 4, 5, 9].map((n) => {
+      company.roundsClosed = n;
+      const { label } = openRound(w, co, 100_000_00);
+      voidRoundsOf(w, co);
+      return label;
+    });
+    expect(labels).toEqual(['pre-seed', 'seed', 'A', 'B', 'C', 'D+', 'D+']);
+  });
+
+  it('refuses what cannot be a round', () => {
+    const { w, co } = setup();
+    for (const target of [0, -1, 1.5, NaN]) expect(() => openRound(w, co, target)).toThrowError(/target/);
+    expect(() => openRound(w, 9999, 100)).toThrowError(/9999/);
+    expect(() => openRound(w, mkCompany(w).id, 100)).toThrowError(/no shares/);
+    openRound(w, co, 100_000_00);
+    expect(() => openRound(w, co, 100_000_00)).toThrowError(/already/);
+  });
+});
+
+describe('commit and withdraw', () => {
+  it('moves the cash to escrow; a second commitment replaces the first', () => {
+    const { w, co, angel } = setup();
+    const r = openRound(w, co, 1_000_000_00);
+    expect(commit(w, r.id, angel, 4_000_000_00)).toBe('ok');
+    // Only possible because the first commitment is given back.
+    expect(commit(w, r.id, angel, 4_500_000_00)).toBe('ok');
+    expect(r.commitments).toEqual({ [angel]: 4_500_000_00 });
+    expect([balance(w, angel), balance(w, ESCROW)]).toEqual([500_000_00, 4_500_000_00]);
+    withdraw(w, r.id, angel);
+    withdraw(w, r.id, angel);
+    expect(r.commitments).toEqual({});
+    expect(balance(w, angel)).toBe(5_000_000_00);
+    assertSound(w);
+  });
+
+  it('refuses without side effects', () => {
+    const { w, co, angel } = setup();
+    const r = openRound(w, co, 1_000_000_00);
+    commit(w, r.id, angel, 600_000_00);
+    const before = JSON.stringify(w);
+    for (const low of [r.minTicket - 1, 0, -5]) {
+      expect(commit(w, r.id, angel, low)).toBe('belowMinTicket');
+    }
+    expect(commit(w, r.id, angel, 5_000_000_01)).toBe('insufficientCash');
+    for (const bad of [NaN, Infinity, 600_000_00.5]) {
+      expect(() => commit(w, r.id, angel, bad)).toThrow(RangeError);
+    }
+    expect(() => commit(w, 9999, angel, 600_000_00)).toThrowError(/9999/);
+    expect(JSON.stringify(w)).toBe(before);
+    expect(commit(w, r.id, angel, r.minTicket)).toBe('ok');
+    commit(w, r.id, angel, 5_000_000_00);
+    closeNow(w, r);
+    const closed = JSON.stringify(w);
+    expect(commit(w, r.id, angel, 600_000_00)).toBe('roundClosed');
+    withdraw(w, r.id, angel);
+    expect(JSON.stringify(w)).toBe(closed);
+  });
+});
+
+describe('closing', () => {
+  it('fills a round, dilutes, and conserves money', () => {
+    const { w, co, founder, vc, angel } = setup();
+    const companyCash = balance(w, co);
+    const r = openRound(w, co, 1_000_000_00);
+    expect(commit(w, r.id, vc, 800_000_00)).toBe('ok');
+    expect(commit(w, r.id, angel, 400_000_00)).toBe('ok');
+    closeNow(w, r);
+    expect(w.rounds[r.id]).toMatchObject({ status: 'closed', raised: 1_000_000_00 });
+    expect(w.companies[co]!.sharesOutstanding).toBe(1_250_000);
+    expect(w.companies[co]!.roundsClosed).toBe(1);
+    expect(stake(w, co, founder)).toBeCloseTo(0.8, 6);
+    expect(balance(w, co)).toBe(companyCash + 1_000_000_00);
+    // 250,000 shares split 2:1; the odd one goes to the largest remainder.
+    expect(w.companies[co]!.shares).toMatchObject({ [vc]: 166_667, [angel]: 83_333 });
+    expect(balance(w, vc)).toBe(5_000_000_00 - 166_667 * 4_00);
+    expect(balance(w, ESCROW)).toBe(0);
+    assertSound(w);
+  });
+
+  it('gives existing holders pre-emption', () => {
+    const { w, co, holders, vc, angel } = setup([800_000, 200_000]);
+    const H = holders[1]!;
+    give(w, H, 200_000_00);
+    const r = openRound(w, co, 1_000_000_00);
+    commit(w, r.id, H, 200_000_00);
+    commit(w, r.id, vc, 1_500_000_00);
+    commit(w, r.id, angel, 500_000_00);
+    closeNow(w, r);
+    expect(w.companies[co]!.shares).toMatchObject({ [H]: 250_000, [vc]: 150_000, [angel]: 50_000 });
+    expect(balance(w, H)).toBe(0);
+    expect(stake(w, co, H)).toBe(0.2);
+    assertSound(w);
+  });
+
+  it('lets holders compete for the rest with what exceeds their pro-rata', () => {
+    const { w, co, holders, vc } = setup([800_000, 200_000]);
+    const H = holders[1]!;
+    give(w, H, 600_000_00);
+    const r = openRound(w, co, 1_000_000_00);
+    commit(w, r.id, H, 600_000_00); // 50,000 shares first, 100,000 more wanted
+    commit(w, r.id, vc, 1_200_000_00); // 300,000 wanted
+    closeNow(w, r);
+    expect(w.companies[co]!.shares).toMatchObject({ [H]: 300_000, [vc]: 150_000 });
+    assertSound(w);
+  });
+
+  it('gives odd shares to the lowest ids when remainders are equal', () => {
+    const { w, co, vc, angel } = setup();
+    const third = person(w, 5_000_000_00);
+    const r = openRound(w, co, 1_000_000_00);
+    for (const id of [third, angel, vc]) commit(w, r.id, id, 1_000_000_00);
+    closeNow(w, r);
+    const { shares } = w.companies[co]!;
+    expect([vc, angel, third].map((id) => shares[id])).toEqual([83_334, 83_333, 83_333]);
+  });
+
+  it('refunds what does not buy a whole share', () => {
+    const { w, co, angel } = setup();
+    const r = openRound(w, co, 1_000_000_00);
+    commit(w, r.id, angel, 600_000_03);
+    closeNow(w, r);
+    expect(r.raised).toBe(600_000_00);
+    expect(balance(w, angel)).toBe(4_400_000_00);
+    assertSound(w);
+  });
+
+  it('measures pre-emption exactly', () => {
+    // 29% of 100 shares: 0.29 * 100 is 28.999999999999996 in floating point.
+    const { w, co, holders, vc } = setup([71, 29], 100 * 50_000_00);
+    const H = holders[1]!;
+    give(w, H, 29 * 50_000_00);
+    give(w, vc, 100_000_000_00);
+    const r = openRound(w, co, 100 * 50_000_00);
+    commit(w, r.id, H, 29 * 50_000_00);
+    commit(w, r.id, vc, 90_000_000_00);
+    closeNow(w, r);
+    expect(w.companies[co]!.shares).toMatchObject({ [H]: 58, [vc]: 71 });
+  });
+
+  it('fails and refunds below the minimum fill, and succeeds exactly at it', () => {
+    const { w, company, co, angel } = setup();
+    const before = balance(w, angel);
+    const r = openRound(w, co, 1_000_000_00);
+    commit(w, r.id, angel, 499_999_99);
+    closeNow(w, r);
+    expect(r).toMatchObject({ status: 'failed', raised: 0 });
+    expect(balance(w, angel)).toBe(before);
+    expect([company.sharesOutstanding, company.roundsClosed]).toEqual([1_000_000, 0]);
+    assertSound(w);
+    const again = openRound(w, co, 1_000_000_00);
+    commit(w, again.id, angel, 500_000_00);
+    closeNow(w, again);
+    expect(again.status).toBe('closed');
+  });
+
+  it('fails when nobody can afford a whole share', () => {
+    const { w, co, angel } = setup([10]); // 400,000 euros per share
+    const r = openRound(w, co, 500_000_00);
+    commit(w, r.id, angel, 300_000_00);
+    closeNow(w, r);
+    expect(r.status).toBe('failed');
+    expect(balance(w, angel)).toBe(5_000_000_00);
+    assertSound(w);
+  });
+
+  it('issues exactly the shares on offer, whatever the demand', () => {
+    const { w, co, holders } = setup([333_331, 333_333, 333_336], 7_654_321_00);
+    const bidders = [...holders, ...Array.from({ length: 12 }, () => person(w, 0))];
+    for (const id of bidders) give(w, id, 1_000_000_000);
+    for (let i = 0; i < 40; i++) {
+      const company = w.companies[co]!;
+      const r = openRound(w, co, 1_000_003_17 + i);
+      for (const id of bidders) {
+        commit(w, r.id, id, r.minTicket + Math.floor(rand(w) * 1_000_000_00));
+      }
+      assertSound(w);
+      const demand = Object.values(r.commitments)
+        .reduce((sum, c) => sum + Math.floor(c / r.pricePerShare), 0);
+      const committed = { ...r.commitments };
+      const held = { ...company.shares };
+      const outstanding = company.sharesOutstanding;
+      closeNow(w, r);
+      const onOffer = Math.floor(r.targetAmount / r.pricePerShare);
+      expect(company.sharesOutstanding - outstanding).toBe(Math.min(demand, onOffer));
+      expect(r.raised).toBe(Math.min(demand, onOffer) * r.pricePerShare);
+      for (const id of bidders) {
+        const got = (company.shares[id] ?? 0) - (held[id] ?? 0);
+        expect(got * r.pricePerShare).toBeLessThanOrEqual(committed[id] ?? 0);
+      }
+      assertSound(w);
+    }
+  });
+});
+
+describe('voiding and forgetting', () => {
+  it('refunds every cent, even once the company is gone', () => {
+    const { w, co, vc, angel } = setup();
+    const other = mkCompany(w);
+    issueShares(w, other.id, angel, 100);
+    const kept = openRound(w, other.id, 1_000_000_00);
+    commit(w, kept.id, angel, 10_000_01);
+    const r = openRound(w, co, 1_000_000_00);
+    commit(w, r.id, vc, 333_333_33);
+    commit(w, r.id, angel, 77_777_77);
+    delete w.companies[co];
+    voidRoundsOf(w, co);
+    expect(r.status).toBe('void');
+    expect(kept.status).toBe('open');
+    expect([balance(w, vc), balance(w, angel)]).toEqual([5_000_000_00, 4_989_999_99]);
+    expect(balance(w, ESCROW)).toBe(10_000_01);
+    assertSound(w);
+  });
+
+  it('deletes rounds that ended after a year, never open ones', () => {
+    const { w, co } = setup();
+    const r = openRound(w, co, 1_000_000_00);
+    voidRoundsOf(w, co);
+    w.day += 365;
+    stepRoundsDay(w);
+    expect(w.rounds[r.id]).toBeDefined();
+    const open = openRound(w, co, 1_000_000_00);
+    w.day++;
+    stepRoundsDay(w);
+    expect(Object.keys(w.rounds)).toEqual([String(open.id)]);
+  });
+});
+
+describe('maybeProposeRound', () => {
+  /** Burns 100,000 euros a month, with 3 months of cash. */
+  function burning(overrides: Partial<Company> = {}) {
+    const w = mkWorld(1);
+    const c = mkCompany(w, { history: months(6, 50_000_00, -100_000_00), ...overrides });
+    issueShares(w, c.id, person(w, 0), 1_000_000);
+    give(w, c.id, 300_000_00);
+    return { w, c };
+  }
+
+  it('asks the shareholders for the months of burn to cover', () => {
+    const { w, c } = burning();
+    const m = maybeProposeRound(w, c)!;
+    expect(m).toMatchObject({
+      kind: 'capitalIncrease', companyId: c.id, proposerId: null, status: 'open',
+      payload: { targetAmount: w.pack.params.roundTargetMonths * 100_000_00 },
+    });
+    expect(maybeProposeRound(w, c)).toBeNull();
+    expect(Object.keys(w.motions)).toHaveLength(1);
+  });
+
+  it('asks for whole euros, and never too little', () => {
+    const odd = burning({ history: months(3, 0, -100_000_33) });
+    expect(maybeProposeRound(odd.w, odd.c)!.payload.targetAmount).toBe(2_000_007_00);
+    const small = burning({ history: months(3, 0, -1_00) });
+    transfer(small.w, small.c.id, WORLD, 300_000_00, 'costs');
+    expect(maybeProposeRound(small.w, small.c)!.payload.targetAmount)
+      .toBe(4 * small.w.pack.params.minTicketFloor);
+  });
+
+  it('stays quiet with enough cash, while a round is open, or if listed and profitable', () => {
+    const rich = burning();
+    give(rich.w, rich.c.id, 300_000_00); // exactly 6 months
+    expect(maybeProposeRound(rich.w, rich.c)).toBeNull();
+    const open = burning();
+    openRound(open.w, open.c.id, 1_000_000_00);
+    expect(maybeProposeRound(open.w, open.c)).toBeNull();
+    const history = [...months(9, 900_000_00, 500_000_00), ...months(3, 0, -100_000_00)];
+    const listed = burning({ history, listed: true, price: 1_00 });
+    expect(maybeProposeRound(listed.w, listed.c)).toBeNull();
+    listed.c.listed = false;
+    expect(maybeProposeRound(listed.w, listed.c)).not.toBeNull();
+  });
+
+  it('counts the monthly costs of an idea as its burn', () => {
+    const { w, c } = burning({ stage: 'idea', history: [], costsM: 60_000_00 });
+    expect(maybeProposeRound(w, c)!.payload.targetAmount).toBe(1_200_000_00);
+    const rich = burning({ stage: 'idea', history: [], costsM: 50_000_00 });
+    expect(maybeProposeRound(rich.w, rich.c)).toBeNull();
+  });
+
+  it('does not ask again on the day a round closes, nor after with the new cash', () => {
+    const { w, c } = burning();
+    const investor = person(w, 2_000_000_00);
+    const r = openRound(w, c.id, 2_000_000_00);
+    commit(w, r.id, investor, 2_000_000_00);
+    closeNow(w, r);
+    expect(r.status).toBe('closed');
+    expect(maybeProposeRound(w, c)).toBeNull();
+    w.day++;
+    expect(maybeProposeRound(w, c)).toBeNull();
+    // Even if the money raised is gone at once.
+    w.day--;
+    transfer(w, c.id, WORLD, balance(w, c.id), 'costs');
+    expect(maybeProposeRound(w, c)).toBeNull();
+    w.day++;
+    expect(maybeProposeRound(w, c)).not.toBeNull();
+  });
+
+  it('can be asked again after a rejection', () => {
+    const { w, c } = burning();
+    const m = maybeProposeRound(w, c)!;
+    castVote(w, m.id, Number(Object.keys(c.shares)[0]), 'no');
+    expect(maybeProposeRound(w, c)).not.toBeNull();
+    expect(() => openMotion(w, c.id, 'capitalIncrease', null)).toThrow();
+  });
+});
+
+describe('AI investors', () => {
+  /** A round priced so low that every estimate exceeds it. */
+  function bargain(target: Cents = 1_000_000_00) {
+    const s = setup();
+    const r = openRound(s.w, s.co, target);
+    r.pricePerShare = 1_00;
+    return { ...s, r };
+  }
+
+  function play(w: World, days: number): void {
+    for (let i = 0; i < days; i++) {
+      w.day++;
+      stepRoundsDay(w);
+      assertSound(w);
+    }
+  }
+
+  it('commit once each, within their tickets, on different days', () => {
+    const { w, r } = bargain();
+    const angels = Array.from({ length: 30 }, () => person(w, 1_000_000_00));
+    for (const id of angels) mkInvestor(w, id);
+    const rng = JSON.stringify(w.rng);
+    const days = new Set<number>();
+    while (w.day < r.closesDay - 1) {
+      const before = Object.keys(r.commitments).length;
+      play(w, 1);
+      if (Object.keys(r.commitments).length > before) days.add(w.day);
+    }
+    play(w, 1);
+    expect(days.size).toBeGreaterThan(5);
+    for (const id of angels) {
+      expect(r.commitments[id]).toBeGreaterThanOrEqual(10_000_00);
+      expect(r.commitments[id]).toBeLessThanOrEqual(100_000_00);
+    }
+    expect(new Set(Object.values(r.commitments)).size).toBeGreaterThan(20);
+    expect(r.status).toBe('closed');
+    expect(JSON.stringify(w.rng)).toBe(rng);
+  });
+
+  it('respect stage, sector, price and cash', () => {
+    const { w, r, company } = bargain();
+    const add = (cash: Cents, profile: Parameters<typeof mkInvestor>[2] = {}) => {
+      const id = person(w, cash);
+      mkInvestor(w, id, profile);
+      return id;
+    };
+    const wrongStage = add(1_000_000_00, { stages: ['mature'] });
+    const wrongSector = add(1_000_000_00, { sectors: ['none'] });
+    const rightSector = add(1_000_000_00, { sectors: [company.sectorId] });
+    const poor = add(9_999_99);
+    const tight = add(12_000_00);
+    const tooBig = add(100_000_000_00, { ticketMin: 2_000_000_00, ticketMax: 9_000_000_00 });
+    const small = add(1_000_000_00, { ticketMin: 1_00, ticketMax: r.minTicket - 1 });
+    play(w, r.closesDay - w.day);
+    const committed = (id: Id) => r.commitments[id] !== undefined;
+    expect([rightSector, tight].map(committed)).toEqual([true, true]);
+    expect(r.commitments[tight]).toBeLessThanOrEqual(12_000_00);
+    expect([wrongStage, wrongSector, poor, tooBig, small].map(committed))
+      .toEqual([false, false, false, false, false]);
+  });
+
+  it('want a margin over the price', () => {
+    const { w, co, company, r } = bargain();
+    const investors = Array.from({ length: 40 }, () => person(w, 1_000_000_00));
+    for (const id of investors) mkInvestor(w, id);
+    r.pricePerShare = 4_00;
+    const keen = investors.filter(
+      (id) => aiEstimateValue(w, id, co) / company.sharesOutstanding > 4_00 * 1.05,
+    );
+    play(w, r.closesDay - w.day);
+    expect(keen.length).toBeGreaterThan(5);
+    expect(keen.length).toBeLessThan(35);
+    expect(Object.keys(r.commitments).map(Number)).toEqual(keen);
+  });
+
+  it('existing holders follow with their pro-rata, even outside their profile', () => {
+    const { w, co, r, company } = bargain();
+    const holder = person(w, 1_000_000_00);
+    mkInvestor(w, holder, { stages: ['mature'] });
+    issueShares(w, co, holder, 52_631); // about 5%
+    const expected = Math.floor((r.targetAmount * 52_631) / company.sharesOutstanding);
+    play(w, r.closesDay - w.day);
+    expect(r.commitments).toEqual({ [holder]: expected });
+  });
+
+  it('leaves no money or profile with the dead', () => {
+    const { w, r, angel } = bargain();
+    mkInvestor(w, angel);
+    commit(w, r.id, angel, 700_000_00);
+    w.persons[angel]!.familyId = 77;
+    const heir = mkPerson(w, { familyId: 77 }).id;
+    w.persons[angel]!.deathDay = w.day;
+    settleDeath(w, angel);
+    expect(r.commitments).toEqual({});
+    expect([balance(w, angel), balance(w, heir)]).toEqual([0, 5_000_000_00]);
+    expect(Object.keys(w.investorProfiles)).toEqual([String(heir)]);
+    expect(w.investorProfiles[heir]).toMatchObject({ holderId: heir, kind: 'angel' });
+    assertSound(w);
+  });
+
+  it('never makes an AI investor of the player who inherits', () => {
+    const { w, angel } = bargain();
+    mkInvestor(w, angel);
+    w.persons[angel]!.familyId = 77;
+    mkPerson(w, { familyId: 77, isPlayer: true });
+    w.persons[angel]!.deathDay = w.day;
+    settleDeath(w, angel);
+    expect(w.investorProfiles).toEqual({});
+  });
+});
+
+describe('aiEstimateValue', () => {
+  it('is a stable guess within 25% of the truth, renewed every quarter', () => {
+    const { w, co, company } = setup();
+    const truth = trueValuation(w, company);
+    const guesses = Array.from({ length: 300 }, (_, i) => aiEstimateValue(w, 1000 + i, co) / truth);
+    expect(Math.min(...guesses)).toBeGreaterThanOrEqual(0.75);
+    expect(Math.min(...guesses)).toBeLessThan(0.8);
+    expect(Math.max(...guesses)).toBeLessThanOrEqual(1.25);
+    expect(Math.max(...guesses)).toBeGreaterThan(1.2);
+    const first = aiEstimateValue(w, 1000, co);
+    w.day += 89; // 31 March
+    expect(aiEstimateValue(w, 1000, co)).toBe(first);
+    w.day += 1;
+    expect(aiEstimateValue(w, 1000, co)).not.toBe(first);
+  });
+});
+
+describe('fund flows', () => {
+  it('give funds more when the mood is high, and angels nothing', () => {
+    const inflow = (sentiment: number) => {
+      const w = mkWorld(1);
+      w.macro.sentiment = sentiment;
+      const funds = (['vc', 'pe', 'familyHolding'] as const).map((kind) => mkFund(w, { kind }).id);
+      const angel = mkPerson(w).id;
+      mkInvestor(w, angel);
+      stepFundsYear(w);
+      expect(balance(w, angel)).toBe(0);
+      expect(totalCash(w)).toBe(0);
+      return funds.map((id) => balance(w, id));
+    };
+    const [low, neutral, high] = [inflow(-1), inflow(0), inflow(1)];
+    const { inflowY } = mkWorld(1).pack.params.model.funds;
+    expect(neutral).toEqual([inflowY.vc, inflowY.pe, inflowY.familyHolding]);
+    neutral.forEach((amount, i) => {
+      expect(low[i]).toBeGreaterThanOrEqual(0);
+      expect(low[i]).toBeLessThan(amount);
+      expect(high[i]).toBeGreaterThan(amount);
+    });
+  });
+
+  it('return most of the proceeds of an exit, within the cash available', () => {
+    const w = mkWorld(1);
+    const fund = mkFund(w).id;
+    give(w, fund, 1_000_00);
+    distributeExit(w, fund, 1_000_00);
+    expect(balance(w, fund)).toBe(200_00); // fundDistributionRate is 0.8
+    distributeExit(w, fund, 1_000_00);
+    expect(balance(w, fund)).toBe(0);
+    transfer(w, fund, WORLD, 5, 'costs');
+    distributeExit(w, fund, 1_000_00);
+    expect(balance(w, fund)).toBe(-5);
+    expect(totalCash(w)).toBe(0);
+    expect(() => distributeExit(w, 9999, 1)).toThrowError(/9999/);
+  });
+});

@@ -3,7 +3,10 @@ import { dayFromIso } from '../../src/engine/calendar';
 import { loadDataPack } from '../../src/engine/datapack';
 import { stepMotionsDay } from '../../src/engine/governance';
 import { seedRng } from '../../src/engine/rng';
-import type { Company, Id, Motion, Person, World } from '../../src/engine/types';
+import { stepRoundsDay } from '../../src/engine/rounds';
+import type {
+  Company, Fund, Id, InvestorProfile, Motion, Person, Round, World,
+} from '../../src/engine/types';
 
 /** An empty but valid world. */
 export function mkWorld(seed: number): World {
@@ -25,6 +28,9 @@ export function mkWorld(seed: number): World {
     holdings: {},
     playerId: null,
     motions: {},
+    funds: {},
+    investorProfiles: {},
+    rounds: {},
     macro: { sentiment: 0, growth: 0, rate: 0.03 },
   };
 }
@@ -54,6 +60,7 @@ export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
     price: null,
     distressMonths: 0,
     badYears: 0,
+    roundsClosed: 0,
     seekingSaleUntil: null,
     history: [],
     ...overrides,
@@ -84,6 +91,42 @@ export function mkPerson(w: World, overrides: Partial<Person> = {}): Person {
   };
   w.persons[id] = person;
   return person;
+}
+
+/** Inserts a fund with no cash and no investor profile, and returns it. */
+export function mkFund(w: World, overrides: Partial<Fund> = {}): Fund {
+  const id = overrides.id ?? w.nextId;
+  w.nextId = Math.max(w.nextId, id + 1);
+  const fund: Fund = {
+    id, name: `Fund ${id}`, kind: 'vc', familyId: null, country: 'IT', currency: 'EUR', ...overrides,
+  };
+  w.funds[id] = fund;
+  return fund;
+}
+
+/** Gives a holder an investor profile that accepts every stage and sector. */
+export function mkInvestor(
+  w: World,
+  holderId: Id,
+  overrides: Partial<Omit<InvestorProfile, 'holderId'>> = {},
+): InvestorProfile {
+  const profile: InvestorProfile = {
+    holderId,
+    kind: w.funds[holderId]?.kind ?? 'angel',
+    stages: ['idea', 'seed', 'early', 'growth', 'mature', 'decline'],
+    sectors: null,
+    ticketMin: 10_000_00,
+    ticketMax: 100_000_00,
+    ...overrides,
+  };
+  w.investorProfiles[holderId] = profile;
+  return profile;
+}
+
+/** Jumps to the round's closing day and runs the round step. */
+export function closeNow(w: World, round: Round): void {
+  w.day = round.closesDay;
+  stepRoundsDay(w);
 }
 
 /** Lets `n` days pass for the open motions only; returns those resolved along the way. */

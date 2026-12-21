@@ -3,6 +3,7 @@ import { yearsBetween } from './calendar';
 import { companiesOf, stake, transferShares } from './captable';
 import { balance, newId, transfer } from './ledger';
 import { chance, pick, randInt, randNormal } from './rng';
+import { withdrawAll } from './rounds';
 import type { Cents, Family, Id, Person, World } from './types';
 import { trueValuation } from './valuation';
 
@@ -107,6 +108,15 @@ function heirOf(w: World, dead: Person): Person {
   );
 }
 
+/** An angel's heir takes over as investor, unless they are the player or already invest. */
+function passInvestorProfile(w: World, dead: Person, heir: Person): void {
+  const profile = w.investorProfiles[dead.id];
+  if (profile === undefined) return;
+  delete w.investorProfiles[dead.id];
+  if (heir.isPlayer || w.investorProfiles[heir.id] !== undefined) return;
+  w.investorProfiles[heir.id] = { ...profile, holderId: heir.id };
+}
+
 /** Passes everything a dead person holds to an heir and fills the posts they held. */
 export function settleDeath(w: World, personId: Id): void {
   const dead = w.persons[personId];
@@ -114,6 +124,9 @@ export function settleDeath(w: World, personId: Id): void {
   if (dead.deathDay === null) throw new Error(`person ${personId} is alive`);
 
   const heir = heirOf(w, dead);
+  passInvestorProfile(w, dead, heir);
+  // The dead subscribe to nothing: what they had in escrow is inherited as cash.
+  withdrawAll(w, dead.id);
   const cash = balance(w, dead.id);
   if (cash >= 0) transfer(w, dead.id, heir.id, cash, 'inheritance');
   else transfer(w, heir.id, dead.id, -cash, 'inheritance');

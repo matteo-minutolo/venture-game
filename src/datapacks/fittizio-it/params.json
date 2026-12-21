@@ -167,6 +167,14 @@
       { "fromAge": 90, "probability": 0.22 },
       { "fromAge": 100, "probability": 0.45 },
       { "fromAge": 105, "probability": 1 }
-    ]
+    ],
+    "funds": {
+      "inflowY": {
+        "vc": 800000000,
+        "pe": 2000000000,
+        "familyHolding": 300000000
+      },
+      "sentimentOnInflow": 0.5
+    }
   }
 }

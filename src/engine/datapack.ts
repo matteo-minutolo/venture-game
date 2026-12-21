@@ -4,7 +4,7 @@
  * caller passes the raw data to `loadDataPack`.
  */
 import { z } from 'zod';
-import type { Cents, Stage } from './types';
+import type { Cents, Fund, Stage } from './types';
 
 export interface Sector {
   id: string;
@@ -49,7 +49,7 @@ export interface MortalityBand {
 }
 
 /**
- * Coefficients of the model (macro.ts, financials.ts, valuation.ts, people.ts).
+ * Coefficients of the model (macro.ts, financials.ts, valuation.ts, people.ts, investors.ts).
  * All growth figures are monthly fractions; quality and skill count as their
  * distance from the average, 0.5.
  */
@@ -132,6 +132,13 @@ export interface ModelParams {
   };
   /** By ascending age, the first band from 0. */
   mortality: MortalityBand[];
+  /** New money that funds receive from their backers every year. */
+  funds: {
+    /** Per fund, at neutral sentiment. */
+    inflowY: Record<Fund['kind'], Cents>;
+    /** Relative change of the inflow at full sentiment. */
+    sentimentOnInflow: number;
+  };
 }
 
 export interface Params {
@@ -279,6 +286,10 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
       (bands) => bands.every((b, i) => (i === 0 ? b.fromAge === 0 : b.fromAge > bands[i - 1]!.fromAge)),
       { error: 'ages must start at 0 and ascend' },
     ),
+  funds: z.strictObject({
+    inflowY: z.strictObject({ vc: money, pe: money, familyHolding: money }),
+    sentimentOnInflow: fraction,
+  }),
 });
 
 const paramsSchema: z.ZodType<Params> = z.strictObject({

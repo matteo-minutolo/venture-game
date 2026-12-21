@@ -50,5 +50,113 @@
     "outsiderFinancialError": 0.3,
     "outsiderStarsHalfWidth": 1.5,
     "holderStarsHalfWidth": 0.5
+  },
+  "model": {
+    "baseGrowth": {
+      "idea": 0,
+      "seed": 0.03,
+      "early": 0.02,
+      "growth": 0.01,
+      "mature": 0.0005,
+      "decline": -0.015
+    },
+    "qualityGrowth": 0.08,
+    "ceoGrowth": 0.05,
+    "traitWeight": {
+      "idea": 0,
+      "seed": 1,
+      "early": 1,
+      "growth": 0.6,
+      "mature": 0.1,
+      "decline": 0.3
+    },
+    "noiseSd": {
+      "idea": 0,
+      "seed": 0.08,
+      "early": 0.06,
+      "growth": 0.04,
+      "mature": 0.015,
+      "decline": 0.03
+    },
+    "shareDamping": 8,
+    "monthlyGrowthBand": [
+      -0.3,
+      0.4
+    ],
+    "firstRevenueM": 500000,
+    "stageGates": {
+      "seed": {
+        "minRevenueY": 0,
+        "minAgeMonths": 9
+      },
+      "early": {
+        "minRevenueY": 30000000,
+        "minAgeMonths": 18
+      },
+      "growth": {
+        "minRevenueY": 200000000,
+        "minAgeMonths": 36
+      },
+      "mature": {
+        "minRevenueY": 5000000000,
+        "minAgeMonths": 84
+      }
+    },
+    "declineAfterMonths": 12,
+    "overheadM": {
+      "idea": 300000,
+      "seed": 600000,
+      "early": 1500000,
+      "growth": 4000000,
+      "mature": 8000000,
+      "decline": 1000000
+    },
+    "capitalOverhead": 0.5,
+    "employeeCostM": 375000,
+    "payrollShare": 0.35,
+    "staffing": {
+      "idea": 1,
+      "seed": 1.5,
+      "early": 1.4,
+      "growth": 1.15,
+      "mature": 1,
+      "decline": 1
+    },
+    "minStaff": {
+      "idea": 2,
+      "seed": 4,
+      "early": 8,
+      "growth": 20,
+      "mature": 20,
+      "decline": 1
+    },
+    "hireRate": 0.25,
+    "fireRate": 0.1,
+    "valuationFloor": {
+      "idea": 30000000,
+      "seed": 80000000,
+      "early": 150000000,
+      "growth": 200000000
+    },
+    "growthFactor": {
+      "windowMonths": 6,
+      "slope": 0.5,
+      "min": 0.5,
+      "max": 2.5
+    },
+    "sentimentOnRevenue": 0.4,
+    "sentimentOnEbitda": 0.3,
+    "macro": {
+      "sentimentReversion": 0.04,
+      "sentimentSd": 0.1,
+      "growthPerSentiment": 0.015,
+      "growthReversion": 0.2,
+      "growthSd": 0.002,
+      "growthLimit": 0.03,
+      "rateMean": 0.03,
+      "ratePerSentiment": 0.02,
+      "rateReversion": 0.05,
+      "rateSd": 0.0015
+    }
   }
 }

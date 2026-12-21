@@ -98,6 +98,11 @@ describe('data pack', () => {
     ['params.acquisitionPremium', (r) => (r.params.acquisitionPremium = [0.5, 0.2])],
     ['params.starts.large.lifestyle', (r) => (r.params.starts.large.lifestyle = 3)],
     ['params', (r) => (r.params.taxrate = 0.26)],
+    ['params.model.monthlyGrowthBand', (r) => (r.params.model.monthlyGrowthBand = [0.4, -0.3])],
+    ['params.model.monthlyGrowthBand.0', (r) => (r.params.model.monthlyGrowthBand = [-1.5, 0.4])],
+    ['params.model.overheadM.seed', (r) => (r.params.model.overheadM.seed = 0.5)],
+    ['params.model.valuationFloor.early', (r) => delete r.params.model.valuationFloor.early],
+    ['params.model.growthFactor', (r) => (r.params.model.growthFactor.min = 99)],
     ['params.motionDays', (r) => delete r.params.motionDays],
   ])('rejects a bad %s', (path, edit) => {
     const problems = problemsOf(broken(edit));

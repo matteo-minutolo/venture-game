@@ -2,7 +2,7 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { dayFromIso } from '../../src/engine/calendar';
 import { loadDataPack } from '../../src/engine/datapack';
 import { seedRng } from '../../src/engine/rng';
-import type { Company, World } from '../../src/engine/types';
+import type { Company, Person, World } from '../../src/engine/types';
 
 /** An empty but valid world. */
 export function mkWorld(seed: number): World {
@@ -23,12 +23,14 @@ export function mkWorld(seed: number): World {
     tombstones: {},
     holdings: {},
     playerId: null,
+    macro: { sentiment: 0, growth: 0, rate: 0.03 },
   };
 }
 
 /** Inserts a minimal valid company, with no shares issued, and returns it. */
 export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
-  const id = overrides.id ?? w.nextId++;
+  const id = overrides.id ?? w.nextId;
+  w.nextId = Math.max(w.nextId, id + 1);
   const company: Company = {
     id,
     name: `Company ${id}`,
@@ -49,10 +51,35 @@ export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
     listed: false,
     price: null,
     distressMonths: 0,
+    shrinkingMonths: 0,
     seekingSaleUntil: null,
     history: [],
     ...overrides,
   };
   w.companies[id] = company;
   return company;
+}
+
+/** Inserts a minimal valid person and returns it. */
+export function mkPerson(w: World, overrides: Partial<Person> = {}): Person {
+  const id = overrides.id ?? w.nextId;
+  w.nextId = Math.max(w.nextId, id + 1);
+  const person: Person = {
+    id,
+    firstName: 'Name',
+    lastName: `Surname ${id}`,
+    sex: 'f',
+    birthDay: dayFromIso('1985-01-01'),
+    deathDay: null,
+    familyId: 0,
+    country: 'IT',
+    currency: 'EUR',
+    skill: 0.5,
+    repIndustry: 0.5,
+    repPublic: 0.5,
+    isPlayer: false,
+    ...overrides,
+  };
+  w.persons[id] = person;
+  return person;
 }

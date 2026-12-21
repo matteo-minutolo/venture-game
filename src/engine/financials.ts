@@ -1,0 +1,121 @@
+/** Monthly life of a company: revenue, staff, costs, cash, stage and history. */
+import { ymd } from './calendar';
+import { sectorById } from './datapack';
+import type { Sector } from './datapack';
+import { balance, transfer } from './ledger';
+import { randNormal } from './rng';
+import { WORLD } from './types';
+import type { Cents, Company, Stage, World } from './types';
+import { annualRevenue, trueValuation } from './valuation';
+
+const HISTORY_MONTHS = 120;
+const RUNWAY_MONTHS = 3;
+/** Quality and skill of an average company or CEO. */
+const AVERAGE = 0.5;
+
+const NEXT_STAGE = {
+  idea: 'seed',
+  seed: 'early',
+  early: 'growth',
+  growth: 'mature',
+} as const;
+
+function ageMonths(w: World, c: Company): number {
+  const from = ymd(c.foundedDay);
+  const to = ymd(w.day);
+  return (to.y - from.y) * 12 + to.m - from.m - (to.d < from.d ? 1 : 0);
+}
+
+/** Relative change of revenue this month, within the allowed band. */
+function revenueGrowth(w: World, c: Company, sector: Sector): number {
+  const p = w.pack.params.model;
+  const skill = w.persons[c.ceoId]?.skill ?? AVERAGE;
+  const traits = p.qualityGrowth * (c.quality - AVERAGE) + p.ceoGrowth * (skill - AVERAGE);
+  let expected =
+    p.baseGrowth[c.stage] +
+    sector.growth / 12 +
+    p.traitWeight[c.stage] * traits +
+    w.macro.growth * sector.cyclicality;
+  // A large share makes growing harder, not shrinking.
+  if (expected > 0) expected *= (1 - c.marketShare) ** p.shareDamping;
+  const [min, max] = p.monthlyGrowthBand;
+  return Math.min(max, Math.max(min, expected + randNormal(w, 0, p.noiseSd[c.stage])));
+}
+
+function nextRevenue(w: World, c: Company, sector: Sector): Cents {
+  if (c.stage === 'idea') return 0;
+  const from = c.revenueM > 0 ? c.revenueM : w.pack.params.model.firstRevenueM;
+  const revenue = Math.round(from * (1 + revenueGrowth(w, c, sector)));
+  return Math.min(revenue, Math.floor(sector.marketSize / 12));
+}
+
+/** Staff follows revenue with a delay, always by at least one person. */
+function nextEmployees(w: World, c: Company, sector: Sector): number {
+  const p = w.pack.params.model;
+  const payroll = c.revenueM * (1 - sector.margin) * p.payrollShare;
+  const wanted = Math.max(
+    p.minStaff[c.stage],
+    Math.round((p.staffing[c.stage] * payroll) / p.employeeCostM),
+  );
+  const gap = wanted - c.employees;
+  return gap >= 0
+    ? c.employees + Math.ceil(gap * p.hireRate)
+    : c.employees - Math.ceil(-gap * p.fireRate);
+}
+
+function monthlyCosts(w: World, c: Company, sector: Sector): Cents {
+  const p = w.pack.params.model;
+  const overhead = p.overheadM[c.stage] * (1 + p.capitalOverhead * sector.capitalIntensity);
+  const staff = c.employees * p.employeeCostM;
+  const variable = c.revenueM * (1 - sector.margin) * (1 - p.payrollShare);
+  return Math.round(overhead + staff + variable);
+}
+
+/** At most one step a month; decline is final. */
+function nextStage(w: World, c: Company): Stage {
+  if (c.stage === 'decline') return 'decline';
+  const p = w.pack.params.model;
+  if (c.shrinkingMonths >= p.declineAfterMonths) return 'decline';
+  if (c.stage === 'mature') return 'mature';
+  const next = NEXT_STAGE[c.stage];
+  const gate = p.stageGates[next];
+  const ready = annualRevenue(c) >= gate.minRevenueY && ageMonths(w, c) >= gate.minAgeMonths;
+  return ready ? next : c.stage;
+}
+
+/** Advances a company by one month; cash may go negative. */
+export function stepCompanyMonth(w: World, c: Company): void {
+  const sector = sectorById(w.pack, c.sectorId);
+
+  const previousRevenue = c.revenueM;
+  c.revenueM = nextRevenue(w, c, sector);
+  c.shrinkingMonths = c.revenueM < previousRevenue ? c.shrinkingMonths + 1 : 0;
+  c.employees = nextEmployees(w, c, sector);
+  c.costsM = monthlyCosts(w, c, sector);
+  transfer(w, WORLD, c.id, c.revenueM, 'revenue');
+  transfer(w, c.id, WORLD, c.costsM, 'costs');
+
+  const point = {
+    day: w.day,
+    revenue: c.revenueM,
+    profit: c.revenueM - c.costsM,
+    cash: balance(w, c.id),
+    valuation: 0,
+  };
+  c.history.push(point);
+  if (c.history.length > HISTORY_MONTHS) c.history.splice(0, c.history.length - HISTORY_MONTHS);
+
+  // Share, stage and valuation all read the history just updated.
+  c.marketShare =
+    sector.marketSize > 0 ? Math.min(1, annualRevenue(c) / sector.marketSize) : 0;
+  c.stage = nextStage(w, c);
+  point.valuation = trueValuation(w, c);
+}
+
+/** Months of cash left at the average burn of the last 3; Infinity if not burning. */
+export function runwayMonths(w: World, c: Company): number {
+  const recent = c.history.slice(-RUNWAY_MONTHS);
+  const lost = -recent.reduce((sum, p) => sum + p.profit, 0);
+  if (lost <= 0) return Infinity;
+  return Math.max(0, balance(w, c.id)) / (lost / recent.length);
+}

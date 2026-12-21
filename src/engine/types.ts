@@ -73,6 +73,8 @@ export interface Company {
   /** Per share, listed only. */
   price: Cents | null;
   distressMonths: number;
+  /** Consecutive months in which revenue fell. */
+  shrinkingMonths: number;
   seekingSaleUntil: Day | null;
   /** Last 120 months. */
   history: MonthPoint[];
@@ -104,6 +106,16 @@ export interface Rng {
   d: number;
 }
 
+/** State of the economic cycle, updated monthly by macro.ts. */
+export interface Macro {
+  /** Market mood, -1..1. */
+  sentiment: number;
+  /** Monthly revenue growth added to a fully cyclical company; centred on 0. */
+  growth: number;
+  /** Yearly interest rate, 0..0.12. */
+  rate: number;
+}
+
 export interface World {
   version: number;
   seed: number;
@@ -122,4 +134,5 @@ export interface World {
   /** Holder -> company ids (kept by captable.ts). */
   holdings: Record<Id, Id[]>;
   playerId: Id | null;
+  macro: Macro;
 }

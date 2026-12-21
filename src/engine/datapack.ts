@@ -4,7 +4,7 @@
  * caller passes the raw data to `loadDataPack`.
  */
 import { z } from 'zod';
-import type { Cents } from './types';
+import type { Cents, Stage } from './types';
 
 export interface Sector {
   id: string;
@@ -32,6 +32,98 @@ export interface Start {
   salary: Cents;
   /** Index into `Params.lifestyles`. */
   lifestyle: 0 | 1 | 2;
+}
+
+/** Minimum size and age a company needs to enter a stage. */
+export interface StageGate {
+  /** Yearly revenue. */
+  minRevenueY: Cents;
+  /** Months since foundation. */
+  minAgeMonths: number;
+}
+
+/**
+ * Coefficients of the economic model (macro.ts, financials.ts, valuation.ts).
+ * All growth figures are monthly fractions; quality and skill count as their
+ * distance from the average, 0.5.
+ */
+export interface ModelParams {
+  /** Expected revenue growth of an average company, by stage, before the sector's own. */
+  baseGrowth: Record<Stage, number>;
+  /** Growth gained per point of company quality. */
+  qualityGrowth: number;
+  /** Growth gained per point of CEO skill. */
+  ceoGrowth: number;
+  /** How much of the quality and CEO terms applies, by stage: large companies react less. */
+  traitWeight: Record<Stage, number>;
+  /** Standard deviation of the random part of growth, by stage. */
+  noiseSd: Record<Stage, number>;
+  /** Expected growth is multiplied by (1 - marketShare) ^ shareDamping. */
+  shareDamping: number;
+  /** [min, max] revenue change allowed in one month. */
+  monthlyGrowthBand: [number, number];
+  /** Monthly revenue from which a company with no sales starts. */
+  firstRevenueM: Cents;
+  /** What it takes to advance to each stage. */
+  stageGates: Record<'seed' | 'early' | 'growth' | 'mature', StageGate>;
+  /** Consecutive months of falling revenue that push a company into decline. */
+  declineAfterMonths: number;
+  /** Monthly fixed costs other than staff, by stage. */
+  overheadM: Record<Stage, Cents>;
+  /** Overhead is multiplied by 1 + this x the sector's capital intensity. */
+  capitalOverhead: number;
+  /** Monthly cost of one employee. */
+  employeeCostM: Cents;
+  /** Share of a company's ordinary running costs that is staff; the rest varies with revenue. */
+  payrollShare: number;
+  /** Staff wanted relative to what revenue justifies, by stage: above 1 means hiring ahead of growth. */
+  staffing: Record<Stage, number>;
+  /** Smallest staff wanted, by stage. */
+  minStaff: Record<Stage, number>;
+  /** Fraction of the missing staff hired each month. */
+  hireRate: number;
+  /** Fraction of the excess staff that leaves each month. */
+  fireRate: number;
+  /** Value of the business (cash and debt aside) below which a young company is not priced, at neutral sentiment. */
+  valuationFloor: Record<'idea' | 'seed' | 'early' | 'growth', Cents>;
+  /** Premium paid on the revenue multiple for growing companies. */
+  growthFactor: {
+    /** Months compared with the same number of months before them. */
+    windowMonths: number;
+    /** Factor gained per 100% of yearly growth; 1 when flat. */
+    slope: number;
+    /** Lowest factor. */
+    min: number;
+    /** Highest factor. */
+    max: number;
+  };
+  /** Swing of revenue-based valuations at full sentiment. */
+  sentimentOnRevenue: number;
+  /** Swing of EBITDA-based valuations at full sentiment. */
+  sentimentOnEbitda: number;
+  /** Economic cycle: each value drifts monthly towards its target, plus noise. */
+  macro: {
+    /** Fraction of the distance from 0 that sentiment recovers each month. */
+    sentimentReversion: number;
+    /** Monthly volatility of sentiment. */
+    sentimentSd: number;
+    /** Growth contribution towards which full sentiment pulls. */
+    growthPerSentiment: number;
+    /** Fraction of the distance from its target that growth recovers each month. */
+    growthReversion: number;
+    /** Monthly volatility of growth. */
+    growthSd: number;
+    /** Largest growth contribution, in either direction. */
+    growthLimit: number;
+    /** Yearly interest rate at neutral sentiment. */
+    rateMean: number;
+    /** Interest rate added at full sentiment. */
+    ratePerSentiment: number;
+    /** Fraction of the distance from its target that the rate recovers each month. */
+    rateReversion: number;
+    /** Monthly volatility of the rate. */
+    rateSd: number;
+  };
 }
 
 export interface Params {
@@ -64,6 +156,7 @@ export interface Params {
     outsiderStarsHalfWidth: number;
     holderStarsHalfWidth: number;
   };
+  model: ModelParams;
 }
 
 export interface DataPack {
@@ -120,6 +213,59 @@ const startSchema: z.ZodType<Start> = z.strictObject({
   lifestyle: z.literal([0, 1, 2]),
 });
 
+const byStage = <T extends z.ZodType>(value: T) =>
+  z.strictObject({
+    idea: value, seed: value, early: value, growth: value, mature: value, decline: value,
+  });
+const nonNegative = z.number().nonnegative();
+const monthlyRate = z.number().min(-1).max(1);
+const stageGate = z.strictObject({ minRevenueY: money, minAgeMonths: count });
+
+const modelSchema: z.ZodType<ModelParams> = z.strictObject({
+  baseGrowth: byStage(monthlyRate),
+  qualityGrowth: nonNegative,
+  ceoGrowth: nonNegative,
+  traitWeight: byStage(nonNegative),
+  noiseSd: byStage(nonNegative),
+  shareDamping: nonNegative,
+  monthlyGrowthBand: z
+    .tuple([monthlyRate, monthlyRate])
+    .refine(([min, max]) => min <= max, { error: 'range minimum is above its maximum' }),
+  firstRevenueM: money,
+  stageGates: z.strictObject({
+    seed: stageGate, early: stageGate, growth: stageGate, mature: stageGate,
+  }),
+  declineAfterMonths: positiveCount,
+  overheadM: byStage(money),
+  capitalOverhead: nonNegative,
+  employeeCostM: positiveCount,
+  payrollShare: fraction,
+  staffing: byStage(nonNegative),
+  minStaff: byStage(count),
+  hireRate: fraction,
+  fireRate: fraction,
+  valuationFloor: z.strictObject({ idea: money, seed: money, early: money, growth: money }),
+  growthFactor: z
+    .strictObject({
+      windowMonths: positiveCount, slope: nonNegative, min: nonNegative, max: nonNegative,
+    })
+    .refine(({ min, max }) => min <= max, { error: 'min is above max' }),
+  sentimentOnRevenue: fraction,
+  sentimentOnEbitda: fraction,
+  macro: z.strictObject({
+    sentimentReversion: fraction,
+    sentimentSd: nonNegative,
+    growthPerSentiment: nonNegative,
+    growthReversion: fraction,
+    growthSd: nonNegative,
+    growthLimit: fraction,
+    rateMean: fraction,
+    ratePerSentiment: monthlyRate,
+    rateReversion: fraction,
+    rateSd: nonNegative,
+  }),
+});
+
 const paramsSchema: z.ZodType<Params> = z.strictObject({
   initialCompanies: positiveCount,
   initialPersons: positiveCount,
@@ -147,6 +293,7 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
     outsiderStarsHalfWidth: z.number().nonnegative(),
     holderStarsHalfWidth: z.number().nonnegative(),
   }),
+  model: modelSchema,
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({
@@ -193,4 +340,10 @@ export function loadDataPack(raw: unknown): DataPack {
   ];
   if (!result.success || problems.length > 0) throw new DataPackError(problems);
   return result.data;
+}
+
+export function sectorById(pack: DataPack, id: string): Sector {
+  const sector = pack.sectors.find((s) => s.id === id);
+  if (!sector) throw new RangeError(`Unknown sector: ${id}`);
+  return sector;
 }

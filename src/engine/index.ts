@@ -10,3 +10,6 @@ export * from './calendar';
 export * from './ledger';
 export * from './datapack';
 export * from './captable';
+export * from './macro';
+export * from './financials';
+export * from './valuation';

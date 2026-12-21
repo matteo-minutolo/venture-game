@@ -321,6 +321,58 @@ describe('outcomes of motions', () => {
     expect(checkInvariants(w)).toEqual([]);
   });
 
+  describe('of the former shareholders, once a fund has bought the company', () => {
+    /** The fund's purchase and the other motions, all passed on the same day. */
+    function sold(...others: [MotionKind, Record<string, number>][]) {
+      const s = oneCompany();
+      const fund = mkFund(s.w, { kind: 'pe' }).id;
+      give(s.w, fund, 2_000_000_00);
+      const sale = pass(s.w, s.c, 'acquisition', { acquirerId: fund, pricePerShare: 2_00 });
+      const motions = others.map(([kind, payload]) => pass(s.w, s.c, kind, payload));
+      return { ...s, fund, sale, motions };
+    }
+
+    it('do not liquidate it or put it up for sale', () => {
+      const { w, c, fund, sale, motions } = sold(['liquidation', {}], ['seekSale', {}]);
+      advanceDay(w);
+      expect(w.companies[c.id]).toBe(c);
+      expect(c.shares).toEqual({ [fund]: 1_000_000 });
+      expect(c.seekingSaleUntil).toBeNull();
+      expect(kinds(w)).toEqual(['acquired']);
+      expect([sale, ...motions].map((m) => m.status)).toEqual(['passed', 'void', 'void']);
+      expect(checkInvariants(w)).toEqual([]);
+    });
+
+    it('do not pay a dividend', () => {
+      const { w, c, holders, motions } = sold(['dividend', { total: 500_000_00 }]);
+      advanceDay(w);
+      expect(balance(w, c.id)).toBe(1_000_000_00);
+      expect(holders.map((id) => balance(w, id))).toEqual([1_400_000_00, 600_000_00]);
+      expect(kinds(w)).toEqual(['acquired']);
+      expect(motions[0]!.status).toBe('void');
+    });
+
+    it('still apply if the fund could not pay, and in other companies', () => {
+      const { w, c, fund } = sold(['seekSale', {}]);
+      transfer(w, fund, WORLD, 1, 'living');
+      const other = mkCompany(w, { ceoId: c.ceoId });
+      issueShares(w, other.id, c.ceoId, 100);
+      pass(w, other, 'seekSale');
+      advanceDay(w);
+      expect(c.seekingSaleUntil).toBe(w.day + 365);
+      expect(other.seekingSaleUntil).toBe(w.day + 365);
+    });
+
+    it('are all news for a player who has lost their shares', () => {
+      const { w, holders, sale, motions } = sold(['dividend', { total: 500_000_00 }]);
+      w.playerId = holders[1]!;
+      advanceDay(w);
+      expect(kinds(w)).toEqual(['motionResolved', 'motionResolved', 'acquired']);
+      expect(w.news.slice(0, 2).map((n) => n.data.motionId)).toEqual([sale.id, motions[0]!.id]);
+      expect(w.news.every((n) => n.concernsPlayer)).toBe(true);
+    });
+  });
+
   it('are news for the player only in their own companies', () => {
     const { w, c, holders } = oneCompany();
     pass(w, c, 'seekSale');

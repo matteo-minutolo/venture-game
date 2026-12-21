@@ -28,17 +28,19 @@ function forEachCompany(w: World, step: (c: Company) => void): void {
   }
 }
 
-/** Carries out a passed motion; does nothing if the company is gone or it is no longer possible. */
-function applyMotion(w: World, m: Motion): void {
+/**
+ * Carries out a passed motion; does nothing if the company is gone or it is no
+ * longer possible. True if it left the company in other hands or ended it.
+ */
+function applyMotion(w: World, m: Motion): boolean {
   const company = w.companies[m.companyId];
-  if (m.status !== 'passed' || company === undefined) return;
+  if (m.status !== 'passed' || company === undefined) return false;
   switch (m.kind) {
     case 'capitalIncrease':
       if (!hasOpenRound(w, company.id)) openRound(w, company.id, m.payload.targetAmount!);
       break;
     case 'acquisition':
-      executeAcquisition(w, company.id, m.payload.acquirerId!, m.payload.pricePerShare!);
-      break;
+      return executeAcquisition(w, company.id, m.payload.acquirerId!, m.payload.pricePerShare!);
     case 'ipo':
       if (!company.listed) executeIpo(w, company.id);
       break;
@@ -53,11 +55,25 @@ function applyMotion(w: World, m: Motion): void {
     }
     case 'liquidation':
       endCompany(w, company.id, 'liquidated');
-      break;
+      return true;
     case 'seekSale':
       company.seekingSaleUntil = w.day + SEEKING_SALE_DAYS;
       break;
   }
+  return false;
+}
+
+/**
+ * Applies the motions resolved today, by ascending id. Once one of them has sold
+ * or ended a company, what its former shareholders also decided no longer counts.
+ */
+function applyMotions(w: World, resolved: Motion[]): void {
+  resolved.forEach((motion, i) => {
+    if (!applyMotion(w, motion)) return;
+    for (const later of resolved.slice(i + 1)) {
+      if (later.companyId === motion.companyId) later.status = 'void';
+    }
+  });
 }
 
 /** Tells the player how a vote in one of their companies ended. */
@@ -71,11 +87,10 @@ function reportMotion(w: World, m: Motion): void {
 function stepDay(w: World): void {
   resetDailyTrading(w);
   stepPricesDay(w);
-  for (const motion of stepMotionsDay(w, (m, holderId) => aiVote(w, m, holderId))) {
-    // Before the outcome, which may leave the player without shares.
-    reportMotion(w, motion);
-    applyMotion(w, motion);
-  }
+  const resolved = stepMotionsDay(w, (m, holderId) => aiVote(w, m, holderId));
+  // Before any outcome, which may leave the player without shares.
+  for (const motion of resolved) reportMotion(w, motion);
+  applyMotions(w, resolved);
   stepRoundsDay(w);
 }
 

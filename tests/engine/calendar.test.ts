@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  dayFromIso, isMonthStart, isoFromDay, isQuarterStart, isYearStart, yearsBetween, ymd,
+  dayFromIso, isMonthStart, isoFromDay, isQuarterStart, isYearStart, monthsBetween, yearsBetween, ymd,
 } from '../../src/engine/calendar';
 
 describe('calendar', () => {
@@ -41,5 +41,14 @@ describe('calendar', () => {
     const leap = dayFromIso('2028-02-29');
     expect(yearsBetween(leap, dayFromIso('2029-02-28'))).toBe(0);
     expect(yearsBetween(leap, dayFromIso('2029-03-01'))).toBe(1);
+  });
+
+  it('counts completed months between two days', () => {
+    const from = dayFromIso('2027-01-15');
+    expect(monthsBetween(from, from)).toBe(0);
+    expect(monthsBetween(from, dayFromIso('2027-02-14'))).toBe(0);
+    expect(monthsBetween(from, dayFromIso('2027-02-15'))).toBe(1);
+    expect(monthsBetween(from, dayFromIso('2029-03-20'))).toBe(26);
+    expect(monthsBetween(dayFromIso('2027-02-15'), from)).toBe(-1);
   });
 });

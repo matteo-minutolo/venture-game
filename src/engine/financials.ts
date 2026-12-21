@@ -1,11 +1,11 @@
 /** Monthly life of a company: revenue, staff, costs, cash, stage and history. */
-import { ymd } from './calendar';
+import { monthsBetween } from './calendar';
 import { sectorById } from './datapack';
 import type { Sector } from './datapack';
 import { balance, transfer } from './ledger';
 import { randNormal } from './rng';
 import { WORLD } from './types';
-import type { Cents, Company, Stage, World } from './types';
+import type { Cents, Company, MonthPoint, Stage, World } from './types';
 import { annualRevenue, trueValuation } from './valuation';
 
 const HISTORY_MONTHS = 120;
@@ -19,12 +19,6 @@ const NEXT_STAGE = {
   early: 'growth',
   growth: 'mature',
 } as const;
-
-function ageMonths(w: World, c: Company): number {
-  const from = ymd(c.foundedDay);
-  const to = ymd(w.day);
-  return (to.y - from.y) * 12 + to.m - from.m - (to.d < from.d ? 1 : 0);
-}
 
 /** Relative change of revenue this month, within the allowed band. */
 function revenueGrowth(w: World, c: Company, sector: Sector): number {
@@ -71,15 +65,23 @@ function monthlyCosts(w: World, c: Company, sector: Sector): Cents {
   return Math.round(overhead + staff + variable);
 }
 
-/** At most one step a month; decline is final. */
+/** True if the last 12 months earned too little compared with the 12 before them. */
+function hasFallenYearOnYear(w: World, c: Company): boolean {
+  if (c.history.length < 24) return false;
+  const revenue = (months: MonthPoint[]) => months.reduce((sum, m) => sum + m.revenue, 0);
+  const before = revenue(c.history.slice(-24, -12));
+  const { declineYoYThreshold } = w.pack.params.model;
+  return revenue(c.history.slice(-12)) < before * (1 - declineYoYThreshold);
+}
+
+/** At most one step a month; only a mature company can decline, and decline is final. */
 function nextStage(w: World, c: Company): Stage {
   if (c.stage === 'decline') return 'decline';
   const p = w.pack.params.model;
-  if (c.shrinkingMonths >= p.declineAfterMonths) return 'decline';
-  if (c.stage === 'mature') return 'mature';
+  if (c.stage === 'mature') return hasFallenYearOnYear(w, c) ? 'decline' : 'mature';
   const next = NEXT_STAGE[c.stage];
   const gate = p.stageGates[next];
-  const ready = annualRevenue(c) >= gate.minRevenueY && ageMonths(w, c) >= gate.minAgeMonths;
+  const ready = annualRevenue(c) >= gate.minRevenueY && monthsBetween(c.foundedDay, w.day) >= gate.minAgeMonths;
   return ready ? next : c.stage;
 }
 
@@ -87,9 +89,7 @@ function nextStage(w: World, c: Company): Stage {
 export function stepCompanyMonth(w: World, c: Company): void {
   const sector = sectorById(w.pack, c.sectorId);
 
-  const previousRevenue = c.revenueM;
   c.revenueM = nextRevenue(w, c, sector);
-  c.shrinkingMonths = c.revenueM < previousRevenue ? c.shrinkingMonths + 1 : 0;
   c.employees = nextEmployees(w, c, sector);
   c.costsM = monthlyCosts(w, c, sector);
   transfer(w, WORLD, c.id, c.revenueM, 'revenue');

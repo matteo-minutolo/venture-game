@@ -103,6 +103,7 @@ describe('data pack', () => {
     ['params.model.overheadM.seed', (r) => (r.params.model.overheadM.seed = 0.5)],
     ['params.model.valuationFloor.early', (r) => delete r.params.model.valuationFloor.early],
     ['params.model.growthFactor', (r) => (r.params.model.growthFactor.min = 99)],
+    ['params.model.declineYoYThreshold', (r) => (r.params.model.declineYoYThreshold = 1.5)],
     ['params.motionDays', (r) => delete r.params.motionDays],
   ])('rejects a bad %s', (path, edit) => {
     const problems = problemsOf(broken(edit));

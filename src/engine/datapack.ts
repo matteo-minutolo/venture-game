@@ -66,8 +66,8 @@ export interface ModelParams {
   firstRevenueM: Cents;
   /** What it takes to advance to each stage. */
   stageGates: Record<'seed' | 'early' | 'growth' | 'mature', StageGate>;
-  /** Consecutive months of falling revenue that push a company into decline. */
-  declineAfterMonths: number;
+  /** A mature company declines when a year's revenue is this fraction below the year before. */
+  declineYoYThreshold: number;
   /** Monthly fixed costs other than staff, by stage. */
   overheadM: Record<Stage, Cents>;
   /** Overhead is multiplied by 1 + this x the sector's capital intensity. */
@@ -235,7 +235,7 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
   stageGates: z.strictObject({
     seed: stageGate, early: stageGate, growth: stageGate, mature: stageGate,
   }),
-  declineAfterMonths: positiveCount,
+  declineYoYThreshold: fraction,
   overheadM: byStage(money),
   capitalOverhead: nonNegative,
   employeeCostM: positiveCount,

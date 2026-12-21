@@ -73,8 +73,6 @@ export interface Company {
   /** Per share, listed only. */
   price: Cents | null;
   distressMonths: number;
-  /** Consecutive months in which revenue fell. */
-  shrinkingMonths: number;
   seekingSaleUntil: Day | null;
   /** Last 120 months. */
   history: MonthPoint[];

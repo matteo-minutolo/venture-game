@@ -102,7 +102,7 @@
         "minAgeMonths": 84
       }
     },
-    "declineAfterMonths": 12,
+    "declineYoYThreshold": 0.08,
     "overheadM": {
       "idea": 300000,
       "seed": 600000,

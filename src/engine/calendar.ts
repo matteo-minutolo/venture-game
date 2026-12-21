@@ -46,3 +46,11 @@ export function yearsBetween(a: Day, b: Day): number {
   const beforeAnniversary = to.m < from.m || (to.m === from.m && to.d < from.d);
   return to.y - from.y - (beforeAnniversary ? 1 : 0);
 }
+
+/** Completed months from a to b; negative if b is before a. */
+export function monthsBetween(a: Day, b: Day): number {
+  if (b < a) return 0 - monthsBetween(b, a);
+  const from = ymd(a);
+  const to = ymd(b);
+  return (to.y - from.y) * 12 + to.m - from.m - (to.d < from.d ? 1 : 0);
+}

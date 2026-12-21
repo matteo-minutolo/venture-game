@@ -51,7 +51,6 @@ export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
     listed: false,
     price: null,
     distressMonths: 0,
-    shrinkingMonths: 0,
     seekingSaleUntil: null,
     history: [],
     ...overrides,

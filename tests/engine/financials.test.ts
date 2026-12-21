@@ -170,27 +170,54 @@ describe('stepCompanyMonth', () => {
     run(w, 1);
     expect([ready.stage, young.stage, small.stage]).toEqual(['early', 'seed', 'seed']);
     run(w, 2);
-    expect(ready.stage).not.toBe('early');
+    expect(ready.stage).toBe('growth');
   });
 
-  it('declines after 12 consecutive months of shrinking revenue', () => {
+  it('declines when a year of revenue falls well below the year before, despite the noise', () => {
     const w = mkWorld(8);
-    w.pack.params.model.noiseSd.mature = 0;
-    w.pack.params.model.baseGrowth.mature = -0.05;
-    const c = mkCompany(w, { stage: 'mature', revenueM: 1_000_000_00, employees: 50 });
-    run(w, 11);
-    expect([c.stage, c.shrinkingMonths]).toEqual(['mature', 11]);
-    run(w, 1);
-    expect(c.stage).toBe('decline');
+    w.pack.params.model.baseGrowth.mature = -0.025;
+    const cs = cohort(w, () => ({ stage: 'mature', revenueM: 1_000_000_00 }));
+    run(w, 23);
+    // Less than two years of history: nothing to compare yet.
+    expect(cs.every((c) => c.stage === 'mature')).toBe(true);
+    run(w, 37);
+    expect(cs.every((c) => c.stage === 'decline')).toBe(true);
   });
 
-  it('restarts the count when revenue grows again', () => {
+  it('stays mature while revenue grows, despite the noise', () => {
+    const w = mkWorld(8);
+    w.pack.params.model.baseGrowth.mature = 0.01;
+    const cs = cohort(w, () => ({ stage: 'mature', revenueM: 1_000_000_00 }));
+    run(w, 120);
+    expect(cs.every((c) => c.stage === 'mature')).toBe(true);
+  });
+
+  it('stays mature while revenue is flat', () => {
     const w = mkWorld(8);
     w.pack.params.model.noiseSd.mature = 0;
-    w.pack.params.model.baseGrowth.mature = 0.05;
-    const c = mkCompany(w, { stage: 'mature', revenueM: 1_000_000_00, shrinkingMonths: 11 });
-    run(w, 1);
-    expect([c.stage, c.shrinkingMonths]).toEqual(['mature', 0]);
+    w.pack.params.model.baseGrowth.mature = 0;
+    for (const s of w.pack.sectors) s.growth = 0;
+    const c = mkCompany(w, { stage: 'mature', revenueM: 1_000_000_00 });
+    run(w, 60);
+    expect(c.stage).toBe('mature');
+  });
+
+  it('declines only past the year-on-year threshold', () => {
+    // A year at `before` followed by a year at about `after`, with no noise or drift.
+    const stageAfter = (after: Cents) => {
+      const w = mkWorld(8);
+      w.pack.params.model.noiseSd.mature = 0;
+      w.pack.params.model.baseGrowth.mature = 0;
+      for (const s of w.pack.sectors) s.growth = 0;
+      const before = 1_000_000_00;
+      const c = mkCompany(w, {
+        stage: 'mature', revenueM: after, history: flat(12, before).concat(flat(11, after)),
+      });
+      run(w, 1);
+      return c.stage;
+    };
+    expect(stageAfter(930_000_00)).toBe('mature'); // -7%
+    expect(stageAfter(910_000_00)).toBe('decline'); // -9%
   });
 
   it('hires as revenue grows and shrinks in decline', () => {

@@ -30,7 +30,7 @@ function createFamily(w: World, name: string): Family {
 /** Adds an adult to the world; without `familyId`, the first of a new family. */
 export function createPerson(
   w: World,
-  opts: Partial<Pick<Person, 'sex' | 'birthDay' | 'familyId' | 'skill' | 'lastName'>> = {},
+  opts: Partial<Pick<Person, 'firstName' | 'sex' | 'birthDay' | 'familyId' | 'skill' | 'lastName'>> = {},
 ): Person {
   const relatives = opts.familyId === undefined ? undefined : w.families[opts.familyId];
   if (opts.familyId !== undefined && relatives === undefined) {
@@ -38,7 +38,7 @@ export function createPerson(
   }
   const { names, country, currency } = w.pack;
   const sex = opts.sex ?? (chance(w, 0.5) ? 'm' : 'f');
-  const firstName = pick(w, sex === 'm' ? names.male : names.female);
+  const firstName = opts.firstName ?? pick(w, sex === 'm' ? names.male : names.female);
   const lastName = opts.lastName ?? relatives?.name ?? pick(w, names.last);
   const birthDay = opts.birthDay ?? randomBirthDay(w, NEW_ADULT_AGE);
   const skill = opts.skill ?? Math.min(0.98, Math.max(0.02, randNormal(w, 0.5, 0.18)));
@@ -93,12 +93,12 @@ export function stepPeopleYear(w: World): Id[] {
   return died;
 }
 
-/** The oldest living adult of the family, or else a new one. */
+/** The oldest living adult of the family, or else a new one; never the player. */
 function heirOf(w: World, dead: Person): Person {
   // Relatives who died on the same day may still be waiting for their own `settleDeath`.
   const [eldest] = w.families[dead.familyId]!.memberIds
     .map((id) => w.persons[id]!)
-    .filter((p) => p.deathDay === null && age(w, p) >= ADULT_AGE)
+    .filter((p) => p.deathDay === null && !p.isPlayer && age(w, p) >= ADULT_AGE)
     .sort((a, b) => a.birthDay - b.birthDay || a.id - b.id);
   return (
     eldest ??
@@ -106,12 +106,12 @@ function heirOf(w: World, dead: Person): Person {
   );
 }
 
-/** An angel's heir takes over as investor, unless they are the player or already invest. */
+/** An angel's heir takes over as investor, unless they already invest. */
 function passInvestorProfile(w: World, dead: Person, heir: Person): void {
   const profile = w.investorProfiles[dead.id];
   if (profile === undefined) return;
   delete w.investorProfiles[dead.id];
-  if (heir.isPlayer || w.investorProfiles[heir.id] !== undefined) return;
+  if (w.investorProfiles[heir.id] !== undefined) return;
   w.investorProfiles[heir.id] = { ...profile, holderId: heir.id };
 }
 

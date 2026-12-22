@@ -723,14 +723,17 @@ describe('AI investors', () => {
     assertSound(w);
   });
 
-  it('never makes an AI investor of the player who inherits', () => {
+  it('leaves everything to a newcomer rather than to a player of the same family', () => {
     const { w, angel } = bargain();
     mkInvestor(w, angel);
     w.persons[angel]!.familyId = 77;
-    mkPerson(w, { familyId: 77, isPlayer: true });
+    const player = mkPerson(w, { familyId: 77, isPlayer: true }).id;
     w.persons[angel]!.deathDay = w.day;
     settleDeath(w, angel);
-    expect(w.investorProfiles).toEqual({});
+    expect(balance(w, player)).toBe(0);
+    const [heir] = Object.values(w.investorProfiles);
+    expect(w.persons[heir!.holderId]).toMatchObject({ familyId: 77, isPlayer: false });
+    expect([player, angel]).not.toContain(heir!.holderId);
   });
 });
 

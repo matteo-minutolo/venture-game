@@ -174,9 +174,10 @@ const WORLDS: Record<string, () => World> = {
     return w;
   },
 
-  /** A fifth of many companies and nothing to decide yet: something will come. */
+  /** A fifth of many companies and nothing to decide yet: something will come, and no bid before it. */
   holder() {
     const { w, player, privates } = firstDay();
+    w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
     let left = 60;
     for (const c of privates) {
       if (left > 0 && c.stage !== 'idea' && c.pendingMotionIds.length === 0 && give(w, player, c, 0.2)) left--;

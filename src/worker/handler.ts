@@ -51,7 +51,8 @@ const QUERIES: Record<string, Query> = {
 
 const observerOf = (w: World): Id => w.playerId ?? WORLD;
 
-export function createSimHandler(post: (m: FromWorker) => void) {
+/** `compress` makes the gzip of a text, for `pack`. */
+export function createSimHandler(post: (m: FromWorker) => void, compress = gzip) {
   let world: World | null = null;
   let speed: Speed = 0;
   /** A slice has thrown: the world may be half way through a day and must not go on. */
@@ -140,7 +141,7 @@ export function createSimHandler(post: (m: FromWorker) => void) {
       if (problems.length > 0) throw new Error(problems.slice(0, 10).join('; '));
       const { day, dateIso, netWorth: { low, high }, gameOver } = headerView(w, observerOf(w));
       const netWorth = Math.round((low + high) / 2);
-      gzip(serialize(w)).then((data) => {
+      compress(serialize(w)).then((data) => {
         const value: PackedWorld = { data, day, dateIso, netWorth, gameOver };
         post({ t: 'reply', rid, ok: true, value });
       }, refusePack);

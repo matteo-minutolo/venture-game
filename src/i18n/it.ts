@@ -129,7 +129,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   pendingCancelled: { plain: 'Operazione su {company} annullata.' },
   playerAllotment: { plain: 'Si chiude l’aumento di capitale di {company} che avevi sottoscritto.' },
   playerDividend: { plain: 'Ricevi un dividendo da {company}.' },
-  bidReceived: { plain: 'Ricevi un’offerta per tue azioni di {company}.' },
+  bidReceived: { plain: 'Ricevi un’offerta per le tue azioni di {company}.' },
   doubled: { plain: '{company} raddoppia il fatturato in un anno.' },
 };
 
@@ -183,6 +183,7 @@ const errors: Record<
   volumeCap: 'Oggi non si possono scambiare così tante azioni. Prova con meno, o aspetta domani.',
   notFound: 'L’azienda o l’operazione non esiste più.',
   notAllowed: 'Questa operazione non è possibile.',
+  buyerShort: 'Chi compra non ha abbastanza soldi per tutte queste azioni.',
   alreadyOpen: 'Hai già un’offerta in corso con questo socio. Ritirala prima di farne un’altra.',
   failed: 'Qualcosa è andato storto e l’operazione non è stata fatta. Riprova.',
   saveCorrupt: 'Questo non è un salvataggio del gioco, oppure è danneggiato: non si può aprire.',
@@ -410,7 +411,7 @@ export const it = {
     myEstimate: 'Tua stima',
     /** How the agreed value of a round compares with the player's estimate. */
     verdict: { below: 'sotto la tua stima', within: 'nella tua stima', above: 'sopra la tua stima' },
-    verdictHelp: 'Il valore concordato nell’aumento, rispetto a quanto pensi che valga l’azienda. Le buone stelle si pagano: un’azienda ben vista costa più della tua stima senza essere per forza cara.',
+    verdictHelp: 'Il valore concordato nell’aumento, rispetto alla tua stima di quanto costa oggi l’azienda. La stima conta già le stelle che vedono tutti.',
     search: 'Cerca un’azienda',
     sectors: 'Settori',
     stages: 'Fasi',
@@ -447,6 +448,11 @@ export const it = {
     emptyHistory: 'Non ci sono ancora abbastanza mesi da mostrare.',
     judgement: 'Giudizio',
     trend: 'Andamento del fatturato',
+    /** Under the stars of a private company. */
+    reputation:
+      'Una giovane azienda ben vista costa di più, e una malvista di meno; più il fatturato cresce verso la quotazione, meno la fama conta nel prezzo.',
+    /** `{stake}` is the least that counts. */
+    sharper: 'Con una quota di almeno {stake} le stelle diventano più precise; se poi la tua quota scende sotto, tornano come prima.',
     quality: 'Qualità',
     ceo: 'Amministratore',
     ceoSkill: 'Sue capacità',
@@ -707,7 +713,7 @@ export const it = {
     bid: {
       accept: 'Accetta',
       refuse: 'Rifiuta',
-      verdictHelp: 'Il prezzo offerto per azione, rispetto a quanto pensi che valga un’azione. È la tua stima dell’azienda: chi compra guarda anche alle stelle, e per aziende ben viste paga di più.',
+      verdictHelp: 'Il prezzo offerto per azione, rispetto alla tua stima di quanto costa oggi un’azione. La stima conta già le stelle che vedono tutti.',
       acceptName: 'Accetta l’offerta di {name} per {company}',
       refuseName: 'Rifiuta l’offerta di {name} per {company}',
       acceptTitle: 'Vendi a {name}?',
@@ -727,15 +733,16 @@ export const it = {
       doneRefuse: 'Offerta rifiutata.',
       /** Why the game did not do it. */
       gone: 'L’offerta non c’è più: è scaduta o è stata ritirata.',
-      notNow: 'Ora non si può: i soci stanno decidendo una vendita o una quotazione dell’azienda, oppure chi offriva non può più pagare tutte queste azioni. Prova con meno azioni.',
+      notNow: 'Ora non si può: i soci stanno decidendo una vendita o una quotazione dell’azienda.',
+      buyerShort: '{name} non ha più i soldi per tutte queste azioni. Prova con meno azioni.',
       notice: {
-        one: 'Hai ricevuto un’offerta per tue azioni di {company}.',
-        many: 'Hai ricevuto {n} offerte per tue azioni.',
+        one: 'Hai ricevuto un’offerta per le tue azioni di {company}.',
+        many: 'Hai ricevuto {n} offerte per le tue azioni.',
         open: 'Vedi l’offerta',
         openMany: 'Vedi le offerte',
       },
     },
-    aboveEstimate: 'Prezzo sopra la tua stima: chi compra lo paga solo per un’azienda con buone stelle.',
+    aboveEstimate: 'Prezzo sopra la tua stima: difficile che qualcuno compri.',
     old: 'In vendita da più di un anno.',
   },
   decisions: {
@@ -1025,7 +1032,13 @@ export const it = {
     /** About the player's own operations, by what was pending and why it ended. */
     bought: 'Compri {shares} di {company} a {price} per azione.',
     sold: 'Vendi {shares} di {company} a {price} per azione.',
-    forcedSale: 'Eri in rosso: il gioco vende al posto tuo {shares} di {company}, per {amount}. Vende quanto basta per non tornare subito in rosso.',
+    forcedSale: 'Eri in rosso: il gioco vende al posto tuo {shares} di {company}, per {amount}.',
+    /** What the sales of that day were enough for, all together. */
+    forcedSaleCovers: {
+      part: 'Non basta ancora: sei sempre in rosso.',
+      hole: 'Così non sei più in rosso, ma ti resta poca liquidità.',
+      months: 'Così non torni subito in rosso.',
+    },
     allotted: 'Ricevi {shares} di {company} per {paid}.',
     allottedInPart: 'Ricevi {shares} di {company} per {paid}: ti tornano {refunded}.',
     notAllotted: 'Non ricevi azioni di {company}: ti tornano {refunded}.',
@@ -1082,7 +1095,7 @@ export const it = {
   trendHelp: {
     accounts: 'Fatturato degli ultimi 12 mesi rispetto ai 12 precedenti, letto nei conti dell’azienda.',
     impression:
-      'Fatturato degli ultimi 12 mesi rispetto ai 12 precedenti. Di un’azienda non quotata di cui non sei socio è solo un’impressione da fuori: può essere sbagliata, e cambia di anno in anno.',
+      'Fatturato degli ultimi 12 mesi rispetto ai 12 precedenti. Di un’azienda non quotata di cui non sei socio è solo un’impressione da fuori: può essere sbagliata, e si aggiorna all’inizio di ogni trimestre.',
   },
   sector,
   motion,

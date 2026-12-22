@@ -81,7 +81,9 @@ export interface LoadProblem {
 
 /** Something that has just been done, said for a moment. */
 export type Done =
-  | { kind: 'saved'; slot: number } | { kind: 'exported' } | { kind: 'chooseSlot' } | { kind: 'imported'; name: string };
+  | { kind: 'saved'; slot: number } | { kind: 'exported' } | { kind: 'chooseSlot' } | { kind: 'imported'; name: string }
+  /** In words, for what has a sentence of its own. */
+  | { kind: 'done'; text: string };
 
 interface State {
   client: SimClient | null;

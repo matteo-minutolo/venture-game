@@ -42,35 +42,41 @@ function releaseEscrow(w: World, state: PlayerState): void {
   }
 }
 
+/** What a forced sale has sold of a company, to be told once it is clear what it was enough for. */
+interface Sale {
+  companyId: Id;
+  shares: number;
+  amount: Cents;
+}
+
 /**
  * Sells as many shares as what is still needed asks for, and no more, `atMost` at
  * a time (0 to stop). It takes a few rounds when there is tax to pay on the sale.
  */
-function sellForShortfall(
-  w: World,
+function sellUntil(
+  needed: () => Cents,
   price: Cents,
   atMost: () => number,
   sell: (shares: number) => void,
 ): number {
   let sold = 0;
   for (;;) {
-    const shares = Math.min(Math.ceil(stillNeeded(w) / price), atMost());
+    const shares = Math.min(Math.ceil(needed() / price), atMost());
     if (shares <= 0) return sold;
     sell(shares);
     sold += shares;
   }
 }
 
-/** Listed shares go to the market, within the daily cap like anyone's. Returns the shares sold. */
-function sellListed(w: World, player: Id, c: Company): number {
+/** Listed shares go to the market, within the daily cap like anyone's. */
+function sellListed(w: World, player: Id, c: Company): Sale {
   const price = c.price!;
   const atMost = () => Math.min(c.shares[player] ?? 0, tradableToday(w, player, c));
-  const sold = sellForShortfall(w, price, atMost, (shares) => {
+  const sold = sellUntil(() => stillNeeded(w), price, atMost, (shares) => {
     const result = tradeListed(w, player, c.id, 'sell', shares);
     if (result !== 'ok') throw new Error(`forced sale of company ${c.id}: ${result}`);
   });
-  report(w, c.id, sold, sold * price);
-  return sold;
+  return { companyId: c.id, shares: sold, amount: sold * price };
 }
 
 /** Who may be asked to take private shares: the other holders, largest first, then investors. */
@@ -83,21 +89,26 @@ function possibleBuyers(w: World, player: Id, c: Company): Set<Id> {
   return buyers;
 }
 
-/** Private shares go to whoever has cash, in as many pieces as it takes. Returns the shares sold. */
-function sellPrivately(w: World, player: Id, c: Company): number {
+/**
+ * Private shares go to whoever has cash, in as many pieces as it takes. They go at
+ * half price: only for the hole itself, as long as there are listed shares to sell
+ * tomorrow for the months to come.
+ */
+function sellPrivately(w: World, player: Id, c: Company): Sale {
+  const hasListed = companiesOf(w, player).some((id) => companyOf(w, id).listed);
+  const needed = () => (hasListed ? playerShortfall(w) : stillNeeded(w));
   let [sold, amount] = [0, 0];
   for (const buyerId of possibleBuyers(w, player, c)) {
-    if (stillNeeded(w) === 0) break;
+    if (needed() === 0) break;
     const estimated = aiMarketValue(w, buyerId, c.id) / c.sharesOutstanding;
     const price = Math.max(1, Math.floor(PRIVATE_PRICE * estimated));
     const atMost = () => Math.min(c.shares[player] ?? 0, Math.floor(balance(w, buyerId) / price));
-    const bought = sellForShortfall(w, price, atMost, (shares) =>
+    const bought = sellUntil(needed, price, atMost, (shares) =>
       sellPrivate(w, c.id, buyerId, shares, price));
     sold += bought;
     amount += bought * price;
   }
-  report(w, c.id, sold, amount);
-  return sold;
+  return { companyId: c.id, shares: sold, amount };
 }
 
 /** Withdraws the latest listings of shares that are no longer there. */
@@ -108,10 +119,17 @@ function trimListings(w: World, player: Id, state: PlayerState, c: Company): voi
   }
 }
 
-function report(w: World, companyId: Id, shares: number, amount: Cents): void {
-  if (shares === 0) return;
-  const data = { shares, amount };
-  addNews(w, { kind: 'playerForcedSale', companyId, personId: null, data }, true);
+/**
+ * Tells the player what was sold and what all the sales together were enough for:
+ * not even the hole, the hole, or some months of expenses too.
+ */
+function report(w: World, sales: Sale[]): void {
+  const covers = playerShortfall(w) > 0 ? 'part' : stillNeeded(w) > 0 || balance(w, w.playerId!) === 0 ? 'hole' : 'months';
+  for (const { companyId, shares, amount } of sales) {
+    if (shares === 0) continue;
+    const data = { shares, amount, covers };
+    addNews(w, { kind: 'playerForcedSale', companyId, personId: null, data }, true);
+  }
 }
 
 function endGame(w: World, state: PlayerState): void {
@@ -123,24 +141,25 @@ function endGame(w: World, state: PlayerState): void {
 /**
  * Finds the money the player lacks, and some months of expenses with it: first
  * what they had set aside, then listed shares, then private ones. If the hole
- * itself is still there the game ends once there is nothing left to sell; shares that nobody could buy today are offered again at
- * the next month ends, up to `LAST_MONTH`.
+ * itself is still there the game ends once there is nothing left to sell; shares
+ * that nobody could buy today are offered again at the next month ends, up to
+ * `LAST_MONTH`.
  */
 export function settleShortfall(w: World): void {
   const { id: player, state } = playerOf(w)!;
   releaseEscrow(w, state);
   const held = companiesOf(w, player).map((id) => companyOf(w, id));
-  let sold = 0;
-  for (const c of held.filter((x) => x.listed)) sold += sellListed(w, player, c);
+  const sales = held.filter((c) => c.listed).map((c) => sellListed(w, player, c));
   for (const c of held.filter((x) => !x.listed)) {
-    sold += sellPrivately(w, player, c);
+    sales.push(sellPrivately(w, player, c));
     trimListings(w, player, state, c);
   }
+  report(w, sales);
   if (playerShortfall(w) === 0) {
     state.negativeMonths = 0;
     return;
   }
   const isOver = companiesOf(w, player).length === 0
-    || (sold === 0 && state.negativeMonths >= LAST_MONTH);
+    || (sales.every(({ shares }) => shares === 0) && state.negativeMonths >= LAST_MONTH);
   if (isOver) endGame(w, state);
 }

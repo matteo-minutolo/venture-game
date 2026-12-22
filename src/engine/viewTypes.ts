@@ -85,6 +85,10 @@ export interface CompanyView {
   acquirer: AcquirerView | null;
   ceo: { id: Id; name: string; age: number; stars: { low: number; high: number } } | null;
   qualityStars: { low: number; high: number } | null;
+  /** Whether its name still counts in the price of its shares, besides the accounts. */
+  nameCounts: boolean;
+  /** The part of it from which a shareholder sees the stars better; 0 if any share is enough. */
+  insiderStake: number;
   /** The same as in `row`; null for a company that has ended. */
   growthTrend: Trend | null;
   access: Access;

@@ -28,10 +28,10 @@ function grown(w: World, ratio: number, months = 24, monthly = 100_000_00): Mont
   });
 }
 
-/** 1 June 2027: a private company with a holder and an outsider, both of the game. */
+/** 1 July 2027, a quarter start: a private company with a holder and an outsider, both of the game. */
 function setup(ratio: number, over: Partial<Company> = {}, seed = 1) {
   const w = mkWorld(seed);
-  w.day = dayFromIso('2027-06-01');
+  w.day = dayFromIso('2027-07-01');
   const c = mkCompany(w, { stage: 'growth', ceoId: mkPerson(w).id, history: grown(w, ratio), ...over });
   const holder = mkPerson(w).id;
   const outsider = mkPerson(w).id;
@@ -66,6 +66,7 @@ describe('growthTrend', () => {
 
   it('follows the accounts published at the last quarter start for a listed company seen from outside', () => {
     const { w, c, holder, outsider } = setup(1);
+    w.day = dayFromIso('2027-06-01');
     c.history = grown(w, 1, 30);
     Object.assign(c, { listed: true, price: 10_00 });
     // June is not published yet: it alone makes the year a boom.
@@ -103,17 +104,40 @@ describe('growthTrend', () => {
     expect(edge.growing).toBeGreaterThan(120);
   });
 
+  it('from outside a private company too, waits for the quarter start', () => {
+    const { w, c, holder } = setup(4, { history: [] });
+    c.history = grown(w, 1);
+    expect(growthTrend(w, WORLD, c)).not.toBe('boom');
+    const before = growthTrend(w, WORLD, c);
+    for (const iso of ['2027-08-01', '2027-09-01']) {
+      w.day = dayFromIso(iso);
+      c.history.push({ ...c.history.at(-1)!, day: w.day, revenue: 9_000_000_00 });
+      expect(growthTrend(w, holder, c)).toBe('boom');
+      expect(growthTrend(w, WORLD, c)).toBe(before);
+    }
+    w.day = dayFromIso('2027-10-01');
+    expect(growthTrend(w, WORLD, c)).toBe('boom');
+  });
+
   it('is one impression for everybody outside, the player included, and lasts the year', () => {
     let differs = 0;
+    // A tenth more every year, month by month, so that only the impression can change.
+    const steady = (w: World, n: number) => Array.from({ length: n }, (_, i): MonthPoint => ({
+      day: addMonths(w.day, i + 1 - n), revenue: Math.round(100_000_00 * 1.1 ** ((i + 1 - n) / 12)), profit: 0, cash: 0, valuation: 0,
+    }));
     for (let seed = 1; seed <= 60; seed++) {
       const { w, c } = setup(1.1, {}, seed);
+      w.day = dayFromIso('2027-01-01');
+      c.history = steady(w, 24);
       const player = addPlayer(w, PLAYER);
       const first = growthTrend(w, WORLD, c);
       expect(growthTrend(w, player, c)).toBe(first);
       // Looking again changes nothing, and neither do the months of the same year.
       expect(growthTrend(w, WORLD, c)).toBe(first);
-      for (const iso of ['2027-01-01', '2027-09-15', '2027-12-31']) {
-        w.day = dayFromIso(iso);
+      for (let month = 1; month < 12; month++) {
+        w.day = addMonths(w.day, 1);
+        const last = c.history.at(-1)!;
+        c.history.push({ ...last, day: w.day, revenue: Math.round(last.revenue * 1.1 ** (1 / 12)) });
         expect(growthTrend(w, WORLD, c)).toBe(first);
       }
       w.day = dayFromIso('2028-01-01');
@@ -184,7 +208,7 @@ describe('the news of a company that doubles its revenue', () => {
     expect(doubled(w)).toHaveLength(1);
     const [news] = doubled(w);
     expect(news).toMatchObject({ companyId: c.id, personId: null, data: { name: c.name }, concernsPlayer: false });
-    expect(news!.day).toBe(addMonths(dayFromIso('2027-06-01'), 8));
+    expect(news!.day).toBe(addMonths(dayFromIso('2027-07-01'), 8));
     expect([w.nextId, JSON.stringify(w.rng)]).toEqual([nextId, rng]);
     expect(newsView(w, WORLD, 0, 10, false).rows[0]).toMatchObject({ kind: 'doubled', data: { name: c.name } });
     expect(JSON.stringify(newsView(w, WORLD, 0, 10, false))).not.toMatch(/250000|revenue/);
@@ -212,10 +236,37 @@ describe('the news of a company that doubles its revenue', () => {
     c.history = grown(w, 1, 24, 1_000_00);
     for (let i = 0; i < 13; i++) month(w, c, 3_000_00);
     expect(doubled(w)).toEqual([]);
-    w.pack.params.model.growthNews.minRevenueY = 30_000_00;
+    w.pack.params.model.growthNews.minRevenueY = 15_000_00;
     c.history = grown(w, 1, 24, 1_000_00);
     for (let i = 0; i < 13; i++) month(w, c, 3_000_00);
     expect(doubled(w)).toHaveLength(1);
+  });
+
+  it('asks the size of the year it grew from, not the same for all, so that it does not give revenue away', () => {
+    const told = (yearly: number, seed: number) => {
+      const { w, c } = setup(1, {}, seed);
+      w.pack.params.model.growthNews = { minRevenueY: 600_000_00, sizeSpread: 1.5 };
+      c.history = grown(w, 1, 24, Math.round(yearly / 12));
+      for (let i = 0; i < 12; i++) month(w, c, Math.round((yearly * 2.2) / 12));
+      return doubled(w).length === 1;
+    };
+    const seeds = Array.from({ length: 60 }, (_, i) => i + 1);
+    // Around the middling size some are told and some are not; far from it all or none.
+    const share = (yearly: number) => seeds.filter((seed) => told(yearly, seed)).length / seeds.length;
+    expect(share(300_000_00)).toBeGreaterThan(0.3);
+    expect(share(300_000_00)).toBeLessThan(0.7);
+    expect(share(190_000_00)).toBe(0);
+    expect(share(460_000_00)).toBe(1);
+  });
+
+  it('is not told when a company that had doubled already reaches the size', () => {
+    const { w, c } = setup(1);
+    w.pack.params.model.growthNews = { minRevenueY: 600_000_00, sizeSpread: 1 };
+    // From 250 to 550 thousand a year, and on to 700 with the double long gone by.
+    c.history = grown(w, 1, 24, Math.round(250_000_00 / 12));
+    for (let i = 0; i < 12; i++) month(w, c, Math.round(550_000_00 / 12));
+    for (let i = 0; i < 6; i++) month(w, c, Math.round(900_000_00 / 12));
+    expect(doubled(w)).toEqual([]);
   });
 
   it('appears in a living world, which is otherwise the same as without it', () => {
@@ -251,6 +302,6 @@ describe('a save from before the trend', () => {
     const w = deserialize(JSON.stringify(raw));
     expect(w.version).toBe(SAVE_VERSION);
     expect(w.pack.params.knowledge.trend).toEqual({ boom: 1, growing: 0.15, shrinking: -0.1, outsiderError: 0.35 });
-    expect(w.pack.params.model.growthNews).toEqual({ minRevenueY: 20_000_000 });
+    expect(w.pack.params.model.growthNews).toEqual({ minRevenueY: 60_000_000, sizeSpread: 1.5 });
   });
 });

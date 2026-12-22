@@ -67,6 +67,6 @@ test('open rounds can be put in order by how their price compares with the playe
   await expect(first).toContainText('sopra la tua stima');
 
   await page.getByRole('button', { name: 'Tue vendite (3)' }).click();
-  await expect(page.getByText('chi compra lo paga solo per un’azienda con buone stelle')).toHaveCount(2);
+  await expect(page.getByText('difficile che qualcuno compri')).toHaveCount(2);
   await expect(page.getByText('In vendita da più di un anno.')).toHaveCount(1);
 });

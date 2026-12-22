@@ -1,12 +1,14 @@
 /**
  * The answers to the interface's queries. The interface never reads `World`:
  * what it gets is built here, and every figure about a company goes through
- * knowledge.ts, so that hidden truths cannot reach the screen. Views are copies
+ * knowledge.ts, so that hidden truths cannot reach the screen. What a company is worth
+ * is always what it would go for (`estimateMarketValue`), so that a price is compared
+ * with what others pay for such a name. Views are copies
  * and looking changes nothing.
  */
 import { isoFromDay, quarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, stake } from './captable';
-import { accessOf, estimate, estimateMarketValue, growthTrend, stars } from './knowledge';
+import { accessOf, estimate, estimateMarketValue, growthTrend, nameCounts, stars } from './knowledge';
 import { balance } from './ledger';
 import {
   awaitsPlayer, canPropose, countVotes, decisiveVote, isDecidingExit, outcomeWithout, pendingMotions, THRESHOLDS,
@@ -70,7 +72,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   death: { open: ['name'], money: [] },
   // The player's own doings, which nobody else reads about.
   playerTrade: { open: ['side', 'shares', 'pricePerShare'], money: [] },
-  playerForcedSale: { open: ['shares', 'amount'], money: [] },
+  playerForcedSale: { open: ['shares', 'amount', 'covers'], money: [] },
   pendingCancelled: { open: ['what', 'reason', 'amount', 'shares'], money: [] },
   playerAllotment: {
     open: ['roundId', 'label', 'outcome', 'shares', 'paid', 'refunded'], money: [],
@@ -191,7 +193,7 @@ function offerOf(w: World, obs: Id, c: Company): RoundOffer | null {
   const round = openRoundOf(w, c);
   if (round === null) return null;
   const agreed = round.pricePerShare * c.sharesOutstanding;
-  const known = estimate(w, eyesOn(w, obs, c), c, 'valuation');
+  const known = estimateMarketValue(w, eyesOn(w, obs, c), c);
   const verdict = agreed < known.low ? 'below' : agreed > known.high ? 'above' : 'within';
   // First by verdict, since ranges may be wider or narrower, then by how many times the estimate it is.
   const dearness = VERDICTS.indexOf(verdict) + agreed / (agreed + middle(known));
@@ -208,7 +210,7 @@ function rowOf(w: World, obs: Id, c: Company): CompanyRow {
     foundedIso: isoFromDay(c.foundedDay),
     listed: c.listed,
     revenueY: estimate(w, eyes, c, 'revenueY'),
-    valuation: estimate(w, eyes, c, 'valuation'),
+    valuation: estimateMarketValue(w, eyes, c),
     myStake: stake(w, c.id, obs),
     offer: offerOf(w, obs, c),
     growthTrend: growthTrend(w, eyes, c),
@@ -255,7 +257,8 @@ function sortKey(w: World, obs: Id, { by, dir }: CompanySort): (c: Company) => n
     case 'revenueY':
     case 'valuation':
       return (c) => {
-        const { low, high } = estimate(w, eyesOn(w, obs, c), c, by);
+        const eyes = eyesOn(w, obs, c);
+        const { low, high } = by === 'valuation' ? estimateMarketValue(w, eyes, c) : estimate(w, eyes, c, by);
         return (low + high) / 2;
       };
     case 'myStake':
@@ -393,9 +396,9 @@ function roundView(w: World, obs: Id, c: Company): RoundView | null {
 /** Rounded to the hundredth: it comes from an estimate anyway. Adding 0 rules out -0. */
 const roughly = (ratio: number) => Math.round(ratio * 100) / 100 + 0;
 
-/** How much more an offer is than what the observer thinks the company is worth, as fractions. */
+/** How much more an offer is than what the observer thinks the company would go for, as fractions. */
 function premiumOf(w: World, obs: Id, c: Company, pricePerShare: number): Record<string, number> {
-  const { low, high } = estimate(w, obs, c, 'valuation');
+  const { low, high } = estimateMarketValue(w, obs, c);
   if (low <= 0) return {};
   const offer = pricePerShare * c.sharesOutstanding;
   return { premiumLow: roughly(offer / high - 1), premiumHigh: roughly(offer / low - 1) };
@@ -517,7 +520,7 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
  * times this. It puts the last visible month with a value at today's estimate.
  */
 function historyScale(w: World, obs: Id, c: Company, visible: Company['history']): number {
-  const { low, high } = estimate(w, obs, c, 'valuation');
+  const { low, high } = estimateMarketValue(w, obs, c);
   const today = Math.sqrt(low * high);
   const anchor = [...visible].reverse().find((p) => p.valuation > 0);
   if (today > 0 && anchor !== undefined) return today / anchor.valuation;
@@ -558,7 +561,7 @@ function offerView(w: World, o: BuyOffer): OfferView {
 
 function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
   const company = companyOf(w, b.companyId);
-  const { low, high, exact } = estimate(w, obs, company, 'valuation');
+  const { low, high, exact } = estimateMarketValue(w, obs, company);
   const part = (total: number) => total / company.sharesOutstanding;
   const perShare = { low: Math.floor(part(low)), high: Math.ceil(part(high)), exact };
   const { pricePerShare: price } = b;
@@ -591,7 +594,7 @@ function listingView(w: World, obs: Id, l: Listing): ListingView {
     shares: l.shares,
     pricePerShare: l.pricePerShare,
     openedIso: isoFromDay(l.openedDay),
-    isAboveEstimate: l.pricePerShare * company.sharesOutstanding > estimate(w, obs, company, 'valuation').high,
+    isAboveEstimate: l.pricePerShare * company.sharesOutstanding > estimateMarketValue(w, obs, company).high,
     // On the anniversary it is exactly a year, not more.
     isOld: yearsBetween(l.openedDay, w.day - 1) >= 1,
   };
@@ -644,6 +647,8 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
             stars: stars(w, eyes, c, 'ceo'),
           },
     qualityStars: stars(w, eyes, c, 'quality'),
+    nameCounts: nameCounts(w, c),
+    insiderStake: w.pack.params.knowledge.holderStarsMinStake,
     access,
     profitY: estimate(w, eyes, c, 'profitY'),
     cash: estimate(w, eyes, c, 'cash'),
@@ -686,6 +691,8 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     acquirer: acquirerOf(w, tombstone.acquirerId),
     ceo: null,
     qualityStars: null,
+    nameCounts: false,
+    insiderStake: 0,
     growthTrend: null,
     access: 'outsider',
     profitY: null,
@@ -707,11 +714,11 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
 }
 
 /**
- * What anyone can tell a company is worth: the market price if listed, or else
- * the outsiders' estimate. League tables are built on nothing better.
+ * What anyone can tell a company would go for: the market price if listed, or else
+ * the outsiders' estimate, name included. League tables are built on nothing better.
  */
 function publicValue(w: World, c: Company): Estimate {
-  return estimate(w, WORLD, c, 'valuation');
+  return estimateMarketValue(w, WORLD, c);
 }
 
 /** The single figure a range is ranked by: its geometric middle. */

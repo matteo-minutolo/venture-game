@@ -4,10 +4,10 @@ import { sectorById } from './datapack';
 import type { Sector } from './datapack';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
-import { randNormal } from './rng';
+import { hash01, randNormal } from './rng';
 import { WORLD } from './types';
 import type { Cents, Company, MonthPoint, World } from './types';
-import { annualRevenue, trueValuation } from './valuation';
+import { annualRevenue, revenueByYear, trueValuation } from './valuation';
 
 const HISTORY_MONTHS = 120;
 const BURN_MONTHS = 3;
@@ -134,17 +134,20 @@ export function stepCompanyMonth(w: World, c: Company): void {
   reportDoubling(w, c);
 }
 
+/** Keeps the draw behind the size of a company worth news apart from others with `hash01`. */
+const NEWS_SALT = 7;
+
 /**
  * Whether the revenue of the 12 months that ended `ago` months ago was at least
- * twice that of the 12 before them, and enough to be worth telling.
+ * twice that of the 12 before them, in a company that was already large enough to
+ * be worth telling. How large is not the same for all, and it is asked of the year
+ * it grew from: the news must not come just when a company reaches a known size.
  */
 function hadDoubled(w: World, c: Company, ago: number): boolean {
-  const end = c.history.length - ago;
-  if (end < 24) return false;
-  let [last, before] = [0, 0];
-  for (let i = end - 12; i < end; i++) last += c.history[i]!.revenue;
-  for (let i = end - 24; i < end - 12; i++) before += c.history[i]!.revenue;
-  return before > 0 && last >= 2 * before && last >= w.pack.params.model.growthNews.minRevenueY;
+  const years = revenueByYear(ago === 0 ? c.history : c.history.slice(0, -ago));
+  if (years === null || years.last < 2 * years.before) return false;
+  const { minRevenueY, sizeSpread } = w.pack.params.model.growthNews;
+  return years.before >= (minRevenueY / 2) * sizeSpread ** (2 * hash01(w.seed, c.id, NEWS_SALT) - 1);
 }
 
 /** Keeps the ids of this news apart from one day to the next: no company has an id as large. */

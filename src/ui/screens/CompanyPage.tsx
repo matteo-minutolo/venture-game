@@ -128,6 +128,8 @@ function Judgement({ view }: { view: CompanyView }) {
           </Fact>
         )}
       </dl>
+      {view.nameCounts && <p className="quiet">{t.reputation}</p>}
+      {view.insiderStake > 0 && <p className="quiet">{fill(t.sharper, { stake: fmtPct(view.insiderStake) })}</p>}
     </Panel>
   );
 }

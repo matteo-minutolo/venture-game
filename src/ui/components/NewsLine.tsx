@@ -22,7 +22,12 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
     return data.refunded === 0 ? it.news.allotted : it.news.allottedInPart;
   }
   if (kind === 'playerDividend' && data.net !== undefined) return it.news.dividendReceived;
-  if (kind === 'playerForcedSale' && data.shares !== undefined) return it.news.forcedSale;
+  if (kind === 'playerForcedSale' && data.shares !== undefined) {
+    const covers: Record<string, string> = it.news.forcedSaleCovers;
+    // A game saved before this was noted does not say.
+    const end = covers[data.covers as string];
+    return end === undefined ? it.news.forcedSale : `${it.news.forcedSale} ${end}`;
+  }
   if (kind === 'bidReceived' && data.shares !== undefined) return it.news.bidReceived;
   if (kind === 'pendingCancelled') {
     const byReason: Record<string, Record<string, string>> = it.news.cancelled;

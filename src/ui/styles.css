@@ -1129,8 +1129,8 @@ kbd {
   fill: currentcolor;
 }
 
-.verdict-below { color: var(--good); }
-.verdict-above { color: var(--weak); }
+.verdict-good { color: var(--good); }
+.verdict-poor { color: var(--weak); }
 
 .trend {
   white-space: nowrap;

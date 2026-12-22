@@ -239,6 +239,9 @@ function checkPlayer(w: World, report: Report): void {
     if (!isPrivate(companyId)) report(`bid ${id}: company ${companyId} is gone or listed`);
     if (buyerId === playerId) report(`bid ${id}: from the player`);
   }
+  for (const [id, day] of Object.entries(player.insiderSince)) {
+    if (!Number.isInteger(day) || day > w.day) report(`player: from within company ${id} since ${day}`);
+  }
   if (netWorthHistory.length > MAX_NET_WORTH_POINTS) {
     report(`player: net worth has ${netWorthHistory.length} points`);
   }

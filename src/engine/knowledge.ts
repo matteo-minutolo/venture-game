@@ -9,7 +9,7 @@ import { balance } from './ledger';
 import { hash01 } from './rng';
 import { WORLD } from './types';
 import type { Access, Cents, Company, Day, Estimate, Field, Id, Trend, World } from './types';
-import { annualProfit, annualRevenue, trueValuation } from './valuation';
+import { annualProfit, annualRevenue, revenueByYear, trueValuation } from './valuation';
 
 /** Position of each field in the hash behind its error. */
 const FIELD_INDEX: Record<Field, number> = { revenueY: 0, profitY: 1, cash: 2, valuation: 3 };
@@ -121,51 +121,54 @@ export function estimate(w: World, observerId: Id, c: Company, f: Field, truth?:
   return exactly(access === 'holder' ? truthOf(w, c, f) : published(w, c, f));
 }
 
-/** Revenue of the last 12 of these months over that of the 12 before; null if it cannot be told. */
-function yearOnYear(history: Company['history']): number | null {
-  if (history.length < 24) return null;
-  let [last, before] = [0, 0];
-  for (let i = history.length - 12; i < history.length; i++) last += history[i]!.revenue;
-  for (let i = history.length - 24; i < history.length - 12; i++) before += history[i]!.revenue;
-  return before > 0 ? last / before : null;
-}
-
 /**
  * How the company's revenue is going, year on year, as a class and never as a
  * figure; null for a company without two years of sales to compare. Shareholders
- * read it in the accounts, and so does everybody for a listed company, a quarter
- * late. Of a private company an outsider has only an impression, which may be
- * off by `outsiderError` either way: it is drawn once a year for each company,
+ * read it in the accounts of today, everybody else in those of the last quarter
+ * start. Of a private company an outsider has only an impression of them, which may
+ * be off by `outsiderError` either way: it is drawn once a year for each company,
  * apart from every other draw, and is the same for the player and everybody else
  * outside, so that asking again, or comparing two views, sharpens nothing.
  */
 export function growthTrend(w: World, observerId: Id, c: Company): Trend | null {
   const access = accessOf(w, observerId, c);
   const cutoff = quarterStart(w.day);
-  const ratio = yearOnYear(access === 'listed' ? c.history.filter((p) => p.day <= cutoff) : c.history);
-  if (ratio === null) return null;
+  const years = revenueByYear(access === 'holder' ? c.history : c.history.filter((p) => p.day <= cutoff));
+  if (years === null) return null;
   const { boom, growing, shrinking, outsiderError } = w.pack.params.knowledge.trend;
-  let seen = ratio;
+  let seen = years.last / years.before;
   if (access === 'outsider') {
     const eyes = observerId === w.playerId ? WORLD : observerId;
     const u = 2 * hash01(w.seed, eyes, c.id, TREND_INDEX, ymd(w.day).y, LEVEL.outsider) - 1;
-    seen = ratio * (1 + outsiderError) ** u;
+    seen *= (1 + outsiderError) ** u;
   }
   if (seen >= 1 + boom) return 'boom';
   if (seen >= 1 + growing) return 'growing';
   return seen <= 1 + shrinking ? 'shrinking' : 'flat';
 }
 
+/** Whether the holder's stake is enough to see the company's stars from within. */
+export function seesFromWithin(w: World, holderId: Id, companyId: Id): boolean {
+  const held = stake(w, companyId, holderId);
+  return held > 0 && held >= w.pack.params.knowledge.holderStarsMinStake;
+}
+
+/** The day from which the holder has seen the company from within; of others than the player, since they hold shares. */
+function insiderSince(w: World, holderId: Id, companyId: Id): Day | undefined {
+  return holderId === w.playerId
+    ? w.player?.insiderSince[companyId]
+    : w.heldSince[`${holderId}:${companyId}`];
+}
+
 /** How sharply the observer sees stars: a token holding is not enough to see them from within. */
 function starsSight(w: World, observerId: Id, c: Company): { level: number; half: number } {
-  const { holderStarsHalfWidth, holderStarsMinStake, outsiderStarsHalfWidth } = w.pack.params.knowledge;
+  const { holderStarsHalfWidth, outsiderStarsHalfWidth } = w.pack.params.knowledge;
   let level: number = LEVEL.outsider;
   let half = outsiderStarsHalfWidth;
-  const held = stake(w, c.id, observerId);
-  if (held > 0 && held >= holderStarsMinStake) {
+  if (seesFromWithin(w, observerId, c.id)) {
     level = LEVEL.holder;
     half = holderStarsHalfWidth;
-    const since = w.heldSince[`${observerId}:${c.id}`];
+    const since = insiderSince(w, observerId, c.id);
     if (since !== undefined && yearsBetween(since, w.day) >= SENIORITY_YEARS) {
       level = LEVEL.seniorHolder;
       half -= SENIORITY_GAIN;
@@ -215,6 +218,12 @@ export function reputationFactor(w: World, c: Company): number {
   };
   const factor = 1 + perQualityStar * above('quality') + perCeoStar * above('ceo');
   return 1 + weight * (Math.min(max, Math.max(min, factor)) - 1);
+}
+
+/** Whether the stars everybody sees still change what the company's shares go for. */
+export function nameCounts(w: World, c: Company): boolean {
+  const { perQualityStar, perCeoStar } = w.pack.params.model.reputation;
+  return perQualityStar + perCeoStar > 0 && reputationWeight(w, c) > 0;
 }
 
 /**

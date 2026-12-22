@@ -169,7 +169,7 @@ const bidColumns = (rules: RulesView | undefined): Columns<BidView> => [
     id: 'verdict',
     title: column.offer,
     width: 'minmax(128px, 0.8fr)',
-    cell: (b) => <VerdictTag verdict={b.verdict} help={t.bid.verdictHelp} />,
+    cell: (b) => <VerdictTag verdict={b.verdict} side="sell" help={t.bid.verdictHelp} />,
   },
   {
     id: 'expires',

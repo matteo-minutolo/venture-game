@@ -59,7 +59,7 @@ export function companyView(change: Partial<CompanyView> = {}): CompanyView {
       id: 20, name: 'Alfa', sectorId: 'software', stage: 'seed', foundedIso: '2025-01-01', listed: false,
       revenueY: guess, valuation: guess, myStake: 0, offer: null, growthTrend: null,
     },
-    tombstone: null, acquirer: null, ceo: null, qualityStars: null, growthTrend: null, access: 'outsider', profitY: null,
+    tombstone: null, acquirer: null, ceo: null, qualityStars: null, growthTrend: null, nameCounts: true, insiderStake: 0.01, access: 'outsider', profitY: null,
     cash: null, employees: 5, price: null, history: null, holders: [], founders: [], openRound: null, openMotions: [],
     news: [], sharesOutstanding: 100_000, position: null, dealFrozen: false, canPropose: false,
     proposals: { replaceCeo: cannot, dividend: cannot, seekSale: cannot, liquidation: cannot }, ...change,

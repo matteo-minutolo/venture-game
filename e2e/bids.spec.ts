@@ -5,7 +5,7 @@ test('a bid for shares of the player stops time, is listed with its terms and ca
   await openWorld(page, 'bid');
   await page.keyboard.press('4');
   const notice = page.getByTestId('bid-notice');
-  await expect(notice).toContainText('Hai ricevuto un’offerta per tue azioni di', { timeout: 30_000 });
+  await expect(notice).toContainText('Hai ricevuto un’offerta per le tue azioni di', { timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Pausa' })).toHaveAttribute('aria-pressed', 'true');
   // At the highest speed, on the very day.
   await expect(page.getByTestId('date')).toHaveText('1 feb 2027');

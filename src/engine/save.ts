@@ -43,16 +43,24 @@ export const migrations: Record<number, (raw: any) => any> = {
   /**
    * 4: a forced sale raises some months of expenses too, investors bid for the
    * player's private shares, and everybody is told how revenue is going and who
-   * doubles it, in games begun before as well.
+   * doubles it, in games begun before as well. The player sees a company better after
+   * years with enough of it: whoever has enough now is taken to have had it all along.
    */
   3: (raw) => {
     const { params } = raw.pack;
     const bids = { perYear: 0.6, perStar: 0.4, price: [0.8, 0.95], days: 14 };
     const trend = { boom: 1, growing: 0.15, shrinking: -0.1, outsiderError: 0.35 };
-    const growthNews = { minRevenueY: 20_000_000 };
+    const least: number = params.knowledge.holderStarsMinStake;
+    const insiderSince: Record<string, number> = {};
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
+    for (const c of Object.values<any>(raw.companies)) {
+      const held = (c.shares[raw.playerId] ?? 0) / c.sharesOutstanding;
+      if (held > 0 && held >= least) insiderSince[c.id] = raw.heldSince[`${raw.playerId}:${c.id}`] ?? raw.day;
+    }
+    const growthNews = { minRevenueY: 60_000_000, sizeSpread: 1.5 };
     return {
       ...raw,
-      player: raw.player === null ? null : { bids: {}, ...raw.player },
+      player: raw.player === null ? null : { bids: {}, insiderSince, ...raw.player },
       attention: { bidIds: [], ...raw.attention },
       pack: {
         ...raw.pack,

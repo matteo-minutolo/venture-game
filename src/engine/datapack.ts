@@ -260,8 +260,10 @@ export interface ModelParams {
   };
   /** The news of a company whose revenue doubles in a year. */
   growthNews: {
-    /** Yearly revenue below which it is not worth telling. */
+    /** Yearly revenue, once doubled, from which it is worth telling, for a middling company. */
     minRevenueY: Cents;
+    /** That is multiplied or divided by up to this, once and for all for each company. */
+    sizeSpread: number;
   };
   /** Share of a yearly profit that a mature company proposes to pay as dividend. */
   dividendPayout: number;
@@ -528,7 +530,7 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
     price: range,
     days: positiveCount,
   }),
-  growthNews: z.strictObject({ minRevenueY: money }),
+  growthNews: z.strictObject({ minRevenueY: money, sizeSpread: z.number().min(1) }),
   dividendPayout: fraction,
   mna: z.strictObject({
     offerProbabilityM: z.strictObject({

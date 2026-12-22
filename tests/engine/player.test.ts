@@ -82,8 +82,8 @@ const newsOf = (w: World, kind: string) => w.news.filter((n) => n.kind === kind)
 
 describe('a world without a player', () => {
   it.each([
-    [1, 400, '36bc5177337fd99f29d6d8c41ee6edba535f242535b46eba756331fe113b2d18'],
-    [7, 1200, 'f6b53968e4f2c6ed3f75982ce6f0b8771e1686e453a8d4f28e87f7416485d2f2'],
+    [1, 400, '561bcbeb631f8100cef4599c6bd43765016af6da1f655a8fc2fc5c2207338725'],
+    [7, 1200, '2fa2fbb758741b20c1cb6a5a2fedf7dd4afc7e963ce60c948d5c83553d599c91'],
   ])('lives the same life until its rules change on purpose (seed %i)', (seed, days, hash) => {
     // The hashes are taken again only when the rules or numbers of the world are meant to
     // change, last when prices began to follow the stars. What the player adds is left out.
@@ -124,7 +124,7 @@ describe('addPlayer', () => {
     expect(balance(w, id)).toBe(50_000_00);
     expect(w.player).toEqual({
       lifestyle: 0, salaryM: 2_500_00, costBasis: {}, lossCarry: 0, taxPaidTotal: 0,
-      negativeMonths: 0, gameOver: false, listings: {}, offers: {}, bids: {}, netWorthHistory: [],
+      negativeMonths: 0, gameOver: false, listings: {}, offers: {}, bids: {}, insiderSince: {}, netWorthHistory: [],
     });
     // The story of the world does not depend on who is playing.
     expect(w.rng).toEqual(rng);
@@ -815,7 +815,9 @@ describe('month by month', () => {
       expect(balance(w, player)).toBe(18_000_00);
       expect(listed.shares[player]).toBe(9_000 - 3_700);
       expect(state.negativeMonths).toBe(0);
-      expect(newsOf(w, 'playerForcedSale')).toMatchObject([{ data: { shares: 3_700, amount: 37_000_00 } }]);
+      expect(newsOf(w, 'playerForcedSale')).toMatchObject([
+        { data: { shares: 3_700, amount: 37_000_00, covers: 'months' } },
+      ]);
       // Three quiet months, the fourth is in the red again; nothing is sold meanwhile.
       runMonths(w, 3);
       expect(balance(w, player)).toBe(0);
@@ -837,7 +839,68 @@ describe('month by month', () => {
       runMonths(w, 3);
       // € 400 short after three months that brought € 200 each.
       expect(balance(w, player)).toBe(0);
+      expect(newsOf(w, 'playerForcedSale')).toMatchObject([{ data: { covers: 'hole' } }]);
       expect(listed.shares[player]).toBe(9_000 - 40);
+    });
+
+    /**
+     * With € 5,000 in cash, € 10,000 due at the month end, the third in a row in the
+     * red, some listed shares at € 10 and 2,000 private ones worth about € 100.
+     */
+    function withPrivate(listedShares: number) {
+      const { w, player, state, listed } = inTheRed(10_000_00, 0);
+      setCash(w, player, 5_000_00);
+      state.negativeMonths = 2;
+      transferShares(w, listed.id, player, listed.ceoId, 9_000);
+      if (listedShares > 0) transferShares(w, listed.id, listed.ceoId, player, listedShares);
+      state.costBasis = listedShares > 0 ? { [listed.id]: listedShares * 10_00 } : {};
+      const seller = mkPerson(w).id;
+      const priv = company(w, seller);
+      give(w, priv, seller, 2_000, 200_000_00);
+      transfer(w, WORLD, seller, 5_000_000_00, 'seed');
+      return { w, player, listed, priv };
+    }
+
+    it('never sells private shares at half price for the months to come while there are listed ones', () => {
+      const { w, player, listed, priv } = withPrivate(20_000);
+      runMonths(w, 1);
+      // € 5,000 short, and € 30,000 for later: the market takes 10,000 shares a day, which is enough.
+      expect(balance(w, player)).toBe(30_000_00);
+      expect(priv.shares[player]).toBe(2_000);
+      expect(listed.shares[player]).toBe(20_000 - 3_500);
+
+      // The same, but the market takes only 1,000 shares a day: enough for the hole, not for the rest.
+      const slow = withPrivate(20_000);
+      slow.w.pack.params.listedDailyVolumeCap = 0.001;
+      runMonths(slow.w, 1);
+      expect(slow.listed.shares[slow.player]).toBe(19_000);
+      expect(slow.priv.shares[slow.player]).toBe(2_000);
+      expect(balance(slow.w, slow.player)).toBe(5_000_00);
+      expect(newsOf(slow.w, 'playerForcedSale')).toMatchObject([{ data: { shares: 1_000, covers: 'hole' } }]);
+    });
+
+    it('sells private shares for what the market cannot give of the hole, and for the months to come only without listed ones', () => {
+      const slow = withPrivate(20_000);
+      slow.w.pack.params.listedDailyVolumeCap = 0.0001;
+      runMonths(slow.w, 1);
+      // € 1,000 from the market, € 4,000 from private shares, and no more than a share over.
+      expect(slow.listed.shares[slow.player]).toBe(19_900);
+      expect(slow.priv.shares[slow.player]).toBeLessThan(2_000);
+      expect(balance(slow.w, slow.player)).toBeGreaterThanOrEqual(0);
+      expect(balance(slow.w, slow.player)).toBeLessThan(100_00);
+
+      const none = withPrivate(0);
+      runMonths(none.w, 1);
+      expect(balance(none.w, none.player)).toBeGreaterThanOrEqual(30_000_00);
+      expect(newsOf(none.w, 'playerForcedSale')).toMatchObject([{ data: { covers: 'months' } }]);
+    });
+
+    it('says when it was not even enough for the hole', () => {
+      const { w, player } = setup(-500_000_00);
+      const listed = company(w, mkPerson(w).id, { listed: true, price: 10_00 });
+      transferShares(w, listed.id, listed.ceoId, player, 1_000);
+      runMonths(w, 3);
+      expect(newsOf(w, 'playerForcedSale')).toMatchObject([{ data: { shares: 1_000, covers: 'part' } }]);
     });
 
     it('takes back money set aside up to the same amount, before selling anything', () => {

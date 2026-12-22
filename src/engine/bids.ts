@@ -29,10 +29,13 @@ function monthlyChance(w: World, c: Company): number {
   return Math.min(1, Math.max(0, (perYear / 12) * (1 + perStar * publicStarsAbove(w, c))));
 }
 
-/** Investors after such companies with the cash for their smallest ticket, by ascending id. */
+/**
+ * Investors after such companies with the cash for their smallest ticket, by
+ * ascending id. Not its shareholders, whose better estimate a bid would give away.
+ */
 function possibleBidders(w: World, player: Id, c: Company): InvestorProfile[] {
   return matchingInvestors(w, c).filter(({ holderId, ticketMin }) =>
-    holderId !== player && balance(w, holderId) >= Math.max(1, ticketMin));
+    holderId !== player && (c.shares[holderId] ?? 0) === 0 && balance(w, holderId) >= Math.max(1, ticketMin));
 }
 
 /**
@@ -109,7 +112,7 @@ export function acceptBid(w: World, bidId: Id, shares: number): ErrorCode | null
   // Shares up for sale are promised to whoever takes them at that price.
   if (shares > (c.shares[player] ?? 0) - sharesForSale(w, c.id)) return 'insufficientShares';
   // The buyer has spent the money since: what they can still pay for stays on offer.
-  if (shares * bid.pricePerShare > balance(w, bid.buyerId)) return 'notAllowed';
+  if (shares * bid.pricePerShare > balance(w, bid.buyerId)) return 'buyerShort';
   delete state.bids[bidId];
   sellPrivate(w, c.id, bid.buyerId, shares, bid.pricePerShare);
   const data = { side: 'sell', shares, pricePerShare: bid.pricePerShare };

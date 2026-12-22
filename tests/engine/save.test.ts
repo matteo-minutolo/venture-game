@@ -223,6 +223,38 @@ describe('serialize / deserialize', () => {
       expect(checkInvariants(w)).toEqual([]);
     });
 
+    it.each([1, 2, 3])('open a game of version %i with a player, who keeps the years spent inside companies', (version) => {
+      const world = busyWorld();
+      const player = world.playerId!;
+      const [large, small] = world.companyIds.map((id) => world.companies[id]!)
+        .filter((c) => !c.listed && c.shares[player] === undefined);
+      issueShares(world, large!.id, player, large!.sharesOutstanding);
+      issueShares(world, small!.id, player, 1);
+      world.heldSince[`${player}:${large!.id}`] = world.startDay;
+      const raw = JSON.parse(serialize(world));
+      raw.version = version;
+      const { params } = raw.pack;
+      delete raw.player.insiderSince;
+      delete raw.player.bids;
+      delete raw.attention.bidIds;
+      delete params.forcedSaleBufferMonths;
+      delete params.knowledge.trend;
+      delete params.model.bids;
+      delete params.model.growthNews;
+      if (version < 3) {
+        delete params.model.reputation;
+        delete params.knowledge.holderStarsMinStake;
+      }
+      if (version < 2) delete raw.settings.pauseThreshold;
+      const w = deserialize(JSON.stringify(raw));
+      expect(w.version).toBe(SAVE_VERSION);
+      expect(w.player!.insiderSince[large!.id]).toBe(world.startDay);
+      // Before a least stake was asked for, one share was enough.
+      expect(w.player!.insiderSince[small!.id]).toBe(version < 3 ? world.day : undefined);
+      advanceDays(w, 40);
+      expect(checkInvariants(w)).toEqual([]);
+    });
+
     it('report a failure of their own as an invalid save', () => {
       migrations[0] = () => {
         throw new TypeError('unexpected shape');

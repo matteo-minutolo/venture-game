@@ -27,17 +27,21 @@ const fingerprint = (w: World) => createHash('sha256')
   .update(JSON.stringify({ ...w, pack: null, version: 0, attention: null, news: null }))
   .digest('hex');
 
-/** Taken at commit b4a22bf, before investors were sorted by day and names counted. */
+/**
+ * First taken at commit b4a22bf, before investors were sorted by day and names
+ * counted, and found the same after. Taken again since, only when prices and the
+ * numbers of the economy were changed on purpose.
+ */
 const BEFORE = [
   {
     seed: 7, scale: 0.3, days: 1200,
-    created: '4763b34426a6a70036babeef7d0b94761cee020f9cbf2e27917363356c4c3437',
-    later: 'baf3e62bc80a49aab650e76ffde30e7bbf4597f3538f16d09977354dd91ad371',
+    created: 'a2dfba0bfa356badd6853936deddd08992ee93a661e425ea595048c4890bfa7f',
+    later: 'fb9b2c84f88304638be72f53f37982c48c1754cbb3a38c9c17e42ee80d464740',
   },
   {
     seed: 1, scale: 1, days: 400,
-    created: 'a0b5bc5d38d3ab51563941288be4b7dfd37008716f0566eef01327287ec4b980',
-    later: '53e3dfb06c472e534c89f4aff697c1b810afd451cd54b9c5520b3cac7f0f8bc6',
+    created: 'cd556493e7895defdf83460c2cb03c8650ccd2adc107a6c3b4ba02b0b7a6ac1a',
+    later: 'f7dc0e49f8caea504d394f1be52dce16c88d0e8327a1c2cb3b1be213fc6546cd',
   },
 ];
 

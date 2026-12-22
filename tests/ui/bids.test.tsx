@@ -78,6 +78,15 @@ test('the bids received are listed with their terms, next to what the player thi
   expect(within(row).getByRole('button', { name: 'Rifiuta l’offerta di Fondo Uno per Alfa' }).textContent).toBe('Rifiuta');
 });
 
+test('a high price is good news for who sells, a low one bad', async () => {
+  FakeWorker.answers.deals = { ...NOTHING, bids: [bid(), bid({ id: 8, verdict: 'below' }), bid({ id: 9, verdict: 'within' })] };
+  await play('deals');
+  await press('Offerte ricevute (3)');
+  const tones = screen.getAllByTestId('bid-row').map((r) => r.querySelector('.verdict')!.className);
+  expect(tones).toEqual(['verdict verdict-good', 'verdict verdict-poor', 'verdict']);
+  expect(screen.getAllByTestId('bid-row')[0]!.querySelector('.verdict')!.getAttribute('title')).toContain('conta già le stelle');
+});
+
 test('says so when there are none', async () => {
   FakeWorker.answers.deals = NOTHING;
   await play('deals');
@@ -105,6 +114,7 @@ test('accepting sells all the shares asked for unless the player writes fewer', 
   await press('Vendi');
   expect(commands(worker)).toEqual([{ c: 'acceptBid', bidId: 7, shares: 250 }]);
   expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByTestId('done-notice').textContent).toBe('Hai venduto 250 azioni di Alfa a Fondo Uno.');
 });
 
 test('shares up for sale cannot go to the bidder, and the dialog says why', async () => {
@@ -121,11 +131,16 @@ test('shares up for sale cannot go to the bidder, and the dialog says why', asyn
 
 test('a refusal of the game is explained in the dialog, which stays open', async () => {
   const worker = await play('deals');
-  worker.refuse = 'notAllowed';
   await press('Offerte ricevute (1)');
   await press(/^Accetta/);
+  const alert = () => within(screen.getByRole('dialog')).getByRole('alert').textContent;
+  worker.refuse = 'notAllowed';
   await press('Vendi');
-  expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toContain('non può più pagare');
+  expect(alert()).toContain('i soci stanno decidendo');
+  expect(alert()).not.toContain('meno azioni');
+  worker.refuse = 'buyerShort';
+  await press('Vendi');
+  expect(alert()).toBe('Fondo Uno non ha più i soldi per tutte queste azioni. Prova con meno azioni.');
 });
 
 test('refusing asks first, then sends the bid away', async () => {
@@ -142,7 +157,7 @@ test('time stops when a bid arrives, and a notice leads to it', async () => {
   await act(async () => useStore.getState().setSpeed(30));
   await tick(worker, true, [{ kind: 'bid', bids: [ALFA] }]);
   expect(useStore.getState().speed).toBe(0);
-  expect(notice()!.textContent).toContain('Hai ricevuto un’offerta per tue azioni di Alfa');
+  expect(notice()!.textContent).toContain('Hai ricevuto un’offerta per le tue azioni di Alfa');
   expect(screen.queryByTestId('decision-notice')).toBeNull();
   fireEvent.click(within(notice()!).getByRole('link', { name: 'Vedi l’offerta' }));
   expect(useStore.getState()).toMatchObject({ screen: 'deals', dealsTab: 'received' });
@@ -154,7 +169,7 @@ test('a bid below the stake that stops time is told all the same, and several ar
   await act(async () => useStore.getState().setSpeed(30));
   await tick(worker, false, [{ kind: 'bid', bids: [ALFA, BETA] }]);
   expect(useStore.getState().speed).toBe(30);
-  expect(notice()!.textContent).toContain('Hai ricevuto 2 offerte per tue azioni');
+  expect(notice()!.textContent).toContain('Hai ricevuto 2 offerte per le tue azioni');
   // One is answered or lapses: the notice is about the other.
   await tick(worker, false, [], { ...WAITING, day: 2, pendingBidIds: [8] });
   expect(notice()!.textContent).toContain('tue azioni di Beta');

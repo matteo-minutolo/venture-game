@@ -9,6 +9,7 @@ import type { Start } from './datapack';
 import { isDecidingExit, refreshAttention } from './governance';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
 import { aiMarketValue, distributeExit, matchingInvestors } from './investors';
+import { seesFromWithin } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { tradeListed } from './listed';
 import { addNews } from './news';
@@ -88,6 +89,7 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     listings: {},
     offers: {},
     bids: {},
+    insiderSince: {},
     netWorthHistory: [],
   };
   return person.id;
@@ -342,6 +344,19 @@ function sellListings(w: World, state: PlayerState): void {
   }
 }
 
+/** Notes since when the player has seen each company from within; it starts again after falling below. */
+function noteInsider(w: World, { id: player, state }: { id: Id; state: PlayerState }): void {
+  const { insiderSince } = state;
+  for (const companyId of Object.keys(insiderSince).map(Number)) {
+    if (w.companies[companyId] === undefined || !seesFromWithin(w, player, companyId)) {
+      delete insiderSince[companyId];
+    }
+  }
+  for (const companyId of companiesOf(w, player)) {
+    if (seesFromWithin(w, player, companyId)) insiderSince[companyId] ??= w.day;
+  }
+}
+
 /** Answers to the player's offers due today, once a week sales of what they have listed, and bids that lapse. */
 export function stepPlayerDay(w: World): void {
   const player = playerOf(w);
@@ -350,6 +365,7 @@ export function stepPlayerDay(w: World): void {
   for (const offer of Object.values(player.state.offers)) {
     if (w.day >= offer.decidesDay) resolveOffer(w, player, offer);
   }
+  noteInsider(w, player);
   if (w.day % LISTING_CHECK_DAYS === 0) sellListings(w, player.state);
   stepBidsDay(w);
 }

@@ -308,6 +308,8 @@ export interface PlayerState {
   offers: Record<Id, BuyOffer>;
   /** What investors have offered for the player's private shares and still stands. */
   bids: Record<Id, Bid>;
+  /** By company, the day from which the stake has been enough to see it from within. */
+  insiderSince: Record<Id, Day>;
   /** Monthly, as far as the player can tell what they own is worth; the last 600. */
   netWorthHistory: { day: Day; value: Cents }[];
 }
@@ -411,6 +413,7 @@ export type Command =
 
 export type ErrorCode =
   | 'gameOver' | 'invalidAmount' | 'insufficientCash' | 'insufficientShares' | 'belowMinTicket'
-  | 'roundClosed' | 'notListed' | 'volumeCap' | 'notFound' | 'notAllowed' | 'alreadyOpen';
+  | 'roundClosed' | 'notListed' | 'volumeCap' | 'notFound' | 'notAllowed' | 'alreadyOpen'
+  | 'buyerShort';
 
 export type CommandResult = { ok: true } | { ok: false; error: ErrorCode };

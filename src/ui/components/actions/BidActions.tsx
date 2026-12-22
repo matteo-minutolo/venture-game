@@ -31,6 +31,7 @@ function refusal(b: BidView): Proposal {
 /** Asks how many shares to sell, all those that can go by default, and says what the sale brings. */
 function AcceptDialog({ bid, rules, onClose }: { bid: BidView; rules: RulesView; onClose(): void }) {
   const run = useStore((s) => s.run);
+  const tellDone = useStore((s) => s.tellDone);
   const [shares, setShares] = useState<number | null>(bid.free > 0 ? bid.free : null);
   const words = {
     name: bid.buyerName, company: bid.companyName, shares: fmtShares(bid.shares),
@@ -44,8 +45,13 @@ function AcceptDialog({ bid, rules, onClose }: { bid: BidView; rules: RulesView;
   const act = async () => {
     if (shares === null) return it.errors.invalidShares;
     const why = await run({ c: 'acceptBid', bidId: bid.id, shares });
-    if (why === null) return null;
-    const own: Partial<Record<typeof why, string>> = { notFound: t.gone, notAllowed: t.notNow };
+    if (why === null) {
+      tellDone({ kind: 'done', text: fill(t.done, { ...words, shares: fmtShares(shares) }) });
+      return null;
+    }
+    const own: Partial<Record<typeof why, string>> = {
+      notFound: t.gone, notAllowed: t.notNow, buyerShort: fill(t.buyerShort, words),
+    };
     return own[why] ?? it.errors[why];
   };
   return (

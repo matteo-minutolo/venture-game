@@ -231,7 +231,7 @@ describe('accepting a bid', () => {
     applyCommand(w, { c: 'listForSale', companyId: c.id, shares: c.shares[player]! - free, pricePerShare: 1 });
     expect(accept(free + 1)).toEqual(refused('insufficientShares'));
     transfer(w, fund, WORLD, balance(w, fund) - free * bid.pricePerShare + 1, 'seed');
-    expect(accept(free)).toEqual(refused('notAllowed'));
+    expect(accept(free)).toEqual(refused('buyerShort'));
     transfer(w, WORLD, fund, 1, 'seed');
     expect(accept(free)).toEqual(OK);
     expect(checkInvariants(w)).toEqual([]);
@@ -241,6 +241,15 @@ describe('accepting a bid', () => {
     const { w, c, fund, bid } = withBid();
     openMotion(w, c.id, 'acquisition', null, { acquirerId: fund, pricePerShare: 200_00 });
     expect(applyCommand(w, { c: 'acceptBid', bidId: bid.id, shares: 1 })).toEqual(refused('notAllowed'));
+  });
+});
+
+describe('who bids', () => {
+  it('is never somebody who already has shares, and so sees more than the player should learn', () => {
+    const { w, c, player, fund } = setup();
+    transferShares(w, c.id, player, fund, 1);
+    for (let month = 0; month < 6; month++) stepBidsMonth(w);
+    expect(bidsOf(w)).toEqual([]);
   });
 });
 

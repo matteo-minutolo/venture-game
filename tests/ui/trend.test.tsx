@@ -110,3 +110,15 @@ test('a company that doubles its revenue is news, with a group of its own and no
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crescita' })));
   expect(fake.asked.at(-1)!.args).toEqual([expect.any(Number), expect.any(Number), false, ['doubled']]);
 });
+
+test('under the stars it says that a good name is paid for, while it is, and from what stake they are sharper', async () => {
+  const paid = /ben vista costa di più.*più il fatturato cresce verso la quotazione, meno la fama conta/;
+  const row = companyView().row!;
+  await page({ row });
+  expect(screen.getByText(paid).closest('section')!.textContent).toContain('Giudizio');
+  expect(screen.getByText(/quota di almeno 1,0% le stelle diventano più precise.*scende sotto, tornano come prima/)).toBeTruthy();
+  cleanup();
+  await page({ row, nameCounts: false, insiderStake: 0 });
+  expect(screen.queryByText(paid)).toBeNull();
+  expect(screen.queryByText(/le stelle diventano più precise/)).toBeNull();
+});

@@ -11,6 +11,19 @@ function sumOf(c: Company, field: 'revenue' | 'profit', skipped: number, months:
   return sum;
 }
 
+/**
+ * Revenue of the last 12 of these months and of the 12 before them; null with
+ * fewer than 24, or if there was none the year before, when nothing can be compared.
+ */
+export function revenueByYear(history: Company['history']): { last: Cents; before: Cents } | null {
+  const n = history.length;
+  if (n < 24) return null;
+  let [last, before] = [0, 0];
+  for (let i = n - 12; i < n; i++) last += history[i]!.revenue;
+  for (let i = n - 24; i < n - 12; i++) before += history[i]!.revenue;
+  return before > 0 ? { last, before } : null;
+}
+
 /** Sum of the last 12 months; a shorter history is scaled to a year. */
 function annual(c: Company, field: 'revenue' | 'profit'): Cents {
   const months = Math.min(12, c.history.length);

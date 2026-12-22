@@ -90,6 +90,8 @@ function textOf(done: Done): string {
       return it.games.chooseSlot;
     case 'imported':
       return fill(it.games.imported, { name: done.name });
+    case 'done':
+      return done.text;
   }
 }
 

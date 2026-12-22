@@ -62,13 +62,19 @@ export function ListedTag() {
   return <span className="tag tag-listed">{it.market.listed}</span>;
 }
 
-/** How the price of a round compares with what the player thinks: words, and a mark to run the eye over. */
-export function VerdictTag({ verdict, help = it.market.verdictHelp }: Pick<RoundOffer, 'verdict'> & {
+/**
+ * How a price compares with what the player thinks: words, and a mark to run the
+ * eye over. A low one is good news for who buys, and bad for who sells.
+ */
+export function VerdictTag({ verdict, side = 'buy', help = it.market.verdictHelp }: Pick<RoundOffer, 'verdict'> & {
+  /** What the player would do at that price. */
+  side?: 'buy' | 'sell';
   /** What is compared with what, where it is not the price of a round. */
   help?: string;
 }) {
+  const tone = verdict === 'within' ? undefined : (verdict === 'below') === (side === 'buy') ? 'good' : 'poor';
   return (
-    <span className={`verdict verdict-${verdict}`} title={help}>
+    <span className={`verdict${tone === undefined ? '' : ` verdict-${tone}`}`} title={help}>
       <svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true">
         <path d={VERDICT_MARKS[verdict]} />
       </svg>

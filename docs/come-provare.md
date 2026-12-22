@@ -37,7 +37,8 @@ Il gioco si ferma da solo quando devi votare. Puoi togliere questa pausa in *Dec
 Che cosa aspettarti:
 
 - La maggior parte delle aziende giovani fallisce o vale meno di quanto l'hai pagata. Poche fanno quasi tutto il guadagno.
-- **Le stime sono intervalli**: il valore vero sta lì dentro, ma non sai dove. Stelle e stime diventano più precise quando sei socio.
+- **Le stime sono intervalli**: il valore vero sta lì dentro, ma non sai dove. Le stime diventano più precise quando sei socio; le stelle solo con almeno l’1% dell’azienda.
+- **La buona fama si paga**: una giovane azienda con molte stelle costa di più, e la tua stima ne tiene già conto. Più l’azienda cresce, meno la fama conta nel prezzo.
 - **Vendere una quota non in borsa è lento.** Ogni settimana la guardano pochi investitori, che vogliono circa il 20% di sconto. Può darsi che nessuno compri.
 - Se resti senza soldi per tre fine mese di fila, il gioco vende le tue quote al posto tuo, quelle non in borsa a un prezzo molto basso. Se non basta, è bancarotta: l'unico modo di perdere.
 

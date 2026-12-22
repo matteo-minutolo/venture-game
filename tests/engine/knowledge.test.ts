@@ -380,6 +380,7 @@ describe('reputationFactor', () => {
   it('counts for less and less as a company nears the size of a listing, without a jump', () => {
     const { w, c } = setup({ quality: 0.02 });
     const { ipoMinRevenueY } = w.pack.params;
+    w.pack.params.model.reputation.fadesFromRevenueY = 2_000_000_00;
     const at = (yearly: number) => reputationFactor(w, Object.assign(c, earning(yearly)));
     const small = at(2_000_000_00);
     expect(small).toBeLessThan(0.8);

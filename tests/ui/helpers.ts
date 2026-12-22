@@ -152,7 +152,8 @@ export class SmallWorker {
   onerror: ((e: { message: string }) => void) | null = null;
   private readonly listeners: ((e: { message: string }) => void)[] = [];
   readonly handler = createSimHandler((m) => {
-    if (!this.terminated) queueMicrotask(() => this.onmessage?.({ data: m }));
+    // Each message on its own, as in a browser: what waits for one runs before the next.
+    if (!this.terminated) setTimeout(() => !this.terminated && this.onmessage?.({ data: m }));
   });
 
   constructor() {

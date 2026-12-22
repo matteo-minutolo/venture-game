@@ -830,7 +830,7 @@ export const it = {
       saving: 'Sto salvando la partita in corso…',
       saved: 'La partita in corso è salvata.',
       unsaved:
-        'Attenzione: la partita in corso ha progressi non salvati, e li perdi. L’ultimo salvataggio automatico è di {time} fa.',
+        'Attenzione: la partita in corso ha progressi non salvati, e li perdi. Ultimo salvataggio automatico: {time} fa.',
       never: 'Attenzione: la partita in corso non è mai stata salvata, e la perdi.',
     },
     importDialog: {

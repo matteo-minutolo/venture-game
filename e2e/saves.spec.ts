@@ -210,6 +210,10 @@ test('where nothing can be stored the game is played, exported and imported', as
   await dialog(page).getByRole('button', { name: 'Apri' }).click();
   await expect(page.getByTestId('date')).toBeVisible();
   expect(await dateOf(page)).toBe(date);
+
+  // A game from the form is told the same, though nothing slows its start down.
+  await newGame(page, { start: 'medium' });
+  await expect(page.getByTestId('save-trouble')).toContainText(it.errors.storageUnavailable);
 });
 
 test('after the simulation breaks the last save can be loaded', async ({ page }) => {

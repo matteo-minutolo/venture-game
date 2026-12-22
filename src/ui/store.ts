@@ -423,7 +423,7 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
     get().autosave?.tick(h);
   });
   const first = header();
-  const autosave = first && new Autosave({
+  const autosave = new Autosave({
     pack: () => client.pack(),
     write: async (packed) => {
       await keeper.write('auto', packed, '');
@@ -436,7 +436,7 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
     ...NO_GAME, client, gameName: keeper.name, hasPlayer, header: first, keeper, autosave, gameId: keeper.gameId,
   });
   get().go(hasPlayer ? 'overview' : 'market');
-  if (isNew) autosave?.begin();
+  if (isNew) autosave.begin();
 }
 
 function reported(r: SaveReport): Partial<State> {

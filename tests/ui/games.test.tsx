@@ -64,7 +64,11 @@ const confirm = async (name: string) => {
 };
 const state = () => useStore.getState();
 const settled = () => waitFor(() => expect(state().saving).toBe('saved'));
-const pass = (days: number) => act(async () => SmallWorker.last.pass(days));
+const pass = (days: number) => act(async () => {
+  SmallWorker.last.pass(days);
+  // The page hears of it a moment later.
+  await new Promise((resolve) => setTimeout(resolve, 5));
+});
 const slot = (n: Slot) => screen.getByTestId(`slot-${n}`);
 const today = () => state().header!.dateIso;
 

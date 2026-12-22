@@ -412,7 +412,7 @@ describe('on the page of a company', () => {
     FakeWorker.answers.company = { ...page, row: { ...page.row!, myStake: 0.03 } };
     await play('company', { companyId: 20 });
     expect(box().textContent!.match(/serve almeno il 10% delle quote/g)).toHaveLength(1);
-    expect(box().textContent).toContain('Tu hai il 3,0%');
+    expect(box().textContent).toContain('La tua quota è 3,0%');
     expect(buttons().every((b) => b.disabled)).toBe(true);
   });
 

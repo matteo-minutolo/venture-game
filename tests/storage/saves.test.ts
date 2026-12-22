@@ -1,0 +1,228 @@
+import 'fake-indexeddb/auto';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
+import { openDB } from 'idb';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { importFromFile } from '../../src/storage/file';
+import {
+  closeStorage, createGame, deleteGame, deleteSave, listGames, listSaves, MAX_GAMES, MAX_MANUAL,
+  readSave, setClock, storageEstimate, writeSave,
+} from '../../src/storage/saves';
+import { isoFromDay } from '../../src/engine/calendar';
+import type { World } from '../../src/engine/types';
+import { mkWorld } from '../engine/helpers';
+
+let time: number;
+let w1: World;
+let w2: World;
+
+beforeEach(() => {
+  closeStorage();
+  globalThis.indexedDB = new IDBFactory();
+  time = 1000;
+  setClock(() => (time += 1));
+  w1 = mkWorld(1);
+  w2 = mkWorld(2);
+  w2.day += 100;
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const realPut = IDBObjectStore.prototype.put;
+
+/** Makes the next write of a save fail: of the temporary record, or of the slot itself. */
+function failNextPut(at: 'temporary' | 'slot' = 'temporary'): void {
+  let failed = false;
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, value, key) {
+    const slot = (value as { slot?: unknown }).slot;
+    const isTemporary = typeof slot === 'string' && slot.startsWith('tmp');
+    if (!failed && this.name === 'saves' && isTemporary === (at === 'temporary')) {
+      failed = true;
+      if (at === 'temporary') throw new DOMException('full', 'QuotaExceededError');
+      const request = realPut.call(this, value, key);
+      this.transaction.abort();
+      return request;
+    }
+    return realPut.call(this, value, key);
+  });
+}
+
+/** What is really in the store, temporary records included. */
+async function storedSlots(): Promise<unknown[]> {
+  const db = await openDB('venture-game');
+  const keys = await db.getAllKeys('saves');
+  db.close();
+  return keys.map((key) => (key as unknown[])[1]);
+}
+
+describe('games', () => {
+  it('enforces limits', async () => {
+    for (let i = 0; i < MAX_GAMES; i++) await createGame(`g${i}`);
+    await expect(createGame('g11')).rejects.toThrow('tooManyGames');
+    await expect(createGame('g11')).rejects.toMatchObject({ code: 'tooManyGames' });
+    expect(await listGames()).toHaveLength(10);
+  });
+
+  it('are created with an id of their own', async () => {
+    const a = await createGame('a');
+    const b = await createGame('b');
+    expect(a.id).not.toBe(b.id);
+    expect(a).toMatchObject({ name: 'a', createdAt: 1001, lastPlayedAt: 1001, netWorth: 0, dateIso: '' });
+  });
+
+  it('are listed with the most recently played first', async () => {
+    const a = await createGame('a');
+    await createGame('b');
+    expect((await listGames()).map((g) => g.name)).toEqual(['b', 'a']);
+    await writeSave(a.id, 'auto', w1, 'x');
+    expect((await listGames()).map((g) => g.name)).toEqual(['a', 'b']);
+  });
+
+  it('are brought up to date by a save', async () => {
+    const { id, createdAt } = await createGame('a');
+    const meta = await writeSave(id, 1, w2, 'first', 123_00);
+    expect(meta).toMatchObject({
+      gameId: id, slot: 1, label: 'first', dateIso: isoFromDay(w2.day), savedAt: createdAt + 1,
+    });
+    expect(meta.bytes).toBeGreaterThan(0);
+    expect((await listGames())[0]).toEqual({
+      id, name: 'a', createdAt, lastPlayedAt: meta.savedAt, dateIso: meta.dateIso, netWorth: 123_00,
+    });
+    // Without a figure, the last one stays.
+    await writeSave(id, 2, w1, 'second');
+    expect((await listGames())[0]).toMatchObject({ netWorth: 123_00, dateIso: isoFromDay(w1.day) });
+  });
+
+  it('are deleted with all their saves, leaving the others', async () => {
+    const a = await createGame('a');
+    const b = await createGame('b');
+    await writeSave(a.id, 'auto', w1, 'x');
+    await writeSave(a.id, 3, w1, 'x');
+    await writeSave(b.id, 3, w2, 'y');
+    await deleteGame(a.id);
+    expect((await listGames()).map((g) => g.id)).toEqual([b.id]);
+    expect(await listSaves(a.id)).toEqual([]);
+    expect(await storedSlots()).toEqual([3]);
+    await expect(readSave(a.id, 3)).rejects.toMatchObject({ code: 'notFound' });
+  });
+});
+
+describe('saves', () => {
+  let g: string;
+  beforeEach(async () => {
+    g = (await createGame('g')).id;
+  });
+
+  it('give back the world that was written', async () => {
+    await writeSave(g, 'auto', w1, 'a');
+    expect(JSON.stringify(await readSave(g, 'auto'))).toBe(JSON.stringify(w1));
+  });
+
+  it('take the world as it is when asked, whatever happens to it afterwards', async () => {
+    const day = w1.day;
+    const writing = writeSave(g, 1, w1, 'a');
+    w1.day += 1;
+    await writing;
+    expect((await readSave(g, 1)).day).toBe(day);
+  });
+
+  it('are one automatic and five manual, listed in that order', async () => {
+    expect(MAX_MANUAL).toBe(5);
+    for (const slot of [5, 2, 'auto', 4, 1, 3] as const) await writeSave(g, slot, w1, `${slot}`);
+    expect((await listSaves(g)).map((s) => s.slot)).toEqual(['auto', 1, 2, 3, 4, 5]);
+    for (const slot of [0, 6, 'tmp:1'] as const) {
+      await expect(writeSave(g, slot as 1, w1, 'x')).rejects.toThrow(RangeError);
+    }
+  });
+
+  it('are overwritten, one per slot', async () => {
+    await writeSave(g, 1, w1, 'a');
+    await writeSave(g, 1, w2, 'b');
+    expect(await listSaves(g)).toMatchObject([{ slot: 1, label: 'b' }]);
+    expect(await storedSlots()).toEqual([1]);
+    expect((await readSave(g, 1)).day).toBe(w2.day);
+  });
+
+  it('end up as last asked when written together', async () => {
+    const first = writeSave(g, 'auto', w1, 'a');
+    const second = writeSave(g, 'auto', w2, 'b');
+    await Promise.all([first, second]);
+    expect(await listSaves(g)).toMatchObject([{ label: 'b' }]);
+  });
+
+  it('can be deleted one at a time', async () => {
+    await writeSave(g, 1, w1, 'a');
+    await writeSave(g, 2, w1, 'b');
+    await deleteSave(g, 1);
+    expect((await listSaves(g)).map((s) => s.slot)).toEqual([2]);
+    await expect(readSave(g, 1)).rejects.toMatchObject({ code: 'notFound' });
+  });
+
+  it('cannot belong to a game that is not there', async () => {
+    await expect(writeSave('nobody', 1, w1, 'a')).rejects.toMatchObject({ code: 'notFound' });
+    expect(await storedSlots()).toEqual([]);
+  });
+
+  it.each(['temporary', 'slot'] as const)(
+    'keeps the old save when writing the %s record fails',
+    async (at) => {
+      await writeSave(g, 1, w1, 'a', 5);
+      const before = await listGames();
+      failNextPut(at);
+      await expect(writeSave(g, 1, w2, 'b', 9)).rejects.toThrow('storageFull');
+      expect((await readSave(g, 1)).day).toBe(w1.day);
+      expect(await listSaves(g)).toMatchObject([{ label: 'a' }]);
+      expect(await listGames()).toEqual(before);
+      expect(await storedSlots()).toEqual([1]);
+      // The next write goes through.
+      await writeSave(g, 1, w2, 'b');
+      expect((await readSave(g, 1)).day).toBe(w2.day);
+    },
+  );
+
+  it('that are damaged give a typed error', async () => {
+    await writeSave(g, 1, w1, 'a');
+    const db = await openDB('venture-game');
+    const record = await db.get('saves', [g, 1]);
+    await db.put('saves', { ...record, data: record.data.slice(0, 40) });
+    db.close();
+    await expect(readSave(g, 1)).rejects.toMatchObject({ name: 'SaveError', code: 'corrupt' });
+  });
+
+  it('are left untouched by the import of a wrong file', async () => {
+    await writeSave(g, 1, w1, 'a');
+    await expect(importFromFile(new Blob(['hello']))).rejects.toMatchObject({ code: 'corrupt' });
+    expect(await listSaves(g)).toHaveLength(1);
+  });
+});
+
+describe('the browser', () => {
+  it('is asked once to keep the storage, and may refuse', async () => {
+    const persist = vi.fn(() => Promise.reject(new Error('no')));
+    vi.stubGlobal('navigator', { storage: { persist } });
+    const { id } = await createGame('g');
+    await writeSave(id, 1, w1, 'a');
+    await writeSave(id, 2, w1, 'b');
+    expect(persist).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells how much space is used, where it can', async () => {
+    vi.stubGlobal('navigator', { storage: { estimate: async () => ({ usage: 5, quota: 100 }) } });
+    expect(await storageEstimate()).toEqual({ usage: 5, quota: 100 });
+    vi.stubGlobal('navigator', {});
+    expect(await storageEstimate()).toBeNull();
+    vi.stubGlobal('navigator', { storage: { estimate: () => Promise.reject(new Error('no')) } });
+    expect(await storageEstimate()).toBeNull();
+  });
+
+  it('that refuses to open a database gives a typed error', async () => {
+    vi.spyOn(globalThis.indexedDB, 'open').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    await expect(listGames()).rejects.toMatchObject({ code: 'unavailable' });
+    vi.restoreAllMocks();
+    expect(await listGames()).toEqual([]);
+  });
+});

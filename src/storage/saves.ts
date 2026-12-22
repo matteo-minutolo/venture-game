@@ -1,0 +1,267 @@
+/**
+ * The games kept in the browser (IndexedDB): for each, one automatic save and
+ * `MAX_MANUAL` manual ones, each a gzipped world.
+ */
+import { openDB } from 'idb';
+import type { DBSchema, IDBPDatabase } from 'idb';
+import { isoFromDay } from '../engine/calendar';
+import { deserialize, serialize } from '../engine/save';
+import type { Cents, World } from '../engine/types';
+import { gunzip, gzip } from './gzip';
+
+export const MAX_GAMES = 10;
+export const MAX_MANUAL = 5;
+
+export type Slot = 'auto' | 1 | 2 | 3 | 4 | 5;
+
+export interface GameMeta {
+  id: string;
+  name: string;
+  createdAt: number;
+  lastPlayedAt: number;
+  /** In-game date of the latest save; empty until there is one. */
+  dateIso: string;
+  netWorth: Cents;
+}
+
+export interface SaveMeta {
+  gameId: string;
+  slot: Slot;
+  savedAt: number;
+  dateIso: string;
+  label: string;
+  /** Compressed size. */
+  bytes: number;
+}
+
+export type StorageErrorCode = 'tooManyGames' | 'storageFull' | 'notFound' | 'unavailable';
+
+/** Its message is its code. */
+export class StorageError extends Error {
+  constructor(readonly code: StorageErrorCode, options?: ErrorOptions) {
+    super(code, options);
+    this.name = 'StorageError';
+  }
+}
+
+/** A save as stored; a write in progress is under the slot `tmp:<slot>`. */
+type SaveRecord = Omit<SaveMeta, 'slot'> & { slot: Slot | `tmp:${Slot}`; data: ArrayBuffer };
+
+interface Schema extends DBSchema {
+  games: { key: string; value: GameMeta };
+  saves: { key: [string, Slot | `tmp:${Slot}`]; value: SaveRecord };
+}
+
+const DB_NAME = 'venture-game';
+const DB_VERSION = 1;
+const SLOTS: readonly Slot[] = ['auto', 1, 2, 3, 4, 5];
+
+let clock: () => number = () => Date.now();
+let connection: Promise<IDBPDatabase<Schema>> | null = null;
+/** The last write asked for: each waits for the one before, so that the latest one wins. */
+let lastWrite: Promise<unknown> = Promise.resolve();
+let askedToPersist = false;
+
+/** Where `createdAt`, `lastPlayedAt` and `savedAt` come from. */
+export function setClock(now: () => number): void {
+  clock = now;
+}
+
+/** Forgets the open connection; the next call opens a new one. */
+export function closeStorage(): void {
+  void connection?.then((db) => db.close(), () => {});
+  connection = null;
+  lastWrite = Promise.resolve();
+  askedToPersist = false;
+}
+
+function database(): Promise<IDBPDatabase<Schema>> {
+  if (connection === null) {
+    const forget = () => {
+      if (connection === opening) connection = null;
+    };
+    const opening: Promise<IDBPDatabase<Schema>> = (async () =>
+      openDB<Schema>(DB_NAME, DB_VERSION, {
+        upgrade(db) {
+          db.createObjectStore('games', { keyPath: 'id' });
+          db.createObjectStore('saves', { keyPath: ['gameId', 'slot'] });
+        },
+        // A newer version of the game in another tab wants the database.
+        blocking() {
+          void opening.then((db) => db.close());
+          forget();
+        },
+        terminated: forget,
+      }))().catch((error: unknown) => {
+      forget();
+      throw new StorageError('unavailable', { cause: error });
+    });
+    connection = opening;
+  }
+  return connection;
+}
+
+/** Errors of a write the browser would not take: no room, or the transaction given up. */
+function asStorageError(error: unknown): unknown {
+  const name = (error as { name?: unknown } | null)?.name;
+  return name === 'QuotaExceededError' || name === 'AbortError' || name === 'UnknownError'
+    ? new StorageError('storageFull', { cause: error })
+    : error;
+}
+
+/** Every record of the game, whatever its slot: arrays sort after all other keys. */
+const recordsOf = (gameId: string) => IDBKeyRange.bound([gameId], [gameId, []]);
+
+/** Runs a transaction over both stores, undoing all of it if any part fails. */
+async function change<T>(
+  work: (stores: ReturnType<typeof bothStores>) => Promise<T>,
+): Promise<T> {
+  const db = await database();
+  const stores = bothStores(db);
+  const { done } = stores.tx;
+  // Its failure is told below; a second rejection nobody awaits would be noise.
+  done.catch(() => {});
+  try {
+    const result = await work(stores);
+    await done;
+    return result;
+  } catch (error) {
+    try {
+      stores.tx.abort();
+    } catch {
+      // Already over.
+    }
+    throw asStorageError(error);
+  }
+}
+
+function bothStores(db: IDBPDatabase<Schema>) {
+  const tx = db.transaction(['games', 'saves'], 'readwrite');
+  return { tx, games: tx.objectStore('games'), saves: tx.objectStore('saves') };
+}
+
+/** Most recently played first. */
+export async function listGames(): Promise<GameMeta[]> {
+  const games = await (await database()).getAll('games');
+  return games.sort((a, b) => b.lastPlayedAt - a.lastPlayedAt || b.createdAt - a.createdAt);
+}
+
+/** Throws `tooManyGames`. */
+export function createGame(name: string): Promise<GameMeta> {
+  return change(async ({ games }) => {
+    if ((await games.count()) >= MAX_GAMES) throw new StorageError('tooManyGames');
+    const now = clock();
+    const meta: GameMeta = {
+      id: crypto.randomUUID(), name, createdAt: now, lastPlayedAt: now, dateIso: '', netWorth: 0,
+    };
+    await games.add(meta);
+    return meta;
+  });
+}
+
+/** The game and all its saves, together. */
+export function deleteGame(id: string): Promise<void> {
+  return change(async ({ games, saves }) => {
+    await games.delete(id);
+    await saves.delete(recordsOf(id));
+  });
+}
+
+const metaOf = ({ gameId, slot, savedAt, dateIso, label, bytes }: SaveRecord): SaveMeta =>
+  ({ gameId, slot: slot as Slot, savedAt, dateIso, label, bytes });
+
+/** The automatic save first, then the manual ones by slot. */
+export async function listSaves(gameId: string): Promise<SaveMeta[]> {
+  const records = await (await database()).getAll('saves', recordsOf(gameId));
+  return records
+    .filter((r) => SLOTS.includes(r.slot as Slot))
+    .map(metaOf)
+    .sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
+}
+
+function askToPersist(): void {
+  if (askedToPersist) return;
+  askedToPersist = true;
+  try {
+    // Without it the browser may clear the saves when space runs short.
+    navigator.storage.persist().catch(() => {});
+  } catch {
+    // Not offered here.
+  }
+}
+
+/**
+ * Saves the world in the slot, replacing what was there only once the new save
+ * has been stored: a write that fails leaves the old one. `netWorth` is what the
+ * list of games shows; without it the last one stays. The world is read before
+ * this returns, so it may change afterwards. Throws `storageFull`, or
+ * `notFound` if there is no such game.
+ */
+export function writeSave(
+  gameId: string,
+  slot: Slot,
+  w: World,
+  label: string,
+  netWorth?: Cents,
+): Promise<SaveMeta> {
+  if (!SLOTS.includes(slot)) return Promise.reject(new RangeError(`invalid slot ${String(slot)}`));
+  const json = serialize(w);
+  const dateIso = isoFromDay(w.day);
+  askToPersist();
+
+  const write = async (): Promise<SaveMeta> => {
+    const data = await gzip(json);
+    const meta: SaveMeta = {
+      gameId, slot, savedAt: clock(), dateIso, label, bytes: data.byteLength,
+    };
+    const temporary = `tmp:${slot}` as const;
+    await change(async ({ games, saves }) => {
+      if ((await games.get(gameId)) === undefined) throw new StorageError('notFound');
+      await saves.put({ ...meta, slot: temporary, data });
+    });
+    try {
+      await change(async ({ games, saves }) => {
+        const game = await games.get(gameId);
+        if (game === undefined) throw new StorageError('notFound');
+        await saves.put({ ...meta, data });
+        await saves.delete([gameId, temporary]);
+        await games.put({
+          ...game, lastPlayedAt: meta.savedAt, dateIso, netWorth: netWorth ?? game.netWorth,
+        });
+      });
+    } catch (error) {
+      await deleteRecord(gameId, temporary).catch(() => {});
+      throw error;
+    }
+    return meta;
+  };
+
+  const result = lastWrite.then(write);
+  lastWrite = result.catch(() => {});
+  return result;
+}
+
+/** Throws `notFound`, or `SaveError` if what is stored cannot be played. */
+export async function readSave(gameId: string, slot: Slot): Promise<World> {
+  const record = await (await database()).get('saves', [gameId, slot]);
+  if (record === undefined) throw new StorageError('notFound');
+  return deserialize(await gunzip(new Blob([record.data])));
+}
+
+async function deleteRecord(gameId: string, slot: SaveRecord['slot']): Promise<void> {
+  await (await database()).delete('saves', [gameId, slot]);
+}
+
+export function deleteSave(gameId: string, slot: Slot): Promise<void> {
+  return deleteRecord(gameId, slot);
+}
+
+/** Bytes used by the site and allowed to it; null where the browser does not say. */
+export async function storageEstimate(): Promise<{ usage: number; quota: number } | null> {
+  try {
+    const { usage, quota } = await navigator.storage.estimate();
+    return usage === undefined || quota === undefined ? null : { usage, quota };
+  } catch {
+    return null;
+  }
+}

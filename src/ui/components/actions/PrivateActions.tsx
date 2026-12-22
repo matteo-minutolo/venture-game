@@ -49,6 +49,11 @@ function ShareValue({ view }: { view: CompanyView }) {
   );
 }
 
+/** In place of the fields while the shareholders decide on a sale or a listing; what is pending stays. */
+function Frozen() {
+  return <p className="action-note">{t.frozen}</p>;
+}
+
 /** Asks a shareholder to sell. */
 export function OfferAction({ view, row, position, fresh, onDone }: ActionProps) {
   const { sellers, offers, cash } = position;
@@ -107,7 +112,8 @@ export function OfferAction({ view, row, position, fresh, onDone }: ActionProps)
           onDone={onDone}
         />
       )}
-      {(free.length > 0 || lost !== null) && (
+      {view.dealFrozen && <Frozen />}
+      {!view.dealFrozen && (free.length > 0 || lost !== null) && (
         <ActionForm submit={t.offer} proposal={proposal} onDone={(done) => onDone(done, true)}>
           <label className="choice">
             {t.seller}
@@ -213,7 +219,8 @@ export function ListingAction({ view, row, position, rules, fresh, onDone }: Act
           onDone={onDone}
         />
       )}
-      {free > 0 && (
+      {view.dealFrozen && <Frozen />}
+      {!view.dealFrozen && free > 0 && (
         <ActionForm submit={t.list} proposal={proposal} onDone={(done) => onDone(done, true)}>
           <AmountInput
             label={t.shares}

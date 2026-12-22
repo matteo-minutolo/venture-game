@@ -27,8 +27,7 @@ function possible(view: CompanyView, { shares, sellers }: PositionView): Kind[] 
 }
 
 function Action({ kind, ...props }: ActionProps & { kind: Kind }) {
-  const { openRound, price, dealFrozen } = props.view;
-  if (dealFrozen && (kind === 'offer' || kind === 'list')) return <p className="action-note">{t.frozen}</p>;
+  const { openRound, price } = props.view;
   switch (kind) {
     case 'round':
       return openRound === null ? null : <RoundAction round={openRound} {...props} />;

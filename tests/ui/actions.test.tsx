@@ -448,6 +448,33 @@ describe('while the shareholders decide on a sale or a listing', () => {
     expect(button('Fai l’offerta')).toBeTruthy();
   });
 
+  test('an offer or a listing still open stays in sight, and can be withdrawn', async () => {
+    const offer: OfferView = {
+      id: 31, companyId: 20, companyName: 'Alfa', sellerId: 7, sellerName: 'Ugo Riva', shares: 100,
+      pricePerShare: 5_00, decidesIso: '2027-01-08',
+    };
+    const listing = {
+      id: 32, companyId: 20, companyName: 'Alfa', shares: 40, pricePerShare: 12_00, openedIso: '2027-01-01',
+    };
+    const panel = () => screen.getByTestId('action-panel').textContent;
+    const { commands } = await openPage({
+      dealFrozen: true, position: { ...held, offers: [offer], listings: [listing] },
+    });
+    expect(panel()).toContain('40 azioni a € 12, € 480 in tutto');
+    expect(panel()).toContain(NOTICE);
+    expect(screen.queryByLabelText('Numero di azioni')).toBeNull();
+    press('Ritira');
+    await confirm();
+
+    press('Offri a un socio');
+    expect(panel()).toContain('Offerta a Ugo Riva: 100 azioni a € 5, € 500 da parte');
+    expect(panel()).toContain(NOTICE);
+    expect(screen.queryByLabelText('A chi')).toBeNull();
+    press('Ritira');
+    await confirm();
+    expect(commands).toEqual([{ c: 'cancelListing', listingId: 32 }, { c: 'cancelOffer', offerId: 31 }]);
+  });
+
   test('a round can still be subscribed, and listed shares traded', async () => {
     await openPage({ dealFrozen: true, position: held, openRound: round() });
     expect(button('Sottoscrivi')).toBeTruthy();

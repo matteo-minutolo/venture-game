@@ -4,7 +4,7 @@
  * `stepMotionsDay`. Every holder, the player included, votes the same way.
  */
 import { yearsBetween } from './calendar';
-import { holdersOf, stake } from './captable';
+import { companiesOf, holdersOf, stake } from './captable';
 import { runwayMonths } from './financials';
 import { aiEstimateValue } from './investors';
 import { stars } from './knowledge';
@@ -142,13 +142,14 @@ export function awaitsPlayer(w: World, m: Motion): boolean {
     && (w.companies[m.companyId]?.shares[player.id] ?? 0) > 0;
 }
 
-/** Forgets what no longer waits for the player: decided, voted, or in a company they have left. */
+/** Lists again what waits for the player, after votes, trades and closings. */
 export function refreshAttention(w: World): void {
   if (w.playerId === null) return;
-  w.attention.motionIds = w.attention.motionIds.filter((id) => {
-    const m = w.motions[id];
-    return m !== undefined && awaitsPlayer(w, m);
-  });
+  w.attention.motionIds = companiesOf(w, w.playerId)
+    .flatMap((id) => pendingMotions(w, id))
+    .filter((m) => awaitsPlayer(w, m))
+    .map((m) => m.id)
+    .sort((a, b) => a - b);
 }
 
 export function openMotion(
@@ -179,7 +180,7 @@ export function openMotion(
   w.motions[motion.id] = motion;
   w.motionIds.push(motion.id);
   company.pendingMotionIds.push(motion.id);
-  if (proposerId !== w.playerId && awaitsPlayer(w, motion)) w.attention.motionIds.push(motion.id);
+  if (awaitsPlayer(w, motion)) w.attention.motionIds.push(motion.id);
   return motion;
 }
 

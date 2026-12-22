@@ -3,11 +3,12 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { isoFromDay } from '../../src/engine/calendar';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
-import { openMotion } from '../../src/engine/governance';
+import { castVote, openMotion, voidMotionsOf } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
 import { estimate, stars } from '../../src/engine/knowledge';
 import { balance, transfer } from '../../src/engine/ledger';
 import { endCompany, maybeProposeDividend, payDividend } from '../../src/engine/lifecycle';
+import { maybeProposeIpo } from '../../src/engine/listed';
 import { settleDeath } from '../../src/engine/people';
 import { addPlayer, applyCommand } from '../../src/engine/player';
 import { commit, openRound } from '../../src/engine/rounds';
@@ -22,7 +23,7 @@ import { createWorld } from '../../src/engine/worldgen';
 import { createSimHandler } from '../../src/worker/handler';
 import type { FromWorker } from '../../src/worker/protocol';
 import {
-  closeNow, mkCompany, mkFund, mkPerson, mkWorld, PLAYER, withPlayer,
+  closeNow, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, PLAYER, withPlayer,
 } from './helpers';
 
 const TOTAL = 1_000_000;
@@ -166,6 +167,20 @@ describe('a motion on which the player has not voted', () => {
     propose('replaceCeo');
     inFourteenDays(w, latest(), 'rejected');
     expect(propose('replaceCeo')).toEqual(refused('notAllowed'));
+  });
+
+  it('waits also when the vote of someone else would settle it', () => {
+    const { w, boss, c, vote } = setup(400_000);
+    const m = openMotion(w, c.id, 'replaceCeo', null);
+    castVote(w, m.id, boss, 'yes');
+    expect(m.status).toBe('open');
+    vote(m, 'no');
+    expect(m.status).toBe('passed');
+    // Nothing holds it when the player has none of the company.
+    const other = setup(0);
+    const free = openMotion(other.w, other.c.id, 'replaceCeo', null);
+    castVote(other.w, free.id, other.boss, 'yes');
+    expect(free.status).toBe('passed');
   });
 
   it('waits no more once they have sold out, or lost the game', () => {
@@ -407,7 +422,7 @@ describe('a dividend proposed by the player', () => {
     expect(balance(w, c.id)).toBe(cash - 300_000_00);
   });
 
-  it('takes its amount off the price of a listed company, down to a cent at least', () => {
+  it('takes its amount off the price of a listed company, as the company’s own does', () => {
     const { w, c, player } = setup(200_000, { listed: true, price: 1 });
     w.pack.params.model.mna.priceDailyVol = 0;
     c.price = trueValuePerShare(w, c);
@@ -420,14 +435,55 @@ describe('a dividend proposed by the player', () => {
     };
     pay(player);
     expect(c.price).toBe(price - 10);
-    // Not yet for those of the company itself.
     c.price = trueValuePerShare(w, c);
     const again = c.price;
     pay(null);
-    expect(c.price).toBe(again);
+    expect(c.price).toBe(again - 10);
     c.price = 5;
     pay(player);
     expect(c.price).toBe(1);
+  });
+
+  it('leaves the price alone in a world without a player', () => {
+    const { w, boss, c } = setup(0, { listed: true, price: 1 });
+    w.pack.params.model.mna.priceDailyVol = 0;
+    w.playerId = null;
+    w.player = null;
+    c.price = trueValuePerShare(w, c);
+    const { price } = c;
+    const m = openMotion(w, c.id, 'dividend', null, { total: 100_000_00 });
+    m.votes[boss] = 'yes';
+    advanceDay(w);
+    expect(newsOf(w, 'dividend')).toHaveLength(1);
+    expect(c.price).toBe(price);
+  });
+
+  it('is no gain for who buys more every day while a dividend waits for their vote', () => {
+    const cashAfter = (withDividend: boolean) => {
+      const { w, player, c, vote } = setup(1, { listed: true, price: 1 });
+      w.pack.params.model.mna.priceDailyVol = 0;
+      transferShares(w, c.id, c.ceoId, PUBLIC, 300_000);
+      transfer(w, WORLD, player, 100_000_000_00, 'seed');
+      c.price = trueValuePerShare(w, c);
+      const trade = (side: 'buy' | 'sell') => expect(
+        applyCommand(w, { c: 'tradeListed', companyId: c.id, side, shares: 10_000 })).toEqual(OK);
+      const m = withDividend ? openMotion(w, c.id, 'dividend', null, { total: 300_000_00 }) : null;
+      for (let i = 0; i < 10; i++) {
+        trade('buy');
+        advanceDay(w);
+      }
+      if (m !== null) {
+        expect(m.status).toBe('open');
+        vote(m, 'yes');
+      }
+      for (let i = 0; i < 10; i++) {
+        advanceDay(w);
+        trade('sell');
+      }
+      expect(newsOf(w, 'playerDividend')).toHaveLength(withDividend ? 1 : 0);
+      return balance(w, player);
+    };
+    expect(cashAfter(true)).toBeLessThan(cashAfter(false));
   });
 
   it('is no gain for who buys listed shares, takes it and sells at once', () => {
@@ -515,24 +571,127 @@ describe('the search for a buyer', () => {
   });
 });
 
+describe('the player’s private dealings while the company is being sold or listed', () => {
+  /** On 31 January, with a buyer who will make an offer for the company the day after. */
+  function scene() {
+    const s = setup(1_000);
+    const { w, c, boss, player } = s;
+    const buyer = mkFund(w, { kind: 'pe' }).id;
+    transfer(w, WORLD, buyer, 1_000_000_000_00, 'seed');
+    transfer(w, WORLD, player, 100_000_000_00, 'seed');
+    w.investorProfiles[buyer] = {
+      holderId: buyer, kind: 'pe', stages: ['mature'], sectors: null, ticketMin: 0, ticketMax: 0,
+    };
+    w.pack.params.model.mna.offerProbabilityM.mature = 1;
+    w.day += 30;
+    const offer = (pricePerShare = 30_00) => applyCommand(w, {
+      c: 'offerBuyPrivate', companyId: c.id, sellerId: boss, shares: 900_000, pricePerShare,
+    });
+    const list = () =>
+      applyCommand(w, { c: 'listForSale', companyId: c.id, shares: 10, pricePerShare: 1_000_00 });
+    const isFrozen = () => companyView(w, player, c.id).dealFrozen;
+    return { ...s, offer, list, isFrozen };
+  }
+
+  it('are called off when an acquisition is put to the vote, and refused from then on', () => {
+    const { w, c, player, boss, offer, list, isFrozen, vote, latest } = scene();
+    const cash = balance(w, player);
+    expect([offer(), list(), isFrozen()]).toEqual([OK, OK, false]);
+    advanceDay(w);
+    expect(latest()).toMatchObject({ kind: 'acquisition', status: 'open' });
+    expect([w.player!.offers, w.player!.listings]).toEqual([{}, {}]);
+    expect(balance(w, ESCROW)).toBe(0);
+    expect(newsOf(w, 'pendingCancelled').map((n) => n.data)).toEqual([
+      { what: 'offer', reason: 'company', amount: 27_000_000_00 },
+      { what: 'listing', reason: 'company', shares: 10 },
+    ]);
+    expect(isFrozen()).toBe(true);
+    const before = JSON.stringify(w);
+    expect([offer(), list()]).toEqual([refused('notAllowed'), refused('notAllowed')]);
+    expect(JSON.stringify(w)).toBe(before);
+
+    // All they get out of the deal is the price of the shares they already had.
+    advanceDays(w, 10);
+    expect(c.shares[player]).toBe(1_000);
+    const deal = latest();
+    vote(deal, 'yes');
+    advanceDay(w);
+    expect(c.shares[boss]).toBeUndefined();
+    const { salaryM } = w.player!;
+    const proceeds = 1_000 * deal.payload.pricePerShare!;
+    expect(balance(w, player)).toBe(cash + salaryM + proceeds - w.player!.taxPaidTotal);
+    expect(isFrozen()).toBe(false);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('are called off by the vote on a listing too', () => {
+    const { w, c, offer, list, isFrozen } = scene();
+    for (const p of c.history) p.revenue = w.pack.params.ipoMinRevenueY;
+    w.macro.sentiment = 1;
+    w.pack.params.model.mna.ipoQuarterlyProbability = 1;
+    offer();
+    list();
+    expect(maybeProposeIpo(w, c)).not.toBeNull();
+    expect([w.player!.offers, w.player!.listings]).toEqual([{}, {}]);
+    expect(newsOf(w, 'pendingCancelled')).toHaveLength(2);
+    expect(isFrozen()).toBe(true);
+    expect(offer()).toEqual(refused('notAllowed'));
+  });
+
+  it('are never carried out during the vote, even if something is still pending', () => {
+    const { w, c, boss, player, offer } = scene();
+    mkInvestor(w, mkPerson(w).id, { ticketMin: 0 });
+    const cash = balance(w, player);
+    expect(offer(100_00)).toEqual(OK);
+    applyCommand(w, { c: 'listForSale', companyId: c.id, shares: 10, pricePerShare: 1 });
+    openMotion(w, c.id, 'ipo', null);
+    advanceDays(w, 11);
+    expect([w.player!.offers, w.player!.listings]).toEqual([{}, {}]);
+    expect(c.shares).toEqual({ [player]: 1_000, [boss]: 999_000 });
+    expect(balance(w, player)).toBe(cash + w.player!.salaryM);
+    expect(newsOf(w, 'pendingCancelled')).toHaveLength(2);
+  });
+
+  it('are free again once the motion is rejected or void, but not while it waits to be applied', () => {
+    const { w, c, player, boss, offer, isFrozen, vote } = scene();
+    const no = openMotion(w, c.id, 'ipo', null);
+    no.votes[boss] = 'no';
+    vote(no, 'yes');
+    expect(no.status).toBe('rejected');
+    expect([isFrozen(), offer()]).toEqual([false, OK]);
+    openMotion(w, c.id, 'ipo', null);
+    expect(isFrozen()).toBe(true);
+    voidMotionsOf(w, c.id);
+    expect(isFrozen()).toBe(false);
+    const yes = openMotion(w, c.id, 'ipo', null);
+    yes.votes[boss] = 'yes';
+    vote(yes, 'yes');
+    expect(yes.status).toBe('passed');
+    expect(isFrozen()).toBe(true);
+    endCompany(w, c.id, 'bankrupt');
+    expect(companyView(w, player, c.id).dealFrozen).toBe(false);
+  });
+});
+
 describe('what waits for the player', () => {
-  it('is what others opened while they held shares, until they vote', () => {
-    const { w, player, c, propose, vote } = setup(200_000);
+  it('is every open motion of a company they hold, until they vote', () => {
+    const { w, player, c, propose, vote, latest } = setup(200_000);
     const stranger = mkCompany(w, { ceoId: c.ceoId });
     issueShares(w, stranger.id, c.ceoId, TOTAL);
     openMotion(w, stranger.id, 'seekSale', null);
     const a = openMotion(w, c.id, 'seekSale', null);
     const b = openMotion(w, c.id, 'replaceCeo', c.ceoId);
     propose('liquidation');
-    expect(w.attention).toEqual({ motionIds: [a.id, b.id] });
+    const own = latest();
     // Their own proposal still needs their vote.
+    expect(w.attention).toEqual({ motionIds: [a.id, b.id, own.id] });
     expect(headerView(w, player).pendingDecisions).toBe(3);
     vote(a, 'no');
-    expect(w.attention).toEqual({ motionIds: [b.id] });
+    expect(w.attention).toEqual({ motionIds: [b.id, own.id] });
     expect(headerView(w, player).pendingDecisions).toBe(2);
     advanceDay(w);
     // The others have voted, but it still waits for the player.
-    expect(w.attention).toEqual({ motionIds: [b.id] });
+    expect(w.attention).toEqual({ motionIds: [b.id, own.id] });
     advanceDays(w, 13);
     expect(b.status).toBe('rejected');
     expect(w.attention).toEqual({ motionIds: [] });
@@ -560,12 +719,18 @@ describe('what waits for the player', () => {
     expect(headerView(over.w, over.player).pendingDecisions).toBe(0);
   });
 
-  it('counts an older vote after buying in, without calling for attention', () => {
+  it('includes an older vote after buying in, which does not stop time', () => {
     const { w, player, boss, c } = setup(0);
-    openMotion(w, c.id, 'seekSale', null);
+    const m = openMotion(w, c.id, 'seekSale', null);
     transferShares(w, c.id, boss, player, 10);
     expect(headerView(w, player).pendingDecisions).toBe(1);
-    expect(w.attention.motionIds).toEqual([]);
+    const handler = createSimHandler(() => {});
+    handler.handle({ t: 'load', world: w });
+    handler.handle({ t: 'speed', speed: 'max' });
+    handler.runSlice(0, () => 0);
+    expect(handler.world!.day).toBe(w.day + 1);
+    expect(handler.world!.attention.motionIds).toEqual([m.id]);
+    expect(handler.speed).toBe('max');
   });
 
   it('is checked by the invariants', () => {
@@ -622,6 +787,18 @@ describe('the automatic pause', () => {
     handler.runSlice(5, () => reads++);
     expect(handler.speed).toBe('max');
     expect(pauses()).toHaveLength(1);
+  });
+
+  it('is not for a motion the player has just proposed', () => {
+    const { w, c, handler, pauses } = game(true);
+    handler.handle({ t: 'speed', speed: 'max' });
+    handler.handle({ t: 'command', rid: 2, cmd: { c: 'proposeMotion', companyId: c.id, kind: 'seekSale' } });
+    expect(w.attention.motionIds).toHaveLength(1);
+    let reads = 0;
+    handler.runSlice(5, () => reads++);
+    expect(w.attention.motionIds).toHaveLength(1);
+    expect(handler.speed).toBe('max');
+    expect(pauses()).toEqual([]);
   });
 
   it('does nothing when switched off', () => {

@@ -344,8 +344,8 @@ export interface Settings {
 /** What has come up for the player to decide (kept by governance.ts). */
 export interface Attention {
   /**
-   * Open motions, ascending, that others opened while the player held shares of
-   * the company, and on which the player has not voted yet.
+   * Open motions, ascending, of the companies the player holds, whoever proposed
+   * them, on which the player has not voted yet.
    */
   motionIds: Id[];
 }

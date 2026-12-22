@@ -167,12 +167,14 @@ export function createSimHandler(post: (m: FromWorker) => void) {
     }
   }
 
-  /** Runs a day; stops time and returns true if it brought the player something to decide. */
+  /**
+   * Runs a day; stops time and returns true if a vote opened that day waits for the
+   * player. What they proposed themselves was opened between days, so it does not count.
+   */
   function runDay(w: World): boolean {
-    const known = new Set(w.attention.motionIds);
     advanceDay(w);
     if (!w.settings.autoPauseOnDecision) return false;
-    if (w.attention.motionIds.every((id) => known.has(id))) return false;
+    if (!w.attention.motionIds.some((id) => w.motions[id]!.openedDay === w.day)) return false;
     setSpeed(0);
     tickNow(true);
     return true;

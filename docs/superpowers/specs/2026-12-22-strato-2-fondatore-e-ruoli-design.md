@@ -170,10 +170,10 @@ Non c'è limite al numero di aziende fondate: il limite è l'attenzione e il cap
   - per quota: diritto a un posto ogni 15–20% posseduto;
   - come condizione di un investimento: chi guida un aumento di capitale può chiederlo, e anche il giocatore può chiederlo quando investe;
   - su nomina dei soci, come consigliere indipendente.
-- **Posti protetti.** **[Scelta mia, da confermare]** Il posto ottenuto come condizione di un investimento è legato a quell'investitore: gli altri soci non possono toglierglielo finché tiene almeno metà delle quote comprate in quell'aumento. Lo stesso vale per i posti di diritto per quota. Solo i posti rimanenti (indipendenti) sono nominati e revocati dall'assemblea a maggioranza. Se i diritti superano i posti, il consiglio si allarga fino a 7; oltre, hanno precedenza le quote maggiori. Conseguenza voluta: dopo più aumenti di capitale gli investitori possono avere la maggioranza del consiglio anche se il fondatore ha ancora la maggioranza delle quote.
+- **Posti protetti.** **[Deciso]** Il posto ottenuto come condizione di un investimento è legato a quell'investitore: gli altri soci non possono toglierglielo finché tiene almeno metà delle quote comprate in quell'aumento. Lo stesso vale per i posti di diritto per quota. Solo i posti rimanenti (indipendenti) sono nominati e revocati dall'assemblea a maggioranza. Se i diritti superano i posti, il consiglio si allarga fino a 7; oltre, hanno precedenza le quote maggiori. Conseguenza voluta: dopo più aumenti di capitale gli investitori possono avere la maggioranza del consiglio anche se il fondatore ha ancora la maggioranza delle quote.
 - **Prima di accettare un investimento** con richiesta di posto, il gioco mostra come cambierebbe il consiglio e chi ne avrebbe la maggioranza.
 - **Come vota:** una testa, un voto.
-- **Il Presidente** **[Scelta mia, da confermare]** è eletto dal consiglio. Sceglie l'ordine dei punti, può rinviare un punto una sola volta, di una riunione (tre mesi), e in caso di parità il suo voto vale doppio. Non può rinviare un punto chiesto dalla maggioranza dei consiglieri, né la revoca dell'amministratore, né la propria.
+- **Il Presidente** **[Deciso]** è eletto dal consiglio. Sceglie l'ordine dei punti, può rinviare un punto una sola volta, di una riunione (tre mesi), e in caso di parità il suo voto vale doppio. Non può rinviare un punto chiesto dalla maggioranza dei consiglieri, né la revoca dell'amministratore, né la propria.
 - **Chi decide che cosa:**
 
 | Chi | Decide |

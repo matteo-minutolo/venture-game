@@ -4,23 +4,17 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { checkInvariants } from '../../src/engine';
-import { playGame } from './players';
+import { median, playGame } from './players';
 import type { StrategyName, YearEnd } from './players';
 
 const START = 500_000_00;
 const YEARS = 20;
 /**
- * Chosen once, before any result on them was known: the strategies were written on
- * seeds 1 to 10. The careful player plays the first ten.
+ * Chosen before any result on them was known: the economy was tuned on seeds 1 to
+ * 20 and on 101 to 110. The careful player plays the first ten.
  */
-const SEEDS = Array.from({ length: 20 }, (_, i) => 101 + i);
+const SEEDS = Array.from({ length: 20 }, (_, i) => 201 + i);
 const CAREFUL_SEEDS = SEEDS.slice(0, 10);
-
-function median(xs: readonly number[]): number {
-  const sorted = [...xs].sort((a, b) => a - b);
-  const half = sorted.length / 2;
-  return (sorted[Math.ceil(half) - 1]! + sorted[Math.floor(half)]!) / 2;
-}
 
 /** How each year of a game with the medium start ended. */
 function game(strategy: StrategyName, seed: number): YearEnd[] {
@@ -41,7 +35,7 @@ it('a full game: 30 years with a scripted investor, saved and resumed halfway', 
 }, 600_000);
 
 it('doing nothing neither ruins nor enriches', () => {
-  const { world, ends } = playGame('idle', { seed: 101, start: 'medium', years: YEARS });
+  const { world, ends } = playGame('idle', { seed: 201, start: 'medium', years: YEARS });
   const { salary, lifestyle } = world.pack.params.starts.medium;
   const saved = 12 * YEARS * (salary - world.pack.params.lifestyles[lifestyle]);
   expect(ends.at(-1)!.bankrupt).toBe(false);
@@ -68,10 +62,12 @@ describe('chance and care', () => {
     expect(Math.max(...multiples)).toBeGreaterThan(1);
   });
 
-  it('who chooses well and waits can get rich', () => {
+  it('who chooses well can get rich, but not with certainty', () => {
     const multiples = careful.map(finalMultiple);
     expect(median(multiples)).toBeGreaterThanOrEqual(1.5);
+    expect(median(multiples)).toBeLessThanOrEqual(8);
     expect(multiples.filter((x) => x >= 3).length).toBeGreaterThanOrEqual(2);
+    expect(multiples.filter((x) => x < 1).length).toBeGreaterThanOrEqual(1);
     expect(careful.filter((ends) => ends.at(-1)!.bankrupt).length).toBeLessThanOrEqual(2);
   });
 
@@ -79,8 +75,4 @@ describe('chance and care', () => {
     const same = random.slice(0, CAREFUL_SEEDS.length);
     expect(median(careful.map(finalMultiple))).toBeGreaterThan(median(same.map(finalMultiple)));
   });
-
-  // Wanted by the design ("but not with certainty") and not true today: with a salary that
-  // covers the living costs no careful player ended below the start. See docs/calibrazione-strato-1.md.
-  it.todo('at least one careful player in ten ends below the starting capital');
 });

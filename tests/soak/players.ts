@@ -16,7 +16,7 @@ const DAYS_PER_YEAR = 365.2425;
 
 /** What a player does; called once a week. */
 type Week = (w: World, me: Id, week: number) => void;
-export type StrategyName = 'idle' | 'index' | 'random' | 'careful' | 'mixed';
+export type StrategyName = 'idle' | 'index' | 'random' | 'stars' | 'outsider' | 'careful' | 'mixed';
 
 const middle = ({ low, high }: Estimate) => (low + high) / 2;
 const center = ({ low, high }: { low: number; high: number }) => (low + high) / 2;
@@ -95,7 +95,6 @@ const EARLY_LABELS: RoundView['label'][] = ['pre-seed', 'seed', 'A'];
  * pre-seed, seed or A round picked at random. Holds to the exit, unless short of cash (see `raiseCash`); never votes.
  */
 function random(seed: number, startCash: Cents): Week {
-  const PARTS = 20;
   return (w, me, week) => {
     raiseCash(w, me);
     if (week % 4 !== 0) return;
@@ -103,8 +102,35 @@ function random(seed: number, startCash: Cents): Week {
       .filter((r) => EARLY_LABELS.includes(r.label) && r.myCommitment === 0);
     const round = open[Math.floor(hash01(seed, week, 1) * open.length)];
     if (round === undefined) return;
-    const amount = Math.min(round.targetAmount, Math.max(round.minTicket, Math.floor(startCash / PARTS)));
+    const amount = fixedTicket(round, startCash);
     if (amount <= spareCash(w, me)) applyCommand(w, { c: 'subscribeRound', roundId: round.id, amount });
+  };
+}
+
+/** A twentieth of the starting cash, or what the round allows. */
+const fixedTicket = (r: RoundView, startCash: Cents) =>
+  Math.min(r.targetAmount, Math.max(r.minTicket, Math.floor(startCash / 20)));
+
+/**
+ * Index of stars: puts the same ticket as `random` in every open round of a private
+ * company whose product shows four stars or more in the middle of its range, while
+ * there is spare cash. Looks at nothing else, not even the price. Holds to the exit;
+ * never votes.
+ */
+function stars(_seed: number, startCash: Cents): Week {
+  const seen = new Set<Id>();
+  return (w, me) => {
+    raiseCash(w, me);
+    for (const r of dealsView(w, me).openRounds) {
+      if (seen.has(r.id)) continue;
+      const amount = fixedTicket(r, startCash);
+      // Seen only once there is money for it.
+      if (amount > spareCash(w, me)) continue;
+      seen.add(r.id);
+      const { qualityStars, row } = companyView(w, me, r.companyId);
+      if (row!.listed || qualityStars === null || center(qualityStars) < 4) continue;
+      applyCommand(w, { c: 'subscribeRound', roundId: r.id, amount });
+    }
   };
 }
 
@@ -112,13 +138,17 @@ function random(seed: number, startCash: Cents): Week {
 export interface CarefulRules {
   /** How many sectors they look at: those whose growing companies are worth the most per euro of revenue. */
   sectors: number;
-  /** Whether they first buy a single share, to judge from within; if not, they decide on what outsiders see. */
+  /** Whether they first buy a small stake, to judge from within; if not, they decide on what outsiders see. */
   lookInside: boolean;
+  /** Most they spend on that stake, as a part of net worth. */
+  look: number;
   /** Average of the middles of the two star ranges (company and CEO) that makes an outsider look closer. */
   outsiderStars: number;
   /** The same, seen as a shareholder, to put real money in. */
   holderStars: number;
-  /** Largest price of a round, relative to the middle of their own estimate. */
+  /** How much more a company is worth to them, relative to the middle of their own estimate, per star above 3. */
+  perStar: number;
+  /** Largest price of a round, relative to that. */
   fairPrice: number;
   /** Ticket, as a part of net worth. */
   ticket: number;
@@ -128,8 +158,11 @@ export interface CarefulRules {
   private: number;
 }
 
+/** The first stake: enough to see a company from within; and what they offer for it, relative to the round. */
+const LOOK_STAKE = 0.011, LOOK_PRICE = 1.3;
+
 export const CAREFUL: CarefulRules = {
-  sectors: 7, lookInside: true, outsiderStars: 3.5, holderStars: 4, fairPrice: 1, ticket: 0.06, most: 0.25, private: 1,
+  sectors: 7, lookInside: true, look: 0.08, outsiderStars: 4, holderStars: 4, perStar: 1.2, fairPrice: 1, ticket: 0.06, most: 0.25, private: 1,
 };
 
 const starsOf = ({ qualityStars, ceo }: CompanyView) =>
@@ -193,41 +226,44 @@ function vote(w: World, me: Id, m: MotionView): void {
  * Careful early-stage:
  * - votes on everything (see `vote`);
  * - looks once at each new pre-seed, seed or A round. If the two star ranges look
- *   good from outside, offers a shareholder 1.5 times the price for a single
- *   share, to see stars and accounts from within (up to three shareholders);
+ *   good from outside, offers a shareholder 1.3 times the price for a little more
+ *   than 1% of the company, to see it from within (up to three shareholders);
  * - as a shareholder, in the last ten days of a round of any kind, subscribes if
- *   the stars still look good and the price is not above their own estimate: a
- *   part of net worth, at least their pre-emption, within the spare cash and
- *   the limit per company;
+ *   the stars still look good and the price is not above their own estimate, raised
+ *   for those stars: a part of net worth, at least their pre-emption, within the
+ *   spare cash and the limit per company;
  * - holds private shares until someone buys the company, unless short of cash (see `raiseCash`);
  * - once a company is listed, sells within the daily limit as soon as it is
  *   mature or in decline, or its revenue no longer grows by a tenth a year.
  */
 export function careful(rules: CarefulRules = CAREFUL): Week {
   const seen = new Set<Id>();
-  /** Offers of one share already made, by company. */
+  /** Offers for a first stake already made, by company. */
   const asked: Record<Id, number> = {};
   /** Companies in which they held shares before any listing. */
   const wasPrivate = new Set<Id>();
   let sectors = new Set<string>();
 
-  const askForAShare = (w: World, r: RoundView, company: CompanyView) => {
-    const sellers = company.position?.sellers ?? [];
+  const buyALook = (w: World, me: Id, r: RoundView, company: CompanyView, worth: Cents) => {
+    const shares = Math.ceil(LOOK_STAKE * r.sharesOutstanding);
+    const pricePerShare = Math.ceil(r.pricePerShare * LOOK_PRICE);
+    if (shares * pricePerShare > Math.min(rules.look * worth, spareCash(w, me))) return;
     const n = asked[r.companyId] ?? 0;
-    const seller = sellers[n];
+    const seller = (company.position?.sellers ?? []).filter((x) => x.shares >= shares)[n];
     if (seller === undefined || n >= 3) return;
     asked[r.companyId] = n + 1;
     applyCommand(w, {
-      c: 'offerBuyPrivate', companyId: r.companyId, sellerId: seller.holderId, shares: 1,
-      pricePerShare: Math.ceil(r.pricePerShare * 1.5),
+      c: 'offerBuyPrivate', companyId: r.companyId, sellerId: seller.holderId, shares, pricePerShare,
     });
   };
 
   const subscribe = (w: World, me: Id, r: RoundView, worth: Cents, left: Cents) => {
     const company = companyView(w, me, r.companyId);
     const value = middle(company.row!.valuation);
-    if (r.pricePerShare * r.sharesOutstanding > rules.fairPrice * value) return;
-    if (starsOf(company) < rules.holderStars) return;
+    const seen = starsOf(company);
+    if (seen < rules.holderStars) return;
+    const worthPaying = rules.fairPrice * value * (1 + rules.perStar * (seen - 3));
+    if (r.pricePerShare * r.sharesOutstanding > worthPaying) return;
     const room = rules.most * worth - value * company.row!.myStake;
     const wanted = Math.max(rules.ticket * worth, r.myPreemption, r.minTicket);
     const amount = Math.floor(Math.min(wanted, room, left, r.targetAmount, spareCash(w, me)));
@@ -257,7 +293,7 @@ export function careful(rules: CarefulRules = CAREFUL): Week {
       if (myOffers.some((o) => o.companyId === r.companyId)) continue;
       seen.add(r.id);
       const company = companyView(w, me, r.companyId);
-      if (starsOf(company) >= rules.outsiderStars) askForAShare(w, r, company);
+      if (starsOf(company) >= rules.outsiderStars) buyALook(w, me, r, company, worth);
     }
 
     for (const row of mine.values()) {
@@ -319,9 +355,10 @@ function mixed(): Week {
   };
 }
 
-/** Who plays: each strategy starts afresh in every game. */
+/** Who plays (`outsider` is `careful` without the first stake, on public stars alone): each strategy starts afresh in every game. */
 export const STRATEGIES: Record<StrategyName, (seed: number, startCash: Cents) => Week> = {
-  idle, index, random, careful: () => careful(), mixed,
+  idle, index, random, stars, careful: () => careful(), mixed,
+  outsider: () => careful({ ...CAREFUL, lookInside: false }),
 };
 
 export interface YearEnd {
@@ -366,4 +403,10 @@ export function playGame(
     ends.push({ year, worth: Math.round(worthOf(w, me)), cash, bankrupt: gameOver, taxPaid: characterView(w, me)!.taxPaidTotal });
   }
   return { world: w, ends };
+}
+
+export function median(xs: readonly number[]): number {
+  const sorted = [...xs].sort((a, b) => a - b);
+  const half = sorted.length / 2;
+  return (sorted[Math.ceil(half) - 1]! + sorted[Math.floor(half)]!) / 2;
 }

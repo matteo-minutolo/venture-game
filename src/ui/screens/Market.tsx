@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import type { Stage } from '../../engine/types';
+import type { Stage, Trend } from '../../engine/types';
 import type { CompanyFilter, CompanyRow, CompanySort } from '../../engine/viewTypes';
-import { fmtDate, fmtEstimate, fmtEstimateOfOffer, fmtNumber } from '../../i18n/format';
+import { fmtEstimate, fmtEstimateOfOffer, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
@@ -10,7 +10,7 @@ import { FilterMenu } from '../components/FilterMenu';
 import { Link } from '../components/Link';
 import { Money } from '../components/Money';
 import { Segmented } from '../components/Segmented';
-import { ListedTag, OpenRoundTag, SectorTag, StageTag, VerdictTag } from '../components/Tags';
+import { ListedTag, OpenRoundTag, SectorTag, StageTag, TrendTag, VerdictTag } from '../components/Tags';
 import { useStore } from '../store';
 import { useSimRows } from '../useSimQuery';
 
@@ -19,6 +19,7 @@ const optionsOf = <T extends string>(labels: Record<T, string>) =>
 
 const SECTORS = optionsOf(it.sector);
 const STAGES = optionsOf<Stage>(it.stage);
+const TRENDS = optionsOf<Trend>(it.trend);
 
 const LISTING = [
   { value: 'any', label: it.market.any },
@@ -32,7 +33,7 @@ const COLUMNS: MarketColumn[] = [
   {
     id: 'name',
     title: column.name,
-    width: 'minmax(170px, 1.6fr)',
+    width: 'minmax(144px, 1.6fr)',
     sortBy: 'name',
     cell: (c) => (
       <Link to="company" params={{ companyId: c.id }} className="company-link">
@@ -43,7 +44,7 @@ const COLUMNS: MarketColumn[] = [
   {
     id: 'sector',
     title: column.sector,
-    width: 'minmax(116px, 1fr)',
+    width: 'minmax(110px, 1fr)',
     sortBy: 'sector',
     cell: (c) => <SectorTag sectorId={c.sectorId} />,
   },
@@ -53,14 +54,6 @@ const COLUMNS: MarketColumn[] = [
     width: 'minmax(134px, 1fr)',
     sortBy: 'stage',
     cell: (c) => <StageTag stage={c.stage} />,
-  },
-  {
-    id: 'founded',
-    title: column.founded,
-    width: 'minmax(94px, 0.7fr)',
-    sortBy: 'founded',
-    numeric: true,
-    cell: (c) => <span className="num quiet">{fmtDate(c.foundedIso)}</span>,
   },
   {
     id: 'revenueY',
@@ -77,6 +70,15 @@ const COLUMNS: MarketColumn[] = [
     sortBy: 'valuation',
     numeric: true,
     cell: (c) => <EstimateText value={c.valuation} />,
+  },
+  {
+    id: 'trend',
+    title: column.trend,
+    width: 'minmax(126px, 0.9fr)',
+    sortBy: 'trend',
+    // Of a private company in which the player has no part, it is what is said outside.
+    cell: (c) =>
+      c.growthTrend !== null && <TrendTag trend={c.growthTrend} fromAccounts={c.listed || c.myStake > 0} />,
   },
   {
     id: 'status',
@@ -127,11 +129,12 @@ const isOfRounds = (by: CompanySort['by']) => by === 'agreed' || by === 'offer';
 /** Text goes up from A, numbers down from the largest. */
 const FIRST_DIR: Record<CompanySort['by'], CompanySort['dir']> = {
   name: 'asc', sector: 'asc', stage: 'asc', founded: 'desc', revenueY: 'desc', valuation: 'desc', myStake: 'desc',
-  agreed: 'desc', offer: 'asc',
+  agreed: 'desc', offer: 'asc', trend: 'desc',
 };
 
 const isFiltering = (f: CompanyFilter) =>
-  Boolean(f.text || f.sectorIds?.length || f.stages?.length || f.openRound) || f.listed !== undefined;
+  Boolean(f.text || f.sectorIds?.length || f.stages?.length || f.trends?.length || f.openRound)
+  || f.listed !== undefined;
 
 function Filters({ filter, onChange }: { filter: CompanyFilter; onChange(f: CompanyFilter): void }) {
   const listing = filter.listed === undefined ? 'any' : filter.listed ? 'listed' : 'private';
@@ -156,6 +159,12 @@ function Filters({ filter, onChange }: { filter: CompanyFilter; onChange(f: Comp
         options={STAGES}
         chosen={filter.stages ?? []}
         onChange={(stages) => onChange({ ...filter, stages })}
+      />
+      <FilterMenu
+        label={it.market.trends}
+        options={TRENDS}
+        chosen={filter.trends ?? []}
+        onChange={(trends) => onChange({ ...filter, trends })}
       />
       <Segmented
         label={it.market.listing}

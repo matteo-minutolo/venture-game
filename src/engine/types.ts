@@ -199,7 +199,7 @@ export type NewsKind =
   | 'founded' | 'roundOpened' | 'roundClosed' | 'roundFailed' | 'acquired' | 'ipo' | 'dividend'
   | 'bankrupt' | 'liquidated' | 'ceoChanged' | 'motionOpened' | 'motionResolved' | 'death'
   | 'playerTrade' | 'playerForcedSale' | 'pendingCancelled' | 'playerAllotment' | 'playerDividend'
-  | 'bidReceived';
+  | 'bidReceived' | 'doubled';
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -222,6 +222,9 @@ export interface Estimate {
 }
 
 export type Field = 'revenueY' | 'profitY' | 'cash' | 'valuation';
+
+/** How the revenue of a company is going, year on year, as far as an observer can tell. */
+export type Trend = 'boom' | 'growing' | 'flat' | 'shrinking';
 
 /** How close the observer is to a company. */
 export type Access = 'holder' | 'listed' | 'outsider';

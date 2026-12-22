@@ -8,12 +8,14 @@ import { stake } from './captable';
 import { balance } from './ledger';
 import { hash01 } from './rng';
 import { WORLD } from './types';
-import type { Access, Cents, Company, Day, Estimate, Field, Id, World } from './types';
+import type { Access, Cents, Company, Day, Estimate, Field, Id, Trend, World } from './types';
 import { annualProfit, annualRevenue, trueValuation } from './valuation';
 
 /** Position of each field in the hash behind its error. */
 const FIELD_INDEX: Record<Field, number> = { revenueY: 0, profitY: 1, cash: 2, valuation: 3 };
 const WHAT_INDEX = { quality: 0, ceo: 1 } as const;
+/** In the place of a field in the hash behind the error of a trend, apart from all of them. */
+const TREND_INDEX = 4;
 /**
  * How close an observer looks. Each level draws its own errors: were they shared,
  * comparing the ranges of two levels would give the truth away.
@@ -117,6 +119,41 @@ export function estimate(w: World, observerId: Id, c: Company, f: Field, truth?:
     return blurred(w, observerId, c, f, LEVEL.holder, HOLDER_VALUATION_ERROR, truth);
   }
   return exactly(access === 'holder' ? truthOf(w, c, f) : published(w, c, f));
+}
+
+/** Revenue of the last 12 of these months over that of the 12 before; null if it cannot be told. */
+function yearOnYear(history: Company['history']): number | null {
+  if (history.length < 24) return null;
+  let [last, before] = [0, 0];
+  for (let i = history.length - 12; i < history.length; i++) last += history[i]!.revenue;
+  for (let i = history.length - 24; i < history.length - 12; i++) before += history[i]!.revenue;
+  return before > 0 ? last / before : null;
+}
+
+/**
+ * How the company's revenue is going, year on year, as a class and never as a
+ * figure; null for a company without two years of sales to compare. Shareholders
+ * read it in the accounts, and so does everybody for a listed company, a quarter
+ * late. Of a private company an outsider has only an impression, which may be
+ * off by `outsiderError` either way: it is drawn once a year for each company,
+ * apart from every other draw, and is the same for the player and everybody else
+ * outside, so that asking again, or comparing two views, sharpens nothing.
+ */
+export function growthTrend(w: World, observerId: Id, c: Company): Trend | null {
+  const access = accessOf(w, observerId, c);
+  const cutoff = quarterStart(w.day);
+  const ratio = yearOnYear(access === 'listed' ? c.history.filter((p) => p.day <= cutoff) : c.history);
+  if (ratio === null) return null;
+  const { boom, growing, shrinking, outsiderError } = w.pack.params.knowledge.trend;
+  let seen = ratio;
+  if (access === 'outsider') {
+    const eyes = observerId === w.playerId ? WORLD : observerId;
+    const u = 2 * hash01(w.seed, eyes, c.id, TREND_INDEX, ymd(w.day).y, LEVEL.outsider) - 1;
+    seen = ratio * (1 + outsiderError) ** u;
+  }
+  if (seen >= 1 + boom) return 'boom';
+  if (seen >= 1 + growing) return 'growing';
+  return seen <= 1 + shrinking ? 'shrinking' : 'flat';
 }
 
 /** How sharply the observer sees stars: a token holding is not enough to see them from within. */

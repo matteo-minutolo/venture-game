@@ -1025,5 +1025,6 @@ describe('a game with votes and proposals', () => {
     expect(newsOf(w, 'playerDividend').length).toBeGreaterThan(0);
     expect(JSON.parse(JSON.stringify(w))).toEqual(w);
     expect(JSON.stringify(play().w)).toBe(JSON.stringify(w));
-  });
+    // Two whole games: a few seconds, more when other tests run beside it.
+  }, 30_000);
 });

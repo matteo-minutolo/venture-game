@@ -253,6 +253,11 @@ export interface ModelParams {
     /** Days for which a bid stands. */
     days: number;
   };
+  /** The news of a company whose revenue doubles in a year. */
+  growthNews: {
+    /** Yearly revenue below which it is not worth telling. */
+    minRevenueY: Cents;
+  };
   /** Share of a yearly profit that a mature company proposes to pay as dividend. */
   dividendPayout: number;
   /** Acquisitions and the stock market. */
@@ -307,6 +312,23 @@ export interface Params {
     holderStarsHalfWidth: number;
     /** Smallest part of a company that lets a shareholder see its stars better than an outsider. */
     holderStarsMinStake: number;
+    /**
+     * How the revenue of the last 12 months compares with that of the 12 before,
+     * told as a class and never as a figure. Growth is a fraction: 1 is twice as much.
+     */
+    trend: {
+      /** Growth from which it is a boom. */
+      boom: number;
+      /** Growth from which the company is growing. */
+      growing: number;
+      /** Growth, below zero, down from which it is shrinking. */
+      shrinking: number;
+      /**
+       * How far off an outsider's impression of a private company may be: the ratio
+       * of the two years is seen up to this much larger or smaller, as a fraction of it.
+       */
+      outsiderError: number;
+    };
   };
   model: ModelParams;
 }
@@ -501,6 +523,7 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
     price: range,
     days: positiveCount,
   }),
+  growthNews: z.strictObject({ minRevenueY: money }),
   dividendPayout: fraction,
   mna: z.strictObject({
     offerProbabilityM: z.strictObject({
@@ -542,6 +565,14 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
     outsiderStarsHalfWidth: z.number().nonnegative(),
     holderStarsHalfWidth: z.number().nonnegative(),
     holderStarsMinStake: fraction,
+    trend: z
+      .strictObject({
+        boom: z.number().positive(),
+        growing: z.number().positive(),
+        shrinking: z.number().negative().gt(-1),
+        outsiderError: z.number().nonnegative(),
+      })
+      .refine(({ boom, growing }) => growing <= boom, { error: 'growing is above boom' }),
   }),
   model: modelSchema,
 });

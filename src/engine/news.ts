@@ -21,14 +21,17 @@ function trim(w: World): void {
 
 /**
  * Appends an event of today. Pass `aboutPlayer` when the cap table no longer
- * tells whether it concerns the player (the company is gone).
+ * tells whether it concerns the player (the company is gone). Pass an `id` of its
+ * own, below zero, for news that must not take one of the world's: ids number
+ * everything that happens, and one more would change what follows.
  */
 export function addNews(
   w: World,
   entry: Omit<News, 'id' | 'day' | 'concernsPlayer'>,
   aboutPlayer: boolean = concernsPlayer(w, entry.companyId, entry.personId),
+  id?: Id,
 ): void {
-  w.news.push({ ...entry, id: newId(w), day: w.day, concernsPlayer: aboutPlayer });
+  w.news.push({ ...entry, id: id ?? newId(w), day: w.day, concernsPlayer: aboutPlayer });
   if (aboutPlayer) w.playerNewsCount += 1;
   trim(w);
 }

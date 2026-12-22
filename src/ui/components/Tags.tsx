@@ -1,4 +1,4 @@
-import type { NewsKind, Stage } from '../../engine/types';
+import type { NewsKind, Stage, Trend } from '../../engine/types';
 import type { RoundOffer } from '../../engine/viewTypes';
 import { fill, it } from '../../i18n/it';
 
@@ -27,6 +27,33 @@ export function SectorTag({ sectorId }: { sectorId: string }) {
     <span className={`sector sector-${sectorId}`}>
       <i aria-hidden="true" />
       {it.sector[sectorId] ?? sectorId}
+    </span>
+  );
+}
+
+/** Down, level, up and twice up. */
+const TREND_MARKS: Record<Trend, string> = {
+  shrinking: 'M0 2h9L4.5 8z',
+  flat: 'M0 3.5h9v2H0z',
+  growing: 'M0 7h9L4.5 1z',
+  boom: 'M0 4.5h9L4.5 0zM0 9h9L4.5 4.5z',
+};
+
+/**
+ * How the revenue of a company is going, in words and with a mark. `fromAccounts`
+ * if the observer reads it in the accounts; otherwise it is said to be an impression.
+ */
+export function TrendTag({ trend, fromAccounts }: { trend: Trend; fromAccounts: boolean }) {
+  return (
+    <span
+      className={`trend trend-${trend}`}
+      title={fromAccounts ? it.trendHelp.accounts : it.trendHelp.impression}
+      data-testid="trend"
+    >
+      <svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true">
+        <path d={TREND_MARKS[trend]} />
+      </svg>
+      {it.trend[trend]}
     </span>
   );
 }

@@ -9,14 +9,14 @@ import {
   dealsView, decisionsView, deserialize, hash01, headerView, loadDataPack, portfolioView, serialize,
 } from '../../src/engine';
 import type {
-  Cents, CompanyView, Estimate, Id, MotionView, PlayerSetup, RoundView, World,
+  Cents, CompanyView, Estimate, Id, MotionView, PlayerSetup, RoundView, Trend, World,
 } from '../../src/engine';
 
 const DAYS_PER_YEAR = 365.2425;
 
 /** What a player does; called once a week. */
 type Week = (w: World, me: Id, week: number) => void;
-export type StrategyName = 'idle' | 'index' | 'random' | 'stars' | 'outsider' | 'careful' | 'mixed';
+export type StrategyName = 'idle' | 'index' | 'random' | 'stars' | 'outsider' | 'momentum' | 'careful' | 'mixed';
 
 const middle = ({ low, high }: Estimate) => (low + high) / 2;
 const center = ({ low, high }: { low: number; high: number }) => (low + high) / 2;
@@ -156,6 +156,8 @@ export interface CarefulRules {
   most: number;
   /** Largest value of all their private companies, as a part of net worth, beyond which they add nothing. */
   private: number;
+  /** If given, they put money only in companies whose revenue is seen to go one of these ways. */
+  trends?: Trend[];
 }
 
 /** The first stake: enough to see a company from within; and what they offer for it, relative to the round. */
@@ -262,6 +264,7 @@ export function careful(rules: CarefulRules = CAREFUL): Week {
     const value = middle(company.row!.valuation);
     const seen = starsOf(company);
     if (seen < rules.holderStars) return;
+    if (rules.trends !== undefined && !rules.trends.includes(company.growthTrend!)) return;
     const worthPaying = rules.fairPrice * value * (1 + rules.perStar * (seen - 3));
     if (r.pricePerShare * r.sharesOutstanding > worthPaying) return;
     const room = rules.most * worth - value * company.row!.myStake;
@@ -355,10 +358,15 @@ function mixed(): Week {
   };
 }
 
-/** Who plays (`outsider` is `careful` without the first stake, on public stars alone): each strategy starts afresh in every game. */
+/**
+ * Who plays: each strategy starts afresh in every game. `outsider` is `careful`
+ * without the first stake, on public stars alone; `momentum` is `outsider` who
+ * also wants the revenue to be growing, by what everybody is told of it.
+ */
 export const STRATEGIES: Record<StrategyName, (seed: number, startCash: Cents) => Week> = {
   idle, index, random, stars, careful: () => careful(), mixed,
   outsider: () => careful({ ...CAREFUL, lookInside: false }),
+  momentum: () => careful({ ...CAREFUL, lookInside: false, trends: ['boom', 'growing'] }),
 };
 
 export interface YearEnd {

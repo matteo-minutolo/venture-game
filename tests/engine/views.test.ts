@@ -391,6 +391,7 @@ describe('views', () => {
       playerAllotment: ['roundId', 'label', 'outcome', 'shares', 'paid', 'refunded'],
       playerDividend: ['gross', 'tax', 'net'],
       bidReceived: ['bidId', 'buyerId', 'shares', 'pricePerShare'],
+      doubled: ['name'],
     };
     const KEYS = [
       'name', 'roundId', 'label', 'targetAmount', 'raised', 'total', 'perShare', 'price',

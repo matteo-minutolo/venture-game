@@ -22,6 +22,7 @@ const KINDS: Record<NewsGroup, NewsKind[]> = {
   capital: ['roundOpened', 'roundClosed', 'roundFailed'],
   deals: ['acquired'],
   exchange: ['ipo', 'dividend'],
+  growth: ['doubled'],
   ends: ['bankrupt', 'liquidated'],
 };
 

@@ -14,6 +14,7 @@ const SEEDS = Array.from({ length: 10 }, (_, i) => 201 + i);
 it.each<[string, StrategyName]>([
   ['every round of a product with four stars', 'stars'],
   ['the careful choice of whoever judges from outside', 'outsider'],
+  ['the same choice, only where revenue is seen to grow', 'momentum'],
 ])('%s does not multiply the money by more than 8 in 20 years', (_, strategy) => {
   const multiples = SEEDS.map((seed) => {
     const { world, ends } = playGame(strategy, { seed, start: 'medium', years: 20 });

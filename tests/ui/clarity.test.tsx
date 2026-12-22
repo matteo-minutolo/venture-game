@@ -307,7 +307,7 @@ test('shares for sale at too high a price, or for too long, say so', async () =>
   await press('Tue vendite (3)');
   const [fine, high, both] = rows();
   expect(fine).not.toMatch(/stima|anno/);
-  expect(high).toContain('Prezzo sopra la tua stima: difficile che qualcuno compri');
+  expect(high).toContain('Prezzo sopra la tua stima: chi compra lo paga solo per un’azienda con buone stelle.');
   expect(high).not.toContain('più di un anno');
   expect(both).toContain('Prezzo sopra la tua stima');
   expect(both).toContain('In vendita da più di un anno');

@@ -5,6 +5,7 @@
 import type { CompanySort } from '../engine/viewTypes';
 import type {
   ErrorCode, MotionKind, NewsKind, PlayerSetup, ProposableKind, ProposalBlock, Round, Stage, Tombstone,
+  Trend,
 } from '../engine/types';
 
 const stage: Record<Stage, string> = {
@@ -87,6 +88,7 @@ const newsTag: Record<NewsKind, string> = {
   playerAllotment: 'Assegnazione',
   playerDividend: 'Dividendo',
   bidReceived: 'Offerta',
+  doubled: 'Crescita',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -128,6 +130,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   playerAllotment: { plain: 'Si chiude l’aumento di capitale di {company} che avevi sottoscritto.' },
   playerDividend: { plain: 'Ricevi un dividendo da {company}.' },
   bidReceived: { plain: 'Ricevi un’offerta per tue azioni di {company}.' },
+  doubled: { plain: '{company} raddoppia il fatturato in un anno.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -139,6 +142,15 @@ const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
   valuation: 'Valutazione',
   agreed: 'Concordato',
   offer: 'Confronto',
+  trend: 'Andamento',
+};
+
+/** How revenue is going, year on year. */
+const trend: Record<Trend, string> = {
+  boom: 'In forte crescita',
+  growing: 'In crescita',
+  flat: 'Stabile',
+  shrinking: 'In calo',
 };
 
 const fate: Record<Tombstone['fate'], string> = {
@@ -398,10 +410,11 @@ export const it = {
     myEstimate: 'Tua stima',
     /** How the agreed value of a round compares with the player's estimate. */
     verdict: { below: 'sotto la tua stima', within: 'nella tua stima', above: 'sopra la tua stima' },
-    verdictHelp: 'Il valore concordato nell’aumento, rispetto a quanto pensi che valga l’azienda.',
+    verdictHelp: 'Il valore concordato nell’aumento, rispetto a quanto pensi che valga l’azienda. Le buone stelle si pagano: un’azienda ben vista costa più della tua stima senza essere per forza cara.',
     search: 'Cerca un’azienda',
     sectors: 'Settori',
     stages: 'Fasi',
+    trends: 'Andamento',
     clearChoice: 'Mostra tutto',
     listing: 'Borsa',
     any: 'Tutte',
@@ -433,6 +446,7 @@ export const it = {
     noHistory: 'Le aziende non quotate non pubblicano i conti: l’andamento è noto solo ai soci.',
     emptyHistory: 'Non ci sono ancora abbastanza mesi da mostrare.',
     judgement: 'Giudizio',
+    trend: 'Andamento del fatturato',
     quality: 'Qualità',
     ceo: 'Amministratore',
     ceoSkill: 'Sue capacità',
@@ -721,7 +735,7 @@ export const it = {
         openMany: 'Vedi le offerte',
       },
     },
-    aboveEstimate: 'Prezzo sopra la tua stima: difficile che qualcuno compri.',
+    aboveEstimate: 'Prezzo sopra la tua stima: chi compra lo paga solo per un’azienda con buone stelle.',
     old: 'In vendita da più di un anno.',
   },
   decisions: {
@@ -1000,6 +1014,7 @@ export const it = {
       capital: 'Aumenti di capitale',
       deals: 'Acquisizioni',
       exchange: 'Quotazioni e dividendi',
+      growth: 'Crescita',
       ends: 'Fallimenti e chiusure',
     },
     empty: 'Nessuna notizia, per ora. Fai scorrere il tempo.',
@@ -1062,6 +1077,13 @@ export const it = {
     copied: 'Copiato',
   },
   stage,
+  trend,
+  /** What the trend is read from, for whoever asks. */
+  trendHelp: {
+    accounts: 'Fatturato degli ultimi 12 mesi rispetto ai 12 precedenti, letto nei conti dell’azienda.',
+    impression:
+      'Fatturato degli ultimi 12 mesi rispetto ai 12 precedenti. Di un’azienda non quotata di cui non sei socio è solo un’impressione da fuori: può essere sbagliata, e cambia di anno in anno.',
+  },
   sector,
   motion,
   roundNumber,

@@ -38,19 +38,27 @@ export const migrations: Record<number, (raw: any) => any> = {
     };
   },
   /**
-   * 4: a forced sale raises some months of expenses too, and investors bid for the
-   * player's private shares, in games begun before as well.
+   * 4: a forced sale raises some months of expenses too, investors bid for the
+   * player's private shares, and everybody is told how revenue is going and who
+   * doubles it, in games begun before as well.
    */
   3: (raw) => {
     const { params } = raw.pack;
     const bids = { perYear: 0.6, perStar: 0.4, price: [0.8, 0.95], days: 14 };
+    const trend = { boom: 1, growing: 0.15, shrinking: -0.1, outsiderError: 0.35 };
+    const growthNews = { minRevenueY: 20_000_000 };
     return {
       ...raw,
       player: raw.player === null ? null : { bids: {}, ...raw.player },
       attention: { bidIds: [], ...raw.attention },
       pack: {
         ...raw.pack,
-        params: { forcedSaleBufferMonths: 3, ...params, model: { bids, ...params.model } },
+        params: {
+          forcedSaleBufferMonths: 3,
+          ...params,
+          knowledge: { trend, ...params.knowledge },
+          model: { bids, growthNews, ...params.model },
+        },
       },
     };
   },

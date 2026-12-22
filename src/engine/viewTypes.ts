@@ -4,7 +4,7 @@
  */
 import type {
   Access, Cents, Day, Estimate, Id, Motion, MotionKind, NewsKind, ProposableKind, ProposalBlock,
-  Round, Stage, Tombstone,
+  Round, Stage, Tombstone, Trend,
 } from './types';
 
 export interface Header {
@@ -33,6 +33,12 @@ export interface CompanyRow {
   myStake: number;
   /** Of its open round; null without one. */
   offer: RoundOffer | null;
+  /**
+   * How revenue is going year on year, as far as the observer can tell: from the
+   * accounts for a shareholder or a listed company, an impression that may be
+   * wrong otherwise. Null without two years of sales to compare.
+   */
+  growthTrend: Trend | null;
 }
 
 /**
@@ -54,10 +60,13 @@ export interface CompanyFilter {
   listed?: boolean;
   onlyMine?: boolean;
   openRound?: boolean;
+  /** As the observer sees them; companies whose trend cannot be told match none. */
+  trends?: Trend[];
 }
 
 export type CompanySort = {
-  by: 'name' | 'sector' | 'stage' | 'founded' | 'revenueY' | 'valuation' | 'myStake' | 'agreed' | 'offer';
+  by: 'name' | 'sector' | 'stage' | 'founded' | 'revenueY' | 'valuation' | 'myStake' | 'agreed' | 'offer'
+    | 'trend';
   dir: 'asc' | 'desc';
 };
 
@@ -76,6 +85,8 @@ export interface CompanyView {
   acquirer: AcquirerView | null;
   ceo: { id: Id; name: string; age: number; stars: { low: number; high: number } } | null;
   qualityStars: { low: number; high: number } | null;
+  /** The same as in `row`; null for a company that has ended. */
+  growthTrend: Trend | null;
   access: Access;
   profitY: Estimate | null;
   cash: Estimate | null;

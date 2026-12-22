@@ -6,7 +6,7 @@
  */
 import { isoFromDay, quarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, stake } from './captable';
-import { accessOf, estimate, stars } from './knowledge';
+import { accessOf, estimate, growthTrend, stars } from './knowledge';
 import { balance } from './ledger';
 import {
   awaitsPlayer, canPropose, countVotes, decisiveVote, isDecidingExit, outcomeWithout, pendingMotions, THRESHOLDS,
@@ -24,7 +24,7 @@ import { hasOpenRound } from './rounds';
 import { PUBLIC, WORLD } from './types';
 import type {
   Bid, BuyOffer, Company, Estimate, Id, Listing, Motion, News, NewsKind, PlayerState, ProposableKind,
-  Round, Stage, World,
+  Round, Stage, Trend, World,
 } from './types';
 import { companiesById, companyOf, mulDiv } from './util';
 import type {
@@ -77,6 +77,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   },
   playerDividend: { open: ['gross', 'tax', 'net'], money: [] },
   bidReceived: { open: ['bidId', 'buyerId', 'shares', 'pricePerShare'], money: [] },
+  doubled: { open: ['name'], money: [] },
 };
 
 function personName(w: World, id: Id): string | null {
@@ -210,6 +211,7 @@ function rowOf(w: World, obs: Id, c: Company): CompanyRow {
     valuation: estimate(w, eyes, c, 'valuation'),
     myStake: stake(w, c.id, obs),
     offer: offerOf(w, obs, c),
+    growthTrend: growthTrend(w, eyes, c),
   };
 }
 
@@ -218,18 +220,28 @@ function matches(w: World, obs: Id, f: CompanyFilter): (c: Company) => boolean {
   // An empty selection selects everything.
   const sectors = f.sectorIds?.length ? new Set(f.sectorIds) : null;
   const stages = f.stages?.length ? new Set(f.stages) : null;
+  const trends = f.trends?.length ? new Set<Trend | null>(f.trends) : null;
   return (c) =>
     (text === '' || c.name.toLocaleLowerCase('it').includes(text)) &&
     (sectors === null || sectors.has(c.sectorId)) &&
     (stages === null || stages.has(c.stage)) &&
     (f.listed === undefined || c.listed === f.listed) &&
     (!f.onlyMine || (c.shares[obs] ?? 0) > 0) &&
-    (!f.openRound || hasOpenRound(w, c.id));
+    (!f.openRound || hasOpenRound(w, c.id)) &&
+    (trends === null || trends.has(growthTrend(w, eyesOn(w, obs, c), c)));
 }
 
+const TREND_ORDER: Record<Trend, number> = { shrinking: 0, flat: 1, growing: 2, boom: 3 };
+
 /** What a company is sorted on; only what the observer can see. */
-function sortKey(w: World, obs: Id, by: CompanySort['by']): (c: Company) => number | string {
+function sortKey(w: World, obs: Id, { by, dir }: CompanySort): (c: Company) => number | string {
   switch (by) {
+    // Those whose trend cannot be told: after all the others, whichever way.
+    case 'trend':
+      return (c) => {
+        const trend = growthTrend(w, eyesOn(w, obs, c), c);
+        return trend === null ? (dir === 'asc' ? Infinity : -Infinity) : TREND_ORDER[trend];
+      };
     case 'name':
       return (c) => c.name;
     case 'sector': {
@@ -264,7 +276,7 @@ export function companiesView(
   offset: number,
   limit: number,
 ): { total: number; rows: CompanyRow[] } {
-  const key = sortKey(w, obs, s.by);
+  const key = sortKey(w, obs, s);
   const sign = s.dir === 'asc' ? 1 : -1;
   // Each key is worked out once: estimates are too slow to redo at every comparison.
   const sorted = companiesById(w)
@@ -615,9 +627,11 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
   const ceo = w.persons[c.ceoId];
   const access = accessOf(w, obs, c);
   const eyes = eyesOn(w, obs, c);
+  const row = rowOf(w, obs, c);
   return {
     status: 'live',
-    row: rowOf(w, obs, c),
+    row,
+    growthTrend: row.growthTrend,
     tombstone: null,
     acquirer: null,
     ceo:
@@ -672,6 +686,7 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     acquirer: acquirerOf(w, tombstone.acquirerId),
     ceo: null,
     qualityStars: null,
+    growthTrend: null,
     access: 'outsider',
     profitY: null,
     cash: null,

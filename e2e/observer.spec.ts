@@ -70,6 +70,18 @@ test('filters, sorting and the way back to the same place in the market', async 
   await expect.poll(async () => new Set(await page.locator('[data-index] .sector').allTextContents()))
     .toEqual(new Set(['Energia']));
 
+  // By how revenue is going, as far as can be told from outside; the page of a company says the same.
+  await page.getByRole('button', { name: 'Azzera filtri' }).click();
+  await page.locator('.menu').getByRole('button', { name: 'Andamento' }).click();
+  await page.getByRole('checkbox', { name: 'In forte crescita' }).check();
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => new Set(await page.locator('[data-index]').getByTestId('trend').allTextContents()))
+    .toEqual(new Set(['In forte crescita']));
+  await names.first().click();
+  await expect(page.getByTestId('trend')).toHaveText('In forte crescita');
+  await expect(page.getByTestId('trend')).toHaveAttribute('title', /impressione da fuori/);
+  await page.getByRole('button', { name: 'Indietro' }).click();
+
   // Far down the list, rows that were not there at first are fetched.
   await page.getByRole('button', { name: 'Azzera filtri' }).click();
   await expect(page.locator('.count')).toHaveText(/^\d\.\d{3} aziende$/); // the whole list is back

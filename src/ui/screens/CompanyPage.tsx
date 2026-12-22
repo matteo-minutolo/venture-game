@@ -17,7 +17,7 @@ import { ProposeVote } from '../components/ProposeVote';
 import { RoundTerms } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
 import { Stars } from '../components/Stars';
-import { ListedTag, SectorTag, StageTag } from '../components/Tags';
+import { ListedTag, SectorTag, StageTag, TrendTag } from '../components/Tags';
 import { useSimQuery } from '../useSimQuery';
 
 const t = it.company;
@@ -120,6 +120,11 @@ function Judgement({ view }: { view: CompanyView }) {
         {ceo !== null && (
           <Fact label={t.ceoSkill}>
             <Stars {...ceo.stars} />
+          </Fact>
+        )}
+        {view.growthTrend !== null && (
+          <Fact label={t.trend}>
+            <TrendTag trend={view.growthTrend} fromAccounts={view.access !== 'outsider'} />
           </Fact>
         )}
       </dl>

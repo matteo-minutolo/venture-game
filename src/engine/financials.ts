@@ -3,6 +3,7 @@ import { monthsBetween } from './calendar';
 import { sectorById } from './datapack';
 import type { Sector } from './datapack';
 import { balance, transfer } from './ledger';
+import { addNews } from './news';
 import { randNormal } from './rng';
 import { WORLD } from './types';
 import type { Cents, Company, MonthPoint, World } from './types';
@@ -130,6 +131,39 @@ export function stepCompanyMonth(w: World, c: Company): void {
   c.marketShare = size > 0 ? Math.min(1, annualRevenue(c) / size) : 0;
   updateStage(w, c);
   point.valuation = trueValuation(w, c);
+  reportDoubling(w, c);
+}
+
+/**
+ * Whether the revenue of the 12 months that ended `ago` months ago was at least
+ * twice that of the 12 before them, and enough to be worth telling.
+ */
+function hadDoubled(w: World, c: Company, ago: number): boolean {
+  const end = c.history.length - ago;
+  if (end < 24) return false;
+  let [last, before] = [0, 0];
+  for (let i = end - 12; i < end; i++) last += c.history[i]!.revenue;
+  for (let i = end - 24; i < end - 12; i++) before += c.history[i]!.revenue;
+  return before > 0 && last >= 2 * before && last >= w.pack.params.model.growthNews.minRevenueY;
+}
+
+/** Keeps the ids of this news apart from one day to the next: no company has an id as large. */
+const ID_SPAN = 2 ** 31;
+
+/**
+ * Tells everybody that the company has doubled its revenue in a year, in the
+ * month in which that becomes true, and not again for a year after it last was.
+ * No amounts: those of a private company are not public. It takes nothing from
+ * the world, neither a random number nor an id, so that all the rest goes as it
+ * would without the news; what it had told is read from the accounts, not kept.
+ */
+export function reportDoubling(w: World, c: Company): void {
+  if (!hadDoubled(w, c, 0)) return;
+  for (let ago = 1; ago < 12; ago++) {
+    if (hadDoubled(w, c, ago)) return;
+  }
+  const entry = { kind: 'doubled', companyId: c.id, personId: null, data: { name: c.name } } as const;
+  addNews(w, entry, undefined, -(w.day * ID_SPAN + c.id));
 }
 
 /** Average monthly loss of the last 3 months; 0 if not burning. */

@@ -87,7 +87,10 @@ describe('a world without a player', () => {
   ])('lives the same life until its rules change on purpose (seed %i)', (seed, days, hash) => {
     // The hashes are taken again only when the rules or numbers of the world are meant to
     // change, last when prices began to follow the stars. What the player adds is left out.
-    const { player, settings, attention, ...w } = createWorld(structuredClone(pack), { seed, scale: 0.1 });
+    // The news of who doubles its revenue came later, and takes nothing from the world: without it, all is as it was.
+    const before = structuredClone(pack);
+    before.params.model.growthNews.minRevenueY = Number.MAX_SAFE_INTEGER;
+    const { player, settings, attention, ...w } = createWorld(before, { seed, scale: 0.1 });
     expect(player).toBeNull();
     expect(settings).toEqual({ autoPauseOnDecision: true, pauseThreshold: 0.01 });
     expect(attention).toEqual({ motionIds: [], bidIds: [] });
@@ -101,6 +104,8 @@ describe('a world without a player', () => {
     w.pack.params.starts.medium.salary = 0;
     delete (w.pack.params as Partial<World['pack']['params']>).forcedSaleBufferMonths;
     delete model.bids;
+    delete model.growthNews;
+    delete (w.pack.params.knowledge as Partial<World['pack']['params']['knowledge']>).trend;
     expect(createHash('sha256').update(JSON.stringify(w)).digest('hex')).toBe(hash);
   });
 });
@@ -1047,7 +1052,8 @@ describe('a whole game', () => {
     const w = play();
     expect(JSON.parse(JSON.stringify(w))).toEqual(w); // no undefined, NaN or class
     expect(JSON.stringify(play())).toBe(JSON.stringify(w));
-  });
+    // Two games of three years: a few seconds, more when other tests run beside it.
+  }, 30_000);
 
   it('leaves the books of the player alone when an investor of the game sells', () => {
     const { w, seller, state } = setup();

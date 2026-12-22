@@ -1132,6 +1132,21 @@ kbd {
 .verdict-below { color: var(--good); }
 .verdict-above { color: var(--weak); }
 
+.trend {
+  white-space: nowrap;
+  color: var(--ink-soft);
+  cursor: help;
+}
+
+.trend svg {
+  margin-right: 6px;
+  fill: currentcolor;
+}
+
+.trend-boom,
+.trend-growing { color: var(--good); }
+.trend-shrinking { color: var(--weak); }
+
 .sector i {
   display: inline-block;
   width: 9px;

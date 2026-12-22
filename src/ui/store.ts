@@ -31,7 +31,7 @@ export type Screen =
 export type DealsTab = 'rounds' | 'subscriptions' | 'offers' | 'received' | 'listings';
 
 /** The kinds of news the player can choose to see. */
-export type NewsGroup = 'all' | 'births' | 'capital' | 'deals' | 'exchange' | 'ends';
+export type NewsGroup = 'all' | 'births' | 'capital' | 'deals' | 'exchange' | 'growth' | 'ends';
 
 /** How far down a list was left, and which list it was: another choice of rows starts at the top. */
 export interface KeptScroll {

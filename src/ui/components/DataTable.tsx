@@ -34,6 +34,8 @@ interface Props<Row, By> {
   sort?: Sort<By>;
   onSort?(by: By): void;
   onOpen?(row: Row): void;
+  /** Marks each row for the tests in a browser. */
+  rowTestId?: string;
   /** Tells which row is the first in view. */
   onScrollTo?(first: number): void;
   /** Tells one choice of rows from another; the table goes back to its top when it changes. */
@@ -55,7 +57,7 @@ function moveFocus(e: KeyboardEvent<HTMLElement>): void {
 
 export function DataTable<Row, By extends string>(props: Props<Row, By>) {
   const { label, columns, total, rowAt, sort, onSort, onOpen, onScrollTo } = props;
-  const { rowsKey = '', scroll, onLeave } = props;
+  const { rowsKey = '', scroll, onLeave, rowTestId } = props;
   const scroller = useRef<HTMLDivElement>(null);
   /** Rows may change under the pointer between press and release: the one pressed counts. */
   const pressed = useRef<Row | undefined>(undefined);
@@ -122,6 +124,7 @@ export function DataTable<Row, By extends string>(props: Props<Row, By>) {
               role="row"
               aria-rowindex={index + 2}
               data-index={index}
+              data-testid={row === undefined ? undefined : rowTestId}
               className={row === undefined ? 'table-row loading' : 'table-row'}
               style={{ ...grid, transform: `translateY(${start}px)` }}
               onPointerDown={() => (pressed.current = row)}

@@ -1,0 +1,177 @@
+import type {
+  CharacterView, DealsView, OverviewView, PortfolioRow, RulesView,
+} from '../../engine/viewTypes';
+import { fmtDate, fmtNumber } from '../../i18n/format';
+import { fill, it } from '../../i18n/it';
+import { CashWarning } from '../components/CashWarning';
+import { EstimateText } from '../components/EstimateText';
+import { LineChart } from '../components/LineChart';
+import { Link } from '../components/Link';
+import { Money } from '../components/Money';
+import { NewsList } from '../components/NewsList';
+import { Fact, Panel } from '../components/Panel';
+import { sumOf } from '../deals';
+import { useSimQuery } from '../useSimQuery';
+
+const t = it.overview;
+
+/** The player's money that is waiting for an answer. */
+function setAside({ mySubscriptions, myOffers }: DealsView): number {
+  const inRounds = mySubscriptions.reduce((sum, r) => sum + r.myCommitment, 0);
+  return myOffers.reduce((sum, o) => sum + o.shares * o.pricePerShare, inRounds);
+}
+
+/** For how long the cash lasts, or null if the player earns what they spend. */
+function runwayText({ cash, salaryM, livingM }: CharacterView): string | null {
+  const spent = livingM - salaryM;
+  if (spent <= 0 || cash < 0) return null;
+  const months = Math.floor(cash / spent);
+  if (months === 0) return t.runwayNone;
+  return months === 1 ? t.runwayOne : fill(t.runway, { n: fmtNumber(months) });
+}
+
+function Ongoing({ deals }: { deals: DealsView }) {
+  const { mySubscriptions, myOffers, myListings } = deals;
+  const isEmpty = mySubscriptions.length + myOffers.length + myListings.length === 0;
+  const group = (title: string, lines: { id: number; companyId: number; name: string; amount: number; when?: string }[]) =>
+    lines.length > 0 && (
+      <>
+        <h3>{title}</h3>
+        <ul className="ongoing">
+          {lines.map((l) => (
+            <li key={l.id}>
+              <Link to="company" params={{ companyId: l.companyId }}>
+                {l.name}
+              </Link>
+              <Money value={l.amount} />
+              {l.when !== undefined && <span className="quiet num">{l.when}</span>}
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  return (
+    <Panel title={t.ongoing} side={!isEmpty && <Link to="deals">{t.toDeals}</Link>}>
+      {isEmpty && <p className="quiet">{t.noOngoing}</p>}
+      {group(t.subscriptions, mySubscriptions.map((r) => ({
+        id: r.id, companyId: r.companyId, name: r.companyName,
+        amount: r.myCommitment, when: fill(t.closesOn, { date: fmtDate(r.closesIso) }),
+      })))}
+      {group(t.offers, myOffers.map((o) => ({
+        id: o.id, companyId: o.companyId, name: o.companyName,
+        amount: o.shares * o.pricePerShare, when: fill(t.answersBy, { date: fmtDate(o.decidesIso) }),
+      })))}
+      {group(t.listings, myListings.map((l) => ({
+        id: l.id, companyId: l.companyId, name: l.companyName,
+        amount: l.shares * l.pricePerShare,
+      })))}
+    </Panel>
+  );
+}
+
+/** The first steps, until the player has taken one. */
+function Begin() {
+  return (
+    <Panel title={t.begin}>
+      <ol className="steps">
+        <li>
+          {t.beginSteps.deals} <Link to="deals">{t.beginLinks.deals}</Link>
+        </li>
+        <li>
+          {t.beginSteps.market} <Link to="market">{t.beginLinks.market}</Link>
+        </li>
+        <li>{t.beginSteps.time}</li>
+      </ol>
+    </Panel>
+  );
+}
+
+function Figures({ character, deals, holdings }: {
+  character: CharacterView;
+  deals: DealsView;
+  holdings: PortfolioRow[];
+}) {
+  const monthly = character.salaryM - character.livingM;
+  return (
+    <dl className="figures">
+      <Fact label={t.netWorth} help={t.netWorthHelp}>
+        <EstimateText value={character.netWorth} />
+      </Fact>
+      <Fact label={t.cash}>
+        <span className={character.cash < 0 ? 'loss' : undefined}>
+          <Money value={character.cash} />
+        </span>
+      </Fact>
+      <Fact label={t.setAside} help={t.setAsideHelp}>
+        <Money value={setAside(deals)} />
+      </Fact>
+      <Fact label={t.holdings}>
+        <EstimateText value={sumOf(holdings.map((h) => h.value))} />
+      </Fact>
+      <Fact label={t.monthly} help={t.monthlyHelp}>
+        <span className={monthly < 0 ? 'loss' : undefined}>
+          <Money value={monthly} />
+        </span>
+      </Fact>
+    </dl>
+  );
+}
+
+function Wealth({ series }: { series: OverviewView['netWorthSeries'] }) {
+  return (
+    <Panel title={t.chart}>
+      {series.length < 2 ? (
+        <p className="quiet chart-empty">{t.chartEmpty}</p>
+      ) : (
+        <>
+          <LineChart label={t.netWorth} points={series} />
+          <p className="quiet chart-note">{t.chartNote}</p>
+        </>
+      )}
+    </Panel>
+  );
+}
+
+/** The first screen of the game: how the player is doing, and what they are waiting for. */
+export function Overview() {
+  const character = useSimQuery<CharacterView | null>('character');
+  const overview = useSimQuery<OverviewView>('overview');
+  const deals = useSimQuery<DealsView>('deals');
+  const portfolio = useSimQuery<PortfolioRow[]>('portfolio');
+  const rules = useSimQuery<RulesView>('rules');
+  const failed = [character, overview, deals, portfolio, rules].some((q) => q.failed);
+
+  const me = character.answer?.value;
+  const isReady = me && overview.answer && deals.answer && portfolio.answer && rules.answer;
+  if (!isReady) {
+    return <section className="screen page">{failed && <p className="empty">{it.common.failed}</p>}</section>;
+  }
+  const holdings = portfolio.answer!.value;
+  const going = deals.answer!.value;
+  const isNew = holdings.length + going.mySubscriptions.length + going.myOffers.length === 0
+    && overview.answer!.value.news.length === 0;
+  const runway = runwayText(me);
+  return (
+    <section className="screen page">
+      <header className="company-head">
+        <h1>{t.title}</h1>
+        <p className="quiet">
+          {me.name}, {fill(it.character.age, { n: String(me.age) })}. {runway}
+        </p>
+      </header>
+      <CashWarning character={me} rules={rules.answer!.value} />
+      <Figures character={me} deals={going} holdings={holdings} />
+      <div className="company-grid">
+        <div>
+          <Wealth series={overview.answer!.value.netWorthSeries} />
+          <Panel title={t.news}>
+            <NewsList news={overview.answer!.value.news} empty={t.noNews} />
+          </Panel>
+        </div>
+        <div>
+          {isNew ? <Begin /> : <Ongoing deals={going} />}
+        </div>
+      </div>
+    </section>
+  );
+}

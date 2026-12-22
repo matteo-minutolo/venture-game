@@ -156,6 +156,147 @@ button:disabled {
   border-top: 2px solid var(--brass);
 }
 
+.opening-panel.wide {
+  width: 800px;
+  padding: 26px 34px 24px;
+}
+
+.opening-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.opening .opening-head h1 {
+  margin: 0;
+}
+
+.fields {
+  display: grid;
+  gap: 16px;
+}
+
+.fields.person {
+  grid-template-columns: 1fr 1fr auto 72px;
+}
+
+.fields.world {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 20px;
+}
+
+.field > input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.field > span:first-child {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.fields + .help.error {
+  margin: 10px 0 0;
+}
+
+.fields .help {
+  margin-bottom: 0;
+}
+
+.starts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.starts legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.opening .start {
+  position: relative;
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.opening .start:hover {
+  background: var(--raised);
+}
+
+.opening .start.chosen {
+  background: var(--brass-dim);
+  border-color: var(--brass);
+}
+
+.start:has(:focus-visible) {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+.start input {
+  position: absolute;
+  opacity: 0;
+}
+
+.start-head,
+.start-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.start-line {
+  color: var(--ink-soft);
+}
+
+.start-line .num {
+  color: var(--ink);
+}
+
+.start-cash {
+  display: block;
+  margin: 4px 0 8px;
+  font: 24px/1.2 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.difficulty-modest { color: var(--bad); }
+.difficulty-medium { color: var(--brass); }
+.difficulty-large { color: var(--good); }
+
+.observe-help {
+  max-width: 60ch;
+  color: var(--ink-soft);
+}
+
+.opening-foot {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-top: 22px;
+}
+
+.opening-foot .no-saves {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.over-why {
+  margin-bottom: 28px;
+  color: var(--ink-soft);
+}
+
 .opening h1 {
   font-size: 32px;
   margin-bottom: 20px;
@@ -190,7 +331,8 @@ button:disabled {
   margin-bottom: 6px;
 }
 
-input:not([type='checkbox']) {
+input:not([type='checkbox'], [type='radio']),
+select {
   height: 34px;
   padding: 0 11px;
   background: var(--panel);
@@ -205,11 +347,6 @@ input::placeholder {
 
 input[aria-invalid='true'] {
   border-color: var(--bad);
-}
-
-.opening #game-name {
-  width: 100%;
-  margin-bottom: 18px;
 }
 
 .seed {
@@ -261,6 +398,7 @@ input[aria-invalid='true'] {
 
 /* The date is the heart of the game: the only large thing in the frame. */
 .date {
+  flex: none;
   align-self: stretch;
   display: flex;
   align-items: center;
@@ -286,6 +424,7 @@ input[aria-invalid='true'] {
 }
 
 .speeds {
+  flex: none;
   margin-left: var(--gutter);
 }
 
@@ -326,8 +465,12 @@ input[aria-invalid='true'] {
 }
 
 .top-hint {
-  margin-left: 18px;
+  min-width: 0;
+  margin: 0 18px;
+  overflow: hidden;
   color: var(--brass);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .observer {
@@ -343,6 +486,57 @@ input[aria-invalid='true'] {
   fill: none;
   stroke: currentcolor;
   stroke-width: 1.3;
+}
+
+.purse {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 0 var(--gutter) 0 auto;
+}
+
+.purse dl {
+  display: flex;
+  gap: 22px;
+}
+
+.purse dt {
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 15px;
+}
+
+.purse dd {
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.red-flag {
+  padding: 3px 9px;
+  background: #4d2620;
+  border-radius: 2px;
+  color: #ffd9cf;
+  white-space: nowrap;
+}
+
+.bell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+}
+
+.bell svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bell.on {
+  color: var(--brass);
 }
 
 .side {
@@ -870,9 +1064,9 @@ kbd {
   padding: 12px var(--gutter);
 }
 
-/* A company */
+/* A page: a company, or something about the player */
 
-.company {
+.page {
   overflow-y: auto;
   padding: 14px var(--gutter) 28px;
 }
@@ -880,6 +1074,13 @@ kbd {
 .company-head h1 {
   font-size: 32px;
   margin: 6px 0 8px;
+}
+
+.company-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 26px;
 }
 
 .back {
@@ -934,6 +1135,16 @@ kbd {
 
 .loss {
   color: var(--bad);
+}
+
+.gain {
+  color: var(--good);
+}
+
+.helped {
+  text-decoration: underline dotted var(--line-strong);
+  text-underline-offset: 3px;
+  cursor: help;
 }
 
 .published {
@@ -1104,4 +1315,251 @@ kbd {
 
 .ended + .panel {
   margin-top: 16px;
+}
+
+.more {
+  margin-top: 8px;
+}
+
+/* What the player can do */
+
+.actions .pairs .fact {
+  min-height: 26px;
+}
+
+.actions .segmented {
+  margin: 10px 0 8px;
+}
+
+.actions .segmented button {
+  flex: 1;
+  justify-content: center;
+  padding: 0 8px;
+}
+
+.action-form {
+  margin-top: 10px;
+}
+
+.action-form .primary {
+  width: 100%;
+}
+
+.action-note {
+  margin: 8px 0 12px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.amount label,
+.choice {
+  display: block;
+}
+
+.amount-head {
+  display: flex;
+  justify-content: space-between;
+}
+
+.amount-field {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.amount-field input {
+  flex: 1;
+  min-width: 0;
+}
+
+.amount-field > span {
+  position: absolute;
+  right: 12px;
+  line-height: 34px;
+  color: var(--ink-soft);
+}
+
+.amount-note {
+  min-height: 24px;
+  padding-top: 3px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.amount-note.error,
+.refusal {
+  color: var(--bad);
+}
+
+.choice {
+  margin-bottom: 8px;
+}
+
+.choice select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.pending-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: var(--raised);
+  border-left: 3px solid var(--brass);
+  font-size: 13px;
+}
+
+.done {
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: var(--raised);
+  border-left: 3px solid var(--good);
+}
+
+.veil {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(6 13 16 / 72%);
+}
+
+.dialog {
+  width: 460px;
+  padding: 24px 28px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-top: 2px solid var(--brass);
+  outline: none;
+}
+
+.dialog h2 {
+  margin-bottom: 8px;
+  font-size: 22px;
+}
+
+.dialog .pairs {
+  margin: 16px 0;
+  padding: 8px 0;
+  border-block: 1px solid var(--line);
+}
+
+.dialog .quiet {
+  font-size: 13px;
+}
+
+.refusal {
+  margin-top: 12px;
+}
+
+.dialog-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.dialog-buttons .control {
+  height: 43px;
+  padding: 0 18px;
+}
+
+/* The player's own pages */
+
+h3 {
+  margin: 0;
+  font: 600 14px/1.45 var(--sans);
+}
+
+.warning {
+  margin-top: 16px;
+  padding: 12px 16px;
+  background: #4d2620;
+  border-left: 3px solid var(--bad);
+}
+
+.warning .quiet {
+  margin-top: 4px;
+  color: #e6c3ba;
+}
+
+.ongoing li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 14px;
+  padding: 5px 0;
+}
+
+.ongoing + h3 {
+  margin-top: 12px;
+}
+
+.steps {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.steps li + li {
+  margin-top: 10px;
+}
+
+.chart-note {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.portfolio {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.portfolio .figures {
+  margin: 0 var(--gutter);
+}
+
+.table-note {
+  padding: 10px var(--gutter);
+}
+
+.filters + .table-note {
+  padding-top: 0;
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.levels li {
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+}
+
+.levels .chosen {
+  background: var(--brass-dim);
+  border-color: var(--brass);
+}
+
+.level-cost {
+  margin-top: 4px;
+  font: 24px/1.2 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.levels .control,
+.level-current {
+  margin-top: 12px;
+  line-height: 34px;
 }

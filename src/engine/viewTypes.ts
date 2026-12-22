@@ -68,6 +68,39 @@ export interface CompanyView {
   openRound: RoundView | null;
   openMotions: MotionView[];
   news: NewsView[];
+  sharesOutstanding: number;
+  /** Null for whoever is not a player still in the game, and for an ended company. */
+  position: PositionView | null;
+}
+
+/** What the player has in a company, and how far they can go in trading its shares now. */
+export interface PositionView {
+  /** The player's cash; money set aside is not in it. */
+  cash: Cents;
+  shares: number;
+  /** What those shares were paid. */
+  cost: Cents;
+  /** Past losses that reduce the tax on a gain. */
+  lossCarry: Cents;
+  /** Shares of a private company already listed for sale. */
+  forSale: number;
+  /** Of a listed company; 0 if private. */
+  buyableToday: number;
+  sellableToday: number;
+  /** Who can be made an offer for private shares, largest first; empty if listed. */
+  sellers: { holderId: Id; name: string; shares: number }[];
+  offers: OfferView[];
+  listings: ListingView[];
+}
+
+/** The rules of this game that the interface has to explain. */
+export interface RulesView {
+  taxRate: number;
+  /** Monthly cost of each lifestyle. */
+  lifestyles: [Cents, Cents, Cents];
+  /** Month ends in a row with negative cash that lead to a forced sale, and to the end. */
+  forcedSaleMonths: number;
+  lastMonth: number;
 }
 
 /** Demand from others is not shown; `myPreemption` may be asked for even below `minTicket`. */
@@ -75,6 +108,8 @@ export interface RoundView {
   id: Id;
   companyId: Id;
   companyName: string;
+  sectorId: string;
+  stage: Stage;
   label: Round['label'];
   targetAmount: Cents;
   pricePerShare: Cents;
@@ -84,6 +119,9 @@ export interface RoundView {
   status: Round['status'];
   myCommitment: Cents;
   myPreemption: Cents;
+  myShares: number;
+  /** Before the round. */
+  sharesOutstanding: number;
 }
 
 export interface NewsView {
@@ -103,6 +141,7 @@ export interface OfferView {
   id: Id;
   companyId: Id;
   companyName: string;
+  sellerId: Id;
   sellerName: string;
   shares: number;
   pricePerShare: Cents;

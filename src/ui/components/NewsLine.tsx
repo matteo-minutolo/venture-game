@@ -2,14 +2,27 @@ import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import type { MotionKind, Round } from '../../engine/types';
 import type { NewsView } from '../../engine/viewTypes';
-import { fmtMoney } from '../../i18n/format';
+import { fmtMoney, fmtNumber } from '../../i18n/format';
 import { it } from '../../i18n/it';
 import { Link } from './Link';
 
 /** The amount that sums up the event, if it is known. */
 function amountOf({ kind, data }: NewsView): string | null {
-  const amount = kind === 'acquired' ? data.price : (data.raised ?? data.targetAmount ?? data.total);
+  const amount = kind === 'acquired' ? data.price : (data.raised ?? data.targetAmount ?? data.total ?? data.amount);
   return typeof amount === 'number' && amount > 0 ? fmtMoney(amount) : null;
+}
+
+/** The sentence for something the player did or was waiting for, if its details are there. */
+function ownTemplateOf({ kind, data }: NewsView): string | undefined {
+  if (kind === 'playerTrade' && data.shares !== undefined) {
+    return data.side === 'buy' ? it.news.bought : it.news.sold;
+  }
+  if (kind === 'playerForcedSale' && data.shares !== undefined) return it.news.forcedSale;
+  if (kind === 'pendingCancelled') {
+    const byReason: Record<string, Record<string, string>> = it.news.cancelled;
+    return byReason[data.what as string]?.[data.reason as string];
+  }
+  return undefined;
 }
 
 /** The sentence for an event, with words in {braces} still to be filled in. */
@@ -20,6 +33,8 @@ function templateOf(n: NewsView): string {
     if (n.data.outcome === 'rejected') return it.news.motionRejected;
     if (n.data.outcome === 'void') return it.news.motionVoid;
   }
+  const own = ownTemplateOf(n);
+  if (own !== undefined) return own;
   const { plain, withAmount } = it.news.text[n.kind] as { plain: string; withAmount?: string };
   return withAmount !== undefined && amountOf(n) !== null ? withAmount : plain;
 }
@@ -44,6 +59,10 @@ function wordOf(n: NewsView, key: string): ReactNode {
       return n.personName ?? n.data.name ?? it.common.none;
     case 'amount':
       return <strong className="num">{amountOf(n)}</strong>;
+    case 'shares':
+      return <span className="num">{fmtNumber(Number(n.data.shares))}</span>;
+    case 'price':
+      return <span className="num">{fmtMoney(Number(n.data.pricePerShare))}</span>;
     case 'round':
       return it.round[n.data.label as Round['label']] ?? it.common.none;
     case 'motion':

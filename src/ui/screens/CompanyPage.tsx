@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { ReactNode } from 'react';
 import { isoFromDay, yearsBetween } from '../../engine/calendar';
 import type { Estimate, Id, Tombstone } from '../../engine/types';
 import type {
@@ -7,38 +6,20 @@ import type {
 } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber, fmtPct } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { ActionPanel } from '../components/ActionPanel';
 import { EstimateText } from '../components/EstimateText';
 import { LineChart } from '../components/LineChart';
 import { Link } from '../components/Link';
 import { Money } from '../components/Money';
-import { NewsLine } from '../components/NewsLine';
+import { NewsList } from '../components/NewsList';
+import { Fact, Panel } from '../components/Panel';
+import { RoundTerms, daysLeft } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
 import { Stars } from '../components/Stars';
-import { ListedTag, NewsTag, SectorTag, StageTag } from '../components/Tags';
+import { ListedTag, SectorTag, StageTag } from '../components/Tags';
 import { useSimQuery } from '../useSimQuery';
 
 const t = it.company;
-
-function Panel({ title, side, children }: { title: string; side?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="panel">
-      <header>
-        <h2>{title}</h2>
-        {side}
-      </header>
-      {children}
-    </section>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="fact">
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
 
 function Back() {
   return (
@@ -54,16 +35,7 @@ function Back() {
 function News({ news }: { news: NewsView[] }) {
   return (
     <Panel title={t.news}>
-      {news.length === 0 && <p className="quiet">{t.noNews}</p>}
-      <ul className="company-news">
-        {news.map((n) => (
-          <li key={n.id} className="news-item">
-            <span className="news-date num">{fmtDate(n.dateIso)}</span>
-            <NewsTag kind={n.kind} />
-            <NewsLine news={n} />
-          </li>
-        ))}
-      </ul>
+      <NewsList news={news} empty={t.noNews} />
     </Panel>
   );
 }
@@ -152,11 +124,16 @@ function Judgement({ view }: { view: CompanyView }) {
   );
 }
 
+/** Holders shown at first: enough to see who decides, without pushing the rest off the page. */
+const MAIN_HOLDERS = 5;
+
 function Holders({ holders }: { holders: CompanyView['holders'] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? holders : holders.slice(0, MAIN_HOLDERS);
   return (
     <Panel title={t.holders}>
       <ul className="holders">
-        {holders.map((h) => (
+        {shown.map((h) => (
           <li key={h.holderId}>
             {h.kind === 'company' ? (
               <Link to="company" params={{ companyId: h.holderId }}>
@@ -170,35 +147,19 @@ function Holders({ holders }: { holders: CompanyView['holders'] }) {
           </li>
         ))}
       </ul>
+      {holders.length > MAIN_HOLDERS && (
+        <button type="button" className="plain more" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? t.fewHolders : fill(t.allHolders, { n: fmtNumber(holders.length) })}
+        </button>
+      )}
     </Panel>
   );
-}
-
-function daysLeft(n: number): string {
-  if (n <= 0) return t.daysLeftNone;
-  return n === 1 ? t.daysLeftOne : fill(t.daysLeft, { n: fmtNumber(n) });
 }
 
 function OpenRound({ round }: { round: RoundView }) {
   return (
     <Panel title={t.round}>
-      <dl className="pairs">
-        <Fact label={t.roundLabel}>{it.round[round.label]}</Fact>
-        <Fact label={t.target}>
-          <Money value={round.targetAmount} />
-        </Fact>
-        <Fact label={t.price}>
-          <Money value={round.pricePerShare} />
-        </Fact>
-        <Fact label={t.minTicket}>
-          <Money value={round.minTicket} />
-        </Fact>
-        <Fact label={t.closes}>
-          <span className="num">
-            {fmtDate(round.closesIso)} ({daysLeft(round.daysLeft)})
-          </span>
-        </Fact>
-      </dl>
+      <RoundTerms round={round} before={<Fact label={t.roundLabel}>{it.round[round.label]}</Fact>} />
     </Panel>
   );
 }
@@ -226,22 +187,25 @@ function OpenMotions({ motions }: { motions: MotionView[] }) {
 function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
   // Without a chart there is room for the holders in the wide column.
   const isPrivate = view.history === null;
+  const { position } = view;
   return (
     <>
       <header className="company-head">
         <Back />
-        <h1 data-testid="company-name">{row.name}</h1>
-        <p className="company-tags">
-          <SectorTag sectorId={row.sectorId} />
-          <StageTag stage={row.stage} />
-          {row.listed && <ListedTag />}
-          <span className="quiet num">{fill(t.founded, { date: fmtDate(row.foundedIso) })}</span>
-          <span className="quiet num">
-            {view.employees === 1
-              ? t.employeesOne
-              : fill(t.employees, { n: fmtNumber(view.employees) })}
-          </span>
-        </p>
+        <div className="company-title">
+          <h1 data-testid="company-name">{row.name}</h1>
+          <p className="company-tags">
+            <SectorTag sectorId={row.sectorId} />
+            <StageTag stage={row.stage} />
+            {row.listed && <ListedTag />}
+            <span className="quiet num">{fill(t.founded, { date: fmtDate(row.foundedIso) })}</span>
+            <span className="quiet num">
+              {view.employees === 1
+                ? t.employeesOne
+                : fill(t.employees, { n: fmtNumber(view.employees) })}
+            </span>
+          </p>
+        </div>
       </header>
       <Figures row={row} view={view} />
       {view.access === 'listed' && <p className="quiet published">{t.published}</p>}
@@ -252,7 +216,9 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           <News news={view.news} />
         </div>
         <div>
-          {view.openRound !== null && <OpenRound round={view.openRound} />}
+          {position !== null && <ActionPanel view={view} row={row} position={position} />}
+          {/* The panel above has the terms of the round too. */}
+          {position === null && view.openRound !== null && <OpenRound round={view.openRound} />}
           {view.openMotions.length > 0 && <OpenMotions motions={view.openMotions} />}
           <Judgement view={view} />
           {!isPrivate && <Holders holders={view.holders} />}
@@ -300,7 +266,7 @@ function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: Company
           <span className={`tag tag-${fate}`}>{t.fate[fate]}</span>
         </p>
       </header>
-      <section className={`ended ended-${fate}`}>
+      <section className={`ended ended-${fate}`} data-testid="company-ended">
         {view.acquirer !== null && <Acquirer acquirer={view.acquirer} />}
         <p>{t.fateText[fate]}</p>
         <dl className="figures">
@@ -322,7 +288,7 @@ export function CompanyPage({ id }: { id: Id }) {
   const { answer, failed } = useSimQuery<CompanyView>('company', id);
   const view = answer?.value;
   return (
-    <section className="screen company">
+    <section className="screen page">
       {view === undefined && failed && (
         <>
           <Back />

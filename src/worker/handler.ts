@@ -11,7 +11,7 @@ import type { Id, NewsKind, World } from '../engine/types';
 import type { CompanyFilter, CompanySort } from '../engine/viewTypes';
 import {
   characterView, companiesView, companyView, dealsView, headerView, newsView, overviewView,
-  portfolioView, rankingsView,
+  portfolioView, rankingsView, rulesView,
 } from '../engine/views';
 import { createWorld } from '../engine/worldgen';
 import type { FromWorker, Speed, ToWorker } from './protocol';
@@ -40,6 +40,7 @@ const QUERIES: Record<string, Query> = {
   deals: (w, obs) => dealsView(w, obs),
   character: (w, obs) => characterView(w, obs),
   overview: (w, obs) => overviewView(w, obs),
+  rules: (w) => rulesView(w),
 };
 
 const observerOf = (w: World): Id => w.playerId ?? WORLD;

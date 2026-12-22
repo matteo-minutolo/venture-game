@@ -1,0 +1,33 @@
+import { expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+export const SEED = 4217;
+export const PLAYER = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35 } as const;
+
+/** Starts a game with a character, always in the same world. */
+export async function newGame(page: Page, { start }: { start: 'modest' | 'medium' | 'large' }): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Nuova partita' }).click();
+  await page.getByLabel('Nome', { exact: true }).fill(PLAYER.firstName);
+  await page.getByLabel('Cognome').fill(PLAYER.lastName);
+  await page.getByRole('button', { name: 'Donna' }).click();
+  await page.getByLabel('Età').fill(String(PLAYER.age));
+  await page.getByTestId(`start-${start}`).click();
+  await page.getByLabel('Numero del mondo').fill(String(SEED));
+  await page.getByRole('button', { name: 'Inizia' }).click();
+  await expect(page.getByTestId('date')).toHaveText('1 gen 2027');
+}
+
+const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+
+export async function dateOf(page: Page): Promise<string> {
+  const [d, m, y] = (await page.getByTestId('date').textContent())!.split(' ') as [string, string, string];
+  return `${y}-${String(MONTHS.indexOf(m) + 1).padStart(2, '0')}-${d.padStart(2, '0')}`;
+}
+
+/** Lets time run at one month a second until the day, or a little after. */
+export async function runUntil(page: Page, iso: string): Promise<void> {
+  await page.keyboard.press('3');
+  await expect.poll(async () => (await dateOf(page)) >= iso, { timeout: 60_000, intervals: [100] }).toBe(true);
+  await page.keyboard.press('Space');
+}

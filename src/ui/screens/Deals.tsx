@@ -1,0 +1,220 @@
+import { useState } from 'react';
+import type { Stage } from '../../engine/types';
+import type { DealsView, ListingView, OfferView, RoundView } from '../../engine/viewTypes';
+import { fmtDate, fmtNumber, fmtStake } from '../../i18n/format';
+import { fill, it } from '../../i18n/it';
+import { withdrawListing, withdrawOffer } from '../components/actions/PrivateActions';
+import { withdrawSubscription } from '../components/actions/RoundAction';
+import { ProposalButton } from '../components/ConfirmDialog';
+import type { Proposal } from '../components/ConfirmDialog';
+import { DataTable } from '../components/DataTable';
+import type { Column, Sort } from '../components/DataTable';
+import { Link } from '../components/Link';
+import { Money } from '../components/Money';
+import { daysLeft } from '../components/RoundTerms';
+import { Segmented } from '../components/Segmented';
+import { SectorTag, StageTag } from '../components/Tags';
+import { agreedValue, fullAllotment } from '../deals';
+import { useStore } from '../store';
+import type { DealsTab } from '../store';
+import { useSimQuery } from '../useSimQuery';
+
+const t = it.deals;
+const { column } = t;
+
+/** What every kind of operation has. */
+interface Deal {
+  id: number;
+  companyId: number;
+  companyName: string;
+}
+type Columns<T> = Column<T, never>[];
+/** What open rounds can be sorted by. */
+type RoundKey = 'company' | 'sector' | 'stage' | 'target' | 'agreed' | 'minTicket' | 'closes';
+
+const company = <T extends Deal>(): Column<T, never> => ({
+  id: 'company',
+  title: column.company,
+  width: 'minmax(170px, 1.6fr)',
+  cell: (d) => (
+    <Link to="company" params={{ companyId: d.companyId }} className="company-link">
+      {d.companyName}
+    </Link>
+  ),
+});
+
+const amount = <T,>(id: string, title: string, of: (d: T) => number): Column<T, never> => ({
+  id, title, width: 'minmax(124px, 0.8fr)', numeric: true, cell: (d) => <Money value={of(d)} />,
+});
+
+const date = <T,>(id: string, title: string, of: (d: T) => string): Column<T, never> => ({
+  id, title, width: 'minmax(100px, 0.7fr)', numeric: true,
+  cell: (d) => <span className="num">{fmtDate(of(d))}</span>,
+});
+
+const withdrawal = <T extends Deal>(proposalOf: (d: T) => Proposal): Column<T, never> => ({
+  id: 'action',
+  title: column.action,
+  width: '76px',
+  numeric: true,
+  cell: (d) => (
+    // With a key: another operation in the same row must not take over an open dialog.
+    <ProposalButton key={d.id} label={it.common.withdraw} className="plain" proposal={proposalOf(d)} />
+  ),
+});
+
+const sharesOf = (d: OfferView | ListingView) => <span className="num">{fmtNumber(d.shares)}</span>;
+const totalOf = (d: OfferView | ListingView) => d.shares * d.pricePerShare;
+
+const STAGES: Stage[] = ['idea', 'seed', 'early', 'growth', 'mature', 'decline'];
+
+const KEYS: Record<RoundKey, (r: RoundView) => number | string> = {
+  company: (r) => r.companyName,
+  sector: (r) => it.sector[r.sectorId] ?? r.sectorId,
+  stage: (r) => STAGES.indexOf(r.stage),
+  target: (r) => r.targetAmount,
+  agreed: agreedValue,
+  minTicket: (r) => r.minTicket,
+  closes: (r) => r.daysLeft,
+};
+
+function sorted(rounds: RoundView[], { by, dir }: Sort<RoundKey>): RoundView[] {
+  const key = KEYS[by];
+  const compare = (a: number | string, b: number | string) =>
+    typeof a === 'string' ? a.localeCompare(b as string, 'it') : a - (b as number);
+  const sign = dir === 'asc' ? 1 : -1;
+  return [...rounds].sort((a, b) => sign * compare(key(a), key(b)));
+}
+
+const ROUNDS = ([
+  company(),
+  { id: 'sector', title: column.sector, width: 'minmax(116px, 1fr)', cell: (r) => <SectorTag sectorId={r.sectorId} /> },
+  { id: 'stage', title: column.stage, width: 'minmax(134px, 1fr)', cell: (r) => <StageTag stage={r.stage} /> },
+  amount('target', column.target, (r) => r.targetAmount),
+  { ...amount('agreed', column.agreed, agreedValue), width: 'minmax(148px, 0.8fr)' },
+  amount('minTicket', column.minTicket, (r) => r.minTicket),
+  {
+    id: 'closes',
+    title: column.closes,
+    width: 'minmax(100px, 0.7fr)',
+    numeric: true,
+    cell: (r) => <span className="num" title={fmtDate(r.closesIso)}>{daysLeft(r.daysLeft)}</span>,
+  },
+] as Columns<RoundView>).map((c): Column<RoundView, RoundKey> => ({ ...c, sortBy: c.id as RoundKey }));
+
+const SUBSCRIPTIONS: Columns<RoundView> = [
+  company(),
+  amount('amount', column.amount, (r) => r.myCommitment),
+  amount('price', column.price, (r) => r.pricePerShare),
+  {
+    id: 'stake',
+    title: column.stake,
+    width: '104px',
+    numeric: true,
+    cell: (r) => <span className="num">{fmtStake(fullAllotment(r, r.myCommitment).stake)}</span>,
+  },
+  date('closes', column.closes, (r) => r.closesIso),
+  withdrawal(withdrawSubscription),
+];
+
+const OFFERS: Columns<OfferView> = [
+  company(),
+  { id: 'seller', title: column.seller, width: 'minmax(150px, 1fr)', cell: (o) => o.sellerName },
+  { id: 'shares', title: column.shares, width: '90px', numeric: true, cell: sharesOf },
+  amount('price', column.price, (o) => o.pricePerShare),
+  amount('amount', column.amount, totalOf),
+  date('decides', column.decides, (o) => o.decidesIso),
+  withdrawal(withdrawOffer),
+];
+
+const LISTINGS: Columns<ListingView> = [
+  company(),
+  { id: 'shares', title: column.shares, width: '90px', numeric: true, cell: sharesOf },
+  amount('price', column.price, (l) => l.pricePerShare),
+  amount('asked', column.asked, totalOf),
+  date('since', column.since, (l) => l.openedIso),
+  withdrawal(withdrawListing),
+];
+
+function DealsTable<T extends Deal>({ tab, rows, columns }: { tab: Exclude<DealsTab, 'rounds'>; rows: T[]; columns: Columns<T> }) {
+  const go = useStore((s) => s.go);
+  if (rows.length === 0) return <p className="empty">{t.empty[tab]}</p>;
+  return (
+    <DataTable
+      label={t.title}
+      columns={columns}
+      total={rows.length}
+      rowAt={(i) => rows[i]}
+      onOpen={(d) => go('company', { companyId: d.companyId })}
+      rowsKey={tab}
+    />
+  );
+}
+
+function RoundsTable({ rounds }: { rounds: RoundView[] }) {
+  const go = useStore((s) => s.go);
+  const [sort, setSort] = useState<Sort<RoundKey>>({ by: 'closes', dir: 'asc' });
+  if (rounds.length === 0) return <p className="empty">{t.empty.rounds}</p>;
+  const rows = sorted(rounds, sort);
+  return (
+    <DataTable
+      label={t.title}
+      columns={ROUNDS}
+      total={rows.length}
+      rowAt={(i) => rows[i]}
+      sort={sort}
+      onSort={(by) => setSort({ by, dir: by === sort.by && sort.dir === 'asc' ? 'desc' : 'asc' })}
+      onOpen={(r) => go('company', { companyId: r.companyId })}
+      rowsKey={`${sort.by} ${sort.dir}`}
+      rowTestId="open-round"
+    />
+  );
+}
+
+function table(tab: DealsTab, deals: DealsView) {
+  switch (tab) {
+    case 'rounds':
+      return <RoundsTable rounds={deals.openRounds} />;
+    case 'subscriptions':
+      return <DealsTable key={tab} tab={tab} rows={deals.mySubscriptions} columns={SUBSCRIPTIONS} />;
+    case 'offers':
+      return <DealsTable key={tab} tab={tab} rows={deals.myOffers} columns={OFFERS} />;
+    case 'listings':
+      return <DealsTable key={tab} tab={tab} rows={deals.myListings} columns={LISTINGS} />;
+  }
+}
+
+/** Where money can go now, and where the player's is waiting. */
+export function Deals() {
+  const tab = useStore((s) => s.dealsTab);
+  const setTab = useStore((s) => s.setDealsTab);
+  const { answer, failed } = useSimQuery<DealsView>('deals');
+  const deals = answer?.value;
+  const counts: Record<DealsTab, number> = {
+    rounds: deals?.openRounds.length ?? 0,
+    subscriptions: deals?.mySubscriptions.length ?? 0,
+    offers: deals?.myOffers.length ?? 0,
+    listings: deals?.myListings.length ?? 0,
+  };
+  const tabs = (Object.keys(counts) as DealsTab[]).map((value) => ({
+    value,
+    label: fill(t[value], { n: fmtNumber(counts[value]) }),
+  }));
+  return (
+    <section className="screen">
+      <header className="screen-head">
+        <h1>{t.title}</h1>
+      </header>
+      {deals !== undefined && (
+        <>
+          <div className="filters">
+            <Segmented label={t.tabs} options={tabs} value={tab} onChange={setTab} />
+          </div>
+          <p className="quiet table-note">{t.help[tab]}</p>
+          {table(tab, deals)}
+        </>
+      )}
+      {failed && deals === undefined && <p className="empty">{it.common.failed}</p>}
+    </section>
+  );
+}

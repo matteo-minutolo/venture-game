@@ -12,7 +12,7 @@ export interface Answer<T> {
 }
 
 /**
- * Asks at once when the question changes, then again as days pass. The previous
+ * Asks at once when the question changes or the player has done something, then again as days pass. The previous
  * answer stays until the new one arrives; late answers to old questions are dropped.
  */
 export function useSimQuery<T>(
@@ -20,6 +20,7 @@ export function useSimQuery<T>(
   ...args: unknown[]
 ): { answer: Answer<T> | null; failed: boolean } {
   const client = useStore((s) => s.client);
+  const commands = useStore((s) => s.commands);
   const [answer, setAnswer] = useState<Answer<T> | null>(null);
   const [failed, setFailed] = useState(false);
   const question = JSON.stringify(args);
@@ -62,7 +63,7 @@ export function useSimQuery<T>(
       clearTimeout(timer);
       stopListening();
     };
-  }, [client, q, question]);
+  }, [client, q, question, commands]);
 
   return { answer, failed };
 }

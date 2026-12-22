@@ -114,7 +114,14 @@ export function LineChart({ points, label }: { points: Point[]; label: string })
             </g>
           ))}
           {timeLabels(points, plot.width).map(({ index, text }) => (
-            <text key={index} x={x(index)} y={HEIGHT - 6} textAnchor="middle">
+            <text
+              key={index}
+              x={x(index)}
+              y={HEIGHT - 6}
+              // Centred on the last point, a long label would be cut by the edge.
+              textAnchor={index === last && text.length > 4 ? 'end' : 'middle'}
+              dx={index === last && text.length > 4 ? MARGIN.right : 0}
+            >
               {text}
             </text>
           ))}

@@ -4,18 +4,23 @@ import type { Screen } from '../store';
 import { Link } from './Link';
 
 /** Screens to come later are left out, not shown as disabled. */
-const ENTRIES = ['market', 'news', 'rankings'] as const satisfies readonly Screen[];
+const PLAYER_ENTRIES = [
+  'overview', 'portfolio', 'market', 'deals', 'news', 'rankings', 'character',
+] as const satisfies readonly Screen[];
+/** Who only watches has no affairs of their own. */
+const OBSERVER_ENTRIES = ['market', 'news', 'rankings'] as const satisfies readonly Screen[];
 
 export function SideNav() {
   const screen = useStore((s) => s.screen);
   const gameName = useStore((s) => s.gameName);
+  const hasPlayer = useStore((s) => s.hasPlayer);
   return (
     <nav className="side" aria-label={it.nav.label}>
       <p className="game-name" title={gameName}>
         {gameName}
       </p>
       <ul>
-        {ENTRIES.map((entry) => (
+        {(hasPlayer ? PLAYER_ENTRIES : OBSERVER_ENTRIES).map((entry) => (
           <li key={entry}>
             <Link
               to={entry}

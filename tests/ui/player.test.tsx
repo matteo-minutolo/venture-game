@@ -1,0 +1,198 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { DealsView, OverviewView, PortfolioRow } from '../../src/engine/viewTypes';
+import { it as text } from '../../src/i18n/it';
+import { App } from '../../src/ui/App';
+import { NewsLine } from '../../src/ui/components/NewsLine';
+import { useStore } from '../../src/ui/store';
+import type { Screen } from '../../src/ui/store';
+import { FakeWorker, HEADER, RULES, character, giveSize, news, round } from './helpers';
+
+const initial = useStore.getState();
+const NOTHING: DealsView = { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [] };
+const QUIET: OverviewView = { netWorthSeries: [], pending: [], news: [], warnings: [] };
+
+beforeEach(() => {
+  FakeWorker.made = [];
+  FakeWorker.answers = {
+    companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rankings: [], rules: RULES,
+    character: character(), deals: NOTHING, portfolio: [], overview: QUIET,
+  };
+  giveSize(400);
+  vi.stubGlobal('Worker', FakeWorker);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  useStore.setState(initial, true);
+});
+
+const press = (name: string) => act(async () => fireEvent.click(screen.getByRole('button', { name })));
+const write = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+const ANNA = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
+
+/** A game with a player, on the given screen. */
+async function play(at?: Screen) {
+  render(<App />);
+  await act(() => useStore.getState().startGame('Prova', 7, ANNA));
+  if (at !== undefined) await act(async () => useStore.getState().go(at));
+}
+
+describe('a new game', () => {
+  const openForm = async () => {
+    render(<App />);
+    await press('Nuova partita');
+  };
+
+  test('each start says what it gives and what it costs, from the parameters of the game', async () => {
+    await openForm();
+    expect(screen.getByTestId('start-modest').textContent)
+      .toBe('Con lo stipendioDifficile€ 50.000Stipendio € 2.500 al meseSpese € 2.000 al mese');
+    expect(screen.getByTestId('start-medium').textContent).toContain('€ 500.000Stipendio nessunoSpese € 4.000 al mese');
+    expect(screen.getByTestId('start-large').textContent).toContain('€ 5.000.000');
+  });
+
+  test('says what is missing before it starts, then opens on the overview with the character', async () => {
+    await openForm();
+    await press('Inizia');
+    expect(screen.getByRole('alert').textContent).toBe('Scrivi nome e cognome. Scegli il sesso.');
+    write('Nome', ' Anna ');
+    write('Cognome', 'Bruni');
+    await press('Donna');
+    for (const age of ['17', '71', 'xx']) {
+      write('Età', age);
+      expect(screen.getByRole('alert').textContent, age).toBe('L’età va da 18 a 70 anni.');
+      await press('Inizia');
+    }
+    expect(FakeWorker.made).toEqual([]);
+
+    write('Età', '44');
+    fireEvent.click(within(screen.getByTestId('start-large')).getByRole('radio'));
+    await press('Inizia');
+    expect(FakeWorker.made[0]!.posted[0]).toMatchObject({
+      t: 'new', player: { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 44, start: 'large' },
+    });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Panoramica');
+    const nav = within(screen.getByRole('navigation')).getAllByRole('link').map((a) => a.textContent);
+    expect(nav).toEqual([
+      'Panoramica', 'Portafoglio', 'Mercato', 'Operazioni', 'Notizie', 'Classifiche', 'Personaggio',
+    ]);
+  });
+
+  test('can still be only watched', async () => {
+    await openForm();
+    await press('Osserva soltanto');
+    await press('Inizia');
+    expect(FakeWorker.made[0]!.posted[0]).toMatchObject({ t: 'new', player: null });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Mercato');
+    expect(screen.queryByTestId('cash')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Portafoglio' })).toBeNull();
+  });
+});
+
+test('the top bar shows cash, net worth as a range, and the red flag', async () => {
+  await play();
+  const header = (change: object) => act(async () => useStore.setState({ header: { ...HEADER, ...change } }));
+  await header({ cash: 500_000_00, netWorth: { low: 900_000_00, high: 1_600_000_00, exact: false } });
+  expect(screen.getByTestId('cash').textContent).toBe('€ 500.000');
+  expect(screen.getByTestId('net-worth').textContent).toBe('stima€ 0,9–1,6 mln');
+  expect(screen.getByRole('img', { name: '0 decisioni in attesa' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'In rosso' })).toBeNull();
+  await header({ cash: -1_00 });
+  expect(screen.getByRole('link', { name: 'In rosso' })).toBeTruthy();
+});
+
+test('the red flag stays while months in the red are counted, even with cash again', async () => {
+  FakeWorker.answers.character = character({ negativeMonths: 1 });
+  await play();
+  await act(async () => useStore.setState({ header: { ...HEADER, cash: 50_00 } }));
+  expect(screen.getByRole('link', { name: 'In rosso' })).toBeTruthy();
+});
+
+test('the overview says how close a forced sale is', async () => {
+  const cases: [Partial<Parameters<typeof character>[0]>, string][] = [
+    [{ cash: -50_00, negativeMonths: 0 }, 'dopo 3 fine mese in rosso'],
+    [{ cash: -50_00, negativeMonths: 1 }, 'per 1 fine mese su 3'],
+    [{ cash: -50_00, negativeMonths: 2 }, 'Alla prossima fine mese il gioco vende'],
+    [{ cash: -50_00, negativeMonths: 4 }, 'arrivi a 12 fine mese in rosso'],
+    [{ cash: 50_00, negativeMonths: 1 }, 'ora la cassa è positiva'],
+  ];
+  for (const [change, expected] of cases) {
+    FakeWorker.answers.character = character(change);
+    await play();
+    expect(screen.getByRole('alert').textContent, expected).toContain(expected);
+    cleanup();
+  }
+  FakeWorker.answers.character = character();
+  await play();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('a subscription can be withdrawn from the list, without opening the company', async () => {
+  FakeWorker.answers.deals = { ...NOTHING, mySubscriptions: [round({ myCommitment: 5_000_00 })] };
+  await play('deals');
+  await press('Tue sottoscrizioni (1)');
+  await press('Ritira');
+  expect(screen.getByRole('dialog').textContent).toContain('€\u00a05.000');
+  await press('Conferma');
+  const sent = FakeWorker.made[0]!.posted.flatMap((m) => (m.t === 'command' ? [m.cmd] : []));
+  expect(sent).toEqual([{ c: 'cancelSubscription', roundId: 5 }]);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(useStore.getState().screen).toBe('deals');
+});
+
+test('the portfolio shows gains as ranges and sums them up', async () => {
+  const row = (change: Partial<PortfolioRow>): PortfolioRow => ({
+    companyId: 20, name: 'Alfa', sectorId: 'software', stage: 'seed', listed: false, stake: 0.0123,
+    shares: 1_000, cost: 10_000_00, value: { low: 8_800_00, high: 10_800_00, exact: false },
+    gainPct: { low: -0.12, high: 0.08, exact: false }, ...change,
+  });
+  const beta = row({
+    companyId: 21, name: 'Beta', listed: true, cost: 1_000_00,
+    value: { low: 1_500_00, high: 1_500_00, exact: true }, gainPct: { low: 0.5, high: 0.5, exact: true },
+  });
+  FakeWorker.answers.portfolio = [beta, row({})];
+  await play('portfolio');
+  const [first, second] = screen.getAllByRole('row').slice(1).map((r) => r.textContent);
+  expect(first).toContain('Alfa');
+  expect(first).toContain('−12% – +8%');
+  expect(second).toContain('+50,0%');
+  expect(screen.getByTestId('portfolio-table').querySelector('.figures')!.textContent).toContain('€ 11.000');
+});
+
+test('the lifestyle is changed after a confirmation that says the cost', async () => {
+  await play('character');
+  await act(async () => fireEvent.click(screen.getAllByRole('button', { name: 'Scegli' })[0]!));
+  expect(screen.getByRole('dialog').textContent).toContain('spendi €\u00a02.000 al mese');
+  await press('Conferma');
+  expect(FakeWorker.made[0]!.posted).toContainEqual({ t: 'command', rid: expect.any(Number), cmd: { c: 'setLifestyle', level: 0 } });
+});
+
+test('when the game is over a notice takes the place of everything, and leads to a new game', async () => {
+  await play();
+  act(() => useStore.setState({ header: { ...HEADER, gameOver: true } }));
+  expect(screen.getByTestId('game-over').textContent).toContain('Bancarotta');
+  expect(screen.queryByRole('navigation')).toBeNull();
+  await press('Nuova partita');
+  expect(FakeWorker.made[0]!.terminated).toBe(true);
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(text.newGame.title);
+});
+
+test('news about the player say what happened to their money', () => {
+  const line = (n: Parameters<typeof news>) => {
+    const { container, unmount } = render(<NewsLine news={news(...n)} />);
+    const written = container.textContent;
+    unmount();
+    return written;
+  };
+  expect(line(['playerTrade', { data: { side: 'sell', shares: 1_000, pricePerShare: 9_50 } }]))
+    .toBe('Vendi 1.000 azioni di Alfa a € 9,50 l’una.');
+  expect(line(['pendingCancelled', { data: { what: 'offer', reason: 'refused', amount: 4_750_00 } }]))
+    .toBe('Il socio rifiuta la tua offerta per Alfa: ti tornano € 4.750.');
+  expect(line(['playerForcedSale', { data: { shares: 10, amount: 100_00 } }]))
+    .toBe('Eri in rosso: il gioco vende 10 tue azioni di Alfa per € 100.');
+});
+

@@ -2,10 +2,15 @@ import { useEffect } from 'react';
 import { fill, it } from '../i18n/it';
 import { SideNav } from './components/SideNav';
 import { TopBar } from './components/TopBar';
+import { Character } from './screens/Character';
 import { CompanyPage } from './screens/CompanyPage';
+import { Deals } from './screens/Deals';
+import { GameOver } from './screens/GameOver';
 import { Market } from './screens/Market';
 import { NewGame, Title } from './screens/NewGame';
 import { NewsScreen } from './screens/NewsScreen';
+import { Overview } from './screens/Overview';
+import { Portfolio } from './screens/Portfolio';
 import { Rankings } from './screens/Rankings';
 import { listenToShortcuts } from './shortcuts';
 import { followHistory, useStore } from './store';
@@ -31,6 +36,14 @@ function CurrentScreen() {
   switch (screen) {
     case 'company':
       return companyId === undefined ? null : <CompanyPage key={companyId} id={companyId} />;
+    case 'overview':
+      return <Overview />;
+    case 'portfolio':
+      return <Portfolio />;
+    case 'deals':
+      return <Deals />;
+    case 'character':
+      return <Character />;
     case 'news':
       return <NewsScreen />;
     case 'rankings':
@@ -44,11 +57,13 @@ export function App() {
   const inGame = useStore((s) => s.client !== null);
   const screen = useStore((s) => s.screen);
   const crash = useStore((s) => s.crash);
+  const isOver = useStore((s) => s.header?.gameOver === true);
 
   useEffect(listenToShortcuts, []);
   useEffect(followHistory, []);
 
   if (!inGame) return screen === 'newGame' ? <NewGame /> : <Title />;
+  if (isOver) return <GameOver />;
   return (
     <div className="shell">
       <TopBar />

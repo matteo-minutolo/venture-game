@@ -3,13 +3,13 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { dayFromIso } from '../../src/engine/calendar';
 import type { NewsKind } from '../../src/engine/types';
-import type { CompanyView, NewsView } from '../../src/engine/viewTypes';
+import type { NewsView } from '../../src/engine/viewTypes';
 import { it as text } from '../../src/i18n/it';
 import { NewsLine } from '../../src/ui/components/NewsLine';
 import { CompanyPage } from '../../src/ui/screens/CompanyPage';
 import { useStore } from '../../src/ui/store';
 import { useSimQuery } from '../../src/ui/useSimQuery';
-import { fakeClient, news } from './helpers';
+import { companyView, fakeClient, news } from './helpers';
 
 const initial = useStore.getState();
 afterEach(() => {
@@ -114,16 +114,14 @@ test('while days pass, a question is asked again at most every half second', asy
 test('the page of an acquired company shows how it ended', async () => {
   const { asked } = fakeClient();
   render(<CompanyPage id={20} />);
-  const view: CompanyView = {
-    status: 'ended', row: null, ceo: null, qualityStars: null, access: 'outsider', profitY: null,
-    cash: null, employees: 0, price: null, history: null, holders: [], openRound: null,
-    openMotions: [], news: [],
+  const view = companyView({
+    status: 'ended', row: null,
     acquirer: { id: 30, name: 'Beta', isCompany: true },
     tombstone: {
       id: 20, name: 'Alfa', sectorId: 'software', fate: 'acquired', acquirerId: 30,
       foundedDay: dayFromIso('2020-03-01'), endedDay: dayFromIso('2029-03-14'),
     },
-  };
+  });
   await act(async () => asked[0]!.answer(view));
   expect(screen.getByTestId('company-name').textContent).toBe('Alfa');
   expect(screen.getByRole('link', { name: 'Beta' }).getAttribute('href')).toBe('#/azienda/30');

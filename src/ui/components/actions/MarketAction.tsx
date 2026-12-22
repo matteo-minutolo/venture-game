@@ -1,0 +1,98 @@
+import { useState } from 'react';
+import type { Cents } from '../../../engine/types';
+import { fmtExactMoney, fmtNumber, fmtStake } from '../../../i18n/format';
+import { fill, it } from '../../../i18n/it';
+import { saleOutcome } from '../../deals';
+import { AmountInput } from '../AmountInput';
+import type { Proposal } from '../ConfirmDialog';
+import { Money } from '../Money';
+import { Fact } from '../Panel';
+import { ActionForm, rateText, sharesText } from './ActionForm';
+import type { ActionProps } from './ActionForm';
+
+const t = it.action;
+
+type Trade = Pick<ActionProps, 'view' | 'row' | 'position' | 'rules'> & { price: Cents };
+
+function purchase({ view, row, position, price }: Trade, shares: number): Proposal {
+  const total = shares * price;
+  const words = { shares: sharesText(shares), company: row.name, price: fmtExactMoney(price) };
+  return {
+    title: t.confirmBuy,
+    text: fill(t.confirmBuyText, words),
+    facts: [
+      { label: t.total, value: fmtExactMoney(total) },
+      { label: t.stakeAfter, value: fmtStake((position.shares + shares) / view.sharesOutstanding) },
+      { label: t.cashAfter, value: fmtExactMoney(position.cash - total) },
+    ],
+    command: { c: 'tradeListed', companyId: row.id, side: 'buy', shares },
+    done: fill(t.doneBuy, { shares: sharesText(shares), total: fmtExactMoney(total) }),
+  };
+}
+
+function sale({ view, row, position, rules, price }: Trade, shares: number): Proposal {
+  const total = shares * price;
+  const { gain, tax } = saleOutcome(position, shares, total, rules.taxRate);
+  const words = { shares: sharesText(shares), company: row.name, price: fmtExactMoney(price) };
+  return {
+    title: t.confirmSell,
+    text: fill(t.confirmSellText, words),
+    facts: [
+      { label: t.proceeds, value: fmtExactMoney(total) },
+      { label: gain < 0 ? t.loss : t.gain, value: fmtExactMoney(Math.abs(gain)) },
+      { label: t.tax, value: tax === 0 ? t.noTax : fmtExactMoney(tax) },
+      { label: t.stakeAfter, value: fmtStake((position.shares - shares) / view.sharesOutstanding) },
+      { label: t.cashAfter, value: fmtExactMoney(position.cash + total - tax) },
+    ],
+    note: fill(t.taxNote, { rate: rateText(rules.taxRate) }),
+    command: { c: 'tradeListed', companyId: row.id, side: 'sell', shares },
+    done: fill(t.doneSell, { shares: sharesText(shares), total: fmtExactMoney(total) }),
+  };
+}
+
+/** Buys or sells shares in the stock market, at once. */
+export function MarketAction({ side, price, onDone, ...rest }: ActionProps & { side: 'buy' | 'sell'; price: Cents }) {
+  const { position } = rest;
+  const [shares, setShares] = useState<number | null>(null);
+  const isBuying = side === 'buy';
+  const affordable = Math.max(0, Math.floor(position.cash / price));
+  const cap = isBuying ? position.buyableToday : position.sellableToday;
+  const available = isBuying ? Math.min(cap, affordable) : cap;
+
+  const tooMuch = () => {
+    if (!isBuying && position.shares === cap) {
+      return fill(t.notHeld, { shares: sharesText(position.shares) });
+    }
+    if (!isBuying || affordable > cap) return it.errors.volumeCap;
+    return affordable === 0 ? it.errors.insufficientCash : fill(t.affordable, { n: fmtNumber(affordable) });
+  };
+  const propose = isBuying ? purchase : sale;
+  return (
+    <>
+      <dl className="pairs">
+        <Fact label={t.today}>
+          <Money value={price} />
+        </Fact>
+        <Fact label={t.cap} help={t.capHelp}>
+          <span className="num">{fmtNumber(cap)}</span>
+        </Fact>
+      </dl>
+      <ActionForm
+        submit={isBuying ? t.buy : t.sell}
+        proposal={shares === null ? null : propose({ ...rest, price }, shares)}
+        onDone={onDone}
+      >
+        <AmountInput
+          label={t.shares}
+          unit="shares"
+          available={available}
+          tooMuch={tooMuch()}
+          fillAll={t.all}
+          echo={(n) => fill(t.marketTotal, { total: fmtExactMoney(n * price) })}
+          onValid={setShares}
+        />
+        <p className="action-note">{t.capHelp}</p>
+      </ActionForm>
+    </>
+  );
+}

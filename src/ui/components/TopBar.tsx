@@ -1,8 +1,13 @@
-import { fmtDate } from '../../i18n/format';
+import type { CharacterView } from '../../engine/viewTypes';
+import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import type { Speed } from '../../worker/protocol';
 import { RUNNING_SPEEDS } from '../shortcuts';
 import { useStore } from '../store';
+import { useSimQuery } from '../useSimQuery';
+import { EstimateText } from './EstimateText';
+import { Link } from './Link';
+import { Money } from './Money';
 
 /** One to four chevrons, more for faster. */
 function SpeedIcon({ level }: { level: number }) {
@@ -44,10 +49,64 @@ function SpeedControls() {
   );
 }
 
+function ObserverBadge() {
+  return (
+    <span className="observer" title={it.topBar.observerHelp}>
+      <svg width="16" height="10" viewBox="0 0 16 10" aria-hidden="true">
+        <path d="M1 5c3.5-5.3 10.5-5.3 14 0-3.5 5.3-10.5 5.3-14 0z" />
+        <circle cx="8" cy="5" r="2" />
+      </svg>
+      {it.topBar.observer}
+    </span>
+  );
+}
+
+/** What the player has, always in sight. */
+function PlayerPurse() {
+  const header = useStore((s) => s.header);
+  const { answer } = useSimQuery<CharacterView | null>('character');
+  if (header === null) return null;
+  const { cash, netWorth, pendingDecisions } = header;
+  const isInTheRed = cash < 0 || (answer?.value?.negativeMonths ?? 0) > 0;
+  const notifications = fill(it.topBar.notifications, { n: fmtNumber(pendingDecisions) });
+  return (
+    <div className="purse">
+      {isInTheRed && (
+        <Link to="overview" className="red-flag">
+          {it.topBar.inTheRed}
+        </Link>
+      )}
+      <dl>
+        <div>
+          <dt>{it.topBar.cash}</dt>
+          <dd data-testid="cash" className={cash < 0 ? 'loss' : undefined}>
+            <Money value={cash} />
+          </dd>
+        </div>
+        <div>
+          <dt>{it.topBar.netWorth}</dt>
+          <dd data-testid="net-worth">
+            <EstimateText value={netWorth} />
+          </dd>
+        </div>
+      </dl>
+      <span className={pendingDecisions > 0 ? 'bell on' : 'bell'} role="img" aria-label={notifications} title={notifications}>
+        <svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true">
+          <path d="M8 1.5a4.8 4.8 0 00-4.8 4.8c0 4.5-1.7 6-1.7 6h13s-1.7-1.5-1.7-6A4.8 4.8 0 008 1.5zM6.3 15a1.8 1.8 0 003.4 0" />
+        </svg>
+        <span className="num">{fmtNumber(pendingDecisions)}</span>
+      </span>
+    </div>
+  );
+}
+
 export function TopBar() {
   const dateIso = useStore((s) => s.header?.dateIso);
   const paused = useStore((s) => s.speed === 0);
   const hasRun = useStore((s) => s.hasRun);
+  const hasPlayer = useStore((s) => s.hasPlayer);
+  const firstHint = hasPlayer ? it.topBar.playerHint : it.topBar.hint;
+  const hint = hasRun ? it.topBar.paused : firstHint;
   return (
     <header className="top">
       <div className={paused ? 'date paused' : 'date'}>
@@ -55,15 +114,9 @@ export function TopBar() {
       </div>
       <SpeedControls />
       <p className="top-hint" role="status">
-        {paused && (hasRun ? it.topBar.paused : it.topBar.hint)}
+        {paused && hint}
       </p>
-      <span className="observer" title={it.topBar.observerHelp}>
-        <svg width="16" height="10" viewBox="0 0 16 10" aria-hidden="true">
-          <path d="M1 5c3.5-5.3 10.5-5.3 14 0-3.5 5.3-10.5 5.3-14 0z" />
-          <circle cx="8" cy="5" r="2" />
-        </svg>
-        {it.topBar.observer}
-      </span>
+      {hasPlayer ? <PlayerPurse /> : <ObserverBadge />}
     </header>
   );
 }

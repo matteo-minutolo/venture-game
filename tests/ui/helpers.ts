@@ -1,20 +1,75 @@
 import { vi } from 'vitest';
-import type { NewsKind } from '../../src/engine/types';
-import type { Header, NewsView } from '../../src/engine/viewTypes';
+import type { Command, CommandResult, NewsKind } from '../../src/engine/types';
+import type {
+  CharacterView, CompanyView, Header, NewsView, PositionView, RoundView, RulesView,
+} from '../../src/engine/viewTypes';
 import { useStore } from '../../src/ui/store';
 import type { SimClient } from '../../src/worker/client';
-import type { FromWorker, ToWorker } from '../../src/worker/protocol';
+import type { FromWorker, Speed, ToWorker } from '../../src/worker/protocol';
 
 export const HEADER: Header = {
   dateIso: '2027-01-01', day: 0, cash: 0, netWorth: { low: 0, high: 0, exact: true },
   pendingDecisions: 0, gameOver: false,
 };
 
-/** A client whose questions are answered by hand, in any order, and whose days pass on demand. */
-export function fakeClient() {
+export const RULES: RulesView = {
+  taxRate: 0.26, lifestyles: [2_000_00, 4_000_00, 10_000_00], forcedSaleMonths: 3, lastMonth: 12,
+};
+
+/** Seeks € 10,000 at € 10 a share, with 100,000 shares out. */
+export function round(change: Partial<RoundView> = {}): RoundView {
+  return {
+    id: 5, companyId: 20, companyName: 'Alfa', sectorId: 'software', stage: 'seed', label: 'seed',
+    targetAmount: 10_000_00, pricePerShare: 10_00, minTicket: 1_000_00, closesIso: '2027-02-01', daysLeft: 31,
+    status: 'open', myCommitment: 0, myPreemption: 0, myShares: 0, sharesOutstanding: 100_000, ...change,
+  };
+}
+
+export function position(change: Partial<PositionView> = {}): PositionView {
+  return {
+    cash: 100_000_00, shares: 0, cost: 0, lossCarry: 0, forSale: 0, buyableToday: 0, sellableToday: 0,
+    sellers: [], offers: [], listings: [], ...change,
+  };
+}
+
+/** Alfa, a private company of 100,000 shares. */
+export function companyView(change: Partial<CompanyView> = {}): CompanyView {
+  const guess = { low: 900_000_00, high: 1_100_000_00, exact: false };
+  return {
+    status: 'live',
+    row: {
+      id: 20, name: 'Alfa', sectorId: 'software', stage: 'seed', foundedIso: '2025-01-01', listed: false,
+      revenueY: guess, valuation: guess, myStake: 0, hasOpenRound: false,
+    },
+    tombstone: null, acquirer: null, ceo: null, qualityStars: null, access: 'outsider', profitY: null,
+    cash: null, employees: 5, price: null, history: null, holders: [], openRound: null, openMotions: [],
+    news: [], sharesOutstanding: 100_000, position: null, ...change,
+  };
+}
+
+export function character(change: Partial<CharacterView> = {}): CharacterView {
+  return {
+    name: 'Anna Bruni', age: 35, sex: 'f', cash: 100_000_00,
+    netWorth: { low: 100_000_00, high: 100_000_00, exact: true }, lifestyle: 1, salaryM: 0,
+    livingM: 4_000_00, lossCarry: 0, taxPaidTotal: 0, negativeMonths: 0, ...change,
+  };
+}
+
+/**
+ * A client whose questions are answered by hand, in any order, and whose days pass
+ * on demand. Commands get the given answers in turn, and then are all accepted.
+ */
+export function fakeClient(answers: CommandResult[] = []) {
   const asked: { q: string; args: unknown[]; answer(value: unknown): void; fail(): void }[] = [];
   const listeners = new Set<() => void>();
+  const commands: Command[] = [];
+  const speeds: Speed[] = [];
   const client = {
+    setSpeed: (speed: Speed) => void speeds.push(speed),
+    command: (cmd: Command) => {
+      commands.push(cmd);
+      return Promise.resolve(answers[commands.length - 1] ?? { ok: true });
+    },
     query: (q: string, ...args: unknown[]) =>
       new Promise((resolve, reject) =>
         asked.push({ q, args, answer: resolve, fail: () => reject(new Error('no')) }),
@@ -25,7 +80,7 @@ export function fakeClient() {
     },
   };
   useStore.setState({ client: client as unknown as SimClient, header: HEADER });
-  return { asked, tick: () => listeners.forEach((cb) => cb()) };
+  return { asked, commands, speeds, tick: () => listeners.forEach((cb) => cb()) };
 }
 
 /** Stands for the browser's Worker: opens games at once and answers what `answers` knows. */
@@ -48,6 +103,9 @@ export class FakeWorker {
       if (m.t === 'new') this.onmessage?.({ data: { t: 'ready' } });
       if (m.t === 'new' || m.t === 'speed') {
         this.onmessage?.({ data: { t: 'tick', header: HEADER, autoPaused: false } });
+      }
+      if (m.t === 'command') {
+        this.onmessage?.({ data: { t: 'reply', rid: m.rid, ok: true, value: { ok: true } } });
       }
       if (m.t === 'query') {
         this.onmessage?.({ data: { t: 'reply', rid: m.rid, ok: true, value: FakeWorker.answers[m.q] } });

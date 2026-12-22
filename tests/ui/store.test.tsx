@@ -24,7 +24,7 @@ afterEach(() => {
 
 async function crashedGame() {
   render(<App />);
-  await act(() => useStore.getState().startGame('Prova', 7));
+  await act(() => useStore.getState().startGame('Prova', 7, null));
   act(() => useStore.getState().setSpeed('max'));
   const worker = FakeWorker.made[0]!;
   await act(async () => worker.crash('Uncaught Error: conti sbagliati'));
@@ -55,6 +55,7 @@ test('after a crash the player can look around, then start a new game', async ()
 
   fireEvent.click(screen.getByRole('button', { name: 'Nuova partita' }));
   expect(worker.terminated).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Osserva soltanto' }));
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Inizia' })));
   expect(FakeWorker.made).toHaveLength(2);
   expect(screen.queryByRole('alert')).toBeNull();

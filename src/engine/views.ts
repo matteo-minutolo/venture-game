@@ -9,17 +9,22 @@ import { companiesOf, holdersOf, stake } from './captable';
 import { accessOf, estimate, stars } from './knowledge';
 import { balance } from './ledger';
 import { pendingMotions } from './governance';
-import { FORCED_SALE_MONTHS } from './insolvency';
+import { FORCED_SALE_MONTHS, LAST_MONTH } from './insolvency';
+import { tradableToday } from './listed';
 import { age } from './people';
+import { sharesForSale } from './pending';
 import { playerEscrow, playerOf } from './playerBooks';
 import { hash01 } from './rng';
 import { hasOpenRound } from './rounds';
 import { PUBLIC, WORLD } from './types';
-import type { Company, Estimate, Id, Motion, News, NewsKind, Stage, World } from './types';
+import type {
+  BuyOffer, Company, Estimate, Id, Listing, Motion, News, NewsKind, Stage, World,
+} from './types';
 import { companiesById, companyOf, mulDiv } from './util';
 import type {
   AcquirerView, CharacterView, CompanyFilter, CompanyRow, CompanySort, CompanyView, DealsView,
-  Header, MotionView, NewsView, OverviewView, PlayerWarning, PortfolioRow, RankRow, RoundView,
+  Header, ListingView, MotionView, NewsView, OfferView, OverviewView, PlayerWarning, PortfolioRow,
+  PositionView, RankRow, RoundView, RulesView,
 } from './viewTypes';
 
 /** News shown on the page of a company. */
@@ -283,6 +288,8 @@ function roundView(w: World, obs: Id, c: Company): RoundView | null {
     id: round.id,
     companyId: c.id,
     companyName: c.name,
+    sectorId: c.sectorId,
+    stage: c.stage,
     label: round.label,
     targetAmount: round.targetAmount,
     pricePerShare: round.pricePerShare,
@@ -293,6 +300,8 @@ function roundView(w: World, obs: Id, c: Company): RoundView | null {
     myCommitment: round.commitments[obs] ?? 0,
     myPreemption:
       held === 0 ? 0 : mulDiv(round.targetAmount, held, c.sharesOutstanding).quotient,
+    myShares: held,
+    sharesOutstanding: c.sharesOutstanding,
   };
 }
 
@@ -350,6 +359,56 @@ function historyView(w: World, obs: Id, c: Company): CompanyView['history'] {
   }));
 }
 
+function offerView(w: World, o: BuyOffer): OfferView {
+  return {
+    id: o.id,
+    companyId: o.companyId,
+    companyName: companyOf(w, o.companyId).name,
+    sellerId: o.sellerId,
+    sellerName: holderOf(w, o.sellerId).name,
+    shares: o.shares,
+    pricePerShare: o.pricePerShare,
+    decidesIso: isoFromDay(o.decidesDay),
+  };
+}
+
+function listingView(w: World, l: Listing): ListingView {
+  return {
+    id: l.id,
+    companyId: l.companyId,
+    companyName: companyOf(w, l.companyId).name,
+    shares: l.shares,
+    pricePerShare: l.pricePerShare,
+    openedIso: isoFromDay(l.openedDay),
+  };
+}
+
+/** What the player needs to know to trade shares of the company. */
+function positionView(w: World, obs: Id, c: Company): PositionView | null {
+  const state = stateOf(w, obs);
+  if (state === null || state.gameOver) return null;
+  const shares = c.shares[obs] ?? 0;
+  const tradable = c.listed ? tradableToday(w, obs, c) : 0;
+  const isHere = ({ companyId }: { companyId: Id }) => companyId === c.id;
+  const canSell = (id: Id) => id !== obs && (w.persons[id] !== undefined || w.funds[id] !== undefined);
+  return {
+    cash: balance(w, obs),
+    shares,
+    cost: state.costBasis[c.id] ?? 0,
+    lossCarry: state.lossCarry,
+    forSale: sharesForSale(w, c.id),
+    buyableToday: Math.min(tradable, c.shares[PUBLIC] ?? 0),
+    sellableToday: Math.min(tradable, shares),
+    sellers: c.listed
+      ? []
+      : holdersOf(w, c.id)
+          .filter(({ holderId }) => canSell(holderId))
+          .map((h) => ({ holderId: h.holderId, name: holderOf(w, h.holderId).name, shares: h.shares })),
+    offers: Object.values(state.offers).filter(isHere).map((o) => offerView(w, o)),
+    listings: Object.values(state.listings).filter(isHere).map((l) => listingView(w, l)),
+  };
+}
+
 function liveView(w: World, obs: Id, c: Company): CompanyView {
   const ceo = w.persons[c.ceoId];
   const access = accessOf(w, obs, c);
@@ -389,6 +448,8 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
             .filter((m) => m.status === 'open')
             .map((m) => motionView(w, obs, c, m)),
     news: companyNews(w, obs, c.id),
+    sharesOutstanding: c.sharesOutstanding,
+    position: positionView(w, obs, c),
   };
 }
 
@@ -415,6 +476,8 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     openRound: null,
     openMotions: [],
     news: companyNews(w, obs, id),
+    sharesOutstanding: 0,
+    position: null,
   };
 }
 
@@ -545,23 +608,15 @@ export function dealsView(w: World, obs: Id): DealsView {
   return {
     openRounds,
     mySubscriptions: openRounds.filter((r) => r.myCommitment > 0),
-    myOffers: Object.values(state?.offers ?? {}).map((o) => ({
-      id: o.id,
-      companyId: o.companyId,
-      companyName: companyOf(w, o.companyId).name,
-      sellerName: holderOf(w, o.sellerId).name,
-      shares: o.shares,
-      pricePerShare: o.pricePerShare,
-      decidesIso: isoFromDay(o.decidesDay),
-    })),
-    myListings: Object.values(state?.listings ?? {}).map((l) => ({
-      id: l.id,
-      companyId: l.companyId,
-      companyName: companyOf(w, l.companyId).name,
-      shares: l.shares,
-      pricePerShare: l.pricePerShare,
-      openedIso: isoFromDay(l.openedDay),
-    })),
+    myOffers: Object.values(state?.offers ?? {}).map((o) => offerView(w, o)),
+    myListings: Object.values(state?.listings ?? {}).map((l) => listingView(w, l)),
+  };
+}
+
+export function rulesView(w: World): RulesView {
+  const { taxRate, lifestyles } = w.pack.params;
+  return {
+    taxRate, lifestyles: [...lifestyles], forcedSaleMonths: FORCED_SALE_MONTHS, lastMonth: LAST_MONTH,
   };
 }
 

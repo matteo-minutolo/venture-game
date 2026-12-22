@@ -9,13 +9,18 @@ function takesKeys(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('input, textarea, select') !== null;
 }
 
+/** While the player is confirming something, keys belong to the dialog. */
+function isConfirming(): boolean {
+  return document.querySelector('[aria-modal="true"]') !== null;
+}
+
 function isSpace(e: KeyboardEvent): boolean {
   return e.key === ' ' && !takesKeys(e.target);
 }
 
 function onKeyDown(e: KeyboardEvent): void {
   const { client, togglePause, setSpeed } = useStore.getState();
-  if (client === null || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (client === null || isConfirming() || e.ctrlKey || e.altKey || e.metaKey) return;
   if (isSpace(e)) {
     e.preventDefault();
     if (!e.repeat) togglePause();
@@ -27,7 +32,7 @@ function onKeyDown(e: KeyboardEvent): void {
 
 /** Space must not also press the button in focus, which happens when the key is released. */
 function onKeyUp(e: KeyboardEvent): void {
-  if (useStore.getState().client !== null && isSpace(e)) e.preventDefault();
+  if (useStore.getState().client !== null && !isConfirming() && isSpace(e)) e.preventDefault();
 }
 
 /** Returns the function that stops listening. */

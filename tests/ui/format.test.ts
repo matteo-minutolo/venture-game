@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  fmtAxisMoney, fmtDate, fmtEstimate, fmtExactMoney, fmtGain, fmtMoney, fmtNumber, fmtPct, fmtStake,
+  fmtAgo, fmtAxisMoney, fmtBytes, fmtDate, fmtDuration, fmtEstimate, fmtExactMoney, fmtGain, fmtMoney, fmtNumber, fmtPct, fmtStake,
   parseAmount, parseCount,
 } from '../../src/i18n/format';
 
@@ -168,4 +168,23 @@ describe('parseAmount', () => {
       '99999999999999999999'];
     for (const s of bad) expect(parseAmount(s), s).toBeNull();
   });
+});
+
+test('fmtBytes uses the largest unit, with a decimal only for small sizes', () => {
+  expect([0, 999, 1000, 850_400, 999_600, 6_540_000, 6_960_000, 9_960_000, 120_400_000, 2e9, 2.44e9, 5e12].map(fmtBytes))
+    .toEqual(['0 byte', '999 byte', '1 kB', '850 kB', '1 MB', '6,5 MB', '7 MB', '10 MB', '120 MB', '2 GB', '2,4 GB', '5.000 GB']);
+});
+
+test('fmtAgo goes by the days of the calendar', () => {
+  const now = new Date(2026, 2, 1, 0, 30).getTime();
+  expect(fmtAgo(new Date(2026, 2, 1, 0, 5).getTime(), now)).toBe('oggi alle 0:05');
+  expect(fmtAgo(new Date(2026, 1, 28, 23, 59).getTime(), now)).toBe('ieri alle 23:59');
+  expect(fmtAgo(new Date(2026, 1, 27, 23, 59).getTime(), now)).toBe('27 feb 2026');
+  expect(fmtAgo(new Date(2025, 11, 31).getTime(), now)).toBe('31 dic 2025');
+});
+
+test('fmtDuration', () => {
+  const minute = 60_000;
+  expect([0, 59_999, minute, 59 * minute, 60 * minute, 23.9 * 60 * minute, 24 * 60 * minute, 72 * 60 * minute].map(fmtDuration))
+    .toEqual(['meno di un minuto', 'meno di un minuto', '1 minuto', '59 minuti', '1 ora', '23 ore', '1 giorno', '3 giorni']);
 });

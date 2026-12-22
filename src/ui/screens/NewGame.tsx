@@ -7,32 +7,21 @@ import { AGE, START_OPTIONS } from '../../worker/starts';
 import type { StartOption } from '../../worker/starts';
 import { LifeLines } from '../components/LifeLines';
 import { Segmented } from '../components/Segmented';
+import { useLibrary } from '../library';
+import { refusalOf } from '../refusals';
 import { useStore } from '../store';
 
 const t = it.newGame;
 const MAX_RANDOM_SEED = 1_000_000;
 const randomSeed = () => String(Math.floor(Math.random() * MAX_RANDOM_SEED));
 
-/** What comes before a game, or after it. */
+/** The frame of what comes before a game, or after it. */
 export function Opening({ wide = false, children }: { wide?: boolean; children: ReactNode }) {
   return (
     <main className="opening">
       <LifeLines />
       <div className={wide ? 'opening-panel wide' : 'opening-panel'}>{children}</div>
     </main>
-  );
-}
-
-export function Title() {
-  const go = useStore((s) => s.go);
-  return (
-    <Opening>
-      <h1>{it.app.title}</h1>
-      <p className="lead">{it.title.lead}</p>
-      <button type="button" className="primary" onClick={() => go('newGame')}>
-        {it.title.newGame}
-      </button>
-    </Opening>
   );
 }
 
@@ -179,13 +168,15 @@ const MODES = [
 
 export function NewGame() {
   const startGame = useStore((s) => s.startGame);
+  const go = useStore((s) => s.go);
+  const hasGames = useLibrary((s) => (s.games?.length ?? 0) > 0);
   const [mode, setMode] = useState('play');
   const [name, setName] = useState<string>(t.defaultName);
   const [seed, setSeed] = useState(randomSeed);
   const [draft, setDraft] = useState(NOBODY);
   const [strict, setStrict] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const validSeed = /^\d{1,9}$/.test(seed.trim());
   const isPlaying = mode === 'play';
 
@@ -195,11 +186,11 @@ export function NewGame() {
     setStrict(true);
     if (!validSeed || creating || (isPlaying && player === null)) return;
     setCreating(true);
-    setFailed(false);
+    setFailure(null);
     try {
       await startGame(name.trim() || t.defaultName, Number(seed), player);
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailure(refusalOf(error) === 'tooManyGames' ? it.errors.tooManyGames : t.failed);
       setCreating(false);
     }
   };
@@ -257,11 +248,16 @@ export function NewGame() {
           <button type="submit" className="primary" disabled={creating || !validSeed}>
             {creating ? t.creating : t.start}
           </button>
-          <p className="no-saves">{t.noSaves}</p>
+          <p className="no-saves">{t.autosave}</p>
+          {hasGames && (
+            <button type="button" className="plain" disabled={creating} onClick={() => go('title')}>
+              {it.games.back}
+            </button>
+          )}
         </div>
-        {failed && (
+        {failure !== null && (
           <p className="help error" role="alert">
-            {t.failed}
+            {failure}
           </p>
         )}
       </form>

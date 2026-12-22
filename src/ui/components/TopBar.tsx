@@ -8,6 +8,7 @@ import { useSimQuery } from '../useSimQuery';
 import { EstimateText } from './EstimateText';
 import { Link } from './Link';
 import { Money } from './Money';
+import { SaveButton } from './SaveStatus';
 
 /** One to four chevrons, more for faster. */
 function SpeedIcon({ level }: { level: number }) {
@@ -118,6 +119,7 @@ export function TopBar() {
       <p className="top-hint" role="status">
         {paused && hint}
       </p>
+      <SaveButton />
       {hasPlayer ? <PlayerPurse /> : <ObserverBadge />}
     </header>
   );

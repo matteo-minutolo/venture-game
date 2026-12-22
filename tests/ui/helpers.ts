@@ -5,6 +5,7 @@ import type {
 } from '../../src/engine/viewTypes';
 import { useStore } from '../../src/ui/store';
 import type { SimClient } from '../../src/worker/client';
+import { createSimHandler } from '../../src/worker/handler';
 import type { FromWorker, Speed, ToWorker } from '../../src/worker/protocol';
 
 export const HEADER: Header = {
@@ -140,6 +141,63 @@ export class FakeWorker {
   crash(message: string): void {
     this.onerror?.({ message });
     for (const cb of this.listeners) cb({ message });
+  }
+}
+
+/** A Worker with the real simulation inside, on small worlds; its days pass on demand. */
+export class SmallWorker {
+  static made: SmallWorker[] = [];
+  terminated = false;
+  onmessage: ((e: { data: FromWorker }) => void) | null = null;
+  onerror: ((e: { message: string }) => void) | null = null;
+  private readonly listeners: ((e: { message: string }) => void)[] = [];
+  readonly handler = createSimHandler((m) => {
+    if (!this.terminated) queueMicrotask(() => this.onmessage?.({ data: m }));
+  });
+
+  constructor() {
+    SmallWorker.made.push(this);
+  }
+
+  static get last(): SmallWorker {
+    return SmallWorker.made.at(-1)!;
+  }
+
+  postMessage(m: ToWorker): void {
+    const message = m.t === 'new' ? { ...m, options: { ...m.options, scale: 0.02 } } : m;
+    queueMicrotask(() => !this.terminated && this.handler.handle(message));
+  }
+
+  addEventListener(_type: 'error', cb: (e: { message: string }) => void): void {
+    this.listeners.push(cb);
+  }
+
+  terminate(): void {
+    this.terminated = true;
+  }
+
+  /** Lets the days pass, then stops time without the player having asked for it. */
+  pass(days: number): void {
+    let t = 0;
+    this.handler.handle({ t: 'speed', speed: 'max' });
+    while (days-- > 0) this.handler.runSlice(0, () => t++);
+    this.handler.handle({ t: 'speed', speed: 0 });
+  }
+
+  /** The simulation stops in the middle of a day, as it would for a mistake in the game. */
+  crash(): void {
+    const w = this.handler.world!;
+    const { macro } = w;
+    Object.assign(w, { macro: null });
+    this.handler.handle({ t: 'speed', speed: 'max' });
+    try {
+      this.handler.runSlice(0, () => 0);
+    } catch (error) {
+      Object.assign(w, { macro });
+      const message = String(error);
+      this.onerror?.({ message });
+      for (const cb of this.listeners) cb({ message });
+    }
   }
 }
 

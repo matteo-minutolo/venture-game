@@ -1,0 +1,29 @@
+/** Why something was not done, as the key of its message in Italian. */
+import { SaveError } from '../engine/save';
+import type { SaveErrorCode } from '../engine/save';
+import type { it } from '../i18n/it';
+import { StorageError } from '../storage/saves';
+import type { StorageErrorCode } from '../storage/saves';
+
+export type Refusal = keyof typeof it.errors;
+
+const SAVE: Record<SaveErrorCode, Refusal> = {
+  corrupt: 'saveCorrupt', tooNew: 'saveTooNew', invalid: 'saveInvalid',
+};
+const STORAGE: Record<StorageErrorCode, Refusal> = {
+  tooManyGames: 'tooManyGames', storageFull: 'storageFull', notFound: 'saveNotFound', unavailable: 'storageUnavailable',
+};
+
+/** The game is in use in another tab, which keeps it. */
+export class OpenElsewhereError extends Error {}
+
+/** For what went wrong while saving, or doing something else if `otherwise` says so. */
+export function refusalOf(error: unknown, otherwise: Refusal = 'saveFailed'): Refusal {
+  if (error instanceof SaveError) {
+    // Of use to whoever looks into it, not to the player.
+    if (error.details !== undefined) console.warn(error.message);
+    return SAVE[error.code];
+  }
+  if (error instanceof StorageError) return STORAGE[error.code];
+  return error instanceof OpenElsewhereError ? 'openElsewhere' : otherwise;
+}

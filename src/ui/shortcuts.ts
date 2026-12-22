@@ -1,4 +1,4 @@
-/** Keyboard control of time: Space stops and restarts it, 1 to 4 set its speed. */
+/** The keyboard: Space stops and restarts time, 1 to 4 set its speed, Ctrl+S (or Cmd+S) saves. */
 import type { Speed } from '../worker/protocol';
 import { useStore } from './store';
 
@@ -19,7 +19,13 @@ function isSpace(e: KeyboardEvent): boolean {
 }
 
 function onKeyDown(e: KeyboardEvent): void {
-  const { client, togglePause, setSpeed } = useStore.getState();
+  const { client, togglePause, setSpeed, quickSave } = useStore.getState();
+  if (client !== null && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+    // Never the browser's own, which would save the page.
+    e.preventDefault();
+    if (!e.repeat && !isConfirming()) void quickSave();
+    return;
+  }
   if (client === null || isConfirming() || e.ctrlKey || e.altKey || e.metaKey) return;
   if (isSpace(e)) {
     e.preventDefault();

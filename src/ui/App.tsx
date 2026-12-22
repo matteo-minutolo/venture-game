@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { fill, it } from '../i18n/it';
 import { DecisionNotice } from './components/DecisionNotice';
+import { DoneNotice, SaveTrouble } from './components/SaveStatus';
 import { SideNav } from './components/SideNav';
 import { TopBar } from './components/TopBar';
 import { Character } from './screens/Character';
@@ -9,25 +10,39 @@ import { Decisions } from './screens/Decisions';
 import { Deals } from './screens/Deals';
 import { GameOver } from './screens/GameOver';
 import { Market } from './screens/Market';
-import { NewGame, Title } from './screens/NewGame';
+import { Games, GamesAfterEnd, Title } from './screens/Games';
+import { NewGame } from './screens/NewGame';
 import { NewsScreen } from './screens/NewsScreen';
 import { Overview } from './screens/Overview';
 import { Portfolio } from './screens/Portfolio';
 import { Rankings } from './screens/Rankings';
 import { listenToShortcuts } from './shortcuts';
-import { followHistory, useStore } from './store';
+import { cleanTemporaries } from '../storage/saves';
+import { useLibrary } from './library';
+import { followHistory, saveOnLeaving, useStore } from './store';
 
 /** Says that the game has stopped for good, and offers the way out. */
 function CrashNotice({ error }: { error: string }) {
   const leaveGame = useStore((s) => s.leaveGame);
+  const resume = useStore((s) => s.resume);
+  const loading = useStore((s) => s.loading);
+  const gameId = useStore((s) => s.gameId);
+  const hasSaves = useLibrary((s) => gameId !== null && (s.saves[gameId] ?? []).length > 0);
   return (
     <div className="crash" role="alert">
       <p>
         {it.app.crashed} <span className="crash-detail">{fill(it.app.crashDetail, { error })}</span>
       </p>
-      <button type="button" className="control" onClick={leaveGame}>
-        {it.title.newGame}
-      </button>
+      <div className="crash-buttons">
+        {hasSaves && (
+          <button type="button" className="control" disabled={loading} onClick={() => void resume(gameId!)}>
+            {it.app.loadLast}
+          </button>
+        )}
+        <button type="button" className="control" onClick={() => leaveGame()}>
+          {it.title.newGame}
+        </button>
+      </div>
     </div>
   );
 }
@@ -52,31 +67,47 @@ function CurrentScreen() {
       return <NewsScreen />;
     case 'rankings':
       return <Rankings />;
+    case 'games':
+      return <Games />;
     default:
       return <Market />;
   }
 }
 
-export function App() {
+function View() {
   const inGame = useStore((s) => s.client !== null);
   const screen = useStore((s) => s.screen);
   const crash = useStore((s) => s.crash);
   const isOver = useStore((s) => s.header?.gameOver === true);
 
-  useEffect(listenToShortcuts, []);
-  useEffect(followHistory, []);
-
   if (!inGame) return screen === 'newGame' ? <NewGame /> : <Title />;
-  if (isOver) return <GameOver />;
+  if (isOver) return screen === 'games' ? <GamesAfterEnd /> : <GameOver />;
   return (
     <div className="shell">
       <TopBar />
       <SideNav />
       <main className="content">
         {crash !== null && <CrashNotice error={crash} />}
+        <SaveTrouble />
         <CurrentScreen />
         <DecisionNotice />
       </main>
     </div>
+  );
+}
+
+export function App() {
+  useEffect(listenToShortcuts, []);
+  useEffect(followHistory, []);
+  useEffect(saveOnLeaving, []);
+  useEffect(() => {
+    // Without storage there is nothing to clean.
+    cleanTemporaries().catch(() => {});
+  }, []);
+  return (
+    <>
+      <View />
+      <DoneNotice />
+    </>
   );
 }

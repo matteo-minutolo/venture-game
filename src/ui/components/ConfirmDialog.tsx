@@ -22,27 +22,13 @@ export interface Proposal {
   done: string;
 }
 
-/** Time waits while the player decides, so that prices do not move under the figures. */
-function useStoppedTime(): void {
-  useEffect(() => {
-    const { client, speed, setSpeed } = useStore.getState();
-    if (speed === 0) return;
-    setSpeed(0);
-    return () => {
-      const now = useStore.getState();
-      // A decision that arrived meanwhile keeps time stopped.
-      if (now.client === client && !now.stoppedToDecide) setSpeed(speed);
-    };
-  }, []);
-}
-
 /** Keeps the focus inside, and gives it back at the end. */
 function useFocusInside() {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const before = document.activeElement;
     // Not on a button: a second press of Enter must not be enough to confirm.
-    box.current?.focus();
+    (box.current?.querySelector('input') ?? box.current)?.focus();
     return () => {
       if (before instanceof HTMLElement && before.isConnected) before.focus();
     };
@@ -51,8 +37,8 @@ function useFocusInside() {
 }
 
 function keepTabInside(e: KeyboardEvent<HTMLElement>): void {
-  const buttons = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled)')];
-  const [first, last] = [buttons[0], buttons.at(-1)];
+  const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('input:not(:disabled), button:not(:disabled)')];
+  const [first, last] = [stops[0], stops.at(-1)];
   const at = document.activeElement;
   if (first === undefined || last === undefined) {
     e.preventDefault();
@@ -66,29 +52,43 @@ function keepTabInside(e: KeyboardEvent<HTMLElement>): void {
 const keepAmountsWhole = (text: string) =>
   text.replaceAll(`${it.format.currency} `, `${it.format.currency}\u00a0`);
 
-interface Props {
-  proposal: Proposal;
+interface DialogProps {
+  title: string;
+  text: string;
+  facts?: Proposal['facts'];
+  note?: ReactNode;
+  /** What the button that does it says. */
+  action?: string;
+  /** Says what is missing before it can be done. */
+  disabled?: boolean;
+  /** Between the text and the buttons. */
+  children?: ReactNode;
+  /** Does it; returns why it was not done, or null. */
+  act(): Promise<string | null>;
   onDone(): void;
   onCancel(): void;
 }
 
-export function ConfirmDialog({ proposal, onDone, onCancel }: Props) {
-  const run = useStore((s) => s.run);
+/** Asks before doing something, while time waits, and stays open if it could not be done. */
+export function Dialog({
+  title, text, facts = [], note, action = it.common.confirm, disabled = false, children, act, onDone, onCancel,
+}: DialogProps) {
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
   const id = useId();
   const box = useFocusInside();
-  useStoppedTime();
+  // So that prices do not move under the figures.
+  useEffect(() => useStore.getState().holdTime(), []);
 
   const confirm = async () => {
-    if (sending.current) return;
+    if (sending.current || disabled) return;
     sending.current = true;
     // The button is about to be disabled, and would drop the focus outside the dialog.
     box.current?.focus();
     setBusy(true);
     setRefusal(null);
-    const answer = await run(proposal.command);
+    const answer = await act();
     if (answer === null) {
       onDone();
       return;
@@ -101,6 +101,7 @@ export function ConfirmDialog({ proposal, onDone, onCancel }: Props) {
     e.stopPropagation();
     if (e.key === 'Escape' && !busy) onCancel();
     if (e.key === 'Tab') keepTabInside(e);
+    if (e.key === 'Enter' && e.target instanceof HTMLInputElement) void confirm();
   };
 
   return createPortal(
@@ -121,34 +122,52 @@ export function ConfirmDialog({ proposal, onDone, onCancel }: Props) {
         tabIndex={-1}
         onKeyDown={onKeyDown}
       >
-        <h2 id={`${id}-title`}>{proposal.title}</h2>
-        <p id={`${id}-text`}>{keepAmountsWhole(proposal.text)}</p>
-        {proposal.facts.length > 0 && (
+        <h2 id={`${id}-title`}>{title}</h2>
+        <p id={`${id}-text`}>{keepAmountsWhole(text)}</p>
+        {facts.length > 0 && (
           <dl className="pairs">
-            {proposal.facts.map(({ label, value }) => (
+            {facts.map(({ label, value }) => (
               <Fact key={label} label={label}>
                 {value}
               </Fact>
             ))}
           </dl>
         )}
-        {proposal.note !== undefined && <p className="quiet">{proposal.note}</p>}
+        {children}
+        {note !== undefined && <div className="quiet dialog-note">{note}</div>}
         {refusal !== null && (
           <p className="refusal" role="alert">
-            {proposal.refusals?.[refusal] ?? it.errors[refusal]}
+            {refusal}
           </p>
         )}
         <div className="dialog-buttons">
           <button type="button" className="control" disabled={busy} onClick={onCancel}>
             {it.common.cancel}
           </button>
-          <button type="button" className="primary" disabled={busy} onClick={() => void confirm()}>
-            {busy ? it.common.confirming : it.common.confirm}
+          <button type="button" className="primary" disabled={busy || disabled} onClick={() => void confirm()}>
+            {busy ? it.common.confirming : action}
           </button>
         </div>
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** Asks before giving a command to the simulation. */
+export function ConfirmDialog({ proposal, onDone, onCancel }: {
+  proposal: Proposal;
+  onDone(): void;
+  onCancel(): void;
+}) {
+  const run = useStore((s) => s.run);
+  const { title, text, facts, note, command, refusals } = proposal;
+  const act = async () => {
+    const refusal = await run(command);
+    return refusal && (refusals?.[refusal] ?? it.errors[refusal]);
+  };
+  return (
+    <Dialog title={title} text={text} facts={facts} note={note} act={act} onDone={onDone} onCancel={onCancel} />
   );
 }
 

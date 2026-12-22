@@ -111,6 +111,149 @@ button:disabled {
 
 /* Before a game */
 
+.resume {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 16px 18px;
+  background: var(--panel);
+  border-left: 3px solid var(--brass);
+}
+
+.resume h2 {
+  overflow-wrap: anywhere;
+  font-size: 22px;
+}
+
+.games-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 20px 0 6px;
+}
+
+.games-scroll {
+  max-height: calc(100vh - 400px);
+  min-height: 150px;
+  overflow-y: auto;
+}
+
+.opening .games-scroll {
+  margin-right: -14px;
+  padding-right: 14px;
+}
+
+/* The games kept in the browser */
+
+.game {
+  border-top: 1px solid var(--line);
+}
+
+.game-row,
+.slots li {
+  display: grid;
+  align-items: center;
+  column-gap: 14px;
+}
+
+.game-row {
+  grid-template-columns: minmax(0, 1fr) 92px 112px 150px 192px;
+  min-height: 46px;
+}
+
+.slots li {
+  grid-template-columns: 82px 88px minmax(0, 1fr) 144px 54px auto;
+  min-height: 38px;
+}
+
+.slots li + li {
+  border-top: 1px solid var(--line);
+}
+
+.game-title,
+.slot-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slot-empty {
+  grid-column: 2 / 6;
+}
+
+.slot-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.control.small {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 13px;
+}
+
+.game-body {
+  margin-bottom: 14px;
+  padding: 4px 14px 12px;
+  background: var(--panel);
+}
+
+.game-body .plain {
+  margin-top: 8px;
+}
+
+.game-actions {
+  margin: 18px 0 10px;
+}
+
+.page > .game-actions {
+  margin-top: 0;
+}
+
+.game-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.game-actions .help.error,
+.games-scroll > .help.error {
+  margin: 10px 0;
+}
+
+.save-button {
+  flex: none;
+  margin-left: auto;
+}
+
+.save-button:disabled {
+  color: var(--ink-soft);
+}
+
+.save-status {
+  min-height: 18px;
+  padding: 0 20px;
+  margin: -12px 0 12px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.save-status.loss {
+  color: var(--bad);
+}
+
+.dialog .field {
+  display: block;
+  margin-top: 16px;
+}
+
+.dialog-note > p + p {
+  margin-top: 8px;
+}
+
 .opening {
   position: relative;
   display: flex;
@@ -477,7 +620,7 @@ input[aria-invalid='true'] {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 var(--gutter) 0 auto;
+  margin: 0 var(--gutter);
   color: var(--ink-soft);
   cursor: help;
 }
@@ -493,7 +636,7 @@ input[aria-invalid='true'] {
   display: flex;
   align-items: center;
   gap: 18px;
-  margin: 0 var(--gutter) 0 auto;
+  margin: 0 var(--gutter);
 }
 
 .purse dl {
@@ -613,6 +756,16 @@ kbd {
   gap: 24px;
   padding: 10px var(--gutter);
   background: #4d2620;
+}
+
+.crash-buttons {
+  display: flex;
+  flex: none;
+  gap: 10px;
+}
+
+.crash + .crash {
+  border-top: 1px solid #7a4337;
 }
 
 .crash-detail {
@@ -1823,6 +1976,17 @@ a.bell {
   z-index: 5;
   bottom: 18px;
   left: var(--gutter);
+}
+
+.done-place {
+  position: fixed;
+  z-index: 12;
+  right: var(--gutter);
+  bottom: 18px;
+}
+
+.done-place .notice {
+  border-left-color: var(--good);
 }
 
 .notice {

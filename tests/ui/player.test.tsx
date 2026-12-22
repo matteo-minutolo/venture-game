@@ -44,7 +44,10 @@ async function play(at?: Screen) {
 describe('a new game', () => {
   const openForm = async () => {
     render(<App />);
+    // Once the browser has been asked for the stored games.
+    await screen.findByRole('button', { name: 'Nuova partita' });
     await press('Nuova partita');
+    await screen.findByRole('button', { name: 'Inizia' });
   };
 
   test('each start says what it gives and what it costs, from the parameters of the game', async () => {
@@ -79,6 +82,7 @@ describe('a new game', () => {
     const nav = within(screen.getByRole('navigation')).getAllByRole('link').map((a) => a.textContent);
     expect(nav).toEqual([
       'Panoramica', 'Portafoglio', 'Mercato', 'Operazioni', 'Decisioni', 'Notizie', 'Classifiche', 'Personaggio',
+      'Partite',
     ]);
   });
 

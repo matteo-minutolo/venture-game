@@ -136,7 +136,11 @@ const fateText: Record<Tombstone['fate'], string> = {
 };
 
 /** Why the game says no, one for each refusal of the engine and a few of the interface's own. */
-const errors: Record<ErrorCode | 'invalidShares' | 'failed', string> = {
+const errors: Record<
+  ErrorCode | 'invalidShares' | 'failed' | 'saveCorrupt' | 'saveTooNew' | 'saveInvalid' | 'saveNotFound' | 'saveFailed' | 'loadFailed'
+  | 'storageFull' | 'storageUnavailable' | 'tooManyGames' | 'openElsewhere',
+  string
+> = {
   gameOver: 'La partita è finita: non puoi più fare operazioni.',
   invalidAmount: 'Scrivi un importo maggiore di zero, per esempio 25.000 oppure 1.250,50.',
   invalidShares: 'Scrivi un numero intero di azioni, per esempio 1.000.',
@@ -150,6 +154,19 @@ const errors: Record<ErrorCode | 'invalidShares' | 'failed', string> = {
   notAllowed: 'Questa operazione non è possibile.',
   alreadyOpen: 'Hai già un’offerta in corso con questo socio. Ritirala prima di farne un’altra.',
   failed: 'Qualcosa è andato storto e l’operazione non è stata fatta. Riprova.',
+  saveCorrupt: 'Questo non è un salvataggio del gioco, oppure è danneggiato: non si può aprire.',
+  saveTooNew:
+    'Questo salvataggio viene da una versione più nuova del gioco. Ricarica la pagina per aggiornare il gioco, poi riprova.',
+  saveInvalid: 'Questo salvataggio contiene dati sbagliati e non si può giocare.',
+  saveNotFound: 'Questa partita o questo salvataggio non c’è più: forse è stato eliminato in un’altra scheda.',
+  saveFailed: 'Qualcosa è andato storto e la partita non è stata salvata. I salvataggi precedenti sono intatti.',
+  loadFailed: 'Qualcosa è andato storto e la partita non si è aperta. Riprova, oppure ricarica la pagina.',
+  storageFull:
+    'Non c’è più spazio nel browser e la partita non è stata salvata. I salvataggi precedenti sono intatti. Elimina qualche vecchio salvataggio, oppure esporta la partita in un file.',
+  storageUnavailable:
+    'In questo browser i salvataggi non sono disponibili: succede, per esempio, nella navigazione privata. Puoi giocare, ma prima di chiudere la pagina esporta la partita in un file.',
+  tooManyGames: 'Hai già 10 partite, il massimo. Elimina una partita per fare posto a un’altra.',
+  openElsewhere: 'Questa partita è già aperta in un’altra scheda. Continua da lì, oppure chiudi quella scheda e riprova.',
 };
 
 /** What each decision is about, and what follows for the player if it passes. */
@@ -243,6 +260,7 @@ export const it = {
     crashed:
       'Il gioco si è fermato per un errore interno e questa partita non può andare avanti. Puoi ancora guardarti intorno.',
     crashDetail: 'Errore: {error}',
+    loadLast: 'Carica l’ultimo salvataggio',
   },
   format: {
     currency: '€',
@@ -251,6 +269,16 @@ export const it = {
     shareMany: '{n} azioni',
     units: { thousand: 'mila', million: 'mln', billion: 'mld' },
     months: ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'],
+    bytes: ['byte', 'kB', 'MB', 'GB'],
+    today: 'oggi alle {time}',
+    yesterday: 'ieri alle {time}',
+    underMinute: 'meno di un minuto',
+    minutes: '{n} minuti',
+    minutesOne: '1 minuto',
+    hours: '{n} ore',
+    hoursOne: '1 ora',
+    days: '{n} giorni',
+    daysOne: '1 giorno',
   },
   title: {
     lead: 'Duemila aziende italiane nascono, raccolgono capitali, si comprano e falliscono. Anche senza di te.',
@@ -286,8 +314,7 @@ export const it = {
     start: 'Inizia',
     creating: 'Creo il mondo…',
     failed: 'Non è stato possibile creare il mondo. Riprova, oppure ricarica la pagina.',
-    noSaves:
-      'In questa versione non si può ancora salvare: se ricarichi la pagina si ricomincia da capo.',
+    autosave: 'Il gioco si salva da solo a ogni trimestre e quando metti in pausa.',
   },
   topBar: {
     speed: 'Velocità del tempo',
@@ -316,9 +343,11 @@ export const it = {
     market: 'Mercato',
     news: 'Notizie',
     rankings: 'Classifiche',
+    games: 'Partite',
     keys: 'Tastiera',
     keySpace: 'pausa',
     keySpeed: 'velocità',
+    keySave: 'salva',
   },
   common: {
     estimate: 'stima',
@@ -723,8 +752,108 @@ export const it = {
     text: 'Hai finito i soldi, e non ti resta nulla che qualcuno voglia comprare.',
     why: 'La cassa era negativa da mesi. Il gioco ha venduto quello che poteva delle tue partecipazioni, ma non è bastato a coprire i debiti.',
     newGame: 'Nuova partita',
+    load: 'Carica un salvataggio',
   },
   errors,
+  games: {
+    title: 'Partite',
+    yours: 'Le tue partite',
+    count: '{n} di {max}',
+    none: 'Non ci sono ancora partite salvate.',
+    resume: 'Continua',
+    newGame: 'Nuova partita',
+    import: 'Importa da file',
+    importing: 'Leggo il file…',
+    exportRunning: 'Esporta la partita in corso',
+    back: 'Indietro',
+    space: 'Spazio usato: {used} di {all}',
+    running: 'In corso',
+    netWorth: 'Patrimonio',
+    neverSaved: 'Nessun salvataggio',
+    savedAt: 'Salvata {when}',
+    saves: 'Salvataggi ({n})',
+    open: 'Apri',
+    loading: 'Apro…',
+    auto: 'Automatico',
+    slot: 'Posto {n}',
+    empty: 'Vuoto',
+    slotSavedAt: 'Salvato {when}',
+    load: 'Carica',
+    save: 'Salva qui',
+    export: 'Esporta',
+    delete: 'Elimina',
+    deleteGame: 'Elimina la partita',
+    /** For who cannot see which row a button is in. */
+    of: '{action}: {what}',
+    tryAnother: 'Prova con un altro salvataggio di «{name}»: li trovi qui sotto.',
+    imported: 'Ho aggiunto «{name}» alle tue partite.',
+    exported: 'Ho preparato il file: lo trovi fra i download del browser.',
+    chooseSlot: 'I cinque posti sono tutti occupati: scegli quale sostituire.',
+    saveDialog: {
+      title: 'Salva nel posto {n}',
+      text: 'Qui metti la partita com’è oggi, {date}.',
+      replaceTitle: 'Sostituire il posto {n}?',
+      replaceText: 'Il salvataggio del {old} (salvato {when}) viene cancellato. Al suo posto metti la partita com’è oggi, {date}.',
+      replaceNamed:
+        'Il salvataggio «{label}» del {old} (salvato {when}) viene cancellato. Al suo posto metti la partita com’è oggi, {date}.',
+      label: 'Nota (facoltativa)',
+      confirm: 'Salva',
+      replace: 'Sostituisci',
+    },
+    deleteDialog: {
+      title: 'Eliminare il salvataggio?',
+      text: '{slot} di «{name}», del {date}. Non si può tornare indietro.',
+      confirm: 'Elimina',
+    },
+    deleteGameDialog: {
+      title: 'Eliminare «{name}»?',
+      withNone: 'La partita non ha salvataggi.',
+      withOne: 'Con la partita sparisce anche il suo unico salvataggio. Non si può tornare indietro.',
+      withMany: 'Con la partita spariscono anche i suoi {n} salvataggi. Non si può tornare indietro.',
+      running: 'È la partita che stai giocando: tornerai alla schermata iniziale.',
+      confirm: 'Elimina tutto',
+    },
+    loadDialog: {
+      title: 'Caricare «{name}»?',
+      text: 'Riparti dal {date} ({slot}).',
+      confirm: 'Carica',
+      overwritten:
+        'Se vai avanti da qui, il salvataggio automatico del {date} verrà presto sostituito. Se vuoi tenerlo, prima esportalo.',
+    },
+    newDialog: {
+      title: 'Cominciare una nuova partita?',
+      text: 'Lasci «{name}». La ritrovi fra le tue partite.',
+      textUnsaved: 'Lasci «{name}».',
+      confirm: 'Nuova partita',
+    },
+    leaving: {
+      saving: 'Sto salvando la partita in corso…',
+      saved: 'La partita in corso è salvata.',
+      unsaved:
+        'Attenzione: la partita in corso ha progressi non salvati, e li perdi. L’ultimo salvataggio automatico è di {time} fa.',
+      never: 'Attenzione: la partita in corso non è mai stata salvata, e la perdi.',
+    },
+    importDialog: {
+      title: 'Importa una partita',
+      text: 'Il file contiene una partita arrivata al {date}. La aggiungo alle tue partite.',
+      playText: 'Il file contiene una partita arrivata al {date}. I salvataggi non sono disponibili, quindi la apro subito.',
+      name: 'Nome della partita',
+      confirm: 'Importa',
+      play: 'Apri',
+    },
+  },
+  save: {
+    button: 'Salva',
+    shortcut: 'Salva la partita (Ctrl+S)',
+    saving: 'Salvataggio…',
+    saved: 'Salvato',
+    failed: 'Non salvato',
+    done: 'Partita salvata nel posto {n}',
+    toGames: 'Vai a Partite',
+    export: 'Esporta la partita',
+    alsoElsewhere:
+      'Questa partita è stata aperta anche in un’altra scheda, e qui non viene più salvata. Per non perdere nulla esportala in un file, poi chiudi una delle due schede.',
+  },
   news: {
     title: 'Notizie',
     count: '{n} notizie',

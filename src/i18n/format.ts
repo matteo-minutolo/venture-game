@@ -165,6 +165,42 @@ export function fmtDate(iso: string): string {
   return `${Number(d)} ${months[Number(m) - 1]} ${y}`;
 }
 
+/** The size of a file: 6,5 MB. */
+export function fmtBytes(bytes: number): string {
+  const { bytes: names } = it.format;
+  let size = bytes;
+  let unit = 0;
+  // 999,6 kB would round to 1.000 kB.
+  while (unit < names.length - 1 && size >= 999.5) {
+    size /= 1000;
+    unit++;
+  }
+  const decimals = unit >= 2 && size < 9.95 && size.toFixed(1).endsWith('0') === false ? 1 : 0;
+  return `${digits(size, decimals)} ${names[unit]}`;
+}
+
+/** When something happened on the player's own clock: today, yesterday, or the date. Takes milliseconds. */
+export function fmtAgo(then: number, now: number): string {
+  const [date, today] = [new Date(then), new Date(now)];
+  const isOn = (daysAgo: number) =>
+    date.toDateString() === new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysAgo).toDateString();
+  const time = `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
+  if (isOn(0)) return it.format.today.replace('{time}', time);
+  if (isOn(1)) return it.format.yesterday.replace('{time}', time);
+  return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+/** How long, in one unit: 5 minuti. Takes milliseconds. */
+export function fmtDuration(ms: number): string {
+  const f = it.format;
+  const minutes = Math.floor(ms / 60_000);
+  const count = (n: number, one: string, many: string) => (n === 1 ? one : many.replace('{n}', fmtNumber(n)));
+  if (minutes < 1) return f.underMinute;
+  if (minutes < 60) return count(minutes, f.minutesOne, f.minutes);
+  if (minutes < 24 * 60) return count(Math.floor(minutes / 60), f.hoursOne, f.hours);
+  return count(Math.floor(minutes / (24 * 60)), f.daysOne, f.days);
+}
+
 const AMOUNT = /^(\d+|\d{1,3}(?:\.\d{3})+)(?:,(\d{1,2}))?\s*([a-z]+)?$/;
 const PARSED_UNITS = new Map([THOUSAND, MILLION, BILLION].map((u) => [u.name, u.size]));
 

@@ -3,13 +3,14 @@ import { it } from '../../i18n/it';
 import { useStore } from '../store';
 import type { Screen } from '../store';
 import { Link } from './Link';
+import { SaveStatus } from './SaveStatus';
 
 /** Screens to come later are left out, not shown as disabled. */
 const PLAYER_ENTRIES = [
-  'overview', 'portfolio', 'market', 'deals', 'decisions', 'news', 'rankings', 'character',
+  'overview', 'portfolio', 'market', 'deals', 'decisions', 'news', 'rankings', 'character', 'games',
 ] as const satisfies readonly Screen[];
 /** Who only watches has no affairs of their own. */
-const OBSERVER_ENTRIES = ['market', 'news', 'rankings'] as const satisfies readonly Screen[];
+const OBSERVER_ENTRIES = ['market', 'news', 'rankings', 'games'] as const satisfies readonly Screen[];
 
 export function SideNav() {
   const screen = useStore((s) => s.screen);
@@ -21,6 +22,7 @@ export function SideNav() {
       <p className="game-name" title={gameName}>
         {gameName}
       </p>
+      <SaveStatus />
       <ul>
         {(hasPlayer ? PLAYER_ENTRIES : OBSERVER_ENTRIES).map((entry) => (
           <li key={entry}>
@@ -49,6 +51,10 @@ export function SideNav() {
           <kbd>1</kbd>–<kbd>4</kbd>
         </dt>
         <dd>{it.nav.keySpeed}</dd>
+        <dt>
+          <kbd>Ctrl</kbd>+<kbd>S</kbd>
+        </dt>
+        <dd>{it.nav.keySave}</dd>
       </dl>
     </nav>
   );

@@ -140,8 +140,8 @@ export type ProposableKind = Extract<
 
 /**
  * Why a motion cannot be proposed now: the company is gone, the stake is too
- * small, one of that kind awaits its outcome, one was rejected or the CEO
- * changed too recently, there is nothing to pay out, or the company is being
+ * small, one of that kind awaits its outcome, one was rejected, the CEO changed
+ * or a dividend was approved too recently, there is nothing to pay out, or the company is being
  * sold, listed or financed at a price that counts on the cash it has.
  */
 export type ProposalBlock =

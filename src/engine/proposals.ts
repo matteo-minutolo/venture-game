@@ -11,6 +11,11 @@ export const PROPOSABLE_KINDS: ProposableKind[] = ['replaceCeo', 'dividend', 'se
 const REJECTED_COOLDOWN_DAYS = 90;
 /** Days a new CEO is left alone. */
 const NEW_CEO_DAYS = 365;
+/**
+ * Days between a dividend and the next a shareholder may propose, counted from the
+ * opening: governance.ts remembers a motion for at least that long.
+ */
+const DIVIDEND_COOLDOWN_DAYS = 365;
 /** Part of last year's profit a shareholder may ask to be paid out. */
 const PROPOSED_PAYOUT = 0.5;
 
@@ -20,6 +25,15 @@ function rejectedLately(w: World, companyId: Id, kind: ProposableKind): boolean 
     if (m.companyId !== companyId || m.kind !== kind || m.status !== 'rejected') return false;
     // Votes from before there was a player have no result: the deadline is the latest it can be.
     return w.day - (m.result?.day ?? m.deadlineDay) < REJECTED_COOLDOWN_DAYS;
+  });
+}
+
+/** Whether the shareholders approved a dividend in the last year, whoever proposed it. */
+function hadDividendLately(w: World, companyId: Id): boolean {
+  return w.motionIds.some((id) => {
+    const m = w.motions[id]!;
+    return m.companyId === companyId && m.kind === 'dividend' && m.status === 'passed'
+      && w.day - m.openedDay < DIVIDEND_COOLDOWN_DAYS;
   });
 }
 
@@ -51,6 +65,7 @@ export function proposalBlock(
   if (rejectedLately(w, companyId, kind)) return 'cooldown';
   if (kind === 'replaceCeo' && hasNewCeo(w, company)) return 'cooldown';
   if (kind === 'dividend') {
+    if (hadDividendLately(w, companyId)) return 'cooldown';
     if (proposedDividend(w, company) === 0) return 'noProfit';
     if (isDecidingExit(w, companyId) || isRaising(w, companyId)) return 'dealPending';
   }

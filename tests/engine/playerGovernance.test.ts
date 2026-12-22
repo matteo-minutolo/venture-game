@@ -7,7 +7,7 @@ import { openMotion } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
 import { estimate, stars } from '../../src/engine/knowledge';
 import { balance, transfer } from '../../src/engine/ledger';
-import { endCompany, payDividend } from '../../src/engine/lifecycle';
+import { endCompany, maybeProposeDividend, payDividend } from '../../src/engine/lifecycle';
 import { settleDeath } from '../../src/engine/people';
 import { addPlayer, applyCommand } from '../../src/engine/player';
 import { commit, openRound } from '../../src/engine/rounds';
@@ -16,6 +16,7 @@ import { ESCROW, PUBLIC, WORLD } from '../../src/engine/types';
 import type {
   Command, Company, Id, Motion, NewsKind, ProposableKind, World,
 } from '../../src/engine/types';
+import { trueValuePerShare } from '../../src/engine/valuation';
 import { companyView, decisionsView, headerView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 import { createSimHandler } from '../../src/worker/handler';
@@ -234,6 +235,88 @@ describe('a dividend proposed by the player', () => {
     expect(poor.propose('dividend')).toEqual(OK);
   });
 
+  it('is refused for 365 days after one that passed was opened, whoever proposed it', () => {
+    const { w, c, propose, option, vote, latest } = setup(600_000);
+    const { day } = w;
+    propose('dividend');
+    vote(latest(), 'yes');
+    advanceDay(w);
+    expect(newsOf(w, 'dividend')).toHaveLength(1);
+    expect(propose('dividend')).toEqual(refused('notAllowed'));
+    expect(option('dividend')).toEqual({ available: false, reason: 'cooldown' });
+    w.day = day + 363;
+    advanceDay(w); // which forgets old motions, but not this one yet
+    expect(option('dividend').reason).toBe('cooldown');
+    w.day = day + 365;
+    expect(option('dividend').reason).not.toBe('cooldown');
+
+    const own = setup(600_000);
+    const yearly = openMotion(own.w, own.c.id, 'dividend', null, { total: 1_000_000 });
+    own.vote(yearly, 'yes');
+    advanceDay(own.w);
+    expect(own.option('dividend').reason).toBe('cooldown');
+    // The company's own proposals do not wait.
+    expect(maybeProposeDividend(w, c)).not.toBeNull();
+  });
+
+  it('cannot drain the company in the hands of a 10% holder who never votes', () => {
+    const { w, c, propose } = setup(100_000);
+    const cash = balance(w, c.id);
+    for (let i = 0; i < 20; i++) {
+      propose('dividend');
+      advanceDay(w);
+    }
+    expect(newsOf(w, 'dividend')).toHaveLength(1);
+    expect(balance(w, c.id)).toBe(cash - 300_000_00);
+  });
+
+  it('takes its amount off the price of a listed company, down to a cent at least', () => {
+    const { w, c, player } = setup(200_000, { listed: true, price: 1 });
+    w.pack.params.model.mna.priceDailyVol = 0;
+    c.price = trueValuePerShare(w, c);
+    const { price } = c;
+    const pay = (proposerId: Id | null) => {
+      const m = openMotion(w, c.id, 'dividend', proposerId, { total: 100_000_00 });
+      m.votes[player] = 'yes';
+      advanceDay(w);
+      expect(m.status).toBe('passed');
+    };
+    pay(player);
+    expect(c.price).toBe(price - 10);
+    // Not yet for those of the company itself.
+    c.price = trueValuePerShare(w, c);
+    const again = c.price;
+    pay(null);
+    expect(c.price).toBe(again);
+    c.price = 5;
+    pay(player);
+    expect(c.price).toBe(1);
+  });
+
+  it('is no gain for who buys listed shares, takes it and sells at once', () => {
+    const cashAfter = (withDividend: boolean) => {
+      const { w, player, c, propose } = setup(0, { listed: true, price: 1 });
+      w.pack.params.model.mna.priceDailyVol = 0;
+      w.pack.params.listedDailyVolumeCap = 1;
+      transferShares(w, c.id, c.ceoId, PUBLIC, 300_000);
+      transfer(w, WORLD, player, 100_000_000_00, 'seed');
+      c.price = trueValuePerShare(w, c);
+      const trade = (side: 'buy' | 'sell') =>
+        applyCommand(w, { c: 'tradeListed', companyId: c.id, side, shares: 120_000 });
+      expect(trade('buy')).toEqual(OK);
+      if (withDividend) expect(propose('dividend')).toEqual(OK);
+      advanceDay(w);
+      expect(newsOf(w, 'playerDividend')).toHaveLength(withDividend ? 1 : 0);
+      expect(trade('sell')).toEqual(OK);
+      return { cash: balance(w, player), tax: w.player!.taxPaidTotal };
+    };
+    const [taken, left] = [cashAfter(true), cashAfter(false)];
+    // 30 cents a share: what the price loses is what was paid, less the tax.
+    const tax = Math.round(0.26 * 30 * 120_000);
+    expect(taken.tax - left.tax).toBe(tax);
+    expect(taken.cash).toBe(left.cash - tax);
+  });
+
   it('waits while a price that counts on the cash is on the table', () => {
     const sale = setup(600_000);
     const fund = mkFund(sale.w).id;
@@ -355,7 +438,7 @@ describe('what waits for the player', () => {
 });
 
 describe('the automatic pause', () => {
-  /** A game in which, on 1 April, an offer reaches the player's company. */
+  /** A game in which, on 1 February, an offer reaches the player's company. */
   function game(on: boolean) {
     const { w, c } = setup(200_000);
     const buyer = mkFund(w, { kind: 'pe' }).id;
@@ -371,15 +454,13 @@ describe('the automatic pause', () => {
     const pauses = () => sent.filter((m) => m.t === 'tick' && m.autoPaused);
     return { w, c, handler, sent, pauses };
   }
-  const still = () => 0;
 
   it.each(['max', 30] as const)('stops time at speed %s on the day a decision arrives', (speed) => {
     const { w, handler, sent, pauses } = game(true);
     handler.handle({ t: 'speed', speed });
     let t = 0;
     for (let i = 0; i < 400 && handler.running; i++) {
-      // At max speed the frozen clock leaves only a decision to end the slice.
-      handler.runSlice(12, speed === 'max' ? still : () => (t += 5));
+      handler.runSlice(12, () => (t += 5));
     }
     expect(handler.speed).toBe(0);
     expect(isoFromDay(w.day)).toBe('2027-02-01');

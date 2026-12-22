@@ -189,15 +189,15 @@ export function maybeProposeDividend(w: World, c: Company): Motion | null {
 
 /**
  * Pays the same whole number of cents on every share; the remainder, and any
- * part of `total` the company no longer has, stays in it.
+ * part of `total` the company no longer has, stays in it. Returns the amount per share.
  */
-export function payDividend(w: World, companyId: Id, total: Cents): void {
+export function payDividend(w: World, companyId: Id, total: Cents): Cents {
   const company = companyOf(w, companyId);
   if (!Number.isSafeInteger(total) || total < 0) {
     throw new RangeError(`invalid dividend ${total}`);
   }
   const perShare = dividendPerShare(w, company, total);
-  if (perShare === 0) return;
+  if (perShare === 0) return 0;
   for (const { holderId, shares } of holdersOf(w, companyId)) {
     transfer(w, companyId, holderId, shares * perShare, 'dividend');
     if (holderId === w.playerId) onPlayerProceeds(w, companyId, 'dividend', shares * perShare, 0);
@@ -208,6 +208,7 @@ export function payDividend(w: World, companyId: Id, total: Cents): void {
     personId: null,
     data: { total: perShare * company.sharesOutstanding, perShare },
   });
+  return perShare;
 }
 
 /** Leaves the company's balance at exactly zero: to the holders, or written off. */

@@ -45,9 +45,14 @@ function applyMotion(w: World, m: Motion): boolean {
     case 'ipo':
       if (!company.listed) executeIpo(w, company.id);
       break;
-    case 'dividend':
-      payDividend(w, company.id, dividendDue(w, company, m));
+    case 'dividend': {
+      const perShare = payDividend(w, company.id, dividendDue(w, company, m));
+      // A shareholder could otherwise take the cash and sell before the price has noticed.
+      if (m.proposerId !== null && company.price !== null) {
+        company.price = Math.max(1, company.price - perShare);
+      }
       break;
+    }
     case 'replaceCeo': {
       const ceo = appointNewCeo(w, company);
       const data = { name: `${ceo.firstName} ${ceo.lastName}` };

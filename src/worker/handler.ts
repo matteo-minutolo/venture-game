@@ -40,6 +40,8 @@ const observerOf = (w: World): Id => w.playerId ?? WORLD;
 export function createSimHandler(post: (m: FromWorker) => void) {
   let world: World | null = null;
   let speed: Speed = 0;
+  /** A slice has thrown: the world may be half way through a day and must not go on. */
+  let broken = false;
   /** When the days were last counted; null right after a change of speed. */
   let countedAt: number | null = null;
   /** Days owed but not yet run, at a numeric speed. */
@@ -60,13 +62,14 @@ export function createSimHandler(post: (m: FromWorker) => void) {
   }
 
   function setSpeed(next: Speed): void {
-    speed = next;
+    speed = broken ? 0 : next;
     countedAt = null;
     owed = 0;
   }
 
   function open(next: World): void {
     world = next;
+    broken = false;
     setSpeed(0);
     post({ t: 'ready' });
     tickNow();
@@ -116,9 +119,22 @@ export function createSimHandler(post: (m: FromWorker) => void) {
     }
   }
 
-  /** Runs the days due, stopping after `budgetMs` so that messages get answered. */
+  /**
+   * Runs the days due, stopping after `budgetMs` so that messages get answered.
+   * If it throws, time stops for good, until another world is opened.
+   */
   function runSlice(budgetMs: number, now: () => number): void {
-    if (world === null) return;
+    if (world === null || broken) return;
+    try {
+      runDays(world, budgetMs, now);
+    } catch (error) {
+      broken = true;
+      setSpeed(0);
+      throw error;
+    }
+  }
+
+  function runDays(world: World, budgetMs: number, now: () => number): void {
     const start = now();
     if (speed === 'max') {
       do advanceDay(world);

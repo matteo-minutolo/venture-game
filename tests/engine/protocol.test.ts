@@ -65,6 +65,32 @@ describe('sim handler', () => {
     expect(handler.world!.day).toBeLessThanOrEqual(day + 50);
   });
 
+  it('never advances again once a slice has thrown, but still answers', () => {
+    const { handler, sent } = started();
+    const healthy = handler.world!.macro;
+    handler.handle({ t: 'speed', speed: 'max' });
+    Object.assign(handler.world!, { macro: null });
+    expect(() => handler.runSlice(2000, clock(1))).toThrow();
+    // Even if the world could go on, it may have been left half way through a day.
+    handler.world!.macro = healthy;
+    const { day } = handler.world!;
+
+    handler.handle({ t: 'query', rid: 1, q: 'header', args: [] });
+    expect(sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: true });
+    for (const speed of ['max', 30] as const) {
+      handler.handle({ t: 'speed', speed });
+      expect(handler.running).toBe(false);
+      handler.runSlice(50, clock(1));
+      handler.runSlice(50, clock(1000));
+    }
+    expect(handler.world!.day).toBe(day);
+
+    // A new game is a new world.
+    handler.handle({ t: 'new', options: OPTIONS, player: null });
+    handler.handle({ t: 'speed', speed: 'max' });
+    expect(handler.running).toBe(true);
+  });
+
   it('advances about 7 days per second at speed 7, and none when paused', () => {
     const { handler } = started();
     const day = handler.world!.day;

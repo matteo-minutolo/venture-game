@@ -1,0 +1,41 @@
+/** Keyboard control of time: Space stops and restarts it, 1 to 4 set its speed. */
+import type { Speed } from '../worker/protocol';
+import { useStore } from './store';
+
+export const RUNNING_SPEEDS = [1, 7, 30, 'max'] as const satisfies readonly Speed[];
+
+/** True where keys already mean something: writing, or choosing in a list. */
+function takesKeys(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('input, textarea, select') !== null;
+}
+
+function isSpace(e: KeyboardEvent): boolean {
+  return e.key === ' ' && !takesKeys(e.target);
+}
+
+function onKeyDown(e: KeyboardEvent): void {
+  const { client, togglePause, setSpeed } = useStore.getState();
+  if (client === null || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (isSpace(e)) {
+    e.preventDefault();
+    if (!e.repeat) togglePause();
+    return;
+  }
+  const speed = RUNNING_SPEEDS[Number(e.key) - 1];
+  if (speed !== undefined && !takesKeys(e.target)) setSpeed(speed);
+}
+
+/** Space must not also press the button in focus, which happens when the key is released. */
+function onKeyUp(e: KeyboardEvent): void {
+  if (useStore.getState().client !== null && isSpace(e)) e.preventDefault();
+}
+
+/** Returns the function that stops listening. */
+export function listenToShortcuts(): () => void {
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  return () => {
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
+  };
+}

@@ -1,0 +1,75 @@
+import type { NewsKind, Stage } from '../../engine/types';
+import { it } from '../../i18n/it';
+
+const STAGES: Stage[] = ['idea', 'seed', 'early', 'growth', 'mature', 'decline'];
+
+/** The five steps a company climbs; one in decline has climbed them all. */
+const STEPS = STAGES.length - 1;
+
+export function StageTag({ stage }: { stage: Stage }) {
+  const reached = Math.min(STEPS, STAGES.indexOf(stage) + 1);
+  return (
+    <span className={`stage stage-${stage}`}>
+      <span className="pips" aria-hidden="true">
+        {Array.from({ length: STEPS }, (_, i) => (
+          <i key={i} className={i < reached ? 'on' : undefined} />
+        ))}
+      </span>
+      {it.stage[stage]}
+    </span>
+  );
+}
+
+export function SectorTag({ sectorId }: { sectorId: string }) {
+  return (
+    <span className={`sector sector-${sectorId}`}>
+      <i aria-hidden="true" />
+      {it.sector[sectorId] ?? sectorId}
+    </span>
+  );
+}
+
+export function ListedTag() {
+  return <span className="tag tag-listed">{it.market.listed}</span>;
+}
+
+export function OpenRoundTag() {
+  return <span className="tag tag-round">{it.market.openRound}</span>;
+}
+
+/** Good, bad or neutral for the company. */
+const TONES: Partial<Record<NewsKind, 'birth' | 'good' | 'deal' | 'bad' | 'weak'>> = {
+  founded: 'birth',
+  roundOpened: 'good',
+  roundClosed: 'good',
+  roundFailed: 'weak',
+  acquired: 'deal',
+  ipo: 'deal',
+  dividend: 'good',
+  bankrupt: 'bad',
+  liquidated: 'bad',
+};
+
+/** Shapes on a 12 by 12 grid. */
+const ICONS: Partial<Record<NewsKind, string>> = {
+  founded: 'M6 11V5M6 6C6 3 4 2 1.5 2 1.5 5 3.5 6 6 6zM6 7.5c0-2 1.5-3.5 4.5-3.5 0 2.5-2 3.5-4.5 3.5z',
+  roundOpened: 'M6 1.5v9M1.5 6h9',
+  roundClosed: 'M6 10.5V2M2.5 5.5L6 2l3.5 3.5',
+  roundFailed: 'M6 1.5V10M2.5 6.5L6 10l3.5-3.5',
+  acquired: 'M1.5 3H6v6h4.5M8 6.5L10.5 9 8 11.5',
+  ipo: 'M1.5 10.5V7M4.5 10.5V5M7.5 10.5V3M10.5 10.5V1',
+  dividend: 'M6 1.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9zM6 4v4',
+  bankrupt: 'M2 2l8 8M10 2l-8 8',
+  liquidated: 'M2 6h8',
+};
+
+export function NewsTag({ kind }: { kind: NewsKind }) {
+  return (
+    <span className={`news-tag tone-${TONES[kind] ?? 'neutral'}`}>
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+        <path d={ICONS[kind] ?? 'M6 4v4M4 6h4'} />
+      </svg>
+      {it.news.tag[kind]}
+    </span>
+  );
+}

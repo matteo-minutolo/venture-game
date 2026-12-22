@@ -1,0 +1,67 @@
+import { Fragment } from 'react';
+import type { ReactNode } from 'react';
+import type { MotionKind, Round } from '../../engine/types';
+import type { NewsView } from '../../engine/viewTypes';
+import { fmtMoney } from '../../i18n/format';
+import { it } from '../../i18n/it';
+import { Link } from './Link';
+
+/** The amount that sums up the event, if it is known. */
+function amountOf({ kind, data }: NewsView): string | null {
+  const amount = kind === 'acquired' ? data.price : (data.raised ?? data.targetAmount ?? data.total);
+  return typeof amount === 'number' && amount > 0 ? fmtMoney(amount) : null;
+}
+
+/** The sentence for an event, with words in {braces} still to be filled in. */
+function templateOf(n: NewsView): string {
+  if (n.kind === 'acquired' && n.acquirer === null) return it.news.acquiredByUnknown;
+  if (n.kind === 'motionResolved') {
+    if (n.data.outcome === 'passed') return it.news.motionPassed;
+    if (n.data.outcome === 'rejected') return it.news.motionRejected;
+    if (n.data.outcome === 'void') return it.news.motionVoid;
+  }
+  const { plain, withAmount } = it.news.text[n.kind] as { plain: string; withAmount?: string };
+  return withAmount !== undefined && amountOf(n) !== null ? withAmount : plain;
+}
+
+function companyLink(id: number | null, name: string | null): ReactNode {
+  if (id === null || name === null) return name ?? it.common.none;
+  return (
+    <Link to="company" params={{ companyId: id }}>
+      {name}
+    </Link>
+  );
+}
+
+function wordOf(n: NewsView, key: string): ReactNode {
+  switch (key) {
+    case 'company':
+      return companyLink(n.companyId, n.companyName);
+    case 'acquirer':
+      if (n.acquirer === null) return it.common.none;
+      return companyLink(n.acquirer.isCompany ? n.acquirer.id : null, n.acquirer.name);
+    case 'person':
+      return n.personName ?? n.data.name ?? it.common.none;
+    case 'amount':
+      return <strong className="num">{amountOf(n)}</strong>;
+    case 'round':
+      return it.round[n.data.label as Round['label']] ?? it.common.none;
+    case 'motion':
+      return it.motion[n.data.motion as MotionKind] ?? it.common.none;
+    default:
+      return null;
+  }
+}
+
+/** An event told in a sentence, with links to the companies in it. */
+export function NewsLine({ news }: { news: NewsView }) {
+  // Splitting on a group keeps it: odd parts are the words in braces.
+  const parts = templateOf(news).split(/\{(\w+)\}/);
+  return (
+    <span className="news-line">
+      {parts.map((part, i) => (
+        <Fragment key={i}>{i % 2 === 1 ? wordOf(news, part) : part}</Fragment>
+      ))}
+    </span>
+  );
+}

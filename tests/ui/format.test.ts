@@ -1,0 +1,101 @@
+import { describe, expect, test } from 'vitest';
+import {
+  fmtAxisMoney, fmtDate, fmtEstimate, fmtMoney, fmtNumber, fmtPct, parseAmount,
+} from '../../src/i18n/format';
+
+const range = (low: number, high: number) => ({ low, high, exact: false });
+const exactly = (value: number) => ({ low: value, high: value, exact: true });
+
+describe('fmtMoney', () => {
+  test('writes amounts in full up to 10 million, compact above', () => {
+    expect(fmtMoney(1_250_000_00)).toBe('€ 1.250.000');
+    expect(fmtMoney(9_999_999_00)).toBe('€ 9.999.999');
+    expect(fmtMoney(12_340_000_00)).toBe('€ 12,3 mln');
+    expect(fmtMoney(3_100_000_000_00)).toBe('€ 3,1 mld');
+    expect(fmtMoney(0)).toBe('€ 0');
+  });
+
+  test('never rounds up to 1.000 of a unit', () => {
+    expect(fmtMoney(999_960_000_00)).toBe('€ 1,0 mld');
+  });
+
+  test('keeps the cents of small amounts, such as prices per share', () => {
+    expect(fmtMoney(12_34)).toBe('€ 12,34');
+    expect(fmtMoney(5)).toBe('€ 0,05');
+    expect(fmtMoney(1_234_56)).toBe('€ 1.235');
+  });
+
+  test('puts the sign before the currency', () => {
+    expect(fmtMoney(-250_000_00)).toBe('−€ 250.000');
+    expect(fmtMoney(-12_000_000_00)).toBe('−€ 12,0 mln');
+  });
+});
+
+describe('fmtEstimate', () => {
+  test('writes an exact figure as a value', () => {
+    expect(fmtEstimate(exactly(1_250_000_00), 'money')).toBe('€ 1.250.000');
+    expect(fmtEstimate(exactly(12_500), 'number')).toBe('12.500');
+  });
+
+  test('writes a range in one unit, that of its high end', () => {
+    expect(fmtEstimate(range(900_000_00, 1_600_000_00), 'money')).toBe('€ 0,9–1,6 mln');
+    expect(fmtEstimate(range(120_400_00, 211_000_00), 'money')).toBe('€ 120–211 mila');
+    expect(fmtEstimate(range(3_020_000_000_00, 5_100_000_000_00), 'money')).toBe('€ 3,0–5,1 mld');
+    expect(fmtEstimate(range(10, 20), 'number')).toBe('10–20');
+  });
+
+  test('does not write the low end as zero when it is not', () => {
+    expect(fmtEstimate(range(20_000_00, 1_600_000_00), 'money')).toBe('€ 20.000 – € 1.600.000');
+  });
+
+  test('writes a loss with one sign, smallest first', () => {
+    expect(fmtEstimate(range(-1_600_000_00, -900_000_00), 'money')).toBe('−€ 0,9–1,6 mln');
+    expect(fmtEstimate(range(-1_600_000_00, 900_000_00), 'money')).toBe('−€ 1.600.000 – € 900.000');
+  });
+
+  test('writes one value when the two ends look the same', () => {
+    expect(fmtEstimate(range(0, 0), 'money')).toBe('€ 0');
+    expect(fmtEstimate(range(5_210_000_000_00, 5_230_000_000_00), 'money')).toBe('€ 5,2 mld');
+  });
+});
+
+test('fmtAxisMoney is short at any size', () => {
+  expect(fmtAxisMoney(0)).toBe('0');
+  expect(fmtAxisMoney(2_500_000_00)).toBe('2,5 mln');
+  expect(fmtAxisMoney(50_000_00)).toBe('50 mila');
+  expect(fmtAxisMoney(-20_000_000_00)).toBe('−20 mln');
+});
+
+test('fmtNumber separates thousands with dots, four digits included', () => {
+  expect(fmtNumber(1234)).toBe('1.234');
+  expect(fmtNumber(-1234567)).toBe('−1.234.567');
+});
+
+test('fmtPct has one decimal', () => {
+  expect(fmtPct(0.042)).toBe('4,2%');
+  expect(fmtPct(1)).toBe('100,0%');
+  expect(fmtPct(0.0001)).toBe('<0,1%');
+  expect(fmtPct(0)).toBe('0,0%');
+});
+
+test('fmtDate', () => {
+  expect(fmtDate('2029-03-14')).toBe('14 mar 2029');
+  expect(fmtDate('2027-01-01')).toBe('1 gen 2027');
+});
+
+describe('parseAmount', () => {
+  test('reads Italian amounts', () => {
+    expect(parseAmount('10.000,50')).toBe(10_000_50);
+    expect(parseAmount('1,5 mln')).toBe(1_500_000_00);
+    expect(parseAmount('€ 2.500')).toBe(2_500_00);
+    expect(parseAmount('10000')).toBe(10_000_00);
+    expect(parseAmount('250 mila')).toBe(250_000_00);
+    expect(parseAmount('2 mld')).toBe(2_000_000_000_00);
+  });
+
+  test('refuses the rest', () => {
+    const bad = ['abc', '', '-5', '0', '0,00', '1.2.3,4,5', '1.5', '10.00', '1,234', '1 000', '1e5', 'mln',
+      '99999999999999999999'];
+    for (const s of bad) expect(parseAmount(s), s).toBeNull();
+  });
+});

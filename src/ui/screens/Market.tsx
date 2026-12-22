@@ -1,0 +1,193 @@
+import { useState } from 'react';
+import type { Stage } from '../../engine/types';
+import type { CompanyFilter, CompanyRow, CompanySort } from '../../engine/viewTypes';
+import { fmtDate, fmtNumber } from '../../i18n/format';
+import { fill, it } from '../../i18n/it';
+import { DataTable } from '../components/DataTable';
+import type { Column } from '../components/DataTable';
+import { EstimateText } from '../components/EstimateText';
+import { FilterMenu } from '../components/FilterMenu';
+import { Link } from '../components/Link';
+import { Segmented } from '../components/Segmented';
+import { ListedTag, OpenRoundTag, SectorTag, StageTag } from '../components/Tags';
+import { useStore } from '../store';
+import { useSimRows } from '../useSimQuery';
+
+const optionsOf = <T extends string>(labels: Record<T, string>) =>
+  (Object.entries(labels) as [T, string][]).map(([value, label]) => ({ value, label }));
+
+const SECTORS = optionsOf(it.sector);
+const STAGES = optionsOf<Stage>(it.stage);
+
+const LISTING = [
+  { value: 'any', label: it.market.any },
+  { value: 'listed', label: it.market.onlyListed },
+  { value: 'private', label: it.market.onlyPrivate },
+];
+
+const { column } = it.market;
+const COLUMNS: Column<CompanyRow, CompanySort['by']>[] = [
+  {
+    id: 'name',
+    title: column.name,
+    width: 'minmax(170px, 1.6fr)',
+    sortBy: 'name',
+    cell: (c) => (
+      <Link to="company" params={{ companyId: c.id }} className="company-link">
+        {c.name}
+      </Link>
+    ),
+  },
+  {
+    id: 'sector',
+    title: column.sector,
+    width: 'minmax(116px, 1fr)',
+    sortBy: 'sector',
+    cell: (c) => <SectorTag sectorId={c.sectorId} />,
+  },
+  {
+    id: 'stage',
+    title: column.stage,
+    width: 'minmax(128px, 1fr)',
+    sortBy: 'stage',
+    cell: (c) => <StageTag stage={c.stage} />,
+  },
+  {
+    id: 'founded',
+    title: column.founded,
+    width: 'minmax(94px, 0.7fr)',
+    sortBy: 'founded',
+    numeric: true,
+    cell: (c) => <span className="num quiet">{fmtDate(c.foundedIso)}</span>,
+  },
+  {
+    id: 'revenueY',
+    title: column.revenueY,
+    width: 'minmax(148px, 1.1fr)',
+    sortBy: 'revenueY',
+    numeric: true,
+    cell: (c) => <EstimateText value={c.revenueY} />,
+  },
+  {
+    id: 'valuation',
+    title: column.valuation,
+    width: 'minmax(148px, 1.1fr)',
+    sortBy: 'valuation',
+    numeric: true,
+    cell: (c) => <EstimateText value={c.valuation} />,
+  },
+  {
+    id: 'status',
+    title: it.market.status,
+    width: 'minmax(124px, 0.9fr)',
+    cell: (c) => (
+      <>
+        {c.listed && <ListedTag />}
+        {c.hasOpenRound && <OpenRoundTag />}
+      </>
+    ),
+  },
+];
+
+/** Text goes up from A, numbers down from the largest. */
+const FIRST_DIR: Record<CompanySort['by'], CompanySort['dir']> = {
+  name: 'asc', sector: 'asc', stage: 'asc', founded: 'desc', revenueY: 'desc', valuation: 'desc', myStake: 'desc',
+};
+
+const isFiltering = (f: CompanyFilter) =>
+  Boolean(f.text || f.sectorIds?.length || f.stages?.length || f.openRound) || f.listed !== undefined;
+
+function Filters({ filter, onChange }: { filter: CompanyFilter; onChange(f: CompanyFilter): void }) {
+  const listing = filter.listed === undefined ? 'any' : filter.listed ? 'listed' : 'private';
+  return (
+    <div className="filters" role="search">
+      <input
+        type="search"
+        value={filter.text ?? ''}
+        placeholder={it.market.search}
+        aria-label={it.market.search}
+        onChange={(e) => onChange({ ...filter, text: e.target.value })}
+        onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()}
+      />
+      <FilterMenu
+        label={it.market.sectors}
+        options={SECTORS}
+        chosen={filter.sectorIds ?? []}
+        onChange={(sectorIds) => onChange({ ...filter, sectorIds })}
+      />
+      <FilterMenu
+        label={it.market.stages}
+        options={STAGES}
+        chosen={filter.stages ?? []}
+        onChange={(stages) => onChange({ ...filter, stages })}
+      />
+      <Segmented
+        label={it.market.listing}
+        options={LISTING}
+        value={listing}
+        onChange={(value) =>
+          onChange({ ...filter, listed: value === 'any' ? undefined : value === 'listed' })
+        }
+      />
+      <button
+        type="button"
+        className="control toggle"
+        aria-pressed={filter.openRound === true}
+        onClick={() => onChange({ ...filter, openRound: !filter.openRound })}
+      >
+        {it.market.openRound}
+      </button>
+      {isFiltering(filter) && (
+        <button type="button" className="plain" onClick={() => onChange({})}>
+          {it.market.reset}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function Market() {
+  const { filter, sort, scrollTop } = useStore((s) => s.market);
+  const setMarket = useStore((s) => s.setMarket);
+  const go = useStore((s) => s.go);
+  const [first, setFirst] = useState(0);
+  const rows = useSimRows<CompanyRow>('companies', [filter, sort], [], first);
+
+  const onSort = (by: CompanySort['by']) => {
+    const flipped = sort.dir === 'asc' ? 'desc' : 'asc';
+    setMarket({ sort: { by, dir: by === sort.by ? flipped : FIRST_DIR[by] } });
+  };
+
+  return (
+    <section className="screen">
+      <header className="screen-head">
+        <h1>{it.market.title}</h1>
+        {rows.total !== null && (
+          <p className="count num">
+            {rows.total === 1
+              ? it.market.countOne
+              : fill(it.market.count, { n: fmtNumber(rows.total) })}
+          </p>
+        )}
+      </header>
+      <Filters filter={filter} onChange={(f) => setMarket({ filter: f })} />
+      {rows.total === 0 && <p className="empty">{it.market.empty}</p>}
+      {rows.total !== null && rows.total > 0 && (
+        <DataTable
+          label={it.market.title}
+          columns={COLUMNS}
+          total={rows.total}
+          rowAt={rows.at}
+          sort={sort}
+          onSort={onSort}
+          onOpen={(c) => go('company', { companyId: c.id })}
+          onScrollTo={setFirst}
+          initialScroll={scrollTop}
+          onLeave={(top) => setMarket({ scrollTop: top })}
+          resetKey={JSON.stringify([filter, sort])}
+        />
+      )}
+      {rows.failed && rows.total === null && <p className="empty">{it.common.failed}</p>}
+    </section>
+  );
+}

@@ -22,4 +22,6 @@ for (const seed of [1, 2, 3]) it(`stays credible for 50 years (seed ${seed})`, (
   expect(s.richestNetWorth).toBeLessThan(500_000_000_000_00);          // < €500bn
   expect(s.randomSeedInvestorMedianMultiple).toBeLessThan(1);          // random early-stage investing loses
   expect(s.randomSeedInvestorBestDecileMultiple).toBeGreaterThan(3);   // but good picks can win big
+  expect(s.meanSeedTicketMultipleAt10Years).toBeLessThan(1);           // over 10 years, buying everything loses
+  expect(s.buyEverythingAnnualisedReturn).toBeLessThan(0.04);          // over decades, it is no path to riches
 }, 600_000);

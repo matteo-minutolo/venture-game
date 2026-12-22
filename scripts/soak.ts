@@ -23,28 +23,30 @@ const DECADE_DAYS = Math.round(10 * DAYS_PER_YEAR);
  * in some seed rounds picked at random among those closed in the first years.
  */
 const SHADOW = { investors: 200, tickets: 30, buyingYears: 20, seed: 20_270_101 };
+/** Numbers of tickets for which the median investor is also worked out. */
+const PORTFOLIO_SIZES = [10, 30, 100, 300] as const;
 
 const COUNTED = [
   'founded', 'bankrupt', 'liquidated', 'acquired', 'ipo', 'roundClosed', 'roundFailed',
 ] as const satisfies NewsKind[];
 type Counts = Record<(typeof COUNTED)[number], number>;
 
+/** Years after which the result of a ticket is written down. */
+const HORIZONS = [5, 10, 20] as const;
+
 /** A pre-seed or seed round that closed: someone could have bought shares at that price. */
 interface SeedRound {
   companyId: Id;
   day: Day;
   price: Cents;
-  /** Dividends per share the company had paid before. */
-  dividendsBefore: Cents;
+  /** Multiple of a ticket after each of `HORIZONS`, as far as they have been reached. */
+  multiples: number[];
 }
 
-/** All the shares of a company changing hands. */
-interface Sale {
+/** Money per share going to the shareholders of a company. */
+interface Payment {
   day: Day;
-  price: Cents;
-  shares: number;
-  /** Dividends per share the company had paid before. */
-  dividendsBefore: Cents;
+  perShare: number;
 }
 
 /** What the world forgets, written down day by day from outside. */
@@ -54,13 +56,15 @@ interface Chronicle {
   seedRounds: SeedRound[];
   /** Rounds not over yet when last looked at. */
   openRounds: Id[];
-  /** Per share since the start, by company. */
-  dividends: Map<Id, Cents>;
+  /** By company, oldest first. */
+  dividends: Map<Id, Payment[]>;
   /** The latest offer for each company, with the shares it had. */
   offers: Map<Id, { price: Cents; shares: number }>;
-  /** The first sale of each company: to another, which absorbs it, or to a fund, under which it lives on. */
-  sales: Map<Id, Sale>;
+  /** Every sale of each company, oldest first: to a fund, under which it lives on, or to another, which absorbs it. */
+  sales: Map<Id, Payment[]>;
   listings: Map<Id, Day>;
+  /** For each of `HORIZONS`, how many of `seedRounds` have reached it. */
+  reached: number[];
   /** Every round, motion and entry of the log up to this id has been read. */
   readUpTo: Id;
 }
@@ -82,6 +86,7 @@ function chronicleOf(w: World): Chronicle {
       offers: new Map(),
       sales: new Map(),
       listings: new Map(),
+      reached: HORIZONS.map(() => 0),
       readUpTo: w.nextId - 1,
     };
     for (const id of w.motionIds) noteOffer(w, chronicle, id);
@@ -104,6 +109,12 @@ function newerThan<T>(list: readonly T[], id: Id, idOf: (item: T) => Id): T[] {
   return list.slice(from);
 }
 
+function notePayment(payments: Map<Id, Payment[]>, companyId: Id, payment: Payment): void {
+  const earlier = payments.get(companyId);
+  if (earlier === undefined) payments.set(companyId, [payment]);
+  else earlier.push(payment);
+}
+
 /** Writes down what happened today. Only reads the world. */
 function observe(w: World, ch: Chronicle): void {
   const itself = (id: Id) => id;
@@ -114,8 +125,7 @@ function observe(w: World, ch: Chronicle): void {
     const { status, label, companyId, pricePerShare: price } = w.rounds[id]!;
     if (status === 'open') return true;
     if (status === 'closed' && (label === 'pre-seed' || label === 'seed')) {
-      const dividendsBefore = ch.dividends.get(companyId) ?? 0;
-      ch.seedRounds.push({ companyId, day: w.day, price, dividendsBefore });
+      ch.seedRounds.push({ companyId, day: w.day, price, multiples: [] });
     }
     return false;
   });
@@ -124,15 +134,24 @@ function observe(w: World, ch: Chronicle): void {
     const counted = COUNTED.find((k) => k === kind);
     if (counted !== undefined) ch.counts[counted] += 1;
     if (companyId === null) continue;
-    const dividendsBefore = ch.dividends.get(companyId) ?? 0;
     if (kind === 'dividend') {
-      ch.dividends.set(companyId, dividendsBefore + (data.perShare as Cents));
+      notePayment(ch.dividends, companyId, { day: w.day, perShare: data.perShare as Cents });
     } else if (kind === 'ipo') {
       ch.listings.set(companyId, w.day);
-    } else if (kind === 'acquired' && !ch.sales.has(companyId)) {
-      ch.sales.set(companyId, { day: w.day, ...ch.offers.get(companyId)!, dividendsBefore });
+    } else if (kind === 'acquired') {
+      notePayment(ch.sales, companyId, { day: w.day, perShare: ch.offers.get(companyId)!.price });
     }
   }
+
+  HORIZONS.forEach((years, i) => {
+    // Rounds come in order of day, so those due today follow those already done.
+    for (let next = ch.reached[i]!; next < ch.seedRounds.length; next++) {
+      const round = ch.seedRounds[next]!;
+      if (w.day < round.day + Math.round(years * DAYS_PER_YEAR)) break;
+      round.multiples.push(multipleOf(w, ch, round));
+      ch.reached[i] = next + 1;
+    }
+  });
   ch.readUpTo = w.nextId - 1;
 }
 
@@ -145,17 +164,49 @@ export function advanceDays(w: World, n: number): void {
   }
 }
 
+/**
+ * What a share bought in the round has paid until today: dividends, then the
+ * price of the first sale of the company or, without one, what it is worth now
+ * (0 if the company is dead).
+ */
+function paymentsOf(w: World, ch: Chronicle, round: SeedRound): Payment[] {
+  // Whoever buys sells with everyone else; earlier sales were of someone else's shares.
+  const sale = ch.sales.get(round.companyId)?.find((s) => s.day >= round.day);
+  const c = w.companies[round.companyId];
+  const worth = c === undefined ? 0 : marketValue(w, c) / c.sharesOutstanding;
+  const last = sale ?? { day: w.day, perShare: worth };
+  const dividends = (ch.dividends.get(round.companyId) ?? [])
+    // Those of the day of the round were paid before it closed.
+    .filter(({ day }) => day > round.day && day <= last.day);
+  return [...dividends, last];
+}
+
 /** What a sum put in the round has become: 1 means the same sum. */
 function multipleOf(w: World, ch: Chronicle, round: SeedRound): number {
-  const sale = ch.sales.get(round.companyId);
-  const c = w.companies[round.companyId];
-  const dividends = (until: Cents) => until - round.dividendsBefore;
-  // Whoever buys sells with everyone else at the first sale; rounds after it are of the new owner.
-  if (sale !== undefined && sale.day >= round.day) {
-    return (sale.price + dividends(sale.dividendsBefore)) / round.price;
+  return paymentsOf(w, ch, round).reduce((sum, p) => sum + p.perShare, 0) / round.price;
+}
+
+/**
+ * Money-weighted yearly return (internal rate of return) of the same sum put in
+ * each of the rounds: the rate at which everything paid back, discounted from
+ * its own day, is worth what was put in, discounted from its own. -1 if nothing
+ * came back.
+ */
+function annualisedReturn(w: World, ch: Chronicle, rounds: readonly SeedRound[]): number {
+  const flows = rounds.flatMap((round) => [
+    { day: round.day, amount: -1 },
+    ...paymentsOf(w, ch, round).map(({ day, perShare }) => ({ day, amount: perShare / round.price })),
+  ]);
+  if (!flows.some((f) => f.amount > 0)) return -1;
+  const presentValue = (rate: number) => flows.reduce(
+    (sum, { day, amount }) => sum + amount / (1 + rate) ** ((day - ch.startDay) / DAYS_PER_YEAR), 0);
+  let [low, high] = [-0.99, 10];
+  for (let i = 0; i < 60; i++) {
+    const middle = (low + high) / 2;
+    if (presentValue(middle) > 0) low = middle;
+    else high = middle;
   }
-  const value = c === undefined ? 0 : marketValue(w, c) / c.sharesOutstanding;
-  return (value + dividends(ch.dividends.get(round.companyId) ?? 0)) / round.price;
+  return (low + high) / 2;
 }
 
 /** The value below which the given part of the numbers lies. */
@@ -164,22 +215,28 @@ function quantile(xs: readonly number[], part: number): number {
   return sorted[Math.min(sorted.length - 1, Math.floor(part * sorted.length))] ?? NaN;
 }
 
+/** NaN if there are none. */
 const mean = (xs: readonly number[]) => xs.reduce((sum, x) => sum + x, 0) / xs.length;
+
+/** The seed rounds closed in the years in which the shadow investors buy. */
+function buyableRounds(ch: Chronicle): SeedRound[] {
+  const last = ch.startDay + SHADOW.buyingYears * DAYS_PER_YEAR;
+  return ch.seedRounds.filter((r) => r.day <= last);
+}
 
 /** What a ticket in each of the seed rounds of the buying years has become. */
 export function seedRoundMultiples(w: World): number[] {
   const ch = chronicleOf(w);
-  const last = ch.startDay + SHADOW.buyingYears * DAYS_PER_YEAR;
-  return ch.seedRounds.filter((r) => r.day <= last).map((r) => multipleOf(w, ch, r));
+  return buyableRounds(ch).map((r) => multipleOf(w, ch, r));
 }
 
-/** Overall multiple of each shadow investor, who holds some of the tickets. */
-function shadowMultiples(tickets: readonly number[]): number[] {
+/** Overall multiple of each shadow investor, who holds that many of the tickets. */
+function shadowMultiples(tickets: readonly number[], size: number): number[] {
   // A generator of its own: drawing from the world's would change its history.
   const own = { rng: seedRng(SHADOW.seed) } as World;
   return Array.from({ length: SHADOW.investors }, () => {
     const left = [...tickets];
-    const held = Array.from({ length: Math.min(SHADOW.tickets, left.length) }, () =>
+    const held = Array.from({ length: Math.min(size, left.length) }, () =>
       left.splice(Math.floor(rand(own) * left.length), 1)[0]!);
     return mean(held);
   });
@@ -226,6 +283,23 @@ export interface Stats {
   randomSeedInvestorBestDecileMultiple: number;
   /** The same for single tickets, over every seed round of the buying years. */
   ticket: { rounds: number; mean: number; median: number; best10: number; best1: number; lost: number };
+  /** Median multiple at the end of shadow investors with other numbers of tickets. */
+  medianMultipleByTickets: Record<(typeof PORTFOLIO_SIZES)[number], number>;
+  /**
+   * Buying everything: the same sum in every pre-seed and seed round. Mean multiple
+   * 5, 10 and 20 years after each round, over the rounds of the whole run that
+   * old; valued as above, with what has been paid and what is left on that day.
+   */
+  meanSeedTicketMultipleAt5Years: number;
+  meanSeedTicketMultipleAt10Years: number;
+  meanSeedTicketMultipleAt20Years: number;
+  /**
+   * Money-weighted yearly return, up to the end, of buying every round of the
+   * buying years (their mean multiple at the end is `ticket.mean`).
+   */
+  buyEverythingAnnualisedReturn: number;
+  /** The same for every round of the whole run, the latest ones included. */
+  buyEverythingAlwaysAnnualisedReturn: number;
 }
 
 /** Measures a world that has been moved only by the `advanceDays` of this script. */
@@ -247,7 +321,7 @@ export function stats(w: World): Stats {
   const oldEnough = startups.filter((s) => s.foundedDay + SURVIVAL_DAYS <= w.day);
   const survived = oldEnough.filter(({ id, foundedDay, endedDay }) => {
     const test = foundedDay + SURVIVAL_DAYS;
-    const soldOrListed = Math.min(ch.sales.get(id)?.day ?? Infinity, ch.listings.get(id) ?? Infinity);
+    const soldOrListed = Math.min(ch.sales.get(id)?.[0]?.day ?? Infinity, ch.listings.get(id) ?? Infinity);
     return endedDay >= test || soldOrListed < test;
   });
 
@@ -256,7 +330,10 @@ export function stats(w: World): Stats {
   const top = values.slice(0, Math.ceil(values.length / 10)).reduce((sum, v) => sum + v, 0);
 
   const tickets = seedRoundMultiples(w);
-  const multiples = shadowMultiples(tickets);
+  const multiples = shadowMultiples(tickets, SHADOW.tickets);
+  const medianWith = (size: number) => quantile(shadowMultiples(tickets, size), 0.5);
+  const [after5, after10, after20] = HORIZONS.map((_, i) =>
+    mean(ch.seedRounds.slice(0, ch.reached[i]).map((r) => r.multiples[i]!)));
   return {
     fiveYearSurvivalOfNewCompanies: survived.length / oldEnough.length,
     shareOfStartupValueInTopDecile: top / total,
@@ -275,6 +352,14 @@ export function stats(w: World): Stats {
       best1: quantile(tickets, 0.99),
       lost: tickets.filter((x) => x === 0).length / tickets.length,
     },
+    medianMultipleByTickets: Object.fromEntries(
+      PORTFOLIO_SIZES.map((size) => [size, medianWith(size)]),
+    ) as Stats['medianMultipleByTickets'],
+    meanSeedTicketMultipleAt5Years: after5!,
+    meanSeedTicketMultipleAt10Years: after10!,
+    meanSeedTicketMultipleAt20Years: after20!,
+    buyEverythingAnnualisedReturn: annualisedReturn(w, ch, buyableRounds(ch)),
+    buyEverythingAlwaysAnnualisedReturn: annualisedReturn(w, ch, ch.seedRounds),
   };
 }
 

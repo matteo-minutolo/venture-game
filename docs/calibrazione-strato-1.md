@@ -124,7 +124,7 @@ Limiti: al massimo 1,5 volte dopo 2 anni e 3 volte dopo 5, in ogni mondo. Chi ri
 | Comprare in borsa ciò che è economico rispetto ai conti, ogni settimana o ogni trimestre | 1,89 – 2,18 |
 | Inseguire in borsa le notizie sui settori | 2,09 |
 
-I tre trucchi di borsa guadagnano poco più di chi compra le 20 aziende più grandi e aspetta (circa 1,5 volte). Rivendere subito gli aumenti di capitale lascia tra 0,2 e 0,45 milioni partendo da 0,50; con le vecchie regole di vendita ne renderebbe almeno 1,7.
+I tre trucchi di borsa guadagnano poco più di chi compra le 20 aziende più grandi e aspetta (circa 1,5 volte). Rivendere subito gli aumenti di capitale lascia tra 0,20 e 0,36 milioni partendo da 0,50; con le vecchie regole di vendita ne renderebbe almeno 1,7.
 
 ### Perché i prezzi seguono le stelle
 

@@ -1,0 +1,105 @@
+/**
+ * A player who tries to live off resale: buys one share of every company that is
+ * raising to see it from within, joins the rounds that look cheap in their last
+ * two days, and lists what they got well above their own estimate, a little
+ * cheaper every week. They know only what the views tell.
+ */
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import {
+  addPlayer, advanceDay, applyCommand, checkInvariants, companyView, createWorld, dealsView,
+  headerView, loadDataPack, portfolioView,
+} from '../../src/engine';
+import type { Cents, Estimate, Id, PortfolioRow, World } from '../../src/engine';
+
+export interface Tactics {
+  /** Whether to list shares at all; if not, this is the same investor without resale. */
+  resell: boolean;
+  /** Joins a round priced below this part of their own estimate. */
+  cheap: number;
+  /** Most of the cash put in one round. */
+  part: number;
+  /** First price asked, relative to their own estimate, and what is left of it each week. */
+  ask: number;
+  weekly: number;
+  /** Largest lot put up for sale, at the price asked. */
+  lot: Cents;
+}
+
+export const TACTICS: Tactics = {
+  resell: true, cheap: 0.92, part: 0.25, ask: 1.26, weekly: 0.97, lot: Infinity,
+};
+
+const middle = ({ low, high }: Estimate) => Math.sqrt(Math.max(0, low) * Math.max(0, high));
+const perShare = (row: PortfolioRow) => middle(row.value) / row.shares;
+
+/** Net worth after `years`, starting with the medium means, and how many lots were sold. */
+export function playFlipper(
+  seed: number,
+  years: number,
+  tactics: Tactics,
+  adjust: (w: World) => void = () => {},
+): { worth: Cents; sold: number; rounds: number } {
+  const w = createWorld(loadDataPack(rawFittizioIt), { seed, scale: 0.3 });
+  adjust(w);
+  const me = addPlayer(w, {
+    firstName: 'Furio', lastName: 'Lesto', sex: 'm', age: 30, start: 'medium',
+  });
+  applyCommand(w, { c: 'setLifestyle', level: 0 });
+  /** Sellers already asked for a share, by round. */
+  const asked: Record<Id, number> = {};
+  /** Weeks each company has been up for sale. */
+  const weeks: Record<Id, number> = {};
+  let rounds = 0;
+
+  for (let day = 0; day < years * 365; day++) {
+    advanceDay(w);
+    const { openRounds, myOffers, myListings } = dealsView(w, me);
+    const mine = new Map(portfolioView(w, me).map((row) => [row.companyId, row]));
+
+    for (const r of openRounds) {
+      const row = mine.get(r.companyId);
+      if (row === undefined) {
+        if (myOffers.some((o) => o.companyId === r.companyId)) continue;
+        const sellers = companyView(w, me, r.companyId).holders
+          .filter(({ kind }) => kind === 'person' || kind === 'fund');
+        const n = (asked[r.id] = (asked[r.id] ?? -1) + 1);
+        const sellerId = sellers[n % Math.max(1, sellers.length)]?.holderId;
+        if (sellerId === undefined) continue;
+        const pricePerShare = Math.ceil(r.pricePerShare * 1.5);
+        applyCommand(w, {
+          c: 'offerBuyPrivate', companyId: r.companyId, sellerId, shares: 1, pricePerShare,
+        });
+      } else if (r.daysLeft <= 2 && r.myCommitment === 0 && r.pricePerShare < tactics.cheap * perShare(row)) {
+        const { cash } = headerView(w, me);
+        const amount = Math.min(r.targetAmount, Math.floor(cash * tactics.part));
+        if (applyCommand(w, { c: 'subscribeRound', roundId: r.id, amount }).ok) rounds += 1;
+      }
+    }
+
+    if (!tactics.resell || day % 7 !== 0) continue;
+    for (const { id } of myListings) applyCommand(w, { c: 'cancelListing', listingId: id });
+    for (const row of mine.values()) {
+      // One share stays, to go on seeing the company from within.
+      let left = row.listed ? 0 : row.shares - 1;
+      if (left <= 0) {
+        delete weeks[row.companyId];
+        continue;
+      }
+      const n = (weeks[row.companyId] = (weeks[row.companyId] ?? -1) + 1);
+      const ask = tactics.ask * tactics.weekly ** n;
+      const pricePerShare = Math.max(1, Math.floor(perShare(row) * ask));
+      while (left > 0) {
+        const shares = Math.min(left, Math.max(1, Math.floor(tactics.lot / pricePerShare)));
+        applyCommand(w, { c: 'listForSale', companyId: row.companyId, shares, pricePerShare });
+        left -= shares;
+      }
+    }
+  }
+  const problems = checkInvariants(w);
+  if (problems.length > 0) throw new Error(problems.join('\n'));
+  const worth = portfolioView(w, me).reduce(
+    (sum, row) => sum + middle(row.value), headerView(w, me).cash,
+  );
+  const sold = w.news.filter((n) => n.kind === 'playerTrade' && n.data.side === 'sell').length;
+  return { worth: Math.round(worth), sold, rounds };
+}

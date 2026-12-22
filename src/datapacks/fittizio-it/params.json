@@ -194,6 +194,8 @@
       "existingFounderProbability": 0.15,
       "sentimentOnFounding": 0.5
     },
+    "roundPriceNoise": 0.25,
+    "roundPriceSentiment": 0.15,
     "dividendPayout": 0.4,
     "mna": {
       "offerProbabilityM": {

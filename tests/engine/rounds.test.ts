@@ -28,6 +28,9 @@ function person(w: World, cash: Cents): Id {
 /** A company worth `value` whose first holders have the given numbers of shares. */
 function setup(shares: number[] = [1_000_000], value: Cents = 4_000_000_00) {
   const w = mkWorld(1);
+  // Rounds at the true price, so that the sums below are round ones; the noise has its own tests.
+  w.pack.params.model.roundPriceNoise = 0;
+  w.pack.params.model.roundPriceSentiment = 0;
   const company = mkCompany(w);
   give(w, company.id, value - trueValuation(w, company));
   const holders = shares.map((n) => {
@@ -50,8 +53,63 @@ function assertSound(w: World): void {
 const months = (n: number, revenue: Cents, profit: Cents): MonthPoint[] =>
   Array.from({ length: n }, () => ({ day: 0, revenue, profit, cash: 0, valuation: 0 }));
 
+describe('the negotiated price', () => {
+  /** Two companies worth exactly the same, in a world with the data pack's noise or the one given. */
+  function twins(noise = 0.25, sentimentWeight = 0.15) {
+    const s = setup();
+    s.w.pack.params.model.roundPriceNoise = noise;
+    s.w.pack.params.model.roundPriceSentiment = sentimentWeight;
+    const other = mkCompany(s.w, { ...s.company, id: s.w.nextId, shares: {}, sharesOutstanding: 0 });
+    issueShares(s.w, other.id, person(s.w, 0), s.company.sharesOutstanding);
+    give(s.w, other.id, balance(s.w, s.co));
+    expect(trueValuation(s.w, other)).toBe(trueValuation(s.w, s.company));
+    return { ...s, other };
+  }
+
+  /** Price per share over true value per share, for the next round of the company. */
+  function markup(w: World, c: Company): number {
+    const r = openRound(w, c.id, 1_000_000_00);
+    voidRoundsOf(w, c.id);
+    return (r.pricePerShare * c.sharesOutstanding) / trueValuation(w, c);
+  }
+
+  it('is the true value per share without noise and sentiment', () => {
+    const { w, company, other } = twins(0, 0);
+    w.macro.sentiment = 0;
+    expect([markup(w, company), markup(w, other)]).toEqual([1, 1]);
+  });
+
+  it('differs between companies worth the same, without touching the generator', () => {
+    const { w, company, other } = twins();
+    const rng = JSON.stringify(w.rng);
+    expect(markup(w, company)).not.toBe(markup(w, other));
+    expect(JSON.stringify(w.rng)).toBe(rng);
+  });
+
+  it('cannot be inverted: the same truth gives a spread of prices', () => {
+    const { w, company, other } = twins();
+    const markups = Array.from({ length: 100 }, (_, i) => markup(w, i % 2 ? company : other));
+    // Prices are whole cents, about 180 of them in the range: some repeat.
+    expect(new Set(markups).size).toBeGreaterThan(50);
+    expect(Math.min(...markups)).toBeGreaterThanOrEqual(0.799);
+    expect(Math.min(...markups)).toBeLessThan(0.85);
+    expect(Math.max(...markups)).toBeGreaterThan(1.18);
+    expect(Math.max(...markups)).toBeLessThanOrEqual(1.251);
+  });
+
+  it('follows the mood of the market', () => {
+    const { w, company } = twins(0, 0.15);
+    const at = (sentiment: number) => {
+      w.macro.sentiment = sentiment;
+      return markup(w, company);
+    };
+    expect(at(1)).toBeCloseTo(1.15, 2);
+    expect(at(-1)).toBeCloseTo(0.85, 2);
+  });
+});
+
 describe('openRound', () => {
-  it('prices the round at the true value per share', () => {
+  it('prices the round at the true value per share when there is no noise', () => {
     const { w, co } = setup();
     const r = openRound(w, co, 1_000_000_00);
     expect(w.rounds[r.id]).toBe(r);

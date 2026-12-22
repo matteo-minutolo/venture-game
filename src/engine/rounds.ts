@@ -9,6 +9,7 @@ import { isDecidingExit, openMotion, pendingMotions } from './governance';
 import { chooseTicket, considersToday, investorChoosiness } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
+import { hash01 } from './rng';
 import { ESCROW } from './types';
 import type { Cents, Company, Id, Motion, Round, World } from './types';
 import { companyOf, mulDiv } from './util';
@@ -22,6 +23,8 @@ const RETENTION_DAYS = 365;
 /** After a failed round, days in which the company does not ask for money again. */
 const RETRY_DAYS = 90;
 const CENTS_PER_EURO = 100;
+/** Keeps the draw behind a round's price apart from other draws with `hash01`. */
+const PRICE_SALT = 2;
 
 /** By number of rounds closed before; later ones are all 'D+'. */
 const LABELS = ['pre-seed', 'seed', 'A', 'B', 'C'] as const;
@@ -92,7 +95,18 @@ export function maybeProposeRound(w: World, c: Company): Motion | null {
   return openMotion(w, c.id, 'capitalIncrease', null, { targetAmount });
 }
 
-/** Offers new shares at today's true value. One open round per company. */
+/**
+ * What the company and its backers agree it is worth: near the truth but not on
+ * it, so that the price of a round does not give the truth away.
+ */
+function negotiatedValuation(w: World, company: Company, roundId: Id): number {
+  const { roundPriceNoise, roundPriceSentiment } = w.pack.params.model;
+  const u = 2 * hash01(w.seed, company.id, roundId, PRICE_SALT) - 1;
+  const mood = 1 + roundPriceSentiment * w.macro.sentiment;
+  return trueValuation(w, company) * (1 + roundPriceNoise) ** u * mood;
+}
+
+/** Offers new shares at a negotiated price. One open round per company. */
 export function openRound(w: World, companyId: Id, targetAmount: Cents): Round {
   const company = companyOf(w, companyId);
   if (!Number.isSafeInteger(targetAmount) || targetAmount <= 0) {
@@ -103,12 +117,14 @@ export function openRound(w: World, companyId: Id, targetAmount: Cents): Round {
     throw new Error(`a round is already open for company ${companyId}`);
   }
   const { minTicketFloor, roundOpenDays } = w.pack.params;
+  const id = newId(w);
+  const perShare = negotiatedValuation(w, company, id) / company.sharesOutstanding;
   const round: Round = {
-    id: newId(w),
+    id,
     companyId,
     label: LABELS[company.roundsClosed] ?? 'D+',
     targetAmount,
-    pricePerShare: Math.max(1, Math.round(trueValuation(w, company) / company.sharesOutstanding)),
+    pricePerShare: Math.max(1, Math.round(perShare)),
     minTicket: Math.max(minTicketFloor, Math.round(MIN_TICKET_SHARE * targetAmount)),
     openedDay: w.day,
     closesDay: w.day + roundOpenDays,

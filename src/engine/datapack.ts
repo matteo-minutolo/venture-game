@@ -220,6 +220,13 @@ export interface ModelParams {
     /** Relative change of the founding rate at full sentiment. */
     sentimentOnFounding: number;
   };
+  /**
+   * A round is priced at a negotiated valuation: the true one times
+   * (1 + roundPriceNoise) ^ u, with u in -1..1 drawn once for the round.
+   */
+  roundPriceNoise: number;
+  /** Swing of the negotiated valuation at full sentiment. */
+  roundPriceSentiment: number;
   /** Share of a yearly profit that a mature company proposes to pay as dividend. */
   dividendPayout: number;
   /** Acquisitions and the stock market. */
@@ -447,6 +454,8 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
     existingFounderProbability: fraction,
     sentimentOnFounding: fraction,
   }),
+  roundPriceNoise: nonNegative,
+  roundPriceSentiment: fraction,
   dividendPayout: fraction,
   mna: z.strictObject({
     offerProbabilityM: z.strictObject({

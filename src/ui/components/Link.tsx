@@ -8,11 +8,13 @@ interface Props {
   params?: Params;
   className?: string;
   current?: boolean;
+  /** Done just before going there. */
+  onFollow?(): void;
   children: ReactNode;
 }
 
 /** A link to another screen of the game. */
-export function Link({ to, params, className, current, children }: Props) {
+export function Link({ to, params, className, current, onFollow, children }: Props) {
   const go = useStore((s) => s.go);
   /** While time runs a link may become another between press and release: the one pressed counts. */
   const pressed = useRef({ to, params });
@@ -22,6 +24,7 @@ export function Link({ to, params, className, current, children }: Props) {
     e.preventDefault();
     // A click from the keyboard has no press before it.
     const target = e.detail === 0 ? { to, params } : pressed.current;
+    onFollow?.();
     go(target.to, target.params);
   };
   return (

@@ -1364,8 +1364,7 @@ kbd {
   font-size: 13px;
 }
 
-.amount label,
-.choice {
+.amount label {
   display: block;
 }
 
@@ -1406,13 +1405,16 @@ kbd {
 }
 
 .choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 8px;
+  white-space: nowrap;
 }
 
 .choice select {
-  display: block;
-  width: 100%;
-  margin-top: 4px;
+  flex: 1;
+  min-width: 0;
 }
 
 .pending-item {
@@ -1425,6 +1427,13 @@ kbd {
   background: var(--raised);
   border-left: 3px solid var(--brass);
   font-size: 13px;
+}
+
+.pending-item > div {
+  display: grid;
+  gap: 2px;
+  justify-items: end;
+  white-space: nowrap;
 }
 
 .pending-item.fresh {

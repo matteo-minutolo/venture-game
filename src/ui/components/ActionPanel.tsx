@@ -1,5 +1,6 @@
 /** Everything the player can do with a company, and nothing they cannot. */
 import { useState } from 'react';
+import type { Id } from '../../engine/types';
 import type { CompanyRow, CompanyView, PositionView, RulesView } from '../../engine/viewTypes';
 import { fmtMoney, fmtShares, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
@@ -40,10 +41,20 @@ function Action({ kind, ...props }: ActionProps & { kind: Kind }) {
   }
 }
 
-/** Whether something of this kind is waiting for an answer, and so has its own box. */
-function isWaiting(kind: Kind | undefined, view: CompanyView, { offers, listings }: PositionView): boolean {
-  if (kind === 'round') return (view.openRound?.myCommitment ?? 0) > 0;
-  return (kind === 'offer' && offers.length > 0) || (kind === 'list' && listings.length > 0);
+/** What is waiting for an answer, oldest first; the last has its own box in the form of its kind. */
+function waiting(kind: Kind | undefined, { openRound }: CompanyView, { offers, listings }: PositionView): Id[] {
+  if (kind === 'round') return openRound !== null && openRound.myCommitment > 0 ? [openRound.id] : [];
+  if (kind === 'offer') return offers.map((o) => o.id);
+  return kind === 'list' ? listings.map((l) => l.id) : [];
+}
+
+/** The last thing the player did here. */
+interface Done {
+  text: string;
+  /** What was waiting before it, if it is something that waits for an answer: it is not one of these. */
+  before: Id[] | null;
+  /** The operation it started, once it shows up. */
+  id: Id | null;
 }
 
 function holdingText({ shares, cost }: PositionView, sharesOutstanding: number): string {
@@ -61,8 +72,7 @@ interface Props {
 export function ActionPanel({ view, row, position }: Props) {
   const { answer } = useSimQuery<RulesView>('rules');
   const [chosen, setChosen] = useState<Kind | null>(null);
-  /** The last thing done, and whether it is now waiting for an answer. */
-  const [done, setDone] = useState<{ text: string; started: boolean } | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
   const [round, setRound] = useState(view.openRound?.id ?? null);
   const [roundClosed, setRoundClosed] = useState(false);
   /** Counts what has been done: each time the fields start again from empty. */
@@ -78,11 +88,22 @@ export function ActionPanel({ view, row, position }: Props) {
     if (round !== null) setDone(null);
   }
 
-  // The pending operation itself says that it has just started: one box, not two.
-  const fresh = done?.started === true && isWaiting(kind, view, position) ? done.text : null;
+  // The box of the operation itself says that it has just started, for as long as it is there.
+  const ids = waiting(kind, view, position);
+  const latest = ids.at(-1);
+  if (done !== null && done.before !== null) {
+    if (done.id === null && latest !== undefined && !done.before.includes(latest)) {
+      setDone({ ...done, id: latest });
+    } else if (done.id !== null && !ids.includes(done.id)) {
+      setDone(null);
+    }
+  }
+  const fresh = done !== null && done.id !== null && done.id === latest ? done.text : null;
 
   const onDone = (text: string, started = false) => {
-    setDone({ text, started });
+    // A new subscription to the same round takes the place of the old one, under the same id.
+    const before = kind === 'round' ? [] : ids;
+    setDone({ text, before: started ? before : null, id: null });
     setRoundClosed(false);
     setTimes(times + 1);
     // What was just done stays in view, even if it makes something else more pressing.

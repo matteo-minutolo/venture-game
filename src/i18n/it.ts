@@ -354,7 +354,7 @@ export const it = {
     preemptionHelp:
       'Come socio puoi mettere anche meno dell’ingresso minimo, fino a questa cifra, e in questa misura vieni servito per primo.',
     subscribe: 'Sottoscrivi',
-    ifAll: '{shares}, {stake} se te le danno tutte.',
+    ifAll: '{shares}, {stake} se ricevi tutto.',
     roundShortNote:
       'I soldi vengono messi da parte subito. Se ricevi meno azioni, il resto torna in cassa.',
     roundNote:
@@ -403,7 +403,10 @@ export const it = {
     sellerBusy: '{name}, offerta in corso',
     perShareGuess: 'Quanto pensi che valga un’azione.',
     offerTotal: '{total} in tutto, per comprare una quota di {stake}.',
-    others: 'Altre in corso: {n}',
+    /** Before the description of an operation that has just started. */
+    justStarted: 'Fatto. {text}',
+    otherOne: '+1 altra',
+    otherMany: '+{n} altre',
     sellerHas: '{name} possiede soltanto {shares}.',
     offerNote:
       'I soldi restano da parte finché il socio risponde, dopo qualche giorno. Può rifiutare.',
@@ -415,7 +418,7 @@ export const it = {
     setAside: 'Da mettere da parte',
     stakeIfYes: 'La tua quota, se accetta',
     doneOffer: 'Fatto: {name} risponderà fra qualche giorno.',
-    openOffer: 'Offerta a {name}: {shares} a {price} per azione. Risponde entro il {date}.',
+    openOffer: 'Offerta a {name}: {shares} a {price}, {total} da parte. Risponde entro il {date}.',
     withdrawOffer: 'Ritiri l’offerta?',
     withdrawOfferText: 'Ritiri l’offerta a {name} per {shares} di {company}. I {amount} messi da parte tornano subito in cassa.',
 
@@ -429,13 +432,13 @@ export const it = {
       'Metti in vendita {shares} di {company}, a {price} per azione.',
     confirmListWhole: 'Si vendono soltanto tutte insieme, a un solo compratore.',
     askedTotal: 'Totale richiesto',
-    stakeIfSold: 'La tua quota, se le vendi',
+    stakeIfSold: 'La tua quota, a vendita fatta',
     taxLaterNote: 'L’imposta è il {rate} del guadagno. Le perdite passate, o altre vendite nel frattempo, possono cambiarla.',
     doneList: 'Fatto: hai messo in vendita {shares}.',
-    openListing: 'In vendita: {shares} a {price} per azione, dal {date}.',
-    withdrawListing: 'Ritiri le azioni dalla vendita?',
+    openListing: 'In vendita dal {date}: {shares} a {price}, {total} in tutto.',
+    withdrawListing: 'Annulli la messa in vendita?',
     withdrawListingText: 'Togli dalla vendita {shares} di {company}. La tua quota non cambia.',
-    doneWithdrawListing: 'Fatto: le azioni non sono più in vendita.',
+    doneWithdrawListing: 'Fatto: la messa in vendita è annullata.',
   },
   overview: {
     title: 'Panoramica',

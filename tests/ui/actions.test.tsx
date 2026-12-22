@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { dayFromIso } from '../../src/engine/calendar';
 import type { CommandResult, ErrorCode } from '../../src/engine/types';
-import type { CompanyView, PositionView } from '../../src/engine/viewTypes';
+import type { CompanyView, OfferView, PositionView } from '../../src/engine/viewTypes';
 import { it as text } from '../../src/i18n/it';
 import { CompanyPage } from '../../src/ui/screens/CompanyPage';
 import { useStore } from '../../src/ui/store';
@@ -255,6 +255,52 @@ describe('private shares', () => {
     expect(commands).toEqual([{ c: 'cancelOffer', offerId: 9 }]);
   });
 
+  test('what was just done is told of that operation only, with its figures', async () => {
+    const at = (offers: OfferView[]) => (
+      { openRound: null, position: position({ sellers, offers }) });
+    const newest = { ...offer, id: 12, sellerId: 32, sellerName: 'Fondo Uno', shares: 200, pricePerShare: 9_00 };
+    const { become, commands } = await openPage(at([offer]));
+    fireEvent.change(screen.getByLabelText('A chi'), { target: { value: '32' } });
+    write('Numero di azioni', '200');
+    write('Prezzo per azione', '9');
+    press('Fai l’offerta');
+    await confirm();
+    // Until the new offer shows up, the box of the old one does not speak for it.
+    expect(document.querySelector('.pending-item')!.textContent).not.toContain('Fatto');
+    expect(screen.getByRole('status').textContent).toContain('Fondo Uno');
+
+    await become(at([offer, newest]));
+    const status = screen.getByRole('status').textContent;
+    for (const part of ['Fatto', 'Fondo Uno', '200 azioni', '€ 9', '€ 1.800']) expect(status).toContain(part);
+
+    await become(at([offer]));
+    expect(screen.queryByRole('status')).toBeNull();
+    const box = document.querySelector('.pending-item')!.textContent;
+    for (const part of ['Anna Bruni', '100 azioni', '€ 5', '€ 500']) expect(box).toContain(part);
+    press('Ritira');
+    await confirm();
+    expect(commands.at(-1)).toEqual({ c: 'cancelOffer', offerId: 9 });
+  });
+
+  test('the other operations under way open on their own list', async () => {
+    const listing = {
+      id: 40, companyId: 20, companyName: 'Alfa', shares: 10, pricePerShare: 12_00, openedIso: '2027-01-01',
+    };
+    await openPage({
+      openRound: null,
+      position: position({
+        shares: 1_000, sellers, offers: [offer, { ...offer, id: 10 }],
+        listings: [listing, { ...listing, id: 41 }, { ...listing, id: 42 }],
+      }),
+    });
+    expect(screen.getByTestId('action-panel').textContent).not.toContain('può darsi che nessuno compri mai');
+    fireEvent.click(screen.getByRole('link', { name: '+2 altre' }));
+    expect(useStore.getState()).toMatchObject({ screen: 'deals', dealsTab: 'listings' });
+    press('Offri a un socio');
+    fireEvent.click(screen.getByRole('link', { name: '+1 altra' }));
+    expect(useStore.getState().dealsTab).toBe('offers');
+  });
+
   test('a listing warns that it may take long, and estimates the tax at the asked price', async () => {
     const { commands } = await openPage({ openRound: null, position: position({ shares: 1_000, cost: 4_000_00, lossCarry: 800_00, forSale: 400 }) });
     expect(screen.getByTestId('action-panel').textContent).toContain('può darsi che nessuno compri mai');
@@ -306,7 +352,7 @@ test('a share is singular', async () => {
   write('Prezzo per azione', '6');
   press('Metti in vendita');
   expect(dialog().textContent).toContain('Metti in vendita 1 azione di Alfa, a €\u00a06 per azione.');
-  expect(dialog().textContent).not.toContain('tutte insieme');
+  expect(dialog().textContent).not.toMatch(/tutte insieme|se le vendi/);
   await confirm();
   expect(screen.getByRole('status').textContent).toBe('Fatto: hai messo in vendita 1 azione.');
 });

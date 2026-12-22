@@ -26,44 +26,64 @@ test('the actions stay in view while something is pending', async ({ page }) => 
   await newGame(page, { start: 'medium' });
   await page.getByRole('link', { name: 'Operazioni' }).click();
   await page.getByTestId('open-round').first().click();
-  const submit = (name: string) => page.getByRole('button', { name });
+  const button = (name: string) => page.getByRole('button', { name });
+  /** In view without scrolling, and with room for one more line of text above it. */
   const inView = async (name: string) => {
     await page.locator('.page').evaluate((e) => (e.scrollTop = 0));
-    await expect(submit(name)).toBeInViewport({ ratio: 1 });
+    await expect(button(name)).toBeInViewport({ ratio: 1 });
+    const { y, height } = (await button(name).boundingBox())!;
+    expect(y + height).toBeLessThanOrEqual(720 - 20);
   };
+  const offer = async (seller: number) => {
+    await page.getByLabel('A chi').selectOption({ index: seller });
+    await page.getByLabel('Numero di azioni').fill('100');
+    await page.getByLabel('Prezzo per azione').fill('10');
+    await button('Fai l’offerta').click();
+    await button('Conferma').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+  const list = async () => {
+    await page.getByLabel('Numero di azioni').fill('10');
+    await page.getByLabel('Prezzo per azione').fill('1.000');
+    await button('Metti in vendita').click();
+    await button('Conferma').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+
   await page.getByLabel('Importo').fill('25.000');
-  await submit('Sottoscrivi').click();
-  await submit('Conferma').click();
-  await expect(page.getByRole('button', { name: 'Ritira' })).toBeVisible();
+  await button('Sottoscrivi').click();
+  await button('Conferma').click();
+  await expect(button('Ritira')).toBeVisible();
   await inView('Sottoscrivi');
 
-  await submit('Offri a un socio').click();
-  await page.getByLabel('A chi').selectOption({ index: 1 });
-  await page.getByLabel('Numero di azioni').fill('100');
-  await page.getByLabel('Prezzo per azione').fill('10');
-  await submit('Fai l’offerta').click();
-  await submit('Conferma').click();
-  await expect(page.getByRole('button', { name: 'Ritira' })).toBeVisible();
+  await button('Offri a un socio').click();
+  await offer(1);
+  await expect(button('Ritira')).toBeVisible();
   await inView('Fai l’offerta');
-  await submit('Aumento').click(); // the usual description, longer than the first one
+  await button('Aumento').click(); // the usual description, longer than the first one
   await inView('Sottoscrivi');
 
-  // As a shareholder, with a right of their own in the next round or not, and shares to sell.
-  await submit('Offri a un socio').click();
-  await page.getByLabel('A chi').selectOption({ index: 2 });
-  await page.getByLabel('Numero di azioni').fill('100');
-  await page.getByLabel('Prezzo per azione').fill('10');
-  await submit('Fai l’offerta').click();
-  await submit('Conferma').click();
-  await expect(page.getByRole('link', { name: 'Altre in corso: 1' })).toBeVisible();
-  await inView('Fai l’offerta');
+  // From here on as a shareholder: a line more in the panel, and shares to sell.
   await page.keyboard.press('2');
-  await expect(submit('Vendi azioni')).toBeVisible({ timeout: 20_000 }); // an offer was accepted, or the round closed
+  await expect(button('Vendi azioni')).toBeVisible({ timeout: 20_000 });
   await page.keyboard.press('Space');
-  if (await submit('Aumento').isVisible()) {
-    await submit('Aumento').click();
-    await inView('Sottoscrivi');
-  }
+  await button('Offri a un socio').click();
+  await offer(2);
+  await offer(3);
+  await expect(page.getByRole('link', { name: '+1 altra' })).toBeVisible();
+  await inView('Fai l’offerta');
+
+  await button('Vendi azioni').click();
+  await list();
+  await expect(button('Ritira')).toBeVisible();
+  await inView('Metti in vendita');
+  await list();
+  await expect(page.getByRole('link', { name: '+1 altra' })).toBeVisible();
+  await inView('Metti in vendita');
+  await button('Offri a un socio').click(); // the usual descriptions
+  await inView('Fai l’offerta');
+  await button('Vendi azioni').click();
+  await inView('Metti in vendita');
 });
 
 test('company page survives the company ending', async ({ page }) => {

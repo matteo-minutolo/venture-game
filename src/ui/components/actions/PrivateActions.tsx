@@ -89,17 +89,19 @@ export function OfferAction({ view, row, position, fresh, onDone }: ActionProps)
     };
   }
   const latest = offers.at(-1);
+  const latestText = latest === undefined ? '' : fill(t.openOffer, {
+    name: latest.sellerName, shares: fmtShares(latest.shares), price: fmtExactMoney(latest.pricePerShare),
+    total: fmtExactMoney(latest.shares * latest.pricePerShare), date: fmtDate(latest.decidesIso),
+  });
   return (
     <>
       {latest !== undefined && (
         <Pending
           key={latest.id}
-          text={fill(t.openOffer, {
-            name: latest.sellerName, shares: fmtShares(latest.shares),
-            price: fmtExactMoney(latest.pricePerShare), date: fmtDate(latest.decidesIso),
-          })}
-          fresh={fresh}
+          text={latestText}
+          fresh={fresh && fill(t.justStarted, { text: latestText })}
           others={offers.length - 1}
+          tab="offers"
           proposal={withdrawOffer(latest, cash)}
           onDone={onDone}
         />
@@ -192,17 +194,19 @@ export function ListingAction({ view, row, position, rules, fresh, onDone }: Act
     };
   }
   const latest = position.listings.at(-1);
+  const latestText = latest === undefined ? '' : fill(t.openListing, {
+    shares: fmtShares(latest.shares), price: fmtExactMoney(latest.pricePerShare),
+    total: fmtExactMoney(latest.shares * latest.pricePerShare), date: fmtDate(latest.openedIso),
+  });
   return (
     <>
       {latest !== undefined && (
         <Pending
           key={latest.id}
-          text={fill(t.openListing, {
-            shares: fmtShares(latest.shares), price: fmtExactMoney(latest.pricePerShare),
-            date: fmtDate(latest.openedIso),
-          })}
-          fresh={fresh}
+          text={latestText}
+          fresh={fresh && fill(t.justStarted, { text: latestText })}
           others={position.listings.length - 1}
+          tab="listings"
           proposal={withdrawListing(latest)}
           onDone={onDone}
         />
@@ -231,7 +235,7 @@ export function ListingAction({ view, row, position, rules, fresh, onDone }: Act
             }
             onValid={setPrice}
           />
-          <p className="action-note">{t.listNote}</p>
+          {latest === undefined && <p className="action-note">{t.listNote}</p>}
         </ActionForm>
       )}
     </>

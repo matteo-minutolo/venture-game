@@ -88,6 +88,7 @@ export function RoundAction({ round, position, fresh, onDone }: ActionProps & { 
           text={fill(t.subscribed, { amount: fmtExactMoney(round.myCommitment) })}
           fresh={fresh}
           others={0}
+          tab="subscriptions"
           proposal={withdrawSubscription(round, position.cash)}
           onDone={onDone}
         />

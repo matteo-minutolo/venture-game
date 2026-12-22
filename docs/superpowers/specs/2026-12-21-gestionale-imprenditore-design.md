@@ -106,6 +106,8 @@ Fino a 10 partite parallele, ciascuna con 1 salvataggio automatico e 5 manuali, 
 5. **Popolarità pubblica**: media, social, trattamento VIP.
 6. **Mondo reale e rifinitura**: pacchetto di aziende, marchi e persone reali; cura grafica.
 
+**Strato 6, indicazioni del committente (22 dicembre 2026) [Deciso]:** reali le aziende quotate con valore di borsa sopra il miliardo (circa 5.500 nel mondo), con nome e logo veri, e i 100 maggiori investitori e proprietari del mondo; inventate tutte le altre aziende e persone, con nomi e loghi che prendono spunto da quelli veri. I dati e i loghi reali li raccoglie l'assistente. Il pacchetto reale non va mai nel deposito pubblico: dove conservarlo si decide all'inizio dello strato 6. Lo strumento per creare il logo delle proprie aziende è anticipato allo strato 2.
+
 Ogni strato successivo avrà il proprio documento di progetto. Fino allo strato 6 il gioco usa un pacchetto di dati fittizio ma verosimile.
 
 ### Fondamenta da predisporre fin dallo strato 1

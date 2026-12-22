@@ -125,9 +125,10 @@ Ogni persona ha 100 punti di attenzione.
 | Consigliere | 5 |
 | Presidente | 10 |
 | Dirigente di primo livello | 50 |
-| Amministratore delegato | 80 |
+| Amministratore delegato | 60 |
 | Ogni posto di dirigente vuoto coperto dall'amministratore | +10 |
 
+- **Guidare da soli:** un amministratore senza dirigenti arriva a 100 esatti (60 + 4 × 10): può guidare una startup senza squadra, ma non gli resta spazio per altro.
 - **Oltre 100** tutti gli incarichi operativi di quella persona rendono peggio, in proporzione all'eccesso, e gli imprevisti finiscono male più spesso. Nessun divieto: è una scelta del giocatore.
 - **Il gioco lo mostra prima** che il giocatore accetti un incarico: attenzione attuale, attenzione dopo, effetto previsto.
 - Vale anche per le persone del mondo, che però non superano mai il limite di propria iniziativa.
@@ -154,6 +155,14 @@ Il progetto generale colloca la fama completa negli strati 3 e 5. Il committente
 
 Non c'è limite al numero di aziende fondate: il limite è l'attenzione e il capitale.
 
+## 11 bis. Loghi **[Deciso]**
+
+- **Ogni azienda ha un logo.** Per le aziende inventate il gioco lo genera da solo, in modo riproducibile, a partire da nome e settore: forma, colori, iniziali o simbolo, con uno stile che prende spunto dai marchi veri del settore senza copiarne nessuno.
+- **Strumento di creazione** per le aziende fondate dal giocatore: sceglie forma di fondo, simbolo da un catalogo, iniziali o testo, carattere, due colori e disposizione, con anteprima; può anche partire da una proposta casuale e modificarla. Il logo si può cambiare in seguito dalla scheda dell'azienda.
+- I loghi compaiono in elenco, scheda, portafoglio, notizie e classifiche.
+- I loghi sono descritti da pochi dati (forma, simbolo, colori, testo), non da immagini: entrano nel salvataggio senza appesantirlo.
+- I marchi reali arrivano con lo strato 6 e restano fuori da questo.
+
 ## 12. Il consiglio di amministrazione **[Proposta mia, approvata]**
 
 - **Chi ce l'ha:** ogni azienda con almeno un socio esterno ai fondatori. Da 3 a 7 posti, in crescita con lo stadio.
@@ -161,7 +170,10 @@ Non c'è limite al numero di aziende fondate: il limite è l'attenzione e il cap
   - per quota: diritto a un posto ogni 15–20% posseduto;
   - come condizione di un investimento: chi guida un aumento di capitale può chiederlo, e anche il giocatore può chiederlo quando investe;
   - su nomina dei soci, come consigliere indipendente.
-- **Come vota:** una testa, un voto. Il **Presidente** è eletto dal consiglio, decide che cosa si mette ai voti e quando, e in caso di parità il suo voto vale doppio.
+- **Posti protetti.** **[Scelta mia, da confermare]** Il posto ottenuto come condizione di un investimento è legato a quell'investitore: gli altri soci non possono toglierglielo finché tiene almeno metà delle quote comprate in quell'aumento. Lo stesso vale per i posti di diritto per quota. Solo i posti rimanenti (indipendenti) sono nominati e revocati dall'assemblea a maggioranza. Se i diritti superano i posti, il consiglio si allarga fino a 7; oltre, hanno precedenza le quote maggiori. Conseguenza voluta: dopo più aumenti di capitale gli investitori possono avere la maggioranza del consiglio anche se il fondatore ha ancora la maggioranza delle quote.
+- **Prima di accettare un investimento** con richiesta di posto, il gioco mostra come cambierebbe il consiglio e chi ne avrebbe la maggioranza.
+- **Come vota:** una testa, un voto.
+- **Il Presidente** **[Scelta mia, da confermare]** è eletto dal consiglio. Sceglie l'ordine dei punti, può rinviare un punto una sola volta, di una riunione (tre mesi), e in caso di parità il suo voto vale doppio. Non può rinviare un punto chiesto dalla maggioranza dei consiglieri, né la revoca dell'amministratore, né la propria.
 - **Chi decide che cosa:**
 
 | Chi | Decide |
@@ -208,7 +220,7 @@ Tre consegne giocabili, ognuna pubblicata sul link di prova. **[Scelta mia]**
 
 - **A — Le aziende hanno una squadra.** Rotta, dirigenti, attenzione e fama per tutte le aziende del mondo; consiglio di amministrazione con le materie spostate; parte «Governo» nella scheda; nuova taratura. Il giocatore è ancora solo socio, ma può ottenere un posto in consiglio e votare lì.
 - **B — Incarichi.** Schermata «Carriera», offerte e candidature, poteri per ruolo, presidenza, imprevisti, crescita dell'abilità.
-- **C — Fondatore.** Fondare da zero, scegliere chi guida, quote per i dirigenti, stipendio del fondatore, cacciata del fondatore, giocatori automatici contro le scorciatoie, taratura finale, istruzioni per il committente.
+- **C — Fondatore.** Loghi generati per tutte le aziende e strumento di creazione del logo; fondare da zero, scegliere chi guida, quote per i dirigenti, stipendio del fondatore, cacciata del fondatore, giocatori automatici contro le scorciatoie, taratura finale, istruzioni per il committente.
 
 ### Quando lo strato 2 è finito
 

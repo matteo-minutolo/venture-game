@@ -66,11 +66,11 @@
       "idea": 0,
       "seed": 1,
       "early": 1,
-      "growth": 0.9,
+      "growth": 0.95,
       "mature": 0.15,
       "decline": 0.3
     },
-    "edgeHalvedAtRevenueY": 10000000000,
+    "edgeHalvedAtRevenueY": 5000000000,
     "noiseSd": {
       "idea": 0,
       "seed": 0.08,
@@ -164,7 +164,7 @@
       "reversion": 0.006
     },
     "investing": {
-      "margin": 0.32,
+      "margin": 0.28,
       "roundsPerInvestor": 1.2,
       "choosiness": [0.4, 2],
       "perStar": 0.3,
@@ -194,8 +194,8 @@
       "existingFounderProbability": 0.15,
       "sentimentOnFounding": 0.5
     },
-    "roundPriceNoise": 0.25,
-    "roundPriceSentiment": 0.15,
+    "roundPriceNoise": 0.15,
+    "roundPriceSentiment": 0.05,
     "dividendPayout": 0.4,
     "mna": {
       "offerProbabilityM": {

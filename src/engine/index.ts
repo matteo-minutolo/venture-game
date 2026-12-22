@@ -30,3 +30,4 @@ export * from './proposals';
 export * from './player';
 export * from './viewTypes';
 export * from './views';
+export * from './save';

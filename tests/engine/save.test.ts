@@ -1,0 +1,173 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { issueShares } from '../../src/engine/captable';
+import { loadDataPack } from '../../src/engine/datapack';
+import { checkInvariants } from '../../src/engine/invariants';
+import { addPlayer, applyCommand } from '../../src/engine/player';
+import { deserialize, migrations, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
+import { advanceDays } from '../../src/engine/tick';
+import type { World } from '../../src/engine/types';
+import { createWorld } from '../../src/engine/worldgen';
+import { mkWorld, PLAYER } from './helpers';
+
+const pack = loadDataPack(rawFittizioIt);
+
+/** A mid-month world in which the player has something of every kind under way. */
+function busyWorld(): World {
+  const w = createWorld(pack, { seed: 5, scale: 0.1 });
+  const player = addPlayer(w, { ...PLAYER, start: 'large' });
+  advanceDays(w, 75);
+
+  const unlisted = Object.values(w.companies).filter((c) => !c.listed);
+  const [owned, wanted] = [unlisted[0]!, unlisted[1]!];
+  issueShares(w, owned.id, player, owned.sharesOutstanding);
+  expect(applyCommand(w, { c: 'proposeMotion', companyId: owned.id, kind: 'seekSale' }))
+    .toEqual({ ok: true });
+  expect(applyCommand(w, {
+    c: 'listForSale', companyId: owned.id, shares: 10, pricePerShare: 1_000_000_00,
+  })).toEqual({ ok: true });
+  const seller = Object.keys(wanted.shares).map(Number)
+    .find((id) => w.persons[id] !== undefined || w.funds[id] !== undefined)!;
+  expect(applyCommand(w, {
+    c: 'offerBuyPrivate', companyId: wanted.id, sellerId: seller, shares: 1, pricePerShare: 1_00,
+  })).toEqual({ ok: true });
+  const subscribed = Object.values(w.rounds).some((r) => r.status === 'open' && applyCommand(w, {
+    c: 'subscribeRound', roundId: r.id, amount: r.minTicket,
+  }).ok);
+  expect(subscribed).toBe(true);
+  return w;
+}
+
+function errorOf(json: string): SaveError {
+  try {
+    deserialize(json);
+  } catch (error) {
+    expect(error).toBeInstanceOf(SaveError);
+    return error as SaveError;
+  }
+  throw new Error('it loaded');
+}
+
+describe('serialize / deserialize', () => {
+  it('round-trips exactly and resumes identically', () => {
+    const a = createWorld(pack, { seed: 3, scale: 0.1 });
+    advanceDays(a, 100);
+    const b = deserialize(serialize(a));
+    expect(JSON.stringify(b)).toBe(JSON.stringify(a));
+    advanceDays(a, 100);
+    advanceDays(b, 100);
+    expect(JSON.stringify(b)).toBe(JSON.stringify(a));
+  });
+
+  describe('with a player and pending items', () => {
+    let saved: string;
+    let original: World;
+    beforeAll(() => {
+      original = busyWorld();
+      saved = serialize(original);
+    });
+
+    it('keeps them all and goes on the same way', () => {
+      const copy = deserialize(saved);
+      expect(JSON.stringify(copy)).toBe(JSON.stringify(original));
+      expect(Object.keys(copy.player!.offers)).toHaveLength(1);
+      expect(Object.keys(copy.player!.listings)).toHaveLength(1);
+      expect(Object.values(copy.motions).some((m) => m.status === 'open')).toBe(true);
+      expect(Object.values(copy.rounds).some((r) => r.status === 'open')).toBe(true);
+      advanceDays(original, 200);
+      advanceDays(copy, 200);
+      expect(JSON.stringify(copy)).toBe(JSON.stringify(original));
+    });
+  });
+
+  it('writes the current version, which new worlds already have', () => {
+    const w = createWorld(pack, { seed: 1, scale: 0.02 });
+    expect(w.version).toBe(SAVE_VERSION);
+    expect(JSON.parse(serialize(w)).version).toBe(SAVE_VERSION);
+  });
+
+  it('rejects bad input with a typed error', () => {
+    expect(() => deserialize('not json')).toThrowError(expect.objectContaining({ code: 'corrupt' }));
+    expect(() => deserialize('{"version":999}'))
+      .toThrowError(expect.objectContaining({ code: 'tooNew' }));
+    expect(() => deserialize('{"version":1}'))
+      .toThrowError(expect.objectContaining({ code: 'invalid' }));
+    for (const json of ['', '[]', 'null', '12', '"save"']) expect(errorOf(json).code).toBe('corrupt');
+    for (const json of ['{}', '{"version":"1"}', '{"version":1.5}', '{"version":0}']) {
+      expect(errorOf(json).code).toBe('invalid');
+    }
+  });
+
+  it('says which fields are missing or of the wrong type', () => {
+    const raw = JSON.parse(serialize(mkWorld(1)));
+    delete raw.companies;
+    raw.news = {};
+    const error = errorOf(JSON.stringify(raw));
+    expect(error.code).toBe('invalid');
+    expect(error.details).toEqual(expect.arrayContaining([
+      expect.stringContaining('companies'), expect.stringContaining('news'),
+    ]));
+  });
+
+  it('refuses a world with a broken invariant, saying which', () => {
+    const w = mkWorld(1);
+    w.cash[10] = 5;
+    const error = errorOf(serialize(w));
+    expect(error.code).toBe('invalid');
+    expect(error.details).toContain('total cash is 5');
+    expect(error.details!.length).toBeLessThanOrEqual(10);
+  });
+
+  it('refuses a world too malformed to be checked', () => {
+    const raw = JSON.parse(serialize(mkWorld(1)));
+    raw.companies = { 10: null };
+    expect(errorOf(JSON.stringify(raw)).code).toBe('invalid');
+  });
+
+  it('refuses a world whose data pack is not valid', () => {
+    const raw = JSON.parse(serialize(mkWorld(1)));
+    raw.pack.sectors = [];
+    const error = errorOf(JSON.stringify(raw));
+    expect(error.code).toBe('invalid');
+    expect(error.details!.join()).toContain('sectors');
+    expect(checkInvariants(raw)).toEqual([]);
+  });
+
+  describe('migrations', () => {
+    it('are applied in order, from the version of the save to the current one', () => {
+      const raw = JSON.parse(serialize(mkWorld(1)));
+      delete raw.settings;
+      delete raw.attention;
+      raw.version = -1;
+      const applied: number[] = [];
+      migrations[-1] = (old) => {
+        applied.push(old.version as number);
+        return { ...old, settings: { autoPauseOnDecision: false } };
+      };
+      migrations[0] = (old) => {
+        applied.push(old.version as number);
+        return { ...old, attention: { motionIds: [] } };
+      };
+      try {
+        const w = deserialize(JSON.stringify(raw));
+        expect(applied).toEqual([-1, 0]);
+        expect(w.version).toBe(SAVE_VERSION);
+        expect(w.settings.autoPauseOnDecision).toBe(false);
+      } finally {
+        delete migrations[-1];
+        delete migrations[0];
+      }
+    });
+
+    it('report a failure of their own as an invalid save', () => {
+      migrations[0] = () => {
+        throw new TypeError('unexpected shape');
+      };
+      try {
+        expect(errorOf('{"version":0}').code).toBe('invalid');
+      } finally {
+        delete migrations[0];
+      }
+    });
+  });
+});

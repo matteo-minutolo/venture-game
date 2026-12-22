@@ -8,6 +8,8 @@ type Message = { t: 'claim'; from: string } | { t: 'held'; from: string; to: str
 
 export interface Hold {
   release(): void;
+  /** Asks the other tabs again: true if one has the game as well. */
+  isShared(): Promise<boolean>;
 }
 
 /**
@@ -15,13 +17,16 @@ export interface Hold {
  * called when another tab says the same to this one.
  */
 function join(gameId: string, isHolding: () => boolean, onHeld: () => void) {
-  if (typeof BroadcastChannel === 'undefined') return { claim() {}, release() {} };
+  if (typeof BroadcastChannel === 'undefined') return { claim() {}, release() {}, isShared: async () => false };
+  let wasHeld = false;
   const channel = new BroadcastChannel(`venture-game/${gameId}`);
   const me = crypto.randomUUID();
   const say = (m: Message) => channel.postMessage(m);
   channel.onmessage = ({ data }: MessageEvent<Message>) => {
     if (data.t === 'held') {
-      if (data.to === me) onHeld();
+      if (data.to !== me) return;
+      wasHeld = true;
+      onHeld();
     } else if (isHolding() || me < data.from) {
       // Of two tabs that ask together, one must win.
       say({ t: 'held', from: me, to: data.from });
@@ -29,7 +34,16 @@ function join(gameId: string, isHolding: () => boolean, onHeld: () => void) {
       onHeld();
     }
   };
-  return { claim: () => say({ t: 'claim', from: me }), release: () => channel.close() };
+  const claim = () => say({ t: 'claim', from: me });
+  return {
+    claim,
+    release: () => channel.close(),
+    async isShared() {
+      claim();
+      await new Promise((resolve) => setTimeout(resolve, ANSWER_MS));
+      return wasHeld;
+    },
+  };
 }
 
 /** Takes a game just made, which no other tab can have. */

@@ -26,11 +26,13 @@ export function SaveButton() {
 export function SaveStatus() {
   const saving = useStore((s) => s.saving);
   const failed = useStore((s) => s.saveProblem !== null || s.isTaken);
+  const note = useStore((s) => s.crisisNote);
   // An attempt under way does not hide that the last one failed.
   const word = failed ? t.failed : saving === 'idle' ? '' : t[saving];
   return (
     <p className={failed ? 'save-status loss' : 'save-status'} data-testid="save-status">
       {word}
+      {note !== null && <span className="crisis-note">{note === 'noPlace' ? t.noPlace : t.crisisFailed}</span>}
     </p>
   );
 }

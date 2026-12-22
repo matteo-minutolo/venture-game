@@ -1,19 +1,25 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
-import type { CompanyFilter, CompanySort, Header } from '../engine/viewTypes';
+import type { CharacterView, CompanyFilter, CompanySort, Header } from '../engine/viewTypes';
 import type { Command, Id, PlayerSetup, World } from '../engine/types';
-import { MAX_MANUAL, readPacked } from '../storage/saves';
-import type { Slot } from '../storage/saves';
+import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
+import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
 import type { Speed } from '../worker/protocol';
 import { Autosave } from './autosave';
 import type { SaveReport } from './autosave';
+import { CrisisWatch } from './crisis';
+import type { CrisisNote, KeptSave } from './crisis';
 import { Keeper } from './keeper';
-import { download, newestOf, refreshLibrary, savesOf, useLibrary } from './library';
-import { refusalOf } from './refusals';
+import {
+  download, newestOf, refreshLibrary, removeGame, removeSave, savesOf, useLibrary,
+} from './library';
+import { OpenElsewhereError, refusalOf } from './refusals';
 import type { Refusal } from './refusals';
 import { startSimulation } from './simulation';
 import type { Simulation } from './simulation';
+
+import { it } from '../i18n/it';
 
 export type { Refusal } from './refusals';
 
@@ -76,6 +82,8 @@ interface State {
   saveProblem: Refusal | null;
   /** The running game is open in another tab as well: this one no longer saves it. */
   isTaken: boolean;
+  /** Why there is no save from before the crisis the player is in. */
+  crisisNote: CrisisNote;
   /** The place last saved in by hand since the game was opened. */
   lastSlot: number | null;
   done: Done | null;
@@ -126,8 +134,15 @@ interface State {
   loadSave(gameId: string, slot: Slot): Promise<Refusal | null>;
   /** The same for the save of the game made last. */
   resume(gameId: string): Promise<Refusal | null>;
-  /** Saves the running game in a place of the player's choice; returns why it did not. */
-  saveTo(slot: Exclude<Slot, 'auto'>, label: string): Promise<Refusal | null>;
+  /**
+   * Saves the running game in a place of the player's choice; returns why it did not. `expected` is
+   * when the save now in that place was made, or null if it is empty: anything else is not replaced.
+   */
+  saveTo(slot: Exclude<Slot, 'auto'>, label: string, expected: number | null): Promise<Refusal | null>;
+  /** Deletes a save of any game; returns why it did not. */
+  deleteSave(gameId: string, slot: Slot): Promise<Refusal | null>;
+  /** Deletes a game and its saves. The running one is left only once it is gone. */
+  deleteGame(gameId: string): Promise<Refusal | null>;
   /** Saves without asking anything, or goes where the player can choose the place. */
   quickSave(): Promise<void>;
   /** Has the browser download the running game. */
@@ -150,6 +165,7 @@ const NO_GAME = {
   client: null, gameName: '', hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
   stoppedToDecide: false, crash: null,
   keeper: null, autosave: null, gameId: null, saving: 'idle', saveProblem: null, isTaken: false, lastSlot: null,
+  crisisNote: null,
   done: null, loadProblem: null,
   params: {}, market: FIRST_MARKET, news: FIRST_NEWS, dealsTab: 'rounds', commands: 0,
 } as const;
@@ -274,7 +290,7 @@ export const useStore = create<State>()((set, get) => ({
 
   async loadGame(name, world) {
     const simulation = await startSimulation((client) => client.load(world));
-    await openNew(name, simulation, await hasPlayerIn(simulation));
+    await openNew(name, simulation, (await playerIn(simulation)) !== null);
   },
 
   async loadSave(gameId, slot) {
@@ -292,12 +308,28 @@ export const useStore = create<State>()((set, get) => ({
       await autosave?.settled();
       const file = await readPacked(gameId, slot);
       const simulation = await startSimulation((client) => client.load(file));
-      show(simulation, keeper, await hasPlayerIn(simulation), false);
+      const player = await playerIn(simulation);
+      // Another tab may have answered only now.
+      if (keeper.isTaken) {
+        simulation.client.close();
+        throw new OpenElsewhereError();
+      }
+      const isSolvent = player !== null && player.cash >= 0 && slot === 'auto';
+      const meta = savesOf(gameId).find((s) => s.slot === slot);
+      show(simulation, keeper, player !== null, {
+        from: slot,
+        months: player?.negativeMonths ?? 0,
+        save: isSolvent && meta !== undefined
+          ? { data: await file.arrayBuffer(), dateIso: meta.dateIso, savedAt: meta.savedAt }
+          : null,
+      });
       return null;
     } catch (error) {
       if (!isSame) keeper?.release();
       const why = refusalOf(error, 'loadFailed');
       set({ loadProblem: { gameId, slot, why } });
+      // It is said there, next to the other saves of the game.
+      if (get().client !== null && get().screen !== 'games') get().go('games');
       if (why === 'saveNotFound') void refreshLibrary();
       return why;
     } finally {
@@ -307,22 +339,20 @@ export const useStore = create<State>()((set, get) => ({
 
   async resume(gameId) {
     const newest = newestOf(savesOf(gameId));
-    const why = newest === undefined ? 'saveNotFound' : await get().loadSave(gameId, newest.slot);
-    // The other saves of the game are there.
-    if (why !== null && get().client !== null) get().go('games');
-    return why;
+    return newest === undefined ? 'saveNotFound' : get().loadSave(gameId, newest.slot);
   },
 
-  async saveTo(slot, label) {
+  async saveTo(slot, label, expected) {
     const { client, keeper, autosave } = get();
     if (client === null || keeper === null || autosave === null) return 'saveFailed';
     const mark = autosave.mark();
     try {
       const packed = await client.pack();
-      await keeper.write(slot, packed, label);
-      autosave.kept({ ...mark, day: packed.day });
+      await keeper.write(slot, packed, label, expected);
+      autosave.kept(slot, { ...mark, day: packed.day });
     } catch (error) {
-      void refreshLibrary();
+      // What the player is asked next must be about what is there now.
+      await refreshLibrary();
       return refusalOf(error);
     }
     await refreshLibrary();
@@ -332,31 +362,76 @@ export const useStore = create<State>()((set, get) => ({
     return null;
   },
 
+  async deleteSave(gameId, slot) {
+    const { keeper, autosave } = get();
+    if (keeper === null || autosave === null || keeper.gameId !== gameId) return removeSave(gameId, slot);
+    if (await keeper.isShared()) return 'openElsewhere';
+    // No automatic save may land between the deletion and the note taken of it.
+    const letGo = autosave.hold();
+    await autosave.settled();
+    const why = await removeSave(gameId, slot, true);
+    if (why === null) {
+      autosave.dropped(slot);
+      if (get().keeper === keeper && get().lastSlot === slot) set({ lastSlot: null });
+    }
+    letGo();
+    return why;
+  },
+
+  async deleteGame(gameId) {
+    const { keeper, autosave } = get();
+    if (keeper === null || autosave === null || keeper.gameId !== gameId) return removeGame(gameId);
+    if (await keeper.isShared()) return 'openElsewhere';
+    const letGo = autosave.hold();
+    await autosave.settled();
+    const why = await removeGame(gameId, true);
+    // Until then the player goes on with it, as if nothing had been asked.
+    if (why !== null) letGo();
+    else if (get().keeper === keeper) get().leaveGame('title');
+    return why;
+  },
+
   async quickSave() {
-    const { client, crash, gameId, lastSlot } = get();
+    const { client, crash, header, gameId, lastSlot } = get();
     if (client === null || crash !== null) return;
-    if (quickSaving) {
-      // The one under way may have missed what the player did just before asking.
-      saveAgain = true;
+    if (header?.gameOver === true) {
+      // The end is worth keeping only if the player says where: a good save must not make room for it.
+      get().go('games');
       return;
     }
-    const saves = savesOf(gameId);
+    const underWay = quickSaves.get(client);
+    if (underWay !== undefined) {
+      // It may have missed what the player did just before asking.
+      underWay.again = true;
+      return;
+    }
+    const quick = { again: false };
+    quickSaves.set(client, quick);
+    let saves: SaveMeta[];
+    try {
+      // Read now: a place must not be taken for free because the list on show is old.
+      saves = gameId === null ? [] : await listSaves(gameId);
+    } catch (error) {
+      quickSaves.delete(client);
+      if (get().client === client) set({ saveProblem: refusalOf(error, 'slotsUnreadable') });
+      return;
+    }
     const places = Array.from({ length: MAX_MANUAL }, (_, i) => i + 1);
     const slot = lastSlot ?? places.find((n) => !saves.some((s) => s.slot === n));
     if (slot === undefined) {
+      quickSaves.delete(client);
       get().go('games');
       set({ done: { kind: 'chooseSlot' } });
       return;
     }
-    quickSaving = true;
-    const label = saves.find((s) => s.slot === slot)?.label ?? '';
-    const why = await get().saveTo(slot as Exclude<Slot, 'auto'>, label);
-    quickSaving = false;
-    const isWanted = saveAgain;
-    saveAgain = false;
+    const old = saves.find((s) => s.slot === slot);
+    const why = await get().saveTo(slot as Exclude<Slot, 'auto'>, old?.label ?? '', old?.savedAt ?? null);
+    quickSaves.delete(client);
     if (get().client !== client) return;
-    if (why !== null) set({ saveProblem: why });
-    else if (isWanted) await get().quickSave();
+    // If something else has just taken the place, there may be another.
+    if (why === 'slotChanged') set({ lastSlot: null });
+    if (why === 'slotChanged' || (why === null && quick.again)) await get().quickSave();
+    else if (why !== null) set({ saveProblem: why });
   },
 
   async exportGame() {
@@ -377,12 +452,17 @@ export const useStore = create<State>()((set, get) => ({
   },
 }));
 
-/** Of `quickSave`, which the keys can ask for at any time. */
-let quickSaving = false;
-let saveAgain = false;
+/** The saves of `quickSave` under way, by game: the keys can ask for another at any time. */
+const quickSaves = new Map<SimClient, { again: boolean }>();
 
-async function hasPlayerIn({ client }: Simulation): Promise<boolean> {
-  return (await client.query<unknown>('character')) !== null;
+/** Null when only watching. If there is no answer the simulation is closed. */
+async function playerIn({ client }: Simulation): Promise<CharacterView | null> {
+  try {
+    return await client.query<CharacterView | null>('character');
+  } catch (error) {
+    client.close();
+    throw error;
+  }
 }
 
 /** Shows a game that is not stored yet, and stores it if the browser lets it. */
@@ -397,11 +477,18 @@ async function openNew(name: string, simulation: Simulation, hasPlayer: boolean)
       throw error;
     }
   }
-  show(simulation, keeper, hasPlayer, true);
+  show(simulation, keeper, hasPlayer, { from: null, months: 0, save: null });
+}
+
+/** How a game starts here: from which save, if any, and what `CrisisWatch` needs to know. */
+interface Start {
+  from: Slot | null;
+  months: number;
+  save: KeptSave | null;
 }
 
 /** Puts the game on the screen, in place of the one under way. */
-function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer: boolean, isNew: boolean): void {
+function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer: boolean, start: Start): void {
   const { getState: get, setState: set } = useStore;
   const isCurrent = () => get().client === client;
   closeGame(keeper);
@@ -414,6 +501,8 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
   });
   client.onTick((h, autoPaused) => {
     if (!isCurrent()) return;
+    // The end takes the place of any screen but that of the games, where the player goes after it.
+    if (h.gameOver && get().header?.gameOver !== true && get().screen === 'games') get().go('overview');
     if (autoPaused) {
       set({ header: h });
       stopToDecide(client);
@@ -421,22 +510,33 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
       set(h.pendingDecisions === 0 ? { header: h, stoppedToDecide: false } : { header: h });
     }
     get().autosave?.tick(h);
+    if (hasPlayer) crisis.tick(h);
   });
   const first = header();
+  const crisis = new CrisisWatch({
+    months: async () => (await client.query<CharacterView | null>('character'))?.negativeMonths ?? null,
+    keep: async (save) => {
+      const isKept = await keeper.keep(save, it.save.crisisLabel);
+      await refreshLibrary();
+      return isKept;
+    },
+    report: (crisisNote) => isCurrent() && set({ crisisNote }),
+  }, start);
   const autosave = new Autosave({
     pack: () => client.pack(),
     write: async (packed) => {
-      await keeper.write('auto', packed, '');
+      const { dateIso, savedAt } = await keeper.write('auto', packed, '');
+      crisis.saved(packed, { data: packed.data, dateIso, savedAt });
       await refreshLibrary();
     },
     report: (r) => isCurrent() && set({ ...reported(r), gameId: keeper.gameId }),
-  }, first, isNew);
+  }, first, start.from);
   game += 1;
   set({
     ...NO_GAME, client, gameName: keeper.name, hasPlayer, header: first, keeper, autosave, gameId: keeper.gameId,
   });
   get().go(hasPlayer ? 'overview' : 'market');
-  if (isNew) autosave.begin();
+  if (start.from === null) autosave.begin();
 }
 
 function reported(r: SaveReport): Partial<State> {
@@ -453,7 +553,9 @@ function closeGame(next?: Keeper): void {
   if (keeper !== next) keeper?.release();
 }
 
-function onTaken(): void {
+/** For the game on show only: one still being opened is refused by `loadSave`. */
+function onTaken(keeper: Keeper): void {
+  if (useStore.getState().keeper !== keeper) return;
   useStore.getState().autosave?.stop();
   useStore.setState({ isTaken: true });
 }

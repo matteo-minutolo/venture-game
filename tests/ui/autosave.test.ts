@@ -23,7 +23,7 @@ function game({ fresh = false, start = '2027-02-10' } = {}) {
       const { day, dateIso } = now;
       packs.push({
         resolve: async (change = {}) => {
-          resolve({ data: new ArrayBuffer(1), day, dateIso, netWorth: 0, gameOver: false, ...change });
+          resolve({ data: new ArrayBuffer(1), day, dateIso, netWorth: 0, cash: 0, gameOver: false, ...change });
           await vi.advanceTimersByTimeAsync(0);
         },
         reject: async (e) => {
@@ -37,7 +37,7 @@ function game({ fresh = false, start = '2027-02-10' } = {}) {
       written.push(p.dateIso);
     },
     report: (r) => void reports.push(r.phase === 'failed' ? `failed ${r.why}` : r.phase),
-  }, now, fresh);
+  }, now, fresh ? null : 'auto');
   return {
     autosave, packs, written, reports,
     failWith: (error: unknown) => void (writing = () => Promise.reject(error)),
@@ -58,6 +58,7 @@ describe('the automatic save', () => {
     g.day('2027-04-01');
     expect(g.packs).toHaveLength(1);
     await g.packs[0]!.resolve();
+    await wait(10_000);
     g.day('2027-06-30');
     expect(g.packs).toHaveLength(1);
     // At high speed the first day itself may never be seen.
@@ -112,13 +113,72 @@ describe('the automatic save', () => {
     expect(g.packs).toHaveLength(2);
   });
 
-  test('does not wait when the quarter changes', async () => {
+  test('at one month a second is made every 10 seconds, though quarters are shorter', async () => {
+    const g = game({ start: '2027-01-01' });
+    const started: number[] = [];
+    let seen = 0;
+    for (let ms = 100; ms <= 65_000; ms += 100) {
+      await wait(100);
+      g.day(new Date(Date.UTC(2027, 0, 1) + (ms / 1000) * 30 * 86_400_000).toISOString().slice(0, 10));
+      if (g.packs.length > seen) {
+        started.push(ms);
+        await g.packs[seen++]!.resolve();
+      }
+    }
+    expect(started.length).toBe(7);
+    for (let i = 1; i < started.length; i++) {
+      expect(started[i]! - started[i - 1]!).toBeGreaterThanOrEqual(10_000);
+      expect(started[i]! - started[i - 1]!).toBeLessThanOrEqual(10_200);
+    }
+  });
+
+  test('at full speed is made at most once in 10 seconds, and never forgotten', async () => {
+    const g = game({ start: '2027-01-01' });
+    const quarters = ['-01-01', '-04-01', '-07-01', '-10-01'];
+    for (let i = 1; i < 100; i++) {
+      g.day(`${2027 + Math.floor(i / 4)}${quarters[i % 4]}`);
+      const last = g.packs.at(-1);
+      if (last !== undefined) await last.resolve();
+      await wait(300);
+    }
+    // Just under 30 seconds of play.
+    expect(g.packs.length).toBe(3);
+    // Time stops by itself, without a word to the autosave: the last quarter is still saved.
+    await wait(10_000);
+    expect(g.packs.length).toBe(4);
+    await g.packs[3]!.resolve();
+    expect(g.written.at(-1)).toBe('2051-10-01');
+  });
+
+  test('starts again when the save that held the game is deleted', async () => {
+    const g = game();
+    expect(g.autosave.hasUnsaved()).toBe(false);
+    g.autosave.dropped('auto');
+    expect(g.autosave.hasUnsaved()).toBe(true);
+    expect(g.packs).toHaveLength(1);
+    await g.packs[0]!.resolve();
+    expect(g.autosave.hasUnsaved()).toBe(false);
+    // Another place that held it no longer counts either.
+    g.autosave.acted();
+    g.autosave.kept(1, g.autosave.mark());
+    expect(g.autosave.hasUnsaved()).toBe(false);
+    g.autosave.dropped(2);
+    expect(g.autosave.hasUnsaved()).toBe(false);
+    g.autosave.dropped(1);
+    expect(g.autosave.hasUnsaved()).toBe(true);
+    void g.autosave.leaving();
+    expect(g.packs).toHaveLength(2);
+  });
+
+  test('waits for its 10 seconds when the quarter changes', async () => {
     const g = game();
     g.day('2027-03-30');
     g.autosave.paused();
     await g.packs[0]!.resolve();
     await wait(1000);
     g.day('2027-04-01');
+    expect(g.packs).toHaveLength(1);
+    await wait(9000);
     expect(g.packs).toHaveLength(2);
   });
 
@@ -194,6 +254,7 @@ describe('the automatic save', () => {
     expect(g.reports).toEqual(['saving', 'failed storageFull']);
     expect(g.autosave.hasUnsaved()).toBe(true);
     g.writeAgain();
+    await wait(10_000);
     g.day('2027-07-01');
     await g.packs[1]!.resolve();
     expect(g.reports.slice(2)).toEqual(['saving', 'saved']);
@@ -206,11 +267,11 @@ describe('the automatic save', () => {
     g.day('2027-02-12');
     expect(g.autosave.hasUnsaved()).toBe(true);
     const mark = g.autosave.mark();
-    g.autosave.kept(g.autosave.mark());
+    g.autosave.kept(1, g.autosave.mark());
     expect(g.autosave.hasUnsaved()).toBe(false);
     g.autosave.acted();
     expect(g.autosave.hasUnsaved()).toBe(true);
-    g.autosave.kept(mark);
+    g.autosave.kept(1, mark);
     expect(g.autosave.hasUnsaved()).toBe(true);
   });
 });

@@ -81,8 +81,10 @@ function Slots({ game, saves, ask, open }: {
               ) : (
                 <>
                   <span className="num">{fmtDate(save.dateIso)}</span>
-                  <span className="slot-label" title={save.label}>{save.label}</span>
-                  <span className="quiet">{fill(t.slotSavedAt, { when: fmtAgo(save.savedAt, Date.now()) })}</span>
+                  <span className="slot-about">
+                    {save.label !== '' && <span className="slot-label" title={save.label}>{save.label}</span>}
+                    <span className="quiet">{fill(t.slotSavedAt, { when: fmtAgo(save.savedAt, Date.now()) })}</span>
+                  </span>
                   <span className="quiet num numeric">{fmtBytes(save.bytes)}</span>
                 </>
               )}
@@ -174,19 +176,23 @@ function LoadTrouble() {
   const canTryAnother = others && game !== undefined && problem.why !== 'openElsewhere';
   return (
     <p className="help error" role="alert">
-      {it.errors[problem.why]} {canTryAnother && fill(t.tryAnother, { name: game.name })}
+      {game === undefined || problem.why === 'openElsewhere'
+        ? it.errors[problem.why]
+        : fill(t.troubleIn, { name: game.name, slot: slotName(problem.slot), why: it.errors[problem.why] })}{' '}
+      {canTryAnother && fill(t.tryAnother, { name: game.name })}
     </p>
   );
 }
 
 export function GameList() {
-  const { games, saves } = useLibrary();
+  const { games, saves, problem: listProblem } = useLibrary();
   const running = useStore((s) => s.gameId);
   const problem = useStore((s) => s.loadProblem);
   return (
     <>
       <LoadTrouble />
-      {games?.length === 0 && <p className="quiet">{t.none}</p>}
+      {listProblem !== null && games?.length !== 0 && <p className="help error">{it.errors[listProblem]}</p>}
+      {listProblem === null && games?.length === 0 && <p className="quiet">{t.none}</p>}
       <ul className="games">
         {games?.map((game) => {
           const hasTrouble = problem?.gameId === game.id && problem.why !== 'openElsewhere';

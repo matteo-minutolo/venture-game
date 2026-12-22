@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import type { GameMeta, PackedWorld, SaveMeta, Slot } from '../../storage/saves';
 import { fmtAgo, fmtDate, fmtDuration, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { addGame, removeGame, removeSave, useLibrary } from '../library';
+import { addGame, useLibrary } from '../library';
 import { useStore } from '../store';
 import { Dialog } from './ConfirmDialog';
 
@@ -122,7 +122,8 @@ export function SaveDialog({ slot, old, onDone, onCancel }: Closing & {
 }) {
   const saveTo = useStore((s) => s.saveTo);
   const today = useStore((s) => s.header?.dateIso);
-  const [label, setLabel] = useState(old?.label ?? '');
+  // The game as it is now is not from before the crisis.
+  const [label, setLabel] = useState(old === undefined || old.label === it.save.crisisLabel ? '' : old.label);
   const d = t.saveDialog;
   const words = {
     n: String(slot), date: today === undefined ? '' : fmtDate(today),
@@ -134,7 +135,7 @@ export function SaveDialog({ slot, old, onDone, onCancel }: Closing & {
       title={fill(old ? d.replaceTitle : d.title, words)}
       text={fill(old ? replaceText : d.text, words)}
       action={old ? d.replace : d.confirm}
-      act={async () => textFor(await saveTo(slot, label.trim()))}
+      act={async () => textFor(await saveTo(slot, label.trim(), old?.savedAt ?? null))}
       onDone={onDone}
       onCancel={onCancel}
     >
@@ -147,13 +148,16 @@ export function SaveDialog({ slot, old, onDone, onCancel }: Closing & {
 }
 
 export function DeleteSaveDialog({ game, save, onDone, onCancel }: Closing & { game: GameMeta; save: SaveMeta }) {
+  const deleteSave = useStore((s) => s.deleteSave);
+  const isRunning = useStore((s) => s.gameId === game.id);
   const d = t.deleteDialog;
   return (
     <Dialog
       title={d.title}
       text={fill(d.text, { slot: slotName(save.slot), name: game.name, date: fmtDate(save.dateIso) })}
+      note={isRunning && isUnderWay() && save.slot === 'auto' ? d.again : undefined}
       action={d.confirm}
-      act={async () => textFor(await removeSave(game.id, save.slot))}
+      act={async () => textFor(await deleteSave(game.id, save.slot))}
       onDone={onDone}
       onCancel={onCancel}
     />
@@ -161,21 +165,17 @@ export function DeleteSaveDialog({ game, save, onDone, onCancel }: Closing & { g
 }
 
 export function DeleteGameDialog({ game, count, onDone, onCancel }: Closing & { game: GameMeta; count: number }) {
+  const deleteGame = useStore((s) => s.deleteGame);
   const isRunning = useStore((s) => s.gameId === game.id);
   const d = t.deleteGameDialog;
   const many = fill(d.withMany, { n: fmtNumber(count) });
-  const act = async () => {
-    // It would otherwise be saved again.
-    if (isRunning) useStore.getState().leaveGame('title');
-    return textFor(await removeGame(game.id));
-  };
   return (
     <Dialog
       title={fill(d.title, { name: game.name })}
       text={count === 0 ? d.withNone : count === 1 ? d.withOne : many}
       note={isRunning ? d.running : undefined}
       action={d.confirm}
-      act={act}
+      act={async () => textFor(await deleteGame(game.id))}
       onDone={onDone}
       onCancel={onCancel}
     />

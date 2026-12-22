@@ -41,3 +41,14 @@ test('a tab that wakes up late takes its game back from the one that did not hea
   second!.release();
   asleep.close();
 });
+
+test('a tab that has a game can ask whether another has it too', async () => {
+  const first = (await holdGame('f'))!;
+  expect(await first.isShared()).toBe(false);
+  const taken = vi.fn();
+  const second = holdNewGame('f', taken);
+  expect(await second.isShared()).toBe(true);
+  expect(taken).toHaveBeenCalled();
+  first.release();
+  second.release();
+});

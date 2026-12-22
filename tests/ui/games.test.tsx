@@ -12,7 +12,9 @@ import type { Slot } from '../../src/storage/saves';
 import { App } from '../../src/ui/App';
 import { refreshLibrary, useLibrary } from '../../src/ui/library';
 import { useStore } from '../../src/ui/store';
-import { holdGame } from '../../src/ui/tabs';
+import { holdGame, holdNewGame } from '../../src/ui/tabs';
+import { balance, transfer } from '../../src/engine/ledger';
+import { WORLD } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
 import { loadDataPack } from '../../src/engine/datapack';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
@@ -69,6 +71,8 @@ const pass = (days: number) => act(async () => {
   // The page hears of it a moment later.
   await new Promise((resolve) => setTimeout(resolve, 5));
 });
+/** The page is hidden or closed. */
+const leavePage = () => act(async () => void window.dispatchEvent(new Event('pagehide')));
 const slot = (n: Slot) => screen.getByTestId(`slot-${n}`);
 const today = () => state().header!.dateIso;
 
@@ -158,6 +162,7 @@ describe('the first screen', () => {
     await press('Continua');
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain(text.errors.saveCorrupt);
+    expect(alert.textContent).toContain('Automatico');
     expect(alert.textContent).toContain('Prova con un altro salvataggio di «Prova»');
     expect(state().client).toBeNull();
     await press('Carica: Posto 2');
@@ -255,7 +260,7 @@ describe('saving by hand', () => {
     await press('Continua');
     await waitFor(() => expect(state().gameId).toBe(g.id));
     await press('Salva');
-    expect(state().screen).toBe('games');
+    await waitFor(() => expect(state().screen).toBe('games'));
     expect(screen.getByTestId('done-notice').textContent).toBe(text.games.chooseSlot);
     expect((await listSaves(g.id)).map((s) => s.label)).toEqual([1, 2, 3, 4, 5].map((n) => `nota ${n}`));
   });
@@ -401,11 +406,264 @@ describe('loading while a game is running', () => {
   });
 });
 
+describe('deleting what holds the running game', () => {
+  test('the automatic save: it is made again, and nothing is called saved meanwhile', async () => {
+    await playing();
+    const { gameId } = state();
+    await press('Elimina: Automatico');
+    await confirm('Elimina');
+    await waitFor(async () => expect((await listSaves(gameId!)).map((s) => s.slot)).toEqual(['auto']));
+    await press('Nuova partita');
+    await waitFor(async () => expect((await dialog()).textContent).toContain(text.games.leaving.saved));
+    await confirm('Nuova partita');
+    expect(await listSaves(gameId!)).toHaveLength(1);
+  });
+
+  test('the automatic save, when a new one cannot be made: the player is told', async () => {
+    await playing();
+    const full = fillStorage();
+    await press('Elimina: Automatico');
+    await confirm('Elimina');
+    await screen.findByTestId('save-trouble');
+    await press('Nuova partita');
+    await waitFor(async () => expect((await dialog()).textContent).toContain(text.games.leaving.never));
+    full.mockRestore();
+  });
+
+  test('a save by hand: what it alone held is no longer called saved', async () => {
+    await playing();
+    await pass(5);
+    await press('Salva qui: Posto 1');
+    await confirm('Salva');
+    await press('Elimina: Posto 1');
+    await confirm('Elimina');
+    await press('Carica: Automatico');
+    expect((await dialog()).textContent).toContain('progressi non salvati');
+  });
+
+  test('a save of a game open in another tab is refused', async () => {
+    const g = await stored('Prova', ['auto', 1]);
+    const other = (await holdGame(g.id))!;
+    render(<App />);
+    await press(/^Salvataggi/);
+    await press('Elimina: Posto 1');
+    await press('Elimina', await dialog());
+    expect((await within(await dialog()).findByRole('alert')).textContent).toBe(text.errors.openElsewhere);
+    expect(await listSaves(g.id)).toHaveLength(2);
+    other.release();
+  });
+
+  test('the game itself, if the browser refuses: says so and goes on', async () => {
+    await playing();
+    const { client, gameId } = state();
+    const refused = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
+      throw new DOMException('no', 'UnknownError');
+    });
+    await press('Elimina la partita');
+    await press('Elimina tutto', await dialog());
+    expect(await within(await dialog()).findByRole('alert')).toBeTruthy();
+    refused.mockRestore();
+    expect(state()).toMatchObject({ client, gameId, screen: 'games' });
+    expect(await listSaves(gameId!)).toHaveLength(1);
+    // And it still saves itself.
+    await press('Annulla', await dialog());
+    await pass(5);
+    await leavePage();
+    await waitFor(async () => expect((await listSaves(gameId!))[0]!.dateIso).toBe('2027-01-06'));
+  });
+
+  test('the game itself, if another tab has it too: says so and keeps this copy', async () => {
+    await playing();
+    const { client, gameId } = state();
+    const other = holdNewGame(gameId!, () => {});
+    await press('Elimina la partita');
+    await press('Elimina tutto', await dialog());
+    expect((await within(await dialog()).findByRole('alert')).textContent).toBe(text.errors.openElsewhere);
+    expect(state().client).toBe(client);
+    expect(await listGames()).toHaveLength(1);
+    other.release();
+  });
+});
+
+describe('when the list cannot be read', () => {
+  const failToRead = (method: 'getAll' | 'index') =>
+    vi.spyOn(IDBObjectStore.prototype, method).mockImplementation(() => {
+      throw new DOMException('no', 'InvalidStateError');
+    });
+
+  test('the games on show stay, and Ctrl+S replaces nothing', async () => {
+    const g = await stored('Prova', [1, 2]);
+    render(<App />);
+    await press('Continua');
+    await waitFor(() => expect(state().gameId).toBe(g.id));
+    const failing = failToRead('getAll');
+    await act(refreshLibrary);
+    failing.mockRestore();
+    expect(useLibrary.getState().games).toHaveLength(1);
+    expect(useLibrary.getState().problem).toBe('listFailed');
+    await act(async () => void fireEvent.keyDown(window, { key: 's', ctrlKey: true }));
+    await waitFor(async () => expect((await listSaves(g.id)).map((s) => s.slot)).toEqual([1, 2, 3]));
+    expect((await listSaves(g.id)).map((s) => s.label)).toEqual(['nota 1', 'nota 2', '']);
+  });
+
+  test('Ctrl+S refuses if it cannot tell which places are free', async () => {
+    await playing();
+    const { gameId } = state();
+    const failing = failToRead('index');
+    await act(() => state().quickSave());
+    failing.mockRestore();
+    expect((await screen.findByTestId('save-trouble')).textContent).toContain(text.errors.slotsUnreadable);
+    expect((await listSaves(gameId!)).map((s) => s.slot)).toEqual(['auto']);
+  });
+
+  test('the first screen says that the games are not lost', async () => {
+    await stored('Prova');
+    const failing = failToRead('getAll');
+    render(<App />);
+    expect(await screen.findByText(text.errors.listFailed)).toBeTruthy();
+    failing.mockRestore();
+  });
+
+  test('a place filled meanwhile is not replaced without asking', async () => {
+    await playing();
+    await press('Salva qui: Posto 1');
+    await dialog();
+    await writeSave(state().gameId!, 1, world(1, 9), 'altro');
+    await press('Salva', await dialog());
+    expect((await within(await dialog()).findByRole('alert')).textContent).toBe(text.errors.slotChanged);
+    expect((await listSaves(state().gameId!)).find((s) => s.slot === 1)?.label).toBe('altro');
+    await waitFor(async () => expect((await dialog()).textContent).toContain('Sostituire il posto 1?'));
+  });
+});
+
+describe('two games in a row', () => {
+  test('a tab that answers late about the game being opened does not touch the running one', async () => {
+    const b = await stored('Altra');
+    await playing();
+    const { gameId } = state();
+    const asleep = new BroadcastChannel(`venture-game/${b.id}`);
+    asleep.onmessage = (e) => {
+      const { from } = (e as MessageEvent<{ from: string }>).data;
+      setTimeout(() => asleep.postMessage({ t: 'held', from: 'x', to: from }), 350);
+    };
+    const post = SmallWorker.prototype.postMessage;
+    vi.spyOn(SmallWorker.prototype, 'postMessage').mockImplementation(function (this: SmallWorker, m) {
+      if (m.t === 'load') setTimeout(() => post.call(this, m), 300);
+      else post.call(this, m);
+    });
+    expect(await act(() => state().loadSave(b.id, 'auto'))).toBe('openElsewhere');
+    asleep.close();
+    expect(state()).toMatchObject({ gameId, isTaken: false });
+    // The first worker: that of the other game has been closed.
+    await act(async () => SmallWorker.made[0]!.pass(5));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    await leavePage();
+    await waitFor(async () => expect((await listSaves(gameId!))[0]!.dateIso).toBe('2027-01-06'));
+  });
+
+  test('a save by hand still under way in the first does not hold back the second', async () => {
+    const b = await stored('Altra');
+    await playing();
+    state().client!.pack = () => new Promise(() => {});
+    void state().quickSave();
+    await act(() => state().loadSave(b.id, 'auto'));
+    await act(() => state().quickSave());
+    expect((await listSaves(b.id)).map((s) => s.slot)).toEqual(['auto', 1]);
+  });
+
+  test('a world that opens but does not answer leaves no worker behind', async () => {
+    const g = await stored('Prova');
+    render(<App />);
+    const post = SmallWorker.prototype.postMessage;
+    vi.spyOn(SmallWorker.prototype, 'postMessage').mockImplementation(function (this: SmallWorker, m) {
+      if (m.t !== 'query') return post.call(this, m);
+      this.onmessage?.({ data: { t: 'reply', rid: m.rid, ok: false, error: 'no' } });
+    });
+    expect(await act(() => state().loadSave(g.id, 'auto'))).toBe('loadFailed');
+    expect(SmallWorker.last.terminated).toBe(true);
+    await expect(state().loadGame('x', world())).rejects.toThrow();
+    expect(SmallWorker.last.terminated).toBe(true);
+  });
+
+  test('an imported game does not take the place of the one played last', async () => {
+    await stored('Giocata');
+    render(<App />);
+    await choose(new NodeBlob([JSON.stringify(world(1, 40))]) as unknown as Blob, 'Copia.vgsave');
+    await confirm('Importa');
+    expect(screen.getAllByTestId('game')).toHaveLength(2);
+    expect(screen.getByTestId('resume').textContent).toContain('Giocata');
+  });
+});
+
+describe('before the crisis', () => {
+  /** A player whose money has gone, some days after the last automatic save. */
+  async function broke() {
+    render(<App />);
+    await act(() => state().startGame('Prova', 7, PLAYER));
+    await settled();
+    const w = SmallWorker.last.handler.world!;
+    transfer(w, w.playerId!, WORLD, balance(w, w.playerId!) + 100_000_00, 'seed');
+    return w;
+  }
+
+  test('the last automatic save is kept in a free place, and the end leads back to it', async () => {
+    const w = await broke();
+    // The automatic save itself is replaced by one already in the red.
+    await pass(5);
+    await leavePage();
+    await waitFor(async () => expect((await listSaves(state().gameId!))[0]!.dateIso).toBe('2027-01-06'));
+    await pass(30);
+    const kept = async () => (await listSaves(state().gameId!)).filter((s) => s.slot !== 'auto');
+    await waitFor(async () => expect(await kept()).toMatchObject([{ slot: 1, label: 'Prima della crisi', dateIso: '2027-01-01' }]));
+    await pass(30);
+    expect(await kept()).toHaveLength(1);
+
+    w.player!.gameOver = true;
+    await pass(1);
+    expect((await screen.findByTestId('game-over')).textContent).toContain('1 gen 2027');
+    await press('Torna a prima della crisi');
+    await waitFor(() => expect(state().header).toMatchObject({ gameOver: false, dateIso: '2027-01-01', cash: 500_000_00 }));
+  });
+
+  test('without a free place nothing is replaced, and the player is told', async () => {
+    await broke();
+    const { gameId } = state();
+    for (const n of [1, 2, 3, 4, 5] as const) await writeSave(gameId!, n, world(), `nota ${n}`);
+    await pass(33);
+    await waitFor(() => expect(screen.getByTestId('save-status').textContent).toContain(text.save.noPlace));
+    expect((await listSaves(gameId!)).slice(1).map((s) => s.label)).toEqual([1, 2, 3, 4, 5].map((n) => `nota ${n}`));
+  });
+});
+
 describe('trouble', () => {
+  test('the end is told on the screen of the games too', async () => {
+    await playing(PLAYER);
+    SmallWorker.last.handler.world!.player!.gameOver = true;
+    await pass(5);
+    expect(await screen.findByTestId('game-over')).toBeTruthy();
+    await press('Carica un salvataggio');
+    await screen.findByTestId('slot-auto');
+  });
+
+  test('Ctrl+S after the end replaces nothing, and shows the games', async () => {
+    render(<App />);
+    await act(() => state().startGame('Prova', 7, PLAYER));
+    await settled();
+    await act(() => state().quickSave());
+    SmallWorker.last.handler.world!.player!.gameOver = true;
+    await pass(5);
+    await screen.findByTestId('game-over');
+    await act(async () => void fireEvent.keyDown(window, { key: 's', ctrlKey: true }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect((await listSaves(state().gameId!)).find((s) => s.slot === 1)?.dateIso).toBe('2027-01-01');
+    expect(state().screen).toBe('games');
+  });
+
   test('without space the game goes on, says so, and recovers', async () => {
     await playing();
     const full = fillStorage();
     await pass(100);
+    await leavePage();
     const trouble = await screen.findByTestId('save-trouble');
     expect(trouble.textContent).toContain(text.errors.storageFull);
     expect(screen.getByTestId('save-status').textContent).toBe('Non salvato');
@@ -414,6 +672,7 @@ describe('trouble', () => {
     expect(state().crash).toBeNull();
     full.mockRestore();
     await pass(100);
+    await leavePage();
     await waitFor(() => expect(screen.queryByTestId('save-trouble')).toBeNull());
     expect(screen.getByTestId('save-status').textContent).toBe('Salvato');
   });

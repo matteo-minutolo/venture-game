@@ -73,7 +73,7 @@ export function Title() {
       )}
       <GameActions prominent={isFirstTime} />
       {isFirstTime ? null : <Space />}
-      {problem !== null && <p className="no-saves">{it.errors[problem]}</p>}
+      {problem !== null && isFirstTime && <p className="no-saves">{it.errors[problem]}</p>}
     </Opening>
   );
 }

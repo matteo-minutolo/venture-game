@@ -51,13 +51,34 @@ test('autosave survives closing the tab', async ({ context, page }) => {
   await newGame(page, { start: 'medium' });
   await runUntil(page, '2027-07-01');
   const d = await dateOf(page);
+  // The save on a pause may be put off by up to 20 seconds since the one before.
+  await goToGames(page);
+  await expect(slot(page, 'auto')).toContainText((await page.getByTestId('date').textContent())!, { timeout: 25_000 });
   await page.close();
   const p2 = await context.newPage();
   await p2.goto('/');
   await button(p2, 'Continua').click();
   await expect(p2.getByTestId('date')).toBeVisible();
-  expect(monthsBetween(await dateOf(p2), d)).toBeLessThanOrEqual(3);
+  expect(await dateOf(p2)).toBe(d);
   expect(errors).toEqual([]);
+});
+
+test('closing the tab while time runs loses at most a quarter or ten seconds of play', async ({ context, page }) => {
+  await newGame(page, { start: 'medium' });
+  // One month a second: quarters go by faster than saves.
+  await page.keyboard.press('3');
+  await page.waitForTimeout(14_000);
+  await expect(page.getByRole('button', { name: '1 mese/s' })).toHaveAttribute('aria-pressed', 'true');
+  const d = await dateOf(page);
+  await page.close();
+  const p2 = await context.newPage();
+  await p2.goto('/');
+  await button(p2, 'Continua').click();
+  await expect(p2.getByTestId('date')).toBeVisible();
+  const saved = await dateOf(p2);
+  expect(saved > '2027-01-01').toBe(true);
+  // Ten seconds are ten months; two more for the save itself and for this machine.
+  expect(monthsBetween(saved, d)).toBeLessThanOrEqual(12);
 });
 
 test('a save by hand gives back the same game after a reload', async ({ page }) => {

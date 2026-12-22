@@ -138,6 +138,7 @@ const fateText: Record<Tombstone['fate'], string> = {
 /** Why the game says no, one for each refusal of the engine and a few of the interface's own. */
 const errors: Record<
   ErrorCode | 'invalidShares' | 'failed' | 'saveCorrupt' | 'saveTooNew' | 'saveInvalid' | 'saveNotFound' | 'saveFailed' | 'loadFailed'
+  | 'listFailed' | 'slotsUnreadable' | 'slotChanged'
   | 'storageFull' | 'storageUnavailable' | 'tooManyGames' | 'openElsewhere',
   string
 > = {
@@ -161,6 +162,11 @@ const errors: Record<
   saveNotFound: 'Questa partita o questo salvataggio non c’è più: forse è stato eliminato in un’altra scheda.',
   saveFailed: 'Qualcosa è andato storto e la partita non è stata salvata. I salvataggi precedenti sono intatti.',
   loadFailed: 'Qualcosa è andato storto e la partita non si è aperta. Riprova, oppure ricarica la pagina.',
+  listFailed:
+    'Non riesco a leggere l’elenco delle partite salvate. Non è stato cancellato nulla: ricarica la pagina per riprovare.',
+  slotsUnreadable:
+    'Non riesco a vedere quali posti sono liberi, e non ho salvato per non sostituire un salvataggio. Riprova fra poco.',
+  slotChanged: 'Questo posto è cambiato nel frattempo e non ho salvato. Controlla che cosa contiene, poi conferma.',
   storageFull:
     'Non c’è più spazio nel browser e la partita non è stata salvata. I salvataggi precedenti sono intatti. Elimina qualche vecchio salvataggio, oppure esporta la partita in un file.',
   storageUnavailable:
@@ -753,6 +759,8 @@ export const it = {
     why: 'La cassa era negativa da mesi. Il gioco ha venduto quello che poteva delle tue partecipazioni, ma non è bastato a coprire i debiti.',
     newGame: 'Nuova partita',
     load: 'Carica un salvataggio',
+    before: 'Hai ancora un salvataggio di prima della crisi, del {date}: puoi ripartire da lì.',
+    loadBefore: 'Torna a prima della crisi',
   },
   errors,
   games: {
@@ -785,6 +793,7 @@ export const it = {
     deleteGame: 'Elimina la partita',
     /** For who cannot see which row a button is in. */
     of: '{action}: {what}',
+    troubleIn: '«{name}», {slot}: {why}',
     tryAnother: 'Prova con un altro salvataggio di «{name}»: li trovi qui sotto.',
     imported: 'Ho aggiunto «{name}» alle tue partite.',
     exported: 'Ho preparato il file: lo trovi fra i download del browser.',
@@ -803,6 +812,7 @@ export const it = {
     deleteDialog: {
       title: 'Eliminare il salvataggio?',
       text: '{slot} di «{name}», del {date}. Non si può tornare indietro.',
+      again: 'È quello della partita in corso: il gioco ne farà subito un altro.',
       confirm: 'Elimina',
     },
     deleteGameDialog: {
@@ -849,6 +859,9 @@ export const it = {
     saved: 'Salvato',
     failed: 'Non salvato',
     done: 'Partita salvata nel posto {n}',
+    crisisLabel: 'Prima della crisi',
+    noPlace: 'Nessun posto libero per conservare il salvataggio prima della crisi',
+    crisisFailed: 'Il salvataggio prima della crisi non è stato conservato',
     toGames: 'Vai a Partite',
     export: 'Esporta la partita',
     alsoElsewhere:

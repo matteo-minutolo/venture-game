@@ -33,7 +33,9 @@ export async function refreshLibrary(): Promise<void> {
     const saves = await Promise.all(games.map(async (g) => [g.id, await listSaves(g.id)] as const));
     next = { games, saves: Object.fromEntries(saves), space: await storageEstimate(), problem: null };
   } catch (error) {
-    next = { games: [], saves: {}, space: null, problem: refusalOf(error) };
+    // What was read before is still the best there is to show.
+    const { games, saves, space } = useLibrary.getState();
+    next = { games: games ?? [], saves, space, problem: refusalOf(error, 'listFailed') };
   }
   // A later reading knows better.
   if (refresh === lastRefresh) useLibrary.setState(next);
@@ -60,14 +62,17 @@ async function changing(work: () => Promise<unknown>, otherwise: Refusal = 'fail
   return refusal;
 }
 
-export function removeSave(gameId: string, slot: Slot): Promise<Refusal | null> {
-  return changing(() => deleteSave(gameId, slot));
+/** Of these the game running in this tab is `isOurs`, and has been asked about already: see `store.ts`. */
+export function removeSave(gameId: string, slot: Slot, isOurs = false): Promise<Refusal | null> {
+  return changing(async () => {
+    if (!isOurs && (await isHeldElsewhere(gameId))) throw new OpenElsewhereError();
+    await deleteSave(gameId, slot);
+  });
 }
 
-/** Not for the game running in this tab, which has to be left first. */
-export function removeGame(gameId: string): Promise<Refusal | null> {
+export function removeGame(gameId: string, isOurs = false): Promise<Refusal | null> {
   return changing(async () => {
-    if (await isHeldElsewhere(gameId)) throw new OpenElsewhereError();
+    if (!isOurs && (await isHeldElsewhere(gameId))) throw new OpenElsewhereError();
     await deleteGame(gameId);
   });
 }
@@ -82,12 +87,12 @@ export async function readFile(file: Blob): Promise<PackedWorld> {
   }
 }
 
-/** Adds the world to the games, all or nothing. */
+/** Adds the world to the games, all or nothing, without passing for one the player has played. */
 export function addGame(name: string, packed: PackedWorld): Promise<Refusal | null> {
   return changing(async () => {
-    const { id } = await createGame(name);
+    const { id } = await createGame(name, { isPlayed: false });
     try {
-      await writePacked(id, 'auto', packed, '');
+      await writePacked(id, 'auto', packed, '', { isPlayed: false });
     } catch (error) {
       await deleteGame(id).catch(() => {});
       throw error;

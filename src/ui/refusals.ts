@@ -11,6 +11,7 @@ const SAVE: Record<SaveErrorCode, Refusal> = {
   corrupt: 'saveCorrupt', tooNew: 'saveTooNew', invalid: 'saveInvalid',
 };
 const STORAGE: Record<StorageErrorCode, Refusal> = {
+  changed: 'slotChanged',
   tooManyGames: 'tooManyGames', storageFull: 'storageFull', notFound: 'saveNotFound', unavailable: 'storageUnavailable',
 };
 

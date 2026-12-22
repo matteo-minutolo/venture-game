@@ -5,7 +5,7 @@
  */
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import {
-  addPlayer, advanceDay, applyCommand, characterView, companiesView, companyView, createWorld,
+  addPlayer, advanceDay, applyCommand, characterView, checkInvariants, companiesView, companyView, createWorld,
   dealsView, decisionsView, deserialize, hash01, headerView, loadDataPack, portfolioView, serialize,
 } from '../../src/engine';
 import type {
@@ -146,9 +146,7 @@ export interface CarefulRules {
   outsiderStars: number;
   /** The same, seen as a shareholder, to put real money in. */
   holderStars: number;
-  /** How much more a company is worth to them, relative to the middle of their own estimate, per star above 3. */
-  perStar: number;
-  /** Largest price of a round, relative to that. */
+  /** Largest price of a round, relative to the middle of their own estimate, which counts the public stars. */
   fairPrice: number;
   /** Ticket, as a part of net worth. */
   ticket: number;
@@ -164,7 +162,7 @@ export interface CarefulRules {
 const LOOK_STAKE = 0.011, LOOK_PRICE = 1.3;
 
 export const CAREFUL: CarefulRules = {
-  sectors: 7, lookInside: true, look: 0.08, outsiderStars: 4, holderStars: 4, perStar: 1.2, fairPrice: 1, ticket: 0.06, most: 0.25, private: 1,
+  sectors: 7, lookInside: true, look: 0.1, outsiderStars: 4, holderStars: 4, fairPrice: 1, ticket: 0.06, most: 0.25, private: 1,
 };
 
 const starsOf = ({ qualityStars, ceo }: CompanyView) =>
@@ -231,8 +229,7 @@ function vote(w: World, me: Id, m: MotionView): void {
  *   good from outside, offers a shareholder 1.3 times the price for a little more
  *   than 1% of the company, to see it from within (up to three shareholders);
  * - as a shareholder, in the last ten days of a round of any kind, subscribes if
- *   the stars still look good and the price is not above their own estimate, raised
- *   for those stars: a part of net worth, at least their pre-emption, within the
+ *   the stars still look good and the price is not above their own estimate: a part of net worth, at least their pre-emption, within the
  *   spare cash and the limit per company;
  * - holds private shares until someone buys the company, unless short of cash (see `raiseCash`);
  * - once a company is listed, sells within the daily limit as soon as it is
@@ -265,7 +262,7 @@ export function careful(rules: CarefulRules = CAREFUL): Week {
     const seen = starsOf(company);
     if (seen < rules.holderStars) return;
     if (rules.trends !== undefined && !rules.trends.includes(company.growthTrend!)) return;
-    const worthPaying = rules.fairPrice * value * (1 + rules.perStar * (seen - 3));
+    const worthPaying = rules.fairPrice * value;
     if (r.pricePerShare * r.sharesOutstanding > worthPaying) return;
     const room = rules.most * worth - (row === undefined ? 0 : middle(row.value));
     const wanted = Math.max(rules.ticket * worth, r.myPreemption, r.minTicket);
@@ -365,8 +362,9 @@ function mixed(): Week {
  */
 export const STRATEGIES: Record<StrategyName, (seed: number, startCash: Cents) => Week> = {
   idle, index, random, stars, careful: () => careful(), mixed,
-  outsider: () => careful({ ...CAREFUL, lookInside: false }),
-  momentum: () => careful({ ...CAREFUL, lookInside: false, trends: ['boom', 'growing'] }),
+  // Whoever cannot judge better than the market does best by paying a little more to be in.
+  outsider: () => careful({ ...CAREFUL, lookInside: false, fairPrice: 1.3 }),
+  momentum: () => careful({ ...CAREFUL, lookInside: false, fairPrice: 1.3, trends: ['boom', 'growing'] }),
 };
 
 export interface YearEnd {
@@ -417,4 +415,32 @@ export function median(xs: readonly number[]): number {
   const sorted = [...xs].sort((a, b) => a - b);
   const half = sorted.length / 2;
   return (sorted[Math.ceil(half) - 1]! + sorted[Math.floor(half)]!) / 2;
+}
+
+/** What a rule of thumb that anyone could follow has made of the medium start. */
+export interface Thumb {
+  /** Times the start, by seed, 5, 10 and 20 years on. */
+  after: Record<5 | 10 | 20, number[]>;
+  /** Purchases from shareholders, by seed. */
+  bought: number[];
+}
+
+/** Plays 20 years by the rule in the world of each seed, and prints the results. */
+export function playThumb(
+  name: string, rule: StrategyName | ((seed: number, startCash: Cents) => Week), seeds: readonly number[],
+): Thumb {
+  const result: Thumb = { after: { 5: [], 10: [], 20: [] }, bought: [] };
+  for (const seed of seeds) {
+    const { world, ends } = playGame(rule, { seed, start: 'medium', years: 20 });
+    const problems = checkInvariants(world);
+    if (problems.length > 0) throw new Error(problems.join('\n'));
+    for (const year of [5, 10, 20] as const) {
+      result.after[year].push(ends[year - 1]!.worth / world.pack.params.starts.medium.cash);
+    }
+    result.bought.push(world.news.filter((n) => n.kind === 'playerTrade' && n.data.side === 'buy').length);
+  }
+  for (const [year, xs] of Object.entries(result.after)) {
+    console.log(`${name}, times the start after ${year} years:`, xs.map((x) => x.toFixed(2)).join(' '));
+  }
+  return result;
 }

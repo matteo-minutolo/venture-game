@@ -68,7 +68,7 @@ export function playFlipper(
 
     for (const bid of tactics.resell && tactics.bids !== 'none' ? deals.bids : []) {
       const row = mine.get(bid.companyId)!;
-      if (tactics.bids === 'dear' && bid.pricePerShare <= perShare(w, me, row)) continue;
+      if (tactics.bids === 'dear' && bid.pricePerShare <= perShare(row)) continue;
       // What is up for sale cannot go to the bidder: the listings of the company are withdrawn first.
       const listed = myListings.filter((l) => l.companyId === bid.companyId);
       for (const { id } of listed) applyCommand(w, { c: 'cancelListing', listingId: id });

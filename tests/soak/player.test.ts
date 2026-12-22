@@ -11,9 +11,9 @@ const START = 500_000_00;
 const YEARS = 20;
 /**
  * Chosen before any result on them was known: the economy was tuned on seeds 1 to
- * 20 and on 101 to 110. The careful player plays the first ten.
+ * 20, and earlier versions of it were tested on 101 to 110 and 201 to 220. The careful player plays the first ten.
  */
-const SEEDS = Array.from({ length: 20 }, (_, i) => 201 + i);
+const SEEDS = Array.from({ length: 20 }, (_, i) => 301 + i);
 const CAREFUL_SEEDS = SEEDS.slice(0, 10);
 
 /** How each year of a game with the medium start ended. */
@@ -35,7 +35,7 @@ it('a full game: 30 years with a scripted investor, saved and resumed halfway', 
 }, 600_000);
 
 it('doing nothing neither ruins nor enriches', () => {
-  const { world, ends } = playGame('idle', { seed: 201, start: 'medium', years: YEARS });
+  const { world, ends } = playGame('idle', { seed: 301, start: 'medium', years: YEARS });
   const { salary, lifestyle } = world.pack.params.starts.medium;
   const saved = 12 * YEARS * (salary - world.pack.params.lifestyles[lifestyle]);
   expect(ends.at(-1)!.bankrupt).toBe(false);
@@ -50,10 +50,12 @@ describe('chance and care', () => {
     careful = CAREFUL_SEEDS.map((seed) => game('careful', seed));
     show('random', random.map(finalMultiple));
     show('careful', careful.map(finalMultiple));
-    console.log(
-      'careful, times the start after 5 years:',
-      careful.map((ends) => (ends[4]!.worth / START).toFixed(2)).join(' '),
-    );
+    for (const [name, games] of [['random', random], ['careful', careful]] as const) {
+      for (const year of [5, 10]) {
+        console.log(`${name}, times the start after ${year} years:`,
+          games.map((ends) => (ends[year - 1]!.worth / START).toFixed(2)).join(' '));
+      }
+    }
   }, 1_800_000);
 
   it('random early-stage investing loses on average; nothing is guaranteed', () => {

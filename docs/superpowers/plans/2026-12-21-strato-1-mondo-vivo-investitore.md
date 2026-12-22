@@ -241,6 +241,8 @@ export function loadDataPack(raw: unknown): DataPack;   // throws DataPackError 
 
 `params.json` initial values (all tunable during Task 12 calibration; tests refer to them by name, never by literal):
 
+> Superseded: the values in force are in `src/datapacks/fittizio-it/params.json`, and `docs/calibrazione-strato-1.md` says why.
+
 | Name | Value | Meaning |
 |---|---|---|
 | `initialCompanies` | 2000 | active companies at generation |

@@ -161,7 +161,7 @@ Investitori gestiti dal gioco: privati facoltosi, fondi di venture capital, fond
 - **Votare in assemblea**: quando un'azienda di cui è socio deve decidere su offerta di acquisizione, nuovo aumento di capitale, dividendo, cambio dell'amministratore delegato, liquidazione, riceve una richiesta con scadenza. Il voto pesa quanto la quota. Maggioranza semplice per le decisioni ordinarie, due terzi per le straordinarie. Se non vota, risulta astenuto.
 - **Finanze personali**: liquidità, valore del portafoglio, patrimonio netto; spese di vita mensili; entrate da dividendi e vendite; imposta fissa su plusvalenze e dividendi (percentuale configurabile, 26% in partenza).
 
-- **Mettere un punto all'ordine del giorno**: un socio con almeno il 10% può chiedere all'assemblea di votare su cambio dell'amministratore delegato, distribuzione di un dividendo, vendita o liquidazione dell'azienda. Così chi arriva a una quota rilevante o di controllo può farla pesare già nello strato 1, senza attendere i ruoli dello strato 2. Vale anche per gli investitori gestiti dal gioco.
+- **Mettere un punto all'ordine del giorno**: un socio con almeno il 10% può chiedere all'assemblea di votare su cambio dell'amministratore delegato, distribuzione di un dividendo, vendita o liquidazione dell'azienda. Così chi arriva a una quota rilevante o di controllo può farla pesare già nello strato 1, senza attendere i ruoli dello strato 2. Vale anche per gli investitori gestiti dal gioco. *(Nota del 22 dicembre 2026: per gli investitori gestiti dal gioco le proposte di cambio dell'amministratore, vendita e liquidazione sono rimandate allo strato 2, dove la nomina passa al consiglio.)*
 
 ### 7.5 bis Informazione imperfetta
 Il giocatore non vede i numeri veri che determinano il destino di un'azienda.
@@ -173,7 +173,7 @@ Il giocatore non vede i numeri veri che determinano il destino di un'azienda.
 
 ### 7.5 ter Come vive il giocatore
 - Ha un **tenore di vita** che fissa le spese mensili.
-- Nella partenza modesta ha anche un **reddito da lavoro** che copre le spese, così la partita non è un lento prosciugamento. Nelle partenze media e grande vive del proprio capitale.
+- Nelle partenze modesta e media ha anche un **reddito da lavoro** che copre le spese, così la partita non è un lento prosciugamento: nella media 4.000 € netti al mese, quanto costa il suo tenore di vita. Nella partenza grande vive del proprio capitale.
 - Se la liquidità finisce deve vendere partecipazioni. Se non ha più nulla da vendere e non copre le spese, è **bancarotta personale** e la partita termina. È l'unica condizione di sconfitta dello strato 1.
 
 ### 7.6 Il personaggio nello strato 1

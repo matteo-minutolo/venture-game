@@ -1,7 +1,7 @@
 # Come provare il gioco
 
 **Il gioco si apre qui: <https://matteo-minutolo.github.io/venture-game/>**
-Serve un computer: non è fatto per telefoni e tablet. Non si installa nulla. Usa sempre lo stesso browser, perché le partite restano salvate lì dentro.
+Serve un computer: non è fatto per telefoni e tablet. Usa Chrome o Edge. Non si installa nulla. Usa sempre lo stesso browser, perché le partite restano salvate lì dentro.
 
 ## Cominciare
 
@@ -14,16 +14,22 @@ Serve un computer: non è fatto per telefoni e tablet. Non si installa nulla. Us
 
 Il gioco comincia fermo. La barra spaziatrice avvia e ferma; i tasti da 1 a 4 scelgono la velocità. Alla massima un anno passa in un paio di secondi: usala per aspettare, non per investire.
 
-Il gioco si ferma da solo quando devi votare. Puoi togliere questa pausa in *Decisioni*.
+Il gioco si ferma da solo in questi casi:
+
+- quando devi votare, o quando una tua azienda apre un aumento di capitale, se hai almeno l'1% di quell'azienda;
+- quando si vota per vendere, chiudere o quotare una tua azienda, qualunque sia la tua quota;
+- quando ricevi un'offerta per le tue azioni, qualunque sia la tua quota.
+
+In *Decisioni* puoi togliere la pausa, oppure scegliere da quale quota fermarti: «sempre», «con almeno l'1%», «con almeno il 10%».
 
 ## Le schermate
 
 - **Panoramica**: patrimonio, soldi impegnati, notizie che ti riguardano. Guardala dopo ogni pausa.
 - **Portafoglio**: le tue quote, quanto le hai pagate e quanto valgono oggi.
-- **Mercato**: tutte le aziende. Prova i filtri per settore e «In borsa», ordina premendo il titolo di una colonna, apri una scheda. Poi confronta un'azienda in borsa con una che non lo è.
-- **Operazioni**: gli aumenti di capitale aperti, e ciò che hai in sospeso.
+- **Mercato**: tutte le aziende. Prova i filtri per settore, «Andamento» (come va il fatturato) e «In borsa», ordina premendo il titolo di una colonna, apri una scheda. Poi confronta un'azienda in borsa con una che non lo è.
+- **Operazioni**: gli aumenti di capitale aperti, le offerte ricevute per le tue azioni e ciò che hai in sospeso. Un numero accanto al nome dice quante offerte aspettano risposta.
 - **Decisioni**: le votazioni che ti aspettano e quelle appena concluse.
-- **Notizie**: che cosa succede nel mondo. Filtra «Fallimenti e chiusure» per vedere quante aziende spariscono.
+- **Notizie**: che cosa succede nel mondo. Filtra «Fallimenti e chiusure» per vedere quante aziende spariscono, «Crescita» per vedere chi raddoppia il fatturato in un anno.
 - **Classifiche**: le persone più ricche e le aziende più grandi.
 - **Personaggio**: i tuoi conti e il tenore di vita, che decide quanto spendi ogni mese.
 - **Partite**: salvare, caricare, esportare, importare.
@@ -32,25 +38,28 @@ Il gioco si ferma da solo quando devi votare. Puoi togliere questa pausa in *Dec
 
 - **Aumento di capitale**: metti soldi nuovi in un'azienda. Restano bloccati fino alla chiusura. Puoi ricevere meno azioni di quante ne chiedi; se l'aumento fallisce ti torna tutto. Se sei già socio hai una parte riservata, per non far scendere la tua quota.
 - **Borsa**: compri e vendi subito, al prezzo del giorno, con un limite giornaliero.
-- **Quote non in borsa**: puoi fare un'offerta a un socio, che può rifiutare, oppure mettere in vendita le tue.
+- **Quote non in borsa**: puoi fare un'offerta a un socio, che può rifiutare, oppure mettere in vendita le tue. Ogni tanto è un investitore a offrirsi di comprare le tue: hai 14 giorni per accettare, anche solo in parte, o rifiutare.
 
 Che cosa aspettarti:
 
 - La maggior parte delle aziende giovani fallisce o vale meno di quanto l'hai pagata. Poche fanno quasi tutto il guadagno.
-- **Le stime sono intervalli**: il valore vero sta lì dentro, ma non sai dove. Le stime diventano più precise quando sei socio; le stelle solo con almeno l’1% dell’azienda.
-- **La buona fama si paga**: una giovane azienda con molte stelle costa di più, e la tua stima ne tiene già conto. Più l’azienda cresce, meno la fama conta nel prezzo.
-- **Vendere una quota non in borsa è lento.** Ogni settimana la guardano pochi investitori, che vogliono circa il 20% di sconto. Può darsi che nessuno compri.
+- **Le stime sono intervalli**: il valore vero sta lì dentro, ma non sai dove. Le cifre in denaro diventano più precise appena hai un'azione. Le stelle no: serve almeno l'1% dell'azienda, e dopo tre anni con quella quota diventano ancora più precise.
+- **La buona fama si paga**: una giovane azienda con molte stelle costa di più, e la tua stima ne tiene già conto. Più l'azienda cresce, meno la fama conta nel prezzo.
+- **I prezzi delle aziende non in borsa cambiano piano.** Se arriva un amministratore migliore, il mercato ci mette mesi o anni a crederci. Comprare per cambiarlo e rivendere subito non rende.
+- **Vendere una quota non in borsa è lento.** Ogni settimana la guardano pochi investitori, che vogliono circa il 20% di sconto su quanto costa oggi l'azienda, fama compresa. Può darsi che nessuno compri.
 - Se resti senza soldi per tre fine mese di fila, il gioco vende le tue quote al posto tuo, quelle non in borsa a un prezzo molto basso. Se non basta, è bancarotta: l'unico modo di perdere.
 
 ## Votare
 
-Il tuo voto pesa quanto la tua quota. Hai 14 giorni, e la votazione ti aspetta; se non voti, risulti astenuto. Quasi sempre decidono i soci più grandi. Con almeno il 10% puoi proporre tu, dalla scheda dell'azienda: cambiare l'amministratore, distribuire un dividendo, cercare un compratore, chiudere l'azienda. Se i soci dicono no, devono passare 90 giorni.
+Il tuo voto pesa quanto la tua quota. Hai 14 giorni. La votazione ti aspetta se il gioco si ferma per chiedertelo (vedi «Il tempo»); altrimenti può chiudersi prima, appena gli altri hanno deciso. Se non voti, risulti astenuto. Quasi sempre decidono i soci più grandi. Con almeno il 10% puoi proporre tu, dalla scheda dell'azienda: cambiare l'amministratore, distribuire un dividendo, cercare un compratore, chiudere l'azienda. Se i soci dicono no, devono passare 90 giorni.
 
 Durante una vendita o una quotazione in borsa, gli scambi privati su quell'azienda sono sospesi.
 
 ## Salvare
 
 Il gioco si salva da solo a ogni trimestre (al massimo ogni 10 secondi) e quando metti in pausa. Puoi tenere 10 partite, ognuna con 5 salvataggi fatti da te. Quando finisci in rosso per la prima volta, il gioco conserva una copia «Prima della crisi», se c'è un posto libero.
+
+Le partite salvate con le versioni precedenti si aprono e vanno avanti, ma tengono la vecchia economia. Per provare quella nuova comincia una partita nuova.
 
 **Prima di provare una versione nuova**: *Partite* → *Esporta la partita in corso*. Ottieni un file `.vgsave`; per riaverla usa *Importa da file*. Fallo anche prima di cancellare i dati del browser, che cancella pure le partite. La stessa partita non si apre in due schede insieme.
 
@@ -66,9 +75,10 @@ In questo primo strato non puoi fondare aziende, sedere in consiglio o avere inc
 
 ## Limiti che conosciamo
 
-- Quando una tua azienda apre un aumento di capitale il gioco non si ferma ad avvisarti: dopo aver votato sì, vai piano e guarda la Panoramica, altrimenti perdi la tua parte riservata.
-- La classifica mostra solo i primi 100: all'inizio non ci sei.
-- Quasi tutti i dividendi si votano il 1° gennaio: con molte quote sono tanti voti insieme.
+- I soci gestiti dal gioco votano, ma non propongono ancora di cambiare l'amministratore, cercare un compratore o chiudere l'azienda. Arriva con lo strato 2.
+- Fallire è difficile, a meno di alzare il tenore di vita.
+- La classifica elenca solo i primi 100, ma ti dice la tua posizione.
+- Quasi tutti i dividendi si votano il 1° gennaio: un pulsante in *Decisioni* li vota tutti insieme.
 - Alcune aziende piccole raccolgono soldi per anni senza mai crescere.
 
 ## Segnalare un problema

@@ -164,3 +164,17 @@ L'obiettivo era restare sotto i 3 secondi. I tempi, misurati con un mondo alla v
 - **Le grandi fortune continuano a crescere**: nel seme 1 la persona più ricca passa da 33 miliardi dopo 50 anni a 66 dopo 70 e 105 dopo 100. In quei 100 anni il numero di aziende resta stabile.
 - **Il tasso d'interesse** è simulato ma non influenza ancora nulla.
 - La calibrazione vale per il mondo a grandezza piena. In quelli ridotti, usati nelle prove veloci, le fondazioni non si riducono in proporzione.
+
+## Dimensione dei salvataggi
+
+Mondo a grandezza piena (seme 1), salvato compresso come fa il gioco. 1 MB = un milione di byte.
+
+| Partita | Non compresso | Compresso | 10 partite × 6 salvataggi |
+|---|---|---|---|
+| Dopo 30 anni, senza giocatore | 30,7 MB | 6,58 MB | 395 MB |
+| Dopo 30 anni, con giocatore | 30,8 MB | 6,54 MB | 392 MB |
+| Dopo 60 anni, con giocatore | 44,3 MB | 8,87 MB | 532 MB |
+
+A 30 anni i 60 salvataggi stanno sotto i 500 MB. Il salvataggio però cresce con la durata della partita: con 60 partite salvate tutte dopo 60 anni di gioco la soglia sarebbe superata. I limiti (10 partite, 1 salvataggio automatico e 5 manuali) non sono stati cambiati.
+
+Comprimere richiede fra mezzo secondo e un secondo (misurato con Node, non nel browser).

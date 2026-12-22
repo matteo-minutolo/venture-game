@@ -1,5 +1,5 @@
 import type {
-  CharacterView, DealsView, OverviewView, PortfolioRow, RulesView,
+  CharacterView, DealsView, MotionView, OverviewView, PortfolioRow, RulesView,
 } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
@@ -69,6 +69,28 @@ function Ongoing({ deals }: { deals: DealsView }) {
   );
 }
 
+/** What the shareholders are voting and the player has not voted yet. */
+function Pending({ motions }: { motions: MotionView[] }) {
+  return (
+    <Panel title={t.pending} testId="pending">
+      <ul className="ongoing votes-due">
+        {motions.map((m) => (
+          <li key={m.id}>
+            <Link to="company" params={{ companyId: m.companyId }}>
+              {m.companyName}
+            </Link>
+            <Link to="decisions" params={{ motionId: m.id }}>
+              {t.toDecisions}
+            </Link>
+            <span>{it.decisions.motion[m.kind].title}</span>
+            <span className="quiet num">{fill(t.votesBy, { date: fmtDate(m.deadlineIso) })}</span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
 /** The first steps, until the player has taken one. */
 function Begin() {
   return (
@@ -117,14 +139,14 @@ function Figures({ character, deals, holdings }: {
   );
 }
 
-function Wealth({ series }: { series: OverviewView['netWorthSeries'] }) {
+function Wealth({ series, estimated }: { series: OverviewView['netWorthSeries']; estimated: boolean }) {
   return (
     <Panel title={t.chart}>
       {series.length < 2 ? (
         <p className="quiet chart-empty">{t.chartEmpty}</p>
       ) : (
         <>
-          <LineChart label={t.netWorth} points={series} />
+          <LineChart label={t.netWorth} points={series} estimated={estimated} />
           <p className="quiet chart-note">{t.chartNote}</p>
         </>
       )}
@@ -147,6 +169,7 @@ export function Overview() {
     return <section className="screen page">{failed && <p className="empty">{it.common.failed}</p>}</section>;
   }
   const holdings = portfolio.answer!.value;
+  const { pending } = overview.answer!.value;
   const going = deals.answer!.value;
   const isNew = holdings.length + going.mySubscriptions.length + going.myOffers.length === 0
     && overview.answer!.value.news.length === 0;
@@ -163,12 +186,13 @@ export function Overview() {
       <Figures character={me} deals={going} holdings={holdings} />
       <div className="company-grid">
         <div>
-          <Wealth series={overview.answer!.value.netWorthSeries} />
+          <Wealth series={overview.answer!.value.netWorthSeries} estimated={!me.netWorth.exact} />
           <Panel title={t.news}>
             <NewsList news={overview.answer!.value.news} empty={t.noNews} />
           </Panel>
         </div>
         <div>
+          {pending.length > 0 && <Pending motions={pending} />}
           {isNew ? <Begin /> : <Ongoing deals={going} />}
         </div>
       </div>

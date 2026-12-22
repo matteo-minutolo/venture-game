@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { isoFromDay, yearsBetween } from '../../engine/calendar';
 import type { Estimate, Id, Tombstone } from '../../engine/types';
 import type {
-  AcquirerView, CompanyRow, CompanyView, MotionView, NewsView, RoundView,
+  AcquirerView, CompanyRow, CompanyView, NewsView, RoundView,
 } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNumber, fmtPct } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
@@ -11,8 +11,10 @@ import { EstimateText } from '../components/EstimateText';
 import { LineChart } from '../components/LineChart';
 import { Link } from '../components/Link';
 import { NewsList } from '../components/NewsList';
+import { OpenMotions } from '../components/OpenMotions';
 import { Fact, Panel } from '../components/Panel';
-import { RoundTerms, daysLeft } from '../components/RoundTerms';
+import { ProposeVote } from '../components/ProposeVote';
+import { RoundTerms } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
 import { Stars } from '../components/Stars';
 import { ListedTag, SectorTag, StageTag } from '../components/Tags';
@@ -165,26 +167,6 @@ function OpenRound({ round }: { round: RoundView }) {
   );
 }
 
-function OpenMotions({ motions }: { motions: MotionView[] }) {
-  return (
-    <Panel title={t.motions}>
-      <ul className="motions">
-        {motions.map((m) => (
-          <li key={m.id}>
-            <strong>{it.motion[m.kind]}</strong>
-            <span className="num">
-              {t.yes} {fmtPct(m.yesShare)}, {t.no} {fmtPct(m.noShare)}
-            </span>
-            <span className="quiet num">
-              {t.closes} {fmtDate(m.deadlineIso)} ({daysLeft(m.daysLeft)})
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Panel>
-  );
-}
-
 function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
   // Without a chart there is room for the holders in the wide column.
   const isPrivate = view.history === null;
@@ -212,6 +194,8 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
       {view.access === 'listed' && <p className="quiet published">{t.published}</p>}
       <div className="company-grid">
         <div>
+          {/* First, for it is what cannot wait. */}
+          <OpenMotions title={t.motions} motions={view.openMotions} />
           <History history={view.history} listed={row.listed} />
           {isPrivate && <Holders holders={view.holders} />}
           <News news={view.news} />
@@ -220,7 +204,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           {position !== null && <ActionPanel view={view} row={row} position={position} />}
           {/* The panel above has the terms of the round too. */}
           {position === null && view.openRound !== null && <OpenRound round={view.openRound} />}
-          {view.openMotions.length > 0 && <OpenMotions motions={view.openMotions} />}
+          {position !== null && position.shares > 0 && <ProposeVote row={row} view={view} />}
           <Judgement view={view} />
           {!isPrivate && <Holders holders={view.holders} />}
         </div>

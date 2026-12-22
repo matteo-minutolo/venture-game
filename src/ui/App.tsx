@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
 import { fill, it } from '../i18n/it';
+import { DecisionNotice } from './components/DecisionNotice';
 import { SideNav } from './components/SideNav';
 import { TopBar } from './components/TopBar';
 import { Character } from './screens/Character';
 import { CompanyPage } from './screens/CompanyPage';
+import { Decisions } from './screens/Decisions';
 import { Deals } from './screens/Deals';
 import { GameOver } from './screens/GameOver';
 import { Market } from './screens/Market';
@@ -42,6 +44,8 @@ function CurrentScreen() {
       return <Portfolio />;
     case 'deals':
       return <Deals />;
+    case 'decisions':
+      return <Decisions />;
     case 'character':
       return <Character />;
     case 'news':
@@ -71,6 +75,7 @@ export function App() {
       <main className="content">
         {crash !== null && <CrashNotice error={crash} />}
         <CurrentScreen />
+        <DecisionNotice />
       </main>
     </div>
   );

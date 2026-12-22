@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 import type { Command, CommandResult, NewsKind } from '../../src/engine/types';
 import type {
-  CharacterView, CompanyView, Header, NewsView, PositionView, RoundView, RulesView,
+  CharacterView, CompanyView, Header, MotionView, NewsView, PositionView, RoundView, RulesView,
 } from '../../src/engine/viewTypes';
 import { useStore } from '../../src/ui/store';
 import type { SimClient } from '../../src/worker/client';
@@ -29,6 +29,16 @@ export function position(change: Partial<PositionView> = {}): PositionView {
   return {
     cash: 100_000_00, shares: 0, cost: 0, lossCarry: 0, forSale: 0, buyableToday: 0, sellableToday: 0,
     sellers: [], offers: [], listings: [], ...change,
+  };
+}
+
+/** On who should lead Alfa, open for the whole 14 days, for a player with 20%. */
+export function motion(change: Partial<MotionView> = {}): MotionView {
+  return {
+    id: 9, companyId: 20, companyName: 'Alfa', kind: 'replaceCeo', proposer: null, deadlineIso: '2027-01-15',
+    daysLeft: 14, resolvedIso: null, threshold: 'simple', myStake: 0.2, myVote: null, myVoteDecides: null,
+    yesShare: 0, noShare: 0, summary: { ceoName: 'Ugo Riva', ceoStarsLow: 2, ceoStarsHigh: 4 }, status: 'open',
+    ...change,
   };
 }
 
@@ -90,6 +100,8 @@ export function fakeClient(answers: CommandResult[] = []) {
 export class FakeWorker {
   static made: FakeWorker[] = [];
   static answers: Record<string, unknown> = {};
+  /** What its ticks say. */
+  static header: Header = HEADER;
   posted: ToWorker[] = [];
   terminated = false;
   onmessage: ((e: { data: FromWorker }) => void) | null = null;
@@ -105,7 +117,7 @@ export class FakeWorker {
     queueMicrotask(() => {
       if (m.t === 'new') this.onmessage?.({ data: { t: 'ready' } });
       if (m.t === 'new' || m.t === 'speed') {
-        this.onmessage?.({ data: { t: 'tick', header: HEADER, autoPaused: false } });
+        this.onmessage?.({ data: { t: 'tick', header: FakeWorker.header, autoPaused: false } });
       }
       if (m.t === 'command') {
         this.onmessage?.({ data: { t: 'reply', rid: m.rid, ok: true, value: { ok: true } } });

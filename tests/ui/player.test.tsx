@@ -78,7 +78,7 @@ describe('a new game', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Panoramica');
     const nav = within(screen.getByRole('navigation')).getAllByRole('link').map((a) => a.textContent);
     expect(nav).toEqual([
-      'Panoramica', 'Portafoglio', 'Mercato', 'Operazioni', 'Notizie', 'Classifiche', 'Personaggio',
+      'Panoramica', 'Portafoglio', 'Mercato', 'Operazioni', 'Decisioni', 'Notizie', 'Classifiche', 'Personaggio',
     ]);
   });
 
@@ -99,10 +99,24 @@ test('the top bar shows cash, net worth as a range, and the red flag', async () 
   await header({ cash: 500_000_00, netWorth: { low: 900_000_00, high: 1_600_000_00, exact: false } });
   expect(screen.getByTestId('cash').textContent).toBe('€ 500.000');
   expect(screen.getByTestId('net-worth').textContent).toBe('stima€ 0,9–1,6 mln');
-  expect(screen.getByRole('img', { name: '0 decisioni in attesa' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: '0 decisioni in attesa' })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'In rosso' })).toBeNull();
   await header({ cash: -1_00 });
   expect(screen.getByRole('link', { name: 'In rosso' })).toBeTruthy();
+});
+
+test('the net worth over time is only roughly known while it rests on estimates', async () => {
+  const netWorthSeries = [
+    { dateIso: '2027-01-01', value: 500_000_00 }, { dateIso: '2027-02-01', value: 1_234_567_00 },
+  ];
+  FakeWorker.answers.overview = { ...QUIET, netWorthSeries };
+  const readout = () => document.querySelector('.chart-readout strong')!.textContent;
+  await play();
+  expect(readout()).toBe('€ 1.234.567');
+  cleanup();
+  FakeWorker.answers.character = character({ netWorth: { low: 1_000_000_00, high: 1_500_000_00, exact: false } });
+  await play();
+  expect(readout()).toBe('stima~€ 1.200.000');
 });
 
 test('the red flag stays while months in the red are counted, even with cash again', async () => {

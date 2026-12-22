@@ -1,0 +1,204 @@
+/** A vote of the shareholders: what is decided, what it means for the player, and their vote. */
+import type { ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
+import type { Cents, Estimate } from '../../engine/types';
+import type { MotionView, PortfolioRow } from '../../engine/viewTypes';
+import { fmtDate, fmtMoney, fmtPct, fmtStake } from '../../i18n/format';
+import { fill, it } from '../../i18n/it';
+import { useStore } from '../store';
+import { EstimateText } from './EstimateText';
+import { Link } from './Link';
+import { Money } from './Money';
+import { Fact } from './Panel';
+import { daysLeft } from './RoundTerms';
+import { Sentence } from './Sentence';
+import { Stars } from './Stars';
+
+const t = it.decisions;
+export type Vote = 'yes' | 'no';
+
+const about = (low: number, high: number): Estimate => ({ low, high, exact: false });
+
+/** Today's cash is known, but not what will be left of it: two digits say enough. */
+const roughly = (low: Cents, high: Cents): Estimate =>
+  low === high ? about(Number(low.toPrecision(2)), Number(low.toPrecision(2))) : about(low, high);
+
+/** Who offers to buy, with a link if it is a company. */
+export function Acquirer({ summary }: Pick<MotionView, 'summary'>) {
+  const { acquirerId, acquirerName, acquirerKind } = summary;
+  if (acquirerName === undefined) return t.someAcquirer;
+  if (acquirerKind !== 'company') return acquirerName;
+  return (
+    <Link to="company" params={{ companyId: Number(acquirerId) }}>
+      {acquirerName}
+    </Link>
+  );
+}
+
+function wordsOf({ kind, summary }: MotionView): Record<string, ReactNode> {
+  const amount = (key: string) => <strong className="num">{fmtMoney(Number(summary[key]))}</strong>;
+  switch (kind) {
+    case 'acquisition':
+      return { acquirer: <Acquirer summary={summary} />, price: amount('pricePerShare') };
+    case 'capitalIncrease':
+      return { target: amount('targetAmount') };
+    case 'dividend':
+      return { total: amount('total') };
+    case 'replaceCeo':
+      return { ceo: summary.ceoName ?? t.someCeo };
+    default:
+      return {};
+  }
+}
+
+/** The figures that help to choose; `holding` is what the player has in the company. */
+function Terms({ motion, holding }: { motion: MotionView; holding: PortfolioRow | undefined }) {
+  const { kind, summary } = motion;
+  const of = (key: string): Cents => Number(summary[key]);
+  const value = holding !== undefined && (
+    <Fact label={t.holdingValue}>
+      <EstimateText value={holding.value} />
+    </Fact>
+  );
+  switch (kind) {
+    case 'acquisition':
+      return (
+        <dl className="pairs">
+          <Fact label={t.proceeds}>
+            <Money value={of('myProceeds')} />
+          </Fact>
+          {value}
+          {summary.premiumLow !== undefined && (
+            <Fact label={t.premium}>
+              <EstimateText kind="gain" value={about(of('premiumLow'), of('premiumHigh'))} />
+            </Fact>
+          )}
+        </dl>
+      );
+    case 'dividend':
+      return (
+        <dl className="pairs">
+          <Fact label={t.proceeds}>
+            <Money value={of('myGross')} />
+          </Fact>
+          <Fact label={t.perShare}>
+            <Money value={of('perShare')} />
+          </Fact>
+        </dl>
+      );
+    case 'replaceCeo':
+      return (
+        <dl className="pairs">
+          <Fact label={t.ceoSkill}>
+            <Stars low={of('ceoStarsLow')} high={of('ceoStarsHigh')} />
+          </Fact>
+        </dl>
+      );
+    case 'liquidation': {
+      const [low, high] = [of('cashPerShareLow'), of('cashPerShareHigh')];
+      return (
+        <dl className="pairs">
+          {holding !== undefined && (
+            <Fact label={t.proceeds}>
+              <EstimateText value={roughly(low * holding.shares, high * holding.shares)} />
+            </Fact>
+          )}
+          {value}
+          <Fact label={t.cashPerShare}>
+            <EstimateText value={roughly(low, high)} />
+          </Fact>
+        </dl>
+      );
+    }
+    default:
+      return null;
+  }
+}
+
+/** Yes grows from the left and no from the right: what is between them has not voted. */
+function VotesSoFar({ yesShare, noShare }: MotionView) {
+  return (
+    <div className="votes">
+      <p className="votes-title">{t.votes}</p>
+      {yesShare + noShare === 0 ? (
+        <p className="quiet">{t.noVotes}</p>
+      ) : (
+        <p className="votes-shares num">
+          <span className="gain">{fill(t.yes, { share: fmtPct(yesShare) })}</span>
+          <span className="loss">{fill(t.no, { share: fmtPct(noShare) })}</span>
+        </p>
+      )}
+      <div className="votes-bar" aria-hidden="true">
+        <i className="votes-yes" style={{ width: `${yesShare * 100}%` }} />
+        <i className="votes-no" style={{ width: `${noShare * 100}%` }} />
+      </div>
+      <p className="quiet">{t.abstentions}</p>
+    </div>
+  );
+}
+
+interface Props {
+  motion: MotionView;
+  holding: PortfolioRow | undefined;
+  /** False on the page of the company itself. */
+  showCompany: boolean;
+  onVote(vote: Vote): void;
+}
+
+export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
+  const { id, kind, myVote, myVoteDecides, proposer } = motion;
+  const text = t.motion[kind];
+  const card = useRef<HTMLLIElement>(null);
+  const isSought = useStore((s) => s.params.motionId === id);
+  useEffect(() => {
+    if (isSought) card.current?.scrollIntoView({ block: 'start' });
+  }, [isSought]);
+
+  const button = (vote: Vote, label: string) => (
+    <button
+      type="button"
+      className={`control vote-${vote}`}
+      aria-pressed={myVote === vote}
+      onClick={() => onVote(vote)}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <li ref={card} className="motion" data-testid="motion-card" data-kind={kind}>
+      <div>
+        <h3 className="motion-title">
+          {showCompany && (
+            <>
+              <Link to="company" params={{ companyId: motion.companyId }} className="company-link">
+                {motion.companyName}
+              </Link>{' '}
+            </>
+          )}
+          <span>{text.title}</span>
+        </h3>
+        <p className="motion-what">
+          <Sentence template={text.what} words={wordsOf(motion)} />
+        </p>
+        <Terms motion={motion} holding={holding} />
+        <p>{text.then}</p>
+        <p className="quiet motion-rules">
+          {proposer === null ? t.byCompany : fill(t.by, { name: proposer })}. {t[motion.threshold]}
+        </p>
+      </div>
+      <div className="ballot">
+        <p className="num">{fill(t.weight, { stake: fmtStake(motion.myStake) })}</p>
+        <VotesSoFar {...motion} />
+        <div className="ballot-buttons" role="group" aria-label={t.vote}>
+          {button('yes', t.inFavour)}
+          {button('no', t.against)}
+        </div>
+        {myVoteDecides !== null && <p className="decides">{t.decides[myVoteDecides]}</p>}
+        <p className="quiet">{myVote === null ? t.notYet : t.canChange}</p>
+        <p className="quiet num">
+          {fill(t.deadline, { date: fmtDate(motion.deadlineIso), left: daysLeft(motion.daysLeft) })}
+        </p>
+      </div>
+    </li>
+  );
+}

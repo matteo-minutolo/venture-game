@@ -1,3 +1,4 @@
+import { fmtNumber } from '../../i18n/format';
 import { it } from '../../i18n/it';
 import { useStore } from '../store';
 import type { Screen } from '../store';
@@ -5,7 +6,7 @@ import { Link } from './Link';
 
 /** Screens to come later are left out, not shown as disabled. */
 const PLAYER_ENTRIES = [
-  'overview', 'portfolio', 'market', 'deals', 'news', 'rankings', 'character',
+  'overview', 'portfolio', 'market', 'deals', 'decisions', 'news', 'rankings', 'character',
 ] as const satisfies readonly Screen[];
 /** Who only watches has no affairs of their own. */
 const OBSERVER_ENTRIES = ['market', 'news', 'rankings'] as const satisfies readonly Screen[];
@@ -14,6 +15,7 @@ export function SideNav() {
   const screen = useStore((s) => s.screen);
   const gameName = useStore((s) => s.gameName);
   const hasPlayer = useStore((s) => s.hasPlayer);
+  const pending = useStore((s) => s.header?.pendingDecisions ?? 0);
   return (
     <nav className="side" aria-label={it.nav.label}>
       <p className="game-name" title={gameName}>
@@ -28,6 +30,12 @@ export function SideNav() {
               className={entry === 'market' && screen === 'company' ? 'within' : undefined}
             >
               {it.nav[entry]}
+              {/* The top bar says the same in words. */}
+              {entry === 'decisions' && pending > 0 && (
+                <span className="badge num" aria-hidden="true">
+                  {fmtNumber(pending)}
+                </span>
+              )}
             </Link>
           </li>
         ))}

@@ -50,7 +50,7 @@ describe('NewsLine', () => {
   test('tells the result of a vote, not that the decision was carried out', () => {
     const data = { motion: 'ipo', outcome: 'passed' };
     expect(sentence(news('motionResolved', { data })))
-      .toBe('I soci di Alfa hanno votato sì: quotazione in borsa.');
+      .toBe('Votazione conclusa: approvata. Alfa, quotazione in borsa.');
   });
 
   test('has a complete sentence for every kind, whatever is missing', () => {

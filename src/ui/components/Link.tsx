@@ -8,13 +8,15 @@ interface Props {
   params?: Params;
   className?: string;
   current?: boolean;
+  /** What it is, where the content does not say it in words. */
+  label?: string;
   /** Done just before going there. */
   onFollow?(): void;
   children: ReactNode;
 }
 
 /** A link to another screen of the game. */
-export function Link({ to, params, className, current, onFollow, children }: Props) {
+export function Link({ to, params, className, current, label, onFollow, children }: Props) {
   const go = useStore((s) => s.go);
   /** While time runs a link may become another between press and release: the one pressed counts. */
   const pressed = useRef({ to, params });
@@ -31,6 +33,8 @@ export function Link({ to, params, className, current, onFollow, children }: Pro
     <a
       href={hrefOf(to, params)}
       className={className}
+      aria-label={label}
+      title={label}
       aria-current={current ? 'page' : undefined}
       onPointerDown={() => (pressed.current = { to, params })}
       onClick={onClick}

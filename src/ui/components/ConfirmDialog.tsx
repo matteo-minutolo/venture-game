@@ -16,6 +16,8 @@ export interface Proposal {
   facts: { label: string; value: ReactNode }[];
   note?: string;
   command: Command;
+  /** Why it was not done, where the usual message would not fit. */
+  refusals?: Partial<Record<Refusal, string>>;
   /** What to say once it is done. */
   done: string;
 }
@@ -27,7 +29,9 @@ function useStoppedTime(): void {
     if (speed === 0) return;
     setSpeed(0);
     return () => {
-      if (useStore.getState().client === client) setSpeed(speed);
+      const now = useStore.getState();
+      // A decision that arrived meanwhile keeps time stopped.
+      if (now.client === client && !now.stoppedToDecide) setSpeed(speed);
     };
   }, []);
 }
@@ -131,7 +135,7 @@ export function ConfirmDialog({ proposal, onDone, onCancel }: Props) {
         {proposal.note !== undefined && <p className="quiet">{proposal.note}</p>}
         {refusal !== null && (
           <p className="refusal" role="alert">
-            {it.errors[refusal]}
+            {proposal.refusals?.[refusal] ?? it.errors[refusal]}
           </p>
         )}
         <div className="dialog-buttons">
@@ -150,9 +154,14 @@ export function ConfirmDialog({ proposal, onDone, onCancel }: Props) {
 
 /** A button that asks before doing something. */
 export function ProposalButton({
-  label, proposal, className = 'control', onDone,
+  label, name, describedBy, disabled, proposal, className = 'control', onDone,
 }: {
   label: string;
+  /** For who cannot see what is around it. */
+  name?: string;
+  /** The id of what explains it. */
+  describedBy?: string;
+  disabled?: boolean;
   proposal: Proposal;
   className?: string;
   onDone?(done: string): void;
@@ -163,6 +172,9 @@ export function ProposalButton({
       <button
         type="button"
         className={className}
+        aria-label={name}
+        aria-describedby={describedBy}
+        disabled={disabled}
         onClick={(e) => {
           // The row it may be in has its own click.
           e.stopPropagation();

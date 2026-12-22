@@ -1,9 +1,9 @@
 import type { Estimate } from '../../engine/types';
-import { fmtEstimate } from '../../i18n/format';
+import { fmtEstimate, fmtGain } from '../../i18n/format';
 import { it } from '../../i18n/it';
 
 /** A figure as the player knows it: plain if exact, else a range marked as an estimate. */
-export function EstimateText({ value }: { value: Estimate }) {
+export function EstimateText({ value, kind = 'money' }: { value: Estimate; kind?: 'money' | 'gain' }) {
   return (
     <span className="estimate num">
       {!value.exact && (
@@ -11,7 +11,7 @@ export function EstimateText({ value }: { value: Estimate }) {
           {it.common.estimate}
         </span>
       )}
-      {fmtEstimate(value, 'money')}
+      {kind === 'gain' ? fmtGain(value) : fmtEstimate(value, 'money')}
     </span>
   );
 }

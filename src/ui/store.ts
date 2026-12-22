@@ -1,14 +1,14 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
 import type { CompanyFilter, CompanySort, Header } from '../engine/viewTypes';
-import type { Command, Id, PlayerSetup } from '../engine/types';
+import type { Command, Id, PlayerSetup, World } from '../engine/types';
 import type { it } from '../i18n/it';
 import { SimClient } from '../worker/client';
 import type { Speed } from '../worker/protocol';
 
 export type Screen =
-  | 'title' | 'newGame' | 'overview' | 'portfolio' | 'market' | 'company' | 'deals' | 'news'
-  | 'rankings' | 'character';
+  | 'title' | 'newGame' | 'overview' | 'portfolio' | 'market' | 'company' | 'deals' | 'decisions'
+  | 'news' | 'rankings' | 'character';
 
 /** What the list of operations can show. */
 export type DealsTab = 'rounds' | 'subscriptions' | 'offers' | 'listings';
@@ -27,6 +27,8 @@ export interface KeptScroll {
 
 export interface Params {
   companyId?: Id;
+  /** The vote to bring into view. */
+  motionId?: Id;
 }
 
 /** What the player was looking at in the market, kept while they visit other screens. */
@@ -54,6 +56,8 @@ interface State {
   lastSpeed: Exclude<Speed, 0>;
   /** True once time has passed in this game. */
   hasRun: boolean;
+  /** Time stopped by itself because of a decision, and the player has not reacted yet. */
+  stoppedToDecide: boolean;
   /** The error the simulation stopped on. */
   crash: string | null;
   screen: Screen;
@@ -66,6 +70,7 @@ interface State {
   go(screen: Screen, params?: Params): void;
   setSpeed(speed: Speed): void;
   togglePause(): void;
+  dismissNotice(): void;
   setMarket(change: Partial<MarketState>): void;
   setNews(change: Partial<NewsState>): void;
   setDealsTab(tab: DealsTab): void;
@@ -75,6 +80,8 @@ interface State {
   leaveGame(): void;
   /** Rejects if the world could not be created. */
   startGame(name: string, seed: number, player: PlayerSetup | null): Promise<void>;
+  /** Goes on from a world that exists already; rejects if it cannot be opened. */
+  loadGame(name: string, world: World): Promise<void>;
 }
 
 const AT_TOP: KeptScroll = { key: '', top: 0 };
@@ -89,7 +96,8 @@ const FIRST_NEWS: NewsState = { group: 'all', scroll: AT_TOP };
 
 /** What changes from one game to the next. */
 const NO_GAME = {
-  client: null, gameName: '', hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false, crash: null,
+  client: null, gameName: '', hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
+  stoppedToDecide: false, crash: null,
   params: {}, market: FIRST_MARKET, news: FIRST_NEWS, dealsTab: 'rounds', commands: 0,
 } as const;
 
@@ -107,6 +115,7 @@ const PATHS: Record<Screen, string> = {
   overview: 'panoramica',
   portfolio: 'portafoglio',
   deals: 'operazioni',
+  decisions: 'decisioni',
   character: 'personaggio',
   market: 'mercato',
   company: 'azienda',
@@ -136,12 +145,16 @@ export const useStore = create<State>()((set, get) => ({
     const { client, crash } = get();
     if (client === null || crash !== null) return;
     client.setSpeed(speed);
-    set(speed === 0 ? { speed } : { speed, lastSpeed: speed, hasRun: true });
+    set(speed === 0 ? { speed } : { speed, lastSpeed: speed, hasRun: true, stoppedToDecide: false });
   },
 
   togglePause() {
     const { speed, lastSpeed, setSpeed } = get();
     setSpeed(speed === 0 ? lastSpeed : 0);
+  },
+
+  dismissNotice() {
+    set({ stoppedToDecide: false });
   },
 
   setMarket(change) {
@@ -176,29 +189,51 @@ export const useStore = create<State>()((set, get) => ({
     set({ ...NO_GAME, screen: 'newGame' });
   },
 
-  async startGame(name, seed, player) {
-    const worker = new Worker(new URL('../worker/sim.worker.ts', import.meta.url), {
-      type: 'module',
-    });
-    const client = new SimClient(worker);
-    try {
-      await client.newGame({ seed }, player);
-    } catch (error) {
-      client.close();
-      throw error;
-    }
-    worker.addEventListener('error', (e) => {
-      // Once is enough: stopping may itself raise another error.
-      if (get().crash !== null || get().client !== client) return;
-      set({ crash: e.message, speed: 0 });
-      client.setSpeed(0);
-    });
-    client.onTick((header, autoPaused) => set(autoPaused ? { header, speed: 0 } : { header }));
-    game += 1;
-    set({ ...NO_GAME, client, gameName: name, hasPlayer: player !== null });
-    get().go(player === null ? 'market' : 'overview');
+  startGame(name, seed, player) {
+    return openGame(name, player !== null, (client) => client.newGame({ seed }, player));
+  },
+
+  loadGame(name, world) {
+    return openGame(name, world.playerId !== null, (client) => client.load(world));
   },
 }));
+
+/** Starts a worker, has it open a world, and shows the game. */
+async function openGame(
+  gameName: string,
+  hasPlayer: boolean,
+  open: (client: SimClient) => Promise<void>,
+): Promise<void> {
+  const { getState: get, setState: set } = useStore;
+  const worker = new Worker(new URL('../worker/sim.worker.ts', import.meta.url), {
+    type: 'module',
+  });
+  const client = new SimClient(worker);
+  try {
+    await open(client);
+  } catch (error) {
+    client.close();
+    throw error;
+  }
+  worker.addEventListener('error', (e) => {
+    // Once is enough: stopping may itself raise another error.
+    if (get().crash !== null || get().client !== client) return;
+    set({ crash: e.message, speed: 0, stoppedToDecide: false });
+    client.setSpeed(0);
+  });
+  client.onTick((header, autoPaused) => {
+    if (autoPaused) {
+      // Said again: the player may have changed the speed while this was on its way.
+      client.setSpeed(0);
+      set({ header, speed: 0, stoppedToDecide: true });
+    } else {
+      set(header.pendingDecisions === 0 ? { header, stoppedToDecide: false } : { header });
+    }
+  });
+  game += 1;
+  set({ ...NO_GAME, client, gameName, hasPlayer });
+  get().go(hasPlayer ? 'overview' : 'market');
+}
 
 function visit(screen: Screen, params: Params): void {
   const state: Visit = { game, screen, params };

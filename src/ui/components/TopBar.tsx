@@ -68,7 +68,9 @@ function PlayerPurse() {
   if (header === null) return null;
   const { cash, netWorth, pendingDecisions } = header;
   const isInTheRed = cash < 0 || (answer?.value?.negativeMonths ?? 0) > 0;
-  const notifications = fill(it.topBar.notifications, { n: fmtNumber(pendingDecisions) });
+  const notifications = pendingDecisions === 1
+    ? it.topBar.notificationsOne
+    : fill(it.topBar.notifications, { n: fmtNumber(pendingDecisions) });
   return (
     <div className="purse">
       {isInTheRed && (
@@ -90,12 +92,12 @@ function PlayerPurse() {
           </dd>
         </div>
       </dl>
-      <span className={pendingDecisions > 0 ? 'bell on' : 'bell'} role="img" aria-label={notifications} title={notifications}>
+      <Link to="decisions" className={pendingDecisions > 0 ? 'bell on' : 'bell'} label={notifications}>
         <svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true">
           <path d="M8 1.5a4.8 4.8 0 00-4.8 4.8c0 4.5-1.7 6-1.7 6h13s-1.7-1.5-1.7-6A4.8 4.8 0 008 1.5zM6.3 15a1.8 1.8 0 003.4 0" />
         </svg>
         <span className="num">{fmtNumber(pendingDecisions)}</span>
-      </span>
+      </Link>
     </div>
   );
 }

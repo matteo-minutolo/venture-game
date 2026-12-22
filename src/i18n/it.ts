@@ -4,7 +4,7 @@
  */
 import type { CompanySort } from '../engine/viewTypes';
 import type {
-  ErrorCode, MotionKind, NewsKind, PlayerSetup, Round, Stage, Tombstone,
+  ErrorCode, MotionKind, NewsKind, PlayerSetup, ProposableKind, ProposalBlock, Round, Stage, Tombstone,
 } from '../engine/types';
 
 const stage: Record<Stage, string> = {
@@ -152,6 +152,86 @@ const errors: Record<ErrorCode | 'invalidShares' | 'failed', string> = {
   failed: 'Qualcosa è andato storto e l’operazione non è stata fatta. Riprova.',
 };
 
+/** What each decision is about, and what follows for the player if it passes. */
+const motionText: Record<MotionKind, { title: string; what: string; then: string }> = {
+  acquisition: {
+    title: 'Vendita dell’azienda',
+    what: '{acquirer} vuole comprare tutta l’azienda a {price} per azione.',
+    then: 'Se passa vendi anche tu tutte le tue azioni, anche se hai votato contro.',
+  },
+  capitalIncrease: {
+    title: 'Aumento di capitale',
+    what: 'L’azienda vuole raccogliere {target} vendendo azioni nuove.',
+    then: 'Se passa puoi sottoscrivere anche tu. Se non lo fai, la tua quota diventa più piccola.',
+  },
+  ipo: {
+    title: 'Quotazione in borsa',
+    what: 'L’azienda vuole quotarsi in borsa, vendendo azioni nuove al pubblico.',
+    then: 'Se passa puoi comprare e vendere le azioni ogni giorno, al prezzo di mercato. La tua quota diventa più piccola.',
+  },
+  liquidation: {
+    title: 'Liquidazione',
+    what: 'Si decide se chiudere l’azienda e dividere fra i soci i soldi che ha in cassa.',
+    then: 'Se passa l’azienda smette di esistere, e della tua partecipazione ti resta solo la tua parte della cassa.',
+  },
+  seekSale: {
+    title: 'Ricerca di un compratore',
+    what: 'Si decide se cercare qualcuno che compri tutta l’azienda.',
+    then: 'Se passa, per un anno è più facile che arrivi un’offerta. L’offerta andrà poi votata a parte.',
+  },
+  dividend: {
+    title: 'Dividendo',
+    what: 'Si decide se distribuire ai soci {total}, presi dalla cassa dell’azienda.',
+    then: 'Se passa ricevi subito la tua parte, e l’azienda resta con meno soldi in cassa.',
+  },
+  replaceCeo: {
+    title: 'Cambio dell’amministratore delegato',
+    what: 'Si decide se sostituire l’amministratore delegato, {ceo}.',
+    then: 'Se passa ne arriva uno nuovo, che non puoi scegliere: può essere migliore o peggiore.',
+  },
+};
+
+/** Why a vote cannot be proposed now. */
+const proposalBlock: Record<Exclude<ProposalBlock, 'cooldown'>, string> = {
+  ended: 'L’azienda non esiste più.',
+  belowThreshold: 'Per proporre una votazione serve almeno il 10% delle quote.',
+  alreadyOpen: 'Una votazione di questo tipo è già in corso, o è appena stata approvata.',
+  noProfit: 'Non c’è un utile da distribuire, oppure la cassa basta solo per la riserva di sei mesi di spese.',
+  dealPending: 'Prima deve chiudersi la vendita, la quotazione o l’aumento di capitale in corso.',
+};
+
+/** The same when it is too soon, which depends on what is proposed. */
+const proposalCooldown: Record<ProposableKind, string> = {
+  replaceCeo:
+    'È troppo presto: l’amministratore è cambiato da meno di un anno, oppure i soci hanno detto no da meno di 90 giorni.',
+  dividend:
+    'È troppo presto: un dividendo è già stato approvato nell’ultimo anno, oppure i soci hanno detto no da meno di 90 giorni.',
+  seekSale: 'Una votazione di questo tipo c’è già stata da poco: devono passare 90 giorni.',
+  liquidation: 'Una votazione di questo tipo c’è già stata da poco: devono passare 90 giorni.',
+};
+
+const proposalText: Record<ProposableKind, { name: string; what: string; listed?: string }> = {
+  replaceCeo: {
+    name: 'Cambio dell’amministratore delegato',
+    what: 'Chiedi ai soci di {company} di sostituire l’amministratore delegato. Il nuovo non lo scegli tu.',
+  },
+  dividend: {
+    name: 'Dividendo',
+    what:
+      'Chiedi ai soci di {company} di distribuire un dividendo: il 50% dell’utile dell’ultimo anno, nei limiti della riserva di cassa.',
+    listed: 'Il giorno del pagamento il prezzo di ogni azione scende di quanto viene distribuito.',
+  },
+  seekSale: {
+    name: 'Ricerca di un compratore',
+    what: 'Chiedi ai soci di {company} di cercare un compratore per tutta l’azienda. Ogni offerta andrà poi votata a parte.',
+  },
+  liquidation: {
+    name: 'Liquidazione',
+    what:
+      'Chiedi ai soci di {company} di chiudere l’azienda e di dividersi i soldi che ha in cassa. Se passa non si torna indietro.',
+  },
+};
+
 const starts: Record<PlayerSetup['start'], { name: string; difficulty: string }> = {
   modest: { name: 'Con lo stipendio', difficulty: 'Difficile' },
   medium: { name: 'Con un’eredità', difficulty: 'Media' },
@@ -225,12 +305,14 @@ export const it = {
     netWorth: 'Patrimonio',
     inTheRed: 'In rosso',
     notifications: '{n} decisioni in attesa',
+    notificationsOne: '1 decisione in attesa',
   },
   nav: {
     label: 'Sezioni',
     overview: 'Panoramica',
     portfolio: 'Portafoglio',
     deals: 'Operazioni',
+    decisions: 'Decisioni',
     character: 'Personaggio',
     market: 'Mercato',
     news: 'Notizie',
@@ -308,8 +390,6 @@ export const it = {
     daysLeftOne: 'fra 1 giorno',
     daysLeftNone: 'oggi',
     motions: 'Votazioni aperte',
-    yes: 'Sì',
-    no: 'No',
     news: 'Notizie',
     noNews: 'Nessuna notizia recente.',
     fate,
@@ -466,6 +546,9 @@ export const it = {
     offers: 'Offerte in attesa di risposta',
     listings: 'Azioni in vendita',
     toDeals: 'Vedi tutto',
+    pending: 'Da decidere',
+    toDecisions: 'Vedi e vota',
+    votesBy: 'si vota entro il {date}',
     begin: 'Da dove cominciare',
     beginLinks: { deals: 'Vedi gli aumenti aperti', market: 'Cerca un’azienda' },
     beginSteps: {
@@ -523,6 +606,79 @@ export const it = {
       stake: 'Quota, circa', seller: 'Socio', shares: 'Azioni', decides: 'Risponde entro', asked: 'Totale richiesto',
       since: 'Dal', action: '',
     },
+  },
+  decisions: {
+    title: 'Decisioni',
+    lead: 'Le votazioni dei soci nelle aziende di cui possiedi una quota.',
+    autoPause: 'Metti in pausa quando arriva una decisione',
+    paused: 'Il gioco è in pausa: c’è una decisione da prendere',
+    open: 'Apri Decisioni',
+    close: 'Chiudi',
+    toDecide: 'Da decidere',
+    noneOpen: 'Nessuna votazione aperta. Quando i soci di una tua azienda sono chiamati a votare, la trovi qui.',
+    recent: 'Recenti',
+    noneRecent: 'Nessuna votazione conclusa negli ultimi 90 giorni.',
+
+    motion: motionText,
+    someAcquirer: 'Un compratore',
+    someCeo: 'quello in carica',
+    byCompany: 'Proposta dall’azienda',
+    by: 'Proposta da {name}',
+    proceeds: 'Riceveresti, prima delle imposte',
+    holdingValue: 'Valore della tua quota',
+    premium: 'Prezzo rispetto alla tua stima',
+    perShare: 'Per azione, con la cassa di oggi',
+    ceoSkill: 'Sue capacità',
+    cashPerShare: 'Per azione, con la cassa di oggi',
+
+    simple: 'Serve la maggioranza semplice: più voti a favore che contro.',
+    twoThirds: 'Servono i due terzi dei voti espressi.',
+    deadline: 'Si chiude il {date}, {left}, o prima se i voti bastano già a decidere.',
+    weight: 'Il tuo voto pesa {stake} delle azioni.',
+    votes: 'Voti finora',
+    yes: 'A favore {share}',
+    no: 'Contro {share}',
+    noVotes: 'Nessuno ha ancora votato. Gli altri soci votano il giorno dopo l’apertura e possono decidere già allora: non aspettare.',
+    abstentions: 'Chi non vota non viene contato.',
+    vote: 'Il tuo voto',
+    inFavour: 'Favorevole',
+    against: 'Contrario',
+    notYet: 'Non hai ancora votato.',
+    canChange: 'Hai votato. Puoi cambiare idea finché la votazione è aperta.',
+    decides: {
+      yes: 'Con il tuo voto la proposta passa subito: se scegli «Favorevole» non puoi più cambiare.',
+      no: 'Con il tuo voto la proposta è respinta subito: se scegli «Contrario» non puoi più cambiare.',
+      both: 'Con il tuo voto la proposta passa subito, o è respinta subito: la tua scelta è definitiva.',
+    },
+    voteClosed: 'Questa votazione si è già chiusa.',
+    settled: {
+      passed: '{company}, {motion}: con il tuo voto la proposta è approvata. Ha effetto da domani.',
+      rejected: '{company}, {motion}: con il tuo voto la proposta è respinta.',
+    },
+
+    status: { passed: 'Approvata', rejected: 'Respinta', void: 'Annullata' },
+    voidWhy: 'La votazione non conta più: l’azienda è stata venduta o chiusa prima che la decisione avesse effetto.',
+    closedOn: 'Chiusa il {date}',
+    myVote: { yes: 'Hai votato a favore', no: 'Hai votato contro', none: 'Non hai votato' },
+    offered: '{acquirer}, {price} per azione',
+
+    propose: 'Proponi una votazione',
+    proposeLead: 'Hai il {stake}: puoi chiedere ai soci di votare su queste proposte.',
+    belowThreshold: 'Per proporre una votazione serve almeno il 10% delle quote. Tu hai il {stake}.',
+    proposal: proposalText,
+    proposeButton: 'Proponi',
+    proposeLabel: 'Proponi: {name}',
+    block: proposalBlock,
+    cooldown: proposalCooldown,
+    confirm: 'Metti ai voti questa proposta?',
+    confirmRules: {
+      simple: 'Passa con la maggioranza semplice: più voti a favore che contro.',
+      twoThirds: 'Passa con i due terzi dei voti espressi.',
+    },
+    confirmNote:
+      'Proporre non è votare: dopo dovrai votare anche tu. Gli altri soci votano entro 14 giorni, spesso già domani, e i loro voti possono bastare a chiudere.',
+    proposed: 'Fatto: la votazione è aperta. Ora manca il tuo voto.',
+    alreadyOpen: 'Una votazione di questo tipo è già in corso.',
   },
   character: {
     title: 'Personaggio',
@@ -597,8 +753,8 @@ export const it = {
         outOfCash: 'Eri in rosso: la messa in vendita di {shares} di {company} è annullata.',
       },
     },
-    motionPassed: 'I soci di {company} hanno votato sì: {motion}.',
-    motionRejected: 'I soci di {company} hanno votato no: {motion}.',
+    motionPassed: 'Votazione conclusa: approvata. {company}, {motion}.',
+    motionRejected: 'Votazione conclusa: respinta. {company}, {motion}.',
     motionVoid: 'Decade il voto dei soci di {company}: {motion}.',
   },
   rankings: {

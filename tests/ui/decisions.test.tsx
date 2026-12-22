@@ -1,0 +1,328 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { Command, MotionKind, ProposableKind, ProposalBlock } from '../../src/engine/types';
+import type {
+  CompanyView, DecisionsView, MotionView, OverviewView, PortfolioRow,
+} from '../../src/engine/viewTypes';
+import { it as text } from '../../src/i18n/it';
+import { App } from '../../src/ui/App';
+import { useStore } from '../../src/ui/store';
+import type { Params, Screen } from '../../src/ui/store';
+import { FakeWorker, HEADER, RULES, character, companyView, giveSize, motion, position } from './helpers';
+
+const initial = useStore.getState();
+const QUIET: OverviewView = { netWorthSeries: [], pending: [], news: [], warnings: [] };
+const ANNA = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
+/** 20,000 shares of Alfa. */
+const HOLDING: PortfolioRow = {
+  companyId: 20, name: 'Alfa', sectorId: 'software', stage: 'seed', listed: false, stake: 0.2, shares: 20_000,
+  cost: 100_000_00, value: { low: 180_000_00, high: 220_000_00, exact: false },
+  gainPct: { low: 0.8, high: 1.2, exact: false },
+};
+
+function decisions(change: Partial<DecisionsView>): void {
+  FakeWorker.answers.decisions = { open: [], recent: [], autoPauseOnDecision: true, ...change };
+}
+
+beforeEach(() => {
+  FakeWorker.made = [];
+  FakeWorker.answers = {
+    companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rankings: [], rules: RULES,
+    character: character(), portfolio: [HOLDING], overview: QUIET,
+    deals: { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [] },
+  };
+  decisions({});
+  giveSize(400);
+  vi.stubGlobal('Worker', FakeWorker);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  useStore.setState(initial, true);
+});
+
+async function play(at: Screen, params?: Params) {
+  render(<App />);
+  await act(() => useStore.getState().startGame('Prova', 7, ANNA));
+  await act(async () => useStore.getState().go(at, params));
+  return FakeWorker.made.at(-1)!;
+}
+const settle = () => act(async () => new Promise((done) => setTimeout(done)));
+const press = async (name: string, at: HTMLElement = document.body) => {
+  await act(async () => fireEvent.click(within(at).getByRole('button', { name })));
+  await settle();
+};
+const commands = (w: FakeWorker): Command[] => w.posted.flatMap((m) => (m.t === 'command' ? [m.cmd] : []));
+const speeds = (w: FakeWorker) => w.posted.flatMap((m) => (m.t === 'speed' ? [m.speed] : []));
+const card = () => screen.getByTestId('motion-card');
+
+describe('an open vote', () => {
+  const cases: [MotionKind, MotionView['summary'], string[]][] = [
+    ['acquisition', {
+      acquirerId: 30, acquirerName: 'Beta', acquirerKind: 'company', pricePerShare: 12_00, myProceeds: 240_000_00,
+      premiumLow: 0.09, premiumHigh: 0.33,
+    }, ['Beta vuole comprare tutta l’azienda a € 12 per azione', 'imposte€ 240.000', 'quotastima€ 180–220 mila',
+      'stima+9% – +33%', 'anche se hai votato contro']],
+    ['acquisition', { pricePerShare: 12_00, myProceeds: 240_000_00 }, ['Un compratore vuole comprare']],
+    ['capitalIncrease', { targetAmount: 500_000_00 }, ['raccogliere € 500.000']],
+    ['dividend', { total: 50_000_00, perShare: 50, myGross: 10_000_00 },
+      ['distribuire ai soci € 50.000', 'prima delle imposte€ 10.000', 'cassa di oggi€ 0,50']],
+    ['replaceCeo', { ceoName: 'Ugo Riva', ceoStarsLow: 2, ceoStarsHigh: 4 }, ['Ugo Riva', '2–4 su 5']],
+    ['liquidation', { cashPerShareLow: 1_23, cashPerShareHigh: 1_23 }, ['stima~€ 25.000', 'stima~€ 1,20']],
+    ['seekSale', {}, ['qualcuno che compri tutta l’azienda']],
+    ['ipo', {}, ['quotarsi in borsa']],
+  ];
+  test.each(cases)('says in words and money what is decided: %s', async (kind, summary, expected) => {
+    decisions({ open: [motion({ kind, summary })] });
+    await play('decisions');
+    const said = card().textContent!;
+    for (const words of expected) expect(said).toContain(words);
+    expect(said).not.toMatch(/[{}]|undefined|NaN/);
+  });
+
+  test('says the rules, the weight, the deadline and the votes so far', async () => {
+    decisions({
+      open: [motion({ threshold: 'twoThirds', yesShare: 0.4, noShare: 0.15, daysLeft: 3, proposer: 'Ugo Riva' })],
+    });
+    await play('decisions');
+    const said = card().textContent!;
+    for (const words of [
+      'due terzi dei voti espressi', 'Proposta da Ugo Riva', 'pesa 20,0%', 'fra 3 giorni', 'A favore 40,0%',
+      'Contro 15,0%', 'Chi non vota non viene contato', 'Non hai ancora votato',
+    ]) expect(said).toContain(words);
+    expect(said).not.toContain('Con il tuo voto');
+  });
+
+  test.each([
+    ['yes', 'Con il tuo voto la proposta passa subito: se scegli «Favorevole»'],
+    ['no', 'Con il tuo voto la proposta è respinta subito: se scegli «Contrario»'],
+    ['both', 'Con il tuo voto la proposta passa subito, o è respinta subito'],
+  ] as const)('warns before a click that settles it: %s', async (myVoteDecides, warning) => {
+    decisions({ open: [motion({ myVoteDecides })] });
+    await play('decisions');
+    expect(card().textContent).toContain(warning);
+  });
+
+  test('takes one click, shows the vote, and lets it be changed', async () => {
+    decisions({ open: [motion()] });
+    const worker = await play('decisions');
+    decisions({ open: [motion({ myVote: 'yes', yesShare: 0.2 })] });
+    await press('Favorevole');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Favorevole' }).getAttribute('aria-pressed')).toBe('true');
+    expect(card().textContent).toContain('Puoi cambiare idea');
+    await press('Favorevole'); // nothing to change
+    await press('Contrario');
+    expect(commands(worker)).toEqual([
+      { c: 'castVote', motionId: 9, vote: 'yes' }, { c: 'castVote', motionId: 9, vote: 'no' },
+    ]);
+  });
+
+  test('that the player settles leaves its outcome in its place', async () => {
+    decisions({ open: [motion({ myVoteDecides: 'both' })] });
+    await play('decisions');
+    decisions({ recent: [motion({ status: 'passed', myVote: 'yes', resolvedIso: '2027-01-01' })] });
+    await press('Favorevole');
+    expect(screen.queryByTestId('motion-card')).toBeNull();
+    expect(screen.getByTestId('open-motions').textContent).toContain('con il tuo voto la proposta è approvata');
+  });
+
+  test('says so if it closed before the click', async () => {
+    decisions({ open: [motion()] });
+    const worker = await play('decisions');
+    const post = worker.postMessage.bind(worker);
+    worker.postMessage = (m) => {
+      if (m.t !== 'command') return post(m);
+      decisions({});
+      worker.onmessage?.({ data: { t: 'reply', rid: m.rid, ok: true, value: { ok: false, error: 'notFound' } } });
+    };
+    await press('Contrario');
+    expect(screen.getByRole('alert').textContent).toBe('Questa votazione si è già chiusa.');
+  });
+});
+
+test('recent votes say how they ended, and why one no longer counts', async () => {
+  const closed = { resolvedIso: '2027-01-02', yesShare: 0.7, noShare: 0.1, daysLeft: 0 };
+  decisions({
+    recent: [
+      motion({ ...closed, id: 1, status: 'passed', kind: 'dividend', summary: { total: 5_000_00 }, myVote: 'yes' }),
+      motion({ ...closed, id: 2, status: 'rejected', myVote: 'no' }),
+      motion({ ...closed, id: 3, status: 'void' }),
+    ],
+  });
+  await play('decisions');
+  const [passed, rejected, voided] = screen.getAllByTestId('recent-motion').map((r) => r.textContent!);
+  expect(passed).toBe('Alfa Dividendo (€ 5.000)ApprovataChiusa il 2 gen 2027. A favore 70,0%, contro 10,0%. Hai votato a favore.');
+  expect(rejected).toContain('Respinta');
+  expect(voided).toContain('Annullata');
+  expect(voided).toContain('Non hai votato.');
+  expect(voided).toContain('venduta o chiusa');
+  expect(passed).not.toContain('venduta o chiusa');
+});
+
+test('the checkbox tells the game whether to stop for a decision', async () => {
+  decisions({ autoPauseOnDecision: false });
+  const worker = await play('decisions');
+  const box = screen.getByLabelText<HTMLInputElement>('Metti in pausa quando arriva una decisione');
+  expect(box.checked).toBe(false);
+  decisions({ autoPauseOnDecision: true });
+  await act(async () => fireEvent.click(box));
+  await settle();
+  expect(commands(worker)).toEqual([{ c: 'setAutoPause', on: true }]);
+  expect(box.checked).toBe(true);
+});
+
+describe('when a decision stops time', () => {
+  const PENDING = { ...HEADER, pendingDecisions: 1 };
+  beforeEach(() => {
+    FakeWorker.header = PENDING;
+  });
+  afterEach(() => {
+    FakeWorker.header = HEADER;
+  });
+  const tick = (w: FakeWorker, autoPaused: boolean, header = PENDING) =>
+    act(async () => w.onmessage?.({ data: { t: 'tick', header, autoPaused } }));
+  const stopped = async () => {
+    const worker = await play('market');
+    await act(async () => useStore.getState().setSpeed('max'));
+    await tick(worker, true);
+    return worker;
+  };
+
+  test('says why and leads to it', async () => {
+    const worker = await stopped();
+    expect(useStore.getState().speed).toBe(0);
+    // Again, in case the player changed the speed meanwhile.
+    expect(speeds(worker)).toEqual(['max', 0]);
+    const notice = screen.getByTestId('decision-notice');
+    expect(notice.textContent).toContain('Il gioco è in pausa: c’è una decisione da prendere');
+    expect(screen.getByRole('link', { name: '1 decisione in attesa' })).toBeTruthy();
+    await act(async () => fireEvent.click(within(notice).getByRole('link', { name: 'Apri Decisioni' })));
+    expect(useStore.getState().screen).toBe('decisions');
+    expect(screen.queryByTestId('decision-notice')).toBeNull();
+  });
+
+  test('the notice goes once time runs again or nothing is left to decide', async () => {
+    const worker = await stopped();
+    await act(async () => useStore.getState().togglePause());
+    expect(useStore.getState().speed).toBe('max');
+    expect(screen.queryByTestId('decision-notice')).toBeNull();
+    await tick(worker, true);
+    await tick(worker, false);
+    expect(screen.getByTestId('decision-notice')).toBeTruthy();
+    await tick(worker, false, HEADER);
+    expect(screen.queryByTestId('decision-notice')).toBeNull();
+  });
+
+  test('closing a dialog that was open does not make time run again', async () => {
+    FakeWorker.answers.company = holderPage({});
+    const worker = await play('company', { companyId: 20 });
+    await act(async () => useStore.getState().setSpeed(7));
+    await press('Proponi: Dividendo');
+    await tick(worker, true);
+    await press('Annulla');
+    expect(useStore.getState().speed).toBe(0);
+    expect(speeds(worker).at(-1)).toBe(0);
+  });
+});
+
+const can = { available: true, reason: null } as const;
+const cannot = (reason: ProposalBlock) => ({ available: false, reason }) as const;
+
+function holderPage(change: Partial<CompanyView>): CompanyView {
+  const base = companyView();
+  return {
+    ...base, row: { ...base.row!, myStake: 0.2 }, position: position({ shares: 20_000 }), canPropose: true,
+    proposals: { replaceCeo: can, dividend: can, seekSale: can, liquidation: can }, ...change,
+  };
+}
+
+describe('on the page of a company', () => {
+  const kinds: ProposableKind[] = ['replaceCeo', 'dividend', 'seekSale', 'liquidation'];
+  const box = () => screen.getByTestId('propose-vote');
+  const buttons = () => within(box()).getAllByRole<HTMLButtonElement>('button');
+
+  test('the vote can be cast in place', async () => {
+    FakeWorker.answers.company = holderPage({ openMotions: [motion()] });
+    const worker = await play('company', { companyId: 20 });
+    await press('Contrario', card());
+    expect(commands(worker)).toEqual([{ c: 'castVote', motionId: 9, vote: 'no' }]);
+  });
+
+  test('every kind can be proposed after a confirmation that says the rules', async () => {
+    FakeWorker.answers.company = holderPage({});
+    const worker = await play('company', { companyId: 20 });
+    expect(buttons()).toHaveLength(4);
+    for (const [i, kind] of kinds.entries()) {
+      await act(async () => fireEvent.click(buttons()[i]!));
+      const said = screen.getByRole('dialog').textContent!;
+      expect(said).toContain('ai soci di Alfa');
+      expect(said).toContain(i < 2 ? 'maggioranza semplice' : 'due terzi dei voti espressi');
+      expect(said).toContain('dovrai votare anche tu');
+      expect(said).toContain('entro 14 giorni');
+      expect(said.includes('il 50% dell’utile dell’ultimo anno, nei limiti della riserva di cassa')).toBe(kind === 'dividend');
+      expect(said).not.toContain('il prezzo di ogni azione scende');
+      await press('Conferma');
+      expect(commands(worker).at(-1)).toEqual({ c: 'proposeMotion', companyId: 20, kind });
+    }
+  });
+
+  test('a dividend of a listed company comes off the price, and the dialog says so', async () => {
+    const page = holderPage({ price: 10_00 });
+    FakeWorker.answers.company = { ...page, row: { ...page.row!, listed: true } };
+    await play('company', { companyId: 20 });
+    await press('Proponi: Dividendo');
+    expect(screen.getByRole('dialog').textContent).toContain('il prezzo di ogni azione scende');
+  });
+
+  test('what cannot be proposed says why', async () => {
+    for (const reason of ['alreadyOpen', 'noProfit', 'ended', 'dealPending', 'cooldown'] as const) {
+      const no = cannot(reason);
+      FakeWorker.answers.company = holderPage({
+        proposals: { replaceCeo: no, dividend: no, seekSale: no, liquidation: no },
+      });
+      await play('company', { companyId: 20 });
+      for (const [i, kind] of kinds.entries()) {
+        const expected = reason === 'cooldown'
+          ? text.decisions.cooldown[kind] : text.decisions.block[reason];
+        expect(buttons()[i]!.disabled).toBe(true);
+        const why = document.getElementById(buttons()[i]!.getAttribute('aria-describedby')!);
+        expect(why!.textContent).toBe(expected);
+      }
+      cleanup();
+    }
+    expect(text.decisions.cooldown.dividend).toContain('un dividendo è già stato approvato');
+  });
+
+  test('with too small a stake the reason is said once', async () => {
+    const page = companyView({ position: position({ shares: 3_000 }) });
+    FakeWorker.answers.company = { ...page, row: { ...page.row!, myStake: 0.03 } };
+    await play('company', { companyId: 20 });
+    expect(box().textContent!.match(/serve almeno il 10% delle quote/g)).toHaveLength(1);
+    expect(box().textContent).toContain('Tu hai il 3,0%');
+    expect(buttons().every((b) => b.disabled)).toBe(true);
+  });
+
+  test('who has no shares has nothing to propose', async () => {
+    FakeWorker.answers.company = companyView({ position: position() });
+    await play('company', { companyId: 20 });
+    expect(screen.queryByTestId('propose-vote')).toBeNull();
+    expect(screen.queryByTestId('open-motions')).toBeNull();
+  });
+});
+
+test('the overview leads to the card of each vote', async () => {
+  FakeWorker.answers.overview = { ...QUIET, pending: [motion()] };
+  decisions({ open: [motion({ id: 8 }), motion()] });
+  await play('overview');
+  const scrolled: Element[] = [];
+  HTMLElement.prototype.scrollIntoView = function () {
+    scrolled.push(this);
+  };
+  await act(async () => fireEvent.click(screen.getByRole('link', { name: 'Vedi e vota' })));
+  await settle();
+  expect(useStore.getState()).toMatchObject({ screen: 'decisions', params: { motionId: 9 } });
+  expect(scrolled).toEqual([screen.getAllByTestId('motion-card')[1]]);
+});

@@ -284,6 +284,11 @@ export interface Params {
   fundDistributionRate: number;
   /** Monthly living cost, one per lifestyle level. */
   lifestyles: [Cents, Cents, Cents];
+  /**
+   * Months of living costs beyond the salary that a forced sale raises on top of
+   * what the player lacks, so that they are not in the red again the month after.
+   */
+  forcedSaleBufferMonths: number;
   starts: { modest: Start; medium: Start; large: Start };
   knowledge: {
     outsiderFinancialError: number;
@@ -513,6 +518,7 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   taxRate: fraction,
   fundDistributionRate: fraction,
   lifestyles: z.tuple([money, money, money]),
+  forcedSaleBufferMonths: z.number().nonnegative(),
   starts: z.strictObject({ modest: startSchema, medium: startSchema, large: startSchema }),
   knowledge: z.strictObject({
     outsiderFinancialError: fraction,

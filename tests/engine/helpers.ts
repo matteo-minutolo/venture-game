@@ -16,7 +16,7 @@ export function mkWorld(seed: number): World {
   const start = dayFromIso('2027-01-01');
   const pack = loadDataPack(rawFittizioIt);
   return {
-    version: 3,
+    version: 4,
     seed,
     pack,
     day: start,

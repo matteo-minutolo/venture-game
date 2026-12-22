@@ -971,7 +971,7 @@ export const it = {
     /** About the player's own operations, by what was pending and why it ended. */
     bought: 'Compri {shares} di {company} a {price} per azione.',
     sold: 'Vendi {shares} di {company} a {price} per azione.',
-    forcedSale: 'Eri in rosso: il gioco vende al posto tuo {shares} di {company}, per {amount}.',
+    forcedSale: 'Eri in rosso: il gioco vende al posto tuo {shares} di {company}, per {amount}. Vende quanto basta per non tornare subito in rosso.',
     allotted: 'Ricevi {shares} di {company} per {paid}.',
     allottedInPart: 'Ricevi {shares} di {company} per {paid}: ti tornano {refunded}.',
     notAllotted: 'Non ricevi azioni di {company}: ti tornano {refunded}.',

@@ -212,6 +212,17 @@ describe('serialize / deserialize', () => {
       expect(checkInvariants(w)).toEqual([]);
     });
 
+    it('give a game begun before the months of expenses that a forced sale raises', () => {
+      const raw = JSON.parse(serialize(createWorld(pack, { seed: 2, scale: 0.02 })));
+      raw.version = 3;
+      delete raw.pack.params.forcedSaleBufferMonths;
+      const w = deserialize(JSON.stringify(raw));
+      expect(w.pack.params.forcedSaleBufferMonths).toBe(3);
+      expect(w.version).toBe(SAVE_VERSION);
+      advanceDays(w, 40);
+      expect(checkInvariants(w)).toEqual([]);
+    });
+
     it('report a failure of their own as an invalid save', () => {
       migrations[0] = () => {
         throw new TypeError('unexpected shape');

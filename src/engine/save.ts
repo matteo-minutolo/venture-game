@@ -14,7 +14,7 @@ import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
 import type { World } from './types';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /** From version n to n + 1. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- old shapes have no type
@@ -37,6 +37,11 @@ export const migrations: Record<number, (raw: any) => any> = {
       },
     };
   },
+  /** 4: a forced sale raises some months of expenses too, in games begun before as well. */
+  3: (raw) => ({
+    ...raw,
+    pack: { ...raw.pack, params: { forcedSaleBufferMonths: 3, ...raw.pack.params } },
+  }),
 };
 
 /** `corrupt`: not a save at all; `tooNew`: from a later game; `invalid`: a save that cannot be played. */

@@ -97,8 +97,9 @@ describe('a world without a player', () => {
     const model: Partial<World['pack']['params']['model']> = w.pack.params.model;
     delete model.listingViewersPerWeek;
     delete model.listingBuyerDiscount;
-    // Nor is what a player starts with, which has changed since.
+    // Nor is what a player starts with, which has changed since, or what is done about their debts.
     w.pack.params.starts.medium.salary = 0;
+    delete (w.pack.params as Partial<World['pack']['params']>).forcedSaleBufferMonths;
     expect(createHash('sha256').update(JSON.stringify(w)).digest('hex')).toBe(hash);
   });
 });
@@ -750,6 +751,7 @@ describe('month by month', () => {
   it('forces sales after 3 negative months, listed shares first, then ends the game', () => {
     const { w, seller, player, state } = setup(-1_000_00);
     w.pack.params.lifestyles = [0, 0, 10_000_00];
+    w.pack.params.forcedSaleBufferMonths = 0;
     const priv = company(w, seller);
     give(w, priv, seller, 10_000, 1_000_000_00);
     transfer(w, WORLD, seller, 50_000_00, 'seed');
@@ -786,6 +788,81 @@ describe('month by month', () => {
     const [cash, months] = [balance(w, player), state.netWorthHistory.length];
     runMonths(w, 2);
     expect([balance(w, player), state.netWorthHistory.length]).toEqual([cash, months]);
+  });
+
+  describe('a forced sale', () => {
+    /** In the red by € 1,000, with listed shares at € 10 bought for what they are worth. */
+    function inTheRed(livingM: number, salaryM: number) {
+      const { w, player, state } = setup(-1_000_00);
+      w.pack.params.lifestyles = [0, 0, livingM];
+      state.salaryM = salaryM;
+      const listed = company(w, mkPerson(w).id, { listed: true, price: 10_00 });
+      transferShares(w, listed.id, listed.ceoId, player, 9_000);
+      state.costBasis[listed.id] = 90_000_00;
+      return { w, player, state, listed };
+    }
+
+    it('raises three more months of what the player spends beyond their salary', () => {
+      const { w, player, state, listed } = inTheRed(10_000_00, 4_000_00);
+      runMonths(w, 3);
+      // € 19,000 short after three months that cost € 6,000 each, and € 18,000 for the next three.
+      expect(balance(w, player)).toBe(18_000_00);
+      expect(listed.shares[player]).toBe(9_000 - 3_700);
+      expect(state.negativeMonths).toBe(0);
+      expect(newsOf(w, 'playerForcedSale')).toMatchObject([{ data: { shares: 3_700, amount: 37_000_00 } }]);
+      // Three quiet months, the fourth is in the red again; nothing is sold meanwhile.
+      runMonths(w, 3);
+      expect(balance(w, player)).toBe(0);
+      expect(listed.shares[player]).toBe(9_000 - 3_700);
+      runMonths(w, 1);
+      expect(state.negativeMonths).toBe(1);
+    });
+
+    it('raises as many months as the data pack says', () => {
+      const { w, player, listed } = inTheRed(10_000_00, 4_000_00);
+      w.pack.params.forcedSaleBufferMonths = 1.5;
+      runMonths(w, 3);
+      expect(balance(w, player)).toBe(9_000_00);
+      expect(listed.shares[player]).toBe(9_000 - 2_800);
+    });
+
+    it('only fills the hole of a player who earns more than they spend', () => {
+      const { w, player, listed } = inTheRed(3_000_00, 3_200_00);
+      runMonths(w, 3);
+      // € 400 short after three months that brought € 200 each.
+      expect(balance(w, player)).toBe(0);
+      expect(listed.shares[player]).toBe(9_000 - 40);
+    });
+
+    it('takes back money set aside up to the same amount, before selling anything', () => {
+      const { w, player, state, listed } = inTheRed(10_000_00, 4_000_00);
+      const seller = mkPerson(w).id;
+      const c = company(w, seller);
+      setCash(w, player, 60_600_00);
+      for (const pricePerShare of [100_00, 101_00, 102_00]) {
+        const holder = mkPerson(w).id;
+        transferShares(w, c.id, seller, holder, 1_000);
+        expect(applyCommand(w, {
+          c: 'offerBuyPrivate', companyId: c.id, sellerId: holder, shares: 200, pricePerShare,
+        })).toEqual(OK);
+      }
+      // All the cash is in escrow; three months at € 6,000, and three more to set aside.
+      runMonths(w, 3);
+      expect(Object.values(state.offers).map((o) => o.pricePerShare)).toEqual([102_00]);
+      expect(balance(w, player)).toBe(-18_000_00 + 20_000_00 + 20_200_00);
+      expect(listed.shares[player]).toBe(9_000);
+      expect(newsOf(w, 'playerForcedSale')).toHaveLength(0);
+    });
+
+    it('keeps the game going when the hole is filled but not the months ahead', () => {
+      const { w, player, state, listed } = inTheRed(10_000_00, 4_000_00);
+      transferShares(w, listed.id, player, listed.ceoId, 9_000 - 2_500);
+      state.costBasis[listed.id] = 25_000_00;
+      runMonths(w, 3);
+      expect(balance(w, player)).toBe(6_000_00);
+      expect(listed.shares[player]).toBeUndefined();
+      expect(state).toMatchObject({ gameOver: false, negativeMonths: 0 });
+    });
   });
 
   it('covers the tax on a forced sale too', () => {

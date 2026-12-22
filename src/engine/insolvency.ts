@@ -20,19 +20,31 @@ export const LAST_MONTH = 12;
 /** Part of what the buyer thinks they would sell for paid for private shares in a forced sale. */
 const PRIVATE_PRICE = 0.5;
 
-/** Takes back money waiting in escrow, one item at a time, until cash is not negative. */
+/**
+ * What is still to be found for a player in the red: the hole, and what the next
+ * `forcedSaleBufferMonths` will cost them beyond their salary, or they would be in
+ * the red again a month later. Nothing beyond the hole for who earns enough.
+ */
+function stillNeeded(w: World): Cents {
+  const { id, state } = playerOf(w)!;
+  const { lifestyles, forcedSaleBufferMonths } = w.pack.params;
+  const spentM = Math.max(0, lifestyles[state.lifestyle] - state.salaryM);
+  return Math.max(0, Math.round(forcedSaleBufferMonths * spentM) - balance(w, id));
+}
+
+/** Takes back money waiting in escrow, one item at a time, until there is enough. */
 function releaseEscrow(w: World, state: PlayerState): void {
   for (const offer of Object.values(state.offers)) {
-    if (playerShortfall(w) > 0) cancelOffer(w, offer, 'outOfCash');
+    if (stillNeeded(w) > 0) cancelOffer(w, offer, 'outOfCash');
   }
   for (const roundId of w.roundIds) {
-    if (playerShortfall(w) > 0) cancelSubscription(w, roundId, 'outOfCash');
+    if (stillNeeded(w) > 0) cancelSubscription(w, roundId, 'outOfCash');
   }
 }
 
 /**
- * Sells as many shares as the shortfall asks for, `atMost` at a time (0 to
- * stop). It takes a few rounds when there is tax to pay on the sale.
+ * Sells as many shares as what is still needed asks for, and no more, `atMost` at
+ * a time (0 to stop). It takes a few rounds when there is tax to pay on the sale.
  */
 function sellForShortfall(
   w: World,
@@ -42,7 +54,7 @@ function sellForShortfall(
 ): number {
   let sold = 0;
   for (;;) {
-    const shares = Math.min(Math.ceil(playerShortfall(w) / price), atMost());
+    const shares = Math.min(Math.ceil(stillNeeded(w) / price), atMost());
     if (shares <= 0) return sold;
     sell(shares);
     sold += shares;
@@ -75,7 +87,7 @@ function possibleBuyers(w: World, player: Id, c: Company): Set<Id> {
 function sellPrivately(w: World, player: Id, c: Company): number {
   let [sold, amount] = [0, 0];
   for (const buyerId of possibleBuyers(w, player, c)) {
-    if (playerShortfall(w) === 0) break;
+    if (stillNeeded(w) === 0) break;
     const estimated = aiMarketValue(w, buyerId, c.id) / c.sharesOutstanding;
     const price = Math.max(1, Math.floor(PRIVATE_PRICE * estimated));
     const atMost = () => Math.min(c.shares[player] ?? 0, Math.floor(balance(w, buyerId) / price));
@@ -108,9 +120,9 @@ function endGame(w: World, state: PlayerState): void {
 }
 
 /**
- * Finds the money the player lacks: first what they had set aside, then listed
- * shares, then private ones. If that is not enough the game ends once there is
- * nothing left to sell; shares that nobody could buy today are offered again at
+ * Finds the money the player lacks, and some months of expenses with it: first
+ * what they had set aside, then listed shares, then private ones. If the hole
+ * itself is still there the game ends once there is nothing left to sell; shares that nobody could buy today are offered again at
  * the next month ends, up to `LAST_MONTH`.
  */
 export function settleShortfall(w: World): void {

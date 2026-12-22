@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import type { Cents } from '../../../engine/types';
-import { fmtExactMoney, fmtNumber, fmtStake } from '../../../i18n/format';
+import { fmtExactMoney, fmtNumber, fmtShares, fmtStake } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { saleOutcome } from '../../deals';
 import { AmountInput } from '../AmountInput';
 import type { Proposal } from '../ConfirmDialog';
-import { Money } from '../Money';
 import { Fact } from '../Panel';
-import { ActionForm, rateText, sharesText } from './ActionForm';
+import { ActionForm, rateText } from './ActionForm';
 import type { ActionProps } from './ActionForm';
 
 const t = it.action;
@@ -16,7 +15,7 @@ type Trade = Pick<ActionProps, 'view' | 'row' | 'position' | 'rules'> & { price:
 
 function purchase({ view, row, position, price }: Trade, shares: number): Proposal {
   const total = shares * price;
-  const words = { shares: sharesText(shares), company: row.name, price: fmtExactMoney(price) };
+  const words = { shares: fmtShares(shares), company: row.name, price: fmtExactMoney(price) };
   return {
     title: t.confirmBuy,
     text: fill(t.confirmBuyText, words),
@@ -26,14 +25,14 @@ function purchase({ view, row, position, price }: Trade, shares: number): Propos
       { label: t.cashAfter, value: fmtExactMoney(position.cash - total) },
     ],
     command: { c: 'tradeListed', companyId: row.id, side: 'buy', shares },
-    done: fill(t.doneBuy, { shares: sharesText(shares), total: fmtExactMoney(total) }),
+    done: fill(t.doneBuy, { shares: fmtShares(shares), total: fmtExactMoney(total) }),
   };
 }
 
 function sale({ view, row, position, rules, price }: Trade, shares: number): Proposal {
   const total = shares * price;
   const { gain, tax } = saleOutcome(position, shares, total, rules.taxRate);
-  const words = { shares: sharesText(shares), company: row.name, price: fmtExactMoney(price) };
+  const words = { shares: fmtShares(shares), company: row.name, price: fmtExactMoney(price) };
   return {
     title: t.confirmSell,
     text: fill(t.confirmSellText, words),
@@ -46,7 +45,7 @@ function sale({ view, row, position, rules, price }: Trade, shares: number): Pro
     ],
     note: fill(t.taxNote, { rate: rateText(rules.taxRate) }),
     command: { c: 'tradeListed', companyId: row.id, side: 'sell', shares },
-    done: fill(t.doneSell, { shares: sharesText(shares), total: fmtExactMoney(total) }),
+    done: fill(t.doneSell, { shares: fmtShares(shares), total: fmtExactMoney(total) }),
   };
 }
 
@@ -56,14 +55,18 @@ export function MarketAction({ side, price, onDone, ...rest }: ActionProps & { s
   const [shares, setShares] = useState<number | null>(null);
   const isBuying = side === 'buy';
   const affordable = Math.max(0, Math.floor(position.cash / price));
+  const stakeOnMarket = rest.view.holders.find((h) => h.kind === 'public')?.stake ?? 0;
+  const onMarket = Math.round(stakeOnMarket * rest.view.sharesOutstanding);
   const cap = isBuying ? position.buyableToday : position.sellableToday;
   const available = isBuying ? Math.min(cap, affordable) : cap;
 
   const tooMuch = () => {
     if (!isBuying && position.shares === cap) {
-      return fill(t.notHeld, { shares: sharesText(position.shares) });
+      return fill(t.notHeld, { shares: fmtShares(position.shares) });
     }
-    if (!isBuying || affordable > cap) return it.errors.volumeCap;
+    if (isBuying && cap === 0 && onMarket === 0) return t.noFloat;
+    if (isBuying && cap === onMarket && affordable >= cap) return fill(t.floatLeft, { shares: fmtShares(cap) });
+    if (!isBuying || affordable > cap || cap === 0) return it.errors.volumeCap;
     return affordable === 0 ? it.errors.insufficientCash : fill(t.affordable, { n: fmtNumber(affordable) });
   };
   const propose = isBuying ? purchase : sale;
@@ -71,7 +74,7 @@ export function MarketAction({ side, price, onDone, ...rest }: ActionProps & { s
     <>
       <dl className="pairs">
         <Fact label={t.today}>
-          <Money value={price} />
+          <span className="num">{fmtExactMoney(price)}</span>
         </Fact>
         <Fact label={t.cap} help={t.capHelp}>
           <span className="num">{fmtNumber(cap)}</span>

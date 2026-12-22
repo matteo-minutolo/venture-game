@@ -3,8 +3,9 @@ import type { FormEvent, ReactNode } from 'react';
 import { fmtNumber } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import type { CompanyRow, CompanyView, PositionView, RulesView } from '../../../engine/viewTypes';
-import { ConfirmDialog } from '../ConfirmDialog';
+import { ConfirmDialog, ProposalButton } from '../ConfirmDialog';
 import type { Proposal } from '../ConfirmDialog';
+import { Link } from '../Link';
 
 /** What every kind of action starts from. */
 export interface ActionProps {
@@ -12,12 +13,29 @@ export interface ActionProps {
   row: CompanyRow;
   position: PositionView;
   rules: RulesView;
-  /** Told what to say once something has been done. */
-  onDone(done: string): void;
+  /** What to say of the operation just started, in place of its usual description. */
+  fresh: string | null;
+  /** Told what to say once something has been done; `started` if it now waits for an answer. */
+  onDone(done: string, started?: boolean): void;
 }
 
-export function sharesText(n: number): string {
-  return n === 1 ? it.action.shareOne : fill(it.action.shareMany, { n: fmtNumber(n) });
+/** An operation under way here: the latest, with a link to the others so that the form stays in view. */
+export function Pending({ text, fresh, others, proposal, onDone }: {
+  text: string;
+  fresh: string | null;
+  others: number;
+  proposal: Proposal;
+  onDone(done: string): void;
+}) {
+  return (
+    <div className={fresh === null ? 'pending-item' : 'pending-item fresh'}>
+      <div>
+        <p role={fresh === null ? undefined : 'status'}>{fresh ?? text}</p>
+        {others > 0 && <Link to="deals">{fill(it.action.others, { n: fmtNumber(others) })}</Link>}
+      </div>
+      <ProposalButton label={it.common.withdraw} className="plain" proposal={proposal} onDone={onDone} />
+    </div>
+  );
 }
 
 export function rateText(taxRate: number): string {

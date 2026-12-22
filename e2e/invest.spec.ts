@@ -22,6 +22,50 @@ test('invest in a round and see it in the portfolio', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('the actions stay in view while something is pending', async ({ page }) => {
+  await newGame(page, { start: 'medium' });
+  await page.getByRole('link', { name: 'Operazioni' }).click();
+  await page.getByTestId('open-round').first().click();
+  const submit = (name: string) => page.getByRole('button', { name });
+  const inView = async (name: string) => {
+    await page.locator('.page').evaluate((e) => (e.scrollTop = 0));
+    await expect(submit(name)).toBeInViewport({ ratio: 1 });
+  };
+  await page.getByLabel('Importo').fill('25.000');
+  await submit('Sottoscrivi').click();
+  await submit('Conferma').click();
+  await expect(page.getByRole('button', { name: 'Ritira' })).toBeVisible();
+  await inView('Sottoscrivi');
+
+  await submit('Offri a un socio').click();
+  await page.getByLabel('A chi').selectOption({ index: 1 });
+  await page.getByLabel('Numero di azioni').fill('100');
+  await page.getByLabel('Prezzo per azione').fill('10');
+  await submit('Fai l’offerta').click();
+  await submit('Conferma').click();
+  await expect(page.getByRole('button', { name: 'Ritira' })).toBeVisible();
+  await inView('Fai l’offerta');
+  await submit('Aumento').click(); // the usual description, longer than the first one
+  await inView('Sottoscrivi');
+
+  // As a shareholder, with a right of their own in the next round or not, and shares to sell.
+  await submit('Offri a un socio').click();
+  await page.getByLabel('A chi').selectOption({ index: 2 });
+  await page.getByLabel('Numero di azioni').fill('100');
+  await page.getByLabel('Prezzo per azione').fill('10');
+  await submit('Fai l’offerta').click();
+  await submit('Conferma').click();
+  await expect(page.getByRole('link', { name: 'Altre in corso: 1' })).toBeVisible();
+  await inView('Fai l’offerta');
+  await page.keyboard.press('2');
+  await expect(submit('Vendi azioni')).toBeVisible({ timeout: 20_000 }); // an offer was accepted, or the round closed
+  await page.keyboard.press('Space');
+  if (await submit('Aumento').isVisible()) {
+    await submit('Aumento').click();
+    await inView('Sottoscrivi');
+  }
+});
+
 test('company page survives the company ending', async ({ page }) => {
   test.setTimeout(120_000);
   const doomed = nextToFail();

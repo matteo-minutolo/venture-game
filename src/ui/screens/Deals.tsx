@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Stage } from '../../engine/types';
+import type { Cents, Stage } from '../../engine/types';
 import type { DealsView, ListingView, OfferView, RoundView } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
@@ -52,14 +52,22 @@ const date = <T,>(id: string, title: string, of: (d: T) => string): Column<T, ne
   cell: (d) => <span className="num">{fmtDate(of(d))}</span>,
 });
 
-const withdrawal = <T extends Deal>(proposalOf: (d: T) => Proposal): Column<T, never> => ({
+function Withdraw<T extends Deal>({ deal, proposalOf }: {
+  deal: T;
+  proposalOf(d: T, cash: Cents): Proposal;
+}) {
+  const cash = useStore((s) => s.header?.cash ?? 0);
+  return <ProposalButton label={it.common.withdraw} className="plain" proposal={proposalOf(deal, cash)} />;
+}
+
+const withdrawal = <T extends Deal>(proposalOf: (d: T, cash: Cents) => Proposal): Column<T, never> => ({
   id: 'action',
   title: column.action,
   width: '76px',
   numeric: true,
   cell: (d) => (
     // With a key: another operation in the same row must not take over an open dialog.
-    <ProposalButton key={d.id} label={it.common.withdraw} className="plain" proposal={proposalOf(d)} />
+    <Withdraw key={d.id} deal={d} proposalOf={proposalOf} />
   ),
 });
 

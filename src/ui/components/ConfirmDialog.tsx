@@ -70,6 +70,7 @@ interface Props {
 
 export function ConfirmDialog({ proposal, onDone, onCancel }: Props) {
   const run = useStore((s) => s.run);
+  const sending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const id = useId();
@@ -77,6 +78,10 @@ export function ConfirmDialog({ proposal, onDone, onCancel }: Props) {
   useStoppedTime();
 
   const confirm = async () => {
+    if (sending.current) return;
+    sending.current = true;
+    // The button is about to be disabled, and would drop the focus outside the dialog.
+    box.current?.focus();
     setBusy(true);
     setRefusal(null);
     const answer = await run(proposal.command);
@@ -84,6 +89,7 @@ export function ConfirmDialog({ proposal, onDone, onCancel }: Props) {
       onDone();
       return;
     }
+    sending.current = false;
     setBusy(false);
     setRefusal(answer);
   };

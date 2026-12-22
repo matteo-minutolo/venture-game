@@ -135,7 +135,9 @@ test('a subscription can be withdrawn from the list, without opening the company
   FakeWorker.answers.deals = { ...NOTHING, mySubscriptions: [round({ myCommitment: 5_000_00 })] };
   await play('deals');
   await press('Tue sottoscrizioni (1)');
+  await act(async () => useStore.setState({ header: { ...HEADER, cash: 1_000_00 } }));
   await press('Ritira');
+  expect(screen.getByRole('dialog').textContent).toContain('Cassa dopo€ 6.000');
   expect(screen.getByRole('dialog').textContent).toContain('€\u00a05.000');
   await press('Conferma');
   const sent = FakeWorker.made[0]!.posted.flatMap((m) => (m.t === 'command' ? [m.cmd] : []));
@@ -189,10 +191,12 @@ test('news about the player say what happened to their money', () => {
     return written;
   };
   expect(line(['playerTrade', { data: { side: 'sell', shares: 1_000, pricePerShare: 9_50 } }]))
-    .toBe('Vendi 1.000 azioni di Alfa a € 9,50 l’una.');
+    .toBe('Vendi 1.000 azioni di Alfa a € 9,50 per azione.');
   expect(line(['pendingCancelled', { data: { what: 'offer', reason: 'refused', amount: 4_750_00 } }]))
     .toBe('Il socio rifiuta la tua offerta per Alfa: ti tornano € 4.750.');
   expect(line(['playerForcedSale', { data: { shares: 10, amount: 100_00 } }]))
-    .toBe('Eri in rosso: il gioco vende 10 tue azioni di Alfa per € 100.');
+    .toBe('Eri in rosso: il gioco vende al posto tuo 10 azioni di Alfa, per € 100.');
+  expect(line(['pendingCancelled', { data: { what: 'listing', reason: 'outOfCash', shares: 1 } }]))
+    .toBe('Eri in rosso: la messa in vendita di 1 azione di Alfa è annullata.');
 });
 

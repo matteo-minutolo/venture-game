@@ -1,25 +1,28 @@
 import { useState } from 'react';
+import type { Cents } from '../../../engine/types';
 import type { RoundView } from '../../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtNumber, fmtStake } from '../../../i18n/format';
+import { fmtDate, fmtExactMoney, fmtNumber, fmtShares, fmtStake } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { agreedValue, fullAllotment } from '../../deals';
 import { AmountInput } from '../AmountInput';
-import { ProposalButton } from '../ConfirmDialog';
 import type { Proposal } from '../ConfirmDialog';
 import { Money } from '../Money';
 import { Fact } from '../Panel';
 import { RoundTerms } from '../RoundTerms';
-import { ActionForm, sharesText } from './ActionForm';
+import { ActionForm, Pending } from './ActionForm';
 import type { ActionProps } from './ActionForm';
 
 const t = it.action;
 
-export function withdrawSubscription(round: RoundView): Proposal {
+export function withdrawSubscription(round: RoundView, cash: Cents): Proposal {
   const amount = fmtExactMoney(round.myCommitment);
   return {
     title: t.withdrawRound,
     text: fill(t.withdrawRoundText, { company: round.companyName, amount }),
-    facts: [],
+    facts: [
+      { label: t.backToCash, value: amount },
+      { label: t.cashAfter, value: fmtExactMoney(cash + round.myCommitment) },
+    ],
     command: { c: 'cancelSubscription', roundId: round.id },
     done: fill(t.doneWithdraw, { amount }),
   };
@@ -59,13 +62,13 @@ function subscription(round: RoundView, cash: number, amount: number): Proposal 
 }
 
 /** Puts money in the open round of a company. */
-export function RoundAction({ round, position, onDone }: ActionProps & { round: RoundView }) {
+export function RoundAction({ round, position, fresh, onDone }: ActionProps & { round: RoundView }) {
   const [amount, setAmount] = useState<number | null>(null);
   // An earlier subscription comes back when a new one takes its place.
   const available = position.cash + round.myCommitment;
   const echo = (value: number) => {
     const { shares, stake } = fullAllotment(round, value);
-    const words = { shares: sharesText(shares), stake: fmtStake(stake) };
+    const words = { shares: fmtShares(shares), stake: fmtStake(stake) };
     return `${fmtExactMoney(value)}: ${fill(t.ifAll, words)}`;
   };
   return (
@@ -81,19 +84,18 @@ export function RoundAction({ round, position, onDone }: ActionProps & { round: 
         )}
       </RoundTerms>
       {round.myCommitment > 0 && (
-        <div className="pending-item">
-          <p>{fill(t.subscribed, { amount: fmtExactMoney(round.myCommitment) })}</p>
-          <ProposalButton
-            label={it.common.withdraw}
-            proposal={withdrawSubscription(round)}
-            onDone={onDone}
-          />
-        </div>
+        <Pending
+          text={fill(t.subscribed, { amount: fmtExactMoney(round.myCommitment) })}
+          fresh={fresh}
+          others={0}
+          proposal={withdrawSubscription(round, position.cash)}
+          onDone={onDone}
+        />
       )}
       <ActionForm
         submit={t.subscribe}
         proposal={amount === null ? null : subscription(round, position.cash, amount)}
-        onDone={onDone}
+        onDone={(done) => onDone(done, true)}
       >
         <AmountInput
           label={t.amount}
@@ -102,7 +104,7 @@ export function RoundAction({ round, position, onDone }: ActionProps & { round: 
           echo={echo}
           onValid={setAmount}
         />
-        <p className="action-note">{t.roundShortNote}</p>
+        {round.myCommitment === 0 && <p className="action-note">{t.roundShortNote}</p>}
       </ActionForm>
     </>
   );

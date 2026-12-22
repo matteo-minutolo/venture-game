@@ -1,10 +1,9 @@
 /** Everything the player can do with a company, and nothing they cannot. */
 import { useState } from 'react';
 import type { CompanyRow, CompanyView, PositionView, RulesView } from '../../engine/viewTypes';
-import { fmtMoney, fmtStake } from '../../i18n/format';
+import { fmtMoney, fmtShares, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useSimQuery } from '../useSimQuery';
-import { sharesText } from './actions/ActionForm';
 import type { ActionProps } from './actions/ActionForm';
 import { MarketAction } from './actions/MarketAction';
 import { ListingAction, OfferAction } from './actions/PrivateActions';
@@ -41,10 +40,16 @@ function Action({ kind, ...props }: ActionProps & { kind: Kind }) {
   }
 }
 
+/** Whether something of this kind is waiting for an answer, and so has its own box. */
+function isWaiting(kind: Kind | undefined, view: CompanyView, { offers, listings }: PositionView): boolean {
+  if (kind === 'round') return (view.openRound?.myCommitment ?? 0) > 0;
+  return (kind === 'offer' && offers.length > 0) || (kind === 'list' && listings.length > 0);
+}
+
 function holdingText({ shares, cost }: PositionView, sharesOutstanding: number): string {
   const stake = fmtStake(shares / sharesOutstanding);
   const text = shares === 1 ? t.holdingOne : t.holding;
-  return fill(text, { shares: sharesText(shares), stake, cost: fmtMoney(cost) });
+  return fill(text, { shares: fmtShares(shares), stake, cost: fmtMoney(cost) });
 }
 
 interface Props {
@@ -56,14 +61,29 @@ interface Props {
 export function ActionPanel({ view, row, position }: Props) {
   const { answer } = useSimQuery<RulesView>('rules');
   const [chosen, setChosen] = useState<Kind | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  /** The last thing done, and whether it is now waiting for an answer. */
+  const [done, setDone] = useState<{ text: string; started: boolean } | null>(null);
+  const [round, setRound] = useState(view.openRound?.id ?? null);
+  const [roundClosed, setRoundClosed] = useState(false);
   /** Counts what has been done: each time the fields start again from empty. */
   const [times, setTimes] = useState(0);
   const kinds = possible(view, position);
   const kind = chosen !== null && kinds.includes(chosen) ? chosen : kinds[0];
 
-  const onDone = (text: string) => {
-    setDone(text);
+  // The form and dialog of a round go away with it: that must not happen in silence.
+  const openId = view.openRound?.id ?? null;
+  if (openId !== round) {
+    setRound(openId);
+    setRoundClosed(round !== null);
+    if (round !== null) setDone(null);
+  }
+
+  // The pending operation itself says that it has just started: one box, not two.
+  const fresh = done?.started === true && isWaiting(kind, view, position) ? done.text : null;
+
+  const onDone = (text: string, started = false) => {
+    setDone({ text, started });
+    setRoundClosed(false);
     setTimes(times + 1);
     // What was just done stays in view, even if it makes something else more pressing.
     setChosen(kind ?? null);
@@ -90,12 +110,18 @@ export function ActionPanel({ view, row, position }: Props) {
           onChange={(value) => {
             setChosen(value);
             setDone(null);
+            setRoundClosed(false);
           }}
         />
       )}
-      {done !== null && (
+      {roundClosed && (
         <p className="done" role="status">
-          {done}
+          {t.roundClosed}
+        </p>
+      )}
+      {done !== null && fresh === null && (
+        <p className="done" role="status">
+          {done.text}
         </p>
       )}
       {kind === undefined && <p className="quiet">{t.nothing}</p>}
@@ -107,6 +133,7 @@ export function ActionPanel({ view, row, position }: Props) {
           row={row}
           position={position}
           rules={answer.value}
+          fresh={fresh}
           onDone={onDone}
         />
       )}

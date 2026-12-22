@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { dayFromIso } from '../../src/engine/calendar';
 import type { CommandResult, ErrorCode } from '../../src/engine/types';
 import type { CompanyView, PositionView } from '../../src/engine/viewTypes';
@@ -26,11 +26,12 @@ async function openPage(first: Changes, answers: CommandResult[] = []) {
       for (const q of fake.asked.splice(0)) q.answer(q.q === 'rules' ? RULES : view);
     });
   };
-  render(<CompanyPage id={20} />);
+  const { container } = render(<CompanyPage id={20} />);
   await settle();
   await settle();
   return {
     ...fake,
+    container,
     settle,
     async become(change: Changes) {
       view = companyView(change);
@@ -114,6 +115,7 @@ describe('subscribing to a round', () => {
     expect(facts()['Cassa dopo']).toBe('€ 0');
     press('Annulla');
     press('Ritira');
+    expect(facts()).toEqual({ 'Tornano in cassa': '€ 6.000', 'Cassa dopo': '€ 7.000' });
     await confirm();
     expect(commands).toEqual([{ c: 'cancelSubscription', roundId: 5 }]);
   });
@@ -149,11 +151,29 @@ describe('listed shares', () => {
     write('Numero di azioni', '801');
     expect(screen.getByRole('alert').textContent)
       .toBe('Non hai abbastanza soldi in cassa: puoi comprarne al massimo 800.');
+    expect(screen.getByTestId('action-panel').textContent).toContain('Prezzo di oggi€ 12,50');
     press('Massimo');
     press('Compra');
     expect(facts()).toEqual({ Totale: '€ 10.000', 'La tua quota dopo': '1,2%', 'Cassa dopo': '€ 0' });
     await confirm();
     expect(commands).toEqual([{ c: 'tradeListed', companyId: 20, side: 'buy', shares: 800 }]);
+  });
+
+  test('says when it is the market that has no more shares, not the day', async () => {
+    const publicHolds = (shares: number): Changes => ({
+      ...listed,
+      holders: shares === 0 ? [] : [{ holderId: 0, name: 'public', kind: 'public', stake: shares / 100_000 }],
+      position: position({ buyableToday: Math.min(shares, 1_000) }),
+    });
+    const { become } = await openPage(publicHolds(0));
+    write('Numero di azioni', '1');
+    expect(screen.getByRole('alert').textContent).toBe('Sul mercato non ci sono azioni da comprare.');
+    await become(publicHolds(70));
+    write('Numero di azioni', '71');
+    expect(screen.getByRole('alert').textContent).toBe('Sul mercato restano soltanto 70 azioni.');
+    await become(publicHolds(5_000));
+    write('Numero di azioni', '1.001');
+    expect(screen.getByRole('alert').textContent).toBe(text.errors.volumeCap);
   });
 
   test('selling tells the tax on the gain, once past losses are used up', async () => {
@@ -181,6 +201,9 @@ describe('private shares', () => {
 
   test('an offer goes to the chosen shareholder', async () => {
     const { commands } = await openPage({ openRound: null, position: position({ cash: 5_000_00, sellers }) });
+    write('Numero di azioni', '100');
+    write('Prezzo per azione', '1');
+    expect(button('Fai l’offerta').disabled).toBe(true); // to nobody in particular
     fireEvent.change(screen.getByLabelText('A chi'), { target: { value: '32' } });
     write('Numero di azioni', '501');
     expect(screen.getByRole('alert').textContent).toBe('Fondo Uno possiede soltanto 500 azioni.');
@@ -196,18 +219,112 @@ describe('private shares', () => {
     ]);
   });
 
-  test('a listing warns that it may take long, and says when the tax is worked out', async () => {
-    const { commands } = await openPage({ openRound: null, position: position({ shares: 1_000, forSale: 400 }) });
+  test('an offer never changes hands by itself: a seller who is gone is told and cleared', async () => {
+    const { commands, become } = await openPage({ openRound: null, position: position({ sellers }) });
+    fireEvent.change(screen.getByLabelText('A chi'), { target: { value: '32' } });
+    write('Numero di azioni', '100');
+    write('Prezzo per azione', '9');
+    press('Fai l’offerta');
+    await become({ openRound: null, position: position({ sellers: sellers.slice(0, 1) }) });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe('Fondo Uno non è più disponibile: scegli un altro socio.');
+    expect(screen.getByLabelText<HTMLSelectElement>('A chi').value).toBe('');
+    expect(button('Fai l’offerta').disabled).toBe(true);
+    // Coming back does not choose them again.
+    await become({ openRound: null, position: position({ sellers }) });
+    expect(screen.getByLabelText<HTMLSelectElement>('A chi').value).toBe('');
+    expect(commands).toEqual([]);
+  });
+
+  const offer = {
+    id: 9, companyId: 20, companyName: 'Alfa', sellerId: 31, sellerName: 'Anna Bruni', shares: 100,
+    pricePerShare: 5_00, decidesIso: '2027-01-08',
+  };
+
+  test('who already has an offer cannot be chosen, and withdrawing it says the cash after', async () => {
+    const { commands } = await openPage({
+      openRound: null, position: position({ cash: 1_000_00, sellers, offers: [offer] }),
+    });
+    const options = within(screen.getByLabelText('A chi')).getAllByRole<HTMLOptionElement>('option');
+    expect(options.map((o) => [o.textContent, o.disabled])).toEqual([
+      ['Scegli un socio', true], ['Anna Bruni, offerta in corso', true], ['Fondo Uno, 0,50%', false],
+    ]);
+    press('Ritira');
+    expect(facts()).toEqual({ 'Tornano in cassa': '€ 500', 'Cassa dopo': '€ 1.500' });
+    await confirm();
+    expect(commands).toEqual([{ c: 'cancelOffer', offerId: 9 }]);
+  });
+
+  test('a listing warns that it may take long, and estimates the tax at the asked price', async () => {
+    const { commands } = await openPage({ openRound: null, position: position({ shares: 1_000, cost: 4_000_00, lossCarry: 800_00, forSale: 400 }) });
     expect(screen.getByTestId('action-panel').textContent).toContain('può darsi che nessuno compri mai');
     write('Numero di azioni', '601');
     expect(screen.getByRole('alert').textContent).toBe('Puoi mettere in vendita ancora 600 azioni.');
     write('Numero di azioni', '600');
     write('Prezzo per azione', '12');
     press('Metti in vendita');
-    expect(facts()).toMatchObject({ 'Totale richiesto': '€ 7.200', Imposta: 'calcolata alla vendita' });
+    // Cost 2,400: 26% of 4,800 - 800.
+    expect(facts()).toMatchObject({ 'Totale richiesto': '€ 7.200', Guadagno: '€ 4.800', 'Imposta stimata': '€ 1.040' });
+    expect(dialog().textContent).toContain('possono cambiarla');
     await confirm();
     expect(commands).toEqual([{ c: 'listForSale', companyId: 20, shares: 600, pricePerShare: 12_00 }]);
   });
+});
+
+test('pressing twice sends one command, and after a refusal the keyboard still works', async () => {
+  const { commands } = await openPage(
+    { openRound: round(), position: position() }, [{ ok: false, error: 'roundClosed' }],
+  );
+  write('Importo', '5.000');
+  press('Sottoscrivi');
+  const yes = button('Conferma');
+  yes.focus();
+  await act(async () => {
+    yes.click();
+    yes.click();
+  });
+  expect(commands).toHaveLength(1);
+  expect(within(dialog()).getByRole('alert')).toBeTruthy();
+  expect(document.activeElement).toBe(dialog());
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('a round that closes under the open dialog says so', async () => {
+  const { commands, become } = await openPage({ openRound: round(), position: position() });
+  write('Importo', '5.000');
+  press('Sottoscrivi');
+  await become({ openRound: null, position: position() });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('status').textContent).toBe('L’aumento di capitale si è chiuso.');
+  expect(commands).toEqual([]);
+});
+
+test('a share is singular', async () => {
+  await openPage({ openRound: null, position: position({ shares: 1, cost: 5_00 }) });
+  write('Numero di azioni', '1');
+  write('Prezzo per azione', '6');
+  press('Metti in vendita');
+  expect(dialog().textContent).toContain('Metti in vendita 1 azione di Alfa, a €\u00a06 per azione.');
+  expect(dialog().textContent).not.toContain('tutte insieme');
+  await confirm();
+  expect(screen.getByRole('status').textContent).toBe('Fatto: hai messo in vendita 1 azione.');
+});
+
+test('the chart of a private company shows its value as a rough estimate, the rest exactly', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  const history = ['2027-01-01', '2027-02-01'].map((dateIso) => (
+    { dateIso, revenue: 12_345_00, profit: -1_234_00, valuation: 1_625_074_00 }));
+  const { container, become } = await openPage({ history });
+  const readout = () => container.querySelector('.chart-readout strong')!.textContent;
+  expect(readout()).toBe('stima~€ 1.600.000');
+  press('Fatturato mensile');
+  expect(readout()).toBe('€ 12.345');
+  press('Valutazione');
+  const row = companyView().row!;
+  await become({ history, row: { ...row, listed: true }, price: 10_00 });
+  expect(readout()).toBe('€ 1.625.074');
+  vi.unstubAllGlobals();
 });
 
 test('only what is possible is offered, and nothing to who watches', async () => {

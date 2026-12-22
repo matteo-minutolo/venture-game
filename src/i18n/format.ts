@@ -143,6 +143,11 @@ export function fmtStake(x: number): string {
   return `${digits(x * 100, x < 0.01 ? 2 : 1)}%`;
 }
 
+/** A number of shares, in words that agree with it. */
+export function fmtShares(n: number): string {
+  return n === 1 ? it.format.shareOne : it.format.shareMany.replace('{n}', fmtNumber(n));
+}
+
 /** A gain or loss as a fraction of the cost, always with its sign. */
 export function fmtGain(e: Estimate): string {
   const one = (x: number) => {

@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import type { PlayerSetup } from '../../engine/types';
 import { fmtMoney } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { START_OPTIONS } from '../../worker/starts';
+import { AGE, START_OPTIONS } from '../../worker/starts';
 import type { StartOption } from '../../worker/starts';
 import { LifeLines } from '../components/LifeLines';
 import { Segmented } from '../components/Segmented';
@@ -12,8 +12,6 @@ import { useStore } from '../store';
 const t = it.newGame;
 const MAX_RANDOM_SEED = 1_000_000;
 const randomSeed = () => String(Math.floor(Math.random() * MAX_RANDOM_SEED));
-/** The ages the engine accepts for a player. */
-const AGE = { min: 18, max: 70 };
 
 /** What comes before a game, or after it. */
 export function Opening({ wide = false, children }: { wide?: boolean; children: ReactNode }) {

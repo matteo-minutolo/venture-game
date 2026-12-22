@@ -4,13 +4,12 @@ import type { Estimate, Id, Tombstone } from '../../engine/types';
 import type {
   AcquirerView, CompanyRow, CompanyView, MotionView, NewsView, RoundView,
 } from '../../engine/viewTypes';
-import { fmtDate, fmtNumber, fmtPct } from '../../i18n/format';
+import { fmtDate, fmtExactMoney, fmtNumber, fmtPct } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { ActionPanel } from '../components/ActionPanel';
 import { EstimateText } from '../components/EstimateText';
 import { LineChart } from '../components/LineChart';
 import { Link } from '../components/Link';
-import { Money } from '../components/Money';
 import { NewsList } from '../components/NewsList';
 import { Fact, Panel } from '../components/Panel';
 import { RoundTerms, daysLeft } from '../components/RoundTerms';
@@ -51,7 +50,7 @@ function Figures({ row, view }: { row: CompanyRow; view: CompanyView }) {
       </Fact>
       {view.price !== null && (
         <Fact label={t.price}>
-          <Money value={view.price} />
+          <span className="num">{fmtExactMoney(view.price)}</span>
         </Fact>
       )}
       <Fact label={t.revenue}>
@@ -79,7 +78,7 @@ const SERIES = (Object.entries(t.series) as [Series, string][]).map(([value, lab
   label,
 }));
 
-function History({ history }: { history: CompanyView['history'] }) {
+function History({ history, listed }: { history: CompanyView['history']; listed: boolean }) {
   const [series, setSeries] = useState<Series>('valuation');
   if (history === null || history.length < 2) {
     return (
@@ -95,6 +94,8 @@ function History({ history }: { history: CompanyView['history'] }) {
     >
       <LineChart
         label={t.series[series]}
+        // Only the market says exactly what a company is worth.
+        estimated={series === 'valuation' && !listed}
         points={history.map((p) => ({ dateIso: p.dateIso, value: p[series] }))}
       />
     </Panel>
@@ -211,7 +212,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
       {view.access === 'listed' && <p className="quiet published">{t.published}</p>}
       <div className="company-grid">
         <div>
-          <History history={view.history} />
+          <History history={view.history} listed={row.listed} />
           {isPrivate && <Holders holders={view.holders} />}
           <News news={view.news} />
         </div>

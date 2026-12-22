@@ -1323,8 +1323,21 @@ kbd {
 
 /* What the player can do */
 
+.page > .figures {
+  margin-top: 10px;
+  padding: 10px 0;
+}
+
+.page > .company-grid {
+  margin-top: 12px;
+}
+
+.panel.actions {
+  padding-top: 8px;
+}
+
 .actions .pairs .fact {
-  min-height: 26px;
+  min-height: 24px;
 }
 
 .actions .segmented {
@@ -1412,6 +1425,10 @@ kbd {
   background: var(--raised);
   border-left: 3px solid var(--brass);
   font-size: 13px;
+}
+
+.pending-item.fresh {
+  border-left-color: var(--good);
 }
 
 .done {

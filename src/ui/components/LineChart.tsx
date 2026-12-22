@@ -4,6 +4,7 @@ import type { KeyboardEvent, PointerEvent } from 'react';
 import type { Cents } from '../../engine/types';
 import { fmtAxisMoney, fmtDate, fmtMoney } from '../../i18n/format';
 import { it } from '../../i18n/it';
+import { EstimateText } from './EstimateText';
 
 export interface Point {
   dateIso: string;
@@ -17,13 +18,13 @@ const Y_TICKS = 4;
 const X_LABEL_WIDTH = 64;
 
 /** Round values from at or below `min` to at or above `max`, zero included. */
-export function niceTicks(min: number, max: number, count: number): number[] {
+export function niceTicks(min: number, max: number, count: number, steps = [1, 2, 2.5, 5, 10]): number[] {
   const low = Math.min(0, min);
   const high = Math.max(0, max);
   if (low === high) return [0, 1];
   const rough = (high - low) / count;
   const power = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= rough * 0.999)!;
+  const step = steps.map((m) => m * power).find((s) => s >= rough * 0.999)!;
   const from = Math.floor(low / step);
   const to = Math.ceil(high / step);
   return Array.from({ length: to - from + 1 }, (_, i) => (from + i) * step);
@@ -43,7 +44,18 @@ export function timeLabels(points: Point[], width: number): { index: number; tex
   return all.filter((_, i) => i % every === 0);
 }
 
-export function LineChart({ points, label }: { points: Point[]; label: string }) {
+/** Without 2.5, whose multiples can need three digits. */
+const ROUGH_STEPS = [1, 2, 5, 10];
+const toTwoDigits = (value: Cents) => Number(value.toPrecision(2));
+
+interface Props {
+  points: Point[];
+  label: string;
+  /** The values are only guesses: written with two digits and marked as estimates. */
+  estimated?: boolean;
+}
+
+export function LineChart({ points, label, estimated = false }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
   const [picked, setPicked] = useState<number | null>(null);
@@ -60,7 +72,7 @@ export function LineChart({ points, label }: { points: Point[]; label: string })
     height: HEIGHT - MARGIN.top - MARGIN.bottom,
   };
   const values = points.map((p) => p.value);
-  const ticks = niceTicks(Math.min(...values), Math.max(...values), Y_TICKS);
+  const ticks = niceTicks(Math.min(...values), Math.max(...values), Y_TICKS, estimated ? ROUGH_STEPS : undefined);
   const [bottom, top] = [ticks[0]!, ticks.at(-1)!];
   const x = (i: number) => MARGIN.left + (plot.width * i) / Math.max(1, last);
   const y = (v: number) => MARGIN.top + plot.height * (1 - (v - bottom) / (top - bottom));
@@ -68,6 +80,7 @@ export function LineChart({ points, label }: { points: Point[]; label: string })
   const line = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)} ${y(p.value).toFixed(1)}`).join('');
   const shown = Math.min(picked ?? last, last);
   const point = points[shown]!;
+  const rough = toTwoDigits(point.value);
 
   const onPointerMove = (e: PointerEvent<SVGSVGElement>) => {
     const left = e.clientX - e.currentTarget.getBoundingClientRect().left - MARGIN.left;
@@ -84,7 +97,9 @@ export function LineChart({ points, label }: { points: Point[]; label: string })
   return (
     <div className="chart" ref={box}>
       <p className="chart-readout" aria-live={picked === null ? 'off' : 'polite'}>
-        <strong className="num">{fmtMoney(point.value)}</strong>
+        <strong className="num">
+          {estimated ? <EstimateText value={{ low: rough, high: rough, exact: false }} /> : fmtMoney(point.value)}
+        </strong>
         <span className="num">{fmtDate(point.dateIso)}</span>
       </p>
       <svg

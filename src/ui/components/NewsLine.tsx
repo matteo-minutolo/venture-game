@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import type { MotionKind, Round } from '../../engine/types';
 import type { NewsView } from '../../engine/viewTypes';
-import { fmtMoney, fmtNumber } from '../../i18n/format';
+import { fmtMoney, fmtShares } from '../../i18n/format';
 import { it } from '../../i18n/it';
 import { Link } from './Link';
 
@@ -60,7 +60,7 @@ function wordOf(n: NewsView, key: string): ReactNode {
     case 'amount':
       return <strong className="num">{amountOf(n)}</strong>;
     case 'shares':
-      return <span className="num">{fmtNumber(Number(n.data.shares))}</span>;
+      return <span className="num">{fmtShares(Number(n.data.shares))}</span>;
     case 'price':
       return <span className="num">{fmtMoney(Number(n.data.pricePerShare))}</span>;
     case 'round':

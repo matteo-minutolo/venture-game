@@ -2,26 +2,29 @@
 import { useState } from 'react';
 import type { Cents, Id } from '../../../engine/types';
 import type { CompanyView, ListingView, OfferView } from '../../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtStake } from '../../../i18n/format';
+import { fmtDate, fmtExactMoney, fmtShares, fmtStake } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
-import { valuePerShare } from '../../deals';
+import { saleOutcome, valuePerShare } from '../../deals';
 import { AmountInput } from '../AmountInput';
-import { ProposalButton } from '../ConfirmDialog';
 import type { Proposal } from '../ConfirmDialog';
 import { EstimateText } from '../EstimateText';
-import { ActionForm, rateText, sharesText } from './ActionForm';
+import { ActionForm, Pending, rateText } from './ActionForm';
 import type { ActionProps } from './ActionForm';
 
 const t = it.action;
 
-export function withdrawOffer(o: OfferView): Proposal {
-  const amount = fmtExactMoney(o.shares * o.pricePerShare);
+export function withdrawOffer(o: OfferView, cash: Cents): Proposal {
+  const total = o.shares * o.pricePerShare;
+  const amount = fmtExactMoney(total);
   return {
     title: t.withdrawOffer,
     text: fill(t.withdrawOfferText, {
-      name: o.sellerName, shares: sharesText(o.shares), company: o.companyName, amount,
+      name: o.sellerName, shares: fmtShares(o.shares), company: o.companyName, amount,
     }),
-    facts: [],
+    facts: [
+      { label: t.backToCash, value: amount },
+      { label: t.cashAfter, value: fmtExactMoney(cash + total) },
+    ],
     command: { c: 'cancelOffer', offerId: o.id },
     done: fill(t.doneWithdraw, { amount }),
   };
@@ -30,20 +33,11 @@ export function withdrawOffer(o: OfferView): Proposal {
 export function withdrawListing(l: ListingView): Proposal {
   return {
     title: t.withdrawListing,
-    text: fill(t.withdrawListingText, { shares: sharesText(l.shares), company: l.companyName }),
+    text: fill(t.withdrawListingText, { shares: fmtShares(l.shares), company: l.companyName }),
     facts: [],
     command: { c: 'cancelListing', listingId: l.id },
     done: t.doneWithdrawListing,
   };
-}
-
-function Pending({ text, proposal, onDone }: { text: string; proposal: Proposal; onDone(done: string): void }) {
-  return (
-    <div className="pending-item">
-      <p>{text}</p>
-      <ProposalButton label={it.common.withdraw} proposal={proposal} onDone={onDone} />
-    </div>
-  );
 }
 
 /** What the player thinks a share is worth, to compare a price with. */
@@ -56,24 +50,31 @@ function ShareValue({ view }: { view: CompanyView }) {
 }
 
 /** Asks a shareholder to sell. */
-export function OfferAction({ view, row, position, onDone }: ActionProps) {
+export function OfferAction({ view, row, position, fresh, onDone }: ActionProps) {
   const { sellers, offers, cash } = position;
   const isBusy = (id: Id) => offers.some((o) => o.sellerId === id);
-  const [chosen, setChosen] = useState<Id | null>(null);
+  const [seller, setSeller] = useState<{ holderId: Id; name: string; shares: number } | null>(null);
+  const [lost, setLost] = useState<string | null>(null);
   const [shares, setShares] = useState<number | null>(null);
   const [price, setPrice] = useState<Cents | null>(null);
-  // Who was chosen may have sold everything to someone else meanwhile.
   const free = sellers.filter((s) => !isBusy(s.holderId));
-  const seller = free.find((s) => s.holderId === chosen) ?? free[0];
+  // Who was chosen may have sold everything meanwhile: the offer must not go to someone else.
+  const current = free.find((s) => s.holderId === seller?.holderId) ?? null;
+  if (seller !== null && current === null) {
+    setLost(seller.name);
+    setSeller(null);
+  } else if (current !== null && current.shares !== seller?.shares) {
+    setSeller(current);
+  }
   const stakeOf = (n: number) => fmtStake(n / view.sharesOutstanding);
 
   let proposal: Proposal | null = null;
-  if (seller !== undefined && shares !== null && price !== null) {
+  if (seller !== null && shares !== null && price !== null) {
     const total = fmtExactMoney(shares * price);
     proposal = {
       title: t.confirmOffer,
       text: fill(t.confirmOfferText, {
-        name: seller.name, shares: sharesText(shares), company: row.name, price: fmtExactMoney(price),
+        name: seller.name, shares: fmtShares(shares), company: row.name, price: fmtExactMoney(price),
       }),
       facts: [
         { label: t.setAside, value: total },
@@ -87,24 +88,36 @@ export function OfferAction({ view, row, position, onDone }: ActionProps) {
       done: fill(t.doneOffer, { name: seller.name }),
     };
   }
+  const latest = offers.at(-1);
   return (
     <>
-      {offers.map((o) => (
+      {latest !== undefined && (
         <Pending
-          key={o.id}
+          key={latest.id}
           text={fill(t.openOffer, {
-            name: o.sellerName, shares: sharesText(o.shares), price: fmtExactMoney(o.pricePerShare),
-            date: fmtDate(o.decidesIso),
+            name: latest.sellerName, shares: fmtShares(latest.shares),
+            price: fmtExactMoney(latest.pricePerShare), date: fmtDate(latest.decidesIso),
           })}
-          proposal={withdrawOffer(o)}
+          fresh={fresh}
+          others={offers.length - 1}
+          proposal={withdrawOffer(latest, cash)}
           onDone={onDone}
         />
-      ))}
-      {seller !== undefined && (
-        <ActionForm submit={t.offer} proposal={proposal} onDone={onDone}>
+      )}
+      {(free.length > 0 || lost !== null) && (
+        <ActionForm submit={t.offer} proposal={proposal} onDone={(done) => onDone(done, true)}>
           <label className="choice">
             {t.seller}
-            <select value={seller.holderId} onChange={(e) => setChosen(Number(e.target.value))}>
+            <select
+              value={seller?.holderId ?? ''}
+              onChange={(e) => {
+                setSeller(free.find((s) => s.holderId === Number(e.target.value)) ?? null);
+                setLost(null);
+              }}
+            >
+              <option value="" disabled>
+                {t.noSeller}
+              </option>
               {sellers.map((s) => (
                 <option key={s.holderId} value={s.holderId} disabled={isBusy(s.holderId)}>
                   {fill(isBusy(s.holderId) ? t.sellerBusy : t.sellerOption, {
@@ -114,13 +127,22 @@ export function OfferAction({ view, row, position, onDone }: ActionProps) {
               ))}
             </select>
           </label>
+          {lost !== null && (
+            <p className="amount-note error" role="alert">
+              {fill(t.sellerLost, { name: lost })}
+            </p>
+          )}
           <AmountInput
             label={t.shares}
             unit="shares"
-            available={seller.shares}
-            tooMuch={fill(t.sellerHas, { name: seller.name, shares: sharesText(seller.shares) })}
-            fillAll={t.all}
-            echo={(n) => `${sharesText(n)}: ${stakeOf(n)}`}
+            available={seller?.shares ?? view.sharesOutstanding}
+            tooMuch={
+              seller === null
+                ? it.errors.insufficientShares
+                : fill(t.sellerHas, { name: seller.name, shares: fmtShares(seller.shares) })
+            }
+            fillAll={seller === null ? undefined : t.all}
+            echo={(n) => `${fmtShares(n)}: ${stakeOf(n)}`}
             onValid={setShares}
           />
           <AmountInput
@@ -134,7 +156,7 @@ export function OfferAction({ view, row, position, onDone }: ActionProps) {
             }
             onValid={setPrice}
           />
-          <p className="action-note">{t.offerNote}</p>
+          {latest === undefined && <p className="action-note">{t.offerNote}</p>}
         </ActionForm>
       )}
     </>
@@ -142,7 +164,7 @@ export function OfferAction({ view, row, position, onDone }: ActionProps) {
 }
 
 /** Puts the player's own shares up for sale. */
-export function ListingAction({ view, row, position, rules, onDone }: ActionProps) {
+export function ListingAction({ view, row, position, rules, fresh, onDone }: ActionProps) {
   const [shares, setShares] = useState<number | null>(null);
   const [price, setPrice] = useState<Cents | null>(null);
   const free = position.shares - position.forSale;
@@ -150,42 +172,50 @@ export function ListingAction({ view, row, position, rules, onDone }: ActionProp
 
   let proposal: Proposal | null = null;
   if (shares !== null && price !== null) {
+    const text = fill(t.confirmListText, {
+      shares: fmtShares(shares), company: row.name, price: fmtExactMoney(price),
+    });
+    // The lot sells whole and at this price, so its gain is known but for what happens meanwhile.
+    const { gain, tax } = saleOutcome(position, shares, shares * price, rules.taxRate);
     proposal = {
       title: t.confirmList,
-      text: fill(t.confirmListText, {
-        shares: sharesText(shares), company: row.name, price: fmtExactMoney(price),
-      }),
+      text: shares === 1 ? text : `${text} ${t.confirmListWhole}`,
       facts: [
         { label: t.askedTotal, value: fmtExactMoney(shares * price) },
         { label: t.stakeIfSold, value: stakeOf(position.shares - shares) },
-        { label: t.taxLabel, value: t.taxLater },
+        { label: gain < 0 ? t.loss : t.gain, value: fmtExactMoney(Math.abs(gain)) },
+        { label: t.tax, value: tax === 0 ? t.noTax : fmtExactMoney(tax) },
       ],
       note: `${fill(t.taxLaterNote, { rate: rateText(rules.taxRate) })} ${t.listNote}`,
       command: { c: 'listForSale', companyId: row.id, shares, pricePerShare: price },
-      done: fill(t.doneList, { shares: sharesText(shares) }),
+      done: fill(t.doneList, { shares: fmtShares(shares) }),
     };
   }
+  const latest = position.listings.at(-1);
   return (
     <>
-      {position.listings.map((l) => (
+      {latest !== undefined && (
         <Pending
-          key={l.id}
+          key={latest.id}
           text={fill(t.openListing, {
-            shares: sharesText(l.shares), price: fmtExactMoney(l.pricePerShare), date: fmtDate(l.openedIso),
+            shares: fmtShares(latest.shares), price: fmtExactMoney(latest.pricePerShare),
+            date: fmtDate(latest.openedIso),
           })}
-          proposal={withdrawListing(l)}
+          fresh={fresh}
+          others={position.listings.length - 1}
+          proposal={withdrawListing(latest)}
           onDone={onDone}
         />
-      ))}
+      )}
       {free > 0 && (
-        <ActionForm submit={t.list} proposal={proposal} onDone={onDone}>
+        <ActionForm submit={t.list} proposal={proposal} onDone={(done) => onDone(done, true)}>
           <AmountInput
             label={t.shares}
             unit="shares"
             available={free}
-            tooMuch={fill(t.alreadyForSale, { shares: sharesText(free) })}
+            tooMuch={fill(t.alreadyForSale, { shares: fmtShares(free) })}
             fillAll={t.all}
-            echo={(n) => `${sharesText(n)}: ${stakeOf(n)}`}
+            echo={(n) => `${fmtShares(n)}: ${stakeOf(n)}`}
             onValid={setShares}
           />
           <AmountInput

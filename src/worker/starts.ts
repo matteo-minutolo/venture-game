@@ -9,6 +9,9 @@ export interface StartOption {
   livingM: Cents;
 }
 
+/** Of a player at the start; the engine refuses any other. */
+export const AGE = { min: 18, max: 70 };
+
 /** Poorest first. */
 export const START_OPTIONS: StartOption[] = (['modest', 'medium', 'large'] as const).map((start) => ({
   start,

@@ -5,7 +5,6 @@ import { balance, newId, transfer } from './ledger';
 import { chance, pick, randInt, randNormal } from './rng';
 import { withdrawAll } from './rounds';
 import type { Cents, Company, Family, Id, Person, World } from './types';
-import { companiesById } from './util';
 import { trueValuation } from './valuation';
 
 const ADULT_AGE = 18;
@@ -144,9 +143,10 @@ export function settleDeath(w: World, personId: Id): void {
   }
 
   w.roles = w.roles.filter((r) => r.personId !== dead.id);
-  for (const company of companiesById(w)) {
-    if (company.ceoId !== dead.id) continue;
-    appointNewCeo(w, company);
+  // By ascending id; nothing here adds or removes a company.
+  for (const id of w.companyIds) {
+    const company = w.companies[id]!;
+    if (company.ceoId === dead.id) appointNewCeo(w, company);
   }
 }
 

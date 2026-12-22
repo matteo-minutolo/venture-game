@@ -48,20 +48,47 @@ function offerProbability(w: World, c: Company): number {
   );
 }
 
+/** A company large enough to buy another, and what it is worth once somebody has asked. */
+interface Buyer {
+  company: Company;
+  value: number | null;
+}
+
+/** Finds those of a sector, by ascending id. */
+type Buyers = (sectorId: string) => Buyer[];
+
+/**
+ * Looks for them when first asked about a sector. Good as long as no company
+ * changes, ends, or gains or loses cash.
+ */
+function buyersBySector(w: World): Buyers {
+  const found = new Map<string, Buyer[]>();
+  return (sectorId) => {
+    let buyers = found.get(sectorId);
+    if (buyers === undefined) {
+      buyers = companiesById(w)
+        .filter((c) => c.sectorId === sectorId && (c.stage === 'growth' || c.stage === 'mature'))
+        .map((company) => ({ company, value: null }));
+      found.set(sectorId, buyers);
+    }
+    return buyers;
+  };
+}
+
 /** Who could buy the target at this price, by ascending id. */
-function eligibleAcquirers(w: World, target: Company, pricePerShare: Cents): Id[] {
+function eligibleAcquirers(w: World, buyers: Buyers, target: Company, pricePerShare: Cents): Id[] {
   const affordable = (id: Id) =>
     sharesToBuy(target, id) > 0 && canAfford(w, target, id, pricePerShare);
   const leastValue = ACQUIRER_VALUE_RATIO * trueValuation(w, target);
 
-  const companies = companiesById(w).filter(
-    (c) =>
-      c.sectorId === target.sectorId &&
-      (c.stage === 'growth' || c.stage === 'mature') &&
-      canBeAcquiredBy(w, target, c.id) &&
-      affordable(c.id) &&
-      trueValuation(w, c) >= leastValue,
-  );
+  const companies = buyers(target.sectorId)
+    .filter((buyer) => {
+      const { id } = buyer.company;
+      if (!canBeAcquiredBy(w, target, id) || !affordable(id)) return false;
+      buyer.value ??= trueValuation(w, buyer.company);
+      return buyer.value >= leastValue;
+    })
+    .map(({ company }) => company);
   const funds = Object.values(w.funds).filter((f) => {
     const profile = w.investorProfiles[f.id];
     return (
@@ -88,6 +115,9 @@ function pickByCash(w: World, ids: Id[]): Id {
 /** This month's offers: each opens a motion for the shareholders of the target. */
 export function stepAcquisitionsMonth(w: World): void {
   const [minPremium, maxPremium] = w.pack.params.acquisitionPremium;
+  // Offers open votes and close what the player had pending: no company changes meanwhile,
+  // nor does its cash.
+  const buyers = buyersBySector(w);
   for (const target of companiesById(w)) {
     const probability = offerProbability(w, target);
     if (probability === 0 || !chance(w, probability)) continue;
@@ -97,7 +127,7 @@ export function stepAcquisitionsMonth(w: World): void {
     const pricePerShare = Math.max(
       1, Math.round(trueValuePerShare(w, target) * (1 + premium) * reputationFactor(w, target)),
     );
-    const acquirers = eligibleAcquirers(w, target, pricePerShare);
+    const acquirers = eligibleAcquirers(w, buyers, target, pricePerShare);
     if (acquirers.length === 0) continue;
     const acquirerId = pickByCash(w, acquirers);
     openMotion(w, target.id, 'acquisition', null, { acquirerId, pricePerShare });

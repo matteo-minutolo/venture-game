@@ -7,6 +7,7 @@ import { issueShares } from './captable';
 import { sectorById } from './datapack';
 import type { DataPack, WorldgenInvestors } from './datapack';
 import { monthlyCosts, wantedStaff } from './financials';
+import { byTaste } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { foundCompany, MAX_FOUNDERS } from './lifecycle';
 import { initialMarkets } from './macro';
@@ -178,16 +179,15 @@ function planCompanies(w: World, total: number): Plan[] {
   return plans.sort((a, b) => a.foundedDay - b.foundedDay);
 }
 
+/** Finds the investors who look for a stage and a sector, by ascending holder id. */
+type InvestorFinder = (stage: Stage, sectorId: string) => readonly InvestorProfile[];
+
 /** Investors who could have joined a round of the company at that stage, on that day. */
-function possibleBackers(w: World, c: Company, stage: Stage, day: Day): Id[] {
-  return Object.values(w.investorProfiles)
-    .filter(({ holderId, stages, sectors }) => {
+function possibleBackers(w: World, investors: InvestorFinder, c: Company, stage: Stage, day: Day): Id[] {
+  return investors(stage, c.sectorId)
+    .filter(({ holderId }) => {
       const born = w.persons[holderId]?.birthDay;
-      return (
-        stages.includes(stage) &&
-        (sectors === null || sectors.includes(c.sectorId)) &&
-        (born === undefined || day - born >= INVESTOR_MIN_AGE_DAYS)
-      );
+      return born === undefined || day - born >= INVESTOR_MIN_AGE_DAYS;
     })
     .map(({ holderId }) => holderId);
 }
@@ -198,7 +198,7 @@ function sharesForPart(c: Company, part: number): number {
 }
 
 /** Issues the shares sold in past funding rounds; the money has long been spent. */
-function addPastRounds(w: World, c: Company): void {
+function addPastRounds(w: World, investors: InvestorFinder, c: Company): void {
   const { pastRounds, roundDilution, roundInvestors } = w.pack.params.model.worldgen;
   const today = w.day;
   const days = Array.from({ length: randInt(w, ...pastRounds[c.stage]) }, () =>
@@ -206,7 +206,7 @@ function addPastRounds(w: World, c: Company): void {
   days.forEach((day, i) => {
     const reached = c.stage === 'decline' ? 'mature' : c.stage;
     const stage = STAGES[Math.min(i, STAGES.indexOf(reached))]!;
-    const backers = pickSome(w, possibleBackers(w, c, stage, day), randInt(w, ...roundInvestors));
+    const backers = pickSome(w, possibleBackers(w, investors, c, stage, day), randInt(w, ...roundInvestors));
     if (backers.length === 0) return;
     const shares = sharesForPart(c, between(w, roundDilution));
     const each = Math.max(1, Math.floor(shares / backers.length));
@@ -295,6 +295,8 @@ function maybeList(w: World, c: Company): void {
 function createCompanies(w: World, total: number): void {
   const { founding, worldgen } = w.pack.params.model;
   const today = w.day;
+  // Keys that are ids are read in ascending order.
+  const investors = byTaste(w, Object.values(w.investorProfiles), (profile) => profile);
   /** Founders not running a company, who may found others. */
   const available: Id[] = [];
   const cofounder = (): Id => {
@@ -311,7 +313,7 @@ function createCompanies(w: World, total: number): void {
     available.push(...founders.slice(1));
     w.day = today;
     c.stage = stage;
-    addPastRounds(w, c);
+    addPastRounds(w, investors, c);
     addPast(w, c);
     maybeList(w, c);
   }

@@ -27,10 +27,50 @@ const DIVIDEND_RESERVE_MONTHS = 6;
 /** Names drawn before falling back to numbering one. */
 const NAME_ATTEMPTS = 10;
 
+/**
+ * How many live companies bear each name, kept beside the world and never saved:
+ * comparing a new name with every company is too slow in a large world.
+ */
+interface NameCount {
+  /** The list the count was made from and its length then: any other change is ours. */
+  companyIds: Id[];
+  companies: number;
+  byName: Map<string, number>;
+}
+
+const nameCounts = new WeakMap<World, NameCount>();
+
+/** The count for the world, made anew if companies came or went without it knowing. */
+function namesOf(w: World): Map<string, number> {
+  const known = nameCounts.get(w);
+  if (known?.companyIds === w.companyIds && known.companies === w.companyIds.length) {
+    return known.byName;
+  }
+  const byName = new Map<string, number>();
+  for (const id of w.companyIds) {
+    const { name } = w.companies[id]!;
+    byName.set(name, (byName.get(name) ?? 0) + 1);
+  }
+  nameCounts.set(w, { companyIds: w.companyIds, companies: w.companyIds.length, byName });
+  return byName;
+}
+
+/** Tells the count of names that a company was added to, or removed from, the list of the world. */
+function countName(w: World, name: string, change: 1 | -1): void {
+  const known = nameCounts.get(w);
+  // Out of step already: it will be made anew when next asked for.
+  if (known?.companyIds !== w.companyIds || known.companies !== w.companyIds.length - change) return;
+  const count = (known.byName.get(name) ?? 0) + change;
+  if (count > 0) known.byName.set(name, count);
+  else known.byName.delete(name);
+  known.companies += change;
+}
+
 /** A name no live company has. */
 function companyName(w: World): string {
   const { companyPrefix, companySuffix } = w.pack.names;
-  const isTaken = (name: string) => w.companyIds.some((id) => w.companies[id]!.name === name);
+  const names = namesOf(w);
+  const isTaken = (name: string) => names.has(name);
   const draw = () => `${pick(w, companyPrefix)} ${pick(w, companySuffix)}`;
   let name = draw();
   for (let i = 1; i < NAME_ATTEMPTS && isTaken(name); i++) name = draw();
@@ -96,6 +136,7 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
   };
   w.companies[company.id] = company;
   w.companyIds.push(company.id);
+  countName(w, name, 1);
   w.roles.push({ personId: ceoId, companyId: company.id, kind: 'ceo', sinceDay: w.day });
 
   const total = params.founderShares;
@@ -252,6 +293,7 @@ export function endCompany(
   };
   delete w.companies[companyId];
   w.companyIds.splice(w.companyIds.indexOf(companyId), 1);
+  countName(w, name, -1);
   const data: Record<string, number | string> = { name };
   if (acquirerId !== undefined) data.acquirerId = acquirerId;
   addNews(w, { kind: fate, companyId, personId: null, data }, aboutPlayer);

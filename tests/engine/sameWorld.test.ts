@@ -1,0 +1,208 @@
+/**
+ * Making the engine faster must not change a single number: the worlds below are
+ * compared with what the engine gave before its loops were shortened, and each
+ * shortcut with the plain rule it stands for.
+ */
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { loadDataPack } from '../../src/engine/datapack';
+import {
+  byTaste, chooseTicket, considersToday, lookersToday, matchingInvestors,
+} from '../../src/engine/investors';
+import { endCompany, foundCompany } from '../../src/engine/lifecycle';
+import { advanceDays } from '../../src/engine/tick';
+import type { InvestorProfile, Round, Stage, World } from '../../src/engine/types';
+import { createWorld } from '../../src/engine/worldgen';
+
+const pack = () => loadDataPack(rawFittizioIt);
+
+/**
+ * Everything in the world but its data pack and the number of the shape of a
+ * save: parameters added later change the pack of a new game, not what happens in
+ * a world that does not use them.
+ */
+const fingerprint = (w: World) =>
+  createHash('sha256').update(JSON.stringify({ ...w, pack: null, version: 0 })).digest('hex');
+
+/** Taken at commit b4a22bf, before investors were sorted by day and names counted. */
+const BEFORE = [
+  {
+    seed: 7, scale: 0.3, days: 1200,
+    created: '0efebf8a0eabe3107499402214e214a289d73f463209ecf6b646326a45d16e10',
+    later: '0583072b8a278adf1c20bab6f19aa0ce8babd598d25bd7b9642607a9ab15bb5b',
+  },
+  {
+    seed: 1, scale: 1, days: 400,
+    created: '6115a68f49598435d2a46aec2b16ede9b7574fc590ac65cdfef03eabc50898a8',
+    later: 'e2449eea8a5e4a345f9e6cb7eeb3395492590e2cbca4187cd589314ab6b8b3c7',
+  },
+];
+
+describe('a world without a player', () => {
+  for (const { seed, scale, days, created, later } of BEFORE) {
+    it(`is the one it has always been (seed ${seed}, scale ${scale}, ${days} days)`, () => {
+      const w = createWorld(pack(), { seed, scale });
+      expect(fingerprint(w)).toBe(created);
+      advanceDays(w, days);
+      expect(fingerprint(w)).toBe(later);
+    }, 120_000);
+  }
+
+  it('goes on the same from a copy that has lost what is kept beside it', () => {
+    const a = createWorld(pack(), { seed: 5, scale: 0.2 });
+    advanceDays(a, 45);
+    // Rounds are open, and the copy knows nothing of who looks at them when.
+    expect(a.roundIds.some((id) => a.rounds[id]!.status === 'open')).toBe(true);
+    const b = JSON.parse(JSON.stringify(a)) as World;
+    advanceDays(a, 200);
+    // Nor does it matter if the lists it was made from are replaced by others.
+    Object.assign(a, JSON.parse(JSON.stringify(a)));
+    advanceDays(a, 200);
+    advanceDays(b, 400);
+    expect(fingerprint(b)).toBe(fingerprint(a));
+  }, 60_000);
+
+  it('goes back in time on the spot without remembering the future', () => {
+    const a = createWorld(pack(), { seed: 5, scale: 0.2 });
+    const then = JSON.stringify(a);
+    advanceDays(a, 300);
+    const later = fingerprint(a);
+    Object.assign(a, JSON.parse(then));
+    advanceDays(a, 300);
+    expect(fingerprint(a)).toBe(later);
+  }, 60_000);
+});
+
+describe('lookersToday', () => {
+  const sorted = (w: World) =>
+    Object.values(w.investorProfiles).sort((a, b) => a.holderId - b.holderId);
+  /** Everyone whose day it is to look at the round. */
+  const everyone = (w: World, round: Round) =>
+    sorted(w).filter(({ holderId }) => considersToday(w, holderId)(round));
+  /** Those of them who look for such companies, or hold shares of this one. */
+  const byRule = (w: World, round: Round) => {
+    const company = w.companies[round.companyId]!;
+    const suited = matchingInvestors(w, company);
+    return everyone(w, round)
+      .filter((p) => suited.includes(p) || (company.shares[p.holderId] ?? 0) > 0);
+  };
+
+  it('finds whom the rule finds, every day of every round', () => {
+    const w = createWorld(pack(), { seed: 3, scale: 0.2 });
+    const seen = { lookers: 0, holdersOnly: 0, everyone: 0 };
+    for (let day = 0; day < 120; day++) {
+      advanceDays(w, 1);
+      const lookingAt = lookersToday(w, sorted(w));
+      for (const id of w.roundIds) {
+        const round = w.rounds[id]!;
+        if (round.status !== 'open') continue;
+        const company = w.companies[round.companyId]!;
+        const lookers = lookingAt(round);
+        expect(lookers).toEqual(byRule(w, round));
+        seen.lookers += lookers.length;
+        seen.holdersOnly += lookers.filter((p) => !matchingInvestors(w, company).includes(p)).length;
+        // A round that asks for no least amount is everybody's business.
+        const free = { ...round, minTicket: 0 };
+        expect(lookingAt(free)).toEqual(everyone(w, free));
+        seen.everyone += everyone(w, free).length;
+      }
+    }
+    expect(seen.lookers).toBeGreaterThan(1000);
+    expect(seen.holdersOnly).toBeGreaterThan(5);
+    expect(seen.everyone).toBeGreaterThan(seen.lookers);
+  }, 60_000);
+
+  it('leaves out only those for whom chooseTicket says no', () => {
+    const w = createWorld(pack(), { seed: 3, scale: 0.2 });
+    let left = 0;
+    for (let day = 0; day < 60; day++) {
+      advanceDays(w, 1);
+      const lookingAt = lookersToday(w, sorted(w));
+      for (const id of w.roundIds) {
+        const round = w.rounds[id]!;
+        if (round.status !== 'open') continue;
+        const lookers = new Set(lookingAt(round));
+        for (const profile of everyone(w, round)) {
+          if (lookers.has(profile)) continue;
+          left += 1;
+          expect(chooseTicket(w, profile, round, 0)).toBeNull();
+        }
+      }
+    }
+    expect(left).toBeGreaterThan(1000);
+  }, 60_000);
+
+  it('notices when investors, or the days of a round, are no longer the same', () => {
+    const w = createWorld(pack(), { seed: 3, scale: 0.2 });
+    advanceDays(w, 20);
+    const round = w.roundIds.map((id) => w.rounds[id]!).find((r) => r.status === 'open')!;
+    lookersToday(w, sorted(w))(round);
+
+    const [first, second] = sorted(w);
+    delete w.investorProfiles[first!.holderId];
+    w.investorProfiles[second!.holderId] = { ...second!, ticketMax: second!.ticketMax + 1 };
+    for (const shift of [0, 3, -5]) {
+      round.openedDay += shift;
+      for (let day = round.openedDay; day <= round.closesDay; day++) {
+        w.day = day;
+        const lookers = lookersToday(w, sorted(w))(round);
+        expect(lookers).toEqual(byRule(w, round));
+        // The profiles of today, not those remembered.
+        for (const looker of lookers) expect(looker).toBe(w.investorProfiles[looker.holderId]);
+      }
+    }
+  });
+
+  it('follows the rule for a round with no days at all', () => {
+    const w = createWorld(pack(), { seed: 3, scale: 0.1 });
+    const round = { ...w.rounds[w.roundIds[0]!]!, openedDay: w.day - 1, closesDay: w.day - 1 };
+    expect(lookersToday(w, sorted(w))(round)).toEqual(everyone(w, round));
+    expect(everyone(w, round)).toEqual(sorted(w));
+  });
+});
+
+describe('byTaste', () => {
+  it('finds the investors that suit each stage and sector, in the same order', () => {
+    const w = createWorld(pack(), { seed: 4, scale: 0.2 });
+    // A taste written twice.
+    const odd = Object.values(w.investorProfiles)[0]!;
+    odd.stages = [...odd.stages, ...odd.stages];
+    odd.sectors = [w.pack.sectors[0]!.id, w.pack.sectors[0]!.id];
+    const find = byTaste(w, Object.values(w.investorProfiles), (p: InvestorProfile) => p);
+    const stages: Stage[] = ['idea', 'seed', 'early', 'growth', 'mature', 'decline'];
+    for (const stage of stages) {
+      for (const { id: sectorId } of w.pack.sectors) {
+        const company = { ...w.companies[w.companyIds[0]!]!, stage, sectorId };
+        expect(find(stage, sectorId)).toEqual(matchingInvestors(w, company));
+      }
+    }
+  });
+});
+
+describe('company names', () => {
+  it('are never those of a living company, and are free again once it ends', () => {
+    const w = createWorld(pack(), { seed: 6, scale: 0.05 });
+    // Two words only, so that names soon run out.
+    w.pack.names.companyPrefix = ['Alfa', 'Beta'];
+    w.pack.names.companySuffix = ['Uno'];
+    const founder = Number(Object.keys(w.persons)[0]);
+    const found = () => foundCompany(w, w.pack.sectors[0]!.id, [founder]);
+    const names = [found(), found(), found(), found()].map((c) => c.name);
+    expect(new Set(names).size).toBe(4);
+    expect(names.filter((name) => / \d+$/.test(name))).toHaveLength(2);
+
+    const living = () => w.companyIds.map((id) => w.companies[id]!.name);
+    const gone = w.companyIds.find((id) => w.companies[id]!.name === 'Alfa Uno')!;
+    endCompany(w, gone, 'liquidated');
+    for (let i = 0; i < 6; i++) found();
+    expect(living()).toContain('Alfa Uno');
+    expect(new Set(living()).size).toBe(living().length);
+
+    // A copy starts counting again from its own companies.
+    const copy = JSON.parse(JSON.stringify(w)) as World;
+    foundCompany(copy, copy.pack.sectors[0]!.id, [founder]);
+    const inCopy = copy.companyIds.map((id) => copy.companies[id]!.name);
+    expect(new Set(inCopy).size).toBe(inCopy.length);
+  });
+});

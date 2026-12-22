@@ -6,7 +6,7 @@
 import { issueShares } from './captable';
 import { monthlyBurn, runwayMonths } from './financials';
 import { isDecidingExit, openMotion, pendingMotions } from './governance';
-import { chooseTicket, considersToday, investorChoosiness } from './investors';
+import { chooseTicket, investorChoosiness, lookersToday } from './investors';
 import { reputationFactor } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
@@ -35,10 +35,6 @@ function roundOf(w: World, roundId: Id): Round {
   const round = w.rounds[roundId];
   if (round === undefined) throw new Error(`unknown round ${roundId}`);
   return round;
-}
-
-function roundsById(w: World): Round[] {
-  return w.roundIds.map((id) => w.rounds[id]!);
 }
 
 function commitmentsById(round: Round): { holderId: Id; amount: Cents }[] {
@@ -214,7 +210,7 @@ export function withdraw(w: World, roundId: Id, holderId: Id): void {
 
 /** Gives back everything the holder has committed to open rounds. */
 export function withdrawAll(w: World, holderId: Id): void {
-  for (const round of roundsById(w)) withdraw(w, round.id, holderId);
+  for (const id of openRoundIds(w)) withdraw(w, id, holderId);
 }
 
 /**
@@ -285,6 +281,46 @@ function closeRound(w: World, round: Round): void {
   reportAllotment(w, round, results.find((r) => r.holderId === w.playerId)?.won ?? 0);
 }
 
+/**
+ * The open rounds, kept beside the world and never saved: a year of rounds is
+ * remembered, and reading them all every day to find the few still open is too
+ * slow in a large world. It says which lists it was made from and how far it has
+ * read them, so that it is made anew whenever they are not the ones it knew.
+ */
+interface OpenRounds {
+  rounds: World['rounds'];
+  roundIds: Id[];
+  /** How many of `roundIds` it has read, and the last of them. */
+  read: number;
+  lastId: Id;
+  /** Ascending; some may have ended since. */
+  ids: Id[];
+}
+
+const openRounds = new WeakMap<World, OpenRounds>();
+
+function openRoundsOf(w: World): OpenRounds {
+  const ids = w.roundIds;
+  let known = openRounds.get(w);
+  const inStep = known !== undefined && known.rounds === w.rounds && known.roundIds === ids
+    && known.read <= ids.length && (known.read === 0 || ids[known.read - 1] === known.lastId);
+  if (known === undefined || !inStep) {
+    known = { rounds: w.rounds, roundIds: ids, read: 0, lastId: 0, ids: [] };
+    openRounds.set(w, known);
+  }
+  // New rounds are added last: ids ascend.
+  for (let i = known.read; i < ids.length; i++) known.ids.push(ids[i]!);
+  known.read = ids.length;
+  known.lastId = ids[ids.length - 1] ?? 0;
+  known.ids = known.ids.filter((id) => w.rounds[id]?.status === 'open');
+  return known;
+}
+
+/** The open rounds, by ascending id. */
+function openRoundIds(w: World): Id[] {
+  return openRoundsOf(w).ids;
+}
+
 /** Forgets the rounds that ended long ago. */
 function forgetOldRounds(w: World): void {
   const isOld = (id: Id) => {
@@ -293,13 +329,22 @@ function forgetOldRounds(w: World): void {
   };
   // Ids ascend with the opening day.
   if (w.roundIds.length === 0 || !isOld(w.roundIds[0]!)) return;
-  w.roundIds = w.roundIds.filter((id) => {
-    if (!isOld(id)) return true;
+  const known = openRoundsOf(w);
+  // In place, so that the list stays the one the open rounds were read from.
+  let kept = 0;
+  for (const id of w.roundIds) {
+    if (!isOld(id)) {
+      w.roundIds[kept++] = id;
+      continue;
+    }
     const company = w.companies[w.rounds[id]!.companyId];
     if (company?.lastRoundId === id) company.lastRoundId = null;
     delete w.rounds[id];
-    return false;
-  });
+  }
+  w.roundIds.length = kept;
+  // Only rounds that were over have gone.
+  known.read = kept;
+  known.lastId = w.roundIds[kept - 1] ?? 0;
 }
 
 /**
@@ -312,26 +357,27 @@ function isFull(w: World, round: Round): boolean {
   return committedTotal(round) >= round.targetAmount * (1 + crowding * renown);
 }
 
-function isHolder(w: World, round: Round, holderId: Id): boolean {
-  return (companyOf(w, round.companyId).shares[holderId] ?? 0) > 0;
-}
-
 /** AI commitments of the day, then the rounds due today; forgets those over for long. */
 export function stepRoundsDay(w: World): void {
-  const investors = Object.values(w.investorProfiles)
-    .sort((a, b) => a.holderId - b.holderId)
-    .map((profile) => ({ profile, looksAt: considersToday(w, profile.holderId) }));
+  const investors = Object.values(w.investorProfiles).sort((a, b) => a.holderId - b.holderId);
+  const lookingAt = lookersToday(w, investors);
   forgetOldRounds(w);
-  const choosiness = investorChoosiness(w);
-  for (const round of roundsById(w)) {
+  const choosiness = investorChoosiness(w, openRoundIds(w).length);
+  for (const id of [...openRoundIds(w)]) {
+    const round = w.rounds[id]!;
     if (round.status !== 'open') continue;
-    for (const { profile, looksAt } of investors) {
-      if (!looksAt(round)) continue;
+    const company = companyOf(w, round.companyId);
+    /** Whether the round is full, as long as nobody commits; null if not asked yet. */
+    let full: boolean | null = null;
+    for (const profile of lookingAt(round)) {
       // Whoever has already committed has already decided.
       if (round.commitments[profile.holderId] !== undefined) continue;
-      if (isFull(w, round) && !isHolder(w, round, profile.holderId)) continue;
+      if ((company.shares[profile.holderId] ?? 0) === 0) {
+        full ??= isFull(w, round);
+        if (full) continue;
+      }
       const ticket = chooseTicket(w, profile, round, choosiness);
-      if (ticket !== null) commit(w, round.id, profile.holderId, ticket);
+      if (ticket !== null && commit(w, round.id, profile.holderId, ticket) === 'ok') full = null;
     }
     if (w.day >= round.closesDay) closeRound(w, round);
   }
@@ -339,7 +385,15 @@ export function stepRoundsDay(w: World): void {
 
 /** Cancels the company's open round and refunds it; the company itself may already be gone. */
 export function voidRoundsOf(w: World, companyId: Id): void {
-  for (const round of roundsById(w)) {
+  const company = w.companies[companyId];
+  if (company !== undefined) {
+    // A live company has one open round at most, and it is its latest.
+    const round = company.lastRoundId === null ? undefined : w.rounds[company.lastRoundId];
+    if (round?.status === 'open') refundAll(w, round, 'void');
+    return;
+  }
+  for (const id of w.roundIds) {
+    const round = w.rounds[id]!;
     if (round.companyId === companyId && round.status === 'open') refundAll(w, round, 'void');
   }
 }

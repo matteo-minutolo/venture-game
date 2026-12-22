@@ -5,7 +5,7 @@ Il mondo del gioco vive da solo: aziende che nascono, cercano soldi, crescono, v
 Questo documento dice che cosa è stato misurato, quali numeri sono stati scelti e perché.
 
 I numeri stanno in `src/datapacks/fittizio-it/params.json` e `sectors.json`.
-Le misure si rifanno con `npx tsx scripts/soak.ts --years 50 --seed 1` (circa un minuto e mezzo); la verifica automatica è `npm run test:soak` (circa cinque minuti).
+Le misure si rifanno con `npx tsx scripts/soak.ts --years 50 --seed 1` (circa un minuto e mezzo); la verifica automatica è `npm run test:soak` (circa ventuno minuti, quasi tutti per i giocatori di prova).
 
 ## Risultato
 
@@ -74,6 +74,92 @@ Chi compra a caso 30 aziende di solito perde, anche dopo 50 anni. Chi ne compra 
   «0,71» vuol dire che di 100 € ne tornano 71. «Miglior decimo» è il risultato superato da un investitore su dieci.
 
 Per un singolo aumento di capitale la mediana è zero: circa il 60% dei biglietti perde tutto. Uno su cento, invece, rende almeno 34–41 volte la cifra.
+
+## Quanto rende giocare bene?
+
+**Molto. Chi sceglie con cura e aspetta diventa ricco; chi compra a caso perde. Con lo stipendio, però, chi gioca con cura per 20 anni non ha mai perso in nessuna prova: la parte «ma non in modo garantito» del progetto oggi non è rispettata.**
+
+Cinque giocatori automatici hanno giocato in mondi a grandezza piena. Vedono solo quello che vede una persona (stelle, stime, prezzi) e danno gli stessi comandi. Le loro regole precise sono in `tests/soak/players.ts`.
+
+- **Fermo**: non fa nulla.
+- **Borsa**: ogni anno divide i soldi liberi fra le 20 aziende quotate più grandi.
+- **A caso**: ogni quattro settimane, se ha soldi liberi, mette 25.000 € in un aumento di capitale scelto a caso fra i primi (pre-seed, seed, A).
+- **Attento**: guarda solo i 7 settori in cui un euro di fatturato vale di più. Se le stelle promettono bene compra una sola azione, per vedere l'azienda da socio. Entra se le stelle restano alte (almeno 4 in media) e il prezzo non supera la sua stima. Mette ogni volta il 6% del patrimonio, vota, e vende dopo la quotazione quando la crescita si ferma.
+- **Misto**: metà come l'attento, metà in aziende quotate mature che guadagnano molto rispetto al prezzo.
+
+### Partenza media: prima e dopo
+
+Patrimonio mediano in milioni di euro, su cinque mondi (semi 1 – 5). Si parte da 0,50.
+
+| Senza stipendio (prima) | 5 anni | 10 anni | 20 anni | 30 anni | In bancarotta entro 30 anni |
+|---|---|---|---|---|---|
+| Fermo | 0,26 | 0,02 | 0 | 0 | 5 su 5 |
+| Borsa | 0,38 | 0,25 | 0 | 0 | 5 su 5 |
+| A caso | 0,11 | 0 | 0 | 0 | 5 su 5 |
+| Attento | 0,39 | 0,89 | 4,0 | 12,5 | 2 su 5 |
+| Misto | 0,53 | 0,43 | 0,66 | 0,68 | 2 su 5 |
+
+| Con 4.000 € al mese (ora) | 5 anni | 10 anni | 20 anni | 30 anni | In bancarotta entro 30 anni |
+|---|---|---|---|---|---|
+| Fermo | 0,50 | 0,50 | 0,50 | 0,50 | 0 su 5 |
+| Borsa | 0,66 | 0,87 | 1,35 | 1,82 | 0 su 5 |
+| A caso | 0,30 | 0,21 | 0,08 | 0,06 | 0 su 5 |
+| Attento | 0,88 | 2,5 | 14,6 | 62,5 | 0 su 5 |
+| Misto | 0,84 | 1,6 | 6,5 | 17,5 | 0 su 5 |
+
+Il patrimonio è quello mostrato dal gioco (il centro della stima) e non è denaro in mano: l'attento tiene quasi tutto investito, spesso con 20.000 – 200.000 € di liquidità dopo 20 anni. Le quote non quotate si vendono poco per volta, con uno sconto del 20%, e sul guadagno si paga il 26%.
+
+### Che cosa è cambiato
+
+Un solo numero: `starts.medium.salary`, lo stipendio della partenza media, da 0 a 4.000 € netti al mese, quanto costa il suo tenore di vita. Senza stipendio le spese mangiano 48.000 € l'anno, quasi il 10% del capitale. Le regole del mondo sono rimaste com'erano.
+
+Le altre due leve proposte non servono:
+
+- **Spese più basse**: per chi parte con il capitale medio 1.000 € di spese in meno valgono quanto 1.000 € di stipendio in più. La partenza grande va già bene così.
+- **Dividendi più alti**: portandoli dal 40% all'80% degli utili, dopo 10 anni la «Borsa» passa da 0,87 a 0,96. Poca differenza, e cambierebbe il mondo.
+
+### La prova su mondi mai visti
+
+Le regole dei giocatori sono state scritte guardando i semi 1 – 10. I test usano altri mondi (semi 101 – 120), fissati prima di vederne i risultati. Dopo 20 anni:
+
+| | Obiettivo | Risultato |
+|---|---|---|
+| Attento, mediana | almeno 1,5 volte il capitale | 20,7 volte |
+| Attento, almeno 3 volte il capitale | almeno 2 su 10 | 10 su 10 |
+| Attento, in bancarotta | al massimo 2 su 10 | 0 su 10 |
+| **Attento, sotto il capitale iniziale** | **almeno 1 su 10** | **0 su 10: non raggiunto** |
+| A caso, mediana | sotto 1 | 0,47 volte |
+| A caso, il migliore di 20 | sopra 1 | 2,1 volte (3 su 20 sopra 1) |
+
+Il peggiore dei dieci attenti finisce a 13,8 volte il capitale. Il rischio si sente solo nei primi anni: dopo 5 anni uno su dieci è ancora sotto il capitale iniziale.
+
+L'obiettivo mancato non è stato forzato: nei test è segnato come «da fare». Cambiando solo lo stipendio non si raggiungono tutti gli obiettivi insieme (partenza media, 20 anni, semi 1 – 10):
+
+| Stipendio | Mediana | Sotto il capitale iniziale | In bancarotta |
+|---|---|---|---|
+| 0 € | 1,8 mln | 5 su 10 | 4 su 10 |
+| 1.000 € | 4,3 mln | 0 su 10 (il peggiore a 0,52 mln) | 0 su 10 |
+| 2.000 € | 6,3 mln | 0 su 10 | 0 su 10 |
+
+Il motivo sta nel mondo: il prezzo di un'azienda giovane non tiene conto della sua qualità, e le stelle la rivelano abbastanza bene. Chi investe senza comprare prima quell'unica azione guadagna meno: 6,1 milioni di mediana invece di 14. Se si accontenta anche di 3,5 stelle scende a 1,8 milioni, con il peggiore a 0,83 (semi 1 – 8). Per rendere incerto anche il gioco attento bisognerebbe quindi intervenire sul mondo: aziende promettenti più care, stelle meno precise, o un investimento minimo per vedere i conti da socio. È una scelta da fare insieme, perché richiede una nuova calibrazione.
+
+### Come sono davvero le tre partenze
+
+Giocatore attento, 20 anni, dieci mondi (la media: semi 101 – 110; le altre: semi 1 – 10). Nessuna bancarotta.
+
+| Partenza | Si comincia con | Dopo 5 anni | Dopo 20 anni (mediana) | Dal peggiore al migliore |
+|---|---|---|---|---|
+| Modesta | 50.000 € | 0,10 mln | 1,6 mln | 1,0 – 4,1 mln |
+| Media | 500.000 € | 0,64 mln | 10,3 mln | 6,9 – 18,1 mln |
+| Grande | 5 milioni € | 5,8 mln | 59,7 mln | 29,9 – 185,9 mln |
+
+- **Modesta**: si può giocare così com'è. L'investimento minimo di 5.000 € è un decimo del capitale: all'inizio bastano i soldi per circa sette biglietti, e nei primi dieci anni si va piano.
+- **Media**: lo stipendio paga le spese, quindi stando fermi non si perde nulla. I primi cinque anni sono lenti, poi la crescita accelera.
+- **Grande**: 120.000 € di spese l'anno pesano poco su 5 milioni. In proporzione cresce meno delle altre, perché le aziende giovani sono troppo piccole per assorbire tutti quei soldi.
+
+### Rivendere in fretta non conviene
+
+Chi compra aumenti di capitale scontati per rivenderli subito finisce dopo 5 anni con 0,23 – 0,32 milioni partendo da 0,50. Con le vecchie regole di vendita finirebbe con 1,7 – 4,6 milioni. Il test ora controlla entrambe le cose: che oggi si perda, e che sia proprio quella regola a impedirlo.
 
 ## I numeri che contano
 

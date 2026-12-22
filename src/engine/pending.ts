@@ -1,0 +1,64 @@
+/** What the player is waiting for: subscriptions, buy offers and listings, and how they are called off. */
+import { transfer } from './ledger';
+import { addNews } from './news';
+import { playerOf } from './playerBooks';
+import { withdraw } from './rounds';
+import { ESCROW } from './types';
+import type { BuyOffer, Id, Listing, World } from './types';
+
+/**
+ * Why something pending ended: the company is gone or no longer private, the
+ * seller said no, or the player ran out of money.
+ */
+export type CancelReason = 'company' | 'refused' | 'outOfCash';
+
+/** The company may already be gone: the entry concerns the player anyway. */
+function report(w: World, companyId: Id, data: Record<string, number | string>): void {
+  addNews(w, { kind: 'pendingCancelled', companyId, personId: null, data }, true);
+}
+
+/** Closes an offer and gives its cash back. */
+export function refundOffer(w: World, offer: BuyOffer): void {
+  const player = playerOf(w)!;
+  transfer(w, ESCROW, player.id, offer.shares * offer.pricePerShare, 'refund');
+  delete player.state.offers[offer.id];
+}
+
+export function cancelOffer(w: World, offer: BuyOffer, reason: CancelReason): void {
+  refundOffer(w, offer);
+  const amount = offer.shares * offer.pricePerShare;
+  report(w, offer.companyId, { what: 'offer', reason, amount });
+}
+
+export function cancelListing(w: World, listing: Listing, reason: CancelReason): void {
+  delete playerOf(w)!.state.listings[listing.id];
+  report(w, listing.companyId, { what: 'listing', reason, shares: listing.shares });
+}
+
+/** Withdraws the player from a round; does nothing if they have not subscribed to it. */
+export function cancelSubscription(w: World, roundId: Id, reason: CancelReason): void {
+  const round = w.rounds[roundId]!;
+  const amount = round.commitments[playerOf(w)!.id];
+  if (round.status !== 'open' || amount === undefined) return;
+  withdraw(w, roundId, playerOf(w)!.id);
+  report(w, round.companyId, { what: 'subscription', reason, amount });
+}
+
+/**
+ * Closes everything the player has pending on a company that ends, changes hands
+ * or is listed. To be called while the company is still there, before its rounds
+ * are voided.
+ */
+export function cancelPendingOn(w: World, companyId: Id): void {
+  const player = playerOf(w);
+  if (player === null) return;
+  const { offers, listings } = player.state;
+  for (const offer of Object.values(offers)) {
+    if (offer.companyId === companyId) cancelOffer(w, offer, 'company');
+  }
+  const roundId = w.companies[companyId]?.lastRoundId ?? null;
+  if (roundId !== null) cancelSubscription(w, roundId, 'company');
+  for (const listing of Object.values(listings)) {
+    if (listing.companyId === companyId) cancelListing(w, listing, 'company');
+  }
+}

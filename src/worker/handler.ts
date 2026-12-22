@@ -9,7 +9,10 @@ import { advanceDay } from '../engine/tick';
 import { WORLD } from '../engine/types';
 import type { Id, NewsKind, World } from '../engine/types';
 import type { CompanyFilter, CompanySort } from '../engine/viewTypes';
-import { companiesView, companyView, headerView, newsView, rankingsView } from '../engine/views';
+import {
+  characterView, companiesView, companyView, dealsView, headerView, newsView, overviewView,
+  portfolioView, rankingsView,
+} from '../engine/views';
 import { createWorld } from '../engine/worldgen';
 import type { FromWorker, Speed, ToWorker } from './protocol';
 
@@ -33,6 +36,10 @@ const QUERIES: Record<string, Query> = {
     ),
   rankings: (w, obs, [kind, n]) =>
     rankingsView(w, obs, kind as 'persons' | 'companies', n as number),
+  portfolio: (w, obs) => portfolioView(w, obs),
+  deals: (w, obs) => dealsView(w, obs),
+  character: (w, obs) => characterView(w, obs),
+  overview: (w, obs) => overviewView(w, obs),
 };
 
 const observerOf = (w: World): Id => w.playerId ?? WORLD;
@@ -85,6 +92,12 @@ export function createSimHandler(post: (m: FromWorker) => void) {
     }
   }
 
+  /** The world, unless it broke: it may only be looked at, neither changed nor saved. */
+  function sound(w: World): World {
+    if (broken) throw new Error('the simulation has stopped');
+    return w;
+  }
+
   /** Errors of `new` and `load` are thrown: the worker reports them as its own. */
   function handle(msg: ToWorker): void {
     switch (msg.t) {
@@ -110,11 +123,11 @@ export function createSimHandler(post: (m: FromWorker) => void) {
         });
         break;
       case 'command':
-        reply(msg.rid, (w) => applyCommand(w, msg.cmd));
+        reply(msg.rid, (w) => applyCommand(sound(w), msg.cmd));
         tickNow();
         break;
       case 'snapshot':
-        reply(msg.rid, (w) => w);
+        reply(msg.rid, sound);
         break;
     }
   }

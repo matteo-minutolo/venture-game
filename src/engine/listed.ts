@@ -3,6 +3,8 @@ import { issueShares, transferShares } from './captable';
 import { isDecidingExit, openMotion } from './governance';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
+import { cancelPendingOn } from './pending';
+import { onPlayerProceeds, onPlayerPurchase } from './playerBooks';
 import { chance, rand, randNormal } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
 import { PUBLIC } from './types';
@@ -24,11 +26,13 @@ export function maybeProposeIpo(w: World, c: Company): Motion | null {
 
 /**
  * Lists the company, selling new shares to the public at their true value. An
- * open round is voided first: its price dates from before the listing.
+ * open round is voided first: its price dates from before the listing. What the
+ * player has pending on private shares is called off too.
  */
 export function executeIpo(w: World, companyId: Id): void {
   const company = companyOf(w, companyId);
   if (company.listed) throw new Error(`company ${companyId} is already listed`);
+  cancelPendingOn(w, companyId);
   voidRoundsOf(w, companyId);
   const [min, max] = w.pack.params.ipoFloat;
   const float = min + rand(w) * (max - min);
@@ -61,10 +65,11 @@ export function stepPricesDay(w: World): void {
   }
 }
 
-/** Shares of the company one holder may trade in a day; the fraction is read in millionths. */
-function dailyCap(w: World, company: Company): number {
+/** Shares the holder may still trade today; the cap is a fraction read in millionths. */
+export function tradableToday(w: World, holderId: Id, company: Company): number {
   const millionths = Math.round(w.pack.params.listedDailyVolumeCap * 1_000_000);
-  return mulDiv(company.sharesOutstanding, millionths, 1_000_000).quotient;
+  const cap = mulDiv(company.sharesOutstanding, millionths, 1_000_000).quotient;
+  return Math.max(0, cap - (w.tradedToday[`${holderId}:${company.id}`] ?? 0));
 }
 
 /** Buys from or sells to the public at today's price. Anything but 'ok' changes nothing. */
@@ -81,8 +86,7 @@ export function tradeListed(
     throw new RangeError(`invalid number of shares: ${shares}`);
   }
   const key = `${holderId}:${companyId}`;
-  const traded = (w.tradedToday[key] ?? 0) + shares;
-  if (traded > dailyCap(w, company)) return 'volumeCap';
+  if (shares > tradableToday(w, holderId, company)) return 'volumeCap';
 
   const [seller, buyer] = side === 'buy' ? [PUBLIC, holderId] : [holderId, PUBLIC];
   const amount = shares * company.price;
@@ -90,9 +94,11 @@ export function tradeListed(
   if (side === 'buy' && balance(w, holderId) < amount) return 'insufficientCash';
   if ((company.shares[seller] ?? 0) < shares) return 'insufficientShares';
 
-  transferShares(w, companyId, seller, buyer, shares);
   transfer(w, buyer, seller, amount, 'purchase');
-  w.tradedToday[key] = traded;
+  if (side === 'buy') onPlayerPurchase(w, holderId, companyId, amount);
+  else if (holderId === w.playerId) onPlayerProceeds(w, companyId, 'sale', amount, shares);
+  transferShares(w, companyId, seller, buyer, shares);
+  w.tradedToday[key] = (w.tradedToday[key] ?? 0) + shares;
   return 'ok';
 }
 

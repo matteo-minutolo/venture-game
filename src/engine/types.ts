@@ -225,6 +225,45 @@ export interface SectorMarket {
   growth: number;
 }
 
+/** Shares of a private company the player offers to whoever wants the whole lot. */
+export interface Listing {
+  id: Id;
+  companyId: Id;
+  shares: number;
+  pricePerShare: Cents;
+  openedDay: Day;
+}
+
+/** The player's bid for part of someone's private stake; its cash waits in escrow. */
+export interface BuyOffer {
+  id: Id;
+  companyId: Id;
+  sellerId: Id;
+  shares: number;
+  pricePerShare: Cents;
+  openedDay: Day;
+  decidesDay: Day;
+}
+
+/** What only the player has; their cash and shares are kept like everyone's. */
+export interface PlayerState {
+  /** Index into `Params.lifestyles`. */
+  lifestyle: 0 | 1 | 2;
+  salaryM: Cents;
+  /** By company held: what the shares still held were paid. */
+  costBasis: Record<Id, Cents>;
+  /** Past losses not yet set against a gain. */
+  lossCarry: Cents;
+  taxPaidTotal: Cents;
+  /** Month ends in a row with cash below zero. */
+  negativeMonths: number;
+  gameOver: boolean;
+  listings: Record<Id, Listing>;
+  offers: Record<Id, BuyOffer>;
+  /** Monthly, as far as the player can tell what they own is worth; the last 600. */
+  netWorthHistory: { day: Day; value: Cents }[];
+}
+
 export interface World {
   version: number;
   seed: number;
@@ -245,6 +284,8 @@ export interface World {
   /** Holder -> company ids (kept by captable.ts). */
   holdings: Record<Id, Id[]>;
   playerId: Id | null;
+  /** Null in a world without a player. */
+  player: PlayerState | null;
   motions: Record<Id, Motion>;
   /** Keys of `motions`, ascending. */
   motionIds: Id[];

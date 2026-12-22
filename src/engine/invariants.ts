@@ -3,6 +3,7 @@
  * world is read once, so it can be called every month even at full scale.
  */
 import { balance, totalCash } from './ledger';
+import { MAX_NET_WORTH_POINTS } from './player';
 import { escrowExpected } from './rounds';
 import { ESCROW, PUBLIC } from './types';
 import type { Company, Id, World } from './types';
@@ -51,7 +52,8 @@ function checkCash(w: World, report: Report): void {
   for (const [name, holders] of [['person', w.persons], ['fund', w.funds]] as const) {
     for (const id in holders) {
       const cash = balance(w, Number(id));
-      if (cash < 0) report(`${name} ${id} has negative cash ${cash}`);
+      // Only the player may run out of money for a while (see player.ts).
+      if (cash < 0 && Number(id) !== w.playerId) report(`${name} ${id} has negative cash ${cash}`);
     }
   }
   const [held, expected] = [balance(w, ESCROW), escrowExpected(w)];
@@ -172,6 +174,44 @@ function checkRounds(w: World, report: Report): void {
   }
 }
 
+function checkPlayer(w: World, report: Report): void {
+  const { player, playerId } = w;
+  if (player === null) return;
+  if (playerId === null || !isAlive(w, playerId)) {
+    report(`the player ${playerId} is not a living person`);
+    return;
+  }
+  const { salaryM, lossCarry, taxPaidTotal, negativeMonths, costBasis, netWorthHistory } = player;
+  const held = (companyId: Id) => w.companies[companyId]?.shares[playerId] ?? 0;
+  const isPrivate = (companyId: Id) => w.companies[companyId]?.listed === false;
+  checkIntegers(report, 'player', { salaryM, lossCarry, taxPaidTotal, negativeMonths });
+  if (lossCarry < 0) report(`player: lossCarry is ${lossCarry}`);
+
+  for (const [id, cost] of Object.entries(costBasis)) {
+    if (!Number.isSafeInteger(cost) || cost < 0) report(`player: cost of company ${id} is ${cost}`);
+    if (held(Number(id)) === 0) report(`player: cost of company ${id}, but no shares`);
+  }
+  const forSale: Record<Id, number> = {};
+  for (const [id, { companyId, shares, pricePerShare }] of Object.entries(player.listings)) {
+    checkIntegers(report, `listing ${id}`, { shares, pricePerShare });
+    if (!isPrivate(companyId)) report(`listing ${id}: company ${companyId} is gone or listed`);
+    forSale[companyId] = (forSale[companyId] ?? 0) + shares;
+  }
+  for (const [id, shares] of Object.entries(forSale)) {
+    if (shares > held(Number(id))) report(`player: ${shares} shares of company ${id} for sale, not held`);
+  }
+  for (const [id, { companyId, shares, pricePerShare }] of Object.entries(player.offers)) {
+    checkIntegers(report, `offer ${id}`, { shares, pricePerShare });
+    if (!isPrivate(companyId)) report(`offer ${id}: company ${companyId} is gone or listed`);
+  }
+  if (netWorthHistory.length > MAX_NET_WORTH_POINTS) {
+    report(`player: net worth has ${netWorthHistory.length} points`);
+  }
+  for (const { day, value } of netWorthHistory) {
+    checkIntegers(report, `player: net worth on day ${day}`, { value });
+  }
+}
+
 function checkInvestors(w: World, report: Report): void {
   for (const [id, { ticketMin, ticketMax }] of Object.entries(w.investorProfiles)) {
     for (const [name, ticket] of Object.entries({ ticketMin, ticketMax })) {
@@ -201,6 +241,7 @@ export function checkInvariants(w: World): string[] {
   checkCapTables(w, report);
   checkMotions(w, report);
   checkRounds(w, report);
+  checkPlayer(w, report);
   checkIds(report, 'companyIds', w.companyIds, w.companies);
   checkIds(report, 'motionIds', w.motionIds, w.motions);
   checkIds(report, 'roundIds', w.roundIds, w.rounds);

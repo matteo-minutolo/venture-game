@@ -4,7 +4,9 @@ import { sectorById } from './datapack';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
+import { cancelPendingOn } from './pending';
 import { createPerson } from './people';
+import { onPlayerProceeds } from './playerBooks';
 import { chance, pick, randInt, randNormal } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
 import { WORLD } from './types';
@@ -177,6 +179,7 @@ export function payDividend(w: World, companyId: Id, total: Cents): void {
   if (perShare === 0) return;
   for (const { holderId, shares } of holdersOf(w, companyId)) {
     transfer(w, companyId, holderId, shares * perShare, 'dividend');
+    if (holderId === w.playerId) onPlayerProceeds(w, companyId, 'dividend', shares * perShare, 0);
   }
   addNews(w, {
     kind: 'dividend',
@@ -189,16 +192,16 @@ export function payDividend(w: World, companyId: Id, total: Cents): void {
 /** Leaves the company's balance at exactly zero: to the holders, or written off. */
 function settleCash(w: World, companyId: Id): void {
   const cash = balance(w, companyId);
-  if (cash < 0) {
-    transfer(w, WORLD, companyId, -cash, 'liquidation');
-  } else {
-    const { sharesOutstanding } = companyOf(w, companyId);
-    for (const { holderId, shares } of holdersOf(w, companyId)) {
-      const part = mulDiv(cash, shares, sharesOutstanding).quotient;
-      transfer(w, companyId, holderId, part, 'liquidation');
-    }
-    transfer(w, companyId, WORLD, balance(w, companyId), 'liquidation');
+  if (cash < 0) transfer(w, WORLD, companyId, -cash, 'liquidation');
+  const toShare = Math.max(0, cash);
+  const { sharesOutstanding } = companyOf(w, companyId);
+  for (const { holderId, shares } of holdersOf(w, companyId)) {
+    const part = mulDiv(toShare, shares, sharesOutstanding).quotient;
+    transfer(w, companyId, holderId, part, 'liquidation');
+    // With nothing to share, what the player paid is lost.
+    if (holderId === w.playerId) onPlayerProceeds(w, companyId, 'liquidation', part, shares);
   }
+  transfer(w, companyId, WORLD, balance(w, companyId), 'liquidation');
   delete w.cash[companyId];
 }
 
@@ -213,6 +216,7 @@ export function endCompany(
   // Asked now: the shares are about to be cancelled.
   const aboutPlayer = concernsPlayer(w, companyId, null);
 
+  cancelPendingOn(w, companyId);
   voidMotionsOf(w, companyId);
   voidRoundsOf(w, companyId);
   settleCash(w, companyId);

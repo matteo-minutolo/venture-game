@@ -9,6 +9,7 @@ import { isDecidingExit, openMotion, pendingMotions } from './governance';
 import { chooseTicket, considersToday, investorChoosiness } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
+import { onPlayerPurchase } from './playerBooks';
 import { hash01 } from './rng';
 import { ESCROW } from './types';
 import type { Cents, Company, Id, Motion, Round, World } from './types';
@@ -150,7 +151,10 @@ function reportRound(
   const { id: roundId, label, targetAmount, raised } = round;
   const amount: Record<string, Cents> = kind === 'roundClosed' ? { raised } : { targetAmount };
   const data = { name: company.name, roundId, label, ...amount };
-  addNews(w, { kind, companyId: company.id, personId: null, data });
+  // Whoever subscribed wants to know, even without a share.
+  const subscribed = w.playerId !== null && round.commitments[w.playerId] !== undefined;
+  const aboutPlayer = subscribed || concernsPlayer(w, company.id, null);
+  addNews(w, { kind, companyId: company.id, personId: null, data }, aboutPlayer);
 }
 
 /** Whether the amount is within the part of the target matching the holder's current stake. */
@@ -255,6 +259,7 @@ function closeRound(w: World, round: Round): void {
     const paid = won * round.pricePerShare;
     transfer(w, ESCROW, company.id, paid, 'investment');
     transfer(w, ESCROW, holderId, amount - paid, 'refund');
+    onPlayerPurchase(w, holderId, company.id, paid);
     if (won > 0) issueShares(w, company.id, holderId, won);
     round.raised += paid;
   }
@@ -317,9 +322,11 @@ export function voidRoundsOf(w: World, companyId: Id): void {
   }
 }
 
-/** What escrow must hold: the commitments of every open round. */
+/** What escrow must hold: the commitments of every open round and the player's open offers. */
 export function escrowExpected(w: World): Cents {
+  const offered = Object.values(w.player?.offers ?? {})
+    .reduce((sum, o) => sum + o.shares * o.pricePerShare, 0);
   return Object.values(w.rounds)
     .filter((r) => r.status === 'open')
-    .reduce((sum, r) => sum + committedTotal(r), 0);
+    .reduce((sum, r) => sum + committedTotal(r), offered);
 }

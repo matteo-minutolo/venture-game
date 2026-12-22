@@ -5,6 +5,8 @@ import { distributeExit } from './investors';
 import { balance, transfer } from './ledger';
 import { endCompany } from './lifecycle';
 import { addNews, concernsPlayer } from './news';
+import { cancelPendingOn } from './pending';
+import { onPlayerProceeds } from './playerBooks';
 import { chance, rand } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
 import type { Cents, Company, Id, World } from './types';
@@ -120,6 +122,7 @@ function absorb(w: World, target: Company, acquirer: Company): void {
 function takeOver(w: World, target: Company, fundId: Id): void {
   // Asked now: the player is about to lose their shares.
   const aboutPlayer = concernsPlayer(w, target.id, null);
+  cancelPendingOn(w, target.id);
   for (const { holderId, shares } of holdersOf(w, target.id)) {
     if (holderId !== fundId) transferShares(w, target.id, holderId, fundId, shares);
   }
@@ -157,6 +160,7 @@ export function executeAcquisition(
     const proceeds = shares * pricePerShare;
     transfer(w, acquirerId, holderId, proceeds, 'acquisition');
     if (w.funds[holderId] !== undefined) distributeExit(w, holderId, proceeds);
+    if (holderId === w.playerId) onPlayerProceeds(w, targetId, 'acquisition', proceeds, shares);
   }
   if (acquirer !== undefined) absorb(w, target, acquirer);
   else takeOver(w, target, acquirerId);

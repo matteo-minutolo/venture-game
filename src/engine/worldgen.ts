@@ -52,6 +52,7 @@ function emptyWorld(pack: DataPack, seed: number, day: Day, startDay: Day): Worl
     tombstones: {},
     holdings: {},
     playerId: null,
+    player: null,
     motions: {},
     motionIds: [],
     funds: {},

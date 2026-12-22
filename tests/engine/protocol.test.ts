@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SimClient } from '../../src/worker/client';
 import { createSimHandler } from '../../src/worker/handler';
 import type { FromWorker, ToWorker } from '../../src/worker/protocol';
+import { PLAYER } from './helpers';
 
 const OPTIONS = { seed: 1, scale: 0.02 };
 
@@ -31,11 +32,28 @@ describe('sim handler', () => {
     expect(sent[1]).toMatchObject({ autoPaused: false, header: { dateIso: '2027-01-01', cash: 0 } });
   });
 
-  it('refuses a new game with a player for now', () => {
+  it('starts a game with a player, who can look at and do things', () => {
     const { handler, sent } = setup();
-    const player = { firstName: 'A', lastName: 'B', sex: 'f' as const, age: 30, start: 'medium' as const };
+    handler.handle({ t: 'new', options: OPTIONS, player: PLAYER });
+    expect(sent.at(-1)).toMatchObject({ t: 'tick', header: { cash: 500_000_00, gameOver: false } });
+    handler.handle({ t: 'command', rid: 1, cmd: { c: 'setLifestyle', level: 0 } });
+    ['character', 'portfolio', 'deals', 'overview'].forEach((q, i) =>
+      handler.handle({ t: 'query', rid: 2 + i, q, args: [] }));
+    expect(sent.filter((m) => m.t === 'reply')).toMatchObject([
+      { rid: 1, ok: true, value: { ok: true } },
+      { rid: 2, ok: true, value: { name: 'Anna Bruni', lifestyle: 0 } },
+      { rid: 3, ok: true, value: [] },
+      { rid: 4, ok: true, value: { myOffers: [] } },
+      { rid: 5, ok: true, value: { warnings: [] } },
+    ]);
+  });
+
+  it('starts nothing for an impossible player', () => {
+    const { handler, sent } = setup();
+    const player = { ...PLAYER, age: 5 };
     expect(() => handler.handle({ t: 'new', options: OPTIONS, player })).toThrow();
     expect(sent).toEqual([]);
+    expect(handler.world).toBeNull();
   });
 
   it('answers queries, and refuses unknown names', () => {
@@ -84,6 +102,12 @@ describe('sim handler', () => {
       handler.runSlice(50, clock(1000));
     }
     expect(handler.world!.day).toBe(day);
+
+    // Nor is a broken world changed or saved.
+    handler.handle({ t: 'command', rid: 2, cmd: { c: 'setAutoPause', on: true } });
+    handler.handle({ t: 'snapshot', rid: 3 });
+    const replies = sent.filter((m) => m.t === 'reply');
+    expect(replies.map((m) => [m.rid, m.ok])).toEqual([[1, true], [2, false], [3, false]]);
 
     // A new game is a new world.
     handler.handle({ t: 'new', options: OPTIONS, player: null });

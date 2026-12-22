@@ -14,6 +14,7 @@ import { stepMacro, stepMarkets } from './macro';
 import { executeAcquisition, stepAcquisitionsMonth } from './mna';
 import { addNews } from './news';
 import { appointNewCeo, settleDeath, stepPeopleYear } from './people';
+import { stepPlayerDay, stepPlayerMonth } from './player';
 import { hasOpenRound, maybeProposeRound, openRound, stepRoundsDay } from './rounds';
 import type { Company, Motion, World } from './types';
 
@@ -92,6 +93,7 @@ function stepDay(w: World): void {
   for (const motion of resolved) reportMotion(w, motion);
   applyMotions(w, resolved);
   stepRoundsDay(w);
+  stepPlayerDay(w);
 }
 
 function stepMonth(w: World): void {
@@ -104,6 +106,7 @@ function stepMonth(w: World): void {
   });
   stepFoundingMonth(w);
   stepAcquisitionsMonth(w);
+  stepPlayerMonth(w);
 }
 
 function stepYear(w: World): void {

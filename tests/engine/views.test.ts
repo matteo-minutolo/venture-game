@@ -5,17 +5,21 @@ import { issueShares } from '../../src/engine/captable';
 import { estimate, stars } from '../../src/engine/knowledge';
 import { loadDataPack } from '../../src/engine/datapack';
 import { openMotion } from '../../src/engine/governance';
-import { transfer } from '../../src/engine/ledger';
+import { balance, transfer } from '../../src/engine/ledger';
 import { endCompany, payDividend } from '../../src/engine/lifecycle';
 import { addNews } from '../../src/engine/news';
 import { netWorth } from '../../src/engine/people';
+import { applyCommand } from '../../src/engine/player';
 import { openRound } from '../../src/engine/rounds';
 import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Id, MonthPoint, NewsKind, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
-import { companiesView, companyView, headerView, newsView, rankingsView } from '../../src/engine/views';
+import {
+  characterView, companiesView, companyView, dealsView, headerView, newsView, overviewView,
+  portfolioView, rankingsView,
+} from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
-import { mkCompany, mkPerson, mkWorld } from './helpers';
+import { mkCompany, mkPerson, mkWorld, withPlayer } from './helpers';
 
 const BY_NAME = { by: 'name', dir: 'asc' } as const;
 
@@ -123,7 +127,6 @@ describe('views', () => {
       summary: { total: 5_000_00 }, status: 'open',
     }]);
     expect(companyView(w, outsider, priv.id).openRound!.myPreemption).toBe(0);
-    expect(headerView(w, holder).pendingDecisions).toBe(1);
   });
 
   it('filters, sorts and pages companies', () => {
@@ -341,14 +344,14 @@ describe('views', () => {
       motionOpened: ['motionId', 'motion'],
       motionResolved: ['motionId', 'motion', 'outcome'],
       death: ['name'],
-      playerTrade: [],
-      playerForcedSale: [],
-      pendingCancelled: [],
+      playerTrade: ['side', 'shares', 'pricePerShare'],
+      playerForcedSale: ['shares', 'amount'],
+      pendingCancelled: ['what', 'reason', 'amount', 'shares'],
     };
     const KEYS = [
       'name', 'roundId', 'label', 'targetAmount', 'raised', 'total', 'perShare', 'price',
       'pricePerShare', 'shares', 'acquirerId', 'motionId', 'motion', 'outcome', 'secret',
-      'quality', 'constructor',
+      'quality', 'constructor', 'side', 'amount', 'what', 'reason',
     ];
     const data = Object.fromEntries(KEYS.map((k) => [k, 1]));
     const { w, outsider, priv } = setup();
@@ -420,5 +423,117 @@ describe('views', () => {
     }
     expect(w.news.length).toBeGreaterThan(0);
     expect(Object.keys(world.rounds).length).toBeGreaterThan(0);
+  });
+});
+
+describe('the views of the player', () => {
+  /** The player holds a tenth of a private company and 600 shares of a listed one. */
+  function played() {
+    const w = withPlayer('large');
+    const player = w.playerId!;
+    const seller = mkPerson(w).id;
+    const priv = mkCompany(w, { name: 'Alfa', ceoId: seller });
+    const listed = mkCompany(w, { name: 'Beta', ceoId: seller, listed: true, price: 10_01 });
+    issueShares(w, priv.id, seller, 900_001);
+    issueShares(w, priv.id, player, 100_000);
+    issueShares(w, listed.id, seller, 999_999);
+    issueShares(w, listed.id, player, 600);
+    transfer(w, WORLD, priv.id, 50_000_000_00, 'seed');
+    w.player!.costBasis = { [priv.id]: 1_000_000_00, [listed.id]: 5_000_00 };
+    return { w, player, seller, priv, listed };
+  }
+
+  it('show the portfolio with exact costs and a range for private companies', () => {
+    const { w, player, priv, listed } = played();
+    const [a, b] = portfolioView(w, player);
+    expect(a).toMatchObject({ companyId: priv.id, name: 'Alfa', shares: 100_000, cost: 1_000_000_00 });
+    const truth = trueValuation(w, priv) * a!.stake;
+    expect(a!.value.exact).toBe(false);
+    expect(a!.value.low).toBeLessThanOrEqual(truth);
+    expect(a!.value.high).toBeGreaterThanOrEqual(truth);
+    expect(a!.value.high / a!.value.low).toBeCloseTo(1.21, 4);
+    expect(a!.gainPct.low).toBeCloseTo(a!.value.low / a!.cost - 1, 10);
+    expect(b).toMatchObject({
+      companyId: listed.id, listed: true, value: { low: 600 * 10_01, high: 600 * 10_01, exact: true },
+    });
+    expect(b!.gainPct).toEqual({ low: 0.2012, high: 0.2012, exact: true });
+    expect(portfolioView(w, WORLD)).toEqual([]);
+  });
+
+  it('count in the net worth also the money in escrow, exactly if all is listed', () => {
+    const { w, player, seller, priv, listed } = played();
+    const before = headerView(w, player).netWorth;
+    expect(before.exact).toBe(false);
+    applyCommand(w, { c: 'offerBuyPrivate', companyId: priv.id, sellerId: seller, shares: 10, pricePerShare: 9_00 });
+    expect(headerView(w, player)).toMatchObject({ cash: 5_000_000_00 - 90_00, netWorth: before });
+    endCompany(w, priv.id, 'bankrupt');
+    const worth = balance(w, player) + 600 * listed.price!;
+    expect(headerView(w, player).netWorth).toEqual({ low: worth, high: worth, exact: true });
+  });
+
+  it('list the deals: open rounds, subscriptions, offers and listings', () => {
+    const { w, player, seller, priv } = played();
+    const other = mkCompany(w, { ceoId: seller });
+    issueShares(w, other.id, seller, 1_000);
+    const first = openRound(w, other.id, 1_000_000_00);
+    w.day += 1;
+    const second = openRound(w, priv.id, 1_000_000_00);
+    applyCommand(w, { c: 'subscribeRound', roundId: second.id, amount: 50_000_00 });
+    applyCommand(w, { c: 'offerBuyPrivate', companyId: priv.id, sellerId: seller, shares: 10, pricePerShare: 9_00 });
+    applyCommand(w, { c: 'listForSale', companyId: priv.id, shares: 70, pricePerShare: 99_00 });
+    const deals = dealsView(w, player);
+    expect(deals.openRounds.map((r) => r.id)).toEqual([first.id, second.id]);
+    expect(deals.mySubscriptions).toMatchObject([
+      { id: second.id, myCommitment: 50_000_00, myPreemption: 99_999_90 },
+    ]);
+    expect(deals.myOffers).toMatchObject([
+      { companyName: 'Alfa', sellerName: `Name Surname ${seller}`, shares: 10, pricePerShare: 9_00 },
+    ]);
+    expect(deals.myListings).toMatchObject([
+      { companyName: 'Alfa', shares: 70, pricePerShare: 99_00, openedIso: '2027-01-02' },
+    ]);
+    expect(dealsView(w, WORLD)).toMatchObject({ mySubscriptions: [], myOffers: [], myListings: [] });
+  });
+
+  it('describe the character', () => {
+    const { w, player } = played();
+    Object.assign(w.player!, { lossCarry: 7, taxPaidTotal: 8, negativeMonths: 1 });
+    expect(characterView(w, player)).toEqual({
+      name: 'Anna Bruni', age: 35, sex: 'f', cash: 5_000_000_00, netWorth: headerView(w, player).netWorth,
+      lifestyle: 2, salaryM: 0, livingM: 10_000_00, lossCarry: 7, taxPaidTotal: 8, negativeMonths: 1,
+    });
+    expect(characterView(w, WORLD)).toBeNull();
+  });
+
+  it('sum up the situation, with warnings when money runs out', () => {
+    const { w, player, priv } = played();
+    openMotion(w, priv.id, 'dividend', null, { total: 5_000_00 });
+    w.player!.netWorthHistory = [{ day: w.day, value: 123 }];
+    addNews(w, { kind: 'dividend', companyId: priv.id, personId: null, data: {} });
+    addNews(w, { kind: 'founded', companyId: null, personId: null, data: {} });
+    const view = overviewView(w, player);
+    expect(view).toMatchObject({
+      netWorthSeries: [{ dateIso: '2027-01-01', value: 123 }],
+      pending: [{ kind: 'dividend', myVote: null }],
+      news: [{ kind: 'dividend' }],
+      warnings: [],
+    });
+    expect(view.news).toHaveLength(1);
+    transfer(w, player, WORLD, balance(w, player) + 1, 'living');
+    expect(overviewView(w, player).warnings).toEqual(['negativeCash']);
+    w.player!.negativeMonths = 2;
+    expect(overviewView(w, player).warnings).toEqual(['negativeCash', 'forcedSaleNext']);
+    w.player!.gameOver = true;
+    expect(headerView(w, player).gameOver).toBe(true);
+  });
+
+  it('change nothing', () => {
+    const { w, player, priv } = played();
+    openRound(w, priv.id, 1_000_000_00);
+    const before = JSON.stringify(w);
+    for (const view of [portfolioView, dealsView, characterView, overviewView]) {
+      for (const obs of [player, WORLD]) view(w, obs);
+    }
+    expect(JSON.stringify(w)).toBe(before);
   });
 });

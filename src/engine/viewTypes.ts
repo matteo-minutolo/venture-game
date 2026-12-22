@@ -70,7 +70,7 @@ export interface CompanyView {
   news: NewsView[];
 }
 
-/** Demand from others is not shown. */
+/** Demand from others is not shown; `myPreemption` may be asked for even below `minTicket`. */
 export interface RoundView {
   id: Id;
   companyId: Id;
@@ -116,6 +116,59 @@ export interface ListingView {
   shares: number;
   pricePerShare: Cents;
   openedIso: string;
+}
+
+/** One of the player's holdings; cost, shares and stake are exact. */
+export interface PortfolioRow {
+  companyId: Id;
+  name: string;
+  sectorId: string;
+  stage: Stage;
+  listed: boolean;
+  stake: number;
+  shares: number;
+  cost: Cents;
+  value: Estimate;
+  /** Gain on the cost, as a fraction: 0.25 is 25% more. */
+  gainPct: Estimate;
+}
+
+export interface DealsView {
+  /** Soonest to close first. */
+  openRounds: RoundView[];
+  mySubscriptions: RoundView[];
+  myOffers: OfferView[];
+  myListings: ListingView[];
+}
+
+export interface CharacterView {
+  name: string;
+  age: number;
+  sex: 'm' | 'f';
+  cash: Cents;
+  netWorth: Estimate;
+  lifestyle: 0 | 1 | 2;
+  salaryM: Cents;
+  livingM: Cents;
+  lossCarry: Cents;
+  taxPaidTotal: Cents;
+  negativeMonths: number;
+}
+
+/**
+ * For the interface to translate: cash is below zero; the next month end below
+ * zero forces a sale.
+ */
+export type PlayerWarning = 'negativeCash' | 'forcedSaleNext';
+
+export interface OverviewView {
+  /** Monthly: the middle of what the player could tell at the time. */
+  netWorthSeries: { dateIso: string; value: Cents }[];
+  /** Open votes in the player's companies on which they have not voted. */
+  pending: MotionView[];
+  /** The latest about the player. */
+  news: NewsView[];
+  warnings: PlayerWarning[];
 }
 
 export interface RankRow {

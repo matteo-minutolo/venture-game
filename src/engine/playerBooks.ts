@@ -1,0 +1,95 @@
+/**
+ * The player's books: what their shares cost, gains, losses and taxes. The
+ * modules that sell shares to the player or pay them call in here, so that
+ * player.ts can build on those modules without a cycle.
+ */
+import { balance, transfer } from './ledger';
+import { WORLD } from './types';
+import type { Cents, Id, PlayerState, World } from './types';
+import { companyOf, mulDiv } from './util';
+
+/** The state and id of the player, or null in a world without one. */
+export function playerOf(w: World): { id: Id; state: PlayerState } | null {
+  return w.playerId === null || w.player === null ? null : { id: w.playerId, state: w.player };
+}
+
+/** Takes the tax on an amount just earned, rounded to the nearest cent. */
+function payTax(w: World, taxable: Cents): void {
+  const player = playerOf(w)!;
+  const millionths = Math.round(w.pack.params.taxRate * 1_000_000);
+  const { quotient, remainder } = mulDiv(taxable, millionths, 1_000_000);
+  const tax = quotient + (remainder >= 500_000 ? 1 : 0);
+  transfer(w, player.id, WORLD, tax, 'tax');
+  player.state.taxPaidTotal += tax;
+}
+
+/** Adds what the player paid for shares to their cost; does nothing for any other holder. */
+export function onPlayerPurchase(w: World, holderId: Id, companyId: Id, paid: Cents): void {
+  const player = playerOf(w);
+  if (player?.id !== holderId || paid === 0) return;
+  const { costBasis } = player.state;
+  costBasis[companyId] = (costBasis[companyId] ?? 0) + paid;
+}
+
+/**
+ * Settles shares of the player that are about to leave them, already paid for:
+ * their part of the cost goes, a loss is carried forward, and a gain is taxed
+ * once past losses are used up. The part of the cost is rounded down.
+ */
+export function realise(w: World, companyId: Id, sharesSold: number, proceeds: Cents): void {
+  const player = playerOf(w);
+  if (player === null) return;
+  const { state } = player;
+  const held = companyOf(w, companyId).shares[player.id] ?? 0;
+  if (sharesSold > held) throw new Error(`the player has ${held} shares, not ${sharesSold}`);
+  if (sharesSold === 0) return;
+
+  const basis = state.costBasis[companyId] ?? 0;
+  const cost = mulDiv(basis, sharesSold, held).quotient;
+  if (sharesSold === held) delete state.costBasis[companyId];
+  else state.costBasis[companyId] = basis - cost;
+
+  const gain = proceeds - cost;
+  if (gain <= 0) {
+    state.lossCarry -= gain;
+    return;
+  }
+  const offset = Math.min(gain, state.lossCarry);
+  state.lossCarry -= offset;
+  payTax(w, gain - offset);
+}
+
+/**
+ * To be called when the player has been paid for shares, before the shares leave
+ * them, or has received a dividend (`sharesSold` is then 0): takes the tax.
+ */
+export function onPlayerProceeds(
+  w: World,
+  companyId: Id,
+  kind: 'sale' | 'acquisition' | 'liquidation' | 'dividend',
+  amount: Cents,
+  sharesSold: number,
+): void {
+  if (playerOf(w) === null) return;
+  if (kind === 'dividend') payTax(w, amount);
+  else realise(w, companyId, sharesSold, amount);
+}
+
+/** The player's money waiting in escrow, which is still theirs. */
+export function playerEscrow(w: World): Cents {
+  const player = playerOf(w);
+  if (player === null) return 0;
+  const offers = Object.values(player.state.offers).reduce(
+    (sum, o) => sum + o.shares * o.pricePerShare, 0,
+  );
+  return w.roundIds
+    .map((id) => w.rounds[id]!)
+    .filter((r) => r.status === 'open')
+    .reduce((sum, r) => sum + (r.commitments[player.id] ?? 0), offers);
+}
+
+/** How far below zero the player's cash is. */
+export function playerShortfall(w: World): Cents {
+  const player = playerOf(w);
+  return player === null ? 0 : Math.max(0, -balance(w, player.id));
+}

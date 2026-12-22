@@ -5,9 +5,10 @@ import { stepMotionsDay } from '../../src/engine/governance';
 import { initialMarkets } from '../../src/engine/macro';
 import { seedRng } from '../../src/engine/rng';
 import { stepRoundsDay } from '../../src/engine/rounds';
+import { addPlayer } from '../../src/engine/player';
 import { insertAscending } from '../../src/engine/util';
 import type {
-  Company, Fund, Id, InvestorProfile, Motion, Person, Round, World,
+  Company, Fund, Id, InvestorProfile, Motion, Person, PlayerSetup, Round, World,
 } from '../../src/engine/types';
 
 /** An empty but valid world. */
@@ -31,6 +32,7 @@ export function mkWorld(seed: number): World {
     tombstones: {},
     holdings: {},
     playerId: null,
+    player: null,
     motions: {},
     motionIds: [],
     funds: {},
@@ -44,6 +46,20 @@ export function mkWorld(seed: number): World {
     macro: { sentiment: 0, growth: 0, rate: 0.03 },
     markets: initialMarkets(pack),
   };
+}
+
+export const PLAYER: PlayerSetup = {
+  firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35, start: 'medium',
+};
+
+/** A world (an empty one, unless given) with the player in it. */
+export function withPlayer(
+  start: PlayerSetup['start'],
+  opts: Partial<Omit<PlayerSetup, 'start'>> & { world?: World } = {},
+): World {
+  const { world = mkWorld(1), ...setup } = opts;
+  addPlayer(world, { ...PLAYER, ...setup, start });
+  return world;
 }
 
 /** Inserts a minimal valid company, with no shares issued, and returns it. */

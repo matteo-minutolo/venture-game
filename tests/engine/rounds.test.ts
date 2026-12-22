@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { assertCapTableConsistent, issueShares, stake } from '../../src/engine/captable';
 import { castVote, openMotion, stepMotionsDay } from '../../src/engine/governance';
 import {
-  aiEstimateValue, chooseTicket, distributeExit, stepFundsYear,
+  aiEstimateValue, chooseTicket, distributeExit, investorChoosiness, stepFundsYear,
 } from '../../src/engine/investors';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { settleDeath } from '../../src/engine/people';
@@ -302,6 +302,39 @@ describe('closing', () => {
   });
 });
 
+describe('news of rounds', () => {
+  const entries = (w: World) => w.news.map(({ kind, companyId, data }) => ({ kind, companyId, data }));
+
+  it('tell how every round ended, with what it raised or asked for', () => {
+    const { w, co, company, angel } = setup();
+    const lost = openRound(w, co, 1_000_000_00);
+    closeNow(w, lost);
+    const won = openRound(w, co, 1_000_000_00);
+    commit(w, won.id, angel, 600_000_00);
+    closeNow(w, won);
+    const about = { name: company.name, label: 'pre-seed' };
+    expect(won.raised).toBeGreaterThan(0);
+    expect(entries(w)).toEqual([
+      { kind: 'roundFailed', companyId: co, data: { ...about, roundId: lost.id, targetAmount: 1_000_000_00 } },
+      { kind: 'roundClosed', companyId: co, data: { ...about, roundId: won.id, raised: won.raised } },
+    ]);
+    expect(w.playerNewsCount).toBe(0);
+  });
+
+  it('announce only the rounds of the player\'s companies, and nothing for those called off', () => {
+    const { w, co, founder } = setup();
+    openRound(w, co, 1_000_000_00);
+    voidRoundsOf(w, co);
+    expect(w.news).toEqual([]);
+    w.playerId = founder;
+    const r = openRound(w, co, 1_000_000_00);
+    expect(w.news).toMatchObject([{
+      kind: 'roundOpened', companyId: co, concernsPlayer: true,
+      data: { roundId: r.id, label: 'pre-seed', targetAmount: 1_000_000_00 },
+    }]);
+  });
+});
+
 describe('voiding and forgetting', () => {
   it('refunds every cent, even once the company is gone', () => {
     const { w, co, vc, angel } = setup();
@@ -469,7 +502,7 @@ describe('AI investors', () => {
   }
 
   it('commit once each, within their tickets, on different days', () => {
-    const { w, r } = bargain();
+    const { w, r } = bargain(2_000_000_00); // more than they put in, or the last would find it full
     const angels = Array.from({ length: 30 }, () => person(w, 1_000_000_00));
     for (const id of angels) mkInvestor(w, id);
     const rng = JSON.stringify(w.rng);
@@ -513,17 +546,85 @@ describe('AI investors', () => {
   });
 
   it('want a margin over the price', () => {
-    const { w, co, company, r } = bargain();
+    const { w, co, company, r } = bargain(10_000_000_00);
+    const { investing } = w.pack.params.model;
+    investing.perStar = 0;
+    investing.choosiness = [1, 1];
     const investors = Array.from({ length: 40 }, () => person(w, 1_000_000_00));
     for (const id of investors) mkInvestor(w, id);
-    r.pricePerShare = 4_00;
+    r.pricePerShare = 3_00;
+    const hurdle = 3_00 * (1 + investing.margin);
     const keen = investors.filter(
-      (id) => aiEstimateValue(w, id, co) / company.sharesOutstanding > 4_00 * 1.05,
+      (id) => aiEstimateValue(w, id, co) / company.sharesOutstanding > hurdle,
     );
     play(w, r.closesDay - w.day);
     expect(keen.length).toBeGreaterThan(5);
     expect(keen.length).toBeLessThan(35);
     expect(Object.keys(r.commitments).map(Number)).toEqual(keen);
+  });
+
+  /** How many of 200 investors would join the round, each asked for the first time. */
+  function keenOn({ w, r }: ReturnType<typeof bargain>, choosiness?: number): number {
+    const investors = Array.from({ length: 200 }, () => mkInvestor(w, person(w, 1_000_000_00)));
+    return investors.filter((p) => chooseTicket(w, p, r, choosiness) !== null).length;
+  }
+
+  it('like a good company with a good CEO, and a rising market, at the same price', () => {
+    const keen = (quality: number, skill: number, sentiment = 0) => {
+      const s = bargain();
+      s.company.quality = quality;
+      s.company.ceoId = mkPerson(s.w, { skill }).id;
+      s.r.pricePerShare = 4_00;
+      s.w.macro.sentiment = sentiment;
+      // The price follows the market too: only the appraisal should tell them apart.
+      s.r.pricePerShare *= trueValuation(s.w, s.company) / 4_000_000_00;
+      return keenOn(s);
+    };
+    expect(keen(0.9, 0.5)).toBeGreaterThan(keen(0.5, 0.5));
+    expect(keen(0.5, 0.9)).toBeGreaterThan(keen(0.5, 0.5));
+    expect(keen(0.5, 0.5)).toBeGreaterThan(keen(0.1, 0.1));
+    expect(keen(0.1, 0.1)).toBeLessThan(5);
+    expect(keen(0.7, 0.7, 1)).toBeGreaterThan(keen(0.7, 0.7, -1));
+  });
+
+  it('are the choosier, the more rounds are open for each of them', () => {
+    const { w, r, ...rest } = bargain();
+    const { investing } = w.pack.params.model;
+    investing.roundsPerInvestor = 2;
+    investing.choosiness = [0.5, 3];
+    for (let i = 0; i < 2; i++) mkInvestor(w, person(w, 0));
+    expect(investorChoosiness(w)).toBe(0.5); // 1 round, 4 usual
+    const openMore = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const c = mkCompany(w);
+        issueShares(w, c.id, person(w, 0), 1_000);
+        openRound(w, c.id, 1_000_000_00);
+      }
+    };
+    openMore(4);
+    expect(investorChoosiness(w)).toBe(1.25);
+    r.status = 'void';
+    expect(investorChoosiness(w)).toBe(1);
+    openMore(20);
+    expect(investorChoosiness(w)).toBe(3);
+
+    r.pricePerShare = 3_00;
+    const s = { w, r, ...rest };
+    expect(keenOn(s, 0.5)).toBeGreaterThan(keenOn(s, 3));
+  });
+
+  it('leave a round that is full to those who already hold shares', () => {
+    const { w, co, r, company, angel, holders } = bargain();
+    mkInvestor(w, holders[0]!);
+    give(w, holders[0]!, 5_000_000_00);
+    const latecomer = person(w, 1_000_000_00);
+    mkInvestor(w, latecomer);
+    expect(commit(w, r.id, angel, r.targetAmount)).toBe('ok');
+    play(w, r.closesDay - w.day);
+    expect(r.commitments[latecomer]).toBeUndefined();
+    expect(r.commitments[holders[0]!]).toBeGreaterThan(0);
+    expect(company.shares[holders[0]!]).toBeGreaterThan(1_000_000);
+    expect(stake(w, co, latecomer)).toBe(0);
   });
 
   it('existing holders follow with their pro-rata, even outside their profile', () => {

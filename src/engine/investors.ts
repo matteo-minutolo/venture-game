@@ -1,13 +1,13 @@
 /** Investors run by the game: how they value companies, what they commit, where their money comes from. */
-import { estimate } from './knowledge';
+import { estimate, stars } from './knowledge';
 import { balance, transfer } from './ledger';
 import { hash01, hashWithLast } from './rng';
 import { WORLD } from './types';
-import type { Cents, Id, InvestorProfile, Round, World } from './types';
+import type { Cents, Company, Id, InvestorProfile, Round, World } from './types';
 import { companyOf, mulDiv } from './util';
 
-/** How far above the price an investor's own estimate must be, as a fraction. */
-const VALUE_MARGIN = 0.05;
+/** Middle of the scale of stars. */
+const AVERAGE_STARS = 3;
 /** Keeps the hash behind the ticket size apart from the one behind the day. */
 const TICKET_SALT = 1;
 
@@ -15,6 +15,20 @@ const TICKET_SALT = 1;
 export function aiEstimateValue(w: World, holderId: Id, companyId: Id): Cents {
   const { low, high } = estimate(w, holderId, companyOf(w, companyId), 'valuation');
   return Math.round(Math.sqrt(low * high));
+}
+
+/**
+ * What a share of the company is worth to someone asked for new money: their
+ * estimate, more if the business and its CEO look good or the market mood is high.
+ */
+function appraiseShare(w: World, holderId: Id, company: Company): number {
+  const { perStar, sentimentOnAppraisal } = w.pack.params.model.investing;
+  const seen = [stars(w, holderId, company, 'quality'), stars(w, holderId, company, 'ceo')];
+  const average = seen.reduce((sum, { low, high }) => sum + (low + high) / 2, 0) / seen.length;
+  const conviction = Math.max(0, 1 + perStar * (average - AVERAGE_STARS));
+  const mood = 1 + sentimentOnAppraisal * w.macro.sentiment;
+  const estimated = aiEstimateValue(w, holderId, company.id) / company.sharesOutstanding;
+  return estimated * conviction * mood;
 }
 
 /**
@@ -31,19 +45,37 @@ export function considersToday(w: World, holderId: Id): (round: Round) => boolea
 }
 
 /**
+ * How choosy investors are today: 1 when the open rounds are as many as they can
+ * usually look after, more when companies compete for their money, less when
+ * investors compete for companies.
+ */
+export function investorChoosiness(w: World): number {
+  const { roundsPerInvestor, choosiness: [min, max] } = w.pack.params.model.investing;
+  const open = w.roundIds.filter((id) => w.rounds[id]!.status === 'open').length;
+  const usual = roundsPerInvestor * Object.keys(w.investorProfiles).length;
+  return Math.min(max, Math.max(min, open / usual));
+}
+
+/**
  * How much the investor commits to the round, or null for nothing. Shareholders
  * follow with their pro-rata whatever their profile says; where that is too
  * small a ticket, they decide like everyone else.
  */
-export function chooseTicket(w: World, profile: InvestorProfile, round: Round): Cents | null {
+export function chooseTicket(
+  w: World,
+  profile: InvestorProfile,
+  round: Round,
+  choosiness = 1,
+): Cents | null {
   const { holderId, stages, sectors } = profile;
   const company = companyOf(w, round.companyId);
   const least = Math.max(profile.ticketMin, round.minTicket);
   const most = Math.min(profile.ticketMax, round.targetAmount, balance(w, holderId));
   if (most < least) return null;
 
-  const fairPrice = aiEstimateValue(w, holderId, company.id) / company.sharesOutstanding;
-  if (fairPrice <= round.pricePerShare * (1 + VALUE_MARGIN)) return null;
+  const { margin } = w.pack.params.model.investing;
+  const hurdle = round.pricePerShare * (1 + margin * choosiness);
+  if (appraiseShare(w, holderId, company) <= hurdle) return null;
 
   const held = company.shares[holderId] ?? 0;
   const proRata = mulDiv(round.targetAmount, held, company.sharesOutstanding).quotient;

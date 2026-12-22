@@ -2,6 +2,7 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { dayFromIso } from '../../src/engine/calendar';
 import { loadDataPack } from '../../src/engine/datapack';
 import { stepMotionsDay } from '../../src/engine/governance';
+import { initialMarkets } from '../../src/engine/macro';
 import { seedRng } from '../../src/engine/rng';
 import { stepRoundsDay } from '../../src/engine/rounds';
 import { insertAscending } from '../../src/engine/util';
@@ -12,10 +13,11 @@ import type {
 /** An empty but valid world. */
 export function mkWorld(seed: number): World {
   const start = dayFromIso('2027-01-01');
+  const pack = loadDataPack(rawFittizioIt);
   return {
     version: 1,
     seed,
-    pack: loadDataPack(rawFittizioIt),
+    pack,
     day: start,
     startDay: start,
     rng: seedRng(seed),
@@ -40,6 +42,7 @@ export function mkWorld(seed: number): World {
     heldSince: {},
     tradedToday: {},
     macro: { sentiment: 0, growth: 0, rate: 0.03 },
+    markets: initialMarkets(pack),
   };
 }
 

@@ -138,7 +138,7 @@ describe('executeAcquisition by a pe fund', () => {
     expect(c.seekingSaleUntil).toBeNull();
     expect([round.status, motion.status]).toEqual(['void', 'void']);
     expect([balance(w, backer), balance(w, ESCROW)]).toEqual([50_000_00, 0]);
-    expect(w.news).toMatchObject([{
+    expect(w.news).toMatchObject([{ kind: 'roundOpened' }, {
       kind: 'acquired', companyId: c.id, data: { name: c.name, acquirerId: pe }, concernsPlayer: true,
     }]);
     expect(totalCash(w)).toBe(0);

@@ -217,6 +217,14 @@ export interface Macro {
   rate: number;
 }
 
+/** The market of a sector, updated monthly by macro.ts. */
+export interface SectorMarket {
+  /** Yearly revenue of the whole market. */
+  size: Cents;
+  /** Yearly, as a fraction. */
+  growth: number;
+}
+
 export interface World {
   version: number;
   seed: number;
@@ -255,4 +263,6 @@ export interface World {
   /** "holderId:companyId" -> listed shares bought and sold today (kept by listed.ts). */
   tradedToday: Record<string, number>;
   macro: Macro;
+  /** By sector id; each starts from the figures of the data pack. */
+  markets: Record<string, SectorMarket>;
 }

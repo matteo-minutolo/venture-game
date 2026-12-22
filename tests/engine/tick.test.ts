@@ -520,8 +520,19 @@ describe('checkInvariants', () => {
     ['an empty index entry', (w) => (w.holdings[99_999_999] = []), /empty entry/],
     ['a holding without a start', (w) => {
       delete w.heldSince[Object.keys(w.heldSince)[0]!];
-    }, /heldSince has \d+ entries/],
+    }, /holder \d+ has no start in heldSince/],
     ['a start without a holding', (w) => (w.heldSince['1:2'] = 0), /heldSince has \d+ entries/],
+    ['a start under the wrong name', (w) => {
+      delete w.heldSince[Object.keys(w.heldSince)[0]!];
+      w.heldSince['1:2'] = 0;
+    }, /holder \d+ has no start in heldSince/],
+    ['a ticket with a fraction of a cent', (w) => {
+      Object.values(w.investorProfiles)[0]!.ticketMin += 0.5;
+    }, /investor \d+: ticketMin is \d+\.5$/],
+    ['a negative ticket', (w) => (Object.values(w.investorProfiles)[0]!.ticketMax = -1),
+      /investor \d+: ticketMax is -1$/],
+    ['a market that is not a number', (w) => (Object.values(w.markets)[0]!.size = NaN),
+      /market of \w+: size is NaN/],
     ['a dead holder', (w) => {
       const c = firstCompany(w);
       const holder = Object.keys(c.shares).map(Number).find((id) => w.persons[id])!;
@@ -574,6 +585,11 @@ describe('checkInvariants', () => {
       const m = Object.values(w.motions).find((x) => x.status === 'open')!;
       w.companies[m.companyId]!.pendingMotionIds = [];
     }, /motion \d+ is not pending/],
+    ['pending motions out of order', (w) => {
+      const c = firstCompany(w);
+      for (const kind of ['seekSale', 'replaceCeo'] as const) openMotion(w, c.id, kind, null);
+      c.pendingMotionIds.reverse();
+    }, /company \d+: pending motions not ascending/],
     ['a motion pending for too long', (w) => {
       const m = Object.values(w.motions).find((x) => x.reported && w.companies[x.companyId])!;
       w.companies[m.companyId]!.pendingMotionIds.push(m.id);

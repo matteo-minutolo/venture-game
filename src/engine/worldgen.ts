@@ -9,6 +9,7 @@ import type { DataPack, WorldgenInvestors } from './datapack';
 import { monthlyCosts, wantedStaff } from './financials';
 import { balance, newId, transfer } from './ledger';
 import { foundCompany, MAX_FOUNDERS } from './lifecycle';
+import { initialMarkets } from './macro';
 import { createPerson, randomBirthDay } from './people';
 import { chance, pick, rand, randInt, randNormal, seedRng } from './rng';
 import { advanceDays } from './tick';
@@ -62,6 +63,7 @@ function emptyWorld(pack: DataPack, seed: number, day: Day, startDay: Day): Worl
     heldSince: {},
     tradedToday: {},
     macro: { sentiment: 0, growth: 0, rate: pack.params.model.macro.rateMean },
+    markets: initialMarkets(pack),
   };
 }
 

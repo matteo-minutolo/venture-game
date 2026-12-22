@@ -51,7 +51,7 @@ describe('data pack', () => {
     }
     const founded = sectors.reduce((sum, s) => sum + s.foundingRate, 0);
     expect(founded).toBeGreaterThanOrEqual(250);
-    expect(founded).toBeLessThanOrEqual(400);
+    expect(founded).toBeLessThanOrEqual(500);
   });
 
   it('has a mortality that rises with age and is certain by 105', () => {

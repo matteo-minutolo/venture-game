@@ -16,7 +16,7 @@
     0.2,
     0.5
   ],
-  "ipoMinRevenueY": 5000000000,
+  "ipoMinRevenueY": 3000000000,
   "ipoFloat": [
     0.15,
     0.25
@@ -54,9 +54,9 @@
   "model": {
     "baseGrowth": {
       "idea": 0,
-      "seed": 0.03,
-      "early": 0.02,
-      "growth": 0.01,
+      "seed": 0.01,
+      "early": -0.005,
+      "growth": -0.015,
       "mature": 0.0005,
       "decline": -0.015
     },
@@ -66,8 +66,8 @@
       "idea": 0,
       "seed": 1,
       "early": 1,
-      "growth": 0.6,
-      "mature": 0.1,
+      "growth": 0.8,
+      "mature": 0.15,
       "decline": 0.3
     },
     "noiseSd": {
@@ -133,9 +133,9 @@
     "hireRate": 0.25,
     "fireRate": 0.1,
     "valuationFloor": {
-      "idea": 30000000,
-      "seed": 80000000,
-      "early": 150000000,
+      "idea": 100000000,
+      "seed": 100000000,
+      "early": 120000000,
       "growth": 200000000
     },
     "growthFactor": {
@@ -157,6 +157,17 @@
       "ratePerSentiment": 0.02,
       "rateReversion": 0.05,
       "rateSd": 0.0015
+    },
+    "market": {
+      "longRunGrowth": 0.015,
+      "reversion": 0.006
+    },
+    "investing": {
+      "margin": 0.32,
+      "roundsPerInvestor": 1.2,
+      "choosiness": [0.4, 2],
+      "perStar": 0.3,
+      "sentimentOnAppraisal": 0.1
     },
     "mortality": [
       { "fromAge": 0, "probability": 0.001 },
@@ -185,9 +196,9 @@
     "dividendPayout": 0.4,
     "mna": {
       "offerProbabilityM": {
-        "seed": 0.002,
-        "early": 0.004,
-        "growth": 0.005,
+        "seed": 0.004,
+        "early": 0.008,
+        "growth": 0.008,
         "mature": 0.003,
         "decline": 0.004
       },
@@ -198,7 +209,7 @@
     },
     "worldgen": {
       "stageMix": {
-        "idea": 0.08, "seed": 0.28, "early": 0.3, "growth": 0.21, "mature": 0.1, "decline": 0.03
+        "idea": 0.14, "seed": 0.4, "early": 0.2, "growth": 0.12, "mature": 0.12, "decline": 0.02
       },
       "ageMonths": {
         "idea": [0, 8],

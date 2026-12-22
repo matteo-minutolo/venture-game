@@ -6,8 +6,9 @@
 import { issueShares } from './captable';
 import { monthlyBurn, runwayMonths } from './financials';
 import { isDecidingExit, openMotion, pendingMotions } from './governance';
-import { chooseTicket, considersToday } from './investors';
+import { chooseTicket, considersToday, investorChoosiness } from './investors';
 import { balance, newId, transfer } from './ledger';
+import { addNews, concernsPlayer } from './news';
 import { ESCROW } from './types';
 import type { Cents, Company, Id, Motion, Round, World } from './types';
 import { companyOf, mulDiv } from './util';
@@ -118,7 +119,22 @@ export function openRound(w: World, companyId: Id, targetAmount: Cents): Round {
   w.rounds[round.id] = round;
   w.roundIds.push(round.id);
   company.lastRoundId = round.id;
+  // Too many open for a log everyone reads: only the player's companies are news.
+  if (concernsPlayer(w, companyId, null)) reportRound(w, company, round, 'roundOpened');
   return round;
+}
+
+/** Writes in the log what happened to a round; the amount is what it asks for until it closes. */
+function reportRound(
+  w: World,
+  company: Company,
+  round: Round,
+  kind: 'roundOpened' | 'roundClosed' | 'roundFailed',
+): void {
+  const { id: roundId, label, targetAmount, raised } = round;
+  const amount: Record<string, Cents> = kind === 'roundClosed' ? { raised } : { targetAmount };
+  const data = { name: company.name, roundId, label, ...amount };
+  addNews(w, { kind, companyId: company.id, personId: null, data });
 }
 
 /** Whether the amount is within the part of the target matching the holder's current stake. */
@@ -216,6 +232,7 @@ function closeRound(w: World, round: Round): void {
   if (!results.some((r) => r.won > 0)) {
     refundAll(w, round, 'failed');
     company.lastFailedRoundDay = w.day;
+    reportRound(w, company, round, 'roundFailed');
     return;
   }
   for (const { holderId, amount, won } of results) {
@@ -227,6 +244,7 @@ function closeRound(w: World, round: Round): void {
   }
   round.status = 'closed';
   company.roundsClosed += 1;
+  reportRound(w, company, round, 'roundClosed');
 }
 
 /** Forgets the rounds that ended long ago. */
@@ -246,19 +264,30 @@ function forgetOldRounds(w: World): void {
   });
 }
 
+/** Whether the commitments cover the target: newcomers have nothing left to ask for. */
+function isFull(round: Round): boolean {
+  return committedTotal(round) >= round.targetAmount;
+}
+
+function isHolder(w: World, round: Round, holderId: Id): boolean {
+  return (companyOf(w, round.companyId).shares[holderId] ?? 0) > 0;
+}
+
 /** AI commitments of the day, then the rounds due today; forgets those over for long. */
 export function stepRoundsDay(w: World): void {
   const investors = Object.values(w.investorProfiles)
     .sort((a, b) => a.holderId - b.holderId)
     .map((profile) => ({ profile, looksAt: considersToday(w, profile.holderId) }));
   forgetOldRounds(w);
+  const choosiness = investorChoosiness(w);
   for (const round of roundsById(w)) {
     if (round.status !== 'open') continue;
     for (const { profile, looksAt } of investors) {
       if (!looksAt(round)) continue;
       // Whoever has already committed has already decided.
       if (round.commitments[profile.holderId] !== undefined) continue;
-      const ticket = chooseTicket(w, profile, round);
+      if (isFull(round) && !isHolder(w, round, profile.holderId)) continue;
+      const ticket = chooseTicket(w, profile, round, choosiness);
       if (ticket !== null) commit(w, round.id, profile.holderId, ticket);
     }
     if (w.day >= round.closesDay) closeRound(w, round);

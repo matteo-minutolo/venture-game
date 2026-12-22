@@ -27,7 +27,7 @@ function revenueGrowth(w: World, c: Company, sector: Sector): number {
   const traits = p.qualityGrowth * (c.quality - AVERAGE) + p.ceoGrowth * (skill - AVERAGE);
   let expected =
     p.baseGrowth[c.stage] +
-    sector.growth / 12 +
+    w.markets[sector.id]!.growth / 12 +
     p.traitWeight[c.stage] * traits +
     w.macro.growth * sector.cyclicality;
   // A large share makes growing harder, not shrinking.
@@ -40,7 +40,7 @@ function nextRevenue(w: World, c: Company, sector: Sector): Cents {
   if (c.stage === 'idea') return 0;
   const from = c.revenueM > 0 ? c.revenueM : w.pack.params.model.firstRevenueM;
   const revenue = Math.round(from * (1 + revenueGrowth(w, c, sector)));
-  return Math.min(revenue, Math.floor(sector.marketSize / 12));
+  return Math.min(revenue, Math.floor(w.markets[sector.id]!.size / 12));
 }
 
 /** The staff that this month's revenue calls for. */
@@ -124,8 +124,8 @@ export function stepCompanyMonth(w: World, c: Company): void {
   if (c.history.length > HISTORY_MONTHS) c.history.splice(0, c.history.length - HISTORY_MONTHS);
 
   // Share, stage and valuation all read the history just updated.
-  c.marketShare =
-    sector.marketSize > 0 ? Math.min(1, annualRevenue(c) / sector.marketSize) : 0;
+  const { size } = w.markets[sector.id]!;
+  c.marketShare = size > 0 ? Math.min(1, annualRevenue(c) / size) : 0;
   updateStage(w, c);
   point.valuation = trueValuation(w, c);
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ymd, dayFromIso } from '../../src/engine/calendar';
 import { runwayMonths, stepCompanyMonth } from '../../src/engine/financials';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
-import { stepMacro } from '../../src/engine/macro';
+import { stepMacro, stepMarkets } from '../../src/engine/macro';
 import { WORLD } from '../../src/engine/types';
 import type { Cents, Company, MonthPoint, Stage, World } from '../../src/engine/types';
 import { annualProfit, annualRevenue, trueValuation } from '../../src/engine/valuation';
@@ -42,6 +42,38 @@ function points(revenues: Cents[], profit: (revenue: Cents) => Cents = () => 0):
 }
 const flat = (n: number, revenue: Cents, profit: Cents = 0) =>
   points(Array<Cents>(n).fill(revenue), () => profit);
+
+describe('stepMarkets', () => {
+  it('grows every market by its own rate, which nears that of the whole economy', () => {
+    const w = mkWorld(1);
+    const { market } = w.pack.params.model;
+    const { id, marketSize, growth } = w.pack.sectors[0]!;
+    expect(w.markets[id]).toEqual({ size: marketSize, growth });
+    stepMarkets(w);
+    expect(w.markets[id]!.size).toBe(Math.round(marketSize * (1 + growth / 12)));
+    expect(w.markets[id]!.growth).toBeCloseTo(
+      growth + market.reversion * (market.longRunGrowth - growth), 12,
+    );
+    for (let month = 1; month < 12 * 200; month++) stepMarkets(w);
+    for (const s of w.pack.sectors) {
+      expect(w.markets[s.id]!.growth).toBeCloseTo(market.longRunGrowth, 4);
+      expect(Number.isSafeInteger(w.markets[s.id]!.size)).toBe(true);
+      expect(w.markets[s.id]!.size).toBeGreaterThan(s.marketSize);
+    }
+    expect(w.pack.sectors[0]!.marketSize).toBe(marketSize);
+  });
+
+  it('makes room for companies that had reached the size of their market', () => {
+    const w = mkWorld(2);
+    w.pack.params.model.baseGrowth.mature = 0.3;
+    w.pack.params.model.shareDamping = 0;
+    const { id, marketSize } = w.pack.sectors[0]!;
+    const c = mkCompany(w, { sectorId: id, stage: 'mature', revenueM: marketSize / 20 });
+    run(w, 24, () => stepMarkets(w));
+    expect(annualRevenue(c)).toBeGreaterThan(marketSize);
+    expect(c.marketShare).toBeLessThanOrEqual(1);
+  });
+});
 
 describe('stepMacro', () => {
   it('stays in range and keeps cycling over 600 months', () => {
@@ -115,6 +147,7 @@ describe('stepCompanyMonth', () => {
   it('grows slower as the market share rises', () => {
     const grown = (marketShare: number) => {
       const w = mkWorld(4);
+      w.pack.params.model.baseGrowth.growth = 0.02;
       const c = mkCompany(w, { stage: 'growth', revenueM: 1_000_000_00, marketShare });
       run(w, 1);
       return c.revenueM;
@@ -176,7 +209,7 @@ describe('stepCompanyMonth', () => {
   it('declines after the second bad year in a row, despite the noise', () => {
     const w = mkWorld(8);
     w.pack.params.model.baseGrowth.mature = -0.025;
-    for (const s of w.pack.sectors) s.growth = 0; // or fast-growing sectors soften the fall
+    for (const market of Object.values(w.markets)) market.growth = 0; // or fast-growing sectors soften the fall
     const cs = cohort(w, () => ({ stage: 'mature', revenueM: 1_000_000_00 }));
     // The first check with two years of history to compare is the first bad year.
     run(w, 35);
@@ -197,7 +230,7 @@ describe('stepCompanyMonth', () => {
     const w = mkWorld(8);
     w.pack.params.model.noiseSd.mature = 0;
     w.pack.params.model.baseGrowth.mature = 0;
-    for (const s of w.pack.sectors) s.growth = 0;
+    for (const market of Object.values(w.markets)) market.growth = 0;
     const c = mkCompany(w, { stage: 'mature', revenueM: 1_000_000_00 });
     run(w, 60);
     expect(c.stage).toBe('mature');
@@ -208,7 +241,7 @@ describe('stepCompanyMonth', () => {
     const w = mkWorld(8);
     w.pack.params.model.noiseSd.mature = w.pack.params.model.noiseSd.decline = 0;
     w.pack.params.model.baseGrowth.mature = w.pack.params.model.baseGrowth.decline = 0;
-    for (const s of w.pack.sectors) s.growth = 0;
+    for (const market of Object.values(w.markets)) market.growth = 0;
     return w;
   };
   const BEFORE = 1_000_000_00;

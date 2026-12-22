@@ -33,9 +33,13 @@ function checkFinite(report: Report, what: string, values: Record<string, number
   }
 }
 
+function isAscending(ids: Id[]): boolean {
+  return ids.every((id, i) => i === 0 || id > ids[i - 1]!);
+}
+
 /** Checks a list of keys kept beside a record: the same ids, ascending. */
 function checkIds(report: Report, what: string, ids: Id[], record: Record<Id, unknown>): void {
-  if (ids.some((id, i) => i > 0 && id <= ids[i - 1]!)) report(`${what} is not ascending`);
+  if (!isAscending(ids)) report(`${what} is not ascending`);
   for (const id of ids) if (record[id] === undefined) report(`${what} lists missing ${id}`);
   if (ids.length !== Object.keys(record).length) report(`${what} does not list everything`);
 }
@@ -109,6 +113,9 @@ function checkCapTables(w: World, report: Report): void {
       const list = unread.get(Number(key));
       if (list?.ids[list.next] === c.id) list.next += 1;
       else report(`holdings of ${key}: company ${c.id} is missing or out of place`);
+      if (w.heldSince[`${key}:${c.id}`] === undefined) {
+        report(`company ${c.id}: holder ${key} has no start in heldSince`);
+      }
     }
     if (sum !== c.sharesOutstanding) {
       report(`company ${c.id}: shares sum to ${sum}, outstanding is ${c.sharesOutstanding}`);
@@ -118,7 +125,7 @@ function checkCapTables(w: World, report: Report): void {
     if (next < ids.length) report(`holdings of ${holderId}: no shares of company ${ids[next]}`);
   }
 
-  // Only counted: looking up hundreds of thousands of text keys would take most of the check.
+  // Every holding has a start: if there are as many, there are no others.
   const starts = Object.keys(w.heldSince).length;
   if (starts !== holdings) report(`heldSince has ${starts} entries, there are ${holdings} holdings`);
 }
@@ -137,7 +144,11 @@ function checkMotions(w: World, report: Report): void {
       report(`motion ${m.id} is not pending for company ${m.companyId}`);
     }
   }
-  const listed = Object.values(w.companies).reduce((n, c) => n + c.pendingMotionIds.length, 0);
+  let listed = 0;
+  for (const { id, pendingMotionIds: ids } of Object.values(w.companies)) {
+    listed += ids.length;
+    if (!isAscending(ids)) report(`company ${id}: pending motions not ascending`);
+  }
   if (listed !== pending) report(`${listed} motions listed as pending, ${pending} are`);
 }
 
@@ -161,12 +172,29 @@ function checkRounds(w: World, report: Report): void {
   }
 }
 
+function checkInvestors(w: World, report: Report): void {
+  for (const [id, { ticketMin, ticketMax }] of Object.entries(w.investorProfiles)) {
+    for (const [name, ticket] of Object.entries({ ticketMin, ticketMax })) {
+      if (!Number.isSafeInteger(ticket) || ticket < 0) report(`investor ${id}: ${name} is ${ticket}`);
+    }
+  }
+}
+
+function checkMarkets(w: World, report: Report): void {
+  for (const [id, { size, growth }] of Object.entries(w.markets)) {
+    checkIntegers(report, `market of ${id}`, { size });
+    checkFinite(report, `market of ${id}`, { growth });
+  }
+}
+
 /** Describes everything wrong with the world; empty if it is healthy. */
 export function checkInvariants(w: World): string[] {
   const problems: string[] = [];
   const report: Report = (problem) => problems.push(problem);
 
   checkFinite(report, 'macro', { ...w.macro });
+  checkMarkets(w, report);
+  checkInvestors(w, report);
   checkCash(w, report);
   checkFamilies(w, report);
   for (const c of Object.values(w.companies)) checkCompany(w, c, report);

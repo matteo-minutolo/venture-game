@@ -178,6 +178,26 @@ export interface ModelParams {
     /** Monthly volatility of the rate. */
     rateSd: number;
   };
+  /** Growth of the markets of the sectors, which starts from `Sector.growth`. */
+  market: {
+    /** Yearly growth every market tends to. */
+    longRunGrowth: number;
+    /** Fraction of the distance from it covered each month. */
+    reversion: number;
+  };
+  /** How investors run by the game judge a funding round. */
+  investing: {
+    /** How far above the price their own appraisal must be, as a fraction. */
+    margin: number;
+    /** Open rounds for each investor at which the margin is the one above; it grows in proportion. */
+    roundsPerInvestor: number;
+    /** [min, max] factor on the margin when open rounds are few or many. */
+    choosiness: [number, number];
+    /** Relative change of the appraisal per star of company and CEO above the middle of the scale. */
+    perStar: number;
+    /** Relative change of the appraisal at full sentiment. */
+    sentimentOnAppraisal: number;
+  };
   /** By ascending age, the first band from 0. */
   mortality: MortalityBand[];
   /** New money that funds receive from their backers every year. */
@@ -401,6 +421,11 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
     ratePerSentiment: monthlyRate,
     rateReversion: fraction,
     rateSd: nonNegative,
+  }),
+  market: z.strictObject({ longRunGrowth: monthlyRate, reversion: fraction }),
+  investing: z.strictObject({
+    margin: nonNegative, roundsPerInvestor: z.number().positive(),
+    choosiness: ordered(nonNegative), perStar: nonNegative, sentimentOnAppraisal: fraction,
   }),
   mortality: z
     .array(z.strictObject({ fromAge: count, probability: fraction }))

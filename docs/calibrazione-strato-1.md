@@ -7,7 +7,21 @@ Questo documento dice che cosa è stato misurato, quali numeri sono stati scelti
 I numeri stanno in `src/datapacks/fittizio-it/params.json` e `sectors.json`.
 Le misure si rifanno con `npx tsx scripts/soak.ts --years 50 --seed 1` (circa un minuto e mezzo); la verifica automatica è `npm run test:soak` (circa ventuno minuti, quasi tutti per i giocatori di prova).
 
+## Come si calibra: a pacchetti
+
+Una prova completa dura decine di minuti, quindi non se ne fa una per ogni modifica, e nemmeno una sola per tutto alla fine.
+
+1. **Si raggruppano le modifiche in pacchetti**: più grandi di una sola modifica, più piccoli del totale (per esempio «come si formano i prezzi»).
+2. **Dentro un pacchetto basta una prova veloce**, circa mezzo minuto: dice in che direzione si va, non dimostra nulla.
+   - `npx tsx scripts/screen.ts prices` prova chi cerca di sfruttare i prezzi: chi cambia l'amministratore per rivendere, chi rivende gli aumenti, chi compra prima della quotazione.
+   - `npx tsx scripts/screen.ts choice` prova chi sceglie le aziende: l'attento, l'attento da fuori, chi segue la crescita.
+   - `--set model.reputation.perQualityStar=0.8` prova un altro numero senza toccare i file; `--years 20` e `--seeds 1,2,3` allungano o cambiano la prova.
+3. **A pacchetto finito, una prova completa** sui semi di lavoro: `SOAK_FIRST_SEED=1 npm run test:soak`.
+4. **Alla fine di tutto, una sola prova completa** su semi mai visti: `npm run test:soak`. Se si cambia un numero dopo averla vista, servono semi nuovi (`soakSeeds` in `tests/soak/players.ts`).
+
 ## Risultato
+
+> Le tabelle di risultati qui sotto sono di prima delle regole «Il mercato cambia idea piano» e «La fama cambia il prezzo dell'attività, non della cassa». Vengono rifatte con l'ultima prova, sui semi mai visti.
 
 Tre mondi diversi (semi 1, 2 e 3), 50 anni ciascuno, a grandezza piena. Tutti gli obiettivi sono raggiunti e i controlli di coerenza, fatti ogni mese, non hanno trovato errori.
 
@@ -134,9 +148,11 @@ Prima un'azienda con cinque stelle raccoglieva soldi allo stesso prezzo di una c
 Ora la buona fama si paga. I prezzi delle quote non quotate salgono o scendono con le stelle **che vedono tutti**, non con la verità nascosta. Il mercato quindi sbaglia: paga troppo aziende mediocri che sembrano buone, e troppo poco aziende buone che sembrano mediocri. Altre correzioni vanno insieme a questa:
 
 1. **La fama conta sempre meno mentre l'azienda cresce.** Pesa del tutto fino a 1 milione di fatturato e più nulla a 30 milioni, quando l'azienda può andare in borsa: a quel punto parlano i conti. Senza questo passaggio bastava comprare aziende malviste poco prima della quotazione per avere da 3 a 5 volte i soldi in 5 anni.
-2. **Un'azione non basta per vedere da vicino.** Serve almeno l'1% dell'azienda. I tre anni che rendono le stelle ancora più precise si contano da quando si ha quell'1%.
-3. **Un giudizio dura nel tempo.** Prima le stelle cambiavano ogni gennaio senza motivo, e chi se le ricordava poteva ricavarne la verità.
-4. **Conta di più la fortuna.** Qualità e guida fanno crescere le aziende circa la metà di prima, e il caso circa il doppio nelle aziende in espansione.
+2. **Il mercato cambia idea piano.** Il prezzo si avvicina a quello che meritano le stelle di oggi al massimo del 2,3% al mese: da malvista a normale servono circa due anni e mezzo. Prima cambiava in un giorno, e bastava comprare un'azienda, sostituire un amministratore scarso e rivendere per moltiplicare i soldi per 4 – 7 in 5 anni.
+3. **La fama cambia il prezzo dell'attività, non della cassa.** Un euro in cassa vale un euro in ogni azienda. Prima la fama moltiplicava anche i soldi appena raccolti con un aumento.
+4. **Un'azione non basta per vedere da vicino.** Serve almeno l'1% dell'azienda. I tre anni che rendono le stelle ancora più precise si contano da quando si ha quell'1%.
+5. **Un giudizio dura nel tempo.** Prima le stelle cambiavano ogni gennaio senza motivo, e chi se le ricordava poteva ricavarne la verità.
+6. **Conta di più la fortuna.** Qualità e guida fanno crescere le aziende meno della metà di prima, e il caso circa il doppio nelle aziende in espansione.
 
 **Tutte le stime mostrate nel gioco tengono conto della fama**: valutazione, confronto degli aumenti, offerte, portafoglio, patrimonio, classifiche. Un prezzo normale per un'azienda ben vista non risulta caro, e uno per un'azienda malvista non sembra un affare. Anche i risultati di questa pagina sono misurati così, cioè con quello che un compratore pagherebbe, prima dello sconto di circa il 20% per chi vuole vendere subito e delle imposte. Le tabelle pubblicate in precedenza contavano le aziende ben viste meno di così: non si possono confrontare con queste.
 
@@ -173,16 +189,18 @@ Chi compra aumenti di capitale convenienti per rivenderli subito, e accetta ogni
 | `roundPriceNoise` | Di quanto il prezzo di un aumento di capitale, trattato tra le parti, può scostarsi dal valore vero (in su o in giù) | 0 | 15% |
 | `roundPriceSentiment` | Di quanto l'umore del mercato alza o abbassa quel prezzo | 0 | 5% |
 | `investing.choosiness` | Di quanto si riduce o si allarga il margine quando le richieste sono poche o troppe | — | da 0,4 a 2 volte |
-| `baseGrowth` seed / early / growth | Crescita mensile di un'azienda media, oltre a quella del settore | 3% / 2% / 1% | 1% / 0,1% / 1% |
-| `qualityGrowth` e `ceoGrowth` | Quanto qualità e amministratore fanno crescere un'azienda | 8% e 5% | 4,3% e 2,7% |
+| `baseGrowth` seed / early / growth | Crescita mensile di un'azienda media, oltre a quella del settore | 3% / 2% / 1% | 1% / 0,1% / 1,1% |
+| `qualityGrowth` e `ceoGrowth` | Quanto qualità e amministratore fanno crescere un'azienda | 8% e 5% | 4% e 2,5% |
 | `noiseSd` early / growth | Quanto conta il caso nella crescita di ogni mese | 6% / 4% | 9% / 9% |
 | `reputation.perQualityStar` e `perCeoStar` | Di quanto sale il prezzo per ogni stella sopra la terza, dell'azienda e dell'amministratore | — | 110% e 90% |
-| `reputation.band` | Quanto può scendere o salire al massimo il prezzo per la fama | — | da 0,2 a 6 volte |
+| `reputation.band` | Quanto può scendere o salire al massimo il prezzo per la fama | — | da 0,5 a 6 volte |
 | `reputation.fadesFromRevenueY` | Fatturato annuo da cui la fama comincia a contare meno; a `ipoMinRevenueY` non conta più | — | 1 mln € |
+| `reputation.monthlyStep` | Di quanto può muoversi al massimo, ogni mese, il prezzo dovuto alla fama | — | 2,3% |
+| `trend.outsiderError` | Quanto può sbagliare chi giudica da fuori come va il fatturato | — | 50% |
 | `growthNews.minRevenueY` e `sizeSpread` | Fatturato annuo, dopo il raddoppio, da cui la notizia viene data; cambia da azienda ad azienda fino a 1,5 volte in più o in meno | — | 600.000 € e 1,5 |
 | `reputation.crowding` | Quante richieste in più attira la buona fama | — | 1 |
 | `holderStarsMinStake` | Quota minima per vedere le stelle da vicino | un'azione | 1% |
-| `holderStarsHalfWidth` | Quanto possono sbagliare le stelle viste da un socio, in più o in meno | 1 stella | 1,25 stelle |
+| `holderStarsHalfWidth` | Quanto possono sbagliare le stelle viste da un socio, in più o in meno | 1 stella | 0,75 stelle |
 | `traitWeight.growth` | Quanto contano qualità e amministratore nelle aziende in crescita | 0,6 | 0,95 |
 | `traitWeight.mature` | Lo stesso per le aziende mature | 0,1 | 0,15 |
 | `edgeHalvedAtRevenueY` | Fatturato annuo a cui la concorrenza dimezza il vantaggio di qualità e guida | — | 50 mln € |
@@ -250,6 +268,10 @@ Prove di 50 anni, salvo dove indicato. «Mediana» e «miglior decimo» sono que
 | 29 | La fama svanisce verso la quotazione; patrimonio contato con la fama | Comprare prima della quotazione non rende più; l'attento da fuori scende a 6 – 9 volte |
 | 30 | Prezzi più sensibili alle stelle (80% e 65%), fama che svanisce da 0,5 milioni, anche con meno qualità e più crescita | Il miglior decimo scende sotto 3 in alcuni mondi e chi rivende in fretta va quasi in pari: scartato |
 | 31 | Stelle al 110% e 90%, da 0,2 a 6 volte, fama che svanisce da 1 milione, crescita all'1% | Tutto rientra sui semi 1 – 10: valori finali, provati poi sui semi 301 – 320 |
+| 32 | Il mercato cambia idea piano e la cassa vale quello che è; stelle al 60% e 50%, poi 85% e 70% | Chi cambia gli amministratori non guadagna più, ma il miglior decimo scende sotto 3 in alcuni mondi |
+| 33 | Stelle di nuovo al 110% e 90%, da 0,5 a 6 volte; un socio vede le stelle con meno errore | I mondi vanno bene, ma chi sceglie da fuori arriva a circa 8 volte |
+| 34 | Crescita all'1,25%, qualità 3,7%, guida 2,3%, aziende mature allo 0,05% (prova completa sui semi 1 – 30) | Tutti i giocatori rientrano, ma il miglior decimo è 2,4 e 2,8 in due mondi su tre: scartato |
+| 35 | Crescita all'1,1%, qualità 4%, guida 2,5%, aziende mature allo 0,05% | Mondi 3,6 – 3,9 – 4,1; dopo 20 anni attento 3,4 volte, da fuori 6,4, in crescita 6,6 (semi 1 – 20): valori scelti |
 
 ## Velocità
 

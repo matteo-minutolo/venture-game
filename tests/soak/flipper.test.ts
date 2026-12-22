@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 import type { World } from '../../src/engine';
 import { playFlipper, TACTICS } from './flipper';
+import { soakSeeds } from './players';
 
 const START = 500_000_00;
 const BOLD = { ...TACTICS, part: 0.5 };
@@ -13,7 +14,7 @@ function oldRules(w: World): void {
   w.pack.params.model.listingBuyerDiscount = 0.9;
 }
 
-for (const seed of [1, 2, 3]) {
+for (const seed of soakSeeds(3)) {
   it(`reselling makes no money in 5 years (seed ${seed})`, () => {
     // Both take every bid they receive.
     const cautious = playFlipper(seed, 5, TACTICS);
@@ -44,6 +45,16 @@ for (const seed of [1, 2, 3]) {
     expect(dear.worth).toBeLessThan(START);
     expect(none.worth).toBeLessThan(START);
     expect(dear.bids).toBeGreaterThan(0);
+  }, 300_000);
+
+  it(`nor does choosing rounds that are large for the company, whose money comes in at once (seed ${seed})`, () => {
+    for (const tactics of [TACTICS, BOLD]) {
+      const { worth, rounds, sold } = playFlipper(seed, 5, { ...tactics, size: 0.5, cheap: 1.02 });
+      console.log(`seed ${seed}: large rounds, ${tactics.part} of the cash in each: ${euros(worth)} (${rounds} rounds, ${sold} sold)`);
+      expect(worth).toBeLessThan(START);
+      expect(rounds).toBeGreaterThan(50);
+      expect(sold).toBeGreaterThan(10);
+    }
   }, 300_000);
 
   // Without this, the test above could pass because the flipper plays badly.

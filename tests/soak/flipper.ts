@@ -17,6 +17,8 @@ export interface Tactics {
   resell: boolean;
   /** Joins a round priced below this part of their own estimate. */
   cheap: number;
+  /** Least a round must raise, relative to the price agreed for the whole company. */
+  size: number;
   /** Most of the cash put in one round. */
   part: number;
   /** First price asked, relative to their own estimate, and what is left of it each week. */
@@ -29,7 +31,7 @@ export interface Tactics {
 }
 
 export const TACTICS: Tactics = {
-  resell: true, cheap: 0.92, part: 0.25, ask: 1.26, weekly: 0.97, lot: Infinity, bids: 'all',
+  resell: true, cheap: 0.92, size: 0, part: 0.25, ask: 1.26, weekly: 0.97, lot: Infinity, bids: 'all',
 };
 
 const middle = ({ low, high }: Estimate) => Math.sqrt(Math.max(0, low) * Math.max(0, high));
@@ -96,7 +98,8 @@ export function playFlipper(
         applyCommand(w, {
           c: 'offerBuyPrivate', companyId: r.companyId, sellerId, shares: 1, pricePerShare,
         });
-      } else if (r.daysLeft <= 2 && r.myCommitment === 0 && r.pricePerShare < tactics.cheap * perShare(row)) {
+      } else if (r.daysLeft <= 2 && r.myCommitment === 0 && r.pricePerShare < tactics.cheap * perShare(row)
+        && r.targetAmount >= tactics.size * r.pricePerShare * r.sharesOutstanding) {
         const { cash } = headerView(w, me);
         const amount = Math.min(r.targetAmount, Math.floor(cash * tactics.part));
         if (applyCommand(w, { c: 'subscribeRound', roundId: r.id, amount }).ok) rounds += 1;

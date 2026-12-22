@@ -1,5 +1,5 @@
 /**
- * A player who looks for private companies large enough to be listed soon and
+ * A player who looks for private companies on their way to a listing and
  * despised by everybody, to resell their shares on the market. They would profit
  * if a poor name made shares cheap until the very day of the listing.
  */
@@ -8,8 +8,8 @@ import {
 } from '../../src/engine';
 import type { Cents, Estimate, Id, World } from '../../src/engine';
 
-/** Yearly revenue a listing takes, as anyone can tell from the companies that get there. */
-const LISTING_REVENUE: Cents = 30_000_000_00;
+/** Yearly revenue from which a company may be on its way to a listing, which takes 30 million. */
+const LEAST_REVENUE: Cents = 3_000_000_00;
 /** Cash always kept, and the least worth an offer. */
 const KEPT: Cents = 20_000_00, LEAST: Cents = 5_000_00;
 /** Most of net worth put in one company. */
@@ -20,9 +20,8 @@ const FIRST_OFFER = 0.5, RAISE = 1.25, LAST_OFFER = 1.4;
 const middle = ({ low, high }: Estimate) => Math.sqrt(Math.max(0, low) * Math.max(0, high));
 
 /**
- * Every four weeks, among the 150 largest private companies past the first growth,
- * offers a shareholder something for those with revenue near what a listing takes
- * and public stars at least 0.4 below average between the two; sells all it can as
+ * Every four weeks, among the private companies past the first growth, largest
+ * first, offers a shareholder something for those with enough revenue and public stars at least 0.4 below average between the two; sells all it can as
  * soon as they are listed.
  */
 export function prelisting(): (w: World, me: Id, week: number) => void {
@@ -37,12 +36,12 @@ export function prelisting(): (w: World, me: Id, week: number) => void {
     const busy = new Set([...holdings, ...dealsView(w, me).myOffers].map((x) => x.companyId));
     const { netWorth } = headerView(w, me);
     const { rows } = companiesView(
-      w, me, { listed: false, stages: ['growth', 'mature'] }, { by: 'revenueY', dir: 'desc' }, 0, 150,
+      w, me, { listed: false, stages: ['growth', 'mature'] }, { by: 'revenueY', dir: 'desc' }, 0, Infinity,
     );
     for (const { id, revenueY, valuation } of rows) {
       const ticket = Math.min(headerView(w, me).cash - KEPT, PART * middle(netWorth));
       if (ticket < LEAST) return;
-      if (busy.has(id) || middle(revenueY) < 0.9 * LISTING_REVENUE) continue;
+      if (busy.has(id) || middle(revenueY) < LEAST_REVENUE) continue;
       const { qualityStars, ceo, position, sharesOutstanding } = companyView(w, me, id);
       const above = [qualityStars, ceo?.stars]
         .reduce((sum, stars) => sum + (stars == null ? 0 : (stars.low + stars.high) / 2 - 3), 0);

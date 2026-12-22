@@ -417,29 +417,43 @@ export function median(xs: readonly number[]): number {
   return (sorted[Math.ceil(half) - 1]! + sorted[Math.floor(half)]!) / 2;
 }
 
-/** What a rule of thumb that anyone could follow has made of the medium start. */
-export interface Thumb {
+/** What a way of playing has made of its start. */
+export interface Results {
   /** Times the start, by seed, 5, 10 and 20 years on. */
   after: Record<5 | 10 | 20, number[]>;
   /** Purchases from shareholders, by seed. */
   bought: number[];
+  /** Games that ended in bankruptcy. */
+  bankrupt: number;
 }
 
-/** Plays 20 years by the rule in the world of each seed, and prints the results. */
-export function playThumb(
+/**
+ * The first seed of the players' worlds. From 401 nothing was tuned, and the range was
+ * chosen before any result on it was known; the economy was tuned on 1 to 20, and
+ * earlier versions of it were tested on 101 to 110, 201 to 220 and 301 to 320.
+ * `SOAK_FIRST_SEED=1` runs the suite on the tuning seeds instead, while numbers may still change.
+ */
+const FIRST_SEED = Number(process.env.SOAK_FIRST_SEED ?? 401);
+export const soakSeeds = (n: number) => Array.from({ length: n }, (_, i) => FIRST_SEED + i);
+
+/** Plays 20 years, unless told otherwise, by the rule in the world of each seed, and prints the results. */
+export function playSeeds(
   name: string, rule: StrategyName | ((seed: number, startCash: Cents) => Week), seeds: readonly number[],
-): Thumb {
-  const result: Thumb = { after: { 5: [], 10: [], 20: [] }, bought: [] };
+  { start = 'medium', years = 20 }: Partial<Pick<GameOptions, 'start' | 'years'>> = {},
+): Results {
+  const result: Results = { after: { 5: [], 10: [], 20: [] }, bought: [], bankrupt: 0 };
   for (const seed of seeds) {
-    const { world, ends } = playGame(rule, { seed, start: 'medium', years: 20 });
+    const { world, ends } = playGame(rule, { seed, start, years });
     const problems = checkInvariants(world);
     if (problems.length > 0) throw new Error(problems.join('\n'));
     for (const year of [5, 10, 20] as const) {
-      result.after[year].push(ends[year - 1]!.worth / world.pack.params.starts.medium.cash);
+      if (year <= years) result.after[year].push(ends[year - 1]!.worth / world.pack.params.starts[start].cash);
     }
+    if (ends.at(-1)!.bankrupt) result.bankrupt += 1;
     result.bought.push(world.news.filter((n) => n.kind === 'playerTrade' && n.data.side === 'buy').length);
   }
   for (const [year, xs] of Object.entries(result.after)) {
+    if (xs.length === 0) continue;
     console.log(`${name}, times the start after ${year} years:`, xs.map((x) => x.toFixed(2)).join(' '));
   }
   return result;

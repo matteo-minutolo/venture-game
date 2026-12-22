@@ -1,0 +1,369 @@
+/**
+ * Scripted players who hold for years, to measure what playing well is worth.
+ * They use the engine as the interface does: they read views and send commands,
+ * never the true figures.
+ */
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import {
+  addPlayer, advanceDay, applyCommand, characterView, companiesView, companyView, createWorld,
+  dealsView, decisionsView, deserialize, hash01, headerView, loadDataPack, portfolioView, serialize,
+} from '../../src/engine';
+import type {
+  Cents, CompanyView, Estimate, Id, MotionView, PlayerSetup, RoundView, World,
+} from '../../src/engine';
+
+const DAYS_PER_YEAR = 365.2425;
+
+/** What a player does; called once a week. */
+type Week = (w: World, me: Id, week: number) => void;
+export type StrategyName = 'idle' | 'index' | 'random' | 'careful' | 'mixed';
+
+const middle = ({ low, high }: Estimate) => (low + high) / 2;
+const center = ({ low, high }: { low: number; high: number }) => (low + high) / 2;
+const worthOf = (w: World, me: Id) => middle(headerView(w, me).netWorth);
+
+/** Cash that is never invested: half a year of living costs and two years of what the salary does not cover. */
+function spareCash(w: World, me: Id): Cents {
+  const { cash, livingM, salaryM } = characterView(w, me)!;
+  return cash - 6 * livingM - 24 * Math.max(0, livingM - salaryM);
+}
+
+/** Buys listed shares for about that amount, within what can be traded today. */
+function buyListed(w: World, me: Id, companyId: Id, amount: Cents): void {
+  const { price, position } = companyView(w, me, companyId);
+  if (price === null || position === null) return;
+  const shares = Math.min(position.buyableToday, Math.floor(Math.min(amount, position.cash) / price));
+  if (shares > 0) applyCommand(w, { c: 'tradeListed', companyId, side: 'buy', shares });
+}
+
+/**
+ * When the cash would not cover three months of living costs, sells listed shares
+ * for about a year of them, a little of each; without any, puts up for sale the
+ * least valuable private stake worth that much, at three quarters of its estimate.
+ */
+function raiseCash(w: World, me: Id): void {
+  const { cash, livingM, salaryM } = characterView(w, me)!;
+  const lacking = livingM - salaryM;
+  if (lacking <= 0 || cash >= 3 * lacking) return;
+  const needed = 12 * lacking;
+  const rows = portfolioView(w, me);
+  const listed = rows.filter((r) => r.listed);
+  const total = listed.reduce((sum, r) => sum + middle(r.value), 0);
+  for (const { companyId, shares } of listed) {
+    const { position } = companyView(w, me, companyId);
+    const wanted = Math.ceil(Math.min(1, needed / total) * shares);
+    const lot = Math.min(wanted, position?.sellableToday ?? 0);
+    if (lot > 0) applyCommand(w, { c: 'tradeListed', companyId, side: 'sell', shares: lot });
+  }
+  if (listed.length > 0) return;
+  for (const { id } of dealsView(w, me).myListings) applyCommand(w, { c: 'cancelListing', listingId: id });
+  const stake = rows.sort((a, b) => middle(a.value) - middle(b.value)).find((r) => middle(r.value) >= needed)
+    ?? rows.at(-1);
+  if (stake === undefined) return;
+  const pricePerShare = Math.max(1, Math.floor((0.75 * middle(stake.value)) / stake.shares));
+  applyCommand(w, {
+    c: 'listForSale', companyId: stake.companyId, pricePerShare,
+    shares: Math.min(stake.shares, Math.ceil(needed / pricePerShare)),
+  });
+}
+
+/** Idle: does nothing at all. */
+const idle = (): Week => () => {};
+
+/**
+ * Index of listed companies: once a year puts all the spare cash, dividends
+ * included, in equal parts in the 20 listed companies worth the most. Sells only to live (see `raiseCash`).
+ */
+function index(): Week {
+  const COMPANIES = 20;
+  return (w, me, week) => {
+    raiseCash(w, me);
+    if (week % 52 !== 0) return;
+    const spare = spareCash(w, me);
+    const { rows } = companiesView(
+      w, me, { listed: true }, { by: 'valuation', dir: 'desc' }, 0, COMPANIES,
+    );
+    for (const { id } of rows) buyListed(w, me, id, Math.floor(spare / rows.length));
+  };
+}
+
+const EARLY_LABELS: RoundView['label'][] = ['pre-seed', 'seed', 'A'];
+
+/**
+ * Random early-stage: every four weeks, while there is spare cash, puts the same
+ * ticket (a twentieth of the starting cash, never below the minimum) in one open
+ * pre-seed, seed or A round picked at random. Holds to the exit, unless short of cash (see `raiseCash`); never votes.
+ */
+function random(seed: number, startCash: Cents): Week {
+  const PARTS = 20;
+  return (w, me, week) => {
+    raiseCash(w, me);
+    if (week % 4 !== 0) return;
+    const open = dealsView(w, me).openRounds
+      .filter((r) => EARLY_LABELS.includes(r.label) && r.myCommitment === 0);
+    const round = open[Math.floor(hash01(seed, week, 1) * open.length)];
+    if (round === undefined) return;
+    const amount = Math.min(round.targetAmount, Math.max(round.minTicket, Math.floor(startCash / PARTS)));
+    if (amount <= spareCash(w, me)) applyCommand(w, { c: 'subscribeRound', roundId: round.id, amount });
+  };
+}
+
+/** Rules of the careful early-stage investor. */
+export interface CarefulRules {
+  /** How many sectors they look at: those whose growing companies are worth the most per euro of revenue. */
+  sectors: number;
+  /** Whether they first buy a single share, to judge from within; if not, they decide on what outsiders see. */
+  lookInside: boolean;
+  /** Average of the middles of the two star ranges (company and CEO) that makes an outsider look closer. */
+  outsiderStars: number;
+  /** The same, seen as a shareholder, to put real money in. */
+  holderStars: number;
+  /** Largest price of a round, relative to the middle of their own estimate. */
+  fairPrice: number;
+  /** Ticket, as a part of net worth. */
+  ticket: number;
+  /** Largest value of one private company, as a part of net worth, beyond which they add nothing. */
+  most: number;
+  /** Largest value of all their private companies, as a part of net worth, beyond which they add nothing. */
+  private: number;
+}
+
+export const CAREFUL: CarefulRules = {
+  sectors: 7, lookInside: true, outsiderStars: 3.5, holderStars: 4, fairPrice: 1, ticket: 0.06, most: 0.25, private: 1,
+};
+
+const starsOf = ({ qualityStars, ceo }: CompanyView) =>
+  (center(qualityStars ?? { low: 1, high: 1 }) + center(ceo?.stars ?? { low: 3, high: 3 })) / 2;
+
+/** Revenue of the last 12 months over that of the 12 before, minus 1; null if too young to say. */
+function growthOf({ history }: CompanyView): number | null {
+  if (history === null || history.length < 24) return null;
+  const revenue = (from: number, to?: number) =>
+    history.slice(from, to).reduce((sum, m) => sum + m.revenue, 0);
+  const before = revenue(-24, -12);
+  return before > 0 ? revenue(-12) / before - 1 : null;
+}
+
+/** The sectors whose growing companies are worth the most per euro of revenue, by the median of what is shown. */
+function dearestSectors(w: World, me: Id, n: number): Set<string> {
+  const ratios: Record<string, number[]> = {};
+  const { rows } = companiesView(
+    w, me, { stages: ['early', 'growth'] }, { by: 'name', dir: 'asc' }, 0, Infinity,
+  );
+  for (const { sectorId, valuation, revenueY } of rows) {
+    if (middle(revenueY) > 0) (ratios[sectorId] ??= []).push(middle(valuation) / middle(revenueY));
+  }
+  const median = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
+  return new Set(
+    Object.entries(ratios)
+      .map(([id, xs]) => ({ id, ratio: median(xs) }))
+      .sort((a, b) => b.ratio - a.ratio)
+      .slice(0, n)
+      .map(({ id }) => id),
+  );
+}
+
+/**
+ * Votes in their own interest: yes to new capital, listings and dividends; yes to
+ * a buyer unless the company still grows by more than the premium offered; yes to
+ * replacing a CEO who looks below average; no to liquidations and to putting a
+ * company up for sale, unless it is shrinking.
+ */
+function vote(w: World, me: Id, m: MotionView): void {
+  const company = companyView(w, me, m.companyId);
+  const growth = growthOf(company);
+  const inFavour = () => {
+    switch (m.kind) {
+      case 'acquisition':
+        return growth === null ? starsOf(company) < 3.5
+          : (Number(m.summary.premiumLow) + Number(m.summary.premiumHigh)) / 2 >= growth;
+      case 'replaceCeo':
+        return center(company.ceo?.stars ?? { low: 1, high: 1 }) < 2.5;
+      case 'seekSale':
+      case 'liquidation':
+        return growth !== null && growth < 0;
+      default:
+        return true;
+    }
+  };
+  applyCommand(w, { c: 'castVote', motionId: m.id, vote: inFavour() ? 'yes' : 'no' });
+}
+
+/**
+ * Careful early-stage:
+ * - votes on everything (see `vote`);
+ * - looks once at each new pre-seed, seed or A round. If the two star ranges look
+ *   good from outside, offers a shareholder 1.5 times the price for a single
+ *   share, to see stars and accounts from within (up to three shareholders);
+ * - as a shareholder, in the last ten days of a round of any kind, subscribes if
+ *   the stars still look good and the price is not above their own estimate: a
+ *   part of net worth, at least their pre-emption, within the spare cash and
+ *   the limit per company;
+ * - holds private shares until someone buys the company, unless short of cash (see `raiseCash`);
+ * - once a company is listed, sells within the daily limit as soon as it is
+ *   mature or in decline, or its revenue no longer grows by a tenth a year.
+ */
+export function careful(rules: CarefulRules = CAREFUL): Week {
+  const seen = new Set<Id>();
+  /** Offers of one share already made, by company. */
+  const asked: Record<Id, number> = {};
+  /** Companies in which they held shares before any listing. */
+  const wasPrivate = new Set<Id>();
+  let sectors = new Set<string>();
+
+  const askForAShare = (w: World, r: RoundView, company: CompanyView) => {
+    const sellers = company.position?.sellers ?? [];
+    const n = asked[r.companyId] ?? 0;
+    const seller = sellers[n];
+    if (seller === undefined || n >= 3) return;
+    asked[r.companyId] = n + 1;
+    applyCommand(w, {
+      c: 'offerBuyPrivate', companyId: r.companyId, sellerId: seller.holderId, shares: 1,
+      pricePerShare: Math.ceil(r.pricePerShare * 1.5),
+    });
+  };
+
+  const subscribe = (w: World, me: Id, r: RoundView, worth: Cents, left: Cents) => {
+    const company = companyView(w, me, r.companyId);
+    const value = middle(company.row!.valuation);
+    if (r.pricePerShare * r.sharesOutstanding > rules.fairPrice * value) return;
+    if (starsOf(company) < rules.holderStars) return;
+    const room = rules.most * worth - value * company.row!.myStake;
+    const wanted = Math.max(rules.ticket * worth, r.myPreemption, r.minTicket);
+    const amount = Math.floor(Math.min(wanted, room, left, r.targetAmount, spareCash(w, me)));
+    if (amount > 0) applyCommand(w, { c: 'subscribeRound', roundId: r.id, amount });
+  };
+
+  return (w, me, week) => {
+    raiseCash(w, me);
+    if (week % 52 === 0) sectors = dearestSectors(w, me, rules.sectors);
+    for (const m of decisionsView(w, me).open) if (m.myVote === null) vote(w, me, m);
+
+    const mine = new Map(portfolioView(w, me).map((row) => [row.companyId, row]));
+    const { openRounds, myOffers } = dealsView(w, me);
+    const worth = worthOf(w, me);
+    const inPrivate = [...mine.values()]
+      .reduce((sum, row) => sum + (row.listed ? 0 : middle(row.value)), 0);
+    const left = rules.private * worth - inPrivate;
+    for (const r of openRounds) {
+      const row = mine.get(r.companyId);
+      const isTarget = EARLY_LABELS.includes(r.label) && sectors.has(r.sectorId);
+      if (row !== undefined || (!rules.lookInside && isTarget)) {
+        if (r.daysLeft <= 10 && r.myCommitment === 0 && !row?.listed) subscribe(w, me, r, worth, left);
+        continue;
+      }
+      if (!isTarget || r.daysLeft <= 10) continue;
+      if (seen.has(r.id) && asked[r.companyId] === undefined) continue;
+      if (myOffers.some((o) => o.companyId === r.companyId)) continue;
+      seen.add(r.id);
+      const company = companyView(w, me, r.companyId);
+      if (starsOf(company) >= rules.outsiderStars) askForAShare(w, r, company);
+    }
+
+    for (const row of mine.values()) {
+      // Those bought on the market are not a matter for this strategy.
+      if (!row.listed) wasPrivate.add(row.companyId);
+      if (!row.listed || !wasPrivate.has(row.companyId)) continue;
+      const company = companyView(w, me, row.companyId);
+      const growth = growthOf(company);
+      const done = row.stage === 'mature' || row.stage === 'decline' || (growth !== null && growth < 0.1);
+      const shares = company.position?.sellableToday ?? 0;
+      if (done && shares > 0) {
+        applyCommand(w, { c: 'tradeListed', companyId: row.companyId, side: 'sell', shares });
+      }
+    }
+  };
+}
+
+/**
+ * Careful mixed: the careful early-stage strategy with at most half of net worth
+ * in private companies and, every four weeks until they are worth the other half,
+ * equal parts of the spare cash in the ten listed companies that earn the most for
+ * their price, among the mature ones whose revenue is not falling. Keeps those for
+ * the dividends, and sells one that goes into decline.
+ */
+function mixed(): Week {
+  const PART = 0.5, COMPANIES = 10;
+  const early = careful({ ...CAREFUL, private: PART });
+  const bought = new Set<Id>();
+  return (w, me, week) => {
+    if (week % 4 === 0) {
+      const rows = portfolioView(w, me).filter((r) => bought.has(r.companyId));
+      for (const { companyId, stage } of rows) {
+        const shares = companyView(w, me, companyId).position?.sellableToday ?? 0;
+        if (stage !== 'decline' || shares === 0) continue;
+        applyCommand(w, { c: 'tradeListed', companyId, side: 'sell', shares });
+      }
+      const held = rows.reduce((sum, r) => sum + middle(r.value), 0);
+      const amount = Math.min(PART * worthOf(w, me) - held, spareCash(w, me));
+      // Not worth the trouble of ten small orders.
+      if (amount >= 10_000_00) {
+        const best = companiesView(
+          w, me, { listed: true, stages: ['mature'] }, { by: 'name', dir: 'asc' }, 0, Infinity,
+        ).rows
+          .map(({ id, valuation }) => {
+            const company = companyView(w, me, id);
+            const earns = middle(company.profitY!) / middle(valuation);
+            return { id, earns, growth: growthOf(company) ?? -1 };
+          })
+          .filter(({ earns, growth }) => earns > 0 && growth >= 0)
+          .sort((a, b) => b.earns - a.earns)
+          .slice(0, COMPANIES);
+        for (const { id } of best) {
+          bought.add(id);
+          buyListed(w, me, id, Math.floor(amount / best.length));
+        }
+      }
+    }
+    early(w, me, week);
+  };
+}
+
+/** Who plays: each strategy starts afresh in every game. */
+export const STRATEGIES: Record<StrategyName, (seed: number, startCash: Cents) => Week> = {
+  idle, index, random, careful: () => careful(), mixed,
+};
+
+export interface YearEnd {
+  year: number;
+  /** Middle of the net worth shown in the header. */
+  worth: Cents;
+  cash: Cents;
+  bankrupt: boolean;
+  /** Paid since the start: tells how much of the gains was really cashed in. */
+  taxPaid: Cents;
+}
+
+export interface GameOptions {
+  seed: number;
+  start: PlayerSetup['start'];
+  years: number;
+  /** Changes the world before the player enters it. */
+  adjust?: (w: World) => void;
+  /** At the end of this year the game is saved and loaded again. */
+  resumeAfter?: number;
+}
+
+/** Plays a whole game in a full-size world and tells how each year ended. */
+export function playGame(
+  strategy: StrategyName | ((seed: number, startCash: Cents) => Week),
+  { seed, start, years, adjust = () => {}, resumeAfter }: GameOptions,
+): { world: World; ends: YearEnd[] } {
+  let w = createWorld(loadDataPack(rawFittizioIt), { seed });
+  adjust(w);
+  const me = addPlayer(w, { firstName: 'Paola', lastName: 'Attenti', sex: 'f', age: 30, start });
+  const startCash = headerView(w, me).cash;
+  const act = (typeof strategy === 'string' ? STRATEGIES[strategy] : strategy)(seed, startCash);
+  const ends: YearEnd[] = [];
+  let day = 0;
+  for (let year = 1; year <= years; year++) {
+    for (const last = Math.round(year * DAYS_PER_YEAR); day < last; day++) {
+      advanceDay(w);
+      if (day % 7 === 0) act(w, me, day / 7);
+    }
+    if (year === resumeAfter) w = deserialize(serialize(w));
+    const { cash, gameOver } = headerView(w, me);
+    ends.push({ year, worth: Math.round(worthOf(w, me)), cash, bankrupt: gameOver, taxPaid: characterView(w, me)!.taxPaidTotal });
+  }
+  return { world: w, ends };
+}

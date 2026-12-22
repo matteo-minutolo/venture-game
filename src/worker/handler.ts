@@ -1,0 +1,153 @@
+/**
+ * What the simulation worker does with its messages and its time. It knows
+ * nothing about the Worker API, so that it can be driven directly in tests.
+ */
+import { rawFittizioIt } from '../datapacks/fittizio-it';
+import { loadDataPack } from '../engine/datapack';
+import { addPlayer, applyCommand } from '../engine/player';
+import { advanceDay } from '../engine/tick';
+import { WORLD } from '../engine/types';
+import type { Id, World } from '../engine/types';
+import type { CompanyFilter, CompanySort } from '../engine/viewTypes';
+import { companiesView, companyView, headerView, newsView, rankingsView } from '../engine/views';
+import { createWorld } from '../engine/worldgen';
+import type { FromWorker, Speed, ToWorker } from './protocol';
+
+/** At most 10 ticks a second. */
+const TICK_INTERVAL_MS = 100;
+/** Longest pause made up for, as after the machine has been asleep. */
+const MAX_ELAPSED_MS = 1000;
+
+type Query = (w: World, obs: Id, args: unknown[]) => unknown;
+
+const QUERIES: Record<string, Query> = {
+  header: (w, obs) => headerView(w, obs),
+  companies: (w, obs, [filter, sort, offset, limit]) =>
+    companiesView(
+      w, obs, filter as CompanyFilter, sort as CompanySort, offset as number, limit as number,
+    ),
+  company: (w, obs, [id]) => companyView(w, obs, id as Id),
+  news: (w, obs, [offset, limit, onlyMine]) =>
+    newsView(w, obs, offset as number, limit as number, onlyMine as boolean),
+  rankings: (w, obs, [kind, n]) =>
+    rankingsView(w, obs, kind as 'persons' | 'companies', n as number),
+};
+
+const observerOf = (w: World): Id => w.playerId ?? WORLD;
+
+export function createSimHandler(post: (m: FromWorker) => void) {
+  let world: World | null = null;
+  let speed: Speed = 0;
+  /** When the days were last counted; null right after a change of speed. */
+  let countedAt: number | null = null;
+  /** Days owed but not yet run, at a numeric speed. */
+  let owed = 0;
+  /** Null right after a tick sent out of turn: the interval starts at the next slice. */
+  let tickedAt: number | null = null;
+  let tickedDay = 0;
+
+  function sendTick(w: World): void {
+    tickedDay = w.day;
+    post({ t: 'tick', header: headerView(w, observerOf(w)), autoPaused: false });
+  }
+
+  function tickNow(): void {
+    if (world === null) return;
+    tickedAt = null;
+    sendTick(world);
+  }
+
+  function setSpeed(next: Speed): void {
+    speed = next;
+    countedAt = null;
+    owed = 0;
+  }
+
+  function open(next: World): void {
+    world = next;
+    setSpeed(0);
+    post({ t: 'ready' });
+    tickNow();
+  }
+
+  /** Replies with what `answer` returns, or with its error. */
+  function reply(rid: number, answer: (w: World) => unknown): void {
+    try {
+      if (world === null) throw new Error('no game');
+      post({ t: 'reply', rid, ok: true, value: answer(world) });
+    } catch (error) {
+      post({ t: 'reply', rid, ok: false, error: String(error) });
+    }
+  }
+
+  /** Errors of `new` and `load` are thrown: the worker reports them as its own. */
+  function handle(msg: ToWorker): void {
+    switch (msg.t) {
+      case 'new': {
+        const next = createWorld(loadDataPack(rawFittizioIt), msg.options);
+        if (msg.player !== null) addPlayer(next, msg.player);
+        open(next);
+        break;
+      }
+      case 'load':
+        if (typeof msg.world?.version !== 'number') throw new Error('not a saved game');
+        open(msg.world);
+        break;
+      case 'speed':
+        setSpeed(msg.speed);
+        tickNow();
+        break;
+      case 'query':
+        reply(msg.rid, (w) => {
+          const query = Object.hasOwn(QUERIES, msg.q) ? QUERIES[msg.q] : undefined;
+          if (query === undefined) throw new Error(`unknown query ${msg.q}`);
+          return query(w, observerOf(w), msg.args);
+        });
+        break;
+      case 'command':
+        reply(msg.rid, (w) => applyCommand(w, msg.cmd));
+        tickNow();
+        break;
+      case 'snapshot':
+        reply(msg.rid, (w) => w);
+        break;
+    }
+  }
+
+  /** Runs the days due, stopping after `budgetMs` so that messages get answered. */
+  function runSlice(budgetMs: number, now: () => number): void {
+    if (world === null) return;
+    const start = now();
+    if (speed === 'max') {
+      do advanceDay(world);
+      while (now() - start < budgetMs);
+    } else if (speed !== 0) {
+      const elapsed = countedAt === null ? 0 : Math.min(MAX_ELAPSED_MS, start - countedAt);
+      countedAt = start;
+      // A machine too slow for the speed falls behind by a second of days at most.
+      owed = Math.min(speed, owed + (elapsed * speed) / 1000);
+      while (owed >= 1 && now() - start < budgetMs) {
+        advanceDay(world);
+        owed -= 1;
+      }
+    }
+    const time = now();
+    tickedAt ??= time;
+    if (world.day !== tickedDay && time - tickedAt >= TICK_INTERVAL_MS) {
+      tickedAt = time;
+      sendTick(world);
+    }
+  }
+
+  return {
+    handle,
+    runSlice,
+    get world() {
+      return world;
+    },
+    /** True while time passes. */
+    get running() {
+      return world !== null && speed !== 0;
+    },
+  };
+}

@@ -38,6 +38,12 @@ export function isYearStart(d: Day): boolean {
   return date.d === 1 && date.m === 1;
 }
 
+/** The first day of the quarter `d` falls in. */
+export function quarterStart(d: Day): Day {
+  const { y, m } = ymd(d);
+  return (Date.UTC(y, m - 1 - ((m - 1) % 3), 1) - EPOCH_MS) / DAY_MS;
+}
+
 /** The same day of the month `n` months later (or earlier); the last day where that month is too short. */
 export function addMonths(day: Day, n: number): Day {
   const { y, m, d } = ymd(day);

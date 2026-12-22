@@ -1,0 +1,135 @@
+/**
+ * The plain data the interface reads: answers of the queries in views.ts.
+ * Types only, so that the interface can import them without any engine code.
+ */
+import type {
+  Access, Cents, Day, Estimate, Id, Motion, MotionKind, NewsKind, Round, Stage, Tombstone,
+} from './types';
+
+export interface Header {
+  dateIso: string;
+  day: Day;
+  cash: Cents;
+  netWorth: Estimate;
+  pendingDecisions: number;
+  gameOver: boolean;
+}
+
+export interface CompanyRow {
+  id: Id;
+  name: string;
+  sectorId: string;
+  stage: Stage;
+  foundedIso: string;
+  listed: boolean;
+  revenueY: Estimate;
+  valuation: Estimate;
+  myStake: number;
+  hasOpenRound: boolean;
+}
+
+export interface CompanyFilter {
+  text?: string;
+  sectorIds?: string[];
+  stages?: Stage[];
+  listed?: boolean;
+  onlyMine?: boolean;
+  openRound?: boolean;
+}
+
+export type CompanySort = {
+  by: 'name' | 'sector' | 'stage' | 'founded' | 'revenueY' | 'valuation' | 'myStake';
+  dir: 'asc' | 'desc';
+};
+
+export interface CompanyView {
+  status: 'live' | 'ended';
+  row: CompanyRow | null;
+  tombstone: Tombstone | null;
+  ceo: { id: Id; name: string; age: number; stars: { low: number; high: number } } | null;
+  qualityStars: { low: number; high: number } | null;
+  access: Access;
+  profitY: Estimate | null;
+  cash: Estimate | null;
+  employees: number;
+  price: Cents | null;
+  /** Holders and listed companies only. */
+  history: { dateIso: string; revenue: Cents; profit: Cents; valuation: Cents }[] | null;
+  holders: { holderId: Id; name: string; kind: string; stake: number }[];
+  openRound: RoundView | null;
+  openMotions: MotionView[];
+  news: NewsView[];
+}
+
+/** Demand from others is not shown. */
+export interface RoundView {
+  id: Id;
+  companyId: Id;
+  companyName: string;
+  label: Round['label'];
+  targetAmount: Cents;
+  pricePerShare: Cents;
+  minTicket: Cents;
+  closesIso: string;
+  daysLeft: number;
+  status: Round['status'];
+  myCommitment: Cents;
+  myPreemption: Cents;
+}
+
+export interface NewsView {
+  id: Id;
+  dateIso: string;
+  kind: NewsKind;
+  companyId: Id | null;
+  companyName: string | null;
+  personName: string | null;
+  data: Record<string, number | string>;
+  concernsPlayer: boolean;
+}
+
+export interface OfferView {
+  id: Id;
+  companyId: Id;
+  companyName: string;
+  sellerName: string;
+  shares: number;
+  pricePerShare: Cents;
+  decidesIso: string;
+}
+
+export interface ListingView {
+  id: Id;
+  companyId: Id;
+  companyName: string;
+  shares: number;
+  pricePerShare: Cents;
+  openedIso: string;
+}
+
+export interface RankRow {
+  rank: number;
+  id: Id;
+  name: string;
+  value: Estimate;
+  isPlayer: boolean;
+}
+
+export interface MotionView {
+  id: Id;
+  companyId: Id;
+  companyName: string;
+  kind: MotionKind;
+  /** Null when the company itself proposes. */
+  proposer: string | null;
+  deadlineIso: string;
+  daysLeft: number;
+  threshold: Motion['threshold'];
+  myStake: number;
+  myVote: 'yes' | 'no' | null;
+  /** Part of all the shares that voted yes, and no. */
+  yesShare: number;
+  noShare: number;
+  summary: Record<string, number | string>;
+  status: Motion['status'];
+}

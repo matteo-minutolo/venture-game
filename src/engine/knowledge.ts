@@ -3,7 +3,7 @@
  * for shareholders and, a quarter late, for everyone once it is listed. Looking
  * changes nothing: the errors come from `hash01`, never from `world.rng`.
  */
-import { dayFromIso, yearsBetween, ymd } from './calendar';
+import { quarterStart, yearsBetween, ymd } from './calendar';
 import { balance } from './ledger';
 import { hash01 } from './rng';
 import type { Access, Cents, Company, Day, Estimate, Field, Id, World } from './types';
@@ -61,10 +61,8 @@ function quarterIndex(d: Day): number {
 
 /** The figure as of the last quarter start, or today's if nothing had been recorded by then. */
 function published(w: World, c: Company, f: Exclude<Field, 'valuation'>): Cents {
-  const quarter = quarterIndex(w.day);
-  const month = String((quarter % 4) * 3 + 1).padStart(2, '0');
-  const quarterStart = dayFromIso(`${Math.floor(quarter / 4)}-${month}-01`);
-  const past = { ...c, history: c.history.filter((p) => p.day <= quarterStart) };
+  const cutoff = quarterStart(w.day);
+  const past = { ...c, history: c.history.filter((p) => p.day <= cutoff) };
   const last = past.history.at(-1);
   if (last === undefined) return truthOf(w, c, f);
   return f === 'cash' ? last.cash : truthOf(w, past, f);

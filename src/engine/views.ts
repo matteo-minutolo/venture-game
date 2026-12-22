@@ -1,0 +1,363 @@
+/**
+ * The answers to the interface's queries. The interface never reads `World`:
+ * what it gets is built here, and every figure about a company goes through
+ * knowledge.ts, so that hidden truths cannot reach the screen. Views are copies
+ * and looking changes nothing.
+ */
+import { isoFromDay, quarterStart } from './calendar';
+import { companiesOf, holdersOf, stake } from './captable';
+import { accessOf, estimate, stars } from './knowledge';
+import { balance } from './ledger';
+import { pendingMotions } from './governance';
+import { age } from './people';
+import { largestCompanies, richestPersons } from './rankings';
+import { hasOpenRound } from './rounds';
+import { PUBLIC } from './types';
+import type { Cents, Company, Estimate, Id, Motion, News, Stage, World } from './types';
+import { companiesById, companyOf, mulDiv } from './util';
+import { trueValuation } from './valuation';
+import type {
+  CompanyFilter, CompanyRow, CompanySort, CompanyView, Header, MotionView, NewsView, RankRow,
+  RoundView,
+} from './viewTypes';
+
+/** News shown on the page of a company. */
+const COMPANY_NEWS = 10;
+/** The name of the public, for the interface to translate. */
+const PUBLIC_NAME = 'public';
+const STAGE_ORDER: Record<Stage, number> = {
+  idea: 0, seed: 1, early: 2, growth: 3, mature: 4, decline: 5,
+};
+const byItalian = new Intl.Collator('it').compare;
+
+function personName(w: World, id: Id): string | null {
+  const p = w.persons[id];
+  return p === undefined ? null : `${p.firstName} ${p.lastName}`;
+}
+
+function holderOf(w: World, id: Id): { name: string; kind: string } {
+  if (id === PUBLIC) return { name: PUBLIC_NAME, kind: 'public' };
+  const person = personName(w, id);
+  if (person !== null) return { name: person, kind: 'person' };
+  const fund = w.funds[id];
+  if (fund !== undefined) return { name: fund.name, kind: 'fund' };
+  return { name: companyOf(w, id).name, kind: 'company' };
+}
+
+/** Cash plus what the observer thinks their holdings are worth. */
+function knownNetWorth(w: World, obs: Id): Estimate {
+  const cash = balance(w, obs);
+  const total: Estimate = { low: cash, high: cash, exact: true };
+  for (const companyId of companiesOf(w, obs)) {
+    const value = estimate(w, obs, w.companies[companyId]!, 'valuation');
+    const part = stake(w, companyId, obs);
+    total.low += Math.round(part * value.low);
+    total.high += Math.round(part * value.high);
+    total.exact &&= value.exact;
+  }
+  return total;
+}
+
+/** Open votes in which the observer has a say and has not said it. */
+function pendingDecisions(w: World, obs: Id): number {
+  return companiesOf(w, obs)
+    .flatMap((id) => pendingMotions(w, id))
+    .filter((m) => m.status === 'open' && m.votes[obs] === undefined).length;
+}
+
+export function headerView(w: World, obs: Id): Header {
+  const today = { dateIso: isoFromDay(w.day), day: w.day, gameOver: false };
+  // The observer of a world without a player owns nothing.
+  if (w.persons[obs] === undefined) {
+    const nothing = { low: 0, high: 0, exact: true };
+    return { ...today, cash: 0, netWorth: nothing, pendingDecisions: 0 };
+  }
+  return {
+    ...today,
+    cash: balance(w, obs),
+    netWorth: knownNetWorth(w, obs),
+    pendingDecisions: pendingDecisions(w, obs),
+  };
+}
+
+function rowOf(w: World, obs: Id, c: Company): CompanyRow {
+  return {
+    id: c.id,
+    name: c.name,
+    sectorId: c.sectorId,
+    stage: c.stage,
+    foundedIso: isoFromDay(c.foundedDay),
+    listed: c.listed,
+    revenueY: estimate(w, obs, c, 'revenueY'),
+    valuation: estimate(w, obs, c, 'valuation'),
+    myStake: stake(w, c.id, obs),
+    hasOpenRound: hasOpenRound(w, c.id),
+  };
+}
+
+function matches(w: World, obs: Id, f: CompanyFilter): (c: Company) => boolean {
+  const text = f.text?.toLocaleLowerCase('it') ?? '';
+  // An empty selection selects everything.
+  const sectors = f.sectorIds?.length ? new Set(f.sectorIds) : null;
+  const stages = f.stages?.length ? new Set(f.stages) : null;
+  return (c) =>
+    (text === '' || c.name.toLocaleLowerCase('it').includes(text)) &&
+    (sectors === null || sectors.has(c.sectorId)) &&
+    (stages === null || stages.has(c.stage)) &&
+    (f.listed === undefined || c.listed === f.listed) &&
+    (!f.onlyMine || (c.shares[obs] ?? 0) > 0) &&
+    (!f.openRound || hasOpenRound(w, c.id));
+}
+
+/** What a company is sorted on; only what the observer can see. */
+function sortKey(w: World, obs: Id, by: CompanySort['by']): (c: Company) => number | string {
+  switch (by) {
+    case 'name':
+      return (c) => c.name;
+    case 'sector': {
+      const names = new Map(w.pack.sectors.map((s) => [s.id, s.name]));
+      return (c) => names.get(c.sectorId) ?? c.sectorId;
+    }
+    case 'stage':
+      return (c) => STAGE_ORDER[c.stage];
+    case 'founded':
+      return (c) => c.foundedDay;
+    case 'revenueY':
+    case 'valuation':
+      return (c) => {
+        const { low, high } = estimate(w, obs, c, by);
+        return (low + high) / 2;
+      };
+    case 'myStake':
+      return (c) => stake(w, c.id, obs);
+  }
+}
+
+export function companiesView(
+  w: World,
+  obs: Id,
+  f: CompanyFilter,
+  s: CompanySort,
+  offset: number,
+  limit: number,
+): { total: number; rows: CompanyRow[] } {
+  const key = sortKey(w, obs, s.by);
+  const sign = s.dir === 'asc' ? 1 : -1;
+  // Each key is worked out once: estimates are too slow to redo at every comparison.
+  const sorted = companiesById(w)
+    .filter(matches(w, obs, f))
+    .map((c) => ({ c, key: key(c) }))
+    .sort((a, b) => {
+      const order =
+        typeof a.key === 'string'
+          ? byItalian(a.key, b.key as string)
+          : a.key - (b.key as number);
+      return sign * order || a.c.id - b.c.id;
+    });
+  const from = Math.max(0, offset);
+  const page = sorted.slice(from, from + Math.max(0, limit));
+  return { total: sorted.length, rows: page.map(({ c }) => rowOf(w, obs, c)) };
+}
+
+function newsItem(w: World, n: News): NewsView {
+  const id = n.companyId;
+  const company = id === null ? undefined : (w.companies[id] ?? w.tombstones[id]);
+  return {
+    id: n.id,
+    dateIso: isoFromDay(n.day),
+    kind: n.kind,
+    companyId: id,
+    companyName: company?.name ?? null,
+    personName: n.personId === null ? null : personName(w, n.personId),
+    data: { ...n.data },
+    concernsPlayer: n.concernsPlayer,
+  };
+}
+
+/** Newest first. */
+export function newsView(
+  w: World,
+  _obs: Id,
+  offset: number,
+  limit: number,
+  onlyMine: boolean,
+): { total: number; rows: NewsView[] } {
+  const found = w.news.filter((n) => !onlyMine || n.concernsPlayer).reverse();
+  const from = Math.max(0, offset);
+  const page = found.slice(from, from + Math.max(0, limit));
+  return { total: found.length, rows: page.map((n) => newsItem(w, n)) };
+}
+
+function companyNews(w: World, companyId: Id): NewsView[] {
+  const found: NewsView[] = [];
+  for (let i = w.news.length - 1; i >= 0 && found.length < COMPANY_NEWS; i--) {
+    const n = w.news[i]!;
+    if (n.companyId === companyId) found.push(newsItem(w, n));
+  }
+  return found;
+}
+
+function roundView(w: World, obs: Id, c: Company): RoundView | null {
+  const round = c.lastRoundId === null ? undefined : w.rounds[c.lastRoundId];
+  if (round?.status !== 'open') return null;
+  const held = c.shares[obs] ?? 0;
+  return {
+    id: round.id,
+    companyId: c.id,
+    companyName: c.name,
+    label: round.label,
+    targetAmount: round.targetAmount,
+    pricePerShare: round.pricePerShare,
+    minTicket: round.minTicket,
+    closesIso: isoFromDay(round.closesDay),
+    daysLeft: round.closesDay - w.day,
+    status: round.status,
+    myCommitment: round.commitments[obs] ?? 0,
+    myPreemption:
+      held === 0 ? 0 : mulDiv(round.targetAmount, held, c.sharesOutstanding).quotient,
+  };
+}
+
+function motionView(w: World, obs: Id, c: Company, m: Motion): MotionView {
+  const share = (vote: 'yes' | 'no') =>
+    holdersOf(w, c.id)
+      .filter(({ holderId }) => m.votes[holderId] === vote)
+      .reduce((sum, h) => sum + h.shares, 0) / c.sharesOutstanding;
+  return {
+    id: m.id,
+    companyId: c.id,
+    companyName: c.name,
+    kind: m.kind,
+    proposer: m.proposerId === null ? null : holderOf(w, m.proposerId).name,
+    deadlineIso: isoFromDay(m.deadlineDay),
+    daysLeft: m.deadlineDay - w.day,
+    threshold: m.threshold,
+    myStake: stake(w, c.id, obs),
+    myVote: m.votes[obs] ?? null,
+    yesShare: share('yes'),
+    noShare: share('no'),
+    summary: { ...m.payload },
+    status: m.status,
+  };
+}
+
+/**
+ * The accounts of past months, for holders and listed companies; the others see
+ * them a quarter late. The true value of each month is never shown: it is scaled
+ * by what the observer thinks the company is worth today, relative to the truth.
+ */
+function historyView(w: World, obs: Id, c: Company): CompanyView['history'] {
+  const access = accessOf(w, obs, c);
+  if (access === 'outsider') return null;
+  const cutoff = access === 'holder' ? w.day : quarterStart(w.day);
+  const { low, high } = estimate(w, obs, c, 'valuation');
+  const truth = trueValuation(w, c);
+  const scale = truth === 0 ? 0 : Math.sqrt(low * high) / truth;
+  const seen = (valuation: Cents) => Math.round(valuation * scale);
+  return c.history
+    .filter((p) => p.day <= cutoff)
+    .map((p) => ({
+      dateIso: isoFromDay(p.day),
+      revenue: p.revenue,
+      profit: p.profit,
+      valuation: seen(p.valuation),
+    }));
+}
+
+function liveView(w: World, obs: Id, c: Company): CompanyView {
+  const ceo = w.persons[c.ceoId];
+  const access = accessOf(w, obs, c);
+  return {
+    status: 'live',
+    row: rowOf(w, obs, c),
+    tombstone: null,
+    ceo:
+      ceo === undefined
+        ? null
+        : {
+            id: ceo.id,
+            name: `${ceo.firstName} ${ceo.lastName}`,
+            age: age(w, ceo),
+            stars: stars(w, obs, c, 'ceo'),
+          },
+    qualityStars: stars(w, obs, c, 'quality'),
+    access,
+    profitY: estimate(w, obs, c, 'profitY'),
+    cash: estimate(w, obs, c, 'cash'),
+    employees: c.employees,
+    price: c.listed ? c.price : null,
+    history: historyView(w, obs, c),
+    holders: holdersOf(w, c.id).map(({ holderId, shares }) => ({
+      holderId,
+      ...holderOf(w, holderId),
+      stake: shares / c.sharesOutstanding,
+    })),
+    openRound: roundView(w, obs, c),
+    // Terms of a decision are the shareholders' business.
+    openMotions:
+      access !== 'holder'
+        ? []
+        : pendingMotions(w, c.id)
+            .filter((m) => m.status === 'open')
+            .map((m) => motionView(w, obs, c, m)),
+    news: companyNews(w, c.id),
+  };
+}
+
+/** The page of a company, or what is left of it; throws if there never was one. */
+export function companyView(w: World, obs: Id, id: Id): CompanyView {
+  const company = w.companies[id];
+  if (company !== undefined) return liveView(w, obs, company);
+  const tombstone = w.tombstones[id];
+  if (tombstone === undefined) throw new Error(`unknown company ${id}`);
+  return {
+    status: 'ended',
+    row: null,
+    tombstone: { ...tombstone },
+    ceo: null,
+    qualityStars: null,
+    access: 'outsider',
+    profitY: null,
+    cash: null,
+    employees: 0,
+    price: null,
+    history: null,
+    holders: [],
+    openRound: null,
+    openMotions: [],
+    news: companyNews(w, id),
+  };
+}
+
+/** Rankings are public league tables, and only approximate: two significant digits. */
+function approximate(value: Cents): Estimate {
+  const rounded = Number(value.toPrecision(2));
+  return { low: rounded, high: rounded, exact: false };
+}
+
+export function rankingsView(
+  w: World,
+  _obs: Id,
+  kind: 'persons' | 'companies',
+  n: number,
+): RankRow[] {
+  const entries =
+    kind === 'persons'
+      ? richestPersons(w, n).map((p) => ({
+          id: p.personId,
+          name: personName(w, p.personId)!,
+          value: p.netWorth,
+        }))
+      : largestCompanies(w, n).map((c) => ({
+          id: c.companyId,
+          name: w.companies[c.companyId]!.name,
+          value: c.valuation,
+        }));
+  return entries.map(({ id, name, value }, i) => ({
+    rank: i + 1,
+    id,
+    name,
+    value: approximate(value),
+    isPlayer: id === w.playerId,
+  }));
+}

@@ -1,0 +1,182 @@
+import { describe, expect, it } from 'vitest';
+import { SimClient } from '../../src/worker/client';
+import { createSimHandler } from '../../src/worker/handler';
+import type { FromWorker, ToWorker } from '../../src/worker/protocol';
+
+const OPTIONS = { seed: 1, scale: 0.02 };
+
+function setup() {
+  const sent: FromWorker[] = [];
+  const handler = createSimHandler((m) => sent.push(m));
+  const ticks = () => sent.filter((m) => m.t === 'tick');
+  return { sent, handler, ticks };
+}
+
+function started() {
+  const s = setup();
+  s.handler.handle({ t: 'new', options: OPTIONS, player: null });
+  return s;
+}
+
+/** A clock that moves forward every time it is read. */
+function clock(step: number) {
+  let t = 0;
+  return () => (t += step);
+}
+
+describe('sim handler', () => {
+  it('answers new with ready and a first tick', () => {
+    const { sent } = started();
+    expect(sent.map((m) => m.t)).toEqual(['ready', 'tick']);
+    expect(sent[1]).toMatchObject({ autoPaused: false, header: { dateIso: '2027-01-01', cash: 0 } });
+  });
+
+  it('refuses a new game with a player for now', () => {
+    const { handler, sent } = setup();
+    const player = { firstName: 'A', lastName: 'B', sex: 'f' as const, age: 30, start: 'medium' as const };
+    expect(() => handler.handle({ t: 'new', options: OPTIONS, player })).toThrow();
+    expect(sent).toEqual([]);
+  });
+
+  it('answers queries, and refuses unknown names', () => {
+    const { handler, sent } = started();
+    handler.handle({ t: 'query', rid: 1, q: 'rankings', args: ['companies', 3] });
+    handler.handle({ t: 'query', rid: 2, q: 'nope', args: [] });
+    handler.handle({ t: 'query', rid: 3, q: 'toString', args: [] });
+    handler.handle({ t: 'query', rid: 4, q: 'company', args: [-1] });
+    const replies = sent.filter((m) => m.t === 'reply');
+    expect(replies.map((m) => [m.rid, m.ok])).toEqual([[1, true], [2, false], [3, false], [4, false]]);
+    expect(replies[0]).toMatchObject({ value: [{ rank: 1 }, { rank: 2 }, { rank: 3 }] });
+  });
+
+  it('answers a query before any game with an error', () => {
+    const { handler, sent } = setup();
+    handler.handle({ t: 'query', rid: 1, q: 'header', args: [] });
+    expect(sent[0]).toMatchObject({ t: 'reply', rid: 1, ok: false });
+  });
+
+  it('advances at max speed for as long as the slice lasts', () => {
+    const { handler } = started();
+    const day = handler.world!.day;
+    handler.handle({ t: 'speed', speed: 'max' });
+    const now = clock(1);
+    handler.runSlice(50, now);
+    expect(handler.world!.day).toBeGreaterThan(day);
+    expect(handler.world!.day).toBeLessThanOrEqual(day + 50);
+  });
+
+  it('advances about 7 days per second at speed 7, and none when paused', () => {
+    const { handler } = started();
+    const day = handler.world!.day;
+    let t = 0;
+    const run = () => {
+      for (let i = 0; i <= 100; i++, t += 10) handler.runSlice(12, () => t);
+    };
+    run();
+    expect(handler.world!.day).toBe(day);
+    handler.handle({ t: 'speed', speed: 7 });
+    run();
+    expect(handler.world!.day - day).toBeGreaterThanOrEqual(6);
+    expect(handler.world!.day - day).toBeLessThanOrEqual(7);
+  });
+
+  it('sends at most 10 ticks a second, plus one on a speed change', () => {
+    const { handler, ticks } = started();
+    handler.handle({ t: 'speed', speed: 30 });
+    expect(ticks()).toHaveLength(2);
+    for (let t = 0; t <= 1000; t += 10) handler.runSlice(12, () => t);
+    expect(ticks().length - 2).toBeGreaterThanOrEqual(8);
+    expect(ticks().length - 2).toBeLessThanOrEqual(10);
+  });
+
+  it('round-trips a command result and then ticks', () => {
+    const { handler, sent } = started();
+    handler.handle({ t: 'command', rid: 5, cmd: { c: 'setAutoPause', on: true } });
+    expect(sent.slice(-2)).toMatchObject([
+      { t: 'reply', rid: 5, ok: true, value: { ok: false, error: 'notAllowed' } },
+      { t: 'tick' },
+    ]);
+  });
+
+  it('gives the whole world as a snapshot and loads it back', () => {
+    const { handler, sent } = started();
+    handler.handle({ t: 'snapshot', rid: 1 });
+    const reply = sent.at(-1)!;
+    if (reply.t !== 'reply' || !reply.ok) throw new Error('no snapshot');
+    expect(reply.value).toEqual(handler.world);
+
+    const other = setup();
+    const world = structuredClone(handler.world!);
+    other.handler.handle({ t: 'load', world });
+    expect(other.sent.map((m) => m.t)).toEqual(['ready', 'tick']);
+    expect(other.handler.world).toEqual(world);
+    expect(() => other.handler.handle({ t: 'load', world: {} as never })).toThrow();
+    expect(other.handler.world).toEqual(world);
+  });
+});
+
+/** Just what the client uses of a Worker. */
+function fakeWorker() {
+  const posted: ToWorker[] = [];
+  const worker = {
+    onmessage: null as ((e: { data: FromWorker }) => void) | null,
+    onerror: null as ((e: { message: string }) => void) | null,
+    postMessage: (m: ToWorker) => void posted.push(m),
+  };
+  const client = new SimClient(worker as unknown as Worker);
+  const reply = (data: FromWorker) => worker.onmessage!({ data });
+  return { worker, posted, client, reply };
+}
+
+describe('SimClient', () => {
+  it('matches replies to requests by id, in any order', async () => {
+    const { client, posted, reply } = fakeWorker();
+    const a = client.query('header');
+    const b = client.query('company', 12);
+    expect(posted[1]).toMatchObject({ t: 'query', q: 'company', args: [12] });
+    const [ra, rb] = posted.map((m) => (m as { rid: number }).rid);
+    expect(ra).not.toBe(rb);
+    reply({ t: 'reply', rid: rb!, ok: true, value: 'B' });
+    reply({ t: 'reply', rid: ra!, ok: false, error: 'boom' });
+    await expect(b).resolves.toBe('B');
+    await expect(a).rejects.toThrow('boom');
+  });
+
+  it('resolves new and load on ready, and commands on their reply', async () => {
+    const { client, posted, reply } = fakeWorker();
+    const made = client.newGame(OPTIONS, null);
+    reply({ t: 'ready' });
+    await expect(made).resolves.toBeUndefined();
+    const command = client.command({ c: 'setAutoPause', on: false });
+    const { rid } = posted.at(-1) as { rid: number };
+    reply({ t: 'reply', rid, ok: true, value: { ok: true } });
+    await expect(command).resolves.toEqual({ ok: true });
+  });
+
+  it('passes ticks to subscribers until they leave', () => {
+    const { client, reply } = fakeWorker();
+    const seen: number[] = [];
+    const leave = client.onTick((h) => seen.push(h.day));
+    const tick = (day: number): FromWorker => ({
+      t: 'tick',
+      autoPaused: false,
+      header: {
+        day, dateIso: '', cash: 0, netWorth: { low: 0, high: 0, exact: true },
+        pendingDecisions: 0, gameOver: false,
+      },
+    });
+    reply(tick(1));
+    leave();
+    reply(tick(2));
+    expect(seen).toEqual([1]);
+  });
+
+  it('rejects everything pending when the worker fails', async () => {
+    const { client, worker } = fakeWorker();
+    const made = client.newGame(OPTIONS, null);
+    const query = client.query('header');
+    worker.onerror!({ message: 'crash' });
+    await expect(made).rejects.toThrow('crash');
+    await expect(query).rejects.toThrow('crash');
+  });
+});

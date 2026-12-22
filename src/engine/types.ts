@@ -266,3 +266,32 @@ export interface World {
   /** By sector id; each starts from the figures of the data pack. */
   markets: Record<string, SectorMarket>;
 }
+
+/** Who the player is and how rich they start. */
+export interface PlayerSetup {
+  firstName: string;
+  lastName: string;
+  sex: 'm' | 'f';
+  age: number;
+  start: 'modest' | 'medium' | 'large';
+}
+
+/** What the player asks the engine to do (see player.ts). */
+export type Command =
+  | { c: 'subscribeRound'; roundId: Id; amount: Cents }
+  | { c: 'cancelSubscription'; roundId: Id }
+  | { c: 'tradeListed'; companyId: Id; side: 'buy' | 'sell'; shares: number }
+  | { c: 'offerBuyPrivate'; companyId: Id; sellerId: Id; shares: number; pricePerShare: Cents }
+  | { c: 'cancelOffer'; offerId: Id }
+  | { c: 'listForSale'; companyId: Id; shares: number; pricePerShare: Cents }
+  | { c: 'cancelListing'; listingId: Id }
+  | { c: 'setLifestyle'; level: 0 | 1 | 2 }
+  | { c: 'castVote'; motionId: Id; vote: 'yes' | 'no' }
+  | { c: 'proposeMotion'; companyId: Id; kind: 'replaceCeo' | 'dividend' | 'seekSale' | 'liquidation' }
+  | { c: 'setAutoPause'; on: boolean };
+
+export type ErrorCode =
+  | 'gameOver' | 'invalidAmount' | 'insufficientCash' | 'insufficientShares' | 'belowMinTicket'
+  | 'roundClosed' | 'notListed' | 'volumeCap' | 'notFound' | 'notAllowed' | 'alreadyOpen';
+
+export type CommandResult = { ok: true } | { ok: false; error: ErrorCode };

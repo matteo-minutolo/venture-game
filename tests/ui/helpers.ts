@@ -42,7 +42,7 @@ export function motion(change: Partial<MotionView> = {}): MotionView {
   return {
     id: 9, companyId: 20, companyName: 'Alfa', kind: 'replaceCeo', proposer: null, deadlineIso: '2027-01-15',
     daysLeft: 14, resolvedIso: null, threshold: 'simple', myStake: 0.2, myVote: null, myVoteDecides: null,
-    decidedWithoutMe: null,
+    decidedWithoutMe: null, waitsForMe: true,
     yesShare: 0, noShare: 0, summary: { ceoName: 'Ugo Riva', ceoStarsLow: 2, ceoStarsHigh: 4 }, status: 'open',
     ...change,
   };
@@ -60,7 +60,7 @@ export function companyView(change: Partial<CompanyView> = {}): CompanyView {
       revenueY: guess, valuation: guess, myStake: 0, offer: null, growthTrend: null,
     },
     tombstone: null, acquirer: null, ceo: null, qualityStars: null, growthTrend: null, nameCounts: true, insiderStake: 0.01, access: 'outsider', profitY: null,
-    cash: null, employees: 5, price: null, history: null, holders: [], founders: [], openRound: null, openMotions: [],
+    cash: null, employees: 5, employeesExact: true, price: null, history: null, holders: [], founders: [], openRound: null, openMotions: [],
     news: [], sharesOutstanding: 100_000, position: null, dealFrozen: false, canPropose: false,
     proposals: { replaceCeo: cannot, dividend: cannot, seekSale: cannot, liquidation: cannot }, ...change,
   };

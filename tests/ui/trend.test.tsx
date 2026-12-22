@@ -111,14 +111,28 @@ test('a company that doubles its revenue is news, with a group of its own and no
   expect(fake.asked.at(-1)!.args).toEqual([expect.any(Number), expect.any(Number), false, ['doubled']]);
 });
 
-test('under the stars it says that a good name is paid for, while it is, and from what stake they are sharper', async () => {
-  const paid = /ben vista costa di più.*più il fatturato cresce verso la quotazione, meno la fama conta/;
+test('under the stars it says that a good name is paid for, while it is, and how to see them better', async () => {
+  const paid = /Nel prezzo contano le stelle che vedono tutti.*Il mercato cambia idea piano/;
+  const better = /Con almeno l’1% dell’azienda vedi le stelle un po’ meglio.*Se scendi sotto, si ricomincia/;
   const row = companyView().row!;
   await page({ row });
   expect(screen.getByText(paid).closest('section')!.textContent).toContain('Giudizio');
-  expect(screen.getByText(/quota di almeno 1,0% le stelle diventano più precise.*scende sotto, tornano come prima/)).toBeTruthy();
+  expect(screen.getByText(better)).toBeTruthy();
+  // Whoever has that much already, or a company that everybody sees well, needs no such advice.
+  for (const change of [{ row: { ...row, myStake: 0.01 } }, { row: { ...row, listed: true } }, { row, insiderStake: 0 }]) {
+    cleanup();
+    await page(change);
+    expect(screen.queryByText(better)).toBeNull();
+  }
   cleanup();
-  await page({ row, nameCounts: false, insiderStake: 0 });
+  await page({ row, nameCounts: false });
   expect(screen.queryByText(paid)).toBeNull();
-  expect(screen.queryByText(/le stelle diventano più precise/)).toBeNull();
+});
+
+test('how many people work there is said to be rough from outside', async () => {
+  await page({ employees: 130, employeesExact: false });
+  expect(screen.getByText('circa 130 dipendenti')).toBeTruthy();
+  cleanup();
+  await page({ employees: 1 });
+  expect(screen.getByText('1 dipendente')).toBeTruthy();
 });

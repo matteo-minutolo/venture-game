@@ -98,7 +98,7 @@ function sorted(rounds: RoundView[], { by, dir }: Sort<RoundKey>): RoundView[] {
 }
 
 const ROUNDS = ([
-  { ...company(), width: 'minmax(150px, 1.6fr)' },
+  { ...company(), width: 'minmax(138px, 1.2fr)' },
   { id: 'sector', title: column.sector, width: 'minmax(108px, 1fr)', cell: (r) => <SectorTag sectorId={r.sectorId} /> },
   { id: 'stage', title: column.stage, width: 'minmax(132px, 1fr)', cell: (r) => <StageTag stage={r.stage} /> },
   { ...amount('target', column.target, (r) => r.targetAmount), width: 'minmax(88px, 0.7fr)' },
@@ -106,13 +106,13 @@ const ROUNDS = ([
   {
     id: 'estimate',
     title: column.estimate,
-    width: 'minmax(100px, 0.9fr)',
+    width: 'minmax(114px, 1fr)',
     numeric: true,
     // The title says already that it is an estimate.
     cell: (r) => <span className="num" title={it.common.estimateHelp}>{fmtEstimateOfOffer(r.offer.estimate, r.offer)}</span>,
   },
-  { id: 'offer', title: column.offer, width: 'minmax(132px, 0.8fr)', cell: (r) => <VerdictTag verdict={r.offer.verdict} /> },
-  { ...amount('minTicket', column.minTicket, (r) => r.minTicket), width: 'minmax(74px, 0.6fr)' },
+  { id: 'offer', title: column.offer, width: 'minmax(134px, 0.8fr)', cell: (r) => <VerdictTag verdict={r.offer.verdict} /> },
+  { ...amount('minTicket', column.minTicket, (r) => r.minTicket), width: 'minmax(64px, 0.6fr)' },
   {
     id: 'closes',
     title: column.closes,

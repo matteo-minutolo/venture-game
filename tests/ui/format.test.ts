@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  fmtAgo, fmtAxisMoney, fmtBytes, fmtDate, fmtDuration, fmtEstimate, fmtEstimateOfOffer, fmtExactMoney, fmtGain, fmtMoney, fmtNumber, fmtPct, fmtStake,
+  fmtAgo, fmtAxisMoney, fmtBytes, fmtDate, fmtDuration, fmtEstimate, fmtEstimateOfOffer, fmtExactMoney, fmtGain, fmtMoney, fmtNumber, fmtPct, fmtPctWithArticle, fmtStake,
   parseAmount, parseCount,
 } from '../../src/i18n/format';
 
@@ -222,4 +222,8 @@ describe('an estimate next to the price of a round', () => {
     const exact = { low: 1_000_00, high: 1_000_00, exact: true };
     expect(beside(900_00, 'below', exact)).toBe('€\u00a01.000');
   });
+});
+
+test('a whole percentage takes the article it is read with', () => {
+  expect([0.01, 0.05, 0.08, 0.1, 0.11, 0.2].map(fmtPctWithArticle)).toEqual(['l’1%', 'il 5%', 'l’8%', 'il 10%', 'l’11%', 'il 20%']);
 });

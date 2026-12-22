@@ -290,6 +290,17 @@ describe('commands', () => {
     expect(JSON.stringify(w)).toBe(before);
   });
 
+  it('are refused when they ask to trade in a way that does not exist', () => {
+    const { w, player, listed } = scene();
+    transferShares(w, listed.id, listed.ceoId, player, 100);
+    const before = JSON.stringify(w);
+    for (const side of ['gift', '', undefined, null, 'constructor']) {
+      expect(applyCommand(w, { c: 'tradeListed', companyId: listed.id, side: side as never, shares: 1 }))
+        .toEqual(refused('notAllowed'));
+    }
+    expect(JSON.stringify(w)).toBe(before);
+  });
+
   it('are refused, each with its reason, and change nothing', () => {
     const { w, player, seller, c, listed } = scene();
     transferShares(w, c.id, seller, player, 100);

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { dayFromIso } from '../../src/engine/calendar';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { balance, transfer } from '../../src/engine/ledger';
-import { accessOf, estimate, nameTarget, stars, stepNameFactor } from '../../src/engine/knowledge';
+import { accessOf, employeesSeen, estimate, nameTarget, stars, stepNameFactor } from '../../src/engine/knowledge';
+import { sectorById } from '../../src/engine/datapack';
+import { monthlyCosts } from '../../src/engine/financials';
 import { WORLD } from '../../src/engine/types';
 import type { Company, Field, Id, MonthPoint, World } from '../../src/engine/types';
 import { annualProfit, annualRevenue, trueValuation } from '../../src/engine/valuation';
@@ -486,6 +488,38 @@ describe('nameFactor', () => {
     const rng = JSON.stringify(w.rng);
     months(w, c, 5);
     expect(JSON.stringify(w.rng)).toBe(rng);
+  });
+});
+
+describe('employeesSeen', () => {
+  it('is exact for shareholders and for listed companies', () => {
+    const { w, c, holder, outsider } = setup({ employees: 137 });
+    expect(employeesSeen(w, holder, c)).toEqual({ count: 137, exact: true });
+    Object.assign(c, { listed: true, price: 100 });
+    expect(employeesSeen(w, outsider, c)).toEqual({ count: 137, exact: true });
+  });
+
+  it('is a rough count from outside, the same for all and for the whole quarter', () => {
+    let far = 0;
+    for (let seed = 1; seed <= 100; seed++) {
+      const { w, c, outsider } = setup({ employees: 137 }, seed);
+      // 1 April: what the accounts of that day paid for.
+      const p = c.history.find((x) => x.day === dayFromIso('2027-04-01'))!;
+      p.profit = p.revenue - monthlyCosts(w, { ...c, revenueM: p.revenue }, sectorById(w.pack, c.sectorId));
+      const seen = employeesSeen(w, WORLD, c);
+      expect(seen.exact).toBe(false);
+      expect(seen.count / 137).toBeGreaterThan(0.75);
+      expect(seen.count / 137).toBeLessThan(1.33);
+      if (Math.abs(seen.count / 137 - 1) > 0.05) far++;
+      w.playerId = outsider;
+      expect(employeesSeen(w, outsider, c)).toEqual(seen);
+      // Hiring in the quarter does not show.
+      c.employees = 400;
+      c.history.at(-1)!.profit -= 999_999_00;
+      w.day = dayFromIso('2027-06-30');
+      expect(employeesSeen(w, WORLD, c)).toEqual(seen);
+    }
+    expect(far).toBeGreaterThan(60);
   });
 });
 

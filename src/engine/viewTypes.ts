@@ -95,6 +95,8 @@ export interface CompanyView {
   profitY: Estimate | null;
   cash: Estimate | null;
   employees: number;
+  /** False for a rough count, as whoever holds no shares of a private company has. */
+  employeesExact: boolean;
   price: Cents | null;
   /** Holders and listed companies only. */
   history: { dateIso: string; revenue: Cents; profit: Cents; valuation: Cents }[] | null;
@@ -340,6 +342,8 @@ export interface MotionView {
    * already settled it; it closes when they vote, or at the deadline.
    */
   decidedWithoutMe: 'passes' | 'fails' | null;
+  /** Whether it stays open for the player until the deadline, whatever the others have decided. */
+  waitsForMe: boolean;
   /** Part of all the shares that voted yes, and no: so far, or when the vote closed. */
   yesShare: number;
   noShare: number;

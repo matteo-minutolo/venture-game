@@ -68,15 +68,15 @@ function PlayerPurse() {
   const { answer } = useSimQuery<CharacterView | null>('character');
   if (header === null) return null;
   const { cash, netWorth, pendingDecisions } = header;
-  const isInTheRed = cash < 0 || (answer?.value?.negativeMonths ?? 0) > 0;
+  const wasInTheRed = (answer?.value?.negativeMonths ?? 0) > 0;
   const notifications = pendingDecisions === 1
     ? it.topBar.notificationsOne
     : fill(it.topBar.notifications, { n: fmtNumber(pendingDecisions) });
   return (
     <div className="purse">
-      {isInTheRed && (
+      {(cash < 0 || wasInTheRed) && (
         <Link to="overview" className="red-flag">
-          {it.topBar.inTheRed}
+          {cash < 0 ? it.topBar.inTheRed : it.topBar.cashAlarm}
         </Link>
       )}
       <dl>

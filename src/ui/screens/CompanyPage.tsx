@@ -4,7 +4,7 @@ import type { Estimate, Id, Tombstone } from '../../engine/types';
 import type {
   AcquirerView, CompanyRow, CompanyView, NewsView, RoundView,
 } from '../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPct } from '../../i18n/format';
+import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPct, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { ActionPanel } from '../components/ActionPanel';
 import { EstimateText } from '../components/EstimateText';
@@ -105,7 +105,9 @@ function History({ history, listed }: { history: CompanyView['history']; listed:
 }
 
 function Judgement({ view }: { view: CompanyView }) {
-  const { ceo, qualityStars } = view;
+  const { ceo, qualityStars, row, insiderStake } = view;
+  // Whoever sees it from within already, or a company that everybody sees well, needs no advice.
+  const canSeeBetter = row !== null && !row.listed && insiderStake > 0 && row.myStake < insiderStake;
   return (
     <Panel title={t.judgement}>
       <dl className="pairs">
@@ -128,10 +130,17 @@ function Judgement({ view }: { view: CompanyView }) {
           </Fact>
         )}
       </dl>
-      {view.nameCounts && <p className="quiet">{t.reputation}</p>}
-      {view.insiderStake > 0 && <p className="quiet">{fill(t.sharper, { stake: fmtPct(view.insiderStake) })}</p>}
+      {view.nameCounts && <p className="quiet judgement-note">{t.reputation}</p>}
+      {canSeeBetter && (
+        <p className="quiet judgement-note">{fill(t.sharper, { stake: fmtPctWithArticle(view.insiderStake) })}</p>
+      )}
     </Panel>
   );
+}
+
+function employeesText({ employees, employeesExact }: CompanyView): string {
+  if (!employeesExact) return fill(t.employeesAbout, { n: fmtNumber(employees) });
+  return employees === 1 ? t.employeesOne : fill(t.employees, { n: fmtNumber(employees) });
 }
 
 /** Holders shown at first: enough to see who decides, without pushing the rest off the page. */
@@ -191,9 +200,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
             {row.listed && <ListedTag />}
             <span className="quiet num">{fill(t.founded, { date: fmtDate(row.foundedIso) })}</span>
             <span className="quiet num">
-              {view.employees === 1
-                ? t.employeesOne
-                : fill(t.employees, { n: fmtNumber(view.employees) })}
+              {employeesText(view)}
             </span>
           </p>
         </div>
@@ -205,6 +212,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           {/* First, for it is what cannot wait. */}
           <OpenMotions title={t.motions} motions={view.openMotions} />
           <History history={view.history} listed={row.listed} />
+          <Judgement view={view} />
           {isPrivate && <Holders holders={view.holders} founders={view.founders} />}
           <News news={view.news} />
         </div>
@@ -213,7 +221,6 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           {/* The panel above has the terms of the round too. */}
           {position === null && view.openRound !== null && <OpenRound round={view.openRound} />}
           {position !== null && position.shares > 0 && <ProposeVote row={row} view={view} />}
-          <Judgement view={view} />
           {!isPrivate && <Holders holders={view.holders} founders={view.founders} />}
         </div>
       </div>

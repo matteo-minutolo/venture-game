@@ -124,6 +124,8 @@ function tradeOnMarket(
   side: 'buy' | 'sell',
   shares: number,
 ): CommandResult {
+  // A message the types do not allow.
+  if (side !== 'buy' && side !== 'sell') return refuse('notAllowed');
   if (!isPositiveInteger(shares)) return refuse('invalidAmount');
   if (w.companies[companyId] === undefined) return refuse('notFound');
   const result = tradeListed(w, player, companyId, side, shares);

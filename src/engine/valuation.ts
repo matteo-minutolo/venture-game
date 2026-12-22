@@ -1,7 +1,7 @@
 /** What a company really earns and is worth; observers only see estimates of it. */
 import { sectorById } from './datapack';
 import { balance } from './ledger';
-import type { Cents, Company, World } from './types';
+import type { Cents, Company, MonthPoint, World } from './types';
 
 /** Sum over `months` months of history, the last of which is `skipped` months ago. */
 function sumOf(c: Company, field: 'revenue' | 'profit', skipped: number, months: number): Cents {
@@ -37,6 +37,15 @@ export function annualRevenue(c: Company): Cents {
 
 export function annualProfit(c: Company): Cents {
   return annual(c, 'profit');
+}
+
+/** The staff that month, worked back from its costs (see `monthlyCosts`); at least one person. */
+export function staffIn(w: World, c: Company, { revenue, profit }: MonthPoint): number {
+  const p = w.pack.params.model;
+  const sector = sectorById(w.pack, c.sectorId);
+  const overhead = p.overheadM[c.stage] * (1 + p.capitalOverhead * sector.capitalIntensity);
+  const variable = revenue * (1 - sector.margin) * (1 - p.payrollShare);
+  return Math.max(1, Math.round((revenue - profit - overhead - variable) / p.employeeCostM));
 }
 
 /** Multiplier on the revenue multiple; 1 when growth is nil or cannot be measured. */

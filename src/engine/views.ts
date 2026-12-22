@@ -7,10 +7,10 @@
  */
 import { isoFromDay, quarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, stake } from './captable';
-import { accessOf, estimate, growthTrend, nameCounts, stars } from './knowledge';
+import { accessOf, employeesSeen, estimate, growthTrend, nameCounts, stars } from './knowledge';
 import { balance } from './ledger';
 import {
-  awaitsPlayer, canPropose, countVotes, decisiveVote, isDecidingExit, outcomeWithout, pendingMotions, THRESHOLDS,
+  asksPlayer, awaitsPlayer, canPropose, countVotes, decisiveVote, isDecidingExit, outcomeWithout, pendingMotions, THRESHOLDS,
 } from './governance';
 import { FORCED_SALE_MONTHS, LAST_MONTH } from './insolvency';
 import { dividendDue, dividendPerShare } from './lifecycle';
@@ -477,6 +477,7 @@ function motionView(w: World, obs: Id, m: Motion): MotionView {
     myVote: m.votes[obs] ?? null,
     myVoteDecides: isOpen ? decisiveVote(w, m, obs) : null,
     decidedWithoutMe: decidedWithout(w, m, obs),
+    waitsForMe: obs === w.playerId && awaitsPlayer(w, m) && asksPlayer(w, m),
     yesShare: yes / outstanding,
     noShare: no / outstanding,
     summary: {
@@ -629,6 +630,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
   const ceo = w.persons[c.ceoId];
   const access = accessOf(w, obs, c);
   const eyes = eyesOn(w, obs, c);
+  const employees = employeesSeen(w, eyes, c);
   const row = rowOf(w, obs, c);
   return {
     status: 'live',
@@ -651,7 +653,8 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
     access,
     profitY: estimate(w, eyes, c, 'profitY'),
     cash: estimate(w, eyes, c, 'cash'),
-    employees: c.employees,
+    employees: employees.count,
+    employeesExact: employees.exact,
     price: c.listed ? c.price : null,
     history: historyView(w, obs, c),
     holders: holdersOf(w, c.id).map(({ holderId, shares }) => ({
@@ -697,6 +700,7 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     profitY: null,
     cash: null,
     employees: 0,
+    employeesExact: true,
     price: null,
     history: null,
     holders: [],

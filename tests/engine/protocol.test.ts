@@ -109,10 +109,9 @@ describe('sim handler', () => {
 
     // Nor is a broken world changed or saved.
     handler.handle({ t: 'command', rid: 2, cmd: { c: 'setAutoPause', on: true } });
-    handler.handle({ t: 'snapshot', rid: 3 });
     handler.handle({ t: 'pack', rid: 4 });
     const replies = sent.filter((m) => m.t === 'reply');
-    expect(replies.map((m) => [m.rid, m.ok])).toEqual([[1, true], [2, false], [3, false], [4, false]]);
+    expect(replies.map((m) => [m.rid, m.ok])).toEqual([[1, true], [2, false], [4, false]]);
 
     // A new game is a new world.
     handler.handle({ t: 'new', options: OPTIONS, player: null });
@@ -153,13 +152,8 @@ describe('sim handler', () => {
     ]);
   });
 
-  it('gives the whole world as a snapshot and loads it back', () => {
-    const { handler, sent } = started();
-    handler.handle({ t: 'snapshot', rid: 1 });
-    const reply = sent.at(-1)!;
-    if (reply.t !== 'reply' || !reply.ok) throw new Error('no snapshot');
-    expect(reply.value).toEqual(handler.world);
-
+  it('loads a world as it is', () => {
+    const { handler } = started();
     const other = setup();
     const world = structuredClone(handler.world!);
     other.handler.handle({ t: 'load', world });

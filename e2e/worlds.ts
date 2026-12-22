@@ -112,6 +112,14 @@ const WORLDS: Record<string, () => World> = {
     return w;
   },
 
+  /** The same with a stake too small to stop time for anything else. */
+  smallBid() {
+    const { w, player, privates } = firstDay();
+    w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 12, perStar: 0 };
+    privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.003));
+    return w;
+  },
+
   /** 20% of a company for whose shares somebody is certain to bid at the next month start. */
   bid() {
     const { w, player, privates } = firstDay();

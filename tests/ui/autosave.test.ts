@@ -190,6 +190,19 @@ describe('the automatic save', () => {
     expect(g.packs).toHaveLength(3);
   });
 
+  test('that failed because nothing can be stored here is not tried again by itself', async () => {
+    const g = game();
+    g.failWith(new StorageError('unavailable'));
+    g.day('2027-04-01');
+    await g.packs[0]!.resolve();
+    await wait(60_000);
+    expect(g.packs).toHaveLength(1);
+    expect(g.reports).toEqual(['saving', 'failed storageUnavailable']);
+    // The next occasion is taken all the same.
+    g.day('2027-07-01');
+    expect(g.packs).toHaveLength(2);
+  });
+
   test('that failed is not tried again once the game is closed', async () => {
     const g = game();
     g.failWith(new StorageError('storageFull'));

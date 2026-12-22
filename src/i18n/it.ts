@@ -368,6 +368,8 @@ export const it = {
     cash: 'Cassa',
     netWorth: 'Patrimonio',
     inTheRed: 'In rosso',
+    /** Out of the red, but months in the red still count until the next month end. */
+    cashAlarm: 'Allarme cassa',
     notifications: '{n} decisioni in attesa',
     notificationsOne: '1 decisione in attesa',
   },
@@ -376,6 +378,8 @@ export const it = {
     overview: 'Panoramica',
     portfolio: 'Portafoglio',
     deals: 'Operazioni',
+    /** What the number next to it counts. */
+    bids: 'Offerte ricevute che aspettano risposta',
     decisions: 'Decisioni',
     character: 'Personaggio',
     market: 'Mercato',
@@ -432,6 +436,8 @@ export const it = {
     stage: 'Fase: {stage}',
     employees: '{n} dipendenti',
     employeesOne: '1 dipendente',
+    /** Seen from outside. */
+    employeesAbout: 'circa {n} dipendenti',
     revenue: 'Fatturato annuo',
     profit: 'Utile annuo',
     loss: 'Perdita annua',
@@ -450,9 +456,9 @@ export const it = {
     trend: 'Andamento del fatturato',
     /** Under the stars of a private company. */
     reputation:
-      'Una giovane azienda ben vista costa di più, e una malvista di meno; più il fatturato cresce verso la quotazione, meno la fama conta nel prezzo.',
-    /** `{stake}` is the least that counts. */
-    sharper: 'Con una quota di almeno {stake} le stelle diventano più precise; se poi la tua quota scende sotto, tornano come prima.',
+      'Nel prezzo contano le stelle che vedono tutti: una giovane azienda ben vista costa di più, una malvista di meno. Il mercato cambia idea piano, e più l’azienda cresce meno la fama conta.',
+    /** `{stake}` is the least that counts, with its article. */
+    sharper: 'Con almeno {stake} dell’azienda vedi le stelle un po’ meglio, e molto meglio dopo tre anni. Se scendi sotto, si ricomincia.',
     quality: 'Qualità',
     ceo: 'Amministratore',
     ceoSkill: 'Sue capacità',
@@ -753,7 +759,7 @@ export const it = {
     /** By the least stake for which time stops. */
     thresholds: { '0': 'sempre', '0.01': 'con almeno l’1%', '0.1': 'con almeno il 10%' },
     thresholdHelp:
-      'È la tua quota nell’azienda. Vendita, liquidazione e quotazione fermano sempre il gioco; quello che non lo ferma lo trovi comunque qui.',
+      'È la tua quota nell’azienda. Vendita, liquidazione, quotazione e offerte per le tue azioni fermano sempre il gioco; quello che non lo ferma lo trovi comunque qui.',
     rounds: 'Aumenti di capitale nelle tue aziende',
     roundsLead: 'Se non sottoscrivi la tua parte, la tua quota diventa più piccola.',
     myPart: 'La tua parte: {amount}',
@@ -815,6 +821,8 @@ export const it = {
     twoThirds: 'Servono i due terzi dei voti espressi.',
     deadline: 'Si chiude il {date}, {left}, o prima se i voti bastano già a decidere.',
     waits: 'Puoi votare fino al {date}, {left}: la votazione ti aspetta.',
+    /** With too small a stake to be waited for. */
+    mayClose: 'Puoi votare fino al {date}, {left}, o finché gli altri non hanno già deciso.',
     weight: 'Il tuo voto pesa {stake} delle azioni.',
     votes: 'Voti finora',
     yes: 'A favore {share}',

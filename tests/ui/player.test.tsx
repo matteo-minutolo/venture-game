@@ -129,10 +129,22 @@ test('the net worth over time is only roughly known while it rests on estimates'
   expect(readout()).toBe('stima~€\u00a01.200.000');
 });
 
-test('the red flag stays while months in the red are counted, even with cash again', async () => {
+test('the bids that await an answer are counted next to Operazioni', async () => {
+  await play();
+  const deals = () => within(screen.getByRole('navigation')).getByRole('link', { name: /^Operazioni/ }).textContent;
+  await act(async () => useStore.setState({ header: { ...HEADER, pendingBidIds: [] } }));
+  expect(deals()).toBe('Operazioni');
+  await act(async () => useStore.setState({ header: { ...HEADER, pendingBidIds: [7, 8] } }));
+  expect(deals()).toBe('Operazioni2');
+});
+
+test('with cash again, but months in the red still counted, the flag says that it is not over', async () => {
   FakeWorker.answers.character = character({ negativeMonths: 1 });
   await play();
   await act(async () => useStore.setState({ header: { ...HEADER, cash: 50_00 } }));
+  expect(screen.getByRole('link', { name: 'Allarme cassa' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'In rosso' })).toBeNull();
+  await act(async () => useStore.setState({ header: { ...HEADER, cash: -50_00 } }));
   expect(screen.getByRole('link', { name: 'In rosso' })).toBeTruthy();
 });
 

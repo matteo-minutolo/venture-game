@@ -15,7 +15,7 @@ import { commit, openRound } from '../../src/engine/rounds';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
 import { ESCROW, PUBLIC, WORLD } from '../../src/engine/types';
 import type {
-  Command, Company, Id, Motion, NewsKind, ProposableKind, World,
+  Command, Company, Id, Motion, MotionKind, NewsKind, ProposableKind, World,
 } from '../../src/engine/types';
 import { trueValuePerShare } from '../../src/engine/valuation';
 import { companyView, decisionsView, headerView } from '../../src/engine/views';
@@ -129,6 +129,47 @@ describe('the player’s vote', () => {
 });
 
 describe('a motion on which the player has not voted', () => {
+  /** With a player who wants to be asked however little they have. */
+  const asked = (...args: Parameters<typeof setup>) => {
+    const s = setup(...args);
+    s.w.settings.pauseThreshold = 0;
+    return s;
+  };
+
+  it('waits only for a stake from which the game stops, or for what ends the holding', () => {
+    const day = (kind: MotionKind, shares: number, over: { threshold?: number; pause?: boolean } = {}) => {
+      const { w, c, vote } = setup(shares);
+      w.settings.pauseThreshold = over.threshold ?? 0.01;
+      w.settings.autoPauseOnDecision = over.pause ?? true;
+      const payload: Record<string, number> =
+        kind === 'dividend' ? { total: 1_000_000 } : kind === 'acquisition' ? { acquirerId: 999_999, pricePerShare: 1 } : {};
+      const m = openMotion(w, c.id, kind, null, payload);
+      // Free to vote as long as it is open, and it shows.
+      expect(w.attention.motionIds).toEqual([m.id]);
+      const { waitsForMe } = decisionsView(w, w.playerId!).open[0]!;
+      advanceDay(w);
+      // The others settle it on the first day.
+      expect(m.status === 'open').toBe(waitsForMe);
+      return { m, vote };
+    };
+    expect(day('dividend', 9_999).m.status).toBe('passed');
+    expect(day('dividend', 10_000).m.status).toBe('open');
+    expect(day('dividend', 99_999, { threshold: 0.1 }).m.status).toBe('passed');
+    expect(day('dividend', 100_000, { threshold: 0.1 }).m.status).toBe('open');
+    expect(day('dividend', 1, { threshold: 0 }).m.status).toBe('open');
+    for (const kind of ['acquisition', 'liquidation', 'ipo'] as const) {
+      expect(day(kind, 1).m.status, kind).toBe('open');
+    }
+    // By the stake, not by whether time stops at all.
+    expect(day('dividend', 10_000, { pause: false }).m.status).toBe('open');
+
+    const { w, c, vote } = setup(9_999);
+    const early = openMotion(w, c.id, 'dividend', null, { total: 1_000_000 });
+    expect(vote(early, 'no')).toEqual(OK);
+    advanceDay(w);
+    expect(early).toMatchObject({ status: 'passed', votes: { [w.playerId!]: 'no' } });
+  });
+
   const inFourteenDays = (w: World, m: Motion, status: Motion['status']) => {
     advanceDays(w, 13);
     expect(m.status).toBe('open');
@@ -139,7 +180,7 @@ describe('a motion on which the player has not voted', () => {
 
   it('stays open although the others have settled it, and closes as soon as they vote', () => {
     for (const choice of ['yes', 'no'] as const) {
-      const { w, player, c, vote } = setup(1);
+      const { w, player, c, vote } = asked(1);
       const m = openMotion(w, c.id, 'seekSale', null);
       advanceDays(w, 3);
       expect(m.status).toBe('open');
@@ -155,10 +196,10 @@ describe('a motion on which the player has not voted', () => {
   });
 
   it('closes at the deadline as the others voted, whether they pass or reject it', () => {
-    const rejected = setup(400_000);
+    const rejected = asked(400_000);
     inFourteenDays(rejected.w, openMotion(rejected.w, rejected.c.id, 'seekSale', null), 'rejected');
     expect(rejected.w.attention.motionIds).toEqual([]);
-    const passed = setup(1);
+    const passed = asked(1);
     const m = openMotion(passed.w, passed.c.id, 'dividend', null, { total: 1_000_000 });
     inFourteenDays(passed.w, m, 'passed');
     expect(newsOf(passed.w, 'dividend')).toHaveLength(1);
@@ -166,28 +207,28 @@ describe('a motion on which the player has not voted', () => {
   });
 
   it('waits for them if they proposed it, too, and cannot be proposed over and over', () => {
-    const { w, propose, latest } = setup(200_000);
+    const { w, propose, latest } = asked(200_000);
     propose('replaceCeo');
     inFourteenDays(w, latest(), 'rejected');
     expect(propose('replaceCeo')).toEqual(refused('notAllowed'));
   });
 
   it('waits also when the vote of someone else would settle it', () => {
-    const { w, boss, c, vote } = setup(400_000);
+    const { w, boss, c, vote } = asked(400_000);
     const m = openMotion(w, c.id, 'replaceCeo', null);
     castVote(w, m.id, boss, 'yes');
     expect(m.status).toBe('open');
     vote(m, 'no');
     expect(m.status).toBe('passed');
     // Nothing holds it when the player has none of the company.
-    const other = setup(0);
+    const other = asked(0);
     const free = openMotion(other.w, other.c.id, 'replaceCeo', null);
     castVote(other.w, free.id, other.boss, 'yes');
     expect(free.status).toBe('passed');
   });
 
   it('waits no more once they have sold out, or lost the game', () => {
-    const { w, c } = setup(10_000, { listed: true, price: 1_00 });
+    const { w, c } = asked(10_000, { listed: true, price: 1_00 });
     const m = openMotion(w, c.id, 'seekSale', null);
     advanceDays(w, 2);
     const sell = (shares: number) =>
@@ -199,7 +240,7 @@ describe('a motion on which the player has not voted', () => {
     advanceDay(w);
     expect(m.status).toBe('rejected');
 
-    const over = setup(10_000);
+    const over = asked(10_000);
     over.w.player!.gameOver = true;
     const last = openMotion(over.w, over.c.id, 'seekSale', null);
     advanceDay(over.w);
@@ -208,7 +249,7 @@ describe('a motion on which the player has not voted', () => {
 
   it('says when the others have already decided it', () => {
     const seen = (kind: 'replaceCeo' | 'seekSale', mine: number, theirs: 'yes' | 'no' | null) => {
-      const { w, player, boss, c } = setup(mine);
+      const { w, player, boss, c } = asked(mine);
       const m = openMotion(w, c.id, kind, null);
       if (theirs !== null) m.votes[boss] = theirs;
       const { decidedWithoutMe, myVoteDecides } = decisionsView(w, player).open[0]!;
@@ -227,7 +268,7 @@ describe('a motion on which the player has not voted', () => {
     expect(seen('seekSale', 666_666, 'no')).toBe('fails');
     expect(seen('seekSale', 666_667, 'no')).toBeNull();
 
-    const { w, player, c, vote } = setup(1);
+    const { w, player, c, vote } = asked(1);
     const m = openMotion(w, c.id, 'seekSale', null);
     advanceDay(w);
     expect(decisionsView(w, player).open[0]).toMatchObject({ decidedWithoutMe: 'fails', myVote: null });
@@ -237,7 +278,7 @@ describe('a motion on which the player has not voted', () => {
 
   it('does not let a company waiting for capital go bankrupt', () => {
     const run = (isAsking: boolean) => {
-      const { w, c } = setup(1, { stage: 'early', distressMonths: 99, revenueM: 0 });
+      const { w, c } = asked(1, { stage: 'early', distressMonths: 99, revenueM: 0 });
       for (const p of c.history) p.profit = -50_000_00;
       transfer(w, c.id, WORLD, 1_000_000_00 + 5_000_00, 'costs');
       w.day += 24; // 25 January: the health of companies is checked on 1 February
@@ -262,7 +303,7 @@ describe('a motion on which the player has not voted', () => {
 
   it('delays an offer, whose buyer must still have the money at the end', () => {
     const run = (isBroke: boolean) => {
-      const { w, c } = setup(1);
+      const { w, c } = asked(1);
       const fund = mkFund(w).id;
       transfer(w, WORLD, fund, 1_000_000_000_00, 'seed');
       const m = openMotion(w, c.id, 'acquisition', null, { acquirerId: fund, pricePerShare: 100_00 });
@@ -724,6 +765,7 @@ describe('what waits for the player', () => {
 
   it('includes an older vote after buying in, which does not stop time', () => {
     const { w, player, boss, c } = setup(0);
+    w.settings.pauseThreshold = 0;
     const m = openMotion(w, c.id, 'seekSale', null);
     transferShares(w, c.id, boss, player, 10);
     expect(headerView(w, player).pendingDecisions).toBe(1);

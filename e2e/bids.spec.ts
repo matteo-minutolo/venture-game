@@ -35,3 +35,14 @@ test('a bid for shares of the player stops time, is listed with its terms and ca
   await expect(news.nth(0)).toHaveText(/^Vendi 100 azioni di .+ a €.+ per azione\.$/);
   await expect(news.nth(1)).toHaveText(/^Un investitore offre €.+ per azione per .+ azioni di .+ che possiedi\.$/);
 });
+
+test('time stops for a bid even with a tiny stake, and the bid is counted next to Operazioni', async ({ page }) => {
+  await openWorld(page, 'smallBid');
+  const deals = page.getByRole('navigation').getByRole('link', { name: /^Operazioni/ });
+  await expect(deals).toHaveText('Operazioni');
+  await page.keyboard.press('3');
+  await expect(page.getByTestId('bid-notice')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Pausa' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('date')).toHaveText('1 feb 2027');
+  await expect(deals).toHaveText('Operazioni1');
+});

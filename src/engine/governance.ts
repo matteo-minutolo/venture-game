@@ -79,9 +79,23 @@ function earlyOutcome(w: World, m: Motion): Outcome | null {
   return 3 * no > total ? 'rejected' : null;
 }
 
-/** The outcome that no further vote can change, unless the player still has to have their say. */
+/** They end or transform a holding, so the player is asked however small it is. */
+const EXTRAORDINARY: readonly MotionKind[] = ['acquisition', 'liquidation', 'ipo'];
+
+/**
+ * Whether the player is to be asked about the motion, and not only free to vote:
+ * by the stake from which they want the game to stop, whether or not it does stop.
+ */
+export function asksPlayer(w: World, { kind, companyId }: Motion): boolean {
+  const player = playerOf(w);
+  if (player === null) return false;
+  const held = stake(w, companyId, player.id);
+  return held > 0 && (EXTRAORDINARY.includes(kind) || held >= w.settings.pauseThreshold);
+}
+
+/** The outcome that no further vote can change, unless the player is asked and still has to answer. */
 function settledOutcome(w: World, m: Motion): Outcome | null {
-  return awaitsPlayer(w, m) ? null : earlyOutcome(w, m);
+  return awaitsPlayer(w, m) && asksPlayer(w, m) ? null : earlyOutcome(w, m);
 }
 
 const mayVote = (w: World, m: Motion, holderId: Id) =>
@@ -194,7 +208,7 @@ export function isDecidingExit(w: World, companyId: Id): boolean {
   );
 }
 
-/** Records or replaces a vote; closes the motion if that settles it and the player is not awaited. */
+/** Records or replaces a vote; closes the motion if that settles it and the player is not still being asked. */
 export function castVote(w: World, motionId: Id, holderId: Id, vote: 'yes' | 'no'): void {
   const motion = w.motions[motionId];
   if (motion === undefined) throw new Error(`unknown motion ${motionId}`);
@@ -257,7 +271,7 @@ function isInFavour(w: World, c: Company, m: Motion, holderId: Id, isFund: boole
 
 /**
  * Collects the AI votes of motions opened yesterday, closes what is due, or settled
- * without the player being awaited, and returns every motion passed or rejected since the previous call
+ * without the player being asked, and returns every motion passed or rejected since the previous call
  * (votes cast in between included), by ascending id. `voteOf` returning null
  * means abstaining.
  */

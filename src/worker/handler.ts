@@ -188,9 +188,6 @@ export function createSimHandler(post: (m: FromWorker) => void, compress = gzip)
         reply(msg.rid, (w) => applyCommand(sound(w), msg.cmd));
         tickNow();
         break;
-      case 'snapshot':
-        reply(msg.rid, sound);
-        break;
       case 'pack':
         pack(msg.rid);
         break;

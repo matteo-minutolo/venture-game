@@ -165,6 +165,8 @@ interface Props {
 
 export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
   const { id, kind, myVote, myVoteDecides, decidedWithoutMe, proposer } = motion;
+  const toVote = motion.waitsForMe ? t.waits : t.mayClose;
+  const deadline = myVote === null ? toVote : t.deadline;
   const text = t.motion[kind];
   const card = useRef<HTMLLIElement>(null);
   const isSought = useStore((s) => s.params.motionId === id);
@@ -217,7 +219,7 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
         {decidedWithoutMe !== null && <p className="decides">{t.decidedWithoutMe[decidedWithoutMe]}</p>}
         <p className="quiet">{myVote === null ? t.notYet : t.canChange}</p>
         <p className="quiet num">
-          {fill(myVote === null ? t.waits : t.deadline, { date: fmtDate(motion.deadlineIso), left: daysLeft(motion.daysLeft) })}
+          {fill(deadline, { date: fmtDate(motion.deadlineIso), left: daysLeft(motion.daysLeft) })}
         </p>
       </div>
     </li>

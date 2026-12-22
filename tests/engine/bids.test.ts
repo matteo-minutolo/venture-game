@@ -156,11 +156,9 @@ describe('a bid for shares of the player', () => {
     expect(alertsOf(w)).toEqual({
       stops: true, notices: [{ kind: 'bid', bids: [{ bidId: bid.id, companyId: c.id, companyName: c.name }] }],
     });
-    // Not for a stake below the one the player has chosen, nor the day after.
+    // However small the stake, since it does not last long; but not the day after.
     w.settings.pauseThreshold = 0.5;
-    expect(alertsOf(w).stops).toBe(false);
-    expect(alertsOf(w).notices).toHaveLength(1);
-    w.settings.pauseThreshold = 0;
+    expect(alertsOf(w).stops).toBe(true);
     w.settings.autoPauseOnDecision = false;
     expect(alertsOf(w).stops).toBe(false);
     w.settings.autoPauseOnDecision = true;

@@ -1,13 +1,12 @@
 /** What a day has brought for the player to decide, and whether it is worth stopping time. */
 import { isoFromDay } from '../engine/calendar';
 import { stake } from '../engine/captable';
-import type { Id, MotionKind, Round, World } from '../engine/types';
+import { asksPlayer } from '../engine/governance';
+import type { Id, Round, World } from '../engine/types';
 import { companyOf } from '../engine/util';
 import { roundsAwaiting } from '../engine/views';
 import type { RoundAlert, TickNotice } from './protocol';
 
-/** They end or transform a holding, so they stop time however small it is. */
-const EXTRAORDINARY: readonly MotionKind[] = ['acquisition', 'liquidation', 'ipo'];
 /** Days before a round closes when whoever has not subscribed is told again. */
 const REMINDER_DAYS = 5;
 
@@ -18,7 +17,8 @@ const alertOf = (w: World, { id, companyId, closesDay }: Round): RoundAlert => (
 /**
  * To be asked right after a day has passed. What the player proposed was opened
  * between days, so it is not of today. A round is told in any case, but stops time
- * only when it opens; a bid for the player's shares, on the day it comes.
+ * only when it opens; a bid for the player's shares, on the day it comes and
+ * however few they are, since it does not last long.
  */
 export function alertsOf(w: World): { stops: boolean; notices: TickNotice[] } {
   const player = w.playerId;
@@ -28,8 +28,7 @@ export function alertsOf(w: World): { stops: boolean; notices: TickNotice[] } {
 
   const hasDecision = w.attention.motionIds
     .map((id) => w.motions[id]!)
-    .some(({ kind, companyId, openedDay }) => openedDay === w.day
-      && (counts(companyId) || (autoPauseOnDecision && EXTRAORDINARY.includes(kind))));
+    .some((m) => m.openedDay === w.day && autoPauseOnDecision && asksPlayer(w, m));
   const waiting = roundsAwaiting(w, player);
   const opened = waiting.filter((r) => r.openedDay === w.day);
   const closing = waiting.filter((r) => r.openedDay !== w.day && r.closesDay - w.day === REMINDER_DAYS);
@@ -46,6 +45,6 @@ export function alertsOf(w: World): { stops: boolean; notices: TickNotice[] } {
       bids: bids.map(({ id, companyId }) => ({ bidId: id, companyId, companyName: companyOf(w, companyId).name })),
     });
   }
-  const stops = hasDecision || opened.some((r) => counts(r.companyId)) || bids.some((b) => counts(b.companyId));
+  const stops = hasDecision || opened.some((r) => counts(r.companyId)) || (autoPauseOnDecision && bids.length > 0);
   return { stops, notices };
 }

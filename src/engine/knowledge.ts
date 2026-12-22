@@ -9,13 +9,15 @@ import { balance } from './ledger';
 import { hash01 } from './rng';
 import { WORLD } from './types';
 import type { Access, Cents, Company, Day, Estimate, Field, Id, Trend, World } from './types';
-import { annualProfit, annualRevenue, revenueByYear, trueValuation } from './valuation';
+import { annualProfit, annualRevenue, revenueByYear, staffIn, trueValuation } from './valuation';
 
 /** Position of each field in the hash behind its error. */
 const FIELD_INDEX: Record<Field, number> = { revenueY: 0, profitY: 1, cash: 2, valuation: 3 };
 const WHAT_INDEX = { quality: 0, ceo: 1 } as const;
 /** In the place of a field in the hash behind the error of a trend, apart from all of them. */
 const TREND_INDEX = 4;
+/** The same for how many people work there. */
+const STAFF_INDEX = 5;
 /**
  * How close an observer looks. Each level draws its own errors: were they shared,
  * comparing the ranges of two levels would give the truth away.
@@ -119,6 +121,24 @@ export function estimate(w: World, observerId: Id, c: Company, f: Field, truth?:
     return blurred(w, observerId, c, f, LEVEL.holder, HOLDER_VALUATION_ERROR, truth);
   }
   return exactly(access === 'holder' ? truthOf(w, c, f) : published(w, c, f));
+}
+
+/**
+ * How many people work there: exactly for shareholders and for listed companies.
+ * An outsider counts them from afar, as of the last quarter start, with the error of
+ * the other figures: staff follows revenue so closely that it would give it away.
+ */
+export function employeesSeen(w: World, observerId: Id, c: Company): { count: number; exact: boolean } {
+  if (accessOf(w, observerId, c) !== 'outsider') return { count: c.employees, exact: true };
+  const cutoff = quarterStart(w.day);
+  const past = c.history.filter((p) => p.day <= cutoff).at(-1);
+  // Nothing yet: a handful of founders.
+  if (past === undefined) return { count: c.employees, exact: true };
+  const eyes = observerId === w.playerId ? WORLD : observerId;
+  const u = 2 * hash01(w.seed, eyes, c.id, STAFF_INDEX, quarterIndex(w.day), LEVEL.outsider) - 1;
+  const spread = 1 + w.pack.params.knowledge.outsiderFinancialError;
+  const seen = Number((staffIn(w, c, past) * spread ** u).toPrecision(2));
+  return { count: Math.max(1, Math.round(seen)), exact: false };
 }
 
 /**

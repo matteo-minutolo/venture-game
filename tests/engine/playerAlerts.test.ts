@@ -128,6 +128,18 @@ describe('a round in a company of the player', () => {
     }
   });
 
+  it('stops time for a bid all the same, with a stake far below the threshold', () => {
+    const { w, c, boss } = setup(300);
+    const [id] = [w.nextId++];
+    w.player!.bids[id!] = {
+      id: id!, companyId: c.id, buyerId: boss, shares: 300, pricePerShare: 1_00, openedDay: w.day, expiresDay: w.day + 14,
+    };
+    w.attention.bidIds = [id!];
+    expect(alertsOf(w)).toMatchObject({ stops: true, notices: [{ kind: 'bid', bids: [{ bidId: id }] }] });
+    applyCommand(w, { c: 'setAutoPause', on: false });
+    expect(alertsOf(w)).toMatchObject({ stops: false, notices: [{ kind: 'bid' }] });
+  });
+
   it('is among what there is to decide until it closes', () => {
     const { w, player, c } = setup(200_000);
     const round = openRound(w, c.id, 1_000_000_00);

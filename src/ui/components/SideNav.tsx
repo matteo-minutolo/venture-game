@@ -17,6 +17,7 @@ export function SideNav() {
   const gameName = useStore((s) => s.gameName);
   const hasPlayer = useStore((s) => s.hasPlayer);
   const pending = useStore((s) => s.header?.pendingDecisions ?? 0);
+  const bids = useStore((s) => s.header?.pendingBidIds.length ?? 0);
   return (
     <nav className="side" aria-label={it.nav.label}>
       <p className="game-name" title={gameName}>
@@ -36,6 +37,11 @@ export function SideNav() {
               {entry === 'decisions' && pending > 0 && (
                 <span className="badge num" aria-hidden="true">
                   {fmtNumber(pending)}
+                </span>
+              )}
+              {entry === 'deals' && bids > 0 && (
+                <span className="badge num" title={it.nav.bids}>
+                  {fmtNumber(bids)}
                 </span>
               )}
             </Link>

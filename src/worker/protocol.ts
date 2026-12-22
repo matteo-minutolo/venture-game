@@ -15,7 +15,6 @@ export type ToWorker =
   | { t: 'query'; rid: number; q: string; args: unknown[] }
   | { t: 'command'; rid: number; cmd: Command }
   /** Returns the full World. */
-  | { t: 'snapshot'; rid: number }
   /** Returns a `PackedWorld`, for saving: made here, so that the page never stops for it. */
   | { t: 'pack'; rid: number };
 

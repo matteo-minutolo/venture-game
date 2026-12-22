@@ -209,8 +209,12 @@ export class Autosave {
       this.endedAt = Date.now();
       report({ phase: 'saved' });
     } catch (error) {
-      if (!this.ended) this.retry = setTimeout(() => this.request(), RETRY_MS);
-      report(this.ended ? { phase: 'idle' } : { phase: 'failed', why: refusalOf(error) });
+      const why = refusalOf(error);
+      // Where nothing can be stored at all, as in a private window, trying again is no use.
+      if (!this.ended && why !== 'storageUnavailable') {
+        this.retry = setTimeout(() => this.request(), RETRY_MS);
+      }
+      report(this.ended ? { phase: 'idle' } : { phase: 'failed', why });
     }
   }
 }

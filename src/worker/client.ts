@@ -47,10 +47,6 @@ export class SimClient {
     return this.request<CommandResult>((rid) => ({ t: 'command', rid, cmd }));
   }
 
-  snapshot(): Promise<World> {
-    return this.request<World>((rid) => ({ t: 'snapshot', rid }));
-  }
-
   /** The world ready to be stored; rejects if the simulation broke or the world could not be loaded again. */
   pack(): Promise<PackedWorld> {
     return this.request<PackedWorld>((rid) => ({ t: 'pack', rid }));

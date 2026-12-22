@@ -650,10 +650,13 @@ input[aria-invalid='true'] {
 .top-hint {
   min-width: 0;
   margin: 0 18px;
-  overflow: hidden;
   color: var(--brass);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.judgement-note {
+  margin: 12px 0 0;
 }
 
 .observer {

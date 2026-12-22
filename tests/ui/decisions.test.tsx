@@ -128,6 +128,13 @@ describe('an open vote', () => {
     expect(card().textContent).not.toContain('Con il tuo voto');
   });
 
+  test('with a stake too small to be waited for, says that the vote may close first', async () => {
+    decisions({ open: [motion({ waitsForMe: false })] });
+    await play('decisions');
+    expect(card().textContent).toContain('Puoi votare fino al 15 gen 2027, fra 14 giorni, o finché gli altri non hanno già deciso.');
+    expect(card().textContent).not.toContain('ti aspetta');
+  });
+
   test('takes one click, shows the vote, and lets it be changed', async () => {
     decisions({ open: [motion()] });
     const worker = await play('decisions');

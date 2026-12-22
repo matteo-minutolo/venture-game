@@ -86,3 +86,57 @@ test('filters, sorting and the way back to the same place in the market', async 
   await page.goBack();
   await expect(page.getByTestId('date')).toHaveText('1 gen 2027');
 });
+
+test('the news always say their day, and are found again where they were left', async ({ page }) => {
+  await startGame(page);
+  await page.keyboard.press('4');
+  await expect(page.getByTestId('date')).toHaveText(/2028/, { timeout: 30_000 });
+  await page.keyboard.press('Space');
+  await page.getByRole('link', { name: 'Notizie' }).click();
+  const group = page.getByRole('button', { name: 'Aumenti di capitale' });
+  await group.click();
+
+  const list = page.getByRole('group', { name: 'Notizie', exact: true });
+  await list.hover();
+  await page.mouse.wheel(0, 36 * 40 + 10);
+  const link = page.getByTestId('news-item').locator('a').nth(12);
+  await expect(page.getByTestId('news-day')).toHaveText(/^\d+ \w{3} \d{4}$/);
+  const top = await list.evaluate((e) => e.scrollTop);
+  expect(top).toBeGreaterThan(1000);
+  await link.click();
+  await expect(page.getByTestId('company-name')).toBeVisible();
+  await page.getByRole('button', { name: 'Indietro' }).click();
+  await expect(group).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => list.evaluate((e) => e.scrollTop)).toBe(top);
+});
+
+test('when the simulation breaks, time stops for good and the player can start again', async ({ page }) => {
+  // The clock of the worker breaks down after a while, in the middle of a slice.
+  await page.route('**/sim.worker*.js', async (route) => {
+    const response = await route.fetch();
+    const breakClock = `{ const now = performance.now.bind(performance); let reads = 0;
+      performance.now = () => { if (++reads === 300) throw new Error('orologio rotto'); return now(); }; }`;
+    await route.fulfill({ response, body: breakClock + (await response.text()) });
+  });
+  await startGame(page);
+  await page.keyboard.press('4');
+  const notice = page.getByRole('alert');
+  await expect(notice).toContainText('orologio rotto', { timeout: 20_000 });
+  const date = await page.getByTestId('date').textContent();
+  expect(date).not.toBe('1 gen 2027');
+
+  await page.keyboard.press('4');
+  await page.getByRole('link', { name: 'Notizie' }).click();
+  await expect(page.getByTestId('news-item').first()).toBeVisible();
+  await page.getByRole('link', { name: 'Mercato' }).click();
+  await page.locator('[data-index] .company-link').first().click();
+  await expect(page.getByTestId('company-name')).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('date')).toHaveText(date!);
+  await page.screenshot({ path: test.info().outputPath('errore.png') });
+
+  await notice.getByRole('button', { name: 'Nuova partita' }).click();
+  await page.getByRole('button', { name: 'Inizia' }).click();
+  await expect(page.getByTestId('date')).toHaveText('1 gen 2027');
+  await expect(notice).toHaveCount(0);
+});

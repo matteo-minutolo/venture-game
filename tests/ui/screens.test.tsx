@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { dayFromIso } from '../../src/engine/calendar';
 import type { NewsKind } from '../../src/engine/types';
 import type { CompanyView, NewsView } from '../../src/engine/viewTypes';
@@ -9,32 +9,14 @@ import { NewsLine } from '../../src/ui/components/NewsLine';
 import { CompanyPage } from '../../src/ui/screens/CompanyPage';
 import { useStore } from '../../src/ui/store';
 import { useSimQuery } from '../../src/ui/useSimQuery';
-import type { SimClient } from '../../src/worker/client';
+import { fakeClient, news } from './helpers';
 
 const initial = useStore.getState();
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   useStore.setState(initial, true);
 });
-
-/** A client whose answers are given by hand, in any order. */
-function fakeClient() {
-  const asked: { args: unknown[]; answer(value: unknown): void }[] = [];
-  const client = {
-    query: (_q: string, ...args: unknown[]) =>
-      new Promise((resolve) => asked.push({ args, answer: resolve })),
-    onTick: () => () => {},
-  };
-  useStore.setState({ client: client as unknown as SimClient });
-  return asked;
-}
-
-function news(kind: NewsKind, change: Partial<NewsView> = {}): NewsView {
-  return {
-    id: 1, dateIso: '2027-01-01', kind, companyId: 20, companyName: 'Alfa', personName: null,
-    acquirer: null, data: {}, concernsPlayer: false, ...change,
-  };
-}
 
 function sentence(n: NewsView): string | null {
   const { container, unmount } = render(<NewsLine news={n} />);
@@ -81,7 +63,7 @@ describe('NewsLine', () => {
 });
 
 test('a late answer to an old question is dropped', async () => {
-  const asked = fakeClient();
+  const { asked } = fakeClient();
   function Probe({ id }: { id: number }) {
     return <p>{useSimQuery<string>('company', id).answer?.value ?? 'niente'}</p>;
   }
@@ -93,8 +75,44 @@ test('a late answer to an old question is dropped', async () => {
   expect(screen.getByText('seconda')).toBeTruthy();
 });
 
+test('while days pass, a question is asked again at most every half second', async () => {
+  vi.useFakeTimers();
+  const { asked, tick } = fakeClient();
+  function Probe() {
+    return <p>{useSimQuery<string>('header').answer?.value ?? 'niente'}</p>;
+  }
+  render(<Probe />);
+  expect(asked).toHaveLength(1);
+  await act(async () => asked[0]!.answer('a'));
+
+  // Ten ticks a second for one second.
+  for (let i = 0; i < 10; i++) {
+    tick();
+    await act(async () => vi.advanceTimersByTime(49));
+  }
+  expect(asked).toHaveLength(1);
+  await act(async () => vi.advanceTimersByTime(20));
+  expect(asked).toHaveLength(2);
+
+  // No second question while one is waiting; the days passed meanwhile are caught up with after.
+  for (let i = 0; i < 20; i++) {
+    tick();
+    await act(async () => vi.advanceTimersByTime(100));
+  }
+  expect(asked).toHaveLength(2);
+  await act(async () => asked[1]!.answer('b'));
+  await act(async () => vi.advanceTimersByTime(1));
+  expect(asked).toHaveLength(3);
+
+  // And nothing more once time stops.
+  await act(async () => asked[2]!.answer('c'));
+  await act(async () => vi.advanceTimersByTime(5000));
+  expect(asked).toHaveLength(3);
+  expect(screen.getByText('c')).toBeTruthy();
+});
+
 test('the page of an acquired company shows how it ended', async () => {
-  const asked = fakeClient();
+  const { asked } = fakeClient();
   render(<CompanyPage id={20} />);
   const view: CompanyView = {
     status: 'ended', row: null, ceo: null, qualityStars: null, access: 'outsider', profitY: null,

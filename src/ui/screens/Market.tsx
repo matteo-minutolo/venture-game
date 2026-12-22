@@ -48,7 +48,7 @@ const COLUMNS: Column<CompanyRow, CompanySort['by']>[] = [
   {
     id: 'stage',
     title: column.stage,
-    width: 'minmax(128px, 1fr)',
+    width: 'minmax(134px, 1fr)',
     sortBy: 'stage',
     cell: (c) => <StageTag stage={c.stage} />,
   },
@@ -147,7 +147,7 @@ function Filters({ filter, onChange }: { filter: CompanyFilter; onChange(f: Comp
 }
 
 export function Market() {
-  const { filter, sort, scrollTop } = useStore((s) => s.market);
+  const { filter, sort, scroll } = useStore((s) => s.market);
   const setMarket = useStore((s) => s.setMarket);
   const go = useStore((s) => s.go);
   const [first, setFirst] = useState(0);
@@ -182,9 +182,9 @@ export function Market() {
           onSort={onSort}
           onOpen={(c) => go('company', { companyId: c.id })}
           onScrollTo={setFirst}
-          initialScroll={scrollTop}
-          onLeave={(top) => setMarket({ scrollTop: top })}
-          resetKey={JSON.stringify([filter, sort])}
+          rowsKey={JSON.stringify([filter, sort])}
+          scroll={scroll}
+          onLeave={(left) => setMarket({ scroll: left })}
         />
       )}
       {rows.failed && rows.total === null && <p className="empty">{it.common.failed}</p>}

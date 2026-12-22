@@ -1,8 +1,10 @@
 /** A table of any length: only the rows in view exist, and only those near it are fetched. */
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { fill, it } from '../../i18n/it';
+import type { KeptScroll } from '../store';
+import { useKeptScroll } from '../useKeptScroll';
 
 const ROW_HEIGHT = 34;
 const HEADER_HEIGHT = 34;
@@ -34,11 +36,11 @@ interface Props<Row, By> {
   onOpen?(row: Row): void;
   /** Tells which row is the first in view. */
   onScrollTo?(first: number): void;
-  /** Where to start from, and where it was left. */
-  initialScroll?: number;
-  onLeave?(scrollTop: number): void;
-  /** The table goes back to its top when this changes. */
-  resetKey?: string;
+  /** Tells one choice of rows from another; the table goes back to its top when it changes. */
+  rowsKey?: string;
+  /** Where the table was left, and how to remember it. */
+  scroll?: KeptScroll;
+  onLeave?(scroll: KeptScroll): void;
 }
 
 /** Moves the focus between the links of the rows with the arrow keys. */
@@ -52,43 +54,30 @@ function moveFocus(e: KeyboardEvent<HTMLElement>): void {
 }
 
 export function DataTable<Row, By extends string>(props: Props<Row, By>) {
-  const { label, columns, total, rowAt, sort, onSort, onOpen, onScrollTo, resetKey } = props;
+  const { label, columns, total, rowAt, sort, onSort, onOpen, onScrollTo } = props;
+  const { rowsKey = '', scroll, onLeave } = props;
   const scroller = useRef<HTMLDivElement>(null);
   /** Rows may change under the pointer between press and release: the one pressed counts. */
   const pressed = useRef<Row | undefined>(undefined);
+  const initialScroll = useKeptScroll(scroller, rowsKey, scroll, onLeave);
   const virtual = useVirtualizer({
     count: total,
     getScrollElement: () => scroller.current,
     estimateSize: () => ROW_HEIGHT,
-    initialOffset: props.initialScroll ?? 0,
+    initialOffset: initialScroll,
     paddingStart: HEADER_HEIGHT,
     scrollPaddingStart: HEADER_HEIGHT,
     overscan: 8,
   });
 
+  // In this order: the first call brings the range up to date.
+  const items = virtual.getVirtualItems();
   const first = virtual.range?.startIndex ?? 0;
   useEffect(() => onScrollTo?.(first), [first, onScrollTo]);
 
-  const { initialScroll = 0, onLeave } = props;
-  const leave = useRef(onLeave);
-  leave.current = onLeave;
-  useLayoutEffect(() => {
-    const element = scroller.current;
-    if (element === null) return;
-    element.scrollTop = initialScroll;
-    return () => leave.current?.(element.scrollTop);
-    // Only on the way in and out.
-  }, []);
-
-  const lastReset = useRef(resetKey);
-  useEffect(() => {
-    if (lastReset.current !== resetKey) scroller.current?.scrollTo(0, 0);
-    lastReset.current = resetKey;
-  }, [resetKey]);
-
   const grid = { gridTemplateColumns: columns.map((c) => c.width).join(' ') };
   return (
-    <div className="table-scroll" ref={scroller}>
+    <div className="table-scroll" ref={scroller} tabIndex={0} role="region" aria-label={label}>
       <div
         role="table"
         aria-label={label}
@@ -125,7 +114,7 @@ export function DataTable<Row, By extends string>(props: Props<Row, By>) {
             );
           })}
         </div>
-        {virtual.getVirtualItems().map(({ index, start }) => {
+        {items.map(({ index, start }) => {
           const row = rowAt(index);
           return (
             <div
@@ -137,8 +126,7 @@ export function DataTable<Row, By extends string>(props: Props<Row, By>) {
               style={{ ...grid, transform: `translateY(${start}px)` }}
               onPointerDown={() => (pressed.current = row)}
               onClick={() => {
-                const target = pressed.current ?? row;
-                if (target !== undefined) onOpen?.(target);
+                if (pressed.current !== undefined) onOpen?.(pressed.current);
               }}
             >
               {columns.map((c) => (

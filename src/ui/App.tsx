@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { it } from '../i18n/it';
+import { fill, it } from '../i18n/it';
 import { SideNav } from './components/SideNav';
 import { TopBar } from './components/TopBar';
 import { CompanyPage } from './screens/CompanyPage';
@@ -9,6 +9,21 @@ import { NewsScreen } from './screens/NewsScreen';
 import { Rankings } from './screens/Rankings';
 import { listenToShortcuts } from './shortcuts';
 import { followHistory, useStore } from './store';
+
+/** Says that the game has stopped for good, and offers the way out. */
+function CrashNotice({ error }: { error: string }) {
+  const leaveGame = useStore((s) => s.leaveGame);
+  return (
+    <div className="crash" role="alert">
+      <p>
+        {it.app.crashed} <span className="crash-detail">{fill(it.app.crashDetail, { error })}</span>
+      </p>
+      <button type="button" className="control" onClick={leaveGame}>
+        {it.title.newGame}
+      </button>
+    </div>
+  );
+}
 
 function CurrentScreen() {
   const screen = useStore((s) => s.screen);
@@ -28,7 +43,7 @@ function CurrentScreen() {
 export function App() {
   const inGame = useStore((s) => s.client !== null);
   const screen = useStore((s) => s.screen);
-  const crashed = useStore((s) => s.crashed);
+  const crash = useStore((s) => s.crash);
 
   useEffect(listenToShortcuts, []);
   useEffect(followHistory, []);
@@ -39,11 +54,7 @@ export function App() {
       <TopBar />
       <SideNav />
       <main className="content">
-        {crashed && (
-          <p className="crash" role="alert">
-            {it.app.crashed}
-          </p>
-        )}
+        {crash !== null && <CrashNotice error={crash} />}
         <CurrentScreen />
       </main>
     </div>

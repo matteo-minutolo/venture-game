@@ -48,6 +48,11 @@ export class SimClient {
     return this.request<World>((rid) => ({ t: 'snapshot', rid }));
   }
 
+  /** Ends the worker, and its game with it. */
+  close(): void {
+    this.worker.terminate();
+  }
+
   /** Returns the function that unsubscribes. */
   onTick(cb: TickListener): () => void {
     this.listeners.add(cb);

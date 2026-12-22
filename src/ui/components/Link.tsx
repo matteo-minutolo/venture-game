@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { hrefOf, useStore } from '../store';
 import type { Params, Screen } from '../store';
@@ -13,17 +14,22 @@ interface Props {
 /** A link to another screen of the game. */
 export function Link({ to, params, className, current, children }: Props) {
   const go = useStore((s) => s.go);
+  /** While time runs a link may become another between press and release: the one pressed counts. */
+  const pressed = useRef({ to, params });
   const onClick = (e: MouseEvent) => {
     // The row it may be in has its own click.
     e.stopPropagation();
     e.preventDefault();
-    go(to, params);
+    // A click from the keyboard has no press before it.
+    const target = e.detail === 0 ? { to, params } : pressed.current;
+    go(target.to, target.params);
   };
   return (
     <a
       href={hrefOf(to, params)}
       className={className}
       aria-current={current ? 'page' : undefined}
+      onPointerDown={() => (pressed.current = { to, params })}
       onClick={onClick}
     >
       {children}

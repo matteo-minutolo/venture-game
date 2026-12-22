@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { NewsKind } from '../../engine/types';
 import type { NewsView } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber } from '../../i18n/format';
@@ -7,14 +7,16 @@ import { fill, it } from '../../i18n/it';
 import { NewsLine } from '../components/NewsLine';
 import { Segmented } from '../components/Segmented';
 import { NewsTag } from '../components/Tags';
+import { useStore } from '../store';
+import type { NewsGroup } from '../store';
+import { useKeptScroll } from '../useKeptScroll';
 import { useSimRows } from '../useSimQuery';
+import type { Rows } from '../useSimQuery';
 
 const ROW_HEIGHT = 36;
 
-type Group = keyof typeof it.news.groups;
-
 /** All kinds if empty. */
-const KINDS: Record<Group, NewsKind[]> = {
+const KINDS: Record<NewsGroup, NewsKind[]> = {
   all: [],
   births: ['founded'],
   capital: ['roundOpened', 'roundClosed', 'roundFailed'],
@@ -23,58 +25,55 @@ const KINDS: Record<Group, NewsKind[]> = {
   ends: ['bankrupt', 'liquidated'],
 };
 
-const GROUPS = (Object.entries(it.news.groups) as [Group, string][]).map(([value, label]) => ({
+const GROUPS = (Object.entries(it.news.groups) as [NewsGroup, string][]).map(([value, label]) => ({
   value,
   label,
 }));
 
-export function NewsScreen() {
-  const [group, setGroup] = useState<Group>('all');
+interface ListProps {
+  total: number;
+  at: Rows<NewsView>['at'];
+  group: NewsGroup;
+  onScrollTo(first: number): void;
+}
+
+/**
+ * Many news share a day, so the day of the first one in view stays written above
+ * the list; further down it is written wherever it changes.
+ */
+function NewsList({ total, at, group, onScrollTo }: ListProps) {
   const scroller = useRef<HTMLDivElement>(null);
-  const [first, setFirst] = useState(0);
-  const rows = useSimRows<NewsView>('news', [], [false, KINDS[group]], first);
+  const kept = useStore((s) => s.news.scroll);
+  const setNews = useStore((s) => s.setNews);
+  const initialOffset = useKeptScroll(scroller, group, kept, (scroll) => setNews({ scroll }));
   const virtual = useVirtualizer({
-    count: rows.total ?? 0,
+    count: total,
     getScrollElement: () => scroller.current,
     estimateSize: () => ROW_HEIGHT,
+    initialOffset,
     overscan: 8,
-    onChange: (v) => setFirst(v.range?.startIndex ?? 0),
   });
+  // In this order: the first call brings the range up to date.
+  const items = virtual.getVirtualItems();
+  const first = virtual.range?.startIndex ?? 0;
+  useEffect(() => onScrollTo(first), [first, onScrollTo]);
 
+  const day = at(first)?.dateIso;
   return (
-    <section className="screen">
-      <header className="screen-head">
-        <h1>{it.news.title}</h1>
-        {rows.total !== null && (
-          <p className="count num">
-            {rows.total === 1 ? it.news.countOne : fill(it.news.count, { n: fmtNumber(rows.total) })}
-          </p>
-        )}
-      </header>
-      <div className="filters">
-        <Segmented
-          label={it.news.filter}
-          options={GROUPS}
-          value={group}
-          onChange={(g) => {
-            setGroup(g);
-            scroller.current?.scrollTo(0, 0);
-          }}
-        />
-      </div>
-      {rows.total === 0 && <p className="empty">{it.news.empty}</p>}
+    <>
+      <p className="news-day num" data-testid="news-day">
+        {day === undefined ? '' : fmtDate(day)}
+      </p>
       <div className="table-scroll" ref={scroller} tabIndex={0} role="group" aria-label={it.news.title}>
         <ul className="news-list" style={{ height: virtual.getTotalSize() }}>
-          {virtual.getVirtualItems().map(({ index, start }) => {
-            const news = rows.at(index);
-            const sameDay = index > 0 && rows.at(index - 1)?.dateIso === news?.dateIso;
+          {items.map(({ index, start }) => {
+            const news = at(index);
+            const newDay = index !== first && at(index - 1)?.dateIso !== news?.dateIso;
             return (
               <li key={index} style={{ transform: `translateY(${start}px)` }}>
                 {news !== undefined && (
                   <div className="news-item" data-testid="news-item">
-                    <span className={sameDay ? 'news-date num same' : 'news-date num'}>
-                      {fmtDate(news.dateIso)}
-                    </span>
+                    <span className="news-date num">{newDay && fmtDate(news.dateIso)}</span>
                     <NewsTag kind={news.kind} />
                     <NewsLine news={news} />
                   </div>
@@ -84,6 +83,39 @@ export function NewsScreen() {
           })}
         </ul>
       </div>
+    </>
+  );
+}
+
+export function NewsScreen() {
+  const group = useStore((s) => s.news.group);
+  const setNews = useStore((s) => s.setNews);
+  const [first, setFirst] = useState(0);
+  const { total, at, failed } = useSimRows<NewsView>('news', [], [false, KINDS[group]], first);
+
+  return (
+    <section className="screen">
+      <header className="screen-head">
+        <h1>{it.news.title}</h1>
+        {total !== null && (
+          <p className="count num">
+            {total === 1 ? it.news.countOne : fill(it.news.count, { n: fmtNumber(total) })}
+          </p>
+        )}
+      </header>
+      <div className="filters">
+        <Segmented
+          label={it.news.filter}
+          options={GROUPS}
+          value={group}
+          onChange={(chosen) => setNews({ group: chosen })}
+        />
+      </div>
+      {total === 0 && <p className="empty">{it.news.empty}</p>}
+      {total !== null && total > 0 && (
+        <NewsList total={total} at={at} group={group} onScrollTo={setFirst} />
+      )}
+      {failed && total === null && <p className="empty">{it.common.failed}</p>}
     </section>
   );
 }

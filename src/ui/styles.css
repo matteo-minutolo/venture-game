@@ -413,8 +413,16 @@ kbd {
 }
 
 .crash {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
   padding: 10px var(--gutter);
   background: #4d2620;
+}
+
+.crash-detail {
+  color: #e6c3ba;
 }
 
 /* A screen */
@@ -802,8 +810,13 @@ kbd {
   color: var(--ink-soft);
 }
 
-.news-date.same {
-  opacity: 0;
+/* The day of the first news in view: it stays while the list scrolls. */
+.news-day {
+  height: 34px;
+  padding: 0 var(--gutter);
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  line-height: 33px;
 }
 
 .news-tag {

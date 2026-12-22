@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { nextToFail } from './doomed';
-import { newGame, runUntil } from './helpers';
+import { newGame, openWorld, runUntil } from './helpers';
 
 test('invest in a round and see it in the portfolio', async ({ page }) => {
   const errors: string[] = [];
@@ -22,18 +23,21 @@ test('invest in a round and see it in the portfolio', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+/** In view without scrolling, and with room for one more line of text above it. */
+async function expectInView(page: Page, name: string): Promise<void> {
+  const button = page.getByRole('button', { name });
+  await page.locator('.page').evaluate((e) => (e.scrollTop = 0));
+  await expect(button).toBeInViewport({ ratio: 1 });
+  const { y, height } = (await button.boundingBox())!;
+  expect(y + height).toBeLessThanOrEqual(720 - 20);
+}
+
 test('the actions stay in view while something is pending', async ({ page }) => {
   await newGame(page, { start: 'medium' });
   await page.getByRole('link', { name: 'Operazioni' }).click();
   await page.getByTestId('open-round').first().click();
   const button = (name: string) => page.getByRole('button', { name });
-  /** In view without scrolling, and with room for one more line of text above it. */
-  const inView = async (name: string) => {
-    await page.locator('.page').evaluate((e) => (e.scrollTop = 0));
-    await expect(button(name)).toBeInViewport({ ratio: 1 });
-    const { y, height } = (await button(name).boundingBox())!;
-    expect(y + height).toBeLessThanOrEqual(720 - 20);
-  };
+  const inView = (name: string) => expectInView(page, name);
   const offer = async (seller: number) => {
     await page.getByLabel('A chi').selectOption({ index: seller });
     await page.getByLabel('Numero di azioni').fill('100');
@@ -84,6 +88,49 @@ test('the actions stay in view while something is pending', async ({ page }) => 
   await inView('Fai l’offerta');
   await button('Vendi azioni').click();
   await inView('Metti in vendita');
+});
+
+test('they stay in view for a shareholder, with a subscription open or something just withdrawn', async ({ page }) => {
+  await openWorld(page, 'raising');
+  await page.getByRole('link', { name: 'Portafoglio' }).click();
+  await page.locator('[data-index] .company-link').first().click();
+  const button = (name: string) => page.getByRole('button', { name });
+  const confirm = async () => {
+    await button('Conferma').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+  const panel = page.getByTestId('action-panel');
+
+  await page.getByLabel('Importo').fill('300.000');
+  await button('Sottoscrivi').click();
+  await confirm();
+  await expect(panel).toContainText('Possiedi');
+  await expect(button('Ritira')).toBeVisible();
+  await expectInView(page, 'Sottoscrivi');
+  await button('Vendi azioni').click();
+  await button('Aumento').click(); // the usual description
+  await expectInView(page, 'Sottoscrivi');
+  await button('Ritira').click();
+  await confirm();
+  await expect(panel.getByRole('status')).toContainText('sono tornati in cassa');
+  await expectInView(page, 'Sottoscrivi');
+
+  await button('Offri a un socio').click();
+  for (const seller of [1, 2, 3]) {
+    await page.getByLabel('A chi').selectOption({ index: seller });
+    await page.getByLabel('Numero di azioni').fill('100');
+    await page.getByLabel('Prezzo per azione').fill('10');
+    await button('Fai l’offerta').click();
+    await confirm();
+  }
+  await expect(page.getByRole('link', { name: '+2 altre' })).toBeVisible();
+  for (const left of [2, 1, 0]) {
+    await button('Ritira').click();
+    await confirm();
+    await expect(button('Ritira')).toHaveCount(left === 0 ? 0 : 1);
+    await expect(panel.getByRole('status')).toContainText('sono tornati in cassa');
+    await expectInView(page, 'Fai l’offerta');
+  }
 });
 
 test('company page survives the company ending', async ({ page }) => {

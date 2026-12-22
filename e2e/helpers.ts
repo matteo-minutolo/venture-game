@@ -1,6 +1,8 @@
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
+/** Of the development server. */
+export const DEV_PORT = 4174;
 export const SEED = 4217;
 export const PLAYER = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35 } as const;
 
@@ -16,6 +18,12 @@ export async function newGame(page: Page, { start }: { start: 'modest' | 'medium
   await page.getByLabel('Numero del mondo').fill(String(SEED));
   await page.getByRole('button', { name: 'Inizia' }).click();
   await expect(page.getByTestId('date')).toHaveText('1 gen 2027');
+}
+
+/** Opens one of the worlds of worlds.ts, on the overview. */
+export async function openWorld(page: Page, name: string): Promise<void> {
+  await page.goto(`http://localhost:${DEV_PORT}/?fixture=${name}`);
+  await expect(page.getByTestId('date')).toHaveText('1 gen 2027', { timeout: 60_000 });
 }
 
 const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];

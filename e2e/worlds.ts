@@ -1,0 +1,127 @@
+/**
+ * Worlds that a new game would take years to reach, for the tests in the browser
+ * and for looking at a screen by hand: `?fixture=name`, on the development server.
+ */
+import { rawFittizioIt } from '../src/datapacks/fittizio-it';
+import {
+  addPlayer, balance, checkInvariants, companyView, createWorld, holdersOf, loadDataPack,
+  openMotion, openRound, transfer, transferShares, WORLD,
+} from '../src/engine';
+import { onPlayerPurchase } from '../src/engine/playerBooks';
+import type { Company, Id, MotionKind, World } from '../src/engine';
+import { useStore } from '../src/ui/store';
+
+// Not those of helpers.ts, which loads Playwright and so cannot run in a page.
+const SEED = 4217;
+const PLAYER = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35 } as const;
+
+/** A real world on its first day, with a player who holds nothing yet. */
+function firstDay(): { w: World; player: Id; privates: Company[] } {
+  const w = createWorld(loadDataPack(rawFittizioIt), { seed: SEED });
+  const player = addPlayer(w, { ...PLAYER, start: 'large' });
+  const privates = w.companyIds.map((id) => w.companies[id]!).filter((c) => !c.listed);
+  return { w, player, privates };
+}
+
+/** Moves a part of the company from its largest holder to the player, for a price that is not asked. */
+function give(w: World, player: Id, c: Company, part: number): boolean {
+  const { holderId, shares } = holdersOf(w, c.id)[0]!;
+  const wanted = Math.ceil(c.sharesOutstanding * part);
+  if (shares < wanted) return false;
+  transferShares(w, c.id, holderId, player, wanted);
+  onPlayerPurchase(w, player, c.id, 100_000_00);
+  return true;
+}
+
+/** Of a growing company with a profit and cash to spare, so that every kind of vote makes sense there. */
+const isSolid = (w: World, c: Company) =>
+  c.stage === 'growth' && c.pendingMotionIds.length === 0 && c.revenueM > c.costsM
+  && balance(w, c.id) > 7 * c.costsM;
+
+/** A fund with enough to buy any company. */
+function richFund(w: World): Id {
+  const { id } = Object.values(w.funds)[0]!;
+  transfer(w, WORLD, id, 1_000_000_000_00, 'seed');
+  return id;
+}
+
+/** The most the player thinks a share is worth. */
+const highPrice = (w: World, player: Id, c: Company) =>
+  Math.round(companyView(w, player, c.id).row!.valuation.high / c.sharesOutstanding);
+
+const WORLDS: Record<string, () => World> = {
+  /** 20% of a company whose shareholders vote on its CEO. */
+  vote() {
+    const { w, player, privates } = firstDay();
+    const c = privates.find((x) => isSolid(w, x) && give(w, player, x, 0.2))!;
+    openMotion(w, c.id, 'replaceCeo', null);
+    return w;
+  },
+
+  /** 20% of a company that is also raising capital. */
+  raising() {
+    const { w, player, privates } = firstDay();
+    const c = privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.2))!;
+    openRound(w, c.id, 2_000_000_00);
+    return w;
+  },
+
+  /** 20% of seven companies, each voting on something else; 55% of one more. */
+  everyKind() {
+    const { w, player, privates } = firstDay();
+    const chosen = privates.filter((x) => isSolid(w, x));
+    const next = (part: number): Company => {
+      const c = chosen.shift()!;
+      return give(w, player, c, part) ? c : next(part);
+    };
+    const fund = richFund(w);
+    const open = (kind: MotionKind, part = 0.2) => {
+      const c = next(part);
+      const payload: Partial<Record<MotionKind, Record<string, number>>> = {
+        acquisition: { acquirerId: fund, pricePerShare: highPrice(w, player, c) },
+        capitalIncrease: { targetAmount: 2_000_000_00 },
+        dividend: { total: Math.floor(balance(w, c.id) / 2) },
+      };
+      return openMotion(w, c.id, kind, null, payload[kind]);
+    };
+    for (const kind of [
+      'acquisition', 'capitalIncrease', 'dividend', 'replaceCeo', 'liquidation', 'seekSale', 'ipo',
+    ] as const) {
+      const motion = open(kind);
+      // Some shareholders have been quicker than the others.
+      const [first, second] = holdersOf(w, motion.companyId).filter((h) => h.holderId !== player);
+      if (first !== undefined && first.shares * 3 < w.companies[motion.companyId]!.sharesOutstanding) {
+        motion.votes[first.holderId] = 'yes';
+      }
+      if (second !== undefined) motion.votes[second.holderId] = 'no';
+    }
+    open('dividend', 0.55);
+    return w;
+  },
+
+  /** 70% of a company that votes on its sale and on a dividend: if it is sold, the dividend no longer counts. */
+  sold() {
+    const { w, player, privates } = firstDay();
+    const c = privates.find((x) => isSolid(w, x) && give(w, player, x, 0.7))!;
+    openMotion(w, c.id, 'acquisition', null, { acquirerId: richFund(w), pricePerShare: highPrice(w, player, c) });
+    openMotion(w, c.id, 'dividend', null, { total: Math.floor(balance(w, c.id) / 2) });
+    return w;
+  },
+
+  /** A fifth of many companies and nothing to decide yet: something will come. */
+  holder() {
+    const { w, player, privates } = firstDay();
+    let left = 60;
+    for (const c of privates) {
+      if (left > 0 && c.stage !== 'idea' && c.pendingMotionIds.length === 0 && give(w, player, c, 0.2)) left--;
+    }
+    return w;
+  },
+};
+
+export async function open(name: string): Promise<void> {
+  const w = WORLDS[name]!();
+  const problems = checkInvariants(w);
+  if (problems.length > 0) throw new Error(problems.join('\n'));
+  await useStore.getState().loadGame(name, w);
+}

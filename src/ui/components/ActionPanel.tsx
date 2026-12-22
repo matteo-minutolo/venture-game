@@ -100,6 +100,11 @@ export function ActionPanel({ view, row, position }: Props) {
   }
   const fresh = done !== null && done.id !== null && done.id === latest ? done.text : null;
 
+  const banner = done !== null && fresh === null ? done.text : null;
+  // The forms for private shares are the tallest: there what was just done takes the place of
+  // what is held, or it would push the button out of view.
+  const hidesHolding = banner !== null && view.price === null;
+
   const onDone = (text: string, started = false) => {
     // A new subscription to the same round takes the place of the old one, under the same id.
     const before = kind === 'round' ? [] : ids;
@@ -120,8 +125,8 @@ export function ActionPanel({ view, row, position }: Props) {
       className="actions"
       testId="action-panel"
     >
-      {position.shares > 0 && (
-        <p className="quiet num">{holdingText(position, view.sharesOutstanding)}</p>
+      {position.shares > 0 && !hidesHolding && (
+        <p className="quiet num holding">{holdingText(position, view.sharesOutstanding)}</p>
       )}
       {kinds.length > 1 && kind !== undefined && (
         <Segmented<Kind>
@@ -140,9 +145,9 @@ export function ActionPanel({ view, row, position }: Props) {
           {t.roundClosed}
         </p>
       )}
-      {done !== null && fresh === null && (
+      {banner !== null && (
         <p className="done" role="status">
-          {done.text}
+          {banner}
         </p>
       )}
       {kind === undefined && <p className="quiet">{t.nothing}</p>}

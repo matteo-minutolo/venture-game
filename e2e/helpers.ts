@@ -33,9 +33,9 @@ export async function dateOf(page: Page): Promise<string> {
   return `${y}-${String(MONTHS.indexOf(m) + 1).padStart(2, '0')}-${d.padStart(2, '0')}`;
 }
 
-/** Lets time run at one month a second until the day, or a little after. */
-export async function runUntil(page: Page, iso: string): Promise<void> {
-  await page.keyboard.press('3');
+/** Lets time run until the day, or a little after: at one month a second, or with another key at another speed. */
+export async function runUntil(page: Page, iso: string, key: '1' | '2' | '3' = '3'): Promise<void> {
+  await page.keyboard.press(key);
   await expect.poll(async () => (await dateOf(page)) >= iso, { timeout: 60_000, intervals: [100] }).toBe(true);
   await page.keyboard.press('Space');
 }

@@ -10,8 +10,8 @@ import { WORLD } from '../engine/types';
 import type { Id, NewsKind, World } from '../engine/types';
 import type { CompanyFilter, CompanySort } from '../engine/viewTypes';
 import {
-  characterView, companiesView, companyView, dealsView, headerView, newsView, overviewView,
-  portfolioView, rankingsView, rulesView,
+  characterView, companiesView, companyView, dealsView, decisionsView, headerView, newsView,
+  overviewView, portfolioView, rankingsView, rulesView,
 } from '../engine/views';
 import { createWorld } from '../engine/worldgen';
 import type { FromWorker, Speed, ToWorker } from './protocol';
@@ -38,6 +38,7 @@ const QUERIES: Record<string, Query> = {
     rankingsView(w, obs, kind as 'persons' | 'companies', n as number),
   portfolio: (w, obs) => portfolioView(w, obs),
   deals: (w, obs) => dealsView(w, obs),
+  decisions: (w, obs) => decisionsView(w, obs),
   character: (w, obs) => characterView(w, obs),
   overview: (w, obs) => overviewView(w, obs),
   rules: (w) => rulesView(w),
@@ -58,15 +59,15 @@ export function createSimHandler(post: (m: FromWorker) => void) {
   let tickedAt: number | null = null;
   let tickedDay = 0;
 
-  function sendTick(w: World): void {
+  function sendTick(w: World, autoPaused = false): void {
     tickedDay = w.day;
-    post({ t: 'tick', header: headerView(w, observerOf(w)), autoPaused: false });
+    post({ t: 'tick', header: headerView(w, observerOf(w)), autoPaused });
   }
 
-  function tickNow(): void {
+  function tickNow(autoPaused = false): void {
     if (world === null) return;
     tickedAt = null;
-    sendTick(world);
+    sendTick(world, autoPaused);
   }
 
   function setSpeed(next: Speed): void {
@@ -148,10 +149,21 @@ export function createSimHandler(post: (m: FromWorker) => void) {
     }
   }
 
+  /** Runs a day; stops time and returns true if it brought the player something to decide. */
+  function runDay(w: World): boolean {
+    const known = new Set(w.attention.motionIds);
+    advanceDay(w);
+    if (!w.settings.autoPauseOnDecision) return false;
+    if (w.attention.motionIds.every((id) => known.has(id))) return false;
+    setSpeed(0);
+    tickNow(true);
+    return true;
+  }
+
   function runDays(world: World, budgetMs: number, now: () => number): void {
     const start = now();
     if (speed === 'max') {
-      do advanceDay(world);
+      do if (runDay(world)) return;
       while (now() - start < budgetMs);
     } else if (speed !== 0) {
       const elapsed = countedAt === null ? 0 : Math.min(MAX_ELAPSED_MS, start - countedAt);
@@ -159,7 +171,7 @@ export function createSimHandler(post: (m: FromWorker) => void) {
       // A machine too slow for the speed falls behind by a second of days at most.
       owed = Math.min(speed, owed + (elapsed * speed) / 1000);
       while (owed >= 1 && now() - start < budgetMs) {
-        advanceDay(world);
+        if (runDay(world)) return;
         owed -= 1;
       }
     }

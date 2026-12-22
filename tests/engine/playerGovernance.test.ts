@@ -1,0 +1,614 @@
+import { describe, expect, it } from 'vitest';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { isoFromDay } from '../../src/engine/calendar';
+import { issueShares, transferShares } from '../../src/engine/captable';
+import { loadDataPack } from '../../src/engine/datapack';
+import { openMotion } from '../../src/engine/governance';
+import { checkInvariants } from '../../src/engine/invariants';
+import { estimate, stars } from '../../src/engine/knowledge';
+import { balance, transfer } from '../../src/engine/ledger';
+import { endCompany, payDividend } from '../../src/engine/lifecycle';
+import { settleDeath } from '../../src/engine/people';
+import { addPlayer, applyCommand } from '../../src/engine/player';
+import { commit, openRound } from '../../src/engine/rounds';
+import { advanceDay, advanceDays } from '../../src/engine/tick';
+import { ESCROW, PUBLIC, WORLD } from '../../src/engine/types';
+import type {
+  Command, Company, Id, Motion, NewsKind, ProposableKind, World,
+} from '../../src/engine/types';
+import { companyView, decisionsView, headerView } from '../../src/engine/views';
+import { createWorld } from '../../src/engine/worldgen';
+import { createSimHandler } from '../../src/worker/handler';
+import type { FromWorker } from '../../src/worker/protocol';
+import {
+  closeNow, mkCompany, mkFund, mkPerson, mkWorld, PLAYER, withPlayer,
+} from './helpers';
+
+const TOTAL = 1_000_000;
+const OK = { ok: true };
+const refused = (error: string) => ({ ok: false, error });
+
+/** A profitable company of 1,000,000 shares whose able CEO holds what the player does not. */
+function setup(playerShares: number, over: Partial<Company> = {}) {
+  const w = withPlayer('large');
+  w.pack.params.lifestyles = [0, 0, 0];
+  const player = w.playerId!;
+  const boss = mkPerson(w, { skill: 0.95 }).id;
+  const history = Array.from({ length: 12 }, (_, i) => ({
+    day: w.day - (12 - i) * 30, revenue: 100_000_00, profit: 50_000_00, cash: 0, valuation: 0,
+  }));
+  const c = mkCompany(w, {
+    ceoId: boss, stage: 'mature', foundedDay: w.day - 3000, costsM: 50_000_00, revenueM: 100_000_00,
+    history, ...over,
+  });
+  transfer(w, WORLD, c.id, 1_000_000_00, 'seed');
+  if (playerShares > 0) issueShares(w, c.id, player, playerShares);
+  if (playerShares < TOTAL) issueShares(w, c.id, boss, TOTAL - playerShares);
+  const vote = (m: Motion, choice: 'yes' | 'no') =>
+    applyCommand(w, { c: 'castVote', motionId: m.id, vote: choice });
+  const propose = (kind: ProposableKind) =>
+    applyCommand(w, { c: 'proposeMotion', companyId: c.id, kind });
+  const latest = () => w.motions[w.motionIds.at(-1)!]!;
+  const option = (kind: ProposableKind) => companyView(w, player, c.id).proposals[kind];
+  return { w, player, boss, c, vote, propose, latest, option };
+}
+
+const newsOf = (w: World, kind: NewsKind) => w.news.filter((n) => n.kind === kind);
+
+describe('the player’s vote', () => {
+  it('decides an ordinary motion with 60%, carried out once the day after', () => {
+    const { w, c, boss, vote } = setup(600_000);
+    const m = openMotion(w, c.id, 'replaceCeo', null);
+    expect(vote(m, 'yes')).toEqual(OK);
+    expect(m.status).toBe('passed'); // the interface sees it at once
+    expect(c.ceoId).toBe(boss);
+    advanceDay(w);
+    const { ceoId } = c;
+    expect(ceoId).not.toBe(boss);
+    advanceDays(w, 5);
+    expect(c.ceoId).toBe(ceoId);
+    expect(newsOf(w, 'ceoChanged')).toHaveLength(1);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('with 5% decides nothing alone', () => {
+    const { w, c, boss, vote } = setup(50_000);
+    const m = openMotion(w, c.id, 'replaceCeo', null);
+    vote(m, 'yes');
+    expect(m.status).toBe('open');
+    advanceDay(w);
+    expect(m.status).toBe('rejected');
+    expect(c.ceoId).toBe(boss);
+  });
+
+  it('with 60% does not pass an extraordinary motion the others reject', () => {
+    const { w, c, vote } = setup(600_000);
+    const m = openMotion(w, c.id, 'seekSale', null);
+    vote(m, 'yes');
+    expect(m.status).toBe('open');
+    advanceDay(w);
+    expect(m.status).toBe('rejected');
+    expect(c.seekingSaleUntil).toBeNull();
+  });
+
+  it('counts as an abstention if never cast', () => {
+    const { w, player, c } = setup(900_000);
+    const m = openMotion(w, c.id, 'dividend', null, { total: 1_000_000 });
+    advanceDays(w, 15);
+    expect(m.status).toBe('passed'); // by the other 10% alone
+    const [view] = decisionsView(w, player).recent;
+    expect(view).toMatchObject({ id: m.id, myVote: null, yesShare: 0.1, noShare: 0, myStake: 0.9 });
+  });
+
+  it('can be changed while the motion is open, and weighs exactly the shares held', () => {
+    const { w, player, c, vote } = setup(300_000);
+    const m = openMotion(w, c.id, 'liquidation', null);
+    vote(m, 'yes');
+    expect(decisionsView(w, player).open[0]).toMatchObject({ myVote: 'yes', yesShare: 0.3, noShare: 0 });
+    vote(m, 'no');
+    expect(decisionsView(w, player).open[0]).toMatchObject({ myVote: 'no', yesShare: 0, noShare: 0.3 });
+  });
+
+  it('is refused on motions that are closed or unknown, and without shares', () => {
+    const { w, boss, c, player, vote } = setup(600_000);
+    const m = openMotion(w, c.id, 'replaceCeo', null);
+    vote(m, 'yes');
+    expect(vote(m, 'no')).toEqual(refused('notFound'));
+    expect(applyCommand(w, { c: 'castVote', motionId: 9_999, vote: 'no' })).toEqual(refused('notFound'));
+    const other = openMotion(w, c.id, 'seekSale', null);
+    expect(vote(other, 'maybe' as never)).toEqual(refused('notAllowed'));
+    transferShares(w, c.id, player, boss, 600_000);
+    expect(vote(other, 'yes')).toEqual(refused('notAllowed'));
+    expect(other.votes).toEqual({});
+  });
+});
+
+describe('the right to propose', () => {
+  it('takes 10% of the company', () => {
+    const { w, player, boss, c, propose, latest, option } = setup(99_999);
+    expect(propose('replaceCeo')).toEqual(refused('notAllowed'));
+    expect(option('replaceCeo')).toEqual({ available: false, reason: 'belowThreshold' });
+    expect(companyView(w, player, c.id).canPropose).toBe(false);
+    transferShares(w, c.id, boss, player, 1);
+    expect(companyView(w, player, c.id).canPropose).toBe(true);
+    expect(option('replaceCeo')).toEqual({ available: true, reason: null });
+    expect(propose('replaceCeo')).toEqual(OK);
+    // Proposing is not voting.
+    expect(latest()).toMatchObject({ kind: 'replaceCeo', proposerId: player, votes: {}, status: 'open' });
+    expect(propose('replaceCeo')).toEqual(refused('alreadyOpen'));
+    expect(option('replaceCeo')).toEqual({ available: false, reason: 'alreadyOpen' });
+  });
+
+  it('holds in a listed company too, but not for motions of the company itself', () => {
+    const { w, c, propose } = setup(200_000, { listed: true, price: 10_00 });
+    for (const kind of ['replaceCeo', 'dividend', 'seekSale', 'liquidation'] as const) {
+      expect(propose(kind)).toEqual(OK);
+    }
+    for (const kind of ['acquisition', 'ipo', 'capitalIncrease']) {
+      expect(propose(kind as never)).toEqual(refused('notAllowed'));
+    }
+    expect(c.pendingMotionIds).toHaveLength(4);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('ends with the company', () => {
+    const { w, player, c, propose, option } = setup(500_000);
+    endCompany(w, c.id, 'liquidated');
+    expect(propose('dividend')).toEqual(refused('notFound'));
+    expect(option('dividend')).toEqual({ available: false, reason: 'ended' });
+    expect(companyView(w, player, c.id).canPropose).toBe(false);
+  });
+
+  it('cannot pass the same motion twice before it is carried out', () => {
+    const { propose, vote, latest } = setup(600_000);
+    for (const kind of ['replaceCeo', 'dividend'] as const) {
+      propose(kind);
+      vote(latest(), 'yes');
+      expect(latest().status).toBe('passed');
+      expect(propose(kind)).toEqual(refused('alreadyOpen'));
+    }
+  });
+
+  it('rests for 90 days after a rejection, for that kind only', () => {
+    const { w, propose, option, latest } = setup(200_000);
+    propose('seekSale');
+    advanceDay(w);
+    expect(latest().status).toBe('rejected');
+    const { day } = w;
+    expect(propose('seekSale')).toEqual(refused('notAllowed'));
+    expect(option('seekSale')).toEqual({ available: false, reason: 'cooldown' });
+    expect(option('liquidation').available).toBe(true);
+    w.day = day + 89;
+    expect(option('seekSale').reason).toBe('cooldown');
+    w.day = day + 90;
+    expect(propose('seekSale')).toEqual(OK);
+  });
+
+  it('leaves a new CEO alone for 365 days, however they got there', () => {
+    const { w, c, boss, propose, option, vote, latest } = setup(600_000);
+    propose('replaceCeo');
+    vote(latest(), 'yes');
+    advanceDay(w);
+    const { day } = w;
+    expect(option('replaceCeo')).toEqual({ available: false, reason: 'cooldown' });
+    w.day = day + 364;
+    expect(propose('replaceCeo')).toEqual(refused('notAllowed'));
+    w.day = day + 365;
+    expect(option('replaceCeo').available).toBe(true);
+    // An heir to the post counts as well.
+    w.persons[c.ceoId]!.deathDay = w.day;
+    settleDeath(w, c.ceoId);
+    expect(c.ceoId).not.toBe(boss);
+    expect(option('replaceCeo').reason).toBe('cooldown');
+  });
+});
+
+describe('a dividend proposed by the player', () => {
+  it('is half of last year’s profit', () => {
+    const { propose, latest } = setup(200_000);
+    propose('dividend');
+    expect(latest().payload).toEqual({ total: 300_000_00 });
+  });
+
+  it('leaves six months of costs in the company, also if its cash drops during the vote', () => {
+    const { w, c, propose, latest, vote } = setup(600_000);
+    transfer(w, c.id, WORLD, 600_000_00, 'costs');
+    propose('dividend');
+    expect(latest().payload).toEqual({ total: 100_000_00 });
+    transfer(w, c.id, WORLD, 40_000_00, 'costs');
+    vote(latest(), 'yes');
+    advanceDay(w);
+    expect(balance(w, c.id)).toBe(300_000_00);
+  });
+
+  it('is refused without profit, or without cash to spare', () => {
+    const loss = setup(200_000);
+    for (const p of loss.c.history) p.profit = -1;
+    expect(loss.propose('dividend')).toEqual(refused('notAllowed'));
+    expect(loss.option('dividend')).toEqual({ available: false, reason: 'noProfit' });
+    const poor = setup(200_000);
+    // One cent short of a cent a share beyond the reserve.
+    transfer(poor.w, poor.c.id, WORLD, 700_000_00 - TOTAL + 1, 'costs');
+    expect(poor.propose('dividend')).toEqual(refused('notAllowed'));
+    transfer(poor.w, WORLD, poor.c.id, 1, 'seed');
+    expect(poor.propose('dividend')).toEqual(OK);
+  });
+
+  it('waits while a price that counts on the cash is on the table', () => {
+    const sale = setup(600_000);
+    const fund = mkFund(sale.w).id;
+    openMotion(sale.w, sale.c.id, 'acquisition', null, { acquirerId: fund, pricePerShare: 10_00 });
+    expect(sale.option('dividend')).toEqual({ available: false, reason: 'dealPending' });
+    expect(sale.propose('dividend')).toEqual(refused('notAllowed'));
+    expect(sale.option('liquidation').available).toBe(true);
+    const round = setup(600_000);
+    openRound(round.w, round.c.id, 100_000_00);
+    expect(round.option('dividend').reason).toBe('dealPending');
+  });
+});
+
+describe('a liquidation proposed by the player', () => {
+  it('pays the cash once, to everyone in proportion, and the gain is taxed once', () => {
+    const { w, player, boss, c, propose, vote, latest } = setup(700_000);
+    w.player!.costBasis[c.id] = 100_000_00;
+    const [mine, others] = [balance(w, player), balance(w, boss)];
+    propose('liquidation');
+    const liquidation = latest();
+    propose('dividend');
+    const dividend = latest();
+    vote(liquidation, 'yes');
+    vote(dividend, 'yes');
+    advanceDays(w, 3);
+    const tax = 0.26 * 600_000_00;
+    expect(balance(w, player)).toBe(mine + 700_000_00 - tax);
+    expect(balance(w, boss)).toBe(others + 300_000_00);
+    expect(w.player!.taxPaidTotal).toBe(tax);
+    expect(newsOf(w, 'dividend')).toEqual([]);
+    expect(w.tombstones[c.id]).toMatchObject({ fate: 'liquidated' });
+    expect(checkInvariants(w)).toEqual([]);
+    // The dividend was approved, but the company was gone.
+    expect(decisionsView(w, player).recent).toMatchObject([
+      { id: dividend.id, companyName: c.name, status: 'void', myStake: 0.7, yesShare: 0.7, daysLeft: 0 },
+      { id: liquidation.id, companyName: c.name, status: 'passed', summary: {} },
+    ]);
+  });
+});
+
+describe('the search for a buyer', () => {
+  it('does not sell the company: an offer still needs two thirds', () => {
+    const { w, c, player, propose, vote, latest } = setup(660_000, { stage: 'decline' });
+    propose('seekSale');
+    vote(latest(), 'yes');
+    advanceDay(w); // the CEO agrees: the company is in decline
+    expect(c.seekingSaleUntil).toBe(w.day + 365);
+    const fund = mkFund(w).id;
+    transfer(w, WORLD, fund, 1_000_000_000_00, 'seed');
+    const offer = openMotion(w, c.id, 'acquisition', null, { acquirerId: fund, pricePerShare: 1 });
+    vote(offer, 'yes');
+    expect(offer.status).toBe('open');
+    advanceDay(w);
+    expect(offer.status).toBe('rejected');
+    expect(c.shares[player]).toBe(660_000);
+  });
+});
+
+describe('what waits for the player', () => {
+  it('is what others opened while they held shares, until they vote', () => {
+    const { w, player, c, propose, vote } = setup(200_000);
+    const stranger = mkCompany(w, { ceoId: c.ceoId });
+    issueShares(w, stranger.id, c.ceoId, TOTAL);
+    openMotion(w, stranger.id, 'seekSale', null);
+    const a = openMotion(w, c.id, 'seekSale', null);
+    const b = openMotion(w, c.id, 'replaceCeo', c.ceoId);
+    propose('liquidation');
+    expect(w.attention).toEqual({ motionIds: [a.id, b.id] });
+    // Their own proposal still needs their vote.
+    expect(headerView(w, player).pendingDecisions).toBe(3);
+    vote(a, 'no');
+    expect(w.attention).toEqual({ motionIds: [b.id] });
+    expect(headerView(w, player).pendingDecisions).toBe(2);
+    advanceDay(w);
+    expect(b.status).toBe('rejected');
+    expect(w.attention).toEqual({ motionIds: [] });
+    expect(headerView(w, player).pendingDecisions).toBe(0);
+    expect(headerView(w, WORLD).pendingDecisions).toBe(0);
+  });
+
+  it('is nothing once the shares are sold, the company is gone or the game is over', () => {
+    const sold = setup(10_000, { listed: true, price: 1_00 });
+    openMotion(sold.w, sold.c.id, 'seekSale', null);
+    expect(applyCommand(sold.w, { c: 'tradeListed', companyId: sold.c.id, side: 'sell', shares: 10_000 }))
+      .toEqual(OK);
+    expect(sold.w.attention.motionIds).toEqual([]);
+
+    const gone = setup(200_000);
+    openMotion(gone.w, gone.c.id, 'seekSale', null);
+    endCompany(gone.w, gone.c.id, 'bankrupt');
+    advanceDay(gone.w);
+    expect(gone.w.attention.motionIds).toEqual([]);
+
+    const over = setup(200_000);
+    over.w.player!.gameOver = true;
+    openMotion(over.w, over.c.id, 'seekSale', null);
+    expect(over.w.attention.motionIds).toEqual([]);
+    expect(headerView(over.w, over.player).pendingDecisions).toBe(0);
+  });
+
+  it('counts an older vote after buying in, without calling for attention', () => {
+    const { w, player, boss, c } = setup(0);
+    openMotion(w, c.id, 'seekSale', null);
+    transferShares(w, c.id, boss, player, 10);
+    expect(headerView(w, player).pendingDecisions).toBe(1);
+    expect(w.attention.motionIds).toEqual([]);
+  });
+
+  it('is checked by the invariants', () => {
+    const { w, c } = setup(200_000);
+    const m = openMotion(w, c.id, 'seekSale', null);
+    expect(checkInvariants(w)).toEqual([]);
+    m.votes[w.playerId!] = 'yes';
+    expect(checkInvariants(w)).toEqual([`attention: motion ${m.id} does not await the player`]);
+    w.attention.motionIds = [];
+    w.settings.autoPauseOnDecision = 1 as never;
+    expect(checkInvariants(w)).toEqual(['settings: autoPauseOnDecision is 1']);
+  });
+});
+
+describe('the automatic pause', () => {
+  /** A game in which, on 1 April, an offer reaches the player's company. */
+  function game(on: boolean) {
+    const { w, c } = setup(200_000);
+    const buyer = mkFund(w, { kind: 'pe' }).id;
+    transfer(w, WORLD, buyer, 1_000_000_000_00, 'seed');
+    w.investorProfiles[buyer] = {
+      holderId: buyer, kind: 'pe', stages: ['mature'], sectors: null, ticketMin: 0, ticketMax: 0,
+    };
+    w.pack.params.model.mna.offerProbabilityM.mature = 1;
+    const sent: FromWorker[] = [];
+    const handler = createSimHandler((m) => sent.push(m));
+    handler.handle({ t: 'load', world: w });
+    handler.handle({ t: 'command', rid: 1, cmd: { c: 'setAutoPause', on } });
+    const pauses = () => sent.filter((m) => m.t === 'tick' && m.autoPaused);
+    return { w, c, handler, sent, pauses };
+  }
+  const still = () => 0;
+
+  it.each(['max', 30] as const)('stops time at speed %s on the day a decision arrives', (speed) => {
+    const { w, handler, sent, pauses } = game(true);
+    handler.handle({ t: 'speed', speed });
+    let t = 0;
+    for (let i = 0; i < 400 && handler.running; i++) {
+      // At max speed the frozen clock leaves only a decision to end the slice.
+      handler.runSlice(12, speed === 'max' ? still : () => (t += 5));
+    }
+    expect(handler.speed).toBe(0);
+    expect(isoFromDay(w.day)).toBe('2027-02-01');
+    expect(w.attention.motionIds).toHaveLength(1);
+    expect(pauses()).toHaveLength(1);
+    expect(sent.at(-1)).toMatchObject({
+      t: 'tick', autoPaused: true, header: { dateIso: '2027-02-01', pendingDecisions: 1 },
+    });
+
+    // Going on without voting is a choice too: the same motion does not stop time again.
+    handler.handle({ t: 'speed', speed: 'max' });
+    expect(sent.at(-1)).toMatchObject({ t: 'tick', autoPaused: false });
+    let reads = 0;
+    handler.runSlice(5, () => reads++);
+    expect(handler.speed).toBe('max');
+    expect(pauses()).toHaveLength(1);
+  });
+
+  it('does nothing when switched off', () => {
+    const { w, handler, pauses } = game(false);
+    expect(w.settings).toEqual({ autoPauseOnDecision: false });
+    handler.handle({ t: 'speed', speed: 'max' });
+    let reads = 0;
+    handler.runSlice(32, () => reads++);
+    expect(isoFromDay(w.day)).toBe('2027-02-02');
+    expect(w.motionIds).toHaveLength(1);
+    expect(handler.speed).toBe('max');
+    expect(pauses()).toEqual([]);
+  });
+
+  it('answers the decisions query', () => {
+    const { w, c, handler, sent } = game(true);
+    const m = openMotion(w, c.id, 'seekSale', null);
+    handler.handle({ t: 'query', rid: 2, q: 'decisions', args: [] });
+    expect(sent.at(-1)).toMatchObject({ rid: 2, ok: true, value: { open: [{ id: m.id }], recent: [] } });
+  });
+});
+
+describe('decisionsView', () => {
+  it('lists open votes by deadline and those closed in the last 90 days, newest first', () => {
+    const { w, player, boss, c, vote } = setup(600_000);
+    const late = openMotion(w, c.id, 'seekSale', null);
+    const soon = openMotion(w, c.id, 'liquidation', null);
+    soon.deadlineDay -= 1;
+    vote(soon, 'no');
+    const first = openMotion(w, c.id, 'replaceCeo', null);
+    vote(first, 'no');
+    w.day += 1;
+    const second = openMotion(w, c.id, 'dividend', null, { total: 1 });
+    vote(second, 'yes');
+    const ids = (list: { id: Id }[]) => list.map(({ id }) => id);
+    let view = decisionsView(w, player);
+    expect(ids(view.open)).toEqual([late.id]);
+    expect(ids(view.recent)).toEqual([second.id, first.id, soon.id]);
+    expect(view.recent[0]).toMatchObject({ status: 'passed', resolvedIso: '2027-01-02' });
+    // Still theirs after they have sold everything.
+    transferShares(w, c.id, player, boss, 600_000);
+    w.day = w.startDay + 91;
+    view = decisionsView(w, player);
+    expect(view.open).toEqual([]);
+    expect(ids(view.recent)).toEqual([second.id]);
+    expect(view.recent[0]).toMatchObject({ myStake: 0.6, yesShare: 0.6 });
+    expect(decisionsView(w, WORLD)).toEqual({ open: [], recent: [] });
+    expect(decisionsView(mkWorld(1), WORLD)).toEqual({ open: [], recent: [] });
+  });
+
+  it('puts the soonest deadline first', () => {
+    const { w, player, c } = setup(100_000);
+    const late = openMotion(w, c.id, 'seekSale', null);
+    const soon = openMotion(w, c.id, 'liquidation', null);
+    soon.deadlineDay -= 1;
+    expect(decisionsView(w, player).open.map((m) => m.id)).toEqual([soon.id, late.id]);
+  });
+
+  it('calls void what a fund’s takeover the same day made pointless', () => {
+    const { w, player, c, vote } = setup(700_000);
+    const fund = mkFund(w).id;
+    transfer(w, WORLD, fund, 1_000_000_000_00, 'seed');
+    const sale = openMotion(w, c.id, 'acquisition', null, { acquirerId: fund, pricePerShare: 5_00 });
+    const search = openMotion(w, c.id, 'seekSale', null);
+    const undecided = openMotion(w, c.id, 'replaceCeo', null);
+    undecided.openedDay += 1; // so that nobody else votes on it tomorrow
+    vote(sale, 'yes');
+    vote(search, 'yes');
+    advanceDay(w);
+    expect(c.shares).toEqual({ [fund]: TOTAL });
+    expect(decisionsView(w, player).recent).toMatchObject([
+      { id: undecided.id, status: 'void', myStake: 0.7 },
+      { id: search.id, status: 'void', myStake: 0.7 },
+      { id: sale.id, status: 'passed', summary: { pricePerShare: 5_00, myProceeds: 3_500_000_00 } },
+    ]);
+  });
+
+  it('keeps the day and the count of a vote made void before it was carried out', () => {
+    const { w, player, c, vote } = setup(700_000);
+    vote(openMotion(w, c.id, 'seekSale', null), 'yes');
+    w.day += 1;
+    endCompany(w, c.id, 'bankrupt');
+    expect(decisionsView(w, player).recent).toMatchObject([
+      { status: 'void', resolvedIso: '2027-01-01', yesShare: 0.7, myStake: 0.7 },
+    ]);
+  });
+
+  it('sums up each kind of motion in terms the player can weigh', () => {
+    const { w, player, c } = setup(250_000);
+    const fund = mkFund(w, { name: 'Fondo Uno' }).id;
+    const summaryOf = (m: Motion) => decisionsView(w, player).open.find(({ id }) => id === m.id)!.summary;
+
+    const offer = openMotion(w, c.id, 'acquisition', null, { acquirerId: fund, pricePerShare: 60_00 });
+    const { low, high } = estimate(w, player, c, 'valuation');
+    const premium = (value: number) => Math.round((60_00 * TOTAL / value - 1) * 100) / 100;
+    expect(summaryOf(offer)).toEqual({
+      acquirerId: fund, acquirerName: 'Fondo Uno', acquirerKind: 'fund', pricePerShare: 60_00,
+      myProceeds: 15_000_000_00, premiumLow: premium(high), premiumHigh: premium(low),
+    });
+    expect(premium(high)).toBeLessThan(premium(low));
+
+    expect(summaryOf(openMotion(w, c.id, 'capitalIncrease', null, { targetAmount: 77 })))
+      .toEqual({ targetAmount: 77 });
+    expect(summaryOf(openMotion(w, c.id, 'dividend', null, { total: 25_000_050 })))
+      .toEqual({ total: 25_000_050, perShare: 25, myGross: 6_250_000 });
+    const boss = w.persons[c.ceoId]!;
+    const range = stars(w, player, c, 'ceo');
+    expect(summaryOf(openMotion(w, c.id, 'replaceCeo', null))).toEqual({
+      ceoName: `${boss.firstName} ${boss.lastName}`, ceoStarsLow: range.low, ceoStarsHigh: range.high,
+    });
+    expect(summaryOf(openMotion(w, c.id, 'liquidation', null)))
+      .toEqual({ cashPerShareLow: 1_00, cashPerShareHigh: 1_00 });
+    expect(summaryOf(openMotion(w, c.id, 'seekSale', null))).toEqual({});
+    expect(summaryOf(openMotion(w, c.id, 'ipo', null))).toEqual({});
+  });
+});
+
+describe('news of the player’s money', () => {
+  /** A round of 1,000 shares at 10 euros for which the player and another ask 8,000 euros each. */
+  function round() {
+    const s = setup(0, { stage: 'seed' });
+    const other = mkPerson(s.w).id;
+    transfer(s.w, WORLD, other, 8_000_00, 'seed');
+    const r = openRound(s.w, s.c.id, 10_000_00);
+    Object.assign(r, { pricePerShare: 10_00, minTicket: 1 });
+    const invest = () =>
+      applyCommand(s.w, { c: 'subscribeRound', roundId: r.id, amount: 8_000_00 });
+    return { ...s, r, other, invest };
+  }
+
+  it('tells what an oversubscribed round gave them', () => {
+    const { w, c, r, player, other, invest } = round();
+    const cash = balance(w, player);
+    invest();
+    commit(w, r.id, other, 8_000_00);
+    closeNow(w, r);
+    const [entry, ...rest] = newsOf(w, 'playerAllotment');
+    expect(rest).toEqual([]);
+    expect(entry).toMatchObject({ companyId: c.id, concernsPlayer: true });
+    expect(entry!.data).toEqual({
+      roundId: r.id, label: r.label, outcome: 'closed', shares: 500, paid: 5_000_00, refunded: 3_000_00,
+    });
+    expect(c.shares[player]).toBe(500);
+    expect(balance(w, player)).toBe(cash - 5_000_00);
+    expect(balance(w, ESCROW)).toBe(0);
+  });
+
+  it('tells what came back from a round that failed', () => {
+    const { w, r, invest } = round();
+    r.targetAmount = 100_000_00;
+    invest();
+    closeNow(w, r);
+    expect(newsOf(w, 'playerAllotment').map((n) => n.data)).toEqual([
+      { roundId: r.id, label: r.label, outcome: 'failed', shares: 0, paid: 0, refunded: 8_000_00 },
+    ]);
+  });
+
+  it('tells the tax on a dividend', () => {
+    const { w, player, c } = setup(250_000);
+    const cash = balance(w, player);
+    payDividend(w, c.id, 40_000_00);
+    expect(newsOf(w, 'playerDividend')).toMatchObject([{
+      companyId: c.id, concernsPlayer: true, data: { gross: 10_000_00, tax: 2_600_00, net: 7_400_00 },
+    }]);
+    expect(balance(w, player)).toBe(cash + 7_400_00);
+  });
+
+  it('is not written about the others', () => {
+    const { w, c, r, other } = round();
+    commit(w, r.id, other, 8_000_00);
+    closeNow(w, r);
+    payDividend(w, c.id, 40_000_00);
+    expect(newsOf(w, 'dividend')).toHaveLength(1);
+    expect([...newsOf(w, 'playerAllotment'), ...newsOf(w, 'playerDividend')]).toEqual([]);
+  });
+});
+
+describe('a game with votes and proposals', () => {
+  /** Two years of a large shareholder who votes on everything and proposes whatever is allowed. */
+  function play() {
+    const w = createWorld(loadDataPack(rawFittizioIt), { seed: 5, scale: 0.05 });
+    const player = addPlayer(w, { ...PLAYER, start: 'large' });
+    for (const c of Object.values(w.companies).slice(0, 25)) {
+      const [holder] = Object.keys(c.shares).map(Number).filter((id) => id !== PUBLIC);
+      const shares = Math.floor(c.shares[holder!]! * 0.7);
+      transferShares(w, c.id, holder!, player, shares);
+    }
+    const done: Record<string, number> = {};
+    const send = (cmd: Command) => {
+      if (applyCommand(w, cmd).ok) done[cmd.c] = (done[cmd.c] ?? 0) + 1;
+    };
+    const kinds: ProposableKind[] = ['dividend', 'replaceCeo', 'seekSale', 'liquidation'];
+    for (let i = 0; i < 730; i++) {
+      advanceDay(w);
+      const mine = w.holdings[player] ?? [];
+      const kind = kinds[i % 4]!;
+      if (i % 3 === 0 && mine.length > 0) {
+        send({ c: 'proposeMotion', companyId: mine[i % mine.length]!, kind });
+      }
+      if (i % 50 === 0) send({ c: 'setAutoPause', on: i % 100 === 0 });
+      for (const m of decisionsView(w, player).open) {
+        send({ c: 'castVote', motionId: m.id, vote: m.kind === 'liquidation' || m.id % 5 === 0 ? 'no' : 'yes' });
+      }
+      if (i % 7 === 0) expect(checkInvariants(w), `day ${i}`).toEqual([]);
+    }
+    return { w, done };
+  }
+
+  it('stays sound, is plain data and is the same every time', () => {
+    const { w, done } = play();
+    expect(Object.keys(done).sort()).toEqual(['castVote', 'proposeMotion', 'setAutoPause']);
+    expect(newsOf(w, 'playerDividend').length).toBeGreaterThan(0);
+    expect(JSON.parse(JSON.stringify(w))).toEqual(w);
+    expect(JSON.stringify(play().w)).toBe(JSON.stringify(w));
+  });
+});

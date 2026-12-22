@@ -243,6 +243,8 @@ export interface MotionView {
   /** Now, or when the vote closed. */
   myStake: number;
   myVote: 'yes' | 'no' | null;
+  /** Which vote of the player would settle the motion at once, by their shares and the votes so far. */
+  myVoteDecides: 'yes' | 'no' | 'both' | null;
   /** Part of all the shares that voted yes, and no: so far, or when the vote closed. */
   yesShare: number;
   noShare: number;

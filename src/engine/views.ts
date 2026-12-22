@@ -8,7 +8,7 @@ import { isoFromDay, quarterStart } from './calendar';
 import { companiesOf, holdersOf, stake } from './captable';
 import { accessOf, estimate, stars } from './knowledge';
 import { balance } from './ledger';
-import { awaitsPlayer, canPropose, countVotes, pendingMotions } from './governance';
+import { awaitsPlayer, canPropose, countVotes, decisiveVote, pendingMotions } from './governance';
 import { FORCED_SALE_MONTHS, LAST_MONTH } from './insolvency';
 import { dividendDue, dividendPerShare } from './lifecycle';
 import { tradableToday } from './listed';
@@ -394,6 +394,7 @@ function motionView(w: World, obs: Id, m: Motion): MotionView {
     threshold: m.threshold,
     myStake: myShares / outstanding,
     myVote: m.votes[obs] ?? null,
+    myVoteDecides: isOpen ? decisiveVote(w, m, obs) : null,
     yesShare: yes / outstanding,
     noShare: no / outstanding,
     summary: {

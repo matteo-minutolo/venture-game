@@ -78,6 +78,21 @@ function earlyOutcome(w: World, m: Motion): Outcome | null {
   return 3 * no > total ? 'rejected' : null;
 }
 
+/**
+ * The votes of the holder that would settle an open motion at once: yes by passing
+ * it, no by rejecting it. Null if neither would.
+ */
+export function decisiveVote(w: World, m: Motion, holderId: Id): 'yes' | 'no' | 'both' | null {
+  if (m.status !== 'open' || (companyOf(w, m.companyId).shares[holderId] ?? 0) === 0) return null;
+  const leadsTo = (vote: 'yes' | 'no') =>
+    earlyOutcome(w, { ...m, votes: { ...m.votes, [holderId]: vote } });
+  const passes = leadsTo('yes') === 'passed';
+  const rejects = leadsTo('no') === 'rejected';
+  if (passes && rejects) return 'both';
+  if (passes) return 'yes';
+  return rejects ? 'no' : null;
+}
+
 /** Abstentions do not count; without votes the motion is rejected. */
 function finalOutcome(w: World, m: Motion): Outcome {
   const { yes, no } = tally(companyOf(w, m.companyId), m);

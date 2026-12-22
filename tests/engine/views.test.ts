@@ -123,10 +123,38 @@ describe('views', () => {
     expect(v.openMotions).toEqual([{
       id: motion.id, companyId: priv.id, companyName: 'Alfa', kind: 'dividend', proposer: null,
       deadlineIso: isoFromDay(motion.deadlineDay), daysLeft: motion.deadlineDay - w.day,
-      resolvedIso: null, threshold: 'simple', myStake: 1, myVote: null, yesShare: 0, noShare: 0,
+      resolvedIso: null, threshold: 'simple', myStake: 1, myVote: null, myVoteDecides: 'both',
+      yesShare: 0, noShare: 0,
       summary: { total: 5_000_00, perShare: 0, myGross: 0 }, status: 'open',
     }]);
     expect(companyView(w, outsider, priv.id).openRound!.myPreemption).toBe(0);
+  });
+
+  it('says which vote of the holder would settle a motion at once', () => {
+    const w = mkWorld(7);
+    const [me, other] = [mkPerson(w).id, mkPerson(w).id];
+    const decides = (
+      kind: 'replaceCeo' | 'seekSale', mine: number, theirs: 'yes' | 'no' | null, myVote?: 'yes' | 'no',
+    ) => {
+      const c = mkCompany(w, { ceoId: other });
+      issueShares(w, c.id, me, mine);
+      issueShares(w, c.id, other, 90 - mine);
+      const motion = openMotion(w, c.id, kind, null);
+      if (theirs !== null) motion.votes[other] = theirs;
+      if (myVote !== undefined) motion.votes[me] = myVote;
+      return companyView(w, me, c.id).openMotions[0]!.myVoteDecides;
+    };
+    // More than half passes, half is enough to reject.
+    expect(decides('replaceCeo', 44, null)).toBeNull();
+    expect(decides('replaceCeo', 45, null)).toBe('no');
+    expect(decides('replaceCeo', 46, null)).toBe('both');
+    expect(decides('replaceCeo', 45, 'yes')).toBe('both');
+    // Exactly two thirds passes, exactly a third does not reject.
+    expect(decides('seekSale', 30, null)).toBeNull();
+    expect(decides('seekSale', 31, null)).toBe('no');
+    expect(decides('seekSale', 60, null)).toBe('both');
+    // A vote already cast is replaced, not added.
+    expect(decides('replaceCeo', 30, null, 'yes')).toBeNull();
   });
 
   it('filters, sorts and pages companies', () => {

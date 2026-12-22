@@ -7,7 +7,7 @@ import { companiesOf, transferShares } from './captable';
 import type { Start } from './datapack';
 import { isDecidingExit, refreshAttention } from './governance';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
-import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
+import { aiEstimateValue, aiMarketValue, distributeExit, matchingInvestors } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { tradeListed } from './listed';
 import { addNews } from './news';
@@ -34,7 +34,7 @@ const PLAYER_SKILL = 0.5;
 const DAYS_PER_YEAR = 365.2425;
 /** Days a seller takes to answer an offer. */
 const DECISION_DAYS = { min: 3, max: 10 };
-/** What a seller wants on top of their own estimate. */
+/** What a seller wants on top of what they think the shares would sell for. */
 const SELLER_PREMIUM = { min: 0.1, max: 0.3 };
 /** A founder keeps at least 1 / this of the company. */
 const FOUNDER_PART = 10;
@@ -248,7 +248,7 @@ function sellerAccepts(w: World, offer: BuyOffer): boolean {
   }
   const { min, max } = SELLER_PREMIUM;
   const premium = min + (max - min) * hash01(w.seed, sellerId, PREMIUM_SALT);
-  const estimated = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;
+  const estimated = aiMarketValue(w, sellerId, companyId) / company.sharesOutstanding;
   return pricePerShare >= estimated * (1 + premium);
 }
 
@@ -320,7 +320,7 @@ function sellListings(w: World, state: PlayerState): void {
     const buyer = viewersOf(w, company).find(({ holderId, ticketMax }) => {
       const alreadySpent = spent[`${holderId}:${companyId}`] ?? 0;
       if (amount > Math.min(balance(w, holderId), ticketMax - alreadySpent)) return false;
-      const estimated = aiEstimateValue(w, holderId, companyId) / company.sharesOutstanding;
+      const estimated = aiMarketValue(w, holderId, companyId) / company.sharesOutstanding;
       return listingBuyerDiscount * estimated >= pricePerShare;
     });
     if (buyer === undefined) continue;

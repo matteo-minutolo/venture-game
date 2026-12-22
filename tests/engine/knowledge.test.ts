@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { dayFromIso } from '../../src/engine/calendar';
-import { issueShares } from '../../src/engine/captable';
+import { issueShares, transferShares } from '../../src/engine/captable';
 import { balance, transfer } from '../../src/engine/ledger';
-import { accessOf, estimate, stars } from '../../src/engine/knowledge';
+import { accessOf, estimate, reputationFactor, stars } from '../../src/engine/knowledge';
 import { WORLD } from '../../src/engine/types';
 import type { Company, Field, Id, MonthPoint, World } from '../../src/engine/types';
 import { annualProfit, annualRevenue, trueValuation } from '../../src/engine/valuation';
@@ -28,6 +28,8 @@ function points(year: number, n: number): MonthPoint[] {
 function setup(overrides: Partial<Company> = {}, seed = 1) {
   const w = mkWorld(seed);
   w.day = dayFromIso('2027-05-15');
+  // Any shareholder sees from within, at most a star off; the rules of the data pack have tests of their own.
+  Object.assign(w.pack.params.knowledge, { holderStarsHalfWidth: 1, holderStarsMinStake: 0 });
   const ceo = mkPerson(w, { skill: 0.75 }).id;
   const c = mkCompany(w, {
     stage: 'growth', quality: 0.6, ceoId: ceo, history: points(2025, 29), ...overrides,
@@ -327,17 +329,69 @@ describe('stars', () => {
     expect(high - low).toBe(1);
   });
 
-  it('are stable within a year and never consume the rng', () => {
+  it('stay the same for years, until the CEO changes, and never consume the rng', () => {
     const { w, c, outsider } = setup();
     const before = JSON.stringify(w.rng);
     const observers: Id[] = Array.from({ length: 20 }, (_, i) => outsider + i);
-    const all = () => observers.map((id) => stars(w, id, c, 'quality'));
-    const first = all();
-    w.day = dayFromIso('2027-12-31');
-    expect(all()).toEqual(first);
-    w.day += 1;
-    expect(all()).not.toEqual(first);
+    const all = (what: 'quality' | 'ceo') => observers.map((id) => stars(w, id, c, what));
+    const [quality, ceo] = [all('quality'), all('ceo')];
+    w.day = dayFromIso('2037-05-15');
+    expect([all('quality'), all('ceo')]).toEqual([quality, ceo]);
     expect(JSON.stringify(w.rng)).toBe(before);
+    c.ceoId = mkPerson(w, { skill: 0.75 }).id;
+    expect(all('quality')).toEqual(quality);
+    expect(all('ceo')).not.toEqual(ceo);
+  });
+
+  it('are those of an outsider for whoever has less than a meaningful stake', () => {
+    const { w, c, holder, outsider } = setup();
+    w.pack.params.knowledge.holderStarsMinStake = 0.01;
+    const before = stars(w, outsider, c, 'quality');
+    issueShares(w, c.id, outsider, 1);
+    expect(stars(w, outsider, c, 'quality')).toEqual(before);
+    w.day = dayFromIso('2032-05-15'); // not even after years
+    expect(stars(w, outsider, c, 'quality')).toEqual(before);
+    transferShares(w, c.id, holder, outsider, 11_000);
+    const { low, high } = stars(w, outsider, c, 'quality');
+    expect(high - low).toBeLessThan(before.high - before.low);
+  });
+
+  it('are the public ones for the player outside, with or without a token share', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const { w, c, outsider } = setup({}, seed);
+      w.pack.params.knowledge.holderStarsMinStake = 0.01;
+      w.playerId = outsider;
+      for (const shares of [0, 1]) {
+        if (shares > 0) issueShares(w, c.id, outsider, shares);
+        for (const what of ['quality', 'ceo'] as const) {
+          expect(stars(w, outsider, c, what)).toEqual(stars(w, WORLD, c, what));
+        }
+      }
+    }
+  });
+});
+
+describe('reputationFactor', () => {
+  it('follows the public stars, not the truth, within its band', () => {
+    const { w, c } = setup();
+    const model = w.pack.params.model;
+    model.reputation = { perQualityStar: 0.6, perCeoStar: 0.5, band: [0.35, 3.5], crowding: 0 };
+    const middle = (what: 'quality' | 'ceo') => {
+      const { low, high } = stars(w, WORLD, c, what);
+      return (low + high) / 2;
+    };
+    expect(reputationFactor(w, c)).toBeCloseTo(1 + 0.6 * (middle('quality') - 3) + 0.5 * (middle('ceo') - 3));
+    model.reputation.band = [1.01, 1.02];
+    c.quality = 1;
+    expect(reputationFactor(w, c)).toBe(1.02);
+    c.quality = 0;
+    expect(reputationFactor(w, c)).toBe(1.01);
+  });
+
+  it('is not the same for companies equally good', () => {
+    const { w } = setup();
+    const factors = Array.from({ length: 50 }, () => reputationFactor(w, mkCompany(w, { quality: 0.6 })));
+    expect(new Set(factors).size).toBeGreaterThan(5);
   });
 });
 

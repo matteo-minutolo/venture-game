@@ -16,7 +16,7 @@ export function mkWorld(seed: number): World {
   const start = dayFromIso('2027-01-01');
   const pack = loadDataPack(rawFittizioIt);
   return {
-    version: 2,
+    version: 3,
     seed,
     pack,
     day: start,
@@ -156,6 +156,11 @@ export function mkInvestor(
   };
   w.investorProfiles[holderId] = profile;
   return profile;
+}
+
+/** Prices follow the true value alone, whatever the stars, so that sums are round ones. */
+export function ignoreReputation(w: World): void {
+  w.pack.params.model.reputation = { perQualityStar: 0, perCeoStar: 0, band: [1, 1], crowding: 0 };
 }
 
 /** Forgets every motion, as if none had been opened. */

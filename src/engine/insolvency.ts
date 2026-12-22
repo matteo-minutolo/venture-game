@@ -1,6 +1,6 @@
 /** What happens to a player out of cash for too long: forced sales and, in the end, game over. */
 import { companiesOf, holdersOf } from './captable';
-import { aiEstimateValue, matchingInvestors } from './investors';
+import { aiMarketValue, matchingInvestors } from './investors';
 import { balance } from './ledger';
 import { tradableToday, tradeListed } from './listed';
 import { addNews } from './news';
@@ -17,7 +17,7 @@ export const FORCED_SALE_MONTHS = 3;
  * player still has shares, when nobody at all wants them.
  */
 export const LAST_MONTH = 12;
-/** Part of the buyer's estimate paid for private shares in a forced sale. */
+/** Part of what the buyer thinks they would sell for paid for private shares in a forced sale. */
 const PRIVATE_PRICE = 0.5;
 
 /** Takes back money waiting in escrow, one item at a time, until cash is not negative. */
@@ -76,7 +76,7 @@ function sellPrivately(w: World, player: Id, c: Company): number {
   let [sold, amount] = [0, 0];
   for (const buyerId of possibleBuyers(w, player, c)) {
     if (playerShortfall(w) === 0) break;
-    const estimated = aiEstimateValue(w, buyerId, c.id) / c.sharesOutstanding;
+    const estimated = aiMarketValue(w, buyerId, c.id) / c.sharesOutstanding;
     const price = Math.max(1, Math.floor(PRIVATE_PRICE * estimated));
     const atMost = () => Math.min(c.shares[player] ?? 0, Math.floor(balance(w, buyerId) / price));
     const bought = sellForShortfall(w, price, atMost, (shares) =>

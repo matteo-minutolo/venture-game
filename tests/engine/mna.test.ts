@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { assertCapTableConsistent, companiesOf, holdersOf, issueShares } from '../../src/engine/captable';
 import { castVote, openMotion } from '../../src/engine/governance';
+import { reputationFactor } from '../../src/engine/knowledge';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { executeAcquisition, stepAcquisitionsMonth } from '../../src/engine/mna';
 import { commit, openRound } from '../../src/engine/rounds';
 import { ESCROW, WORLD } from '../../src/engine/types';
 import type { Cents, Company, Id, Motion, World } from '../../src/engine/types';
 import { trueValuation, trueValuePerShare } from '../../src/engine/valuation';
-import { dropMotions, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, runDays } from './helpers';
+import { dropMotions, ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, runDays } from './helpers';
 
 const PRICE = 137;
 
@@ -207,6 +208,7 @@ describe('stepAcquisitionsMonth', () => {
   /** A world where every eligible target gets an offer, with only `c` as possible target. */
   function certain(seed = 1) {
     const w = mkWorld(seed);
+    ignoreReputation(w);
     const p = w.pack.params.model.mna.offerProbabilityM;
     Object.assign(p, { seed: 0, early: 1, growth: 0, mature: 0, decline: 0 });
     return { w, ...mkTarget(w) };
@@ -229,6 +231,22 @@ describe('stepAcquisitionsMonth', () => {
     expect(JSON.stringify(w.cash)).toBe(cash);
     stepAcquisitionsMonth(w);
     expect(acquisitions(w)).toHaveLength(1);
+  });
+
+  it('offers more for a company with a good name, less for one with a bad name', () => {
+    const offered = (quality: number) => {
+      const { w, c } = certain();
+      w.pack.params.model.reputation = { perQualityStar: 0.6, perCeoStar: 0.5, band: [0.35, 3.5], crowding: 0 };
+      w.pack.params.acquisitionPremium = [0.2, 0.2];
+      c.quality = quality;
+      mkBuyer(w);
+      stepAcquisitionsMonth(w);
+      const ratio = acquisitions(w)[0]!.payload.pricePerShare! / trueValuePerShare(w, c);
+      expect(ratio).toBeCloseTo(1.2 * reputationFactor(w, c), 1);
+      return ratio;
+    };
+    expect(offered(0.95)).toBeGreaterThan(1.5);
+    expect(offered(0.05)).toBeLessThan(0.9);
   });
 
   it('completes when the vote passes and changes nothing when it is rejected', () => {

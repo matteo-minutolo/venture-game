@@ -227,6 +227,17 @@ export interface ModelParams {
   roundPriceNoise: number;
   /** Swing of the negotiated valuation at full sentiment. */
   roundPriceSentiment: number;
+  /** What everybody sees of a company, and how the prices of private shares follow it. */
+  reputation: {
+    /** Relative change of the price per star of the company above the middle of the scale. */
+    perQualityStar: number;
+    /** The same for its CEO. */
+    perCeoStar: number;
+    /** [min, max] factor on the price, whatever the stars. */
+    band: [number, number];
+    /** How much of the target newcomers may ask for beyond the whole of it, per unit of factor above 1. */
+    crowding: number;
+  };
   /** Investors who look each week at what the player has for sale of a company. */
   listingViewersPerWeek: number;
   /** Most they pay for it, relative to their own estimate: such shares are hard to sell again. */
@@ -278,6 +289,8 @@ export interface Params {
     outsiderFinancialError: number;
     outsiderStarsHalfWidth: number;
     holderStarsHalfWidth: number;
+    /** Smallest part of a company that lets a shareholder see its stars better than an outsider. */
+    holderStarsMinStake: number;
   };
   model: ModelParams;
 }
@@ -460,6 +473,10 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
   }),
   roundPriceNoise: nonNegative,
   roundPriceSentiment: fraction,
+  reputation: z.strictObject({
+    perQualityStar: nonNegative, perCeoStar: nonNegative, band: ordered(z.number().positive()),
+    crowding: nonNegative,
+  }),
   listingViewersPerWeek: count,
   listingBuyerDiscount: fraction,
   dividendPayout: fraction,
@@ -501,6 +518,7 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
     outsiderFinancialError: fraction,
     outsiderStarsHalfWidth: z.number().nonnegative(),
     holderStarsHalfWidth: z.number().nonnegative(),
+    holderStarsMinStake: fraction,
   }),
   model: modelSchema,
 });

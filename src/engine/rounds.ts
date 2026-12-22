@@ -7,6 +7,7 @@ import { issueShares } from './captable';
 import { monthlyBurn, runwayMonths } from './financials';
 import { isDecidingExit, openMotion, pendingMotions } from './governance';
 import { chooseTicket, considersToday, investorChoosiness } from './investors';
+import { reputationFactor } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
 import { onPlayerPurchase, openOffersTotal } from './playerBooks';
@@ -98,13 +99,14 @@ export function maybeProposeRound(w: World, c: Company): Motion | null {
 
 /**
  * What the company and its backers agree it is worth: near the truth but not on
- * it, so that the price of a round does not give the truth away.
+ * it, so that the price of a round does not give the truth away, and more or less
+ * than that for what everybody sees of the company and its CEO.
  */
 function negotiatedValuation(w: World, company: Company, roundId: Id): number {
   const { roundPriceNoise, roundPriceSentiment } = w.pack.params.model;
   const u = 2 * hash01(w.seed, company.id, roundId, PRICE_SALT) - 1;
   const mood = 1 + roundPriceSentiment * w.macro.sentiment;
-  return trueValuation(w, company) * (1 + roundPriceNoise) ** u * mood;
+  return trueValuation(w, company) * (1 + roundPriceNoise) ** u * mood * reputationFactor(w, company);
 }
 
 /** Offers new shares at a negotiated price. One open round per company. */
@@ -300,9 +302,14 @@ function forgetOldRounds(w: World): void {
   });
 }
 
-/** Whether the commitments cover the target: newcomers have nothing left to ask for. */
-function isFull(round: Round): boolean {
-  return committedTotal(round) >= round.targetAmount;
+/**
+ * Whether newcomers no longer bother to ask: the target is covered and, the better
+ * the reputation of the company, asked for beyond that.
+ */
+function isFull(w: World, round: Round): boolean {
+  const { crowding } = w.pack.params.model.reputation;
+  const renown = Math.max(0, reputationFactor(w, companyOf(w, round.companyId)) - 1);
+  return committedTotal(round) >= round.targetAmount * (1 + crowding * renown);
 }
 
 function isHolder(w: World, round: Round, holderId: Id): boolean {
@@ -322,7 +329,7 @@ export function stepRoundsDay(w: World): void {
       if (!looksAt(round)) continue;
       // Whoever has already committed has already decided.
       if (round.commitments[profile.holderId] !== undefined) continue;
-      if (isFull(round) && !isHolder(w, round, profile.holderId)) continue;
+      if (isFull(w, round) && !isHolder(w, round, profile.holderId)) continue;
       const ticket = chooseTicket(w, profile, round, choosiness);
       if (ticket !== null) commit(w, round.id, profile.holderId, ticket);
     }

@@ -4,8 +4,10 @@
  * changes nothing: the errors come from `hash01`, never from `world.rng`.
  */
 import { quarterStart, yearsBetween, ymd } from './calendar';
+import { stake } from './captable';
 import { balance } from './ledger';
 import { hash01 } from './rng';
+import { WORLD } from './types';
 import type { Access, Cents, Company, Day, Estimate, Field, Id, World } from './types';
 import { annualProfit, annualRevenue, trueValuation } from './valuation';
 
@@ -112,12 +114,13 @@ export function estimate(w: World, observerId: Id, c: Company, f: Field): Estima
   return exactly(access === 'holder' ? truthOf(w, c, f) : published(w, c, f));
 }
 
-/** How sharply the observer sees stars. */
+/** How sharply the observer sees stars: a token holding is not enough to see them from within. */
 function starsSight(w: World, observerId: Id, c: Company): { level: number; half: number } {
-  const { holderStarsHalfWidth, outsiderStarsHalfWidth } = w.pack.params.knowledge;
+  const { holderStarsHalfWidth, holderStarsMinStake, outsiderStarsHalfWidth } = w.pack.params.knowledge;
   let level: number = LEVEL.outsider;
   let half = outsiderStarsHalfWidth;
-  if (accessOf(w, observerId, c) === 'holder') {
+  const held = stake(w, c.id, observerId);
+  if (held > 0 && held >= holderStarsMinStake) {
     level = LEVEL.holder;
     half = holderStarsHalfWidth;
     const since = w.heldSince[`${observerId}:${c.id}`];
@@ -132,6 +135,24 @@ function starsSight(w: World, observerId: Id, c: Company): { level: number; half
 const toHalfStars = (x: number) => Math.round(x * 2) / 2;
 const onScale = (x: number) => Math.min(5, Math.max(1, x));
 
+/** The middle of the scale of stars. */
+export const AVERAGE_STARS = 3;
+
+/**
+ * How dear private shares of the company are for what everybody sees of it: 1 for
+ * average stars, more for a good reputation. It follows the public stars, never
+ * the truth, so the market pays too much for some companies and too little for others.
+ */
+export function reputationFactor(w: World, c: Company): number {
+  const { perQualityStar, perCeoStar, band: [min, max] } = w.pack.params.model.reputation;
+  const above = (what: 'quality' | 'ceo') => {
+    const { low, high } = stars(w, WORLD, c, what);
+    return (low + high) / 2 - AVERAGE_STARS;
+  };
+  const factor = 1 + perQualityStar * above('quality') + perCeoStar * above('ceo');
+  return Math.min(max, Math.max(min, factor));
+}
+
 /** The company's quality or its CEO's skill as a range of 1 to 5 stars, at least one star wide. */
 export function stars(
   w: World,
@@ -141,7 +162,12 @@ export function stars(
 ): { low: number; high: number } {
   const value = what === 'quality' ? c.quality : (w.persons[c.ceoId]?.skill ?? AVERAGE_SKILL);
   const { level, half } = starsSight(w, observerId, c);
-  const u = 2 * hash01(w.seed, observerId, c.id, WHAT_INDEX[what], ymd(w.day).y, level) - 1;
+  // What the player sees from outside is what everybody sees: a second draw would sharpen it.
+  const eyes = level === LEVEL.outsider && observerId === w.playerId ? WORLD : observerId;
+  // An opinion lasts: drawn again from time to time, it would give the truth away
+  // to whoever remembers, and prices that follow it would jump for no reason.
+  const subject = what === 'quality' ? c.id : c.ceoId;
+  const u = 2 * hash01(w.seed, eyes, c.id, WHAT_INDEX[what], subject, level) - 1;
   const centre = 1 + 4 * value + u * (half - STARS_MARGIN);
 
   // Rounding moves an end by 0.25 at most, so the truth stays inside.

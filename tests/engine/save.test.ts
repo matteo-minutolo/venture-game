@@ -196,6 +196,22 @@ describe('serialize / deserialize', () => {
       }
     });
 
+    it('let a game begun before prices followed the stars go on with its own numbers', () => {
+      const raw = JSON.parse(serialize(createWorld(pack, { seed: 2, scale: 0.02 })));
+      raw.version = 2;
+      delete raw.pack.params.model.reputation;
+      delete raw.pack.params.knowledge.holderStarsMinStake;
+      raw.pack.params.model.qualityGrowth = 0.08;
+      const w = deserialize(JSON.stringify(raw));
+      expect(w.pack.params.model).toMatchObject({
+        qualityGrowth: 0.08,
+        reputation: { perQualityStar: 0, perCeoStar: 0, band: [1, 1], crowding: 0 },
+      });
+      expect(w.pack.params.knowledge.holderStarsMinStake).toBe(0);
+      advanceDays(w, 60);
+      expect(checkInvariants(w)).toEqual([]);
+    });
+
     it('report a failure of their own as an invalid save', () => {
       migrations[0] = () => {
         throw new TypeError('unexpected shape');

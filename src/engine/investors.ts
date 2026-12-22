@@ -1,13 +1,11 @@
 /** Investors run by the game: how they value companies, what they commit, where their money comes from. */
-import { estimate, stars } from './knowledge';
+import { AVERAGE_STARS, estimate, reputationFactor, stars } from './knowledge';
 import { balance, transfer } from './ledger';
 import { hash01, hashWithLast } from './rng';
 import { WORLD } from './types';
 import type { Cents, Company, Id, InvestorProfile, Round, World } from './types';
 import { companyOf, mulDiv } from './util';
 
-/** Middle of the scale of stars. */
-const AVERAGE_STARS = 3;
 /** Keeps the hash behind the ticket size apart from the one behind the day. */
 const TICKET_SALT = 1;
 
@@ -18,8 +16,17 @@ export function aiEstimateValue(w: World, holderId: Id, companyId: Id): Cents {
 }
 
 /**
- * What a share of the company is worth to someone asked for new money: their
- * estimate, more if the business and its CEO look good or the market mood is high.
+ * What the holder thinks private shares of the whole company would sell for: their
+ * estimate of its business, dearer or cheaper by its reputation.
+ */
+export function aiMarketValue(w: World, holderId: Id, companyId: Id): number {
+  return aiEstimateValue(w, holderId, companyId) * reputationFactor(w, companyOf(w, companyId));
+}
+
+/**
+ * What a share of the company is worth to someone asked for new money: what
+ * such shares go for, more if the business and its CEO look good to them or the
+ * market mood is high.
  */
 function appraiseShare(w: World, holderId: Id, company: Company): number {
   const { perStar, sentimentOnAppraisal } = w.pack.params.model.investing;
@@ -27,8 +34,8 @@ function appraiseShare(w: World, holderId: Id, company: Company): number {
   const average = seen.reduce((sum, { low, high }) => sum + (low + high) / 2, 0) / seen.length;
   const conviction = Math.max(0, 1 + perStar * (average - AVERAGE_STARS));
   const mood = 1 + sentimentOnAppraisal * w.macro.sentiment;
-  const estimated = aiEstimateValue(w, holderId, company.id) / company.sharesOutstanding;
-  return estimated * conviction * mood;
+  const going = aiMarketValue(w, holderId, company.id) / company.sharesOutstanding;
+  return going * conviction * mood;
 }
 
 /**

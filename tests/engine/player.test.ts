@@ -6,6 +6,7 @@ import { issueShares, stake, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { aiEstimateValue } from '../../src/engine/investors';
+import { reputationFactor } from '../../src/engine/knowledge';
 import { balance, transfer } from '../../src/engine/ledger';
 import { endCompany, payDividend } from '../../src/engine/lifecycle';
 import { executeIpo, resetDailyTrading, tradeListed } from '../../src/engine/listed';
@@ -22,7 +23,7 @@ import type {
 } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
 import {
-  closeNow, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, PLAYER, withPlayer,
+  closeNow, ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, PLAYER, withPlayer,
 } from './helpers';
 
 const pack = loadDataPack(rawFittizioIt);
@@ -33,6 +34,7 @@ const refused = (error: string) => ({ ok: false, error });
 /** A world where nothing happens unless a test does it: no salary, no living costs. */
 function setup(cash = 5_000_000_00) {
   const w = withPlayer('large');
+  ignoreReputation(w);
   w.pack.params.lifestyles = [0, 0, 0];
   const player = w.playerId!;
   setCash(w, player, cash);
@@ -80,10 +82,11 @@ const newsOf = (w: World, kind: string) => w.news.filter((n) => n.kind === kind)
 
 describe('a world without a player', () => {
   it.each([
-    [1, 400, '13af1ece230882e6e1e68ae0ec2c65bbee04377fb28af4ed58e64f7ace4515cc'],
-    [7, 1200, 'a182ce736d5985062bb371698c3f69b31c31bdd9bf8504033348e2dde8b5bb3a'],
-  ])('lives exactly as before the player existed (seed %i)', (seed, days, hash) => {
-    // The hashes were taken from the code before the player: what it added to World is left out.
+    [1, 400, 'c0966461df037fe1a0f28cbae3134dff414d8795edffe251e666e9059954bcd6'],
+    [7, 1200, '1b399bbe4544f67ebbd51756a135227a45cf619a2df99a0227ec0ece0bb35316'],
+  ])('lives the same life until its rules change on purpose (seed %i)', (seed, days, hash) => {
+    // The hashes are taken again only when the rules or numbers of the world are meant to
+    // change, last when prices began to follow the stars. What the player adds is left out.
     const { player, settings, attention, ...w } = createWorld(structuredClone(pack), { seed, scale: 0.1 });
     expect(player).toBeNull();
     expect(settings).toEqual({ autoPauseOnDecision: true, pauseThreshold: 0.01 });
@@ -438,6 +441,20 @@ describe('an offer for a private stake', () => {
     expect(accepted[4]).toBe(40);
     for (const n of accepted.slice(1, 4)) expect(n > 0 && n < 40).toBe(true);
     expect(accepted).toEqual([...accepted].sort((a, b) => a - b));
+  });
+
+  it('has to be dearer for a company with a good name', () => {
+    const { w, player, seller } = setup();
+    w.pack.params.model.reputation = { perQualityStar: 0.6, perCeoStar: 0.5, band: [0.35, 3.5], crowding: 0 };
+    const c = company(w, seller, { quality: 0.95 });
+    const factor = reputationFactor(w, c);
+    expect(factor).toBeGreaterThan(1.3);
+    bid(w, c, seller, 100, Math.ceil(reservation(w, seller, c) * 1.31));
+    runDays(w, 10);
+    expect(c.shares[player]).toBeUndefined();
+    bid(w, c, seller, 100, Math.ceil(reservation(w, seller, c) * 1.31 * factor));
+    runDays(w, 10);
+    expect(c.shares[player]).toBe(100);
   });
 
   it('never gets a founder below 10% of the company', () => {

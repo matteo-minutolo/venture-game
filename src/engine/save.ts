@@ -14,13 +14,29 @@ import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
 import type { World } from './types';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** From version n to n + 1. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- old shapes have no type
 export const migrations: Record<number, (raw: any) => any> = {
   /** 2: the player chooses the stake from which the game stops for a decision. */
   1: (raw) => ({ ...raw, settings: { pauseThreshold: 0.01, ...raw.settings } }),
+  /** 3: prices follow the public stars; a game begun before keeps the numbers it began with. */
+  2: (raw) => {
+    const { params } = raw.pack;
+    const reputation = { perQualityStar: 0, perCeoStar: 0, band: [1, 1], crowding: 0 };
+    return {
+      ...raw,
+      pack: {
+        ...raw.pack,
+        params: {
+          ...params,
+          knowledge: { holderStarsMinStake: 0, ...params.knowledge },
+          model: { reputation, ...params.model },
+        },
+      },
+    };
+  },
 };
 
 /** `corrupt`: not a save at all; `tooNew`: from a later game; `invalid`: a save that cannot be played. */

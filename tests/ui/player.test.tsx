@@ -19,7 +19,7 @@ const QUIET: OverviewView = { netWorthSeries: [], pending: [], pendingRounds: []
 beforeEach(() => {
   FakeWorker.made = [];
   FakeWorker.answers = {
-    companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rankings: [], rules: RULES,
+    companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rankings: { rows: [], me: null, total: 0 }, rules: RULES,
     character: character(), deals: NOTHING, portfolio: [], overview: QUIET,
   };
   giveSize(400);
@@ -56,12 +56,12 @@ describe('a new game', () => {
   test('each start says what it gives and what it costs, from the parameters of the game', async () => {
     await openForm();
     expect(screen.getByTestId('start-modest').textContent)
-      .toBe('Con lo stipendioDifficile€ 50.000Stipendio € 2.500 al meseSpese € 2.000 al mese');
+      .toBe('Con lo stipendioDifficile€\u00a050.000Stipendio €\u00a02.500 al meseSpese €\u00a02.000 al mese');
     const { starts: { medium }, lifestyles } = loadDataPack(rawFittizioIt).params;
     const [cash, salary, living] = [medium.cash, medium.salary, lifestyles[medium.lifestyle]].map(fmtMoney);
     expect(screen.getByTestId('start-medium').textContent)
       .toContain(`${cash}Stipendio ${salary} al meseSpese ${living} al mese`);
-    expect(screen.getByTestId('start-large').textContent).toContain('€ 5.000.000');
+    expect(screen.getByTestId('start-large').textContent).toContain('€\u00a05.000.000');
   });
 
   test('says what is missing before it starts, then opens on the overview with the character', async () => {
@@ -107,8 +107,8 @@ test('the top bar shows cash, net worth as a range, and the red flag', async () 
   await play();
   const header = (change: object) => act(async () => useStore.setState({ header: { ...HEADER, ...change } }));
   await header({ cash: 500_000_00, netWorth: { low: 900_000_00, high: 1_600_000_00, exact: false } });
-  expect(screen.getByTestId('cash').textContent).toBe('€ 500.000');
-  expect(screen.getByTestId('net-worth').textContent).toBe('stima€ 0,9–1,6 mln');
+  expect(screen.getByTestId('cash').textContent).toBe('€\u00a0500.000');
+  expect(screen.getByTestId('net-worth').textContent).toBe('stima€\u00a00,9–1,6\u00a0mln');
   expect(screen.getByRole('link', { name: '0 decisioni in attesa' })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'In rosso' })).toBeNull();
   await header({ cash: -1_00 });
@@ -122,11 +122,11 @@ test('the net worth over time is only roughly known while it rests on estimates'
   FakeWorker.answers.overview = { ...QUIET, netWorthSeries };
   const readout = () => document.querySelector('.chart-readout strong')!.textContent;
   await play();
-  expect(readout()).toBe('€ 1.234.567');
+  expect(readout()).toBe('€\u00a01.234.567');
   cleanup();
   FakeWorker.answers.character = character({ netWorth: { low: 1_000_000_00, high: 1_500_000_00, exact: false } });
   await play();
-  expect(readout()).toBe('stima~€ 1.200.000');
+  expect(readout()).toBe('stima~€\u00a01.200.000');
 });
 
 test('the red flag stays while months in the red are counted, even with cash again', async () => {
@@ -144,6 +144,11 @@ test('the overview says how close a forced sale is', async () => {
     [{ cash: -50_00, negativeMonths: 4 }, 'arrivi a 12 fine mese in rosso'],
     [{ cash: 50_00, negativeMonths: 1 }, 'ora la cassa è positiva'],
   ];
+  const alfa: PortfolioRow = {
+    companyId: 20, name: 'Alfa', sectorId: 'software', stage: 'seed', listed: false, stake: 0.1, shares: 10,
+    cost: 1_00, value: { low: 1_00, high: 2_00, exact: false }, gainPct: { low: 0, high: 1, exact: false },
+  };
+  FakeWorker.answers.portfolio = [alfa];
   for (const [change, expected] of cases) {
     FakeWorker.answers.character = character(change);
     await play();
@@ -161,7 +166,7 @@ test('a subscription can be withdrawn from the list, without opening the company
   await press('Tue sottoscrizioni (1)');
   await act(async () => useStore.setState({ header: { ...HEADER, cash: 1_000_00 } }));
   await press('Ritira');
-  expect(screen.getByRole('dialog').textContent).toContain('Cassa dopo€ 6.000');
+  expect(screen.getByRole('dialog').textContent).toContain('Cassa dopo€\u00a06.000');
   expect(screen.getByRole('dialog').textContent).toContain('€\u00a05.000');
   await press('Conferma');
   const sent = FakeWorker.made[0]!.posted.flatMap((m) => (m.t === 'command' ? [m.cmd] : []));
@@ -186,7 +191,7 @@ test('the portfolio shows gains as ranges and sums them up', async () => {
   expect(first).toContain('Alfa');
   expect(first).toContain('−12% – +8%');
   expect(second).toContain('+50,0%');
-  expect(screen.getByTestId('portfolio-table').querySelector('.figures')!.textContent).toContain('€ 11.000');
+  expect(screen.getByTestId('portfolio-table').querySelector('.figures')!.textContent).toContain('€\u00a011.000');
 });
 
 test('the lifestyle is changed after a confirmation that says the cost', async () => {
@@ -215,18 +220,18 @@ test('news about the player say what happened to their money', () => {
     return written;
   };
   expect(line(['playerTrade', { data: { side: 'sell', shares: 1_000, pricePerShare: 9_50 } }]))
-    .toBe('Vendi 1.000 azioni di Alfa a € 9,50 per azione.');
+    .toBe('Vendi 1.000 azioni di Alfa a €\u00a09,50 per azione.');
   expect(line(['pendingCancelled', { data: { what: 'offer', reason: 'refused', amount: 4_750_00 } }]))
-    .toBe('Il socio rifiuta la tua offerta per Alfa: ti tornano € 4.750.');
+    .toBe('Il socio rifiuta la tua offerta per Alfa: ti tornano €\u00a04.750.');
   const allotted = (shares: number, paid: number, refunded: number) =>
     line(['playerAllotment', { data: { shares, paid, refunded } }]);
-  expect(allotted(100, 500_00, 0)).toBe('Ricevi 100 azioni di Alfa per € 500.');
-  expect(allotted(1, 5_00, 95_00)).toBe('Ricevi 1 azione di Alfa per € 5: ti tornano € 95.');
-  expect(allotted(0, 0, 100_00)).toBe('Non ricevi azioni di Alfa: ti tornano € 100.');
+  expect(allotted(100, 500_00, 0)).toBe('Ricevi 100 azioni di Alfa per €\u00a0500.');
+  expect(allotted(1, 5_00, 95_00)).toBe('Ricevi 1 azione di Alfa per €\u00a05: ti tornano €\u00a095.');
+  expect(allotted(0, 0, 100_00)).toBe('Non ricevi azioni di Alfa: ti tornano €\u00a0100.');
   expect(line(['playerDividend', { data: { gross: 100_00, tax: 26_00, net: 74_00 } }]))
-    .toBe('Ricevi da Alfa € 74 di dividendi, tolte le imposte.');
+    .toBe('Ricevi da Alfa €\u00a074 di dividendi, tolte le imposte.');
   expect(line(['playerForcedSale', { data: { shares: 10, amount: 100_00 } }]))
-    .toBe('Eri in rosso: il gioco vende al posto tuo 10 azioni di Alfa, per € 100.');
+    .toBe('Eri in rosso: il gioco vende al posto tuo 10 azioni di Alfa, per €\u00a0100.');
   expect(line(['pendingCancelled', { data: { what: 'listing', reason: 'outOfCash', shares: 1 } }]))
     .toBe('Eri in rosso: la messa in vendita di 1 azione di Alfa è annullata.');
 });

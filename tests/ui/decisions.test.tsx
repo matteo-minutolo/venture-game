@@ -22,13 +22,13 @@ const HOLDING: PortfolioRow = {
 };
 
 function decisions(change: Partial<DecisionsView>): void {
-  FakeWorker.answers.decisions = { open: [], recent: [], autoPauseOnDecision: true, ...change };
+  FakeWorker.answers.decisions = { open: [], recent: [], rounds: [], autoPauseOnDecision: true, pauseThreshold: 0.01, ...change };
 }
 
 beforeEach(() => {
   FakeWorker.made = [];
   FakeWorker.answers = {
-    companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rankings: [], rules: RULES,
+    companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rankings: { rows: [], me: null, total: 0 }, rules: RULES,
     character: character(), portfolio: [HOLDING], overview: QUIET,
     deals: { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [] },
   };
@@ -63,14 +63,14 @@ describe('an open vote', () => {
     ['acquisition', {
       acquirerId: 30, acquirerName: 'Beta', acquirerKind: 'company', pricePerShare: 12_00, myProceeds: 240_000_00,
       premiumLow: 0.09, premiumHigh: 0.33,
-    }, ['Beta vuole comprare tutta l’azienda a € 12 per azione', 'imposte€ 240.000', 'quotastima€ 180–220 mila',
+    }, ['Beta vuole comprare tutta l’azienda a €\u00a012 per azione', 'imposte€\u00a0240.000', 'quotastima€\u00a0180–220\u00a0mila',
       'stima+9% – +33%', 'anche se hai votato contro']],
     ['acquisition', { pricePerShare: 12_00, myProceeds: 240_000_00 }, ['Un compratore vuole comprare']],
-    ['capitalIncrease', { targetAmount: 500_000_00 }, ['raccogliere € 500.000']],
+    ['capitalIncrease', { targetAmount: 500_000_00 }, ['raccogliere €\u00a0500.000']],
     ['dividend', { total: 50_000_00, perShare: 50, myGross: 10_000_00 },
-      ['distribuire ai soci € 50.000', 'prima delle imposte€ 10.000', 'cassa di oggi€ 0,50']],
+      ['distribuire ai soci €\u00a050.000', 'prima delle imposte€\u00a010.000', 'cassa di oggi€\u00a00,50']],
     ['replaceCeo', { ceoName: 'Ugo Riva', ceoStarsLow: 2, ceoStarsHigh: 4 }, ['Ugo Riva', '2–4 su 5']],
-    ['liquidation', { cashPerShareLow: 1_23, cashPerShareHigh: 1_23 }, ['stima~€ 25.000', 'stima~€ 1,20']],
+    ['liquidation', { cashPerShareLow: 1_23, cashPerShareHigh: 1_23 }, ['stima~€\u00a025.000', 'stima~€\u00a01,20']],
     ['seekSale', {}, ['qualcuno che compri tutta l’azienda']],
     ['ipo', {}, ['quotarsi in borsa']],
   ];
@@ -214,7 +214,7 @@ test('recent votes say how they ended, and why one no longer counts', async () =
   });
   await play('decisions');
   const [passed, rejected, voided] = screen.getAllByTestId('recent-motion').map((r) => r.textContent!);
-  expect(passed).toBe('Alfa Dividendo (€ 5.000)ApprovataChiusa il 2 gen 2027. A favore 70,0%, contro 10,0%. Hai votato a favore.');
+  expect(passed).toBe('Alfa Dividendo (€\u00a05.000)ApprovataChiusa il 2 gen 2027. A favore 70,0%, contro 10,0%. Hai votato a favore.');
   expect(rejected).toContain('Respinta');
   expect(voided).toContain('Annullata');
   expect(voided).toContain('Non hai votato.');
@@ -225,7 +225,7 @@ test('recent votes say how they ended, and why one no longer counts', async () =
 test('the checkbox tells the game whether to stop for a decision', async () => {
   decisions({ autoPauseOnDecision: false });
   const worker = await play('decisions');
-  const box = screen.getByLabelText<HTMLInputElement>('Metti in pausa quando arriva una decisione');
+  const box = screen.getByLabelText<HTMLInputElement>(text.decisions.autoPause);
   expect(box.checked).toBe(false);
   decisions({ autoPauseOnDecision: true });
   await act(async () => fireEvent.click(box));
@@ -243,7 +243,7 @@ describe('when a decision stops time', () => {
     FakeWorker.header = HEADER;
   });
   const tick = (w: FakeWorker, autoPaused: boolean, header = PENDING) =>
-    act(async () => w.onmessage?.({ data: { t: 'tick', header, autoPaused } }));
+    act(async () => w.onmessage?.({ data: { t: 'tick', header, autoPaused, ...(autoPaused && { notices: [{ kind: 'decision' }] }) } }));
   const stopped = async () => {
     const worker = await play('market');
     await act(async () => useStore.getState().setSpeed('max'));

@@ -7,6 +7,7 @@ import type { Proposal } from '../components/ConfirmDialog';
 import { EstimateText } from '../components/EstimateText';
 import { Money } from '../components/Money';
 import { Fact, Panel } from '../components/Panel';
+import { WorldNumber } from '../components/WorldNumber';
 import { useSimQuery } from '../useSimQuery';
 
 const t = it.character;
@@ -89,8 +90,11 @@ export function Character() {
         <>
           <header className="company-head">
             <h1>{me.name}</h1>
-            <p className="quiet">
-              {it.newGame.sexes[me.sex]}, {fill(t.age, { n: fmtNumber(me.age) })}
+            <p className="company-tags quiet">
+              <span>
+                {it.newGame.sexes[me.sex]}, {fill(t.age, { n: fmtNumber(me.age) })}
+              </span>
+              <WorldNumber seed={rules.answer.value.seed} />
             </p>
           </header>
           <div className="company-grid">

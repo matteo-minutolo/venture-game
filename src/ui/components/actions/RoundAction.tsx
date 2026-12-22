@@ -3,7 +3,7 @@ import type { Cents } from '../../../engine/types';
 import type { RoundView } from '../../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNumber, fmtShares, fmtStake } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
-import { agreedValue, fullAllotment } from '../../deals';
+import { fullAllotment } from '../../deals';
 import { AmountInput } from '../AmountInput';
 import type { Proposal } from '../ConfirmDialog';
 import { Money } from '../Money';
@@ -75,7 +75,7 @@ export function RoundAction({ round, position, fresh, onDone }: ActionProps & { 
     <>
       <RoundTerms round={round}>
         <Fact label={t.agreedValue} help={t.agreedValueHelp}>
-          <Money value={agreedValue(round)} />
+          <Money value={round.offer.agreed} />
         </Fact>
         {round.myPreemption > 0 && (
           <Fact label={t.preemption} help={t.preemptionHelp}>

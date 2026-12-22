@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Cents, Stage } from '../../engine/types';
 import type { DealsView, ListingView, OfferView, RoundView } from '../../engine/viewTypes';
-import { fmtDate, fmtNumber, fmtStake } from '../../i18n/format';
+import { fmtDate, fmtEstimate, fmtNumber, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { withdrawListing, withdrawOffer } from '../components/actions/PrivateActions';
 import { withdrawSubscription } from '../components/actions/RoundAction';
@@ -13,8 +13,8 @@ import { Link } from '../components/Link';
 import { Money } from '../components/Money';
 import { daysLeft } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
-import { SectorTag, StageTag } from '../components/Tags';
-import { agreedValue, fullAllotment } from '../deals';
+import { SectorTag, StageTag, VerdictTag } from '../components/Tags';
+import { fullAllotment } from '../deals';
 import { useStore } from '../store';
 import type { DealsTab } from '../store';
 import { useSimQuery } from '../useSimQuery';
@@ -30,7 +30,7 @@ interface Deal {
 }
 type Columns<T> = Column<T, never>[];
 /** What open rounds can be sorted by. */
-type RoundKey = 'company' | 'sector' | 'stage' | 'target' | 'agreed' | 'minTicket' | 'closes';
+type RoundKey = 'company' | 'sector' | 'stage' | 'target' | 'agreed' | 'estimate' | 'offer' | 'minTicket' | 'closes';
 
 const company = <T extends Deal>(): Column<T, never> => ({
   id: 'company',
@@ -81,7 +81,9 @@ const KEYS: Record<RoundKey, (r: RoundView) => number | string> = {
   sector: (r) => it.sector[r.sectorId] ?? r.sectorId,
   stage: (r) => STAGES.indexOf(r.stage),
   target: (r) => r.targetAmount,
-  agreed: agreedValue,
+  agreed: (r) => r.offer.agreed,
+  estimate: ({ offer: { estimate: e } }) => e.low + e.high,
+  offer: (r) => r.offer.dearness,
   minTicket: (r) => r.minTicket,
   closes: (r) => r.daysLeft,
 };
@@ -95,16 +97,25 @@ function sorted(rounds: RoundView[], { by, dir }: Sort<RoundKey>): RoundView[] {
 }
 
 const ROUNDS = ([
-  company(),
-  { id: 'sector', title: column.sector, width: 'minmax(116px, 1fr)', cell: (r) => <SectorTag sectorId={r.sectorId} /> },
-  { id: 'stage', title: column.stage, width: 'minmax(134px, 1fr)', cell: (r) => <StageTag stage={r.stage} /> },
-  amount('target', column.target, (r) => r.targetAmount),
-  { ...amount('agreed', column.agreed, agreedValue), width: 'minmax(148px, 0.8fr)' },
-  amount('minTicket', column.minTicket, (r) => r.minTicket),
+  { ...company(), width: 'minmax(150px, 1.6fr)' },
+  { id: 'sector', title: column.sector, width: 'minmax(108px, 1fr)', cell: (r) => <SectorTag sectorId={r.sectorId} /> },
+  { id: 'stage', title: column.stage, width: 'minmax(132px, 1fr)', cell: (r) => <StageTag stage={r.stage} /> },
+  { ...amount('target', column.target, (r) => r.targetAmount), width: 'minmax(88px, 0.7fr)' },
+  { ...amount('agreed', column.agreed, (r) => r.offer.agreed), width: 'minmax(98px, 0.7fr)' },
+  {
+    id: 'estimate',
+    title: column.estimate,
+    width: 'minmax(100px, 0.9fr)',
+    numeric: true,
+    // The title says already that it is an estimate.
+    cell: (r) => <span className="num" title={it.common.estimateHelp}>{fmtEstimate(r.offer.estimate, 'money')}</span>,
+  },
+  { id: 'offer', title: column.offer, width: 'minmax(132px, 0.8fr)', cell: (r) => <VerdictTag verdict={r.offer.verdict} /> },
+  { ...amount('minTicket', column.minTicket, (r) => r.minTicket), width: 'minmax(74px, 0.6fr)' },
   {
     id: 'closes',
     title: column.closes,
-    width: 'minmax(100px, 0.7fr)',
+    width: 'minmax(84px, 0.6fr)',
     numeric: true,
     cell: (r) => <span className="num" title={fmtDate(r.closesIso)}>{daysLeft(r.daysLeft)}</span>,
   },
@@ -135,16 +146,32 @@ const OFFERS: Columns<OfferView> = [
   withdrawal(withdrawOffer),
 ];
 
+/** What makes a sale unlikely. */
+function ListingNotes({ listing }: { listing: ListingView }) {
+  return (
+    <span className="listing-notes">
+      {listing.isAboveEstimate && <span>{t.aboveEstimate}</span>}
+      {listing.isOld && <span>{t.old}</span>}
+    </span>
+  );
+}
+
 const LISTINGS: Columns<ListingView> = [
   company(),
   { id: 'shares', title: column.shares, width: '90px', numeric: true, cell: sharesOf },
   amount('price', column.price, (l) => l.pricePerShare),
   amount('asked', column.asked, totalOf),
   date('since', column.since, (l) => l.openedIso),
+  { id: 'notes', title: column.notes, width: 'minmax(250px, 1.6fr)', cell: (l) => <ListingNotes listing={l} /> },
   withdrawal(withdrawListing),
 ];
 
-function DealsTable<T extends Deal>({ tab, rows, columns }: { tab: Exclude<DealsTab, 'rounds'>; rows: T[]; columns: Columns<T> }) {
+function DealsTable<T extends Deal>({ tab, rows, columns, layout }: {
+  tab: Exclude<DealsTab, 'rounds'>;
+  rows: T[];
+  columns: Columns<T>;
+  layout?: 'tall';
+}) {
   const go = useStore((s) => s.go);
   if (rows.length === 0) return <p className="empty">{t.empty[tab]}</p>;
   return (
@@ -155,6 +182,7 @@ function DealsTable<T extends Deal>({ tab, rows, columns }: { tab: Exclude<Deals
       rowAt={(i) => rows[i]}
       onOpen={(d) => go('company', { companyId: d.companyId })}
       rowsKey={tab}
+      layout={layout}
     />
   );
 }
@@ -174,6 +202,7 @@ function RoundsTable({ rounds }: { rounds: RoundView[] }) {
       onSort={(by) => setSort({ by, dir: by === sort.by && sort.dir === 'asc' ? 'desc' : 'asc' })}
       onOpen={(r) => go('company', { companyId: r.companyId })}
       rowsKey={`${sort.by} ${sort.dir}`}
+      layout="dense"
       rowTestId="open-round"
     />
   );
@@ -188,7 +217,7 @@ function table(tab: DealsTab, deals: DealsView) {
     case 'offers':
       return <DealsTable key={tab} tab={tab} rows={deals.myOffers} columns={OFFERS} />;
     case 'listings':
-      return <DealsTable key={tab} tab={tab} rows={deals.myListings} columns={LISTINGS} />;
+      return <DealsTable key={tab} tab={tab} rows={deals.myListings} columns={LISTINGS} layout="tall" />;
   }
 }
 

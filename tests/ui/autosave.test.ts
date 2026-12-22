@@ -23,7 +23,7 @@ function game({ fresh = false, start = '2027-02-10' } = {}) {
       const { day, dateIso } = now;
       packs.push({
         resolve: async (change = {}) => {
-          resolve({ data: new ArrayBuffer(1), day, dateIso, netWorth: 0, cash: 0, monthsInRed: 0, gameOver: false, ...change });
+          resolve({ data: new ArrayBuffer(1), day, dateIso, seed: 9, netWorth: 0, worth: { low: 0, high: 0, exact: true }, cash: 0, monthsInRed: 0, gameOver: false, ...change });
           await vi.advanceTimersByTimeAsync(0);
         },
         reject: async (e) => {

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { MAX_MANUAL } from '../../storage/saves';
 import type { GameMeta, SaveMeta, Slot } from '../../storage/saves';
-import { fmtAgo, fmtBytes, fmtDate, fmtEstimate, fmtNumber } from '../../i18n/format';
+import { fmtAgo, fmtBytes, fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { exportSave, newestOf, useLibrary } from '../library';
 import type { Refusal } from '../refusals';
@@ -10,13 +10,18 @@ import { useStore } from '../store';
 import {
   DeleteGameDialog, DeleteSaveDialog, isUnderWay, LoadDialog, SaveDialog, slotName,
 } from './GameDialogs';
+import { EstimateText } from './EstimateText';
+import { WorldNumber } from './WorldNumber';
 
 const t = it.games;
 const SLOTS = ['auto', ...Array.from({ length: MAX_MANUAL }, (_, i) => i + 1)] as Slot[];
 
-/** The player's own estimate; who only watches has nothing. */
-export function gameWorth({ netWorth }: GameMeta): string {
-  return netWorth === 0 ? it.common.none : fmtEstimate({ low: netWorth, high: netWorth, exact: false }, 'money');
+/** What the player had, as they know it; who only watches has nothing. */
+export function GameWorth({ game: { netWorth, worth } }: { game: GameMeta }) {
+  if (netWorth === 0) return it.common.none;
+  // Older saves tell only the middle: two digits of it are all that can be meant.
+  const middle = Number(netWorth.toPrecision(2));
+  return <EstimateText value={worth ?? { low: middle, high: middle, exact: false }} />;
 }
 
 function SmallButton({ label, what, disabled, onClick }: {
@@ -126,9 +131,14 @@ function Game({ game, saves, startsOpen }: { game: GameMeta; saves: SaveMeta[]; 
   return (
     <li className={isOpen ? 'game open' : 'game'} data-testid="game">
       <div className="game-row">
-        <strong className="game-title" title={game.name}>{game.name}</strong>
-        <span className="num">{game.dateIso === '' ? t.neverSaved : fmtDate(game.dateIso)}</span>
-        <span className="num" title={t.netWorth}>{gameWorth(game)}</span>
+        <div className="game-names">
+          <strong className="game-title" title={game.name}>{game.name}</strong>
+          {game.seed !== undefined && <WorldNumber seed={game.seed} />}
+        </div>
+        <div className="game-state">
+          <span className="num">{game.dateIso === '' ? t.neverSaved : fmtDate(game.dateIso)}</span>
+          {game.dateIso !== '' && <span title={t.netWorth}><GameWorth game={game} /></span>}
+        </div>
         <span className="quiet">
           {newest !== undefined && fill(t.savedAt, { when: fmtAgo(newest.savedAt, Date.now()) })}
         </span>

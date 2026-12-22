@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import type { MotionKind, Round } from '../../engine/types';
 import type { NewsView } from '../../engine/viewTypes';
-import { fmtMoney, fmtShares } from '../../i18n/format';
+import { fmtMoney, fmtNames, fmtShares } from '../../i18n/format';
 import { it } from '../../i18n/it';
 import { Link } from './Link';
 
@@ -38,6 +38,7 @@ function templateOf(n: NewsView): string {
     if (n.data.outcome === 'rejected') return it.news.motionRejected;
     if (n.data.outcome === 'void') return it.news.motionVoid;
   }
+  if (n.kind === 'founded' && n.founders.length > 0) return it.news.bornOf;
   const own = ownTemplateOf(n);
   if (own !== undefined) return own;
   const { plain, withAmount } = it.news.text[n.kind] as { plain: string; withAmount?: string };
@@ -62,6 +63,8 @@ function wordOf(n: NewsView, key: string): ReactNode {
       return companyLink(n.acquirer.isCompany ? n.acquirer.id : null, n.acquirer.name);
     case 'person':
       return n.personName ?? n.data.name ?? it.common.none;
+    case 'founders':
+      return fmtNames(n.founders);
     case 'amount':
       return <strong className="num">{amountOf(n)}</strong>;
     case 'shares':
@@ -73,7 +76,7 @@ function wordOf(n: NewsView, key: string): ReactNode {
     case 'net':
       return <span className="num">{fmtMoney(Number(n.data[key]))}</span>;
     case 'round':
-      return it.round[n.data.label as Round['label']] ?? it.common.none;
+      return it.roundInText[n.data.label as Round['label']] ?? it.someRound;
     case 'motion':
       return it.motion[n.data.motion as MotionKind] ?? it.common.none;
     default:

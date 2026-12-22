@@ -1,5 +1,5 @@
 import type {
-  CharacterView, DealsView, MotionView, OverviewView, PortfolioRow, RulesView,
+  CharacterView, DealsView, MotionView, OverviewView, PortfolioRow, RoundView, RulesView,
 } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
@@ -69,8 +69,8 @@ function Ongoing({ deals }: { deals: DealsView }) {
   );
 }
 
-/** What the shareholders are voting and the player has not voted yet. */
-function Pending({ motions }: { motions: MotionView[] }) {
+/** What the shareholders are voting and the player has not voted yet, and the rounds they may subscribe to. */
+function Pending({ motions, rounds }: { motions: MotionView[]; rounds: RoundView[] }) {
   return (
     <Panel title={t.pending} testId="pending">
       <ul className="ongoing votes-due">
@@ -84,6 +84,18 @@ function Pending({ motions }: { motions: MotionView[] }) {
             </Link>
             <span>{it.decisions.motion[m.kind].title}</span>
             <span className="quiet num">{fill(t.votesBy, { date: fmtDate(m.deadlineIso) })}</span>
+          </li>
+        ))}
+        {rounds.map((r) => (
+          <li key={r.id}>
+            <Link to="company" params={{ companyId: r.companyId }}>
+              {r.companyName}
+            </Link>
+            <Link to="company" params={{ companyId: r.companyId }}>
+              {t.toRound}
+            </Link>
+            <span>{t.round}</span>
+            <span className="quiet num">{fill(t.closesOn, { date: fmtDate(r.closesIso) })}</span>
           </li>
         ))}
       </ul>
@@ -169,7 +181,7 @@ export function Overview() {
     return <section className="screen page">{failed && <p className="empty">{it.common.failed}</p>}</section>;
   }
   const holdings = portfolio.answer!.value;
-  const { pending } = overview.answer!.value;
+  const { pending, pendingRounds } = overview.answer!.value;
   const going = deals.answer!.value;
   const isNew = holdings.length + going.mySubscriptions.length + going.myOffers.length === 0
     && overview.answer!.value.news.length === 0;
@@ -182,7 +194,7 @@ export function Overview() {
           {me.name}, {fill(it.character.age, { n: String(me.age) })}. {runway}
         </p>
       </header>
-      <CashWarning character={me} rules={rules.answer!.value} />
+      <CashWarning character={me} rules={rules.answer!.value} hasHoldings={holdings.length > 0} />
       <Figures character={me} deals={going} holdings={holdings} />
       <div className="company-grid">
         <div>
@@ -192,7 +204,7 @@ export function Overview() {
           </Panel>
         </div>
         <div>
-          {pending.length > 0 && <Pending motions={pending} />}
+          {pending.length + pendingRounds.length > 0 && <Pending motions={pending} rounds={pendingRounds} />}
           {isNew ? <Begin /> : <Ongoing deals={going} />}
         </div>
       </div>

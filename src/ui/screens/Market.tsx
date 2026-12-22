@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import type { Stage } from '../../engine/types';
 import type { CompanyFilter, CompanyRow, CompanySort } from '../../engine/viewTypes';
-import { fmtDate, fmtNumber } from '../../i18n/format';
+import { fmtDate, fmtEstimate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { EstimateText } from '../components/EstimateText';
 import { FilterMenu } from '../components/FilterMenu';
 import { Link } from '../components/Link';
+import { Money } from '../components/Money';
 import { Segmented } from '../components/Segmented';
-import { ListedTag, OpenRoundTag, SectorTag, StageTag } from '../components/Tags';
+import { ListedTag, OpenRoundTag, SectorTag, StageTag, VerdictTag } from '../components/Tags';
 import { useStore } from '../store';
 import { useSimRows } from '../useSimQuery';
 
@@ -26,7 +27,8 @@ const LISTING = [
 ];
 
 const { column } = it.market;
-const COLUMNS: Column<CompanyRow, CompanySort['by']>[] = [
+type MarketColumn = Column<CompanyRow, CompanySort['by']>;
+const COLUMNS: MarketColumn[] = [
   {
     id: 'name',
     title: column.name,
@@ -83,15 +85,45 @@ const COLUMNS: Column<CompanyRow, CompanySort['by']>[] = [
     cell: (c) => (
       <>
         {c.listed && <ListedTag />}
-        {c.hasOpenRound && <OpenRoundTag />}
+        {c.offer !== null && <OpenRoundTag />}
       </>
     ),
   },
 ];
 
+/** With the open rounds only: their price next to the estimate, in place of what matters less then. */
+const ROUND_COLUMNS: MarketColumn[] = [
+  ...COLUMNS.filter((c) => ['name', 'sector', 'stage', 'revenueY'].includes(c.id)),
+  {
+    id: 'agreed',
+    title: column.agreed,
+    width: 'minmax(104px, 0.8fr)',
+    sortBy: 'agreed',
+    numeric: true,
+    cell: (c) => c.offer !== null && <Money value={c.offer.agreed} />,
+  },
+  {
+    id: 'valuation',
+    title: it.market.myEstimate,
+    width: 'minmax(120px, 0.9fr)',
+    sortBy: 'valuation',
+    numeric: true,
+    cell: (c) => <span className="num" title={it.common.estimateHelp}>{fmtEstimate(c.valuation, 'money')}</span>,
+  },
+  {
+    id: 'offer',
+    title: column.offer,
+    width: 'minmax(136px, 0.9fr)',
+    sortBy: 'offer',
+    cell: (c) => c.offer !== null && <VerdictTag verdict={c.offer.verdict} />,
+  },
+];
+const isOfRounds = (by: CompanySort['by']) => by === 'agreed' || by === 'offer';
+
 /** Text goes up from A, numbers down from the largest. */
 const FIRST_DIR: Record<CompanySort['by'], CompanySort['dir']> = {
   name: 'asc', sector: 'asc', stage: 'asc', founded: 'desc', revenueY: 'desc', valuation: 'desc', myStake: 'desc',
+  agreed: 'desc', offer: 'asc',
 };
 
 const isFiltering = (f: CompanyFilter) =>
@@ -158,6 +190,12 @@ export function Market() {
     setMarket({ sort: { by, dir: by === sort.by ? flipped : FIRST_DIR[by] } });
   };
 
+  const onFilter = (f: CompanyFilter) => {
+    // What is no longer on show cannot decide the order.
+    const isLost = !f.openRound && isOfRounds(sort.by);
+    setMarket(isLost ? { filter: f, sort: { by: 'valuation', dir: 'desc' } } : { filter: f });
+  };
+
   return (
     <section className="screen">
       <header className="screen-head">
@@ -170,12 +208,12 @@ export function Market() {
           </p>
         )}
       </header>
-      <Filters filter={filter} onChange={(f) => setMarket({ filter: f })} />
+      <Filters filter={filter} onChange={onFilter} />
       {rows.total === 0 && <p className="empty">{it.market.empty}</p>}
       {rows.total !== null && rows.total > 0 && (
         <DataTable
           label={it.market.title}
-          columns={COLUMNS}
+          columns={filter.openRound ? ROUND_COLUMNS : COLUMNS}
           total={rows.total}
           rowAt={rows.at}
           sort={sort}

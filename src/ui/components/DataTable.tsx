@@ -7,6 +7,8 @@ import type { KeptScroll } from '../store';
 import { useKeptScroll } from '../useKeptScroll';
 
 const ROW_HEIGHT = 34;
+/** For rows with sentences in them. */
+const TALL_ROW_HEIGHT = 58;
 const HEADER_HEIGHT = 34;
 
 export interface Column<Row, By> {
@@ -34,6 +36,10 @@ interface Props<Row, By> {
   sort?: Sort<By>;
   onSort?(by: By): void;
   onOpen?(row: Row): void;
+  /** Set apart from the others. */
+  isMarked?(row: Row): boolean;
+  /** `tall`: with room for a few lines of text; `dense`: with less room between many columns. */
+  layout?: 'tall' | 'dense';
   /** Marks each row for the tests in a browser. */
   rowTestId?: string;
   /** Tells which row is the first in view. */
@@ -57,7 +63,7 @@ function moveFocus(e: KeyboardEvent<HTMLElement>): void {
 
 export function DataTable<Row, By extends string>(props: Props<Row, By>) {
   const { label, columns, total, rowAt, sort, onSort, onOpen, onScrollTo } = props;
-  const { rowsKey = '', scroll, onLeave, rowTestId } = props;
+  const { rowsKey = '', scroll, onLeave, rowTestId, isMarked, layout } = props;
   const scroller = useRef<HTMLDivElement>(null);
   /** Rows may change under the pointer between press and release: the one pressed counts. */
   const pressed = useRef<Row | undefined>(undefined);
@@ -65,7 +71,7 @@ export function DataTable<Row, By extends string>(props: Props<Row, By>) {
   const virtual = useVirtualizer({
     count: total,
     getScrollElement: () => scroller.current,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: () => (layout === 'tall' ? TALL_ROW_HEIGHT : ROW_HEIGHT),
     initialOffset: initialScroll,
     paddingStart: HEADER_HEIGHT,
     scrollPaddingStart: HEADER_HEIGHT,
@@ -78,13 +84,14 @@ export function DataTable<Row, By extends string>(props: Props<Row, By>) {
   useEffect(() => onScrollTo?.(first), [first, onScrollTo]);
 
   const grid = { gridTemplateColumns: columns.map((c) => c.width).join(' ') };
+  const tableClass = ['table', onOpen && 'clickable', layout].filter(Boolean).join(' ');
   return (
     <div className="table-scroll" ref={scroller} tabIndex={0} role="region" aria-label={label}>
       <div
         role="table"
         aria-label={label}
         aria-rowcount={total + 1}
-        className={onOpen ? 'table clickable' : 'table'}
+        className={tableClass}
         style={{ height: virtual.getTotalSize() }}
         onKeyDown={moveFocus}
       >
@@ -116,8 +123,9 @@ export function DataTable<Row, By extends string>(props: Props<Row, By>) {
             );
           })}
         </div>
-        {items.map(({ index, start }) => {
+        {items.map(({ index, start, size }) => {
           const row = rowAt(index);
+          const rowClass = row === undefined ? 'table-row loading' : 'table-row';
           return (
             <div
               key={index}
@@ -125,8 +133,8 @@ export function DataTable<Row, By extends string>(props: Props<Row, By>) {
               aria-rowindex={index + 2}
               data-index={index}
               data-testid={row === undefined ? undefined : rowTestId}
-              className={row === undefined ? 'table-row loading' : 'table-row'}
-              style={{ ...grid, transform: `translateY(${start}px)` }}
+              className={row !== undefined && isMarked?.(row) ? `${rowClass} mine` : rowClass}
+              style={{ ...grid, height: size, transform: `translateY(${start}px)` }}
               onPointerDown={() => (pressed.current = row)}
               onClick={() => {
                 if (pressed.current !== undefined) onOpen?.(pressed.current);

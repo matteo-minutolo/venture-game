@@ -132,7 +132,7 @@ describe('the first screen', () => {
     const resume = await screen.findByTestId('resume');
     expect(resume.textContent).toContain('Nuova');
     expect(resume.textContent).toContain('10 feb 2027');
-    expect(resume.textContent).toContain('~€ 1.234.567');
+    expect(resume.textContent).toContain('stima~€\u00a01.200.000');
     expect(resume.textContent).toContain('Salvata 9 giu 2026');
     expect(screen.getByText('2 di 10')).toBeTruthy();
 

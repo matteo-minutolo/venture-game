@@ -66,14 +66,14 @@ describe('subscribing to a round', () => {
     press('Sottoscrivi');
     expect(dialog().textContent).toContain('Alfa');
     expect(facts()).toEqual({
-      Importo: '€ 5.000', 'Azioni, al massimo': '500', 'La tua quota, circa': '0,50%', 'Cassa dopo': '€ 45.000',
+      Importo: '€\u00a05.000', 'Azioni, al massimo': '500', 'La tua quota, circa': '0,50%', 'Cassa dopo': '€\u00a045.000',
     });
     expect(commands).toEqual([]);
     await confirm();
     expect(commands).toEqual([{ c: 'subscribeRound', roundId: 5, amount: 5_000_00 }]);
     await settle();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('status').textContent).toContain('€ 5.000');
+    expect(screen.getByRole('status').textContent).toContain('€\u00a05.000');
     expect(screen.getByLabelText<HTMLInputElement>('Importo').value).toBe('');
   });
 
@@ -84,8 +84,8 @@ describe('subscribing to a round', () => {
       ['0', text.errors.invalidAmount],
       ['-100', text.errors.invalidAmount],
       ['50.000,01', text.errors.insufficientCash],
-      ['10.000,01', 'L’azienda cerca soltanto € 10.000.'],
-      ['999', 'L’ingresso minimo è € 1.000.'],
+      ['10.000,01', 'L’azienda cerca soltanto €\u00a010.000.'],
+      ['999', 'L’ingresso minimo è €\u00a01.000.'],
     ];
     for (const [typed, reason] of refused) {
       write('Importo', typed);
@@ -102,7 +102,7 @@ describe('subscribing to a round', () => {
     write('Importo', '300');
     expect(button('Sottoscrivi').disabled).toBe(false);
     write('Importo', '301');
-    expect(screen.getByRole('alert').textContent).toContain('fino a € 300 come socio');
+    expect(screen.getByRole('alert').textContent).toContain('fino a €\u00a0300 come socio');
   });
 
   test('a new subscription counts on the money of the old one, which can be withdrawn', async () => {
@@ -112,10 +112,10 @@ describe('subscribing to a round', () => {
     write('Importo', '7.000');
     press('Sottoscrivi');
     expect(dialog().textContent).toContain('Prende il posto dei €\u00a06.000');
-    expect(facts()['Cassa dopo']).toBe('€ 0');
+    expect(facts()['Cassa dopo']).toBe('€\u00a00');
     press('Annulla');
     press('Ritira');
-    expect(facts()).toEqual({ 'Tornano in cassa': '€ 6.000', 'Cassa dopo': '€ 7.000' });
+    expect(facts()).toEqual({ 'Tornano in cassa': '€\u00a06.000', 'Cassa dopo': '€\u00a07.000' });
     await confirm();
     expect(commands).toEqual([{ c: 'cancelSubscription', roundId: 5 }]);
   });
@@ -151,10 +151,10 @@ describe('listed shares', () => {
     write('Numero di azioni', '801');
     expect(screen.getByRole('alert').textContent)
       .toBe('Non hai abbastanza soldi in cassa: puoi comprarne al massimo 800.');
-    expect(screen.getByTestId('action-panel').textContent).toContain('Prezzo di oggi€ 12,50');
+    expect(screen.getByTestId('action-panel').textContent).toContain('Prezzo di oggi€\u00a012,50');
     press('Massimo');
     press('Compra');
-    expect(facts()).toEqual({ Totale: '€ 10.000', 'La tua quota dopo': '1,2%', 'Cassa dopo': '€ 0' });
+    expect(facts()).toEqual({ Totale: '€\u00a010.000', 'La tua quota dopo': '1,2%', 'Cassa dopo': '€\u00a00' });
     await confirm();
     expect(commands).toEqual([{ c: 'tradeListed', companyId: 20, side: 'buy', shares: 800 }]);
   });
@@ -185,8 +185,8 @@ describe('listed shares', () => {
     press('Vendi');
     // Sold for 2,500 what cost 1,000: 26% of 1,500 - 500.
     expect(facts()).toEqual({
-      Incasso: '€ 2.500', Guadagno: '€ 1.500', 'Imposta stimata': '€ 260', 'La tua quota dopo': '0,20%',
-      'Cassa dopo': '€ 12.240',
+      Incasso: '€\u00a02.500', Guadagno: '€\u00a01.500', 'Imposta stimata': '€\u00a0260', 'La tua quota dopo': '0,20%',
+      'Cassa dopo': '€\u00a012.240',
     });
     await confirm();
     expect(commands).toEqual([{ c: 'tradeListed', companyId: 20, side: 'sell', shares: 200 }]);
@@ -212,7 +212,7 @@ describe('private shares', () => {
     expect(screen.getByRole('alert').textContent).toBe(text.errors.insufficientCash);
     write('Prezzo per azione', '9,50');
     press('Fai l’offerta');
-    expect(facts()).toMatchObject({ 'Da mettere da parte': '€ 4.750', 'Cassa dopo': '€ 250' });
+    expect(facts()).toMatchObject({ 'Da mettere da parte': '€\u00a04.750', 'Cassa dopo': '€\u00a0250' });
     await confirm();
     expect(commands).toEqual([
       { c: 'offerBuyPrivate', companyId: 20, sellerId: 32, shares: 500, pricePerShare: 9_50 },
@@ -250,7 +250,7 @@ describe('private shares', () => {
       ['Scegli un socio', true], ['Anna Bruni, offerta in corso', true], ['Fondo Uno, 0,50%', false],
     ]);
     press('Ritira');
-    expect(facts()).toEqual({ 'Tornano in cassa': '€ 500', 'Cassa dopo': '€ 1.500' });
+    expect(facts()).toEqual({ 'Tornano in cassa': '€\u00a0500', 'Cassa dopo': '€\u00a01.500' });
     await confirm();
     expect(commands).toEqual([{ c: 'cancelOffer', offerId: 9 }]);
   });
@@ -271,12 +271,12 @@ describe('private shares', () => {
 
     await become(at([offer, newest]));
     const status = screen.getByRole('status').textContent;
-    for (const part of ['Fatto', 'Fondo Uno', '200 azioni', '€ 9', '€ 1.800']) expect(status).toContain(part);
+    for (const part of ['Fatto', 'Fondo Uno', '200 azioni', '€\u00a09', '€\u00a01.800']) expect(status).toContain(part);
 
     await become(at([offer]));
     expect(screen.queryByRole('status')).toBeNull();
     const box = document.querySelector('.pending-item')!.textContent;
-    for (const part of ['Anna Bruni', '100 azioni', '€ 5', '€ 500']) expect(box).toContain(part);
+    for (const part of ['Anna Bruni', '100 azioni', '€\u00a05', '€\u00a0500']) expect(box).toContain(part);
     press('Ritira');
     await confirm();
     expect(commands.at(-1)).toEqual({ c: 'cancelOffer', offerId: 9 });
@@ -285,6 +285,7 @@ describe('private shares', () => {
   test('the other operations under way open on their own list', async () => {
     const listing = {
       id: 40, companyId: 20, companyName: 'Alfa', shares: 10, pricePerShare: 12_00, openedIso: '2027-01-01',
+      isAboveEstimate: false, isOld: false,
     };
     await openPage({
       openRound: null,
@@ -310,7 +311,7 @@ describe('private shares', () => {
     write('Prezzo per azione', '12');
     press('Metti in vendita');
     // Cost 2,400: 26% of 4,800 - 800.
-    expect(facts()).toMatchObject({ 'Totale richiesto': '€ 7.200', Guadagno: '€ 4.800', 'Imposta stimata': '€ 1.040' });
+    expect(facts()).toMatchObject({ 'Totale richiesto': '€\u00a07.200', Guadagno: '€\u00a04.800', 'Imposta stimata': '€\u00a01.040' });
     expect(dialog().textContent).toContain('possono cambiarla');
     await confirm();
     expect(commands).toEqual([{ c: 'listForSale', companyId: 20, shares: 600, pricePerShare: 12_00 }]);
@@ -363,13 +364,13 @@ test('the chart of a private company shows its value as a rough estimate, the re
     { dateIso, revenue: 12_345_00, profit: -1_234_00, valuation: 1_625_074_00 }));
   const { container, become } = await openPage({ history });
   const readout = () => container.querySelector('.chart-readout strong')!.textContent;
-  expect(readout()).toBe('stima~€ 1.600.000');
+  expect(readout()).toBe('stima~€\u00a01.600.000');
   press('Fatturato mensile');
-  expect(readout()).toBe('€ 12.345');
+  expect(readout()).toBe('€\u00a012.345');
   press('Valutazione');
   const row = companyView().row!;
   await become({ history, row: { ...row, listed: true }, price: 10_00 });
-  expect(readout()).toBe('€ 1.625.074');
+  expect(readout()).toBe('€\u00a01.625.074');
   vi.unstubAllGlobals();
 });
 
@@ -455,19 +456,20 @@ describe('while the shareholders decide on a sale or a listing', () => {
     };
     const listing = {
       id: 32, companyId: 20, companyName: 'Alfa', shares: 40, pricePerShare: 12_00, openedIso: '2027-01-01',
+      isAboveEstimate: false, isOld: false,
     };
     const panel = () => screen.getByTestId('action-panel').textContent;
     const { commands } = await openPage({
       dealFrozen: true, position: { ...held, offers: [offer], listings: [listing] },
     });
-    expect(panel()).toContain('40 azioni a € 12, € 480 in tutto');
+    expect(panel()).toContain('40 azioni a €\u00a012, €\u00a0480 in tutto');
     expect(panel()).toContain(NOTICE);
     expect(screen.queryByLabelText('Numero di azioni')).toBeNull();
     press('Ritira');
     await confirm();
 
     press('Offri a un socio');
-    expect(panel()).toContain('Offerta a Ugo Riva: 100 azioni a € 5, € 500 da parte');
+    expect(panel()).toContain('Offerta a Ugo Riva: 100 azioni a €\u00a05, €\u00a0500 da parte');
     expect(panel()).toContain(NOTICE);
     expect(screen.queryByLabelText('A chi')).toBeNull();
     press('Ritira');

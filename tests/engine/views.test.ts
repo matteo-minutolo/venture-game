@@ -251,7 +251,7 @@ describe('views', () => {
   });
 
   it('ranks private companies on public estimates that never give the truth away', () => {
-    const rows = rankingsView(world, WORLD, 'companies', 10_000);
+    const { rows } = rankingsView(world, WORLD, 'companies', 10_000);
     expect(rows.map((r) => r.rank)).toEqual(rows.map((_, i) => i + 1));
     let far = 0;
     let privates = 0;
@@ -272,7 +272,7 @@ describe('views', () => {
   });
 
   it('orders companies by the middle of the public value, listed ones exact', () => {
-    const rows = rankingsView(world, WORLD, 'companies', 10_000);
+    const { rows } = rankingsView(world, WORLD, 'companies', 10_000);
     expect(rows).toHaveLength(world.companyIds.length);
     const middles = rows.map((r) => Math.sqrt(r.value.low * r.value.high));
     expect(middles).toEqual([...middles].sort((a, b) => b - a));
@@ -290,7 +290,7 @@ describe('views', () => {
     transfer(w, WORLD, outsider, 1_00, 'seed');
     const seen = estimate(w, WORLD, priv, 'valuation');
     const cap = listed.price! * listed.sharesOutstanding;
-    const [first, second] = rankingsView(w, WORLD, 'persons', 2);
+    const [first, second] = rankingsView(w, WORLD, 'persons', 2).rows;
     expect(first).toMatchObject({ rank: 1, id: holder, isPlayer: false });
     expect(first!.value).toEqual({
       low: Number((seen.low + 0.6 * cap).toPrecision(2)),
@@ -299,7 +299,7 @@ describe('views', () => {
     });
     expect(second).toMatchObject({ rank: 2, id: outsider, value: { low: 1_00, high: 1_00, exact: false } });
     w.playerId = outsider;
-    expect(rankingsView(w, WORLD, 'persons', 2).map((r) => r.isPlayer)).toEqual([false, true]);
+    expect(rankingsView(w, WORLD, 'persons', 2).rows.map((r) => r.isPlayer)).toEqual([false, true]);
   });
 
   it('shows one public estimate of a company the observer holds nothing of', () => {
@@ -307,7 +307,7 @@ describe('views', () => {
     w.playerId = outsider;
     const page = companyView(w, outsider, priv.id);
     const listedRow = companiesView(w, outsider, { text: 'Alfa' }, BY_NAME, 0, 1).rows[0]!;
-    const ranked = rankingsView(w, outsider, 'companies', 10).find((r) => r.id === priv.id)!;
+    const ranked = rankingsView(w, outsider, 'companies', 10).rows.find((r) => r.id === priv.id)!;
     expect(page.row!.valuation).toEqual(estimate(w, WORLD, priv, 'valuation'));
     expect(listedRow.valuation).toEqual(page.row!.valuation);
     expect(ranked.value).toEqual(page.row!.valuation);

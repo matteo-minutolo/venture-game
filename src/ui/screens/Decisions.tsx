@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
-import type { DecisionsView, MotionView } from '../../engine/viewTypes';
+import type { DecisionsView, MotionView, RoundView } from '../../engine/viewTypes';
 import { fmtDate, fmtMoney, fmtPct } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { DividendVotes } from '../components/DividendVotes';
 import { Link } from '../components/Link';
 import { Acquirer } from '../components/MotionCard';
 import { OpenMotions } from '../components/OpenMotions';
 import { Panel } from '../components/Panel';
+import { daysLeft } from '../components/RoundTerms';
+import { Segmented } from '../components/Segmented';
 import { Sentence } from '../components/Sentence';
 import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
@@ -46,14 +49,72 @@ function RecentMotion({ motion: m }: { motion: MotionView }) {
   );
 }
 
+/** Open rounds of the player's companies that wait for them. */
+function OpenRounds({ rounds }: { rounds: RoundView[] }) {
+  return (
+    <Panel title={t.rounds} testId="open-rounds">
+      <p className="quiet">{t.roundsLead}</p>
+      <ul className="recent">
+        {rounds.map((r) => (
+          <li key={r.id}>
+            <div>
+              <Link to="company" params={{ companyId: r.companyId }} className="company-link">
+                {r.companyName}
+              </Link>
+            </div>
+            <Link to="company" params={{ companyId: r.companyId }}>
+              {t.toRound}
+            </Link>
+            <p className="quiet num">
+              {fill(t.myPart, { amount: fmtMoney(r.myPreemption) })},{' '}
+              {fill(t.closesOn, { date: fmtDate(r.closesIso), left: daysLeft(r.daysLeft) })}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+const THRESHOLDS = Object.entries(t.thresholds).map(([value, label]) => ({ value, label }));
+
+/** When time stops by itself. */
+function PauseSettings({ on, threshold }: { on: boolean; threshold: number }) {
+  const run = useStore((s) => s.run);
+  return (
+    <div className="pause-settings">
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) => void run({ c: 'setAutoPause', on: e.target.checked })}
+          // After a click of the mouse Space must start time again, not untick the box unseen.
+          onClick={(e) => e.detail > 0 && e.currentTarget.blur()}
+        />
+        {t.autoPause}
+      </label>
+      {on && (
+        <div className="pause-threshold" title={t.thresholdHelp}>
+          <span className="helped">{t.threshold}</span>
+          <Segmented
+            label={t.threshold}
+            options={THRESHOLDS}
+            value={String(threshold)}
+            onChange={(value) => void run({ c: 'setPauseThreshold', stake: Number(value) })}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** The votes of the shareholders in the player's companies: those to come and those just closed. */
 export function Decisions() {
-  const run = useStore((s) => s.run);
   const { answer, failed } = useSimQuery<DecisionsView>('decisions');
   if (answer === null) {
     return <section className="screen page">{failed && <p className="empty">{it.common.failed}</p>}</section>;
   }
-  const { open, recent, autoPauseOnDecision } = answer.value;
+  const { open, recent, rounds, autoPauseOnDecision, pauseThreshold } = answer.value;
   return (
     <section className="screen page">
       <header className="company-head decisions-head">
@@ -61,17 +122,10 @@ export function Decisions() {
           <h1>{t.title}</h1>
           <p className="quiet">{t.lead}</p>
         </div>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={autoPauseOnDecision}
-            onChange={(e) => void run({ c: 'setAutoPause', on: e.target.checked })}
-            // After a click of the mouse Space must start time again, not untick the box unseen.
-            onClick={(e) => e.detail > 0 && e.currentTarget.blur()}
-          />
-          {t.autoPause}
-        </label>
+        <PauseSettings on={autoPauseOnDecision} threshold={pauseThreshold} />
       </header>
+      {rounds.length > 0 && <OpenRounds rounds={rounds} />}
+      <DividendVotes motions={open} />
       <OpenMotions title={t.toDecide} motions={open} empty={t.noneOpen} />
       <Panel title={t.recent} testId="recent-motions">
         {recent.length === 0 ? (

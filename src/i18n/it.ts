@@ -44,13 +44,27 @@ const motion: Record<MotionKind, string> = {
   replaceCeo: 'nuovo amministratore delegato',
 };
 
-const round: Record<Round['label'], string> = {
-  'pre-seed': 'pre-seed',
-  seed: 'seed',
-  A: 'serie A',
-  B: 'serie B',
-  C: 'serie C',
-  'D+': 'serie D o successiva',
+/**
+ * Which one a round is among those of its company, counting those that went well. The
+ * usual names (seed, serie A) are not shown: they are taken for the phase of the company.
+ */
+const roundNumber: Record<Round['label'], string> = {
+  'pre-seed': '1°',
+  seed: '2°',
+  A: '3°',
+  B: '4°',
+  C: '5°',
+  'D+': 'oltre il 5°',
+};
+
+/** The same inside a sentence about the company. */
+const roundInText: Record<Round['label'], string> = {
+  'pre-seed': 'il suo 1° aumento di capitale',
+  seed: 'il suo 2° aumento di capitale',
+  A: 'il suo 3° aumento di capitale',
+  B: 'il suo 4° aumento di capitale',
+  C: 'il suo 5° aumento di capitale',
+  'D+': 'un aumento di capitale successivo al 5°',
 };
 
 const newsTag: Record<NewsKind, string> = {
@@ -78,16 +92,16 @@ const newsTag: Record<NewsKind, string> = {
 const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   founded: { plain: 'Nasce {company}.' },
   roundOpened: {
-    plain: '{company} apre un aumento di capitale ({round}).',
-    withAmount: '{company} apre un aumento di capitale ({round}) da {amount}.',
+    plain: '{company} apre {round}.',
+    withAmount: '{company} cerca {amount} con {round}.',
   },
   roundClosed: {
-    plain: '{company} completa un aumento di capitale ({round}).',
-    withAmount: '{company} raccoglie {amount} con un aumento di capitale ({round}).',
+    plain: '{company} completa {round}.',
+    withAmount: '{company} raccoglie {amount} con {round}.',
   },
   roundFailed: {
-    plain: '{company} non trova abbastanza investitori per il suo aumento di capitale ({round}).',
-    withAmount: '{company} cercava {amount} ({round}) ma non trova abbastanza investitori.',
+    plain: '{company} non trova abbastanza investitori per {round}.',
+    withAmount: '{company} cercava {amount} con {round}, ma non trova abbastanza investitori.',
   },
   acquired: {
     plain: '{acquirer} acquisisce {company}.',
@@ -121,6 +135,8 @@ const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
   founded: 'Fondata',
   revenueY: 'Fatturato annuo',
   valuation: 'Valutazione',
+  agreed: 'Concordato',
+  offer: 'Confronto',
 };
 
 const fate: Record<Tombstone['fate'], string> = {
@@ -376,6 +392,11 @@ export const it = {
     status: 'Situazione',
     listed: 'In borsa',
     openRound: 'Aumento aperto',
+    /** The title of the valuation next to the agreed value of a round. */
+    myEstimate: 'Tua stima',
+    /** How the agreed value of a round compares with the player's estimate. */
+    verdict: { below: 'sotto la tua stima', within: 'nella tua stima', above: 'sopra la tua stima' },
+    verdictHelp: 'Il valore concordato nell’aumento, rispetto a quanto pensi che valga l’azienda.',
     search: 'Cerca un’azienda',
     sectors: 'Settori',
     stages: 'Fasi',
@@ -390,6 +411,9 @@ export const it = {
   company: {
     back: 'Indietro',
     founded: 'Fondata il {date}',
+    founders: 'Fondatori: {names}',
+    /** How grown it is, where nothing else says that it is about that. */
+    stage: 'Fase: {stage}',
     employees: '{n} dipendenti',
     employeesOne: '1 dipendente',
     revenue: 'Fatturato annuo',
@@ -417,7 +441,7 @@ export const it = {
     fewHolders: 'Mostra solo i principali',
     publicHolder: 'Mercato (flottante)',
     round: 'Aumento di capitale aperto',
-    roundLabel: 'Tipo',
+    roundLabel: 'Aumento numero',
     target: 'Obiettivo',
     minTicket: 'Ingresso minimo',
     closes: 'Chiude il',
@@ -439,7 +463,7 @@ export const it = {
   },
   action: {
     title: 'Investi',
-    roundKind: 'Aumento {round}',
+    roundKind: '{n} aumento di capitale',
     label: 'Cosa vuoi fare',
     kinds: {
       round: 'Aumento',
@@ -471,7 +495,7 @@ export const it = {
     subscribe: 'Sottoscrivi',
     ifAll: '{shares}, {stake} se ricevi tutto.',
     roundShortNote:
-      'I soldi vengono messi da parte subito. Se ricevi meno azioni, il resto torna in cassa.',
+      'Se le richieste superano l’offerta, ricevi solo una parte; se l’aumento non raggiunge metà dell’obiettivo, fallisce e riprendi i soldi.',
     roundNote:
       'I soldi vengono messi da parte subito. Se le richieste sono troppe ricevi meno azioni e il resto torna in cassa; se l’aumento fallisce torna tutto.',
     aboveTarget: 'L’azienda cerca soltanto {target}.',
@@ -590,6 +614,8 @@ export const it = {
     pending: 'Da decidere',
     toDecisions: 'Vedi e vota',
     votesBy: 'si vota entro il {date}',
+    round: 'Aumento di capitale',
+    toRound: 'Vedi e sottoscrivi',
     begin: 'Da dove cominciare',
     beginLinks: { deals: 'Vedi gli aumenti aperti', market: 'Cerca un’azienda' },
     beginSteps: {
@@ -604,6 +630,13 @@ export const it = {
       selling: 'Sei in rosso di {amount} da {n} fine mese, e il gioco sta vendendo le tue partecipazioni. Se nessuno compra più nulla e arrivi a {last} fine mese in rosso, è bancarotta.',
       recovering: 'L’ultima fine mese era in rosso, ma ora la cassa è positiva. Se resta così fino a fine mese, l’allarme rientra.',
       advice: 'Puoi ritirare soldi messi da parte, vendere azioni o ridurre il tenore di vita.',
+    },
+    /** The same for who has no shares: there is nothing to sell. */
+    warningNoHoldings: {
+      now: 'Sei in rosso di {amount}. Se la cassa è ancora negativa a fine mese comincia il conto: dopo {limit} fine mese in rosso è bancarotta, perché non hai partecipazioni da vendere.',
+      counting: 'Sei in rosso di {amount}, per {n} fine mese su {limit}. Se non torni in positivo entro la {limit}ª è bancarotta: non hai partecipazioni da vendere.',
+      next: 'Sei in rosso di {amount}. Se non torni in positivo entro la prossima fine mese è bancarotta: non hai partecipazioni da vendere.',
+      advice: 'Puoi ritirare soldi messi da parte o ridurre il tenore di vita.',
     },
   },
   portfolio: {
@@ -630,7 +663,8 @@ export const it = {
     offers: 'Tue offerte ({n})',
     listings: 'Tue vendite ({n})',
     help: {
-      rounds: 'Aziende che cercano soldi nuovi. Premi una riga per studiarla e sottoscrivere.',
+      rounds:
+        'Aziende che cercano soldi nuovi. Premi una riga per studiarla e sottoscrivere. «Concordato» è quanto vale tutta l’azienda al prezzo dell’aumento.',
       subscriptions: 'Soldi messi da parte finché l’aumento si chiude. Le azioni arrivano quel giorno.',
       offers: 'Offerte ai soci di aziende non quotate, in attesa di risposta.',
       listings: 'Azioni non quotate che hai messo in vendita. Può volerci molto tempo, e può darsi che nessuno compri.',
@@ -642,16 +676,54 @@ export const it = {
       listings: 'Nessuna vendita in corso. Si mettono in vendita dalla pagina di un’azienda non quotata di cui sei socio.',
     },
     column: {
-      company: 'Azienda', sector: 'Settore', stage: 'Fase', target: 'Obiettivo', agreed: 'Valore concordato',
-      minTicket: 'Ingresso minimo', closes: 'Chiude', amount: 'Messi da parte', price: 'Per azione',
+      company: 'Azienda', sector: 'Settore', stage: 'Fase', target: 'Obiettivo', agreed: 'Concordato',
+      estimate: 'Tua stima', offer: 'Confronto', minTicket: 'Minimo', closes: 'Chiude', amount: 'Messi da parte', price: 'Per azione',
       stake: 'Quota, circa', seller: 'Socio', shares: 'Azioni', decides: 'Risponde entro', asked: 'Totale richiesto',
-      since: 'Dal', action: '',
+      since: 'Dal', notes: 'Da sapere', action: '',
     },
+    aboveEstimate: 'Prezzo sopra la tua stima: difficile che qualcuno compri.',
+    old: 'In vendita da più di un anno.',
   },
   decisions: {
     title: 'Decisioni',
-    lead: 'Le votazioni dei soci nelle aziende di cui possiedi una quota.',
-    autoPause: 'Metti in pausa quando arriva una decisione',
+    lead: 'Votazioni e aumenti di capitale nelle aziende di cui hai una quota.',
+    autoPause: 'Metti in pausa quando c’è una decisione o un aumento di capitale in una tua azienda',
+    threshold: 'Fermati',
+    /** By the least stake for which time stops. */
+    thresholds: { '0': 'sempre', '0.01': 'con almeno l’1%', '0.1': 'con almeno il 10%' },
+    thresholdHelp:
+      'È la tua quota nell’azienda. Vendita, liquidazione e quotazione fermano sempre il gioco; quello che non lo ferma lo trovi comunque qui.',
+    rounds: 'Aumenti di capitale nelle tue aziende',
+    roundsLead: 'Se non sottoscrivi la tua parte, la tua quota diventa più piccola.',
+    myPart: 'La tua parte: {amount}',
+    closesOn: 'si chiude il {date}, {left}',
+    toRound: 'Vedi e sottoscrivi',
+    roundNotice: {
+      opened: {
+        one: '{company} ha aperto un aumento di capitale: puoi sottoscrivere la tua parte entro il {date}.',
+        many: '{n} tue aziende hanno aperto un aumento di capitale: puoi sottoscrivere la tua parte. Il primo si chiude il {date}.',
+      },
+      closing: {
+        one: 'L’aumento di capitale di {company} si chiude il {date} e non hai ancora sottoscritto la tua parte.',
+        many: '{n} aumenti di capitale in tue aziende stanno per chiudersi, il primo il {date}, e non hai ancora sottoscritto la tua parte.',
+      },
+      /** Too fast to react to, but not to be missed. */
+      closed: {
+        one: 'L’aumento di capitale di {company} si è chiuso il {date}: non avevi sottoscritto la tua parte.',
+        many: '{n} aumenti di capitale in tue aziende si sono chiusi: non avevi sottoscritto la tua parte.',
+      },
+      toCompany: 'Vai all’azienda',
+    },
+    dividends: {
+      button: 'Vota a favore di tutte le distribuzioni di dividendi in attesa ({n})',
+      title: 'Voti a favore di {n} dividendi?',
+      text: 'Voti «Favorevole» in tutte le {n} votazioni sui dividendi che ti aspettano. Le altre votazioni non cambiano.',
+      count: 'Votazioni sui dividendi',
+      gross: 'Riceveresti in tutto, prima delle imposte',
+      confirm: 'Vota a favore',
+      done: 'Hai votato a favore di {n} dividendi.',
+      some: 'Voti registrati: {done} su {n}. Le altre votazioni si erano già chiuse.',
+    },
     paused: 'Il gioco è in pausa: c’è una decisione da prendere',
     open: 'Apri Decisioni',
     close: 'Chiudi',
@@ -668,6 +740,9 @@ export const it = {
     /** Of a listed company, whoever proposed it. */
     dividendListed: 'Il giorno del pagamento il prezzo di ogni azione scende di quanto viene distribuito.',
     proceeds: 'Riceveresti, prima delle imposte',
+    paid: 'Le hai pagate',
+    gain: 'Guadagno, prima delle imposte',
+    loss: 'Perdita',
     holdingValue: 'Valore della tua quota',
     premium: 'Prezzo rispetto alla tua stima',
     perShare: 'Per azione, con la cassa di oggi',
@@ -760,6 +835,9 @@ export const it = {
     why: 'La cassa era negativa da mesi. Il gioco ha venduto quello che poteva delle tue partecipazioni, ma non è bastato a coprire i debiti.',
     newGame: 'Nuova partita',
     load: 'Carica un salvataggio',
+    /** For who had no shares. */
+    textNoHoldings: 'Hai finito i soldi, e non hai nulla da vendere.',
+    whyNoHoldings: 'La cassa era negativa da mesi, e non avevi partecipazioni da vendere per coprire i debiti.',
     before: 'Hai ancora un salvataggio di prima della crisi, del {date}: puoi ripartire da lì.',
     loadBefore: 'Torna a prima della crisi',
   },
@@ -886,6 +964,7 @@ export const it = {
     empty: 'Nessuna notizia, per ora. Fai scorrere il tempo.',
     tag: newsTag,
     text: newsText,
+    bornOf: 'Nasce {company}, fondata da {founders}.',
     acquiredByUnknown: '{company} viene acquisita.',
     /** About the player's own operations, by what was pending and why it ended. */
     bought: 'Compri {shares} di {company} a {price} per azione.',
@@ -924,11 +1003,23 @@ export const it = {
     company: 'Azienda',
     netWorth: 'Patrimonio',
     value: 'Valore',
+    me: 'Tu',
+    myRank: 'La tua posizione: {rank}ª su {total}',
+  },
+  /** The number by which the same world can be made again. */
+  world: {
+    number: 'Mondo n. {n}',
+    copy: 'Copia',
+    copyLabel: 'Copia il numero del mondo',
+    copied: 'Copiato',
   },
   stage,
   sector,
   motion,
-  round,
+  roundNumber,
+  roundInText,
+  /** Where the label is missing. */
+  someRound: 'un aumento di capitale',
 } as const;
 
 /** Fills in the words in {braces}. */

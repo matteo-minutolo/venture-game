@@ -3,6 +3,11 @@ import type { Cents, Estimate } from '../engine/types';
 import { it } from './it';
 
 const { currency, units, months } = it.format;
+/** Holds an amount together at the end of a line. */
+const NBSP = '\u00a0';
+const EUR = `${currency}${NBSP}`;
+/** Between two amounts that are whole each on its own: a line may end after it. */
+const DASH = `${NBSP}– `;
 
 interface Unit {
   /** In cents. */
@@ -49,15 +54,15 @@ export function fmtMoney(c: Cents): string {
   const size = Math.abs(c);
   if (size >= COMPACT_FROM) {
     const unit = unitOf(c)!;
-    return `${sign(c)}${currency} ${digits(c / unit.size, 1)} ${unit.name}`;
+    return `${sign(c)}${EUR}${digits(c / unit.size, 1)}${NBSP}${unit.name}`;
   }
   const decimals = size < WITH_CENTS_BELOW && size % EURO !== 0 ? 2 : 0;
-  return `${sign(c)}${currency} ${digits(c / EURO, decimals)}`;
+  return `${sign(c)}${EUR}${digits(c / EURO, decimals)}`;
 }
 
 /** To the cent, whatever the size: for amounts the player is about to agree to. */
 export function fmtExactMoney(c: Cents): string {
-  return `${sign(c)}${currency} ${digits(c / EURO, c % EURO === 0 ? 0 : 2)}`;
+  return `${sign(c)}${EUR}${digits(c / EURO, c % EURO === 0 ? 0 : 2)}`;
 }
 
 /** Without the currency, for the axis of a chart. */
@@ -95,13 +100,13 @@ function sizeRange(small: Cents, large: Cents): string {
   const smallUnit = unitOf(small) ?? ONE;
   const write = (size: Cents, u: Unit, decimals: number) =>
     size === 0 ? '0' : digits(size / u.size, decimals);
-  const named = (text: string, u: Unit) => (u === ONE ? text : `${text} ${u.name}`);
+  const named = (text: string, u: Unit) => (u === ONE ? text : `${text}${NBSP}${u.name}`);
 
   const fewest = fewestDecimals(large, unit);
   if (smallUnit !== unit && faithful(small, unit, fewest).decimals > fewest) {
     const own = (size: Cents, u: Unit) =>
       named(write(size, u, faithful(size, u, fewestDecimals(size, u)).decimals), u);
-    return `${currency} ${own(small, smallUnit)} – ${own(large, unit)}`;
+    return `${EUR}${own(small, smallUnit)}${DASH}${own(large, unit)}`;
   }
   const start = Math.max(
     faithful(small, unit, fewest).decimals,
@@ -109,7 +114,7 @@ function sizeRange(small: Cents, large: Cents): string {
   );
   for (let decimals = start; decimals <= MAX_DECIMALS; decimals++) {
     const [from, to] = [write(small, unit, decimals), write(large, unit, decimals)];
-    if (from !== to) return `${currency} ${named(`${from}–${to}`, unit)}`;
+    if (from !== to) return `${EUR}${named(`${from}–${to}`, unit)}`;
   }
   return `${it.format.about}${fmtMoney(large)}`;
 }
@@ -121,14 +126,14 @@ export function fmtEstimate(e: Estimate, kind: 'money' | 'number'): string {
   const [low, high] = [one(e.low), one(e.high)];
   if (e.low === e.high || (kind === 'number' && low === high)) return `${it.format.about}${low}`;
   if (kind === 'number') return `${low}–${high}`;
-  if (e.low < 0 && e.high > 0) return `${low} – ${high}`;
+  if (e.low < 0 && e.high > 0) return `${low}${DASH}${high}`;
   // A loss is written by its size: from the smallest to the largest.
   return e.low < 0 ? withMinus(sizeRange(-e.high, -e.low)) : sizeRange(e.low, e.high);
 }
 
 /** The sign goes before the currency, after "about", and on both ends if each has its own unit. */
 const withMinus = (range: string) =>
-  range.replace(currency, `−${currency}`).replace(' – ', ` – −${currency} `);
+  range.replace(currency, `−${currency}`).replace(DASH, `${DASH}−${EUR}`);
 
 /** `x` is a fraction: 0.042 is 4,2%. */
 export function fmtPct(x: number): string {
@@ -157,6 +162,13 @@ export function fmtGain(e: Estimate): string {
   };
   const [low, high] = [one(e.low), one(e.high)];
   return low === high ? low : `${low} – ${high}`;
+}
+
+const inWords = new Intl.ListFormat('it', { type: 'conjunction' });
+
+/** Names in a sentence: Ada, Bea e Ugo. */
+export function fmtNames(names: string[]): string {
+  return inWords.format(names);
 }
 
 /** Takes `YYYY-MM-DD`. */

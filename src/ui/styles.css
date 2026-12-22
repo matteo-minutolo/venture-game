@@ -158,8 +158,26 @@ button:disabled {
 }
 
 .game-row {
-  grid-template-columns: minmax(0, 1fr) 92px 112px 150px 192px;
-  min-height: 46px;
+  grid-template-columns: minmax(0, 1fr) 158px 150px 192px;
+  min-height: 58px;
+}
+
+.game-names,
+.game-state {
+  display: grid;
+  gap: 1px;
+}
+
+.world-number {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  user-select: text;
+  white-space: nowrap;
+}
+
+.game-names .world-number {
+  font-size: 13px;
 }
 
 .slots li {
@@ -964,6 +982,7 @@ kbd {
 }
 
 .table-head button {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1000,6 +1019,27 @@ kbd {
   left: 0;
   right: 0;
   border-bottom: 1px solid #1b2f38;
+}
+
+.dense .table-head,
+.dense .table-row {
+  column-gap: 10px;
+}
+
+/* Text in the cells takes the lines it needs. */
+.tall .table-row > div:has(.listing-notes) {
+  white-space: normal;
+}
+
+.listing-notes {
+  display: grid;
+  color: var(--weak);
+  font-size: 13px;
+  line-height: 17px;
+}
+
+.table-row.mine {
+  background: var(--brass-dim);
 }
 
 .table-row > div {
@@ -1073,6 +1113,24 @@ kbd {
 .tag-liquidated {
   color: var(--bad);
 }
+
+.tag-mine {
+  margin-left: 10px;
+  color: var(--brass);
+}
+
+.verdict {
+  white-space: nowrap;
+  color: var(--ink-soft);
+}
+
+.verdict svg {
+  margin-right: 6px;
+  fill: currentcolor;
+}
+
+.verdict-below { color: var(--good); }
+.verdict-above { color: var(--weak); }
 
 .sector i {
   display: inline-block;
@@ -1237,6 +1295,19 @@ kbd {
 
 .ranking h2 {
   padding: 12px var(--gutter);
+}
+
+/* Always in view, whatever the list above shows. */
+.my-rank {
+  display: flex;
+  justify-content: space-between;
+  padding: 11px var(--gutter);
+  background: var(--panel);
+  border-top: 1px solid var(--line-strong);
+}
+
+.my-rank > :first-child {
+  color: var(--brass);
 }
 
 /* A page: a company, or something about the player */
@@ -1536,7 +1607,12 @@ kbd {
 }
 
 .action-form {
-  margin-top: 10px;
+  margin-top: 4px;
+}
+
+/* Close to the field, whose own note leaves room above: the button must stay in view. */
+.action-form .action-note {
+  margin: 0 0 8px;
 }
 
 .action-form .primary {
@@ -1816,6 +1892,30 @@ a.bell {
   accent-color: var(--brass);
 }
 
+.pause-settings {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+}
+
+.pause-threshold {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pause-threshold .segmented button {
+  height: 28px;
+}
+
+.dividend-votes + .panel {
+  margin-top: 14px;
+}
+
+.panel + .dividend-votes {
+  margin-top: 16px;
+}
+
 .motion-list {
   container-type: inline-size;
 }
@@ -1994,10 +2094,28 @@ a.bell {
 }
 
 .notice-place {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  max-width: calc(100% - 2 * var(--gutter));
   position: absolute;
   z-index: 5;
   bottom: 18px;
   left: var(--gutter);
+}
+
+/* Above the pinned place of the player. */
+.notice-place.on-rankings {
+  bottom: 60px;
+}
+
+/* Beside what the player can do there, not over it. */
+.notice-place.on-company {
+  max-width: calc(100% - 372px - 16px - 2 * var(--gutter));
+}
+
+.notice > :not(p) {
+  flex: none;
 }
 
 .done-place {

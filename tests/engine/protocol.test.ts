@@ -68,7 +68,7 @@ describe('sim handler', () => {
     handler.handle({ t: 'query', rid: 4, q: 'company', args: [-1] });
     const replies = sent.filter((m) => m.t === 'reply');
     expect(replies.map((m) => [m.rid, m.ok])).toEqual([[1, true], [2, false], [3, false], [4, false]]);
-    expect(replies[0]).toMatchObject({ value: [{ rank: 1 }, { rank: 2 }, { rank: 3 }] });
+    expect(replies[0]).toMatchObject({ value: { rows: [{ rank: 1 }, { rank: 2 }, { rank: 3 }], me: null } });
   });
 
   it('answers a query before any game with an error', () => {

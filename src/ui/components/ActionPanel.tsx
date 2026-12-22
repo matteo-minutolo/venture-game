@@ -1,5 +1,5 @@
 /** Everything the player can do with a company, and nothing they cannot. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Id } from '../../engine/types';
 import type { CompanyRow, CompanyView, PositionView, RulesView } from '../../engine/viewTypes';
 import { fmtMoney, fmtShares, fmtStake } from '../../i18n/format';
@@ -14,6 +14,9 @@ import { Segmented } from './Segmented';
 
 const t = it.action;
 type Kind = keyof typeof t.kinds;
+
+/** For how long an operation under way is said to have just started, on the player's own clock. */
+const FRESH_MS = 6000;
 
 /** What makes sense now, the most pressing first. */
 function possible(view: CompanyView, { shares, sellers }: PositionView): Kind[] {
@@ -88,7 +91,7 @@ export function ActionPanel({ view, row, position }: Props) {
     if (round !== null) setDone(null);
   }
 
-  // The box of the operation itself says that it has just started, for as long as it is there.
+  // The box of the operation itself says that it has just started.
   const ids = waiting(kind, view, position);
   const latest = ids.at(-1);
   if (done !== null && done.before !== null) {
@@ -99,6 +102,13 @@ export function ActionPanel({ view, row, position }: Props) {
     }
   }
   const fresh = done !== null && done.id !== null && done.id === latest ? done.text : null;
+
+  useEffect(() => {
+    if (fresh === null) return;
+    const timer = setTimeout(() => setDone(null), FRESH_MS);
+    return () => clearTimeout(timer);
+    // `times` too: the same words may be about another operation.
+  }, [fresh, times]);
 
   const banner = done !== null && fresh === null ? done.text : null;
   // The forms for private shares are the tallest: there what was just done takes the place of
@@ -119,7 +129,7 @@ export function ActionPanel({ view, row, position }: Props) {
       title={t.title}
       side={
         kind === 'round' && view.openRound !== null && (
-          <span className="quiet">{fill(t.roundKind, { round: it.round[view.openRound.label] })}</span>
+          <span className="quiet">{fill(t.roundKind, { n: it.roundNumber[view.openRound.label] })}</span>
         )
       }
       className="actions"

@@ -48,10 +48,6 @@ function keepTabInside(e: KeyboardEvent<HTMLElement>): void {
   }
 }
 
-/** An amount is not split from its currency at the end of a line. */
-const keepAmountsWhole = (text: string) =>
-  text.replaceAll(`${it.format.currency} `, `${it.format.currency}\u00a0`);
-
 interface DialogProps {
   title: string;
   text: string;
@@ -123,7 +119,7 @@ export function Dialog({
         onKeyDown={onKeyDown}
       >
         <h2 id={`${id}-title`}>{title}</h2>
-        <p id={`${id}-text`}>{keepAmountsWhole(text)}</p>
+        <p id={`${id}-text`}>{text}</p>
         {facts.length > 0 && (
           <dl className="pairs">
             {facts.map(({ label, value }) => (

@@ -1,0 +1,76 @@
+/** What the player is told while they look at something else: it covers nothing they need and asks for no answer. */
+import { fmtDate, fmtNumber } from '../../i18n/format';
+import { fill, it } from '../../i18n/it';
+import { useStore } from '../store';
+import type { RoundNews } from '../store';
+import { Link } from './Link';
+
+const t = it.decisions;
+
+/** Says why time has stopped by itself. */
+function DecisionNotice() {
+  const isThere = useStore((s) => s.screen === 'decisions');
+  const dismiss = useStore((s) => s.dismissNotice);
+  return (
+    <div className="notice" data-testid="decision-notice">
+      <p>{t.paused}</p>
+      {!isThere && (
+        <Link to="decisions" className="control" onFollow={dismiss}>
+          {t.open}
+        </Link>
+      )}
+      <button type="button" className="plain" onClick={dismiss}>
+        {t.close}
+      </button>
+    </div>
+  );
+}
+
+type Stage = RoundNews['stage'] | 'closed';
+
+/** Tells of the rounds just opened, about to close or just closed in the player's companies. */
+function RoundNotice({ stage, rounds }: { stage: Stage; rounds: RoundNews[] }) {
+  const screen = useStore((s) => s.screen);
+  const { companyId } = useStore((s) => s.params);
+  const dismissRounds = useStore((s) => s.dismissRounds);
+  const dismiss = () => dismissRounds(rounds.map((r) => r.roundId));
+  const [first] = [...rounds].sort((a, b) => a.closesIso.localeCompare(b.closesIso));
+  if (first === undefined) return null;
+  const isOne = rounds.length === 1;
+  const words = { company: first.companyName, n: fmtNumber(rounds.length), date: fmtDate(first.closesIso) };
+  const isThere = isOne ? screen === 'company' && companyId === first.companyId : screen === 'decisions';
+  return (
+    <div className="notice" data-testid="round-notice">
+      <p>{fill(t.roundNotice[stage][isOne ? 'one' : 'many'], words)}</p>
+      {!isThere && (
+        <Link
+          to={isOne ? 'company' : 'decisions'}
+          params={isOne ? { companyId: first.companyId } : undefined}
+          className="control"
+          onFollow={dismiss}
+        >
+          {isOne ? t.roundNotice.toCompany : t.open}
+        </Link>
+      )}
+      <button type="button" className="plain" onClick={dismiss}>
+        {t.close}
+      </button>
+    </div>
+  );
+}
+
+export function Notices() {
+  const hasDecision = useStore((s) => s.stoppedToDecide);
+  const news = useStore((s) => s.roundNews);
+  const today = useStore((s) => s.header?.dateIso ?? '');
+  const screen = useStore((s) => s.screen);
+  const stageOf = (r: RoundNews): Stage => (r.closesIso <= today ? 'closed' : r.stage);
+  return (
+    <div className={`notice-place on-${screen}`} role="status">
+      {hasDecision && <DecisionNotice />}
+      {(['opened', 'closing', 'closed'] as const).map((stage) => (
+        <RoundNotice key={stage} stage={stage} rounds={news.filter((r) => stageOf(r) === stage)} />
+      ))}
+    </div>
+  );
+}

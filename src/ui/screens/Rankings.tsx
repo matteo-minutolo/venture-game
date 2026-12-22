@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import type { RankRow } from '../../engine/viewTypes';
-import { it } from '../../i18n/it';
+import type { RankingView, RankRow } from '../../engine/viewTypes';
+import { fmtNumber } from '../../i18n/format';
+import { fill, it } from '../../i18n/it';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { EstimateText } from '../components/EstimateText';
@@ -30,7 +31,10 @@ function columnsOf(kind: 'persons' | 'companies'): Column<RankRow, never>[] {
             {r.name}
           </Link>
         ) : (
-          r.name
+          <>
+            {r.name}
+            {r.isPlayer && <span className="tag tag-mine">{it.rankings.me}</span>}
+          </>
         ),
     },
     {
@@ -43,11 +47,21 @@ function columnsOf(kind: 'persons' | 'companies'): Column<RankRow, never>[] {
   ];
 }
 
+/** Where the player stands, whether or not they are in the list above. */
+function MyRank({ me, total }: { me: RankRow; total: number }) {
+  return (
+    <p className="my-rank num" data-testid="my-rank">
+      <span>{fill(it.rankings.myRank, { rank: fmtNumber(me.rank), total: fmtNumber(total) })}</span>
+      <EstimateText value={me.value} />
+    </p>
+  );
+}
+
 function Ranking({ kind }: { kind: 'persons' | 'companies' }) {
   const go = useStore((s) => s.go);
-  const { answer, failed } = useSimQuery<RankRow[]>('rankings', kind, LENGTH);
+  const { answer, failed } = useSimQuery<RankingView>('rankings', kind, LENGTH);
   const columns = useMemo(() => columnsOf(kind), [kind]);
-  const rows = answer?.value;
+  const { rows, me = null, total = 0 } = answer?.value ?? {};
   return (
     <section className="ranking">
       <h2>{it.rankings[kind]}</h2>
@@ -57,9 +71,11 @@ function Ranking({ kind }: { kind: 'persons' | 'companies' }) {
           columns={columns}
           total={rows.length}
           rowAt={(i) => rows[i]}
+          isMarked={(r) => r.isPlayer}
           onOpen={kind === 'companies' ? (r) => go('company', { companyId: r.id }) : undefined}
         />
       )}
+      {me !== null && <MyRank me={me} total={total} />}
       {failed && rows === undefined && <p className="empty">{it.common.failed}</p>}
     </section>
   );

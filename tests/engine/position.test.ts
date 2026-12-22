@@ -63,6 +63,6 @@ it('gives what it takes to work out the stake bought in a round, and the rules',
     myShares: 100_000, sharesOutstanding: 1_000_000, sectorId: priv.sectorId, stage: priv.stage,
   });
   expect(rulesView(w)).toEqual({
-    taxRate: 0.26, lifestyles: [2_000_00, 4_000_00, 10_000_00], forcedSaleMonths: 3, lastMonth: 12,
+    seed: 1, taxRate: 0.26, lifestyles: [2_000_00, 4_000_00, 10_000_00], forcedSaleMonths: 3, lastMonth: 12,
   });
 });

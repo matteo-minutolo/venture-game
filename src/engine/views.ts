@@ -4,7 +4,7 @@
  * knowledge.ts, so that hidden truths cannot reach the screen. Views are copies
  * and looking changes nothing.
  */
-import { isoFromDay, quarterStart } from './calendar';
+import { isoFromDay, quarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, stake } from './captable';
 import { accessOf, estimate, stars } from './knowledge';
 import { balance } from './ledger';
@@ -16,6 +16,7 @@ import { dividendDue, dividendPerShare } from './lifecycle';
 import { tradableToday } from './listed';
 import { age } from './people';
 import { sharesForSale } from './pending';
+import { isFounder } from './player';
 import { playerEscrow, playerOf } from './playerBooks';
 import { PROPOSABLE_KINDS, proposalBlock } from './proposals';
 import { hash01 } from './rng';
@@ -28,7 +29,7 @@ import { companiesById, companyOf, mulDiv } from './util';
 import type {
   AcquirerView, CharacterView, CompanyFilter, CompanyRow, CompanySort, CompanyView, DealsView,
   DecisionsView, Header, ListingView, MotionView, NewsView, OfferView, OverviewView, PlayerWarning,
-  PortfolioRow, PositionView, ProposalOption, RankRow, RoundView, RulesView,
+  PortfolioRow, PositionView, ProposalOption, RankingView, RoundOffer, RoundView, RulesView,
 } from './viewTypes';
 
 /** News shown on the page of a company. */
@@ -139,6 +140,11 @@ function motionsAwaiting(w: World, obs: Id): Motion[] {
   return obs === w.playerId ? openMotionsOf(w, obs).filter((m) => awaitsPlayer(w, m)) : [];
 }
 
+function openRoundOf(w: World, c: Company): Round | null {
+  const round = c.lastRoundId === null ? undefined : w.rounds[c.lastRoundId];
+  return round?.status === 'open' ? round : null;
+}
+
 /**
  * Open rounds of the companies the player holds, to which they have not subscribed,
  * soonest to close first; none for any other observer.
@@ -148,9 +154,8 @@ export function roundsAwaiting(w: World, obs: Id): Round[] {
   if (state === null || state.gameOver) return [];
   return companiesOf(w, obs)
     .flatMap((id) => {
-      const { lastRoundId } = companyOf(w, id);
-      const round = lastRoundId === null ? undefined : w.rounds[lastRoundId];
-      return round?.status === 'open' && round.commitments[obs] === undefined ? [round] : [];
+      const round = openRoundOf(w, companyOf(w, id));
+      return round !== null && round.commitments[obs] === undefined ? [round] : [];
     })
     .sort((a, b) => a.closesDay - b.closesDay || a.id - b.id);
 }
@@ -175,6 +180,20 @@ export function headerView(w: World, obs: Id): Header {
   return { ...today, cash: balance(w, obs), netWorth: knownNetWorth(w, obs) };
 }
 
+const VERDICTS: RoundOffer['verdict'][] = ['below', 'within', 'above'];
+
+/** Compares the price of the company's open round with what the observer thinks; null without a round. */
+function offerOf(w: World, obs: Id, c: Company): RoundOffer | null {
+  const round = openRoundOf(w, c);
+  if (round === null) return null;
+  const agreed = round.pricePerShare * c.sharesOutstanding;
+  const known = estimate(w, eyesOn(w, obs, c), c, 'valuation');
+  const verdict = agreed < known.low ? 'below' : agreed > known.high ? 'above' : 'within';
+  // First by verdict, since ranges may be wider or narrower, then by how many times the estimate it is.
+  const dearness = VERDICTS.indexOf(verdict) + agreed / (agreed + middle(known));
+  return { agreed, estimate: known, verdict, dearness };
+}
+
 function rowOf(w: World, obs: Id, c: Company): CompanyRow {
   const eyes = eyesOn(w, obs, c);
   return {
@@ -187,7 +206,7 @@ function rowOf(w: World, obs: Id, c: Company): CompanyRow {
     revenueY: estimate(w, eyes, c, 'revenueY'),
     valuation: estimate(w, eyes, c, 'valuation'),
     myStake: stake(w, c.id, obs),
-    hasOpenRound: hasOpenRound(w, c.id),
+    offer: offerOf(w, obs, c),
   };
 }
 
@@ -226,6 +245,11 @@ function sortKey(w: World, obs: Id, by: CompanySort['by']): (c: Company) => numb
       };
     case 'myStake':
       return (c) => stake(w, c.id, obs);
+    // Without a round: after all the others, from the smallest.
+    case 'agreed':
+      return (c) => offerOf(w, obs, c)?.agreed ?? Number.MAX_VALUE;
+    case 'offer':
+      return (c) => offerOf(w, obs, c)?.dearness ?? Number.MAX_VALUE;
   }
 }
 
@@ -273,6 +297,13 @@ function newsDetails(w: World, obs: Id, n: News): News['data'] {
   return Object.fromEntries(Object.entries(n.data).filter(([key]) => allowed.includes(key)));
 }
 
+/** The persons who have been there since the beginning, by name. */
+function foundersOf(w: World, c: Company): string[] {
+  return holdersOf(w, c.id)
+    .filter(({ holderId }) => isFounder(w, c, holderId))
+    .map(({ holderId }) => personName(w, holderId)!);
+}
+
 function newsItem(w: World, obs: Id, n: News): NewsView {
   const id = n.companyId;
   const company = id === null ? undefined : (w.companies[id] ?? w.tombstones[id]);
@@ -283,6 +314,9 @@ function newsItem(w: World, obs: Id, n: News): NewsView {
     companyId: id,
     companyName: company?.name ?? null,
     personName: n.personId === null ? null : personName(w, n.personId),
+    founders: n.kind === 'founded' && id !== null && w.companies[id] !== undefined
+      ? foundersOf(w, w.companies[id])
+      : [],
     acquirer: n.kind === 'acquired' ? acquirerOf(w, n.data.acquirerId) : null,
     data: newsDetails(w, obs, n),
     concernsPlayer: n.concernsPlayer,
@@ -316,8 +350,8 @@ function companyNews(w: World, obs: Id, companyId: Id): NewsView[] {
 }
 
 function roundView(w: World, obs: Id, c: Company): RoundView | null {
-  const round = c.lastRoundId === null ? undefined : w.rounds[c.lastRoundId];
-  if (round?.status !== 'open') return null;
+  const round = openRoundOf(w, c);
+  if (round === null) return null;
   const held = c.shares[obs] ?? 0;
   return {
     id: round.id,
@@ -337,6 +371,7 @@ function roundView(w: World, obs: Id, c: Company): RoundView | null {
       held === 0 ? 0 : mulDiv(round.targetAmount, held, c.sharesOutstanding).quotient,
     myShares: held,
     sharesOutstanding: c.sharesOutstanding,
+    offer: offerOf(w, obs, c)!,
   };
 }
 
@@ -506,14 +541,18 @@ function offerView(w: World, o: BuyOffer): OfferView {
   };
 }
 
-function listingView(w: World, l: Listing): ListingView {
+function listingView(w: World, obs: Id, l: Listing): ListingView {
+  const company = companyOf(w, l.companyId);
   return {
     id: l.id,
     companyId: l.companyId,
-    companyName: companyOf(w, l.companyId).name,
+    companyName: company.name,
     shares: l.shares,
     pricePerShare: l.pricePerShare,
     openedIso: isoFromDay(l.openedDay),
+    isAboveEstimate: l.pricePerShare * company.sharesOutstanding > estimate(w, obs, company, 'valuation').high,
+    // On the anniversary it is exactly a year, not more.
+    isOld: yearsBetween(l.openedDay, w.day - 1) >= 1,
   };
 }
 
@@ -539,7 +578,7 @@ function positionView(w: World, obs: Id, c: Company): PositionView | null {
           .filter(({ holderId }) => canSell(holderId))
           .map((h) => ({ holderId: h.holderId, name: holderOf(w, h.holderId).name, shares: h.shares })),
     offers: Object.values(state.offers).filter(isHere).map((o) => offerView(w, o)),
-    listings: Object.values(state.listings).filter(isHere).map((l) => listingView(w, l)),
+    listings: Object.values(state.listings).filter(isHere).map((l) => listingView(w, obs, l)),
   };
 }
 
@@ -573,6 +612,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
       ...holderOf(w, holderId),
       stake: shares / c.sharesOutstanding,
     })),
+    founders: foundersOf(w, c),
     openRound: roundView(w, obs, c),
     // Terms of a decision are the shareholders' business.
     openMotions:
@@ -610,6 +650,7 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     price: null,
     history: null,
     holders: [],
+    founders: [],
     openRound: null,
     openMotions: [],
     dealFrozen: false,
@@ -687,23 +728,25 @@ function rankedPersons(w: World): Ranked[] {
     }));
 }
 
-/** Public league tables, largest first, ties by id: the same for every observer. */
+/** Public league tables, largest first, ties by id: the same for every observer but for `me`. */
 export function rankingsView(
   w: World,
-  _obs: Id,
+  obs: Id,
   kind: 'persons' | 'companies',
   n: number,
-): RankRow[] {
-  return (kind === 'persons' ? rankedPersons(w) : rankedCompanies(w))
-    .sort((a, b) => b.rank - a.rank || a.id - b.id)
-    .slice(0, Math.max(0, n))
-    .map(({ id, name, value }, i) => ({
-      rank: i + 1,
-      id,
-      name,
-      value,
-      isPlayer: id === w.playerId,
-    }));
+): RankingView {
+  const all = (kind === 'persons' ? rankedPersons(w) : rankedCompanies(w))
+    .sort((a, b) => b.rank - a.rank || a.id - b.id);
+  const rowAt = (i: number) => {
+    const { id, name, value } = all[i]!;
+    return { rank: i + 1, id, name, value, isPlayer: id === w.playerId };
+  };
+  const mine = kind === 'persons' && obs === w.playerId ? all.findIndex(({ id }) => id === obs) : -1;
+  return {
+    rows: all.slice(0, Math.max(0, n)).map((_, i) => rowAt(i)),
+    me: mine < 0 ? null : rowAt(mine),
+    total: all.length,
+  };
 }
 
 /** The player's state, or null for any other observer. */
@@ -749,14 +792,14 @@ export function dealsView(w: World, obs: Id): DealsView {
     openRounds,
     mySubscriptions: openRounds.filter((r) => r.myCommitment > 0),
     myOffers: Object.values(state?.offers ?? {}).map((o) => offerView(w, o)),
-    myListings: Object.values(state?.listings ?? {}).map((l) => listingView(w, l)),
+    myListings: Object.values(state?.listings ?? {}).map((l) => listingView(w, obs, l)),
   };
 }
 
 export function rulesView(w: World): RulesView {
   const { taxRate, lifestyles } = w.pack.params;
   return {
-    taxRate, lifestyles: [...lifestyles], forcedSaleMonths: FORCED_SALE_MONTHS, lastMonth: LAST_MONTH,
+    seed: w.seed, taxRate, lifestyles: [...lifestyles], forcedSaleMonths: FORCED_SALE_MONTHS, lastMonth: LAST_MONTH,
   };
 }
 

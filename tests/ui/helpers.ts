@@ -14,7 +14,7 @@ export const HEADER: Header = {
 };
 
 export const RULES: RulesView = {
-  taxRate: 0.26, lifestyles: [2_000_00, 4_000_00, 10_000_00], forcedSaleMonths: 3, lastMonth: 12,
+  seed: 2027, taxRate: 0.26, lifestyles: [2_000_00, 4_000_00, 10_000_00], forcedSaleMonths: 3, lastMonth: 12,
 };
 
 /** Seeks € 10,000 at € 10 a share, with 100,000 shares out. */
@@ -22,7 +22,11 @@ export function round(change: Partial<RoundView> = {}): RoundView {
   return {
     id: 5, companyId: 20, companyName: 'Alfa', sectorId: 'software', stage: 'seed', label: 'seed',
     targetAmount: 10_000_00, pricePerShare: 10_00, minTicket: 1_000_00, closesIso: '2027-02-01', daysLeft: 31,
-    status: 'open', myCommitment: 0, myPreemption: 0, myShares: 0, sharesOutstanding: 100_000, ...change,
+    status: 'open', myCommitment: 0, myPreemption: 0, myShares: 0, sharesOutstanding: 100_000,
+    offer: {
+      agreed: 1_000_000_00, estimate: { low: 900_000_00, high: 1_100_000_00, exact: false }, verdict: 'within', dearness: 1.5,
+    },
+    ...change,
   };
 }
 
@@ -53,10 +57,10 @@ export function companyView(change: Partial<CompanyView> = {}): CompanyView {
     status: 'live',
     row: {
       id: 20, name: 'Alfa', sectorId: 'software', stage: 'seed', foundedIso: '2025-01-01', listed: false,
-      revenueY: guess, valuation: guess, myStake: 0, hasOpenRound: false,
+      revenueY: guess, valuation: guess, myStake: 0, offer: null,
     },
     tombstone: null, acquirer: null, ceo: null, qualityStars: null, access: 'outsider', profitY: null,
-    cash: null, employees: 5, price: null, history: null, holders: [], openRound: null, openMotions: [],
+    cash: null, employees: 5, price: null, history: null, holders: [], founders: [], openRound: null, openMotions: [],
     news: [], sharesOutstanding: 100_000, position: null, dealFrozen: false, canPropose: false,
     proposals: { replaceCeo: cannot, dividend: cannot, seekSale: cannot, liquidation: cannot }, ...change,
   };
@@ -221,7 +225,7 @@ export function giveSize(height: number): void {
 
 export function news(kind: NewsKind, change: Partial<NewsView> = {}): NewsView {
   return {
-    id: 1, dateIso: '2027-01-01', kind, companyId: 20, companyName: 'Alfa', personName: null,
+    id: 1, dateIso: '2027-01-01', kind, companyId: 20, companyName: 'Alfa', personName: null, founders: [],
     acquirer: null, data: {}, concernsPlayer: false, ...change,
   };
 }

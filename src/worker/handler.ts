@@ -147,11 +147,12 @@ export function createSimHandler(post: (m: FromWorker) => void, compress = gzip)
       const w = sound(world);
       const problems = checkInvariants(w);
       if (problems.length > 0) throw new Error(problems.slice(0, 10).join('; '));
-      const { day, dateIso, cash, netWorth: { low, high }, gameOver } = headerView(w, observerOf(w));
-      const netWorth = Math.round((low + high) / 2);
+      const { day, dateIso, cash, netWorth: worth, gameOver } = headerView(w, observerOf(w));
+      const netWorth = Math.round((worth.low + worth.high) / 2);
+      const { seed } = w;
       const monthsInRed = characterView(w, observerOf(w))?.negativeMonths ?? 0;
       compress(serialize(w)).then((data) => {
-        const value: PackedWorld = { data, day, dateIso, cash, monthsInRed, netWorth, gameOver };
+        const value: PackedWorld = { data, seed, day, dateIso, cash, monthsInRed, netWorth, worth, gameOver };
         post({ t: 'reply', rid, ok: true, value });
       }, refusePack);
     } catch (error) {

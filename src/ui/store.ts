@@ -5,7 +5,7 @@ import type { Command, Id, PlayerSetup, World } from '../engine/types';
 import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
-import type { Speed } from '../worker/protocol';
+import type { RoundAlert, Speed, TickNotice } from '../worker/protocol';
 import { Autosave } from './autosave';
 import type { SaveReport } from './autosave';
 import { CrisisWatch } from './crisis';
@@ -58,6 +58,16 @@ export interface NewsState {
   scroll: KeptScroll;
 }
 
+/** A round the player is told about, until they react or can no longer subscribe. */
+export interface RoundNews extends RoundAlert {
+  stage: 'opened' | 'closing';
+  /** When it was told, on the player's own clock. */
+  at: number;
+}
+
+/** For how long what is told of a round can be read at least, however fast it closes. */
+const READING_MS = 6000;
+
 /** A save that could not be opened. */
 export interface LoadProblem {
   gameId: string;
@@ -102,6 +112,10 @@ interface State {
   hasRun: boolean;
   /** Time has stopped because of a decision that came or was proposed, and the player has not reacted yet. */
   stoppedToDecide: boolean;
+  /** The same because of a round that has opened in a company of the player. */
+  stoppedForRound: boolean;
+  /** What the notice about rounds says. */
+  roundNews: readonly RoundNews[];
   /** The error the simulation stopped on. */
   crash: string | null;
   screen: Screen;
@@ -117,6 +131,7 @@ interface State {
   holdTime(): () => void;
   togglePause(): void;
   dismissNotice(): void;
+  dismissRounds(roundIds: Id[]): void;
   setMarket(change: Partial<MarketState>): void;
   setNews(change: Partial<NewsState>): void;
   setDealsTab(tab: DealsTab): void;
@@ -164,7 +179,7 @@ const FIRST_NEWS: NewsState = { group: 'all', scroll: AT_TOP };
 /** What changes from one game to the next. */
 const NO_GAME = {
   client: null, gameName: '', hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
-  stoppedToDecide: false, crash: null,
+  stoppedToDecide: false, stoppedForRound: false, roundNews: [], crash: null,
   keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, isTaken: false, lastSlot: null,
   crisisNote: null,
   done: null, loadProblem: null,
@@ -210,7 +225,13 @@ export const useStore = create<State>()((set, get) => ({
     if (get().client !== null) {
       visit(screen, params);
     }
-    set({ screen, params });
+    set({
+      screen,
+      params,
+      // The page of the company, or the list of them all, says more than the notice.
+      roundNews: get().roundNews.filter((r) =>
+        screen !== 'decisions' && !(screen === 'company' && r.companyId === params.companyId)),
+    });
   },
 
   setSpeed(speed) {
@@ -219,7 +240,13 @@ export const useStore = create<State>()((set, get) => ({
     client.setSpeed(speed);
     if (speed !== 0) get().autosave?.resumed();
     else if (get().speed !== 0) get().autosave?.paused();
-    set(speed === 0 ? { speed } : { speed, lastSpeed: speed, hasRun: true, stoppedToDecide: false });
+    if (speed === 0) {
+      set({ speed });
+      return;
+    }
+    set({ speed, lastSpeed: speed, hasRun: true, stoppedToDecide: false });
+    // Going on is an answer to what stopped time, not to what was said while it ran.
+    if (get().stoppedForRound) set({ stoppedForRound: false, roundNews: [] });
   },
 
   togglePause() {
@@ -234,13 +261,17 @@ export const useStore = create<State>()((set, get) => ({
     client.setSpeed(0);
     set({ speed: 0 });
     return () => {
-      // A decision that arrived meanwhile keeps time stopped.
-      if (get().client === client && !get().stoppedToDecide) get().setSpeed(speed);
+      // What arrived meanwhile keeps time stopped.
+      if (get().client === client && !get().stoppedToDecide && !get().stoppedForRound) get().setSpeed(speed);
     };
   },
 
   dismissNotice() {
     set({ stoppedToDecide: false });
+  },
+
+  dismissRounds(roundIds) {
+    set({ roundNews: get().roundNews.filter((r) => !roundIds.includes(r.roundId)) });
   },
 
   setMarket(change) {
@@ -508,20 +539,28 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
     // Once is enough: stopping may itself raise another error.
     if (get().crash !== null || !isCurrent()) return;
     get().autosave?.stop();
-    set({ crash: e.message, speed: 0, stoppedToDecide: false });
+    set({ crash: e.message, speed: 0, stoppedToDecide: false, stoppedForRound: false, roundNews: [] });
     client.setSpeed(0);
   });
-  client.onTick((h, autoPaused) => {
+  client.onTick((h, autoPaused, notices) => {
     if (!isCurrent()) return;
     // First, so that what is shown of the new day agrees with it.
     autosave.tick(h);
     // The end takes the place of any screen but that of the games, where the player goes after it.
     if (h.gameOver && get().header?.gameOver !== true && get().screen === 'games') get().go('overview');
-    if (autoPaused) {
-      set({ header: h });
-      stopToDecide(client);
-    } else {
-      set(h.pendingDecisions === 0 ? { header: h, stoppedToDecide: false } : { header: h });
+    const hasVotes = h.pendingDecisions > h.pendingRoundIds.length;
+    set({
+      header: h,
+      roundNews: roundNewsOf(get().roundNews, notices, h),
+      ...(!hasVotes && { stoppedToDecide: false }),
+    });
+    if (autoPaused) stop(client, notices);
+    if (notices.some((n) => n.kind === 'round')) {
+      // With time stopped there may be no other day to take it away.
+      setTimeout(() => {
+        const { roundNews, header } = get();
+        if (isCurrent() && header !== null) set({ roundNews: roundNewsOf(roundNews, [], header) });
+      }, READING_MS);
     }
     if (hasPlayer) crisis.tick(h);
   });
@@ -593,10 +632,33 @@ export function saveOnLeaving(): () => void {
   };
 }
 
+/** Says why time has stopped. */
+function stop(client: SimClient, notices: TickNotice[]): void {
+  if (notices.some((n) => n.kind === 'decision')) stopToDecide(client);
+  if (notices.some((n) => n.kind === 'round' && n.stage === 'opened')) {
+    client.setSpeed(0);
+    useStore.setState({ speed: 0, stoppedForRound: true });
+  }
+}
+
 /** Said to the worker even if it has stopped: the player may have changed the speed meanwhile. */
 function stopToDecide(client: SimClient): void {
   client.setSpeed(0);
   useStore.setState({ speed: 0, stoppedToDecide: true });
+}
+
+/**
+ * What is still to be said of the rounds, with the news of the day: of those that wait for
+ * the player, and for a while of those that have closed without them.
+ */
+function roundNewsOf(before: readonly RoundNews[], notices: TickNotice[], today: Header): RoundNews[] {
+  const now = Date.now();
+  const fresh = notices.flatMap((n) =>
+    n.kind === 'round' ? n.rounds.map((r) => ({ ...r, stage: n.stage, at: now })) : []);
+  const isOld = (r: RoundNews) => fresh.some((f) => f.roundId === r.roundId);
+  return [...before.filter((r) => !isOld(r)), ...fresh].filter((r) =>
+    today.pendingRoundIds.includes(r.roundId)
+    || (today.dateIso >= r.closesIso && now - r.at < READING_MS));
 }
 
 function visit(screen: Screen, params: Params): void {

@@ -9,64 +9,64 @@ const exactly = (value: number) => ({ low: value, high: value, exact: true });
 
 describe('fmtMoney', () => {
   test('writes amounts in full up to 10 million, compact above', () => {
-    expect(fmtMoney(1_250_000_00)).toBe('€ 1.250.000');
-    expect(fmtMoney(9_999_999_00)).toBe('€ 9.999.999');
-    expect(fmtMoney(12_340_000_00)).toBe('€ 12,3 mln');
-    expect(fmtMoney(3_100_000_000_00)).toBe('€ 3,1 mld');
-    expect(fmtMoney(0)).toBe('€ 0');
+    expect(fmtMoney(1_250_000_00)).toBe('€\u00a01.250.000');
+    expect(fmtMoney(9_999_999_00)).toBe('€\u00a09.999.999');
+    expect(fmtMoney(12_340_000_00)).toBe('€\u00a012,3\u00a0mln');
+    expect(fmtMoney(3_100_000_000_00)).toBe('€\u00a03,1\u00a0mld');
+    expect(fmtMoney(0)).toBe('€\u00a00');
   });
 
   test('never rounds up to 1.000 of a unit', () => {
-    expect(fmtMoney(999_960_000_00)).toBe('€ 1,0 mld');
+    expect(fmtMoney(999_960_000_00)).toBe('€\u00a01,0\u00a0mld');
   });
 
   test('keeps the cents of small amounts, such as prices per share', () => {
-    expect(fmtMoney(12_34)).toBe('€ 12,34');
-    expect(fmtMoney(5)).toBe('€ 0,05');
-    expect(fmtMoney(1_234_56)).toBe('€ 1.235');
+    expect(fmtMoney(12_34)).toBe('€\u00a012,34');
+    expect(fmtMoney(5)).toBe('€\u00a00,05');
+    expect(fmtMoney(1_234_56)).toBe('€\u00a01.235');
   });
 
   test('puts the sign before the currency', () => {
-    expect(fmtMoney(-250_000_00)).toBe('−€ 250.000');
-    expect(fmtMoney(-12_000_000_00)).toBe('−€ 12,0 mln');
+    expect(fmtMoney(-250_000_00)).toBe('−€\u00a0250.000');
+    expect(fmtMoney(-12_000_000_00)).toBe('−€\u00a012,0\u00a0mln');
   });
 });
 
 describe('fmtEstimate', () => {
   test('writes an exact figure as a value', () => {
-    expect(fmtEstimate(exactly(1_250_000_00), 'money')).toBe('€ 1.250.000');
+    expect(fmtEstimate(exactly(1_250_000_00), 'money')).toBe('€\u00a01.250.000');
     expect(fmtEstimate(exactly(12_500), 'number')).toBe('12.500');
   });
 
   test('writes a range in one unit, that of its high end', () => {
-    expect(fmtEstimate(range(900_000_00, 1_600_000_00), 'money')).toBe('€ 0,9–1,6 mln');
-    expect(fmtEstimate(range(120_400_00, 211_000_00), 'money')).toBe('€ 120–211 mila');
-    expect(fmtEstimate(range(3_020_000_000_00, 5_100_000_000_00), 'money')).toBe('€ 3,0–5,1 mld');
+    expect(fmtEstimate(range(900_000_00, 1_600_000_00), 'money')).toBe('€\u00a00,9–1,6\u00a0mln');
+    expect(fmtEstimate(range(120_400_00, 211_000_00), 'money')).toBe('€\u00a0120–211\u00a0mila');
+    expect(fmtEstimate(range(3_020_000_000_00, 5_100_000_000_00), 'money')).toBe('€\u00a03,0–5,1\u00a0mld');
     expect(fmtEstimate(range(10, 20), 'number')).toBe('10–20');
   });
 
   test('gives each end its own unit when a shared one would mislead', () => {
-    expect(fmtEstimate(range(60_000_00, 1_600_000_00), 'money')).toBe('€ 60 mila – 1,6 mln');
+    expect(fmtEstimate(range(60_000_00, 1_600_000_00), 'money')).toBe('€\u00a060\u00a0mila\u00a0– 1,6\u00a0mln');
   });
 
   test('keeps the cents of small ranges, such as the value of a share', () => {
-    expect(fmtEstimate(range(68, 82), 'money')).toBe('€ 0,68–0,82');
-    expect(fmtEstimate(range(8_90, 13_05), 'money')).toBe('€ 8,90–13,05');
+    expect(fmtEstimate(range(68, 82), 'money')).toBe('€\u00a00,68–0,82');
+    expect(fmtEstimate(range(8_90, 13_05), 'money')).toBe('€\u00a08,90–13,05');
   });
 
   test('keeps the unit of each end across every size', () => {
-    expect(fmtEstimate(range(120_000_00, 1_600_000_00), 'money')).toBe('€ 120 mila – 1,6 mln');
-    expect(fmtEstimate(range(900_00, 1_600_00), 'money')).toBe('€ 900 – 1,6 mila');
-    expect(fmtEstimate(range(40_000_000_00, 1_200_000_000_00), 'money')).toBe('€ 40,0 mln – 1,2 mld');
-    expect(fmtEstimate(range(-1_600_000_00, -60_000_00), 'money')).toBe('−€ 60 mila – −€ 1,6 mln');
-    expect(fmtEstimate(range(0, 1_600_000_00), 'money')).toBe('€ 0–1,6 mln');
+    expect(fmtEstimate(range(120_000_00, 1_600_000_00), 'money')).toBe('€\u00a0120\u00a0mila\u00a0– 1,6\u00a0mln');
+    expect(fmtEstimate(range(900_00, 1_600_00), 'money')).toBe('€\u00a0900\u00a0– 1,6\u00a0mila');
+    expect(fmtEstimate(range(40_000_000_00, 1_200_000_000_00), 'money')).toBe('€\u00a040,0\u00a0mln\u00a0– 1,2\u00a0mld');
+    expect(fmtEstimate(range(-1_600_000_00, -60_000_00), 'money')).toBe('−€\u00a060\u00a0mila\u00a0– −€\u00a01,6\u00a0mln');
+    expect(fmtEstimate(range(0, 1_600_000_00), 'money')).toBe('€\u00a00–1,6\u00a0mln');
   });
 
   test('never moves an end by more than a tenth, nor drops one', () => {
     const units: Record<string, number> = { mila: 1e5, mln: 1e8, mld: 1e11 };
     for (let low = 1_00; low < 1e13; low *= 1.37) {
       for (const ratio of [1.001, 1.02, 1.3, 1.7, 5, 40]) {
-        const text = fmtEstimate(range(Math.round(low), Math.round(low * ratio)), 'money');
+        const text = fmtEstimate(range(Math.round(low), Math.round(low * ratio)), 'money').replaceAll('\u00a0', ' ');
         if (text.startsWith('~')) {
           expect(ratio, text).toBeLessThan(1.05);
           continue;
@@ -87,18 +87,29 @@ describe('fmtEstimate', () => {
   });
 
   test('writes a loss with one sign, smallest first', () => {
-    expect(fmtEstimate(range(-1_600_000_00, -900_000_00), 'money')).toBe('−€ 0,9–1,6 mln');
-    expect(fmtEstimate(range(-1_600_000_00, 900_000_00), 'money')).toBe('−€ 1.600.000 – € 900.000');
+    expect(fmtEstimate(range(-1_600_000_00, -900_000_00), 'money')).toBe('−€\u00a00,9–1,6\u00a0mln');
+    expect(fmtEstimate(range(-1_600_000_00, 900_000_00), 'money')).toBe('−€\u00a01.600.000\u00a0– €\u00a0900.000');
   });
 
   test('adds decimals until the two ends differ, and else says about', () => {
-    expect(fmtEstimate(range(5_210_000_000_00, 5_230_000_000_00), 'money')).toBe('€ 5,21–5,23 mld');
-    expect(fmtEstimate(range(150_100_000_00, 150_400_000_00), 'money')).toBe('€ 150,1–150,4 mln');
-    expect(fmtEstimate(range(5_211_000_000_00, 5_212_000_000_00), 'money')).toBe('~€ 5,2 mld');
-    expect(fmtEstimate(range(5_200_000_000_00, 5_200_000_000_00), 'money')).toBe('~€ 5,2 mld');
-    expect(fmtEstimate(range(0, 0), 'money')).toBe('€ 0'); // nothing is nothing
+    expect(fmtEstimate(range(5_210_000_000_00, 5_230_000_000_00), 'money')).toBe('€\u00a05,21–5,23\u00a0mld');
+    expect(fmtEstimate(range(150_100_000_00, 150_400_000_00), 'money')).toBe('€\u00a0150,1–150,4\u00a0mln');
+    expect(fmtEstimate(range(5_211_000_000_00, 5_212_000_000_00), 'money')).toBe('~€\u00a05,2\u00a0mld');
+    expect(fmtEstimate(range(5_200_000_000_00, 5_200_000_000_00), 'money')).toBe('~€\u00a05,2\u00a0mld');
+    expect(fmtEstimate(range(0, 0), 'money')).toBe('€\u00a00'); // nothing is nothing
     expect(fmtEstimate(range(7, 7), 'number')).toBe('~7');
   });
+});
+
+test('no amount can break in the middle at the end of a line', () => {
+  const written = [
+    ...[5, 12_34, 250_000_00, 12_340_000_00, -3_100_000_000_00].flatMap((c) => [fmtMoney(c), fmtExactMoney(c)]),
+    ...[range(900_000_00, 1_600_000_00), range(150_000_00, 150_000_00), range(-1_600_000_00, -900_000_00)]
+      .map((e) => fmtEstimate(e, 'money')),
+  ];
+  for (const text of written) expect(text).not.toContain(' ');
+  // Between two whole amounts it can, after the dash.
+  expect(fmtEstimate(range(60_000_00, 1_600_000_00), 'money').split(' ')).toEqual(['€\u00a060\u00a0mila\u00a0–', '1,6\u00a0mln']);
 });
 
 test('fmtAxisMoney is short at any size', () => {
@@ -121,9 +132,9 @@ test('fmtPct has one decimal', () => {
 });
 
 test('fmtExactMoney leaves nothing out', () => {
-  expect(fmtExactMoney(12_345_678_90)).toBe('€ 12.345.678,90');
-  expect(fmtExactMoney(25_000_00)).toBe('€ 25.000');
-  expect(fmtExactMoney(-1_234_05)).toBe('−€ 1.234,05');
+  expect(fmtExactMoney(12_345_678_90)).toBe('€\u00a012.345.678,90');
+  expect(fmtExactMoney(25_000_00)).toBe('€\u00a025.000');
+  expect(fmtExactMoney(-1_234_05)).toBe('−€\u00a01.234,05');
 });
 
 test('fmtStake keeps two decimals for small stakes', () => {

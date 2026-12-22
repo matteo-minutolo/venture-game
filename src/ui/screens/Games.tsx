@@ -4,7 +4,7 @@ import { MAX_GAMES } from '../../storage/saves';
 import { fmtAgo, fmtBytes, fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { GameActions } from '../components/GameActions';
-import { gameWorth, GameList } from '../components/GameList';
+import { GameList, GameWorth } from '../components/GameList';
 import { newestOf, refreshLibrary, useLibrary } from '../library';
 import { useStore } from '../store';
 import { Opening } from './NewGame';
@@ -38,7 +38,7 @@ function Resume() {
       <div>
         <h2>{game.name}</h2>
         <p className="num">
-          {fmtDate(newest.dateIso)} · {t.netWorth} {gameWorth(game)}
+          {fmtDate(newest.dateIso)} · {t.netWorth} <GameWorth game={game} />
         </p>
         <p className="quiet">{fill(t.savedAt, { when: fmtAgo(newest.savedAt, Date.now()) })}</p>
       </div>

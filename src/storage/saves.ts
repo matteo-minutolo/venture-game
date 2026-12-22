@@ -6,7 +6,7 @@ import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
 import { isoFromDay } from '../engine/calendar';
 import { deserialize, serialize } from '../engine/save';
-import type { Cents, Day, World } from '../engine/types';
+import type { Cents, Day, Estimate, World } from '../engine/types';
 import { gunzip, gzip } from './gzip';
 
 export const MAX_GAMES = 10;
@@ -22,6 +22,10 @@ export interface GameMeta {
   /** In-game date of the latest save; empty until there is one. */
   dateIso: string;
   netWorth: Cents;
+  /** The net worth as the player knows it; absent until saved by a version that keeps it. */
+  worth?: Estimate;
+  /** The number of the world; absent until there is a save, as above. */
+  seed?: number;
 }
 
 export interface SaveMeta {
@@ -62,10 +66,14 @@ interface Schema extends DBSchema {
 export interface PackedWorld {
   /** Gzipped JSON, as in a file. */
   data: ArrayBuffer;
+  /** The number of the world. */
+  seed: number;
   day: Day;
   dateIso: string;
-  /** What the list of games shows. */
+  /** The middle of `worth`. */
   netWorth: Cents;
+  /** What the list of games shows. */
+  worth: Estimate;
   /** The player's; 0 without one. */
   cash: Cents;
   /** How many month ends in a row the player has been in the red. */
@@ -246,7 +254,8 @@ export async function writeSave(
 ): Promise<SaveMeta> {
   const json = serialize(w);
   const dateIso = isoFromDay(w.day);
-  return store(gameId, slot, async () => ({ data: await gzip(json), dateIso, netWorth }), label);
+  const { seed } = w;
+  return store(gameId, slot, async () => ({ data: await gzip(json), seed, dateIso, netWorth }), label);
 }
 
 interface WriteOptions {
@@ -273,7 +282,9 @@ export async function writePacked(
 function store(
   gameId: string,
   slot: Slot,
-  pack: () => Promise<{ data: ArrayBuffer; dateIso: string; netWorth: Cents | undefined }>,
+  pack: () => Promise<
+    Pick<PackedWorld, 'data' | 'seed' | 'dateIso'> & { netWorth: Cents | undefined; worth?: Estimate }
+  >,
   label: string,
   { expected, isPlayed = true }: WriteOptions = {},
 ): Promise<SaveMeta> {
@@ -281,7 +292,7 @@ function store(
   askToPersist();
 
   return inTurn(async () => {
-    const { data, dateIso, netWorth } = await pack();
+    const { data, seed, dateIso, netWorth, worth } = await pack();
     const meta: SaveMeta = {
       gameId, slot, savedAt: clock(), dateIso, label, bytes: data.byteLength,
     };
@@ -303,7 +314,8 @@ function store(
         await saves.delete([gameId, temporary]);
         await saves.put({ ...meta, data });
         await games.put({
-          ...game, lastPlayedAt: isPlayed ? meta.savedAt : game.lastPlayedAt, dateIso, netWorth: netWorth ?? game.netWorth,
+          ...game, lastPlayedAt: isPlayed ? meta.savedAt : game.lastPlayedAt, dateIso, seed,
+          ...(netWorth !== undefined && { netWorth, worth }),
         });
       });
     } catch (error) {

@@ -231,7 +231,7 @@ function carryOut(w: World, cmd: Command): CommandResult {
 }
 
 /** Whether the holder has been there since the company was founded; only founders have. */
-function isFounder(w: World, c: Company, holderId: Id): boolean {
+export function isFounder(w: World, c: Company, holderId: Id): boolean {
   return (
     w.persons[holderId] !== undefined && w.heldSince[`${holderId}:${c.id}`] === c.foundedDay
   );

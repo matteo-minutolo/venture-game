@@ -51,6 +51,23 @@ function wordsOf({ kind, summary }: MotionView): Record<string, ReactNode> {
   }
 }
 
+/** What the shares were paid, and what selling them all would leave. */
+function Bargain({ cost, proceeds }: { cost: Cents; proceeds: Cents }) {
+  const gain = proceeds - cost;
+  return (
+    <>
+      <Fact label={t.paid}>
+        <Money value={cost} />
+      </Fact>
+      <Fact label={gain < 0 ? t.loss : t.gain}>
+        <span className={gain < 0 ? 'loss' : 'gain'}>
+          <Money value={Math.abs(gain)} />
+        </span>
+      </Fact>
+    </>
+  );
+}
+
 /** The figures that help to choose; `holding` is what the player has in the company. */
 function Terms({ motion, holding }: { motion: MotionView; holding: PortfolioRow | undefined }) {
   const { kind, summary } = motion;
@@ -67,6 +84,7 @@ function Terms({ motion, holding }: { motion: MotionView; holding: PortfolioRow 
           <Fact label={t.proceeds}>
             <Money value={of('myProceeds')} />
           </Fact>
+          {holding !== undefined && <Bargain cost={holding.cost} proceeds={of('myProceeds')} />}
           {value}
           {summary.premiumLow !== undefined && (
             <Fact label={t.premium}>

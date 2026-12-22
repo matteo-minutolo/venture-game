@@ -3,9 +3,6 @@ import type { Cents, Estimate } from '../engine/types';
 import { mulDiv } from '../engine/util';
 import type { CompanyView, PositionView, RoundView } from '../engine/viewTypes';
 
-/** The whole company before the round, at the price of the round. */
-export const agreedValue = (r: RoundView): Cents => r.pricePerShare * r.sharesOutstanding;
-
 /** What an amount buys if it is allotted in full and the round sells all it offers. */
 export function fullAllotment(r: RoundView, amount: Cents): { shares: number; stake: number } {
   const shares = Math.floor(amount / r.pricePerShare);

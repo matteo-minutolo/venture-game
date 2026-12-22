@@ -1,12 +1,14 @@
 import type { NewsKind, Stage } from '../../engine/types';
-import { it } from '../../i18n/it';
+import type { RoundOffer } from '../../engine/viewTypes';
+import { fill, it } from '../../i18n/it';
 
 const STAGES: Stage[] = ['idea', 'seed', 'early', 'growth', 'mature', 'decline'];
 
 /** The five steps a company climbs; one in decline has climbed them all. */
 const STEPS = STAGES.length - 1;
 
-export function StageTag({ stage }: { stage: Stage }) {
+/** `labelled` where no title above it says that it is the phase of a company. */
+export function StageTag({ stage, labelled = false }: { stage: Stage; labelled?: boolean }) {
   const reached = Math.min(STEPS, STAGES.indexOf(stage) + 1);
   return (
     <span className={`stage stage-${stage}`}>
@@ -15,7 +17,7 @@ export function StageTag({ stage }: { stage: Stage }) {
           <i key={i} className={i < reached ? 'on' : undefined} />
         ))}
       </span>
-      {it.stage[stage]}
+      <span>{labelled ? fill(it.company.stage, { stage: it.stage[stage].toLowerCase() }) : it.stage[stage]}</span>
     </span>
   );
 }
@@ -32,6 +34,23 @@ export function SectorTag({ sectorId }: { sectorId: string }) {
 export function ListedTag() {
   return <span className="tag tag-listed">{it.market.listed}</span>;
 }
+
+/** How the price of a round compares with what the player thinks: words, and a mark to run the eye over. */
+export function VerdictTag({ verdict }: Pick<RoundOffer, 'verdict'>) {
+  return (
+    <span className={`verdict verdict-${verdict}`} title={it.market.verdictHelp}>
+      <svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true">
+        <path d={VERDICT_MARKS[verdict]} />
+      </svg>
+      {it.market.verdict[verdict]}
+    </span>
+  );
+}
+
+/** Down, level and up. */
+const VERDICT_MARKS: Record<RoundOffer['verdict'], string> = {
+  below: 'M0 2h9L4.5 8z', within: 'M0 3h9v3H0z', above: 'M0 7h9L4.5 1z',
+};
 
 export function OpenRoundTag() {
   return <span className="tag tag-round">{it.market.openRound}</span>;

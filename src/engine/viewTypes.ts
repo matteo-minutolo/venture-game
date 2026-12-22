@@ -29,7 +29,20 @@ export interface CompanyRow {
   revenueY: Estimate;
   valuation: Estimate;
   myStake: number;
-  hasOpenRound: boolean;
+  /** Of its open round; null without one. */
+  offer: RoundOffer | null;
+}
+
+/**
+ * What an open round says the whole company is worth, before the new shares, next to
+ * what the observer thinks it is.
+ */
+export interface RoundOffer {
+  agreed: Cents;
+  estimate: Estimate;
+  verdict: 'below' | 'within' | 'above';
+  /** Grows from the cheapest price to the dearest: only to put offers in order. */
+  dearness: number;
 }
 
 export interface CompanyFilter {
@@ -42,7 +55,7 @@ export interface CompanyFilter {
 }
 
 export type CompanySort = {
-  by: 'name' | 'sector' | 'stage' | 'founded' | 'revenueY' | 'valuation' | 'myStake';
+  by: 'name' | 'sector' | 'stage' | 'founded' | 'revenueY' | 'valuation' | 'myStake' | 'agreed' | 'offer';
   dir: 'asc' | 'desc';
 };
 
@@ -69,6 +82,8 @@ export interface CompanyView {
   /** Holders and listed companies only. */
   history: { dateIso: string; revenue: Cents; profit: Cents; valuation: Cents }[] | null;
   holders: { holderId: Id; name: string; kind: string; stake: number }[];
+  /** Names of the persons who have held shares since it was founded, largest holding first. */
+  founders: string[];
   openRound: RoundView | null;
   openMotions: MotionView[];
   /**
@@ -114,6 +129,8 @@ export interface PositionView {
 
 /** The rules of this game that the interface has to explain. */
 export interface RulesView {
+  /** The number of the world: the same number makes the same world. */
+  seed: number;
   taxRate: number;
   /** Monthly cost of each lifestyle. */
   lifestyles: [Cents, Cents, Cents];
@@ -141,6 +158,7 @@ export interface RoundView {
   myShares: number;
   /** Before the round. */
   sharesOutstanding: number;
+  offer: RoundOffer;
 }
 
 export interface NewsView {
@@ -150,6 +168,8 @@ export interface NewsView {
   companyId: Id | null;
   companyName: string | null;
   personName: string | null;
+  /** Of a company just born, those who still hold it. */
+  founders: string[];
   /** Of an acquisition. */
   acquirer: AcquirerView | null;
   data: Record<string, number | string>;
@@ -174,6 +194,10 @@ export interface ListingView {
   shares: number;
   pricePerShare: Cents;
   openedIso: string;
+  /** It asks more than the most the player thinks the shares are worth. */
+  isAboveEstimate: boolean;
+  /** For sale for more than a year. */
+  isOld: boolean;
 }
 
 /** One of the player's holdings; cost, shares and stake are exact. */
@@ -237,6 +261,15 @@ export interface RankRow {
   name: string;
   value: Estimate;
   isPlayer: boolean;
+}
+
+/** The first of a league table, and where the player stands even if they are not among them. */
+export interface RankingView {
+  rows: RankRow[];
+  /** Null among companies, and for whoever only watches. */
+  me: RankRow | null;
+  /** How many there are in all. */
+  total: number;
 }
 
 export interface MotionView {

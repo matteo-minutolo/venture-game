@@ -4,7 +4,7 @@ import type { Estimate, Id, Tombstone } from '../../engine/types';
 import type {
   AcquirerView, CompanyRow, CompanyView, NewsView, RoundView,
 } from '../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtNumber, fmtPct } from '../../i18n/format';
+import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPct } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { ActionPanel } from '../components/ActionPanel';
 import { EstimateText } from '../components/EstimateText';
@@ -130,11 +130,12 @@ function Judgement({ view }: { view: CompanyView }) {
 /** Holders shown at first: enough to see who decides, without pushing the rest off the page. */
 const MAIN_HOLDERS = 5;
 
-function Holders({ holders }: { holders: CompanyView['holders'] }) {
+function Holders({ holders, founders }: Pick<CompanyView, 'holders' | 'founders'>) {
   const [all, setAll] = useState(false);
   const shown = all ? holders : holders.slice(0, MAIN_HOLDERS);
   return (
     <Panel title={t.holders}>
+      {founders.length > 0 && <p className="quiet">{fill(t.founders, { names: fmtNames(founders) })}</p>}
       <ul className="holders">
         {shown.map((h) => (
           <li key={h.holderId}>
@@ -162,7 +163,7 @@ function Holders({ holders }: { holders: CompanyView['holders'] }) {
 function OpenRound({ round }: { round: RoundView }) {
   return (
     <Panel title={t.round}>
-      <RoundTerms round={round} before={<Fact label={t.roundLabel}>{it.round[round.label]}</Fact>} />
+      <RoundTerms round={round} before={<Fact label={t.roundLabel}>{it.roundNumber[round.label]}</Fact>} />
     </Panel>
   );
 }
@@ -179,7 +180,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           <h1 data-testid="company-name">{row.name}</h1>
           <p className="company-tags">
             <SectorTag sectorId={row.sectorId} />
-            <StageTag stage={row.stage} />
+            <StageTag stage={row.stage} labelled />
             {row.listed && <ListedTag />}
             <span className="quiet num">{fill(t.founded, { date: fmtDate(row.foundedIso) })}</span>
             <span className="quiet num">
@@ -197,7 +198,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           {/* First, for it is what cannot wait. */}
           <OpenMotions title={t.motions} motions={view.openMotions} />
           <History history={view.history} listed={row.listed} />
-          {isPrivate && <Holders holders={view.holders} />}
+          {isPrivate && <Holders holders={view.holders} founders={view.founders} />}
           <News news={view.news} />
         </div>
         <div>
@@ -206,7 +207,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           {position === null && view.openRound !== null && <OpenRound round={view.openRound} />}
           {position !== null && position.shares > 0 && <ProposeVote row={row} view={view} />}
           <Judgement view={view} />
-          {!isPrivate && <Holders holders={view.holders} />}
+          {!isPrivate && <Holders holders={view.holders} founders={view.founders} />}
         </div>
       </div>
     </>

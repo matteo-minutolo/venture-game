@@ -29,11 +29,11 @@ describe('NewsLine', () => {
   test('reads naturally with and without an amount', () => {
     expect(sentence(news('dividend'))).toBe('Alfa distribuisce un dividendo ai soci.');
     expect(sentence(news('dividend', { data: { total: 20_000_000_00 } })))
-      .toBe('Alfa distribuisce ai soci € 20,0 mln di dividendi.');
+      .toBe('Alfa distribuisce ai soci €\u00a020,0\u00a0mln di dividendi.');
     expect(sentence(news('roundClosed', { data: { label: 'A' } })))
-      .toBe('Alfa completa un aumento di capitale (serie A).');
+      .toBe('Alfa completa il suo 3° aumento di capitale.');
     expect(sentence(news('roundClosed', { data: { label: 'A', raised: 500_000_00 } })))
-      .toBe('Alfa raccoglie € 500.000 con un aumento di capitale (serie A).');
+      .toBe('Alfa raccoglie €\u00a0500.000 con il suo 3° aumento di capitale.');
   });
 
   test('links the acquirer only if it has a page', () => {

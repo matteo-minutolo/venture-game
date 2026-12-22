@@ -1,0 +1,106 @@
+/**
+ * Measures the engine against its targets, and fails if one is missed:
+ *
+ *   npx tsx scripts/bench.ts
+ *
+ * - at full scale, a simulated year takes less than 3 s on average over the first ten;
+ * - at 25 times that scale, the size of the final international world, a world can be
+ *   created, is in order, and a simulated year takes less than 90 s.
+ *
+ * Times are elapsed times, so run it with nothing else running. The time the
+ * processor worked is printed next to them: when it is much shorter, the machine was busy.
+ */
+import { gzipSync } from 'node:zlib';
+import { rawFittizioIt } from '../src/datapacks/fittizio-it';
+import {
+  addMonths, advanceDays, checkInvariants, createWorld, loadDataPack, serialize,
+} from '../src/engine';
+import type { World } from '../src/engine';
+
+const SEED = 1;
+const YEARS = 10;
+const TARGET = {
+  yearAverage: 3,
+  /** For a single year: a little more than the average, to allow for the noise of the machine. */
+  yearAtMost: 4,
+  largeScale: 25,
+  largeYear: 90,
+};
+
+const failures: string[] = [];
+
+function check(what: string, passed: boolean): void {
+  console.log(`  ${passed ? 'PASS' : 'FAIL'}  ${what}`);
+  if (!passed) failures.push(what);
+}
+
+interface Timed<T> { result: T; seconds: number; text: string }
+
+function timed<T>(run: () => T): Timed<T> {
+  const cpu = process.cpuUsage();
+  const start = performance.now();
+  const result = run();
+  const seconds = (performance.now() - start) / 1000;
+  const { user, system } = process.cpuUsage(cpu);
+  return { result, seconds, text: `${seconds.toFixed(2)} s (processor ${((user + system) / 1e6).toFixed(2)} s)` };
+}
+
+const newWorld = (scale: number) => createWorld(loadDataPack(rawFittizioIt), { seed: SEED, scale });
+const runYear = (w: World) => advanceDays(w, addMonths(w.day, 12) - w.day);
+
+function census(w: World): string {
+  const n = (count: number) => count.toLocaleString('en');
+  const living = Object.values(w.persons).filter((p) => p.deathDay === null).length;
+  return `${n(w.companyIds.length)} companies, ${n(living)} persons, ${n(Object.keys(w.investorProfiles).length)} investors`;
+}
+
+function checkHealth(w: World): void {
+  const problems = checkInvariants(w);
+  check('the world is in order (checkInvariants)', problems.length === 0);
+  for (const problem of problems.slice(0, 10)) console.log(`        ${problem}`);
+}
+
+const megabytes = (bytes: number) => `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+
+function printSizes(w: World): void {
+  const { rss, heapUsed } = process.memoryUsage();
+  console.log(`  memory: ${megabytes(heapUsed)} of objects, ${megabytes(rss)} for the whole process`);
+  const text = Buffer.from(serialize(w));
+  console.log(`  save: ${megabytes(gzipSync(text).length)} compressed, ${megabytes(text.length)} before`);
+}
+
+function benchFullScale(): void {
+  const { result: w, text } = timed(() => newWorld(1));
+  console.log(`Full scale: ${census(w)}\n  created in ${text}`);
+  const years: number[] = [];
+  for (let year = 1; year <= YEARS; year++) {
+    const run = timed(() => runYear(w));
+    years.push(run.seconds);
+    console.log(`  year ${year}: ${run.text}`);
+  }
+  const average = years.reduce((sum, s) => sum + s, 0) / YEARS;
+  const slowest = Math.max(...years);
+  check(`average year ${average.toFixed(2)} s, target under ${TARGET.yearAverage} s`, average < TARGET.yearAverage);
+  check(`slowest year ${slowest.toFixed(2)} s, at most ${TARGET.yearAtMost} s`, slowest <= TARGET.yearAtMost);
+  checkHealth(w);
+  console.log(`  after ${YEARS} years: ${census(w)}`);
+  printSizes(w);
+}
+
+function benchLargeScale(): void {
+  const { result: w, text } = timed(() => newWorld(TARGET.largeScale));
+  console.log(`\nScale ${TARGET.largeScale}: ${census(w)}\n  created in ${text}`);
+  checkHealth(w);
+  printSizes(w);
+  const year = timed(() => runYear(w));
+  console.log(`  first year: ${year.text}`);
+  check(`year ${year.seconds.toFixed(1)} s, target under ${TARGET.largeYear} s`, year.seconds < TARGET.largeYear);
+  checkHealth(w);
+  console.log(`  after a year: ${census(w)}`);
+  printSizes(w);
+}
+
+benchFullScale();
+benchLargeScale();
+console.log(failures.length === 0 ? '\nAll targets met.' : `\n${failures.length} missed: ${failures.join('; ')}`);
+process.exitCode = failures.length === 0 ? 0 : 1;

@@ -124,6 +124,46 @@ function migrate(save: Record<string, unknown>): Record<string, unknown> {
   return raw;
 }
 
+const isFiniteField = (record: unknown, field: string) =>
+  isRecord(record) && Number.isFinite(record[field]);
+
+/**
+ * Damage inside the fields that `checkInvariants` does not look for, and that
+ * would otherwise show only while playing, or not at all. `raw` has the shape of
+ * `SHAPE` and a valid pack.
+ */
+function damageIn(w: World): string[] {
+  const problems: string[] = [];
+  const numbers = (what: string, record: unknown, fields: string[]) => {
+    for (const field of fields) {
+      if (!isFiniteField(record, field)) problems.push(`${what}.${field}: not a number`);
+    }
+  };
+  numbers('rng', w.rng, ['a', 'b', 'c', 'd']);
+  for (const field of ['a', 'b', 'c', 'd'] as const) {
+    if (Number.isFinite(w.rng[field]) && !Number.isInteger(w.rng[field])) {
+      problems.push(`rng.${field}: not an integer`);
+    }
+  }
+  numbers('macro', w.macro, ['sentiment', 'growth', 'rate']);
+  for (const { id } of w.pack.sectors) numbers(`markets.${id}`, w.markets[id], ['size', 'growth']);
+  w.roles.forEach((role: unknown, i) => numbers(`roles.${i}`, role, ['personId', 'companyId']));
+  for (const name of ['persons', 'companies', 'funds'] as const) {
+    for (const [key, entry] of Object.entries<unknown>(w[name])) {
+      if (!isRecord(entry) || entry.id !== Number(key)) {
+        problems.push(`${name}.${key}: not an entry with that id`);
+      }
+    }
+  }
+  const sectors = new Set(w.pack.sectors.map((s) => s.id));
+  for (const [key, company] of Object.entries<unknown>(w.companies)) {
+    if (isRecord(company) && !sectors.has(company.sectorId as string)) {
+      problems.push(`companies.${key}.sectorId: no such sector`);
+    }
+  }
+  return problems;
+}
+
 /** Problems of the parsed world, the cheapest checks first; each step relies on those before. */
 function problemsOf(raw: Record<string, unknown>): string[] {
   const shape = Object.entries(SHAPE)
@@ -133,7 +173,9 @@ function problemsOf(raw: Record<string, unknown>): string[] {
   try {
     // Checked only: the parsed pack is kept, so that the world stays byte for byte the same.
     loadDataPack(raw.pack);
-    return checkInvariants(raw as unknown as World);
+    const w = raw as unknown as World;
+    const damage = damageIn(w);
+    return damage.length > 0 ? damage : checkInvariants(w);
   } catch (error) {
     // The checks expect a world of the right shape, and may trip over anything else.
     return error instanceof DataPackError ? error.problems : [String(error)];

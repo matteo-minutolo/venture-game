@@ -133,6 +133,33 @@ describe('serialize / deserialize', () => {
     expect(checkInvariants(raw)).toEqual([]);
   });
 
+  describe('refuses nested damage that would only show while playing', () => {
+    /* eslint-disable @typescript-eslint/no-explicit-any -- damaged saves have no type */
+    const world = createWorld(pack, { seed: 2, scale: 0.02 });
+    const company = world.companyIds[0]!;
+    const sector = pack.sectors[1]!.id;
+    it.each<[string, (raw: any) => void, string]>([
+      ['an empty economy', (raw) => (raw.macro = {}), 'macro.sentiment'],
+      ['no markets', (raw) => (raw.markets = {}), `markets.${sector}`],
+      ['half a market', (raw) => delete raw.markets[sector].growth, `markets.${sector}`],
+      ['an unknown sector', (raw) => (raw.companies[company].sectorId = 'nope'), 'sectorId'],
+      ['an empty role', (raw) => (raw.roles = [null]), 'roles.0'],
+      ['a role of nobody', (raw) => (raw.roles = [{ companyId: company }]), 'roles.0'],
+      ['an empty generator', (raw) => (raw.rng = {}), 'rng.a'],
+      ['a broken generator', (raw) => (raw.rng.d = null), 'rng.d'],
+      ['a person who is not one', (raw) => (raw.persons[5] = 7), 'persons.5'],
+      ['a company under another id', (raw) => (raw.companies[company].id = 1), `companies.${company}`],
+      ['a fund without an id', (raw) => (raw.funds[5] = {}), 'funds.5'],
+    ])('%s', (_, damage, named) => {
+      const raw = JSON.parse(serialize(world));
+      damage(raw);
+      const error = errorOf(JSON.stringify(raw));
+      expect(error.code).toBe('invalid');
+      expect(error.details!.join('\n')).toContain(named);
+    });
+    /* eslint-enable @typescript-eslint/no-explicit-any */
+  });
+
   describe('migrations', () => {
     it('are applied in order, from the version of the save to the current one', () => {
       const raw = JSON.parse(serialize(mkWorld(1)));

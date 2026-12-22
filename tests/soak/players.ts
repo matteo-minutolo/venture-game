@@ -158,8 +158,8 @@ export interface CarefulRules {
   trends?: Trend[];
 }
 
-/** The first stake: enough to see a company from within; and what they offer for it, relative to the round. */
-const LOOK_STAKE = 0.011, LOOK_PRICE = 1.3;
+/** The first stake, relative to the least that shows a company from within; and what they offer for it, relative to the round. */
+const LOOK_STAKE = 1.1, LOOK_PRICE = 1.3;
 
 export const CAREFUL: CarefulRules = {
   sectors: 7, lookInside: true, look: 0.1, outsiderStars: 4, holderStars: 4, fairPrice: 1, ticket: 0.06, most: 0.25, private: 1,
@@ -244,7 +244,7 @@ export function careful(rules: CarefulRules = CAREFUL): Week {
   let sectors = new Set<string>();
 
   const buyALook = (w: World, me: Id, r: RoundView, company: CompanyView, worth: Cents) => {
-    const shares = Math.ceil(LOOK_STAKE * r.sharesOutstanding);
+    const shares = Math.ceil(LOOK_STAKE * company.insiderStake * r.sharesOutstanding);
     const pricePerShare = Math.ceil(r.pricePerShare * LOOK_PRICE);
     if (shares * pricePerShare > Math.min(rules.look * worth, spareCash(w, me))) return;
     const n = asked[r.companyId] ?? 0;

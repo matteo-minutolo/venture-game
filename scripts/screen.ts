@@ -14,36 +14,48 @@ import { execFile } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
+import type { PlayerSetup } from '../src/engine';
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import { doublings } from '../tests/soak/doublings';
 import { eventRaider } from '../tests/soak/events';
 import { playFlipper, TACTICS } from '../tests/soak/flipper';
-import { median, playGame, STRATEGIES } from '../tests/soak/players';
+import { careful, CAREFUL, median, playGame, STRATEGIES } from '../tests/soak/players';
 import type { StrategyName } from '../tests/soak/players';
 import { prelisting } from '../tests/soak/prelisting';
+import { gateWaiter } from '../tests/soak/stages';
 
-type Outcome = { times: number; bankrupt: boolean };
+/** Times the start after each of `YEARS` played, and at the end. */
+type Outcome = { times: number[]; bankrupt: boolean };
 type Play = (seed: number, years: number) => Outcome;
 
+const YEARS = [2, 5, 10, 20, 30];
+const shownYears = (years: number) => YEARS.filter((y) => y < years).concat(years);
+
 const game = (rule: Parameters<typeof playGame>[0]): Play => (seed, years) => {
-  const { world, ends } = playGame(rule, { seed, start: 'medium', years });
-  const { worth, bankrupt } = ends.at(-1)!;
-  return { times: worth / world.pack.params.starts.medium.cash, bankrupt };
+  const start = values.start as PlayerSetup['start'];
+  const { world, ends } = playGame(rule, { seed, start, years });
+  const { cash } = world.pack.params.starts[start];
+  return { times: shownYears(years).map((y) => ends[y - 1]!.worth / cash), bankrupt: ends.at(-1)!.bankrupt };
 };
 const flipper = (tactics: Partial<typeof TACTICS>): Play => (seed, years) => (
-  { times: playFlipper(seed, years, { ...TACTICS, ...tactics }).worth / 500_000_00, bankrupt: false });
+  {
+    times: shownYears(years).map((y) => playFlipper(seed, y, { ...TACTICS, ...tactics }).worth / 500_000_00),
+    bankrupt: false,
+  });
 
 const PLAYS: Record<string, Play> = {
   ...Object.fromEntries((Object.keys(STRATEGIES) as StrategyName[]).map((name) => [name, game(name)])),
+  careful: game(() => careful({ ...CAREFUL, ...(JSON.parse(values.careful) as Partial<typeof CAREFUL>) })),
   doublings: game(doublings),
   prelisting: game(prelisting),
   replaceCeo: game(eventRaider({ kinds: ['replaceCeo'], patience: 0 })),
+  stages: game(gateWaiter()),
   flipper: flipper({}),
   bigRounds: flipper({ part: 0.5, size: 0.5, cheap: 1.02 }),
 };
 const SETS: Record<string, string> = {
-  prices: 'replaceCeo,flipper,bigRounds,prelisting',
-  choice: 'careful,outsider,momentum',
+  prices: 'replaceCeo,flipper,bigRounds,prelisting,stages',
+  choice: 'careful,outsider,momentum,stars,random',
 };
 
 const { values, positionals } = parseArgs({
@@ -51,6 +63,9 @@ const { values, positionals } = parseArgs({
   options: {
     seeds: { type: 'string', default: '1,2,3,4' },
     years: { type: 'string', default: '5' },
+    start: { type: 'string', default: 'medium' },
+    /** Rules of the careful player to change, as JSON. */
+    careful: { type: 'string', default: '{}' },
     set: { type: 'string', multiple: true, default: [] },
     /** One game, played by a process of its own. */
     one: { type: 'boolean', default: false },
@@ -87,7 +102,8 @@ if (values.one) {
     for (let task = tasks.shift(); task !== undefined; task = tasks.shift()) {
       const { name, seed } = task;
       const { stdout } = await promisify(execFile)('npx', [
-        'tsx', self, name, '--one', '--seeds', String(seed), '--years', String(years), ...settings,
+        'tsx', self, name, '--one', '--seeds', String(seed), '--years', String(years),
+        '--start', values.start, '--careful', values.careful, ...settings,
       ]);
       outcomes.set(`${name} ${seed}`, JSON.parse(stdout.trim().split('\n').at(-1)!) as Outcome);
     }
@@ -95,9 +111,9 @@ if (values.one) {
   await Promise.all(Array.from({ length: availableParallelism() }, work));
   for (const name of names) {
     const all = seeds.map((seed) => outcomes.get(`${name} ${seed}`)!);
-    console.log(
-      name.padEnd(11), `${years}y median ${median(all.map((o) => o.times)).toFixed(2)} |`,
-      all.map((o) => `${o.times.toFixed(2)}${o.bankrupt ? 'X' : ''}`).join(' '),
-    );
+    shownYears(years).forEach((year, i) => console.log(
+      name.padEnd(11), `${year}y median ${median(all.map((o) => o.times[i]!)).toFixed(2)} |`,
+      all.map((o) => `${o.times[i]!.toFixed(2)}${o.bankrupt && year === years ? 'X' : ''}`).join(' '),
+    ));
   }
 }

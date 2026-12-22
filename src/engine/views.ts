@@ -8,7 +8,7 @@ import { isoFromDay, quarterStart } from './calendar';
 import { companiesOf, holdersOf, stake } from './captable';
 import { accessOf, estimate, stars } from './knowledge';
 import { balance } from './ledger';
-import { awaitsPlayer, canPropose, countVotes, decisiveVote, pendingMotions } from './governance';
+import { awaitsPlayer, canPropose, countVotes, decisiveVote, outcomeWithout, pendingMotions } from './governance';
 import { FORCED_SALE_MONTHS, LAST_MONTH } from './insolvency';
 import { dividendDue, dividendPerShare } from './lifecycle';
 import { tradableToday } from './listed';
@@ -377,6 +377,12 @@ function prospectsOf(w: World, obs: Id, c: Company, m: Motion): MotionView['summ
   }
 }
 
+function decidedWithout(w: World, m: Motion, obs: Id): MotionView['decidedWithoutMe'] {
+  const outcome = m.status === 'open' ? outcomeWithout(w, m, obs) : null;
+  if (outcome === null) return null;
+  return outcome === 'passed' ? 'passes' : 'fails';
+}
+
 /** For holders only, or former ones; the company of a closed motion may be gone. */
 function motionView(w: World, obs: Id, m: Motion): MotionView {
   const company = w.companies[m.companyId];
@@ -395,6 +401,7 @@ function motionView(w: World, obs: Id, m: Motion): MotionView {
     myStake: myShares / outstanding,
     myVote: m.votes[obs] ?? null,
     myVoteDecides: isOpen ? decisiveVote(w, m, obs) : null,
+    decidedWithoutMe: decidedWithout(w, m, obs),
     yesShare: yes / outstanding,
     noShare: no / outstanding,
     summary: {

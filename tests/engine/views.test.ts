@@ -124,6 +124,7 @@ describe('views', () => {
       id: motion.id, companyId: priv.id, companyName: 'Alfa', kind: 'dividend', proposer: null,
       deadlineIso: isoFromDay(motion.deadlineDay), daysLeft: motion.deadlineDay - w.day,
       resolvedIso: null, threshold: 'simple', myStake: 1, myVote: null, myVoteDecides: 'both',
+      decidedWithoutMe: null,
       yesShare: 0, noShare: 0,
       summary: { total: 5_000_00, perShare: 0, myGross: 0 }, status: 'open',
     }]);

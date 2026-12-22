@@ -37,6 +37,7 @@ export function motion(change: Partial<MotionView> = {}): MotionView {
   return {
     id: 9, companyId: 20, companyName: 'Alfa', kind: 'replaceCeo', proposer: null, deadlineIso: '2027-01-15',
     daysLeft: 14, resolvedIso: null, threshold: 'simple', myStake: 0.2, myVote: null, myVoteDecides: null,
+    decidedWithoutMe: null,
     yesShare: 0, noShare: 0, summary: { ceoName: 'Ugo Riva', ceoStarsLow: 2, ceoStarsHigh: 4 }, status: 'open',
     ...change,
   };

@@ -78,12 +78,28 @@ function earlyOutcome(w: World, m: Motion): Outcome | null {
   return 3 * no > total ? 'rejected' : null;
 }
 
+/** The outcome that no further vote can change, unless the player still has to have their say. */
+function settledOutcome(w: World, m: Motion): Outcome | null {
+  return awaitsPlayer(w, m) ? null : earlyOutcome(w, m);
+}
+
+const mayVote = (w: World, m: Motion, holderId: Id) =>
+  m.status === 'open' && (companyOf(w, m.companyId).shares[holderId] ?? 0) > 0;
+
+/** How an open motion ends whatever the holder votes, by the votes of the others so far; or null. */
+export function outcomeWithout(w: World, m: Motion, holderId: Id): Outcome | null {
+  if (!mayVote(w, m, holderId)) return null;
+  const votes = { ...m.votes };
+  delete votes[holderId];
+  return earlyOutcome(w, { ...m, votes });
+}
+
 /**
  * The votes of the holder that would settle an open motion at once: yes by passing
- * it, no by rejecting it. Null if neither would.
+ * it, no by rejecting it. Null if neither would, or if the others have settled it.
  */
 export function decisiveVote(w: World, m: Motion, holderId: Id): 'yes' | 'no' | 'both' | null {
-  if (m.status !== 'open' || (companyOf(w, m.companyId).shares[holderId] ?? 0) === 0) return null;
+  if (!mayVote(w, m, holderId) || outcomeWithout(w, m, holderId) !== null) return null;
   const leadsTo = (vote: 'yes' | 'no') =>
     earlyOutcome(w, { ...m, votes: { ...m.votes, [holderId]: vote } });
   const passes = leadsTo('yes') === 'passed';
@@ -174,7 +190,7 @@ export function isDecidingExit(w: World, companyId: Id): boolean {
   );
 }
 
-/** Records or replaces a vote; closes the motion if that settles it. */
+/** Records or replaces a vote; closes the motion if that settles it and the player is not awaited. */
 export function castVote(w: World, motionId: Id, holderId: Id, vote: 'yes' | 'no'): void {
   const motion = w.motions[motionId];
   if (motion === undefined) throw new Error(`unknown motion ${motionId}`);
@@ -183,7 +199,7 @@ export function castVote(w: World, motionId: Id, holderId: Id, vote: 'yes' | 'no
     throw new Error(`holder ${holderId} has no shares of company ${motion.companyId}`);
   }
   motion.votes[holderId] = vote;
-  const outcome = earlyOutcome(w, motion);
+  const outcome = settledOutcome(w, motion);
   if (outcome !== null) close(w, motion, outcome);
 }
 
@@ -236,8 +252,8 @@ function isInFavour(w: World, c: Company, m: Motion, holderId: Id, isFund: boole
 }
 
 /**
- * Collects the AI votes of motions opened yesterday, closes what is settled or
- * due, and returns every motion passed or rejected since the previous call
+ * Collects the AI votes of motions opened yesterday, closes what is due, or settled
+ * without the player being awaited, and returns every motion passed or rejected since the previous call
  * (votes cast in between included), by ascending id. `voteOf` returning null
  * means abstaining.
  */
@@ -258,7 +274,7 @@ export function stepMotionsDay(
           if (vote !== null) m.votes[holderId] = vote;
         }
       }
-      const outcome = earlyOutcome(w, m) ?? (w.day >= m.deadlineDay ? finalOutcome(w, m) : null);
+      const outcome = settledOutcome(w, m) ?? (w.day >= m.deadlineDay ? finalOutcome(w, m) : null);
       if (outcome !== null) close(w, m, outcome);
     }
     if (m.status === 'open') continue;

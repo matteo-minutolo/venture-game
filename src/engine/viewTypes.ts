@@ -245,6 +245,11 @@ export interface MotionView {
   myVote: 'yes' | 'no' | null;
   /** Which vote of the player would settle the motion at once, by their shares and the votes so far. */
   myVoteDecides: 'yes' | 'no' | 'both' | null;
+  /**
+   * How an open motion ends whatever the player votes, because the others have
+   * already settled it; it closes when they vote, or at the deadline.
+   */
+  decidedWithoutMe: 'passes' | 'fails' | null;
   /** Part of all the shares that voted yes, and no: so far, or when the vote closed. */
   yesShare: number;
   noShare: number;

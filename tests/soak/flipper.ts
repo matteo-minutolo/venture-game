@@ -32,7 +32,10 @@ export const TACTICS: Tactics = {
 const middle = ({ low, high }: Estimate) => Math.sqrt(Math.max(0, low) * Math.max(0, high));
 const perShare = (row: PortfolioRow) => middle(row.value) / row.shares;
 
-/** Net worth after `years`, starting with the medium means, and how many lots were sold. */
+/**
+ * Net worth after `years`, starting with the medium means, and how many lots were
+ * sold. The medium salary covers the living costs, so any change is due to trading.
+ */
 export function playFlipper(
   seed: number,
   years: number,
@@ -44,7 +47,6 @@ export function playFlipper(
   const me = addPlayer(w, {
     firstName: 'Furio', lastName: 'Lesto', sex: 'm', age: 30, start: 'medium',
   });
-  applyCommand(w, { c: 'setLifestyle', level: 0 });
   /** Sellers already asked for a share, by round. */
   const asked: Record<Id, number> = {};
   /** Weeks each company has been up for sale. */

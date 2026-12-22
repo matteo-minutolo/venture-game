@@ -1,6 +1,6 @@
 /** Lets a shareholder with enough of a company ask the others to vote on something. */
 import { useId, useState } from 'react';
-import type { ProposableKind } from '../../engine/types';
+import type { Id, ProposableKind } from '../../engine/types';
 import type { CompanyRow, CompanyView, MotionView } from '../../engine/viewTypes';
 import { fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
@@ -29,18 +29,36 @@ function proposalOf(row: CompanyRow, kind: ProposableKind, threshold: MotionView
   };
 }
 
+/** What the player has just proposed. */
+interface Proposed {
+  text: string;
+  kind: ProposableKind;
+  /** Once it shows up: at most one of each kind is open. */
+  id: Id | null;
+}
+
 export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView }) {
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<Proposed | null>(null);
   const id = useId();
+
+  // It is said until they vote on it, or until it closes.
+  const awaited = view.openMotions.filter((m) => m.myVote === null);
+  if (done !== null && done.id === null) {
+    const motion = awaited.find((m) => m.kind === done.kind);
+    if (motion !== undefined) setDone({ ...done, id: motion.id });
+  } else if (done !== null && !awaited.some((m) => m.id === done.id)) {
+    setDone(null);
+  }
+
   const stake = fmtStake(row.myStake);
   return (
     <Panel title={t.propose} testId="propose-vote">
       <p className="quiet" id={`${id}-lead`}>
         {fill(view.canPropose ? t.proposeLead : t.belowThreshold, { stake })}
       </p>
-      {done !== null && view.openMotions.some((m) => m.myVote === null) && (
+      {done !== null && (
         <p className="done" role="status">
-          {done}
+          {done.text}
         </p>
       )}
       <ul className="proposals">
@@ -58,7 +76,7 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
                 describedBy={reason === null ? undefined : `${id}-${isTooSmall ? 'lead' : kind}`}
                 disabled={reason !== null}
                 proposal={proposalOf(row, kind, threshold)}
-                onDone={setDone}
+                onDone={(text) => setDone({ text, kind, id: null })}
               />
               {reason !== null && !isTooSmall && (
                 <p className="quiet" id={`${id}-${kind}`}>

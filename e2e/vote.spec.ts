@@ -71,7 +71,7 @@ test('each kind of decision has a card, which fits on the page of the company to
   // More than half of the shares: one click settles it.
   await cards(page).last().getByRole('button', { name: 'Favorevole' }).click();
   await expect(cards(page)).toHaveCount(7);
-  await expect(page.getByTestId('open-motions')).toContainText('con il tuo voto la proposta è approvata');
+  await expect(page.getByTestId('open-motions')).toContainText('la proposta è approvata');
   await expect(page.getByTestId('recent-motion')).toContainText('Approvata');
   expect(errors).toEqual([]);
 });
@@ -84,13 +84,13 @@ test('a decision approved on the day the company is sold is explained, not contr
     await cards(page).first().getByRole('button', { name: 'Favorevole' }).click();
     await expect(cards(page)).toHaveCount(left);
   }
-  await expect(page.getByTestId('open-motions').getByRole('status')).toContainText('Ha effetto da domani');
+  await expect(page.getByTestId('open-motions').getByRole('status')).toContainText('Ha effetto il giorno dopo');
   await page.keyboard.press('1');
   const recent = page.getByTestId('recent-motion');
   await expect(recent.filter({ hasText: 'Annullata' })).toContainText('l’azienda è stata venduta o chiusa', { timeout: 10_000 });
   await page.keyboard.press('Space');
   await expect(recent.filter({ hasText: 'Vendita' })).toContainText('Approvata');
-  await expect(page.getByText('Ha effetto da domani')).toHaveCount(0);
+  await expect(page.getByText('Ha effetto il giorno dopo')).toHaveCount(0);
   await link(page, 'Panoramica').click();
   await expect(page.locator('.news-line').filter({ hasText: 'Votazione conclusa: approvata.' })).toHaveCount(2);
 });

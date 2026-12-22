@@ -1,5 +1,5 @@
 /** The votes the player can take part in, and what came of the last one cast here. */
-import { Fragment, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { DecisionsView, MotionView, PortfolioRow } from '../../engine/viewTypes';
 import { fill, it } from '../../i18n/it';
 import { useStore } from '../store';
@@ -10,13 +10,15 @@ import { Panel } from './Panel';
 
 const t = it.decisions;
 
-/** Shown where the card was, which may be gone. */
+/** For how long a refusal can be read at least, however fast the days go by. */
+const READING_MS = 6000;
+
+/** Shown where the card was, which may be gone; it goes the day after. */
 interface Message {
   at: number;
   text: string;
   isError: boolean;
-  /** The day an outcome was decided: from the next one the news tell what came of it. */
-  day?: number;
+  day: number | undefined;
 }
 
 function MessageLine({ text, isError }: Message) {
@@ -39,7 +41,15 @@ export function OpenMotions({ title, motions, empty }: Props) {
   const { answer } = useSimQuery<PortfolioRow[]>('portfolio');
   const today = useStore((s) => s.header?.day);
   const [last, setMessage] = useState<Message | null>(null);
-  const message = last?.day === undefined || last.day === today ? last : null;
+  const [read, setRead] = useState<Message | null>(null);
+  useEffect(() => {
+    if (last === null) return;
+    const timer = setTimeout(() => setRead(last), READING_MS);
+    return () => clearTimeout(timer);
+  }, [last]);
+  // An outcome is in the news from the next day; a refusal is told only here.
+  const isFresh = last !== null && (last.day === today || (last.isError && read !== last));
+  const message = isFresh ? last : null;
   const sending = useRef(false);
 
   /** How a motion ended, or null if it is still open. */
@@ -48,21 +58,26 @@ export function OpenMotions({ title, motions, empty }: Props) {
     const status = decisions?.recent.find((m) => m.id === id)?.status;
     return status === 'passed' || status === 'rejected' ? status : null;
   };
-  const vote = async (motion: MotionView, choice: Vote, at: number) => {
-    if (sending.current || motion.myVote === choice) return;
-    sending.current = true;
+  const cast = async (motion: MotionView, choice: Vote, at: number) => {
     setMessage(null);
     const refusal = await run({ c: 'castVote', motionId: motion.id, vote: choice });
-    sending.current = false;
+    const day = () => useStore.getState().header?.day;
     if (refusal !== null) {
-      setMessage({ at, text: refusal === 'notFound' ? t.voteClosed : it.errors[refusal], isError: true });
+      const text = refusal === 'notFound' ? t.voteClosed : it.errors[refusal];
+      setMessage({ at, text, isError: true, day: day() });
       return;
     }
     const outcome = await outcomeOf(motion.id);
     if (outcome === null) return;
     const words = { company: motion.companyName, motion: it.motion[motion.kind] };
-    const day = useStore.getState().header?.day;
-    setMessage({ at, text: fill(t.settled[outcome], words), isError: false, day });
+    setMessage({ at, text: fill(t.settled[outcome], words), isError: false, day: day() });
+  };
+  const vote = async (motion: MotionView, choice: Vote, at: number) => {
+    if (sending.current || motion.myVote === choice) return;
+    sending.current = true;
+    // Until its outcome is known: a second click would find the vote closed by the first.
+    await cast(motion, choice, at);
+    sending.current = false;
   };
 
   if (motions.length === 0 && message === null && empty === undefined) return null;

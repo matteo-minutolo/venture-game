@@ -182,7 +182,7 @@ const motionText: Record<MotionKind, { title: string; what: string; then: string
   dividend: {
     title: 'Dividendo',
     what: 'Si decide se distribuire ai soci {total}, presi dalla cassa dell’azienda.',
-    then: 'Se passa ricevi subito la tua parte, e l’azienda resta con meno soldi in cassa.',
+    then: 'Se passa ricevi la tua parte il giorno dopo, e l’azienda resta con meno soldi in cassa.',
   },
   replaceCeo: {
     title: 'Cambio dell’amministratore delegato',
@@ -652,8 +652,8 @@ export const it = {
     },
     voteClosed: 'Questa votazione si è già chiusa.',
     settled: {
-      passed: '{company}, {motion}: con il tuo voto la proposta è approvata. Ha effetto da domani.',
-      rejected: '{company}, {motion}: con il tuo voto la proposta è respinta.',
+      passed: '{company}, {motion}: la votazione si è chiusa e la proposta è approvata. Ha effetto il giorno dopo.',
+      rejected: '{company}, {motion}: la votazione si è chiusa e la proposta è respinta.',
     },
 
     status: { passed: 'Approvata', rejected: 'Respinta', void: 'Annullata' },

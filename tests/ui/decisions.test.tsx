@@ -126,7 +126,7 @@ describe('an open vote', () => {
     decisions({ recent: [motion({ status: 'passed', myVote: 'yes', resolvedIso: '2027-01-01' })] });
     await press('Favorevole');
     expect(screen.queryByTestId('motion-card')).toBeNull();
-    expect(screen.getByTestId('open-motions').textContent).toContain('con il tuo voto la proposta è approvata');
+    expect(screen.getByTestId('open-motions').textContent).toContain('la votazione si è chiusa e la proposta è approvata');
   });
 
   test('says so if it closed before the click', async () => {
@@ -140,6 +140,44 @@ describe('an open vote', () => {
     };
     await press('Contrario');
     expect(screen.getByRole('alert').textContent).toBe('Questa votazione si è già chiusa.');
+    // The day alone may last a tenth of a second: there must be time to read it too.
+    vi.useFakeTimers();
+    await act(async () => useStore.setState({ header: { ...HEADER, day: 1 } }));
+    expect(screen.getByRole('alert')).toBeTruthy();
+    vi.useRealTimers();
+  });
+
+  test('forgets that message once it has been read and a day has passed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    decisions({ open: [motion()] });
+    const worker = await play('decisions');
+    const post = worker.postMessage.bind(worker);
+    worker.postMessage = (m) => {
+      if (m.t !== 'command') return post(m);
+      worker.onmessage?.({ data: { t: 'reply', rid: m.rid, ok: true, value: { ok: false, error: 'notFound' } } });
+    };
+    await press('Contrario');
+    await act(async () => vi.advanceTimersByTime(10_000));
+    expect(screen.getByRole('alert')).toBeTruthy();
+    await act(async () => useStore.setState({ header: { ...HEADER, day: 1 } }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  test('is sent once, however fast the clicks', async () => {
+    decisions({ open: [motion({ myVoteDecides: 'both' })] });
+    const worker = await play('decisions');
+    // The answer on how it ended is slow to come, and the card is still there.
+    const post = worker.postMessage.bind(worker);
+    const waiting: (() => void)[] = [];
+    worker.postMessage = (m) => (m.t === 'query' && m.q === 'decisions' ? void waiting.push(() => post(m)) : post(m));
+    await press('Favorevole');
+    await press('Contrario');
+    expect(commands(worker)).toHaveLength(1);
+    decisions({ recent: [motion({ status: 'passed', myVote: 'yes', resolvedIso: '2027-01-01' })] });
+    await act(async () => waiting.forEach((answer) => answer()));
+    await settle();
+    expect(screen.getByTestId('open-motions').textContent).toContain('la proposta è approvata');
   });
 });
 
@@ -216,6 +254,35 @@ describe('when a decision stops time', () => {
     expect(screen.queryByTestId('decision-notice')).toBeNull();
   });
 
+  test('proposing while time runs leaves it stopped, and says that the vote is awaited', async () => {
+    FakeWorker.answers.company = holderPage({});
+    const worker = await play('company', { companyId: 20 });
+    await act(async () => useStore.getState().setSpeed('max'));
+    await press('Proponi: Dividendo');
+    await press('Conferma');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(useStore.getState().speed).toBe(0);
+    expect(speeds(worker).at(-1)).toBe(0);
+    expect(screen.getByTestId('decision-notice')).toBeTruthy();
+  });
+
+  test('a proposal that is refused or given up lets time run on', async () => {
+    FakeWorker.answers.company = holderPage({});
+    const worker = await play('company', { companyId: 20 });
+    await act(async () => useStore.getState().setSpeed(7));
+    const post = worker.postMessage.bind(worker);
+    worker.postMessage = (m) => {
+      if (m.t !== 'command') return post(m);
+      worker.onmessage?.({ data: { t: 'reply', rid: m.rid, ok: true, value: { ok: false, error: 'alreadyOpen' } } });
+    };
+    await press('Proponi: Dividendo');
+    await press('Conferma');
+    expect(screen.getByRole('alert').textContent).toBe('Una votazione di questo tipo è già in corso.');
+    await press('Annulla');
+    expect(useStore.getState().speed).toBe(7);
+    expect(screen.queryByTestId('decision-notice')).toBeNull();
+  });
+
   test('closing a dialog that was open does not make time run again', async () => {
     FakeWorker.answers.company = holderPage({});
     const worker = await play('company', { companyId: 20 });
@@ -267,6 +334,26 @@ describe('on the page of a company', () => {
       await press('Conferma');
       expect(commands(worker).at(-1)).toEqual({ c: 'proposeMotion', companyId: 20, kind });
     }
+  });
+
+  test('what was just proposed is said until the player votes on it, and not of other votes', async () => {
+    const proposed = motion({ id: 11, kind: 'dividend', summary: { total: 1, perShare: 1, myGross: 1 } });
+    const other = motion({ id: 12, kind: 'seekSale', summary: {} });
+    FakeWorker.answers.company = holderPage({});
+    await play('company', { companyId: 20 });
+    const show = async (openMotions: MotionView[]) => {
+      FakeWorker.answers.company = holderPage({ openMotions });
+      await act(async () => useStore.setState({ commands: useStore.getState().commands + 1 }));
+      await settle();
+      return box().textContent!.includes('Ora manca il tuo voto');
+    };
+    await press('Proponi: Dividendo');
+    await press('Conferma');
+    expect(await show([proposed])).toBe(true);
+    expect(await show([other, proposed])).toBe(true);
+    expect(await show([other, { ...proposed, myVote: 'yes' }])).toBe(false);
+    expect(await show([other])).toBe(false);
+    expect(await show([{ ...proposed, id: 13 }])).toBe(false);
   });
 
   test('a dividend of a listed company comes off the price, and the dialog says so', async () => {

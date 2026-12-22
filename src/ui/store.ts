@@ -56,7 +56,7 @@ interface State {
   lastSpeed: Exclude<Speed, 0>;
   /** True once time has passed in this game. */
   hasRun: boolean;
-  /** Time stopped by itself because of a decision, and the player has not reacted yet. */
+  /** Time has stopped because of a decision that came or was proposed, and the player has not reacted yet. */
   stoppedToDecide: boolean;
   /** The error the simulation stopped on. */
   crash: string | null;
@@ -180,7 +180,11 @@ export const useStore = create<State>()((set, get) => ({
       refusal = 'failed';
     }
     // After a refusal too: what is on show was out of date.
-    if (get().client === client) set({ commands: get().commands + 1 });
+    if (get().client === client) {
+      set({ commands: get().commands + 1 });
+      // The others vote the day after: time waits for the player, who has not voted by proposing.
+      if (command.c === 'proposeMotion' && refusal === null) stopToDecide(client);
+    }
     return refusal;
   },
 
@@ -223,9 +227,8 @@ async function openGame(
   });
   client.onTick((header, autoPaused) => {
     if (autoPaused) {
-      // Said again: the player may have changed the speed while this was on its way.
-      client.setSpeed(0);
-      set({ header, speed: 0, stoppedToDecide: true });
+      set({ header });
+      stopToDecide(client);
     } else {
       set(header.pendingDecisions === 0 ? { header, stoppedToDecide: false } : { header });
     }
@@ -233,6 +236,12 @@ async function openGame(
   game += 1;
   set({ ...NO_GAME, client, gameName, hasPlayer });
   get().go(hasPlayer ? 'overview' : 'market');
+}
+
+/** Said to the worker even if it has stopped: the player may have changed the speed meanwhile. */
+function stopToDecide(client: SimClient): void {
+  client.setSpeed(0);
+  useStore.setState({ speed: 0, stoppedToDecide: true });
 }
 
 function visit(screen: Screen, params: Params): void {

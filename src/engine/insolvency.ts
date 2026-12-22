@@ -1,6 +1,6 @@
 /** What happens to a player out of cash for too long: forced sales and, in the end, game over. */
 import { companiesOf, holdersOf } from './captable';
-import { aiMarketValue, matchingInvestors } from './investors';
+import { aiEstimateValue, matchingInvestors } from './investors';
 import { balance } from './ledger';
 import { tradableToday, tradeListed } from './listed';
 import { addNews } from './news';
@@ -100,7 +100,7 @@ function sellPrivately(w: World, player: Id, c: Company): Sale {
   let [sold, amount] = [0, 0];
   for (const buyerId of possibleBuyers(w, player, c)) {
     if (needed() === 0) break;
-    const estimated = aiMarketValue(w, buyerId, c.id) / c.sharesOutstanding;
+    const estimated = aiEstimateValue(w, buyerId, c.id) / c.sharesOutstanding;
     const price = Math.max(1, Math.floor(PRIVATE_PRICE * estimated));
     const atMost = () => Math.min(c.shares[player] ?? 0, Math.floor(balance(w, buyerId) / price));
     const bought = sellUntil(needed, price, atMost, (shares) =>

@@ -183,32 +183,29 @@ const onScale = (x: number) => Math.min(5, Math.max(1, x));
 /** The middle of the scale of stars. */
 export const AVERAGE_STARS = 3;
 
-/** Yearly revenue of a company entering the growth stage, for packs that do not say otherwise. */
-const REPUTATION_FADES_FROM = 2_000_000_00;
-
 /**
  * How much the reputation still counts, from 1 for a small company to 0 for one
- * large enough to be listed: by then the accounts speak for themselves, and shares
- * go for the same before and after the listing. It falls evenly with the order of
- * magnitude of revenue, so that there is no day on which the price jumps.
+ * large enough to be listed: by then the accounts speak for themselves. It falls
+ * evenly with the order of magnitude of revenue.
  */
 function reputationWeight(w: World, c: Company): number {
   if (c.listed || c.stage === 'mature' || c.stage === 'decline') return 0;
   const { ipoMinRevenueY, model } = w.pack.params;
   const revenue = annualRevenue(c);
   if (revenue >= ipoMinRevenueY) return 0;
-  const from = model.reputation.fadesFromRevenueY ?? REPUTATION_FADES_FROM;
+  const from = model.reputation.fadesFromRevenueY;
   if (revenue <= from) return 1;
   return Math.log(ipoMinRevenueY / revenue) / Math.log(ipoMinRevenueY / from);
 }
 
 /**
- * How dear private shares of the company are for what everybody sees of it: 1 for
- * average stars, more for a good reputation, always 1 for a listed company or one
- * large enough to be. It follows the public stars, never the truth, so the market
- * pays too much for some companies and too little for others.
+ * What the market would make of the company's business by what everybody sees of it
+ * today: 1 for average stars, more for a good reputation, always 1 for a listed
+ * company or one large enough to be. It follows the public stars, never the truth,
+ * so the market pays too much for some companies and too little for others. Prices
+ * do not use it: they use `nameFactor`, which moves towards it.
  */
-export function reputationFactor(w: World, c: Company): number {
+export function nameTarget(w: World, c: Company): number {
   const weight = reputationWeight(w, c);
   if (weight === 0) return 1;
   const { perQualityStar, perCeoStar, band: [min, max] } = w.pack.params.model.reputation;
@@ -220,22 +217,28 @@ export function reputationFactor(w: World, c: Company): number {
   return 1 + weight * (Math.min(max, Math.max(min, factor)) - 1);
 }
 
-/** Whether the stars everybody sees still change what the company's shares go for. */
-export function nameCounts(w: World, c: Company): boolean {
-  const { perQualityStar, perCeoStar } = w.pack.params.model.reputation;
-  return perQualityStar + perCeoStar > 0 && reputationWeight(w, c) > 0;
+/**
+ * A month of a market that changes its mind slowly: `nameFactor` goes towards its
+ * target by `monthlyStep` at most, whatever has happened to the company. No event,
+ * least of all one a shareholder can cause, moves the price of a name at once.
+ */
+export function stepNameFactor(w: World, c: Company): void {
+  const { monthlyStep } = w.pack.params.model.reputation;
+  const target = nameTarget(w, c);
+  const gap = Math.log(target / c.nameFactor);
+  c.nameFactor = Math.abs(gap) <= monthlyStep ? target : c.nameFactor * Math.exp(Math.sign(gap) * monthlyStep);
 }
 
 /**
- * What the observer can tell the whole company would go for: its market price if
- * listed, or else their estimate of the business, dearer or cheaper by its
- * reputation. This is what buyers and sellers of private shares go by.
+ * Whether the stars everybody sees still count for the price, as far as the observer
+ * can tell: by the stage, which is public, and by the revenue they think it has.
  */
-export function estimateMarketValue(w: World, observerId: Id, c: Company): Estimate {
-  const { low, high, exact } = estimate(w, observerId, c, 'valuation');
-  const factor = reputationFactor(w, c);
-  if (factor === 1) return { low, high, exact };
-  return { low: Math.floor(low * factor), high: Math.ceil(high * factor), exact };
+export function nameCounts(w: World, observerId: Id, c: Company): boolean {
+  const { ipoMinRevenueY, model: { reputation: { perQualityStar, perCeoStar } } } = w.pack.params;
+  if (perQualityStar + perCeoStar === 0) return false;
+  if (c.listed || c.stage === 'mature' || c.stage === 'decline') return false;
+  const { low, high } = estimate(w, observerId, c, 'revenueY');
+  return Math.sqrt(low * high) < ipoMinRevenueY;
 }
 
 /** The company's quality or its CEO's skill as a range of 1 to 5 stars, at least one star wide. */

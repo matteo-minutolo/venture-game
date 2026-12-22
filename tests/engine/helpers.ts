@@ -81,6 +81,7 @@ export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
     costsM: 0,
     debt: 0,
     quality: 0.5,
+    nameFactor: 1,
     marketShare: 0,
     ceoId: 0,
     shares: {},
@@ -160,7 +161,9 @@ export function mkInvestor(
 
 /** Prices follow the true value alone, whatever the stars, so that sums are round ones. */
 export function ignoreReputation(w: World): void {
-  w.pack.params.model.reputation = { perQualityStar: 0, perCeoStar: 0, band: [1, 1], crowding: 0 };
+  w.pack.params.model.reputation = {
+    perQualityStar: 0, perCeoStar: 0, band: [1, 1], fadesFromRevenueY: 1_000_000_00, monthlyStep: 0.02, crowding: 0,
+  };
 }
 
 /** Forgets every motion, as if none had been opened. */

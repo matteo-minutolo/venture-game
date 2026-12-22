@@ -6,7 +6,7 @@
 import { yearsBetween } from './calendar';
 import { companiesOf, holdersOf, stake } from './captable';
 import { runwayMonths } from './financials';
-import { aiMarketValue } from './investors';
+import { aiEstimateValue } from './investors';
 import { stars } from './knowledge';
 import { newId } from './ledger';
 import { playerOf } from './playerBooks';
@@ -232,7 +232,7 @@ function isInFavour(w: World, c: Company, m: Motion, holderId: Id, isFund: boole
       const offer = m.payload.pricePerShare! * c.sharesOutstanding;
       // A CEO only holds shares as a founder, and gives up more than money by selling.
       const attachment = holderId === c.ceoId ? FOUNDER_CEO_PREMIUM : 0;
-      return offer >= aiMarketValue(w, holderId, c.id) * (1 + attachment);
+      return offer >= aiEstimateValue(w, holderId, c.id) * (1 + attachment);
     }
     case 'capitalIncrease': {
       const needsMoney = runwayMonths(w, c) < w.pack.params.roundRunwayTriggerMonths;

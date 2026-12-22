@@ -4,7 +4,6 @@ import { castVote, openMotion, stepMotionsDay } from '../../src/engine/governanc
 import {
   aiEstimateValue, chooseTicket, distributeExit, investorChoosiness, stepFundsYear,
 } from '../../src/engine/investors';
-import { reputationFactor } from '../../src/engine/knowledge';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { settleDeath } from '../../src/engine/people';
 import { rand } from '../../src/engine/rng';
@@ -109,14 +108,31 @@ describe('the negotiated price', () => {
     expect(at(-1)).toBeCloseTo(0.85, 2);
   });
 
-  it('follows what everybody sees of the company', () => {
+  it('counts the name of the company in what its business is worth, and money for what it is', () => {
     const { w, company, other } = twins(0, 0);
-    w.pack.params.model.reputation = { perQualityStar: 0.6, perCeoStar: 0.5, band: [0.35, 3.5], crowding: 0 };
-    company.quality = 0.95;
-    other.quality = 0.05;
-    for (const c of [company, other]) expect(markup(w, c)).toBeCloseTo(reputationFactor(w, c), 2);
-    expect(markup(w, company)).toBeGreaterThan(1.3);
-    expect(markup(w, other)).toBeLessThan(0.7);
+    const cash = balance(w, company.id);
+    const business = trueValuation(w, company) - cash;
+    expect(cash).toBeGreaterThan(business);
+    company.nameFactor = 3;
+    other.nameFactor = 0.5;
+    const agreed = (c: Company) => {
+      const r = openRound(w, c.id, 1_000_000_00);
+      voidRoundsOf(w, c.id);
+      return r.pricePerShare * c.sharesOutstanding;
+    };
+    expect(agreed(company) / (3 * business + cash)).toBeCloseTo(1, 2);
+    expect(agreed(other) / (0.5 * business + cash)).toBeCloseTo(1, 2);
+  });
+
+  it('gains no more than the money raised, however good the name', () => {
+    const { w, company, angel } = twins(0, 0);
+    company.nameFactor = 3;
+    const before = trueValuation(w, company);
+    const r = openRound(w, company.id, 1_000_000_00);
+    commit(w, r.id, angel, r.targetAmount);
+    closeNow(w, r);
+    expect(r.raised).toBeGreaterThan(900_000_00);
+    expect(trueValuation(w, company) - before).toBe(r.raised);
   });
 });
 
@@ -684,19 +700,19 @@ describe('AI investors', () => {
   });
 
   it('still queue for a covered round if the company has a good name', () => {
-    const queued = (quality: number) => {
+    const queued = (nameFactor: number) => {
       const { w, r, company, angel } = bargain();
-      w.pack.params.model.reputation = { perQualityStar: 0.6, perCeoStar: 0.5, band: [0.35, 3.5], crowding: 1 };
-      company.quality = quality;
-      company.ceoId = mkPerson(w, { skill: quality }).id;
+      w.pack.params.model.reputation.crowding = 1;
+      company.nameFactor = nameFactor;
       for (let i = 0; i < 30; i++) mkInvestor(w, person(w, 1_000_000_00));
       expect(commit(w, r.id, angel, r.targetAmount)).toBe('ok');
       play(w, r.closesDay - w.day - 1);
       return Object.keys(r.commitments).length - 1;
     };
-    expect(queued(0.95)).toBeGreaterThan(5);
-    expect(queued(0.5)).toBeLessThan(queued(0.95));
-    expect(queued(0.05)).toBe(0);
+    expect(queued(2.5)).toBeGreaterThan(5);
+    expect(queued(1.2)).toBeLessThan(queued(2.5));
+    expect(queued(1)).toBe(0);
+    expect(queued(0.5)).toBe(0);
   });
 
   it('get as many shares of a crowded round as the player who asks for the same', () => {

@@ -4,7 +4,7 @@ import { stepBidsDay, stepBidsMonth } from '../../src/engine/bids';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { openMotion, refreshAttention } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
-import { aiMarketValue } from '../../src/engine/investors';
+import { aiEstimateValue } from '../../src/engine/investors';
 import { balance, transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
 import { executeIpo } from '../../src/engine/listed';
@@ -71,7 +71,7 @@ describe('a bid for shares of the player', () => {
       expect(bids).toHaveLength(1);
       const bid = bids[0]!;
       expect(bid).toMatchObject({ companyId: c.id, buyerId: fund, openedDay: w.day, expiresDay: w.day + 14 });
-      const going = aiMarketValue(w, fund, c.id) / TOTAL;
+      const going = aiEstimateValue(w, fund, c.id) / TOTAL;
       expect(bid.pricePerShare).toBeGreaterThanOrEqual(Math.floor(0.8 * going));
       expect(bid.pricePerShare).toBeLessThanOrEqual(0.95 * going);
       // Within the buyer's tickets, and never for more than the player has.

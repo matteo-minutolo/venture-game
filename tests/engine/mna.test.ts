@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assertCapTableConsistent, companiesOf, holdersOf, issueShares } from '../../src/engine/captable';
 import { castVote, openMotion } from '../../src/engine/governance';
-import { reputationFactor } from '../../src/engine/knowledge';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { executeAcquisition, stepAcquisitionsMonth } from '../../src/engine/mna';
 import { commit, openRound } from '../../src/engine/rounds';
@@ -233,20 +232,20 @@ describe('stepAcquisitionsMonth', () => {
     expect(acquisitions(w)).toHaveLength(1);
   });
 
-  it('offers more for a company with a good name, less for one with a bad name', () => {
-    const offered = (quality: number) => {
+  it('offers the same premium on what the company goes for, name included', () => {
+    const offered = (nameFactor: number) => {
       const { w, c } = certain();
-      w.pack.params.model.reputation = { perQualityStar: 0.6, perCeoStar: 0.5, band: [0.35, 3.5], crowding: 0 };
       w.pack.params.acquisitionPremium = [0.2, 0.2];
-      c.quality = quality;
+      const neutral = trueValuePerShare(w, c);
+      c.nameFactor = nameFactor;
       mkBuyer(w);
       stepAcquisitionsMonth(w);
-      const ratio = acquisitions(w)[0]!.payload.pricePerShare! / trueValuePerShare(w, c);
-      expect(ratio).toBeCloseTo(1.2 * reputationFactor(w, c), 1);
-      return ratio;
+      const { pricePerShare } = acquisitions(w)[0]!.payload;
+      expect(pricePerShare! / trueValuePerShare(w, c)).toBeCloseTo(1.2, 1);
+      return pricePerShare! / neutral;
     };
-    expect(offered(0.95)).toBeGreaterThan(1.5);
-    expect(offered(0.05)).toBeLessThan(0.9);
+    expect(offered(3)).toBeGreaterThan(1.5);
+    expect(offered(0.5)).toBeLessThan(1.2);
   });
 
   it('completes when the vote passes and changes nothing when it is rejected', () => {

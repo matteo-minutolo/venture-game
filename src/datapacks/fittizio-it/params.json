@@ -50,21 +50,21 @@
   "knowledge": {
     "outsiderFinancialError": 0.3,
     "outsiderStarsHalfWidth": 1.5,
-    "holderStarsHalfWidth": 1.25,
+    "holderStarsHalfWidth": 0.75,
     "holderStarsMinStake": 0.01,
-    "trend": { "boom": 1, "growing": 0.15, "shrinking": -0.1, "outsiderError": 0.35 }
+    "trend": { "boom": 1, "growing": 0.15, "shrinking": -0.1, "outsiderError": 0.5 }
   },
   "model": {
     "baseGrowth": {
       "idea": 0,
       "seed": 0.01,
       "early": 0.001,
-      "growth": 0.01,
+      "growth": 0.011,
       "mature": 0.0005,
       "decline": -0.015
     },
-    "qualityGrowth": 0.043,
-    "ceoGrowth": 0.027,
+    "qualityGrowth": 0.04,
+    "ceoGrowth": 0.025,
     "traitWeight": {
       "idea": 0,
       "seed": 1,
@@ -199,7 +199,7 @@
     },
     "roundPriceNoise": 0.15,
     "roundPriceSentiment": 0.05,
-    "reputation": { "perQualityStar": 1.1, "perCeoStar": 0.9, "band": [0.2, 6], "fadesFromRevenueY": 100000000, "crowding": 1 },
+    "reputation": { "perQualityStar": 1.1, "perCeoStar": 0.9, "band": [0.5, 6], "fadesFromRevenueY": 100000000, "monthlyStep": 0.023, "crowding": 1 },
     "listingViewersPerWeek": 2,
     "listingBuyerDiscount": 0.8,
     "bids": { "perYear": 0.6, "perStar": 0.4, "price": [0.8, 0.95], "days": 14 },

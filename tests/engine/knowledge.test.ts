@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dayFromIso } from '../../src/engine/calendar';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { balance, transfer } from '../../src/engine/ledger';
-import { accessOf, estimate, estimateMarketValue, reputationFactor, stars } from '../../src/engine/knowledge';
+import { accessOf, estimate, nameTarget, stars, stepNameFactor } from '../../src/engine/knowledge';
 import { WORLD } from '../../src/engine/types';
 import type { Company, Field, Id, MonthPoint, World } from '../../src/engine/types';
 import { annualProfit, annualRevenue, trueValuation } from '../../src/engine/valuation';
@@ -371,7 +371,7 @@ describe('stars', () => {
   });
 });
 
-describe('reputationFactor', () => {
+describe('nameTarget', () => {
   /** Months of equal revenue, `yearly` in all. */
   const earning = (yearly: number): Partial<Company> => ({
     history: points(2026, 12).map((p) => ({ ...p, revenue: Math.round(yearly / 12) })),
@@ -381,7 +381,7 @@ describe('reputationFactor', () => {
     const { w, c } = setup({ quality: 0.02 });
     const { ipoMinRevenueY } = w.pack.params;
     w.pack.params.model.reputation.fadesFromRevenueY = 2_000_000_00;
-    const at = (yearly: number) => reputationFactor(w, Object.assign(c, earning(yearly)));
+    const at = (yearly: number) => nameTarget(w, Object.assign(c, earning(yearly)));
     const small = at(2_000_000_00);
     expect(small).toBeLessThan(0.8);
     expect(at(100_000_00)).toBeCloseTo(small, 6);
@@ -396,50 +396,96 @@ describe('reputationFactor', () => {
 
   it('counts for nothing once a company is listed, mature or in decline', () => {
     const { w, c } = setup({ quality: 0.02, ...earning(3_000_000_00) });
-    expect(reputationFactor(w, c)).toBeLessThan(0.9);
+    expect(nameTarget(w, c)).toBeLessThan(0.9);
     for (const stage of ['mature', 'decline'] as const) {
-      expect(reputationFactor(w, { ...c, stage })).toBe(1);
+      expect(nameTarget(w, { ...c, stage })).toBe(1);
     }
-    expect(reputationFactor(w, { ...c, listed: true, price: 100 })).toBe(1);
+    expect(nameTarget(w, { ...c, listed: true, price: 100 })).toBe(1);
   });
 
   it('starts to fade where the data pack says', () => {
     const { w, c } = setup({ quality: 0.02, ...earning(3_000_000_00) });
-    const fading = reputationFactor(w, c);
+    const fading = nameTarget(w, c);
     w.pack.params.model.reputation.fadesFromRevenueY = 5_000_000_00;
-    expect(reputationFactor(w, c)).toBeLessThan(fading);
-  });
-
-  it('is in what a holding would go for, and not in the estimate of the business', () => {
-    const { w, c, holder } = setup({ quality: 0.02, ...earning(1_000_000_00) });
-    const plain = estimate(w, holder, c, 'valuation');
-    const market = estimateMarketValue(w, holder, c);
-    expect(market.low / plain.low).toBeCloseTo(reputationFactor(w, c), 5);
-    expect(market.high / plain.high).toBeCloseTo(reputationFactor(w, c), 5);
-    Object.assign(c, { listed: true, price: 123 });
-    expect(estimateMarketValue(w, holder, c)).toEqual(exact(123 * c.sharesOutstanding));
+    expect(nameTarget(w, c)).toBeLessThan(fading);
   });
 
   it('follows the public stars, not the truth, within its band', () => {
     const { w, c } = setup(earning(1_000_000_00));
     const model = w.pack.params.model;
-    model.reputation = { perQualityStar: 0.6, perCeoStar: 0.5, band: [0.35, 3.5], crowding: 0 };
+    model.reputation = {
+      ...model.reputation, perQualityStar: 0.6, perCeoStar: 0.5, band: [0.35, 3.5],
+    };
     const middle = (what: 'quality' | 'ceo') => {
       const { low, high } = stars(w, WORLD, c, what);
       return (low + high) / 2;
     };
-    expect(reputationFactor(w, c)).toBeCloseTo(1 + 0.6 * (middle('quality') - 3) + 0.5 * (middle('ceo') - 3));
+    expect(nameTarget(w, c)).toBeCloseTo(1 + 0.6 * (middle('quality') - 3) + 0.5 * (middle('ceo') - 3));
     model.reputation.band = [1.01, 1.02];
     c.quality = 1;
-    expect(reputationFactor(w, c)).toBe(1.02);
+    expect(nameTarget(w, c)).toBe(1.02);
     c.quality = 0;
-    expect(reputationFactor(w, c)).toBe(1.01);
+    expect(nameTarget(w, c)).toBe(1.01);
   });
 
   it('is not the same for companies equally good', () => {
     const { w } = setup();
-    const factors = Array.from({ length: 50 }, () => reputationFactor(w, mkCompany(w, { quality: 0.6 })));
+    const factors = Array.from({ length: 50 }, () => nameTarget(w, mkCompany(w, { quality: 0.6 })));
     expect(new Set(factors).size).toBeGreaterThan(5);
+  });
+});
+
+describe('nameFactor', () => {
+  const months = (w: World, c: Company, n: number) => {
+    const path = [c.nameFactor];
+    for (let i = 0; i < n; i++) {
+      stepNameFactor(w, c);
+      path.push(c.nameFactor);
+    }
+    return path;
+  };
+  const largestStep = (path: number[]) =>
+    Math.max(...path.slice(1).map((x, i) => Math.abs(Math.log(x / path[i]!))));
+
+  it('goes from the lowest to neutral in two or three years with the numbers of the data pack', () => {
+    const { w, c } = setup({ stage: 'mature' });
+    c.nameFactor = w.pack.params.model.reputation.band[0];
+    const path = months(w, c, 60);
+    const arrival = path.findIndex((x) => x === 1);
+    expect(arrival).toBeGreaterThanOrEqual(24);
+    expect(arrival).toBeLessThanOrEqual(36);
+    expect(path.at(-1)).toBe(1);
+  });
+
+  it('moves by one step at most whatever happens to the company', () => {
+    const { monthlyStep } = mkWorld(1).pack.params.model.reputation;
+    const events: Record<string, (w: World, c: Company) => void> = {
+      'a new CEO': (w, c) => (c.ceoId = mkPerson(w, { skill: 0.98 }).id),
+      'a poor CEO': (w, c) => (c.ceoId = mkPerson(w, { skill: 0.02 }).id),
+      'another stage': (_, c) => (c.stage = 'mature'),
+      'a listing': (_, c) => Object.assign(c, { listed: true, price: 10 }),
+      'revenue of a company to be listed': (w, c) => {
+        for (const p of c.history) p.revenue = w.pack.params.ipoMinRevenueY;
+      },
+      'another product': (_, c) => (c.quality = 0.98),
+    };
+    for (const [name, happen] of Object.entries(events)) {
+      for (const nameFactor of [0.5, 3]) {
+        const { w, c } = setup({ quality: 0.02, nameFactor });
+        happen(w, c);
+        // Not on the day either: only the month moves it.
+        expect(c.nameFactor, name).toBe(nameFactor);
+        expect(largestStep(months(w, c, 200)), name).toBeLessThanOrEqual(monthlyStep + 1e-12);
+        expect(c.nameFactor, name).toBe(nameTarget(w, c));
+      }
+    }
+  });
+
+  it('draws nothing from the generator', () => {
+    const { w, c } = setup();
+    const rng = JSON.stringify(w.rng);
+    months(w, c, 5);
+    expect(JSON.stringify(w.rng)).toBe(rng);
   });
 });
 

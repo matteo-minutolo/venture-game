@@ -2,7 +2,6 @@
 import { companiesOf, holdersOf, transferShares } from './captable';
 import { isDecidingExit, openMotion, voidMotionsOf } from './governance';
 import { distributeExit } from './investors';
-import { reputationFactor } from './knowledge';
 import { balance, transfer } from './ledger';
 import { endCompany } from './lifecycle';
 import { addNews, concernsPlayer } from './news';
@@ -124,9 +123,7 @@ export function stepAcquisitionsMonth(w: World): void {
     if (isRaising(w, target.id) || isDecidingExit(w, target.id)) continue;
 
     const premium = minPremium + rand(w) * (maxPremium - minPremium);
-    const pricePerShare = Math.max(
-      1, Math.round(trueValuePerShare(w, target) * (1 + premium) * reputationFactor(w, target)),
-    );
+    const pricePerShare = Math.round(trueValuePerShare(w, target) * (1 + premium));
     const acquirers = eligibleAcquirers(w, buyers, target, pricePerShare);
     if (acquirers.length === 0) continue;
     const acquirerId = pickByCash(w, acquirers);

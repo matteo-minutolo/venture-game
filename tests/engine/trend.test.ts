@@ -92,7 +92,7 @@ describe('growthTrend', () => {
     expect(seen(4)).toEqual({ boom: 400 });
     expect(seen(0.5)).toEqual({ shrinking: 400 });
     expect(seen(1.5)).toMatchObject({ growing: expect.any(Number) });
-    expect(seen(1.5).growing).toBeGreaterThan(320);
+    expect(seen(1.5).growing).toBeGreaterThan(240);
     const flat = seen(1);
     expect(flat.flat).toBeGreaterThan(100);
     expect(flat.growing).toBeGreaterThan(60);
@@ -301,7 +301,7 @@ describe('a save from before the trend', () => {
     delete raw.pack.params.model.growthNews;
     const w = deserialize(JSON.stringify(raw));
     expect(w.version).toBe(SAVE_VERSION);
-    expect(w.pack.params.knowledge.trend).toEqual({ boom: 1, growing: 0.15, shrinking: -0.1, outsiderError: 0.35 });
+    expect(w.pack.params.knowledge.trend).toEqual({ boom: 1, growing: 0.15, shrinking: -0.1, outsiderError: 0.5 });
     expect(w.pack.params.model.growthNews).toEqual({ minRevenueY: 60_000_000, sizeSpread: 1.5 });
   });
 });

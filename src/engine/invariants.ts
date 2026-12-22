@@ -84,6 +84,7 @@ function checkCompany(w: World, c: Company, report: Report): void {
   const { revenueM, costsM, debt, price, sharesOutstanding, employees } = c;
   checkIntegers(report, what, { revenueM, costsM, debt, price, sharesOutstanding, employees });
   checkFinite(report, what, { quality: c.quality, marketShare: c.marketShare });
+  if (!(c.nameFactor > 0 && c.nameFactor < Infinity)) report(`${what}: its name counts ${c.nameFactor}`);
   for (const p of c.history) {
     // Added up first: this runs over every month of every company.
     if (Number.isSafeInteger(p.revenue + p.profit + p.cash + p.valuation)) continue;

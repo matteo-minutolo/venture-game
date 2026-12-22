@@ -8,7 +8,7 @@ import { companiesOf, transferShares } from './captable';
 import type { Start } from './datapack';
 import { isDecidingExit, refreshAttention } from './governance';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
-import { aiMarketValue, distributeExit, matchingInvestors } from './investors';
+import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
 import { seesFromWithin } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { tradeListed } from './listed';
@@ -260,7 +260,7 @@ function sellerAccepts(w: World, offer: BuyOffer): boolean {
   }
   const { min, max } = SELLER_PREMIUM;
   const premium = min + (max - min) * hash01(w.seed, sellerId, PREMIUM_SALT);
-  const estimated = aiMarketValue(w, sellerId, companyId) / company.sharesOutstanding;
+  const estimated = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;
   return pricePerShare >= estimated * (1 + premium);
 }
 
@@ -332,7 +332,7 @@ function sellListings(w: World, state: PlayerState): void {
     const buyer = viewersOf(w, company).find(({ holderId, ticketMax }) => {
       const alreadySpent = spent[`${holderId}:${companyId}`] ?? 0;
       if (amount > Math.min(balance(w, holderId), ticketMax - alreadySpent)) return false;
-      const estimated = aiMarketValue(w, holderId, companyId) / company.sharesOutstanding;
+      const estimated = aiEstimateValue(w, holderId, companyId) / company.sharesOutstanding;
       return listingBuyerDiscount * estimated >= pricePerShare;
     });
     if (buyer === undefined) continue;
@@ -374,7 +374,7 @@ export function stepPlayerDay(w: World): void {
 function believedNetWorth(w: World, player: Id): Cents {
   return companiesOf(w, player).reduce((sum, companyId) => {
     const c = companyOf(w, companyId);
-    const value = Math.round(aiMarketValue(w, player, companyId));
+    const value = Math.round(aiEstimateValue(w, player, companyId));
     return sum + mulDiv(value, c.shares[player]!, c.sharesOutstanding).quotient;
   }, balance(w, player) + playerEscrow(w));
 }

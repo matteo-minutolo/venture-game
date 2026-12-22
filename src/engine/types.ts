@@ -67,6 +67,11 @@ export interface Company {
   debt: Cents;
   /** 0..1, hidden. */
   quality: number;
+  /**
+   * What the market makes of the business for the name the company has, times what
+   * its accounts say: 1 is neutral. It moves slowly (see `stepNameFactor`).
+   */
+  nameFactor: number;
   marketShare: number;
   ceoId: Id;
   shares: Record<Id, number>;

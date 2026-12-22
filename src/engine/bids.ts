@@ -6,7 +6,7 @@
  */
 import { companiesOf } from './captable';
 import { isDecidingExit } from './governance';
-import { aiMarketValue, matchingInvestors } from './investors';
+import { aiEstimateValue, matchingInvestors } from './investors';
 import { AVERAGE_STARS, stars } from './knowledge';
 import { balance, newId } from './ledger';
 import { addNews } from './news';
@@ -51,7 +51,7 @@ function maybeBid(w: World, player: Id, state: PlayerState, c: Company): void {
   const { holderId: buyerId, ticketMin, ticketMax } = pick(w, bidders);
   const part = low + rand(w) * (high - low);
   const size = rand(w);
-  const going = aiMarketValue(w, buyerId, c.id) / c.sharesOutstanding;
+  const going = aiEstimateValue(w, buyerId, c.id) / c.sharesOutstanding;
   const pricePerShare = Math.floor(part * going);
   if (pricePerShare < 1) return;
   const most = Math.min(ticketMax, balance(w, buyerId));

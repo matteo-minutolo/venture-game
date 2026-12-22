@@ -66,12 +66,17 @@ function businessValue(w: World, c: Company): number {
   );
 }
 
-/** Equity value: business plus cash (today's, unless given) minus debt, never below 0. */
+/**
+ * What the whole company goes for: the business, dearer or cheaper by the name it
+ * has made for itself (`nameFactor`), plus cash (today's, unless given) minus debt,
+ * never below 0. Money in the company is worth what it is, whatever the name. This
+ * is the one figure behind every price: rounds, offers, private sales, listings.
+ */
 export function trueValuation(w: World, c: Company, cash: Cents = balance(w, c.id)): Cents {
-  return Math.max(0, Math.round(businessValue(w, c)) + cash - c.debt);
+  return Math.max(0, Math.round(businessValue(w, c) * c.nameFactor) + cash - c.debt);
 }
 
-/** What one share is really worth, rounded down, at least 1 cent. */
+/** What one share goes for, estimates aside, rounded down, at least 1 cent. */
 export function trueValuePerShare(w: World, c: Company): Cents {
   return Math.max(1, Math.floor(trueValuation(w, c) / c.sharesOutstanding));
 }

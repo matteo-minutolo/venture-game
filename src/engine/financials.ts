@@ -2,6 +2,7 @@
 import { monthsBetween } from './calendar';
 import { sectorById } from './datapack';
 import type { Sector } from './datapack';
+import { stepNameFactor } from './knowledge';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
 import { hash01, randNormal } from './rng';
@@ -130,6 +131,7 @@ export function stepCompanyMonth(w: World, c: Company): void {
   const { size } = w.markets[sector.id]!;
   c.marketShare = size > 0 ? Math.min(1, annualRevenue(c) / size) : 0;
   updateStage(w, c);
+  stepNameFactor(w, c);
   point.valuation = trueValuation(w, c);
   reportDoubling(w, c);
 }

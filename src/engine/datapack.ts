@@ -227,7 +227,7 @@ export interface ModelParams {
   roundPriceNoise: number;
   /** Swing of the negotiated valuation at full sentiment. */
   roundPriceSentiment: number;
-  /** What everybody sees of a company, and how the prices of private shares follow it. */
+  /** What everybody sees of a company, and how what its business goes for follows it. */
   reputation: {
     /** Relative change of the price per star of the company above the middle of the scale. */
     perQualityStar: number;
@@ -237,9 +237,11 @@ export interface ModelParams {
     band: [number, number];
     /**
      * Yearly revenue from which the accounts begin to count more than the name, which
-     * counts for nothing at `ipoMinRevenueY`. `REPUTATION_FADES_FROM` if missing.
+     * counts for nothing at `ipoMinRevenueY`.
      */
-    fadesFromRevenueY?: Cents | undefined;
+    fadesFromRevenueY: Cents;
+    /** Largest relative change in a month, as a logarithm, of what the market makes of a name. */
+    monthlyStep: number;
     /** How much of the target newcomers may ask for beyond the whole of it, per unit of factor above 1. */
     crowding: number;
   };
@@ -520,7 +522,7 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
   roundPriceSentiment: fraction,
   reputation: z.strictObject({
     perQualityStar: nonNegative, perCeoStar: nonNegative, band: ordered(z.number().positive()),
-    fadesFromRevenueY: positiveCount.optional(), crowding: nonNegative,
+    fadesFromRevenueY: positiveCount, monthlyStep: z.number().positive(), crowding: nonNegative,
   }),
   listingViewersPerWeek: count,
   listingBuyerDiscount: fraction,

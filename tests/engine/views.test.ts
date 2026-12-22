@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { dayFromIso, isoFromDay } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
-import { estimate, estimateMarketValue, reputationFactor, stars } from '../../src/engine/knowledge';
+import { estimate, stars } from '../../src/engine/knowledge';
 import { loadDataPack } from '../../src/engine/datapack';
 import { openMotion } from '../../src/engine/governance';
 import { balance, transfer } from '../../src/engine/ledger';
@@ -259,7 +259,7 @@ describe('views', () => {
     for (const { id, value } of rows) {
       const c = world.companies[id]!;
       if (c.listed) continue;
-      expect(value).toEqual(estimateMarketValue(world, WORLD, c));
+      expect(value).toEqual(estimate(world, WORLD, c, 'valuation'));
       expect(value.exact).toBe(false);
       const truth = trueValuation(world, c);
       if (truth === 0) continue;
@@ -289,7 +289,7 @@ describe('views', () => {
   it('ranks people on cash plus their stakes at public values', () => {
     const { w, holder, outsider, priv, listed } = setup();
     transfer(w, WORLD, outsider, 1_00, 'seed');
-    const seen = estimateMarketValue(w, WORLD, priv);
+    const seen = estimate(w, WORLD, priv, 'valuation');
     const cap = listed.price! * listed.sharesOutstanding;
     const [first, second] = rankingsView(w, WORLD, 'persons', 2).rows;
     expect(first).toMatchObject({ rank: 1, id: holder, isPlayer: false });
@@ -309,7 +309,7 @@ describe('views', () => {
     const page = companyView(w, outsider, priv.id);
     const listedRow = companiesView(w, outsider, { text: 'Alfa' }, BY_NAME, 0, 1).rows[0]!;
     const ranked = rankingsView(w, outsider, 'companies', 10).rows.find((r) => r.id === priv.id)!;
-    expect(page.row!.valuation).toEqual(estimateMarketValue(w, WORLD, priv));
+    expect(page.row!.valuation).toEqual(estimate(w, WORLD, priv, 'valuation'));
     expect(listedRow.valuation).toEqual(page.row!.valuation);
     expect(ranked.value).toEqual(page.row!.valuation);
     expect(page.row!.revenueY).toEqual(estimate(w, WORLD, priv, 'revenueY'));
@@ -494,7 +494,7 @@ describe('the views of the player', () => {
     const { w, player, priv, listed } = played();
     const [a, b] = portfolioView(w, player);
     expect(a).toMatchObject({ companyId: priv.id, name: 'Alfa', shares: 100_000, cost: 1_000_000_00 });
-    const truth = trueValuation(w, priv) * reputationFactor(w, priv) * a!.stake;
+    const truth = trueValuation(w, priv) * a!.stake;
     expect(a!.value.exact).toBe(false);
     expect(a!.value.low).toBeLessThanOrEqual(truth);
     expect(a!.value.high).toBeGreaterThanOrEqual(truth);

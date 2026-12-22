@@ -6,7 +6,6 @@ import { issueShares, stake, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { aiEstimateValue } from '../../src/engine/investors';
-import { reputationFactor } from '../../src/engine/knowledge';
 import { balance, transfer } from '../../src/engine/ledger';
 import { endCompany, payDividend } from '../../src/engine/lifecycle';
 import { executeIpo, resetDailyTrading, tradeListed } from '../../src/engine/listed';
@@ -82,11 +81,12 @@ const newsOf = (w: World, kind: string) => w.news.filter((n) => n.kind === kind)
 
 describe('a world without a player', () => {
   it.each([
-    [1, 400, '561bcbeb631f8100cef4599c6bd43765016af6da1f655a8fc2fc5c2207338725'],
-    [7, 1200, '2fa2fbb758741b20c1cb6a5a2fedf7dd4afc7e963ce60c948d5c83553d599c91'],
+    [1, 400, 'e5fda18be2ecec3f9686ce4b0be4d2689e2e73ee0e4bd93682aca9ec0032b4cc'],
+    [7, 1200, 'cf1258c731fed791929142b99c9b59d4ee031afe08ac6d6c026d2d0f226cba9e'],
   ])('lives the same life until its rules change on purpose (seed %i)', (seed, days, hash) => {
     // The hashes are taken again only when the rules or numbers of the world are meant to
-    // change, last when prices began to follow the stars. What the player adds is left out.
+    // change, last when the market began to change its mind about a name slowly. What the
+    // player adds is left out.
     // The news of who doubles its revenue came later, and takes nothing from the world: without it, all is as it was.
     const before = structuredClone(pack);
     before.params.model.growthNews.minRevenueY = Number.MAX_SAFE_INTEGER;
@@ -452,16 +452,18 @@ describe('an offer for a private stake', () => {
 
   it('has to be dearer for a company with a good name', () => {
     const { w, player, seller } = setup();
-    w.pack.params.model.reputation = { perQualityStar: 0.6, perCeoStar: 0.5, band: [0.35, 3.5], crowding: 0 };
-    const c = company(w, seller, { quality: 0.95 });
-    const factor = reputationFactor(w, c);
-    expect(factor).toBeGreaterThan(1.3);
-    bid(w, c, seller, 100, Math.ceil(reservation(w, seller, c) * 1.31));
+    // Without the cash that makes most of the value of the others.
+    const c = company(w, seller);
+    transfer(w, c.id, WORLD, balance(w, c.id) - 1, 'costs');
+    const neutral = reservation(w, seller, c);
+    c.nameFactor = 2;
+    expect(reservation(w, seller, c) / neutral).toBeCloseTo(2, 1);
+    bid(w, c, seller, 1_000, Math.ceil(neutral * 1.31));
     runDays(w, 10);
     expect(c.shares[player]).toBeUndefined();
-    bid(w, c, seller, 100, Math.ceil(reservation(w, seller, c) * 1.31 * factor));
+    bid(w, c, seller, 1_000, Math.ceil(neutral * 2 * 1.35));
     runDays(w, 10);
-    expect(c.shares[player]).toBe(100);
+    expect(c.shares[player]).toBe(1_000);
   });
 
   it('never gets a founder below 10% of the company', () => {

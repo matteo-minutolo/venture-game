@@ -23,13 +23,19 @@ export const migrations: Record<number, (raw: any) => any> = {
   1: (raw) => ({ ...raw, settings: { pauseThreshold: 0.01, ...raw.settings } }),
   /**
    * 3: prices follow the public stars; a game begun before keeps the numbers it began
-   * with. Stars no longer change every year in any game, so on loading they change once.
+   * with, where every name is neutral and stays so. Stars no longer change every year in
+   * any game, so on loading they change once.
    */
   2: (raw) => {
     const { params } = raw.pack;
-    const reputation = { perQualityStar: 0, perCeoStar: 0, band: [1, 1], crowding: 0 };
+    const reputation = {
+      perQualityStar: 0, perCeoStar: 0, band: [1, 1], fadesFromRevenueY: 100_000_000, monthlyStep: 0.025, crowding: 0,
+    };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
+    const named = Object.entries<any>(raw.companies).map(([id, c]) => [id, { nameFactor: 1, ...c }]);
     return {
       ...raw,
+      companies: Object.fromEntries(named),
       pack: {
         ...raw.pack,
         params: {
@@ -49,7 +55,7 @@ export const migrations: Record<number, (raw: any) => any> = {
   3: (raw) => {
     const { params } = raw.pack;
     const bids = { perYear: 0.6, perStar: 0.4, price: [0.8, 0.95], days: 14 };
-    const trend = { boom: 1, growing: 0.15, shrinking: -0.1, outsiderError: 0.35 };
+    const trend = { boom: 1, growing: 0.15, shrinking: -0.1, outsiderError: 0.5 };
     const least: number = params.knowledge.holderStarsMinStake;
     const insiderSince: Record<string, number> = {};
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above

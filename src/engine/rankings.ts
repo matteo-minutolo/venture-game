@@ -1,4 +1,8 @@
-/** Rankings of the living: the richest people and the most valuable companies. */
+/**
+ * Rankings of the living: the richest people and the most valuable companies. By
+ * their true figures: for measuring worlds and for tests, never for a view, which
+ * has league tables of its own built on what everybody can tell.
+ */
 import { netWorth } from './people';
 import type { Cents, Id, World } from './types';
 import { companiesById } from './util';

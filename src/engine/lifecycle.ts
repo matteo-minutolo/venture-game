@@ -2,6 +2,7 @@
 import { cancelAllShares, holdersOf, issueShares } from './captable';
 import { sectorById } from './datapack';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
+import { nameTarget } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
@@ -119,6 +120,7 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
     costsM: 0,
     debt: 0,
     quality: Math.min(QUALITY.max, Math.max(QUALITY.min, quality)),
+    nameFactor: 1,
     marketShare: 0,
     ceoId,
     shares: {},
@@ -148,6 +150,8 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
     const affordable = Math.max(0, Math.floor(balance(w, founder) / MAX_CASH_PART));
     transfer(w, founder, company.id, Math.min(due, affordable), 'investment');
   });
+
+  company.nameFactor = nameTarget(w, company);
 
   addNews(w, { kind: 'founded', companyId: company.id, personId: null, data: { name } });
   return company;

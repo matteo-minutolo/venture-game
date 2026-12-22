@@ -8,6 +8,7 @@ import { sectorById } from './datapack';
 import type { DataPack, WorldgenInvestors } from './datapack';
 import { monthlyCosts, wantedStaff } from './financials';
 import { byTaste } from './investors';
+import { nameTarget } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { foundCompany, MAX_FOUNDERS } from './lifecycle';
 import { initialMarkets } from './macro';
@@ -270,6 +271,10 @@ function addPast(w: World, c: Company): void {
     // Where the profits do not explain the cash, dividends or investors do.
     cash = Math.max(0, cash - point.profit);
   }
+  // The market has long made up its mind.
+  c.history = points;
+  c.nameFactor = nameTarget(w, c);
+  c.history = [];
   for (const point of points) {
     c.history.push(point);
     point.valuation = trueValuation(w, c, point.cash);

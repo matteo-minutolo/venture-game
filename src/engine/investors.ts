@@ -57,15 +57,16 @@ export function investorChoosiness(w: World): number {
 }
 
 /**
- * How much the investor commits to the round, or null for nothing. Shareholders
- * follow with their pro-rata whatever their profile says; where that is too
- * small a ticket, they decide like everyone else.
+ * How much the investor commits to the round, or null for nothing; `choosiness`
+ * is that of today (see `investorChoosiness`). Shareholders follow with their
+ * pro-rata whatever their profile says; where that is too small a ticket, they
+ * decide like everyone else.
  */
 export function chooseTicket(
   w: World,
   profile: InvestorProfile,
   round: Round,
-  choosiness = 1,
+  choosiness: number,
 ): Cents | null {
   const { holderId, stages, sectors } = profile;
   const company = companyOf(w, round.companyId);

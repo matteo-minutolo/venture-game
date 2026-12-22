@@ -564,7 +564,7 @@ describe('AI investors', () => {
   });
 
   /** How many of 200 investors would join the round, each asked for the first time. */
-  function keenOn({ w, r }: ReturnType<typeof bargain>, choosiness?: number): number {
+  function keenOn({ w, r }: ReturnType<typeof bargain>, choosiness = 1): number {
     const investors = Array.from({ length: 200 }, () => mkInvestor(w, person(w, 1_000_000_00)));
     return investors.filter((p) => chooseTicket(w, p, r, choosiness) !== null).length;
   }
@@ -647,7 +647,7 @@ describe('AI investors', () => {
     company.sharesOutstanding = 0;
     issueShares(w, co, holder, 999_801);
     issueShares(w, co, person(w, 0), 198);
-    expect(chooseTicket(w, profile, r)).toBe(9_998_020_099);
+    expect(chooseTicket(w, profile, r, 1)).toBe(9_998_020_099);
   });
 
   it('leaves no money or profile with the dead', () => {

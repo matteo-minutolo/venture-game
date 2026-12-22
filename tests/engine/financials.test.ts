@@ -156,6 +156,27 @@ describe('stepCompanyMonth', () => {
     expect(grown(0.05)).toBeLessThan(grown(0));
   });
 
+  it('loses the edge of being good, but not the burden of being bad, as it grows large', () => {
+    const lastingEffect = (quality: number, revenueM: Cents) => {
+      const revenueAfterAMonth = (q: number) => {
+        const w = mkWorld(4);
+        const { model } = w.pack.params;
+        model.shareDamping = 0;
+        model.edgeHalvedAtRevenueY = 12 * 1_000_000_00;
+        const c = mkCompany(w, { stage: 'growth', revenueM, quality: q });
+        c.history = flat(12, revenueM);
+        run(w, 1);
+        return c.revenueM;
+      };
+      return (revenueAfterAMonth(quality) - revenueAfterAMonth(0.5)) / revenueM;
+    };
+    const small = lastingEffect(0.9, 1_000_00);
+    expect(small).toBeGreaterThan(0);
+    expect(lastingEffect(0.9, 1_000_000_00) / small).toBeCloseTo(0.5, 2);
+    expect(lastingEffect(0.9, 9_000_000_00) / small).toBeCloseTo(0.1, 2);
+    expect(lastingEffect(0.1, 9_000_000_00)).toBeCloseTo(lastingEffect(0.1, 1_000_00), 4);
+  });
+
   it('moves cash by exactly revenue minus costs, through the ledger', () => {
     const w = mkWorld(5);
     cohort(w, () => ({ employees: 5 })).forEach((c, i) => {

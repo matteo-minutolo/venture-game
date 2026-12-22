@@ -110,6 +110,8 @@ export interface ModelParams {
   ceoGrowth: number;
   /** How much of the quality and CEO terms applies, by stage: large companies react less. */
   traitWeight: Record<Stage, number>;
+  /** Yearly revenue at which competition halves the growth gained from good quality and a good CEO. */
+  edgeHalvedAtRevenueY: Cents;
   /** Standard deviation of the random part of growth, by stage. */
   noiseSd: Record<Stage, number>;
   /** Expected growth is multiplied by (1 - marketShare) ^ shareDamping. */
@@ -384,6 +386,7 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
   qualityGrowth: nonNegative,
   ceoGrowth: nonNegative,
   traitWeight: byStage(nonNegative),
+  edgeHalvedAtRevenueY: positiveCount,
   noiseSd: byStage(nonNegative),
   shareDamping: nonNegative,
   monthlyGrowthBand: z

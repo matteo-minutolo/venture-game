@@ -24,7 +24,9 @@ const NEXT_STAGE = {
 function revenueGrowth(w: World, c: Company, sector: Sector): number {
   const p = w.pack.params.model;
   const skill = w.persons[c.ceoId]?.skill ?? AVERAGE;
-  const traits = p.qualityGrowth * (c.quality - AVERAGE) + p.ceoGrowth * (skill - AVERAGE);
+  let traits = p.qualityGrowth * (c.quality - AVERAGE) + p.ceoGrowth * (skill - AVERAGE);
+  // Success attracts competitors: the larger the company, the less being good is an edge.
+  if (traits > 0) traits /= 1 + annualRevenue(c) / p.edgeHalvedAtRevenueY;
   let expected =
     p.baseGrowth[c.stage] +
     w.markets[sector.id]!.growth / 12 +

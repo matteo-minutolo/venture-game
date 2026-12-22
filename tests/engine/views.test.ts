@@ -158,6 +158,18 @@ describe('views', () => {
     expect(decides('replaceCeo', 30, null, 'yes')).toBeNull();
   });
 
+  it('says the majority each proposal needs, the one its motion then has', () => {
+    const { w, holder, priv } = setup();
+    const { proposals } = companyView(w, holder, priv.id);
+    const needed = Object.entries(proposals).map(([kind, { threshold }]) => [kind, threshold]);
+    expect(needed).toEqual([
+      ['replaceCeo', 'simple'], ['dividend', 'simple'], ['seekSale', 'twoThirds'], ['liquidation', 'twoThirds'],
+    ]);
+    for (const [kind, threshold] of needed) {
+      expect(openMotion(w, priv.id, kind as 'seekSale', null, { total: 1 }).threshold).toBe(threshold);
+    }
+  });
+
   it('filters, sorts and pages companies', () => {
     const r = companiesView(world, WORLD, { stages: ['seed'], text: 'a' }, BY_NAME, 0, 50);
     expect(r.rows.length).toBeGreaterThan(0);

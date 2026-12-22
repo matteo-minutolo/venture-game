@@ -10,10 +10,8 @@ import { Panel } from './Panel';
 
 const t = it.decisions;
 
-/** In the order shown, with the majority each needs by the rules of the engine. */
-const KINDS: [ProposableKind, MotionView['threshold']][] = [
-  ['replaceCeo', 'simple'], ['dividend', 'simple'], ['seekSale', 'twoThirds'], ['liquidation', 'twoThirds'],
-];
+/** In the order shown. */
+const KINDS: ProposableKind[] = ['replaceCeo', 'dividend', 'seekSale', 'liquidation'];
 
 function proposalOf(row: CompanyRow, kind: ProposableKind, threshold: MotionView['threshold']): Proposal {
   const { what, listed } = t.proposal[kind];
@@ -62,8 +60,8 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
         </p>
       )}
       <ul className="proposals">
-        {KINDS.map(([kind, threshold]) => {
-          const { reason } = view.proposals[kind];
+        {KINDS.map((kind) => {
+          const { reason, threshold } = view.proposals[kind];
           const { name } = t.proposal[kind];
           // Said once for all of them, above.
           const isTooSmall = reason === 'belowThreshold';

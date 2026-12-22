@@ -51,7 +51,10 @@ function setup(playerShares: number, over: Partial<Company> = {}) {
   const propose = (kind: ProposableKind) =>
     applyCommand(w, { c: 'proposeMotion', companyId: c.id, kind });
   const latest = () => w.motions[w.motionIds.at(-1)!]!;
-  const option = (kind: ProposableKind) => companyView(w, player, c.id).proposals[kind];
+  const option = (kind: ProposableKind) => {
+    const { available, reason } = companyView(w, player, c.id).proposals[kind];
+    return { available, reason };
+  };
   return { w, player, boss, c, vote, propose, latest, option };
 }
 

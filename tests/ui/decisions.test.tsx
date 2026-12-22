@@ -105,6 +105,17 @@ describe('an open vote', () => {
     expect(card().textContent).toContain(warning);
   });
 
+  test.each([
+    ['passes', 'già deciso dagli altri soci: passerà. Puoi comunque votare'],
+    ['fails', 'già deciso dagli altri soci: non passerà. Puoi comunque votare'],
+  ] as const)('says when the others have already settled it: %s', async (decidedWithoutMe, words) => {
+    decisions({ open: [motion({ decidedWithoutMe, yesShare: 0.4, noShare: 0.4 })] });
+    await play('decisions');
+    expect(card().textContent).toContain(words);
+    expect(card().textContent).toContain('Puoi votare fino al 15 gen 2027, fra 14 giorni: la votazione ti aspetta.');
+    expect(card().textContent).not.toContain('Con il tuo voto');
+  });
+
   test('takes one click, shows the vote, and lets it be changed', async () => {
     decisions({ open: [motion()] });
     const worker = await play('decisions');
@@ -295,14 +306,16 @@ describe('when a decision stops time', () => {
   });
 });
 
-const can = { available: true, reason: null } as const;
-const cannot = (reason: ProposalBlock) => ({ available: false, reason }) as const;
+const can = { available: true, reason: null, threshold: 'simple' } as const;
+/** Its majority comes with it. */
+const canByTwoThirds = { ...can, threshold: 'twoThirds' } as const;
+const cannot = (reason: ProposalBlock) => ({ available: false, reason, threshold: 'simple' }) as const;
 
 function holderPage(change: Partial<CompanyView>): CompanyView {
   const base = companyView();
   return {
     ...base, row: { ...base.row!, myStake: 0.2 }, position: position({ shares: 20_000 }), canPropose: true,
-    proposals: { replaceCeo: can, dividend: can, seekSale: can, liquidation: can }, ...change,
+    proposals: { replaceCeo: can, dividend: can, seekSale: canByTwoThirds, liquidation: canByTwoThirds }, ...change,
   };
 }
 

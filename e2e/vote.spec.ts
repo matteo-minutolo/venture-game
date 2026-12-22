@@ -30,17 +30,32 @@ test('vote on a decision, then put another one on the agenda', async ({ page }) 
   const agenda = page.getByTestId('propose-vote');
   await expect(agenda.getByRole('listitem')).toHaveCount(4);
   await expect(agenda.getByRole('button', { name: 'Proponi: Cambio' })).toBeDisabled();
+
+  // Proposed while time runs: it stops, for the player has still to vote.
+  await page.keyboard.press('1');
+  await expect(page.getByRole('button', { name: '1 giorno/s' })).toHaveAttribute('aria-pressed', 'true');
   await agenda.getByRole('button', { name: 'Proponi: Ricerca di un compratore' }).click();
   await expect(page.getByRole('dialog')).toContainText('due terzi dei voti espressi');
   await page.getByRole('button', { name: 'Conferma' }).click();
-  await expect(cards(page)).toHaveCount(2);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Pausa' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('decision-notice')).toBeVisible();
   await expect(agenda.getByRole('status')).toContainText('la votazione è aperta');
   await expect(link(page, '1 decisione in attesa')).toBeVisible();
+  const date = (await page.getByTestId('date').textContent())!;
+  await page.waitForTimeout(1500);
+  await expect(page.getByTestId('date')).toHaveText(date);
 
-  // The other shareholders vote the day after, and settle both.
+  // The others settle it the day after, but it waits for the player.
+  const sale = page.locator('[data-kind="seekSale"]');
   await page.keyboard.press('1');
-  await expect(cards(page)).toHaveCount(0, { timeout: 10_000 });
+  await expect(sale).toContainText('L’esito è già deciso dagli altri soci', { timeout: 10_000 });
   await page.keyboard.press('Space');
+  await expect(link(page, '1 decisione in attesa')).toBeVisible();
+  await sale.getByRole('button', { name: 'Contrario' }).click();
+  await expect(sale).toHaveCount(0);
+  await expect(page.getByTestId('open-motions')).toContainText('la votazione si è chiusa');
+  await expect(agenda.getByRole('status')).toHaveCount(0);
   await link(page, 'Decisioni').click();
   await expect(page.getByTestId('recent-motion')).toHaveCount(2);
   await expect(page.getByTestId('recent-motion').filter({ hasText: 'Hai votato a favore' })).toHaveCount(1);

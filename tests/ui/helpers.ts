@@ -43,7 +43,7 @@ export function motion(change: Partial<MotionView> = {}): MotionView {
   };
 }
 
-const cannot = { available: false, reason: 'belowThreshold' } as const;
+const cannot = { available: false, reason: 'belowThreshold', threshold: 'simple' } as const;
 
 /** Alfa, a private company of 100,000 shares. */
 export function companyView(change: Partial<CompanyView> = {}): CompanyView {

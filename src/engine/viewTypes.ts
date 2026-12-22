@@ -83,9 +83,11 @@ export interface CompanyView {
   position: PositionView | null;
 }
 
-export type ProposalOption =
+/** `threshold` is the majority a motion of that kind needs. */
+export type ProposalOption = { threshold: Motion['threshold'] } & (
   | { available: true; reason: null }
-  | { available: false; reason: ProposalBlock };
+  | { available: false; reason: ProposalBlock }
+);
 
 /** What the player has in a company, and how far they can go in trading its shares now. */
 export interface PositionView {

@@ -634,11 +634,12 @@ export const it = {
     simple: 'Serve la maggioranza semplice: più voti a favore che contro.',
     twoThirds: 'Servono i due terzi dei voti espressi.',
     deadline: 'Si chiude il {date}, {left}, o prima se i voti bastano già a decidere.',
+    waits: 'Puoi votare fino al {date}, {left}: la votazione ti aspetta.',
     weight: 'Il tuo voto pesa {stake} delle azioni.',
     votes: 'Voti finora',
     yes: 'A favore {share}',
     no: 'Contro {share}',
-    noVotes: 'Nessuno ha ancora votato. Gli altri soci votano il giorno dopo l’apertura e possono decidere già allora: non aspettare.',
+    noVotes: 'Nessuno ha ancora votato. Gli altri soci votano il giorno dopo l’apertura.',
     abstentions: 'Chi non vota non viene contato.',
     vote: 'Il tuo voto',
     inFavour: 'Favorevole',
@@ -649,6 +650,10 @@ export const it = {
       yes: 'Con il tuo voto la proposta passa subito: se scegli «Favorevole» non puoi più cambiare.',
       no: 'Con il tuo voto la proposta è respinta subito: se scegli «Contrario» non puoi più cambiare.',
       both: 'Con il tuo voto la proposta passa subito, o è respinta subito: la tua scelta è definitiva.',
+    },
+    decidedWithoutMe: {
+      passes: 'L’esito è già deciso dagli altri soci: passerà. Puoi comunque votare: la votazione si chiude appena voti, o alla scadenza.',
+      fails: 'L’esito è già deciso dagli altri soci: non passerà. Puoi comunque votare: la votazione si chiude appena voti, o alla scadenza.',
     },
     voteClosed: 'Questa votazione si è già chiusa.',
     settled: {
@@ -676,7 +681,7 @@ export const it = {
       twoThirds: 'Passa con i due terzi dei voti espressi.',
     },
     confirmNote:
-      'Proporre non è votare: dopo dovrai votare anche tu. Gli altri soci votano entro 14 giorni, spesso già domani, e i loro voti possono bastare a chiudere.',
+      'Proporre non è votare: dopo dovrai votare anche tu. Gli altri soci votano entro 14 giorni, spesso già domani. La votazione aspetta il tuo voto fino alla scadenza.',
     proposed: 'Fatto: la votazione è aperta. Ora manca il tuo voto.',
     alreadyOpen: 'Una votazione di questo tipo è già in corso.',
   },

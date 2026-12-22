@@ -8,7 +8,9 @@ import { isoFromDay, quarterStart } from './calendar';
 import { companiesOf, holdersOf, stake } from './captable';
 import { accessOf, estimate, stars } from './knowledge';
 import { balance } from './ledger';
-import { awaitsPlayer, canPropose, countVotes, decisiveVote, isDecidingExit, outcomeWithout, pendingMotions } from './governance';
+import {
+  awaitsPlayer, canPropose, countVotes, decisiveVote, isDecidingExit, outcomeWithout, pendingMotions, THRESHOLDS,
+} from './governance';
 import { FORCED_SALE_MONTHS, LAST_MONTH } from './insolvency';
 import { dividendDue, dividendPerShare } from './lifecycle';
 import { tradableToday } from './listed';
@@ -415,7 +417,8 @@ function motionView(w: World, obs: Id, m: Motion): MotionView {
 function proposalsView(w: World, obs: Id, companyId: Id): CompanyView['proposals'] {
   const optionFor = (kind: ProposableKind): ProposalOption => {
     const reason = proposalBlock(w, companyId, obs, kind);
-    return reason === null ? { available: true, reason } : { available: false, reason };
+    const threshold = THRESHOLDS[kind];
+    return reason === null ? { available: true, reason, threshold } : { available: false, reason, threshold };
   };
   return Object.fromEntries(
     PROPOSABLE_KINDS.map((kind) => [kind, optionFor(kind)]),

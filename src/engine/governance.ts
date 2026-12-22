@@ -23,7 +23,8 @@ const POOR_CEO_STARS = 2.5;
 /** After this many years a fund wants its money back. */
 const FUND_EXIT_YEARS = 6;
 
-const THRESHOLDS: Record<MotionKind, Motion['threshold']> = {
+/** The majority each kind of motion needs. */
+export const THRESHOLDS: Record<MotionKind, Motion['threshold']> = {
   acquisition: 'twoThirds',
   capitalIncrease: 'twoThirds',
   ipo: 'twoThirds',

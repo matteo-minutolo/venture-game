@@ -482,7 +482,7 @@ export const it = {
     reputation:
       'Nel prezzo contano le stelle che vedono tutti: una giovane azienda ben vista costa di più, una malvista di meno. Il mercato cambia idea piano, e più l’azienda cresce meno la fama conta.',
     /** `{stake}` is the least that counts, with its article. */
-    sharper: 'Con almeno {stake} dell’azienda vedi le stelle un po’ meglio, e molto meglio dopo tre anni. Se scendi sotto, si ricomincia.',
+    sharper: 'Con almeno {stake} dell’azienda vedi le stelle un po’ meglio, e molto meglio dopo tre anni. Se scendi sotto, si ricomincia. Quel primo sguardo costa un sovrapprezzo: i soci di solito vendono solo sopra la stima.',
     quality: 'Qualità',
     ceo: 'Amministratore',
     ceoSkill: 'Sue capacità',
@@ -609,7 +609,7 @@ export const it = {
     otherMany: '+{n} altre',
     sellerHas: '{name} possiede soltanto {shares}.',
     offerNote:
-      'I soldi restano da parte finché il socio risponde, dopo qualche giorno. Può rifiutare. Di solito vende solo sopra la stima: anche una piccola quota, presa per vedere meglio l’azienda, costa quindi un sovrapprezzo.',
+      'I soldi restano da parte finché il socio risponde, dopo qualche giorno. Può rifiutare.',
     offerHint: 'Di solito un socio vende solo a un prezzo più alto di quanto pensa che valgano le sue azioni.',
     offer: 'Fai l’offerta',
     confirmOffer: 'Confermi l’offerta?',

@@ -113,7 +113,7 @@ test('a company that doubles its revenue is news, with a group of its own and no
 
 test('under the stars it says that a good name is paid for, while it is, and how to see them better', async () => {
   const paid = /Nel prezzo contano le stelle che vedono tutti.*Il mercato cambia idea piano/;
-  const better = /Con almeno l’1% dell’azienda vedi le stelle un po’ meglio.*Se scendi sotto, si ricomincia/;
+  const better = /Con almeno l’1% dell’azienda vedi le stelle un po’ meglio.*Se scendi sotto, si ricomincia.*costa un sovrapprezzo/;
   const row = companyView().row!;
   await page({ row });
   expect(screen.getByText(paid).closest('section')!.textContent).toContain('Giudizio');

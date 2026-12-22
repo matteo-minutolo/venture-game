@@ -256,4 +256,6 @@ export interface DecisionsView {
   open: MotionView[];
   /** Closed in the last 90 days, newest first. */
   recent: MotionView[];
+  /** Whether time stops when a decision reaches the player. */
+  autoPauseOnDecision: boolean;
 }

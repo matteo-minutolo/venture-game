@@ -416,7 +416,8 @@ function proposalsView(w: World, obs: Id, companyId: Id): CompanyView['proposals
 
 /** The votes in the player's companies: those open now, and those that closed lately. */
 export function decisionsView(w: World, obs: Id): DecisionsView {
-  if (stateOf(w, obs) === null) return { open: [], recent: [] };
+  const { autoPauseOnDecision } = w.settings;
+  if (stateOf(w, obs) === null) return { open: [], recent: [], autoPauseOnDecision };
   const open = openMotionsOf(w, obs)
     .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id);
   const recent = w.motionIds
@@ -426,7 +427,7 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
       && (result.playerShares > 0 || votes[obs] !== undefined))
     .sort((a, b) => b.result!.day - a.result!.day || b.id - a.id);
   const view = (m: Motion) => motionView(w, obs, m);
-  return { open: open.map(view), recent: recent.map(view) };
+  return { open: open.map(view), recent: recent.map(view), autoPauseOnDecision };
 }
 
 /**

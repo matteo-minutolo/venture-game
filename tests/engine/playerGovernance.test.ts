@@ -442,8 +442,11 @@ describe('decisionsView', () => {
     expect(view.open).toEqual([]);
     expect(ids(view.recent)).toEqual([second.id]);
     expect(view.recent[0]).toMatchObject({ myStake: 0.6, yesShare: 0.6 });
-    expect(decisionsView(w, WORLD)).toEqual({ open: [], recent: [] });
-    expect(decisionsView(mkWorld(1), WORLD)).toEqual({ open: [], recent: [] });
+    const nothing = { open: [], recent: [], autoPauseOnDecision: true };
+    expect(decisionsView(w, WORLD)).toEqual(nothing);
+    expect(decisionsView(mkWorld(1), WORLD)).toEqual(nothing);
+    applyCommand(w, { c: 'setAutoPause', on: false });
+    expect(decisionsView(w, player).autoPauseOnDecision).toBe(false);
   });
 
   it('puts the soonest deadline first', () => {

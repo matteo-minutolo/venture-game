@@ -11,6 +11,8 @@ interface Unit {
 }
 
 const EURO = 100;
+/** Not written. */
+const ONE: Unit = { size: EURO, name: '' };
 const THOUSAND: Unit = { size: 1e3 * EURO, name: units.thousand };
 const MILLION: Unit = { size: 1e6 * EURO, name: units.million };
 const BILLION: Unit = { size: 1e9 * EURO, name: units.billion };
@@ -61,27 +63,64 @@ export function fmtAxisMoney(c: Cents): string {
   return `${sign(c)}${digits(value, decimals)}${unit === null ? '' : ` ${unit.name}`}`;
 }
 
-/** Two amounts of the same sign, in the unit of the larger. */
-function moneyRange(small: Cents, large: Cents): string {
-  const apart = `${fmtMoney(small)} – ${fmtMoney(large)}`;
-  const unit = unitOf(large);
-  if (unit === null) return apart;
-  const decimals = Math.abs(large) < 100 * unit.size && unit !== THOUSAND ? 1 : 0;
-  const [from, to] = [digits(small / unit.size, decimals), digits(large / unit.size, decimals)];
-  if (small !== 0 && Number(from.replace(',', '.')) === 0) return apart;
-  const value = from === to ? to : `${from}–${to}`;
-  return `${sign(large)}${currency} ${value} ${unit.name}`;
+const MAX_DECIMALS = 2;
+/** Rounding may move the end of a range by this much of itself; more would mislead. */
+const MAX_SHIFT = 0.1;
+
+/** The amount in the unit with as few decimals as say it faithfully. */
+function faithful(size: Cents, unit: Unit, from: number): { decimals: number; ok: boolean } {
+  const value = size / unit.size;
+  for (let decimals = from; decimals <= MAX_DECIMALS; decimals++) {
+    if (Math.abs(Number(value.toFixed(decimals)) - value) <= MAX_SHIFT * value) {
+      return { decimals, ok: true };
+    }
+  }
+  return { decimals: MAX_DECIMALS, ok: false };
 }
 
-/** An exact figure as a value, any other as a range. */
+/** Sizes of 100 units and more, and all thousands, need no decimals. */
+const fewestDecimals = (size: Cents, unit: Unit) =>
+  size >= 100 * unit.size || unit === THOUSAND || unit === ONE ? 0 : 1;
+
+/** Two sizes, the first no larger, in the unit of the second unless that would mislead. */
+function sizeRange(small: Cents, large: Cents): string {
+  const unit = unitOf(large) ?? ONE;
+  const smallUnit = unitOf(small) ?? ONE;
+  const write = (size: Cents, u: Unit, decimals: number) =>
+    size === 0 ? '0' : digits(size / u.size, decimals);
+  const named = (text: string, u: Unit) => (u === ONE ? text : `${text} ${u.name}`);
+
+  const fewest = fewestDecimals(large, unit);
+  if (smallUnit !== unit && faithful(small, unit, fewest).decimals > fewest) {
+    const own = (size: Cents, u: Unit) =>
+      named(write(size, u, faithful(size, u, fewestDecimals(size, u)).decimals), u);
+    return `${currency} ${own(small, smallUnit)} – ${own(large, unit)}`;
+  }
+  const start = Math.max(
+    faithful(small, unit, fewest).decimals,
+    faithful(large, unit, fewest).decimals,
+  );
+  for (let decimals = start; decimals <= MAX_DECIMALS; decimals++) {
+    const [from, to] = [write(small, unit, decimals), write(large, unit, decimals)];
+    if (from !== to) return `${currency} ${named(`${from}–${to}`, unit)}`;
+  }
+  return `${it.format.about}${fmtMoney(large)}`;
+}
+
+/** An exact figure as a value, any other as a range, or as "about" where its ends look the same. */
 export function fmtEstimate(e: Estimate, kind: 'money' | 'number'): string {
   const one = kind === 'money' ? fmtMoney : fmtNumber;
-  if (e.exact || e.low === e.high) return one(e.low);
-  if (kind === 'number') return `${fmtNumber(e.low)}–${fmtNumber(e.high)}`;
-  if (e.low < 0 && e.high > 0) return `${fmtMoney(e.low)} – ${fmtMoney(e.high)}`;
+  if (e.exact) return one(e.low);
+  const [low, high] = [one(e.low), one(e.high)];
+  if (e.low === e.high || (kind === 'number' && low === high)) return `${it.format.about}${low}`;
+  if (kind === 'number') return `${low}–${high}`;
+  if (e.low < 0 && e.high > 0) return `${low} – ${high}`;
   // A loss is written by its size: from the smallest to the largest.
-  return e.low < 0 ? moneyRange(e.high, e.low) : moneyRange(e.low, e.high);
+  return e.low < 0 ? withMinus(sizeRange(-e.high, -e.low)) : sizeRange(e.low, e.high);
 }
+
+/** The sign goes before the currency, and after "about". */
+const withMinus = (range: string) => range.replace(currency, `−${currency}`);
 
 /** `x` is a fraction: 0.042 is 4,2%. */
 export function fmtPct(x: number): string {

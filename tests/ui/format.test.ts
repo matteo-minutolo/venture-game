@@ -44,8 +44,40 @@ describe('fmtEstimate', () => {
     expect(fmtEstimate(range(10, 20), 'number')).toBe('10–20');
   });
 
-  test('does not write the low end as zero when it is not', () => {
-    expect(fmtEstimate(range(20_000_00, 1_600_000_00), 'money')).toBe('€ 20.000 – € 1.600.000');
+  test('gives each end its own unit when a shared one would mislead', () => {
+    expect(fmtEstimate(range(60_000_00, 1_600_000_00), 'money')).toBe('€ 60 mila – 1,6 mln');
+  });
+
+  test('keeps the unit of each end across every size', () => {
+    expect(fmtEstimate(range(120_000_00, 1_600_000_00), 'money')).toBe('€ 120 mila – 1,6 mln');
+    expect(fmtEstimate(range(900_00, 1_600_00), 'money')).toBe('€ 900 – 1,6 mila');
+    expect(fmtEstimate(range(40_000_000_00, 1_200_000_000_00), 'money')).toBe('€ 40,0 mln – 1,2 mld');
+    expect(fmtEstimate(range(-1_600_000_00, -60_000_00), 'money')).toBe('−€ 60 mila – 1,6 mln');
+    expect(fmtEstimate(range(0, 1_600_000_00), 'money')).toBe('€ 0–1,6 mln');
+  });
+
+  test('never moves an end by more than a tenth, nor drops one', () => {
+    const units: Record<string, number> = { mila: 1e5, mln: 1e8, mld: 1e11 };
+    for (let low = 1_00; low < 1e13; low *= 1.37) {
+      for (const ratio of [1.001, 1.02, 1.3, 1.7, 5, 40]) {
+        const text = fmtEstimate(range(Math.round(low), Math.round(low * ratio)), 'money');
+        if (text.startsWith('~')) {
+          expect(ratio, text).toBeLessThan(1.05);
+          continue;
+        }
+        const [from, to] = text.replace('€ ', '').split(/ ?– ?/) as [string, string];
+        const read = (s: string, fallback = '') => {
+          const [n, unit = fallback] = s.split(' ') as [string, string?];
+          return Number(n.replaceAll('.', '').replace(',', '.')) * (units[unit] ?? 100);
+        };
+        const unit = to.split(' ')[1];
+        // Below one thousand no unit is written on the low end of a mixed range either.
+        const lowUnit = text.includes(' – ') ? '' : unit;
+        expect(Math.abs(read(from, lowUnit) / Math.round(low) - 1), text).toBeLessThanOrEqual(0.1001);
+        expect(Math.abs(read(to) / Math.round(low * ratio) - 1), text).toBeLessThanOrEqual(0.1001);
+        expect(from, text).not.toBe(to);
+      }
+    }
   });
 
   test('writes a loss with one sign, smallest first', () => {
@@ -53,9 +85,13 @@ describe('fmtEstimate', () => {
     expect(fmtEstimate(range(-1_600_000_00, 900_000_00), 'money')).toBe('−€ 1.600.000 – € 900.000');
   });
 
-  test('writes one value when the two ends look the same', () => {
-    expect(fmtEstimate(range(0, 0), 'money')).toBe('€ 0');
-    expect(fmtEstimate(range(5_210_000_000_00, 5_230_000_000_00), 'money')).toBe('€ 5,2 mld');
+  test('adds decimals until the two ends differ, and else says about', () => {
+    expect(fmtEstimate(range(5_210_000_000_00, 5_230_000_000_00), 'money')).toBe('€ 5,21–5,23 mld');
+    expect(fmtEstimate(range(150_100_000_00, 150_400_000_00), 'money')).toBe('€ 150,1–150,4 mln');
+    expect(fmtEstimate(range(5_211_000_000_00, 5_212_000_000_00), 'money')).toBe('~€ 5,2 mld');
+    expect(fmtEstimate(range(5_200_000_000_00, 5_200_000_000_00), 'money')).toBe('~€ 5,2 mld');
+    expect(fmtEstimate(range(0, 0), 'money')).toBe('~€ 0');
+    expect(fmtEstimate(range(7, 7), 'number')).toBe('~7');
   });
 });
 

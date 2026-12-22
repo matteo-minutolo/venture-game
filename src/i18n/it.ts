@@ -132,10 +132,13 @@ const fateText: Record<Tombstone['fate'], string> = {
 export const it = {
   app: {
     title: 'Venture',
-    crashed: 'Il gioco si è fermato per un errore interno. Ricarica la pagina per ricominciare.',
+    crashed:
+      'Il gioco si è fermato per un errore interno e questa partita non può andare avanti. Puoi ancora guardarti intorno.',
+    crashDetail: 'Errore: {error}',
   },
   format: {
     currency: '€',
+    about: '~',
     units: { thousand: 'mila', million: 'mln', billion: 'mld' },
     months: ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'],
   },

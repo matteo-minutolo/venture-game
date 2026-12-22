@@ -108,7 +108,7 @@ describe('when a company of the player opens a round', () => {
     await tick(worker, false, [closing(ALFA)]);
     expect(notice()!.textContent).toContain('L’aumento di capitale di Alfa si chiude il 16 feb 2027');
     expect(useStore.getState().speed).toBe(30);
-    // It stays while days pass, and even if the speed changes, until the round is no longer there to subscribe to.
+    // It stays while days pass, and even if the speed changes, but not past the end of the round.
     await tick(worker, false);
     await act(async () => useStore.getState().setSpeed(7));
     expect(notice()).toBeTruthy();
@@ -129,6 +129,41 @@ describe('when a company of the player opens a round', () => {
     // It goes even if no more days pass.
     await act(async () => vi.advanceTimersByTime(2_000));
     expect(notice()).toBeNull();
+  });
+
+  test.each([['opened', opened], ['closing', closing]] as const)(
+    'a notice (%s) that did not stop time goes by itself after a while', async (_, kind) => {
+      const worker = await play('market');
+      vi.useFakeTimers();
+      await act(async () => useStore.getState().setSpeed(7));
+      await tick(worker, false, [kind(ALFA)]);
+      await act(async () => vi.advanceTimersByTime(11_000));
+      await tick(worker, false);
+      expect(notice()).toBeTruthy();
+      // It goes even if no more days pass.
+      await act(async () => vi.advanceTimersByTime(1_100));
+      expect(notice()).toBeNull();
+    });
+
+  test('a notice that stopped time waits for the player', async () => {
+    const worker = await play('market');
+    vi.useFakeTimers();
+    await act(async () => useStore.getState().setSpeed(7));
+    await tick(worker, true, [opened(ALFA)]);
+    await act(async () => vi.advanceTimersByTime(60_000));
+    await tick(worker, false);
+    expect(notice()).toBeTruthy();
+  });
+
+  test('going on leaves the reminder of another round, which is not said again', async () => {
+    const worker = await play('market');
+    await act(async () => useStore.getState().setSpeed(30));
+    const both = { ...PENDING, pendingRoundIds: [5, 6], pendingDecisions: 2 };
+    await tick(worker, true, [opened(ALFA), closing(BETA)], both);
+    await act(async () => useStore.getState().togglePause());
+    expect(screen.getAllByTestId('round-notice').map((n) => n.textContent)).toEqual([
+      expect.stringContaining('L’aumento di capitale di Beta si chiude il 10 feb 2027'),
+    ]);
   });
 
   test('it can be closed, and does not stop time if the game does not', async () => {

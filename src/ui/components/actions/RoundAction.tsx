@@ -61,8 +61,19 @@ function subscription(round: RoundView, cash: number, amount: number): Proposal 
   };
 }
 
+/** A fraction of the target in a sentence: metà, il 70%, l’80%. */
+function partText(part: number): string {
+  if (part === 0.5) return t.half;
+  // To the thousandth of a point, not to show the noise of the product.
+  const percent = Math.round(part * 100_000) / 1000;
+  const whole = Math.floor(percent);
+  // The article goes by how the number is said: uno, otto, undici and ottanta start with a vowel.
+  const article = whole === 1 || whole === 8 || whole === 11 || (whole >= 80 && whole < 90) ? 'l’' : whole === 0 ? 'lo ' : 'il ';
+  return `${article}${String(percent).replace('.', ',')}%`;
+}
+
 /** Puts money in the open round of a company. */
-export function RoundAction({ round, position, fresh, onDone }: ActionProps & { round: RoundView }) {
+export function RoundAction({ round, position, rules, fresh, onDone }: ActionProps & { round: RoundView }) {
   const [amount, setAmount] = useState<number | null>(null);
   // An earlier subscription comes back when a new one takes its place.
   const available = position.cash + round.myCommitment;
@@ -105,7 +116,7 @@ export function RoundAction({ round, position, fresh, onDone }: ActionProps & { 
           echo={echo}
           onValid={setAmount}
         />
-        {round.myCommitment === 0 && <p className="action-note">{t.roundShortNote}</p>}
+        {round.myCommitment === 0 && <p className="action-note">{fill(t.roundShortNote, { part: partText(rules.roundMinFill) })}</p>}
       </ActionForm>
     </>
   );

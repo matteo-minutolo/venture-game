@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Stage } from '../../engine/types';
 import type { CompanyFilter, CompanyRow, CompanySort } from '../../engine/viewTypes';
-import { fmtDate, fmtEstimate, fmtNumber } from '../../i18n/format';
+import { fmtDate, fmtEstimate, fmtEstimateOfOffer, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
@@ -108,7 +108,11 @@ const ROUND_COLUMNS: MarketColumn[] = [
     width: 'minmax(120px, 0.9fr)',
     sortBy: 'valuation',
     numeric: true,
-    cell: (c) => <span className="num" title={it.common.estimateHelp}>{fmtEstimate(c.valuation, 'money')}</span>,
+    cell: (c) => (
+      <span className="num" title={it.common.estimateHelp}>
+        {c.offer === null ? fmtEstimate(c.valuation, 'money') : fmtEstimateOfOffer(c.valuation, c.offer)}
+      </span>
+    ),
   },
   {
     id: 'offer',

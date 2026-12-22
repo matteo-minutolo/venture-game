@@ -63,10 +63,14 @@ export interface RoundNews extends RoundAlert {
   stage: 'opened' | 'closing';
   /** When it was told, on the player's own clock. */
   at: number;
+  /** True if time stopped to say it: it then waits for the player. */
+  stopped: boolean;
 }
 
 /** For how long what is told of a round can be read at least, however fast it closes. */
 const READING_MS = 6000;
+/** After this, what did not stop time goes by itself: the lists still tell of it. */
+const LASTING_MS = 12_000;
 
 /** A save that could not be opened. */
 export interface LoadProblem {
@@ -246,7 +250,10 @@ export const useStore = create<State>()((set, get) => ({
     }
     set({ speed, lastSpeed: speed, hasRun: true, stoppedToDecide: false });
     // Going on is an answer to what stopped time, not to what was said while it ran.
-    if (get().stoppedForRound) set({ stoppedForRound: false, roundNews: [] });
+    // A reminder is not said again, so it stays.
+    if (get().stoppedForRound) {
+      set({ stoppedForRound: false, roundNews: get().roundNews.filter((r) => r.stage !== 'opened') });
+    }
   },
 
   togglePause() {
@@ -551,16 +558,18 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
     const hasVotes = h.pendingDecisions > h.pendingRoundIds.length;
     set({
       header: h,
-      roundNews: roundNewsOf(get().roundNews, notices, h),
+      roundNews: roundNewsOf(get().roundNews, notices, h, autoPaused),
       ...(!hasVotes && { stoppedToDecide: false }),
     });
     if (autoPaused) stop(client, notices);
     if (notices.some((n) => n.kind === 'round')) {
       // With time stopped there may be no other day to take it away.
-      setTimeout(() => {
+      const prune = () => {
         const { roundNews, header } = get();
         if (isCurrent() && header !== null) set({ roundNews: roundNewsOf(roundNews, [], header) });
-      }, READING_MS);
+      };
+      setTimeout(prune, READING_MS);
+      setTimeout(prune, LASTING_MS);
     }
     if (hasPlayer) crisis.tick(h);
   });
@@ -649,15 +658,20 @@ function stopToDecide(client: SimClient): void {
 
 /**
  * What is still to be said of the rounds, with the news of the day: of those that wait for
- * the player, and for a while of those that have closed without them.
+ * the player, and for a while of those that have closed without them. `autoPaused` is of
+ * the day of the notices: only an opening stops time.
  */
-function roundNewsOf(before: readonly RoundNews[], notices: TickNotice[], today: Header): RoundNews[] {
+function roundNewsOf(
+  before: readonly RoundNews[], notices: TickNotice[], today: Header, autoPaused = false,
+): RoundNews[] {
   const now = Date.now();
   const fresh = notices.flatMap((n) =>
-    n.kind === 'round' ? n.rounds.map((r) => ({ ...r, stage: n.stage, at: now })) : []);
+    n.kind === 'round'
+      ? n.rounds.map((r) => ({ ...r, stage: n.stage, at: now, stopped: autoPaused && n.stage === 'opened' }))
+      : []);
   const isOld = (r: RoundNews) => fresh.some((f) => f.roundId === r.roundId);
   return [...before.filter((r) => !isOld(r)), ...fresh].filter((r) =>
-    today.pendingRoundIds.includes(r.roundId)
+    (today.pendingRoundIds.includes(r.roundId) && (r.stopped || now - r.at < LASTING_MS))
     || (today.dateIso >= r.closesIso && now - r.at < READING_MS));
 }
 

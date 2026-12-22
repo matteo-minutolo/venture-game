@@ -133,6 +133,16 @@ describe('serialize / deserialize', () => {
     expect(checkInvariants(raw)).toEqual([]);
   });
 
+  it.each<[string, unknown]>([
+    ['a string', '0.5'], ['null', null], ['below zero', -0.1], ['above one', 1.1],
+  ])('refuses a pause threshold that is %s', (_, value) => {
+    const raw = JSON.parse(serialize(mkWorld(1)));
+    raw.settings.pauseThreshold = value;
+    const error = errorOf(JSON.stringify(raw));
+    expect(error.code).toBe('invalid');
+    expect(error.details!.join()).toContain('pauseThreshold');
+  });
+
   describe('refuses nested damage that would only show while playing', () => {
     /* eslint-disable @typescript-eslint/no-explicit-any -- damaged saves have no type */
     const world = createWorld(pack, { seed: 2, scale: 0.02 });

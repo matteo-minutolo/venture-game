@@ -94,8 +94,17 @@ function fewestDecimals(size: Cents, unit: Unit): number {
   return unit === ONE ? 2 : 1;
 }
 
-/** Two sizes, the first no larger, in the unit of the second unless that would mislead. */
-function sizeRange(small: Cents, large: Cents): string {
+/** How an end of a range is written. */
+interface Precision {
+  unit: Unit;
+  decimals: number;
+}
+
+/**
+ * Two sizes, the first no larger, in the unit of the second unless that would mislead.
+ * With `extra`, so many decimals more than needed. `ends` is null where one figure is written.
+ */
+function sizeRange(small: Cents, large: Cents, extra = 0): { text: string; ends: [Precision, Precision] | null } {
   const unit = unitOf(large) ?? ONE;
   const smallUnit = unitOf(small) ?? ONE;
   const write = (size: Cents, u: Unit, decimals: number) =>
@@ -104,19 +113,24 @@ function sizeRange(small: Cents, large: Cents): string {
 
   const fewest = fewestDecimals(large, unit);
   if (smallUnit !== unit && faithful(small, unit, fewest).decimals > fewest) {
-    const own = (size: Cents, u: Unit) =>
-      named(write(size, u, faithful(size, u, fewestDecimals(size, u)).decimals), u);
-    return `${EUR}${own(small, smallUnit)}${DASH}${own(large, unit)}`;
+    const own = (size: Cents, u: Unit): Precision =>
+      ({ unit: u, decimals: faithful(size, u, fewestDecimals(size, u)).decimals + extra });
+    const ends: [Precision, Precision] = [own(small, smallUnit), own(large, unit)];
+    const [from, to] = [small, large].map((size, i) => named(write(size, ends[i]!.unit, ends[i]!.decimals), ends[i]!.unit));
+    return { text: `${EUR}${from}${DASH}${to}`, ends };
   }
   const start = Math.max(
     faithful(small, unit, fewest).decimals,
     faithful(large, unit, fewest).decimals,
   );
   for (let decimals = start; decimals <= MAX_DECIMALS; decimals++) {
-    const [from, to] = [write(small, unit, decimals), write(large, unit, decimals)];
-    if (from !== to) return `${EUR}${named(`${from}–${to}`, unit)}`;
+    if (write(small, unit, decimals) !== write(large, unit, decimals)) {
+      const end = { unit, decimals: decimals + extra };
+      const [from, to] = [write(small, unit, end.decimals), write(large, unit, end.decimals)];
+      return { text: `${EUR}${named(`${from}–${to}`, unit)}`, ends: [end, end] };
+    }
   }
-  return `${it.format.about}${fmtMoney(large)}`;
+  return { text: `${it.format.about}${fmtMoney(large)}`, ends: null };
 }
 
 /** An exact figure as a value, any other as a range, or as "about" where its ends look the same. */
@@ -128,7 +142,27 @@ export function fmtEstimate(e: Estimate, kind: 'money' | 'number'): string {
   if (kind === 'number') return `${low}–${high}`;
   if (e.low < 0 && e.high > 0) return `${low}${DASH}${high}`;
   // A loss is written by its size: from the smallest to the largest.
-  return e.low < 0 ? withMinus(sizeRange(-e.high, -e.low)) : sizeRange(e.low, e.high);
+  return e.low < 0 ? withMinus(sizeRange(-e.high, -e.low).text) : sizeRange(e.low, e.high).text;
+}
+
+/** As many more decimals as can ever be needed to tell two amounts apart. */
+const MAX_EXTRA = 4;
+
+/**
+ * The estimate next to the price it judges. Where rounding would show the price on or inside
+ * a range that the verdict says it is out of, the range has one more decimal, or as many as it takes.
+ */
+export function fmtEstimateOfOffer(e: Estimate, offer: { agreed: Cents; verdict: 'below' | 'within' | 'above' }): string {
+  const { agreed, verdict } = offer;
+  if (verdict === 'within' || e.exact || e.low < 0 || e.low === e.high) return fmtEstimate(e, 'money');
+  const rounded = (size: Cents, { unit, decimals }: Precision) => Number((size / unit.size).toFixed(decimals));
+  const looksWrong = ([low, high]: [Precision, Precision]) =>
+    verdict === 'below' ? rounded(agreed, low) >= rounded(e.low, low) : rounded(agreed, high) <= rounded(e.high, high);
+  let range = sizeRange(e.low, e.high);
+  for (let extra = 1; extra <= MAX_EXTRA && range.ends !== null && looksWrong(range.ends); extra++) {
+    range = sizeRange(e.low, e.high, extra);
+  }
+  return range.text;
 }
 
 /** The sign goes before the currency, after "about", and on both ends if each has its own unit. */

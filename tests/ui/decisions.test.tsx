@@ -7,9 +7,10 @@ import type {
 } from '../../src/engine/viewTypes';
 import { it as text } from '../../src/i18n/it';
 import { App } from '../../src/ui/App';
+import { DividendVotes } from '../../src/ui/components/DividendVotes';
 import { useStore } from '../../src/ui/store';
 import type { Params, Screen } from '../../src/ui/store';
-import { FakeWorker, HEADER, RULES, character, companyView, giveSize, motion, position } from './helpers';
+import { FakeWorker, HEADER, RULES, character, companyView, fakeClient, giveSize, motion, position } from './helpers';
 
 const initial = useStore.getState();
 const QUIET: OverviewView = { netWorthSeries: [], pending: [], pendingRounds: [], news: [], warnings: [] };
@@ -436,4 +437,17 @@ test('the overview leads to the card of each vote', async () => {
   await settle();
   expect(useStore.getState()).toMatchObject({ screen: 'decisions', params: { motionId: 9 } });
   expect(scrolled).toEqual([screen.getAllByTestId('motion-card')[1]]);
+});
+
+test('a vote on all the dividends that fails halfway says what was cast, and does not cast it again', async () => {
+  const refused = { ok: false, error: 'failed' } as const;
+  const { commands: sent } = fakeClient([{ ok: true }, { ok: true }, refused as never]);
+  render(<DividendVotes motions={[1, 2, 3, 4, 5].map((id) =>
+    motion({ id, kind: 'dividend', summary: { total: 9_00, perShare: 1, myGross: 100_00 } }))} />);
+  await press('Vota a favore di tutte le distribuzioni di dividendi in attesa (5)');
+  await press('Vota a favore', screen.getByRole('dialog'));
+  expect(screen.getByRole('dialog').textContent).toContain(`${text.errors.failed} Voti registrati: 2 su 5.`);
+  await press('Vota a favore', screen.getByRole('dialog'));
+  expect(sent.map((c) => c.c === 'castVote' && c.motionId)).toEqual([1, 2, 3, 3, 4, 5]);
+  expect(screen.getByRole('status').textContent).toBe('Hai votato a favore di 5 dividendi.');
 });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  fmtAgo, fmtAxisMoney, fmtBytes, fmtDate, fmtDuration, fmtEstimate, fmtExactMoney, fmtGain, fmtMoney, fmtNumber, fmtPct, fmtStake,
+  fmtAgo, fmtAxisMoney, fmtBytes, fmtDate, fmtDuration, fmtEstimate, fmtEstimateOfOffer, fmtExactMoney, fmtGain, fmtMoney, fmtNumber, fmtPct, fmtStake,
   parseAmount, parseCount,
 } from '../../src/i18n/format';
 
@@ -198,4 +198,28 @@ test('fmtDuration', () => {
   const minute = 60_000;
   expect([0, 59_999, minute, 59 * minute, 60 * minute, 23.9 * 60 * minute, 24 * 60 * minute, 72 * 60 * minute].map(fmtDuration))
     .toEqual(['meno di un minuto', 'meno di un minuto', '1 minuto', '59 minuti', '1 ora', '23 ore', '1 giorno', '3 giorni']);
+});
+
+describe('an estimate next to the price of a round', () => {
+  const guess = { low: 1_348_000_00, high: 2_300_000_00, exact: false };
+  const beside = (agreed: number, verdict: 'below' | 'within' | 'above', e = guess) =>
+    fmtEstimateOfOffer(e, { agreed, verdict });
+
+  test('has one more decimal where rounding would hide which side the price is on', () => {
+    expect(fmtEstimate(guess, 'money')).toBe('€\u00a01,3–2,3\u00a0mln');
+    expect(beside(1_328_546_00, 'below')).toBe('€\u00a01,35–2,30\u00a0mln');
+    expect(beside(2_320_000_00, 'above')).toBe('€\u00a01,35–2,30\u00a0mln');
+  });
+
+  test('goes on until the two can be told apart', () => {
+    expect(beside(1_346_000_00, 'below')).toBe('€\u00a01,348–2,300\u00a0mln');
+  });
+
+  test('is written as ever where the price is clearly in or out', () => {
+    expect(beside(1_000_000_00, 'below')).toBe(fmtEstimate(guess, 'money'));
+    expect(beside(1_500_000_00, 'within')).toBe(fmtEstimate(guess, 'money'));
+    expect(beside(3_000_000_00, 'above')).toBe(fmtEstimate(guess, 'money'));
+    const exact = { low: 1_000_00, high: 1_000_00, exact: true };
+    expect(beside(900_00, 'below', exact)).toBe('€\u00a01.000');
+  });
 });

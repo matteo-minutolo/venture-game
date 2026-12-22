@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Cents, Stage } from '../../engine/types';
 import type { DealsView, ListingView, OfferView, RoundView } from '../../engine/viewTypes';
-import { fmtDate, fmtEstimate, fmtNumber, fmtStake } from '../../i18n/format';
+import { fmtDate, fmtEstimateOfOffer, fmtNumber, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { withdrawListing, withdrawOffer } from '../components/actions/PrivateActions';
 import { withdrawSubscription } from '../components/actions/RoundAction';
@@ -108,7 +108,7 @@ const ROUNDS = ([
     width: 'minmax(100px, 0.9fr)',
     numeric: true,
     // The title says already that it is an estimate.
-    cell: (r) => <span className="num" title={it.common.estimateHelp}>{fmtEstimate(r.offer.estimate, 'money')}</span>,
+    cell: (r) => <span className="num" title={it.common.estimateHelp}>{fmtEstimateOfOffer(r.offer.estimate, r.offer)}</span>,
   },
   { id: 'offer', title: column.offer, width: 'minmax(132px, 0.8fr)', cell: (r) => <VerdictTag verdict={r.offer.verdict} /> },
   { ...amount('minTicket', column.minTicket, (r) => r.minTicket), width: 'minmax(74px, 0.6fr)' },

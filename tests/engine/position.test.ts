@@ -64,5 +64,9 @@ it('gives what it takes to work out the stake bought in a round, and the rules',
   });
   expect(rulesView(w)).toEqual({
     seed: 1, taxRate: 0.26, lifestyles: [2_000_00, 4_000_00, 10_000_00], forcedSaleMonths: 3, lastMonth: 12,
+    roundMinFill: 0.5,
   });
+  // Read from the data pack, not written down again.
+  w.pack.params.roundMinFill = 0.07;
+  expect(rulesView(w).roundMinFill).toBe(0.07);
 });

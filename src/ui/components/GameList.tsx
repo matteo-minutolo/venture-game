@@ -18,7 +18,8 @@ const SLOTS = ['auto', ...Array.from({ length: MAX_MANUAL }, (_, i) => i + 1)] a
 
 /** What the player had, as they know it; who only watches has nothing. */
 export function GameWorth({ game: { netWorth, worth } }: { game: GameMeta }) {
-  if (netWorth === 0) return it.common.none;
+  const isNothing = worth === undefined || (worth.low === 0 && worth.high === 0);
+  if (netWorth === 0 && isNothing) return it.common.none;
   // Older saves tell only the middle: two digits of it are all that can be meant.
   const middle = Number(netWorth.toPrecision(2));
   return <EstimateText value={worth ?? { low: middle, high: middle, exact: false }} />;

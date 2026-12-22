@@ -494,8 +494,9 @@ export const it = {
       'Come socio puoi mettere anche meno dell’ingresso minimo, fino a questa cifra, e in questa misura vieni servito per primo.',
     subscribe: 'Sottoscrivi',
     ifAll: '{shares}, {stake} se ricevi tutto.',
+    half: 'metà',
     roundShortNote:
-      'Se le richieste superano l’offerta, ricevi solo una parte; se l’aumento non raggiunge metà dell’obiettivo, fallisce e riprendi i soldi.',
+      'Se le richieste superano l’offerta, ricevi solo una parte; se l’aumento non raggiunge {part} dell’obiettivo, fallisce e riprendi i soldi.',
     roundNote:
       'I soldi vengono messi da parte subito. Se le richieste sono troppe ricevi meno azioni e il resto torna in cassa; se l’aumento fallisce torna tutto.',
     aboveTarget: 'L’azienda cerca soltanto {target}.',
@@ -723,6 +724,7 @@ export const it = {
       confirm: 'Vota a favore',
       done: 'Hai votato a favore di {n} dividendi.',
       some: 'Voti registrati: {done} su {n}. Le altre votazioni si erano già chiuse.',
+      failed: '{why} Voti registrati: {done} su {n}.',
     },
     paused: 'Il gioco è in pausa: c’è una decisione da prendere',
     open: 'Apri Decisioni',
@@ -740,7 +742,7 @@ export const it = {
     /** Of a listed company, whoever proposed it. */
     dividendListed: 'Il giorno del pagamento il prezzo di ogni azione scende di quanto viene distribuito.',
     proceeds: 'Riceveresti, prima delle imposte',
-    paid: 'Le hai pagate',
+    paid: 'Quanto le hai pagate',
     gain: 'Guadagno, prima delle imposte',
     loss: 'Perdita',
     holdingValue: 'Valore della tua quota',

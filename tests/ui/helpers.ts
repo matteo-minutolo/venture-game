@@ -14,7 +14,7 @@ export const HEADER: Header = {
 };
 
 export const RULES: RulesView = {
-  seed: 2027, taxRate: 0.26, lifestyles: [2_000_00, 4_000_00, 10_000_00], forcedSaleMonths: 3, lastMonth: 12,
+  seed: 2027, taxRate: 0.26, lifestyles: [2_000_00, 4_000_00, 10_000_00], forcedSaleMonths: 3, lastMonth: 12, roundMinFill: 0.5,
 };
 
 /** Seeks € 10,000 at € 10 a share, with 100,000 shares out. */

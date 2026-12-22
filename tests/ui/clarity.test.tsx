@@ -136,6 +136,17 @@ describe('the list of games', () => {
     expect(c).toContain('stima~€\u00a03.000.000');
     expect(d).toContain('—');
   });
+
+  test('tells a worth that is a range around zero', () => {
+    useLibrary.setState({
+      games: [game('a', { netWorth: 0, worth: { low: -200_000_00, high: 200_000_00, exact: false } })],
+      saves: {},
+    });
+    render(<GameList />);
+    const said = screen.getByTestId('game').textContent!;
+    expect(said).toContain('stima−€\u00a0200.000\u00a0– €\u00a0200.000');
+    expect(said).not.toContain('—');
+  });
 });
 
 describe('what has just been put up for sale', () => {
@@ -250,6 +261,37 @@ describe('open rounds', () => {
     expect(screen.getByTestId('action-panel').textContent).toContain(
       'Se le richieste superano l’offerta, ricevi solo una parte; se l’aumento non raggiunge metà dell’obiettivo, fallisce e riprendi i soldi.');
   });
+
+  test.each([
+    [0.7, 'il 70%'], [0.8, 'l’80%'], [0.08, 'l’8%'], [0.11, 'l’11%'], [0.075, 'il 7,5%'],
+  ])('say the part below which it fails as the rules of the game have it: %s', async (roundMinFill, part) => {
+    FakeWorker.answers.rules = { ...RULES, roundMinFill };
+    FakeWorker.answers.company = companyView({ openRound: round(), position: position() });
+    await play('company', { companyId: 20 });
+    expect(screen.getByTestId('action-panel').textContent).toContain(`non raggiunge ${part} dell’obiettivo`);
+  });
+});
+
+describe('an estimate that rounds to the price of the round', () => {
+  const offer: RoundOffer = {
+    agreed: 1_328_546_00, estimate: { low: 1_348_000_00, high: 2_300_000_00, exact: false }, verdict: 'below', dearness: 0.4,
+  };
+  const FINER = '€\u00a01,35–2,30\u00a0mln';
+
+  test('has one more decimal among the operations', async () => {
+    FakeWorker.answers.deals = { ...NOTHING, openRounds: [round({ offer })] };
+    await play('deals');
+    expect(rows()[0]).toContain(FINER);
+  });
+
+  test('has one more decimal on the market', async () => {
+    const { row } = companyView();
+    FakeWorker.answers.companies = { total: 1, rows: [{ ...row, valuation: offer.estimate, offer }] };
+    await play('market');
+    await act(async () => useStore.getState().setMarket({ filter: { openRound: true } }));
+    await settle();
+    expect(rows()[0]).toContain(FINER);
+  });
 });
 
 test('shares for sale at too high a price, or for too long, say so', async () => {
@@ -284,7 +326,7 @@ test('an offer for the whole company says what the shares were paid and what wou
     return said;
   };
   const gain = await show(100_000_00);
-  expect(gain).toContain('Le hai pagate€\u00a0100.000');
+  expect(gain).toContain('Quanto le hai pagate€\u00a0100.000');
   expect(gain).toContain('Guadagno, prima delle imposte€\u00a0140.000');
   expect(await show(300_000_00)).toContain('Perdita€\u00a060.000');
 });

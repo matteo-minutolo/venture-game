@@ -165,7 +165,8 @@ function checkAttention(w: World, report: Report): void {
   if (typeof autoPauseOnDecision !== 'boolean') {
     report(`settings: autoPauseOnDecision is ${String(autoPauseOnDecision)}`);
   }
-  if (!(pauseThreshold >= 0 && pauseThreshold <= 1)) {
+  // By type too: a comparison would take a string or null for a number.
+  if (typeof pauseThreshold !== 'number' || !(pauseThreshold >= 0 && pauseThreshold <= 1)) {
     report(`settings: pauseThreshold is ${String(pauseThreshold)}`);
   }
   const { motionIds } = w.attention;

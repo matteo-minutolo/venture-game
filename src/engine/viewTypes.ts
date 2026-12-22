@@ -137,6 +137,8 @@ export interface RulesView {
   /** Month ends in a row with negative cash that lead to a forced sale, and to the end. */
   forcedSaleMonths: number;
   lastMonth: number;
+  /** The part of its target below which a round fails. */
+  roundMinFill: number;
 }
 
 /** Demand from others is not shown; `myPreemption` may be asked for even below `minTicket`. */

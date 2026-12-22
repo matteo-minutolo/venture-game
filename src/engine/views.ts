@@ -797,9 +797,10 @@ export function dealsView(w: World, obs: Id): DealsView {
 }
 
 export function rulesView(w: World): RulesView {
-  const { taxRate, lifestyles } = w.pack.params;
+  const { taxRate, lifestyles, roundMinFill } = w.pack.params;
   return {
     seed: w.seed, taxRate, lifestyles: [...lifestyles], forcedSaleMonths: FORCED_SALE_MONTHS, lastMonth: LAST_MONTH,
+    roundMinFill,
   };
 }
 

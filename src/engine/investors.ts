@@ -5,13 +5,29 @@ import { hash01, hashWithLast } from './rng';
 import { WORLD } from './types';
 import type { Cents, Company, Day, Id, InvestorProfile, Round, Stage, World } from './types';
 import { companyOf, mulDiv } from './util';
+import { trueValuation } from './valuation';
 
 /** Keeps the hash behind the ticket size apart from the one behind the day. */
 const TICKET_SALT = 1;
 
+/**
+ * What is the same for whoever appraises a company on a given day: its true value,
+ * which each sees with an error of their own, and its reputation. Worked out once
+ * for the many investors who look at the same company one after the other; passing
+ * it changes no result, as long as nothing has changed the company meanwhile.
+ */
+export interface Appraised {
+  valuation: Cents;
+  reputation: number;
+}
+
+export function appraised(w: World, company: Company): Appraised {
+  return { valuation: trueValuation(w, company), reputation: reputationFactor(w, company) };
+}
+
 /** What the holder believes the company is worth: the geometric middle of what they can tell. */
-export function aiEstimateValue(w: World, holderId: Id, companyId: Id): Cents {
-  const { low, high } = estimate(w, holderId, companyOf(w, companyId), 'valuation');
+export function aiEstimateValue(w: World, holderId: Id, companyId: Id, known?: Appraised): Cents {
+  const { low, high } = estimate(w, holderId, companyOf(w, companyId), 'valuation', known?.valuation);
   return Math.round(Math.sqrt(low * high));
 }
 
@@ -19,8 +35,9 @@ export function aiEstimateValue(w: World, holderId: Id, companyId: Id): Cents {
  * What the holder thinks private shares of the whole company would sell for: their
  * estimate of its business, dearer or cheaper by its reputation.
  */
-export function aiMarketValue(w: World, holderId: Id, companyId: Id): number {
-  return aiEstimateValue(w, holderId, companyId) * reputationFactor(w, companyOf(w, companyId));
+export function aiMarketValue(w: World, holderId: Id, companyId: Id, known?: Appraised): number {
+  const reputation = known?.reputation ?? reputationFactor(w, companyOf(w, companyId));
+  return aiEstimateValue(w, holderId, companyId, known) * reputation;
 }
 
 /**
@@ -28,13 +45,13 @@ export function aiMarketValue(w: World, holderId: Id, companyId: Id): number {
  * such shares go for, more if the business and its CEO look good to them or the
  * market mood is high.
  */
-function appraiseShare(w: World, holderId: Id, company: Company): number {
+function appraiseShare(w: World, holderId: Id, company: Company, known?: Appraised): number {
   const { perStar, sentimentOnAppraisal } = w.pack.params.model.investing;
   const seen = [stars(w, holderId, company, 'quality'), stars(w, holderId, company, 'ceo')];
   const average = seen.reduce((sum, { low, high }) => sum + (low + high) / 2, 0) / seen.length;
   const conviction = Math.max(0, 1 + perStar * (average - AVERAGE_STARS));
   const mood = 1 + sentimentOnAppraisal * w.macro.sentiment;
-  const going = aiMarketValue(w, holderId, company.id) / company.sharesOutstanding;
+  const going = aiMarketValue(w, holderId, company.id, known) / company.sharesOutstanding;
   return going * conviction * mood;
 }
 
@@ -109,22 +126,30 @@ function roundLooks({ draws }: Looks, round: Round, days: number): RoundLooks {
   return { openedDay: round.openedDay, closesDay: round.closesDay, order, starts };
 }
 
+const STAGE_ORDER: Record<Stage, number> = { idea: 0, seed: 1, early: 2, growth: 3, mature: 4, decline: 5 };
+const STAGES = Object.keys(STAGE_ORDER).length;
+
 /** Marks, for a stage and a sector, the positions of the investors who look for such companies. */
 function tastes(w: World, investors: readonly InvestorProfile[]): (c: Company) => Uint8Array {
-  const everySector = w.pack.sectors.map((s) => s.id);
-  const marks = new Map<string, Uint8Array>();
+  const sectorOrder = new Map(w.pack.sectors.map(({ id }, i) => [id, i]));
+  const everySector = [...sectorOrder.values()];
+  // One row of marks for each stage and sector, side by side.
+  const marks = Array.from({ length: STAGES * everySector.length + 1 }, () => new Uint8Array(investors.length));
+  const nobody = marks[marks.length - 1]!;
   investors.forEach(({ stages, sectors }, position) => {
+    const theirs = sectors === null ? everySector : sectors.map((id) => sectorOrder.get(id));
     for (const stage of stages) {
-      for (const sectorId of sectors ?? everySector) {
-        const key = `${stage}:${sectorId}`;
-        let marked = marks.get(key);
-        if (marked === undefined) marks.set(key, (marked = new Uint8Array(investors.length)));
-        marked[position] = 1;
+      const row = STAGE_ORDER[stage] * everySector.length;
+      for (const sector of theirs) {
+        // A sector that the data pack does not have suits no company.
+        if (sector !== undefined) marks[row + sector]![position] = 1;
       }
     }
   });
-  const nobody = new Uint8Array(investors.length);
-  return ({ stage, sectorId }) => marks.get(`${stage}:${sectorId}`) ?? nobody;
+  return ({ stage, sectorId }) => {
+    const sector = sectorOrder.get(sectorId);
+    return sector === undefined ? nobody : marks[STAGE_ORDER[stage] * everySector.length + sector]!;
+  };
 }
 
 /**
@@ -241,13 +266,14 @@ const NOBODY: readonly never[] = [];
  * How much the investor commits to the round, or null for nothing; `choosiness`
  * is that of today (see `investorChoosiness`). Shareholders follow with their
  * pro-rata whatever their profile says; where that is too small a ticket, they
- * decide like everyone else.
+ * decide like everyone else. `known` is what `appraised` says of the company now.
  */
 export function chooseTicket(
   w: World,
   profile: InvestorProfile,
   round: Round,
   choosiness: number,
+  known?: Appraised,
 ): Cents | null {
   const { holderId } = profile;
   const company = companyOf(w, round.companyId);
@@ -261,7 +287,7 @@ export function chooseTicket(
 
   const { margin } = w.pack.params.model.investing;
   const hurdle = round.pricePerShare * (1 + margin * choosiness);
-  if (appraiseShare(w, holderId, company) <= hurdle) return null;
+  if (appraiseShare(w, holderId, company, known) <= hurdle) return null;
 
   const proRata = mulDiv(round.targetAmount, held, company.sharesOutstanding).quotient;
   if (proRata >= least) return Math.min(proRata, most);

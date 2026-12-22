@@ -6,7 +6,8 @@
 import { issueShares } from './captable';
 import { monthlyBurn, runwayMonths } from './financials';
 import { isDecidingExit, openMotion, pendingMotions } from './governance';
-import { chooseTicket, investorChoosiness, lookersToday } from './investors';
+import { appraised, chooseTicket, investorChoosiness, lookersToday } from './investors';
+import type { Appraised } from './investors';
 import { reputationFactor } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
@@ -369,6 +370,8 @@ export function stepRoundsDay(w: World): void {
     const company = companyOf(w, round.companyId);
     /** Whether the round is full, as long as nobody commits; null if not asked yet. */
     let full: boolean | null = null;
+    /** What everybody who appraises the company today starts from: committing money changes none of it. */
+    let known: Appraised | null = null;
     for (const profile of lookingAt(round)) {
       // Whoever has already committed has already decided.
       if (round.commitments[profile.holderId] !== undefined) continue;
@@ -376,7 +379,8 @@ export function stepRoundsDay(w: World): void {
         full ??= isFull(w, round);
         if (full) continue;
       }
-      const ticket = chooseTicket(w, profile, round, choosiness);
+      known ??= appraised(w, company);
+      const ticket = chooseTicket(w, profile, round, choosiness, known);
       if (ticket !== null && commit(w, round.id, profile.holderId, ticket) === 'ok') full = null;
     }
     if (w.day >= round.closesDay) closeRound(w, round);

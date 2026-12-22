@@ -83,8 +83,9 @@ function blurred(
   f: Field,
   level: number,
   error: number,
+  known?: Cents,
 ): Estimate {
-  const truth = truthOf(w, c, f);
+  const truth = known ?? truthOf(w, c, f);
   if (truth === 0) return { low: 0, high: 0, exact: false };
 
   const draw = hash01(w.seed, observerId, c.id, FIELD_INDEX[f], quarterIndex(w.day), level);
@@ -99,17 +100,21 @@ function blurred(
   return { low: Math.floor(low), high: Math.ceil(high) + 0, exact: false };
 }
 
-/** What the observer can tell about one figure of the company, in cents. */
-export function estimate(w: World, observerId: Id, c: Company, f: Field): Estimate {
+/**
+ * What the observer can tell about one figure of the company, in cents. `truth`
+ * is the figure itself, for who has just worked it out and asks for many
+ * observers in a row: it saves working it out again, and changes nothing.
+ */
+export function estimate(w: World, observerId: Id, c: Company, f: Field, truth?: Cents): Estimate {
   const access = accessOf(w, observerId, c);
   if (access === 'outsider') {
     const error = w.pack.params.knowledge.outsiderFinancialError;
-    return blurred(w, observerId, c, f, LEVEL.outsider, error);
+    return blurred(w, observerId, c, f, LEVEL.outsider, error, truth);
   }
   if (f === 'valuation') {
     // The market tells everyone what a listed company is worth.
     if (c.listed && c.price !== null) return exactly(c.price * c.sharesOutstanding);
-    return blurred(w, observerId, c, f, LEVEL.holder, HOLDER_VALUATION_ERROR);
+    return blurred(w, observerId, c, f, LEVEL.holder, HOLDER_VALUATION_ERROR, truth);
   }
   return exactly(access === 'holder' ? truthOf(w, c, f) : published(w, c, f));
 }

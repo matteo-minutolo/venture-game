@@ -4,6 +4,7 @@ import { openMotion } from '../../src/engine/governance';
 import { SaveError, serialize } from '../../src/engine/save';
 import { SimClient } from '../../src/worker/client';
 import { createSimHandler } from '../../src/worker/handler';
+import type { PackedWorld } from '../../src/storage/saves';
 import type { FromWorker, ToWorker } from '../../src/worker/protocol';
 import { PLAYER } from './helpers';
 
@@ -109,8 +110,9 @@ describe('sim handler', () => {
     // Nor is a broken world changed or saved.
     handler.handle({ t: 'command', rid: 2, cmd: { c: 'setAutoPause', on: true } });
     handler.handle({ t: 'snapshot', rid: 3 });
+    handler.handle({ t: 'pack', rid: 4 });
     const replies = sent.filter((m) => m.t === 'reply');
-    expect(replies.map((m) => [m.rid, m.ok])).toEqual([[1, true], [2, false], [3, false]]);
+    expect(replies.map((m) => [m.rid, m.ok])).toEqual([[1, true], [2, false], [3, false], [4, false]]);
 
     // A new game is a new world.
     handler.handle({ t: 'new', options: OPTIONS, player: null });
@@ -163,6 +165,40 @@ describe('sim handler', () => {
     other.handler.handle({ t: 'load', world });
     expect(other.sent.map((m) => m.t)).toEqual(['ready', 'tick']);
     expect(other.handler.world).toEqual(world);
+  });
+
+  it('packs the world for saving, as it was when asked, and loads it back from a file', async () => {
+    const { handler, sent } = started();
+    const json = serialize(handler.world!);
+    handler.handle({ t: 'pack', rid: 1 });
+    handler.handle({ t: 'speed', speed: 'max' });
+    handler.runSlice(5, clock(1));
+    expect(serialize(handler.world!)).not.toBe(json);
+    await vi.waitFor(() => expect(sent.some((m) => m.t === 'reply')).toBe(true));
+    const reply = sent.find((m) => m.t === 'reply')!;
+    if (!reply.ok) throw new Error(reply.error);
+    const packed = reply.value as PackedWorld;
+    expect(packed).toMatchObject({ dateIso: '2027-01-01', netWorth: 0, gameOver: false });
+
+    const other = setup();
+    other.handler.handle({ t: 'load', world: new Blob([packed.data]) });
+    await vi.waitFor(() => expect(other.sent.map((m) => m.t)).toEqual(['ready', 'tick']));
+    expect(serialize(other.handler.world!)).toBe(json);
+  });
+
+  it('refuses to pack a world that could not be loaded again', () => {
+    const { handler, sent } = started();
+    handler.world!.cash[handler.world!.companyIds[0]!]! += 1;
+    handler.handle({ t: 'pack', rid: 1 });
+    expect(sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false });
+  });
+
+  it('refuses a file that is not a save, leaving the game as it was', async () => {
+    const { handler, sent } = started();
+    const { world } = handler;
+    handler.handle({ t: 'load', world: new Blob(['hello']) });
+    await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ t: 'loadError', code: 'corrupt' }));
+    expect(handler.world).toBe(world);
   });
 
   it('loads a save given as JSON, paused', () => {

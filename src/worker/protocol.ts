@@ -9,13 +9,15 @@ export type Speed = 0 | 1 | 7 | 30 | 'max';
 
 export type ToWorker =
   | { t: 'new'; options: NewGameOptions; player: PlayerSetup | null }
-  /** A saved world, or its JSON; checked like any save. Answered by `ready` or `loadError`. */
-  | { t: 'load'; world: World | string }
+  /** A saved world, its JSON, or a file of it; checked like any save. Answered by `ready` or `loadError`. */
+  | { t: 'load'; world: World | string | Blob }
   | { t: 'speed'; speed: Speed }
   | { t: 'query'; rid: number; q: string; args: unknown[] }
   | { t: 'command'; rid: number; cmd: Command }
-  /** Returns the full World, for saving. */
-  | { t: 'snapshot'; rid: number };
+  /** Returns the full World. */
+  | { t: 'snapshot'; rid: number }
+  /** Returns a `PackedWorld`, for saving: made here, so that the page never stops for it. */
+  | { t: 'pack'; rid: number };
 
 export type FromWorker =
   | { t: 'ready' }

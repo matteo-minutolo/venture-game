@@ -6,7 +6,7 @@ import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
 import { isoFromDay } from '../engine/calendar';
 import { deserialize, serialize } from '../engine/save';
-import type { Cents, World } from '../engine/types';
+import type { Cents, Day, World } from '../engine/types';
 import { gunzip, gzip } from './gzip';
 
 export const MAX_GAMES = 10;
@@ -49,7 +49,23 @@ type SaveRecord = Omit<SaveMeta, 'slot'> & { slot: Slot | `tmp:${Slot}`; data: A
 
 interface Schema extends DBSchema {
   games: { key: string; value: GameMeta };
-  saves: { key: [string, Slot | `tmp:${Slot}`]; value: SaveRecord };
+  saves: {
+    key: [string, Slot | `tmp:${Slot}`];
+    value: SaveRecord;
+    /** Everything but the data, so that saves can be listed without reading megabytes of them. */
+    indexes: { meta: [string, Slot | `tmp:${Slot}`, number, string, string, number] };
+  };
+}
+
+/** A world ready to be stored or exported. */
+export interface PackedWorld {
+  /** Gzipped JSON, as in a file. */
+  data: ArrayBuffer;
+  day: Day;
+  dateIso: string;
+  /** What the list of games shows. */
+  netWorth: Cents;
+  gameOver: boolean;
 }
 
 const DB_NAME = 'venture-game';
@@ -84,7 +100,8 @@ function database(): Promise<IDBPDatabase<Schema>> {
       openDB<Schema>(DB_NAME, DB_VERSION, {
         upgrade(db) {
           db.createObjectStore('games', { keyPath: 'id' });
-          db.createObjectStore('saves', { keyPath: ['gameId', 'slot'] });
+          db.createObjectStore('saves', { keyPath: ['gameId', 'slot'] })
+            .createIndex('meta', ['gameId', 'slot', 'savedAt', 'dateIso', 'label', 'bytes']);
         },
         // A newer version of the game in another tab wants the database.
         blocking() {
@@ -177,16 +194,17 @@ export function deleteGame(id: string): Promise<void> {
   });
 }
 
-const metaOf = ({ gameId, slot, savedAt, dateIso, label, bytes }: SaveRecord): SaveMeta =>
-  ({ gameId, slot: slot as Slot, savedAt, dateIso, label, bytes });
-
 /** The automatic save first, then the manual ones by slot. */
 export async function listSaves(gameId: string): Promise<SaveMeta[]> {
-  const records = await (await database()).getAll('saves', recordsOf(gameId));
-  return records
-    .filter((r) => SLOTS.includes(r.slot as Slot))
-    .map(metaOf)
-    .sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
+  const saves: SaveMeta[] = [];
+  const { store } = (await database()).transaction('saves');
+  let cursor = await store.index('meta').openKeyCursor(recordsOf(gameId));
+  while (cursor !== null) {
+    const [, slot, savedAt, dateIso, label, bytes] = cursor.key;
+    if (SLOTS.includes(slot as Slot)) saves.push({ gameId, slot: slot as Slot, savedAt, dateIso, label, bytes });
+    cursor = await cursor.continue();
+  }
+  return saves.sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
 }
 
 function askToPersist(): void {
@@ -214,13 +232,32 @@ export async function writeSave(
   label: string,
   netWorth?: Cents,
 ): Promise<SaveMeta> {
-  if (!SLOTS.includes(slot)) throw new RangeError(`invalid slot ${String(slot)}`);
   const json = serialize(w);
   const dateIso = isoFromDay(w.day);
+  return store(gameId, slot, async () => ({ data: await gzip(json), dateIso, netWorth }), label);
+}
+
+/** The same for a world packed already, which costs the caller's thread next to nothing. */
+export async function writePacked(
+  gameId: string,
+  slot: Slot,
+  packed: PackedWorld,
+  label: string,
+): Promise<SaveMeta> {
+  return store(gameId, slot, async () => packed, label);
+}
+
+function store(
+  gameId: string,
+  slot: Slot,
+  pack: () => Promise<{ data: ArrayBuffer; dateIso: string; netWorth: Cents | undefined }>,
+  label: string,
+): Promise<SaveMeta> {
+  if (!SLOTS.includes(slot)) throw new RangeError(`invalid slot ${String(slot)}`);
   askToPersist();
 
   return inTurn(async () => {
-    const data = await gzip(json);
+    const { data, dateIso, netWorth } = await pack();
     const meta: SaveMeta = {
       gameId, slot, savedAt: clock(), dateIso, label, bytes: data.byteLength,
     };
@@ -250,9 +287,14 @@ export async function writeSave(
 
 /** Throws `notFound`, or `SaveError` if what is stored cannot be played. */
 export async function readSave(gameId: string, slot: Slot): Promise<World> {
+  return deserialize(await gunzip(await readPacked(gameId, slot)));
+}
+
+/** The save as it is stored, unchecked: for `SimClient.load`, which checks it, or for a file. Throws `notFound`. */
+export async function readPacked(gameId: string, slot: Slot): Promise<Blob> {
   const record = await (await database()).get('saves', [gameId, slot]);
   if (record === undefined) throw new StorageError('notFound');
-  return deserialize(await gunzip(new Blob([record.data])));
+  return new Blob([record.data]);
 }
 
 /** The save of the slot, and what a write cut short may have left of one. */

@@ -3,6 +3,7 @@ import { SaveError } from '../engine/save';
 import type { Command, CommandResult, PlayerSetup, World } from '../engine/types';
 import type { Header } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
+import type { PackedWorld } from '../storage/saves';
 import type { FromWorker, Speed, ToWorker } from './protocol';
 
 interface Pending {
@@ -29,8 +30,8 @@ export class SimClient {
     return this.open({ t: 'new', options: o, player });
   }
 
-  /** Takes a world or its JSON; rejects with `SaveError` if it cannot be played. */
-  load(w: World | string): Promise<void> {
+  /** Takes a world, its JSON or a file of it; rejects with `SaveError` if it cannot be played. */
+  load(w: World | string | Blob): Promise<void> {
     return this.open({ t: 'load', world: w });
   }
 
@@ -50,9 +51,15 @@ export class SimClient {
     return this.request<World>((rid) => ({ t: 'snapshot', rid }));
   }
 
-  /** Ends the worker, and its game with it. */
+  /** The world ready to be stored; rejects if the simulation broke or the world could not be loaded again. */
+  pack(): Promise<PackedWorld> {
+    return this.request<PackedWorld>((rid) => ({ t: 'pack', rid }));
+  }
+
+  /** Ends the worker, and its game with it. What was asked and not answered yet is rejected. */
   close(): void {
     this.worker.terminate();
+    this.fail(new Error('closed'));
   }
 
   /** Returns the function that unsubscribes. */

@@ -8,21 +8,30 @@ export const MAX_IMPORT_BYTES = 200 * 1024 * 1024;
 
 /** The file to download; its `name` is made from that of the game. */
 export async function exportToFile(w: World, name: string): Promise<File> {
-  const safe = name.trim().replace(/[\\/:*?"<>|]/g, '-') || 'partita';
-  return new File([await gzip(serialize(w))], `${safe}.vgsave`, { type: 'application/gzip' });
+  return packedFile(await gzip(serialize(w)), name);
+}
+
+/** The same for a world packed already. */
+export function packedFile(data: BlobPart, name: string): File {
+  // eslint-disable-next-line no-control-regex -- not allowed in the name of a file either
+  const safe = name.trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-') || 'partita';
+  return new File([data], `${safe}.vgsave`, { type: 'application/gzip' });
 }
 
 /** The world in a file, gzipped or plain JSON; stores nothing. Throws `SaveError`. */
 export async function importFromFile(file: Blob, maxBytes = MAX_IMPORT_BYTES): Promise<World> {
-  let json: string;
+  return deserialize(await textOf(file, maxBytes));
+}
+
+/** The JSON in a file or in a stored save, not checked yet. Throws `SaveError('corrupt')`. */
+export async function textOf(file: Blob, maxBytes = MAX_IMPORT_BYTES): Promise<string> {
   try {
     const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
-    if (isGzip(head)) json = await gunzip(file, maxBytes);
-    else if (file.size > maxBytes) throw new SaveError('corrupt', ['too large']);
-    else json = await file.text();
+    if (isGzip(head)) return await gunzip(file, maxBytes);
+    if (file.size > maxBytes) throw new SaveError('corrupt', ['too large']);
+    return await file.text();
   } catch (error) {
     // A file that cannot be read, as when it has been moved away meanwhile.
     throw error instanceof SaveError ? error : new SaveError('corrupt', [String(error)]);
   }
-  return deserialize(json);
 }

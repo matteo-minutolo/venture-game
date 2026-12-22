@@ -2,10 +2,10 @@ import 'fake-indexeddb/auto';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { openDB } from 'idb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { importFromFile } from '../../src/storage/file';
+import { exportToFile, importFromFile } from '../../src/storage/file';
 import {
   cleanTemporaries, closeStorage, createGame, deleteGame, deleteSave, listGames, listSaves, MAX_GAMES, MAX_MANUAL,
-  readSave, setClock, storageEstimate, writeSave,
+  readPacked, readSave, setClock, storageEstimate, writePacked, writeSave,
 } from '../../src/storage/saves';
 import { isoFromDay } from '../../src/engine/calendar';
 import type { World } from '../../src/engine/types';
@@ -142,6 +142,27 @@ describe('saves', () => {
     for (const slot of [0, 6, 'tmp:1'] as const) {
       await expect(writeSave(g, slot as 1, w1, 'x')).rejects.toThrow(RangeError);
     }
+  });
+
+  it('can be written packed, and read back as they are stored', async () => {
+    const data = await (await exportToFile(w2, 'x')).arrayBuffer();
+    const packed = { data, day: w2.day, dateIso: isoFromDay(w2.day), netWorth: 7, gameOver: false };
+    const meta = await writePacked(g, 1, packed, 'a');
+    expect(meta).toMatchObject({ slot: 1, label: 'a', dateIso: packed.dateIso, bytes: data.byteLength });
+    expect(await listSaves(g)).toEqual([meta]);
+    expect((await listGames())[0]).toMatchObject({ netWorth: 7, dateIso: packed.dateIso });
+    expect(JSON.stringify(await readSave(g, 1))).toBe(JSON.stringify(w2));
+    expect(new Uint8Array(await (await readPacked(g, 1)).arrayBuffer())).toEqual(new Uint8Array(data));
+    await expect(readPacked(g, 2)).rejects.toMatchObject({ code: 'notFound' });
+  });
+
+  it('are listed without reading what is in them', async () => {
+    await writeSave(g, 1, w1, 'a');
+    const getAll = vi.spyOn(IDBObjectStore.prototype, 'getAll');
+    const get = vi.spyOn(IDBObjectStore.prototype, 'get');
+    expect(await listSaves(g)).toHaveLength(1);
+    expect(getAll).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
   });
 
   it('are overwritten, one per slot', async () => {

@@ -5,7 +5,8 @@
 import { rawFittizioIt } from '../datapacks/fittizio-it';
 import { loadDataPack } from '../engine/datapack';
 import { addPlayer, applyCommand } from '../engine/player';
-import { deserialize, SaveError } from '../engine/save';
+import { checkInvariants } from '../engine/invariants';
+import { deserialize, SaveError, serialize } from '../engine/save';
 import { advanceDay } from '../engine/tick';
 import { WORLD } from '../engine/types';
 import type { Id, NewsKind, World } from '../engine/types';
@@ -15,6 +16,9 @@ import {
   overviewView, portfolioView, rankingsView, rulesView,
 } from '../engine/views';
 import { createWorld } from '../engine/worldgen';
+import { textOf } from '../storage/file';
+import { gzip } from '../storage/gzip';
+import type { PackedWorld } from '../storage/saves';
 import type { FromWorker, Speed, ToWorker } from './protocol';
 
 /** At most 10 ticks a second. */
@@ -111,12 +115,38 @@ export function createSimHandler(post: (m: FromWorker) => void) {
       // Text even for an object, to have it checked exactly as a save is.
       next = deserialize(typeof save === 'string' ? save : JSON.stringify(save));
     } catch (error) {
-      if (!(error instanceof SaveError)) throw error;
-      const { code, details } = error;
-      post({ t: 'loadError', code, ...(details && { details }) });
+      refuse(error);
       return;
     }
     open(next);
+  }
+
+  function refuse(error: unknown): void {
+    if (!(error instanceof SaveError)) throw error;
+    const { code, details } = error;
+    post({ t: 'loadError', code, ...(details && { details }) });
+  }
+
+  /**
+   * Answers with the world as it is now, compressed while time goes on. A world that
+   * could not be loaded again is refused: it would take the place of one that can.
+   */
+  function pack(rid: number): void {
+    const refusePack = (error: unknown) => post({ t: 'reply', rid, ok: false, error: String(error) });
+    try {
+      if (world === null) throw new Error('no game');
+      const w = sound(world);
+      const problems = checkInvariants(w);
+      if (problems.length > 0) throw new Error(problems.slice(0, 10).join('; '));
+      const { day, dateIso, netWorth: { low, high }, gameOver } = headerView(w, observerOf(w));
+      const netWorth = Math.round((low + high) / 2);
+      gzip(serialize(w)).then((data) => {
+        const value: PackedWorld = { data, day, dateIso, netWorth, gameOver };
+        post({ t: 'reply', rid, ok: true, value });
+      }, refusePack);
+    } catch (error) {
+      refusePack(error);
+    }
   }
 
   /** Errors of `new` are thrown: the worker reports them as its own. */
@@ -129,7 +159,8 @@ export function createSimHandler(post: (m: FromWorker) => void) {
         break;
       }
       case 'load':
-        load(msg.world);
+        if (msg.world instanceof Blob) textOf(msg.world).then(load, refuse);
+        else load(msg.world);
         break;
       case 'speed':
         setSpeed(msg.speed);
@@ -148,6 +179,9 @@ export function createSimHandler(post: (m: FromWorker) => void) {
         break;
       case 'snapshot':
         reply(msg.rid, sound);
+        break;
+      case 'pack':
+        pack(msg.rid);
         break;
     }
   }

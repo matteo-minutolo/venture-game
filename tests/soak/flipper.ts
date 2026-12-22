@@ -34,17 +34,8 @@ export const TACTICS: Tactics = {
 
 const middle = ({ low, high }: Estimate) => Math.sqrt(Math.max(0, low) * Math.max(0, high));
 
-/**
- * What a share goes for in their eyes: their own estimate, dearer or cheaper by the
- * public stars, as whoever compares many rounds with their stars learns to expect.
- */
-function perShare(w: World, me: Id, row: PortfolioRow): number {
-  const { qualityStars, ceo } = companyView(w, me, row.companyId);
-  const above = (stars: { low: number; high: number } | undefined | null) =>
-    stars == null ? 0 : (stars.low + stars.high) / 2 - 3;
-  const reputation = 1 + 0.6 * above(qualityStars) + 0.5 * above(ceo?.stars);
-  return (middle(row.value) / row.shares) * Math.min(3.5, Math.max(0.35, reputation));
-}
+/** What a share would go for in their eyes: the portfolio already counts the name of the company. */
+const perShare = (row: PortfolioRow) => middle(row.value) / row.shares;
 
 /**
  * Net worth after `years`, starting with the medium means, and how many lots were
@@ -105,7 +96,7 @@ export function playFlipper(
         applyCommand(w, {
           c: 'offerBuyPrivate', companyId: r.companyId, sellerId, shares: 1, pricePerShare,
         });
-      } else if (r.daysLeft <= 2 && r.myCommitment === 0 && r.pricePerShare < tactics.cheap * perShare(w, me, row)) {
+      } else if (r.daysLeft <= 2 && r.myCommitment === 0 && r.pricePerShare < tactics.cheap * perShare(row)) {
         const { cash } = headerView(w, me);
         const amount = Math.min(r.targetAmount, Math.floor(cash * tactics.part));
         if (applyCommand(w, { c: 'subscribeRound', roundId: r.id, amount }).ok) rounds += 1;
@@ -123,7 +114,7 @@ export function playFlipper(
       }
       const n = (weeks[row.companyId] = (weeks[row.companyId] ?? -1) + 1);
       const ask = tactics.ask * tactics.weekly ** n;
-      const pricePerShare = Math.max(1, Math.floor(perShare(w, me, row) * ask));
+      const pricePerShare = Math.max(1, Math.floor(perShare(row) * ask));
       while (left > 0) {
         const shares = Math.min(left, Math.max(1, Math.floor(tactics.lot / pricePerShare)));
         applyCommand(w, { c: 'listForSale', companyId: row.companyId, shares, pricePerShare });

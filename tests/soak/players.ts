@@ -9,7 +9,7 @@ import {
   dealsView, decisionsView, deserialize, hash01, headerView, loadDataPack, portfolioView, serialize,
 } from '../../src/engine';
 import type {
-  Cents, CompanyView, Estimate, Id, MotionView, PlayerSetup, RoundView, Trend, World,
+  Cents, CompanyView, Estimate, Id, MotionView, PlayerSetup, PortfolioRow, RoundView, Trend, World,
 } from '../../src/engine';
 
 const DAYS_PER_YEAR = 365.2425;
@@ -259,7 +259,7 @@ export function careful(rules: CarefulRules = CAREFUL): Week {
     });
   };
 
-  const subscribe = (w: World, me: Id, r: RoundView, worth: Cents, left: Cents) => {
+  const subscribe = (w: World, me: Id, r: RoundView, row: PortfolioRow | undefined, worth: Cents, left: Cents) => {
     const company = companyView(w, me, r.companyId);
     const value = middle(company.row!.valuation);
     const seen = starsOf(company);
@@ -267,7 +267,7 @@ export function careful(rules: CarefulRules = CAREFUL): Week {
     if (rules.trends !== undefined && !rules.trends.includes(company.growthTrend!)) return;
     const worthPaying = rules.fairPrice * value * (1 + rules.perStar * (seen - 3));
     if (r.pricePerShare * r.sharesOutstanding > worthPaying) return;
-    const room = rules.most * worth - value * company.row!.myStake;
+    const room = rules.most * worth - (row === undefined ? 0 : middle(row.value));
     const wanted = Math.max(rules.ticket * worth, r.myPreemption, r.minTicket);
     const amount = Math.floor(Math.min(wanted, room, left, r.targetAmount, spareCash(w, me)));
     if (amount > 0) applyCommand(w, { c: 'subscribeRound', roundId: r.id, amount });
@@ -288,7 +288,7 @@ export function careful(rules: CarefulRules = CAREFUL): Week {
       const row = mine.get(r.companyId);
       const isTarget = EARLY_LABELS.includes(r.label) && sectors.has(r.sectorId);
       if (row !== undefined || (!rules.lookInside && isTarget)) {
-        if (r.daysLeft <= 10 && r.myCommitment === 0 && !row?.listed) subscribe(w, me, r, worth, left);
+        if (r.daysLeft <= 10 && r.myCommitment === 0 && !row?.listed) subscribe(w, me, r, row, worth, left);
         continue;
       }
       if (!isTarget || r.daysLeft <= 10) continue;

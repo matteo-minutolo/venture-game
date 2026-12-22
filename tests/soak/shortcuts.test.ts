@@ -5,6 +5,7 @@
 import { expect, it } from 'vitest';
 import { checkInvariants } from '../../src/engine';
 import { median, playGame } from './players';
+import { prelisting } from './prelisting';
 import type { StrategyName } from './players';
 
 const START = 500_000_00;
@@ -23,4 +24,20 @@ it.each<[string, StrategyName]>([
   });
   console.log(`${strategy}, times the start:`, multiples.map((x) => x.toFixed(2)).join(' '));
   expect(median(multiples)).toBeLessThanOrEqual(8);
+}, 1_200_000);
+
+it('buying despised companies just before they are listed is no quick fortune', () => {
+  const after: Record<5 | 20, number[]> = { 5: [], 20: [] };
+  for (const seed of SEEDS) {
+    const { world, ends } = playGame(prelisting, { seed, start: 'medium', years: 20 });
+    expect(checkInvariants(world)).toEqual([]);
+    for (const year of [5, 20] as const) after[year].push(ends[year - 1]!.worth / START);
+    // The tactics must really have been tried.
+    const bought = world.news.filter((n) => n.kind === 'playerTrade' && n.data.side === 'buy');
+    expect(bought.length).toBeGreaterThan(20);
+  }
+  console.log('prelisting, times the start after 5 and 20 years:',
+    ...[after[5], after[20]].map((xs) => `[${xs.map((x) => x.toFixed(2)).join(' ')}]`));
+  expect(Math.max(...after[5])).toBeLessThanOrEqual(3);
+  expect(median(after[20])).toBeLessThanOrEqual(8);
 }, 1_200_000);

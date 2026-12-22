@@ -4,10 +4,10 @@
  */
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { stepCompanyMonth } from './financials';
-import { aiVote, stepMotionsDay } from './governance';
+import { aiVote, refreshAttention, stepMotionsDay } from './governance';
 import { stepFundsYear } from './investors';
 import {
-  endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
+  dividendDue, endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
 } from './lifecycle';
 import { executeIpo, maybeProposeIpo, resetDailyTrading, stepPricesDay } from './listed';
 import { stepMacro, stepMarkets } from './macro';
@@ -46,7 +46,7 @@ function applyMotion(w: World, m: Motion): boolean {
       if (!company.listed) executeIpo(w, company.id);
       break;
     case 'dividend':
-      payDividend(w, company.id, m.payload.total!);
+      payDividend(w, company.id, dividendDue(w, company, m));
       break;
     case 'replaceCeo': {
       const ceo = appointNewCeo(w, company);
@@ -122,6 +122,7 @@ export function advanceDay(w: World): void {
   if (isMonthStart(w.day)) stepMonth(w);
   if (isQuarterStart(w.day)) forEachCompany(w, (c) => maybeProposeIpo(w, c));
   if (isYearStart(w.day)) stepYear(w);
+  refreshAttention(w);
 }
 
 export function advanceDays(w: World, n: number): void {

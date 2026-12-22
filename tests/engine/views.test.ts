@@ -123,8 +123,8 @@ describe('views', () => {
     expect(v.openMotions).toEqual([{
       id: motion.id, companyId: priv.id, companyName: 'Alfa', kind: 'dividend', proposer: null,
       deadlineIso: isoFromDay(motion.deadlineDay), daysLeft: motion.deadlineDay - w.day,
-      threshold: 'simple', myStake: 1, myVote: null, yesShare: 0, noShare: 0,
-      summary: { total: 5_000_00 }, status: 'open',
+      resolvedIso: null, threshold: 'simple', myStake: 1, myVote: null, yesShare: 0, noShare: 0,
+      summary: { total: 5_000_00, perShare: 0, myGross: 0 }, status: 'open',
     }]);
     expect(companyView(w, outsider, priv.id).openRound!.myPreemption).toBe(0);
   });
@@ -347,11 +347,14 @@ describe('views', () => {
       playerTrade: ['side', 'shares', 'pricePerShare'],
       playerForcedSale: ['shares', 'amount'],
       pendingCancelled: ['what', 'reason', 'amount', 'shares'],
+      playerAllotment: ['roundId', 'label', 'outcome', 'shares', 'paid', 'refunded'],
+      playerDividend: ['gross', 'tax', 'net'],
     };
     const KEYS = [
       'name', 'roundId', 'label', 'targetAmount', 'raised', 'total', 'perShare', 'price',
       'pricePerShare', 'shares', 'acquirerId', 'motionId', 'motion', 'outcome', 'secret',
       'quality', 'constructor', 'side', 'amount', 'what', 'reason',
+      'paid', 'refunded', 'gross', 'tax', 'net',
     ];
     const data = Object.fromEntries(KEYS.map((k) => [k, 1]));
     const { w, outsider, priv } = setup();

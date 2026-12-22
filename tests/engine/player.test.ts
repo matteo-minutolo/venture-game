@@ -84,8 +84,10 @@ describe('a world without a player', () => {
     [7, 1200, 'a182ce736d5985062bb371698c3f69b31c31bdd9bf8504033348e2dde8b5bb3a'],
   ])('lives exactly as before the player existed (seed %i)', (seed, days, hash) => {
     // The hashes were taken from the code before the player: what it added to World is left out.
-    const { player, ...w } = createWorld(structuredClone(pack), { seed, scale: 0.1 });
+    const { player, settings, attention, ...w } = createWorld(structuredClone(pack), { seed, scale: 0.1 });
     expect(player).toBeNull();
+    expect(settings).toEqual({ autoPauseOnDecision: true });
+    expect(attention).toEqual({ motionIds: [] });
     advanceDays(w as World, days);
     const model: Partial<World['pack']['params']['model']> = w.pack.params.model;
     delete model.listingViewersPerWeek;
@@ -318,9 +320,9 @@ describe('commands', () => {
       [{ ...sale, shares: 100, pricePerShare: 2 ** 52 }, 'invalidAmount'],
       [{ c: 'cancelListing', listingId: 999_999 }, 'notFound'],
       [{ c: 'setLifestyle', level: 3 as never }, 'invalidAmount'],
-      [{ c: 'castVote', motionId: 1, vote: 'yes' }, 'notAllowed'],
+      [{ c: 'castVote', motionId: 1, vote: 'yes' }, 'notFound'],
       [{ c: 'proposeMotion', companyId: c.id, kind: 'seekSale' satisfies MotionKind }, 'notAllowed'],
-      [{ c: 'setAutoPause', on: true }, 'notAllowed'],
+      [{ c: 'setAutoPause', on: 'yes' as never }, 'notAllowed'],
       [{ c: 'nonsense' } as never, 'notAllowed'],
     ];
     const before = JSON.stringify(w);

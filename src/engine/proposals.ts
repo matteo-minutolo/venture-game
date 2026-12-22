@@ -1,0 +1,91 @@
+/** The motions a shareholder with enough of a company may put on its agenda, and when they may not. */
+import { castVote, canPropose, isDecidingExit, openMotion, pendingMotions } from './governance';
+import { dividendOf, dividendPerShare } from './lifecycle';
+import { isRaising } from './rounds';
+import type {
+  Cents, CommandResult, Company, Id, Motion, ProposableKind, ProposalBlock, World,
+} from './types';
+
+export const PROPOSABLE_KINDS: ProposableKind[] = ['replaceCeo', 'dividend', 'seekSale', 'liquidation'];
+/** Days before a kind of motion the shareholders have rejected may be proposed to them again. */
+const REJECTED_COOLDOWN_DAYS = 90;
+/** Days a new CEO is left alone. */
+const NEW_CEO_DAYS = 365;
+/** Part of last year's profit a shareholder may ask to be paid out. */
+const PROPOSED_PAYOUT = 0.5;
+
+function rejectedLately(w: World, companyId: Id, kind: ProposableKind): boolean {
+  return w.motionIds.some((id) => {
+    const m = w.motions[id]!;
+    if (m.companyId !== companyId || m.kind !== kind || m.status !== 'rejected') return false;
+    // Votes from before there was a player have no result: the deadline is the latest it can be.
+    return w.day - (m.result?.day ?? m.deadlineDay) < REJECTED_COOLDOWN_DAYS;
+  });
+}
+
+function hasNewCeo(w: World, c: Company): boolean {
+  const since = w.roles.find((r) => r.companyId === c.id && r.kind === 'ceo')?.sinceDay;
+  // Whoever has led it since its foundation replaced nobody.
+  return since !== undefined && since !== c.foundedDay && w.day - since < NEW_CEO_DAYS;
+}
+
+/** What a shareholder's dividend would pay out in all; 0 if not even a cent a share. */
+function proposedDividend(w: World, c: Company): Cents {
+  const total = dividendOf(w, c, PROPOSED_PAYOUT);
+  return dividendPerShare(w, c, total) === 0 ? 0 : total;
+}
+
+/** Why the holder may not propose that motion now, or null if they may. */
+export function proposalBlock(
+  w: World,
+  companyId: Id,
+  holderId: Id,
+  kind: ProposableKind,
+): ProposalBlock | null {
+  const company = w.companies[companyId];
+  if (company === undefined) return 'ended';
+  if (!canPropose(w, companyId, holderId)) return 'belowThreshold';
+  // One that has passed but is not carried out yet counts too, or it could be passed twice.
+  const isPending = (m: Motion) => m.kind === kind && m.status !== 'rejected';
+  if (pendingMotions(w, companyId).some(isPending)) return 'alreadyOpen';
+  if (rejectedLately(w, companyId, kind)) return 'cooldown';
+  if (kind === 'replaceCeo' && hasNewCeo(w, company)) return 'cooldown';
+  if (kind === 'dividend') {
+    if (proposedDividend(w, company) === 0) return 'noProfit';
+    if (isDecidingExit(w, companyId) || isRaising(w, companyId)) return 'dealPending';
+  }
+  return null;
+}
+
+/** Puts the player's motion on the agenda; proposing it is not voting for it. */
+export function proposeMotion(
+  w: World,
+  player: Id,
+  companyId: Id,
+  kind: ProposableKind,
+): CommandResult {
+  if (!PROPOSABLE_KINDS.includes(kind)) return { ok: false, error: 'notAllowed' };
+  const block = proposalBlock(w, companyId, player, kind);
+  if (block === 'ended') return { ok: false, error: 'notFound' };
+  if (block === 'alreadyOpen') return { ok: false, error: 'alreadyOpen' };
+  if (block !== null) return { ok: false, error: 'notAllowed' };
+  const payload: Record<string, number> =
+    kind === 'dividend' ? { total: proposedDividend(w, w.companies[companyId]!) } : {};
+  openMotion(w, companyId, kind, player, payload);
+  return { ok: true };
+}
+
+/** The player's vote, in place of any earlier one; it weighs their shares and no more. */
+export function voteOnMotion(
+  w: World,
+  player: Id,
+  motionId: Id,
+  vote: 'yes' | 'no',
+): CommandResult {
+  const motion = w.motions[motionId];
+  if (motion?.status !== 'open') return { ok: false, error: 'notFound' };
+  const held = w.companies[motion.companyId]?.shares[player] ?? 0;
+  if (held === 0 || (vote !== 'yes' && vote !== 'no')) return { ok: false, error: 'notAllowed' };
+  castVote(w, motionId, player, vote);
+  return { ok: true };
+}

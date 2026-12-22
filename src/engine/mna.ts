@@ -123,10 +123,11 @@ function takeOver(w: World, target: Company, fundId: Id): void {
   // Asked now: the player is about to lose their shares.
   const aboutPlayer = concernsPlayer(w, target.id, null);
   cancelPendingOn(w, target.id);
+  // While those who were voting still have their shares.
+  voidMotionsOf(w, target.id);
   for (const { holderId, shares } of holdersOf(w, target.id)) {
     if (holderId !== fundId) transferShares(w, target.id, holderId, fundId, shares);
   }
-  voidMotionsOf(w, target.id);
   voidRoundsOf(w, target.id);
   // It was the former holders who wanted to sell.
   target.seekingSaleUntil = null;

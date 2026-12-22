@@ -26,6 +26,7 @@ export * from './worldgen';
 export * from './tick';
 export * from './invariants';
 export * from './rankings';
+export * from './proposals';
 export * from './player';
 export * from './viewTypes';
 export * from './views';

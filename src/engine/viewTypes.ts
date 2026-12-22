@@ -3,7 +3,8 @@
  * Types only, so that the interface can import them without any engine code.
  */
 import type {
-  Access, Cents, Day, Estimate, Id, Motion, MotionKind, NewsKind, Round, Stage, Tombstone,
+  Access, Cents, Day, Estimate, Id, Motion, MotionKind, NewsKind, ProposableKind, ProposalBlock,
+  Round, Stage, Tombstone,
 } from './types';
 
 export interface Header {
@@ -67,11 +68,19 @@ export interface CompanyView {
   holders: { holderId: Id; name: string; kind: string; stake: number }[];
   openRound: RoundView | null;
   openMotions: MotionView[];
+  /** Whether the observer's stake lets them put motions on the agenda. */
+  canPropose: boolean;
+  /** For each kind they could propose, whether they can now and, if not, why. */
+  proposals: Record<ProposableKind, ProposalOption>;
   news: NewsView[];
   sharesOutstanding: number;
   /** Null for whoever is not a player still in the game, and for an ended company. */
   position: PositionView | null;
 }
+
+export type ProposalOption =
+  | { available: true; reason: null }
+  | { available: false; reason: ProposalBlock };
 
 /** What the player has in a company, and how far they can go in trading its shares now. */
 export interface PositionView {
@@ -226,13 +235,25 @@ export interface MotionView {
   /** Null when the company itself proposes. */
   proposer: string | null;
   deadlineIso: string;
+  /** 0 once closed. */
   daysLeft: number;
+  /** When it closed; null while open. */
+  resolvedIso: string | null;
   threshold: Motion['threshold'];
+  /** Now, or when the vote closed. */
   myStake: number;
   myVote: 'yes' | 'no' | null;
-  /** Part of all the shares that voted yes, and no. */
+  /** Part of all the shares that voted yes, and no: so far, or when the vote closed. */
   yesShare: number;
   noShare: number;
+  /** The terms, by kind, with what they mean to the observer while the vote is open. */
   summary: Record<string, number | string>;
   status: Motion['status'];
+}
+
+export interface DecisionsView {
+  /** In the player's companies, voted or not; soonest deadline first. */
+  open: MotionView[];
+  /** Closed in the last 90 days, newest first. */
+  recent: MotionView[];
 }

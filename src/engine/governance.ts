@@ -9,8 +9,9 @@ import { runwayMonths } from './financials';
 import { aiEstimateValue } from './investors';
 import { stars } from './knowledge';
 import { newId } from './ledger';
+import { playerOf } from './playerBooks';
 import { PUBLIC } from './types';
-import type { Company, Id, Motion, MotionKind, World } from './types';
+import type { Company, Id, Motion, MotionKind, MotionResult, World } from './types';
 import { companyOf } from './util';
 import { annualProfit } from './valuation';
 
@@ -85,6 +86,40 @@ function finalOutcome(w: World, m: Motion): Outcome {
   return passed ? 'passed' : 'rejected';
 }
 
+/** How the vote stands now, with what `holderId` has in it. */
+export function countVotes(w: World, m: Motion, holderId: Id): Omit<MotionResult, 'day'> {
+  const company = companyOf(w, m.companyId);
+  return {
+    ...tally(company, m),
+    outstanding: company.sharesOutstanding,
+    playerShares: company.shares[holderId] ?? 0,
+  };
+}
+
+/** Closes a motion, noting how the vote stood when there is a player who may want to know. */
+function close(w: World, m: Motion, status: Exclude<Motion['status'], 'open'>): void {
+  m.status = status;
+  if (w.playerId === null || m.result !== undefined) return;
+  m.result = { day: w.day, ...countVotes(w, m, w.playerId) };
+}
+
+/** Whether the player can still vote on the motion and has not done so. */
+export function awaitsPlayer(w: World, m: Motion): boolean {
+  const player = playerOf(w);
+  return player !== null && !player.state.gameOver
+    && m.status === 'open' && m.votes[player.id] === undefined
+    && (w.companies[m.companyId]?.shares[player.id] ?? 0) > 0;
+}
+
+/** Forgets what no longer waits for the player: decided, voted, or in a company they have left. */
+export function refreshAttention(w: World): void {
+  if (w.playerId === null) return;
+  w.attention.motionIds = w.attention.motionIds.filter((id) => {
+    const m = w.motions[id];
+    return m !== undefined && awaitsPlayer(w, m);
+  });
+}
+
 export function openMotion(
   w: World,
   companyId: Id,
@@ -113,6 +148,7 @@ export function openMotion(
   w.motions[motion.id] = motion;
   w.motionIds.push(motion.id);
   company.pendingMotionIds.push(motion.id);
+  if (proposerId !== w.playerId && awaitsPlayer(w, motion)) w.attention.motionIds.push(motion.id);
   return motion;
 }
 
@@ -132,7 +168,8 @@ export function castVote(w: World, motionId: Id, holderId: Id, vote: 'yes' | 'no
     throw new Error(`holder ${holderId} has no shares of company ${motion.companyId}`);
   }
   motion.votes[holderId] = vote;
-  motion.status = earlyOutcome(w, motion) ?? 'open';
+  const outcome = earlyOutcome(w, motion);
+  if (outcome !== null) close(w, motion, outcome);
 }
 
 /** Whether the holder's stake gives them the right to put a motion on the agenda. */
@@ -206,7 +243,8 @@ export function stepMotionsDay(
           if (vote !== null) m.votes[holderId] = vote;
         }
       }
-      m.status = earlyOutcome(w, m) ?? (w.day >= m.deadlineDay ? finalOutcome(w, m) : 'open');
+      const outcome = earlyOutcome(w, m) ?? (w.day >= m.deadlineDay ? finalOutcome(w, m) : null);
+      if (outcome !== null) close(w, m, outcome);
     }
     if (m.status === 'open') continue;
     m.reported = true;
@@ -222,6 +260,6 @@ export function stepMotionsDay(
  * those closed by a vote but not yet returned by `stepMotionsDay`.
  */
 export function voidMotionsOf(w: World, companyId: Id): void {
-  for (const m of pendingMotions(w, companyId)) m.status = 'void';
+  for (const m of pendingMotions(w, companyId)) close(w, m, 'void');
   companyOf(w, companyId).pendingMotionIds = [];
 }

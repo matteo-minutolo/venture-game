@@ -119,7 +119,33 @@ export interface Motion {
   status: 'open' | 'passed' | 'rejected' | 'void';
   /** True once `stepMotionsDay` has returned it, so its outcome is applied only once. */
   reported: boolean;
+  /** How the vote ended; kept only in a world with a player, absent while open. */
+  result?: MotionResult;
 }
+
+/** The count on the day a motion closed, which later trades do not change; in shares. */
+export interface MotionResult {
+  day: Day;
+  yes: number;
+  no: number;
+  outstanding: number;
+  /** Held by the player. */
+  playerShares: number;
+}
+
+/** The motions a shareholder may put on the agenda. */
+export type ProposableKind = Extract<
+  MotionKind, 'replaceCeo' | 'dividend' | 'seekSale' | 'liquidation'
+>;
+
+/**
+ * Why a motion cannot be proposed now: the company is gone, the stake is too
+ * small, one of that kind awaits its outcome, one was rejected or the CEO
+ * changed too recently, there is nothing to pay out, or the company is being
+ * sold, listed or financed at a price that counts on the cash it has.
+ */
+export type ProposalBlock =
+  | 'ended' | 'belowThreshold' | 'alreadyOpen' | 'cooldown' | 'noProfit' | 'dealPending';
 
 /** An investment vehicle run by the game; it holds cash and shares under its own id. */
 export interface Fund {
@@ -172,7 +198,7 @@ export interface Tombstone {
 export type NewsKind =
   | 'founded' | 'roundOpened' | 'roundClosed' | 'roundFailed' | 'acquired' | 'ipo' | 'dividend'
   | 'bankrupt' | 'liquidated' | 'ceoChanged' | 'motionOpened' | 'motionResolved' | 'death'
-  | 'playerTrade' | 'playerForcedSale' | 'pendingCancelled';
+  | 'playerTrade' | 'playerForcedSale' | 'pendingCancelled' | 'playerAllotment' | 'playerDividend';
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -306,6 +332,22 @@ export interface World {
   macro: Macro;
   /** By sector id; each starts from the figures of the data pack. */
   markets: Record<string, SectorMarket>;
+  settings: Settings;
+  attention: Attention;
+}
+
+/** What the player has chosen about how the game runs; the engine itself does not use it. */
+export interface Settings {
+  autoPauseOnDecision: boolean;
+}
+
+/** What has come up for the player to decide (kept by governance.ts). */
+export interface Attention {
+  /**
+   * Open motions, ascending, that others opened while the player held shares of
+   * the company, and on which the player has not voted yet.
+   */
+  motionIds: Id[];
 }
 
 /** Who the player is and how rich they start. */
@@ -328,7 +370,7 @@ export type Command =
   | { c: 'cancelListing'; listingId: Id }
   | { c: 'setLifestyle'; level: 0 | 1 | 2 }
   | { c: 'castVote'; motionId: Id; vote: 'yes' | 'no' }
-  | { c: 'proposeMotion'; companyId: Id; kind: 'replaceCeo' | 'dividend' | 'seekSale' | 'liquidation' }
+  | { c: 'proposeMotion'; companyId: Id; kind: ProposableKind }
   | { c: 'setAutoPause'; on: boolean };
 
 export type ErrorCode =

@@ -148,16 +148,39 @@ export function stepFoundingMonth(w: World): void {
   }
 }
 
+/** Cash beyond the reserve that a dividend must not touch. */
+function spareCash(w: World, c: Company): Cents {
+  return balance(w, c.id) - DIVIDEND_RESERVE_MONTHS * c.costsM;
+}
+
+/** That part of last year's profit, as long as six months of costs stay in the company; or 0. */
+export function dividendOf(w: World, c: Company, payout: number): Cents {
+  return Math.max(0, Math.min(Math.floor(payout * annualProfit(c)), spareCash(w, c)));
+}
+
+/**
+ * What is left to pay of a dividend being voted. A shareholder's proposal must
+ * still leave the reserve in the company, however long the vote has taken.
+ */
+export function dividendDue(w: World, c: Company, m: Motion): Cents {
+  const total = m.payload.total!;
+  return m.proposerId === null ? total : Math.max(0, Math.min(total, spareCash(w, c)));
+}
+
+/** What each share gets if the company pays that dividend with the cash it has now. */
+export function dividendPerShare(w: World, c: Company, total: Cents): Cents {
+  const available = Math.min(total, Math.max(0, balance(w, c.id)));
+  return c.sharesOutstanding > 0 ? Math.floor(available / c.sharesOutstanding) : 0;
+}
+
 /**
  * Opens a motion to pay out part of the yearly profit of a mature company, as
  * long as six months of costs stay in it.
  */
 export function maybeProposeDividend(w: World, c: Company): Motion | null {
-  const profit = annualProfit(c);
-  if (c.stage !== 'mature' || profit <= 0) return null;
-  const spare = balance(w, c.id) - DIVIDEND_RESERVE_MONTHS * c.costsM;
-  const total = Math.min(Math.floor(w.pack.params.model.dividendPayout * profit), spare);
-  if (total <= 0) return null;
+  if (c.stage !== 'mature') return null;
+  const total = dividendOf(w, c, w.pack.params.model.dividendPayout);
+  if (total === 0) return null;
   const pending = pendingMotions(w, c.id).some(
     (m) => m.kind === 'dividend' && m.status === 'open',
   );
@@ -173,9 +196,7 @@ export function payDividend(w: World, companyId: Id, total: Cents): void {
   if (!Number.isSafeInteger(total) || total < 0) {
     throw new RangeError(`invalid dividend ${total}`);
   }
-  const available = Math.min(total, Math.max(0, balance(w, companyId)));
-  const perShare =
-    company.sharesOutstanding > 0 ? Math.floor(available / company.sharesOutstanding) : 0;
+  const perShare = dividendPerShare(w, company, total);
   if (perShare === 0) return;
   for (const { holderId, shares } of holdersOf(w, companyId)) {
     transfer(w, companyId, holderId, shares * perShare, 'dividend');

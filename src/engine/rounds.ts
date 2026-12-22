@@ -157,6 +157,19 @@ function reportRound(
   addNews(w, { kind, companyId: company.id, personId: null, data }, aboutPlayer);
 }
 
+/**
+ * Tells the player what became of the money they put in the round: the shares
+ * won, what they cost and what came back. Nothing for whoever did not subscribe.
+ */
+function reportAllotment(w: World, round: Round, shares: number): void {
+  const amount = w.playerId === null ? undefined : round.commitments[w.playerId];
+  if (amount === undefined) return;
+  const paid = shares * round.pricePerShare;
+  const { id: roundId, companyId, label, status } = round;
+  const data = { roundId, label, outcome: status, shares, paid, refunded: amount - paid };
+  addNews(w, { kind: 'playerAllotment', companyId, personId: null, data }, true);
+}
+
 /** Whether the amount is within the part of the target matching the holder's current stake. */
 function withinProRata(w: World, round: Round, holderId: Id, amount: Cents): boolean {
   const company = companyOf(w, round.companyId);
@@ -253,6 +266,7 @@ function closeRound(w: World, round: Round): void {
     refundAll(w, round, 'failed');
     company.lastFailedRoundDay = w.day;
     reportRound(w, company, round, 'roundFailed');
+    reportAllotment(w, round, 0);
     return;
   }
   for (const { holderId, amount, won } of results) {
@@ -266,6 +280,7 @@ function closeRound(w: World, round: Round): void {
   round.status = 'closed';
   company.roundsClosed += 1;
   reportRound(w, company, round, 'roundClosed');
+  reportAllotment(w, round, results.find((r) => r.holderId === w.playerId)?.won ?? 0);
 }
 
 /** Forgets the rounds that ended long ago. */

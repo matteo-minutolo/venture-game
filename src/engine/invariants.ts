@@ -2,6 +2,7 @@
  * Health check of the whole world, for tests and long runs: each part of the
  * world is read once, so it can be called every month even at full scale.
  */
+import { awaitsPlayer } from './governance';
 import { balance, totalCash } from './ledger';
 import { MAX_NET_WORTH_POINTS } from './player';
 import { escrowExpected } from './rounds';
@@ -136,6 +137,10 @@ function checkMotions(w: World, report: Report): void {
   let pending = 0;
   for (const m of Object.values(w.motions)) {
     checkIntegers(report, `motion ${m.id}`, m.payload);
+    if (m.result !== undefined) {
+      checkIntegers(report, `result of motion ${m.id}`, { ...m.result });
+      if (m.status === 'open') report(`motion ${m.id} is open but has a result`);
+    }
     const company = w.companies[m.companyId];
     if (m.status === 'open' && company === undefined) {
       report(`motion ${m.id} is open for missing company ${m.companyId}`);
@@ -152,6 +157,22 @@ function checkMotions(w: World, report: Report): void {
     if (!isAscending(ids)) report(`company ${id}: pending motions not ascending`);
   }
   if (listed !== pending) report(`${listed} motions listed as pending, ${pending} are`);
+}
+
+/** What waits for the player must really be waiting (see `Attention`). */
+function checkAttention(w: World, report: Report): void {
+  const { autoPauseOnDecision } = w.settings;
+  if (typeof autoPauseOnDecision !== 'boolean') {
+    report(`settings: autoPauseOnDecision is ${String(autoPauseOnDecision)}`);
+  }
+  const { motionIds } = w.attention;
+  if (!isAscending(motionIds)) report('attention: motions not ascending');
+  for (const id of motionIds) {
+    const motion = w.motions[id];
+    if (motion === undefined || !awaitsPlayer(w, motion)) {
+      report(`attention: motion ${id} does not await the player`);
+    }
+  }
 }
 
 function checkRounds(w: World, report: Report): void {
@@ -240,6 +261,7 @@ export function checkInvariants(w: World): string[] {
   for (const c of Object.values(w.companies)) checkCompany(w, c, report);
   checkCapTables(w, report);
   checkMotions(w, report);
+  checkAttention(w, report);
   checkRounds(w, report);
   checkPlayer(w, report);
   checkIds(report, 'companyIds', w.companyIds, w.companies);

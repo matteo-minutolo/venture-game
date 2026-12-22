@@ -8,29 +8,33 @@ import { isoFromDay, quarterStart } from './calendar';
 import { companiesOf, holdersOf, stake } from './captable';
 import { accessOf, estimate, stars } from './knowledge';
 import { balance } from './ledger';
-import { pendingMotions } from './governance';
+import { awaitsPlayer, canPropose, countVotes, pendingMotions } from './governance';
 import { FORCED_SALE_MONTHS, LAST_MONTH } from './insolvency';
+import { dividendDue, dividendPerShare } from './lifecycle';
 import { tradableToday } from './listed';
 import { age } from './people';
 import { sharesForSale } from './pending';
 import { playerEscrow, playerOf } from './playerBooks';
+import { PROPOSABLE_KINDS, proposalBlock } from './proposals';
 import { hash01 } from './rng';
 import { hasOpenRound } from './rounds';
 import { PUBLIC, WORLD } from './types';
 import type {
-  BuyOffer, Company, Estimate, Id, Listing, Motion, News, NewsKind, Stage, World,
+  BuyOffer, Company, Estimate, Id, Listing, Motion, News, NewsKind, ProposableKind, Stage, World,
 } from './types';
 import { companiesById, companyOf, mulDiv } from './util';
 import type {
   AcquirerView, CharacterView, CompanyFilter, CompanyRow, CompanySort, CompanyView, DealsView,
-  Header, ListingView, MotionView, NewsView, OfferView, OverviewView, PlayerWarning, PortfolioRow,
-  PositionView, RankRow, RoundView, RulesView,
+  DecisionsView, Header, ListingView, MotionView, NewsView, OfferView, OverviewView, PlayerWarning,
+  PortfolioRow, PositionView, ProposalOption, RankRow, RoundView, RulesView,
 } from './viewTypes';
 
 /** News shown on the page of a company. */
 const COMPANY_NEWS = 10;
 /** News shown on the player's first page. */
 const OVERVIEW_NEWS = 10;
+/** Days for which a closed vote is still listed among the player's. */
+const RECENT_DAYS = 90;
 /** The name of the public, for the interface to translate. */
 const PUBLIC_NAME = 'public';
 const STAGE_ORDER: Record<Stage, number> = {
@@ -64,6 +68,10 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   playerTrade: { open: ['side', 'shares', 'pricePerShare'], money: [] },
   playerForcedSale: { open: ['shares', 'amount'], money: [] },
   pendingCancelled: { open: ['what', 'reason', 'amount', 'shares'], money: [] },
+  playerAllotment: {
+    open: ['roundId', 'label', 'outcome', 'shares', 'paid', 'refunded'], money: [],
+  },
+  playerDividend: { open: ['gross', 'tax', 'net'], money: [] },
 };
 
 function personName(w: World, id: Id): string | null {
@@ -117,19 +125,23 @@ function knownNetWorth(w: World, obs: Id): Estimate {
   return total;
 }
 
-/** Open votes in which the observer has a say and has not said it. */
-function motionsAwaiting(w: World, obs: Id): Motion[] {
+/** Open votes of the companies the observer holds. */
+function openMotionsOf(w: World, obs: Id): Motion[] {
   return companiesOf(w, obs)
     .flatMap((id) => pendingMotions(w, id))
-    .filter((m) => m.status === 'open' && m.votes[obs] === undefined);
+    .filter((m) => m.status === 'open');
+}
+
+/** Open votes in which the player has a say and has not said it; none for any other observer. */
+function motionsAwaiting(w: World, obs: Id): Motion[] {
+  return obs === w.playerId ? openMotionsOf(w, obs).filter((m) => awaitsPlayer(w, m)) : [];
 }
 
 export function headerView(w: World, obs: Id): Header {
   const today = {
     dateIso: isoFromDay(w.day),
     day: w.day,
-    // Nothing waits for the player until they can vote.
-    pendingDecisions: 0,
+    pendingDecisions: motionsAwaiting(w, obs).length,
     gameOver: w.player?.gameOver ?? false,
   };
   // The observer of a world without a player owns nothing.
@@ -305,27 +317,116 @@ function roundView(w: World, obs: Id, c: Company): RoundView | null {
   };
 }
 
-function motionView(w: World, obs: Id, c: Company, m: Motion): MotionView {
-  const share = (vote: 'yes' | 'no') =>
-    holdersOf(w, c.id)
-      .filter(({ holderId }) => m.votes[holderId] === vote)
-      .reduce((sum, h) => sum + h.shares, 0) / c.sharesOutstanding;
+/** Rounded to the hundredth: it comes from an estimate anyway. Adding 0 rules out -0. */
+const roughly = (ratio: number) => Math.round(ratio * 100) / 100 + 0;
+
+/** How much more an offer is than what the observer thinks the company is worth, as fractions. */
+function premiumOf(w: World, obs: Id, c: Company, pricePerShare: number): Record<string, number> {
+  const { low, high } = estimate(w, obs, c, 'valuation');
+  if (low <= 0) return {};
+  const offer = pricePerShare * c.sharesOutstanding;
+  return { premiumLow: roughly(offer / high - 1), premiumHigh: roughly(offer / low - 1) };
+}
+
+/** What the motion offers to whoever has `myShares`: exact terms, and the same after it closed. */
+function termsOf(w: World, m: Motion, myShares: number): MotionView['summary'] {
+  switch (m.kind) {
+    case 'acquisition': {
+      const pricePerShare = m.payload.pricePerShare!;
+      const acquirer = acquirerOf(w, m.payload.acquirerId);
+      return {
+        ...(acquirer !== null && {
+          acquirerId: acquirer.id,
+          acquirerName: acquirer.name,
+          acquirerKind: acquirer.isCompany ? 'company' : 'fund',
+        }),
+        pricePerShare,
+        myProceeds: myShares * pricePerShare,
+      };
+    }
+    case 'capitalIncrease':
+      return { targetAmount: m.payload.targetAmount! };
+    case 'dividend':
+      return { total: m.payload.total! };
+    default:
+      return {};
+  }
+}
+
+/** What an open motion means today to a holder, as far as they can tell. */
+function prospectsOf(w: World, obs: Id, c: Company, m: Motion): MotionView['summary'] {
+  switch (m.kind) {
+    case 'acquisition':
+      return premiumOf(w, obs, c, m.payload.pricePerShare!);
+    case 'dividend': {
+      const perShare = dividendPerShare(w, c, dividendDue(w, c, m));
+      return { perShare, myGross: perShare * (c.shares[obs] ?? 0) };
+    }
+    case 'replaceCeo': {
+      const { low, high } = stars(w, obs, c, 'ceo');
+      const ceoName = personName(w, c.ceoId);
+      return { ...(ceoName !== null && { ceoName }), ceoStarsLow: low, ceoStarsHigh: high };
+    }
+    case 'liquidation': {
+      const { low, high } = estimate(w, obs, c, 'cash');
+      const perShare = (cash: number) => Math.floor(Math.max(0, cash) / c.sharesOutstanding);
+      return { cashPerShareLow: perShare(low), cashPerShareHigh: perShare(high) };
+    }
+    default:
+      return {};
+  }
+}
+
+/** For holders only, or former ones; the company of a closed motion may be gone. */
+function motionView(w: World, obs: Id, m: Motion): MotionView {
+  const company = w.companies[m.companyId];
+  const isOpen = m.status === 'open';
+  const { yes, no, outstanding, playerShares: myShares } = m.result ?? countVotes(w, m, obs);
   return {
     id: m.id,
-    companyId: c.id,
-    companyName: c.name,
+    companyId: m.companyId,
+    companyName: company?.name ?? w.tombstones[m.companyId]!.name,
     kind: m.kind,
     proposer: m.proposerId === null ? null : holderOf(w, m.proposerId).name,
     deadlineIso: isoFromDay(m.deadlineDay),
-    daysLeft: m.deadlineDay - w.day,
+    daysLeft: isOpen ? m.deadlineDay - w.day : 0,
+    resolvedIso: m.result === undefined ? null : isoFromDay(m.result.day),
     threshold: m.threshold,
-    myStake: stake(w, c.id, obs),
+    myStake: myShares / outstanding,
     myVote: m.votes[obs] ?? null,
-    yesShare: share('yes'),
-    noShare: share('no'),
-    summary: { ...m.payload },
+    yesShare: yes / outstanding,
+    noShare: no / outstanding,
+    summary: {
+      ...termsOf(w, m, myShares),
+      ...(isOpen && company !== undefined && prospectsOf(w, obs, company, m)),
+    },
     status: m.status,
   };
+}
+
+function proposalsView(w: World, obs: Id, companyId: Id): CompanyView['proposals'] {
+  const optionFor = (kind: ProposableKind): ProposalOption => {
+    const reason = proposalBlock(w, companyId, obs, kind);
+    return reason === null ? { available: true, reason } : { available: false, reason };
+  };
+  return Object.fromEntries(
+    PROPOSABLE_KINDS.map((kind) => [kind, optionFor(kind)]),
+  ) as CompanyView['proposals'];
+}
+
+/** The votes in the player's companies: those open now, and those that closed lately. */
+export function decisionsView(w: World, obs: Id): DecisionsView {
+  if (stateOf(w, obs) === null) return { open: [], recent: [] };
+  const open = openMotionsOf(w, obs)
+    .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id);
+  const recent = w.motionIds
+    .map((id) => w.motions[id]!)
+    .filter(({ result, votes }) =>
+      result !== undefined && w.day - result.day <= RECENT_DAYS
+      && (result.playerShares > 0 || votes[obs] !== undefined))
+    .sort((a, b) => b.result!.day - a.result!.day || b.id - a.id);
+  const view = (m: Motion) => motionView(w, obs, m);
+  return { open: open.map(view), recent: recent.map(view) };
 }
 
 /**
@@ -446,7 +547,9 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
         ? []
         : pendingMotions(w, c.id)
             .filter((m) => m.status === 'open')
-            .map((m) => motionView(w, obs, c, m)),
+            .map((m) => motionView(w, obs, m)),
+    canPropose: obs === w.playerId && canPropose(w, c.id, obs),
+    proposals: proposalsView(w, obs, c.id),
     news: companyNews(w, obs, c.id),
     sharesOutstanding: c.sharesOutstanding,
     position: positionView(w, obs, c),
@@ -475,6 +578,8 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     holders: [],
     openRound: null,
     openMotions: [],
+    canPropose: false,
+    proposals: proposalsView(w, obs, id),
     news: companyNews(w, obs, id),
     sharesOutstanding: 0,
     position: null,
@@ -653,7 +758,7 @@ export function overviewView(w: World, obs: Id): OverviewView {
     netWorthSeries: state.netWorthHistory.map(({ day, value }) => ({
       dateIso: isoFromDay(day), value,
     })),
-    pending: motionsAwaiting(w, obs).map((m) => motionView(w, obs, companyOf(w, m.companyId), m)),
+    pending: motionsAwaiting(w, obs).map((m) => motionView(w, obs, m)),
     news: newsView(w, obs, 0, OVERVIEW_NEWS, true).rows,
     warnings,
   };

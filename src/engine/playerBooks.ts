@@ -5,6 +5,7 @@
  */
 import { transferShares } from './captable';
 import { balance, transfer } from './ledger';
+import { addNews } from './news';
 import { WORLD } from './types';
 import type { Cents, Id, PlayerState, World } from './types';
 import { companyOf, mulDiv } from './util';
@@ -14,14 +15,15 @@ export function playerOf(w: World): { id: Id; state: PlayerState } | null {
   return w.playerId === null || w.player === null ? null : { id: w.playerId, state: w.player };
 }
 
-/** Takes the tax on an amount just earned, rounded to the nearest cent. */
-function payTax(w: World, taxable: Cents): void {
+/** Takes the tax on an amount just earned, rounded to the nearest cent, and returns it. */
+function payTax(w: World, taxable: Cents): Cents {
   const player = playerOf(w)!;
   const millionths = Math.round(w.pack.params.taxRate * 1_000_000);
   const { quotient, remainder } = mulDiv(taxable, millionths, 1_000_000);
   const tax = quotient + (remainder >= 500_000 ? 1 : 0);
   transfer(w, player.id, WORLD, tax, 'tax');
   player.state.taxPaidTotal += tax;
+  return tax;
 }
 
 /** Adds what the player paid for shares to their cost; does nothing for any other holder. */
@@ -72,8 +74,13 @@ export function onPlayerProceeds(
   sharesSold: number,
 ): void {
   if (playerOf(w) === null) return;
-  if (kind === 'dividend') payTax(w, amount);
+  if (kind === 'dividend') reportDividend(w, companyId, amount, payTax(w, amount));
   else realise(w, companyId, sharesSold, amount);
+}
+
+function reportDividend(w: World, companyId: Id, gross: Cents, tax: Cents): void {
+  const data = { gross, tax, net: gross - tax };
+  addNews(w, { kind: 'playerDividend', companyId, personId: null, data }, true);
 }
 
 /** Moves private shares of the player to a buyer who has the cash. */

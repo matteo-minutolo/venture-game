@@ -45,6 +45,8 @@ export function mkWorld(seed: number): World {
     tradedToday: {},
     macro: { sentiment: 0, growth: 0, rate: 0.03 },
     markets: initialMarkets(pack),
+    settings: { autoPauseOnDecision: true },
+    attention: { motionIds: [] },
   };
 }
 

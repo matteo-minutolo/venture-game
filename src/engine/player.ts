@@ -5,6 +5,7 @@
  */
 import { companiesOf, transferShares } from './captable';
 import type { Start } from './datapack';
+import { refreshAttention } from './governance';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
 import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
 import { balance, newId, transfer } from './ledger';
@@ -15,6 +16,7 @@ import { createPerson } from './people';
 import {
   onPlayerPurchase, playerEscrow, playerOf, playerShortfall, sellPrivate,
 } from './playerBooks';
+import { proposeMotion, voteOnMotion } from './proposals';
 import { hash01 } from './rng';
 import { commit, withdraw } from './rounds';
 import { ESCROW, WORLD } from './types';
@@ -171,6 +173,13 @@ function listForSale(
 
 /** Does what the player asks, or says why not and changes nothing. */
 export function applyCommand(w: World, cmd: Command): CommandResult {
+  const result = carryOut(w, cmd);
+  // A vote, or a sale of all the shares, leaves nothing to decide.
+  if (result.ok) refreshAttention(w);
+  return result;
+}
+
+function carryOut(w: World, cmd: Command): CommandResult {
   const player = playerOf(w);
   if (player === null) return refuse('notAllowed');
   const { id, state } = player;
@@ -200,8 +209,16 @@ export function applyCommand(w: World, cmd: Command): CommandResult {
       if (![0, 1, 2].includes(cmd.level)) return refuse('invalidAmount');
       state.lifestyle = cmd.level;
       return OK;
+    case 'castVote':
+      return voteOnMotion(w, id, cmd.motionId, cmd.vote);
+    case 'proposeMotion':
+      return proposeMotion(w, id, cmd.companyId, cmd.kind);
+    case 'setAutoPause':
+      if (typeof cmd.on !== 'boolean') return refuse('notAllowed');
+      w.settings.autoPauseOnDecision = cmd.on;
+      return OK;
     default:
-      // Votes, motions and automatic pauses do not exist yet.
+      // A message the types do not allow.
       return refuse('notAllowed');
   }
 }

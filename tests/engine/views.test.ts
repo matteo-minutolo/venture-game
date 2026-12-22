@@ -2,16 +2,16 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { dayFromIso, isoFromDay } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
-import { estimate } from '../../src/engine/knowledge';
+import { estimate, stars } from '../../src/engine/knowledge';
 import { loadDataPack } from '../../src/engine/datapack';
 import { openMotion } from '../../src/engine/governance';
 import { transfer } from '../../src/engine/ledger';
-import { endCompany } from '../../src/engine/lifecycle';
+import { endCompany, payDividend } from '../../src/engine/lifecycle';
 import { addNews } from '../../src/engine/news';
 import { netWorth } from '../../src/engine/people';
 import { openRound } from '../../src/engine/rounds';
 import { PUBLIC, WORLD } from '../../src/engine/types';
-import type { MonthPoint, World } from '../../src/engine/types';
+import type { Id, MonthPoint, NewsKind, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
 import { companiesView, companyView, headerView, newsView, rankingsView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
@@ -249,12 +249,150 @@ describe('views', () => {
     const [first, second] = rankingsView(w, WORLD, 'persons', 2);
     expect(first).toMatchObject({ rank: 1, id: holder, isPlayer: false });
     expect(first!.value).toEqual({
-      low: seen.low + Math.round(0.6 * cap),
-      high: seen.high + Math.round(0.6 * cap),
+      low: Number((seen.low + 0.6 * cap).toPrecision(2)),
+      high: Number((seen.high + 0.6 * cap).toPrecision(2)),
       exact: false,
     });
     expect(second).toMatchObject({ rank: 2, id: outsider, value: { low: 1_00, high: 1_00, exact: false } });
     w.playerId = outsider;
     expect(rankingsView(w, WORLD, 'persons', 2).map((r) => r.isPlayer)).toEqual([false, true]);
+  });
+
+  it('shows one public estimate of a company the observer holds nothing of', () => {
+    const { w, outsider, priv } = setup();
+    w.playerId = outsider;
+    const page = companyView(w, outsider, priv.id);
+    const listedRow = companiesView(w, outsider, { text: 'Alfa' }, BY_NAME, 0, 1).rows[0]!;
+    const ranked = rankingsView(w, outsider, 'companies', 10).find((r) => r.id === priv.id)!;
+    expect(page.row!.valuation).toEqual(estimate(w, WORLD, priv, 'valuation'));
+    expect(listedRow.valuation).toEqual(page.row!.valuation);
+    expect(ranked.value).toEqual(page.row!.valuation);
+    expect(page.row!.revenueY).toEqual(estimate(w, WORLD, priv, 'revenueY'));
+    expect(page.profitY).toEqual(estimate(w, WORLD, priv, 'profitY'));
+    expect(page.cash).toEqual(estimate(w, WORLD, priv, 'cash'));
+    expect(page.qualityStars).toEqual(stars(w, WORLD, priv, 'quality'));
+    expect(page.ceo!.stars).toEqual(stars(w, WORLD, priv, 'ceo'));
+  });
+
+  it('ends the valuation history of a holder at the estimate shown', () => {
+    const { w, holder, priv, listed } = setup();
+    for (const c of [priv, listed]) {
+      const v = companyView(w, holder, c.id);
+      const { low, high } = v.row!.valuation;
+      expect(v.history!.at(-1)!.valuation).toBe(Math.round(Math.sqrt(low * high)));
+    }
+  });
+
+  it('keeps the past of a company whose value reached zero, without giving it away', () => {
+    const { w, holder, priv } = setup();
+    priv.history.at(-1)!.valuation = 0;
+    const shown = () => companyView(w, holder, priv.id).history!.map((p) => p.valuation);
+    expect(shown().at(-1)).toBe(0);
+    expect(shown().slice(0, -1).every((v) => v > 0)).toBe(true);
+    priv.debt = 1_000_000_000_00; // worth nothing today too
+    expect(trueValuation(w, priv)).toBe(0);
+    const past = shown().slice(0, -1);
+    expect(past.every((v, i) => v > 0 && v !== priv.history[i]!.valuation)).toBe(true);
+  });
+
+  /** Money a private company paid out, as news; the holder is the player. */
+  function afterDividend() {
+    const s = setup();
+    s.w.playerId = s.holder;
+    payDividend(s.w, s.priv.id, 6_000_00);
+    return s;
+  }
+
+  const dividends = (w: World, obs: Id, companyId: Id) => [
+    newsView(w, obs, 0, 10, false).rows.find((n) => n.companyId === companyId)!.data,
+    companyView(w, obs, companyId).news[0]!.data,
+  ];
+
+  it('hides the amounts of a private company’s dividend from outsiders', () => {
+    const { w, holder, outsider, priv } = afterDividend();
+    expect(dividends(w, outsider, priv.id)).toEqual([{}, {}]);
+    expect(dividends(w, WORLD, priv.id)).toEqual([{}, {}]);
+    const paid = { total: 6_000_00, perShare: 1 };
+    expect(dividends(w, holder, priv.id)).toEqual([paid, paid]);
+    priv.listed = true;
+    priv.price = 100;
+    expect(dividends(w, outsider, priv.id)).toEqual([paid, paid]);
+  });
+
+  it('hides the amounts of an ended company, even from its former holders', () => {
+    const { w, holder, priv } = afterDividend();
+    endCompany(w, priv.id, 'bankrupt');
+    for (const data of dividends(w, holder, priv.id)) expect(data).not.toHaveProperty('total');
+    expect(JSON.stringify(companyView(w, holder, priv.id).news)).not.toContain('600000');
+  });
+
+  it('passes on only the allowed details of every kind of news', () => {
+    const PUBLIC_KEYS: Record<NewsKind, string[]> = {
+      founded: ['name'],
+      roundOpened: ['name', 'roundId', 'label'],
+      roundClosed: ['name', 'roundId', 'label'],
+      roundFailed: ['name', 'roundId', 'label'],
+      acquired: ['name', 'acquirerId'],
+      ipo: ['shares'],
+      dividend: [],
+      bankrupt: ['name'],
+      liquidated: ['name'],
+      ceoChanged: ['name'],
+      motionOpened: ['motionId', 'motion'],
+      motionResolved: ['motionId', 'motion', 'outcome'],
+      death: ['name'],
+      playerTrade: [],
+      playerForcedSale: [],
+      pendingCancelled: [],
+    };
+    const KEYS = [
+      'name', 'roundId', 'label', 'targetAmount', 'raised', 'total', 'perShare', 'price',
+      'pricePerShare', 'shares', 'acquirerId', 'motionId', 'motion', 'outcome', 'secret',
+      'quality', 'constructor',
+    ];
+    const data = Object.fromEntries(KEYS.map((k) => [k, 1]));
+    const { w, outsider, priv } = setup();
+    for (const kind of [...Object.keys(PUBLIC_KEYS), 'unheardOf'] as NewsKind[]) {
+      addNews(w, { kind, companyId: priv.id, personId: null, data });
+      const expected = PUBLIC_KEYS[kind] ?? [];
+      const seen = [newsView(w, outsider, 0, 1, false).rows[0]!, companyView(w, outsider, priv.id).news[0]!];
+      for (const n of seen) expect(Object.keys(n.data).sort(), kind).toEqual([...expected].sort());
+    }
+  });
+
+  it('shows the price of an acquisition to who held shares then', () => {
+    const { w, holder, outsider, priv } = setup();
+    w.playerId = holder;
+    addNews(w, { kind: 'acquired', companyId: priv.id, personId: null, data: { pricePerShare: 5 } });
+    endCompany(w, priv.id, 'acquired');
+    const acquisition = (obs: Id) =>
+      newsView(w, obs, 0, 10, false).rows.find((n) => n.data.pricePerShare !== undefined);
+    expect(acquisition(holder)!.data).toEqual({ pricePerShare: 5 });
+    expect(acquisition(outsider)).toBeUndefined();
+    expect(acquisition(WORLD)).toBeUndefined();
+  });
+
+  it('changes nothing by looking', () => {
+    const { w, holder, outsider, priv, listed } = setup();
+    w.playerId = holder;
+    openRound(w, priv.id, 100_000_00);
+    openMotion(w, priv.id, 'dividend', null, { total: 5_000_00 });
+    payDividend(w, listed.id, 6_000_00);
+    for (const [world_, ids] of [[w, [priv.id, listed.id]], [world, world.companyIds]] as const) {
+      const before = JSON.stringify(world_);
+      for (const obs of [WORLD, holder, outsider]) {
+        headerView(world_, world_ === w ? obs : WORLD);
+        for (const by of ['name', 'sector', 'stage', 'founded', 'revenueY', 'valuation', 'myStake'] as const) {
+          companiesView(world_, obs, { openRound: false }, { by, dir: 'asc' }, 0, 20);
+        }
+        for (const id of ids) companyView(world_, obs, id);
+        newsView(world_, obs, 0, 50, false);
+        rankingsView(world_, obs, 'persons', 20);
+        rankingsView(world_, obs, 'companies', 20);
+      }
+      expect(JSON.stringify(world_)).toBe(before);
+    }
+    expect(w.news.length).toBeGreaterThan(0);
+    expect(Object.keys(world.rounds).length).toBeGreaterThan(0);
   });
 });

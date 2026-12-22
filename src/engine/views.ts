@@ -10,11 +10,11 @@ import { accessOf, estimate, stars } from './knowledge';
 import { balance } from './ledger';
 import { pendingMotions } from './governance';
 import { age } from './people';
+import { hash01 } from './rng';
 import { hasOpenRound } from './rounds';
 import { PUBLIC, WORLD } from './types';
-import type { Cents, Company, Estimate, Id, Motion, News, Stage, World } from './types';
+import type { Company, Estimate, Id, Motion, News, NewsKind, Stage, World } from './types';
 import { companiesById, companyOf, mulDiv } from './util';
-import { trueValuation } from './valuation';
 import type {
   CompanyFilter, CompanyRow, CompanySort, CompanyView, Header, MotionView, NewsView, RankRow,
   RoundView,
@@ -28,6 +28,33 @@ const STAGE_ORDER: Record<Stage, number> = {
   idea: 0, seed: 1, early: 2, growth: 3, mature: 4, decline: 5,
 };
 const byItalian = new Intl.Collator('it').compare;
+/** A holder's valuation of a private company is about this much off, either way. */
+const HISTORY_BLUR = 1.1;
+/** Keeps the draw behind a blurred history apart from other draws with `hash01`. */
+const HISTORY_SALT = 3;
+
+/**
+ * The details of each kind of news that may be shown: `open` to anyone, `money`
+ * only to who may read the company's amounts. Anything not listed is never shown.
+ */
+const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
+  founded: { open: ['name'], money: [] },
+  roundOpened: { open: ['name', 'roundId', 'label'], money: ['targetAmount'] },
+  roundClosed: { open: ['name', 'roundId', 'label'], money: ['raised'] },
+  roundFailed: { open: ['name', 'roundId', 'label'], money: ['targetAmount'] },
+  acquired: { open: ['name', 'acquirerId'], money: ['price', 'pricePerShare'] },
+  ipo: { open: ['shares'], money: ['price', 'raised'] },
+  dividend: { open: [], money: ['total', 'perShare'] },
+  bankrupt: { open: ['name'], money: [] },
+  liquidated: { open: ['name'], money: [] },
+  ceoChanged: { open: ['name'], money: [] },
+  motionOpened: { open: ['motionId', 'motion'], money: [] },
+  motionResolved: { open: ['motionId', 'motion', 'outcome'], money: [] },
+  death: { open: ['name'], money: [] },
+  playerTrade: { open: [], money: [] },
+  playerForcedSale: { open: [], money: [] },
+  pendingCancelled: { open: [], money: [] },
+};
 
 function personName(w: World, id: Id): string | null {
   const p = w.persons[id];
@@ -41,6 +68,14 @@ function holderOf(w: World, id: Id): { name: string; kind: string } {
   const fund = w.funds[id];
   if (fund !== undefined) return { name: fund.name, kind: 'fund' };
   return { name: companyOf(w, id).name, kind: 'company' };
+}
+
+/**
+ * Whose eyes a company is seen through. All outsiders see the same public
+ * figures: a second estimate of their own would narrow them down.
+ */
+function eyesOn(w: World, obs: Id, c: Company): Id {
+  return accessOf(w, obs, c) === 'outsider' ? WORLD : obs;
 }
 
 /** Cash plus what the observer thinks their holdings are worth. */
@@ -80,6 +115,7 @@ export function headerView(w: World, obs: Id): Header {
 }
 
 function rowOf(w: World, obs: Id, c: Company): CompanyRow {
+  const eyes = eyesOn(w, obs, c);
   return {
     id: c.id,
     name: c.name,
@@ -87,8 +123,8 @@ function rowOf(w: World, obs: Id, c: Company): CompanyRow {
     stage: c.stage,
     foundedIso: isoFromDay(c.foundedDay),
     listed: c.listed,
-    revenueY: estimate(w, obs, c, 'revenueY'),
-    valuation: estimate(w, obs, c, 'valuation'),
+    revenueY: estimate(w, eyes, c, 'revenueY'),
+    valuation: estimate(w, eyes, c, 'valuation'),
     myStake: stake(w, c.id, obs),
     hasOpenRound: hasOpenRound(w, c.id),
   };
@@ -124,7 +160,7 @@ function sortKey(w: World, obs: Id, by: CompanySort['by']): (c: Company) => numb
     case 'revenueY':
     case 'valuation':
       return (c) => {
-        const { low, high } = estimate(w, obs, c, by);
+        const { low, high } = estimate(w, eyesOn(w, obs, c), c, by);
         return (low + high) / 2;
       };
     case 'myStake':
@@ -158,7 +194,25 @@ export function companiesView(
   return { total: sorted.length, rows: page.map(({ c }) => rowOf(w, obs, c)) };
 }
 
-function newsItem(w: World, n: News): NewsView {
+/**
+ * Amounts are public for listed companies and known to shareholders; who held
+ * shares of an acquired company still knows what they were paid.
+ */
+function maySeeMoney(w: World, obs: Id, n: News): boolean {
+  const company = n.companyId === null ? undefined : w.companies[n.companyId];
+  if (company !== undefined && (company.listed || (company.shares[obs] ?? 0) > 0)) return true;
+  return n.kind === 'acquired' && n.concernsPlayer && obs === w.playerId;
+}
+
+function newsDetails(w: World, obs: Id, n: News): News['data'] {
+  // A loaded game may hold a kind this version has never heard of.
+  if (!Object.hasOwn(NEWS_KEYS, n.kind)) return {};
+  const { open, money } = NEWS_KEYS[n.kind];
+  const allowed = maySeeMoney(w, obs, n) ? [...open, ...money] : open;
+  return Object.fromEntries(Object.entries(n.data).filter(([key]) => allowed.includes(key)));
+}
+
+function newsItem(w: World, obs: Id, n: News): NewsView {
   const id = n.companyId;
   const company = id === null ? undefined : (w.companies[id] ?? w.tombstones[id]);
   return {
@@ -168,7 +222,7 @@ function newsItem(w: World, n: News): NewsView {
     companyId: id,
     companyName: company?.name ?? null,
     personName: n.personId === null ? null : personName(w, n.personId),
-    data: { ...n.data },
+    data: newsDetails(w, obs, n),
     concernsPlayer: n.concernsPlayer,
   };
 }
@@ -176,7 +230,7 @@ function newsItem(w: World, n: News): NewsView {
 /** Newest first. */
 export function newsView(
   w: World,
-  _obs: Id,
+  obs: Id,
   offset: number,
   limit: number,
   onlyMine: boolean,
@@ -184,14 +238,14 @@ export function newsView(
   const found = w.news.filter((n) => !onlyMine || n.concernsPlayer).reverse();
   const from = Math.max(0, offset);
   const page = found.slice(from, from + Math.max(0, limit));
-  return { total: found.length, rows: page.map((n) => newsItem(w, n)) };
+  return { total: found.length, rows: page.map((n) => newsItem(w, obs, n)) };
 }
 
-function companyNews(w: World, companyId: Id): NewsView[] {
+function companyNews(w: World, obs: Id, companyId: Id): NewsView[] {
   const found: NewsView[] = [];
   for (let i = w.news.length - 1; i >= 0 && found.length < COMPANY_NEWS; i--) {
     const n = w.news[i]!;
-    if (n.companyId === companyId) found.push(newsItem(w, n));
+    if (n.companyId === companyId) found.push(newsItem(w, obs, n));
   }
   return found;
 }
@@ -241,31 +295,40 @@ function motionView(w: World, obs: Id, c: Company, m: Motion): MotionView {
 }
 
 /**
+ * What the observer's valuation of today implies about the past: the true values
+ * times this. It puts the last visible month with a value at today's estimate.
+ */
+function historyScale(w: World, obs: Id, c: Company, visible: Company['history']): number {
+  const { low, high } = estimate(w, obs, c, 'valuation');
+  const today = Math.sqrt(low * high);
+  const anchor = [...visible].reverse().find((p) => p.valuation > 0);
+  if (today > 0 && anchor !== undefined) return today / anchor.valuation;
+  // Nothing to anchor to: blur by as much as a holder's estimate is off.
+  return HISTORY_BLUR ** (2 * hash01(w.seed, obs, c.id, HISTORY_SALT) - 1);
+}
+
+/**
  * The accounts of past months, for holders and listed companies; the others see
- * them a quarter late. The true value of each month is never shown: it is scaled
- * by what the observer thinks the company is worth today, relative to the truth.
+ * them a quarter late. The true value of each month is never shown.
  */
 function historyView(w: World, obs: Id, c: Company): CompanyView['history'] {
   const access = accessOf(w, obs, c);
   if (access === 'outsider') return null;
   const cutoff = access === 'holder' ? w.day : quarterStart(w.day);
-  const { low, high } = estimate(w, obs, c, 'valuation');
-  const truth = trueValuation(w, c);
-  const scale = truth === 0 ? 0 : Math.sqrt(low * high) / truth;
-  const seen = (valuation: Cents) => Math.round(valuation * scale);
-  return c.history
-    .filter((p) => p.day <= cutoff)
-    .map((p) => ({
-      dateIso: isoFromDay(p.day),
-      revenue: p.revenue,
-      profit: p.profit,
-      valuation: seen(p.valuation),
-    }));
+  const visible = c.history.filter((p) => p.day <= cutoff);
+  const scale = historyScale(w, obs, c, visible);
+  return visible.map((p) => ({
+    dateIso: isoFromDay(p.day),
+    revenue: p.revenue,
+    profit: p.profit,
+    valuation: Math.round(p.valuation * scale),
+  }));
 }
 
 function liveView(w: World, obs: Id, c: Company): CompanyView {
   const ceo = w.persons[c.ceoId];
   const access = accessOf(w, obs, c);
+  const eyes = eyesOn(w, obs, c);
   return {
     status: 'live',
     row: rowOf(w, obs, c),
@@ -277,12 +340,12 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
             id: ceo.id,
             name: `${ceo.firstName} ${ceo.lastName}`,
             age: age(w, ceo),
-            stars: stars(w, obs, c, 'ceo'),
+            stars: stars(w, eyes, c, 'ceo'),
           },
-    qualityStars: stars(w, obs, c, 'quality'),
+    qualityStars: stars(w, eyes, c, 'quality'),
     access,
-    profitY: estimate(w, obs, c, 'profitY'),
-    cash: estimate(w, obs, c, 'cash'),
+    profitY: estimate(w, eyes, c, 'profitY'),
+    cash: estimate(w, eyes, c, 'cash'),
     employees: c.employees,
     price: c.listed ? c.price : null,
     history: historyView(w, obs, c),
@@ -299,7 +362,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
         : pendingMotions(w, c.id)
             .filter((m) => m.status === 'open')
             .map((m) => motionView(w, obs, c, m)),
-    news: companyNews(w, c.id),
+    news: companyNews(w, obs, c.id),
   };
 }
 
@@ -324,7 +387,7 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     holders: [],
     openRound: null,
     openMotions: [],
-    news: companyNews(w, id),
+    news: companyNews(w, obs, id),
   };
 }
 
@@ -354,7 +417,9 @@ function publicNetWorth(
     high += part * value.high;
     rank += part * middle(value);
   }
-  return { value: { low: Math.round(low), high: Math.round(high), exact: false }, rank };
+  // Rounded, or the ends would give away the exact cash.
+  const rough = (x: number) => Number(x.toPrecision(2));
+  return { value: { low: rough(low), high: rough(high), exact: false }, rank };
 }
 
 interface Ranked {

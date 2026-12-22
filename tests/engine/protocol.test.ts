@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SimClient } from '../../src/worker/client';
 import { createSimHandler } from '../../src/worker/handler';
 import type { FromWorker, ToWorker } from '../../src/worker/protocol';
@@ -178,5 +178,38 @@ describe('SimClient', () => {
     worker.onerror!({ message: 'crash' });
     await expect(made).rejects.toThrow('crash');
     await expect(query).rejects.toThrow('crash');
+  });
+});
+
+describe('sim worker', () => {
+  it('schedules slices about a frame apart, and back to back only at max speed', async () => {
+    vi.useFakeTimers();
+    const worker = { postMessage: () => {}, onmessage: (() => {}) as (e: { data: ToWorker }) => void };
+    vi.stubGlobal('self', worker);
+    const timer = vi.spyOn(globalThis, 'setTimeout');
+    await import('../../src/worker/sim.worker');
+    const send = (data: ToWorker) => worker.onmessage({ data });
+    const delayOfNextSlice = () => {
+      timer.mockClear();
+      vi.advanceTimersToNextTimer();
+      return timer.mock.calls.at(-1)?.[1];
+    };
+
+    send({ t: 'new', options: OPTIONS, player: null });
+    expect(vi.getTimerCount()).toBe(0);
+    send({ t: 'speed', speed: 30 });
+    expect(delayOfNextSlice()).toBe(16);
+    send({ t: 'speed', speed: 'max' });
+    // Every reading of the clock is past the budget, so a slice runs one day.
+    let t = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (t += 20));
+    vi.advanceTimersToNextTimer(); // the slice already due
+    expect(delayOfNextSlice()).toBe(0);
+    send({ t: 'speed', speed: 0 });
+    vi.runOnlyPendingTimers();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 });

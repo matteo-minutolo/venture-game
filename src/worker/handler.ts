@@ -145,6 +145,9 @@ export function createSimHandler(post: (m: FromWorker) => void) {
     get world() {
       return world;
     },
+    get speed() {
+      return speed;
+    },
     /** True while time passes. */
     get running() {
       return world !== null && speed !== 0;

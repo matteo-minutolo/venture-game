@@ -4,7 +4,7 @@
  */
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import {
-  addPlayer, balance, checkInvariants, companyView, createWorld, holdersOf, loadDataPack,
+  addPlayer, applyCommand, balance, castVote, checkInvariants, companyView, createWorld, holdersOf, loadDataPack,
   openMotion, openRound, transfer, transferShares, WORLD,
 } from '../src/engine';
 import { onPlayerPurchase } from '../src/engine/playerBooks';
@@ -38,6 +38,15 @@ const isSolid = (w: World, c: Company) =>
   c.stage === 'growth' && c.pendingMotionIds.length === 0 && c.revenueM > c.costsM
   && balance(w, c.id) > 7 * c.costsM;
 
+/** The same part of the first solid companies that can spare it. */
+function giveSome(w: World, player: Id, companies: Company[], count: number, part: number): Company[] {
+  const given: Company[] = [];
+  for (const c of companies) {
+    if (given.length < count && isSolid(w, c) && give(w, player, c, part)) given.push(c);
+  }
+  return given;
+}
+
 /** A fund with enough to buy any company. */
 function richFund(w: World): Id {
   const { id } = Object.values(w.funds)[0]!;
@@ -57,6 +66,13 @@ const WORLDS: Record<string, () => World> = {
     return w;
   },
 
+  /** In the red without a single share: the end comes at the third month end. */
+  broke() {
+    const { w, player } = firstDay();
+    transfer(w, player, WORLD, balance(w, player) + 3_000_00, 'living');
+    return w;
+  },
+
   /** 20% of a company whose shareholders vote on its CEO. */
   vote() {
     const { w, player, privates } = firstDay();
@@ -70,6 +86,41 @@ const WORLDS: Record<string, () => World> = {
     const { w, player, privates } = firstDay();
     const c = privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.2))!;
     openRound(w, c.id, 2_000_000_00);
+    return w;
+  },
+
+  /** 20% of a company whose shareholders have just approved a capital increase: the round opens tomorrow. */
+  approved() {
+    const { w, player, privates } = firstDay();
+    const c = privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.2))!;
+    const { id } = openMotion(w, c.id, 'capitalIncrease', null, { targetAmount: 2_000_000_00 });
+    for (const { holderId } of holdersOf(w, c.id)) {
+      if (holderId !== player) castVote(w, id, holderId, 'yes');
+    }
+    applyCommand(w, { c: 'castVote', motionId: id, vote: 'yes' });
+    return w;
+  },
+
+  /** Small parts of ten companies that vote on a dividend, and of one that votes on something else. */
+  dividends() {
+    const { w, player, privates } = firstDay();
+    const chosen = giveSome(w, player, privates, 11, 0.03);
+    chosen.forEach((c, i) => {
+      if (i === 0) openMotion(w, c.id, 'seekSale', null);
+      else openMotion(w, c.id, 'dividend', null, { total: Math.floor(balance(w, c.id) / 2) });
+    });
+    return w;
+  },
+
+  /** Three lots for sale: at a fair price, too dear, and too dear for over a year. */
+  selling() {
+    const { w, player, privates } = firstDay();
+    const chosen = giveSome(w, player, privates, 3, 0.2);
+    chosen.forEach((c, i) => {
+      const pricePerShare = Math.round(highPrice(w, player, c) * (i === 0 ? 0.9 : 1.6));
+      applyCommand(w, { c: 'listForSale', companyId: c.id, shares: 100, pricePerShare });
+    });
+    Object.values(w.player!.listings).at(-1)!.openedDay -= 500;
     return w;
   },
 

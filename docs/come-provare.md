@@ -7,7 +7,7 @@ Serve un computer: non è fatto per telefoni e tablet. Non si installa nulla. Us
 
 1. Premi **Nuova partita** e scrivi nome, cognome, sesso ed età.
 2. Scegli da dove parti. Le tre partenze mostrano capitale, stipendio e spese.
-3. **Annota il «Numero del mondo»**: lo stesso numero ricrea lo stesso mondo, e dopo l'inizio il gioco non lo mostra più.
+3. Il **«Numero del mondo»** ricrea sempre lo stesso mondo. Non serve annotarlo: dopo l'inizio lo ritrovi in *Personaggio* e in *Partite*, con un pulsante per copiarlo.
 4. Premi **Inizia**.
 
 ## Il tempo

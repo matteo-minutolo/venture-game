@@ -47,8 +47,8 @@ function applyMotion(w: World, m: Motion): boolean {
       break;
     case 'dividend': {
       const perShare = payDividend(w, company.id, dividendDue(w, company, m));
-      // A shareholder could otherwise take the cash and sell before the price has noticed.
-      if (m.proposerId !== null && company.price !== null) {
+      // The player could otherwise take the cash and sell before the price has noticed.
+      if (w.playerId !== null && company.price !== null) {
         company.price = Math.max(1, company.price - perShare);
       }
       break;

@@ -68,6 +68,11 @@ export interface CompanyView {
   holders: { holderId: Id; name: string; kind: string; stake: number }[];
   openRound: RoundView | null;
   openMotions: MotionView[];
+  /**
+   * True while the shareholders decide on a sale or a listing, or have approved one
+   * not carried out yet: the player's private purchases and sales are suspended.
+   */
+  dealFrozen: boolean;
   /** Whether the observer's stake lets them put motions on the agenda. */
   canPropose: boolean;
   /** For each kind they could propose, whether they can now and, if not, why. */

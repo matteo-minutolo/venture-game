@@ -8,7 +8,7 @@ import { isoFromDay, quarterStart } from './calendar';
 import { companiesOf, holdersOf, stake } from './captable';
 import { accessOf, estimate, stars } from './knowledge';
 import { balance } from './ledger';
-import { awaitsPlayer, canPropose, countVotes, decisiveVote, outcomeWithout, pendingMotions } from './governance';
+import { awaitsPlayer, canPropose, countVotes, decisiveVote, isDecidingExit, outcomeWithout, pendingMotions } from './governance';
 import { FORCED_SALE_MONTHS, LAST_MONTH } from './insolvency';
 import { dividendDue, dividendPerShare } from './lifecycle';
 import { tradableToday } from './listed';
@@ -557,6 +557,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
         : pendingMotions(w, c.id)
             .filter((m) => m.status === 'open')
             .map((m) => motionView(w, obs, m)),
+    dealFrozen: isDecidingExit(w, c.id),
     canPropose: obs === w.playerId && canPropose(w, c.id, obs),
     proposals: proposalsView(w, obs, c.id),
     news: companyNews(w, obs, c.id),
@@ -587,6 +588,7 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     holders: [],
     openRound: null,
     openMotions: [],
+    dealFrozen: false,
     canPropose: false,
     proposals: proposalsView(w, obs, id),
     news: companyNews(w, obs, id),

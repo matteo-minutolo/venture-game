@@ -21,7 +21,10 @@ export function maybeProposeIpo(w: World, c: Company): Motion | null {
   if (c.listed || (c.stage !== 'growth' && c.stage !== 'mature')) return null;
   if (w.macro.sentiment <= 0 || annualRevenue(c) < ipoMinRevenueY) return null;
   if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return null;
-  return chance(w, model.mna.ipoQuarterlyProbability) ? openMotion(w, c.id, 'ipo', null) : null;
+  if (!chance(w, model.mna.ipoQuarterlyProbability)) return null;
+  const motion = openMotion(w, c.id, 'ipo', null);
+  cancelPendingOn(w, c.id);
+  return motion;
 }
 
 /**

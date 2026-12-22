@@ -7,8 +7,8 @@ import { ESCROW } from './types';
 import type { BuyOffer, Id, Listing, World } from './types';
 
 /**
- * Why something pending ended: the company is gone or no longer private, the
- * seller said no, or the player ran out of money.
+ * Why something pending ended: the company is gone or no longer private, or may
+ * soon be; the seller said no; or the player ran out of money.
  */
 export type CancelReason = 'company' | 'refused' | 'outOfCash';
 
@@ -53,7 +53,7 @@ export function cancelSubscription(w: World, roundId: Id, reason: CancelReason):
 
 /**
  * Closes everything the player has pending on a company that ends, changes hands
- * or is listed. To be called while the company is still there, before its rounds
+ * or is listed, or whose shareholders are asked to decide on it. To be called while the company is still there, before its rounds
  * are voided.
  */
 export function cancelPendingOn(w: World, companyId: Id): void {

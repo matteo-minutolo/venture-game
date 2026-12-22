@@ -98,6 +98,7 @@ export function stepAcquisitionsMonth(w: World): void {
     if (acquirers.length === 0) continue;
     const acquirerId = pickByCash(w, acquirers);
     openMotion(w, target.id, 'acquisition', null, { acquirerId, pricePerShare });
+    cancelPendingOn(w, target.id);
   }
 }
 

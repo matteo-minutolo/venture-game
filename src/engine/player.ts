@@ -5,13 +5,13 @@
  */
 import { companiesOf, transferShares } from './captable';
 import type { Start } from './datapack';
-import { refreshAttention } from './governance';
+import { isDecidingExit, refreshAttention } from './governance';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
 import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { tradeListed } from './listed';
 import { addNews } from './news';
-import { cancelOffer, refundOffer, sharesForSale } from './pending';
+import { cancelListing, cancelOffer, refundOffer, sharesForSale } from './pending';
 import { createPerson } from './people';
 import {
   onPlayerPurchase, playerEscrow, playerOf, playerShortfall, sellPrivate,
@@ -135,6 +135,8 @@ function offerBuyPrivate(
   if (company === undefined) return refuse('notFound');
   const canSell = w.persons[sellerId] !== undefined || w.funds[sellerId] !== undefined;
   if (company.listed || !canSell || sellerId === player) return refuse('notAllowed');
+  // Whoever knows what is about to be paid for the company would trade without risk.
+  if (isDecidingExit(w, companyId)) return refuse('notAllowed');
   const isOpen = Object.values(state.offers).some(
     (o) => o.companyId === companyId && o.sellerId === sellerId,
   );
@@ -163,7 +165,7 @@ function listForSale(
   if (!Number.isSafeInteger(shares * pricePerShare)) return refuse('invalidAmount');
   const company = w.companies[companyId];
   if (company === undefined) return refuse('notFound');
-  if (company.listed) return refuse('notAllowed');
+  if (company.listed || isDecidingExit(w, companyId)) return refuse('notAllowed');
   const free = (company.shares[player] ?? 0) - sharesForSale(w, companyId);
   if (shares > free) return refuse('insufficientShares');
   const id = newId(w);
@@ -250,6 +252,10 @@ function resolveOffer(
   { id: player, state }: { id: Id; state: PlayerState },
   offer: BuyOffer,
 ): void {
+  if (isDecidingExit(w, offer.companyId)) {
+    cancelOffer(w, offer, 'company');
+    return;
+  }
   if (!sellerAccepts(w, offer)) {
     cancelOffer(w, offer, 'refused');
     return;
@@ -298,7 +304,12 @@ function viewersOf(w: World, company: Company): InvestorProfile[] {
 function sellListings(w: World, state: PlayerState): void {
   const spent: Record<string, Cents> = {};
   const { listingBuyerDiscount } = w.pack.params.model;
-  for (const { id, companyId, shares, pricePerShare } of Object.values(state.listings)) {
+  for (const listing of Object.values(state.listings)) {
+    const { id, companyId, shares, pricePerShare } = listing;
+    if (isDecidingExit(w, companyId)) {
+      cancelListing(w, listing, 'company');
+      continue;
+    }
     const company = companyOf(w, companyId);
     const amount = shares * pricePerShare;
     const buyer = viewersOf(w, company).find(({ holderId, ticketMax }) => {

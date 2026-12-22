@@ -243,8 +243,10 @@ button:disabled {
   color: var(--ink-soft);
 }
 
+/* Always two lines high, so that the menu below does not move when the words change. */
 .save-status {
-  min-height: 18px;
+  min-height: 35px;
+  line-height: 17.5px;
   padding: 0 20px;
   margin: -12px 0 12px;
   color: var(--ink-soft);

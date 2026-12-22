@@ -50,10 +50,9 @@ test('autosave survives closing the tab', async ({ context, page }) => {
   const errors = watchErrors(page);
   await newGame(page, { start: 'medium' });
   await runUntil(page, '2027-07-01');
+  // Time has stopped and the game is saved at once: the word is only there once it is true.
+  await expect(status(page)).toHaveText('Salvato');
   const d = await dateOf(page);
-  // The save on a pause may be put off by up to 20 seconds since the one before.
-  await goToGames(page);
-  await expect(slot(page, 'auto')).toContainText((await page.getByTestId('date').textContent())!, { timeout: 25_000 });
   await page.close();
   const p2 = await context.newPage();
   await p2.goto('/');
@@ -146,6 +145,31 @@ test('importing a wrong file shows an Italian error', async ({ page }) => {
   await expect(page.getByTestId('game')).toHaveCount(1);
 });
 
+test('what is said of saving is true at every moment', async ({ page }) => {
+  await smallGame(page);
+  const saved = await page.getByTestId('date').textContent();
+  await page.keyboard.press('1');
+  await expect(page.getByTestId('date')).not.toHaveText(saved!);
+  await expect(status(page)).toHaveText(`Ultimo salvataggio: ${saved}`);
+  await page.keyboard.press('Space');
+  await expect(status(page)).toHaveText('Salvato');
+  const present = await page.getByTestId('date').textContent();
+
+  // Nothing the player deletes leaves the game without a save of the present.
+  await saveInFirstPlace(page);
+  await goToGames(page);
+  for (const n of ['auto', 1] as const) {
+    await slot(page, n).getByRole('button', { name: 'Elimina' }).click();
+    await dialog(page).getByRole('button', { name: 'Elimina' }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(slot(page, 'auto')).toContainText(present!);
+    await expect(status(page)).toHaveText('Salvato');
+  }
+  await expect(slot(page, 1)).toContainText('Vuoto');
+  await page.goto(SMALL_HOME);
+  await expect(page.getByTestId('resume')).toContainText(present!);
+});
+
 test('a place in use is replaced only after a confirmation', async ({ page }) => {
   await smallGame(page);
   await saveInFirstPlace(page);
@@ -223,8 +247,9 @@ test('where nothing can be stored the game is played, exported and imported', as
   await openWorld(page, 'small');
   await expect(page.getByTestId('save-trouble')).toContainText(it.errors.storageUnavailable);
   await runUntil(page, '2027-01-20');
-  const date = await dateOf(page);
   const { path } = await exportRunning(page);
+  // Read only now: the last day may be shown a moment after the pause.
+  const date = await dateOf(page);
   await page.goto(SMALL_HOME);
   await expect(page.getByText(it.errors.storageUnavailable)).toBeVisible();
   await importFile(page, path);

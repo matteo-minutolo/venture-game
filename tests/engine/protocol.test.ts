@@ -178,7 +178,7 @@ describe('sim handler', () => {
     const reply = sent.find((m) => m.t === 'reply')!;
     if (!reply.ok) throw new Error(reply.error);
     const packed = reply.value as PackedWorld;
-    expect(packed).toMatchObject({ dateIso: '2027-01-01', netWorth: 0, gameOver: false });
+    expect(packed).toMatchObject({ dateIso: '2027-01-01', netWorth: 0, cash: 0, monthsInRed: 0, gameOver: false });
 
     const other = setup();
     other.handler.handle({ t: 'load', world: new Blob([packed.data]) });

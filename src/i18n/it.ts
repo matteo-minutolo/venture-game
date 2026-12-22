@@ -857,11 +857,13 @@ export const it = {
     shortcut: 'Salva la partita (Ctrl+S)',
     saving: 'Salvataggio…',
     saved: 'Salvato',
+    last: 'Ultimo salvataggio: {date}',
     failed: 'Non salvato',
     done: 'Partita salvata nel posto {n}',
     crisisLabel: 'Prima della crisi',
     noPlace: 'Nessun posto libero per conservare il salvataggio prima della crisi',
     crisisFailed: 'Il salvataggio prima della crisi non è stato conservato',
+    noEarlier: 'Non c’è un salvataggio precedente alla crisi',
     toGames: 'Vai a Partite',
     export: 'Esporta la partita',
     alsoElsewhere:

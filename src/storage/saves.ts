@@ -68,6 +68,8 @@ export interface PackedWorld {
   netWorth: Cents;
   /** The player's; 0 without one. */
   cash: Cents;
+  /** How many month ends in a row the player has been in the red. */
+  monthsInRed: number;
   gameOver: boolean;
 }
 

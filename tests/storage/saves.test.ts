@@ -148,7 +148,7 @@ describe('saves', () => {
 
   it('can be written packed, and read back as they are stored', async () => {
     const data = await (await exportToFile(w2, 'x')).arrayBuffer();
-    const packed = { data, day: w2.day, dateIso: isoFromDay(w2.day), netWorth: 7, cash: 0, gameOver: false };
+    const packed = { data, day: w2.day, dateIso: isoFromDay(w2.day), netWorth: 7, cash: 0, monthsInRed: 0, gameOver: false };
     const meta = await writePacked(g, 1, packed, 'a');
     expect(meta).toMatchObject({ slot: 1, label: 'a', dateIso: packed.dateIso, bytes: data.byteLength });
     expect(await listSaves(g)).toEqual([meta]);
@@ -290,7 +290,7 @@ describe('saves', () => {
 
 describe('places', () => {
   const packed = (w: World) => ({
-    data: new Uint8Array(gzipSync(serialize(w))).buffer, day: w.day, dateIso: isoFromDay(w.day), netWorth: 0, cash: 0,
+    data: new Uint8Array(gzipSync(serialize(w))).buffer, day: w.day, dateIso: isoFromDay(w.day), netWorth: 0, cash: 0, monthsInRed: 0,
     gameOver: false,
   });
   let g: string;

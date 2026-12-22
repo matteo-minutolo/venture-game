@@ -7,6 +7,7 @@ const ANSWER_MS = 300;
 type Message = { t: 'claim'; from: string } | { t: 'held'; from: string; to: string };
 
 export interface Hold {
+  /** Stops answering the other tabs. */
   release(): void;
   /** Asks the other tabs again: true if one has the game as well. */
   isShared(): Promise<boolean>;

@@ -146,8 +146,9 @@ export function createSimHandler(post: (m: FromWorker) => void, compress = gzip)
       if (problems.length > 0) throw new Error(problems.slice(0, 10).join('; '));
       const { day, dateIso, cash, netWorth: { low, high }, gameOver } = headerView(w, observerOf(w));
       const netWorth = Math.round((low + high) / 2);
+      const monthsInRed = characterView(w, observerOf(w))?.negativeMonths ?? 0;
       compress(serialize(w)).then((data) => {
-        const value: PackedWorld = { data, day, dateIso, cash, netWorth, gameOver };
+        const value: PackedWorld = { data, day, dateIso, cash, monthsInRed, netWorth, gameOver };
         post({ t: 'reply', rid, ok: true, value });
       }, refusePack);
     } catch (error) {

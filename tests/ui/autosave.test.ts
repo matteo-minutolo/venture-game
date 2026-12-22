@@ -23,7 +23,7 @@ function game({ fresh = false, start = '2027-02-10' } = {}) {
       const { day, dateIso } = now;
       packs.push({
         resolve: async (change = {}) => {
-          resolve({ data: new ArrayBuffer(1), day, dateIso, netWorth: 0, cash: 0, gameOver: false, ...change });
+          resolve({ data: new ArrayBuffer(1), day, dateIso, netWorth: 0, cash: 0, monthsInRed: 0, gameOver: false, ...change });
           await vi.advanceTimersByTimeAsync(0);
         },
         reject: async (e) => {
@@ -78,25 +78,135 @@ describe('the automatic save', () => {
     expect(loaded.packs).toHaveLength(0);
   });
 
-  test('is made on a pause, but at most every 20 seconds', async () => {
+  test('is made at once on a pause, unless one ended in the last 2 seconds', async () => {
     const g = game();
     g.day('2027-02-11');
     g.autosave.paused();
     expect(g.packs).toHaveLength(1);
+    await wait(1000);
     await g.packs[0]!.resolve();
-    await wait(5000);
+    // Two seconds from its end, not from its start.
+    await wait(1500);
+    g.autosave.resumed();
     g.day('2027-02-12');
     g.autosave.paused();
     g.autosave.paused();
     expect(g.packs).toHaveLength(1);
     // Not forgotten: it is made as soon as it may.
-    await wait(14_900);
+    await wait(400);
     expect(g.packs).toHaveLength(1);
     await wait(200);
     expect(g.packs).toHaveLength(2);
     await g.packs[1]!.resolve();
+    await wait(3000);
+    g.autosave.resumed();
+    g.day('2027-02-13');
+    g.autosave.paused();
+    expect(g.packs).toHaveLength(3);
+  });
+
+  test('on a pause while one is under way is made once more, after it', async () => {
+    const g = game();
+    g.day('2027-02-11');
+    g.autosave.paused();
+    g.day('2027-02-12');
+    g.autosave.paused();
+    expect(g.packs).toHaveLength(1);
+    await g.packs[0]!.resolve();
+    await wait(2000);
+    expect(g.packs).toHaveLength(2);
+    await g.packs[1]!.resolve();
     await wait(60_000);
     expect(g.packs).toHaveLength(2);
+    expect(g.autosave.hasUnsaved()).toBe(false);
+  });
+
+  test('is made for the days that are heard of only after the pause', async () => {
+    const g = game();
+    g.autosave.paused();
+    expect(g.packs).toHaveLength(0);
+    g.day('2027-02-11');
+    expect(g.packs).toHaveLength(1);
+    await g.packs[0]!.resolve();
+    g.autosave.resumed();
+    await wait(5000);
+    g.day('2027-02-12');
+    expect(g.packs).toHaveLength(1);
+  });
+
+  test('put off for a quarter counts its 10 seconds from any save made meanwhile', async () => {
+    const g = game();
+    g.day('2027-04-01');
+    await g.packs[0]!.resolve();
+    await wait(3000);
+    g.day('2027-07-01');
+    await wait(6000);
+    void g.autosave.leaving();
+    await g.packs[1]!.resolve();
+    g.day('2027-08-01');
+    // Ten seconds from the first save, one from the second.
+    await wait(1500);
+    expect(g.packs).toHaveLength(2);
+    await wait(8600);
+    expect(g.packs).toHaveLength(3);
+  });
+
+  // The rule: after any deletion there is soon an automatic save of the present, whatever else is kept.
+  describe('after a deletion', () => {
+    test('of the automatic save is made again, though a save by hand holds the same moment', async () => {
+      const g = game();
+      g.day('2027-02-15');
+      g.autosave.kept(1, g.autosave.mark());
+      g.autosave.dropped('auto');
+      expect(g.packs).toHaveLength(1);
+      await g.packs[0]!.resolve();
+      expect(g.written).toEqual(['2027-02-15']);
+      g.autosave.dropped(1);
+      expect(g.autosave.hasUnsaved()).toBe(false);
+      expect(g.packs).toHaveLength(1);
+    });
+
+    test('of the save by hand that alone held the present is made at once, however recent the last', async () => {
+      const g = game();
+      g.day('2027-04-01');
+      await g.packs[0]!.resolve();
+      g.day('2027-04-02');
+      g.autosave.kept(1, g.autosave.mark());
+      g.autosave.dropped(1);
+      expect(g.packs).toHaveLength(2);
+      await g.packs[1]!.resolve();
+      expect(g.written).toEqual(['2027-04-01', '2027-04-02']);
+    });
+
+    test('is not forgotten if it could not be made', async () => {
+      const g = game();
+      const letGo = g.autosave.hold();
+      g.autosave.kept(1, g.autosave.mark());
+      g.autosave.dropped('auto');
+      expect(g.packs).toHaveLength(0);
+      letGo();
+      g.failWith(new StorageError('storageFull'));
+      await g.packs[0]!.resolve();
+      g.writeAgain();
+      await wait(3000);
+      g.autosave.paused();
+      expect(g.packs).toHaveLength(2);
+      await g.packs[1]!.resolve();
+      expect(g.written).toEqual(['2027-02-10']);
+    });
+  });
+
+  test('knows the day of the last save there still is', async () => {
+    const g = game();
+    const day = (iso: string) => Date.parse(iso) / 86_400_000;
+    expect(g.autosave.lastDay()).toBe(day('2027-02-10'));
+    g.day('2027-02-12');
+    g.autosave.kept(3, g.autosave.mark());
+    g.day('2027-02-14');
+    expect(g.autosave.lastDay()).toBe(day('2027-02-12'));
+    g.autosave.dropped(3);
+    expect(g.autosave.lastDay()).toBe(day('2027-02-10'));
+    expect(game({ fresh: true }).autosave.lastDay()).toBeNull();
   });
 
   test('on a pause is not repeated if nothing has happened since', async () => {

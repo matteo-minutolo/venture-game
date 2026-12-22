@@ -188,10 +188,12 @@ export function GameList() {
   const { games, saves, problem: listProblem } = useLibrary();
   const running = useStore((s) => s.gameId);
   const problem = useStore((s) => s.loadProblem);
+  // The notice at the top of the screen may be saying the same already.
+  const saveProblem = useStore((s) => s.saveProblem);
   return (
     <>
       <LoadTrouble />
-      {listProblem !== null && games?.length !== 0 && <p className="help error">{it.errors[listProblem]}</p>}
+      {listProblem !== null && listProblem !== saveProblem && <p className="help error">{it.errors[listProblem]}</p>}
       {listProblem === null && games?.length === 0 && <p className="quiet">{t.none}</p>}
       <ul className="games">
         {games?.map((game) => {

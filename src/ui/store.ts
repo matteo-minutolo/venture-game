@@ -9,7 +9,7 @@ import type { Speed } from '../worker/protocol';
 import { Autosave } from './autosave';
 import type { SaveReport } from './autosave';
 import { CrisisWatch } from './crisis';
-import type { CrisisNote, KeptSave } from './crisis';
+import type { CrisisNote, CrisisStart } from './crisis';
 import { Keeper } from './keeper';
 import {
   download, newestOf, refreshLibrary, removeGame, removeSave, savesOf, useLibrary,
@@ -78,6 +78,7 @@ interface State {
   /** The same as in `keeper`, for the screens to follow. */
   gameId: string | null;
   saving: 'idle' | 'saving' | 'saved';
+  savingByHand: boolean;
   /** Why the last save was not made; null again once one is. */
   saveProblem: Refusal | null;
   /** The running game is open in another tab as well: this one no longer saves it. */
@@ -164,7 +165,7 @@ const FIRST_NEWS: NewsState = { group: 'all', scroll: AT_TOP };
 const NO_GAME = {
   client: null, gameName: '', hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
   stoppedToDecide: false, crash: null,
-  keeper: null, autosave: null, gameId: null, saving: 'idle', saveProblem: null, isTaken: false, lastSlot: null,
+  keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, isTaken: false, lastSlot: null,
   crisisNote: null,
   done: null, loadProblem: null,
   params: {}, market: FIRST_MARKET, news: FIRST_NEWS, dealsTab: 'rounds', commands: 0,
@@ -216,7 +217,8 @@ export const useStore = create<State>()((set, get) => ({
     const { client, crash } = get();
     if (client === null || crash !== null) return;
     client.setSpeed(speed);
-    if (speed === 0 && get().speed !== 0) get().autosave?.paused();
+    if (speed !== 0) get().autosave?.resumed();
+    else if (get().speed !== 0) get().autosave?.paused();
     set(speed === 0 ? { speed } : { speed, lastSpeed: speed, hasRun: true, stoppedToDecide: false });
   },
 
@@ -265,9 +267,10 @@ export const useStore = create<State>()((set, get) => ({
     }
     // After a refusal too: what is on show was out of date.
     if (get().client === client) {
+      // Before anything is shown, so that it is not called saved.
+      if (refusal === null) get().autosave?.acted();
       set({ commands: get().commands + 1 });
       if (refusal === null) {
-        get().autosave?.acted();
         // What is done while time is stopped would otherwise wait for the next quarter.
         if (get().speed === 0) get().autosave?.paused();
       }
@@ -314,14 +317,16 @@ export const useStore = create<State>()((set, get) => ({
         simulation.client.close();
         throw new OpenElsewhereError();
       }
-      const isSolvent = player !== null && player.cash >= 0 && slot === 'auto';
+      const isSolvent = player !== null && player.cash >= 0 && player.negativeMonths === 0;
       const meta = savesOf(gameId).find((s) => s.slot === slot);
       show(simulation, keeper, player !== null, {
         from: slot,
         months: player?.negativeMonths ?? 0,
-        save: isSolvent && meta !== undefined
-          ? { data: await file.arrayBuffer(), dateIso: meta.dateIso, savedAt: meta.savedAt }
-          : null,
+        save: !isSolvent
+          ? null
+          : slot === 'auto' && meta !== undefined
+            ? { data: await file.arrayBuffer(), dateIso: meta.dateIso, savedAt: meta.savedAt }
+            : 'opened',
       });
       return null;
     } catch (error) {
@@ -346,15 +351,18 @@ export const useStore = create<State>()((set, get) => ({
     const { client, keeper, autosave } = get();
     if (client === null || keeper === null || autosave === null) return 'saveFailed';
     const mark = autosave.mark();
+    set({ savingByHand: true });
     try {
       const packed = await client.pack();
       await keeper.write(slot, packed, label, expected);
       autosave.kept(slot, { ...mark, day: packed.day });
     } catch (error) {
       // What the player is asked next must be about what is there now.
+      if (get().client === client) set({ savingByHand: false });
       await refreshLibrary();
       return refusalOf(error);
     }
+    if (get().client === client) set({ savingByHand: false });
     await refreshLibrary();
     if (get().client === client) {
       set({ lastSlot: slot, saveProblem: null, gameId: keeper.gameId, done: { kind: 'saved', slot } });
@@ -372,7 +380,8 @@ export const useStore = create<State>()((set, get) => ({
     const why = await removeSave(gameId, slot, true);
     if (why === null) {
       autosave.dropped(slot);
-      if (get().keeper === keeper && get().lastSlot === slot) set({ lastSlot: null });
+      // Always told, for what is said of the saves depends on `autosave`.
+      if (get().keeper === keeper) set({ lastSlot: get().lastSlot === slot ? null : get().lastSlot });
     }
     letGo();
     return why;
@@ -477,14 +486,14 @@ async function openNew(name: string, simulation: Simulation, hasPlayer: boolean)
       throw error;
     }
   }
-  show(simulation, keeper, hasPlayer, { from: null, months: 0, save: null });
+  show(simulation, keeper, hasPlayer, {
+    from: null, months: 0, save: null,
+  });
 }
 
 /** How a game starts here: from which save, if any, and what `CrisisWatch` needs to know. */
-interface Start {
+interface Start extends CrisisStart {
   from: Slot | null;
-  months: number;
-  save: KeptSave | null;
 }
 
 /** Puts the game on the screen, in place of the one under way. */
@@ -501,6 +510,8 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
   });
   client.onTick((h, autoPaused) => {
     if (!isCurrent()) return;
+    // First, so that what is shown of the new day agrees with it.
+    autosave.tick(h);
     // The end takes the place of any screen but that of the games, where the player goes after it.
     if (h.gameOver && get().header?.gameOver !== true && get().screen === 'games') get().go('overview');
     if (autoPaused) {
@@ -509,7 +520,6 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
     } else {
       set(h.pendingDecisions === 0 ? { header: h, stoppedToDecide: false } : { header: h });
     }
-    get().autosave?.tick(h);
     if (hasPlayer) crisis.tick(h);
   });
   const first = header();
@@ -520,8 +530,9 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
       await refreshLibrary();
       return isKept;
     },
+    hasEarlier: () => savesOf(keeper.gameId).some((s) => s.label === it.save.crisisLabel && s.dateIso < first.dateIso),
     report: (crisisNote) => isCurrent() && set({ crisisNote }),
-  }, start);
+  }, start, first);
   const autosave = new Autosave({
     pack: () => client.pack(),
     write: async (packed) => {
@@ -536,6 +547,7 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
     ...NO_GAME, client, gameName: keeper.name, hasPlayer, header: first, keeper, autosave, gameId: keeper.gameId,
   });
   get().go(hasPlayer ? 'overview' : 'market');
+  if (hasPlayer) crisis.begin();
   if (start.from === null) autosave.begin();
 }
 

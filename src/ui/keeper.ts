@@ -71,6 +71,8 @@ export class Keeper {
   private taken(): void {
     if (this.isTaken || this.released) return;
     this.isTaken = true;
+    // It no longer has a claim to defend, or the other tab would in turn give way to it.
+    this.hold?.release();
     this.onTaken(this);
   }
 }

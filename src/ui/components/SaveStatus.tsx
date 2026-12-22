@@ -1,10 +1,14 @@
 /** What the player sees of saving while they play. */
 import { useEffect, useState } from 'react';
+import { isoFromDay } from '../../engine/calendar';
+import { fmtDate } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useStore } from '../store';
 import type { Done, Refusal } from '../store';
 
 const t = it.save;
+
+const NOTES = { noPlace: 'noPlace', failed: 'crisisFailed', none: 'noEarlier' } as const;
 
 export function SaveButton() {
   const quickSave = useStore((s) => s.quickSave);
@@ -22,17 +26,24 @@ export function SaveButton() {
   );
 }
 
-/** Whether the game is being saved by itself, in a word. */
+/** Whether the game as it is now is saved, or when it last was. */
 export function SaveStatus() {
-  const saving = useStore((s) => s.saving);
+  const saving = useStore((s) => s.saving === 'saving' || s.savingByHand);
+  // While time runs the answer would change with every day: the date of the last save stays.
+  const isSaved = useStore((s) => s.speed === 0 && s.autosave?.hasUnsaved() === false);
+  const last = useStore((s) => s.autosave?.lastDay() ?? null);
   const failed = useStore((s) => s.saveProblem !== null || s.isTaken);
   const note = useStore((s) => s.crisisNote);
   // An attempt under way does not hide that the last one failed.
-  const word = failed ? t.failed : saving === 'idle' ? '' : t[saving];
+  const word = failed ? t.failed
+    : saving ? t.saving
+    : isSaved ? t.saved
+    : last === null ? ''
+    : fill(t.last, { date: fmtDate(isoFromDay(last)) });
   return (
     <p className={failed ? 'save-status loss' : 'save-status'} data-testid="save-status">
       {word}
-      {note !== null && <span className="crisis-note">{note === 'noPlace' ? t.noPlace : t.crisisFailed}</span>}
+      {note !== null && <span className="crisis-note">{t[NOTES[note]]}</span>}
     </p>
   );
 }

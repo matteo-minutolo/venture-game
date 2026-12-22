@@ -430,15 +430,50 @@ describe('deleting what holds the running game', () => {
     full.mockRestore();
   });
 
-  test('a save by hand: what it alone held is no longer called saved', async () => {
+  test('a save by hand: what it alone held is not called saved, if it cannot be saved again', async () => {
     await playing();
     await pass(5);
     await press('Salva qui: Posto 1');
     await confirm('Salva');
+    const full = fillStorage();
     await press('Elimina: Posto 1');
     await confirm('Elimina');
     await press('Carica: Automatico');
-    expect((await dialog()).textContent).toContain('progressi non salvati');
+    await waitFor(async () => expect((await dialog()).textContent).toContain('progressi non salvati'));
+    full.mockRestore();
+  });
+
+  const byHand = async () => {
+    await act(() => state().quickSave());
+    await waitFor(async () => expect(await kept()).toContainEqual([1, '2027-01-06']));
+  };
+  const kept = async () => (await listSaves(state().gameId!)).map((x) => [x.slot, x.dateIso]);
+  const status = () => screen.getByTestId('save-status').textContent;
+
+  test('the automatic save and then the one by hand of the same day: the game never stays without', async () => {
+    await playing();
+    await pass(5);
+    await byHand();
+    await press('Elimina: Automatico');
+    await confirm('Elimina');
+    await waitFor(async () => expect(await kept()).toEqual([['auto', '2027-01-06'], [1, '2027-01-06']]));
+    await press('Elimina: Posto 1');
+    await confirm('Elimina');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+    expect(await kept()).toEqual([['auto', '2027-01-06']]);
+    expect(status()).toBe('Salvato');
+  });
+
+  test('the save by hand that alone held the present: the automatic one takes its place', async () => {
+    await playing();
+    await pass(5);
+    expect(status()).toBe('Ultimo salvataggio: 1 gen 2027');
+    await byHand();
+    expect(status()).toBe('Salvato');
+    await press('Elimina: Posto 1');
+    await confirm('Elimina');
+    await waitFor(async () => expect(await kept()).toEqual([['auto', '2027-01-06']]));
+    await waitFor(() => expect(status()).toBe('Salvato'));
   });
 
   test('a save of a game open in another tab is refused', async () => {
@@ -521,6 +556,16 @@ describe('when the list cannot be read', () => {
     const failing = failToRead('getAll');
     render(<App />);
     expect(await screen.findByText(text.errors.listFailed)).toBeTruthy();
+    failing.mockRestore();
+  });
+
+  test('Partite says so inside a running game too, if it never could', async () => {
+    const failing = failToRead('getAll');
+    render(<App />);
+    await act(() => state().startGame('Prova', 7, null));
+    await act(async () => state().go('games'));
+    expect(await screen.findByText(text.errors.listFailed)).toBeTruthy();
+    expect(screen.queryByText(text.games.none)).toBeNull();
     failing.mockRestore();
   });
 
@@ -623,6 +668,16 @@ describe('before the crisis', () => {
     expect((await screen.findByTestId('game-over')).textContent).toContain('1 gen 2027');
     await press('Torna a prima della crisi');
     await waitFor(() => expect(state().header).toMatchObject({ gameOver: false, dateIso: '2027-01-01', cash: 500_000_00 }));
+  });
+
+  test('a game opened again when already in the red says that there is no way back', async () => {
+    await broke();
+    const { gameId } = state();
+    await pass(5);
+    await leavePage();
+    await waitFor(async () => expect((await listSaves(gameId!))[0]!.dateIso).toBe('2027-01-06'));
+    await act(() => state().loadSave(gameId!, 'auto'));
+    expect(screen.getByTestId('save-status').textContent).toContain(text.save.noEarlier);
   });
 
   test('without a free place nothing is replaced, and the player is told', async () => {

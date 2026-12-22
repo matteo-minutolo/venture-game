@@ -12,6 +12,7 @@ import { applyCommand } from '../../src/engine/player';
 import { deserialize, serialize } from '../../src/engine/save';
 import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { World } from '../../src/engine/types';
+import { stepCompanyMonth } from '../../src/engine/financials';
 import { trueValuation } from '../../src/engine/valuation';
 import { companiesView, sectorsView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
@@ -214,5 +215,66 @@ describe('the cost of a trade', () => {
     transfer(w, player, WORLD, balance(w, player) - 10_000_00, 'costs');
     expect(tradeListed(w, player, c.id, 'buy', 1_000)).toBe('insufficientCash');
     expect(tradeListed(w, player, c.id, 'buy', 995)).toBe('ok');
+  });
+});
+
+describe('the price of a company that passes to the next stage', () => {
+  const YEAR = 365;
+  /** A company about to pass, whose sales go on as they are; its value month by month, and the month in which it passed. */
+  function passage(stage: 'seed' | 'early' | 'growth', revenueM: number, months: number) {
+    const w = mkWorld(1);
+    const { model } = PACK().params;
+    Object.assign(w.pack.params.model, {
+      floorsMeet: model.floorsMeet, matureFloor: model.matureFloor, qualityGrowth: 0, ceoGrowth: 0,
+      baseGrowth: Object.fromEntries(Object.keys(model.baseGrowth).map((s) => [s, 0.004])),
+      noiseSd: Object.fromEntries(Object.keys(model.noiseSd).map((s) => [s, 0])),
+    });
+    const sector = w.pack.sectors.find(({ id }) => id === 'distribuzione')!;
+    w.markets[sector.id]!.growth = 0;
+    const c = mkCompany(w, {
+      sectorId: sector.id, stage, revenueM, employees: 20, foundedDay: w.day - 20 * YEAR, ceoId: mkPerson(w).id,
+    });
+    for (let i = 23; i >= 0; i--) {
+      const revenue = Math.round(revenueM * 0.996 ** i);
+      c.history.push({ day: addMonths(w.day, -i), revenue, profit: 0, cash: 0, valuation: 0 });
+    }
+    const business = () => trueValuation(w, c) - balance(w, c.id);
+    const values = [business()];
+    let passed = 0;
+    for (let i = 1; i <= months; i++) {
+      w.day = addMonths(w.day, 1);
+      stepCompanyMonth(w, c);
+      values.push(business());
+      if (passed === 0 && c.stage !== stage) passed = i;
+    }
+    return { w, c, values, passed };
+  }
+  const largestMove = (values: number[]) =>
+    Math.max(...values.slice(1).map((v, i) => Math.abs(Math.log(v / values[i]!))));
+
+  it('goes from sales to profits over the months given, without a step at either end', () => {
+    const { w, c, values, passed } = passage('growth', 400_000_000, 60);
+    expect(passed).toBeGreaterThan(0);
+    expect(c.stage).toBe('mature');
+    // It does lose much of its price, but no month takes more than a tenth.
+    const { maturingMonths } = w.pack.params.model;
+    expect(values[passed + maturingMonths]! / values[passed - 1]!).toBeLessThan(0.7);
+    expect(Math.exp(largestMove(values))).toBeLessThan(1.15);
+    expect(c.maturity).toBe(1);
+  });
+
+  it('does not jump at the earlier gates either, where the least value of a company rises', () => {
+    for (const [stage, revenueM] of [['seed', 2_400_000], ['early', 16_000_000]] as const) {
+      const { values, passed } = passage(stage, revenueM, 24);
+      expect(passed, stage).toBeGreaterThan(0);
+      expect(Math.exp(largestMove(values)), stage).toBeLessThan(1.1);
+    }
+  });
+
+  it('is that of its profits from the start for a company mature when the world was made', () => {
+    const w = createWorld(PACK(), { seed: 9, scale: 0.05 });
+    const old = w.companyIds.map((id) => w.companies[id]!).filter((c) => c.stage === 'mature' && c.maturity === 1);
+    expect(old.length).toBeGreaterThan(2);
+    expect(checkInvariants(w)).toEqual([]);
   });
 });

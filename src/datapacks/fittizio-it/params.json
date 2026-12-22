@@ -143,6 +143,8 @@
       "growth": 200000000
     },
     "matureFloor": 0.15,
+    "maturingMonths": 30,
+    "floorsMeet": true,
     "growthFactor": {
       "windowMonths": 6,
       "slope": 0.5,

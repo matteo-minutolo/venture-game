@@ -74,6 +74,11 @@ export interface Company {
   nameFactor: number;
   /** The same for what the stock market thinks of it beyond its accounts; hidden, and 1 while private. */
   marketView: number;
+  /**
+   * How far it has come from being priced for its sales to being priced for its profits,
+   * 0..1: it starts to grow when the company becomes mature.
+   */
+  maturity: number;
   marketShare: number;
   ceoId: Id;
   shares: Record<Id, number>;

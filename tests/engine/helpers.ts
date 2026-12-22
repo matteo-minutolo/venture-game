@@ -16,7 +16,7 @@ export function mkWorld(seed: number): World {
   const start = dayFromIso('2027-01-01');
   const pack = loadDataPack(rawFittizioIt);
   pack.params.model.cycle.on = false;
-  pack.params.model.matureFloor = 0;
+  Object.assign(pack.params.model, { matureFloor: 0, floorsMeet: false });
   pack.params.model.stockMarket = { halfLifeDays: 60, dealingCost: 0, view: { perStar: 0, reversion: 0, sd: 0 } };
   return {
     version: 4,
@@ -86,6 +86,7 @@ export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
     quality: 0.5,
     nameFactor: 1,
     marketView: 1,
+    maturity: overrides.stage === 'mature' || overrides.stage === 'decline' ? 1 : 0,
     marketShare: 0,
     ceoId: 0,
     shares: {},

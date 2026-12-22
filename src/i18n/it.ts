@@ -474,7 +474,7 @@ export const it = {
     chartHelp: 'Usa le frecce per scorrere i mesi.',
     noHistory: 'Le aziende non quotate non pubblicano i conti: l’andamento è noto solo ai soci.',
     /** Of a company listed for less than two months, or whose past prices are not known. */
-    newOnMarket: 'I prezzi di borsa di questa azienda si vedono da quando è quotata: il grafico comincia fra poco.',
+    newOnMarket: 'Non ci sono ancora abbastanza prezzi di borsa da mostrare. Il grafico comincia fra qualche mese.',
     emptyHistory: 'Non ci sono ancora abbastanza mesi da mostrare.',
     judgement: 'Giudizio',
     trend: 'Andamento del fatturato',

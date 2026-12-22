@@ -4,7 +4,7 @@
  * sector, one runs after the news of the sectors. Neither may be a money machine.
  */
 import { applyCommand, companiesView, companyView, headerView, sectorsView } from '../../src/engine';
-import type { Cents, CompanyView, Estimate, Id, SectorPhase, World } from '../../src/engine';
+import type { Cents, CompanyView, Estimate, Id, SectorPhase, Stage, World } from '../../src/engine';
 import { median } from './players';
 
 type Week = (w: World, me: Id, week: number) => void;
@@ -17,6 +17,7 @@ const middle = ({ low, high }: Estimate) => (low + high) / 2;
 
 interface Share {
   id: Id;
+  stage: Stage;
   sectorId: string;
   price: Cents;
   /** How far the price is from what the accounts call for, as a logarithm; null if it cannot be told. */
@@ -41,10 +42,10 @@ function sharesOnSale(w: World, me: Id): Share[] {
     return known.length < 4 ? null : median(known);
   };
   const going = new Map(w.pack.sectors.map(({ id }) => [id, usual(id)]));
-  return seen.map(({ row: { id, sectorId }, price, position, multiple }) => {
+  return seen.map(({ row: { id, sectorId, stage }, price, position, multiple }) => {
     const other = going.get(sectorId) ?? null;
     return {
-      id, sectorId, price, gap: multiple === null || other === null ? null : Math.log(multiple / other),
+      id, stage, sectorId, price, gap: multiple === null || other === null ? null : Math.log(multiple / other),
       held: position.shares, buyable: position.buyableToday, sellable: position.sellableToday,
     };
   });
@@ -155,5 +156,34 @@ export const lagTrader = ({ signal, phases, every = 1 }: { signal: Signal; phase
     for (const { s, promised } of all) if (s.held > 0 && (promised === null || promised < 0.02)) sell(w, s);
     const best = all.filter((x) => x.promised !== null && x.promised > 0.08).sort((a, b) => b.promised! - a.promised!);
     for (const { s } of best) buy(w, me, s);
+  };
+};
+
+/** Weeks in which the price of a company that has just become mature is still finding its new level. */
+const SETTLING = 130;
+
+/**
+ * Bets on companies becoming mature, after which their price is reckoned in another
+ * way: `before` holds those still growing and sells them the week they get there;
+ * `after` buys them that week and holds them until the price has settled; `settled`
+ * buys them only then, for a year.
+ */
+export const passageTrader = (when: 'before' | 'after' | 'settled') => (): Week => {
+  const passed: Record<Id, number> = {};
+  const growing = new Set<Id>();
+  return (w, me, week) => {
+    const shares = sharesOnSale(w, me);
+    for (const { id, stage } of shares) {
+      if (stage === 'mature' && growing.delete(id)) passed[id] = week;
+      if (stage === 'growth') growing.add(id);
+    }
+    const wanted = ({ id, stage }: Share) => {
+      if (when === 'before') return stage === 'growth';
+      const since = passed[id] === undefined ? null : week - passed[id];
+      if (since === null) return false;
+      return when === 'after' ? since < SETTLING : since >= SETTLING && since < SETTLING + 52;
+    };
+    for (const s of shares) if (s.held > 0 && !wanted(s)) sell(w, s);
+    for (const s of shares) if (wanted(s)) buy(w, me, s);
   };
 };

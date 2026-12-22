@@ -150,6 +150,10 @@ export interface ModelParams {
    * worth if it were growing: a large company that breaks even is not worth nothing.
    */
   matureFloor: number;
+  /** Months over which the price of a company that has become mature goes from one way of reckoning to the other. */
+  maturingMonths: number;
+  /** Whether the least value of a young company grows with its revenue up to that of the next stage; false in games begun when it jumped. */
+  floorsMeet: boolean;
   /** Premium paid on the revenue multiple for growing companies. */
   growthFactor: {
     /** Months compared with the same number of months before them. */
@@ -558,6 +562,8 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
   fireRate: fraction,
   valuationFloor: z.strictObject({ idea: money, seed: money, early: money, growth: money }),
   matureFloor: fraction,
+  maturingMonths: positiveCount,
+  floorsMeet: z.boolean(),
   growthFactor: z
     .strictObject({
       windowMonths: positiveCount, slope: nonNegative, min: nonNegative, max: nonNegative,

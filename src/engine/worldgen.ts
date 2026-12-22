@@ -330,6 +330,8 @@ function createCompanies(w: World, total: number, pastHeat: PastHeat): void {
     available.push(...founders.slice(1));
     w.day = today;
     c.stage = stage;
+    // Those already mature have been for long.
+    c.maturity = stage === 'mature' || stage === 'decline' ? 1 : 0;
     addPastRounds(w, investors, c);
     addPast(w, c, pastHeat);
     maybeList(w, c);

@@ -86,7 +86,8 @@ export const migrations: Record<number, (raw: any) => any> = {
       // Of listed companies their hidden worth was kept, not their price: the chart starts again.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
       const history = c.listed ? c.history.map((p: any) => ({ ...p, valuation: 0 })) : c.history;
-      return [id, { marketView: 1, ...c, history }];
+      const maturity = c.stage === 'mature' || c.stage === 'decline' ? 1 : 0;
+      return [id, { marketView: 1, maturity, ...c, history }];
     });
     const growthNews = { minRevenueY: 60_000_000, sizeSpread: 1.5 };
     return {
@@ -101,7 +102,7 @@ export const migrations: Record<number, (raw: any) => any> = {
           forcedSaleBufferMonths: 3,
           ...params,
           knowledge: { trend, ...params.knowledge },
-          model: { bids, growthNews, cycle, stockMarket, matureFloor: 0, ...params.model },
+          model: { bids, growthNews, cycle, stockMarket, matureFloor: 0, maturingMonths: 30, floorsMeet: false, ...params.model },
         },
       },
     };

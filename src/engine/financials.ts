@@ -134,6 +134,10 @@ export function stepCompanyMonth(w: World, c: Company): void {
   // Share, stage and valuation all read the history just updated.
   const { size } = w.markets[sector.id]!;
   c.marketShare = size > 0 ? Math.min(1, annualRevenue(c) / size) : 0;
+  // Before the stage: whoever becomes mature today is still priced as yesterday.
+  if (c.stage === 'mature' || c.stage === 'decline') {
+    c.maturity = Math.min(1, c.maturity + 1 / w.pack.params.model.maturingMonths);
+  }
   updateStage(w, c);
   stepNameFactor(w, c);
   stepMarketView(w, c);

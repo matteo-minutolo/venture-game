@@ -92,6 +92,8 @@ function checkCompany(w: World, c: Company, report: Report): void {
   if (!(c.marketView > 0 && c.marketView < Infinity) || (!c.listed && c.marketView !== 1)) {
     report(`${what}: the market's view of it is ${c.marketView}`);
   }
+  const isMature = c.stage === 'mature' || c.stage === 'decline';
+  if (!(c.maturity >= 0 && c.maturity <= 1) || (!isMature && c.maturity > 0)) report(`${what}: its maturity is ${c.maturity}`);
   for (const p of c.history) {
     // Added up first: this runs over every month of every company.
     if (Number.isSafeInteger(p.revenue + p.profit + p.cash + p.valuation)) continue;

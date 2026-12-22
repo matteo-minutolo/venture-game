@@ -60,21 +60,52 @@ function growthFactor(w: World, c: Company): number {
   return Math.min(p.max, Math.max(p.min, 1 + p.slope * yearlyGrowth));
 }
 
-/** Value of the business itself, before cash and debt. */
+type Young = 'idea' | 'seed' | 'early' | 'growth';
+const NEXT = { idea: 'seed', seed: 'early', early: 'growth' } as const;
+
+/**
+ * Least value of the business of a young company. It rises with revenue towards that
+ * of the next stage, so that nothing jumps on the day the company gets there.
+ */
+function floorOf(w: World, stage: Young, revenue: number): number {
+  const { valuationFloor, stageGates, floorsMeet } = w.pack.params.model;
+  const own = valuationFloor[stage];
+  if (!floorsMeet || stage === 'growth') return own;
+  const from = stage === 'early' ? stageGates.early.minRevenueY : 0;
+  const to = stageGates[NEXT[stage]].minRevenueY;
+  const way = to > from ? Math.min(1, Math.max(0, (revenue - from) / (to - from))) : 0;
+  return own + way * (valuationFloor[NEXT[stage]] - own);
+}
+
+/** What the business goes for as one that grows: a multiple of its sales. */
+function valueForSales(w: World, c: Company): number {
+  const { model } = w.pack.params;
+  const revenue = annualRevenue(c);
+  // Only a mature company can be in decline: its floor is that of the stage it came from.
+  const stage = c.stage === 'mature' || c.stage === 'decline' ? 'growth' : c.stage;
+  const value = revenue * sectorById(w.pack, c.sectorId).revenueMultiple * growthFactor(w, c);
+  return Math.max(value, floorOf(w, stage, revenue)) * (1 + model.sentimentOnRevenue * w.macro.sentiment);
+}
+
+/** What it goes for as an established one: a multiple of its profits. */
+function valueForProfits(w: World, c: Company): number {
+  const { model } = w.pack.params;
+  const { revenueMultiple, ebitdaMultiple } = sectorById(w.pack, c.sectorId);
+  // A loss is not worth a multiple of the loss: customers and assets are still there.
+  const least = model.matureFloor * annualRevenue(c) * revenueMultiple;
+  return Math.max(least, annualProfit(c) * ebitdaMultiple) * (1 + model.sentimentOnEbitda * w.macro.sentiment);
+}
+
+/**
+ * Value of the business itself, before cash and debt. Who becomes mature is priced
+ * for its profits little by little, not from one day to the next.
+ */
 function businessValue(w: World, c: Company): number {
-  const model = w.pack.params.model;
-  const sector = sectorById(w.pack, c.sectorId);
-  if (c.stage === 'mature' || c.stage === 'decline') {
-    // A loss is not worth a multiple of the loss: customers and assets are still there.
-    const least = model.matureFloor * annualRevenue(c) * sector.revenueMultiple;
-    return Math.max(least, annualProfit(c) * sector.ebitdaMultiple) * (1 + model.sentimentOnEbitda * w.macro.sentiment) * cycleOnPrice(w, c);
-  }
-  const value = annualRevenue(c) * sector.revenueMultiple * growthFactor(w, c);
-  return (
-    Math.max(value, model.valuationFloor[c.stage]) *
-    (1 + model.sentimentOnRevenue * w.macro.sentiment) *
-    cycleOnPrice(w, c)
-  );
+  const { maturity } = c;
+  const value =
+    (maturity < 1 ? (1 - maturity) * valueForSales(w, c) : 0) +
+    (maturity > 0 ? maturity * valueForProfits(w, c) : 0);
+  return value * cycleOnPrice(w, c);
 }
 
 /**

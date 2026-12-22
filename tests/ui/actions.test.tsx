@@ -430,3 +430,52 @@ test('time waits while the player confirms, and the keyboard does not start it',
   expect(speeds).toEqual([0, 30]);
 });
 
+
+describe('while the shareholders decide on a sale or a listing', () => {
+  const NOTICE = 'Gli scambi privati su questa azienda sono sospesi';
+  const held = position({ shares: 1_000, cost: 10_000_00, sellers: [{ holderId: 7, name: 'Ugo Riva', shares: 500 }] });
+
+  test('private trades give way to a notice, and come back after it', async () => {
+    const page = await openPage({ dealFrozen: true, position: held });
+    const panel = () => screen.getByTestId('action-panel').textContent;
+    expect(panel()).toContain(NOTICE);
+    expect(screen.queryByRole('button', { name: 'Metti in vendita' })).toBeNull();
+    press('Offri a un socio');
+    expect(panel()).toContain(NOTICE);
+    expect(screen.queryByRole('button', { name: 'Fai l’offerta' })).toBeNull();
+    await page.become({ position: held });
+    expect(panel()).not.toContain(NOTICE);
+    expect(button('Fai l’offerta')).toBeTruthy();
+  });
+
+  test('a round can still be subscribed, and listed shares traded', async () => {
+    await openPage({ dealFrozen: true, position: held, openRound: round() });
+    expect(button('Sottoscrivi')).toBeTruthy();
+    expect(screen.getByTestId('action-panel').textContent).not.toContain(NOTICE);
+    cleanup();
+    await openPage({ dealFrozen: true, price: 10_00, position: position({ shares: 10, sellableToday: 10 }) });
+    expect(button('Compra')).toBeTruthy();
+  });
+
+  test('an operation refused because it has just begun says so', async () => {
+    const answers = [{ ok: false as const, error: 'notAllowed' as const }];
+    const page = await openPage({ position: held }, answers);
+    write('Numero di azioni', '10');
+    write('Prezzo per azione', '5');
+    press('Metti in vendita');
+    await confirm();
+    expect(within(dialog()).getByRole('alert').textContent).toContain('un’operazione straordinaria');
+    await page.become({ dealFrozen: true, position: held });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByTestId('action-panel').textContent).toContain(NOTICE);
+
+    cleanup();
+    await openPage({ position: { ...held, shares: 0 } }, answers);
+    fireEvent.change(screen.getByLabelText('A chi'), { target: { value: '7' } });
+    write('Numero di azioni', '10');
+    write('Prezzo per azione', '5');
+    press('Fai l’offerta');
+    await confirm();
+    expect(within(dialog()).getByRole('alert').textContent).toContain('un’operazione straordinaria');
+  });
+});

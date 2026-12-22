@@ -181,7 +181,9 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
           <Sentence template={text.what} words={wordsOf(motion)} />
         </p>
         <Terms motion={motion} holding={holding} />
-        <p>{text.then}</p>
+        <p>
+          {text.then} {kind === 'dividend' && holding?.listed && t.dividendListed}
+        </p>
         <p className="quiet motion-rules">
           {proposer === null ? t.byCompany : fill(t.by, { name: proposer })}. {t[motion.threshold]}
         </p>

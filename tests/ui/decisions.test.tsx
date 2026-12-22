@@ -82,6 +82,17 @@ describe('an open vote', () => {
     expect(said).not.toMatch(/[{}]|undefined|NaN/);
   });
 
+  test('a dividend of a listed company comes off the price of its shares', async () => {
+    const summary = { total: 50_000_00, perShare: 50, myGross: 10_000_00 };
+    decisions({ open: [motion({ kind: 'dividend', summary })] });
+    await play('decisions');
+    expect(card().textContent).not.toContain('il prezzo di ogni azione scende');
+    cleanup();
+    FakeWorker.answers.portfolio = [{ ...HOLDING, listed: true }];
+    await play('decisions');
+    expect(card().textContent).toContain('il prezzo di ogni azione scende');
+  });
+
   test('says the rules, the weight, the deadline and the votes so far', async () => {
     decisions({
       open: [motion({ threshold: 'twoThirds', yesShare: 0.4, noShare: 0.15, daysLeft: 3, proposer: 'Ugo Riva' })],

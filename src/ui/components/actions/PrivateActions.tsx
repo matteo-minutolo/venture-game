@@ -85,6 +85,7 @@ export function OfferAction({ view, row, position, fresh, onDone }: ActionProps)
       command: {
         c: 'offerBuyPrivate', companyId: row.id, sellerId: seller.holderId, shares, pricePerShare: price,
       },
+      refusals: { notAllowed: t.notNow },
       done: fill(t.doneOffer, { name: seller.name }),
     };
   }
@@ -190,6 +191,7 @@ export function ListingAction({ view, row, position, rules, fresh, onDone }: Act
       ],
       note: `${fill(t.taxLaterNote, { rate: rateText(rules.taxRate) })} ${t.listNote}`,
       command: { c: 'listForSale', companyId: row.id, shares, pricePerShare: price },
+      refusals: { notAllowed: t.notNow },
       done: fill(t.doneList, { shares: fmtShares(shares) }),
     };
   }

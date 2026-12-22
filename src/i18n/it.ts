@@ -210,7 +210,7 @@ const proposalCooldown: Record<ProposableKind, string> = {
   liquidation: 'Una votazione di questo tipo c’è già stata da poco: devono passare 90 giorni.',
 };
 
-const proposalText: Record<ProposableKind, { name: string; what: string; listed?: string }> = {
+const proposalText: Record<ProposableKind, { name: string; what: string }> = {
   replaceCeo: {
     name: 'Cambio dell’amministratore delegato',
     what: 'Chiedi ai soci di {company} di sostituire l’amministratore delegato. Il nuovo non lo scegli tu.',
@@ -219,7 +219,6 @@ const proposalText: Record<ProposableKind, { name: string; what: string; listed?
     name: 'Dividendo',
     what:
       'Chiedi ai soci di {company} di distribuire un dividendo: il 50% dell’utile dell’ultimo anno, nei limiti della riserva di cassa.',
-    listed: 'Il giorno del pagamento il prezzo di ogni azione scende di quanto viene distribuito.',
   },
   seekSale: {
     name: 'Ricerca di un compratore',
@@ -457,6 +456,12 @@ export const it = {
     withdrawRoundText: 'Rinunci all’aumento di capitale di {company}. I {amount} messi da parte tornano subito in cassa.',
     doneWithdraw: 'Fatto: {amount} sono tornati in cassa.',
 
+    frozen:
+      'Gli scambi privati su questa azienda sono sospesi: i soci stanno decidendo un’operazione straordinaria. Riprenderanno a decisione presa.',
+    /** Refused before the page could say it: it has just begun, or the company has just been listed. */
+    notNow:
+      'Adesso gli scambi privati su questa azienda non sono possibili: è in corso, o si è appena conclusa, un’operazione straordinaria.',
+
     today: 'Prezzo di oggi',
     cap: 'Azioni scambiabili oggi',
     affordable: 'Non hai abbastanza soldi in cassa: puoi comprarne al massimo {n}.',
@@ -624,6 +629,8 @@ export const it = {
     someCeo: 'quello in carica',
     byCompany: 'Proposta dall’azienda',
     by: 'Proposta da {name}',
+    /** Of a listed company, whoever proposed it. */
+    dividendListed: 'Il giorno del pagamento il prezzo di ogni azione scende di quanto viene distribuito.',
     proceeds: 'Riceveresti, prima delle imposte',
     holdingValue: 'Valore della tua quota',
     premium: 'Prezzo rispetto alla tua stima',

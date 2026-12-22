@@ -14,10 +14,11 @@ const t = it.decisions;
 const KINDS: ProposableKind[] = ['replaceCeo', 'dividend', 'seekSale', 'liquidation'];
 
 function proposalOf(row: CompanyRow, kind: ProposableKind, threshold: MotionView['threshold']): Proposal {
-  const { what, listed } = t.proposal[kind];
+  const { what } = t.proposal[kind];
+  const effect = kind === 'dividend' && row.listed && t.dividendListed;
   return {
     title: t.confirm,
-    text: [fill(what, { company: row.name }), row.listed && listed, t.confirmRules[threshold]]
+    text: [fill(what, { company: row.name }), effect, t.confirmRules[threshold]]
       .filter(Boolean).join(' '),
     facts: [],
     note: t.confirmNote,

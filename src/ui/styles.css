@@ -846,6 +846,7 @@ kbd {
   align-items: center;
   gap: 10px;
   padding: 0 var(--gutter) 14px;
+  flex-wrap: wrap;
 }
 
 .filters input[type='search'] {
@@ -1149,6 +1150,38 @@ kbd {
 .trend-boom,
 .trend-growing { color: var(--good); }
 .trend-shrinking { color: var(--weak); }
+
+.phase {
+  white-space: nowrap;
+  color: var(--ink-soft);
+}
+
+.phase svg {
+  margin-right: 6px;
+  fill: currentcolor;
+}
+
+.sector + .phase {
+  margin-left: 8px;
+}
+
+.phase-boom,
+.phase-expansion { color: var(--good); }
+.phase-slowdown { color: var(--weak); }
+.phase-crisis { color: var(--bad); }
+
+.sparkline {
+  display: block;
+  width: 100%;
+  height: 24px;
+}
+
+.sparkline polyline {
+  fill: none;
+  stroke: var(--brass);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
 
 .sector i {
   display: inline-block;

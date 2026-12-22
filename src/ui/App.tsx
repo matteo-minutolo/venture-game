@@ -16,6 +16,7 @@ import { NewsScreen } from './screens/NewsScreen';
 import { Overview } from './screens/Overview';
 import { Portfolio } from './screens/Portfolio';
 import { Rankings } from './screens/Rankings';
+import { Sectors } from './screens/Sectors';
 import { listenToShortcuts } from './shortcuts';
 import { cleanTemporaries } from '../storage/saves';
 import { useLibrary } from './library';
@@ -65,6 +66,8 @@ function CurrentScreen() {
       return <Character />;
     case 'news':
       return <NewsScreen />;
+    case 'sectors':
+      return <Sectors />;
     case 'rankings':
       return <Rankings />;
     case 'games':

@@ -17,7 +17,7 @@ import { ProposeVote } from '../components/ProposeVote';
 import { RoundTerms } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
 import { Stars } from '../components/Stars';
-import { ListedTag, SectorTag, StageTag, TrendTag } from '../components/Tags';
+import { ListedTag, PhaseTag, SectorTag, StageTag, TrendTag } from '../components/Tags';
 import { useSimQuery } from '../useSimQuery';
 
 const t = it.company;
@@ -196,6 +196,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           <h1 data-testid="company-name">{row.name}</h1>
           <p className="company-tags">
             <SectorTag sectorId={row.sectorId} />
+            {row.sectorPhase !== null && <PhaseTag phase={row.sectorPhase} labelled />}
             <StageTag stage={row.stage} labelled />
             {row.listed && <ListedTag />}
             <span className="quiet num">{fill(t.founded, { date: fmtDate(row.foundedIso) })}</span>

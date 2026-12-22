@@ -18,12 +18,12 @@ afterEach(() => {
 type Changes = Partial<CompanyView> & { position?: PositionView | null };
 
 /** The page of a company whose view can be changed as if days had passed. */
-async function openPage(first: Changes, answers: CommandResult[] = []) {
+async function openPage(first: Changes, answers: CommandResult[] = [], rules = RULES) {
   const fake = fakeClient(answers);
   let view = companyView(first);
   const settle = async () => {
     await act(async () => {
-      for (const q of fake.asked.splice(0)) q.answer(q.q === 'rules' ? RULES : view);
+      for (const q of fake.asked.splice(0)) q.answer(q.q === 'rules' ? rules : view);
     });
   };
   const { container } = render(<CompanyPage id={20} />);
@@ -157,6 +157,16 @@ describe('listed shares', () => {
     expect(facts()).toEqual({ Totale: '€\u00a010.000', 'La tua quota dopo': '1,2%', 'Cassa dopo': '€\u00a00' });
     await confirm();
     expect(commands).toEqual([{ c: 'tradeListed', companyId: 20, side: 'buy', shares: 800 }]);
+  });
+
+  test('the cost of a trade is shown, counted in what is paid and in what is received, and leaves room for itself', async () => {
+    await openPage(listed, [], { ...RULES, dealingCost: 0.005 });
+    expect(screen.getByTestId('action-panel').textContent).toContain('Ogni scambio in borsa costa lo 0,50% dell’importo.');
+    press('Massimo');
+    press('Compra');
+    expect(facts()).toEqual({
+      Commissione: '€\u00a049,75', Totale: '€\u00a09.999,75', 'La tua quota dopo': '1,2%', 'Cassa dopo': '€\u00a00,25',
+    });
   });
 
   test('says when it is the market that has no more shares, not the day', async () => {

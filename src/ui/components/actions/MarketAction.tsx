@@ -13,13 +13,18 @@ const t = it.action;
 
 type Trade = Pick<ActionProps, 'view' | 'row' | 'position' | 'rules'> & { price: Cents };
 
-function purchase({ view, row, position, price }: Trade, shares: number): Proposal {
-  const total = shares * price;
+/** Not in games begun when trading was free. */
+const costFact = (cost: Cents) => (cost > 0 ? [{ label: t.dealingCost, value: fmtExactMoney(cost) }] : []);
+
+function purchase({ view, row, position, rules, price }: Trade, shares: number): Proposal {
+  const cost = Math.round(shares * price * rules.dealingCost);
+  const total = shares * price + cost;
   const words = { shares: fmtShares(shares), company: row.name, price: fmtExactMoney(price) };
   return {
     title: t.confirmBuy,
     text: fill(t.confirmBuyText, words),
     facts: [
+      ...costFact(cost),
       { label: t.total, value: fmtExactMoney(total) },
       { label: t.stakeAfter, value: fmtStake((position.shares + shares) / view.sharesOutstanding) },
       { label: t.cashAfter, value: fmtExactMoney(position.cash - total) },
@@ -30,13 +35,15 @@ function purchase({ view, row, position, price }: Trade, shares: number): Propos
 }
 
 function sale({ view, row, position, rules, price }: Trade, shares: number): Proposal {
-  const total = shares * price;
+  const cost = Math.round(shares * price * rules.dealingCost);
+  const total = shares * price - cost;
   const { gain, tax } = saleOutcome(position, shares, total, rules.taxRate);
   const words = { shares: fmtShares(shares), company: row.name, price: fmtExactMoney(price) };
   return {
     title: t.confirmSell,
     text: fill(t.confirmSellText, words),
     facts: [
+      ...costFact(cost),
       { label: t.proceeds, value: fmtExactMoney(total) },
       { label: gain < 0 ? t.loss : t.gain, value: fmtExactMoney(Math.abs(gain)) },
       { label: t.tax, value: tax === 0 ? t.noTax : fmtExactMoney(tax) },
@@ -54,7 +61,7 @@ export function MarketAction({ side, price, onDone, ...rest }: ActionProps & { s
   const { position } = rest;
   const [shares, setShares] = useState<number | null>(null);
   const isBuying = side === 'buy';
-  const affordable = Math.max(0, Math.floor(position.cash / price));
+  const affordable = Math.max(0, Math.floor(position.cash / (price * (1 + rest.rules.dealingCost))));
   const stakeOnMarket = rest.view.holders.find((h) => h.kind === 'public')?.stake ?? 0;
   const onMarket = Math.round(stakeOnMarket * rest.view.sharesOutstanding);
   const cap = isBuying ? position.buyableToday : position.sellableToday;
@@ -94,7 +101,10 @@ export function MarketAction({ side, price, onDone, ...rest }: ActionProps & { s
           echo={(n) => fill(t.marketTotal, { total: fmtExactMoney(n * price) })}
           onValid={setShares}
         />
-        <p className="action-note">{t.capHelp}</p>
+        <p className="action-note">
+          {t.capHelp}
+          {rest.rules.dealingCost > 0 && ` ${fill(t.dealingCostNote, { rate: fmtStake(rest.rules.dealingCost) })}`}
+        </p>
       </ActionForm>
     </>
   );

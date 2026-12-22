@@ -26,10 +26,11 @@ In *Decisioni* puoi togliere la pausa, oppure scegliere da quale quota fermarti:
 
 - **Panoramica**: patrimonio, soldi impegnati, notizie che ti riguardano. Guardala dopo ogni pausa.
 - **Portafoglio**: le tue quote, quanto le hai pagate e quanto valgono oggi.
-- **Mercato**: tutte le aziende. Prova i filtri per settore, «Andamento» (come va il fatturato) e «In borsa», ordina premendo il titolo di una colonna, apri una scheda. Poi confronta un'azienda in borsa con una che non lo è.
+- **Mercato**: tutte le aziende. Prova i filtri per settore, «Momento» (come va il settore), «Andamento» (come va il fatturato) e «In borsa», ordina premendo il titolo di una colonna, apri una scheda. Poi confronta un'azienda in borsa con una che non lo è.
+- **Settori**: come va ogni settore (boom, buon momento, normale, rallentamento, crisi), da quando, e quanto valgono le sue aziende rispetto a prima. Premi un settore per vedere le sue aziende.
 - **Operazioni**: gli aumenti di capitale aperti, le offerte ricevute per le tue azioni e ciò che hai in sospeso. Un numero accanto al nome dice quante offerte aspettano risposta.
 - **Decisioni**: le votazioni che ti aspettano e quelle appena concluse.
-- **Notizie**: che cosa succede nel mondo. Filtra «Fallimenti e chiusure» per vedere quante aziende spariscono, «Crescita» per vedere chi raddoppia il fatturato in un anno.
+- **Notizie**: che cosa succede nel mondo. Filtra «Fallimenti e chiusure» per vedere quante aziende spariscono, «Crescita» per vedere chi raddoppia il fatturato in un anno, «Settori» per sapere quando un settore cambia momento.
 - **Classifiche**: le persone più ricche e le aziende più grandi.
 - **Personaggio**: i tuoi conti e il tenore di vita, che decide quanto spendi ogni mese.
 - **Partite**: salvare, caricare, esportare, importare.
@@ -37,13 +38,16 @@ In *Decisioni* puoi togliere la pausa, oppure scegliere da quale quota fermarti:
 ## Investire
 
 - **Aumento di capitale**: metti soldi nuovi in un'azienda. Restano bloccati fino alla chiusura. Puoi ricevere meno azioni di quante ne chiedi; se l'aumento fallisce ti torna tutto. Se sei già socio hai una parte riservata, per non far scendere la tua quota.
-- **Borsa**: compri e vendi subito, al prezzo del giorno, con un limite giornaliero.
+- **Borsa**: compri e vendi subito, al prezzo del giorno, con un limite giornaliero e una commissione dello 0,5%.
 - **Quote non in borsa**: puoi fare un'offerta a un socio, che può rifiutare, oppure mettere in vendita le tue. Ogni tanto è un investitore a offrirsi di comprare le tue: hai 14 giorni per accettare, anche solo in parte, o rifiutare.
 
 Che cosa aspettarti:
 
-- La maggior parte delle aziende giovani fallisce o vale meno di quanto l'hai pagata. Poche fanno quasi tutto il guadagno.
-- **Le stime sono intervalli**: il valore vero sta lì dentro, ma non sai dove. Le cifre in denaro diventano più precise appena hai un'azione. Le stelle no: serve almeno l'1% dell'azienda, e dopo tre anni con quella quota diventano ancora più precise.
+- La maggior parte delle aziende giovani fallisce o vale meno di quanto l'hai pagata. Pochissime diventano enormi: chi è entrato all'inizio e ha aspettato può ritrovarsi con centinaia di volte i soldi messi.
+- **I settori hanno anni buoni e anni cattivi.** Durante un boom le aziende piccole possono crescere in modo vertiginoso; in una crisi non trovano investitori e molte chiudono. Le grandi reggono meglio, e in crisi comprano le più deboli. Il momento di oggi lo vedono tutti, quando finirà non lo sa nessuno.
+- **Gli investitori cambiano umore in ritardo**: chi legge il momento prima degli altri ha un vantaggio.
+- **Scegliere bene e aspettare paga.** I primi anni sono lenti: il grosso arriva dopo dieci. Comprare e rivendere in fretta invece non rende.
+- **Le stime sono intervalli**: il valore vero sta lì dentro, ma non sai dove. Le cifre in denaro diventano più precise appena hai un'azione. Le stelle no: serve almeno lo 0,25% dell'azienda, e dopo tre anni con quella quota diventano ancora più precise.
 - **La buona fama si paga**: una giovane azienda con molte stelle costa di più, e la tua stima ne tiene già conto. Più l'azienda cresce, meno la fama conta nel prezzo.
 - **I prezzi delle aziende non in borsa cambiano piano.** Se arriva un amministratore migliore, il mercato ci mette mesi o anni a crederci. Comprare per cambiarlo e rivendere subito non rende.
 - **Vendere una quota non in borsa è lento.** Ogni settimana la guardano pochi investitori, che vogliono circa il 20% di sconto su quanto costa oggi l'azienda, fama compresa. Può darsi che nessuno compri.
@@ -59,7 +63,7 @@ Durante una vendita o una quotazione in borsa, gli scambi privati su quell'azien
 
 Il gioco si salva da solo a ogni trimestre (al massimo ogni 10 secondi) e quando metti in pausa. Puoi tenere 10 partite, ognuna con 5 salvataggi fatti da te. Quando finisci in rosso per la prima volta, il gioco conserva una copia «Prima della crisi», se c'è un posto libero.
 
-Le partite salvate con le versioni precedenti si aprono e vanno avanti, ma tengono la vecchia economia. Per provare quella nuova comincia una partita nuova.
+Le partite salvate con le versioni precedenti si aprono e vanno avanti, ma tengono la vecchia economia: niente momenti dei settori, niente commissioni. Per provare quella nuova comincia una partita nuova.
 
 **Prima di provare una versione nuova**: *Partite* → *Esporta la partita in corso*. Ottieni un file `.vgsave`; per riaverla usa *Importa da file*. Fallo anche prima di cancellare i dati del browser, che cancella pure le partite. La stessa partita non si apre in due schede insieme.
 

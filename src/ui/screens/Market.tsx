@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Stage, Trend } from '../../engine/types';
+import type { SectorPhase, Stage, Trend } from '../../engine/types';
 import type { CompanyFilter, CompanyRow, CompanySort } from '../../engine/viewTypes';
 import { fmtEstimate, fmtEstimateOfOffer, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
@@ -10,7 +10,7 @@ import { FilterMenu } from '../components/FilterMenu';
 import { Link } from '../components/Link';
 import { Money } from '../components/Money';
 import { Segmented } from '../components/Segmented';
-import { ListedTag, OpenRoundTag, SectorTag, StageTag, TrendTag, VerdictTag } from '../components/Tags';
+import { ListedTag, OpenRoundTag, PhaseMark, SectorTag, StageTag, TrendTag, VerdictTag } from '../components/Tags';
 import { useStore } from '../store';
 import { useSimRows } from '../useSimQuery';
 
@@ -19,6 +19,7 @@ const optionsOf = <T extends string>(labels: Record<T, string>) =>
 
 const SECTORS = optionsOf(it.sector);
 const STAGES = optionsOf<Stage>(it.stage);
+const PHASES = optionsOf<SectorPhase>(it.sectorPhase);
 const TRENDS = optionsOf<Trend>(it.trend);
 
 const LISTING = [
@@ -44,9 +45,14 @@ const COLUMNS: MarketColumn[] = [
   {
     id: 'sector',
     title: column.sector,
-    width: 'minmax(110px, 1fr)',
+    width: 'minmax(132px, 1fr)',
     sortBy: 'sector',
-    cell: (c) => <SectorTag sectorId={c.sectorId} />,
+    cell: (c) => (
+      <>
+        <SectorTag sectorId={c.sectorId} />
+        {c.sectorPhase !== null && <PhaseMark phase={c.sectorPhase} />}
+      </>
+    ),
   },
   {
     id: 'stage',
@@ -133,7 +139,7 @@ const FIRST_DIR: Record<CompanySort['by'], CompanySort['dir']> = {
 };
 
 const isFiltering = (f: CompanyFilter) =>
-  Boolean(f.text || f.sectorIds?.length || f.stages?.length || f.trends?.length || f.openRound)
+  Boolean(f.text || f.sectorIds?.length || f.stages?.length || f.trends?.length || f.sectorPhases?.length || f.openRound)
   || f.listed !== undefined;
 
 function Filters({ filter, onChange }: { filter: CompanyFilter; onChange(f: CompanyFilter): void }) {
@@ -153,6 +159,12 @@ function Filters({ filter, onChange }: { filter: CompanyFilter; onChange(f: Comp
         options={SECTORS}
         chosen={filter.sectorIds ?? []}
         onChange={(sectorIds) => onChange({ ...filter, sectorIds })}
+      />
+      <FilterMenu
+        label={it.market.sectorPhases}
+        options={PHASES}
+        chosen={filter.sectorPhases ?? []}
+        onChange={(sectorPhases) => onChange({ ...filter, sectorPhases })}
       />
       <FilterMenu
         label={it.market.stages}

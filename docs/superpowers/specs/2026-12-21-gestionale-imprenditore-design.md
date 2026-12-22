@@ -146,7 +146,8 @@ Ogni azienda ha: settore, fase, data di fondazione, dipendenti, ricavi, costi, c
   - quotazione in borsa: da quel momento le azioni hanno un prezzo giornaliero e si comprano e vendono liberamente;
   - dividendi per le aziende mature e in utile;
   - fallimento quando la cassa finisce e nessuno rifinanzia: le quote valgono zero.
-- **Calibrazione**: la maggioranza delle nuove aziende fallisce entro pochi anni; poche crescono molto. I rendimenti devono risultare molto concentrati.
+- **Calibrazione**: la maggioranza delle nuove aziende fallisce entro pochi anni; poche crescono molto, e pochissime diventano enormi. I rendimenti devono risultare molto concentrati. *(Decisione del 22 dicembre 2026: scegliere bene e aspettare deve rendere molto, senza un tetto; restano vietati i trucchi meccanici.)*
+- **Cicli dei settori** *(aggiunti il 22 dicembre 2026)*: ogni settore attraversa momenti che durano anni (boom, buon momento, normale, rallentamento, crisi), pubblici ma di durata incerta. Colpiscono molto le aziende piccole e poco le grandi, e spiegano buona parte di ciò che prima era caso.
 - **Semplificazione dichiarata**: un solo tipo di quota (ordinaria). Quote privilegiate, patti parasociali e clausole di liquidazione sono rimandati.
 
 ### 7.4 Gli altri attori

@@ -25,13 +25,13 @@ export type { Refusal } from './refusals';
 
 export type Screen =
   | 'title' | 'newGame' | 'overview' | 'portfolio' | 'market' | 'company' | 'deals' | 'decisions'
-  | 'news' | 'rankings' | 'character' | 'games';
+  | 'news' | 'sectors' | 'rankings' | 'character' | 'games';
 
 /** What the list of operations can show. */
 export type DealsTab = 'rounds' | 'subscriptions' | 'offers' | 'received' | 'listings';
 
 /** The kinds of news the player can choose to see. */
-export type NewsGroup = 'all' | 'births' | 'capital' | 'deals' | 'exchange' | 'growth' | 'ends';
+export type NewsGroup = 'all' | 'births' | 'capital' | 'deals' | 'exchange' | 'growth' | 'sectors' | 'ends';
 
 /** How far down a list was left, and which list it was: another choice of rows starts at the top. */
 export interface KeptScroll {
@@ -217,6 +217,7 @@ const PATHS: Record<Screen, string> = {
   market: 'mercato',
   company: 'azienda',
   news: 'notizie',
+  sectors: 'settori',
   rankings: 'classifiche',
   games: 'partite',
 };

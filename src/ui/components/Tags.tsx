@@ -1,4 +1,4 @@
-import type { NewsKind, Stage, Trend } from '../../engine/types';
+import type { NewsKind, SectorPhase, Stage, Trend } from '../../engine/types';
 import type { RoundOffer } from '../../engine/viewTypes';
 import { fill, it } from '../../i18n/it';
 
@@ -27,6 +27,40 @@ export function SectorTag({ sectorId }: { sectorId: string }) {
     <span className={`sector sector-${sectorId}`}>
       <i aria-hidden="true" />
       {it.sector[sectorId] ?? sectorId}
+    </span>
+  );
+}
+
+/** From the bottom to the top: where the sector is in its cycle. */
+const PHASE_MARKS: Record<SectorPhase, string> = {
+  crisis: 'M0 4.5h9L4.5 9zM0 0h9L4.5 4.5z',
+  slowdown: 'M0 2h9L4.5 8z',
+  normal: 'M0 3.5h9v2H0z',
+  expansion: 'M0 7h9L4.5 1z',
+  boom: 'M0 4.5h9L4.5 0zM0 9h9L4.5 4.5z',
+};
+
+/** How the sector is going, in words and with a mark; `labelled` where no title above says that it is about the sector. */
+export function PhaseTag({ phase, labelled = false }: { phase: SectorPhase; labelled?: boolean }) {
+  return (
+    <span className={`phase phase-${phase}`} data-testid="phase">
+      <svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true">
+        <path d={PHASE_MARKS[phase]} />
+      </svg>
+      {labelled ? phaseOfSector(phase) : it.sectorPhase[phase]}
+    </span>
+  );
+}
+
+const phaseOfSector = (phase: SectorPhase) => fill(it.sectors.labelled, { phase: it.sectorPhase[phase].toLowerCase() });
+
+/** The mark alone, next to the name of the sector. */
+export function PhaseMark({ phase }: { phase: SectorPhase }) {
+  return (
+    <span className={`phase phase-${phase}`} title={phaseOfSector(phase)} data-testid="phase">
+      <svg width="9" height="9" viewBox="0 0 9 9" role="img" aria-label={phaseOfSector(phase)}>
+        <path d={PHASE_MARKS[phase]} />
+      </svg>
     </span>
   );
 }
@@ -102,6 +136,7 @@ const TONES: Partial<Record<NewsKind, 'birth' | 'good' | 'deal' | 'bad' | 'weak'
   ipo: 'deal',
   dividend: 'good',
   bankrupt: 'bad',
+  sectorPhase: 'deal',
   liquidated: 'bad',
 };
 
@@ -116,6 +151,7 @@ const ICONS: Partial<Record<NewsKind, string>> = {
   dividend: 'M6 1.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9zM6 4v4',
   bankrupt: 'M2 2l8 8M10 2l-8 8',
   liquidated: 'M2 6h8',
+  sectorPhase: 'M1 8c2 0 2-5 4-5s2 5 6 1',
 };
 
 export function NewsTag({ kind }: { kind: NewsKind }) {

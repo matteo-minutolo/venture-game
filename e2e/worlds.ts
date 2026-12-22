@@ -50,6 +50,13 @@ const highPrice = (w: World, player: Id, c: Company) =>
   Math.round(companyView(w, player, c.id).row!.valuation.high / c.sharesOutstanding);
 
 const WORLDS: Record<string, () => World> = {
+  /** A tenth of the usual companies, for what depends on saving and not on the world. */
+  small() {
+    const w = createWorld(loadDataPack(rawFittizioIt), { seed: SEED, scale: 0.1 });
+    addPlayer(w, { ...PLAYER, start: 'medium' });
+    return w;
+  },
+
   /** 20% of a company whose shareholders vote on its CEO. */
   vote() {
     const { w, player, privates } = firstDay();

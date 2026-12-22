@@ -1,0 +1,234 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { it } from '../src/i18n/it';
+import { dateOf, DEV_PORT, newGame, openWorld, runUntil } from './helpers';
+
+/** The first screen where the ready-made worlds are stored too. */
+const SMALL_HOME = `http://localhost:${DEV_PORT}/`;
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const slot = (page: Page, n: number | 'auto') => page.getByTestId(`slot-${n}`);
+const dialog = (page: Page) => page.getByRole('dialog');
+const done = (page: Page) => page.getByTestId('done-notice');
+const status = (page: Page) => page.getByTestId('save-status');
+const worthOf = (page: Page) => page.getByTestId('net-worth').textContent();
+const goToGames = (page: Page) => page.getByRole('link', { name: 'Partite' }).click();
+const importFile = (page: Page, path: string) => page.getByTestId('import-file').setInputFiles(path);
+
+const monthsBetween = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / (30.44 * 86_400_000);
+
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  return errors;
+}
+
+/** A small game, some days in, paused and saved by itself. */
+async function smallGame(page: Page): Promise<void> {
+  await openWorld(page, 'small');
+  await runUntil(page, '2027-01-20');
+  await expect(status(page)).toHaveText('Salvato');
+}
+
+async function saveInFirstPlace(page: Page): Promise<void> {
+  await button(page, 'Salva').click();
+  await expect(done(page)).toHaveText('Partita salvata nel posto 1');
+}
+
+async function exportRunning(page: Page): Promise<{ path: string; name: string }> {
+  await goToGames(page);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'), button(page, 'Esporta la partita in corso').click(),
+  ]);
+  const path = test.info().outputPath(download.suggestedFilename());
+  await download.saveAs(path);
+  return { path, name: download.suggestedFilename() };
+}
+
+test('autosave survives closing the tab', async ({ context, page }) => {
+  const errors = watchErrors(page);
+  await newGame(page, { start: 'medium' });
+  await runUntil(page, '2027-07-01');
+  const d = await dateOf(page);
+  await page.close();
+  const p2 = await context.newPage();
+  await p2.goto('/');
+  await button(p2, 'Continua').click();
+  await expect(p2.getByTestId('date')).toBeVisible();
+  expect(monthsBetween(await dateOf(p2), d)).toBeLessThanOrEqual(3);
+  expect(errors).toEqual([]);
+});
+
+test('a save by hand gives back the same game after a reload', async ({ page }) => {
+  const errors = watchErrors(page);
+  await newGame(page, { start: 'medium' });
+  await runUntil(page, '2027-02-15');
+  await page.keyboard.press('Control+s');
+  await expect(done(page)).toHaveText('Partita salvata nel posto 1');
+  const [date, worth] = [await dateOf(page), await worthOf(page)];
+  await page.reload();
+  await expect(page.getByTestId('resume')).toContainText('Salvata oggi alle');
+  await button(page, 'Continua').click();
+  await expect(page.getByTestId('net-worth')).toHaveText(worth!);
+  expect(await dateOf(page)).toBe(date);
+  expect(errors).toEqual([]);
+});
+
+test('export then import restores the game', async ({ page }) => {
+  const errors = watchErrors(page);
+  await smallGame(page);
+  const [date, worth] = [await dateOf(page), await worthOf(page)];
+  const { path, name } = await exportRunning(page);
+  expect(name).toBe(`small ${date}.vgsave`);
+
+  // Next to the first game, under another name.
+  await importFile(page, path);
+  await dialog(page).getByLabel('Nome della partita').fill('Copia');
+  await dialog(page).getByRole('button', { name: 'Importa' }).click();
+  await expect(page.getByTestId('game')).toHaveCount(2);
+  await expect(page.getByText('2 di 10')).toBeVisible();
+
+  // And after everything has been deleted.
+  for (const left of [1, 0]) {
+    const game = page.getByTestId('game').last();
+    const saves = game.getByRole('button', { name: /^Salvataggi/ });
+    if ((await saves.getAttribute('aria-expanded')) === 'false') await saves.click();
+    await game.getByRole('button', { name: 'Elimina la partita' }).click();
+    await dialog(page).getByRole('button', { name: 'Elimina tutto' }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.getByTestId('game')).toHaveCount(left);
+  }
+  await expect(page.getByTestId('date')).toHaveCount(0);
+  await importFile(page, path);
+  await expect(dialog(page).getByLabel('Nome della partita')).toHaveValue('small');
+  await dialog(page).getByRole('button', { name: 'Importa' }).click();
+  await button(page, 'Continua').click();
+  await expect(page.getByTestId('net-worth')).toHaveText(worth!);
+  expect(await dateOf(page)).toBe(date);
+  expect(errors).toEqual([]);
+});
+
+test('importing a wrong file shows an Italian error', async ({ page }) => {
+  await smallGame(page);
+  await goToGames(page);
+  const before = await page.getByTestId('game').allTextContents();
+  await importFile(page, 'e2e/fixtures/not-a-save.txt');
+  await expect(page.getByRole('alert')).toHaveText(it.errors.saveCorrupt);
+  await expect(dialog(page)).toHaveCount(0);
+  expect(await page.getByTestId('game').allTextContents()).toEqual(before);
+
+  await page.goto(SMALL_HOME);
+  await expect(page.getByTestId('game')).toHaveCount(1);
+  await importFile(page, 'e2e/fixtures/not-a-save.txt');
+  await expect(page.getByRole('alert')).toHaveText(it.errors.saveCorrupt);
+  await expect(page.getByTestId('game')).toHaveCount(1);
+});
+
+test('a place in use is replaced only after a confirmation', async ({ page }) => {
+  await smallGame(page);
+  await saveInFirstPlace(page);
+  const first = await page.getByTestId('date').textContent();
+  await page.keyboard.press('1');
+  await expect(page.getByTestId('date')).not.toHaveText(first!);
+  await page.keyboard.press('Space');
+  const second = await page.getByTestId('date').textContent();
+  await goToGames(page);
+
+  await slot(page, 1).getByRole('button', { name: 'Salva qui' }).click();
+  await expect(dialog(page)).toContainText('Sostituire il posto 1?');
+  await expect(dialog(page)).toContainText(`Il salvataggio del ${first}`);
+  await expect(dialog(page)).toContainText(`com’è oggi, ${second}`);
+  await page.keyboard.press('Escape');
+  await expect(slot(page, 1)).toContainText(first!);
+  await slot(page, 1).getByRole('button', { name: 'Salva qui' }).click();
+  await dialog(page).getByLabel('Nota (facoltativa)').fill('prima del voto');
+  await page.keyboard.press('Enter');
+  await expect(slot(page, 1)).toContainText(second!);
+  await expect(slot(page, 1)).toContainText('prima del voto');
+});
+
+test('a second tab cannot open the same game', async ({ context, page }) => {
+  await smallGame(page);
+  const second = await context.newPage();
+  await second.goto(SMALL_HOME);
+  await button(second, 'Continua').click();
+  await expect(second.getByRole('alert')).toContainText(it.errors.openElsewhere);
+  await expect(second.getByTestId('date')).toHaveCount(0);
+  // The first one goes on as before, and once it is closed the game is free.
+  await page.bringToFront();
+  await saveInFirstPlace(page);
+  await page.close();
+  await button(second, 'Continua').click();
+  await expect(second.getByTestId('date')).toBeVisible();
+});
+
+test('without space the game goes on and the save there was can still be loaded', async ({ page }) => {
+  // The browser refuses every save while `isFull` is true, exactly as it does without room.
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'saves' && (window as unknown as { isFull?: boolean }).isFull) {
+        throw new DOMException('full', 'QuotaExceededError');
+      }
+      return put.apply(this, args);
+    };
+  });
+  await smallGame(page);
+  await saveInFirstPlace(page);
+  const kept = await page.getByTestId('date').textContent();
+  await page.evaluate(() => void Object.assign(window, { isFull: true }));
+  await page.keyboard.press('3');
+  const trouble = page.getByTestId('save-trouble');
+  await expect(trouble).toContainText(it.errors.storageFull, { timeout: 20_000 });
+  await expect(status(page)).toHaveText('Non salvato');
+  const then = await page.getByTestId('date').textContent();
+  await expect(page.getByTestId('date')).not.toHaveText(then!);
+  await page.keyboard.press('Space');
+
+  await trouble.getByRole('button', { name: 'Vai a Partite' }).click();
+  await slot(page, 1).getByRole('button', { name: 'Carica' }).click();
+  await expect(dialog(page)).toContainText('progressi non salvati');
+  await dialog(page).getByRole('button', { name: 'Carica' }).click();
+  await expect(page.getByTestId('date')).toHaveText(kept!);
+});
+
+test('where nothing can be stored the game is played, exported and imported', async ({ page }) => {
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = () => {
+      throw new DOMException('denied', 'SecurityError');
+    };
+  });
+  await openWorld(page, 'small');
+  await expect(page.getByTestId('save-trouble')).toContainText(it.errors.storageUnavailable);
+  await runUntil(page, '2027-01-20');
+  const date = await dateOf(page);
+  const { path } = await exportRunning(page);
+  await page.goto(SMALL_HOME);
+  await expect(page.getByText(it.errors.storageUnavailable)).toBeVisible();
+  await importFile(page, path);
+  await dialog(page).getByRole('button', { name: 'Apri' }).click();
+  await expect(page.getByTestId('date')).toBeVisible();
+  expect(await dateOf(page)).toBe(date);
+});
+
+test('after the simulation breaks the last save can be loaded', async ({ page }) => {
+  // The clock of the worker breaks down after a while, in the middle of a slice.
+  await page.route('**/sim.worker*.js', async (route) => {
+    const response = await route.fetch();
+    const breakClock = `{ const now = performance.now.bind(performance); let reads = 0;
+      performance.now = () => { if (++reads === 300) throw new Error('orologio rotto'); return now(); }; }`;
+    await route.fulfill({ response, body: breakClock + (await response.text()) });
+  });
+  await newGame(page, { start: 'medium' });
+  await page.keyboard.press('4');
+  const notice = page.getByRole('alert');
+  await expect(notice).toContainText('orologio rotto', { timeout: 20_000 });
+  const broken = await dateOf(page);
+  await notice.getByRole('button', { name: 'Carica l’ultimo salvataggio' }).click();
+  await expect(notice).toHaveCount(0);
+  const loaded = await dateOf(page);
+  expect(loaded <= broken).toBe(true);
+  await page.keyboard.press('1');
+  await expect.poll(() => dateOf(page)).not.toBe(loaded);
+});

@@ -22,7 +22,7 @@ import { hash01 } from './rng';
 import { hasOpenRound } from './rounds';
 import { PUBLIC, WORLD } from './types';
 import type {
-  BuyOffer, Company, Estimate, Id, Listing, Motion, News, NewsKind, ProposableKind, Stage, World,
+  BuyOffer, Company, Estimate, Id, Listing, Motion, News, NewsKind, ProposableKind, Round, Stage, World,
 } from './types';
 import { companiesById, companyOf, mulDiv } from './util';
 import type {
@@ -139,11 +139,32 @@ function motionsAwaiting(w: World, obs: Id): Motion[] {
   return obs === w.playerId ? openMotionsOf(w, obs).filter((m) => awaitsPlayer(w, m)) : [];
 }
 
+/**
+ * Open rounds of the companies the player holds, to which they have not subscribed,
+ * soonest to close first; none for any other observer.
+ */
+export function roundsAwaiting(w: World, obs: Id): Round[] {
+  const state = stateOf(w, obs);
+  if (state === null || state.gameOver) return [];
+  return companiesOf(w, obs)
+    .flatMap((id) => {
+      const { lastRoundId } = companyOf(w, id);
+      const round = lastRoundId === null ? undefined : w.rounds[lastRoundId];
+      return round?.status === 'open' && round.commitments[obs] === undefined ? [round] : [];
+    })
+    .sort((a, b) => a.closesDay - b.closesDay || a.id - b.id);
+}
+
+const roundViewsAwaiting = (w: World, obs: Id) =>
+  roundsAwaiting(w, obs).map((r) => roundView(w, obs, companyOf(w, r.companyId))!);
+
 export function headerView(w: World, obs: Id): Header {
+  const pendingRoundIds = roundsAwaiting(w, obs).map((r) => r.id);
   const today = {
     dateIso: isoFromDay(w.day),
     day: w.day,
-    pendingDecisions: motionsAwaiting(w, obs).length,
+    pendingDecisions: motionsAwaiting(w, obs).length + pendingRoundIds.length,
+    pendingRoundIds,
     gameOver: w.player?.gameOver ?? false,
   };
   // The observer of a world without a player owns nothing.
@@ -425,10 +446,10 @@ function proposalsView(w: World, obs: Id, companyId: Id): CompanyView['proposals
   ) as CompanyView['proposals'];
 }
 
-/** The votes in the player's companies: those open now, and those that closed lately. */
+/** The votes in the player's companies, open now or closed lately, and the rounds that wait for them. */
 export function decisionsView(w: World, obs: Id): DecisionsView {
-  const { autoPauseOnDecision } = w.settings;
-  if (stateOf(w, obs) === null) return { open: [], recent: [], autoPauseOnDecision };
+  const settings = { ...w.settings };
+  if (stateOf(w, obs) === null) return { open: [], recent: [], rounds: [], ...settings };
   const open = openMotionsOf(w, obs)
     .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id);
   const recent = w.motionIds
@@ -438,7 +459,7 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
       && (result.playerShares > 0 || votes[obs] !== undefined))
     .sort((a, b) => b.result!.day - a.result!.day || b.id - a.id);
   const view = (m: Motion) => motionView(w, obs, m);
-  return { open: open.map(view), recent: recent.map(view), autoPauseOnDecision };
+  return { open: open.map(view), recent: recent.map(view), rounds: roundViewsAwaiting(w, obs), ...settings };
 }
 
 /**
@@ -762,7 +783,7 @@ export function characterView(w: World, obs: Id): CharacterView | null {
 
 export function overviewView(w: World, obs: Id): OverviewView {
   const state = stateOf(w, obs);
-  if (state === null) return { netWorthSeries: [], pending: [], news: [], warnings: [] };
+  if (state === null) return { netWorthSeries: [], pending: [], pendingRounds: [], news: [], warnings: [] };
   const warnings: PlayerWarning[] = [];
   if (balance(w, obs) < 0) {
     warnings.push('negativeCash');
@@ -773,6 +794,7 @@ export function overviewView(w: World, obs: Id): OverviewView {
       dateIso: isoFromDay(day), value,
     })),
     pending: motionsAwaiting(w, obs).map((m) => motionView(w, obs, m)),
+    pendingRounds: roundViewsAwaiting(w, obs),
     news: newsView(w, obs, 0, OVERVIEW_NEWS, true).rows,
     warnings,
   };

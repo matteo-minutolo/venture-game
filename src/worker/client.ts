@@ -4,14 +4,14 @@ import type { Command, CommandResult, PlayerSetup, World } from '../engine/types
 import type { Header } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
 import type { PackedWorld } from '../storage/saves';
-import type { FromWorker, Speed, ToWorker } from './protocol';
+import type { FromWorker, Speed, TickNotice, ToWorker } from './protocol';
 
 interface Pending {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
 }
 
-type TickListener = (h: Header, autoPaused: boolean) => void;
+type TickListener = (h: Header, autoPaused: boolean, notices: TickNotice[]) => void;
 
 export class SimClient {
   private nextRid = 1;
@@ -94,7 +94,7 @@ export class SimClient {
       const { code, details } = m;
       this.opening.shift()?.reject(code === 'failed' ? new Error(details?.join('; ')) : new SaveError(code, details));
     } else if (m.t === 'tick') {
-      for (const listener of this.listeners) listener(m.header, m.autoPaused);
+      for (const listener of this.listeners) listener(m.header, m.autoPaused, m.notices ?? []);
     } else {
       const pending = this.requests.get(m.rid);
       this.requests.delete(m.rid);

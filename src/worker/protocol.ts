@@ -1,6 +1,6 @@
 /** Messages between the interface and the worker that runs the simulation. */
 import type { SaveErrorCode } from '../engine/save';
-import type { Command, PlayerSetup, World } from '../engine/types';
+import type { Command, Id, PlayerSetup, World } from '../engine/types';
 import type { Header } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
 
@@ -19,10 +19,27 @@ export type ToWorker =
   /** Returns a `PackedWorld`, for saving: made here, so that the page never stops for it. */
   | { t: 'pack'; rid: number };
 
+/** A funding round in a company of the player, for a notice. */
+export interface RoundAlert {
+  roundId: Id;
+  companyId: Id;
+  companyName: string;
+  closesIso: string;
+}
+
+/**
+ * What a day has brought that the player is told at once: a decision to take, or
+ * rounds to which they may subscribe, just opened or about to close.
+ */
+export type TickNotice =
+  | { kind: 'decision' }
+  | { kind: 'round'; stage: 'opened' | 'closing'; rounds: RoundAlert[] };
+
 export type FromWorker =
   | { t: 'ready' }
   /** The save was refused, or `failed` for a reason of the browser's; the game under way, if any, is as it was. */
   | { t: 'loadError'; code: SaveErrorCode | 'failed'; details?: string[] }
-  | { t: 'tick'; header: Header; autoPaused: boolean }
+  /** `autoPaused` if time has stopped by itself; `notices`, if there are any, say why or what else is new. */
+  | { t: 'tick'; header: Header; autoPaused: boolean; notices?: TickNotice[] }
   | { t: 'reply'; rid: number; ok: true; value: unknown }
   | { t: 'reply'; rid: number; ok: false; error: string };

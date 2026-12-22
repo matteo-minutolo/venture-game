@@ -86,9 +86,11 @@ describe('a world without a player', () => {
     // The hashes were taken from the code before the player: what it added to World is left out.
     const { player, settings, attention, ...w } = createWorld(structuredClone(pack), { seed, scale: 0.1 });
     expect(player).toBeNull();
-    expect(settings).toEqual({ autoPauseOnDecision: true });
+    expect(settings).toEqual({ autoPauseOnDecision: true, pauseThreshold: 0.01 });
     expect(attention).toEqual({ motionIds: [] });
     advanceDays(w as World, days);
+    // The number of the shape of a save, which says nothing of how the world goes.
+    w.version = 1;
     const model: Partial<World['pack']['params']['model']> = w.pack.params.model;
     delete model.listingViewersPerWeek;
     delete model.listingBuyerDiscount;

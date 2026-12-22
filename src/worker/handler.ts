@@ -19,7 +19,8 @@ import { createWorld } from '../engine/worldgen';
 import { textOf } from '../storage/file';
 import { gzip } from '../storage/gzip';
 import type { PackedWorld } from '../storage/saves';
-import type { FromWorker, Speed, ToWorker } from './protocol';
+import { alertsOf } from './alerts';
+import type { FromWorker, Speed, TickNotice, ToWorker } from './protocol';
 
 /** At most 10 ticks a second. */
 const TICK_INTERVAL_MS = 100;
@@ -65,15 +66,17 @@ export function createSimHandler(post: (m: FromWorker) => void, compress = gzip)
   let tickedAt: number | null = null;
   let tickedDay = 0;
 
-  function sendTick(w: World, autoPaused = false): void {
+  function sendTick(w: World, autoPaused = false, notices: TickNotice[] = []): void {
     tickedDay = w.day;
-    post({ t: 'tick', header: headerView(w, observerOf(w)), autoPaused });
+    post({
+      t: 'tick', header: headerView(w, observerOf(w)), autoPaused, ...(notices.length > 0 && { notices }),
+    });
   }
 
-  function tickNow(autoPaused = false): void {
+  function tickNow(autoPaused = false, notices: TickNotice[] = []): void {
     if (world === null) return;
     tickedAt = null;
-    sendTick(world, autoPaused);
+    sendTick(world, autoPaused, notices);
   }
 
   function setSpeed(next: Speed): void {
@@ -208,17 +211,13 @@ export function createSimHandler(post: (m: FromWorker) => void, compress = gzip)
     }
   }
 
-  /**
-   * Runs a day; stops time and returns true if a vote opened that day waits for the
-   * player. What they proposed themselves was opened between days, so it does not count.
-   */
+  /** Runs a day and tells what came up for the player; stops time and returns true if it is worth it. */
   function runDay(w: World): boolean {
     advanceDay(w);
-    if (!w.settings.autoPauseOnDecision) return false;
-    if (!w.attention.motionIds.some((id) => w.motions[id]!.openedDay === w.day)) return false;
-    setSpeed(0);
-    tickNow(true);
-    return true;
+    const { stops, notices } = alertsOf(w);
+    if (stops) setSpeed(0);
+    if (notices.length > 0) tickNow(stops, notices);
+    return stops;
   }
 
   function runDays(world: World, budgetMs: number, now: () => number): void {

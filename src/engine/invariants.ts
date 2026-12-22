@@ -161,9 +161,12 @@ function checkMotions(w: World, report: Report): void {
 
 /** What waits for the player must really be waiting (see `Attention`). */
 function checkAttention(w: World, report: Report): void {
-  const { autoPauseOnDecision } = w.settings;
+  const { autoPauseOnDecision, pauseThreshold } = w.settings;
   if (typeof autoPauseOnDecision !== 'boolean') {
     report(`settings: autoPauseOnDecision is ${String(autoPauseOnDecision)}`);
+  }
+  if (!(pauseThreshold >= 0 && pauseThreshold <= 1)) {
+    report(`settings: pauseThreshold is ${String(pauseThreshold)}`);
   }
   const { motionIds } = w.attention;
   if (!isAscending(motionIds)) report('attention: motions not ascending');

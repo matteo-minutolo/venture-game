@@ -46,6 +46,7 @@ const PREMIUM_SALT = 4, DECISION_SALT = 5, BIRTHDAY_SALT = 6;
 
 const OK: CommandResult = { ok: true };
 const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
+const isPart = (x: number) => Number.isFinite(x) && x >= 0 && x <= 1;
 const isPositiveInteger = (n: number) => Number.isSafeInteger(n) && n > 0;
 
 function checkSetup(w: World, s: PlayerSetup): Start {
@@ -218,6 +219,10 @@ function carryOut(w: World, cmd: Command): CommandResult {
     case 'setAutoPause':
       if (typeof cmd.on !== 'boolean') return refuse('notAllowed');
       w.settings.autoPauseOnDecision = cmd.on;
+      return OK;
+    case 'setPauseThreshold':
+      if (!isPart(cmd.stake)) return refuse('invalidAmount');
+      w.settings.pauseThreshold = cmd.stake;
       return OK;
     default:
       // A message the types do not allow.

@@ -13,13 +13,13 @@ import { initialMarkets } from './macro';
 import { createPerson, randomBirthDay } from './people';
 import { chance, pick, rand, randInt, randNormal, seedRng } from './rng';
 import { advanceDays } from './tick';
-import { PUBLIC, WORLD } from './types';
+import { DEFAULT_PAUSE_THRESHOLD, PUBLIC, WORLD } from './types';
 import type {
   Cents, Company, Day, Fund, Id, InvestorProfile, MonthPoint, Person, Stage, World,
 } from './types';
 import { annualRevenue, trueValuation, trueValuePerShare } from './valuation';
 
-const WORLD_VERSION = 1;
+const WORLD_VERSION = 2;
 const DEFAULT_START = '2027-01-01';
 /** The youngest age at which a person can have invested. */
 const INVESTOR_MIN_AGE_DAYS = 22 * 366;
@@ -65,7 +65,7 @@ function emptyWorld(pack: DataPack, seed: number, day: Day, startDay: Day): Worl
     tradedToday: {},
     macro: { sentiment: 0, growth: 0, rate: pack.params.model.macro.rateMean },
     markets: initialMarkets(pack),
-    settings: { autoPauseOnDecision: true },
+    settings: { autoPauseOnDecision: true, pauseThreshold: DEFAULT_PAUSE_THRESHOLD },
     attention: { motionIds: [] },
   };
 }

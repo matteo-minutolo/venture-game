@@ -12,7 +12,7 @@ import type { Params, Screen } from '../../src/ui/store';
 import { FakeWorker, HEADER, RULES, character, companyView, giveSize, motion, position } from './helpers';
 
 const initial = useStore.getState();
-const QUIET: OverviewView = { netWorthSeries: [], pending: [], news: [], warnings: [] };
+const QUIET: OverviewView = { netWorthSeries: [], pending: [], pendingRounds: [], news: [], warnings: [] };
 const ANNA = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
 /** 20,000 shares of Alfa. */
 const HOLDING: PortfolioRow = {

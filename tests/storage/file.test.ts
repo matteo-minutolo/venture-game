@@ -45,7 +45,7 @@ describe('export and import', () => {
   });
 
   it('say when a save is from a newer version, or not a world', async () => {
-    await expect(importFromFile(gzipped('{"version":2}'))).rejects.toMatchObject({ code: 'tooNew' });
+    await expect(importFromFile(gzipped('{"version":999}'))).rejects.toMatchObject({ code: 'tooNew' });
     await expect(importFromFile(gzipped('{"version":1}'))).rejects.toMatchObject({ code: 'invalid' });
   });
 

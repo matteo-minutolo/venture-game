@@ -14,7 +14,7 @@ import { FakeWorker, HEADER, RULES, character, giveSize, news, round } from './h
 
 const initial = useStore.getState();
 const NOTHING: DealsView = { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [] };
-const QUIET: OverviewView = { netWorthSeries: [], pending: [], news: [], warnings: [] };
+const QUIET: OverviewView = { netWorthSeries: [], pending: [], pendingRounds: [], news: [], warnings: [] };
 
 beforeEach(() => {
   FakeWorker.made = [];

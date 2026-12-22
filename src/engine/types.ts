@@ -338,8 +338,17 @@ export interface World {
 
 /** What the player has chosen about how the game runs; the engine itself does not use it. */
 export interface Settings {
+  /** Whether time stops for a vote, or for a funding round, in a company of the player. */
   autoPauseOnDecision: boolean;
+  /**
+   * The part of a company, 0..1, from which it does. What ends or transforms a
+   * holding stops time whatever its size.
+   */
+  pauseThreshold: number;
 }
+
+/** The threshold of a new game. */
+export const DEFAULT_PAUSE_THRESHOLD = 0.01;
 
 /** What has come up for the player to decide (kept by governance.ts). */
 export interface Attention {
@@ -371,7 +380,8 @@ export type Command =
   | { c: 'setLifestyle'; level: 0 | 1 | 2 }
   | { c: 'castVote'; motionId: Id; vote: 'yes' | 'no' }
   | { c: 'proposeMotion'; companyId: Id; kind: ProposableKind }
-  | { c: 'setAutoPause'; on: boolean };
+  | { c: 'setAutoPause'; on: boolean }
+  | { c: 'setPauseThreshold'; stake: number };
 
 export type ErrorCode =
   | 'gameOver' | 'invalidAmount' | 'insufficientCash' | 'insufficientShares' | 'belowMinTicket'

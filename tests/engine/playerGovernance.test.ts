@@ -806,7 +806,7 @@ describe('the automatic pause', () => {
 
   it('does nothing when switched off', () => {
     const { w, handler, pauses } = game(false);
-    expect(w.settings).toEqual({ autoPauseOnDecision: false });
+    expect(w.settings).toEqual({ autoPauseOnDecision: false, pauseThreshold: 0.01 });
     handler.handle({ t: 'speed', speed: 'max' });
     let reads = 0;
     handler.runSlice(32, () => reads++);
@@ -848,7 +848,7 @@ describe('decisionsView', () => {
     expect(view.open).toEqual([]);
     expect(ids(view.recent)).toEqual([second.id]);
     expect(view.recent[0]).toMatchObject({ myStake: 0.6, yesShare: 0.6 });
-    const nothing = { open: [], recent: [], autoPauseOnDecision: true };
+    const nothing = { open: [], recent: [], rounds: [], autoPauseOnDecision: true, pauseThreshold: 0.01 };
     expect(decisionsView(w, WORLD)).toEqual(nothing);
     expect(decisionsView(mkWorld(1), WORLD)).toEqual(nothing);
     applyCommand(w, { c: 'setAutoPause', on: false });

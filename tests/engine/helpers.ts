@@ -16,7 +16,7 @@ export function mkWorld(seed: number): World {
   const start = dayFromIso('2027-01-01');
   const pack = loadDataPack(rawFittizioIt);
   return {
-    version: 1,
+    version: 2,
     seed,
     pack,
     day: start,
@@ -45,7 +45,7 @@ export function mkWorld(seed: number): World {
     tradedToday: {},
     macro: { sentiment: 0, growth: 0, rate: 0.03 },
     markets: initialMarkets(pack),
-    settings: { autoPauseOnDecision: true },
+    settings: { autoPauseOnDecision: true, pauseThreshold: 0.01 },
     attention: { motionIds: [] },
   };
 }

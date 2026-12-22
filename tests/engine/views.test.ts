@@ -241,7 +241,7 @@ describe('views', () => {
     const { w, holder, priv } = setup();
     expect(headerView(w, WORLD)).toEqual({
       dateIso: '2027-05-15', day: w.day, cash: 0, netWorth: { low: 0, high: 0, exact: true },
-      pendingDecisions: 0, gameOver: false,
+      pendingDecisions: 0, pendingRoundIds: [], gameOver: false,
     });
     const h = headerView(w, holder);
     expect(h.netWorth.exact).toBe(false);

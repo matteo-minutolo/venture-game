@@ -9,18 +9,19 @@
  * 3. if a field was added or removed, `SHAPE` below no longer compiles: update it.
  * A change of the data pack's schema needs a migration of `raw.pack` as well.
  * Migrations are never edited nor removed once released.
- *
- * `migrations` is empty: the shapes worlds had before saving existed have no saves.
  */
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
 import type { World } from './types';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 /** From version n to n + 1. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- old shapes have no type
-export const migrations: Record<number, (raw: any) => any> = {};
+export const migrations: Record<number, (raw: any) => any> = {
+  /** 2: the player chooses the stake from which the game stops for a decision. */
+  1: (raw) => ({ ...raw, settings: { pauseThreshold: 0.01, ...raw.settings } }),
+};
 
 /** `corrupt`: not a save at all; `tooNew`: from a later game; `invalid`: a save that cannot be played. */
 export type SaveErrorCode = 'corrupt' | 'tooNew' | 'invalid';

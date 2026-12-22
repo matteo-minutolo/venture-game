@@ -10,7 +10,7 @@ import type { FromWorker, Speed, ToWorker } from '../../src/worker/protocol';
 
 export const HEADER: Header = {
   dateIso: '2027-01-01', day: 0, cash: 0, netWorth: { low: 0, high: 0, exact: true },
-  pendingDecisions: 0, gameOver: false,
+  pendingDecisions: 0, pendingRoundIds: [], gameOver: false,
 };
 
 export const RULES: RulesView = {

@@ -12,7 +12,10 @@ export interface Header {
   day: Day;
   cash: Cents;
   netWorth: Estimate;
+  /** Votes and funding rounds in the player's companies that wait for them. */
   pendingDecisions: number;
+  /** Those that are rounds, soonest to close first. */
+  pendingRoundIds: Id[];
   gameOver: boolean;
 }
 
@@ -221,6 +224,8 @@ export interface OverviewView {
   netWorthSeries: { dateIso: string; value: Cents }[];
   /** Open votes in the player's companies on which they have not voted. */
   pending: MotionView[];
+  /** Open rounds in the player's companies to which they have not subscribed. */
+  pendingRounds: RoundView[];
   /** The latest about the player. */
   news: NewsView[];
   warnings: PlayerWarning[];
@@ -270,6 +275,9 @@ export interface DecisionsView {
   open: MotionView[];
   /** Closed in the last 90 days, newest first. */
   recent: MotionView[];
-  /** Whether time stops when a decision reaches the player. */
+  /** Open rounds in the player's companies to which they have not subscribed, soonest to close first. */
+  rounds: RoundView[];
+  /** Whether time stops when a decision reaches the player, and from which stake. */
   autoPauseOnDecision: boolean;
+  pauseThreshold: number;
 }

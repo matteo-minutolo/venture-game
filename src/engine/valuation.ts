@@ -65,9 +65,9 @@ function businessValue(w: World, c: Company): number {
   const model = w.pack.params.model;
   const sector = sectorById(w.pack, c.sectorId);
   if (c.stage === 'mature' || c.stage === 'decline') {
-    // A loss is worth nothing, not a multiple of the loss.
-    const ebitda = Math.max(0, annualProfit(c));
-    return ebitda * sector.ebitdaMultiple * (1 + model.sentimentOnEbitda * w.macro.sentiment) * cycleOnPrice(w, c);
+    // A loss is not worth a multiple of the loss: customers and assets are still there.
+    const least = model.matureFloor * annualRevenue(c) * sector.revenueMultiple;
+    return Math.max(least, annualProfit(c) * sector.ebitdaMultiple) * (1 + model.sentimentOnEbitda * w.macro.sentiment) * cycleOnPrice(w, c);
   }
   const value = annualRevenue(c) * sector.revenueMultiple * growthFactor(w, c);
   return (

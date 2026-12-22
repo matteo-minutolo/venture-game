@@ -464,7 +464,7 @@ export interface Results {
 }
 
 /**
- * The first seed of the players' worlds. From 401 nothing was tuned, and the range was
+ * The first seed of the worlds, with players or left alone. From 401 nothing was tuned, and the range was
  * chosen before any result on it was known; the economy was tuned on 1 to 20, and
  * earlier versions of it were tested on 101 to 110, 201 to 220 and 301 to 320.
  * `SOAK_FIRST_SEED=1` runs the suite on the tuning seeds instead, while numbers may still change.

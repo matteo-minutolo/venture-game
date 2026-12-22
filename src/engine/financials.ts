@@ -137,7 +137,7 @@ export function stepCompanyMonth(w: World, c: Company): void {
   updateStage(w, c);
   stepNameFactor(w, c);
   stepMarketView(w, c);
-  point.valuation = trueValuation(w, c);
+  point.valuation = c.listed ? c.price! * c.sharesOutstanding : trueValuation(w, c);
   reportDoubling(w, c);
 }
 

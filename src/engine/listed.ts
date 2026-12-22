@@ -12,9 +12,6 @@ import type { Cents, Company, Id, Motion, World } from './types';
 import { companyOf, mulDiv } from './util';
 import { annualRevenue, trueValuePerShare } from './valuation';
 
-/** Days in which a price closes half its distance from the true value, on average. */
-const PRICE_HALF_LIFE_DAYS = 60;
-
 /** The quarterly check of a private company: may open a motion to be listed. */
 export function maybeProposeIpo(w: World, c: Company): Motion | null {
   const { ipoMinRevenueY, model } = w.pack.params;
@@ -42,13 +39,16 @@ export function executeIpo(w: World, companyId: Id): void {
   const float = min + rand(w) * (max - min);
   // So that the new shares are `float` of the total after the issue.
   const shares = Math.round((float * company.sharesOutstanding) / (1 - float));
+  // Priced as the market will price it from tomorrow, or the difference would be free money.
+  company.listed = true;
   const price = trueValuePerShare(w, company);
   const raised = shares * price;
 
   issueShares(w, companyId, PUBLIC, shares);
   transfer(w, PUBLIC, companyId, raised, 'investment');
-  company.listed = true;
   company.price = price;
+  // From now on everybody sees what it goes for; what it was worth before is nobody's business.
+  for (const p of company.history) p.valuation = 0;
   addNews(w, { kind: 'ipo', companyId, personId: null, data: { price, shares, raised } });
 }
 
@@ -58,8 +58,8 @@ export function executeIpo(w: World, companyId: Id): void {
  * that even a price of 1 cent can rise. Each company takes the same random draws.
  */
 export function stepPricesDay(w: World): void {
-  const pull = Math.LN2 / PRICE_HALF_LIFE_DAYS;
-  const { priceDailyVol } = w.pack.params.model.mna;
+  const { mna: { priceDailyVol }, stockMarket: { halfLifeDays } } = w.pack.params.model;
+  const pull = Math.LN2 / halfLifeDays;
   for (const id of w.companyIds) {
     const c = w.companies[id]!;
     if (!c.listed || c.price === null) continue;

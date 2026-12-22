@@ -48,7 +48,7 @@ export interface SectorView {
   id: string;
   phase: SectorPhase;
   sinceIso: string;
-  /** What its companies are worth all together, month by month up to now, from 100. */
+  /** How business and the mood of investors have gone, month by month up to now, from 100; not the value of its companies. */
   index: number[];
   /** Companies in it. */
   companies: number;
@@ -112,8 +112,8 @@ export interface CompanyView {
   /** False for a rough count, as whoever holds no shares of a private company has. */
   employeesExact: boolean;
   price: Cents | null;
-  /** Holders and listed companies only. */
-  history: { dateIso: string; revenue: Cents; profit: Cents; valuation: Cents }[] | null;
+  /** Holders and listed companies only. The valuation is null for the months in which a listed company had no price. */
+  history: { dateIso: string; revenue: Cents; profit: Cents; valuation: Cents | null }[] | null;
   holders: { holderId: Id; name: string; kind: string; stake: number }[];
   /** Names of the persons who have held shares since it was founded, largest holding first. */
   founders: string[];

@@ -540,6 +540,8 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
  * times this. It puts the last visible month with a value at today's estimate.
  */
 function historyScale(w: World, obs: Id, c: Company, visible: Company['history']): number {
+  // On the market everybody knows what it went for.
+  if (c.listed) return 1;
   const { low, high } = estimate(w, obs, c, 'valuation');
   const today = Math.sqrt(low * high);
   const anchor = [...visible].reverse().find((p) => p.valuation > 0);
@@ -550,7 +552,8 @@ function historyScale(w: World, obs: Id, c: Company, visible: Company['history']
 
 /**
  * The accounts of past months, for holders and listed companies; the others see
- * them a quarter late. The true value of each month is never shown.
+ * them a quarter late. The true value of each month is never shown: of a listed company
+ * it is the price it had, of a private one an estimate.
  */
 function historyView(w: World, obs: Id, c: Company): CompanyView['history'] {
   const access = accessOf(w, obs, c);
@@ -562,7 +565,7 @@ function historyView(w: World, obs: Id, c: Company): CompanyView['history'] {
     dateIso: isoFromDay(p.day),
     revenue: p.revenue,
     profit: p.profit,
-    valuation: Math.round(p.valuation * scale),
+    valuation: c.listed && p.valuation === 0 ? null : Math.round(p.valuation * scale),
   }));
 }
 

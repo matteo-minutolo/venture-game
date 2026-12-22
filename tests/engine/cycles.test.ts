@@ -100,11 +100,27 @@ describe('the cycle of a sector', () => {
       expect(Math.abs(Math.log(trueValuation(w, c) / last))).toBeLessThan(0.05);
       last = trueValuation(w, c);
     }
-    // A listed one follows the news.
     Object.assign(w.markets[SECTOR.id]!, { heat: 1, mood: 0 });
     expect(cycleOnPrice(w, c)).toBe(1);
-    c.listed = true;
-    expect(cycleOnPrice(w, c)).toBeGreaterThan(1.2);
+  });
+
+  it('is in the price of listed shares the day it is news, and leaves nothing to come', () => {
+    const w = lively(12);
+    const { listedMultiple, phases } = w.pack.params.model.cycle;
+    const c = mkCompany(w, { sectorId: SECTOR.id, stage: 'mature', listed: true, price: 1_000_00 });
+    const other = mkCompany(w, { sectorId: w.pack.sectors[1]!.id, stage: 'mature', listed: true, price: 1_000_00 });
+    let changes = 0;
+    for (let i = 0; i < 240; i++) {
+      const [before, phase, elsewhere] = [c.price!, w.markets[SECTOR.id]!.phase, w.markets[w.pack.sectors[1]!.id]!.phase];
+      const [otherBefore, valueBefore] = [other.price!, cycleOnPrice(w, c)];
+      months(w, 1);
+      const now = w.markets[SECTOR.id]!.phase;
+      expect(cycleOnPrice(w, c)).toBeCloseTo(1 + listedMultiple * phases[now].heat, 12);
+      expect(c.price! / before).toBeCloseTo(cycleOnPrice(w, c) / valueBefore, 3);
+      if (now !== phase) changes += 1;
+      if (w.markets[w.pack.sectors[1]!.id]!.phase === elsewhere) expect(other.price).toBe(otherBefore);
+    }
+    expect(changes).toBeGreaterThan(5);
   });
 
   it('hits small companies far more than large ones, both ways', () => {

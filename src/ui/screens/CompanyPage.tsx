@@ -89,17 +89,25 @@ function History({ history, listed }: { history: CompanyView['history']; listed:
       </Panel>
     );
   }
+  const points = history.flatMap((p) => {
+    const value = p[series];
+    return value === null ? [] : [{ dateIso: p.dateIso, value }];
+  });
   return (
     <Panel
       title={t.chart}
       side={<Segmented<Series> label={t.chartKind} options={SERIES} value={series} onChange={setSeries} />}
     >
-      <LineChart
-        label={t.series[series]}
-        // Only the market says exactly what a company is worth.
-        estimated={series === 'valuation' && !listed}
-        points={history.map((p) => ({ dateIso: p.dateIso, value: p[series] }))}
-      />
+      {points.length < 2 ? (
+        <p className="quiet chart-empty">{t.newOnMarket}</p>
+      ) : (
+        <LineChart
+          label={t.series[series]}
+          // Only the market says exactly what a company is worth.
+          estimated={series === 'valuation' && !listed}
+          points={points}
+        />
+      )}
     </Panel>
   );
 }

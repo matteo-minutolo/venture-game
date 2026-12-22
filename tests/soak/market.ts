@@ -4,7 +4,7 @@
  * sector, one runs after the news of the sectors. Neither may be a money machine.
  */
 import { applyCommand, companiesView, companyView, headerView, sectorsView } from '../../src/engine';
-import type { Cents, Estimate, Id, SectorPhase, World } from '../../src/engine';
+import type { Cents, CompanyView, Estimate, Id, SectorPhase, World } from '../../src/engine';
 import { median } from './players';
 
 type Week = (w: World, me: Id, week: number) => void;
@@ -94,5 +94,66 @@ export const newsTrader = (): Week => {
     for (const s of shares) {
       if (wanted.has(s.sectorId) && (count[s.sectorId] = (count[s.sectorId] ?? 0) + 1) <= 5) buy(w, me, s);
     }
+  };
+};
+
+/** How business goes at the end of each phase, as whoever has played long would know by heart. */
+const HEAT: Record<SectorPhase, number> = { boom: 1, expansion: 0.45, normal: 0, slowdown: -0.45, crisis: -1 };
+/** What a boom is taken to do to a price. */
+const SWING = 0.35;
+/** Days in which a price is taken to close half its distance from what it should be. */
+const HALF_LIFE = 60;
+
+const dayOf = (iso: string) => Date.parse(iso) / 86_400_000;
+
+type Signal = 'prices' | 'profits';
+
+/** Rise still to come, if prices were slow, by what has changed lately: past prices, or the profits of a mature company. */
+function stillToCome(view: CompanyView, signal: Signal, today: number): number | null {
+  const { history, row } = view;
+  if (history === null || (signal === 'profits' && row!.stage !== 'mature')) return null;
+  const figures = signal === 'prices'
+    ? history.map((p) => p.valuation)
+    : history.map((_, i) => (i < 11 ? null : history.slice(i - 11, i + 1).reduce((sum, p) => sum + p.profit, 0)));
+  let gap = 0, known = 0;
+  for (let i = Math.max(1, history.length - 24); i < history.length; i++) {
+    const [before, now] = [figures[i - 1]!, figures[i]!];
+    if (before === null || now === null || before <= 0 || now <= 0) continue;
+    known += 1;
+    gap += Math.log(now / before) * Math.exp((-Math.LN2 / HALF_LIFE) * (today - dayOf(history[i]!.dateIso)));
+  }
+  return known < 6 ? null : gap;
+}
+
+/**
+ * Bets that prices are late: buys the shares whose past prices or profits, with the
+ * phase of the sector if asked, promise the largest rise, and sells them once it is over.
+ */
+export const lagTrader = ({ signal, phases, every = 1 }: { signal: Signal; phases: boolean; every?: number }) => (): Week => {
+  const heat: Record<string, number> = {};
+  let month = '';
+  return (w, me, week) => {
+    const { dateIso } = headerView(w, me);
+    const today = dayOf(dateIso);
+    const sectors = new Map(sectorsView(w).map((s) => [s.id, s]));
+    for (const { id, phase, sinceIso } of sectors.values()) {
+      const target = HEAT[phase];
+      const known = heat[id];
+      if (known === undefined) heat[id] = target * (1 - 0.75 ** Math.max(0, (today - dayOf(sinceIso)) / 30.4));
+      else if (dateIso.slice(0, 7) !== month) heat[id] = known + 0.25 * (target - known);
+    }
+    month = dateIso.slice(0, 7);
+    if (week % every !== 0) return;
+    const views = new Map(sharesOnSale(w, me).map((s) => [s.id, { s, view: companyView(w, me, s.id) }]));
+    const promise = ({ s, view }: { s: Share; view: CompanyView }) => {
+      const gap = stillToCome(view, signal, today);
+      if (gap === null) return null;
+      const phase = sectors.get(s.sectorId)?.phase ?? 'normal';
+      return gap + (phases ? Math.log((1 + SWING * HEAT[phase]) / (1 + SWING * heat[s.sectorId]!)) : 0);
+    };
+    const all = [...views.values()].map((x) => ({ s: x.s, promised: promise(x) }));
+    for (const { s, promised } of all) if (s.held > 0 && (promised === null || promised < 0.02)) sell(w, s);
+    const best = all.filter((x) => x.promised !== null && x.promised > 0.08).sort((a, b) => b.promised! - a.promised!);
+    for (const { s } of best) buy(w, me, s);
   };
 };

@@ -145,6 +145,11 @@ export interface ModelParams {
   fireRate: number;
   /** Value of the business (cash and debt aside) below which a young company is not priced, at neutral sentiment. */
   valuationFloor: Record<'idea' | 'seed' | 'early' | 'growth', Cents>;
+  /**
+   * Least value of the business of a mature company, as a part of what its revenue would be
+   * worth if it were growing: a large company that breaks even is not worth nothing.
+   */
+  matureFloor: number;
   /** Premium paid on the revenue multiple for growing companies. */
   growthFactor: {
     /** Months compared with the same number of months before them. */
@@ -220,8 +225,10 @@ export interface ModelParams {
     edgeInBoom: number;
     /** Monthly growth of the whole market gained or lost. */
     marketSwing: number;
-    /** Relative change of what a business goes for: at full mood if private, at full heat if listed. */
+    /** Relative change of what a private business goes for, at full mood of investors. */
     multiple: number;
+    /** The same for a listed one in full boom or crisis: at once, and less, since the market looks past the phase. */
+    listedMultiple: number;
     /** Relative change, at full mood, of the appraisal of investors, of the money funds receive, and of foundings. */
     appraisal: number;
     inflow: number;
@@ -234,6 +241,11 @@ export interface ModelParams {
   };
   /** The stock market. */
   stockMarket: {
+    /**
+     * Days in which a price closes half its distance from the true value, on average: few,
+     * or whoever knows what has changed would always be in time to buy.
+     */
+    halfLifeDays: number;
     /** What a trade costs each side, as a part of its amount. */
     dealingCost: number;
     /** What the market thinks of a company beyond its accounts. */
@@ -545,6 +557,7 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
   hireRate: fraction,
   fireRate: fraction,
   valuationFloor: z.strictObject({ idea: money, seed: money, early: money, growth: money }),
+  matureFloor: fraction,
   growthFactor: z
     .strictObject({
       windowMonths: positiveCount, slope: nonNegative, min: nonNegative, max: nonNegative,
@@ -580,6 +593,7 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
     edgeInBoom: nonNegative,
     marketSwing: fraction,
     multiple: z.number().min(0).lt(1),
+    listedMultiple: z.number().min(0).lt(1),
     appraisal: z.number().min(0).lt(1),
     inflow: fraction,
     founding: fraction,
@@ -588,6 +602,7 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
     listings: nonNegative,
   }),
   stockMarket: z.strictObject({
+    halfLifeDays: z.number().positive(),
     dealingCost: z.number().min(0).lt(1),
     view: z.strictObject({ perStar: nonNegative, reversion: fraction, sd: nonNegative }),
   }),

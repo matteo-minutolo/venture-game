@@ -27,7 +27,7 @@ In *Decisioni* puoi togliere la pausa, oppure scegliere da quale quota fermarti:
 - **Panoramica**: patrimonio, soldi impegnati, notizie che ti riguardano. Guardala dopo ogni pausa.
 - **Portafoglio**: le tue quote, quanto le hai pagate e quanto valgono oggi.
 - **Mercato**: tutte le aziende. Prova i filtri per settore, «Momento» (come va il settore), «Andamento» (come va il fatturato) e «In borsa», ordina premendo il titolo di una colonna, apri una scheda. Poi confronta un'azienda in borsa con una che non lo è.
-- **Settori**: come va ogni settore (boom, buon momento, normale, rallentamento, crisi), da quando, e quanto valgono le sue aziende rispetto a prima. Premi un settore per vedere le sue aziende.
+- **Settori**: come va ogni settore (boom, buon momento, normale, rallentamento, crisi), da quando, e una linea con l'andamento degli ultimi dieci anni. La linea riassume affari e fiducia degli investitori: non è il valore delle aziende. Premi un settore per vedere le sue aziende.
 - **Operazioni**: gli aumenti di capitale aperti, le offerte ricevute per le tue azioni e ciò che hai in sospeso. Un numero accanto al nome dice quante offerte aspettano risposta.
 - **Decisioni**: le votazioni che ti aspettano e quelle appena concluse.
 - **Notizie**: che cosa succede nel mondo. Filtra «Fallimenti e chiusure» per vedere quante aziende spariscono, «Crescita» per vedere chi raddoppia il fatturato in un anno, «Settori» per sapere quando un settore cambia momento.
@@ -47,7 +47,7 @@ Che cosa aspettarti:
 - **I settori hanno anni buoni e anni cattivi.** Durante un boom le aziende piccole possono crescere in modo vertiginoso; in una crisi non trovano investitori e molte chiudono. Le grandi reggono meglio, e in crisi comprano le più deboli. Il momento di oggi lo vedono tutti, quando finirà non lo sa nessuno.
 - **Gli investitori cambiano umore in ritardo**: chi legge il momento prima degli altri ha un vantaggio.
 - **Scegliere bene e aspettare paga.** I primi anni sono lenti: il grosso arriva dopo dieci. Comprare e rivendere in fretta invece non rende.
-- **Le stime sono intervalli**: il valore vero sta lì dentro, ma non sai dove. Le cifre in denaro diventano più precise appena hai un'azione. Le stelle no: serve almeno lo 0,25% dell'azienda, e dopo tre anni con quella quota diventano ancora più precise.
+- **Le stime sono intervalli**: il valore vero sta lì dentro, ma non sai dove. Le cifre in denaro diventano più precise appena hai un'azione. Le stelle no: serve almeno lo 0,25% dell'azienda, e dopo tre anni con quella quota diventano ancora più precise. Quel primo sguardo costa: i soci vendono volentieri solo sopra la stima, di solito dal 10% al 30% in più. Per questo nei primi due anni il patrimonio spesso scende un po'.
 - **La buona fama si paga**: una giovane azienda con molte stelle costa di più, e la tua stima ne tiene già conto. Più l'azienda cresce, meno la fama conta nel prezzo.
 - **I prezzi delle aziende non in borsa cambiano piano.** Se arriva un amministratore migliore, il mercato ci mette mesi o anni a crederci. Comprare per cambiarlo e rivendere subito non rende.
 - **Vendere una quota non in borsa è lento.** Ogni settimana la guardano pochi investitori, che vogliono circa il 20% di sconto su quanto costa oggi l'azienda, fama compresa. Può darsi che nessuno compri.

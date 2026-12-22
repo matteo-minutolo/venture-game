@@ -142,6 +142,7 @@
       "early": 120000000,
       "growth": 200000000
     },
+    "matureFloor": 0.15,
     "growthFactor": {
       "windowMonths": 6,
       "slope": 0.5,
@@ -192,6 +193,7 @@
       "edgeInBoom": 0.5,
       "marketSwing": 0.004,
       "multiple": 0.35,
+      "listedMultiple": 0.12,
       "appraisal": 0.25,
       "inflow": 0.5,
       "founding": 0.4,
@@ -200,6 +202,7 @@
       "listings": 0.7
     },
     "stockMarket": {
+      "halfLifeDays": 5,
       "dealingCost": 0.005,
       "view": { "perStar": 0.1, "reversion": 0.019, "sd": 0.04 }
     },

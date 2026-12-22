@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import type { PlayerSetup } from '../src/engine';
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
-import { newsTrader, valueTrader } from '../tests/soak/market';
+import { lagTrader, newsTrader, valueTrader } from '../tests/soak/market';
 import { doublings } from '../tests/soak/doublings';
 import { eventRaider } from '../tests/soak/events';
 import { playFlipper, TACTICS } from '../tests/soak/flipper';
@@ -58,12 +58,16 @@ const PLAYS: Record<string, Play> = {
   valueWeekly: game(valueTrader(1)),
   valueQuarterly: game(valueTrader(13)),
   newsTrader: game(newsTrader),
+  lagPricesPhase: game(lagTrader({ signal: 'prices', phases: true })),
+  lagPrices: game(lagTrader({ signal: 'prices', phases: false, every: 4 })),
+  lagProfitsPhase: game(lagTrader({ signal: 'profits', phases: true })),
   stages: game(gateWaiter()),
   flipper: flipper({}),
   bigRounds: flipper({ part: 0.5, size: 0.5, cheap: 1.02 }),
 };
 const SETS: Record<string, string> = {
-  prices: 'replaceCeo,dividend,seekSale,liquidation,flipper,bigRounds,prelisting,stages,valueWeekly,valueQuarterly,newsTrader',
+  prices: 'replaceCeo,dividend,seekSale,liquidation,flipper,bigRounds,prelisting,stages,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase',
+  listed: 'valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,index',
   choice: 'careful,outsider,momentum,sectorReader,contrarian,stars,random',
 };
 

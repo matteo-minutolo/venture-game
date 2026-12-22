@@ -31,6 +31,10 @@ describe.each([['v1-eaf46b6', 1], ['v2-7c29552', 2]])('a save of %s', (name, ver
     const w = deserialize(text);
     expect(w.version).toBe(SAVE_VERSION);
     delete raw.version;
+    // Of listed companies it held their hidden worth, not their prices: the chart starts again.
+    for (const c of Object.values<{ listed: boolean; history: { valuation: number }[] }>(raw.companies)) {
+      if (c.listed) for (const p of c.history) p.valuation = 0;
+    }
     expect(keeps(raw, w)).toBe(true);
     expect(portfolioView(w, w.playerId!)).toHaveLength(11);
     expect(w.settings.pauseThreshold).toBe(0.01);

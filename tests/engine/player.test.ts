@@ -81,8 +81,8 @@ const newsOf = (w: World, kind: string) => w.news.filter((n) => n.kind === kind)
 
 describe('a world without a player', () => {
   it.each([
-    [1, 400, '52430b03a102c0359e874473bad38e8090cc724a65b0e2da5aa6f692e09cbf42'],
-    [7, 1200, '56ce158f5d5dc28234b51025952139e461cc8753ebbd75e9a7e753a930980fd8'],
+    [1, 400, '452abbfc8dfcc593fbf96c31e248712d439ef56ff9f0d24449e5896c6c8ed9af'],
+    [7, 1200, '6e2b1949f876555e26b3e5b986fb4d9f36bf0abac6d83d5419e0db8b173d7561'],
   ])('lives the same life until its rules change on purpose (seed %i)', (seed, days, hash) => {
     // The hashes are taken again only when the rules or numbers of the world are meant to
     // change, last when the sectors began to have cycles of their own. What the

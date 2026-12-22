@@ -11,6 +11,7 @@ import { addNews } from '../../src/engine/news';
 import { netWorth } from '../../src/engine/people';
 import { applyCommand } from '../../src/engine/player';
 import { openRound } from '../../src/engine/rounds';
+import { advanceDays } from '../../src/engine/tick';
 import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Id, MonthPoint, NewsKind, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
@@ -320,24 +321,59 @@ describe('views', () => {
   });
 
   it('ends the valuation history of a holder at the estimate shown', () => {
-    const { w, holder, priv, listed } = setup();
-    for (const c of [priv, listed]) {
-      const v = companyView(w, holder, c.id);
-      const { low, high } = v.row!.valuation;
-      expect(v.history!.at(-1)!.valuation).toBe(Math.round(Math.sqrt(low * high)));
-    }
+    const { w, holder, priv } = setup();
+    const v = companyView(w, holder, priv.id);
+    const { low, high } = v.row!.valuation;
+    expect(v.history!.at(-1)!.valuation).toBe(Math.round(Math.sqrt(low * high)));
   });
+
+  it('shows of a listed company what it went for on the market, never what it was worth', () => {
+    const w = createWorld(loadDataPack(rawFittizioIt), { seed: 3, scale: 0.1 });
+    const prices = new Map<Id, Map<number, number>>();
+    const worth = new Map<Id, Map<number, number>>();
+    const wasListed = new Set(w.companyIds.filter((id) => w.companies[id]!.listed));
+    for (let i = 0; i < 3 * 365; i++) {
+      advanceDays(w, 1);
+      for (const id of w.companyIds) {
+        const c = w.companies[id]!;
+        const last = c.history.at(-1);
+        if (last?.day !== w.day) continue;
+        if (!worth.has(id)) worth.set(id, new Map());
+        worth.get(id)!.set(w.day, trueValuation(w, c));
+        if (!c.listed) continue;
+        if (!prices.has(id)) prices.set(id, new Map());
+        prices.get(id)!.set(w.day, c.price! * c.sharesOutstanding);
+      }
+    }
+    let listings = 0, seen = 0;
+    for (const id of w.companyIds) {
+      const c = w.companies[id]!;
+      if (!c.listed) continue;
+      const shown = companyView(w, WORLD, id).history!;
+      for (const { dateIso, valuation } of shown) {
+        const day = dayFromIso(dateIso);
+        const price = prices.get(id)?.get(day);
+        if (price !== undefined) {
+          expect(valuation).toBe(price);
+          if (price !== worth.get(id)!.get(day)) seen += 1;
+        } else if (!wasListed.has(id)) expect(valuation).toBeNull();
+      }
+      if (!wasListed.has(id)) listings += 1;
+    }
+    expect(seen).toBeGreaterThan(50);
+    expect(listings).toBeGreaterThan(0);
+  }, 60_000);
 
   it('keeps the past of a company whose value reached zero, without giving it away', () => {
     const { w, holder, priv } = setup();
     priv.history.at(-1)!.valuation = 0;
     const shown = () => companyView(w, holder, priv.id).history!.map((p) => p.valuation);
     expect(shown().at(-1)).toBe(0);
-    expect(shown().slice(0, -1).every((v) => v > 0)).toBe(true);
+    expect(shown().slice(0, -1).every((v) => v! > 0)).toBe(true);
     priv.debt = 1_000_000_000_00; // worth nothing today too
     expect(trueValuation(w, priv)).toBe(0);
     const past = shown().slice(0, -1);
-    expect(past.every((v, i) => v > 0 && v !== priv.history[i]!.valuation)).toBe(true);
+    expect(past.every((v, i) => v! > 0 && v !== priv.history[i]!.valuation)).toBe(true);
   });
 
   /** Money a private company paid out, as news; the holder is the player. */

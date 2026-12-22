@@ -5,10 +5,10 @@ import { advanceDays, seedRoundMultiples, stats } from '../../scripts/soak';
 import type { Stats } from '../../scripts/soak';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { checkInvariants, createWorld, loadDataPack } from '../../src/engine';
-import { median } from './players';
+import { median, soakSeeds } from './players';
 
 const pack = loadDataPack(rawFittizioIt);
-const SEEDS = [1, 2, 3, 4, 5, 6];
+const SEEDS = soakSeeds(6);
 
 interface Life {
   liveBefore: number;
@@ -54,13 +54,17 @@ it('every world stays credible for 50 years', () => {
 
 it('early-stage investing at random loses, though good picks can win big', () => {
   expect(Math.max(...all(({ s }) => s.randomSeedInvestorMedianAt10Years))).toBeLessThan(1);
-  // Giants carry whole portfolios in some worlds: not in the usual one.
-  expect(median(all(({ s }) => s.randomSeedInvestorMedianAt20Years))).toBeLessThan(1);
+  // Giants carry whole portfolios in some worlds: not in the usual one, and never far.
+  const after20 = all(({ s }) => s.randomSeedInvestorMedianAt20Years);
+  expect(median(after20)).toBeLessThan(1);
+  expect(Math.max(...after20)).toBeLessThanOrEqual(1.5);
   expect(median(all(({ s }) => s.randomSeedInvestorBestDecileMultiple))).toBeGreaterThan(3);
   expect(Math.min(...all(({ s }) => s.randomSeedInvestorBestDecileMultiple))).toBeGreaterThanOrEqual(2.3);
   expect(Math.max(...all(({ s }) => s.meanSeedTicketMultipleAt10Years))).toBeLessThan(1); // over 10 years, buying everything loses
-  // Over decades it earns what an index of such a world would.
-  expect(median(all(({ s }) => s.buyEverythingAnnualisedReturn))).toBeLessThanOrEqual(0.08);
+  // Over decades it earns what an index of such a world would, in every world.
+  const everything = all(({ s }) => s.buyEverythingAnnualisedReturn);
+  expect(median(everything)).toBeLessThanOrEqual(0.1);
+  expect(Math.max(...everything)).toBeLessThanOrEqual(0.12);
 });
 
 it('a few companies become giants, and whoever was in early is repaid hundreds of times', () => {

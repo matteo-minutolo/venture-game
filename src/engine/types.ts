@@ -102,6 +102,10 @@ export interface MonthPoint {
   revenue: Cents;
   profit: Cents;
   cash: Cents;
+  /**
+   * What the whole company went for: if private its true value, which nobody sees; if
+   * listed what it cost on the market, and 0 for the months before it was listed.
+   */
   valuation: Cents;
 }
 
@@ -269,7 +273,7 @@ export interface SectorMarket {
   heat: number;
   /** How keen investors are, -1..1: follows the heat late. */
   mood: number;
-  /** What the companies of the sector are worth all together, month by month, from 100. */
+  /** How business and the mood of investors have gone, month by month, from 100: a sign of the trend, not the value of anything. */
   index: number[];
 }
 

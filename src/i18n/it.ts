@@ -473,6 +473,8 @@ export const it = {
     series: { valuation: 'Valutazione', revenue: 'Fatturato mensile', profit: 'Utile mensile' },
     chartHelp: 'Usa le frecce per scorrere i mesi.',
     noHistory: 'Le aziende non quotate non pubblicano i conti: l’andamento è noto solo ai soci.',
+    /** Of a company listed for less than two months, or whose past prices are not known. */
+    newOnMarket: 'I prezzi di borsa di questa azienda si vedono da quando è quotata: il grafico comincia fra poco.',
     emptyHistory: 'Non ci sono ancora abbastanza mesi da mostrare.',
     judgement: 'Giudizio',
     trend: 'Andamento del fatturato',
@@ -607,7 +609,7 @@ export const it = {
     otherMany: '+{n} altre',
     sellerHas: '{name} possiede soltanto {shares}.',
     offerNote:
-      'I soldi restano da parte finché il socio risponde, dopo qualche giorno. Può rifiutare.',
+      'I soldi restano da parte finché il socio risponde, dopo qualche giorno. Può rifiutare. Di solito vende solo sopra la stima: anche una piccola quota, presa per vedere meglio l’azienda, costa quindi un sovrapprezzo.',
     offerHint: 'Di solito un socio vende solo a un prezzo più alto di quanto pensa che valgano le sue azioni.',
     offer: 'Fai l’offerta',
     confirmOffer: 'Confermi l’offerta?',
@@ -1108,13 +1110,13 @@ export const it = {
     name: 'Settore',
     phase: 'Momento',
     since: 'Da',
-    index: 'Valore delle aziende, ultimi 10 anni',
+    index: 'Andamento del settore, ultimi 10 anni',
     year: 'Ultimo anno',
     companies: 'Aziende',
     /** `{phase}` is in lower case. */
     labelled: 'Settore: {phase}',
     none: 'Questa partita è cominciata prima che i settori avessero i loro cicli.',
-    help: 'Le aziende piccole crescono molto di più quando il settore va bene e rischiano di più quando va male. Le grandi reggono meglio. Gli investitori cambiano umore in ritardo.',
+    help: 'L’andamento riassume affari e fiducia degli investitori: non è il valore delle aziende. Le aziende piccole crescono molto di più quando il settore va bene e rischiano di più quando va male. Le grandi reggono meglio. Gli investitori cambiano umore in ritardo.',
   },
   rankings: {
     title: 'Classifiche',

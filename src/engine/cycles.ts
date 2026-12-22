@@ -6,7 +6,6 @@
  * is not decided anywhere in advance: there is only a chance, each month, that it ends.
  */
 import { addMonths } from './calendar';
-import { sectorById } from './datapack';
 import type { Sector } from './datapack';
 import { addNews } from './news';
 import { chance, rand } from './rng';
@@ -61,7 +60,9 @@ export function stepCycles(w: World): void {
     const { months } = cycle.phases[m.phase];
     const least = Math.min(cycle.leastMonths, months - 1);
     if (addMonths(m.phaseSince, least) <= w.day && chance(w, 1 / (months - least))) {
-      m.phase = nextPhase(w, m.phase);
+      const was = m.phase;
+      m.phase = nextPhase(w, was);
+      repriceListed(w, id, onListed(w, m.phase) / onListed(w, was));
       m.phaseSince = w.day;
       addNews(w, { kind: 'sectorPhase', companyId: null, personId: null, data: { sectorId: id, phase: m.phase } });
     }
@@ -86,8 +87,25 @@ export function sectorPush(w: World, sector: Sector, stage: Company['stage'], he
     : down * heat * (1 + crisisPerCyclicality * (sector.cyclicality - 0.5));
 }
 
-/** What the cycle does to the price of a business, 1 at rest: investors move private prices, the news listed ones. */
+/** What a phase does to the price of a listed business, 1 at rest. */
+function onListed(w: World, phase: SectorPhase): number {
+  const { listedMultiple, phases } = w.pack.params.model.cycle;
+  return 1 + listedMultiple * phases[phase].heat;
+}
+
+/**
+ * The stock market reads the same news as everybody, on the same day: whoever buys
+ * after it finds the price already changed.
+ */
+function repriceListed(w: World, sectorId: string, change: number): void {
+  for (const id of w.companyIds) {
+    const c = w.companies[id]!;
+    if (c.sectorId === sectorId && c.listed && c.price !== null) c.price = Math.max(1, Math.round(c.price * change));
+  }
+}
+
+/** What the cycle does to the price of a business, 1 at rest: the mood of investors moves private prices, the phase listed ones. */
 export function cycleOnPrice(w: World, c: Company): number {
-  const { heat, mood } = w.markets[sectorById(w.pack, c.sectorId).id]!;
-  return 1 + w.pack.params.model.cycle.multiple * (c.listed ? heat : mood);
+  const { phase, mood } = w.markets[c.sectorId]!;
+  return c.listed ? onListed(w, phase) : 1 + w.pack.params.model.cycle.multiple * mood;
 }

@@ -16,7 +16,8 @@ export function mkWorld(seed: number): World {
   const start = dayFromIso('2027-01-01');
   const pack = loadDataPack(rawFittizioIt);
   pack.params.model.cycle.on = false;
-  pack.params.model.stockMarket = { dealingCost: 0, view: { perStar: 0, reversion: 0, sd: 0 } };
+  pack.params.model.matureFloor = 0;
+  pack.params.model.stockMarket = { halfLifeDays: 60, dealingCost: 0, view: { perStar: 0, reversion: 0, sd: 0 } };
   return {
     version: 4,
     seed,

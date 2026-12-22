@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { dayFromIso, isoFromDay } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
+import { estimate } from '../../src/engine/knowledge';
 import { loadDataPack } from '../../src/engine/datapack';
 import { openMotion } from '../../src/engine/governance';
 import { transfer } from '../../src/engine/ledger';
@@ -205,20 +206,55 @@ describe('views', () => {
     expect(priv.shares[holder]).toBeGreaterThan(0);
   });
 
-  it('marks ranking values as approximate', () => {
-    const player = mkPerson(world, { skill: 0.5 }).id;
-    transfer(world, WORLD, player, 1e15, 'seed');
-    world.playerId = player;
-    for (const kind of ['persons', 'companies'] as const) {
-      const rows = rankingsView(world, WORLD, kind, 10);
-      expect(rows.map((r) => r.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-      for (const { value } of rows) {
-        expect(value.exact).toBe(false);
-        expect(value.low).toBe(value.high);
-        expect(Number(value.low.toPrecision(2))).toBe(value.low);
-      }
+  it('ranks private companies on public estimates that never give the truth away', () => {
+    const rows = rankingsView(world, WORLD, 'companies', 10_000);
+    expect(rows.map((r) => r.rank)).toEqual(rows.map((_, i) => i + 1));
+    let far = 0;
+    let privates = 0;
+    for (const { id, value } of rows) {
+      const c = world.companies[id]!;
+      if (c.listed) continue;
+      expect(value).toEqual(estimate(world, WORLD, c, 'valuation'));
+      expect(value.exact).toBe(false);
+      const truth = trueValuation(world, c);
+      if (truth === 0) continue;
+      const middle = Math.sqrt(value.low * value.high);
+      expect([value.low, value.high, Math.round(middle)]).not.toContain(truth);
+      privates++;
+      if (Math.abs(middle / truth - 1) > 0.05) far++;
     }
-    expect(rankingsView(world, WORLD, 'persons', 2).map((r) => r.isPlayer)).toEqual([true, false]);
-    world.playerId = null;
+    expect(privates).toBeGreaterThan(100);
+    expect(far / privates).toBeGreaterThan(0.6);
+  });
+
+  it('orders companies by the middle of the public value, listed ones exact', () => {
+    const rows = rankingsView(world, WORLD, 'companies', 10_000);
+    expect(rows).toHaveLength(world.companyIds.length);
+    const middles = rows.map((r) => Math.sqrt(r.value.low * r.value.high));
+    expect(middles).toEqual([...middles].sort((a, b) => b - a));
+    const listed = rows.filter((r) => world.companies[r.id]!.listed);
+    expect(listed.length).toBeGreaterThan(0);
+    for (const { id, value } of listed) {
+      const c = world.companies[id]!;
+      const cap = c.price! * c.sharesOutstanding;
+      expect(value).toEqual({ low: cap, high: cap, exact: true });
+    }
+  });
+
+  it('ranks people on cash plus their stakes at public values', () => {
+    const { w, holder, outsider, priv, listed } = setup();
+    transfer(w, WORLD, outsider, 1_00, 'seed');
+    const seen = estimate(w, WORLD, priv, 'valuation');
+    const cap = listed.price! * listed.sharesOutstanding;
+    const [first, second] = rankingsView(w, WORLD, 'persons', 2);
+    expect(first).toMatchObject({ rank: 1, id: holder, isPlayer: false });
+    expect(first!.value).toEqual({
+      low: seen.low + Math.round(0.6 * cap),
+      high: seen.high + Math.round(0.6 * cap),
+      exact: false,
+    });
+    expect(second).toMatchObject({ rank: 2, id: outsider, value: { low: 1_00, high: 1_00, exact: false } });
+    w.playerId = outsider;
+    expect(rankingsView(w, WORLD, 'persons', 2).map((r) => r.isPlayer)).toEqual([false, true]);
   });
 });

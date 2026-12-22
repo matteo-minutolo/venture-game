@@ -10,9 +10,8 @@ import { accessOf, estimate, stars } from './knowledge';
 import { balance } from './ledger';
 import { pendingMotions } from './governance';
 import { age } from './people';
-import { largestCompanies, richestPersons } from './rankings';
 import { hasOpenRound } from './rounds';
-import { PUBLIC } from './types';
+import { PUBLIC, WORLD } from './types';
 import type { Cents, Company, Estimate, Id, Motion, News, Stage, World } from './types';
 import { companiesById, companyOf, mulDiv } from './util';
 import { trueValuation } from './valuation';
@@ -329,35 +328,85 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
   };
 }
 
-/** Rankings are public league tables, and only approximate: two significant digits. */
-function approximate(value: Cents): Estimate {
-  const rounded = Number(value.toPrecision(2));
-  return { low: rounded, high: rounded, exact: false };
+/**
+ * What anyone can tell a company is worth: the market price if listed, or else
+ * the outsiders' estimate. League tables are built on nothing better.
+ */
+function publicValue(w: World, c: Company): Estimate {
+  return estimate(w, WORLD, c, 'valuation');
 }
 
+/** The single figure a range is ranked by: its geometric middle. */
+const middle = ({ low, high }: Estimate) => Math.sqrt(low * high);
+
+/** A person's cash plus their stakes at public values; `rank` takes the middle of each. */
+function publicNetWorth(
+  w: World,
+  personId: Id,
+  valueOf: (companyId: Id) => Estimate,
+): { value: Estimate; rank: number } {
+  const cash = balance(w, personId);
+  let [low, high, rank] = [cash, cash, cash];
+  for (const companyId of companiesOf(w, personId)) {
+    const value = valueOf(companyId);
+    const part = stake(w, companyId, personId);
+    low += part * value.low;
+    high += part * value.high;
+    rank += part * middle(value);
+  }
+  return { value: { low: Math.round(low), high: Math.round(high), exact: false }, rank };
+}
+
+interface Ranked {
+  id: Id;
+  name: string;
+  value: Estimate;
+  rank: number;
+}
+
+function rankedCompanies(w: World): Ranked[] {
+  return companiesById(w).map((c) => {
+    const value = publicValue(w, c);
+    return { id: c.id, name: c.name, value, rank: middle(value) };
+  });
+}
+
+/** The living only. */
+function rankedPersons(w: World): Ranked[] {
+  // Worked out once for all the holders of a company.
+  const values = new Map<Id, Estimate>();
+  const valueOf = (companyId: Id) => {
+    let value = values.get(companyId);
+    if (value === undefined) {
+      value = publicValue(w, w.companies[companyId]!);
+      values.set(companyId, value);
+    }
+    return value;
+  };
+  return Object.values(w.persons)
+    .filter((p) => p.deathDay === null)
+    .map((p) => ({
+      id: p.id,
+      name: `${p.firstName} ${p.lastName}`,
+      ...publicNetWorth(w, p.id, valueOf),
+    }));
+}
+
+/** Public league tables, largest first, ties by id: the same for every observer. */
 export function rankingsView(
   w: World,
   _obs: Id,
   kind: 'persons' | 'companies',
   n: number,
 ): RankRow[] {
-  const entries =
-    kind === 'persons'
-      ? richestPersons(w, n).map((p) => ({
-          id: p.personId,
-          name: personName(w, p.personId)!,
-          value: p.netWorth,
-        }))
-      : largestCompanies(w, n).map((c) => ({
-          id: c.companyId,
-          name: w.companies[c.companyId]!.name,
-          value: c.valuation,
-        }));
-  return entries.map(({ id, name, value }, i) => ({
-    rank: i + 1,
-    id,
-    name,
-    value: approximate(value),
-    isPlayer: id === w.playerId,
-  }));
+  return (kind === 'persons' ? rankedPersons(w) : rankedCompanies(w))
+    .sort((a, b) => b.rank - a.rank || a.id - b.id)
+    .slice(0, Math.max(0, n))
+    .map(({ id, name, value }, i) => ({
+      rank: i + 1,
+      id,
+      name,
+      value,
+      isPlayer: id === w.playerId,
+    }));
 }

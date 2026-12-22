@@ -109,6 +109,16 @@ function asStorageError(error: unknown): unknown {
     : error;
 }
 
+/** Runs the write once those asked before it are over, whether or not they succeeded. */
+function inTurn<T>(write: () => Promise<T>): Promise<T> {
+  const result = lastWrite.then(write);
+  lastWrite = result.catch(() => {});
+  return result;
+}
+
+/** Where a write to the slot waits before the swap. */
+const temporaryOf = (slot: Slot) => `tmp:${slot}` as const;
+
 /** Every record of the game, whatever its slot: arrays sort after all other keys. */
 const recordsOf = (gameId: string) => IDBKeyRange.bound([gameId], [gameId, []]);
 
@@ -195,26 +205,26 @@ function askToPersist(): void {
  * has been stored: a write that fails leaves the old one. `netWorth` is what the
  * list of games shows; without it the last one stays. The world is read before
  * this returns, so it may change afterwards. Throws `storageFull`, or
- * `notFound` if there is no such game.
+ * `notFound` if there is no such game. Every failure rejects the promise.
  */
-export function writeSave(
+export async function writeSave(
   gameId: string,
   slot: Slot,
   w: World,
   label: string,
   netWorth?: Cents,
 ): Promise<SaveMeta> {
-  if (!SLOTS.includes(slot)) return Promise.reject(new RangeError(`invalid slot ${String(slot)}`));
+  if (!SLOTS.includes(slot)) throw new RangeError(`invalid slot ${String(slot)}`);
   const json = serialize(w);
   const dateIso = isoFromDay(w.day);
   askToPersist();
 
-  const write = async (): Promise<SaveMeta> => {
+  return inTurn(async () => {
     const data = await gzip(json);
     const meta: SaveMeta = {
       gameId, slot, savedAt: clock(), dateIso, label, bytes: data.byteLength,
     };
-    const temporary = `tmp:${slot}` as const;
+    const temporary = temporaryOf(slot);
     await change(async ({ games, saves }) => {
       if ((await games.get(gameId)) === undefined) throw new StorageError('notFound');
       await saves.put({ ...meta, slot: temporary, data });
@@ -223,22 +233,19 @@ export function writeSave(
       await change(async ({ games, saves }) => {
         const game = await games.get(gameId);
         if (game === undefined) throw new StorageError('notFound');
-        await saves.put({ ...meta, data });
+        // Deleted first, so that no more than the old save and the new one take room at once.
         await saves.delete([gameId, temporary]);
+        await saves.put({ ...meta, data });
         await games.put({
           ...game, lastPlayedAt: meta.savedAt, dateIso, netWorth: netWorth ?? game.netWorth,
         });
       });
     } catch (error) {
-      await deleteRecord(gameId, temporary).catch(() => {});
+      await change(({ saves }) => saves.delete([gameId, temporary])).catch(() => {});
       throw error;
     }
     return meta;
-  };
-
-  const result = lastWrite.then(write);
-  lastWrite = result.catch(() => {});
-  return result;
+  });
 }
 
 /** Throws `notFound`, or `SaveError` if what is stored cannot be played. */
@@ -248,12 +255,26 @@ export async function readSave(gameId: string, slot: Slot): Promise<World> {
   return deserialize(await gunzip(new Blob([record.data])));
 }
 
-async function deleteRecord(gameId: string, slot: SaveRecord['slot']): Promise<void> {
-  await (await database()).delete('saves', [gameId, slot]);
+/** The save of the slot, and what a write cut short may have left of one. */
+export function deleteSave(gameId: string, slot: Slot): Promise<void> {
+  return inTurn(() =>
+    change(async ({ saves }) => {
+      await saves.delete([gameId, slot]);
+      await saves.delete([gameId, temporaryOf(slot)]);
+    }));
 }
 
-export function deleteSave(gameId: string, slot: Slot): Promise<void> {
-  return deleteRecord(gameId, slot);
+/**
+ * Removes what writes cut short have left behind, as when the tab was closed
+ * half way, and returns how many records there were. To be called at start-up.
+ */
+export function cleanTemporaries(): Promise<number> {
+  return inTurn(() =>
+    change(async ({ saves }) => {
+      const stray = (await saves.getAllKeys()).filter(([, slot]) => String(slot).startsWith('tmp:'));
+      for (const key of stray) await saves.delete(key);
+      return stray.length;
+    }));
 }
 
 /** Bytes used by the site and allowed to it; null where the browser does not say. */

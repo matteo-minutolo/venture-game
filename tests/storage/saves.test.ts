@@ -4,7 +4,7 @@ import { openDB } from 'idb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { importFromFile } from '../../src/storage/file';
 import {
-  closeStorage, createGame, deleteGame, deleteSave, listGames, listSaves, MAX_GAMES, MAX_MANUAL,
+  cleanTemporaries, closeStorage, createGame, deleteGame, deleteSave, listGames, listSaves, MAX_GAMES, MAX_MANUAL,
   readSave, setClock, storageEstimate, writeSave,
 } from '../../src/storage/saves';
 import { isoFromDay } from '../../src/engine/calendar';
@@ -47,6 +47,13 @@ function failNextPut(at: 'temporary' | 'slot' = 'temporary'): void {
     }
     return realPut.call(this, value, key);
   });
+}
+
+/** Leaves behind what a tab closed half way through a write would. */
+async function strand(gameId: string, slot: number | 'auto'): Promise<void> {
+  const db = await openDB('venture-game');
+  await db.put('saves', { gameId, slot: `tmp:${slot}`, data: new ArrayBuffer(8) });
+  db.close();
 }
 
 /** What is really in the store, temporary records included. */
@@ -158,6 +165,66 @@ describe('saves', () => {
     await deleteSave(g, 1);
     expect((await listSaves(g)).map((s) => s.slot)).toEqual([2]);
     await expect(readSave(g, 1)).rejects.toMatchObject({ code: 'notFound' });
+  });
+
+  it('deleted right after being asked for stay deleted', async () => {
+    const writing = writeSave(g, 1, w1, 'a');
+    const deleting = deleteSave(g, 1);
+    await Promise.all([writing, deleting]);
+    expect(await storedSlots()).toEqual([]);
+  });
+
+  it('tell a delete the browser refuses as a storage error', async () => {
+    await writeSave(g, 1, w1, 'a');
+    vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    await expect(deleteSave(g, 1)).rejects.toMatchObject({ name: 'StorageError', code: 'storageFull' });
+    vi.restoreAllMocks();
+    expect(await storedSlots()).toEqual([1]);
+  });
+
+  it('reject, rather than throw, when the world cannot be written', async () => {
+    const loop = w1 as unknown as { self: unknown };
+    loop.self = loop;
+    let result: Promise<unknown> | undefined;
+    expect(() => (result = writeSave(g, 1, w1, 'a'))).not.toThrow();
+    await expect(result).rejects.toThrow(TypeError);
+  });
+
+  it('never hold the temporary record and the new slot at once when swapping', async () => {
+    const held: unknown[][] = [];
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, value, key) {
+      if (this.name === 'saves' && (value as { slot: unknown }).slot === 1) {
+        const keys = this.getAllKeys();
+        keys.addEventListener('success', () => held.push(keys.result as unknown[]));
+      }
+      return realPut.call(this, value, key);
+    });
+    await writeSave(g, 1, w1, 'a');
+    expect(held).toEqual([[]]);
+  });
+
+  it('left half written are not listed, and go with their slot or their game', async () => {
+    await writeSave(g, 1, w1, 'a');
+    await strand(g, 1);
+    await strand(g, 2);
+    expect((await listSaves(g)).map((s) => s.slot)).toEqual([1]);
+    await deleteSave(g, 1);
+    expect(await storedSlots()).toEqual(['tmp:2']);
+    await deleteGame(g);
+    expect(await storedSlots()).toEqual([]);
+  });
+
+  it('left half written can all be cleared, leaving the others', async () => {
+    const other = (await createGame('other')).id;
+    await writeSave(g, 'auto', w1, 'a');
+    await writeSave(other, 3, w1, 'b');
+    await strand(g, 'auto');
+    await strand(other, 5);
+    expect(await cleanTemporaries()).toBe(2);
+    expect((await storedSlots()).sort()).toEqual([3, 'auto']);
+    expect(await cleanTemporaries()).toBe(0);
   });
 
   it('cannot belong to a game that is not there', async () => {

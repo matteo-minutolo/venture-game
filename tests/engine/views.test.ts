@@ -360,6 +360,32 @@ describe('views', () => {
     }
   });
 
+  it('names who made an acquisition, even once the acquirer is gone too', () => {
+    const { w, outsider, priv, listed } = setup();
+    expect(companyView(w, outsider, priv.id).acquirer).toBeNull();
+    endCompany(w, priv.id, 'acquired', listed.id);
+    const acquirer = { id: listed.id, name: 'Beta', isCompany: true };
+    expect(newsView(w, outsider, 0, 1, false).rows[0]!.acquirer).toEqual(acquirer);
+    expect(companyView(w, outsider, priv.id).acquirer).toEqual(acquirer);
+
+    endCompany(w, listed.id, 'bankrupt');
+    const [bankruptcy, acquisition] = newsView(w, outsider, 0, 2, false).rows;
+    expect(bankruptcy!.acquirer).toBeNull();
+    expect(acquisition!.acquirer).toEqual(acquirer);
+    expect(companyView(w, outsider, priv.id).acquirer).toEqual(acquirer);
+  });
+
+  it('selects news by kind', () => {
+    const { w, outsider, priv } = setup();
+    for (const kind of ['founded', 'ipo', 'dividend'] as const) {
+      addNews(w, { kind, companyId: priv.id, personId: null, data: {} });
+    }
+    const some = newsView(w, outsider, 0, 10, false, ['founded', 'dividend']);
+    expect(some).toMatchObject({ total: 2, rows: [{ kind: 'dividend' }, { kind: 'founded' }] });
+    // An empty selection selects everything.
+    expect(newsView(w, outsider, 0, 10, false, []).total).toBe(3);
+  });
+
   it('shows the price of an acquisition to who held shares then', () => {
     const { w, holder, outsider, priv } = setup();
     w.playerId = holder;

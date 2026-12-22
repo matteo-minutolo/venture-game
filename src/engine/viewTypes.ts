@@ -42,10 +42,19 @@ export type CompanySort = {
   dir: 'asc' | 'desc';
 };
 
+/** Who bought a company: another company, dead or alive, or else a fund. */
+export interface AcquirerView {
+  id: Id;
+  name: string;
+  isCompany: boolean;
+}
+
 export interface CompanyView {
   status: 'live' | 'ended';
   row: CompanyRow | null;
   tombstone: Tombstone | null;
+  /** Of an ended company that was acquired. */
+  acquirer: AcquirerView | null;
   ceo: { id: Id; name: string; age: number; stars: { low: number; high: number } } | null;
   qualityStars: { low: number; high: number } | null;
   access: Access;
@@ -84,6 +93,8 @@ export interface NewsView {
   companyId: Id | null;
   companyName: string | null;
   personName: string | null;
+  /** Of an acquisition. */
+  acquirer: AcquirerView | null;
   data: Record<string, number | string>;
   concernsPlayer: boolean;
 }

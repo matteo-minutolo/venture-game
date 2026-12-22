@@ -16,8 +16,8 @@ import { PUBLIC, WORLD } from './types';
 import type { Company, Estimate, Id, Motion, News, NewsKind, Stage, World } from './types';
 import { companiesById, companyOf, mulDiv } from './util';
 import type {
-  CompanyFilter, CompanyRow, CompanySort, CompanyView, Header, MotionView, NewsView, RankRow,
-  RoundView,
+  AcquirerView, CompanyFilter, CompanyRow, CompanySort, CompanyView, Header, MotionView, NewsView,
+  RankRow, RoundView,
 } from './viewTypes';
 
 /** News shown on the page of a company. */
@@ -68,6 +68,14 @@ function holderOf(w: World, id: Id): { name: string; kind: string } {
   const fund = w.funds[id];
   if (fund !== undefined) return { name: fund.name, kind: 'fund' };
   return { name: companyOf(w, id).name, kind: 'company' };
+}
+
+function acquirerOf(w: World, id: unknown): AcquirerView | null {
+  if (typeof id !== 'number') return null;
+  const company = w.companies[id] ?? w.tombstones[id];
+  if (company !== undefined) return { id, name: company.name, isCompany: true };
+  const fund = w.funds[id];
+  return fund === undefined ? null : { id, name: fund.name, isCompany: false };
 }
 
 /**
@@ -222,20 +230,24 @@ function newsItem(w: World, obs: Id, n: News): NewsView {
     companyId: id,
     companyName: company?.name ?? null,
     personName: n.personId === null ? null : personName(w, n.personId),
+    acquirer: n.kind === 'acquired' ? acquirerOf(w, n.data.acquirerId) : null,
     data: newsDetails(w, obs, n),
     concernsPlayer: n.concernsPlayer,
   };
 }
 
-/** Newest first. */
+/** Newest first; of the given kinds only, or of all if there are none. */
 export function newsView(
   w: World,
   obs: Id,
   offset: number,
   limit: number,
   onlyMine: boolean,
+  kinds: NewsKind[] = [],
 ): { total: number; rows: NewsView[] } {
-  const found = w.news.filter((n) => !onlyMine || n.concernsPlayer).reverse();
+  const found = w.news
+    .filter((n) => (!onlyMine || n.concernsPlayer) && (!kinds.length || kinds.includes(n.kind)))
+    .reverse();
   const from = Math.max(0, offset);
   const page = found.slice(from, from + Math.max(0, limit));
   return { total: found.length, rows: page.map((n) => newsItem(w, obs, n)) };
@@ -333,6 +345,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
     status: 'live',
     row: rowOf(w, obs, c),
     tombstone: null,
+    acquirer: null,
     ceo:
       ceo === undefined
         ? null
@@ -376,6 +389,7 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     status: 'ended',
     row: null,
     tombstone: { ...tombstone },
+    acquirer: acquirerOf(w, tombstone.acquirerId),
     ceo: null,
     qualityStars: null,
     access: 'outsider',

@@ -7,7 +7,7 @@ import { loadDataPack } from '../engine/datapack';
 import { addPlayer, applyCommand } from '../engine/player';
 import { advanceDay } from '../engine/tick';
 import { WORLD } from '../engine/types';
-import type { Id, World } from '../engine/types';
+import type { Id, NewsKind, World } from '../engine/types';
 import type { CompanyFilter, CompanySort } from '../engine/viewTypes';
 import { companiesView, companyView, headerView, newsView, rankingsView } from '../engine/views';
 import { createWorld } from '../engine/worldgen';
@@ -27,8 +27,10 @@ const QUERIES: Record<string, Query> = {
       w, obs, filter as CompanyFilter, sort as CompanySort, offset as number, limit as number,
     ),
   company: (w, obs, [id]) => companyView(w, obs, id as Id),
-  news: (w, obs, [offset, limit, onlyMine]) =>
-    newsView(w, obs, offset as number, limit as number, onlyMine as boolean),
+  news: (w, obs, [offset, limit, onlyMine, kinds]) =>
+    newsView(
+      w, obs, offset as number, limit as number, onlyMine as boolean, kinds as NewsKind[] | undefined,
+    ),
   rankings: (w, obs, [kind, n]) =>
     rankingsView(w, obs, kind as 'persons' | 'companies', n as number),
 };

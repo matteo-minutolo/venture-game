@@ -175,8 +175,9 @@ export function fmtPct(x: number): string {
   return `${sign(x)}${digits(x * 100, 1)}%`;
 }
 
-/** A whole percentage with its article: «l’1%», «il 10%». */
+/** A percentage with its article: «l’1%», «il 10%», «lo 0,25%». */
 export function fmtPctWithArticle(x: number): string {
+  if (x < 0.01) return `lo ${fmtStake(x)}`;
   const n = Math.round(x * 100);
   return `${[1, 8, 11].includes(n) ? 'l’' : 'il '}${n}%`;
 }

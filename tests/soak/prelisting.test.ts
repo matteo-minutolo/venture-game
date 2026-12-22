@@ -1,12 +1,21 @@
-/** A listing must not be the moment in which a poor name stops costing (see shortcuts.test.ts). */
+/** Neither a listing nor a new stage may be the moment in which a price jumps for whoever saw it coming. */
 import { expect, it } from 'vitest';
-import { soakSeeds, median, playSeeds } from './players';
+import { playSeeds, soakSeeds } from './players';
 import { prelisting } from './prelisting';
+import { gateWaiter } from './stages';
 
 it('buying despised companies just before they are listed is no quick fortune', () => {
-  const { after, bought } = playSeeds('prelisting', prelisting, soakSeeds(10));
+  const { after, bought } = playSeeds('prelisting', prelisting, soakSeeds(10), { years: 5 });
+  expect(Math.max(...after[2])).toBeLessThanOrEqual(1.5);
   expect(Math.max(...after[5])).toBeLessThanOrEqual(3);
-  expect(median(after[20])).toBeLessThanOrEqual(8);
   // The tactics must really have been tried.
-  expect(Math.min(...bought)).toBeGreaterThan(15);
+  expect(Math.min(...bought)).toBeGreaterThan(5);
+}, 1_200_000);
+
+it('nor is buying them just before they pass to the next stage', () => {
+  let passed = 0;
+  const { after } = playSeeds('waiting by the gates', gateWaiter(() => (passed += 1)), soakSeeds(10), { years: 5 });
+  expect(Math.max(...after[2])).toBeLessThanOrEqual(1.5);
+  expect(Math.max(...after[5])).toBeLessThanOrEqual(3);
+  expect(passed).toBeGreaterThan(50);
 }, 1_200_000);

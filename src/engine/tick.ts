@@ -10,6 +10,7 @@ import {
   dividendDue, endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
 } from './lifecycle';
 import { executeIpo, maybeProposeIpo, resetDailyTrading, stepPricesDay } from './listed';
+import { stepCycles } from './cycles';
 import { stepMacro, stepMarkets } from './macro';
 import { executeAcquisition, stepAcquisitionsMonth } from './mna';
 import { addNews } from './news';
@@ -103,6 +104,7 @@ function stepDay(w: World): void {
 
 function stepMonth(w: World): void {
   stepMacro(w);
+  stepCycles(w);
   stepMarkets(w);
   forEachCompany(w, (c) => {
     stepCompanyMonth(w, c);

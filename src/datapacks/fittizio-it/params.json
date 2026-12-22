@@ -51,20 +51,20 @@
     "outsiderFinancialError": 0.3,
     "outsiderStarsHalfWidth": 1.5,
     "holderStarsHalfWidth": 0.75,
-    "holderStarsMinStake": 0.01,
+    "holderStarsMinStake": 0.0025,
     "trend": { "boom": 1, "growing": 0.15, "shrinking": -0.1, "outsiderError": 0.5 }
   },
   "model": {
     "baseGrowth": {
       "idea": 0,
-      "seed": 0.01,
-      "early": 0.001,
-      "growth": 0.011,
+      "seed": 0,
+      "early": -0.013,
+      "growth": -0.009,
       "mature": 0.0005,
       "decline": -0.015
     },
-    "qualityGrowth": 0.04,
-    "ceoGrowth": 0.025,
+    "qualityGrowth": 0.07,
+    "ceoGrowth": 0.046,
     "traitWeight": {
       "idea": 0,
       "seed": 1,
@@ -73,12 +73,12 @@
       "mature": 0.15,
       "decline": 0.3
     },
-    "edgeHalvedAtRevenueY": 5000000000,
+    "edgeHalvedAtRevenueY": null,
     "noiseSd": {
       "idea": 0,
-      "seed": 0.08,
-      "early": 0.09,
-      "growth": 0.09,
+      "seed": 0.05,
+      "early": 0.035,
+      "growth": 0.03,
       "mature": 0.015,
       "decline": 0.03
     },
@@ -148,8 +148,8 @@
       "min": 0.5,
       "max": 2.5
     },
-    "sentimentOnRevenue": 0.4,
-    "sentimentOnEbitda": 0.3,
+    "sentimentOnRevenue": 0.2,
+    "sentimentOnEbitda": 0.15,
     "macro": {
       "sentimentReversion": 0.04,
       "sentimentSd": 0.1,
@@ -165,6 +165,43 @@
     "market": {
       "longRunGrowth": 0.015,
       "reversion": 0.006
+    },
+    "cycle": {
+      "on": true,
+      "phases": {
+        "boom": { "heat": 1, "months": 24, "next": { "slowdown": 3, "normal": 1, "crisis": 2 } },
+        "expansion": { "heat": 0.45, "months": 30, "next": { "boom": 3, "normal": 3, "slowdown": 2 } },
+        "normal": { "heat": 0, "months": 36, "next": { "expansion": 3, "slowdown": 3 } },
+        "slowdown": { "heat": -0.45, "months": 18, "next": { "crisis": 3, "normal": 3, "expansion": 1 } },
+        "crisis": { "heat": -1, "months": 18, "next": { "normal": 2, "slowdown": 1, "expansion": 2 } }
+      },
+      "leastMonths": 9,
+      "macroTilt": 1,
+      "heatReversion": 0.25,
+      "moodReversion": 0.08,
+      "growth": {
+        "idea": [0, 0],
+        "seed": [0.04, 0.045],
+        "early": [0.04, 0.045],
+        "growth": [0.025, 0.03],
+        "mature": [0.004, 0.008],
+        "decline": [0.01, 0.008]
+      },
+      "boomPerGrowth": 3,
+      "crisisPerCyclicality": 0.8,
+      "edgeInBoom": 0.5,
+      "marketSwing": 0.004,
+      "multiple": 0.35,
+      "appraisal": 0.25,
+      "inflow": 0.5,
+      "founding": 0.4,
+      "crisisOffers": 1,
+      "crisisPremium": 0.5,
+      "listings": 0.7
+    },
+    "stockMarket": {
+      "dealingCost": 0.005,
+      "view": { "perStar": 0.1, "reversion": 0.019, "sd": 0.04 }
     },
     "investing": {
       "margin": 0.28,
@@ -199,7 +236,7 @@
     },
     "roundPriceNoise": 0.15,
     "roundPriceSentiment": 0.05,
-    "reputation": { "perQualityStar": 1.1, "perCeoStar": 0.9, "band": [0.5, 6], "fadesFromRevenueY": 100000000, "monthlyStep": 0.023, "crowding": 1 },
+    "reputation": { "perQualityStar": 0.5, "perCeoStar": 0.4, "band": [0.6, 3], "fadesFromRevenueY": 100000000, "monthlyStep": 0.018, "crowding": 1 },
     "listingViewersPerWeek": 2,
     "listingBuyerDiscount": 0.8,
     "bids": { "perYear": 0.6, "perStar": 0.4, "price": [0.8, 0.95], "days": 14 },
@@ -216,7 +253,7 @@
       "seekingSaleMultiplier": 5,
       "cashCoverage": 1,
       "ipoQuarterlyProbability": 0.1,
-      "priceDailyVol": 0.012
+      "priceDailyVol": 0.004
     },
     "worldgen": {
       "stageMix": {

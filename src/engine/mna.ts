@@ -36,14 +36,18 @@ function canBeAcquiredBy(w: World, target: Company, acquirerId: Id): boolean {
   return acquirerId !== target.id && heldInAcquirer === 0;
 }
 
+/** How deep the crisis of its sector is, 0..1: the strong buy the weak, and for less. */
+const crisisOf = (w: World, c: Company) => Math.max(0, -w.markets[c.sectorId]!.mood);
+
 function offerProbability(w: World, c: Company): number {
   if (c.listed || c.stage === 'idea' || c.sharesOutstanding === 0) return 0;
-  const { offerProbabilityM, seekingSaleMultiplier } = w.pack.params.model.mna;
+  const { mna: { offerProbabilityM, seekingSaleMultiplier }, cycle } = w.pack.params.model;
   const seeking = c.seekingSaleUntil !== null && c.seekingSaleUntil > w.day;
   return (
     offerProbabilityM[c.stage] *
     (seeking ? seekingSaleMultiplier : 1) *
-    (1 + SENTIMENT_ON_OFFERS * w.macro.sentiment)
+    (1 + SENTIMENT_ON_OFFERS * w.macro.sentiment) *
+    (1 + cycle.crisisOffers * crisisOf(w, c))
   );
 }
 
@@ -122,7 +126,8 @@ export function stepAcquisitionsMonth(w: World): void {
     if (probability === 0 || !chance(w, probability)) continue;
     if (isRaising(w, target.id) || isDecidingExit(w, target.id)) continue;
 
-    const premium = minPremium + rand(w) * (maxPremium - minPremium);
+    const usual = minPremium + rand(w) * (maxPremium - minPremium);
+    const premium = usual * (1 - w.pack.params.model.cycle.crisisPremium * crisisOf(w, target));
     const pricePerShare = Math.round(trueValuePerShare(w, target) * (1 + premium));
     const acquirers = eligibleAcquirers(w, buyers, target, pricePerShare);
     if (acquirers.length === 0) continue;

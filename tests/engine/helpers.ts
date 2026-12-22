@@ -11,10 +11,12 @@ import type {
   Company, Fund, Id, InvestorProfile, Motion, Person, PlayerSetup, Round, World,
 } from '../../src/engine/types';
 
-/** An empty but valid world. */
+/** An empty but valid world, whose sectors have no cycles and where trading listed shares is free, so that sums are round ones. */
 export function mkWorld(seed: number): World {
   const start = dayFromIso('2027-01-01');
   const pack = loadDataPack(rawFittizioIt);
+  pack.params.model.cycle.on = false;
+  pack.params.model.stockMarket = { dealingCost: 0, view: { perStar: 0, reversion: 0, sd: 0 } };
   return {
     version: 4,
     seed,
@@ -44,7 +46,7 @@ export function mkWorld(seed: number): World {
     heldSince: {},
     tradedToday: {},
     macro: { sentiment: 0, growth: 0, rate: 0.03 },
-    markets: initialMarkets(pack),
+    markets: initialMarkets(pack, start),
     settings: { autoPauseOnDecision: true, pauseThreshold: 0.01 },
     attention: { motionIds: [], bidIds: [] },
   };
@@ -82,6 +84,7 @@ export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
     debt: 0,
     quality: 0.5,
     nameFactor: 1,
+    marketView: 1,
     marketShare: 0,
     ceoId: 0,
     shares: {},

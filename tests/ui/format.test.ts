@@ -224,6 +224,7 @@ describe('an estimate next to the price of a round', () => {
   });
 });
 
-test('a whole percentage takes the article it is read with', () => {
+test('a percentage takes the article it is read with', () => {
+  expect(fmtPctWithArticle(0.0025)).toBe('lo 0,25%');
   expect([0.01, 0.05, 0.08, 0.1, 0.11, 0.2].map(fmtPctWithArticle)).toEqual(['l’1%', 'il 5%', 'l’8%', 'il 10%', 'l’11%', 'il 20%']);
 });

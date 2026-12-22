@@ -48,7 +48,7 @@ describe('stepMarkets', () => {
     const w = mkWorld(1);
     const { market } = w.pack.params.model;
     const { id, marketSize, growth } = w.pack.sectors[0]!;
-    expect(w.markets[id]).toEqual({ size: marketSize, growth });
+    expect(w.markets[id]).toMatchObject({ size: marketSize, growth, phase: 'normal', heat: 0 });
     stepMarkets(w);
     expect(w.markets[id]!.size).toBe(Math.round(marketSize * (1 + growth / 12)));
     expect(w.markets[id]!.growth).toBeCloseTo(
@@ -474,9 +474,9 @@ describe('trueValuation', () => {
     const mature = mkCompany(w, { stage: 'mature', debt: 300, history: flat(12, 1, 100_000_00) });
     for (const c of [growth, mature]) transfer(w, WORLD, c.id, 5_000, 'seed');
     expect(trueValuation(w, growth)).toBe(
-      Math.round(12_000_000_00 * s.revenueMultiple * 1.2) + 5_000 - 300);
+      Math.round(12_000_000_00 * s.revenueMultiple * 1.1) + 5_000 - 300);
     expect(trueValuation(w, mature)).toBe(
-      Math.round(1_200_000_00 * s.ebitdaMultiple * 1.15) + 5_000 - 300);
+      Math.round(1_200_000_00 * s.ebitdaMultiple * 1.075) + 5_000 - 300);
   });
 
   it('pays more for growth, within limits', () => {

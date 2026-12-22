@@ -25,13 +25,13 @@ import { hasOpenRound } from './rounds';
 import { PUBLIC, WORLD } from './types';
 import type {
   Bid, BuyOffer, Company, Estimate, Id, Listing, Motion, News, NewsKind, PlayerState, ProposableKind,
-  Round, Stage, Trend, World,
+  Round, SectorPhase, Stage, Trend, World,
 } from './types';
 import { companiesById, companyOf, mulDiv } from './util';
 import type {
   AcquirerView, BidView, CharacterView, CompanyFilter, CompanyRow, CompanySort, CompanyView, DealsView,
   DecisionsView, Header, ListingView, MotionView, NewsView, OfferView, OverviewView, PlayerWarning,
-  PortfolioRow, PositionView, ProposalOption, RankingView, RoundOffer, RoundView, RulesView,
+  PortfolioRow, PositionView, ProposalOption, RankingView, RoundOffer, RoundView, RulesView, SectorView,
 } from './viewTypes';
 
 /** News shown on the page of a company. */
@@ -79,6 +79,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   playerDividend: { open: ['gross', 'tax', 'net'], money: [] },
   bidReceived: { open: ['bidId', 'buyerId', 'shares', 'pricePerShare'], money: [] },
   doubled: { open: ['name'], money: [] },
+  sectorPhase: { open: ['sectorId', 'phase'], money: [] },
 };
 
 function personName(w: World, id: Id): string | null {
@@ -213,7 +214,24 @@ function rowOf(w: World, obs: Id, c: Company): CompanyRow {
     myStake: stake(w, c.id, obs),
     offer: offerOf(w, obs, c),
     growthTrend: growthTrend(w, eyes, c),
+    sectorPhase: phaseOf(w, c.sectorId),
   };
+}
+
+/** The phase of a sector, unless the game has no cycles. */
+function phaseOf(w: World, sectorId: string): SectorPhase | null {
+  return w.pack.params.model.cycle.on ? w.markets[sectorId]!.phase : null;
+}
+
+/** How every sector is going, in the order of the pack; none in games without cycles. */
+export function sectorsView(w: World): SectorView[] {
+  if (!w.pack.params.model.cycle.on) return [];
+  const companies = new Map<string, number>();
+  for (const { sectorId } of Object.values(w.companies)) companies.set(sectorId, (companies.get(sectorId) ?? 0) + 1);
+  return w.pack.sectors.map(({ id }) => {
+    const { phase, phaseSince, index } = w.markets[id]!;
+    return { id, phase, sinceIso: isoFromDay(phaseSince), index: [...index], companies: companies.get(id) ?? 0 };
+  });
 }
 
 function matches(w: World, obs: Id, f: CompanyFilter): (c: Company) => boolean {
@@ -221,10 +239,12 @@ function matches(w: World, obs: Id, f: CompanyFilter): (c: Company) => boolean {
   // An empty selection selects everything.
   const sectors = f.sectorIds?.length ? new Set(f.sectorIds) : null;
   const stages = f.stages?.length ? new Set(f.stages) : null;
+  const phases = f.sectorPhases?.length ? new Set<SectorPhase | null>(f.sectorPhases) : null;
   const trends = f.trends?.length ? new Set<Trend | null>(f.trends) : null;
   return (c) =>
     (text === '' || c.name.toLocaleLowerCase('it').includes(text)) &&
     (sectors === null || sectors.has(c.sectorId)) &&
+    (phases === null || phases.has(phaseOf(w, c.sectorId))) &&
     (stages === null || stages.has(c.stage)) &&
     (f.listed === undefined || c.listed === f.listed) &&
     (!f.onlyMine || (c.shares[obs] ?? 0) > 0) &&
@@ -854,10 +874,10 @@ export function dealsView(w: World, obs: Id): DealsView {
 }
 
 export function rulesView(w: World): RulesView {
-  const { taxRate, lifestyles, roundMinFill } = w.pack.params;
+  const { taxRate, lifestyles, roundMinFill, model: { stockMarket: { dealingCost } } } = w.pack.params;
   return {
     seed: w.seed, taxRate, lifestyles: [...lifestyles], forcedSaleMonths: FORCED_SALE_MONTHS, lastMonth: LAST_MONTH,
-    roundMinFill,
+    roundMinFill, dealingCost,
   };
 }
 

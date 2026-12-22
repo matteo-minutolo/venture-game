@@ -71,8 +71,10 @@ function sellUntil(
 /** Listed shares go to the market, within the daily cap like anyone's. */
 function sellListed(w: World, player: Id, c: Company): Sale {
   const price = c.price!;
+  // What is left of the price of a share once the trade is paid for.
+  const net = price * (1 - w.pack.params.model.stockMarket.dealingCost);
   const atMost = () => Math.min(c.shares[player] ?? 0, tradableToday(w, player, c));
-  const sold = sellUntil(() => stillNeeded(w), price, atMost, (shares) => {
+  const sold = sellUntil(() => stillNeeded(w), net, atMost, (shares) => {
     const result = tradeListed(w, player, c.id, 'sell', shares);
     if (result !== 'ok') throw new Error(`forced sale of company ${c.id}: ${result}`);
   });

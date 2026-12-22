@@ -7,8 +7,8 @@ import { cancelPendingOn } from './pending';
 import { onPlayerProceeds, onPlayerPurchase } from './playerBooks';
 import { chance, rand, randNormal } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
-import { PUBLIC } from './types';
-import type { Company, Id, Motion, World } from './types';
+import { PUBLIC, WORLD } from './types';
+import type { Cents, Company, Id, Motion, World } from './types';
 import { companyOf, mulDiv } from './util';
 import { annualRevenue, trueValuePerShare } from './valuation';
 
@@ -19,7 +19,8 @@ const PRICE_HALF_LIFE_DAYS = 60;
 export function maybeProposeIpo(w: World, c: Company): Motion | null {
   const { ipoMinRevenueY, model } = w.pack.params;
   if (c.listed || (c.stage !== 'growth' && c.stage !== 'mature')) return null;
-  if (w.macro.sentiment <= 0 || annualRevenue(c) < ipoMinRevenueY) return null;
+  const { mood } = w.markets[c.sectorId]!;
+  if (w.macro.sentiment + model.cycle.listings * mood <= 0 || annualRevenue(c) < ipoMinRevenueY) return null;
   if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return null;
   if (!chance(w, model.mna.ipoQuarterlyProbability)) return null;
   const motion = openMotion(w, c.id, 'ipo', null);
@@ -75,6 +76,11 @@ export function tradableToday(w: World, holderId: Id, company: Company): number 
   return Math.max(0, cap - (w.tradedToday[`${holderId}:${company.id}`] ?? 0));
 }
 
+/** What it costs to buy or sell for this amount on the market, borne by the one who trades with the public. */
+export function dealingCost(w: World, amount: Cents): Cents {
+  return Math.round(amount * w.pack.params.model.stockMarket.dealingCost);
+}
+
 /** Buys from or sells to the public at today's price. Anything but 'ok' changes nothing. */
 export function tradeListed(
   w: World,
@@ -93,13 +99,15 @@ export function tradeListed(
 
   const [seller, buyer] = side === 'buy' ? [PUBLIC, holderId] : [holderId, PUBLIC];
   const amount = shares * company.price;
+  const cost = dealingCost(w, amount);
   // The public always has the cash.
-  if (side === 'buy' && balance(w, holderId) < amount) return 'insufficientCash';
+  if (side === 'buy' && balance(w, holderId) < amount + cost) return 'insufficientCash';
   if ((company.shares[seller] ?? 0) < shares) return 'insufficientShares';
 
   transfer(w, buyer, seller, amount, 'purchase');
-  if (side === 'buy') onPlayerPurchase(w, holderId, companyId, amount);
-  else if (holderId === w.playerId) onPlayerProceeds(w, companyId, 'sale', amount, shares);
+  if (cost > 0) transfer(w, holderId, WORLD, cost, 'costs');
+  if (side === 'buy') onPlayerPurchase(w, holderId, companyId, amount + cost);
+  else if (holderId === w.playerId) onPlayerProceeds(w, companyId, 'sale', amount - cost, shares);
   transferShares(w, companyId, seller, buyer, shares);
   w.tradedToday[key] = (w.tradedToday[key] ?? 0) + shares;
   return 'ok';

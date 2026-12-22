@@ -4,7 +4,7 @@
  */
 import type {
   Access, Cents, Day, Estimate, Id, Motion, MotionKind, NewsKind, ProposableKind, ProposalBlock,
-  Round, Stage, Tombstone, Trend,
+  Round, SectorPhase, Stage, Tombstone, Trend,
 } from './types';
 
 export interface Header {
@@ -39,6 +39,19 @@ export interface CompanyRow {
    * wrong otherwise. Null without two years of sales to compare.
    */
   growthTrend: Trend | null;
+  /** Of its sector, which everybody knows; null in games without cycles. */
+  sectorPhase: SectorPhase | null;
+}
+
+/** How a sector is going: all of it is public. */
+export interface SectorView {
+  id: string;
+  phase: SectorPhase;
+  sinceIso: string;
+  /** What its companies are worth all together, month by month up to now, from 100. */
+  index: number[];
+  /** Companies in it. */
+  companies: number;
 }
 
 /**
@@ -62,6 +75,7 @@ export interface CompanyFilter {
   openRound?: boolean;
   /** As the observer sees them; companies whose trend cannot be told match none. */
   trends?: Trend[];
+  sectorPhases?: SectorPhase[];
 }
 
 export type CompanySort = {
@@ -151,6 +165,8 @@ export interface RulesView {
   /** The number of the world: the same number makes the same world. */
   seed: number;
   taxRate: number;
+  /** What a trade of listed shares costs, as a part of its amount. */
+  dealingCost: number;
   /** Monthly cost of each lifestyle. */
   lifestyles: [Cents, Cents, Cents];
   /** Month ends in a row with negative cash that lead to a forced sale, and to the end. */

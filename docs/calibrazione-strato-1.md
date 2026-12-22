@@ -5,7 +5,7 @@ Il mondo del gioco vive da solo: aziende che nascono, cercano soldi, crescono, v
 Questo documento dice che cosa è stato misurato, quali numeri sono stati scelti e perché.
 
 I numeri stanno in `src/datapacks/fittizio-it/params.json` e `sectors.json`.
-Le misure si rifanno con `npx tsx scripts/soak.ts --years 50 --seed 1` (circa un minuto e mezzo); la verifica automatica è `npm run test:soak` (circa ventuno minuti, quasi tutti per i giocatori di prova).
+Le misure si rifanno con `npx tsx scripts/soak.ts --years 50 --seed 1` (circa un minuto e mezzo); la verifica automatica è `npm run test:soak` (circa tre quarti d'ora, quasi tutti per i giocatori di prova).
 
 ## Come si calibra: a pacchetti
 
@@ -19,61 +19,50 @@ Una prova completa dura decine di minuti, quindi non se ne fa una per ogni modif
 3. **A pacchetto finito, una prova completa** sui semi di lavoro: `SOAK_FIRST_SEED=1 npm run test:soak`.
 4. **Alla fine di tutto, una sola prova completa** su semi mai visti: `npm run test:soak`. Se si cambia un numero dopo averla vista, servono semi nuovi (`soakSeeds` in `tests/soak/players.ts`).
 
+## L'idea
+
+Decisione del proprietario del 22 dicembre 2026: **chi legge i segnali e sa aspettare deve guadagnare bene, senza un tetto.** Il gioco non deve essere una ricerca continua di piccoli guadagni in un mare di perdite. Restano vietati solo i trucchi: guadagni rapidi, meccanici e quasi senza rischio.
+
+Per questo il caso conta molto meno di prima. Al suo posto ci sono i **cicli dei settori**, che tutti possono vedere.
+
 ## Risultato
 
-> Le tabelle di risultati qui sotto sono di prima delle regole «Il mercato cambia idea piano» e «La fama cambia il prezzo dell'attività, non della cassa». Vengono rifatte con l'ultima prova, sui semi mai visti.
+> Numeri misurati sui semi di lavoro (1 – 30). La prova finale, sui semi 401 – 430 mai visti, è ancora da fare.
 
-Tre mondi diversi (semi 1, 2 e 3), 50 anni ciascuno, a grandezza piena. Tutti gli obiettivi sono raggiunti e i controlli di coerenza, fatti ogni mese, non hanno trovato errori.
+Sei mondi, 50 anni ciascuno, a grandezza piena. I controlli di coerenza, fatti ogni mese, non hanno trovato errori.
 
-| Misura | Obiettivo | Seme 1 | Seme 2 | Seme 3 |
-|---|---|---|---|---|
-| Aziende vive all'inizio | — | 2.151 | 2.127 | 2.262 |
-| Aziende vive dopo 50 anni | da metà al doppio dell'inizio | 1.852 | 2.086 | 2.096 |
-| Minimo durante la prova | — | 1.852 | 1.789 | 1.836 |
-| Nuove aziende ancora vive dopo 5 anni | 25% – 45% | 36,2% | 32,0% | 35,5% |
-| Valore in mano al 10% delle startup migliori | più del 60% | 92,9% | 93,0% | 93,8% |
-| Nascite nel decennio con meno nascite | almeno 1 | 3.620 | 4.196 | 3.808 |
-| Chiusure nel decennio con meno chiusure | almeno 1 | 3.938 | 4.115 | 3.692 |
-| Quotazioni in borsa | almeno 1 | 285 | 237 | 301 |
-| Acquisizioni | almeno 1 | 3.605 | 3.460 | 3.515 |
-| Persona più ricca | meno di 500 miliardi € | 53,7 mld | 47,4 mld | 52,4 mld |
-| Investitore a caso: risultato mediano | sotto 1 | 0,55 | 0,66 | 0,45 |
-| Investitore a caso: miglior decimo | sopra 3 | 3,2 | 4,2 | 3,3 |
-| Comprare tutto: risultato medio dopo 10 anni | sotto 1 | 0,31 | 0,33 | 0,29 |
-| Comprare tutto: rendimento annuo a lungo termine | sotto il 4% | 0,5% | 1,2% | 0,8% |
+| Misura | Obiettivo | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|---|
+| Aziende vive all'inizio | — | 1.981 | 2.065 | 2.093 | 2.094 | 2.098 | 2.159 |
+| Aziende vive dopo 50 anni | da metà al doppio | 2.107 | 2.509 | 1.983 | 2.354 | 2.469 | 2.147 |
+| Nuove aziende vive dopo 5 anni | 25% – 45% | 38% | 36% | 35% | 39% | 36% | 34% |
+| Valore in mano al 10% delle startup migliori | più del 60% | 98% | 98% | 97% | 98% | 98% | 98% |
+| Biglietto migliore dopo 20 anni | almeno 100 volte in 8 mondi su 10 | 115 | 259 | 387 | 173 | 149 | 162 |
+| Biglietto migliore dopo 30 anni | almeno 500 volte in metà dei mondi | 514 | 1.120 | 1.483 | 545 | 496 | 339 |
+| Biglietto migliore dopo 50 anni | almeno 500 volte in 8 mondi su 10 | 5.522 | 5.692 | 4.728 | 7.278 | 11.028 | 5.927 |
+| Biglietti oltre 100 volte dopo 50 anni | almeno 1 su 500 | 1 su 102 | 1 su 121 | 1 su 85 | 1 su 65 | 1 su 102 | 1 su 103 |
+| Investitore a caso dopo 10 anni, mediana | sotto 1 | 0,53 | 0,42 | 0,58 | 0,54 | 0,41 | 0,58 |
+| Investitore a caso dopo 20 anni, mediana | sotto 1 nel mondo tipico | 0,93 | 0,54 | 0,88 | 0,92 | 0,53 | 0,64 |
+| Investitore a caso, miglior decimo dopo 50 anni | mediana sopra 3, mai sotto 2,3 | 27 | 21 | 32 | 47 | 30 | 24 |
+| Comprare tutto, rendimento annuo in 50 anni | mediana fino all'8% | 6,7% | 6,4% | 8,7% | 8,2% | 7,9% | 6,7% |
+| Persona più ricca | meno di 2.000 miliardi € | 152 | 60 | 89 | 110 | 187 | 71 |
 
-Anche i semi 4 – 8 raggiungono tutti gli obiettivi: sopravvivenza 34% – 37%, mediana 0,49 – 0,62, miglior decimo 3,2 – 5,6, rendimento annuo di chi compra tutto 1,1% – 2,0%. L'obiettivo più vicino al limite è il miglior decimo.
+Un «biglietto» è la stessa cifra messa in un aumento «pre-seed» o «seed» dei primi 20 anni, tenuta fino alla data indicata.
+
+### Che cosa è cambiato negli obiettivi
+
+I vecchi obiettivi valevano per un mondo senza giganti e governato dal caso.
+
+| Obiettivo | Prima | Ora | Perché |
+|---|---|---|---|
+| Investitore a caso, mediana | sotto 1 dopo 50 anni | sotto 1 dopo 10 anni in ogni mondo, e dopo 20 nel mondo tipico | pochi giganti, dopo decenni, trascinano anche un portafoglio a caso |
+| Comprare tutto | sotto il 4% l'anno | mediana fino all'8% | è quanto rende un indice; due mondi su sei lo superano di poco |
+| Persona più ricca | 500 miliardi | 2.000 miliardi | sono i proprietari dei giganti |
+| Miglior decimo | sopra 3 in ogni mondo | mediana sopra 3, mai sotto 2,3 | un mondo solo è un dato troppo ballerino |
 
 ## Conviene investire a caso?
 
-**In dieci anni no: in media si perdono circa due terzi dei soldi. In molti decenni, comprando tutto, si ottiene un piccolo rendimento positivo.**
-
-La prova immagina di mettere la stessa cifra in *ogni* aumento di capitale «pre-seed» e «seed», senza guardare l'azienda. «0,31» vuol dire che di 100 € ne restano 31, contando dividendi, vendite e valore delle azioni in quel momento.
-
-| Risultato medio | Seme 1 | Seme 2 | Seme 3 |
-|---|---|---|---|
-| Dopo 5 anni | 0,32 | 0,32 | 0,31 |
-| Dopo 10 anni | 0,31 | 0,33 | 0,29 |
-| Dopo 20 anni | 0,60 | 0,70 | 0,58 |
-| Alla fine dei 50 anni | 1,1 | 1,4 | 1,3 |
-| Rendimento annuo a lungo termine | 0,5% | 1,2% | 0,8% |
-
-- Dopo 5, 10 e 20 anni si contano tutti gli aumenti della prova che hanno almeno quell'età. Dopo 20 anni manca ancora più di un terzo della cifra.
-- Il risultato alla fine e il rendimento annuo riguardano gli aumenti dei primi 20 anni, tenuti da 30 a 50 anni o fino alla vendita dell'azienda.
-- Il rendimento annuo è il tasso che rende uguali i soldi messi e quelli tornati, tenendo conto del giorno di ogni movimento (tasso interno di rendimento). Contando anche gli aumenti più recenti scende a −2,3%, −0,9% e −1,1%.
-- Le tasse non sono considerate.
-
-Il guadagno di lungo periodo viene da pochissime aziende. Per questo conta quante se ne comprano. Il risultato mediano dopo 50 anni è:
-
-| Aumenti comprati a caso | Seme 1 | Seme 2 | Seme 3 |
-|---|---|---|---|
-| 10 | 0,34 | 0,37 | 0,32 |
-| 30 | 0,55 | 0,66 | 0,45 |
-| 100 | 0,9 | 1,2 | 0,9 |
-| 300 | 1,0 | 1,3 | 1,1 |
-| Tutti (circa 8.800 – 9.600) | 1,1 | 1,4 | 1,3 |
-
-Chi compra a caso 30 aziende di solito perde, anche dopo 50 anni. Chi ne compra 100 torna più o meno in pari; con 300 guadagna un po', ma solo dopo decenni e poco per anno.
+**No, per i tempi di una partita.** Circa due biglietti su tre perdono tutto. Comprando tutto, dopo 10 anni si recupera tra il 54% e l'84% dei soldi. Dopo 20 anni la media supera 1 (da 1,2 a 2,0 volte), ma il guadagno viene da pochissime aziende: chi ne compra 30 a caso di solito non le trova e resta sotto.
 
 ### Come si leggono
 
@@ -90,93 +79,65 @@ Per un singolo aumento di capitale la mediana è zero: circa due biglietti su tr
 
 ## Quanto rende giocare bene?
 
-**Chi sceglie bene può arricchirsi, ma non è sicuro. Nella prova finale, dieci mondi mai usati per scegliere i numeri, il giocatore attento finisce dopo 20 anni a 2,9 volte il capitale (risultato mediano): quattro su dieci almeno a 3 volte, uno su dieci sotto il punto di partenza. Chi compra a caso perde circa due terzi.**
+**Molto, se si ha pazienza. In 30 mondi il giocatore attento finisce dopo 20 anni a 24 volte il capitale (risultato mediano), e in metà dei mondi supera 25 volte. I primi anni però sono lenti: dopo 5 anni è a 1,4 volte, e in 6 mondi su 30 è ancora sotto il punto di partenza.**
 
-I giocatori automatici vedono solo quello che vede una persona (stelle, stime, prezzi, notizie) e danno gli stessi comandi. Le loro regole precise sono in `tests/soak/players.ts`, `doublings.ts` e `prelisting.ts`.
+I giocatori automatici vedono solo quello che vede una persona (stelle, stime, prezzi, notizie, momento dei settori) e danno gli stessi comandi. Le loro regole sono in `tests/soak/`.
 
-- **Borsa**: ogni anno divide i soldi liberi fra le 20 aziende quotate più grandi.
-- **A caso**: ogni quattro settimane, se ha soldi liberi, mette 25.000 € in un aumento di capitale scelto a caso fra i primi (pre-seed, seed, A).
-- **Attento**: guarda i 7 settori in cui un euro di fatturato vale di più. Se le stelle promettono bene compra poco più dell'1% da un socio, per vedere l'azienda da vicino. Entra nell'aumento se le stelle restano alte e il prezzo non supera la sua stima. Mette ogni volta il 6% del patrimonio, vota, e vende dopo la quotazione quando la crescita si ferma.
-- **Attento da fuori**: come l'attento, ma decide sulle stelle che vedono tutti, senza comprare prima l'1%, e accetta di pagare fino al 30% più della sua stima.
+- **Attento**: guarda i 7 settori in cui un euro di fatturato vale di più, se non sono in rallentamento o in crisi. Se le stelle promettono bene compra poco più dello 0,25% per vedere l'azienda da vicino. Entra nell'aumento se le stelle restano alte e il prezzo non è troppo sopra la sua stima. Mette ogni volta il 6% del patrimonio, vota, e vende dopo la quotazione quando la crescita si ferma.
+- **Attento da fuori**: decide sulle stelle che vedono tutti e non guarda il momento dei settori.
+- **Lettore dei settori**: come l'attento da fuori, ma entra solo in settori in boom o in un buon momento.
 - **In crescita**: come l'attento da fuori, ma solo dove il fatturato risulta in crescita.
-- **Quattro stelle**: mette 25.000 € in ogni aumento di un'azienda il cui prodotto mostra almeno quattro stelle. Non guarda altro.
-- **Notizie**: compra le aziende di cui si legge che hanno raddoppiato il fatturato.
-- **Prima della quotazione**: compra aziende grandi e malviste, vicine a entrare in borsa, per rivenderle subito dopo.
-- **Misto**: metà come l'attento, metà in aziende quotate mature che guadagnano molto rispetto al prezzo.
+- **Controcorrente**: compra grandi aziende quotate e ben viste nei settori in crisi, e vende quando arriva il boom.
+- **Quattro stelle** e **Notizie**: comprano tutto ciò che mostra quattro stelle, o chi è nelle notizie per aver raddoppiato il fatturato. Non guardano altro.
+- **A caso**: ogni quattro settimane mette 25.000 € in un aumento qualunque.
 
-### La prova su mondi mai visti
+Partenza media, in volte il capitale iniziale (mediana):
 
-I numeri sono stati scelti guardando i semi 1 – 20; versioni precedenti erano state provate sui semi 101 – 110 e 201 – 220. Questi risultati vengono dai semi 301 – 310 (301 – 320 per chi compra a caso), usati per la prima volta con i numeri già fissati.
-
-Partenza media, in volte il capitale iniziale: mediana e, fra parentesi, dal peggiore al migliore. Nessuno va in bancarotta.
-
-| Giocatore | Dopo 5 anni | Dopo 10 anni | Dopo 20 anni | Sotto il capitale dopo 20 anni |
+| Giocatore | Mondi | Dopo 5 anni | Dopo 10 anni | Dopo 20 anni |
 |---|---|---|---|---|
-| A caso | 0,53 (0,38 – 0,67) | 0,33 (0,19 – 0,73) | 0,34 (0,11 – 1,24) | 16 su 20 |
-| Attento | 0,97 (0,67 – 1,12) | 1,29 (0,65 – 2,11) | 2,9 (0,84 – 12,0) | 1 su 10 |
-| Attento da fuori | 1,14 (0,71 – 1,59) | 2,01 (1,43 – 3,58) | 6,5 (3,8 – 9,0) | 0 su 10 |
-| In crescita | 1,27 (0,95 – 1,63) | 2,13 (1,38 – 4,02) | 7,8 (4,5 – 19,3) | 0 su 10 |
-| Quattro stelle | 0,98 (0,56 – 1,77) | 1,39 (0,89 – 2,82) | 4,2 (1,7 – 7,7) | 0 su 10 |
-| Notizie | 0,82 (0,59 – 1,28) | 1,12 (0,85 – 2,10) | 4,2 (2,4 – 5,6) | 0 su 10 |
-| Prima della quotazione | 0,88 (0,75 – 0,98) | 0,95 (0,81 – 1,10) | 1,0 (0,8 – 1,5) | 3 su 10 |
-| Borsa | 1,44 (1,29 – 1,59) | 1,85 (1,65 – 2,28) | 2,9 (2,3 – 4,9) | 0 su 10 |
-| Misto | 1,21 (0,91 – 2,25) | 1,69 (1,32 – 3,25) | 5,0 (2,9 – 13,4) | 0 su 10 |
-
-Obiettivi, tutti raggiunti:
-
-| | Obiettivo | Risultato |
-|---|---|---|
-| Attento, mediana dopo 20 anni | da 1,5 a 8 volte | 2,9 |
-| Attento, almeno 3 volte | almeno 2 su 10 | 4 su 10 |
-| Attento, sotto il capitale | almeno 1 su 10 | 1 su 10 |
-| Attento, in bancarotta | al massimo 2 su 10 | 0 su 10 |
-| A caso | mediana sotto 1, il migliore sopra 1 | 0,34 e 1,24 |
-| Attento da fuori, in crescita, quattro stelle, notizie | mediana al massimo 8 | 6,5 – 7,8 – 4,2 – 4,2 |
-| Prima della quotazione | al massimo 3 volte dopo 5 anni in ogni mondo | il migliore 0,98 |
+| Attento | 30 | 1,4 | 3,5 | 24 (il peggiore 4,2) |
+| Attento da fuori | 30 | 1,4 | 4,0 | 22 (il peggiore 3,9) |
+| Lettore dei settori | 10 | 1,2 | 4,8 | 25 |
+| In crescita | 10 | 1,4 | 3,9 | 20 |
+| Controcorrente | 10 | 1,7 | 2,6 | 6,0 |
+| Quattro stelle | 10 | 1,3 | 2,6 | 7,6 |
+| Notizie | 10 | 1,0 | 2,0 | 4,3 |
+| A caso | 20 | 0,6 | 0,3 | 0,35 |
+| Attento, partenza modesta | 10 | 1,5 | 1,9 | 6,8 |
 
 **Che cosa resta da sapere:**
 
-- **«Non è sicuro» vale per l'attento, non per tutti.** Chi compra molte aziende con buone stelle, guardando solo da fuori, dopo 20 anni non è mai finito sotto il capitale. In media guadagna il 10% l'anno o poco più: tanti piccoli investimenti si compensano a vicenda.
-- **Guardare da vicino oggi costa più di quanto rende.** Comprare prima l'1% serve a capire, ma porta via soldi e fa comprare meno aziende: l'attento guadagna meno dell'attento da fuori.
-- **La borsa, da sola, rende quanto l'attento e con meno rischio**: circa il 5% l'anno.
-- **Chi sceglie solo aziende in crescita è vicino al limite** di 8 volte.
+- **Dopo 20 anni nessun attento è finito in perdita.** L'incertezza riguarda i primi dieci anni: dopo 10, due su 30 sono sotto il capitale e otto sotto il doppio.
+- **Guardare da vicino rende poco più che fidarsi delle stelle pubbliche** (24 contro 22): la differenza è piccola.
+- **Leggere i settori conta.** Con le stesse scelte, in sei mondi, entrare solo in settori che vanno bene ha reso 31 volte; entrare solo in settori in rallentamento o in crisi 5 volte.
+
+### I trucchi non funzionano
+
+Limiti: al massimo 1,5 volte dopo 2 anni e 3 volte dopo 5, in ogni mondo. Chi rivende subito deve perdere.
+
+| Trucco | Dopo 5 anni, il migliore di 10 mondi |
+|---|---|
+| Cambiare un amministratore scarso e rivendere | 0,57 |
+| Votare un dividendo, una vendita o una liquidazione appena entrati | 0,52 – 0,01 – 0,63 |
+| Comprare aziende malviste prima della quotazione | 1,02 |
+| Comprare poco prima che un'azienda passi di fase | 0,41 |
+| Comprare in borsa ciò che è economico rispetto ai conti, ogni settimana o ogni trimestre | 1,89 – 2,18 |
+| Inseguire in borsa le notizie sui settori | 2,09 |
+
+I tre trucchi di borsa guadagnano poco più di chi compra le 20 aziende più grandi e aspetta (circa 1,5 volte). Rivendere subito gli aumenti di capitale lascia tra 0,2 e 0,45 milioni partendo da 0,50; con le vecchie regole di vendita ne renderebbe almeno 1,7.
 
 ### Perché i prezzi seguono le stelle
 
-Prima un'azienda con cinque stelle raccoglieva soldi allo stesso prezzo di una con una stella. Bastava scegliere le stelle alte e aspettare: dopo 20 anni l'attento aveva circa 20 volte il capitale, e nessuno su dieci perdeva.
+La buona fama si paga: i prezzi delle quote non quotate seguono le stelle **che vedono tutti**, non la verità nascosta. Il mercato quindi sbaglia, e chi capisce prima degli altri ci guadagna.
 
-Ora la buona fama si paga. I prezzi delle quote non quotate salgono o scendono con le stelle **che vedono tutti**, non con la verità nascosta. Il mercato quindi sbaglia: paga troppo aziende mediocri che sembrano buone, e troppo poco aziende buone che sembrano mediocri. Altre correzioni vanno insieme a questa:
-
-1. **La fama conta sempre meno mentre l'azienda cresce.** Pesa del tutto fino a 1 milione di fatturato e più nulla a 30 milioni, quando l'azienda può andare in borsa: a quel punto parlano i conti. Senza questo passaggio bastava comprare aziende malviste poco prima della quotazione per avere da 3 a 5 volte i soldi in 5 anni.
-2. **Il mercato cambia idea piano.** Il prezzo si avvicina a quello che meritano le stelle di oggi al massimo del 2,3% al mese: da malvista a normale servono circa due anni e mezzo. Prima cambiava in un giorno, e bastava comprare un'azienda, sostituire un amministratore scarso e rivendere per moltiplicare i soldi per 4 – 7 in 5 anni.
-3. **La fama cambia il prezzo dell'attività, non della cassa.** Un euro in cassa vale un euro in ogni azienda. Prima la fama moltiplicava anche i soldi appena raccolti con un aumento.
-4. **Un'azione non basta per vedere da vicino.** Serve almeno l'1% dell'azienda. I tre anni che rendono le stelle ancora più precise si contano da quando si ha quell'1%.
-5. **Un giudizio dura nel tempo.** Prima le stelle cambiavano ogni gennaio senza motivo, e chi se le ricordava poteva ricavarne la verità.
-6. **Conta di più la fortuna.** Qualità e guida fanno crescere le aziende meno della metà di prima, e il caso circa il doppio nelle aziende in espansione.
-
-**Tutte le stime mostrate nel gioco tengono conto della fama**: valutazione, confronto degli aumenti, offerte, portafoglio, patrimonio, classifiche. Un prezzo normale per un'azienda ben vista non risulta caro, e uno per un'azienda malvista non sembra un affare. Anche i risultati di questa pagina sono misurati così, cioè con quello che un compratore pagherebbe, prima dello sconto di circa il 20% per chi vuole vendere subito e delle imposte. Le tabelle pubblicate in precedenza contavano le aziende ben viste meno di così: non si possono confrontare con queste.
+1. **La fama conta sempre meno mentre l'azienda cresce**: del tutto fino a 1 milione di fatturato, più nulla a 30 milioni.
+2. **Il mercato cambia idea piano**, al massimo dell'1,8% al mese: da malvista a normale servono più di due anni. Prima cambiava in un giorno, e bastava sostituire un amministratore scarso e rivendere per moltiplicare i soldi per 4 – 7.
+3. **La fama cambia il prezzo dell'attività, non della cassa.** Un euro in cassa vale un euro in ogni azienda.
+4. **Per vedere da vicino serve lo 0,25% dell'azienda.** Era l'1%, troppo per chi parte con poco.
 
 ### Lo stipendio della partenza media
 
-`starts.medium.salary` è 4.000 € netti al mese, quanto costa il tenore di vita di quella partenza. Senza, le spese porterebbero via 48.000 € l'anno, quasi il 10% del capitale: nelle prove fatte prima delle nuove regole andavano in bancarotta quattro attenti su dieci.
-
-### Come sono davvero le tre partenze
-
-Dopo 20 anni, in milioni di euro, semi 301 – 310: mediana e, fra parentesi, dal peggiore al migliore. Nessuna bancarotta.
-
-| Partenza | Si comincia con | Attento | Attento da fuori |
-|---|---|---|---|
-| Modesta | 50.000 € | 0,17 (non investe mai) | 0,68 (0,22 – 1,02) |
-| Media | 500.000 € | 1,4 (0,42 – 6,0) | 3,3 (1,9 – 4,5) |
-| Grande | 5 milioni € | 20,9 (13,9 – 34,8) | 28,5 (10,7 – 34,9) |
-
-- **Modesta**: si gioca, ma l'1% di un'azienda costa più di quanto un giocatore prudente può rischiare. Chi vuole prima guardare da vicino mette solo da parte lo stipendio. Chi si fida delle stelle pubbliche parte da pochi biglietti da 5.000 €.
-- **Media**: stando fermi non si perde nulla. I primi dieci anni sono lenti.
-- **Grande**: la più facile. Nessuno dei venti è finito sotto il capitale dopo 20 anni.
-
-### Rivendere in fretta non conviene
-
-Chi compra aumenti di capitale convenienti per rivenderli subito, e accetta ogni offerta che riceve, finisce dopo 5 anni con 0,23 – 0,34 milioni partendo da 0,50. Con le vecchie regole di vendita finirebbe con 1,3 – 2,0 milioni. Il test controlla entrambe le cose: che oggi si perda, e che sia proprio quella regola a impedirlo.
+`starts.medium.salary` è 4.000 € netti al mese, quanto costa il tenore di vita di quella partenza. Senza, le spese porterebbero via 48.000 € l'anno, quasi il 10% del capitale.
 
 ## I numeri che contano
 
@@ -189,21 +150,29 @@ Chi compra aumenti di capitale convenienti per rivenderli subito, e accetta ogni
 | `roundPriceNoise` | Di quanto il prezzo di un aumento di capitale, trattato tra le parti, può scostarsi dal valore vero (in su o in giù) | 0 | 15% |
 | `roundPriceSentiment` | Di quanto l'umore del mercato alza o abbassa quel prezzo | 0 | 5% |
 | `investing.choosiness` | Di quanto si riduce o si allarga il margine quando le richieste sono poche o troppe | — | da 0,4 a 2 volte |
-| `baseGrowth` seed / early / growth | Crescita mensile di un'azienda media, oltre a quella del settore | 3% / 2% / 1% | 1% / 0,1% / 1,1% |
-| `qualityGrowth` e `ceoGrowth` | Quanto qualità e amministratore fanno crescere un'azienda | 8% e 5% | 4% e 2,5% |
-| `noiseSd` early / growth | Quanto conta il caso nella crescita di ogni mese | 6% / 4% | 9% / 9% |
-| `reputation.perQualityStar` e `perCeoStar` | Di quanto sale il prezzo per ogni stella sopra la terza, dell'azienda e dell'amministratore | — | 110% e 90% |
-| `reputation.band` | Quanto può scendere o salire al massimo il prezzo per la fama | — | da 0,5 a 6 volte |
+| `baseGrowth` seed / early / growth | Crescita mensile di un'azienda media, oltre a quella del settore | 3% / 2% / 1% | 0% / −1,3% / −0,9% |
+| `qualityGrowth` e `ceoGrowth` | Quanto qualità e amministratore fanno crescere un'azienda | 8% e 5% | 7% e 4,6% |
+| `noiseSd` seed / early / growth | Quanto conta il caso nella crescita di ogni mese | 8% / 6% / 4% | 5% / 3,5% / 3% |
+| `cycle.phases` | Durata media di boom, buon momento, normale, rallentamento, crisi | — | 24, 30, 36, 18 e 18 mesi, mai meno di 9 |
+| `cycle.growth` | Crescita mensile in più in pieno boom e in meno in piena crisi, per le aziende giovani e per quelle mature | — | +4,5% e −4% / +0,8% e −0,4% |
+| `cycle.moodReversion` | Quanto in fretta gli investitori seguono il momento del settore | — | 8% della distanza al mese |
+| `cycle.multiple` | Di quanto il momento alza o abbassa i prezzi | — | 35% |
+| `cycle.crisisOffers`, `crisisPremium` | In crisi: quante offerte d'acquisto in più, e quanto meno generose | — | il doppio, premio dimezzato |
+| `stockMarket.dealingCost` | Commissione di borsa, per chi compra e per chi vende | — | 0,5% |
+| `stockMarket.view` | Quanto la borsa può valutare un'azienda più o meno dei suoi conti | — | circa 20%, cambia in anni |
+| `priceDailyVol` | Oscillazione casuale di un prezzo in un giorno | 1,2% | 0,4% |
+| `reputation.perQualityStar` e `perCeoStar` | Di quanto sale il prezzo per ogni stella sopra la terza, dell'azienda e dell'amministratore | — | 50% e 40% |
+| `reputation.band` | Quanto può scendere o salire al massimo il prezzo per la fama | — | da 0,6 a 3 volte |
 | `reputation.fadesFromRevenueY` | Fatturato annuo da cui la fama comincia a contare meno; a `ipoMinRevenueY` non conta più | — | 1 mln € |
-| `reputation.monthlyStep` | Di quanto può muoversi al massimo, ogni mese, il prezzo dovuto alla fama | — | 2,3% |
+| `reputation.monthlyStep` | Di quanto può muoversi al massimo, ogni mese, il prezzo dovuto alla fama | — | 1,8% |
 | `trend.outsiderError` | Quanto può sbagliare chi giudica da fuori come va il fatturato | — | 50% |
 | `growthNews.minRevenueY` e `sizeSpread` | Fatturato annuo, dopo il raddoppio, da cui la notizia viene data; cambia da azienda ad azienda fino a 1,5 volte in più o in meno | — | 600.000 € e 1,5 |
 | `reputation.crowding` | Quante richieste in più attira la buona fama | — | 1 |
-| `holderStarsMinStake` | Quota minima per vedere le stelle da vicino | un'azione | 1% |
+| `holderStarsMinStake` | Quota minima per vedere le stelle da vicino | un'azione | 0,25% |
 | `holderStarsHalfWidth` | Quanto possono sbagliare le stelle viste da un socio, in più o in meno | 1 stella | 0,75 stelle |
 | `traitWeight.growth` | Quanto contano qualità e amministratore nelle aziende in crescita | 0,6 | 0,95 |
 | `traitWeight.mature` | Lo stesso per le aziende mature | 0,1 | 0,15 |
-| `edgeHalvedAtRevenueY` | Fatturato annuo a cui la concorrenza dimezza il vantaggio di qualità e guida | — | 50 mln € |
+| `edgeHalvedAtRevenueY` | Fatturato annuo a cui la concorrenza dimezzava il vantaggio di qualità e guida | — | tolto: l'unico limite è la dimensione del settore |
 | `valuationFloor` idea / seed / early | Valore minimo riconosciuto a un'azienda giovane | 300 / 800 / 1.500 mila € | 1.000 / 1.000 / 1.200 mila € |
 | `offerProbabilityM` seed / early / growth | Probabilità mensile di ricevere un'offerta d'acquisto | 0,2% / 0,4% / 0,5% | 0,4% / 0,8% / 0,8% |
 | `ipoMinRevenueY` | Fatturato annuo minimo per andare in borsa | 50 mln € | 30 mln € |
@@ -212,7 +181,7 @@ Chi compra aumenti di capitale convenienti per rivenderli subito, e accetta ogni
 | `market.reversion` | Quanta della distanza da quella crescita si percorre ogni mese | — | 0,6% |
 | `worldgen.stageMix` | Composizione del mondo iniziale | molte aziende in crescita | vicina a quella che il mondo mantiene da solo |
 
-Qualità e guida aiutano ad arrivare lontano, ma da sole non bastano: il caso pesa molto. È questo che rende rari i grandi successi e utile, ma non infallibile, saper scegliere.
+Un'azienda media, senza aiuti, si restringe. Crescono quelle con qualità e guida sopra la media, soprattutto quando il loro settore va bene.
 
 ## Regole aggiunte
 
@@ -220,13 +189,15 @@ Qualità e guida aiutano ad arrivare lontano, ma da sole non bastano: il caso pe
 2. **Gli investitori diventano più esigenti quando le richieste sono troppe**, e meno quando sono poche. È il freno che tiene stabile il numero di aziende, senza tetti artificiali.
 3. **Un aumento di capitale già coperto non accetta nuovi investitori simulati**; chi è già socio può ancora seguirlo. I soci per azienda scendono da circa 55 a circa 13.
 4. **I mercati dei settori crescono nel tempo**, ognuno al suo ritmo, che rallenta verso l'1,5% l'anno. Senza rallentamento il fintech, al 10% annuo, in 50 anni diventerebbe 117 volte più grande.
-5. **Il successo attira concorrenti.** Più un'azienda è grande, meno conta essere migliore delle altre: a 50 milioni di fatturato il vantaggio è dimezzato, a 450 milioni è un decimo. Restano i grandi successi, ma non i colossi che crescono per decenni e da soli rendevano conveniente comprare tutto.
+5. **(Tolta)** Il successo attirava concorrenti: a 50 milioni di fatturato il vantaggio di un'azienda migliore era dimezzato. Impediva i giganti, che ora sono voluti. Resta il limite naturale: più grande è la quota di mercato, più è difficile crescere ancora.
 6. **Il prezzo di un aumento di capitale è trattato.** Prima era esattamente il valore vero dell'azienda: bastava guardarlo per conoscere un dato che il gioco tiene nascosto. Ora può essere fino al 15% più caro o più conveniente, e sale un po' quando il mercato è euforico. Chi investe deve quindi giudicare se il prezzo è buono.
 
 7. **La buona fama si paga.** I prezzi delle quote non quotate seguono le stelle pubbliche (vedi «Perché i prezzi seguono le stelle»), sempre meno man mano che l'azienda si avvicina alla quotazione. Gli investitori del gioco considerano questo il prezzo normale, e investono se l'azienda piace anche a loro.
-8. **Le stelle sono un giudizio stabile**, uguale per tutti quelli che guardano da fuori, e si vedono meglio solo con almeno l'1% dell'azienda.
+8. **Le stelle sono un giudizio stabile**, uguale per tutti quelli che guardano da fuori, e si vedono meglio solo con almeno lo 0,25% dell'azienda.
+9. **I settori hanno cicli che durano anni.** Il momento è pubblico; quando finirà non è deciso in anticipo da nessuna parte. Le aziende piccole ne sentono molto l'effetto, le grandi poco. Gli investitori seguono con circa un anno di ritardo: in crisi gli aumenti falliscono, in boom arrivano soldi per tutti.
+10. **La borsa ha un'opinione.** Ogni azienda quotata vale un po' più o un po' meno dei suoi conti, per anni, e il gioco non lo mostra. Prima bastava una formula: comprare l'8% sotto il valore dei conti e rivendere rendeva da 5 a 9 volte in 5 anni.
 
-Le partite salvate prima delle regole 7 e 8 tengono i loro vecchi numeri, quindi i prezzi non seguono le stelle; anche lì, però, le stelle ora non cambiano più ogni anno.
+Le partite salvate con le versioni già pubblicate tengono i loro vecchi numeri: niente cicli, niente commissioni, e i prezzi non seguono le stelle; anche lì, però, le stelle ora non cambiano più ogni anno.
 
 Prima delle regole 7 e 8, in due mondi seguiti per 30 anni, con mercato depresso si chiudono circa 77 aumenti di capitale al mese, con mercato euforico 94. La quota di quelli che falliscono è però quasi uguale (44 e 43 su 100): con mercato euforico gli investitori sono più generosi, ma anche i prezzi sono più alti e le richieste più numerose.
 
@@ -272,6 +243,9 @@ Prove di 50 anni, salvo dove indicato. «Mediana» e «miglior decimo» sono que
 | 33 | Stelle di nuovo al 110% e 90%, da 0,5 a 6 volte; un socio vede le stelle con meno errore | I mondi vanno bene, ma chi sceglie da fuori arriva a circa 8 volte |
 | 34 | Crescita all'1,25%, qualità 3,7%, guida 2,3%, aziende mature allo 0,05% (prova completa sui semi 1 – 30) | Tutti i giocatori rientrano, ma il miglior decimo è 2,4 e 2,8 in due mondi su tre: scartato |
 | 35 | Crescita all'1,1%, qualità 4%, guida 2,5%, aziende mature allo 0,05% | Mondi 3,6 – 3,9 – 4,1; dopo 20 anni attento 3,4 volte, da fuori 6,4, in crescita 6,6 (semi 1 – 20): valori scelti |
+| 36 | Regole 9 e 10, senza la regola 5; caso ridotto a un terzo, qualità 5%, guida 3,2% (4 mondi) | Giganti in ogni mondo, ma troppo generoso: comprare tutto rende fino all'8,8% l'anno e chi compra a caso spesso guadagna |
+| 37 | Crescita media più bassa, qualità 6,5%, guida 4,3% | 100 volte entro 20 anni e 500 entro 30 in quattro mondi su quattro; a caso, però, dopo 20 anni la mediana è 1,8 |
+| 38 | Crescita media ancora più bassa, qualità 7%, guida 4,6% | A caso 0,2 – 0,35 dopo 20 anni, giganti confermati: valori scelti |
 
 ## Velocità
 
@@ -289,12 +263,11 @@ L'obiettivo era restare sotto i 3 secondi. I tempi, misurati con un mondo alla v
 
 ## Limiti noti
 
-- **I risultati dell'investitore a caso oscillano molto** da un mondo all'altro, perché dipendono da pochissimi grandi successi. Ogni modifica futura al motore cambia tutte le storie: va rifatta la prova, e uno scostamento di qualche decimo è normale. Il miglior decimo e il rendimento di chi compra tutto tirano in direzioni opposte: rendere più rari i grandi successi abbassa entrambi.
-- **Oltre i 50 anni comprare tutto rende un po' di più**: prima delle regole 7 e 8, nel seme 1 seguito per 100 anni, il rendimento annuo saliva dal 2,6% al 3,6%.
+- **I risultati dell'investitore a caso oscillano molto** da un mondo all'altro, perché dipendono da pochissimi grandi successi. Ogni modifica futura al motore cambia tutte le storie: va rifatta la prova, e uno scostamento di qualche decimo è normale.
+- **I giganti hanno un limite**: i settori italiani del gioco sono grandi quanto sono, e l'azienda quotata più grande arriva a 100 – 280 miliardi. I colossi da migliaia di miliardi arriveranno con il mondo internazionale.
 - **Il primo anno di gioco ha un po' più fallimenti** (misura precedente alle regole 7 e 8: 398 – 471) della media di tutta la prova (334 – 395).
 - **Le quotazioni si concentrano all'inizio**: prima delle regole 7 e 8, negli ultimi dieci anni erano 17 – 35 in tutto.
-- **Distribuire i soldi su molte aziende con buone stelle, o in borsa, è quasi sicuro** su 20 anni (vedi «La prova su mondi mai visti»).
-- **Le notizie di raddoppio** sono circa 10 – 14 l'anno.
+- **Investire con giudizio per 20 anni è quasi sicuro**, anche se nei primi dieci anni no: è voluto.
 - **Fondi e investitori accumulano molta liquidità**, perché nel gioco non pagano tasse né spese. Non altera le misure qui sopra: a frenare gli investimenti è la prudenza, non la mancanza di soldi.
 - **Le grandi fortune continuano a crescere**: prima delle regole 7 e 8, nel seme 1 la persona più ricca passava da 33 miliardi dopo 50 anni a 66 dopo 70 e 105 dopo 100. In quei 100 anni il numero di aziende resta stabile.
 - **Il tasso d'interesse** è simulato ma non influenza ancora nulla.

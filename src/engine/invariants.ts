@@ -84,7 +84,14 @@ function checkCompany(w: World, c: Company, report: Report): void {
   const { revenueM, costsM, debt, price, sharesOutstanding, employees } = c;
   checkIntegers(report, what, { revenueM, costsM, debt, price, sharesOutstanding, employees });
   checkFinite(report, what, { quality: c.quality, marketShare: c.marketShare });
-  if (!(c.nameFactor > 0 && c.nameFactor < Infinity)) report(`${what}: its name counts ${c.nameFactor}`);
+  const { band: [least, most] } = w.pack.params.model.reputation;
+  // It goes from one end of the band to the other, or towards 1.
+  if (!(c.nameFactor >= Math.min(1, least) && c.nameFactor <= Math.max(1, most))) {
+    report(`${what}: its name counts ${c.nameFactor}`);
+  }
+  if (!(c.marketView > 0 && c.marketView < Infinity) || (!c.listed && c.marketView !== 1)) {
+    report(`${what}: the market's view of it is ${c.marketView}`);
+  }
   for (const p of c.history) {
     // Added up first: this runs over every month of every company.
     if (Number.isSafeInteger(p.revenue + p.profit + p.cash + p.valuation)) continue;
@@ -260,9 +267,10 @@ function checkInvestors(w: World, report: Report): void {
 }
 
 function checkMarkets(w: World, report: Report): void {
-  for (const [id, { size, growth }] of Object.entries(w.markets)) {
+  for (const [id, { size, growth, heat, mood, index }] of Object.entries(w.markets)) {
     checkIntegers(report, `market of ${id}`, { size });
-    checkFinite(report, `market of ${id}`, { growth });
+    checkFinite(report, `market of ${id}`, { growth, heat, mood, index: index.reduce((sum, x) => sum + x, 0) });
+    if (Math.abs(heat) > 1 || Math.abs(mood) > 1) report(`market of ${id}: heat ${heat}, mood ${mood}`);
   }
 }
 

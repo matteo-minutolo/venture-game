@@ -81,11 +81,11 @@ const newsOf = (w: World, kind: string) => w.news.filter((n) => n.kind === kind)
 
 describe('a world without a player', () => {
   it.each([
-    [1, 400, 'e5fda18be2ecec3f9686ce4b0be4d2689e2e73ee0e4bd93682aca9ec0032b4cc'],
-    [7, 1200, 'cf1258c731fed791929142b99c9b59d4ee031afe08ac6d6c026d2d0f226cba9e'],
+    [1, 400, '52430b03a102c0359e874473bad38e8090cc724a65b0e2da5aa6f692e09cbf42'],
+    [7, 1200, '56ce158f5d5dc28234b51025952139e461cc8753ebbd75e9a7e753a930980fd8'],
   ])('lives the same life until its rules change on purpose (seed %i)', (seed, days, hash) => {
     // The hashes are taken again only when the rules or numbers of the world are meant to
-    // change, last when the market began to change its mind about a name slowly. What the
+    // change, last when the sectors began to have cycles of their own. What the
     // player adds is left out.
     // The news of who doubles its revenue came later, and takes nothing from the world: without it, all is as it was.
     const before = structuredClone(pack);

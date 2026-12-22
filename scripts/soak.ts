@@ -279,6 +279,11 @@ export interface Stats {
    * the dividends in between (untaxed, not reinvested).
    */
   randomSeedInvestorMedianMultiple: number;
+  /** The same for shadow investors who look at each ticket 10 and 20 years after buying it, over the rounds of the whole run that old. */
+  randomSeedInvestorMedianAt10Years: number;
+  randomSeedInvestorMedianAt20Years: number;
+  /** The best single ticket, and how many have returned that many times the money. */
+  tail: { best: number; above50: number; above100: number; above500: number };
   /** The multiple exceeded by one shadow investor in ten. */
   randomSeedInvestorBestDecileMultiple: number;
   /** The same for single tickets, over every seed round of the buying years. */
@@ -334,6 +339,9 @@ export function stats(w: World): Stats {
   const medianWith = (size: number) => quantile(shadowMultiples(tickets, size), 0.5);
   const [after5, after10, after20] = HORIZONS.map((_, i) =>
     mean(ch.seedRounds.slice(0, ch.reached[i]).map((r) => r.multiples[i]!)));
+  const medianAt = (i: number) =>
+    quantile(shadowMultiples(ch.seedRounds.slice(0, ch.reached[i]).map((r) => r.multiples[i]!), SHADOW.tickets), 0.5);
+  const above = (x: number) => tickets.filter((t) => t >= x).length;
   return {
     fiveYearSurvivalOfNewCompanies: survived.length / oldEnough.length,
     shareOfStartupValueInTopDecile: top / total,
@@ -343,6 +351,9 @@ export function stats(w: World): Stats {
     acquisitions: ch.counts.acquired,
     richestNetWorth: richestPersons(w, 1)[0]?.netWorth ?? 0,
     randomSeedInvestorMedianMultiple: quantile(multiples, 0.5),
+    randomSeedInvestorMedianAt10Years: medianAt(1),
+    randomSeedInvestorMedianAt20Years: medianAt(2),
+    tail: { best: Math.max(0, ...tickets), above50: above(50), above100: above(100), above500: above(500) },
     randomSeedInvestorBestDecileMultiple: quantile(multiples, 0.9),
     ticket: {
       rounds: tickets.length,

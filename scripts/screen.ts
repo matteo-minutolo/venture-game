@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import type { PlayerSetup } from '../src/engine';
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
+import { newsTrader, valueTrader } from '../tests/soak/market';
 import { doublings } from '../tests/soak/doublings';
 import { eventRaider } from '../tests/soak/events';
 import { playFlipper, TACTICS } from '../tests/soak/flipper';
@@ -31,8 +32,9 @@ type Play = (seed: number, years: number) => Outcome;
 const YEARS = [2, 5, 10, 20, 30];
 const shownYears = (years: number) => YEARS.filter((y) => y < years).concat(years);
 
-const game = (rule: Parameters<typeof playGame>[0]): Play => (seed, years) => {
-  const start = values.start as PlayerSetup['start'];
+/** With the start asked for, unless the play only makes sense with one of its own. */
+const game = (rule: Parameters<typeof playGame>[0], own?: PlayerSetup['start']): Play => (seed, years) => {
+  const start = own ?? (values.start as PlayerSetup['start']);
   const { world, ends } = playGame(rule, { seed, start, years });
   const { cash } = world.pack.params.starts[start];
   return { times: shownYears(years).map((y) => ends[y - 1]!.worth / cash), bankrupt: ends.at(-1)!.bankrupt };
@@ -49,13 +51,20 @@ const PLAYS: Record<string, Play> = {
   doublings: game(doublings),
   prelisting: game(prelisting),
   replaceCeo: game(eventRaider({ kinds: ['replaceCeo'], patience: 0 })),
+  // Whole companies are out of reach of the medium start.
+  dividend: game(eventRaider({ kinds: ['dividend'], patience: 0 }), 'large'),
+  seekSale: game(eventRaider({ kinds: ['seekSale'], patience: 0 }), 'large'),
+  liquidation: game(eventRaider({ kinds: ['liquidation'], patience: 0 }), 'large'),
+  valueWeekly: game(valueTrader(1)),
+  valueQuarterly: game(valueTrader(13)),
+  newsTrader: game(newsTrader),
   stages: game(gateWaiter()),
   flipper: flipper({}),
   bigRounds: flipper({ part: 0.5, size: 0.5, cheap: 1.02 }),
 };
 const SETS: Record<string, string> = {
-  prices: 'replaceCeo,flipper,bigRounds,prelisting,stages',
-  choice: 'careful,outsider,momentum,stars,random',
+  prices: 'replaceCeo,dividend,seekSale,liquidation,flipper,bigRounds,prelisting,stages,valueWeekly,valueQuarterly,newsTrader',
+  choice: 'careful,outsider,momentum,sectorReader,contrarian,stars,random',
 };
 
 const { values, positionals } = parseArgs({
@@ -73,7 +82,7 @@ const { values, positionals } = parseArgs({
 });
 const years = Number(values.years);
 const seeds = values.seeds.split(',').map(Number);
-const names = positionals.flatMap((name) => (SETS[name] ?? name).split(','));
+const names = positionals.flatMap((name) => name.split(',')).flatMap((name) => (SETS[name] ?? name).split(','));
 const unknown = names.filter((name) => !(name in PLAYS));
 if (names.length === 0 || unknown.length > 0) {
   throw new Error(`unknown: ${unknown.join() || 'nothing asked'}; choose from ${[...Object.keys(SETS), ...Object.keys(PLAYS)].join()}`);

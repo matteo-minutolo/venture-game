@@ -1,7 +1,8 @@
 /** The economy around the companies: its cycle, interest rates and the size of the markets. */
 import { randNormal } from './rng';
 import type { DataPack } from './datapack';
-import type { SectorMarket, World } from './types';
+import { calmMarket } from './cycles';
+import type { Day, SectorMarket, World } from './types';
 
 const MAX_RATE = 0.12;
 
@@ -28,18 +29,18 @@ export function stepMacro(w: World): void {
 }
 
 /** The markets of a new world, as the data pack describes them. */
-export function initialMarkets(pack: DataPack): Record<string, SectorMarket> {
+export function initialMarkets(pack: DataPack, day: Day): Record<string, SectorMarket> {
   return Object.fromEntries(
-    pack.sectors.map(({ id, marketSize, growth }) => [id, { size: marketSize, growth }]),
+    pack.sectors.map(({ id, marketSize, growth }) => [id, calmMarket(marketSize, growth, day)]),
   );
 }
 
 /** Monthly step: markets grow, and as they age their growth nears that of the whole economy. */
 export function stepMarkets(w: World): void {
-  const { longRunGrowth, reversion } = w.pack.params.model.market;
+  const { market: { longRunGrowth, reversion }, cycle: { marketSwing } } = w.pack.params.model;
   for (const { id } of w.pack.sectors) {
     const market = w.markets[id]!;
-    market.size = Math.round(market.size * (1 + market.growth / 12));
+    market.size = Math.round(market.size * (1 + market.growth / 12 + marketSwing * market.heat));
     market.growth += reversion * (longRunGrowth - market.growth);
   }
 }

@@ -51,6 +51,8 @@ export const migrations: Record<number, (raw: any) => any> = {
    * player's private shares, and everybody is told how revenue is going and who
    * doubles it, in games begun before as well. The player sees a company better after
    * years with enough of it: whoever has enough now is taken to have had it all along.
+   * Only versions 1 and 2 were ever published: this migration and the one before could
+   * change until then, and saves made by versions 3 and 4 in between need not load.
    */
   3: (raw) => {
     const { params } = raw.pack;
@@ -63,9 +65,29 @@ export const migrations: Record<number, (raw: any) => any> = {
       const held = (c.shares[raw.playerId] ?? 0) / c.sharesOutstanding;
       if (held > 0 && held >= least) insiderSince[c.id] = raw.heldSince[`${raw.playerId}:${c.id}`] ?? raw.day;
     }
+    // Games begun before the cycles of the sectors and the opinions of the stock market never have them.
+    const phase = (heat: number) => ({ heat, months: 12, next: { normal: 1 } });
+    const still = [0, 0];
+    const cycle = {
+      on: false,
+      phases: { boom: phase(1), expansion: phase(0), normal: phase(0), slowdown: phase(0), crisis: phase(-1) },
+      leastMonths: 0, macroTilt: 0, heatReversion: 0, moodReversion: 0,
+      growth: { idea: still, seed: still, early: still, growth: still, mature: still, decline: still },
+      boomPerGrowth: 0, crisisPerCyclicality: 0, edgeInBoom: 0, marketSwing: 0, multiple: 0,
+      appraisal: 0, inflow: 0, founding: 0, crisisOffers: 0, crisisPremium: 0, listings: 0,
+    };
+    const stockMarket = { dealingCost: 0, view: { perStar: 0, reversion: 0, sd: 0 } };
+    const market = { phase: 'normal', phaseSince: raw.day, heat: 0, mood: 0, index: [] };
+    const markets = Object.fromEntries(
+      Object.entries<object>(raw.markets).map(([id, m]) => [id, { ...market, ...m }]),
+    );
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
+    const viewed = Object.entries<any>(raw.companies).map(([id, c]) => [id, { marketView: 1, ...c }]);
     const growthNews = { minRevenueY: 60_000_000, sizeSpread: 1.5 };
     return {
       ...raw,
+      companies: Object.fromEntries(viewed),
+      markets,
       player: raw.player === null ? null : { bids: {}, insiderSince, ...raw.player },
       attention: { bidIds: [], ...raw.attention },
       pack: {
@@ -74,7 +96,7 @@ export const migrations: Record<number, (raw: any) => any> = {
           forcedSaleBufferMonths: 3,
           ...params,
           knowledge: { trend, ...params.knowledge },
-          model: { bids, growthNews, ...params.model },
+          model: { bids, growthNews, cycle, stockMarket, ...params.model },
         },
       },
     };
@@ -205,7 +227,7 @@ function damageIn(w: World): string[] {
     }
   }
   numbers('macro', w.macro, ['sentiment', 'growth', 'rate']);
-  for (const { id } of w.pack.sectors) numbers(`markets.${id}`, w.markets[id], ['size', 'growth']);
+  for (const { id } of w.pack.sectors) numbers(`markets.${id}`, w.markets[id], ['size', 'growth', 'heat', 'mood']);
   w.roles.forEach((role: unknown, i) => numbers(`roles.${i}`, role, ['personId', 'companyId']));
   for (const name of ['persons', 'companies', 'funds'] as const) {
     for (const [key, entry] of Object.entries<unknown>(w[name])) {

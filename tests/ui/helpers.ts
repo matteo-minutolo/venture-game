@@ -14,7 +14,7 @@ export const HEADER: Header = {
 };
 
 export const RULES: RulesView = {
-  seed: 2027, taxRate: 0.26, lifestyles: [2_000_00, 4_000_00, 10_000_00], forcedSaleMonths: 3, lastMonth: 12, roundMinFill: 0.5,
+  seed: 2027, taxRate: 0.26, lifestyles: [2_000_00, 4_000_00, 10_000_00], forcedSaleMonths: 3, lastMonth: 12, roundMinFill: 0.5, dealingCost: 0,
 };
 
 /** Seeks € 10,000 at € 10 a share, with 100,000 shares out. */
@@ -58,6 +58,7 @@ export function companyView(change: Partial<CompanyView> = {}): CompanyView {
     row: {
       id: 20, name: 'Alfa', sectorId: 'software', stage: 'seed', foundedIso: '2025-01-01', listed: false,
       revenueY: guess, valuation: guess, myStake: 0, offer: null, growthTrend: null,
+      sectorPhase: null,
     },
     tombstone: null, acquirer: null, ceo: null, qualityStars: null, growthTrend: null, nameCounts: true, insiderStake: 0.01, access: 'outsider', profitY: null,
     cash: null, employees: 5, employeesExact: true, price: null, history: null, holders: [], founders: [], openRound: null, openMotions: [],

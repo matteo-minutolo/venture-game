@@ -21,15 +21,15 @@ export function aiEstimateValue(w: World, holderId: Id, companyId: Id, known?: C
 
 /**
  * What a share of the company is worth to someone asked for new money: what
- * such shares go for, more if the business and its CEO look good to them or the
- * market mood is high.
+ * such shares go for, more if the business and its CEO look good to them, or the
+ * mood of the market or of the sector is high.
  */
 function appraiseShare(w: World, holderId: Id, company: Company, known?: Cents): number {
-  const { perStar, sentimentOnAppraisal } = w.pack.params.model.investing;
+  const { investing: { perStar, sentimentOnAppraisal }, cycle } = w.pack.params.model;
   const seen = [stars(w, holderId, company, 'quality'), stars(w, holderId, company, 'ceo')];
   const average = seen.reduce((sum, { low, high }) => sum + (low + high) / 2, 0) / seen.length;
   const conviction = Math.max(0, 1 + perStar * (average - AVERAGE_STARS));
-  const mood = 1 + sentimentOnAppraisal * w.macro.sentiment;
+  const mood = (1 + sentimentOnAppraisal * w.macro.sentiment) * (1 + cycle.appraisal * w.markets[company.sectorId]!.mood);
   const going = aiEstimateValue(w, holderId, company.id, known) / company.sharesOutstanding;
   return going * conviction * mood;
 }
@@ -276,11 +276,17 @@ export function chooseTicket(
   return least + Math.floor(size * (most - least + 1));
 }
 
-/** New money for every fund, more of it when the market mood is good. */
+/** Mean mood of the sectors in which a fund invests. */
+function moodOf(w: World, fundId: Id): number {
+  const sectors = w.investorProfiles[fundId]?.sectors ?? w.pack.sectors.map(({ id }) => id);
+  return sectors.reduce((sum, id) => sum + w.markets[id]!.mood, 0) / Math.max(1, sectors.length);
+}
+
+/** New money for every fund, more of it when the mood of the market and of its sectors is good. */
 export function stepFundsYear(w: World): void {
-  const { inflowY, sentimentOnInflow } = w.pack.params.model.funds;
+  const { funds: { inflowY, sentimentOnInflow }, cycle } = w.pack.params.model;
   for (const fund of Object.values(w.funds).sort((a, b) => a.id - b.id)) {
-    const inflow = Math.round(inflowY[fund.kind] * (1 + sentimentOnInflow * w.macro.sentiment));
+    const inflow = Math.round(inflowY[fund.kind] * (1 + sentimentOnInflow * w.macro.sentiment) * (1 + cycle.inflow * moodOf(w, fund.id)));
     transfer(w, WORLD, fund.id, inflow, 'fundInflow');
   }
 }

@@ -4,7 +4,7 @@
  * passed. Uses the views and the commands alone, as everyone in this folder.
  */
 import {
-  applyCommand, companiesView, companyView, dealsView, decisionsView, headerView, portfolioView,
+  applyCommand, characterView, companiesView, companyView, dealsView, decisionsView, headerView, portfolioView,
 } from '../../src/engine';
 import type { Cents, CompanyRow, CompanyView, Estimate, Id, World } from '../../src/engine';
 
@@ -19,8 +19,8 @@ export interface Raid {
   onDone?: (kind: EventKind) => void;
 }
 
-/** Cash always kept, and the least worth starting something new. */
-const KEPT: Cents = 20_000_00, LEAST: Cents = 20_000_00;
+/** Years of living costs always kept in cash, so that nothing is ever sold in a hurry, and the least worth starting something new. */
+const KEPT_YEARS = 5, LEAST: Cents = 20_000_00;
 /** Companies being bought, or waiting for the vote, at any time. */
 const AT_ONCE = 6;
 /** Rounds of offers after which they give up buying more. */
@@ -39,9 +39,9 @@ const SOUGHT_DAYS = 365;
 const VOTE_DAYS = 200;
 
 /** The part of the company they want: enough to propose, or to decide alone. */
-const GOAL: Record<EventKind, number> = { replaceCeo: 0.15, dividend: 0.15, seekSale: 0.7, liquidation: 0.7 };
+const GOAL: Record<EventKind, number> = { replaceCeo: 0.15, dividend: 0.11, seekSale: 0.7, liquidation: 0.7 };
 /** Largest part of net worth, at the highest price, put in one company: more where it must be bought nearly whole. */
-const PART: Record<EventKind, number> = { replaceCeo: 0.3, dividend: 0.3, seekSale: 0.6, liquidation: 0.8 };
+const PART: Record<EventKind, number> = { replaceCeo: 0.3, dividend: 0.7, seekSale: 0.6, liquidation: 0.8 };
 
 const middle = ({ low, high }: Estimate) => Math.sqrt(Math.max(0, low) * Math.max(0, high));
 const center = (s: { low: number; high: number }) => (s.low + s.high) / 2;
@@ -56,7 +56,7 @@ function suits(kind: EventKind, row: CompanyRow, view: CompanyView): boolean {
       return ceo !== null && qualityStars !== null && center(ceo.stars) <= 2 && center(qualityStars) >= 2.5;
     // Money that could come out, large for the price.
     case 'dividend':
-      return profitY !== null && cash !== null && profitY.low > 0.1 * value && cash.low > 0.1 * value;
+      return profitY !== null && cash !== null && profitY.low > 0.03 * value && cash.low > 0.05 * value;
     case 'liquidation':
       return cash !== null && middle(cash) > 0.9 * value;
     // A company that others would pay more for.
@@ -85,6 +85,8 @@ interface Plan {
 export const eventRaider = ({ kinds, patience, onDone = () => {} }: Raid) => () => {
   const plans: Record<Id, Plan> = {};
   return (w: World, me: Id): void => {
+    const { livingM, salaryM, lifestyle } = characterView(w, me)!;
+    if (lifestyle !== 0) applyCommand(w, { c: 'setLifestyle', level: 0 });
     const { day } = headerView(w, me);
     const { open, recent } = decisionsView(w, me);
     for (const m of open) {
@@ -129,10 +131,10 @@ export const eventRaider = ({ kinds, patience, onDone = () => {} }: Raid) => () 
     }
 
     const { cash, netWorth } = headerView(w, me);
-    let spare = cash - KEPT;
+    let spare = cash - Math.max(LEAST, 12 * KEPT_YEARS * (livingM - salaryM));
     if (spare < LEAST) return;
     const { rows } = companiesView(
-      w, me, { listed: false, stages: ['idea', 'seed', 'early', 'growth'] }, { by: 'valuation', dir: 'asc' }, 0, Infinity,
+      w, me, { listed: false, stages: ['idea', 'seed', 'early', 'growth', ...(kinds.includes('dividend') ? ['mature' as const] : [])] }, { by: 'valuation', dir: 'asc' }, 0, Infinity,
     );
     const offered = new Set(dealsView(w, me).myOffers.map((o) => o.companyId));
     let begun = Object.entries(plans).filter(([id, p]) =>

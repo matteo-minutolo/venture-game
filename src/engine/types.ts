@@ -72,6 +72,8 @@ export interface Company {
    * its accounts say: 1 is neutral. It moves slowly (see `stepNameFactor`).
    */
   nameFactor: number;
+  /** The same for what the stock market thinks of it beyond its accounts; hidden, and 1 while private. */
+  marketView: number;
   marketShare: number;
   ceoId: Id;
   shares: Record<Id, number>;
@@ -204,7 +206,7 @@ export type NewsKind =
   | 'founded' | 'roundOpened' | 'roundClosed' | 'roundFailed' | 'acquired' | 'ipo' | 'dividend'
   | 'bankrupt' | 'liquidated' | 'ceoChanged' | 'motionOpened' | 'motionResolved' | 'death'
   | 'playerTrade' | 'playerForcedSale' | 'pendingCancelled' | 'playerAllotment' | 'playerDividend'
-  | 'bidReceived' | 'doubled';
+  | 'bidReceived' | 'doubled' | 'sectorPhase';
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -252,12 +254,23 @@ export interface Macro {
   rate: number;
 }
 
-/** The market of a sector, updated monthly by macro.ts. */
+/** What everybody says of a sector: phases last for years (see cycles.ts). */
+export type SectorPhase = 'boom' | 'expansion' | 'normal' | 'slowdown' | 'crisis';
+
+/** The market of a sector, updated monthly by macro.ts and cycles.ts. */
 export interface SectorMarket {
   /** Yearly revenue of the whole market. */
   size: Cents;
   /** Yearly, as a fraction. */
   growth: number;
+  phase: SectorPhase;
+  phaseSince: Day;
+  /** How business is going, -1..1: follows the phase in a few months. */
+  heat: number;
+  /** How keen investors are, -1..1: follows the heat late. */
+  mood: number;
+  /** What the companies of the sector are worth all together, month by month, from 100. */
+  index: number[];
 }
 
 /** Shares of a private company the player offers to whoever wants the whole lot. */

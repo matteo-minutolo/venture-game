@@ -5,7 +5,7 @@
 import type { CompanySort } from '../engine/viewTypes';
 import type {
   ErrorCode, MotionKind, NewsKind, PlayerSetup, ProposableKind, ProposalBlock, Round, Stage, Tombstone,
-  Trend,
+  SectorPhase, Trend,
 } from '../engine/types';
 
 const stage: Record<Stage, string> = {
@@ -68,6 +68,24 @@ const roundInText: Record<Round['label'], string> = {
   'D+': 'un aumento di capitale successivo al 5°',
 };
 
+/** How a sector is going. */
+const sectorPhase = {
+  boom: 'Boom',
+  expansion: 'Buon momento',
+  normal: 'Normale',
+  slowdown: 'Rallentamento',
+  crisis: 'Crisi',
+} as const satisfies Record<SectorPhase, string>;
+
+/** The same as news, after the name of the sector. */
+const sectorNews: Record<SectorPhase, string> = {
+  boom: 'il settore è in pieno boom',
+  expansion: 'il settore attraversa un buon momento',
+  normal: 'il settore torna alla normalità',
+  slowdown: 'il settore rallenta',
+  crisis: 'il settore entra in crisi',
+};
+
 const newsTag: Record<NewsKind, string> = {
   founded: 'Nascita',
   roundOpened: 'Aumento',
@@ -89,6 +107,7 @@ const newsTag: Record<NewsKind, string> = {
   playerDividend: 'Dividendo',
   bidReceived: 'Offerta',
   doubled: 'Crescita',
+  sectorPhase: 'Settore',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -131,6 +150,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   playerDividend: { plain: 'Ricevi un dividendo da {company}.' },
   bidReceived: { plain: 'Ricevi un’offerta per le tue azioni di {company}.' },
   doubled: { plain: '{company} raddoppia il fatturato in un anno.' },
+  sectorPhase: { plain: '{sector}: {phase}.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -384,6 +404,7 @@ export const it = {
     character: 'Personaggio',
     market: 'Mercato',
     news: 'Notizie',
+    sectors: 'Settori',
     rankings: 'Classifiche',
     games: 'Partite',
     keys: 'Tastiera',
@@ -418,6 +439,7 @@ export const it = {
     verdictHelp: 'Il valore concordato nell’aumento, rispetto alla tua stima di quanto costa oggi l’azienda. La stima conta già le stelle che vedono tutti.',
     search: 'Cerca un’azienda',
     sectors: 'Settori',
+    sectorPhases: 'Momento',
     stages: 'Fasi',
     trends: 'Andamento',
     clearChoice: 'Mostra tutto',
@@ -554,6 +576,8 @@ export const it = {
     today: 'Prezzo di oggi',
     cap: 'Azioni scambiabili oggi',
     affordable: 'Non hai abbastanza soldi in cassa: puoi comprarne al massimo {n}.',
+    dealingCost: 'Commissione',
+    dealingCostNote: 'Ogni scambio in borsa costa lo {rate} dell’importo.',
     capHelp: 'Ogni giorno si può scambiare solo una piccola parte delle azioni. Da domani se ne possono scambiare altre.',
     noFloat: 'Sul mercato non ci sono azioni da comprare.',
     floatLeft: 'Sul mercato restano soltanto {shares}.',
@@ -1030,6 +1054,7 @@ export const it = {
       deals: 'Acquisizioni',
       exchange: 'Quotazioni e dividendi',
       growth: 'Crescita',
+      sectors: 'Settori',
       ends: 'Fallimenti e chiusure',
     },
     empty: 'Nessuna notizia, per ora. Fai scorrere il tempo.',
@@ -1077,6 +1102,20 @@ export const it = {
     motionRejected: 'Votazione conclusa: respinta. {company}, {motion}.',
     motionVoid: 'Decade il voto dei soci di {company}: {motion}.',
   },
+  sectors: {
+    title: 'Settori',
+    note: 'Ogni settore attraversa anni buoni e anni cattivi. Quando finiranno non lo sa nessuno.',
+    name: 'Settore',
+    phase: 'Momento',
+    since: 'Da',
+    index: 'Valore delle aziende, ultimi 10 anni',
+    year: 'Ultimo anno',
+    companies: 'Aziende',
+    /** `{phase}` is in lower case. */
+    labelled: 'Settore: {phase}',
+    none: 'Questa partita è cominciata prima che i settori avessero i loro cicli.',
+    help: 'Le aziende piccole crescono molto di più quando il settore va bene e rischiano di più quando va male. Le grandi reggono meglio. Gli investitori cambiano umore in ritardo.',
+  },
   rankings: {
     title: 'Classifiche',
     note: 'Le prime 100 posizioni, secondo quello che si sa pubblicamente.',
@@ -1106,6 +1145,8 @@ export const it = {
       'Fatturato degli ultimi 12 mesi rispetto ai 12 precedenti. Di un’azienda non quotata di cui non sei socio è solo un’impressione da fuori: può essere sbagliata, e si aggiorna all’inizio di ogni trimestre.',
   },
   sector,
+  sectorPhase,
+  sectorNews,
   motion,
   roundNumber,
   roundInText,

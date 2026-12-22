@@ -4,7 +4,7 @@
  * caller passes the raw data to `loadDataPack`.
  */
 import { z } from 'zod';
-import type { Cents, Fund, InvestorProfile, Stage } from './types';
+import type { Cents, Fund, InvestorProfile, SectorPhase, Stage } from './types';
 
 export interface Sector {
   id: string;
@@ -110,8 +110,11 @@ export interface ModelParams {
   ceoGrowth: number;
   /** How much of the quality and CEO terms applies, by stage: large companies react less. */
   traitWeight: Record<Stage, number>;
-  /** Yearly revenue at which competition halves the growth gained from good quality and a good CEO. */
-  edgeHalvedAtRevenueY: Cents;
+  /**
+   * Yearly revenue at which competition halves the growth gained from good quality and a
+   * good CEO; null if only the size of its market limits a company.
+   */
+  edgeHalvedAtRevenueY: Cents | null;
   /** Standard deviation of the random part of growth, by stage. */
   noiseSd: Record<Stage, number>;
   /** Expected growth is multiplied by (1 - marketShare) ^ shareDamping. */
@@ -186,6 +189,62 @@ export interface ModelParams {
     longRunGrowth: number;
     /** Fraction of the distance from it covered each month. */
     reversion: number;
+  };
+  /** The phases of the sectors and what they do (cycles.ts). */
+  cycle: {
+    /** False in games begun before there were cycles: nothing of the rest applies. */
+    on: boolean;
+    phases: Record<SectorPhase, {
+      /** Towards which the heat of the sector goes, -1..1. */
+      heat: number;
+      /** How long it lasts on average. */
+      months: number;
+      /** Relative chance of each phase that may follow. */
+      next: Partial<Record<SectorPhase, number>>;
+    }>;
+    /** No phase ends before. */
+    leastMonths: number;
+    /** How much the mood of the whole market tilts what follows. */
+    macroTilt: number;
+    /** Fraction of the distance from the phase that the heat covers each month. */
+    heatReversion: number;
+    /** The same for the mood of investors, from the heat. */
+    moodReversion: number;
+    /** Monthly growth of revenue lost at full crisis and gained in full boom, by stage. */
+    growth: Record<Stage, [down: number, up: number]>;
+    /** Relative strength of a boom per point of yearly growth of the sector. */
+    boomPerGrowth: number;
+    /** Relative strength of a crisis per point of cyclicality above the middle. */
+    crisisPerCyclicality: number;
+    /** Relative gain of what quality and CEO bring, in full boom. */
+    edgeInBoom: number;
+    /** Monthly growth of the whole market gained or lost. */
+    marketSwing: number;
+    /** Relative change of what a business goes for: at full mood if private, at full heat if listed. */
+    multiple: number;
+    /** Relative change, at full mood, of the appraisal of investors, of the money funds receive, and of foundings. */
+    appraisal: number;
+    inflow: number;
+    founding: number;
+    /** Relative change at full crisis of the chance of an offer from a larger company, and of its premium. */
+    crisisOffers: number;
+    crisisPremium: number;
+    /** How much the mood of the sector counts next to that of the whole market in opening the way to listings. */
+    listings: number;
+  };
+  /** The stock market. */
+  stockMarket: {
+    /** What a trade costs each side, as a part of its amount. */
+    dealingCost: number;
+    /** What the market thinks of a company beyond its accounts. */
+    view: {
+      /** Per public star, of company and CEO together, above the middle of the scale. */
+      perStar: number;
+      /** Fraction of the distance from that covered each month. */
+      reversion: number;
+      /** Standard deviation of its monthly change. */
+      sd: number;
+    };
   };
   /** How investors run by the game judge a funding round. */
   investing: {
@@ -452,12 +511,21 @@ const worldgenSchema: z.ZodType<WorldgenParams> = z.strictObject({
   }),
 });
 
+const share = z.number().nonnegative().optional();
+const phaseSchema = z.strictObject({
+  heat: z.number().min(-1).max(1),
+  months: z.number().min(1),
+  next: z
+    .strictObject({ boom: share, expansion: share, normal: share, slowdown: share, crisis: share })
+    .refine((next) => Object.values(next).some((x) => x > 0), { error: 'nothing can follow' }),
+});
+
 const modelSchema: z.ZodType<ModelParams> = z.strictObject({
   baseGrowth: byStage(monthlyRate),
   qualityGrowth: nonNegative,
   ceoGrowth: nonNegative,
   traitWeight: byStage(nonNegative),
-  edgeHalvedAtRevenueY: positiveCount,
+  edgeHalvedAtRevenueY: positiveCount.nullable(),
   noiseSd: byStage(nonNegative),
   shareDamping: nonNegative,
   monthlyGrowthBand: z
@@ -497,6 +565,32 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
     rateSd: nonNegative,
   }),
   market: z.strictObject({ longRunGrowth: monthlyRate, reversion: fraction }),
+  cycle: z.strictObject({
+    on: z.boolean(),
+    phases: z.strictObject({
+      boom: phaseSchema, expansion: phaseSchema, normal: phaseSchema, slowdown: phaseSchema, crisis: phaseSchema,
+    }),
+    leastMonths: count,
+    macroTilt: nonNegative,
+    heatReversion: fraction,
+    moodReversion: fraction,
+    growth: byStage(z.tuple([fraction, fraction])),
+    boomPerGrowth: nonNegative,
+    crisisPerCyclicality: z.number().min(0).max(2),
+    edgeInBoom: nonNegative,
+    marketSwing: fraction,
+    multiple: z.number().min(0).lt(1),
+    appraisal: z.number().min(0).lt(1),
+    inflow: fraction,
+    founding: fraction,
+    crisisOffers: nonNegative,
+    crisisPremium: fraction,
+    listings: nonNegative,
+  }),
+  stockMarket: z.strictObject({
+    dealingCost: z.number().min(0).lt(1),
+    view: z.strictObject({ perStar: nonNegative, reversion: fraction, sd: nonNegative }),
+  }),
   investing: z.strictObject({
     margin: nonNegative, roundsPerInvestor: z.number().positive(),
     choosiness: ordered(nonNegative), perStar: nonNegative, sentimentOnAppraisal: fraction,

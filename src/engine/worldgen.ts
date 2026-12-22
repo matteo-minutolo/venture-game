@@ -8,9 +8,11 @@ import { sectorById } from './datapack';
 import type { DataPack, WorldgenInvestors } from './datapack';
 import { monthlyCosts, wantedStaff } from './financials';
 import { byTaste } from './investors';
-import { nameTarget } from './knowledge';
+import { marketViewTarget, nameTarget } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { foundCompany, MAX_FOUNDERS } from './lifecycle';
+import { INDEX_MONTHS, liveThroughCycles, sectorPush } from './cycles';
+import type { PastHeat } from './cycles';
 import { initialMarkets } from './macro';
 import { createPerson, randomBirthDay } from './people';
 import { chance, pick, rand, randInt, randNormal, seedRng } from './rng';
@@ -66,7 +68,7 @@ function emptyWorld(pack: DataPack, seed: number, day: Day, startDay: Day): Worl
     heldSince: {},
     tradedToday: {},
     macro: { sentiment: 0, growth: 0, rate: pack.params.model.macro.rateMean },
-    markets: initialMarkets(pack),
+    markets: initialMarkets(pack, day),
     settings: { autoPauseOnDecision: true, pauseThreshold: DEFAULT_PAUSE_THRESHOLD },
     attention: { motionIds: [], bidIds: [] },
   };
@@ -229,17 +231,20 @@ function accountedMonths(w: World, c: Company): Day[] {
   return days.reverse();
 }
 
-/** Monthly revenue that grew as the stage usually does, up to the given yearly amount. */
-function pastRevenue(w: World, c: Company, days: Day[], revenueY: Cents): Cents[] {
+/** Monthly revenue that grew as the stage and the cycle of the sector usually make it, up to the given yearly amount. */
+function pastRevenue(w: World, c: Company, days: Day[], revenueY: Cents, pastHeat: PastHeat): Cents[] {
   const { baseGrowth, noiseSd, monthlyGrowthBand, stageGates } = w.pack.params.model;
-  const growth = baseGrowth[c.stage] + sectorById(w.pack, c.sectorId).growth / 12;
+  const sector = sectorById(w.pack, c.sectorId);
+  const growth = baseGrowth[c.stage] + sector.growth / 12;
+  const heats = [...pastHeat[c.sectorId]!].reverse();
   const [min, max] = monthlyGrowthBand;
   // Backwards from 1 in the last month; a new company sells nothing at first.
   let level = 1;
-  const levels = [...days].reverse().map((day) => {
+  const levels = [...days].reverse().map((day, ago) => {
     const selling = monthsBetween(c.foundedDay, day) >= stageGates.seed.minAgeMonths;
     const now = selling ? level : 0;
-    level /= 1 + Math.min(max, Math.max(min, growth + randNormal(w, 0, noiseSd[c.stage])));
+    const push = sectorPush(w, sector, c.stage, heats[ago] ?? 0);
+    level /= 1 + Math.min(max, Math.max(min, growth + push + randNormal(w, 0, noiseSd[c.stage])));
     return now;
   });
   const lastYear = levels.slice(0, 12);
@@ -249,13 +254,13 @@ function pastRevenue(w: World, c: Company, days: Day[], revenueY: Cents): Cents[
 }
 
 /** Gives the company the size, cash and accounts of its stage. */
-function addPast(w: World, c: Company): void {
+function addPast(w: World, c: Company, pastHeat: PastHeat): void {
   const { revenueY, cashMonths } = w.pack.params.model.worldgen;
   const sector = sectorById(w.pack, c.sectorId);
   const days = accountedMonths(w, c);
   const largest = Math.floor(sector.marketSize / 4);
   const yearly = Math.min(largest, randMagnitude(w, revenueY[c.stage], 2));
-  const revenues = pastRevenue(w, c, days, yearly);
+  const revenues = pastRevenue(w, c, days, yearly, pastHeat);
   const points = days.map((day, i): MonthPoint => {
     c.revenueM = revenues[i]!;
     c.employees = wantedStaff(w, c, sector);
@@ -293,11 +298,18 @@ function maybeList(w: World, c: Company): void {
   issueShares(w, c.id, PUBLIC, sharesForPart(c, between(w, ipoFloat)));
   w.day = today;
   c.listed = true;
+  const { reversion, sd } = model.stockMarket.view;
+  // As far from what its stars deserve as if it had been listed for ever.
+  if (reversion > 0) c.marketView = marketViewTarget(w, c) * Math.exp(randNormal(w, 0, sd / Math.sqrt(2 * reversion)));
   c.price = trueValuePerShare(w, c);
+  // The past is told as the market sees the company today.
+  const last = c.history.at(-1)!;
+  const change = last.valuation > 0 ? trueValuation(w, c) / last.valuation : 1;
+  for (const p of c.history) p.valuation = Math.round(p.valuation * change);
 }
 
 /** Creates the companies in order of foundation, together with their founders. */
-function createCompanies(w: World, total: number): void {
+function createCompanies(w: World, total: number, pastHeat: PastHeat): void {
   const { founding, worldgen } = w.pack.params.model;
   const today = w.day;
   // Keys that are ids are read in ascending order.
@@ -319,7 +331,7 @@ function createCompanies(w: World, total: number): void {
     w.day = today;
     c.stage = stage;
     addPastRounds(w, investors, c);
-    addPast(w, c);
+    addPast(w, c, pastHeat);
     maybeList(w, c);
   }
 }
@@ -343,8 +355,9 @@ export function createWorld(pack: DataPack, o: NewGameOptions): World {
 
   const startDay = dayFromIso(o.startIso ?? DEFAULT_START);
   const w = emptyWorld(pack, o.seed, addMonths(startDay, -warmupMonths), startDay);
+  const pastHeat = liveThroughCycles(w, INDEX_MONTHS);
   createInvestors(w, sized(initialInvestors));
-  createCompanies(w, sized(initialCompanies));
+  createCompanies(w, sized(initialCompanies), pastHeat);
   fillPopulation(w, sized(initialPersons));
   // The log starts with the warm-up: foundations of decades ago are not news.
   w.news = [];

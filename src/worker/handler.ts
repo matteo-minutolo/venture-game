@@ -13,7 +13,7 @@ import type { Id, NewsKind, World } from '../engine/types';
 import type { CompanyFilter, CompanySort } from '../engine/viewTypes';
 import {
   characterView, companiesView, companyView, dealsView, decisionsView, headerView, newsView,
-  overviewView, portfolioView, rankingsView, rulesView,
+  overviewView, portfolioView, rankingsView, rulesView, sectorsView,
 } from '../engine/views';
 import { createWorld } from '../engine/worldgen';
 import { textOf } from '../storage/file';
@@ -40,6 +40,7 @@ const QUERIES: Record<string, Query> = {
     newsView(
       w, obs, offset as number, limit as number, onlyMine as boolean, kinds as NewsKind[] | undefined,
     ),
+  sectors: (w) => sectorsView(w),
   rankings: (w, obs, [kind, n]) =>
     rankingsView(w, obs, kind as 'persons' | 'companies', n as number),
   portfolio: (w, obs) => portfolioView(w, obs),

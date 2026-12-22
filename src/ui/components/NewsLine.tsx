@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import type { MotionKind, Round } from '../../engine/types';
+import type { SectorPhase } from '../../engine/types';
 import type { NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNames, fmtShares } from '../../i18n/format';
 import { it } from '../../i18n/it';
@@ -83,6 +84,10 @@ function wordOf(n: NewsView, key: string): ReactNode {
       return <span className="num">{fmtMoney(Number(n.data[key]))}</span>;
     case 'round':
       return it.roundInText[n.data.label as Round['label']] ?? it.someRound;
+    case 'sector':
+      return it.sector[n.data.sectorId as string] ?? it.common.none;
+    case 'phase':
+      return it.sectorNews[n.data.phase as SectorPhase] ?? it.common.none;
     case 'motion':
       return it.motion[n.data.motion as MotionKind] ?? it.common.none;
     default:

@@ -1,8 +1,9 @@
 /** Monthly life of a company: revenue, staff, costs, cash, stage and history. */
 import { monthsBetween } from './calendar';
+import { sectorPush } from './cycles';
 import { sectorById } from './datapack';
 import type { Sector } from './datapack';
-import { stepNameFactor } from './knowledge';
+import { stepMarketView, stepNameFactor } from './knowledge';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
 import { hash01, randNormal } from './rng';
@@ -27,14 +28,17 @@ function revenueGrowth(w: World, c: Company, sector: Sector): number {
   const p = w.pack.params.model;
   const skill = w.persons[c.ceoId]?.skill ?? AVERAGE;
   let traits = p.qualityGrowth * (c.quality - AVERAGE) + p.ceoGrowth * (skill - AVERAGE);
-  // Success attracts competitors: the larger the company, the less being good is an edge.
-  if (traits > 0) traits /= 1 + annualRevenue(c) / p.edgeHalvedAtRevenueY;
+  if (traits > 0 && p.edgeHalvedAtRevenueY !== null) traits /= 1 + annualRevenue(c) / p.edgeHalvedAtRevenueY;
+  const { growth, heat } = w.markets[sector.id]!;
+  // Being good counts most when there is much to win.
+  if (traits > 0) traits *= 1 + p.cycle.edgeInBoom * Math.max(0, heat);
   let expected =
     p.baseGrowth[c.stage] +
-    w.markets[sector.id]!.growth / 12 +
+    growth / 12 +
+    sectorPush(w, sector, c.stage, heat) +
     p.traitWeight[c.stage] * traits +
     w.macro.growth * sector.cyclicality;
-  // A large share makes growing harder, not shrinking.
+  // A large share makes growing harder, not shrinking: the only limit to a success is its market.
   if (expected > 0) expected *= (1 - c.marketShare) ** p.shareDamping;
   const [min, max] = p.monthlyGrowthBand;
   return Math.min(max, Math.max(min, expected + randNormal(w, 0, p.noiseSd[c.stage])));
@@ -132,6 +136,7 @@ export function stepCompanyMonth(w: World, c: Company): void {
   c.marketShare = size > 0 ? Math.min(1, annualRevenue(c) / size) : 0;
   updateStage(w, c);
   stepNameFactor(w, c);
+  stepMarketView(w, c);
   point.valuation = trueValuation(w, c);
   reportDoubling(w, c);
 }

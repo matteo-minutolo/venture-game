@@ -6,17 +6,18 @@
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import {
   addPlayer, advanceDay, applyCommand, characterView, checkInvariants, companiesView, companyView, createWorld,
-  dealsView, decisionsView, deserialize, hash01, headerView, loadDataPack, portfolioView, serialize,
+  dealsView, decisionsView, deserialize, hash01, headerView, loadDataPack, portfolioView, sectorsView, serialize,
 } from '../../src/engine';
 import type {
-  Cents, CompanyView, Estimate, Id, MotionView, PlayerSetup, PortfolioRow, RoundView, Trend, World,
+  Cents, CompanyView, Estimate, Id, MotionView, PlayerSetup, PortfolioRow, RoundView, SectorPhase, Trend, World,
 } from '../../src/engine';
 
 const DAYS_PER_YEAR = 365.2425;
 
 /** What a player does; called once a week. */
 type Week = (w: World, me: Id, week: number) => void;
-export type StrategyName = 'idle' | 'index' | 'random' | 'stars' | 'outsider' | 'momentum' | 'careful' | 'mixed';
+export type StrategyName =
+  | 'idle' | 'index' | 'random' | 'stars' | 'outsider' | 'momentum' | 'careful' | 'mixed' | 'sectorReader' | 'contrarian';
 
 const middle = ({ low, high }: Estimate) => (low + high) / 2;
 const center = ({ low, high }: { low: number; high: number }) => (low + high) / 2;
@@ -32,7 +33,8 @@ function spareCash(w: World, me: Id): Cents {
 function buyListed(w: World, me: Id, companyId: Id, amount: Cents): void {
   const { price, position } = companyView(w, me, companyId);
   if (price === null || position === null) return;
-  const shares = Math.min(position.buyableToday, Math.floor(Math.min(amount, position.cash) / price));
+  // A little is left for the cost of the trade.
+  const shares = Math.min(position.buyableToday, Math.floor(Math.min(amount, 0.98 * position.cash) / price));
   if (shares > 0) applyCommand(w, { c: 'tradeListed', companyId, side: 'buy', shares });
 }
 
@@ -84,6 +86,30 @@ function index(): Week {
       w, me, { listed: true }, { by: 'valuation', dir: 'desc' }, 0, COMPANIES,
     );
     for (const { id } of rows) buyListed(w, me, id, Math.floor(spare / rows.length));
+  };
+}
+
+/**
+ * Against the crowd: twice a year puts the spare cash in large listed companies
+ * that look good, in sectors in a slowdown or a crisis; sells them once the sector booms.
+ */
+function contrarian(): Week {
+  const COMPANIES = 10;
+  return (w, me, week) => {
+    raiseCash(w, me);
+    if (week % 26 !== 0) return;
+    const phases = new Map(sectorsView(w).map(({ id, phase }) => [id, phase]));
+    for (const { companyId, sectorId, listed } of portfolioView(w, me)) {
+      if (!listed || phases.get(sectorId) !== 'boom') continue;
+      const shares = companyView(w, me, companyId).position?.sellableToday ?? 0;
+      if (shares > 0) applyCommand(w, { c: 'tradeListed', companyId, side: 'sell', shares });
+    }
+    const spare = spareCash(w, me);
+    const { rows } = companiesView(
+      w, me, { listed: true, sectorPhases: ['slowdown', 'crisis'] }, { by: 'valuation', dir: 'desc' }, 0, Infinity,
+    );
+    const good = rows.filter(({ id }) => starsOf(companyView(w, me, id)) >= 3.5).slice(0, COMPANIES);
+    for (const { id } of good) buyListed(w, me, id, Math.floor(spare / good.length));
   };
 }
 
@@ -154,6 +180,8 @@ export interface CarefulRules {
   most: number;
   /** Largest value of all their private companies, as a part of net worth, beyond which they add nothing. */
   private: number;
+  /** If given, they enter only sectors in one of these phases. */
+  phases?: SectorPhase[];
   /** If given, they put money only in companies whose revenue is seen to go one of these ways. */
   trends?: Trend[];
 }
@@ -162,7 +190,7 @@ export interface CarefulRules {
 const LOOK_STAKE = 1.1, LOOK_PRICE = 1.3;
 
 export const CAREFUL: CarefulRules = {
-  sectors: 7, lookInside: true, look: 0.1, outsiderStars: 4, holderStars: 4, fairPrice: 1, ticket: 0.06, most: 0.25, private: 1,
+  sectors: 7, phases: ['normal', 'expansion', 'boom'], lookInside: true, look: 0.1, outsiderStars: 4, holderStars: 4, fairPrice: 1.3, ticket: 0.06, most: 0.25, private: 1,
 };
 
 const starsOf = ({ qualityStars, ceo }: CompanyView) =>
@@ -275,6 +303,7 @@ export function careful(rules: CarefulRules = CAREFUL): Week {
     if (week % 52 === 0) sectors = dearestSectors(w, me, rules.sectors);
     for (const m of decisionsView(w, me).open) if (m.myVote === null) vote(w, me, m);
 
+    const phases = new Map(sectorsView(w).map(({ id, phase }) => [id, phase]));
     const mine = new Map(portfolioView(w, me).map((row) => [row.companyId, row]));
     const { openRounds, myOffers } = dealsView(w, me);
     const worth = worthOf(w, me);
@@ -283,7 +312,8 @@ export function careful(rules: CarefulRules = CAREFUL): Week {
     const left = rules.private * worth - inPrivate;
     for (const r of openRounds) {
       const row = mine.get(r.companyId);
-      const isTarget = EARLY_LABELS.includes(r.label) && sectors.has(r.sectorId);
+      const isTarget = EARLY_LABELS.includes(r.label) && sectors.has(r.sectorId)
+        && (rules.phases === undefined || rules.phases.includes(phases.get(r.sectorId)!));
       if (row !== undefined || (!rules.lookInside && isTarget)) {
         if (r.daysLeft <= 10 && r.myCommitment === 0 && !row?.listed) subscribe(w, me, r, row, worth, left);
         continue;
@@ -360,11 +390,17 @@ function mixed(): Week {
  * without the first stake, on public stars alone; `momentum` is `outsider` who
  * also wants the revenue to be growing, by what everybody is told of it.
  */
+/** They trust the stars that everybody sees, and look at nothing else. */
+const FROM_OUTSIDE: CarefulRules = { ...CAREFUL, lookInside: false, phases: undefined };
+
 export const STRATEGIES: Record<StrategyName, (seed: number, startCash: Cents) => Week> = {
   idle, index, random, stars, careful: () => careful(), mixed,
   // Whoever cannot judge better than the market does best by paying a little more to be in.
-  outsider: () => careful({ ...CAREFUL, lookInside: false, fairPrice: 1.3 }),
-  momentum: () => careful({ ...CAREFUL, lookInside: false, fairPrice: 1.3, trends: ['boom', 'growing'] }),
+  outsider: () => careful(FROM_OUTSIDE),
+  // The same, entering only sectors that are doing well: small companies, held through what comes after.
+  sectorReader: () => careful({ ...FROM_OUTSIDE, phases: ['expansion', 'boom'] }),
+  contrarian,
+  momentum: () => careful({ ...FROM_OUTSIDE, trends: ['boom', 'growing'] }),
 };
 
 export interface YearEnd {
@@ -419,8 +455,8 @@ export function median(xs: readonly number[]): number {
 
 /** What a way of playing has made of its start. */
 export interface Results {
-  /** Times the start, by seed, 5, 10 and 20 years on. */
-  after: Record<5 | 10 | 20, number[]>;
+  /** Times the start, by seed, 2, 5, 10 and 20 years on. */
+  after: Record<2 | 5 | 10 | 20, number[]>;
   /** Purchases from shareholders, by seed. */
   bought: number[];
   /** Games that ended in bankruptcy. */
@@ -441,12 +477,12 @@ export function playSeeds(
   name: string, rule: StrategyName | ((seed: number, startCash: Cents) => Week), seeds: readonly number[],
   { start = 'medium', years = 20 }: Partial<Pick<GameOptions, 'start' | 'years'>> = {},
 ): Results {
-  const result: Results = { after: { 5: [], 10: [], 20: [] }, bought: [], bankrupt: 0 };
+  const result: Results = { after: { 2: [], 5: [], 10: [], 20: [] }, bought: [], bankrupt: 0 };
   for (const seed of seeds) {
     const { world, ends } = playGame(rule, { seed, start, years });
     const problems = checkInvariants(world);
     if (problems.length > 0) throw new Error(problems.join('\n'));
-    for (const year of [5, 10, 20] as const) {
+    for (const year of [2, 5, 10, 20] as const) {
       if (year <= years) result.after[year].push(ends[year - 1]!.worth / world.pack.params.starts[start].cash);
     }
     if (ends.at(-1)!.bankrupt) result.bankrupt += 1;

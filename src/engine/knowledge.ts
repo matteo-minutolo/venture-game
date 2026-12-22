@@ -6,7 +6,7 @@
 import { quarterStart, yearsBetween, ymd } from './calendar';
 import { stake } from './captable';
 import { balance } from './ledger';
-import { hash01 } from './rng';
+import { hash01, randNormal } from './rng';
 import { WORLD } from './types';
 import type { Access, Cents, Company, Day, Estimate, Field, Id, Trend, World } from './types';
 import { annualProfit, annualRevenue, revenueByYear, staffIn, trueValuation } from './valuation';
@@ -247,6 +247,28 @@ export function stepNameFactor(w: World, c: Company): void {
   const target = nameTarget(w, c);
   const gap = Math.log(target / c.nameFactor);
   c.nameFactor = Math.abs(gap) <= monthlyStep ? target : c.nameFactor * Math.exp(Math.sign(gap) * monthlyStep);
+}
+
+/**
+ * What the stock market would think of a listed company by its public stars. It
+ * keeps an opinion of its own around it, which moves slowly and is shown nowhere: a
+ * share that looks cheap for its accounts often has a reason to, and may stay so.
+ */
+export function marketViewTarget(w: World, c: Company): number {
+  const { perStar } = w.pack.params.model.stockMarket.view;
+  const above = (what: 'quality' | 'ceo') => {
+    const { low, high } = stars(w, WORLD, c, what);
+    return (low + high) / 2 - AVERAGE_STARS;
+  };
+  return perStar === 0 ? 1 : Math.exp(perStar * (above('quality') + above('ceo')));
+}
+
+/** A month of that opinion; that of a private company is always 1. */
+export function stepMarketView(w: World, c: Company): void {
+  const { reversion, sd } = w.pack.params.model.stockMarket.view;
+  if (!c.listed || (reversion === 0 && sd === 0)) return;
+  const gap = Math.log(marketViewTarget(w, c) / c.marketView);
+  c.marketView *= Math.exp(reversion * gap + randNormal(w, 0, sd));
 }
 
 /**

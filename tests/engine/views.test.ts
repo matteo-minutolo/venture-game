@@ -393,12 +393,13 @@ describe('views', () => {
       playerDividend: ['gross', 'tax', 'net'],
       bidReceived: ['bidId', 'buyerId', 'shares', 'pricePerShare'],
       doubled: ['name'],
+      sectorPhase: ['sectorId', 'phase'],
     };
     const KEYS = [
       'name', 'roundId', 'label', 'targetAmount', 'raised', 'total', 'perShare', 'price',
       'pricePerShare', 'shares', 'acquirerId', 'motionId', 'motion', 'outcome', 'secret',
       'quality', 'constructor', 'side', 'amount', 'what', 'reason',
-      'paid', 'refunded', 'gross', 'tax', 'net', 'bidId', 'buyerId', 'covers',
+      'paid', 'refunded', 'gross', 'tax', 'net', 'bidId', 'buyerId', 'covers', 'sectorId', 'phase',
     ];
     const data = Object.fromEntries(KEYS.map((k) => [k, 1]));
     const { w, outsider, priv } = setup();

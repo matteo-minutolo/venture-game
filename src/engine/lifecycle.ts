@@ -121,6 +121,7 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
     debt: 0,
     quality: Math.min(QUALITY.max, Math.max(QUALITY.min, quality)),
     nameFactor: 1,
+    marketView: 1,
     marketShare: 0,
     ceoId,
     shares: {},
@@ -174,7 +175,7 @@ function newFounder(w: World): Id {
 
 /** This month's new companies of every sector, more of them when the market mood is good. */
 export function stepFoundingMonth(w: World): void {
-  const { sentimentOnFounding, existingFounderProbability } = w.pack.params.model.founding;
+  const { founding: { sentimentOnFounding, existingFounderProbability }, cycle } = w.pack.params.model;
   const mood = 1 + sentimentOnFounding * w.macro.sentiment;
   // Each existing person founds at most once a month.
   const pool = possibleFounders(w);
@@ -184,7 +185,7 @@ export function stepFoundingMonth(w: World): void {
   };
 
   for (const sector of w.pack.sectors) {
-    const expected = Math.max(0, (sector.foundingRate / 12) * mood);
+    const expected = Math.max(0, (sector.foundingRate / 12) * mood * (1 + cycle.founding * w.markets[sector.id]!.mood));
     const count = Math.floor(expected) + (chance(w, expected % 1) ? 1 : 0);
     for (let i = 0; i < count; i++) {
       const founders = Array.from({ length: randInt(w, 1, MAX_FOUNDERS) }, founder);

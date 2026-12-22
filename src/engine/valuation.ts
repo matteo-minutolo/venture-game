@@ -1,4 +1,5 @@
 /** What a company really earns and is worth; observers only see estimates of it. */
+import { cycleOnPrice } from './cycles';
 import { sectorById } from './datapack';
 import { balance } from './ledger';
 import type { Cents, Company, MonthPoint, World } from './types';
@@ -66,23 +67,25 @@ function businessValue(w: World, c: Company): number {
   if (c.stage === 'mature' || c.stage === 'decline') {
     // A loss is worth nothing, not a multiple of the loss.
     const ebitda = Math.max(0, annualProfit(c));
-    return ebitda * sector.ebitdaMultiple * (1 + model.sentimentOnEbitda * w.macro.sentiment);
+    return ebitda * sector.ebitdaMultiple * (1 + model.sentimentOnEbitda * w.macro.sentiment) * cycleOnPrice(w, c);
   }
   const value = annualRevenue(c) * sector.revenueMultiple * growthFactor(w, c);
   return (
     Math.max(value, model.valuationFloor[c.stage]) *
-    (1 + model.sentimentOnRevenue * w.macro.sentiment)
+    (1 + model.sentimentOnRevenue * w.macro.sentiment) *
+    cycleOnPrice(w, c)
   );
 }
 
 /**
  * What the whole company goes for: the business, dearer or cheaper by the name it
- * has made for itself (`nameFactor`), plus cash (today's, unless given) minus debt,
+ * has made for itself (`nameFactor`) and, once listed, by what the stock market
+ * thinks of it (`marketView`), plus cash (today's, unless given) minus debt,
  * never below 0. Money in the company is worth what it is, whatever the name. This
  * is the one figure behind every price: rounds, offers, private sales, listings.
  */
 export function trueValuation(w: World, c: Company, cash: Cents = balance(w, c.id)): Cents {
-  return Math.max(0, Math.round(businessValue(w, c) * c.nameFactor) + cash - c.debt);
+  return Math.max(0, Math.round(businessValue(w, c) * c.nameFactor * c.marketView) + cash - c.debt);
 }
 
 /** What one share goes for, estimates aside, rounded down, at least 1 cent. */

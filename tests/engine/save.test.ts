@@ -201,6 +201,7 @@ describe('serialize / deserialize', () => {
       raw.version = 2;
       delete raw.pack.params.model.reputation;
       delete raw.pack.params.knowledge.holderStarsMinStake;
+      for (const c of Object.values<{ nameFactor?: number }>(raw.companies)) delete c.nameFactor;
       raw.pack.params.model.qualityGrowth = 0.08;
       const w = deserialize(JSON.stringify(raw));
       expect(w.pack.params.model).toMatchObject({
@@ -244,6 +245,7 @@ describe('serialize / deserialize', () => {
       if (version < 3) {
         delete params.model.reputation;
         delete params.knowledge.holderStarsMinStake;
+        for (const c of Object.values<{ nameFactor?: number }>(raw.companies)) delete c.nameFactor;
       }
       if (version < 2) delete raw.settings.pauseThreshold;
       const w = deserialize(JSON.stringify(raw));

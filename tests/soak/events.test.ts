@@ -4,36 +4,36 @@
  */
 import { expect, it } from 'vitest';
 import { eventRaider } from './events';
-import type { EventKind } from './events';
-import { soakSeeds, median, playSeeds } from './players';
+import type { Raid } from './events';
+import { playSeeds, soakSeeds } from './players';
+import type { Results } from './players';
 
-const FIVE = { start: 'medium', years: 5 } as const;
+/** Plays five years of it, and says how many times the vote passed. */
+function raid(name: string, start: 'medium' | 'large', what: Omit<Raid, 'onDone'>): Results & { voted: number } {
+  let voted = 0;
+  const results = playSeeds(name, eventRaider({ ...what, onDone: () => (voted += 1) }), soakSeeds(10), { start, years: 5 });
+  console.log(`${name}: ${voted} votes passed`);
+  return { ...results, voted };
+}
 
-it('replacing poor CEOs is no quick fortune, whether the shares are sold at once or two years later', () => {
-  for (const patience of [0, 730]) {
-    let replaced = 0;
-    const raider = eventRaider({ kinds: ['replaceCeo'], patience, onDone: () => (replaced += 1) });
-    const { after } = playSeeds(`replacing CEOs, selling after ${patience} days`, raider, soakSeeds(10), FIVE);
-    expect(Math.max(...after[5])).toBeLessThanOrEqual(3);
-    // The tactics must really have been tried.
-    expect(replaced).toBeGreaterThan(20);
-  }
-}, 1_200_000);
-
-it('nor is it a fortune in the long run', () => {
-  const raider = eventRaider({ kinds: ['replaceCeo'], patience: 730 });
-  expect(median(playSeeds('replacing CEOs', raider, soakSeeds(10)).after[20])).toBeLessThanOrEqual(8);
-}, 1_200_000);
-
-// With the means to buy whole companies: the medium start could hardly try.
-it('nor are dividends, sales and liquidations put to the vote by who has just bought in', () => {
-  const voted: Partial<Record<EventKind, number>> = {};
-  const raider = eventRaider({
-    kinds: ['liquidation', 'dividend', 'seekSale'], patience: 0,
-    onDone: (kind) => (voted[kind] = (voted[kind] ?? 0) + 1),
-  });
-  const { after } = playSeeds('other votes', raider, soakSeeds(10), { start: 'large', years: 5 });
-  console.log('voted', JSON.stringify(voted));
+function expectNoFortune({ after }: Results): void {
+  expect(Math.max(...after[2])).toBeLessThanOrEqual(1.5);
   expect(Math.max(...after[5])).toBeLessThanOrEqual(3);
-  expect(Object.values(voted).reduce((sum, n) => sum + n, 0)).toBeGreaterThan(5);
+}
+
+it.each([0, 730])('replacing poor CEOs is no quick fortune, selling after %i days', (patience) => {
+  const result = raid(`replacing CEOs, selling after ${patience} days`, 'medium', { kinds: ['replaceCeo'], patience });
+  expectNoFortune(result);
+  // The tactics must really have been tried.
+  expect(result.voted).toBeGreaterThan(20);
+}, 1_200_000);
+
+// With the means to buy a tenth of a sound company, or the whole of a small one.
+it.each([
+  ['dividend', 3], ['seekSale', 10], ['liquidation', 5],
+] as const)('nor is a %s put to the vote by who has just bought in', (kind, least) => {
+  const result = raid(kind, 'large', { kinds: [kind], patience: 0 });
+  expectNoFortune(result);
+  expect(Math.min(...result.bought)).toBeGreaterThan(0);
+  expect(result.voted).toBeGreaterThanOrEqual(least);
 }, 1_200_000);

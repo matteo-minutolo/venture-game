@@ -108,7 +108,7 @@ describe('a normal price', () => {
 describe('the page of a company', () => {
   it('says whether its name still counts in the price, and from what stake the stars are sharper', () => {
     const { w, player, c } = setup(GOOD);
-    expect(companyView(w, player, c.id)).toMatchObject({ nameCounts: true, insiderStake: 0.01 });
+    expect(companyView(w, player, c.id)).toMatchObject({ nameCounts: true, insiderStake: 0.0025 });
     c.stage = 'mature';
     expect(companyView(w, player, c.id).nameCounts).toBe(false);
     // A game from before names were paid for.
@@ -133,7 +133,7 @@ describe('the years of the player inside a company', () => {
   it('count from when the stake was enough, not from the first share, and start again after falling below', () => {
     // In the middle of the scale, where no range is cut.
     const { w, player, c, boss } = setup(1, 1);
-    w.pack.params.knowledge.holderStarsHalfWidth = 1;
+    Object.assign(w.pack.params.knowledge, { holderStarsHalfWidth: 1, holderStarsMinStake: 0.01 });
     on(w, '2027-01-02');
     expect(w.player!.insiderSince).toEqual({});
     on(w, '2031-01-02');

@@ -1,27 +1,73 @@
 /** Full-size worlds left alone for 50 years; minutes long, run by `npm run test:soak`. */
-import { expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 // `advanceDays` is the engine's, also writing down what `stats` needs and the world forgets.
-import { advanceDays, stats } from '../../scripts/soak';
+import { advanceDays, seedRoundMultiples, stats } from '../../scripts/soak';
+import type { Stats } from '../../scripts/soak';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { checkInvariants, createWorld, loadDataPack } from '../../src/engine';
-import type { World } from '../../src/engine';
+import { median } from './players';
 
 const pack = loadDataPack(rawFittizioIt);
-const live = (w: World) => w.companyIds.length;
+const SEEDS = [1, 2, 3, 4, 5, 6];
 
-for (const seed of [1, 2, 3]) it(`stays credible for 50 years (seed ${seed})`, () => {
-  const w = createWorld(pack, { seed }); const n0 = live(w);
-  for (let m = 0; m < 600; m++) { advanceDays(w, 30); expect(checkInvariants(w)).toEqual([]); }
-  expect(live(w)).toBeGreaterThan(0.5 * n0); expect(live(w)).toBeLessThan(2 * n0);
-  const s = stats(w);
-  expect(s.fiveYearSurvivalOfNewCompanies).toBeGreaterThan(0.25);
-  expect(s.fiveYearSurvivalOfNewCompanies).toBeLessThan(0.45);
-  expect(s.shareOfStartupValueInTopDecile).toBeGreaterThan(0.6);
-  expect(s.minFoundedPerDecade).toBeGreaterThan(0); expect(s.minEndedPerDecade).toBeGreaterThan(0);
-  expect(s.ipos).toBeGreaterThan(0); expect(s.acquisitions).toBeGreaterThan(0);
-  expect(s.richestNetWorth).toBeLessThan(500_000_000_000_00);          // < €500bn
-  expect(s.randomSeedInvestorMedianMultiple).toBeLessThan(1);          // random early-stage investing loses
-  expect(s.randomSeedInvestorBestDecileMultiple).toBeGreaterThan(3);   // but good picks can win big
-  expect(s.meanSeedTicketMultipleAt10Years).toBeLessThan(1);           // over 10 years, buying everything loses
-  expect(s.buyEverythingAnnualisedReturn).toBeLessThan(0.04);          // over decades, it is no path to riches
-}, 600_000);
+interface Life {
+  liveBefore: number;
+  liveAfter: number;
+  /** The best ticket bought in the first 20 years, seen after 20 and after 30. */
+  best20: number;
+  best30: number;
+  s: Stats;
+}
+const lives: Life[] = [];
+/** One figure of every world. */
+const all = (what: (life: Life) => number) => lives.map(what);
+
+beforeAll(() => {
+  for (const seed of SEEDS) {
+    const w = createWorld(pack, { seed });
+    const liveBefore = w.companyIds.length;
+    const best: Record<number, number> = {};
+    for (let year = 1; year <= 50; year++) {
+      for (let month = 0; month < 12; month++) {
+        advanceDays(w, 30);
+        expect(checkInvariants(w)).toEqual([]);
+      }
+      if (year === 20 || year === 30) best[year] = Math.max(...seedRoundMultiples(w));
+    }
+    const s = stats(w);
+    lives.push({ liveBefore, liveAfter: w.companyIds.length, best20: best[20]!, best30: best[30]!, s });
+    console.log(`seed ${seed}:`, JSON.stringify(lives.at(-1)));
+  }
+}, 3_000_000);
+
+it('every world stays credible for 50 years', () => {
+  for (const { liveBefore, liveAfter, s } of lives) {
+    expect(liveAfter).toBeGreaterThan(0.5 * liveBefore); expect(liveAfter).toBeLessThan(2 * liveBefore);
+    expect(s.fiveYearSurvivalOfNewCompanies).toBeGreaterThan(0.25);
+    expect(s.fiveYearSurvivalOfNewCompanies).toBeLessThan(0.45);
+    expect(s.shareOfStartupValueInTopDecile).toBeGreaterThan(0.6);
+    expect(s.minFoundedPerDecade).toBeGreaterThan(0); expect(s.minEndedPerDecade).toBeGreaterThan(0);
+    expect(s.ipos).toBeGreaterThan(0); expect(s.acquisitions).toBeGreaterThan(0);
+    expect(s.richestNetWorth).toBeLessThan(2_000_000_000_000_00);        // < €2,000bn
+  }
+});
+
+it('early-stage investing at random loses, though good picks can win big', () => {
+  expect(Math.max(...all(({ s }) => s.randomSeedInvestorMedianAt10Years))).toBeLessThan(1);
+  // Giants carry whole portfolios in some worlds: not in the usual one.
+  expect(median(all(({ s }) => s.randomSeedInvestorMedianAt20Years))).toBeLessThan(1);
+  expect(median(all(({ s }) => s.randomSeedInvestorBestDecileMultiple))).toBeGreaterThan(3);
+  expect(Math.min(...all(({ s }) => s.randomSeedInvestorBestDecileMultiple))).toBeGreaterThanOrEqual(2.3);
+  expect(Math.max(...all(({ s }) => s.meanSeedTicketMultipleAt10Years))).toBeLessThan(1); // over 10 years, buying everything loses
+  // Over decades it earns what an index of such a world would.
+  expect(median(all(({ s }) => s.buyEverythingAnnualisedReturn))).toBeLessThanOrEqual(0.08);
+});
+
+it('a few companies become giants, and whoever was in early is repaid hundreds of times', () => {
+  const worlds = (enough: (life: Life) => boolean) => lives.filter(enough).length / lives.length;
+  expect(worlds(({ best20 }) => best20 >= 100)).toBeGreaterThanOrEqual(0.8);
+  expect(worlds(({ best30 }) => best30 >= 500)).toBeGreaterThanOrEqual(0.5);
+  expect(worlds(({ s }) => s.tail.best >= 500)).toBeGreaterThanOrEqual(0.8);
+  // At least one ticket in 500 returns a hundred times the money.
+  for (const { s } of lives) expect(s.tail.above100 / s.ticket.rounds).toBeGreaterThanOrEqual(1 / 500);
+});

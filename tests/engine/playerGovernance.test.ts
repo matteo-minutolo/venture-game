@@ -452,7 +452,9 @@ describe('the automatic pause', () => {
     handler.handle({ t: 'load', world: w });
     handler.handle({ t: 'command', rid: 1, cmd: { c: 'setAutoPause', on } });
     const pauses = () => sent.filter((m) => m.t === 'tick' && m.autoPaused);
-    return { w, c, handler, sent, pauses };
+    // Loading takes a copy: what goes on is the handler's world, not `w`.
+    const loaded = handler.world!;
+    return { w: loaded, c: loaded.companies[c.id]!, handler, sent, pauses };
   }
 
   it.each(['max', 30] as const)('stops time at speed %s on the day a decision arrives', (speed) => {

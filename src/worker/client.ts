@@ -1,4 +1,5 @@
 /** The interface's side of the simulation worker: messages as promises. */
+import { SaveError } from '../engine/save';
 import type { Command, CommandResult, PlayerSetup, World } from '../engine/types';
 import type { Header } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
@@ -28,7 +29,8 @@ export class SimClient {
     return this.open({ t: 'new', options: o, player });
   }
 
-  load(w: World): Promise<void> {
+  /** Takes a world or its JSON; rejects with `SaveError` if it cannot be played. */
+  load(w: World | string): Promise<void> {
     return this.open({ t: 'load', world: w });
   }
 
@@ -81,6 +83,8 @@ export class SimClient {
   private receive(m: FromWorker): void {
     if (m.t === 'ready') {
       this.opening.shift()?.resolve(undefined);
+    } else if (m.t === 'loadError') {
+      this.opening.shift()?.reject(new SaveError(m.code, m.details));
     } else if (m.t === 'tick') {
       for (const listener of this.listeners) listener(m.header, m.autoPaused);
     } else {

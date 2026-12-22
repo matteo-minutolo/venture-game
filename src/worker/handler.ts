@@ -5,6 +5,7 @@
 import { rawFittizioIt } from '../datapacks/fittizio-it';
 import { loadDataPack } from '../engine/datapack';
 import { addPlayer, applyCommand } from '../engine/player';
+import { deserialize, SaveError } from '../engine/save';
 import { advanceDay } from '../engine/tick';
 import { WORLD } from '../engine/types';
 import type { Id, NewsKind, World } from '../engine/types';
@@ -100,7 +101,25 @@ export function createSimHandler(post: (m: FromWorker) => void) {
     return w;
   }
 
-  /** Errors of `new` and `load` are thrown: the worker reports them as its own. */
+  /**
+   * Opens a saved game, paused. What waits for a decision shows in the header,
+   * but does not count as having just come up (see `runDay`).
+   */
+  function load(save: World | string): void {
+    let next: World;
+    try {
+      // Text even for an object, to have it checked exactly as a save is.
+      next = deserialize(typeof save === 'string' ? save : JSON.stringify(save));
+    } catch (error) {
+      if (!(error instanceof SaveError)) throw error;
+      const { code, details } = error;
+      post({ t: 'loadError', code, ...(details && { details }) });
+      return;
+    }
+    open(next);
+  }
+
+  /** Errors of `new` are thrown: the worker reports them as its own. */
   function handle(msg: ToWorker): void {
     switch (msg.t) {
       case 'new': {
@@ -110,8 +129,7 @@ export function createSimHandler(post: (m: FromWorker) => void) {
         break;
       }
       case 'load':
-        if (typeof msg.world?.version !== 'number') throw new Error('not a saved game');
-        open(msg.world);
+        load(msg.world);
         break;
       case 'speed':
         setSpeed(msg.speed);

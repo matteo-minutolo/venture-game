@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { issueShares } from '../../src/engine/captable';
+import { openMotion } from '../../src/engine/governance';
+import { SaveError, serialize } from '../../src/engine/save';
 import { SimClient } from '../../src/worker/client';
 import { createSimHandler } from '../../src/worker/handler';
 import type { FromWorker, ToWorker } from '../../src/worker/protocol';
@@ -160,8 +163,68 @@ describe('sim handler', () => {
     other.handler.handle({ t: 'load', world });
     expect(other.sent.map((m) => m.t)).toEqual(['ready', 'tick']);
     expect(other.handler.world).toEqual(world);
-    expect(() => other.handler.handle({ t: 'load', world: {} as never })).toThrow();
-    expect(other.handler.world).toEqual(world);
+  });
+
+  it('loads a save given as JSON, paused', () => {
+    const { handler } = started();
+    const json = serialize(handler.world!);
+    handler.handle({ t: 'speed', speed: 'max' });
+    handler.handle({ t: 'load', world: json });
+    expect(handler.speed).toBe(0);
+    expect(JSON.stringify(handler.world)).toBe(json);
+  });
+
+  it.each([
+    ['corrupt', 'not json'],
+    ['tooNew', { version: 99 }],
+    ['invalid', {}],
+  ])('refuses a %s save with its code, keeping the game under way', (code, save) => {
+    const { handler, sent } = started();
+    const { world } = handler;
+    handler.handle({ t: 'speed', speed: 7 });
+    sent.length = 0;
+    handler.handle({ t: 'load', world: save as never });
+    expect(sent).toMatchObject([{ t: 'loadError', code }]);
+    expect(handler.world).toBe(world);
+    expect(handler.speed).toBe(7);
+  });
+
+  it('can load a game after the previous one broke', () => {
+    const { handler } = started();
+    const json = serialize(handler.world!);
+    handler.handle({ t: 'speed', speed: 'max' });
+    Object.assign(handler.world!, { macro: null });
+    expect(() => handler.runSlice(2000, clock(1))).toThrow();
+    handler.handle({ t: 'load', world: json });
+    handler.handle({ t: 'speed', speed: 'max' });
+    expect(handler.running).toBe(true);
+    handler.runSlice(10, clock(1));
+  });
+
+  it('loads a game with a decision pending without pausing for it again', () => {
+    const { handler, sent, ticks } = setup();
+    handler.handle({ t: 'new', options: OPTIONS, player: { ...PLAYER, start: 'large' } });
+    const w = handler.world!;
+    const company = Object.values(w.companies).find((c) => !c.listed)!;
+    issueShares(w, company.id, w.playerId!, company.sharesOutstanding);
+    openMotion(w, company.id, 'seekSale', null);
+    expect(w.attention.motionIds).toHaveLength(1);
+    handler.handle({ t: 'query', rid: 1, q: 'header', args: [] });
+    const reply = sent.at(-1) as { value: { pendingDecisions: number } };
+    const { pendingDecisions } = reply.value;
+    expect(pendingDecisions).toBeGreaterThan(0);
+
+    handler.handle({ t: 'load', world: serialize(w) });
+    expect(ticks().at(-1)).toMatchObject({ autoPaused: false, header: { pendingDecisions } });
+    expect(handler.speed).toBe(0);
+    sent.length = 0;
+    handler.handle({ t: 'speed', speed: 'max' });
+    let reads = 0;
+    // One day only: the clock jumps past the slice after the first.
+    handler.runSlice(1, () => ++reads);
+    expect(handler.world!.day).toBeGreaterThan(w.day);
+    expect(sent.filter((m) => m.t === 'tick' && m.autoPaused)).toEqual([]);
+    expect(handler.speed).toBe('max');
   });
 });
 
@@ -201,6 +264,17 @@ describe('SimClient', () => {
     const { rid } = posted.at(-1) as { rid: number };
     reply({ t: 'reply', rid, ok: true, value: { ok: true } });
     await expect(command).resolves.toEqual({ ok: true });
+  });
+
+  it('rejects a load that the worker refuses, with the code', async () => {
+    const { client, reply } = fakeWorker();
+    const refused = client.load('not json');
+    const loaded = client.newGame(OPTIONS, null);
+    reply({ t: 'loadError', code: 'tooNew' });
+    await expect(refused).rejects.toBeInstanceOf(SaveError);
+    await expect(refused).rejects.toMatchObject({ code: 'tooNew' });
+    reply({ t: 'ready' });
+    await expect(loaded).resolves.toBeUndefined();
   });
 
   it('passes ticks to subscribers until they leave', () => {

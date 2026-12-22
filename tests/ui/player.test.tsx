@@ -194,6 +194,13 @@ test('news about the player say what happened to their money', () => {
     .toBe('Vendi 1.000 azioni di Alfa a € 9,50 per azione.');
   expect(line(['pendingCancelled', { data: { what: 'offer', reason: 'refused', amount: 4_750_00 } }]))
     .toBe('Il socio rifiuta la tua offerta per Alfa: ti tornano € 4.750.');
+  const allotted = (shares: number, paid: number, refunded: number) =>
+    line(['playerAllotment', { data: { shares, paid, refunded } }]);
+  expect(allotted(100, 500_00, 0)).toBe('Ricevi 100 azioni di Alfa per € 500.');
+  expect(allotted(1, 5_00, 95_00)).toBe('Ricevi 1 azione di Alfa per € 5: ti tornano € 95.');
+  expect(allotted(0, 0, 100_00)).toBe('Non ricevi azioni di Alfa: ti tornano € 100.');
+  expect(line(['playerDividend', { data: { gross: 100_00, tax: 26_00, net: 74_00 } }]))
+    .toBe('Ricevi da Alfa € 74 di dividendi, tolte le imposte.');
   expect(line(['playerForcedSale', { data: { shares: 10, amount: 100_00 } }]))
     .toBe('Eri in rosso: il gioco vende al posto tuo 10 azioni di Alfa, per € 100.');
   expect(line(['pendingCancelled', { data: { what: 'listing', reason: 'outOfCash', shares: 1 } }]))

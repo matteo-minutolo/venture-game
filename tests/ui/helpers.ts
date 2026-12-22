@@ -32,6 +32,8 @@ export function position(change: Partial<PositionView> = {}): PositionView {
   };
 }
 
+const cannot = { available: false, reason: 'belowThreshold' } as const;
+
 /** Alfa, a private company of 100,000 shares. */
 export function companyView(change: Partial<CompanyView> = {}): CompanyView {
   const guess = { low: 900_000_00, high: 1_100_000_00, exact: false };
@@ -43,7 +45,8 @@ export function companyView(change: Partial<CompanyView> = {}): CompanyView {
     },
     tombstone: null, acquirer: null, ceo: null, qualityStars: null, access: 'outsider', profitY: null,
     cash: null, employees: 5, price: null, history: null, holders: [], openRound: null, openMotions: [],
-    news: [], sharesOutstanding: 100_000, position: null, ...change,
+    news: [], sharesOutstanding: 100_000, position: null, canPropose: false,
+    proposals: { replaceCeo: cannot, dividend: cannot, seekSale: cannot, liquidation: cannot }, ...change,
   };
 }
 

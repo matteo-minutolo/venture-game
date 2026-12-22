@@ -70,6 +70,8 @@ const newsTag: Record<NewsKind, string> = {
   playerTrade: 'Scambio',
   playerForcedSale: 'Vendita',
   pendingCancelled: 'Annullato',
+  playerAllotment: 'Assegnazione',
+  playerDividend: 'Dividendo',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -108,6 +110,8 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   playerTrade: { plain: 'Scambio di quote di {company}.' },
   playerForcedSale: { plain: 'Vendita forzata di quote di {company}.' },
   pendingCancelled: { plain: 'Operazione su {company} annullata.' },
+  playerAllotment: { plain: 'Si chiude l’aumento di capitale di {company} che avevi sottoscritto.' },
+  playerDividend: { plain: 'Ricevi un dividendo da {company}.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -571,6 +575,10 @@ export const it = {
     bought: 'Compri {shares} di {company} a {price} per azione.',
     sold: 'Vendi {shares} di {company} a {price} per azione.',
     forcedSale: 'Eri in rosso: il gioco vende al posto tuo {shares} di {company}, per {amount}.',
+    allotted: 'Ricevi {shares} di {company} per {paid}.',
+    allottedInPart: 'Ricevi {shares} di {company} per {paid}: ti tornano {refunded}.',
+    notAllotted: 'Non ricevi azioni di {company}: ti tornano {refunded}.',
+    dividendReceived: 'Ricevi da {company} {net} di dividendi, tolte le imposte.',
     cancelled: {
       offer: {
         refused: 'Il socio rifiuta la tua offerta per {company}: ti tornano {amount}.',

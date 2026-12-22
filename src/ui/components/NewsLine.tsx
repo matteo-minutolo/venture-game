@@ -17,6 +17,11 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
   if (kind === 'playerTrade' && data.shares !== undefined) {
     return data.side === 'buy' ? it.news.bought : it.news.sold;
   }
+  if (kind === 'playerAllotment' && data.shares !== undefined) {
+    if (data.shares === 0) return it.news.notAllotted;
+    return data.refunded === 0 ? it.news.allotted : it.news.allottedInPart;
+  }
+  if (kind === 'playerDividend' && data.net !== undefined) return it.news.dividendReceived;
   if (kind === 'playerForcedSale' && data.shares !== undefined) return it.news.forcedSale;
   if (kind === 'pendingCancelled') {
     const byReason: Record<string, Record<string, string>> = it.news.cancelled;
@@ -63,6 +68,10 @@ function wordOf(n: NewsView, key: string): ReactNode {
       return <span className="num">{fmtShares(Number(n.data.shares))}</span>;
     case 'price':
       return <span className="num">{fmtMoney(Number(n.data.pricePerShare))}</span>;
+    case 'paid':
+    case 'refunded':
+    case 'net':
+      return <span className="num">{fmtMoney(Number(n.data[key]))}</span>;
     case 'round':
       return it.round[n.data.label as Round['label']] ?? it.common.none;
     case 'motion':

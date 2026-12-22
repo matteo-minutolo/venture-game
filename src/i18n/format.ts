@@ -55,6 +55,11 @@ export function fmtMoney(c: Cents): string {
   return `${sign(c)}${currency} ${digits(c / EURO, decimals)}`;
 }
 
+/** To the cent, whatever the size: for amounts the player is about to agree to. */
+export function fmtExactMoney(c: Cents): string {
+  return `${sign(c)}${currency} ${digits(c / EURO, c % EURO === 0 ? 0 : 2)}`;
+}
+
 /** Without the currency, for the axis of a chart. */
 export function fmtAxisMoney(c: Cents): string {
   const unit = unitOf(c);
@@ -78,9 +83,11 @@ function faithful(size: Cents, unit: Unit, from: number): { decimals: number; ok
   return { decimals: MAX_DECIMALS, ok: false };
 }
 
-/** Sizes of 100 units and more, and all thousands, need no decimals. */
-const fewestDecimals = (size: Cents, unit: Unit) =>
-  size >= 100 * unit.size || unit === THOUSAND || unit === ONE ? 0 : 1;
+/** Sizes of 100 units and more, and all thousands, need no decimals; a few euros need their cents. */
+function fewestDecimals(size: Cents, unit: Unit): number {
+  if (size >= 100 * unit.size || unit === THOUSAND) return 0;
+  return unit === ONE ? 2 : 1;
+}
 
 /** Two sizes, the first no larger, in the unit of the second unless that would mislead. */
 function sizeRange(small: Cents, large: Cents): string {
@@ -110,7 +117,7 @@ function sizeRange(small: Cents, large: Cents): string {
 /** An exact figure as a value, any other as a range, or as "about" where its ends look the same. */
 export function fmtEstimate(e: Estimate, kind: 'money' | 'number'): string {
   const one = kind === 'money' ? fmtMoney : fmtNumber;
-  if (e.exact) return one(e.low);
+  if (e.exact || (e.low === 0 && e.high === 0)) return one(e.low);
   const [low, high] = [one(e.low), one(e.high)];
   if (e.low === e.high || (kind === 'number' && low === high)) return `${it.format.about}${low}`;
   if (kind === 'number') return `${low}–${high}`;
@@ -119,13 +126,32 @@ export function fmtEstimate(e: Estimate, kind: 'money' | 'number'): string {
   return e.low < 0 ? withMinus(sizeRange(-e.high, -e.low)) : sizeRange(e.low, e.high);
 }
 
-/** The sign goes before the currency, and after "about". */
-const withMinus = (range: string) => range.replace(currency, `−${currency}`);
+/** The sign goes before the currency, after "about", and on both ends if each has its own unit. */
+const withMinus = (range: string) =>
+  range.replace(currency, `−${currency}`).replace(' – ', ` – −${currency} `);
 
 /** `x` is a fraction: 0.042 is 4,2%. */
 export function fmtPct(x: number): string {
   if (x > 0 && x < 0.0005) return '<0,1%';
   return `${sign(x)}${digits(x * 100, 1)}%`;
+}
+
+/** A part of a company; small ones, common for the player, with two decimals. */
+export function fmtStake(x: number): string {
+  if (x === 0) return '0%';
+  if (x < 0.0001) return '<0,01%';
+  return `${digits(x * 100, x < 0.01 ? 2 : 1)}%`;
+}
+
+/** A gain or loss as a fraction of the cost, always with its sign. */
+export function fmtGain(e: Estimate): string {
+  const one = (x: number) => {
+    const text = digits(x * 100, e.exact ? 1 : 0);
+    if (Number(text.replace(/\D/g, '')) === 0) return `${text}%`;
+    return `${x < 0 ? '−' : '+'}${text}%`;
+  };
+  const [low, high] = [one(e.low), one(e.high)];
+  return low === high ? low : `${low} – ${high}`;
 }
 
 /** Takes `YYYY-MM-DD`. */
@@ -146,4 +172,12 @@ export function parseAmount(s: string): Cents | null {
   if (unit === undefined) return null;
   const cents = Math.round(Number(`${whole!.replaceAll('.', '')}.${fraction}`) * unit);
   return cents > 0 && Number.isSafeInteger(cents) ? cents : null;
+}
+
+/** Reads a positive whole number, with or without dots; null if it is anything else. */
+export function parseCount(s: string): number | null {
+  const text = s.trim();
+  if (!/^(\d+|\d{1,3}(?:\.\d{3})+)$/.test(text)) return null;
+  const n = Number(text.replaceAll('.', ''));
+  return n > 0 && Number.isSafeInteger(n) ? n : null;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
-  fmtAxisMoney, fmtDate, fmtEstimate, fmtMoney, fmtNumber, fmtPct, parseAmount,
+  fmtAxisMoney, fmtDate, fmtEstimate, fmtExactMoney, fmtGain, fmtMoney, fmtNumber, fmtPct, fmtStake,
+  parseAmount, parseCount,
 } from '../../src/i18n/format';
 
 const range = (low: number, high: number) => ({ low, high, exact: false });
@@ -48,11 +49,16 @@ describe('fmtEstimate', () => {
     expect(fmtEstimate(range(60_000_00, 1_600_000_00), 'money')).toBe('€ 60 mila – 1,6 mln');
   });
 
+  test('keeps the cents of small ranges, such as the value of a share', () => {
+    expect(fmtEstimate(range(68, 82), 'money')).toBe('€ 0,68–0,82');
+    expect(fmtEstimate(range(8_90, 13_05), 'money')).toBe('€ 8,90–13,05');
+  });
+
   test('keeps the unit of each end across every size', () => {
     expect(fmtEstimate(range(120_000_00, 1_600_000_00), 'money')).toBe('€ 120 mila – 1,6 mln');
     expect(fmtEstimate(range(900_00, 1_600_00), 'money')).toBe('€ 900 – 1,6 mila');
     expect(fmtEstimate(range(40_000_000_00, 1_200_000_000_00), 'money')).toBe('€ 40,0 mln – 1,2 mld');
-    expect(fmtEstimate(range(-1_600_000_00, -60_000_00), 'money')).toBe('−€ 60 mila – 1,6 mln');
+    expect(fmtEstimate(range(-1_600_000_00, -60_000_00), 'money')).toBe('−€ 60 mila – −€ 1,6 mln');
     expect(fmtEstimate(range(0, 1_600_000_00), 'money')).toBe('€ 0–1,6 mln');
   });
 
@@ -90,7 +96,7 @@ describe('fmtEstimate', () => {
     expect(fmtEstimate(range(150_100_000_00, 150_400_000_00), 'money')).toBe('€ 150,1–150,4 mln');
     expect(fmtEstimate(range(5_211_000_000_00, 5_212_000_000_00), 'money')).toBe('~€ 5,2 mld');
     expect(fmtEstimate(range(5_200_000_000_00, 5_200_000_000_00), 'money')).toBe('~€ 5,2 mld');
-    expect(fmtEstimate(range(0, 0), 'money')).toBe('~€ 0');
+    expect(fmtEstimate(range(0, 0), 'money')).toBe('€ 0'); // nothing is nothing
     expect(fmtEstimate(range(7, 7), 'number')).toBe('~7');
   });
 });
@@ -112,6 +118,34 @@ test('fmtPct has one decimal', () => {
   expect(fmtPct(1)).toBe('100,0%');
   expect(fmtPct(0.0001)).toBe('<0,1%');
   expect(fmtPct(0)).toBe('0,0%');
+});
+
+test('fmtExactMoney leaves nothing out', () => {
+  expect(fmtExactMoney(12_345_678_90)).toBe('€ 12.345.678,90');
+  expect(fmtExactMoney(25_000_00)).toBe('€ 25.000');
+  expect(fmtExactMoney(-1_234_05)).toBe('−€ 1.234,05');
+});
+
+test('fmtStake keeps two decimals for small stakes', () => {
+  expect(fmtStake(0.00484)).toBe('0,48%');
+  expect(fmtStake(0.00001)).toBe('<0,01%');
+  expect(fmtStake(0.1234)).toBe('12,3%');
+  expect(fmtStake(0)).toBe('0%');
+});
+
+test('fmtGain signs both gains and losses', () => {
+  expect(fmtGain({ low: 0.2012, high: 0.2012, exact: true })).toBe('+20,1%');
+  expect(fmtGain({ low: -0.124, high: 0.08, exact: false })).toBe('−12% – +8%');
+  expect(fmtGain({ low: 0.081, high: 0.079, exact: false })).toBe('+8%');
+  expect(fmtGain({ low: 0, high: 0, exact: true })).toBe('0,0%');
+});
+
+test('parseCount reads whole numbers only', () => {
+  expect(parseCount('1.000')).toBe(1000);
+  expect(parseCount(' 25000 ')).toBe(25_000);
+  for (const s of ['', '0', '-1', '1,5', '1.00', 'abc', '10 mila', '99999999999999999999']) {
+    expect(parseCount(s), s).toBeNull();
+  }
 });
 
 test('fmtDate', () => {

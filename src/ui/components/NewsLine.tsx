@@ -23,6 +23,7 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
   }
   if (kind === 'playerDividend' && data.net !== undefined) return it.news.dividendReceived;
   if (kind === 'playerForcedSale' && data.shares !== undefined) return it.news.forcedSale;
+  if (kind === 'bidReceived' && data.shares !== undefined) return it.news.bidReceived;
   if (kind === 'pendingCancelled') {
     const byReason: Record<string, Record<string, string>> = it.news.cancelled;
     return byReason[data.what as string]?.[data.reason as string];

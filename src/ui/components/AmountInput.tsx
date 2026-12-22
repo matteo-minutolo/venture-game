@@ -13,6 +13,8 @@ interface Props {
   tooMuch?: string;
   /** Any other reason to refuse an amount. */
   check?(value: number): string | null;
+  /** What the field holds at first; nothing if left out. */
+  initial?: number;
   /** The text of a button that writes the largest amount. */
   fillAll?: string;
   /** Something to compare the amount with, beside the label. */
@@ -24,9 +26,9 @@ interface Props {
 }
 
 export function AmountInput(props: Props) {
-  const { label, unit = 'money', available, tooMuch, check, fillAll, hint, echo, onValid } = props;
+  const { label, unit = 'money', available, tooMuch, check, initial, fillAll, hint, echo, onValid } = props;
   const id = useId();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initial === undefined ? '' : fmtNumber(initial));
   const isMoney = unit === 'money';
 
   const parsed = isMoney ? parseAmount(text) : parseCount(text);

@@ -198,7 +198,8 @@ export interface Tombstone {
 export type NewsKind =
   | 'founded' | 'roundOpened' | 'roundClosed' | 'roundFailed' | 'acquired' | 'ipo' | 'dividend'
   | 'bankrupt' | 'liquidated' | 'ceoChanged' | 'motionOpened' | 'motionResolved' | 'death'
-  | 'playerTrade' | 'playerForcedSale' | 'pendingCancelled' | 'playerAllotment' | 'playerDividend';
+  | 'playerTrade' | 'playerForcedSale' | 'pendingCancelled' | 'playerAllotment' | 'playerDividend'
+  | 'bidReceived';
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -271,6 +272,22 @@ export interface BuyOffer {
   decidesDay: Day;
 }
 
+/**
+ * An investor's unasked bid for some of the player's shares of a private company.
+ * Nothing is set aside for it: it stands as long as the buyer can pay.
+ */
+export interface Bid {
+  id: Id;
+  companyId: Id;
+  buyerId: Id;
+  /** The most the buyer takes; the player may sell fewer. */
+  shares: number;
+  pricePerShare: Cents;
+  openedDay: Day;
+  /** The first day on which it is no longer there. */
+  expiresDay: Day;
+}
+
 /** What only the player has; their cash and shares are kept like everyone's. */
 export interface PlayerState {
   /** Index into `Params.lifestyles`. */
@@ -286,6 +303,8 @@ export interface PlayerState {
   gameOver: boolean;
   listings: Record<Id, Listing>;
   offers: Record<Id, BuyOffer>;
+  /** What investors have offered for the player's private shares and still stands. */
+  bids: Record<Id, Bid>;
   /** Monthly, as far as the player can tell what they own is worth; the last 600. */
   netWorthHistory: { day: Day; value: Cents }[];
 }
@@ -357,6 +376,8 @@ export interface Attention {
    * them, on which the player has not voted yet.
    */
   motionIds: Id[];
+  /** Bids for the player's shares still awaiting an answer, ascending. */
+  bidIds: Id[];
 }
 
 /** Who the player is and how rich they start. */
@@ -377,6 +398,8 @@ export type Command =
   | { c: 'cancelOffer'; offerId: Id }
   | { c: 'listForSale'; companyId: Id; shares: number; pricePerShare: Cents }
   | { c: 'cancelListing'; listingId: Id }
+  | { c: 'acceptBid'; bidId: Id; shares: number }
+  | { c: 'refuseBid'; bidId: Id }
   | { c: 'setLifestyle'; level: 0 | 1 | 2 }
   | { c: 'castVote'; motionId: Id; vote: 'yes' | 'no' }
   | { c: 'proposeMotion'; companyId: Id; kind: ProposableKind }

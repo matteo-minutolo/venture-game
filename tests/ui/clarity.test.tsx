@@ -14,7 +14,7 @@ import { FakeWorker, HEADER, RULES, character, companyView, giveSize, motion, ne
 
 const initial = useStore.getState();
 const initialLibrary = useLibrary.getState();
-const NOTHING: DealsView = { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [] };
+const NOTHING: DealsView = { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [], bids: [] };
 const QUIET: OverviewView = { netWorthSeries: [], pending: [], pendingRounds: [], news: [], warnings: [] };
 const ANNA = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
 const HOLDING = {

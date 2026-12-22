@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { Cents, Stage } from '../../engine/types';
-import type { DealsView, ListingView, OfferView, RoundView } from '../../engine/viewTypes';
+import type { BidView, DealsView, ListingView, OfferView, RoundView, RulesView } from '../../engine/viewTypes';
 import { fmtDate, fmtEstimateOfOffer, fmtNumber, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { BidActions } from '../components/actions/BidActions';
 import { withdrawListing, withdrawOffer } from '../components/actions/PrivateActions';
 import { withdrawSubscription } from '../components/actions/RoundAction';
 import { ProposalButton } from '../components/ConfirmDialog';
@@ -71,8 +72,8 @@ const withdrawal = <T extends Deal>(proposalOf: (d: T, cash: Cents) => Proposal)
   ),
 });
 
-const sharesOf = (d: OfferView | ListingView) => <span className="num">{fmtNumber(d.shares)}</span>;
-const totalOf = (d: OfferView | ListingView) => d.shares * d.pricePerShare;
+const sharesOf = (d: OfferView | ListingView | BidView) => <span className="num">{fmtNumber(d.shares)}</span>;
+const totalOf = (d: OfferView | ListingView | BidView) => d.shares * d.pricePerShare;
 
 const STAGES: Stage[] = ['idea', 'seed', 'early', 'growth', 'mature', 'decline'];
 
@@ -146,6 +147,47 @@ const OFFERS: Columns<OfferView> = [
   withdrawal(withdrawOffer),
 ];
 
+/** The bids received; accepting one needs the tax rate, which comes with the rules. */
+const bidColumns = (rules: RulesView | undefined): Columns<BidView> => [
+  { ...company(), width: 'minmax(120px, 1.4fr)' },
+  { id: 'buyer', title: column.buyer, width: 'minmax(110px, 1.2fr)', cell: (b) => b.buyerName },
+  { id: 'shares', title: column.shares, width: '84px', numeric: true, cell: sharesOf },
+  { ...amount('price', column.price, (b) => b.pricePerShare), width: 'minmax(84px, 0.6fr)' },
+  { ...amount('total', column.total, totalOf), width: 'minmax(96px, 0.7fr)' },
+  {
+    id: 'estimate',
+    title: column.shareEstimate,
+    width: 'minmax(112px, 0.9fr)',
+    numeric: true,
+    cell: (b) => (
+      <span className="num" title={it.common.estimateHelp}>
+        {fmtEstimateOfOffer(b.estimate, { agreed: b.pricePerShare, verdict: b.verdict })}
+      </span>
+    ),
+  },
+  {
+    id: 'verdict',
+    title: column.offer,
+    width: 'minmax(128px, 0.8fr)',
+    cell: (b) => <VerdictTag verdict={b.verdict} help={t.bid.verdictHelp} />,
+  },
+  {
+    id: 'expires',
+    title: column.expires,
+    width: 'minmax(84px, 0.6fr)',
+    numeric: true,
+    cell: (b) => <span className="num" title={fmtDate(b.expiresIso)}>{daysLeft(b.daysLeft)}</span>,
+  },
+  {
+    id: 'action',
+    title: column.action,
+    width: '150px',
+    numeric: true,
+    // With a key: another bid in the same row must not take over an open dialog.
+    cell: (b) => <BidActions key={b.id} bid={b} rules={rules} />,
+  },
+];
+
 /** What makes a sale unlikely. */
 function ListingNotes({ listing }: { listing: ListingView }) {
   return (
@@ -166,11 +208,12 @@ const LISTINGS: Columns<ListingView> = [
   withdrawal(withdrawListing),
 ];
 
-function DealsTable<T extends Deal>({ tab, rows, columns, layout }: {
+function DealsTable<T extends Deal>({ tab, rows, columns, layout, rowTestId }: {
   tab: Exclude<DealsTab, 'rounds'>;
   rows: T[];
   columns: Columns<T>;
-  layout?: 'tall';
+  layout?: 'tall' | 'dense';
+  rowTestId?: string;
 }) {
   const go = useStore((s) => s.go);
   if (rows.length === 0) return <p className="empty">{t.empty[tab]}</p>;
@@ -183,6 +226,7 @@ function DealsTable<T extends Deal>({ tab, rows, columns, layout }: {
       onOpen={(d) => go('company', { companyId: d.companyId })}
       rowsKey={tab}
       layout={layout}
+      rowTestId={rowTestId}
     />
   );
 }
@@ -208,7 +252,7 @@ function RoundsTable({ rounds }: { rounds: RoundView[] }) {
   );
 }
 
-function table(tab: DealsTab, deals: DealsView) {
+function table(tab: DealsTab, deals: DealsView, rules: RulesView | undefined) {
   switch (tab) {
     case 'rounds':
       return <RoundsTable rounds={deals.openRounds} />;
@@ -216,6 +260,10 @@ function table(tab: DealsTab, deals: DealsView) {
       return <DealsTable key={tab} tab={tab} rows={deals.mySubscriptions} columns={SUBSCRIPTIONS} />;
     case 'offers':
       return <DealsTable key={tab} tab={tab} rows={deals.myOffers} columns={OFFERS} />;
+    case 'received':
+      return (
+        <DealsTable key={tab} tab={tab} rows={deals.bids} columns={bidColumns(rules)} layout="dense" rowTestId="bid-row" />
+      );
     case 'listings':
       return <DealsTable key={tab} tab={tab} rows={deals.myListings} columns={LISTINGS} layout="tall" />;
   }
@@ -227,10 +275,12 @@ export function Deals() {
   const setTab = useStore((s) => s.setDealsTab);
   const { answer, failed } = useSimQuery<DealsView>('deals');
   const deals = answer?.value;
+  const rules = useSimQuery<RulesView>('rules').answer?.value;
   const counts: Record<DealsTab, number> = {
     rounds: deals?.openRounds.length ?? 0,
     subscriptions: deals?.mySubscriptions.length ?? 0,
     offers: deals?.myOffers.length ?? 0,
+    received: deals?.bids.length ?? 0,
     listings: deals?.myListings.length ?? 0,
   };
   const tabs = (Object.keys(counts) as DealsTab[]).map((value) => ({
@@ -248,7 +298,7 @@ export function Deals() {
             <Segmented label={t.tabs} options={tabs} value={tab} onChange={setTab} />
           </div>
           <p className="quiet table-note">{t.help[tab]}</p>
-          {table(tab, deals)}
+          {table(tab, deals, rules)}
         </>
       )}
       {failed && deals === undefined && <p className="empty">{it.common.failed}</p>}

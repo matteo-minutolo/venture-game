@@ -15,26 +15,42 @@ function oldRules(w: World): void {
 
 for (const seed of [1, 2, 3]) {
   it(`reselling makes no money in 5 years (seed ${seed})`, () => {
+    // Both take every bid they receive.
     const cautious = playFlipper(seed, 5, TACTICS);
     const bold = playFlipper(seed, 5, BOLD);
     // The same choice of rounds without selling, only for comparison.
     const control = playFlipper(seed, 5, { ...TACTICS, resell: false });
     console.log(
-      `seed ${seed}: flipper ${euros(cautious.worth)} (${cautious.rounds} rounds, ${cautious.sold} lots sold),`,
-      `bold ${euros(bold.worth)}, without reselling ${euros(control.worth)}`,
+      `seed ${seed}: flipper ${euros(cautious.worth)} (${cautious.rounds} rounds, ${cautious.sold} lots sold,`,
+      `${cautious.bids} of them to bidders), bold ${euros(bold.worth)} (${bold.bids} to bidders),`,
+      `without reselling ${euros(control.worth)}`,
     );
-    for (const { worth, rounds, sold } of [cautious, bold]) {
+    for (const { worth, rounds, sold, bids } of [cautious, bold]) {
       expect(worth).toBeLessThan(START);
       // The tactics must really have been tried.
       expect(rounds).toBeGreaterThan(50);
       expect(sold).toBeGreaterThan(20);
+      expect(bids).toBeGreaterThan(10);
     }
+  }, 300_000);
+
+  it(`nor does taking only the bids that pay well, or none (seed ${seed})`, () => {
+    const dear = playFlipper(seed, 5, { ...TACTICS, bids: 'dear' });
+    const none = playFlipper(seed, 5, { ...TACTICS, bids: 'none' });
+    console.log(
+      `seed ${seed}: taking only dear bids ${euros(dear.worth)} (${dear.bids} taken),`,
+      `taking none ${euros(none.worth)}`,
+    );
+    expect(dear.worth).toBeLessThan(START);
+    expect(none.worth).toBeLessThan(START);
+    expect(dear.bids).toBeGreaterThan(0);
   }, 300_000);
 
   // Without this, the test above could pass because the flipper plays badly.
   it(`it is the rule on listings that stops it (seed ${seed})`, () => {
-    const cautious = playFlipper(seed, 5, TACTICS, oldRules);
-    const bold = playFlipper(seed, 5, BOLD, oldRules);
+    // Without the bids, which came later and pay less than those listings did.
+    const cautious = playFlipper(seed, 5, { ...TACTICS, bids: 'none' }, oldRules);
+    const bold = playFlipper(seed, 5, { ...BOLD, bids: 'none' }, oldRules);
     console.log(`seed ${seed}, old rules: flipper ${euros(cautious.worth)}, bold ${euros(bold.worth)}`);
     // The bold one risks so much on each company that luck may ruin them all the same.
     expect(cautious.worth).toBeGreaterThan(START);

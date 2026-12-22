@@ -1,16 +1,17 @@
-/** What the player is waiting for: subscriptions, buy offers and listings, and how they are called off. */
+/** What the player is waiting for: subscriptions, buy offers, listings and bids received, and how they are called off. */
 import { transfer } from './ledger';
 import { addNews } from './news';
 import { playerOf } from './playerBooks';
 import { withdraw } from './rounds';
 import { ESCROW } from './types';
-import type { BuyOffer, Id, Listing, World } from './types';
+import type { Bid, BuyOffer, Id, Listing, World } from './types';
 
 /**
  * Why something pending ended: the company is gone or no longer private, or may
- * soon be; the seller said no; or the player ran out of money.
+ * soon be; the seller said no; the player ran out of money; and, for a bid they
+ * received, its days are over, or the buyer no longer has the money or the player the shares.
  */
-export type CancelReason = 'company' | 'refused' | 'outOfCash';
+export type CancelReason = 'company' | 'refused' | 'outOfCash' | 'expired' | 'withdrawn';
 
 /** The company may already be gone: the entry concerns the player anyway. */
 function report(w: World, companyId: Id, data: Record<string, number | string>): void {
@@ -42,6 +43,12 @@ export function cancelListing(w: World, listing: Listing, reason: CancelReason):
   report(w, listing.companyId, { what: 'listing', reason, shares: listing.shares });
 }
 
+/** Calls off a bid the player has received; nothing was set aside for it. */
+export function cancelBid(w: World, bid: Bid, reason: CancelReason): void {
+  delete playerOf(w)!.state.bids[bid.id];
+  report(w, bid.companyId, { what: 'bid', reason, shares: bid.shares });
+}
+
 /** Withdraws the player from a round; does nothing if they have not subscribed to it. */
 export function cancelSubscription(w: World, roundId: Id, reason: CancelReason): void {
   const round = w.rounds[roundId]!;
@@ -59,9 +66,12 @@ export function cancelSubscription(w: World, roundId: Id, reason: CancelReason):
 export function cancelPendingOn(w: World, companyId: Id): void {
   const player = playerOf(w);
   if (player === null) return;
-  const { offers, listings } = player.state;
+  const { offers, listings, bids } = player.state;
   for (const offer of Object.values(offers)) {
     if (offer.companyId === companyId) cancelOffer(w, offer, 'company');
+  }
+  for (const bid of Object.values(bids)) {
+    if (bid.companyId === companyId) cancelBid(w, bid, 'company');
   }
   const roundId = w.companies[companyId]?.lastRoundId ?? null;
   if (roundId !== null) cancelSubscription(w, roundId, 'company');

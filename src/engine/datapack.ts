@@ -242,6 +242,17 @@ export interface ModelParams {
   listingViewersPerWeek: number;
   /** Most they pay for it, relative to their own estimate: such shares are hard to sell again. */
   listingBuyerDiscount: number;
+  /** Unasked bids of investors for the player's shares of private companies. */
+  bids: {
+    /** Bids expected in a year for each private company held, when its public stars are average. */
+    perYear: number;
+    /** Relative change of that per public star, of company and CEO together, above the middle of the scale. */
+    perStar: number;
+    /** [min, max] price, relative to what the buyer thinks such shares go for. */
+    price: [number, number];
+    /** Days for which a bid stands. */
+    days: number;
+  };
   /** Share of a yearly profit that a mature company proposes to pay as dividend. */
   dividendPayout: number;
   /** Acquisitions and the stock market. */
@@ -484,6 +495,12 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
   }),
   listingViewersPerWeek: count,
   listingBuyerDiscount: fraction,
+  bids: z.strictObject({
+    perYear: z.number().nonnegative(),
+    perStar: z.number().nonnegative(),
+    price: range,
+    days: positiveCount,
+  }),
   dividendPayout: fraction,
   mna: z.strictObject({
     offerProbabilityM: z.strictObject({

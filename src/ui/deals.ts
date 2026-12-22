@@ -12,7 +12,7 @@ export function fullAllotment(r: RoundView, amount: Cents): { shares: number; st
 
 /** Gain and tax of selling some of the player's shares, by the rules of the engine's books. */
 export function saleOutcome(
-  { cost, shares, lossCarry }: PositionView,
+  { cost, shares, lossCarry }: Pick<PositionView, 'cost' | 'shares' | 'lossCarry'>,
   sold: number,
   proceeds: Cents,
   taxRate: number,

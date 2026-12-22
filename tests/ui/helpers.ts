@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { Command, CommandResult, NewsKind } from '../../src/engine/types';
+import type { Command, CommandResult, ErrorCode, NewsKind } from '../../src/engine/types';
 import type {
   CharacterView, CompanyView, Header, MotionView, NewsView, PositionView, RoundView, RulesView,
 } from '../../src/engine/viewTypes';
@@ -10,7 +10,7 @@ import type { FromWorker, Speed, ToWorker } from '../../src/worker/protocol';
 
 export const HEADER: Header = {
   dateIso: '2027-01-01', day: 0, cash: 0, netWorth: { low: 0, high: 0, exact: true },
-  pendingDecisions: 0, pendingRoundIds: [], gameOver: false,
+  pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], gameOver: false,
 };
 
 export const RULES: RulesView = {
@@ -109,6 +109,8 @@ export class FakeWorker {
   /** What its ticks say. */
   static header: Header = HEADER;
   posted: ToWorker[] = [];
+  /** Why it turns every command down; null to do them all. */
+  refuse: ErrorCode | null = null;
   terminated = false;
   onmessage: ((e: { data: FromWorker }) => void) | null = null;
   onerror: ((e: { message: string }) => void) | null = null;
@@ -126,7 +128,8 @@ export class FakeWorker {
         this.onmessage?.({ data: { t: 'tick', header: FakeWorker.header, autoPaused: false } });
       }
       if (m.t === 'command') {
-        this.onmessage?.({ data: { t: 'reply', rid: m.rid, ok: true, value: { ok: true } } });
+        const value = this.refuse === null ? { ok: true } : { ok: false, error: this.refuse };
+        this.onmessage?.({ data: { t: 'reply', rid: m.rid, ok: true, value } });
       }
       if (m.t === 'query') {
         this.onmessage?.({ data: { t: 'reply', rid: m.rid, ok: true, value: FakeWorker.answers[m.q] } });

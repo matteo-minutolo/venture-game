@@ -36,9 +36,12 @@ export function ListedTag() {
 }
 
 /** How the price of a round compares with what the player thinks: words, and a mark to run the eye over. */
-export function VerdictTag({ verdict }: Pick<RoundOffer, 'verdict'>) {
+export function VerdictTag({ verdict, help = it.market.verdictHelp }: Pick<RoundOffer, 'verdict'> & {
+  /** What is compared with what, where it is not the price of a round. */
+  help?: string;
+}) {
   return (
-    <span className={`verdict verdict-${verdict}`} title={it.market.verdictHelp}>
+    <span className={`verdict verdict-${verdict}`} title={help}>
       <svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true">
         <path d={VERDICT_MARKS[verdict]} />
       </svg>

@@ -27,13 +27,22 @@ export interface RoundAlert {
   closesIso: string;
 }
 
+/** A bid for shares of the player, for a notice. */
+export interface BidAlert {
+  bidId: Id;
+  companyId: Id;
+  companyName: string;
+}
+
 /**
- * What a day has brought that the player is told at once: a decision to take, or
- * rounds to which they may subscribe, just opened or about to close.
+ * What a day has brought that the player is told at once: a decision to take,
+ * rounds to which they may subscribe, just opened or about to close, or bids for
+ * their shares, just received.
  */
 export type TickNotice =
   | { kind: 'decision' }
-  | { kind: 'round'; stage: 'opened' | 'closing'; rounds: RoundAlert[] };
+  | { kind: 'round'; stage: 'opened' | 'closing'; rounds: RoundAlert[] }
+  | { kind: 'bid'; bids: BidAlert[] };
 
 export type FromWorker =
   | { t: 'ready' }

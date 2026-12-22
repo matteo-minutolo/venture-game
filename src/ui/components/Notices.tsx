@@ -59,6 +59,29 @@ function RoundNotice({ stage, rounds }: { stage: Stage; rounds: RoundNews[] }) {
   );
 }
 
+/** Tells of the bids just received for shares of the player. */
+function BidNotice() {
+  const bids = useStore((s) => s.bidNews);
+  const dismiss = useStore((s) => s.dismissBids);
+  const setDealsTab = useStore((s) => s.setDealsTab);
+  const [first] = bids;
+  if (first === undefined) return null;
+  const isOne = bids.length === 1;
+  const { notice } = it.deals.bid;
+  return (
+    <div className="notice" data-testid="bid-notice">
+      <p>{isOne ? fill(notice.one, { company: first.companyName }) : fill(notice.many, { n: fmtNumber(bids.length) })}</p>
+      {/* Going there takes the notice away. */}
+      <Link to="deals" className="control" onFollow={() => setDealsTab('received')}>
+        {isOne ? notice.open : notice.openMany}
+      </Link>
+      <button type="button" className="plain" onClick={dismiss}>
+        {t.close}
+      </button>
+    </div>
+  );
+}
+
 export function Notices() {
   const hasDecision = useStore((s) => s.stoppedToDecide);
   const news = useStore((s) => s.roundNews);
@@ -68,6 +91,7 @@ export function Notices() {
   return (
     <div className={`notice-place on-${screen}`} role="status">
       {hasDecision && <DecisionNotice />}
+      <BidNotice />
       {(['opened', 'closing', 'closed'] as const).map((stage) => (
         <RoundNotice key={stage} stage={stage} rounds={news.filter((r) => stageOf(r) === stage)} />
       ))}

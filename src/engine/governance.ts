@@ -151,6 +151,8 @@ export function refreshAttention(w: World): void {
     .filter((m) => awaitsPlayer(w, m))
     .map((m) => m.id)
     .sort((a, b) => a - b);
+  // Keys that are ids are read in ascending order.
+  w.attention.bidIds = Object.keys(w.player?.bids ?? {}).map(Number);
 }
 
 export function openMotion(

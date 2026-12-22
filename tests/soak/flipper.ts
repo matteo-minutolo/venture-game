@@ -1,8 +1,9 @@
 /**
  * A player who tries to live off resale: buys one share of every company that is
  * raising to see its accounts, joins the rounds that look cheap for its stars in
- * their last two days, and lists what they got well above their own estimate, a little
- * cheaper every week. They know only what the views tell.
+ * their last two days, lists what they got well above their own estimate, a little
+ * cheaper every week, and sells to every investor who comes with a bid, or only to
+ * those who bid more than the shares look worth. They know only what the views tell.
  */
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import {
@@ -23,10 +24,12 @@ export interface Tactics {
   weekly: number;
   /** Largest lot put up for sale, at the price asked. */
   lot: Cents;
+  /** Which bids to take: all of them, those above their own estimate of the price, or none. */
+  bids: 'all' | 'dear' | 'none';
 }
 
 export const TACTICS: Tactics = {
-  resell: true, cheap: 0.92, part: 0.25, ask: 1.26, weekly: 0.97, lot: Infinity,
+  resell: true, cheap: 0.92, part: 0.25, ask: 1.26, weekly: 0.97, lot: Infinity, bids: 'all',
 };
 
 const middle = ({ low, high }: Estimate) => Math.sqrt(Math.max(0, low) * Math.max(0, high));
@@ -52,7 +55,7 @@ export function playFlipper(
   years: number,
   tactics: Tactics,
   adjust: (w: World) => void = () => {},
-): { worth: Cents; sold: number; rounds: number } {
+): { worth: Cents; sold: number; rounds: number; bids: number } {
   const w = createWorld(loadDataPack(rawFittizioIt), { seed, scale: 0.3 });
   adjust(w);
   const me = addPlayer(w, {
@@ -63,11 +66,31 @@ export function playFlipper(
   /** Weeks each company has been up for sale. */
   const weeks: Record<Id, number> = {};
   let rounds = 0;
+  let bids = 0;
 
   for (let day = 0; day < years * 365; day++) {
     advanceDay(w);
-    const { openRounds, myOffers, myListings } = dealsView(w, me);
+    const deals = dealsView(w, me);
+    const { openRounds, myOffers } = deals;
+    let { myListings } = deals;
     const mine = new Map(portfolioView(w, me).map((row) => [row.companyId, row]));
+
+    for (const bid of tactics.resell && tactics.bids !== 'none' ? deals.bids : []) {
+      const row = mine.get(bid.companyId)!;
+      if (tactics.bids === 'dear' && bid.pricePerShare <= perShare(w, me, row)) continue;
+      // What is up for sale cannot go to the bidder: the listings of the company are withdrawn first.
+      const listed = myListings.filter((l) => l.companyId === bid.companyId);
+      for (const { id } of listed) applyCommand(w, { c: 'cancelListing', listingId: id });
+      myListings = myListings.filter((l) => !listed.includes(l));
+      // One share stays, as below.
+      const shares = Math.min(bid.shares, row.shares - 1);
+      if (shares > 0 && applyCommand(w, { c: 'acceptBid', bidId: bid.id, shares }).ok) {
+        bids += 1;
+        const left = (row.shares - shares) / row.shares;
+        const value = { ...row.value, low: row.value.low * left, high: row.value.high * left };
+        mine.set(bid.companyId, { ...row, shares: row.shares - shares, value });
+      }
+    }
 
     for (const r of openRounds) {
       const row = mine.get(r.companyId);
@@ -114,5 +137,5 @@ export function playFlipper(
     (sum, row) => sum + middle(row.value), headerView(w, me).cash,
   );
   const sold = w.news.filter((n) => n.kind === 'playerTrade' && n.data.side === 'sell').length;
-  return { worth: Math.round(worth), sold, rounds };
+  return { worth: Math.round(worth), sold, rounds, bids };
 }

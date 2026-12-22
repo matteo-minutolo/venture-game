@@ -687,17 +687,17 @@ describe('what waits for the player', () => {
     propose('liquidation');
     const own = latest();
     // Their own proposal still needs their vote.
-    expect(w.attention).toEqual({ motionIds: [a.id, b.id, own.id] });
+    expect(w.attention).toEqual({ motionIds: [a.id, b.id, own.id], bidIds: [] });
     expect(headerView(w, player).pendingDecisions).toBe(3);
     vote(a, 'no');
-    expect(w.attention).toEqual({ motionIds: [b.id, own.id] });
+    expect(w.attention).toEqual({ motionIds: [b.id, own.id], bidIds: [] });
     expect(headerView(w, player).pendingDecisions).toBe(2);
     advanceDay(w);
     // The others have voted, but it still waits for the player.
-    expect(w.attention).toEqual({ motionIds: [b.id, own.id] });
+    expect(w.attention).toEqual({ motionIds: [b.id, own.id], bidIds: [] });
     advanceDays(w, 13);
     expect(b.status).toBe('rejected');
-    expect(w.attention).toEqual({ motionIds: [] });
+    expect(w.attention).toEqual({ motionIds: [], bidIds: [] });
     expect(headerView(w, player).pendingDecisions).toBe(0);
     expect(headerView(w, WORLD).pendingDecisions).toBe(0);
   });

@@ -18,24 +18,26 @@ import { createWorld } from '../../src/engine/worldgen';
 const pack = () => loadDataPack(rawFittizioIt);
 
 /**
- * Everything in the world but its data pack and the number of the shape of a
- * save: parameters added later change the pack of a new game, not what happens in
- * a world that does not use them.
+ * Everything that happens in the world: all of it but the data pack and the number
+ * of the shape of a save (parameters added later change the pack of a new game,
+ * not a world that does not use them), what waits for a player who is not there,
+ * and the log, which nothing in the world reads.
  */
-const fingerprint = (w: World) =>
-  createHash('sha256').update(JSON.stringify({ ...w, pack: null, version: 0 })).digest('hex');
+const fingerprint = (w: World) => createHash('sha256')
+  .update(JSON.stringify({ ...w, pack: null, version: 0, attention: null, news: null }))
+  .digest('hex');
 
 /** Taken at commit b4a22bf, before investors were sorted by day and names counted. */
 const BEFORE = [
   {
     seed: 7, scale: 0.3, days: 1200,
-    created: '0efebf8a0eabe3107499402214e214a289d73f463209ecf6b646326a45d16e10',
-    later: '0583072b8a278adf1c20bab6f19aa0ce8babd598d25bd7b9642607a9ab15bb5b',
+    created: '4763b34426a6a70036babeef7d0b94761cee020f9cbf2e27917363356c4c3437',
+    later: 'baf3e62bc80a49aab650e76ffde30e7bbf4597f3538f16d09977354dd91ad371',
   },
   {
     seed: 1, scale: 1, days: 400,
-    created: '6115a68f49598435d2a46aec2b16ede9b7574fc590ac65cdfef03eabc50898a8',
-    later: 'e2449eea8a5e4a345f9e6cb7eeb3395492590e2cbca4187cd589314ab6b8b3c7',
+    created: 'a0b5bc5d38d3ab51563941288be4b7dfd37008716f0566eef01327287ec4b980',
+    later: '53e3dfb06c472e534c89f4aff697c1b810afd451cd54b9c5520b3cac7f0f8bc6',
   },
 ];
 

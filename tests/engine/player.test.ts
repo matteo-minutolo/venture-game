@@ -90,7 +90,7 @@ describe('a world without a player', () => {
     const { player, settings, attention, ...w } = createWorld(structuredClone(pack), { seed, scale: 0.1 });
     expect(player).toBeNull();
     expect(settings).toEqual({ autoPauseOnDecision: true, pauseThreshold: 0.01 });
-    expect(attention).toEqual({ motionIds: [] });
+    expect(attention).toEqual({ motionIds: [], bidIds: [] });
     advanceDays(w as World, days);
     // The number of the shape of a save, which says nothing of how the world goes.
     w.version = 1;
@@ -100,6 +100,7 @@ describe('a world without a player', () => {
     // Nor is what a player starts with, which has changed since, or what is done about their debts.
     w.pack.params.starts.medium.salary = 0;
     delete (w.pack.params as Partial<World['pack']['params']>).forcedSaleBufferMonths;
+    delete model.bids;
     expect(createHash('sha256').update(JSON.stringify(w)).digest('hex')).toBe(hash);
   });
 });
@@ -118,7 +119,7 @@ describe('addPlayer', () => {
     expect(balance(w, id)).toBe(50_000_00);
     expect(w.player).toEqual({
       lifestyle: 0, salaryM: 2_500_00, costBasis: {}, lossCarry: 0, taxPaidTotal: 0,
-      negativeMonths: 0, gameOver: false, listings: {}, offers: {}, netWorthHistory: [],
+      negativeMonths: 0, gameOver: false, listings: {}, offers: {}, bids: {}, netWorthHistory: [],
     });
     // The story of the world does not depend on who is playing.
     expect(w.rng).toEqual(rng);

@@ -241,7 +241,7 @@ describe('views', () => {
     const { w, holder, priv } = setup();
     expect(headerView(w, WORLD)).toEqual({
       dateIso: '2027-05-15', day: w.day, cash: 0, netWorth: { low: 0, high: 0, exact: true },
-      pendingDecisions: 0, pendingRoundIds: [], gameOver: false,
+      pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], gameOver: false,
     });
     const h = headerView(w, holder);
     expect(h.netWorth.exact).toBe(false);
@@ -390,12 +390,13 @@ describe('views', () => {
       pendingCancelled: ['what', 'reason', 'amount', 'shares'],
       playerAllotment: ['roundId', 'label', 'outcome', 'shares', 'paid', 'refunded'],
       playerDividend: ['gross', 'tax', 'net'],
+      bidReceived: ['bidId', 'buyerId', 'shares', 'pricePerShare'],
     };
     const KEYS = [
       'name', 'roundId', 'label', 'targetAmount', 'raised', 'total', 'perShare', 'price',
       'pricePerShare', 'shares', 'acquirerId', 'motionId', 'motion', 'outcome', 'secret',
       'quality', 'constructor', 'side', 'amount', 'what', 'reason',
-      'paid', 'refunded', 'gross', 'tax', 'net',
+      'paid', 'refunded', 'gross', 'tax', 'net', 'bidId', 'buyerId',
     ];
     const data = Object.fromEntries(KEYS.map((k) => [k, 1]));
     const { w, outsider, priv } = setup();

@@ -5,7 +5,7 @@ import type { Command, Id, PlayerSetup, World } from '../engine/types';
 import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
-import type { RoundAlert, Speed, TickNotice } from '../worker/protocol';
+import type { BidAlert, RoundAlert, Speed, TickNotice } from '../worker/protocol';
 import { Autosave } from './autosave';
 import type { SaveReport } from './autosave';
 import { CrisisWatch } from './crisis';
@@ -28,7 +28,7 @@ export type Screen =
   | 'news' | 'rankings' | 'character' | 'games';
 
 /** What the list of operations can show. */
-export type DealsTab = 'rounds' | 'subscriptions' | 'offers' | 'listings';
+export type DealsTab = 'rounds' | 'subscriptions' | 'offers' | 'received' | 'listings';
 
 /** The kinds of news the player can choose to see. */
 export type NewsGroup = 'all' | 'births' | 'capital' | 'deals' | 'exchange' | 'ends';
@@ -120,6 +120,10 @@ interface State {
   stoppedForRound: boolean;
   /** What the notice about rounds says. */
   roundNews: readonly RoundNews[];
+  /** The same because somebody has bid for shares of the player. */
+  stoppedForBid: boolean;
+  /** The bids the player has been told of and has not looked at yet. */
+  bidNews: readonly BidAlert[];
   /** The error the simulation stopped on. */
   crash: string | null;
   screen: Screen;
@@ -136,6 +140,7 @@ interface State {
   togglePause(): void;
   dismissNotice(): void;
   dismissRounds(roundIds: Id[]): void;
+  dismissBids(): void;
   setMarket(change: Partial<MarketState>): void;
   setNews(change: Partial<NewsState>): void;
   setDealsTab(tab: DealsTab): void;
@@ -183,7 +188,8 @@ const FIRST_NEWS: NewsState = { group: 'all', scroll: AT_TOP };
 /** What changes from one game to the next. */
 const NO_GAME = {
   client: null, gameName: '', hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
-  stoppedToDecide: false, stoppedForRound: false, roundNews: [], crash: null,
+  stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [],
+  crash: null,
   keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, isTaken: false, lastSlot: null,
   crisisNote: null,
   done: null, loadProblem: null,
@@ -235,6 +241,8 @@ export const useStore = create<State>()((set, get) => ({
       // The page of the company, or the list of them all, says more than the notice.
       roundNews: get().roundNews.filter((r) =>
         screen !== 'decisions' && !(screen === 'company' && r.companyId === params.companyId)),
+      // The list of the bids says more than the notice.
+      ...(screen === 'deals' && { bidNews: [] }),
     });
   },
 
@@ -248,7 +256,7 @@ export const useStore = create<State>()((set, get) => ({
       set({ speed });
       return;
     }
-    set({ speed, lastSpeed: speed, hasRun: true, stoppedToDecide: false });
+    set({ speed, lastSpeed: speed, hasRun: true, stoppedToDecide: false, stoppedForBid: false });
     // Going on is an answer to what stopped time, not to what was said while it ran.
     // A reminder is not said again, so it stays.
     if (get().stoppedForRound) {
@@ -269,7 +277,8 @@ export const useStore = create<State>()((set, get) => ({
     set({ speed: 0 });
     return () => {
       // What arrived meanwhile keeps time stopped.
-      if (get().client === client && !get().stoppedToDecide && !get().stoppedForRound) get().setSpeed(speed);
+      const { stoppedToDecide, stoppedForRound, stoppedForBid } = get();
+      if (get().client === client && !stoppedToDecide && !stoppedForRound && !stoppedForBid) get().setSpeed(speed);
     };
   },
 
@@ -279,6 +288,10 @@ export const useStore = create<State>()((set, get) => ({
 
   dismissRounds(roundIds) {
     set({ roundNews: get().roundNews.filter((r) => !roundIds.includes(r.roundId)) });
+  },
+
+  dismissBids() {
+    set({ bidNews: [] });
   },
 
   setMarket(change) {
@@ -546,7 +559,10 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
     // Once is enough: stopping may itself raise another error.
     if (get().crash !== null || !isCurrent()) return;
     get().autosave?.stop();
-    set({ crash: e.message, speed: 0, stoppedToDecide: false, stoppedForRound: false, roundNews: [] });
+    set({
+      crash: e.message, speed: 0, stoppedToDecide: false, stoppedForRound: false, roundNews: [],
+      stoppedForBid: false, bidNews: [],
+    });
     client.setSpeed(0);
   });
   client.onTick((h, autoPaused, notices) => {
@@ -559,6 +575,7 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
     set({
       header: h,
       roundNews: roundNewsOf(get().roundNews, notices, h, autoPaused),
+      bidNews: bidNewsOf(get().bidNews, notices, h),
       ...(!hasVotes && { stoppedToDecide: false }),
     });
     if (autoPaused) stop(client, notices);
@@ -648,6 +665,17 @@ function stop(client: SimClient, notices: TickNotice[]): void {
     client.setSpeed(0);
     useStore.setState({ speed: 0, stoppedForRound: true });
   }
+  if (notices.some((n) => n.kind === 'bid')) {
+    client.setSpeed(0);
+    useStore.setState({ speed: 0, stoppedForBid: true });
+  }
+}
+
+/** The bids still to be told of, with those of the day: only as long as they await an answer. */
+function bidNewsOf(before: readonly BidAlert[], notices: TickNotice[], today: Header): BidAlert[] {
+  const fresh = notices.flatMap((n) => (n.kind === 'bid' ? n.bids : []));
+  const isOld = (b: BidAlert) => fresh.some((f) => f.bidId === b.bidId);
+  return [...before.filter((b) => !isOld(b)), ...fresh].filter((b) => today.pendingBidIds.includes(b.bidId));
 }
 
 /** Said to the worker even if it has stopped: the player may have changed the speed meanwhile. */

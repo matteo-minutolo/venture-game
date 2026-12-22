@@ -86,6 +86,7 @@ const newsTag: Record<NewsKind, string> = {
   pendingCancelled: 'Annullato',
   playerAllotment: 'Assegnazione',
   playerDividend: 'Dividendo',
+  bidReceived: 'Offerta',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -126,6 +127,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   pendingCancelled: { plain: 'Operazione su {company} annullata.' },
   playerAllotment: { plain: 'Si chiude l’aumento di capitale di {company} che avevi sottoscritto.' },
   playerDividend: { plain: 'Ricevi un dividendo da {company}.' },
+  bidReceived: { plain: 'Ricevi un’offerta per tue azioni di {company}.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -662,18 +664,22 @@ export const it = {
     rounds: 'Aumenti aperti ({n})',
     subscriptions: 'Tue sottoscrizioni ({n})',
     offers: 'Tue offerte ({n})',
+    received: 'Offerte ricevute ({n})',
     listings: 'Tue vendite ({n})',
     help: {
       rounds:
         'Aziende che cercano soldi nuovi. Premi una riga per studiarla e sottoscrivere. «Concordato» è quanto vale tutta l’azienda al prezzo dell’aumento.',
       subscriptions: 'Soldi messi da parte finché l’aumento si chiude. Le azioni arrivano quel giorno.',
       offers: 'Offerte ai soci di aziende non quotate, in attesa di risposta.',
+      received:
+        'Investitori che vogliono comprare tue azioni di aziende non quotate. Offrono meno di quanto pensano che valgano, e possono sbagliare la stima in più o in meno. Puoi vendere tutte le azioni chieste o meno, rifiutare, o lasciar scadere l’offerta.',
       listings: 'Azioni non quotate che hai messo in vendita. Può volerci molto tempo, e può darsi che nessuno compri.',
     },
     empty: {
       rounds: 'Nessun aumento di capitale aperto. Fai scorrere il tempo.',
       subscriptions: 'Nessuna sottoscrizione in corso.',
       offers: 'Nessuna offerta in corso. Si fanno dalla pagina di un’azienda non quotata.',
+      received: 'Nessuna offerta ricevuta. Ogni tanto un investitore si fa avanti per le tue azioni di un’azienda non quotata, più spesso se ha buone stelle.',
       listings: 'Nessuna vendita in corso. Si mettono in vendita dalla pagina di un’azienda non quotata di cui sei socio.',
     },
     column: {
@@ -681,6 +687,39 @@ export const it = {
       estimate: 'Tua stima', offer: 'Confronto', minTicket: 'Minimo', closes: 'Chiude', amount: 'Messi da parte', price: 'Per azione',
       stake: 'Quota, circa', seller: 'Socio', shares: 'Azioni', decides: 'Risponde entro', asked: 'Totale richiesto',
       since: 'Dal', notes: 'Da sapere', action: '',
+      buyer: 'Chi offre', total: 'Totale', shareEstimate: 'Tua stima per azione', expires: 'Scade',
+    },
+    /** A bid received for the player's shares. */
+    bid: {
+      accept: 'Accetta',
+      refuse: 'Rifiuta',
+      verdictHelp: 'Il prezzo offerto per azione, rispetto a quanto pensi che valga un’azione. È la tua stima dell’azienda: chi compra guarda anche alle stelle, e per aziende ben viste paga di più.',
+      acceptName: 'Accetta l’offerta di {name} per {company}',
+      refuseName: 'Rifiuta l’offerta di {name} per {company}',
+      acceptTitle: 'Vendi a {name}?',
+      acceptText:
+        '{name} offre {price} per azione per le tue azioni di {company}, fino a {shares}. Puoi venderne meno. Se accetti, l’offerta si chiude: il resto non lo compra più.',
+      shares: 'Azioni da vendere',
+      all: 'Tutte',
+      tooMany: '{name} ne compra al massimo {shares}.',
+      onlyFree: 'Puoi venderne {free}: le altre che hai sono in vendita. Per darle a {name}, ritira prima la messa in vendita.',
+      noneFree: 'Tutte le tue azioni di {company} sono in vendita: per darle a {name}, ritira prima la messa in vendita.',
+      proceeds: 'Incasso',
+      left: 'Azioni che ti restano',
+      sell: 'Vendi',
+      done: 'Hai venduto {shares} di {company} a {name}.',
+      refuseTitle: 'Rifiuti l’offerta di {name}?',
+      refuseText: '{name} offriva {total} per {shares} di {company}. Se rifiuti, l’offerta sparisce subito.',
+      doneRefuse: 'Offerta rifiutata.',
+      /** Why the game did not do it. */
+      gone: 'L’offerta non c’è più: è scaduta o è stata ritirata.',
+      notNow: 'Ora non si può: i soci stanno decidendo una vendita o una quotazione dell’azienda, oppure chi offriva non può più pagare tutte queste azioni. Prova con meno azioni.',
+      notice: {
+        one: 'Hai ricevuto un’offerta per tue azioni di {company}.',
+        many: 'Hai ricevuto {n} offerte per tue azioni.',
+        open: 'Vedi l’offerta',
+        openMany: 'Vedi le offerte',
+      },
     },
     aboveEstimate: 'Prezzo sopra la tua stima: difficile che qualcuno compri.',
     old: 'In vendita da più di un anno.',
@@ -976,6 +1015,7 @@ export const it = {
     allottedInPart: 'Ricevi {shares} di {company} per {paid}: ti tornano {refunded}.',
     notAllotted: 'Non ricevi azioni di {company}: ti tornano {refunded}.',
     dividendReceived: 'Ricevi da {company} {net} di dividendi, tolte le imposte.',
+    bidReceived: 'Un investitore offre {price} per azione per {shares} di {company} che possiedi.',
     cancelled: {
       offer: {
         refused: 'Il socio rifiuta la tua offerta per {company}: ti tornano {amount}.',
@@ -989,6 +1029,12 @@ export const it = {
       listing: {
         company: 'La messa in vendita di {shares} di {company} non è più possibile ed è annullata.',
         outOfCash: 'Eri in rosso: la messa in vendita di {shares} di {company} è annullata.',
+      },
+      bid: {
+        expired: 'L’offerta che avevi ricevuto per {shares} di {company} è scaduta.',
+        company: 'L’offerta che avevi ricevuto per {shares} di {company} non è più possibile ed è ritirata.',
+        withdrawn: 'Chi offriva per {shares} di {company} ha ritirato l’offerta.',
+        outOfCash: 'La partita è finita: l’offerta per {shares} di {company} è ritirata.',
       },
     },
     motionPassed: 'Votazione conclusa: approvata. {company}, {motion}.',

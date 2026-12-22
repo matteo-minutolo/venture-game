@@ -46,7 +46,7 @@ export function mkWorld(seed: number): World {
     macro: { sentiment: 0, growth: 0, rate: 0.03 },
     markets: initialMarkets(pack),
     settings: { autoPauseOnDecision: true, pauseThreshold: 0.01 },
-    attention: { motionIds: [] },
+    attention: { motionIds: [], bidIds: [] },
   };
 }
 

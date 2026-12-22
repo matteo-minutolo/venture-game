@@ -13,7 +13,7 @@ import type { Screen } from '../../src/ui/store';
 import { FakeWorker, HEADER, RULES, character, giveSize, news, round } from './helpers';
 
 const initial = useStore.getState();
-const NOTHING: DealsView = { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [] };
+const NOTHING: DealsView = { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [], bids: [] };
 const QUIET: OverviewView = { netWorthSeries: [], pending: [], pendingRounds: [], news: [], warnings: [] };
 
 beforeEach(() => {

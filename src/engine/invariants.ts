@@ -169,7 +169,11 @@ function checkAttention(w: World, report: Report): void {
   if (typeof pauseThreshold !== 'number' || !(pauseThreshold >= 0 && pauseThreshold <= 1)) {
     report(`settings: pauseThreshold is ${String(pauseThreshold)}`);
   }
-  const { motionIds } = w.attention;
+  const { motionIds, bidIds } = w.attention;
+  const bids = Object.keys(w.player?.bids ?? {}).map(Number);
+  if (!Array.isArray(bidIds) || bidIds.length !== bids.length || bidIds.some((id, i) => id !== bids[i])) {
+    report(`attention: bids ${String(bidIds)} listed, the player has ${String(bids)}`);
+  }
   if (!isAscending(motionIds)) report('attention: motions not ascending');
   for (const id of motionIds) {
     const motion = w.motions[id];
@@ -228,6 +232,12 @@ function checkPlayer(w: World, report: Report): void {
   for (const [id, { companyId, shares, pricePerShare }] of Object.entries(player.offers)) {
     checkIntegers(report, `offer ${id}`, { shares, pricePerShare });
     if (!isPrivate(companyId)) report(`offer ${id}: company ${companyId} is gone or listed`);
+  }
+  for (const [id, { companyId, buyerId, shares, pricePerShare }] of Object.entries(player.bids)) {
+    checkIntegers(report, `bid ${id}`, { shares, pricePerShare });
+    if (shares < 1 || pricePerShare < 1) report(`bid ${id}: ${shares} shares at ${pricePerShare}`);
+    if (!isPrivate(companyId)) report(`bid ${id}: company ${companyId} is gone or listed`);
+    if (buyerId === playerId) report(`bid ${id}: from the player`);
   }
   if (netWorthHistory.length > MAX_NET_WORTH_POINTS) {
     report(`player: net worth has ${netWorthHistory.length} points`);

@@ -23,11 +23,12 @@ import { hash01 } from './rng';
 import { hasOpenRound } from './rounds';
 import { PUBLIC, WORLD } from './types';
 import type {
-  BuyOffer, Company, Estimate, Id, Listing, Motion, News, NewsKind, ProposableKind, Round, Stage, World,
+  Bid, BuyOffer, Company, Estimate, Id, Listing, Motion, News, NewsKind, PlayerState, ProposableKind,
+  Round, Stage, World,
 } from './types';
 import { companiesById, companyOf, mulDiv } from './util';
 import type {
-  AcquirerView, CharacterView, CompanyFilter, CompanyRow, CompanySort, CompanyView, DealsView,
+  AcquirerView, BidView, CharacterView, CompanyFilter, CompanyRow, CompanySort, CompanyView, DealsView,
   DecisionsView, Header, ListingView, MotionView, NewsView, OfferView, OverviewView, PlayerWarning,
   PortfolioRow, PositionView, ProposalOption, RankingView, RoundOffer, RoundView, RulesView,
 } from './viewTypes';
@@ -75,6 +76,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
     open: ['roundId', 'label', 'outcome', 'shares', 'paid', 'refunded'], money: [],
   },
   playerDividend: { open: ['gross', 'tax', 'net'], money: [] },
+  bidReceived: { open: ['bidId', 'buyerId', 'shares', 'pricePerShare'], money: [] },
 };
 
 function personName(w: World, id: Id): string | null {
@@ -170,6 +172,7 @@ export function headerView(w: World, obs: Id): Header {
     day: w.day,
     pendingDecisions: motionsAwaiting(w, obs).length + pendingRoundIds.length,
     pendingRoundIds,
+    pendingBidIds: obs === w.playerId ? [...w.attention.bidIds] : [],
     gameOver: w.player?.gameOver ?? false,
   };
   // The observer of a world without a player owns nothing.
@@ -541,6 +544,32 @@ function offerView(w: World, o: BuyOffer): OfferView {
   };
 }
 
+function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
+  const company = companyOf(w, b.companyId);
+  const { low, high, exact } = estimate(w, obs, company, 'valuation');
+  const part = (total: number) => total / company.sharesOutstanding;
+  const perShare = { low: Math.floor(part(low)), high: Math.ceil(part(high)), exact };
+  const { pricePerShare: price } = b;
+  const held = company.shares[obs] ?? 0;
+  return {
+    id: b.id,
+    companyId: b.companyId,
+    companyName: company.name,
+    buyerId: b.buyerId,
+    buyerName: holderOf(w, b.buyerId).name,
+    shares: b.shares,
+    free: Math.max(0, Math.min(b.shares, held - sharesForSale(w, company.id))),
+    held,
+    cost: state.costBasis[company.id] ?? 0,
+    lossCarry: state.lossCarry,
+    pricePerShare: price,
+    estimate: perShare,
+    verdict: price < perShare.low ? 'below' : price > perShare.high ? 'above' : 'within',
+    expiresIso: isoFromDay(b.expiresDay),
+    daysLeft: Math.max(0, b.expiresDay - w.day),
+  };
+}
+
 function listingView(w: World, obs: Id, l: Listing): ListingView {
   const company = companyOf(w, l.companyId);
   return {
@@ -792,6 +821,9 @@ export function dealsView(w: World, obs: Id): DealsView {
     openRounds,
     mySubscriptions: openRounds.filter((r) => r.myCommitment > 0),
     myOffers: Object.values(state?.offers ?? {}).map((o) => offerView(w, o)),
+    bids: state === null ? [] : Object.values(state.bids)
+      .sort((a, b) => a.expiresDay - b.expiresDay || a.id - b.id)
+      .map((b) => bidView(w, obs, state, b)),
     myListings: Object.values(state?.listings ?? {}).map((l) => listingView(w, obs, l)),
   };
 }

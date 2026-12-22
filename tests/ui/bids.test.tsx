@@ -1,0 +1,174 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { Command } from '../../src/engine/types';
+import type { BidView, DealsView, OverviewView } from '../../src/engine/viewTypes';
+import { App } from '../../src/ui/App';
+import { useStore } from '../../src/ui/store';
+import type { Screen } from '../../src/ui/store';
+import type { BidAlert, TickNotice } from '../../src/worker/protocol';
+import { FakeWorker, HEADER, RULES, character, giveSize } from './helpers';
+
+const initial = useStore.getState();
+const QUIET: OverviewView = { netWorthSeries: [], pending: [], pendingRounds: [], news: [], warnings: [] };
+const NOTHING: DealsView = { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [], bids: [] };
+const ANNA = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
+const ALFA: BidAlert = { bidId: 7, companyId: 20, companyName: 'Alfa' };
+const BETA: BidAlert = { bidId: 8, companyId: 21, companyName: 'Beta' };
+const WAITING = { ...HEADER, day: 1, pendingBidIds: [7, 8] };
+
+/** Fondo Uno asks for 1,000 shares of Alfa at € 12, of the 4,000 that cost the player € 10 each. */
+function bid(change: Partial<BidView> = {}): BidView {
+  return {
+    id: 7, companyId: 20, companyName: 'Alfa', buyerId: 30, buyerName: 'Fondo Uno', shares: 1_000, free: 1_000,
+    held: 4_000, cost: 40_000_00, lossCarry: 0, pricePerShare: 12_00,
+    estimate: { low: 9_00, high: 11_00, exact: false }, verdict: 'above', expiresIso: '2027-01-15', daysLeft: 14,
+    ...change,
+  };
+}
+
+beforeEach(() => {
+  FakeWorker.made = [];
+  FakeWorker.header = HEADER;
+  FakeWorker.answers = {
+    companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rules: RULES, character: character(),
+    portfolio: [], overview: QUIET, deals: { ...NOTHING, bids: [bid()] },
+    decisions: { open: [], recent: [], rounds: [], autoPauseOnDecision: true, pauseThreshold: 0.01 },
+  };
+  giveSize(400);
+  vi.stubGlobal('Worker', FakeWorker);
+});
+afterEach(() => {
+  FakeWorker.header = HEADER;
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  useStore.setState(initial, true);
+});
+
+async function play(at: Screen) {
+  render(<App />);
+  await act(() => useStore.getState().startGame('Prova', 7, ANNA));
+  await act(async () => useStore.getState().go(at));
+  return FakeWorker.made.at(-1)!;
+}
+const settle = () => act(async () => new Promise((done) => setTimeout(done)));
+const press = async (name: string | RegExp) => {
+  await act(async () => fireEvent.click(screen.getByRole('button', { name })));
+  await settle();
+};
+const commands = (w: FakeWorker): Command[] => w.posted.flatMap((m) => (m.t === 'command' ? [m.cmd] : []));
+const tick = (w: FakeWorker, autoPaused: boolean, notices: TickNotice[] = [], header = WAITING) =>
+  act(async () => {
+    FakeWorker.header = header;
+    w.onmessage?.({ data: { t: 'tick', header, autoPaused, notices } });
+  });
+const notice = () => screen.queryByTestId('bid-notice');
+
+test('the bids received are listed with their terms, next to what the player thinks of the price', async () => {
+  await play('deals');
+  await press('Offerte ricevute (1)');
+  const row = screen.getByTestId('bid-row');
+  for (const text of [
+    'Alfa', 'Fondo Uno', '1.000', '€\u00a012', '€\u00a012.000', '€\u00a09,00–11,00', 'sopra la tua stima', '14 giorni',
+  ]) {
+    expect(row.textContent, text).toContain(text);
+  }
+  expect(within(row).getByRole('button', { name: 'Accetta l’offerta di Fondo Uno per Alfa' }).textContent).toBe('Accetta');
+  expect(within(row).getByRole('button', { name: 'Rifiuta l’offerta di Fondo Uno per Alfa' }).textContent).toBe('Rifiuta');
+});
+
+test('says so when there are none', async () => {
+  FakeWorker.answers.deals = NOTHING;
+  await play('deals');
+  await press('Offerte ricevute (0)');
+  expect(screen.getByText(/Nessuna offerta ricevuta/)).toBeTruthy();
+});
+
+test('accepting sells all the shares asked for unless the player writes fewer', async () => {
+  const worker = await play('deals');
+  await press('Offerte ricevute (1)');
+  await press(/^Accetta/);
+  const dialog = screen.getByRole('dialog');
+  const field = within(dialog).getByLabelText('Azioni da vendere') as HTMLInputElement;
+  expect(field.value).toBe('1.000');
+  // € 12,000 for shares that cost € 10,000: the gain is taxed at 26%.
+  for (const text of ['Fondo Uno', 'Incasso€\u00a012.000', 'Guadagno€\u00a02.000', 'Imposta stimata€\u00a0520']) {
+    expect(dialog.textContent, text).toContain(text);
+  }
+  await act(async () => fireEvent.change(field, { target: { value: '250' } }));
+  expect(dialog.textContent).toContain('Incasso€\u00a03.000');
+  await act(async () => fireEvent.change(field, { target: { value: '1001' } }));
+  expect(within(dialog).getByRole('alert').textContent).toContain('1.000');
+  expect((within(dialog).getByRole('button', { name: 'Vendi' }) as HTMLButtonElement).disabled).toBe(true);
+  await act(async () => fireEvent.change(field, { target: { value: '250' } }));
+  await press('Vendi');
+  expect(commands(worker)).toEqual([{ c: 'acceptBid', bidId: 7, shares: 250 }]);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('shares up for sale cannot go to the bidder, and the dialog says why', async () => {
+  FakeWorker.answers.deals = { ...NOTHING, bids: [bid({ free: 300 })] };
+  const worker = await play('deals');
+  await press('Offerte ricevute (1)');
+  await press(/^Accetta/);
+  const dialog = screen.getByRole('dialog');
+  expect((within(dialog).getByLabelText('Azioni da vendere') as HTMLInputElement).value).toBe('300');
+  expect(dialog.textContent).toContain('Puoi venderne 300');
+  await press('Vendi');
+  expect(commands(worker)).toEqual([{ c: 'acceptBid', bidId: 7, shares: 300 }]);
+});
+
+test('a refusal of the game is explained in the dialog, which stays open', async () => {
+  const worker = await play('deals');
+  worker.refuse = 'notAllowed';
+  await press('Offerte ricevute (1)');
+  await press(/^Accetta/);
+  await press('Vendi');
+  expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toContain('non può più pagare');
+});
+
+test('refusing asks first, then sends the bid away', async () => {
+  const worker = await play('deals');
+  await press('Offerte ricevute (1)');
+  await press(/^Rifiuta/);
+  expect(screen.getByRole('dialog').textContent).toContain('Fondo Uno');
+  await press('Conferma');
+  expect(commands(worker)).toEqual([{ c: 'refuseBid', bidId: 7 }]);
+});
+
+test('time stops when a bid arrives, and a notice leads to it', async () => {
+  const worker = await play('market');
+  await act(async () => useStore.getState().setSpeed(30));
+  await tick(worker, true, [{ kind: 'bid', bids: [ALFA] }]);
+  expect(useStore.getState().speed).toBe(0);
+  expect(notice()!.textContent).toContain('Hai ricevuto un’offerta per tue azioni di Alfa');
+  expect(screen.queryByTestId('decision-notice')).toBeNull();
+  fireEvent.click(within(notice()!).getByRole('link', { name: 'Vedi l’offerta' }));
+  expect(useStore.getState()).toMatchObject({ screen: 'deals', dealsTab: 'received' });
+  expect(notice()).toBeNull();
+});
+
+test('a bid below the stake that stops time is told all the same, and several are counted', async () => {
+  const worker = await play('market');
+  await act(async () => useStore.getState().setSpeed(30));
+  await tick(worker, false, [{ kind: 'bid', bids: [ALFA, BETA] }]);
+  expect(useStore.getState().speed).toBe(30);
+  expect(notice()!.textContent).toContain('Hai ricevuto 2 offerte per tue azioni');
+  // One is answered or lapses: the notice is about the other.
+  await tick(worker, false, [], { ...WAITING, day: 2, pendingBidIds: [8] });
+  expect(notice()!.textContent).toContain('tue azioni di Beta');
+  await press('Chiudi');
+  expect(notice()).toBeNull();
+  await tick(worker, false, [{ kind: 'bid', bids: [ALFA] }], { ...WAITING, day: 3, pendingBidIds: [] });
+  expect(notice()).toBeNull();
+});
+
+test('going on with time is an answer to the stop, not to the bid', async () => {
+  const worker = await play('market');
+  await act(async () => useStore.getState().setSpeed(30));
+  await tick(worker, true, [{ kind: 'bid', bids: [ALFA] }]);
+  await act(async () => useStore.getState().setSpeed(30));
+  expect(useStore.getState().speed).toBe(30);
+  expect(notice()).not.toBeNull();
+});

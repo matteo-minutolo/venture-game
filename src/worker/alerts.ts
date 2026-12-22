@@ -18,7 +18,7 @@ const alertOf = (w: World, { id, companyId, closesDay }: Round): RoundAlert => (
 /**
  * To be asked right after a day has passed. What the player proposed was opened
  * between days, so it is not of today. A round is told in any case, but stops time
- * only when it opens.
+ * only when it opens; a bid for the player's shares, on the day it comes.
  */
 export function alertsOf(w: World): { stops: boolean; notices: TickNotice[] } {
   const player = w.playerId;
@@ -39,5 +39,13 @@ export function alertsOf(w: World): { stops: boolean; notices: TickNotice[] } {
   for (const [stage, rounds] of [['opened', opened], ['closing', closing]] as const) {
     if (rounds.length > 0) notices.push({ kind: 'round', stage, rounds: rounds.map((r) => alertOf(w, r)) });
   }
-  return { stops: hasDecision || opened.some((r) => counts(r.companyId)), notices };
+  const bids = w.attention.bidIds.map((id) => w.player!.bids[id]!).filter((b) => b.openedDay === w.day);
+  if (bids.length > 0) {
+    notices.push({
+      kind: 'bid',
+      bids: bids.map(({ id, companyId }) => ({ bidId: id, companyId, companyName: companyOf(w, companyId).name })),
+    });
+  }
+  const stops = hasDecision || opened.some((r) => counts(r.companyId)) || bids.some((b) => counts(b.companyId));
+  return { stops, notices };
 }

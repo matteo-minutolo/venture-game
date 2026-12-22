@@ -67,7 +67,7 @@ function emptyWorld(pack: DataPack, seed: number, day: Day, startDay: Day): Worl
     macro: { sentiment: 0, growth: 0, rate: pack.params.model.macro.rateMean },
     markets: initialMarkets(pack),
     settings: { autoPauseOnDecision: true, pauseThreshold: DEFAULT_PAUSE_THRESHOLD },
-    attention: { motionIds: [] },
+    attention: { motionIds: [], bidIds: [] },
   };
 }
 

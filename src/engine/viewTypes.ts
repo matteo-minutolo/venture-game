@@ -16,6 +16,8 @@ export interface Header {
   pendingDecisions: number;
   /** Those that are rounds, soonest to close first. */
   pendingRoundIds: Id[];
+  /** Bids for the player's private shares that await an answer, ascending. */
+  pendingBidIds: Id[];
   gameOver: boolean;
 }
 
@@ -202,6 +204,30 @@ export interface ListingView {
   isOld: boolean;
 }
 
+/** An investor's bid for some of the player's shares of a private company. */
+export interface BidView {
+  id: Id;
+  companyId: Id;
+  companyName: string;
+  buyerId: Id;
+  buyerName: string;
+  /** The most the buyer takes. */
+  shares: number;
+  /** How many of them the player can sell now: those they hold and have not put up for sale. */
+  free: number;
+  /** What the player holds of the company, what it cost, and their past losses: a sale is taxed on these. */
+  held: number;
+  cost: Cents;
+  lossCarry: Cents;
+  pricePerShare: Cents;
+  /** What the player thinks one share is worth, to compare the price with. */
+  estimate: Estimate;
+  /** The price next to that estimate. */
+  verdict: RoundOffer['verdict'];
+  expiresIso: string;
+  daysLeft: number;
+}
+
 /** One of the player's holdings; cost, shares and stake are exact. */
 export interface PortfolioRow {
   companyId: Id;
@@ -222,6 +248,8 @@ export interface DealsView {
   openRounds: RoundView[];
   mySubscriptions: RoundView[];
   myOffers: OfferView[];
+  /** Received and still standing, soonest to lapse first. */
+  bids: BidView[];
   myListings: ListingView[];
 }
 

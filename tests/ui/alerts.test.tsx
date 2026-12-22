@@ -27,7 +27,7 @@ beforeEach(() => {
   FakeWorker.header = PENDING;
   FakeWorker.answers = {
     companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rules: RULES, character: character(),
-    portfolio: [], overview: QUIET, deals: { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [] },
+    portfolio: [], overview: QUIET, deals: { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [], bids: [] },
     company: companyView({ openRound: round(), position: position({ shares: 10 }) }),
   };
   decisions({});

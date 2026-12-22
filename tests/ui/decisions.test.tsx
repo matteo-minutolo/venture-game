@@ -31,7 +31,7 @@ beforeEach(() => {
   FakeWorker.answers = {
     companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rankings: { rows: [], me: null, total: 0 }, rules: RULES,
     character: character(), portfolio: [HOLDING], overview: QUIET,
-    deals: { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [] },
+    deals: { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [], bids: [] },
   };
   decisions({});
   giveSize(400);

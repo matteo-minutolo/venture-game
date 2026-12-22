@@ -37,11 +37,23 @@ export const migrations: Record<number, (raw: any) => any> = {
       },
     };
   },
-  /** 4: a forced sale raises some months of expenses too, in games begun before as well. */
-  3: (raw) => ({
-    ...raw,
-    pack: { ...raw.pack, params: { forcedSaleBufferMonths: 3, ...raw.pack.params } },
-  }),
+  /**
+   * 4: a forced sale raises some months of expenses too, and investors bid for the
+   * player's private shares, in games begun before as well.
+   */
+  3: (raw) => {
+    const { params } = raw.pack;
+    const bids = { perYear: 0.6, perStar: 0.4, price: [0.8, 0.95], days: 14 };
+    return {
+      ...raw,
+      player: raw.player === null ? null : { bids: {}, ...raw.player },
+      attention: { bidIds: [], ...raw.attention },
+      pack: {
+        ...raw.pack,
+        params: { forcedSaleBufferMonths: 3, ...params, model: { bids, ...params.model } },
+      },
+    };
+  },
 };
 
 /** `corrupt`: not a save at all; `tooNew`: from a later game; `invalid`: a save that cannot be played. */

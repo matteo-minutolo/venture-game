@@ -3,6 +3,7 @@
  * to their money. They trade through the same functions, at the same prices and
  * within the same limits as the investors run by the game.
  */
+import { acceptBid, refuseBid, stepBidsDay, stepBidsMonth } from './bids';
 import { companiesOf, transferShares } from './captable';
 import type { Start } from './datapack';
 import { isDecidingExit, refreshAttention } from './governance';
@@ -86,6 +87,7 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     gameOver: false,
     listings: {},
     offers: {},
+    bids: {},
     netWorthHistory: [],
   };
   return person.id;
@@ -208,6 +210,14 @@ function carryOut(w: World, cmd: Command): CommandResult {
       if (state.listings[cmd.listingId] === undefined) return refuse('notFound');
       delete state.listings[cmd.listingId];
       return OK;
+    case 'acceptBid': {
+      const error = acceptBid(w, cmd.bidId, cmd.shares);
+      return error === null ? OK : refuse(error);
+    }
+    case 'refuseBid': {
+      const error = refuseBid(w, cmd.bidId);
+      return error === null ? OK : refuse(error);
+    }
     case 'setLifestyle':
       if (![0, 1, 2].includes(cmd.level)) return refuse('invalidAmount');
       state.lifestyle = cmd.level;
@@ -332,7 +342,7 @@ function sellListings(w: World, state: PlayerState): void {
   }
 }
 
-/** Answers to the player's offers due today and, once a week, sales of what they have listed. */
+/** Answers to the player's offers due today, once a week sales of what they have listed, and bids that lapse. */
 export function stepPlayerDay(w: World): void {
   const player = playerOf(w);
   if (player === null || player.state.gameOver) return;
@@ -341,6 +351,7 @@ export function stepPlayerDay(w: World): void {
     if (w.day >= offer.decidesDay) resolveOffer(w, player, offer);
   }
   if (w.day % LISTING_CHECK_DAYS === 0) sellListings(w, player.state);
+  stepBidsDay(w);
 }
 
 /** Everything the player owns, as far as they can tell: the middle of each estimate. */
@@ -357,7 +368,7 @@ function recordNetWorth(w: World, player: Id, state: PlayerState, day: Day): voi
   if (state.netWorthHistory.length > MAX_NET_WORTH_POINTS) state.netWorthHistory.shift();
 }
 
-/** Salary and living costs, then what happens to who has been out of cash for too long. */
+/** Salary and living costs, what happens to who has been out of cash for too long, then new bids. */
 export function stepPlayerMonth(w: World): void {
   const player = playerOf(w);
   if (player === null || player.state.gameOver) return;
@@ -366,5 +377,6 @@ export function stepPlayerMonth(w: World): void {
   transfer(w, id, WORLD, w.pack.params.lifestyles[state.lifestyle], 'living');
   state.negativeMonths = playerShortfall(w) > 0 ? state.negativeMonths + 1 : 0;
   if (state.negativeMonths >= FORCED_SALE_MONTHS) settleShortfall(w);
+  stepBidsMonth(w);
   recordNetWorth(w, id, state, w.day);
 }

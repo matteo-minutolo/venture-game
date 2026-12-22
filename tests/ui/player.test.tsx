@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { loadDataPack } from '../../src/engine/datapack';
 import type { DealsView, OverviewView, PortfolioRow } from '../../src/engine/viewTypes';
+import { fmtMoney } from '../../src/i18n/format';
 import { it as text } from '../../src/i18n/it';
 import { App } from '../../src/ui/App';
 import { NewsLine } from '../../src/ui/components/NewsLine';
@@ -54,7 +57,10 @@ describe('a new game', () => {
     await openForm();
     expect(screen.getByTestId('start-modest').textContent)
       .toBe('Con lo stipendioDifficile€ 50.000Stipendio € 2.500 al meseSpese € 2.000 al mese');
-    expect(screen.getByTestId('start-medium').textContent).toContain('€ 500.000Stipendio nessunoSpese € 4.000 al mese');
+    const { starts: { medium }, lifestyles } = loadDataPack(rawFittizioIt).params;
+    const [cash, salary, living] = [medium.cash, medium.salary, lifestyles[medium.lifestyle]].map(fmtMoney);
+    expect(screen.getByTestId('start-medium').textContent)
+      .toContain(`${cash}Stipendio ${salary} al meseSpese ${living} al mese`);
     expect(screen.getByTestId('start-large').textContent).toContain('€ 5.000.000');
   });
 

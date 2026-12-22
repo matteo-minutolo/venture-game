@@ -92,6 +92,8 @@ describe('a world without a player', () => {
     const model: Partial<World['pack']['params']['model']> = w.pack.params.model;
     delete model.listingViewersPerWeek;
     delete model.listingBuyerDiscount;
+    // Nor is what a player starts with, which has changed since.
+    w.pack.params.starts.medium.salary = 0;
     expect(createHash('sha256').update(JSON.stringify(w)).digest('hex')).toBe(hash);
   });
 });

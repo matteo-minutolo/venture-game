@@ -8,7 +8,7 @@ import { companiesOf, transferShares } from './captable';
 import type { Start } from './datapack';
 import { isDecidingExit, refreshAttention } from './governance';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
-import { aiEstimateValue, aiMarketValue, distributeExit, matchingInvestors } from './investors';
+import { aiMarketValue, distributeExit, matchingInvestors } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { tradeListed } from './listed';
 import { addNews } from './news';
@@ -354,11 +354,11 @@ export function stepPlayerDay(w: World): void {
   stepBidsDay(w);
 }
 
-/** Everything the player owns, as far as they can tell: the middle of each estimate. */
+/** Everything the player owns, as far as they can tell: the middle of what each holding would go for. */
 function believedNetWorth(w: World, player: Id): Cents {
   return companiesOf(w, player).reduce((sum, companyId) => {
     const c = companyOf(w, companyId);
-    const value = aiEstimateValue(w, player, companyId);
+    const value = Math.round(aiMarketValue(w, player, companyId));
     return sum + mulDiv(value, c.shares[player]!, c.sharesOutstanding).quotient;
   }, balance(w, player) + playerEscrow(w));
 }

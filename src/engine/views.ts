@@ -6,7 +6,7 @@
  */
 import { isoFromDay, quarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, stake } from './captable';
-import { accessOf, estimate, growthTrend, stars } from './knowledge';
+import { accessOf, estimate, estimateMarketValue, growthTrend, stars } from './knowledge';
 import { balance } from './ledger';
 import {
   awaitsPlayer, canPropose, countVotes, decisiveVote, isDecidingExit, outcomeWithout, pendingMotions, THRESHOLDS,
@@ -110,9 +110,9 @@ function eyesOn(w: World, obs: Id, c: Company): Id {
   return accessOf(w, obs, c) === 'outsider' ? WORLD : obs;
 }
 
-/** What the observer thinks their shares of a company are worth, rounded outwards. */
+/** What the observer thinks their shares of a company would go for, rounded outwards. */
 function holdingValue(w: World, obs: Id, c: Company): Estimate {
-  const { low, high, exact } = estimate(w, obs, c, 'valuation');
+  const { low, high, exact } = estimateMarketValue(w, obs, c);
   const part = (total: number) => mulDiv(total, c.shares[obs] ?? 0, c.sharesOutstanding);
   const top = part(high);
   return { low: part(low).quotient, high: top.quotient + (top.remainder > 0 ? 1 : 0), exact };

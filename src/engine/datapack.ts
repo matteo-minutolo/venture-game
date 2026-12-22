@@ -235,6 +235,11 @@ export interface ModelParams {
     perCeoStar: number;
     /** [min, max] factor on the price, whatever the stars. */
     band: [number, number];
+    /**
+     * Yearly revenue from which the accounts begin to count more than the name, which
+     * counts for nothing at `ipoMinRevenueY`. `REPUTATION_FADES_FROM` if missing.
+     */
+    fadesFromRevenueY?: Cents | undefined;
     /** How much of the target newcomers may ask for beyond the whole of it, per unit of factor above 1. */
     crowding: number;
   };
@@ -513,7 +518,7 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
   roundPriceSentiment: fraction,
   reputation: z.strictObject({
     perQualityStar: nonNegative, perCeoStar: nonNegative, band: ordered(z.number().positive()),
-    crowding: nonNegative,
+    fadesFromRevenueY: positiveCount.optional(), crowding: nonNegative,
   }),
   listingViewersPerWeek: count,
   listingBuyerDiscount: fraction,

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dayFromIso } from '../../src/engine/calendar';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { balance, transfer } from '../../src/engine/ledger';
-import { accessOf, estimate, reputationFactor, stars } from '../../src/engine/knowledge';
+import { accessOf, estimate, estimateMarketValue, reputationFactor, stars } from '../../src/engine/knowledge';
 import { WORLD } from '../../src/engine/types';
 import type { Company, Field, Id, MonthPoint, World } from '../../src/engine/types';
 import { annualProfit, annualRevenue, trueValuation } from '../../src/engine/valuation';
@@ -372,8 +372,55 @@ describe('stars', () => {
 });
 
 describe('reputationFactor', () => {
+  /** Months of equal revenue, `yearly` in all. */
+  const earning = (yearly: number): Partial<Company> => ({
+    history: points(2026, 12).map((p) => ({ ...p, revenue: Math.round(yearly / 12) })),
+  });
+
+  it('counts for less and less as a company nears the size of a listing, without a jump', () => {
+    const { w, c } = setup({ quality: 0.02 });
+    const { ipoMinRevenueY } = w.pack.params;
+    const at = (yearly: number) => reputationFactor(w, Object.assign(c, earning(yearly)));
+    const small = at(2_000_000_00);
+    expect(small).toBeLessThan(0.8);
+    expect(at(100_000_00)).toBeCloseTo(small, 6);
+    const steps = Array.from({ length: 101 }, (_, i) => at(2_000_000_00 * 15 ** (i / 100)));
+    steps.slice(1).forEach((factor, i) => {
+      expect(factor).toBeGreaterThan(steps[i]! - 1e-6); // revenue is in whole cents
+      expect(factor - steps[i]!).toBeLessThan(0.02);
+    });
+    expect(at(0.999 * ipoMinRevenueY)).toBeCloseTo(1, 2);
+    expect(at(ipoMinRevenueY)).toBe(1);
+  });
+
+  it('counts for nothing once a company is listed, mature or in decline', () => {
+    const { w, c } = setup({ quality: 0.02, ...earning(3_000_000_00) });
+    expect(reputationFactor(w, c)).toBeLessThan(0.9);
+    for (const stage of ['mature', 'decline'] as const) {
+      expect(reputationFactor(w, { ...c, stage })).toBe(1);
+    }
+    expect(reputationFactor(w, { ...c, listed: true, price: 100 })).toBe(1);
+  });
+
+  it('starts to fade where the data pack says', () => {
+    const { w, c } = setup({ quality: 0.02, ...earning(3_000_000_00) });
+    const fading = reputationFactor(w, c);
+    w.pack.params.model.reputation.fadesFromRevenueY = 5_000_000_00;
+    expect(reputationFactor(w, c)).toBeLessThan(fading);
+  });
+
+  it('is in what a holding would go for, and not in the estimate of the business', () => {
+    const { w, c, holder } = setup({ quality: 0.02, ...earning(1_000_000_00) });
+    const plain = estimate(w, holder, c, 'valuation');
+    const market = estimateMarketValue(w, holder, c);
+    expect(market.low / plain.low).toBeCloseTo(reputationFactor(w, c), 5);
+    expect(market.high / plain.high).toBeCloseTo(reputationFactor(w, c), 5);
+    Object.assign(c, { listed: true, price: 123 });
+    expect(estimateMarketValue(w, holder, c)).toEqual(exact(123 * c.sharesOutstanding));
+  });
+
   it('follows the public stars, not the truth, within its band', () => {
-    const { w, c } = setup();
+    const { w, c } = setup(earning(1_000_000_00));
     const model = w.pack.params.model;
     model.reputation = { perQualityStar: 0.6, perCeoStar: 0.5, band: [0.35, 3.5], crowding: 0 };
     const middle = (what: 'quality' | 'ceo') => {

@@ -180,19 +180,53 @@ const onScale = (x: number) => Math.min(5, Math.max(1, x));
 /** The middle of the scale of stars. */
 export const AVERAGE_STARS = 3;
 
+/** Yearly revenue of a company entering the growth stage, for packs that do not say otherwise. */
+const REPUTATION_FADES_FROM = 2_000_000_00;
+
+/**
+ * How much the reputation still counts, from 1 for a small company to 0 for one
+ * large enough to be listed: by then the accounts speak for themselves, and shares
+ * go for the same before and after the listing. It falls evenly with the order of
+ * magnitude of revenue, so that there is no day on which the price jumps.
+ */
+function reputationWeight(w: World, c: Company): number {
+  if (c.listed || c.stage === 'mature' || c.stage === 'decline') return 0;
+  const { ipoMinRevenueY, model } = w.pack.params;
+  const revenue = annualRevenue(c);
+  if (revenue >= ipoMinRevenueY) return 0;
+  const from = model.reputation.fadesFromRevenueY ?? REPUTATION_FADES_FROM;
+  if (revenue <= from) return 1;
+  return Math.log(ipoMinRevenueY / revenue) / Math.log(ipoMinRevenueY / from);
+}
+
 /**
  * How dear private shares of the company are for what everybody sees of it: 1 for
- * average stars, more for a good reputation. It follows the public stars, never
- * the truth, so the market pays too much for some companies and too little for others.
+ * average stars, more for a good reputation, always 1 for a listed company or one
+ * large enough to be. It follows the public stars, never the truth, so the market
+ * pays too much for some companies and too little for others.
  */
 export function reputationFactor(w: World, c: Company): number {
+  const weight = reputationWeight(w, c);
+  if (weight === 0) return 1;
   const { perQualityStar, perCeoStar, band: [min, max] } = w.pack.params.model.reputation;
   const above = (what: 'quality' | 'ceo') => {
     const { low, high } = stars(w, WORLD, c, what);
     return (low + high) / 2 - AVERAGE_STARS;
   };
   const factor = 1 + perQualityStar * above('quality') + perCeoStar * above('ceo');
-  return Math.min(max, Math.max(min, factor));
+  return 1 + weight * (Math.min(max, Math.max(min, factor)) - 1);
+}
+
+/**
+ * What the observer can tell the whole company would go for: its market price if
+ * listed, or else their estimate of the business, dearer or cheaper by its
+ * reputation. This is what buyers and sellers of private shares go by.
+ */
+export function estimateMarketValue(w: World, observerId: Id, c: Company): Estimate {
+  const { low, high, exact } = estimate(w, observerId, c, 'valuation');
+  const factor = reputationFactor(w, c);
+  if (factor === 1) return { low, high, exact };
+  return { low: Math.floor(low * factor), high: Math.ceil(high * factor), exact };
 }
 
 /** The company's quality or its CEO's skill as a range of 1 to 5 stars, at least one star wide. */

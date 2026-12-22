@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { dayFromIso, isoFromDay } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
-import { estimate, stars } from '../../src/engine/knowledge';
+import { estimate, reputationFactor, stars } from '../../src/engine/knowledge';
 import { loadDataPack } from '../../src/engine/datapack';
 import { openMotion } from '../../src/engine/governance';
 import { balance, transfer } from '../../src/engine/ledger';
@@ -19,7 +19,7 @@ import {
   portfolioView, rankingsView,
 } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
-import { mkCompany, mkPerson, mkWorld, withPlayer } from './helpers';
+import { ignoreReputation, mkCompany, mkPerson, mkWorld, withPlayer } from './helpers';
 
 const BY_NAME = { by: 'name', dir: 'asc' } as const;
 
@@ -239,6 +239,7 @@ describe('views', () => {
 
   it('gives an empty header in observer mode and estimated wealth to a holder', () => {
     const { w, holder, priv } = setup();
+    ignoreReputation(w);
     expect(headerView(w, WORLD)).toEqual({
       dateIso: '2027-05-15', day: w.day, cash: 0, netWorth: { low: 0, high: 0, exact: true },
       pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], gameOver: false,
@@ -493,7 +494,7 @@ describe('the views of the player', () => {
     const { w, player, priv, listed } = played();
     const [a, b] = portfolioView(w, player);
     expect(a).toMatchObject({ companyId: priv.id, name: 'Alfa', shares: 100_000, cost: 1_000_000_00 });
-    const truth = trueValuation(w, priv) * a!.stake;
+    const truth = trueValuation(w, priv) * reputationFactor(w, priv) * a!.stake;
     expect(a!.value.exact).toBe(false);
     expect(a!.value.low).toBeLessThanOrEqual(truth);
     expect(a!.value.high).toBeGreaterThanOrEqual(truth);

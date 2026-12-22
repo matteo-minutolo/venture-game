@@ -30,6 +30,13 @@ export function cancelOffer(w: World, offer: BuyOffer, reason: CancelReason): vo
   report(w, offer.companyId, { what: 'offer', reason, amount });
 }
 
+/** Shares of the company the player has put up for sale. */
+export function sharesForSale(w: World, companyId: Id): number {
+  return Object.values(w.player?.listings ?? {})
+    .filter((l) => l.companyId === companyId)
+    .reduce((sum, l) => sum + l.shares, 0);
+}
+
 export function cancelListing(w: World, listing: Listing, reason: CancelReason): void {
   delete playerOf(w)!.state.listings[listing.id];
   report(w, listing.companyId, { what: 'listing', reason, shares: listing.shares });

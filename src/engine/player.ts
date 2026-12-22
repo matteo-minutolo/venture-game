@@ -3,23 +3,24 @@
  * to their money. They trade through the same functions, at the same prices and
  * within the same limits as the investors run by the game.
  */
-import { companiesOf, holdersOf, transferShares } from './captable';
+import { companiesOf, transferShares } from './captable';
 import type { Start } from './datapack';
-import { aiEstimateValue, distributeExit } from './investors';
+import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
+import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
 import { balance, newId, transfer } from './ledger';
-import { tradableToday, tradeListed } from './listed';
+import { tradeListed } from './listed';
 import { addNews } from './news';
-import { cancelListing, cancelOffer, cancelSubscription, refundOffer } from './pending';
+import { cancelOffer, refundOffer, sharesForSale } from './pending';
 import { createPerson } from './people';
 import {
-  onPlayerProceeds, onPlayerPurchase, playerEscrow, playerOf, playerShortfall,
+  onPlayerPurchase, playerEscrow, playerOf, playerShortfall, sellPrivate,
 } from './playerBooks';
 import { hash01 } from './rng';
 import { commit, withdraw } from './rounds';
-import { ESCROW, PUBLIC, WORLD } from './types';
+import { ESCROW, WORLD } from './types';
 import type {
-  BuyOffer, Cents, Command, CommandResult, Company, Day, ErrorCode, Id, Listing, PlayerSetup,
-  PlayerState, World,
+  BuyOffer, Cents, Command, CommandResult, Company, Day, ErrorCode, Id, InvestorProfile,
+  PlayerSetup, PlayerState, World,
 } from './types';
 import { companyOf, mulDiv } from './util';
 
@@ -35,14 +36,8 @@ const DECISION_DAYS = { min: 3, max: 10 };
 const SELLER_PREMIUM = { min: 0.1, max: 0.3 };
 /** A founder keeps at least 1 / this of the company. */
 const FOUNDER_PART = 10;
-/** Part of their own estimate at which an investor buys what the player has for sale. */
-const BUYER_DISCOUNT = 0.9;
 /** Days between two looks of the investors at what is for sale. */
 const LISTING_CHECK_DAYS = 7;
-/** Month ends in a row with negative cash before the player's things are sold. */
-export const FORCED_SALE_MONTHS = 3;
-/** Part of the buyer's estimate paid for private shares in a forced sale. */
-const FORCED_SALE_PRICE = 0.5;
 export const MAX_NET_WORTH_POINTS = 600;
 /** Keep the draws of this module apart from others with `hash01`. */
 const PREMIUM_SALT = 4, DECISION_SALT = 5, BIRTHDAY_SALT = 6;
@@ -156,13 +151,6 @@ function offerBuyPrivate(
   return OK;
 }
 
-/** Shares of the company the player has put up for sale. */
-function sharesForSale(state: PlayerState, companyId: Id): number {
-  return Object.values(state.listings)
-    .filter((l) => l.companyId === companyId)
-    .reduce((sum, l) => sum + l.shares, 0);
-}
-
 function listForSale(
   w: World,
   { id: player, state }: { id: Id; state: PlayerState },
@@ -174,7 +162,7 @@ function listForSale(
   const company = w.companies[companyId];
   if (company === undefined) return refuse('notFound');
   if (company.listed) return refuse('notAllowed');
-  const free = (company.shares[player] ?? 0) - sharesForSale(state, companyId);
+  const free = (company.shares[player] ?? 0) - sharesForSale(w, companyId);
   if (shares > free) return refuse('insufficientShares');
   const id = newId(w);
   state.listings[id] = { id, companyId, shares, pricePerShare, openedDay: w.day };
@@ -270,34 +258,45 @@ function reportTrade(
   addNews(w, { kind: 'playerTrade', companyId, personId: null, data }, true);
 }
 
-/** Moves private shares of the player to a buyer who has the cash. */
-function sellPrivate(
-  w: World,
-  player: Id,
-  companyId: Id,
-  buyerId: Id,
-  shares: number,
-  pricePerShare: Cents,
-): void {
-  const amount = shares * pricePerShare;
-  transfer(w, buyerId, player, amount, 'purchase');
-  onPlayerProceeds(w, companyId, 'sale', amount, shares);
-  transferShares(w, companyId, player, buyerId, shares);
+/**
+ * The few investors who look this week at what the player has for sale of the
+ * company. They depend on the company and the week alone, so that listing the
+ * shares again, or in other lots, finds the same people.
+ */
+function viewersOf(w: World, company: Company): InvestorProfile[] {
+  const week = Math.floor(w.day / LISTING_CHECK_DAYS);
+  return matchingInvestors(w, company)
+    .filter(({ holderId, ticketMin }) => balance(w, holderId) >= ticketMin)
+    .map((profile) => ({ profile, draw: hash01(w.seed, company.id, week, profile.holderId) }))
+    .sort((a, b) => a.draw - b.draw || a.profile.holderId - b.profile.holderId)
+    .slice(0, w.pack.params.model.listingViewersPerWeek)
+    .map(({ profile }) => profile);
 }
 
-/** The first investor who wants the whole lot at the price asked, by ascending id. */
-function buyerFor(w: World, { companyId, shares, pricePerShare }: Listing): Id | undefined {
-  const company = companyOf(w, companyId);
-  return Object.values(w.investorProfiles)
-    .filter(({ stages, sectors }) =>
-      stages.includes(company.stage) && (sectors === null || sectors.includes(company.sectorId)))
-    .map(({ holderId }) => holderId)
-    .sort((a, b) => a - b)
-    .find((id) => {
-      if (balance(w, id) < shares * pricePerShare) return false;
-      const estimated = aiEstimateValue(w, id, companyId) / company.sharesOutstanding;
-      return BUYER_DISCOUNT * estimated >= pricePerShare;
+/**
+ * The week's sales of what the player has listed: each lot goes whole to the
+ * first of those who look at it and find it cheap enough. Nobody spends more
+ * than their largest ticket on a company in a week, however small the lots.
+ */
+function sellListings(w: World, state: PlayerState): void {
+  const spent: Record<string, Cents> = {};
+  const { listingBuyerDiscount } = w.pack.params.model;
+  for (const { id, companyId, shares, pricePerShare } of Object.values(state.listings)) {
+    const company = companyOf(w, companyId);
+    const amount = shares * pricePerShare;
+    const buyer = viewersOf(w, company).find(({ holderId, ticketMax }) => {
+      const alreadySpent = spent[`${holderId}:${companyId}`] ?? 0;
+      if (amount > Math.min(balance(w, holderId), ticketMax - alreadySpent)) return false;
+      const estimated = aiEstimateValue(w, holderId, companyId) / company.sharesOutstanding;
+      return listingBuyerDiscount * estimated >= pricePerShare;
     });
+    if (buyer === undefined) continue;
+    const key = `${buyer.holderId}:${companyId}`;
+    spent[key] = (spent[key] ?? 0) + amount;
+    delete state.listings[id];
+    sellPrivate(w, companyId, buyer.holderId, shares, pricePerShare);
+    reportTrade(w, companyId, 'sell', shares, pricePerShare);
+  }
 }
 
 /** Answers to the player's offers due today and, once a week, sales of what they have listed. */
@@ -308,101 +307,7 @@ export function stepPlayerDay(w: World): void {
   for (const offer of Object.values(player.state.offers)) {
     if (w.day >= offer.decidesDay) resolveOffer(w, player, offer);
   }
-  if (w.day % LISTING_CHECK_DAYS !== 0) return;
-  for (const listing of Object.values(player.state.listings)) {
-    const buyerId = buyerFor(w, listing);
-    if (buyerId === undefined) continue;
-    const { id, companyId, shares, pricePerShare } = listing;
-    delete player.state.listings[id];
-    sellPrivate(w, player.id, companyId, buyerId, shares, pricePerShare);
-    reportTrade(w, companyId, 'sell', shares, pricePerShare);
-  }
-}
-
-/** Takes back money waiting in escrow, one item at a time, until the player's cash is not negative. */
-function releaseEscrow(w: World, state: PlayerState): void {
-  for (const offer of Object.values(state.offers)) {
-    if (playerShortfall(w) > 0) cancelOffer(w, offer, 'outOfCash');
-  }
-  for (const roundId of w.roundIds) {
-    if (playerShortfall(w) > 0) cancelSubscription(w, roundId, 'outOfCash');
-  }
-}
-
-/**
- * Sells as many shares as the player's shortfall asks for, `atMost` at a time
- * (0 to stop). It takes a few rounds when there is tax to pay on the sale.
- */
-function sellForShortfall(
-  w: World,
-  price: Cents,
-  atMost: () => number,
-  sell: (shares: number) => void,
-): number {
-  let sold = 0;
-  for (;;) {
-    const shares = Math.min(Math.ceil(playerShortfall(w) / price), atMost());
-    if (shares <= 0) return sold;
-    sell(shares);
-    sold += shares;
-  }
-}
-
-/** Listed shares go to the market, within the daily cap like anyone's. */
-function forceListedSale(w: World, player: Id, c: Company): void {
-  const price = c.price!;
-  const atMost = () => Math.min(c.shares[player] ?? 0, tradableToday(w, player, c));
-  const sold = sellForShortfall(w, price, atMost, (shares) => {
-    const result = tradeListed(w, player, c.id, 'sell', shares);
-    if (result !== 'ok') throw new Error(`forced sale of company ${c.id}: ${result}`);
-  });
-  reportForcedSale(w, c.id, sold, sold * price);
-}
-
-/** Private shares go to the other holders, the largest first, as far as each has cash. */
-function forcePrivateSale(w: World, player: Id, state: PlayerState, c: Company): void {
-  let [sold, amount] = [0, 0];
-  for (const { holderId } of holdersOf(w, c.id)) {
-    if (holderId === player || holderId === PUBLIC) continue;
-    const estimated = aiEstimateValue(w, holderId, c.id) / c.sharesOutstanding;
-    const price = Math.max(1, Math.floor(FORCED_SALE_PRICE * estimated));
-    const atMost = () => Math.min(c.shares[player] ?? 0, Math.floor(balance(w, holderId) / price));
-    const bought = sellForShortfall(w, price, atMost, (shares) =>
-      sellPrivate(w, player, c.id, holderId, shares, price));
-    sold += bought;
-    amount += bought * price;
-  }
-  reportForcedSale(w, c.id, sold, amount);
-  // What is no longer there cannot stay up for sale.
-  for (const listing of Object.values(state.listings).reverse()) {
-    if (sharesForSale(state, c.id) <= (c.shares[player] ?? 0)) break;
-    if (listing.companyId === c.id) cancelListing(w, listing, 'outOfCash');
-  }
-}
-
-function reportForcedSale(w: World, companyId: Id, shares: number, amount: Cents): void {
-  if (shares === 0) return;
-  const data = { shares, amount };
-  addNews(w, { kind: 'playerForcedSale', companyId, personId: null, data }, true);
-}
-
-/**
- * Finds the money the player lacks: first what they had set aside, then listed
- * shares, then private ones. The game ends if that is not enough, unless listed
- * shares are left that the daily cap keeps from being sold today.
- */
-function settleShortfall(w: World, { id: player, state }: { id: Id; state: PlayerState }): void {
-  releaseEscrow(w, state);
-  const held = companiesOf(w, player).map((id) => companyOf(w, id));
-  for (const c of held.filter((x) => x.listed)) forceListedSale(w, player, c);
-  for (const c of held.filter((x) => !x.listed)) forcePrivateSale(w, player, state, c);
-  if (playerShortfall(w) === 0) {
-    state.negativeMonths = 0;
-    return;
-  }
-  if (held.some((c) => c.listed && (c.shares[player] ?? 0) > 0)) return;
-  state.gameOver = true;
-  state.listings = {};
+  if (w.day % LISTING_CHECK_DAYS === 0) sellListings(w, player.state);
 }
 
 /** Everything the player owns, as far as they can tell: the middle of each estimate. */
@@ -427,6 +332,6 @@ export function stepPlayerMonth(w: World): void {
   transfer(w, WORLD, id, state.salaryM, 'salary');
   transfer(w, id, WORLD, w.pack.params.lifestyles[state.lifestyle], 'living');
   state.negativeMonths = playerShortfall(w) > 0 ? state.negativeMonths + 1 : 0;
-  if (state.negativeMonths >= FORCED_SALE_MONTHS) settleShortfall(w, player);
+  if (state.negativeMonths >= FORCED_SALE_MONTHS) settleShortfall(w);
   recordNetWorth(w, id, state, w.day);
 }

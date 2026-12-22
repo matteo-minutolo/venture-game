@@ -3,6 +3,7 @@
  * modules that sell shares to the player or pay them call in here, so that
  * player.ts can build on those modules without a cycle.
  */
+import { transferShares } from './captable';
 import { balance, transfer } from './ledger';
 import { WORLD } from './types';
 import type { Cents, Id, PlayerState, World } from './types';
@@ -75,17 +76,36 @@ export function onPlayerProceeds(
   else realise(w, companyId, sharesSold, amount);
 }
 
+/** Moves private shares of the player to a buyer who has the cash. */
+export function sellPrivate(
+  w: World,
+  companyId: Id,
+  buyerId: Id,
+  shares: number,
+  pricePerShare: Cents,
+): void {
+  const player = playerOf(w)!;
+  const amount = shares * pricePerShare;
+  transfer(w, buyerId, player.id, amount, 'purchase');
+  onPlayerProceeds(w, companyId, 'sale', amount, shares);
+  transferShares(w, companyId, player.id, buyerId, shares);
+}
+
+/** Cash in escrow for the player's buy offers. */
+export function openOffersTotal(w: World): Cents {
+  return Object.values(w.player?.offers ?? {}).reduce(
+    (sum, o) => sum + o.shares * o.pricePerShare, 0,
+  );
+}
+
 /** The player's money waiting in escrow, which is still theirs. */
 export function playerEscrow(w: World): Cents {
   const player = playerOf(w);
   if (player === null) return 0;
-  const offers = Object.values(player.state.offers).reduce(
-    (sum, o) => sum + o.shares * o.pricePerShare, 0,
-  );
   return w.roundIds
     .map((id) => w.rounds[id]!)
     .filter((r) => r.status === 'open')
-    .reduce((sum, r) => sum + (r.commitments[player.id] ?? 0), offers);
+    .reduce((sum, r) => sum + (r.commitments[player.id] ?? 0), openOffersTotal(w));
 }
 
 /** How far below zero the player's cash is. */

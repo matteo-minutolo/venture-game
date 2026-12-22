@@ -227,6 +227,10 @@ export interface ModelParams {
   roundPriceNoise: number;
   /** Swing of the negotiated valuation at full sentiment. */
   roundPriceSentiment: number;
+  /** Investors who look each week at what the player has for sale of a company. */
+  listingViewersPerWeek: number;
+  /** Most they pay for it, relative to their own estimate: such shares are hard to sell again. */
+  listingBuyerDiscount: number;
   /** Share of a yearly profit that a mature company proposes to pay as dividend. */
   dividendPayout: number;
   /** Acquisitions and the stock market. */
@@ -456,6 +460,8 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
   }),
   roundPriceNoise: nonNegative,
   roundPriceSentiment: fraction,
+  listingViewersPerWeek: count,
+  listingBuyerDiscount: fraction,
   dividendPayout: fraction,
   mna: z.strictObject({
     offerProbabilityM: z.strictObject({

@@ -196,6 +196,8 @@
     },
     "roundPriceNoise": 0.15,
     "roundPriceSentiment": 0.05,
+    "listingViewersPerWeek": 2,
+    "listingBuyerDiscount": 0.8,
     "dividendPayout": 0.4,
     "mna": {
       "offerProbabilityM": {

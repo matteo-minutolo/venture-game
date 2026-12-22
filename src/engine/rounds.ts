@@ -9,7 +9,7 @@ import { isDecidingExit, openMotion, pendingMotions } from './governance';
 import { chooseTicket, considersToday, investorChoosiness } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
-import { onPlayerPurchase } from './playerBooks';
+import { onPlayerPurchase, openOffersTotal } from './playerBooks';
 import { hash01 } from './rng';
 import { ESCROW } from './types';
 import type { Cents, Company, Id, Motion, Round, World } from './types';
@@ -324,9 +324,7 @@ export function voidRoundsOf(w: World, companyId: Id): void {
 
 /** What escrow must hold: the commitments of every open round and the player's open offers. */
 export function escrowExpected(w: World): Cents {
-  const offered = Object.values(w.player?.offers ?? {})
-    .reduce((sum, o) => sum + o.shares * o.pricePerShare, 0);
   return Object.values(w.rounds)
     .filter((r) => r.status === 'open')
-    .reduce((sum, r) => sum + committedTotal(r), offered);
+    .reduce((sum, r) => sum + committedTotal(r), openOffersTotal(w));
 }

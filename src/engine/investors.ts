@@ -56,6 +56,20 @@ export function investorChoosiness(w: World): number {
   return Math.min(max, Math.max(min, open / usual));
 }
 
+/** Whether the company is of the stage and sector the investor looks for. */
+function suits({ stages, sectors }: InvestorProfile, company: Company): boolean {
+  return (
+    stages.includes(company.stage) && (sectors === null || sectors.includes(company.sectorId))
+  );
+}
+
+/** The investors who look for companies like this one, by ascending holder id. */
+export function matchingInvestors(w: World, company: Company): InvestorProfile[] {
+  return Object.values(w.investorProfiles)
+    .filter((profile) => suits(profile, company))
+    .sort((a, b) => a.holderId - b.holderId);
+}
+
 /**
  * How much the investor commits to the round, or null for nothing; `choosiness`
  * is that of today (see `investorChoosiness`). Shareholders follow with their
@@ -68,7 +82,7 @@ export function chooseTicket(
   round: Round,
   choosiness: number,
 ): Cents | null {
-  const { holderId, stages, sectors } = profile;
+  const { holderId } = profile;
   const company = companyOf(w, round.companyId);
   const least = Math.max(profile.ticketMin, round.minTicket);
   const most = Math.min(profile.ticketMax, round.targetAmount, balance(w, holderId));
@@ -82,9 +96,7 @@ export function chooseTicket(
   const proRata = mulDiv(round.targetAmount, held, company.sharesOutstanding).quotient;
   if (proRata >= least) return Math.min(proRata, most);
 
-  const suitable =
-    stages.includes(company.stage) && (sectors === null || sectors.includes(company.sectorId));
-  if (!suitable) return null;
+  if (!suits(profile, company)) return null;
   const size = hash01(w.seed, holderId, round.id, TICKET_SALT);
   return least + Math.floor(size * (most - least + 1));
 }

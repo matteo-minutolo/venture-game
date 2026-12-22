@@ -83,10 +83,13 @@ describe('a world without a player', () => {
     [1, 400, '13af1ece230882e6e1e68ae0ec2c65bbee04377fb28af4ed58e64f7ace4515cc'],
     [7, 1200, 'a182ce736d5985062bb371698c3f69b31c31bdd9bf8504033348e2dde8b5bb3a'],
   ])('lives exactly as before the player existed (seed %i)', (seed, days, hash) => {
-    // The hashes were taken from the code before the player, when `player` was no key of World.
-    const { player, ...w } = createWorld(pack, { seed, scale: 0.1 });
+    // The hashes were taken from the code before the player: what it added to World is left out.
+    const { player, ...w } = createWorld(structuredClone(pack), { seed, scale: 0.1 });
     expect(player).toBeNull();
     advanceDays(w as World, days);
+    const model: Partial<World['pack']['params']['model']> = w.pack.params.model;
+    delete model.listingViewersPerWeek;
+    delete model.listingBuyerDiscount;
     expect(createHash('sha256').update(JSON.stringify(w)).digest('hex')).toBe(hash);
   });
 });
@@ -499,7 +502,8 @@ describe('a listing', () => {
   }
 
   it('that is attractive goes whole to the first willing buyer, within a week', () => {
-    const { w, player, c, buyers, price, list, state } = forSale(0.8);
+    const { w, player, c, buyers, price, list, state } = forSale(0.79);
+    w.pack.params.model.listingViewersPerWeek = 3; // all of them
     expect(list(400)).toEqual(OK);
     setCash(w, buyers[0]!, 400 * price - 1);
     mkInvestor(w, buyers[1]!, { stages: ['mature'] });
@@ -512,6 +516,95 @@ describe('a listing', () => {
     expect(balance(w, player)).toBe(400 * price - tax);
     expect(state).toMatchObject({ listings: {}, costBasis: { [c.id]: 600_00 }, taxPaidTotal: tax });
     expect(checkInvariants(w)).toEqual([]);
+  });
+
+  /** Weeks until the lot is sold, or null if a year is not enough. */
+  function weeksToSell(w: World, list: () => unknown): number | null {
+    list();
+    for (let week = 1; week <= 52; week++) {
+      runDays(w, 7);
+      if (Object.keys(w.player!.listings).length === 0) return week;
+    }
+    return null;
+  }
+
+  it('that is attractive sells within 8 weeks even if few people look at it', () => {
+    const { w, list, buyers, c } = forSale(0.7);
+    // Three buyers among many who cannot see the point: too dear for their pockets.
+    for (let i = 0; i < 9; i++) {
+      const { id } = mkPerson(w);
+      mkInvestor(w, id, { ticketMin: 1, ticketMax: 1 });
+      transfer(w, WORLD, id, 1, 'seed');
+    }
+    const weeks = weeksToSell(w, () => list(400));
+    expect(weeks).toBeLessThanOrEqual(8);
+    expect(buyers.some((id) => c.shares[id] === 400)).toBe(true);
+  });
+
+  it('fetches a fifth less than the buyer thinks the shares are worth', () => {
+    const sells = (factor: number) => {
+      const { w, buyers, list, c, price } = forSale(factor);
+      for (const id of buyers.slice(1)) delete w.investorProfiles[id];
+      const best = 0.8 * reservation(w, buyers[0]!, c);
+      list(10);
+      runDays(w, 7);
+      return { sold: c.shares[buyers[0]!] === 10, fair: price <= best };
+    };
+    for (const factor of [0.7, 0.79, 0.85, 1, 1.2]) {
+      const { sold, fair } = sells(factor);
+      expect(sold, String(factor)).toBe(fair);
+    }
+    expect(sells(0.7).sold).toBe(true);
+    expect(sells(1.6).sold).toBe(false);
+  });
+
+  it('never takes more than their largest ticket from an investor, even in small lots', () => {
+    const { w, buyers, list, c, price } = forSale(0.7);
+    for (const id of buyers.slice(1)) delete w.investorProfiles[id];
+    w.investorProfiles[buyers[0]!]!.ticketMax = 100 * price;
+    list(101);
+    for (let i = 0; i < 4; i++) list(40);
+    runDays(w, 7);
+    expect(c.shares[buyers[0]!]).toBe(80);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  const cancelAll = (w: World) => {
+    for (const listingId of Object.keys(w.player!.listings).map(Number)) {
+      applyCommand(w, { c: 'cancelListing', listingId });
+    }
+  };
+
+  it('finds the same people when it is cancelled and made again, or split', () => {
+    const buyersOf = (relist: boolean) => {
+      const { w, c, list } = forSale(0.7);
+      w.pack.params.model.listingViewersPerWeek = 1;
+      for (let i = 0; i < 20; i++) {
+        const { id } = mkPerson(w);
+        mkInvestor(w, id);
+        transfer(w, WORLD, id, 1_000_000_00, 'seed');
+      }
+      const bought: string[] = [];
+      for (let week = 0; week < 10; week++) {
+        list(10);
+        if (relist) {
+          for (let i = 0; i < 3; i++) {
+            cancelAll(w);
+            list(5);
+            list(5);
+          }
+        }
+        const before = { ...c.shares };
+        runDays(w, 7);
+        cancelAll(w);
+        const ids = Object.keys(c.shares).map(Number);
+        bought.push(ids.filter((id) => c.shares[id]! > (before[id] ?? 0)).join());
+      }
+      return bought;
+    };
+    const once = buyersOf(false);
+    expect(buyersOf(true)).toEqual(once);
+    expect(new Set(once).size).toBeGreaterThan(3); // other people every week
   });
 
   it('with an absurd price never sells', () => {
@@ -696,6 +789,70 @@ describe('month by month', () => {
     expect(state.negativeMonths).toBe(0);
   });
 
+  it('sells to investors when there is no other shareholder', () => {
+    const { w, player, seller, state } = setup(-100);
+    const c = company(w, seller);
+    give(w, c, seller, TOTAL, 1_000_000_00);
+    const [poor, rich] = [1, 2].map(() => {
+      const { id } = mkPerson(w);
+      mkInvestor(w, id);
+      return id;
+    }) as [Id, Id];
+    transfer(w, WORLD, poor, 10_000_00, 'seed');
+    transfer(w, WORLD, rich, 10_000_000_00, 'seed');
+    runMonths(w, 3);
+    expect(state).toMatchObject({ gameOver: false, negativeMonths: 0 });
+    expect(balance(w, player)).toBeGreaterThanOrEqual(0);
+    expect(c.shares[player]).toBe(TOTAL - 1);
+    expect(checkInvariants(w)).toEqual([]);
+
+    // A large hole takes more than one buyer, each at half of their own estimate.
+    transfer(w, player, WORLD, 50_000_00, 'living');
+    const total = Object.values(w.cash).reduce((sum, x) => sum + x, 0);
+    runMonths(w, 3);
+    expect(state.gameOver).toBe(false);
+    for (const id of [poor, rich]) expect(c.shares[id]).toBeGreaterThan(1);
+    expect(balance(w, poor)).toBeLessThan(reservation(w, poor, c));
+    expect(balance(w, player)).toBeGreaterThanOrEqual(0);
+    expect(newsOf(w, 'playerForcedSale')).toHaveLength(2);
+    expect(total).toBe(0);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('keeps trying to sell shares nobody can buy, and ends the game only after a year', () => {
+    const { w, seller, player, state } = setup(-1_000_00);
+    const c = company(w, seller);
+    give(w, c, seller, TOTAL, 1_000_00);
+    applyCommand(w, { c: 'listForSale', companyId: c.id, shares: 10, pricePerShare: 1 });
+    runMonths(w, 11);
+    expect(state).toMatchObject({ gameOver: false, negativeMonths: 11 });
+
+    // Someone turns up in time.
+    const saved = structuredClone(w);
+    const { id } = mkPerson(saved);
+    mkInvestor(saved, id);
+    transfer(saved, WORLD, id, 1_000_000_00, 'seed');
+    runMonths(saved, 1);
+    expect(saved.player).toMatchObject({ gameOver: false, negativeMonths: 0 });
+    expect(checkInvariants(saved)).toEqual([]);
+
+    runMonths(w, 1);
+    expect(state).toMatchObject({ gameOver: true, listings: {} });
+    expect(c.shares[player]).toBe(TOTAL);
+    expect(newsOf(w, 'pendingCancelled')).toMatchObject([
+      { companyId: c.id, concernsPlayer: true, data: { what: 'listing', shares: 10 } },
+    ]);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('ends the game at once when there is nothing left to sell', () => {
+    const { w, state } = setup(-1);
+    runMonths(w, 2);
+    expect(state.gameOver).toBe(false);
+    runMonths(w, 1);
+    expect(state.gameOver).toBe(true);
+  });
+
   it('takes back the money set aside before selling or giving up', () => {
     const { w, player, seller, state } = setup(20_000_00);
     const c = company(w, seller);
@@ -791,7 +948,7 @@ describe('a whole game', () => {
     expect(JSON.stringify(play())).toBe(JSON.stringify(w));
   });
 
-  it('counts the AI sales with tradeListed too', () => {
+  it('leaves the books of the player alone when an investor of the game sells', () => {
     const { w, seller, state } = setup();
     const c = company(w, seller, { listed: true, price: 10_00 });
     transferShares(w, c.id, seller, PUBLIC, 500_000);

@@ -371,6 +371,8 @@ export const useStore = create<State>()((set, get) => ({
   },
 
   async deleteSave(gameId, slot) {
+    // The game about to open would believe that what it was opened from is still there.
+    if (get().loading) return 'loading';
     const { keeper, autosave } = get();
     if (keeper === null || autosave === null || keeper.gameId !== gameId) return removeSave(gameId, slot);
     if (await keeper.isShared()) return 'openElsewhere';
@@ -388,6 +390,7 @@ export const useStore = create<State>()((set, get) => ({
   },
 
   async deleteGame(gameId) {
+    if (get().loading) return 'loading';
     const { keeper, autosave } = get();
     if (keeper === null || autosave === null || keeper.gameId !== gameId) return removeGame(gameId);
     if (await keeper.isShared()) return 'openElsewhere';
@@ -530,7 +533,9 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
       await refreshLibrary();
       return isKept;
     },
-    hasEarlier: () => savesOf(keeper.gameId).some((s) => s.label === it.save.crisisLabel && s.dateIso < first.dateIso),
+    hasSaveUpTo: (dateIso) => savesOf(keeper.gameId).some((s) =>
+      // A copy of ours is from before a crisis by its making, though the day it began is not known.
+      s.dateIso <= dateIso || (s.label === it.save.crisisLabel && s.dateIso < first.dateIso)),
     report: (crisisNote) => isCurrent() && set({ crisisNote }),
   }, start, first);
   const autosave = new Autosave({

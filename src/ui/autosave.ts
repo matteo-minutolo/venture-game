@@ -11,6 +11,8 @@ import type { Refusal } from './refusals';
 const QUARTER_GAP_MS = 10_000;
 /** On a pause, when the player is most likely to go, the least time since the last save ended. */
 const PAUSE_GAP_MS = 2_000;
+/** After a save that failed, how long before the next attempt if nothing else asks for one. */
+const RETRY_MS = 15_000;
 
 export type SaveReport = { phase: 'idle' | 'saving' | 'saved' } | { phase: 'failed'; why: Refusal };
 
@@ -47,6 +49,7 @@ export class Autosave {
   /** A save put off, and when it is due. */
   private timer: ReturnType<typeof setTimeout> | undefined;
   private dueAt = Infinity;
+  private retry: ReturnType<typeof setTimeout> | undefined;
   /** No more saves: the game is over, broken or closed. */
   private ended = false;
 
@@ -119,6 +122,7 @@ export class Autosave {
   stop(): void {
     this.ended = true;
     clearTimeout(this.timer);
+    clearTimeout(this.retry);
   }
 
   mark(): Mark {
@@ -193,6 +197,7 @@ export class Autosave {
     const { pack, write, report } = this.deps;
     const { acts } = this.now;
     this.startedAt = Date.now();
+    clearTimeout(this.retry);
     report({ phase: 'saving' });
     try {
       const packed = await pack();
@@ -204,6 +209,7 @@ export class Autosave {
       this.endedAt = Date.now();
       report({ phase: 'saved' });
     } catch (error) {
+      if (!this.ended) this.retry = setTimeout(() => this.request(), RETRY_MS);
       report(this.ended ? { phase: 'idle' } : { phase: 'failed', why: refusalOf(error) });
     }
   }

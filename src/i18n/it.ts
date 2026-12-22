@@ -138,7 +138,7 @@ const fateText: Record<Tombstone['fate'], string> = {
 /** Why the game says no, one for each refusal of the engine and a few of the interface's own. */
 const errors: Record<
   ErrorCode | 'invalidShares' | 'failed' | 'saveCorrupt' | 'saveTooNew' | 'saveInvalid' | 'saveNotFound' | 'saveFailed' | 'loadFailed'
-  | 'listFailed' | 'slotsUnreadable' | 'slotChanged'
+  | 'loading' | 'listFailed' | 'slotsUnreadable' | 'slotChanged'
   | 'storageFull' | 'storageUnavailable' | 'tooManyGames' | 'openElsewhere',
   string
 > = {
@@ -162,6 +162,7 @@ const errors: Record<
   saveNotFound: 'Questa partita o questo salvataggio non c’è più: forse è stato eliminato in un’altra scheda.',
   saveFailed: 'Qualcosa è andato storto e la partita non è stata salvata. I salvataggi precedenti sono intatti.',
   loadFailed: 'Qualcosa è andato storto e la partita non si è aperta. Riprova, oppure ricarica la pagina.',
+  loading: 'Sto aprendo una partita: aspetta che si apra, poi riprova.',
   listFailed:
     'Non riesco a leggere l’elenco delle partite salvate. Non è stato cancellato nulla: ricarica la pagina per riprovare.',
   slotsUnreadable:
@@ -863,7 +864,7 @@ export const it = {
     crisisLabel: 'Prima della crisi',
     noPlace: 'Nessun posto libero per conservare il salvataggio prima della crisi',
     crisisFailed: 'Il salvataggio prima della crisi non è stato conservato',
-    noEarlier: 'Non c’è un salvataggio precedente alla crisi',
+    noEarlier: 'Il gioco non ha conservato una copia automatica precedente alla crisi',
     toGames: 'Vai a Partite',
     export: 'Esporta la partita',
     alsoElsewhere:

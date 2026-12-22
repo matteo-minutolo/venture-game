@@ -6,7 +6,7 @@ import { HEADER } from './helpers';
 const save = (dateIso: string): KeptSave => ({ data: new ArrayBuffer(1), dateIso, savedAt: Date.parse(dateIso) });
 
 /** A game whose months in the red are set by hand, with some free places. */
-function game({ places = 5, months = 0, cash = 100, first = save('2027-01-01') as KeptSave | 'opened' | null, earlier = false } = {}) {
+function game({ places = 5, months = 0, cash = 100, first = save('2027-01-01') as KeptSave | 'opened' | null, saves = [] as string[] } = {}) {
   let now = months;
   let month = 1;
   let asked = 0;
@@ -22,7 +22,7 @@ function game({ places = 5, months = 0, cash = 100, first = save('2027-01-01') a
       kept.push(dateIso);
       return true;
     },
-    hasEarlier: () => earlier,
+    hasSaveUpTo: (iso) => saves.some((dateIso) => dateIso <= iso),
     report: (note) => void notes.push(note),
   }, { months, save: first }, { ...HEADER, cash });
   watch.begin();
@@ -112,7 +112,7 @@ test('a game opened in the red, with nothing from before, says so until it is ov
 });
 
 test('a game opened in the red that has an earlier save says nothing', async () => {
-  const g = game({ cash: -10, first: null, earlier: true });
+  const g = game({ cash: -10, first: null, saves: ['2027-01-01'] });
   await g.month(-10, 1);
   expect(g.notes).toEqual([]);
 });
@@ -122,4 +122,15 @@ test('a game opened from a good save by hand has that one, and needs no copy', a
   await g.month(-10, 1);
   expect(g.kept).toEqual([]);
   expect(g.notes).toEqual([]);
+});
+
+test('only a save from the last month that began well, or before, counts as earlier', async () => {
+  // The first of January, when the header is, began well; with one month end in the red it was December.
+  const notes = (months: number, dateIso: string) => game({ months, cash: -10, first: null, saves: [dateIso] }).notes;
+  expect(notes(0, '2027-01-01')).toEqual([]);
+  expect(notes(0, '2027-01-03')).toEqual(['none']);
+  expect(notes(1, '2027-01-01')).toEqual(['none']);
+  expect(notes(1, '2026-12-01')).toEqual([]);
+  expect(notes(3, '2026-10-01')).toEqual([]);
+  expect(notes(3, '2026-10-02')).toEqual(['none']);
 });

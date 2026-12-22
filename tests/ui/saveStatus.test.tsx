@@ -86,5 +86,5 @@ test('claims nothing for a game that has no save yet', () => {
 
 test('says that nothing is kept from before the crisis', () => {
   set({ crisisNote: 'none' });
-  expect(word()).toContain('Non c’è un salvataggio precedente alla crisi');
+  expect(word()).toContain('non ha conservato una copia automatica precedente alla crisi');
 });

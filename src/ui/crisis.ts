@@ -1,4 +1,5 @@
 /** Keeps a save from before the player ran out of money, which the automatic one would soon replace. */
+import { addMonths, dayFromIso, isoFromDay } from '../engine/calendar';
 import type { Header } from '../engine/viewTypes';
 import type { Cents } from '../engine/types';
 
@@ -17,8 +18,8 @@ interface Deps {
   months(): Promise<number | null>;
   /** Puts a copy in a free place; false if there is none. */
   keep(save: KeptSave): Promise<boolean>;
-  /** Whether a save from before a crisis is there already. */
-  hasEarlier(): boolean;
+  /** Whether the game has any save, the player's own too, from that day or before. */
+  hasSaveUpTo(dateIso: string): boolean;
   report(note: CrisisNote): void;
 }
 
@@ -26,6 +27,14 @@ export interface CrisisStart {
   months: number;
   /** The automatic save the game was opened from, or `opened` if one by hand: neither in the red. */
   save: KeptSave | 'opened' | null;
+}
+
+/**
+ * The last day known to be before the crisis: the start of the last month that did not begin in
+ * the red. The money ran out some time after it; the exact day is not to be known.
+ */
+function lastGoodDay(dateIso: string, months: number): string {
+  return isoFromDay(addMonths(dayFromIso(`${dateIso.slice(0, 7)}-01`), -months));
 }
 
 export class CrisisWatch {
@@ -38,7 +47,7 @@ export class CrisisWatch {
   private askAgain = false;
   private note: CrisisNote = null;
 
-  constructor(private readonly deps: Deps, start: CrisisStart, private header: Header) {
+  constructor(private readonly deps: Deps, private readonly start: CrisisStart, private header: Header) {
     this.isOn = start.months > 0;
     this.before = start.save;
     this.month = header.dateIso.slice(0, 7);
@@ -46,7 +55,7 @@ export class CrisisWatch {
 
   /** The game is on show. */
   begin(): void {
-    if (this.isOn || this.header.cash < 0) this.miss();
+    if (this.isOn || this.header.cash < 0) this.miss(this.start.months);
   }
 
   /** The automatic save has been stored. What it says of itself counts, not what the page knows by now. */
@@ -82,18 +91,18 @@ export class CrisisWatch {
     if (months === null) return;
     if (months > 0 && !this.isOn) {
       this.isOn = true;
-      await this.keep();
+      await this.keep(months);
     } else if (months === 0) {
       this.isOn = false;
       if (this.header.cash >= 0) this.tell(null);
     }
   }
 
-  private async keep(): Promise<void> {
+  private async keep(months: number): Promise<void> {
     const save = this.before;
     this.before = null;
     if (save === 'opened') return;
-    if (save === null) return this.miss();
+    if (save === null) return this.miss(months);
     try {
       this.tell((await this.deps.keep(save)) ? null : 'noPlace');
     } catch {
@@ -101,8 +110,9 @@ export class CrisisWatch {
     }
   }
 
-  private miss(): void {
-    if (this.before === null && !this.deps.hasEarlier()) this.tell('none');
+  private miss(months: number): void {
+    const isCovered = this.before !== null || this.deps.hasSaveUpTo(lastGoodDay(this.header.dateIso, months));
+    if (!isCovered) this.tell('none');
   }
 
   private tell(note: CrisisNote): void {

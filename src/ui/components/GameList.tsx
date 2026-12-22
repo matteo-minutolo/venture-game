@@ -96,7 +96,7 @@ function Slots({ game, saves, ask, open }: {
                   <>
                     <SmallButton label={t.load} what={what} disabled={loading} onClick={() => open(save)} />
                     <SmallButton label={t.export} what={what} onClick={() => void onExport(save)} />
-                    <SmallButton label={t.delete} what={what} onClick={() => ask('delete', slot)} />
+                    <SmallButton label={t.delete} what={what} disabled={loading} onClick={() => ask('delete', slot)} />
                   </>
                 )}
               </span>
@@ -151,7 +151,12 @@ function Game({ game, saves, startsOpen }: { game: GameMeta; saves: SaveMeta[]; 
       {isOpen && (
         <div className="game-body">
           <Slots game={game} saves={saves} open={open} ask={(what, slot) => setAsking({ what, slot })} />
-          <button type="button" className="plain" onClick={() => setAsking({ what: 'deleteGame' })}>
+          <button
+            type="button"
+            className="plain"
+            disabled={loading}
+            onClick={() => setAsking({ what: 'deleteGame' })}
+          >
             {t.deleteGame}
           </button>
         </div>

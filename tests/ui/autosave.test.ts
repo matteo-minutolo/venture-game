@@ -151,6 +151,55 @@ describe('the automatic save', () => {
     expect(g.packs).toHaveLength(3);
   });
 
+  test('that failed is tried again every 15 seconds while nothing happens, until it goes well', async () => {
+    const g = game();
+    g.failWith(new StorageError('storageFull'));
+    g.day('2027-04-01');
+    await g.packs[0]!.resolve();
+    for (let n = 1; n <= 3; n++) {
+      await wait(14_900);
+      expect(g.packs).toHaveLength(n);
+      await wait(100);
+      expect(g.packs).toHaveLength(n + 1);
+      if (n === 3) g.writeAgain();
+      await g.packs[n]!.resolve();
+    }
+    expect(g.reports.filter((r) => r !== 'saving')).toEqual([...Array(3).fill('failed storageFull'), 'saved']);
+    await wait(120_000);
+    expect(g.packs).toHaveLength(4);
+  });
+
+  test('that failed is not tried more often because others are asked for', async () => {
+    const g = game();
+    g.failWith(new StorageError('storageFull'));
+    g.day('2027-02-11');
+    g.autosave.paused();
+    await g.packs[0]!.resolve();
+    await wait(10_000);
+    // A pause tries at once: the 15 seconds start again from there.
+    g.autosave.paused();
+    await g.packs[1]!.resolve();
+    await wait(14_900);
+    expect(g.packs).toHaveLength(2);
+    await wait(200);
+    expect(g.packs).toHaveLength(3);
+    // Once one goes well by another way, nothing is left to try.
+    g.writeAgain();
+    await g.packs[2]!.resolve();
+    await wait(60_000);
+    expect(g.packs).toHaveLength(3);
+  });
+
+  test('that failed is not tried again once the game is closed', async () => {
+    const g = game();
+    g.failWith(new StorageError('storageFull'));
+    g.day('2027-04-01');
+    await g.packs[0]!.resolve();
+    g.autosave.stop();
+    await wait(60_000);
+    expect(g.packs).toHaveLength(1);
+  });
+
   // The rule: after any deletion there is soon an automatic save of the present, whatever else is kept.
   describe('after a deletion', () => {
     test('of the automatic save is made again, though a save by hand holds the same moment', async () => {

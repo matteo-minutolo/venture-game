@@ -520,6 +520,28 @@ describe('deleting what holds the running game', () => {
   });
 });
 
+test('nothing can be deleted while a save is being opened', async () => {
+  await playing(PLAYER);
+  const { gameId } = state();
+  SmallWorker.last.handler.world!.player!.gameOver = true;
+  await pass(5);
+  await press('Carica un salvataggio');
+  const post = SmallWorker.prototype.postMessage;
+  vi.spyOn(SmallWorker.prototype, 'postMessage').mockImplementation(function (this: SmallWorker, m) {
+    if (m.t === 'load') setTimeout(() => post.call(this, m), 800);
+    else post.call(this, m);
+  });
+  await press('Carica: Automatico');
+  expect(state().loading).toBe(true);
+  for (const name of ['Elimina: Automatico', 'Elimina la partita']) expect(button(name)).toHaveProperty('disabled', true);
+  // Nor by any other way.
+  expect(await state().deleteSave(gameId!, 'auto')).toBe('loading');
+  expect(await state().deleteGame(gameId!)).toBe('loading');
+  await waitFor(() => expect(state().loading).toBe(false), { timeout: 3000 });
+  expect((await listSaves(gameId!)).map((s) => s.slot)).toEqual(['auto']);
+  expect(state().header?.gameOver).toBe(false);
+});
+
 describe('when the list cannot be read', () => {
   const failToRead = (method: 'getAll' | 'index') =>
     vi.spyOn(IDBObjectStore.prototype, method).mockImplementation(() => {
@@ -678,6 +700,20 @@ describe('before the crisis', () => {
     await waitFor(async () => expect((await listSaves(gameId!))[0]!.dateIso).toBe('2027-01-06'));
     await act(() => state().loadSave(gameId!, 'auto'));
     expect(screen.getByTestId('save-status').textContent).toContain(text.save.noEarlier);
+    expect(text.save.noEarlier).toBe('Il gioco non ha conservato una copia automatica precedente alla crisi');
+  });
+
+  test('a game opened again in the red says nothing if the player has a good save of their own', async () => {
+    await broke();
+    const { gameId } = state();
+    await writeSave(gameId!, 1, world(), 'mio');
+    await pass(5);
+    await leavePage();
+    await waitFor(async () => expect((await listSaves(gameId!))[0]!.dateIso).toBe('2027-01-06'));
+    await act(refreshLibrary);
+    await act(() => state().loadSave(gameId!, 'auto'));
+    expect(state().header!.cash).toBeLessThan(0);
+    expect(screen.getByTestId('save-status').textContent).toBe('Salvato');
   });
 
   test('without a free place nothing is replaced, and the player is told', async () => {

@@ -205,6 +205,11 @@ button:disabled {
   font-size: 13px;
 }
 
+.game-body button:disabled {
+  border-color: var(--line);
+  color: var(--line-strong);
+}
+
 .game-body {
   margin-bottom: 14px;
   padding: 4px 14px 12px;

@@ -34,7 +34,8 @@ export interface SaveMeta {
   bytes: number;
 }
 
-export type StorageErrorCode = 'tooManyGames' | 'storageFull' | 'notFound' | 'unavailable';
+/** `changed`: the place no longer holds what the caller expected. */
+export type StorageErrorCode = 'tooManyGames' | 'storageFull' | 'notFound' | 'unavailable' | 'changed';
 
 /** Its message is its code. */
 export class StorageError extends Error {
@@ -65,11 +66,14 @@ export interface PackedWorld {
   dateIso: string;
   /** What the list of games shows. */
   netWorth: Cents;
+  /** The player's; 0 without one. */
+  cash: Cents;
   gameOver: boolean;
 }
 
 const DB_NAME = 'venture-game';
-const DB_VERSION = 1;
+/** 2: the saves have the index `meta`. */
+const DB_VERSION = 2;
 const SLOTS: readonly Slot[] = ['auto', 1, 2, 3, 4, 5];
 
 let clock: () => number = () => Date.now();
@@ -98,10 +102,16 @@ function database(): Promise<IDBPDatabase<Schema>> {
     };
     const opening: Promise<IDBPDatabase<Schema>> = (async () =>
       openDB<Schema>(DB_NAME, DB_VERSION, {
-        upgrade(db) {
-          db.createObjectStore('games', { keyPath: 'id' });
-          db.createObjectStore('saves', { keyPath: ['gameId', 'slot'] })
-            .createIndex('meta', ['gameId', 'slot', 'savedAt', 'dateIso', 'label', 'bytes']);
+        upgrade(db, oldVersion, _newVersion, tx) {
+          if (oldVersion < 1) {
+            db.createObjectStore('games', { keyPath: 'id' });
+            db.createObjectStore('saves', { keyPath: ['gameId', 'slot'] });
+          }
+          const saves = tx.objectStore('saves');
+          // For a while version 1 was made with the index already.
+          if (!saves.indexNames.contains('meta')) {
+            saves.createIndex('meta', ['gameId', 'slot', 'savedAt', 'dateIso', 'label', 'bytes']);
+          }
         },
         // A newer version of the game in another tab wants the database.
         blocking() {
@@ -173,13 +183,13 @@ export async function listGames(): Promise<GameMeta[]> {
   return games.sort((a, b) => b.lastPlayedAt - a.lastPlayedAt || b.createdAt - a.createdAt);
 }
 
-/** Throws `tooManyGames`. */
-export function createGame(name: string): Promise<GameMeta> {
+/** `isPlayed` is false for a game only brought in, which goes after those played. Throws `tooManyGames`. */
+export function createGame(name: string, { isPlayed = true } = {}): Promise<GameMeta> {
   return change(async ({ games }) => {
     if ((await games.count()) >= MAX_GAMES) throw new StorageError('tooManyGames');
     const now = clock();
     const meta: GameMeta = {
-      id: crypto.randomUUID(), name, createdAt: now, lastPlayedAt: now, dateIso: '', netWorth: 0,
+      id: crypto.randomUUID(), name, createdAt: now, lastPlayedAt: isPlayed ? now : 0, dateIso: '', netWorth: 0,
     };
     await games.add(meta);
     return meta;
@@ -237,14 +247,25 @@ export async function writeSave(
   return store(gameId, slot, async () => ({ data: await gzip(json), dateIso, netWorth }), label);
 }
 
+interface WriteOptions {
+  /**
+   * When the save that the place should hold now was made, or null if it should be empty:
+   * throws `changed` if it is not so. Without it the place is replaced whatever it holds.
+   */
+  expected?: number | null;
+  /** False if the player has not played the game now. */
+  isPlayed?: boolean;
+}
+
 /** The same for a world packed already, which costs the caller's thread next to nothing. */
 export async function writePacked(
   gameId: string,
   slot: Slot,
   packed: PackedWorld,
   label: string,
+  options?: WriteOptions,
 ): Promise<SaveMeta> {
-  return store(gameId, slot, async () => packed, label);
+  return store(gameId, slot, async () => packed, label, options);
 }
 
 function store(
@@ -252,6 +273,7 @@ function store(
   slot: Slot,
   pack: () => Promise<{ data: ArrayBuffer; dateIso: string; netWorth: Cents | undefined }>,
   label: string,
+  { expected, isPlayed = true }: WriteOptions = {},
 ): Promise<SaveMeta> {
   if (!SLOTS.includes(slot)) throw new RangeError(`invalid slot ${String(slot)}`);
   askToPersist();
@@ -264,6 +286,11 @@ function store(
     const temporary = temporaryOf(slot);
     await change(async ({ games, saves }) => {
       if ((await games.get(gameId)) === undefined) throw new StorageError('notFound');
+      if (expected !== undefined) {
+        // From the index, which does not read the data.
+        const cursor = await saves.index('meta').openKeyCursor(IDBKeyRange.bound([gameId, slot], [gameId, slot, []]));
+        if ((cursor?.key[2] ?? null) !== expected) throw new StorageError('changed');
+      }
       await saves.put({ ...meta, slot: temporary, data });
     });
     try {
@@ -274,7 +301,7 @@ function store(
         await saves.delete([gameId, temporary]);
         await saves.put({ ...meta, data });
         await games.put({
-          ...game, lastPlayedAt: meta.savedAt, dateIso, netWorth: netWorth ?? game.netWorth,
+          ...game, lastPlayedAt: isPlayed ? meta.savedAt : game.lastPlayedAt, dateIso, netWorth: netWorth ?? game.netWorth,
         });
       });
     } catch (error) {
@@ -283,6 +310,28 @@ function store(
     }
     return meta;
   });
+}
+
+/**
+ * Puts a copy of a save in the first manual place that is empty, or returns null if there
+ * is none. It keeps the date of the save, so that it does not pass for a newer one.
+ */
+export function keepCopy(
+  gameId: string,
+  { data, dateIso, savedAt }: { data: ArrayBuffer; dateIso: string; savedAt: number },
+  label: string,
+): Promise<SaveMeta | null> {
+  return inTurn(() =>
+    change(async ({ games, saves }) => {
+      if ((await games.get(gameId)) === undefined) throw new StorageError('notFound');
+      for (const slot of SLOTS) {
+        if (slot === 'auto' || (await saves.getKey([gameId, slot])) !== undefined) continue;
+        const meta: SaveMeta = { gameId, slot, savedAt, dateIso, label, bytes: data.byteLength };
+        await saves.put({ ...meta, data });
+        return meta;
+      }
+      return null;
+    }));
 }
 
 /** Throws `notFound`, or `SaveError` if what is stored cannot be played. */

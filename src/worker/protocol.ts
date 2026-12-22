@@ -21,8 +21,8 @@ export type ToWorker =
 
 export type FromWorker =
   | { t: 'ready' }
-  /** The save was refused; the game under way, if any, is as it was. */
-  | { t: 'loadError'; code: SaveErrorCode; details?: string[] }
+  /** The save was refused, or `failed` for a reason of the browser's; the game under way, if any, is as it was. */
+  | { t: 'loadError'; code: SaveErrorCode | 'failed'; details?: string[] }
   | { t: 'tick'; header: Header; autoPaused: boolean }
   | { t: 'reply'; rid: number; ok: true; value: unknown }
   | { t: 'reply'; rid: number; ok: false; error: string };

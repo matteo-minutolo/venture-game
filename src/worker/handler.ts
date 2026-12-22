@@ -83,6 +83,8 @@ export function createSimHandler(post: (m: FromWorker) => void, compress = gzip)
   }
 
   function open(next: World): void {
+    // Before anything changes: a world that cannot even be looked at is not opened.
+    headerView(next, observerOf(next));
     world = next;
     broken = false;
     setSpeed(0);
@@ -123,9 +125,12 @@ export function createSimHandler(post: (m: FromWorker) => void, compress = gzip)
   }
 
   function refuse(error: unknown): void {
-    if (!(error instanceof SaveError)) throw error;
-    const { code, details } = error;
-    post({ t: 'loadError', code, ...(details && { details }) });
+    if (error instanceof SaveError) {
+      const { code, details } = error;
+      post({ t: 'loadError', code, ...(details && { details }) });
+    } else {
+      post({ t: 'loadError', code: 'failed', details: [String(error)] });
+    }
   }
 
   /**
@@ -139,10 +144,10 @@ export function createSimHandler(post: (m: FromWorker) => void, compress = gzip)
       const w = sound(world);
       const problems = checkInvariants(w);
       if (problems.length > 0) throw new Error(problems.slice(0, 10).join('; '));
-      const { day, dateIso, netWorth: { low, high }, gameOver } = headerView(w, observerOf(w));
+      const { day, dateIso, cash, netWorth: { low, high }, gameOver } = headerView(w, observerOf(w));
       const netWorth = Math.round((low + high) / 2);
       compress(serialize(w)).then((data) => {
-        const value: PackedWorld = { data, day, dateIso, netWorth, gameOver };
+        const value: PackedWorld = { data, day, dateIso, cash, netWorth, gameOver };
         post({ t: 'reply', rid, ok: true, value });
       }, refusePack);
     } catch (error) {
@@ -160,7 +165,7 @@ export function createSimHandler(post: (m: FromWorker) => void, compress = gzip)
         break;
       }
       case 'load':
-        if (msg.world instanceof Blob) textOf(msg.world).then(load, refuse);
+        if (msg.world instanceof Blob) textOf(msg.world).then(load).catch(refuse);
         else load(msg.world);
         break;
       case 'speed':

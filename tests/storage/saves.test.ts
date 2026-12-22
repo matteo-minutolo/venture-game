@@ -1,10 +1,12 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { openDB } from 'idb';
+import { gzipSync } from 'node:zlib';
+import { serialize } from '../../src/engine/save';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { exportToFile, importFromFile } from '../../src/storage/file';
 import {
-  cleanTemporaries, closeStorage, createGame, deleteGame, deleteSave, listGames, listSaves, MAX_GAMES, MAX_MANUAL,
+  cleanTemporaries, closeStorage, keepCopy, createGame, deleteGame, deleteSave, listGames, listSaves, MAX_GAMES, MAX_MANUAL,
   readPacked, readSave, setClock, storageEstimate, writePacked, writeSave,
 } from '../../src/storage/saves';
 import { isoFromDay } from '../../src/engine/calendar';
@@ -146,7 +148,7 @@ describe('saves', () => {
 
   it('can be written packed, and read back as they are stored', async () => {
     const data = await (await exportToFile(w2, 'x')).arrayBuffer();
-    const packed = { data, day: w2.day, dateIso: isoFromDay(w2.day), netWorth: 7, gameOver: false };
+    const packed = { data, day: w2.day, dateIso: isoFromDay(w2.day), netWorth: 7, cash: 0, gameOver: false };
     const meta = await writePacked(g, 1, packed, 'a');
     expect(meta).toMatchObject({ slot: 1, label: 'a', dateIso: packed.dateIso, bytes: data.byteLength });
     expect(await listSaves(g)).toEqual([meta]);
@@ -284,6 +286,68 @@ describe('saves', () => {
     await expect(importFromFile(new Blob(['hello']))).rejects.toMatchObject({ code: 'corrupt' });
     expect(await listSaves(g)).toHaveLength(1);
   });
+});
+
+describe('places', () => {
+  const packed = (w: World) => ({
+    data: new Uint8Array(gzipSync(serialize(w))).buffer, day: w.day, dateIso: isoFromDay(w.day), netWorth: 0, cash: 0,
+    gameOver: false,
+  });
+  let g: string;
+  beforeEach(async () => {
+    g = (await createGame('g')).id;
+  });
+
+  it('that no longer hold what was expected are left alone', async () => {
+    const first = await writePacked(g, 1, packed(w1), 'a', { expected: null });
+    await expect(writePacked(g, 1, packed(w2), 'b', { expected: null })).rejects.toMatchObject({ code: 'changed' });
+    await expect(writePacked(g, 1, packed(w2), 'b', { expected: 5 })).rejects.toMatchObject({ code: 'changed' });
+    expect(await listSaves(g)).toEqual([first]);
+    expect(await storedSlots()).toEqual([1]);
+    await writePacked(g, 1, packed(w2), 'b', { expected: first.savedAt });
+    expect((await readSave(g, 1)).day).toBe(w2.day);
+  });
+
+  it('take a copy of a save only where there is nothing, with its own date', async () => {
+    await writeSave(g, 1, w2, 'mio');
+    await writeSave(g, 'auto', w1, '');
+    const auto = (await listSaves(g))[0]!;
+    const before = await listGames();
+    const copy = { data: packed(w1).data, dateIso: auto.dateIso, savedAt: auto.savedAt };
+    expect(await keepCopy(g, copy, 'Prima')).toMatchObject({ slot: 2, label: 'Prima', savedAt: auto.savedAt, dateIso: auto.dateIso });
+    expect((await readSave(g, 2)).day).toBe(w1.day);
+    expect(await listGames()).toEqual(before);
+    for (const n of [3, 4, 5]) expect(await keepCopy(g, copy, 'Prima')).toMatchObject({ slot: n });
+    expect(await keepCopy(g, copy, 'Prima')).toBeNull();
+    expect((await listSaves(g)).find((s) => s.slot === 1)).toMatchObject({ label: 'mio' });
+  });
+
+  it('of an imported game do not make it the last one played', async () => {
+    const other = await createGame('importata', { isPlayed: false });
+    await writePacked(other.id, 'auto', packed(w1), '', { isPlayed: false });
+    expect((await listGames()).map((x) => x.name)).toEqual(['g', 'importata']);
+    await writePacked(other.id, 'auto', packed(w2), '');
+    expect((await listGames()).map((x) => x.name)).toEqual(['importata', 'g']);
+  });
+});
+
+it('a database of the first version keeps its games', async () => {
+  const old = await openDB('venture-game', 1, {
+    upgrade(db) {
+      db.createObjectStore('games', { keyPath: 'id' });
+      db.createObjectStore('saves', { keyPath: ['gameId', 'slot'] });
+    },
+  });
+  const day = isoFromDay(w1.day);
+  await old.put('games', { id: 'x', name: 'Vecchia', createdAt: 1, lastPlayedAt: 1, dateIso: day, netWorth: 5 });
+  await old.put('saves', {
+    gameId: 'x', slot: 2, savedAt: 1, dateIso: day, label: 'nota', bytes: 9,
+    data: new Uint8Array(gzipSync(serialize(w1))).buffer,
+  });
+  old.close();
+  expect(await listGames()).toMatchObject([{ name: 'Vecchia' }]);
+  expect(await listSaves('x')).toEqual([{ gameId: 'x', slot: 2, savedAt: 1, dateIso: day, label: 'nota', bytes: 9 }]);
+  expect((await readSave('x', 2)).day).toBe(w1.day);
 });
 
 describe('the browser', () => {

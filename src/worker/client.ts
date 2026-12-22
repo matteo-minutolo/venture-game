@@ -91,7 +91,8 @@ export class SimClient {
     if (m.t === 'ready') {
       this.opening.shift()?.resolve(undefined);
     } else if (m.t === 'loadError') {
-      this.opening.shift()?.reject(new SaveError(m.code, m.details));
+      const { code, details } = m;
+      this.opening.shift()?.reject(code === 'failed' ? new Error(details?.join('; ')) : new SaveError(code, details));
     } else if (m.t === 'tick') {
       for (const listener of this.listeners) listener(m.header, m.autoPaused);
     } else {

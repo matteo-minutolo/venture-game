@@ -24,7 +24,7 @@ const WAITING = { ...HEADER, day: 1, pendingBidIds: [7, 8] };
 function bid(change: Partial<BidView> = {}): BidView {
   return {
     id: 7, companyId: 20, companyName: 'Alfa', buyerId: 30, buyerName: 'Fondo Uno', shares: 1_000, free: 1_000,
-    held: 4_000, cost: 40_000_00, lossCarry: 0, heldSinceIso: '2025-01-01', heldDays: 730, costDays: 730,
+    held: 4_000, cost: 40_000_00, lossCarry: 0, heldSinceIso: '2025-01-01', heldDays: 730, dividends: 0, costDays: 730,
     sharesOutstanding: 40_000, pricePerShare: 12_00,
     estimate: { low: 9_00, high: 11_00, exact: false }, verdict: 'above', expiresIso: '2027-01-15', daysLeft: 14,
     ...change,
@@ -106,7 +106,13 @@ test('a bid is set against what the shares cost: each and in all, the gain in eu
     'Rendimento annuo': '+9,5% l’anno',
     'Imposta stimata': '€\u00a0520',
     'Incasso dopo le imposte': '€\u00a011.480',
+    'Dividendi già incassati': 'nessuno',
   });
+  // Dividends are no part of the gain: the card says so to whoever asks.
+  const help = (label: string) => [...row.querySelectorAll('dt')].find((dt) => dt.textContent === label)!.getAttribute('title');
+  expect(help('Dividendi già incassati')).toContain('Non fanno parte del guadagno né del rendimento annuo');
+  expect(help('Guadagno')).toContain('dividendi incassati nel frattempo non sono contati');
+  expect(help('Rendimento annuo')).toContain('I dividendi incassati non sono contati');
   expect([...row.querySelectorAll('h4')].map((h) => h.textContent)).toEqual([
     'Quanto le hai pagate', 'Quanto ti offrono', 'Cosa ci guadagni',
   ]);
@@ -130,6 +136,20 @@ test('a bid below what the shares cost shows the loss in red, and no tax', async
   expect([...row.querySelectorAll('.loss')].map((x) => x.textContent)).toEqual(['€\u00a010.000', '−25,0%', '−13,4% l’anno']);
   expect(row.querySelector('.gain')).toBeNull();
   expect(row.textContent).toContain('Se vendi 4.000 azioni non ti resta nessuna azione di Alfa.');
+});
+
+test('dividends received are shown apart, and a gain that past losses cover says why it pays no tax', async () => {
+  FakeWorker.answers.deals = { ...NOTHING, bids: [bid({ dividends: 1_480_00, lossCarry: 5_000_00 })] };
+  await play('deals');
+  await press('Offerte ricevute (1)');
+  expect(figuresOf(screen.getByTestId('bid-row'))).toMatchObject({
+    Guadagno: '€\u00a02.000', 'Imposta stimata': 'nessuna: la coprono le perdite passate',
+    'Incasso dopo le imposte': '€\u00a012.000', 'Dividendi già incassati': '€\u00a01.480',
+  });
+  await press(/^Accetta/);
+  const dialog = screen.getByRole('dialog');
+  expect(dialog.textContent).toContain('Imposta stimatanessuna: la coprono le perdite passate');
+  expect(dialog.textContent).toContain('Dividendi già incassati€\u00a01.480');
 });
 
 test('no yearly return is made up for shares bought before the game kept the day, or too lately', async () => {

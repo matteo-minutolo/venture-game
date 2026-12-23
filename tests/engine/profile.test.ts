@@ -32,6 +32,27 @@ describe('the words of the pack about its companies', () => {
     expect(content.towns.length).toBeGreaterThanOrEqual(50);
   });
 
+  it('say where a business can be, when it cannot be anywhere: by the sea, in the mountains, among vineyards', () => {
+    const all = Object.values(content.lines).flat();
+    const townsOf = (start: string) => all.find((l) => l.does.startsWith(start))!.towns!;
+    const SEA = ['Genova', 'Napoli', 'Messina', 'Palermo', 'Cagliari', 'Bari', 'Ancona', 'Trieste', 'Savona', 'Salerno', 'Catania',
+      'Livorno', 'Olbia', 'Rimini', 'Pesaro', 'Pescara', 'Ravenna', 'Taranto', 'Viareggio', 'Jesolo', 'Gallipoli'];
+    for (const town of [...townsOf('gestisce traghetti'), ...townsOf('gestisce stabilimenti balneari')]) expect(SEA, town).toContain(town);
+    // None of the inland towns the reviewer met: ferries in Sassuolo, beaches in Padova.
+    for (const start of ['gestisce traghetti', 'gestisce stabilimenti balneari', 'gestisce impianti di risalita']) {
+      for (const inland of ['Sassuolo', 'Padova', 'Milano', 'Roma', 'Carpi']) expect(townsOf(start)).not.toContain(inland);
+    }
+    expect(townsOf('gestisce impianti di risalita')).toEqual(expect.arrayContaining(['Aosta', 'Bolzano', 'Trento']));
+    expect(townsOf('coltiva vigneti')).toEqual(expect.arrayContaining(['Alba', 'Conegliano']));
+    // Every business that names the sea, the snow, vineyards or wool has its towns.
+    for (const l of all) {
+      if (/traghett|balnear|sci\b|vignet|lana|via mare/.test(l.does)) expect(l.towns, l.does).toBeDefined();
+    }
+    const raw = structuredClone(rawFittizioItProfiles) as ProfileContent;
+    raw.lines.turismo![0]!.towns = [];
+    expect(() => loadProfileContent(raw, pack)).toThrow('profiles.lines.turismo.0.towns');
+  });
+
   it('are refused when a sector has none, or a phrase would not fit its sentence', () => {
     const raw = structuredClone(rawFittizioItProfiles) as ProfileContent;
     delete raw.lines.moda;
@@ -82,7 +103,7 @@ describe('the profile of a company', () => {
       fate: null, endedYear: null, acquirer: null,
     });
     expect(content.towns).toContain(p.town);
-    expect(content.lines.industria).toContainEqual(p.line);
+    expect(content.lines.industria).toContainEqual(expect.objectContaining(p.line!));
     expect(Number.isInteger(p.variant) && p.variant >= 0).toBe(true);
   });
 
@@ -104,6 +125,68 @@ describe('the profile of a company', () => {
     expect(new Set(before.map((p) => p.town)).size).toBeGreaterThan(30);
   }, 30_000);
 
+  it('puts a business that cannot be anywhere in one of its towns, in every world', () => {
+    const restricted = Object.values(content.lines).flat().filter((l) => l.towns !== undefined);
+    let met = 0;
+    for (const seed of [1, 2, 3]) {
+      const w = createWorld(loadDataPack(rawFittizioIt), { seed, scale: 0.3 });
+      for (const id of [...w.companyIds, ...Object.keys(w.tombstones).map(Number)]) {
+        const p = profileView(w, WORLD, id, content);
+        const line = restricted.find((l) => l.does === p.line!.does);
+        if (line === undefined) expect(content.towns).toContain(p.town);
+        else {
+          expect(line.towns, `${p.name}: ${p.line!.does} in ${p.town}`).toContain(p.town);
+          met++;
+        }
+        // Only the words of the line reach the page.
+        expect(Object.keys(p.line!)).toEqual(['does', 'did', 'clients', 'from']);
+      }
+    }
+    expect(met).toBeGreaterThan(30);
+  }, 60_000);
+
+  it('says that a company is still setting out: an idea, one that sells nothing, or too few people for what it does', () => {
+    const starting = (over: Partial<Company>, heavy: boolean) => {
+      const { w, player, c } = played(over);
+      // A shareholder, who counts the staff exactly.
+      issueShares(w, c.id, player, 10);
+      for (let ago = 14; ago >= 1; ago--) {
+        c.history.push({ day: w.day - ago * 30, revenue: c.revenueM, profit: 0, cash: 0, valuation: 0 });
+      }
+      const line = { ...content.lines.industria![0]!, ...(heavy && { heavy: true }) };
+      return profileView(w, player, c.id, { towns: ['Roma'], lines: { industria: [line] } }).starting;
+    };
+    expect(starting({}, false)).toBe(false);
+    expect(starting({ stage: 'idea' }, false)).toBe(true);
+    // Nothing sold in the last year, as the estimate everybody has says.
+    expect(starting({ stage: 'seed', revenueM: 0 }, false)).toBe(true);
+    // 37 people may run ferries; 6 are only getting ready to.
+    expect(starting({}, true)).toBe(false);
+    expect(starting({ employees: 6 }, true)).toBe(true);
+    expect(starting({ employees: 6 }, false)).toBe(false);
+  });
+
+  it('numbers every funding round, the late ones too, counting back from those the company has closed', () => {
+    const { w, player, c } = played({ roundsClosed: 8 });
+    const today = w.day;
+    const tell = (ago: number, kind: 'round' | 'roundFailed', label: 'C' | 'D+') => {
+      w.day = today - ago;
+      recordStory(w, c.id, kind, { label });
+    };
+    // The story no longer holds the first four.
+    tell(900, 'round', 'C');
+    tell(800, 'round', 'D+');
+    tell(700, 'roundFailed', 'D+');
+    tell(600, 'round', 'D+');
+    tell(500, 'round', 'D+');
+    tell(400, 'roundFailed', 'D+');
+    w.day = today;
+    const rounds = profileView(w, player, c.id, content).story.slice(1);
+    expect(rounds.map((r) => [r.kind, r.ordinal])).toEqual([
+      ['round', 5], ['round', 6], ['roundFailed', 7], ['round', 7], ['round', 8], ['roundFailed', 9],
+    ]);
+  });
+
   it('tells its story in order of time, from the foundation, without a single amount', () => {
     const { w, player, c, fund } = played();
     const today = w.day;
@@ -117,11 +200,11 @@ describe('the profile of a company', () => {
     w.day = today;
     const { story } = profileView(w, player, c.id, content);
     expect(story).toEqual([
-      { dateIso: isoFromDay(c.foundedDay), kind: 'founded', label: null, name: null, companyId: null },
-      { dateIso: isoFromDay(today - 2000), kind: 'round', label: 'seed', name: null, companyId: null },
-      { dateIso: isoFromDay(today - 700), kind: 'ceo', label: null, name: `${ceo.firstName} ${ceo.lastName}`, companyId: null },
-      { dateIso: isoFromDay(today - 300), kind: 'doubled', label: null, name: null, companyId: null },
-      { dateIso: isoFromDay(today - 300), kind: 'takenOver', label: null, name: 'Beta Ventures', companyId: null },
+      { dateIso: isoFromDay(c.foundedDay), kind: 'founded', label: null, ordinal: null, name: null, companyId: null },
+      { dateIso: isoFromDay(today - 2000), kind: 'round', label: 'seed', ordinal: 2, name: null, companyId: null },
+      { dateIso: isoFromDay(today - 700), kind: 'ceo', label: null, ordinal: null, name: `${ceo.firstName} ${ceo.lastName}`, companyId: null },
+      { dateIso: isoFromDay(today - 300), kind: 'doubled', label: null, ordinal: null, name: null, companyId: null },
+      { dateIso: isoFromDay(today - 300), kind: 'takenOver', label: null, ordinal: null, name: 'Beta Ventures', companyId: null },
     ]);
   });
 
@@ -136,7 +219,7 @@ describe('the profile of a company', () => {
     expect(executeAcquisition(w, target.id, c.id, 100)).toBe(true);
     const p = profileView(w, player, c.id, content);
     expect(p).toMatchObject({ listed: true, listedYear: Number(isoFromDay(today - 1500).slice(0, 4)) });
-    expect(p.story.at(-1)).toEqual({ dateIso: isoFromDay(today), kind: 'bought', label: null, name: 'Gamma', companyId: target.id });
+    expect(p.story.at(-1)).toEqual({ dateIso: isoFromDay(today), kind: 'bought', label: null, ordinal: null, name: 'Gamma', companyId: target.id });
   });
 
   it('is still there for a company that is no more, with how it ended', () => {
@@ -149,13 +232,13 @@ describe('the profile of a company', () => {
     expect(executeAcquisition(w, c.id, buyer.id, 50)).toBe(true);
     const p = profileView(w, player, c.id, content);
     expect(p).toMatchObject({
-      status: 'ended', name: 'Alfa', town: live.town, line: live.line, variant: live.variant, founders: [],
+      status: 'ended', name: 'Alfa', town: live.town, line: live.line, variant: live.variant, founders: [], starting: false,
       stage: null, size: null, fate: 'acquired', endedYear: Number(isoFromDay(w.day).slice(0, 4)),
       acquirer: { id: buyer.id, name: 'Delta', isCompany: true },
     });
     expect(p.story).toEqual([
-      { dateIso: isoFromDay(c.foundedDay), kind: 'founded', label: null, name: null, companyId: null },
-      { dateIso: isoFromDay(w.day), kind: 'acquired', label: null, name: 'Delta', companyId: buyer.id },
+      { dateIso: isoFromDay(c.foundedDay), kind: 'founded', label: null, ordinal: null, name: null, companyId: null },
+      { dateIso: isoFromDay(w.day), kind: 'acquired', label: null, ordinal: null, name: 'Delta', companyId: buyer.id },
     ]);
     const other = mkCompany(w, { name: 'Zeta' });
     issueShares(w, other.id, mkPerson(w).id, 10);

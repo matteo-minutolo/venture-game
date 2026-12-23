@@ -232,9 +232,12 @@ export function fmtHeld(days: number): string {
 
 const inWords = new Intl.ListFormat('it', { type: 'conjunction' });
 
-/** Names in a sentence: Ada, Bea e Ugo. */
+/** Names in a sentence: Ada, Bea e Ugo; «ed» before a name that begins with an e, as in Ada ed Elio. */
 export function fmtNames(names: string[]): string {
-  return inWords.format(names);
+  const last = names.at(-1);
+  const text = inWords.format(names);
+  if (names.length < 2 || last === undefined || !/^e/i.test(last)) return text;
+  return `${text.slice(0, text.length - last.length - 2)}ed ${last}`;
 }
 
 /** Takes `YYYY-MM-DD`. */

@@ -226,7 +226,7 @@ const profile = {
   },
   /** What it does; `{Does}` begins with a capital letter. */
   activity: ['{Does}.', 'L’azienda {does}.'],
-  /** The same of a company that sells nothing yet. */
+  /** The same of a company that is still setting out to do it: an idea, or one that sells nothing yet. */
   activityIdea: ['Il progetto è un’azienda che {does}.', 'L’idea di partenza: un’azienda che {does}.'],
   /** For whom it works and where its money comes from. */
   money: [
@@ -249,15 +249,16 @@ const profile = {
     '{Listing}: oggi è {size} {stage}.',
   ],
   age: { none: 'Nata da meno di un anno,', one: 'A un anno dalla nascita', many: 'A {n} anni dalla nascita' },
+  /** Without a participle, which would have to agree with «azienda» or with «gruppo». */
   listing: {
-    no: 'non è quotata in borsa',
-    yes: 'è quotata in borsa',
-    since: 'è quotata in borsa dal {year}',
+    no: 'non è in borsa',
+    yes: 'è in borsa',
+    since: 'è in borsa dal {year}',
   },
   andListing: {
-    no: ', e non è quotata in borsa',
-    yes: ' ed è quotata in borsa',
-    since: ' ed è quotata in borsa dal {year}',
+    no: ', e non è in borsa',
+    yes: ' ed è in borsa',
+    since: ' ed è in borsa dal {year}',
   },
   /** After «è». */
   size: {
@@ -302,8 +303,11 @@ const profile = {
   story: {
     founded: 'Nasce {inTown}.',
     foundedBy: 'Nasce {inTown}, fondata da {founders}.',
-    round: 'Chiude {round}.',
-    roundFailed: 'Non trova abbastanza investitori per {round}.',
+    /** `{n}` is which one it is among the rounds of the company. */
+    round: 'Chiude il suo {n}° aumento di capitale.',
+    roundUnknown: 'Chiude un aumento di capitale.',
+    roundFailed: 'Non trova abbastanza investitori per il suo {n}° aumento di capitale.',
+    roundFailedUnknown: 'Non trova abbastanza investitori per un aumento di capitale.',
     ceo: '{name} diventa amministratore delegato.',
     ceoUnknown: 'Cambia amministratore delegato.',
     ipo: 'Si quota in borsa.',
@@ -796,7 +800,14 @@ export const it = {
     gainWithPct: '{amount} ({pct})',
     yearly: 'Rendimento annuo',
     yearlyHelp:
-      'Il guadagno o la perdita, prima delle imposte, come un tanto all’anno da quando hai speso i soldi. Se hai comprato in più volte, pesa di più la data in cui hai speso di più.',
+      'Il guadagno o la perdita, prima delle imposte, come un tanto all’anno da quando hai speso i soldi. Se hai comprato in più volte, pesa di più la data in cui hai speso di più. I dividendi incassati non sono contati.',
+    gainHelp: 'La differenza fra l’incasso e quanto avevi pagato queste azioni. I dividendi incassati nel frattempo non sono contati: si aggiungono.',
+    dividends: 'Dividendi già incassati',
+    dividendsHelp:
+      'Quanto ti hanno reso in dividendi le azioni di questa azienda da quando le possiedi, tolte le imposte. Non fanno parte del guadagno né del rendimento annuo qui sopra: si aggiungono.',
+    noDividends: 'nessuno',
+    /** In place of the tax on a gain that past losses cover. */
+    noTaxLosses: 'nessuna: la coprono le perdite passate',
     yearlyValue: '{pct} l’anno',
     yearlyTooSoon: 'troppo presto per dirlo',
     yearlyTooSoonHelp: 'Hai speso questi soldi da meno di tre mesi: un rendimento annuo direbbe poco.',

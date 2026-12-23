@@ -12,7 +12,7 @@ import { Link } from './Link';
 import { Money } from './Money';
 import { Fact } from './Panel';
 import { daysLeft } from './RoundTerms';
-import { costFacts, gainFacts } from './SaleFacts';
+import { costFacts, dividendFact, gainFacts } from './SaleFacts';
 import { Sentence } from './Sentence';
 import { Stars } from './Stars';
 
@@ -62,7 +62,7 @@ function Bargain({ holding, pricePerShare }: { holding: PortfolioRow; pricePerSh
       <Fact label={t.paid}>
         <Money value={holding.cost} />
       </Fact>
-      {[each!, ...gainFacts(figures, holding.costDays, t)].map(({ label, value, help }) => (
+      {[each!, ...gainFacts(figures, holding.costDays, t), ...dividendFact(holding.dividends)].map(({ label, value, help }) => (
         <Fact key={label} label={label} help={help}>
           <span className="num">{value}</span>
         </Fact>

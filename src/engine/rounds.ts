@@ -36,6 +36,12 @@ export function roundLabel(roundsClosed: number): Round['label'] {
   return LABELS[roundsClosed] ?? 'D+';
 }
 
+/** Which one a round with that label is among those of its company, from 1; null for the later ones, all labelled alike. */
+export function roundOrdinal(label: Round['label']): number | null {
+  const at = (LABELS as readonly string[]).indexOf(label);
+  return at < 0 ? null : at + 1;
+}
+
 function roundOf(w: World, roundId: Id): Round {
   const round = w.rounds[roundId];
   if (round === undefined) throw new Error(`unknown round ${roundId}`);

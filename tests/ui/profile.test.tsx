@@ -12,7 +12,7 @@ const QUIET: OverviewView = { netWorthSeries: [], pending: [], pendingRounds: []
 const ANNA = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
 
 const item = (dateIso: string, kind: StoryItem['kind'], change: Partial<StoryItem> = {}): StoryItem =>
-  ({ dateIso, kind, label: null, name: null, companyId: null, ...change });
+  ({ dateIso, kind, label: null, ordinal: null, name: null, companyId: null, ...change });
 
 function profile(change: Partial<ProfileView> = {}): ProfileView {
   return {
@@ -22,10 +22,10 @@ function profile(change: Partial<ProfileView> = {}): ProfileView {
       does: 'produce valvole per impianti idraulici', did: 'produceva valvole per impianti idraulici',
       clients: 'grossisti e installatori', from: 'dalla vendita a catalogo',
     },
-    stage: 'growth', listed: false, listedYear: null, size: 'small', ageYears: 16, fate: null, endedYear: null,
+    starting: false, stage: 'growth', listed: false, listedYear: null, size: 'small', ageYears: 16, fate: null, endedYear: null,
     acquirer: null, variant: 0,
     story: [
-      item('2011-03-02', 'founded'), item('2014-05-10', 'round', { label: 'seed' }),
+      item('2011-03-02', 'founded'), item('2014-05-10', 'round', { label: 'seed', ordinal: 2 }),
       item('2020-09-01', 'bought', { name: 'Gamma', companyId: 31 }),
     ],
     ...change,
@@ -65,7 +65,7 @@ test('the page of a company tells who it is, then its story, before its chart an
   expect(screen.getByTestId('profile-summary').textContent).toBe(
     'Alfa nasce a Brescia nel 2011, per iniziativa di Maria Rossi. Produce valvole per impianti idraulici. '
     + 'I clienti sono soprattutto grossisti e installatori; il grosso dei ricavi arriva dalla vendita a catalogo. '
-    + 'Oggi è una piccola azienda in piena espansione, e non è quotata in borsa.',
+    + 'Oggi è una piccola azienda in piena espansione, e non è in borsa.',
   );
   expect(within(box).getByRole('heading', { name: 'Storia' })).toBeTruthy();
   expect([...screen.getByTestId('story').querySelectorAll('li')].map((li) => li.textContent)).toEqual([

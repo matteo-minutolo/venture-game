@@ -62,7 +62,7 @@ function today(p: ProfileView, n: number): string {
 function liveSummary(p: ProfileView): string[] {
   const words = wordsOf(p);
   const ways = waysOf(p.variant);
-  const isIdea = p.stage === 'idea';
+  const isIdea = p.starting;
   const founders = p.founders.length === 0 ? 'none' : p.founders.length === 1 ? 'one' : 'many';
   const sentences: string[] = [];
   // What it does goes with where it comes from, unless it is still to do it.
@@ -101,7 +101,7 @@ export function profileSummary(p: ProfileView): string[] {
 export function storyParts(item: StoryItem, p: ProfileView): { before: string; name: string | null; after: string } {
   const { story } = t;
   const { kind, name } = item;
-  const round = item.label === null ? it.someRound : it.roundInText[item.label];
+  const n = { n: String(item.ordinal) };
   const whole = (text: string) => ({ before: text, name: null, after: '' });
   const named = (template: string, unknown: string) => {
     if (name === null) return whole(unknown);
@@ -112,9 +112,9 @@ export function storyParts(item: StoryItem, p: ProfileView): { before: string; n
     case 'founded':
       return whole(fill(p.founders.length === 0 ? story.founded : story.foundedBy, wordsOf(p)));
     case 'round':
-      return whole(fill(story.round, { round }));
+      return whole(item.ordinal === null ? story.roundUnknown : fill(story.round, n));
     case 'roundFailed':
-      return whole(fill(story.roundFailed, { round }));
+      return whole(item.ordinal === null ? story.roundFailedUnknown : fill(story.roundFailed, n));
     case 'ceo':
       return named(story.ceo, story.ceoUnknown);
     case 'takenOver':

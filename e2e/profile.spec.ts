@@ -14,7 +14,7 @@ test('the page of a company opens with its profile: who it is in a few sentences
   // Founded somewhere in some year, and where it stands today.
   await expect(summary).toHaveText(/ (a|ad) [A-Z]/);
   await expect(summary).toHaveText(/\b(19|20)\d{2}\b/);
-  await expect(summary).toHaveText(/quotata in borsa/);
+  await expect(summary).toHaveText(/(è|È) in borsa/);
   await expect(summary).not.toHaveText(/[{}]|undefined/);
   const sentences = (await summary.textContent())!.split(/(?<=\.)\s/);
   expect(sentences.length).toBeGreaterThanOrEqual(2);

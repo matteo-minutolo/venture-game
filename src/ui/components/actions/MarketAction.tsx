@@ -6,7 +6,7 @@ import { saleFigures } from '../../deals';
 import { AmountInput } from '../AmountInput';
 import type { Proposal } from '../ConfirmDialog';
 import { Fact } from '../Panel';
-import { costFacts, gainFacts } from '../SaleFacts';
+import { costFacts, dividendFact, gainFacts } from '../SaleFacts';
 import { ActionForm, rateText } from './ActionForm';
 import type { ActionProps } from './ActionForm';
 
@@ -47,6 +47,7 @@ function sale({ view, row, position, rules, price }: Trade, shares: number): Pro
       ...costFact(cost),
       { label: t.proceeds, value: fmtExactMoney(total) },
       ...gainFacts(figures, position.costDays, t),
+      ...dividendFact(position.dividends),
       { label: t.tax, value: tax === 0 ? t.noTax : fmtExactMoney(tax) },
       { label: t.stakeAfter, value: fmtStake((position.shares - shares) / view.sharesOutstanding) },
       { label: t.cashAfter, value: fmtExactMoney(position.cash + total - tax) },

@@ -8,7 +8,7 @@ import { saleFigures, valuePerShare } from '../../deals';
 import { AmountInput } from '../AmountInput';
 import type { Proposal } from '../ConfirmDialog';
 import { EstimateText } from '../EstimateText';
-import { costFacts, gainFacts } from '../SaleFacts';
+import { costFacts, dividendFact, gainFacts } from '../SaleFacts';
 import { ActionForm, Pending, rateText } from './ActionForm';
 import type { ActionProps } from './ActionForm';
 
@@ -196,6 +196,7 @@ export function ListingAction({ view, row, position, rules, fresh, onDone }: Act
         { label: t.stakeIfSold, value: stakeOf(position.shares - shares) },
         ...costFacts(figures),
         ...gainFacts(figures, position.costDays, t),
+        ...dividendFact(position.dividends),
         { label: t.tax, value: tax === 0 ? t.noTax : fmtExactMoney(tax) },
       ],
       note: `${fill(t.taxLaterNote, { rate: rateText(rules.taxRate) })} ${t.listNote}`,

@@ -12,7 +12,7 @@ import { BidActions } from './actions/BidActions';
 import { Link } from './Link';
 import { Fact } from './Panel';
 import { daysLeft } from './RoundTerms';
-import { costFacts, gainFacts, heldFact } from './SaleFacts';
+import { costFacts, dividendFact, gainFacts, heldFact, taxText } from './SaleFacts';
 import type { SaleFact } from './SaleFacts';
 import { VerdictTag } from './Tags';
 
@@ -81,9 +81,10 @@ export function BidCard({ bid, rules }: { bid: BidView; rules: RulesView | undef
           facts={[
             ...gainFacts(figures, bid.costDays, a),
             ...(rules === undefined ? [] : [
-              { label: a.tax, value: figures.tax === 0 ? a.noTax : fmtExactMoney(figures.tax) },
+              { label: a.tax, value: taxText(figures) },
               { label: it.sale.net, value: fmtExactMoney(figures.net) },
             ]),
+            ...dividendFact(bid.dividends, true),
           ]}
         />
       </div>

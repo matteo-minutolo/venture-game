@@ -8,7 +8,7 @@ import { useStore } from '../../store';
 import { AmountInput } from '../AmountInput';
 import { Dialog, ProposalButton } from '../ConfirmDialog';
 import type { Proposal } from '../ConfirmDialog';
-import { costFacts, gainFacts } from '../SaleFacts';
+import { costFacts, dividendFact, gainFacts, taxText } from '../SaleFacts';
 import { rateText } from './ActionForm';
 
 const t = it.deals.bid;
@@ -61,7 +61,8 @@ function AcceptDialog({ bid, rules, onClose }: { bid: BidView; rules: RulesView;
         ...costFacts(figures),
         { label: t.proceeds, value: fmtExactMoney(figures.proceeds) },
         ...gainFacts(figures, bid.costDays, a),
-        { label: a.tax, value: figures.tax === 0 ? a.noTax : fmtExactMoney(figures.tax) },
+        { label: a.tax, value: taxText(figures) },
+        ...dividendFact(bid.dividends),
         { label: t.left, value: fmtNumber(figures.left) },
       ]}
       note={fill(a.taxLaterNote, { rate: rateText(rules.taxRate) })}

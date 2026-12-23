@@ -582,15 +582,29 @@ function offerView(w: World, o: BuyOffer): OfferView {
   };
 }
 
-/** Since when the observer has held shares of the company, and how long ago the player paid for them. */
+/**
+ * What the player's shares of the company have paid in dividends since the day, after
+ * tax. Read in the log, which never drops what is about the player, the latest first.
+ */
+function dividendsSince(w: World, companyId: Id, since: number): number {
+  let total = 0;
+  for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day >= since; i--) {
+    const n = w.news[i]!;
+    if (n.kind === 'playerDividend' && n.companyId === companyId) total += Number(n.data.net);
+  }
+  return total;
+}
+
+/** Since when the observer has held shares of the company, what they have paid, and how long ago the player paid for them. */
 function heldFor(
   w: World, obs: Id, state: PlayerState, companyId: Id,
-): Pick<PositionView, 'heldSinceIso' | 'heldDays' | 'costDays'> {
+): Pick<PositionView, 'heldSinceIso' | 'heldDays' | 'dividends' | 'costDays'> {
   const since = w.heldSince[`${obs}:${companyId}`];
   const paidOn = state.costDay[companyId];
   return {
     heldSinceIso: since === undefined ? null : isoFromDay(since),
     heldDays: since === undefined ? null : w.day - since,
+    dividends: since === undefined ? 0 : dividendsSince(w, companyId, since),
     costDays: paidOn === undefined ? null : w.day - paidOn,
   };
 }

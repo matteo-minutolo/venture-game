@@ -2,7 +2,6 @@
  * The plain data the interface reads: answers of the queries in views.ts.
  * Types only, so that the interface can import them without any engine code.
  */
-import type { BusinessLine } from './datapack';
 import type {
   Access, Cents, Day, Estimate, Id, Motion, MotionKind, NewsKind, ProposableKind, ProposalBlock,
   Round, SectorPhase, Stage, StoryKind, Tombstone, Trend,
@@ -145,6 +144,8 @@ export interface StoryItem {
   kind: 'founded' | StoryKind | Tombstone['fate'];
   /** Of a funding round; null otherwise. */
   label: Round['label'] | null;
+  /** Which one a funding round is among those of the company, from 1; null otherwise, or if it cannot be told. */
+  ordinal: number | null;
   /** The new CEO, the fund or company that bought it, or the company it bought; null otherwise. */
   name: string | null;
   /** Of that company, if it has a page to go to. */
@@ -166,7 +167,12 @@ export interface ProfileView {
   /** The persons who have held shares since it was founded; none for an ended company. */
   founders: string[];
   /** What it does, always the same for a company; null if the pack says nothing of its sector. */
-  line: BusinessLine | null;
+  line: { does: string; did: string; clients: string; from: string } | null;
+  /**
+   * True while it is still setting out to do that: an idea, a company that sells
+   * nothing yet as far as anybody can tell, or a handful of people in a business that takes much more.
+   */
+  starting: boolean;
   /** Null for an ended company, as its size is. */
   stage: Stage | null;
   listed: boolean;
@@ -201,6 +207,8 @@ export interface PositionView {
   /** Since when they have held shares of it without a break, and for how many days; null without any. */
   heldSinceIso: string | null;
   heldDays: number | null;
+  /** Dividends those shares have paid since then, after tax: not part of what a sale gains. */
+  dividends: Cents;
   /**
    * How many days ago that money was spent, on average by amount; null without shares,
    * and for shares bought before the game kept the day: nothing is made up for them.
@@ -314,6 +322,7 @@ export interface BidView {
   /** As in `PositionView`. */
   heldSinceIso: string | null;
   heldDays: number | null;
+  dividends: Cents;
   costDays: number | null;
   /** All the shares of the company, to say what part of it stays with the player. */
   sharesOutstanding: number;
@@ -339,6 +348,7 @@ export interface PortfolioRow {
   /** As in `PositionView`. */
   heldSinceIso: string | null;
   heldDays: number | null;
+  dividends: Cents;
   costDays: number | null;
   value: Estimate;
   /** Gain on the cost, as a fraction: 0.25 is 25% more. */

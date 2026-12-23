@@ -147,8 +147,14 @@ export const migrations: Record<number, (raw: any) => any> = {
       if (role.kind !== 'ceo' || company === undefined || role.sinceDay <= company.foundedDay) continue;
       if (company.ceoId === role.personId) tell(role.companyId, role.sinceDay, 'ceo', role.personId);
     }
-    for (const [id, story] of Object.entries(stories)) {
-      stories[id] = story.sort((a, b) => a.day - b.day).slice(-most);
+    // Beyond the most a story holds, the oldest of the least that happened goes first: never a listing.
+    const weight: Record<string, number> = { roundFailed: 0, doubled: 1, ceo: 2, round: 3, bought: 4, takenOver: 5, ipo: 5 };
+    for (const story of Object.values(stories)) {
+      story.sort((a, b) => a.day - b.day);
+      while (story.length > most) {
+        const least = Math.min(...story.map((e) => weight[e.kind]!));
+        story.splice(story.findIndex((e) => weight[e.kind] === least), 1);
+      }
     }
     return {
       ...raw,

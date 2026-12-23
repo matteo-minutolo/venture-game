@@ -446,6 +446,10 @@ export interface BusinessLine {
   did: string;
   clients: string;
   from: string;
+  /** Where such a company can have its seat, if not anywhere: ferries need a port, ski lifts a mountain. */
+  towns?: string[];
+  /** It takes plants, fleets or buildings: a handful of people can only be setting it up. */
+  heavy?: boolean;
 }
 
 /**
@@ -750,6 +754,8 @@ const lineSchema: z.ZodType<BusinessLine> = z.strictObject({
   did: phrase,
   clients: phrase,
   from: phrase.regex(/^(da |dal |dallo |dalla |dai |dagli |dalle |dall’)/u, { error: 'does not begin with «da»' }),
+  towns: z.array(text).min(1).optional(),
+  heavy: z.boolean().optional(),
 });
 const profileSchema: z.ZodType<ProfileContent> = z.strictObject({
   towns: z.array(text).min(1),

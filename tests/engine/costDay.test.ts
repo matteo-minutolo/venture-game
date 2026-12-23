@@ -8,7 +8,8 @@ import { transfer } from '../../src/engine/ledger';
 import { applyCommand } from '../../src/engine/player';
 import { onPlayerPurchase } from '../../src/engine/playerBooks';
 import { PUBLIC, WORLD } from '../../src/engine/types';
-import { companyView, dealsView } from '../../src/engine/views';
+import { payDividend } from '../../src/engine/lifecycle';
+import { companyView, dealsView, portfolioView } from '../../src/engine/views';
 import { ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, withPlayer } from './helpers';
 
 /** The player in a world with a listed company at € 10 a share, of which they hold nothing yet. */
@@ -96,6 +97,29 @@ describe('what the player is told to judge a sale', () => {
     });
   });
 
+  it('says what the shares have paid in dividends since they are held, after tax, apart from any gain', () => {
+    const { w, player, c } = withListed();
+    transfer(w, WORLD, c.id, 10_000_000_00, 'seed');
+    // Paid before the player held any: none of theirs.
+    payDividend(w, c.id, 1_000_000_00);
+    buy(w, c.id, 1_000);
+    expect(companyView(w, player, c.id).position!.dividends).toBe(0);
+    w.day += 200;
+    payDividend(w, c.id, 2_000_000_00);
+    w.day += 200;
+    payDividend(w, c.id, 1_000_000_00);
+    // € 2 and then € 1 a share on 1,000 shares, less 26%.
+    expect(companyView(w, player, c.id).position!.dividends).toBe(2_220_00);
+    expect(portfolioView(w, player)[0]).toMatchObject({ dividends: 2_220_00, cost: 10_000_00 });
+    // A holding that starts again starts from nothing.
+    w.tradedToday = {};
+    applyCommand(w, { c: 'tradeListed', companyId: c.id, side: 'sell', shares: 1_000 });
+    w.day += 1;
+    w.tradedToday = {};
+    buy(w, c.id, 10);
+    expect(companyView(w, player, c.id).position!.dividends).toBe(0);
+  });
+
   it('says the same of a bid received, with all the shares of the company', () => {
     const w = withPlayer('large');
     ignoreReputation(w);
@@ -115,7 +139,7 @@ describe('what the player is told to judge a sale', () => {
     const [bid] = dealsView(w, player).bids;
     expect(bid).toMatchObject({
       held: 200_000, cost: 20_000_000_00, sharesOutstanding: 1_000_000,
-      heldSinceIso: isoFromDay(w.day - 730), heldDays: 730, costDays: 730,
+      heldSinceIso: isoFromDay(w.day - 730), heldDays: 730, dividends: 0, costDays: 730,
     });
   });
 });

@@ -174,6 +174,25 @@ describe('a save made before stories were kept (version 4, as published at 5237c
     }
   });
 
+  it('never loses the listing of a company with more to tell than a story holds', () => {
+    const raw = JSON.parse(text);
+    const listed = Object.values<{ id: number; listed: boolean }>(raw.companies).find((c) => c.listed)!;
+    const since: number = raw.heldSince[`${PUBLIC}:${listed.id}`];
+    // Thirty changes of CEO told by the log, all after the listing.
+    for (let i = 0; i < 30; i++) {
+      raw.news.push({
+        id: -1000 - i, day: since + 1 + i, kind: 'ceoChanged', companyId: listed.id, personId: raw.companies[listed.id].ceoId,
+        data: { name: 'x' }, concernsPlayer: false,
+      });
+    }
+    const story = deserialize(JSON.stringify(raw)).stories[listed.id]!;
+    expect(story).toHaveLength(MAX_STORY);
+    expect(story.filter((e) => e.kind === 'ipo')).toEqual([{ day: since, kind: 'ipo', ref: null, label: null }]);
+    // The oldest changes of CEO went instead.
+    expect(story.some((e) => e.kind === 'ceo' && e.day === since + 1)).toBe(false);
+    expect(story.some((e) => e.kind === 'ceo' && e.day === since + 30)).toBe(true);
+  });
+
   it('keeps what the player paid, and makes up no day for it', () => {
     const raw = JSON.parse(text);
     const w = deserialize(text);

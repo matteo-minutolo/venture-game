@@ -17,7 +17,7 @@ const LINE = {
 function profile(change: Partial<ProfileView> = {}): ProfileView {
   return {
     id: 20, status: 'live', name: 'Alfa', sectorId: 'industria', foundedYear: 2011, town: 'Brescia',
-    founders: ['Maria Rossi'], line: LINE, stage: 'growth', listed: false, listedYear: null, size: 'small',
+    founders: ['Maria Rossi'], line: LINE, starting: false, stage: 'growth', listed: false, listedYear: null, size: 'small',
     ageYears: 16, fate: null, endedYear: null, acquirer: null, variant: 0, story: [], ...change,
   };
 }
@@ -32,24 +32,24 @@ describe('the summary of a company', () => {
       'Alfa nasce a Brescia nel 2011, per iniziativa di Maria Rossi.',
       'Produce valvole per impianti idraulici.',
       'I clienti sono soprattutto grossisti e installatori; il grosso dei ricavi arriva dalla vendita a catalogo.',
-      'Oggi è una piccola azienda in piena espansione, e non è quotata in borsa.',
+      'Oggi è una piccola azienda in piena espansione, e non è in borsa.',
     ]);
     expect(profileSummary(profile({ variant: 1 + 4 + 8 + 32, founders: [], listed: true, listedYear: 2020, size: 'group', stage: 'mature' }))).toEqual([
       'Fondata nel 2011 a Brescia, Alfa produce valvole per impianti idraulici.',
       'Lavora soprattutto per grossisti e installatori e guadagna dalla vendita a catalogo.',
-      'A 16 anni dalla nascita è un grande gruppo che ha raggiunto la maturità; è quotata in borsa dal 2020.',
+      'A 16 anni dalla nascita è un grande gruppo che ha raggiunto la maturità; è in borsa dal 2020.',
     ]);
     expect(profileSummary(profile({ variant: 2 + 16 + 64, founders: ['Maria Rossi', 'Ugo Riva', 'Ada Neri'] }))).toEqual([
       'La storia di Alfa comincia a Brescia nel 2011, quando Maria Rossi, Ugo Riva e Ada Neri avviano l’attività.',
       'Produce valvole per impianti idraulici.',
       'Si rivolge a grossisti e installatori, e i ricavi vengono in gran parte dalla vendita a catalogo.',
-      'Non è quotata in borsa: oggi è una piccola azienda in piena espansione.',
+      'Non è in borsa: oggi è una piccola azienda in piena espansione.',
     ]);
   });
 
   it('is always two to four whole sentences, with nothing left to fill in', () => {
     const cases = [
-      {}, { founders: [] }, { founders: ['Ada Neri', 'Ugo Riva'] }, { stage: 'idea' as const, ageYears: 0, size: 'tiny' as const },
+      {}, { founders: [] }, { founders: ['Ada Neri', 'Ugo Riva'] }, { stage: 'idea' as const, starting: true, ageYears: 0, size: 'tiny' as const },
       { listed: true, listedYear: 2019 }, { listed: true }, { ageYears: 1 }, { line: null },
       { status: 'ended' as const, stage: null, size: null, founders: [], fate: 'bankrupt' as const, endedYear: 2030, ageYears: 19 },
     ];
@@ -75,9 +75,29 @@ describe('the summary of a company', () => {
 
   it('joins the listing to what comes before without two vowels clashing', () => {
     expect(profileSummary(profile({ listed: true, listedYear: 2020 })).at(-1))
-      .toBe('Oggi è una piccola azienda in piena espansione ed è quotata in borsa dal 2020.');
-    expect(profileSummary(profile({ listed: true })).at(-1)).toBe('Oggi è una piccola azienda in piena espansione ed è quotata in borsa.');
+      .toBe('Oggi è una piccola azienda in piena espansione ed è in borsa dal 2020.');
+    expect(profileSummary(profile({ listed: true })).at(-1)).toBe('Oggi è una piccola azienda in piena espansione ed è in borsa.');
     expect(everyWay({ listed: true }).flat().join(' ')).not.toMatch(/ e è /);
+    // No participle to agree with «gruppo» or with «azienda».
+    expect(everyWay({ listed: true, listedYear: 2020, size: 'group' }).flat().join(' ')).not.toMatch(/quotat[ao]/);
+  });
+
+  it('is told as an intention by a company that is still setting out, whatever its stage', () => {
+    // One that sells nothing yet, or a handful of people in a business that takes plants and fleets.
+    for (const sentences of everyWay({ stage: 'seed', starting: true, size: 'tiny', ageYears: 1 })) {
+      const said = sentences.join(' ');
+      expect(said).toContain('un’azienda che produce valvole');
+      expect(said).not.toMatch(/il grosso dei ricavi|gran parte del fatturato|e guadagna |i ricavi vengono/);
+      expect(said).toContain('in fase di avvio');
+    }
+  });
+
+  it('puts «ed» between founders when the last name begins with an e', () => {
+    expect(profileSummary(profile({ founders: ['Davide Lattanzi', 'Edvige Alberti'] }))[0])
+      .toBe('Alfa nasce a Brescia nel 2011, per iniziativa di Davide Lattanzi ed Edvige Alberti.');
+    expect(profileSummary(profile({ founders: ['Ada Neri', 'Ugo Riva', 'Elio Sala'] }))[0])
+      .toBe('Alfa nasce a Brescia nel 2011, per iniziativa di Ada Neri, Ugo Riva ed Elio Sala.');
+    expect(profileSummary(profile({ founders: ['Elio Sala', 'Ugo Riva'] }))[0]).toContain('di Elio Sala e Ugo Riva.');
   });
 
   it('agrees with one founder or several', () => {
@@ -90,7 +110,7 @@ describe('the summary of a company', () => {
   });
 
   it('does not speak of revenue for what is still an idea: it says what it means to be', () => {
-    const all = everyWay({ stage: 'idea', ageYears: 0, size: 'tiny' });
+    const all = everyWay({ stage: 'idea', starting: true, ageYears: 0, size: 'tiny' });
     for (const sentences of all) {
       const text = sentences.join(' ');
       expect(text).toContain('un’azienda che produce valvole');
@@ -153,7 +173,7 @@ describe('the summary of a company', () => {
 
 describe('the story of a company, line by line', () => {
   const item = (change: Partial<StoryItem>): StoryItem =>
-    ({ dateIso: '2031-03-12', kind: 'ipo', label: null, name: null, companyId: null, ...change });
+    ({ dateIso: '2031-03-12', kind: 'ipo', label: null, ordinal: null, name: null, companyId: null, ...change });
   const text = (change: Partial<StoryItem>, p = profile()) => {
     const { before, name, after } = storyParts(item(change), p);
     return `${before}${name ?? ''}${after}`;
@@ -162,9 +182,12 @@ describe('the story of a company, line by line', () => {
   it('says each thing in a short sentence, with names where it knows them', () => {
     expect(text({ kind: 'founded' })).toBe('Nasce a Brescia, fondata da Maria Rossi.');
     expect(text({ kind: 'founded' }, profile({ founders: [], town: 'Arezzo' }))).toBe('Nasce ad Arezzo.');
-    expect(text({ kind: 'round', label: 'A' })).toBe('Chiude il suo 3° aumento di capitale.');
+    expect(text({ kind: 'round', label: 'A', ordinal: 3 })).toBe('Chiude il suo 3° aumento di capitale.');
+    // Those after the fifth have a number of their own too, not «successivo al 5°» again and again.
+    expect(text({ kind: 'round', label: 'D+', ordinal: 8 })).toBe('Chiude il suo 8° aumento di capitale.');
     expect(text({ kind: 'round' })).toBe('Chiude un aumento di capitale.');
-    expect(text({ kind: 'roundFailed', label: 'seed' })).toBe('Non trova abbastanza investitori per il suo 2° aumento di capitale.');
+    expect(text({ kind: 'roundFailed', label: 'seed', ordinal: 2 })).toBe('Non trova abbastanza investitori per il suo 2° aumento di capitale.');
+    expect(text({ kind: 'roundFailed' })).toBe('Non trova abbastanza investitori per un aumento di capitale.');
     expect(text({ kind: 'ceo', name: 'Ugo Riva' })).toBe('Ugo Riva diventa amministratore delegato.');
     expect(text({ kind: 'ceo' })).toBe('Cambia amministratore delegato.');
     expect(text({ kind: 'ipo' })).toBe('Si quota in borsa.');

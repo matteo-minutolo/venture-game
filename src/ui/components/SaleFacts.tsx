@@ -44,10 +44,23 @@ function yearlyFact(f: SaleFigures, costDays: number | null): SaleFact {
 export function gainFacts(f: SaleFigures, costDays: number | null, names: { gain: string; loss: string }): SaleFact[] {
   const amount: SaleFact = {
     label: f.gain < 0 ? names.loss : names.gain,
+    help: t.gainHelp,
     value: toned(f.gain, fmtExactMoney(Math.abs(f.gain))),
   };
   if (f.gainPct === null) return [amount];
   return [amount, { label: t.gainPct, value: toned(f.gainPct, fmtSignedPct(f.gainPct)) }, yearlyFact(f, costDays)];
+}
+
+/** What the shares have paid in dividends, which no gain counts; `always` says so even of none. */
+export function dividendFact(dividends: number, always = false): SaleFact[] {
+  if (dividends === 0 && !always) return [];
+  return [{ label: t.dividends, help: t.dividendsHelp, value: dividends === 0 ? t.noDividends : fmtExactMoney(dividends) }];
+}
+
+/** The tax of a sale; of a gain that past losses cover, why there is none. */
+export function taxText(f: SaleFigures): string {
+  if (f.tax > 0) return fmtExactMoney(f.tax);
+  return f.gain > 0 ? t.noTaxLosses : it.action.noTax;
 }
 
 /** For how long the shares have been the player's; nothing for whoever has none. */

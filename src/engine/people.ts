@@ -1,14 +1,13 @@
-/** People: generation, ageing, death, succession and personal wealth. */
+/** People: generation, ageing, death and succession. */
 import { yearsBetween } from './calendar';
-import { companiesOf, stake, transferShares } from './captable';
+import { companiesOf, transferShares } from './captable';
 import { initialFame } from './fame';
 import { balance, newId, transfer } from './ledger';
 import { chance, pick, randInt, randNormal } from './rng';
 import { addRole, removeRole, rolesOf } from './roles';
 import { withdrawAll } from './rounds';
 import { recordStory } from './story';
-import type { Cents, Company, Family, Id, Person, World } from './types';
-import { trueValuation } from './valuation';
+import type { Company, Family, Id, Person, World } from './types';
 
 const ADULT_AGE = 18;
 /** [youngest, oldest] age of a newly created person, and of a newly created heir. */
@@ -159,14 +158,5 @@ export function settleDeath(w: World, personId: Id): void {
   }
 }
 
-/** Cash plus holdings: listed shares at market price, private stakes at true value. */
-export function netWorth(w: World, holderId: Id): Cents {
-  return companiesOf(w, holderId).reduce((total, companyId) => {
-    const c = w.companies[companyId]!;
-    const value =
-      c.listed && c.price !== null
-        ? (c.shares[holderId] ?? 0) * c.price
-        : Math.round(stake(w, companyId, holderId) * trueValuation(w, c));
-    return total + value;
-  }, balance(w, holderId));
-}
+// What a person is worth is worked out with the rankings; kept here for those who ask people.ts for it.
+export { netWorth } from './rankings';

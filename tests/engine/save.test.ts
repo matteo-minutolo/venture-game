@@ -182,6 +182,32 @@ describe('serialize / deserialize', () => {
     /* eslint-enable @typescript-eslint/no-explicit-any */
   });
 
+  describe('refuses a damaged story of the player\'s career, written to every 1 January', () => {
+    /* eslint-disable @typescript-eslint/no-explicit-any -- damaged saves have no type */
+    const world = createWorld(pack, { seed: 2, scale: 0.02 });
+    addPlayer(world, PLAYER);
+    it.each<[string, (player: any) => void, string]>([
+      ['no career at all', (player) => delete player.careerHistory, 'player.careerHistory'],
+      ['a career that is not a list', (player) => (player.careerHistory = {}), 'player.careerHistory'],
+      ['a year that is not one', (player) => (player.careerHistory = [null]), 'player.careerHistory.0'],
+      ['a year without its fame', (player) => (player.careerHistory = [{ day: 1, skill: 0.5 }]), 'player.careerHistory.0.fame'],
+      ['a year on a day that is not one', (player) => (player.careerHistory = [{ day: 'ieri', fame: 0.3, skill: 0.5 }]), 'player.careerHistory.0.day'],
+    ])('%s', (_, damage, named) => {
+      const raw = JSON.parse(serialize(world));
+      damage(raw.player);
+      const error = errorOf(JSON.stringify(raw));
+      expect(error.code).toBe('invalid');
+      expect(error.details!.join('\n')).toContain(named);
+    });
+
+    it('and opens one that is whole', () => {
+      const raw = JSON.parse(serialize(world));
+      raw.player.careerHistory = [{ day: world.day, fame: 0.3, skill: 0.5 }];
+      expect(deserialize(JSON.stringify(raw)).player!.careerHistory).toHaveLength(1);
+    });
+    /* eslint-enable @typescript-eslint/no-explicit-any */
+  });
+
   describe('migrations', () => {
     it('are applied in order, from the version of the save to the current one', () => {
       const raw = withoutTeams(JSON.parse(serialize(mkWorld(1))));

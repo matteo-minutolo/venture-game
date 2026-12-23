@@ -3,10 +3,23 @@
  * their true figures: for measuring worlds and for tests, never for a view, which
  * has league tables of its own built on what everybody can tell.
  */
-import { netWorth } from './people';
+import { companiesOf, stake } from './captable';
+import { balance } from './ledger';
 import type { Cents, Id, World } from './types';
 import { companiesById } from './util';
-import { marketValue } from './valuation';
+import { marketValue, trueValuation } from './valuation';
+
+/** Cash plus holdings: listed shares at market price, private stakes at true value. */
+export function netWorth(w: World, holderId: Id): Cents {
+  return companiesOf(w, holderId).reduce((total, companyId) => {
+    const c = w.companies[companyId]!;
+    const value =
+      c.listed && c.price !== null
+        ? (c.shares[holderId] ?? 0) * c.price
+        : Math.round(stake(w, companyId, holderId) * trueValuation(w, c));
+    return total + value;
+  }, balance(w, holderId));
+}
 
 /** The richest living people, richest first; ties by ascending id. */
 export function richestPersons(w: World, n: number): { personId: Id; netWorth: Cents }[] {

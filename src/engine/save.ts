@@ -340,6 +340,12 @@ function damageIn(w: World): string[] {
   for (const [key, company] of Object.entries<unknown>(w.companies)) {
     if (isRecord(company)) teamDamage(`companies.${key}`, company, problems, numbers);
   }
+  // Written to every 1 January (see `stepFameYear`).
+  const career: unknown = w.player?.careerHistory;
+  if (w.player !== null && !Array.isArray(career)) problems.push('player.careerHistory: not a list');
+  else if (Array.isArray(career)) {
+    career.forEach((year: unknown, i) => numbers(`player.careerHistory.${i}`, year, ['day', 'fame', 'skill']));
+  }
   for (const name of ['persons', 'companies', 'funds'] as const) {
     for (const [key, entry] of Object.entries<unknown>(w[name])) {
       if (!isRecord(entry) || entry.id !== Number(key)) {

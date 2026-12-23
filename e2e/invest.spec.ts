@@ -88,6 +88,8 @@ test('the actions stay in view while something is pending', async ({ page }) => 
   await offer(2);
   await offer(3);
   await expect(page.getByRole('link', { name: '+1 altra' })).toBeVisible();
+  // That link was there after the second offer already: wait for the box of the third, which takes the place of the notice.
+  await expect(page.getByTestId('action-panel').locator('.pending-item.fresh')).toBeVisible();
   await inView('Fai l’offerta');
 
   await button('Vendi azioni').click();

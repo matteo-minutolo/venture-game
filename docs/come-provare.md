@@ -50,6 +50,7 @@ Che cosa aspettarti:
 - **Le stime sono intervalli**: il valore vero sta lì dentro, ma non sai dove. Le cifre in denaro diventano più precise appena hai un'azione. Le stelle no: serve almeno lo 0,25% dell'azienda, e dopo tre anni con quella quota diventano ancora più precise. Quel primo sguardo costa: i soci vendono volentieri solo sopra la stima, di solito dal 10% al 30% in più. Per questo nei primi due anni il patrimonio spesso scende un po'.
 - **La buona fama si paga**: una giovane azienda con molte stelle costa di più, e la tua stima ne tiene già conto. Più l'azienda cresce, meno la fama conta nel prezzo.
 - **I prezzi delle aziende non in borsa cambiano piano.** Se arriva un amministratore migliore, il mercato ci mette mesi o anni a crederci. Comprare per cambiarlo e rivendere subito non rende.
+- **Crescere cambia il modo di valutare.** Quando un'azienda diventa matura (di solito dai 50 milioni di fatturato), il mercato comincia a guardare gli utili più che le vendite. Il prezzo può scendere piano per due anni e mezzo anche se l'azienda va bene.
 - **Vendere una quota non in borsa è lento.** Ogni settimana la guardano pochi investitori, che vogliono circa il 20% di sconto su quanto costa oggi l'azienda, fama compresa. Può darsi che nessuno compri.
 - Se resti senza soldi per tre fine mese di fila, il gioco vende le tue quote al posto tuo, quelle non in borsa a un prezzo molto basso. Se non basta, è bancarotta: l'unico modo di perdere.
 

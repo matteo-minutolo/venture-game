@@ -402,7 +402,8 @@ export function addBacker(w: World, motionId: Id, directorId: Id): void {
  * day its voting was to begin, even when asked before that day: what had been voted
  * is forgotten. Once only for each item; not once the voting has
  * gone on for a day; and never an item that most directors asked for, a change of CEO
- * or the election of a Chair, which may be their own removal.
+ * or the election of a Chair, which may be their own removal, nor the capital increase
+ * the company itself asks for.
  */
 export function deferItem(
   w: World, motionId: Id, byPersonId: Id,
@@ -413,7 +414,9 @@ export function deferItem(
   if (w.day > motion.votingFromDay) return 'tooLate';
   if (motion.deferredOnce) return 'alreadyDeferred';
   const askedByMost = motion.backers.length * 2 > board.seats.length;
-  if (motion.kind === 'replaceCeo' || motion.kind === 'electChair' || askedByMost) return 'protected';
+  // A company that asks for money is short of it: it cannot wait a quarter.
+  const urgent = motion.kind === 'capitalIncrease' && motion.proposerId === null;
+  if (motion.kind === 'replaceCeo' || motion.kind === 'electChair' || urgent || askedByMost) return 'protected';
   motion.votes = {};
   // One meeting on from the one it was due at, whenever the Chair says so.
   motion.votingFromDay = nextQuarterStart(motion.votingFromDay);
@@ -466,6 +469,8 @@ export function holderFavours(w: World, c: Company, m: Pick<Motion, 'kind' | 'pa
     case 'dividend':
       return true;
     case 'replaceCeo': {
+      // Nobody votes their own removal, as a shareholder or on the board, whatever they think of themself.
+      if (holderId === c.ceoId) return false;
       const { low, high } = stars(w, holderId, c, 'ceo');
       return (low + high) / 2 < poorCeoStars;
     }
@@ -497,16 +502,20 @@ export function holderFavours(w: World, c: Company, m: Pick<Motion, 'kind' | 'pa
  * returns every motion passed or rejected since the previous call (votes cast in
  * between included), by ascending id. `voteOf` is asked for each holder, or for each
  * director; returning null means abstaining. An item of a board that nobody sits on
- * any more lapses: it is not rejected, and may be put to the shareholders.
+ * any more lapses: it is not rejected, and may be put to the shareholders. `boards`,
+ * if given, is filled with the companies whose board had, when the step began, an item
+ * being voted or decided and not carried out yet: every motion is read here anyway.
  */
 export function stepMotionsDay(
   w: World,
   voteOf: (m: Motion, voterId: Id) => 'yes' | 'no' | null,
+  boards?: Set<Id>,
 ): Motion[] {
   const resolved: Motion[] = [];
   for (const id of w.motionIds) {
     const m = w.motions[id]!;
     if (m.reported || m.status === 'void') continue;
+    if (boards !== undefined && m.body === 'board' && votingBegun(w, m)) boards.add(m.companyId);
     const company = companyOf(w, m.companyId);
     if (m.status === 'open' && m.body === 'board' && !hasDirectors(company)) {
       voidMotion(w, m, 'boardEmpty');

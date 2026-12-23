@@ -139,10 +139,9 @@ const A_YEAR_ON: Record<string, string> = {
   // What did not change: the formulas and the numbers. Pay is still 0, team effects are 0 and a
   // course multiplies nothing (`TEAM_FOR_OLD_GAMES`, 'opens a real save'); costs are still
   // revenue less profit for every company ('goes on for two years'); no price moves on the day
-  // of opening. Unlike the earlier re-pins, the old values were NOT reproduced with these rules
-  // switched off: they are spread over the votes of every company and have no single switch.
-  // From here on this pin holds old games to "nothing moved by accident": a later task that
-  // changes who decides must say so here; the formulas are held by the tests named above.
+  // of opening. The review of Task 9 switched its rules off again and all four values of Task 8
+  // came back exactly: nothing else had moved. A later task that changes who decides must say
+  // so here; the formulas are held by the tests named above.
   // After Task 9: 8924fe58956f07bc4e28caa777145a4b16b60c24a3aba1c78cb7f3df678528e4
   //
   // Then, on purpose (ruling R70), a rule about seats and not a number: while a board votes its

@@ -249,22 +249,14 @@ describe('the stars of a person', () => {
     expect(skillStars(w, w.playerId!, w.playerId!)).toEqual({ low: 3, high: 3 });
   });
 
-  it('a CEO who holds shares votes on their own removal without knowing their true skill', () => {
+  it('a CEO who holds shares never votes for their own removal, whatever their true skill', () => {
     const w = mkWorld(4);
-    const POOR = 2.5;
-    let [votes, wrong, yes] = [0, 0, 0];
-    for (const { id, skill } of people(w, 300)) {
+    for (const { id } of people(w, 300)) {
       const c = ledBy(w, id, id, 5);
       const motion = openMotion(w, c.id, 'replaceCeo', null, {});
-      const vote = aiVote(w, motion, id);
-      const deserved = Math.round((1 + 4 * skill) * 2) / 2 < POOR;
-      votes += 1;
-      if (vote === 'yes') yes += 1;
-      if ((vote === 'yes') !== deserved) wrong += 1;
+      // The vote tells nothing of how good they are: it is always no.
+      expect(aiVote(w, motion, id)).toBe('no');
     }
-    // Some of them think themselves poor, but the vote does not tell who truly is.
-    expect(yes).toBeGreaterThan(0);
-    expect(wrong).toBeGreaterThan(votes * 0.02);
   });
 
   it('takes for average whoever is nobody', () => {

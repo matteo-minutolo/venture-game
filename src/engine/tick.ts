@@ -27,7 +27,8 @@ import {
 } from './team';
 import { rolesOf } from './roles';
 import { COURSES } from './types';
-import type { Company, Id, Motion, World } from './types';
+import type { Company, Id, Motion, News, World } from './types';
+import { insertAscending } from './util';
 
 /** Days for which a company stays up for sale after its shareholders decide so. */
 const SEEKING_SALE_DAYS = 365;
@@ -107,14 +108,29 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       break;
     }
     case 'appointIndependent':
+      if (isBoardVoting(w, company)) hold(company, m);
       // The seat may have gone meanwhile, or the person can no longer take it.
-      if (!seatIndependent(w, company, m.payload.personId!)) voidMotion(w, m, 'candidateGone');
+      else if (!seatIndependent(w, company, m.payload.personId!)) voidMotion(w, m, 'candidateGone');
       break;
     case 'revokeIndependent':
-      removeIndependent(w, company, m.payload.personId!);
+      if (isBoardVoting(w, company)) hold(company, m);
+      // Whoever has left the board since was removed by nobody.
+      else if (!removeIndependent(w, company, m.payload.personId!)) voidMotion(w, m, 'candidateGone');
       break;
   }
   return false;
+}
+
+/**
+ * Keeps for another day what the shareholders have decided about an independent
+ * director while the board is voting on an item: who counts the heads does not change
+ * during a vote, whoever asks (as for seats that follow shares). The motion goes back
+ * among those awaiting an outcome, passed and not yet carried out, and comes up again
+ * each day until the board has stopped voting.
+ */
+function hold(company: Company, m: Motion): void {
+  m.reported = false;
+  insertAscending(company.pendingMotionIds, m.id);
 }
 
 /**
@@ -155,25 +171,51 @@ function applyMotions(w: World, resolved: Motion[]): void {
   });
 }
 
-/** Tells the player how a vote ended in a company they hold shares of, or on whose board they sit or are sat for. */
-function reportMotion(w: World, m: Motion): void {
+/**
+ * Tells the player how a vote ended in a company they hold shares of, or on whose board
+ * they sit or are sat for; returns the entry of the log, if there is one.
+ */
+function reportMotion(w: World, m: Motion): News | null {
   const player = w.playerId;
   const company = w.companies[m.companyId];
-  if (player === null || company === undefined) return;
+  if (player === null || company === undefined) return null;
   const holds = (company.shares[player] ?? 0) > 0;
   const sits = (company.board?.seats ?? []).some((seat) => seat.personId === player || seat.holderId === player);
-  if (!holds && !sits) return;
+  if (!holds && !sits) return null;
   const data = { motionId: m.id, motion: m.kind, outcome: m.status, body: m.body };
   addNews(w, { kind: 'motionResolved', companyId: m.companyId, personId: null, data }, true);
+  return w.news[w.news.length - 1]!;
 }
 
-function stepDay(w: World): void {
+/**
+ * What was told of the votes before they were carried out is made true once they have
+ * been: a vote that passed and then came to nothing (the person it named had gone, the
+ * company was sold the same day) is told as it ended, not as it was counted; and a
+ * decision that waits for the board to stop voting is not told yet, but the day it is
+ * carried out.
+ */
+function amendReports(w: World, told: [Motion, News][]): void {
+  for (const [m, entry] of told) {
+    if (m.reported) entry.data.outcome = m.status;
+    else {
+      w.news.splice(w.news.lastIndexOf(entry), 1);
+      w.playerNewsCount -= 1;
+    }
+  }
+}
+
+function stepDay(w: World, boards: Set<Id>): void {
   resetDailyTrading(w);
   stepPricesDay(w);
-  const resolved = stepMotionsDay(w, (m, voterId) => voteOfAnyone(w, m, voterId));
+  const resolved = stepMotionsDay(w, (m, voterId) => voteOfAnyone(w, m, voterId), boards);
   // Before any outcome, which may leave the player without shares.
-  for (const motion of resolved) reportMotion(w, motion);
+  const told: [Motion, News][] = [];
+  for (const motion of resolved) {
+    const entry = reportMotion(w, motion);
+    if (entry !== null) told.push([motion, entry]);
+  }
   applyMotions(w, resolved);
+  amendReports(w, told);
   stepRoundsDay(w, (company, round, seat) => followRound(w, company, round, seat));
   stepPlayerDay(w);
 }
@@ -221,31 +263,13 @@ function stepYear(w: World): void {
 }
 
 /**
- * The companies whose board is voting on an item now, or has just decided one that
- * is not carried out yet; by ascending id.
- */
-function boardsVoting(w: World): Id[] {
-  const voting: Id[] = [];
-  for (const id of w.companyIds) {
-    // Nearly every company has nothing pending on any given day.
-    for (const motionId of w.companies[id]!.pendingMotionIds) {
-      const m = w.motions[motionId]!;
-      if (m.body !== 'board' || w.day < m.votingFromDay) continue;
-      voting.push(id);
-      break;
-    }
-  }
-  return voting;
-}
-
-/**
  * A board that was voting had kept its seats as they were. Once it no longer votes,
  * however its items ended (decided, cancelled with their CEO or their candidate), it
  * follows the shares again, the same day. `before` are the boards that were voting
  * when the day began; those that began and ended a vote within the day are found
  * among the motions opened today, the last of the list.
  */
-function thawBoards(w: World, before: Id[]): void {
+function thawBoards(w: World, before: Set<Id>): void {
   const boards = new Set(before);
   for (let i = w.motionIds.length - 1; i >= 0; i--) {
     const m = w.motions[w.motionIds[i]!]!;
@@ -261,8 +285,9 @@ function thawBoards(w: World, before: Id[]): void {
 /** Moves the world to the next day. */
 export function advanceDay(w: World): void {
   w.day += 1;
-  const voting = boardsVoting(w);
-  stepDay(w);
+  // The boards with an item being voted, or decided and not carried out, when the day began.
+  const voting = new Set<Id>();
+  stepDay(w, voting);
   if (isMonthStart(w.day)) stepMonth(w);
   if (isQuarterStart(w.day)) {
     stepBoardsQuarter(w);

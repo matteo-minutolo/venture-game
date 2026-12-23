@@ -306,6 +306,8 @@ describe('meetings', () => {
     expect(m).toMatchObject({ deferredOnce: false, votingFromDay: w.day });
     expect(deferItem(w, item(w, c, 'replaceCeo', {}).id, chair)).toBe('protected');
     expect(deferItem(w, item(w, c, 'electChair', { personId: directors[1]! }).id, chair)).toBe('protected');
+    // Nor the money the company itself asks for: it is short of it, and a quarter is long.
+    expect(deferItem(w, item(w, c, 'capitalIncrease', { targetAmount: 1 }).id, chair)).toBe('protected');
     // Two of five are not most of them.
     const other = item(w, c, 'dividend', { total: 1 });
     addBacker(w, other.id, directors[1]!);

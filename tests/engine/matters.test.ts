@@ -225,10 +225,10 @@ describe('directors run by the game', () => {
   it('whoever leads, and who sits in their right, never votes their own removal, and approves their pay', () => {
     const w = mkWorld(2);
     at(w, LATER);
-    // So poor a CEO that everybody else sees it: as a shareholder they would vote themself out (R63).
+    // So poor a CEO that everybody else sees it. Nobody votes themself out, as a shareholder either.
     const { c, founder, own, delegate } = mixed(w, { ceoSkill: 0 });
     const m = openMotion(w, c.id, 'replaceCeo', null);
-    expect(aiVote(w, m, founder)).toBe('yes');
+    expect(aiVote(w, m, founder)).toBe('no');
     expect(aiBoardVote(w, m, founder)).toBe('no');
     expect(aiBoardVote(w, m, own)).toBe('no');
     expect(aiBoardVote(w, m, delegate)).toBe('yes');
@@ -399,6 +399,49 @@ describe('each quarter', () => {
     expect(revoke.status).toBe('passed');
     expect(seatOf(c, directors[0]!)).toBeNull();
     expect(c.board!.seats).toHaveLength(2);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('what the shareholders decide about an independent waits for the board to stop voting, and is told as it ended', () => {
+    const w = withPlayer('large');
+    at(w, LATER);
+    const player = w.playerId!;
+    const holder = mkPerson(w).id;
+    const { c } = company(w, { founderPart: 0.1, holders: [[holder, 0.5], [player, 0.15]] });
+    const [first, second] = [mkPerson(w).id, mkPerson(w).id];
+    mkBoard(w, c, [first, second, player]);
+    const told = () => w.news.filter((n) => n.kind === 'motionResolved').map((n) => [n.data.motion, n.data.outcome]);
+    // The board is voting, and waits for the player; meanwhile the shareholders remove a director.
+    const pay = openMotion(w, c.id, 'ceoPay', null, { payM: 5 });
+    const revoke = openMotion(w, c.id, 'revokeIndependent', holder, { personId: first });
+    castVote(w, revoke.id, holder, 'yes');
+    castVote(w, revoke.id, player, 'yes');
+    expect(revoke.status).toBe('passed');
+    advanceDays(w, 3);
+    // Who counts the heads does not change during a vote: the director is still there, and has voted.
+    expect(pay.status).toBe('open');
+    expect(seatOf(c, first)).not.toBeNull();
+    expect(pay.votes[first]).toBe('yes');
+    expect(revoke).toMatchObject({ status: 'passed', reported: false });
+    expect(told()).toEqual([]);
+    expect(proposalBlock(w, c.id, holder, 'revokeIndependent')).toBe('alreadyOpen');
+    expect(checkInvariants(w)).toEqual([]);
+    castVote(w, pay.id, player, 'yes');
+    advanceDay(w);
+    expect(c.ceoPayM).toBe(5);
+    expect(seatOf(c, first)).toBeNull();
+    expect(revoke.reported).toBe(true);
+    expect(told()).toEqual([['ceoPay', 'passed'], ['revokeIndependent', 'passed']]);
+    expect(checkInvariants(w)).toEqual([]);
+
+    // Somebody removed who has left by another door meanwhile: not "approved" with nothing done.
+    const again = openMotion(w, c.id, 'revokeIndependent', holder, { personId: second });
+    castVote(w, again.id, holder, 'yes');
+    castVote(w, again.id, player, 'yes');
+    leaveAllPosts(w, second, 'died');
+    advanceDay(w);
+    expect(again).toMatchObject({ status: 'void', voidWhy: 'candidateGone' });
+    expect(told().at(-1)).toEqual(['revokeIndependent', 'void']);
     expect(checkInvariants(w)).toEqual([]);
   });
 
@@ -1034,7 +1077,8 @@ describe('a world', () => {
     const chaired = boards.filter((c) => c.board!.chairId !== null).length;
     const whole = boards.filter((c) => c.board!.seats.length === c.board!.size).length;
     expect(boards.length).toBeGreaterThan(50);
-    expect(chaired / boards.length).toBeGreaterThan(0.97);
+    // 0.9685 since whoever leads never votes their own removal as a shareholder either (was 0.97 and more).
+    expect(chaired / boards.length).toBeGreaterThan(0.95);
     expect(whole / boards.length).toBeGreaterThan(0.9);
     expect(checkInvariants(w)).toEqual([]);
   }, 300_000);

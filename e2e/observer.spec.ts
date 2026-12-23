@@ -111,10 +111,22 @@ test('the news always say their day, and are found again where they were left', 
 
   const list = page.getByRole('group', { name: 'Notizie', exact: true });
   await list.hover();
-  await page.mouse.wheel(0, 36 * 40 + 10);
+  // The wheel takes a moment to be felt, and the list starts again from the top if the
+  // chosen kind arrives after it: scrolled again only if it has not stayed down.
+  const scrolled = () => list.evaluate((e) => e.scrollTop);
+  await expect(async () => {
+    await page.mouse.wheel(0, 36 * 40 + 10);
+    await expect.poll(scrolled, { timeout: 2_000 }).toBeGreaterThan(1000);
+  }).toPass({ timeout: 15_000 });
   const link = page.getByTestId('news-item').locator('a').nth(12);
   await expect(page.getByTestId('news-day')).toHaveText(/^\d+ \w{3} \d{4}$/);
-  const top = await list.evaluate((e) => e.scrollTop);
+  // Once it has come to rest.
+  let top = -1;
+  await expect.poll(async () => {
+    const before = top;
+    top = await scrolled();
+    return top === before;
+  }, { intervals: [300] }).toBe(true);
   expect(top).toBeGreaterThan(1000);
   await link.click();
   await expect(page.getByTestId('company-name')).toBeVisible();

@@ -1,5 +1,6 @@
 /** Those at the top of a company: who is open to a post, who is hired, paid, dismissed and taken away. */
 import { describe, expect, it } from 'vitest';
+import { setChair } from '../../src/engine/board';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { addMonths, dayFromIso } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
@@ -583,9 +584,9 @@ describe('the CEO', () => {
     const w = quiet();
     const c = mkCompany(w, { ceoId: mkPerson(w).id });
     const team = fullTeam(w, c);
-    // With three seats elsewhere the first could not also cover the post they leave: 15 + 70.
+    // Chairing five boards elsewhere, as many as one may be sent to, the first could not also lead: 50 + 70.
     const busy = team[0]!;
-    for (let i = 0; i < 7; i++) seatElsewhere(w, busy.id, w.day);
+    for (let i = 0; i < 5; i++) expect(setChair(w, seatElsewhere(w, busy.id, w.day), busy.id)).toBe(true);
     const found = findCandidates(w, c, 'ceo');
     expect(found).toEqual(team.slice(1).map((p) => p.id));
     const ceo = appointCeo(w, c, null, 'resigned');

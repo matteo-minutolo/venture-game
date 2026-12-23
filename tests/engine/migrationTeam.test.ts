@@ -124,8 +124,17 @@ const A_YEAR_ON: Record<string, string> = {
   // After Task 4 (and the fix to how people see themselves, which moved nothing here):
   // d2df9ba6d17cd1438ce27349329eb2909e030ae3435eedfb8ae67ed896f4aced
   // After Task 5, unmoved by Task 6: 57b6978001d607110040e051b63e972d10d61e0e0bab4c1c1f0ea00d9914b886
-  // After R66: 9ff7e93fc691ae737ae08e9f9dcc96884808b6df8ad306d1bd7093fc3f64a1d0. Then boards (see above).
-  'v4-5237c85.vgsave': '0fb19be745ae02f4f6058ad1cb4d6de1b6a15d606c14f06343ac67a613752e26',
+  // After R66: 9ff7e93fc691ae737ae08e9f9dcc96884808b6df8ad306d1bd7093fc3f64a1d0. Then boards (see above):
+  // 0fb19be745ae02f4f6058ad1cb4d6de1b6a15d606c14f06343ac67a613752e26, unmoved by the votes of boards (Task 8).
+  // Then, on purpose (rulings R68 and R69), a rule about who sits and not a number of the
+  // accounts: nobody run by the game is sent to more than five boards (`team.board.maxSeats`,
+  // which an old game gets too), where attention alone allowed twenty. In this game, the
+  // largest of the four, the boards formed on opening would have sent the most famous people
+  // to a sixth: somebody else of those drawn goes instead, or somebody new, so other people
+  // sit, other ids are taken and the generator stands elsewhere. With `maxSeats` at 20 and
+  // the rest of the change in place the value above was reproduced (checked before
+  // re-pinning); the other three games never reached a sixth seat within the year and kept theirs.
+  'v4-5237c85.vgsave': '9d529b7fd2c0943eb7ac23c2fc966b57dbc5230845c785e93b7f0e28cabb5606',
   // At 9b3d60a and after Task 3: 00f5d53c6de07f3a9325e91c6c5628fa5aa7f7be60db2b1d43a615388c4ce494
   // After Task 4: f6d6cc0eb38f679b6cfd6407657bab8665a0e03bef27609a59b1cbe8c182acdb
   // After Task 5, unmoved by Task 6: 239e661e495303b53fb1f45903958f95f644c658b932b15d0c27b078d7ad53ac

@@ -427,6 +427,18 @@ function checkRoles(w: World, report: Report): void {
     const points = Number(key) === w.playerId ? 0 : attentionOf(w, Number(key));
     if (points > attentionLimit) report(`roles of ${key}: ${points} points of attention`);
   }
+  // Nobody run by the game is sent to more boards than one may be: only their own rights take them further.
+  const sent: Record<Id, number> = {};
+  for (const id of w.companyIds) {
+    for (const seat of w.companies[id]?.board?.seats ?? []) {
+      if (seat.holderId !== seat.personId) sent[seat.personId] = (sent[seat.personId] ?? 0) + 1;
+    }
+  }
+  for (const [key, seats] of Object.entries(sent)) {
+    if (Number(key) !== w.playerId && seats > w.pack.params.team.board.maxSeats) {
+      report(`roles of ${key}: sits on ${seats} boards by no right of their own`);
+    }
+  }
   if (!isAscending(w.talent)) report('talent is not ascending');
   for (const id of w.talent) {
     if (!isAlive(w, id)) report(`talent: ${id} is dead or missing`);

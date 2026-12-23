@@ -67,6 +67,7 @@ export const TEAM_FOR_OLD_GAMES: TeamParams = {
   board: {
     sizeByStage: { idea: 3, seed: 3, early: 3, growth: 5, mature: 7, decline: 5 },
     maxSize: 7,
+    maxSeats: 5,
     stakePerSeat: 0.2,
     seatRoundMinPart: 0.25,
     independentMinFame: 0.35,

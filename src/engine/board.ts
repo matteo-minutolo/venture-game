@@ -111,27 +111,40 @@ export function vacateSeats(w: World, personId: Id): void {
 }
 
 /**
+ * Whether somebody may be sent to one more board, as a delegate or an independent:
+ * with the attention for it, and, if run by the game, not yet on as many boards as
+ * one may be sent to. A seat costs so little attention that it alone would let the
+ * most famous sit on twenty.
+ */
+function canBeSent(w: World, c: Company, personId: Id): boolean {
+  if (!canTake(w, personId, 'director', c.id)) return false;
+  if (personId === w.playerId) return true;
+  const seats = rolesOf(w, personId).filter((role) => role.kind === 'director' || role.kind === 'chair').length;
+  return seats < w.pack.params.team.board.maxSeats;
+}
+
+/**
  * Somebody for a seat: the most famous of a few people open to a post, drawn at
- * random, who have the attention for it and do not sit there already; somebody new
- * to the world if none of them will do.
+ * random, who may be sent to one more board and do not sit there already; somebody
+ * new to the world if none of them will do.
  */
 export function recruitDirector(w: World, c: Company): Id {
   let best: Id | null = null;
   for (const id of drawDistinct(w, w.talent, w.pack.params.team.candidatesPerSearch)) {
     // Whoever died today may still be among them.
     if (!isLiving(w, id) || id === w.playerId || seatOf(c, id) !== null) continue;
-    if (!canTake(w, id, 'director', c.id)) continue;
+    if (!canBeSent(w, c, id)) continue;
     const [fame, most] = [fameOf(w, id), fameOf(w, best)];
     if (best === null || fame > most || (fame === most && id < best)) best = id;
   }
   return best ?? createPerson(w).id;
 }
 
-/** Gives a living person who has the attention for it a vacant seat that is nobody's by right. */
+/** Gives a living person who may be sent to one more board a vacant seat that is nobody's by right. */
 export function seatIndependent(w: World, c: Company, personId: Id): boolean {
   const { board } = c;
   if (board === null || board.seats.length >= board.size) return false;
-  if (!isLiving(w, personId) || seatOf(c, personId) !== null || !canTake(w, personId, 'director', c.id)) return false;
+  if (!isLiving(w, personId) || seatOf(c, personId) !== null || !canBeSent(w, c, personId)) return false;
   sit(w, c, personId, 'independent', null);
   return true;
 }

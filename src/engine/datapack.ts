@@ -446,6 +446,12 @@ export interface TeamParams {
     sizeByStage: Record<Stage, number>;
     /** Seats by right may enlarge a board up to this size. */
     maxSize: number;
+    /**
+     * Boards somebody run by the game may sit on, chairs included, before they are no longer
+     * sent to another as a delegate or an independent. Attention alone would allow twenty.
+     * It does not bind a holder who sits in their own right, nor the player.
+     */
+    maxSeats: number;
     /** The part of a company that gives the right to one seat. */
     stakePerSeat: number;
     /** Part of the shares issued by a round that whoever leads it must take to win its seat. */
@@ -878,6 +884,7 @@ const teamSchema: z.ZodType<TeamParams> = z.strictObject({
     .strictObject({
       sizeByStage: byStage(boardSize),
       maxSize: boardSize,
+      maxSeats: positiveCount,
       stakePerSeat: z.number().positive().max(1),
       seatRoundMinPart: fraction,
       independentMinFame: fraction,

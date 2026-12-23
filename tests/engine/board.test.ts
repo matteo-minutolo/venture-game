@@ -25,7 +25,7 @@ import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Company, Id, MonthPoint, Person, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
 import { createWorld } from '../../src/engine/worldgen';
-import { mkCompany, mkFund, mkPerson, mkWorld, withPlayer } from './helpers';
+import { mkBoard, mkCompany, mkFund, mkPerson, mkWorld, withPlayer } from './helpers';
 
 const TOTAL = 100_000;
 
@@ -267,6 +267,81 @@ describe('who sits', () => {
     const fresh = recruitDirector(w, c);
     expect(w.persons[fresh]).toBeDefined();
     expect([busy.id, ...known.map((p) => p.id)]).not.toContain(fresh);
+  });
+
+  describe('nobody run by the game is sent to more than a few boards', () => {
+    /** Somebody open to a post, the most famous there is, who sits on `seats` boards already; and a company with a vacancy. */
+    function withSeats(seats: number, w = mkWorld(1)) {
+      const star = mkPerson(w, { repIndustry: 1 });
+      for (let i = 0; i < seats; i++) mkBoard(w, founded(w, 1).c, [star.id], i === 0 ? star.id : undefined);
+      const { c } = founded(w, 0.1, { stage: 'growth' });
+      sell(w, c, PUBLIC, 0.9);
+      syncBoard(w, c);
+      const plain = mkPerson(w, { repIndustry: 0.2 });
+      w.talent = [star.id, plain.id].sort((a, b) => a - b);
+      return { w, c, star, plain };
+    }
+
+    it('the limit is in the data pack, and is five', () => {
+      expect(mkWorld(1).pack.params.team.board.maxSeats).toBe(5);
+    });
+
+    it('whoever sits on five, chairs included, is not looked at for a sixth, however famous', () => {
+      const few = withSeats(4);
+      expect(recruitDirector(few.w, few.c)).toBe(few.star.id);
+      const { w, c, star, plain } = withSeats(5);
+      // Far from the limit of attention: it is the seats that are too many.
+      expect(attentionOf(w, star.id)).toBe(30);
+      expect(recruitDirector(w, c)).toBe(plain.id);
+      w.talent = [star.id];
+      expect(recruitDirector(w, c)).not.toBe(star.id);
+      expect(seatIndependent(w, c, star.id)).toBe(false);
+      expect(seatIndependent(w, c, plain.id)).toBe(true);
+      w.pack.params.team.board.maxSeats = 6;
+      expect(recruitDirector(w, c)).toBe(star.id);
+      expect(seatIndependent(w, c, star.id)).toBe(true);
+      expect(checkInvariants(w)).toEqual([]);
+    });
+
+    it('a holder sits in their own right however many boards they are on', () => {
+      const { w, c, star } = withSeats(5);
+      issueShares(w, c.id, star.id, 100_000);
+      syncBoard(w, c);
+      expect(seatOf(c, star.id)).toMatchObject({ kind: 'stake', holderId: star.id });
+      expect(rolesOf(w, star.id)).toHaveLength(6);
+      // The seats beyond their own are for delegates, and they are not theirs to fill.
+      expect(seatsIn(c, star.id).filter((seat) => seat.personId !== star.id).length).toBeGreaterThan(0);
+      expect(checkInvariants(w)).toEqual([]);
+    });
+
+    it('the player takes as many seats as they like', () => {
+      const w = withPlayer('medium');
+      const player = w.playerId!;
+      for (let i = 0; i < 5; i++) mkBoard(w, founded(w, 1).c, [player]);
+      const { c } = founded(w, 0.1, { stage: 'growth' });
+      sell(w, c, PUBLIC, 0.9);
+      syncBoard(w, c);
+      expect(seatIndependent(w, c, player)).toBe(true);
+      expect(checkInvariants(w)).toEqual([]);
+    });
+
+    it('the health check of a world tells of somebody sent to too many', () => {
+      const { w, c, star } = withSeats(5);
+      mkBoard(w, c, [star.id]);
+      expect(checkInvariants(w).join('\n')).toMatch(new RegExp(`roles of ${star.id}: sits on 6 boards by no right of their own`));
+    });
+
+    it('in a new world nobody is sent to more than five boards', () => {
+      const w = createWorld(loadDataPack(rawFittizioIt), { seed: 6, scale: 0.2 });
+      const sent: Record<Id, number> = {};
+      for (const c of Object.values(w.companies)) {
+        for (const seat of c.board?.seats ?? []) {
+          if (seat.holderId !== seat.personId) sent[seat.personId] = (sent[seat.personId] ?? 0) + 1;
+        }
+      }
+      expect(Math.max(...Object.values(sent))).toBe(5);
+      expect(checkInvariants(w)).toEqual([]);
+    });
   });
 
   it('fills the rest with independents, directly at creation', () => {

@@ -1,0 +1,108 @@
+/**
+ * Fame: how well a person is known for what they have done. Public, exact and the
+ * same for everybody; it is `Person.repIndustry`, always read through `fameOf`. It
+ * comes from results and drifts back to the centre. Nothing here writes a price or
+ * a belief of the market: fame reaches a company through what later tasks read.
+ */
+import { hash01 } from './rng';
+import { richestPersons } from './rankings';
+import type { Company, Id, World } from './types';
+import { annualProfit, revenueByYear } from './valuation';
+
+/** What tells the fame of a person from the other things drawn from the seed and their id. */
+const FAME_DRAW = 8;
+/** A year in post, before a year of the company counts as the CEO's. */
+const DAYS_IN_POST = 365;
+/** Points kept of the player's career. */
+const CAREER_POINTS = 100;
+
+/** The fame of a person, 0..1; that of somebody average for nobody. */
+export function fameOf(w: World, personId: Id | null | undefined): number {
+  const person = personId == null ? undefined : w.persons[personId];
+  return person === undefined ? w.pack.params.fame.centre : person.repIndustry;
+}
+
+/** Fame in stars, 1 to 5 by halves. */
+export function fameStars(fame: number): number {
+  return Math.round((1 + 4 * fame) * 2) / 2;
+}
+
+/** What somebody new to the world starts with: from the seed and their id, never from the generator. */
+export function initialFame(w: World, personId: Id): number {
+  const [lo, hi] = w.pack.params.fame.initial;
+  return lo + (hi - lo) * hash01(w.seed, personId, FAME_DRAW);
+}
+
+/** Changes the fame of a living person, within 0..1. */
+export function bumpFame(w: World, personId: Id, delta: number): void {
+  const person = w.persons[personId];
+  if (person === undefined || person.deathDay !== null) return;
+  person.repIndustry = Math.min(1, Math.max(0, person.repIndustry + delta));
+}
+
+/** Lead fame of a company, 0..1: mostly its CEO's, partly its Chair's (the CEO again without a Chair). */
+export function leadFame(w: World, c: Company): number {
+  const { chairFameWeight } = w.pack.params.team.effects;
+  const ceo = fameOf(w, c.ceoId);
+  const chairId = c.board?.chairId ?? null;
+  return chairId === null ? ceo : (1 - chairFameWeight) * ceo + chairFameWeight * fameOf(w, chairId);
+}
+
+export type FameEvent = 'ipo' | 'soldWell' | 'bankrupt' | 'liquidated';
+
+/**
+ * What happens to a company is the doing of those at its top: all of it the CEO's,
+ * part of it the Chair's and each executive's. Whoever holds two of those posts
+ * counts once, for the higher one.
+ */
+export function onCompanyEvent(w: World, c: Company, event: FameEvent): void {
+  const { events, chairShare, execShare } = w.pack.params.fame;
+  const change = events[event];
+  const counted = [c.ceoId];
+  bumpFame(w, c.ceoId, change);
+  const also = (personId: Id, share: number): void => {
+    if (counted.includes(personId)) return;
+    counted.push(personId);
+    bumpFame(w, personId, share * change);
+  };
+  const chairId = c.board?.chairId ?? null;
+  if (chairId !== null) also(chairId, chairShare);
+  for (const exec of Object.values(c.execs)) if (exec !== null) also(exec.personId, execShare);
+}
+
+/** What a year at the head of the company brings its CEO, once they have led it for a year. */
+function yearAtTheHead(w: World, c: Company): number {
+  if (w.day - c.ceoSinceDay < DAYS_IN_POST) return 0;
+  const { healthyCeo, doubled } = w.pack.params.fame.yearly;
+  const sales = revenueByYear(c.history);
+  const grew = sales !== null && sales.last > sales.before;
+  const healthy = c.distressMonths === 0 && (annualProfit(c) > 0 || grew);
+  const twice = sales !== null && sales.last >= 2 * sales.before;
+  return (healthy ? healthyCeo : 0) + (twice ? doubled : 0);
+}
+
+/**
+ * Each 1 January: what the year brought to those who lead companies and to the
+ * richest, then everybody's drift towards the centre, then a point of the player's
+ * career. It draws nothing at random.
+ */
+export function stepFameYear(w: World): void {
+  const { fame } = w.pack.params;
+  for (const id of w.companyIds) {
+    const c = w.companies[id]!;
+    const gain = yearAtTheHead(w, c);
+    if (gain !== 0) bumpFame(w, c.ceoId, gain);
+  }
+  for (const { personId } of richestPersons(w, fame.richListSize)) {
+    bumpFame(w, personId, fame.yearly.richList);
+  }
+  // Each on their own: the order does not matter.
+  for (const person of Object.values(w.persons)) {
+    if (person.deathDay === null) bumpFame(w, person.id, fame.driftY * (fame.centre - person.repIndustry));
+  }
+  if (w.playerId !== null && w.player !== null) {
+    const { careerHistory } = w.player;
+    careerHistory.push({ day: w.day, fame: fameOf(w, w.playerId), skill: w.persons[w.playerId]!.skill });
+    if (careerHistory.length > CAREER_POINTS) careerHistory.splice(0, careerHistory.length - CAREER_POINTS);
+  }
+}

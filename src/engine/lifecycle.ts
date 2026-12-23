@@ -1,6 +1,7 @@
 /** Birth, yearly dividends, distress and death of companies. */
 import { cancelAllShares, holdersOf, issueShares } from './captable';
 import { sectorById } from './datapack';
+import { onCompanyEvent } from './fame';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { nameTarget } from './knowledge';
 import { balance, newId, transfer } from './ledger';
@@ -293,6 +294,8 @@ export function endCompany(
   // Asked now: the shares are about to be cancelled.
   const aboutPlayer = concernsPlayer(w, companyId, null);
 
+  // While the company still says who was at its top.
+  if (fate === 'bankrupt' || fate === 'liquidated') onCompanyEvent(w, company, fate);
   cancelPendingOn(w, companyId);
   voidMotionsOf(w, companyId);
   voidRoundsOf(w, companyId);

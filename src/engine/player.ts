@@ -76,6 +76,8 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     skill: PLAYER_SKILL,
   });
   person.isPlayer = true;
+  // Nobody has heard of them yet.
+  person.repIndustry = w.pack.params.fame.initial[0];
   transfer(w, WORLD, person.id, cash, 'seed');
   w.playerId = person.id;
   w.player = {

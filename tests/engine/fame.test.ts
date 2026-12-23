@@ -1,0 +1,311 @@
+import { describe, expect, it } from 'vitest';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { dayFromIso } from '../../src/engine/calendar';
+import { issueShares } from '../../src/engine/captable';
+import { loadDataPack } from '../../src/engine/datapack';
+import {
+  bumpFame, fameOf, fameStars, initialFame, leadFame, onCompanyEvent, stepFameYear,
+} from '../../src/engine/fame';
+import { checkInvariants } from '../../src/engine/invariants';
+import { nameTarget } from '../../src/engine/knowledge';
+import { transfer } from '../../src/engine/ledger';
+import { endCompany } from '../../src/engine/lifecycle';
+import { executeIpo } from '../../src/engine/listed';
+import { executeAcquisition } from '../../src/engine/mna';
+import { createPerson } from '../../src/engine/people';
+import { rand } from '../../src/engine/rng';
+import { advanceDays } from '../../src/engine/tick';
+import { WORLD } from '../../src/engine/types';
+import type { Board, Cents, Company, Id, MonthPoint, World } from '../../src/engine/types';
+import { trueValuation, trueValuePerShare } from '../../src/engine/valuation';
+import { createWorld } from '../../src/engine/worldgen';
+import { mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, withPlayer } from './helpers';
+
+const famous = (w: World, fame: number): Id => mkPerson(w, { repIndustry: fame }).id;
+
+function months(w: World, n: number, revenue: (i: number) => Cents, profit: Cents): MonthPoint[] {
+  return Array.from({ length: n }, (_, i) => ({
+    day: w.day - 30 * (n - i), revenue: revenue(i), profit, cash: 0, valuation: 0,
+  }));
+}
+
+/** A company led for 400 days, with two flat years that made money. */
+function healthy(w: World, ceoId: Id, overrides: Partial<Company> = {}): Company {
+  return mkCompany(w, {
+    ceoId, stage: 'early', foundedDay: w.day - 800, ceoSinceDay: w.day - 400,
+    history: months(w, 24, () => 100_000_00, 10_000_00), ...overrides,
+  });
+}
+
+function boardOf(chairId: Id, sinceDay: number): Board {
+  return {
+    size: 3, chairId, investorRights: [],
+    seats: [{ personId: chairId, kind: 'independent', holderId: null, sinceDay }],
+  };
+}
+
+/** The same world with nobody among the richest rewarded, so that sums are round ones. */
+function noRichList(w: World): World {
+  w.pack.params.fame.yearly.richList = 0;
+  return w;
+}
+
+describe('fame', () => {
+  it('shows fame in half stars', () => {
+    expect(fameStars(0)).toBe(1);
+    expect(fameStars(0.3)).toBe(2);
+    expect(fameStars(0.55)).toBe(3);
+    expect(fameStars(1)).toBe(5);
+  });
+
+  it('starts everybody between the two ends, without touching the generator', () => {
+    const w = mkWorld(1);
+    const before = { ...w.rng };
+    const [lo, hi] = w.pack.params.fame.initial;
+    expect([lo, hi]).toEqual([0.10, 0.35]);
+    const drawn = new Set<number>();
+    for (let id = 1; id <= 200; id++) {
+      const fame = initialFame(w, id);
+      expect(fame).toBeGreaterThanOrEqual(lo);
+      expect(fame).toBeLessThanOrEqual(hi);
+      drawn.add(fame);
+    }
+    expect(drawn.size).toBeGreaterThan(190);
+    expect(w.rng).toEqual(before);
+
+    const p = createPerson(w);
+    expect(p.repIndustry).toBe(initialFame(w, p.id));
+  });
+
+  it('creating a person draws what it drew before fame', () => {
+    // Sex, first name, last name, birthday (two draws), skill (two draws).
+    const [w, twin] = [mkWorld(5), mkWorld(5)];
+    createPerson(w);
+    for (let i = 0; i < 7; i++) rand(twin);
+    expect(w.rng).toEqual(twin.rng);
+  });
+
+  it('starts the player at the low end', () => {
+    const w = withPlayer('medium');
+    expect(fameOf(w, w.playerId)).toBe(w.pack.params.fame.initial[0]);
+  });
+
+  it('knows nobody at the centre', () => {
+    const w = mkWorld(1);
+    const { centre } = w.pack.params.fame;
+    expect(fameOf(w, null)).toBe(centre);
+    expect(fameOf(w, undefined)).toBe(centre);
+    expect(fameOf(w, 9999)).toBe(centre);
+    expect(fameOf(w, famous(w, 0.8))).toBe(0.8);
+  });
+
+  it('a listing makes the CEO famous, and the Chair half as much', () => {
+    const w = mkWorld(1);
+    const [ceo, chair, exec] = [famous(w, 0.3), famous(w, 0.3), famous(w, 0.3)];
+    const c = mkCompany(w, { ceoId: ceo, board: boardOf(chair, w.day) });
+    c.execs.finance = { personId: exec, sinceDay: w.day, salaryM: 0 };
+    onCompanyEvent(w, c, 'ipo');
+    expect(fameOf(w, ceo)).toBeCloseTo(0.4, 10);
+    expect(fameOf(w, chair)).toBeCloseTo(0.35, 10);
+    expect(fameOf(w, exec)).toBeCloseTo(0.325, 10);
+  });
+
+  it('counts once, for the highest post, whoever holds two', () => {
+    const w = mkWorld(1);
+    const ceo = famous(w, 0.3);
+    const c = mkCompany(w, { ceoId: ceo, board: boardOf(ceo, w.day) });
+    onCompanyEvent(w, c, 'ipo');
+    expect(fameOf(w, ceo)).toBeCloseTo(0.4, 10);
+  });
+
+  it('a listing, really carried out, is such an event', () => {
+    const w = mkWorld(1);
+    const ceo = famous(w, 0.3);
+    const c = mkCompany(w, {
+      ceoId: ceo, stage: 'growth', history: months(w, 12, () => 1_000_000_00, 0),
+    });
+    issueShares(w, c.id, ceo, 1_000_000);
+    executeIpo(w, c.id);
+    expect(fameOf(w, ceo)).toBeCloseTo(0.3 + w.pack.params.fame.events.ipo, 10);
+  });
+
+  it('a bankruptcy costs fame', () => {
+    const w = mkWorld(1);
+    const ceo = famous(w, 0.3);
+    const c = mkCompany(w, { ceoId: ceo });
+    endCompany(w, c.id, 'bankrupt');
+    expect(fameOf(w, ceo)).toBeCloseTo(0.3 - 0.15, 10);
+  });
+
+  it('a liquidation costs less, and being bought nothing by itself', () => {
+    const w = mkWorld(1);
+    const [closing, bought] = [famous(w, 0.3), famous(w, 0.3)];
+    endCompany(w, mkCompany(w, { ceoId: closing }).id, 'liquidated');
+    endCompany(w, mkCompany(w, { ceoId: bought }).id, 'acquired');
+    expect(fameOf(w, closing)).toBeCloseTo(0.3 - 0.08, 10);
+    expect(fameOf(w, bought)).toBe(0.3);
+  });
+
+  it.each([
+    ['at what it is worth', 0, 0.06],
+    ['above it', 50, 0.06],
+    ['below it', -1, 0],
+  ])('a company sold %s changes the fame of its CEO by %d + %d', (_how, above, gain) => {
+    const w = mkWorld(1);
+    const ceo = famous(w, 0.3);
+    const target = mkCompany(w, { ceoId: ceo, stage: 'early', revenueM: 1_000, costsM: 700 });
+    issueShares(w, target.id, mkPerson(w).id, 1_000_000);
+    transfer(w, WORLD, target.id, 1_000_000_00, 'seed');
+    const pe = mkFund(w, { kind: 'pe' }).id;
+    mkInvestor(w, pe);
+    transfer(w, WORLD, pe, 100_000_000_00, 'seed');
+    const worth = trueValuePerShare(w, target);
+    expect(worth).toBeGreaterThan(1);
+
+    expect(executeAcquisition(w, target.id, pe, worth + above)).toBe(true);
+    expect(fameOf(w, ceo)).toBeCloseTo(0.3 + gain, 10);
+  });
+
+  it('never leaves 0..1, and leaves the dead alone', () => {
+    const w = mkWorld(1);
+    const p = famous(w, 0.3);
+    bumpFame(w, p, 5);
+    expect(fameOf(w, p)).toBe(1);
+    bumpFame(w, p, -5);
+    expect(fameOf(w, p)).toBe(0);
+
+    const dead = mkPerson(w, { repIndustry: 0.4, deathDay: w.day }).id;
+    bumpFame(w, dead, 0.2);
+    expect(fameOf(w, dead)).toBe(0.4);
+    expect(() => bumpFame(w, 9999, 0.2)).not.toThrow();
+  });
+
+  it('drifts slowly to the centre', () => {
+    const w = noRichList(mkWorld(1));
+    const [high, low] = [famous(w, 0.9), famous(w, 0.1)];
+    const dead = mkPerson(w, { repIndustry: 0.9, deathDay: w.day }).id;
+    stepFameYear(w);
+    expect(fameOf(w, high)).toBeCloseTo(0.9 - 0.03 * 0.6, 10);
+    expect(fameOf(w, low)).toBeCloseTo(0.1 + 0.03 * 0.2, 10);
+    expect(fameOf(w, dead)).toBe(0.9);
+  });
+
+  it('rewards a year at the head of a healthy company', () => {
+    const w = noRichList(mkWorld(1));
+    const { driftY, centre, yearly } = w.pack.params.fame;
+    const drifted = (fame: number) => fame + driftY * (centre - fame);
+    const [well, troubled, fresh, losing] = [famous(w, 0.3), famous(w, 0.3), famous(w, 0.3), famous(w, 0.3)];
+    healthy(w, well);
+    healthy(w, troubled, { distressMonths: 1 });
+    healthy(w, fresh, { ceoSinceDay: w.day - 364 });
+    healthy(w, losing, { history: months(w, 24, () => 100_000_00, -1) });
+    stepFameYear(w);
+    expect(yearly.healthyCeo).toBe(0.02);
+    expect(fameOf(w, well)).toBeCloseTo(drifted(0.3 + 0.02), 10);
+    expect(fameOf(w, troubled)).toBeCloseTo(drifted(0.3), 10);
+    expect(fameOf(w, fresh)).toBeCloseTo(drifted(0.3), 10);
+    expect(fameOf(w, losing)).toBeCloseTo(drifted(0.3), 10);
+  });
+
+  it('counts a year of growth as health, and a doubling as more', () => {
+    const w = noRichList(mkWorld(1));
+    const { driftY, centre, yearly } = w.pack.params.fame;
+    const drifted = (fame: number) => fame + driftY * (centre - fame);
+    const [growing, doubling, fresh] = [famous(w, 0.3), famous(w, 0.3), famous(w, 0.3)];
+    // Losing money, but selling more than the year before.
+    healthy(w, growing, { history: months(w, 24, (i) => (i < 12 ? 100_000_00 : 150_000_00), -1) });
+    const twice = months(w, 24, (i) => (i < 12 ? 100_000_00 : 200_000_00), -1);
+    healthy(w, doubling, { history: twice });
+    healthy(w, fresh, { history: twice, ceoSinceDay: w.day - 30 });
+    stepFameYear(w);
+    expect(fameOf(w, growing)).toBeCloseTo(drifted(0.3 + yearly.healthyCeo), 10);
+    expect(fameOf(w, doubling)).toBeCloseTo(drifted(0.3 + yearly.healthyCeo + yearly.doubled), 10);
+    expect(fameOf(w, fresh)).toBeCloseTo(drifted(0.3), 10);
+  });
+
+  it('rewards the richest', () => {
+    const w = mkWorld(1);
+    const { fame } = w.pack.params;
+    Object.assign(fame, { richListSize: 1, driftY: 0 });
+    const [rich, poor] = [famous(w, 0.3), famous(w, 0.3)];
+    transfer(w, WORLD, rich, 1_000_00, 'seed');
+    stepFameYear(w);
+    expect(fameOf(w, rich)).toBeCloseTo(0.3 + fame.yearly.richList, 10);
+    expect(fameOf(w, poor)).toBe(0.3);
+  });
+
+  it('counts the Chair in the fame a company is led with', () => {
+    const w = mkWorld(1);
+    const [ceo, chair] = [famous(w, 0.2), famous(w, 0.8)];
+    const c = mkCompany(w, { ceoId: ceo });
+    expect(leadFame(w, c)).toBe(0.2);
+    c.board = boardOf(chair, w.day);
+    expect(leadFame(w, c)).toBeCloseTo(0.7 * 0.2 + 0.3 * 0.8, 10);
+    c.board.chairId = null;
+    expect(leadFame(w, c)).toBe(0.2);
+  });
+
+  it('moves no price', () => {
+    const w = mkWorld(1);
+    w.pack.params.model.reputation = loadDataPack(rawFittizioIt).params.model.reputation;
+    const ceo = famous(w, 0.3);
+    const c = healthy(w, ceo, { revenueM: 100_000_00 });
+    const before = { value: trueValuation(w, c), target: nameTarget(w, c), ...beliefs(c) };
+    expect(before.value).toBeGreaterThan(0);
+
+    bumpFame(w, ceo, 0.5);
+    expect({ value: trueValuation(w, c), target: nameTarget(w, c), ...beliefs(c) }).toEqual(before);
+    onCompanyEvent(w, c, 'ipo');
+    expect({ value: trueValuation(w, c), target: nameTarget(w, c), ...beliefs(c) }).toEqual(before);
+    stepFameYear(w);
+    expect({ value: trueValuation(w, c), target: nameTarget(w, c), ...beliefs(c) }).toEqual(before);
+  });
+
+  it('writes the player\'s career once a year', () => {
+    const w = withPlayer('medium');
+    const player = w.playerId!;
+    stepFameYear(w);
+    expect(w.player!.careerHistory).toEqual([{ day: w.day, fame: fameOf(w, player), skill: 0.5 }]);
+
+    for (let year = 1; year <= 120; year++) {
+      w.day += 365;
+      stepFameYear(w);
+    }
+    expect(w.player!.careerHistory).toHaveLength(100);
+    expect(w.player!.careerHistory.at(-1)).toEqual({ day: w.day, fame: fameOf(w, player), skill: 0.5 });
+  });
+
+  it('takes the year\'s step each 1 January, and draws nothing for it', () => {
+    const [w, twin] = [withPlayer('medium'), withPlayer('medium')];
+    // The same life with a fame that never moves: what moves it draws nothing.
+    Object.assign(twin.pack.params.fame, { driftY: 0, yearly: { healthyCeo: 0, doubled: 0, richList: 0 } });
+    advanceDays(w, 365);
+    advanceDays(twin, 365);
+    expect(w.day).toBe(dayFromIso('2028-01-01'));
+    expect(w.player!.careerHistory.map((p) => p.day)).toEqual([w.day]);
+    expect(fameOf(w, w.playerId)).not.toBe(fameOf(twin, twin.playerId));
+    expect(w.rng).toEqual(twin.rng);
+  });
+
+  it('gives a new world leaders known for what they lead', () => {
+    const w = createWorld(loadDataPack(rawFittizioIt), { seed: 7, scale: 0.05 });
+    expect(checkInvariants(w)).toEqual([]);
+    const [, most] = w.pack.params.fame.initial;
+    const leaders = new Set(Object.values(w.companies).map((c) => c.ceoId));
+    expect([...leaders].some((id) => fameOf(w, id) > most)).toBe(true);
+  });
+
+  it('is checked: a fame out of 0..1 is reported', () => {
+    const w = mkWorld(1);
+    const p = mkPerson(w);
+    expect(checkInvariants(w)).toEqual([]);
+    for (const wrong of [-0.01, 1.01, Number.NaN]) {
+      p.repIndustry = wrong;
+      expect(checkInvariants(w)).toEqual([`person ${p.id}: fame is ${wrong}`]);
+    }
+  });
+});
+
+const beliefs = ({ nameFactor, marketView, maturity, price }: Company) =>
+  ({ nameFactor, marketView, maturity, price });
+

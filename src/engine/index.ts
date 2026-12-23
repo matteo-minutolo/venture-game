@@ -15,6 +15,7 @@ export * from './financials';
 export * from './valuation';
 export * from './knowledge';
 export * from './roles';
+export * from './fame';
 export * from './people';
 export * from './governance';
 export * from './investors';

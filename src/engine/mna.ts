@@ -1,5 +1,6 @@
 /** Acquisitions of private companies, by a larger company of the sector or by a private-equity fund. */
 import { companiesOf, holdersOf, transferShares } from './captable';
+import { onCompanyEvent } from './fame';
 import { isDecidingExit, openMotion, voidMotionsOf } from './governance';
 import { distributeExit } from './investors';
 import { balance, transfer } from './ledger';
@@ -194,6 +195,8 @@ export function executeAcquisition(
   if (!canBeAcquiredBy(w, target, acquirerId)) return false;
   if (!canAfford(w, target, acquirerId, pricePerShare)) return false;
 
+  // Sold for at least what it is worth: asked before any money moves.
+  const soldWell = pricePerShare >= trueValuePerShare(w, target);
   for (const { holderId, shares } of holdersOf(w, targetId)) {
     if (holderId === acquirerId) continue;
     const proceeds = shares * pricePerShare;
@@ -201,6 +204,8 @@ export function executeAcquisition(
     if (w.funds[holderId] !== undefined) distributeExit(w, holderId, proceeds);
     if (holderId === w.playerId) onPlayerProceeds(w, targetId, 'acquisition', proceeds, shares);
   }
+  // While the target still says who was at its top.
+  if (soldWell) onCompanyEvent(w, target, 'soldWell');
   if (acquirer !== undefined) absorb(w, target, acquirer);
   else takeOver(w, target, acquirerId);
   return true;

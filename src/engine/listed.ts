@@ -1,5 +1,6 @@
 /** The stock market: listing, daily prices and trades against the public. */
 import { issueShares, transferShares } from './captable';
+import { onCompanyEvent } from './fame';
 import { isDecidingExit, openMotion } from './governance';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
@@ -51,6 +52,7 @@ export function executeIpo(w: World, companyId: Id): void {
   // From now on everybody sees what it goes for; what it was worth before is nobody's business.
   for (const p of company.history) p.valuation = 0;
   recordStory(w, companyId, 'ipo');
+  onCompanyEvent(w, company, 'ipo');
   addNews(w, { kind: 'ipo', companyId, personId: null, data: { price, shares, raised } });
 }
 

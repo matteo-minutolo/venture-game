@@ -3,6 +3,7 @@
  * Changing the order changes the history of every seed.
  */
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
+import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
 import { aiVote, refreshAttention, stepMotionsDay } from './governance';
 import { stepFundsYear } from './investors';
@@ -126,6 +127,7 @@ function stepMonth(w: World): void {
 
 function stepYear(w: World): void {
   for (const personId of stepPeopleYear(w)) settleDeath(w, personId);
+  stepFameYear(w);
   stepFundsYear(w);
   forEachCompany(w, (c) => maybeProposeDividend(w, c));
 }

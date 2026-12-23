@@ -80,6 +80,13 @@ function checkFamilies(w: World, report: Report): void {
   if (members !== living) report(`families have ${members} members, ${living} people are alive`);
 }
 
+/** Fame is a part of 1, for the dead too. */
+function checkFame(w: World, report: Report): void {
+  for (const p of Object.values(w.persons)) {
+    if (!(p.repIndustry >= 0 && p.repIndustry <= 1)) report(`person ${p.id}: fame is ${p.repIndustry}`);
+  }
+}
+
 function checkCompany(w: World, c: Company, report: Report): void {
   const what = `company ${c.id}`;
   if (!isAlive(w, c.ceoId)) report(`${what}: CEO ${c.ceoId} is dead or missing`);
@@ -371,6 +378,7 @@ export function checkInvariants(w: World): string[] {
   checkInvestors(w, report);
   checkCash(w, report);
   checkFamilies(w, report);
+  checkFame(w, report);
   for (const c of Object.values(w.companies)) checkCompany(w, c, report);
   checkCapTables(w, report);
   checkMotions(w, report);

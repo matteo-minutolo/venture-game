@@ -1,6 +1,7 @@
 /** People: generation, ageing, death, succession and personal wealth. */
 import { yearsBetween } from './calendar';
 import { companiesOf, stake, transferShares } from './captable';
+import { initialFame } from './fame';
 import { balance, newId, transfer } from './ledger';
 import { chance, pick, randInt, randNormal } from './rng';
 import { addRole, removeRole, rolesOf } from './roles';
@@ -43,8 +44,9 @@ export function createPerson(
   const lastName = opts.lastName ?? relatives?.name ?? pick(w, names.last);
   const birthDay = opts.birthDay ?? randomBirthDay(w, NEW_ADULT_AGE);
   const skill = opts.skill ?? Math.min(0.98, Math.max(0.02, randNormal(w, 0.5, 0.18)));
+  const id = newId(w);
   const person: Person = {
-    id: newId(w),
+    id,
     firstName,
     lastName,
     sex,
@@ -54,7 +56,7 @@ export function createPerson(
     country,
     currency,
     skill,
-    repIndustry: 0,
+    repIndustry: initialFame(w, id),
     repPublic: 0,
     isPlayer: false,
   };

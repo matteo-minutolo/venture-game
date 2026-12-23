@@ -5,6 +5,7 @@
 import { addMonths, dayFromIso, monthsBetween, ymd } from './calendar';
 import { issueShares } from './captable';
 import { sectorById } from './datapack';
+import { bumpFame } from './fame';
 import type { DataPack, WorldgenInvestors } from './datapack';
 import { monthlyCosts, wantedStaff } from './financials';
 import { byTaste } from './investors';
@@ -344,6 +345,15 @@ function createCompanies(w: World, total: number, pastHeat: PastHeat): void {
   }
 }
 
+/** Whoever leads a company with a past is known for it: more, the further it has come. */
+function makeLeadersKnown(w: World): void {
+  const { worldgenByStage, worldgenListed } = w.pack.params.fame;
+  for (const id of w.companyIds) {
+    const c = w.companies[id]!;
+    bumpFame(w, c.ceoId, worldgenByStage[c.stage] + (c.listed ? worldgenListed : 0));
+  }
+}
+
 /** Adds people who founded nothing until there are `total`, most of them relatives of others. */
 function fillPopulation(w: World, total: number): void {
   const { relativeProbability } = w.pack.params.model.worldgen;
@@ -366,6 +376,7 @@ export function createWorld(pack: DataPack, o: NewGameOptions): World {
   const pastHeat = liveThroughCycles(w, INDEX_MONTHS);
   createInvestors(w, sized(initialInvestors));
   createCompanies(w, sized(initialCompanies), pastHeat);
+  makeLeadersKnown(w);
   fillPopulation(w, sized(initialPersons));
   // The log starts with the warm-up: foundations of decades ago are not news.
   w.news = [];

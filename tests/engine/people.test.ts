@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dayFromIso } from '../../src/engine/calendar';
 import { assertCapTableConsistent, companiesOf, issueShares } from '../../src/engine/captable';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
+import { initialFame } from '../../src/engine/fame';
 import { age, createPerson, netWorth, settleDeath, stepPeopleYear } from '../../src/engine/people';
 import { addRole, removeRole, rolesOf } from '../../src/engine/roles';
 import { WORLD } from '../../src/engine/types';
@@ -51,7 +52,7 @@ describe('createPerson', () => {
       expect(p.skill).toBeGreaterThanOrEqual(0.02);
       expect(p.skill).toBeLessThanOrEqual(0.98);
       expect(p).toMatchObject({
-        deathDay: null, repIndustry: 0, repPublic: 0, isPlayer: false,
+        deathDay: null, repIndustry: initialFame(w, p.id), repPublic: 0, isPlayer: false,
         country: 'IT', currency: 'EUR',
       });
       expect(w.persons[p.id]).toBe(p);

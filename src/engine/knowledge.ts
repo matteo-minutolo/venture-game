@@ -10,7 +10,7 @@ import { hash01, randNormal } from './rng';
 import { rolesOf } from './roles';
 import { WORLD } from './types';
 import type { Access, Cents, Company, Day, Estimate, Field, Id, Trend, World } from './types';
-import { annualProfit, annualRevenue, revenueByYear, staffIn, trueValuation } from './valuation';
+import { annualProfit, annualRevenue, revenueByYear, staffFromOutside, trueValuation } from './valuation';
 
 /** Position of each field in the hash behind its error. */
 const FIELD_INDEX: Record<Field, number> = { revenueY: 0, profitY: 1, cash: 2, valuation: 3 };
@@ -141,7 +141,8 @@ export function employeesSeen(w: World, observerId: Id, c: Company): { count: nu
   const eyes = observerId === w.playerId ? WORLD : observerId;
   const u = 2 * hash01(w.seed, eyes, c.id, STAFF_INDEX, quarterIndex(w.day), LEVEL.outsider) - 1;
   const spread = 1 + w.pack.params.knowledge.outsiderFinancialError;
-  const seen = Number((staffIn(w, c, past) * spread ** u).toPrecision(2));
+  // Never `staffIn`: that count knows the skill of the executives and the course.
+  const seen = Number((staffFromOutside(w, c, past) * spread ** u).toPrecision(2));
   return { count: Math.max(1, Math.round(seen)), exact: false };
 }
 

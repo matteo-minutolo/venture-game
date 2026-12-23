@@ -61,20 +61,40 @@ export function costFactors(w: World, c: Company): { onOverhead: number; onAll: 
   };
 }
 
+/** The staff that the costs of a month pay for, given the pay of those at the top and what multiplied the costs. */
+function staffFor(
+  w: World, c: Company, { revenue, profit }: MonthPoint, pay: Cents, { onOverhead, onAll }: { onOverhead: number; onAll: number },
+): number {
+  const p = w.pack.params.model;
+  const sector = sectorById(w.pack, c.sectorId);
+  const overhead = p.overheadM[c.stage] * (1 + p.capitalOverhead * sector.capitalIntensity);
+  const variable = revenue * (1 - sector.margin) * (1 - p.payrollShare);
+  const beforeFactors = (revenue - profit - pay) / onAll;
+  return Math.max(1, Math.round((beforeFactors - overhead * onOverhead - variable) / p.employeeCostM));
+}
+
 /**
  * The staff that month, worked back from its costs (see `monthlyCosts`); at least one
  * person. The pay of those at the top, the course and the skill of the executives are
  * taken as they are today: what they were that month is not kept, and the count is a
- * rough one.
+ * rough one. Hidden things go into it: it is for who may know them (see `staffFromOutside`).
  */
-export function staffIn(w: World, c: Company, { revenue, profit }: MonthPoint): number {
-  const p = w.pack.params.model;
-  const sector = sectorById(w.pack, c.sectorId);
-  const { onOverhead, onAll } = costFactors(w, c);
-  const overhead = p.overheadM[c.stage] * (1 + p.capitalOverhead * sector.capitalIntensity);
-  const variable = revenue * (1 - sector.margin) * (1 - p.payrollShare);
-  const beforeFactors = (revenue - profit - teamPayM(c)) / onAll;
-  return Math.max(1, Math.round((beforeFactors - overhead * onOverhead - variable) / p.employeeCostM));
+export function staffIn(w: World, c: Company, point: MonthPoint): number {
+  return staffFor(w, c, point, teamPayM(c), costFactors(w, c));
+}
+
+const NEUTRAL = { onOverhead: 1, onAll: 1 };
+
+/**
+ * The same count as somebody outside can make it: from the accounts of that month and
+ * the stage alone, as if an average team on a course of balance had run the company
+ * and its CEO were paid what the stage pays. The skill of its executives, who they
+ * are, what they earn and the course never enter it, so the count neither tells them
+ * nor moves on the day one of them changes. What they did to the costs is read as
+ * staff: an error within the one an outsider's figures already have.
+ */
+export function staffFromOutside(w: World, c: Company, point: MonthPoint): number {
+  return staffFor(w, c, point, w.pack.params.team.ceoPayM[c.stage], NEUTRAL);
 }
 
 /** Multiplier on the revenue multiple; 1 when growth is nil or cannot be measured. */

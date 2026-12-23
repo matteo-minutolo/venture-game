@@ -5,21 +5,21 @@
  */
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
-import { dayFromIso } from '../../src/engine/calendar';
+import { dayFromIso, quarterStart } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { loadDataPack, sectorById } from '../../src/engine/datapack';
 import { growthParts, monthlyCosts, stepCompanyMonth } from '../../src/engine/financials';
 import { aiEstimateValue, chooseTicket } from '../../src/engine/investors';
-import { AVERAGE_STARS, stars } from '../../src/engine/knowledge';
+import { AVERAGE_STARS, employeesSeen, stars } from '../../src/engine/knowledge';
 import { balance, transfer } from '../../src/engine/ledger';
 import { TEAM_FOR_OLD_GAMES } from '../../src/engine/migrations/team';
 import { addRole, attentionOf } from '../../src/engine/roles';
 import { openRound } from '../../src/engine/rounds';
-import { EXEC_AREAS, hireExec, setCourse, wantedCourse } from '../../src/engine/team';
+import { EXEC_AREAS, hireExec, setCourse, vacate, wantedCourse } from '../../src/engine/team';
 import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Board, Company, Course, ExecArea, Id, World } from '../../src/engine/types';
-import { annualRevenue, staffIn, trueValuation } from '../../src/engine/valuation';
+import { annualRevenue, staffFromOutside, staffIn, trueValuation } from '../../src/engine/valuation';
 import { ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkTeam, mkWorld } from './helpers';
 
 const AVERAGE = 0.5;
@@ -203,6 +203,64 @@ describe('costs and quality', () => {
     expect(Math.abs(base - costs('finance') - overhead * effects.financeOverhead * 0.4)).toBeLessThanOrEqual(1);
     expect(costs('commercial')).toBe(base);
     expect(costs('product')).toBe(base);
+  });
+
+  it('an outsider\'s count of the staff says nothing of the team or of the course, nor of a change in them', () => {
+    const w = world();
+    const { c, execs } = company(w, { course: 'profit', employees: 370, stage: 'growth' });
+    issueShares(w, c.id, c.ceoId, 1_000);
+    const holder = c.ceoId;
+    const outsider = mkPerson(w).id;
+    for (const person of execs) person.skill = 0.8;
+    // A year of months, so that there are accounts of before the quarter.
+    for (let month = 0; month < 4; month++) {
+      stepCompanyMonth(w, c);
+      w.day += 31;
+    }
+    const seen = () => [employeesSeen(w, WORLD, c), employeesSeen(w, outsider, c)];
+    const before = seen();
+    expect(before[0]!.exact).toBe(false);
+    // The operations executive turns out poor; the finance one too; one leaves; the course changes; the CEO is paid more.
+    inPost(w, c, 'operations').skill = 0.2;
+    expect(seen()).toEqual(before);
+    inPost(w, c, 'finance').skill = 0.2;
+    expect(seen()).toEqual(before);
+    vacate(w, c, 'commercial', 'dismissed');
+    expect(seen()).toEqual(before);
+    c.course = 'growth';
+    expect(seen()).toEqual(before);
+    c.ceoPayM += 50_000_00;
+    c.execs.product!.salaryM += 50_000_00;
+    expect(seen()).toEqual(before);
+    // Whoever holds shares reads the true figure all along.
+    expect(employeesSeen(w, holder, c)).toEqual({ count: c.employees, exact: true });
+    // And it is still an honest estimate: within what an outsider's figures are off by, and the rounding.
+    const { outsiderFinancialError } = w.pack.params.knowledge;
+    const past = c.history.filter((point) => point.day <= quarterStart(w.day)).at(-1)!;
+    const truth = staffIn(w, { ...c, course: 'profit' }, past);
+    expect(before[0]!.count / truth).toBeGreaterThan(1 / (1 + outsiderFinancialError) / 1.25);
+    expect(before[0]!.count / truth).toBeLessThan((1 + outsiderFinancialError) * 1.25);
+  });
+
+  it('from outside the staff is counted as with an average team on a course of balance', () => {
+    const count = (course: Course, skill: number) => {
+      const w = world();
+      const { c, execs } = company(w, { course, employees: 370, stage: 'growth' });
+      for (const person of execs) person.skill = skill;
+      stepCompanyMonth(w, c);
+      return { w, c, point: c.history.at(-1)! };
+    };
+    const plain = count('balance', 0.5);
+    // With nothing to tell apart, both counts are the true one, give or take the CEO's pay.
+    expect(Math.abs(staffFromOutside(plain.w, plain.c, plain.point) - plain.c.employees)).toBeLessThanOrEqual(1);
+    // What the team and the course did to the costs is read as staff: the count is off, by less than the blur.
+    for (const [course, skill] of [['growth', 0.1], ['profit', 0.9]] as const) {
+      const { w, c, point } = count(course, skill);
+      const off = staffFromOutside(w, c, point) / c.employees;
+      expect(off).not.toBe(1);
+      expect(off).toBeGreaterThan(1 / (1 + w.pack.params.knowledge.outsiderFinancialError));
+      expect(off).toBeLessThan(1 + w.pack.params.knowledge.outsiderFinancialError);
+    }
   });
 
   it('the staff is still read back from the costs, whatever the team and the course', () => {

@@ -503,9 +503,10 @@ describe('employeesSeen', () => {
     let far = 0;
     for (let seed = 1; seed <= 100; seed++) {
       const { w, c, outsider } = setup({ employees: 137 }, seed);
-      // 1 April: what the accounts of that day paid for.
+      // 1 April: what the accounts of that day paid for, the CEO at the pay of the stage among the rest.
       const p = c.history.find((x) => x.day === dayFromIso('2027-04-01'))!;
-      p.profit = p.revenue - monthlyCosts(w, { ...c, revenueM: p.revenue }, sectorById(w.pack, c.sectorId));
+      p.profit = p.revenue - monthlyCosts(w, { ...c, revenueM: p.revenue }, sectorById(w.pack, c.sectorId))
+        - w.pack.params.team.ceoPayM[c.stage];
       const seen = employeesSeen(w, WORLD, c);
       expect(seen.exact).toBe(false);
       expect(seen.count / 137).toBeGreaterThan(0.75);

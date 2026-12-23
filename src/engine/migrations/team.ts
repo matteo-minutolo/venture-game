@@ -44,6 +44,8 @@ export const TEAM_FOR_OLD_GAMES: TeamParams = {
   poachShare: 0.5,
   ceoQuitYearly: 0.02,
   retireAge: 72,
+  // The day of opening, once the engine has noted it (upgrade.ts).
+  retireSpreadFromDay: null,
   talentPerCompany: 0.5,
   worldgenFilled: 0.7,
   effects: {

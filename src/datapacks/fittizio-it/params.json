@@ -372,6 +372,7 @@
     "poachShare": 0.5,
     "ceoQuitYearly": 0.02,
     "retireAge": 72,
+    "retireSpreadFromDay": null,
     "talentPerCompany": 0.5,
     "worldgenFilled": 0.7,
     "effects": {

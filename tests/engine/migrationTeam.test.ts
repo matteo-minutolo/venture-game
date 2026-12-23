@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { yearsBetween } from '../../src/engine/calendar';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { totalCash } from '../../src/engine/ledger';
@@ -54,7 +55,8 @@ const LATER_CEOS: Record<string, number> = {
  * that it did not: on opening, people open to a post are made, about one for every two
  * companies (draws of the generator, ids); each month companies hire one of them for an
  * empty post, executives resign or are taken by other companies, and a CEO may resign
- * (2% a year); on 1 January whoever is 72 leaves their post; a CEO who dies, resigns or
+ * (2% a year); on 1 January whoever is 72 leaves their post (those already 72 at the opening: over the
+ * twelve months that follow, see below); a CEO who dies, resigns or
  * retires is followed by a candidate of that pool, chosen by the largest shareholder,
  * instead of by somebody new to the world. A new CEO has another skill, which growth
  * reads as before, and other public stars, which the price of a name follows by its
@@ -72,8 +74,15 @@ const LATER_CEOS: Record<string, number> = {
 const A_YEAR_ON: Record<string, string> = {
   // The same game saved by two versions. Fame and the new stars had moved nothing.
   // From 9b3d60a to Task 4: 6f6f77c0d6b78b8508429582e578b528731d9f0d9769164ff86330c7694b6d15
-  'v1-eaf46b6.vgsave': '86180c5463eeb5c6f733572cb1c44dfb6a239191807fbbcdbe449cd53decf1fd',
-  'v2-7c29552.vgsave': '86180c5463eeb5c6f733572cb1c44dfb6a239191807fbbcdbe449cd53decf1fd',
+  // After Task 5, and unmoved by Task 6 (team, fame and course in the formulas: all neutral
+  // here) and by the reserve of a dividend (six months here as before):
+  // 86180c5463eeb5c6f733572cb1c44dfb6a239191807fbbcdbe449cd53decf1fd
+  // Then, on purpose (ruling R66), a rule and not a number: those already past the age of
+  // retirement when the game is opened no longer leave all together on the first 1 January
+  // but each in a month of their own of the twelve that follow. Other CEOs on other days,
+  // so every draw after the first of them differs. This moved all four.
+  'v1-eaf46b6.vgsave': 'f8a0fe57df9507c907eafd597fc65a8919e3f1b34aff4e0731420dd9efcbab13',
+  'v2-7c29552.vgsave': 'f8a0fe57df9507c907eafd597fc65a8919e3f1b34aff4e0731420dd9efcbab13',
   // Fame (Task 3) moved neither. The stars of a person (Task 4) moved both, as planned
   // ("Scelte da confermare" 3): the opinion of every CEO was drawn again, once, so in games
   // where a name has a price the beliefs of the market head elsewhere month by month, and
@@ -82,10 +91,12 @@ const A_YEAR_ON: Record<string, string> = {
   // At 9b3d60a and after Task 3: 44ab70bc31a659fc3730e06c62eb1bc63bd3f3c7153bd49dc0604e68e6e0a6b5
   // After Task 4 (and the fix to how people see themselves, which moved nothing here):
   // d2df9ba6d17cd1438ce27349329eb2909e030ae3435eedfb8ae67ed896f4aced
-  'v4-5237c85.vgsave': '57b6978001d607110040e051b63e972d10d61e0e0bab4c1c1f0ea00d9914b886',
+  // After Task 5, unmoved by Task 6: 57b6978001d607110040e051b63e972d10d61e0e0bab4c1c1f0ea00d9914b886
+  'v4-5237c85.vgsave': '9ff7e93fc691ae737ae08e9f9dcc96884808b6df8ad306d1bd7093fc3f64a1d0',
   // At 9b3d60a and after Task 3: 00f5d53c6de07f3a9325e91c6c5628fa5aa7f7be60db2b1d43a615388c4ce494
   // After Task 4: f6d6cc0eb38f679b6cfd6407657bab8665a0e03bef27609a59b1cbe8c182acdb
-  'v5-f7bf1d2.vgsave': '239e661e495303b53fb1f45903958f95f644c658b932b15d0c27b078d7ad53ac',
+  // After Task 5, unmoved by Task 6: 239e661e495303b53fb1f45903958f95f644c658b932b15d0c27b078d7ad53ac
+  'v5-f7bf1d2.vgsave': '52c72ce77ee6efedce955c8ccf32f72de8a7f69d8879cc34c7843ff582682bb8',
 };
 
 function economyOf(w: World): string {
@@ -124,7 +135,8 @@ describe.each(fixtures)('%s', (name) => {
     expect(w.version).toBe(SAVE_VERSION);
     expect(checkInvariants(w)).toEqual([]);
     const { team, fame, ...before } = w.pack.params;
-    expect(team).toEqual(TEAM_FOR_OLD_GAMES);
+    // The day of opening is noted, for those already past the age of retirement (see below).
+    expect(team).toEqual({ ...TEAM_FOR_OLD_GAMES, retireSpreadFromDay: w.day });
     expect(fame).toEqual(FAME_FOR_OLD_GAMES);
     // Model, knowledge and every other number it had: none has moved. One is written down
     // that was a rule of the engine until now: the reserve a dividend leaves (tested below).
@@ -233,11 +245,59 @@ describe.each(fixtures)('%s', (name) => {
     expect(hired.length).toBeGreaterThan(0);
     for (const c of companies) {
       expect(teamPayM(c), `company ${c.id}`).toBe(0);
-      if (c.history.length > 0) expect(c.costsM).toBe(c.revenueM - c.history.at(-1)!.profit);
+      // Whoever has bought another company since its last month carries that one's costs too.
+      const last = c.history.at(-1);
+      const bought = Object.values(w.tombstones).some((t) => t.acquirerId === c.id && t.endedDay >= (last?.day ?? 0));
+      if (last !== undefined && !bought) expect(c.costsM, `company ${c.id}`).toBe(c.revenueM - last.profit);
     }
   }, 120_000);
 });
 /* eslint-enable @typescript-eslint/no-explicit-any */
+
+describe('those already past the age of retirement when an old game is opened', () => {
+  /** Days on which somebody retired from the head of a company, in the days that follow the opening. */
+  function retirements(name: string, days: number) {
+    const w = deserialize(read(name));
+    const from = w.day;
+    const byDay: Record<number, number> = {};
+    let seen = new Set(w.news.map((n) => n.id));
+    for (let i = 0; i < days; i++) {
+      advanceDays(w, 1);
+      for (const n of w.news) {
+        if (seen.has(n.id) || n.kind !== 'ceoChanged' || n.data.how !== 'retired') continue;
+        byDay[w.day - from] = (byDay[w.day - from] ?? 0) + 1;
+      }
+      seen = new Set(w.news.map((n) => n.id));
+    }
+    return { w, from, byDay };
+  }
+
+  it('leave over the twelve months that follow, not all on the first 1 January', () => {
+    const { w, from, byDay } = retirements('v4-5237c85.vgsave', 400);
+    const { team } = w.pack.params;
+    expect(team.retireSpreadFromDay).toBe(from);
+    const counts = Object.values(byDay);
+    const total = counts.reduce((a, b) => a + b, 0);
+    // A dozen CEOs were past the age: they used to go together.
+    expect(total).toBeGreaterThanOrEqual(12);
+    expect(Math.max(...counts)).toBeLessThanOrEqual(4);
+    expect(counts.length).toBeGreaterThanOrEqual(8);
+    // A year on, nobody who was of that age at the opening still leads a company or works in one.
+    const old = (id: number) => id !== w.playerId && w.persons[id] !== undefined
+      && yearsBetween(w.persons[id]!.birthDay, from) >= team.retireAge;
+    for (const id of w.companyIds) {
+      const c = w.companies[id]!;
+      expect(old(c.ceoId), `CEO of ${id}`).toBe(false);
+      for (const exec of Object.values(c.execs)) expect(exec !== null && old(exec.personId)).toBe(false);
+    }
+    expect(checkInvariants(w)).toEqual([]);
+  }, 120_000);
+
+  it('is a rule of old games only: a game of today has no such year', () => {
+    expect(loadDataPack(rawFittizioIt).params.team.retireSpreadFromDay).toBeNull();
+    expect(TEAM_FOR_OLD_GAMES.retireSpreadFromDay).toBeNull();
+  });
+});
 
 describe('a small save made by hand', () => {
   const [FOUNDER, LEADER, GONE, NEWCOMER] = [11, 12, 13, 14];

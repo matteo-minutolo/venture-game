@@ -408,6 +408,12 @@ export interface TeamParams {
   ceoQuitYearly: number;
   /** Age at which people leave their operative posts. */
   retireAge: number;
+  /**
+   * In a game begun before that age existed, the day it was opened with it: whoever is
+   * past the age leaves within the twelve months that follow, each in a month of their
+   * own, and not all together on the first 1 January. Null in a game born with the rule.
+   */
+  retireSpreadFromDay: number | null;
   /** Size of the pool of people open to a post, per live company. */
   talentPerCompany: number;
   /** Chance that a post wanted when a world is created is filled. */
@@ -848,6 +854,7 @@ const teamSchema: z.ZodType<TeamParams> = z.strictObject({
   poachShare: fraction,
   ceoQuitYearly: fraction,
   retireAge: positiveCount,
+  retireSpreadFromDay: z.number().int().nullable(),
   talentPerCompany: nonNegative,
   worldgenFilled: fraction,
   effects: z.strictObject({

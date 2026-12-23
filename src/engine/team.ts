@@ -14,7 +14,7 @@ import { skillStars } from './knowledge';
 import { addNews, concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { age, createPerson } from './people';
-import { chance, rand, randInt } from './rng';
+import { chance, hash01, rand, randInt } from './rng';
 import { addRole, attentionCost, attentionOf, canTake, removeRole, rolesOf } from './roles';
 import { isRaising } from './rounds';
 import { recordStory } from './story';
@@ -392,13 +392,31 @@ function quit(w: World, c: Company, area: ExecArea): void {
   if (canTake(w, personId, 'cLevel', taker.id)) hireExec(w, taker, area, personId);
 }
 
+/** What tells the month in which somebody past the age leaves, in a game opened with people already past it. */
+const RETIRE_DRAW = 9;
+/** Months over which those people leave. */
+const RETIRE_SPREAD_MONTHS = 12;
+
+/**
+ * Whether somebody past the age of retirement leaves this month: on 1 January; or, in
+ * the year after a game begun before that age was opened with it, in a month of that
+ * year which is theirs alone, so that those who were already past it do not all go on
+ * the same day.
+ */
+function retiresNow(w: World, personId: Id, newYear: boolean): boolean {
+  const from = w.pack.params.team.retireSpreadFromDay;
+  const months = from === null ? Infinity : monthsBetween(from, w.day);
+  if (months > RETIRE_SPREAD_MONTHS) return newYear;
+  return months >= 1 + Math.floor(hash01(w.seed, personId, RETIRE_DRAW) * RETIRE_SPREAD_MONTHS);
+}
+
 /** Who goes this month, of those at the top. True if an executive's post was emptied. */
 function stepLeaving(w: World, c: Company): boolean {
   const t = w.pack.params.team;
   const newYear = isYearStart(w.day);
   // People run by the game decide for themselves when to go; the player does for their own posts.
   const decides = (personId: Id) => personId !== w.playerId;
-  const tooOld = (personId: Id) => newYear && age(w, w.persons[personId]!) >= t.retireAge;
+  const tooOld = (personId: Id) => age(w, w.persons[personId]!) >= t.retireAge && retiresNow(w, personId, newYear);
   let left = false;
 
   if (w.persons[c.ceoId] !== undefined && decides(c.ceoId)) {

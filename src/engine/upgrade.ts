@@ -14,6 +14,9 @@ export const TEAM_VERSION = 6;
  * older than today's; `fromVersion` is the version the save had. It may draw from `w.rng`.
  */
 export function upgradeLoaded(w: World, fromVersion: number): void {
+  if (fromVersion >= TEAM_VERSION) return;
   // People open to a post, for the companies to hire from in the months that follow.
-  if (fromVersion < TEAM_VERSION) refillTalent(w);
+  refillTalent(w);
+  // Nobody retired in this game so far: those past the age go over a year from today, not in one day.
+  w.pack.params.team.retireSpreadFromDay = w.day;
 }

@@ -349,7 +349,8 @@ const errors: Record<
     'Questo salvataggio viene da una versione più nuova del gioco. Ricarica la pagina per aggiornare il gioco, poi riprova.',
   saveInvalid: 'Questo salvataggio contiene dati sbagliati e non si può giocare.',
   saveNotFound: 'Questa partita o questo salvataggio non c’è più: forse è stato eliminato in un’altra scheda.',
-  saveFailed: 'Qualcosa è andato storto e la partita non è stata salvata. I salvataggi precedenti sono intatti.',
+  saveFailed:
+    'Qualcosa è andato storto e la partita non è stata salvata. I salvataggi precedenti sono intatti. Se continua a succedere, ricarica la pagina: la partita riparte dall’ultimo salvataggio, e quello che hai fatto dopo va perso.',
   loadFailed: 'Qualcosa è andato storto e la partita non si è aperta. Riprova, oppure ricarica la pagina.',
   loading: 'Sto aprendo una partita: aspetta che si apra, poi riprova.',
   listFailed:

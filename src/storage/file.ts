@@ -3,8 +3,13 @@ import { deserialize, SaveError, serialize } from '../engine/save';
 import type { World } from '../engine/types';
 import { gunzip, gzip, isGzip } from './gzip';
 
-/** Largest text a file may hold, so that a small file cannot fill the memory. */
-export const MAX_IMPORT_BYTES = 200 * 1024 * 1024;
+/**
+ * Largest text a file or a stored save may hold, so that a small file cannot fill the
+ * memory. A full world grows by about a megabyte a year, to 100 MB after 130 years and
+ * 200 MB after some 220: a smaller limit would refuse to open what the game itself has
+ * saved. Chrome holds no text much longer than this anyway.
+ */
+export const MAX_IMPORT_BYTES = 500 * 1024 * 1024;
 
 /** The file to download; its `name` is made from that of the game. */
 export async function exportToFile(w: World, name: string): Promise<File> {

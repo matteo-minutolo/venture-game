@@ -26,5 +26,8 @@ export function refusalOf(error: unknown, otherwise: Refusal = 'saveFailed'): Re
     return SAVE[error.code];
   }
   if (error instanceof StorageError) return STORAGE[error.code];
-  return error instanceof OpenElsewhereError ? 'openElsewhere' : otherwise;
+  if (error instanceof OpenElsewhereError) return 'openElsewhere';
+  // Nothing the player can read: kept where whoever looks into it finds why.
+  console.warn(error);
+  return otherwise;
 }

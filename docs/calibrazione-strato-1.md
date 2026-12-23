@@ -33,19 +33,19 @@ Sei mondi, 50 anni ciascuno, a grandezza piena. I controlli di coerenza, fatti o
 
 | Misura | Obiettivo | 1 | 2 | 3 | 4 | 5 | 6 |
 |---|---|---|---|---|---|---|---|
-| Aziende vive all'inizio | — | 1.981 | 2.065 | 2.093 | 2.094 | 2.098 | 2.172 |
-| Aziende vive dopo 50 anni | da metà al doppio | 2.590 | 2.367 | 1.714 | 2.163 | 2.134 | 2.706 |
-| Nuove aziende vive dopo 5 anni | 25% – 45% | 38% | 37% | 35% | 37% | 36% | 35% |
-| Valore in mano al 10% delle startup migliori | più del 60% | 98% | 98% | 98% | 98% | 98% | 98% |
-| Biglietto migliore dopo 20 anni | almeno 100 volte in 8 mondi su 10 | 315 | 231 | 74 | 237 | 155 | 248 |
-| Biglietto migliore dopo 30 anni | almeno 500 volte in metà dei mondi | 1.307 | 738 | 287 | 1.012 | 492 | 1.346 |
-| Biglietto migliore dopo 50 anni | almeno 500 volte in 8 mondi su 10 | 15.973 | 6.515 | 3.164 | 12.819 | 5.545 | 29.636 |
-| Biglietti oltre 100 volte dopo 50 anni | almeno 1 su 500 | 1 su 96 | 1 su 87 | 1 su 101 | 1 su 73 | 1 su 103 | 1 su 104 |
-| Investitore a caso dopo 10 anni, mediana | sotto 1 | 0,45 | 0,40 | 0,39 | 0,51 | 0,43 | 0,37 |
-| Investitore a caso dopo 20 anni, mediana | sotto 1 nel mondo tipico, mai sopra 1,5 | 0,82 | 0,73 | 0,51 | 1,12 | 0,60 | 0,43 |
-| Investitore a caso, miglior decimo dopo 50 anni | mediana sopra 3, mai sotto 2,3 | 22 | 19 | 22 | 32 | 29 | 16 |
-| Comprare tutto, rendimento annuo in 50 anni | mediana fino al 10%, mai sopra il 12% | 8,0% | 7,5% | 5,9% | 7,7% | 7,0% | 7,6% |
-| Persona più ricca, miliardi € | meno di 2.000 | 238 | 59 | 84 | 143 | 198 | 120 |
+| Aziende vive all'inizio | — | 1.996 | 1.947 | 2.272 | 2.047 | 2.083 | 2.279 |
+| Aziende vive dopo 50 anni | da metà al doppio | 2.005 | 1.788 | 1.798 | 2.004 | 2.043 | 1.904 |
+| Nuove aziende vive dopo 5 anni | 25% – 45% | 37% | 36% | 33% | 36% | 38% | 34% |
+| Valore in mano al 10% delle startup migliori | più del 60% | 98% | 98% | 97% | 97% | 97% | 98% |
+| Biglietto migliore dopo 20 anni | almeno 100 volte in 8 mondi su 10 | 175 | 224 | 147 | 156 | 318 | 312 |
+| Biglietto migliore dopo 30 anni | almeno 500 volte in metà dei mondi | 500 | 931 | 357 | 634 | 1.927 | 928 |
+| Biglietto migliore dopo 50 anni | almeno 500 volte in 8 mondi su 10 | 5.899 | 10.387 | 6.307 | 3.551 | 12.380 | 7.677 |
+| Biglietti oltre 100 volte dopo 50 anni | almeno 1 su 500 | 1 su 116 | 1 su 122 | 1 su 94 | 1 su 104 | 1 su 102 | 1 su 113 |
+| Investitore a caso dopo 10 anni, mediana | sotto 1 | 0,52 | 0,37 | 0,38 | 0,38 | 0,44 | 0,42 |
+| Investitore a caso dopo 20 anni, mediana | sotto 1 nel mondo tipico, mai sopra 1,5 | 0,67 | 0,53 | 0,56 | 0,66 | 0,68 | 0,65 |
+| Investitore a caso, miglior decimo dopo 50 anni | mediana sopra 3, mai sotto 2,3 | 38 | 35 | 15 | 20 | 16 | 23 |
+| Comprare tutto, rendimento annuo in 50 anni | mediana fino al 10%, mai sopra il 12% | 7,5% | 6,8% | 5,9% | 5,5% | 6,7% | 7,2% |
+| Persona più ricca, miliardi € | meno di 2.000 | 147 | 58 | 82 | 111 | 176 | 155 |
 
 Un «biglietto» è la stessa cifra messa in un aumento «pre-seed» o «seed» dei primi 20 anni, tenuta fino alla data indicata.
 
@@ -62,7 +62,7 @@ I vecchi obiettivi valevano per un mondo senza giganti e governato dal caso.
 
 ## Conviene investire a caso?
 
-**No, per i tempi di una partita.** Circa due biglietti su tre perdono tutto. Comprando tutto, dopo 10 anni si recupera tra il 56% e il 68% dei soldi. Dopo 20 anni la media va da 1,0 a 1,8 volte, ma il guadagno viene da pochissime aziende: chi ne compra 30 a caso di solito non le trova e resta sotto.
+**No, per i tempi di una partita.** Circa due biglietti su tre perdono tutto. Comprando tutto, dopo 10 anni si recupera tra il 51% e il 66% dei soldi. Dopo 20 anni la media va da 1,2 a 1,6 volte, ma il guadagno viene da pochissime aziende: chi ne compra 30 a caso di solito non le trova e resta sotto.
 
 ### Come si leggono
 
@@ -75,11 +75,11 @@ I vecchi obiettivi valevano per un mondo senza giganti e governato dal caso.
 
   «0,55» vuol dire che di 100 € ne tornano 55. «Miglior decimo» è il risultato superato da un investitore su dieci.
 
-Per un singolo aumento di capitale la mediana è zero: circa due biglietti su tre perdono tutto. Uno su cento, invece, rende almeno 91–278 volte la cifra.
+Per un singolo aumento di capitale la mediana è zero: circa due biglietti su tre perdono tutto. Uno su cento, invece, rende almeno 67–113 volte la cifra.
 
 ## Quanto rende giocare bene?
 
-**Molto, se si ha pazienza. In 30 mondi il giocatore attento finisce dopo 20 anni a 24 volte il capitale (risultato mediano), e in 14 mondi supera 25 volte. I primi anni però sono lenti: dopo 2 anni di solito è un po' sotto il punto di partenza (0,94), dopo 5 è a 1,5 volte, e in 8 mondi su 30 è ancora sotto.**
+**Molto, se si ha pazienza. In 30 mondi il giocatore attento finisce dopo 20 anni a 22 volte il capitale (risultato mediano), e in 12 mondi supera 25 volte. I primi anni però sono lenti: dopo 2 anni di solito è un po' sotto il punto di partenza (0,95), dopo 5 è a 1,5 volte, e in 6 mondi su 30 è ancora sotto.**
 
 I giocatori automatici vedono solo quello che vede una persona (stelle, stime, prezzi, notizie, momento dei settori) e danno gli stessi comandi. Le loro regole sono in `tests/soak/`.
 
@@ -95,20 +95,20 @@ Partenza media, in volte il capitale iniziale (mediana):
 
 | Giocatore | Mondi | Dopo 5 anni | Dopo 10 anni | Dopo 20 anni |
 |---|---|---|---|---|
-| Attento | 30 | 1,5 | 4,0 | 24 (il peggiore 1,5) |
-| Attento da fuori | 30 | 1,2 | 3,8 | 24 (il peggiore 2,8) |
-| Lettore dei settori | 10 | 1,2 | 3,6 | 27 |
-| In crescita | 10 | 1,3 | 4,5 | 24 |
-| Controcorrente | 10 | 1,6 | 2,2 | 4,6 |
-| Quattro stelle | 10 | 1,1 | 2,8 | 8,8 |
-| Notizie | 10 | 0,9 | 2,4 | 7,3 |
-| A caso | 20 | 0,6 | 0,4 | 0,5 |
-| Attento, partenza modesta | 10 | 1,5 | 2,1 | 8,4 |
+| Attento | 30 | 1,5 | 4,3 | 22 (il peggiore 1,6) |
+| Attento da fuori | 30 | 1,2 | 3,8 | 25 (il peggiore 2,4) |
+| Lettore dei settori | 10 | 1,5 | 2,9 | 24 |
+| In crescita | 10 | 1,4 | 3,6 | 20 |
+| Controcorrente | 10 | 1,8 | 2,7 | 6,4 |
+| Quattro stelle | 10 | 0,8 | 1,4 | 3,8 |
+| Notizie | 10 | 1,4 | 2,9 | 14 |
+| A caso | 20 | 0,6 | 0,5 | 0,85 |
+| Attento, partenza modesta | 10 | 1,5 | 1,8 | 10 |
 
 **Che cosa resta da sapere:**
 
-- **Dopo 20 anni nessun attento è finito in perdita.** L'incertezza riguarda i primi dieci anni: dopo 10, due su 30 sono sotto il capitale e sette sotto il doppio.
-- **Guardare da vicino rende quanto fidarsi delle stelle pubbliche** (24 e 24). Vedere meglio aiuta, ma il primo sguardo costa: i soci vendono solo sopra la stima. Abbiamo provato a renderlo più preciso: il risultato non è migliorato (18), quindi è rimasto com'era.
+- **Dopo 20 anni nessun attento è finito in perdita.** L'incertezza riguarda i primi dieci anni: dopo 10, due su 30 sono sotto il capitale e nove sotto il doppio.
+- **Guardare da vicino rende quanto fidarsi delle stelle pubbliche** (22 e 25: la differenza rientra nel caso). Vedere meglio aiuta, ma il primo sguardo costa: i soci vendono solo sopra la stima. Abbiamo provato a renderlo più preciso: il risultato non è migliorato, quindi è rimasto com'era.
 - **Leggere i settori conta.** Con le stesse scelte, in sei mondi (misura fatta prima delle ultime correzioni alla borsa), entrare solo in settori che vanno bene ha reso 31 volte; entrare solo in settori in rallentamento o in crisi 5 volte.
 
 ### I trucchi non funzionano
@@ -117,15 +117,16 @@ Limiti: al massimo 1,5 volte dopo 2 anni e 3 volte dopo 5, in ogni mondo. Chi ri
 
 | Trucco | Dopo 5 anni, il migliore di 10 mondi |
 |---|---|
-| Cambiare un amministratore scarso e rivendere | 0,61 |
-| Votare un dividendo, una vendita o una liquidazione appena entrati | 0,46 – 0,01 – 0,63 |
+| Cambiare un amministratore scarso e rivendere | 0,66 |
+| Votare un dividendo, una vendita o una liquidazione appena entrati | 0,35 – 0,07 – 0,78 |
 | Comprare aziende malviste prima della quotazione | 1,01 |
-| Comprare poco prima che un'azienda passi di fase | 0,36 |
-| Comprare in borsa ciò che è economico rispetto ai conti, ogni settimana o ogni trimestre | 1,82 – 1,87 |
-| Inseguire in borsa le notizie sui settori | 1,39 |
-| Scommettere che la borsa sia in ritardo: guardando il grafico, il grafico e il momento, i conti e il momento | 1,63 – 1,48 – 1,78 |
+| Comprare poco prima che un'azienda giovane passi di fase | 0,76 |
+| In borsa, scommettere su chi diventa maturo: vendere quel giorno, comprare quel giorno, comprare a prezzo assestato | 1,26 – 1,04 – 1,07 |
+| Comprare in borsa ciò che è economico rispetto ai conti, ogni settimana o ogni trimestre | 1,88 – 2,24 |
+| Inseguire in borsa le notizie sui settori | 1,57 |
+| Scommettere che la borsa sia in ritardo: guardando il grafico e il momento, il solo grafico, i conti e il momento | 1,50 – 1,50 – 1,59 |
 
-Chi compra le 20 aziende più grandi e aspetta arriva a circa 1,5 volte: i trucchi di borsa non fanno molto meglio, spesso peggio. Dopo 2 anni il migliore è a 1,44, vicino al limite di 1,5. Rivendere subito gli aumenti di capitale lascia tra 0,20 e 0,38 milioni partendo da 0,50; con le vecchie regole di vendita ne renderebbe da 1,7 a 3.
+Chi compra le 20 aziende più grandi e aspetta arriva a circa 1,5 volte: i trucchi di borsa non fanno molto meglio, spesso peggio. Dopo 2 anni il migliore è a 1,50, proprio sul limite: compra ogni settimana ciò che è economico rispetto ai conti, in un mondo su dieci. Rivendere subito gli aumenti di capitale lascia tra 0,24 e 0,35 milioni partendo da 0,50; con le vecchie regole di vendita ne renderebbe da 2,3 a 2,9.
 
 ### Perché i prezzi seguono le stelle
 
@@ -151,8 +152,8 @@ La buona fama si paga: i prezzi delle quote non quotate seguono le stelle **che 
 | `roundPriceNoise` | Di quanto il prezzo di un aumento di capitale, trattato tra le parti, può scostarsi dal valore vero (in su o in giù) | 0 | 15% |
 | `roundPriceSentiment` | Di quanto l'umore del mercato alza o abbassa quel prezzo | 0 | 5% |
 | `investing.choosiness` | Di quanto si riduce o si allarga il margine quando le richieste sono poche o troppe | — | da 0,4 a 2 volte |
-| `baseGrowth` seed / early / growth | Crescita mensile di un'azienda media, oltre a quella del settore | 3% / 2% / 1% | 0% / −1,3% / −0,9% |
-| `qualityGrowth` e `ceoGrowth` | Quanto qualità e amministratore fanno crescere un'azienda | 8% e 5% | 7% e 4,6% |
+| `baseGrowth` seed / early / growth | Crescita mensile di un'azienda media, oltre a quella del settore | 3% / 2% / 1% | 0% / −1,65% / −1,25% |
+| `qualityGrowth` e `ceoGrowth` | Quanto qualità e amministratore fanno crescere un'azienda | 8% e 5% | 7,45% e 4,9% |
 | `noiseSd` seed / early / growth | Quanto conta il caso nella crescita di ogni mese | 8% / 6% / 4% | 5% / 3,5% / 3% |
 | `cycle.phases` | Durata media di boom, buon momento, normale, rallentamento, crisi | — | 24, 30, 36, 18 e 18 mesi, mai meno di 9 |
 | `cycle.growth` | Crescita mensile in più in pieno boom e in meno in piena crisi, per le aziende giovani e per quelle mature | — | +4,5% e −4% / +0,8% e −0,4% |
@@ -176,6 +177,7 @@ La buona fama si paga: i prezzi delle quote non quotate seguono le stelle **che 
 | `traitWeight.mature` | Lo stesso per le aziende mature | 0,1 | 0,15 |
 | `edgeHalvedAtRevenueY` | Fatturato annuo a cui la concorrenza dimezzava il vantaggio di qualità e guida | — | tolto: l'unico limite è la dimensione del settore |
 | `matureFloor` | Valore minimo di un'azienda matura che va in pari, rispetto a quanto varrebbe il suo fatturato in crescita | — | 15% |
+| `maturingMonths` | Mesi in cui il prezzo di un'azienda diventata matura passa dalle vendite agli utili | un giorno | 30 |
 | `valuationFloor` idea / seed / early | Valore minimo riconosciuto a un'azienda giovane | 300 / 800 / 1.500 mila € | 1.000 / 1.000 / 1.200 mila € |
 | `offerProbabilityM` seed / early / growth | Probabilità mensile di ricevere un'offerta d'acquisto | 0,2% / 0,4% / 0,5% | 0,4% / 0,8% / 0,8% |
 | `ipoMinRevenueY` | Fatturato annuo minimo per andare in borsa | 50 mln € | 30 mln € |
@@ -199,8 +201,9 @@ Un'azienda media, senza aiuti, si restringe. Crescono quelle con qualità e guid
 8. **Le stelle sono un giudizio stabile**, uguale per tutti quelli che guardano da fuori, e si vedono meglio solo con almeno lo 0,25% dell'azienda.
 9. **I settori hanno cicli che durano anni.** Il momento è pubblico; quando finirà non è deciso in anticipo da nessuna parte. Le aziende piccole ne sentono molto l'effetto, le grandi poco. Gli investitori seguono con circa un anno di ritardo: in crisi gli aumenti falliscono, in boom arrivano soldi per tutti.
 10. **La borsa ha un'opinione.** Ogni azienda quotata vale un po' più o un po' meno dei suoi conti, per anni, e il gioco non lo mostra. Prima bastava una formula: comprare l'8% sotto il valore dei conti e rivendere rendeva da 5 a 9 volte in 5 anni.
-11. **La borsa sa subito quello che sanno tutti.** Quando un settore cambia momento, i prezzi delle quotate cambiano il giorno stesso. Prima ci mettevano mesi, e il grafico mostrava, riscalato, il valore nascosto dell'azienda: seguendolo si arrivava fino a 1,9 volte in 2 anni. Ora il grafico di una quotata mostra solo i prezzi a cui è stata scambiata, da quando è in borsa.
+11. **La borsa sa subito quello che sanno tutti.** Quando un settore cambia momento, i prezzi delle quotate cambiano il giorno stesso. Prima ci mettevano mesi, e il grafico mostrava, riscalato, il valore nascosto dell'azienda: seguendolo si arrivava fino a 1,9 volte in 2 anni. Ora il grafico di una quotata mostra solo i prezzi a cui è stata scambiata, da quando è in borsa. Fanno eccezione le aziende già quotate quando nasce il mondo: i loro mesi più vecchi sono inventati insieme al resto del loro passato, e non dicono nulla del futuro.
 12. **Un'azienda matura in pari vale comunque qualcosa.** Prima valeva quasi zero, e un piccolo utile il mese dopo moltiplicava il suo prezzo in un giorno.
+13. **Diventare grandi non fa crollare il prezzo.** A 50 milioni di fatturato un'azienda comincia a essere valutata per gli utili e non più per le vendite. Prima succedeva in un giorno, e il suo valore scendeva di colpo a circa il 40%: la settimana del successo poteva costare metà del patrimonio. Ora il passaggio dura 30 mesi. Anche gli altri cambi di fase non spostano più il valore di oltre un terzo in un giorno.
 
 Le partite salvate con le versioni già pubblicate tengono i loro vecchi numeri: niente cicli, niente commissioni, e i prezzi non seguono le stelle; anche lì, però, le stelle ora non cambiano più ogni anno.
 
@@ -250,9 +253,12 @@ Prove di 50 anni, salvo dove indicato. «Mediana» e «miglior decimo» sono que
 | 35 | Crescita all'1,1%, qualità 4%, guida 2,5%, aziende mature allo 0,05% | Mondi 3,6 – 3,9 – 4,1; dopo 20 anni attento 3,4 volte, da fuori 6,4, in crescita 6,6 (semi 1 – 20): valori scelti |
 | 36 | Regole 9 e 10, senza la regola 5; caso ridotto a un terzo, qualità 5%, guida 3,2% (4 mondi) | Giganti in ogni mondo, ma troppo generoso: comprare tutto rende fino all'8,8% l'anno e chi compra a caso spesso guadagna |
 | 37 | Crescita media più bassa, qualità 6,5%, guida 4,3% | 100 volte entro 20 anni e 500 entro 30 in quattro mondi su quattro; a caso, però, dopo 20 anni la mediana è 1,8 |
-| 38 | Crescita media ancora più bassa, qualità 7%, guida 4,6% | A caso 0,2 – 0,35 dopo 20 anni, giganti confermati: valori scelti |
-| 39 | Regole 11 e 12 (prova completa sui semi di lavoro, tutta superata) | Chi scommette sui ritardi della borsa resta tra 1,0 e 1,8 dopo 5 anni; il resto cambia poco: valori scelti |
+| 38 | Crescita media ancora più bassa, qualità 7%, guida 4,6% | A caso 0,2 – 0,35 dopo 20 anni, giganti confermati |
+| 39 | Regole 11 e 12 (prova completa sui semi di lavoro, tutta superata) | Chi scommette sui ritardi della borsa resta tra 1,0 e 1,8 dopo 5 anni; il resto cambia poco |
 | 40 | Stelle più precise per chi ha lo 0,25% | L'attento passa da 24 a 18 volte: scartato |
+| 41 | Regola 13, con i numeri della prova 39 | Obiettivi mancati di pochissimo: attento 1,195 dopo 5 anni invece di 1,2, a caso 1,54 in un mondo invece di 1,5 |
+| 42 | Più peso a qualità e guida, crescita media un po' più bassa: altre cinque combinazioni vicine | Ognuna manca di poco un obiettivo diverso. Piccole differenze nei numeri cambiano molto i singoli mondi |
+| 43 | Qualità 7,45%, guida 4,9%, crescita −1,25% (prova completa sui semi di lavoro, tutta superata) | Valori scelti |
 
 ## Velocità
 
@@ -271,6 +277,7 @@ L'obiettivo era restare sotto i 3 secondi. I tempi, misurati con un mondo alla v
 ## Limiti noti
 
 - **I risultati dell'investitore a caso oscillano molto** da un mondo all'altro, perché dipendono da pochissimi grandi successi. Ogni modifica futura al motore cambia tutte le storie: va rifatta la prova, e uno scostamento di qualche decimo è normale.
+- **Sui mondi mai visti qualche obiettivo può mancare di poco.** Gli obiettivi sono molti e i singoli mondi molto diversi fra loro: più di una combinazione buona ne ha mancato uno per caso.
 - **I giganti hanno un limite**: i settori italiani del gioco sono grandi quanto sono, e l'azienda quotata più grande arriva a 100 – 280 miliardi. I colossi da migliaia di miliardi arriveranno con il mondo internazionale.
 - **Il primo anno di gioco ha un po' più fallimenti** (misura precedente alle regole 7 e 8: 398 – 471) della media di tutta la prova (334 – 395).
 - **Le quotazioni si concentrano all'inizio**: prima delle regole 7 e 8, negli ultimi dieci anni erano 17 – 35 in tutto.

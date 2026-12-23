@@ -42,8 +42,9 @@ function RecentMotion({ motion: m }: { motion: MotionView }) {
       <p className="quiet num">
         {m.resolvedIso !== null && `${fill(t.closedOn, { date: fmtDate(m.resolvedIso) })}. `}
         {m.body === 'board' && m.heads === null ? (
-          // Of a board where the player has no seat they are told how it ended, not how it went.
-          t.boardDecided
+          // Of a board where the player had no seat they are told how it ended, not how it went;
+          // what came to nothing nobody decided.
+          m.status === 'void' ? t.boardVoid : t.boardDecided
         ) : (
           <>
             {fill(t.yes, { share: fmtPct(m.yesShare) })}, {fill(t.no, { share: fmtPct(m.noShare) }).toLowerCase()}.{' '}

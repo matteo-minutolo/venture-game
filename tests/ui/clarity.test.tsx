@@ -114,6 +114,19 @@ describe('a seat on a board', () => {
   });
 });
 
+describe('a vote that comes to nothing', () => {
+  test('is told as the shareholders’ or as the board’s, whichever it was', () => {
+    const told = (body: string) => {
+      const { container, unmount } = render(<NewsLine news={news('motionResolved', { data: { outcome: 'void', motion: 'dividend', body } })} />);
+      const text = container.textContent;
+      unmount();
+      return text;
+    };
+    expect(told('assembly')).toBe('Decade il voto dei soci di Alfa: dividendo.');
+    expect(told('board')).toBe('Decade la decisione del consiglio di Alfa: dividendo.');
+  });
+});
+
 describe('who comes to a post and who leaves it', () => {
   const told = (kind: 'ceoChanged' | 'execLeft' | 'execHired' | 'courseChanged' | 'chairElected', data: Record<string, string>) => {
     const { container, unmount } = render(<NewsLine news={news(kind, { personId: 7, personName: 'Lia Sala', data })} />);
@@ -129,7 +142,7 @@ describe('who comes to a post and who leaves it', () => {
     // Not known to who looks from outside: said without a reason.
     expect(told('ceoChanged', {})).toBe('Alfa cambia amministratore delegato: arriva Lia Sala.');
     expect(told('execLeft', { area: 'finance', how: 'dismissed' }))
-      .toBe('Alfa toglie l’incarico a Lia Sala, che seguiva la finanza: i risultati non bastavano.');
+      .toBe('Alfa toglie l’incarico a Lia Sala, che seguiva la finanza: per chi guida l’azienda non era la persona giusta.');
     expect(told('execLeft', { area: 'commercial', how: 'resigned' })).toBe('Lia Sala dà le dimissioni da Alfa, dove seguiva le vendite.');
     expect(told('execLeft', { area: 'product' })).toBe('Lia Sala lascia Alfa, dove seguiva il prodotto.');
     expect(told('execHired', { area: 'operations' })).toBe('Alfa assume Lia Sala, che seguirà le operazioni.');

@@ -173,11 +173,15 @@ describe('an open vote', () => {
       recent: [
         motion({ id: 12, kind: 'course', body: 'board', status: 'passed', resolvedIso: '2027-01-01', waitsForMe: false }),
         motion({ id: 13, kind: 'appointIndependent', status: 'passed', resolvedIso: '2027-01-01', yesShare: 0.6, myVote: 'yes', heldForBoardVote: true, summary: {} }),
+        motion({ id: 14, kind: 'acquire', body: 'board', status: 'void', voidWhy: 'companyEnded', resolvedIso: '2027-01-01', waitsForMe: false, summary: {} }),
       ],
     });
     await play('decisions');
-    const [board, held] = screen.getAllByTestId('recent-motion');
-    expect(board!.textContent).toContain('Lo ha deciso il consiglio, dove non hai un posto.');
+    const [board, held, nothing] = screen.getAllByTestId('recent-motion');
+    expect(board!.textContent).toContain('Lo ha deciso il consiglio, dove non avevi un posto.');
+    // What came to nothing was decided by nobody.
+    expect(nothing!.textContent).not.toContain('Lo ha deciso');
+    expect(nothing!.textContent).toContain('Era una decisione del consiglio, dove non avevi un posto.');
     expect(board!.textContent).not.toContain('A favore');
     expect(held!.textContent).toContain('Approvata: si applica a votazione del consiglio chiusa.');
     expect(held!.textContent).toContain('A favore 60,0%');

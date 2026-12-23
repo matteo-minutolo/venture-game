@@ -635,17 +635,18 @@ function motionView(w: World, obs: Id, m: Motion): MotionView {
 
 /**
  * The day on which a request of the observer comes up, as far as they are told: the
- * meeting their own item waits for, or, if the board already had the matter on its
- * table, the first meeting after they asked, as if the item were theirs.
+ * first meeting after they asked. Always that day, whatever the board does with the
+ * item: one of their own that the Chair puts off moves, one the board already had on
+ * its table does not, and a date that followed the item would tell the two apart.
  */
-function meetingOf(obs: Id, m: Motion): number {
-  return m.proposerId === obs ? m.votingFromDay : nextQuarterStart(m.asked!.day);
+function meetingOf(m: Motion): number {
+  return nextQuarterStart(m.asked!.day);
 }
 
 /** A request of the observer to a board they do not sit on: that they asked, what, and when it comes up. */
-function askedView(w: World, obs: Id, c: Company, m: Motion): AskedView {
+function askedView(w: World, c: Company, m: Motion): AskedView {
   const asked = m.asked!;
-  const meeting = meetingOf(obs, m);
+  const meeting = meetingOf(m);
   return {
     companyId: c.id,
     companyName: c.name,
@@ -660,8 +661,8 @@ function askedView(w: World, obs: Id, c: Company, m: Motion): AskedView {
 function askedViews(w: World, obs: Id, companyIds: Id[]): AskedView[] {
   return companyIds
     .flatMap((id) => askedOf(w, w.companies[id]!, obs))
-    .sort((a, b) => meetingOf(obs, a) - meetingOf(obs, b) || a.id - b.id)
-    .map((m) => askedView(w, obs, w.companies[m.companyId]!, m));
+    .sort((a, b) => meetingOf(a) - meetingOf(b) || a.id - b.id)
+    .map((m) => askedView(w, w.companies[m.companyId]!, m));
 }
 
 function proposalsView(w: World, obs: Id, companyId: Id): CompanyView['proposals'] {
@@ -692,8 +693,11 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
     .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id);
   const board = mine.filter((m) => m.body === 'board')
     .sort((a, b) => a.votingFromDay - b.votingFromDay || a.deadlineDay - b.deadlineDay || a.id - b.id);
-  // What a board decided is told to the shareholders too, once it is decided: how it ended, not how it went.
-  const holdsStill = (m: Motion) => m.body === 'board' && (w.companies[m.companyId]?.shares[obs] ?? 0) > 0;
+  // What a board decided is told to the shareholders too, once it is decided: how it ended, not how it
+  // went. To who was a shareholder by then and has been since: a share bought today opens no past.
+  const holdsStill = (m: Motion) =>
+    m.body === 'board' && (w.companies[m.companyId]?.shares[obs] ?? 0) > 0
+    && (w.heldSince[`${obs}:${m.companyId}`] ?? w.day) <= m.result!.day;
   const recent = w.motionIds
     .map((id) => w.motions[id]!)
     .filter((m) =>

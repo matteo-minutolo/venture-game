@@ -374,6 +374,28 @@ describe('votes of the two bodies', () => {
     expect(decisionsView(w, WORLD).recent).toEqual([]);
   });
 
+  it('tells a shareholder what a board decided only from the day they became one', () => {
+    const { w, player } = world();
+    const fund = mkFund(w).id;
+    const { c, founder } = company(w, 0.6, [[fund, 0.4]], { stage: 'mature' });
+    const m = openMotion(w, c.id, 'dividend', null, { total: 1 });
+    for (const seat of c.board!.seats) if (m.status === 'open') castVote(w, m.id, seat.personId, 'no');
+    expect(m.status).toBe('rejected');
+    runDays(w, 30);
+    // One share bought a month later does not open the past of that board.
+    transferShares(w, c.id, founder, player, 1);
+    expect(decisionsView(w, player).recent).toEqual([]);
+    // What it decides from now on they are told.
+    const next = openMotion(w, c.id, 'ceoPay', null, { payM: 1_000_00 });
+    for (const seat of c.board!.seats) if (next.status === 'open') castVote(w, next.id, seat.personId, 'no');
+    expect(decisionsView(w, player).recent.map((v) => v.id)).toEqual([next.id]);
+    // Sold and bought again: only what came after the last purchase.
+    transferShares(w, c.id, player, founder, 1);
+    runDays(w, 1);
+    transferShares(w, c.id, founder, player, 1);
+    expect(decisionsView(w, player).recent).toEqual([]);
+  });
+
   it('the player sees their own request to a board as waiting, and nothing else of it', () => {
     const own = outside();
     expect(applyCommand(own.w, { c: 'proposeMotion', companyId: own.c.id, kind: 'replaceCeo' })).toEqual({ ok: true });
@@ -401,6 +423,18 @@ describe('votes of the two bodies', () => {
     expect(same(decisionsView(joined.w, joined.player))).toBe(same(decisionsView(own.w, own.player)));
     expect(same(companyView(joined.w, joined.player, joined.c.id).proposals)).toBe(same(companyView(own.w, own.player, own.c.id).proposals));
     expect(course.payload.course).toBe(COURSES.indexOf('balance'));
+
+    // Put off by the Chair, their own item keeps the date they were told: a date that moved would say that the
+    // item was theirs, and one that did not that the board already had the matter.
+    const put = outside();
+    expect(applyCommand(put.w, { c: 'proposeCourse', companyId: put.c.id, course: 'growth' })).toEqual({ ok: true });
+    const item = put.w.motions[put.c.pendingMotionIds[0]!]!;
+    put.c.board!.chairId = put.c.board!.seats[0]!.personId;
+    expect(deferItem(put.w, item.id, put.c.board!.chairId)).toBe('ok');
+    expect(item.votingFromDay).toBe(dayFromIso('2027-07-01'));
+    expect(decisionsView(put.w, put.player).asked).toMatchObject([{ kind: 'course', askedIso: '2027-02-11', meetingIso: '2027-04-01' }]);
+    runDays(put.w, dayFromIso('2027-04-01') - put.w.day);
+    expect(decisionsView(put.w, put.player).asked).toMatchObject([{ kind: 'course', meetingIso: null }]);
 
     // With a seat they see the item itself, not a request.
     transferShares(own.w, own.c.id, own.founder, own.player, 10_000);
@@ -581,6 +615,45 @@ describe('funding rounds and seats', () => {
         expect(seen[1], `${kind} with ${part}`).toBe(seen[0]);
       }
     }
+  });
+
+  it('shows through the view what a real round then does, and where the fifth of a company begins', () => {
+    const { w, player, c, round } = raising();
+    const amount = Math.ceil(round.targetAmount / 4) + round.pricePerShare;
+    const seen = boardPreviewView(w, player, c.id, { sharesDelta: 0, viaRoundId: round.id, amount, wantsSeat: true, otherId: null })!;
+    expect(applyCommand(w, { c: 'subscribeRound', roundId: round.id, amount, wantsSeat: true })).toEqual({ ok: true });
+    // The rest goes to newcomers, each with too little for a seat.
+    let left = round.targetAmount - amount;
+    while (left > 0) {
+      const small = mkPerson(w).id;
+      const part = Math.min(left, Math.max(round.minTicket, Math.floor(round.targetAmount / 20)));
+      give(w, small, part);
+      expect(commit(w, round.id, small, part)).toBe('ok');
+      left -= part;
+    }
+    advanceDays(w, round.closesDay - w.day + 1);
+    expect(round.status).toBe('closed');
+    const now = governanceView(w, player, c).board!;
+    expect(now.blocs).toEqual(seen.after!.blocs);
+    expect(now.mine).toBe(seen.after!.mine);
+    expect(now.seats.filter((seat) => seat.mine).map((seat) => seat.kind)).toEqual(seen.after!.seats.filter((seat) => seat.mine).map((seat) => seat.kind));
+
+    // A share below the fifth gives no seat by stake, the fifth does: said before, true after.
+    const other = raising();
+    const fifth = Math.ceil(other.c.sharesOutstanding / 5);
+    const deal = (sharesDelta: number) =>
+      boardPreviewView(other.w, other.player, other.c.id, { sharesDelta, viaRoundId: null, amount: 0, wantsSeat: false, otherId: other.founder })!;
+    expect(deal(fifth - 1).after!.mine).toBe(0);
+    const whole = deal(fifth);
+    expect(whole.after!.mine).toBe(1);
+    transferShares(other.w, other.c.id, other.founder, other.player, fifth - 1);
+    syncBoard(other.w, other.c);
+    expect(governanceView(other.w, other.player, other.c).board!.mine).toBe(0);
+    transferShares(other.w, other.c.id, other.founder, other.player, 1);
+    syncBoard(other.w, other.c);
+    const after = governanceView(other.w, other.player, other.c).board!;
+    expect(after.mine).toBe(1);
+    expect(after.blocs).toEqual(whole.after!.blocs);
   });
 
   it('answers nothing for a deal that makes no sense', () => {

@@ -458,7 +458,7 @@ const proposalBlock: Record<Exclude<ProposalBlock, 'cooldown' | 'cashBelowReserv
   ended: 'L’azienda non esiste più.',
   belowThreshold: 'Per proporre una votazione serve almeno il 10% delle quote.',
   alreadyOpen: 'Una votazione di questo tipo è già in corso, o è appena stata approvata.',
-  alreadyAsked: 'Lo hai già chiesto: il consiglio ne discute alla prossima riunione.',
+  alreadyAsked: 'Lo hai già chiesto al consiglio: aspetta la sua decisione.',
   noProfit: 'Non c’è un utile da distribuire.',
   dealPending: 'Prima deve chiudersi la vendita, la quotazione o l’aumento di capitale in corso.',
 };
@@ -1236,7 +1236,9 @@ export const it = {
       boardEmpty: 'La votazione non conta più: in consiglio non siede più nessuno.',
     },
     closedOn: 'Chiusa il {date}',
-    boardDecided: 'Lo ha deciso il consiglio, dove non hai un posto.',
+    boardDecided: 'Lo ha deciso il consiglio, dove non avevi un posto.',
+    /** Of an item of such a board that came to nothing. */
+    boardVoid: 'Era una decisione del consiglio, dove non avevi un posto.',
     heldForBoardVote: 'Approvata: si applica a votazione del consiglio chiusa.',
     myVote: { yes: 'Hai votato a favore', no: 'Hai votato contro', none: 'Non hai votato' },
     offered: '{acquirer}, {price} per azione',
@@ -1468,6 +1470,7 @@ export const it = {
     motionPassed: 'Votazione conclusa: approvata. {company}, {motion}.',
     motionRejected: 'Votazione conclusa: respinta. {company}, {motion}.',
     motionVoid: 'Decade il voto dei soci di {company}: {motion}.',
+    motionVoidBoard: 'Decade la decisione del consiglio di {company}: {motion}.',
     /** Somebody new at the head of a company, by why whoever was there has gone, where that is known. */
     ceoChanged: {
       dismissed: '{company} cambia amministratore delegato: chi c’era è stato rimosso con un voto. Arriva {person}.',
@@ -1478,7 +1481,7 @@ export const it = {
     /** An executive who leaves, by why; `{area}` is what they looked after. */
     execLeft: {
       unknown: '{person} lascia {company}, dove seguiva {area}.',
-      dismissed: '{company} toglie l’incarico a {person}, che seguiva {area}: i risultati non bastavano.',
+      dismissed: '{company} toglie l’incarico a {person}, che seguiva {area}: per chi guida l’azienda non era la persona giusta.',
       laidOff: '{company} rinuncia a {person}, che seguiva {area}: in cassa restano pochi soldi.',
       resigned: '{person} dà le dimissioni da {company}, dove seguiva {area}.',
       poached: '{person} lascia {company}, dove seguiva {area}, per un’altra azienda.',

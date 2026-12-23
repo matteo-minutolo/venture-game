@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { Id } from '../../engine/types';
 import type { CompanyRow, CompanyView, PositionView, RulesView } from '../../engine/viewTypes';
-import { fmtMoney, fmtShares, fmtStake } from '../../i18n/format';
+import { fmtExactMoney, fmtHeld, fmtMoney, fmtShares, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useSimQuery } from '../useSimQuery';
 import type { ActionProps } from './actions/ActionForm';
@@ -60,10 +60,20 @@ interface Done {
   id: Id | null;
 }
 
-function holdingText({ shares, cost }: PositionView, sharesOutstanding: number): string {
+/**
+ * What the player holds and what it cost; for whoever is about to sell, also what each
+ * share cost and since when they hold them. Only then: elsewhere there is no room for a line more.
+ */
+function holdingText({ shares, cost, heldDays }: PositionView, sharesOutstanding: number, selling: boolean): string {
   const stake = fmtStake(shares / sharesOutstanding);
-  const text = shares === 1 ? t.holdingOne : t.holding;
-  return fill(text, { shares: fmtShares(shares), stake, cost: fmtMoney(cost) });
+  const isOne = shares === 1;
+  const said = [fill(isOne ? t.holdingOne : t.holding, { shares: fmtShares(shares), stake, cost: fmtMoney(cost) })];
+  if (!selling) return said[0]!;
+  if (!isOne && cost > 0) said.push(fill(t.holdingAvg, { avg: fmtExactMoney(Math.round(cost / shares)) }));
+  if (heldDays !== null && heldDays > 0) {
+    said.push(fill(isOne ? t.holdingSinceOne : t.holdingSince, { time: fmtHeld(heldDays) }));
+  }
+  return said.join(' ');
 }
 
 interface Props {
@@ -136,7 +146,9 @@ export function ActionPanel({ view, row, position }: Props) {
       testId="action-panel"
     >
       {position.shares > 0 && !hidesHolding && (
-        <p className="quiet num holding">{holdingText(position, view.sharesOutstanding)}</p>
+        <p className="quiet num holding">
+          {holdingText(position, view.sharesOutstanding, kind === 'sell' || kind === 'list')}
+        </p>
       )}
       {kinds.length > 1 && kind !== undefined && (
         <Segmented<Kind>

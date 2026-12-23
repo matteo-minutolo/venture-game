@@ -4,10 +4,11 @@ import type { Cents, Id } from '../../../engine/types';
 import type { CompanyView, ListingView, OfferView } from '../../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtShares, fmtStake } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
-import { saleOutcome, valuePerShare } from '../../deals';
+import { saleFigures, valuePerShare } from '../../deals';
 import { AmountInput } from '../AmountInput';
 import type { Proposal } from '../ConfirmDialog';
 import { EstimateText } from '../EstimateText';
+import { costFacts, gainFacts } from '../SaleFacts';
 import { ActionForm, Pending, rateText } from './ActionForm';
 import type { ActionProps } from './ActionForm';
 
@@ -185,14 +186,16 @@ export function ListingAction({ view, row, position, rules, fresh, onDone }: Act
       shares: fmtShares(shares), company: row.name, price: fmtExactMoney(price),
     });
     // The lot sells whole and at this price, so its gain is known but for what happens meanwhile.
-    const { gain, tax } = saleOutcome(position, shares, shares * price, rules.taxRate);
+    const figures = saleFigures(position, shares, price, { taxRate: rules.taxRate, dealingCost: 0 });
+    const { tax } = figures;
     proposal = {
       title: t.confirmList,
       text: shares === 1 ? text : `${text} ${t.confirmListWhole}`,
       facts: [
         { label: t.askedTotal, value: fmtExactMoney(shares * price) },
         { label: t.stakeIfSold, value: stakeOf(position.shares - shares) },
-        { label: gain < 0 ? t.loss : t.gain, value: fmtExactMoney(Math.abs(gain)) },
+        ...costFacts(figures),
+        ...gainFacts(figures, position.costDays, t),
         { label: t.tax, value: tax === 0 ? t.noTax : fmtExactMoney(tax) },
       ],
       note: `${fill(t.taxLaterNote, { rate: rateText(rules.taxRate) })} ${t.listNote}`,

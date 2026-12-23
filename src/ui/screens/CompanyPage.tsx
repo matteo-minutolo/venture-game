@@ -13,6 +13,7 @@ import { Link } from '../components/Link';
 import { NewsList } from '../components/NewsList';
 import { OpenMotions } from '../components/OpenMotions';
 import { Fact, Panel } from '../components/Panel';
+import { Profile } from '../components/Profile';
 import { ProposeVote } from '../components/ProposeVote';
 import { RoundTerms } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
@@ -220,6 +221,8 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
         <div>
           {/* First, for it is what cannot wait. */}
           <OpenMotions title={t.motions} motions={view.openMotions} />
+          {/* In the wide column: above the columns it would push what the player can do out of view. */}
+          <Profile id={row.id} />
           <History history={view.history} listed={row.listed} />
           <Judgement view={view} />
           {isPrivate && <Holders holders={view.holders} founders={view.founders} />}
@@ -275,6 +278,7 @@ function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: Company
           <span className={`tag tag-${fate}`}>{t.fate[fate]}</span>
         </p>
       </header>
+      <Profile id={tombstone.id} />
       <section className={`ended ended-${fate}`} data-testid="company-ended">
         {view.acquirer !== null && <Acquirer acquirer={view.acquirer} />}
         <p>{t.fateText[fate]}</p>

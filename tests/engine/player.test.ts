@@ -106,6 +106,9 @@ describe('a world without a player', () => {
     delete model.bids;
     delete model.growthNews;
     delete (w.pack.params.knowledge as Partial<World['pack']['params']['knowledge']>).trend;
+    // Nor are the stories of the companies, kept since for their pages: like the log, nothing in the world reads them.
+    expect(Object.keys(w.stories).length).toBeGreaterThan(0);
+    delete (w as Partial<World>).stories;
     expect(createHash('sha256').update(JSON.stringify(w)).digest('hex')).toBe(hash);
   });
 });
@@ -123,7 +126,7 @@ describe('addPlayer', () => {
     expect(w.playerId).toBe(id);
     expect(balance(w, id)).toBe(50_000_00);
     expect(w.player).toEqual({
-      lifestyle: 0, salaryM: 2_500_00, costBasis: {}, lossCarry: 0, taxPaidTotal: 0,
+      lifestyle: 0, salaryM: 2_500_00, costBasis: {}, costDay: {}, lossCarry: 0, taxPaidTotal: 0,
       negativeMonths: 0, gameOver: false, listings: {}, offers: {}, bids: {}, insiderSince: {}, netWorthHistory: [],
     });
     // The story of the world does not depend on who is playing.

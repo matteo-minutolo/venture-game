@@ -3,9 +3,9 @@ import type { Cents, Stage } from '../../engine/types';
 import type { BidView, DealsView, ListingView, OfferView, RoundView, RulesView } from '../../engine/viewTypes';
 import { fmtDate, fmtEstimateOfOffer, fmtNumber, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { BidActions } from '../components/actions/BidActions';
 import { withdrawListing, withdrawOffer } from '../components/actions/PrivateActions';
 import { withdrawSubscription } from '../components/actions/RoundAction';
+import { BidCard } from '../components/BidCard';
 import { ProposalButton } from '../components/ConfirmDialog';
 import type { Proposal } from '../components/ConfirmDialog';
 import { DataTable } from '../components/DataTable';
@@ -72,8 +72,8 @@ const withdrawal = <T extends Deal>(proposalOf: (d: T, cash: Cents) => Proposal)
   ),
 });
 
-const sharesOf = (d: OfferView | ListingView | BidView) => <span className="num">{fmtNumber(d.shares)}</span>;
-const totalOf = (d: OfferView | ListingView | BidView) => d.shares * d.pricePerShare;
+const sharesOf = (d: OfferView | ListingView) => <span className="num">{fmtNumber(d.shares)}</span>;
+const totalOf = (d: OfferView | ListingView) => d.shares * d.pricePerShare;
 
 const STAGES: Stage[] = ['idea', 'seed', 'early', 'growth', 'mature', 'decline'];
 
@@ -147,46 +147,18 @@ const OFFERS: Columns<OfferView> = [
   withdrawal(withdrawOffer),
 ];
 
-/** The bids received; accepting one needs the tax rate, which comes with the rules. */
-const bidColumns = (rules: RulesView | undefined): Columns<BidView> => [
-  { ...company(), width: 'minmax(120px, 1.4fr)' },
-  { id: 'buyer', title: column.buyer, width: 'minmax(110px, 1.2fr)', cell: (b) => b.buyerName },
-  { id: 'shares', title: column.shares, width: '84px', numeric: true, cell: sharesOf },
-  { ...amount('price', column.price, (b) => b.pricePerShare), width: 'minmax(84px, 0.6fr)' },
-  { ...amount('total', column.total, totalOf), width: 'minmax(96px, 0.7fr)' },
-  {
-    id: 'estimate',
-    title: column.shareEstimate,
-    width: 'minmax(112px, 0.9fr)',
-    numeric: true,
-    cell: (b) => (
-      <span className="num" title={it.common.estimateHelp}>
-        {fmtEstimateOfOffer(b.estimate, { agreed: b.pricePerShare, verdict: b.verdict })}
-      </span>
-    ),
-  },
-  {
-    id: 'verdict',
-    title: column.offer,
-    width: 'minmax(128px, 0.8fr)',
-    cell: (b) => <VerdictTag verdict={b.verdict} side="sell" help={t.bid.verdictHelp} />,
-  },
-  {
-    id: 'expires',
-    title: column.expires,
-    width: 'minmax(84px, 0.6fr)',
-    numeric: true,
-    cell: (b) => <span className="num" title={fmtDate(b.expiresIso)}>{daysLeft(b.daysLeft)}</span>,
-  },
-  {
-    id: 'action',
-    title: column.action,
-    width: '150px',
-    numeric: true,
-    // With a key: another bid in the same row must not take over an open dialog.
-    cell: (b) => <BidActions key={b.id} bid={b} rules={rules} />,
-  },
-];
+/** The bids received, each with its figures; accepting one needs the tax rate, which comes with the rules. */
+function Bids({ bids, rules }: { bids: BidView[]; rules: RulesView | undefined }) {
+  if (bids.length === 0) return <p className="empty">{t.empty.received}</p>;
+  return (
+    <div className="bid-list">
+      {bids.map((b) => (
+        // With a key: another bid in the same place must not take over an open dialog.
+        <BidCard key={b.id} bid={b} rules={rules} />
+      ))}
+    </div>
+  );
+}
 
 /** What makes a sale unlikely. */
 function ListingNotes({ listing }: { listing: ListingView }) {
@@ -209,7 +181,7 @@ const LISTINGS: Columns<ListingView> = [
 ];
 
 function DealsTable<T extends Deal>({ tab, rows, columns, layout, rowTestId }: {
-  tab: Exclude<DealsTab, 'rounds'>;
+  tab: Exclude<DealsTab, 'rounds' | 'received'>;
   rows: T[];
   columns: Columns<T>;
   layout?: 'tall' | 'dense';
@@ -261,9 +233,7 @@ function table(tab: DealsTab, deals: DealsView, rules: RulesView | undefined) {
     case 'offers':
       return <DealsTable key={tab} tab={tab} rows={deals.myOffers} columns={OFFERS} />;
     case 'received':
-      return (
-        <DealsTable key={tab} tab={tab} rows={deals.bids} columns={bidColumns(rules)} layout="dense" rowTestId="bid-row" />
-      );
+      return <Bids bids={deals.bids} rules={rules} />;
     case 'listings':
       return <DealsTable key={tab} tab={tab} rows={deals.myListings} columns={LISTINGS} layout="tall" />;
   }

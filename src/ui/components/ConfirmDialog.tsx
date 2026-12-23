@@ -13,7 +13,8 @@ export interface Proposal {
   title: string;
   /** What will happen, in full sentences. */
   text: string;
-  facts: { label: string; value: ReactNode }[];
+  /** `help` explains a figure to whoever asks. */
+  facts: { label: string; value: ReactNode; help?: string }[];
   note?: string;
   command: Command;
   /** Why it was not done, where the usual message would not fit. */
@@ -122,8 +123,8 @@ export function Dialog({
         <p id={`${id}-text`}>{text}</p>
         {facts.length > 0 && (
           <dl className="pairs">
-            {facts.map(({ label, value }) => (
-              <Fact key={label} label={label}>
+            {facts.map(({ label, value, help }) => (
+              <Fact key={label} label={label} help={help}>
                 {value}
               </Fact>
             ))}

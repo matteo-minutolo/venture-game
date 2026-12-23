@@ -158,7 +158,8 @@ test('the overview says how close a forced sale is', async () => {
   ];
   const alfa: PortfolioRow = {
     companyId: 20, name: 'Alfa', sectorId: 'software', stage: 'seed', listed: false, stake: 0.1, shares: 10,
-    cost: 1_00, value: { low: 1_00, high: 2_00, exact: false }, gainPct: { low: 0, high: 1, exact: false },
+    cost: 1_00, heldSinceIso: '2026-01-01', heldDays: 365, costDays: 365,
+    value: { low: 1_00, high: 2_00, exact: false }, gainPct: { low: 0, high: 1, exact: false },
   };
   FakeWorker.answers.portfolio = [alfa];
   for (const [change, expected] of cases) {
@@ -190,7 +191,8 @@ test('a subscription can be withdrawn from the list, without opening the company
 test('the portfolio shows gains as ranges and sums them up', async () => {
   const row = (change: Partial<PortfolioRow>): PortfolioRow => ({
     companyId: 20, name: 'Alfa', sectorId: 'software', stage: 'seed', listed: false, stake: 0.0123,
-    shares: 1_000, cost: 10_000_00, value: { low: 8_800_00, high: 10_800_00, exact: false },
+    shares: 1_000, cost: 10_000_00, heldSinceIso: '2026-01-01', heldDays: 365, costDays: 365,
+    value: { low: 8_800_00, high: 10_800_00, exact: false },
     gainPct: { low: -0.12, high: 0.08, exact: false }, ...change,
   });
   const beta = row({
@@ -203,6 +205,10 @@ test('the portfolio shows gains as ranges and sums them up', async () => {
   expect(first).toContain('Alfa');
   expect(first).toContain('−12% – +8%');
   expect(second).toContain('+50,0%');
+  // What each share cost on average: € 10,000 for 1,000 shares, € 1,000 for 1,000.
+  expect(screen.getByRole('columnheader', { name: 'Per azione' })).toBeTruthy();
+  expect(first).toContain('€\u00a010.000€\u00a010');
+  expect(second).toContain('€\u00a01.000€\u00a01');
   expect(screen.getByTestId('portfolio-table').querySelector('.figures')!.textContent).toContain('€\u00a011.000');
 });
 

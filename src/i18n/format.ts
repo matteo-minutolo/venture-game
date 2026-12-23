@@ -205,6 +205,31 @@ export function fmtGain(e: Estimate): string {
   return low === high ? low : `${low} – ${high}`;
 }
 
+/** A fraction as a percentage that always says which way it goes: +20,0%. */
+export function fmtSignedPct(x: number): string {
+  const text = digits(x * 100, Math.abs(x) >= 10 ? 0 : 1);
+  if (Number(text.replace(/\D/g, '')) === 0) return `${text}%`;
+  return `${x < 0 ? '−' : '+'}${text}%`;
+}
+
+/** Average days in a month. */
+const MONTH_DAYS = 30.44;
+
+/** How long something has lasted, from its days: 2 anni e 3 mesi. */
+export function fmtHeld(days: number): string {
+  const f = it.format;
+  const count = (n: number, one: string, many: string) => (n === 1 ? one : many.replace('{n}', fmtNumber(n)));
+  const months = Math.floor(days / MONTH_DAYS);
+  if (days <= 0) return f.heldToday;
+  if (months === 0) return count(days, f.daysOne, f.days);
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  const monthsText = count(rest, f.monthsOne, f.monthsMany);
+  if (years === 0) return monthsText;
+  const yearsText = count(years, f.yearsOne, f.yearsMany);
+  return rest === 0 ? yearsText : f.yearsAndMonths.replace('{years}', yearsText).replace('{months}', monthsText);
+}
+
 const inWords = new Intl.ListFormat('it', { type: 'conjunction' });
 
 /** Names in a sentence: Ada, Bea e Ugo. */
@@ -216,6 +241,12 @@ export function fmtNames(names: string[]): string {
 export function fmtDate(iso: string): string {
   const [y, m, d] = iso.split('-');
   return `${Number(d)} ${months[Number(m) - 1]} ${y}`;
+}
+
+/** The month of a date `YYYY-MM-DD`: mar 2031. */
+export function fmtMonth(iso: string): string {
+  const [y, m] = iso.split('-');
+  return `${months[Number(m) - 1]} ${y}`;
 }
 
 /** The size of a file: 6,5 MB. */

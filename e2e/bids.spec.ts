@@ -46,3 +46,43 @@ test('time stops for a bid even with a tiny stake, and the bid is counted next t
   await expect(page.getByTestId('date')).toHaveText('1 feb 2027');
   await expect(deals).toHaveText('Operazioni1');
 });
+
+test('a bid is shown against what the shares cost, with the gain or loss it would bring, and so is the sale', async ({ page }) => {
+  await openWorld(page, 'bid');
+  await page.keyboard.press('4');
+  const notice = page.getByTestId('bid-notice');
+  await expect(notice).toBeVisible({ timeout: 30_000 });
+  await notice.getByRole('link', { name: 'Vedi l’offerta' }).click();
+  const card = page.getByTestId('bid-row');
+  await expect(card).toContainText(/vuole comprare .+ azioni/);
+  for (const title of ['Quanto le hai pagate', 'Quanto ti offrono', /Cosa ci (guadagni|perdi)/]) {
+    await expect(card.getByRole('heading', { name: title })).toBeVisible();
+  }
+  const figure = (label: string) => card.locator('.fact', { hasText: label }).locator('dd');
+  await expect(figure('Prezzo medio pagato')).toHaveText(/^€\s[\d.,]+ per azione$/);
+  await expect(figure('Pagate in tutto')).toHaveText(/^€\s[\d.,]+$/);
+  await expect(figure('Prezzo offerto')).toHaveText(/^€\s[\d.,]+ per azione$/);
+  await expect(figure('Incasso').first()).toHaveText(/^€\s[\d.,]+$/);
+  await expect(figure('Sul prezzo pagato')).toHaveText(/^[+−][\d.,]+%$/);
+  // The shares of this world were given a month ago: too early for a yearly rate, and it is said.
+  await expect(figure('Rendimento annuo')).toHaveText('troppo presto per dirlo');
+  await expect(figure('Le possiedi da')).toHaveText('1 mese');
+  await expect(card.locator('.gain, .loss').first()).toBeVisible();
+  await expect(card).toContainText(/Se vendi .+ azioni te ne restano .+ dell’azienda\)\./);
+
+  await card.getByRole('button', { name: /^Accetta/ }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Azioni da vendere').fill('100');
+  for (const label of ['Prezzo medio pagato', 'Pagate in tutto', 'Incasso', 'Sul prezzo pagato', 'Rendimento annuo', 'Azioni che ti restano']) {
+    await expect(dialog.locator('.fact', { hasText: label })).toBeVisible();
+  }
+  await dialog.getByRole('button', { name: 'Vendi' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // The portfolio says what each share cost, and the page of the company since when they are held.
+  await page.getByRole('navigation').getByRole('link', { name: 'Portafoglio' }).click();
+  await expect(page.getByRole('columnheader', { name: 'Per azione' })).toBeVisible();
+  await page.getByTestId('portfolio-table').locator('.company-link').first().click();
+  await page.getByTestId('action-panel').getByRole('button', { name: 'Vendi azioni' }).click();
+  await expect(page.getByTestId('action-panel')).toContainText(/In media €\s[\d.,]+ l’una\. Le possiedi da 1 mese\./);
+});

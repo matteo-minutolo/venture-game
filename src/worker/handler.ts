@@ -2,10 +2,12 @@
  * What the simulation worker does with its messages and its time. It knows
  * nothing about the Worker API, so that it can be driven directly in tests.
  */
-import { rawFittizioIt } from '../datapacks/fittizio-it';
-import { loadDataPack } from '../engine/datapack';
+import { rawFittizioIt, rawFittizioItProfiles } from '../datapacks/fittizio-it';
+import { loadDataPack, loadProfileContent } from '../engine/datapack';
+import type { DataPack, ProfileContent } from '../engine/datapack';
 import { addPlayer, applyCommand } from '../engine/player';
 import { checkInvariants } from '../engine/invariants';
+import { profileView } from '../engine/profile';
 import { deserialize, SaveError, serialize } from '../engine/save';
 import { advanceDay } from '../engine/tick';
 import { WORLD } from '../engine/types';
@@ -29,6 +31,17 @@ const MAX_ELAPSED_MS = 1000;
 
 type Query = (w: World, obs: Id, args: unknown[]) => unknown;
 
+let profiles: ProfileContent | null = null;
+
+/**
+ * The words about companies that come with the game, checked once. They are not in
+ * the saved world: a game begun before they were written reads them all the same.
+ */
+function profileContent(pack: DataPack): ProfileContent {
+  profiles ??= loadProfileContent(rawFittizioItProfiles, pack);
+  return profiles;
+}
+
 const QUERIES: Record<string, Query> = {
   header: (w, obs) => headerView(w, obs),
   companies: (w, obs, [filter, sort, offset, limit]) =>
@@ -36,6 +49,7 @@ const QUERIES: Record<string, Query> = {
       w, obs, filter as CompanyFilter, sort as CompanySort, offset as number, limit as number,
     ),
   company: (w, obs, [id]) => companyView(w, obs, id as Id),
+  profile: (w, obs, [id]) => profileView(w, obs, id as Id, profileContent(w.pack)),
   news: (w, obs, [offset, limit, onlyMine, kinds]) =>
     newsView(
       w, obs, offset as number, limit as number, onlyMine as boolean, kinds as NewsKind[] | undefined,

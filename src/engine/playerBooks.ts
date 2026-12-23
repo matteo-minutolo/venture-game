@@ -30,8 +30,13 @@ function payTax(w: World, taxable: Cents): Cents {
 export function onPlayerPurchase(w: World, holderId: Id, companyId: Id, paid: Cents): void {
   const player = playerOf(w);
   if (player?.id !== holderId || paid === 0) return;
-  const { costBasis } = player.state;
-  costBasis[companyId] = (costBasis[companyId] ?? 0) + paid;
+  const { costBasis, costDay } = player.state;
+  const before = costBasis[companyId] ?? 0;
+  const since = costDay[companyId];
+  // The day moves towards today by the part of the money that is spent today.
+  if (before === 0) costDay[companyId] = w.day;
+  else if (since !== undefined) costDay[companyId] = since + Math.round(((w.day - since) * paid) / (before + paid));
+  costBasis[companyId] = before + paid;
 }
 
 /**
@@ -49,8 +54,10 @@ export function realise(w: World, companyId: Id, sharesSold: number, proceeds: C
 
   const basis = state.costBasis[companyId] ?? 0;
   const cost = mulDiv(basis, sharesSold, held).quotient;
-  if (sharesSold === held) delete state.costBasis[companyId];
-  else state.costBasis[companyId] = basis - cost;
+  if (sharesSold === held) {
+    delete state.costBasis[companyId];
+    delete state.costDay[companyId];
+  } else state.costBasis[companyId] = basis - cost;
 
   const gain = proceeds - cost;
   if (gain <= 0) {

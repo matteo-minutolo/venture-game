@@ -10,6 +10,7 @@ import { createPerson } from './people';
 import { onPlayerProceeds } from './playerBooks';
 import { chance, pick, randInt, randNormal } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
+import { forgetStory, recordStory } from './story';
 import { WORLD } from './types';
 import type { Cents, Company, Id, Motion, Tombstone, World } from './types';
 import { companiesById, companyOf, mulDiv } from './util';
@@ -298,6 +299,11 @@ export function endCompany(
     id: companyId, name, sectorId, foundedDay, endedDay: w.day, fate, ...acquirer,
   };
   delete w.companies[companyId];
+  forgetStory(w, companyId);
+  // A company that buys another goes on: it is part of its story.
+  if (acquirerId !== undefined && w.companies[acquirerId] !== undefined) {
+    recordStory(w, acquirerId, 'bought', { ref: companyId });
+  }
   w.companyIds.splice(w.companyIds.indexOf(companyId), 1);
   countName(w, name, -1);
   const data: Record<string, number | string> = { name };

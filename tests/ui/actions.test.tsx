@@ -186,6 +186,24 @@ describe('listed shares', () => {
     expect(screen.getByRole('alert').textContent).toBe(text.errors.volumeCap);
   });
 
+  test('what is held is told with what each share cost and since when, and a sale with its yearly return', async () => {
+    const held = position({
+      cash: 10_000_00, shares: 400, cost: 2_000_00, sellableToday: 300, heldSinceIso: '2024-09-23', heldDays: 830, costDays: 730,
+    });
+    await openPage({ ...listed, position: held });
+    // Said to whoever is about to sell; elsewhere the panel has no room for a line more.
+    expect(screen.getByTestId('action-panel').textContent).toContain('Possiedi 400 azioni (0,40%), pagate €\u00a02.000.');
+    expect(screen.getByTestId('action-panel').textContent).not.toContain('In media');
+    press('Vendi azioni');
+    expect(screen.getByTestId('action-panel').textContent)
+      .toContain('Possiedi 400 azioni (0,40%), pagate €\u00a02.000. In media €\u00a05 l’una. Le possiedi da 2 anni e 3 mesi.');
+    write('Numero di azioni', '200');
+    press('Vendi');
+    // Sold for 2,500 what cost 1,000 two years ago: two and a half times, 58% a year.
+    expect(facts()).toMatchObject({ 'Sul prezzo pagato': '+150,0%', 'Rendimento annuo': '+58,1% l’anno' });
+    expect(dialog().querySelector('.gain')!.textContent).toBe('€\u00a01.500');
+  });
+
   test('selling tells the tax on the gain, once past losses are used up', async () => {
     const { commands } = await openPage(listed);
     press('Vendi azioni');
@@ -193,10 +211,11 @@ describe('listed shares', () => {
     expect(screen.getByRole('alert').textContent).toBe(text.errors.volumeCap);
     write('Numero di azioni', '200');
     press('Vendi');
-    // Sold for 2,500 what cost 1,000: 26% of 1,500 - 500.
+    // Sold for 2,500 what cost 1,000, € 5 a share: 26% of 1,500 - 500. When they were bought is not known.
     expect(facts()).toEqual({
-      Incasso: '€\u00a02.500', Guadagno: '€\u00a01.500', 'Imposta stimata': '€\u00a0260', 'La tua quota dopo': '0,20%',
-      'Cassa dopo': '€\u00a012.240',
+      'Prezzo medio pagato': '€\u00a05 per azione', 'Pagate in tutto': '€\u00a01.000',
+      Incasso: '€\u00a02.500', Guadagno: '€\u00a01.500', 'Sul prezzo pagato': '+150,0%', 'Rendimento annuo': 'non disponibile',
+      'Imposta stimata': '€\u00a0260', 'La tua quota dopo': '0,20%', 'Cassa dopo': '€\u00a012.240',
     });
     await confirm();
     expect(commands).toEqual([{ c: 'tradeListed', companyId: 20, side: 'sell', shares: 200 }]);

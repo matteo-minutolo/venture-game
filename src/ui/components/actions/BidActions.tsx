@@ -3,11 +3,12 @@ import { useState } from 'react';
 import type { BidView, RulesView } from '../../../engine/viewTypes';
 import { fmtExactMoney, fmtNumber, fmtShares } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
-import { saleOutcome } from '../../deals';
+import { saleFigures } from '../../deals';
 import { useStore } from '../../store';
 import { AmountInput } from '../AmountInput';
 import { Dialog, ProposalButton } from '../ConfirmDialog';
 import type { Proposal } from '../ConfirmDialog';
+import { costFacts, gainFacts } from '../SaleFacts';
 import { rateText } from './ActionForm';
 
 const t = it.deals.bid;
@@ -39,9 +40,7 @@ function AcceptDialog({ bid, rules, onClose }: { bid: BidView; rules: RulesView;
   };
   // Nothing is sold of nothing: the shares may have gone while the list was open.
   const sold = Math.min(shares ?? 0, bid.held);
-  const proceeds = sold * bid.pricePerShare;
-  const position = { cost: bid.cost, shares: Math.max(1, bid.held), lossCarry: bid.lossCarry };
-  const { gain, tax } = saleOutcome(position, sold, proceeds, rules.taxRate);
+  const figures = saleFigures({ ...bid, shares: bid.held }, sold, bid.pricePerShare, { taxRate: rules.taxRate, dealingCost: 0 });
   const act = async () => {
     if (shares === null) return it.errors.invalidShares;
     const why = await run({ c: 'acceptBid', bidId: bid.id, shares });
@@ -59,10 +58,11 @@ function AcceptDialog({ bid, rules, onClose }: { bid: BidView; rules: RulesView;
       title={fill(t.acceptTitle, words)}
       text={fill(t.acceptText, words)}
       facts={shares === null ? [] : [
-        { label: t.proceeds, value: fmtExactMoney(proceeds) },
-        { label: gain < 0 ? a.loss : a.gain, value: fmtExactMoney(Math.abs(gain)) },
-        { label: a.tax, value: tax === 0 ? a.noTax : fmtExactMoney(tax) },
-        { label: t.left, value: fmtNumber(bid.held - sold) },
+        ...costFacts(figures),
+        { label: t.proceeds, value: fmtExactMoney(figures.proceeds) },
+        ...gainFacts(figures, bid.costDays, a),
+        { label: a.tax, value: figures.tax === 0 ? a.noTax : fmtExactMoney(figures.tax) },
+        { label: t.left, value: fmtNumber(figures.left) },
       ]}
       note={fill(a.taxLaterNote, { rate: rateText(rules.taxRate) })}
       action={t.sell}

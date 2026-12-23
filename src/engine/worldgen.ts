@@ -16,6 +16,8 @@ import type { PastHeat } from './cycles';
 import { initialMarkets } from './macro';
 import { createPerson, randomBirthDay } from './people';
 import { chance, pick, rand, randInt, randNormal, seedRng } from './rng';
+import { roundLabel } from './rounds';
+import { recordStory } from './story';
 import { advanceDays } from './tick';
 import { DEFAULT_PAUSE_THRESHOLD, PUBLIC, WORLD } from './types';
 import type {
@@ -23,7 +25,7 @@ import type {
 } from './types';
 import { annualRevenue, trueValuation, trueValuePerShare } from './valuation';
 
-const WORLD_VERSION = 4;
+const WORLD_VERSION = 5;
 const DEFAULT_START = '2027-01-01';
 /** The youngest age at which a person can have invested. */
 const INVESTOR_MIN_AGE_DAYS = 22 * 366;
@@ -64,6 +66,7 @@ function emptyWorld(pack: DataPack, seed: number, day: Day, startDay: Day): Worl
     rounds: {},
     roundIds: [],
     news: [],
+    stories: {},
     playerNewsCount: 0,
     heldSince: {},
     tradedToday: {},
@@ -215,6 +218,7 @@ function addPastRounds(w: World, investors: InvestorFinder, c: Company): void {
     const each = Math.max(1, Math.floor(shares / backers.length));
     w.day = day; // the day their holdings start
     for (const backer of backers) issueShares(w, c.id, backer, each);
+    recordStory(w, c.id, 'round', { label: roundLabel(c.roundsClosed) });
     c.roundsClosed += 1;
   });
   w.day = today;
@@ -296,6 +300,7 @@ function maybeList(w: World, c: Company): void {
   const today = w.day;
   w.day = randInt(w, Math.floor((c.foundedDay + today) / 2), today);
   issueShares(w, c.id, PUBLIC, sharesForPart(c, between(w, ipoFloat)));
+  recordStory(w, c.id, 'ipo');
   w.day = today;
   c.listed = true;
   const { reversion, sd } = model.stockMarket.view;

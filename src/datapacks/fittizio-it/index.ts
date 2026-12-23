@@ -4,7 +4,14 @@
  */
 import names from './names.json';
 import params from './params.json';
+import profiles from './profiles.json';
 import sectors from './sectors.json';
+
+/**
+ * What its companies do, and where: words for their pages, kept apart from the
+ * world. Pass them through `loadProfileContent` (engine) before use.
+ */
+export const rawFittizioItProfiles: unknown = profiles;
 
 export const rawFittizioIt = {
   id: 'fittizio-it',

@@ -82,7 +82,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   sectorPhase: { open: ['sectorId', 'phase'], money: [] },
 };
 
-function personName(w: World, id: Id): string | null {
+export function personName(w: World, id: Id): string | null {
   const p = w.persons[id];
   return p === undefined ? null : `${p.firstName} ${p.lastName}`;
 }
@@ -96,7 +96,7 @@ function holderOf(w: World, id: Id): { name: string; kind: string } {
   return { name: companyOf(w, id).name, kind: 'company' };
 }
 
-function acquirerOf(w: World, id: unknown): AcquirerView | null {
+export function acquirerOf(w: World, id: unknown): AcquirerView | null {
   if (typeof id !== 'number') return null;
   const company = w.companies[id] ?? w.tombstones[id];
   if (company !== undefined) return { id, name: company.name, isCompany: true };
@@ -108,7 +108,7 @@ function acquirerOf(w: World, id: unknown): AcquirerView | null {
  * Whose eyes a company is seen through. All outsiders see the same public
  * figures: a second estimate of their own would narrow them down.
  */
-function eyesOn(w: World, obs: Id, c: Company): Id {
+export function eyesOn(w: World, obs: Id, c: Company): Id {
   return accessOf(w, obs, c) === 'outsider' ? WORLD : obs;
 }
 
@@ -335,7 +335,7 @@ function newsDetails(w: World, obs: Id, n: News): News['data'] {
 }
 
 /** The persons who have been there since the beginning, by name. */
-function foundersOf(w: World, c: Company): string[] {
+export function foundersOf(w: World, c: Company): string[] {
   return holdersOf(w, c.id)
     .filter(({ holderId }) => isFounder(w, c, holderId))
     .map(({ holderId }) => personName(w, holderId)!);
@@ -582,6 +582,19 @@ function offerView(w: World, o: BuyOffer): OfferView {
   };
 }
 
+/** Since when the observer has held shares of the company, and how long ago the player paid for them. */
+function heldFor(
+  w: World, obs: Id, state: PlayerState, companyId: Id,
+): Pick<PositionView, 'heldSinceIso' | 'heldDays' | 'costDays'> {
+  const since = w.heldSince[`${obs}:${companyId}`];
+  const paidOn = state.costDay[companyId];
+  return {
+    heldSinceIso: since === undefined ? null : isoFromDay(since),
+    heldDays: since === undefined ? null : w.day - since,
+    costDays: paidOn === undefined ? null : w.day - paidOn,
+  };
+}
+
 function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
   const company = companyOf(w, b.companyId);
   const { low, high, exact } = estimate(w, obs, company, 'valuation');
@@ -600,6 +613,8 @@ function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
     held,
     cost: state.costBasis[company.id] ?? 0,
     lossCarry: state.lossCarry,
+    ...heldFor(w, obs, state, company.id),
+    sharesOutstanding: company.sharesOutstanding,
     pricePerShare: price,
     estimate: perShare,
     verdict: price < perShare.low ? 'below' : price > perShare.high ? 'above' : 'within',
@@ -635,6 +650,7 @@ function positionView(w: World, obs: Id, c: Company): PositionView | null {
     cash: balance(w, obs),
     shares,
     cost: state.costBasis[c.id] ?? 0,
+    ...heldFor(w, obs, state, c.id),
     lossCarry: state.lossCarry,
     forSale: sharesForSale(w, c.id),
     buyableToday: Math.min(tradable, c.shares[PUBLIC] ?? 0),
@@ -851,6 +867,7 @@ export function portfolioView(w: World, obs: Id): PortfolioRow[] {
       stake: stake(w, companyId, obs),
       shares: c.shares[obs]!,
       cost,
+      ...heldFor(w, obs, state, companyId),
       value,
       gainPct: { low: gain(value.low), high: gain(value.high), exact: value.exact },
     };

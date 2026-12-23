@@ -2,10 +2,11 @@ import { useState } from 'react';
 import type { Cents } from '../../../engine/types';
 import { fmtExactMoney, fmtNumber, fmtShares, fmtStake } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
-import { saleOutcome } from '../../deals';
+import { saleFigures } from '../../deals';
 import { AmountInput } from '../AmountInput';
 import type { Proposal } from '../ConfirmDialog';
 import { Fact } from '../Panel';
+import { costFacts, gainFacts } from '../SaleFacts';
 import { ActionForm, rateText } from './ActionForm';
 import type { ActionProps } from './ActionForm';
 
@@ -35,17 +36,17 @@ function purchase({ view, row, position, rules, price }: Trade, shares: number):
 }
 
 function sale({ view, row, position, rules, price }: Trade, shares: number): Proposal {
-  const cost = Math.round(shares * price * rules.dealingCost);
-  const total = shares * price - cost;
-  const { gain, tax } = saleOutcome(position, shares, total, rules.taxRate);
+  const figures = saleFigures(position, shares, price, rules);
+  const { fees: cost, proceeds: total, tax } = figures;
   const words = { shares: fmtShares(shares), company: row.name, price: fmtExactMoney(price) };
   return {
     title: t.confirmSell,
     text: fill(t.confirmSellText, words),
     facts: [
+      ...costFacts(figures),
       ...costFact(cost),
       { label: t.proceeds, value: fmtExactMoney(total) },
-      { label: gain < 0 ? t.loss : t.gain, value: fmtExactMoney(Math.abs(gain)) },
+      ...gainFacts(figures, position.costDays, t),
       { label: t.tax, value: tax === 0 ? t.noTax : fmtExactMoney(tax) },
       { label: t.stakeAfter, value: fmtStake((position.shares - shares) / view.sharesOutstanding) },
       { label: t.cashAfter, value: fmtExactMoney(position.cash + total - tax) },

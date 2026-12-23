@@ -230,6 +230,19 @@ export interface News {
   concernsPlayer: boolean;
 }
 
+/** What a company's story tells of. */
+export type StoryKind = 'round' | 'roundFailed' | 'ceo' | 'ipo' | 'takenOver' | 'bought' | 'doubled';
+
+/** Something everybody could see happen to a company (kept by story.ts): never an amount. */
+export interface StoryEvent {
+  day: Day;
+  kind: StoryKind;
+  /** The new CEO, the fund that took the company over, or the company it bought; null otherwise. */
+  ref: Id | null;
+  /** Of a funding round; null otherwise. */
+  label: Round['label'] | null;
+}
+
 /** What an observer knows of a figure (see knowledge.ts); `low` equals `high` when exact. */
 export interface Estimate {
   low: Cents;
@@ -325,6 +338,11 @@ export interface PlayerState {
   salaryM: Cents;
   /** By company held: what the shares still held were paid. */
   costBasis: Record<Id, Cents>;
+  /**
+   * By company held: the day on which that money was spent, on average by amount.
+   * Missing for shares bought before the game kept it: nothing is made up for them.
+   */
+  costDay: Record<Id, Day>;
   /** Past losses not yet set against a gain. */
   lossCarry: Cents;
   taxPaidTotal: Cents;
@@ -374,6 +392,11 @@ export interface World {
   roundIds: Id[];
   /** Oldest first. */
   news: News[];
+  /**
+   * By living company, what has happened to it in public, oldest first and never
+   * more than `MAX_STORY` (kept by story.ts). Like the log, nothing in the world reads it.
+   */
+  stories: Record<Id, StoryEvent[]>;
   /** How many entries of `news` concern the player (kept by news.ts). */
   playerNewsCount: number;
   /** "holderId:companyId" -> day the holding last started (kept by captable.ts). */

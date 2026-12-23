@@ -10,6 +10,7 @@ import { chooseTicket, investorChoosiness, lookersToday } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
 import { onPlayerPurchase, openOffersTotal } from './playerBooks';
+import { recordStory } from './story';
 import { hash01 } from './rng';
 import { ESCROW } from './types';
 import type { Cents, Company, Id, Motion, Round, World } from './types';
@@ -29,6 +30,11 @@ const PRICE_SALT = 2;
 
 /** By number of rounds closed before; later ones are all 'D+'. */
 const LABELS = ['pre-seed', 'seed', 'A', 'B', 'C'] as const;
+
+/** What the next round of a company is called, by how many it has closed. */
+export function roundLabel(roundsClosed: number): Round['label'] {
+  return LABELS[roundsClosed] ?? 'D+';
+}
 
 function roundOf(w: World, roundId: Id): Round {
   const round = w.rounds[roundId];
@@ -119,7 +125,7 @@ export function openRound(w: World, companyId: Id, targetAmount: Cents): Round {
   const round: Round = {
     id,
     companyId,
-    label: LABELS[company.roundsClosed] ?? 'D+',
+    label: roundLabel(company.roundsClosed),
     targetAmount,
     pricePerShare: Math.max(1, Math.round(perShare)),
     minTicket: Math.max(minTicketFloor, Math.round(MIN_TICKET_SHARE * targetAmount)),
@@ -261,6 +267,7 @@ function closeRound(w: World, round: Round): void {
   if (!results.some((r) => r.won > 0)) {
     refundAll(w, round, 'failed');
     company.lastFailedRoundDay = w.day;
+    recordStory(w, company.id, 'roundFailed', { label: round.label });
     reportRound(w, company, round, 'roundFailed');
     reportAllotment(w, round, 0);
     return;
@@ -275,6 +282,7 @@ function closeRound(w: World, round: Round): void {
   }
   round.status = 'closed';
   company.roundsClosed += 1;
+  recordStory(w, company.id, 'round', { label: round.label });
   reportRound(w, company, round, 'roundClosed');
   reportAllotment(w, round, results.find((r) => r.holderId === w.playerId)?.won ?? 0);
 }

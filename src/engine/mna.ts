@@ -9,6 +9,7 @@ import { cancelPendingOn } from './pending';
 import { onPlayerProceeds } from './playerBooks';
 import { chance, rand } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
+import { recordStory } from './story';
 import type { Cents, Company, Id, World } from './types';
 import { companiesById, companyOf } from './util';
 import { trueValuation, trueValuePerShare } from './valuation';
@@ -167,6 +168,7 @@ function takeOver(w: World, target: Company, fundId: Id): void {
   voidRoundsOf(w, target.id);
   // It was the former holders who wanted to sell.
   target.seekingSaleUntil = null;
+  recordStory(w, target.id, 'takenOver', { ref: fundId });
   const data = { name: target.name, acquirerId: fundId };
   addNews(w, { kind: 'acquired', companyId: target.id, personId: null, data }, aboutPlayer);
 }

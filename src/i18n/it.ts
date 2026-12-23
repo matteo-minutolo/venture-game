@@ -2,7 +2,7 @@
  * Every string the player sees, in Italian. Components hold no literals.
  * Words in {braces} are filled in by the interface, some of them with links.
  */
-import type { CompanySort } from '../engine/viewTypes';
+import type { CompanySort, SizeClass } from '../engine/viewTypes';
 import type {
   ErrorCode, MotionKind, NewsKind, PlayerSetup, ProposableKind, ProposalBlock, Round, Stage, Tombstone,
   SectorPhase, Trend,
@@ -185,6 +185,140 @@ const fateText: Record<Tombstone['fate'], string> = {
   liquidated: 'I soci hanno deciso di chiudere l’azienda e di dividersi quel che restava.',
 };
 
+/**
+ * The profile of a company. Each list holds several ways of saying the same thing:
+ * one is chosen for each company, always the same, so that two companies seldom
+ * read alike. `{inTown}` comes with its preposition («a Brescia», «ad Ancona»), and
+ * so does `{toClients}`; `{does}` and `{did}` follow the name of the company.
+ */
+const profile = {
+  title: 'Profilo',
+  storyTitle: 'Storia',
+  allStory: 'Mostra tutta la storia ({n})',
+  lessStory: 'Mostra solo gli ultimi fatti',
+  /** Where and when it was born: without founders, with one, with several. */
+  origin: [
+    {
+      none: '{name} nasce {inTown} nel {year}.',
+      one: '{name} nasce {inTown} nel {year}, per iniziativa di {founders}.',
+      many: '{name} nasce {inTown} nel {year}, per iniziativa di {founders}.',
+    },
+    {
+      none: '{name} è stata fondata nel {year} {inTown}.',
+      one: '{name} è stata fondata nel {year} {inTown} da {founders}.',
+      many: '{name} è stata fondata nel {year} {inTown} da {founders}.',
+    },
+    {
+      none: 'La storia di {name} comincia {inTown} nel {year}.',
+      one: 'La storia di {name} comincia {inTown} nel {year}, quando {founders} avvia l’attività.',
+      many: 'La storia di {name} comincia {inTown} nel {year}, quando {founders} avviano l’attività.',
+    },
+    {
+      none: '{name} ha sede {inTown} ed è attiva dal {year}.',
+      one: '{name} ha sede {inTown} ed è attiva dal {year}; l’ha fondata {founders}.',
+      many: '{name} ha sede {inTown} ed è attiva dal {year}; l’hanno fondata {founders}.',
+    },
+  ],
+  /** The second way of telling the origin, with what the company does in the same sentence. */
+  originWithActivity: {
+    none: 'Fondata nel {year} {inTown}, {name} {does}.',
+    some: 'Fondata nel {year} {inTown} da {founders}, {name} {does}.',
+  },
+  /** What it does; `{Does}` begins with a capital letter. */
+  activity: ['{Does}.', 'L’azienda {does}.'],
+  /** The same of a company that sells nothing yet. */
+  activityIdea: ['Il progetto è un’azienda che {does}.', 'L’idea di partenza: un’azienda che {does}.'],
+  /** For whom it works and where its money comes from. */
+  money: [
+    'I clienti sono soprattutto {clients}; il grosso dei ricavi arriva {from}.',
+    'Lavora soprattutto per {clients} e guadagna {from}.',
+    'Si rivolge {toClients}, e i ricavi vengono in gran parte {from}.',
+    'Tra i clienti ci sono {clients}; gran parte del fatturato arriva {from}.',
+  ],
+  moneyIdea: [
+    'Si rivolge {toClients} e conta di guadagnare {from}.',
+    'Ha in mente come clienti {clients}; i ricavi dovrebbero arrivare {from}.',
+  ],
+  /**
+   * Where it stands today. `{listing}` is one of those below, `{Listing}` the same with
+   * a capital letter, `{andListing}` the same joined to what comes before.
+   */
+  today: [
+    'Oggi è {size} {stage}{andListing}.',
+    '{age} è {size} {stage}; {listing}.',
+    '{Listing}: oggi è {size} {stage}.',
+  ],
+  age: { none: 'Nata da meno di un anno,', one: 'A un anno dalla nascita', many: 'A {n} anni dalla nascita' },
+  listing: {
+    no: 'non è quotata in borsa',
+    yes: 'è quotata in borsa',
+    since: 'è quotata in borsa dal {year}',
+  },
+  andListing: {
+    no: ', e non è quotata in borsa',
+    yes: ' ed è quotata in borsa',
+    since: ' ed è quotata in borsa dal {year}',
+  },
+  /** After «è». */
+  size: {
+    tiny: 'una realtà molto piccola',
+    small: 'una piccola azienda',
+    medium: 'un’azienda di medie dimensioni',
+    large: 'una grande azienda',
+    group: 'un grande gruppo',
+  } satisfies Record<SizeClass, string>,
+  /** After the size. */
+  stage: {
+    idea: 'ancora allo stadio di idea',
+    seed: 'in fase di avvio',
+    early: 'alla sua prima crescita',
+    growth: 'in piena espansione',
+    mature: 'che ha raggiunto la maturità',
+    decline: 'in declino',
+  } satisfies Record<Stage, string>,
+  /** Of a company that is no more: where it came from and what it did. */
+  ended: ['{name} era nata {inTown} nel {year} e {did}.', 'Fondata {inTown} nel {year}, {name} {did}.'],
+  /** Of one that lasted too little to have done much. */
+  endedYoung: [
+    '{name} era nata {inTown} nel {year} per diventare un’azienda che {does}.',
+    'Fondata {inTown} nel {year}, {name} voleva essere un’azienda che {does}.',
+  ],
+  endedPlain: ['{name} era nata {inTown} nel {year}.', '{name} era stata fondata {inTown} nel {year}.'],
+  /** How it ended; `{life}` is one of those below. */
+  fate: {
+    bankrupt: ['È fallita nel {end}, dopo {life}.', 'Nel {end}, dopo {life}, è fallita.'],
+    liquidated: [
+      'Nel {end} i soci l’hanno messa in liquidazione, dopo {life}.',
+      'È stata liquidata dai soci nel {end}, dopo {life}.',
+    ],
+    acquired: [
+      'Nel {end}, dopo {life}, è stata acquisita da {acquirer}.',
+      'È stata acquisita da {acquirer} nel {end}: da allora non esiste più come azienda a sé.',
+    ],
+    acquiredByUnknown: ['Nel {end}, dopo {life}, è stata acquisita.', 'È stata acquisita nel {end}, dopo {life}.'],
+  },
+  life: { none: 'meno di un anno di attività', one: 'un anno di attività', many: '{n} anni di attività' },
+  /** One line of the story; `{name}` may become a link. */
+  story: {
+    founded: 'Nasce {inTown}.',
+    foundedBy: 'Nasce {inTown}, fondata da {founders}.',
+    round: 'Chiude {round}.',
+    roundFailed: 'Non trova abbastanza investitori per {round}.',
+    ceo: '{name} diventa amministratore delegato.',
+    ceoUnknown: 'Cambia amministratore delegato.',
+    ipo: 'Si quota in borsa.',
+    takenOver: '{name} ne compra tutte le azioni.',
+    takenOverUnknown: 'Un fondo ne compra tutte le azioni.',
+    bought: 'Acquisisce {name}.',
+    boughtUnknown: 'Acquisisce un’altra azienda.',
+    doubled: 'Raddoppia il fatturato in un anno.',
+    bankrupt: 'Fallisce.',
+    liquidated: 'I soci la mettono in liquidazione.',
+    acquired: 'Viene acquisita da {name}.',
+    acquiredUnknown: 'Viene acquisita.',
+  },
+} as const;
+
 /** Why the game says no, one for each refusal of the engine and a few of the interface's own. */
 const errors: Record<
   ErrorCode | 'invalidShares' | 'failed' | 'saveCorrupt' | 'saveTooNew' | 'saveInvalid' | 'saveNotFound' | 'saveFailed' | 'loadFailed'
@@ -337,6 +471,12 @@ export const it = {
     hoursOne: '1 ora',
     days: '{n} giorni',
     daysOne: '1 giorno',
+    monthsMany: '{n} mesi',
+    monthsOne: '1 mese',
+    yearsMany: '{n} anni',
+    yearsOne: '1 anno',
+    yearsAndMonths: '{years} e {months}',
+    heldToday: 'oggi',
   },
   title: {
     lead: 'Duemila aziende italiane nascono, raccolgono capitali, si comprano e falliscono. Anche senza di te.',
@@ -527,6 +667,10 @@ export const it = {
     nothing: 'Per ora qui non puoi fare nulla: non c’è un aumento di capitale aperto e nessun socio può vendere.',
     holding: 'Possiedi {shares} ({stake}), pagate {cost}.',
     holdingOne: 'Possiedi {shares} ({stake}), pagata {cost}.',
+    /** After one of the two above, for more than one share. */
+    holdingAvg: 'In media {avg} l’una.',
+    holdingSince: 'Le possiedi da {time}.',
+    holdingSinceOne: 'La possiedi da {time}.',
     amount: 'Importo',
     shares: 'Numero di azioni',
     price: 'Prezzo per azione',
@@ -640,6 +784,30 @@ export const it = {
     withdrawListingText: 'Togli dalla vendita {shares} di {company}. La tua quota non cambia.',
     doneWithdrawListing: 'Fatto: la messa in vendita è annullata.',
   },
+  /** What a sale of the player's shares comes to, against what they paid: wherever they decide to sell. */
+  sale: {
+    avgCost: 'Prezzo medio pagato',
+    avgCostHelp: 'Quanto ti è costata in media ognuna delle azioni che possiedi, commissioni di borsa comprese.',
+    perShare: '{amount} per azione',
+    noCost: 'non le hai pagate',
+    costOfSold: 'Pagate in tutto',
+    costOfSoldHelp: 'Quanto ti sono costate le azioni che venderesti.',
+    gainPct: 'Sul prezzo pagato',
+    gainWithPct: '{amount} ({pct})',
+    yearly: 'Rendimento annuo',
+    yearlyHelp:
+      'Il guadagno o la perdita, prima delle imposte, come un tanto all’anno da quando hai speso i soldi. Se hai comprato in più volte, pesa di più la data in cui hai speso di più.',
+    yearlyValue: '{pct} l’anno',
+    yearlyTooSoon: 'troppo presto per dirlo',
+    yearlyTooSoonHelp: 'Hai speso questi soldi da meno di tre mesi: un rendimento annuo direbbe poco.',
+    yearlyUnknown: 'non disponibile',
+    yearlyUnknownHelp:
+      'Hai comprato queste azioni prima che il gioco tenesse nota della data di acquisto. Per le azioni che compri da ora in poi il rendimento annuo c’è.',
+    held: 'Le possiedi da',
+    heldValue: '{time}',
+    heldSince: 'Dal {date}.',
+    net: 'Incasso dopo le imposte',
+  },
   overview: {
     title: 'Panoramica',
     cash: 'Cassa',
@@ -703,8 +871,9 @@ export const it = {
     gain: 'Guadagno o perdita',
     column: {
       name: 'Azienda', stage: 'Fase', stake: 'Quota', shares: 'Azioni', cost: 'Pagato', value: 'Valore',
-      gain: 'Rendimento', status: 'Situazione',
+      gain: 'Rendimento', status: 'Situazione', each: 'Per azione',
     },
+    eachHelp: 'Quanto hai pagato in media ogni azione, commissioni di borsa comprese.',
     empty: 'Non possiedi ancora partecipazioni.',
     emptyHelp: 'Quando un aumento di capitale si chiude, o compri azioni in borsa o da un socio, le trovi qui.',
     toDeals: 'Guarda gli aumenti di capitale aperti',
@@ -739,10 +908,23 @@ export const it = {
       estimate: 'Tua stima', offer: 'Confronto', minTicket: 'Minimo', closes: 'Chiude', amount: 'Messi da parte', price: 'Per azione',
       stake: 'Quota, circa', seller: 'Socio', shares: 'Azioni', decides: 'Risponde entro', asked: 'Totale richiesto',
       since: 'Dal', notes: 'Da sapere', action: '',
-      buyer: 'Chi offre', total: 'Totale', shareEstimate: 'Tua stima per azione', expires: 'Scade',
     },
     /** A bid received for the player's shares. */
     bid: {
+      /** The card of a bid: who asks for what, then the three sets of figures. */
+      asks: '{name} vuole comprare {shares}: {part} delle tue.',
+      asksAll: '{name} vuole comprare tutte le tue azioni: {shares}.',
+      /** `{days}` as for a round: «fra 14 giorni», «oggi». */
+      expires: 'Scade {days}',
+      paid: 'Quanto le hai pagate',
+      offered: 'Quanto ti offrono',
+      outcome: 'Cosa ci guadagni',
+      outcomeLoss: 'Cosa ci perdi',
+      price: 'Prezzo offerto',
+      estimate: 'Tua stima',
+      after: 'Se vendi {shares} te ne restano {left} ({stake} dell’azienda).',
+      afterNone: 'Se vendi {shares} non ti resta nessuna azione di {company}.',
+      computedOn: 'I conti sono fatti su {shares}, quelle che puoi vendere adesso: le altre le hai messe in vendita.',
       accept: 'Accetta',
       refuse: 'Rifiuta',
       verdictHelp: 'Il prezzo offerto per azione, rispetto alla tua stima di quanto costa oggi un’azione. La stima conta già le stelle che vedono tutti.',
@@ -1138,6 +1320,7 @@ export const it = {
     copyLabel: 'Copia il numero del mondo',
     copied: 'Copiato',
   },
+  profile,
   stage,
   trend,
   /** What the trend is read from, for whoever asks. */

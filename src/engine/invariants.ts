@@ -5,6 +5,7 @@
 import { awaitsPlayer } from './governance';
 import { balance, totalCash } from './ledger';
 import { MAX_NET_WORTH_POINTS } from './player';
+import { MAX_STORY } from './story';
 import { escrowExpected } from './rounds';
 import { ESCROW, PUBLIC } from './types';
 import type { Company, Id, World } from './types';
@@ -249,6 +250,10 @@ function checkPlayer(w: World, report: Report): void {
     if (!isPrivate(companyId)) report(`bid ${id}: company ${companyId} is gone or listed`);
     if (buyerId === playerId) report(`bid ${id}: from the player`);
   }
+  for (const [id, day] of Object.entries(player.costDay)) {
+    if (!Number.isInteger(day) || day > w.day) report(`player: shares of company ${id} paid on day ${day}`);
+    if (costBasis[Number(id)] === undefined) report(`player: a day for the cost of company ${id}, but no cost`);
+  }
   for (const [id, day] of Object.entries(player.insiderSince)) {
     if (!Number.isInteger(day) || day > w.day) report(`player: from within company ${id} since ${day}`);
   }
@@ -276,6 +281,17 @@ function checkMarkets(w: World, report: Report): void {
   }
 }
 
+/** Stories are of living companies, in order of time and no longer than they may be. */
+function checkStories(w: World, report: Report): void {
+  for (const [id, story] of Object.entries(w.stories)) {
+    if (w.companies[Number(id)] === undefined) report(`story of company ${id}, which is not there`);
+    if (story.length > MAX_STORY) report(`story of company ${id}: ${story.length} events`);
+    if (story.some((e, i) => !Number.isInteger(e.day) || e.day > w.day || (i > 0 && e.day < story[i - 1]!.day))) {
+      report(`story of company ${id}: not in order of time`);
+    }
+  }
+}
+
 /** Describes everything wrong with the world; empty if it is healthy. */
 export function checkInvariants(w: World): string[] {
   const problems: string[] = [];
@@ -292,6 +308,7 @@ export function checkInvariants(w: World): string[] {
   checkAttention(w, report);
   checkRounds(w, report);
   checkPlayer(w, report);
+  checkStories(w, report);
   checkIds(report, 'companyIds', w.companyIds, w.companies);
   checkIds(report, 'motionIds', w.motionIds, w.motions);
   checkIds(report, 'roundIds', w.roundIds, w.rounds);

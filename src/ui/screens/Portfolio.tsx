@@ -1,5 +1,5 @@
 import type { PortfolioRow } from '../../engine/viewTypes';
-import { fmtGain, fmtNumber, fmtStake } from '../../i18n/format';
+import { fmtExactMoney, fmtGain, fmtNumber, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
@@ -24,7 +24,7 @@ const COLUMNS: Column<PortfolioRow, never>[] = [
   {
     id: 'name',
     title: t.column.name,
-    width: 'minmax(170px, 1.5fr)',
+    width: 'minmax(150px, 1.5fr)',
     cell: (r) => (
       <Link to="company" params={{ companyId: r.companyId }} className="company-link">
         {r.name}
@@ -43,11 +43,19 @@ const COLUMNS: Column<PortfolioRow, never>[] = [
   {
     id: 'shares',
     title: t.column.shares,
-    width: '86px',
+    width: '82px',
     numeric: true,
     cell: (r) => <span className="num">{fmtNumber(r.shares)}</span>,
   },
-  { id: 'cost', title: t.column.cost, width: '104px', numeric: true, cell: (r) => <Money value={r.cost} /> },
+  { id: 'cost', title: t.column.cost, width: '96px', numeric: true, cell: (r) => <Money value={r.cost} /> },
+  {
+    id: 'each',
+    title: t.column.each,
+    width: '84px',
+    numeric: true,
+    cell: (r) =>
+      r.cost === 0 ? it.common.none : <span className="num" title={t.eachHelp}>{fmtExactMoney(Math.round(r.cost / r.shares))}</span>,
+  },
   {
     id: 'value',
     title: t.column.value,
@@ -124,6 +132,8 @@ export function Portfolio() {
                 total={rows.length}
                 rowAt={(i) => rows[i]}
                 onOpen={(r) => go('company', { companyId: r.companyId })}
+                // One column more than fits at the usual distance on a small screen.
+                layout="dense"
               />
             </>
           )}

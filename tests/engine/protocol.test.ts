@@ -71,6 +71,22 @@ describe('sim handler', () => {
     expect(replies[0]).toMatchObject({ value: { rows: [{ rank: 1 }, { rank: 2 }, { rank: 3 }], me: null } });
   });
 
+  it('answers with the profile of a company in the words that come with the game, which no save holds', () => {
+    const { handler, sent } = started();
+    const w = handler.world!;
+    const [id] = w.companyIds;
+    handler.handle({ t: 'query', rid: 1, q: 'profile', args: [id] });
+    handler.handle({ t: 'query', rid: 2, q: 'profile', args: [-1] });
+    const replies = sent.filter((m) => m.t === 'reply');
+    expect(replies[0]).toMatchObject({
+      rid: 1, ok: true,
+      value: { id, status: 'live', name: w.companies[id!]!.name, story: [{ kind: 'founded' }] },
+    });
+    expect((replies[0] as { value: { line: { does: string } } }).value.line.does).toMatch(/^[a-z]/);
+    expect(replies[1]).toMatchObject({ rid: 2, ok: false });
+    expect(serialize(w)).not.toContain('"towns"');
+  });
+
   it('answers a query before any game with an error', () => {
     const { handler, sent } = setup();
     handler.handle({ t: 'query', rid: 1, q: 'header', args: [] });

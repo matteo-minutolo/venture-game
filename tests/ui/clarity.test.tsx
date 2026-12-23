@@ -19,7 +19,8 @@ const QUIET: OverviewView = { netWorthSeries: [], pending: [], pendingRounds: []
 const ANNA = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
 const HOLDING = {
   companyId: 20, name: 'Alfa', sectorId: 'software', stage: 'seed', listed: false, stake: 0.2, shares: 20_000,
-  cost: 100_000_00, value: { low: 180_000_00, high: 220_000_00, exact: false },
+  cost: 100_000_00, heldSinceIso: '2025-01-01', heldDays: 730, costDays: 730,
+  value: { low: 180_000_00, high: 220_000_00, exact: false },
   gainPct: { low: 0.8, high: 1.2, exact: false },
 } as const;
 
@@ -328,7 +329,13 @@ test('an offer for the whole company says what the shares were paid and what wou
   const gain = await show(100_000_00);
   expect(gain).toContain('Quanto le hai pagate€\u00a0100.000');
   expect(gain).toContain('Guadagno, prima delle imposte€\u00a0140.000');
-  expect(await show(300_000_00)).toContain('Perdita€\u00a060.000');
+  // 20,000 shares bought two years ago at € 5 each and sold at € 12: 140% more, 55% a year.
+  expect(gain).toContain('Prezzo medio pagato€\u00a05 per azione');
+  expect(gain).toContain('Sul prezzo pagato+140,0%');
+  expect(gain).toContain('Rendimento annuo+54,9% l’anno');
+  const loss = await show(300_000_00);
+  expect(loss).toContain('Perdita€\u00a060.000');
+  expect(loss).toContain('Sul prezzo pagato−20,0%');
 });
 
 describe('how grown a company is, and how many rounds it has raised', () => {

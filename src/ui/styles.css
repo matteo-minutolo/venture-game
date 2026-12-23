@@ -1465,6 +1465,96 @@ kbd {
   margin-top: 16px;
 }
 
+/* Who the company is: the summary to read, and its story below it, or beside it where there is room. */
+.panel.profile {
+  container-type: inline-size;
+}
+
+.page > .panel.profile {
+  margin-top: 12px;
+}
+
+.profile + .ended {
+  margin-top: 16px;
+}
+
+.profile-body {
+  display: grid;
+  grid-template-columns: minmax(0, 68ch);
+  gap: 14px 48px;
+  align-items: start;
+}
+
+@container (min-width: 900px) {
+  .profile-body {
+    grid-template-columns: minmax(0, 68ch) minmax(280px, 520px);
+    justify-content: start;
+  }
+}
+
+.profile-summary {
+  margin: 0;
+  font: 16px/1.6 var(--serif);
+}
+
+.story h3 {
+  margin: 2px 0 6px;
+  color: var(--ink-soft);
+  font: 600 11px/1.4 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.story ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-left: 1px solid var(--line);
+}
+
+.story li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 10px;
+  padding: 3px 0 3px 14px;
+  font-size: 13px;
+}
+
+.story li::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: 10px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--brass);
+}
+
+.story time {
+  color: var(--ink-soft);
+}
+
+.story li.story-gap {
+  min-height: 12px;
+  padding: 0;
+}
+
+.story li.story-gap::before {
+  top: 2px;
+  left: -1px;
+  width: 1px;
+  height: 8px;
+  border-radius: 0;
+  background: var(--ground);
+  box-shadow: 0 -2px 0 var(--panel), 0 2px 0 var(--panel);
+}
+
+.story .more {
+  margin: 6px 0 0 14px;
+}
+
 .panel header {
   display: flex;
   align-items: center;
@@ -1735,6 +1825,92 @@ kbd {
   justify-content: flex-end;
   gap: 10px;
   white-space: nowrap;
+}
+
+/* The bids received: one card each, with what it takes to judge it. */
+.bid-list {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  overflow-y: auto;
+  padding: 0 var(--gutter) 28px;
+}
+
+.bid-card {
+  padding: 14px 20px 14px;
+  background: var(--panel);
+  border-left: 3px solid var(--brass);
+}
+
+.bid-card header {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+}
+
+.bid-card h3 {
+  font: 400 19px/1.3 var(--serif);
+}
+
+.bid-card header p {
+  flex: 1;
+}
+
+.bid-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 12px;
+  padding: 10px 0 8px;
+  border-block: 1px solid var(--line);
+}
+
+.bid-figures section {
+  padding: 0 24px;
+}
+
+.bid-figures section:first-child {
+  padding-left: 0;
+}
+
+.bid-figures section:last-child {
+  padding-right: 0;
+}
+
+.bid-figures section + section {
+  border-left: 1px solid var(--line);
+}
+
+.bid-figures h4 {
+  margin: 0 0 2px;
+  color: var(--ink-soft);
+  font: 600 11px/1.4 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bid-figures .pairs .fact {
+  min-height: 27px;
+}
+
+.bid-figures dd {
+  white-space: nowrap;
+}
+
+.bid-card footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 12px;
+}
+
+.bid-card footer p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: 13px;
 }
 
 .pending-item {

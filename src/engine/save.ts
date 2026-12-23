@@ -14,7 +14,7 @@ import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
 import type { World } from './types';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 /** From version n to n + 1. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- old shapes have no type
@@ -107,6 +107,55 @@ export const migrations: Record<number, (raw: any) => any> = {
       },
     };
   },
+  /**
+   * 5: every company has a story, of what everybody could see happen to it, and the
+   * player's books know when their money was spent. Of games begun before, the story
+   * holds what can still be told: what the log remembers, when the public first held
+   * the shares of a listed company, the companies bought by one that lives on, and
+   * since when the CEO has led. Nothing is made up: rounds of long ago stay untold,
+   * and the shares the player holds already have no day of purchase.
+   */
+  4: (raw) => {
+    const most = 24;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
+    const stories: Record<string, any[]> = {};
+    const tell = (companyId: unknown, day: number, kind: string, ref: number | null = null, label: string | null = null) => {
+      if (typeof companyId !== 'number' || raw.companies[companyId] === undefined) return;
+      const story = (stories[companyId] ??= []);
+      if (!story.some((e) => e.day === day && e.kind === kind && e.ref === ref)) story.push({ day, kind, ref, label });
+    };
+    const told: Record<string, string> = { roundClosed: 'round', roundFailed: 'roundFailed', ipo: 'ipo', doubled: 'doubled' };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
+    for (const n of raw.news as any[]) {
+      if (told[n.kind] !== undefined) tell(n.companyId, n.day, told[n.kind]!, null, n.data.label ?? null);
+      else if (n.kind === 'ceoChanged') tell(n.companyId, n.day, 'ceo', n.personId);
+      // Of a company that lives on: a fund took it over.
+      else if (n.kind === 'acquired' && typeof n.data.acquirerId === 'number') tell(n.companyId, n.day, 'takenOver', n.data.acquirerId);
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
+    for (const t of Object.values<any>(raw.tombstones)) {
+      if (t.fate === 'acquired' && t.acquirerId !== undefined) tell(t.acquirerId, t.endedDay, 'bought', t.id);
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
+    for (const c of Object.values<any>(raw.companies)) {
+      const since = raw.heldSince[`1:${c.id}`];
+      if (c.listed && since !== undefined && !(stories[c.id] ?? []).some((e) => e.kind === 'ipo')) tell(c.id, since, 'ipo');
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
+    for (const role of raw.roles as any[]) {
+      const company = raw.companies[role.companyId];
+      if (role.kind !== 'ceo' || company === undefined || role.sinceDay <= company.foundedDay) continue;
+      if (company.ceoId === role.personId) tell(role.companyId, role.sinceDay, 'ceo', role.personId);
+    }
+    for (const [id, story] of Object.entries(stories)) {
+      stories[id] = story.sort((a, b) => a.day - b.day).slice(-most);
+    }
+    return {
+      ...raw,
+      stories,
+      player: raw.player === null ? null : { costDay: {}, ...raw.player },
+    };
+  },
 };
 
 /** `corrupt`: not a save at all; `tooNew`: from a later game; `invalid`: a save that cannot be played. */
@@ -156,6 +205,7 @@ const SHAPE: Record<keyof World, Kind> = {
   rounds: 'record',
   roundIds: 'array',
   news: 'array',
+  stories: 'record',
   playerNewsCount: 'integer',
   heldSince: 'record',
   tradedToday: 'record',

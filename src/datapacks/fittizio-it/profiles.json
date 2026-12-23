@@ -1,0 +1,779 @@
+{
+  "towns": [
+    "Brescia",
+    "Bergamo",
+    "Verona",
+    "Padova",
+    "Treviso",
+    "Vicenza",
+    "Modena",
+    "Parma",
+    "Reggio Emilia",
+    "Bologna",
+    "Torino",
+    "Milano",
+    "Monza",
+    "Varese",
+    "Como",
+    "Lecco",
+    "Novara",
+    "Biella",
+    "Cuneo",
+    "Genova",
+    "Savona",
+    "Trento",
+    "Bolzano",
+    "Udine",
+    "Pordenone",
+    "Trieste",
+    "Firenze",
+    "Prato",
+    "Pisa",
+    "Lucca",
+    "Siena",
+    "Arezzo",
+    "Perugia",
+    "Ancona",
+    "Pesaro",
+    "Macerata",
+    "Roma",
+    "Latina",
+    "Pescara",
+    "Teramo",
+    "Napoli",
+    "Salerno",
+    "Caserta",
+    "Avellino",
+    "Bari",
+    "Lecce",
+    "Taranto",
+    "Foggia",
+    "Potenza",
+    "Matera",
+    "Cosenza",
+    "Catanzaro",
+    "Palermo",
+    "Catania",
+    "Messina",
+    "Ragusa",
+    "Cagliari",
+    "Sassari",
+    "Piacenza",
+    "Cremona",
+    "Mantova",
+    "Ferrara",
+    "Ravenna",
+    "Rimini",
+    "Forlì",
+    "Imola",
+    "Carpi",
+    "Sassuolo",
+    "Schio",
+    "Conegliano",
+    "Fabriano",
+    "Empoli",
+    "Alba"
+  ],
+  "lines": {
+    "software": [
+      {
+        "does": "sviluppa programmi gestionali per la contabilità e il magazzino",
+        "did": "sviluppava programmi gestionali per la contabilità e il magazzino",
+        "clients": "piccole e medie imprese e studi di commercialisti",
+        "from": "dai canoni annuali di licenza e dall’assistenza"
+      },
+      {
+        "does": "realizza siti di commercio elettronico e li gestisce per conto dei negozi",
+        "did": "realizzava siti di commercio elettronico e li gestiva per conto dei negozi",
+        "clients": "negozianti e marchi che vogliono vendere in rete",
+        "from": "dai progetti su misura e da una percentuale sulle vendite"
+      },
+      {
+        "does": "offre un servizio in abbonamento per prenotare visite e appuntamenti",
+        "did": "offriva un servizio in abbonamento per prenotare visite e appuntamenti",
+        "clients": "studi medici, palestre e saloni di bellezza",
+        "from": "dagli abbonamenti mensili"
+      },
+      {
+        "does": "protegge le reti aziendali dagli attacchi informatici",
+        "did": "proteggeva le reti aziendali dagli attacchi informatici",
+        "clients": "banche, ospedali ed enti pubblici",
+        "from": "dai contratti di sorveglianza continua e dalle consulenze"
+      },
+      {
+        "does": "sviluppa app per telefoni su commissione",
+        "did": "sviluppava app per telefoni su commissione",
+        "clients": "imprese che vogliono un’app con il proprio marchio",
+        "from": "dai progetti a prezzo fisso e dalla manutenzione successiva"
+      },
+      {
+        "does": "affitta spazio e potenza di calcolo nei propri centri dati",
+        "did": "affittava spazio e potenza di calcolo nei propri centri dati",
+        "clients": "società di software e uffici pubblici",
+        "from": "dai canoni mensili, che crescono con l’uso"
+      },
+      {
+        "does": "produce un programma per gestire turni, presenze e buste paga",
+        "did": "produceva un programma per gestire turni, presenze e buste paga",
+        "clients": "aziende con molti dipendenti e consulenti del lavoro",
+        "from": "dagli abbonamenti, pagati per ogni dipendente gestito"
+      },
+      {
+        "does": "analizza i dati di vendita dei negozi e ne ricava previsioni",
+        "did": "analizzava i dati di vendita dei negozi e ne ricavava previsioni",
+        "clients": "catene di negozi e produttori di largo consumo",
+        "from": "dalle licenze del programma e dai progetti di consulenza"
+      }
+    ],
+    "fintech": [
+      {
+        "does": "gestisce un’app per pagare con il telefono nei negozi",
+        "did": "gestiva un’app per pagare con il telefono nei negozi",
+        "clients": "negozianti, bar e ristoranti",
+        "from": "dalle commissioni su ogni pagamento"
+      },
+      {
+        "does": "anticipa alle imprese l’incasso delle fatture",
+        "did": "anticipava alle imprese l’incasso delle fatture",
+        "clients": "piccole imprese che aspettano mesi per essere pagate",
+        "from": "dallo sconto trattenuto su ogni fattura anticipata"
+      },
+      {
+        "does": "confronta in rete mutui, prestiti e assicurazioni",
+        "did": "confrontava in rete mutui, prestiti e assicurazioni",
+        "clients": "famiglie in cerca di un mutuo o di una polizza",
+        "from": "dalle provvigioni pagate da banche e compagnie"
+      },
+      {
+        "does": "offre un conto corrente tutto digitale, senza sportelli",
+        "did": "offriva un conto corrente tutto digitale, senza sportelli",
+        "clients": "giovani, professionisti e partite IVA",
+        "from": "dai canoni del conto e dalle commissioni sulle carte"
+      },
+      {
+        "does": "presta piccole somme a rate per gli acquisti in negozio e in rete",
+        "did": "prestava piccole somme a rate per gli acquisti in negozio e in rete",
+        "clients": "consumatori che comprano a rate e negozi convenzionati",
+        "from": "dagli interessi e dalle commissioni pagate dai negozi"
+      },
+      {
+        "does": "fornisce alle banche programmi per valutare chi chiede un prestito",
+        "did": "forniva alle banche programmi per valutare chi chiede un prestito",
+        "clients": "banche, finanziarie e società di leasing",
+        "from": "dalle licenze e da un compenso per ogni pratica esaminata"
+      },
+      {
+        "does": "gestisce i risparmi dei clienti con portafogli costruiti da un programma",
+        "did": "gestiva i risparmi dei clienti con portafogli costruiti da un programma",
+        "clients": "risparmiatori con piccoli e medi patrimoni",
+        "from": "da una commissione annua sul denaro gestito"
+      },
+      {
+        "does": "vende polizze assicurative in rete, dall’auto alla casa",
+        "did": "vendeva polizze assicurative in rete, dall’auto alla casa",
+        "clients": "famiglie e proprietari di auto e moto",
+        "from": "dalle provvigioni sulle polizze vendute"
+      }
+    ],
+    "biotech": [
+      {
+        "does": "cerca nuovi farmaci contro i tumori",
+        "did": "cercava nuovi farmaci contro i tumori",
+        "clients": "grandi case farmaceutiche interessate alle sue molecole",
+        "from": "dagli accordi di licenza e dai finanziamenti alla ricerca"
+      },
+      {
+        "does": "sviluppa test genetici per riconoscere presto alcune malattie",
+        "did": "sviluppava test genetici per riconoscere presto alcune malattie",
+        "clients": "ospedali e laboratori di analisi",
+        "from": "dalla vendita dei kit e dalle analisi fatte nei propri laboratori"
+      },
+      {
+        "does": "produce enzimi e lieviti per l’industria alimentare",
+        "did": "produceva enzimi e lieviti per l’industria alimentare",
+        "clients": "birrifici, caseifici e industrie dolciarie",
+        "from": "dalle forniture continuative ai produttori"
+      },
+      {
+        "does": "mette a punto terapie per malattie rare",
+        "did": "metteva a punto terapie per malattie rare",
+        "clients": "centri clinici specializzati e sistemi sanitari",
+        "from": "dai contributi alla ricerca e, in prospettiva, dalla vendita dei farmaci"
+      },
+      {
+        "does": "coltiva cellule e tessuti per la ricerca medica",
+        "did": "coltivava cellule e tessuti per la ricerca medica",
+        "clients": "università, ospedali e laboratori farmaceutici",
+        "from": "dalla vendita di materiali di laboratorio e dai servizi su commissione"
+      },
+      {
+        "does": "seleziona microrganismi utili per proteggere le colture senza pesticidi",
+        "did": "selezionava microrganismi utili per proteggere le colture senza pesticidi",
+        "clients": "cooperative agricole e produttori di sementi",
+        "from": "dalla vendita dei preparati e dalle licenze sui brevetti"
+      },
+      {
+        "does": "conduce studi clinici per conto di chi sviluppa farmaci",
+        "did": "conduceva studi clinici per conto di chi sviluppa farmaci",
+        "clients": "case farmaceutiche e piccole società di ricerca",
+        "from": "dai contratti firmati per ogni studio"
+      },
+      {
+        "does": "sviluppa vaccini per gli animali da allevamento",
+        "did": "sviluppava vaccini per gli animali da allevamento",
+        "clients": "veterinari, consorzi zootecnici e grandi allevamenti",
+        "from": "dalla vendita delle dosi e dagli accordi con i distributori"
+      }
+    ],
+    "salute": [
+      {
+        "does": "produce protesi d’anca e di ginocchio",
+        "did": "produceva protesi d’anca e di ginocchio",
+        "clients": "ospedali e cliniche ortopediche",
+        "from": "dalle forniture agli ospedali, spesso vinte con gare"
+      },
+      {
+        "does": "gestisce poliambulatori e centri di analisi",
+        "did": "gestiva poliambulatori e centri di analisi",
+        "clients": "pazienti privati e assicurazioni sanitarie",
+        "from": "dalle visite e dagli esami, pagati dai pazienti o in convenzione"
+      },
+      {
+        "does": "costruisce apparecchi per ecografie e radiografie",
+        "did": "costruiva apparecchi per ecografie e radiografie",
+        "clients": "ospedali, cliniche e studi veterinari",
+        "from": "dalla vendita delle macchine e dai contratti di manutenzione"
+      },
+      {
+        "does": "produce siringhe, cateteri e altro materiale monouso",
+        "did": "produceva siringhe, cateteri e altro materiale monouso",
+        "clients": "ospedali e grossisti di forniture sanitarie",
+        "from": "dalle grandi forniture a prezzo fisso"
+      },
+      {
+        "does": "gestisce residenze per anziani",
+        "did": "gestiva residenze per anziani",
+        "clients": "famiglie e servizi sociali dei comuni",
+        "from": "dalle rette mensili, in parte pagate dalle regioni"
+      },
+      {
+        "does": "produce apparecchi acustici e li adatta a ogni paziente",
+        "did": "produceva apparecchi acustici e li adattava a ogni paziente",
+        "clients": "persone con problemi di udito e centri specializzati",
+        "from": "dalla vendita degli apparecchi e dall’assistenza negli anni"
+      },
+      {
+        "does": "fornisce a domicilio ossigeno e apparecchi per chi è curato a casa",
+        "did": "forniva a domicilio ossigeno e apparecchi per chi è curato a casa",
+        "clients": "servizi sanitari regionali e pazienti cronici",
+        "from": "dai contratti con la sanità pubblica"
+      },
+      {
+        "does": "gestisce studi dentistici",
+        "did": "gestiva studi dentistici",
+        "clients": "famiglie e lavoratori con una polizza sanitaria",
+        "from": "dalle cure, pagate direttamente dai pazienti"
+      }
+    ],
+    "energia": [
+      {
+        "does": "costruisce e gestisce parchi fotovoltaici",
+        "did": "costruiva e gestiva parchi fotovoltaici",
+        "clients": "società elettriche e grandi consumatori di energia",
+        "from": "dalla vendita dell’elettricità prodotta"
+      },
+      {
+        "does": "installa pannelli solari e pompe di calore",
+        "did": "installava pannelli solari e pompe di calore",
+        "clients": "famiglie, condomini e piccole imprese",
+        "from": "dai lavori di installazione e dalla manutenzione"
+      },
+      {
+        "does": "raccoglie e ricicla rifiuti industriali",
+        "did": "raccoglieva e riciclava rifiuti industriali",
+        "clients": "fabbriche, officine e cantieri",
+        "from": "dalle tariffe di smaltimento e dalla vendita dei materiali recuperati"
+      },
+      {
+        "does": "vende luce e gas",
+        "did": "vendeva luce e gas",
+        "clients": "famiglie e piccole imprese",
+        "from": "dal margine sulle bollette"
+      },
+      {
+        "does": "gestisce impianti eolici",
+        "did": "gestiva impianti eolici",
+        "clients": "società elettriche e operatori della rete",
+        "from": "dalla vendita dell’energia e dagli incentivi"
+      },
+      {
+        "does": "produce biogas dagli scarti agricoli",
+        "did": "produceva biogas dagli scarti agricoli",
+        "clients": "reti del gas e cooperative agricole",
+        "from": "dalla vendita del gas e dal ritiro degli scarti"
+      },
+      {
+        "does": "progetta e gestisce impianti di depurazione delle acque",
+        "did": "progettava e gestiva impianti di depurazione delle acque",
+        "clients": "comuni, consorzi e stabilimenti industriali",
+        "from": "dai contratti di gestione pluriennali"
+      },
+      {
+        "does": "installa e gestisce colonnine di ricarica per auto elettriche",
+        "did": "installava e gestiva colonnine di ricarica per auto elettriche",
+        "clients": "centri commerciali, flotte aziendali e singoli guidatori",
+        "from": "dalle ricariche e dai canoni dei siti che ospitano le colonnine"
+      }
+    ],
+    "alimentare": [
+      {
+        "does": "produce pasta secca e pasta fresca",
+        "did": "produceva pasta secca e pasta fresca",
+        "clients": "supermercati e grossisti",
+        "from": "dalla vendita alla grande distribuzione, anche con i marchi dei supermercati"
+      },
+      {
+        "does": "produce formaggi e latticini",
+        "did": "produceva formaggi e latticini",
+        "clients": "negozi di alimentari, supermercati e ristoranti",
+        "from": "dalle forniture settimanali ai punti vendita"
+      },
+      {
+        "does": "coltiva vigneti e imbottiglia vino",
+        "did": "coltivava vigneti e imbottigliava vino",
+        "clients": "enoteche, ristoranti e importatori stranieri",
+        "from": "dalla vendita delle bottiglie, per buona parte all’estero"
+      },
+      {
+        "does": "torrefà e confeziona caffè",
+        "did": "torrefaceva e confezionava caffè",
+        "clients": "bar, ristoranti e uffici",
+        "from": "dalle forniture ai bar, a cui presta anche le macchine"
+      },
+      {
+        "does": "produce conserve di pomodoro e sughi pronti",
+        "did": "produceva conserve di pomodoro e sughi pronti",
+        "clients": "supermercati e industrie alimentari",
+        "from": "dalla vendita in grandi quantità, a margini stretti"
+      },
+      {
+        "does": "produce biscotti e merendine",
+        "did": "produceva biscotti e merendine",
+        "clients": "supermercati e gestori di distributori automatici",
+        "from": "dalla vendita ai supermercati"
+      },
+      {
+        "does": "imbottiglia acqua minerale e bibite",
+        "did": "imbottigliava acqua minerale e bibite",
+        "clients": "supermercati, bar e ristoranti",
+        "from": "dalla vendita a casse, su volumi molto grandi"
+      },
+      {
+        "does": "produce salumi stagionati",
+        "did": "produceva salumi stagionati",
+        "clients": "gastronomie, supermercati e ristoratori",
+        "from": "dalla vendita ai banchi di gastronomia e dall’esportazione"
+      }
+    ],
+    "moda": [
+      {
+        "does": "disegna e produce borse e piccola pelletteria",
+        "did": "disegnava e produceva borse e piccola pelletteria",
+        "clients": "boutique e grandi magazzini",
+        "from": "dalla vendita nei negozi e in rete"
+      },
+      {
+        "does": "produce scarpe da uomo e da donna",
+        "did": "produceva scarpe da uomo e da donna",
+        "clients": "negozi di calzature e catene di abbigliamento",
+        "from": "dalle collezioni vendute ai negozi due volte l’anno"
+      },
+      {
+        "does": "confeziona abiti per conto di grandi marchi",
+        "did": "confezionava abiti per conto di grandi marchi",
+        "clients": "case di moda italiane e straniere",
+        "from": "dalle commesse di lavorazione"
+      },
+      {
+        "does": "produce occhiali da sole e da vista",
+        "did": "produceva occhiali da sole e da vista",
+        "clients": "ottici e catene di negozi",
+        "from": "dalla vendita agli ottici e dalle licenze di marchi noti"
+      },
+      {
+        "does": "crea gioielli in oro e argento",
+        "did": "creava gioielli in oro e argento",
+        "clients": "gioiellerie e clienti privati",
+        "from": "dalla vendita alle gioiellerie e dai pezzi su ordinazione"
+      },
+      {
+        "does": "tesse lana e cachemire per l’alta moda",
+        "did": "tesseva lana e cachemire per l’alta moda",
+        "clients": "sartorie e case di moda",
+        "from": "dalla vendita dei tessuti, stagione per stagione"
+      },
+      {
+        "does": "vende in rete abbigliamento di marca a prezzi scontati",
+        "did": "vendeva in rete abbigliamento di marca a prezzi scontati",
+        "clients": "consumatori attenti al prezzo",
+        "from": "dal margine tra il prezzo d’acquisto delle rimanenze e quello di vendita"
+      },
+      {
+        "does": "produce abbigliamento sportivo",
+        "did": "produceva abbigliamento sportivo",
+        "clients": "negozi di articoli sportivi e società sportive",
+        "from": "dalla vendita ai negozi e dalle forniture alle squadre"
+      }
+    ],
+    "automotive": [
+      {
+        "does": "produce freni e dischi per automobili",
+        "did": "produceva freni e dischi per automobili",
+        "clients": "case automobilistiche e ricambisti",
+        "from": "dalle forniture pluriennali alle case automobilistiche"
+      },
+      {
+        "does": "stampa parti in plastica per gli interni delle auto",
+        "did": "stampava parti in plastica per gli interni delle auto",
+        "clients": "case automobilistiche e fornitori di primo livello",
+        "from": "dalle commesse legate a ogni nuovo modello"
+      },
+      {
+        "does": "produce cablaggi e centraline elettroniche",
+        "did": "produceva cablaggi e centraline elettroniche",
+        "clients": "costruttori di auto, furgoni e macchine agricole",
+        "from": "dalle forniture di serie"
+      },
+      {
+        "does": "costruisce rimorchi e allestimenti per furgoni",
+        "did": "costruiva rimorchi e allestimenti per furgoni",
+        "clients": "imprese di trasporto e artigiani",
+        "from": "dalla vendita dei mezzi allestiti e dall’assistenza"
+      },
+      {
+        "does": "vende e ripara automobili attraverso proprie concessionarie",
+        "did": "vendeva e riparava automobili attraverso proprie concessionarie",
+        "clients": "famiglie e imprese con flotte di veicoli",
+        "from": "dalla vendita di auto nuove e usate e dai lavori d’officina"
+      },
+      {
+        "does": "produce batterie per veicoli elettrici",
+        "did": "produceva batterie per veicoli elettrici",
+        "clients": "costruttori di auto, autobus e scooter",
+        "from": "dalle forniture ai costruttori"
+      },
+      {
+        "does": "distribuisce ricambi per auto",
+        "did": "distribuiva ricambi per auto",
+        "clients": "officine, carrozzerie e gommisti",
+        "from": "dal margine sui ricambi consegnati ogni giorno alle officine"
+      },
+      {
+        "does": "produce sedili e rivestimenti",
+        "did": "produceva sedili e rivestimenti",
+        "clients": "case automobilistiche e costruttori di treni e autobus",
+        "from": "dalle commesse di lunga durata"
+      }
+    ],
+    "industria": [
+      {
+        "does": "progetta e produce valvole e raccordi per impianti idraulici",
+        "did": "progettava e produceva valvole e raccordi per impianti idraulici",
+        "clients": "grossisti di materiale idraulico e installatori",
+        "from": "dalla vendita a catalogo e dai ricambi"
+      },
+      {
+        "does": "costruisce macchine per confezionare alimenti e farmaci",
+        "did": "costruiva macchine per confezionare alimenti e farmaci",
+        "clients": "industrie alimentari e farmaceutiche",
+        "from": "dalla vendita delle macchine e dall’assistenza negli anni successivi"
+      },
+      {
+        "does": "produce macchine utensili a controllo numerico",
+        "did": "produceva macchine utensili a controllo numerico",
+        "clients": "officine meccaniche e fabbriche",
+        "from": "dalla vendita delle macchine, per gran parte all’estero"
+      },
+      {
+        "does": "costruisce robot e linee automatiche per le fabbriche",
+        "did": "costruiva robot e linee automatiche per le fabbriche",
+        "clients": "stabilimenti dell’auto, della logistica e degli elettrodomestici",
+        "from": "dagli impianti su misura e dai contratti di manutenzione"
+      },
+      {
+        "does": "produce pompe e compressori industriali",
+        "did": "produceva pompe e compressori industriali",
+        "clients": "industrie chimiche, gestori di acquedotti e imprese di costruzioni",
+        "from": "dalla vendita delle macchine e dei ricambi"
+      },
+      {
+        "does": "lavora lamiere e carpenteria metallica su disegno del cliente",
+        "did": "lavorava lamiere e carpenteria metallica su disegno del cliente",
+        "clients": "costruttori di macchine e imprese edili",
+        "from": "dalle lavorazioni per conto terzi"
+      },
+      {
+        "does": "produce motori elettrici e riduttori",
+        "did": "produceva motori elettrici e riduttori",
+        "clients": "costruttori di macchinari e di ascensori",
+        "from": "dalle forniture in serie"
+      },
+      {
+        "does": "costruisce macchine agricole",
+        "did": "costruiva macchine agricole",
+        "clients": "coltivatori, contoterzisti e rivenditori",
+        "from": "dalla vendita attraverso i concessionari e dai ricambi"
+      }
+    ],
+    "media": [
+      {
+        "does": "pubblica quotidiani locali e i loro siti",
+        "did": "pubblicava quotidiani locali e i loro siti",
+        "clients": "lettori e inserzionisti della zona",
+        "from": "dalla pubblicità e dagli abbonamenti"
+      },
+      {
+        "does": "produce serie e programmi per la televisione",
+        "did": "produceva serie e programmi per la televisione",
+        "clients": "reti televisive e piattaforme in abbonamento",
+        "from": "dalla vendita dei programmi e dei diritti"
+      },
+      {
+        "does": "gestisce radio locali",
+        "did": "gestiva radio locali",
+        "clients": "inserzionisti locali e nazionali",
+        "from": "dalla pubblicità"
+      },
+      {
+        "does": "sviluppa videogiochi per telefoni e console",
+        "did": "sviluppava videogiochi per telefoni e console",
+        "clients": "giocatori di tutto il mondo",
+        "from": "dalla vendita dei giochi e dagli acquisti fatti dentro il gioco"
+      },
+      {
+        "does": "pubblica libri di narrativa e saggistica",
+        "did": "pubblicava libri di narrativa e saggistica",
+        "clients": "librerie e lettori",
+        "from": "dalla vendita dei libri e dei diritti di traduzione"
+      },
+      {
+        "does": "gestisce sale cinematografiche",
+        "did": "gestiva sale cinematografiche",
+        "clients": "spettatori e società che affittano le sale per eventi",
+        "from": "dai biglietti e dal bar"
+      },
+      {
+        "does": "organizza concerti e festival",
+        "did": "organizzava concerti e festival",
+        "clients": "spettatori, sponsor e comuni",
+        "from": "dai biglietti e dalle sponsorizzazioni"
+      },
+      {
+        "does": "vende spazi pubblicitari su cartelloni e schermi nelle città",
+        "did": "vendeva spazi pubblicitari su cartelloni e schermi nelle città",
+        "clients": "marchi e agenzie di pubblicità",
+        "from": "dall’affitto degli spazi"
+      }
+    ],
+    "immobiliare": [
+      {
+        "does": "costruisce palazzine e le vende",
+        "did": "costruiva palazzine e le vendeva",
+        "clients": "famiglie che comprano casa",
+        "from": "dalla vendita degli appartamenti"
+      },
+      {
+        "does": "possiede uffici e negozi e li dà in affitto",
+        "did": "possedeva uffici e negozi e li dava in affitto",
+        "clients": "catene di negozi, imprese e studi professionali",
+        "from": "dagli affitti"
+      },
+      {
+        "does": "ristruttura vecchi edifici e li rimette sul mercato",
+        "did": "ristrutturava vecchi edifici e li rimetteva sul mercato",
+        "clients": "famiglie e investitori",
+        "from": "dalla differenza tra il prezzo d’acquisto e quello di vendita"
+      },
+      {
+        "does": "costruisce strade, ponti e altre opere pubbliche",
+        "did": "costruiva strade, ponti e altre opere pubbliche",
+        "clients": "comuni, regioni e società di gestione delle strade",
+        "from": "dagli appalti pubblici"
+      },
+      {
+        "does": "costruisce e affitta capannoni e magazzini",
+        "did": "costruiva e affittava capannoni e magazzini",
+        "clients": "imprese di logistica e industrie",
+        "from": "dai canoni di affitto di lunga durata"
+      },
+      {
+        "does": "gestisce agenzie immobiliari",
+        "did": "gestiva agenzie immobiliari",
+        "clients": "privati che vendono o cercano casa",
+        "from": "dalle provvigioni su vendite e affitti"
+      },
+      {
+        "does": "amministra condomini e cura la manutenzione dei palazzi",
+        "did": "amministrava condomini e curava la manutenzione dei palazzi",
+        "clients": "condomini e proprietari di immobili",
+        "from": "dai compensi annuali e dai lavori di manutenzione"
+      },
+      {
+        "does": "costruisce e gestisce residenze per studenti",
+        "did": "costruiva e gestiva residenze per studenti",
+        "clients": "studenti fuori sede e università",
+        "from": "dagli affitti delle stanze"
+      }
+    ],
+    "distribuzione": [
+      {
+        "does": "gestisce supermercati di quartiere",
+        "did": "gestiva supermercati di quartiere",
+        "clients": "famiglie della zona",
+        "from": "dalla spesa di ogni giorno, con margini molto bassi"
+      },
+      {
+        "does": "vende all’ingrosso bevande e alimentari",
+        "did": "vendeva all’ingrosso bevande e alimentari",
+        "clients": "bar, ristoranti e alberghi",
+        "from": "dal margine sulle consegne"
+      },
+      {
+        "does": "gestisce negozi di elettronica ed elettrodomestici",
+        "did": "gestiva negozi di elettronica ed elettrodomestici",
+        "clients": "famiglie e piccoli uffici",
+        "from": "dalla vendita dei prodotti e dalle garanzie aggiuntive"
+      },
+      {
+        "does": "vende in rete articoli per la casa e il giardino",
+        "did": "vendeva in rete articoli per la casa e il giardino",
+        "clients": "famiglie di tutta Italia",
+        "from": "dal margine sugli ordini"
+      },
+      {
+        "does": "gestisce negozi di ferramenta e bricolage",
+        "did": "gestiva negozi di ferramenta e bricolage",
+        "clients": "privati e artigiani",
+        "from": "dalla vendita al banco"
+      },
+      {
+        "does": "distribuisce medicinali e prodotti da banco",
+        "did": "distribuiva medicinali e prodotti da banco",
+        "clients": "farmacie e parafarmacie",
+        "from": "dal margine fisso sulle consegne quotidiane"
+      },
+      {
+        "does": "gestisce negozi di abbigliamento a basso prezzo",
+        "did": "gestiva negozi di abbigliamento a basso prezzo",
+        "clients": "famiglie e giovani",
+        "from": "dalla vendita in negozio, su grandi quantità"
+      },
+      {
+        "does": "vende all’ingrosso materiali per l’edilizia",
+        "did": "vendeva all’ingrosso materiali per l’edilizia",
+        "clients": "imprese edili, artigiani e privati",
+        "from": "dal margine sui materiali venduti"
+      }
+    ],
+    "logistica": [
+      {
+        "does": "trasporta merci su camion in Italia e in Europa",
+        "did": "trasportava merci su camion in Italia e in Europa",
+        "clients": "industrie e grandi catene di negozi",
+        "from": "dai contratti di trasporto"
+      },
+      {
+        "does": "consegna pacchi a domicilio",
+        "did": "consegnava pacchi a domicilio",
+        "clients": "negozi che vendono in rete",
+        "from": "da un compenso per ogni pacco consegnato"
+      },
+      {
+        "does": "gestisce magazzini per conto di altre aziende",
+        "did": "gestiva magazzini per conto di altre aziende",
+        "clients": "produttori e catene di distribuzione",
+        "from": "dai canoni per lo spazio e per ogni movimento di merce"
+      },
+      {
+        "does": "organizza spedizioni via mare e via aerea",
+        "did": "organizzava spedizioni via mare e via aerea",
+        "clients": "esportatori e importatori",
+        "from": "dalle commissioni sulle spedizioni"
+      },
+      {
+        "does": "gestisce linee di autobus",
+        "did": "gestiva linee di autobus",
+        "clients": "pendolari, studenti e comuni",
+        "from": "dai biglietti e dai contratti con gli enti locali"
+      },
+      {
+        "does": "trasporta alimenti freschi e surgelati su mezzi refrigerati",
+        "did": "trasportava alimenti freschi e surgelati su mezzi refrigerati",
+        "clients": "industrie alimentari e supermercati",
+        "from": "dai contratti di consegna giornaliera"
+      },
+      {
+        "does": "noleggia furgoni e camion",
+        "did": "noleggiava furgoni e camion",
+        "clients": "imprese, artigiani e traslocatori",
+        "from": "dai canoni di noleggio"
+      },
+      {
+        "does": "gestisce traghetti per passeggeri e merci",
+        "did": "gestiva traghetti per passeggeri e merci",
+        "clients": "turisti e autotrasportatori",
+        "from": "dai biglietti e dal trasporto dei camion"
+      }
+    ],
+    "turismo": [
+      {
+        "does": "gestisce alberghi",
+        "did": "gestiva alberghi",
+        "clients": "turisti e viaggiatori d’affari",
+        "from": "dalle camere e dalla ristorazione"
+      },
+      {
+        "does": "gestisce ristoranti e pizzerie",
+        "did": "gestiva ristoranti e pizzerie",
+        "clients": "famiglie, turisti e lavoratori in pausa pranzo",
+        "from": "dai coperti di ogni giorno"
+      },
+      {
+        "does": "organizza viaggi e vacanze tutto compreso",
+        "did": "organizzava viaggi e vacanze tutto compreso",
+        "clients": "famiglie e gruppi",
+        "from": "dal margine sui pacchetti venduti"
+      },
+      {
+        "does": "gestisce stabilimenti balneari e villaggi turistici",
+        "did": "gestiva stabilimenti balneari e villaggi turistici",
+        "clients": "famiglie in vacanza",
+        "from": "dagli ingressi, dagli affitti stagionali e dai bar"
+      },
+      {
+        "does": "prepara pasti per mense aziendali e scolastiche",
+        "did": "preparava pasti per mense aziendali e scolastiche",
+        "clients": "scuole, ospedali e grandi aziende",
+        "from": "dagli appalti per il servizio mensa"
+      },
+      {
+        "does": "gestisce bar e caffetterie",
+        "did": "gestiva bar e caffetterie",
+        "clients": "passanti, impiegati e turisti",
+        "from": "dalle colazioni e dai pranzi veloci"
+      },
+      {
+        "does": "affitta case vacanza per conto dei proprietari",
+        "did": "affittava case vacanza per conto dei proprietari",
+        "clients": "turisti italiani e stranieri",
+        "from": "dalle commissioni sulle prenotazioni"
+      },
+      {
+        "does": "gestisce impianti di risalita e piste da sci",
+        "did": "gestiva impianti di risalita e piste da sci",
+        "clients": "sciatori e alberghi della valle",
+        "from": "dagli skipass"
+      }
+    ]
+  }
+}

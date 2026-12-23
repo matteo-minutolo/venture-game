@@ -4,6 +4,7 @@ import { companiesOf, stake, transferShares } from './captable';
 import { balance, newId, transfer } from './ledger';
 import { chance, pick, randInt, randNormal } from './rng';
 import { withdrawAll } from './rounds';
+import { recordStory } from './story';
 import type { Cents, Company, Family, Id, Person, World } from './types';
 import { trueValuation } from './valuation';
 
@@ -120,6 +121,7 @@ export function appointNewCeo(w: World, company: Company): Person {
   w.roles = w.roles.filter((r) => r.companyId !== company.id || r.kind !== 'ceo');
   w.roles.push({ personId: ceo.id, companyId: company.id, kind: 'ceo', sinceDay: w.day });
   company.ceoId = ceo.id;
+  recordStory(w, company.id, 'ceo', { ref: ceo.id });
   return ceo;
 }
 

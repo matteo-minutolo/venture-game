@@ -82,6 +82,7 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     lifestyle,
     salaryM: salary,
     costBasis: {},
+    costDay: {},
     lossCarry: 0,
     taxPaidTotal: 0,
     negativeMonths: 0,

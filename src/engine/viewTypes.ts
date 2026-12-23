@@ -2,9 +2,10 @@
  * The plain data the interface reads: answers of the queries in views.ts.
  * Types only, so that the interface can import them without any engine code.
  */
+import type { BusinessLine } from './datapack';
 import type {
   Access, Cents, Day, Estimate, Id, Motion, MotionKind, NewsKind, ProposableKind, ProposalBlock,
-  Round, SectorPhase, Stage, Tombstone, Trend,
+  Round, SectorPhase, Stage, StoryKind, Tombstone, Trend,
 } from './types';
 
 export interface Header {
@@ -134,6 +135,56 @@ export interface CompanyView {
   position: PositionView | null;
 }
 
+/** How large a company is, in words: by the staff the observer can count. */
+export type SizeClass = 'tiny' | 'small' | 'medium' | 'large' | 'group';
+
+/** Something that happened to a company in public; never with an amount. */
+export interface StoryItem {
+  dateIso: string;
+  /** Its foundation, what its story holds, or how it ended. */
+  kind: 'founded' | StoryKind | Tombstone['fate'];
+  /** Of a funding round; null otherwise. */
+  label: Round['label'] | null;
+  /** The new CEO, the fund or company that bought it, or the company it bought; null otherwise. */
+  name: string | null;
+  /** Of that company, if it has a page to go to. */
+  companyId: Id | null;
+}
+
+/**
+ * Who a company is, for the interface to put into words: nothing here that an
+ * observer without shares could not know, and no figure of its accounts.
+ */
+export interface ProfileView {
+  id: Id;
+  status: 'live' | 'ended';
+  name: string;
+  sectorId: string;
+  foundedYear: number;
+  /** Where it has its seat: always the same for a company. */
+  town: string;
+  /** The persons who have held shares since it was founded; none for an ended company. */
+  founders: string[];
+  /** What it does, always the same for a company; null if the pack says nothing of its sector. */
+  line: BusinessLine | null;
+  /** Null for an ended company, as its size is. */
+  stage: Stage | null;
+  listed: boolean;
+  /** Null if not listed, or if nobody remembers since when. */
+  listedYear: number | null;
+  size: SizeClass | null;
+  /** Whole years since it was founded, up to today or to its end. */
+  ageYears: number;
+  /** Of an ended company; null otherwise. */
+  fate: Tombstone['fate'] | null;
+  endedYear: number | null;
+  acquirer: AcquirerView | null;
+  /** Always the same for a company: for the interface to choose among ways of saying the same thing. */
+  variant: number;
+  /** In order of time, from the foundation. */
+  story: StoryItem[];
+}
+
 /** `threshold` is the majority a motion of that kind needs. */
 export type ProposalOption = { threshold: Motion['threshold'] } & (
   | { available: true; reason: null }
@@ -145,8 +196,16 @@ export interface PositionView {
   /** The player's cash; money set aside is not in it. */
   cash: Cents;
   shares: number;
-  /** What those shares were paid. */
+  /** What those shares were paid, with what it cost to buy them. */
   cost: Cents;
+  /** Since when they have held shares of it without a break, and for how many days; null without any. */
+  heldSinceIso: string | null;
+  heldDays: number | null;
+  /**
+   * How many days ago that money was spent, on average by amount; null without shares,
+   * and for shares bought before the game kept the day: nothing is made up for them.
+   */
+  costDays: number | null;
   /** Past losses that reduce the tax on a gain. */
   lossCarry: Cents;
   /** Shares of a private company already listed for sale. */
@@ -252,6 +311,12 @@ export interface BidView {
   held: number;
   cost: Cents;
   lossCarry: Cents;
+  /** As in `PositionView`. */
+  heldSinceIso: string | null;
+  heldDays: number | null;
+  costDays: number | null;
+  /** All the shares of the company, to say what part of it stays with the player. */
+  sharesOutstanding: number;
   pricePerShare: Cents;
   /** What the player thinks one share is worth, to compare the price with. */
   estimate: Estimate;
@@ -271,6 +336,10 @@ export interface PortfolioRow {
   stake: number;
   shares: number;
   cost: Cents;
+  /** As in `PositionView`. */
+  heldSinceIso: string | null;
+  heldDays: number | null;
+  costDays: number | null;
   value: Estimate;
   /** Gain on the cost, as a fraction: 0.25 is 25% more. */
   gainPct: Estimate;

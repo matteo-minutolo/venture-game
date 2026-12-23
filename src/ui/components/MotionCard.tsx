@@ -5,12 +5,14 @@ import type { Cents, Estimate } from '../../engine/types';
 import type { MotionView, PortfolioRow } from '../../engine/viewTypes';
 import { fmtDate, fmtMoney, fmtPct, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { saleFigures } from '../deals';
 import { useStore } from '../store';
 import { EstimateText } from './EstimateText';
 import { Link } from './Link';
 import { Money } from './Money';
 import { Fact } from './Panel';
 import { daysLeft } from './RoundTerms';
+import { costFacts, gainFacts } from './SaleFacts';
 import { Sentence } from './Sentence';
 import { Stars } from './Stars';
 
@@ -51,19 +53,20 @@ function wordsOf({ kind, summary }: MotionView): Record<string, ReactNode> {
   }
 }
 
-/** What the shares were paid, and what selling them all would leave. */
-function Bargain({ cost, proceeds }: { cost: Cents; proceeds: Cents }) {
-  const gain = proceeds - cost;
+/** What the shares were paid, each and in all, and what selling them all at the price would leave. */
+function Bargain({ holding, pricePerShare }: { holding: PortfolioRow; pricePerShare: Cents }) {
+  const figures = saleFigures({ ...holding, lossCarry: 0 }, holding.shares, pricePerShare, { taxRate: 0, dealingCost: 0 });
+  const [each] = costFacts(figures);
   return (
     <>
       <Fact label={t.paid}>
-        <Money value={cost} />
+        <Money value={holding.cost} />
       </Fact>
-      <Fact label={gain < 0 ? t.loss : t.gain}>
-        <span className={gain < 0 ? 'loss' : 'gain'}>
-          <Money value={Math.abs(gain)} />
-        </span>
-      </Fact>
+      {[each!, ...gainFacts(figures, holding.costDays, t)].map(({ label, value, help }) => (
+        <Fact key={label} label={label} help={help}>
+          <span className="num">{value}</span>
+        </Fact>
+      ))}
     </>
   );
 }
@@ -84,7 +87,7 @@ function Terms({ motion, holding }: { motion: MotionView; holding: PortfolioRow 
           <Fact label={t.proceeds}>
             <Money value={of('myProceeds')} />
           </Fact>
-          {holding !== undefined && <Bargain cost={holding.cost} proceeds={of('myProceeds')} />}
+          {holding !== undefined && <Bargain holding={holding} pricePerShare={of('pricePerShare')} />}
           {value}
           {summary.premiumLow !== undefined && (
             <Fact label={t.premium}>

@@ -17,11 +17,15 @@ const ALFA: BidAlert = { bidId: 7, companyId: 20, companyName: 'Alfa' };
 const BETA: BidAlert = { bidId: 8, companyId: 21, companyName: 'Beta' };
 const WAITING = { ...HEADER, day: 1, pendingBidIds: [7, 8] };
 
-/** Fondo Uno asks for 1,000 shares of Alfa at € 12, of the 4,000 that cost the player € 10 each. */
+/**
+ * Fondo Uno asks for 1,000 shares of Alfa at € 12, of the 4,000 that cost the player € 10 each two
+ * years ago: a tenth of the company.
+ */
 function bid(change: Partial<BidView> = {}): BidView {
   return {
     id: 7, companyId: 20, companyName: 'Alfa', buyerId: 30, buyerName: 'Fondo Uno', shares: 1_000, free: 1_000,
-    held: 4_000, cost: 40_000_00, lossCarry: 0, pricePerShare: 12_00,
+    held: 4_000, cost: 40_000_00, lossCarry: 0, heldSinceIso: '2025-01-01', heldDays: 730, costDays: 730,
+    sharesOutstanding: 40_000, pricePerShare: 12_00,
     estimate: { low: 9_00, high: 11_00, exact: false }, verdict: 'above', expiresIso: '2027-01-15', daysLeft: 14,
     ...change,
   };
@@ -78,6 +82,74 @@ test('the bids received are listed with their terms, next to what the player thi
   expect(within(row).getByRole('button', { name: 'Rifiuta l’offerta di Fondo Uno per Alfa' }).textContent).toBe('Rifiuta');
 });
 
+/** The figures of a card, by their names. */
+const figuresOf = (row: HTMLElement) =>
+  Object.fromEntries([...row.querySelectorAll('.fact')].map((f) => [
+    f.querySelector('dt')!.textContent, f.querySelector('dd')!.textContent,
+  ]));
+
+test('a bid is set against what the shares cost: each and in all, the gain in euro, as a part and by the year', async () => {
+  await play('deals');
+  await press('Offerte ricevute (1)');
+  const row = screen.getByTestId('bid-row');
+  expect(row.textContent).toContain('Fondo Uno vuole comprare 1.000 azioni: il 25% delle tue.');
+  // 1,000 shares that cost € 10 each, sold at € 12 two years later: 20% more, 9.5% a year; 26% of the gain is tax.
+  expect(figuresOf(row)).toEqual({
+    'Prezzo medio pagato': '€\u00a010 per azione',
+    'Pagate in tutto': '€\u00a010.000',
+    'Le possiedi da': '1 anno e 11 mesi',
+    'Prezzo offerto': '€\u00a012 per azione',
+    Incasso: '€\u00a012.000',
+    'Tua stima': '€\u00a09,00–11,00 per azione',
+    Guadagno: '€\u00a02.000',
+    'Sul prezzo pagato': '+20,0%',
+    'Rendimento annuo': '+9,5% l’anno',
+    'Imposta stimata': '€\u00a0520',
+    'Incasso dopo le imposte': '€\u00a011.480',
+  });
+  expect([...row.querySelectorAll('h4')].map((h) => h.textContent)).toEqual([
+    'Quanto le hai pagate', 'Quanto ti offrono', 'Cosa ci guadagni',
+  ]);
+  expect([...row.querySelectorAll('.gain')].map((x) => x.textContent)).toEqual(['€\u00a02.000', '+20,0%', '+9,5% l’anno']);
+  expect(row.querySelector('.loss')).toBeNull();
+  expect(row.textContent).toContain('Se vendi 1.000 azioni te ne restano 3.000 (7,5% dell’azienda).');
+  expect(row.textContent).toContain('Scade fra 14 giorni');
+});
+
+test('a bid below what the shares cost shows the loss in red, and no tax', async () => {
+  FakeWorker.answers.deals = { ...NOTHING, bids: [bid({ shares: 4_000, free: 4_000, pricePerShare: 7_50, verdict: 'below' })] };
+  await play('deals');
+  await press('Offerte ricevute (1)');
+  const row = screen.getByTestId('bid-row');
+  expect(row.textContent).toContain('Fondo Uno vuole comprare tutte le tue azioni: 4.000 azioni.');
+  expect(figuresOf(row)).toMatchObject({
+    'Pagate in tutto': '€\u00a040.000', Incasso: '€\u00a030.000', Perdita: '€\u00a010.000', 'Sul prezzo pagato': '−25,0%',
+    'Rendimento annuo': '−13,4% l’anno', 'Imposta stimata': 'nessuna', 'Incasso dopo le imposte': '€\u00a030.000',
+  });
+  expect([...row.querySelectorAll('h4')].at(-1)!.textContent).toBe('Cosa ci perdi');
+  expect([...row.querySelectorAll('.loss')].map((x) => x.textContent)).toEqual(['€\u00a010.000', '−25,0%', '−13,4% l’anno']);
+  expect(row.querySelector('.gain')).toBeNull();
+  expect(row.textContent).toContain('Se vendi 4.000 azioni non ti resta nessuna azione di Alfa.');
+});
+
+test('no yearly return is made up for shares bought before the game kept the day, or too lately', async () => {
+  FakeWorker.answers.deals = { ...NOTHING, bids: [bid({ costDays: null }), bid({ id: 8, costDays: 40, heldDays: 40 })] };
+  await play('deals');
+  await press('Offerte ricevute (2)');
+  const [old, late] = screen.getAllByTestId('bid-row');
+  expect(figuresOf(old!)).toMatchObject({ 'Rendimento annuo': 'non disponibile', 'Sul prezzo pagato': '+20,0%', 'Le possiedi da': '1 anno e 11 mesi' });
+  expect(figuresOf(late!)).toMatchObject({ 'Rendimento annuo': 'troppo presto per dirlo', 'Le possiedi da': '1 mese' });
+});
+
+test('the figures are of the shares that can go, when some are up for sale', async () => {
+  FakeWorker.answers.deals = { ...NOTHING, bids: [bid({ free: 300 })] };
+  await play('deals');
+  await press('Offerte ricevute (1)');
+  const row = screen.getByTestId('bid-row');
+  expect(figuresOf(row)).toMatchObject({ 'Pagate in tutto': '€\u00a03.000', Incasso: '€\u00a03.600', Guadagno: '€\u00a0600' });
+  expect(row.textContent).toContain('I conti sono fatti su 300 azioni, quelle che puoi vendere adesso');
+});
+
 test('a high price is good news for who sells, a low one bad', async () => {
   FakeWorker.answers.deals = { ...NOTHING, bids: [bid(), bid({ id: 8, verdict: 'below' }), bid({ id: 9, verdict: 'within' })] };
   await play('deals');
@@ -102,11 +174,15 @@ test('accepting sells all the shares asked for unless the player writes fewer', 
   const field = within(dialog).getByLabelText('Azioni da vendere') as HTMLInputElement;
   expect(field.value).toBe('1.000');
   // € 12,000 for shares that cost € 10,000: the gain is taxed at 26%.
-  for (const text of ['Fondo Uno', 'Incasso€\u00a012.000', 'Guadagno€\u00a02.000', 'Imposta stimata€\u00a0520']) {
+  for (const text of [
+    'Fondo Uno', 'Incasso€\u00a012.000', 'Guadagno€\u00a02.000', 'Imposta stimata€\u00a0520',
+    'Prezzo medio pagato€\u00a010 per azione', 'Pagate in tutto€\u00a010.000', 'Sul prezzo pagato+20,0%', 'Rendimento annuo+9,5% l’anno',
+  ]) {
     expect(dialog.textContent, text).toContain(text);
   }
   await act(async () => fireEvent.change(field, { target: { value: '250' } }));
   expect(dialog.textContent).toContain('Incasso€\u00a03.000');
+  expect(dialog.textContent).toContain('Pagate in tutto€\u00a02.500');
   await act(async () => fireEvent.change(field, { target: { value: '1001' } }));
   expect(within(dialog).getByRole('alert').textContent).toContain('1.000');
   expect((within(dialog).getByRole('button', { name: 'Vendi' }) as HTMLButtonElement).disabled).toBe(true);

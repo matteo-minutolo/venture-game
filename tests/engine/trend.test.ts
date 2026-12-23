@@ -287,9 +287,19 @@ describe('the news of a company that doubles its revenue', () => {
     }
     expect(told.size).toBeGreaterThan(2);
     expect(doubled(b)).toEqual([]);
-    // Nothing but the log knows of it: not an id, not a random number.
-    const rest = (w: World) => JSON.stringify({ ...w, pack: null, news: null });
+    // Nothing but the log and the stories of the companies know of it: not an id, not a random number.
+    const rest = (w: World) => JSON.stringify({ ...w, pack: null, news: null, stories: undefined });
     expect(rest(a)).toBe(rest(b));
+    const inStories = (w: World) => Object.values(w.stories).flat().filter((e) => e.kind === 'doubled').length;
+    expect(inStories(a)).toBeGreaterThan(2);
+    expect(inStories(b)).toBe(0);
+    // And the stories differ in nothing else.
+    const others = (w: World) => JSON.stringify(
+      Object.entries(w.stories)
+        .map(([id, story]) => ({ id, rest: story.filter((e) => e.kind !== 'doubled') }))
+        .filter(({ rest }) => rest.length > 0),
+    );
+    expect(others(a)).toBe(others(b));
   }, 60_000);
 });
 

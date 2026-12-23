@@ -1,0 +1,132 @@
+/**
+ * The profile of a company in words. The engine says who the company is; here it
+ * becomes two to four sentences, built in one of many ways that is always the same
+ * for a company, so that the pages of two companies seldom read alike.
+ */
+import type { ProfileView, StoryItem } from '../engine/viewTypes';
+import { fmtNames } from './format';
+import { fill, it } from './it';
+
+const t = it.profile;
+
+/** «a» before a place or a kind of customer, «ad» if it begins with an a. */
+const toward = (what: string) => `${/^a/i.test(what) ? 'ad' : 'a'} ${what}`;
+
+const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase('it') + text.slice(1);
+
+/** One of the ways of saying something, by a number that is the company's own. */
+const way = <T,>(ways: readonly T[], n: number): T => ways[n % ways.length]!;
+
+const counted = (n: number, { none, one, many }: { none: string; one: string; many: string }) =>
+  n === 0 ? none : n === 1 ? one : fill(many, { n: String(n) });
+
+/** Which way each part of the summary is said: taken from different bits, so that the parts vary apart. */
+function waysOf(variant: number) {
+  return {
+    origin: variant % 4,
+    activity: Math.floor(variant / 4) % 2,
+    money: Math.floor(variant / 8) % 4,
+    today: Math.floor(variant / 32),
+  };
+}
+
+/** The words that are the company's own. */
+function wordsOf(p: ProfileView): Record<string, string> {
+  const { line } = p;
+  return {
+    name: p.name,
+    year: String(p.foundedYear),
+    inTown: toward(p.town),
+    founders: fmtNames(p.founders),
+    ...(line !== null && {
+      does: line.does, Does: capitalised(line.does), did: line.did, clients: line.clients,
+      toClients: toward(line.clients), from: line.from,
+    }),
+  };
+}
+
+function today(p: ProfileView, n: number): string {
+  const which = !p.listed ? 'no' : p.listedYear === null ? 'yes' : 'since';
+  const year = { year: String(p.listedYear) };
+  const listed = fill(t.listing[which], year);
+  return fill(way(t.today, n), {
+    size: t.size[p.size!],
+    stage: t.stage[p.stage!],
+    listing: listed,
+    Listing: capitalised(listed),
+    andListing: fill(t.andListing[which], year),
+    age: counted(p.ageYears, t.age),
+  });
+}
+
+function liveSummary(p: ProfileView): string[] {
+  const words = wordsOf(p);
+  const ways = waysOf(p.variant);
+  const isIdea = p.stage === 'idea';
+  const founders = p.founders.length === 0 ? 'none' : p.founders.length === 1 ? 'one' : 'many';
+  const sentences: string[] = [];
+  // What it does goes with where it comes from, unless it is still to do it.
+  if (ways.origin === 1 && p.line !== null && !isIdea) {
+    sentences.push(fill(t.originWithActivity[founders === 'none' ? 'none' : 'some'], words));
+  } else {
+    sentences.push(fill(way(t.origin, ways.origin)[founders], words));
+    if (p.line !== null) sentences.push(fill(way(isIdea ? t.activityIdea : t.activity, ways.activity), words));
+  }
+  if (p.line !== null) sentences.push(fill(way(isIdea ? t.moneyIdea : t.money, ways.money), words));
+  sentences.push(today(p, ways.today));
+  return sentences;
+}
+
+/** A company that lived less than this many years had hardly begun to do what it set out to. */
+const YOUNG_YEARS = 2;
+
+function endedSummary(p: ProfileView): string[] {
+  const words = wordsOf(p);
+  const fate = p.fate === 'acquired' && p.acquirer === null ? 'acquiredByUnknown' : p.fate!;
+  const origin = p.line === null ? t.endedPlain : p.ageYears < YOUNG_YEARS ? t.endedYoung : t.ended;
+  return [
+    fill(way(origin, p.variant), words),
+    fill(way(t.fate[fate], Math.floor(p.variant / 2)), {
+      end: String(p.endedYear), life: counted(p.ageYears, t.life), acquirer: p.acquirer?.name ?? '',
+    }),
+  ];
+}
+
+/** Who the company is, in two to four sentences. */
+export function profileSummary(p: ProfileView): string[] {
+  return p.status === 'live' ? liveSummary(p) : endedSummary(p);
+}
+
+/** A line of the story, with the name of another company or person apart: it may be a link. */
+export function storyParts(item: StoryItem, p: ProfileView): { before: string; name: string | null; after: string } {
+  const { story } = t;
+  const { kind, name } = item;
+  const round = item.label === null ? it.someRound : it.roundInText[item.label];
+  const whole = (text: string) => ({ before: text, name: null, after: '' });
+  const named = (template: string, unknown: string) => {
+    if (name === null) return whole(unknown);
+    const [before, after] = template.split('{name}') as [string, string];
+    return { before, name, after };
+  };
+  switch (kind) {
+    case 'founded':
+      return whole(fill(p.founders.length === 0 ? story.founded : story.foundedBy, wordsOf(p)));
+    case 'round':
+      return whole(fill(story.round, { round }));
+    case 'roundFailed':
+      return whole(fill(story.roundFailed, { round }));
+    case 'ceo':
+      return named(story.ceo, story.ceoUnknown);
+    case 'takenOver':
+      return named(story.takenOver, story.takenOverUnknown);
+    case 'bought':
+      return named(story.bought, story.boughtUnknown);
+    case 'acquired':
+      return named(story.acquired, story.acquiredUnknown);
+    case 'ipo':
+    case 'doubled':
+    case 'bankrupt':
+    case 'liquidated':
+      return whole(story[kind]);
+  }
+}

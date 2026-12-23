@@ -6,6 +6,7 @@ import type { Sector } from './datapack';
 import { stepMarketView, stepNameFactor } from './knowledge';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
+import { recordStory } from './story';
 import { hash01, randNormal } from './rng';
 import { WORLD } from './types';
 import type { Cents, Company, MonthPoint, World } from './types';
@@ -176,6 +177,7 @@ export function reportDoubling(w: World, c: Company): void {
   for (let ago = 1; ago < 12; ago++) {
     if (hadDoubled(w, c, ago)) return;
   }
+  recordStory(w, c.id, 'doubled');
   const entry = { kind: 'doubled', companyId: c.id, personId: null, data: { name: c.name } } as const;
   addNews(w, entry, undefined, -(w.day * ID_SPAN + c.id));
 }

@@ -21,10 +21,12 @@ const pack = () => loadDataPack(rawFittizioIt);
  * Everything that happens in the world: all of it but the data pack and the number
  * of the shape of a save (parameters added later change the pack of a new game,
  * not a world that does not use them), what waits for a player who is not there,
- * and the log, which nothing in the world reads.
+ * and the log and the stories of the companies, which nothing in the world reads.
+ * The stories were added after these fingerprints were taken: with them left out
+ * like the log, the fingerprints are the same as before, so nothing else has moved.
  */
 const fingerprint = (w: World) => createHash('sha256')
-  .update(JSON.stringify({ ...w, pack: null, version: 0, attention: null, news: null }))
+  .update(JSON.stringify({ ...w, pack: null, version: 0, attention: null, news: null, stories: undefined }))
   .digest('hex');
 
 /**

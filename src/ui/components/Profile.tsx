@@ -1,0 +1,79 @@
+/** Who a company is: a few sentences, then what has happened to it in public. */
+import { useState } from 'react';
+import type { Id } from '../../engine/types';
+import type { ProfileView, StoryItem } from '../../engine/viewTypes';
+import { fmtDate, fmtMonth, fmtNumber } from '../../i18n/format';
+import { fill, it } from '../../i18n/it';
+import { profileSummary, storyParts } from '../../i18n/profile';
+import { useSimQuery } from '../useSimQuery';
+import { Link } from './Link';
+import { Panel } from './Panel';
+
+const t = it.profile;
+
+/** Lines of the story shown at first: the foundation and the latest. */
+const MAIN_LINES = 6;
+
+function StoryLine({ item, profile }: { item: StoryItem; profile: ProfileView }) {
+  const { before, name, after } = storyParts(item, profile);
+  return (
+    <li>
+      <time className="num" dateTime={item.dateIso} title={fmtDate(item.dateIso)}>
+        {fmtMonth(item.dateIso)}
+      </time>
+      <span>
+        {before}
+        {name !== null && item.companyId !== null ? (
+          <Link to="company" params={{ companyId: item.companyId }}>
+            {name}
+          </Link>
+        ) : (
+          name
+        )}
+        {after}
+      </span>
+    </li>
+  );
+}
+
+function Story({ profile }: { profile: ProfileView }) {
+  const [all, setAll] = useState(false);
+  const { story } = profile;
+  const isLong = story.length > MAIN_LINES;
+  // The foundation stays in view: what is left out comes right after it.
+  const latest = isLong && !all ? story.slice(-(MAIN_LINES - 1)) : story.slice(1);
+  return (
+    <div className="story">
+      <h3>{t.storyTitle}</h3>
+      <ol data-testid="story">
+        <StoryLine item={story[0]!} profile={profile} />
+        {isLong && !all && <li className="story-gap" aria-hidden="true" />}
+        {latest.map((item, i) => (
+          <StoryLine key={`${item.dateIso} ${item.kind} ${i}`} item={item} profile={profile} />
+        ))}
+      </ol>
+      {isLong && (
+        <button type="button" className="plain more" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? t.lessStory : fill(t.allStory, { n: fmtNumber(story.length) })}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** At the top of the page of a company, alive or not. */
+export function Profile({ id }: { id: Id }) {
+  const profile = useSimQuery<ProfileView>('profile', id).answer?.value;
+  // While the page changes, the answer may still be about the company before.
+  if (profile === undefined || profile.id !== id) return null;
+  return (
+    <Panel title={t.title} className="profile" testId="profile">
+      <div className="profile-body">
+        <p className="profile-summary" data-testid="profile-summary">
+          {profileSummary(profile).join(' ')}
+        </p>
+        <Story profile={profile} />
+      </div>
+    </Panel>
+  );
+}

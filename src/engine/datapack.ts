@@ -434,6 +434,32 @@ export interface DataPack {
   params: Params;
 }
 
+/**
+ * What a company of a sector may do for a living, in words for its page. Each part
+ * fits the sentences of the interface: `does` and `did` follow the name of the
+ * company («… produce valvole»), in the present and in the imperfect; `clients`
+ * is a plural without its article («grossisti e installatori»); `from` says where
+ * the money comes from, starting with its preposition («dalla vendita a catalogo»).
+ */
+export interface BusinessLine {
+  does: string;
+  did: string;
+  clients: string;
+  from: string;
+}
+
+/**
+ * The words about companies that come with a data pack. They are not part of
+ * `DataPack`, and so of no saved game: they tell of a world without changing it,
+ * and a game begun before they were written reads them all the same.
+ */
+export interface ProfileContent {
+  /** Where a company may have its seat. */
+  towns: string[];
+  /** By sector id. */
+  lines: Record<string, BusinessLine[]>;
+}
+
 export class DataPackError extends Error {
   readonly problems: string[];
 
@@ -716,6 +742,34 @@ const packSchema: z.ZodType<DataPack> = z.strictObject({
   }),
   params: paramsSchema,
 });
+
+/** Begins in lower case and does not end the sentence: it goes inside one. */
+const phrase = z.string().regex(/^[a-zàèéìòù].*[^.\s]$/u, { error: 'not a phrase to go inside a sentence' });
+const lineSchema: z.ZodType<BusinessLine> = z.strictObject({
+  does: phrase,
+  did: phrase,
+  clients: phrase,
+  from: phrase.regex(/^(da |dal |dallo |dalla |dai |dagli |dalle |dall’)/u, { error: 'does not begin with «da»' }),
+});
+const profileSchema: z.ZodType<ProfileContent> = z.strictObject({
+  towns: z.array(text).min(1),
+  lines: z.record(text, z.array(lineSchema).min(1)),
+});
+
+/** Validates the words about companies of a pack; throws `DataPackError` listing every problem. */
+export function loadProfileContent(raw: unknown, pack: DataPack): ProfileContent {
+  const result = profileSchema.safeParse(raw);
+  const problems = (result.error?.issues ?? []).map(
+    (issue) => `profiles.${issue.path.join('.') || '(root)'}: ${issue.message}`,
+  );
+  if (result.success) {
+    for (const { id } of pack.sectors) {
+      if (result.data.lines[id] === undefined) problems.push(`profiles.lines: nothing for sector "${id}"`);
+    }
+  }
+  if (!result.success || problems.length > 0) throw new DataPackError(problems);
+  return result.data;
+}
 
 /**
  * Checked on the raw input, so that it is reported even when some sector is

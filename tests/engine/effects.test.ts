@@ -1,0 +1,444 @@
+/**
+ * What moves a company: the skill of those at its top, the fame of who leads it, the
+ * course it holds and the attention of its people, in growth, costs, quality and the
+ * price of new shares. Every expected number comes from the pack, never from a literal.
+ */
+import { describe, expect, it } from 'vitest';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { dayFromIso } from '../../src/engine/calendar';
+import { issueShares } from '../../src/engine/captable';
+import { loadDataPack, sectorById } from '../../src/engine/datapack';
+import { growthParts, monthlyCosts, stepCompanyMonth } from '../../src/engine/financials';
+import { aiEstimateValue, chooseTicket } from '../../src/engine/investors';
+import { AVERAGE_STARS, stars } from '../../src/engine/knowledge';
+import { balance, transfer } from '../../src/engine/ledger';
+import { TEAM_FOR_OLD_GAMES } from '../../src/engine/migrations/team';
+import { addRole, attentionOf } from '../../src/engine/roles';
+import { openRound } from '../../src/engine/rounds';
+import { EXEC_AREAS, hireExec, setCourse, wantedCourse } from '../../src/engine/team';
+import { advanceDay } from '../../src/engine/tick';
+import { WORLD } from '../../src/engine/types';
+import type { Board, Company, Course, ExecArea, Id, World } from '../../src/engine/types';
+import { annualRevenue, staffIn, trueValuation } from '../../src/engine/valuation';
+import { ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkTeam, mkWorld } from './helpers';
+
+const AVERAGE = 0.5;
+const REVENUE = 1_000_000_00;
+
+/** A world without cycles, noise or prices of names, where a seed company grows by its traits alone. */
+function world(): World {
+  const w = mkWorld(1);
+  ignoreReputation(w);
+  w.pack.params.model.traitWeight.seed = 1;
+  w.pack.params.model.noiseSd.seed = 0;
+  return w;
+}
+
+/**
+ * A seed company with revenue, led by somebody average in skill and in fame, with a
+ * full team of average people unless `team` is false.
+ */
+function company(w: World, over: Partial<Company> = {}, team = true) {
+  const ceo = mkPerson(w, { skill: AVERAGE, repIndustry: w.pack.params.fame.centre });
+  const c = mkCompany(w, { ceoId: ceo.id, revenueM: REVENUE, ...over });
+  const execs = team ? mkTeam(w, c) : [];
+  return { c, ceo, execs };
+}
+
+/** The person in that post. */
+const inPost = (w: World, c: Company, area: ExecArea) => w.persons[c.execs[area]!.personId]!;
+
+/** The growth of revenue in the month that follows. */
+function monthOf(w: World, c: Company): number {
+  const before = c.revenueM;
+  stepCompanyMonth(w, c);
+  return c.revenueM / before - 1;
+}
+
+const sectorOf = (w: World, c: Company) => sectorById(w.pack, c.sectorId);
+const board = (chairId: Id | null): Board => ({ size: 3, seats: [], chairId, investorRights: [] });
+
+/** A Chair for the company, of that fame. */
+function chair(w: World, c: Company, fame: number): Id {
+  const { id } = mkPerson(w, { repIndustry: fame });
+  c.board = board(id);
+  c.board.seats.push({ personId: id, kind: 'independent', holderId: null, sinceDay: w.day });
+  addRole(w, { personId: id, companyId: c.id, kind: 'chair', area: null, sinceDay: w.day });
+  return id;
+}
+
+describe('growth', () => {
+  it('a better commercial executive sells more', () => {
+    const { commercialGrowth } = world().pack.params.team.effects;
+    const [good, poor] = [0.9, 0.1].map((skill) => {
+      const w = world();
+      const { c } = company(w);
+      inPost(w, c, 'commercial').skill = skill;
+      return { w, c, part: growthParts(w, c).commercial };
+    });
+    expect(good!.part - poor!.part).toBeCloseTo(commercialGrowth * 0.8, 12);
+    expect(commercialGrowth).toBeGreaterThan(0);
+    stepCompanyMonth(good!.w, good!.c);
+    stepCompanyMonth(poor!.w, poor!.c);
+    const more = good!.c.revenueM - poor!.c.revenueM;
+    expect(Math.abs(more - REVENUE * commercialGrowth * 0.8)).toBeLessThanOrEqual(1);
+  });
+
+  it('a famous CEO or Chair brings customers', () => {
+    const { fameGrowth, chairFameWeight } = world().pack.params.team.effects;
+    const led = (fame: number) => {
+      const w = world();
+      const { c, ceo } = company(w);
+      ceo.repIndustry = fame;
+      return { w, c };
+    };
+    const [famous, plain] = [led(0.8), led(0.3)];
+    expect(growthParts(famous.w, famous.c).fame - growthParts(plain.w, plain.c).fame)
+      .toBeCloseTo(fameGrowth * 0.5, 12);
+    expect(growthParts(plain.w, plain.c).fame).toBeCloseTo(fameGrowth * (0.3 - plain.w.pack.params.fame.centre), 12);
+    // A famous Chair counts for their part of the lead fame.
+    const before = growthParts(plain.w, plain.c).fame;
+    chair(plain.w, plain.c, 0.8);
+    expect(growthParts(plain.w, plain.c).fame - before).toBeCloseTo(fameGrowth * chairFameWeight * 0.5, 12);
+    const other = led(0.3);
+    expect(monthOf(famous.w, famous.c) - monthOf(other.w, other.c)).toBeCloseTo(fameGrowth * 0.5, 7);
+  });
+
+  it('the course trades growth for cash', () => {
+    const on = (course: Course) => {
+      const w = world();
+      const { c } = company(w, { course, employees: 20 });
+      return { w, c, costs: monthlyCosts(w, c, sectorOf(w, c)), part: growthParts(w, c).course };
+    };
+    const [growth, profit] = [on('growth'), on('profit')];
+    const { course } = growth.w.pack.params.team;
+    expect(course.growth.growthM).toBeGreaterThan(course.profit.growthM);
+    expect(course.growth.costs).toBeGreaterThan(course.profit.costs);
+    expect(growth.part - profit.part).toBeCloseTo(course.growth.growthM - course.profit.growthM, 12);
+    expect(growth.costs / profit.costs).toBeCloseTo(course.growth.costs / course.profit.costs, 8);
+    expect(monthOf(growth.w, growth.c) - monthOf(profit.w, profit.c))
+      .toBeCloseTo(course.growth.growthM - course.profit.growthM, 7);
+    // A company that sells nothing yet has nothing to push.
+    const idle = on('growth');
+    idle.c.revenueM = 0;
+    expect(growthParts(idle.w, idle.c).course).toBe(0);
+    idle.w.pack.params.model.traitWeight.seed = 0;
+    idle.c.revenueM = REVENUE;
+    expect(growthParts(idle.w, idle.c).course).toBe(0);
+  });
+
+  it('a boom multiplies what good people add, a giant halves it, the course is untouched', () => {
+    /** Growth of the month: what a good commercial executive adds, and what the course adds. */
+    const added = (change: (w: World, c: Company) => void) => {
+      const month = (skill: number, course: Course) => {
+        const w = world();
+        const history = Array.from({ length: 12 }, () => ({
+          day: w.day, revenue: REVENUE, profit: 0, cash: 0, valuation: 0,
+        }));
+        const { c } = company(w, { course, history });
+        inPost(w, c, 'commercial').skill = skill;
+        change(w, c);
+        return monthOf(w, c);
+      };
+      const base = month(AVERAGE, 'balance');
+      return { people: month(0.9, 'balance') - base, course: month(AVERAGE, 'growth') - base };
+    };
+    const { pack } = world();
+    const { edgeInBoom } = pack.params.model.cycle;
+    const quiet = added(() => {});
+    const boom = added((w, c) => { w.markets[c.sectorId]!.heat = 1; });
+    const giant = added((w, c) => { w.pack.params.model.edgeHalvedAtRevenueY = annualRevenue(c); });
+
+    expect(quiet.people).toBeCloseTo(pack.params.team.effects.commercialGrowth * 0.4, 7);
+    expect(edgeInBoom).toBeGreaterThan(0);
+    expect(boom.people / quiet.people).toBeCloseTo(1 + edgeInBoom, 5);
+    expect(giant.people / quiet.people).toBeCloseTo(0.5, 5);
+    const { growthM } = pack.params.team.course.growth;
+    for (const { course } of [quiet, boom, giant]) expect(course).toBeCloseTo(growthM, 7);
+  });
+
+  it('attention above 100 weakens the CEO', () => {
+    const w = world();
+    const { c, ceo } = company(w, {}, false);
+    ceo.skill = 0.8;
+    const { ceoGrowth } = w.pack.params.model;
+    expect(attentionOf(w, ceo.id)).toBe(100);
+    expect(growthParts(w, c).ceo).toBeCloseTo(ceoGrowth * (0.8 - AVERAGE), 12);
+    // A chair and three seats elsewhere: 25 points more.
+    for (const kind of ['chair', 'director', 'director', 'director'] as const) {
+      const other = mkCompany(w, { ceoId: mkPerson(w).id });
+      addRole(w, { personId: ceo.id, companyId: other.id, kind, area: null, sinceDay: w.day });
+    }
+    expect(attentionOf(w, ceo.id)).toBe(125);
+    expect(growthParts(w, c).ceo).toBeCloseTo(ceoGrowth * (0.8 * 0.8 - AVERAGE), 12);
+  });
+
+  it('for a young company people can count more than the idea', () => {
+    const { model, team: { effects }, fame } = loadDataPack(rawFittizioIt).params;
+    // The best against the worst in everything: skill from 0.1 to 0.9, fame from the centre to the top.
+    const people = (model.ceoGrowth + effects.commercialGrowth) * 0.8 + effects.fameGrowth * (1 - fame.centre);
+    expect(people).toBeGreaterThan(model.qualityGrowth * 0.8);
+    expect(model.traitWeight.seed).toBeGreaterThan(0);
+  });
+});
+
+describe('costs and quality', () => {
+  it('operations and finance cut costs', () => {
+    const costs = (area: ExecArea | null, skill = 0.9) => {
+      const w = world();
+      const { c } = company(w, { employees: 20 });
+      if (area !== null) inPost(w, c, area).skill = skill;
+      return monthlyCosts(w, c, sectorOf(w, c));
+    };
+    const w = world();
+    const { effects } = w.pack.params.team;
+    const { model } = w.pack.params;
+    const sector = w.pack.sectors[0]!;
+    const overhead = model.overheadM.seed * (1 + model.capitalOverhead * sector.capitalIntensity);
+    const base = costs(null);
+    expect(effects.operationsCosts).toBeGreaterThan(0);
+    expect(effects.financeOverhead).toBeGreaterThan(0);
+    expect(Math.abs(costs('operations') - base * (1 - effects.operationsCosts * 0.4))).toBeLessThanOrEqual(1);
+    // Finance saves on the overhead alone: staff and what varies with revenue cost the same.
+    expect(Math.abs(base - costs('finance') - overhead * effects.financeOverhead * 0.4)).toBeLessThanOrEqual(1);
+    expect(costs('commercial')).toBe(base);
+    expect(costs('product')).toBe(base);
+  });
+
+  it('the staff is still read back from the costs, whatever the team and the course', () => {
+    for (const [course, skill] of [['growth', 0.9], ['profit', 0.1], ['balance', 0.5]] as const) {
+      const w = world();
+      const { c, execs } = company(w, { course, employees: 37 });
+      for (const person of execs) person.skill = skill;
+      stepCompanyMonth(w, c);
+      expect(c.employees).toBeGreaterThan(1);
+      expect(Math.abs(staffIn(w, c, c.history.at(-1)!) - c.employees)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('product raises quality over time', () => {
+    const w = world();
+    const { productDriftM } = w.pack.params.team.effects;
+    const { c } = company(w);
+    inPost(w, c, 'product').skill = 1;
+    for (let i = 0; i < 12; i++) stepCompanyMonth(w, c);
+    expect(productDriftM).toBeGreaterThan(0);
+    expect(c.quality).toBeCloseTo(AVERAGE + 12 * productDriftM * 0.5, 12);
+
+    const top = company(w, { quality: 0.979 });
+    inPost(w, top.c, 'product').skill = 1;
+    for (let i = 0; i < 12; i++) stepCompanyMonth(w, top.c);
+    expect(top.c.quality).toBe(0.98);
+    const bottom = company(w, { quality: 0.021 });
+    inPost(w, bottom.c, 'product').skill = 0;
+    for (let i = 0; i < 12; i++) stepCompanyMonth(w, bottom.c);
+    expect(bottom.c.quality).toBe(0.02);
+  });
+});
+
+describe('rounds', () => {
+  /** A company with shares and a year of accounts, whose finance executive has that skill. */
+  function raising(finance: number) {
+    const w = world();
+    const history = Array.from({ length: 12 }, () => ({
+      day: w.day, revenue: REVENUE, profit: 0, cash: 0, valuation: 0,
+    }));
+    const { c, ceo } = company(w, { history });
+    issueShares(w, c.id, ceo.id, 1_000_000);
+    inPost(w, c, 'finance').skill = finance;
+    return { w, c, ceo };
+  }
+
+  it('a good finance executive gets a better price in a round', () => {
+    const [good, plain] = [raising(0.9), raising(AVERAGE)];
+    const { financeRoundPrice } = good.w.pack.params.team.effects;
+    expect(financeRoundPrice).toBeGreaterThan(0);
+    expect(trueValuation(good.w, good.c)).toBe(trueValuation(plain.w, plain.c));
+    const [high, low] = [openRound(good.w, good.c.id, 500_000_00), openRound(plain.w, plain.c.id, 500_000_00)];
+    expect(low.pricePerShare).toBeGreaterThan(100);
+    expect(Math.abs(high.pricePerShare - low.pricePerShare * (1 + financeRoundPrice * 0.4))).toBeLessThanOrEqual(1);
+    expect(trueValuation(good.w, good.c)).toBe(trueValuation(plain.w, plain.c));
+  });
+
+  it('investors lean towards famous leaders', () => {
+    const { w, c, ceo } = raising(AVERAGE);
+    const { perStar } = w.pack.params.model.investing;
+    const { fameConviction } = w.pack.params.team.effects;
+    const fund = mkFund(w);
+    transfer(w, WORLD, fund.id, 10_000_000_00, 'seed');
+    const profile = mkInvestor(w, fund.id);
+    const round = openRound(w, c.id, 500_000_00);
+
+    // What the investor would pay for a share of a company led by somebody of average fame.
+    const seen = [stars(w, fund.id, c, 'quality'), stars(w, fund.id, c, 'ceo')];
+    const average = seen.reduce((sum, { low, high }) => sum + (low + high) / 2, 0) / seen.length;
+    const conviction = 1 + perStar * (average - AVERAGE_STARS);
+    const plain = (aiEstimateValue(w, fund.id, c.id) / c.sharesOutstanding) * conviction;
+    expect(fameConviction * 0.6 / conviction).toBeGreaterThan(0.02);
+    // Just too dear for them, with nothing asked beyond the price.
+    round.pricePerShare = Math.ceil(plain * 1.01);
+    expect(ceo.repIndustry).toBe(w.pack.params.fame.centre);
+    expect(chooseTicket(w, profile, round, 0)).toBeNull();
+    ceo.repIndustry = 0.9;
+    expect(chooseTicket(w, profile, round, 0)).not.toBeNull();
+    // Fame below the centre puts them off as much.
+    round.pricePerShare = Math.floor(plain * 0.99);
+    ceo.repIndustry = w.pack.params.fame.centre;
+    expect(chooseTicket(w, profile, round, 0)).not.toBeNull();
+    ceo.repIndustry = 0;
+    expect(chooseTicket(w, profile, round, 0)).toBeNull();
+  });
+});
+
+describe('the course', () => {
+  /** An idea that burns `loss` a month and has cash for `months` months. */
+  function burning(w: World, months: number, over: Partial<Company> = {}) {
+    const loss = 100_000_00;
+    const history = Array.from({ length: 3 }, () => ({
+      day: w.day, revenue: 0, profit: -loss, cash: 0, valuation: 0,
+    }));
+    const { c } = company(w, { stage: 'idea', revenueM: 0, course: 'growth', history, ...over }, false);
+    transfer(w, WORLD, c.id, months * loss, 'seed');
+    return c;
+  }
+
+  it('is that of the stage while there is cash, and a step towards profit when it is short', () => {
+    const w = world();
+    const { courseByStage, courseCashMonths } = w.pack.params.team;
+    expect(courseByStage.idea).toBe('growth');
+    const rich = burning(w, courseCashMonths + 1);
+    expect(wantedCourse(w, rich)).toBe('growth');
+    const short = burning(w, courseCashMonths - 2);
+    expect(wantedCourse(w, short)).toBe('balance');
+    short.course = 'balance';
+    expect(wantedCourse(w, short)).toBe('profit');
+    short.course = 'profit';
+    expect(wantedCourse(w, short)).toBe('profit');
+    // While it is raising, the money is on its way: it holds the course of its stage.
+    issueShares(w, short.id, short.ceoId, 1_000);
+    openRound(w, short.id, 100_000_00);
+    expect(wantedCourse(w, short)).toBe('growth');
+    for (const stage of ['seed', 'early', 'growth', 'mature', 'decline'] as const) {
+      expect(wantedCourse(w, burning(w, 100, { stage }))).toBe(courseByStage[stage]);
+    }
+  });
+
+  it('a company without a board changes course by itself when cash is short', () => {
+    const w = world();
+    w.pack.params.model.founding.existingFounderProbability = 0;
+    for (const sector of w.pack.sectors) sector.foundingRate = 0;
+    w.day = dayFromIso('2027-03-31');
+    // Investors have just said no: it cannot count on a round.
+    const c = burning(w, 4, { lastFailedRoundDay: w.day });
+    const governed = burning(w, 4, { lastFailedRoundDay: w.day, board: board(null) });
+    advanceDay(w);
+    expect(c.course).toBe('balance');
+    // With a board, the course is the board's to change.
+    expect(governed.course).toBe('growth');
+    expect(balance(w, c.id)).toBeGreaterThan(0);
+  });
+
+  it('tells who holds shares that it changed, and nobody when it did not', () => {
+    const w = world();
+    const { c } = company(w, { course: 'growth' });
+    const { id: player } = mkPerson(w, { isPlayer: true });
+    w.playerId = player;
+    setCourse(w, c, 'balance');
+    expect(c.course).toBe('balance');
+    expect(w.news).toEqual([]);
+    issueShares(w, c.id, player, 100);
+    setCourse(w, c, 'balance');
+    expect(w.news).toEqual([]);
+    const { nextId, rng } = structuredClone(w);
+    setCourse(w, c, 'profit');
+    expect(c.course).toBe('profit');
+    expect(w.news).toMatchObject([
+      { kind: 'courseChanged', companyId: c.id, concernsPlayer: true, data: { name: c.name, course: 'profit' } },
+    ]);
+    // Telling the player takes nothing from the world: what follows is the same with or without them.
+    expect([w.nextId, w.rng]).toEqual([nextId, rng]);
+    expect(w.news[0]!.id).toBeLessThan(0);
+    expect(w.playerNewsCount).toBe(1);
+    // Another change, or the same on another day or in another company, is another piece of news.
+    setCourse(w, c, 'growth');
+    const other = company(w, { course: 'growth' }).c;
+    issueShares(w, other.id, player, 100);
+    setCourse(w, other, 'profit');
+    w.day += 1;
+    setCourse(w, c, 'profit');
+    expect(new Set(w.news.map((n) => n.id)).size).toBe(4);
+    expect(w.news.every((n) => Number.isSafeInteger(n.id))).toBe(true);
+  });
+});
+
+describe('prices', () => {
+  it('nothing here moves a price at once', () => {
+    const w = mkWorld(1);
+    const history = Array.from({ length: 12 }, () => ({
+      day: w.day, revenue: REVENUE, profit: 100_000_00, cash: 0, valuation: 0,
+    }));
+    const { c, ceo } = company(w, { history, nameFactor: 1.2, marketView: 0.9, course: 'growth' }, false);
+    issueShares(w, c.id, ceo.id, 1_000_000);
+    transfer(w, WORLD, c.id, 5_000_000_00, 'seed');
+    const seen = () => [trueValuation(w, c), c.nameFactor, c.marketView, c.maturity, c.price];
+    const before = seen();
+    expect(before[0]).toBeGreaterThan(0);
+    for (const area of EXEC_AREAS) {
+      hireExec(w, c, area, mkPerson(w, { skill: 0.95, repIndustry: 0.9 }).id, false);
+      expect(seen()).toEqual(before);
+    }
+    setCourse(w, c, 'profit');
+    expect(seen()).toEqual(before);
+    chair(w, c, 0.95);
+    expect(seen()).toEqual(before);
+    c.board!.chairId = null;
+    expect(seen()).toEqual(before);
+  });
+});
+
+describe('an old game', () => {
+  it('in an old game the team moves nothing', () => {
+    /** The same company in the same world; `withTeam` gives it the best of everything. */
+    const twin = (withTeam: boolean) => {
+      const w = world();
+      w.pack.params.team = structuredClone(TEAM_FOR_OLD_GAMES);
+      // The noise of a month is there, and the same for both.
+      w.pack.params.model.noiseSd.seed = rawNoise;
+      const history = Array.from({ length: 12 }, () => ({
+        day: w.day, revenue: REVENUE, profit: 0, cash: 0, valuation: 0,
+      }));
+      const { c, ceo } = company(w, { history, employees: 20 }, false);
+      issueShares(w, c.id, ceo.id, 1_000_000);
+      const people = EXEC_AREAS.map(() => mkPerson(w, { skill: 0.9 }));
+      const famous = mkPerson(w, { repIndustry: 0.95 });
+      if (withTeam) {
+        EXEC_AREAS.forEach((area, i) => {
+          c.execs[area] = { personId: people[i]!.id, sinceDay: w.day, salaryM: 0 };
+          addRole(w, { personId: people[i]!.id, companyId: c.id, kind: 'cLevel', area, sinceDay: w.day });
+        });
+        c.board = board(famous.id);
+        addRole(w, { personId: famous.id, companyId: c.id, kind: 'chair', area: null, sinceDay: w.day });
+        c.course = 'growth';
+        ceo.repIndustry = 0.9;
+      }
+      const round = openRound(w, c.id, 500_000_00);
+      const profile = mkInvestor(w, mkFund(w).id);
+      transfer(w, WORLD, profile.holderId, 10_000_000_00, 'seed');
+      const ticket = chooseTicket(w, profile, round, 1);
+      for (let i = 0; i < 6; i++) stepCompanyMonth(w, c);
+      return { c, round, ticket, rng: w.rng };
+    };
+    const rawNoise = loadDataPack(rawFittizioIt).params.model.noiseSd.seed;
+    expect(rawNoise).toBeGreaterThan(0);
+    const [led, alone] = [twin(true), twin(false)];
+    expect(led.c.revenueM).toBe(alone.c.revenueM);
+    expect(led.c.costsM).toBe(alone.c.costsM);
+    expect(led.c.history).toEqual(alone.c.history);
+    expect(led.c.quality).toBe(alone.c.quality);
+    expect(led.c.employees).toBe(alone.c.employees);
+    expect(led.round.pricePerShare).toBe(alone.round.pricePerShare);
+    expect(led.ticket).toBe(alone.ticket);
+    expect(led.rng).toEqual(alone.rng);
+    expect(led.c.revenueM).not.toBe(REVENUE);
+  });
+});

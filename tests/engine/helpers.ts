@@ -145,6 +145,19 @@ export function mkPerson(w: World, overrides: Partial<Person> = {}): Person {
   return person;
 }
 
+/**
+ * Fills the four first-level posts of the company with new people of that skill, paid
+ * nothing: with average ones, the company runs as if nobody's skill counted.
+ */
+export function mkTeam(w: World, c: Company, skill = 0.5): Person[] {
+  return (['finance', 'operations', 'commercial', 'product'] as const).map((area) => {
+    const person = mkPerson(w, { skill });
+    c.execs[area] = { personId: person.id, sinceDay: w.day, salaryM: 0 };
+    addRole(w, { personId: person.id, companyId: c.id, kind: 'cLevel', area, sinceDay: w.day });
+    return person;
+  });
+}
+
 /** Inserts a fund with no cash and no investor profile, and returns it. */
 export function mkFund(w: World, overrides: Partial<Fund> = {}): Fund {
   const id = overrides.id ?? w.nextId;

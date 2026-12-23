@@ -12,6 +12,7 @@ import { addNews, concernsPlayer } from './news';
 import { onPlayerPurchase, openOffersTotal } from './playerBooks';
 import { recordStory } from './story';
 import { hash01 } from './rng';
+import { areaSkill, AVERAGE_SKILL } from './roles';
 import { ESCROW } from './types';
 import type { Cents, Company, Id, Motion, Round, World } from './types';
 import { companyOf, mulDiv } from './util';
@@ -112,7 +113,10 @@ function negotiatedValuation(w: World, company: Company, roundId: Id): number {
   const { roundPriceNoise, roundPriceSentiment } = w.pack.params.model;
   const u = 2 * hash01(w.seed, company.id, roundId, PRICE_SALT) - 1;
   const mood = 1 + roundPriceSentiment * w.macro.sentiment;
-  return trueValuation(w, company) * (1 + roundPriceNoise) ** u * mood;
+  // Who looks after finance bargains for the company: on the price of the new shares alone.
+  const { financeRoundPrice } = w.pack.params.team.effects;
+  const bargain = 1 + financeRoundPrice * (areaSkill(w, company, 'finance') - AVERAGE_SKILL);
+  return trueValuation(w, company) * (1 + roundPriceNoise) ** u * mood * bargain;
 }
 
 /** Offers new shares at a negotiated price. One open round per company. */

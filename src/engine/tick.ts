@@ -18,7 +18,7 @@ import { addNews } from './news';
 import { settleDeath, stepPeopleYear } from './people';
 import { stepPlayerDay, stepPlayerMonth } from './player';
 import { hasOpenRound, maybeProposeRound, openRound, stepRoundsDay } from './rounds';
-import { appointCeo, leaveAllPosts, refillTalent, stepTeamMonth } from './team';
+import { appointCeo, leaveAllPosts, refillTalent, stepCoursesQuarter, stepTeamMonth } from './team';
 import type { Company, Motion, World } from './types';
 
 /** Days for which a company stays up for sale after its shareholders decide so. */
@@ -141,7 +141,12 @@ export function advanceDay(w: World): void {
   w.day += 1;
   stepDay(w);
   if (isMonthStart(w.day)) stepMonth(w);
-  if (isQuarterStart(w.day)) forEachCompany(w, (c) => maybeProposeIpo(w, c));
+  if (isQuarterStart(w.day)) {
+    forEachCompany(w, (c) => {
+      stepCoursesQuarter(w, c);
+      maybeProposeIpo(w, c);
+    });
+  }
   if (isYearStart(w.day)) stepYear(w);
   refreshAttention(w);
 }

@@ -14,19 +14,19 @@ import { addNews, concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { age, createPerson } from './people';
 import { chance, rand, randInt } from './rng';
-import { addRole, attentionCost, attentionOf, canTake, focusOf, removeRole, rolesOf } from './roles';
+import { addRole, attentionCost, attentionOf, canTake, removeRole, rolesOf } from './roles';
+import { isRaising } from './rounds';
 import { recordStory } from './story';
 import { WORLD } from './types';
-import type { Company, Exec, ExecArea, Id, Person, Role, World } from './types';
+import type { Company, Course, Exec, ExecArea, Id, Person, Role, World } from './types';
 import { insertAscending } from './util';
 import { annualProfit } from './valuation';
 
 export { EXEC_AREAS, payTeamMonth, salaryFor, teamPayM } from './pay';
+export { areaSkill, leadSkill } from './roles';
 
 export type LeaveHow = 'dismissed' | 'laidOff' | 'resigned' | 'poached' | 'retired' | 'died';
 
-/** Skill of somebody average, and of a company that nobody leads. */
-const AVERAGE = 0.5;
 /** Years of cash beyond which a company is no more attractive. */
 const APPEAL_RUNWAY_YEARS = 2;
 /** With fewer months of cash, whoever resigns is leaving a company in trouble. */
@@ -323,20 +323,45 @@ export function leaveAllPosts(w: World, personId: Id, how: LeaveHow): void {
   if (!isOpenToPosts(w, personId)) leaveTalent(w, personId);
 }
 
-/** Skill of whoever leads the company, as far as their attention reaches; that of somebody average if nobody does. */
-export function leadSkill(w: World, c: Company): number {
-  const ceo = w.persons[c.ceoId];
-  return ceo === undefined ? AVERAGE : ceo.skill * focusOf(w, c.ceoId);
+/** From the course that spends most to the one that spends least. */
+const COURSES: readonly Course[] = ['growth', 'balance', 'profit'];
+
+/**
+ * What a CEO run by the game wants: the course of the stage, or, short of cash and
+ * with no capital increase on its way, one step from the course in force towards
+ * profit. By stage and cash alone: nobody reads the phase of the sector.
+ */
+export function wantedCourse(w: World, c: Company): Course {
+  const { courseByStage, courseCashMonths } = w.pack.params.team;
+  if (runwayMonths(w, c) >= courseCashMonths || isRaising(w, c.id)) return courseByStage[c.stage];
+  return COURSES[Math.min(COURSES.length - 1, COURSES.indexOf(c.course) + 1)]!;
+}
+
+/** Keeps the ids of the news of a course apart: by day and course, then by company, whose id is never as large. */
+const ID_SPAN = 2 ** 31;
+/** ...and apart from the other news that take no id of the world, which stay below this (see `reportDoubling`). */
+const COURSE_NEWS = 2 ** 52;
+
+/**
+ * Puts the company on that course; who holds shares hears of it. It changes what the
+ * company sells and spends from the next month on, and no price today. The news takes
+ * nothing from the world, neither a random number nor an id: whether the player holds
+ * shares of the company must not change what follows, least of all in a game begun
+ * before courses, where a course changes nothing else.
+ */
+export function setCourse(w: World, c: Company, course: Course): void {
+  if (c.course === course) return;
+  c.course = course;
+  if (!concernsPlayer(w, c.id, null)) return;
+  const id = -(COURSE_NEWS + (w.day * COURSES.length + COURSES.indexOf(course)) * ID_SPAN + c.id);
+  addNews(w, { kind: 'courseChanged', companyId: c.id, personId: null, data: { name: c.name, course } }, true, id);
 }
 
 /**
- * Skill a company gets in an area, 0..1: its executive's, as far as their attention
- * reaches, or, with the post empty, a part of the CEO's, who covers it.
+ * At the start of a quarter, where no board decides it: the CEO sets the course alone.
  */
-export function areaSkill(w: World, c: Company, area: ExecArea): number {
-  const exec = c.execs[area];
-  if (exec === null) return w.pack.params.team.vacantEffect * leadSkill(w, c);
-  return (w.persons[exec.personId]?.skill ?? AVERAGE) * focusOf(w, exec.personId);
+export function stepCoursesQuarter(w: World, c: Company): void {
+  if (c.board === null) setCourse(w, c, wantedCourse(w, c));
 }
 
 const filledPosts = (c: Company) => EXEC_AREAS.filter((area) => c.execs[area] !== null).length;

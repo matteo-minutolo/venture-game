@@ -3,20 +3,24 @@ import { monthsBetween } from './calendar';
 import { sectorPush } from './cycles';
 import { sectorById } from './datapack';
 import type { Sector } from './datapack';
+import { leadFame } from './fame';
 import { stepMarketView, stepNameFactor } from './knowledge';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
 import { payTeamMonth, salaryFor } from './pay';
 import { recordStory } from './story';
 import { hash01, randNormal } from './rng';
+import { areaSkill, leadSkill } from './roles';
 import { WORLD } from './types';
 import type { Cents, Company, MonthPoint, World } from './types';
-import { annualRevenue, revenueByYear, teamPayM, trueValuation } from './valuation';
+import { annualRevenue, costFactors, revenueByYear, teamPayM, trueValuation } from './valuation';
 
 const HISTORY_MONTHS = 120;
 const BURN_MONTHS = 3;
 /** Quality and skill of an average company or CEO. */
 const AVERAGE = 0.5;
+/** Quality never leaves these, as when a company is founded. */
+const QUALITY_RANGE = [0.02, 0.98] as const;
 
 const NEXT_STAGE = {
   idea: 'seed',
@@ -25,11 +29,34 @@ const NEXT_STAGE = {
   growth: 'mature',
 } as const;
 
+/**
+ * The parts of this month's expected growth that come from the company and its
+ * people: the product, who leads it, who sells, how well known its leaders are, and
+ * the course it holds. As they are before the halving for giants, the boom edge, the
+ * weight of the stage, the sector, the cycle and the damping.
+ */
+export function growthParts(
+  w: World, c: Company,
+): { quality: number; ceo: number; commercial: number; fame: number; course: number } {
+  const p = w.pack.params.model;
+  const { effects, course } = w.pack.params.team;
+  // A course pushes sales, or holds them back: where there are none, or people do not count, it has nothing to act on.
+  const steers = p.traitWeight[c.stage] > 0 && c.revenueM > 0;
+  return {
+    quality: p.qualityGrowth * (c.quality - AVERAGE),
+    ceo: p.ceoGrowth * (leadSkill(w, c) - AVERAGE),
+    commercial: effects.commercialGrowth * (areaSkill(w, c, 'commercial') - AVERAGE),
+    fame: effects.fameGrowth * (leadFame(w, c) - w.pack.params.fame.centre),
+    course: steers ? course[c.course].growthM : 0,
+  };
+}
+
 /** Relative change of revenue this month, within the allowed band. */
 function revenueGrowth(w: World, c: Company, sector: Sector): number {
   const p = w.pack.params.model;
-  const skill = w.persons[c.ceoId]?.skill ?? AVERAGE;
-  let traits = p.qualityGrowth * (c.quality - AVERAGE) + p.ceoGrowth * (skill - AVERAGE);
+  const parts = growthParts(w, c);
+  // Those at the top count like the product: most in a boom, less and less for a giant.
+  let traits = parts.quality + parts.ceo + parts.commercial + parts.fame;
   if (traits > 0 && p.edgeHalvedAtRevenueY !== null) traits /= 1 + annualRevenue(c) / p.edgeHalvedAtRevenueY;
   const { growth, heat } = w.markets[sector.id]!;
   // Being good counts most when there is much to win.
@@ -39,11 +66,13 @@ function revenueGrowth(w: World, c: Company, sector: Sector): number {
     growth / 12 +
     sectorPush(w, sector, c.stage, heat) +
     p.traitWeight[c.stage] * traits +
-    w.macro.growth * sector.cyclicality;
+    w.macro.growth * sector.cyclicality +
+    parts.course;
   // A large share makes growing harder, not shrinking: the only limit to a success is its market.
   if (expected > 0) expected *= (1 - c.marketShare) ** p.shareDamping;
   const [min, max] = p.monthlyGrowthBand;
-  return Math.min(max, Math.max(min, expected + randNormal(w, 0, p.noiseSd[c.stage])));
+  const sd = p.noiseSd[c.stage] * w.pack.params.team.course[c.course].noise;
+  return Math.min(max, Math.max(min, expected + randNormal(w, 0, sd)));
 }
 
 function nextRevenue(w: World, c: Company, sector: Sector): Cents {
@@ -72,13 +101,18 @@ function nextEmployees(w: World, c: Company, sector: Sector): number {
     : c.employees - Math.ceil(-gap * p.fireRate);
 }
 
-/** Overhead, staff and what varies with revenue; not the pay of those at the top, which `stepCompanyMonth` adds. */
+/**
+ * Overhead, staff and what varies with revenue; not the pay of those at the top, which
+ * `stepCompanyMonth` adds. Good finance saves on the overhead, good operations and a
+ * course for profit on everything (`costFactors`).
+ */
 export function monthlyCosts(w: World, c: Company, sector: Sector): Cents {
   const p = w.pack.params.model;
+  const { onOverhead, onAll } = costFactors(w, c);
   const overhead = p.overheadM[c.stage] * (1 + p.capitalOverhead * sector.capitalIntensity);
   const staff = c.employees * p.employeeCostM;
   const variable = c.revenueM * (1 - sector.margin) * (1 - p.payrollShare);
-  return Math.round(overhead + staff + variable);
+  return Math.round((overhead * onOverhead + staff + variable) * onAll);
 }
 
 /**
@@ -113,6 +147,18 @@ function updateStage(w: World, c: Company): void {
   if (ready) c.stage = next;
 }
 
+/**
+ * Whoever looks after the product makes it a little better each month, or lets it
+ * slip: by thousandths, which reach the price only through what the market comes to
+ * think of it.
+ */
+function improveProduct(w: World, c: Company): void {
+  const drift = w.pack.params.team.effects.productDriftM * (areaSkill(w, c, 'product') - AVERAGE);
+  if (drift === 0) return;
+  const [min, max] = QUALITY_RANGE;
+  c.quality = Math.min(max, Math.max(min, c.quality + drift));
+}
+
 /** Advances a company by one month; cash may go negative. */
 export function stepCompanyMonth(w: World, c: Company): void {
   const sector = sectorById(w.pack, c.sectorId);
@@ -128,6 +174,7 @@ export function stepCompanyMonth(w: World, c: Company): void {
   transfer(w, WORLD, c.id, c.revenueM, 'revenue');
   transfer(w, c.id, WORLD, c.costsM - pay, 'costs');
   payTeamMonth(w, c);
+  improveProduct(w, c);
 
   const point = {
     day: w.day,

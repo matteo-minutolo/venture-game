@@ -80,9 +80,12 @@ describe('sim handler', () => {
     const replies = sent.filter((m) => m.t === 'reply');
     expect(replies[0]).toMatchObject({
       rid: 1, ok: true,
-      value: { id, status: 'live', name: w.companies[id!]!.name, story: [{ kind: 'founded' }] },
+      value: { id, status: 'live', name: w.companies[id!]!.name },
     });
-    expect((replies[0] as { value: { line: { does: string } } }).value.line.does).toMatch(/^[a-z]/);
+    // Its story begins with the foundation, whatever followed.
+    const { value } = replies[0] as { value: { line: { does: string }; story: { kind: string }[] } };
+    expect(value.story[0]).toMatchObject({ kind: 'founded' });
+    expect(value.line.does).toMatch(/^[a-z]/);
     expect(replies[1]).toMatchObject({ rid: 2, ok: false });
     expect(serialize(w)).not.toContain('"towns"');
   });

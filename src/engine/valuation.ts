@@ -2,6 +2,7 @@
 import { cycleOnPrice } from './cycles';
 import { sectorById } from './datapack';
 import { balance } from './ledger';
+import { areaSkill, AVERAGE_SKILL } from './roles';
 import type { Cents, Company, MonthPoint, World } from './types';
 
 /** Sum over `months` months of history, the last of which is `skipped` months ago. */
@@ -48,16 +49,32 @@ export function teamPayM(c: Company): Cents {
 }
 
 /**
+ * What the month's costs are multiplied by: the overhead for how good finance is, and
+ * all of them for the course the company holds and for how good operations are. Both
+ * are 1 with average people and a course of balance.
+ */
+export function costFactors(w: World, c: Company): { onOverhead: number; onAll: number } {
+  const { effects, course } = w.pack.params.team;
+  return {
+    onOverhead: 1 - effects.financeOverhead * (areaSkill(w, c, 'finance') - AVERAGE_SKILL),
+    onAll: course[c.course].costs * (1 - effects.operationsCosts * (areaSkill(w, c, 'operations') - AVERAGE_SKILL)),
+  };
+}
+
+/**
  * The staff that month, worked back from its costs (see `monthlyCosts`); at least one
- * person. The pay of those at the top is taken off as it is today: what it was that
- * month is not kept, and the count is a rough one.
+ * person. The pay of those at the top, the course and the skill of the executives are
+ * taken as they are today: what they were that month is not kept, and the count is a
+ * rough one.
  */
 export function staffIn(w: World, c: Company, { revenue, profit }: MonthPoint): number {
   const p = w.pack.params.model;
   const sector = sectorById(w.pack, c.sectorId);
+  const { onOverhead, onAll } = costFactors(w, c);
   const overhead = p.overheadM[c.stage] * (1 + p.capitalOverhead * sector.capitalIntensity);
   const variable = revenue * (1 - sector.margin) * (1 - p.payrollShare);
-  return Math.max(1, Math.round((revenue - profit - teamPayM(c) - overhead - variable) / p.employeeCostM));
+  const beforeFactors = (revenue - profit - teamPayM(c)) / onAll;
+  return Math.max(1, Math.round((beforeFactors - overhead * onOverhead - variable) / p.employeeCostM));
 }
 
 /** Multiplier on the revenue multiple; 1 when growth is nil or cannot be measured. */

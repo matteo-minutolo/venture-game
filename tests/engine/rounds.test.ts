@@ -31,6 +31,8 @@ function setup(shares: number[] = [1_000_000], value: Cents = 4_000_000_00) {
   // Rounds at the true price, so that the sums below are round ones; the noise has its own tests.
   w.pack.params.model.roundPriceNoise = 0;
   w.pack.params.model.roundPriceSentiment = 0;
+  // Nor does anybody bargain for the company: what a finance executive adds is in effects.test.ts.
+  w.pack.params.team.effects.financeRoundPrice = 0;
   ignoreReputation(w);
   const company = mkCompany(w);
   give(w, company.id, value - trueValuation(w, company));

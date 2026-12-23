@@ -6,7 +6,7 @@ import { stepMacro, stepMarkets } from '../../src/engine/macro';
 import { WORLD } from '../../src/engine/types';
 import type { Cents, Company, MonthPoint, Stage, World } from '../../src/engine/types';
 import { annualProfit, annualRevenue, trueValuation } from '../../src/engine/valuation';
-import { mkCompany, mkPerson, mkWorld } from './helpers';
+import { mkCompany, mkPerson, mkTeam, mkWorld } from './helpers';
 
 const COHORT = 200;
 const STAGES: Stage[] = ['idea', 'seed', 'early', 'growth', 'mature', 'decline'];
@@ -164,6 +164,8 @@ describe('stepCompanyMonth', () => {
         model.shareDamping = 0;
         model.edgeHalvedAtRevenueY = 12 * 1_000_000_00;
         const c = mkCompany(w, { stage: 'growth', revenueM, quality: q });
+        // Average people in every post: the product is all that tells the two apart.
+        mkTeam(w, c);
         c.history = flat(12, revenueM);
         run(w, 1);
         return c.revenueM;
@@ -267,14 +269,18 @@ describe('stepCompanyMonth', () => {
   };
   const BEFORE = 1_000_000_00;
   /** A company one month short of its yearly check, a year at `BEFORE` then one at `after`. */
-  const beforeCheck = (w: World, after: Cents, overrides: Partial<Company> = {}) =>
-    mkCompany(w, {
+  const beforeCheck = (w: World, after: Cents, overrides: Partial<Company> = {}) => {
+    const c = mkCompany(w, {
       stage: 'mature',
       foundedDay: dayFromIso('2025-02-01'),
       revenueM: after,
       history: flat(12, BEFORE).concat(flat(11, after)),
       ...overrides,
     });
+    // With average people in every post, revenue stays where it is.
+    mkTeam(w, c);
+    return c;
+  };
 
   it('counts a bad year only past the year-on-year threshold', () => {
     const badYearsAfter = (after: Cents) => {
@@ -336,6 +342,8 @@ describe('stepCompanyMonth', () => {
     baseGrowth.decline = -0.05;
     const up = mkCompany(w, { stage: 'growth', revenueM: 500_000_00, employees: 30 });
     const down = mkCompany(w, { stage: 'decline', revenueM: 500_000_00, employees: 60 });
+    mkTeam(w, up);
+    mkTeam(w, down);
     run(w, 36);
     expect(up.employees).toBeGreaterThan(30);
     expect(down.employees).toBeLessThan(60);
@@ -346,6 +354,7 @@ describe('stepCompanyMonth', () => {
     w.pack.params.model.noiseSd.mature = 0;
     for (const s of w.pack.sectors) {
       const c = mkCompany(w, { sectorId: s.id, stage: 'mature', revenueM: 50_000_000_00 });
+      mkTeam(w, c);
       run(w, 60);
       expect(Math.abs(annualProfit(c) / annualRevenue(c) - s.margin), s.id).toBeLessThan(0.02);
       delete w.companies[c.id];

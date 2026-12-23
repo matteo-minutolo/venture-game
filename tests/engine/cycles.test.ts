@@ -16,7 +16,7 @@ import { stepCompanyMonth } from '../../src/engine/financials';
 import { trueValuation } from '../../src/engine/valuation';
 import { companiesView, sectorsView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
-import { mkCompany, mkPerson, mkWorld, withPlayer } from './helpers';
+import { mkCompany, mkPerson, mkTeam, mkWorld, withPlayer } from './helpers';
 
 const PACK = () => loadDataPack(rawFittizioIt);
 
@@ -231,9 +231,12 @@ describe('the price of a company that passes to the next stage', () => {
     });
     const sector = w.pack.sectors.find(({ id }) => id === 'distribuzione')!;
     w.markets[sector.id]!.growth = 0;
+    // Neither do its people move its sales or its costs: average ones in every post, known as most are.
+    const ceoId = mkPerson(w, { repIndustry: w.pack.params.fame.centre }).id;
     const c = mkCompany(w, {
-      sectorId: sector.id, stage, revenueM, employees: 20, foundedDay: w.day - 20 * YEAR, ceoId: mkPerson(w).id,
+      sectorId: sector.id, stage, revenueM, employees: 20, foundedDay: w.day - 20 * YEAR, ceoId,
     });
+    mkTeam(w, c);
     for (let i = 23; i >= 0; i--) {
       const revenue = Math.round(revenueM * 0.996 ** i);
       c.history.push({ day: addMonths(w.day, -i), revenue, profit: 0, cash: 0, valuation: 0 });

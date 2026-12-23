@@ -673,15 +673,16 @@ describe('a board that is voting keeps its seats', () => {
     expect(checkInvariants(w)).toEqual([]);
   });
 
-  it('whoever loses the right to a seat leaves it at once, vote or no vote', () => {
+  it('the player who loses the right to a seat leaves it at once, vote or no vote', () => {
     const { w, player, c, fund, m } = splitBoard();
     transferShares(w, c.id, player, fund, 20_000);
     syncBoard(w, c);
     expect(seatOf(c, player)).toBeNull();
     expect(awaitsPlayer(w, m)).toBe(false);
-    // The fund's second right waits: the seat the player left is vacant, and it takes that one.
-    expect(c.board!.seats.filter((seat) => seat.holderId === fund)).toHaveLength(2);
-    expect(c.board!.seats).toHaveLength(5);
+    // The fund's second right waits for the vote to close, though a seat is vacant now (ruling R70:
+    // while a board votes no seat is taken; until then the fund took the seat the player had left).
+    expect(c.board!.seats.filter((seat) => seat.holderId === fund)).toHaveLength(1);
+    expect(c.board!.seats).toHaveLength(4);
     // A command of the player ends by listing again what waits for them.
     refreshAttention(w);
     expect(w.attention.motionIds).toEqual([]);
@@ -695,6 +696,154 @@ describe('a board that is voting keeps its seats', () => {
     m.deadlineDay = m.votingFromDay + 14;
     move(fund, player);
     expect(c.board!.seats.filter((seat) => seat.holderId === player)).toHaveLength(2);
+  });
+});
+
+describe('while a board votes its composition is frozen (ruling R70)', () => {
+  it('a share bought on the market takes no seat from who has voted: the seat comes when the vote closes', () => {
+    const w = withPlayer('large');
+    const player = w.playerId!;
+    transfer(w, WORLD, player, 1_000_000_00, 'seed');
+    const [a, b] = [mkPerson(w).id, mkPerson(w).id];
+    const fund = mkFund(w).id;
+    const c = mkCompany(w, { ceoId: a, stage: 'early', listed: true, price: 100 });
+    w.pack.params.listedDailyVolumeCap = 1;
+    issueShares(w, c.id, a, 35_000);
+    issueShares(w, c.id, b, 22_000);
+    issueShares(w, c.id, fund, 10_000);
+    issueShares(w, c.id, player, 19_999);
+    issueShares(w, c.id, PUBLIC, 13_001);
+    grantInvestorRight(w, c, fund, 0, 10_000);
+    syncBoard(w, c);
+    expect(c.board!.seats.map((seat) => seat.holderId)).toEqual([a, b, fund]);
+    const delegate = c.board!.seats[2]!.personId;
+    const m = item(w, c);
+    castVote(w, m.id, a, 'yes');
+    castVote(w, m.id, delegate, 'no');
+    const before = JSON.stringify([c.board!.seats, m.votes]);
+
+    // One share makes a fifth: a right stronger than the fund's, which before this rule lost its seat and its vote.
+    expect(applyCommand(w, { c: 'tradeListed', companyId: c.id, side: 'buy', shares: 1 })).toEqual({ ok: true });
+    expect(c.shares[player]).toBe(20_000);
+    expect(JSON.stringify([c.board!.seats, m.votes])).toBe(before);
+    expect(seatOf(c, player)).toBeNull();
+    expect(checkInvariants(w)).toEqual([]);
+
+    castVote(w, m.id, b, 'no');
+    expect(m.status).toBe('rejected');
+    expect(m.votes[delegate]).toBe('no');
+    advanceDay(w);
+    // The vote has closed: the board follows the shares, and is one larger for the new right.
+    expect(seatOf(c, player)).toMatchObject({ kind: 'stake', holderId: player });
+    expect(c.board!.seats.map((seat) => seat.holderId)).toEqual([a, b, fund, player]);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('a share bought from a director who voted against does not take their vote away', () => {
+    const w = withPlayer('large');
+    const player = w.playerId!;
+    transfer(w, WORLD, player, 1_000_000_000_00, 'seed');
+    const [a, x, i1, i2] = [mkPerson(w).id, mkPerson(w).id, mkPerson(w).id, mkPerson(w).id];
+    const c = mkCompany(w, { ceoId: a, stage: 'growth' });
+    issueShares(w, c.id, a, 25_000);
+    issueShares(w, c.id, x, 20_000);
+    issueShares(w, c.id, player, 25_000);
+    issueShares(w, c.id, PUBLIC, 30_000);
+    syncBoard(w, c);
+    expect([seatIndependent(w, c, i1), seatIndependent(w, c, i2), setChair(w, c, i1)]).toEqual([true, true, true]);
+    const m = item(w, c);
+    castVote(w, m.id, a, 'no');
+    castVote(w, m.id, x, 'no');
+    castVote(w, m.id, i2, 'no');
+    castVote(w, m.id, i1, 'yes');
+    // Three against, the Chair for, the player to vote: without X's head it would be two against two,
+    // and the Chair's vote would carry it.
+    const offer = { c: 'offerBuyPrivate', companyId: c.id, sellerId: x, shares: 1, pricePerShare: 1_000_00 } as const;
+    expect(applyCommand(w, offer)).toEqual({ ok: true });
+    for (let day = 0; day < 12 && c.shares[x] === 20_000; day++) advanceDay(w);
+    expect(c.shares[x]).toBe(19_999);
+    expect(m.status).toBe('open');
+    expect(seatOf(c, x)).not.toBeNull();
+    expect(m.votes[x]).toBe('no');
+    expect(c.board!.seats).toHaveLength(5);
+    expect(checkInvariants(w)).toEqual([]);
+    expect(applyCommand(w, { c: 'castVote', motionId: m.id, vote: 'yes' })).toEqual({ ok: true });
+    expect(m.status).toBe('rejected');
+    advanceDay(w);
+    // Only now does X, below a fifth, leave the board.
+    expect(seatOf(c, x)).toBeNull();
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('a holder run by the game who sells keeps the seat until the vote closes; who dies leaves at once', () => {
+    const w = mkWorld(1);
+    const [a, x, buyer] = [mkPerson(w).id, mkPerson(w).id, mkPerson(w).id];
+    const c = mkCompany(w, { ceoId: a, stage: 'early' });
+    issueShares(w, c.id, a, 50_000);
+    issueShares(w, c.id, x, 30_000);
+    issueShares(w, c.id, PUBLIC, 20_000);
+    syncBoard(w, c);
+    const m = item(w, c);
+    castVote(w, m.id, x, 'no');
+    transferShares(w, c.id, x, buyer, 25_000);
+    syncBoard(w, c);
+    expect(seatOf(c, x)).not.toBeNull();
+    expect(seatOf(c, buyer)).toBeNull();
+    expect(m.votes[x]).toBe('no');
+    expect(checkInvariants(w)).toEqual([]);
+    leaveAllPosts(w, x, 'died');
+    expect(seatOf(c, x)).toBeNull();
+    expect(m.votes[x]).toBeUndefined();
+    // Nobody takes the seat left vacant while the vote is on.
+    expect(seatOf(c, buyer)).toBeNull();
+  });
+
+  it('a vote cancelled with the CEO it was about frees the board the same day', () => {
+    const w = mkWorld(1);
+    const [a, x, buyer] = [mkPerson(w).id, mkPerson(w).id, mkPerson(w).id];
+    const c = mkCompany(w, { ceoId: a, stage: 'early' });
+    issueShares(w, c.id, a, 50_000);
+    issueShares(w, c.id, x, 30_000);
+    issueShares(w, c.id, PUBLIC, 20_000);
+    syncBoard(w, c);
+    const m = item(w, c, 'replaceCeo', {});
+    transferShares(w, c.id, x, buyer, 25_000);
+    syncBoard(w, c);
+    expect(seatOf(c, buyer)).toBeNull();
+    appointCeo(w, c, null, 'resigned');
+    expect(m).toMatchObject({ status: 'void', voidWhy: 'ceoChanged' });
+    expect(seatOf(c, buyer)).not.toBeNull();
+    expect(seatOf(c, x)).toBeNull();
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('a vote for a Chair cancelled because the candidate left frees the board that day, and says why', () => {
+    const w = mkWorld(1);
+    const { c, directors } = boarded(w, 3, { over: { stage: 'early' } });
+    const buyer = mkPerson(w).id;
+    const m = item(w, c, 'electChair', { personId: directors[0]! });
+    transferShares(w, c.id, PUBLIC, buyer, 30_000);
+    syncBoard(w, c);
+    expect(seatOf(c, buyer)).toBeNull();
+    leaveAllPosts(w, directors[0]!, 'resigned');
+    expect(m).toMatchObject({ status: 'void', voidWhy: 'candidateGone' });
+    expect(seatOf(c, buyer)).not.toBeNull();
+    expect(checkInvariants(w)).toEqual([]);
+  });
+});
+
+describe('putting an item off before its meeting (ruling R70)', () => {
+  it('still moves it by one meeting from the one it was due at', () => {
+    const w = mkWorld(1);
+    const { c, directors } = boarded(w, 5, { chair: 0 });
+    w.day = dayFromIso('2027-02-10');
+    const m = openMotion(w, c.id, 'dividend', directors[4]!, { total: 1 }, { atNextMeeting: true });
+    expect(isoFromDay(m.votingFromDay)).toBe('2027-04-01');
+    // Until this ruling, the same day gave 1 April again: the deferral was used up and moved nothing.
+    expect(deferItem(w, m.id, directors[0]!)).toBe('ok');
+    expect(isoFromDay(m.votingFromDay)).toBe('2027-07-01');
+    expect(isoFromDay(m.deadlineDay)).toBe('2027-07-15');
+    expect(deferItem(w, m.id, directors[0]!)).toBe('alreadyDeferred');
   });
 });
 

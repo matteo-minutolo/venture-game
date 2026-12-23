@@ -1131,6 +1131,8 @@ export const it = {
     voidWhy: {
       companyEnded: 'La votazione non conta più: l’azienda è stata venduta o chiusa prima che la decisione avesse effetto.',
       ceoChanged: 'La votazione non conta più: l’amministratore delegato di cui si votava ha lasciato l’incarico prima della decisione.',
+      candidateGone: 'La votazione non conta più: la persona proposta non può più prendere quel posto.',
+      boardEmpty: 'La votazione non conta più: in consiglio non siede più nessuno.',
     },
     closedOn: 'Chiusa il {date}',
     myVote: { yes: 'Hai votato a favore', no: 'Hai votato contro', none: 'Non hai votato' },

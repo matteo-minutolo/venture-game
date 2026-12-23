@@ -143,8 +143,16 @@ const A_YEAR_ON: Record<string, string> = {
   // switched off: they are spread over the votes of every company and have no single switch.
   // From here on this pin holds old games to "nothing moved by accident": a later task that
   // changes who decides must say so here; the formulas are held by the tests named above.
-  'v1-eaf46b6.vgsave': '8924fe58956f07bc4e28caa777145a4b16b60c24a3aba1c78cb7f3df678528e4',
-  'v2-7c29552.vgsave': '8924fe58956f07bc4e28caa777145a4b16b60c24a3aba1c78cb7f3df678528e4',
+  // After Task 9: 8924fe58956f07bc4e28caa777145a4b16b60c24a3aba1c78cb7f3df678528e4
+  //
+  // Then, on purpose (ruling R70), a rule about seats and not a number: while a board votes its
+  // seats are frozen altogether (before, whoever lost a right left at once and a new right took a
+  // vacant seat), and it follows the shares the day its vote ends, however it ends. Where a
+  // holder run by the game crossed a fifth during a vote, a delegate is now drawn a few days
+  // later, elsewhere in the sequence of the generator. This moved this game and the next; the
+  // latest kept its value (no such crossing in its year).
+  'v1-eaf46b6.vgsave': '1a99c5e6f062933236fe034bd95cd4f121c4f22d7d1a630abf0d61e4fda6fe28',
+  'v2-7c29552.vgsave': '1a99c5e6f062933236fe034bd95cd4f121c4f22d7d1a630abf0d61e4fda6fe28',
   // Fame (Task 3) moved neither. The stars of a person (Task 4) moved both, as planned
   // ("Scelte da confermare" 3): the opinion of every CEO was drawn again, once, so in games
   // where a name has a price the beliefs of the market head elsewhere month by month, and
@@ -165,8 +173,9 @@ const A_YEAR_ON: Record<string, string> = {
   // the rest of the change in place the value above was reproduced (checked before
   // re-pinning); the other three games never reached a sixth seat within the year and kept theirs.
   // After the cap: 9d529b7fd2c0943eb7ac23c2fc966b57dbc5230845c785e93b7f0e28cabb5606. Then who decides
-  // what (Task 9, see above).
-  'v4-5237c85.vgsave': '3c1f22eeddc26e95811c0f27e4d5e46a5246605784704fee118e197b200ba5b5',
+  // what (Task 9, see above): 3c1f22eeddc26e95811c0f27e4d5e46a5246605784704fee118e197b200ba5b5.
+  // Then the seats frozen during a vote (ruling R70, see above).
+  'v4-5237c85.vgsave': 'c9d8a5882b39237e87ec042825b62fb0254567127e58aa1293a91775c5a2d147',
   // At 9b3d60a and after Task 3: 00f5d53c6de07f3a9325e91c6c5628fa5aa7f7be60db2b1d43a615388c4ce494
   // After Task 4: f6d6cc0eb38f679b6cfd6407657bab8665a0e03bef27609a59b1cbe8c182acdb
   // After Task 5, unmoved by Task 6: 239e661e495303b53fb1f45903958f95f644c658b932b15d0c27b078d7ad53ac

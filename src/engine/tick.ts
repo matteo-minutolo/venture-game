@@ -7,7 +7,7 @@ import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
-import { namesFormerCeo, refreshAttention, stepMotionsDay } from './governance';
+import { isBoardVoting, namesFormerCeo, refreshAttention, stepMotionsDay, voidMotion } from './governance';
 import { stepFundsYear } from './investors';
 import {
   dividendDue, endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
@@ -67,7 +67,7 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
     }
     case 'replaceCeo':
       // Voted against somebody who has gone since: it is not the successor's to answer for.
-      if (namesFormerCeo(company, m)) m.status = 'void';
+      if (namesFormerCeo(company, m)) voidMotion(w, m, 'ceoChanged');
       else appointCeo(w, company, null, 'dismissed');
       break;
     case 'liquidation':
@@ -84,13 +84,16 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
     }
     case 'ceoPay':
       // Voted for somebody who has gone since: the successor's pay is another item.
-      if (namesFormerCeo(company, m)) m.status = 'void';
+      if (namesFormerCeo(company, m)) voidMotion(w, m, 'ceoChanged');
       else company.ceoPayM = m.payload.payM!;
       break;
     case 'electChair': {
       const person = w.persons[m.payload.personId!];
-      // False, and nothing happens, if they have left the board or no longer have the attention for it.
-      if (person === undefined || !setChair(w, company, person.id)) break;
+      // Whoever has left the board, or no longer has the attention for it, was elected to nothing.
+      if (person === undefined || !setChair(w, company, person.id)) {
+        voidMotion(w, m, 'candidateGone');
+        break;
+      }
       const name = `${person.firstName} ${person.lastName}`;
       addNews(w, { kind: 'chairElected', companyId: company.id, personId: person.id, data: { name } });
       break;
@@ -104,8 +107,8 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       break;
     }
     case 'appointIndependent':
-      // False, and nothing happens, if the seat has gone meanwhile or the person can no longer take it.
-      seatIndependent(w, company, m.payload.personId!);
+      // The seat may have gone meanwhile, or the person can no longer take it.
+      if (!seatIndependent(w, company, m.payload.personId!)) voidMotion(w, m, 'candidateGone');
       break;
     case 'revokeIndependent':
       removeIndependent(w, company, m.payload.personId!);
@@ -147,7 +150,7 @@ function applyMotions(w: World, resolved: Motion[]): void {
     const later = ordered.slice(i + 1);
     if (!applyMotion(w, motion, later)) return;
     for (const other of later) {
-      if (other.companyId === motion.companyId) other.status = 'void';
+      if (other.companyId === motion.companyId) voidMotion(w, other, 'companyEnded');
     }
   });
 }
@@ -171,11 +174,6 @@ function stepDay(w: World): void {
   // Before any outcome, which may leave the player without shares.
   for (const motion of resolved) reportMotion(w, motion);
   applyMotions(w, resolved);
-  // A board that was voting had kept its seats as they were: it follows the shares again.
-  for (const { body, companyId } of resolved) {
-    const company = w.companies[companyId];
-    if (body === 'board' && company !== undefined) syncBoard(w, company);
-  }
   stepRoundsDay(w, (company) => syncBoard(w, company));
   stepPlayerDay(w);
 }
@@ -222,9 +220,48 @@ function stepYear(w: World): void {
   forEachCompany(w, (c) => maybeProposeDividend(w, c));
 }
 
+/**
+ * The companies whose board is voting on an item now, or has just decided one that
+ * is not carried out yet; by ascending id.
+ */
+function boardsVoting(w: World): Id[] {
+  const voting: Id[] = [];
+  for (const id of w.companyIds) {
+    // Nearly every company has nothing pending on any given day.
+    for (const motionId of w.companies[id]!.pendingMotionIds) {
+      const m = w.motions[motionId]!;
+      if (m.body !== 'board' || w.day < m.votingFromDay) continue;
+      voting.push(id);
+      break;
+    }
+  }
+  return voting;
+}
+
+/**
+ * A board that was voting had kept its seats as they were. Once it no longer votes,
+ * however its items ended (decided, cancelled with their CEO or their candidate), it
+ * follows the shares again, the same day. `before` are the boards that were voting
+ * when the day began; those that began and ended a vote within the day are found
+ * among the motions opened today, the last of the list.
+ */
+function thawBoards(w: World, before: Id[]): void {
+  const boards = new Set(before);
+  for (let i = w.motionIds.length - 1; i >= 0; i--) {
+    const m = w.motions[w.motionIds[i]!]!;
+    if (m.openedDay !== w.day) break;
+    if (m.body === 'board') boards.add(m.companyId);
+  }
+  for (const id of [...boards].sort((a, b) => a - b)) {
+    const company = w.companies[id];
+    if (company !== undefined && !isBoardVoting(w, company)) syncBoard(w, company);
+  }
+}
+
 /** Moves the world to the next day. */
 export function advanceDay(w: World): void {
   w.day += 1;
+  const voting = boardsVoting(w);
   stepDay(w);
   if (isMonthStart(w.day)) stepMonth(w);
   if (isQuarterStart(w.day)) {
@@ -235,6 +272,7 @@ export function advanceDay(w: World): void {
     });
   }
   if (isYearStart(w.day)) stepYear(w);
+  thawBoards(w, voting);
   refreshAttention(w);
 }
 

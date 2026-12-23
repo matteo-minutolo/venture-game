@@ -299,7 +299,8 @@ export function appointCeo(w: World, c: Company, personId: Id | null, how: Leave
   addRole(w, { personId: ceo.id, companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day });
   c.ceoId = ceo.id;
   c.ceoSinceDay = w.day;
-  voidFormerCeoMotions(w, c);
+  // A board that was voting on whoever led had kept its seats as they were: it follows the shares again.
+  if (voidFormerCeoMotions(w, c)) syncBoard(w, c);
 
   if (how === 'dismissed') bumpFame(w, outgoing, events.dismissedCeo);
   else if (troubled) bumpFame(w, outgoing, events.resignedInCrisis);

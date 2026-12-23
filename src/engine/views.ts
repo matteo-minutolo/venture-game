@@ -490,6 +490,8 @@ function decidedWithout(w: World, m: Motion, obs: Id): MotionView['decidedWithou
  */
 function voidWhy(w: World, m: Motion): MotionView['voidWhy'] {
   if (m.status !== 'void') return null;
+  if (m.voidWhy !== undefined) return m.voidWhy;
+  // Cancelled before the reason was written down: worked out from what is left.
   const company = w.companies[m.companyId];
   if (company !== undefined) return namesFormerCeo(company, m) ? 'ceoChanged' : 'companyEnded';
   const ended = w.tombstones[m.companyId]?.endedDay;

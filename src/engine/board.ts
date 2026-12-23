@@ -229,16 +229,55 @@ export function boardBlocs(
 
 const count = (seats: Seat[], holderId: Id | null) => seats.filter((seat) => seat.holderId === holderId).length;
 
+/** Tells the player that the seats held in their right are no longer as many as `before`. */
+function tellSeats(w: World, c: Company, player: Id, before: number): void {
+  const seats = count(c.board!.seats, player);
+  if (seats === before) return;
+  const data = { change: seats > before ? 'gained' : 'lost', seats };
+  addNews(w, { kind: 'seatChanged', companyId: c.id, personId: null, data }, true);
+}
+
+/** Without a vote: independents for the vacant seats, and the Chair the game would choose. True if a seat was given. */
+function fillDirectly(w: World, c: Company): boolean {
+  const board = c.board!;
+  const vacant = board.seats.length < board.size;
+  while (board.seats.length < board.size) sit(w, c, recruitDirector(w, c), 'independent', null);
+  if (board.chairId === null) {
+    const chair = chairCandidate(w, c);
+    if (chair !== null) setChair(w, c, chair);
+  }
+  return vacant;
+}
+
+/**
+ * On a board that is voting: takes away the seats the player holds beyond the rights
+ * their own shares still give, those of their delegates before their own. True if any went.
+ */
+function dropPlayerSeats(w: World, c: Company, claims: SeatClaim[], player: Id): boolean {
+  const board = c.board!;
+  const before = count(board.seats, player);
+  const rights = claims.filter((claim) => claim.holderId === player).length;
+  if (before <= rights) return false;
+  const theirs = board.seats.filter((seat) => seat.holderId === player);
+  const lastToGo = [...theirs.filter((seat) => seat.personId !== player), ...theirs.filter((seat) => seat.personId === player)];
+  for (const seat of lastToGo.slice(0, before - rights)) leaveSeat(w, c, seat.personId);
+  tellSeats(w, c, player, before);
+  return true;
+}
+
 /**
  * Brings the board in line with the cap table: its size, the seats that are somebody's
  * by right, and how many are left for independents. With `direct`, as when a world is
  * made, the vacant seats and the chair are filled without a vote; otherwise they wait
  * for one. True if a seat was given, taken or changed its ground.
  *
- * While the board is voting on an item it keeps its size and nobody is sent away to
- * make room: whoever loses the right to a seat leaves it at once, but a new right
- * takes a seat only if one is vacant, and otherwise waits for the vote to close.
+ * While the board is voting on an item its composition is frozen: no seat is taken,
+ * lost, re-ranked or resized by trades, rounds, bids or grants, whoever makes them.
  * Buying and selling a few shares must not change who counts the heads, or how many.
+ * Everything waits for the vote to close (the board is brought in line that day), but
+ * for the player's own seats: if the player no longer has the right to one, it goes
+ * at once, delegates first, and its vote with it. Whoever dies, resigns or retires
+ * leaves by another door (`leaveSeat`), vote and all.
  */
 export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): boolean {
   if (c.board === null && !hasOutsideHolder(w, c)) return false;
@@ -250,9 +289,13 @@ export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): b
   if (board.investorRights.some((right) => !stands(right, c.shares))) {
     board.investorRights = board.investorRights.filter((right) => stands(right, c.shares));
   }
-  const voting = isBoardVoting(w, c);
   const claims = seatClaims(w, c);
-  if (!voting) board.size = boardSize(w, c, claims.length);
+  if (isBoardVoting(w, c)) {
+    const dropped = player !== null && dropPlayerSeats(w, c, claims, player);
+    // When a world is made nobody is trading: its boards start whole even if one happens to be voting.
+    return o.direct === true ? fillDirectly(w, c) || dropped : dropped;
+  }
+  board.size = boardSize(w, c, claims.length);
   const kept = claims.slice(0, board.size);
 
   // Seats by right: each holder keeps as many as it has rights, its own before those of its delegates.
@@ -280,7 +323,7 @@ export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): b
     ...independents.filter((seat) => seat.personId === board.chairId),
     ...independents.filter((seat) => seat.personId !== board.chairId),
   ];
-  for (const seat of voting ? [] : longestKept.slice(Math.max(0, board.size - kept.length))) {
+  for (const seat of longestKept.slice(Math.max(0, board.size - kept.length))) {
     leaveSeat(w, c, seat.personId);
     changed = true;
   }
@@ -291,31 +334,14 @@ export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): b
     const nth = (seen.get(holderId) ?? 0) + 1;
     seen.set(holderId, nth);
     if (nth <= (held.get(holderId) ?? 0)) continue;
-    // Only while a vote is on can the board be full here: the right waits for it to close.
-    if (board.seats.length >= board.size) break;
     const sitsThemself = isLiving(w, holderId) && seatOf(c, holderId) === null && canTake(w, holderId, 'director', c.id);
     sit(w, c, sitsThemself ? holderId : recruitDirector(w, c), kind, holderId);
     changed = true;
   }
 
-  if (o.direct === true) {
-    while (board.seats.length < board.size) {
-      sit(w, c, recruitDirector(w, c), 'independent', null);
-      changed = true;
-    }
-    if (board.chairId === null) {
-      const chair = chairCandidate(w, c);
-      if (chair !== null) setChair(w, c, chair);
-    }
-  }
+  if (o.direct === true && fillDirectly(w, c)) changed = true;
 
-  if (player !== null) {
-    const seats = count(board.seats, player);
-    if (seats !== mine) {
-      const data = { change: seats > mine ? 'gained' : 'lost', seats };
-      addNews(w, { kind: 'seatChanged', companyId: c.id, personId: null, data }, true);
-    }
-  }
+  if (player !== null) tellSeats(w, c, player, mine);
   return changed;
 }
 

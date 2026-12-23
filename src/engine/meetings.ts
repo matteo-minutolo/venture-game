@@ -12,7 +12,8 @@ import { aiVote, deferItem, holderFavours, isDecidingExit, openMotion, pendingMo
 import { growthTrend, skillStars } from './knowledge';
 import { canStillOffer } from './mna';
 import { salaryFor } from './pay';
-import { openProposal, proposalBlock } from './proposals';
+import { openProposal, proposalBlock, recentRejections } from './proposals';
+import type { RecentRejections } from './proposals';
 import { hasDirectors, seatOf } from './roles';
 import { mayChangeCourse, wantedCourse } from './team';
 import { COURSES, PUBLIC, WORLD } from './types';
@@ -168,7 +169,7 @@ function largestHolder(w: World, c: Company): Id | null {
  * has a seat does not ask for that from outside: the board has its own way. Nobody
  * asks to sell a company already for sale, or a listed one, which nobody can buy whole.
  */
-function holderAsks(w: World, c: Company): void {
+function holderAsks(w: World, c: Company, rejections: RecentRejections): void {
   if (c.sharesOutstanding === 0 || isDecidingExit(w, c.id)) return;
   const holderId = largestHolder(w, c);
   if (holderId === null) return;
@@ -176,7 +177,7 @@ function holderAsks(w: World, c: Company): void {
     if (kind === 'seekSale' && (c.listed || (c.seekingSaleUntil !== null && c.seekingSaleUntil > w.day))) continue;
     if (kind === 'replaceCeo' && hasSeat(c, holderId)) continue;
     if (!holderFavours(w, c, { kind, payload: {} }, holderId)) continue;
-    if (proposalBlock(w, c.id, holderId, kind) !== null) continue;
+    if (proposalBlock(w, c.id, holderId, kind, rejections) !== null) continue;
     openProposal(w, c.id, holderId, kind);
     return;
   }
@@ -189,6 +190,8 @@ function holderAsks(w: World, c: Company): void {
  * a director draws from the generator.
  */
 export function stepBoardsQuarter(w: World): void {
+  // Nothing is rejected within this step: read once, it holds for every company.
+  const rejections = recentRejections(w);
   for (const id of [...w.companyIds]) {
     const c = w.companies[id];
     if (c === undefined) continue;
@@ -201,6 +204,6 @@ export function stepBoardsQuarter(w: World): void {
       }
       if (hasDirectors(c)) deferItems(w, c);
     }
-    holderAsks(w, c);
+    holderAsks(w, c, rejections);
   }
 }

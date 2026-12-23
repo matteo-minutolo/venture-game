@@ -22,12 +22,12 @@ import { salaryFor } from '../../src/engine/pay';
 import { PROPOSABLE_KINDS, proposalBlock, proposeMotion } from '../../src/engine/proposals';
 import { addRole, attentionOf, canTake } from '../../src/engine/roles';
 import { hasOpenRound, maybeProposeRound, openRound } from '../../src/engine/rounds';
-import { mayChangeCourse, setCourse, stepCoursesQuarter } from '../../src/engine/team';
+import { appointCeo, leaveAllPosts, mayChangeCourse, setCourse, stepCoursesQuarter } from '../../src/engine/team';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
 import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Cents, Company, Id, MonthPoint, Motion, MotionKind, World } from '../../src/engine/types';
 import { trueValuation, trueValuePerShare } from '../../src/engine/valuation';
-import { newsView } from '../../src/engine/views';
+import { decisionsView, newsView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 import { ignoreReputation, mkBoard, mkCompany, mkFund, mkPerson, mkWorld, withPlayer } from './helpers';
 
@@ -185,8 +185,11 @@ describe('the matters of the board', () => {
     // Nobody votes before the meeting.
     advanceDays(w, 20);
     expect(m.votes).toEqual({});
-    // A second request is not put beside the first.
-    expect(proposalBlock(w, c.id, player, 'replaceCeo')).toBe('alreadyOpen');
+    // What a board has on its agenda is not for who does not sit there to know: asking again is
+    // not refused as "already open", and puts no second item beside the first.
+    expect(proposalBlock(w, c.id, player, 'replaceCeo')).toBeNull();
+    expect(proposeMotion(w, player, c.id, 'replaceCeo')).toEqual({ ok: true });
+    expect(motionsOf(w, c, 'replaceCeo')).toEqual([m]);
   });
 
   it('where nobody sits on the board the shareholders decide, as where there is none', () => {
@@ -626,7 +629,10 @@ describe('votes that name a person (R66)', () => {
     mkBoard(w, company(w).c, [directors[0]!]);
     expect(attentionOf(w, directors[0]!)).toBe(attentionLimit);
     advanceDay(w);
-    expect([seat.status, chair.status]).toEqual(['passed', 'passed']);
+    // Not "approved" with nothing done: cancelled, and for that reason.
+    expect([seat, chair]).toMatchObject([
+      { status: 'void', voidWhy: 'candidateGone' }, { status: 'void', voidWhy: 'candidateGone' },
+    ]);
     expect(seatOf(c, candidate)).toBeNull();
     expect(c.board!.chairId).toBeNull();
     expect(w.news.some((n) => n.kind === 'chairElected')).toBe(false);
@@ -886,6 +892,32 @@ describe('what the player may propose about independents', () => {
     expect(proposeMotion(w, player, c.id, 'revokeIndependent', c.ceoId)).toEqual({ ok: false, error: 'notAllowed' });
     expect(proposeMotion(w, player, c.id, 'revokeIndependent', directors[1]!)).toEqual({ ok: true });
     expect(only(w, c, 'revokeIndependent')).toMatchObject({ body: 'assembly', proposerId: player, payload: { personId: directors[1] } });
+  });
+});
+
+describe('why a vote came to nothing', () => {
+  it('is kept with it, and read as it was even after the company has ended', () => {
+    const w = withPlayer('large');
+    const player = w.playerId!;
+    at(w, LATER);
+    const { c } = company(w, { ceoSkill: 0 });
+    const directors = [mkPerson(w).id, mkPerson(w).id];
+    mkBoard(w, c, [player, ...directors]);
+    const pay = openMotion(w, c.id, 'ceoPay', null, { payM: 5 });
+    const chair = openMotion(w, c.id, 'electChair', null, { personId: directors[0]! });
+    appointCeo(w, c, null, 'resigned');
+    leaveAllPosts(w, directors[0]!, 'resigned');
+    const why = () => decisionsView(w, player).recent.map((m) => [m.kind, m.voidWhy]);
+    expect(why()).toEqual(expect.arrayContaining([['ceoPay', 'ceoChanged'], ['electChair', 'candidateGone']]));
+    // Until the reason was kept, a Chair's vote read "the company ended" while it lived, and a
+    // vote on pay did once the company had ended.
+    endCompany(w, c.id, 'bankrupt');
+    expect(why()).toEqual(expect.arrayContaining([['ceoPay', 'ceoChanged'], ['electChair', 'candidateGone']]));
+    expect([pay.status, chair.status]).toEqual(['void', 'void']);
+    const sale = company(w, { holders: [[player, 0.2]] }).c;
+    const other = openMotion(w, sale.id, 'seekSale', null);
+    endCompany(w, sale.id, 'liquidated');
+    expect(other).toMatchObject({ status: 'void', voidWhy: 'companyEnded' });
   });
 });
 

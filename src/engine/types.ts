@@ -188,6 +188,13 @@ export type MotionKind =
   | 'dividend' | 'replaceCeo'
   | 'course' | 'ceoPay' | 'electChair' | 'acquire' | 'appointIndependent' | 'revokeIndependent';
 
+/**
+ * Why a motion came to nothing: the company was sold or ended, or changed hands; the
+ * CEO it was about had gone; whoever it named for a seat or for the chair could not
+ * take it; nobody sat on the board any more.
+ */
+export type VoidWhy = 'companyEnded' | 'ceoChanged' | 'candidateGone' | 'boardEmpty';
+
 /** A vote of the shareholders or of the board (kept by governance.ts). */
 export interface Motion {
   id: Id;
@@ -215,6 +222,8 @@ export interface Motion {
   reported: boolean;
   /** How the vote ended; kept only in a world with a player, absent while open. */
   result?: MotionResult;
+  /** Why it is void; absent otherwise, and on motions cancelled before reasons were kept. */
+  voidWhy?: VoidWhy;
 }
 
 /** The count on the day a motion closed, which later trades do not change; in shares. */

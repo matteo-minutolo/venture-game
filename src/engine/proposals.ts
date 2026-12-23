@@ -28,13 +28,32 @@ const DIVIDEND_COOLDOWN_DAYS = 365;
 /** Part of last year's profit a shareholder may ask to be paid out. */
 const PROPOSED_PAYOUT = 0.5;
 
+/** Whether the motion was rejected too lately for one of its kind to be proposed again in its company. */
+function isFreshRejection(w: World, m: Motion): boolean {
+  // Votes from before there was a player have no result: the deadline is the latest it can be.
+  return m.status === 'rejected' && w.day - (m.result?.day ?? m.deadlineDay) < REJECTED_COOLDOWN_DAYS;
+}
+
 function rejectedLately(w: World, companyId: Id, kind: ProposableKind): boolean {
   return w.motionIds.some((id) => {
     const m = w.motions[id]!;
-    if (m.companyId !== companyId || m.kind !== kind || m.status !== 'rejected') return false;
-    // Votes from before there was a player have no result: the deadline is the latest it can be.
-    return w.day - (m.result?.day ?? m.deadlineDay) < REJECTED_COOLDOWN_DAYS;
+    return m.companyId === companyId && m.kind === kind && isFreshRejection(w, m);
   });
+}
+
+/** What was rejected too lately to be proposed again, in the whole world: asked once by who asks about every company. */
+export interface RecentRejections {
+  has(companyId: Id, kind: ProposableKind): boolean;
+}
+
+/** Reads every motion once; good until a motion closes or a day passes. */
+export function recentRejections(w: World): RecentRejections {
+  const found = new Set<string>();
+  for (const id of w.motionIds) {
+    const m = w.motions[id]!;
+    if (isFreshRejection(w, m)) found.add(`${m.companyId}:${m.kind}`);
+  }
+  return { has: (companyId, kind) => found.has(`${companyId}:${kind}`) };
 }
 
 /** Whether a dividend was approved in the last year, by the board or the shareholders, whoever proposed it. */
@@ -70,20 +89,32 @@ function proposedDividend(w: World, c: Company): Cents {
   return dividendPerShare(w, c, total) === 0 ? 0 : total;
 }
 
-/** Why the holder may not propose that motion now, or null if they may. */
+/** Whether the motion is an item of the board that the holder cannot see: they do not sit there, nor does anybody for them. */
+function isHiddenFrom(c: Company, m: Motion, holderId: Id): boolean {
+  if (m.body !== 'board') return false;
+  return !(c.board?.seats ?? []).some((seat) => seat.personId === holderId || seat.holderId === holderId);
+}
+
+/**
+ * Why the holder may not propose that motion now, or null if they may. `rejections`
+ * saves reading every motion of the world again, for who asks about many companies.
+ */
 export function proposalBlock(
   w: World,
   companyId: Id,
   holderId: Id,
   kind: ProposableKind,
+  rejections?: RecentRejections,
 ): ProposalBlock | null {
   const company = w.companies[companyId];
   if (company === undefined) return 'ended';
   if (!canPropose(w, companyId, holderId)) return 'belowThreshold';
-  // One that has passed but is not carried out yet counts too, or it could be passed twice.
-  const isPending = (m: Motion) => m.kind === kind && m.status !== 'rejected';
+  // One that has passed but is not carried out yet counts too, or it could be passed twice. Not an
+  // item of a board the holder does not sit on: what a board is discussing is not theirs to know,
+  // and their request then joins the item that is there (`openProposal`).
+  const isPending = (m: Motion) => m.kind === kind && m.status !== 'rejected' && !isHiddenFrom(company, m, holderId);
   if (pendingMotions(w, companyId).some(isPending)) return 'alreadyOpen';
-  if (rejectedLately(w, companyId, kind)) return 'cooldown';
+  if (rejections?.has(companyId, kind) ?? rejectedLately(w, companyId, kind)) return 'cooldown';
   if (kind === 'replaceCeo' && hasNewCeo(w, company)) return 'cooldown';
   if (kind === 'dividend') {
     if (hadDividendLately(w, companyId)) return 'cooldown';
@@ -102,7 +133,10 @@ export function proposalBlock(
 export function openProposal(
   w: World, companyId: Id, holderId: Id, kind: ProposableKind, payload: Record<string, number> = {},
 ): Motion {
-  return openMotion(w, companyId, kind, holderId, payload, { atNextMeeting: true });
+  // The board may already have such an item, which a shareholder without a seat cannot know of:
+  // their request is that item, and they are told nothing more than that it was put to the board.
+  const there = pendingMotions(w, companyId).find((m) => m.kind === kind && m.status !== 'rejected');
+  return there ?? openMotion(w, companyId, kind, holderId, payload, { atNextMeeting: true });
 }
 
 /**

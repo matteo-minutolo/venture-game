@@ -4,7 +4,7 @@
  */
 import type {
   Access, Cents, Day, Estimate, Id, Motion, MotionKind, NewsKind, ProposableKind, ProposalBlock,
-  Round, SectorPhase, Stage, StoryKind, Tombstone, Trend,
+  Round, SectorPhase, Stage, StoryKind, Tombstone, Trend, VoidWhy,
 } from './types';
 
 export interface Header {
@@ -448,7 +448,7 @@ export interface MotionView {
   summary: Record<string, number | string>;
   status: Motion['status'];
   /** Why it no longer counts, if void: the company was sold or closed, or the CEO it was about has gone. */
-  voidWhy: 'companyEnded' | 'ceoChanged' | null;
+  voidWhy: VoidWhy | null;
 }
 
 export interface DecisionsView {

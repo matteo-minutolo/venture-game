@@ -3,7 +3,7 @@
  * world is read once, so it can be called every month even at full scale.
  */
 import { seatClaims } from './board';
-import { awaitsPlayer } from './governance';
+import { awaitsPlayer, isBoardVoting } from './governance';
 import { balance, totalCash } from './ledger';
 import { MAX_NET_WORTH_POINTS } from './player';
 import { MAX_STORY } from './story';
@@ -373,10 +373,14 @@ function checkBoard(w: World, c: Company, board: Board, held: Held, report: Repo
       report(`${what}: board.investorRights.${i} is for ${right.shares} shares`);
     }
   });
-  // A seat by right is backed by a right that counts today.
+  // A seat by right is backed by a right that counts today. While the board is voting its seats
+  // are frozen as they were: only the player's follow their shares at once, by their own rights alone.
+  const voting = isBoardVoting(w, c);
+  const claims = seatClaims(w, c);
   const due: Record<Id, number> = {};
-  for (const { holderId } of seatClaims(w, c).slice(0, size)) due[holderId] = (due[holderId] ?? 0) + 1;
+  for (const { holderId } of voting ? claims : claims.slice(0, size)) due[holderId] = (due[holderId] ?? 0) + 1;
   for (const [holderId, has] of Object.entries(byRight)) {
+    if (voting && Number(holderId) !== w.playerId) continue;
     const right = due[Number(holderId)] ?? 0;
     if (has > right) report(`${what}: holder ${holderId} has ${has} seats on its board, backed by ${right} rights`);
   }

@@ -13,7 +13,8 @@
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
 import { toTeamShape } from './migrations/team';
-import type { World } from './types';
+import { THRESHOLDS } from './governance';
+import type { Motion, VoidWhy, World } from './types';
 import { upgradeLoaded } from './upgrade';
 
 export const SAVE_VERSION = 6;
@@ -336,6 +337,9 @@ function roundDamage(what: string, round: Record<string, unknown>, problems: str
   }
 }
 
+const MOTION_STATES: readonly Motion['status'][] = ['open', 'passed', 'rejected', 'void'];
+const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty'];
+
 /** Which body votes a motion, from when, and what a Chair and the directors may have done to it. */
 function motionDamage(
   what: string,
@@ -343,8 +347,19 @@ function motionDamage(
   problems: string[],
   numbers: (what: string, record: unknown, fields: string[]) => void,
 ): void {
-  const { body, deferredOnce, backers } = motion;
+  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy } = motion;
   if (body !== 'assembly' && body !== 'board') problems.push(`${what}.body: neither the assembly nor the board`);
+  if (typeof kind !== 'string' || !Object.hasOwn(THRESHOLDS, kind)) problems.push(`${what}.kind: not a kind of motion`);
+  if (!MOTION_STATES.includes(status as Motion['status'])) problems.push(`${what}.status: not a state of a motion`);
+  if (!isRecord(votes)) problems.push(`${what}.votes: not a record`);
+  else {
+    for (const [voter, vote] of Object.entries(votes)) {
+      if (vote !== 'yes' && vote !== 'no') problems.push(`${what}.votes.${voter}: neither yes nor no`);
+    }
+  }
+  if (!isRecord(payload)) problems.push(`${what}.payload: not a record`);
+  else numbers(`${what}.payload`, payload, Object.keys(payload));
+  if (voidWhy !== undefined && !VOID_REASONS.includes(voidWhy as VoidWhy)) problems.push(`${what}.voidWhy: not a reason`);
   numbers(what, motion, ['votingFromDay', 'order']);
   if (typeof deferredOnce !== 'boolean') problems.push(`${what}.deferredOnce: neither true nor false`);
   if (!Array.isArray(backers)) problems.push(`${what}.backers: not a list`);

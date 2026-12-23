@@ -14,7 +14,7 @@ import { newId } from './ledger';
 import { playerOf } from './playerBooks';
 import { directorsOf, hasDirectors, rolesOf, seatOf } from './roles';
 import { PUBLIC } from './types';
-import type { Company, Id, Motion, MotionBody, MotionKind, MotionResult, World } from './types';
+import type { Company, Id, Motion, MotionBody, MotionKind, MotionResult, VoidWhy, World } from './types';
 import { companyOf, insertAscending } from './util';
 import { annualProfit } from './valuation';
 
@@ -220,8 +220,19 @@ export function countVotes(w: World, m: Motion, holderId: Id): Omit<MotionResult
 }
 
 /** Closes a motion, noting how the vote stood when there is a player who may want to know. */
-function close(w: World, m: Motion, status: Exclude<Motion['status'], 'open'>): void {
+function close(w: World, m: Motion, status: 'passed' | 'rejected'): void {
   m.status = status;
+  if (w.playerId === null || m.result !== undefined) return;
+  m.result = { day: w.day, ...countVotes(w, m, w.playerId) };
+}
+
+/**
+ * Cancels a motion, whatever its state, and notes why. Whoever calls it takes it off
+ * the list of the company's pending motions, if it is still there.
+ */
+export function voidMotion(w: World, m: Motion, why: VoidWhy): void {
+  m.status = 'void';
+  m.voidWhy = why;
   if (w.playerId === null || m.result !== undefined) return;
   m.result = { day: w.day, ...countVotes(w, m, w.playerId) };
 }
@@ -365,8 +376,9 @@ export function addBacker(w: World, motionId: Id, directorId: Id): void {
 }
 
 /**
- * The Chair puts an item off to the next meeting, at the start of the coming quarter:
- * what had been voted is forgotten. Once only for each item; not once the voting has
+ * The Chair puts an item off by one meeting, to the start of the quarter after the
+ * day its voting was to begin, even when asked before that day: what had been voted
+ * is forgotten. Once only for each item; not once the voting has
  * gone on for a day; and never an item that most directors asked for, a change of CEO
  * or the election of a Chair, which may be their own removal.
  */
@@ -381,7 +393,8 @@ export function deferItem(
   const askedByMost = motion.backers.length * 2 > board.seats.length;
   if (motion.kind === 'replaceCeo' || motion.kind === 'electChair' || askedByMost) return 'protected';
   motion.votes = {};
-  motion.votingFromDay = nextQuarterStart(w.day);
+  // One meeting on from the one it was due at, whenever the Chair says so.
+  motion.votingFromDay = nextQuarterStart(motion.votingFromDay);
   motion.deadlineDay = motion.votingFromDay + w.pack.params.motionDays;
   motion.deferredOnce = true;
   return 'ok';
@@ -474,7 +487,7 @@ export function stepMotionsDay(
     if (m.reported || m.status === 'void') continue;
     const company = companyOf(w, m.companyId);
     if (m.status === 'open' && m.body === 'board' && !hasDirectors(company)) {
-      close(w, m, 'void');
+      voidMotion(w, m, 'boardEmpty');
       company.pendingMotionIds = company.pendingMotionIds.filter((pending) => pending !== id);
       continue;
     }
@@ -504,19 +517,21 @@ export function namesFormerCeo(c: Company, m: Motion): boolean {
 }
 
 /** Cancels those of the company's motions still awaiting an outcome that have lost their object. */
-function voidLapsed(w: World, c: Company, hasLapsed: (m: Motion) => boolean): void {
+function voidLapsed(w: World, c: Company, why: VoidWhy, hasLapsed: (m: Motion) => boolean): boolean {
   const lapsed = pendingMotions(w, c.id).filter(hasLapsed);
-  if (lapsed.length === 0) return;
-  for (const m of lapsed) close(w, m, 'void');
+  if (lapsed.length === 0) return false;
+  for (const m of lapsed) voidMotion(w, m, why);
   c.pendingMotionIds = c.pendingMotionIds.filter((id) => !lapsed.some((m) => m.id === id));
+  return true;
 }
 
 /**
  * Once somebody else leads the company, cancels the votes still awaiting an outcome
- * on removing whoever led it before, or on their pay: they must not fall on the successor.
+ * on removing whoever led it before, or on their pay: they must not fall on the
+ * successor. True if any was cancelled: a board that was voting may no longer be.
  */
-export function voidFormerCeoMotions(w: World, c: Company): void {
-  voidLapsed(w, c, (m) => namesFormerCeo(c, m));
+export function voidFormerCeoMotions(w: World, c: Company): boolean {
+  return voidLapsed(w, c, 'ceoChanged', (m) => namesFormerCeo(c, m));
 }
 
 /**
@@ -526,7 +541,7 @@ export function voidFormerCeoMotions(w: World, c: Company): void {
  */
 export function unseat(w: World, c: Company, personId: Id): void {
   if (c.pendingMotionIds.length === 0) return;
-  voidLapsed(w, c, (m) => m.kind === 'electChair' && m.payload.personId === personId);
+  voidLapsed(w, c, 'candidateGone', (m) => m.kind === 'electChair' && m.payload.personId === personId);
   for (const m of pendingMotions(w, c.id)) {
     if (m.body !== 'board' || m.status !== 'open') continue;
     delete m.votes[personId];
@@ -539,6 +554,6 @@ export function unseat(w: World, c: Company, personId: Id): void {
  * those closed by a vote but not yet returned by `stepMotionsDay`.
  */
 export function voidMotionsOf(w: World, companyId: Id): void {
-  for (const m of pendingMotions(w, companyId)) close(w, m, 'void');
+  for (const m of pendingMotions(w, companyId)) voidMotion(w, m, 'companyEnded');
   companyOf(w, companyId).pendingMotionIds = [];
 }

@@ -417,6 +417,11 @@ function checkRoles(w: World, report: Report): void {
     if (!Number.isSafeInteger(c.courseSinceDay) || c.courseSinceDay > w.day) {
       report(`${what}: on its course since day ${c.courseSinceDay}`);
     }
+    c.grants.forEach((grant, i) => {
+      if (!Number.isSafeInteger(grant.shares) || grant.shares <= 0 || !Number.isSafeInteger(grant.day) || grant.day > w.day) {
+        report(`${what}: grants.${i} is of ${grant.shares} shares on day ${grant.day}`);
+      }
+    });
     const pay: Record<string, number> = { ceoPayM: c.ceoPayM };
     for (const [area, exec] of Object.entries(c.execs) as [ExecArea, Company['execs'][ExecArea]][]) {
       if (exec === null) continue;

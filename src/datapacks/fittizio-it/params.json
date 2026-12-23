@@ -365,6 +365,7 @@
     "livingShare": 0.7,
     "grantProbability": 0.25,
     "grantPart": [0.002, 0.01],
+    "grantYearlyCap": 0.02,
     "fireBelowStars": 2,
     "fireAfterMonths": 12,
     "layoffRunwayMonths": 3,

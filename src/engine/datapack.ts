@@ -394,6 +394,8 @@ export interface TeamParams {
   grantProbability: number;
   /** [min, max] part of the company, after the issue, that they get. */
   grantPart: [number, number];
+  /** The most of a company, after the issues, that its executives may be given in any twelve months. */
+  grantYearlyCap: number;
   /** An executive who seems worse than this many stars is dismissed... */
   fireBelowStars: number;
   /** ...once in the post for this many months. */
@@ -858,6 +860,7 @@ const teamSchema: z.ZodType<TeamParams> = z.strictObject({
   grantPart: z
     .tuple([fraction, z.number().min(0).lt(1)])
     .refine(([min, max]) => min <= max, { error: 'range minimum is above its maximum' }),
+  grantYearlyCap: fraction,
   fireBelowStars: stars,
   fireAfterMonths: count,
   layoffRunwayMonths: nonNegative,

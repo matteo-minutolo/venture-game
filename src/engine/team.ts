@@ -170,13 +170,38 @@ function bestOf(w: World, observerId: Id, candidates: Id[]): Id | null {
   return best;
 }
 
+/** Days over which what a company gives its executives in shares is counted. */
+const GRANT_WINDOW_DAYS = 365;
+
+/**
+ * The shares the company may still give its executives today: with those given in
+ * the last twelve months they are at most `grantYearlyCap` of the company once
+ * issued. Hires and dismissals, one after the other, must not water down the other
+ * shareholders without end. Forgets what was given longer ago.
+ */
+function grantRoom(w: World, c: Company): number {
+  const cap = w.pack.params.team.grantYearlyCap;
+  if (c.grants.some((grant) => w.day - grant.day >= GRANT_WINDOW_DAYS)) {
+    c.grants = c.grants.filter((grant) => w.day - grant.day < GRANT_WINDOW_DAYS);
+  }
+  if (cap >= 1) return Infinity;
+  const given = c.grants.reduce((sum, grant) => sum + grant.shares, 0);
+  // given + x <= cap * (outstanding + x)
+  return Math.max(0, Math.floor((cap * c.sharesOutstanding - given) / (1 - cap)));
+}
+
 /** Sometimes a private company that is still growing up pays part of the post with shares. */
 function maybeGrant(w: World, c: Company, personId: Id): void {
   const { grantProbability, grantPart: [min, max] } = w.pack.params.team;
   if (c.listed || !GRANT_STAGES.includes(c.stage) || c.sharesOutstanding === 0) return;
   if (!chance(w, grantProbability)) return;
   const part = min + rand(w) * (max - min);
-  issueShares(w, c.id, personId, Math.max(1, Math.round((part * c.sharesOutstanding) / (1 - part))));
+  const wanted = Math.max(1, Math.round((part * c.sharesOutstanding) / (1 - part)));
+  // Drawn first, so that a company at its limit takes the same draws as any other.
+  const shares = Math.min(wanted, grantRoom(w, c));
+  if (shares < 1) return;
+  c.grants.push({ day: w.day, shares });
+  issueShares(w, c.id, personId, shares);
   // Whoever is paid with shares is a shareholder who founded nothing, and everybody else has a little less.
   syncBoard(w, c);
 }

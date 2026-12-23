@@ -37,6 +37,7 @@ export const TEAM_FOR_OLD_GAMES: TeamParams = {
   livingShare: 0.7,
   grantProbability: 0,
   grantPart: [0.002, 0.01],
+  grantYearlyCap: 0.02,
   fireBelowStars: 2,
   fireAfterMonths: 12,
   layoffRunwayMonths: 3,
@@ -135,6 +136,7 @@ export function toTeamShape(raw: any): any {
       course: 'balance',
       // It has had the same one since it was founded.
       courseSinceDay: c.foundedDay,
+      grants: [],
       ceoSinceDay: ceoSince[id] ?? c.foundedDay,
       ceoPayM: 0,
       execs: { finance: null, operations: null, commercial: null, product: null },

@@ -131,6 +131,7 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
     ceoPayM: 0,
     course: params.team.courseByStage.idea,
     courseSinceDay: w.day,
+    grants: [],
     execs: { finance: null, operations: null, commercial: null, product: null },
     board: null,
     shares: {},

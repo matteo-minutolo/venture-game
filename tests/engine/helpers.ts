@@ -97,6 +97,7 @@ export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
     ceoPayM: 0,
     course: 'balance',
     courseSinceDay: overrides.foundedDay ?? w.day,
+    grants: [],
     execs: { finance: null, operations: null, commercial: null, product: null },
     board: null,
     shares: {},
@@ -232,7 +233,7 @@ export function withoutTeams(raw: any): any {
   const drop = (records: Record<string, Record<string, unknown>>, fields: string[]) => {
     for (const record of Object.values(records)) for (const field of fields) delete record[field];
   };
-  drop(raw.companies, ['course', 'courseSinceDay', 'ceoSinceDay', 'ceoPayM', 'execs', 'board']);
+  drop(raw.companies, ['course', 'courseSinceDay', 'grants', 'ceoSinceDay', 'ceoPayM', 'execs', 'board']);
   drop(raw.motions, ['body', 'votingFromDay', 'deferredOnce', 'backers', 'order']);
   drop(raw.rounds, ['seatOffered', 'seatRequests']);
   if (raw.player !== null) delete raw.player.careerHistory;

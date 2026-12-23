@@ -371,6 +371,44 @@ describe('hiring', () => {
     expect(listed.sharesOutstanding).toBe(1_000_000);
     expect(checkInvariants(w)).toEqual([]);
   });
+
+  it('gives its executives no more than a part of the company in any twelve months', () => {
+    const w = quiet();
+    // Every hire gets the most a hire may get: one per cent.
+    Object.assign(w.pack.params.team, { grantProbability: 1, grantPart: [0.01, 0.01] });
+    expect(w.pack.params.team.grantYearlyCap).toBe(0.02);
+    const founder = mkPerson(w);
+    const c = mkCompany(w, { ceoId: founder.id, stage: 'growth' });
+    issueShares(w, c.id, founder.id, 1_000_000);
+    const granted = () => c.sharesOutstanding - 1_000_000;
+    const hire = (area: ExecArea) => {
+      const person = mkPerson(w);
+      hireExec(w, c, area, person.id);
+      return c.shares[person.id] ?? 0;
+    };
+    expect(hire('finance')).toBe(10_101);
+    expect(hire('operations')).toBeGreaterThan(10_101);
+    // The third gets what is left of the two per cent, less than a fortieth of a full grant, and the fourth nothing.
+    const third = hire('commercial');
+    expect(third).toBeGreaterThan(0);
+    expect(third).toBeLessThan(250);
+    expect(granted() / c.sharesOutstanding).toBeLessThanOrEqual(0.02);
+    expect((granted() + 1) / (c.sharesOutstanding + 1)).toBeGreaterThan(0.02);
+    expect(hire('product')).toBe(0);
+    expect(c.grants.map((g) => g.day)).toEqual([w.day, w.day, w.day]);
+    // A year on there is room again, and what was given longer ago is forgotten.
+    w.day += 365;
+    vacate(w, c, 'product', 'resigned');
+    expect(hire('product')).toBeGreaterThan(10_000);
+    expect(c.grants).toHaveLength(1);
+    expect(checkInvariants(w)).toEqual([]);
+    // Without a cap, as before.
+    w.pack.params.team.grantYearlyCap = 1;
+    for (const area of ['finance', 'operations', 'commercial'] as const) {
+      vacate(w, c, area, 'resigned');
+      expect(hire(area)).toBeGreaterThan(10_000);
+    }
+  });
 });
 
 describe('what the people at the top are worth', () => {

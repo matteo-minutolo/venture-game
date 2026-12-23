@@ -182,6 +182,8 @@ describe('serialize / deserialize', () => {
       ['a seat of a kind there is not', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [{ personId: 1, sinceDay: 0, holderId: null, kind: 'throne' }], investorRights: [] }), `companies.${company}.board.seats.0.kind`],
       ['a seat that does not say whose it is', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [{ personId: 1, sinceDay: 0, kind: 'stake' }], investorRights: [] }), `companies.${company}.board.seats.0.holderId`],
       ['a seat of a holder that is not one', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [{ personId: 1, sinceDay: 0, kind: 'stake', holderId: 'x' }], investorRights: [] }), `companies.${company}.board.seats.0.holderId`],
+      ['a company with no list of the shares given to its executives', (raw) => delete raw.companies[company].grants, `companies.${company}.grants`],
+      ['shares given to executives on no day', (raw) => (raw.companies[company].grants = [{ shares: 5 }]), `companies.${company}.grants.0.day`],
       ['a round that does not say whether it offers a seat', (raw) => delete raw.rounds[round].seatOffered, `rounds.${round}.seatOffered`],
       ['a round that offers a seat perhaps', (raw) => (raw.rounds[round].seatOffered = 1), `rounds.${round}.seatOffered`],
       ['a round with no list of who asks for a seat', (raw) => delete raw.rounds[round].seatRequests, `rounds.${round}.seatRequests`],

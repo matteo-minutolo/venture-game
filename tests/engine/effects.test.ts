@@ -20,7 +20,7 @@ import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Board, Company, Course, ExecArea, Id, World } from '../../src/engine/types';
 import { annualRevenue, staffFromOutside, staffIn, trueValuation } from '../../src/engine/valuation';
-import { ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkTeam, mkWorld } from './helpers';
+import { ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkTeam, mkWorld, payTeam } from './helpers';
 
 const AVERAGE = 0.5;
 const REVENUE = 1_000_000_00;
@@ -212,6 +212,8 @@ describe('costs and quality', () => {
     const holder = c.ceoId;
     const outsider = mkPerson(w).id;
     for (const person of execs) person.skill = 0.8;
+    // Each paid by what everybody thinks of them, as in a world.
+    payTeam(w, c);
     // A year of months, so that there are accounts of before the quarter.
     for (let month = 0; month < 4; month++) {
       stepCompanyMonth(w, c);
@@ -220,6 +222,9 @@ describe('costs and quality', () => {
     const seen = () => [employeesSeen(w, WORLD, c), employeesSeen(w, outsider, c)];
     const before = seen();
     expect(before[0]!.exact).toBe(false);
+    // The staff the accounts they read paid for, counted by who knows the team and the course as they are now.
+    const past = c.history.filter((point) => point.day <= quarterStart(w.day)).at(-1)!;
+    const truth = staffIn(w, c, past);
     // The operations executive turns out poor; the finance one too; one leaves; the course changes; the CEO is paid more.
     inPost(w, c, 'operations').skill = 0.2;
     expect(seen()).toEqual(before);
@@ -236,27 +241,39 @@ describe('costs and quality', () => {
     expect(employeesSeen(w, holder, c)).toEqual({ count: c.employees, exact: true });
     // And it is still an honest estimate: within what an outsider's figures are off by, and the rounding.
     const { outsiderFinancialError } = w.pack.params.knowledge;
-    const past = c.history.filter((point) => point.day <= quarterStart(w.day)).at(-1)!;
-    const truth = staffIn(w, { ...c, course: 'profit' }, past);
-    expect(before[0]!.count / truth).toBeGreaterThan(1 / (1 + outsiderFinancialError) / 1.25);
-    expect(before[0]!.count / truth).toBeLessThan((1 + outsiderFinancialError) * 1.25);
+    expect(before[0]!.count / truth).toBeGreaterThan(1 / (1 + outsiderFinancialError));
+    expect(before[0]!.count / truth).toBeLessThan(1 + outsiderFinancialError);
   });
 
-  it('from outside the staff is counted as with an average team on a course of balance', () => {
-    const count = (course: Course, skill: number) => {
+  it('from outside the staff is counted as in the ordinary company of the stage: its team, its pay, its course', () => {
+    const count = (course: Course, skill: number, pay: 'ordinary' | 'none') => {
       const w = world();
       const { c, execs } = company(w, { course, employees: 370, stage: 'growth' });
       for (const person of execs) person.skill = skill;
+      if (pay === 'ordinary') {
+        const { ceoPayM, execSalaryM } = w.pack.params.team;
+        c.ceoPayM = ceoPayM.growth;
+        for (const area of EXEC_AREAS) c.execs[area]!.salaryM = execSalaryM.growth;
+      }
       stepCompanyMonth(w, c);
-      return { w, c, point: c.history.at(-1)! };
+      // The accounts of the month paid for the staff it ended with.
+      return { w, c, employees: c.employees, point: c.history.at(-1)! };
     };
-    const plain = count('balance', 0.5);
-    // With nothing to tell apart, both counts are the true one, give or take the CEO's pay.
-    expect(Math.abs(staffFromOutside(plain.w, plain.c, plain.point) - plain.c.employees)).toBeLessThanOrEqual(1);
+    // With nothing to tell it from the ordinary company of its stage, the count is the true one.
+    expect(world().pack.params.team.courseByStage.growth).toBe('balance');
+    const plain = count('balance', 0.5, 'ordinary');
+    expect(Math.abs(staffFromOutside(plain.w, plain.c, plain.point) - plain.employees)).toBeLessThanOrEqual(1);
+    // Executives who cost nothing are read as fewer staff: the pay of the ordinary ones is taken off all the same.
+    // (Without a board the CEO sets their own pay each month, close to that of the stage.)
+    const unpaid = count('balance', 0.5, 'none');
+    const { execSalaryM, postsByStage } = unpaid.w.pack.params.team;
+    const taken = (postsByStage.growth * execSalaryM.growth) / unpaid.w.pack.params.model.employeeCostM;
+    expect(taken).toBeGreaterThan(5);
+    expect(Math.abs(staffFromOutside(unpaid.w, unpaid.c, unpaid.point) - (unpaid.employees - taken))).toBeLessThanOrEqual(1);
     // What the team and the course did to the costs is read as staff: the count is off, by less than the blur.
     for (const [course, skill] of [['growth', 0.1], ['profit', 0.9]] as const) {
-      const { w, c, point } = count(course, skill);
-      const off = staffFromOutside(w, c, point) / c.employees;
+      const { w, c, employees, point } = count(course, skill, 'ordinary');
+      const off = staffFromOutside(w, c, point) / employees;
       expect(off).not.toBe(1);
       expect(off).toBeGreaterThan(1 / (1 + w.pack.params.knowledge.outsiderFinancialError));
       expect(off).toBeLessThan(1 + w.pack.params.knowledge.outsiderFinancialError);

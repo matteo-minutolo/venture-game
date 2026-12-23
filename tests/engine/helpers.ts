@@ -3,13 +3,14 @@ import { dayFromIso } from '../../src/engine/calendar';
 import { loadDataPack } from '../../src/engine/datapack';
 import { stepMotionsDay } from '../../src/engine/governance';
 import { initialMarkets } from '../../src/engine/macro';
+import { salaryFor } from '../../src/engine/pay';
 import { seedRng } from '../../src/engine/rng';
 import { addRole } from '../../src/engine/roles';
 import { stepRoundsDay } from '../../src/engine/rounds';
 import { addPlayer } from '../../src/engine/player';
 import { insertAscending } from '../../src/engine/util';
 import type {
-  Company, Fund, Id, InvestorProfile, Motion, Person, PlayerSetup, Round, World,
+  Company, ExecArea, Fund, Id, InvestorProfile, Motion, Person, PlayerSetup, Round, World,
 } from '../../src/engine/types';
 
 /** An empty but valid world, whose sectors have no cycles and where trading listed shares is free, so that sums are round ones. */
@@ -169,6 +170,17 @@ export function mkBoard(w: World, c: Company, persons: Id[], chair?: Id): void {
     c.board.seats.push({ personId, kind: 'independent', holderId: null, sinceDay: w.day });
     const kind = personId === chair ? 'chair' : 'director';
     addRole(w, { personId, companyId: c.id, kind, area: null, sinceDay: w.day });
+  }
+}
+
+/**
+ * Pays whoever leads the company and its executives what the engine would have each of
+ * them paid: the figure of the stage, more or less by the stars everybody gives them.
+ */
+export function payTeam(w: World, c: Company): void {
+  c.ceoPayM = salaryFor(w, c, c.ceoId, 'ceo');
+  for (const [area, exec] of Object.entries(c.execs) as [ExecArea, Company['execs'][ExecArea]][]) {
+    if (exec !== null) exec.salaryM = salaryFor(w, c, exec.personId, area);
   }
 }
 

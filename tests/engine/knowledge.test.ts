@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { dayFromIso } from '../../src/engine/calendar';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { balance, transfer } from '../../src/engine/ledger';
 import { accessOf, employeesSeen, estimate, nameTarget, stars, stepNameFactor } from '../../src/engine/knowledge';
-import { sectorById } from '../../src/engine/datapack';
+import { loadDataPack, sectorById } from '../../src/engine/datapack';
 import { monthlyCosts } from '../../src/engine/financials';
 import { WORLD } from '../../src/engine/types';
 import type { Company, Field, Id, MonthPoint, World } from '../../src/engine/types';
-import { annualProfit, annualRevenue, trueValuation } from '../../src/engine/valuation';
-import { mkCompany, mkPerson, mkWorld } from './helpers';
+import { salaryFor } from '../../src/engine/pay';
+import { addRole } from '../../src/engine/roles';
+import { advanceDay } from '../../src/engine/tick';
+import { annualProfit, annualRevenue, staffFromOutside, teamPayM, trueValuation } from '../../src/engine/valuation';
+import { createWorld } from '../../src/engine/worldgen';
+import { mkCompany, mkPerson, mkWorld, payTeam } from './helpers';
 
 const FIELDS: Field[] = ['revenueY', 'profitY', 'cash', 'valuation'];
 
@@ -503,10 +508,18 @@ describe('employeesSeen', () => {
     let far = 0;
     for (let seed = 1; seed <= 100; seed++) {
       const { w, c, outsider } = setup({ employees: 137 }, seed);
-      // 1 April: what the accounts of that day paid for, the CEO at the pay of the stage among the rest.
+      // Its own people at the top, of mixed skill, each paid by what everybody thinks of them:
+      // not the ordinary team at the ordinary pay that somebody outside takes for granted.
+      (['operations', 'commercial', 'finance'] as const).forEach((area, i) => {
+        const person = mkPerson(w, { skill: 0.3 + 0.2 * i });
+        c.execs[area] = { personId: person.id, sinceDay: w.day, salaryM: 0 };
+        addRole(w, { personId: person.id, companyId: c.id, kind: 'cLevel', area, sinceDay: w.day });
+      });
+      payTeam(w, c);
+      expect(teamPayM(c)).not.toBe(w.pack.params.team.ceoPayM.growth + 4 * w.pack.params.team.execSalaryM.growth);
+      // 1 April: what the accounts of that day paid for.
       const p = c.history.find((x) => x.day === dayFromIso('2027-04-01'))!;
-      p.profit = p.revenue - monthlyCosts(w, { ...c, revenueM: p.revenue }, sectorById(w.pack, c.sectorId))
-        - w.pack.params.team.ceoPayM[c.stage];
+      p.profit = p.revenue - monthlyCosts(w, { ...c, revenueM: p.revenue }, sectorById(w.pack, c.sectorId)) - teamPayM(c);
       const seen = employeesSeen(w, WORLD, c);
       expect(seen.exact).toBe(false);
       expect(seen.count / 137).toBeGreaterThan(0.75);
@@ -522,6 +535,39 @@ describe('employeesSeen', () => {
     }
     expect(far).toBeGreaterThan(60);
   });
+
+  it('in a world, from outside, is about right at every stage: not high for the pay of the executives', () => {
+    const w = createWorld(loadDataPack(rawFittizioIt), { seed: 12, scale: 0.3 });
+    for (let day = 0; day < 100; day++) {
+      // Until boards vote the pay of their CEO (Task 9) it stays what it was the day the board was formed:
+      // nothing for a company that had one from its first days. Here each is paid as its board will have it.
+      for (const c of Object.values(w.companies)) if (c.board !== null) c.ceoPayM = salaryFor(w, c, c.ceoId, 'ceo');
+      advanceDay(w);
+    }
+    const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
+    const raw: Record<string, number[]> = {};
+    const shown = { large: [] as number[], small: [] as number[] };
+    for (const c of Object.values(w.companies)) {
+      const seen = employeesSeen(w, WORLD, c);
+      if (seen.exact) continue;
+      // Before the blur: the count that the accounts of the last month give, against the staff they paid for.
+      (raw[c.stage] ??= []).push(staffFromOutside(w, c, c.history.at(-1)!) / c.employees);
+      if (c.employees >= 10) shown.large.push(seen.count / c.employees);
+      else shown.small.push(Math.abs(seen.count - c.employees));
+    }
+    for (const stage of ['idea', 'seed', 'early', 'growth', 'mature', 'decline']) {
+      expect(raw[stage]!.length, stage).toBeGreaterThanOrEqual(8);
+      expect(median(raw[stage]!), stage).toBeGreaterThan(0.85);
+      expect(median(raw[stage]!), stage).toBeLessThan(1.15);
+    }
+    // What is shown, a quarter old and blurred by up to 30%, is seldom further than that from today's staff;
+    // of a handful of people, where one more or less is a quarter of them, seldom more than two off.
+    const spread = 1 + w.pack.params.knowledge.outsiderFinancialError;
+    expect(shown.large.length).toBeGreaterThan(50);
+    expect(shown.large.filter((r) => r > spread || r < 1 / spread).length / shown.large.length).toBeLessThan(0.25);
+    expect(shown.small.length).toBeGreaterThan(100);
+    expect(shown.small.filter((off) => off > 2).length / shown.small.length).toBeLessThan(0.1);
+  }, 60_000);
 });
 
 describe('looking', () => {

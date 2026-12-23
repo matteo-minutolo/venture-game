@@ -83,18 +83,20 @@ export function staffIn(w: World, c: Company, point: MonthPoint): number {
   return staffFor(w, c, point, teamPayM(c), costFactors(w, c));
 }
 
-const NEUTRAL = { onOverhead: 1, onAll: 1 };
-
 /**
  * The same count as somebody outside can make it: from the accounts of that month and
- * the stage alone, as if an average team on a course of balance had run the company
- * and its CEO were paid what the stage pays. The skill of its executives, who they
- * are, what they earn and the course never enter it, so the count neither tells them
- * nor moves on the day one of them changes. What they did to the costs is read as
- * staff: an error within the one an outsider's figures already have.
+ * the stage alone, as if the company were the ordinary one of its stage: led and run
+ * by average people, with the posts a company of that stage fills, each paid what the
+ * stage pays, on the course such companies hold. The skill of its executives, who
+ * they are, how many, what they earn and its own course never enter it, so the count
+ * neither tells them nor moves on the day one of them changes. What its own team and
+ * course did to the costs beyond the ordinary is read as staff: an error within the
+ * one an outsider's figures already have.
  */
 export function staffFromOutside(w: World, c: Company, point: MonthPoint): number {
-  return staffFor(w, c, point, w.pack.params.team.ceoPayM[c.stage], NEUTRAL);
+  const { ceoPayM, execSalaryM, postsByStage, course, courseByStage } = w.pack.params.team;
+  const pay = ceoPayM[c.stage] + postsByStage[c.stage] * execSalaryM[c.stage];
+  return staffFor(w, c, point, pay, { onOverhead: 1, onAll: course[courseByStage[c.stage]].costs });
 }
 
 /** Multiplier on the revenue multiple; 1 when growth is nil or cannot be measured. */

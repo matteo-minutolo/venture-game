@@ -832,6 +832,47 @@ describe('shareholders run by the game propose (R43)', () => {
     expect(w.tombstones[c.id]).toMatchObject({ fate: 'liquidated' });
   });
 
+  it('in a game begun before boards, nobody run by the game asks for a CEO to go, a sale or a closure for two years', () => {
+    // Ruling R71: an old game opened today must not see a third of its CEOs voted out at once.
+    const w = mkWorld(1);
+    at(w, '2027-04-01');
+    const opened = w.day;
+    w.pack.params.team.retireSpreadFromDay = opened;
+    const [fund, seller] = [mkFund(w).id, mkFund(w).id];
+    const poor = mkPerson(w);
+    const failing = company(w, { directors: 3, chair: 0, ceoSkill: 0, over: { distressMonths: 1 } });
+    const asked = company(w, { founderPart: 0.8, holders: [[poor.id, 0.15]], ceoSkill: 0 });
+    const forSale = company(w, { founderPart: 0.7, holders: [[seller, 0.3]] });
+    since(w, forSale.c, seller, 7);
+    const dying = company(w, { founderPart: 0.7, holders: [[fund, 0.3]], over: { stage: 'decline', history: months(-10_000_00) } });
+    const all = [failing, asked, forSale, dying];
+    const asks = () => all.flatMap(({ c }) => (['replaceCeo', 'seekSale', 'liquidation'] as const).flatMap((kind) => motionsOf(w, c, kind)));
+    for (const iso of ['2027-04-01', '2027-07-01', '2028-01-01', '2029-01-01']) {
+      at(w, iso);
+      stepBoardsQuarter(w);
+      expect(asks(), iso).toEqual([]);
+    }
+    // The player may ask all the same: the rule holds back the game, not them.
+    expect(proposalBlock(w, asked.c.id, poor.id, 'replaceCeo')).toBeNull();
+    // Two years to the day after the game was opened, everybody asks as in any other game.
+    at(w, '2029-04-01');
+    expect(w.day).toBe(addMonths(opened, 24));
+    stepBoardsQuarter(w);
+    expect(only(w, failing.c, 'replaceCeo')).toMatchObject({ proposerId: null, body: 'board' });
+    expect(only(w, asked.c, 'replaceCeo')).toMatchObject({ proposerId: poor.id });
+    expect(only(w, forSale.c, 'seekSale')).toMatchObject({ proposerId: seller });
+    expect(only(w, dying.c, 'liquidation')).toMatchObject({ proposerId: fund });
+  });
+
+  it('a game born with boards has no such wait', () => {
+    const w = mkWorld(1);
+    at(w, '2027-04-01');
+    expect(w.pack.params.team.retireSpreadFromDay).toBeNull();
+    const failing = company(w, { directors: 3, chair: 0, ceoSkill: 0, over: { distressMonths: 1 } });
+    stepBoardsQuarter(w);
+    expect(only(w, failing.c, 'replaceCeo')).toMatchObject({ proposerId: null });
+  });
+
   it('draws nothing at random', () => {
     const w = mkWorld(1);
     at(w, '2027-04-01');

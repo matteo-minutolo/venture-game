@@ -414,6 +414,8 @@ export interface TeamParams {
    * In a game begun before that age existed, the day it was opened with it: whoever is
    * past the age leaves within the twelve months that follow, each in a month of their
    * own, and not all together on the first 1 January. Null in a game born with the rule.
+   * The same day tells for how long nobody run by the game asks for a CEO to go, for a
+   * sale or for a closure in such a game (meetings.ts).
    */
   retireSpreadFromDay: number | null;
   /** Size of the pool of people open to a post, per live company. */

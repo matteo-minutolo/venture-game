@@ -6,6 +6,7 @@
  * read board.ts. Nothing here writes a price or a belief of the market.
  */
 import { chairCandidate, recruitDirector } from './board';
+import { addMonths } from './calendar';
 import { fameOf } from './fame';
 import { runwayMonths } from './financials';
 import { aiVote, deferItem, holderFavours, isDecidingExit, openMotion, pendingMotions } from './governance';
@@ -23,6 +24,22 @@ import type { Company, Id, Motion, MotionKind, World } from './types';
 const CEO_TRIAL_DAYS = 365;
 /** What the largest shareholder run by the game may ask for, the gravest first: one thing a quarter. */
 const HOLDER_ASKS = ['liquidation', 'seekSale', 'replaceCeo'] as const;
+
+/** Months after a game begun before boards is opened in which nobody run by the game asks for a CEO to go, a sale or a closure. */
+const OLD_GAME_QUIET_MONTHS = 24;
+
+/**
+ * Whether this is a game begun before boards that was opened with them less than two
+ * years ago. Its CEOs were never judged by anybody: a third of them look poor to
+ * some shareholder, and would all be voted out in the first year. For two years
+ * directors and shareholders run by the game leave them, and the companies, as they
+ * are; the player may still ask. The day of opening is the one noted for those past
+ * the age of retirement (upgrade.ts).
+ */
+function isSettlingIn(w: World): boolean {
+  const opened = w.pack.params.team.retireSpreadFromDay;
+  return opened !== null && w.day < addMonths(opened, OLD_GAME_QUIET_MONTHS);
+}
 
 const mid = ({ low, high }: { low: number; high: number }) => (low + high) / 2;
 const answer = (yes: boolean) => (yes ? 'yes' : 'no');
@@ -119,7 +136,7 @@ function openItems(w: World, c: Company, pending: Set<MotionKind>): void {
     const payM = salaryFor(w, c, c.ceoId, 'ceo');
     if (payM !== c.ceoPayM) openMotion(w, c.id, 'ceoPay', null, { payM });
   }
-  if (!pending.has('replaceCeo') && ceoIsFailing(w, c)) openMotion(w, c.id, 'replaceCeo', null);
+  if (!pending.has('replaceCeo') && !isSettlingIn(w) && ceoIsFailing(w, c)) openMotion(w, c.id, 'replaceCeo', null);
 }
 
 /**
@@ -168,9 +185,10 @@ function largestHolder(w: World, c: Company): Id | null {
  * change of CEO is an item for the next meeting of the board, where one sits. Whoever
  * has a seat does not ask for that from outside: the board has its own way. Nobody
  * asks to sell a company already for sale, or a listed one, which nobody can buy whole.
+ * Nobody asks for anything in the first two years of a game begun before boards.
  */
 function holderAsks(w: World, c: Company, rejections: RecentRejections): void {
-  if (c.sharesOutstanding === 0 || isDecidingExit(w, c.id)) return;
+  if (c.sharesOutstanding === 0 || isSettlingIn(w) || isDecidingExit(w, c.id)) return;
   const holderId = largestHolder(w, c);
   if (holderId === null) return;
   for (const kind of HOLDER_ASKS) {

@@ -7,7 +7,7 @@ import { acceptBid, refuseBid, stepBidsDay, stepBidsMonth } from './bids';
 import { knowsOfBidFor, syncBoard } from './board';
 import { companiesOf, isFounder, transferShares } from './captable';
 import type { Start } from './datapack';
-import { isDecidingExit, refreshAttention } from './governance';
+import { companiesWithAVote, isBoardVoting, isDecidingExit, refreshAttention } from './governance';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
 import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
 import { seesFromWithin } from './knowledge';
@@ -190,11 +190,29 @@ function listForSale(
   return OK;
 }
 
-/** Does what the player asks, or says why not and changes nothing. */
+/** The boards that are voting on an item now, among those of the companies the player holds or sits in; ascending. */
+function boardsVotingNear(w: World, player: Id): Id[] {
+  return companiesWithAVote(w, player).filter((id) => isBoardVoting(w, w.companies[id]!));
+}
+
+/**
+ * Does what the player asks, or says why not and changes nothing. A board that was
+ * voting had kept its seats as they were; if what the player did ended the vote (their
+ * own vote settled it, or their sale took away what it was about), the board follows
+ * the shares again here, and not only when the next day comes: the world is whole
+ * after every command, and can be saved.
+ */
 export function applyCommand(w: World, cmd: Command): CommandResult {
+  const player = playerOf(w);
+  const voting = player === null ? [] : boardsVotingNear(w, player.id);
   const result = carryOut(w, cmd);
+  if (!result.ok) return result;
+  for (const id of voting) {
+    const company = w.companies[id];
+    if (company !== undefined && !isBoardVoting(w, company)) syncBoard(w, company);
+  }
   // A vote, or a sale of all the shares, leaves nothing to decide.
-  if (result.ok) refreshAttention(w);
+  refreshAttention(w);
   return result;
 }
 

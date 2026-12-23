@@ -769,8 +769,11 @@ describe('while a board votes its composition is frozen (ruling R70)', () => {
     expect(checkInvariants(w)).toEqual([]);
     expect(applyCommand(w, { c: 'castVote', motionId: m.id, vote: 'yes' })).toEqual({ ok: true });
     expect(m.status).toBe('rejected');
+    // The vote is closed: the board follows the shares within the same command, so that the
+    // game can be saved at once. X, below a fifth, leaves it now.
+    expect(checkInvariants(w)).toEqual([]);
+    expect(seatOf(c, x)).toBeNull();
     advanceDay(w);
-    // Only now does X, below a fifth, leave the board.
     expect(seatOf(c, x)).toBeNull();
     expect(checkInvariants(w)).toEqual([]);
   });

@@ -6,8 +6,9 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import {
-  followRound, grantInvestorRight, knowsOfBidFor, previewBoard, seatIndependent, seatOf, syncBoard,
+  followRound, grantInvestorRight, knowsOfBidFor, seatIndependent, seatOf, syncBoard,
 } from '../../src/engine/board';
+import { previewBoard } from '../../src/engine/boardPreview';
 import { dayFromIso } from '../../src/engine/calendar';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';

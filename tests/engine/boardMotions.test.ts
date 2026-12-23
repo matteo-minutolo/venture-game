@@ -391,10 +391,11 @@ describe('the player and a board', () => {
     expect(m.votes).toEqual({});
     // Not theirs to see either: a board is a room.
     expect(companyView(w, player, c.id).openMotions).toEqual([]);
-    expect(decisionsView(w, player).open).toEqual([]);
+    expect([decisionsView(w, player).open, decisionsView(w, player).board]).toEqual([[], []]);
     runDays(w, 1, yes);
     expect(m.status).toBe('passed');
-    expect(decisionsView(w, player).recent).toEqual([]);
+    // Once decided, a shareholder is told how it ended, and nothing of how it went.
+    expect(decisionsView(w, player).recent).toMatchObject([{ id: m.id, status: 'passed', seats: null, heads: null, yesShare: 0, boardVotes: null, summary: {} }]);
     // In the assembly of the same company they are asked as ever.
     const sale = item(w, c, 'seekSale', {});
     expect([awaitsPlayer(w, sale), asksPlayer(w, sale)]).toEqual([true, true]);
@@ -429,9 +430,11 @@ describe('the player and a board', () => {
     expect(w.attention.motionIds).toEqual([m.id]);
     expect(awaitsPlayer(w, sale)).toBe(false);
     expect(checkInvariants(w)).toEqual([]);
-    const view = decisionsView(w, player).open;
+    // An item of a board is listed apart from the votes of the shareholders; the stake is the part of the shares, none here.
+    expect(decisionsView(w, player).open).toEqual([]);
+    const view = decisionsView(w, player).board;
     expect(view.map((v) => v.id)).toEqual([m.id]);
-    expect(view[0]).toMatchObject({ waitsForMe: true, myStake: 1 / 3, yesShare: 0, myVoteDecides: null });
+    expect(view[0]).toMatchObject({ waitsForMe: true, myStake: 0, myVotes: 1, seats: 3, yesShare: 0, myVoteDecides: null });
   });
 
   it('a director who leaves mid-vote no longer counts', () => {

@@ -1137,6 +1137,8 @@ export const it = {
       boardEmpty: 'La votazione non conta più: in consiglio non siede più nessuno.',
     },
     closedOn: 'Chiusa il {date}',
+    boardDecided: 'Lo ha deciso il consiglio, dove non hai un posto.',
+    heldForBoardVote: 'Approvata: si applica a votazione del consiglio chiusa.',
     myVote: { yes: 'Hai votato a favore', no: 'Hai votato contro', none: 'Non hai votato' },
     offered: '{acquirer}, {price} per azione',
 
@@ -1367,6 +1369,30 @@ export const it = {
     motionPassed: 'Votazione conclusa: approvata. {company}, {motion}.',
     motionRejected: 'Votazione conclusa: respinta. {company}, {motion}.',
     motionVoid: 'Decade il voto dei soci di {company}: {motion}.',
+    /** Somebody new at the head of a company, by why whoever was there has gone, where that is known. */
+    ceoChanged: {
+      dismissed: '{company} cambia amministratore delegato: chi c’era è stato rimosso con un voto. Arriva {person}.',
+      resigned: '{company} cambia amministratore delegato: chi c’era ha dato le dimissioni. Arriva {person}.',
+      retired: '{company} cambia amministratore delegato: chi c’era va in pensione. Arriva {person}.',
+      died: '{company} cambia amministratore delegato: chi c’era è morto. Arriva {person}.',
+    },
+    /** An executive who leaves, by why; `{area}` is what they looked after. */
+    execLeft: {
+      unknown: '{person} lascia {company}, dove seguiva {area}.',
+      dismissed: '{company} toglie l’incarico a {person}, che seguiva {area}: i risultati non bastavano.',
+      laidOff: '{company} rinuncia a {person}, che seguiva {area}: in cassa restano pochi soldi.',
+      resigned: '{person} dà le dimissioni da {company}, dove seguiva {area}.',
+      poached: '{person} lascia {company}, dove seguiva {area}, per un’altra azienda.',
+      retired: '{person} va in pensione e lascia {company}, dove seguiva {area}.',
+      died: 'Muore {person}, che in {company} seguiva {area}.',
+    },
+    execHired: '{company} assume {person}, che seguirà {area}.',
+    /** In a sentence: what an executive looks after. */
+    area: { finance: 'la finanza', operations: 'le operazioni', commercial: 'le vendite', product: 'il prodotto' },
+    courseChanged: '{company} cambia rotta: ora punta {course}.',
+    /** In a sentence, after «ora punta». */
+    course: { growth: 'a crescere in fretta', balance: 'a crescere senza forzare la cassa', profit: 'a fare utile' },
+    chairElected: 'Il consiglio di {company} elegge Presidente {person}.',
     /** The player's seats on a board, by where the day has brought them. */
     seat: {
       joined: 'Entri nel consiglio di {company}.',

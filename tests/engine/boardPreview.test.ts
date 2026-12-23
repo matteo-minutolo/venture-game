@@ -5,8 +5,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
-import { grantInvestorRight, previewBoard, syncBoard } from '../../src/engine/board';
-import type { BoardChange } from '../../src/engine/board';
+import { grantInvestorRight, syncBoard } from '../../src/engine/board';
+import { previewBoard } from '../../src/engine/boardPreview';
+import type { BoardChange } from '../../src/engine/boardPreview';
 import { holdersOf, issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import { isBoardVoting, openMotion, pendingMotions, voidMotion } from '../../src/engine/governance';

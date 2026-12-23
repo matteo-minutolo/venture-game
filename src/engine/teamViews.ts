@@ -1,0 +1,209 @@
+/**
+ * What the interface reads about who governs a company and about persons: the team
+ * and the board of a company, the card of a person, the league table of fame, and a
+ * board before and after a deal. Like every view: copies, and looking changes nothing.
+ * The skill of a person goes through knowledge.ts and is only ever a range of stars;
+ * fame, posts, seats and the course are public; pay is the shareholders' business.
+ */
+import { boardBlocs } from './board';
+import { previewBoard } from './boardPreview';
+import type { BoardChange } from './boardPreview';
+import { isoFromDay } from './calendar';
+import { isFounder } from './captable';
+import { fameOf, fameStars } from './fame';
+import { accessOf, eyesOn, skillStars } from './knowledge';
+import { EXEC_AREAS } from './pay';
+import { age, personName } from './people';
+import { courseBlock } from './proposals';
+import { attentionOf, rolesOf } from './roles';
+import { COURSES } from './types';
+import type { Bloc, Company, Course, ExecArea, Id, Role, Seat, World } from './types';
+import type {
+  BoardPreviewChange, BoardPreviewView, CourseAsk, ExecView, FameRankingView, FameRow, GovernanceView, PersonRef,
+  PersonView, SeatView,
+} from './viewTypes';
+
+/** The posts in which somebody works for a company, as against a seat on its board. */
+const OPERATIVE: readonly Role['kind'][] = ['ceo', 'cLevel'];
+
+/** A person by name, with the fame everybody knows them to have; a nameless one for an id that is nobody's. */
+export function personRef(w: World, id: Id): PersonRef {
+  return { id, name: personName(w, id) ?? '', fameStars: fameStars(fameOf(w, id)) };
+}
+
+/** Whether the course a company takes changes anything in this game: not in one begun before courses. */
+export function courseCounts(w: World): boolean {
+  return Object.values(w.pack.params.team.course).some(
+    ({ growthM, costs, noise }) => growthM !== 0 || costs !== 1 || noise !== 1,
+  );
+}
+
+/**
+ * Whether executives, their pay and the course move the accounts of companies in this
+ * game. Not in one begun before teams, which keeps the numbers it was born with: all
+ * the effects at nothing, every course the same, nobody paid.
+ */
+export function teamCounts(w: World): boolean {
+  const { effects, execSalaryM, ceoPayM } = w.pack.params.team;
+  const moves = Object.entries(effects).some(([name, value]) => name !== 'chairFameWeight' && value !== 0);
+  const pays = [...Object.values(execSalaryM), ...Object.values(ceoPayM)].some((pay) => pay !== 0);
+  return moves || pays || courseCounts(w);
+}
+
+/**
+ * Who governs the company. Names, posts, seats and the course are public. The stars of
+ * whoever leads it and of its executives are what the observer can tell, through the
+ * same eyes as the rest of the company (one public opinion for every outsider). What
+ * they are paid is for shareholders and for listed companies.
+ */
+export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
+  const eyes = eyesOn(w, obs, c);
+  const seesPay = accessOf(w, obs, c) !== 'outsider' && teamCounts(w);
+  const execOf = (personId: Id, sinceDay: number, salaryM: number): ExecView | null => {
+    const person = w.persons[personId];
+    if (person === undefined) return null;
+    return {
+      person: personRef(w, personId),
+      age: age(w, person),
+      stars: skillStars(w, eyes, personId),
+      sinceIso: isoFromDay(sinceDay),
+      salaryM: seesPay ? salaryM : null,
+    };
+  };
+  const execs = Object.fromEntries(EXEC_AREAS.map((area) => {
+    const exec = c.execs[area];
+    return [area, exec === null ? null : execOf(exec.personId, exec.sinceDay, exec.salaryM)];
+  })) as Record<ExecArea, ExecView | null>;
+  const ceo = execOf(c.ceoId, c.ceoSinceDay, c.ceoPayM);
+  const courseAsk = Object.fromEntries(COURSES.map((course) => {
+    const block = courseBlock(w, c.id, obs, course);
+    const ask: CourseAsk = block === null ? { available: true, reason: null } : { available: false, reason: block };
+    return [course, ask];
+  })) as Record<Course, CourseAsk>;
+
+  const blocOf = (holderId: Id | null): Bloc =>
+    holderId === null ? 'independent' : isFounder(w, c, holderId) ? 'founders' : 'investors';
+  const isMine = (seat: Seat) => seat.personId === obs || seat.holderId === obs;
+  const seatOf = (seat: Seat): SeatView => {
+    const { personId, holderId } = seat;
+    const sitsForSomebody = holderId !== null && holderId !== personId;
+    return {
+      person: personRef(w, personId),
+      kind: seat.kind,
+      principal: sitsForSomebody ? { id: holderId, name: holderName(w, holderId) } : null,
+      bloc: blocOf(holderId),
+      isChair: c.board?.chairId === personId,
+      isMe: personId === obs,
+      mine: isMine(seat),
+      sinceIso: isoFromDay(seat.sinceDay),
+    };
+  };
+  const { board } = c;
+  return {
+    course: c.course,
+    courseSinceIso: isoFromDay(c.courseSinceDay),
+    courseAsk,
+    ceo: ceo === null ? null : { ...ceo, emptyPosts: EXEC_AREAS.filter((area) => c.execs[area] === null).length },
+    execs,
+    board: board === null ? null : {
+      size: board.size,
+      seats: board.seats.map(seatOf),
+      blocs: boardBlocs(w, c),
+      mine: board.seats.filter(isMine).length,
+    },
+  };
+}
+
+/** The name of whoever holds a right to a seat: a person, a fund or a company. */
+function holderName(w: World, holderId: Id): string {
+  return personName(w, holderId) ?? w.funds[holderId]?.name ?? w.companies[holderId]?.name ?? '';
+}
+
+/**
+ * The card of a person, or null for an id that is nobody's. Fame, posts and the
+ * attention they take are the same for everybody; skill is a range of stars as far as
+ * the observer can tell, exact only for the player looking at themself.
+ */
+export function personView(w: World, obs: Id, personId: Id): PersonView | null {
+  const person = w.persons[personId];
+  if (person === undefined) return null;
+  return {
+    id: personId,
+    name: `${person.firstName} ${person.lastName}`,
+    age: age(w, person),
+    alive: person.deathDay === null,
+    isPlayer: personId === w.playerId,
+    fameStars: fameStars(fameOf(w, personId)),
+    skillStars: skillStars(w, obs, personId),
+    attention: attentionOf(w, personId),
+    attentionLimit: w.pack.params.team.attentionLimit,
+    roles: rolesOf(w, personId).flatMap(({ companyId, kind, area, sinceDay }) => {
+      const company = w.companies[companyId];
+      return company === undefined ? [] : [{ companyId, companyName: company.name, kind, area, sinceIso: isoFromDay(sinceDay) }];
+    }),
+  };
+}
+
+/**
+ * The living by fame, most famous first. By the stars everybody sees, and by ascending
+ * id among those with as many: an order by the figure behind the stars would tell more
+ * than the stars do. The same for every observer but for `me`, the player's own row.
+ */
+export function fameRankingView(w: World, obs: Id, n: number): FameRankingView {
+  const all = Object.values(w.persons)
+    .filter((p) => p.deathDay === null)
+    .map((p) => ({ id: p.id, stars: fameStars(p.repIndustry) }))
+    .sort((a, b) => b.stars - a.stars || a.id - b.id);
+  const rowAt = (i: number): FameRow => {
+    const { id, stars } = all[i]!;
+    const roles = rolesOf(w, id).filter(({ companyId }) => w.companies[companyId] !== undefined);
+    const post = roles.find(({ kind }) => OPERATIVE.includes(kind)) ?? roles[0];
+    return {
+      rank: i + 1,
+      id,
+      name: personName(w, id)!,
+      fameStars: stars,
+      post: post === undefined ? null : { kind: post.kind, companyId: post.companyId, companyName: w.companies[post.companyId]!.name },
+      isPlayer: id === w.playerId,
+    };
+  };
+  const mine = obs === w.playerId ? all.findIndex(({ id }) => id === obs) : -1;
+  const shown = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+  return {
+    rows: all.slice(0, shown).map((_, i) => rowAt(i)),
+    me: mine < 0 ? null : rowAt(mine),
+    total: all.length,
+  };
+}
+
+const isCount = (x: unknown): x is number => typeof x === 'number' && Number.isSafeInteger(x);
+
+/**
+ * The board of the company as it is, and as it would be if the observer made that
+ * deal; null if there is no such company, or the deal makes no sense (a round that is
+ * not open or not its own, figures that are not whole numbers). For a round the seat
+ * it offers is taken as won whenever it is asked for and the shares bought are enough
+ * of the issue, as if nobody else subscribed: what others have committed is never read.
+ */
+export function boardPreviewView(
+  w: World, obs: Id, companyId: Id, change: BoardPreviewChange,
+): BoardPreviewView | null {
+  const c = w.companies[companyId];
+  if (c === undefined || change === null || typeof change !== 'object') return null;
+  let deal: BoardChange;
+  if (change.viaRoundId !== null && change.viaRoundId !== undefined) {
+    const round = w.rounds[change.viaRoundId];
+    if (round === undefined || round.companyId !== companyId || round.status !== 'open') return null;
+    if (!isCount(change.amount) || change.amount < 0) return null;
+    const issued = Math.floor(round.targetAmount / round.pricePerShare);
+    const shares = Math.min(issued, Math.floor(change.amount / round.pricePerShare));
+    const enough = shares > 0 && shares >= Math.ceil(w.pack.params.team.board.seatRoundMinPart * issued);
+    deal = { holderId: obs, sharesDelta: shares, issued, investorSeat: change.wantsSeat === true && round.seatOffered && enough };
+  } else {
+    if (!isCount(change.sharesDelta)) return null;
+    const { otherId = null } = change;
+    if (otherId !== null && !isCount(otherId)) return null;
+    deal = { holderId: obs, sharesDelta: change.sharesDelta, issued: 0, investorSeat: false, otherId };
+  }
+  return previewBoard(w, c, deal);
+}

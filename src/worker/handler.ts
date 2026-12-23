@@ -12,10 +12,10 @@ import { deserialize, SaveError, serialize } from '../engine/save';
 import { advanceDay } from '../engine/tick';
 import { WORLD } from '../engine/types';
 import type { Id, NewsKind, World } from '../engine/types';
-import type { CompanyFilter, CompanySort } from '../engine/viewTypes';
+import type { BoardPreviewChange, CompanyFilter, CompanySort } from '../engine/viewTypes';
 import {
-  characterView, companiesView, companyView, dealsView, decisionsView, headerView, newsView,
-  overviewView, portfolioView, rankingsView, rulesView, sectorsView,
+  boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, fameRankingView, headerView,
+  newsView, overviewView, personView, portfolioView, rankingsView, rulesView, sectorsView,
 } from '../engine/views';
 import { createWorld } from '../engine/worldgen';
 import { textOf } from '../storage/file';
@@ -63,6 +63,9 @@ const QUERIES: Record<string, Query> = {
   character: (w, obs) => characterView(w, obs),
   overview: (w, obs) => overviewView(w, obs),
   rules: (w) => rulesView(w),
+  person: (w, obs, [id]) => personView(w, obs, id as Id),
+  fameRanking: (w, obs, [n]) => fameRankingView(w, obs, n as number),
+  boardPreview: (w, obs, [companyId, change]) => boardPreviewView(w, obs, companyId as Id, change as BoardPreviewChange),
 };
 
 const observerOf = (w: World): Id => w.playerId ?? WORLD;

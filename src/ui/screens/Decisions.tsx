@@ -41,9 +41,17 @@ function RecentMotion({ motion: m }: { motion: MotionView }) {
       <span className={`tag tag-${m.status}`}>{t.status[m.status]}</span>
       <p className="quiet num">
         {m.resolvedIso !== null && `${fill(t.closedOn, { date: fmtDate(m.resolvedIso) })}. `}
-        {fill(t.yes, { share: fmtPct(m.yesShare) })}, {fill(t.no, { share: fmtPct(m.noShare) }).toLowerCase()}.{' '}
-        {t.myVote[m.myVote ?? 'none']}.
+        {m.body === 'board' && m.heads === null ? (
+          // Of a board where the player has no seat they are told how it ended, not how it went.
+          t.boardDecided
+        ) : (
+          <>
+            {fill(t.yes, { share: fmtPct(m.yesShare) })}, {fill(t.no, { share: fmtPct(m.noShare) }).toLowerCase()}.{' '}
+            {t.myVote[m.myVote ?? 'none']}.
+          </>
+        )}
       </p>
+      {m.heldForBoardVote && <p className="quiet">{t.heldForBoardVote}</p>}
       {m.voidWhy !== null && <p className="motion-void">{t.voidWhy[m.voidWhy]}</p>}
     </li>
   );
@@ -114,7 +122,9 @@ export function Decisions() {
   if (answer === null) {
     return <section className="screen page">{failed && <p className="empty">{it.common.failed}</p>}</section>;
   }
-  const { open, recent, rounds, autoPauseOnDecision, pauseThreshold } = answer.value;
+  const { recent, rounds, autoPauseOnDecision, pauseThreshold } = answer.value;
+  // The items of the boards where the player sits come first: they wait for a head among a few.
+  const open = [...answer.value.board, ...answer.value.open];
   return (
     <section className="screen page">
       <header className="company-head decisions-head">

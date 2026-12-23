@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
-import { previewBoard } from '../../src/engine/board';
+import { previewBoard } from '../../src/engine/boardPreview';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';

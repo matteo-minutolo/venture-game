@@ -128,6 +128,8 @@ describe('views', () => {
       decidedWithoutMe: null, waitsForMe: false,
       yesShare: 0, noShare: 0,
       summary: { total: 5_000_00, perShare: 0, myGross: 0 }, status: 'open', voidWhy: null,
+      body: 'assembly', votingFromIso: '2027-05-15', waitsForMeeting: false, deferred: false, seats: null, heads: null,
+      myVotes: 0, boardVotes: null, heldForBoardVote: false,
     }]);
     expect(companyView(w, outsider, priv.id).openRound!.myPreemption).toBe(0);
   });
@@ -419,7 +421,8 @@ describe('views', () => {
       dividend: [],
       bankrupt: ['name'],
       liquidated: ['name'],
-      ceoChanged: ['name', 'how'],
+      // Why somebody left is for who is close to the company, unless they retired or died.
+      ceoChanged: ['name'],
       motionOpened: ['motionId', 'motion'],
       motionResolved: ['motionId', 'motion', 'outcome'],
       death: ['name'],
@@ -431,10 +434,10 @@ describe('views', () => {
       bidReceived: ['bidId', 'buyerId', 'shares', 'pricePerShare'],
       doubled: ['name'],
       sectorPhase: ['sectorId', 'phase'],
-      execHired: [],
-      execLeft: [],
-      courseChanged: [],
-      chairElected: [],
+      execHired: ['name', 'area'],
+      execLeft: ['name', 'area'],
+      courseChanged: ['course'],
+      chairElected: ['name'],
       seatChanged: ['change', 'seats'],
     };
     const KEYS = [
@@ -442,7 +445,7 @@ describe('views', () => {
       'pricePerShare', 'shares', 'acquirerId', 'motionId', 'motion', 'outcome', 'secret',
       'quality', 'constructor', 'side', 'amount', 'what', 'reason',
       'paid', 'refunded', 'gross', 'tax', 'net', 'bidId', 'buyerId', 'covers', 'sectorId', 'phase', 'how',
-      'change', 'seats', 'from',
+      'change', 'seats', 'from', 'area', 'course',
     ];
     const data = Object.fromEntries(KEYS.map((k) => [k, 1]));
     const { w, outsider, priv } = setup();

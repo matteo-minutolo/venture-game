@@ -37,6 +37,23 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
   return undefined;
 }
 
+/** The sentence for somebody who comes to a post or leaves one, or for a new course, if its details are there. */
+function teamTemplateOf({ kind, data, personName }: NewsView): string | undefined {
+  const named = personName !== null || data.name !== undefined;
+  const area = (it.news.area as Record<string, string>)[data.area as string];
+  if (kind === 'ceoChanged') return (it.news.ceoChanged as Record<string, string>)[data.how as string];
+  if (kind === 'execLeft' && named && area !== undefined) {
+    const byReason: Record<string, string> = it.news.execLeft;
+    return byReason[data.how as string] ?? byReason.unknown;
+  }
+  if (kind === 'execHired' && named && area !== undefined) return it.news.execHired;
+  if (kind === 'courseChanged' && (it.news.course as Record<string, string>)[data.course as string] !== undefined) {
+    return it.news.courseChanged;
+  }
+  if (kind === 'chairElected' && named) return it.news.chairElected;
+  return undefined;
+}
+
 /** The sentence for an event, with words in {braces} still to be filled in. */
 function templateOf(n: NewsView): string {
   if (n.kind === 'acquired' && n.acquirer === null) return it.news.acquiredByUnknown;
@@ -50,6 +67,8 @@ function templateOf(n: NewsView): string {
     if (n.data.change === 'gained') return n.data.seats === 1 ? seat.joined : seat.gained;
     return n.data.seats === 0 ? seat.left : seat.lost;
   }
+  const told = teamTemplateOf(n);
+  if (told !== undefined) return told;
   if (n.kind === 'founded' && n.founders.length > 0) return it.news.bornOf;
   const own = ownTemplateOf(n);
   if (own !== undefined) return own;
@@ -97,6 +116,10 @@ function wordOf(n: NewsView, key: string): ReactNode {
       return it.sectorNews[n.data.phase as SectorPhase] ?? it.common.none;
     case 'motion':
       return it.motion[n.data.motion as MotionKind] ?? it.common.none;
+    case 'area':
+      return (it.news.area as Record<string, string>)[n.data.area as string] ?? it.common.none;
+    case 'course':
+      return (it.news.course as Record<string, string>)[n.data.course as string] ?? it.common.none;
     default:
       return null;
   }

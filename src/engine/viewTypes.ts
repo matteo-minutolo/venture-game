@@ -3,8 +3,9 @@
  * Types only, so that the interface can import them without any engine code.
  */
 import type {
-  Access, Cents, Day, Estimate, Id, Motion, MotionKind, NewsKind, ProposableKind, ProposalBlock,
-  Round, SectorPhase, Stage, StoryKind, Tombstone, Trend, VoidWhy,
+  Access, Bloc, BoardBlocs, BoardSketch, Cents, Course, CourseBlock, Day, Estimate, ExecArea, Id, Motion, MotionBody,
+  MotionKind, NewsKind, ProposableKind, ProposalBlock, RoleKind, Round, SeatKind, SectorPhase, Stage, StoryKind,
+  Tombstone, Trend, VoidWhy,
 } from './types';
 
 export interface Header {
@@ -132,6 +133,145 @@ export interface CompanyView {
   sharesOutstanding: number;
   /** Null for whoever is not a player still in the game, and for an ended company. */
   position: PositionView | null;
+  /** Who runs it and who sits on its board; null for an ended company. */
+  governance: GovernanceView | null;
+  /**
+   * What the observer has asked its board to discuss, as a shareholder who does not
+   * sit there, and that still waits: "already asked". Soonest meeting first.
+   */
+  asked: AskedView[];
+}
+
+/** A person as a name to show and to follow, with their fame, which is public. */
+export interface PersonRef {
+  id: Id;
+  name: string;
+  /** 1 to 5 by halves, the same for everybody. */
+  fameStars: number;
+}
+
+/** Whoever leads a company or holds one of its first-level posts. */
+export interface ExecView {
+  person: PersonRef;
+  age: number;
+  /** Their skill as far as the observer can tell: a range at least one star wide, never the truth. */
+  stars: { low: number; high: number };
+  sinceIso: string;
+  /** What the company pays them a month: for shareholders and listed companies; null otherwise, and in a game that pays nobody. */
+  salaryM: Cents | null;
+}
+
+/** A seat on a board and who sits there: all of it is public. */
+export interface SeatView {
+  person: PersonRef;
+  kind: SeatKind;
+  /** Whose right the seat is, when somebody else sits there for them; null if they sit themself, or by nobody's right. */
+  principal: { id: Id; name: string } | null;
+  bloc: Bloc;
+  isChair: boolean;
+  /** The observer sits there in person. */
+  isMe: boolean;
+  /** The seat votes in the observer's right: their own, or that of somebody who sits for them. */
+  mine: boolean;
+  sinceIso: string;
+}
+
+/** Whether the observer may ask the board for a course now and, if not, why. */
+export type CourseAsk = { available: true; reason: null } | { available: false; reason: CourseBlock };
+
+/** Who governs a company: its course, who leads it, its first-level posts and its board. */
+export interface GovernanceView {
+  course: Course;
+  /** Since when it has kept that course. */
+  courseSinceIso: string;
+  /** For each course, whether the observer may ask the board for it, as a shareholder: the board decides, at its next meeting. */
+  courseAsk: Record<Course, CourseAsk>;
+  /** `emptyPosts`: first-level posts that nobody holds, which the CEO covers. */
+  ceo: (ExecView & { emptyPosts: number }) | null;
+  execs: Record<ExecArea, ExecView | null>;
+  /** Null while the company has none; `mine` counts the seats that vote in the observer's right. */
+  board: { size: number; seats: SeatView[]; blocs: BoardBlocs; mine: number } | null;
+}
+
+/**
+ * A request of the observer to a board they do not sit on, still waiting. Nothing of
+ * what the board is doing with it: only that they asked, what, and when it comes up.
+ */
+export interface AskedView {
+  companyId: Id;
+  companyName: string;
+  kind: MotionKind;
+  /** The course they asked for; null for any other kind. */
+  course: Course | null;
+  askedIso: string;
+  /**
+   * The meeting it waits for: the first after they asked (a board may already have had
+   * the matter on its table, sooner or later than that: they are not told). Null once
+   * that day has come and the request is with the board.
+   */
+  meetingIso: string | null;
+}
+
+/** The card of a person: what everybody knows of them, and their skill as far as the observer can tell. */
+export interface PersonView {
+  id: Id;
+  name: string;
+  age: number;
+  alive: boolean;
+  isPlayer: boolean;
+  fameStars: number;
+  /** A range at least one star wide; exact only for the player looking at themself. */
+  skillStars: { low: number; high: number };
+  /** Points of attention their posts take, and the limit beyond which their operative posts are worth less. */
+  attention: number;
+  attentionLimit: number;
+  /** Their posts in live companies: by ascending company, then post. */
+  roles: { companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null; sinceIso: string }[];
+}
+
+export interface FameRow {
+  rank: number;
+  id: Id;
+  name: string;
+  fameStars: number;
+  /** Their first operative post, or else their first seat; null without any. */
+  post: { kind: RoleKind; companyId: Id; companyName: string } | null;
+  isPlayer: boolean;
+}
+
+/** The living by fame in stars, most first, equals by ascending id; `me` is the player's row wherever it stands. */
+export interface FameRankingView {
+  rows: FameRow[];
+  me: FameRow | null;
+  total: number;
+}
+
+/**
+ * A board as it is and as a deal would leave it. `afterVote`: the board is voting on
+ * something now and keeps its seats until that vote closes; only then does it become
+ * what `after` shows. `atOnce`: what changes right away even so (the seats the observer
+ * loses by selling go at once); null when nothing does before `after`.
+ */
+export interface BoardPreviewView {
+  before: BoardSketch | null;
+  after: BoardSketch | null;
+  changed: boolean;
+  afterVote: boolean;
+  atOnce: BoardSketch | null;
+}
+
+/**
+ * The deal a board preview is asked for. `sharesDelta`: shares the observer would have
+ * more, or fewer below zero; `otherId`: who sells them or buys them (the public for a
+ * listed company; null if not known). Or, with `viaRoundId`, the `amount` they would
+ * put in that round and whether they ask for its seat: the rest is not read then.
+ */
+export interface BoardPreviewChange {
+  sharesDelta: number;
+  viaRoundId: Id | null;
+  amount: Cents;
+  wantsSeat: boolean;
+  otherId?: Id | null;
 }
 
 /** How large a company is, in words: by the staff the observer can count. */
@@ -243,6 +383,16 @@ export interface RulesView {
   lastMonth: number;
   /** The part of its target below which a round fails. */
   roundMinFill: number;
+  /** The part of a company that gives a seat on its board, and each further seat. */
+  stakePerSeat: number;
+  /** The part of the new shares of a round that whoever leads it must take to win the seat it offers. */
+  seatRoundMinPart: number;
+  /** The part of a company from which a shareholder may put something on the agenda. */
+  agendaThreshold: number;
+  /** Points of attention beyond which a person's operative posts are worth less. */
+  attentionLimit: number;
+  /** False in a game begun before teams, where executives, pay and course do not move the accounts. */
+  teamCounts: boolean;
 }
 
 /** Demand from others is not shown; `myPreemption` may be asked for even below `minTicket`. */
@@ -265,6 +415,11 @@ export interface RoundView {
   /** Before the round. */
   sharesOutstanding: number;
   offer: RoundOffer;
+  /**
+   * The seat on the board for whoever leads the round: whether the round offers one,
+   * whether the observer has asked for it, and the part of the new shares they must take.
+   */
+  seat: { offered: boolean; asked: boolean; minPart: number };
 }
 
 export interface NewsView {
@@ -273,6 +428,8 @@ export interface NewsView {
   kind: NewsKind;
   companyId: Id | null;
   companyName: string | null;
+  /** Whom it is about, if a person: to follow to their card. */
+  personId: Id | null;
   personName: string | null;
   /** Of a company just born, those who still hold it. */
   founders: string[];
@@ -429,7 +586,7 @@ export interface MotionView {
   /** When it closed; null while open. */
   resolvedIso: string | null;
   threshold: Motion['threshold'];
-  /** Now, or when the vote closed. */
+  /** The observer's part of the shares: now, or when a vote of the shareholders closed. */
   myStake: number;
   myVote: 'yes' | 'no' | null;
   /** Which vote of the player would settle the motion at once, by their shares and the votes so far. */
@@ -441,7 +598,10 @@ export interface MotionView {
   decidedWithoutMe: 'passes' | 'fails' | null;
   /** Whether it stays open for the player until the deadline, whatever the others have decided. */
   waitsForMe: boolean;
-  /** Part of all the shares that voted yes, and no: so far, or when the vote closed. */
+  /**
+   * Part of all the shares that voted yes, and no: so far, or when the vote closed. For
+   * an item of a board, heads over the directors who sit; 0 for who has no seat there.
+   */
   yesShare: number;
   noShare: number;
   /** The terms, by kind, with what they mean to the observer while the vote is open. */
@@ -449,12 +609,40 @@ export interface MotionView {
   status: Motion['status'];
   /** Why it no longer counts, if void: the company was sold or closed, or the CEO it was about has gone. */
   voidWhy: VoidWhy | null;
+  /** Who votes it: the shareholders by shares, or the directors by heads. */
+  body: MotionBody;
+  /** The day its voting begins: the day it was opened, or the meeting an item of a board waits for. */
+  votingFromIso: string;
+  /** Whether nobody votes yet: an item of a board that waits for that meeting. */
+  waitsForMeeting: boolean;
+  /** Whether the Chair has put it off by one meeting: it cannot be put off again. */
+  deferred: boolean;
+  /** Directors who sit, for an item of a board the observer sits on (or sat on when it closed); null otherwise. */
+  seats: number | null;
+  /** Heads for and against among them, so far or when it closed; null where `seats` is. */
+  heads: { yes: number; no: number } | null;
+  /** Seats that vote in the observer's right, their own and those of whoever sits for them; 0 in the assembly. */
+  myVotes: number;
+  /**
+   * How each director has voted so far, in the order of the seats: only while the item
+   * is open and only for an observer with a seat there; null otherwise.
+   */
+  boardVotes: { person: PersonRef; vote: 'yes' | 'no' | null; isChair: boolean; mine: boolean }[] | null;
+  /**
+   * Approved by the shareholders but not carried out yet: a decision on an independent
+   * director takes effect when the vote the board is holding has closed.
+   */
+  heldForBoardVote: boolean;
 }
 
 export interface DecisionsView {
-  /** In the player's companies, voted or not; soonest deadline first. */
+  /** Votes of the shareholders in the player's companies, voted or not; soonest deadline first. */
   open: MotionView[];
-  /** Closed in the last 90 days, newest first. */
+  /** Items of the boards where the player has a seat, being voted or waiting for a meeting; soonest voting first. */
+  board: MotionView[];
+  /** What the player has asked boards they do not sit on to discuss, still waiting; soonest meeting first. */
+  asked: AskedView[];
+  /** Closed in the last 90 days, of both bodies, newest first. */
   recent: MotionView[];
   /** Open rounds in the player's companies to which they have not subscribed, soonest to close first. */
   rounds: RoundView[];

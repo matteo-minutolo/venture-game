@@ -25,7 +25,7 @@ const HOLDING: PortfolioRow = {
 };
 
 function decisions(change: Partial<DecisionsView>): void {
-  FakeWorker.answers.decisions = { open: [], recent: [], rounds: [], autoPauseOnDecision: true, pauseThreshold: 0.01, ...change };
+  FakeWorker.answers.decisions = { open: [], board: [], asked: [], recent: [], rounds: [], autoPauseOnDecision: true, pauseThreshold: 0.01, ...change };
 }
 
 beforeEach(() => {
@@ -159,6 +159,28 @@ describe('an open vote', () => {
     await press('Favorevole');
     expect(screen.queryByTestId('motion-card')).toBeNull();
     expect(screen.getByTestId('open-motions').textContent).toContain('la votazione si è chiusa e la proposta è approvata');
+  });
+
+  test('lists the items of the boards where the player sits with the votes of the shareholders', async () => {
+    decisions({ board: [motion({ id: 11, kind: 'course', body: 'board', seats: 5, heads: { yes: 0, no: 0 }, myVotes: 1, summary: {} })], open: [motion()] });
+    await play('decisions');
+    expect(screen.getAllByTestId('motion-card')).toHaveLength(2);
+    expect(screen.getAllByTestId('motion-card')[0]!.textContent).toContain('Cambio di rotta');
+  });
+
+  test('of a board without a seat says only how it ended, and says when an approved decision still waits', async () => {
+    decisions({
+      recent: [
+        motion({ id: 12, kind: 'course', body: 'board', status: 'passed', resolvedIso: '2027-01-01', waitsForMe: false }),
+        motion({ id: 13, kind: 'appointIndependent', status: 'passed', resolvedIso: '2027-01-01', yesShare: 0.6, myVote: 'yes', heldForBoardVote: true, summary: {} }),
+      ],
+    });
+    await play('decisions');
+    const [board, held] = screen.getAllByTestId('recent-motion');
+    expect(board!.textContent).toContain('Lo ha deciso il consiglio, dove non hai un posto.');
+    expect(board!.textContent).not.toContain('A favore');
+    expect(held!.textContent).toContain('Approvata: si applica a votazione del consiglio chiusa.');
+    expect(held!.textContent).toContain('A favore 60,0%');
   });
 
   test('says so if it closed before the click', async () => {

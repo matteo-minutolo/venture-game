@@ -46,6 +46,14 @@ export function accessOf(_w: World, observerId: Id, c: Company): Access {
   return c.listed ? 'listed' : 'outsider';
 }
 
+/**
+ * Whose eyes a company is seen through. All outsiders see the same public
+ * figures: a second estimate of their own would narrow them down.
+ */
+export function eyesOn(w: World, obs: Id, c: Company): Id {
+  return accessOf(w, obs, c) === 'outsider' ? WORLD : obs;
+}
+
 function exactly(value: Cents): Estimate {
   return { low: value, high: value, exact: true };
 }

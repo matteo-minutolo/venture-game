@@ -74,6 +74,30 @@ describe('sim handler', () => {
     expect(replies[0]).toMatchObject({ value: { rows: [{ rank: 1 }, { rank: 2 }, { rank: 3 }], me: null } });
   });
 
+  it('answers about a person, the fame ranking and a board before and after a deal', () => {
+    const { handler, sent } = setup();
+    handler.handle({ t: 'new', options: OPTIONS, player: PLAYER });
+    handler.handle({ t: 'query', rid: 1, q: 'fameRanking', args: [5] });
+    const ranking = (sent.at(-1) as { value: { rows: { id: number; name: string }[]; me: { name: string }; total: number } }).value;
+    expect(ranking.rows).toHaveLength(5);
+    expect(ranking.me.name).toBe('Anna Bruni');
+    handler.handle({ t: 'query', rid: 2, q: 'person', args: [ranking.rows[0]!.id] });
+    expect(sent.at(-1)).toMatchObject({ rid: 2, ok: true, value: { id: ranking.rows[0]!.id, name: ranking.rows[0]!.name, alive: true } });
+    handler.handle({ t: 'query', rid: 3, q: 'person', args: [-1] });
+    expect(sent.at(-1)).toMatchObject({ rid: 3, ok: true, value: null });
+    handler.handle({ t: 'query', rid: 4, q: 'companies', args: [{}, { by: 'name', dir: 'asc' }, 0, 1] });
+    const companyId = (sent.at(-1) as { value: { rows: { id: number }[] } }).value.rows[0]!.id;
+    const change = { sharesDelta: 10, viaRoundId: null, amount: 0, wantsSeat: false };
+    handler.handle({ t: 'query', rid: 5, q: 'boardPreview', args: [companyId, change] });
+    expect(sent.at(-1)).toMatchObject({ rid: 5, ok: true, value: { afterVote: false, atOnce: null } });
+    handler.handle({ t: 'query', rid: 6, q: 'boardPreview', args: [-1, change] });
+    expect(sent.at(-1)).toMatchObject({ rid: 6, ok: true, value: null });
+    handler.handle({ t: 'query', rid: 7, q: 'company', args: [companyId] });
+    expect(sent.at(-1)).toMatchObject({ rid: 7, ok: true, value: { governance: { ceo: { person: {} } }, asked: [] } });
+    handler.handle({ t: 'query', rid: 8, q: 'rules', args: [] });
+    expect(sent.at(-1)).toMatchObject({ rid: 8, ok: true, value: { teamCounts: true, stakePerSeat: 0.2 } });
+  });
+
   it('answers with the profile of a company in the words that come with the game, which no save holds', () => {
     const { handler, sent } = started();
     const w = handler.world!;

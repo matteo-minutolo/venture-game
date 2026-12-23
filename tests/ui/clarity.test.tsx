@@ -114,6 +114,39 @@ describe('a seat on a board', () => {
   });
 });
 
+describe('who comes to a post and who leaves it', () => {
+  const told = (kind: 'ceoChanged' | 'execLeft' | 'execHired' | 'courseChanged' | 'chairElected', data: Record<string, string>) => {
+    const { container, unmount } = render(<NewsLine news={news(kind, { personId: 7, personName: 'Lia Sala', data })} />);
+    const text = container.textContent;
+    unmount();
+    return text;
+  };
+
+  test('is told with the reason, where it is known', () => {
+    expect(told('ceoChanged', { how: 'dismissed' }))
+      .toBe('Alfa cambia amministratore delegato: chi c’era è stato rimosso con un voto. Arriva Lia Sala.');
+    expect(told('ceoChanged', { how: 'retired' })).toContain('chi c’era va in pensione');
+    // Not known to who looks from outside: said without a reason.
+    expect(told('ceoChanged', {})).toBe('Alfa cambia amministratore delegato: arriva Lia Sala.');
+    expect(told('execLeft', { area: 'finance', how: 'dismissed' }))
+      .toBe('Alfa toglie l’incarico a Lia Sala, che seguiva la finanza: i risultati non bastavano.');
+    expect(told('execLeft', { area: 'commercial', how: 'resigned' })).toBe('Lia Sala dà le dimissioni da Alfa, dove seguiva le vendite.');
+    expect(told('execLeft', { area: 'product' })).toBe('Lia Sala lascia Alfa, dove seguiva il prodotto.');
+    expect(told('execHired', { area: 'operations' })).toBe('Alfa assume Lia Sala, che seguirà le operazioni.');
+    expect(told('chairElected', {})).toBe('Il consiglio di Alfa elegge Presidente Lia Sala.');
+    expect(told('courseChanged', { course: 'profit' })).toBe('Alfa cambia rotta: ora punta a fare utile.');
+    // News of a game saved before the details were told keep their plain sentence.
+    expect(told('execLeft', {})).toBe('Un dirigente lascia Alfa.');
+    expect(told('courseChanged', {})).toBe('Alfa cambia rotta.');
+  });
+
+  test('every reason for leaving has its words', () => {
+    for (const how of ['dismissed', 'laidOff', 'resigned', 'poached', 'retired', 'died']) {
+      expect(told('execLeft', { area: 'finance', how }), how).not.toBe(told('execLeft', { area: 'finance' }));
+    }
+  });
+});
+
 describe('the number of the world', () => {
   test('can be read and copied on the page of the character', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -334,7 +367,7 @@ test('an offer for the whole company says what the shares were paid and what wou
   const show = async (cost: number) => {
     FakeWorker.answers.portfolio = [{ ...HOLDING, cost }];
     FakeWorker.answers.decisions = {
-      open: [motion({ kind: 'acquisition', summary })], recent: [], rounds: [], autoPauseOnDecision: true, pauseThreshold: 0.01,
+      open: [motion({ kind: 'acquisition', summary })], board: [], asked: [], recent: [], rounds: [], autoPauseOnDecision: true, pauseThreshold: 0.01,
     };
     await play('decisions');
     const said = screen.getByTestId('motion-card').textContent!;

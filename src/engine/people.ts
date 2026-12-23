@@ -20,6 +20,12 @@ export function randomBirthDay(w: World, [min, max]: readonly [number, number]):
   return w.day - Math.ceil(years * DAYS_PER_YEAR) - 2 - randInt(w, 0, 360);
 }
 
+/** The full name of a person; null for an id that is nobody's. */
+export function personName(w: World, id: Id): string | null {
+  const p = w.persons[id];
+  return p === undefined ? null : `${p.firstName} ${p.lastName}`;
+}
+
 function createFamily(w: World, name: string): Family {
   const family: Family = { id: newId(w), name, memberIds: [] };
   w.families[family.id] = family;

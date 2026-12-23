@@ -5,31 +5,39 @@
  * is always what it would go for, its name included (see `trueValuation`). Views are copies
  * and looking changes nothing.
  */
-import { isoFromDay, quarterStart, yearsBetween } from './calendar';
+import { isoFromDay, nextQuarterStart, quarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, isFounder, stake } from './captable';
-import { accessOf, employeesSeen, estimate, growthTrend, nameCounts, stars } from './knowledge';
+import { accessOf, employeesSeen, estimate, eyesOn, growthTrend, nameCounts, stars } from './knowledge';
 import { balance } from './ledger';
 import {
-  asksPlayer, awaitsPlayer, canPropose, companiesWithAVote, countVotes, decisiveVote, isDecidingExit, namesFormerCeo,
-  outcomeWithout, pendingMotions, THRESHOLDS, weightOf,
+  asksPlayer, awaitsPlayer, canPropose, companiesWithAVote, countVotes, decisiveVote, isBoardVoting, isDecidingExit,
+  namesFormerCeo, outcomeWithout, pendingMotions, THRESHOLDS, weightOf,
 } from './governance';
 import { FORCED_SALE_MONTHS, LAST_MONTH } from './insolvency';
 import { dividendDue, dividendPerShare } from './lifecycle';
 import { tradableToday } from './listed';
-import { age } from './people';
+import { age, personName } from './people';
 import { sharesForSale } from './pending';
 import { playerEscrow, playerOf } from './playerBooks';
-import { dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from './proposals';
+import { askedOf, dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from './proposals';
 import { hash01 } from './rng';
 import { hasOpenRound } from './rounds';
-import { PUBLIC, WORLD } from './types';
+import { courseCounts, governanceView, personRef, teamCounts } from './teamViews';
+import { COURSES, PUBLIC, WORLD } from './types';
 import type {
   Bid, BuyOffer, Company, Estimate, Id, Listing, Motion, News, NewsKind, PlayerState, ProposableKind,
   Round, SectorPhase, Stage, Trend, World,
 } from './types';
 import { companiesById, companyOf, mulDiv } from './util';
+// Here for whoever builds a view of their own.
+export { eyesOn } from './knowledge';
+export { personName } from './people';
+
+// Who governs a company, persons and their fame: views of their own.
+export { boardPreviewView, fameRankingView, governanceView, personView } from './teamViews';
+
 import type {
-  AcquirerView, BidView, CharacterView, CompanyFilter, CompanyRow, CompanySort, CompanyView, DealsView,
+  AcquirerView, AskedView, BidView, CharacterView, CompanyFilter, CompanyRow, CompanySort, CompanyView, DealsView,
   DecisionsView, Header, ListingView, MotionView, NewsView, OfferView, OverviewView, PlayerWarning,
   PortfolioRow, PositionView, ProposalOption, RankingView, RoundOffer, RoundView, RulesView, SectorView,
 } from './viewTypes';
@@ -80,17 +88,16 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   bidReceived: { open: ['bidId', 'buyerId', 'shares', 'pricePerShare'], money: [] },
   doubled: { open: ['name'], money: [] },
   sectorPhase: { open: ['sectorId', 'phase'], money: [] },
-  execHired: { open: [], money: [] },
-  execLeft: { open: [], money: [] },
-  courseChanged: { open: [], money: [] },
-  chairElected: { open: [], money: [] },
+  execHired: { open: ['name', 'area'], money: [] },
+  execLeft: { open: ['name', 'area', 'how'], money: [] },
+  courseChanged: { open: ['course'], money: [] },
+  chairElected: { open: ['name'], money: [] },
   seatChanged: { open: ['change', 'seats'], money: [] },
 };
 
-export function personName(w: World, id: Id): string | null {
-  const p = w.persons[id];
-  return p === undefined ? null : `${p.firstName} ${p.lastName}`;
-}
+
+/** Why somebody left a post, as everybody comes to know: the rest is known to who is close to the company. */
+const PUBLIC_REASONS: readonly unknown[] = ['retired', 'died'];
 
 function holderOf(w: World, id: Id): { name: string; kind: string } {
   if (id === PUBLIC) return { name: PUBLIC_NAME, kind: 'public' };
@@ -107,14 +114,6 @@ export function acquirerOf(w: World, id: unknown): AcquirerView | null {
   if (company !== undefined) return { id, name: company.name, isCompany: true };
   const fund = w.funds[id];
   return fund === undefined ? null : { id, name: fund.name, isCompany: false };
-}
-
-/**
- * Whose eyes a company is seen through. All outsiders see the same public
- * figures: a second estimate of their own would narrow them down.
- */
-export function eyesOn(w: World, obs: Id, c: Company): Id {
-  return accessOf(w, obs, c) === 'outsider' ? WORLD : obs;
 }
 
 /** What the observer thinks their shares of a company would go for, rounded outwards. */
@@ -331,12 +330,35 @@ function maySeeMoney(w: World, obs: Id, n: News): boolean {
   return n.kind === 'acquired' && n.concernsPlayer && obs === w.playerId;
 }
 
+/**
+ * Whether the observer may know why somebody left their post in the company: its
+ * shareholders are told, and a listed company says it to everybody; so is the player,
+ * of what was news of theirs when it happened. Anybody knows of a retirement or a death.
+ */
+function mayKnowWhy(w: World, obs: Id, n: News): boolean {
+  if (PUBLIC_REASONS.includes(n.data.how)) return true;
+  const company = n.companyId === null ? undefined : w.companies[n.companyId];
+  if (company !== undefined && (company.listed || (company.shares[obs] ?? 0) > 0)) return true;
+  return n.concernsPlayer && obs === w.playerId;
+}
+
 function newsDetails(w: World, obs: Id, n: News): News['data'] {
   // A loaded game may hold a kind this version has never heard of.
   if (!Object.hasOwn(NEWS_KEYS, n.kind)) return {};
   const { open, money } = NEWS_KEYS[n.kind];
   const allowed = maySeeMoney(w, obs, n) ? [...open, ...money] : open;
-  return Object.fromEntries(Object.entries(n.data).filter(([key]) => allowed.includes(key)));
+  const details = Object.fromEntries(Object.entries(n.data).filter(([key]) => allowed.includes(key)));
+  if (details.how !== undefined && !mayKnowWhy(w, obs, n)) delete details.how;
+  return details;
+}
+
+/**
+ * Whether an entry of the log is told at all. Not a change of course in a game where
+ * the course changes nothing (one begun before courses): it would be news of nothing.
+ */
+function isTold(w: World): (n: News) => boolean {
+  const course = courseCounts(w);
+  return (n) => course || n.kind !== 'courseChanged';
 }
 
 /** The persons who have been there since the beginning, by name. */
@@ -355,6 +377,7 @@ function newsItem(w: World, obs: Id, n: News): NewsView {
     kind: n.kind,
     companyId: id,
     companyName: company?.name ?? null,
+    personId: n.personId !== null && w.persons[n.personId] !== undefined ? n.personId : null,
     personName: n.personId === null ? null : personName(w, n.personId),
     founders: n.kind === 'founded' && id !== null && w.companies[id] !== undefined
       ? foundersOf(w, w.companies[id])
@@ -374,8 +397,9 @@ export function newsView(
   onlyMine: boolean,
   kinds: NewsKind[] = [],
 ): { total: number; rows: NewsView[] } {
+  const told = isTold(w);
   const found = w.news
-    .filter((n) => (!onlyMine || n.concernsPlayer) && (!kinds.length || kinds.includes(n.kind)))
+    .filter((n) => (!onlyMine || n.concernsPlayer) && (!kinds.length || kinds.includes(n.kind)) && told(n))
     .reverse();
   const from = Math.max(0, offset);
   const page = found.slice(from, from + Math.max(0, limit));
@@ -384,9 +408,10 @@ export function newsView(
 
 function companyNews(w: World, obs: Id, companyId: Id): NewsView[] {
   const found: NewsView[] = [];
+  const told = isTold(w);
   for (let i = w.news.length - 1; i >= 0 && found.length < COMPANY_NEWS; i--) {
     const n = w.news[i]!;
-    if (n.companyId === companyId) found.push(newsItem(w, obs, n));
+    if (n.companyId === companyId && told(n)) found.push(newsItem(w, obs, n));
   }
   return found;
 }
@@ -414,6 +439,11 @@ function roundView(w: World, obs: Id, c: Company): RoundView | null {
     myShares: held,
     sharesOutstanding: c.sharesOutstanding,
     offer: offerOf(w, obs, c)!,
+    seat: {
+      offered: round.seatOffered,
+      asked: round.seatRequests.includes(obs),
+      minPart: w.pack.params.team.board.seatRoundMinPart,
+    },
   };
 }
 
@@ -448,6 +478,26 @@ function termsOf(w: World, m: Motion, myShares: number): MotionView['summary'] {
       return { targetAmount: m.payload.targetAmount! };
     case 'dividend':
       return { total: m.payload.total! };
+    case 'course': {
+      const course = COURSES[m.payload.course!];
+      return course === undefined ? {} : { course };
+    }
+    case 'ceoPay':
+      return { payM: m.payload.payM! };
+    case 'electChair':
+    case 'appointIndependent':
+    case 'revokeIndependent': {
+      const personId = m.payload.personId!;
+      const name = personName(w, personId);
+      return name === null ? {} : { personId, personName: name };
+    }
+    case 'acquire': {
+      const target = acquirerOf(w, m.payload.targetId);
+      return {
+        ...(target !== null && { targetId: target.id, targetName: target.name }),
+        premium: m.payload.premiumPermille! / 1000,
+      };
+    }
     default:
       return {};
   }
@@ -463,9 +513,16 @@ function prospectsOf(w: World, obs: Id, c: Company, m: Motion): MotionView['summ
       return { perShare, myGross: perShare * (c.shares[obs] ?? 0) };
     }
     case 'replaceCeo': {
-      const { low, high } = stars(w, obs, c, 'ceo');
+      // A director who holds no shares sees the CEO as everybody does.
+      const { low, high } = stars(w, eyesOn(w, obs, c), c, 'ceo');
       const ceoName = personName(w, c.ceoId);
       return { ...(ceoName !== null && { ceoName }), ceoStarsLow: low, ceoStarsHigh: high };
+    }
+    case 'course':
+      return { currentCourse: c.course };
+    case 'ceoPay': {
+      const ceoName = personName(w, c.ceoId);
+      return { ...(ceoName !== null && { ceoName }), currentPayM: c.ceoPayM };
     }
     case 'liquidation': {
       const { low, high } = estimate(w, obs, c, 'cash');
@@ -499,35 +556,111 @@ function voidWhy(w: World, m: Motion): MotionView['voidWhy'] {
   return aboutCeo && m.result !== undefined && ended !== undefined && m.result.day < ended ? 'ceoChanged' : 'companyEnded';
 }
 
-/** For holders only, or former ones; the company of a closed motion may be gone. */
+/** The decisions of the shareholders about who sits on the board by nobody's right. */
+const ABOUT_INDEPENDENTS: readonly Motion['kind'][] = ['appointIndependent', 'revokeIndependent'];
+
+/**
+ * Whether a decision of the shareholders on an independent director is approved and
+ * waits: it is carried out when the vote the board is holding has closed, since who
+ * counts the heads does not change during a vote.
+ */
+function isHeldForBoardVote(w: World, m: Motion): boolean {
+  const company = w.companies[m.companyId];
+  return m.status === 'passed' && !m.reported && ABOUT_INDEPENDENTS.includes(m.kind)
+    && company !== undefined && company.pendingMotionIds.includes(m.id) && isBoardVoting(w, company);
+}
+
+/**
+ * A vote as the observer may see it: one of the shareholders for holders, or former
+ * ones; an item of a board in full only for who has a seat there, their own or held
+ * for them. Of an item of a board they do not sit on, a shareholder is shown how it
+ * ended and nothing of the room: no heads, no names, no terms, not who asked for it.
+ * The company of a closed motion may be gone.
+ */
 function motionView(w: World, obs: Id, m: Motion): MotionView {
   const company = w.companies[m.companyId];
   const isOpen = m.status === 'open';
-  const { yes, no, outstanding, playerShares: myShares } = m.result ?? countVotes(w, m, obs);
+  const isBoard = m.body === 'board';
+  const { yes, no, outstanding, playerShares } = m.result ?? countVotes(w, m, obs);
+  // What a closed vote remembers is the player's part in it, nobody else's.
+  const myPart = m.result !== undefined && obs !== w.playerId ? 0 : playerShares;
+  const inRoom = isBoard && myPart > 0;
+  const counted = !isBoard || inRoom;
+  const part = (n: number) => (counted && outstanding > 0 ? n / outstanding : 0);
+  const seats = company?.board?.seats ?? [];
+  // When the room began to vote, and until when, is the room's too: outside it only the day it ended is told.
+  const closedDay = m.result?.day ?? w.day;
+  const [fromDay, untilDay] = counted ? [m.votingFromDay, m.deadlineDay] : [closedDay, closedDay];
   return {
     id: m.id,
     companyId: m.companyId,
     companyName: company?.name ?? w.tombstones[m.companyId]!.name,
     kind: m.kind,
-    proposer: m.proposerId === null ? null : holderOf(w, m.proposerId).name,
-    deadlineIso: isoFromDay(m.deadlineDay),
-    daysLeft: isOpen ? m.deadlineDay - w.day : 0,
+    proposer: m.proposerId === null || !counted ? null : holderOf(w, m.proposerId).name,
+    deadlineIso: isoFromDay(untilDay),
+    daysLeft: isOpen ? untilDay - w.day : 0,
     resolvedIso: m.result === undefined ? null : isoFromDay(m.result.day),
     threshold: m.threshold,
-    myStake: myShares / outstanding,
+    myStake: isBoard ? (company === undefined ? 0 : stake(w, company.id, obs)) : part(myPart),
     myVote: m.votes[obs] ?? null,
     myVoteDecides: isOpen ? decisiveVote(w, m, obs) : null,
     decidedWithoutMe: decidedWithout(w, m, obs),
     waitsForMe: obs === w.playerId && awaitsPlayer(w, m) && asksPlayer(w, m),
-    yesShare: yes / outstanding,
-    noShare: no / outstanding,
-    summary: {
-      ...termsOf(w, m, myShares),
-      ...(isOpen && company !== undefined && prospectsOf(w, obs, company, m)),
-    },
+    yesShare: part(yes),
+    noShare: part(no),
+    summary: counted
+      ? { ...termsOf(w, m, myPart), ...(isOpen && company !== undefined && prospectsOf(w, obs, company, m)) }
+      : {},
     status: m.status,
     voidWhy: voidWhy(w, m),
+    body: m.body,
+    votingFromIso: isoFromDay(fromDay),
+    waitsForMeeting: isOpen && w.day < fromDay,
+    deferred: counted && m.deferredOnce,
+    seats: inRoom ? outstanding : null,
+    heads: inRoom ? { yes, no } : null,
+    myVotes: isBoard ? myPart : 0,
+    boardVotes: inRoom && isOpen
+      ? seats.map(({ personId, holderId }) => ({
+          person: personRef(w, personId),
+          vote: m.votes[personId] ?? null,
+          isChair: company?.board?.chairId === personId,
+          mine: personId === obs || holderId === obs,
+        }))
+      : null,
+    heldForBoardVote: isHeldForBoardVote(w, m),
   };
+}
+
+/**
+ * The day on which a request of the observer comes up, as far as they are told: the
+ * meeting their own item waits for, or, if the board already had the matter on its
+ * table, the first meeting after they asked, as if the item were theirs.
+ */
+function meetingOf(obs: Id, m: Motion): number {
+  return m.proposerId === obs ? m.votingFromDay : nextQuarterStart(m.asked!.day);
+}
+
+/** A request of the observer to a board they do not sit on: that they asked, what, and when it comes up. */
+function askedView(w: World, obs: Id, c: Company, m: Motion): AskedView {
+  const asked = m.asked!;
+  const meeting = meetingOf(obs, m);
+  return {
+    companyId: c.id,
+    companyName: c.name,
+    kind: m.kind,
+    course: asked.course === undefined ? null : (COURSES[asked.course] ?? null),
+    askedIso: isoFromDay(asked.day),
+    meetingIso: w.day < meeting ? isoFromDay(meeting) : null,
+  };
+}
+
+/** What the observer has asked the boards of those companies for and still waits; soonest meeting first. */
+function askedViews(w: World, obs: Id, companyIds: Id[]): AskedView[] {
+  return companyIds
+    .flatMap((id) => askedOf(w, w.companies[id]!, obs))
+    .sort((a, b) => meetingOf(obs, a) - meetingOf(obs, b) || a.id - b.id)
+    .map((m) => askedView(w, obs, w.companies[m.companyId]!, m));
 }
 
 function proposalsView(w: World, obs: Id, companyId: Id): CompanyView['proposals'] {
@@ -546,20 +679,31 @@ function proposalsView(w: World, obs: Id, companyId: Id): CompanyView['proposals
   ) as CompanyView['proposals'];
 }
 
-/** The votes in the player's companies, open now or closed lately, and the rounds that wait for them. */
+/**
+ * The votes in the player's companies and on the boards where they sit, open now or
+ * closed lately, what they have asked other boards for, and the rounds that wait for them.
+ */
 export function decisionsView(w: World, obs: Id): DecisionsView {
   const settings = { ...w.settings };
-  if (stateOf(w, obs) === null) return { open: [], recent: [], rounds: [], ...settings };
-  const open = openMotionsOf(w, obs)
+  if (stateOf(w, obs) === null) return { open: [], board: [], asked: [], recent: [], rounds: [], ...settings };
+  const mine = openMotionsOf(w, obs);
+  const open = mine.filter((m) => m.body === 'assembly')
     .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id);
+  const board = mine.filter((m) => m.body === 'board')
+    .sort((a, b) => a.votingFromDay - b.votingFromDay || a.deadlineDay - b.deadlineDay || a.id - b.id);
+  // What a board decided is told to the shareholders too, once it is decided: how it ended, not how it went.
+  const holdsStill = (m: Motion) => m.body === 'board' && (w.companies[m.companyId]?.shares[obs] ?? 0) > 0;
   const recent = w.motionIds
     .map((id) => w.motions[id]!)
-    .filter(({ result, votes }) =>
-      result !== undefined && w.day - result.day <= RECENT_DAYS
-      && (result.playerShares > 0 || votes[obs] !== undefined))
+    .filter((m) =>
+      m.result !== undefined && w.day - m.result.day <= RECENT_DAYS
+      && (m.result.playerShares > 0 || m.votes[obs] !== undefined || holdsStill(m)))
     .sort((a, b) => b.result!.day - a.result!.day || b.id - a.id);
   const view = (m: Motion) => motionView(w, obs, m);
-  return { open: open.map(view), recent: recent.map(view), rounds: roundViewsAwaiting(w, obs), ...settings };
+  return {
+    open: open.map(view), board: board.map(view), asked: askedViews(w, obs, companiesOf(w, obs)),
+    recent: recent.map(view), rounds: roundViewsAwaiting(w, obs), ...settings,
+  };
 }
 
 /**
@@ -758,6 +902,8 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
     news: companyNews(w, obs, c.id),
     sharesOutstanding: c.sharesOutstanding,
     position: positionView(w, obs, c),
+    governance: governanceView(w, obs, c),
+    asked: askedViews(w, obs, [c.id]),
   };
 }
 
@@ -794,6 +940,8 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     news: companyNews(w, obs, id),
     sharesOutstanding: 0,
     position: null,
+    governance: null,
+    asked: [],
   };
 }
 
@@ -936,10 +1084,12 @@ export function dealsView(w: World, obs: Id): DealsView {
 }
 
 export function rulesView(w: World): RulesView {
-  const { taxRate, lifestyles, roundMinFill, model: { stockMarket: { dealingCost } } } = w.pack.params;
+  const { taxRate, lifestyles, roundMinFill, agendaThreshold, team, model: { stockMarket: { dealingCost } } } = w.pack.params;
   return {
     seed: w.seed, taxRate, lifestyles: [...lifestyles], forcedSaleMonths: FORCED_SALE_MONTHS, lastMonth: LAST_MONTH,
     roundMinFill, dealingCost,
+    stakePerSeat: team.board.stakePerSeat, seatRoundMinPart: team.board.seatRoundMinPart, agendaThreshold,
+    attentionLimit: team.attentionLimit, teamCounts: teamCounts(w),
   };
 }
 

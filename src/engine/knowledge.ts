@@ -308,18 +308,22 @@ function starRange(value: number, u: number, half: number): { low: number; high:
  * A person's skill as a range of 1 to 5 stars, at least one star wide, as far as the
  * observer can tell. Everybody sees it from outside, but who sees from within a
  * company where the person leads or is an executive: they see closer, and closer still
- * after years together. The opinion is of the person, not of the post: one draw for
+ * after years together. Only the player knows their own exactly; anybody else sees
+ * themself as closely as an insider of many years, and no closer. The opinion is of the person, not of the post: one draw for
  * each observer and each way of seeing, wherever the person works, so that somebody
  * who changes company or holds two posts is never drawn twice the same way.
  */
 export function skillStars(w: World, observerId: Id, personId: Id): { low: number; high: number } {
   const person = w.persons[personId];
-  // Nobody is wrong about themself.
-  if (person !== undefined && observerId === personId) {
+  const self = observerId === personId;
+  // The player is told their own skill. Nobody else knows theirs: what they do with
+  // it (a vote on their own removal, for one) would give the truth away to who watches.
+  if (person !== undefined && self && personId === w.playerId) {
     const own = onScale(toHalfStars(1 + 4 * person.skill));
     return { low: own, high: own };
   }
-  let level: number = LEVEL.outsider;
+  // They see themself as anybody who has long been beside them would.
+  let level: number = self ? LEVEL.seniorHolder : LEVEL.outsider;
   for (const role of rolesOf(w, personId)) {
     if (role.kind !== 'ceo' && role.kind !== 'cLevel') continue;
     level = Math.max(level, sightOf(w, observerId, role.companyId, role.sinceDay));

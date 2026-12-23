@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { issueShares } from '../../src/engine/captable';
+import { aiVote, openMotion } from '../../src/engine/governance';
 import { skillStars, stars, stepNameFactor, nameTarget } from '../../src/engine/knowledge';
 import { addRole, removeRole } from '../../src/engine/roles';
 import { deserialize } from '../../src/engine/save';
@@ -223,6 +224,47 @@ describe('the stars of a person', () => {
     expect(skillStars(w, w.playerId!, w.playerId!)).toEqual({ low: 3, high: 3 });
     // Everybody else sees a range.
     expect(width(skillStars(w, WORLD, w.playerId!))).toBeGreaterThanOrEqual(1);
+  });
+
+  it('tells nobody else their own skill exactly: they see themself as an old insider would', () => {
+    const w = withPlayer('medium');
+    const half = Math.max(0.5, w.pack.params.knowledge.holderStarsHalfWidth - 0.25);
+    const seen = people(w, 60).map(({ id, skill }) => ({ skill, own: skillStars(w, id, id) }));
+    for (const { skill, own } of seen) {
+      // A range like any other, with the truth inside.
+      expect(width(own)).toBeGreaterThanOrEqual(1);
+      expect(width(own)).toBeLessThanOrEqual(2 * half + 0.5);
+      expect(own.low).toBeLessThanOrEqual(1 + 4 * skill);
+      expect(own.high).toBeGreaterThanOrEqual(1 + 4 * skill);
+    }
+    // Its middle is not the truth: it strays as that of anybody who has long been inside.
+    const exact = seen.filter(({ skill, own }) => middle(own) === Math.round((1 + 4 * skill) * 2) / 2);
+    expect(exact.length).toBeLessThan(seen.length * 0.8);
+    // Leading a company, alone or with others, does not sharpen it into the truth either.
+    const { id } = mkPerson(w, { skill: 0.3 });
+    const before = skillStars(w, id, id);
+    ledBy(w, id, id, 5);
+    expect(skillStars(w, id, id)).toEqual(before);
+    // The player still knows themself.
+    expect(skillStars(w, w.playerId!, w.playerId!)).toEqual({ low: 3, high: 3 });
+  });
+
+  it('a CEO who holds shares votes on their own removal without knowing their true skill', () => {
+    const w = mkWorld(4);
+    const POOR = 2.5;
+    let [votes, wrong, yes] = [0, 0, 0];
+    for (const { id, skill } of people(w, 300)) {
+      const c = ledBy(w, id, id, 5);
+      const motion = openMotion(w, c.id, 'replaceCeo', null, {});
+      const vote = aiVote(w, motion, id);
+      const deserved = Math.round((1 + 4 * skill) * 2) / 2 < POOR;
+      votes += 1;
+      if (vote === 'yes') yes += 1;
+      if ((vote === 'yes') !== deserved) wrong += 1;
+    }
+    // Some of them think themselves poor, but the vote does not tell who truly is.
+    expect(yes).toBeGreaterThan(0);
+    expect(wrong).toBeGreaterThan(votes * 0.02);
   });
 
   it('takes for average whoever is nobody', () => {

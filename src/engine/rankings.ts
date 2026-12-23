@@ -1,7 +1,9 @@
 /**
- * Rankings of the living: the richest people and the most valuable companies. By
- * their true figures: for measuring worlds and for tests, never for a view, which
- * has league tables of its own built on what everybody can tell.
+ * Rankings of the living, and what a person is worth: the richest people and the
+ * most valuable companies, by their true figures. The engine reads the richest once a
+ * year, for their fame (see `stepFameYear`); otherwise they are for measuring worlds
+ * and for tests. Never for a view, which has league tables of its own built on what
+ * everybody can tell.
  */
 import { companiesOf, stake } from './captable';
 import { balance } from './ledger';

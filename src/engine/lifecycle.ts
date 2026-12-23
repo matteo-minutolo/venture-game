@@ -10,12 +10,13 @@ import { cancelPendingOn } from './pending';
 import { createPerson } from './people';
 import { onPlayerProceeds } from './playerBooks';
 import { chance, pick, randInt, randNormal } from './rng';
-import { addRole, clearCompanyRoles } from './roles';
+import { addRole, clearCompanyRoles, rolesOf } from './roles';
 import { isRaising, voidRoundsOf } from './rounds';
 import { forgetStory, recordStory } from './story';
+import { rejoinTalent } from './team';
 import { WORLD } from './types';
 import type { Cents, Company, Id, Motion, Tombstone, World } from './types';
-import { companiesById, companyOf, mulDiv } from './util';
+import { companyOf, mulDiv } from './util';
 import { annualProfit } from './valuation';
 
 export const MAX_FOUNDERS = 3;
@@ -167,11 +168,11 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
   return company;
 }
 
-/** Living people who may found again: not the player, not running a company. */
+/** Living people who may found again: not the player, nobody who leads a company or works at the top of one. */
 function possibleFounders(w: World): Id[] {
-  const ceos = new Set(companiesById(w).map((c) => c.ceoId));
+  const works = (id: Id) => rolesOf(w, id).some((r) => r.kind === 'ceo' || r.kind === 'cLevel');
   return Object.values(w.persons)
-    .filter((p) => p.deathDay === null && !p.isPlayer && p.id !== w.playerId && !ceos.has(p.id))
+    .filter((p) => p.deathDay === null && !p.isPlayer && p.id !== w.playerId && !works(p.id))
     .map((p) => p.id);
 }
 
@@ -302,6 +303,9 @@ export function endCompany(
   settleCash(w, companyId);
   cancelAllShares(w, companyId);
   clearCompanyRoles(w, company);
+  // Those who worked at its top are open to a post elsewhere.
+  rejoinTalent(w, company.ceoId);
+  for (const exec of Object.values(company.execs)) if (exec !== null) rejoinTalent(w, exec.personId);
 
   const acquirer: { acquirerId?: Id } = {};
   if (acquirerId !== undefined) acquirer.acquirerId = acquirerId;

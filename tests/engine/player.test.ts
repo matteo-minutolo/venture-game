@@ -268,7 +268,8 @@ describe('commands', () => {
   const ROUND_ID = -1; // replaced by the round of the test
   function scene() {
     const s = setup(1_000_000_00);
-    const c = company(s.w, s.seller);
+    // The seller owns both and leads the listed one: nobody of the world leads two companies.
+    const c = company(s.w, s.seller, { ceoId: mkPerson(s.w).id });
     const listed = company(s.w, s.seller, { listed: true, price: 10_00 });
     transferShares(s.w, listed.id, s.seller, PUBLIC, TOTAL / 2);
     const round = openRound(s.w, c.id, 5_000_000_00);

@@ -4,10 +4,8 @@ import { companiesOf, transferShares } from './captable';
 import { initialFame } from './fame';
 import { balance, newId, transfer } from './ledger';
 import { chance, pick, randInt, randNormal } from './rng';
-import { addRole, removeRole, rolesOf } from './roles';
 import { withdrawAll } from './rounds';
-import { recordStory } from './story';
-import type { Company, Family, Id, Person, World } from './types';
+import type { Family, Id, Person, World } from './types';
 
 const ADULT_AGE = 18;
 /** [youngest, oldest] age of a newly created person, and of a newly created heir. */
@@ -81,7 +79,7 @@ function yearlyMortality(w: World, years: number): number {
 
 /**
  * Decides who dies this year and returns their ids, ascending. The caller
- * must then call `settleDeath` for each. The player does not die.
+ * must then call `settleDeath` and `leaveAllPosts` for each. The player does not die.
  */
 export function stepPeopleYear(w: World): Id[] {
   const died: Id[] = [];
@@ -117,21 +115,10 @@ function passInvestorProfile(w: World, dead: Person, heir: Person): void {
   w.investorProfiles[heir.id] = { ...profile, holderId: heir.id };
 }
 
-/** Puts someone new to the world at the head of the company, in place of whoever leads it. */
-export function appointNewCeo(w: World, company: Company): Person {
-  const ceo = createPerson(w);
-  // Whoever led it may have gone already, with all their posts.
-  if (rolesOf(w, company.ceoId).some((r) => r.companyId === company.id && r.kind === 'ceo')) {
-    removeRole(w, company.ceoId, company.id, 'ceo');
-  }
-  addRole(w, { personId: ceo.id, companyId: company.id, kind: 'ceo', area: null, sinceDay: w.day });
-  company.ceoId = ceo.id;
-  company.ceoSinceDay = w.day;
-  recordStory(w, company.id, 'ceo', { ref: ceo.id });
-  return ceo;
-}
-
-/** Passes everything a dead person holds to an heir and fills the posts they held. */
+/**
+ * Passes everything a dead person holds to an heir. The posts they held are not
+ * touched here: the caller then calls `leaveAllPosts` (team.ts) for them.
+ */
 export function settleDeath(w: World, personId: Id): void {
   const dead = w.persons[personId];
   if (dead === undefined) throw new Error(`unknown person ${personId}`);
@@ -148,13 +135,6 @@ export function settleDeath(w: World, personId: Id): void {
   else transfer(w, heir.id, dead.id, -cash, 'inheritance');
   for (const companyId of companiesOf(w, dead.id)) {
     transferShares(w, companyId, dead.id, heir.id, w.companies[companyId]!.shares[dead.id]!);
-  }
-
-  for (const role of [...rolesOf(w, dead.id)]) removeRole(w, dead.id, role.companyId, role.kind, role.area);
-  // By ascending id; nothing here adds or removes a company.
-  for (const id of w.companyIds) {
-    const company = w.companies[id]!;
-    if (company.ceoId === dead.id) appointNewCeo(w, company);
   }
 }
 

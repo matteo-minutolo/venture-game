@@ -4,7 +4,8 @@ import { assertCapTableConsistent, companiesOf, issueShares } from '../../src/en
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { initialFame } from '../../src/engine/fame';
 import { age, createPerson, netWorth, settleDeath, stepPeopleYear } from '../../src/engine/people';
-import { addRole, removeRole, rolesOf } from '../../src/engine/roles';
+import { addRole, rolesOf } from '../../src/engine/roles';
+import { leaveAllPosts } from '../../src/engine/team';
 import { WORLD } from '../../src/engine/types';
 import type { Cents, Id, Person, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
@@ -26,9 +27,11 @@ function give(w: World, holderId: Id, cash: Cents): void {
   transfer(w, WORLD, holderId, cash, 'seed');
 }
 
+/** What the year does for each of the dead: their things to an heir, their posts to others. */
 function die(w: World, p: Person): void {
   p.deathDay = w.day;
   settleDeath(w, p.id);
+  leaveAllPosts(w, p.id, 'died');
 }
 
 /** Everyone who did not exist among `before`. */
@@ -211,18 +214,23 @@ describe('settleDeath', () => {
     expect(w.investorProfiles).toEqual({ [heir.id]: own });
   });
 
-  it('appoints a new CEO to every company the dead person led, and drops their roles', () => {
+  it('leaves the posts of the dead to `leaveAllPosts`, which finds a new CEO for every company they led', () => {
     const w = mkWorld(7);
     const dead = personAged(w, 80);
     const other = personAged(w, 40);
     const led = [mkCompany(w, { ceoId: dead.id }), mkCompany(w, { ceoId: dead.id })];
-    const notLed = mkCompany(w, { ceoId: other.id });
+    const notLed = mkCompany(w, { ceoId: other.id, board: { size: 3, seats: [], chairId: null, investorRights: [] } });
+    notLed.board!.seats.push({ personId: dead.id, kind: 'independent', holderId: null, sinceDay: 0 });
     addRole(w, { personId: dead.id, companyId: notLed.id, kind: 'director', area: null, sinceDay: 0 });
-    // A game of before, where the index did not know everybody who led a company.
-    removeRole(w, dead.id, led[1]!.id, 'ceo');
     w.day += 100;
 
-    die(w, dead);
+    // By itself it touches no post.
+    dead.deathDay = w.day;
+    settleDeath(w, dead.id);
+    expect(rolesOf(w, dead.id)).toHaveLength(3);
+    expect(led.map((c) => c.ceoId)).toEqual([dead.id, dead.id]);
+    leaveAllPosts(w, dead.id, 'died');
+    expect(notLed.board!.seats).toEqual([]);
 
     expect(rolesOf(w, dead.id)).toEqual([]);
     expect(Object.hasOwn(w.roles, dead.id)).toBe(false);
@@ -260,7 +268,10 @@ describe('settleDeath', () => {
       });
       for (let year = 0; year < 60; year++) {
         w.day += 365;
-        for (const id of stepPeopleYear(w)) settleDeath(w, id);
+        for (const id of stepPeopleYear(w)) {
+          settleDeath(w, id);
+          leaveAllPosts(w, id, 'died');
+        }
         for (const p of Object.values(w.persons)) {
           if (p.deathDay === null) continue;
           expect([balance(w, p.id), companiesOf(w, p.id)]).toEqual([0, []]);

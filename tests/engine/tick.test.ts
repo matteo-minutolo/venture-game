@@ -679,7 +679,7 @@ describe('checkInvariants', () => {
 
   it('reports a post that the index does not know', () => {
     const w = smallWorld();
-    const c = firstCompany(w);
+    const c = Object.values(w.companies).find((company) => company.execs.finance === null)!;
     c.execs.finance = { personId: mkPerson(w).id, sinceDay: 0, salaryM: 1 };
     const problems = checkInvariants(w);
     expect(problems).toHaveLength(1);

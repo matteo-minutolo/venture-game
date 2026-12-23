@@ -15,6 +15,7 @@ import { hash01 } from '../../src/engine/rng';
 import { deserialize, migrations, SAVE_VERSION } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
+import { teamPayM } from '../../src/engine/valuation';
 import { TEAM_VERSION } from '../../src/engine/upgrade';
 
 const folder = new URL('../fixtures/', import.meta.url);
@@ -44,24 +45,45 @@ const LATER_CEOS: Record<string, number> = {
  * every company its revenue, costs, price and the three slow beliefs behind prices,
  * with the state of the generator and the cash of the world. First taken at 9b3d60a,
  * before fame (Task 3) and the stars of a person (Task 4); see beside each value what
- * has changed it since, on purpose. A later task that changes one of these must say
+ * has changed it since, on purpose.
+ *
+ * Executives and the market of talent (Task 5) changed all four, as planned ("Scelte da
+ * confermare" 1: who works where is a rule, not a number). What an old game now does
+ * that it did not: on opening, people open to a post are made, about one for every two
+ * companies (draws of the generator, ids); each month companies hire one of them for an
+ * empty post, executives resign or are taken by other companies, and a CEO may resign
+ * (2% a year); on 1 January whoever is 72 leaves their post; a CEO who dies, resigns or
+ * retires is followed by a candidate of that pool, chosen by the largest shareholder,
+ * instead of by somebody new to the world. A new CEO has another skill, which growth
+ * reads as before, and other public stars, which the price of a name follows by its
+ * monthly step in the games that have one (versions 4 and 5). What did not change: the
+ * numbers. Pay is 0 and no shares are granted (`TEAM_FOR_OLD_GAMES`), so costs, profits
+ * and cash are computed as before (asserted in 'goes on for two years'), and nothing
+ * yet reads the skill of an executive. Every draw of the generator after the opening
+ * differs, so the whole fingerprint does, in the first two games as well.
+ *
+ * A later task that changes one of these must say
  * here what it changed in old games and why: Tasks 7-9 change who decides in them
  * (boards, proposals of shareholders), which is a rule and not a number; from then on
  * this holds old games to the formulas only (plan, Tasks 9 and 14).
  */
 const A_YEAR_ON: Record<string, string> = {
-  // The same game saved by two versions. As at 9b3d60a: fame and the new stars moved nothing.
-  'v1-eaf46b6.vgsave': '6f6f77c0d6b78b8508429582e578b528731d9f0d9769164ff86330c7694b6d15',
-  'v2-7c29552.vgsave': '6f6f77c0d6b78b8508429582e578b528731d9f0d9769164ff86330c7694b6d15',
+  // The same game saved by two versions. Fame and the new stars had moved nothing.
+  // From 9b3d60a to Task 4: 6f6f77c0d6b78b8508429582e578b528731d9f0d9769164ff86330c7694b6d15
+  'v1-eaf46b6.vgsave': '86180c5463eeb5c6f733572cb1c44dfb6a239191807fbbcdbe449cd53decf1fd',
+  'v2-7c29552.vgsave': '86180c5463eeb5c6f733572cb1c44dfb6a239191807fbbcdbe449cd53decf1fd',
   // Fame (Task 3) moved neither. The stars of a person (Task 4) moved both, as planned
   // ("Scelte da confermare" 3): the opinion of every CEO was drawn again, once, so in games
   // where a name has a price the beliefs of the market head elsewhere month by month, and
   // investors and voters who read those stars choose otherwise. No price moved on the day
   // of opening (tested above and in peopleStars.test.ts).
   // At 9b3d60a and after Task 3: 44ab70bc31a659fc3730e06c62eb1bc63bd3f3c7153bd49dc0604e68e6e0a6b5
-  'v4-5237c85.vgsave': 'd2df9ba6d17cd1438ce27349329eb2909e030ae3435eedfb8ae67ed896f4aced',
+  // After Task 4 (and the fix to how people see themselves, which moved nothing here):
+  // d2df9ba6d17cd1438ce27349329eb2909e030ae3435eedfb8ae67ed896f4aced
+  'v4-5237c85.vgsave': '57b6978001d607110040e051b63e972d10d61e0e0bab4c1c1f0ea00d9914b886',
   // At 9b3d60a and after Task 3: 00f5d53c6de07f3a9325e91c6c5628fa5aa7f7be60db2b1d43a615388c4ce494
-  'v5-f7bf1d2.vgsave': 'f6d6cc0eb38f679b6cfd6407657bab8665a0e03bef27609a59b1cbe8c182acdb',
+  // After Task 4: f6d6cc0eb38f679b6cfd6407657bab8665a0e03bef27609a59b1cbe8c182acdb
+  'v5-f7bf1d2.vgsave': '239e661e495303b53fb1f45903958f95f644c658b932b15d0c27b078d7ad53ac',
 };
 
 function economyOf(w: World): string {
@@ -156,7 +178,14 @@ describe.each(fixtures)('%s', (name) => {
       expect([c.ceoPayM, c.board]).toEqual([0, null]);
       expect(c.execs).toEqual({ finance: null, operations: null, commercial: null, product: null });
     }
-    expect(w.talent).toEqual([]);
+    // People open to a post come with the opening, for the companies to hire from month by month.
+    expect(w.talent).toHaveLength(Math.ceil(TEAM_FOR_OLD_GAMES.talentPerCompany * w.companyIds.length));
+    const before = JSON.parse(read(name));
+    for (const id of w.talent) {
+      expect(before.persons[id]).toBeUndefined();
+      expect(w.persons[id]).toMatchObject({ deathDay: null, isPlayer: false });
+      expect(w.roles[id]).toBeUndefined();
+    }
     expect(w.player!.careerHistory).toEqual([]);
   });
 
@@ -185,6 +214,14 @@ describe.each(fixtures)('%s', (name) => {
     }
     expect(totalCash(w)).toBe(0);
     expect(w.pack.params).toEqual(params);
+    // Companies have hired meanwhile, and it has cost them nothing: the accounts are those of before.
+    const companies = Object.values(w.companies);
+    const hired = companies.flatMap((c) => Object.values(c.execs).filter((exec) => exec !== null));
+    expect(hired.length).toBeGreaterThan(0);
+    for (const c of companies) {
+      expect(teamPayM(c), `company ${c.id}`).toBe(0);
+      if (c.history.length > 0) expect(c.costsM).toBe(c.revenueM - c.history.at(-1)!.profit);
+    }
   }, 120_000);
 });
 /* eslint-enable @typescript-eslint/no-explicit-any */

@@ -1,0 +1,420 @@
+/**
+ * The people at the top of a company: its CEO and its first-level executives. Who
+ * is open to a post (`World.talent`), how a company finds, hires, dismisses and loses
+ * them, and what their skill is worth to it. Nothing here writes a price or a belief
+ * of the market (`nameFactor`, `marketView`, `maturity`, `price`): a change at the top
+ * reaches prices only through the accounts and the slow opinions that follow.
+ */
+import { isYearStart, monthsBetween } from './calendar';
+import { holdersOf, issueShares } from './captable';
+import { bumpFame, leadFame } from './fame';
+import { runwayMonths } from './financials';
+import { skillStars } from './knowledge';
+import { addNews, concernsPlayer } from './news';
+import { EXEC_AREAS, salaryFor } from './pay';
+import { age, createPerson } from './people';
+import { chance, rand, randInt } from './rng';
+import { addRole, attentionCost, attentionOf, canTake, focusOf, removeRole, rolesOf } from './roles';
+import { recordStory } from './story';
+import { WORLD } from './types';
+import type { Company, Exec, ExecArea, Id, Person, Role, World } from './types';
+import { insertAscending } from './util';
+import { annualProfit } from './valuation';
+
+export { EXEC_AREAS, payTeamMonth, salaryFor, teamPayM } from './pay';
+
+export type LeaveHow = 'dismissed' | 'laidOff' | 'resigned' | 'poached' | 'retired' | 'died';
+
+/** Skill of somebody average, and of a company that nobody leads. */
+const AVERAGE = 0.5;
+/** Years of cash beyond which a company is no more attractive. */
+const APPEAL_RUNWAY_YEARS = 2;
+/** With fewer months of cash, whoever resigns is leaving a company in trouble. */
+const CRISIS_RUNWAY_MONTHS = 3;
+/** Companies that hear of an executive who wants to leave. */
+const POACHERS = 3;
+/** The pool takes back those who leave a post until it holds this many times its target. */
+const POOL_ROOM = 2;
+/** Stages at which a private company may still pay an executive with shares. */
+const GRANT_STAGES: readonly Company['stage'][] = ['idea', 'seed', 'early', 'growth'];
+
+const mid = ({ low, high }: { low: number; high: number }) => (low + high) / 2;
+const fullName = (p: Person) => `${p.firstName} ${p.lastName}`;
+const isOperative = (role: Role) => role.kind === 'ceo' || role.kind === 'cLevel';
+
+function hasOperativePost(w: World, personId: Id): boolean {
+  return rolesOf(w, personId).some(isOperative);
+}
+
+/** Whether the person could be offered a post: alive, run by the game, young enough and holding no operative post. */
+function isOpenToPosts(w: World, personId: Id): boolean {
+  const person = w.persons[personId];
+  if (person === undefined || person.deathDay !== null || personId === w.playerId) return false;
+  return age(w, person) < w.pack.params.team.retireAge && !hasOperativePost(w, personId);
+}
+
+/** How many people the pool is kept at. */
+function poolTarget(w: World): number {
+  return Math.ceil(w.pack.params.team.talentPerCompany * w.companyIds.length);
+}
+
+/** Where the id is in the pool, which is ascending; -1 if it is not there. */
+function placeInPool(w: World, personId: Id): number {
+  let [low, high] = [0, w.talent.length - 1];
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    const id = w.talent[middle]!;
+    if (id === personId) return middle;
+    if (id < personId) low = middle + 1;
+    else high = middle - 1;
+  }
+  return -1;
+}
+
+function leaveTalent(w: World, personId: Id): void {
+  const at = placeInPool(w, personId);
+  if (at !== -1) w.talent.splice(at, 1);
+}
+
+/** Whoever has left a post is open to another, unless the pool is full or they no longer could take one. */
+export function rejoinTalent(w: World, personId: Id): void {
+  if (!isOpenToPosts(w, personId) || placeInPool(w, personId) !== -1) return;
+  if (w.talent.length < POOL_ROOM * poolTarget(w)) insertAscending(w.talent, personId);
+}
+
+/**
+ * Each month, before the companies look for people: who died, grew old or found a
+ * post leaves the pool, and new people come until there is about one for every two
+ * live companies.
+ */
+export function refillTalent(w: World): void {
+  w.talent = w.talent.filter((id) => isOpenToPosts(w, id));
+  const target = poolTarget(w);
+  // New ids are the largest: the pool stays ascending.
+  while (w.talent.length < target) w.talent.push(createPerson(w).id);
+}
+
+/** Whether the company is in such trouble that leaving it is held against who leaves. */
+function inCrisis(w: World, c: Company): boolean {
+  return c.distressMonths > 0 || runwayMonths(w, c) < CRISIS_RUNWAY_MONTHS;
+}
+
+/** How attractive the company is to a candidate, 0..1: stage, up to two years of runway, lead fame above the centre. */
+export function appeal(w: World, c: Company): number {
+  const { byStage, perRunwayYear, perFame } = w.pack.params.team.appeal;
+  const years = Math.min(APPEAL_RUNWAY_YEARS, runwayMonths(w, c) / 12);
+  const fame = Math.max(0, leadFame(w, c) - w.pack.params.fame.centre);
+  return Math.min(1, Math.max(0, byStage[c.stage] + perRunwayYear * years + perFame * fame));
+}
+
+/** Up to `n` different people of the pool, each as likely as any other. */
+function drawFromPool(w: World, n: number): Id[] {
+  const pool = w.talent;
+  // The places swapped so far of a shuffle that is never carried out in full.
+  const moved = new Map<number, number>();
+  const drawn: Id[] = [];
+  for (let i = 0; i < Math.min(n, pool.length); i++) {
+    const j = randInt(w, i, pool.length - 1);
+    drawn.push(pool[moved.get(j) ?? j]!);
+    moved.set(j, moved.get(i) ?? i);
+  }
+  return drawn;
+}
+
+/**
+ * Whether one of the company's own executives could lead it within the limit of
+ * attention: they leave their post, which the CEO then covers.
+ */
+function canLeadFromWithin(w: World, c: Company, personId: Id): boolean {
+  if (personId === w.playerId) return true;
+  const { attention, attentionPerVacantPost, attentionLimit } = w.pack.params.team;
+  const vacant = EXEC_AREAS.filter((area) => c.execs[area] === null).length + 1;
+  const after = attentionOf(w, personId) - attention.cLevel + attention.ceo + attentionPerVacantPost * vacant;
+  return after <= attentionLimit;
+}
+
+/**
+ * Up to `candidatesPerSearch` people of the pool, drawn at random, who would come:
+ * the best refuse a company that is not attractive enough for them, and nobody takes
+ * a post beyond their attention. For the CEO's post also the company's own
+ * executives. By ascending id; there may be none.
+ */
+export function findCandidates(w: World, c: Company, post: ExecArea | 'ceo'): Id[] {
+  const { candidatesPerSearch, retireAge, appeal: { slack } } = w.pack.params.team;
+  const within = appeal(w, c) + slack;
+  const kind = post === 'ceo' ? 'ceo' : 'cLevel';
+  const found = drawFromPool(w, candidatesPerSearch).filter((id) =>
+    // Whoever died today may still be in the pool, and whoever founded this month still has no post there.
+    isOpenToPosts(w, id) && w.persons[id]!.skill <= within && canTake(w, id, kind, c.id));
+  if (post === 'ceo') {
+    for (const area of EXEC_AREAS) {
+      const id = c.execs[area]?.personId;
+      const person = id === undefined ? undefined : w.persons[id];
+      if (id === undefined || person === undefined || person.deathDay !== null || id === c.ceoId) continue;
+      if (age(w, person) < retireAge && canLeadFromWithin(w, c, id)) found.push(id);
+    }
+  }
+  return found.sort((a, b) => a - b);
+}
+
+/** The candidate who looks best to the observer; the lowest id among equals; null if there is none. */
+function bestOf(w: World, observerId: Id, candidates: Id[]): Id | null {
+  let best: Id | null = null;
+  let seen = -Infinity;
+  for (const id of candidates) {
+    const looks = mid(skillStars(w, observerId, id));
+    if (looks > seen) [best, seen] = [id, looks];
+  }
+  return best;
+}
+
+/** Sometimes a private company that is still growing up pays part of the post with shares. */
+function maybeGrant(w: World, c: Company, personId: Id): void {
+  const { grantProbability, grantPart: [min, max] } = w.pack.params.team;
+  if (c.listed || !GRANT_STAGES.includes(c.stage) || c.sharesOutstanding === 0) return;
+  if (!chance(w, grantProbability)) return;
+  const part = min + rand(w) * (max - min);
+  issueShares(w, c.id, personId, Math.max(1, Math.round((part * c.sharesOutstanding) / (1 - part))));
+}
+
+function tellHolders(
+  w: World, c: Company, kind: 'execHired' | 'execLeft', personId: Id, data: Record<string, string>,
+): void {
+  // Like a round that opens: only who holds shares hears of it.
+  if (!concernsPlayer(w, c.id, null)) return;
+  const person = w.persons[personId];
+  const name = person === undefined ? '' : fullName(person);
+  addNews(w, { kind, companyId: c.id, personId, data: { name, ...data } });
+}
+
+/**
+ * Puts the person in the empty post, at the pay of the day; with `grant`, a private
+ * company that is not yet mature may give them shares as well.
+ */
+export function hireExec(w: World, c: Company, area: ExecArea, personId: Id, grant = true): Exec {
+  if (c.execs[area] !== null) throw new Error(`company ${c.id} already has a ${area} executive`);
+  const exec: Exec = { personId, sinceDay: w.day, salaryM: salaryFor(w, c, personId, area) };
+  c.execs[area] = exec;
+  addRole(w, { personId, companyId: c.id, kind: 'cLevel', area, sinceDay: w.day });
+  leaveTalent(w, personId);
+  if (grant) maybeGrant(w, c, personId);
+  tellHolders(w, c, 'execHired', personId, { area });
+  return exec;
+}
+
+/** Looks for somebody for the post and hires who looks best to the CEO; null if nobody would come. */
+export function hireBest(w: World, c: Company, area: ExecArea, grant = true): Exec | null {
+  const best = bestOf(w, c.ceoId, findCandidates(w, c, area));
+  return best === null ? null : hireExec(w, c, area, best, grant);
+}
+
+/** Leaves a seat on a board, and the chair with it. */
+function leaveSeat(w: World, c: Company, personId: Id): void {
+  const { board } = c;
+  if (board === null) return;
+  const wasChair = board.chairId === personId;
+  board.seats = board.seats.filter((seat) => seat.personId !== personId);
+  if (wasChair) board.chairId = null;
+  removeRole(w, personId, c.id, wasChair ? 'chair' : 'director');
+}
+
+/**
+ * Makes a person of the world above the limit of attention give up posts until
+ * within it: seats on boards, those of other companies first, the newest first.
+ * Never a post in which they work; the player answers for their own excess.
+ */
+export function shedOverload(w: World, personId: Id): void {
+  if (personId === w.playerId) return;
+  const { attentionLimit } = w.pack.params.team;
+  while (attentionOf(w, personId) > attentionLimit) {
+    const roles = rolesOf(w, personId);
+    let last: Role | null = null;
+    let lastElsewhere = false;
+    for (const role of roles) {
+      if (isOperative(role) || attentionCost(w, role) === 0) continue;
+      const elsewhere = !roles.some((r) => isOperative(r) && r.companyId === role.companyId);
+      const newer = last === null || role.sinceDay >= last.sinceDay;
+      if (last === null || (elsewhere && !lastElsewhere) || (elsewhere === lastElsewhere && newer)) {
+        [last, lastElsewhere] = [role, elsewhere];
+      }
+    }
+    if (last === null) return;
+    leaveSeat(w, w.companies[last.companyId]!, personId);
+  }
+}
+
+/**
+ * Empties the post: the fame it costs who leaves that way, the news for who holds
+ * shares, and the person back among those open to a post, if they still are. The
+ * CEO covers the post from now on, and gives up seats if that is too much.
+ */
+export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow): void {
+  const exec = c.execs[area];
+  if (exec === null) throw new Error(`company ${c.id} has no ${area} executive`);
+  const { events } = w.pack.params.fame;
+  const { personId } = exec;
+  c.execs[area] = null;
+  removeRole(w, personId, c.id, 'cLevel', area);
+  if (how === 'dismissed') bumpFame(w, personId, events.dismissedExec);
+  else if (how === 'resigned' && inCrisis(w, c)) bumpFame(w, personId, events.resignedInCrisis);
+  tellHolders(w, c, 'execLeft', personId, { area, how });
+  rejoinTalent(w, personId);
+  shedOverload(w, c.ceoId);
+}
+
+/** Through whose eyes a new CEO is chosen: the Chair's, or those of the largest shareholder who is a person, or everybody's. */
+function chooserOf(w: World, c: Company): Id {
+  const chairId = c.board?.chairId ?? null;
+  if (chairId !== null) return chairId;
+  return holdersOf(w, c.id).find(({ holderId }) => w.persons[holderId] !== undefined)?.holderId ?? WORLD;
+}
+
+/**
+ * Puts `personId` at the head of the company, or, if null, the candidate who looks
+ * best to whoever chooses, or somebody new to the world if nobody would come. Whoever
+ * led it loses the post, keeps their shares and is open to another post; a dismissal
+ * costs them fame, and so does resigning from a company in trouble. Everybody hears
+ * of it. No price moves: the market changes its mind about the name month by month.
+ */
+export function appointCeo(w: World, c: Company, personId: Id | null, how: LeaveHow | 'founded'): Person {
+  const outgoing = c.ceoId;
+  if (personId === outgoing) throw new Error(`person ${personId} already leads company ${c.id}`);
+  const { events } = w.pack.params.fame;
+  const troubled = how === 'resigned' && inCrisis(w, c);
+  const chosen = personId ?? bestOf(w, chooserOf(w, c), findCandidates(w, c, 'ceo'));
+  const ceo = chosen === null ? createPerson(w) : w.persons[chosen];
+  if (ceo === undefined) throw new Error(`unknown person ${chosen}`);
+
+  // An executive of the company who rises to lead it leaves the post they had.
+  for (const area of EXEC_AREAS) {
+    if (c.execs[area]?.personId !== ceo.id) continue;
+    c.execs[area] = null;
+    removeRole(w, ceo.id, c.id, 'cLevel', area);
+  }
+  leaveTalent(w, ceo.id);
+  // A company made by hand for a test may be led by nobody.
+  if (w.persons[outgoing] !== undefined) removeRole(w, outgoing, c.id, 'ceo');
+  addRole(w, { personId: ceo.id, companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day });
+  c.ceoId = ceo.id;
+  c.ceoSinceDay = w.day;
+
+  if (how === 'dismissed') bumpFame(w, outgoing, events.dismissedCeo);
+  else if (troubled) bumpFame(w, outgoing, events.resignedInCrisis);
+  rejoinTalent(w, outgoing);
+  if (how !== 'founded') {
+    recordStory(w, c.id, 'ceo', { ref: ceo.id });
+    addNews(w, { kind: 'ceoChanged', companyId: c.id, personId: ceo.id, data: { name: fullName(ceo), how } });
+  }
+  shedOverload(w, ceo.id);
+  return ceo;
+}
+
+/**
+ * Takes the person out of every post, in every company: where they led, somebody
+ * else does; the posts they worked in are empty; their seats on boards are free.
+ */
+export function leaveAllPosts(w: World, personId: Id, how: LeaveHow): void {
+  for (const role of [...rolesOf(w, personId)]) {
+    const c = w.companies[role.companyId]!;
+    if (role.kind === 'ceo') appointCeo(w, c, null, how);
+    else if (role.kind === 'cLevel') vacate(w, c, role.area!, how);
+    else leaveSeat(w, c, personId);
+  }
+  if (!isOpenToPosts(w, personId)) leaveTalent(w, personId);
+}
+
+/** Skill of whoever leads the company, as far as their attention reaches; that of somebody average if nobody does. */
+export function leadSkill(w: World, c: Company): number {
+  const ceo = w.persons[c.ceoId];
+  return ceo === undefined ? AVERAGE : ceo.skill * focusOf(w, c.ceoId);
+}
+
+/**
+ * Skill a company gets in an area, 0..1: its executive's, as far as their attention
+ * reaches, or, with the post empty, a part of the CEO's, who covers it.
+ */
+export function areaSkill(w: World, c: Company, area: ExecArea): number {
+  const exec = c.execs[area];
+  if (exec === null) return w.pack.params.team.vacantEffect * leadSkill(w, c);
+  return (w.persons[exec.personId]?.skill ?? AVERAGE) * focusOf(w, exec.personId);
+}
+
+const filledPosts = (c: Company) => EXEC_AREAS.filter((area) => c.execs[area] !== null).length;
+
+/** Whether the company would take somebody for that post today. */
+function wants(w: World, c: Company, area: ExecArea): boolean {
+  return c.execs[area] === null && filledPosts(c) < w.pack.params.team.postsByStage[c.stage];
+}
+
+/** An executive leaves of their own will: for a more attractive company that has heard of it, or for nowhere. */
+function quit(w: World, c: Company, area: ExecArea): void {
+  const { personId } = c.execs[area]!;
+  let taker: Company | null = null;
+  if (chance(w, w.pack.params.team.poachShare)) {
+    const here = appeal(w, c);
+    for (let i = 0; i < POACHERS; i++) {
+      const other = w.companies[w.companyIds[randInt(w, 0, w.companyIds.length - 1)]!]!;
+      if (taker === null && other.id !== c.id && wants(w, other, area) && appeal(w, other) > here) taker = other;
+    }
+  }
+  if (taker === null) {
+    vacate(w, c, area, 'resigned');
+    return;
+  }
+  vacate(w, c, area, 'poached');
+  if (canTake(w, personId, 'cLevel', taker.id)) hireExec(w, taker, area, personId);
+}
+
+/** Who goes this month, of those at the top. True if an executive's post was emptied. */
+function stepLeaving(w: World, c: Company): boolean {
+  const t = w.pack.params.team;
+  const newYear = isYearStart(w.day);
+  // People run by the game decide for themselves when to go; the player does for their own posts.
+  const decides = (personId: Id) => personId !== w.playerId;
+  const tooOld = (personId: Id) => newYear && age(w, w.persons[personId]!) >= t.retireAge;
+  let left = false;
+
+  if (w.persons[c.ceoId] !== undefined && decides(c.ceoId)) {
+    if (tooOld(c.ceoId)) appointCeo(w, c, null, 'retired');
+    else if (chance(w, t.ceoQuitYearly / 12)) appointCeo(w, c, null, 'resigned');
+  }
+  for (const area of EXEC_AREAS) {
+    const exec = c.execs[area];
+    if (exec === null) continue;
+    const { personId } = exec;
+    if (decides(personId) && tooOld(personId)) vacate(w, c, area, 'retired');
+    else if (
+      monthsBetween(exec.sinceDay, w.day) >= t.fireAfterMonths &&
+      mid(skillStars(w, c.ceoId, personId)) < t.fireBelowStars
+    ) vacate(w, c, area, 'dismissed');
+    else if (decides(personId) && chance(w, t.quitYearly / 12)) quit(w, c, area);
+    else continue;
+    left = true;
+  }
+  return left;
+}
+
+/**
+ * The month of a company's team: who retires, resigns, is taken by another company
+ * or is dismissed; then, short of cash, the company lets its best paid executive go;
+ * otherwise, if nobody has left this month and it can afford it, it fills one of
+ * the posts it wants.
+ */
+export function stepTeamMonth(w: World, c: Company): void {
+  const t = w.pack.params.team;
+  const left = stepLeaving(w, c);
+  const runway = runwayMonths(w, c);
+  if (runway < t.layoffRunwayMonths) {
+    let dearest: ExecArea | null = null;
+    for (const area of EXEC_AREAS) {
+      const exec = c.execs[area];
+      if (exec !== null && (dearest === null || exec.salaryM > c.execs[dearest]!.salaryM)) dearest = area;
+    }
+    if (dearest !== null) vacate(w, c, dearest, 'laidOff');
+    return;
+  }
+  if (left || filledPosts(c) >= t.postsByStage[c.stage]) return;
+  if (runway < t.hireMinRunwayMonths && annualProfit(c) <= 0) return;
+  const area = t.fillOrder.find((a) => c.execs[a] === null);
+  if (area !== undefined) hireBest(w, c, area);
+}

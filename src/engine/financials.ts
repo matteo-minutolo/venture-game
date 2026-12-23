@@ -6,11 +6,12 @@ import type { Sector } from './datapack';
 import { stepMarketView, stepNameFactor } from './knowledge';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
+import { payTeamMonth, salaryFor } from './pay';
 import { recordStory } from './story';
 import { hash01, randNormal } from './rng';
 import { WORLD } from './types';
 import type { Cents, Company, MonthPoint, World } from './types';
-import { annualRevenue, revenueByYear, trueValuation } from './valuation';
+import { annualRevenue, revenueByYear, teamPayM, trueValuation } from './valuation';
 
 const HISTORY_MONTHS = 120;
 const BURN_MONTHS = 3;
@@ -71,7 +72,7 @@ function nextEmployees(w: World, c: Company, sector: Sector): number {
     : c.employees - Math.ceil(-gap * p.fireRate);
 }
 
-/** Overhead, staff and what varies with revenue. */
+/** Overhead, staff and what varies with revenue; not the pay of those at the top, which `stepCompanyMonth` adds. */
 export function monthlyCosts(w: World, c: Company, sector: Sector): Cents {
   const p = w.pack.params.model;
   const overhead = p.overheadM[c.stage] * (1 + p.capitalOverhead * sector.capitalIntensity);
@@ -116,11 +117,17 @@ function updateStage(w: World, c: Company): void {
 export function stepCompanyMonth(w: World, c: Company): void {
   const sector = sectorById(w.pack, c.sectorId);
 
+  // Without a board the CEO sets their own pay; with one, only the board changes it.
+  if (c.board === null) c.ceoPayM = salaryFor(w, c, c.ceoId, 'ceo');
   c.revenueM = nextRevenue(w, c, sector);
   c.employees = nextEmployees(w, c, sector);
-  c.costsM = monthlyCosts(w, c, sector);
+  // The pay of those at the top is a cost like the others: in the accounts, hence in
+  // the burn, the runway, the yearly profit and the value of an established company.
+  const pay = teamPayM(c);
+  c.costsM = monthlyCosts(w, c, sector) + pay;
   transfer(w, WORLD, c.id, c.revenueM, 'revenue');
-  transfer(w, c.id, WORLD, c.costsM, 'costs');
+  transfer(w, c.id, WORLD, c.costsM - pay, 'costs');
+  payTeamMonth(w, c);
 
   const point = {
     day: w.day,

@@ -8,7 +8,7 @@ import type { ProfileContent } from '../../src/engine/datapack';
 import { transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
 import { executeAcquisition } from '../../src/engine/mna';
-import { appointNewCeo } from '../../src/engine/people';
+import { appointCeo } from '../../src/engine/team';
 import { profileView } from '../../src/engine/profile';
 import { recordStory } from '../../src/engine/story';
 import { advanceDays } from '../../src/engine/tick';
@@ -193,7 +193,7 @@ describe('the profile of a company', () => {
     w.day = today - 2000;
     recordStory(w, c.id, 'round', { label: 'seed' });
     w.day = today - 700;
-    const ceo = appointNewCeo(w, c);
+    const ceo = appointCeo(w, c, null, 'dismissed');
     w.day = today - 300;
     recordStory(w, c.id, 'doubled');
     recordStory(w, c.id, 'takenOver', { ref: fund });

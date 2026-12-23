@@ -40,13 +40,24 @@ export function annualProfit(c: Company): Cents {
   return annual(c, 'profit');
 }
 
-/** The staff that month, worked back from its costs (see `monthlyCosts`); at least one person. */
+/** What the CEO and the executives cost the company a month, as they are paid today. */
+export function teamPayM(c: Company): Cents {
+  let pay = c.ceoPayM;
+  for (const exec of Object.values(c.execs)) if (exec !== null) pay += exec.salaryM;
+  return pay;
+}
+
+/**
+ * The staff that month, worked back from its costs (see `monthlyCosts`); at least one
+ * person. The pay of those at the top is taken off as it is today: what it was that
+ * month is not kept, and the count is a rough one.
+ */
 export function staffIn(w: World, c: Company, { revenue, profit }: MonthPoint): number {
   const p = w.pack.params.model;
   const sector = sectorById(w.pack, c.sectorId);
   const overhead = p.overheadM[c.stage] * (1 + p.capitalOverhead * sector.capitalIntensity);
   const variable = revenue * (1 - sector.margin) * (1 - p.payrollShare);
-  return Math.max(1, Math.round((revenue - profit - overhead - variable) / p.employeeCostM));
+  return Math.max(1, Math.round((revenue - profit - teamPayM(c) - overhead - variable) / p.employeeCostM));
 }
 
 /** Multiplier on the revenue multiple; 1 when growth is nil or cannot be measured. */

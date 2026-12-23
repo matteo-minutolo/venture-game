@@ -6,7 +6,7 @@ import { awaitsPlayer } from './governance';
 import { balance, totalCash } from './ledger';
 import { MAX_NET_WORTH_POINTS } from './player';
 import { MAX_STORY } from './story';
-import { compareRoles, rolesOf } from './roles';
+import { attentionOf, compareRoles, rolesOf } from './roles';
 import { escrowExpected } from './rounds';
 import { COURSES, ESCROW, PUBLIC } from './types';
 import type { Company, ExecArea, Id, Role, RoleKind, World } from './types';
@@ -360,6 +360,12 @@ function checkRoles(w: World, report: Report): void {
     if (chairId !== null && !seats.some((seat) => seat.personId === chairId)) {
       report(`${what}: its Chair ${chairId} has no seat`);
     }
+  }
+  // The player answers for their own excess; people of the world never take too much on.
+  const { attentionLimit } = w.pack.params.team;
+  for (const key of Object.keys(w.roles)) {
+    const points = Number(key) === w.playerId ? 0 : attentionOf(w, Number(key));
+    if (points > attentionLimit) report(`roles of ${key}: ${points} points of attention`);
   }
   if (!isAscending(w.talent)) report('talent is not ascending');
   for (const id of w.talent) {

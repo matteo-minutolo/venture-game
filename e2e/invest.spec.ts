@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { nextToFail } from './doomed';
-import { newGame, openWorld, runUntil } from './helpers';
+import { dateOf, newGame, openWorld } from './helpers';
 
 test('invest in a round and see it in the portfolio', async ({ page }) => {
   const errors: string[] = [];
@@ -17,7 +17,13 @@ test('invest in a round and see it in the portfolio', async ({ page }) => {
   await page.getByRole('button', { name: 'Sottoscrivi' }).click();
   await page.getByRole('button', { name: 'Conferma' }).click();
   await expect(page.getByTestId('cash')).toHaveText('€ 475.000');
-  await runUntil(page, '2027-04-01');
+  // An offer for the shares just bought may stop time on the way: it can wait.
+  await expect.poll(async () => {
+    const paused = await page.getByRole('button', { name: 'Pausa' }).getAttribute('aria-pressed');
+    if (paused === 'true') await page.keyboard.press('3');
+    return (await dateOf(page)) >= '2027-04-01';
+  }, { timeout: 60_000, intervals: [200] }).toBe(true);
+  await page.keyboard.press('Space');
   await page.getByRole('link', { name: 'Portafoglio' }).click(); // round closed or refunded: either way no error
   await expect(page.getByTestId('portfolio-table')).toBeVisible();
   expect(errors).toEqual([]);

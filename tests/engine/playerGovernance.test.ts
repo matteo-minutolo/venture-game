@@ -10,6 +10,7 @@ import { balance, transfer } from '../../src/engine/ledger';
 import { endCompany, maybeProposeDividend, payDividend } from '../../src/engine/lifecycle';
 import { maybeProposeIpo } from '../../src/engine/listed';
 import { settleDeath } from '../../src/engine/people';
+import { leaveAllPosts } from '../../src/engine/team';
 import { addPlayer, applyCommand } from '../../src/engine/player';
 import { commit, openRound } from '../../src/engine/rounds';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
@@ -393,9 +394,13 @@ describe('the right to propose', () => {
     w.day = day + 365;
     expect(option('replaceCeo').available).toBe(true);
     // An heir to the post counts as well.
-    w.persons[c.ceoId]!.deathDay = w.day;
-    settleDeath(w, c.ceoId);
-    expect(c.ceoId).not.toBe(boss);
+    const dead = c.ceoId;
+    w.persons[dead]!.deathDay = w.day;
+    settleDeath(w, dead);
+    leaveAllPosts(w, dead, 'died');
+    // Whoever comes, were it the one sent away a year ago, who is open to a post again.
+    expect(boss).not.toBe(dead);
+    expect(c.ceoId).not.toBe(dead);
     expect(option('replaceCeo').reason).toBe('cooldown');
   });
 });

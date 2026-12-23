@@ -418,7 +418,7 @@ describe('views', () => {
       dividend: [],
       bankrupt: ['name'],
       liquidated: ['name'],
-      ceoChanged: ['name'],
+      ceoChanged: ['name', 'how'],
       motionOpened: ['motionId', 'motion'],
       motionResolved: ['motionId', 'motion', 'outcome'],
       death: ['name'],
@@ -440,7 +440,7 @@ describe('views', () => {
       'name', 'roundId', 'label', 'targetAmount', 'raised', 'total', 'perShare', 'price',
       'pricePerShare', 'shares', 'acquirerId', 'motionId', 'motion', 'outcome', 'secret',
       'quality', 'constructor', 'side', 'amount', 'what', 'reason',
-      'paid', 'refunded', 'gross', 'tax', 'net', 'bidId', 'buyerId', 'covers', 'sectorId', 'phase',
+      'paid', 'refunded', 'gross', 'tax', 'net', 'bidId', 'buyerId', 'covers', 'sectorId', 'phase', 'how',
     ];
     const data = Object.fromEntries(KEYS.map((k) => [k, 1]));
     const { w, outsider, priv } = setup();

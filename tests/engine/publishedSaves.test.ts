@@ -54,6 +54,18 @@ describe.each([
       expect(p.repIndustry).toBe(0);
       if (p.deathDay === null) delete p.repIndustry;
     }
+    // Opening it brings people open to a post, about one for every two companies, for the
+    // companies to hire from: new people, who are nobody's relatives and hold nothing. Making
+    // them draws from the generator and takes ids.
+    const newcomers = Object.keys(w.persons).map(Number).filter((id) => raw.persons[id] === undefined);
+    expect(newcomers).toEqual(w.talent);
+    expect(newcomers).toHaveLength(Math.ceil(w.pack.params.team.talentPerCompany * w.companyIds.length));
+    for (const id of newcomers) {
+      expect(id).toBeGreaterThanOrEqual(raw.nextId);
+      expect([w.cash[id], w.holdings[id], w.roles[id]]).toEqual([undefined, undefined, undefined]);
+    }
+    delete raw.rng;
+    delete raw.nextId;
     expect(keeps(raw, w)).toBe(true);
     expect(portfolioView(w, w.playerId!)).toHaveLength(held);
     expect(w.settings.pauseThreshold).toBe(0.01);

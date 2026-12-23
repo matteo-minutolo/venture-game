@@ -19,6 +19,7 @@ import { createPerson, randomBirthDay } from './people';
 import { chance, pick, rand, randInt, randNormal, seedRng } from './rng';
 import { roundLabel } from './rounds';
 import { recordStory } from './story';
+import { hireBest, refillTalent } from './team';
 import { advanceDays } from './tick';
 import { DEFAULT_PAUSE_THRESHOLD, PUBLIC, WORLD } from './types';
 import type {
@@ -354,6 +355,19 @@ function makeLeadersKnown(w: World): void {
   }
 }
 
+/** Gives the companies the people at their top that they would have by now, as far as the pool goes. */
+function staffCompanies(w: World): void {
+  const { postsByStage, fillOrder, worldgenFilled } = w.pack.params.team;
+  refillTalent(w);
+  for (const id of w.companyIds) {
+    const c = w.companies[id]!;
+    for (const area of fillOrder.slice(0, postsByStage[c.stage])) {
+      // Shares for those who came years ago are already in the past rounds.
+      if (chance(w, worldgenFilled)) hireBest(w, c, area, false);
+    }
+  }
+}
+
 /** Adds people who founded nothing until there are `total`, most of them relatives of others. */
 function fillPopulation(w: World, total: number): void {
   const { relativeProbability } = w.pack.params.model.worldgen;
@@ -377,6 +391,7 @@ export function createWorld(pack: DataPack, o: NewGameOptions): World {
   createInvestors(w, sized(initialInvestors));
   createCompanies(w, sized(initialCompanies), pastHeat);
   makeLeadersKnown(w);
+  staffCompanies(w);
   fillPopulation(w, sized(initialPersons));
   // The log starts with the warm-up: foundations of decades ago are not news.
   w.news = [];

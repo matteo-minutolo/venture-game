@@ -15,9 +15,10 @@ import { stepCycles } from './cycles';
 import { stepMacro, stepMarkets } from './macro';
 import { executeAcquisition, stepAcquisitionsMonth } from './mna';
 import { addNews } from './news';
-import { appointNewCeo, settleDeath, stepPeopleYear } from './people';
+import { settleDeath, stepPeopleYear } from './people';
 import { stepPlayerDay, stepPlayerMonth } from './player';
 import { hasOpenRound, maybeProposeRound, openRound, stepRoundsDay } from './rounds';
+import { appointCeo, leaveAllPosts, refillTalent, stepTeamMonth } from './team';
 import type { Company, Motion, World } from './types';
 
 /** Days for which a company stays up for sale after its shareholders decide so. */
@@ -55,12 +56,9 @@ function applyMotion(w: World, m: Motion): boolean {
       }
       break;
     }
-    case 'replaceCeo': {
-      const ceo = appointNewCeo(w, company);
-      const data = { name: `${ceo.firstName} ${ceo.lastName}` };
-      addNews(w, { kind: 'ceoChanged', companyId: company.id, personId: ceo.id, data });
+    case 'replaceCeo':
+      appointCeo(w, company, null, 'dismissed');
       break;
-    }
     case 'liquidation':
       endCompany(w, company.id, 'liquidated');
       return true;
@@ -115,10 +113,13 @@ function stepMonth(w: World): void {
   stepMacro(w);
   stepCycles(w);
   stepMarkets(w);
+  refillTalent(w);
   forEachCompany(w, (c) => {
     stepCompanyMonth(w, c);
     stepDistressMonth(w, c);
-    if (w.companies[c.id] !== undefined) maybeProposeRound(w, c);
+    if (w.companies[c.id] === undefined) return;
+    maybeProposeRound(w, c);
+    stepTeamMonth(w, c);
   });
   stepFoundingMonth(w);
   stepAcquisitionsMonth(w);
@@ -126,7 +127,10 @@ function stepMonth(w: World): void {
 }
 
 function stepYear(w: World): void {
-  for (const personId of stepPeopleYear(w)) settleDeath(w, personId);
+  for (const personId of stepPeopleYear(w)) {
+    settleDeath(w, personId);
+    leaveAllPosts(w, personId, 'died');
+  }
   stepFameYear(w);
   stepFundsYear(w);
   forEachCompany(w, (c) => maybeProposeDividend(w, c));

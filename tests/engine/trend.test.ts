@@ -291,7 +291,8 @@ describe('the news of a company that doubles its revenue', () => {
     const rest = (w: World) => JSON.stringify({ ...w, pack: null, news: null, stories: undefined });
     expect(rest(a)).toBe(rest(b));
     const inStories = (w: World) => Object.values(w.stories).flat().filter((e) => e.kind === 'doubled').length;
-    expect(inStories(a)).toBeGreaterThan(2);
+    // Of those still alive: the story of a company ends with it.
+    expect(inStories(a)).toBeGreaterThan(0);
     expect(inStories(b)).toBe(0);
     // And the stories differ in nothing else.
     const others = (w: World) => JSON.stringify(

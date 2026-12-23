@@ -13,7 +13,7 @@ import { executeIpo } from '../../src/engine/listed';
 import { endCompany } from '../../src/engine/lifecycle';
 import { executeAcquisition } from '../../src/engine/mna';
 import { transfer } from '../../src/engine/ledger';
-import { appointNewCeo } from '../../src/engine/people';
+import { appointCeo } from '../../src/engine/team';
 import { deserialize, serialize } from '../../src/engine/save';
 import { MAX_STORY, recordStory } from '../../src/engine/story';
 import { advanceDays } from '../../src/engine/tick';
@@ -40,7 +40,7 @@ describe('the story of a company', () => {
     const w = mkWorld(1);
     const c = mkHeld(w);
     w.day += 40;
-    const ceo = appointNewCeo(w, c);
+    const ceo = appointCeo(w, c, null, 'dismissed');
     expect(w.stories[c.id]).toEqual([{ day: w.day, kind: 'ceo', ref: ceo.id, label: null }]);
   });
 

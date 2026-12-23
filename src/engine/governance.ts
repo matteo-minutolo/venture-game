@@ -9,11 +9,11 @@ import { companiesOf, holdersOf, isFounder, stake } from './captable';
 import { runwayMonths } from './financials';
 import { fameOf } from './fame';
 import { aiEstimateValue } from './investors';
-import { stars } from './knowledge';
+import { growthTrend, stars } from './knowledge';
 import { newId } from './ledger';
 import { playerOf } from './playerBooks';
 import { directorsOf, hasDirectors, rolesOf, seatOf } from './roles';
-import { PUBLIC } from './types';
+import { PUBLIC, WORLD } from './types';
 import type { Company, Id, Motion, MotionBody, MotionKind, MotionResult, VoidWhy, World } from './types';
 import { companyOf, insertAscending } from './util';
 import { annualProfit } from './valuation';
@@ -446,6 +446,22 @@ export function aiVote(w: World, m: Motion, holderId: Id): 'yes' | 'no' | null {
   return holderFavours(w, companyOf(w, m.companyId), m, holderId) ? 'yes' : 'no';
 }
 
+/** Whether the company is in trouble: short of cash for some months, or with sales that shrink. */
+export function isInTrouble(w: World, c: Company): boolean {
+  return c.distressMonths > 0 || growthTrend(w, WORLD, c) === 'shrinking';
+}
+
+/**
+ * Whether a CEO who looks poor is to go for that alone. In a game begun before boards
+ * (the day it was opened with them is noted in the pack) it is not: the company must be
+ * in trouble too, as when a board asks itself the question. Its CEOs were never judged
+ * by anybody, a third of them look poor to some shareholder, and most of those lead
+ * companies that do well. A game born with boards keeps the plain rule for now.
+ */
+export function poorIsEnough(w: World, c: Company): boolean {
+  return w.pack.params.team.retireSpreadFromDay === null || isInTrouble(w, c);
+}
+
 /**
  * How a holder run by the game judges a motion, out of its own interest: as a
  * shareholder, and as the principal of whoever sits on the board in its right.
@@ -472,7 +488,7 @@ export function holderFavours(w: World, c: Company, m: Pick<Motion, 'kind' | 'pa
       // Nobody votes their own removal, as a shareholder or on the board, whatever they think of themself.
       if (holderId === c.ceoId) return false;
       const { low, high } = stars(w, holderId, c, 'ceo');
-      return (low + high) / 2 < poorCeoStars;
+      return (low + high) / 2 < poorCeoStars && poorIsEnough(w, c);
     }
     case 'liquidation':
       return c.stage === 'decline' && annualProfit(c) < 0;

@@ -884,7 +884,7 @@ describe('shareholders run by the game propose (R43)', () => {
     const [fund, seller] = [mkFund(w).id, mkFund(w).id];
     const poor = mkPerson(w);
     const failing = company(w, { directors: 3, chair: 0, ceoSkill: 0, over: { distressMonths: 1 } });
-    const asked = company(w, { founderPart: 0.8, holders: [[poor.id, 0.15]], ceoSkill: 0 });
+    const asked = company(w, { founderPart: 0.8, holders: [[poor.id, 0.15]], ceoSkill: 0, over: { distressMonths: 1 } });
     const forSale = company(w, { founderPart: 0.7, holders: [[seller, 0.3]] });
     since(w, forSale.c, seller, 7);
     const dying = company(w, { founderPart: 0.7, holders: [[fund, 0.3]], over: { stage: 'decline', history: months(-10_000_00) } });
@@ -905,6 +905,35 @@ describe('shareholders run by the game propose (R43)', () => {
     expect(only(w, asked.c, 'replaceCeo')).toMatchObject({ proposerId: poor.id });
     expect(only(w, forSale.c, 'seekSale')).toMatchObject({ proposerId: seller });
     expect(only(w, dying.c, 'liquidation')).toMatchObject({ proposerId: fund });
+  });
+
+  it('and after those two years a CEO who looks poor goes only if the company is in trouble', () => {
+    // Ruling R71: or the wave of the first year would only come in the third.
+    const w = mkWorld(1);
+    at(w, '2027-04-01');
+    w.pack.params.team.retireSpreadFromDay = addMonths(w.day, -30);
+    const [a, b] = [mkPerson(w), mkPerson(w)];
+    const fine = company(w, { founderPart: 0.8, holders: [[a.id, 0.15]], ceoSkill: 0 });
+    const troubled = company(w, { founderPart: 0.8, holders: [[b.id, 0.15]], ceoSkill: 0, over: { distressMonths: 1 } });
+    for (const [holder, { c }] of [[a, fine], [b, troubled]] as const) {
+      const seen = stars(w, holder.id, c, 'ceo');
+      expect((seen.low + seen.high) / 2).toBeLessThan(w.pack.params.team.board.poorCeoStars);
+    }
+    const judge = { kind: 'replaceCeo', payload: {} } as const;
+    expect(holderFavours(w, fine.c, judge, a.id)).toBe(false);
+    expect(holderFavours(w, troubled.c, judge, b.id)).toBe(true);
+    stepBoardsQuarter(w);
+    expect(motionsOf(w, fine.c, 'replaceCeo')).toEqual([]);
+    expect(only(w, troubled.c, 'replaceCeo')).toMatchObject({ proposerId: b.id });
+    // An independent director judges the same way.
+    const boarded = company(w, { directors: 3, ceoSkill: 0 });
+    const item = openMotion(w, boarded.c.id, 'replaceCeo', null);
+    expect(boarded.directors.map((id) => aiBoardVote(w, item, id))).toEqual(['no', 'no', 'no']);
+    boarded.c.distressMonths = 1;
+    expect(boarded.directors.map((id) => aiBoardVote(w, item, id))).toContain('yes');
+    // In a game born with boards the stars are enough, until its own rule is written (Task 14).
+    w.pack.params.team.retireSpreadFromDay = null;
+    expect(holderFavours(w, fine.c, judge, a.id)).toBe(true);
   });
 
   it('a game born with boards has no such wait', () => {

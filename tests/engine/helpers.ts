@@ -196,8 +196,8 @@ export function mkInvestor(
 export function withoutTeams(raw: any): any {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
   raw.roles = Object.values<any[]>(raw.roles).flat()
-    // Nobody was an executive then.
-    .filter(({ kind }) => kind !== 'cLevel')
+    // Nobody was an executive then, and no company had a board.
+    .filter(({ kind }) => kind === 'ceo')
     .map(({ personId, companyId, kind, sinceDay }) => ({ personId, companyId, kind, sinceDay }));
   delete raw.talent;
   delete raw.pack.params.team;

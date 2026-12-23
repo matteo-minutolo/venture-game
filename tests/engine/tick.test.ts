@@ -83,7 +83,10 @@ describe('createWorld', () => {
 
     it('has the size asked for and only money from outside', () => {
       expect(companies).toHaveLength(1000);
-      expect(Object.keys(w.persons)).toHaveLength(2500);
+      // The people asked for, and those who came since the companies hired, to sit on their boards.
+      const more = Object.keys(w.persons).length - 2500;
+      expect(more).toBeGreaterThanOrEqual(0);
+      expect(more).toBeLessThanOrEqual(w.talent.length);
       expect(Object.keys(w.investorProfiles)).toHaveLength(75);
       expect(new Set(Object.values(w.investorProfiles).map((p) => p.kind)).size).toBe(4);
       expect(totalCash(w)).toBe(0);

@@ -281,6 +281,7 @@ const isFiniteField = (record: unknown, field: string) =>
   isRecord(record) && Number.isFinite(record[field]);
 
 const AREAS = ['finance', 'operations', 'commercial', 'product'];
+const SEAT_KINDS = ['stake', 'investor', 'independent'];
 
 /** The same for who works in a company and who sits on its board, which the checks of the posts walk through. */
 function teamDamage(
@@ -305,11 +306,33 @@ function teamDamage(
     problems.push(`${what}.board: neither null nor a board`);
     return;
   }
+  numbers(`${what}.board`, board, ['size']);
+  if (board.chairId !== null && !Number.isFinite(board.chairId)) problems.push(`${what}.board.chairId: neither null nor a person`);
   const lists = { seats: ['personId', 'sinceDay'], investorRights: ['holderId', 'roundId', 'shares', 'sinceDay'] };
   for (const [list, fields] of Object.entries(lists)) {
     const entries = board[list];
     if (!Array.isArray(entries)) problems.push(`${what}.board.${list}: not a list`);
     else entries.forEach((entry: unknown, i) => numbers(`${what}.board.${list}.${i}`, entry, fields));
+  }
+  if (!Array.isArray(board.seats)) return;
+  board.seats.forEach((seat: unknown, i) => {
+    if (!isRecord(seat)) return;
+    if (!SEAT_KINDS.includes(seat.kind as string)) problems.push(`${what}.board.seats.${i}.kind: no such kind of seat`);
+    if (seat.holderId !== null && !Number.isFinite(seat.holderId)) {
+      problems.push(`${what}.board.seats.${i}.holderId: neither null nor a holder`);
+    }
+  });
+}
+
+/** Whether a round offers a seat on the board, and who asks for it. */
+function roundDamage(what: string, round: Record<string, unknown>, problems: string[]): void {
+  const { seatOffered, seatRequests } = round;
+  if (typeof seatOffered !== 'boolean') problems.push(`${what}.seatOffered: neither true nor false`);
+  if (!Array.isArray(seatRequests)) problems.push(`${what}.seatRequests: not a list`);
+  else {
+    seatRequests.forEach((holderId: unknown, i) => {
+      if (!Number.isFinite(holderId)) problems.push(`${what}.seatRequests.${i}: not a holder`);
+    });
   }
 }
 
@@ -339,6 +362,9 @@ function damageIn(w: World): string[] {
   }
   for (const [key, company] of Object.entries<unknown>(w.companies)) {
     if (isRecord(company)) teamDamage(`companies.${key}`, company, problems, numbers);
+  }
+  for (const [key, round] of Object.entries<unknown>(w.rounds)) {
+    if (isRecord(round)) roundDamage(`rounds.${key}`, round, problems);
   }
   // Written to every 1 January (see `stepFameYear`).
   const career: unknown = w.player?.careerHistory;

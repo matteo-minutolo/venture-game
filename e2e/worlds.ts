@@ -5,7 +5,7 @@
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import {
   addPlayer, applyCommand, balance, castVote, checkInvariants, companyView, createWorld, holdersOf, loadDataPack,
-  openMotion, openRound, transfer, transferShares, WORLD,
+  openMotion, openRound, syncBoard, transfer, transferShares, WORLD,
 } from '../src/engine';
 import { onPlayerPurchase } from '../src/engine/playerBooks';
 import type { Company, Id, MotionKind, World } from '../src/engine';
@@ -29,6 +29,8 @@ function give(w: World, player: Id, c: Company, part: number): boolean {
   const wanted = Math.ceil(c.sharesOutstanding * part);
   if (shares < wanted) return false;
   transferShares(w, c.id, holderId, player, wanted);
+  // Shares moved by hand: the board follows, as after any trade.
+  syncBoard(w, c);
   onPlayerPurchase(w, player, c.id, 100_000_00);
   return true;
 }

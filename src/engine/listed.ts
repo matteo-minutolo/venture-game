@@ -1,4 +1,5 @@
 /** The stock market: listing, daily prices and trades against the public. */
+import { syncBoard } from './board';
 import { issueShares, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
 import { isDecidingExit, openMotion } from './governance';
@@ -48,6 +49,8 @@ export function executeIpo(w: World, companyId: Id): void {
 
   issueShares(w, companyId, PUBLIC, shares);
   transfer(w, PUBLIC, companyId, raised, 'investment');
+  // The public is a shareholder like no founder, and the stakes of the others are smaller.
+  syncBoard(w, company);
   company.price = price;
   // From now on everybody sees what it goes for; what it was worth before is nobody's business.
   for (const p of company.history) p.valuation = 0;
@@ -113,6 +116,8 @@ export function tradeListed(
   if (side === 'buy') onPlayerPurchase(w, holderId, companyId, amount + cost);
   else if (holderId === w.playerId) onPlayerProceeds(w, companyId, 'sale', amount - cost, shares);
   transferShares(w, companyId, seller, buyer, shares);
+  // A seat follows the stake at once.
+  syncBoard(w, company);
   w.tradedToday[key] = (w.tradedToday[key] ?? 0) + shares;
   return 'ok';
 }

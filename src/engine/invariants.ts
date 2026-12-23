@@ -2,6 +2,7 @@
  * Health check of the whole world, for tests and long runs: each part of the
  * world is read once, so it can be called every month even at full scale.
  */
+import { seatClaims } from './board';
 import { awaitsPlayer } from './governance';
 import { balance, totalCash } from './ledger';
 import { MAX_NET_WORTH_POINTS } from './player';
@@ -9,7 +10,11 @@ import { MAX_STORY } from './story';
 import { attentionOf, compareRoles, rolesOf } from './roles';
 import { escrowExpected } from './rounds';
 import { COURSES, ESCROW, PUBLIC } from './types';
-import type { Company, ExecArea, Id, Role, RoleKind, World } from './types';
+import type { Board, Company, ExecArea, Id, Role, RoleKind, SeatKind, World } from './types';
+
+/** The smallest board the game knows. */
+const MIN_BOARD = 3;
+const SEAT_KINDS: readonly SeatKind[] = ['stake', 'investor', 'independent'];
 
 type Report = (problem: string) => void;
 
@@ -319,6 +324,43 @@ function companyKnows(c: Company | undefined, role: Role): boolean {
 }
 
 /** The posts of a company and the index of posts by person, each read once against the other. */
+type Held = (where: string, personId: Id, sinceDay: number, kind: RoleKind) => void;
+
+/** The board of a company: its size, who sits, by what right, and who chairs. */
+function checkBoard(w: World, c: Company, board: Board, held: Held, report: Report): void {
+  const what = `company ${c.id}`;
+  const { size, seats, chairId, investorRights } = board;
+  const { maxSize } = w.pack.params.team.board;
+  if (!Number.isSafeInteger(size) || size < MIN_BOARD || size > maxSize) report(`${what}: a board of ${size}`);
+  if (seats.length > size) report(`${what}: ${seats.length} directors on a board of ${size}`);
+  const sitting = new Set<Id>();
+  const byRight: Record<Id, number> = {};
+  seats.forEach((seat, i) => {
+    const where = `board.seats.${i}`;
+    held(where, seat.personId, seat.sinceDay, seat.personId === chairId ? 'chair' : 'director');
+    if (sitting.has(seat.personId)) report(`${what}: ${seat.personId} sits twice on its board`);
+    sitting.add(seat.personId);
+    if (!SEAT_KINDS.includes(seat.kind)) report(`${what}: ${where} is a seat of kind ${String(seat.kind)}`);
+    else if ((seat.kind === 'independent') !== (seat.holderId === null)) {
+      report(`${what}: ${where} is ${seat.kind} and ${seat.holderId === null ? 'nobody\'s' : `of ${seat.holderId}`}`);
+    }
+    if (seat.holderId !== null) byRight[seat.holderId] = (byRight[seat.holderId] ?? 0) + 1;
+  });
+  if (chairId !== null && !sitting.has(chairId)) report(`${what}: its Chair ${chairId} has no seat`);
+  investorRights.forEach((right, i) => {
+    if (!Number.isSafeInteger(right.shares) || right.shares <= 0) {
+      report(`${what}: board.investorRights.${i} is for ${right.shares} shares`);
+    }
+  });
+  // A seat by right is backed by a right that counts today.
+  const due: Record<Id, number> = {};
+  for (const { holderId } of seatClaims(w, c).slice(0, size)) due[holderId] = (due[holderId] ?? 0) + 1;
+  for (const [holderId, has] of Object.entries(byRight)) {
+    const right = due[Number(holderId)] ?? 0;
+    if (has > right) report(`${what}: holder ${holderId} has ${has} seats on its board, backed by ${right} rights`);
+  }
+}
+
 function checkRoles(w: World, report: Report): void {
   for (const [key, posts] of Object.entries(w.roles)) {
     const what = `roles of ${key}`;
@@ -337,29 +379,25 @@ function checkRoles(w: World, report: Report): void {
     const c = w.companies[id];
     if (c === undefined) continue;
     const what = `company ${id}`;
-    const held = (where: string, personId: Id, kind: RoleKind, area: ExecArea | null = null) => {
-      const known = rolesOf(w, personId).some((r) => r.companyId === id && r.kind === kind && r.area === area);
-      if (!known) report(`${what}: ${where} is held by ${personId}, who has no such post`);
+    const held = (where: string, personId: Id, sinceDay: number, kind: RoleKind, area: ExecArea | null = null) => {
+      const post = rolesOf(w, personId).find((r) => r.companyId === id && r.kind === kind && r.area === area);
+      if (post === undefined) report(`${what}: ${where} is held by ${personId}, who has no such post`);
+      else if (post.sinceDay !== sinceDay) {
+        report(`${what}: ${where} is held by ${personId} since ${sinceDay}, their post says ${post.sinceDay}`);
+      }
     };
-    held('ceoId', c.ceoId, 'ceo');
+    held('ceoId', c.ceoId, c.ceoSinceDay, 'ceo');
     if (!COURSES.includes(c.course)) report(`${what}: its course is ${c.course}`);
     const pay: Record<string, number> = { ceoPayM: c.ceoPayM };
     for (const [area, exec] of Object.entries(c.execs) as [ExecArea, Company['execs'][ExecArea]][]) {
       if (exec === null) continue;
-      held(`execs.${area}`, exec.personId, 'cLevel', area);
+      held(`execs.${area}`, exec.personId, exec.sinceDay, 'cLevel', area);
       pay[`execs.${area}.salaryM`] = exec.salaryM;
     }
     for (const [name, amount] of Object.entries(pay)) {
       if (!Number.isSafeInteger(amount) || amount < 0) report(`${what}: ${name} is ${amount}`);
     }
-    if (c.board === null) continue;
-    const { seats, chairId } = c.board;
-    seats.forEach((seat, i) => {
-      held(`board.seats.${i}`, seat.personId, seat.personId === chairId ? 'chair' : 'director');
-    });
-    if (chairId !== null && !seats.some((seat) => seat.personId === chairId)) {
-      report(`${what}: its Chair ${chairId} has no seat`);
-    }
+    if (c.board !== null) checkBoard(w, c, c.board, held, report);
   }
   // The player answers for their own excess; people of the world never take too much on.
   const { attentionLimit } = w.pack.params.team;

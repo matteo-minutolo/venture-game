@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { isoFromDay } from '../../src/engine/calendar';
+import { syncBoard } from '../../src/engine/board';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import { castVote, openMotion, voidMotionsOf } from '../../src/engine/governance';
@@ -1146,6 +1147,8 @@ describe('a game with votes and proposals', () => {
       const [holder] = Object.keys(c.shares).map(Number).filter((id) => id !== PUBLIC);
       const shares = Math.floor(c.shares[holder!]! * 0.7);
       transferShares(w, c.id, holder!, player, shares);
+      // Shares moved by hand: the board follows, as after any trade.
+      syncBoard(w, c);
     }
     const done: Record<string, number> = {};
     let missed = 0;

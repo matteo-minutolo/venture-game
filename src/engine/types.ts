@@ -97,6 +97,19 @@ export interface Board {
   investorRights: InvestorRight[];
 }
 
+/** Whose right a seat is: a founder's, another holder's, nobody's. */
+export type Bloc = 'founders' | 'investors' | 'independent';
+
+/** How the seats of a board are shared out; a majority is more than half of `size`. */
+export interface BoardBlocs {
+  size: number;
+  founders: number;
+  investors: number;
+  independent: number;
+  vacant: number;
+  majority: 'founders' | 'investors' | 'none';
+}
+
 export interface Company {
   id: Id;
   name: string;

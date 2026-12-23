@@ -18,6 +18,7 @@ export * from './roles';
 export * from './fame';
 export * from './people';
 export * from './team';
+export * from './board';
 export * from './governance';
 export * from './investors';
 export * from './rounds';

@@ -46,8 +46,11 @@ describe.each([
         if (c.listed) for (const p of c.history) p.valuation = 0;
       }
     }
-    // Posts are kept by person now: the same ones, each with no area.
-    expect(Object.values(w.roles).flat()).toEqual(postsOf(raw.roles));
+    // Posts are kept by person now: the same ones, each with no area. And every company with a
+    // shareholder who is not a founder has a board, filled on opening: its seats are posts too.
+    const sits = (role: { kind: string }) => role.kind === 'director' || role.kind === 'chair';
+    expect(Object.values(w.roles).flat().filter((role) => !sits(role))).toEqual(postsOf(raw.roles));
+    expect(Object.values(w.roles).flat().filter(sits).length).toBeGreaterThan(0);
     delete raw.roles;
     // Fame was 0 for everybody and nothing read it: the living have one now.
     for (const p of Object.values<any>(raw.persons)) {
@@ -56,14 +59,28 @@ describe.each([
     }
     // Opening it brings people open to a post, about one for every two companies, for the
     // companies to hire from: new people, who are nobody's relatives and hold nothing. Making
-    // them draws from the generator and takes ids.
+    // them draws from the generator and takes ids. The boards take their directors among them,
+    // and a new person when none of the few a board looks at has the time: those come after.
     const newcomers = Object.keys(w.persons).map(Number).filter((id) => raw.persons[id] === undefined);
-    expect(newcomers).toEqual(w.talent);
-    expect(newcomers).toHaveLength(Math.ceil(w.pack.params.team.talentPerCompany * w.companyIds.length));
+    const pool = Math.ceil(w.pack.params.team.talentPerCompany * w.companyIds.length);
+    expect(newcomers.slice(0, pool)).toEqual(w.talent);
+    expect(newcomers.length - pool).toBeLessThan(pool / 2);
     for (const id of newcomers) {
       expect(id).toBeGreaterThanOrEqual(raw.nextId);
-      expect([w.cash[id], w.holdings[id], w.roles[id]]).toEqual([undefined, undefined, undefined]);
+      expect([w.cash[id], w.holdings[id]]).toEqual([undefined, undefined]);
+      expect((w.roles[id] ?? []).filter((role) => !sits(role))).toEqual([]);
     }
+    for (const id of newcomers.slice(pool)) expect(w.roles[id]).toBeDefined();
+    // Where the player has a fifth of a company or more, a seat on its board is theirs from the
+    // opening, and they are told: news of today, after all those there were.
+    const seats = w.news.slice(raw.news.length);
+    for (const entry of seats) {
+      expect(entry).toMatchObject({ kind: 'seatChanged', day: w.day, concernsPlayer: true, data: { change: 'gained' } });
+      expect(w.companies[entry.companyId!]!.board!.seats.some((seat) => seat.personId === w.playerId)).toBe(true);
+    }
+    expect(seats).toHaveLength(Object.values(w.companies).filter((c) => c.shares[w.playerId!]! * 5 >= c.sharesOutstanding).length);
+    expect(w.playerNewsCount).toBe(raw.playerNewsCount + seats.length);
+    delete raw.playerNewsCount;
     delete raw.rng;
     delete raw.nextId;
     expect(keeps(raw, w)).toBe(true);

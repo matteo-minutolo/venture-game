@@ -4,6 +4,7 @@
  * within the same limits as the investors run by the game.
  */
 import { acceptBid, refuseBid, stepBidsDay, stepBidsMonth } from './bids';
+import { syncBoard } from './board';
 import { companiesOf, isFounder, transferShares } from './captable';
 import type { Start } from './datapack';
 import { isDecidingExit, refreshAttention } from './governance';
@@ -284,6 +285,8 @@ function resolveOffer(
   onPlayerPurchase(w, player, companyId, amount);
   transferShares(w, companyId, sellerId, player, shares);
   reportTrade(w, companyId, 'buy', shares, pricePerShare);
+  // A seat follows the stake at once.
+  syncBoard(w, companyOf(w, companyId));
 }
 
 function reportTrade(
@@ -340,6 +343,7 @@ function sellListings(w: World, state: PlayerState): void {
     delete state.listings[id];
     sellPrivate(w, companyId, buyer.holderId, shares, pricePerShare);
     reportTrade(w, companyId, 'sell', shares, pricePerShare);
+    syncBoard(w, company);
   }
 }
 

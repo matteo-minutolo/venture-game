@@ -4,6 +4,7 @@
  * think such shares go for. The player says yes, to all or part of it, or no, or
  * lets it lapse. Without a player holding private shares nothing here draws a number.
  */
+import { syncBoard } from './board';
 import { companiesOf } from './captable';
 import { isDecidingExit } from './governance';
 import { aiEstimateValue, matchingInvestors } from './investors';
@@ -117,6 +118,8 @@ export function acceptBid(w: World, bidId: Id, shares: number): ErrorCode | null
   sellPrivate(w, c.id, bid.buyerId, shares, bid.pricePerShare);
   const data = { side: 'sell', shares, pricePerShare: bid.pricePerShare };
   addNews(w, { kind: 'playerTrade', companyId: c.id, personId: null, data }, true);
+  // A seat follows the stake at once.
+  syncBoard(w, c);
   return null;
 }
 

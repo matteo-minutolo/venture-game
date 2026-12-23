@@ -2,7 +2,9 @@
  * The passage of time: calls the steps of every module in a fixed order.
  * Changing the order changes the history of every seed.
  */
+import { syncBoard } from './board';
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
+import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
 import { aiVote, namesFormerCeo, refreshAttention, stepMotionsDay } from './governance';
@@ -19,7 +21,8 @@ import { settleDeath, stepPeopleYear } from './people';
 import { stepPlayerDay, stepPlayerMonth } from './player';
 import { hasOpenRound, maybeProposeRound, openRound, stepRoundsDay } from './rounds';
 import { appointCeo, leaveAllPosts, refillTalent, stepCoursesQuarter, stepTeamMonth } from './team';
-import type { Company, Motion, World } from './types';
+import { rolesOf } from './roles';
+import type { Company, Id, Motion, World } from './types';
 
 /** Days for which a company stays up for sale after its shareholders decide so. */
 const SEEKING_SALE_DAYS = 365;
@@ -107,7 +110,7 @@ function stepDay(w: World): void {
   // Before any outcome, which may leave the player without shares.
   for (const motion of resolved) reportMotion(w, motion);
   applyMotions(w, resolved);
-  stepRoundsDay(w);
+  stepRoundsDay(w, (company) => syncBoard(w, company));
   stepPlayerDay(w);
 }
 
@@ -122,17 +125,32 @@ function stepMonth(w: World): void {
     if (w.companies[c.id] === undefined) return;
     maybeProposeRound(w, c);
     stepTeamMonth(w, c);
+    // Last: the stage, the shareholders and the people at the top are those of this month.
+    syncBoard(w, c);
   });
   stepFoundingMonth(w);
   stepAcquisitionsMonth(w);
   stepPlayerMonth(w);
 }
 
-function stepYear(w: World): void {
-  for (const personId of stepPeopleYear(w)) {
-    settleDeath(w, personId);
-    leaveAllPosts(w, personId, 'died');
+/**
+ * What somebody who has just died leaves: money and shares to the heir, every post to
+ * somebody else. The boards of the companies they held shares of or sat in follow at
+ * once: the seats that were theirs by right are the heir's.
+ */
+export function buryDead(w: World, personId: Id): void {
+  const concerned = new Set(companiesOf(w, personId));
+  for (const role of rolesOf(w, personId)) concerned.add(role.companyId);
+  settleDeath(w, personId);
+  leaveAllPosts(w, personId, 'died');
+  for (const id of [...concerned].sort((a, b) => a - b)) {
+    const company = w.companies[id];
+    if (company !== undefined) syncBoard(w, company);
   }
+}
+
+function stepYear(w: World): void {
+  for (const personId of stepPeopleYear(w)) buryDead(w, personId);
   stepFameYear(w);
   stepFundsYear(w);
   forEachCompany(w, (c) => maybeProposeDividend(w, c));

@@ -2,6 +2,7 @@
  * Creates the world of a new game: people, investors and companies with a past,
  * placed some months before the start date and then left to live until it.
  */
+import { syncBoards } from './board';
 import { addMonths, dayFromIso, monthsBetween, ymd } from './calendar';
 import { issueShares } from './captable';
 import { sectorById } from './datapack';
@@ -19,7 +20,7 @@ import { createPerson, randomBirthDay } from './people';
 import { chance, pick, rand, randInt, randNormal, seedRng } from './rng';
 import { roundLabel } from './rounds';
 import { recordStory } from './story';
-import { hireBest, refillTalent } from './team';
+import { hireBest, refillTalent, salaryFor, setCourse, wantedCourse } from './team';
 import { advanceDays } from './tick';
 import { DEFAULT_PAUSE_THRESHOLD, PUBLIC, WORLD } from './types';
 import type {
@@ -368,6 +369,23 @@ function staffCompanies(w: World): void {
   }
 }
 
+/**
+ * Gives every company with a shareholder who is not a founder the board it would have
+ * by now, with nobody's vote; and, since from now on its board decides them, the pay
+ * of its CEO and its course as they would be today.
+ */
+function formBoards(w: World): void {
+  // The companies have just hired from those open to a post: directors are chosen among as many again.
+  refillTalent(w);
+  syncBoards(w, { direct: true });
+  for (const id of w.companyIds) {
+    const c = w.companies[id]!;
+    if (c.board === null) continue;
+    c.ceoPayM = salaryFor(w, c, c.ceoId, 'ceo');
+    setCourse(w, c, wantedCourse(w, c));
+  }
+}
+
 /** Adds people who founded nothing until there are `total`, most of them relatives of others. */
 function fillPopulation(w: World, total: number): void {
   const { relativeProbability } = w.pack.params.model.worldgen;
@@ -393,9 +411,12 @@ export function createWorld(pack: DataPack, o: NewGameOptions): World {
   makeLeadersKnown(w);
   staffCompanies(w);
   fillPopulation(w, sized(initialPersons));
+  formBoards(w);
   // The log starts with the warm-up: foundations of decades ago are not news.
   w.news = [];
 
   advanceDays(w, startDay - w.day);
+  // Seats that fell vacant meanwhile are filled as at the beginning: the game starts with whole boards.
+  syncBoards(w, { direct: true });
   return w;
 }

@@ -1,4 +1,5 @@
 /** What happens to a player out of cash for too long: forced sales and, in the end, game over. */
+import { syncBoard } from './board';
 import { companiesOf, holdersOf } from './captable';
 import { aiEstimateValue, matchingInvestors } from './investors';
 import { balance } from './ledger';
@@ -110,6 +111,7 @@ function sellPrivately(w: World, player: Id, c: Company): Sale {
     sold += bought;
     amount += bought * price;
   }
+  syncBoard(w, c);
   return { companyId: c.id, shares: sold, amount };
 }
 

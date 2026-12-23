@@ -375,8 +375,12 @@ function isFull(w: World, round: Round): boolean {
   return committedTotal(round) >= round.targetAmount * (1 + crowding * renown);
 }
 
-/** AI commitments of the day, then the rounds due today; forgets those over for long. */
-export function stepRoundsDay(w: World): void {
+/**
+ * AI commitments of the day, then the rounds due today; forgets those over for long.
+ * `onClosed` is told of each round that issued its shares: the board follows the new
+ * cap table (board.ts, which this module must not know: people.ts reads rounds).
+ */
+export function stepRoundsDay(w: World, onClosed: (company: Company, round: Round) => void = () => {}): void {
   const investors = Object.values(w.investorProfiles).sort((a, b) => a.holderId - b.holderId);
   const lookingAt = lookersToday(w, investors);
   forgetOldRounds(w);
@@ -400,7 +404,11 @@ export function stepRoundsDay(w: World): void {
       const ticket = chooseTicket(w, profile, round, choosiness, known);
       if (ticket !== null && commit(w, round.id, profile.holderId, ticket) === 'ok') full = null;
     }
-    if (w.day >= round.closesDay) closeRound(w, round);
+    if (w.day >= round.closesDay) {
+      closeRound(w, round);
+      // A round that failed issued nothing.
+      if ((round.status as Round['status']) === 'closed') onClosed(company, round);
+    }
   }
 }
 

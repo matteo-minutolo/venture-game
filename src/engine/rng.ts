@@ -40,6 +40,19 @@ export function randInt(w: World, lo: number, hi: number): number {
   return lo + Math.floor(rand(w) * (hi - lo + 1));
 }
 
+/** Up to `n` different items of the list, each as likely as any other; one draw for each. */
+export function drawDistinct<T>(w: World, items: readonly T[], n: number): T[] {
+  // The places swapped so far of a shuffle that is never carried out in full.
+  const moved = new Map<number, number>();
+  const drawn: T[] = [];
+  for (let i = 0; i < Math.min(n, items.length); i++) {
+    const j = randInt(w, i, items.length - 1);
+    drawn.push(items[moved.get(j) ?? j]!);
+    moved.set(j, moved.get(i) ?? i);
+  }
+  return drawn;
+}
+
 /** Normal distribution (Box-Muller). Always consumes two draws. */
 export function randNormal(w: World, mean: number, sd: number): number {
   const u = 1 - rand(w); // (0,1], so the logarithm is finite

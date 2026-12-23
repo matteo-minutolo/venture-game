@@ -13,7 +13,7 @@ import { chance, pick, randInt, randNormal } from './rng';
 import { addRole, clearCompanyRoles, rolesOf } from './roles';
 import { isRaising, voidRoundsOf } from './rounds';
 import { forgetStory, recordStory } from './story';
-import { rejoinTalent } from './team';
+import { rejoinTalent, shedOverload } from './team';
 import { WORLD } from './types';
 import type { Cents, Company, Id, Motion, Tombstone, World } from './types';
 import { companyOf, mulDiv } from './util';
@@ -149,6 +149,8 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
   w.companyIds.push(company.id);
   countName(w, name, 1);
   addRole(w, { personId: ceoId, companyId: company.id, kind: 'ceo', area: null, sinceDay: w.day });
+  // Leading a company alone takes all the attention there is: seats held elsewhere go.
+  shedOverload(w, ceoId);
 
   const total = params.founderShares;
   const seedCapital = randInt(w, ...params.model.founding.seedCapital);

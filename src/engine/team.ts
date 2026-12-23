@@ -6,6 +6,7 @@
  * reaches prices only through the accounts and the slow opinions that follow.
  */
 import { isYearStart, monthsBetween } from './calendar';
+import { leaveSeat, syncBoard } from './board';
 import { holdersOf, issueShares } from './captable';
 import { bumpFame, leadFame } from './fame';
 import { runwayMonths } from './financials';
@@ -14,7 +15,7 @@ import { skillStars } from './knowledge';
 import { addNews, concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { age, createPerson } from './people';
-import { chance, hash01, rand, randInt } from './rng';
+import { chance, drawDistinct, hash01, rand, randInt } from './rng';
 import { addRole, attentionCost, attentionOf, canTake, removeRole, rolesOf } from './roles';
 import { isRaising } from './rounds';
 import { recordStory } from './story';
@@ -108,20 +109,6 @@ export function appeal(w: World, c: Company): number {
   return Math.min(1, Math.max(0, byStage[c.stage] + perRunwayYear * years + perFame * fame));
 }
 
-/** Up to `n` different people of the pool, each as likely as any other. */
-function drawFromPool(w: World, n: number): Id[] {
-  const pool = w.talent;
-  // The places swapped so far of a shuffle that is never carried out in full.
-  const moved = new Map<number, number>();
-  const drawn: Id[] = [];
-  for (let i = 0; i < Math.min(n, pool.length); i++) {
-    const j = randInt(w, i, pool.length - 1);
-    drawn.push(pool[moved.get(j) ?? j]!);
-    moved.set(j, moved.get(i) ?? i);
-  }
-  return drawn;
-}
-
 /**
  * Whether one of the company's own executives could lead it within the limit of
  * attention: they leave their post, which the CEO then covers.
@@ -158,7 +145,7 @@ export function findCandidates(w: World, c: Company, post: ExecArea | 'ceo'): Id
   const { candidatesPerSearch, retireAge, appeal: { slack } } = w.pack.params.team;
   const within = appeal(w, c) + slack;
   const kind = post === 'ceo' ? 'ceo' : 'cLevel';
-  const found = drawFromPool(w, candidatesPerSearch).filter((id) =>
+  const found = drawDistinct(w, w.talent, candidatesPerSearch).filter((id) =>
     // Whoever died today may still be in the pool, and whoever founded this month still has no post there.
     isOpenToPosts(w, id) && w.persons[id]!.skill <= within && canTake(w, id, kind, c.id));
   if (post === 'ceo') {
@@ -190,6 +177,8 @@ function maybeGrant(w: World, c: Company, personId: Id): void {
   if (!chance(w, grantProbability)) return;
   const part = min + rand(w) * (max - min);
   issueShares(w, c.id, personId, Math.max(1, Math.round((part * c.sharesOutstanding) / (1 - part))));
+  // Whoever is paid with shares is a shareholder who founded nothing, and everybody else has a little less.
+  syncBoard(w, c);
 }
 
 function tellHolders(
@@ -224,14 +213,10 @@ export function hireBest(w: World, c: Company, area: ExecArea, grant = true): Ex
   return best === null ? null : hireExec(w, c, area, best, grant);
 }
 
-/** Leaves a seat on a board, and the chair with it. */
-function leaveSeat(w: World, c: Company, personId: Id): void {
-  const { board } = c;
-  if (board === null) return;
-  const wasChair = board.chairId === personId;
-  board.seats = board.seats.filter((seat) => seat.personId !== personId);
-  if (wasChair) board.chairId = null;
-  removeRole(w, personId, c.id, wasChair ? 'chair' : 'director');
+/** Leaves the seat; if it was somebody's by right, whoever has the right sends another at once. */
+function giveUpSeat(w: World, c: Company, personId: Id): void {
+  leaveSeat(w, c, personId);
+  syncBoard(w, c);
 }
 
 /**
@@ -255,7 +240,7 @@ export function shedOverload(w: World, personId: Id): void {
       }
     }
     if (last === null) return;
-    leaveSeat(w, w.companies[last.companyId]!, personId);
+    giveUpSeat(w, w.companies[last.companyId]!, personId);
   }
 }
 
@@ -336,7 +321,7 @@ export function leaveAllPosts(w: World, personId: Id, how: LeaveHow): void {
     const c = w.companies[role.companyId]!;
     if (role.kind === 'ceo') appointCeo(w, c, null, how);
     else if (role.kind === 'cLevel') vacate(w, c, role.area!, how);
-    else leaveSeat(w, c, personId);
+    else giveUpSeat(w, c, personId);
   }
   if (!isOpenToPosts(w, personId)) leaveTalent(w, personId);
 }

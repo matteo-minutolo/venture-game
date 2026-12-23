@@ -1,4 +1,5 @@
 /** Acquisitions of private companies, by a larger company of the sector or by a private-equity fund. */
+import { syncBoard } from './board';
 import { companiesOf, holdersOf, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
 import { isDecidingExit, openMotion, voidMotionsOf } from './governance';
@@ -148,6 +149,8 @@ function absorb(w: World, target: Company, acquirer: Company): void {
   for (const companyId of companiesOf(w, target.id)) {
     const held = companyOf(w, companyId).shares[target.id]!;
     transferShares(w, companyId, target.id, acquirer.id, held);
+    // The seats the target had there are the acquirer's now.
+    syncBoard(w, companyOf(w, companyId));
   }
   // The target must end with no cash, or `endCompany` would pay it to the former holders.
   const cash = balance(w, target.id);
@@ -167,6 +170,8 @@ function takeOver(w: World, target: Company, fundId: Id): void {
     if (holderId !== fundId) transferShares(w, target.id, holderId, fundId, shares);
   }
   voidRoundsOf(w, target.id);
+  // The directors of those who sold go; the fund sends its own.
+  syncBoard(w, target);
   // It was the former holders who wanted to sell.
   target.seekingSaleUntil = null;
   recordStory(w, target.id, 'takenOver', { ref: fundId });

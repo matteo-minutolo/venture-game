@@ -9,12 +9,14 @@ import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { yearsBetween } from '../../src/engine/calendar';
 import { loadDataPack } from '../../src/engine/datapack';
+import { isFounder } from '../../src/engine/captable';
 import { checkInvariants } from '../../src/engine/invariants';
 import { totalCash } from '../../src/engine/ledger';
 import {
   FAME_FOR_OLD_GAMES, MODEL_FOR_OLD_GAMES, TEAM_FOR_OLD_GAMES, toTeamShape,
 } from '../../src/engine/migrations/team';
 import { hash01 } from '../../src/engine/rng';
+import { attentionOf } from '../../src/engine/roles';
 import { deserialize, migrations, SAVE_VERSION } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
@@ -80,9 +82,25 @@ const A_YEAR_ON: Record<string, string> = {
   // Then, on purpose (ruling R66), a rule and not a number: those already past the age of
   // retirement when the game is opened no longer leave all together on the first 1 January
   // but each in a month of their own of the twelve that follow. Other CEOs on other days,
-  // so every draw after the first of them differs. This moved all four.
-  'v1-eaf46b6.vgsave': 'f8a0fe57df9507c907eafd597fc65a8919e3f1b34aff4e0731420dd9efcbab13',
-  'v2-7c29552.vgsave': 'f8a0fe57df9507c907eafd597fc65a8919e3f1b34aff4e0731420dd9efcbab13',
+  // so every draw after the first of them differs. This moved all four:
+  // f8a0fe57df9507c907eafd597fc65a8919e3f1b34aff4e0731420dd9efcbab13
+  //
+  // Then boards (Task 7) moved all four, as the note above says they would: who decides is a
+  // rule, not a number. What an old game now does that it did not: on opening, every company
+  // with a shareholder who is not a founder gets a board, its seats filled at once; each
+  // director who is not a holder in person is the most famous of five people drawn from those
+  // open to a post (draws of the generator), or somebody new (more draws, an id); the player
+  // is told of the seats their stakes give (news, ids). Each month and after every change of
+  // the shares the board follows the cap table, drawing again when a holder needs a delegate.
+  // A seat costs attention, so who can be hired or made CEO differs; a new CEO is chosen
+  // through the eyes of the Chair where there is one; whoever founds a company gives up
+  // seats. The state of the generator is part of this fingerprint, so one draw is enough to
+  // move it. What did not change: the formulas. With `syncBoard` switched off and everything
+  // else of Task 7 in place, all four values above were reproduced exactly (checked before
+  // re-pinning); pay is still 0, costs and profits are still those of before ('goes on for
+  // two years'), and no price moves on the day of opening (below).
+  'v1-eaf46b6.vgsave': '3275c4c97c80f8ba9e3499320c9f056e541e0730f4bbf0752b263a9db6d6b2e0',
+  'v2-7c29552.vgsave': '3275c4c97c80f8ba9e3499320c9f056e541e0730f4bbf0752b263a9db6d6b2e0',
   // Fame (Task 3) moved neither. The stars of a person (Task 4) moved both, as planned
   // ("Scelte da confermare" 3): the opinion of every CEO was drawn again, once, so in games
   // where a name has a price the beliefs of the market head elsewhere month by month, and
@@ -92,11 +110,13 @@ const A_YEAR_ON: Record<string, string> = {
   // After Task 4 (and the fix to how people see themselves, which moved nothing here):
   // d2df9ba6d17cd1438ce27349329eb2909e030ae3435eedfb8ae67ed896f4aced
   // After Task 5, unmoved by Task 6: 57b6978001d607110040e051b63e972d10d61e0e0bab4c1c1f0ea00d9914b886
-  'v4-5237c85.vgsave': '9ff7e93fc691ae737ae08e9f9dcc96884808b6df8ad306d1bd7093fc3f64a1d0',
+  // After R66: 9ff7e93fc691ae737ae08e9f9dcc96884808b6df8ad306d1bd7093fc3f64a1d0. Then boards (see above).
+  'v4-5237c85.vgsave': '0fb19be745ae02f4f6058ad1cb4d6de1b6a15d606c14f06343ac67a613752e26',
   // At 9b3d60a and after Task 3: 00f5d53c6de07f3a9325e91c6c5628fa5aa7f7be60db2b1d43a615388c4ce494
   // After Task 4: f6d6cc0eb38f679b6cfd6407657bab8665a0e03bef27609a59b1cbe8c182acdb
   // After Task 5, unmoved by Task 6: 239e661e495303b53fb1f45903958f95f644c658b932b15d0c27b078d7ad53ac
-  'v5-f7bf1d2.vgsave': '52c72ce77ee6efedce955c8ccf32f72de8a7f69d8879cc34c7843ff582682bb8',
+  // After R66: 52c72ce77ee6efedce955c8ccf32f72de8a7f69d8879cc34c7843ff582682bb8. Then boards (see above).
+  'v5-f7bf1d2.vgsave': 'f7af3de7ffdf70763a428daa3507d005c640aa00c1816bb8fd8335c26eaa7c2e',
 };
 
 function economyOf(w: World): string {
@@ -200,7 +220,7 @@ describe.each(fixtures)('%s', (name) => {
       expect(c.course).toBe('balance');
       expect(c.ceoSinceDay).toBeLessThanOrEqual(w.day);
       expect(c.ceoSinceDay).toBeGreaterThanOrEqual(c.foundedDay);
-      expect([c.ceoPayM, c.board]).toEqual([0, null]);
+      expect(c.ceoPayM).toBe(0);
       expect(c.execs).toEqual({ finance: null, operations: null, commercial: null, product: null });
     }
     // People open to a post come with the opening, for the companies to hire from month by month.
@@ -209,7 +229,8 @@ describe.each(fixtures)('%s', (name) => {
     for (const id of w.talent) {
       expect(before.persons[id]).toBeUndefined();
       expect(w.persons[id]).toMatchObject({ deathDay: null, isPlayer: false });
-      expect(w.roles[id]).toBeUndefined();
+      // They work nowhere yet; some already sit on a board.
+      for (const role of w.roles[id] ?? []) expect(['director', 'chair']).toContain(role.kind);
     }
     expect(w.player!.careerHistory).toEqual([]);
   });
@@ -219,11 +240,40 @@ describe.each(fixtures)('%s', (name) => {
     const w = deserialize(read(name));
     const order = (a: any, b: any) => a.personId - b.personId || a.companyId - b.companyId;
     const before = raw.roles.map((r: any) => ({ ...r, area: null })).sort(order);
-    expect(Object.values(w.roles).flat()).toEqual(before);
+    // Seats on the boards formed at the opening are posts too: new ones.
+    const sits = (role: { kind: string }) => role.kind === 'director' || role.kind === 'chair';
+    expect(Object.values(w.roles).flat().filter((role) => !sits(role))).toEqual(before);
     for (const m of Object.values(w.motions)) {
       expect(m).toMatchObject({ body: 'assembly', votingFromDay: m.openedDay, deferredOnce: false, backers: [], order: 0 });
     }
     for (const r of Object.values(w.rounds)) expect(r).toMatchObject({ seatOffered: false, seatRequests: [] });
+  });
+
+  it('has a whole board for every company with a shareholder who is not a founder', () => {
+    const w = deserialize(read(name));
+    const { maxSize } = w.pack.params.team.board;
+    let boards = 0;
+    for (const c of Object.values(w.companies)) {
+      const outside = Object.keys(c.shares).some((id) => !isFounder(w, c, Number(id)));
+      expect(c.board !== null, `company ${c.id}`).toBe(outside);
+      if (c.board === null) continue;
+      boards += 1;
+      const { size, seats, chairId, investorRights } = c.board;
+      expect(size, `company ${c.id}`).toBeGreaterThanOrEqual(3);
+      expect(size, `company ${c.id}`).toBeLessThanOrEqual(maxSize);
+      expect(seats, `company ${c.id}`).toHaveLength(size);
+      expect(seats.map((seat) => seat.personId), `company ${c.id}`).toContain(chairId);
+      // No round of before gave a protected seat.
+      expect(investorRights).toEqual([]);
+      for (const seat of seats) expect(seat.sinceDay).toBe(w.day);
+    }
+    expect(boards).toBeGreaterThan(0);
+    // Nobody run by the game has more to do than the attention there is.
+    const { attentionLimit } = w.pack.params.team;
+    for (const id of Object.keys(w.roles).map(Number)) {
+      if (id !== w.playerId) expect(attentionOf(w, id), `person ${id}`).toBeLessThanOrEqual(attentionLimit);
+    }
+    expect(checkInvariants(w)).toEqual([]);
   });
 
   it('opens the same way twice', () => {
@@ -281,7 +331,9 @@ describe('those already past the age of retirement when an old game is opened', 
     // A dozen CEOs were past the age: they used to go together.
     expect(total).toBeGreaterThanOrEqual(12);
     expect(Math.max(...counts)).toBeLessThanOrEqual(4);
-    expect(counts.length).toBeGreaterThanOrEqual(8);
+    // Fifteen CEOs past the age: who of them resigns or dies before their month is up to the draws
+    // (twelve retire, in seven different months, since boards draw their directors at the opening).
+    expect(counts.length).toBeGreaterThanOrEqual(6);
     // A year on, nobody who was of that age at the opening still leads a company or works in one.
     const old = (id: number) => id !== w.playerId && w.persons[id] !== undefined
       && yearsBetween(w.persons[id]!.birthDay, from) >= team.retireAge;

@@ -5,6 +5,8 @@ import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { addPlayer, applyCommand } from '../../src/engine/player';
 import { deserialize, migrations, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
+import { syncBoard } from '../../src/engine/board';
+import { openRound } from '../../src/engine/rounds';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
@@ -21,6 +23,8 @@ function busyWorld(): World {
   const unlisted = Object.values(w.companies).filter((c) => !c.listed);
   const [owned, wanted] = [unlisted[0]!, unlisted[1]!];
   issueShares(w, owned.id, player, owned.sharesOutstanding);
+  // Shares given by hand: the board follows, as after any trade.
+  syncBoard(w, owned);
   expect(applyCommand(w, { c: 'proposeMotion', companyId: owned.id, kind: 'seekSale' }))
     .toEqual({ ok: true });
   expect(applyCommand(w, {
@@ -147,6 +151,7 @@ describe('serialize / deserialize', () => {
     /* eslint-disable @typescript-eslint/no-explicit-any -- damaged saves have no type */
     const world = createWorld(pack, { seed: 2, scale: 0.02 });
     const company = world.companyIds[0]!;
+    const round = openRound(world, company, 1_000_000_00).id;
     const sector = pack.sectors[1]!.id;
     it.each<[string, (raw: any) => void, string]>([
       ['an empty economy', (raw) => (raw.macro = {}), 'macro.sentiment'],
@@ -167,6 +172,18 @@ describe('serialize / deserialize', () => {
       ['a board without seats', (raw) => (raw.companies[company].board = { size: 3, chairId: null, investorRights: [] }), `companies.${company}.board.seats`],
       ['a board without rights', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [] }), `companies.${company}.board.investorRights`],
       ['a seat that is not one', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [null], investorRights: [] }), `companies.${company}.board.seats.0`],
+      ['a board of no size', (raw) => (raw.companies[company].board = { chairId: null, seats: [], investorRights: [] }), `companies.${company}.board.size`],
+      ['a board of a size that is not a number', (raw) => (raw.companies[company].board = { size: '3', chairId: null, seats: [], investorRights: [] }), `companies.${company}.board.size`],
+      ['a Chair who is not a person', (raw) => (raw.companies[company].board = { size: 3, chairId: 'x', seats: [], investorRights: [] }), `companies.${company}.board.chairId`],
+      ['a board with no word about its Chair', (raw) => (raw.companies[company].board = { size: 3, seats: [], investorRights: [] }), `companies.${company}.board.chairId`],
+      ['a seat of no kind', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [{ personId: 1, sinceDay: 0, holderId: null }], investorRights: [] }), `companies.${company}.board.seats.0.kind`],
+      ['a seat of a kind there is not', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [{ personId: 1, sinceDay: 0, holderId: null, kind: 'throne' }], investorRights: [] }), `companies.${company}.board.seats.0.kind`],
+      ['a seat that does not say whose it is', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [{ personId: 1, sinceDay: 0, kind: 'stake' }], investorRights: [] }), `companies.${company}.board.seats.0.holderId`],
+      ['a seat of a holder that is not one', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [{ personId: 1, sinceDay: 0, kind: 'stake', holderId: 'x' }], investorRights: [] }), `companies.${company}.board.seats.0.holderId`],
+      ['a round that does not say whether it offers a seat', (raw) => delete raw.rounds[round].seatOffered, `rounds.${round}.seatOffered`],
+      ['a round that offers a seat perhaps', (raw) => (raw.rounds[round].seatOffered = 1), `rounds.${round}.seatOffered`],
+      ['a round with no list of who asks for a seat', (raw) => delete raw.rounds[round].seatRequests, `rounds.${round}.seatRequests`],
+      ['a round whose seat is asked for by something that is nobody', (raw) => (raw.rounds[round].seatRequests = [null]), `rounds.${round}.seatRequests.0`],
       ['an empty generator', (raw) => (raw.rng = {}), 'rng.a'],
       ['a broken generator', (raw) => (raw.rng.d = null), 'rng.d'],
       ['a person who is not one', (raw) => (raw.persons[5] = 7), 'persons.5'],

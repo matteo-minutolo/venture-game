@@ -32,8 +32,10 @@ test('a bid for shares of the player stops time, is listed with its terms and ca
 
   await page.getByRole('link', { name: 'Panoramica', exact: true }).click();
   const news = page.locator('.news-line');
-  await expect(news.nth(0)).toHaveText(/^Vendi 100 azioni di .+ a €.+ per azione\.$/);
-  await expect(news.nth(1)).toHaveText(/^Un investitore offre €.+ per azione per .+ azioni di .+ che possiedi\.$/);
+  // With a fifth of the company went the seat on its board that a fifth gives.
+  await expect(news.nth(0)).toHaveText(/^Cambia un posto nel consiglio di .+\.$/);
+  await expect(news.nth(1)).toHaveText(/^Vendi 100 azioni di .+ a €.+ per azione\.$/);
+  await expect(news.nth(2)).toHaveText(/^Un investitore offre €.+ per azione per .+ azioni di .+ che possiedi\.$/);
 });
 
 test('time stops for a bid even with a tiny stake, and the bid is counted next to Operazioni', async ({ page }) => {

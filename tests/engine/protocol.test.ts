@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { syncBoard } from '../../src/engine/board';
 import { issueShares } from '../../src/engine/captable';
 import { openMotion } from '../../src/engine/governance';
 import { SaveError, serialize } from '../../src/engine/save';
@@ -256,6 +257,8 @@ describe('sim handler', () => {
     const w = handler.world!;
     const company = Object.values(w.companies).find((c) => !c.listed)!;
     issueShares(w, company.id, w.playerId!, company.sharesOutstanding);
+    // Shares given by hand: the board follows, as after any trade.
+    syncBoard(w, company);
     openMotion(w, company.id, 'seekSale', null);
     expect(w.attention.motionIds).toHaveLength(1);
     handler.handle({ t: 'query', rid: 1, q: 'header', args: [] });

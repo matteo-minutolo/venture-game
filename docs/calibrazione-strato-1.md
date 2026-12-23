@@ -38,7 +38,7 @@ Sei mondi, 50 anni ciascuno, a grandezza piena. I controlli di coerenza, fatti o
 | Nuove aziende vive dopo 5 anni | 25% – 45% | 37% | 36% | 33% | 36% | 38% | 34% |
 | Valore in mano al 10% delle startup migliori | più del 60% | 98% | 98% | 97% | 97% | 97% | 98% |
 | Biglietto migliore dopo 20 anni | almeno 100 volte in 8 mondi su 10 | 175 | 224 | 147 | 156 | 318 | 312 |
-| Biglietto migliore dopo 30 anni | almeno 500 volte in metà dei mondi | 500 | 931 | 357 | 634 | 1.927 | 928 |
+| Biglietto migliore dopo 30 anni | almeno 500 volte in metà dei mondi | 499,6 | 931 | 357 | 634 | 1.927 | 928 |
 | Biglietto migliore dopo 50 anni | almeno 500 volte in 8 mondi su 10 | 5.899 | 10.387 | 6.307 | 3.551 | 12.380 | 7.677 |
 | Biglietti oltre 100 volte dopo 50 anni | almeno 1 su 500 | 1 su 116 | 1 su 122 | 1 su 94 | 1 su 104 | 1 su 102 | 1 su 113 |
 | Investitore a caso dopo 10 anni, mediana | sotto 1 | 0,52 | 0,37 | 0,38 | 0,38 | 0,44 | 0,42 |
@@ -257,7 +257,7 @@ Prove di 50 anni, salvo dove indicato. «Mediana» e «miglior decimo» sono que
 | 39 | Regole 11 e 12 (prova completa sui semi di lavoro, tutta superata) | Chi scommette sui ritardi della borsa resta tra 1,0 e 1,8 dopo 5 anni; il resto cambia poco |
 | 40 | Stelle più precise per chi ha lo 0,25% | L'attento passa da 24 a 18 volte: scartato |
 | 41 | Regola 13, con i numeri della prova 39 | Obiettivi mancati di pochissimo: attento 1,195 dopo 5 anni invece di 1,2, a caso 1,54 in un mondo invece di 1,5 |
-| 42 | Più peso a qualità e guida, crescita media un po' più bassa: altre cinque combinazioni vicine | Ognuna manca di poco un obiettivo diverso. Piccole differenze nei numeri cambiano molto i singoli mondi |
+| 42 | Più peso a qualità e guida, crescita media un po' più bassa: altre cinque combinazioni vicine | Quattro mancano di poco un obiettivo, ogni volta diverso; una li raggiunge tutti, ma con un mondo quasi al limite. Piccole differenze nei numeri cambiano molto i singoli mondi |
 | 43 | Qualità 7,45%, guida 4,9%, crescita −1,25% (prova completa sui semi di lavoro, tutta superata) | Valori scelti |
 
 ## Velocità

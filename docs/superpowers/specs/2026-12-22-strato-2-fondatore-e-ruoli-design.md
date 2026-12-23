@@ -197,7 +197,11 @@ Non c'è limite al numero di aziende fondate: il limite è l'attenzione e il cap
 
 ## 14. Che cosa non deve rompersi
 
-- **Nessuna scorciatoia.** Si aggiungono alle prove lunghe giocatori automatici che: fondano aziende in serie; si pagano lo stipendio massimo e lasciano fallire; accumulano presidenze e posti in consiglio; fondano e rivendono subito. Nessuno deve superare, in mediana su 20 anni, il limite già in uso per le scorciatoie (8 volte il capitale). Un fondatore attento deve poter fare meglio di un investitore attento, ma con più varianza: obiettivo indicativo, mediana tra 2 e 12 volte e almeno 2 partite su 10 sotto il capitale di partenza; i numeri definitivi si fissano con il committente dopo la prima taratura.
+- **Nessuna scorciatoia.** Si aggiungono alle prove lunghe giocatori automatici che: fondano aziende in serie; si pagano lo stipendio massimo e lasciano fallire; accumulano presidenze e posti in consiglio; fondano e rivendono subito; sfruttano un posto in consiglio o un cambio al vertice per muovere un prezzo. Valgono i limiti fissati alla fine dello strato 1 (decisioni R46–R58, elencate in `docs/decisioni-strato-1.md`), che sostituiscono il vecchio tetto di «8 volte il capitale»:
+  - **Trucchi meccanici vietati.** Chi compra per rivendere subito non deve guadagnare: al massimo 1 volta il capitale. Chi sfrutta un evento o una formula (un voto, una nomina, uno stipendio, una fondazione ripetuta) resta entro 1,5 volte nei primi 2 anni ed entro 3 volte a 5 anni, **in ogni mondo provato**, non in mediana.
+  - **Giocare con cura non ha tetto.** Leggere i segnali e aspettare deve rendere bene, e nessun limite superiore vale per chi sceglie e aspetta. Un fondatore attento deve poter fare meglio di un investitore attento (che a 20 anni ha in mediana almeno 8 volte il capitale), ma con più varianza: nei primi dieci anni alcune partite devono finire sotto il capitale di partenza. I numeri definitivi del fondatore si fissano con il committente dopo la prima taratura.
+  - **Come si tara.** A pacchetti medi: una prova veloce tra una modifica e l'altra, una prova lunga completa per pacchetto sui mondi di lavoro, e alla fine una sola prova lunga su mondi mai visti. I mondi 401–430 sono già stati usati per lo strato 1: allo strato 2 servono mondi nuovi.
+  - **Tolleranza del committente.** Nella prova finale un limite mancato per meno del 20% del suo valore è accettato e riferito al committente; da 20% in su si corregge. Errori di coerenza, blocchi, salvataggi che non si aprono e fughe di informazione non sono «limiti»: non sono mai accettati.
 - **Informazione imperfetta.** Stelle dei candidati, qualità della propria azienda ed esiti degli imprevisti passano dallo stesso filtro dello strato 1. L'abilità altrui resta nascosta.
 - **Mondo riproducibile.** Stesso numero del mondo, stesse scelte, stesso risultato.
 - **Statistiche del mondo.** Mortalità delle aziende giovani, concentrazione dei guadagni e rendimenti degli investimenti a caso restano nei limiti dello strato 1.
@@ -239,3 +243,7 @@ Tre consegne giocabili, ognuna pubblicata sul link di prova. **[Scelta mia]**
 - La disposizione delle schermate.
 - La forma dei dati e la migrazione dei salvataggi.
 - L'ordine dei compiti dentro ogni consegna.
+
+## 18. Punti aperti
+
+- **Guardare da vicino non rende più delle stelle pubbliche.** Oggi comprare una piccola quota per vedere meglio un'azienda non ripaga: nella prova finale dello strato 1 l'investitore attento che guarda da vicino ha reso circa 17 volte, quello che usa solo le stelle pubbliche circa 28. Gli incarichi dello strato 2 (consigliere, dirigente) devono rendere prezioso ciò che si sa stando dentro; la regola si decide durante la consegna B.

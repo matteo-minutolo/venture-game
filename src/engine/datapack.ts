@@ -344,6 +344,8 @@ export interface ModelParams {
   };
   /** Share of a yearly profit that a mature company proposes to pay as dividend. */
   dividendPayout: number;
+  /** Months of its costs that a dividend must leave in the company. */
+  dividendReserveMonths: number;
   /** Acquisitions and the stock market. */
   mna: {
     /** Monthly chance of receiving an offer at neutral sentiment, by stage of the target. */
@@ -796,6 +798,7 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
   }),
   growthNews: z.strictObject({ minRevenueY: money, sizeSpread: z.number().min(1) }),
   dividendPayout: fraction,
+  dividendReserveMonths: z.number().nonnegative(),
   mna: z.strictObject({
     offerProbabilityM: z.strictObject({
       seed: fraction, early: fraction, growth: fraction, mature: fraction, decline: fraction,

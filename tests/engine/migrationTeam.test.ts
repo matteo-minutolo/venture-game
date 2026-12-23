@@ -10,7 +10,9 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { totalCash } from '../../src/engine/ledger';
-import { FAME_FOR_OLD_GAMES, TEAM_FOR_OLD_GAMES, toTeamShape } from '../../src/engine/migrations/team';
+import {
+  FAME_FOR_OLD_GAMES, MODEL_FOR_OLD_GAMES, TEAM_FOR_OLD_GAMES, toTeamShape,
+} from '../../src/engine/migrations/team';
 import { hash01 } from '../../src/engine/rng';
 import { deserialize, migrations, SAVE_VERSION } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
@@ -124,8 +126,10 @@ describe.each(fixtures)('%s', (name) => {
     const { team, fame, ...before } = w.pack.params;
     expect(team).toEqual(TEAM_FOR_OLD_GAMES);
     expect(fame).toEqual(FAME_FOR_OLD_GAMES);
-    // Model, knowledge and every other number it had: none has moved.
-    expect(before).toEqual(beforeTeams(name).pack.params);
+    // Model, knowledge and every other number it had: none has moved. One is written down
+    // that was a rule of the engine until now: the reserve a dividend leaves (tested below).
+    const had = beforeTeams(name).pack.params;
+    expect(before).toEqual({ ...had, model: { ...had.model, ...MODEL_FOR_OLD_GAMES } });
   });
 
   it('keeps the player\'s money and shares', () => {
@@ -155,6 +159,15 @@ describe.each(fixtures)('%s', (name) => {
         expect([0, 1]).toContain(c.maturity);
       }
     }
+  });
+
+  it('keeps the reserve of six months of costs that its dividends always left', () => {
+    expect(beforeTeams(name).pack.params.model.dividendReserveMonths).toBeUndefined();
+    const w = deserialize(read(name));
+    expect(w.pack.params.model.dividendReserveMonths).toBe(6);
+    expect(MODEL_FOR_OLD_GAMES).toEqual({ dividendReserveMonths: 6 });
+    // A game of today leaves less: the rule changed for new games only.
+    expect(loadDataPack(rawFittizioIt).params.model.dividendReserveMonths).toBe(2);
   });
 
   it('gives everybody a fame and every company a course', () => {

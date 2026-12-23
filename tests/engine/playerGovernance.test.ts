@@ -412,8 +412,9 @@ describe('a dividend proposed by the player', () => {
     expect(latest().payload).toEqual({ total: 300_000_00 });
   });
 
-  it('leaves six months of costs in the company, also if its cash drops during the vote', () => {
+  it('leaves the reserve of costs in the company, also if its cash drops during the vote', () => {
     const { w, c, propose, latest, vote } = setup(600_000);
+    w.pack.params.model.dividendReserveMonths = 6;
     transfer(w, c.id, WORLD, 600_000_00, 'costs');
     propose('dividend');
     expect(latest().payload).toEqual({ total: 100_000_00 });
@@ -429,11 +430,64 @@ describe('a dividend proposed by the player', () => {
     expect(loss.propose('dividend')).toEqual(refused('notAllowed'));
     expect(loss.option('dividend')).toEqual({ available: false, reason: 'noProfit' });
     const poor = setup(200_000);
+    const reserve = poor.w.pack.params.model.dividendReserveMonths * poor.c.costsM;
     // One cent short of a cent a share beyond the reserve.
-    transfer(poor.w, poor.c.id, WORLD, 700_000_00 - TOTAL + 1, 'costs');
+    transfer(poor.w, poor.c.id, WORLD, 1_000_000_00 - reserve - TOTAL + 1, 'costs');
     expect(poor.propose('dividend')).toEqual(refused('notAllowed'));
+    // A profit there is: it is the cash that falls short, and a shareholder is told by how much.
+    expect(companyView(poor.w, poor.player, poor.c.id).proposals.dividend).toMatchObject({
+      available: false, reason: 'cashBelowReserve',
+      reserve: { months: poor.w.pack.params.model.dividendReserveMonths, missing: 1 },
+    });
     transfer(poor.w, WORLD, poor.c.id, 1, 'seed');
     expect(poor.propose('dividend')).toEqual(OK);
+  });
+
+  /**
+   * The company the owner could not ask a dividend of: mature, about 96 million of
+   * revenue and 10.6 of profit a year, 32 million in cash, costs of 7.13 million a month.
+   */
+  function orizia(reserveMonths?: number) {
+    const s = setup(200_000);
+    const { w, c } = s;
+    if (reserveMonths !== undefined) w.pack.params.model.dividendReserveMonths = reserveMonths;
+    const [revenue, costs] = [8_016_667_00, 7_133_334_00];
+    for (const p of c.history) Object.assign(p, { revenue, profit: revenue - costs });
+    Object.assign(c, { revenueM: revenue, costsM: costs });
+    transfer(w, WORLD, c.id, 32_000_000_00 - balance(w, c.id), 'seed');
+    return s;
+  }
+
+  it('can be asked of a company with a good profit and four months of costs in cash', () => {
+    const { w, c, propose, option, latest } = orizia();
+    expect(w.pack.params.model.dividendReserveMonths).toBe(2);
+    expect(option('dividend')).toEqual({ available: true, reason: null });
+    expect(propose('dividend')).toEqual(OK);
+    // Half of the profit of the year, all of it: the reserve of two months is far below the cash.
+    expect(latest().payload).toEqual({ total: 6 * (8_016_667_00 - 7_133_334_00) });
+    // The company run by the game proposes its own part by the same reserve.
+    const twin = orizia();
+    expect(maybeProposeDividend(twin.w, twin.c)!.payload.total)
+      .toBe(Math.floor(twin.w.pack.params.model.dividendPayout * 12 * (8_016_667_00 - 7_133_334_00)));
+    expect(c.sharesOutstanding).toBe(TOTAL);
+  });
+
+  it('in a game begun with a reserve of six months is still refused, for the cash and not for the profit', () => {
+    const { w, c, player, propose } = orizia(6);
+    expect(propose('dividend')).toEqual(refused('notAllowed'));
+    expect(maybeProposeDividend(w, c)).toBeNull();
+    expect(companyView(w, player, c.id).proposals.dividend).toEqual({
+      available: false, reason: 'cashBelowReserve', threshold: 'simple',
+      reserve: { months: 6, missing: 6 * 7_133_334_00 + TOTAL - 32_000_000_00 },
+    });
+  });
+
+  it('moves no price and no belief of the market on the day it is asked', () => {
+    const { w, c, propose } = orizia();
+    const seen = () => [trueValuePerShare(w, c), c.nameFactor, c.marketView, c.maturity, c.price];
+    const before = seen();
+    expect(propose('dividend')).toEqual(OK);
+    expect(seen()).toEqual(before);
   });
 
   it('is refused for 365 days after one that passed was opened, whoever proposed it', () => {

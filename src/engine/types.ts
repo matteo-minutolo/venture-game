@@ -220,11 +220,13 @@ export type ProposableKind = Extract<
 /**
  * Why a motion cannot be proposed now: the company is gone, the stake is too
  * small, one of that kind awaits its outcome, one was rejected, the CEO changed
- * or a dividend was approved too recently, there is nothing to pay out, or the company is being
- * sold, listed or financed at a price that counts on the cash it has.
+ * or a dividend was approved too recently, there is no profit to pay out, there is one but
+ * paying it would leave less cash than the reserve, or the company is being sold, listed or
+ * financed at a price that counts on the cash it has.
  */
 export type ProposalBlock =
-  | 'ended' | 'belowThreshold' | 'alreadyOpen' | 'cooldown' | 'noProfit' | 'dealPending';
+  | 'ended' | 'belowThreshold' | 'alreadyOpen' | 'cooldown' | 'noProfit' | 'cashBelowReserve'
+  | 'dealPending';
 
 /** An investment vehicle run by the game; it holds cash and shares under its own id. */
 export interface Fund {

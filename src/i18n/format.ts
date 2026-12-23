@@ -230,6 +230,13 @@ export function fmtHeld(days: number): string {
   return rest === 0 ? yearsText : f.yearsAndMonths.replace('{years}', yearsText).replace('{months}', monthsText);
 }
 
+/** A number of months in words: 1 mese, 2 mesi, 1,5 mesi. */
+export function fmtMonths(n: number): string {
+  const f = it.format;
+  if (n === 1) return f.monthsOne;
+  return f.monthsMany.replace('{n}', Number.isInteger(n) ? fmtNumber(n) : sign(n) + digits(n, 1));
+}
+
 const inWords = new Intl.ListFormat('it', { type: 'conjunction' });
 
 /** Names in a sentence: Ada, Bea e Ugo; «ed» before a name that begins with an e, as in Ada ed Elio. */

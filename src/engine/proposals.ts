@@ -1,10 +1,12 @@
 /** The motions a shareholder with enough of a company may put on its agenda, and when they may not. */
 import { castVote, canPropose, isDecidingExit, openMotion, pendingMotions } from './governance';
-import { dividendOf, dividendPerShare } from './lifecycle';
+import { dividendOf, dividendPerShare, dividendReserve } from './lifecycle';
+import { balance } from './ledger';
 import { isRaising } from './rounds';
 import type {
   Cents, CommandResult, Company, Id, Motion, ProposableKind, ProposalBlock, World,
 } from './types';
+import { annualProfit } from './valuation';
 
 export const PROPOSABLE_KINDS: ProposableKind[] = ['replaceCeo', 'dividend', 'seekSale', 'liquidation'];
 /** Days before a kind of motion the shareholders have rejected may be proposed to them again. */
@@ -42,6 +44,19 @@ function hasNewCeo(w: World, c: Company): boolean {
   return c.ceoSinceDay !== c.foundedDay && w.day - c.ceoSinceDay < NEW_CEO_DAYS;
 }
 
+/** The part of last year's profit that a shareholder's dividend asks for, whatever the cash. */
+function profitToShare(c: Company): Cents {
+  return Math.max(0, Math.floor(PROPOSED_PAYOUT * annualProfit(c)));
+}
+
+/**
+ * The cash a company with a profit to share lacks before a shareholder may ask for
+ * a dividend: what brings it to its reserve and a cent a share beyond; 0 if it lacks none.
+ */
+export function dividendShortfall(w: World, c: Company): Cents {
+  return Math.max(0, dividendReserve(w, c) + c.sharesOutstanding - balance(w, c.id));
+}
+
 /** What a shareholder's dividend would pay out in all; 0 if not even a cent a share. */
 function proposedDividend(w: World, c: Company): Cents {
   const total = dividendOf(w, c, PROPOSED_PAYOUT);
@@ -65,7 +80,8 @@ export function proposalBlock(
   if (kind === 'replaceCeo' && hasNewCeo(w, company)) return 'cooldown';
   if (kind === 'dividend') {
     if (hadDividendLately(w, companyId)) return 'cooldown';
-    if (proposedDividend(w, company) === 0) return 'noProfit';
+    if (profitToShare(company) < company.sharesOutstanding) return 'noProfit';
+    if (proposedDividend(w, company) === 0) return 'cashBelowReserve';
     if (isDecidingExit(w, companyId) || isRaising(w, companyId)) return 'dealPending';
   }
   return null;

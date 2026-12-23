@@ -1,8 +1,8 @@
 /** Lets a shareholder with enough of a company ask the others to vote on something. */
 import { useId, useState } from 'react';
 import type { Id, ProposableKind } from '../../engine/types';
-import type { CompanyRow, CompanyView, MotionView } from '../../engine/viewTypes';
-import { fmtStake } from '../../i18n/format';
+import type { CompanyRow, CompanyView, MotionView, ProposalOption } from '../../engine/viewTypes';
+import { fmtMoney, fmtMonths, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
@@ -12,6 +12,16 @@ const t = it.decisions;
 
 /** In the order shown. */
 const KINDS: ProposableKind[] = ['replaceCeo', 'dividend', 'seekSale', 'liquidation'];
+
+/** Why the proposal cannot be made now, in words. */
+function whyNot(option: ProposalOption & { available: false }, kind: ProposableKind): string {
+  if (option.reason === 'cooldown') return t.cooldown[kind];
+  if (option.reason !== 'cashBelowReserve') return t.block[option.reason];
+  const { months, missing } = option.reserve;
+  return missing === null
+    ? fill(t.cashBelowReserve.plain, { months: fmtMonths(months) })
+    : fill(t.cashBelowReserve.missing, { months: fmtMonths(months), amount: fmtMoney(missing) });
+}
 
 function proposalOf(row: CompanyRow, kind: ProposableKind, threshold: MotionView['threshold']): Proposal {
   const { what } = t.proposal[kind];
@@ -62,7 +72,8 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
       )}
       <ul className="proposals">
         {KINDS.map((kind) => {
-          const { reason, threshold } = view.proposals[kind];
+          const option = view.proposals[kind];
+          const { reason, threshold } = option;
           const { name } = t.proposal[kind];
           // Said once for all of them, above.
           const isTooSmall = reason === 'belowThreshold';
@@ -79,7 +90,7 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
               />
               {reason !== null && !isTooSmall && (
                 <p className="quiet" id={`${id}-${kind}`}>
-                  {reason === 'cooldown' ? t.cooldown[kind] : t.block[reason]}
+                  {whyNot(option, kind)}
                 </p>
               )}
             </li>

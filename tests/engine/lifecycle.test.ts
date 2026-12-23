@@ -220,16 +220,22 @@ describe('maybeProposeDividend', () => {
     expect(maybeProposeDividend(w, c)).toBeNull();
   });
 
-  it('keeps six months of costs in the company', () => {
+  it('keeps in the company the months of costs that the pack says', () => {
     const { w, c } = mature(700_000_00);
-    expect(maybeProposeDividend(w, c)!.payload.total).toBe(100_000_00);
+    const { model } = w.pack.params;
+    expect(model.dividendReserveMonths).toBe(2);
+    // Two months of costs leave room for all of it; with six, for what is beyond them.
+    expect(maybeProposeDividend(w, c)!.payload.total).toBe(Math.floor(model.dividendPayout * 12 * 50_000_00));
+    const old = mature(700_000_00);
+    old.w.pack.params.model.dividendReserveMonths = 6;
+    expect(maybeProposeDividend(old.w, old.c)!.payload.total).toBe(700_000_00 - 6 * 100_000_00);
   });
 
   it('proposes nothing without maturity, profit or spare cash', () => {
     for (const s of [
       mature(10_000_000_00, { stage: 'growth' }),
       mature(10_000_000_00, { history: year(0) }),
-      mature(600_000_00),
+      mature(2 * 100_000_00),
     ]) {
       expect(maybeProposeDividend(s.w, s.c)).toBeNull();
       expect(s.w.motions).toEqual({});

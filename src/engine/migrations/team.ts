@@ -92,6 +92,12 @@ export const FAME_FOR_OLD_GAMES: FameParams = {
   execShare: 0.25,
 };
 
+/**
+ * What such a game keeps of the rules it was begun with, where the pack of today says
+ * otherwise: a dividend leaves six months of costs in the company, as it always did there.
+ */
+export const MODEL_FOR_OLD_GAMES = { dividendReserveMonths: 6 };
+
 /** The order of the posts of a person within a company, as when this step was written. */
 const KINDS = ['shareholder', 'director', 'chair', 'cLevel', 'ceo'];
 /** What tells the fame of a person from the other things drawn from the seed and their id. */
@@ -164,7 +170,12 @@ export function toTeamShape(raw: any): any {
     player: raw.player === null ? null : { careerHistory: [], ...raw.player },
     pack: {
       ...raw.pack,
-      params: { team: copy(TEAM_FOR_OLD_GAMES), fame: copy(FAME_FOR_OLD_GAMES), ...raw.pack.params },
+      params: {
+        team: copy(TEAM_FOR_OLD_GAMES),
+        fame: copy(FAME_FOR_OLD_GAMES),
+        ...raw.pack.params,
+        model: { ...MODEL_FOR_OLD_GAMES, ...raw.pack.params.model },
+      },
     },
   };
 }

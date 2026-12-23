@@ -5,6 +5,7 @@ import type { Command, MotionKind, ProposableKind, ProposalBlock } from '../../s
 import type {
   CompanyView, DecisionsView, MotionView, OverviewView, PortfolioRow,
 } from '../../src/engine/viewTypes';
+import { fmtMoney } from '../../src/i18n/format';
 import { it as text } from '../../src/i18n/it';
 import { App } from '../../src/ui/App';
 import { DividendVotes } from '../../src/ui/components/DividendVotes';
@@ -329,7 +330,8 @@ describe('when a decision stops time', () => {
 const can = { available: true, reason: null, threshold: 'simple' } as const;
 /** Its majority comes with it. */
 const canByTwoThirds = { ...can, threshold: 'twoThirds' } as const;
-const cannot = (reason: ProposalBlock) => ({ available: false, reason, threshold: 'simple' }) as const;
+const cannot = (reason: Exclude<ProposalBlock, 'cashBelowReserve'>) =>
+  ({ available: false, reason, threshold: 'simple' }) as const;
 
 function holderPage(change: Partial<CompanyView>): CompanyView {
   const base = companyView();
@@ -414,6 +416,27 @@ describe('on the page of a company', () => {
       cleanup();
     }
     expect(text.decisions.cooldown.dividend).toContain('un dividendo è già stato approvato');
+  });
+
+  test('a dividend refused for lack of cash says how many months must stay, and what is missing', async () => {
+    const why = async (reserve: { months: number; missing: number | null }) => {
+      const no = { available: false, reason: 'cashBelowReserve', threshold: 'simple', reserve } as const;
+      FakeWorker.answers.company = holderPage({ proposals: { ...holderPage({}).proposals, dividend: no } });
+      await play('company', { companyId: 20 });
+      const button = buttons()[kinds.indexOf('dividend')]!;
+      expect(button.disabled).toBe(true);
+      const said = document.getElementById(button.getAttribute('aria-describedby')!)!.textContent;
+      cleanup();
+      return said;
+    };
+    expect(await why({ months: 2, missing: 1_234_567_00 }))
+      .toBe(`L’utile c’è, ma in cassa devono restare 2 mesi di spese: mancano ${fmtMoney(1_234_567_00)}.`);
+    expect(await why({ months: 6, missing: 500_00 })).toContain(`devono restare 6 mesi di spese: mancano ${fmtMoney(500_00)}.`);
+    expect(await why({ months: 1, missing: null }))
+      .toBe('L’utile c’è, ma in cassa devono restare 1 mese di spese, e oggi non ci sono.');
+    expect(text.decisions.block.noProfit).toBe('Non c’è un utile da distribuire.');
+    // The number of months comes from the game, never from the text.
+    expect(JSON.stringify(text.decisions.cashBelowReserve)).not.toMatch(/\d|sei|due/);
   });
 
   test('with too small a stake the reason is said once', async () => {

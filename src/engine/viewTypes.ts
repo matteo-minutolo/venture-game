@@ -194,7 +194,9 @@ export interface ProfileView {
 /** `threshold` is the majority a motion of that kind needs. */
 export type ProposalOption = { threshold: Motion['threshold'] } & (
   | { available: true; reason: null }
-  | { available: false; reason: ProposalBlock }
+  | { available: false; reason: Exclude<ProposalBlock, 'cashBelowReserve'> }
+  /** `months` of costs must stay in the company; `missing` is the cash it lacks for that, for who sees its accounts. */
+  | { available: false; reason: 'cashBelowReserve'; reserve: { months: number; missing: Cents | null } }
 );
 
 /** What the player has in a company, and how far they can go in trading its shares now. */

@@ -27,8 +27,6 @@ const MAX_WEIGHT = 1_000;
 /** A founder never puts in more than 1 / this of their cash. */
 const MAX_CASH_PART = 2;
 const QUALITY = { mean: 0.45, sd: 0.2, min: 0.02, max: 0.98 };
-/** Months of costs a dividend leaves in the company. */
-const DIVIDEND_RESERVE_MONTHS = 6;
 /** Names drawn before falling back to numbering one. */
 const NAME_ATTEMPTS = 10;
 
@@ -204,12 +202,17 @@ export function stepFoundingMonth(w: World): void {
   }
 }
 
-/** Cash beyond the reserve that a dividend must not touch. */
-function spareCash(w: World, c: Company): Cents {
-  return balance(w, c.id) - DIVIDEND_RESERVE_MONTHS * c.costsM;
+/** The cash that a dividend must leave in the company: some months of its costs. */
+export function dividendReserve(w: World, c: Company): Cents {
+  return Math.ceil(w.pack.params.model.dividendReserveMonths * c.costsM);
 }
 
-/** That part of last year's profit, as long as six months of costs stay in the company; or 0. */
+/** Cash beyond the reserve that a dividend must not touch. */
+function spareCash(w: World, c: Company): Cents {
+  return balance(w, c.id) - dividendReserve(w, c);
+}
+
+/** That part of last year's profit, as long as the reserve stays in the company; or 0. */
 export function dividendOf(w: World, c: Company, payout: number): Cents {
   return Math.max(0, Math.min(Math.floor(payout * annualProfit(c)), spareCash(w, c)));
 }
@@ -231,7 +234,7 @@ export function dividendPerShare(w: World, c: Company, total: Cents): Cents {
 
 /**
  * Opens a motion to pay out part of the yearly profit of a mature company, as
- * long as six months of costs stay in it.
+ * long as the reserve of cash stays in it.
  */
 export function maybeProposeDividend(w: World, c: Company): Motion | null {
   if (c.stage !== 'mature') return null;

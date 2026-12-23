@@ -19,7 +19,7 @@ import { age } from './people';
 import { sharesForSale } from './pending';
 import { isFounder } from './player';
 import { playerEscrow, playerOf } from './playerBooks';
-import { PROPOSABLE_KINDS, proposalBlock } from './proposals';
+import { dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from './proposals';
 import { hash01 } from './rng';
 import { hasOpenRound } from './rounds';
 import { PUBLIC, WORLD } from './types';
@@ -517,7 +517,12 @@ function proposalsView(w: World, obs: Id, companyId: Id): CompanyView['proposals
   const optionFor = (kind: ProposableKind): ProposalOption => {
     const reason = proposalBlock(w, companyId, obs, kind);
     const threshold = THRESHOLDS[kind];
-    return reason === null ? { available: true, reason, threshold } : { available: false, reason, threshold };
+    if (reason === null) return { available: true, reason, threshold };
+    if (reason !== 'cashBelowReserve') return { available: false, reason, threshold };
+    const c = w.companies[companyId]!;
+    // Only for who reads the cash and the costs in the accounts: it tells nothing more than they do.
+    const missing = accessOf(w, obs, c) === 'holder' ? dividendShortfall(w, c) : null;
+    return { available: false, reason, threshold, reserve: { months: w.pack.params.model.dividendReserveMonths, missing } };
   };
   return Object.fromEntries(
     PROPOSABLE_KINDS.map((kind) => [kind, optionFor(kind)]),

@@ -56,7 +56,7 @@ Che cosa aspettarti:
 
 ## Votare
 
-Il tuo voto pesa quanto la tua quota. Hai 14 giorni. La votazione ti aspetta se il gioco si ferma per chiedertelo (vedi «Il tempo»); altrimenti può chiudersi prima, appena gli altri hanno deciso. Se non voti, risulti astenuto. Quasi sempre decidono i soci più grandi. Con almeno il 10% puoi proporre tu, dalla scheda dell'azienda: cambiare l'amministratore, distribuire un dividendo, cercare un compratore, chiudere l'azienda. Se i soci dicono no, devono passare 90 giorni.
+Il tuo voto pesa quanto la tua quota. Hai 14 giorni. La votazione ti aspetta se il gioco si ferma per chiedertelo (vedi «Il tempo»); altrimenti può chiudersi prima, appena gli altri hanno deciso. Se non voti, risulti astenuto. Quasi sempre decidono i soci più grandi. Con almeno il 10% puoi proporre tu, dalla scheda dell'azienda: cambiare l'amministratore, distribuire un dividendo, cercare un compratore, chiudere l'azienda. Se i soci dicono no, devono passare 90 giorni. Un dividendo si può chiedere solo se c'è un utile e se dopo averlo pagato restano in cassa due mesi di spese (sei nelle partite cominciate con una versione precedente): se la cassa non basta, la scheda dice quanto manca.
 
 Durante una vendita o una quotazione in borsa, gli scambi privati su quell'azienda sono sospesi.
 

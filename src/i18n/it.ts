@@ -453,11 +453,11 @@ const motionText: Record<MotionKind, { title: string; what: string; then: string
 };
 
 /** Why a vote cannot be proposed now. */
-const proposalBlock: Record<Exclude<ProposalBlock, 'cooldown'>, string> = {
+const proposalBlock: Record<Exclude<ProposalBlock, 'cooldown' | 'cashBelowReserve'>, string> = {
   ended: 'L’azienda non esiste più.',
   belowThreshold: 'Per proporre una votazione serve almeno il 10% delle quote.',
   alreadyOpen: 'Una votazione di questo tipo è già in corso, o è appena stata approvata.',
-  noProfit: 'Non c’è un utile da distribuire, oppure la cassa basta solo per la riserva di sei mesi di spese.',
+  noProfit: 'Non c’è un utile da distribuire.',
   dealPending: 'Prima deve chiudersi la vendita, la quotazione o l’aumento di capitale in corso.',
 };
 
@@ -1129,6 +1129,11 @@ export const it = {
     proposeButton: 'Proponi',
     proposeLabel: 'Proponi: {name}',
     block: proposalBlock,
+    /** `{months}` is how long the reserve must last, as «2 mesi»; the first when the amount is known. */
+    cashBelowReserve: {
+      missing: 'L’utile c’è, ma in cassa devono restare {months} di spese: mancano {amount}.',
+      plain: 'L’utile c’è, ma in cassa devono restare {months} di spese, e oggi non ci sono.',
+    },
     cooldown: proposalCooldown,
     confirm: 'Metti ai voti questa proposta?',
     confirmRules: {

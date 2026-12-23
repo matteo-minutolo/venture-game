@@ -10,6 +10,7 @@ import { addNews } from '../../src/engine/news';
 import { netWorth } from '../../src/engine/people';
 import { largestCompanies, richestPersons } from '../../src/engine/rankings';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
+import { addRole } from '../../src/engine/roles';
 import { ESCROW, PUBLIC, WORLD } from '../../src/engine/types';
 import type { Cents, Company, Id, MotionKind, Stage, World } from '../../src/engine/types';
 import { annualProfit, annualRevenue, trueValuation } from '../../src/engine/valuation';
@@ -36,7 +37,6 @@ function oneCompany(overrides: Partial<Company> = {}, shares = [700_000, 300_000
     ceoId: holders[0]!, stage: 'growth', revenueM: 500_000_00, costsM: 400_000_00,
     history: history(w, 500_000_00, 100_000_00), ...overrides,
   });
-  w.roles.push({ personId: c.ceoId, companyId: c.id, kind: 'ceo', sinceDay: w.day });
   holders.forEach((id, i) => issueShares(w, c.id, id, shares[i]!));
   give(w, c.id, 1_000_000_00);
   return { w, c, holders };
@@ -268,9 +268,10 @@ describe('outcomes of motions', () => {
     advanceDay(w);
     expect(c.ceoId).not.toBe(holders[0]);
     expect(w.persons[c.ceoId]!.deathDay).toBeNull();
-    expect(w.roles).toEqual([
-      { personId: c.ceoId, companyId: c.id, kind: 'ceo', sinceDay: w.day },
-    ]);
+    expect(w.roles).toEqual({
+      [c.ceoId]: [{ personId: c.ceoId, companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day }],
+    });
+    expect(c.ceoSinceDay).toBe(w.day);
     expect(w.news).toMatchObject([
       { kind: 'ceoChanged', companyId: c.id, personId: c.ceoId },
     ]);
@@ -317,7 +318,7 @@ describe('outcomes of motions', () => {
     expect(motions.every((m) => m.reported)).toBe(true);
     expect(kinds(w)).toEqual(['liquidated']);
     expect(holders.map((id) => balance(w, id))).toEqual([700_000_00, 300_000_00]);
-    expect([w.rounds, w.companies, w.roles]).toEqual([{}, {}, []]);
+    expect([w.rounds, w.companies, w.roles]).toEqual([{}, {}, {}]);
     expect(checkInvariants(w)).toEqual([]);
   });
 
@@ -601,6 +602,71 @@ describe('checkInvariants', () => {
       c.lastRoundId = w.roundIds[0]!;
     }, /last round is null/],
     ['a wrong count of news', (w) => (w.playerNewsCount += 1), /0 news about the player, 1/],
+    ['a post of somebody dead', (w) => {
+      const p = mkPerson(w, { deathDay: w.day });
+      addRole(w, { personId: p.id, companyId: w.companyIds[0]!, kind: 'director', area: null, sinceDay: w.day });
+    }, /roles of \d+: dead or missing/],
+    ['an empty list of posts', (w) => (w.roles[mkPerson(w).id] = []), /roles of \d+: empty/],
+    ['posts out of order', (w) => {
+      const c = firstCompany(w);
+      const other = w.companies[w.companyIds[1]!]!;
+      for (const board of [c, other]) {
+        board.board = {
+          size: 3, chairId: null, investorRights: [],
+          seats: [{ personId: c.ceoId, kind: 'independent', holderId: null, sinceDay: w.day }],
+        };
+        addRole(w, { personId: c.ceoId, companyId: board.id, kind: 'director', area: null, sinceDay: w.day });
+      }
+      w.roles[c.ceoId]!.reverse();
+    }, /roles of \d+: not in order/],
+    ['a post that the company does not know', (w) => {
+      const c = firstCompany(w);
+      addRole(w, { personId: mkPerson(w).id, companyId: c.id, kind: 'cLevel', area: 'product', sinceDay: w.day });
+    }, /roles of \d+: company \d+ has no such cLevel \(product\)/],
+    ['a post in a company that is gone', (w) => {
+      addRole(w, { personId: mkPerson(w).id, companyId: 99_999_999, kind: 'director', area: null, sinceDay: w.day });
+    }, /roles of \d+: company 99999999 has no such director/],
+    ['two people leading a company', (w) => {
+      const c = firstCompany(w);
+      addRole(w, { personId: mkPerson(w).id, companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day });
+    }, /roles of \d+: company \d+ has no such ceo/],
+    ['a CEO the index does not know', (w) => {
+      const c = firstCompany(w);
+      c.ceoId = mkPerson(w).id;
+    }, /company \d+: ceoId is held by \d+, who has no such post/],
+    ['a director the index does not know', (w) => {
+      firstCompany(w).board = {
+        size: 3, chairId: null, investorRights: [],
+        seats: [{ personId: mkPerson(w).id, kind: 'independent', holderId: null, sinceDay: w.day }],
+      };
+    }, /company \d+: board.seats.0 is held by \d+, who has no such post/],
+    ['a Chair who has no seat', (w) => {
+      const c = firstCompany(w);
+      c.board = { size: 3, chairId: c.ceoId, investorRights: [], seats: [] };
+    }, /company \d+: its Chair \d+ has no seat/],
+    ['a Chair recorded as a plain director', (w) => {
+      const c = firstCompany(w);
+      const p = mkPerson(w).id;
+      c.board = {
+        size: 3, chairId: p, investorRights: [],
+        seats: [{ personId: p, kind: 'independent', holderId: null, sinceDay: w.day }],
+      };
+      addRole(w, { personId: p, companyId: c.id, kind: 'director', area: null, sinceDay: w.day });
+    }, /company \d+: board.seats.0 is held by \d+, who has no such post/],
+    ['a course that does not exist', (w) => {
+      (firstCompany(w) as { course: string }).course = 'fast';
+    }, /company \d+: its course is fast/],
+    ['a negative pay', (w) => (firstCompany(w).ceoPayM = -1), /company \d+: ceoPayM is -1/],
+    ['a salary with a fraction of a cent', (w) => {
+      const c = firstCompany(w);
+      const p = mkPerson(w).id;
+      c.execs.operations = { personId: p, sinceDay: w.day, salaryM: 0.5 };
+      addRole(w, { personId: p, companyId: c.id, kind: 'cLevel', area: 'operations', sinceDay: w.day });
+    }, /company \d+: execs.operations.salaryM is 0\.5/],
+    ['somebody dead open to a post', (w) => w.talent.push(mkPerson(w, { deathDay: w.day }).id),
+      /talent: \d+ is dead or missing/],
+    ['people open to a post out of order', (w) => w.talent.push(mkPerson(w).id, mkPerson(w).id - 1),
+      /talent is not ascending/],
   ];
 
   it('finds nothing wrong in a healthy world', () => {
@@ -609,6 +675,22 @@ describe('checkInvariants', () => {
     w.playerId = holders[1]!;
     addNews(w, { kind: 'death', companyId: null, personId: w.playerId, data: {} });
     expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('reports a post that the index does not know', () => {
+    const w = smallWorld();
+    const c = firstCompany(w);
+    c.execs.finance = { personId: mkPerson(w).id, sinceDay: 0, salaryM: 1 };
+    const problems = checkInvariants(w);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('execs.finance');
+  });
+
+  it('reports the player among the people open to a post', () => {
+    const { w, holders } = oneCompany();
+    w.playerId = holders[1]!;
+    w.talent.push(w.playerId);
+    expect(checkInvariants(w)).toEqual([`talent: ${w.playerId} is the player`]);
   });
 
   it.each(cases)('reports %s', (_name, corrupt, problem) => {

@@ -38,9 +38,8 @@ function hadDividendLately(w: World, companyId: Id): boolean {
 }
 
 function hasNewCeo(w: World, c: Company): boolean {
-  const since = w.roles.find((r) => r.companyId === c.id && r.kind === 'ceo')?.sinceDay;
   // Whoever has led it since its foundation replaced nobody.
-  return since !== undefined && since !== c.foundedDay && w.day - since < NEW_CEO_DAYS;
+  return c.ceoSinceDay !== c.foundedDay && w.day - c.ceoSinceDay < NEW_CEO_DAYS;
 }
 
 /** What a shareholder's dividend would pay out in all; 0 if not even a cent a share. */

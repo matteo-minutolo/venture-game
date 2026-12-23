@@ -144,7 +144,7 @@ describe('openRound', () => {
     expect(r).toStrictEqual({
       id: r.id, companyId: co, label: 'pre-seed', targetAmount: 1_000_000_00, pricePerShare: 4_00,
       minTicket: 5_000_00, openedDay: w.day, closesDay: w.day + w.pack.params.roundOpenDays,
-      commitments: {}, status: 'open', raised: 0,
+      commitments: {}, status: 'open', raised: 0, seatOffered: false, seatRequests: [],
     });
   });
 

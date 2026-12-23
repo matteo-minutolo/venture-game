@@ -197,7 +197,8 @@ const SHAPE: Record<keyof World, Kind> = {
   cash: 'record',
   persons: 'record',
   families: 'record',
-  roles: 'array',
+  roles: 'record',
+  talent: 'array',
   companies: 'record',
   companyIds: 'array',
   tombstones: 'record',
@@ -290,7 +291,13 @@ function damageIn(w: World): string[] {
   }
   numbers('macro', w.macro, ['sentiment', 'growth', 'rate']);
   for (const { id } of w.pack.sectors) numbers(`markets.${id}`, w.markets[id], ['size', 'growth', 'heat', 'mood']);
-  w.roles.forEach((role: unknown, i) => numbers(`roles.${i}`, role, ['personId', 'companyId']));
+  for (const [key, posts] of Object.entries<unknown>(w.roles)) {
+    if (!Array.isArray(posts)) problems.push(`roles.${key}: not a list`);
+    else posts.forEach((role: unknown, i) => numbers(`roles.${key}.${i}`, role, ['personId', 'companyId', 'sinceDay']));
+  }
+  for (const [key, company] of Object.entries<unknown>(w.companies)) {
+    if (isRecord(company) && !isRecord(company.execs)) problems.push(`companies.${key}.execs: not a record`);
+  }
   for (const name of ['persons', 'companies', 'funds'] as const) {
     for (const [key, entry] of Object.entries<unknown>(w[name])) {
       if (!isRecord(entry) || entry.id !== Number(key)) {

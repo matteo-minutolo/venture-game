@@ -80,6 +80,11 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   bidReceived: { open: ['bidId', 'buyerId', 'shares', 'pricePerShare'], money: [] },
   doubled: { open: ['name'], money: [] },
   sectorPhase: { open: ['sectorId', 'phase'], money: [] },
+  execHired: { open: [], money: [] },
+  execLeft: { open: [], money: [] },
+  courseChanged: { open: [], money: [] },
+  chairElected: { open: [], money: [] },
+  seatChanged: { open: [], money: [] },
 };
 
 export function personName(w: World, id: Id): string | null {

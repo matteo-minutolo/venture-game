@@ -6,9 +6,10 @@ import { awaitsPlayer } from './governance';
 import { balance, totalCash } from './ledger';
 import { MAX_NET_WORTH_POINTS } from './player';
 import { MAX_STORY } from './story';
+import { compareRoles, rolesOf } from './roles';
 import { escrowExpected } from './rounds';
-import { ESCROW, PUBLIC } from './types';
-import type { Company, Id, World } from './types';
+import { COURSES, ESCROW, PUBLIC } from './types';
+import type { Company, ExecArea, Id, Role, RoleKind, World } from './types';
 
 type Report = (problem: string) => void;
 
@@ -292,6 +293,74 @@ function checkStories(w: World, report: Report): void {
   }
 }
 
+/** Whether the company says what the index says: that the person holds that post in it. */
+function companyKnows(c: Company | undefined, role: Role): boolean {
+  if (c === undefined) return false;
+  switch (role.kind) {
+    case 'ceo':
+      return c.ceoId === role.personId;
+    case 'cLevel':
+      return role.area !== null && c.execs[role.area]?.personId === role.personId;
+    case 'chair':
+      return c.board?.chairId === role.personId;
+    case 'director':
+      return c.board !== null && c.board.chairId !== role.personId
+        && c.board.seats.some((seat) => seat.personId === role.personId);
+    case 'shareholder':
+      return false;
+  }
+}
+
+/** The posts of a company and the index of posts by person, each read once against the other. */
+function checkRoles(w: World, report: Report): void {
+  for (const [key, posts] of Object.entries(w.roles)) {
+    const what = `roles of ${key}`;
+    if (!isAlive(w, Number(key))) report(`${what}: dead or missing`);
+    if (posts.length === 0) report(`${what}: empty`);
+    if (posts.some((role, i) => i > 0 && compareRoles(posts[i - 1]!, role) >= 0)) report(`${what}: not in order`);
+    for (const role of posts) {
+      const post = role.area === null ? role.kind : `${role.kind} (${role.area})`;
+      if (role.personId !== Number(key)) report(`${what}: a ${post} post of ${role.personId}`);
+      else if (!companyKnows(w.companies[role.companyId], role)) {
+        report(`${what}: company ${role.companyId} has no such ${post}`);
+      }
+    }
+  }
+  for (const id of w.companyIds) {
+    const c = w.companies[id];
+    if (c === undefined) continue;
+    const what = `company ${id}`;
+    const held = (where: string, personId: Id, kind: RoleKind, area: ExecArea | null = null) => {
+      const known = rolesOf(w, personId).some((r) => r.companyId === id && r.kind === kind && r.area === area);
+      if (!known) report(`${what}: ${where} is held by ${personId}, who has no such post`);
+    };
+    held('ceoId', c.ceoId, 'ceo');
+    if (!COURSES.includes(c.course)) report(`${what}: its course is ${c.course}`);
+    const pay: Record<string, number> = { ceoPayM: c.ceoPayM };
+    for (const [area, exec] of Object.entries(c.execs) as [ExecArea, Company['execs'][ExecArea]][]) {
+      if (exec === null) continue;
+      held(`execs.${area}`, exec.personId, 'cLevel', area);
+      pay[`execs.${area}.salaryM`] = exec.salaryM;
+    }
+    for (const [name, amount] of Object.entries(pay)) {
+      if (!Number.isSafeInteger(amount) || amount < 0) report(`${what}: ${name} is ${amount}`);
+    }
+    if (c.board === null) continue;
+    const { seats, chairId } = c.board;
+    seats.forEach((seat, i) => {
+      held(`board.seats.${i}`, seat.personId, seat.personId === chairId ? 'chair' : 'director');
+    });
+    if (chairId !== null && !seats.some((seat) => seat.personId === chairId)) {
+      report(`${what}: its Chair ${chairId} has no seat`);
+    }
+  }
+  if (!isAscending(w.talent)) report('talent is not ascending');
+  for (const id of w.talent) {
+    if (!isAlive(w, id)) report(`talent: ${id} is dead or missing`);
+    else if (id === w.playerId) report(`talent: ${id} is the player`);
+  }
+}
+
 /** Describes everything wrong with the world; empty if it is healthy. */
 export function checkInvariants(w: World): string[] {
   const problems: string[] = [];
@@ -309,6 +378,7 @@ export function checkInvariants(w: World): string[] {
   checkRounds(w, report);
   checkPlayer(w, report);
   checkStories(w, report);
+  checkRoles(w, report);
   checkIds(report, 'companyIds', w.companyIds, w.companies);
   checkIds(report, 'motionIds', w.motionIds, w.motions);
   checkIds(report, 'roundIds', w.roundIds, w.rounds);

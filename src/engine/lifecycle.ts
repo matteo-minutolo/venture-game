@@ -9,6 +9,7 @@ import { cancelPendingOn } from './pending';
 import { createPerson } from './people';
 import { onPlayerProceeds } from './playerBooks';
 import { chance, pick, randInt, randNormal } from './rng';
+import { addRole, clearCompanyRoles } from './roles';
 import { isRaising, voidRoundsOf } from './rounds';
 import { forgetStory, recordStory } from './story';
 import { WORLD } from './types';
@@ -126,6 +127,11 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
     maturity: 0,
     marketShare: 0,
     ceoId,
+    ceoSinceDay: w.day,
+    ceoPayM: 0,
+    course: params.team.courseByStage.idea,
+    execs: { finance: null, operations: null, commercial: null, product: null },
+    board: null,
     shares: {},
     sharesOutstanding: 0,
     listed: false,
@@ -142,7 +148,7 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
   w.companies[company.id] = company;
   w.companyIds.push(company.id);
   countName(w, name, 1);
-  w.roles.push({ personId: ceoId, companyId: company.id, kind: 'ceo', sinceDay: w.day });
+  addRole(w, { personId: ceoId, companyId: company.id, kind: 'ceo', area: null, sinceDay: w.day });
 
   const total = params.founderShares;
   const seedCapital = randInt(w, ...params.model.founding.seedCapital);
@@ -282,7 +288,8 @@ export function endCompany(
   fate: Tombstone['fate'],
   acquirerId?: Id,
 ): void {
-  const { name, sectorId, foundedDay } = companyOf(w, companyId);
+  const company = companyOf(w, companyId);
+  const { name, sectorId, foundedDay } = company;
   // Asked now: the shares are about to be cancelled.
   const aboutPlayer = concernsPlayer(w, companyId, null);
 
@@ -291,7 +298,7 @@ export function endCompany(
   voidRoundsOf(w, companyId);
   settleCash(w, companyId);
   cancelAllShares(w, companyId);
-  w.roles = w.roles.filter((r) => r.companyId !== companyId);
+  clearCompanyRoles(w, company);
 
   const acquirer: { acquirerId?: Id } = {};
   if (acquirerId !== undefined) acquirer.acquirerId = acquirerId;

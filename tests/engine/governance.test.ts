@@ -34,8 +34,9 @@ describe('openMotion', () => {
     payload.price = 9;
     expect(w.motions[m.id]).toBe(m);
     expect(m).toStrictEqual({
-      id: m.id, companyId: co, kind: 'acquisition', proposerId: A,
-      openedDay: w.day, deadlineDay: w.day + w.pack.params.motionDays,
+      id: m.id, companyId: co, kind: 'acquisition', proposerId: A, body: 'assembly',
+      openedDay: w.day, votingFromDay: w.day, deadlineDay: w.day + w.pack.params.motionDays,
+      deferredOnce: false, backers: [], order: 0,
       threshold: 'twoThirds', votes: {}, payload: { price: 5 }, status: 'open', reported: false,
     });
     expect(openMotion(w, co, 'dividend', null).id).toBeGreaterThan(m.id);

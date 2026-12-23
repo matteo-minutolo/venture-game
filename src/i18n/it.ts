@@ -43,6 +43,12 @@ const motion: Record<MotionKind, string> = {
   seekSale: 'ricerca di un compratore',
   dividend: 'dividendo',
   replaceCeo: 'nuovo amministratore delegato',
+  course: 'cambio di rotta',
+  ceoPay: 'compenso dell’amministratore',
+  electChair: 'elezione del Presidente',
+  acquire: 'acquisto di un’altra azienda',
+  appointIndependent: 'nomina di un consigliere indipendente',
+  revokeIndependent: 'revoca di un consigliere indipendente',
 };
 
 /**
@@ -108,6 +114,11 @@ const newsTag: Record<NewsKind, string> = {
   bidReceived: 'Offerta',
   doubled: 'Crescita',
   sectorPhase: 'Settore',
+  execHired: 'Vertici',
+  execLeft: 'Vertici',
+  courseChanged: 'Rotta',
+  chairElected: 'Consiglio',
+  seatChanged: 'Consiglio',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -151,6 +162,11 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   bidReceived: { plain: 'Ricevi un’offerta per le tue azioni di {company}.' },
   doubled: { plain: '{company} raddoppia il fatturato in un anno.' },
   sectorPhase: { plain: '{sector}: {phase}.' },
+  execHired: { plain: '{company} assume un nuovo dirigente.' },
+  execLeft: { plain: 'Un dirigente lascia {company}.' },
+  courseChanged: { plain: '{company} cambia rotta.' },
+  chairElected: { plain: 'Il consiglio di {company} elegge un nuovo Presidente.' },
+  seatChanged: { plain: 'Cambia un posto nel consiglio di {company}.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -401,6 +417,36 @@ const motionText: Record<MotionKind, { title: string; what: string; then: string
     title: 'Cambio dell’amministratore delegato',
     what: 'Si decide se sostituire l’amministratore delegato, {ceo}.',
     then: 'Se passa ne arriva uno nuovo, che non puoi scegliere: può essere migliore o peggiore.',
+  },
+  course: {
+    title: 'Cambio di rotta',
+    what: 'Il consiglio decide se cambiare la rotta dell’azienda.',
+    then: 'Se passa l’azienda segue la nuova rotta finché il consiglio non la cambia di nuovo.',
+  },
+  ceoPay: {
+    title: 'Compenso dell’amministratore delegato',
+    what: 'Il consiglio decide quanto pagare ogni mese l’amministratore delegato.',
+    then: 'Se passa l’azienda gli paga il nuovo compenso dal mese dopo.',
+  },
+  electChair: {
+    title: 'Elezione del Presidente',
+    what: 'Il consiglio sceglie chi lo presiede.',
+    then: 'Se passa il nuovo Presidente guida le riunioni del consiglio.',
+  },
+  acquire: {
+    title: 'Acquisto di un’altra azienda',
+    what: 'Il consiglio decide se fare un’offerta per comprare un’altra azienda.',
+    then: 'Se passa l’offerta va ai soci di quell’azienda, che la votano.',
+  },
+  appointIndependent: {
+    title: 'Nomina di un consigliere indipendente',
+    what: 'I soci decidono se far entrare in consiglio un consigliere indipendente.',
+    then: 'Se passa la persona proposta prende un posto in consiglio.',
+  },
+  revokeIndependent: {
+    title: 'Revoca di un consigliere indipendente',
+    what: 'I soci decidono se togliere dal consiglio un consigliere indipendente.',
+    then: 'Se passa quel posto in consiglio resta libero.',
   },
 };
 

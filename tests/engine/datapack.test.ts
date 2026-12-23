@@ -148,6 +148,26 @@ describe('data pack', () => {
     expect(problems[0]?.startsWith(`${path}: `), problems[0]).toBe(true);
   });
 
+  it('refuses a pack without team or fame parameters', () => {
+    for (const key of ['team', 'fame']) {
+      const problems = problemsOf(broken((r) => delete r.params[key]));
+      expect(problems, key).toHaveLength(1);
+      expect(problems[0], key).toMatch(new RegExp(`^params\\.${key}: `));
+    }
+    // Every key is required, and none is known that the engine does not read.
+    expect(problemsOf(broken((r) => delete r.params.team.board.maxSize))[0]).toMatch(/^params\.team\.board\.maxSize: /);
+    expect(problemsOf(broken((r) => (r.params.fame.events.typo = 1)))[0]).toMatch(/^params\.fame\.events: /);
+  });
+
+  it('reads the attention table of the spec', () => {
+    const { team } = loadDataPack(rawFittizioIt).params;
+    expect(team.attention).toEqual({ shareholder: 0, director: 5, chair: 10, cLevel: 50, ceo: 60 });
+    expect(team.attentionPerVacantPost).toBe(10);
+    expect(team.attentionLimit).toBe(100);
+    expect(team.board.maxSize).toBe(7);
+    expect(team.board.stakePerSeat).toBe(0.2);
+  });
+
   it('rejects input that is not an object', () => {
     expect(problemsOf(null)).not.toHaveLength(0);
   });

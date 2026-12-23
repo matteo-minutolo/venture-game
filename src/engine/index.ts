@@ -14,6 +14,7 @@ export * from './macro';
 export * from './financials';
 export * from './valuation';
 export * from './knowledge';
+export * from './roles';
 export * from './people';
 export * from './governance';
 export * from './investors';

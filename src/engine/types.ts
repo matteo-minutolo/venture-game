@@ -17,6 +17,16 @@ export const WORLD = 0, PUBLIC = 1, ESCROW = 2;
 
 export type Stage = 'idea' | 'seed' | 'early' | 'growth' | 'mature' | 'decline';
 export type RoleKind = 'shareholder' | 'director' | 'chair' | 'cLevel' | 'ceo';
+/** What a first-level executive looks after. */
+export type ExecArea = 'finance' | 'operations' | 'commercial' | 'product';
+/** What a company is steered for: growing, or making money, or something of both. */
+export type Course = 'growth' | 'balance' | 'profit';
+/** Payloads carry the index. */
+export const COURSES: readonly Course[] = ['growth', 'balance', 'profit'];
+/** By what right a director sits: a stake, a funding round, or the shareholders' choice. */
+export type SeatKind = 'stake' | 'investor' | 'independent';
+/** Who votes a motion: the shareholders by shares, or the directors by heads. */
+export type MotionBody = 'assembly' | 'board';
 
 export interface Person {
   id: Id;
@@ -30,7 +40,7 @@ export interface Person {
   currency: string;
   /** 0..1, hidden. */
   skill: number;
-  /** 0..1, stored, unused in this layer. */
+  /** 0..1: fame in the business world, public (see fame.ts). */
   repIndustry: number;
   /** 0..1, stored, unused in this layer. */
   repPublic: number;
@@ -44,11 +54,47 @@ export interface Family {
   memberIds: Id[];
 }
 
+/**
+ * A post a person holds in a company (kept by roles.ts). `shareholder` is never
+ * stored: the cap table says it. `area` is non-null only for `cLevel`.
+ */
 export interface Role {
   personId: Id;
   companyId: Id;
   kind: RoleKind;
+  area: ExecArea | null;
   sinceDay: Day;
+}
+
+/** Who holds a first-level post, and what the company pays them a month. */
+export interface Exec {
+  personId: Id;
+  sinceDay: Day;
+  salaryM: Cents;
+}
+
+/** A seat on a board, and who sits there. */
+export interface Seat {
+  personId: Id;
+  kind: SeatKind;
+  /** Whose right the seat is (the holder itself may sit, or a delegate); null for an independent. */
+  holderId: Id | null;
+  sinceDay: Day;
+}
+
+/** A seat won as a condition of a round; it stands while the holder keeps at least half of `shares`. */
+export interface InvestorRight {
+  holderId: Id;
+  roundId: Id;
+  shares: number;
+  sinceDay: Day;
+}
+
+export interface Board {
+  size: number;
+  seats: Seat[];
+  chairId: Id | null;
+  investorRights: InvestorRight[];
 }
 
 export interface Company {
@@ -81,6 +127,14 @@ export interface Company {
   maturity: number;
   marketShare: number;
   ceoId: Id;
+  ceoSinceDay: Day;
+  /** Monthly, paid by the company; decided by the board where there is one. */
+  ceoPayM: Cents;
+  course: Course;
+  /** Who holds each first-level post; null while it is empty and the CEO covers it. */
+  execs: Record<ExecArea, Exec | null>;
+  /** Null until the company has a shareholder who is not a founder; then for life. */
+  board: Board | null;
   shares: Record<Id, number>;
   sharesOutstanding: number;
   listed: boolean;
@@ -116,17 +170,26 @@ export interface MonthPoint {
 
 export type MotionKind =
   | 'acquisition' | 'capitalIncrease' | 'ipo' | 'liquidation' | 'seekSale'
-  | 'dividend' | 'replaceCeo';
+  | 'dividend' | 'replaceCeo'
+  | 'course' | 'ceoPay' | 'electChair' | 'acquire' | 'appointIndependent' | 'revokeIndependent';
 
-/** A shareholders' vote (kept by governance.ts). */
+/** A vote of the shareholders or of the board (kept by governance.ts). */
 export interface Motion {
   id: Id;
   companyId: Id;
   kind: MotionKind;
   /** Null when the company itself proposes. */
   proposerId: Id | null;
+  body: MotionBody;
   openedDay: Day;
+  /** Nobody votes before this day; equal to openedDay unless the item waits for a meeting or was deferred. */
+  votingFromDay: Day;
   deadlineDay: Day;
+  deferredOnce: boolean;
+  /** Directors who asked for the item, ascending. */
+  backers: Id[];
+  /** Position among the board items of the same company applied on the same day; 0 for the assembly. */
+  order: number;
   threshold: 'simple' | 'twoThirds';
   /** Holder -> vote; weighted by the shares held when counting. */
   votes: Record<Id, 'yes' | 'no'>;
@@ -199,6 +262,10 @@ export interface Round {
   status: 'open' | 'closed' | 'failed' | 'void';
   /** Paid for the shares issued; 0 until closed. */
   raised: Cents;
+  /** Whether whoever leads the round may have a seat on the board. */
+  seatOffered: boolean;
+  /** Subscribers who ask for a board seat if they lead the round, ascending. */
+  seatRequests: Id[];
 }
 
 export interface Tombstone {
@@ -215,7 +282,8 @@ export type NewsKind =
   | 'founded' | 'roundOpened' | 'roundClosed' | 'roundFailed' | 'acquired' | 'ipo' | 'dividend'
   | 'bankrupt' | 'liquidated' | 'ceoChanged' | 'motionOpened' | 'motionResolved' | 'death'
   | 'playerTrade' | 'playerForcedSale' | 'pendingCancelled' | 'playerAllotment' | 'playerDividend'
-  | 'bidReceived' | 'doubled' | 'sectorPhase';
+  | 'bidReceived' | 'doubled' | 'sectorPhase'
+  | 'execHired' | 'execLeft' | 'courseChanged' | 'chairElected' | 'seatChanged';
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -357,6 +425,8 @@ export interface PlayerState {
   insiderSince: Record<Id, Day>;
   /** Monthly, as far as the player can tell what they own is worth; the last 600. */
   netWorthHistory: { day: Day; value: Cents }[];
+  /** One point each 1 January, the last 100: for the career screen. */
+  careerHistory: { day: Day; fame: number; skill: number }[];
 }
 
 export interface World {
@@ -371,7 +441,13 @@ export interface World {
   cash: Record<Id, Cents>;
   persons: Record<Id, Person>;
   families: Record<Id, Family>;
-  roles: Role[];
+  /**
+   * By person, the posts they hold (kept by roles.ts): each list by ascending company,
+   * then kind, then area; nobody without a post is listed.
+   */
+  roles: Record<Id, Role[]>;
+  /** Living people of the world open to a post, ascending. */
+  talent: Id[];
   companies: Record<Id, Company>;
   /** Keys of `companies`, ascending: listing those of a large record is slow. */
   companyIds: Id[];

@@ -66,6 +66,14 @@ function applyMotion(w: World, m: Motion): boolean {
     case 'seekSale':
       company.seekingSaleUntil = w.day + SEEKING_SALE_DAYS;
       break;
+    // Nobody opens these yet.
+    case 'course':
+    case 'ceoPay':
+    case 'electChair':
+    case 'acquire':
+    case 'appointIndependent':
+    case 'revokeIndependent':
+      break;
   }
   return false;
 }

@@ -3,6 +3,7 @@ import { yearsBetween } from './calendar';
 import { companiesOf, stake, transferShares } from './captable';
 import { balance, newId, transfer } from './ledger';
 import { chance, pick, randInt, randNormal } from './rng';
+import { addRole, removeRole, rolesOf } from './roles';
 import { withdrawAll } from './rounds';
 import { recordStory } from './story';
 import type { Cents, Company, Family, Id, Person, World } from './types';
@@ -118,9 +119,13 @@ function passInvestorProfile(w: World, dead: Person, heir: Person): void {
 /** Puts someone new to the world at the head of the company, in place of whoever leads it. */
 export function appointNewCeo(w: World, company: Company): Person {
   const ceo = createPerson(w);
-  w.roles = w.roles.filter((r) => r.companyId !== company.id || r.kind !== 'ceo');
-  w.roles.push({ personId: ceo.id, companyId: company.id, kind: 'ceo', sinceDay: w.day });
+  // Whoever led it may have gone already, with all their posts.
+  if (rolesOf(w, company.ceoId).some((r) => r.companyId === company.id && r.kind === 'ceo')) {
+    removeRole(w, company.ceoId, company.id, 'ceo');
+  }
+  addRole(w, { personId: ceo.id, companyId: company.id, kind: 'ceo', area: null, sinceDay: w.day });
   company.ceoId = ceo.id;
+  company.ceoSinceDay = w.day;
   recordStory(w, company.id, 'ceo', { ref: ceo.id });
   return ceo;
 }
@@ -144,7 +149,7 @@ export function settleDeath(w: World, personId: Id): void {
     transferShares(w, companyId, dead.id, heir.id, w.companies[companyId]!.shares[dead.id]!);
   }
 
-  w.roles = w.roles.filter((r) => r.personId !== dead.id);
+  for (const role of [...rolesOf(w, dead.id)]) removeRole(w, dead.id, role.companyId, role.kind, role.area);
   // By ascending id; nothing here adds or removes a company.
   for (const id of w.companyIds) {
     const company = w.companies[id]!;

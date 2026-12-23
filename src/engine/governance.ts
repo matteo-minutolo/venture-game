@@ -32,6 +32,12 @@ export const THRESHOLDS: Record<MotionKind, Motion['threshold']> = {
   seekSale: 'twoThirds',
   dividend: 'simple',
   replaceCeo: 'simple',
+  course: 'simple',
+  ceoPay: 'simple',
+  electChair: 'simple',
+  acquire: 'simple',
+  appointIndependent: 'simple',
+  revokeIndependent: 'simple',
 };
 
 type Outcome = 'passed' | 'rejected';
@@ -186,8 +192,13 @@ export function openMotion(
     companyId,
     kind,
     proposerId,
+    body: 'assembly',
     openedDay: w.day,
+    votingFromDay: w.day,
     deadlineDay: w.day + w.pack.params.motionDays,
+    deferredOnce: false,
+    backers: [],
+    order: 0,
     threshold: THRESHOLDS[kind],
     votes: {},
     payload: { ...payload },
@@ -266,6 +277,14 @@ function isInFavour(w: World, c: Company, m: Motion, holderId: Id, isFund: boole
       // On the anniversary itself it is exactly that many years, not more.
       return c.stage === 'decline' || (isFund && yearsBetween(since, w.day - 1) >= FUND_EXIT_YEARS);
     }
+    // Nobody opens these yet.
+    case 'course':
+    case 'ceoPay':
+    case 'electChair':
+    case 'acquire':
+    case 'appointIndependent':
+    case 'revokeIndependent':
+      return false;
   }
 }
 

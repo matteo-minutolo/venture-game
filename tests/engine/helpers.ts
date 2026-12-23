@@ -4,6 +4,7 @@ import { loadDataPack } from '../../src/engine/datapack';
 import { stepMotionsDay } from '../../src/engine/governance';
 import { initialMarkets } from '../../src/engine/macro';
 import { seedRng } from '../../src/engine/rng';
+import { addRole } from '../../src/engine/roles';
 import { stepRoundsDay } from '../../src/engine/rounds';
 import { addPlayer } from '../../src/engine/player';
 import { insertAscending } from '../../src/engine/util';
@@ -29,7 +30,8 @@ export function mkWorld(seed: number): World {
     cash: {},
     persons: {},
     families: {},
-    roles: [],
+    roles: {},
+    talent: [],
     companies: {},
     companyIds: [],
     tombstones: {},
@@ -68,7 +70,7 @@ export function withPlayer(
   return world;
 }
 
-/** Inserts a minimal valid company, with no shares issued, and returns it. */
+/** Inserts a minimal valid company, with no shares issued, and returns it; whoever leads it, if a person already there, has the post. */
 export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
   const id = overrides.id ?? w.nextId;
   w.nextId = Math.max(w.nextId, id + 1);
@@ -90,6 +92,11 @@ export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
     maturity: overrides.stage === 'mature' || overrides.stage === 'decline' ? 1 : 0,
     marketShare: 0,
     ceoId: 0,
+    ceoSinceDay: overrides.foundedDay ?? w.day,
+    ceoPayM: 0,
+    course: 'balance',
+    execs: { finance: null, operations: null, commercial: null, product: null },
+    board: null,
     shares: {},
     sharesOutstanding: 0,
     listed: false,
@@ -106,6 +113,9 @@ export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
   };
   w.companies[id] = company;
   insertAscending(w.companyIds, id);
+  if (w.persons[company.ceoId] !== undefined) {
+    addRole(w, { personId: company.ceoId, companyId: id, kind: 'ceo', area: null, sinceDay: company.ceoSinceDay });
+  }
   return company;
 }
 

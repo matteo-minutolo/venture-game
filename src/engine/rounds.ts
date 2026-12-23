@@ -140,6 +140,8 @@ export function openRound(w: World, companyId: Id, targetAmount: Cents): Round {
     commitments: {},
     status: 'open',
     raised: 0,
+    seatOffered: false,
+    seatRequests: [],
   };
   w.rounds[round.id] = round;
   w.roundIds.push(round.id);

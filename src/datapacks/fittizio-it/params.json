@@ -342,5 +342,81 @@
         }
       }
     }
+  },
+  "team": {
+    "attention": { "shareholder": 0, "director": 5, "chair": 10, "cLevel": 50, "ceo": 60 },
+    "attentionPerVacantPost": 10,
+    "attentionLimit": 100,
+    "vacantEffect": 0.6,
+    "postsByStage": { "idea": 0, "seed": 1, "early": 2, "growth": 4, "mature": 4, "decline": 2 },
+    "fillOrder": ["commercial", "product", "operations", "finance"],
+    "hireMinRunwayMonths": 9,
+    "candidatesPerSearch": 5,
+    "appeal": {
+      "byStage": { "idea": 0.25, "seed": 0.35, "early": 0.45, "growth": 0.6, "mature": 0.7, "decline": 0.3 },
+      "perRunwayYear": 0.05,
+      "perFame": 0.5,
+      "slack": 0.25
+    },
+    "execSalaryM": { "idea": 300000, "seed": 400000, "early": 600000, "growth": 1000000, "mature": 1800000, "decline": 800000 },
+    "ceoPayM": { "idea": 0, "seed": 300000, "early": 600000, "growth": 1200000, "mature": 2500000, "decline": 1000000 },
+    "salaryPerStar": 0.15,
+    "livingShare": 0.7,
+    "grantProbability": 0.25,
+    "grantPart": [0.002, 0.01],
+    "fireBelowStars": 2,
+    "fireAfterMonths": 12,
+    "layoffRunwayMonths": 3,
+    "quitYearly": 0.06,
+    "poachShare": 0.5,
+    "ceoQuitYearly": 0.02,
+    "retireAge": 72,
+    "talentPerCompany": 0.5,
+    "worldgenFilled": 0.7,
+    "effects": {
+      "commercialGrowth": 0.02,
+      "fameGrowth": 0.016,
+      "operationsCosts": 0.1,
+      "financeOverhead": 0.2,
+      "financeRoundPrice": 0.1,
+      "productDriftM": 0.002,
+      "fameConviction": 0.3,
+      "chairFameWeight": 0.3
+    },
+    "course": {
+      "growth": { "growthM": 0.006, "costs": 1.05, "noise": 1.25 },
+      "balance": { "growthM": 0, "costs": 1, "noise": 1 },
+      "profit": { "growthM": -0.004, "costs": 0.97, "noise": 0.8 }
+    },
+    "courseByStage": { "idea": "growth", "seed": "growth", "early": "growth", "growth": "balance", "mature": "profit", "decline": "profit" },
+    "courseCashMonths": 6,
+    "board": {
+      "sizeByStage": { "idea": 3, "seed": 3, "early": 3, "growth": 5, "mature": 7, "decline": 5 },
+      "maxSize": 7,
+      "stakePerSeat": 0.2,
+      "seatRoundMinPart": 0.25,
+      "independentMinFame": 0.35,
+      "poorCeoStars": 2.5
+    }
+  },
+  "fame": {
+    "initial": [0.1, 0.35],
+    "centre": 0.3,
+    "driftY": 0.03,
+    "worldgenByStage": { "idea": 0, "seed": 0.02, "early": 0.08, "growth": 0.2, "mature": 0.3, "decline": 0.1 },
+    "worldgenListed": 0.15,
+    "events": {
+      "ipo": 0.1,
+      "soldWell": 0.06,
+      "bankrupt": -0.15,
+      "liquidated": -0.08,
+      "dismissedCeo": -0.08,
+      "dismissedExec": -0.03,
+      "resignedInCrisis": -0.05
+    },
+    "yearly": { "healthyCeo": 0.02, "doubled": 0.04, "richList": 0.02 },
+    "richListSize": 100,
+    "chairShare": 0.5,
+    "execShare": 0.25
   }
 }

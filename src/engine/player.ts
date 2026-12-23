@@ -92,6 +92,7 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     bids: {},
     insiderSince: {},
     netWorthHistory: [],
+    careerHistory: [],
   };
   return person.id;
 }

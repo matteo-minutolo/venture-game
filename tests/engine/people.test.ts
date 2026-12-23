@@ -3,6 +3,7 @@ import { dayFromIso } from '../../src/engine/calendar';
 import { assertCapTableConsistent, companiesOf, issueShares } from '../../src/engine/captable';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { age, createPerson, netWorth, settleDeath, stepPeopleYear } from '../../src/engine/people';
+import { addRole, removeRole, rolesOf } from '../../src/engine/roles';
 import { WORLD } from '../../src/engine/types';
 import type { Cents, Id, Person, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
@@ -17,6 +18,8 @@ function personAged(w: World, years: number, opts: Partial<Person> = {}): Person
   const p = createPerson(w, { birthDay: bornYearsAgo(w, years) });
   return Object.assign(p, opts);
 }
+
+const allRoles = (w: World) => Object.values(w.roles).flat();
 
 function give(w: World, holderId: Id, cash: Cents): void {
   transfer(w, WORLD, holderId, cash, 'seed');
@@ -213,27 +216,28 @@ describe('settleDeath', () => {
     const other = personAged(w, 40);
     const led = [mkCompany(w, { ceoId: dead.id }), mkCompany(w, { ceoId: dead.id })];
     const notLed = mkCompany(w, { ceoId: other.id });
-    w.roles.push(
-      { personId: dead.id, companyId: led[0]!.id, kind: 'ceo', sinceDay: 0 },
-      { personId: dead.id, companyId: notLed.id, kind: 'director', sinceDay: 0 },
-      { personId: other.id, companyId: notLed.id, kind: 'ceo', sinceDay: 0 },
-    );
+    addRole(w, { personId: dead.id, companyId: notLed.id, kind: 'director', area: null, sinceDay: 0 });
+    // A game of before, where the index did not know everybody who led a company.
+    removeRole(w, dead.id, led[1]!.id, 'ceo');
     w.day += 100;
 
     die(w, dead);
 
-    expect(w.roles.filter((r) => r.personId === dead.id)).toEqual([]);
+    expect(rolesOf(w, dead.id)).toEqual([]);
+    expect(Object.hasOwn(w.roles, dead.id)).toBe(false);
     expect(notLed.ceoId).toBe(other.id);
     expect(led[0]!.ceoId).not.toBe(led[1]!.ceoId);
     for (const c of led) {
       const ceo = w.persons[c.ceoId]!;
       expect(ceo.deathDay).toBeNull();
       expect(ceo.familyId).not.toBe(dead.familyId);
-      expect(w.roles.filter((r) => r.companyId === c.id)).toEqual([
-        { personId: ceo.id, companyId: c.id, kind: 'ceo', sinceDay: w.day },
+      expect(allRoles(w).filter((r) => r.companyId === c.id)).toEqual([
+        { personId: ceo.id, companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day },
       ]);
+      expect(c.ceoSinceDay).toBe(w.day);
     }
-    expect(w.roles).toHaveLength(3);
+    expect(notLed.ceoSinceDay).toBe(w.day - 100);
+    expect(allRoles(w)).toHaveLength(3);
   });
 
   it('refuses a living or unknown person', () => {
@@ -251,7 +255,6 @@ describe('settleDeath', () => {
         const c = mkCompany(w, { ceoId: ceo.id });
         issueShares(w, c.id, ceo.id, 1000);
         give(w, ceo.id, 1_000_000);
-        w.roles.push({ personId: ceo.id, companyId: c.id, kind: 'ceo', sinceDay: w.day });
         return c;
       });
       for (let year = 0; year < 60; year++) {
@@ -265,7 +268,7 @@ describe('settleDeath', () => {
       }
       for (const c of companies) assertCapTableConsistent(w, c.id);
       expect(Object.values(w.persons).some((p) => p.deathDay !== null)).toBe(true);
-      expect(w.roles).toHaveLength(50);
+      expect(allRoles(w)).toHaveLength(50);
       expect(totalCash(w)).toBe(0);
       expect(JSON.parse(JSON.stringify(w))).toStrictEqual(w);
       return JSON.stringify(w);

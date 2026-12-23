@@ -430,6 +430,11 @@ describe('views', () => {
       bidReceived: ['bidId', 'buyerId', 'shares', 'pricePerShare'],
       doubled: ['name'],
       sectorPhase: ['sectorId', 'phase'],
+      execHired: [],
+      execLeft: [],
+      courseChanged: [],
+      chairElected: [],
+      seatChanged: [],
     };
     const KEYS = [
       'name', 'roundId', 'label', 'targetAmount', 'raised', 'total', 'perShare', 'price',

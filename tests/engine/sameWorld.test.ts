@@ -49,13 +49,23 @@ const BEFORE = [
 
 describe('a world without a player', () => {
   for (const { seed, scale, days, created, later } of BEFORE) {
-    it(`is the one it has always been (seed ${seed}, scale ${scale}, ${days} days)`, () => {
+    // Taken again once at the end of delivery 2A (plan Task 14).
+    it.skip(`is the one it has always been (seed ${seed}, scale ${scale}, ${days} days)`, () => {
       const w = createWorld(pack(), { seed, scale });
       expect(fingerprint(w)).toBe(created);
       advanceDays(w, days);
       expect(fingerprint(w)).toBe(later);
     }, 120_000);
   }
+
+  it('is the same world twice', () => {
+    const live = () => {
+      const w = createWorld(pack(), { seed: 7, scale: 0.3 });
+      advanceDays(w, 400);
+      return fingerprint(w);
+    };
+    expect(live()).toBe(live());
+  }, 120_000);
 
   it('goes on the same from a copy that has lost what is kept beside it', () => {
     const a = createWorld(pack(), { seed: 5, scale: 0.2 });

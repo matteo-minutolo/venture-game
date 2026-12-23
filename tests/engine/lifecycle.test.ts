@@ -8,6 +8,7 @@ import {
 } from '../../src/engine/lifecycle';
 import { addNews } from '../../src/engine/news';
 import { commit, openRound } from '../../src/engine/rounds';
+import { addRole } from '../../src/engine/roles';
 import { ESCROW, WORLD } from '../../src/engine/types';
 import type { Cents, Company, Id, MonthPoint, World } from '../../src/engine/types';
 import { mkCompany, mkPerson, mkWorld } from './helpers';
@@ -103,9 +104,9 @@ describe('foundCompany', () => {
     expect(balance(w, c.id)).toBeLessThanOrEqual(max);
     expect(min).toBeGreaterThan(0);
 
-    expect(w.roles).toEqual([
-      { personId: founders[0], companyId: c.id, kind: 'ceo', sinceDay: w.day },
-    ]);
+    expect(w.roles).toEqual({
+      [founders[0]!]: [{ personId: founders[0], companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day }],
+    });
     expect(news(w, 'founded')).toMatchObject([{ companyId: c.id, data: { name: c.name } }]);
     expect(totalCash(w)).toBe(0);
   });
@@ -268,7 +269,8 @@ describe('payDividend', () => {
 describe('endCompany', () => {
   it('pays the cash left to the holders, the remainder to the world', () => {
     const { w, c, holders } = setup([2, 1], 100);
-    w.roles.push({ personId: holders[0]!, companyId: c.id, kind: 'ceo', sinceDay: 0 });
+    c.ceoId = holders[0]!;
+    addRole(w, { personId: c.ceoId, companyId: c.id, kind: 'ceo', area: null, sinceDay: 0 });
     const world = balance(w, WORLD);
     endCompany(w, c.id, 'liquidated');
     expect(holders.map((id) => balance(w, id))).toEqual([66, 33]);
@@ -276,7 +278,7 @@ describe('endCompany', () => {
     expect(c.id in w.cash).toBe(false);
     expect(c.id in w.companies).toBe(false);
     expect(holders.flatMap((id) => companiesOf(w, id))).toEqual([]);
-    expect(w.roles).toEqual([]);
+    expect(w.roles).toEqual({});
     expect(w.tombstones[c.id]).toStrictEqual({
       id: c.id, name: c.name, sectorId: c.sectorId, foundedDay: c.foundedDay, endedDay: w.day,
       fate: 'liquidated',

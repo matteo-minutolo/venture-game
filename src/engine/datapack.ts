@@ -4,7 +4,7 @@
  * caller passes the raw data to `loadDataPack`.
  */
 import { z } from 'zod';
-import type { Cents, Fund, InvestorProfile, SectorPhase, Stage } from './types';
+import type { Cents, Course, ExecArea, Fund, InvestorProfile, RoleKind, SectorPhase, Stage } from './types';
 
 export interface Sector {
   id: string;
@@ -360,6 +360,121 @@ export interface ModelParams {
   worldgen: WorldgenParams;
 }
 
+/** Who works in a company and who sits on its board (see roles.ts, team.ts, board.ts). */
+export interface TeamParams {
+  /** Points of attention a post takes from whoever holds it. */
+  attention: Record<RoleKind, number>;
+  /** More points for the CEO, for each first-level post left empty. */
+  attentionPerVacantPost: number;
+  /** Beyond these points the operative posts of a person are worth less, in proportion. */
+  attentionLimit: number;
+  /** An empty post is covered at this part of the CEO's skill. */
+  vacantEffect: number;
+  /** How many first-level posts a company of the world wants filled. */
+  postsByStage: Record<Stage, number>;
+  /** The order in which it fills them. */
+  fillOrder: ExecArea[];
+  /** Months of cash it needs before it hires. */
+  hireMinRunwayMonths: number;
+  /** People of the pool it looks at for a post. */
+  candidatesPerSearch: number;
+  /** How attractive a company is to a candidate, who accepts only one attractive enough for their fame. */
+  appeal: { byStage: Record<Stage, number>; perRunwayYear: number; perFame: number; slack: number };
+  /** Monthly pay of an executive of three public stars. */
+  execSalaryM: Record<Stage, Cents>;
+  /** The same for the CEO. */
+  ceoPayM: Record<Stage, Cents>;
+  /** More pay, as a fraction, per public star above three. */
+  salaryPerStar: number;
+  /** Part of a salary spent at once. */
+  livingShare: number;
+  /** Chance that an executive hired by a private company gets shares. */
+  grantProbability: number;
+  /** [min, max] part of the company, after the issue, that they get. */
+  grantPart: [number, number];
+  /** An executive who seems worse than this many stars is dismissed... */
+  fireBelowStars: number;
+  /** ...once in the post for this many months. */
+  fireAfterMonths: number;
+  /** With fewer months of cash a company lets executives go. */
+  layoffRunwayMonths: number;
+  /** Chance a year that an executive leaves. */
+  quitYearly: number;
+  /** Part of those who leave that another company takes. */
+  poachShare: number;
+  /** Chance a year that a CEO leaves. */
+  ceoQuitYearly: number;
+  /** Age at which people leave their operative posts. */
+  retireAge: number;
+  /** Size of the pool of people open to a post, per live company. */
+  talentPerCompany: number;
+  /** Chance that a post wanted when a world is created is filled. */
+  worldgenFilled: number;
+  effects: {
+    /** Monthly growth per point of commercial skill. */
+    commercialGrowth: number;
+    /** Monthly growth per point of lead fame above `fame.centre`. */
+    fameGrowth: number;
+    /** Part of costs saved per point of operations skill. */
+    operationsCosts: number;
+    /** Part of overhead saved per point of finance skill. */
+    financeOverhead: number;
+    /** Part of the valuation negotiated in a round per point of finance skill. */
+    financeRoundPrice: number;
+    /** Quality gained a month per point of product skill. */
+    productDriftM: number;
+    /** Added to an investor's conviction per point of lead fame. */
+    fameConviction: number;
+    /** Weight of the Chair in lead fame; the rest is the CEO. */
+    chairFameWeight: number;
+  };
+  /** What each course adds to monthly growth, and multiplies costs and the noise of growth by. */
+  course: Record<Course, { growthM: number; costs: number; noise: number }>;
+  /** The course a company of the world takes at each stage. */
+  courseByStage: Record<Stage, Course>;
+  /** With fewer months of cash it steers for profit. */
+  courseCashMonths: number;
+  board: {
+    sizeByStage: Record<Stage, number>;
+    /** Seats by right may enlarge a board up to this size. */
+    maxSize: number;
+    /** The part of a company that gives the right to one seat. */
+    stakePerSeat: number;
+    /** Part of the shares issued by a round that whoever leads it must take to win its seat. */
+    seatRoundMinPart: number;
+    /** The least fame of an independent director. */
+    independentMinFame: number;
+    /** A CEO who seems worse than this many stars should go. */
+    poorCeoStars: number;
+  };
+}
+
+/** How fame is born and moves (see fame.ts); every change is in points of 0..1. */
+export interface FameParams {
+  /** [min, max] of somebody new to the world. */
+  initial: [number, number];
+  /** Where it drifts back to... */
+  centre: number;
+  /** ...by this part of the distance, a year. */
+  driftY: number;
+  /** More for the CEO of a company created with a past, by its stage... */
+  worldgenByStage: Record<Stage, number>;
+  /** ...and if it is listed. */
+  worldgenListed: number;
+  /** What the CEO gains or loses when it happens. */
+  events: {
+    ipo: number; soldWell: number; bankrupt: number; liquidated: number;
+    dismissedCeo: number; dismissedExec: number; resignedInCrisis: number;
+  };
+  /** What a year brings: at the head of a healthy company, of one that doubled, among the richest. */
+  yearly: { healthyCeo: number; doubled: number; richList: number };
+  richListSize: number;
+  /** Part of what an event changes for the CEO that goes to the Chair... */
+  chairShare: number;
+  /** ...and to each executive. */
+  execShare: number;
+}
+
 export interface Params {
   initialCompanies: number;
   initialPersons: number;
@@ -415,6 +530,8 @@ export interface Params {
     };
   };
   model: ModelParams;
+  team: TeamParams;
+  fame: FameParams;
 }
 
 export interface DataPack {
@@ -691,6 +808,92 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
   worldgen: worldgenSchema,
 });
 
+const stars = z.number().min(0).max(5);
+const change = z.number().min(-1).max(1);
+const execArea = z.literal(['finance', 'operations', 'commercial', 'product']);
+const course = z.literal(['growth', 'balance', 'profit']);
+/** Every stage has a board of at least three, the smallest the game knows. */
+const boardSize = z.int().min(3);
+
+const teamSchema: z.ZodType<TeamParams> = z.strictObject({
+  attention: z.strictObject({ shareholder: count, director: count, chair: count, cLevel: count, ceo: count }),
+  attentionPerVacantPost: count,
+  attentionLimit: positiveCount,
+  vacantEffect: fraction,
+  postsByStage: byStage(z.int().min(0).max(4)),
+  fillOrder: z
+    .array(execArea)
+    .length(4)
+    .refine((areas) => new Set(areas).size === areas.length, { error: 'an area is repeated' }),
+  hireMinRunwayMonths: nonNegative,
+  candidatesPerSearch: positiveCount,
+  appeal: z.strictObject({
+    byStage: byStage(nonNegative), perRunwayYear: nonNegative, perFame: nonNegative, slack: nonNegative,
+  }),
+  execSalaryM: byStage(money),
+  ceoPayM: byStage(money),
+  salaryPerStar: nonNegative,
+  livingShare: fraction,
+  grantProbability: fraction,
+  grantPart: z
+    .tuple([fraction, z.number().min(0).lt(1)])
+    .refine(([min, max]) => min <= max, { error: 'range minimum is above its maximum' }),
+  fireBelowStars: stars,
+  fireAfterMonths: count,
+  layoffRunwayMonths: nonNegative,
+  quitYearly: fraction,
+  poachShare: fraction,
+  ceoQuitYearly: fraction,
+  retireAge: positiveCount,
+  talentPerCompany: nonNegative,
+  worldgenFilled: fraction,
+  effects: z.strictObject({
+    commercialGrowth: nonNegative,
+    fameGrowth: nonNegative,
+    operationsCosts: fraction,
+    financeOverhead: fraction,
+    financeRoundPrice: fraction,
+    productDriftM: nonNegative,
+    fameConviction: nonNegative,
+    chairFameWeight: fraction,
+  }),
+  course: z.strictObject({
+    growth: z.strictObject({ growthM: monthlyRate, costs: z.number().positive(), noise: nonNegative }),
+    balance: z.strictObject({ growthM: monthlyRate, costs: z.number().positive(), noise: nonNegative }),
+    profit: z.strictObject({ growthM: monthlyRate, costs: z.number().positive(), noise: nonNegative }),
+  }),
+  courseByStage: byStage(course),
+  courseCashMonths: nonNegative,
+  board: z
+    .strictObject({
+      sizeByStage: byStage(boardSize),
+      maxSize: boardSize,
+      stakePerSeat: z.number().positive().max(1),
+      seatRoundMinPart: fraction,
+      independentMinFame: fraction,
+      poorCeoStars: stars,
+    })
+    .refine(({ sizeByStage, maxSize }) => Object.values(sizeByStage).every((size) => size <= maxSize), {
+      error: 'a stage has a board above the largest',
+    }),
+});
+
+const fameSchema: z.ZodType<FameParams> = z.strictObject({
+  initial: range,
+  centre: fraction,
+  driftY: fraction,
+  worldgenByStage: byStage(fraction),
+  worldgenListed: fraction,
+  events: z.strictObject({
+    ipo: change, soldWell: change, bankrupt: change, liquidated: change,
+    dismissedCeo: change, dismissedExec: change, resignedInCrisis: change,
+  }),
+  yearly: z.strictObject({ healthyCeo: change, doubled: change, richList: change }),
+  richListSize: positiveCount,
+  chairShare: fraction,
+  execShare: fraction,
+});
+
 const paramsSchema: z.ZodType<Params> = z.strictObject({
   initialCompanies: positiveCount,
   initialPersons: positiveCount,
@@ -729,6 +932,8 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
       .refine(({ boom, growing }) => growing <= boom, { error: 'growing is above boom' }),
   }),
   model: modelSchema,
+  team: teamSchema,
+  fame: fameSchema,
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({

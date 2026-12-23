@@ -551,6 +551,32 @@ describe('who knows of a bid', () => {
     expect(applyCommand(w, listing(target))).toEqual(REFUSED);
   });
 
+  it('loses what they had pending on the target the moment they take a seat while the item is on the table', () => {
+    const { w, player, acquirer, target, seller } = insider(0.1);
+    const m = askAcquirerBoard(w, acquirer.id, target.id, 300)!;
+    m.votingFromDay += 90;
+    m.deadlineDay += 90;
+    // Made blind, before the seat: allowed.
+    const offer = { c: 'offerBuyPrivate', companyId: target.id, sellerId: seller, shares: 10, pricePerShare: 1_000_00 } as const;
+    expect(applyCommand(w, offer)).toEqual(OK);
+    expect(applyCommand(w, listing(target))).toEqual(OK);
+    const cash = balance(w, player);
+    const held = target.shares[player]!;
+    transferShares(w, acquirer.id, acquirer.ceoId, player, 10_000);
+    syncBoard(w, acquirer);
+    expect(m.playerKnows).toBe(true);
+    // The offer and the lot are called off, the money set aside is back, and they are told.
+    expect(w.player!.offers).toEqual({});
+    expect(w.player!.listings).toEqual({});
+    expect(balance(w, player)).toBe(cash + 10 * 1_000_00);
+    const told = w.news.filter((n) => n.kind === 'pendingCancelled' && n.companyId === target.id).map((n) => n.data.what);
+    expect(told.sort()).toEqual(['listing', 'offer']);
+    // However generous the offer was, it is never answered.
+    runDays(w, 15);
+    expect(target.shares[player]).toBe(held);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
   it('is not who merely holds shares of the buyer', () => {
     const { w, acquirer, target } = insider(0.1);
     expect(applyCommand(w, listing(target))).toEqual(OK);

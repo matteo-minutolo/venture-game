@@ -7,6 +7,7 @@
 import { isFounder } from './captable';
 import { fameOf } from './fame';
 import { addNews } from './news';
+import { cancelPendingOn } from './pending';
 import { createPerson } from './people';
 import { drawDistinct } from './rng';
 import { companiesWithAVote, isBoardVoting, pendingMotions, unseat } from './governance';
@@ -133,11 +134,16 @@ function sit(w: World, c: Company, personId: Id, kind: SeatKind, holderId: Id | 
 /**
  * Notes on an item about buying another company that the player knows of it: they
  * sit on the board that decides it, or somebody does in their right. They know it
- * until the item is closed and carried out, whatever they sell meanwhile.
+ * until the item is closed and carried out, whatever they sell meanwhile. What they
+ * had pending on the company to be bought is called off the moment they come to know:
+ * an offer made before they took the seat would otherwise go through with what they
+ * have heard since.
  */
 export function noteInsider(w: World, c: Company, m: Motion): void {
   if (m.kind !== 'acquire' || m.playerKnows === true || w.playerId === null) return;
-  if (m.status !== 'rejected' && seatsOf(c, w.playerId) > 0) m.playerKnows = true;
+  if (m.status === 'rejected' || seatsOf(c, w.playerId) === 0) return;
+  m.playerKnows = true;
+  if (m.payload.targetId !== undefined) cancelPendingOn(w, m.payload.targetId);
 }
 
 /**

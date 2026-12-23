@@ -99,8 +99,22 @@ const A_YEAR_ON: Record<string, string> = {
   // else of Task 7 in place, all four values above were reproduced exactly (checked before
   // re-pinning); pay is still 0, costs and profits are still those of before ('goes on for
   // two years'), and no price moves on the day of opening (below).
-  'v1-eaf46b6.vgsave': '3275c4c97c80f8ba9e3499320c9f056e541e0730f4bbf0752b263a9db6d6b2e0',
-  'v2-7c29552.vgsave': '3275c4c97c80f8ba9e3499320c9f056e541e0730f4bbf0752b263a9db6d6b2e0',
+  // After Task 7: 3275c4c97c80f8ba9e3499320c9f056e541e0730f4bbf0752b263a9db6d6b2e0
+  //
+  // Board votes (Task 8) moved none of the four by themselves: capital increases and dividends
+  // of companies with a board are now decided there by heads, each seat voting as its holder
+  // would, and in a year of these games every one of them passes as it did among shareholders,
+  // on the same day (checked: all four values held with everything of Task 8 in place but the
+  // rule below). What moved this game, saved by two versions, is a rule of the same task and
+  // not a number: a board that is voting keeps its seats as they are (so that buying and
+  // selling a few shares cannot change who counts the heads), and follows the shares again
+  // the day after the vote closes. A company proposes a capital increase at the start of a
+  // month, just before its board would follow the cap table: that month the board now does
+  // so a day later, and where a holder then needs a delegate the draw falls elsewhere in the
+  // sequence of the generator, whose state is part of this fingerprint. The two later games
+  // kept their values.
+  'v1-eaf46b6.vgsave': 'f5e4ad64abd4ef19996715431d306f41829cfd21663fabdc4cb5c572b8621bd2',
+  'v2-7c29552.vgsave': 'f5e4ad64abd4ef19996715431d306f41829cfd21663fabdc4cb5c572b8621bd2',
   // Fame (Task 3) moved neither. The stars of a person (Task 4) moved both, as planned
   // ("Scelte da confermare" 3): the opinion of every CEO was drawn again, once, so in games
   // where a name has a price the beliefs of the market head elsewhere month by month, and

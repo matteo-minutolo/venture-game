@@ -1,18 +1,20 @@
 /**
- * Shareholder motions: opening, voting by share count and resolution. Outcomes
- * are not applied here: the daily tick does that with the motions returned by
- * `stepMotionsDay`. Every holder, the player included, votes the same way.
+ * Motions of the two bodies of a company: the shareholders, who vote by shares, and
+ * the board, which votes by heads, meets each quarter and has a Chair. Opening, voting
+ * and resolution; outcomes are not applied here: the daily tick does that with the
+ * motions returned by `stepMotionsDay`. Everybody, the player included, votes the same way.
  */
-import { yearsBetween } from './calendar';
+import { nextQuarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, isFounder, stake } from './captable';
 import { runwayMonths } from './financials';
 import { aiEstimateValue } from './investors';
 import { stars } from './knowledge';
 import { newId } from './ledger';
 import { playerOf } from './playerBooks';
+import { directorsOf, rolesOf, seatOf } from './roles';
 import { PUBLIC } from './types';
-import type { Company, Id, Motion, MotionKind, MotionResult, World } from './types';
-import { companyOf } from './util';
+import type { Company, Id, Motion, MotionBody, MotionKind, MotionResult, World } from './types';
+import { companyOf, insertAscending } from './util';
 import { annualProfit } from './valuation';
 
 const RETENTION_DAYS = 365;
@@ -40,7 +42,41 @@ export const THRESHOLDS: Record<MotionKind, Motion['threshold']> = {
   revokeIndependent: 'simple',
 };
 
+/** What the board decides, where there is one. */
+export const BOARD_KINDS: readonly MotionKind[] =
+  ['replaceCeo', 'capitalIncrease', 'dividend', 'course', 'ceoPay', 'electChair', 'acquire'];
+/** What only a board decides: where there is none, the CEO or the founders see to it without a vote. */
+const BOARD_ONLY: readonly MotionKind[] = ['course', 'ceoPay', 'electChair', 'acquire'];
+/** The place of each kind among the items a board carries out on the same day, as a Chair run by the game orders them. */
+const ORDER: Partial<Record<MotionKind, number>> = {
+  replaceCeo: 0, electChair: 1, capitalIncrease: 2, acquire: 3, course: 4, ceoPay: 5, dividend: 6,
+};
+/** The kinds that are about whoever leads the company when they are opened. */
+const ABOUT_CEO: readonly MotionKind[] = ['replaceCeo', 'ceoPay'];
+
 type Outcome = 'passed' | 'rejected';
+
+/** Who decides that kind of motion in the company: its board, if it has one and the matter is a board's. */
+export function bodyOf(w: World, companyId: Id, kind: MotionKind): MotionBody {
+  return BOARD_KINDS.includes(kind) && companyOf(w, companyId).board !== null ? 'board' : 'assembly';
+}
+
+/**
+ * Who may vote on the motion and with what weight: the shares of each holder, largest
+ * first, for the shareholders; one for each director, in the order of the seats, for the board.
+ */
+export function votersOf(w: World, m: Motion): { voterId: Id; weight: number }[] {
+  if (m.body === 'board') return directorsOf(companyOf(w, m.companyId)).map((voterId) => ({ voterId, weight: 1 }));
+  return holdersOf(w, m.companyId).map(({ holderId, shares }) => ({ voterId: holderId, weight: shares }));
+}
+
+/** What the vote of that voter weighs now: their shares, or one if they sit on the board; 0 if they have no vote. */
+export function weightOf(w: World, m: Motion, voterId: Id): number {
+  const company = w.companies[m.companyId];
+  if (company === undefined) return 0;
+  if (m.body === 'board') return seatOf(company, voterId) === null ? 0 : 1;
+  return company.shares[voterId] ?? 0;
+}
 
 /** The company's motions that are open, or closed by a vote but not yet returned by `stepMotionsDay`. */
 export function pendingMotions(w: World, companyId: Id): Motion[] {
@@ -62,21 +98,33 @@ function forgetOldMotions(w: World): void {
   });
 }
 
-/** Yes and no votes, weighted by the shares held now. */
-function tally(company: Company, m: Motion): { yes: number; no: number } {
+/** Yes and no votes, weighted by the shares held now, or one for each director who sits now. */
+function tally(w: World, m: Motion): { yes: number; no: number } {
   const total = { yes: 0, no: 0 };
-  for (const [holderId, vote] of Object.entries(m.votes)) {
-    total[vote] += company.shares[Number(holderId)] ?? 0;
-  }
+  for (const [voterId, vote] of Object.entries(m.votes)) total[vote] += weightOf(w, m, Number(voterId));
   return total;
+}
+
+/** How the Chair voted, if there is one and they did: it decides a board that is split in two. */
+function chairVote(w: World, m: Motion): 'yes' | 'no' | null {
+  const chair = companyOf(w, m.companyId).board?.chairId ?? null;
+  return chair === null ? null : (m.votes[chair] ?? null);
 }
 
 /** The outcome no further vote can change, or null. Integer arithmetic only. */
 function earlyOutcome(w: World, m: Motion): Outcome | null {
   const company = companyOf(w, m.companyId);
+  const { yes, no } = tally(w, m);
+  if (m.body === 'board') {
+    const seats = company.board?.seats.length ?? 0;
+    if (2 * yes > seats) return 'passed';
+    if (2 * no > seats) return 'rejected';
+    // Everybody has voted and they are split: the Chair's vote counts twice.
+    const split = seats > 0 && yes === no && yes + no === seats ? chairVote(w, m) : null;
+    return split === null ? null : split === 'yes' ? 'passed' : 'rejected';
+  }
   const total = company.sharesOutstanding;
   if (total === 0) return null;
-  const { yes, no } = tally(company, m);
   if (m.threshold === 'simple') {
     if (2 * yes > total) return 'passed';
     return 2 * no >= total ? 'rejected' : null;
@@ -89,12 +137,16 @@ function earlyOutcome(w: World, m: Motion): Outcome | null {
 const EXTRAORDINARY: readonly MotionKind[] = ['acquisition', 'liquidation', 'ipo'];
 
 /**
- * Whether the player is to be asked about the motion, and not only free to vote:
- * by the stake from which they want the game to stop, whether or not it does stop.
+ * Whether the player is to be asked about the motion, and not only free to vote. In
+ * the assembly, by the stake from which they want the game to stop, whether or not it
+ * does stop. On a board, whenever they sit there: a seat is one head among a few, and
+ * a director who is not asked would find the items decided before looking.
  */
-export function asksPlayer(w: World, { kind, companyId }: Motion): boolean {
+export function asksPlayer(w: World, m: Motion): boolean {
   const player = playerOf(w);
   if (player === null) return false;
+  if (m.body === 'board') return weightOf(w, m, player.id) > 0;
+  const { kind, companyId } = m;
   const held = stake(w, companyId, player.id);
   return held > 0 && (EXTRAORDINARY.includes(kind) || held >= w.settings.pauseThreshold);
 }
@@ -104,10 +156,13 @@ function settledOutcome(w: World, m: Motion): Outcome | null {
   return awaitsPlayer(w, m) && asksPlayer(w, m) ? null : earlyOutcome(w, m);
 }
 
-const mayVote = (w: World, m: Motion, holderId: Id) =>
-  m.status === 'open' && (companyOf(w, m.companyId).shares[holderId] ?? 0) > 0;
+/** Whether the voting on the motion has begun: an item of a board may wait for a meeting. */
+const votingBegun = (w: World, m: Motion) => w.day >= m.votingFromDay;
 
-/** How an open motion ends whatever the holder votes, by the votes of the others so far; or null. */
+const mayVote = (w: World, m: Motion, voterId: Id) =>
+  m.status === 'open' && votingBegun(w, m) && weightOf(w, m, voterId) > 0;
+
+/** How an open motion ends whatever that holder or director votes, by the votes of the others so far; or null. */
 export function outcomeWithout(w: World, m: Motion, holderId: Id): Outcome | null {
   if (!mayVote(w, m, holderId)) return null;
   const votes = { ...m.votes };
@@ -130,19 +185,32 @@ export function decisiveVote(w: World, m: Motion, holderId: Id): 'yes' | 'no' | 
   return rejects ? 'no' : null;
 }
 
-/** Abstentions do not count; without votes the motion is rejected. */
+/**
+ * Abstentions do not count; without votes the motion is rejected. A board split in two
+ * goes the way its Chair voted, and rejects if the Chair did not vote or there is none.
+ */
 function finalOutcome(w: World, m: Motion): Outcome {
-  const { yes, no } = tally(companyOf(w, m.companyId), m);
+  const { yes, no } = tally(w, m);
+  if (m.body === 'board') return yes > no || (yes === no && chairVote(w, m) === 'yes') ? 'passed' : 'rejected';
   if (yes + no === 0) return 'rejected';
   const passed = m.threshold === 'simple' ? yes > no : 3 * yes >= 2 * (yes + no);
   return passed ? 'passed' : 'rejected';
 }
 
-/** How the vote stands now, with what `holderId` has in it. */
+/**
+ * How the vote stands now, with what `holderId` has in it. In shares for the
+ * shareholders; for a board in heads: the directors who sit, and the seats that vote
+ * in that holder's right, their own and those of their delegates.
+ */
 export function countVotes(w: World, m: Motion, holderId: Id): Omit<MotionResult, 'day'> {
   const company = companyOf(w, m.companyId);
+  if (m.body === 'board') {
+    const seats = company.board?.seats ?? [];
+    const theirs = seats.filter((seat) => seat.personId === holderId || seat.holderId === holderId).length;
+    return { ...tally(w, m), outstanding: seats.length, playerShares: theirs };
+  }
   return {
-    ...tally(company, m),
+    ...tally(w, m),
     outstanding: company.sharesOutstanding,
     playerShares: company.shares[holderId] ?? 0,
   };
@@ -155,18 +223,28 @@ function close(w: World, m: Motion, status: Exclude<Motion['status'], 'open'>): 
   m.result = { day: w.day, ...countVotes(w, m, w.playerId) };
 }
 
-/** Whether the player can still vote on the motion and has not done so. */
+/** Whether the player can vote on the motion now, with their shares or their seat, and has not done so. */
 export function awaitsPlayer(w: World, m: Motion): boolean {
   const player = playerOf(w);
   return player !== null && !player.state.gameOver
-    && m.status === 'open' && m.votes[player.id] === undefined
-    && (w.companies[m.companyId]?.shares[player.id] ?? 0) > 0;
+    && m.status === 'open' && votingBegun(w, m) && m.votes[player.id] === undefined
+    && weightOf(w, m, player.id) > 0;
 }
 
-/** Lists again what waits for the player, after votes, trades and closings. */
+/** The companies whose votes may be the holder's to cast: those they hold and those where they sit; ascending. */
+export function companiesWithAVote(w: World, holderId: Id): Id[] {
+  const held = companiesOf(w, holderId);
+  const sat = rolesOf(w, holderId)
+    .filter((role) => (role.kind === 'director' || role.kind === 'chair') && !held.includes(role.companyId))
+    .map((role) => role.companyId);
+  // Each list is ascending, and where a delegate sits in their right they hold shares.
+  return sat.length === 0 ? held : [...held, ...sat].sort((a, b) => a - b);
+}
+
+/** Lists again what waits for the player, after votes, trades, meetings and closings. */
 export function refreshAttention(w: World): void {
   if (w.playerId === null) return;
-  w.attention.motionIds = companiesOf(w, w.playerId)
+  w.attention.motionIds = companiesWithAVote(w, w.playerId)
     .flatMap((id) => pendingMotions(w, id))
     .filter((m) => awaitsPlayer(w, m))
     .map((m) => m.id)
@@ -175,14 +253,26 @@ export function refreshAttention(w: World): void {
   w.attention.bidIds = Object.keys(w.player?.bids ?? {}).map(Number);
 }
 
+/**
+ * Puts a motion to the body that decides its kind. An item of a board may wait for
+ * its next meeting, at the start of the coming quarter (`atNextMeeting`): nobody votes
+ * on it before; the shareholders have no meetings, and vote at once. Kinds that only
+ * a board decides cannot be opened where there is none.
+ */
 export function openMotion(
   w: World,
   companyId: Id,
   kind: MotionKind,
   proposerId: Id | null,
   payload: Record<string, number> = {},
+  o: { atNextMeeting?: boolean } = {},
 ): Motion {
   const company = companyOf(w, companyId);
+  const body = bodyOf(w, companyId, kind);
+  if (body === 'assembly' && BOARD_ONLY.includes(kind)) {
+    throw new Error(`company ${companyId} has no board to decide a ${kind} motion`);
+  }
+  const votingFromDay = body === 'board' && o.atNextMeeting === true ? nextQuarterStart(w.day) : w.day;
   const duplicate = pendingMotions(w, companyId).some(
     (m) => m.status === 'open' && m.kind === kind,
   );
@@ -192,17 +282,18 @@ export function openMotion(
     companyId,
     kind,
     proposerId,
-    body: 'assembly',
+    body,
     openedDay: w.day,
-    votingFromDay: w.day,
-    deadlineDay: w.day + w.pack.params.motionDays,
+    votingFromDay,
+    deadlineDay: votingFromDay + w.pack.params.motionDays,
     deferredOnce: false,
     backers: [],
-    order: 0,
-    threshold: THRESHOLDS[kind],
+    order: body === 'board' ? (ORDER[kind] ?? 0) : 0,
+    // One head one vote, and more heads for than against: a board has no larger majorities.
+    threshold: body === 'board' ? 'simple' : THRESHOLDS[kind],
     votes: {},
-    // A vote on the CEO is a vote on that person: it names them, and lapses if they go first.
-    payload: kind === 'replaceCeo' ? { ceoId: company.ceoId, ...payload } : { ...payload },
+    // A vote on the CEO, or on their pay, is a vote on that person: it names them, and lapses if they go first.
+    payload: ABOUT_CEO.includes(kind) ? { ceoId: company.ceoId, ...payload } : { ...payload },
     status: 'open',
     reported: false,
   };
@@ -213,6 +304,14 @@ export function openMotion(
   return motion;
 }
 
+/** Whether the board of the company is voting on an item now: open, and no longer waiting for a meeting. */
+export function isBoardVoting(w: World, c: Company): boolean {
+  return c.pendingMotionIds.some((id) => {
+    const m = w.motions[id]!;
+    return m.body === 'board' && m.status === 'open' && votingBegun(w, m);
+  });
+}
+
 /** True if an acquisition or a listing is being voted, or has passed but is not applied yet. */
 export function isDecidingExit(w: World, companyId: Id): boolean {
   return pendingMotions(w, companyId).some(
@@ -220,17 +319,69 @@ export function isDecidingExit(w: World, companyId: Id): boolean {
   );
 }
 
-/** Records or replaces a vote; closes the motion if that settles it and the player is not still being asked. */
-export function castVote(w: World, motionId: Id, holderId: Id, vote: 'yes' | 'no'): void {
+/** The open motion with that id; throws if there is none or it is closed. */
+function openMotionOf(w: World, motionId: Id): Motion {
   const motion = w.motions[motionId];
   if (motion === undefined) throw new Error(`unknown motion ${motionId}`);
   if (motion.status !== 'open') throw new Error(`motion ${motionId} is not open`);
-  if ((companyOf(w, motion.companyId).shares[holderId] ?? 0) === 0) {
-    throw new Error(`holder ${holderId} has no shares of company ${motion.companyId}`);
+  return motion;
+}
+
+/**
+ * Records or replaces the vote of a holder, or of a director; closes the motion if
+ * that settles it and the player is not still being asked. Throws for whoever has no
+ * vote there, and before the meeting an item waits for.
+ */
+export function castVote(w: World, motionId: Id, voterId: Id, vote: 'yes' | 'no'): void {
+  const motion = openMotionOf(w, motionId);
+  if (weightOf(w, motion, voterId) === 0) {
+    throw new Error(motion.body === 'board'
+      ? `person ${voterId} has no seat on the board of company ${motion.companyId}`
+      : `holder ${voterId} has no shares of company ${motion.companyId}`);
   }
-  motion.votes[holderId] = vote;
+  if (!votingBegun(w, motion)) throw new Error(`motion ${motionId} is not voted before day ${motion.votingFromDay}`);
+  motion.votes[voterId] = vote;
   const outcome = settledOutcome(w, motion);
   if (outcome !== null) close(w, motion, outcome);
+}
+
+/** The open item of a board with that id; throws if it is not one. */
+function openItemOf(w: World, motionId: Id): Motion {
+  const motion = openMotionOf(w, motionId);
+  if (motion.body !== 'board') throw new Error(`motion ${motionId} is not an item of a board`);
+  return motion;
+}
+
+/** Notes that a director asks for an item: what most of them ask for, the Chair cannot put off. */
+export function addBacker(w: World, motionId: Id, directorId: Id): void {
+  const motion = openItemOf(w, motionId);
+  if (weightOf(w, motion, directorId) === 0) {
+    throw new Error(`person ${directorId} has no seat on the board of company ${motion.companyId}`);
+  }
+  if (!motion.backers.includes(directorId)) insertAscending(motion.backers, directorId);
+}
+
+/**
+ * The Chair puts an item off to the next meeting, at the start of the coming quarter:
+ * what had been voted is forgotten. Once only for each item; not once the voting has
+ * gone on for a day; and never an item that most directors asked for, a change of CEO
+ * or the election of a Chair, which may be their own removal.
+ */
+export function deferItem(
+  w: World, motionId: Id, byPersonId: Id,
+): 'ok' | 'notChair' | 'tooLate' | 'alreadyDeferred' | 'protected' {
+  const motion = openItemOf(w, motionId);
+  const board = companyOf(w, motion.companyId).board;
+  if (board === null || board.chairId !== byPersonId) return 'notChair';
+  if (w.day > motion.votingFromDay) return 'tooLate';
+  if (motion.deferredOnce) return 'alreadyDeferred';
+  const askedByMost = motion.backers.length * 2 > board.seats.length;
+  if (motion.kind === 'replaceCeo' || motion.kind === 'electChair' || askedByMost) return 'protected';
+  motion.votes = {};
+  motion.votingFromDay = nextQuarterStart(w.day);
+  motion.deadlineDay = motion.votingFromDay + w.pack.params.motionDays;
+  motion.deferredOnce = true;
+  return 'ok';
 }
 
 /** Whether the holder's stake gives them the right to put a motion on the agenda. */
@@ -291,14 +442,15 @@ function isInFavour(w: World, c: Company, m: Motion, holderId: Id, isFund: boole
 }
 
 /**
- * Collects the AI votes of motions opened yesterday, closes what is due, or settled
- * without the player being asked, and returns every motion passed or rejected since the previous call
- * (votes cast in between included), by ascending id. `voteOf` returning null
- * means abstaining.
+ * Collects the votes of whoever is run by the game on the motions whose voting began
+ * yesterday, closes what is due, or settled without the player being asked, and
+ * returns every motion passed or rejected since the previous call (votes cast in
+ * between included), by ascending id. `voteOf` is asked for each holder, or for each
+ * director; returning null means abstaining.
  */
 export function stepMotionsDay(
   w: World,
-  voteOf: (m: Motion, holderId: Id) => 'yes' | 'no' | null,
+  voteOf: (m: Motion, voterId: Id) => 'yes' | 'no' | null,
 ): Motion[] {
   const resolved: Motion[] = [];
   for (const id of w.motionIds) {
@@ -306,11 +458,11 @@ export function stepMotionsDay(
     if (m.reported || m.status === 'void') continue;
     const company = companyOf(w, m.companyId);
     if (m.status === 'open') {
-      if (w.day === m.openedDay + 1) {
-        for (const { holderId } of holdersOf(w, m.companyId)) {
-          if (m.votes[holderId] !== undefined) continue;
-          const vote = voteOf(m, holderId);
-          if (vote !== null) m.votes[holderId] = vote;
+      if (w.day === m.votingFromDay + 1) {
+        for (const { voterId } of votersOf(w, m)) {
+          if (m.votes[voterId] !== undefined) continue;
+          const vote = voteOf(m, voterId);
+          if (vote !== null) m.votes[voterId] = vote;
         }
       }
       const outcome = settledOutcome(w, m) ?? (w.day >= m.deadlineDay ? finalOutcome(w, m) : null);
@@ -325,20 +477,40 @@ export function stepMotionsDay(
   return resolved;
 }
 
-/** Whether the motion is about a CEO who no longer leads the company. */
+/** Whether the motion is about a CEO, to remove them or to pay them, who no longer leads the company. */
 export function namesFormerCeo(c: Company, m: Motion): boolean {
-  return m.kind === 'replaceCeo' && m.payload.ceoId !== undefined && m.payload.ceoId !== c.ceoId;
+  return ABOUT_CEO.includes(m.kind) && m.payload.ceoId !== undefined && m.payload.ceoId !== c.ceoId;
+}
+
+/** Cancels those of the company's motions still awaiting an outcome that have lost their object. */
+function voidLapsed(w: World, c: Company, hasLapsed: (m: Motion) => boolean): void {
+  const lapsed = pendingMotions(w, c.id).filter(hasLapsed);
+  if (lapsed.length === 0) return;
+  for (const m of lapsed) close(w, m, 'void');
+  c.pendingMotionIds = c.pendingMotionIds.filter((id) => !lapsed.some((m) => m.id === id));
 }
 
 /**
  * Once somebody else leads the company, cancels the votes still awaiting an outcome
- * on removing whoever led it before: they must not fall on the successor.
+ * on removing whoever led it before, or on their pay: they must not fall on the successor.
  */
 export function voidFormerCeoMotions(w: World, c: Company): void {
-  const lapsed = pendingMotions(w, c.id).filter((m) => namesFormerCeo(c, m));
-  if (lapsed.length === 0) return;
-  for (const m of lapsed) close(w, m, 'void');
-  c.pendingMotionIds = c.pendingMotionIds.filter((id) => !lapsed.some((m) => m.id === id));
+  voidLapsed(w, c, (m) => namesFormerCeo(c, m));
+}
+
+/**
+ * What a director who has just left the board of the company leaves behind: on the
+ * items still open their vote no longer counts and they no longer ask for anything,
+ * and a vote to make them Chair has lost its object. Called by whoever takes a seat away.
+ */
+export function unseat(w: World, c: Company, personId: Id): void {
+  if (c.pendingMotionIds.length === 0) return;
+  voidLapsed(w, c, (m) => m.kind === 'electChair' && m.payload.personId === personId);
+  for (const m of pendingMotions(w, c.id)) {
+    if (m.body !== 'board' || m.status !== 'open') continue;
+    delete m.votes[personId];
+    if (m.backers.includes(personId)) m.backers = m.backers.filter((id) => id !== personId);
+  }
 }
 
 /**

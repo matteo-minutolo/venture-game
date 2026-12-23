@@ -10,7 +10,7 @@ import { MAX_STORY } from './story';
 import { attentionOf, compareRoles, rolesOf } from './roles';
 import { escrowExpected } from './rounds';
 import { COURSES, ESCROW, PUBLIC } from './types';
-import type { Board, Company, ExecArea, Id, Role, RoleKind, SeatKind, World } from './types';
+import type { Board, Company, ExecArea, Id, Motion, Role, RoleKind, SeatKind, World } from './types';
 
 /** The smallest board the game knows. */
 const MIN_BOARD = 3;
@@ -157,6 +157,21 @@ function checkCapTables(w: World, report: Report): void {
   if (starts !== holdings) report(`heldSince has ${starts} entries, there are ${holdings} holdings`);
 }
 
+/** A board counts heads by a plain majority, and on an open item only who sits has voted or asked for it. */
+function checkBoardItem(m: Motion, company: Company | undefined, report: Report): void {
+  if (m.threshold !== 'simple') report(`motion ${m.id} of a board needs ${m.threshold}`);
+  if (m.status !== 'open' || company === undefined) return;
+  if (company.board === null) {
+    report(`motion ${m.id} is open for the board of company ${company.id}, which has none`);
+    return;
+  }
+  const sitting = new Set(company.board.seats.map((seat) => seat.personId));
+  for (const key of Object.keys(m.votes)) {
+    if (!sitting.has(Number(key))) report(`motion ${m.id}: ${key} has voted and has no seat`);
+  }
+  for (const id of m.backers) if (!sitting.has(id)) report(`motion ${m.id}: ${id} asks for it and has no seat`);
+}
+
 function checkMotions(w: World, report: Report): void {
   let pending = 0;
   for (const m of Object.values(w.motions)) {
@@ -169,6 +184,12 @@ function checkMotions(w: World, report: Report): void {
     if (m.status === 'open' && company === undefined) {
       report(`motion ${m.id} is open for missing company ${m.companyId}`);
     }
+    if (m.body !== 'assembly' && m.body !== 'board') report(`motion ${m.id} is of the body ${String(m.body)}`);
+    if (!(m.votingFromDay >= m.openedDay && m.deadlineDay >= m.votingFromDay)) {
+      report(`motion ${m.id} is opened on ${m.openedDay}, voted from ${m.votingFromDay}, due on ${m.deadlineDay}`);
+    }
+    if (!isAscending(m.backers)) report(`motion ${m.id}: backers not ascending`);
+    if (m.body === 'board') checkBoardItem(m, company, report);
     if (m.reported || m.status === 'void') continue;
     pending += 1;
     if (company !== undefined && !company.pendingMotionIds.includes(m.id)) {

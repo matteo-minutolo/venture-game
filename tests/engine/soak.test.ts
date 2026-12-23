@@ -38,7 +38,9 @@ function quietWorld(): World {
 /** Has the shareholders sell the whole company in two days: the script sees an offer the day before the vote. */
 function sell(w: World, c: Company, acquirerId: Id, pricePerShare: Cents): void {
   const offer = openMotion(w, c.id, 'acquisition', null, { acquirerId, pricePerShare });
-  offer.openedDay += 1; // as if opened by the tick of tomorrow
+  // As if opened by the tick of tomorrow: nobody run by the game is asked before the holders here have voted.
+  offer.openedDay += 1;
+  offer.votingFromDay += 1;
   advanceDays(w, 1);
   for (const id of Object.keys(c.shares).map(Number)) {
     if (offer.status === 'open') castVote(w, offer.id, id, 'yes');

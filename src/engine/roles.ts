@@ -3,7 +3,7 @@
  * `execs`, `board`), and what the posts cost in attention. This is the only
  * module that writes `World.roles`.
  */
-import type { Company, ExecArea, Id, Role, RoleKind, World } from './types';
+import type { Company, ExecArea, Id, Role, RoleKind, Seat, World } from './types';
 
 /** The order of the posts of a person within one company. */
 const KINDS: readonly RoleKind[] = ['shareholder', 'director', 'chair', 'cLevel', 'ceo'];
@@ -23,6 +23,16 @@ const isPost = (r: Role, companyId: Id, kind: RoleKind, area: ExecArea | null) =
 /** The posts of a person, by ascending company, then kind, then area. */
 export function rolesOf(w: World, personId: Id): readonly Role[] {
   return w.roles[personId] ?? NONE;
+}
+
+/** Who sits on the board of the company, in the order of the seats; nobody without a board. */
+export function directorsOf(c: Company): Id[] {
+  return c.board === null ? [] : c.board.seats.map((seat) => seat.personId);
+}
+
+/** The seat the person has on the board of the company, if any. */
+export function seatOf(c: Company, personId: Id): Seat | null {
+  return c.board?.seats.find((seat) => seat.personId === personId) ?? null;
 }
 
 /** Records a post; the company must say the same (see `checkRoles` in invariants.ts). */

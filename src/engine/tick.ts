@@ -2,7 +2,7 @@
  * The passage of time: calls the steps of every module in a fixed order.
  * Changing the order changes the history of every seed.
  */
-import { syncBoard } from './board';
+import { seatOf, syncBoard } from './board';
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
@@ -83,16 +83,52 @@ function applyMotion(w: World, m: Motion): boolean {
 }
 
 /**
- * Applies the motions resolved today, by ascending id. Once one of them has sold
- * or ended a company, what its former shareholders also decided no longer counts.
+ * The motions resolved today in the order they are carried out: by ascending id, but
+ * the items of one board take, among the places they have, the order of its day
+ * (`Motion.order`, then id): a new CEO before a dividend, whichever was asked first.
+ */
+function inOrderOfTheDay(resolved: Motion[]): Motion[] {
+  const places = new Map<Id, number[]>();
+  resolved.forEach((m, i) => {
+    if (m.body !== 'board') return;
+    const at = places.get(m.companyId);
+    if (at === undefined) places.set(m.companyId, [i]);
+    else at.push(i);
+  });
+  const ordered = [...resolved];
+  for (const at of places.values()) {
+    if (at.length < 2) continue;
+    const items = at.map((i) => resolved[i]!).sort((a, b) => a.order - b.order || a.id - b.id);
+    at.forEach((i, n) => (ordered[i] = items[n]!));
+  }
+  return ordered;
+}
+
+/**
+ * Applies the motions resolved today, by ascending id and, within a board, in the
+ * order of its day. Once one of them has sold or ended a company, what its former
+ * shareholders and its board also decided no longer counts.
  */
 function applyMotions(w: World, resolved: Motion[]): void {
-  resolved.forEach((motion, i) => {
+  const ordered = inOrderOfTheDay(resolved);
+  ordered.forEach((motion, i) => {
     if (!applyMotion(w, motion)) return;
-    for (const later of resolved.slice(i + 1)) {
+    for (const later of ordered.slice(i + 1)) {
       if (later.companyId === motion.companyId) later.status = 'void';
     }
   });
+}
+
+/**
+ * How whoever is run by the game votes. A shareholder, out of their own interest. A
+ * director, for now, as the holder in whose right they sit would vote as a shareholder,
+ * or by their own judgement if they sit by nobody's right; and a delegate of the
+ * player says nothing: the board waits for the player.
+ */
+function voteOf(w: World, m: Motion, voterId: Id): 'yes' | 'no' | null {
+  if (m.body !== 'board') return aiVote(w, m, voterId);
+  const holderId = seatOf(w.companies[m.companyId]!, voterId)?.holderId ?? voterId;
+  return aiVote(w, m, holderId);
 }
 
 /** Tells the player how a vote in one of their companies ended. */
@@ -106,10 +142,15 @@ function reportMotion(w: World, m: Motion): void {
 function stepDay(w: World): void {
   resetDailyTrading(w);
   stepPricesDay(w);
-  const resolved = stepMotionsDay(w, (m, holderId) => aiVote(w, m, holderId));
+  const resolved = stepMotionsDay(w, (m, voterId) => voteOf(w, m, voterId));
   // Before any outcome, which may leave the player without shares.
   for (const motion of resolved) reportMotion(w, motion);
   applyMotions(w, resolved);
+  // A board that was voting had kept its seats as they were: it follows the shares again.
+  for (const { body, companyId } of resolved) {
+    const company = w.companies[companyId];
+    if (body === 'board' && company !== undefined) syncBoard(w, company);
+  }
   stepRoundsDay(w, (company) => syncBoard(w, company));
   stepPlayerDay(w);
 }

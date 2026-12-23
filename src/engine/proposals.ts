@@ -1,5 +1,5 @@
 /** The motions a shareholder with enough of a company may put on its agenda, and when they may not. */
-import { castVote, canPropose, isDecidingExit, openMotion, pendingMotions } from './governance';
+import { castVote, canPropose, isDecidingExit, openMotion, pendingMotions, weightOf } from './governance';
 import { dividendOf, dividendPerShare, dividendReserve } from './lifecycle';
 import { balance } from './ledger';
 import { isRaising } from './rounds';
@@ -105,7 +105,11 @@ export function proposeMotion(
   return { ok: true };
 }
 
-/** The player's vote, in place of any earlier one; it weighs their shares and no more. */
+/**
+ * The player's vote, in place of any earlier one: it weighs their shares in the
+ * assembly, one head on a board where they sit; refused where they have no vote, and
+ * before the meeting an item waits for.
+ */
 export function voteOnMotion(
   w: World,
   player: Id,
@@ -114,8 +118,8 @@ export function voteOnMotion(
 ): CommandResult {
   const motion = w.motions[motionId];
   if (motion?.status !== 'open') return { ok: false, error: 'notFound' };
-  const held = w.companies[motion.companyId]?.shares[player] ?? 0;
-  if (held === 0 || (vote !== 'yes' && vote !== 'no')) return { ok: false, error: 'notAllowed' };
+  const hasVote = weightOf(w, motion, player) > 0 && w.day >= motion.votingFromDay;
+  if (!hasVote || (vote !== 'yes' && vote !== 'no')) return { ok: false, error: 'notAllowed' };
   castVote(w, motionId, player, vote);
   return { ok: true };
 }

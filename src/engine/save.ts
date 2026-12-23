@@ -336,6 +336,25 @@ function roundDamage(what: string, round: Record<string, unknown>, problems: str
   }
 }
 
+/** Which body votes a motion, from when, and what a Chair and the directors may have done to it. */
+function motionDamage(
+  what: string,
+  motion: Record<string, unknown>,
+  problems: string[],
+  numbers: (what: string, record: unknown, fields: string[]) => void,
+): void {
+  const { body, deferredOnce, backers } = motion;
+  if (body !== 'assembly' && body !== 'board') problems.push(`${what}.body: neither the assembly nor the board`);
+  numbers(what, motion, ['votingFromDay', 'order']);
+  if (typeof deferredOnce !== 'boolean') problems.push(`${what}.deferredOnce: neither true nor false`);
+  if (!Array.isArray(backers)) problems.push(`${what}.backers: not a list`);
+  else {
+    backers.forEach((personId: unknown, i) => {
+      if (!Number.isFinite(personId)) problems.push(`${what}.backers.${i}: not a person`);
+    });
+  }
+}
+
 /**
  * Damage inside the fields that `checkInvariants` does not look for, and that
  * would otherwise show only while playing, or not at all. `raw` has the shape of
@@ -365,6 +384,9 @@ function damageIn(w: World): string[] {
   }
   for (const [key, round] of Object.entries<unknown>(w.rounds)) {
     if (isRecord(round)) roundDamage(`rounds.${key}`, round, problems);
+  }
+  for (const [key, motion] of Object.entries<unknown>(w.motions)) {
+    if (isRecord(motion)) motionDamage(`motions.${key}`, motion, problems, numbers);
   }
   // Written to every 1 January (see `stepFameYear`).
   const career: unknown = w.player?.careerHistory;

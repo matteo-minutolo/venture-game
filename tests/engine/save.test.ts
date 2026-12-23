@@ -7,6 +7,7 @@ import { addPlayer, applyCommand } from '../../src/engine/player';
 import { deserialize, migrations, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { syncBoard } from '../../src/engine/board';
 import { openRound } from '../../src/engine/rounds';
+import { openMotion } from '../../src/engine/governance';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
@@ -152,6 +153,7 @@ describe('serialize / deserialize', () => {
     const world = createWorld(pack, { seed: 2, scale: 0.02 });
     const company = world.companyIds[0]!;
     const round = openRound(world, company, 1_000_000_00).id;
+    const motion = openMotion(world, company, 'seekSale', null).id;
     const sector = pack.sectors[1]!.id;
     it.each<[string, (raw: any) => void, string]>([
       ['an empty economy', (raw) => (raw.macro = {}), 'macro.sentiment'],
@@ -184,6 +186,16 @@ describe('serialize / deserialize', () => {
       ['a round that offers a seat perhaps', (raw) => (raw.rounds[round].seatOffered = 1), `rounds.${round}.seatOffered`],
       ['a round with no list of who asks for a seat', (raw) => delete raw.rounds[round].seatRequests, `rounds.${round}.seatRequests`],
       ['a round whose seat is asked for by something that is nobody', (raw) => (raw.rounds[round].seatRequests = [null]), `rounds.${round}.seatRequests.0`],
+      ['a motion of no body', (raw) => delete raw.motions[motion].body, `motions.${motion}.body`],
+      ['a motion of a body there is not', (raw) => (raw.motions[motion].body = 'senate'), `motions.${motion}.body`],
+      ['a motion voted from no day', (raw) => delete raw.motions[motion].votingFromDay, `motions.${motion}.votingFromDay`],
+      ['a motion voted from a day that is not one', (raw) => (raw.motions[motion].votingFromDay = '1 aprile'), `motions.${motion}.votingFromDay`],
+      ['a motion that does not say whether it was put off', (raw) => delete raw.motions[motion].deferredOnce, `motions.${motion}.deferredOnce`],
+      ['a motion put off perhaps', (raw) => (raw.motions[motion].deferredOnce = 0), `motions.${motion}.deferredOnce`],
+      ['a motion with no list of who asked for it', (raw) => delete raw.motions[motion].backers, `motions.${motion}.backers`],
+      ['a motion asked for by something that is nobody', (raw) => (raw.motions[motion].backers = [null]), `motions.${motion}.backers.0`],
+      ['a motion with no place in the order of the day', (raw) => delete raw.motions[motion].order, `motions.${motion}.order`],
+      ['a motion whose place is not a number', (raw) => (raw.motions[motion].order = 'first'), `motions.${motion}.order`],
       ['an empty generator', (raw) => (raw.rng = {}), 'rng.a'],
       ['a broken generator', (raw) => (raw.rng.d = null), 'rng.d'],
       ['a person who is not one', (raw) => (raw.persons[5] = 7), 'persons.5'],

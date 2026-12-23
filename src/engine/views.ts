@@ -10,8 +10,8 @@ import { companiesOf, holdersOf, isFounder, stake } from './captable';
 import { accessOf, employeesSeen, estimate, growthTrend, nameCounts, stars } from './knowledge';
 import { balance } from './ledger';
 import {
-  asksPlayer, awaitsPlayer, canPropose, countVotes, decisiveVote, isDecidingExit, namesFormerCeo, outcomeWithout,
-  pendingMotions, THRESHOLDS,
+  asksPlayer, awaitsPlayer, canPropose, companiesWithAVote, countVotes, decisiveVote, isDecidingExit, namesFormerCeo,
+  outcomeWithout, pendingMotions, THRESHOLDS, weightOf,
 } from './governance';
 import { FORCED_SALE_MONTHS, LAST_MONTH } from './insolvency';
 import { dividendDue, dividendPerShare } from './lifecycle';
@@ -138,11 +138,11 @@ function knownNetWorth(w: World, obs: Id): Estimate {
   return total;
 }
 
-/** Open votes of the companies the observer holds. */
+/** Open votes in which the observer has a vote: of the companies they hold, and of the boards they sit on. */
 function openMotionsOf(w: World, obs: Id): Motion[] {
-  return companiesOf(w, obs)
+  return companiesWithAVote(w, obs)
     .flatMap((id) => pendingMotions(w, id))
-    .filter((m) => m.status === 'open');
+    .filter((m) => m.status === 'open' && weightOf(w, m, obs) > 0);
 }
 
 /** Open votes in which the player has a say and has not said it; none for any other observer. */
@@ -747,7 +747,8 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
       access !== 'holder'
         ? []
         : pendingMotions(w, c.id)
-            .filter((m) => m.status === 'open')
+            // A board is a room: its open items are for who sits there.
+            .filter((m) => m.status === 'open' && (m.body === 'assembly' || weightOf(w, m, obs) > 0))
             .map((m) => motionView(w, obs, m)),
     dealFrozen: isDecidingExit(w, c.id),
     canPropose: obs === w.playerId && canPropose(w, c.id, obs),

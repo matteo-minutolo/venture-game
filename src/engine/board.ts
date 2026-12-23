@@ -9,11 +9,14 @@ import { fameOf } from './fame';
 import { addNews } from './news';
 import { createPerson } from './people';
 import { drawDistinct } from './rng';
-import { addRole, attentionCost, attentionOf, canTake, removeRole, rolesOf } from './roles';
+import { isBoardVoting, unseat } from './governance';
+import { addRole, attentionCost, attentionOf, canTake, removeRole, rolesOf, seatOf } from './roles';
 import { PUBLIC } from './types';
 import type { Board, BoardBlocs, Company, Id, InvestorRight, Seat, SeatKind, World } from './types';
 
 export type { Bloc, BoardBlocs } from './types';
+// Here for whoever asks about a board; they live with the posts, which the votes read too.
+export { directorsOf, seatOf } from './roles';
 
 export interface SeatClaim {
   holderId: Id;
@@ -69,15 +72,6 @@ export function boardSize(w: World, c: Company, claims: number): number {
   return Math.min(maxSize, Math.max(sizeByStage[c.stage], claims));
 }
 
-/** Who sits, in the order of the seats; nobody without a board. */
-export function directorsOf(c: Company): Id[] {
-  return c.board === null ? [] : c.board.seats.map((seat) => seat.personId);
-}
-
-export function seatOf(c: Company, personId: Id): Seat | null {
-  return c.board?.seats.find((seat) => seat.personId === personId) ?? null;
-}
-
 function isLiving(w: World, personId: Id): boolean {
   const person = w.persons[personId];
   return person !== undefined && person.deathDay === null;
@@ -93,7 +87,10 @@ function sit(w: World, c: Company, personId: Id, kind: SeatKind, holderId: Id | 
   addRole(w, { personId, companyId: c.id, kind: 'director', area: null, sinceDay: w.day });
 }
 
-/** Leaves the seat the person has on the board of the company, and the chair with it; nothing if they have none. */
+/**
+ * Leaves the seat the person has on the board of the company, and the chair with it;
+ * nothing if they have none. What they had said on the items still open goes with them.
+ */
 export function leaveSeat(w: World, c: Company, personId: Id): void {
   const { board } = c;
   if (board === null || !board.seats.some((seat) => seat.personId === personId)) return;
@@ -101,6 +98,7 @@ export function leaveSeat(w: World, c: Company, personId: Id): void {
   board.seats = board.seats.filter((seat) => seat.personId !== personId);
   if (wasChair) board.chairId = null;
   removeRole(w, personId, c.id, wasChair ? 'chair' : 'director');
+  unseat(w, c, personId);
 }
 
 /** Leaves every seat the person has, on every board, and every chair. */
@@ -208,6 +206,11 @@ const count = (seats: Seat[], holderId: Id | null) => seats.filter((seat) => sea
  * by right, and how many are left for independents. With `direct`, as when a world is
  * made, the vacant seats and the chair are filled without a vote; otherwise they wait
  * for one. True if a seat was given, taken or changed its ground.
+ *
+ * While the board is voting on an item it keeps its size and nobody is sent away to
+ * make room: whoever loses the right to a seat leaves it at once, but a new right
+ * takes a seat only if one is vacant, and otherwise waits for the vote to close.
+ * Buying and selling a few shares must not change who counts the heads, or how many.
  */
 export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): boolean {
   if (c.board === null && !hasOutsideHolder(w, c)) return false;
@@ -219,8 +222,9 @@ export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): b
   if (board.investorRights.some((right) => !stands(right, c.shares))) {
     board.investorRights = board.investorRights.filter((right) => stands(right, c.shares));
   }
+  const voting = isBoardVoting(w, c);
   const claims = seatClaims(w, c);
-  board.size = boardSize(w, c, claims.length);
+  if (!voting) board.size = boardSize(w, c, claims.length);
   const kept = claims.slice(0, board.size);
 
   // Seats by right: each holder keeps as many as it has rights, its own before those of its delegates.
@@ -244,7 +248,7 @@ export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): b
 
   // Independents have what is left: beyond that, the newest go.
   const independents = board.seats.filter((seat) => seat.holderId === null);
-  for (const seat of independents.slice(Math.max(0, board.size - kept.length))) {
+  for (const seat of voting ? [] : independents.slice(Math.max(0, board.size - kept.length))) {
     leaveSeat(w, c, seat.personId);
     changed = true;
   }
@@ -255,6 +259,8 @@ export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): b
     const nth = (seen.get(holderId) ?? 0) + 1;
     seen.set(holderId, nth);
     if (nth <= (held.get(holderId) ?? 0)) continue;
+    // Only while a vote is on can the board be full here: the right waits for it to close.
+    if (board.seats.length >= board.size) break;
     const sitsThemself = isLiving(w, holderId) && seatOf(c, holderId) === null && canTake(w, holderId, 'director', c.id);
     sit(w, c, sitsThemself ? holderId : recruitDirector(w, c), kind, holderId);
     changed = true;

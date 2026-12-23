@@ -1,7 +1,7 @@
 /** Layer 1 as a whole, in one sitting: every action of a player, and nothing lost by saving, reloading or importing. */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { dateOf, newGame, runUntil } from './helpers';
+import { dateOf, newGame, openWorld, runUntil } from './helpers';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const goTo = (page: Page, name: string) => page.getByRole('link', { name }).first().click();
@@ -36,22 +36,19 @@ async function subscribe(page: Page, rounds: number, amount: string): Promise<vo
   await expect(button(page, `Tue sottoscrizioni (${rounds})`)).toBeVisible();
 }
 
-/** Buys listed shares until the player has a say in a vote that is open, and stays on that company's page. */
-async function buyWithVote(page: Page): Promise<string> {
-  for (let i = 0; i < 6; i++) {
-    await goTo(page, 'Mercato');
-    await button(page, 'In borsa').click();
-    // Not before the list has only listed companies: the rows of before the filter stay for a moment.
-    const row = page.locator('[data-index]').nth(i);
-    await expect(row).toContainText('In borsa');
-    await row.locator('.company-link').click();
-    await shares(page).fill('10');
-    await button(page, 'Compra').click();
-    await confirm(page);
-    await expect(page.getByTestId('action-panel')).toContainText('Possiedi 10 azioni');
-    if (await page.getByTestId('motion-card').count() > 0) return page.getByTestId('company-name').innerText();
-  }
-  throw new Error('no vote is open in the largest listed companies');
+/** Buys shares of the largest listed company, and stays on its page. */
+async function buyListed(page: Page): Promise<string> {
+  await goTo(page, 'Mercato');
+  await button(page, 'In borsa').click();
+  // Not before the list has only listed companies: the rows of before the filter stay for a moment.
+  const row = page.locator('[data-index]').first();
+  await expect(row).toContainText('In borsa');
+  await row.locator('.company-link').click();
+  await shares(page).fill('10');
+  await button(page, 'Compra').click();
+  await confirm(page);
+  await expect(page.getByTestId('action-panel')).toContainText('Possiedi 10 azioni');
+  return page.getByTestId('company-name').innerText();
 }
 
 async function sellListed(page: Page, count: string): Promise<void> {
@@ -100,11 +97,11 @@ test('from a new game to a save that gives everything back', async ({ page }) =>
   await subscribe(page, 8, '20.000');
   await expect(page.getByTestId('cash')).toHaveText('€ 340.000');
 
-  // A listed share is bought and sold at once, and gives a vote.
-  const listed = await buyWithVote(page);
+  // A listed share is bought and sold at once. It gives no vote on a dividend any more: that is
+  // for the board, where a few shares give no seat (a vote kept through a save is in the test below).
+  const listed = await buyListed(page);
   await sellListed(page, '4');
   await expect(page.getByTestId('action-panel')).toContainText('Possiedi 6 azioni');
-  await voteYes(page);
 
   // The rounds close: slowly enough to stop before the first of February.
   await runUntil(page, '2027-01-18', '2');
@@ -132,8 +129,6 @@ test('from a new game to a save that gives everything back', async ({ page }) =>
   expect(before.Portafoglio).toContain(company);
   expect(before['Tue vendite']).toContain(company);
   expect(before['Tue offerte']).toContain(company);
-  expect(before.Decisioni).toContain(listed);
-  expect(before.Decisioni).toContain('Hai votato a favore');
 
   await button(page, 'Salva').click();
   await expect(page.getByTestId('done-notice')).toHaveText('Partita salvata nel posto 1');
@@ -155,9 +150,10 @@ test('from a new game to a save that gives everything back', async ({ page }) =>
 test('a game exported, deleted and imported is the same game', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  await newGame(page, { start: 'medium' });
+  // A fifth of a company, and the seat on its board that comes with it: the board votes on its CEO.
+  await openWorld(page, 'vote');
   await subscribe(page, 2, '20.000');
-  await buyWithVote(page);
+  await goTo(page, 'Decisioni');
   // The vote is still open here, and so are the rounds.
   await voteYes(page);
   const before = await stateOf(page);

@@ -5,7 +5,7 @@
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import {
   addPlayer, applyCommand, balance, castVote, checkInvariants, companyView, createWorld, holdersOf, loadDataPack,
-  openMotion, openRound, syncBoard, transfer, transferShares, WORLD,
+  openMotion, openRound, syncBoard, transfer, transferShares, votersOf, WORLD,
 } from '../src/engine';
 import { onPlayerPurchase } from '../src/engine/playerBooks';
 import type { Company, Id, MotionKind, World } from '../src/engine';
@@ -75,7 +75,7 @@ const WORLDS: Record<string, () => World> = {
     return w;
   },
 
-  /** 20% of a company whose shareholders vote on its CEO. */
+  /** 20% of a company, and so a seat on its board, which votes on its CEO. */
   vote() {
     const { w, player, privates } = firstDay();
     const c = privates.find((x) => isSolid(w, x) && give(w, player, x, 0.2))!;
@@ -91,28 +91,31 @@ const WORLDS: Record<string, () => World> = {
     return w;
   },
 
-  /** 20% of a company whose shareholders have just approved a capital increase: the round opens tomorrow. */
+  /** 20% of a company whose board, where the player sits, has just approved a capital increase: the round opens tomorrow. */
   approved() {
     const { w, player, privates } = firstDay();
     // Nobody bids for the player's shares meanwhile: only the round stops time here.
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
     const c = privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.2))!;
     const { id } = openMotion(w, c.id, 'capitalIncrease', null, { targetAmount: 2_000_000_00 });
-    for (const { holderId } of holdersOf(w, c.id)) {
-      if (holderId !== player) castVote(w, id, holderId, 'yes');
+    for (const { voterId } of votersOf(w, w.motions[id]!)) {
+      if (voterId !== player && w.motions[id]!.status === 'open') castVote(w, id, voterId, 'yes');
     }
     applyCommand(w, { c: 'castVote', motionId: id, vote: 'yes' });
     return w;
   },
 
-  /** Small parts of ten companies that vote on a dividend, and of one that votes on something else. */
+  /**
+   * A small part of a company whose shareholders vote on something else, and a fifth of ten
+   * more, with the seat it gives on their boards, which vote on a dividend.
+   */
   dividends() {
     const { w, player, privates } = firstDay();
-    const chosen = giveSome(w, player, privates, 11, 0.03);
-    chosen.forEach((c, i) => {
-      if (i === 0) openMotion(w, c.id, 'seekSale', null);
-      else openMotion(w, c.id, 'dividend', null, { total: Math.floor(balance(w, c.id) / 2) });
-    });
+    const [other] = giveSome(w, player, privates, 1, 0.03);
+    openMotion(w, other!.id, 'seekSale', null);
+    for (const c of giveSome(w, player, privates, 10, 0.2)) {
+      openMotion(w, c.id, 'dividend', null, { total: Math.floor(balance(w, c.id) / 2) });
+    }
     return w;
   },
 
@@ -144,7 +147,10 @@ const WORLDS: Record<string, () => World> = {
     return w;
   },
 
-  /** 20% of seven companies, each voting on something else; 55% of one more. */
+  /**
+   * 20% of seven companies, each voting on something else, in its board, where the player then
+   * sits, or among its shareholders; 70% of one more, enough to decide alone what its shareholders vote.
+   */
   everyKind() {
     const { w, player, privates } = firstDay();
     const chosen = privates.filter((x) => isSolid(w, x));
@@ -166,23 +172,23 @@ const WORLDS: Record<string, () => World> = {
       'acquisition', 'capitalIncrease', 'dividend', 'replaceCeo', 'liquidation', 'seekSale', 'ipo',
     ] as const) {
       const motion = open(kind);
-      // Some shareholders have been quicker than the others.
-      const [first, second] = holdersOf(w, motion.companyId).filter((h) => h.holderId !== player);
-      if (first !== undefined && first.shares * 3 < w.companies[motion.companyId]!.sharesOutstanding) {
-        motion.votes[first.holderId] = 'yes';
-      }
-      if (second !== undefined) motion.votes[second.holderId] = 'no';
+      // Some of those who vote, shareholders or directors, have been quicker than the others.
+      const voters = votersOf(w, motion);
+      const all = voters.reduce((sum, voter) => sum + voter.weight, 0);
+      const [first, second] = voters.filter((voter) => voter.voterId !== player);
+      if (first !== undefined && first.weight * 3 < all) motion.votes[first.voterId] = 'yes';
+      if (second !== undefined) motion.votes[second.voterId] = 'no';
     }
-    open('dividend', 0.55);
+    open('seekSale', 0.7);
     return w;
   },
 
-  /** 70% of a company that votes on its sale and on a dividend: if it is sold, the dividend no longer counts. */
+  /** 70% of a company whose shareholders vote on its sale and on closing it: if it is sold, the other vote no longer counts. */
   sold() {
     const { w, player, privates } = firstDay();
     const c = privates.find((x) => isSolid(w, x) && give(w, player, x, 0.7))!;
     openMotion(w, c.id, 'acquisition', null, { acquirerId: richFund(w), pricePerShare: highPrice(w, player, c) });
-    openMotion(w, c.id, 'dividend', null, { total: Math.floor(balance(w, c.id) / 2) });
+    openMotion(w, c.id, 'liquidation', null);
     return w;
   },
 

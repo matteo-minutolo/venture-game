@@ -507,6 +507,47 @@ describe('who knows of a bid', () => {
     expect(checkInvariants(w)).toEqual([]);
   });
 
+  it('still knows after selling the shares that gave the seat, until the board has decided', () => {
+    const { w, player, acquirer, target } = insider(0.2);
+    const m = askAcquirerBoard(w, acquirer.id, target.id, 300)!;
+    expect(m.playerKnows).toBe(true);
+    // One share less than a fifth: the seat goes at once, what they have heard does not.
+    expect(sellTo(w, acquirer, 1)).toEqual(OK);
+    expect(seatOf(acquirer, player)).toBeNull();
+    expect(knowsOfBidFor(w, target.id)).toBe(true);
+    expect(applyCommand(w, listing(target))).toEqual(REFUSED);
+    // Not even with no share of the buyer left.
+    expect(sellTo(w, acquirer, acquirer.shares[player]!)).toEqual(OK);
+    expect(applyCommand(w, listing(target))).toEqual(REFUSED);
+    // Put off by a quarter, the item is still on the table.
+    m.votingFromDay += 90;
+    m.deadlineDay += 90;
+    runDays(w, 30);
+    expect(m.status).toBe('open');
+    expect(applyCommand(w, listing(target))).toEqual(REFUSED);
+    for (const seat of acquirer.board!.seats) m.votes[seat.personId] = 'no';
+    runDays(w, 75);
+    expect(m.status).toBe('rejected');
+    expect(applyCommand(w, listing(target))).toEqual(OK);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('comes to know by taking a seat while the item is on the table', () => {
+    const { w, player, acquirer, target } = insider(0.1);
+    const m = askAcquirerBoard(w, acquirer.id, target.id, 300)!;
+    expect(m.playerKnows).toBeUndefined();
+    m.votingFromDay += 90;
+    m.deadlineDay += 90;
+    // The board is not voting yet: a fifth gives the seat at once.
+    transferShares(w, acquirer.id, acquirer.ceoId, player, 10_000);
+    syncBoard(w, acquirer);
+    expect(seatOf(acquirer, player)).not.toBeNull();
+    expect(m.playerKnows).toBe(true);
+    expect(sellTo(w, acquirer, 5_000)).toEqual(OK);
+    expect(seatOf(acquirer, player)).toBeNull();
+    expect(applyCommand(w, listing(target))).toEqual(REFUSED);
+  });
+
   it('is not who merely holds shares of the buyer', () => {
     const { w, acquirer, target } = insider(0.1);
     expect(applyCommand(w, listing(target))).toEqual(OK);

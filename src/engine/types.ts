@@ -243,6 +243,12 @@ export interface Motion {
   result?: MotionResult;
   /** Why it is void; absent otherwise, and on motions cancelled before reasons were kept. */
   voidWhy?: VoidWhy;
+  /**
+   * On an item about buying another company: the player has had a seat on the board
+   * while it was on the table, their own or held for them, and so knows of it until
+   * it is carried out, whatever they have sold since. Absent otherwise.
+   */
+  playerKnows?: true;
 }
 
 /** The count on the day a motion closed, which later trades do not change; in shares. */

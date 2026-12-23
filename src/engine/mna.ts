@@ -3,7 +3,7 @@
  * private-equity fund. Where the acquirer is a company with a board, the board
  * decides first to make the offer; the shareholders of the target then vote on it.
  */
-import { knowsOfBidFor, syncBoard } from './board';
+import { knowsOfBidFor, noteInsider, syncBoard } from './board';
 import { companiesOf, holdersOf, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
 import { isDecidingExit, openMotion, pendingMotions, voidMotionsOf } from './governance';
@@ -162,6 +162,7 @@ export function askAcquirerBoard(w: World, acquirerId: Id, targetId: Id, premium
   const deciding = pendingMotions(w, acquirerId).some((m) => m.kind === 'acquire' && m.status === 'open');
   if (deciding) return null;
   const motion = openMotion(w, acquirerId, 'acquire', null, { targetId, premiumPermille });
+  noteInsider(w, companyOf(w, acquirerId), motion);
   if (knowsOfBidFor(w, targetId)) cancelPendingOn(w, targetId);
   return motion;
 }

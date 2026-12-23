@@ -153,6 +153,11 @@ export function toTeamShape(raw: any): any {
   const motions: Record<string, any> = {};
   for (const [id, m] of Object.entries<any>(raw.motions)) {
     motions[id] = { body: 'assembly', votingFromDay: m.openedDay, deferredOnce: false, backers: [], order: 0, ...m };
+    // A vote on the CEO still awaiting its outcome names who leads the company now: nobody else can be meant.
+    const ceoId = raw.companies[m.companyId]?.ceoId;
+    if (m.kind === 'replaceCeo' && !m.reported && m.status !== 'void' && ceoId !== undefined) {
+      motions[id].payload = { ceoId, ...m.payload };
+    }
   }
   const rounds: Record<string, any> = {};
   for (const [id, r] of Object.entries<any>(raw.rounds)) {

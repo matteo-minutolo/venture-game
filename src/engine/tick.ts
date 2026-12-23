@@ -5,7 +5,7 @@
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
-import { aiVote, refreshAttention, stepMotionsDay } from './governance';
+import { aiVote, namesFormerCeo, refreshAttention, stepMotionsDay } from './governance';
 import { stepFundsYear } from './investors';
 import {
   dividendDue, endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
@@ -57,7 +57,9 @@ function applyMotion(w: World, m: Motion): boolean {
       break;
     }
     case 'replaceCeo':
-      appointCeo(w, company, null, 'dismissed');
+      // Voted against somebody who has gone since: it is not the successor's to answer for.
+      if (namesFormerCeo(company, m)) m.status = 'void';
+      else appointCeo(w, company, null, 'dismissed');
       break;
     case 'liquidation':
       endCompany(w, company.id, 'liquidated');

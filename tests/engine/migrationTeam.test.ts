@@ -99,7 +99,7 @@ function economyOf(w: World): string {
 }
 
 describe.each(fixtures)('%s', (name) => {
-  it('keeps the economy it had: a year on, every company is where it would have been', () => {
+  it('is, a year on, where it was pinned: its formulas have not moved', () => {
     const w = deserialize(read(name));
     advanceDays(w, 365);
     expect(w.companyIds.length).toBeGreaterThan(0);
@@ -273,6 +273,27 @@ describe('a small save made by hand', () => {
   it('dates a CEO from the foundation when the post recorded is somebody else\'s', () => {
     const { companies } = toTeamShape(save());
     expect(Object.values(companies as Record<string, { ceoSinceDay: number }>).map((c) => c.ceoSinceDay)).toEqual([120, 500, 122, 123, 700, 125]);
+  });
+
+  it('makes a vote on the CEO still awaiting its outcome name who leads the company now', () => {
+    const motion = (companyId: number, kind: string, status: string, reported: boolean) =>
+      ({ companyId, kind, status, reported, openedDay: 900, payload: {} });
+    const raw = {
+      ...save(),
+      motions: {
+        30: motion(20, 'replaceCeo', 'open', false),
+        31: motion(21, 'replaceCeo', 'passed', false),
+        // Carried out, cancelled, about something else, or of a company that is gone: left as they are.
+        32: motion(22, 'replaceCeo', 'passed', true),
+        33: motion(23, 'replaceCeo', 'void', false),
+        34: motion(24, 'dividend', 'open', false),
+        35: motion(99, 'replaceCeo', 'open', false),
+      },
+    };
+    const { motions } = toTeamShape(raw);
+    const payloads = Object.values(motions as Record<string, { payload: object }>).map((m) => m.payload);
+    expect(payloads).toEqual([{ ceoId: FOUNDER }, { ceoId: LEADER }, {}, {}, {}, {}]);
+    expect(raw.motions[30].payload).toEqual({});
   });
 
   it('makes whoever leads several companies known for the largest of them, once', () => {

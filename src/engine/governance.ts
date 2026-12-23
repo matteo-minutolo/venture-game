@@ -201,7 +201,8 @@ export function openMotion(
     order: 0,
     threshold: THRESHOLDS[kind],
     votes: {},
-    payload: { ...payload },
+    // A vote on the CEO is a vote on that person: it names them, and lapses if they go first.
+    payload: kind === 'replaceCeo' ? { ceoId: company.ceoId, ...payload } : { ...payload },
     status: 'open',
     reported: false,
   };
@@ -321,6 +322,22 @@ export function stepMotionsDay(
   }
   forgetOldMotions(w);
   return resolved;
+}
+
+/** Whether the motion is about a CEO who no longer leads the company. */
+export function namesFormerCeo(c: Company, m: Motion): boolean {
+  return m.kind === 'replaceCeo' && m.payload.ceoId !== undefined && m.payload.ceoId !== c.ceoId;
+}
+
+/**
+ * Once somebody else leads the company, cancels the votes still awaiting an outcome
+ * on removing whoever led it before: they must not fall on the successor.
+ */
+export function voidFormerCeoMotions(w: World, c: Company): void {
+  const lapsed = pendingMotions(w, c.id).filter((m) => namesFormerCeo(c, m));
+  if (lapsed.length === 0) return;
+  for (const m of lapsed) close(w, m, 'void');
+  c.pendingMotionIds = c.pendingMotionIds.filter((id) => !lapsed.some((m) => m.id === id));
 }
 
 /**

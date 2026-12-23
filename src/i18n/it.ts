@@ -1117,7 +1117,10 @@ export const it = {
     },
 
     status: { passed: 'Approvata', rejected: 'Respinta', void: 'Annullata' },
-    voidWhy: 'La votazione non conta più: l’azienda è stata venduta o chiusa prima che la decisione avesse effetto.',
+    voidWhy: {
+      companyEnded: 'La votazione non conta più: l’azienda è stata venduta o chiusa prima che la decisione avesse effetto.',
+      ceoChanged: 'La votazione non conta più: l’amministratore delegato di cui si votava ha lasciato l’incarico prima della decisione.',
+    },
     closedOn: 'Chiusa il {date}',
     myVote: { yes: 'Hai votato a favore', no: 'Hai votato contro', none: 'Non hai votato' },
     offered: '{acquirer}, {price} per azione',

@@ -9,6 +9,7 @@ import { isYearStart, monthsBetween } from './calendar';
 import { holdersOf, issueShares } from './captable';
 import { bumpFame, leadFame } from './fame';
 import { runwayMonths } from './financials';
+import { voidFormerCeoMotions } from './governance';
 import { skillStars } from './knowledge';
 import { addNews, concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
@@ -297,6 +298,7 @@ export function appointCeo(w: World, c: Company, personId: Id | null, how: Leave
   addRole(w, { personId: ceo.id, companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day });
   c.ceoId = ceo.id;
   c.ceoSinceDay = w.day;
+  voidFormerCeoMotions(w, c);
 
   if (how === 'dismissed') bumpFame(w, outgoing, events.dismissedCeo);
   else if (troubled) bumpFame(w, outgoing, events.resignedInCrisis);

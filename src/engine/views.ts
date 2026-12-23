@@ -10,7 +10,8 @@ import { companiesOf, holdersOf, stake } from './captable';
 import { accessOf, employeesSeen, estimate, growthTrend, nameCounts, stars } from './knowledge';
 import { balance } from './ledger';
 import {
-  asksPlayer, awaitsPlayer, canPropose, countVotes, decisiveVote, isDecidingExit, outcomeWithout, pendingMotions, THRESHOLDS,
+  asksPlayer, awaitsPlayer, canPropose, countVotes, decisiveVote, isDecidingExit, namesFormerCeo, outcomeWithout,
+  pendingMotions, THRESHOLDS,
 } from './governance';
 import { FORCED_SALE_MONTHS, LAST_MONTH } from './insolvency';
 import { dividendDue, dividendPerShare } from './lifecycle';
@@ -510,6 +511,8 @@ function motionView(w: World, obs: Id, m: Motion): MotionView {
       ...(isOpen && company !== undefined && prospectsOf(w, obs, company, m)),
     },
     status: m.status,
+    voidWhy: m.status !== 'void' ? null
+      : company !== undefined && namesFormerCeo(company, m) ? 'ceoChanged' : 'companyEnded',
   };
 }
 

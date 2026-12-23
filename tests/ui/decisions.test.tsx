@@ -219,11 +219,15 @@ test('recent votes say how they ended, and why one no longer counts', async () =
     recent: [
       motion({ ...closed, id: 1, status: 'passed', kind: 'dividend', summary: { total: 5_000_00 }, myVote: 'yes' }),
       motion({ ...closed, id: 2, status: 'rejected', myVote: 'no' }),
-      motion({ ...closed, id: 3, status: 'void' }),
+      motion({ ...closed, id: 3, status: 'void', voidWhy: 'companyEnded' }),
+      motion({ ...closed, id: 4, status: 'void', voidWhy: 'ceoChanged' }),
     ],
   });
   await play('decisions');
-  const [passed, rejected, voided] = screen.getAllByTestId('recent-motion').map((r) => r.textContent!);
+  const [passed, rejected, voided, lapsed] = screen.getAllByTestId('recent-motion').map((r) => r.textContent!);
+  expect(lapsed).toContain('Annullata');
+  expect(lapsed).toContain('l’amministratore delegato di cui si votava ha lasciato l’incarico');
+  expect(lapsed).not.toContain('venduta o chiusa');
   expect(passed).toBe('Alfa Dividendo (€\u00a05.000)ApprovataChiusa il 2 gen 2027. A favore 70,0%, contro 10,0%. Hai votato a favore.');
   expect(rejected).toContain('Respinta');
   expect(voided).toContain('Annullata');

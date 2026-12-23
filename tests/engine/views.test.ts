@@ -127,7 +127,7 @@ describe('views', () => {
       resolvedIso: null, threshold: 'simple', myStake: 1, myVote: null, myVoteDecides: 'both',
       decidedWithoutMe: null, waitsForMe: false,
       yesShare: 0, noShare: 0,
-      summary: { total: 5_000_00, perShare: 0, myGross: 0 }, status: 'open',
+      summary: { total: 5_000_00, perShare: 0, myGross: 0 }, status: 'open', voidWhy: null,
     }]);
     expect(companyView(w, outsider, priv.id).openRound!.myPreemption).toBe(0);
   });

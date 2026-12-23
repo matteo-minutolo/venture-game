@@ -10,7 +10,7 @@ import { balance, transfer } from '../../src/engine/ledger';
 import { endCompany, maybeProposeDividend, payDividend } from '../../src/engine/lifecycle';
 import { maybeProposeIpo } from '../../src/engine/listed';
 import { settleDeath } from '../../src/engine/people';
-import { leaveAllPosts } from '../../src/engine/team';
+import { appointCeo, leaveAllPosts } from '../../src/engine/team';
 import { addPlayer, applyCommand } from '../../src/engine/player';
 import { commit, openRound } from '../../src/engine/rounds';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
@@ -75,6 +75,60 @@ describe('the player’s vote', () => {
     expect(c.ceoId).toBe(ceoId);
     expect(newsOf(w, 'ceoChanged')).toHaveLength(1);
     expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('cannot dismiss the successor of the CEO it was opened against', () => {
+    for (const how of ['resigned', 'retired', 'died'] as const) {
+      const { w, c, boss, vote, player } = setup(600_000);
+      const m = openMotion(w, c.id, 'replaceCeo', null);
+      expect(m.payload).toEqual({ ceoId: boss });
+      // The CEO goes of their own accord while the vote is open.
+      const successor = appointCeo(w, c, null, how).id;
+      expect(successor).not.toBe(boss);
+      expect(m.status).toBe('void');
+      expect(c.pendingMotionIds).toEqual([]);
+      expect(vote(m, 'yes')).toEqual(refused('notFound'));
+      advanceDays(w, 20);
+      expect(c.ceoId).toBe(successor);
+      expect(newsOf(w, 'ceoChanged')).toHaveLength(1);
+      expect(newsOf(w, 'motionResolved')).toEqual([]);
+      // The player reads why among the recent decisions, and may ask again about the new one in time.
+      expect(decisionsView(w, player).recent).toMatchObject([{ id: m.id, status: 'void', voidWhy: 'ceoChanged' }]);
+      expect(checkInvariants(w)).toEqual([]);
+    }
+  });
+
+  it('cannot dismiss the successor even once it has passed, the day before it is carried out', () => {
+    const { w, c, boss, vote } = setup(600_000);
+    const m = openMotion(w, c.id, 'replaceCeo', null);
+    expect(vote(m, 'yes')).toEqual(OK);
+    expect(m.status).toBe('passed');
+    const successor = appointCeo(w, c, null, 'resigned').id;
+    expect(m.status).toBe('void');
+    advanceDays(w, 3);
+    expect(c.ceoId).toBe(successor);
+    expect(boss).not.toBe(successor);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('carries out nothing against a CEO who is no longer the one named, however the motion got there', () => {
+    const { w, c, boss, vote } = setup(600_000);
+    const m = openMotion(w, c.id, 'replaceCeo', null);
+    // As in a save where somebody else already leads: the motion still names the one before.
+    m.payload.ceoId = boss + 1_000;
+    expect(vote(m, 'yes')).toEqual(OK);
+    advanceDays(w, 2);
+    expect(c.ceoId).toBe(boss);
+    expect(m.status).toBe('void');
+    expect(newsOf(w, 'ceoChanged')).toEqual([]);
+  });
+
+  it('a motion that ends with the company is void for that reason, not for the CEO', () => {
+    const { w, c, player } = setup(600_000);
+    const m = openMotion(w, c.id, 'replaceCeo', null);
+    endCompany(w, c.id, 'liquidated');
+    expect(decisionsView(w, player).recent).toMatchObject([{ id: m.id, status: 'void', voidWhy: 'companyEnded' }]);
+    expect(decisionsView(w, player).open).toEqual([]);
   });
 
   it('with 5% decides nothing alone', () => {

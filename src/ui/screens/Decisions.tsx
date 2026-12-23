@@ -44,7 +44,7 @@ function RecentMotion({ motion: m }: { motion: MotionView }) {
         {fill(t.yes, { share: fmtPct(m.yesShare) })}, {fill(t.no, { share: fmtPct(m.noShare) }).toLowerCase()}.{' '}
         {t.myVote[m.myVote ?? 'none']}.
       </p>
-      {m.status === 'void' && <p className="motion-void">{t.voidWhy}</p>}
+      {m.voidWhy !== null && <p className="motion-void">{t.voidWhy[m.voidWhy]}</p>}
     </li>
   );
 }

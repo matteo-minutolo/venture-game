@@ -447,6 +447,8 @@ export interface MotionView {
   /** The terms, by kind, with what they mean to the observer while the vote is open. */
   summary: Record<string, number | string>;
   status: Motion['status'];
+  /** Why it no longer counts, if void: the company was sold or closed, or the CEO it was about has gone. */
+  voidWhy: 'companyEnded' | 'ceoChanged' | null;
 }
 
 export interface DecisionsView {

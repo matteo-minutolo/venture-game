@@ -45,6 +45,7 @@ export function motion(change: Partial<MotionView> = {}): MotionView {
     daysLeft: 14, resolvedIso: null, threshold: 'simple', myStake: 0.2, myVote: null, myVoteDecides: null,
     decidedWithoutMe: null, waitsForMe: true,
     yesShare: 0, noShare: 0, summary: { ceoName: 'Ugo Riva', ceoStarsLow: 2, ceoStarsHigh: 4 }, status: 'open',
+    voidWhy: null,
     ...change,
   };
 }

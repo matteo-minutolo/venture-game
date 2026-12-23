@@ -2,6 +2,7 @@
  * Games saved before companies had a team: real saves of every published version open
  * with boards, executives, a course and fame to come, and with the accounts they began with.
  */
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
@@ -9,9 +10,11 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { totalCash } from '../../src/engine/ledger';
-import { FAME_FOR_OLD_GAMES, TEAM_FOR_OLD_GAMES } from '../../src/engine/migrations/team';
+import { FAME_FOR_OLD_GAMES, TEAM_FOR_OLD_GAMES, toTeamShape } from '../../src/engine/migrations/team';
+import { hash01 } from '../../src/engine/rng';
 import { deserialize, migrations, SAVE_VERSION } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
+import type { World } from '../../src/engine/types';
 import { TEAM_VERSION } from '../../src/engine/upgrade';
 
 const folder = new URL('../fixtures/', import.meta.url);
@@ -31,7 +34,67 @@ it('has a real save of every published version', () => {
   expect(SAVE_VERSION).toBe(TEAM_VERSION);
 });
 
+/** Companies of each real save whose CEO is not the one it was founded with. */
+const LATER_CEOS: Record<string, number> = {
+  'v1-eaf46b6.vgsave': 1, 'v2-7c29552.vgsave': 1, 'v4-5237c85.vgsave': 3, 'v5-f7bf1d2.vgsave': 2,
+};
+
+/**
+ * OLD GAMES KEEP THEIR ECONOMY — what a year played from each real save comes to: of
+ * every company its revenue, costs, price and the three slow beliefs behind prices,
+ * with the state of the generator and the cash of the world. First taken at 9b3d60a,
+ * before fame (Task 3) and the stars of a person (Task 4); see beside each value what
+ * has changed it since, on purpose. A later task that changes one of these must say
+ * here what it changed in old games and why: Tasks 7-9 change who decides in them
+ * (boards, proposals of shareholders), which is a rule and not a number; from then on
+ * this holds old games to the formulas only (plan, Tasks 9 and 14).
+ */
+const A_YEAR_ON: Record<string, string> = {
+  // The same game saved by two versions. As at 9b3d60a: fame and the new stars moved nothing.
+  'v1-eaf46b6.vgsave': '6f6f77c0d6b78b8508429582e578b528731d9f0d9769164ff86330c7694b6d15',
+  'v2-7c29552.vgsave': '6f6f77c0d6b78b8508429582e578b528731d9f0d9769164ff86330c7694b6d15',
+  // Fame (Task 3) moved neither. The stars of a person (Task 4) moved both, as planned
+  // ("Scelte da confermare" 3): the opinion of every CEO was drawn again, once, so in games
+  // where a name has a price the beliefs of the market head elsewhere month by month, and
+  // investors and voters who read those stars choose otherwise. No price moved on the day
+  // of opening (tested above and in peopleStars.test.ts).
+  // At 9b3d60a and after Task 3: 44ab70bc31a659fc3730e06c62eb1bc63bd3f3c7153bd49dc0604e68e6e0a6b5
+  'v4-5237c85.vgsave': 'd2df9ba6d17cd1438ce27349329eb2909e030ae3435eedfb8ae67ed896f4aced',
+  // At 9b3d60a and after Task 3: 00f5d53c6de07f3a9325e91c6c5628fa5aa7f7be60db2b1d43a615388c4ce494
+  'v5-f7bf1d2.vgsave': 'f6d6cc0eb38f679b6cfd6407657bab8665a0e03bef27609a59b1cbe8c182acdb',
+};
+
+function economyOf(w: World): string {
+  const companies = w.companyIds.map((id) => {
+    const { revenueM, costsM, price, nameFactor, marketView, maturity } = w.companies[id]!;
+    return [id, revenueM, costsM, price, nameFactor, marketView, maturity];
+  });
+  return createHash('sha256')
+    .update(JSON.stringify({ companies, rng: w.rng, cash: totalCash(w), day: w.day }))
+    .digest('hex');
+}
+
 describe.each(fixtures)('%s', (name) => {
+  it('keeps the economy it had: a year on, every company is where it would have been', () => {
+    const w = deserialize(read(name));
+    advanceDays(w, 365);
+    expect(w.companyIds.length).toBeGreaterThan(0);
+    expect(economyOf(w)).toBe(A_YEAR_ON[name]);
+  }, 120_000);
+
+  it('dates each CEO from the post the save recorded, or from the foundation', () => {
+    const before = beforeTeams(name);
+    const w = deserialize(read(name));
+    let later = 0;
+    for (const c of Object.values<any>(before.companies)) {
+      const post = before.roles.find((r: any) => r.kind === 'ceo' && r.companyId === c.id && r.personId === c.ceoId);
+      const since = post === undefined ? c.foundedDay : post.sinceDay;
+      expect(w.companies[c.id]!.ceoSinceDay, `company ${c.id}`).toBe(since);
+      if (since !== c.foundedDay) later += 1;
+    }
+    expect(later).toBe(LATER_CEOS[name]);
+  });
+
   it(`opens a real save of ${name}`, () => {
     const w = deserialize(read(name));
     expect(w.version).toBe(SAVE_VERSION);
@@ -125,6 +188,57 @@ describe.each(fixtures)('%s', (name) => {
   }, 120_000);
 });
 /* eslint-enable @typescript-eslint/no-explicit-any */
+
+describe('a small save made by hand', () => {
+  const [FOUNDER, LEADER, GONE, NEWCOMER] = [11, 12, 13, 14];
+  const person = (id: number) => ({ id, deathDay: null, isPlayer: false, repIndustry: 0 });
+  const company = (id: number, ceoId: number, stage: string, listed: boolean) => ({ id, ceoId, stage, listed, foundedDay: 100 + id });
+  const post = (personId: number, companyId: number, sinceDay: number) => ({ personId, companyId, kind: 'ceo', sinceDay });
+  const save = () => ({
+    version: 5,
+    seed: 77,
+    persons: Object.fromEntries([FOUNDER, LEADER, GONE, NEWCOMER].map((id) => [id, person(id)])),
+    companies: {
+      // Led by who founded it; by who came later; by somebody the posts do not know.
+      20: company(20, FOUNDER, 'seed', false),
+      21: company(21, LEADER, 'early', false),
+      22: company(22, NEWCOMER, 'growth', false),
+      // The same leader again, three times: one listed and mature, two of less account.
+      23: company(23, LEADER, 'mature', true),
+      24: company(24, LEADER, 'decline', false),
+      25: company(25, LEADER, 'growth', false),
+    },
+    roles: [
+      post(FOUNDER, 20, 120), post(LEADER, 21, 500),
+      // The post of who led the company once, never taken away: it does not date the one who leads it now.
+      post(GONE, 22, 300),
+      post(LEADER, 23, 123), post(LEADER, 24, 700), post(LEADER, 25, 125),
+    ],
+    motions: {},
+    rounds: {},
+    player: null,
+    pack: { params: {} },
+  });
+
+  it('dates a CEO from the foundation when the post recorded is somebody else\'s', () => {
+    const { companies } = toTeamShape(save());
+    expect(Object.values(companies as Record<string, { ceoSinceDay: number }>).map((c) => c.ceoSinceDay)).toEqual([120, 500, 122, 123, 700, 125]);
+  });
+
+  it('makes whoever leads several companies known for the largest of them, once', () => {
+    const { persons } = toTeamShape(save());
+    const { initial: [lo, hi], worldgenByStage: byStage, worldgenListed } = FAME_FOR_OLD_GAMES;
+    const born = (id: number) => lo + (hi - lo) * hash01(77, id, 8);
+    expect(persons[FOUNDER].repIndustry).toBe(born(FOUNDER) + byStage.seed);
+    expect(persons[NEWCOMER].repIndustry).toBe(born(NEWCOMER) + byStage.growth);
+    expect(persons[GONE].repIndustry).toBe(born(GONE));
+    // Mature and listed: more than early, decline and growth, and not all of them added up.
+    expect(byStage.mature + worldgenListed).toBeGreaterThan(Math.max(byStage.early, byStage.decline, byStage.growth));
+    const largest = byStage.mature + worldgenListed;
+    expect(persons[LEADER].repIndustry).toBe(born(LEADER) + largest);
+    expect(born(LEADER) + largest).toBeLessThan(1);
+  });
+});
 
 it('the neutral defaults have the shape of the pack of today', () => {
   const raw = structuredClone(rawFittizioIt);

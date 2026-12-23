@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { issueShares } from '../../src/engine/captable';
 import { openMotion } from '../../src/engine/governance';
+import { transfer } from '../../src/engine/ledger';
 import { SaveError, serialize } from '../../src/engine/save';
+import { WORLD } from '../../src/engine/types';
 import { SimClient } from '../../src/worker/client';
 import { createSimHandler } from '../../src/worker/handler';
 import type { PackedWorld } from '../../src/storage/saves';
@@ -192,6 +194,25 @@ describe('sim handler', () => {
 
     const other = setup();
     other.handler.handle({ t: 'load', world: new Blob([packed.data]) });
+    await vi.waitFor(() => expect(other.sent.map((m) => m.t)).toEqual(['ready', 'tick']));
+    expect(serialize(other.handler.world!)).toBe(json);
+  });
+
+  it('packs a world of many years, where more money has gone round than a number holds to the cent', async () => {
+    const { handler, sent } = started();
+    // What the world has paid out, here to accounts of nobody: past 90,000 billion after some 130 years.
+    for (const id of [3, 4, 5]) transfer(handler.world!, WORLD, id, 4e15, 'seed');
+    handler.handle({ t: 'speed', speed: 'max' });
+    handler.runSlice(50, clock(1));
+    handler.handle({ t: 'speed', speed: 0 });
+    const json = serialize(handler.world!);
+    handler.handle({ t: 'pack', rid: 1 });
+    await vi.waitFor(() => expect(sent.some((m) => m.t === 'reply')).toBe(true));
+    const reply = sent.find((m) => m.t === 'reply')!;
+    if (!reply.ok) throw new Error(reply.error);
+
+    const other = setup();
+    other.handler.handle({ t: 'load', world: new Blob([(reply.value as PackedWorld).data]) });
     await vi.waitFor(() => expect(other.sent.map((m) => m.t)).toEqual(['ready', 'tick']));
     expect(serialize(other.handler.world!)).toBe(json);
   });

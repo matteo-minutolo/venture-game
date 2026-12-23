@@ -247,31 +247,36 @@ export interface FameRankingView {
 }
 
 /**
- * A board as it is and as a deal would leave it. `afterVote`: the board is voting on
- * something now and keeps its seats until that vote closes; only then does it become
- * what `after` shows. `atOnce`: what changes right away even so (the seats the observer
- * loses by selling go at once); null when nothing does before `after`.
+ * A board as it is and as a deal would leave it. For an observer who has a seat on it,
+ * their own or held for them: `afterVote` says whether the board is voting on something
+ * now, and so keeps its seats until that vote closes and only then becomes what `after`
+ * shows; `atOnce` is what changes right away even so (the seats the observer loses by
+ * selling go at once), null when nothing does before `after`. Whether a board is voting
+ * is the business of who sits on it: for everybody else `afterVote` is null and `atOnce`
+ * is null, always, and the answer is the same whether it votes or not.
  */
 export interface BoardPreviewView {
   before: BoardSketch | null;
   after: BoardSketch | null;
   changed: boolean;
-  afterVote: boolean;
+  afterVote: boolean | null;
   atOnce: BoardSketch | null;
 }
 
 /**
  * The deal a board preview is asked for. `sharesDelta`: shares the observer would have
  * more, or fewer below zero; `otherId`: who sells them or buys them (the public for a
- * listed company; null if not known). Or, with `viaRoundId`, the `amount` they would
- * put in that round and whether they ask for its seat: the rest is not read then.
+ * listed company), null only for a sale whose buyer is not known yet. Or, with
+ * `viaRoundId`, the `amount` they would put in that round and whether they ask for its
+ * seat: the rest is not read then. A deal that cannot be made (more shares than the
+ * seller has, or than the observer has to sell; a purchase from nobody) has no preview.
  */
 export interface BoardPreviewChange {
   sharesDelta: number;
   viaRoundId: Id | null;
   amount: Cents;
   wantsSeat: boolean;
-  otherId?: Id | null;
+  otherId: Id | null;
 }
 
 /** How large a company is, in words: by the staff the observer can count. */
@@ -630,7 +635,8 @@ export interface MotionView {
   boardVotes: { person: PersonRef; vote: 'yes' | 'no' | null; isChair: boolean; mine: boolean }[] | null;
   /**
    * Approved by the shareholders but not carried out yet: a decision on an independent
-   * director takes effect when the vote the board is holding has closed.
+   * director takes effect when the vote the board is holding has closed. Only for an
+   * observer with a seat on that board: to anybody else it would say that the board votes.
    */
   heldForBoardVote: boolean;
 }

@@ -5,7 +5,7 @@
  * The skill of a person goes through knowledge.ts and is only ever a range of stars;
  * fame, posts, seats and the course are public; pay is the shareholders' business.
  */
-import { boardBlocs } from './board';
+import { boardBlocs, seatsOf } from './board';
 import { previewBoard } from './boardPreview';
 import type { BoardChange } from './boardPreview';
 import { isoFromDay } from './calendar';
@@ -184,6 +184,8 @@ const isCount = (x: unknown): x is number => typeof x === 'number' && Number.isS
  * not open or not its own, figures that are not whole numbers). For a round the seat
  * it offers is taken as won whenever it is asked for and the shares bought are enough
  * of the issue, as if nobody else subscribed: what others have committed is never read.
+ * That the board is voting now, and what goes at once for that, is told only to who
+ * sits on it (`BoardPreviewView`).
  */
 export function boardPreviewView(
   w: World, obs: Id, companyId: Id, change: BoardPreviewChange,
@@ -203,7 +205,15 @@ export function boardPreviewView(
     if (!isCount(change.sharesDelta)) return null;
     const { otherId = null } = change;
     if (otherId !== null && !isCount(otherId)) return null;
-    deal = { holderId: obs, sharesDelta: change.sharesDelta, issued: 0, investorSeat: false, otherId };
+    // Shares that exist come from somebody who has them: nobody buys more than the seller holds, or from nobody.
+    const { sharesDelta } = change;
+    if (sharesDelta > 0 && (otherId === null || otherId === obs || (c.shares[otherId] ?? 0) < sharesDelta)) return null;
+    if (sharesDelta < 0 && (c.shares[obs] ?? 0) < -sharesDelta) return null;
+    deal = { holderId: obs, sharesDelta, issued: 0, investorSeat: false, otherId };
   }
-  return previewBoard(w, c, deal);
+  const preview = previewBoard(w, c, deal);
+  if (seatsOf(c, obs) > 0) return preview;
+  // Whoever has no seat there is answered as if the board were not voting, whether it is or not.
+  const { before, after } = preview;
+  return { before, after, changed: JSON.stringify(before) !== JSON.stringify(after), afterVote: null, atOnce: null };
 }

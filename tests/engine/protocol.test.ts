@@ -87,9 +87,15 @@ describe('sim handler', () => {
     expect(sent.at(-1)).toMatchObject({ rid: 3, ok: true, value: null });
     handler.handle({ t: 'query', rid: 4, q: 'companies', args: [{}, { by: 'name', dir: 'asc' }, 0, 1] });
     const companyId = (sent.at(-1) as { value: { rows: { id: number }[] } }).value.rows[0]!.id;
-    const change = { sharesDelta: 10, viaRoundId: null, amount: 0, wantsSeat: false };
+    handler.handle({ t: 'query', rid: 40, q: 'company', args: [companyId] });
+    const [seller] = (sent.at(-1) as { value: { holders: { holderId: number }[] } }).value.holders;
+    const change = { sharesDelta: 10, viaRoundId: null, amount: 0, wantsSeat: false, otherId: seller!.holderId };
     handler.handle({ t: 'query', rid: 5, q: 'boardPreview', args: [companyId, change] });
-    expect(sent.at(-1)).toMatchObject({ rid: 5, ok: true, value: { afterVote: false, atOnce: null } });
+    // The player has no seat there: whether that board is voting is not said.
+    expect(sent.at(-1)).toMatchObject({ rid: 5, ok: true, value: { afterVote: null, atOnce: null } });
+    // A purchase from nobody has no preview.
+    handler.handle({ t: 'query', rid: 50, q: 'boardPreview', args: [companyId, { ...change, otherId: null }] });
+    expect(sent.at(-1)).toMatchObject({ rid: 50, ok: true, value: null });
     handler.handle({ t: 'query', rid: 6, q: 'boardPreview', args: [-1, change] });
     expect(sent.at(-1)).toMatchObject({ rid: 6, ok: true, value: null });
     handler.handle({ t: 'query', rid: 7, q: 'company', args: [companyId] });

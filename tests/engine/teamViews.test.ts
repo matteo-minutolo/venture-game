@@ -12,7 +12,7 @@ import { dayFromIso } from '../../src/engine/calendar';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import { fameOf, fameStars } from '../../src/engine/fame';
-import { castVote, deferItem, openMotion } from '../../src/engine/governance';
+import { castVote, deferItem, isBoardVoting, openMotion } from '../../src/engine/governance';
 import { skillStars } from '../../src/engine/knowledge';
 import { transfer } from '../../src/engine/ledger';
 import { addNews } from '../../src/engine/news';
@@ -435,6 +435,20 @@ describe('votes of the two bodies', () => {
     expect(decisionsView(w, player).recent.find((m) => m.id === seat.id)!.heldForBoardVote).toBe(false);
   });
 
+  it('does not tell a shareholder without a seat that such a decision is held: it would say that the board is voting', () => {
+    const { w, player, c } = outside();
+    c.board!.size = 7;
+    const candidate = mkPerson(w);
+    openMotion(w, c.id, 'dividend', null, { total: 1 });
+    const seat = openMotion(w, c.id, 'appointIndependent', null, { personId: candidate.id });
+    for (const holder of Object.keys(c.shares).map(Number)) if (seat.status === 'open') castVote(w, seat.id, holder, 'yes');
+    expect(seat.status).toBe('passed');
+    expect(isBoardVoting(w, c)).toBe(true);
+    expect(c.board!.seats.some((s) => s.personId === candidate.id)).toBe(false);
+    const seen = decisionsView(w, player).recent.find((m) => m.id === seat.id)!;
+    expect(seen).toMatchObject({ status: 'passed', heldForBoardVote: false });
+  });
+
   it('shows a director what the board is about to buy, and nobody else', () => {
     const { w, player, c } = seated();
     const target = company(w, 1, [], { name: 'Preda' }).c;
@@ -473,12 +487,13 @@ describe('funding rounds and seats', () => {
 
   it('shows the board before and after a subscription, with the seat only if asked for and large enough', () => {
     const { w, player, c, round } = raising();
-    const change = { sharesDelta: 0, viaRoundId: round.id, amount: round.targetAmount, wantsSeat: true };
+    const change = { sharesDelta: 0, viaRoundId: round.id, amount: round.targetAmount, wantsSeat: true, otherId: null };
     const all = boardPreviewView(w, player, c.id, change)!;
     expect(all.before!.blocs).toMatchObject({ founders: 2, investors: 0, majority: 'founders' });
     // The whole round is more than half of the company afterwards: two seats.
     expect(all.after!.mine).toBe(2);
-    expect(all).toMatchObject({ changed: true, afterVote: false, atOnce: null });
+    // No seat there yet: whether that board is voting is not theirs to know.
+    expect(all).toMatchObject({ changed: true, afterVote: null, atOnce: null });
     // A tenth of the round: not enough of it for the seat, asked for or not.
     const little = boardPreviewView(w, player, c.id, { ...change, amount: Math.round(round.targetAmount / 10) })!;
     expect(little.after!.mine).toBe(0);
@@ -492,7 +507,7 @@ describe('funding rounds and seats', () => {
 
   it('the preview for a round ignores what others committed', () => {
     const { w, player, c, fund, round } = raising();
-    const change = { sharesDelta: 0, viaRoundId: round.id, amount: Math.round(round.targetAmount / 2), wantsSeat: true };
+    const change = { sharesDelta: 0, viaRoundId: round.id, amount: Math.round(round.targetAmount / 2), wantsSeat: true, otherId: null };
     const before = JSON.stringify(boardPreviewView(w, player, c.id, change));
     give(w, fund, 10_000_000_00);
     expect(commit(w, round.id, fund, round.targetAmount)).toBe('ok');
@@ -506,18 +521,87 @@ describe('funding rounds and seats', () => {
     expect(seen.before!.blocs.majority).toBe('founders');
     expect(seen.after!.blocs).toMatchObject({ founders: 1, investors: 1, majority: 'none' });
     expect(seen.after!.mine).toBe(1);
+    // Whoever has no seat there is not told whether the board is voting: the answer is the same either way.
+    const quiet = JSON.stringify(seen);
+    expect(seen).toMatchObject({ afterVote: null, atOnce: null });
     openMotion(w, c.id, 'dividend', null, { total: 1 });
-    expect(boardPreviewView(w, player, c.id, bought)).toMatchObject({ afterVote: true, atOnce: null });
+    expect(JSON.stringify(boardPreviewView(w, player, c.id, bought))).toBe(quiet);
+  });
+
+  it('tells a director, and only a director, that a new seat waits for the vote the board is holding', () => {
+    const { w, player } = world();
+    const fund = mkFund(w).id;
+    const { c, founder } = company(w, 0.5, [[player, 0.25], [fund, 0.25]], { stage: 'mature' });
+    const more = { sharesDelta: 20_000, viaRoundId: null, amount: 0, wantsSeat: false, otherId: founder };
+    expect(boardPreviewView(w, player, c.id, more)).toMatchObject({ changed: true, afterVote: false, atOnce: null });
+    openMotion(w, c.id, 'dividend', null, { total: 1 });
+    expect(boardPreviewView(w, player, c.id, more)).toMatchObject({ changed: true, afterVote: true, atOnce: null });
+    // Selling below the fifth: the seat goes at once, even while the board votes.
+    const less = { sharesDelta: -10_000, viaRoundId: null, amount: 0, wantsSeat: false, otherId: fund };
+    const sold = boardPreviewView(w, player, c.id, less)!;
+    expect(sold.before!.mine).toBe(1);
+    expect(sold.atOnce!.mine).toBe(0);
+    // The fund, which sits there too, is told the same of its own deals; a stranger is not.
+    expect(boardPreviewView(w, fund, c.id, { ...more, otherId: founder })!.afterVote).toBe(true);
+    expect(boardPreviewView(w, WORLD, c.id, { ...more, otherId: founder })).toMatchObject({ afterVote: null, atOnce: null });
+  });
+
+  it('gives away nothing of a board that votes in secret to who has no seat on it', () => {
+    /** Two worlds made the same way; in the second the board is voting on `kind`. The player holds `part` and no seat. */
+    const pair = (part: number, kind: 'acquire' | 'capitalIncrease' | 'dividend' | 'course' | 'replaceCeo' | 'ceoPay' | 'electChair') =>
+      [false, true].map((voting) => {
+        const { w, player } = world();
+        const fund = mkFund(w).id;
+        const holders: [Id, number][] = part > 0 ? [[player, part], [fund, 0.25]] : [[fund, 0.25]];
+        const { c, founder } = company(w, 0.6, holders, { stage: 'mature' });
+        const target = company(w, 1).c;
+        const payload: Record<string, Record<string, number>> = {
+          acquire: { targetId: target.id, premiumPermille: 300 }, capitalIncrease: { targetAmount: 1_000_000_00 },
+          dividend: { total: 1 }, course: { course: 0 }, ceoPay: { payM: 1_000_00 }, electChair: { personId: founder },
+        };
+        if (voting) {
+          const m = openMotion(w, c.id, kind, null, payload[kind] ?? {});
+          expect(m.body).toBe('board');
+          expect(isBoardVoting(w, c)).toBe(true);
+        }
+        return { w, player, c, founder, fund };
+      });
+    for (const part of [0, 0.02, 0.15]) {
+      for (const kind of ['acquire', 'capitalIncrease', 'dividend', 'course', 'replaceCeo', 'ceoPay', 'electChair'] as const) {
+        const seen = pair(part, kind).map(({ w, player, c, founder, fund }) => {
+          const deal = (sharesDelta: number, otherId: Id | null) =>
+            boardPreviewView(w, player, c.id, { sharesDelta, viaRoundId: null, amount: 0, wantsSeat: false, otherId });
+          const held = c.shares[player] ?? 0;
+          return JSON.stringify([
+            // Invented deals: a fifth more, everything the founder has (a founder no longer), most of the fund's, a sale of all.
+            deal(20_000, founder), deal(c.shares[founder]!, founder), deal(20_000, fund), held > 0 ? deal(-held, fund) : null,
+            companyView(w, player, c.id), decisionsView(w, player), headerView(w, player), overviewView(w, player),
+          ]);
+        });
+        expect(seen[1], `${kind} with ${part}`).toBe(seen[0]);
+      }
+    }
   });
 
   it('answers nothing for a deal that makes no sense', () => {
     const { w, player, c, round } = raising();
-    const change = { sharesDelta: 0, viaRoundId: round.id, amount: 1_000_00, wantsSeat: true };
+    const change = { sharesDelta: 0, viaRoundId: round.id, amount: 1_000_00, wantsSeat: true, otherId: null };
     expect(boardPreviewView(w, player, 999, change)).toBeNull();
     expect(boardPreviewView(w, player, c.id, { ...change, viaRoundId: 12_345 })).toBeNull();
     expect(boardPreviewView(w, player, c.id, { ...change, amount: Number.NaN })).toBeNull();
     expect(boardPreviewView(w, player, c.id, { ...change, viaRoundId: null, sharesDelta: 1.5 })).toBeNull();
     expect(boardPreviewView(w, player, c.id, null as never)).toBeNull();
+    // Shares that nobody has to sell: more than the seller holds, more than the player holds, or from nobody at all.
+    const { founder } = { founder: c.ceoId };
+    const buy = { sharesDelta: c.shares[founder]! + 1, viaRoundId: null, amount: 0, wantsSeat: false, otherId: founder };
+    expect(boardPreviewView(w, player, c.id, buy)).toBeNull();
+    expect(boardPreviewView(w, player, c.id, { ...buy, sharesDelta: c.shares[founder]! })).not.toBeNull();
+    expect(boardPreviewView(w, player, c.id, { ...buy, sharesDelta: 10, otherId: null })).toBeNull();
+    expect(boardPreviewView(w, player, c.id, { ...buy, sharesDelta: 10, otherId: player })).toBeNull();
+    expect(boardPreviewView(w, player, c.id, { ...buy, sharesDelta: -1, otherId: founder })).toBeNull();
+    // A sale to a buyer not known yet, a lot put up for sale, is shown.
+    const fund = Object.keys(c.shares).map(Number).find((id) => w.funds[id] !== undefined)!;
+    expect(boardPreviewView(w, fund, c.id, { ...buy, sharesDelta: -10, otherId: null })).not.toBeNull();
     const other = company(w, 1).c;
     expect(boardPreviewView(w, player, other.id, change)).toBeNull();
   });
@@ -574,7 +658,7 @@ describe('looking', () => {
         governanceView(w, obs, c);
         companyView(w, obs, id);
         boardPreviewView(w, obs, id, { sharesDelta: Math.ceil(c.sharesOutstanding / 4), viaRoundId: null, amount: 0, wantsSeat: false, otherId: c.ceoId });
-        if (c.lastRoundId !== null) boardPreviewView(w, obs, id, { sharesDelta: 0, viaRoundId: c.lastRoundId, amount: 1_000_000_00, wantsSeat: true });
+        if (c.lastRoundId !== null) boardPreviewView(w, obs, id, { sharesDelta: 0, viaRoundId: c.lastRoundId, amount: 1_000_000_00, wantsSeat: true, otherId: null });
         personView(w, obs, c.ceoId);
       }
       fameRankingView(w, obs, 50);

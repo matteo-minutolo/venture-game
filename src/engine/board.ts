@@ -90,7 +90,7 @@ const isSeatOf = (seat: Pick<Seat, 'personId' | 'holderId'>, holderId: Id) =>
   seat.personId === holderId || seat.holderId === holderId;
 
 /** The seats the holder has on the board: their own and those of whoever sits in their right. */
-function seatsOf(c: Company, holderId: Id): number {
+export function seatsOf(c: Company, holderId: Id): number {
   return (c.board?.seats ?? []).filter((seat) => isSeatOf(seat, holderId)).length;
 }
 

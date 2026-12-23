@@ -628,7 +628,8 @@ function motionView(w: World, obs: Id, m: Motion): MotionView {
           mine: personId === obs || holderId === obs,
         }))
       : null,
-    heldForBoardVote: isHeldForBoardVote(w, m),
+    // That it is held says that the board is voting: for who sits there.
+    heldForBoardVote: seats.some(({ personId, holderId }) => personId === obs || holderId === obs) && isHeldForBoardVote(w, m),
   };
 }
 

@@ -25,10 +25,10 @@ In *Decisioni* puoi togliere la pausa, oppure scegliere da quale quota fermarti:
 ## Le schermate
 
 - **Panoramica**: patrimonio, soldi impegnati, notizie che ti riguardano. Guardala dopo ogni pausa.
-- **Portafoglio**: le tue quote, quanto le hai pagate e quanto valgono oggi.
-- **Mercato**: tutte le aziende. Prova i filtri per settore, «Momento» (come va il settore), «Andamento» (come va il fatturato) e «In borsa», ordina premendo il titolo di una colonna, apri una scheda. Poi confronta un'azienda in borsa con una che non lo è.
+- **Portafoglio**: le tue quote, quanto le hai pagate in tutto e per azione, e quanto valgono oggi.
+- **Mercato**: tutte le aziende. Prova i filtri per settore, «Momento» (come va il settore), «Andamento» (come va il fatturato) e «In borsa», ordina premendo il titolo di una colonna, apri una scheda. Poi confronta un'azienda in borsa con una che non lo è. Ogni scheda comincia con il **Profilo**: di che cosa si occupa l'azienda, dove e quando è nata, chi l'ha fondata, a che punto è oggi, e sotto la sua **Storia** (aumenti di capitale, cambi di amministratore, quotazione, acquisizioni, anni in cui ha raddoppiato il fatturato).
 - **Settori**: come va ogni settore (boom, buon momento, normale, rallentamento, crisi), da quando, e una linea con l'andamento degli ultimi dieci anni. La linea riassume affari e fiducia degli investitori: non è il valore delle aziende. Premi un settore per vedere le sue aziende.
-- **Operazioni**: gli aumenti di capitale aperti, le offerte ricevute per le tue azioni e ciò che hai in sospeso. Un numero accanto al nome dice quante offerte aspettano risposta.
+- **Operazioni**: gli aumenti di capitale aperti, le offerte ricevute per le tue azioni e ciò che hai in sospeso. Un numero accanto al nome dice quante offerte aspettano risposta. Ogni offerta ricevuta mostra quanto avevi pagato quelle azioni (in media per azione e in tutto), quanto ti offrono, il guadagno o la perdita in euro e in percentuale, il rendimento annuo, le imposte e quante azioni ti resterebbero. Gli stessi conti compaiono ogni volta che stai per vendere.
 - **Decisioni**: le votazioni che ti aspettano e quelle appena concluse.
 - **Notizie**: che cosa succede nel mondo. Filtra «Fallimenti e chiusure» per vedere quante aziende spariscono, «Crescita» per vedere chi raddoppia il fatturato in un anno, «Settori» per sapere quando un settore cambia momento.
 - **Classifiche**: le persone più ricche e le aziende più grandi.
@@ -85,6 +85,7 @@ In questo primo strato non puoi fondare aziende, sedere in consiglio o avere inc
 - La classifica elenca solo i primi 100, ma ti dice la tua posizione.
 - Quasi tutti i dividendi si votano il 1° gennaio: un pulsante in *Decisioni* li vota tutti insieme.
 - Alcune aziende piccole raccolgono soldi per anni senza mai crescere.
+- Nelle partite cominciate prima che esistessero il Profilo e i conti sulle offerte, la Storia di un'azienda riporta solo ciò che il gioco ricordava ancora (non gli aumenti di capitale di molti anni fa), e per le azioni che avevi già il rendimento annuo è «non disponibile»: il gioco non sapeva quando le avevi comprate, e non inventa una data. Per quelle che compri da ora in poi c'è.
 
 ## Segnalare un problema
 

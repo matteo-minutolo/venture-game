@@ -4,7 +4,7 @@
  * `stepMotionsDay`. Every holder, the player included, votes the same way.
  */
 import { yearsBetween } from './calendar';
-import { companiesOf, holdersOf, stake } from './captable';
+import { companiesOf, holdersOf, isFounder, stake } from './captable';
 import { runwayMonths } from './financials';
 import { aiEstimateValue } from './investors';
 import { stars } from './knowledge';
@@ -256,8 +256,9 @@ function isInFavour(w: World, c: Company, m: Motion, holderId: Id, isFund: boole
   switch (m.kind) {
     case 'acquisition': {
       const offer = m.payload.pricePerShare! * c.sharesOutstanding;
-      // A CEO only holds shares as a founder, and gives up more than money by selling.
-      const attachment = holderId === c.ceoId ? FOUNDER_CEO_PREMIUM : 0;
+      // A founder who still runs the company gives up more than money by selling. Not so who
+      // leads it with shares that came with a post, or bought.
+      const attachment = holderId === c.ceoId && isFounder(w, c, holderId) ? FOUNDER_CEO_PREMIUM : 0;
       return offer >= aiEstimateValue(w, holderId, c.id) * (1 + attachment);
     }
     case 'capitalIncrease': {

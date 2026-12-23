@@ -135,6 +135,20 @@ function canLeadFromWithin(w: World, c: Company, personId: Id): boolean {
 }
 
 /**
+ * Refuses somebody named for a post who cannot hold it: unknown, dead, or without the
+ * attention for it. Before anything is touched: whoever names a person (a board, a
+ * command of the player) must not leave a company led by nobody, or by the dead.
+ */
+function mustBeAbleToTake(w: World, c: Company, personId: Id, post: ExecArea | 'ceo'): void {
+  const person = w.persons[personId];
+  const isLiving = person !== undefined && person.deathDay === null;
+  const rises = post === 'ceo' && EXEC_AREAS.some((area) => c.execs[area]?.personId === personId);
+  const hasTime = canTake(w, personId, post === 'ceo' ? 'ceo' : 'cLevel', c.id)
+    || (rises && canLeadFromWithin(w, c, personId));
+  if (!isLiving || !hasTime) throw new Error(`person ${personId} cannot take the post of ${post} of company ${c.id}`);
+}
+
+/**
  * Up to `candidatesPerSearch` people of the pool, drawn at random, who would come:
  * the best refuse a company that is not attractive enough for them, and nobody takes
  * a post beyond their attention. For the CEO's post also the company's own
@@ -194,6 +208,7 @@ function tellHolders(
  */
 export function hireExec(w: World, c: Company, area: ExecArea, personId: Id, grant = true): Exec {
   if (c.execs[area] !== null) throw new Error(`company ${c.id} already has a ${area} executive`);
+  mustBeAbleToTake(w, c, personId, area);
   const exec: Exec = { personId, sinceDay: w.day, salaryM: salaryFor(w, c, personId, area) };
   c.execs[area] = exec;
   addRole(w, { personId, companyId: c.id, kind: 'cLevel', area, sinceDay: w.day });
@@ -280,6 +295,7 @@ function chooserOf(w: World, c: Company): Id {
 export function appointCeo(w: World, c: Company, personId: Id | null, how: LeaveHow | 'founded'): Person {
   const outgoing = c.ceoId;
   if (personId === outgoing) throw new Error(`person ${personId} already leads company ${c.id}`);
+  if (personId !== null) mustBeAbleToTake(w, c, personId, 'ceo');
   const { events } = w.pack.params.fame;
   const troubled = how === 'resigned' && inCrisis(w, c);
   const chosen = personId ?? bestOf(w, chooserOf(w, c), findCandidates(w, c, 'ceo'));

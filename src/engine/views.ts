@@ -6,7 +6,7 @@
  * and looking changes nothing.
  */
 import { isoFromDay, quarterStart, yearsBetween } from './calendar';
-import { companiesOf, holdersOf, stake } from './captable';
+import { companiesOf, holdersOf, isFounder, stake } from './captable';
 import { accessOf, employeesSeen, estimate, growthTrend, nameCounts, stars } from './knowledge';
 import { balance } from './ledger';
 import {
@@ -18,7 +18,6 @@ import { dividendDue, dividendPerShare } from './lifecycle';
 import { tradableToday } from './listed';
 import { age } from './people';
 import { sharesForSale } from './pending';
-import { isFounder } from './player';
 import { playerEscrow, playerOf } from './playerBooks';
 import { dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from './proposals';
 import { hash01 } from './rng';

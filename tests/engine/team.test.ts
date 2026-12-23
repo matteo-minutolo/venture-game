@@ -597,6 +597,34 @@ describe('the CEO', () => {
     expect(checkInvariants(w)).toEqual([]);
   });
 
+  it('cannot be, nor can an executive, somebody named who is dead, unknown or has no attention left for the post', () => {
+    const w = quiet();
+    const c = mkCompany(w, { ceoId: mkPerson(w).id });
+    const before = JSON.stringify(w);
+    const dead = mkPerson(w, { deathDay: w.day }).id;
+    // Leads another company alone: all of their attention is there.
+    const busy = mkPerson(w).id;
+    mkCompany(w, { ceoId: busy });
+    const made = JSON.stringify(w);
+    for (const id of [dead, busy, 9_999]) {
+      expect(() => appointCeo(w, c, id, 'resigned'), `CEO ${id}`).toThrowError(/cannot take the post/);
+      expect(() => hireExec(w, c, 'finance', id), `executive ${id}`).toThrowError(/cannot take the post/);
+    }
+    // Refused before anything is touched.
+    expect(JSON.stringify(w)).toBe(made);
+    expect(made).not.toBe(before);
+    // Somebody free can be named, and so can the player, who answers for their own attention.
+    const free = mkPerson(w).id;
+    expect(hireExec(w, c, 'finance', free, false).personId).toBe(free);
+    const player = mkPerson(w, { isPlayer: true }).id;
+    w.playerId = player;
+    mkCompany(w, { ceoId: player });
+    expect(appointCeo(w, c, player, 'resigned').id).toBe(player);
+    // One of its own executives may rise, leaving the post they had.
+    expect(appointCeo(w, c, free, 'resigned').id).toBe(free);
+    expect(c.execs.finance).toBeNull();
+  });
+
   it('a death empties every post and the company finds another CEO', () => {
     const w = quiet();
     const ceo = mkPerson(w);

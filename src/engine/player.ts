@@ -4,7 +4,7 @@
  * within the same limits as the investors run by the game.
  */
 import { acceptBid, refuseBid, stepBidsDay, stepBidsMonth } from './bids';
-import { companiesOf, transferShares } from './captable';
+import { companiesOf, isFounder, transferShares } from './captable';
 import type { Start } from './datapack';
 import { isDecidingExit, refreshAttention } from './governance';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
@@ -246,13 +246,6 @@ function carryOut(w: World, cmd: Command): CommandResult {
       // A message the types do not allow.
       return refuse('notAllowed');
   }
-}
-
-/** Whether the holder has been there since the company was founded; only founders have. */
-export function isFounder(w: World, c: Company, holderId: Id): boolean {
-  return (
-    w.persons[holderId] !== undefined && w.heldSince[`${holderId}:${c.id}`] === c.foundedDay
-  );
 }
 
 function sellerAccepts(w: World, offer: BuyOffer): boolean {

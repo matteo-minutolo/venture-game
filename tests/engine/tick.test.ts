@@ -425,6 +425,27 @@ describe('aiVote', () => {
     expect(fromOther).toBeLessThan(1.15);
   });
 
+  it('asks no more of who leads the company without having founded it', () => {
+    const { w, c, holders, m, vote } = votes('acquisition');
+    const [founder] = holders as [Id, Id];
+    const lowest = (id: Id) => {
+      m.payload.pricePerShare = 1;
+      while (vote(id) === 'no') m.payload.pricePerShare += 1;
+      return m.payload.pricePerShare;
+    };
+    // An executive who got shares with the post, years later, and now leads the company.
+    w.day += 400;
+    const hired = mkPerson(w).id;
+    issueShares(w, c.id, hired, 1_000);
+    const asHolder = lowest(hired);
+    c.ceoId = hired;
+    expect(lowest(hired)).toBe(asHolder);
+    // The founder in charge does ask for more.
+    const plain = lowest(founder);
+    c.ceoId = founder;
+    expect(lowest(founder)).toBeGreaterThan(plain * 1.15);
+  });
+
   it('gives new money only to a company that needs it', () => {
     expect(votes('capitalIncrease').vote(10)).toBe('no');
     // Losing lately, after a good year, with two months of cash left.

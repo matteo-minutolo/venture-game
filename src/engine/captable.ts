@@ -4,7 +4,7 @@
  * started) are only ever changed here, together.
  * Holders with no shares and holders with no companies have no entry at all.
  */
-import type { Id, World } from './types';
+import type { Company, Id, World } from './types';
 import { companyOf, insertAscending } from './util';
 
 function assertShareCount(n: number): void {
@@ -109,4 +109,11 @@ export function assertCapTableConsistent(w: World, companyId: Id): void {
       fail(`holder ${holderId} is indexed but has no shares`);
     }
   }
+}
+
+/** Whether the holder has been there since the company was founded; only founders have. */
+export function isFounder(w: World, c: Company, holderId: Id): boolean {
+  return (
+    w.persons[holderId] !== undefined && w.heldSince[`${holderId}:${c.id}`] === c.foundedDay
+  );
 }

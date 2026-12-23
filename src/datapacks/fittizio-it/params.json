@@ -58,13 +58,13 @@
     "baseGrowth": {
       "idea": 0,
       "seed": 0,
-      "early": -0.013,
-      "growth": -0.009,
+      "early": -0.0165,
+      "growth": -0.0125,
       "mature": 0.0005,
       "decline": -0.015
     },
-    "qualityGrowth": 0.07,
-    "ceoGrowth": 0.046,
+    "qualityGrowth": 0.0745,
+    "ceoGrowth": 0.049,
     "traitWeight": {
       "idea": 0,
       "seed": 1,

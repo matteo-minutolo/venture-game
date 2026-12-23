@@ -577,6 +577,37 @@ describe('who knows of a bid', () => {
     expect(checkInvariants(w)).toEqual([]);
   });
 
+  it.each([
+    ['too low to be taken', 1],
+    ['generous', 1_000_00],
+  ])('an offer on the target, %s, is not answered once another offer due the same day has given them the seat', (_, pricePerShare) => {
+    const { w, player, acquirer, target, seller } = insider(0.1);
+    const m = askAcquirerBoard(w, acquirer.id, target.id, 300)!;
+    m.votingFromDay += 90;
+    m.deadlineDay += 90;
+    // First the offer that brings the seat, then the one on the target: both are answered on the same day.
+    give(w, player, 100_000_000_00);
+    const seat = { c: 'offerBuyPrivate', companyId: acquirer.id, sellerId: acquirer.ceoId, shares: 11_000, pricePerShare: 5_000_00 } as const;
+    expect(applyCommand(w, seat)).toEqual(OK);
+    expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: target.id, sellerId: seller, shares: 100, pricePerShare })).toEqual(OK);
+    const offers = Object.values(w.player!.offers);
+    expect(offers.map((offer) => offer.companyId)).toEqual([acquirer.id, target.id]);
+    for (const offer of offers) offer.decidesDay = w.day + 2;
+    const held = target.shares[player]!;
+    const before = balance(w, player) + 100 * pricePerShare;
+    // The whole day, as the game lives it: answers to offers included.
+    advanceDays(w, offers[0]!.decidesDay - w.day);
+    expect(seatOf(acquirer, player)).not.toBeNull();
+    expect(m.playerKnows).toBe(true);
+    expect(w.player!.offers).toEqual({});
+    // Called off once, with the money back once, and never bought.
+    expect(target.shares[player]).toBe(held);
+    expect(balance(w, player)).toBe(before);
+    const told = w.news.filter((n) => n.kind === 'pendingCancelled' && n.companyId === target.id && n.data.what === 'offer');
+    expect(told).toHaveLength(1);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
   it('is not who merely holds shares of the buyer', () => {
     const { w, acquirer, target } = insider(0.1);
     expect(applyCommand(w, listing(target))).toEqual(OK);

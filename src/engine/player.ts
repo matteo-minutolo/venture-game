@@ -350,6 +350,8 @@ function sellListings(w: World, state: PlayerState): void {
   const { listingBuyerDiscount } = w.pack.params.model;
   for (const listing of Object.values(state.listings)) {
     const { id, companyId, shares, pricePerShare } = listing;
+    // Called off by what an earlier sale of today did to a board.
+    if (state.listings[id] !== listing) continue;
     if (isDecidingExit(w, companyId)) {
       cancelListing(w, listing, 'company');
       continue;
@@ -391,6 +393,9 @@ export function stepPlayerDay(w: World): void {
   if (player === null || player.state.gameOver) return;
   // Keys that are ids are read in ascending order.
   for (const offer of Object.values(player.state.offers)) {
+    // An earlier answer of today may have called this one off: a purchase that gives a seat on a
+    // board deciding to buy a company takes back what the player had pending on that company.
+    if (player.state.offers[offer.id] !== offer) continue;
     if (w.day >= offer.decidesDay) resolveOffer(w, player, offer);
   }
   noteInsider(w, player);

@@ -483,6 +483,20 @@ function decidedWithout(w: World, m: Motion, obs: Id): MotionView['decidedWithou
   return outcome === 'passed' ? 'passes' : 'fails';
 }
 
+/**
+ * Why a motion came to nothing: the CEO it was about had gone, or the company ended
+ * or changed hands. A vote that lapsed for its CEO keeps that reason once the company
+ * is gone too: it had been cancelled on an earlier day.
+ */
+function voidWhy(w: World, m: Motion): MotionView['voidWhy'] {
+  if (m.status !== 'void') return null;
+  const company = w.companies[m.companyId];
+  if (company !== undefined) return namesFormerCeo(company, m) ? 'ceoChanged' : 'companyEnded';
+  const ended = w.tombstones[m.companyId]?.endedDay;
+  const aboutCeo = m.kind === 'replaceCeo' && m.payload.ceoId !== undefined;
+  return aboutCeo && m.result !== undefined && ended !== undefined && m.result.day < ended ? 'ceoChanged' : 'companyEnded';
+}
+
 /** For holders only, or former ones; the company of a closed motion may be gone. */
 function motionView(w: World, obs: Id, m: Motion): MotionView {
   const company = w.companies[m.companyId];
@@ -510,8 +524,7 @@ function motionView(w: World, obs: Id, m: Motion): MotionView {
       ...(isOpen && company !== undefined && prospectsOf(w, obs, company, m)),
     },
     status: m.status,
-    voidWhy: m.status !== 'void' ? null
-      : company !== undefined && namesFormerCeo(company, m) ? 'ceoChanged' : 'companyEnded',
+    voidWhy: voidWhy(w, m),
   };
 }
 

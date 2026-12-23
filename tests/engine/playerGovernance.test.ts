@@ -124,6 +124,16 @@ describe('the player’s vote', () => {
     expect(newsOf(w, 'ceoChanged')).toEqual([]);
   });
 
+  it('a vote that lapsed because the CEO left keeps that reason when the company ends later', () => {
+    const { w, c, player } = setup(600_000);
+    const m = openMotion(w, c.id, 'replaceCeo', null);
+    appointCeo(w, c, null, 'resigned');
+    expect(m.status).toBe('void');
+    advanceDays(w, 3);
+    endCompany(w, c.id, 'liquidated');
+    expect(decisionsView(w, player).recent).toMatchObject([{ id: m.id, status: 'void', voidWhy: 'ceoChanged' }]);
+  });
+
   it('a motion that ends with the company is void for that reason, not for the CEO', () => {
     const { w, c, player } = setup(600_000);
     const m = openMotion(w, c.id, 'replaceCeo', null);

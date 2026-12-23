@@ -221,7 +221,7 @@ describe('the cost of a trade', () => {
 describe('the price of a company that passes to the next stage', () => {
   const YEAR = 365;
   /** A company about to pass, whose sales go on as they are; its value month by month, and the month in which it passed. */
-  function passage(stage: 'seed' | 'early' | 'growth', revenueM: number, months: number) {
+  function passage(stage: 'seed' | 'early' | 'growth', revenueM: number, months: number, team = true) {
     const w = mkWorld(1);
     const { model } = PACK().params;
     Object.assign(w.pack.params.model, {
@@ -232,11 +232,12 @@ describe('the price of a company that passes to the next stage', () => {
     const sector = w.pack.sectors.find(({ id }) => id === 'distribuzione')!;
     w.markets[sector.id]!.growth = 0;
     // Neither do its people move its sales or its costs: average ones in every post, known as most are.
-    const ceoId = mkPerson(w, { repIndustry: w.pack.params.fame.centre }).id;
+    // (Or, with no team, a CEO who covers every post alone and is better known than most.)
+    const ceoId = mkPerson(w, { repIndustry: team ? w.pack.params.fame.centre : 0.5 }).id;
     const c = mkCompany(w, {
       sectorId: sector.id, stage, revenueM, employees: 20, foundedDay: w.day - 20 * YEAR, ceoId,
     });
-    mkTeam(w, c);
+    if (team) mkTeam(w, c);
     for (let i = 23; i >= 0; i--) {
       const revenue = Math.round(revenueM * 0.996 ** i);
       c.history.push({ day: addMonths(w.day, -i), revenue, profit: 0, cash: 0, valuation: 0 });
@@ -263,6 +264,19 @@ describe('the price of a company that passes to the next stage', () => {
     const { maturingMonths } = w.pack.params.model;
     expect(values[passed + maturingMonths]! / values[passed - 1]!).toBeLessThan(0.7);
     expect(Math.exp(largestMove(values))).toBeLessThan(1.15);
+    expect(c.maturity).toBe(1);
+  });
+
+  it('with every post empty and a CEO of some fame the largest month is larger, and still under a fifth', () => {
+    const { c, values, passed } = passage('growth', 400_000_000, 60, false);
+    expect(Object.values(c.execs)).toEqual([null, null, null, null]);
+    expect(passed).toBeGreaterThan(0);
+    expect(c.stage).toBe('mature');
+    // Empty posts cost more and fame sells more: profits weigh otherwise in the price as it matures.
+    // Measured 1.19 with today's numbers; the bound of a whole team is 1.15 (above).
+    const largest = Math.exp(largestMove(values));
+    expect(largest).toBeGreaterThan(1.15);
+    expect(largest).toBeLessThan(1.2);
     expect(c.maturity).toBe(1);
   });
 

@@ -6,6 +6,7 @@
 import { issueShares } from './captable';
 import { monthlyBurn, runwayMonths } from './financials';
 import { isDecidingExit, openMotion, pendingMotions } from './governance';
+import { leadFame } from './fame';
 import { chooseTicket, investorChoosiness, lookersToday } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
@@ -393,6 +394,8 @@ export function stepRoundsDay(w: World, onClosed: (company: Company, round: Roun
     let full: boolean | null = null;
     /** What everybody who appraises the company today starts from: committing money changes none of it. */
     let known: Cents | null = null;
+    /** The fame of who leads it: the same for everybody, worked out once. */
+    let fame: number | null = null;
     for (const profile of lookingAt(round)) {
       // Whoever has already committed has already decided.
       if (round.commitments[profile.holderId] !== undefined) continue;
@@ -401,7 +404,8 @@ export function stepRoundsDay(w: World, onClosed: (company: Company, round: Roun
         if (full) continue;
       }
       known ??= trueValuation(w, company);
-      const ticket = chooseTicket(w, profile, round, choosiness, known);
+      fame ??= leadFame(w, company);
+      const ticket = chooseTicket(w, profile, round, choosiness, known, fame);
       if (ticket !== null && commit(w, round.id, profile.holderId, ticket) === 'ok') full = null;
     }
     if (w.day >= round.closesDay) {

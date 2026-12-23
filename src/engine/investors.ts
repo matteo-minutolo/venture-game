@@ -25,13 +25,13 @@ export function aiEstimateValue(w: World, holderId: Id, companyId: Id, known?: C
  * such shares go for, more if the business and its CEO look good to them, or the
  * mood of the market or of the sector is high.
  */
-function appraiseShare(w: World, holderId: Id, company: Company, known?: Cents): number {
+function appraiseShare(w: World, holderId: Id, company: Company, known?: Cents, fame?: number): number {
   const { investing: { perStar, sentimentOnAppraisal }, cycle } = w.pack.params.model;
   const seen = [stars(w, holderId, company, 'quality'), stars(w, holderId, company, 'ceo')];
   const average = seen.reduce((sum, { low, high }) => sum + (low + high) / 2, 0) / seen.length;
   // Well-known leaders draw money, whatever the investor makes of them.
   const { effects } = w.pack.params.team;
-  const renown = effects.fameConviction * (leadFame(w, company) - w.pack.params.fame.centre);
+  const renown = effects.fameConviction * ((fame ?? leadFame(w, company)) - w.pack.params.fame.centre);
   const conviction = Math.max(0, 1 + perStar * (average - AVERAGE_STARS) + renown);
   const mood = (1 + sentimentOnAppraisal * w.macro.sentiment) * (1 + cycle.appraisal * w.markets[company.sectorId]!.mood);
   const going = aiEstimateValue(w, holderId, company.id, known) / company.sharesOutstanding;
@@ -249,7 +249,8 @@ const NOBODY: readonly never[] = [];
  * How much the investor commits to the round, or null for nothing; `choosiness`
  * is that of today (see `investorChoosiness`). Shareholders follow with their
  * pro-rata whatever their profile says; where that is too small a ticket, they
- * decide like everyone else. `known` is the true valuation of the company now.
+ * decide like everyone else. `known` is the true valuation of the company now
+ * and `fame` that of who leads it, for who asks many investors in a row: passing them changes no result.
  */
 export function chooseTicket(
   w: World,
@@ -257,6 +258,7 @@ export function chooseTicket(
   round: Round,
   choosiness: number,
   known?: Cents,
+  fame?: number,
 ): Cents | null {
   const { holderId } = profile;
   const company = companyOf(w, round.companyId);
@@ -270,7 +272,7 @@ export function chooseTicket(
 
   const { margin } = w.pack.params.model.investing;
   const hurdle = round.pricePerShare * (1 + margin * choosiness);
-  if (appraiseShare(w, holderId, company, known) <= hurdle) return null;
+  if (appraiseShare(w, holderId, company, known, fame) <= hurdle) return null;
 
   const proRata = mulDiv(round.targetAmount, held, company.sharesOutstanding).quotient;
   if (proRata >= least) return Math.min(proRata, most);

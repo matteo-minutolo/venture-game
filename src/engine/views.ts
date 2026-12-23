@@ -84,7 +84,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   execLeft: { open: [], money: [] },
   courseChanged: { open: [], money: [] },
   chairElected: { open: [], money: [] },
-  seatChanged: { open: [], money: [] },
+  seatChanged: { open: ['change', 'seats'], money: [] },
 };
 
 export function personName(w: World, id: Id): string | null {

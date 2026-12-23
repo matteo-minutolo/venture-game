@@ -20,7 +20,7 @@ import { addRole, attentionCost, attentionOf, canTake, hasDirectors, removeRole,
 import { isRaising } from './rounds';
 import { recordStory } from './story';
 import { COURSES, WORLD } from './types';
-import type { Company, Course, Exec, ExecArea, Id, Person, Role, World } from './types';
+import type { Company, Course, Day, Exec, ExecArea, Id, Person, Role, World } from './types';
 import { insertAscending } from './util';
 import { annualProfit } from './valuation';
 
@@ -387,10 +387,11 @@ export function setCourse(w: World, c: Company, course: Course): void {
 /**
  * Whether the company may take another course: not in the quarter in which it took
  * the one it has, nor before `courseCooldownQuarters` quarters have begun since.
- * Whoever decides the course asks first: a CEO alone, a board, the player.
+ * Whoever decides the course asks first: a CEO alone, a board, the player. `day` asks
+ * about a day to come, as that of the meeting an item waits for.
  */
-export function mayChangeCourse(w: World, c: Company): boolean {
-  const quarters = monthsBetween(quarterStart(c.courseSinceDay), quarterStart(w.day)) / 3;
+export function mayChangeCourse(w: World, c: Company, day: Day = w.day): boolean {
+  const quarters = monthsBetween(quarterStart(c.courseSinceDay), quarterStart(day)) / 3;
   return quarters >= w.pack.params.team.courseCooldownQuarters;
 }
 

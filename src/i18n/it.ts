@@ -166,7 +166,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   execLeft: { plain: 'Un dirigente lascia {company}.' },
   courseChanged: { plain: '{company} cambia rotta.' },
   chairElected: { plain: 'Il consiglio di {company} elegge un nuovo Presidente.' },
-  seatChanged: { plain: 'Cambia un posto nel consiglio di {company}.' },
+  seatChanged: { plain: 'Cambiano i tuoi posti nel consiglio di {company}.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -1366,6 +1366,13 @@ export const it = {
     motionPassed: 'Votazione conclusa: approvata. {company}, {motion}.',
     motionRejected: 'Votazione conclusa: respinta. {company}, {motion}.',
     motionVoid: 'Decade il voto dei soci di {company}: {motion}.',
+    /** The player's seats on a board, by where the day has brought them. */
+    seat: {
+      joined: 'Entri nel consiglio di {company}.',
+      gained: 'Hai più posti nel consiglio di {company}: ora sono {seats}.',
+      lost: 'Hai meno posti nel consiglio di {company}: ora sono {seats}.',
+      left: 'Non hai più un posto nel consiglio di {company}.',
+    },
   },
   sectors: {
     title: 'Settori',

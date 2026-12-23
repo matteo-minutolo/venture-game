@@ -3,13 +3,16 @@
  * they may not. A matter of the shareholders is voted at once; a matter of the board
  * is an item the board discusses at its next meeting.
  */
+import { nextQuarterStart } from './calendar';
 import { castVote, canPropose, isDecidingExit, openMotion, pendingMotions, weightOf } from './governance';
 import { dividendOf, dividendPerShare, dividendReserve } from './lifecycle';
 import { balance } from './ledger';
 import { isRaising } from './rounds';
-import { seatOf } from './roles';
+import { hasDirectors, seatOf } from './roles';
+import { mayChangeCourse } from './team';
+import { COURSES } from './types';
 import type {
-  Cents, CommandResult, Company, Id, Motion, ProposableKind, ProposalBlock, World,
+  Cents, CommandResult, Company, Course, Id, Motion, MotionKind, ProposableKind, ProposalBlock, World,
 } from './types';
 import { annualProfit } from './valuation';
 
@@ -34,7 +37,7 @@ function isFreshRejection(w: World, m: Motion): boolean {
   return m.status === 'rejected' && w.day - (m.result?.day ?? m.deadlineDay) < REJECTED_COOLDOWN_DAYS;
 }
 
-function rejectedLately(w: World, companyId: Id, kind: ProposableKind): boolean {
+function rejectedLately(w: World, companyId: Id, kind: MotionKind): boolean {
   return w.motionIds.some((id) => {
     const m = w.motions[id]!;
     return m.companyId === companyId && m.kind === kind && isFreshRejection(w, m);
@@ -179,6 +182,29 @@ export function proposeMotion(
     payload = { personId: named };
   }
   openProposal(w, companyId, player, kind, payload);
+  return { ok: true };
+}
+
+/**
+ * The player asks the board of a company to take another course: an item for its next
+ * meeting, like the other matters of a board that a shareholder with enough of the
+ * company may put on its agenda. Asking is not voting: the directors decide, the
+ * player among them with the heads their shares give. Refused where no board decides
+ * the course (the CEO sets it alone), for the course the company has, and when the
+ * company could not change course yet on the day of that meeting: it may do so at
+ * most once every `team.courseCooldownQuarters` quarters, whoever asks.
+ */
+export function proposeCourse(w: World, player: Id, companyId: Id, course: Course): CommandResult {
+  const company = w.companies[companyId];
+  if (company === undefined) return { ok: false, error: 'notFound' };
+  if (!COURSES.includes(course) || course === company.course) return { ok: false, error: 'notAllowed' };
+  if (!canPropose(w, companyId, player) || !hasDirectors(company)) return { ok: false, error: 'notAllowed' };
+  const pending = pendingMotions(w, companyId).find((m) => m.kind === 'course' && m.status !== 'rejected');
+  // An item the board has opened itself is theirs to see only if they sit there: otherwise theirs joins it, unseen.
+  if (pending !== undefined) return isHiddenFrom(company, pending, player) ? { ok: true } : { ok: false, error: 'alreadyOpen' };
+  if (rejectedLately(w, companyId, 'course')) return { ok: false, error: 'notAllowed' };
+  if (!mayChangeCourse(w, company, nextQuarterStart(w.day))) return { ok: false, error: 'notAllowed' };
+  openMotion(w, companyId, 'course', player, { course: COURSES.indexOf(course) }, { atNextMeeting: true });
   return { ok: true };
 }
 

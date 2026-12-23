@@ -16,7 +16,7 @@ import { hash01 } from './rng';
 import { areaSkill, AVERAGE_SKILL } from './roles';
 import { ESCROW } from './types';
 import type { Cents, Company, Id, Motion, Round, World } from './types';
-import { companyOf, mulDiv } from './util';
+import { companyOf, insertAscending, mulDiv } from './util';
 import { annualProfit, trueValuation } from './valuation';
 
 /** Smallest ticket as a fraction of the target. */
@@ -145,7 +145,8 @@ export function openRound(w: World, companyId: Id, targetAmount: Cents): Round {
     commitments: {},
     status: 'open',
     raised: 0,
-    seatOffered: false,
+    // A private company gives whoever leads the round a seat on its board, if they ask.
+    seatOffered: !company.listed,
     seatRequests: [],
   };
   w.rounds[round.id] = round;
@@ -216,13 +217,30 @@ export function commit(
   return 'ok';
 }
 
-/** Gives a commitment back; does nothing if there is none or the round is no longer open. */
+/**
+ * Gives a commitment back, and with it the request for a seat; does nothing if there
+ * is none or the round is no longer open.
+ */
 export function withdraw(w: World, roundId: Id, holderId: Id): void {
   const round = roundOf(w, roundId);
   const amount = round.commitments[holderId];
   if (round.status !== 'open' || amount === undefined) return;
   transfer(w, ESCROW, holderId, amount, 'refund');
   delete round.commitments[holderId];
+  if (round.seatRequests.includes(holderId)) round.seatRequests = round.seatRequests.filter((id) => id !== holderId);
+}
+
+/**
+ * Notes that a subscriber asks for the seat the round offers to whoever leads it, or
+ * no longer does. Only for an open round that offers one, and for who has money in it:
+ * anything else is left as it was. Committing again starts from no request.
+ */
+export function askSeat(w: World, roundId: Id, holderId: Id, on: boolean): void {
+  const round = roundOf(w, roundId);
+  if (round.status !== 'open' || !round.seatOffered || round.commitments[holderId] === undefined) return;
+  const asked = round.seatRequests.includes(holderId);
+  if (on && !asked) insertAscending(round.seatRequests, holderId);
+  if (!on && asked) round.seatRequests = round.seatRequests.filter((id) => id !== holderId);
 }
 
 /** Gives back everything the holder has committed to open rounds. */
@@ -273,7 +291,18 @@ function filledEnough(w: World, round: Round): boolean {
   return committedTotal(round) >= quotient + (remainder > 0 ? 1 : 0);
 }
 
-function closeRound(w: World, round: Round): void {
+/** Whoever led a round that has issued its shares and won the seat they had asked for; see `closeRound`. */
+export interface SeatWon {
+  holderId: Id;
+  shares: number;
+}
+
+/**
+ * Closes a round that is due. Where it issues shares, returns who won the seat it
+ * offered, if anybody: the subscriber with the most new shares (the lowest id among
+ * equals), if they had asked for it and took at least `seatRoundMinPart` of the issue.
+ */
+function closeRound(w: World, round: Round): SeatWon | null {
   const company = companyOf(w, round.companyId);
   const results = filledEnough(w, round) ? allocate(company, round) : [];
   // Commitments may all be smaller than the price of one share.
@@ -283,7 +312,7 @@ function closeRound(w: World, round: Round): void {
     recordStory(w, company.id, 'roundFailed', { label: round.label });
     reportRound(w, company, round, 'roundFailed');
     reportAllotment(w, round, 0);
-    return;
+    return null;
   }
   for (const { holderId, amount, won } of results) {
     const paid = won * round.pricePerShare;
@@ -298,6 +327,16 @@ function closeRound(w: World, round: Round): void {
   recordStory(w, company.id, 'round', { label: round.label });
   reportRound(w, company, round, 'roundClosed');
   reportAllotment(w, round, results.find((r) => r.holderId === w.playerId)?.won ?? 0);
+  if (!round.seatOffered || round.seatRequests.length === 0) return null;
+  // By ascending holder: the first with the most leads.
+  let lead = results[0]!;
+  let issued = 0;
+  for (const result of results) {
+    issued += result.won;
+    if (result.won > lead.won) lead = result;
+  }
+  const enough = lead.won >= Math.ceil(w.pack.params.team.board.seatRoundMinPart * issued);
+  return enough && round.seatRequests.includes(lead.holderId) ? { holderId: lead.holderId, shares: lead.won } : null;
 }
 
 /**
@@ -378,14 +417,18 @@ function isFull(w: World, round: Round): boolean {
 
 /**
  * AI commitments of the day, then the rounds due today; forgets those over for long.
- * `onClosed` is told of each round that issued its shares: the board follows the new
- * cap table (board.ts, which this module must not know: people.ts reads rounds).
+ * `onClosed` is told of each round that issued its shares, and of who won the seat it
+ * offered, if anybody: the board gives it and follows the new cap table (board.ts,
+ * which this module must not know: people.ts reads rounds).
  */
-export function stepRoundsDay(w: World, onClosed: (company: Company, round: Round) => void = () => {}): void {
+export function stepRoundsDay(
+  w: World, onClosed: (company: Company, round: Round, seat: SeatWon | null) => void = () => {},
+): void {
   const investors = Object.values(w.investorProfiles).sort((a, b) => a.holderId - b.holderId);
   const lookingAt = lookersToday(w, investors);
   forgetOldRounds(w);
   const choosiness = investorChoosiness(w, openRoundIds(w).length);
+  const { fundsAskSeat } = w.pack.params.team.board;
   for (const id of [...openRoundIds(w)]) {
     const round = w.rounds[id]!;
     if (round.status !== 'open') continue;
@@ -406,12 +449,15 @@ export function stepRoundsDay(w: World, onClosed: (company: Company, round: Roun
       known ??= trueValuation(w, company);
       fame ??= leadFame(w, company);
       const ticket = chooseTicket(w, profile, round, choosiness, known, fame);
-      if (ticket !== null && commit(w, round.id, profile.holderId, ticket) === 'ok') full = null;
+      if (ticket === null || commit(w, round.id, profile.holderId, ticket) !== 'ok') continue;
+      full = null;
+      // A fund that puts money in wants a say, if it turns out to lead the round; an angel does not ask.
+      if (fundsAskSeat && profile.kind !== 'angel') askSeat(w, round.id, profile.holderId, true);
     }
     if (w.day >= round.closesDay) {
-      closeRound(w, round);
+      const seat = closeRound(w, round);
       // A round that failed issued nothing.
-      if ((round.status as Round['status']) === 'closed') onClosed(company, round);
+      if ((round.status as Round['status']) === 'closed') onClosed(company, round, seat);
     }
   }
 }

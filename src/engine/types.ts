@@ -100,6 +100,23 @@ export interface Board {
 /** Whose right a seat is: a founder's, another holder's, nobody's. */
 export type Bloc = 'founders' | 'investors' | 'independent';
 
+/** A seat as a sketch of a board shows it; `name` is null for a vacant seat and for a delegate still to be named. */
+export interface SeatSketch {
+  name: string | null;
+  kind: SeatKind | 'vacant';
+  bloc: Bloc;
+  /** Whether it is, or would be, a seat of the holder the sketch was made for: their own or a delegate's. */
+  mine: boolean;
+}
+
+/** A board in a few lines, as it is or as it would be; `mine` counts the seats of the holder it was made for. */
+export interface BoardSketch {
+  size: number;
+  seats: SeatSketch[];
+  blocs: BoardBlocs;
+  mine: number;
+}
+
 /** How the seats of a board are shared out; a majority is more than half of `size`. */
 export interface BoardBlocs {
   size: number;
@@ -550,7 +567,7 @@ export interface PlayerSetup {
 
 /** What the player asks the engine to do (see player.ts). */
 export type Command =
-  | { c: 'subscribeRound'; roundId: Id; amount: Cents }
+  | { c: 'subscribeRound'; roundId: Id; amount: Cents; wantsSeat?: boolean }
   | { c: 'cancelSubscription'; roundId: Id }
   | { c: 'tradeListed'; companyId: Id; side: 'buy' | 'sell'; shares: number }
   | { c: 'offerBuyPrivate'; companyId: Id; sellerId: Id; shares: number; pricePerShare: Cents }
@@ -561,7 +578,8 @@ export type Command =
   | { c: 'refuseBid'; bidId: Id }
   | { c: 'setLifestyle'; level: 0 | 1 | 2 }
   | { c: 'castVote'; motionId: Id; vote: 'yes' | 'no' }
-  | { c: 'proposeMotion'; companyId: Id; kind: ProposableKind }
+  | { c: 'proposeMotion'; companyId: Id; kind: ProposableKind; personId?: Id }
+  | { c: 'proposeCourse'; companyId: Id; course: Course }
   | { c: 'setAutoPause'; on: boolean }
   | { c: 'setPauseThreshold'; stake: number };
 

@@ -2,7 +2,7 @@
  * The passage of time: calls the steps of every module in a fixed order.
  * Changing the order changes the history of every seed.
  */
-import { removeIndependent, seatIndependent, setChair, syncBoard } from './board';
+import { followRound, removeIndependent, seatIndependent, setChair, syncBoard } from './board';
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
@@ -174,7 +174,7 @@ function stepDay(w: World): void {
   // Before any outcome, which may leave the player without shares.
   for (const motion of resolved) reportMotion(w, motion);
   applyMotions(w, resolved);
-  stepRoundsDay(w, (company) => syncBoard(w, company));
+  stepRoundsDay(w, (company, round, seat) => followRound(w, company, round, seat));
   stepPlayerDay(w);
 }
 

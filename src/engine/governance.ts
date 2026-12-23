@@ -165,12 +165,33 @@ const votingBegun = (w: World, m: Motion) => w.day >= m.votingFromDay;
 const mayVote = (w: World, m: Motion, voterId: Id) =>
   m.status === 'open' && votingBegun(w, m) && weightOf(w, m, voterId) > 0;
 
-/** How an open motion ends whatever that holder or director votes, by the votes of the others so far; or null. */
+/**
+ * Who votes as that voter does: the voter, and on a board whoever sits there in their
+ * right. A holder with two fifths of a company has two heads on its board, and one mind.
+ */
+function voicesOf(w: World, m: Motion, voterId: Id): Id[] {
+  if (m.body !== 'board') return [voterId];
+  const seats = w.companies[m.companyId]?.board?.seats ?? [];
+  return [voterId, ...seats.filter((seat) => seat.holderId === voterId && seat.personId !== voterId).map((seat) => seat.personId)];
+}
+
+/** The motion as it would stand if that voter, and whoever votes with them, had said `vote`, or nothing. */
+function withVoice(w: World, m: Motion, voterId: Id, vote: 'yes' | 'no' | null): Motion {
+  const votes = { ...m.votes };
+  for (const id of voicesOf(w, m, voterId)) {
+    if (vote === null) delete votes[id];
+    else votes[id] = vote;
+  }
+  return { ...m, votes };
+}
+
+/**
+ * How an open motion ends whatever that holder or director votes, by the votes of the
+ * others so far; or null. On a board, the others are those who do not sit in their right.
+ */
 export function outcomeWithout(w: World, m: Motion, holderId: Id): Outcome | null {
   if (!mayVote(w, m, holderId)) return null;
-  const votes = { ...m.votes };
-  delete votes[holderId];
-  return earlyOutcome(w, { ...m, votes });
+  return earlyOutcome(w, withVoice(w, m, holderId, null));
 }
 
 /**
@@ -179,8 +200,7 @@ export function outcomeWithout(w: World, m: Motion, holderId: Id): Outcome | nul
  */
 export function decisiveVote(w: World, m: Motion, holderId: Id): 'yes' | 'no' | 'both' | null {
   if (!mayVote(w, m, holderId) || outcomeWithout(w, m, holderId) !== null) return null;
-  const leadsTo = (vote: 'yes' | 'no') =>
-    earlyOutcome(w, { ...m, votes: { ...m.votes, [holderId]: vote } });
+  const leadsTo = (vote: 'yes' | 'no') => earlyOutcome(w, withVoice(w, m, holderId, vote));
   const passes = leadsTo('yes') === 'passed';
   const rejects = leadsTo('no') === 'rejected';
   if (passes && rejects) return 'both';
@@ -344,7 +364,9 @@ function openMotionOf(w: World, motionId: Id): Motion {
 /**
  * Records or replaces the vote of a holder, or of a director; closes the motion if
  * that settles it and the player is not still being asked. Throws for whoever has no
- * vote there, and before the meeting an item waits for.
+ * vote there, and before the meeting an item waits for. On a board, whoever sits in
+ * the right of the voter votes with them: the delegates of a holder with several
+ * seats have no mind of their own, and the player's say nothing until the player has.
  */
 export function castVote(w: World, motionId: Id, voterId: Id, vote: 'yes' | 'no'): void {
   const motion = openMotionOf(w, motionId);
@@ -354,7 +376,7 @@ export function castVote(w: World, motionId: Id, voterId: Id, vote: 'yes' | 'no'
       : `holder ${voterId} has no shares of company ${motion.companyId}`);
   }
   if (!votingBegun(w, motion)) throw new Error(`motion ${motionId} is not voted before day ${motion.votingFromDay}`);
-  motion.votes[voterId] = vote;
+  for (const id of voicesOf(w, motion, voterId)) motion.votes[id] = vote;
   const outcome = settledOutcome(w, motion);
   if (outcome !== null) close(w, motion, outcome);
 }

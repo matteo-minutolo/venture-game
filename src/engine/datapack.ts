@@ -465,6 +465,12 @@ export interface TeamParams {
     stakePerSeat: number;
     /** Part of the shares issued by a round that whoever leads it must take to win its seat. */
     seatRoundMinPart: number;
+    /**
+     * Whether the funds run by the game ask for the seat of a round whenever they commit to
+     * it (angels never do). Off: only the player asks, and a world without a player has no
+     * seat won in a round.
+     */
+    fundsAskSeat: boolean;
     /** The least fame of an independent director. */
     independentMinFame: number;
     /** A CEO who seems worse than this many stars should go. */
@@ -898,6 +904,7 @@ const teamSchema: z.ZodType<TeamParams> = z.strictObject({
       maxSeats: positiveCount,
       stakePerSeat: z.number().positive().max(1),
       seatRoundMinPart: fraction,
+      fundsAskSeat: z.boolean(),
       independentMinFame: fraction,
       poorCeoStars: stars,
     })

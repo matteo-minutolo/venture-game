@@ -4,7 +4,7 @@
  * within the same limits as the investors run by the game.
  */
 import { acceptBid, refuseBid, stepBidsDay, stepBidsMonth } from './bids';
-import { syncBoard } from './board';
+import { knowsOfBidFor, syncBoard } from './board';
 import { companiesOf, isFounder, transferShares } from './captable';
 import type { Start } from './datapack';
 import { isDecidingExit, refreshAttention } from './governance';
@@ -19,9 +19,9 @@ import { createPerson } from './people';
 import {
   onPlayerPurchase, playerEscrow, playerOf, playerShortfall, sellPrivate,
 } from './playerBooks';
-import { proposeMotion, voteOnMotion } from './proposals';
+import { proposeCourse, proposeMotion, voteOnMotion } from './proposals';
 import { hash01 } from './rng';
-import { commit, withdraw } from './rounds';
+import { askSeat, commit, withdraw } from './rounds';
 import { ESCROW, WORLD } from './types';
 import type {
   BuyOffer, Cents, Command, CommandResult, Company, Day, ErrorCode, Id, InvestorProfile,
@@ -100,17 +100,22 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
   return person.id;
 }
 
-function subscribeRound(w: World, player: Id, roundId: Id, amount: Cents): CommandResult {
+function subscribeRound(w: World, player: Id, roundId: Id, amount: Cents, wantsSeat: boolean): CommandResult {
   if (!isPositiveInteger(amount)) return refuse('invalidAmount');
   const round = w.rounds[roundId];
   if (round === undefined) return refuse('notFound');
+  // Whoever sits where a bid for the company is being decided knows what its new shares will be paid.
+  if (round.status === 'open' && knowsOfBidFor(w, round.companyId)) return refuse('notAllowed');
   const available = balance(w, player) + (round.commitments[player] ?? 0);
   // Asking for more than is offered would crowd out the others; no investor does it.
   if (round.status === 'open' && amount <= available && amount > round.targetAmount) {
     return refuse('invalidAmount');
   }
   const result = commit(w, roundId, player, amount);
-  return result === 'ok' ? OK : refuse(result);
+  if (result !== 'ok') return refuse(result);
+  // Each subscription says anew whether it asks for the seat of whoever leads the round.
+  askSeat(w, roundId, player, wantsSeat);
+  return OK;
 }
 
 function cancelSubscriptionTo(w: World, player: Id, roundId: Id): CommandResult {
@@ -148,7 +153,7 @@ function offerBuyPrivate(
   const canSell = w.persons[sellerId] !== undefined || w.funds[sellerId] !== undefined;
   if (company.listed || !canSell || sellerId === player) return refuse('notAllowed');
   // Whoever knows what is about to be paid for the company would trade without risk.
-  if (isDecidingExit(w, companyId)) return refuse('notAllowed');
+  if (isDecidingExit(w, companyId) || knowsOfBidFor(w, companyId)) return refuse('notAllowed');
   const isOpen = Object.values(state.offers).some(
     (o) => o.companyId === companyId && o.sellerId === sellerId,
   );
@@ -177,7 +182,7 @@ function listForSale(
   if (!Number.isSafeInteger(shares * pricePerShare)) return refuse('invalidAmount');
   const company = w.companies[companyId];
   if (company === undefined) return refuse('notFound');
-  if (company.listed || isDecidingExit(w, companyId)) return refuse('notAllowed');
+  if (company.listed || isDecidingExit(w, companyId) || knowsOfBidFor(w, companyId)) return refuse('notAllowed');
   const free = (company.shares[player] ?? 0) - sharesForSale(w, companyId);
   if (shares > free) return refuse('insufficientShares');
   const id = newId(w);
@@ -200,7 +205,7 @@ function carryOut(w: World, cmd: Command): CommandResult {
   if (state.gameOver) return refuse('gameOver');
   switch (cmd.c) {
     case 'subscribeRound':
-      return subscribeRound(w, id, cmd.roundId, cmd.amount);
+      return subscribeRound(w, id, cmd.roundId, cmd.amount, cmd.wantsSeat === true);
     case 'cancelSubscription':
       return cancelSubscriptionTo(w, id, cmd.roundId);
     case 'tradeListed':
@@ -234,7 +239,9 @@ function carryOut(w: World, cmd: Command): CommandResult {
     case 'castVote':
       return voteOnMotion(w, id, cmd.motionId, cmd.vote);
     case 'proposeMotion':
-      return proposeMotion(w, id, cmd.companyId, cmd.kind);
+      return proposeMotion(w, id, cmd.companyId, cmd.kind, cmd.personId);
+    case 'proposeCourse':
+      return proposeCourse(w, id, cmd.companyId, cmd.course);
     case 'setAutoPause':
       if (typeof cmd.on !== 'boolean') return refuse('notAllowed');
       w.settings.autoPauseOnDecision = cmd.on;

@@ -588,6 +588,15 @@ describe('the player', () => {
     expect(seatOf(c, player)).toMatchObject({ kind: 'stake', holderId: player });
     syncBoard(w, c);
     expect(told()).toHaveLength(1);
+    // Lost on the same day: the day ends as it began, and there is nothing to tell.
+    transferShares(w, c.id, player, fund.id, 2_000);
+    syncBoard(w, c);
+    expect(told()).toEqual([]);
+    transferShares(w, c.id, fund.id, player, 2_000);
+    syncBoard(w, c);
+    expect(told()).toHaveLength(1);
+    // Lost on a later day: told.
+    w.day += 1;
     transferShares(w, c.id, player, fund.id, 2_000);
     syncBoard(w, c);
     expect(told()).toHaveLength(2);
@@ -603,6 +612,8 @@ describe('the player', () => {
     sell(w, c, player, 0.45);
     syncBoard(w, c);
     expect(seatsIn(c, player).map((seat) => seat.personId === player)).toEqual([true, false]);
+    expect(w.news.filter((n) => n.kind === 'seatChanged').at(-1)!.data).toMatchObject({ change: 'gained', seats: 2 });
+    w.day += 1;
     transferShares(w, c.id, player, founder.id, 45_000);
     syncBoard(w, c);
     const last = w.news.filter((n) => n.kind === 'seatChanged').at(-1)!;
@@ -751,6 +762,7 @@ describe('the board follows the shares at once', () => {
     expect(c.board!.seats).toHaveLength(c.board!.size);
     expect(checkInvariants(w)).toEqual([]);
     w.tradedToday = {};
+    w.day += 1;
     expect(tradeListed(w, player, c.id, 'sell', 2_000)).toBe('ok');
     expect(seatOf(c, player)).toBeNull();
     expect(w.news.filter((n) => n.kind === 'seatChanged').map((n) => n.data.change)).toEqual(['gained', 'lost']);

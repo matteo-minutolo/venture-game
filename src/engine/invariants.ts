@@ -236,6 +236,11 @@ function checkRounds(w: World, report: Report): void {
     checkIntegers(report, `round ${id}`, round.commitments);
     latest[companyId] = Math.max(id, latest[companyId] ?? id);
     if (round.status !== 'open') continue;
+    // The seat of a round is asked for by who has money in it, where one is offered.
+    for (const holderId of round.seatRequests) {
+      if (!round.seatOffered) report(`round ${id}: ${holderId} asks for a seat it does not offer`);
+      else if (round.commitments[holderId] === undefined) report(`round ${id}: ${holderId} asks for a seat with no money in it`);
+    }
     const company = w.companies[companyId];
     if (company === undefined) report(`round ${id} is open for missing company ${companyId}`);
     else if (company.lastRoundId !== id) report(`round ${id} is open but not the latest`);

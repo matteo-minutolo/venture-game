@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { issueShares } from '../../src/engine/captable';
-import { openMotion } from '../../src/engine/governance';
+import { grantInvestorRight, seatOf, syncBoard } from '../../src/engine/board';
+import { dayFromIso } from '../../src/engine/calendar';
+import { issueShares, transferShares } from '../../src/engine/captable';
+import { asksPlayer, deferItem, openMotion, refreshAttention } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
 import { transfer } from '../../src/engine/ledger';
 import { applyCommand } from '../../src/engine/player';
@@ -50,7 +52,9 @@ function play(world: World) {
       handler.runSlice(0, () => 0);
     }
   };
-  return { handler, w: handler.world!, sent, ticks, days, alerts: () => ticks().flatMap((m) => m.notices ?? []) };
+  // A fifth of the company gives the player a seat along the way: that is told too, and has its own tests below.
+  const alerts = () => ticks().flatMap((m) => m.notices ?? []).filter((n) => n.kind !== 'seat');
+  return { handler, w: handler.world!, sent, ticks, days, alerts };
 }
 
 /** A vote for new capital that everybody has already approved: the round opens tomorrow. */
@@ -200,5 +204,94 @@ describe('the stake from which the game stops', () => {
     old.version = 1;
     old.settings = { autoPauseOnDecision: false };
     expect(deserialize(JSON.stringify(old)).settings).toEqual({ autoPauseOnDecision: false, pauseThreshold: 0.01 });
+  });
+});
+
+describe('the board of the player', () => {
+  /** The player has a twentieth of a per cent and the seat won in a round; the boss has the other seats. */
+  function seated() {
+    const s = setup(0);
+    const { w, player, c } = s;
+    w.day = dayFromIso('2027-02-10');
+    issueShares(w, c.id, player, 500);
+    grantInvestorRight(w, c, player, 1, 500);
+    syncBoard(w, c);
+    expect(seatOf(c, player)).toMatchObject({ kind: 'investor' });
+    expect(c.shares[player]! / c.sharesOutstanding).toBeLessThan(w.settings.pauseThreshold);
+    return s;
+  }
+  const at = (w: World, day: number) => {
+    w.day = day;
+    refreshAttention(w);
+    return alertsOf(w);
+  };
+  const QUIET = { stops: false, notices: [] };
+  const STOPS = { stops: true, notices: [{ kind: 'decision' }] };
+
+  it('a board meeting stops time even with a small stake', () => {
+    const { w, c } = seated();
+    w.news = [];
+    // An item voted at once: time stops the day it is opened.
+    const now = openMotion(w, c.id, 'ceoPay', null, { payM: 1 });
+    expect(asksPlayer(w, now)).toBe(true);
+    expect(alertsOf(w)).toEqual(STOPS);
+    expect(at(w, w.day + 1)).toEqual(QUIET);
+    w.settings.autoPauseOnDecision = false;
+    expect(at(w, now.openedDay)).toEqual(QUIET);
+  });
+
+  it('an item that waits for a meeting stops time on the day of the meeting, not when it is asked for', () => {
+    const { w, c } = seated();
+    w.news = [];
+    const m = openMotion(w, c.id, 'dividend', null, { total: 1 }, { atNextMeeting: true });
+    const meeting = dayFromIso('2027-04-01');
+    expect(m.votingFromDay).toBe(meeting);
+    expect(at(w, m.openedDay)).toEqual(QUIET);
+    expect(at(w, meeting - 1)).toEqual(QUIET);
+    expect(at(w, meeting)).toEqual(STOPS);
+    expect(at(w, meeting + 1)).toEqual(QUIET);
+    // Put off by the Chair on the day itself: it stops time again at the next meeting, and not before.
+    c.board!.chairId = c.board!.seats[0]!.personId;
+    w.day = meeting;
+    expect(deferItem(w, m.id, c.board!.chairId)).toBe('ok');
+    expect(at(w, meeting)).toEqual(QUIET);
+    expect(at(w, dayFromIso('2027-07-01'))).toEqual(STOPS);
+  });
+
+  it('a shareholder without a seat is not stopped by what the board decides, however large the stake', () => {
+    const { w, player, c } = setup(190_000);
+    const outside = setup(0);
+    expect(outside.c.board).toBeNull();
+    syncBoard(w, c);
+    expect(seatOf(c, player)).toBeNull();
+    expect(c.board!.seats.length).toBeGreaterThan(0);
+    const m = openMotion(w, c.id, 'dividend', null, { total: 1 });
+    expect(m.body).toBe('board');
+    expect(asksPlayer(w, m)).toBe(false);
+    expect(at(w, w.day)).toEqual(QUIET);
+  });
+
+  it('a seat won or lost is told without stopping time', () => {
+    const { w, player, boss, c } = setup(190_000);
+    syncBoard(w, c);
+    w.day += 1;
+    transferShares(w, c.id, boss, player, 20_000);
+    syncBoard(w, c);
+    expect(alertsOf(w)).toEqual({
+      stops: false, notices: [{ kind: 'seat', changes: [{ companyId: c.id, companyName: c.name, change: 'gained' }] }],
+    });
+    w.day += 1;
+    expect(alertsOf(w)).toEqual(QUIET);
+    transferShares(w, c.id, player, boss, 20_000);
+    syncBoard(w, c);
+    expect(alertsOf(w).notices).toEqual([{ kind: 'seat', changes: [{ companyId: c.id, companyName: c.name, change: 'lost' }] }]);
+    // Won and lost within the day: nothing to tell.
+    w.day += 1;
+    transferShares(w, c.id, boss, player, 20_000);
+    syncBoard(w, c);
+    transferShares(w, c.id, player, boss, 20_000);
+    syncBoard(w, c);
+    expect(alertsOf(w)).toEqual(QUIET);
+    expect(checkInvariants(w)).toEqual([]);
   });
 });

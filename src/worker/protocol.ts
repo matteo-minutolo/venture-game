@@ -33,15 +33,23 @@ export interface BidAlert {
   companyName: string;
 }
 
+/** A seat on a board that the player has won or lost today, for a notice. */
+export interface SeatAlert {
+  companyId: Id;
+  companyName: string;
+  change: 'gained' | 'lost';
+}
+
 /**
  * What a day has brought that the player is told at once: a decision to take,
- * rounds to which they may subscribe, just opened or about to close, or bids for
- * their shares, just received.
+ * rounds to which they may subscribe, just opened or about to close, bids for
+ * their shares, just received, or seats on a board won or lost.
  */
 export type TickNotice =
   | { kind: 'decision' }
   | { kind: 'round'; stage: 'opened' | 'closing'; rounds: RoundAlert[] }
-  | { kind: 'bid'; bids: BidAlert[] };
+  | { kind: 'bid'; bids: BidAlert[] }
+  | { kind: 'seat'; changes: SeatAlert[] };
 
 export type FromWorker =
   | { t: 'ready' }

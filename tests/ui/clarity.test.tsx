@@ -99,6 +99,21 @@ describe('founders', () => {
   });
 });
 
+describe('a seat on a board', () => {
+  test('is told as won or lost, with how many are left', () => {
+    const told = (change: string, seats: number) => {
+      const { container, unmount } = render(<NewsLine news={news('seatChanged', { data: { change, seats } })} />);
+      const text = container.textContent;
+      unmount();
+      return text;
+    };
+    expect(told('gained', 1)).toBe('Entri nel consiglio di Alfa.');
+    expect(told('gained', 2)).toBe('Hai più posti nel consiglio di Alfa: ora sono 2.');
+    expect(told('lost', 1)).toBe('Hai meno posti nel consiglio di Alfa: ora sono 1.');
+    expect(told('lost', 0)).toBe('Non hai più un posto nel consiglio di Alfa.');
+  });
+});
+
 describe('the number of the world', () => {
   test('can be read and copied on the page of the character', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);

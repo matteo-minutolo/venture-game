@@ -72,6 +72,7 @@ export const TEAM_FOR_OLD_GAMES: TeamParams = {
     maxSeats: 5,
     stakePerSeat: 0.2,
     seatRoundMinPart: 0.25,
+    fundsAskSeat: false,
     independentMinFame: 0.35,
     poorCeoStars: 2.5,
   },

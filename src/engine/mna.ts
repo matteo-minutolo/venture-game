@@ -3,7 +3,7 @@
  * private-equity fund. Where the acquirer is a company with a board, the board
  * decides first to make the offer; the shareholders of the target then vote on it.
  */
-import { syncBoard } from './board';
+import { knowsOfBidFor, syncBoard } from './board';
 import { companiesOf, holdersOf, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
 import { isDecidingExit, openMotion, pendingMotions, voidMotionsOf } from './governance';
@@ -147,10 +147,23 @@ export function stepAcquisitionsMonth(w: World): void {
       continue;
     }
     // Its board decides first, on the premium: the price is that of the day the target is asked.
-    const deciding = pendingMotions(w, acquirerId).some((m) => m.kind === 'acquire' && m.status === 'open');
-    if (deciding) continue;
-    openMotion(w, acquirerId, 'acquire', null, { targetId: target.id, premiumPermille: Math.round(premium * 1000) });
+    askAcquirerBoard(w, acquirerId, target.id, Math.round(premium * 1000));
   }
+}
+
+/**
+ * Puts to the board of the acquirer whether to offer that premium for the target;
+ * null, and nothing happens, if it is already deciding on a purchase. If the player
+ * sits on that board they now know what nobody else does: what they had pending on
+ * the target is called off, and they may not trade it until the board has decided
+ * (`knowsOfBidFor`).
+ */
+export function askAcquirerBoard(w: World, acquirerId: Id, targetId: Id, premiumPermille: number): Motion | null {
+  const deciding = pendingMotions(w, acquirerId).some((m) => m.kind === 'acquire' && m.status === 'open');
+  if (deciding) return null;
+  const motion = openMotion(w, acquirerId, 'acquire', null, { targetId, premiumPermille });
+  if (knowsOfBidFor(w, targetId)) cancelPendingOn(w, targetId);
+  return motion;
 }
 
 /** What an offer at that premium over the value of today comes to for each share; the name is inside the value. */

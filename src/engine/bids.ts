@@ -4,7 +4,7 @@
  * think such shares go for. The player says yes, to all or part of it, or no, or
  * lets it lapse. Without a player holding private shares nothing here draws a number.
  */
-import { syncBoard } from './board';
+import { knowsOfBidFor, syncBoard } from './board';
 import { companiesOf } from './captable';
 import { isDecidingExit } from './governance';
 import { aiEstimateValue, matchingInvestors } from './investors';
@@ -76,7 +76,7 @@ export function stepBidsMonth(w: World): void {
   for (const companyId of companiesOf(w, id)) {
     const c = companyOf(w, companyId);
     // Whoever knows what is about to be paid for the company would trade without risk.
-    if (c.listed || sought.has(c.id) || isDecidingExit(w, c.id)) continue;
+    if (c.listed || sought.has(c.id) || isDecidingExit(w, c.id) || knowsOfBidFor(w, c.id)) continue;
     maybeBid(w, id, state, c);
   }
 }
@@ -109,7 +109,7 @@ export function acceptBid(w: World, bidId: Id, shares: number): ErrorCode | null
   if (!Number.isSafeInteger(shares) || shares < 1 || shares > bid.shares) return 'invalidAmount';
   const c = w.companies[bid.companyId];
   if (c === undefined) return 'notFound';
-  if (c.listed || isDecidingExit(w, c.id)) return 'notAllowed';
+  if (c.listed || isDecidingExit(w, c.id) || knowsOfBidFor(w, c.id)) return 'notAllowed';
   // Shares up for sale are promised to whoever takes them at that price.
   if (shares > (c.shares[player] ?? 0) - sharesForSale(w, c.id)) return 'insufficientShares';
   // The buyer has spent the money since: what they can still pay for stays on offer.

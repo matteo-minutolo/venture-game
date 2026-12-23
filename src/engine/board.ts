@@ -9,10 +9,12 @@ import { fameOf } from './fame';
 import { addNews } from './news';
 import { createPerson } from './people';
 import { drawDistinct } from './rng';
-import { isBoardVoting, unseat } from './governance';
+import { companiesWithAVote, isBoardVoting, pendingMotions, unseat } from './governance';
 import { addRole, attentionCost, attentionOf, canTake, removeRole, rolesOf, seatOf } from './roles';
 import { PUBLIC } from './types';
-import type { Board, BoardBlocs, Company, Id, InvestorRight, Seat, SeatKind, World } from './types';
+import type {
+  Bloc, Board, BoardBlocs, BoardSketch, Company, Id, InvestorRight, Round, Seat, SeatKind, SeatSketch, World,
+} from './types';
 
 export type { Bloc, BoardBlocs } from './types';
 // Here for whoever asks about a board; they live with the posts, which the votes read too.
@@ -82,9 +84,47 @@ function boardOf(w: World, c: Company): Board {
   return (c.board ??= { size: boardSize(w, c, 0), seats: [], chairId: null, investorRights: [] });
 }
 
+/** Whether the seat is the holder's: they sit there, or somebody does in their right. */
+const isSeatOf = (seat: Pick<Seat, 'personId' | 'holderId'>, holderId: Id) =>
+  seat.personId === holderId || seat.holderId === holderId;
+
+/** The seats the holder has on the board: their own and those of whoever sits in their right. */
+function seatsOf(c: Company, holderId: Id): number {
+  return (c.board?.seats ?? []).filter((seat) => isSeatOf(seat, holderId)).length;
+}
+
+/**
+ * Tells the player that they have one seat more, or fewer, on the board of the
+ * company. One entry a day for each company says where the day has brought them:
+ * seats gained or lost against those they had when it began, and nothing if they are
+ * as many again. Crossing a fifth ten times in a day is not ten pieces of news.
+ */
+function tellSeat(w: World, c: Company, player: Id, delta: 1 | -1): void {
+  const seats = seatsOf(c, player);
+  let at = -1;
+  for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === w.day; i--) {
+    if (w.news[i]!.kind !== 'seatChanged' || w.news[i]!.companyId !== c.id) continue;
+    at = i;
+    break;
+  }
+  if (at === -1) {
+    const data = { change: delta > 0 ? 'gained' : 'lost', seats, from: seats - delta };
+    addNews(w, { kind: 'seatChanged', companyId: c.id, personId: null, data }, true);
+    return;
+  }
+  const entry = w.news[at]!;
+  // An entry written before the start of the day was kept says only where it had come to.
+  const from = typeof entry.data.from === 'number' ? entry.data.from : seats - delta;
+  if (seats === from) {
+    w.news.splice(at, 1);
+    w.playerNewsCount -= 1;
+  } else entry.data = { change: seats > from ? 'gained' : 'lost', seats, from };
+}
+
 function sit(w: World, c: Company, personId: Id, kind: SeatKind, holderId: Id | null): void {
   c.board!.seats.push({ personId, kind, holderId, sinceDay: w.day });
   addRole(w, { personId, companyId: c.id, kind: 'director', area: null, sinceDay: w.day });
+  if (w.playerId !== null && isSeatOf({ personId, holderId }, w.playerId)) tellSeat(w, c, w.playerId, 1);
 }
 
 /**
@@ -93,12 +133,14 @@ function sit(w: World, c: Company, personId: Id, kind: SeatKind, holderId: Id | 
  */
 export function leaveSeat(w: World, c: Company, personId: Id): void {
   const { board } = c;
-  if (board === null || !board.seats.some((seat) => seat.personId === personId)) return;
+  const seat = board?.seats.find((other) => other.personId === personId);
+  if (board === null || seat === undefined) return;
   const wasChair = board.chairId === personId;
-  board.seats = board.seats.filter((seat) => seat.personId !== personId);
+  board.seats = board.seats.filter((other) => other.personId !== personId);
   if (wasChair) board.chairId = null;
   removeRole(w, personId, c.id, wasChair ? 'chair' : 'director');
   unseat(w, c, personId);
+  if (w.playerId !== null && isSeatOf(seat, w.playerId)) tellSeat(w, c, w.playerId, -1);
 }
 
 /** Leaves every seat the person has, on every board, and every chair. */
@@ -215,7 +257,7 @@ export function grantInvestorRight(w: World, c: Company, holderId: Id, roundId: 
  * has more than half of `size` has the majority.
  */
 export function boardBlocs(
-  w: World, c: Company, seats: Seat[] = c.board?.seats ?? [], size: number = c.board?.size ?? 0,
+  w: World, c: Company, seats: Pick<Seat, 'holderId'>[] = c.board?.seats ?? [], size: number = c.board?.size ?? 0,
 ): BoardBlocs {
   let [founders, investors, independent] = [0, 0, 0];
   for (const { holderId } of seats) {
@@ -228,14 +270,6 @@ export function boardBlocs(
 }
 
 const count = (seats: Seat[], holderId: Id | null) => seats.filter((seat) => seat.holderId === holderId).length;
-
-/** Tells the player that the seats held in their right are no longer as many as `before`. */
-function tellSeats(w: World, c: Company, player: Id, before: number): void {
-  const seats = count(c.board!.seats, player);
-  if (seats === before) return;
-  const data = { change: seats > before ? 'gained' : 'lost', seats };
-  addNews(w, { kind: 'seatChanged', companyId: c.id, personId: null, data }, true);
-}
 
 /** Without a vote: independents for the vacant seats, and the Chair the game would choose. True if a seat was given. */
 function fillDirectly(w: World, c: Company): boolean {
@@ -261,7 +295,6 @@ function dropPlayerSeats(w: World, c: Company, claims: SeatClaim[], player: Id):
   const theirs = board.seats.filter((seat) => seat.holderId === player);
   const lastToGo = [...theirs.filter((seat) => seat.personId !== player), ...theirs.filter((seat) => seat.personId === player)];
   for (const seat of lastToGo.slice(0, before - rights)) leaveSeat(w, c, seat.personId);
-  tellSeats(w, c, player, before);
   return true;
 }
 
@@ -283,7 +316,6 @@ export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): b
   if (c.board === null && !hasOutsideHolder(w, c)) return false;
   const board = boardOf(w, c);
   const player = w.playerId;
-  const mine = player === null ? 0 : count(board.seats, player);
   let changed = false;
 
   if (board.investorRights.some((right) => !stands(right, c.shares))) {
@@ -301,6 +333,12 @@ export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): b
   // Seats by right: each holder keeps as many as it has rights, its own before those of its delegates.
   const due = new Map<Id, { seats: number; kind: SeatKind }>();
   for (const { holderId, kind } of kept) due.set(holderId, { seats: (due.get(holderId)?.seats ?? 0) + 1, kind });
+  // The player who sat by nobody's right and now has one keeps that seat, by right: one person, one seat.
+  const mine = player === null ? null : seatOf(c, player);
+  const theirs = player === null ? undefined : due.get(player);
+  if (mine !== null && mine.holderId === null && theirs !== undefined) {
+    [mine.kind, mine.holderId, changed] = [theirs.kind, player, true];
+  }
   const held = new Map<Id, number>();
   const byRight = board.seats.filter((seat) => seat.holderId !== null);
   const own = byRight.filter((seat) => seat.personId === seat.holderId);
@@ -340,8 +378,6 @@ export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): b
   }
 
   if (o.direct === true && fillDirectly(w, c)) changed = true;
-
-  if (player !== null) tellSeats(w, c, player, mine);
   return changed;
 }
 
@@ -351,4 +387,159 @@ export function syncBoards(w: World, o: { direct?: boolean } = {}): void {
     const c = w.companies[id];
     if (c !== undefined) syncBoard(w, c, o);
   }
+}
+
+/** The subscriber who led a round that has closed, and the shares they won. */
+export interface RoundLead {
+  holderId: Id;
+  shares: number;
+}
+
+/**
+ * What the board does when a round of its company has issued its shares: whoever led
+ * it, if they had asked for a seat and won it (`lead`, worked out by rounds.ts), gets
+ * the right to one; then the board follows the new cap table. The right comes first,
+ * so that the seat is given in the same step.
+ */
+export function followRound(w: World, c: Company, round: Round, lead: RoundLead | null): void {
+  if (lead !== null) grantInvestorRight(w, c, lead.holderId, round.id, lead.shares);
+  syncBoard(w, c);
+}
+
+/** What somebody may want to know before they buy, sell or subscribe: how it would change the board. */
+export interface BoardChange {
+  holderId: Id;
+  /** Shares the holder would have more (or fewer, below zero). */
+  sharesDelta: number;
+  /** New shares issued in all; those that are not the holder's go to newcomers with no right to a seat. */
+  issued: number;
+  /** Whether the holder would have won the seat of the round. */
+  investorSeat: boolean;
+}
+
+type PlannedSeat = { personId: Id | null; kind: SeatKind; holderId: Id | null };
+
+function nameOf(w: World, personId: Id | null): string | null {
+  const person = personId === null ? undefined : w.persons[personId];
+  return person === undefined ? null : `${person.firstName} ${person.lastName}`;
+}
+
+function sketch(w: World, c: Company, seats: PlannedSeat[], size: number, forHolder: Id): BoardSketch {
+  const blocOf = (holderId: Id | null): Bloc =>
+    holderId === null ? 'independent' : isFounder(w, c, holderId) ? 'founders' : 'investors';
+  const isMine = (seat: PlannedSeat) => seat.holderId === forHolder || seat.personId === forHolder;
+  const drawn: SeatSketch[] = seats.map((seat) => (
+    { name: nameOf(w, seat.personId), kind: seat.kind, bloc: blocOf(seat.holderId), mine: isMine(seat) }
+  ));
+  for (let i = seats.length; i < size; i++) drawn.push({ name: null, kind: 'vacant', bloc: 'independent', mine: false });
+  return { size, seats: drawn, blocs: boardBlocs(w, c, seats, size), mine: seats.filter(isMine).length };
+}
+
+/**
+ * The seats of the board once it has followed those shares and rights, as `syncBoard`
+ * would leave them, without touching anything and without a draw: a delegate still to
+ * be chosen has no name yet, and a seat for an independent stays vacant until the
+ * shareholders have named one.
+ */
+function planSeats(
+  w: World, c: Company, shares: Record<Id, number>, outstanding: number, rights: InvestorRight[],
+): { seats: PlannedSeat[]; size: number } {
+  const claims = seatClaims(w, c, shares, outstanding, rights);
+  const size = boardSize(w, c, claims.length);
+  const kept = claims.slice(0, size);
+  const due = new Map<Id, { seats: number; kind: SeatKind }>();
+  for (const { holderId, kind } of kept) due.set(holderId, { seats: (due.get(holderId)?.seats ?? 0) + 1, kind });
+
+  const now: PlannedSeat[] = (c.board?.seats ?? []).map(({ personId, kind, holderId }) => ({ personId, kind, holderId }));
+  // As in `syncBoard`: the player who sat by nobody's right sits by their own.
+  const mine = w.playerId === null ? undefined : now.find((seat) => seat.personId === w.playerId);
+  const theirs = w.playerId === null ? undefined : due.get(w.playerId);
+  if (mine !== undefined && mine.holderId === null && theirs !== undefined) [mine.kind, mine.holderId] = [theirs.kind, w.playerId];
+
+  const held = new Map<Id, number>();
+  const gone = new Set<PlannedSeat>();
+  const byRight = now.filter((seat) => seat.holderId !== null);
+  const own = byRight.filter((seat) => seat.personId === seat.holderId);
+  for (const seat of [...own, ...byRight.filter((s) => s.personId !== s.holderId)]) {
+    const holderId = seat.holderId!;
+    const right = due.get(holderId);
+    const has = held.get(holderId) ?? 0;
+    if (right === undefined || has >= right.seats) gone.add(seat);
+    else {
+      held.set(holderId, has + 1);
+      seat.kind = right.kind;
+    }
+  }
+  const independents = now.filter((seat) => seat.holderId === null);
+  const longestKept = [
+    ...independents.filter((seat) => seat.personId === c.board?.chairId),
+    ...independents.filter((seat) => seat.personId !== c.board?.chairId),
+  ];
+  for (const seat of longestKept.slice(Math.max(0, size - kept.length))) gone.add(seat);
+
+  const seats = now.filter((seat) => !gone.has(seat));
+  const seen = new Map<Id, number>();
+  for (const { holderId, kind } of kept) {
+    const nth = (seen.get(holderId) ?? 0) + 1;
+    seen.set(holderId, nth);
+    if (nth <= (held.get(holderId) ?? 0)) continue;
+    const sitsThemself = isLiving(w, holderId) && !seats.some((seat) => seat.personId === holderId)
+      && canTake(w, holderId, 'director', c.id);
+    seats.push({ personId: sitsThemself ? holderId : null, kind, holderId });
+  }
+  return { seats, size };
+}
+
+/**
+ * The board as it is, and as it would be once it had followed the change: the holder
+ * with `sharesDelta` shares more (or fewer), `issued` new shares in all, and, with
+ * `investorSeat`, the seat of the round won. A side is null where the company has, or
+ * would have, no board. `afterVote` says that the board is voting on an item now: it
+ * keeps its seats until that vote closes, and only then becomes what `after` shows.
+ * Nothing is changed and nothing is drawn.
+ */
+export function previewBoard(w: World, c: Company, change: BoardChange): {
+  before: BoardSketch | null; after: BoardSketch | null; changed: boolean; afterVote: boolean;
+} {
+  const { holderId, sharesDelta, issued, investorSeat } = change;
+  const before = c.board === null ? null : sketch(w, c, c.board.seats, c.board.size, holderId);
+
+  const shares = { ...c.shares };
+  const held = Math.max(0, (shares[holderId] ?? 0) + sharesDelta);
+  if (held > 0) shares[holderId] = held;
+  else delete shares[holderId];
+  const outstanding = c.sharesOutstanding + issued;
+  const rights = [...(c.board?.investorRights ?? [])];
+  if (investorSeat && sharesDelta > 0) rights.push({ holderId, roundId: 0, shares: sharesDelta, sinceDay: w.day });
+  const standing = rights.filter((right) => stands(right, shares));
+
+  // A board is born with the first holder who is not a founder: the holder, or the newcomers who take the rest.
+  const newcomers = issued > Math.max(0, sharesDelta);
+  const outside = newcomers || Object.keys(shares).some((key) => !isFounder(w, c, Number(key)));
+  let after: BoardSketch | null = null;
+  if (c.board !== null || outside) {
+    const planned = planSeats(w, c, shares, outstanding, standing);
+    after = sketch(w, c, planned.seats, planned.size, holderId);
+  }
+  const changed = JSON.stringify(before) !== JSON.stringify(after);
+  return { before, after, changed, afterVote: changed && isBoardVoting(w, c) };
+}
+
+/**
+ * Whether the player sits on a board (or somebody does in their right) that is deciding
+ * to buy this company, or has decided and the offer is not made yet. Whoever knows what
+ * is about to be offered for a company would trade its shares without risk.
+ */
+export function knowsOfBidFor(w: World, companyId: Id): boolean {
+  const player = w.playerId;
+  if (player === null) return false;
+  for (const id of companiesWithAVote(w, player)) {
+    const c = w.companies[id]!;
+    if (c.pendingMotionIds.length === 0 || seatsOf(c, player) === 0) continue;
+    const deciding = pendingMotions(w, id).some(
+      (m) => m.kind === 'acquire' && m.status !== 'rejected' && m.payload.targetId === companyId,
+    );
+    if (deciding) return true;
+  }
+  return false;
 }

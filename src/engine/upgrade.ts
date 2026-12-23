@@ -1,0 +1,19 @@
+/**
+ * What the engine of today does once to a world that a migration has just brought up
+ * from an older version: what cannot be a frozen transform of data, because it is
+ * decided by rules that live on (who sits on a board, who is open to a post).
+ */
+import type { World } from './types';
+
+/** The first version whose worlds were born with teams. */
+export const TEAM_VERSION = 6;
+
+/**
+ * Called once on loading, after the migrations and before the invariants, for a save
+ * older than today's; `fromVersion` is the version the save had. It may draw from `w.rng`.
+ */
+export function upgradeLoaded(w: World, fromVersion: number): void {
+  // Nothing to build yet: the talent pool and the boards come with their rules.
+  void w;
+  void fromVersion;
+}

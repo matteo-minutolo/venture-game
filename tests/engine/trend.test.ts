@@ -14,7 +14,7 @@ import { WORLD } from '../../src/engine/types';
 import type { Company, MonthPoint, World } from '../../src/engine/types';
 import { companiesView, companyView, newsView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
-import { mkCompany, mkPerson, mkWorld, PLAYER } from './helpers';
+import { mkCompany, mkPerson, mkWorld, PLAYER, withoutTeams } from './helpers';
 
 /** `months` month points up to this month, with a revenue that is `ratio` times that of a year before. */
 function grown(w: World, ratio: number, months = 24, monthly = 100_000_00): MonthPoint[] {
@@ -304,9 +304,8 @@ describe('the news of a company that doubles its revenue', () => {
 });
 
 describe('a save from before the trend', () => {
-  // Suspended until old saves open again: the migration is plan Task 2 of delivery 2A.
-  it.skip('opens with the usual thresholds', () => {
-    const raw = JSON.parse(serialize(createWorld(loadDataPack(rawFittizioIt), { seed: 2, scale: 0.02 })));
+  it('opens with the usual thresholds', () => {
+    const raw = withoutTeams(JSON.parse(serialize(createWorld(loadDataPack(rawFittizioIt), { seed: 2, scale: 0.02 }))));
     raw.version = 3;
     delete raw.pack.params.knowledge.trend;
     delete raw.pack.params.model.growthNews;

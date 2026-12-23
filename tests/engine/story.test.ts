@@ -141,8 +141,7 @@ describe('the stories of a whole world', () => {
   });
 });
 
-// Suspended until old saves open again: the migration is plan Task 2 of delivery 2A.
-describe.skip('a save made before stories were kept (version 4, as published at 5237c85)', () => {
+describe('a save made before stories were kept (version 4, as published at 5237c85)', () => {
   const text = textOf('v4-5237c85');
 
   it('opens with the stories that can still be told from what it holds', () => {

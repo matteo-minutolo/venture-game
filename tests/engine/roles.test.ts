@@ -138,6 +138,15 @@ describe('attention', () => {
     expect(canTake(w, free, 'ceo', other.id)).toBe(false);
     expect(canTake(w, free, 'cLevel', other.id)).toBe(true);
 
+    // Whoever comes to lead a company where they sit no longer pays for that seat.
+    const [seated, busy] = [mkPerson(w).id, mkPerson(w).id];
+    post(w, seated, other, 'director');
+    expect(attentionOf(w, seated)).toBe(5);
+    expect(canTake(w, seated, 'ceo', other.id)).toBe(true);
+    post(w, busy, other, 'director');
+    post(w, busy, c, 'director');
+    expect(canTake(w, busy, 'ceo', other.id)).toBe(false);
+
     const player = w.playerId!;
     mkCompany(w, { ceoId: player });
     mkCompany(w, { ceoId: player });

@@ -20,7 +20,7 @@ export function mkWorld(seed: number): World {
   Object.assign(pack.params.model, { matureFloor: 0, floorsMeet: false });
   pack.params.model.stockMarket = { halfLifeDays: 60, dealingCost: 0, view: { perStar: 0, reversion: 0, sd: 0 } };
   return {
-    version: 5,
+    version: 6,
     seed,
     pack,
     day: start,
@@ -173,6 +173,28 @@ export function mkInvestor(
   };
   w.investorProfiles[holderId] = profile;
   return profile;
+}
+
+/**
+ * Takes from the parsed JSON of a world of today everything that teams added to its
+ * shape, as in a save made just before them: a hand-made old save starts from here.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- an old shape has no type
+export function withoutTeams(raw: any): any {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
+  raw.roles = Object.values<any[]>(raw.roles).flat()
+    .map(({ personId, companyId, kind, sinceDay }) => ({ personId, companyId, kind, sinceDay }));
+  delete raw.talent;
+  delete raw.pack.params.team;
+  delete raw.pack.params.fame;
+  const drop = (records: Record<string, Record<string, unknown>>, fields: string[]) => {
+    for (const record of Object.values(records)) for (const field of fields) delete record[field];
+  };
+  drop(raw.companies, ['course', 'ceoSinceDay', 'ceoPayM', 'execs', 'board']);
+  drop(raw.motions, ['body', 'votingFromDay', 'deferredOnce', 'backers', 'order']);
+  drop(raw.rounds, ['seatOffered', 'seatRequests']);
+  if (raw.player !== null) delete raw.player.careerHistory;
+  return raw;
 }
 
 /** Prices follow the true value alone, whatever the stars, so that sums are round ones. */

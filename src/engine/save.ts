@@ -12,9 +12,11 @@
  */
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
+import { toTeamShape } from './migrations/team';
 import type { World } from './types';
+import { upgradeLoaded } from './upgrade';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 /** From version n to n + 1. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- old shapes have no type
@@ -162,6 +164,13 @@ export const migrations: Record<number, (raw: any) => any> = {
       player: raw.player === null ? null : { costDay: {}, ...raw.player },
     };
   },
+  /**
+   * 6: companies have a course, executives and a board, and people their posts, their
+   * attention and a fame. A game begun before gets all of it with numbers that leave
+   * its accounts as they were (see `migrations/team.ts`); who sits where is then
+   * decided by the engine, once, on loading (see `upgrade.ts`).
+   */
+  5: toTeamShape,
 };
 
 /** `corrupt`: not a save at all; `tooNew`: from a later game; `invalid`: a save that cannot be played. */
@@ -271,6 +280,39 @@ function migrate(save: Record<string, unknown>): Record<string, unknown> {
 const isFiniteField = (record: unknown, field: string) =>
   isRecord(record) && Number.isFinite(record[field]);
 
+const AREAS = ['finance', 'operations', 'commercial', 'product'];
+
+/** The same for who works in a company and who sits on its board, which the checks of the posts walk through. */
+function teamDamage(
+  what: string,
+  company: Record<string, unknown>,
+  problems: string[],
+  numbers: (what: string, record: unknown, fields: string[]) => void,
+): void {
+  numbers(what, company, ['ceoSinceDay', 'ceoPayM']);
+  const { execs, board } = company;
+  if (!isRecord(execs)) problems.push(`${what}.execs: not a record`);
+  else {
+    for (const area of AREAS) {
+      const exec = execs[area];
+      if (exec === null) continue;
+      if (!isRecord(exec)) problems.push(`${what}.execs.${area}: neither empty nor held`);
+      else numbers(`${what}.execs.${area}`, exec, ['personId', 'sinceDay', 'salaryM']);
+    }
+  }
+  if (board === null) return;
+  if (!isRecord(board)) {
+    problems.push(`${what}.board: neither null nor a board`);
+    return;
+  }
+  const lists = { seats: ['personId', 'sinceDay'], investorRights: ['holderId', 'roundId', 'shares', 'sinceDay'] };
+  for (const [list, fields] of Object.entries(lists)) {
+    const entries = board[list];
+    if (!Array.isArray(entries)) problems.push(`${what}.board.${list}: not a list`);
+    else entries.forEach((entry: unknown, i) => numbers(`${what}.board.${list}.${i}`, entry, fields));
+  }
+}
+
 /**
  * Damage inside the fields that `checkInvariants` does not look for, and that
  * would otherwise show only while playing, or not at all. `raw` has the shape of
@@ -296,7 +338,7 @@ function damageIn(w: World): string[] {
     else posts.forEach((role: unknown, i) => numbers(`roles.${key}.${i}`, role, ['personId', 'companyId', 'sinceDay']));
   }
   for (const [key, company] of Object.entries<unknown>(w.companies)) {
-    if (isRecord(company) && !isRecord(company.execs)) problems.push(`companies.${key}.execs: not a record`);
+    if (isRecord(company)) teamDamage(`companies.${key}`, company, problems, numbers);
   }
   for (const name of ['persons', 'companies', 'funds'] as const) {
     for (const [key, entry] of Object.entries<unknown>(w[name])) {
@@ -314,8 +356,12 @@ function damageIn(w: World): string[] {
   return problems;
 }
 
-/** Problems of the parsed world, the cheapest checks first; each step relies on those before. */
-function problemsOf(raw: Record<string, unknown>): string[] {
+/**
+ * Problems of the parsed world, the cheapest checks first; each step relies on those
+ * before. A world brought up from `fromVersion` is completed by today's engine before
+ * the last of them, which expects what that builds.
+ */
+function problemsOf(raw: Record<string, unknown>, fromVersion: number): string[] {
   const shape = Object.entries(SHAPE)
     .filter(([field, kind]) => !IS[kind](raw[field]))
     .map(([field, kind]) => `${field}: missing or not ${kind}`);
@@ -325,7 +371,9 @@ function problemsOf(raw: Record<string, unknown>): string[] {
     loadDataPack(raw.pack);
     const w = raw as unknown as World;
     const damage = damageIn(w);
-    return damage.length > 0 ? damage : checkInvariants(w);
+    if (damage.length > 0) return damage;
+    if (fromVersion < SAVE_VERSION) upgradeLoaded(w, fromVersion);
+    return checkInvariants(w);
   } catch (error) {
     // The checks expect a world of the right shape, and may trip over anything else.
     return error instanceof DataPackError ? error.problems : [String(error)];
@@ -334,8 +382,11 @@ function problemsOf(raw: Record<string, unknown>): string[] {
 
 /** The world of a save; throws `SaveError`. */
 export function deserialize(json: string): World {
-  const raw = migrate(parse(json));
-  const problems = problemsOf(raw);
+  const save = parse(json);
+  const fromVersion = save.version;
+  const raw = migrate(save);
+  // `migrate` has checked that it is a number.
+  const problems = problemsOf(raw, fromVersion as number);
   if (problems.length > 0) throw invalid(problems);
   return raw as unknown as World;
 }

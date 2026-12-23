@@ -8,7 +8,7 @@ import { deserialize, migrations, SAVE_VERSION, SaveError, serialize } from '../
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
-import { mkWorld, PLAYER } from './helpers';
+import { mkWorld, PLAYER, withoutTeams } from './helpers';
 
 const pack = loadDataPack(rawFittizioIt);
 
@@ -157,6 +157,16 @@ describe('serialize / deserialize', () => {
       ['an empty role', (raw) => (raw.roles = { 5: [null] }), 'roles.5.0'],
       ['a role of nobody', (raw) => (raw.roles = { 5: [{ companyId: company }] }), 'roles.5.0'],
       ['a company without its posts', (raw) => delete raw.companies[company].execs, `companies.${company}.execs`],
+      ['a company without one of its posts', (raw) => delete raw.companies[company].execs.product, `companies.${company}.execs.product`],
+      ['a post held by nothing', (raw) => (raw.companies[company].execs.finance = 7), `companies.${company}.execs.finance`],
+      ['an executive who is nobody', (raw) => (raw.companies[company].execs.finance = { sinceDay: 0, salaryM: 0 }), `companies.${company}.execs.finance.personId`],
+      ['a CEO since no day', (raw) => delete raw.companies[company].ceoSinceDay, `companies.${company}.ceoSinceDay`],
+      ['a CEO since a day that is not one', (raw) => (raw.companies[company].ceoSinceDay = 'ieri'), `companies.${company}.ceoSinceDay`],
+      ['a company with no word about its board', (raw) => delete raw.companies[company].board, `companies.${company}.board`],
+      ['a board that is not one', (raw) => (raw.companies[company].board = []), `companies.${company}.board`],
+      ['a board without seats', (raw) => (raw.companies[company].board = { size: 3, chairId: null, investorRights: [] }), `companies.${company}.board.seats`],
+      ['a board without rights', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [] }), `companies.${company}.board.investorRights`],
+      ['a seat that is not one', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [null], investorRights: [] }), `companies.${company}.board.seats.0`],
       ['an empty generator', (raw) => (raw.rng = {}), 'rng.a'],
       ['a broken generator', (raw) => (raw.rng.d = null), 'rng.d'],
       ['a person who is not one', (raw) => (raw.persons[5] = 7), 'persons.5'],
@@ -173,9 +183,8 @@ describe('serialize / deserialize', () => {
   });
 
   describe('migrations', () => {
-    // Suspended until old saves open again: the migration is plan Task 2 of delivery 2A.
-    it.skip('are applied in order, from the version of the save to the current one', () => {
-      const raw = JSON.parse(serialize(mkWorld(1)));
+    it('are applied in order, from the version of the save to the current one', () => {
+      const raw = withoutTeams(JSON.parse(serialize(mkWorld(1))));
       delete raw.settings;
       delete raw.attention;
       raw.version = -1;
@@ -199,9 +208,8 @@ describe('serialize / deserialize', () => {
       }
     });
 
-    // Suspended until old saves open again: the migration is plan Task 2 of delivery 2A.
-    it.skip('let a game begun before prices followed the stars go on with its own numbers', () => {
-      const raw = JSON.parse(serialize(createWorld(pack, { seed: 2, scale: 0.02 })));
+    it('let a game begun before prices followed the stars go on with its own numbers', () => {
+      const raw = withoutTeams(JSON.parse(serialize(createWorld(pack, { seed: 2, scale: 0.02 }))));
       raw.version = 2;
       delete raw.pack.params.model.reputation;
       delete raw.pack.params.knowledge.holderStarsMinStake;
@@ -217,9 +225,8 @@ describe('serialize / deserialize', () => {
       expect(checkInvariants(w)).toEqual([]);
     });
 
-    // Suspended until old saves open again: the migration is plan Task 2 of delivery 2A.
-    it.skip('give a game begun before the months of expenses that a forced sale raises', () => {
-      const raw = JSON.parse(serialize(createWorld(pack, { seed: 2, scale: 0.02 })));
+    it('give a game begun before the months of expenses that a forced sale raises', () => {
+      const raw = withoutTeams(JSON.parse(serialize(createWorld(pack, { seed: 2, scale: 0.02 }))));
       raw.version = 3;
       delete raw.pack.params.forcedSaleBufferMonths;
       const w = deserialize(JSON.stringify(raw));
@@ -229,8 +236,7 @@ describe('serialize / deserialize', () => {
       expect(checkInvariants(w)).toEqual([]);
     });
 
-    // Suspended until old saves open again: the migration is plan Task 2 of delivery 2A.
-    it.skip.each([1, 2, 3])('open a game of version %i with a player, who keeps the years spent inside companies', (version) => {
+    it.each([1, 2, 3])('open a game of version %i with a player, who keeps the years spent inside companies', (version) => {
       const world = busyWorld();
       const player = world.playerId!;
       const [large, small] = world.companyIds.map((id) => world.companies[id]!)
@@ -238,7 +244,7 @@ describe('serialize / deserialize', () => {
       issueShares(world, large!.id, player, large!.sharesOutstanding);
       issueShares(world, small!.id, player, 1);
       world.heldSince[`${player}:${large!.id}`] = world.startDay;
-      const raw = JSON.parse(serialize(world));
+      const raw = withoutTeams(JSON.parse(serialize(world)));
       raw.version = version;
       const { params } = raw.pack;
       delete raw.player.insiderSince;

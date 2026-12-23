@@ -15,7 +15,7 @@ import { WORLD } from '../../src/engine/types';
 import type { Bid, Company, World } from '../../src/engine/types';
 import { dealsView, headerView } from '../../src/engine/views';
 import { alertsOf } from '../../src/worker/alerts';
-import { ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, withPlayer } from './helpers';
+import { ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, withoutTeams, withPlayer } from './helpers';
 
 const TOTAL = 1_000_000;
 const OK = { ok: true };
@@ -344,8 +344,7 @@ describe('bids in a whole world', () => {
 });
 
 describe('a save from before bids', () => {
-  // Suspended until old saves open again: the migration is plan Task 2 of delivery 2A.
-  it.skip('opens with none, with or without a player', () => {
+  it('opens with none, with or without a player', () => {
     for (const hasPlayer of [true, false]) {
       const { w } = setup();
       if (!hasPlayer) {
@@ -353,6 +352,7 @@ describe('a save from before bids', () => {
         w.playerId = null;
         w.companies = {};
         w.companyIds = [];
+        w.roles = {};
         w.holdings = {};
         w.heldSince = {};
         w.cash = {};
@@ -361,7 +361,7 @@ describe('a save from before bids', () => {
         w.funds = {};
         w.investorProfiles = {};
       }
-      const raw = JSON.parse(serialize(w));
+      const raw = withoutTeams(JSON.parse(serialize(w)));
       raw.version = 3;
       delete raw.attention.bidIds;
       delete raw.pack.params.model.bids;

@@ -1,8 +1,23 @@
 /**
  * Every cash movement goes through `transfer()`, so the sum of all balances
  * is always exactly zero.
+ *
+ * The world and the public are nobody: what they hold is never read, it only makes
+ * the sum come to zero. And it grows with all the money there is, which after some
+ * 130 years of a full world is more than a number holds to the cent (2^53 cents,
+ * 90,000 billion): so their balances go round, like a meter, every `ROUND` cents,
+ * and the sum is taken the same way. Below `ROUND` nothing differs from before.
  */
+import { PUBLIC, WORLD } from './types';
 import type { Cents, Id, World } from './types';
+
+/** Two sums below it add up to a number still exact. */
+const ROUND = 2 ** 52;
+
+const goesRound = (id: Id) => id === WORLD || id === PUBLIC;
+
+/** The remainder, exact for any integer, and never the negative zero. */
+const within = (amount: number) => (amount % ROUND) + 0;
 
 export type Reason =
   | 'revenue' | 'costs' | 'investment' | 'refund' | 'purchase' | 'dividend' | 'tax' | 'living'
@@ -16,17 +31,24 @@ export function transfer(w: World, from: Id, to: Id, amount: Cents, _reason: Rea
     throw new RangeError(`transfer: invalid amount ${amount}`);
   }
   if (amount === 0 || from === to) return;
-  w.cash[from] = balance(w, from) - amount;
-  w.cash[to] = balance(w, to) + amount;
+  // A balance kept by a version before may be beyond `ROUND`, though exact: brought within first.
+  w.cash[from] = goesRound(from) ? within(within(balance(w, from)) - within(amount)) : balance(w, from) - amount;
+  w.cash[to] = goesRound(to) ? within(within(balance(w, to)) + within(amount)) : balance(w, to) + amount;
 }
 
 export function balance(w: World, id: Id): Cents {
   return w.cash[id] ?? 0;
 }
 
-/** Sum of all balances: must be 0. */
+/**
+ * Sum of all balances: must be 0. Taken round every `ROUND` cents, as the balances of the
+ * world and the public are, and exact however much money there is: adding it up as it
+ * is would lose cents beyond 2^53.
+ */
 export function totalCash(w: World): Cents {
-  return Object.values(w.cash).reduce((sum, amount) => sum + amount, 0);
+  let sum = 0;
+  for (const id in w.cash) sum = within(sum + within(w.cash[id]!));
+  return sum;
 }
 
 export function newId(w: World): Id {

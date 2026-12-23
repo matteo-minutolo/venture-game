@@ -506,7 +506,8 @@ export const useStore = create<State>()((set, get) => ({
     try {
       const { data, dateIso } = await client.pack();
       download(data, gameName, dateIso);
-    } catch {
+    } catch (error) {
+      console.warn(error);
       return 'failed';
     }
     set({ done: { kind: 'exported' } });

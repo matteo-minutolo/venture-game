@@ -303,7 +303,7 @@ describe('who sits', () => {
     expect(checkInvariants(w)).toEqual([]);
   });
 
-  it('independents make room for seats by right, the newest first', () => {
+  it('independents make room for seats by right, the newest first and the Chair last', () => {
     const w = mkWorld(1);
     const { c } = founded(w, 0.1);
     const fund = mkFund(w);
@@ -317,13 +317,40 @@ describe('who sits', () => {
     }
     expect(seatIndependent(w, c, mkPerson(w).id)).toBe(false);
     expect(setChair(w, c, late.id)).toBe(true);
-    // The fund has two seats by right: only the oldest independent stays, and the Chair goes with their seat.
+    // The fund has two seats by right: one independent stays, and it is the Chair, though the newest.
     syncBoard(w, c);
-    expect(c.board.seats.filter((seat) => seat.kind === 'independent').map((seat) => seat.personId)).toEqual([old.id]);
+    expect(c.board.seats.filter((seat) => seat.kind === 'independent').map((seat) => seat.personId)).toEqual([late.id]);
     expect(seatsIn(c, fund.id)).toHaveLength(2);
-    expect(c.board.chairId).toBeNull();
-    expect(rolesOf(w, late.id)).toEqual([]);
+    expect(c.board.chairId).toBe(late.id);
+    expect(rolesOf(w, old.id)).toEqual([]);
     expect(rolesOf(w, mid.id)).toEqual([]);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('among independents who do not chair the newest goes first, and the Chair only when no other is left', () => {
+    const w = mkWorld(1);
+    const { c, founder } = founded(w, 0.1);
+    const fund = mkFund(w);
+    sell(w, c, fund.id, 0.3);
+    sell(w, c, PUBLIC, 0.6);
+    c.board = { size: 3, seats: [], chairId: null, investorRights: [] };
+    const [old, mid, late] = [mkPerson(w), mkPerson(w), mkPerson(w)];
+    for (const p of [old, mid, late]) {
+      w.day += 1;
+      expect(seatIndependent(w, c, p.id)).toBe(true);
+    }
+    expect(setChair(w, c, mid.id)).toBe(true);
+    const independents = () => c.board!.seats.filter((seat) => seat.kind === 'independent').map((seat) => seat.personId);
+    syncBoard(w, c);
+    expect(independents()).toEqual([old.id, mid.id]);
+    transferShares(w, c.id, PUBLIC, fund.id, 20_000);
+    syncBoard(w, c);
+    expect(independents()).toEqual([mid.id]);
+    expect(c.board.chairId).toBe(mid.id);
+    transferShares(w, c.id, PUBLIC, founder.id, 10_000);
+    syncBoard(w, c);
+    expect(independents()).toEqual([]);
+    expect(c.board.chairId).toBeNull();
     expect(checkInvariants(w)).toEqual([]);
   });
 

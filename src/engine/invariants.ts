@@ -344,7 +344,7 @@ function companyKnows(c: Company | undefined, role: Role): boolean {
   }
 }
 
-/** The posts of a company and the index of posts by person, each read once against the other. */
+/** Reports a post the company names that the index of posts by person does not have, or dates otherwise. */
 type Held = (where: string, personId: Id, sinceDay: number, kind: RoleKind) => void;
 
 /** The board of a company: its size, who sits, by what right, and who chairs. */
@@ -382,6 +382,7 @@ function checkBoard(w: World, c: Company, board: Board, held: Held, report: Repo
   }
 }
 
+/** The posts of a company and the index of posts by person, each read once against the other. */
 function checkRoles(w: World, report: Report): void {
   for (const [key, posts] of Object.entries(w.roles)) {
     const what = `roles of ${key}`;

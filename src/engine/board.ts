@@ -246,9 +246,13 @@ export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): b
     if (seat.kind !== right.kind) [seat.kind, changed] = [right.kind, true];
   }
 
-  // Independents have what is left: beyond that, the newest go.
+  // Independents have what is left: beyond that, the newest go, and whoever chairs the board last of all.
   const independents = board.seats.filter((seat) => seat.holderId === null);
-  for (const seat of voting ? [] : independents.slice(Math.max(0, board.size - kept.length))) {
+  const longestKept = [
+    ...independents.filter((seat) => seat.personId === board.chairId),
+    ...independents.filter((seat) => seat.personId !== board.chairId),
+  ];
+  for (const seat of voting ? [] : longestKept.slice(Math.max(0, board.size - kept.length))) {
     leaveSeat(w, c, seat.personId);
     changed = true;
   }

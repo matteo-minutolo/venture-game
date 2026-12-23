@@ -7,13 +7,17 @@ import { quarterStart, yearsBetween, ymd } from './calendar';
 import { stake } from './captable';
 import { balance } from './ledger';
 import { hash01, randNormal } from './rng';
+import { rolesOf } from './roles';
 import { WORLD } from './types';
 import type { Access, Cents, Company, Day, Estimate, Field, Id, Trend, World } from './types';
 import { annualProfit, annualRevenue, revenueByYear, staffIn, trueValuation } from './valuation';
 
 /** Position of each field in the hash behind its error. */
 const FIELD_INDEX: Record<Field, number> = { revenueY: 0, profitY: 1, cash: 2, valuation: 3 };
-const WHAT_INDEX = { quality: 0, ceo: 1 } as const;
+/** Of the quality of a company; 1 was the CEO of a company, when that opinion was of the pair. */
+const QUALITY_INDEX = 0;
+/** Of the skill of a person, whatever they do and wherever. */
+const PERSON_INDEX = 2;
 /** In the place of a field in the hash behind the error of a trend, apart from all of them. */
 const TREND_INDEX = 4;
 /** The same for how many people work there. */
@@ -27,7 +31,7 @@ const LEVEL = { outsider: 0, holder: 1, seniorHolder: 2 } as const;
 const CENTRE_REACH = 0.9;
 /** Error of a holder's valuation of a private company. */
 const HOLDER_VALUATION_ERROR = 0.1;
-/** Skill of a CEO nobody knows about. */
+/** Skill of somebody nobody knows about. */
 const AVERAGE_SKILL = 0.5;
 /** Years as holder after which stars get sharper, and by how much. */
 const SENIORITY_YEARS = 3;
@@ -180,21 +184,25 @@ function insiderSince(w: World, holderId: Id, companyId: Id): Day | undefined {
     : w.heldSince[`${holderId}:${companyId}`];
 }
 
-/** How sharply the observer sees stars: a token holding is not enough to see them from within. */
-function starsSight(w: World, observerId: Id, c: Company): { level: number; half: number } {
+/** Half the width of a range of stars seen that closely. */
+function starsHalfWidth(w: World, level: number): number {
   const { holderStarsHalfWidth, outsiderStarsHalfWidth } = w.pack.params.knowledge;
-  let level: number = LEVEL.outsider;
-  let half = outsiderStarsHalfWidth;
-  if (seesFromWithin(w, observerId, c.id)) {
-    level = LEVEL.holder;
-    half = holderStarsHalfWidth;
-    const since = insiderSince(w, observerId, c.id);
-    if (since !== undefined && yearsBetween(since, w.day) >= SENIORITY_YEARS) {
-      level = LEVEL.seniorHolder;
-      half -= SENIORITY_GAIN;
-    }
-  }
-  return { level, half: Math.max(MIN_STARS_HALF_WIDTH, half) };
+  if (level === LEVEL.outsider) return Math.max(MIN_STARS_HALF_WIDTH, outsiderStarsHalfWidth);
+  const gain = level === LEVEL.seniorHolder ? SENIORITY_GAIN : 0;
+  return Math.max(MIN_STARS_HALF_WIDTH, holderStarsHalfWidth - gain);
+}
+
+/**
+ * How closely the observer sees the company: a token holding is not enough to see it
+ * from within. Whoever has for years gets sharper, about those who have been there as
+ * long (`sinceDay`: the company itself, unless it is a person in a post).
+ */
+function sightOf(w: World, observerId: Id, companyId: Id, sinceDay?: Day): number {
+  if (!seesFromWithin(w, observerId, companyId)) return LEVEL.outsider;
+  const since = insiderSince(w, observerId, companyId);
+  const longHere = since !== undefined && yearsBetween(since, w.day) >= SENIORITY_YEARS;
+  const longThere = sinceDay === undefined || yearsBetween(sinceDay, w.day) >= SENIORITY_YEARS;
+  return longHere && longThere ? LEVEL.seniorHolder : LEVEL.holder;
 }
 
 const toHalfStars = (x: number) => Math.round(x * 2) / 2;
@@ -283,6 +291,47 @@ export function nameCounts(w: World, observerId: Id, c: Company): boolean {
   return Math.sqrt(low * high) < ipoMinRevenueY;
 }
 
+/**
+ * A range of stars `half` either way of a centre that strays from the truth by `u`
+ * (-1..1) of what leaves the truth inside; at least one star wide, on the scale.
+ */
+function starRange(value: number, u: number, half: number): { low: number; high: number } {
+  const centre = 1 + 4 * value + u * (half - STARS_MARGIN);
+  // Rounding moves an end by 0.25 at most, so the truth stays inside.
+  let low = onScale(toHalfStars(centre - half));
+  const high = onScale(Math.max(toHalfStars(centre + half), low + 1));
+  low = Math.min(low, high - 1);
+  return { low, high };
+}
+
+/**
+ * A person's skill as a range of 1 to 5 stars, at least one star wide, as far as the
+ * observer can tell. Everybody sees it from outside, but who sees from within a
+ * company where the person leads or is an executive: they see closer, and closer still
+ * after years together. The opinion is of the person, not of the post: one draw for
+ * each observer and each way of seeing, wherever the person works, so that somebody
+ * who changes company or holds two posts is never drawn twice the same way.
+ */
+export function skillStars(w: World, observerId: Id, personId: Id): { low: number; high: number } {
+  const person = w.persons[personId];
+  // Nobody is wrong about themself.
+  if (person !== undefined && observerId === personId) {
+    const own = onScale(toHalfStars(1 + 4 * person.skill));
+    return { low: own, high: own };
+  }
+  let level: number = LEVEL.outsider;
+  for (const role of rolesOf(w, personId)) {
+    if (role.kind !== 'ceo' && role.kind !== 'cLevel') continue;
+    level = Math.max(level, sightOf(w, observerId, role.companyId, role.sinceDay));
+  }
+  // What the player sees from outside is what everybody sees: a second draw would sharpen it.
+  const eyes = level === LEVEL.outsider && observerId === w.playerId ? WORLD : observerId;
+  // An opinion lasts: drawn again from time to time, it would give the truth away
+  // to whoever remembers, and prices that follow it would jump for no reason.
+  const u = 2 * hash01(w.seed, eyes, personId, PERSON_INDEX, level) - 1;
+  return starRange(person?.skill ?? AVERAGE_SKILL, u, starsHalfWidth(w, level));
+}
+
 /** The company's quality or its CEO's skill as a range of 1 to 5 stars, at least one star wide. */
 export function stars(
   w: World,
@@ -290,19 +339,10 @@ export function stars(
   c: Company,
   what: 'quality' | 'ceo',
 ): { low: number; high: number } {
-  const value = what === 'quality' ? c.quality : (w.persons[c.ceoId]?.skill ?? AVERAGE_SKILL);
-  const { level, half } = starsSight(w, observerId, c);
-  // What the player sees from outside is what everybody sees: a second draw would sharpen it.
+  if (what === 'ceo') return skillStars(w, observerId, c.ceoId);
+  const level = sightOf(w, observerId, c.id);
+  // As for a person: one public opinion for the player outside, and one that lasts.
   const eyes = level === LEVEL.outsider && observerId === w.playerId ? WORLD : observerId;
-  // An opinion lasts: drawn again from time to time, it would give the truth away
-  // to whoever remembers, and prices that follow it would jump for no reason.
-  const subject = what === 'quality' ? c.id : c.ceoId;
-  const u = 2 * hash01(w.seed, eyes, c.id, WHAT_INDEX[what], subject, level) - 1;
-  const centre = 1 + 4 * value + u * (half - STARS_MARGIN);
-
-  // Rounding moves an end by 0.25 at most, so the truth stays inside.
-  let low = onScale(toHalfStars(centre - half));
-  const high = onScale(Math.max(toHalfStars(centre + half), low + 1));
-  low = Math.min(low, high - 1);
-  return { low, high };
+  const u = 2 * hash01(w.seed, eyes, c.id, QUALITY_INDEX, c.id, level) - 1;
+  return starRange(c.quality, u, starsHalfWidth(w, level));
 }

@@ -2,17 +2,19 @@ import { useState } from 'react';
 import { isoFromDay, yearsBetween } from '../../engine/calendar';
 import type { Estimate, Id, Tombstone } from '../../engine/types';
 import type {
-  AcquirerView, CompanyRow, CompanyView, NewsView, RoundView,
+  AcquirerView, CompanyRow, CompanyView, NewsView, RoundView, RulesView,
 } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPct, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { ActionPanel } from '../components/ActionPanel';
 import { EstimateText } from '../components/EstimateText';
+import { Governance } from '../components/Governance';
 import { LineChart } from '../components/LineChart';
 import { Link } from '../components/Link';
 import { NewsList } from '../components/NewsList';
 import { OpenMotions } from '../components/OpenMotions';
 import { Fact, Panel } from '../components/Panel';
+import { PersonLink } from '../components/PersonLink';
 import { Profile } from '../components/Profile';
 import { ProposeVote } from '../components/ProposeVote';
 import { RoundTerms } from '../components/RoundTerms';
@@ -126,7 +128,11 @@ function Judgement({ view }: { view: CompanyView }) {
           </Fact>
         )}
         <Fact label={t.ceo}>
-          {ceo === null ? t.noCeo : `${ceo.name}, ${fill(t.age, { n: String(ceo.age) })}`}
+          {ceo === null ? t.noCeo : (
+            <>
+              <PersonLink id={ceo.id} name={ceo.name} />, {fill(t.age, { n: String(ceo.age) })}
+            </>
+          )}
         </Fact>
         {ceo !== null && (
           <Fact label={t.ceoSkill}>
@@ -168,6 +174,8 @@ function Holders({ holders, founders }: Pick<CompanyView, 'holders' | 'founders'
               <Link to="company" params={{ companyId: h.holderId }}>
                 {h.name}
               </Link>
+            ) : h.kind === 'person' ? (
+              <PersonLink id={h.holderId} name={h.name} />
             ) : (
               <span>{h.kind === 'public' ? t.publicHolder : h.name}</span>
             )}
@@ -196,7 +204,9 @@ function OpenRound({ round }: { round: RoundView }) {
 function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
   // Without a chart there is room for the holders in the wide column.
   const isPrivate = view.history === null;
-  const { position } = view;
+  const { position, governance } = view;
+  // Whether the team moves the accounts in this game: nothing is said of it before that is known.
+  const rules = useSimQuery<RulesView>('rules').answer?.value;
   return (
     <>
       <header className="company-head">
@@ -225,6 +235,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           <Profile id={row.id} />
           <History history={view.history} listed={row.listed} />
           <Judgement view={view} />
+          {governance !== null && rules !== undefined && <Governance view={governance} teamCounts={rules.teamCounts} />}
           {isPrivate && <Holders holders={view.holders} founders={view.founders} />}
           <News news={view.news} />
         </div>

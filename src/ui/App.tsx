@@ -14,6 +14,7 @@ import { Games, GamesAfterEnd, Title } from './screens/Games';
 import { NewGame } from './screens/NewGame';
 import { NewsScreen } from './screens/NewsScreen';
 import { Overview } from './screens/Overview';
+import { PersonPage } from './screens/PersonPage';
 import { Portfolio } from './screens/Portfolio';
 import { Rankings } from './screens/Rankings';
 import { Sectors } from './screens/Sectors';
@@ -50,8 +51,10 @@ function CrashNotice({ error }: { error: string }) {
 
 function CurrentScreen() {
   const screen = useStore((s) => s.screen);
-  const { companyId } = useStore((s) => s.params);
+  const { companyId, personId } = useStore((s) => s.params);
   switch (screen) {
+    case 'person':
+      return personId === undefined ? null : <PersonPage key={personId} id={personId} />;
     case 'company':
       return companyId === undefined ? null : <CompanyPage key={companyId} id={companyId} />;
     case 'overview':

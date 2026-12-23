@@ -1,12 +1,17 @@
 import { useMemo } from 'react';
-import type { RankingView, RankRow } from '../../engine/viewTypes';
+import type { ReactNode } from 'react';
+import type { FameRankingView, FameRow, RankingView, RankRow } from '../../engine/viewTypes';
 import { fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { EstimateText } from '../components/EstimateText';
+import { Fame } from '../components/Governance';
 import { Link } from '../components/Link';
+import { PersonLink } from '../components/PersonLink';
+import { Segmented } from '../components/Segmented';
 import { useStore } from '../store';
+import { useRememberedFlag } from '../useRemembered';
 import { useSimQuery } from '../useSimQuery';
 
 const LENGTH = 100;
@@ -32,7 +37,7 @@ function columnsOf(kind: 'persons' | 'companies'): Column<RankRow, never>[] {
           </Link>
         ) : (
           <>
-            {r.name}
+            <PersonLink id={r.id} name={r.name} />
             {r.isPlayer && <span className="tag tag-mine">{it.rankings.me}</span>}
           </>
         ),
@@ -57,14 +62,17 @@ function MyRank({ me, total }: { me: RankRow; total: number }) {
   );
 }
 
-function Ranking({ kind }: { kind: 'persons' | 'companies' }) {
+function Ranking({ kind, side }: { kind: 'persons' | 'companies'; side?: ReactNode }) {
   const go = useStore((s) => s.go);
   const { answer, failed } = useSimQuery<RankingView>('rankings', kind, LENGTH);
   const columns = useMemo(() => columnsOf(kind), [kind]);
   const { rows, me = null, total = 0 } = answer?.value ?? {};
   return (
     <section className="ranking">
-      <h2>{it.rankings[kind]}</h2>
+      <header>
+        <h2>{it.rankings[kind]}</h2>
+        {side}
+      </header>
       {rows !== undefined && (
         <DataTable
           label={it.rankings[kind]}
@@ -72,7 +80,7 @@ function Ranking({ kind }: { kind: 'persons' | 'companies' }) {
           total={rows.length}
           rowAt={(i) => rows[i]}
           isMarked={(r) => r.isPlayer}
-          onOpen={kind === 'companies' ? (r) => go('company', { companyId: r.id }) : undefined}
+          onOpen={kind === 'companies' ? (r) => go('company', { companyId: r.id }) : (r) => go('person', { personId: r.id })}
         />
       )}
       {me !== null && <MyRank me={me} total={total} />}
@@ -81,7 +89,105 @@ function Ranking({ kind }: { kind: 'persons' | 'companies' }) {
   );
 }
 
+/** The post a person is known for, with the company it is in. */
+function PostText({ post }: { post: FameRow['post'] }) {
+  if (post === null) return it.rankings.noPost;
+  const [before, after] = fill(it.rankings.postAt, { role: it.roleKind[post.kind] }).split('{company}');
+  return (
+    <>
+      {before}
+      <Link to="company" params={{ companyId: post.companyId }}>
+        {post.companyName}
+      </Link>
+      {after}
+    </>
+  );
+}
+
+const FAME_COLUMNS: Column<FameRow, never>[] = [
+  {
+    id: 'rank',
+    title: it.rankings.rank,
+    width: '52px',
+    numeric: true,
+    cell: (r) => <span className="num quiet">{r.rank}</span>,
+  },
+  {
+    id: 'name',
+    title: it.rankings.person,
+    width: 'minmax(150px, 1fr)',
+    cell: (r) => (
+      <span className="fame-who">
+        <span>
+          <PersonLink id={r.id} name={r.name} />
+          {r.isPlayer && <span className="tag tag-mine">{it.rankings.me}</span>}
+        </span>
+        <span className="quiet">
+          <PostText post={r.post} />
+        </span>
+      </span>
+    ),
+  },
+  {
+    id: 'fame',
+    title: it.rankings.fame,
+    width: '160px',
+    cell: (r) => <Fame stars={r.fameStars} />,
+  },
+];
+
+/** The living by the fame everybody sees, and where the player stands among them. */
+function FameRanking({ side }: { side: ReactNode }) {
+  const go = useStore((s) => s.go);
+  const { answer, failed } = useSimQuery<FameRankingView>('fameRanking', LENGTH);
+  const { rows, me = null, total = 0 } = answer?.value ?? {};
+  return (
+    <section className="ranking">
+      <header>
+        <h2>{it.rankings.fameTitle}</h2>
+        {side}
+      </header>
+      <p className="quiet ranking-note">{it.rankings.fameNote}</p>
+      {rows !== undefined && (
+        <DataTable
+          label={it.rankings.fameTitle}
+          columns={FAME_COLUMNS}
+          total={rows.length}
+          rowAt={(i) => rows[i]}
+          isMarked={(r) => r.isPlayer}
+          layout="tall"
+          rowTestId="fame-row"
+          onOpen={(r) => go('person', { personId: r.id })}
+        />
+      )}
+      {me !== null && (
+        <p className="my-rank num" data-testid="my-fame-rank">
+          <span>{fill(it.rankings.myFameRank, { rank: fmtNumber(me.rank), total: fmtNumber(total) })}</span>
+          <Fame stars={me.fameStars} />
+        </p>
+      )}
+      {failed && rows === undefined && <p className="empty">{it.common.failed}</p>}
+    </section>
+  );
+}
+
+type PersonsBy = 'wealth' | 'fame';
+const PERSONS_BY: { value: PersonsBy; label: string }[] = [
+  { value: 'wealth', label: it.rankings.wealth },
+  { value: 'fame', label: it.rankings.fame },
+];
+
 export function Rankings() {
+  // Kept while the player visits a card and comes back.
+  const [by, setBy] = useRememberedFlag('rankingsByFame', false);
+  const side = (
+    <Segmented<PersonsBy>
+      label={it.rankings.kind}
+      options={PERSONS_BY}
+      value={by ? 'fame' : 'wealth'}
+      onChange={(value) => setBy(value === 'fame')}
+    />
+  );
   return (
     <section className="screen">
       <header className="screen-head">
@@ -89,7 +195,7 @@ export function Rankings() {
         <p className="count">{it.rankings.note}</p>
       </header>
       <div className="rankings">
-        <Ranking kind="persons" />
+        {by ? <FameRanking side={side} /> : <Ranking kind="persons" side={side} />}
         <Ranking kind="companies" />
       </div>
     </section>

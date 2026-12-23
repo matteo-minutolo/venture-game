@@ -25,7 +25,7 @@ export type { Refusal } from './refusals';
 
 export type Screen =
   | 'title' | 'newGame' | 'overview' | 'portfolio' | 'market' | 'company' | 'deals' | 'decisions'
-  | 'news' | 'sectors' | 'rankings' | 'character' | 'games';
+  | 'news' | 'sectors' | 'rankings' | 'character' | 'games' | 'person';
 
 /** What the list of operations can show. */
 export type DealsTab = 'rounds' | 'subscriptions' | 'offers' | 'received' | 'listings';
@@ -41,6 +41,8 @@ export interface KeptScroll {
 
 export interface Params {
   companyId?: Id;
+  /** Whose card is on show. */
+  personId?: Id;
   /** The vote to bring into view. */
   motionId?: Id;
 }
@@ -220,11 +222,13 @@ const PATHS: Record<Screen, string> = {
   sectors: 'settori',
   rankings: 'classifiche',
   games: 'partite',
+  person: 'persona',
 };
 
 /** The address of a screen. Only for show: after a reload the player starts from the list of games. */
 export function hrefOf(screen: Screen, params: Params = {}): string {
-  const id = params.companyId === undefined ? '' : `/${params.companyId}`;
+  const shown = screen === 'person' ? params.personId : params.companyId;
+  const id = shown === undefined ? '' : `/${shown}`;
   return `#/${PATHS[screen]}${id}`;
 }
 

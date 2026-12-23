@@ -2424,3 +2424,248 @@ a.bell {
   border-color: var(--brass);
   text-decoration: none;
 }
+
+/* Who governs a company */
+
+.panel.governance {
+  container-type: inline-size;
+}
+
+.panel.governance.closed {
+  padding-bottom: 14px;
+}
+
+.panel.governance.closed header {
+  margin-bottom: 0;
+}
+
+.governance-body[hidden] {
+  display: none;
+}
+
+.governance-body {
+  display: grid;
+  gap: 18px;
+}
+
+.gov-old {
+  padding: 8px 12px;
+  border-left: 3px solid var(--line-strong);
+  background: var(--raised);
+}
+
+.gov-part h3,
+.person-grid h3 {
+  margin: 0 0 6px;
+  color: var(--ink-soft);
+  font: 600 11px/1.4 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.gov-part + .gov-part {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.gov-lead {
+  max-width: 78ch;
+  font-size: 13px;
+}
+
+.gov-course {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.gov-course strong {
+  font: 20px/1.3 var(--serif);
+}
+
+.gov-posts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.gov-post {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 10px 12px 12px;
+  background: var(--raised);
+}
+
+.gov-post.vacant {
+  background: none;
+  border: 1px dashed var(--line);
+}
+
+.gov-post h4 {
+  margin: 0;
+  color: var(--brass);
+  font: 600 13px/1.4 var(--sans);
+}
+
+.gov-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+
+.gov-who a {
+  font: 17px/1.3 var(--serif);
+}
+
+.gov-who .quiet,
+.gov-help {
+  font-size: 13px;
+}
+
+.gov-post .pairs .fact {
+  min-height: 26px;
+}
+
+.gov-blocs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 22px;
+  margin-bottom: 4px;
+}
+
+.gov-seats {
+  margin-top: 8px;
+}
+
+.gov-seats li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 16px;
+  padding: 7px 0;
+}
+
+.gov-seats li + li {
+  border-top: 1px solid var(--line);
+}
+
+.gov-seats li > div {
+  display: grid;
+}
+
+.gov-seat-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.gov-seat-right {
+  font-size: 13px;
+}
+
+.gov-seat-fame {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.tag-chair {
+  color: var(--brass);
+}
+
+/* The card of a person */
+
+.person-figures .fact {
+  flex: none;
+  min-width: 260px;
+}
+
+.person-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 16px;
+}
+
+.person-grid > .panel + .panel {
+  margin-top: 0;
+}
+
+.person-roles li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 14px;
+  padding: 7px 0;
+}
+
+.person-roles li + li {
+  border-top: 1px solid var(--line);
+}
+
+.person-over {
+  margin-bottom: 6px;
+  color: var(--bad);
+}
+
+.person-counts {
+  display: grid;
+  gap: 10px;
+  max-width: 78ch;
+  color: var(--ink-soft);
+}
+
+.person-counts strong {
+  color: var(--ink);
+}
+
+/* The ranking by fame */
+
+.ranking > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  padding: 0 var(--gutter);
+}
+
+.ranking > header h2 {
+  padding: 0;
+}
+
+.ranking-note {
+  padding: 0 var(--gutter) 10px;
+  font-size: 13px;
+}
+
+.fame-who {
+  display: grid;
+  line-height: 19px;
+}
+
+.fame-who > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fame-who .quiet {
+  font-size: 13px;
+}
+
+.my-rank .stars-text {
+  color: var(--ink);
+}
+
+/* So that the stars of one line stand under those of the line above, whatever figure follows them. */
+.gov-post .stars-text,
+.gov-seat-fame .stars-text {
+  min-width: 66px;
+  text-align: right;
+}

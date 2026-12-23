@@ -4,8 +4,8 @@
  */
 import type { CompanySort, SizeClass } from '../engine/viewTypes';
 import type {
-  ErrorCode, MotionKind, NewsKind, PlayerSetup, ProposableKind, ProposalBlock, Round, Stage, Tombstone,
-  SectorPhase, Trend,
+  Course, ErrorCode, ExecArea, MotionKind, NewsKind, PlayerSetup, ProposableKind, ProposalBlock, RoleKind, Round,
+  SeatKind, Stage, Tombstone, SectorPhase, Trend,
 } from '../engine/types';
 
 const stage: Record<Stage, string> = {
@@ -505,6 +505,104 @@ const proposalText: Record<ProposableKind, { name: string; what: string }> = {
   },
 };
 
+/** What a company is steered for, and what that means for it. */
+const course: Record<Course, string> = { growth: 'Crescita', balance: 'Equilibrio', profit: 'Utile' };
+const courseHelp: Record<Course, string> = {
+  growth: 'Crescita: spende di più per crescere in fretta, e rischia di più.',
+  balance: 'Equilibrio: cresce senza forzare la cassa.',
+  profit: 'Utile: cresce meno, risparmia e genera cassa.',
+};
+const execArea: Record<ExecArea, string> = {
+  finance: 'Finanza', operations: 'Operazioni', commercial: 'Commerciale', product: 'Prodotto',
+};
+const seatKind: Record<SeatKind, string> = { stake: 'per quota', investor: 'da investitore', independent: 'indipendente' };
+const roleKind: Record<RoleKind, string> = {
+  ceo: 'Amministratore delegato', cLevel: 'Dirigente', chair: 'Presidente', director: 'Consigliere', shareholder: 'Socio',
+};
+
+/** Who governs a company: on its page. */
+const governance = {
+  title: 'Governo',
+  show: 'Mostra il governo',
+  hide: 'Nascondi il governo',
+  oldGame:
+    'In questa partita, iniziata prima che esistessero le squadre, dirigenti e rotta non cambiano i conti dell’azienda.',
+  course: 'Rotta',
+  since: 'dal {date}',
+  team: 'Chi la guida',
+  /** What moves the company, for a game where it does. */
+  teamLead:
+    'Le capacità di chi guida spostano i conti dell’azienda: chi è più capace della media la aiuta, chi lo è meno la frena. Le stelle tratteggiate sono incerte.',
+  ceo: 'Amministratore delegato',
+  ceoHelp: 'Guida l’azienda: le sue capacità pesano sulla crescita delle vendite.',
+  noCeo: 'Nessuno in carica.',
+  areaHelp: {
+    finance: 'Tiene bassi i costi fissi e ottiene un prezzo migliore negli aumenti di capitale.',
+    operations: 'Tiene bassi i costi.',
+    commercial: 'Fa crescere le vendite.',
+    product: 'Migliora la qualità dell’azienda, mese dopo mese.',
+  },
+  age: '{n} anni',
+  skill: 'Capacità',
+  fame: 'Fama',
+  fameHelp: 'La fama è pubblica: è la stessa per tutti.',
+  pay: 'Compenso',
+  payM: '{amount} al mese',
+  emptyPost: 'Posto vuoto: lo copre l’amministratore, con meno resa.',
+  /** Where an empty post changes nothing. */
+  emptyPostPlain: 'Posto vuoto',
+  emptyPosts: 'Copre anche {n} posti vuoti: gli costano attenzione.',
+  emptyPostsOne: 'Copre anche 1 posto vuoto: gli costa attenzione.',
+  /** What fame is worth to the company. */
+  fameCounts:
+    'Conta anche la fama dell’amministratore e di chi presiede il consiglio: porta clienti, convince gli investitori e attira dirigenti migliori.',
+  board: 'Consiglio di amministrazione',
+  noBoard: 'Non c’è un consiglio: l’azienda è ancora tutta dei fondatori.',
+  boardLead: 'Ogni consigliere ha un voto. {size} posti in tutto.',
+  blocs: 'Fondatori {f}, investitori {i}, indipendenti {n}',
+  majority: 'Maggioranza: {who}',
+  majorityWho: { founders: 'fondatori', investors: 'investitori', none: 'nessuno' },
+  vacant: '{n} posti da assegnare',
+  vacantOne: '1 posto da assegnare',
+  chair: 'Presidente',
+  noChair: 'Oggi il consiglio non ha un Presidente: lo eleggerà in una delle prossime riunioni.',
+  noSeats: 'Oggi in consiglio non siede nessuno.',
+  mySeat: 'Il tuo posto',
+  delegate: 'per conto di {name}',
+  mine: 'Hai {n} posti in questo consiglio.',
+  mineOne: 'Hai 1 posto in questo consiglio.',
+} as const;
+
+/** The card of a person. */
+const person = {
+  unknown: 'Questa persona non esiste.',
+  me: 'Tu',
+  age: '{n} anni',
+  dead: 'Non è più in vita',
+  fame: 'Fama',
+  fameHelp:
+    'La fama è pubblica e uguale per tutti. Nasce dai risultati: la alzano le aziende portate a crescere, vendute bene o quotate; la abbassano fallimenti e rimozioni.',
+  fameCounts:
+    'A un’azienda guidata o presieduta da una persona famosa la fama porta clienti, investitori meglio disposti e dirigenti migliori.',
+  skill: 'Capacità',
+  skillHelp:
+    'È una stima: il valore vero sta fra le stelle piene e quelle tratteggiate. La vedi meglio se hai una quota abbastanza grande di un’azienda che questa persona guida o dove è dirigente, e meglio ancora dopo tre anni.',
+  skillMine: 'Le tue capacità le conosci con esattezza. Gli altri le vedono solo da fuori.',
+  skillCounts: 'Le capacità di chi guida un’azienda o ne è dirigente spostano crescita, costi e qualità di quell’azienda.',
+  attention: 'Attenzione',
+  attentionUsed: 'Attenzione: {used} su {limit}',
+  attentionHelp: 'Ogni incarico prende attenzione: guidare un’azienda ne prende molta, sedere in un consiglio poca.',
+  since: 'dal {date}',
+  overLimit: 'Oltre il limite: rende meno in ogni incarico operativo.',
+  overLimitRule: 'Oltre il limite una persona rende meno in ogni incarico operativo.',
+  roles: 'Incarichi',
+  noRoles: 'Oggi non ha incarichi in nessuna azienda.',
+  noRolesMine: 'Oggi non hai incarichi in nessuna azienda. Con un posto in consiglio lo trovi qui.',
+  /** An executive, by what they look after. */
+  execOf: 'Dirigente, {area}',
+  counts: 'Che cosa conta',
+} as const;
+
 const starts: Record<PlayerSetup['start'], { name: string; difficulty: string }> = {
   modest: { name: 'Con lo stipendio', difficulty: 'Difficile' },
   medium: { name: 'Con un’eredità', difficulty: 'Media' },
@@ -622,6 +720,7 @@ export const it = {
     estimateHelp: 'Non è una cifra esatta: il valore vero sta da qualche parte in questo intervallo.',
     none: '—',
     starsRange: '{low}–{high} su 5',
+    starsExact: '{n} su 5',
     failed: 'Dati non disponibili.',
     cancel: 'Annulla',
     confirm: 'Conferma',
@@ -1418,6 +1517,16 @@ export const it = {
   rankings: {
     title: 'Classifiche',
     note: 'Le prime 100 posizioni, secondo quello che si sa pubblicamente.',
+    kind: 'Classifica da mostrare',
+    wealth: 'Ricchezza',
+    fame: 'Fama',
+    fameTitle: 'Persone più famose',
+    fameNote: 'La fama è pubblica e uguale per tutti. A pari stelle, l’ordine non dice chi è più famoso.',
+    post: 'Incarico',
+    noPost: 'Nessun incarico',
+    /** `{role}` is a post, `{company}` where. */
+    postAt: '{role}, {company}',
+    myFameRank: 'La tua posizione: {rank}ª su {total}',
     persons: 'Persone più ricche',
     companies: 'Aziende di maggior valore',
     rank: 'N.',
@@ -1436,6 +1545,13 @@ export const it = {
     copied: 'Copiato',
   },
   profile,
+  governance,
+  person,
+  course,
+  courseHelp,
+  execArea,
+  seatKind,
+  roleKind,
   stage,
   trend,
   /** What the trend is read from, for whoever asks. */

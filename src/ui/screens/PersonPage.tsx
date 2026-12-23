@@ -1,0 +1,133 @@
+/** The card of a person: what everybody knows of them, and their skill as far as the player can tell. */
+import type { Id } from '../../engine/types';
+import type { PersonView } from '../../engine/viewTypes';
+import { fmtDate, fmtNumber } from '../../i18n/format';
+import { fill, it } from '../../i18n/it';
+import { Fame } from '../components/Governance';
+import { Link } from '../components/Link';
+import { Fact, Panel } from '../components/Panel';
+import { Stars } from '../components/Stars';
+import { useSimQuery } from '../useSimQuery';
+
+const t = it.person;
+
+function Back() {
+  return (
+    <button type="button" className="plain back" onClick={() => history.back()}>
+      <svg width="6" height="10" viewBox="0 0 6 10" aria-hidden="true">
+        <path d="M5 1L1 5l4 4" />
+      </svg>
+      {it.company.back}
+    </button>
+  );
+}
+
+/** A post in words: an executive is told by what they look after. */
+function roleText({ kind, area }: PersonView['roles'][number]): string {
+  return kind === 'cLevel' && area !== null ? fill(t.execOf, { area: it.execArea[area] }) : it.roleKind[kind];
+}
+
+function Roles({ person }: { person: PersonView }) {
+  const { roles, isPlayer, attention, attentionLimit } = person;
+  const used = { used: fmtNumber(attention), limit: fmtNumber(attentionLimit) };
+  const isOver = attention > attentionLimit;
+  const side = (
+    <span className={isOver ? 'num loss helped' : 'num quiet helped'} title={t.attentionHelp}>
+      {fill(t.attentionUsed, used)}
+    </span>
+  );
+  return (
+    <Panel title={t.roles} side={side} testId="person-roles">
+      {isOver && (
+        <p className="person-over" role="note">
+          {t.overLimit}
+        </p>
+      )}
+      {roles.length === 0 ? (
+        <p className="quiet">{isPlayer ? t.noRolesMine : t.noRoles}</p>
+      ) : (
+        <ul className="person-roles">
+          {roles.map((role) => (
+            <li key={`${role.companyId} ${role.kind} ${role.area}`}>
+              <span>{roleText(role)}</span>
+              <Link to="company" params={{ companyId: role.companyId }} className="company-link">
+                {role.companyName}
+              </Link>
+              <span className="quiet num">{fill(t.since, { date: fmtDate(role.sinceIso) })}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+function Card({ person }: { person: PersonView }) {
+  const { fameStars, skillStars, isPlayer } = person;
+  return (
+    <div data-testid="person-page">
+      <header className="company-head">
+        <Back />
+        <div className="company-title">
+          <h1>{person.name}</h1>
+          <p className="company-tags">
+            {isPlayer && <span className="tag tag-mine">{t.me}</span>}
+            <span className="quiet num">{fill(t.age, { n: fmtNumber(person.age) })}</span>
+            {!person.alive && <span className="tag tag-void">{t.dead}</span>}
+          </p>
+        </div>
+      </header>
+      <dl className="figures person-figures">
+        <Fact label={t.fame} help={t.fameHelp}>
+          <span data-testid="person-fame">
+            <Fame stars={fameStars} />
+          </span>
+        </Fact>
+        <Fact label={t.skill} help={isPlayer ? t.skillMine : t.skillHelp}>
+          <span data-testid="person-skill">
+            <Stars {...skillStars} />
+          </span>
+        </Fact>
+      </dl>
+      <div className="person-grid">
+        <Roles person={person} />
+        <Panel title={t.counts}>
+          <ul className="person-counts">
+            <li>
+              <strong>{t.fame}.</strong> {t.fameHelp} {t.fameCounts}
+            </li>
+            <li>
+              <strong>{t.skill}.</strong> {isPlayer ? t.skillMine : t.skillHelp} {t.skillCounts}
+            </li>
+            <li>
+              <strong>{t.attention}.</strong> {t.attentionHelp} {t.overLimitRule}
+            </li>
+          </ul>
+        </Panel>
+      </div>
+    </div>
+  );
+}
+
+export function PersonPage({ id }: { id: Id }) {
+  const { answer, failed } = useSimQuery<PersonView | null>('person', id);
+  // While the page changes, the answer may still be about the person before.
+  const person = answer !== null && answer.args[0] === id ? answer.value : undefined;
+  return (
+    <section className="screen page">
+      {person === undefined && failed && (
+        <>
+          <Back />
+          <p className="empty">{it.common.failed}</p>
+        </>
+      )}
+      {person === null && (
+        <>
+          <Back />
+          <p className="empty">{t.unknown}</p>
+        </>
+      )}
+      {person && <Card person={person} />}
+    </section>
+  );
+}

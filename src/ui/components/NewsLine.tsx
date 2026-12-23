@@ -6,6 +6,7 @@ import type { NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNames, fmtNumber, fmtShares } from '../../i18n/format';
 import { it } from '../../i18n/it';
 import { Link } from './Link';
+import { PersonLink } from './PersonLink';
 
 /** The amount that sums up the event, if it is known. */
 function amountOf({ kind, data }: NewsView): string | null {
@@ -92,8 +93,11 @@ function wordOf(n: NewsView, key: string): ReactNode {
     case 'acquirer':
       if (n.acquirer === null) return it.common.none;
       return companyLink(n.acquirer.isCompany ? n.acquirer.id : null, n.acquirer.name);
-    case 'person':
-      return n.personName ?? n.data.name ?? it.common.none;
+    case 'person': {
+      const name = n.personName ?? n.data.name ?? it.common.none;
+      // Whoever is still known by id has a card to go to.
+      return n.personId === null ? name : <PersonLink id={n.personId} name={String(name)} />;
+    }
     case 'founders':
       return fmtNames(n.founders);
     case 'amount':

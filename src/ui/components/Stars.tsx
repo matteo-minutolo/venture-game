@@ -13,10 +13,15 @@ function Row({ className }: { className: string }) {
 
 const fmtStars = (x: number) => String(x).replace('.', ',');
 
-/** A judgement known only within a range: solid up to its low end, hatched up to its high end. */
+/**
+ * A judgement known only within a range: solid up to its low end, hatched up to its high end.
+ * One that is known exactly, as fame is, has both ends at the same place and says a single number.
+ */
 export function Stars({ low, high }: { low: number; high: number }) {
   const id = useId();
-  const range = fill(it.common.starsRange, { low: fmtStars(low), high: fmtStars(high) });
+  const range = low === high
+    ? fill(it.common.starsExact, { n: fmtStars(low) })
+    : fill(it.common.starsRange, { low: fmtStars(low), high: fmtStars(high) });
   return (
     <span className="stars">
       <svg width={COUNT * 18} height={18} viewBox={`0 0 ${COUNT * SIZE} ${SIZE}`} aria-hidden="true">

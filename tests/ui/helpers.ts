@@ -1,7 +1,8 @@
 import { vi } from 'vitest';
 import type { Command, CommandResult, ErrorCode, NewsKind } from '../../src/engine/types';
 import type {
-  CharacterView, CompanyView, Header, MotionView, NewsView, PositionView, RoundView, RulesView,
+  CharacterView, CompanyView, ExecView, FameRow, GovernanceView, Header, MotionView, NewsView, PersonView, PositionView,
+  RoundView, RulesView, SeatView,
 } from '../../src/engine/viewTypes';
 import { useStore } from '../../src/ui/store';
 import type { SimClient } from '../../src/worker/client';
@@ -74,6 +75,70 @@ export function companyView(change: Partial<CompanyView> = {}): CompanyView {
       appointIndependent: cannot, revokeIndependent: cannot,
     }, ...change,
   };
+}
+
+/** Lia Sala, 44, seen from outside. */
+export function exec(change: Partial<ExecView> = {}): ExecView {
+  return {
+    person: { id: 301, name: 'Lia Sala', fameStars: 2.5 }, age: 44, stars: { low: 2, high: 3.5 },
+    sinceIso: '2026-03-01', salaryM: 9_000_00, ...change,
+  };
+}
+
+/** A seat by right of a stake, held in person by a founder. */
+export function seat(id: number, name: string, change: Partial<SeatView> = {}): SeatView {
+  return {
+    person: { id, name, fameStars: 2 }, kind: 'stake', principal: null, bloc: 'founders', isChair: false, isMe: false,
+    mine: false, sinceIso: '2026-01-01', ...change,
+  };
+}
+
+const MAY_ASK = { available: true, reason: null } as const;
+
+/**
+ * Alfa steers for balance under Ugo Riva; of its four posts two are held; its board of five has a
+ * founder, three investors, one of them in the chair, and an independent.
+ */
+export function governance(change: Partial<GovernanceView> = {}): GovernanceView {
+  return {
+    course: 'balance', courseSinceIso: '2026-01-01',
+    courseAsk: { growth: MAY_ASK, balance: { available: false, reason: 'current' }, profit: MAY_ASK },
+    ceo: { ...exec({ person: { id: 300, name: 'Ugo Riva', fameStars: 3.5 }, age: 51, salaryM: 15_000_00 }), emptyPosts: 2 },
+    execs: {
+      finance: exec(), operations: null,
+      commercial: exec({ person: { id: 302, name: 'Elio Neri', fameStars: 1.5 }, age: 38 }), product: null,
+    },
+    board: {
+      size: 5,
+      seats: [
+        seat(300, 'Ugo Riva'),
+        seat(310, 'Dora Lai', { kind: 'investor', bloc: 'investors', isChair: true, principal: { id: 900, name: 'Fondo Aurora' } }),
+        seat(311, 'Piero Mele', { kind: 'investor', bloc: 'investors', principal: { id: 901, name: 'Fondo Brera' } }),
+        seat(312, 'Rita Orsi', { bloc: 'investors' }),
+        seat(313, 'Sara Poli', { kind: 'independent', bloc: 'independent' }),
+      ],
+      blocs: { size: 5, founders: 1, investors: 3, independent: 1, vacant: 0, majority: 'investors' },
+      mine: 0,
+    },
+    ...change,
+  };
+}
+
+/** Lia Sala, who looks after the finance of Alfa and sits on the board of Beta. */
+export function personView(change: Partial<PersonView> = {}): PersonView {
+  return {
+    id: 301, name: 'Lia Sala', age: 44, alive: true, isPlayer: false, fameStars: 2.5, skillStars: { low: 2, high: 3.5 },
+    attention: 55, attentionLimit: 100,
+    roles: [
+      { companyId: 20, companyName: 'Alfa', kind: 'cLevel', area: 'finance', sinceIso: '2026-03-01' },
+      { companyId: 30, companyName: 'Beta', kind: 'director', area: null, sinceIso: '2025-06-01' },
+    ],
+    ...change,
+  };
+}
+
+export function fameRow(rank: number, change: Partial<FameRow> = {}): FameRow {
+  return { rank, id: 100 + rank, name: `Persona ${rank}`, fameStars: 4, post: null, isPlayer: false, ...change };
 }
 
 export function character(change: Partial<CharacterView> = {}): CharacterView {

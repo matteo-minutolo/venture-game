@@ -185,10 +185,10 @@ describe('the matters of the board', () => {
     // Nobody votes before the meeting.
     advanceDays(w, 20);
     expect(m.votes).toEqual({});
-    // What a board has on its agenda is not for who does not sit there to know: asking again is
-    // not refused as "already open", and puts no second item beside the first.
-    expect(proposalBlock(w, c.id, player, 'replaceCeo')).toBeNull();
-    expect(proposeMotion(w, player, c.id, 'replaceCeo')).toEqual({ ok: true });
+    // What they have asked for themself they know of: asking again is answered as already asked,
+    // and puts no second item beside the first.
+    expect(proposalBlock(w, c.id, player, 'replaceCeo')).toBe('alreadyAsked');
+    expect(proposeMotion(w, player, c.id, 'replaceCeo')).toEqual({ ok: false, error: 'alreadyOpen' });
     expect(motionsOf(w, c, 'replaceCeo')).toEqual([m]);
   });
 

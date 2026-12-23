@@ -244,6 +244,12 @@ export interface Motion {
   /** Why it is void; absent otherwise, and on motions cancelled before reasons were kept. */
   voidWhy?: VoidWhy;
   /**
+   * That the player, as a shareholder, has asked the board for this item, and the day
+   * they did; for a change of course, the one they asked for (an index of `COURSES`),
+   * which may not be the one the board is discussing. Absent otherwise: nobody else needs it.
+   */
+  asked?: { day: Day; course?: number };
+  /**
    * On an item about buying another company: the player has had a seat on the board
    * while it was on the table, their own or held for them, and so knows of it until
    * it is carried out, whatever they have sold since. Absent otherwise.
@@ -268,14 +274,23 @@ export type ProposableKind = Extract<
 
 /**
  * Why a motion cannot be proposed now: the company is gone, the stake is too
- * small, one of that kind awaits its outcome, one was rejected, the CEO changed
+ * small, one of that kind awaits its outcome, the holder has already asked the board for
+ * it and it waits for a meeting, one was rejected, the CEO changed
  * or a dividend was approved too recently, there is no profit to pay out, there is one but
  * paying it would leave less cash than the reserve, or the company is being sold, listed or
  * financed at a price that counts on the cash it has.
  */
 export type ProposalBlock =
-  | 'ended' | 'belowThreshold' | 'alreadyOpen' | 'cooldown' | 'noProfit' | 'cashBelowReserve'
+  | 'ended' | 'belowThreshold' | 'alreadyOpen' | 'alreadyAsked' | 'cooldown' | 'noProfit' | 'cashBelowReserve'
   | 'dealPending';
+
+/**
+ * Why a shareholder may not ask the board for a course now: the stake is too small, no
+ * board decides the course, it is the course the company has, the board is already
+ * discussing one (as far as they can see), they have asked already, or that course was
+ * rejected, or the one in force taken, too lately.
+ */
+export type CourseBlock = 'belowThreshold' | 'noBoard' | 'current' | 'alreadyOpen' | 'alreadyAsked' | 'cooldown';
 
 /** An investment vehicle run by the game; it holds cash and shares under its own id. */
 export interface Fund {

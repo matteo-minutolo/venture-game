@@ -12,7 +12,7 @@ import { hasDirectors, seatOf } from './roles';
 import { mayChangeCourse } from './team';
 import { COURSES } from './types';
 import type {
-  Cents, CommandResult, Company, Course, Id, Motion, MotionKind, ProposableKind, ProposalBlock, World,
+  Cents, CommandResult, Company, Course, CourseBlock, Id, Motion, MotionKind, ProposableKind, ProposalBlock, World,
 } from './types';
 import { annualProfit } from './valuation';
 
@@ -37,10 +37,12 @@ function isFreshRejection(w: World, m: Motion): boolean {
   return m.status === 'rejected' && w.day - (m.result?.day ?? m.deadlineDay) < REJECTED_COOLDOWN_DAYS;
 }
 
-function rejectedLately(w: World, companyId: Id, kind: MotionKind): boolean {
+/** `course`: for a change of course, the one asked for (an index): another course was not rejected. */
+function rejectedLately(w: World, companyId: Id, kind: MotionKind, course?: number): boolean {
   return w.motionIds.some((id) => {
     const m = w.motions[id]!;
-    return m.companyId === companyId && m.kind === kind && isFreshRejection(w, m);
+    return m.companyId === companyId && m.kind === kind && isFreshRejection(w, m)
+      && (course === undefined || m.payload.course === course);
   });
 }
 
@@ -98,6 +100,21 @@ function isHiddenFrom(c: Company, m: Motion, holderId: Id): boolean {
   return !(c.board?.seats ?? []).some((seat) => seat.personId === holderId || seat.holderId === holderId);
 }
 
+/** Whether the motion is one the holder has asked a board for: only the player's requests are noted. */
+function hasAsked(w: World, m: Motion, holderId: Id): boolean {
+  return m.asked !== undefined && holderId === w.playerId;
+}
+
+/**
+ * The items of the board of the company that the holder has asked for as a shareholder,
+ * that still await their outcome and that they cannot see in the room: they do not sit
+ * there. By ascending id.
+ */
+export function askedOf(w: World, c: Company, holderId: Id): Motion[] {
+  if ((c.shares[holderId] ?? 0) === 0) return [];
+  return pendingMotions(w, c.id).filter((m) => m.status === 'open' && hasAsked(w, m, holderId) && isHiddenFrom(c, m, holderId));
+}
+
 /**
  * Why the holder may not propose that motion now, or null if they may. `rejections`
  * saves reading every motion of the world again, for who asks about many companies.
@@ -115,8 +132,10 @@ export function proposalBlock(
   // One that has passed but is not carried out yet counts too, or it could be passed twice. Not an
   // item of a board the holder does not sit on: what a board is discussing is not theirs to know,
   // and their request then joins the item that is there (`openProposal`).
-  const isPending = (m: Motion) => m.kind === kind && m.status !== 'rejected' && !isHiddenFrom(company, m, holderId);
-  if (pendingMotions(w, companyId).some(isPending)) return 'alreadyOpen';
+  const pending = pendingMotions(w, companyId).find((m) => m.kind === kind && m.status !== 'rejected');
+  if (pending !== undefined && !isHiddenFrom(company, pending, holderId)) return 'alreadyOpen';
+  // What they asked for themself they know of: they are not to ask twice.
+  if (pending !== undefined && hasAsked(w, pending, holderId)) return 'alreadyAsked';
   if (rejections?.has(companyId, kind) ?? rejectedLately(w, companyId, kind)) return 'cooldown';
   if (kind === 'replaceCeo' && hasNewCeo(w, company)) return 'cooldown';
   if (kind === 'dividend') {
@@ -139,7 +158,19 @@ export function openProposal(
   // The board may already have such an item, which a shareholder without a seat cannot know of:
   // their request is that item, and they are told nothing more than that it was put to the board.
   const there = pendingMotions(w, companyId).find((m) => m.kind === kind && m.status !== 'rejected');
-  return there ?? openMotion(w, companyId, kind, holderId, payload, { atNextMeeting: true });
+  const motion = there ?? openMotion(w, companyId, kind, holderId, payload, { atNextMeeting: true });
+  noteAsked(w, motion, holderId);
+  return motion;
+}
+
+/**
+ * Notes on an item of a board that the player has asked for it as a shareholder, so
+ * that they are shown their request while it waits and are not let ask again: whether
+ * the item is theirs or one the board already had, which they are not told.
+ */
+function noteAsked(w: World, m: Motion, holderId: Id, course?: number): void {
+  if (holderId !== w.playerId || m.body !== 'board' || m.status !== 'open' || m.asked !== undefined) return;
+  m.asked = course === undefined ? { day: w.day } : { day: w.day, course };
 }
 
 /**
@@ -171,7 +202,7 @@ export function proposeMotion(
   if (!PROPOSABLE_KINDS.includes(kind)) return { ok: false, error: 'notAllowed' };
   const block = proposalBlock(w, companyId, player, kind);
   if (block === 'ended') return { ok: false, error: 'notFound' };
-  if (block === 'alreadyOpen') return { ok: false, error: 'alreadyOpen' };
+  if (block === 'alreadyOpen' || block === 'alreadyAsked') return { ok: false, error: 'alreadyOpen' };
   if (block !== null) return { ok: false, error: 'notAllowed' };
   const company = w.companies[companyId]!;
   let payload: Record<string, number> = {};
@@ -197,15 +228,35 @@ export function proposeMotion(
 export function proposeCourse(w: World, player: Id, companyId: Id, course: Course): CommandResult {
   const company = w.companies[companyId];
   if (company === undefined) return { ok: false, error: 'notFound' };
-  if (!COURSES.includes(course) || course === company.course) return { ok: false, error: 'notAllowed' };
-  if (!canPropose(w, companyId, player) || !hasDirectors(company)) return { ok: false, error: 'notAllowed' };
-  const pending = pendingMotions(w, companyId).find((m) => m.kind === 'course' && m.status !== 'rejected');
+  if (!COURSES.includes(course)) return { ok: false, error: 'notAllowed' };
+  const block = courseBlock(w, companyId, player, course);
+  if (block === 'alreadyOpen' || block === 'alreadyAsked') return { ok: false, error: 'alreadyOpen' };
+  if (block !== null) return { ok: false, error: 'notAllowed' };
+  const index = COURSES.indexOf(course);
   // An item the board has opened itself is theirs to see only if they sit there: otherwise theirs joins it, unseen.
-  if (pending !== undefined) return isHiddenFrom(company, pending, player) ? { ok: true } : { ok: false, error: 'alreadyOpen' };
-  if (rejectedLately(w, companyId, 'course')) return { ok: false, error: 'notAllowed' };
-  if (!mayChangeCourse(w, company, nextQuarterStart(w.day))) return { ok: false, error: 'notAllowed' };
-  openMotion(w, companyId, 'course', player, { course: COURSES.indexOf(course) }, { atNextMeeting: true });
+  const there = pendingMotions(w, companyId).find((m) => m.kind === 'course' && m.status !== 'rejected');
+  const motion = there ?? openMotion(w, companyId, 'course', player, { course: index }, { atNextMeeting: true });
+  noteAsked(w, motion, player, index);
   return { ok: true };
+}
+
+/**
+ * Why the holder may not ask the board of the company for that course now, or null if
+ * they may. An item the board is discussing blocks only who can see it; a request of
+ * their own blocks them too. Whoever cannot see the item is answered as if it were not
+ * there, whatever else stands in the way. A course the board has just rejected may not
+ * be asked for again so soon: another course may.
+ */
+export function courseBlock(w: World, companyId: Id, holderId: Id, course: Course): CourseBlock | null {
+  const company = w.companies[companyId];
+  if (company === undefined || !canPropose(w, companyId, holderId)) return 'belowThreshold';
+  if (!hasDirectors(company)) return 'noBoard';
+  if (course === company.course) return 'current';
+  const pending = pendingMotions(w, companyId).find((m) => m.kind === 'course' && m.status !== 'rejected');
+  if (pending !== undefined && !isHiddenFrom(company, pending, holderId)) return 'alreadyOpen';
+  if (pending !== undefined && hasAsked(w, pending, holderId)) return 'alreadyAsked';
+  if (rejectedLately(w, companyId, 'course', COURSES.indexOf(course))) return 'cooldown';
+  return mayChangeCourse(w, company, nextQuarterStart(w.day)) ? null : 'cooldown';
 }
 
 /**

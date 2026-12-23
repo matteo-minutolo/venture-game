@@ -349,8 +349,12 @@ function motionDamage(
   problems: string[],
   numbers: (what: string, record: unknown, fields: string[]) => void,
 ): void {
-  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, playerKnows } = motion;
+  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows } = motion;
   if (playerKnows !== undefined && playerKnows !== true) problems.push(`${what}.playerKnows: not true`);
+  if (asked !== undefined) {
+    if (!isRecord(asked)) problems.push(`${what}.asked: not a record`);
+    else numbers(`${what}.asked`, asked, Object.keys(asked).length === 1 ? ['day'] : ['day', 'course']);
+  }
   if (body !== 'assembly' && body !== 'board') problems.push(`${what}.body: neither the assembly nor the board`);
   if (typeof kind !== 'string' || !Object.hasOwn(THRESHOLDS, kind)) problems.push(`${what}.kind: not a kind of motion`);
   if (!MOTION_STATES.includes(status as Motion['status'])) problems.push(`${what}.status: not a state of a motion`);

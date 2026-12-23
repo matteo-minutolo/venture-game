@@ -458,6 +458,7 @@ const proposalBlock: Record<Exclude<ProposalBlock, 'cooldown' | 'cashBelowReserv
   ended: 'L’azienda non esiste più.',
   belowThreshold: 'Per proporre una votazione serve almeno il 10% delle quote.',
   alreadyOpen: 'Una votazione di questo tipo è già in corso, o è appena stata approvata.',
+  alreadyAsked: 'Lo hai già chiesto: il consiglio ne discute alla prossima riunione.',
   noProfit: 'Non c’è un utile da distribuire.',
   dealPending: 'Prima deve chiudersi la vendita, la quotazione o l’aumento di capitale in corso.',
 };

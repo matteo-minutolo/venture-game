@@ -19,6 +19,8 @@ import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { aiBoardVote, voteOfAnyone } from '../../src/engine/meetings';
 import { askAcquirerBoard } from '../../src/engine/mna';
 import { applyCommand } from '../../src/engine/player';
+import { courseBlock, proposalBlock } from '../../src/engine/proposals';
+import { deserialize, serialize } from '../../src/engine/save';
 import { askSeat, commit, openRound, stepRoundsDay } from '../../src/engine/rounds';
 import { advanceDays } from '../../src/engine/tick';
 import { COURSES, PUBLIC, WORLD } from '../../src/engine/types';
@@ -631,6 +633,100 @@ describe('proposals of the player', () => {
     expect(founders.board).toBeNull();
     expect(applyCommand(w, { c: 'proposeCourse', companyId: founders.id, course: 'growth' })).toEqual(REFUSED);
     expect(w.motionIds).toEqual([]);
+  });
+});
+
+describe('what a shareholder without a seat asks a board', () => {
+  /** The player has 15% of a company whose board they do not sit on: enough to ask, not to be in the room. */
+  function outside() {
+    const { w, player } = world();
+    w.day = dayFromIso('2027-02-10');
+    const fund = mkFund(w).id;
+    const { c, founder } = company(w, 0.6, [[player, 0.15], [fund, 0.25]], { stage: 'mature', course: 'profit' });
+    c.courseSinceDay = w.day - 400;
+    expect(seatOf(c, player)).toBeNull();
+    expect(c.board!.seats.length).toBeGreaterThan(0);
+    return { w, player, c, founder };
+  }
+  const ALREADY = { ok: false, error: 'alreadyOpen' };
+  const askCourse = (w: World, c: Company, course: 'growth' | 'balance' | 'profit') =>
+    applyCommand(w, { c: 'proposeCourse', companyId: c.id, course });
+  const askCeo = (w: World, c: Company) => applyCommand(w, { c: 'proposeMotion', companyId: c.id, kind: 'replaceCeo' });
+  /** A course item of the board itself, rejected `daysAgo` days ago. */
+  function rejected(w: World, c: Company, course: 'growth' | 'balance' | 'profit', daysAgo: number) {
+    const m = openMotion(w, c.id, 'course', null, { course: COURSES.indexOf(course) });
+    m.status = 'rejected';
+    m.reported = true;
+    m.result = { day: w.day - daysAgo, yes: 0, no: 3, outstanding: 4, playerShares: 0 };
+    c.pendingMotionIds = c.pendingMotionIds.filter((id) => id !== m.id);
+    return m;
+  }
+
+  it('is noted, and is not asked twice', () => {
+    const { w, c } = outside();
+    expect(askCeo(w, c)).toEqual(OK);
+    const [m] = Object.values(w.motions);
+    expect(m).toMatchObject({ kind: 'replaceCeo', body: 'board', asked: { day: w.day } });
+    expect(askCeo(w, c)).toEqual(ALREADY);
+    expect(proposalBlock(w, c.id, w.playerId!, 'replaceCeo')).toBe('alreadyAsked');
+    expect(Object.keys(w.motions)).toHaveLength(1);
+    expect(askCourse(w, c, 'growth')).toEqual(OK);
+    expect(askCourse(w, c, 'growth')).toEqual(ALREADY);
+    expect(askCourse(w, c, 'balance')).toEqual(ALREADY);
+    expect(courseBlock(w, c.id, w.playerId!, 'balance')).toBe('alreadyAsked');
+    expect(checkInvariants(w)).toEqual([]);
+    // It survives a save.
+    expect(deserialize(serialize(w)).motions[m!.id]!.asked).toEqual({ day: w.day });
+  });
+
+  it('is answered the same whether or not the board already has the matter on its table', () => {
+    for (const hidden of [false, true]) {
+      const { w, player, c } = outside();
+      if (hidden) {
+        openMotion(w, c.id, 'replaceCeo', null);
+        openMotion(w, c.id, 'course', null, { course: COURSES.indexOf('balance') });
+      }
+      const motions = Object.keys(w.motions).length;
+      expect(proposalBlock(w, c.id, player, 'replaceCeo'), `hidden ${hidden}`).toBeNull();
+      expect(courseBlock(w, c.id, player, 'growth'), `hidden ${hidden}`).toBeNull();
+      expect(askCeo(w, c), `hidden ${hidden}`).toEqual(OK);
+      expect(askCourse(w, c, 'growth'), `hidden ${hidden}`).toEqual(OK);
+      expect(askCeo(w, c), `hidden ${hidden}`).toEqual(ALREADY);
+      expect(askCourse(w, c, 'growth'), `hidden ${hidden}`).toEqual(ALREADY);
+      // Their request joined the item that was there: nothing new, and what they asked for is remembered.
+      expect(Object.keys(w.motions).length).toBe(hidden ? motions : motions + 2);
+      const course = Object.values(w.motions).find((m) => m.kind === 'course')!;
+      expect(course.asked).toEqual({ day: w.day, course: COURSES.indexOf('growth') });
+      expect(course.payload.course).toBe(COURSES.indexOf(hidden ? 'balance' : 'growth'));
+    }
+  });
+
+  it('is refused for a course just rejected or a course just taken, whether or not the board has an item they cannot see', () => {
+    for (const hidden of [false, true]) {
+      const lately = outside();
+      rejected(lately.w, lately.c, 'growth', 10);
+      if (hidden) openMotion(lately.w, lately.c.id, 'course', null, { course: COURSES.indexOf('balance') });
+      expect(askCourse(lately.w, lately.c, 'growth'), `hidden ${hidden}`).toEqual(REFUSED);
+      expect(courseBlock(lately.w, lately.c.id, lately.player, 'growth')).toBe('cooldown');
+
+      const fresh = outside();
+      fresh.c.courseSinceDay = fresh.w.day - 5;
+      if (hidden) openMotion(fresh.w, fresh.c.id, 'course', null, { course: COURSES.indexOf('balance') });
+      expect(askCourse(fresh.w, fresh.c, 'growth'), `hidden ${hidden}`).toEqual(REFUSED);
+    }
+  });
+
+  it('a course the board rejected stands in the way of that course only', () => {
+    const { w, player, c } = outside();
+    rejected(w, c, 'growth', 10);
+    expect(courseBlock(w, c.id, player, 'growth')).toBe('cooldown');
+    expect(courseBlock(w, c.id, player, 'balance')).toBeNull();
+    expect(courseBlock(w, c.id, player, 'profit')).toBe('current');
+    expect(askCourse(w, c, 'balance')).toEqual(OK);
+    // Ninety days on, the rejected one may be asked for again.
+    const later = outside();
+    rejected(later.w, later.c, 'growth', 90);
+    expect(askCourse(later.w, later.c, 'growth')).toEqual(OK);
   });
 });
 

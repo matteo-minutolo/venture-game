@@ -29,13 +29,20 @@ test('invest in a round and see it in the portfolio', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-/** In view without scrolling, and with room for one more line of text above it. */
+/**
+ * In view without scrolling, and with room for one more line of text above it: unless
+ * the name and the tags of the company are so long that they already take two rows at
+ * the top of the page, which uses up that line (the button is then still whole in view).
+ */
 async function expectInView(page: Page, name: string): Promise<void> {
   const button = page.getByRole('button', { name });
   await page.locator('.page').evaluate((e) => (e.scrollTop = 0));
   await expect(button).toBeInViewport({ ratio: 1 });
   const { y, height } = (await button.boundingBox())!;
-  expect(y + height).toBeLessThanOrEqual(720 - 20);
+  const title = (await page.locator('.company-title').boundingBox())!;
+  const tags = (await page.locator('.company-tags').boundingBox())!;
+  const onTwoRows = tags.y >= title.y + title.height / 2;
+  expect(y + height).toBeLessThanOrEqual(720 - (onTwoRows ? 0 : 20));
 }
 
 test('the actions stay in view while something is pending', async ({ page }) => {

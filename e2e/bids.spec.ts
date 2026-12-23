@@ -68,7 +68,8 @@ test('a bid is shown against what the shares cost, with the gain or loss it woul
   await expect(figure('Rendimento annuo')).toHaveText('troppo presto per dirlo');
   await expect(figure('Le possiedi da')).toHaveText('1 mese');
   await expect(card.locator('.gain, .loss').first()).toBeVisible();
-  await expect(card).toContainText(/Se vendi .+ azioni te ne restano .+ dell’azienda\)\./);
+  // The bid may be for a part of the shares or for all of them: the card says what is left either way.
+  await expect(card).toContainText(/Se vendi .+ azioni (te ne restano .+ dell’azienda\)|non ti resta nessuna azione di .+)\./);
 
   await card.getByRole('button', { name: /^Accetta/ }).click();
   const dialog = page.getByRole('dialog');

@@ -1,7 +1,8 @@
 import { vi } from 'vitest';
-import type { Command, CommandResult, ErrorCode, NewsKind } from '../../src/engine/types';
+import { act } from '@testing-library/react';
+import type { BoardSketch, Command, CommandResult, ErrorCode, NewsKind } from '../../src/engine/types';
 import type {
-  CharacterView, CompanyView, ExecView, FameRow, GovernanceView, Header, MotionView, NewsView, PersonView, PositionView,
+  BoardPreviewView, CharacterView, CompanyView, ExecView, FameRow, GovernanceView, Header, MotionView, NewsView, PersonView, PositionView,
   RoundView, RulesView, SeatView,
 } from '../../src/engine/viewTypes';
 import { useStore } from '../../src/ui/store';
@@ -306,4 +307,45 @@ export function news(kind: NewsKind, change: Partial<NewsView> = {}): NewsView {
     id: 1, dateIso: '2027-01-01', kind, companyId: 20, companyName: 'Alfa', personId: null, personName: null, founders: [],
     acquirer: null, data: {}, concernsPlayer: false, ...change,
   };
+}
+
+/** Lets what has been answered reach the screen. */
+export const settle = () => act(async () => new Promise((done) => setTimeout(done)));
+
+/** Answers what is asked, and what is asked next because of it, with what `answers` has for each question. */
+export async function answerAll(
+  asked: ReturnType<typeof fakeClient>['asked'], answers: Record<string, unknown | ((args: unknown[]) => unknown)>,
+): Promise<void> {
+  for (let i = 0; i < 3; i++) {
+    for (const question of asked.splice(0)) {
+      const answer = answers[question.q];
+      question.answer(typeof answer === 'function' ? (answer as (args: unknown[]) => unknown)(question.args) : answer);
+    }
+    await settle();
+  }
+}
+
+/** A board of `size` in a few lines: so many seats of founders, of investors and of the player (who invests). */
+export function sketch(size: number, founders: number, investors: number, mine = 0): BoardSketch {
+  const seat = (bloc: 'founders' | 'investors', isMine: boolean) =>
+    ({ name: 'Qualcuno', kind: 'stake' as const, bloc, mine: isMine });
+  const seats = [
+    ...Array.from({ length: founders }, () => seat('founders', false)),
+    ...Array.from({ length: investors }, () => seat('investors', false)),
+    ...Array.from({ length: mine }, () => seat('investors', true)),
+  ];
+  const all = investors + mine;
+  const vacant = size - seats.length;
+  const majority = founders * 2 > size ? 'founders' : all * 2 > size ? 'investors' : 'none';
+  return {
+    size,
+    seats: [...seats, ...Array.from({ length: vacant }, () => ({ name: null, kind: 'vacant' as const, bloc: 'independent' as const, mine: false }))],
+    blocs: { size, founders, investors: all, independent: 0, vacant, majority },
+    mine,
+  };
+}
+
+/** Founders have two seats of three; afterwards the player has two of five, and investors three. */
+export function boardPreview(change: Partial<BoardPreviewView> = {}): BoardPreviewView {
+  return { before: sketch(3, 2, 1), after: sketch(5, 2, 1, 2), changed: true, afterVote: null, atOnce: null, ...change };
 }

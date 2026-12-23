@@ -15,7 +15,7 @@ const alertOf = (w: World, { id, companyId, closesDay }: Round): RoundAlert => (
 });
 
 /** The seats on a board the player has won or lost today, one line for each company, as the log has them. */
-function seatsToday(w: World): SeatAlert[] {
+export function seatsToday(w: World): SeatAlert[] {
   const changes: SeatAlert[] = [];
   // The news of today are the last of the log.
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === w.day; i--) {

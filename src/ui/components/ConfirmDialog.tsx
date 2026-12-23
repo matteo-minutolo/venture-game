@@ -2,10 +2,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { Command } from '../../engine/types';
+import type { Command, Id } from '../../engine/types';
+import type { BoardPreviewChange } from '../../engine/viewTypes';
 import { it } from '../../i18n/it';
 import { useStore } from '../store';
 import type { Refusal } from '../store';
+import { DealBoardPreview } from './BoardPreview';
 import { Fact } from './Panel';
 
 /** Something the player is about to do, in words and figures. */
@@ -17,6 +19,10 @@ export interface Proposal {
   facts: { label: string; value: ReactNode; help?: string }[];
   note?: string;
   command: Command;
+  /** A deal on shares: how it would change the board of the company is shown, if it would. */
+  board?: { companyId: Id; change: BoardPreviewChange; stakePerSeat: number; conditional?: boolean };
+  /** True for what leaves nothing for the player to vote on: time is not stopped for it. */
+  quiet?: boolean;
   /** Why it was not done, where the usual message would not fit. */
   refusals?: Partial<Record<Refusal, string>>;
   /** What to say once it is done. */
@@ -158,13 +164,15 @@ export function ConfirmDialog({ proposal, onDone, onCancel }: {
   onCancel(): void;
 }) {
   const run = useStore((s) => s.run);
-  const { title, text, facts, note, command, refusals } = proposal;
+  const { title, text, facts, note, command, refusals, board, quiet } = proposal;
   const act = async () => {
-    const refusal = await run(command);
+    const refusal = await run(command, { quiet });
     return refusal && (refusals?.[refusal] ?? it.errors[refusal]);
   };
   return (
-    <Dialog title={title} text={text} facts={facts} note={note} act={act} onDone={onDone} onCancel={onCancel} />
+    <Dialog title={title} text={text} facts={facts} note={note} act={act} onDone={onDone} onCancel={onCancel}>
+      {board !== undefined && <DealBoardPreview {...board} />}
+    </Dialog>
   );
 }
 

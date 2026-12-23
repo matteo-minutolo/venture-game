@@ -423,32 +423,32 @@ const motionText: Record<MotionKind, { title: string; what: string; then: string
   },
   course: {
     title: 'Cambio di rotta',
-    what: 'Il consiglio decide se cambiare la rotta dell’azienda.',
+    what: 'Il consiglio decide se passare alla rotta «{course}».',
     then: 'Se passa l’azienda segue la nuova rotta finché il consiglio non la cambia di nuovo.',
   },
   ceoPay: {
     title: 'Compenso dell’amministratore delegato',
-    what: 'Il consiglio decide quanto pagare ogni mese l’amministratore delegato.',
+    what: 'Il consiglio decide se pagare all’amministratore delegato, {ceo}, {pay} al mese.',
     then: 'Se passa l’azienda gli paga il nuovo compenso dal mese dopo.',
   },
   electChair: {
     title: 'Elezione del Presidente',
-    what: 'Il consiglio sceglie chi lo presiede.',
+    what: 'Il consiglio decide se eleggere Presidente {person}.',
     then: 'Se passa il nuovo Presidente guida le riunioni del consiglio.',
   },
   acquire: {
     title: 'Acquisto di un’altra azienda',
-    what: 'Il consiglio decide se fare un’offerta per comprare un’altra azienda.',
+    what: 'Il consiglio decide se offrire di comprare {target}, pagandola {premium} più del suo valore di oggi.',
     then: 'Se passa l’offerta va ai soci di quell’azienda, che la votano.',
   },
   appointIndependent: {
     title: 'Nomina di un consigliere indipendente',
-    what: 'I soci decidono se far entrare in consiglio un consigliere indipendente.',
+    what: 'I soci decidono se far entrare in consiglio {person}, come consigliere indipendente.',
     then: 'Se passa la persona proposta prende un posto in consiglio.',
   },
   revokeIndependent: {
     title: 'Revoca di un consigliere indipendente',
-    what: 'I soci decidono se togliere dal consiglio un consigliere indipendente.',
+    what: 'I soci decidono se togliere dal consiglio {person}, consigliere indipendente.',
     then: 'Se passa quel posto in consiglio resta libero.',
   },
 };
@@ -475,16 +475,18 @@ const proposalCooldown: Record<ProposableKind, string> = {
   revokeIndependent: 'Una votazione di questo tipo c’è già stata da poco: devono passare 90 giorni.',
 };
 
-const proposalText: Record<ProposableKind, { name: string; what: string }> = {
+const proposalText: Record<ProposableKind, { name: string; what: string; toBoard?: string }> = {
   replaceCeo: {
     name: 'Cambio dell’amministratore delegato',
-    what:
-      'Chiedi di sostituire l’amministratore delegato. Dove c’è un consiglio decide il consiglio, alla prossima riunione (inizio trimestre); altrimenti la proposta va subito ai soci di {company}. Il nuovo non lo scegli tu.',
+    what: 'Chiedi ai soci di {company} di sostituire l’amministratore delegato. Il nuovo non lo scegli tu.',
+    toBoard: 'Chiedi al consiglio di {company} di sostituire l’amministratore delegato. Il nuovo non lo scegli tu.',
   },
   dividend: {
     name: 'Dividendo',
     what:
-      'Chiedi di distribuire un dividendo: il 50% dell’utile dell’ultimo anno, nei limiti della riserva di cassa. Dove c’è un consiglio decide il consiglio, alla prossima riunione (inizio trimestre); altrimenti la proposta va subito ai soci di {company}.',
+      'Chiedi ai soci di {company} di distribuire un dividendo: il 50% dell’utile dell’ultimo anno, nei limiti della riserva di cassa.',
+    toBoard:
+      'Chiedi al consiglio di {company} di distribuire un dividendo: il 50% dell’utile dell’ultimo anno, nei limiti della riserva di cassa.',
   },
   seekSale: {
     name: 'Ricerca di un compratore',
@@ -501,7 +503,7 @@ const proposalText: Record<ProposableKind, { name: string; what: string }> = {
   },
   revokeIndependent: {
     name: 'Revoca di un consigliere indipendente',
-    what: 'Chiedi ai soci di {company} di togliere dal consiglio un consigliere indipendente. Il suo posto resta libero.',
+    what: 'Chiedi ai soci di {company} di togliere dal consiglio {person}, consigliere indipendente. Il suo posto resta libero.',
   },
 };
 
@@ -556,6 +558,21 @@ const governance = {
   /** What fame is worth to the company. */
   fameCounts:
     'Conta anche la fama dell’amministratore e di chi presiede il consiglio: porta clienti, convince gli investitori e attira dirigenti migliori.',
+  /** Asking the board for another course, for who holds enough of the company. */
+  askCourse: 'Chiedi al consiglio un’altra rotta',
+  askCourseLead: 'Con la tua quota puoi chiedere al consiglio di cambiare rotta: decide il consiglio, alla prossima riunione.',
+  askCourseButton: 'Chiedi «{course}»',
+  askCourseTitle: 'Chiedi al consiglio la rotta «{course}»?',
+  askCourseText: 'Chiedi al consiglio di {company} di passare alla rotta «{course}». {help}',
+  askCourseNote:
+    'Chiedere non è decidere: il consiglio ne discute alla prossima riunione, a inizio trimestre, e ogni consigliere ha un voto. Se hai un posto in consiglio voti anche tu; altrimenti saprai solo com’è finita.',
+  askCourseDone: 'Fatto: il consiglio ne discute alla prossima riunione.',
+  courseBlock: {
+    alreadyOpen: 'Il consiglio sta già discutendo un cambio di rotta.',
+    alreadyAsked: 'Già chiesto: il consiglio ne sta discutendo.',
+    cooldown: 'È troppo presto: la rotta è cambiata da poco, oppure il consiglio ha appena detto no.',
+  },
+  courseAsked: 'Già chiesto, in attesa della riunione del {date}.',
   board: 'Consiglio di amministrazione',
   noBoard: 'Non c’è un consiglio: l’azienda è ancora tutta dei fondatori.',
   boardLead: 'Ogni consigliere ha un voto. {size} posti in tutto.',
@@ -571,6 +588,25 @@ const governance = {
   delegate: 'per conto di {name}',
   mine: 'Hai {n} posti in questo consiglio.',
   mineOne: 'Hai 1 posto in questo consiglio.',
+} as const;
+
+/** A board before and after a deal on the shares of its company. */
+const boardPreview = {
+  title: 'Come cambia il consiglio',
+  before: 'Il consiglio oggi',
+  after: 'Il consiglio dopo',
+  atOnce: 'Il consiglio subito',
+  afterVoteHead: 'Il consiglio dopo la votazione in corso',
+  conditional: 'Se la tua richiesta viene accolta per intero e nessuno sottoscrive più di te.',
+  perSeat: 'Un posto ogni {part} di quote.',
+  /** Said to a director: their board is voting now. */
+  afterVote: 'Il consiglio sta votando: cambia solo dopo la votazione in corso.',
+  atOnceLost: 'Il posto che perdi vendendo se ne va subito, anche se il consiglio sta votando.',
+  /** Said to who has no seat there: whether it is voting is not theirs to know. */
+  ifVoting: 'Se il consiglio sta votando, il cambiamento arriva a votazione chiusa.',
+  none: 'Nessun consiglio',
+  mine: 'Tuoi: {n}',
+  seat: { founders: 'fondatori', investors: 'investitori', independent: 'indipendente', vacant: 'da assegnare', mine: 'tuo' },
 } as const;
 
 /** The card of a person. */
@@ -819,6 +855,15 @@ export const it = {
   },
   action: {
     title: 'Investi',
+    seatAsk: 'Chiedi un posto in consiglio',
+    seatHint:
+      'Lo ottieni se sottoscrivi più di tutti e almeno il {part} delle nuove quote. Resta tuo finché tieni almeno metà delle quote comprate.',
+    seatTooLittle: 'Con questo importo non arrivi al {part} delle nuove quote: il posto non lo ottieni.',
+    seatAsked: 'Hai chiesto anche un posto in consiglio.',
+    seatFact: 'Posto in consiglio',
+    seatFactAsked: 'richiesto',
+    seatNote: 'Il posto in consiglio lo ottieni solo se la tua richiesta viene accolta per intero e nessuno sottoscrive più di te.',
+    seatWithdraw: 'Con la sottoscrizione ritiri anche la richiesta del posto in consiglio.',
     roundKind: '{n} aumento di capitale',
     label: 'Cosa vuoi fare',
     kinds: {
@@ -1172,10 +1217,53 @@ export const it = {
       failed: '{why} Voti registrati: {done} su {n}.',
     },
     paused: 'Il gioco è in pausa: c’è una decisione da prendere',
+    seatNotice: {
+      gained: 'Hai ottenuto un posto nel consiglio di {company}.',
+      lost: 'Hai perso il posto nel consiglio di {company}.',
+      toCompany: 'Vai all’azienda',
+    },
     open: 'Apri Decisioni',
     close: 'Chiudi',
     toDecide: 'Da decidere',
-    noneOpen: 'Nessuna votazione aperta. Quando i soci di una tua azienda sono chiamati a votare, la trovi qui.',
+    boardMeetings: 'Riunioni del consiglio',
+    boardLead: 'Nei consigli dove hai un posto ogni consigliere ha un voto, qualunque sia la sua quota.',
+    tag: { board: 'Consiglio', assembly: 'Assemblea' },
+    tagHelp: {
+      board: 'Decide il consiglio di amministrazione: un voto per consigliere.',
+      assembly: 'Decidono i soci: ogni voto pesa quanto le azioni.',
+    },
+    heads: 'Sì {yes}, no {no} su {seats} consiglieri',
+    headsHelp: 'In consiglio ogni consigliere ha un voto.',
+    myVotes: 'Voti con {n} posti: il tuo e quello di chi siede per tuo conto.',
+    tie: 'In caso di parità decide il voto del Presidente.',
+    tieNoChair: 'Oggi il consiglio non ha un Presidente: in caso di parità la proposta non passa.',
+    deferredTo: 'Rinviato dal Presidente alla riunione del {date}. Può farlo una volta sola.',
+    atMeeting: 'Se ne discute nella riunione del {date}.',
+    notYetMeeting: 'Potrai votare dal giorno della riunione.',
+    directors: 'Come hanno votato i consiglieri',
+    directorVote: { yes: 'sì', no: 'no', none: 'non ha votato' },
+    chair: 'Presidente',
+    mineSeat: 'tuo voto',
+    decidedWithoutMeBoard: {
+      passes: 'L’esito è già deciso dagli altri consiglieri: passerà. Puoi comunque votare: la votazione si chiude appena voti, o alla scadenza.',
+      fails: 'L’esito è già deciso dagli altri consiglieri: non passerà. Puoi comunque votare: la votazione si chiude appena voti, o alla scadenza.',
+    },
+    /** Words of a decision that the view does not give. */
+    somePerson: 'la persona proposta',
+    someTarget: 'un’altra azienda',
+    someCourse: 'un’altra',
+    currentCourse: 'Rotta di oggi',
+    currentPay: 'Compenso di oggi',
+    payM: '{amount} al mese',
+    /** What the player has asked boards where they do not sit. */
+    asked: 'Chiesto da te al consiglio',
+    askedCourse: 'rotta «{course}»',
+    askedWaiting: 'già chiesto, in attesa della riunione del {date}',
+    askedDiscussing: 'già chiesto: il consiglio ne sta discutendo',
+    /** The same question asked again and again in the same company. */
+    times: 'chiesto {n} volte in 90 giorni, sempre con questo esito',
+    timesHelp: 'La stessa decisione è stata votata più volte nella stessa azienda, ed è finita ogni volta così: vedi l’ultima.',
+    noneOpen: 'Nessuna votazione dei soci aperta. Quando i soci di una tua azienda sono chiamati a votare, la trovi qui.',
     recent: 'Recenti',
     noneRecent: 'Nessuna votazione conclusa negli ultimi 90 giorni.',
 
@@ -1240,6 +1328,7 @@ export const it = {
     /** Of an item of such a board that came to nothing. */
     boardVoid: 'Era una decisione del consiglio, dove non avevi un posto.',
     heldForBoardVote: 'Approvata: si applica a votazione del consiglio chiusa.',
+    headsClosed: 'Sì {yes}, no {no} su {seats} consiglieri',
     myVote: { yes: 'Hai votato a favore', no: 'Hai votato contro', none: 'Non hai votato' },
     offered: '{acquirer}, {price} per azione',
 
@@ -1264,6 +1353,20 @@ export const it = {
     confirmNote:
       'Proporre non è votare: dopo dovrai votare anche tu. Gli altri soci votano entro 14 giorni, spesso già domani. La votazione aspetta il tuo voto fino alla scadenza.',
     proposed: 'Fatto: la votazione è aperta. Ora manca il tuo voto.',
+    /** A matter of the board, asked for by a shareholder. */
+    toBoard: 'Chiedi al consiglio di discuterne alla prossima riunione.',
+    confirmToBoard: 'Chiedi al consiglio di discuterne?',
+    confirmToBoardNote:
+      'Decide il consiglio, alla prossima riunione, a inizio trimestre: ogni consigliere ha un voto. Se hai un posto in consiglio voti anche tu; altrimenti saprai solo com’è finita.',
+    askedBoard: 'Fatto: il consiglio ne discute alla prossima riunione.',
+    proposeLeadBoard: 'La tua quota è {stake}: puoi chiedere un voto ai soci, o al consiglio di discutere ciò che decide lui.',
+    /** Why a proposal about an independent director cannot be made. */
+    noFreeSeat: 'In consiglio non ci sono posti liberi.',
+    alreadySeated: 'Hai già un posto in questo consiglio.',
+    noIndependent: 'In consiglio non siede nessun consigliere indipendente.',
+    noBoard: 'Questa azienda non ha un consiglio.',
+    whom: 'Consigliere da revocare',
+    chooseWhom: 'Scegli chi',
     alreadyOpen: 'Una votazione di questo tipo è già in corso.',
   },
   character: {
@@ -1291,6 +1394,16 @@ export const it = {
     livingBefore: 'Spese di adesso',
     livingAfter: 'Spese nuove',
     monthlyAfter: 'Bilancio del mese, dopo',
+    standing: 'Fama e capacità',
+    fame: 'La tua fama',
+    skill: 'Le tue capacità',
+    fameRank: 'Posto nella classifica della fama',
+    rankOf: '{rank}ª su {total}',
+    attention: 'Attenzione usata',
+    attentionOf: '{used} su {limit}',
+    toCard: 'Apri la tua scheda',
+    standingNote:
+      'Fama e capacità pesano sui conti delle aziende che una persona guida, o di cui presiede il consiglio. Da socio o da consigliere contano il tuo voto e le tue quote.',
   },
   gameOver: {
     title: 'Bancarotta',
@@ -1525,7 +1638,6 @@ export const it = {
     fame: 'Fama',
     fameTitle: 'Persone più famose',
     fameNote: 'La fama è pubblica e uguale per tutti. A pari stelle, l’ordine non dice chi è più famoso.',
-    post: 'Incarico',
     noPost: 'Nessun incarico',
     /** `{role}` is a post, `{company}` where. */
     postAt: '{role}, {company}',
@@ -1549,6 +1661,7 @@ export const it = {
   },
   profile,
   governance,
+  boardPreview,
   person,
   course,
   courseHelp,

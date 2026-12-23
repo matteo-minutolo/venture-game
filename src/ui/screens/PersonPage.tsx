@@ -1,6 +1,6 @@
 /** The card of a person: what everybody knows of them, and their skill as far as the player can tell. */
 import type { Id } from '../../engine/types';
-import type { PersonView } from '../../engine/viewTypes';
+import type { PersonView, RulesView } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { Fame } from '../components/Governance';
@@ -64,6 +64,8 @@ function Roles({ person }: { person: PersonView }) {
 
 function Card({ person }: { person: PersonView }) {
   const { fameStars, skillStars, isPlayer } = person;
+  // What fame and skill are worth to a company is said only in a game where the team moves its accounts.
+  const teamCounts = useSimQuery<RulesView>('rules').answer?.value?.teamCounts;
   return (
     <div data-testid="person-page">
       <header className="company-head">
@@ -94,14 +96,15 @@ function Card({ person }: { person: PersonView }) {
         <Panel title={t.counts}>
           <ul className="person-counts">
             <li>
-              <strong>{t.fame}.</strong> {t.fameHelp} {t.fameCounts}
+              <strong>{t.fame}.</strong> {t.fameHelp} {teamCounts === true && t.fameCounts}
             </li>
             <li>
-              <strong>{t.skill}.</strong> {isPlayer ? t.skillMine : t.skillHelp} {t.skillCounts}
+              <strong>{t.skill}.</strong> {isPlayer ? t.skillMine : t.skillHelp} {teamCounts === true && t.skillCounts}
             </li>
             <li>
               <strong>{t.attention}.</strong> {t.attentionHelp} {t.overLimitRule}
             </li>
+            {teamCounts === false && <li>{it.governance.oldGame}</li>}
           </ul>
         </Panel>
       </div>

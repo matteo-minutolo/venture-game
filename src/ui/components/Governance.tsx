@@ -190,7 +190,8 @@ export function Governance({ view, teamCounts, courseControl }: Props) {
                 <span className="quiet num">{fill(t.since, { date: fmtMonth(view.courseSinceIso) })}</span>
               </p>
               {teamCounts && <p className="quiet gov-lead">{it.courseHelp[view.course]}</p>}
-              {courseControl}
+              {/* Where the course changes nothing there is nothing to ask for. */}
+              {teamCounts && courseControl}
             </section>
             <Team view={view} teamCounts={teamCounts} />
             <section className="gov-part">

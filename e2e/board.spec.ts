@@ -1,0 +1,95 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { openWorld } from './helpers';
+
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  return errors;
+}
+const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true });
+
+test('a board meeting is among the decisions, apart from the shareholders’ votes, and the player votes there by head', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'board');
+  await link(page, '2 decisioni in attesa').click();
+  const meetings = page.getByTestId('board-meetings');
+  await expect(meetings.getByRole('heading', { name: 'Riunioni del consiglio' })).toBeVisible();
+  const cards = meetings.getByTestId('motion-card');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText('Consiglio');
+  await expect(cards.first()).toContainText(/Sì 0, no 0 su \d consiglieri/);
+  await expect(cards.first()).not.toContainText(/pesa|[{}]|undefined|NaN/);
+  // The shareholders have nothing to vote on: their section says so, and holds no card.
+  await expect(page.getByTestId('open-motions')).toContainText('Nessuna votazione dei soci aperta');
+  await expect(page.getByTestId('open-motions').getByTestId('motion-card')).toHaveCount(0);
+
+  const course = meetings.locator('[data-kind="course"]');
+  await expect(course).toContainText(/Il consiglio decide se passare alla rotta «(Crescita|Equilibrio|Utile)»\./);
+  await expect(course.locator('.directors li')).not.toHaveCount(0);
+  await course.getByRole('button', { name: 'Favorevole' }).click();
+  await expect(course.getByRole('button', { name: 'Favorevole' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(course).toContainText(/Sì 1, no 0 su \d consiglieri/);
+  await expect(course.locator('.directors li.mine')).toContainText('sì');
+  await expect(link(page, '1 decisione in attesa')).toBeVisible();
+  // On the page of the company the same card carries the same mark.
+  await course.getByRole('link').first().click();
+  await expect(page.getByTestId('open-motions').locator('[data-body="board"]')).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
+
+test('a shareholder without a seat asks the board for another course, and is told that it waits for the meeting', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'board');
+  await link(page, 'Portafoglio').click();
+  await page.locator('.company-link').nth(1).click();
+  const control = page.getByTestId('course-control');
+  await expect(control).toBeVisible();
+  await expect(page.getByTestId('governance').getByText('Il tuo posto')).toHaveCount(0);
+  await control.getByRole('button').first().click();
+  await expect(page.getByRole('dialog')).toContainText('Chiedere non è decidere');
+  await page.getByRole('button', { name: 'Conferma' }).click();
+  await expect(control).toContainText('Già chiesto, in attesa della riunione del 1 apr 2027.');
+  for (const button of await control.getByRole('button').all()) await expect(button).toBeDisabled();
+  // Nothing to vote on: time was not stopped for it, and it is listed where decisions are.
+  await expect(page.getByTestId('decision-notice')).toHaveCount(0);
+  await link(page, 'Decisioni').click();
+  await expect(page.getByTestId('asked-board')).toContainText('già chiesto, in attesa della riunione del 1 apr 2027');
+  expect(errors).toEqual([]);
+});
+
+test('subscribing to a round, the player asks for a seat and sees the board before and after', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'seatRound');
+  await link(page, 'Portafoglio').click();
+  await page.locator('.company-link').first().click();
+  const panel = page.getByTestId('action-panel');
+  await expect(panel.getByRole('button', { name: 'Sottoscrivi' })).toBeInViewport({ ratio: 1 });
+  await panel.getByLabel('Importo').fill('1.000.000');
+  await panel.getByLabel('Chiedi un posto in consiglio').check();
+  const preview = panel.getByTestId('board-preview');
+  await expect(preview).toContainText('Il consiglio oggi');
+  await expect(preview).toContainText('Il consiglio dopo');
+  await expect(preview.getByText(/^Maggioranza: /)).toHaveCount(2);
+  await expect(preview).toContainText('Tuoi: 0');
+  await expect(preview).toContainText('Tuoi: 1');
+  await expect(preview).toContainText('Se la tua richiesta viene accolta per intero e nessuno sottoscrive più di te.');
+  // Too little of the round for the seat: said at once, and the board shown is then without it.
+  await panel.getByLabel('Importo').fill('100.000');
+  await expect(panel).toContainText('Con questo importo non arrivi al 25% delle nuove quote');
+  await expect(preview.getByText('Tuoi: 1')).toHaveCount(0);
+  await panel.getByLabel('Importo').fill('1.000.000');
+  await expect(preview).toContainText('Tuoi: 1');
+  await panel.getByRole('button', { name: 'Sottoscrivi' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Posto in consiglio');
+  await page.getByRole('button', { name: 'Conferma' }).click();
+  await expect(panel).toContainText('Hai chiesto anche un posto in consiglio.');
+  await expect(panel.getByLabel('Chiedi un posto in consiglio')).toBeChecked();
+  // No sideways scroll with the preview in the column.
+  expect(await page.evaluate(() => {
+    const scroller = document.querySelector('.page')!;
+    return scroller.scrollWidth - scroller.clientWidth;
+  })).toBe(0);
+  expect(errors).toEqual([]);
+});

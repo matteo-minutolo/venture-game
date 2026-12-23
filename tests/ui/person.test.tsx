@@ -4,11 +4,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { FameRankingView } from '../../src/engine/viewTypes';
 import { NewsLine } from '../../src/ui/components/NewsLine';
 import { PersonLink } from '../../src/ui/components/PersonLink';
+import { Character } from '../../src/ui/screens/Character';
 import { PersonPage } from '../../src/ui/screens/PersonPage';
 import { Rankings } from '../../src/ui/screens/Rankings';
 import { hrefOf, useStore } from '../../src/ui/store';
 import { forgetRemembered } from '../../src/ui/useRemembered';
-import { fakeClient, fameRow, giveSize, news, personView } from './helpers';
+import { RULES, fakeClient, fameRow, giveSize, news, personView } from './helpers';
 
 const initial = useStore.getState();
 beforeEach(() => giveSize(400));
@@ -51,6 +52,21 @@ describe('the card of a person', () => {
     ]);
     expect(within(roles[0]!).getByRole('link', { name: 'Alfa' }).getAttribute('href')).toBe('#/azienda/20');
     expect(page.textContent).not.toMatch(/[{}]|undefined|NaN/);
+  });
+
+  test('says what fame and skill are worth to a company only in a game where they are worth something', async () => {
+    const { asked } = fakeClient();
+    const { unmount } = render(<PersonPage id={301} />);
+    await answerAll(asked, { person: personView(), rules: RULES });
+    expect(screen.getByTestId('person-page').textContent).toContain('la fama porta clienti');
+    expect(screen.getByTestId('person-page').textContent).toContain('spostano crescita, costi e qualità');
+    unmount();
+    render(<PersonPage id={301} />);
+    await answerAll(asked, { person: personView(), rules: { ...RULES, teamCounts: false } });
+    const old = screen.getByTestId('person-page').textContent!;
+    expect(old).not.toContain('la fama porta clienti');
+    expect(old).not.toContain('spostano crescita');
+    expect(old).toContain('In questa partita, iniziata prima che esistessero le squadre');
   });
 
   test('says when a person is above the limit', async () => {
@@ -148,5 +164,25 @@ describe('the ranking by fame', () => {
     }
     expect(screen.getByRole('heading', { name: 'Persone più ricche' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Persona 1' }).getAttribute('href')).toBe('#/persona/101');
+  });
+});
+
+describe('the player’s own standing', () => {
+  test('is on their page: fame, their skill as one figure, their place, and the way to their card', async () => {
+    const { asked } = fakeClient();
+    render(<Character />);
+    const me = personView({ id: 1, name: 'Anna Bruni', isPlayer: true, skillStars: { low: 2.5, high: 2.5 }, fameStars: 1.5, roles: [], attention: 5 });
+    await answerAll(asked, {
+      character: { name: 'Anna Bruni', age: 35, sex: 'f', cash: 0, netWorth: { low: 0, high: 0, exact: true }, lifestyle: 1, salaryM: 0, livingM: 0, lossCarry: 0, taxPaidTotal: 0, negativeMonths: 0 },
+      rules: RULES,
+      fameRanking: { rows: [], me: fameRow(9381, { id: 1, name: 'Anna Bruni', isPlayer: true, fameStars: 1.5 }), total: 9803 },
+      person: me,
+    });
+    const box = screen.getByTestId('standing');
+    expect(box.textContent).toContain('La tua fama1,5 su 5');
+    expect(box.textContent).toContain('Le tue capacità2,5 su 5');
+    expect(box.textContent).toContain('9.381ª su 9.803');
+    expect(box.textContent).toContain('5 su 100');
+    expect(within(box).getByRole('link', { name: 'Apri la tua scheda' }).getAttribute('href')).toBe('#/persona/1');
   });
 });

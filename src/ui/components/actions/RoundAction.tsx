@@ -5,6 +5,7 @@ import { fmtDate, fmtExactMoney, fmtNumber, fmtShares, fmtStake } from '../../..
 import { fill, it } from '../../../i18n/it';
 import { fullAllotment } from '../../deals';
 import { AmountInput } from '../AmountInput';
+import { DealBoardPreview, partOf } from '../BoardPreview';
 import type { Proposal } from '../ConfirmDialog';
 import { Money } from '../Money';
 import { Fact } from '../Panel';
@@ -16,9 +17,11 @@ const t = it.action;
 
 export function withdrawSubscription(round: RoundView, cash: Cents): Proposal {
   const amount = fmtExactMoney(round.myCommitment);
+  const text = fill(t.withdrawRoundText, { company: round.companyName, amount });
   return {
     title: t.withdrawRound,
-    text: fill(t.withdrawRoundText, { company: round.companyName, amount }),
+    // The seat was asked for with the subscription, and goes with it.
+    text: round.seat.asked ? `${text} ${t.seatWithdraw}` : text,
     facts: [
       { label: t.backToCash, value: amount },
       { label: t.cashAfter, value: fmtExactMoney(cash + round.myCommitment) },
@@ -40,7 +43,13 @@ function refusalOf(round: RoundView, amount: number): string | null {
   return null;
 }
 
-function subscription(round: RoundView, cash: number, amount: number): Proposal {
+/** Whether the amount buys enough of the new shares for the seat the round offers. */
+function isEnoughForSeat(round: RoundView, amount: number): boolean {
+  const issued = Math.floor(round.targetAmount / round.pricePerShare);
+  return Math.floor(amount / round.pricePerShare) >= Math.ceil(round.seat.minPart * issued);
+}
+
+function subscription(round: RoundView, cash: number, amount: number, asksSeat: boolean): Proposal {
   const { shares, stake } = fullAllotment(round, amount);
   const money = fmtExactMoney(amount);
   const date = fmtDate(round.closesIso);
@@ -54,10 +63,12 @@ function subscription(round: RoundView, cash: number, amount: number): Proposal 
       { label: t.sharesAtMost, value: fmtNumber(shares) },
       { label: t.stakeAtMost, value: fmtStake(stake) },
       { label: t.cashAfter, value: fmtExactMoney(cash + round.myCommitment - amount) },
+      ...(asksSeat ? [{ label: t.seatFact, value: t.seatFactAsked }] : []),
     ],
-    note: t.roundNote,
-    command: { c: 'subscribeRound', roundId: round.id, amount },
-    done: fill(t.doneRound, { amount: money, date }),
+    // The seat is not sure: it is said as an if, here too.
+    note: asksSeat ? `${t.roundNote} ${t.seatNote}` : t.roundNote,
+    command: { c: 'subscribeRound', roundId: round.id, amount, ...(asksSeat && { wantsSeat: true }) },
+    done: asksSeat ? `${fill(t.doneRound, { amount: money, date })} ${t.seatAsked}` : fill(t.doneRound, { amount: money, date }),
   };
 }
 
@@ -75,6 +86,13 @@ function partText(part: number): string {
 /** Puts money in the open round of a company. */
 export function RoundAction({ round, position, rules, fresh, onDone }: ActionProps & { round: RoundView }) {
   const [amount, setAmount] = useState<number | null>(null);
+  /** Null until the player touches the box: it then says what they have asked already. */
+  const [chosen, setWantsSeat] = useState<boolean | null>(null);
+  const wantsSeat = chosen ?? round.seat.asked;
+  /** False while the board that the subscription would leave is being asked for. */
+  const [seen, setSeen] = useState(true);
+  const asksSeat = round.seat.offered && wantsSeat;
+  const part = partOf(round.seat.minPart);
   // An earlier subscription comes back when a new one takes its place.
   const available = position.cash + round.myCommitment;
   const echo = (value: number) => {
@@ -96,7 +114,7 @@ export function RoundAction({ round, position, rules, fresh, onDone }: ActionPro
       </RoundTerms>
       {round.myCommitment > 0 && (
         <Pending
-          text={fill(t.subscribed, { amount: fmtExactMoney(round.myCommitment) })}
+          text={`${fill(t.subscribed, { amount: fmtExactMoney(round.myCommitment) })}${round.seat.asked ? ` ${t.seatAsked}` : ''}`}
           fresh={fresh}
           others={0}
           tab="subscriptions"
@@ -106,7 +124,7 @@ export function RoundAction({ round, position, rules, fresh, onDone }: ActionPro
       )}
       <ActionForm
         submit={t.subscribe}
-        proposal={amount === null ? null : subscription(round, position.cash, amount)}
+        proposal={amount === null || !seen ? null : subscription(round, position.cash, amount, asksSeat)}
         onDone={(done) => onDone(done, true)}
       >
         <AmountInput
@@ -115,7 +133,33 @@ export function RoundAction({ round, position, rules, fresh, onDone }: ActionPro
           check={(value) => refusalOf(round, value)}
           echo={echo}
           onValid={setAmount}
+          // Beside the label, where it takes no room: what it means is said once it is ticked.
+          hint={round.seat.offered && (
+            <label className="check seat-check" title={fill(t.seatHint, { part })}>
+              <input type="checkbox" checked={wantsSeat} onChange={(e) => setWantsSeat(e.target.checked)} />
+              {t.seatAsk}
+            </label>
+          )}
         />
+        {asksSeat && (
+          <div className="seat-ask">
+            <p className="action-note">{fill(t.seatHint, { part })}</p>
+            {amount !== null && !isEnoughForSeat(round, amount) && (
+              <p className="seat-warning" role="status">
+                {fill(t.seatTooLittle, { part })}
+              </p>
+            )}
+            <DealBoardPreview
+              companyId={round.companyId}
+              change={amount !== null ? { sharesDelta: 0, viaRoundId: round.id, amount, wantsSeat: true, otherId: null } : null}
+              conditional
+              // Shown even if nothing would change: who asks for a seat is told when they would not get one.
+              always
+              stakePerSeat={rules.stakePerSeat}
+              onReady={setSeen}
+            />
+          </div>
+        )}
         {round.myCommitment === 0 && <p className="action-note">{fill(t.roundShortNote, { part: partText(rules.roundMinFill) })}</p>}
       </ActionForm>
     </>

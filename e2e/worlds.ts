@@ -7,6 +7,7 @@ import {
   addPlayer, applyCommand, balance, castVote, checkInvariants, companyView, createWorld, holdersOf, loadDataPack,
   openMotion, openRound, syncBoard, transfer, transferShares, votersOf, WORLD,
 } from '../src/engine';
+import { COURSES } from '../src/engine/types';
 import { onPlayerPurchase } from '../src/engine/playerBooks';
 import type { Company, Id, MotionKind, World } from '../src/engine';
 import { useStore } from '../src/ui/store';
@@ -87,6 +88,15 @@ const WORLDS: Record<string, () => World> = {
   raising() {
     const { w, player, privates } = firstDay();
     const c = privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.2))!;
+    openRound(w, c.id, 2_000_000_00);
+    return w;
+  },
+
+  /** 3% of a company that is raising capital: too little for a seat on its board, which the round offers to who leads it. */
+  seatRound() {
+    const { w, player, privates } = firstDay();
+    w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
+    const c = privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.03))!;
     openRound(w, c.id, 2_000_000_00);
     return w;
   },
@@ -193,6 +203,22 @@ const WORLDS: Record<string, () => World> = {
     const c = privates.find((x) => isSolid(w, x) && give(w, player, x, 0.7))!;
     openMotion(w, c.id, 'acquisition', null, { acquirerId: richFund(w), pricePerShare: highPrice(w, player, c) });
     openMotion(w, c.id, 'liquidation', null);
+    return w;
+  },
+
+  /**
+   * A fifth of a company, and so a seat on its board, which is voting on its course and on a
+   * dividend; and an eighth of another, enough to ask its board for something but not to sit there.
+   */
+  board() {
+    const { w, player, privates } = firstDay();
+    w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
+    const solid = privates.filter((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5);
+    const seated = solid.find((x) => give(w, player, x, 0.2))!;
+    const course = COURSES.findIndex((other) => other !== seated.course);
+    openMotion(w, seated.id, 'course', null, { course });
+    openMotion(w, seated.id, 'dividend', null, { total: Math.floor(balance(w, seated.id) / 2) });
+    solid.find((x) => x !== seated && (x.board?.seats.length ?? 0) > 0 && give(w, player, x, 0.125));
     return w;
   },
 

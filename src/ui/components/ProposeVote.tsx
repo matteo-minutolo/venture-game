@@ -11,7 +11,10 @@ import { Panel } from './Panel';
 const t = it.decisions;
 
 /** In the order shown. */
-const KINDS: ProposableKind[] = ['replaceCeo', 'dividend', 'seekSale', 'liquidation'];
+const KINDS: ProposableKind[] = ['replaceCeo', 'dividend', 'seekSale', 'liquidation', 'appointIndependent', 'revokeIndependent'];
+
+/** What a board decides, where there is one with somebody on it: a shareholder can only ask it to discuss them. */
+const BOARD_MATTERS: readonly ProposableKind[] = ['replaceCeo', 'dividend'];
 
 /** Why the proposal cannot be made now, in words. */
 function whyNot(option: ProposalOption & { available: false }, kind: ProposableKind): string {
@@ -23,16 +26,49 @@ function whyNot(option: ProposalOption & { available: false }, kind: ProposableK
     : fill(t.cashBelowReserve.missing, { months: fmtMonths(months), amount: fmtMoney(missing) });
 }
 
-function proposalOf(row: CompanyRow, kind: ProposableKind, threshold: MotionView['threshold']): Proposal {
-  const { what } = t.proposal[kind];
+/** A proposal about an independent director that the board, as it is, leaves no room for; null if it does. */
+function seatBlock(kind: ProposableKind, board: NonNullable<CompanyView['governance']>['board'] | null): string | null {
+  if (kind !== 'appointIndependent' && kind !== 'revokeIndependent') return null;
+  if (board === null) return t.noBoard;
+  if (kind === 'revokeIndependent') return board.seats.some((seat) => seat.kind === 'independent') ? null : t.noIndependent;
+  if (board.mine > 0) return t.alreadySeated;
+  return board.seats.length < board.size ? null : t.noFreeSeat;
+}
+
+interface Asking {
+  row: CompanyRow;
+  kind: ProposableKind;
+  threshold: MotionView['threshold'];
+  /** The board decides it: the proposal is a request to discuss it. */
+  toBoard: boolean;
+  /** Whom it names, for the removal of an independent director. */
+  person: { id: Id; name: string } | null;
+}
+
+function proposalOf({ row, kind, threshold, toBoard, person }: Asking): Proposal {
+  const { what, toBoard: whatToBoard } = t.proposal[kind];
+  const words = { company: row.name, person: person?.name ?? '' };
+  const command = { c: 'proposeMotion', companyId: row.id, kind, ...(person !== null && { personId: person.id }) } as const;
+  if (toBoard) {
+    return {
+      title: t.confirmToBoard,
+      text: fill(whatToBoard ?? what, words),
+      facts: [],
+      note: t.confirmToBoardNote,
+      command,
+      // Nothing to vote on now: time goes on.
+      quiet: true,
+      refusals: { alreadyOpen: t.block.alreadyAsked },
+      done: t.askedBoard,
+    };
+  }
   const effect = kind === 'dividend' && row.listed && t.dividendListed;
   return {
     title: t.confirm,
-    text: [fill(what, { company: row.name }), effect, t.confirmRules[threshold]]
-      .filter(Boolean).join(' '),
+    text: [fill(what, words), effect, t.confirmRules[threshold]].filter(Boolean).join(' '),
     facts: [],
     note: t.confirmNote,
-    command: { c: 'proposeMotion', companyId: row.id, kind },
+    command,
     refusals: { alreadyOpen: t.alreadyOpen },
     done: t.proposed,
   };
@@ -42,13 +78,20 @@ function proposalOf(row: CompanyRow, kind: ProposableKind, threshold: MotionView
 interface Proposed {
   text: string;
   kind: ProposableKind;
-  /** Once it shows up: at most one of each kind is open. */
+  /** Once it shows up: at most one of each kind is open. A request to a board where they do not sit never does. */
   id: Id | null;
+  toBoard: boolean;
 }
 
 export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView }) {
   const [done, setDone] = useState<Proposed | null>(null);
+  /** The independent director to remove. */
+  const [whom, setWhom] = useState<Id | null>(null);
   const id = useId();
+  const board = view.governance?.board ?? null;
+  const hasDirectors = board !== null && board.seats.length > 0;
+  const independents = (board?.seats ?? []).filter((seat) => seat.kind === 'independent');
+  const named = independents.find((seat) => seat.person.id === whom)?.person ?? null;
 
   // It is said until they vote on it, or until it closes.
   const awaited = view.openMotions.filter((m) => m.myVote === null);
@@ -60,10 +103,11 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
   }
 
   const stake = fmtStake(row.myStake);
+  const lead = !view.canPropose ? t.belowThreshold : hasDirectors ? t.proposeLeadBoard : t.proposeLead;
   return (
     <Panel title={t.propose} testId="propose-vote">
       <p className="quiet" id={`${id}-lead`}>
-        {fill(view.canPropose ? t.proposeLead : t.belowThreshold, { stake })}
+        {fill(lead, { stake })}
       </p>
       {done !== null && (
         <p className="done" role="status">
@@ -77,20 +121,42 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
           const { name } = t.proposal[kind];
           // Said once for all of them, above.
           const isTooSmall = reason === 'belowThreshold';
+          const toBoard = hasDirectors && BOARD_MATTERS.includes(kind);
+          const noRoom = isTooSmall ? null : seatBlock(kind, board);
+          const choosing = kind === 'revokeIndependent' && reason === null && noRoom === null;
+          const why = reason !== null && !isTooSmall ? whyNot(option, kind) : noRoom;
+          const disabled = reason !== null || noRoom !== null || (choosing && named === null);
           return (
             <li key={kind}>
               <span>{name}</span>
               <ProposalButton
                 label={t.proposeButton}
                 name={fill(t.proposeLabel, { name })}
-                describedBy={reason === null ? undefined : `${id}-${isTooSmall ? 'lead' : kind}`}
-                disabled={reason !== null}
-                proposal={proposalOf(row, kind, threshold)}
-                onDone={(text) => setDone({ text, kind, id: null })}
+                describedBy={isTooSmall ? `${id}-lead` : why !== null || toBoard ? `${id}-${kind}` : undefined}
+                disabled={disabled}
+                proposal={proposalOf({ row, kind, threshold, toBoard, person: kind === 'revokeIndependent' ? named : null })}
+                onDone={(text) => setDone({ text, kind, id: null, toBoard })}
               />
-              {reason !== null && !isTooSmall && (
+              {choosing && (
+                <label className="choice proposal-whom">
+                  {t.whom}
+                  <select value={whom ?? ''} onChange={(e) => setWhom(e.target.value === '' ? null : Number(e.target.value))}>
+                    <option value="">{t.chooseWhom}</option>
+                    {independents.map(({ person }) => (
+                      <option key={person.id} value={person.id}>
+                        {person.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {why !== null ? (
                 <p className="quiet" id={`${id}-${kind}`}>
-                  {whyNot(option, kind)}
+                  {why}
+                </p>
+              ) : toBoard && !isTooSmall && (
+                <p className="quiet" id={`${id}-${kind}`}>
+                  {t.toBoard}
                 </p>
               )}
             </li>

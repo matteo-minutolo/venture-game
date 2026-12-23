@@ -5,7 +5,7 @@ import type { Command, Id, PlayerSetup, World } from '../engine/types';
 import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
-import type { BidAlert, RoundAlert, Speed, TickNotice } from '../worker/protocol';
+import type { BidAlert, RoundAlert, SeatAlert, Speed, TickNotice } from '../worker/protocol';
 import { Autosave } from './autosave';
 import type { SaveReport } from './autosave';
 import { CrisisWatch } from './crisis';
@@ -128,6 +128,8 @@ interface State {
   stoppedForBid: boolean;
   /** The bids the player has been told of and has not looked at yet. */
   bidNews: readonly BidAlert[];
+  /** Seats on a board the player has just won or lost, the latest for each company, until they have seen them. */
+  seatNews: readonly SeatAlert[];
   /** The error the simulation stopped on. */
   crash: string | null;
   screen: Screen;
@@ -148,8 +150,12 @@ interface State {
   setMarket(change: Partial<MarketState>): void;
   setNews(change: Partial<NewsState>): void;
   setDealsTab(tab: DealsTab): void;
-  /** Asks the simulation to do something; returns why it did not, or null once done. */
-  run(command: Command): Promise<Refusal | null>;
+  /**
+   * Asks the simulation to do something; returns why it did not, or null once done. `quiet`: what
+   * was proposed goes to a board and leaves nothing for the player to vote on now, so time does not stop.
+   */
+  run(command: Command, how?: { quiet?: boolean }): Promise<Refusal | null>;
+  dismissSeat(companyId: Id): void;
   /** Drops the game under way, as it is, and goes to the screen for a new one or to the first one. */
   leaveGame(to?: 'newGame' | 'title'): void;
   /** Rejects if the world could not be created, or with `StorageError('tooManyGames')`. */
@@ -192,7 +198,7 @@ const FIRST_NEWS: NewsState = { group: 'all', scroll: AT_TOP };
 /** What changes from one game to the next. */
 const NO_GAME = {
   client: null, gameName: '', hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
-  stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [],
+  stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [],
   crash: null,
   keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, isTaken: false, lastSlot: null,
   crisisNote: null,
@@ -248,6 +254,8 @@ export const useStore = create<State>()((set, get) => ({
       // The page of the company, or the list of them all, says more than the notice.
       roundNews: get().roundNews.filter((r) =>
         screen !== 'decisions' && !(screen === 'company' && r.companyId === params.companyId)),
+      // The page of the company shows its board.
+      seatNews: get().seatNews.filter((s) => !(screen === 'company' && s.companyId === params.companyId)),
       // The list of the bids says more than the notice.
       ...(screen === 'deals' && { bidNews: [] }),
     });
@@ -313,7 +321,11 @@ export const useStore = create<State>()((set, get) => ({
     set({ dealsTab: tab });
   },
 
-  async run(command) {
+  dismissSeat(companyId) {
+    set({ seatNews: get().seatNews.filter((s) => s.companyId !== companyId) });
+  },
+
+  async run(command, how = {}) {
     const { client } = get();
     if (client === null) return 'failed';
     let refusal: Refusal | null;
@@ -333,7 +345,7 @@ export const useStore = create<State>()((set, get) => ({
         if (get().speed === 0) get().autosave?.paused();
       }
       // The others vote the day after: time waits for the player, who has not voted by proposing.
-      if (command.c === 'proposeMotion' && refusal === null) stopToDecide(client);
+      if (command.c === 'proposeMotion' && refusal === null && how.quiet !== true) stopToDecide(client);
     }
     return refusal;
   },
@@ -569,7 +581,7 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
     get().autosave?.stop();
     set({
       crash: e.message, speed: 0, stoppedToDecide: false, stoppedForRound: false, roundNews: [],
-      stoppedForBid: false, bidNews: [],
+      stoppedForBid: false, bidNews: [], seatNews: [],
     });
     client.setSpeed(0);
   });
@@ -584,6 +596,7 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
       header: h,
       roundNews: roundNewsOf(get().roundNews, notices, h, autoPaused),
       bidNews: bidNewsOf(get().bidNews, notices, h),
+      seatNews: seatNewsOf(get().seatNews, notices),
       ...(!hasVotes && { stoppedToDecide: false }),
     });
     if (autoPaused) stop(client, notices);
@@ -684,6 +697,18 @@ function bidNewsOf(before: readonly BidAlert[], notices: TickNotice[], today: He
   const fresh = notices.flatMap((n) => (n.kind === 'bid' ? n.bids : []));
   const isOld = (b: BidAlert) => fresh.some((f) => f.bidId === b.bidId);
   return [...before.filter((b) => !isOld(b)), ...fresh].filter((b) => today.pendingBidIds.includes(b.bidId));
+}
+
+/** At most this many seats are told at once: the rest is in the news. */
+const MAX_SEAT_NEWS = 3;
+
+/** The seats still to be told of, with those of the day: the latest about a company takes the place of the one before. */
+function seatNewsOf(before: readonly SeatAlert[], notices: TickNotice[]): readonly SeatAlert[] {
+  const fresh = notices.flatMap((n) => (n.kind === 'seat' ? n.changes : []));
+  if (fresh.length === 0) return before;
+  const isOld = (s: SeatAlert) => fresh.some((f) => f.companyId === s.companyId);
+  const latest = fresh.filter((f, i) => !fresh.some((g, j) => j > i && g.companyId === f.companyId));
+  return [...before.filter((s) => !isOld(s)), ...latest].slice(-MAX_SEAT_NEWS);
 }
 
 /** Said to the worker even if it has stopped: the player may have changed the speed meanwhile. */

@@ -1,9 +1,9 @@
 /** A vote of the shareholders: what is decided, what it means for the player, and their vote. */
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
-import type { Cents, Estimate } from '../../engine/types';
+import type { Cents, Course, Estimate } from '../../engine/types';
 import type { MotionView, PortfolioRow } from '../../engine/viewTypes';
-import { fmtDate, fmtMoney, fmtPct, fmtStake } from '../../i18n/format';
+import { fmtDate, fmtExactMoney, fmtMoney, fmtNumber, fmtPct, fmtPctWithArticle, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { saleFigures } from '../deals';
 import { useStore } from '../store';
@@ -11,6 +11,7 @@ import { EstimateText } from './EstimateText';
 import { Link } from './Link';
 import { Money } from './Money';
 import { Fact } from './Panel';
+import { PersonLink } from './PersonLink';
 import { daysLeft } from './RoundTerms';
 import { costFacts, dividendFact, gainFacts } from './SaleFacts';
 import { Sentence } from './Sentence';
@@ -37,9 +38,41 @@ export function Acquirer({ summary }: Pick<MotionView, 'summary'>) {
   );
 }
 
+/** The name of a course, if the view gives one that the game knows. */
+function courseName(course: unknown): string | null {
+  return typeof course === 'string' && Object.hasOwn(it.course, course) ? it.course[course as Course] : null;
+}
+
+/** Whom a decision names, with a link to their card. */
+function Named({ summary }: Pick<MotionView, 'summary'>) {
+  const { personId, personName } = summary;
+  if (personName === undefined) return t.somePerson;
+  return <PersonLink id={Number(personId)} name={String(personName)} />;
+}
+
 function wordsOf({ kind, summary }: MotionView): Record<string, ReactNode> {
   const amount = (key: string) => <strong className="num">{fmtMoney(Number(summary[key]))}</strong>;
   switch (kind) {
+    case 'course':
+      return { course: courseName(summary.course) ?? t.someCourse };
+    case 'ceoPay':
+      return {
+        ceo: summary.ceoName ?? t.someCeo,
+        pay: <strong className="num">{fmtExactMoney(Number(summary.payM ?? 0))}</strong>,
+      };
+    case 'electChair':
+    case 'appointIndependent':
+    case 'revokeIndependent':
+      return { person: <Named summary={summary} /> };
+    case 'acquire':
+      return {
+        target: summary.targetName === undefined ? t.someTarget : (
+          <Link to="company" params={{ companyId: Number(summary.targetId) }}>
+            {summary.targetName}
+          </Link>
+        ),
+        premium: <strong className="num">{fmtPctWithArticle(Number(summary.premium ?? 0))}</strong>,
+      };
     case 'acquisition':
       return { acquirer: <Acquirer summary={summary} />, price: amount('pricePerShare') };
     case 'capitalIncrease':
@@ -108,10 +141,27 @@ function Terms({ motion, holding }: { motion: MotionView; holding: PortfolioRow 
         </dl>
       );
     case 'replaceCeo':
-      return (
+      // The terms are for who is in the room, or among the shareholders, while the vote is open.
+      return summary.ceoStarsLow === undefined ? null : (
         <dl className="pairs">
           <Fact label={t.ceoSkill}>
             <Stars low={of('ceoStarsLow')} high={of('ceoStarsHigh')} />
+          </Fact>
+        </dl>
+      );
+    case 'course': {
+      const current = courseName(summary.currentCourse);
+      return current === null ? null : (
+        <dl className="pairs">
+          <Fact label={t.currentCourse}>{current}</Fact>
+        </dl>
+      );
+    }
+    case 'ceoPay':
+      return summary.currentPayM === undefined ? null : (
+        <dl className="pairs">
+          <Fact label={t.currentPay}>
+            <span className="num">{fill(t.payM, { amount: fmtExactMoney(of('currentPayM')) })}</span>
           </Fact>
         </dl>
       );
@@ -158,6 +208,44 @@ function VotesSoFar({ yesShare, noShare }: MotionView) {
   );
 }
 
+/** One head one vote: how many said yes and no, and who, with the Chair named. */
+function HeadsSoFar({ motion }: { motion: MotionView }) {
+  const { heads, seats, boardVotes, myVotes } = motion;
+  const hasChair = boardVotes?.some((v) => v.isChair) ?? true;
+  return (
+    <div className="votes">
+      <p className="votes-title">{t.votes}</p>
+      {heads !== null && seats !== null && (
+        <>
+          <p className="num" title={t.headsHelp}>
+            {fill(t.heads, { yes: fmtNumber(heads.yes), no: fmtNumber(heads.no), seats: fmtNumber(seats) })}
+          </p>
+          <div className="votes-bar" aria-hidden="true">
+            <i className="votes-yes" style={{ width: `${(heads.yes / Math.max(1, seats)) * 100}%` }} />
+            <i className="votes-no" style={{ width: `${(heads.no / Math.max(1, seats)) * 100}%` }} />
+          </div>
+        </>
+      )}
+      {boardVotes !== null && (
+        <ul className="directors" aria-label={t.directors}>
+          {boardVotes.map(({ person, vote, isChair, mine }, i) => (
+            <li key={`${person.id} ${i}`} className={mine ? 'mine' : undefined}>
+              <span>
+                <PersonLink id={person.id} name={person.name} />
+                {isChair && <span className="tag tag-chair">{t.chair}</span>}
+                {mine && <span className="tag tag-mine">{t.mineSeat}</span>}
+              </span>
+              <span className={vote === null ? 'quiet' : vote === 'yes' ? 'gain' : 'loss'}>{t.directorVote[vote ?? 'none']}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {myVotes > 1 && <p>{fill(t.myVotes, { n: fmtNumber(myVotes) })}</p>}
+      <p className="quiet">{hasChair ? t.tie : t.tieNoChair}</p>
+    </div>
+  );
+}
+
 interface Props {
   motion: MotionView;
   holding: PortfolioRow | undefined;
@@ -167,7 +255,8 @@ interface Props {
 }
 
 export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
-  const { id, kind, myVote, myVoteDecides, decidedWithoutMe, proposer } = motion;
+  const { id, kind, myVote, myVoteDecides, decidedWithoutMe, proposer, body, waitsForMeeting } = motion;
+  const isBoard = body === 'board';
   const toVote = motion.waitsForMe ? t.waits : t.mayClose;
   const deadline = myVote === null ? toVote : t.deadline;
   const text = t.motion[kind];
@@ -188,9 +277,12 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
     </button>
   );
   return (
-    <li ref={card} className="motion" data-testid="motion-card" data-kind={kind}>
+    <li ref={card} className="motion" data-testid="motion-card" data-kind={kind} data-body={body}>
       <div>
         <h3 className="motion-title">
+          <span className={`tag tag-${body}`} title={t.tagHelp[body]}>
+            {t.tag[body]}
+          </span>
           {showCompany && (
             <>
               <Link to="company" params={{ companyId: motion.companyId }} className="company-link">
@@ -212,18 +304,29 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
         </p>
       </div>
       <div className="ballot">
-        <p className="num">{fill(t.weight, { stake: fmtStake(motion.myStake) })}</p>
-        <VotesSoFar {...motion} />
-        <div className="ballot-buttons" role="group" aria-label={t.vote}>
-          {button('yes', t.inFavour)}
-          {button('no', t.against)}
-        </div>
-        {myVoteDecides !== null && <p className="decides">{t.decides[myVoteDecides]}</p>}
-        {decidedWithoutMe !== null && <p className="decides">{t.decidedWithoutMe[decidedWithoutMe]}</p>}
-        <p className="quiet">{myVote === null ? t.notYet : t.canChange}</p>
-        <p className="quiet num">
-          {fill(deadline, { date: fmtDate(motion.deadlineIso), left: daysLeft(motion.daysLeft) })}
-        </p>
+        {!isBoard && <p className="num">{fill(t.weight, { stake: fmtStake(motion.myStake) })}</p>}
+        {motion.deferred && <p className="decides">{fill(t.deferredTo, { date: fmtDate(motion.votingFromIso) })}</p>}
+        {waitsForMeeting && !motion.deferred && <p className="decides">{fill(t.atMeeting, { date: fmtDate(motion.votingFromIso) })}</p>}
+        {isBoard ? <HeadsSoFar motion={motion} /> : <VotesSoFar {...motion} />}
+        {waitsForMeeting ? (
+          // Nobody votes before the meeting.
+          <p className="quiet">{t.notYetMeeting}</p>
+        ) : (
+          <>
+            <div className="ballot-buttons" role="group" aria-label={t.vote}>
+              {button('yes', t.inFavour)}
+              {button('no', t.against)}
+            </div>
+            {myVoteDecides !== null && <p className="decides">{t.decides[myVoteDecides]}</p>}
+            {decidedWithoutMe !== null && (
+              <p className="decides">{(isBoard ? t.decidedWithoutMeBoard : t.decidedWithoutMe)[decidedWithoutMe]}</p>
+            )}
+            <p className="quiet">{myVote === null ? t.notYet : t.canChange}</p>
+            <p className="quiet num">
+              {fill(deadline, { date: fmtDate(motion.deadlineIso), left: daysLeft(motion.daysLeft) })}
+            </p>
+          </>
+        )}
       </div>
     </li>
   );

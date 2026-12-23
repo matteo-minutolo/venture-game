@@ -254,7 +254,7 @@ test('recent votes say how they ended, and why one no longer counts', async () =
   expect(lapsed).toContain('Annullata');
   expect(lapsed).toContain('l’amministratore delegato di cui si votava ha lasciato l’incarico');
   expect(lapsed).not.toContain('venduta o chiusa');
-  expect(passed).toBe('Alfa Dividendo (€\u00a05.000)ApprovataChiusa il 2 gen 2027. A favore 70,0%, contro 10,0%. Hai votato a favore.');
+  expect(passed).toBe('Alfa Dividendo (€\u00a05.000)AssembleaApprovataChiusa il 2 gen 2027. A favore 70,0%, contro 10,0%. Hai votato a favore.');
   expect(rejected).toContain('Respinta');
   expect(voided).toContain('Annullata');
   expect(voided).toContain('Non hai votato.');
@@ -390,7 +390,8 @@ describe('on the page of a company', () => {
   test('every kind can be proposed after a confirmation that says the rules', async () => {
     FakeWorker.answers.company = holderPage({});
     const worker = await play('company', { companyId: 20 });
-    expect(buttons()).toHaveLength(4);
+    // The two about independent directors are there too, and need a board.
+    expect(buttons()).toHaveLength(6);
     for (const [i, kind] of kinds.entries()) {
       await act(async () => fireEvent.click(buttons()[i]!));
       const said = screen.getByRole('dialog').textContent!;

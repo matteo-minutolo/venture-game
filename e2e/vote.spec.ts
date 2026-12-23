@@ -22,13 +22,14 @@ test('vote on a decision, then put another one on the agenda', async ({ page }) 
   await expect(yes).toBeInViewport({ ratio: 1 });
   await yes.click();
   await expect(yes).toHaveAttribute('aria-pressed', 'true');
-  await expect(cards(page)).toContainText('A favore 20,0%');
+  // The board counts heads, not shares.
+  await expect(cards(page)).toContainText(/Sì 1, no 0 su \d consiglieri/);
   await expect(link(page, '0 decisioni in attesa')).toBeVisible();
 
   await cards(page).getByRole('link').first().click();
   await expect(cards(page)).toHaveCount(1);
   const agenda = page.getByTestId('propose-vote');
-  await expect(agenda.getByRole('listitem')).toHaveCount(4);
+  await expect(agenda.getByRole('listitem')).toHaveCount(6);
   await expect(agenda.getByRole('button', { name: 'Proponi: Cambio' })).toBeDisabled();
 
   // Proposed while time runs: it stops, for the player has still to vote.

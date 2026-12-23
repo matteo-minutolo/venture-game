@@ -82,6 +82,24 @@ function BidNotice() {
   );
 }
 
+/** Tells of a seat on a board just won or lost: news, not a question. */
+function SeatNotices() {
+  const seats = useStore((s) => s.seatNews);
+  const dismiss = useStore((s) => s.dismissSeat);
+  return seats.map(({ companyId, companyName, change }) => (
+    <div className="notice" data-testid="seat-notice" key={companyId}>
+      <p>{fill(t.seatNotice[change], { company: companyName })}</p>
+      {/* Going there takes the notice away. */}
+      <Link to="company" params={{ companyId }} className="control">
+        {t.seatNotice.toCompany}
+      </Link>
+      <button type="button" className="plain" onClick={() => dismiss(companyId)}>
+        {t.close}
+      </button>
+    </div>
+  ));
+}
+
 export function Notices() {
   const hasDecision = useStore((s) => s.stoppedToDecide);
   const news = useStore((s) => s.roundNews);
@@ -92,6 +110,7 @@ export function Notices() {
     <div className={`notice-place on-${screen}`} role="status">
       {hasDecision && <DecisionNotice />}
       <BidNotice />
+      <SeatNotices />
       {(['opened', 'closing', 'closed'] as const).map((stage) => (
         <RoundNotice key={stage} stage={stage} rounds={news.filter((r) => stageOf(r) === stage)} />
       ))}

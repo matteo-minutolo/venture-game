@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { DecisionsView, MotionView, RoundView } from '../../engine/viewTypes';
-import { fmtDate, fmtMoney, fmtPct } from '../../i18n/format';
+import type { AskedView, DecisionsView, MotionView, RoundView } from '../../engine/viewTypes';
+import { fmtDate, fmtMoney, fmtNumber, fmtPct } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { DividendVotes } from '../components/DividendVotes';
 import { Link } from '../components/Link';
@@ -26,7 +26,46 @@ function termsOf({ summary }: MotionView): ReactNode {
   return amount === undefined ? null : fmtMoney(Number(amount));
 }
 
-function RecentMotion({ motion: m }: { motion: MotionView }) {
+/** What closed lately, with how many times the same was asked of the same company in these days. */
+interface Recent {
+  motion: MotionView;
+  times: number;
+}
+
+/**
+ * One line for each question with the same answer: a company asked the same thing again and
+ * again (a sale turned down every quarter) is told once, by the latest, with how many times it was.
+ * `recent` is newest first, and stays so.
+ */
+function grouped(recent: MotionView[]): Recent[] {
+  const byQuestion = new Map<string, Recent>();
+  for (const motion of recent) {
+    if (motion.status === 'open') continue;
+    // An approval is not hidden behind the refusals that came after it: only the same answer is counted.
+    const key = `${motion.companyId} ${motion.body} ${motion.kind} ${motion.status} ${motion.voidWhy}`;
+    const first = byQuestion.get(key);
+    if (first === undefined) byQuestion.set(key, { motion, times: 1 });
+    else first.times += 1;
+  }
+  return [...byQuestion.values()];
+}
+
+/** How a closed vote went, as far as the player may know. */
+function countOf(m: MotionView): ReactNode {
+  if (m.body === 'board' && (m.heads === null || m.seats === null)) {
+    // Of a board where the player had no seat they are told how it ended, not how it went;
+    // what came to nothing nobody decided.
+    return m.status === 'void' ? t.boardVoid : t.boardDecided;
+  }
+  const mine = `${t.myVote[m.myVote ?? 'none']}.`;
+  if (m.body === 'board' && m.heads !== null && m.seats !== null) {
+    const words = { yes: fmtNumber(m.heads.yes), no: fmtNumber(m.heads.no), seats: fmtNumber(m.seats) };
+    return `${fill(t.headsClosed, words)}. ${mine}`;
+  }
+  return `${fill(t.yes, { share: fmtPct(m.yesShare) })}, ${fill(t.no, { share: fmtPct(m.noShare) }).toLowerCase()}. ${mine}`;
+}
+
+function RecentMotion({ motion: m, times }: Recent) {
   const terms = termsOf(m);
   if (m.status === 'open') return null;
   return (
@@ -37,24 +76,48 @@ function RecentMotion({ motion: m }: { motion: MotionView }) {
         </Link>{' '}
         {t.motion[m.kind].title}
         {terms !== null && <span className="quiet num"> ({terms})</span>}
+        <span className={`tag tag-${m.body}`} title={t.tagHelp[m.body]}>
+          {t.tag[m.body]}
+        </span>
       </div>
       <span className={`tag tag-${m.status}`}>{t.status[m.status]}</span>
       <p className="quiet num">
         {m.resolvedIso !== null && `${fill(t.closedOn, { date: fmtDate(m.resolvedIso) })}. `}
-        {m.body === 'board' && m.heads === null ? (
-          // Of a board where the player had no seat they are told how it ended, not how it went;
-          // what came to nothing nobody decided.
-          m.status === 'void' ? t.boardVoid : t.boardDecided
-        ) : (
-          <>
-            {fill(t.yes, { share: fmtPct(m.yesShare) })}, {fill(t.no, { share: fmtPct(m.noShare) }).toLowerCase()}.{' '}
-            {t.myVote[m.myVote ?? 'none']}.
-          </>
+        {countOf(m)}
+        {times > 1 && (
+          <span className="times" title={t.timesHelp}>
+            {' '}
+            {fill(t.times, { n: fmtNumber(times) })}
+          </span>
         )}
       </p>
       {m.heldForBoardVote && <p className="quiet">{t.heldForBoardVote}</p>}
       {m.voidWhy !== null && <p className="motion-void">{t.voidWhy[m.voidWhy]}</p>}
     </li>
+  );
+}
+
+/** What the player has asked boards where they do not sit, and that still waits: only that they asked. */
+function Asked({ asked }: { asked: AskedView[] }) {
+  return (
+    <div className="asked" data-testid="asked-board">
+      <h3>{t.asked}</h3>
+      <ul className="recent">
+        {asked.map((a) => (
+          <li key={`${a.companyId} ${a.kind}`}>
+            <div>
+              <Link to="company" params={{ companyId: a.companyId }} className="company-link">
+                {a.companyName}
+              </Link>{' '}
+              {a.course === null ? t.motion[a.kind].title : fill(t.askedCourse, { course: it.course[a.course] })}
+            </div>
+            <p className="quiet num">
+              {a.meetingIso === null ? t.askedDiscussing : fill(t.askedWaiting, { date: fmtDate(a.meetingIso) })}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -123,9 +186,10 @@ export function Decisions() {
   if (answer === null) {
     return <section className="screen page">{failed && <p className="empty">{it.common.failed}</p>}</section>;
   }
-  const { recent, rounds, autoPauseOnDecision, pauseThreshold } = answer.value;
-  // The items of the boards where the player sits come first: they wait for a head among a few.
-  const open = [...answer.value.board, ...answer.value.open];
+  const { open, board, asked, rounds, autoPauseOnDecision, pauseThreshold } = answer.value;
+  const recent = grouped(answer.value.recent);
+  // A dividend the board has not met about yet cannot be voted: it is not among those voted together.
+  const votable = [...board, ...open].filter((m) => !m.waitsForMeeting);
   return (
     <section className="screen page">
       <header className="company-head decisions-head">
@@ -136,15 +200,21 @@ export function Decisions() {
         <PauseSettings on={autoPauseOnDecision} threshold={pauseThreshold} />
       </header>
       {rounds.length > 0 && <OpenRounds rounds={rounds} />}
-      <DividendVotes motions={open} />
+      <DividendVotes motions={votable} />
+      {/* First the boards where the player sits: there they are one head among a few. Nothing for who sits nowhere. */}
+      {(board.length > 0 || asked.length > 0) && (
+        <OpenMotions title={t.boardMeetings} testId="board-meetings" motions={board} showCompany lead={t.boardLead}>
+          {asked.length > 0 && <Asked asked={asked} />}
+        </OpenMotions>
+      )}
       <OpenMotions title={t.toDecide} motions={open} empty={t.noneOpen} />
       <Panel title={t.recent} testId="recent-motions">
         {recent.length === 0 ? (
           <p className="quiet">{t.noneRecent}</p>
         ) : (
           <ul className="recent">
-            {recent.map((m) => (
-              <RecentMotion key={m.id} motion={m} />
+            {recent.map((r) => (
+              <RecentMotion key={r.motion.id} {...r} />
             ))}
           </ul>
         )}

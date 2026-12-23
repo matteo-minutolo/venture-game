@@ -271,6 +271,28 @@ describe('the board of the player', () => {
     expect(at(w, w.day)).toEqual(QUIET);
   });
 
+  it('a seat lost by the player\'s own command is told with the answer to it, once', () => {
+    const { w, player, c } = setup(200_000);
+    syncBoard(w, c);
+    expect(seatOf(c, player)).not.toBeNull();
+    // The seat is of yesterday: one won and lost within a day is not told at all.
+    w.day += 1;
+    w.player!.bids[900] = { id: 900, companyId: c.id, buyerId: mkPerson(w).id, shares: 150_000, pricePerShare: 1, openedDay: w.day, expiresDay: w.day + 10 };
+    transfer(w, WORLD, w.player!.bids[900]!.buyerId, 1_000_000_00, 'seed');
+    refreshAttention(w);
+    const { handler, sent } = play(w);
+    handler.handle({ t: 'speed', speed: 0 });
+    sent.length = 0;
+    handler.handle({ t: 'command', rid: 1, cmd: { c: 'acceptBid', bidId: 900, shares: 150_000 } });
+    expect(sent.find((m) => m.t === 'reply')).toMatchObject({ value: OK });
+    const told = sent.flatMap((m) => (m.t === 'tick' ? (m.notices ?? []) : []));
+    expect(told).toEqual([{ kind: 'seat', changes: [{ companyId: c.id, companyName: c.name, change: 'lost' }] }]);
+    // Time is not stopped for it, and a command that moves no seat tells nothing.
+    sent.length = 0;
+    handler.handle({ t: 'command', rid: 2, cmd: { c: 'setAutoPause', on: true } });
+    expect(sent.flatMap((m) => (m.t === 'tick' ? (m.notices ?? []) : []))).toEqual([]);
+  });
+
   it('a seat won or lost is told without stopping time', () => {
     const { w, player, boss, c } = setup(190_000);
     syncBoard(w, c);

@@ -6,6 +6,7 @@ import { fill, it } from '../../../i18n/it';
 import { saleFigures } from '../../deals';
 import { useStore } from '../../store';
 import { AmountInput } from '../AmountInput';
+import { DealBoardPreview } from '../BoardPreview';
 import { Dialog, ProposalButton } from '../ConfirmDialog';
 import type { Proposal } from '../ConfirmDialog';
 import { costFacts, dividendFact, gainFacts, taxText } from '../SaleFacts';
@@ -87,6 +88,11 @@ function AcceptDialog({ bid, rules, onClose }: { bid: BidView; rules: RulesView;
       {bid.free < bid.shares && (
         <p className="action-note">{fill(bid.free > 0 ? t.onlyFree : t.noneFree, words)}</p>
       )}
+      <DealBoardPreview
+        companyId={bid.companyId}
+        change={sold > 0 ? { sharesDelta: -sold, viaRoundId: null, amount: 0, wantsSeat: false, otherId: bid.buyerId } : null}
+        stakePerSeat={rules.stakePerSeat}
+      />
     </Dialog>
   );
 }

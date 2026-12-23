@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { Cents } from '../../../engine/types';
+import { PUBLIC } from '../../../engine/types';
+import type { Cents, Id } from '../../../engine/types';
 import { fmtExactMoney, fmtNumber, fmtShares, fmtStake } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { saleFigures } from '../../deals';
@@ -17,6 +18,11 @@ type Trade = Pick<ActionProps, 'view' | 'row' | 'position' | 'rules'> & { price:
 /** Not in games begun when trading was free. */
 const costFact = (cost: Cents) => (cost > 0 ? [{ label: t.dealingCost, value: fmtExactMoney(cost) }] : []);
 
+/** On the market the other side of a trade is the public. */
+function boardOf(companyId: Id, sharesDelta: number, stakePerSeat: number): Proposal['board'] {
+  return { companyId, stakePerSeat, change: { sharesDelta, viaRoundId: null, amount: 0, wantsSeat: false, otherId: PUBLIC } };
+}
+
 function purchase({ view, row, position, rules, price }: Trade, shares: number): Proposal {
   const cost = Math.round(shares * price * rules.dealingCost);
   const total = shares * price + cost;
@@ -31,6 +37,7 @@ function purchase({ view, row, position, rules, price }: Trade, shares: number):
       { label: t.cashAfter, value: fmtExactMoney(position.cash - total) },
     ],
     command: { c: 'tradeListed', companyId: row.id, side: 'buy', shares },
+    board: boardOf(row.id, shares, rules.stakePerSeat),
     done: fill(t.doneBuy, { shares: fmtShares(shares), total: fmtExactMoney(total) }),
   };
 }
@@ -54,6 +61,7 @@ function sale({ view, row, position, rules, price }: Trade, shares: number): Pro
     ],
     note: fill(t.taxNote, { rate: rateText(rules.taxRate) }),
     command: { c: 'tradeListed', companyId: row.id, side: 'sell', shares },
+    board: boardOf(row.id, -shares, rules.stakePerSeat),
     done: fill(t.doneSell, { shares: fmtShares(shares), total: fmtExactMoney(total) }),
   };
 }

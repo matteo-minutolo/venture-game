@@ -56,7 +56,7 @@ function Frozen() {
 }
 
 /** Asks a shareholder to sell. */
-export function OfferAction({ view, row, position, fresh, onDone }: ActionProps) {
+export function OfferAction({ view, row, position, rules, fresh, onDone }: ActionProps) {
   const { sellers, offers, cash } = position;
   const isBusy = (id: Id) => offers.some((o) => o.sellerId === id);
   const [seller, setSeller] = useState<{ holderId: Id; name: string; shares: number } | null>(null);
@@ -90,6 +90,10 @@ export function OfferAction({ view, row, position, fresh, onDone }: ActionProps)
       note: t.offerHint,
       command: {
         c: 'offerBuyPrivate', companyId: row.id, sellerId: seller.holderId, shares, pricePerShare: price,
+      },
+      board: {
+        companyId: row.id, stakePerSeat: rules.stakePerSeat,
+        change: { sharesDelta: shares, viaRoundId: null, amount: 0, wantsSeat: false, otherId: seller.holderId },
       },
       refusals: { notAllowed: t.notNow },
       done: fill(t.doneOffer, { name: seller.name }),
@@ -201,6 +205,11 @@ export function ListingAction({ view, row, position, rules, fresh, onDone }: Act
       ],
       note: `${fill(t.taxLaterNote, { rate: rateText(rules.taxRate) })} ${t.listNote}`,
       command: { c: 'listForSale', companyId: row.id, shares, pricePerShare: price },
+      // Who buys is not known yet: only what the player would lose is.
+      board: {
+        companyId: row.id, stakePerSeat: rules.stakePerSeat,
+        change: { sharesDelta: -shares, viaRoundId: null, amount: 0, wantsSeat: false, otherId: null },
+      },
       refusals: { notAllowed: t.notNow },
       done: fill(t.doneList, { shares: fmtShares(shares) }),
     };

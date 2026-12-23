@@ -1,5 +1,6 @@
 /** The votes the player can take part in, and what came of the last one cast here. */
 import { Fragment, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { DecisionsView, MotionView, PortfolioRow } from '../../engine/viewTypes';
 import { fill, it } from '../../i18n/it';
 import { useStore } from '../store';
@@ -34,9 +35,16 @@ interface Props {
   motions: MotionView[];
   /** What to say when there are none; without it there is then no box at all. */
   empty?: string;
+  /** Whether each card names its company: not on the page of the company itself. */
+  showCompany?: boolean;
+  testId?: string;
+  /** Said under the title. */
+  lead?: string;
+  /** Under the cards; with it the box is there even without any. */
+  children?: ReactNode;
 }
 
-export function OpenMotions({ title, motions, empty }: Props) {
+export function OpenMotions({ title, motions, empty, showCompany = empty !== undefined, testId = 'open-motions', lead, children }: Props) {
   const run = useStore((s) => s.run);
   const { answer } = useSimQuery<PortfolioRow[]>('portfolio');
   const today = useStore((s) => s.header?.day);
@@ -80,10 +88,11 @@ export function OpenMotions({ title, motions, empty }: Props) {
     sending.current = false;
   };
 
-  if (motions.length === 0 && message === null && empty === undefined) return null;
+  if (motions.length === 0 && message === null && empty === undefined && children === undefined) return null;
   return (
-    <Panel title={title} testId="open-motions">
-      {motions.length === 0 && message === null && <p className="quiet">{empty}</p>}
+    <Panel title={title} testId={testId}>
+      {lead !== undefined && <p className="quiet motions-lead">{lead}</p>}
+      {motions.length === 0 && message === null && empty !== undefined && <p className="quiet">{empty}</p>}
       <ul className="motion-list">
         {motions.map((m, i) => (
           <Fragment key={m.id}>
@@ -91,13 +100,14 @@ export function OpenMotions({ title, motions, empty }: Props) {
             <MotionCard
               motion={m}
               holding={answer?.value.find((p) => p.companyId === m.companyId)}
-              showCompany={empty !== undefined}
+              showCompany={showCompany}
               onVote={(choice) => void vote(m, choice, i)}
             />
           </Fragment>
         ))}
         {message !== null && message.at >= motions.length && <MessageLine {...message} />}
       </ul>
+      {children}
     </Panel>
   );
 }

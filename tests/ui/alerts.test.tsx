@@ -202,6 +202,43 @@ describe('when a company of the player opens a round', () => {
   });
 });
 
+describe('a seat on a board', () => {
+  test('tells of a seat won or lost', async () => {
+    const w = await play('overview');
+    await act(async () => useStore.getState().setSpeed(30));
+    const seats: TickNotice = {
+      kind: 'seat',
+      changes: [
+        { companyId: 20, companyName: 'Alfa', change: 'gained' },
+        { companyId: 21, companyName: 'Beta', change: 'lost' },
+      ],
+    };
+    await tick(w, false, [seats]);
+    const notices = screen.getAllByTestId('seat-notice');
+    expect(notices.map((n) => n.querySelector('p')!.textContent)).toEqual([
+      'Hai ottenuto un posto nel consiglio di Alfa.', 'Hai perso il posto nel consiglio di Beta.',
+    ]);
+    // It is news, not a question: time goes on.
+    expect(useStore.getState().speed).toBe(30);
+    expect(within(notices[0]!).getByRole('link', { name: 'Vai all’azienda' }).getAttribute('href')).toBe('#/azienda/20');
+    // Closing one leaves the other; going to the company takes its notice away.
+    await act(async () => fireEvent.click(within(notices[0]!).getByRole('button', { name: 'Chiudi' })));
+    expect(screen.getAllByTestId('seat-notice')).toHaveLength(1);
+    await act(async () => fireEvent.click(within(screen.getByTestId('seat-notice')).getByRole('link', { name: 'Vai all’azienda' })));
+    expect(screen.queryByTestId('seat-notice')).toBeNull();
+    expect(useStore.getState().params.companyId).toBe(21);
+  });
+
+  test('the latest about a company takes the place of what was said of it before', async () => {
+    const w = await play('overview');
+    await tick(w, false, [{ kind: 'seat', changes: [{ companyId: 20, companyName: 'Alfa', change: 'gained' }] }]);
+    await tick(w, false, [{ kind: 'seat', changes: [{ companyId: 20, companyName: 'Alfa', change: 'lost' }] }]);
+    expect(screen.getAllByTestId('seat-notice').map((n) => n.querySelector('p')!.textContent)).toEqual([
+      'Hai perso il posto nel consiglio di Alfa.',
+    ]);
+  });
+});
+
 describe('the choice of when to stop', () => {
   test('covers decisions and rounds, from a stake the player chooses', async () => {
     const worker = await play('decisions');

@@ -7,6 +7,7 @@ import type {
 import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPct, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { ActionPanel } from '../components/ActionPanel';
+import { CourseControl } from '../components/CourseControl';
 import { EstimateText } from '../components/EstimateText';
 import { Governance } from '../components/Governance';
 import { LineChart } from '../components/LineChart';
@@ -235,7 +236,13 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           <Profile id={row.id} />
           <History history={view.history} listed={row.listed} />
           <Judgement view={view} />
-          {governance !== null && rules !== undefined && <Governance view={governance} teamCounts={rules.teamCounts} />}
+          {governance !== null && rules !== undefined && (
+            <Governance
+              view={governance}
+              teamCounts={rules.teamCounts}
+              courseControl={position !== null && <CourseControl company={row} view={governance} asked={view.asked} />}
+            />
+          )}
           {isPrivate && <Holders holders={view.holders} founders={view.founders} />}
           <News news={view.news} />
         </div>

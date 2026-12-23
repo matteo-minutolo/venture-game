@@ -33,4 +33,19 @@ test('the page of a company opens with its profile: who it is in a few sentences
   await page.locator('.company-link').nth(3).click();
   await expect(page.getByTestId('profile-summary')).toHaveText(/\d{4}/);
   await expect(page.getByTestId('profile-summary')).not.toContainText(name);
+
+  // It closes down to its header, from the keyboard too, and stays closed on the next company.
+  const fold = page.getByTestId('profile').getByRole('button', { name: 'Nascondi il profilo' });
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  await fold.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('profile-summary')).toBeHidden();
+  await expect(page.getByTestId('profile').getByRole('heading', { name: 'Profilo' })).toBeVisible();
+  const closed = (await page.getByTestId('profile').boundingBox())!;
+  expect(closed.height).toBeLessThan(70);
+  await page.getByRole('navigation').getByRole('link', { name: 'Mercato' }).click();
+  await page.locator('.company-link').nth(1).click();
+  await expect(page.getByTestId('profile-summary')).toBeHidden();
+  await page.getByTestId('profile').getByRole('button', { name: 'Mostra il profilo' }).click();
+  await expect(page.getByTestId('profile-summary')).toBeVisible();
 });

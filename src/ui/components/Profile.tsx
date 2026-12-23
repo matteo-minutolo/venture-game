@@ -1,10 +1,11 @@
 /** Who a company is: a few sentences, then what has happened to it in public. */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { Id } from '../../engine/types';
 import type { ProfileView, StoryItem } from '../../engine/viewTypes';
 import { fmtDate, fmtMonth, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { profileSummary, storyParts } from '../../i18n/profile';
+import { useRememberedFlag } from '../useRemembered';
 import { useSimQuery } from '../useSimQuery';
 import { Link } from './Link';
 import { Panel } from './Panel';
@@ -61,14 +62,34 @@ function Story({ profile }: { profile: ProfileView }) {
   );
 }
 
-/** At the top of the page of a company, alive or not. */
+/**
+ * At the top of the page of a company, alive or not. It closes down to its header,
+ * and stays as the player left it, for every company and the next time they play.
+ */
 export function Profile({ id }: { id: Id }) {
   const profile = useSimQuery<ProfileView>('profile', id).answer?.value;
+  const [open, setOpen] = useRememberedFlag('profileOpen', true);
+  const bodyId = useId();
   // While the page changes, the answer may still be about the company before.
   if (profile === undefined || profile.id !== id) return null;
+  const toggle = (
+    <button
+      type="button"
+      className="fold"
+      aria-expanded={open}
+      aria-controls={bodyId}
+      aria-label={open ? t.hide : t.show}
+      title={open ? t.hide : t.show}
+      onClick={() => setOpen(!open)}
+    >
+      <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true">
+        <path d="M1 1.5l5 5 5-5" />
+      </svg>
+    </button>
+  );
   return (
-    <Panel title={t.title} className="profile" testId="profile">
-      <div className="profile-body">
+    <Panel title={t.title} side={toggle} className={open ? 'profile' : 'profile closed'} testId="profile">
+      <div className="profile-body" id={bodyId} hidden={!open}>
         <p className="profile-summary" data-testid="profile-summary">
           {profileSummary(profile).join(' ')}
         </p>

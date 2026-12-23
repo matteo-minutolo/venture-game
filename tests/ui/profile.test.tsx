@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { OverviewView, ProfileView, StoryItem } from '../../src/engine/viewTypes';
 import { App } from '../../src/ui/App';
 import { useStore } from '../../src/ui/store';
+import { forgetRemembered } from '../../src/ui/useRemembered';
 import { FakeWorker, HEADER, RULES, character, companyView, giveSize } from './helpers';
 
 const initial = useStore.getState();
@@ -46,6 +47,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
+  forgetRemembered();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   useStore.setState(initial, true);
@@ -120,4 +123,66 @@ test('nothing is shown in its place until the profile is known, nor that of anot
   FakeWorker.answers.profile = profile({ id: 99 });
   await open();
   expect(screen.queryByTestId('profile')).toBeNull();
+});
+
+test('the profile closes and opens again from its header, and the choice is remembered', async () => {
+  await open();
+  const box = screen.getByTestId('profile');
+  const toggle = () => within(screen.getByTestId('profile')).getByRole('button', { name: /il profilo$/ });
+  // Open at first: the button says what it would do, and names what it governs.
+  expect(toggle().getAttribute('aria-expanded')).toBe('true');
+  expect(toggle().getAttribute('aria-label')).toBe('Nascondi il profilo');
+  const body = document.getElementById(toggle().getAttribute('aria-controls')!)!;
+  expect(body.contains(screen.getByTestId('profile-summary'))).toBe(true);
+  expect(body.contains(screen.getByTestId('story'))).toBe(true);
+  expect(body.hidden).toBe(false);
+
+  fireEvent.click(toggle());
+  expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  expect(toggle().getAttribute('aria-label')).toBe('Mostra il profilo');
+  // Only the header is left: the title stays, the summary and the story are hidden with the body.
+  expect(body.hidden).toBe(true);
+  expect(box.classList.contains('closed')).toBe(true);
+  expect(within(box).getByRole('heading', { name: 'Profilo' })).toBeTruthy();
+  expect(within(box).queryByRole('heading', { name: 'Storia' })).toBeNull();
+
+  // Another company, then the whole page again: still closed.
+  FakeWorker.answers.profile = profile({ id: 31, name: 'Gamma' });
+  FakeWorker.answers.company = companyView({ row: { ...companyView().row!, id: 31, name: 'Gamma' } });
+  await act(async () => useStore.getState().go('company', { companyId: 31 }));
+  await act(async () => new Promise((done) => setTimeout(done)));
+  expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  cleanup();
+  useStore.setState(initial, true);
+  await open(31);
+  expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  expect(document.getElementById(toggle().getAttribute('aria-controls')!)!.hidden).toBe(true);
+
+  // A real button: it opens again, and that is remembered too.
+  expect(toggle().tagName).toBe('BUTTON');
+  fireEvent.click(toggle());
+  expect(toggle().getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getByTestId('profile-summary').textContent).toContain('Gamma');
+  cleanup();
+  useStore.setState(initial, true);
+  await open(31);
+  expect(toggle().getAttribute('aria-expanded')).toBe('true');
+});
+
+test('where the browser keeps nothing, the choice still holds while the page is open', async () => {
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new Error('storage is off');
+  });
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('storage is off');
+  });
+  await open();
+  const toggle = () => within(screen.getByTestId('profile')).getByRole('button', { name: /il profilo$/ });
+  expect(toggle().getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(toggle());
+  expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  cleanup();
+  useStore.setState(initial, true);
+  await open();
+  expect(toggle().getAttribute('aria-expanded')).toBe('false');
 });

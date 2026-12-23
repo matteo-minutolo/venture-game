@@ -209,6 +209,8 @@ const fateText: Record<Tombstone['fate'], string> = {
  */
 const profile = {
   title: 'Profilo',
+  show: 'Mostra il profilo',
+  hide: 'Nascondi il profilo',
   storyTitle: 'Storia',
   allStory: 'Mostra tutta la storia ({n})',
   lessStory: 'Mostra solo gli ultimi fatti',

@@ -1474,6 +1474,51 @@ kbd {
   margin-top: 12px;
 }
 
+/* Closed, only its header is left: no room kept for what is hidden. */
+.panel.profile.closed {
+  padding-bottom: 14px;
+}
+
+.panel.profile.closed header {
+  margin-bottom: 0;
+}
+
+.profile-body[hidden] {
+  display: none;
+}
+
+.fold {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+}
+
+.fold:hover {
+  background: var(--raised);
+}
+
+.fold svg {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 120ms ease;
+}
+
+.fold[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold svg {
+    transition: none;
+  }
+}
+
 .profile + .ended {
   margin-top: 16px;
 }

@@ -130,6 +130,7 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
     ceoSinceDay: w.day,
     ceoPayM: 0,
     course: params.team.courseByStage.idea,
+    courseSinceDay: w.day,
     execs: { finance: null, operations: null, commercial: null, product: null },
     board: null,
     shares: {},

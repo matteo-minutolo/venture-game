@@ -113,8 +113,38 @@ const A_YEAR_ON: Record<string, string> = {
   // so a day later, and where a holder then needs a delegate the draw falls elsewhere in the
   // sequence of the generator, whose state is part of this fingerprint. The two later games
   // kept their values.
-  'v1-eaf46b6.vgsave': 'f5e4ad64abd4ef19996715431d306f41829cfd21663fabdc4cb5c572b8621bd2',
-  'v2-7c29552.vgsave': 'f5e4ad64abd4ef19996715431d306f41829cfd21663fabdc4cb5c572b8621bd2',
+  // After Task 8: f5e4ad64abd4ef19996715431d306f41829cfd21663fabdc4cb5c572b8621bd2
+  //
+  // Who decides what (Task 9) moved all four, as the note at the top says it would: these are
+  // rules about who decides, not numbers, and old games get them like new ones ("Scelte da
+  // confermare" 1). What an old game now does that it did not, with what a year of these four
+  // games counts of each (v1 and v2 / v4 / v5):
+  //  - the largest shareholder run by the game with a tenth asks, once a quarter, to change a CEO
+  //    who looks poor to them, to look for a buyer, or to close a company in decline that loses
+  //    money (ruling R43, deferred from layer 1): 62 / 118 / 117 votes on a CEO, 2 / 17 / 8 on
+  //    a sale, 2 / 0 / 0 on a liquidation; 52 / 63 / 88 CEOs are dismissed in the year, where
+  //    none was before unless the player asked. A new CEO has another skill, which growth reads,
+  //    and other stars, which the price of a name follows month by month where it has one;
+  //  - directors vote by rules of their own (whoever leads never votes their own removal, an
+  //    independent judges by what they see), and a board whose company is in trouble asks
+  //    whether a poor CEO should go (2 / 19 / 8 items);
+  //  - each quarter a board fixes its course (23 / 136 / 25 items; a course multiplies nothing
+  //    in these games), elects a Chair if it has none (2 / 50 / 1) and puts a director to the
+  //    shareholders for a vacant seat (2 / 12 / 1: a draw of the generator each); no item on the
+  //    pay of a CEO, which is 0 here and stays 0;
+  //  - a course changes at most once every two quarters, without a board too (ruling R67);
+  //  - a company with a board decides to buy another a day before the shareholders of the target
+  //    are asked, at the price of that day (0 / 6 / 0);
+  //  - a board with nobody on it leaves its matters to the shareholders.
+  // What did not change: the formulas and the numbers. Pay is still 0, team effects are 0 and a
+  // course multiplies nothing (`TEAM_FOR_OLD_GAMES`, 'opens a real save'); costs are still
+  // revenue less profit for every company ('goes on for two years'); no price moves on the day
+  // of opening. Unlike the earlier re-pins, the old values were NOT reproduced with these rules
+  // switched off: they are spread over the votes of every company and have no single switch.
+  // From here on this pin holds old games to "nothing moved by accident": a later task that
+  // changes who decides must say so here; the formulas are held by the tests named above.
+  'v1-eaf46b6.vgsave': '8924fe58956f07bc4e28caa777145a4b16b60c24a3aba1c78cb7f3df678528e4',
+  'v2-7c29552.vgsave': '8924fe58956f07bc4e28caa777145a4b16b60c24a3aba1c78cb7f3df678528e4',
   // Fame (Task 3) moved neither. The stars of a person (Task 4) moved both, as planned
   // ("Scelte da confermare" 3): the opinion of every CEO was drawn again, once, so in games
   // where a name has a price the beliefs of the market head elsewhere month by month, and
@@ -134,12 +164,16 @@ const A_YEAR_ON: Record<string, string> = {
   // sit, other ids are taken and the generator stands elsewhere. With `maxSeats` at 20 and
   // the rest of the change in place the value above was reproduced (checked before
   // re-pinning); the other three games never reached a sixth seat within the year and kept theirs.
-  'v4-5237c85.vgsave': '9d529b7fd2c0943eb7ac23c2fc966b57dbc5230845c785e93b7f0e28cabb5606',
+  // After the cap: 9d529b7fd2c0943eb7ac23c2fc966b57dbc5230845c785e93b7f0e28cabb5606. Then who decides
+  // what (Task 9, see above).
+  'v4-5237c85.vgsave': '3c1f22eeddc26e95811c0f27e4d5e46a5246605784704fee118e197b200ba5b5',
   // At 9b3d60a and after Task 3: 00f5d53c6de07f3a9325e91c6c5628fa5aa7f7be60db2b1d43a615388c4ce494
   // After Task 4: f6d6cc0eb38f679b6cfd6407657bab8665a0e03bef27609a59b1cbe8c182acdb
   // After Task 5, unmoved by Task 6: 239e661e495303b53fb1f45903958f95f644c658b932b15d0c27b078d7ad53ac
   // After R66: 52c72ce77ee6efedce955c8ccf32f72de8a7f69d8879cc34c7843ff582682bb8. Then boards (see above).
-  'v5-f7bf1d2.vgsave': 'f7af3de7ffdf70763a428daa3507d005c640aa00c1816bb8fd8335c26eaa7c2e',
+  // After boards, unmoved by Task 8: f7af3de7ffdf70763a428daa3507d005c640aa00c1816bb8fd8335c26eaa7c2e.
+  // Then who decides what (Task 9, see above).
+  'v5-f7bf1d2.vgsave': '7f5c92c14c045a8cd17eaa5eba47b17df00e01e2d09717c5f6403f46c06476e1',
 };
 
 function economyOf(w: World): string {
@@ -351,8 +385,9 @@ describe('those already past the age of retirement when an old game is opened', 
     expect(team.retireSpreadFromDay).toBe(from);
     const counts = Object.values(byDay);
     const total = counts.reduce((a, b) => a + b, 0);
-    // A dozen CEOs were past the age: they used to go together.
-    expect(total).toBeGreaterThanOrEqual(12);
+    // A dozen CEOs were past the age: they used to go together. (Eleven retire since shareholders run
+    // by the game ask for votes on a CEO, Task 9: one of the old is voted out before their month.)
+    expect(total).toBeGreaterThanOrEqual(10);
     expect(Math.max(...counts)).toBeLessThanOrEqual(4);
     // Fifteen CEOs past the age: who of them resigns or dies before their month is up to the draws
     // (twelve retire, in seven different months, since boards draw their directors at the opening).
@@ -362,6 +397,8 @@ describe('those already past the age of retirement when an old game is opened', 
       && yearsBetween(w.persons[id]!.birthDay, from) >= team.retireAge;
     for (const id of w.companyIds) {
       const c = w.companies[id]!;
+      // Not a company one of them has founded since: whoever founds leads, at any age, until the next 1 January.
+      if (c.foundedDay > from) continue;
       expect(old(c.ceoId), `CEO of ${id}`).toBe(false);
       for (const exec of Object.values(c.execs)) expect(exec !== null && old(exec.personId)).toBe(false);
     }

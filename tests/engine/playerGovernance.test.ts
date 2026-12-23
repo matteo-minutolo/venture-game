@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
-import { isoFromDay } from '../../src/engine/calendar';
+import { isoFromDay, nextQuarterStart } from '../../src/engine/calendar';
 import { syncBoard } from '../../src/engine/board';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
@@ -665,10 +665,16 @@ describe('a dividend proposed by the player', () => {
       const trade = (side: 'buy' | 'sell') =>
         applyCommand(w, { c: 'tradeListed', companyId: c.id, side, shares: 120_000 });
       expect(trade('buy')).toEqual(OK);
+      // The company is listed, so it has a board (the public founded nothing), and a dividend is the
+      // board's to decide since Task 9: the player's proposal is an item of its next meeting, which
+      // they cannot vote without a seat. Whoever sits there for the main shareholder approves it.
       if (withDividend) {
-        propose('dividend');
-        vote(latest(), 'yes');
+        expect(propose('dividend')).toEqual(OK);
+        expect(latest()).toMatchObject({ kind: 'dividend', body: 'board', proposerId: w.playerId });
+        expect(vote(latest(), 'yes')).toEqual(refused('notAllowed'));
       }
+      // The day of the meeting; the day after, the directors have voted and the dividend is paid.
+      w.day = nextQuarterStart(w.day);
       advanceDay(w);
       expect(newsOf(w, 'playerDividend')).toHaveLength(withDividend ? 1 : 0);
       expect(trade('sell')).toEqual(OK);

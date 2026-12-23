@@ -65,7 +65,10 @@ export function companyView(change: Partial<CompanyView> = {}): CompanyView {
     tombstone: null, acquirer: null, ceo: null, qualityStars: null, growthTrend: null, nameCounts: true, insiderStake: 0.01, access: 'outsider', profitY: null,
     cash: null, employees: 5, employeesExact: true, price: null, history: null, holders: [], founders: [], openRound: null, openMotions: [],
     news: [], sharesOutstanding: 100_000, position: null, dealFrozen: false, canPropose: false,
-    proposals: { replaceCeo: cannot, dividend: cannot, seekSale: cannot, liquidation: cannot }, ...change,
+    proposals: {
+      replaceCeo: cannot, dividend: cannot, seekSale: cannot, liquidation: cannot,
+      appointIndependent: cannot, revokeIndependent: cannot,
+    }, ...change,
   };
 }
 

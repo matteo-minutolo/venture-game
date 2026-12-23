@@ -290,7 +290,7 @@ function teamDamage(
   problems: string[],
   numbers: (what: string, record: unknown, fields: string[]) => void,
 ): void {
-  numbers(what, company, ['ceoSinceDay', 'ceoPayM']);
+  numbers(what, company, ['ceoSinceDay', 'ceoPayM', 'courseSinceDay']);
   const { execs, board } = company;
   if (!isRecord(execs)) problems.push(`${what}.execs: not a record`);
   else {

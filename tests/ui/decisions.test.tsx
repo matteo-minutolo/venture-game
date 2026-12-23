@@ -341,7 +341,11 @@ function holderPage(change: Partial<CompanyView>): CompanyView {
   const base = companyView();
   return {
     ...base, row: { ...base.row!, myStake: 0.2 }, position: position({ shares: 20_000 }), canPropose: true,
-    proposals: { replaceCeo: can, dividend: can, seekSale: canByTwoThirds, liquidation: canByTwoThirds }, ...change,
+    proposals: {
+      replaceCeo: can, dividend: can, seekSale: canByTwoThirds, liquidation: canByTwoThirds,
+      appointIndependent: can, revokeIndependent: can,
+    },
+    ...change,
   };
 }
 
@@ -407,7 +411,9 @@ describe('on the page of a company', () => {
     for (const reason of ['alreadyOpen', 'noProfit', 'ended', 'dealPending', 'cooldown'] as const) {
       const no = cannot(reason);
       FakeWorker.answers.company = holderPage({
-        proposals: { replaceCeo: no, dividend: no, seekSale: no, liquidation: no },
+        proposals: {
+          replaceCeo: no, dividend: no, seekSale: no, liquidation: no, appointIndependent: no, revokeIndependent: no,
+        },
       });
       await play('company', { companyId: 20 });
       for (const [i, kind] of kinds.entries()) {

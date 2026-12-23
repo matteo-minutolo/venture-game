@@ -161,12 +161,27 @@ export function removeIndependent(w: World, c: Company, personId: Id): boolean {
  * of the plain seat, so what that seat costs is given back. The player answers for
  * their own excess.
  */
-function canChair(w: World, c: Company, personId: Id): boolean {
+export function canChair(w: World, c: Company, personId: Id): boolean {
   if (!isLiving(w, personId)) return false;
   if (personId === w.playerId) return true;
   const { attention, attentionLimit } = w.pack.params.team;
   const seat = attentionCost(w, { personId, companyId: c.id, kind: 'director' });
   return attentionOf(w, personId) - seat + attention.chair <= attentionLimit;
+}
+
+/**
+ * Who would chair the board if it were for the game to say: the most famous director
+ * with the attention for it, the lowest id among equals; never the player, who is not
+ * given a chair unasked; null if nobody can.
+ */
+export function chairCandidate(w: World, c: Company): Id | null {
+  let chair: Id | null = null;
+  for (const { personId } of c.board?.seats ?? []) {
+    if (personId === w.playerId || !canChair(w, c, personId)) continue;
+    const [fame, most] = [fameOf(w, personId), fameOf(w, chair)];
+    if (chair === null || fame > most || (fame === most && personId < chair)) chair = personId;
+  }
+  return chair;
 }
 
 /**
@@ -288,14 +303,8 @@ export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): b
       sit(w, c, recruitDirector(w, c), 'independent', null);
       changed = true;
     }
-    // The most famous director who has the attention chairs; the player is never given a chair unasked.
     if (board.chairId === null) {
-      let chair: Id | null = null;
-      for (const { personId } of board.seats) {
-        if (personId === player || !canChair(w, c, personId)) continue;
-        const [fame, most] = [fameOf(w, personId), fameOf(w, chair)];
-        if (chair === null || fame > most || (fame === most && personId < chair)) chair = personId;
-      }
+      const chair = chairCandidate(w, c);
       if (chair !== null) setChair(w, c, chair);
     }
   }

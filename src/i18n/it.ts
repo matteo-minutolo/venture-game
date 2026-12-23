@@ -469,17 +469,20 @@ const proposalCooldown: Record<ProposableKind, string> = {
     'È troppo presto: un dividendo è già stato approvato nell’ultimo anno, oppure i soci hanno detto no da meno di 90 giorni.',
   seekSale: 'Una votazione di questo tipo c’è già stata da poco: devono passare 90 giorni.',
   liquidation: 'Una votazione di questo tipo c’è già stata da poco: devono passare 90 giorni.',
+  appointIndependent: 'Una votazione di questo tipo c’è già stata da poco: devono passare 90 giorni.',
+  revokeIndependent: 'Una votazione di questo tipo c’è già stata da poco: devono passare 90 giorni.',
 };
 
 const proposalText: Record<ProposableKind, { name: string; what: string }> = {
   replaceCeo: {
     name: 'Cambio dell’amministratore delegato',
-    what: 'Chiedi ai soci di {company} di sostituire l’amministratore delegato. Il nuovo non lo scegli tu.',
+    what:
+      'Chiedi di sostituire l’amministratore delegato. Dove c’è un consiglio decide il consiglio, alla prossima riunione (inizio trimestre); altrimenti la proposta va subito ai soci di {company}. Il nuovo non lo scegli tu.',
   },
   dividend: {
     name: 'Dividendo',
     what:
-      'Chiedi ai soci di {company} di distribuire un dividendo: il 50% dell’utile dell’ultimo anno, nei limiti della riserva di cassa.',
+      'Chiedi di distribuire un dividendo: il 50% dell’utile dell’ultimo anno, nei limiti della riserva di cassa. Dove c’è un consiglio decide il consiglio, alla prossima riunione (inizio trimestre); altrimenti la proposta va subito ai soci di {company}.',
   },
   seekSale: {
     name: 'Ricerca di un compratore',
@@ -489,6 +492,14 @@ const proposalText: Record<ProposableKind, { name: string; what: string }> = {
     name: 'Liquidazione',
     what:
       'Chiedi ai soci di {company} di chiudere l’azienda e di dividersi i soldi che ha in cassa. Se passa non si torna indietro.',
+  },
+  appointIndependent: {
+    name: 'Il tuo ingresso in consiglio come indipendente',
+    what: 'Chiedi ai soci di {company} di darti un posto libero in consiglio come consigliere indipendente.',
+  },
+  revokeIndependent: {
+    name: 'Revoca di un consigliere indipendente',
+    what: 'Chiedi ai soci di {company} di togliere dal consiglio un consigliere indipendente. Il suo posto resta libero.',
   },
 };
 

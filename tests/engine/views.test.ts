@@ -165,6 +165,7 @@ describe('views', () => {
     const needed = Object.entries(proposals).map(([kind, { threshold }]) => [kind, threshold]);
     expect(needed).toEqual([
       ['replaceCeo', 'simple'], ['dividend', 'simple'], ['seekSale', 'twoThirds'], ['liquidation', 'twoThirds'],
+      ['appointIndependent', 'simple'], ['revokeIndependent', 'simple'],
     ]);
     for (const [kind, threshold] of needed) {
       expect(openMotion(w, priv.id, kind as 'seekSale', null, { total: 1 }).threshold).toBe(threshold);

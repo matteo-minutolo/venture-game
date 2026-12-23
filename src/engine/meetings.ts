@@ -1,0 +1,206 @@
+/**
+ * The meetings of the boards, each quarter: the items a board must discuss, what its
+ * Chair puts off, how directors run by the game vote, and what the largest
+ * shareholder run by the game asks for. Apart from board.ts, which only knows who
+ * sits where: here the rules of teams, acquisitions and proposals are read, and they
+ * read board.ts. Nothing here writes a price or a belief of the market.
+ */
+import { chairCandidate, recruitDirector } from './board';
+import { fameOf } from './fame';
+import { runwayMonths } from './financials';
+import { aiVote, deferItem, holderFavours, isDecidingExit, openMotion, pendingMotions } from './governance';
+import { growthTrend, skillStars } from './knowledge';
+import { canStillOffer } from './mna';
+import { salaryFor } from './pay';
+import { openProposal, proposalBlock } from './proposals';
+import { hasDirectors, seatOf } from './roles';
+import { mayChangeCourse, wantedCourse } from './team';
+import { COURSES, PUBLIC, WORLD } from './types';
+import type { Company, Id, Motion, MotionKind, World } from './types';
+
+/** Days a CEO is given before their board asks whether they should go. */
+const CEO_TRIAL_DAYS = 365;
+/** What the largest shareholder run by the game may ask for, the gravest first: one thing a quarter. */
+const HOLDER_ASKS = ['liquidation', 'seekSale', 'replaceCeo'] as const;
+
+const mid = ({ low, high }: { low: number; high: number }) => (low + high) / 2;
+const answer = (yes: boolean) => (yes ? 'yes' : 'no');
+
+/**
+ * The vote of a director run by the game. Null (they say nothing) for the player,
+ * and for whoever sits in the player's right until the player has voted: then they
+ * vote the same.
+ *
+ * Whoever leads the company, and whoever sits in their right, is against their own
+ * removal whatever they think of themself: nobody learns from that vote how good
+ * they are. A seat held in a holder's right votes as the holder judges; an
+ * independent by what they see of the CEO and of the cash.
+ */
+export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' | null {
+  const c = w.companies[m.companyId];
+  const seat = c === undefined ? null : seatOf(c, directorId);
+  if (c === undefined || seat === null) return null;
+  const player = w.playerId;
+  if (player !== null) {
+    if (directorId === player || w.persons[directorId]?.isPlayer === true) return null;
+    if (seat.holderId === player) return m.votes[player] ?? null;
+  }
+  const { board } = w.pack.params.team;
+  switch (m.kind) {
+    case 'course':
+      return answer(COURSES[m.payload.course!] === wantedCourse(w, c));
+    case 'ceoPay':
+      return 'yes';
+    case 'electChair': {
+      const candidate = m.payload.personId!;
+      const chair = c.board?.chairId ?? null;
+      return answer(fameOf(w, candidate) >= fameOf(w, chair ?? candidate));
+    }
+    case 'acquire':
+      return answer(canStillOffer(w, c.id, m.payload.targetId!, m.payload.premiumPermille!));
+    case 'replaceCeo':
+      if (directorId === c.ceoId || seat.holderId === c.ceoId) return 'no';
+      if (seat.holderId !== null) return answer(holderFavours(w, c, m, seat.holderId));
+      return answer(mid(skillStars(w, directorId, c.ceoId)) < board.poorCeoStars);
+    case 'capitalIncrease':
+      if (seat.holderId !== null) return answer(holderFavours(w, c, m, seat.holderId));
+      return answer(runwayMonths(w, c) < w.pack.params.roundRunwayTriggerMonths);
+    case 'dividend':
+      return seat.holderId === null ? 'yes' : answer(holderFavours(w, c, m, seat.holderId));
+    // Matters of the shareholders: no board votes on them.
+    case 'acquisition':
+    case 'ipo':
+    case 'liquidation':
+    case 'seekSale':
+    case 'appointIndependent':
+    case 'revokeIndependent':
+      return null;
+  }
+}
+
+/** How whoever is run by the game votes: a shareholder out of their own interest, a director as directors do. */
+export function voteOfAnyone(w: World, m: Motion, voterId: Id): 'yes' | 'no' | null {
+  return m.body === 'board' ? aiBoardVote(w, m, voterId) : aiVote(w, m, voterId);
+}
+
+/** The kinds of motion of the company still awaiting an outcome: open, or passed and not carried out yet. */
+function kindsPending(w: World, c: Company): Set<MotionKind> {
+  const kinds = new Set<MotionKind>();
+  for (const m of pendingMotions(w, c.id)) if (m.status !== 'rejected') kinds.add(m.kind);
+  return kinds;
+}
+
+/** Whether the board should ask if the CEO is to go: long enough in the post, poor in the eyes of the Chair, and the company in trouble. */
+function ceoIsFailing(w: World, c: Company): boolean {
+  if (w.persons[c.ceoId] === undefined || w.day - c.ceoSinceDay < CEO_TRIAL_DAYS) return false;
+  const eyes = c.board?.chairId ?? WORLD;
+  if (mid(skillStars(w, eyes, c.ceoId)) >= w.pack.params.team.board.poorCeoStars) return false;
+  return c.distressMonths > 0 || growthTrend(w, WORLD, c) === 'shrinking';
+}
+
+/**
+ * The items the board of the company opens at its quarterly meeting, each only if
+ * none of its kind awaits an outcome: a Chair if it has none and somebody can take
+ * the chair; the course, if the company would take another and may; the pay of the
+ * CEO, if it is not what the post pays; the removal of a CEO who is failing.
+ */
+function openItems(w: World, c: Company, pending: Set<MotionKind>): void {
+  const board = c.board!;
+  if (board.chairId === null && !pending.has('electChair')) {
+    const personId = chairCandidate(w, c);
+    if (personId !== null) openMotion(w, c.id, 'electChair', null, { personId });
+  }
+  if (!pending.has('course') && mayChangeCourse(w, c)) {
+    const wanted = wantedCourse(w, c);
+    if (wanted !== c.course) openMotion(w, c.id, 'course', null, { course: COURSES.indexOf(wanted) });
+  }
+  if (!pending.has('ceoPay')) {
+    const payM = salaryFor(w, c, c.ceoId, 'ceo');
+    if (payM !== c.ceoPayM) openMotion(w, c.id, 'ceoPay', null, { payM });
+  }
+  if (!pending.has('replaceCeo') && ceoIsFailing(w, c)) openMotion(w, c.id, 'replaceCeo', null);
+}
+
+/**
+ * The Chair run by the game puts off, once and where it may, each item whose voting
+ * begins today and that it would vote against. A Chair who is the player, or sits
+ * in the player's right, is left to decide.
+ */
+function deferItems(w: World, c: Company): void {
+  const chair = c.board!.chairId;
+  if (chair === null) return;
+  for (const m of pendingMotions(w, c.id)) {
+    if (m.body !== 'board' || m.status !== 'open' || m.votingFromDay !== w.day || m.deferredOnce) continue;
+    if (aiBoardVote(w, m, chair) === 'no') deferItem(w, m.id, chair);
+  }
+}
+
+/** Whether the holder sits on the board of the company, or somebody does in their right. */
+function hasSeat(c: Company, holderId: Id): boolean {
+  return (c.board?.seats ?? []).some((seat) => seat.personId === holderId || seat.holderId === holderId);
+}
+
+/**
+ * The shareholder run by the game who may speak for the others: a living person or
+ * a fund, with the largest stake, the lowest id among equals; never the public, the
+ * player, another company or whoever leads this one. Null if there is none.
+ */
+function largestHolder(w: World, c: Company): Id | null {
+  let [best, most] = [null as Id | null, 0];
+  for (const key in c.shares) {
+    const id = Number(key);
+    const shares = c.shares[id]!;
+    if (shares < most || (shares === most && best !== null && id > best)) continue;
+    if (id === PUBLIC || id === w.playerId || id === c.ceoId) continue;
+    const person = w.persons[id];
+    const isPerson = person !== undefined && person.deathDay === null && !person.isPlayer;
+    if (isPerson || w.funds[id] !== undefined) [best, most] = [id, shares];
+  }
+  return best;
+}
+
+/**
+ * What the largest shareholder run by the game asks for, by the judgement it votes
+ * with and under the blocks that hold the player: to close a company in decline that
+ * loses money, to look for a buyer, to change a poor CEO; one thing a quarter, the
+ * first it wants and may ask. The shareholders vote on the first two at once; the
+ * change of CEO is an item for the next meeting of the board, where one sits. Whoever
+ * has a seat does not ask for that from outside: the board has its own way. Nobody
+ * asks to sell a company already for sale, or a listed one, which nobody can buy whole.
+ */
+function holderAsks(w: World, c: Company): void {
+  if (c.sharesOutstanding === 0 || isDecidingExit(w, c.id)) return;
+  const holderId = largestHolder(w, c);
+  if (holderId === null) return;
+  for (const kind of HOLDER_ASKS) {
+    if (kind === 'seekSale' && (c.listed || (c.seekingSaleUntil !== null && c.seekingSaleUntil > w.day))) continue;
+    if (kind === 'replaceCeo' && hasSeat(c, holderId)) continue;
+    if (!holderFavours(w, c, { kind, payload: {} }, holderId)) continue;
+    if (proposalBlock(w, c.id, holderId, kind) !== null) continue;
+    openProposal(w, c.id, holderId, kind);
+    return;
+  }
+}
+
+/**
+ * Each quarter start, for every company by ascending id: the items its board must
+ * discuss, a director for a vacant seat put to the shareholders, what its Chair puts
+ * off, and what its largest shareholder run by the game asks for. Only the search for
+ * a director draws from the generator.
+ */
+export function stepBoardsQuarter(w: World): void {
+  for (const id of [...w.companyIds]) {
+    const c = w.companies[id];
+    if (c === undefined) continue;
+    if (c.board !== null) {
+      const pending = kindsPending(w, c);
+      if (hasDirectors(c)) openItems(w, c, pending);
+      // One candidate at a time: the shareholders name and remove who sits by nobody's right.
+      if (c.board.seats.length < c.board.size && !pending.has('appointIndependent')) {
+        openMotion(w, c.id, 'appointIndependent', null, { personId: recruitDirector(w, c) });
+      }
+      if (hasDirectors(c)) deferItems(w, c);
+    }
+    holderAsks(w, c);
+  }
+}

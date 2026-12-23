@@ -410,6 +410,9 @@ function checkRoles(w: World, report: Report): void {
     };
     held('ceoId', c.ceoId, c.ceoSinceDay, 'ceo');
     if (!COURSES.includes(c.course)) report(`${what}: its course is ${c.course}`);
+    if (!Number.isSafeInteger(c.courseSinceDay) || c.courseSinceDay > w.day) {
+      report(`${what}: on its course since day ${c.courseSinceDay}`);
+    }
     const pay: Record<string, number> = { ceoPayM: c.ceoPayM };
     for (const [area, exec] of Object.entries(c.execs) as [ExecArea, Company['execs'][ExecArea]][]) {
       if (exec === null) continue;

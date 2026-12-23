@@ -64,6 +64,7 @@ export const TEAM_FOR_OLD_GAMES: TeamParams = {
     idea: 'growth', seed: 'growth', early: 'growth', growth: 'balance', mature: 'profit', decline: 'profit',
   },
   courseCashMonths: 6,
+  courseCooldownQuarters: 2,
   board: {
     sizeByStage: { idea: 3, seed: 3, early: 3, growth: 5, mature: 7, decline: 5 },
     maxSize: 7,
@@ -132,6 +133,8 @@ export function toTeamShape(raw: any): any {
   for (const [id, c] of Object.entries<any>(raw.companies)) {
     companies[id] = {
       course: 'balance',
+      // It has had the same one since it was founded.
+      courseSinceDay: c.foundedDay,
       ceoSinceDay: ceoSince[id] ?? c.foundedDay,
       ceoPayM: 0,
       execs: { finance: null, operations: null, commercial: null, product: null },

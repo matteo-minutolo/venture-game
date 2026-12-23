@@ -442,6 +442,11 @@ export interface TeamParams {
   courseByStage: Record<Stage, Course>;
   /** With fewer months of cash it steers for profit. */
   courseCashMonths: number;
+  /**
+   * Quarters a company keeps a course before it may take another: counting the one in
+   * which it took it, so 2 means at most one change every two quarters.
+   */
+  courseCooldownQuarters: number;
   board: {
     sizeByStage: Record<Stage, number>;
     /** Seats by right may enlarge a board up to this size. */
@@ -880,6 +885,7 @@ const teamSchema: z.ZodType<TeamParams> = z.strictObject({
   }),
   courseByStage: byStage(course),
   courseCashMonths: nonNegative,
+  courseCooldownQuarters: z.int().min(0),
   board: z
     .strictObject({
       sizeByStage: byStage(boardSize),

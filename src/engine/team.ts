@@ -5,7 +5,7 @@
  * of the market (`nameFactor`, `marketView`, `maturity`, `price`): a change at the top
  * reaches prices only through the accounts and the slow opinions that follow.
  */
-import { isYearStart, monthsBetween } from './calendar';
+import { isYearStart, monthsBetween, quarterStart } from './calendar';
 import { leaveSeat, syncBoard } from './board';
 import { holdersOf, issueShares } from './captable';
 import { bumpFame, leadFame } from './fame';
@@ -16,10 +16,10 @@ import { addNews, concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { age, createPerson } from './people';
 import { chance, drawDistinct, hash01, rand, randInt } from './rng';
-import { addRole, attentionCost, attentionOf, canTake, removeRole, rolesOf } from './roles';
+import { addRole, attentionCost, attentionOf, canTake, hasDirectors, removeRole, rolesOf } from './roles';
 import { isRaising } from './rounds';
 import { recordStory } from './story';
-import { WORLD } from './types';
+import { COURSES, WORLD } from './types';
 import type { Company, Course, Exec, ExecArea, Id, Person, Role, World } from './types';
 import { insertAscending } from './util';
 import { annualProfit } from './valuation';
@@ -326,9 +326,6 @@ export function leaveAllPosts(w: World, personId: Id, how: LeaveHow): void {
   if (!isOpenToPosts(w, personId)) leaveTalent(w, personId);
 }
 
-/** From the course that spends most to the one that spends least. */
-const COURSES: readonly Course[] = ['growth', 'balance', 'profit'];
-
 /**
  * What a CEO run by the game wants: the course of the stage, or, short of cash and
  * with no capital increase on its way, one step from the course in force towards
@@ -355,16 +352,28 @@ const COURSE_NEWS = 2 ** 52;
 export function setCourse(w: World, c: Company, course: Course): void {
   if (c.course === course) return;
   c.course = course;
+  c.courseSinceDay = w.day;
   if (!concernsPlayer(w, c.id, null)) return;
   const id = -(COURSE_NEWS + (w.day * COURSES.length + COURSES.indexOf(course)) * ID_SPAN + c.id);
   addNews(w, { kind: 'courseChanged', companyId: c.id, personId: null, data: { name: c.name, course } }, true, id);
 }
 
 /**
- * At the start of a quarter, where no board decides it: the CEO sets the course alone.
+ * Whether the company may take another course: not in the quarter in which it took
+ * the one it has, nor before `courseCooldownQuarters` quarters have begun since.
+ * Whoever decides the course asks first: a CEO alone, a board, the player.
+ */
+export function mayChangeCourse(w: World, c: Company): boolean {
+  const quarters = monthsBetween(quarterStart(c.courseSinceDay), quarterStart(w.day)) / 3;
+  return quarters >= w.pack.params.team.courseCooldownQuarters;
+}
+
+/**
+ * At the start of a quarter, where no board decides it (there is none, or nobody
+ * sits on it): the CEO sets the course alone, if it has not changed too lately.
  */
 export function stepCoursesQuarter(w: World, c: Company): void {
-  if (c.board === null) setCourse(w, c, wantedCourse(w, c));
+  if (!hasDirectors(c) && mayChangeCourse(w, c)) setCourse(w, c, wantedCourse(w, c));
 }
 
 const filledPosts = (c: Company) => EXEC_AREAS.filter((area) => c.execs[area] !== null).length;

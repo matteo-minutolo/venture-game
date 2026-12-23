@@ -8,7 +8,6 @@ import { loadDataPack, sectorById } from '../../src/engine/datapack';
 import { monthlyCosts } from '../../src/engine/financials';
 import { WORLD } from '../../src/engine/types';
 import type { Company, Field, Id, MonthPoint, World } from '../../src/engine/types';
-import { salaryFor } from '../../src/engine/pay';
 import { addRole } from '../../src/engine/roles';
 import { advanceDay } from '../../src/engine/tick';
 import { annualProfit, annualRevenue, staffFromOutside, teamPayM, trueValuation } from '../../src/engine/valuation';
@@ -537,13 +536,11 @@ describe('employeesSeen', () => {
   });
 
   it('in a world, from outside, is about right at every stage: not high for the pay of the executives', () => {
-    const w = createWorld(loadDataPack(rawFittizioIt), { seed: 12, scale: 0.3 });
-    for (let day = 0; day < 100; day++) {
-      // Until boards vote the pay of their CEO (Task 9) it stays what it was the day the board was formed:
-      // nothing for a company that had one from its first days. Here each is paid as its board will have it.
-      for (const c of Object.values(w.companies)) if (c.board !== null) c.ceoPayM = salaryFor(w, c, c.ceoId, 'ceo');
-      advanceDay(w);
-    }
+    // Large enough to have a dozen companies in decline: there are fewer of them since shareholders
+    // run by the game ask to close those that lose money (five at scale 0.3, too few for a median).
+    const w = createWorld(loadDataPack(rawFittizioIt), { seed: 12, scale: 0.5 });
+    // Boards vote the pay of their CEO at their quarterly meeting: nothing is set by hand here.
+    for (let day = 0; day < 100; day++) advanceDay(w);
     const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
     const raw: Record<string, number[]> = {};
     const shown = { large: [] as number[], small: [] as number[] };

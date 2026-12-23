@@ -20,7 +20,7 @@ import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Board, Company, Course, ExecArea, Id, World } from '../../src/engine/types';
 import { annualRevenue, staffFromOutside, staffIn, trueValuation } from '../../src/engine/valuation';
-import { ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkTeam, mkWorld, payTeam } from './helpers';
+import { ignoreReputation, mkBoard, mkCompany, mkFund, mkInvestor, mkPerson, mkTeam, mkWorld, payTeam } from './helpers';
 
 const AVERAGE = 0.5;
 const REVENUE = 1_000_000_00;
@@ -403,13 +403,20 @@ describe('the course', () => {
     w.pack.params.model.founding.existingFounderProbability = 0;
     for (const sector of w.pack.sectors) sector.foundingRate = 0;
     w.day = dayFromIso('2027-03-31');
-    // Investors have just said no: it cannot count on a round.
-    const c = burning(w, 4, { lastFailedRoundDay: w.day });
-    const governed = burning(w, 4, { lastFailedRoundDay: w.day, board: board(null) });
+    // Investors have just said no: it cannot count on a round. And it has kept its course for a year:
+    // one taken in the last two quarters could not be changed yet (matters.test.ts).
+    const long = { lastFailedRoundDay: w.day, courseSinceDay: w.day - 365 };
+    const c = burning(w, 4, long);
+    const governed = burning(w, 4, long);
+    const director = mkPerson(w).id;
+    mkBoard(w, governed, [director]);
     advanceDay(w);
     expect(c.course).toBe('balance');
-    // With a board, the course is the board's to change.
+    // With a board, the course is the board's to change: it is asked today, and has not voted yet.
     expect(governed.course).toBe('growth');
+    expect(Object.values(w.motions).filter((m) => m.kind === 'course')).toMatchObject([
+      { companyId: governed.id, body: 'board', payload: { course: 1 } },
+    ]);
     expect(balance(w, c.id)).toBeGreaterThan(0);
   });
 

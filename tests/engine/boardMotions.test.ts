@@ -170,14 +170,27 @@ describe('counting heads', () => {
     expect(m.status).toBe('passed');
   });
 
-  it('a board with nobody on it rejects at the deadline', () => {
+  // Until Task 9 a board with nobody on it rejected everything at the deadline, capital increases
+  // included. Now it decides nothing: its matters are the shareholders', and what it was voting lapses.
+  it('a board with nobody on it decides nothing: the shareholders do, and what it was voting lapses', () => {
     const w = mkWorld(1);
-    const { c } = boarded(w, 0);
-    const m = item(w, c);
-    runDays(w, 13, yes);
-    expect(m.status).toBe('open');
-    runDays(w, 1, yes);
-    expect(m.status).toBe('rejected');
+    const { c, founder } = boarded(w, 0);
+    expect(bodyOf(w, c.id, 'capitalIncrease')).toBe('assembly');
+    expect(() => item(w, c)).toThrowError(/no board/);
+    const increase = item(w, c, 'capitalIncrease', { targetAmount: 1 });
+    expect(increase).toMatchObject({ body: 'assembly', threshold: 'twoThirds' });
+    castVote(w, increase.id, founder, 'yes');
+    runDays(w, 14);
+    expect(increase.status).toBe('passed');
+
+    // The only director leaves while an item is open: it is cancelled, not rejected.
+    const other = boarded(w, 1);
+    const m = item(w, other.c);
+    leaveSeat(w, other.c, other.directors[0]!);
+    expect(runDays(w, 1, yes)).toEqual([]);
+    expect(m.status).toBe('void');
+    expect(other.c.pendingMotionIds).toEqual([]);
+    expect(checkInvariants(w)).toEqual([]);
   });
 
   it('says whose vote decides, by heads', () => {

@@ -144,6 +144,8 @@ export interface Company {
   /** Monthly, paid by the company; decided by the board where there is one. */
   ceoPayM: Cents;
   course: Course;
+  /** The day it took that course: it may not take another too soon (`team.courseCooldownQuarters`). */
+  courseSinceDay: Day;
   /** Who holds each first-level post; null while it is empty and the CEO covers it. */
   execs: Record<ExecArea, Exec | null>;
   /** Null until the company has a shareholder who is not a founder; then for life. */
@@ -227,7 +229,7 @@ export interface MotionResult {
 
 /** The motions a shareholder may put on the agenda. */
 export type ProposableKind = Extract<
-  MotionKind, 'replaceCeo' | 'dividend' | 'seekSale' | 'liquidation'
+  MotionKind, 'replaceCeo' | 'dividend' | 'seekSale' | 'liquidation' | 'appointIndependent' | 'revokeIndependent'
 >;
 
 /**

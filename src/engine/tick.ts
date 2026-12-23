@@ -2,12 +2,12 @@
  * The passage of time: calls the steps of every module in a fixed order.
  * Changing the order changes the history of every seed.
  */
-import { seatOf, syncBoard } from './board';
+import { removeIndependent, seatIndependent, setChair, syncBoard } from './board';
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
-import { aiVote, namesFormerCeo, refreshAttention, stepMotionsDay } from './governance';
+import { namesFormerCeo, refreshAttention, stepMotionsDay } from './governance';
 import { stepFundsYear } from './investors';
 import {
   dividendDue, endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
@@ -15,13 +15,18 @@ import {
 import { executeIpo, maybeProposeIpo, resetDailyTrading, stepPricesDay } from './listed';
 import { stepCycles } from './cycles';
 import { stepMacro, stepMarkets } from './macro';
-import { executeAcquisition, stepAcquisitionsMonth } from './mna';
+import { stepBoardsQuarter, voteOfAnyone } from './meetings';
+import { executeAcquisition, openAcquisitionVote, stepAcquisitionsMonth } from './mna';
 import { addNews } from './news';
+import { cancelPendingOn } from './pending';
 import { settleDeath, stepPeopleYear } from './people';
 import { stepPlayerDay, stepPlayerMonth } from './player';
 import { hasOpenRound, maybeProposeRound, openRound, stepRoundsDay } from './rounds';
-import { appointCeo, leaveAllPosts, refillTalent, stepCoursesQuarter, stepTeamMonth } from './team';
+import {
+  appointCeo, leaveAllPosts, mayChangeCourse, refillTalent, setCourse, stepCoursesQuarter, stepTeamMonth,
+} from './team';
 import { rolesOf } from './roles';
+import { COURSES } from './types';
 import type { Company, Id, Motion, World } from './types';
 
 /** Days for which a company stays up for sale after its shareholders decide so. */
@@ -37,9 +42,10 @@ function forEachCompany(w: World, step: (c: Company) => void): void {
 
 /**
  * Carries out a passed motion; does nothing if the company is gone or it is no
- * longer possible. True if it left the company in other hands or ended it.
+ * longer possible. True if it left the company in other hands or ended it. `later`
+ * are the motions resolved today that are still to be carried out.
  */
-function applyMotion(w: World, m: Motion): boolean {
+function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
   const company = w.companies[m.companyId];
   if (m.status !== 'passed' || company === undefined) return false;
   switch (m.kind) {
@@ -70,13 +76,39 @@ function applyMotion(w: World, m: Motion): boolean {
     case 'seekSale':
       company.seekingSaleUntil = w.day + SEEKING_SALE_DAYS;
       break;
-    // Nobody opens these yet.
-    case 'course':
+    case 'course': {
+      const course = COURSES[m.payload.course!];
+      // Not if it has changed by another door since the item was opened.
+      if (course !== undefined && mayChangeCourse(w, company)) setCourse(w, company, course);
+      break;
+    }
     case 'ceoPay':
-    case 'electChair':
-    case 'acquire':
+      // Voted for somebody who has gone since: the successor's pay is another item.
+      if (namesFormerCeo(company, m)) m.status = 'void';
+      else company.ceoPayM = m.payload.payM!;
+      break;
+    case 'electChair': {
+      const person = w.persons[m.payload.personId!];
+      // False, and nothing happens, if they have left the board or no longer have the attention for it.
+      if (person === undefined || !setChair(w, company, person.id)) break;
+      const name = `${person.firstName} ${person.lastName}`;
+      addNews(w, { kind: 'chairElected', companyId: company.id, personId: person.id, data: { name } });
+      break;
+    }
+    case 'acquire': {
+      // The offer goes to the shareholders of the target, at the price of today, if it can still be made.
+      const targetId = m.payload.targetId!;
+      // Not while something its shareholders decided today is still to be done: a listing, new shares, its end.
+      if (later.some((other) => other.companyId === targetId && other.status === 'passed')) break;
+      if (openAcquisitionVote(w, company.id, targetId, m.payload.premiumPermille!) !== null) cancelPendingOn(w, targetId);
+      break;
+    }
     case 'appointIndependent':
+      // False, and nothing happens, if the seat has gone meanwhile or the person can no longer take it.
+      seatIndependent(w, company, m.payload.personId!);
+      break;
     case 'revokeIndependent':
+      removeIndependent(w, company, m.payload.personId!);
       break;
   }
   return false;
@@ -112,37 +144,30 @@ function inOrderOfTheDay(resolved: Motion[]): Motion[] {
 function applyMotions(w: World, resolved: Motion[]): void {
   const ordered = inOrderOfTheDay(resolved);
   ordered.forEach((motion, i) => {
-    if (!applyMotion(w, motion)) return;
-    for (const later of ordered.slice(i + 1)) {
-      if (later.companyId === motion.companyId) later.status = 'void';
+    const later = ordered.slice(i + 1);
+    if (!applyMotion(w, motion, later)) return;
+    for (const other of later) {
+      if (other.companyId === motion.companyId) other.status = 'void';
     }
   });
 }
 
-/**
- * How whoever is run by the game votes. A shareholder, out of their own interest. A
- * director, for now, as the holder in whose right they sit would vote as a shareholder,
- * or by their own judgement if they sit by nobody's right; and a delegate of the
- * player says nothing: the board waits for the player.
- */
-function voteOf(w: World, m: Motion, voterId: Id): 'yes' | 'no' | null {
-  if (m.body !== 'board') return aiVote(w, m, voterId);
-  const holderId = seatOf(w.companies[m.companyId]!, voterId)?.holderId ?? voterId;
-  return aiVote(w, m, holderId);
-}
-
-/** Tells the player how a vote in one of their companies ended. */
+/** Tells the player how a vote ended in a company they hold shares of, or on whose board they sit or are sat for. */
 function reportMotion(w: World, m: Motion): void {
   const player = w.playerId;
-  if (player === null || (w.companies[m.companyId]?.shares[player] ?? 0) === 0) return;
-  const data = { motionId: m.id, motion: m.kind, outcome: m.status };
-  addNews(w, { kind: 'motionResolved', companyId: m.companyId, personId: null, data });
+  const company = w.companies[m.companyId];
+  if (player === null || company === undefined) return;
+  const holds = (company.shares[player] ?? 0) > 0;
+  const sits = (company.board?.seats ?? []).some((seat) => seat.personId === player || seat.holderId === player);
+  if (!holds && !sits) return;
+  const data = { motionId: m.id, motion: m.kind, outcome: m.status, body: m.body };
+  addNews(w, { kind: 'motionResolved', companyId: m.companyId, personId: null, data }, true);
 }
 
 function stepDay(w: World): void {
   resetDailyTrading(w);
   stepPricesDay(w);
-  const resolved = stepMotionsDay(w, (m, voterId) => voteOf(w, m, voterId));
+  const resolved = stepMotionsDay(w, (m, voterId) => voteOfAnyone(w, m, voterId));
   // Before any outcome, which may leave the player without shares.
   for (const motion of resolved) reportMotion(w, motion);
   applyMotions(w, resolved);
@@ -203,6 +228,7 @@ export function advanceDay(w: World): void {
   stepDay(w);
   if (isMonthStart(w.day)) stepMonth(w);
   if (isQuarterStart(w.day)) {
+    stepBoardsQuarter(w);
     forEachCompany(w, (c) => {
       stepCoursesQuarter(w, c);
       maybeProposeIpo(w, c);

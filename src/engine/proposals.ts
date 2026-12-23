@@ -1,14 +1,21 @@
-/** The motions a shareholder with enough of a company may put on its agenda, and when they may not. */
+/**
+ * The motions a shareholder with enough of a company may put on its agenda, and when
+ * they may not. A matter of the shareholders is voted at once; a matter of the board
+ * is an item the board discusses at its next meeting.
+ */
 import { castVote, canPropose, isDecidingExit, openMotion, pendingMotions, weightOf } from './governance';
 import { dividendOf, dividendPerShare, dividendReserve } from './lifecycle';
 import { balance } from './ledger';
 import { isRaising } from './rounds';
+import { seatOf } from './roles';
 import type {
   Cents, CommandResult, Company, Id, Motion, ProposableKind, ProposalBlock, World,
 } from './types';
 import { annualProfit } from './valuation';
 
-export const PROPOSABLE_KINDS: ProposableKind[] = ['replaceCeo', 'dividend', 'seekSale', 'liquidation'];
+export const PROPOSABLE_KINDS: ProposableKind[] = [
+  'replaceCeo', 'dividend', 'seekSale', 'liquidation', 'appointIndependent', 'revokeIndependent',
+];
 /** Days before a kind of motion the shareholders have rejected may be proposed to them again. */
 const REJECTED_COOLDOWN_DAYS = 90;
 /** Days a new CEO is left alone. */
@@ -30,7 +37,7 @@ function rejectedLately(w: World, companyId: Id, kind: ProposableKind): boolean 
   });
 }
 
-/** Whether the shareholders approved a dividend in the last year, whoever proposed it. */
+/** Whether a dividend was approved in the last year, by the board or the shareholders, whoever proposed it. */
 function hadDividendLately(w: World, companyId: Id): boolean {
   return w.motionIds.some((id) => {
     const m = w.motions[id]!;
@@ -87,21 +94,57 @@ export function proposalBlock(
   return null;
 }
 
-/** Puts the player's motion on the agenda; proposing it is not voting for it. */
+/**
+ * Opens the motion a shareholder asks for, having checked that they may
+ * (`proposalBlock`): the shareholders vote on their own matters at once, the board
+ * discusses its own at its next meeting.
+ */
+export function openProposal(
+  w: World, companyId: Id, holderId: Id, kind: ProposableKind, payload: Record<string, number> = {},
+): Motion {
+  return openMotion(w, companyId, kind, holderId, payload, { atNextMeeting: true });
+}
+
+/**
+ * Who a proposal about an independent director names, or null if it may not be made:
+ * the player may put themself forward for a vacant seat, if they do not sit already,
+ * and ask for the removal of an independent who sits.
+ */
+function namedDirector(c: Company, player: Id, kind: ProposableKind, personId: Id | undefined): Id | null {
+  const { board } = c;
+  if (board === null) return null;
+  if (kind === 'appointIndependent') {
+    const free = board.seats.length < board.size && seatOf(c, player) === null;
+    return free && (personId === undefined || personId === player) ? player : null;
+  }
+  return personId !== undefined && seatOf(c, personId)?.kind === 'independent' ? personId : null;
+}
+
+/**
+ * Puts the player's motion on the agenda; proposing it is not voting for it.
+ * `personId` is for the two kinds about an independent director.
+ */
 export function proposeMotion(
   w: World,
   player: Id,
   companyId: Id,
   kind: ProposableKind,
+  personId?: Id,
 ): CommandResult {
   if (!PROPOSABLE_KINDS.includes(kind)) return { ok: false, error: 'notAllowed' };
   const block = proposalBlock(w, companyId, player, kind);
   if (block === 'ended') return { ok: false, error: 'notFound' };
   if (block === 'alreadyOpen') return { ok: false, error: 'alreadyOpen' };
   if (block !== null) return { ok: false, error: 'notAllowed' };
-  const payload: Record<string, number> =
-    kind === 'dividend' ? { total: proposedDividend(w, w.companies[companyId]!) } : {};
-  openMotion(w, companyId, kind, player, payload);
+  const company = w.companies[companyId]!;
+  let payload: Record<string, number> = {};
+  if (kind === 'dividend') payload = { total: proposedDividend(w, company) };
+  if (kind === 'appointIndependent' || kind === 'revokeIndependent') {
+    const named = namedDirector(company, player, kind, personId);
+    if (named === null) return { ok: false, error: 'notAllowed' };
+    payload = { personId: named };
+  }
+  openProposal(w, companyId, player, kind, payload);
   return { ok: true };
 }
 

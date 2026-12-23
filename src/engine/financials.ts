@@ -10,7 +10,7 @@ import { addNews } from './news';
 import { payTeamMonth, salaryFor } from './pay';
 import { recordStory } from './story';
 import { hash01, randNormal } from './rng';
-import { areaSkill, leadSkill } from './roles';
+import { areaSkill, hasDirectors, leadSkill } from './roles';
 import { WORLD } from './types';
 import type { Cents, Company, MonthPoint, World } from './types';
 import { annualRevenue, costFactors, revenueByYear, teamPayM, trueValuation } from './valuation';
@@ -163,8 +163,8 @@ function improveProduct(w: World, c: Company): void {
 export function stepCompanyMonth(w: World, c: Company): void {
   const sector = sectorById(w.pack, c.sectorId);
 
-  // Without a board the CEO sets their own pay; with one, only the board changes it.
-  if (c.board === null) c.ceoPayM = salaryFor(w, c, c.ceoId, 'ceo');
+  // Without directors the CEO sets their own pay; where a board sits, only the board changes it.
+  if (!hasDirectors(c)) c.ceoPayM = salaryFor(w, c, c.ceoId, 'ceo');
   c.revenueM = nextRevenue(w, c, sector);
   c.employees = nextEmployees(w, c, sector);
   // The pay of those at the top is a cost like the others: in the accounts, hence in

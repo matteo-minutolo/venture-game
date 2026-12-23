@@ -22,7 +22,7 @@ import { WORLD } from '../../src/engine/types';
 import type { Board, Company, ExecArea, Id, MonthPoint, Person, World } from '../../src/engine/types';
 import { staffIn, trueValuation } from '../../src/engine/valuation';
 import { createWorld } from '../../src/engine/worldgen';
-import { mkCompany, mkPerson, mkWorld, withPlayer } from './helpers';
+import { mkBoard, mkCompany, mkPerson, mkWorld, withPlayer } from './helpers';
 
 const EMPTY_BOARD = (): Board => ({ size: 3, seats: [], chairId: null, investorRights: [] });
 const middle = ({ low, high }: { low: number; high: number }) => (low + high) / 2;
@@ -79,8 +79,9 @@ describe('pay', () => {
     const w = quiet();
     const ceo = mkPerson(w);
     const finance = mkPerson(w);
-    // With a board, the pay of the CEO is what the board has set.
-    const c = mkCompany(w, { ceoId: ceo.id, ceoPayM: 300_000, revenueM: 20_000_00, employees: 4, board: EMPTY_BOARD() });
+    // With a board that somebody sits on, the pay of the CEO is what the board has set.
+    const c = mkCompany(w, { ceoId: ceo.id, ceoPayM: 300_000, revenueM: 20_000_00, employees: 4 });
+    mkBoard(w, c, [mkPerson(w).id]);
     put(w, c, 'finance', finance.id, 400_000);
     transfer(w, WORLD, c.id, 1_000_000_00, 'seed');
     const before = balance(w, c.id);

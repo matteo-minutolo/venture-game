@@ -30,6 +30,11 @@ export function directorsOf(c: Company): Id[] {
   return c.board === null ? [] : c.board.seats.map((seat) => seat.personId);
 }
 
+/** Whether somebody sits on the board of the company: one with nobody on it decides nothing. */
+export function hasDirectors(c: Company): boolean {
+  return c.board !== null && c.board.seats.length > 0;
+}
+
 /** The seat the person has on the board of the company, if any. */
 export function seatOf(c: Company, personId: Id): Seat | null {
   return c.board?.seats.find((seat) => seat.personId === personId) ?? null;

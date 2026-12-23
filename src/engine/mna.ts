@@ -1,8 +1,12 @@
-/** Acquisitions of private companies, by a larger company of the sector or by a private-equity fund. */
+/**
+ * Acquisitions of private companies, by a larger company of the sector or by a
+ * private-equity fund. Where the acquirer is a company with a board, the board
+ * decides first to make the offer; the shareholders of the target then vote on it.
+ */
 import { syncBoard } from './board';
 import { companiesOf, holdersOf, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
-import { isDecidingExit, openMotion, voidMotionsOf } from './governance';
+import { isDecidingExit, openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { distributeExit } from './investors';
 import { balance, transfer } from './ledger';
 import { endCompany } from './lifecycle';
@@ -12,7 +16,8 @@ import { onPlayerProceeds } from './playerBooks';
 import { chance, rand } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
 import { recordStory } from './story';
-import type { Cents, Company, Id, World } from './types';
+import { hasDirectors } from './roles';
+import type { Cents, Company, Id, Motion, World } from './types';
 import { companiesById, companyOf } from './util';
 import { trueValuation, trueValuePerShare } from './valuation';
 
@@ -27,7 +32,7 @@ function sharesToBuy(target: Company, acquirerId: Id): number {
 }
 
 /** Whether the acquirer has the cash for the shares it lacks and for the target's overdraft. */
-function canAfford(w: World, target: Company, acquirerId: Id, pricePerShare: Cents): boolean {
+export function canAfford(w: World, target: Company, acquirerId: Id, pricePerShare: Cents): boolean {
   const overdraft = Math.max(0, -balance(w, target.id));
   const cost = sharesToBuy(target, acquirerId) * pricePerShare + overdraft;
   return balance(w, acquirerId) >= w.pack.params.model.mna.cashCoverage * cost;
@@ -135,9 +140,45 @@ export function stepAcquisitionsMonth(w: World): void {
     const acquirers = eligibleAcquirers(w, buyers, target, pricePerShare);
     if (acquirers.length === 0) continue;
     const acquirerId = pickByCash(w, acquirers);
-    openMotion(w, target.id, 'acquisition', null, { acquirerId, pricePerShare });
-    cancelPendingOn(w, target.id);
+    const acquirer = w.companies[acquirerId];
+    if (acquirer === undefined || !hasDirectors(acquirer)) {
+      openMotion(w, target.id, 'acquisition', null, { acquirerId, pricePerShare });
+      cancelPendingOn(w, target.id);
+      continue;
+    }
+    // Its board decides first, on the premium: the price is that of the day the target is asked.
+    const deciding = pendingMotions(w, acquirerId).some((m) => m.kind === 'acquire' && m.status === 'open');
+    if (deciding) continue;
+    openMotion(w, acquirerId, 'acquire', null, { targetId: target.id, premiumPermille: Math.round(premium * 1000) });
   }
+}
+
+/** What an offer at that premium over the value of today comes to for each share; the name is inside the value. */
+export function offeredPerShare(w: World, target: Company, premiumPermille: number): Cents {
+  return Math.round(trueValuePerShare(w, target) * (1 + premiumPermille / 1000));
+}
+
+/** Whether the acquirer could make that offer for the target today. */
+export function canStillOffer(w: World, acquirerId: Id, targetId: Id, premiumPermille: number): boolean {
+  const target = w.companies[targetId];
+  if (target === undefined || target.listed || target.sharesOutstanding === 0) return false;
+  if (w.companies[acquirerId] === undefined && w.funds[acquirerId] === undefined) return false;
+  if (isRaising(w, targetId) || isDecidingExit(w, targetId)) return false;
+  if (!canBeAcquiredBy(w, target, acquirerId) || sharesToBuy(target, acquirerId) <= 0) return false;
+  const pricePerShare = offeredPerShare(w, target, premiumPermille);
+  return pricePerShare > 0 && canAfford(w, target, acquirerId, pricePerShare);
+}
+
+/**
+ * Asks the shareholders of the target, once the acquirer has decided to make the
+ * offer: at the price of today, worked out as `stepAcquisitionsMonth` does. Null,
+ * and nothing happens, if the target is gone, listed, raising capital or deciding
+ * an exit, or the acquirer is gone or can no longer pay.
+ */
+export function openAcquisitionVote(w: World, acquirerId: Id, targetId: Id, premiumPermille: number): Motion | null {
+  if (!canStillOffer(w, acquirerId, targetId, premiumPermille)) return null;
+  const pricePerShare = offeredPerShare(w, w.companies[targetId]!, premiumPermille);
+  return openMotion(w, targetId, 'acquisition', null, { acquirerId, pricePerShare });
 }
 
 /** Moves everything the target has into the acquirer and ends it. */

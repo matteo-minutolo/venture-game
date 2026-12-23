@@ -7,11 +7,12 @@
 import { nextQuarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, isFounder, stake } from './captable';
 import { runwayMonths } from './financials';
+import { fameOf } from './fame';
 import { aiEstimateValue } from './investors';
 import { stars } from './knowledge';
 import { newId } from './ledger';
 import { playerOf } from './playerBooks';
-import { directorsOf, rolesOf, seatOf } from './roles';
+import { directorsOf, hasDirectors, rolesOf, seatOf } from './roles';
 import { PUBLIC } from './types';
 import type { Company, Id, Motion, MotionBody, MotionKind, MotionResult, World } from './types';
 import { companyOf, insertAscending } from './util';
@@ -20,8 +21,6 @@ import { annualProfit } from './valuation';
 const RETENTION_DAYS = 365;
 /** What a founder still running the company wants on top of its value to sell it. */
 const FOUNDER_CEO_PREMIUM = 0.2;
-/** A CEO who seems worse than this many stars should go. */
-const POOR_CEO_STARS = 2.5;
 /** After this many years a fund wants its money back. */
 const FUND_EXIT_YEARS = 6;
 
@@ -56,9 +55,13 @@ const ABOUT_CEO: readonly MotionKind[] = ['replaceCeo', 'ceoPay'];
 
 type Outcome = 'passed' | 'rejected';
 
-/** Who decides that kind of motion in the company: its board, if it has one and the matter is a board's. */
+/**
+ * Who decides that kind of motion in the company: its board, if the matter is a
+ * board's and somebody sits on it. A board with nobody on it decides nothing: until
+ * the shareholders have named directors they decide themselves, as where there is none.
+ */
 export function bodyOf(w: World, companyId: Id, kind: MotionKind): MotionBody {
-  return BOARD_KINDS.includes(kind) && companyOf(w, companyId).board !== null ? 'board' : 'assembly';
+  return BOARD_KINDS.includes(kind) && hasDirectors(companyOf(w, companyId)) ? 'board' : 'assembly';
 }
 
 /**
@@ -400,10 +403,18 @@ export function aiVote(w: World, m: Motion, holderId: Id): 'yes' | 'no' | null {
   if (holderId === PUBLIC || holderId === w.playerId || person?.isPlayer) return null;
   const isFund = w.funds[holderId] !== undefined;
   if (person === undefined && !isFund && w.companies[holderId] === undefined) return null;
-  return isInFavour(w, companyOf(w, m.companyId), m, holderId, isFund) ? 'yes' : 'no';
+  // The director the company itself puts forward is wanted by everybody.
+  if (m.kind === 'appointIndependent' && m.proposerId === null) return 'yes';
+  return holderFavours(w, companyOf(w, m.companyId), m, holderId) ? 'yes' : 'no';
 }
 
-function isInFavour(w: World, c: Company, m: Motion, holderId: Id, isFund: boolean): boolean {
+/**
+ * How a holder run by the game judges a motion, out of its own interest: as a
+ * shareholder, and as the principal of whoever sits on the board in its right.
+ * Only the kind and the payload of the motion are read.
+ */
+export function holderFavours(w: World, c: Company, m: Pick<Motion, 'kind' | 'payload'>, holderId: Id): boolean {
+  const { poorCeoStars, independentMinFame } = w.pack.params.team.board;
   switch (m.kind) {
     case 'acquisition': {
       const offer = m.payload.pricePerShare! * c.sharesOutstanding;
@@ -421,22 +432,26 @@ function isInFavour(w: World, c: Company, m: Motion, holderId: Id, isFund: boole
       return true;
     case 'replaceCeo': {
       const { low, high } = stars(w, holderId, c, 'ceo');
-      return (low + high) / 2 < POOR_CEO_STARS;
+      return (low + high) / 2 < poorCeoStars;
     }
     case 'liquidation':
       return c.stage === 'decline' && annualProfit(c) < 0;
     case 'seekSale': {
       const since = w.heldSince[`${holderId}:${c.id}`] ?? w.day;
+      const isFund = w.funds[holderId] !== undefined;
       // On the anniversary itself it is exactly that many years, not more.
       return c.stage === 'decline' || (isFund && yearsBetween(since, w.day - 1) >= FUND_EXIT_YEARS);
     }
-    // Nobody opens these yet.
+    // An independent director is worth the seat if known well enough.
+    case 'appointIndependent':
+      return fameOf(w, m.payload.personId) >= independentMinFame;
+    case 'revokeIndependent':
+      return fameOf(w, m.payload.personId) < independentMinFame;
+    // Matters of a board alone: its directors have rules of their own (meetings.ts).
     case 'course':
     case 'ceoPay':
     case 'electChair':
     case 'acquire':
-    case 'appointIndependent':
-    case 'revokeIndependent':
       return false;
   }
 }
@@ -446,7 +461,8 @@ function isInFavour(w: World, c: Company, m: Motion, holderId: Id, isFund: boole
  * yesterday, closes what is due, or settled without the player being asked, and
  * returns every motion passed or rejected since the previous call (votes cast in
  * between included), by ascending id. `voteOf` is asked for each holder, or for each
- * director; returning null means abstaining.
+ * director; returning null means abstaining. An item of a board that nobody sits on
+ * any more lapses: it is not rejected, and may be put to the shareholders.
  */
 export function stepMotionsDay(
   w: World,
@@ -457,6 +473,11 @@ export function stepMotionsDay(
     const m = w.motions[id]!;
     if (m.reported || m.status === 'void') continue;
     const company = companyOf(w, m.companyId);
+    if (m.status === 'open' && m.body === 'board' && !hasDirectors(company)) {
+      close(w, m, 'void');
+      company.pendingMotionIds = company.pendingMotionIds.filter((pending) => pending !== id);
+      continue;
+    }
     if (m.status === 'open') {
       if (w.day === m.votingFromDay + 1) {
         for (const { voterId } of votersOf(w, m)) {

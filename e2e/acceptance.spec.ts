@@ -5,7 +5,6 @@ import { dateOf, newGame, runUntil } from './helpers';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const goTo = (page: Page, name: string) => page.getByRole('link', { name }).first().click();
-const names = (page: Page) => page.locator('[data-index] .company-link');
 const shares = (page: Page) => page.getByLabel('Numero di azioni');
 
 function watchErrors(page: Page): string[] {
@@ -42,7 +41,10 @@ async function buyWithVote(page: Page): Promise<string> {
   for (let i = 0; i < 6; i++) {
     await goTo(page, 'Mercato');
     await button(page, 'In borsa').click();
-    await names(page).nth(i).click();
+    // Not before the list has only listed companies: the rows of before the filter stay for a moment.
+    const row = page.locator('[data-index]').nth(i);
+    await expect(row).toContainText('In borsa');
+    await row.locator('.company-link').click();
     await shares(page).fill('10');
     await button(page, 'Compra').click();
     await confirm(page);

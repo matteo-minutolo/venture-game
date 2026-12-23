@@ -107,7 +107,9 @@ test('a decision approved on the day the company is sold is explained, not contr
   await expect(recent.filter({ hasText: 'Vendita' })).toContainText('Approvata');
   await expect(page.getByText('Ha effetto il giorno dopo')).toHaveCount(0);
   await link(page, 'Panoramica').click();
-  await expect(page.locator('.news-line').filter({ hasText: 'Votazione conclusa: approvata.' })).toHaveCount(2);
+  // The sale was approved and done; the other vote, approved too, came to nothing with it, and the news says so.
+  await expect(page.locator('.news-line').filter({ hasText: 'Votazione conclusa: approvata.' })).toHaveCount(1);
+  await expect(page.locator('.news-line').filter({ hasText: 'Decade il voto dei soci' })).toHaveCount(1);
 });
 
 test('time stops when a decision arrives, unless the player says not to', async ({ page }) => {

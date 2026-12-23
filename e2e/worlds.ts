@@ -154,6 +154,9 @@ const WORLDS: Record<string, () => World> = {
   everyKind() {
     const { w, player, privates } = firstDay();
     const chosen = privates.filter((x) => isSolid(w, x));
+    // Kept aside before the others are taken: few companies have a holder with seven tenths to give.
+    const large = chosen.findIndex((x) => holdersOf(w, x.id)[0]!.shares >= Math.ceil(x.sharesOutstanding * 0.7));
+    const [controlled] = chosen.splice(large, 1);
     const next = (part: number): Company => {
       const c = chosen.shift()!;
       return give(w, player, c, part) ? c : next(part);
@@ -179,7 +182,8 @@ const WORLDS: Record<string, () => World> = {
       if (first !== undefined && first.weight * 3 < all) motion.votes[first.voterId] = 'yes';
       if (second !== undefined) motion.votes[second.voterId] = 'no';
     }
-    open('seekSale', 0.7);
+    give(w, player, controlled!, 0.7);
+    openMotion(w, controlled!.id, 'seekSale', null);
     return w;
   },
 

@@ -16,6 +16,7 @@ import { executeIpo, maybeProposeIpo, resetDailyTrading, stepPricesDay } from '.
 import { stepCycles } from './cycles';
 import { stepMacro, stepMarkets } from './macro';
 import { stepBoardsQuarter, voteOfAnyone } from './meetings';
+import { prunePeople, rememberThoseWhoDied } from './memory';
 import { executeAcquisition, openAcquisitionVote, stepAcquisitionsMonth } from './mna';
 import { addNews } from './news';
 import { cancelPendingOn } from './pending';
@@ -256,7 +257,11 @@ export function buryDead(w: World, personId: Id): void {
 }
 
 function stepYear(w: World): void {
-  for (const personId of stepPeopleYear(w)) buryDead(w, personId);
+  const died = stepPeopleYear(w);
+  // Before any estate is settled: what each of them held and led is still theirs.
+  rememberThoseWhoDied(w, died);
+  for (const personId of died) buryDead(w, personId);
+  prunePeople(w);
   stepFameYear(w);
   stepFundsYear(w);
   forEachCompany(w, (c) => maybeProposeDividend(w, c));

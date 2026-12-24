@@ -17,6 +17,8 @@ export * from './knowledge';
 export * from './roles';
 export * from './fame';
 export * from './people';
+export * from './careers';
+export * from './memory';
 export * from './team';
 export * from './board';
 export * from './boardPreview';

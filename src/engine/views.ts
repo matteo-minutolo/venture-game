@@ -7,7 +7,7 @@
  */
 import { isoFromDay, nextQuarterStart, quarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, isFounder, stake } from './captable';
-import { accessOf, employeesSeen, estimate, eyesOn, growthTrend, nameCounts, stars } from './knowledge';
+import { accessOf, employeesSeen, estimate, eyesOn, growthTrend, middle, nameCounts, publicNetWorth, stars } from './knowledge';
 import { balance } from './ledger';
 import {
   asksPlayer, awaitsPlayer, canPropose, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, isDecidingExit,
@@ -16,7 +16,7 @@ import {
 import { FORCED_SALE_MONTHS, LAST_MONTH } from './insolvency';
 import { dividendDue, dividendPerShare } from './lifecycle';
 import { tradableToday } from './listed';
-import { age, personName } from './people';
+import { age, personName, whoIs } from './people';
 import { sharesForSale } from './pending';
 import { playerEscrow, playerOf } from './playerBooks';
 import { askedOf, dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from './proposals';
@@ -105,7 +105,8 @@ function holderOf(w: World, id: Id): { name: string; kind: string } {
   if (person !== null) return { name: person, kind: 'person' };
   const fund = w.funds[id];
   if (fund !== undefined) return { name: fund.name, kind: 'fund' };
-  return { name: companyOf(w, id).name, kind: 'company' };
+  // An offer or a vote may outlive whoever made it.
+  return { name: w.companies[id]?.name ?? w.tombstones[id]?.name ?? '', kind: 'company' };
 }
 
 export function acquirerOf(w: World, id: unknown): AcquirerView | null {
@@ -377,7 +378,7 @@ function newsItem(w: World, obs: Id, n: News): NewsView {
     kind: n.kind,
     companyId: id,
     companyName: company?.name ?? null,
-    personId: n.personId !== null && w.persons[n.personId] !== undefined ? n.personId : null,
+    personId: n.personId !== null && whoIs(w, n.personId) !== null ? n.personId : null,
     personName: n.personId === null ? null : personName(w, n.personId),
     founders: n.kind === 'founded' && id !== null && w.companies[id] !== undefined
       ? foundersOf(w, w.companies[id])
@@ -962,29 +963,6 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
  */
 function publicValue(w: World, c: Company): Estimate {
   return estimate(w, WORLD, c, 'valuation');
-}
-
-/** The single figure a range is ranked by: its geometric middle. */
-const middle = ({ low, high }: Estimate) => Math.sqrt(low * high);
-
-/** A person's cash plus their stakes at public values; `rank` takes the middle of each. */
-function publicNetWorth(
-  w: World,
-  personId: Id,
-  valueOf: (companyId: Id) => Estimate,
-): { value: Estimate; rank: number } {
-  const cash = balance(w, personId);
-  let [low, high, rank] = [cash, cash, cash];
-  for (const companyId of companiesOf(w, personId)) {
-    const value = valueOf(companyId);
-    const part = stake(w, companyId, personId);
-    low += part * value.low;
-    high += part * value.high;
-    rank += part * middle(value);
-  }
-  // Rounded, or the ends would give away the exact cash.
-  const rough = (x: number) => Number(x.toPrecision(2));
-  return { value: { low: rough(low), high: rough(high), exact: false }, rank };
 }
 
 interface Ranked {

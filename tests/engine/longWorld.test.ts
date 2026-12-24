@@ -39,11 +39,11 @@ describe('a small world left alone for sixty years', () => {
     expect(saved).toEqual(Array.from({ length: DECADES }, () => true));
   });
 
-  it.fails('does not fill with people', () => {
+  it('does not fill with people', () => {
     expect(Math.max(...budgets.map((b) => b.peoplePerCompany))).toBeLessThanOrEqual(LIMIT.peoplePerCompany);
   });
 
-  it.fails('does not grow heavier than its companies', () => {
+  it('does not grow heavier than its companies', () => {
     expect(Math.max(...budgets.map((b) => b.bytesPerCompany))).toBeLessThanOrEqual(LIMIT.bytesPerCompany);
   });
 

@@ -3,6 +3,7 @@
  * world is read once, so it can be called every month even at full scale.
  */
 import { rightsOnFrozen, seatClaims } from './board';
+import { MAX_POSTS } from './careers';
 import { awaitsPlayer, isBoardVoting } from './governance';
 import { balance, totalCash } from './ledger';
 import { MAX_NET_WORTH_POINTS } from './player';
@@ -83,6 +84,23 @@ function checkFamilies(w: World, report: Report): void {
   }
   const living = Object.values(w.persons).filter((p) => p.deathDay === null).length;
   if (members !== living) report(`families have ${members} members, ${living} people are alive`);
+}
+
+/** The dead who are remembered are nobody among the living, and have a family still. */
+function checkMemory(w: World, report: Report): void {
+  for (const p of Object.values(w.past)) {
+    if (w.persons[p.id] !== undefined) report(`person ${p.id} is both remembered and there`);
+    if (w.families[p.familyId] === undefined) report(`person ${p.id} is remembered without their family`);
+    if (!(p.birthDay <= p.deathDay && p.deathDay <= w.day)) report(`person ${p.id} lived from ${p.birthDay} to ${p.deathDay}`);
+    if (!(p.fame >= 0 && p.fame <= 1)) report(`person ${p.id}: fame is ${p.fame}`);
+    if (p.wealth !== null) checkFinite(report, `wealth of person ${p.id}`, p.wealth);
+    if (p.posts.length > MAX_POSTS) report(`person ${p.id} is remembered for ${p.posts.length} posts`);
+  }
+  for (const [key, posts] of Object.entries(w.careers)) {
+    if (!isAlive(w, Number(key))) report(`career of ${key}: dead or missing`);
+    if (posts.length === 0 || posts.length > MAX_POSTS) report(`career of ${key}: ${posts.length} posts`);
+  }
+  for (const key of Object.keys(w.player?.met ?? {})) if (!isAlive(w, Number(key))) report(`the player has met ${key}: dead or missing`);
 }
 
 /** Fame is a part of 1, for the dead too. */
@@ -473,6 +491,7 @@ export function checkInvariants(w: World): string[] {
   checkInvestors(w, report);
   checkCash(w, report);
   checkFamilies(w, report);
+  checkMemory(w, report);
   checkFame(w, report);
   for (const c of Object.values(w.companies)) checkCompany(w, c, report);
   checkCapTables(w, report);

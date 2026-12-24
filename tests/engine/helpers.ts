@@ -33,6 +33,8 @@ export function mkWorld(seed: number): World {
     cash: {},
     persons: {},
     families: {},
+    past: {},
+    careers: {},
     roles: {},
     talent: [],
     companies: {},

@@ -29,6 +29,32 @@ function keeps(old: unknown, now: unknown): boolean {
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
+/**
+ * Takes from the save of before whoever the game lets go on opening it, having checked that
+ * it may: the dead, unless they mattered, and people with no part in anything. Of the dead
+ * who are still named their name and dates stay.
+ */
+function withoutTheForgotten(raw: any, w: World): any {
+  for (const [id, p] of Object.entries<any>(raw.persons)) {
+    if (w.persons[Number(id)] !== undefined) continue;
+    expect([raw.holdings[id], raw.investorProfiles[id], raw.talent?.includes(p.id) ?? false, p.isPlayer]).toEqual([undefined, undefined, false, false]);
+    const past = w.past[Number(id)];
+    if (past === undefined) expect(raw.news.some((n: any) => n.personId === p.id)).toBe(false);
+    else expect(p).toMatchObject({ firstName: past.firstName, lastName: past.lastName, birthDay: past.birthDay, deathDay: past.deathDay });
+    if (p.deathDay !== null) expect(raw.cash[id] ?? 0).toBe(0);
+    else raw.cash[0] += raw.cash[id] ?? 0;
+    raw.families[p.familyId].memberIds = raw.families[p.familyId].memberIds.filter((other: number) => other !== p.id);
+    delete raw.cash[id];
+    delete raw.persons[id];
+  }
+  for (const [id, family] of Object.entries<any>(raw.families)) {
+    if (w.families[Number(id)] !== undefined) continue;
+    expect(family.memberIds).toEqual([]);
+    delete raw.families[id];
+  }
+  return raw;
+}
+
 /** The posts of a save of before, as they are kept now: by person, each with no area. */
 const postsOf = (roles: any[]) => roles
   .map((r) => ({ ...r, area: null }))
@@ -88,7 +114,8 @@ describe.each([
     delete raw.playerNewsCount;
     delete raw.rng;
     delete raw.nextId;
-    expect(keeps(raw, w)).toBe(true);
+    expect(Object.keys(w.persons).length).toBeLessThan(Object.keys(raw.persons).length);
+    expect(keeps(withoutTheForgotten(raw, w), w)).toBe(true);
     expect(portfolioView(w, w.playerId!)).toHaveLength(held);
     expect(w.settings.pauseThreshold).toBe(0.01);
     expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
@@ -146,7 +173,8 @@ describe('a save of v6-f0413f1, whose boards did not follow the majority of the 
     delete raw.pack.params.team.effects.fameGrowthUpTo;
     // Whoever left a seat has withdrawn their vote.
     for (const m of Object.values<any>(raw.motions)) if (m.body === 'board' && m.status === 'open') delete m.votes;
-    expect(keeps(raw, w)).toBe(true);
+    expect(Object.keys(w.persons).length).toBeLessThan(Object.keys(raw.persons).length);
+    expect(keeps(withoutTheForgotten(raw, w), w)).toBe(true);
     expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
   });
 

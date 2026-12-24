@@ -6,6 +6,7 @@
 import { acceptBid, refuseBid, stepBidsDay, stepBidsMonth } from './bids';
 import { knowsOfBidFor, syncBoard } from './board';
 import { companiesOf, isFounder, transferShares } from './captable';
+import { meet } from './careers';
 import type { Start } from './datapack';
 import { companiesWithAVote, isBoardVoting, isDecidingExit, refreshAttention } from './governance';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
@@ -94,6 +95,8 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     offers: {},
     bids: {},
     insiderSince: {},
+    met: {},
+    everHeld: {},
     netWorthHistory: [],
     careerHistory: [],
   };
@@ -305,6 +308,7 @@ function resolveOffer(
   const { id, companyId, sellerId, shares, pricePerShare } = offer;
   const amount = shares * pricePerShare;
   delete state.offers[id];
+  meet(w, sellerId);
   transfer(w, ESCROW, sellerId, amount, 'purchase');
   if (w.funds[sellerId] !== undefined) distributeExit(w, sellerId, amount);
   onPlayerPurchase(w, player, companyId, amount);

@@ -56,6 +56,8 @@ function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, start
     cash: {},
     persons: {},
     families: {},
+    past: {},
+    careers: {},
     roles: {},
     talent: [],
     companies: {},

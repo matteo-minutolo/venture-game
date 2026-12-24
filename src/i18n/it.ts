@@ -612,10 +612,11 @@ const boardPreview = {
 
 /** The card of a person. */
 const person = {
-  unknown: 'Questa persona non esiste.',
+  unknown: 'Di questa persona non resta traccia: non aveva più parte in nessuna azienda e nessuno ne ha tenuto memoria.',
   me: 'Tu',
   age: '{n} anni',
   dead: 'Non è più in vita',
+  life: '{born} – {died}, {n} anni',
   fame: 'Fama',
   fameHelp:
     'La fama è pubblica e uguale per tutti. Nasce dai risultati: la alzano le aziende portate a crescere, vendute bene o quotate; la abbassano fallimenti e rimozioni.',
@@ -636,6 +637,11 @@ const person = {
   since: 'dal {date}',
   overLimit: 'Oltre il limite: rende meno in ogni incarico operativo.',
   overLimitRule: 'Oltre il limite una persona rende meno in ogni incarico operativo.',
+  wealth: 'Patrimonio alla morte',
+  wealthHelp: 'Quanto si poteva stimare da fuori nel giorno della sua morte.',
+  wealthUnknown: 'Non è noto',
+  pastRoles: 'Incarichi passati',
+  fromTo: 'dal {from} al {to}',
   roles: 'Incarichi',
   noRoles: 'Oggi non ha incarichi in nessuna azienda.',
   noRolesMine: 'Oggi non hai incarichi in nessuna azienda. Con un posto in consiglio lo trovi qui.',

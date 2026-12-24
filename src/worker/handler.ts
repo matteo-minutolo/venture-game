@@ -21,7 +21,7 @@ import { createWorld } from '../engine/worldgen';
 import { textOf } from '../storage/file';
 import { gzip } from '../storage/gzip';
 import type { PackedWorld } from '../storage/saves';
-import { alertsOf, seatsToday } from './alerts';
+import { alertsOf, seatsAfterCommand, seatsToday } from './alerts';
 import type { FromWorker, Speed, TickNotice, ToWorker } from './protocol';
 
 /** At most 10 ticks a second. */
@@ -204,9 +204,9 @@ export function createSimHandler(post: (m: FromWorker) => void, compress = gzip)
         break;
       case 'command': {
         // A seat won or lost by what the player has just done is told with the answer, as one that a day brings is.
-        const before = world === null ? [] : seatsToday(world).map((seat) => JSON.stringify(seat));
+        const before = world === null ? [] : seatsToday(world);
         reply(msg.rid, (w) => applyCommand(sound(w), msg.cmd));
-        const changes = world === null ? [] : seatsToday(world).filter((seat) => !before.includes(JSON.stringify(seat)));
+        const changes = world === null ? [] : seatsAfterCommand(world, before);
         tickNow(false, changes.length > 0 ? [{ kind: 'seat', changes }] : []);
         break;
       }

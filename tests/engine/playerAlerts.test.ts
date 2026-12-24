@@ -293,6 +293,33 @@ describe('the board of the player', () => {
     expect(sent.flatMap((m) => (m.t === 'tick' ? (m.notices ?? []) : []))).toEqual([]);
   });
 
+  it('a seat told of this morning and lost by a command of the same day is told as lost, though the day is back where it began', () => {
+    const { w, player, boss, c } = setup(190_000);
+    syncBoard(w, c);
+    w.day += 1;
+    // Shares that arrive with the day, as when an offer of the player is accepted: the seat is told with that day.
+    transferShares(w, c.id, boss, player, 20_000);
+    syncBoard(w, c);
+    const gained = { companyId: c.id, companyName: c.name, change: 'gained', seats: 1 };
+    expect(alertsOf(w).notices).toEqual([{ kind: 'seat', changes: [gained] }]);
+    w.player!.bids[900] = { id: 900, companyId: c.id, buyerId: mkPerson(w).id, shares: 150_000, pricePerShare: 1, openedDay: w.day, expiresDay: w.day + 10 };
+    transfer(w, WORLD, w.player!.bids[900]!.buyerId, 1_000_000_00, 'seed');
+    refreshAttention(w);
+    const { handler, sent } = play(w);
+    handler.handle({ t: 'speed', speed: 0 });
+    sent.length = 0;
+    handler.handle({ t: 'command', rid: 1, cmd: { c: 'acceptBid', bidId: 900, shares: 150_000 } });
+    expect(sent.find((m) => m.t === 'reply')).toMatchObject({ value: OK });
+    // The log has nothing to say of a day that ends as it began; the notice on the screen would otherwise still say "gained".
+    expect(handler.world!.news.filter((n) => n.kind === 'seatChanged' && n.day === handler.world!.day)).toEqual([]);
+    const told = sent.flatMap((m) => (m.t === 'tick' ? (m.notices ?? []) : []));
+    expect(told).toEqual([{ kind: 'seat', changes: [{ ...gained, change: 'lost', seats: 0 }] }]);
+    // Told once: the next command has nothing to add.
+    sent.length = 0;
+    handler.handle({ t: 'command', rid: 2, cmd: { c: 'setAutoPause', on: true } });
+    expect(sent.flatMap((m) => (m.t === 'tick' ? (m.notices ?? []) : []))).toEqual([]);
+  });
+
   it('a seat won or lost is told without stopping time', () => {
     const { w, player, boss, c } = setup(190_000);
     syncBoard(w, c);

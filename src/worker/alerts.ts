@@ -1,6 +1,7 @@
 /** What a day has brought for the player to decide, and whether it is worth stopping time. */
 import { isoFromDay } from '../engine/calendar';
 import { stake } from '../engine/captable';
+import { seatsOf } from '../engine/board';
 import { asksPlayer } from '../engine/governance';
 import type { Id, Round, World } from '../engine/types';
 import { companyOf } from '../engine/util';
@@ -28,6 +29,27 @@ export function seatsToday(w: World): SeatAlert[] {
     changes.unshift({ companyId, companyName, change: lost ? 'lost' : 'gained', seats });
   }
   return changes;
+}
+
+/**
+ * The seats to tell of after a command, given those of today as they were before it.
+ * What the log now says and did not say before is told as it is. Where the command has
+ * brought a company back to the seats the day began with, the log says nothing of that
+ * day any more, but the player has been told of the first half: they are told of the way
+ * back too, with the seats they have now.
+ */
+export function seatsAfterCommand(w: World, before: SeatAlert[]): SeatAlert[] {
+  const now = seatsToday(w);
+  const known = before.map((seat) => JSON.stringify(seat));
+  const fresh = now.filter((seat) => !known.includes(JSON.stringify(seat)));
+  const undone = before
+    .filter(({ companyId }) => !now.some((seat) => seat.companyId === companyId))
+    .map(({ companyId, companyName, change }): SeatAlert => {
+      const company = w.companies[companyId];
+      const seats = company === undefined || w.playerId === null ? 0 : seatsOf(company, w.playerId);
+      return { companyId, companyName, change: change === 'gained' ? 'lost' : 'gained', seats };
+    });
+  return [...undone, ...fresh];
 }
 
 /**

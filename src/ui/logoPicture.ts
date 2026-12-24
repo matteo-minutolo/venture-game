@@ -11,8 +11,10 @@ const SVG = 'http://www.w3.org/2000/svg', XLINK = 'http://www.w3.org/1999/xlink'
 const SIDE = 256;
 const MAX_NODES = 3000;
 const MAX_DEPTH = 40;
-/** Of the shapes there are, each counted again for every time something is cut, masked or coloured with it. */
+/** Of the shapes there are, by the length of their outlines, each counted again for every time something is cut, masked or coloured with it. */
 const MAX_WORK = 20_000;
+/** Letters of an outline that count as one shape more: some twenty lines or curves. */
+const OUTLINE = 100;
 const DRAW_MS = 3000;
 
 const SHAPES = new Set(['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon']);
@@ -95,13 +97,14 @@ export function safeSvg(text: string): string | null {
 function rebuilt(root: Element): Document {
   const frame = frameOf(root);
   const out = document.implementation.createDocument(SVG, 'svg');
-  /** How many elements there are in each that can be referred to, itself included. */
+  /** The work it takes to draw each element that can be referred to, what is inside it included. */
   const sizes = new Map<string, number>();
   const references: string[] = [];
   /** Gradients that take their colours from another. */
   const heirs = new Map<string, string>();
   let nodes = 0;
   let shapes = 0;
+  let work = 0;
 
   const copyAttributes = (from: Element, to: Element, isCutting: boolean) => {
     for (const [name, value] of attributesOf(from)) {
@@ -123,10 +126,10 @@ function rebuilt(root: Element): Document {
     }
   };
 
-  /** Copies what is inside; returns how many elements it was. */
+  /** Copies what is inside; returns the work it takes to draw it. */
   const copyInside = (from: Element, to: Element, depth: number, isCutting: boolean): number => {
     if (depth > MAX_DEPTH) refuse('depth');
-    let count = 0;
+    let sum = 0;
     for (const child of from.children) {
       const { localName } = child;
       if (/^(script|foreignobject)$/i.test(localName)) refuse(localName);
@@ -139,13 +142,17 @@ function rebuilt(root: Element): Document {
       const copy = out.createElementNS(SVG, localName);
       const cuts = isCutting || CUTTERS.has(localName);
       copyAttributes(child, copy, cuts);
-      const size = 1 + copyInside(child, copy, depth + 1, cuts);
+      const outline = (copy.getAttribute('d') ?? copy.getAttribute('points') ?? '').length;
+      const own = 1 + Math.floor(outline / OUTLINE);
+      work += own;
+      const size = own + copyInside(child, copy, depth + 1, cuts);
       const id = copy.getAttribute('id');
-      if (id !== null) sizes.set(id, size);
+      // Of two with the same name, the one that costs more.
+      if (id !== null) sizes.set(id, Math.max(size, sizes.get(id) ?? 0));
       to.appendChild(copy);
-      count += size;
+      sum += size;
     }
-    return count;
+    return sum;
   };
 
   const target = out.documentElement;
@@ -158,7 +165,7 @@ function rebuilt(root: Element): Document {
   copyInside(root, target, 0, false);
   if (shapes === 0) refuse('nothing to draw');
   if ([...heirs.values()].some((id) => heirs.has(id))) refuse('gradients of gradients');
-  if (references.reduce((sum, id) => sum + (sizes.get(id) ?? 0), nodes) > MAX_WORK) refuse('work');
+  if (references.reduce((sum, id) => sum + (sizes.get(id) ?? 0), work) > MAX_WORK) refuse('work');
   const [, , width, height] = frame as [number, number, number, number];
   const scale = SIDE / Math.max(width, height);
   target.setAttribute('viewBox', frame.join(' '));

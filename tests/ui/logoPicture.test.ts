@@ -65,6 +65,19 @@ describe('safeSvg', () => {
     expect(safeSvg(svg(inside))).toBeNull();
   });
 
+  it('counts how long the outline is of what cuts many shapes, not only how many outlines there are', () => {
+    const outline = (points: number) => `M0 0${'L3 7'.repeat(points)}`;
+    const cut = (points: number, times: number) =>
+      svg(`<clipPath id="a"><path d="${outline(points)}"/></clipPath>${'<path clip-path="url(#a)" d="M0 0h9v9z"/>'.repeat(times)}`);
+    // 75 kB that would stop the page for twenty seconds.
+    expect(safeSvg(cut(9000, 1000))).toBeNull();
+    // Nor by saying later that it is another one: what is drawn is the first.
+    expect(safeSvg(cut(9000, 1000).replace('</svg>', '<clipPath id="a"><path d="M0 0h1"/></clipPath></svg>'))).toBeNull();
+    expect(safeSvg(cut(9000, 2))).not.toBeNull();
+    expect(safeSvg(cut(20, 1000))).not.toBeNull();
+    expect(safeSvg(svg(`<path d="${outline(24_000)}"/>`))).not.toBeNull();
+  });
+
   it('refuses entities, and what is not an SVG', () => {
     expect(safeSvg(`<!DOCTYPE svg [<!ENTITY a "aaaa">]>${svg('<path d="M0 0h1"/>')}`)).toBeNull();
     expect(safeSvg(`<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">${svg('<path d="M0 0h1"/>')}`)).not.toBeNull();

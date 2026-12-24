@@ -47,6 +47,47 @@ export interface Person {
   isPlayer: boolean;
 }
 
+/** A post somebody held; the name of the company is copied, for the company may be forgotten. */
+export interface PastPost {
+  companyId: Id;
+  companyName: string;
+  kind: RoleKind;
+  /** Of an executive; null otherwise. */
+  area: ExecArea | null;
+  from: Day;
+  to: Day;
+  /** Whether the company was then listed or established. */
+  major: boolean;
+}
+
+/** What stays of somebody who has died and mattered, or is still named somewhere (kept by memory.ts). */
+export interface Past {
+  id: Id;
+  firstName: string;
+  lastName: string;
+  sex: 'm' | 'f';
+  birthDay: Day;
+  deathDay: Day;
+  familyId: Id;
+  /** Ids that may be of nobody the world remembers: whoever reads them shows what there is. */
+  parentIds: Id[];
+  spouseIds: Id[];
+  childIds: Id[];
+  /** The most important first (see careers.ts). */
+  posts: PastPost[];
+  /** What everybody could tell they were worth when they died; null if nobody wrote it down. */
+  wealth: { low: Cents; high: Cents } | null;
+  /** 0..1, to the hundredth: public, like that of the living. */
+  fame: number;
+  /**
+   * Why they are remembered: they were the player, of the player's family, had to do with
+   * the player, led a listed or established company, owned a tenth or more of a listed one,
+   * were famous, or among the richest who died that year. With no reason, the record
+   * stays only while something in the world names them.
+   */
+  why: ('player' | 'kin' | 'met' | 'leader' | 'owner' | 'famous' | 'rich')[];
+}
+
 export interface Family {
   id: Id;
   name: string;
@@ -491,6 +532,10 @@ export interface PlayerState {
   bids: Record<Id, Bid>;
   /** By company, the day from which the stake has been enough to see it from within. */
   insiderSince: Record<Id, Day>;
+  /** Whoever the player has had to do with and is alive, and since when (kept by careers.ts). */
+  met: Record<Id, Day>;
+  /** Every company the player has ever held shares of, gone or not, and the day they first did. */
+  everHeld: Record<Id, Day>;
   /** Monthly, as far as the player can tell what they own is worth; the last 600. */
   netWorthHistory: { day: Day; value: Cents }[];
   /** One point each 1 January, the last 100: for the career screen. */
@@ -511,6 +556,10 @@ export interface World {
   cash: Record<Id, Cents>;
   persons: Record<Id, Person>;
   families: Record<Id, Family>;
+  /** The dead who are remembered; none of them is in `persons` (kept by memory.ts). */
+  past: Record<Id, Past>;
+  /** By living person, the posts that ended and are worth telling (kept by careers.ts). */
+  careers: Record<Id, PastPost[]>;
   /**
    * By person, the posts they hold (kept by roles.ts): each list by ascending company,
    * then kind, then area; nobody without a post is listed.

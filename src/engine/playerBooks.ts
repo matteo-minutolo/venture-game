@@ -4,6 +4,7 @@
  * player.ts can build on those modules without a cycle.
  */
 import { transferShares } from './captable';
+import { meet, meetThoseOf } from './careers';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
 import { WORLD } from './types';
@@ -30,6 +31,8 @@ function payTax(w: World, taxable: Cents): Cents {
 export function onPlayerPurchase(w: World, holderId: Id, companyId: Id, paid: Cents): void {
   const player = playerOf(w);
   if (player?.id !== holderId || paid === 0) return;
+  player.state.everHeld[companyId] ??= w.day;
+  meetThoseOf(w, companyOf(w, companyId));
   const { costBasis, costDay } = player.state;
   const before = costBasis[companyId] ?? 0;
   const since = costDay[companyId];
@@ -100,6 +103,7 @@ export function sellPrivate(
 ): void {
   const player = playerOf(w)!;
   const amount = shares * pricePerShare;
+  meet(w, buyerId);
   transfer(w, buyerId, player.id, amount, 'purchase');
   onPlayerProceeds(w, companyId, 'sale', amount, shares);
   transferShares(w, companyId, player.id, buyerId, shares);

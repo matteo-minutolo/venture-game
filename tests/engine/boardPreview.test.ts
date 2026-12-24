@@ -120,6 +120,8 @@ function compare(w: World, player: Id, companies: number): { compared: number; v
   for (const id of w.companyIds.slice(0, companies)) {
     const c = w.companies[id]!;
     if (c.sharesOutstanding === 0) continue;
+    // Whoever buys on the day of the foundation counts as a founder, which no preview says: a day that lasts one day.
+    if (c.foundedDay === w.day) continue;
     const voting = isBoardVoting(w, c);
     for (const deal of dealsOn(w, c, player)) {
       const what = `company ${id}${voting ? ' (voting)' : ''}: ${deal.what}`;

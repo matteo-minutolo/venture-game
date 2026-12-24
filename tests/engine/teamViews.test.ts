@@ -137,7 +137,7 @@ describe('who governs a company', () => {
     for (const obs of [player, WORLD]) {
       for (const id of Object.keys(w.persons).slice(0, 300).map(Number)) {
         const card = personView(w, obs, id)!;
-        if (id !== obs) expect(card.skillStars.high - card.skillStars.low).toBeGreaterThanOrEqual(1);
+        if (id !== obs) expect(card.skillStars!.high - card.skillStars!.low).toBeGreaterThanOrEqual(1);
         expectNothingHidden(card, `person ${id} for ${obs}`);
       }
       expectNothingHidden(fameRankingView(w, obs, 100), 'the fame ranking');
@@ -247,7 +247,7 @@ describe('the card of a person', () => {
     const { w, player } = world();
     w.persons[player]!.skill = 0.6;
     expect(personView(w, player, player)!.skillStars).toEqual({ low: 3.5, high: 3.5 });
-    const seen = personView(w, WORLD, player)!.skillStars;
+    const seen = personView(w, WORLD, player)!.skillStars!;
     expect(seen.high - seen.low).toBeGreaterThanOrEqual(1);
     const dead = mkPerson(w, { deathDay: w.day - 10 });
     expect(personView(w, player, dead.id)).toMatchObject({ alive: false, roles: [] });

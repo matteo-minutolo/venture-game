@@ -238,6 +238,8 @@ const SHAPE: Record<keyof World, Kind> = {
   cash: 'record',
   persons: 'record',
   families: 'record',
+  past: 'record',
+  careers: 'record',
   roles: 'record',
   talent: 'array',
   companies: 'record',
@@ -442,13 +444,24 @@ function damageIn(w: World): string[] {
   for (const [key, motion] of Object.entries<unknown>(w.motions)) {
     if (isRecord(motion)) motionDamage(`motions.${key}`, motion, problems, numbers);
   }
+  // Read by the page of a person, and each 1 January by who is remembered.
+  for (const [key, past] of Object.entries<unknown>(w.past)) {
+    numbers(`past.${key}`, past, ['birthDay', 'deathDay', 'familyId', 'fame']);
+    if (isRecord(past)) for (const list of ['posts', 'why']) if (!Array.isArray(past[list])) problems.push(`past.${key}.${list}: not a list`);
+  }
+  for (const [key, posts] of Object.entries<unknown>(w.careers)) {
+    if (!Array.isArray(posts)) problems.push(`careers.${key}: not a list`);
+  }
+  for (const list of ['met', 'everHeld'] as const) {
+    if (w.player !== null && !isRecord(w.player[list])) problems.push(`player.${list}: not a record`);
+  }
   // Written to every 1 January (see `stepFameYear`).
   const career: unknown = w.player?.careerHistory;
   if (w.player !== null && !Array.isArray(career)) problems.push('player.careerHistory: not a list');
   else if (Array.isArray(career)) {
     career.forEach((year: unknown, i) => numbers(`player.careerHistory.${i}`, year, ['day', 'fame', 'skill']));
   }
-  for (const name of ['persons', 'companies', 'funds'] as const) {
+  for (const name of ['persons', 'past', 'companies', 'funds'] as const) {
     for (const [key, entry] of Object.entries<unknown>(w[name])) {
       if (!isRecord(entry) || entry.id !== Number(key)) {
         problems.push(`${name}.${key}: not an entry with that id`);

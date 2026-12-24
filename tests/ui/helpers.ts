@@ -128,7 +128,7 @@ export function governance(change: Partial<GovernanceView> = {}): GovernanceView
 /** Lia Sala, who looks after the finance of Alfa and sits on the board of Beta. */
 export function personView(change: Partial<PersonView> = {}): PersonView {
   return {
-    id: 301, name: 'Lia Sala', age: 44, alive: true, isPlayer: false, fameStars: 2.5, skillStars: { low: 2, high: 3.5 },
+    id: 301, name: 'Lia Sala', age: 44, bornIso: '1983-02-11', alive: true, diedIso: null, wealthAtDeath: null, pastRoles: [], isPlayer: false, fameStars: 2.5, skillStars: { low: 2, high: 3.5 },
     attention: 55, attentionLimit: 100,
     roles: [
       { companyId: 20, companyName: 'Alfa', kind: 'cLevel', area: 'finance', sinceIso: '2026-03-01' },

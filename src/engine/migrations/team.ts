@@ -52,6 +52,8 @@ export const TEAM_FOR_OLD_GAMES: TeamParams = {
   effects: {
     commercialGrowth: 0,
     fameGrowth: 0,
+    // A level, not an effect: with no growth from fame it changes nothing.
+    fameGrowthUpTo: 1,
     operationsCosts: 0,
     financeOverhead: 0,
     financeRoundPrice: 0,

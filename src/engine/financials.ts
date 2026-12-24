@@ -46,7 +46,8 @@ export function growthParts(
     quality: p.qualityGrowth * (c.quality - AVERAGE),
     ceo: p.ceoGrowth * (leadSkill(w, c) - AVERAGE),
     commercial: effects.commercialGrowth * (areaSkill(w, c, 'commercial') - AVERAGE),
-    fame: effects.fameGrowth * (leadFame(w, c) - w.pack.params.fame.centre),
+    // Being known brings customers up to a point: beyond it, everybody who would come has heard of them.
+    fame: effects.fameGrowth * (Math.min(leadFame(w, c), effects.fameGrowthUpTo) - w.pack.params.fame.centre),
     course: steers ? course[c.course].growthM : 0,
   };
 }

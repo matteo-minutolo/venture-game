@@ -271,13 +271,14 @@ export class SmallWorker {
   /** The simulation stops in the middle of a day, as it would for a mistake in the game. */
   crash(): void {
     const w = this.handler.world!;
-    const { macro } = w;
-    Object.assign(w, { macro: null });
+    // Something every day reads, whatever happens in it: not every day somebody looks at the mood of the market.
+    const { macro, motionIds } = w;
+    Object.assign(w, { macro: null, motionIds: null });
     this.handler.handle({ t: 'speed', speed: 'max' });
     try {
       this.handler.runSlice(0, () => 0);
     } catch (error) {
-      Object.assign(w, { macro });
+      Object.assign(w, { macro, motionIds });
       const message = String(error);
       this.onerror?.({ message });
       for (const cb of this.listeners) cb({ message });

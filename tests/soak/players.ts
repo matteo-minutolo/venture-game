@@ -472,12 +472,15 @@ export interface Results {
 }
 
 /**
- * The first seed of the worlds, with players or left alone. From 401 nothing was tuned, and the range was
- * chosen before any result on it was known; the economy was tuned on 1 to 20, and
- * earlier versions of it were tested on 101 to 110, 201 to 220 and 301 to 320.
- * `SOAK_FIRST_SEED=1` runs the suite on the tuning seeds instead, while numbers may still change.
+ * The first seed of the worlds, with players or left alone. From 501 nothing was tuned, and the
+ * range (501 to 530) was chosen before any result on it was known: it is that of the final run of
+ * delivery 2A (teams and boards), whose economy was tuned on 1 to 30. Spent before: 401 to 430,
+ * the final run of layer 1; 101 to 110, 201 to 220, 301 to 320 and 951 to 980, earlier runs and
+ * reviews. If a number changes after a final run has been seen, the next one takes 531 to 560,
+ * then 561 to 590. `SOAK_FIRST_SEED=1` runs the suite on the tuning seeds instead, while numbers
+ * may still change.
  */
-const FIRST_SEED = Number(process.env.SOAK_FIRST_SEED ?? 401);
+const FIRST_SEED = Number(process.env.SOAK_FIRST_SEED ?? 501);
 export const soakSeeds = (n: number) => Array.from({ length: n }, (_, i) => FIRST_SEED + i);
 
 /** Plays 20 years, unless told otherwise, by the rule in the world of each seed, and prints the results. */

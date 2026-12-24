@@ -73,7 +73,7 @@ console.log(`${n} young companies with sales, ${values.seeds} after ${values.yea
 console.log('Monthly growth, a good one against a poor one (90th against 10th of 100) | the best against the worst there can be');
 const best = {
   idea: model.qualityGrowth * 0.96, ceo: model.ceoGrowth * 0.8, commercial: effects.commercialGrowth * 0.8,
-  fame: effects.fameGrowth * 1,
+  fame: effects.fameGrowth * effects.fameGrowthUpTo,
 };
 for (const key of ['idea', 'ceo', 'commercial', 'fame'] as const) {
   console.log(`  ${key.padEnd(11)} ${pct(gap(samples[key]!)).padStart(7)} a month | ${pct(best[key]).padStart(7)}   (median company ${pct(quantile(samples[key]!, 0.5))})`);

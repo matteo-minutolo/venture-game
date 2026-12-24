@@ -339,6 +339,8 @@ describe('stepCompanyMonth', () => {
     const w = mkWorld(9);
     const { noiseSd, baseGrowth } = w.pack.params.model;
     noiseSd.growth = noiseSd.decline = 0;
+    // Whatever the pack gives the ordinary company of each stage: here one grows and one shrinks.
+    baseGrowth.growth = 0.01;
     baseGrowth.decline = -0.05;
     const up = mkCompany(w, { stage: 'growth', revenueM: 500_000_00, employees: 30 });
     const down = mkCompany(w, { stage: 'decline', revenueM: 500_000_00, employees: 60 });

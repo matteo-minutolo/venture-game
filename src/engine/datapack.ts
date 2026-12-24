@@ -427,6 +427,8 @@ export interface TeamParams {
     commercialGrowth: number;
     /** Monthly growth per point of lead fame above `fame.centre`. */
     fameGrowth: number;
+    /** The lead fame beyond which more fame brings no more growth: a level, not an effect. */
+    fameGrowthUpTo: number;
     /** Part of costs saved per point of operations skill. */
     operationsCosts: number;
     /** Part of overhead saved per point of finance skill. */
@@ -893,6 +895,7 @@ const teamSchema: z.ZodType<TeamParams> = z.strictObject({
   effects: z.strictObject({
     commercialGrowth: nonNegative,
     fameGrowth: nonNegative,
+    fameGrowthUpTo: fraction,
     operationsCosts: fraction,
     financeOverhead: fraction,
     financeRoundPrice: fraction,

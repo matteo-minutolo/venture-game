@@ -58,13 +58,13 @@
     "baseGrowth": {
       "idea": 0,
       "seed": 0,
-      "early": -0.021,
-      "growth": -0.0175,
-      "mature": -0.0036,
+      "early": -0.022,
+      "growth": -0.0185,
+      "mature": -0.0028,
       "decline": -0.015
     },
-    "qualityGrowth": 0.062,
-    "ceoGrowth": 0.053,
+    "qualityGrowth": 0.068,
+    "ceoGrowth": 0.057,
     "traitWeight": {
       "idea": 0,
       "seed": 1,
@@ -379,6 +379,7 @@
     "effects": {
       "commercialGrowth": 0.05,
       "fameGrowth": 0.05,
+      "fameGrowthUpTo": 0.6,
       "operationsCosts": 0.1,
       "financeOverhead": 0.2,
       "financeRoundPrice": 0.1,

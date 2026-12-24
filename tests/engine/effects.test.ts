@@ -85,23 +85,27 @@ describe('growth', () => {
   });
 
   it('a famous CEO or Chair brings customers', () => {
-    const { fameGrowth, chairFameWeight } = world().pack.params.team.effects;
+    const { fameGrowth, chairFameWeight, fameGrowthUpTo: top } = world().pack.params.team.effects;
+    expect(top).toBeGreaterThan(0.3);
     const led = (fame: number) => {
       const w = world();
       const { c, ceo } = company(w);
       ceo.repIndustry = fame;
       return { w, c };
     };
-    const [famous, plain] = [led(0.8), led(0.3)];
+    const [famous, plain] = [led(top), led(0.3)];
     expect(growthParts(famous.w, famous.c).fame - growthParts(plain.w, plain.c).fame)
-      .toBeCloseTo(fameGrowth * 0.5, 12);
+      .toBeCloseTo(fameGrowth * (top - 0.3), 12);
+    // Beyond that level more fame brings nothing more: everybody who would come has heard of them.
+    const star = led(1);
+    expect(growthParts(star.w, star.c).fame).toBe(growthParts(famous.w, famous.c).fame);
     expect(growthParts(plain.w, plain.c).fame).toBeCloseTo(fameGrowth * (0.3 - plain.w.pack.params.fame.centre), 12);
     // A famous Chair counts for their part of the lead fame.
     const before = growthParts(plain.w, plain.c).fame;
-    chair(plain.w, plain.c, 0.8);
-    expect(growthParts(plain.w, plain.c).fame - before).toBeCloseTo(fameGrowth * chairFameWeight * 0.5, 12);
+    chair(plain.w, plain.c, 0.5);
+    expect(growthParts(plain.w, plain.c).fame - before).toBeCloseTo(fameGrowth * chairFameWeight * 0.2, 12);
     const other = led(0.3);
-    expect(monthOf(famous.w, famous.c) - monthOf(other.w, other.c)).toBeCloseTo(fameGrowth * 0.5, 7);
+    expect(monthOf(famous.w, famous.c) - monthOf(other.w, other.c)).toBeCloseTo(fameGrowth * (top - 0.3), 7);
   });
 
   it('the course trades growth for cash', () => {
@@ -175,8 +179,8 @@ describe('growth', () => {
 
   it('for a young company people can count more than the idea', () => {
     const { model, team: { effects }, fame } = loadDataPack(rawFittizioIt).params;
-    // The best against the worst in everything: skill from 0.1 to 0.9, fame from the centre to the top.
-    const people = (model.ceoGrowth + effects.commercialGrowth) * 0.8 + effects.fameGrowth * (1 - fame.centre);
+    // The best against the worst in everything: skill from 0.1 to 0.9, fame from the centre to where it stops counting.
+    const people = (model.ceoGrowth + effects.commercialGrowth) * 0.8 + effects.fameGrowth * (effects.fameGrowthUpTo - fame.centre);
     expect(people).toBeGreaterThan(model.qualityGrowth * 0.8);
     expect(model.traitWeight.seed).toBeGreaterThan(0);
   });

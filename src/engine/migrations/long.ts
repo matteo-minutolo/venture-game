@@ -48,6 +48,7 @@ function toLongPlayer(raw: any): any {
 const LONG = {
   ramp: [0, 30],
   room: { from: 0.3, push: 0.04, max: 0.012, thinBelow: 0.2, thinPush: 0.01, thinBirths: 2, foreseen: 36 },
+  growthSeen: 0,
   ageingM: 0.001,
   overtaken: {
     afterYears: 30, hazardY: 0.02, perShare: 0.5, hazardMax: 0.12,

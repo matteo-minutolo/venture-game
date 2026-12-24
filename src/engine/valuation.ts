@@ -2,7 +2,7 @@
 import { cycleOnPrice } from './cycles';
 import { sectorById } from './datapack';
 import { balance } from './ledger';
-import { challengeOnPrice, roomOnPrice } from './longRun';
+import { challengeOnPrice, ramp, roomOnPrice } from './longRun';
 import { areaSkill, AVERAGE_SKILL } from './roles';
 import type { Cents, Company, MonthPoint, World } from './types';
 
@@ -191,7 +191,23 @@ function businessValue(w: World, c: Company): number {
   const value =
     (maturity < 1 ? (1 - maturity) * valueForSales(w, c) : 0) +
     (maturity > 0 ? maturity * valueForProfits(w, c) : 0);
-  return value * cycleOnPrice(w, c) * challengeOnPrice(w, c) * roomOnPrice(w, c);
+  return value * cycleOnPrice(w, c) * challengeOnPrice(w, c) * roomOnPrice(w, c) * growthOnPrice(w, c);
+}
+
+/** Growth or shrinking of the sales in a year beyond which the price of an established company does not follow. */
+const GROWTH_SEEN_UP_TO = 0.5;
+
+/**
+ * In an old economy, where some sectors fill up for years, what the growth of its sales
+ * does to the price of an established company, which goes for its profits alone otherwise:
+ * whoever bought those growing the fastest, by the accounts everybody reads, would find
+ * every price behind.
+ */
+function growthOnPrice(w: World, c: Company): number {
+  const slope = c.maturity * ramp(w) * w.pack.params.model.long.growthSeen;
+  const sales = slope > 0 ? revenueByYear(c.history) : null;
+  if (sales === null) return 1;
+  return 1 + slope * Math.min(GROWTH_SEEN_UP_TO, Math.max(-GROWTH_SEEN_UP_TO, sales.last / sales.before - 1));
 }
 
 /**

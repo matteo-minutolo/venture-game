@@ -92,13 +92,13 @@ const NAP = blob('12,10! 84,10! 87,20 84,34! 12,34! 9,22', 0.3);
 export const PAINTROLLER = (): Drawing => [
   ...form(blob('12,36! 84,36! 84,60! 78,62 75,70 71,63 60,62 57,80 52,81 49,64 38,62 34,72 29,72 27,62 12,60!', 0.32), (x, y) => clamp((x - 50) / 60 + (y - 46) / 50), { angle: 90, gap: 1.9, thick: 1.2, step: 7 }, 1),
   stroke(INK, 5.6, 'M86 22H97V50H62V66'), stroke(PAPER, 3.4, 'M86 22H97V50H62V66'), fine(stroke(INK, 0.8, 'M98 24V51H63V66')),
-  fill(PAPER, NAP), hairs(NAP, (x, y) => clamp(0.35 + (y - 18) / 18 + (x - 50) / 200), () => 80, { long: 4.4, gap: 2.7, thick: 1.4 }), stroke(INK, 1.2, NAP), ...form(oval(85, 22, 4.4, 12), (x, y) => clamp(0.4 + (y - 18) / 20), { angle: 0, gap: 1.5 }, 1.1), fill(INK, oval(85.4, 22, 1.4, 3)),
+  fill(PAPER, NAP), hairs(NAP, (x, y) => clamp(0.35 + (y - 18) / 18 + (x - 50) / 200), () => 80, { long: 4.4, gap: 2.7, thick: 1.4 }), stroke(INK, 1.2, NAP), ...form(oval(85, 22, 4.4, 12), (_, y) => clamp(0.4 + (y - 18) / 20), { angle: 0, gap: 1.5 }, 1.1), fill(INK, oval(85.4, 22, 1.4, 3)),
   ...form(blob('58,64! 66,64! 67,70 66,76 69,86 68,99 64,103 60,103 56,99 55,86 58,76 57,70', 0.32), (x) => clamp((x - 59) / 9), { angle: 90, gap: 1.5, thick: 1.4, step: 5 }, 1.2), stroke(INK, 0.9, 'M57.6 72H66.4'),
 ];
 
 const BRISTLE = blob('28,42! 72,42! 74,20 72,4 66,-6! 62,-1 56,-9! 50,-3 45,-10! 40,-2 34,-7! 28,2 26,20', 0.3);
 export const BRUSH = (): Drawing => turned([
-  fill(PAPER, BRISTLE), hairs(BRISTLE, (x, y) => clamp(0.5 + (x - 50) / 50 + (y - 24) / 60), (x) => -90 + (x - 50) * 0.24, { long: 13, gap: 2.5, thick: 1.3 }), stroke(INK, 1.15, BRISTLE), fill(INK, blob('29,30! 34,20 38,27 44,12 50,25 56,14 61,26 67,18 71,30! 72,42! 28,42!', 0.3)),
+  fill(PAPER, BRISTLE), hairs(BRISTLE, (x, y) => clamp(0.5 + (x - 50) / 50 + (y - 24) / 60), (x) => (x - 50) * 0.24 - 90, { long: 13, gap: 2.5, thick: 1.3 }), stroke(INK, 1.15, BRISTLE), fill(INK, blob('29,30! 34,20 38,27 44,12 50,25 56,14 61,26 67,18 71,30! 72,42! 28,42!', 0.3)),
   ...form(box(26, 40, 48, 18), (x) => clamp((x - 38) / 36), { angle: 90, gap: 1.6, thick: 1.4, step: 8 }, 1.2), stroke(INK, 0.9, 'M26 44L74 44', 'M26 54L74 54'), fine(fill(INK, ...times(6, (i) => oval(31 + i * 7.6, 49, 1.1)))),
   ...form(blob('28,58! 72,58! 68,66 58,72 55,84 58,100 57,112 50,117 43,112 42,100 45,84 42,72 32,66', 0.34), (x, y) => clamp(0.1 + (x - 50) / 14 - Math.max(0, 74 - y) / 60), { angle: 88, gap: 1.6, thick: 1.4, step: 6 }, 1.2), fill(INK, oval(50, 109, 2.6)),
 ], 38);

@@ -48,6 +48,21 @@ Chi non studia e non lavora resta fermo. Un fallimento insegna qualcosa ma costa
 - **Esperienza e successi:** un ottimo affare o una grande crescita del valore di un'azienda può alzarlo di mezza stella. Vale poche volte nella vita, sempre più raro vicino alle cinque stelle, e solo per risultati veri: conta il guadagno realizzato o la crescita durata almeno due anni, non un prezzo salito per un mese. **[Proposta: i limiti contro le scorciatoie]**
 - **Età:** un giovane ha davanti più spazio di un anziano. Dai 45 anni la distanza che resta si accorcia piano; dopo i 70 anche le capacità di oggi calano lentamente. **[Proposta: le età]**
 
+### Da dove si parte **[Deciso dal committente, 24 dicembre 2026]**
+Famiglia, formazione, tratti, età ed esperienza già fatta influiscono **sia sulle capacità di oggi sia sul potenziale**, per il personaggio del giocatore e per tutti quelli creati dal gioco, all'inizio e durante la partita. Un giovane non parte da una stella per forza: chi ha studiato bene, ha talento e tratti adatti può averne già due e mezzo o tre a vent'anni in ciò che sa fare.
+
+Valori di partenza da tarare **[Proposta]**, nella capacità più adatta alla persona:
+
+| A 20–25 anni | Oggi | Potenziale |
+|---|---|---|
+| Poca formazione, tratti neutri | 1–1,5 | 2–3 |
+| Buona formazione | 1,5–2,5 | 3–4 |
+| Ottima formazione, tratti adatti, famiglia del mestiere | 2,5–3,5 | 4–5 |
+
+- La formazione sposta soprattutto la capacità del proprio indirizzo; i tratti ne alzano alcune e ne abbassano altre.
+- Chi viene creato già adulto ha anche l'effetto degli anni di lavoro, coerente con la sua storia.
+- Nella consegna B dello strato 2, prima che esistano tratti e scuola, ogni persona riceve già una formazione e un'inclinazione, in forma semplice, che agiscono su oggi e potenziale. Lo strato 3 le arricchisce senza rifarle.
+
 ### Cinque capacità **[Deciso, 24 dicembre 2026]**
 Oggi ogni persona ha una sola capacità, usata per qualunque incarico. Ne avrà cinque, ognuna con il valore di oggi e il proprio potenziale: **Guida, Finanza, Operazioni, Commerciale, Prodotto**. Un ottimo direttore finanziario può essere un amministratore mediocre, e la scelta di chi mettere dove diventa interessante. In elenco si vede solo quella che conta per il posto; tutte e cinque sulla scheda.
 
@@ -85,8 +100,8 @@ Sistema a punti che dichiara la difficoltà, in cinque passi con anteprima della
 
 1. **Chi sei:** nome, sesso, età, luogo, ritratto.
 2. **Famiglia d'origine:** sconosciuta, benestante, imprenditori locali, famiglia famosa. Decide patrimonio, contatti e **fama di partenza**: uno sconosciuto parte da una stella, chi viene da una famiglia famosa parte avanti. **[Deciso]** Di norma non oltre tre stelle. **[Proposta]**
-3. **Studi:** scuola e indirizzo. Alzano capacità e potenziale, costano anni o denaro.
-4. **Tratti.**
+3. **Studi:** scuola e indirizzo. Alzano capacità di oggi e potenziale, costano anni o denaro.
+4. **Tratti.** Anche questi cambiano capacità di oggi e potenziale, e la schermata lo mostra subito in stelle.
 5. **Riepilogo:** capacità e potenziale in stelle, fama, soldi, punteggio di difficoltà.
 
 La fama porta clienti con la tabella decisa dal committente (1 stella 0%, 2 +10%, 3 +20%, 4 +30%, 5 +50% di vendite in un anno).

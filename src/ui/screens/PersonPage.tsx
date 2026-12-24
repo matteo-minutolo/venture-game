@@ -6,6 +6,7 @@ import { fill, it } from '../../i18n/it';
 import { Fame } from '../components/Governance';
 import { Link } from '../components/Link';
 import { Fact, Panel } from '../components/Panel';
+import { RealPersonNote } from '../components/RealNames';
 import { Stars } from '../components/Stars';
 import { useSimQuery } from '../useSimQuery';
 
@@ -80,6 +81,7 @@ function Card({ person }: { person: PersonView }) {
             {!person.alive && <span className="tag tag-void">{t.dead}</span>}
           </p>
         </div>
+        <RealPersonNote realName={person.realName} />
       </header>
       <dl className="figures person-figures">
         <Fact label={t.fame} help={t.fameHelp}>

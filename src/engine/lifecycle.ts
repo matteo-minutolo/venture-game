@@ -2,6 +2,7 @@
 import { cancelAllShares, holdersOf, issueShares } from './captable';
 import { sectorById } from './datapack';
 import { onCompanyEvent } from './fame';
+import { drawnNameOf, forgetDrawnName, freeCompanyName, shownNames } from './identities';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { nameTarget } from './knowledge';
 import { balance, newId, transfer } from './ledger';
@@ -31,7 +32,7 @@ const QUALITY = { mean: 0.45, sd: 0.2, min: 0.02, max: 0.98 };
 const NAME_ATTEMPTS = 10;
 
 /**
- * How many live companies bear each name, kept beside the world and never saved:
+ * How many live companies were given each name by the game, kept beside the world and never saved:
  * comparing a new name with every company is too slow in a large world.
  */
 interface NameCount {
@@ -51,7 +52,7 @@ function namesOf(w: World): Map<string, number> {
   }
   const byName = new Map<string, number>();
   for (const id of w.companyIds) {
-    const { name } = w.companies[id]!;
+    const name = drawnNameOf(w, w.companies[id]!);
     byName.set(name, (byName.get(name) ?? 0) + 1);
   }
   nameCounts.set(w, { companyIds: w.companyIds, companies: w.companyIds.length, byName });
@@ -69,7 +70,7 @@ function countName(w: World, name: string, change: 1 | -1): void {
   known.companies += change;
 }
 
-/** A name no live company has. */
+/** A name the game has given to no live company. */
 function companyName(w: World): string {
   const { companyPrefix, companySuffix } = w.pack.names;
   const names = namesOf(w);
@@ -106,7 +107,8 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
   }
 
   const { country, currency, params } = w.pack;
-  const name = companyName(w);
+  const drawn = companyName(w);
+  const name = w.identities === undefined ? drawn : freeCompanyName(w, drawn, shownNames(w));
   const quality = randNormal(w, QUALITY.mean, QUALITY.sd);
   const ceoId = founders[0]!;
   const company: Company = {
@@ -150,7 +152,8 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
   };
   w.companies[company.id] = company;
   w.companyIds.push(company.id);
-  countName(w, name, 1);
+  if (name !== drawn) w.identities!.drawnNames[company.id] = drawn;
+  countName(w, drawn, 1);
   addRole(w, { personId: ceoId, companyId: company.id, kind: 'ceo', area: null, sinceDay: w.day });
   // Leading a company alone takes all the attention there is: seats held elsewhere go.
   shedOverload(w, ceoId);
@@ -327,7 +330,8 @@ export function endCompany(
     recordStory(w, acquirerId, 'bought', { ref: companyId });
   }
   w.companyIds.splice(w.companyIds.indexOf(companyId), 1);
-  countName(w, name, -1);
+  countName(w, drawnNameOf(w, company), -1);
+  forgetDrawnName(w, companyId);
   const data: Record<string, number | string> = { name };
   if (acquirerId !== undefined) data.acquirerId = acquirerId;
   addNews(w, { kind: fate, companyId, personId: null, data }, aboutPlayer);

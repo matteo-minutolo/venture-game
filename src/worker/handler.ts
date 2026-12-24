@@ -14,7 +14,7 @@ import { WORLD } from '../engine/types';
 import type { Id, NewsKind, World } from '../engine/types';
 import type { BoardPreviewChange, CompanyFilter, CompanySort } from '../engine/viewTypes';
 import {
-  boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, fameRankingView, headerView,
+  boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, fameRankingView, headerView, identitiesView,
   newsView, overviewView, personView, portfolioView, rankingsView, rulesView, sectorsView,
 } from '../engine/views';
 import { createWorld } from '../engine/worldgen';
@@ -66,6 +66,7 @@ const QUERIES: Record<string, Query> = {
   character: (w, obs) => characterView(w, obs),
   overview: (w, obs) => overviewView(w, obs),
   rules: (w) => rulesView(w),
+  identities: (w) => identitiesView(w),
   person: (w, obs, [id]) => personView(w, obs, id as Id),
   fameRanking: (w, obs, [n]) => fameRankingView(w, obs, n as number),
   boardPreview: (w, obs, [companyId, change]) => boardPreviewView(w, obs, companyId as Id, change as BoardPreviewChange),

@@ -65,6 +65,19 @@ describe('the summary of a company', () => {
     }
   });
 
+  it('says nothing of the town of a real company when it is not known', () => {
+    const cases = [{}, { founders: [] }, { status: 'ended' as const, stage: null, size: null, founders: [], fate: 'bankrupt' as const, endedYear: 2030 }];
+    for (const change of cases) {
+      for (const sentences of everyWay({ town: '', line: null, ...change })) {
+        expect(sentences.join(' ')).not.toMatch(/ {2}| [.,;]|[{}]|ha sede| a nel| ad? nel/);
+        expect(sentences[0]).toContain('2011');
+      }
+    }
+    const p = profile({ town: '' });
+    const born: StoryItem = { dateIso: '2011-01-01', kind: 'founded', label: null, ordinal: null, name: null, companyId: null };
+    expect(storyParts(born, p).before).toBe('Nasce, fondata da Maria Rossi.');
+  });
+
   it('puts «ad» before a town or customers that begin with an a', () => {
     const all = everyWay({ town: 'Ancona', line: { ...LINE, clients: 'aziende con molti dipendenti' } }).flat().join(' ');
     expect(all).toContain('ad Ancona');

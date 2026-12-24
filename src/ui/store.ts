@@ -1,7 +1,10 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
-import type { CharacterView, CompanyFilter, CompanySort, Header } from '../engine/viewTypes';
+import type { CharacterView, CompanyFilter, CompanySort, Header, IdentitiesView } from '../engine/viewTypes';
 import type { Command, Id, PlayerSetup, World } from '../engine/types';
+import type { WorldSource } from '../engine/worldSource';
+import { readWorld } from '../storage/packs';
+import { PackError } from '../storage/realPack';
 import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
@@ -117,6 +120,8 @@ interface State {
   /** True while a save is being opened. */
   loading: boolean;
   loadProblem: LoadProblem | null;
+  /** Who has a real name in this game; null if nobody has. */
+  identities: IdentitiesView | null;
   /** False when only watching. */
   hasPlayer: boolean;
   /** Null until the world exists. */
@@ -166,8 +171,11 @@ interface State {
   dismissSeat(companyId: Id): void;
   /** Drops the game under way, as it is, and goes to the screen for a new one or to the first one. */
   leaveGame(to?: 'newGame' | 'title'): void;
-  /** Rejects if the world could not be created, or with `StorageError('tooManyGames')`. */
-  startGame(name: string, seed: number, player: PlayerSetup | null): Promise<void>;
+  /**
+   * From a real world of the player's, if `packId` says which. Rejects if the world could not be
+   * created, or with `StorageError('tooManyGames')`, or with `PackError('missing')` if there is no such file.
+   */
+  startGame(name: string, seed: number, player: PlayerSetup | null, packId?: string | null): Promise<void>;
   /** Goes on, as a new game, from a world that exists already; rejects if it cannot be opened. */
   loadGame(name: string, world: World | Blob): Promise<void>;
   /**
@@ -210,7 +218,7 @@ const FIRST_NEWS: NewsState = { group: 'all', scroll: AT_TOP };
 
 /** What changes from one game to the next. */
 const NO_GAME = {
-  client: null, gameName: '', hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
+  client: null, gameName: '', identities: null, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
   stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [],
   crash: null,
   keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, copyProblem: null, isTaken: false, lastSlot: null,
@@ -369,8 +377,9 @@ export const useStore = create<State>()((set, get) => ({
     void refreshLibrary();
   },
 
-  async startGame(name, seed, player) {
-    const simulation = await startSimulation((client) => client.newGame({ seed }, player));
+  async startGame(name, seed, player, packId = null) {
+    const source = await sourceOf(packId);
+    const simulation = await startSimulation((client) => client.newGame({ seed, source }, player));
     await openNew(name, simulation, player !== null);
   },
 
@@ -598,6 +607,14 @@ function stopForGood(client: SimClient, error: string): void {
 /** The saves of `quickSave` under way, by game: the keys can ask for another at any time. */
 const quickSaves = new Map<SimClient, { again: boolean }>();
 
+/** What a new world is made from. */
+async function sourceOf(packId: string | null): Promise<WorldSource> {
+  if (packId === null) return { kind: 'invented' };
+  const pack = await readWorld(packId);
+  if (pack === null) throw new PackError('missing', packId);
+  return { kind: 'pack', pack };
+}
+
 /** Null when only watching. If there is no answer the simulation is closed. */
 async function playerIn({ client }: Simulation): Promise<CharacterView | null> {
   try {
@@ -692,6 +709,9 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
   set({
     ...NO_GAME, client, gameName: keeper.name, hasPlayer, header: first, keeper, autosave, gameId: keeper.gameId,
   });
+  // They never change during a game. Without them it is only the marks that are missing.
+  client.query<IdentitiesView | null>('identities').then(
+    (identities) => isCurrent() && set({ identities: identities ?? null }), () => {});
   get().go(hasPlayer ? 'overview' : 'market');
   if (hasPlayer) crisis.begin();
   if (start.from === null) autosave.begin();

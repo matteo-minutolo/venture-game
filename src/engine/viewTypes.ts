@@ -227,6 +227,8 @@ export interface PersonView {
   attentionLimit: number;
   /** Their posts in live companies: by ascending company, then post. */
   roles: { companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null; sinceIso: string }[];
+  /** Whether the name is that of a real person, or only the surname, of a relative the game has made up. */
+  realName: 'whole' | 'surname' | null;
 }
 
 export interface FameRow {
@@ -307,7 +309,7 @@ export interface ProfileView {
   name: string;
   sectorId: string;
   foundedYear: number;
-  /** Where it has its seat: always the same for a company. */
+  /** Where it has its seat: always the same for a company; empty if not known of a real one. */
   town: string;
   /** The persons who have held shares since it was founded; none for an ended company. */
   founders: string[];
@@ -659,4 +661,12 @@ export interface DecisionsView {
   /** Whether time stops when a decision reaches the player, and from which stake. */
   autoPauseOnDecision: boolean;
   pauseThreshold: number;
+}
+
+/** Who bears a name from a file of the player's: it never changes during a game. */
+export interface IdentitiesView {
+  packId: string;
+  title: string;
+  /** By company with a real name, alive or not, the key of its logo in the file, if it has one there. */
+  logos: Record<Id, string | null>;
 }

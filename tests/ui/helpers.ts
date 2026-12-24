@@ -129,7 +129,7 @@ export function governance(change: Partial<GovernanceView> = {}): GovernanceView
 export function personView(change: Partial<PersonView> = {}): PersonView {
   return {
     id: 301, name: 'Lia Sala', age: 44, alive: true, isPlayer: false, fameStars: 2.5, skillStars: { low: 2, high: 3.5 },
-    attention: 55, attentionLimit: 100,
+    realName: null, attention: 55, attentionLimit: 100,
     roles: [
       { companyId: 20, companyName: 'Alfa', kind: 'cLevel', area: 'finance', sinceIso: '2026-03-01' },
       { companyId: 30, companyName: 'Beta', kind: 'director', area: null, sinceIso: '2025-06-01' },

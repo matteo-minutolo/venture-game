@@ -5,9 +5,13 @@ import { fmtMoney } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { AGE, START_OPTIONS } from '../../worker/starts';
 import type { StartOption } from '../../worker/starts';
+import type { PackMeta } from '../../storage/packs';
+import { PackError } from '../../storage/realPack';
 import { LifeLines } from '../components/LifeLines';
+import { packProblem, WorldChoice } from '../components/RealWorlds';
 import { Segmented } from '../components/Segmented';
 import { useLibrary } from '../library';
+import { usePacks } from '../packs';
 import { refusalOf } from '../refusals';
 import { useStore } from '../store';
 
@@ -166,6 +170,7 @@ const MODES = [
   { value: 'observe', label: t.observe },
 ];
 
+/** Two steps: the world, then who the player is in it. Whatever has been written stays when going back and forth. */
 export function NewGame() {
   const startGame = useStore((s) => s.startGame);
   const go = useStore((s) => s.go);
@@ -176,6 +181,10 @@ export function NewGame() {
   const [draft, setDraft] = useState(NOBODY);
   const [strict, setStrict] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [step, setStep] = useState<'world' | 'character'>('world');
+  const shelf = usePacks();
+  /** Null for the invented one. */
+  const [world, setWorld] = useState<PackMeta | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const validSeed = /^\d{1,9}$/.test(seed.trim());
   const isPlaying = mode === 'play';
@@ -188,19 +197,47 @@ export function NewGame() {
     setCreating(true);
     setFailure(null);
     try {
-      await startGame(name.trim() || t.defaultName, Number(seed), player);
+      await startGame(name.trim() || t.defaultName, Number(seed), player, world?.id);
     } catch (error) {
-      setFailure(refusalOf(error) === 'tooManyGames' ? it.errors.tooManyGames : t.failed);
+      if (error instanceof PackError) setFailure(error.code === 'missing' ? it.worlds.gone : packProblem(error));
+      else setFailure(refusalOf(error) === 'tooManyGames' ? it.errors.tooManyGames : t.failed);
       setCreating(false);
     }
   };
 
+  if (step === 'world') {
+    return (
+      <Opening wide>
+        <div className="opening-head">
+          <h1>{t.title}</h1>
+          <p className="quiet">{t.steps.world}</p>
+        </div>
+        <WorldChoice
+          shelf={shelf}
+          value={world}
+          onChange={setWorld}
+          onNext={() => {
+            setFailure(null);
+            setStep('character');
+          }}
+          onLeave={hasGames ? () => go('title') : undefined}
+        />
+      </Opening>
+    );
+  }
   return (
     <Opening wide>
       <div className="opening-head">
         <h1>{t.title}</h1>
+        <p className="quiet">{t.steps.character}</p>
         <Segmented label={t.mode} options={MODES} value={mode} onChange={(m) => !creating && setMode(m)} />
       </div>
+      <p className="world-chosen" data-testid="world-chosen">
+        {t.world} <strong>{world === null ? it.worlds.invented : world.title}</strong>
+        <button type="button" className="plain" disabled={creating} onClick={() => setStep('world')}>
+          {t.changeWorld}
+        </button>
+      </p>
       <form onSubmit={onSubmit}>
         {isPlaying ? (
           <CharacterForm
@@ -219,6 +256,7 @@ export function NewGame() {
               value={name}
               maxLength={40}
               disabled={creating}
+              autoFocus={!isPlaying}
               onChange={(e) => setName(e.target.value)}
             />
           </label>
@@ -249,11 +287,6 @@ export function NewGame() {
             {creating ? t.creating : t.start}
           </button>
           <p className="no-saves">{t.autosave}</p>
-          {hasGames && (
-            <button type="button" className="plain" disabled={creating} onClick={() => go('title')}>
-              {it.games.back}
-            </button>
-          )}
         </div>
         {failure !== null && (
           <p className="help error" role="alert">

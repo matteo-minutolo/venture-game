@@ -10,6 +10,7 @@ export const PLAYER = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35 
 export async function newGame(page: Page, { start }: { start: 'modest' | 'medium' | 'large' }): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: 'Nuova partita' }).click();
+  await page.getByRole('button', { name: 'Avanti' }).click();
   await page.getByLabel('Nome', { exact: true }).fill(PLAYER.firstName);
   await page.getByLabel('Cognome').fill(PLAYER.lastName);
   await page.getByRole('button', { name: 'Donna' }).click();

@@ -1,0 +1,10 @@
+{ "variants": {
+ "com'e": [],
+ "fama rara": ["fame.gainAtTop=0.4"],
+ "ricco": ["model.baseGrowth.early=-0.021","model.baseGrowth.growth=-0.0175"],
+ "seed+": ["model.baseGrowth.seed=0.006","model.baseGrowth.early=-0.0215"],
+ "idea+": ["model.qualityGrowth=0.071","model.ceoGrowth=0.059"],
+ "prodotto-": ["team.effects.productDriftM=0.034"] },
+ "screens": [{ "plays": ["prices"], "seeds": [1,2,3,4,5,6,7,8,9,10,11,12], "years": 5 },
+  { "plays": ["careful","outsider"], "seeds": [1,2,3,4,5,6,7,8,9,10,11,12], "years": 20 }],
+ "worlds": { "seeds": [1,2,3,4,5,6,7,8,9,10,11,12], "years": 50 } }

@@ -1,4 +1,5 @@
 /** Characters: fat outline (fourth colour), one shadow and one light, eyes that look at somebody. */
+import type { Pack } from '../packs';
 import { blob, curve, fill, fine, mirrored, oval, polygon, shade, stroke, type Drawing } from '../pen';
 import { CATALOGUE } from './mascotte/index';
 import { eye, glove, limb, LINE, shoe, solid } from './mascotte/kit';
@@ -66,7 +67,7 @@ const CUP: Drawing = [
   fill(LINE, blob('33,63! 46,66 60,63! 56,74 46,78 37,74')), fill(1, blob('40,75 46,71 53,75 46,77.4')), fill(2, blob('34.4,63.6! 46,66.6 58.6,63.6! 57,67 46,69.6 36,67')),
 ];
 
-export const MASCOTTE: Record<string, Drawing> = {
+export const MASCOTTE: Pack = {
   ...Object.fromEntries(Object.entries(CATALOGUE).map(([id, e]) => [id, e.drawing])),
   'lion.mascotte': LION, 'bird.mascotte': EAGLE, 'rocket.mascotte': ROCKET, 'drop.mascotte': DROP, 'cup.mascotte': CUP,
   'crown.mascotte': [

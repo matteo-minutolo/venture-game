@@ -1,6 +1,7 @@
 /** Messages between the interface and the worker that runs the simulation. */
 import type { SaveErrorCode } from '../engine/save';
 import type { Command, Id, PlayerSetup, World } from '../engine/types';
+import type { IdentitySource } from '../engine/overlay';
 import type { Header } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
 
@@ -8,7 +9,8 @@ import type { NewGameOptions } from '../engine/worldgen';
 export type Speed = 0 | 1 | 7 | 30 | 'max';
 
 export type ToWorker =
-  | { t: 'new'; options: NewGameOptions; player: PlayerSetup | null }
+  /** `identities`: the real names for the companies and people of the world, if the player has given any. */
+  | { t: 'new'; options: NewGameOptions; player: PlayerSetup | null; identities?: IdentitySource }
   /** A saved world, its JSON, or a file of it; checked like any save. Answered by `ready` or `loadError`. */
   | { t: 'load'; world: World | string | Blob }
   | { t: 'speed'; speed: Speed }

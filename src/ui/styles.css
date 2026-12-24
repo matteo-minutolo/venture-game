@@ -339,7 +339,10 @@ button:disabled {
   border-top: 2px solid var(--brass);
 }
 
+/* With everything there may be to say, it is taller than a small screen. */
 .opening-panel.wide {
+  max-height: 100%;
+  overflow-y: auto;
   width: 800px;
   padding: 26px 34px 24px;
 }
@@ -2897,4 +2900,98 @@ a.bell {
 
 .dialog .board-preview + .dialog-note {
   margin-top: 12px;
+}
+
+/* Marks of the companies, and real names */
+
+.mark {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  overflow: hidden;
+  border-radius: 3px;
+  text-align: center;
+}
+
+/* Most logos are drawn for a white page. */
+.mark-logo {
+  padding: 2px;
+  background: #fff;
+  object-fit: contain;
+}
+
+.mark-initials {
+  color: var(--ink);
+  font-family: var(--sans);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.mark-row {
+  width: 22px;
+  height: 22px;
+  margin-right: 8px;
+  font-size: 10px;
+  line-height: 22px;
+}
+
+.mark-text {
+  width: 20px;
+  height: 20px;
+  margin: -2px 9px 0 0;
+  font-size: 9px;
+  line-height: 20px;
+}
+
+.mark-page {
+  width: 44px;
+  height: 44px;
+  margin: -4px 14px 0 0;
+  border-radius: 5px;
+  font-size: 18px;
+  line-height: 44px;
+}
+
+.mark-page.mark-logo {
+  padding: 4px;
+}
+
+.real-note {
+  margin-top: 8px;
+  max-width: 100ch;
+}
+
+.real-names {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.real-names-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 6px;
+}
+
+.opening .real-names label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.real-names select {
+  min-width: 0;
+  max-width: 240px;
+}
+
+.real-names-buttons {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.real-names .help.error {
+  margin: 8px 0 0;
 }

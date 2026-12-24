@@ -7,6 +7,7 @@ import type {
 import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPct, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { ActionPanel } from '../components/ActionPanel';
+import { CompanyMark } from '../components/CompanyMark';
 import { CourseControl } from '../components/CourseControl';
 import { EstimateText } from '../components/EstimateText';
 import { Governance } from '../components/Governance';
@@ -18,6 +19,7 @@ import { Fact, Panel } from '../components/Panel';
 import { PersonLink } from '../components/PersonLink';
 import { Profile } from '../components/Profile';
 import { ProposeVote } from '../components/ProposeVote';
+import { RealCompanyNote } from '../components/RealNames';
 import { RoundTerms } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
 import { Stars } from '../components/Stars';
@@ -213,7 +215,10 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
       <header className="company-head">
         <Back />
         <div className="company-title">
-          <h1 data-testid="company-name">{row.name}</h1>
+          <h1 data-testid="company-name">
+            <CompanyMark id={row.id} name={row.name} size="page" />
+            {row.name}
+          </h1>
           <p className="company-tags">
             <SectorTag sectorId={row.sectorId} />
             {row.sectorPhase !== null && <PhaseTag phase={row.sectorPhase} labelled />}
@@ -225,6 +230,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
             </span>
           </p>
         </div>
+        <RealCompanyNote id={row.id} />
       </header>
       <Figures row={row} view={view} />
       {view.access === 'listed' && <p className="quiet published">{t.published}</p>}
@@ -289,12 +295,14 @@ function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: Company
       <header className="company-head">
         <Back />
         <h1 data-testid="company-name" className="ended-name">
+          <CompanyMark id={tombstone.id} name={tombstone.name} size="page" />
           {tombstone.name}
         </h1>
         <p className="company-tags">
           <SectorTag sectorId={tombstone.sectorId} />
           <span className={`tag tag-${fate}`}>{t.fate[fate]}</span>
         </p>
+        <RealCompanyNote id={tombstone.id} />
       </header>
       <Profile id={tombstone.id} />
       <section className={`ended ended-${fate}`} data-testid="company-ended">

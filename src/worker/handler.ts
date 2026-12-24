@@ -7,6 +7,7 @@ import { loadDataPack, loadProfileContent } from '../engine/datapack';
 import type { DataPack, ProfileContent } from '../engine/datapack';
 import { addPlayer, applyCommand } from '../engine/player';
 import { checkInvariants } from '../engine/invariants';
+import { overlayIdentities } from '../engine/overlay';
 import { profileView } from '../engine/profile';
 import { deserialize, SaveError, serialize } from '../engine/save';
 import { advanceDay } from '../engine/tick';
@@ -14,7 +15,7 @@ import { WORLD } from '../engine/types';
 import type { Id, NewsKind, World } from '../engine/types';
 import type { BoardPreviewChange, CompanyFilter, CompanySort } from '../engine/viewTypes';
 import {
-  boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, fameRankingView, headerView,
+  boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, fameRankingView, headerView, identitiesView,
   newsView, overviewView, personView, portfolioView, rankingsView, rulesView, sectorsView,
 } from '../engine/views';
 import { createWorld } from '../engine/worldgen';
@@ -63,6 +64,7 @@ const QUERIES: Record<string, Query> = {
   character: (w, obs) => characterView(w, obs),
   overview: (w, obs) => overviewView(w, obs),
   rules: (w) => rulesView(w),
+  identities: (w) => identitiesView(w),
   person: (w, obs, [id]) => personView(w, obs, id as Id),
   fameRanking: (w, obs, [n]) => fameRankingView(w, obs, n as number),
   boardPreview: (w, obs, [companyId, change]) => boardPreviewView(w, obs, companyId as Id, change as BoardPreviewChange),
@@ -183,6 +185,8 @@ export function createSimHandler(post: (m: FromWorker) => void, compress = gzip)
     switch (msg.t) {
       case 'new': {
         const next = createWorld(loadDataPack(rawFittizioIt), msg.options);
+        // Before the player, who is nobody else.
+        if (msg.identities !== undefined) overlayIdentities(next, msg.identities);
         if (msg.player !== null) addPlayer(next, msg.player);
         open(next);
         break;

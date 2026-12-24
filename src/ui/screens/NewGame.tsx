@@ -6,7 +6,9 @@ import { fill, it } from '../../i18n/it';
 import { AGE, START_OPTIONS } from '../../worker/starts';
 import type { StartOption } from '../../worker/starts';
 import { LifeLines } from '../components/LifeLines';
+import { packProblem, RealNamesChoice } from '../components/RealNames';
 import { Segmented } from '../components/Segmented';
+import { PackError } from '../../storage/realPack';
 import { useLibrary } from '../library';
 import { refusalOf } from '../refusals';
 import { useStore } from '../store';
@@ -176,6 +178,8 @@ export function NewGame() {
   const [draft, setDraft] = useState(NOBODY);
   const [strict, setStrict] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [packId, setPackId] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const validSeed = /^\d{1,9}$/.test(seed.trim());
   const isPlaying = mode === 'play';
@@ -184,13 +188,14 @@ export function NewGame() {
     e.preventDefault();
     const player = isPlaying ? setupOf(draft) : null;
     setStrict(true);
-    if (!validSeed || creating || (isPlaying && player === null)) return;
+    if (!validSeed || creating || reading || (isPlaying && player === null)) return;
     setCreating(true);
     setFailure(null);
     try {
-      await startGame(name.trim() || t.defaultName, Number(seed), player);
+      await startGame(name.trim() || t.defaultName, Number(seed), player, packId);
     } catch (error) {
-      setFailure(refusalOf(error) === 'tooManyGames' ? it.errors.tooManyGames : t.failed);
+      if (error instanceof PackError) setFailure(error.code === 'missing' ? it.realNames.gone : packProblem(error));
+      else setFailure(refusalOf(error) === 'tooManyGames' ? it.errors.tooManyGames : t.failed);
       setCreating(false);
     }
   };
@@ -244,8 +249,9 @@ export function NewGame() {
             </p>
           </div>
         </div>
+        <RealNamesChoice value={packId} disabled={creating} onChange={setPackId} onBusy={setReading} />
         <div className="opening-foot">
-          <button type="submit" className="primary" disabled={creating || !validSeed}>
+          <button type="submit" className="primary" disabled={creating || reading || !validSeed}>
             {creating ? t.creating : t.start}
           </button>
           <p className="no-saves">{t.autosave}</p>

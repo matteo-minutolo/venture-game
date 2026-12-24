@@ -1,6 +1,7 @@
 import type { PortfolioRow } from '../../engine/viewTypes';
 import { fmtExactMoney, fmtGain, fmtNumber, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { CompanyMark } from '../components/CompanyMark';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { EstimateText } from '../components/EstimateText';
@@ -26,9 +27,12 @@ const COLUMNS: Column<PortfolioRow, never>[] = [
     title: t.column.name,
     width: 'minmax(150px, 1.5fr)',
     cell: (r) => (
-      <Link to="company" params={{ companyId: r.companyId }} className="company-link">
-        {r.name}
-      </Link>
+      <span title={r.name}>
+        <CompanyMark id={r.companyId} name={r.name} size="row" />
+        <Link to="company" params={{ companyId: r.companyId }} className="company-link">
+          {r.name}
+        </Link>
+      </span>
     ),
   },
   { id: 'stage', title: t.column.stage, width: 'minmax(134px, 1fr)', cell: (r) => <StageTag stage={r.stage} /> },

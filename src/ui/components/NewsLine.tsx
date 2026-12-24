@@ -5,6 +5,7 @@ import type { SectorPhase } from '../../engine/types';
 import type { NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNames, fmtNumber, fmtShares } from '../../i18n/format';
 import { it } from '../../i18n/it';
+import { NewsMark } from './CompanyMark';
 import { Link } from './Link';
 import { PersonLink } from './PersonLink';
 
@@ -135,6 +136,7 @@ export function NewsLine({ news }: { news: NewsView }) {
   const parts = templateOf(news).split(/\{(\w+)\}/);
   return (
     <span className="news-line">
+      <NewsMark id={news.companyId} name={news.companyName} />
       {parts.map((part, i) => (
         <Fragment key={i}>{i % 2 === 1 ? wordOf(news, part) : part}</Fragment>
       ))}

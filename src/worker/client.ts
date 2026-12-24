@@ -1,6 +1,7 @@
 /** The interface's side of the simulation worker: messages as promises. */
 import { SaveError } from '../engine/save';
 import type { Command, CommandResult, PlayerSetup, World } from '../engine/types';
+import type { IdentitySource } from '../engine/overlay';
 import type { Header } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
 import type { PackedWorld } from '../storage/saves';
@@ -26,8 +27,8 @@ export class SimClient {
     worker.onerror = (e) => this.fail(new Error(e.message));
   }
 
-  newGame(o: NewGameOptions, player: PlayerSetup | null): Promise<void> {
-    return this.open({ t: 'new', options: o, player });
+  newGame(o: NewGameOptions, player: PlayerSetup | null, identities?: IdentitySource): Promise<void> {
+    return this.open({ t: 'new', options: o, player, ...(identities && { identities }) });
   }
 
   /** Takes a world, its JSON or a file of it; rejects with `SaveError` if it cannot be played. */

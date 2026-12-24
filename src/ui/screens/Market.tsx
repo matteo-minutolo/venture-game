@@ -3,6 +3,7 @@ import type { SectorPhase, Stage, Trend } from '../../engine/types';
 import type { CompanyFilter, CompanyRow, CompanySort } from '../../engine/viewTypes';
 import { fmtEstimate, fmtEstimateOfOffer, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { CompanyMark } from '../components/CompanyMark';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { EstimateText } from '../components/EstimateText';
@@ -37,9 +38,12 @@ const COLUMNS: MarketColumn[] = [
     width: 'minmax(144px, 1.6fr)',
     sortBy: 'name',
     cell: (c) => (
-      <Link to="company" params={{ companyId: c.id }} className="company-link">
-        {c.name}
-      </Link>
+      <span title={c.name}>
+        <CompanyMark id={c.id} name={c.name} size="row" />
+        <Link to="company" params={{ companyId: c.id }} className="company-link">
+          {c.name}
+        </Link>
+      </span>
     ),
   },
   {

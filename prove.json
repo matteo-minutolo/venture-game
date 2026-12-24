@@ -1,0 +1,10 @@
+{ "variants": {
+ "ora": [],
+ "crescita+": ["model.baseGrowth.growth=-0.0175"],
+ "crescita++": ["model.baseGrowth.growth=-0.017","model.baseGrowth.early=-0.022"],
+ "peso 1": ["model.traitWeight.growth=1"],
+ "matura+": ["model.baseGrowth.mature=-0.0018"],
+ "idea+": ["model.qualityGrowth=0.071","model.baseGrowth.growth=-0.018"] },
+ "screens": [{ "plays": ["valueWeekly","valueQuarterly","lagProfitsPhase","famousListed","flipper","controlStrip","courseControl","liquidation"], "seeds": [1,2,3,4,5,6,7,8,9,10,11,12], "years": 5 },
+  { "plays": ["careful"], "seeds": [1,2,3,4,5,6,7,8,9,10,11,12], "years": 20 }],
+ "worlds": { "seeds": [1,2,3,4,5,6,7,8,9,10,11,12], "years": 30 } }

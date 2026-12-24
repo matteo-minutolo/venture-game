@@ -50,6 +50,7 @@ describe('a new game', () => {
     // Once the browser has been asked for the stored games.
     await screen.findByRole('button', { name: 'Nuova partita' });
     await press('Nuova partita');
+    await press('Avanti');
     await screen.findByRole('button', { name: 'Inizia' });
   };
 

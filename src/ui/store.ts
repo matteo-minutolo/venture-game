@@ -2,7 +2,8 @@
 import { create } from 'zustand';
 import type { CharacterView, CompanyFilter, CompanySort, Header, IdentitiesView } from '../engine/viewTypes';
 import type { Command, Id, PlayerSetup, World } from '../engine/types';
-import { readSource } from '../storage/packs';
+import type { WorldSource } from '../engine/worldSource';
+import { readWorld } from '../storage/packs';
 import { PackError } from '../storage/realPack';
 import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
@@ -169,7 +170,7 @@ interface State {
   /** Drops the game under way, as it is, and goes to the screen for a new one or to the first one. */
   leaveGame(to?: 'newGame' | 'title'): void;
   /**
-   * With the names of a file of the player's, if `packId` says which. Rejects if the world could not be
+   * From a real world of the player's, if `packId` says which. Rejects if the world could not be
    * created, or with `StorageError('tooManyGames')`, or with `PackError('missing')` if there is no such file.
    */
   startGame(name: string, seed: number, player: PlayerSetup | null, packId?: string | null): Promise<void>;
@@ -370,9 +371,8 @@ export const useStore = create<State>()((set, get) => ({
   },
 
   async startGame(name, seed, player, packId = null) {
-    const identities = packId === null ? undefined : await readSource(packId);
-    if (identities === null) throw new PackError('missing', packId ?? '');
-    const simulation = await startSimulation((client) => client.newGame({ seed }, player, identities));
+    const source = await sourceOf(packId);
+    const simulation = await startSimulation((client) => client.newGame({ seed, source }, player));
     await openNew(name, simulation, player !== null);
   },
 
@@ -552,6 +552,14 @@ export const useStore = create<State>()((set, get) => ({
 
 /** The saves of `quickSave` under way, by game: the keys can ask for another at any time. */
 const quickSaves = new Map<SimClient, { again: boolean }>();
+
+/** What a new world is made from. */
+async function sourceOf(packId: string | null): Promise<WorldSource> {
+  if (packId === null) return { kind: 'invented' };
+  const pack = await readWorld(packId);
+  if (pack === null) throw new PackError('missing', packId);
+  return { kind: 'pack', pack };
+}
 
 /** Null when only watching. If there is no answer the simulation is closed. */
 async function playerIn({ client }: Simulation): Promise<CharacterView | null> {

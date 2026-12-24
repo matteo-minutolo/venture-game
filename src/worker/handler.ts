@@ -7,7 +7,6 @@ import { loadDataPack, loadProfileContent } from '../engine/datapack';
 import type { DataPack, ProfileContent } from '../engine/datapack';
 import { addPlayer, applyCommand } from '../engine/player';
 import { checkInvariants } from '../engine/invariants';
-import { overlayIdentities } from '../engine/overlay';
 import { profileView } from '../engine/profile';
 import { deserialize, SaveError, serialize } from '../engine/save';
 import { advanceDay } from '../engine/tick';
@@ -185,8 +184,6 @@ export function createSimHandler(post: (m: FromWorker) => void, compress = gzip)
     switch (msg.t) {
       case 'new': {
         const next = createWorld(loadDataPack(rawFittizioIt), msg.options);
-        // Before the player, who is nobody else.
-        if (msg.identities !== undefined) overlayIdentities(next, msg.identities);
         if (msg.player !== null) addPlayer(next, msg.player);
         open(next);
         break;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { Blob as NodeBlob, File as NodeFile } from 'node:buffer';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { it as text } from '../../src/i18n/it';
@@ -12,7 +12,7 @@ import { refreshLibrary, useLibrary } from '../../src/ui/library';
 import { forgetLogos } from '../../src/ui/packs';
 import { useStore } from '../../src/ui/store';
 import { answerTo } from '../../src/worker/pack.worker';
-import { inventedPack } from '../pack/invented';
+import { company, inventedPack, person } from '../pack/invented';
 import type { Invented } from '../pack/invented';
 import { answerAll, fakeClient, giveSize, SmallWorker } from './helpers';
 
@@ -28,10 +28,14 @@ class AnyWorker {
   terminate(): void {}
 }
 
+// Files are read and worlds are made here, on machines that may be busy.
+configure({ asyncUtilTimeout: 10_000 });
+
 const initial = useStore.getState();
 const initialLibrary = useLibrary.getState();
 const state = () => useStore.getState();
-const t = text.realNames;
+const t = text.worlds;
+const real = text.realNames;
 
 beforeEach(() => {
   closeStorage();
@@ -58,65 +62,120 @@ afterEach(async () => {
 });
 
 const fileOf = (what?: Invented) => new NodeFile([inventedPack(what)], 'nomi.zip') as unknown as File;
-const box = () => screen.getByRole('checkbox', { name: t.use }) as HTMLInputElement;
-const choose = (file: File) => act(async () => void fireEvent.change(screen.getByTestId('pack-file'), { target: { files: [file] } }));
+const radio = (name: string) => screen.getByRole('radio', { name }) as HTMLInputElement;
+const click = (name: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole('button', { name })));
+const give = (testId: string, file: File) => act(async () => void fireEvent.change(screen.getByTestId(testId), { target: { files: [file] } }));
+const choose = (file: File) => give('pack-file', file);
 
 async function openNewGame(): Promise<void> {
   useStore.setState({ screen: 'newGame' });
   render(<App />);
-  await waitFor(() => expect(box().disabled).toBe(false));
+  await waitFor(() => expect((screen.getByRole('button', { name: t.load }) as HTMLButtonElement).disabled).toBe(false));
 }
 
 async function observe(): Promise<void> {
-  fireEvent.click(screen.getByRole('button', { name: text.newGame.observe }));
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: text.newGame.start })));
-  // A world takes a while to make on a busy machine.
-  await screen.findByRole('table', {}, { timeout: 15_000 });
+  await click(t.next);
+  await click(text.newGame.observe);
+  await click(text.newGame.start);
+  await screen.findByRole('table');
 }
 
-test('a file is loaded, told with its counts and what is true, and can be removed', async () => {
+test('the invented world is chosen already, and one key goes on', async () => {
   await openNewGame();
-  expect(box().checked).toBe(false);
-  expect(screen.queryByRole('button', { name: t.remove })).toBeNull();
-  await choose(fileOf());
-  const chosen = await screen.findByTestId('pack-chosen');
-  expect(chosen.textContent).toContain('Mondo di prova');
-  expect(chosen.textContent).toContain('aziende: 42 · persone: 14 · loghi: 42');
-  expect(chosen.textContent).toContain('24 dic 2026');
-  expect(chosen.textContent).toContain('Nomi e loghi sono reali; conti, prezzi e storia sono inventati dal gioco.');
-  expect(box().checked).toBe(true);
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: t.remove })));
-  await waitFor(() => expect(box().checked).toBe(false));
+  expect(radio(t.invented).checked).toBe(true);
+  expect(document.activeElement).toBe(radio(t.invented));
+  await act(async () => void fireEvent.submit(radio(t.invented).form!));
+  expect(screen.getByTestId('world-chosen').textContent).toContain(t.invented);
+});
+
+test('a file is loaded, told with its values and what the game makes of them, and can be removed', async () => {
+  await openNewGame();
+  await choose(fileOf({ companies: [company(0, { revenueUsd: 5 }), company(1), company(2)], people: [person(0, 'zorb-0')] }));
+  await waitFor(() => expect(radio('Mondo di prova').checked).toBe(true));
+  expect(document.activeElement).toBe(radio('Mondo di prova'));
+  const card = screen.getByTestId('world').textContent!;
+  expect(card).toContain('Aziende: 3 · persone: 1 · loghi: 3 · file del 24 dic 2026');
+  expect(card).toContain('valore di borsa per 3 aziende su 3 · ricavi per 1 azienda su 3 · utili per nessuna azienda');
+  expect(card).toContain('patrimonio per nessuna persona · anno di nascita per 1 persona su 1.');
+  expect(card).toContain('Per ora il gioco usa solo nomi, loghi e persone. I valori reali arriveranno più avanti.');
+  expect(card).toContain('Nomi e loghi sono reali; conti, prezzi e storia sono inventati dal gioco.');
+  await click('Rimuovi Mondo di prova');
+  await waitFor(() => expect(radio(t.invented).checked).toBe(true));
+  expect(screen.queryByTestId('world')).toBeNull();
   expect(await listPacks()).toEqual([]);
 });
 
-test('one already here is a click away, and which can be chosen among several', async () => {
+test('a world takes the place of another, even with an id of its own', async () => {
   await importPack(fileOf());
   await importPack(fileOf({ id: 'altro', title: 'Altro mondo' }));
   await openNewGame();
-  fireEvent.click(box());
-  const which = screen.getByRole('combobox', { name: t.which });
-  expect(within(which).getAllByRole('option').map((o) => o.textContent)).toEqual(['Altro mondo', 'Mondo di prova']);
-  fireEvent.change(which, { target: { value: 'mondo-di-prova' } });
-  expect(screen.getByTestId('pack-chosen').textContent).toContain('Mondo di prova');
-  fireEvent.click(box());
-  expect(screen.queryByTestId('pack-chosen')).toBeNull();
+  fireEvent.click(radio('Mondo di prova'));
+  await act(async () => void fireEvent.change(screen.getAllByTestId('replace-file')[1]!, { target: { files: [fileOf({ id: 'terzo', title: 'Terzo mondo' })] } }));
+  await waitFor(() => expect(radio('Terzo mondo').checked).toBe(true));
+  expect((await listPacks()).map((p) => p.id)).toEqual(['altro', 'terzo']);
+  // One that is refused changes nothing.
+  await act(async () => void fireEvent.change(screen.getAllByTestId('replace-file')[1]!, { target: { files: [new NodeFile(['ciao'], 'x.zip')] } }));
+  expect((await screen.findByRole('alert')).textContent).toBe(t.problems.notZip);
+  expect(radio('Terzo mondo').checked).toBe(true);
+  expect(await listPacks()).toHaveLength(2);
+});
+
+test('going back to the world loses nothing of what has been written', async () => {
+  await importPack(fileOf());
+  await openNewGame();
+  await click(t.next);
+  const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+  const written = { [text.newGame.firstName]: 'Ada', [text.newGame.lastName]: 'Neri', [text.newGame.age]: '41', [text.newGame.seed]: '77' };
+  for (const [name, value] of Object.entries(written)) fireEvent.change(field(name), { target: { value } });
+  fireEvent.click(screen.getByTestId('start-large').querySelector('input')!);
+  // Nothing about files among what is asked of the character.
+  expect(document.querySelector('input[type=file]')).toBeNull();
+  await click(text.newGame.changeWorld);
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'Mondo di prova' })).toBeTruthy());
+  fireEvent.click(radio('Mondo di prova'));
+  await click(t.next);
+  expect(screen.getByTestId('world-chosen').textContent).toContain('Mondo di prova');
+  for (const [name, value] of Object.entries(written)) expect(field(name).value).toBe(value);
+  expect(screen.getByTestId('start-large').querySelector('input')!.checked).toBe(true);
 });
 
 test('a file that is no pack is refused in words, and the game can start without it', async () => {
   await openNewGame();
   await choose(new NodeFile(['ciao'], 'foto.zip') as unknown as File);
   expect((await screen.findByRole('alert')).textContent).toBe(t.problems.notZip);
-  expect(box().checked).toBe(false);
+  expect(radio(t.invented).checked).toBe(true);
   await observe();
   expect(state().identities).toBeNull();
   expect(document.querySelector('.mark')).toBeNull();
 });
 
+test('worlds are kept among the games too, and the logos on show follow them', async () => {
+  await importPack(fileOf());
+  render(<App />);
+  await act(() => state().startGame('Prova', 7, null, 'mondo-di-prova'));
+  await waitFor(() => expect(screen.getAllByTestId('company-logo').length).toBeGreaterThan(0));
+  act(() => state().go('games'));
+  await click(t.manage);
+  const shelf = await screen.findByTestId('world-shelf');
+  await within(shelf).findByText('Mondo di prova');
+  expect(within(shelf).queryByRole('radio')).toBeNull();
+  await click('Rimuovi Mondo di prova');
+  await within(shelf).findByText(t.none);
+  act(() => state().go('market'));
+  await waitFor(() => expect(document.querySelector('.mark-initials')).not.toBeNull());
+  expect(screen.queryByTestId('company-logo')).toBeNull();
+  act(() => state().go('games'));
+  await click(t.manage);
+  await choose(fileOf());
+  await within(await screen.findByTestId('world-shelf')).findByText('Mondo di prova');
+  act(() => state().go('market'));
+  await waitFor(() => expect(screen.getAllByTestId('company-logo').length).toBeGreaterThan(0));
+});
+
 test('the game begun with it has its names and its marks, and says what is real on its pages', async () => {
   await openNewGame();
   await choose(fileOf());
-  await screen.findByTestId('pack-chosen');
+  await waitFor(() => expect(radio('Mondo di prova').checked).toBe(true));
   await observe();
   await waitFor(() => expect(state().identities).not.toBeNull());
   await waitFor(() => expect(screen.getAllByTestId('company-logo').length).toBeGreaterThan(0));
@@ -128,9 +187,9 @@ test('the game begun with it has its names and its marks, and says what is real 
 
   const companyId = Number(Object.keys(logos)[0]);
   act(() => state().go('company', { companyId }));
-  expect((await screen.findByTestId('real-company')).textContent!.trim()).toBe(t.truth);
+  expect((await screen.findByTestId('real-company')).textContent!.trim()).toBe(real.truth);
   act(() => state().go('person', { personId: personIds[0]! }));
-  expect((await screen.findByTestId('real-person')).textContent).toBe(t.person);
+  expect((await screen.findByTestId('real-person')).textContent).toBe(real.person);
   expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Quixo\d+ Brambazza\d+$/);
 
   const { row } = await state().client!.query<{ row: { id: number } }>('company', companyId);
@@ -163,12 +222,15 @@ test('without the file the names stay, the initials take the place of the logos,
 test('a game does not start with a file that is gone meanwhile', async () => {
   await importPack(fileOf());
   await openNewGame();
-  fireEvent.click(box());
+  fireEvent.click(radio('Mondo di prova'));
+  await click(t.next);
   await removePack('mondo-di-prova');
-  fireEvent.click(screen.getByRole('button', { name: text.newGame.observe }));
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: text.newGame.start })));
+  await click(text.newGame.observe);
+  await click(text.newGame.start);
   expect((await screen.findByRole('alert')).textContent).toBe(t.gone);
   expect(state().client).toBeNull();
+  await click(text.newGame.changeWorld);
+  await waitFor(() => expect(radio(t.invented).checked).toBe(true));
 });
 
 test('the portfolio shows the marks of what the player owns', async () => {

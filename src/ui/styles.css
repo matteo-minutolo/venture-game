@@ -2961,37 +2961,112 @@ a.bell {
   max-width: 100ch;
 }
 
-.real-names {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+.world-chosen {
+  margin: -8px 0 18px;
+  color: var(--ink-soft);
 }
 
-.real-names-line {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 6px;
+.world-chosen strong {
+  margin: 0 14px 0 4px;
+  color: var(--ink);
 }
 
-.opening .real-names label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.worlds {
+  display: grid;
+  gap: 10px;
   margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-.real-names select {
-  min-width: 0;
-  max-width: 240px;
+.worlds legend {
+  margin-bottom: 8px;
+  padding: 0;
 }
 
-.real-names-buttons {
+.world-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+}
+
+.world-card.chosen {
+  background: var(--brass-dim);
+  border-color: var(--brass);
+}
+
+.world-card:has(input:focus-visible) {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+.world-card label {
   display: flex;
-  gap: 8px;
-  margin-left: auto;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.real-names .help.error {
-  margin: 8px 0 0;
+.world-card input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--brass);
+}
+
+.world-card > p {
+  grid-column: 1 / -1;
+  color: var(--ink-soft);
+}
+
+.world-card.chosen > p {
+  color: var(--ink);
+}
+
+.world-buttons {
+  display: flex;
+  gap: 16px;
+}
+
+/* However many there are, what goes on stays in view. */
+.world-list {
+  display: grid;
+  gap: 10px;
+  max-height: max(200px, calc(100vh - 330px));
+  padding: 3px;
+  margin: -3px;
+  overflow-y: auto;
+}
+
+.world-load {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.world-load p {
+  color: var(--ink-soft);
+}
+
+.worlds-problem.error {
+  margin: 10px 0 0;
+}
+
+.world-shelf {
+  max-width: 800px;
+  margin-top: 18px;
+}
+
+.world-shelf h2 {
+  margin-bottom: 10px;
+}
+
+.world-shelf > .quiet {
+  margin-top: 10px;
 }

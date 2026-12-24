@@ -54,6 +54,7 @@ test('after a crash the player can look around, then start a new game', async ()
   expect(screen.getByText('0 notizie')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Nuova partita' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Avanti' }));
   expect(worker.terminated).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Osserva soltanto' }));
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Inizia' })));

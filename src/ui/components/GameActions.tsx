@@ -8,6 +8,7 @@ import { readFile, refreshLibrary, useLibrary } from '../library';
 import { refusalOf } from '../refusals';
 import type { Refusal } from '../refusals';
 import { useStore } from '../store';
+import { WorldShelf } from './RealWorlds';
 import { ImportDialog, isUnderWay, MAX_NAME, NewGameDialog } from './GameDialogs';
 
 const t = it.games;
@@ -32,6 +33,7 @@ export function GameActions({ prominent = false }: { prominent?: boolean }) {
   const [reading, setReading] = useState(false);
   const [found, setFound] = useState<{ packed: PackedWorld; suggested: string } | null>(null);
   const [starting, setStarting] = useState(false);
+  const [worlds, setWorlds] = useState(false);
 
   /** Says so at once, rather than after the player has done all the rest. */
   const hasRoom = async () => {
@@ -87,7 +89,14 @@ export function GameActions({ prominent = false }: { prominent?: boolean }) {
             {t.exportRunning}
           </button>
         )}
+        {/* On the first visit there is only a game to begin, and its first step is about them. */}
+        {!prominent && (
+          <button type="button" className="control" aria-expanded={worlds} onClick={() => setWorlds(!worlds)}>
+            {it.worlds.manage}
+          </button>
+        )}
       </div>
+      {worlds && <WorldShelf />}
       {refusal !== null && (
         <p className="help error" role="alert">
           {it.errors[refusal]}

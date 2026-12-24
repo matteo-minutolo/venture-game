@@ -1,20 +1,31 @@
 /**
- * The packs of real names the player has given to the game, in this browser and nowhere
+ * The real worlds the player has given to the game, in this browser and nowhere
  * else. In a database of their own: the games only remember the id of theirs, and are
  * read and written without them. A pack is in view only once it is whole.
  */
 import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
-import type { IdentitySource } from '../engine/overlay';
+import type { RealCompany, RealPerson, RealWorld } from '../engine/worldSource';
 import { PackError, readRealPack } from './realPack';
-import type { PackInfo, PackLogo } from './realPack';
+import type { PackLogo } from './realPack';
 
-export interface PackMeta extends PackInfo {
+/** The values a file may have, which are told to the player. */
+const COMPANY_VALUES = ['marketCapUsd', 'revenueUsd', 'profitUsd', 'employees', 'foundedYear'] as const satisfies (keyof RealCompany)[];
+const PERSON_VALUES = ['wealthUsd', 'birthYear'] as const satisfies (keyof RealPerson)[];
+export type CompanyValue = (typeof COMPANY_VALUES)[number];
+export type PersonValue = (typeof PERSON_VALUES)[number];
+
+export interface PackMeta {
+  id: string;
+  title: string;
+  createdOn: string;
   companies: number;
   people: number;
   logos: number;
   /** Logos that could not be taken: their companies have none. */
   logosLeftOut: number;
+  /** Of how many companies, and of how many people, the file knows each value. */
+  known: { companies: Record<CompanyValue, number>; people: Record<PersonValue, number> };
 }
 
 /** `at`: under which the rest of the pack is kept, new each time it is loaded. */
@@ -23,11 +34,11 @@ type LogoRecord = Omit<PackLogo, 'data'> & { at: string; data: ArrayBuffer };
 
 interface Schema extends DBSchema {
   packs: { key: string; value: PackRecord };
-  sources: { key: string; value: IdentitySource };
+  worlds: { key: string; value: RealWorld };
   logos: { key: [string, string]; value: LogoRecord };
 }
 
-const STORES = ['packs', 'sources', 'logos'] as const;
+const STORES = ['packs', 'worlds', 'logos'] as const;
 /** Logos written together. */
 const BATCH = 200;
 
@@ -42,7 +53,7 @@ function database(): Promise<IDBPDatabase<Schema>> {
     openDB<Schema>('venture-game-packs', 1, {
       upgrade(db) {
         db.createObjectStore('packs', { keyPath: 'id' });
-        db.createObjectStore('sources');
+        db.createObjectStore('worlds');
         db.createObjectStore('logos', { keyPath: ['at', 'key'] });
       },
       blocking() {
@@ -68,8 +79,8 @@ const logosOf = (at: string) => IDBKeyRange.bound([at], [at, []]);
 
 /** Everything that is kept under `at`, but for the record itself. */
 async function drop(db: IDBPDatabase<Schema>, at: string): Promise<void> {
-  const tx = db.transaction(['sources', 'logos'], 'readwrite');
-  await Promise.all([tx.objectStore('sources').delete(at), tx.objectStore('logos').delete(logosOf(at)), tx.done]);
+  const tx = db.transaction(['worlds', 'logos'], 'readwrite');
+  await Promise.all([tx.objectStore('worlds').delete(at), tx.objectStore('logos').delete(logosOf(at)), tx.done]);
 }
 
 function asPackError(error: unknown): PackError {
@@ -79,12 +90,16 @@ function asPackError(error: unknown): PackError {
   return new PackError(isFull ? 'storageFull' : 'unavailable', String(error), { cause: error });
 }
 
+function countKnown<T, K extends keyof T & string>(all: T[], keys: readonly K[]): Record<K, number> {
+  return Object.fromEntries(keys.map((key) => [key, all.filter((x) => x[key] !== null).length])) as Record<K, number>;
+}
+
 /** By title. */
 export async function listPacks(): Promise<PackMeta[]> {
   const packs = await (await database()).getAll('packs');
   return packs
-    .map(({ id, title, createdOn, companies, people, logos, logosLeftOut }) =>
-      ({ id, title, createdOn, companies, people, logos, logosLeftOut }))
+    .map(({ id, title, createdOn, companies, people, logos, logosLeftOut, known }) =>
+      ({ id, title, createdOn, companies, people, logos, logosLeftOut, known }))
     .sort((a, b) => a.title.localeCompare(b.title, 'it'));
 }
 
@@ -112,18 +127,25 @@ export async function importPack(file: Blob): Promise<PackMeta> {
       if (batch.length >= BATCH) await flush();
     });
     await flush();
-    const { info, source } = pack;
-    for (const c of source.companies) if (c.logo !== null && leftOut.has(c.logo)) c.logo = null;
+    const { world } = pack;
+    for (const c of world.companies) if (c.logo !== null && leftOut.has(c.logo)) c.logo = null;
     const meta: PackMeta = {
-      ...info, companies: source.companies.length, people: source.people.length, logos, logosLeftOut: leftOut.size,
+      id: world.id,
+      title: world.title,
+      createdOn: world.createdOn,
+      companies: world.companies.length,
+      people: world.people.length,
+      logos,
+      logosLeftOut: leftOut.size,
+      known: { companies: countKnown(world.companies, COMPANY_VALUES), people: countKnown(world.people, PERSON_VALUES) },
     };
     const tx = db.transaction(STORES, 'readwrite');
     const packs = tx.objectStore('packs');
-    const old = await packs.get(info.id);
+    const old = await packs.get(world.id);
     await Promise.all([
-      tx.objectStore('sources').put(source, at),
+      tx.objectStore('worlds').put(world, at),
       packs.put({ ...meta, at }),
-      old !== undefined && tx.objectStore('sources').delete(old.at),
+      old !== undefined && tx.objectStore('worlds').delete(old.at),
       old !== undefined && tx.objectStore('logos').delete(logosOf(old.at)),
       tx.done,
     ]);
@@ -134,11 +156,11 @@ export async function importPack(file: Blob): Promise<PackMeta> {
   }
 }
 
-/** The names of a pack, for a new world; null if it is not here. */
-export async function readSource(id: string): Promise<IdentitySource | null> {
+/** All that a pack says, for a new world; null if it is not here. */
+export async function readWorld(id: string): Promise<RealWorld | null> {
   const db = await database();
   const pack = await db.get('packs', id);
-  return pack === undefined ? null : ((await db.get('sources', pack.at)) ?? null);
+  return pack === undefined ? null : ((await db.get('worlds', pack.at)) ?? null);
 }
 
 /** Null if the pack, or the logo, is not here. */

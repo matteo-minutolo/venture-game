@@ -17,16 +17,20 @@ const shot = async (page: Page, name: string) => {
 };
 
 const packFile = (what?: Invented) => ({ name: 'nomi.zip', mimeType: 'application/zip', buffer: Buffer.from(inventedPack(what)) });
-const useNames = (page: Page) => page.getByRole('checkbox', { name: 'Usa nomi e loghi reali' });
+const INVENTED = 'Mondo inventato';
+const REAL = 'Mondo di prova';
+const world = (page: Page, name: string) => page.getByRole('radio', { name });
 const TRUTH = 'Nomi e loghi sono reali; conti, prezzi e storia sono inventati dal gioco.';
+const NOT_YET = 'Per ora il gioco usa solo nomi, loghi e persone. I valori reali arriveranno più avanti.';
 
 async function toNewGame(page: Page): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: 'Nuova partita' }).click();
-  await expect(useNames(page)).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Carica un mondo reale…' })).toBeEnabled();
 }
 
 async function start(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Avanti' }).click();
   await page.getByLabel('Nome', { exact: true }).fill('Anna');
   await page.getByLabel('Cognome').fill('Bruni');
   await page.getByRole('button', { name: 'Donna' }).click();
@@ -42,13 +46,24 @@ test('real names: load the file, play with it, save, come back, take the file aw
     if (!/^(blob:|data:|http:\/\/localhost)/.test(r.url())) elsewhere.push(r.url());
   });
   await toNewGame(page);
-  await shot(page, 'nuova-senza');
+  await expect(world(page, INVENTED)).toBeChecked();
+  await shot(page, 'passo1-inventato');
   await page.getByTestId('pack-file').setInputFiles(packFile());
-  await expect(page.getByTestId('pack-chosen')).toContainText('aziende: 42 · persone: 14 · loghi: 42');
-  await expect(page.getByTestId('pack-chosen')).toContainText(TRUTH);
-  await shot(page, 'nuova-con');
-  // Everything there is to press can be reached without scrolling.
+  await expect(world(page, REAL)).toBeChecked();
+  const card = page.getByTestId('world');
+  await expect(card).toContainText('Aziende: 42 · persone: 14 · loghi: 42');
+  await expect(card).toContainText('valore di borsa per 42 aziende su 42 · ricavi per nessuna azienda');
+  await expect(card).toContainText(TRUTH);
+  await expect(card).toContainText(NOT_YET);
+  await shot(page, 'passo1-reale');
+  await page.getByRole('button', { name: 'Avanti' }).click();
+  await expect(page.getByTestId('world-chosen')).toContainText(REAL);
+  await shot(page, 'passo2');
+  // Everything there is to press can be reached without scrolling, in both steps.
   await expect(page.getByRole('button', { name: 'Inizia' })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Cambia mondo' }).click();
+  await expect(world(page, REAL)).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Avanti' })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('heading', { name: 'Nuova partita' })).toBeInViewport({ ratio: 1 });
   await start(page);
 
@@ -78,14 +93,17 @@ test('real names: load the file, play with it, save, come back, take the file aw
   await page.getByRole('link', { name: 'Mercato' }).click();
   await expect(page.getByTestId('company-logo').first()).toBeVisible();
 
-  await page.reload();
-  await toNewGame(page);
-  await useNames(page).click();
-  await page.getByRole('button', { name: 'Rimuovi' }).click();
-  await expect(useNames(page)).not.toBeChecked();
-  await page.reload();
-  await page.getByTestId('resume').getByRole('button').click();
+  // Among the games, with no need to begin another.
+  await page.getByRole('link', { name: 'Partite' }).click();
+  await page.getByRole('button', { name: 'Mondi reali' }).click();
+  const shelf = page.getByTestId('world-shelf');
+  await expect(shelf).toContainText(REAL);
+  await shot(page, 'partite');
+  await shelf.getByRole('button', { name: `Rimuovi ${REAL}` }).click();
+  await expect(shelf).toContainText('Non c’è ancora nessun mondo reale');
   await page.getByRole('link', { name: 'Mercato' }).click();
+  await expect(page.locator('.mark-initials').first()).toBeVisible();
+  await expect(page.getByTestId('company-logo')).toHaveCount(0);
   await page.getByRole('searchbox').fill('Zorblax 13');
   await page.getByRole('link', { name: 'Zorblax 13', exact: true }).click();
   await expect(page.getByTestId('real-company')).toContainText('manca il file «Mondo di prova»');
@@ -106,7 +124,7 @@ test('real names: whatever is written in the file stays text and pictures', asyn
     : f));
   await toNewGame(page);
   await page.getByTestId('pack-file').setInputFiles({ name: 'x.zip', mimeType: 'application/zip', buffer: Buffer.from(zip(files)) });
-  await expect(page.getByTestId('pack-chosen')).toContainText(alarm);
+  await expect(page.getByTestId('world')).toContainText(alarm);
   await start(page);
   await page.getByRole('link', { name: 'Mercato' }).click();
   await page.getByRole('searchbox').fill('onerror');
@@ -116,12 +134,39 @@ test('real names: whatever is written in the file stays text and pictures', asyn
   expect(await page.evaluate(() => 'hacked' in window)).toBe(false);
 });
 
+test('real names: a new game with the keyboard alone, there and back', async ({ page }) => {
+  test.setTimeout(90_000);
+  await toNewGame(page);
+  await page.getByTestId('pack-file').setInputFiles(packFile());
+  await expect(world(page, REAL)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(world(page, INVENTED)).toBeChecked();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('world-chosen')).toContainText(INVENTED);
+  await expect(page.getByLabel('Nome', { exact: true })).toBeFocused();
+  await page.keyboard.type('Anna');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Bruni');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Space');
+  await page.getByRole('button', { name: 'Cambia mondo' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(world(page, INVENTED)).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('world-chosen')).toContainText(REAL);
+  await expect(page.getByLabel('Cognome')).toHaveValue('Bruni');
+  await page.getByLabel('Cognome').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('date')).toHaveText('1 gen 2027', { timeout: 60_000 });
+});
+
 test('real names: a bad file is refused in words', async ({ page }) => {
   await toNewGame(page);
   await page.getByTestId('pack-file').setInputFiles({ name: 'x.zip', mimeType: 'application/zip', buffer: Buffer.from('ciao') });
   await expect(page.getByRole('alert')).toContainText('non è un file ZIP');
-  await shot(page, 'nuova-errore');
-  await expect(useNames(page)).not.toBeChecked();
+  await shot(page, 'passo1-errore');
+  await expect(world(page, INVENTED)).toBeChecked();
 });
 
 test('real names: thousands of companies load while the page goes on', async ({ page }) => {
@@ -149,7 +194,7 @@ test('real names: thousands of companies load while the page goes on', async ({ 
   });
   await page.getByTestId('pack-file').setInputFiles(packFile({ companies, people }));
   const since = Date.now();
-  await expect(page.getByTestId('pack-chosen')).toContainText('5.500', { timeout: 60_000 });
+  await expect(page.getByTestId('world')).toContainText('5.500', { timeout: 60_000 });
   const loading = await longest();
   console.log(`loaded in ${Date.now() - since} ms, longest pause ${Math.round(loading)} ms`);
   expect(loading).toBeLessThan(1000);

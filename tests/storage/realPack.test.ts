@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { openDB } from 'idb';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { closePacks, importPack, listPacks, readLogo, readSource, removePack } from '../../src/storage/packs';
+import { closePacks, importPack, listPacks, readLogo, readWorld, removePack } from '../../src/storage/packs';
 import { MAX_LOGO_BYTES, PackError } from '../../src/storage/realPack';
 import { company, filesOf, inventedPack, logo, person } from '../pack/invented';
 import type { Invented } from '../pack/invented';
@@ -43,30 +43,36 @@ describe('a pack of real names', () => {
       id: 'mondo-di-prova', title: 'Mondo di prova', createdOn: '2026-12-24', companies: 42, people: 14, logos: 42, logosLeftOut: 0,
     });
     expect(await listPacks()).toEqual([meta]);
-    const source = (await readSource('mondo-di-prova'))!;
-    expect(source).toMatchObject({ packId: 'mondo-di-prova', title: 'Mondo di prova' });
-    expect(source.companies[0]).toEqual({
-      id: 'zorb-0', name: 'Zorblax 0 S.p.A.', shortName: 'Zorblax 0', sectorId: 'software', city: 'Vattelapesca', logo: 'logos/zorb-0.svg',
-    });
-    expect(source.people[0]).toEqual({
-      id: 'quix-0', firstName: 'Quixo0', lastName: 'Brambazza0', sex: 'f', roles: [{ companyId: 'zorb-0', kind: 'ceo' }],
-    });
+    // Every value of the file, those the game does not use yet too, in its order.
+    const world = (await readWorld('mondo-di-prova'))!;
+    expect(world).toMatchObject({ id: 'mondo-di-prova', title: 'Mondo di prova', scope: 'IT', createdOn: '2026-12-24', sources: [] });
+    expect(world.companies[0]).toEqual(company(0));
+    expect(world.companies.map((c) => c.id)).toEqual(Array.from({ length: 42 }, (_, n) => `zorb-${n}`));
+    expect(world.people[0]).toEqual(person(0, 'zorb-0'));
     const image = (await readLogo('mondo-di-prova', 'logos/zorb-3.svg'))!;
     expect(image.type).toBe('image/svg+xml');
     expect(await image.text()).toBe(logo(3));
   });
 
-  it('puts the largest first, whatever the order of the file', async () => {
-    await load({
+  it('counts of how many companies and people the file knows each value', async () => {
+    const meta = await load({
       companies: [
-        company(1, { marketCapUsd: null, revenueUsd: 5 }), company(2, { marketCapUsd: 1 }), company(3, { marketCapUsd: 9 }),
-        company(4, { marketCapUsd: null, revenueUsd: null }), company(5, { marketCapUsd: null, revenueUsd: 7 }),
+        company(1, { marketCapUsd: null, revenueUsd: 5, profitUsd: -3, asOf: '2025-12-31' }),
+        company(2, { marketCapUsd: null, revenueUsd: 0, foundedYear: null, employees: 12 }),
       ],
-      people: [person(1, 'zorb-1', { rank: null, wealthUsd: 8 }), person(2, 'zorb-2', { rank: null, wealthUsd: 9 }), person(3, 'zorb-3', { rank: 7 })],
+      people: [person(1, 'zorb-1', { wealthUsd: 8, birthYear: null }), person(2, 'zorb-2')],
     });
-    const source = (await readSource('mondo-di-prova'))!;
-    expect(source.companies.map((c) => c.id)).toEqual(['zorb-3', 'zorb-2', 'zorb-5', 'zorb-1', 'zorb-4']);
-    expect(source.people.map((p) => p.id)).toEqual(['quix-3', 'quix-2', 'quix-1']);
+    expect(meta.known).toEqual({
+      companies: { marketCapUsd: 0, revenueUsd: 2, profitUsd: 1, employees: 1, foundedYear: 1 }, people: { wealthUsd: 1, birthYear: 1 },
+    });
+    expect((await readWorld('mondo-di-prova'))!.companies[0]).toMatchObject({ revenueUsd: 5, profitUsd: -3, asOf: '2025-12-31' });
+  });
+
+  it('takes what a file leaves out for what it does not know', async () => {
+    // Written without the keys that are undefined.
+    const bare = [{ ...company(1), exchange: undefined, revenueUsd: undefined }];
+    await loadFiles(withFile('companies.json', JSON.stringify(bare)));
+    expect((await readWorld('mondo-di-prova'))!.companies[0]).toMatchObject({ exchange: null, revenueUsd: null });
   });
 
   it('takes the place of the one with the same id, and stays beside the others', async () => {
@@ -80,7 +86,7 @@ describe('a pack of real names', () => {
     await removePack('altro');
     expect((await listPacks()).map((p) => p.id)).toEqual(['mondo-di-prova']);
     expect(await readLogo('altro', 'logos/zorb-4.svg')).toBeNull();
-    expect(await readSource('altro')).toBeNull();
+    expect(await readWorld('altro')).toBeNull();
     await removePack('mai-visto');
   });
 
@@ -114,8 +120,8 @@ describe('a pack of real names', () => {
     const companies = [at(1), at(2), at(3), at(4, 'svg'), at(5, 'svg'), at(6, 'svg'), at(7), company(8, { logo: null })];
     const files = filesOf({ companies, people: [] }).filter((f) => !f.name.startsWith('logos/'));
     expect(await loadFiles([...files, ...logos])).toMatchObject({ companies: 8, logos: 1, logosLeftOut: 6 });
-    const source = (await readSource('mondo-di-prova'))!;
-    expect(source.companies.map((c) => c.logo)).toEqual(['logos/zorb-1.png', null, null, null, null, null, null, null]);
+    const world = (await readWorld('mondo-di-prova'))!;
+    expect(world.companies.map((c) => c.logo)).toEqual(['logos/zorb-1.png', null, null, null, null, null, null, null]);
     expect((await readLogo('mondo-di-prova', 'logos/zorb-1.png'))!.type).toBe('image/png');
   });
 

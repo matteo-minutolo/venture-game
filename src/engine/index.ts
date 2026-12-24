@@ -31,6 +31,7 @@ export * from './listed';
 export * from './worldgen';
 export * from './identities';
 export * from './overlay';
+export * from './worldSource';
 export * from './tick';
 export * from './invariants';
 export * from './rankings';

@@ -2,10 +2,10 @@
  * A file with the names and logos of real companies and people, which the player keeps
  * and gives to the game: format 1, a ZIP with `manifest.json`, `companies.json`,
  * `people.json` and `logos/`. Whatever is in it is taken for what anybody may have
- * written: here it is limited, checked and reduced to what the game uses.
+ * written: here it is limited and checked.
  */
 import { z } from 'zod';
-import type { IdentitySource } from '../engine/overlay';
+import type { RealCompany, RealPerson, RealWorld } from '../engine/worldSource';
 import { openZip, ZipError } from './zip';
 import type { ZipArchive, ZipErrorCode } from './zip';
 
@@ -35,41 +35,58 @@ export class PackError extends Error {
 // eslint-disable-next-line no-control-regex -- just what must not be there
 const line = (max: number) => z.string().max(max).regex(/^[^\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]*$/);
 const id = line(120).min(1);
-const amount = z.number().nullable();
+/** What a file may leave out altogether is what it does not know. */
+const maybe = <T extends z.ZodType>(type: T) => type.nullish().transform((x) => x ?? null);
+const note = maybe(line(2000));
+const word = maybe(line(100));
+const amount = maybe(z.number());
+const year = maybe(z.int().min(0).max(3000));
 
 const manifestSchema = z.object({
   format: z.literal(1),
   id,
   title: line(120).min(1),
+  scope: word,
   createdOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  sources: z.array(z.object({ name: line(200), url: note, licence: note })).max(1000).default([]),
 });
 
-const companySchema = z.object({
+const companySchema: z.ZodType<RealCompany> = z.object({
   id,
   name: line(200).min(1),
   shortName: line(100),
-  sector: line(60).nullable(),
-  city: line(100).nullable(),
+  country: word,
+  city: word,
+  exchange: word,
+  ticker: word,
+  currency: word,
+  sector: word,
+  sectorOriginal: maybe(line(300)),
+  foundedYear: year,
   marketCapUsd: amount,
   revenueUsd: amount,
-  logo: z.string().max(200).regex(/^logos\/[^/\\:]+\.(svg|png)$/).nullable(),
+  profitUsd: amount,
+  employees: maybe(z.number().nonnegative()),
+  asOf: word,
+  logo: maybe(z.string().max(200).regex(/^logos\/[^/\\:]+\.(svg|png)$/)),
+  source: note,
+  logoSource: note,
+  logoLicence: note,
 });
 
-const personSchema = z.object({
+const personSchema: z.ZodType<RealPerson> = z.object({
   id,
   firstName: line(80),
   lastName: line(80),
-  sex: z.enum(['m', 'f']).nullable(),
+  sex: maybe(z.enum(['m', 'f'])),
+  country: word,
+  birthYear: year,
   wealthUsd: amount,
-  rank: amount,
+  asOf: word,
   roles: z.array(z.object({ companyId: id, kind: z.enum(['owner', 'founder', 'ceo', 'chair']) })).max(500),
+  rank: amount,
+  source: note,
 });
-
-export interface PackInfo {
-  id: string;
-  title: string;
-  createdOn: string;
-}
 
 export interface PackLogo {
   key: string;
@@ -79,8 +96,8 @@ export interface PackLogo {
 
 /** A pack as it has been read, without its logos, which come one by one. */
 export interface RealPack {
-  info: PackInfo;
-  source: IdentitySource;
+  /** With every value of the file, whether or not the game uses it yet: a file is not to be loaded again for that. */
+  world: RealWorld;
   /**
    * Unpacks the logos of the companies and gives each to `keep`. Those that are missing,
    * too large or not what they should be are left out: returns their keys.
@@ -117,10 +134,6 @@ async function readList<T extends { id: string }>(zip: ZipArchive, name: string,
   });
 }
 
-const last = (x: number | null) => x ?? -Infinity;
-/** From the largest, with those not known at the end; equal infinities are equal. */
-const down = (a: number | null, b: number | null) => (last(a) === last(b) ? 0 : last(b) - last(a));
-
 const PNG_START = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 /** The type of a picture that may be shown; null if it is not what its name says, or would weigh too much once drawn. */
@@ -143,33 +156,21 @@ export async function readRealPack(file: Blob): Promise<RealPack> {
     if ((raw as { format?: unknown } | null)?.format !== 1) throw new PackError('wrongFormat');
     const manifest = manifestSchema.safeParse(raw);
     if (!manifest.success) throw new PackError('invalid', where('manifest.json', manifest.error.issues[0]!.path));
-    const { id: packId, title, createdOn } = manifest.data;
-    const companies = await readList(zip, 'companies.json', companySchema, MAX_COMPANIES);
-    const people = await readList(zip, 'people.json', personSchema, MAX_PEOPLE);
-
-    const source: IdentitySource = {
-      packId,
-      title,
-      companies: companies
-        .sort((a, b) => down(a.marketCapUsd, b.marketCapUsd) || down(a.revenueUsd, b.revenueUsd))
-        .map(({ id, name, shortName, sector, city, logo }) => ({
-          id, name: name.trim(), shortName: shortName.trim(), sectorId: sector, city: city?.trim() || null, logo,
-        })),
-      people: people
-        .filter((p) => p.firstName.trim() !== '' && p.lastName.trim() !== '')
-        .sort((a, b) => (a.rank ?? Infinity) === (b.rank ?? Infinity) ? down(a.wealthUsd, b.wealthUsd) : (a.rank ?? Infinity) - (b.rank ?? Infinity))
-        .map(({ id, firstName, lastName, sex, roles }) => ({ id, firstName: firstName.trim(), lastName: lastName.trim(), sex, roles })),
+    const world: RealWorld = {
+      id: manifest.data.id,
+      title: manifest.data.title,
+      scope: manifest.data.scope,
+      createdOn: manifest.data.createdOn,
+      sources: manifest.data.sources,
+      companies: await readList(zip, 'companies.json', companySchema, MAX_COMPANIES),
+      people: await readList(zip, 'people.json', personSchema, MAX_PEOPLE),
     };
-    return {
-      info: { id: packId, title, createdOn },
-      source,
-      readLogos: (keep) => told(() => unpackLogos(zip, source, keep)),
-    };
+    return { world, readLogos: (keep) => told(() => unpackLogos(zip, world.companies, keep)) };
   });
 }
 
-async function unpackLogos(zip: ZipArchive, source: IdentitySource, keep: (logo: PackLogo) => void | Promise<void>): Promise<Set<string>> {
-  const keys = [...new Set(source.companies.flatMap(({ logo }) => (logo === null ? [] : [logo])))];
+async function unpackLogos(zip: ZipArchive, companies: RealCompany[], keep: (logo: PackLogo) => void | Promise<void>): Promise<Set<string>> {
+  const keys = [...new Set(companies.flatMap(({ logo }) => (logo === null ? [] : [logo])))];
   const leftOut = new Set<string>();
   const waiting = keys.values();
   const work = async () => {

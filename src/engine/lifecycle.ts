@@ -188,9 +188,13 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
 /** Living people who may found again: not the player, nobody who leads a company or works at the top of one. */
 function possibleFounders(w: World): Id[] {
   const works = (id: Id) => rolesOf(w, id).some((r) => r.kind === 'ceo' || r.kind === 'cLevel');
-  return Object.values(w.persons)
-    .filter((p) => p.deathDay === null && !p.isPlayer && p.id !== w.playerId && !works(p.id))
-    .map((p) => p.id);
+  const found: Id[] = [];
+  // Keys that are ids are read in ascending order; everybody is asked about every month, so without a list for each question.
+  for (const key in w.persons) {
+    const { id, deathDay, isPlayer } = w.persons[key]!;
+    if (deathDay === null && !isPlayer && id !== w.playerId && (w.roles[id] === undefined || !works(id))) found.push(id);
+  }
+  return found;
 }
 
 /** Someone starting out, with the savings they bring. */

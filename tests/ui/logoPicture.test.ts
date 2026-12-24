@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** What is let through of an SVG that anybody may have written. */
 import { describe, expect, it } from 'vitest';
-import { safeSvg } from '../../src/ui/logoPicture';
+import { lookOf, safeSvg } from '../../src/ui/logoPicture';
 import { logo } from '../pack/invented';
 
 const svg = (inside: string, attributes = 'viewBox="0 0 10 10"') =>
@@ -69,5 +69,35 @@ describe('safeSvg', () => {
     expect(safeSvg(`<!DOCTYPE svg [<!ENTITY a "aaaa">]>${svg('<path d="M0 0h1"/>')}`)).toBeNull();
     expect(safeSvg(`<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">${svg('<path d="M0 0h1"/>')}`)).not.toBeNull();
     for (const text of ['', 'solo testo', '<html/>', '<svg>', '<svg viewBox="0 0 1 1"><path d="M0 0h1"/></svg>']) expect(safeSvg(text)).toBeNull();
+  });
+});
+
+describe('lookOf', () => {
+  type Pixel = [number, number, number, number];
+  const CLEAR: Pixel = [0, 0, 0, 0], WHITE: Pixel = [255, 255, 255, 255], INK: Pixel = [10, 20, 60, 255];
+  /** A picture of 10 by 6 with `mark` where `isMark` says. */
+  const picture = (back: Pixel, mark: Pixel, isMark: (x: number, y: number) => boolean) =>
+    new Uint8ClampedArray(Array.from({ length: 60 }, (_, i) => (isMark(i % 10, Math.floor(i / 10)) ? mark : back)).flat());
+  const middle = (x: number, y: number) => x >= 2 && x <= 7 && y >= 2 && y <= 3;
+  const box = { x: 2, y: 2, width: 6, height: 2 };
+
+  it('finds the logo inside its margins, transparent or white', () => {
+    expect(lookOf(picture(CLEAR, INK, middle), 10, 6)).toEqual({ ...box, dark: false });
+    expect(lookOf(picture(WHITE, INK, middle), 10, 6)).toEqual({ ...box, dark: false });
+  });
+
+  it('asks for a dark tile only for a logo that is nearly white all over', () => {
+    expect(lookOf(picture(CLEAR, WHITE, middle), 10, 6)).toEqual({ ...box, dark: true });
+    expect(lookOf(picture(CLEAR, [232, 232, 230, 255], middle), 10, 6)?.dark).toBe(true);
+    // A colour, half of it in white; and white on a ground of its own.
+    const half = picture(CLEAR, WHITE, middle);
+    for (let i = 0; i < 60; i++) if (half[i * 4 + 3] === 255 && i % 2 === 0) half.set(INK, i * 4);
+    expect(lookOf(half, 10, 6)?.dark).toBe(false);
+    expect(lookOf(picture(INK, WHITE, middle), 10, 6)).toEqual({ x: 0, y: 0, width: 10, height: 6, dark: false });
+  });
+
+  it('finds nothing in a picture that shows nothing', () => {
+    expect(lookOf(picture(CLEAR, CLEAR, middle), 10, 6)).toBeNull();
+    expect(lookOf(picture(WHITE, WHITE, middle), 10, 6)).toBeNull();
   });
 });

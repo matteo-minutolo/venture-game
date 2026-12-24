@@ -81,6 +81,10 @@ const COLUMNS: Column<PortfolioRow, never>[] = [
   },
 ];
 
+/** In a game with marks the names need more room, and the stage gives it. */
+const MARKED_COLUMNS = COLUMNS.map((c) =>
+  ({ ...c, width: c.id === 'name' ? 'minmax(176px, 1.6fr)' : c.id === 'stage' ? 'minmax(108px, 0.9fr)' : c.width }));
+
 function Totals({ rows }: { rows: PortfolioRow[] }) {
   const cost = rows.reduce((sum, r) => sum + r.cost, 0);
   const value = sumOf(rows.map((r) => r.value));
@@ -105,6 +109,7 @@ function Totals({ rows }: { rows: PortfolioRow[] }) {
 /** What the player owns, the most valuable first. */
 export function Portfolio() {
   const go = useStore((s) => s.go);
+  const hasMarks = useStore((s) => s.identities !== null);
   const { answer, failed } = useSimQuery<PortfolioRow[]>('portfolio');
   const middle = ({ value }: PortfolioRow) => value.low + value.high;
   const rows = answer && [...answer.value].sort((a, b) => middle(b) - middle(a));
@@ -132,7 +137,7 @@ export function Portfolio() {
               <p className="quiet table-note">{t.note}</p>
               <DataTable
                 label={t.title}
-                columns={COLUMNS}
+                columns={hasMarks ? MARKED_COLUMNS : COLUMNS}
                 total={rows.length}
                 rowAt={(i) => rows[i]}
                 onOpen={(r) => go('company', { companyId: r.companyId })}

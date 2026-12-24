@@ -88,14 +88,16 @@ const personSchema: z.ZodType<RealPerson> = z.object({
   source: note,
 });
 
-/** Always a plain picture: what a file has as an SVG is drawn before it is kept. */
-export interface PackLogo {
-  key: string;
+/** Always a plain picture, whatever it was in the file; `dark` if it is so white that it needs a dark tile. */
+export interface DrawnLogo {
   png: Uint8Array<ArrayBuffer>;
+  dark: boolean;
 }
 
-/** Draws an SVG as a PNG; null if it is not to be trusted or cannot be drawn. */
-export type DrawSvg = (svg: Uint8Array<ArrayBuffer>) => Promise<Uint8Array<ArrayBuffer> | null>;
+export type PackLogo = DrawnLogo & { key: string };
+
+/** Draws the logo of a file as it is kept; null if it is not to be trusted or cannot be drawn. */
+export type DrawLogo = (data: Uint8Array<ArrayBuffer>, type: 'image/svg+xml' | 'image/png') => Promise<DrawnLogo | null>;
 
 /** A pack as it has been read, without its logos, which come one by one. */
 export interface RealPack {
@@ -105,7 +107,7 @@ export interface RealPack {
    * Unpacks the logos of the companies and gives each to `keep`. Those that are missing,
    * too large, damaged or not what they should be are left out: returns their keys.
    */
-  readLogos(draw: DrawSvg, keep: (logo: PackLogo) => void | Promise<void>): Promise<Set<string>>;
+  readLogos(draw: DrawLogo, keep: (logo: PackLogo) => void | Promise<void>): Promise<Set<string>>;
 }
 
 /** `companies.json, 12, name`: places in a list count from one, as people do. */
@@ -168,7 +170,7 @@ export async function readRealPack(file: Blob): Promise<RealPack> {
 }
 
 async function unpackLogos(
-  zip: ZipArchive, companies: RealCompany[], draw: DrawSvg, keep: (logo: PackLogo) => void | Promise<void>,
+  zip: ZipArchive, companies: RealCompany[], draw: DrawLogo, keep: (logo: PackLogo) => void | Promise<void>,
 ): Promise<Set<string>> {
   const keys = [...new Set(companies.flatMap(({ logo }) => (logo === null ? [] : [logo])))];
   const leftOut = new Set<string>();
@@ -184,9 +186,10 @@ async function unpackLogos(
         if (error instanceof ZipError && error.code === 'damaged') return null;
         throw error;
       });
-      const png = data === null || key.endsWith('.png') ? data : await draw(data);
-      if (png === null || !isGoodPng(png)) leftOut.add(key);
-      else await keep({ key, png });
+      const isPng = key.endsWith('.png');
+      const drawn = data === null || (isPng && !isGoodPng(data)) ? null : await draw(data, isPng ? 'image/png' : 'image/svg+xml');
+      if (drawn === null || !isGoodPng(drawn.png)) leftOut.add(key);
+      else await keep({ key, ...drawn });
     }
   };
   // All of them, so that nothing is kept any more once this has failed.

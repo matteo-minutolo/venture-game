@@ -4,7 +4,7 @@ import { openDB } from 'idb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { closePacks, importPack, listPacks, readLogo, readWorld, removePack } from '../../src/storage/packs';
 import { MAX_LOGO_BYTES, PackError } from '../../src/storage/realPack';
-import type { DrawSvg } from '../../src/storage/realPack';
+import type { DrawLogo } from '../../src/storage/realPack';
 import { company, filesOf, inventedPack, person } from '../pack/invented';
 import type { Invented } from '../pack/invented';
 import { zip } from '../pack/zip';
@@ -25,7 +25,10 @@ function png(width: number, height: number): Uint8Array<ArrayBuffer> {
 }
 
 /** Stands for the page, which draws what it trusts: here all but what says «brutto». */
-const draw: DrawSvg = async (svg) => (new TextDecoder().decode(svg).includes('brutto') ? null : png(256, 256));
+const draw: DrawLogo = async (data) => {
+  const text = new TextDecoder().decode(data);
+  return text.includes('brutto') ? null : { png: png(256, 256), dark: text.includes('bianco') };
+};
 
 const blob = (bytes: Uint8Array<ArrayBuffer>) => new Blob([bytes]);
 const load = (what?: Invented) => importPack(blob(inventedPack(what)), draw);
@@ -53,9 +56,10 @@ describe('a pack of real names', () => {
     expect(world.companies[0]).toEqual(company(0));
     expect(world.companies.map((c) => c.id)).toEqual(Array.from({ length: 42 }, (_, n) => `zorb-${n}`));
     expect(world.people[0]).toEqual(person(0, 'zorb-0'));
-    const image = (await readLogo('mondo-di-prova', 'logos/zorb-3.svg'))!;
+    const { picture: image, dark } = (await readLogo('mondo-di-prova', 'logos/zorb-3.svg'))!;
     // Drawn once and for all: what was written in the SVG is not kept.
     expect(image.type).toBe('image/png');
+    expect(dark).toBe(false);
     expect(new Uint8Array(await image.arrayBuffer())).toEqual(png(256, 256));
   });
 
@@ -128,7 +132,15 @@ describe('a pack of real names', () => {
     expect(await loadFiles([...files, ...logos])).toMatchObject({ companies: 8, logos: 1, logosLeftOut: 6 });
     const world = (await readWorld('mondo-di-prova'))!;
     expect(world.companies.map((c) => c.logo)).toEqual(['logos/zorb-1.png', null, null, null, null, null, null, null]);
-    expect((await readLogo('mondo-di-prova', 'logos/zorb-1.png'))!.type).toBe('image/png');
+    expect((await readLogo('mondo-di-prova', 'logos/zorb-1.png'))!.picture.type).toBe('image/png');
+  });
+
+  it('remembers which logos need a dark tile', async () => {
+    const files = filesOf({ companies: [company(1), company(2)], people: [] })
+      .map((f) => (f.name === 'logos/zorb-2.svg' ? { ...f, data: '<svg>bianco</svg>' } : f));
+    await loadFiles(files);
+    expect((await readLogo('mondo-di-prova', 'logos/zorb-1.svg'))!.dark).toBe(false);
+    expect((await readLogo('mondo-di-prova', 'logos/zorb-2.svg'))!.dark).toBe(true);
   });
 
   it('is refused when it is not a pack at all', async () => {

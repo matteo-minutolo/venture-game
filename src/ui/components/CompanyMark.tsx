@@ -22,18 +22,26 @@ interface Props {
 
 export function CompanyMark({ id, name, size }: Props) {
   const identities = useStore((s) => s.identities);
-  const address = useLogo(identities?.packId ?? null, identities?.logos[id] ?? null);
+  const logo = useLogo(identities?.packId ?? null, identities?.logos[id] ?? null);
   if (identities === null) return null;
   const className = `mark mark-${size}`;
   // The name is written beside it: whoever does not see it misses nothing.
-  if (address === undefined) return <span className={className} aria-hidden="true" />;
-  if (address !== null) {
-    // Always a PNG: see logoPicture.ts.
-    return <img className={`${className} mark-logo`} src={address} alt="" draggable={false} data-testid="company-logo" />;
+  if (logo === undefined) return <span className={`${className}`} aria-hidden="true" />;
+  if (logo !== null) {
+    // Always a PNG: see logoPicture.ts. On a tile of its own: drawn for paper, many would vanish on a dark page.
+    return (
+      <span className={`${className}`}>
+        <img
+          className={logo.dark ? 'mark-tile dark' : 'mark-tile'} src={logo.address} alt="" draggable={false} data-testid="company-logo"
+        />
+      </span>
+    );
   }
   return (
-    <span className={`${className} mark-initials`} style={{ backgroundColor: `hsl(${hueOf(id)} 32% 30%)` }} aria-hidden="true">
-      {initialsOf(name)}
+    <span className={`${className}`} aria-hidden="true">
+      <span className="mark-initials" style={{ backgroundColor: `hsl(${hueOf(id)} 32% 30%)` }}>
+        {initialsOf(name)}
+      </span>
     </span>
   );
 }

@@ -1,9 +1,10 @@
 /**
- * Turns a logo written as an SVG into a plain picture, once, when its file is loaded.
+ * Turns the logos of a file into plain pictures without margins, once, when it is loaded.
  * An SVG may hold scripts, point elsewhere, or be small to read and endless to draw:
  * only known shapes with known attributes are copied into a new one, that one is drawn,
  * and what is kept and shown is the PNG. Whatever is refused goes without a logo.
  */
+import type { DrawLogo, DrawnLogo } from '../storage/realPack';
 
 const SVG = 'http://www.w3.org/2000/svg', XLINK = 'http://www.w3.org/1999/xlink';
 /** The longest side of the picture. */
@@ -174,8 +175,52 @@ const within = <T,>(work: Promise<T>, ms: number): Promise<T | null> => {
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 };
 
-async function picture(svg: string): Promise<Uint8Array<ArrayBuffer> | null> {
-  const address = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+/** Where the logo is within its margins, and whether it needs a dark tile behind it. */
+export interface LogoLook {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  dark: boolean;
+}
+
+/** From how much of each colour a pixel is nearly white. */
+const NEARLY_WHITE = 215;
+/** The part of a logo that is so before it would be lost on a light tile. */
+const ALL_WHITE = 0.9;
+
+/** Reads the pixels of a picture; null if it shows nothing. */
+export function lookOf(data: Uint8ClampedArray, width: number, height: number): LogoLook | null {
+  const alphaAt = (i: number) => data[i * 4 + 3]!;
+  const isWhite = (i: number) => Math.min(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!) >= NEARLY_WHITE;
+  // Drawn on a white sheet: the sheet is margin too, and it goes well with a light tile.
+  const onSheet = [0, width - 1, width * (height - 1), width * height - 1].every((i) => alphaAt(i) > 250 && isWhite(i));
+  let [left, top, right, bottom] = [width, height, -1, -1];
+  let [seen, white] = [0, 0];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      if (alphaAt(i) <= 8 || (onSheet && isWhite(i))) continue;
+      seen += alphaAt(i);
+      if (isWhite(i)) white += alphaAt(i);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = y;
+    }
+  }
+  if (seen === 0) return null;
+  return { x: left, y: top, width: right - left + 1, height: bottom - top + 1, dark: white / seen >= ALL_WHITE };
+}
+
+const canvasOf = (width: number, height: number) => {
+  // Not a canvas of the page: that one waits for idle moments to give its picture, and there may be thousands.
+  const canvas = new OffscreenCanvas(width, height);
+  return { canvas, brush: canvas.getContext('2d', { willReadFrequently: true })! };
+};
+
+async function picture(file: Blob): Promise<DrawnLogo | null> {
+  const address = URL.createObjectURL(file);
   try {
     const image = new Image();
     // Not `decode`, which waits for the page to be on show: the player may look elsewhere meanwhile.
@@ -184,27 +229,30 @@ async function picture(svg: string): Promise<Uint8Array<ArrayBuffer> | null> {
       image.onerror = reject;
       image.src = address;
     });
-    // Not a canvas of the page: that one waits for idle moments to give its picture, and there may be thousands.
-    const canvas = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
-    const brush = canvas.getContext('2d', { willReadFrequently: true });
-    if (brush === null) return null;
-    brush.drawImage(image, 0, 0);
+    const scale = Math.min(1, SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+    const [width, height] = [image.naturalWidth, image.naturalHeight].map((n) => Math.max(1, Math.round(n * scale))) as [number, number];
+    const whole = canvasOf(width, height);
+    whole.brush.drawImage(image, 0, 0, width, height);
+    const look = lookOf(whole.brush.getImageData(0, 0, width, height).data, width, height);
     // One that shows nothing is worse than the initials.
-    const { data } = brush.getImageData(0, 0, canvas.width, canvas.height);
-    if (!data.some((value, i) => i % 4 === 3 && value > 0)) return null;
-    const png = await canvas.convertToBlob({ type: 'image/png' });
-    return new Uint8Array(await png.arrayBuffer());
+    if (look === null) return null;
+    // Without its margins, which in a small tile would leave the logo no room.
+    const cut = canvasOf(look.width, look.height);
+    cut.brush.drawImage(whole.canvas, -look.x, -look.y);
+    const png = await cut.canvas.convertToBlob({ type: 'image/png' });
+    return { png: new Uint8Array(await png.arrayBuffer()), dark: look.dark };
   } finally {
     URL.revokeObjectURL(address);
   }
 }
 
-/** The logo as a PNG; null if it is refused, cannot be drawn or takes too long. */
-export async function drawLogo(svg: Uint8Array): Promise<Uint8Array<ArrayBuffer> | null> {
+/** The logo as a PNG as large as itself; null if it is refused, cannot be drawn or takes too long. */
+export const drawLogo: DrawLogo = async (data, type) => {
   try {
-    const safe = safeSvg(new TextDecoder().decode(svg));
-    return safe === null ? null : await within(picture(safe), DRAW_MS);
+    if (type === 'image/png') return await within(picture(new Blob([data], { type })), DRAW_MS);
+    const safe = safeSvg(new TextDecoder().decode(data));
+    return safe === null ? null : await within(picture(new Blob([safe], { type })), DRAW_MS);
   } catch {
     return null;
   }
-}
+};

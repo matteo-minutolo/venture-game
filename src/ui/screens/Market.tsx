@@ -207,7 +207,17 @@ function Filters({ filter, onChange }: { filter: CompanyFilter; onChange(f: Comp
   );
 }
 
+/** In a game with marks the names need more room, and the others give it. */
+const WITH_MARKS: Record<string, string> = {
+  name: 'minmax(196px, 1.8fr)', stage: 'minmax(112px, 0.9fr)', revenueY: 'minmax(136px, 1fr)', valuation: 'minmax(136px, 1fr)',
+  trend: 'minmax(112px, 0.8fr)', status: 'minmax(108px, 0.8fr)', agreed: 'minmax(100px, 0.8fr)', offer: 'minmax(120px, 0.9fr)',
+};
+const withMarks = (columns: MarketColumn[]) => columns.map((c) => ({ ...c, width: WITH_MARKS[c.id] ?? c.width }));
+const MARKED_COLUMNS = withMarks(COLUMNS), MARKED_ROUND_COLUMNS = withMarks(ROUND_COLUMNS);
+
 export function Market() {
+  const hasMarks = useStore((s) => s.identities !== null);
+  const [columns, roundColumns] = hasMarks ? [MARKED_COLUMNS, MARKED_ROUND_COLUMNS] : [COLUMNS, ROUND_COLUMNS];
   const { filter, sort, scroll } = useStore((s) => s.market);
   const setMarket = useStore((s) => s.setMarket);
   const go = useStore((s) => s.go);
@@ -242,7 +252,7 @@ export function Market() {
       {rows.total !== null && rows.total > 0 && (
         <DataTable
           label={it.market.title}
-          columns={filter.openRound ? ROUND_COLUMNS : COLUMNS}
+          columns={filter.openRound ? roundColumns : columns}
           total={rows.total}
           rowAt={rows.at}
           sort={sort}

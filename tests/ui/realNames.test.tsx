@@ -36,8 +36,8 @@ configure({ asyncUtilTimeout: 10_000 });
 
 /** Enough of a picture: there is nothing here to draw one with. */
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 1, 0, 0, 0, 1, 0]);
-vi.mock('../../src/ui/logoPicture', () => ({ drawLogo: async () => PNG.slice() }));
-const draw = async () => PNG.slice();
+vi.mock('../../src/ui/logoPicture', () => ({ drawLogo: async () => ({ png: PNG.slice(), dark: false }) }));
+const draw = async () => ({ png: PNG.slice(), dark: false });
 
 const initial = useStore.getState();
 const initialLibrary = useLibrary.getState();

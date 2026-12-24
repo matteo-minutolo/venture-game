@@ -16,8 +16,8 @@ async function loadPack(file: File, onLogo: () => void): Promise<PackMeta> {
         if (data.t === 'loaded') resolve(data.meta);
         else if (data.t === 'refused') reject(new PackError(data.code, data.detail));
         else {
-          void drawLogo(data.svg).then((png) => {
-            send({ t: 'drawn', id: data.id, png });
+          void drawLogo(data.data, data.type).then((logo) => {
+            send({ t: 'drawn', id: data.id, logo });
             onLogo();
           });
         }
@@ -98,9 +98,15 @@ export function usePacks(): PackShelf {
   };
 }
 
-/** The address of each logo read so far; null for one that is not here. */
-const addresses = new Map<string, string | null>();
-const beingRead = new Map<string, Promise<string | null>>();
+export interface ShownLogo {
+  address: string;
+  /** It is nearly white: it goes on a dark tile. */
+  dark: boolean;
+}
+
+/** Each logo read so far; null for one that is not here. */
+const shown = new Map<string, ShownLogo | null>();
+const beingRead = new Map<string, Promise<ShownLogo | null>>();
 
 /** Grows each time the logos are forgotten, so that those on show are read again. */
 let edition = 0;
@@ -112,42 +118,42 @@ const watch = (tell: () => void) => {
 
 /** After the worlds have changed: what was read of them may no longer be there. */
 export function forgetLogos(): void {
-  for (const address of addresses.values()) if (address !== null) URL.revokeObjectURL(address);
-  addresses.clear();
+  for (const logo of shown.values()) if (logo !== null) URL.revokeObjectURL(logo.address);
+  shown.clear();
   beingRead.clear();
   edition += 1;
   for (const tell of watchers) tell();
 }
 
-function addressOf(packId: string, logo: string): Promise<string | null> {
+function logoOf(packId: string, logo: string): Promise<ShownLogo | null> {
   const id = `${packId}\n${logo}`;
   const known = beingRead.get(id);
   if (known !== undefined) return known;
-  const reading: Promise<string | null> = readLogo(packId, logo).then(
-    (picture) => (picture === null ? null : URL.createObjectURL(picture)),
+  const reading: Promise<ShownLogo | null> = readLogo(packId, logo).then(
+    (found) => (found === null ? null : { address: URL.createObjectURL(found.picture), dark: found.dark }),
     // Without storage there are the initials.
     () => null,
-  ).then((address) => {
+  ).then((found) => {
     // Forgotten while it was being read: whoever still wants it has asked again.
-    if (beingRead.get(id) === reading) addresses.set(id, address);
-    return address;
+    if (beingRead.get(id) === reading) shown.set(id, found);
+    return found;
   });
   beingRead.set(id, reading);
   return reading;
 }
 
-/** The address of a logo; undefined until it is known, and null if there is none to show. */
-export function useLogo(packId: string | null, logo: string | null): string | null | undefined {
+/** A logo; undefined until it is known, and null if there is none to show. */
+export function useLogo(packId: string | null, logo: string | null): ShownLogo | null | undefined {
   const [, setRead] = useState<string | null>(null);
   const now = useSyncExternalStore(watch, () => edition);
   const id = packId === null || logo === null ? null : `${packId}\n${logo}`;
   useEffect(() => {
-    if (packId === null || logo === null || addresses.has(`${packId}\n${logo}`)) return;
+    if (packId === null || logo === null || shown.has(`${packId}\n${logo}`)) return;
     let current = true;
-    void addressOf(packId, logo).then(() => current && setRead(`${packId}\n${logo}\n${now}`));
+    void logoOf(packId, logo).then(() => current && setRead(`${packId}\n${logo}\n${now}`));
     return () => {
       current = false;
     };
   }, [packId, logo, now]);
-  return id === null ? null : addresses.get(id);
+  return id === null ? null : shown.get(id);
 }

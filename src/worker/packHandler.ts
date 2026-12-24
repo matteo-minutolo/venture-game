@@ -2,28 +2,28 @@
 import { importPack } from '../storage/packs';
 import type { PackMeta } from '../storage/packs';
 import { PackError } from '../storage/realPack';
-import type { DrawSvg, PackErrorCode } from '../storage/realPack';
+import type { DrawLogo, PackErrorCode } from '../storage/realPack';
 
-type Png = Awaited<ReturnType<DrawSvg>>;
+type Drawn = Awaited<ReturnType<DrawLogo>>;
 
 export type ToPackWorker =
   | { t: 'load'; file: Blob }
   /** The answer to `draw`. */
-  | { t: 'drawn'; id: number; png: Png };
+  | { t: 'drawn'; id: number; logo: Drawn };
 
 export type FromPackWorker =
   /** Only a page can draw an SVG. */
-  | { t: 'draw'; id: number; svg: Uint8Array<ArrayBuffer> }
+  | { t: 'draw'; id: number; data: Uint8Array<ArrayBuffer>; type: Parameters<DrawLogo>[1] }
   | { t: 'loaded'; meta: PackMeta }
   | { t: 'refused'; code: PackErrorCode; detail: string };
 
 export function createPackHandler(post: (m: FromPackWorker) => void): (m: ToPackWorker) => void {
-  const drawing = new Map<number, (png: Png) => void>();
+  const drawing = new Map<number, (logo: Drawn) => void>();
   let nextId = 1;
-  const draw: DrawSvg = (svg) => new Promise((resolve) => {
+  const draw: DrawLogo = (data, type) => new Promise((resolve) => {
     const id = nextId++;
     drawing.set(id, resolve);
-    post({ t: 'draw', id, svg });
+    post({ t: 'draw', id, data, type });
   });
 
   async function load(file: Blob): Promise<void> {
@@ -38,7 +38,7 @@ export function createPackHandler(post: (m: FromPackWorker) => void): (m: ToPack
   return (m) => {
     if (m.t === 'load') void load(m.file);
     else {
-      drawing.get(m.id)?.(m.png);
+      drawing.get(m.id)?.(m.logo);
       drawing.delete(m.id);
     }
   };

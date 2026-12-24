@@ -6,7 +6,7 @@
  * seats. Like everyone in this folder they read views and send commands, nothing else.
  */
 import {
-  applyCommand, characterView, companiesView, companyView, dealsView, decisionsView, fameRankingView, headerView, newsView,
+  applyCommand, characterView, companiesView, companyView, dealsView, decisionsView, headerView, newsView,
   portfolioView, rulesView,
 } from '../../src/engine';
 import type { Cents, CompanyView, Course, Estimate, Id, NewsKind, World } from '../../src/engine';
@@ -190,40 +190,6 @@ export const managementFollower = (what: { signal: 'ceo' | 'chair' | 'course'; h
   };
 };
 
-/** Places of the ranking of fame read each time, and weeks between two readings. */
-const FAMOUS = 60, FAME_WEEKS = 4;
-
-/**
- * Buys wherever one of the most famous people of the world leads the company or chairs its
- * board, the most famous first, looking at nothing else, and sells `hold` days later. Fame is
- * public: if it were a sure thing, everybody would live off it.
- */
-export const fameFollower = (what: { hold: number; listed: boolean }): Rule => () => {
-  const held: Record<Id, { since: number; selling: number }> = {};
-  return (w, me, week) => {
-    const { day, netWorth } = headerView(w, me);
-    voteAll(w, me);
-    const mine = new Set(portfolioView(w, me).map((r) => r.companyId));
-    for (const key of Object.keys(held)) {
-      const id = Number(key);
-      const h = held[id]!;
-      if (!mine.has(id) && day - h.since > 60) delete held[id];
-      else if (day - h.since >= what.hold) sell(w, me, id, h.selling++);
-    }
-    if (week % FAME_WEEKS !== 0) return;
-    const worth = middle(netWorth);
-    for (const { post } of fameRankingView(w, me, FAMOUS).rows) {
-      if (post === null || (post.kind !== 'ceo' && post.kind !== 'chair')) continue;
-      if (held[post.companyId] !== undefined || Object.keys(held).length >= FOLLOWED) continue;
-      const ticket = Math.min(spare(w, me), FOLLOW_PART * worth);
-      if (ticket < LEAST) return;
-      const view = companyView(w, me, post.companyId);
-      if (view.status !== 'live' || view.row?.listed !== what.listed) continue;
-      if (buy(w, view, ticket) > 0) held[post.companyId] = { since: day, selling: 0 };
-    }
-  };
-};
-
 /** Small stakes kept by who waits for a sale, the part of net worth in each, and in one where a sale is asked. */
 const WAITED = 30, SMALL = 0.012, LARGE = 0.12;
 /** Days after the vote before giving up. */
@@ -271,17 +237,15 @@ export const saleFollower: Rule = () => {
 };
 
 /** Companies a controller steers at once, and the part of the company they want of each. */
-const STEERED = 2, CONTROL = 0.505;
+const STEERED = 2, CONTROL = 0.8;
 
 /**
- * Buys just more than half of a mature private company, which brings most of the heads of
- * its board (R81; four fifths before that rule), and from then on turns its course at every chance the rules give:
+ * Buys at least four fifths of a mature private company (R67, R74: with less the seats of the
+ * others can still say no), and from then on turns its course at every chance the rules give:
  * to profit when it spends to grow, back to growth afterwards. Sells `hold` days after the first
  * turn, so that what is measured is what they can cash. `onTurn` counts the turns that went through.
- * With `strip` they take out what they can before selling: they keep it on profit, ask for a dividend
- * whenever the rules let them, and change a CEO who looks poor.
  */
-export const courseController = (what: { hold: number; strip?: boolean; onTurn?: () => void }): Rule => () => {
+export const courseController = (what: { hold: number; onTurn?: () => void }): Rule => () => {
   const plans: Record<Id, { since: number; turned: number | null; course: Course | null; selling: number }> = {};
   return (w, me) => {
     const { day, netWorth } = headerView(w, me);
@@ -304,12 +268,6 @@ export const courseController = (what: { hold: number; strip?: boolean; onTurn?:
       }
       plan.course = governance.course;
       if (row.stake < CONTROL) continue;
-      if (what.strip === true) {
-        // Refused by the rules when it is too early, or there is nothing to share: nothing happens then.
-        if (applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'dividend' }).ok) plan.turned ??= day;
-        if (governance.ceo !== null && center(governance.ceo.stars) <= 2) applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'replaceCeo' });
-        if (governance.course === 'profit') continue;
-      }
       const next: Course = governance.course === 'profit' ? 'growth' : 'profit';
       if (governance.courseAsk[next].available) applyCommand(w, { c: 'proposeCourse', companyId: id, course: next });
     }

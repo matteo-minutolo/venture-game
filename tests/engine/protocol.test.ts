@@ -7,9 +7,6 @@ import { SaveError, serialize } from '../../src/engine/save';
 import { WORLD } from '../../src/engine/types';
 import { SimClient } from '../../src/worker/client';
 import { createSimHandler } from '../../src/worker/handler';
-import { importFromFile, textOf } from '../../src/storage/file';
-import type { RescueCopy } from '../../src/storage/file';
-import { writePacked } from '../../src/storage/saves';
 import type { PackedWorld } from '../../src/storage/saves';
 import type { FromWorker, ToWorker } from '../../src/worker/protocol';
 import { PLAYER } from './helpers';
@@ -258,91 +255,7 @@ describe('sim handler', () => {
     const { handler, sent } = started();
     handler.world!.cash[handler.world!.companyIds[0]!]! += 1;
     handler.handle({ t: 'pack', rid: 1 });
-    expect(sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false, damaged: [expect.stringContaining('cash')] });
-  });
-
-  /** The marked copy of the game under way, and what is written in it. */
-  async function rescued({ handler, sent }: ReturnType<typeof setup>) {
-    handler.handle({ t: 'rescue', rid: 90 });
-    const answer = () => sent.find((m) => m.t === 'reply' && m.rid === 90);
-    await vi.waitFor(() => expect(answer()).toMatchObject({ ok: true }));
-    const copy = (answer() as { value: RescueCopy }).value;
-    const file = new Blob([copy.data]);
-    return { copy, file, written: JSON.parse(await textOf(file)) as Record<string, unknown> };
-  }
-
-  it('gives a marked copy of a world it refuses to pack, which says what is wrong and holds all the rest', async () => {
-    const s = started();
-    const world = s.handler.world!;
-    world.cash[world.companyIds[0]!]! += 1;
-    const { copy, file, written } = await rescued(s);
-    expect(copy).toMatchObject({ dateIso: '2027-01-01', problems: [expect.stringContaining('cash')] });
-    const { damaged, ...rest } = written;
-    expect(Object.keys(written)[0]).toBe('damaged');
-    expect(damaged).toEqual({ problems: copy.problems, day: world.day, broken: null, app: expect.any(String) });
-    expect(rest).toEqual(JSON.parse(serialize(world)));
-    await expect(importFromFile(file)).rejects.toMatchObject({ name: 'SaveError', code: 'damaged' });
-    // It is only looked at: the game goes on.
-    s.handler.handle({ t: 'speed', speed: 'max' });
-    expect(s.handler.running).toBe(true);
-  });
-
-  it('gives a marked copy of a world that has stopped half way through a day, with the reason', async () => {
-    const s = started();
-    s.handler.handle({ t: 'speed', speed: 'max' });
-    Object.assign(s.handler.world!, { macro: null });
-    expect(() => s.handler.runSlice(2000, clock(1))).toThrow();
-    s.handler.handle({ t: 'pack', rid: 1 });
-    // The game says so in another way: it is not a world found damaged while saving.
-    expect(s.sent.at(-1)).not.toHaveProperty('damaged');
-    const { written } = await rescued(s);
-    expect(written).toMatchObject({ macro: null, damaged: { broken: expect.stringContaining('TypeError') } });
-  });
-
-  it('keeps in the copy the numbers that JSON does not know, even when the day itself is one', async () => {
-    const s = started();
-    const world = s.handler.world!;
-    const [a, b] = world.companyIds as [number, number];
-    world.companies[a]!.revenueM = NaN;
-    world.companies[b]!.revenueM = -Infinity;
-    world.day = NaN;
-    const { copy, written } = await rescued(s);
-    expect(copy.dateIso).toBe('');
-    expect(written).toMatchObject({
-      day: 'NaN', companies: { [a]: { revenueM: 'NaN' }, [b]: { revenueM: '-Infinity' } },
-    });
-  });
-
-  it('calls damaged a world that cannot even be checked', () => {
-    const { handler, sent } = started();
-    Object.assign(handler.world!, { rounds: null });
-    handler.handle({ t: 'pack', rid: 1 });
-    expect(sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false, damaged: [expect.any(String)] });
-  });
-
-  it('gives a copy of a world whose text is too long for a save', async () => {
-    const s = started();
-    // As the browser does with a text longer than it can hold: a save is one text, the copy is made in pieces.
-    const stringify = vi.spyOn(JSON, 'stringify').mockImplementation(() => {
-      throw new RangeError('Invalid string length');
-    });
-    s.handler.handle({ t: 'pack', rid: 1 });
-    stringify.mockRestore();
-    const why = ['RangeError: Invalid string length'];
-    expect(s.sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false, damaged: why });
-    expect((await rescued(s)).copy.problems).toEqual(why);
-  });
-
-  it('has nothing to rescue without a game', () => {
-    const { handler, sent } = setup();
-    handler.handle({ t: 'rescue', rid: 1 });
-    expect(sent).toMatchObject([{ t: 'reply', rid: 1, ok: false }]);
-  });
-
-  it('has a copy that the compiler does not let into the saves', () => {
-    // @ts-expect-error -- a copy of a damaged game is not a world ready to be stored
-    const store = (copy: RescueCopy) => writePacked('id', 'auto', copy, '');
-    expect(store).toBeTypeOf('function');
+    expect(sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false });
   });
 
   it('refuses a file that is not a save, leaving the game as it was', async () => {
@@ -366,8 +279,6 @@ describe('sim handler', () => {
     ['corrupt', 'not json'],
     ['tooNew', { version: 99 }],
     ['invalid', {}],
-    // Whatever else is in it: it is not even brought up to the current shape.
-    ['damaged', { damaged: {}, version: 1 }],
   ])('refuses a %s save with its code, keeping the game under way', (code, save) => {
     const { handler, sent } = started();
     const { world } = handler;

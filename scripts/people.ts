@@ -12,7 +12,7 @@
 import { parseArgs } from 'node:util';
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import { advanceDays, createWorld, loadDataPack } from '../src/engine';
-import { fameSalesM, leadFame } from '../src/engine/fame';
+import { leadFame } from '../src/engine/fame';
 import { growthParts } from '../src/engine/financials';
 import { areaSkill, leadSkill } from '../src/engine/roles';
 import type { Company, World } from '../src/engine';
@@ -78,7 +78,7 @@ console.log(`${n} young companies with sales, ${values.seeds} after ${values.yea
 console.log('Monthly growth, a good one against a poor one (90th against 10th of 100) | the best against the worst there can be');
 const best = {
   idea: model.qualityGrowth * 0.96, ceo: model.ceoGrowth * 0.8, commercial: effects.commercialGrowth * 0.8,
-  fame: fameSalesM(world, 1) - fameSalesM(world, 0),
+  fame: effects.fameGrowth * effects.fameGrowthUpTo,
 };
 for (const key of ['idea', 'ceo', 'commercial', 'fame'] as const) {
   console.log(`  ${key.padEnd(11)} ${pct(gap(samples[key]!)).padStart(7)} a month | ${pct(best[key]).padStart(7)}   (median company ${pct(quantile(samples[key]!, 0.5))})`);

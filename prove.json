@@ -1,0 +1,9 @@
+{
+  "check": {
+    "parts": [
+      "e2e"
+    ],
+    "path": "e2e/saves.spec.ts:358",
+    "repeat": 20
+  }
+}

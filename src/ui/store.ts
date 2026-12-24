@@ -12,7 +12,7 @@ import { CrisisWatch } from './crisis';
 import type { CrisisNote, CrisisStart } from './crisis';
 import { Keeper } from './keeper';
 import {
-  download, downloadDamaged, newestOf, refreshLibrary, removeGame, removeSave, savesOf, useLibrary,
+  download, newestOf, refreshLibrary, removeGame, removeSave, savesOf, useLibrary,
 } from './library';
 import { OpenElsewhereError, refusalOf } from './refusals';
 import type { Refusal } from './refusals';
@@ -186,10 +186,8 @@ interface State {
   deleteGame(gameId: string): Promise<Refusal | null>;
   /** Saves without asking anything, or goes where the player can choose the place. */
   quickSave(): Promise<void>;
-  /** Has the browser download the running game. A damaged one is refused: `saveProblem` then says so. */
+  /** Has the browser download the running game. */
   exportGame(): Promise<Refusal | null>;
-  /** The same with a marked copy that can be neither played nor stored, whatever is wrong with the game. */
-  exportDamaged(): Promise<void>;
   tellDone(done: Done | null): void;
 }
 
@@ -435,11 +433,10 @@ export const useStore = create<State>()((set, get) => ({
       await keeper.write(slot, packed, label, expected);
       autosave.kept(slot, { ...mark, day: packed.day });
     } catch (error) {
-      const why = refusalOf(error);
       // What the player is asked next must be about what is there now.
-      if (get().client === client) set({ savingByHand: false, ...(why === 'gameDamaged' && { saveProblem: why }) });
+      if (get().client === client) set({ savingByHand: false });
       await refreshLibrary();
-      return why;
+      return refusalOf(error);
     }
     if (get().client === client) set({ savingByHand: false });
     await refreshLibrary();
@@ -532,24 +529,11 @@ export const useStore = create<State>()((set, get) => ({
       const { data, dateIso } = await client.pack();
       download(data, gameName, dateIso);
     } catch (error) {
-      const why = refusalOf(error, 'failed');
-      if (why === 'gameDamaged' && get().client === client) set({ saveProblem: why });
-      return why;
+      console.warn(error);
+      return 'failed';
     }
     set({ done: { kind: 'exported' } });
     return null;
-  },
-
-  async exportDamaged() {
-    const { client, gameName } = get();
-    if (client === null) return;
-    try {
-      downloadDamaged(await client.rescue(), gameName);
-      set({ done: { kind: 'done', text: it.save.damaged.copied } });
-    } catch (error) {
-      console.warn(error);
-      set({ done: { kind: 'done', text: it.save.damaged.copyFailed } });
-    }
   },
 
   tellDone(done) {

@@ -398,8 +398,6 @@ export interface RulesView {
   attentionLimit: number;
   /** False in a game begun before teams, where executives, pay and course do not move the accounts. */
   teamCounts: boolean;
-  /** Sales a young company makes more in a year for being led by somebody of 1 to 5 stars of fame, against one star. */
-  fameSalesY: number[];
 }
 
 /** Demand from others is not shown; `myPreemption` may be asked for even below `minTicket`. */

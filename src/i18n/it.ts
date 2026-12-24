@@ -343,7 +343,7 @@ const profile = {
 
 /** Why the game says no, one for each refusal of the engine and a few of the interface's own. */
 const errors: Record<
-  ErrorCode | 'invalidShares' | 'failed' | 'saveCorrupt' | 'saveDamaged' | 'gameDamaged' | 'saveTooNew' | 'saveInvalid' | 'saveNotFound' | 'saveFailed' | 'loadFailed'
+  ErrorCode | 'invalidShares' | 'failed' | 'saveCorrupt' | 'saveTooNew' | 'saveInvalid' | 'saveNotFound' | 'saveFailed' | 'loadFailed'
   | 'loading' | 'listFailed' | 'slotsUnreadable' | 'slotChanged'
   | 'storageFull' | 'storageUnavailable' | 'tooManyGames' | 'openElsewhere',
   string
@@ -366,10 +366,6 @@ const errors: Record<
   saveTooNew:
     'Questo salvataggio viene da una versione più nuova del gioco. Ricarica la pagina per aggiornare il gioco, poi riprova.',
   saveInvalid: 'Questo salvataggio contiene dati sbagliati e non si può giocare.',
-  saveDamaged:
-    'È la copia di una partita danneggiata: serve per farla esaminare, non si può giocare. I tuoi salvataggi buoni sono al loro posto.',
-  gameDamaged:
-    'Un errore del gioco ha danneggiato questa partita. Per questo non la salvo più: prenderebbe il posto di un salvataggio buono.',
   saveNotFound: 'Questa partita o questo salvataggio non c’è più: forse è stato eliminato in un’altra scheda.',
   saveFailed:
     'Qualcosa è andato storto e la partita non è stata salvata. I salvataggi precedenti sono intatti. Se continua a succedere, ricarica la pagina: la partita riparte dall’ultimo salvataggio, e quello che hai fatto dopo va perso.',
@@ -561,7 +557,7 @@ const governance = {
   emptyPostsOne: 'Copre anche 1 posto vuoto: gli costa attenzione.',
   /** What fame is worth to the company. */
   fameCounts:
-    'Conta anche la fama dell’amministratore e di chi presiede il consiglio: più è alta, più porta clienti (quanti, lo dice la scheda di ogni persona), convince gli investitori e attira dirigenti migliori.',
+    'Conta anche la fama dell’amministratore e di chi presiede il consiglio: porta clienti (fino a circa tre stelle e mezzo: oltre non ne porta altri), convince gli investitori e attira dirigenti migliori.',
   /** Asking the board for another course, for who holds enough of the company. */
   askCourse: 'Chiedi al consiglio un’altra rotta',
   askCourseLead: 'Con la tua quota puoi chiedere al consiglio di cambiare rotta: decide il consiglio, alla prossima riunione.',
@@ -580,7 +576,7 @@ const governance = {
   courseAsked: 'Già chiesto, in attesa della riunione del {date}.',
   board: 'Consiglio di amministrazione',
   noBoard: 'Non c’è un consiglio: l’azienda è ancora tutta dei fondatori.',
-  boardLead: 'Ogni consigliere ha un voto. {size} posti in tutto. Chi possiede più della metà delle quote ha la maggioranza dei posti.',
+  boardLead: 'Ogni consigliere ha un voto. {size} posti in tutto.',
   blocs: 'Fondatori {f}, investitori {i}, indipendenti {n}',
   majority: 'Maggioranza: {who}',
   majorityWho: { founders: 'fondatori', investors: 'investitori', none: 'nessuno' },
@@ -603,7 +599,7 @@ const boardPreview = {
   atOnce: 'Il consiglio subito',
   afterVoteHead: 'Il consiglio dopo la votazione in corso',
   conditional: 'Se la tua richiesta viene accolta per intero e nessuno sottoscrive più di te.',
-  perSeat: 'Un posto ogni {part} di quote; con più della metà delle quote, la maggioranza dei posti.',
+  perSeat: 'Un posto ogni {part} di quote.',
   /** Said to a director: their board is voting now. */
   afterVote: 'Il consiglio sta votando: cambia solo dopo la votazione in corso.',
   atOnceLost: 'Il posto che perdi vendendo se ne va subito, anche se il consiglio sta votando.',
@@ -624,11 +620,7 @@ const person = {
   fameHelp:
     'La fama è pubblica e uguale per tutti. Nasce dai risultati: la alzano le aziende portate a crescere, vendute bene o quotate; la abbassano fallimenti e rimozioni.',
   fameCounts:
-    'A un’azienda guidata o presieduta da una persona famosa la fama porta clienti, investitori meglio disposti e dirigenti migliori.',
-  /** The owner's table: sales in a year against a leader of one star. */
-  fameSales:
-    'Quanto vende in più in un anno un’azienda giovane, rispetto a una guidata da chi ha 1 stella: con 2 stelle {two}, con 3 stelle {three}, con 4 stelle {four}, con 5 stelle {five}. Tra una stella e l’altra si sale poco alla volta. Conta soprattutto chi è amministratore, in parte chi presiede il consiglio. Nelle aziende mature pesa meno.',
-  fameTop: 'Più si è famosi, più è difficile salire ancora: a 5 stelle arriva quasi nessuno.',
+    'A un’azienda guidata o presieduta da una persona famosa la fama porta clienti (fino a circa tre stelle e mezzo: oltre non ne porta altri), investitori meglio disposti e dirigenti migliori.',
   skill: 'Capacità',
   skillHelp:
     'È una stima: il valore vero sta fra le stelle piene e quelle tratteggiate. La vedi meglio se hai una quota abbastanza grande di un’azienda che questa persona guida o dove è dirigente, e meglio ancora dopo tre anni.',
@@ -1239,7 +1231,7 @@ export const it = {
     close: 'Chiudi',
     toDecide: 'Da decidere',
     boardMeetings: 'Riunioni del consiglio',
-    boardLead: 'Nei consigli dove hai un posto ogni consigliere ha un voto. Chi possiede più della metà delle quote ha la maggioranza dei posti, e chi siede per suo conto vota come lui.',
+    boardLead: 'Nei consigli dove hai un posto ogni consigliere ha un voto, qualunque sia la sua quota.',
     tag: { board: 'Consiglio', assembly: 'Assemblea' },
     tagHelp: {
       board: 'Decide il consiglio di amministrazione: un voto per consigliere.',
@@ -1535,17 +1527,6 @@ export const it = {
     noEarlier: 'Il gioco non ha conservato una copia automatica precedente alla crisi',
     toGames: 'Vai a Partite',
     export: 'Esporta la partita',
-    /** Of a game that can no longer be saved, or that has stopped. */
-    damaged: {
-      lastGood: 'L’ultimo salvataggio buono è al sicuro: arriva al {date} di gioco (salvato {when}).',
-      noneGood: 'Non c’è un salvataggio buono a cui tornare: scarica la copia prima di chiudere la pagina.',
-      goBack: 'Torna all’ultimo salvataggio buono',
-      copy: 'Scarica la copia danneggiata',
-      copying: 'Preparo la copia…',
-      copyWhy: 'La copia danneggiata serve per far esaminare il problema: non si può giocare.',
-      copied: 'Ho preparato la copia danneggiata: la trovi fra i download del browser.',
-      copyFailed: 'Non sono riuscito a preparare la copia. Riprova.',
-    },
     alsoElsewhere:
       'Questa partita è stata aperta anche in un’altra scheda, e qui non viene più salvata. Per non perdere nulla esportala in un file, poi chiudi una delle due schede.',
   },

@@ -18,7 +18,7 @@ import type { PlayerSetup } from '../src/engine';
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import { lagTrader, newsTrader, passageTrader, valueTrader } from '../tests/soak/market';
 import { doublings } from '../tests/soak/doublings';
-import { boardRaider, courseController, fameFollower, managementFollower, saleFollower, seatBuyer, seatToggler } from '../tests/soak/board';
+import { boardRaider, courseController, managementFollower, saleFollower, seatBuyer, seatToggler } from '../tests/soak/board';
 import { eventRaider } from '../tests/soak/events';
 import { playFlipper, TACTICS } from '../tests/soak/flipper';
 import { careful, CAREFUL, median, playGame, STRATEGIES } from '../tests/soak/players';
@@ -62,12 +62,9 @@ const PLAYS: Record<string, Play> = {
   followCeo: game(managementFollower({ signal: 'ceo', hold: 180 })),
   followChair: game(managementFollower({ signal: 'chair', hold: 180 })),
   followCourse: game(managementFollower({ signal: 'course', hold: 180 })),
-  famousPrivate: game(fameFollower({ hold: 400, listed: false }), 'large'),
-  famousListed: game(fameFollower({ hold: 400, listed: true })),
   saleFollower: game(saleFollower),
   // Owning a mature company takes tens of millions: somebody already rich.
   courseControl: game(courseController({ hold: 900 }), 'large', 150_000_000_00),
-  controlStrip: game(courseController({ hold: 400, strip: true }), 'large', 150_000_000_00),
   seatBuyer: game(seatBuyer({ hold: 365 })),
   seatToggler: game(seatToggler({ fifths: 1 }), 'large'),
   valueWeekly: game(valueTrader(1)),
@@ -84,8 +81,8 @@ const PLAYS: Record<string, Play> = {
   bigRounds: flipper({ part: 0.5, size: 0.5, cheap: 1.02 }),
 };
 const SETS: Record<string, string> = {
-  prices: 'replaceCeo,dividend,seekSale,liquidation,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,famousPrivate,famousListed,saleFollower,courseControl,controlStrip,seatBuyer,seatToggler,flipper,bigRounds,prelisting,stages,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,passageBefore,passageAfter,passageSettled',
-  board: 'replaceCeo,dividend,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,famousPrivate,famousListed,saleFollower,courseControl,controlStrip,seatBuyer,seatToggler',
+  prices: 'replaceCeo,dividend,seekSale,liquidation,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,saleFollower,courseControl,seatBuyer,seatToggler,flipper,bigRounds,prelisting,stages,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,passageBefore,passageAfter,passageSettled',
+  board: 'replaceCeo,dividend,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,saleFollower,courseControl,seatBuyer,seatToggler',
   listed: 'passageBefore,passageAfter,passageSettled,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,index',
   choice: 'careful,outsider,momentum,sectorReader,contrarian,stars,random',
 };

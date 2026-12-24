@@ -22,7 +22,7 @@ export const VINTAGE_NAMES: Record<string, { name: string; parts: readonly strin
   'pizza.vintage': { name: 'Pizza', parts: ['Mozzarella', 'Cornicione', 'Pomodoro', 'Basilico'] },
   'cheese.vintage': { name: 'Formaggio', parts: ['Pasta', 'Ombra', 'Crosta'] },
   'iceCream.vintage': { name: 'Gelato', parts: ['Gusto in alto', 'Cono e ombra', 'Gusto in basso e ciliegia'] },
-  'bottle.vintage': { name: 'Vino', parts: ['Etichetta e calice', 'Ombra', 'Vino e capsula', 'Bottiglia'] },
+  'wine.vintage': { name: 'Vino', parts: ['Etichetta e calice', 'Ombra', 'Vino e capsula', 'Bottiglia'] },
   'beer.vintage': { name: 'Birra', parts: ['Schiuma e vetro', 'Birra'] },
   'chefHat.vintage': { name: 'Cappello da cuoco', parts: ['Cappello', 'Ombra', 'Fascia', 'Baffi'] },
   'hammer.vintage': { name: 'Martello', parts: ['Manico', 'Ombra', 'Impugnatura', 'Testa'] },

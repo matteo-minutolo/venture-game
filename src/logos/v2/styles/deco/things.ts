@@ -71,5 +71,5 @@ const eye: Drawing = [
 ];
 
 export const DECO_THINGS: Record<string, Drawing> = {
-  'bottle.deco': bottle, 'factory.deco': factory, 'towers.deco': towers, 'bridge.deco': bridge, 'lighthouse.deco': lighthouse, 'airplane.deco': airplane, 'gem.deco': gem, 'balance.deco': balance, 'eye.deco': eye,
+  'wine.deco': bottle, 'factory.deco': factory, 'towers.deco': towers, 'bridge.deco': bridge, 'lighthouse.deco': lighthouse, 'airplane.deco': airplane, 'gem.deco': gem, 'balance.deco': balance, 'eye.deco': eye,
 };

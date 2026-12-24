@@ -87,7 +87,7 @@ export const STYLES: { id: string; title: string; note: string; samples: Sample[
     S('Colibrea', 'Moda', 'sfumato', 100, sym('bird.sfumato', 50, 39, 74, ['#ff4f8b', '#8a2be2', '#ffb35c', '#ffffff']), txt('Colibrea', 'medio', 50, 88, 13, '#ffffff')),
     S('Esavento', 'Intelligenza artificiale', 'sfumato', 216, sym('mark.sfumato', 44, 50, 72, ['#ff7a3d', '#e8306e', '#6a1fd0']), txt('Esavento', 'medio', 148, 50, 22, '#ffffff')),
     S('Alborenda', 'Turismo', 'sfumato', 100, sym('mountain.sfumato', 50, 38, 72, ['#4b2f8f', '#ff9e6d', '#5b2a7a', '#fff1c4']), txt('Alborenda', 'medio', 50, 90, 13, '#ffffff')),
-    S('Marevio', 'Energia', 'sfumato', 100, sym('wave.sfumato', 50, 38, 72, ['#1b3f8f', '#0a86c9', '#37d6c5', '#e9fff7']), txt('Marevio', 'medio', 50, 90, 13, '#ffffff')),
+    S('Marevio', 'Energia', 'sfumato', 100, sym('waves.sfumato', 50, 38, 72, ['#1b3f8f', '#0a86c9', '#37d6c5', '#e9fff7']), txt('Marevio', 'medio', 50, 90, 13, '#ffffff')),
   ] },
   { id: 'negativo', title: 'Spazio vuoto', note: 'Un solo inchiostro: il vuoto disegna la seconda cosa', samples: [
     S('Portachiara', 'Immobiliare', 'negativo', 100, sym('house.negativo', 50, 38, 70, ['#ffd23f']), fit('PORTACHIARA', 'massiccio', 50, 88, 11, 90, '#ffd23f')),
@@ -151,7 +151,7 @@ export const COMBINATIONS: { title: string; logos: { note: string; logo: Layered
     { note: 'Incisione', logo: L('incisione', shp('moneta', 50, 50, 98, ['#efe3c8', '#20303c']), sym('anchor.incisione', 50, 43, 64, ['#efe3c8', '#20303c']), sym('waves.incisione', 50, 69, 68, ['#efe3c8', '#20303c'])) },
     { note: 'Insegna d’epoca', logo: L('vintage', shp('rondella', 50, 50, 100, ['#f4e6c8', '#17506b', '#d8452e']), sym('anchor.vintage', 50, 46, 44, ['#f4e6c8', '#d9b88a']), sym('waves.vintage', 50, 64, 38, ['#f4e6c8', '#8fd0dc'], { outline: { width: 1.2, colour: '#d8452e' } }), txt('PESCHERIA', 'egizio', 50, 13.8, 8, '#f4e6c8', { arc: 36.2, spacing: 14 }), txt('DEL MOLO', 'egizio', 50, 86.2, 8, '#f4e6c8', { arc: -36.2, spacing: 14 })) },
     { note: 'Linea', logo: L('linea', sym('anchor.linea', 50, 50, 88, ['#8fd3ff'])) },
-    { note: 'Sfumato', logo: L('sfumato', sym('wave.sfumato', 50, 50, 94, ['#1b3f8f', '#0a86c9', '#37d6c5', '#e9fff7']), sym('anchor.geometrico', 58, 56, 40, ['#ffffff'], { turn: 18 })) },
+    { note: 'Sfumato', logo: L('sfumato', sym('waves.sfumato', 50, 50, 94, ['#1b3f8f', '#0a86c9', '#37d6c5', '#e9fff7']), sym('anchor.geometrico', 58, 56, 40, ['#ffffff'], { turn: 18 })) },
   ] },
   { title: 'Altri modi di comporre: uno tiene l’altro, uno incornicia l’altro, motivo ripetuto, lettera e oggetto', logos: [
     { note: 'Animali di sostegno', logo: L('araldico', sym('lion.araldico', 21, 46, 46, ['#cfd8e2', '#c8402f'], { mirror: true }), sym('lion.araldico', 79, 46, 46, ['#cfd8e2', '#c8402f']), sym('tree.incisione', 50, 40, 50, ['#cfe6c8', '#1d3a2a'], { outline: { width: 1.6, colour: 'hole' } }), orn('cartiglio', 50, 78, 92, ['#7b1a2a', '#e9c169']), txt('BOSCOREALTO', 'romano', 50, 81.7, 6, '#f7ecd0', { arc: -162, spacing: 10 })) },

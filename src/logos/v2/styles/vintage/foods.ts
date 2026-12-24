@@ -121,5 +121,5 @@ const chefHat: Drawing = [
 
 export const VINTAGE_FOODS: Record<string, Drawing> = {
   'sunflower.vintage': sunflower, 'grapes.vintage': grapes, 'olive.vintage': olives, 'lemon.vintage': lemon, 'chilli.vintage': chilli, 'loaf.vintage': loaf,
-  'pizza.vintage': pizza, 'cheese.vintage': cheese, 'iceCream.vintage': iceCream, 'bottle.vintage': wine, 'beer.vintage': beer, 'chefHat.vintage': chefHat,
+  'pizza.vintage': pizza, 'cheese.vintage': cheese, 'iceCream.vintage': iceCream, 'wine.vintage': wine, 'beer.vintage': beer, 'chefHat.vintage': chefHat,
 };

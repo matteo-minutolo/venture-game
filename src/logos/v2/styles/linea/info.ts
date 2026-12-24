@@ -25,7 +25,7 @@ export const LINEA_1: Record<string, Subject> = {
   wine: about('Vino|Vino|Bicchiere', '8fd3ff'),
   chefHat: about('Cappello da cuoco|Fascia|Cupola', '8fd3ff'),
   cloud: about('Nuvola|Ricciolo|Nuvola', '8fd3ff'),
-  moon: about('Luna|Luna|Stella', '8fd3ff'),
+  moon: about('Luna|Luna|Ricciolo', '8fd3ff'),
   planet: about('Pianeta|Pianeta|Anello', '8fd3ff'),
   bridge: about('Ponte|Strada|Torri e cavi', '8fd3ff'),
   sailboat: about('Barca a vela|Vele|Scafo', '8fd3ff'),

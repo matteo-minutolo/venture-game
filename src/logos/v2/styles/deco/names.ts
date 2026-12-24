@@ -17,7 +17,7 @@ export const DECO_NAMES: Record<string, { name: string; parts: readonly string[]
   'sun.deco': { name: 'Sole', parts: ['Sole e raggi', 'Raggi di smalto e acqua'] },
   'moon.deco': { name: 'Luna', parts: ['Luna', 'Stella e acqua'] },
   'star.deco': { name: 'Stella', parts: ['Lato in luce', 'Lato di smalto'] },
-  'bottle.deco': { name: 'Vino', parts: ['Bottiglia e calici', 'Etichetta e vino'] },
+  'wine.deco': { name: 'Vino', parts: ['Bottiglia e calici', 'Etichetta e vino'] },
   'factory.deco': { name: 'Fabbrica', parts: ['Edificio e fumo', 'Porta, finestre e fumo'] },
   'towers.deco': { name: 'Grattacielo', parts: ['Torri chiare', 'Torri di smalto'] },
   'bridge.deco': { name: 'Ponte', parts: ['Ponte', 'Sole e acqua'] },

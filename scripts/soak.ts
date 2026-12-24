@@ -132,6 +132,11 @@ export interface Decade {
   overtaken: number;
   /** The largest amount over what a number holds. */
   headroom: number;
+  /** What the best early ticket is worth by now, in times what was paid. */
+  bestTicket: number;
+  /** Of the mature companies, those with all the posts they want; and the fame of the person in the middle. */
+  matureFull: number;
+  medianFame: number;
 }
 
 const chronicles = new WeakMap<World, Chronicle>();
@@ -258,6 +263,7 @@ function decadeOf(w: World, ch: Chronicle): Decade {
   const during = (kind: keyof Counts) => ch.counts[kind] - ch.decades.reduce((sum, d) => sum + (d as Partial<Counts>)[kind]!, 0);
   const total = (of: (c: Company) => number) => companies.reduce((sum, c) => sum + of(c), 0);
   const { bySector, headroom } = budgetOf(w);
+  const team = teamStats(w, ch);
   const sold = Object.values(bySector);
   const markets = Object.values(w.markets).reduce((sum, { size }) => sum + size, 0);
   const largest = [...companies].sort((a, b) => marketValue(w, b) - marketValue(w, a) || a.id - b.id);
@@ -295,6 +301,9 @@ function decadeOf(w: World, ch: Chronicle): Decade {
     challenged: since('challenged'),
     overtaken: since('overtaken'),
     headroom,
+    bestTicket: Math.max(0, ...buyableRounds(ch).map((r) => multipleOf(w, ch, r))),
+    matureFull: team.fullTeamShare.mature ?? 1,
+    medianFame: team.fame.median,
   };
 }
 

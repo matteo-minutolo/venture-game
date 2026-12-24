@@ -46,7 +46,15 @@ const flipper = (tactics: Partial<typeof TACTICS>): Play => (seed, years) => (
     bankrupt: false,
   });
 
+import { play as signs } from '../lab/signs';
+import { room } from '../lab/room';
+const lab = (enters: number, off = false): Play => (seed, years) => {
+  if (off) process.env.NOLONG = '1';
+  return { times: [1, 1, 1], bankrupt: false, all: signs(seed, enters, years) } as Outcome;
+};
 const PLAYS: Record<string, Play> = {
+  lab30: lab(30), lab38: lab(38), lab62: lab(62), labOff: lab(62, true),
+  labRoom: (seed) => ({ times: [1, 1, 1], bankrupt: false, all: room(seed, 32, 130, 0) } as Outcome),
   ...Object.fromEntries((Object.keys(STRATEGIES) as StrategyName[]).map((name) => [name, game(name)])),
   careful: game(() => careful({ ...CAREFUL, ...(JSON.parse(values.careful) as Partial<typeof CAREFUL>) })),
   doublings: game(doublings),

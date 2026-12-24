@@ -88,11 +88,14 @@ export function foldPlayerNews(w: World): void {
     const id = -(YEAR_NEWS + year * YEAR_SPAN + n.companyId!);
     let entry = years.get(id);
     if (entry === undefined) {
-      const data = { year, net: 0, tax: 0, bought: 0, sold: 0 };
+      // Only what there was: there are thousands of these in a long game.
+      const data = { year };
       entry = { id, day: dayFromIso(`${year}-12-31`), kind: 'playerYear', companyId: n.companyId, personId: null, data, concernsPlayer: true };
       years.set(id, entry);
     }
-    for (const [key, amount] of Object.entries({ net, tax, bought, sold })) entry.data[key] = Number(entry.data[key]) + amount;
+    for (const [key, amount] of Object.entries({ net, tax, bought, sold })) {
+      if (amount > 0) entry.data[key] = Number(entry.data[key] ?? 0) + amount;
+    }
   }
   // Those of a day stay in the order they came in, the summaries of its year after them.
   const folded = [...kept, ...years.values()].sort((a, b) => a.day - b.day);

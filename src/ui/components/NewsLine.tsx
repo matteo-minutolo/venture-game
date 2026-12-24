@@ -32,7 +32,7 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
   }
   if (kind === 'playerYear' && data.year !== undefined) {
     const { start, ...parts } = it.news.year;
-    const told = (['net', 'bought', 'sold'] as const).filter((part) => Number(data[part]) > 0).map((part) => parts[part]);
+    const told = (['net', 'bought', 'sold'] as const).filter((part) => Number(data[part] ?? 0) > 0).map((part) => parts[part]);
     return `${start} ${told.join(', ')}.`;
   }
   if (kind === 'bidReceived' && data.shares !== undefined) return it.news.bidReceived;

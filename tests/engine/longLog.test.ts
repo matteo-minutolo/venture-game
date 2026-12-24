@@ -53,10 +53,10 @@ describe('the log of the player', () => {
     expect(old.map((n) => n.kind)).toEqual(['playerTrade', 'seatChanged', ...Array.from({ length: 30 }, () => 'playerYear')]);
     // Four dividends of 5 euros a share for 100 shares, less the tax; the first year has three, and the purchase.
     const rate = w.pack.params.taxRate;
-    const year = (dividends: number) => ({ net: dividends * 500_00 * (1 - rate), tax: dividends * 500_00 * rate, sold: 0 });
+    const year = (dividends: number) => ({ net: dividends * 500_00 * (1 - rate), tax: dividends * 500_00 * rate });
     expect(old[2]).toMatchObject({ companyId: c.id, data: { year: 2027, ...year(3), bought: 1_000_00 } });
     expect(isoFromDay(old[2]!.day)).toBe('2027-12-31');
-    expect(old.at(-1)).toMatchObject({ data: { year: 2056, ...year(4), bought: 0 } });
+    expect(old.at(-1)!.data).toEqual({ year: 2056, ...year(4) });
     expect(new Set(w.news.map((n) => n.id)).size).toBe(w.news.length);
     expect(w.news.every((n, i) => i === 0 || n.day >= w.news[i - 1]!.day)).toBe(true);
     // The ten years since are as they were.

@@ -38,7 +38,7 @@ export { boardPreviewView, fameRankingView, governanceView, personView } from '.
 
 import type {
   AcquirerView, AskedView, BidView, CharacterView, CompanyFilter, CompanyRow, CompanySort, CompanyView, DealsView,
-  DecisionsView, Header, ListingView, MotionView, NewsView, OfferView, OverviewView, PlayerWarning,
+  DecisionsView, Header, IdentitiesView, ListingView, MotionView, NewsView, OfferView, OverviewView, PlayerWarning,
   PortfolioRow, PositionView, ProposalOption, RankingView, RoundOffer, RoundView, RulesView, SectorView,
 } from './viewTypes';
 
@@ -1141,4 +1141,12 @@ export function overviewView(w: World, obs: Id): OverviewView {
     news: newsView(w, obs, 0, OVERVIEW_NEWS, true).rows,
     warnings,
   };
+}
+
+/** Null in a world where every name is invented. */
+export function identitiesView({ identities }: World): IdentitiesView | null {
+  if (identities === undefined) return null;
+  const { packId, title, companies, personIds } = identities;
+  const logos = Object.fromEntries(Object.entries(companies).map(([id, { logo }]) => [id, logo]));
+  return { packId, title, logos, personIds: [...personIds] };
 }

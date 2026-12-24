@@ -11,6 +11,7 @@
  * Migrations are never edited nor removed once released.
  */
 import { loadDataPack, DataPackError } from './datapack';
+import { identityProblems } from './identities';
 import { checkInvariants } from './invariants';
 import { toTeamShape } from './migrations/team';
 import { THRESHOLDS } from './governance';
@@ -202,7 +203,8 @@ export function serialize(w: World): string {
 
 type Kind = 'integer' | 'record' | 'array' | 'integerOrNull' | 'recordOrNull';
 
-const SHAPE: Record<keyof World, Kind> = {
+/** All but what a world may do without: `identities` has a check of its own. */
+const SHAPE: Record<Exclude<keyof World, 'identities'>, Kind> = {
   version: 'integer',
   seed: 'integer',
   pack: 'record',
@@ -389,7 +391,7 @@ function motionDamage(
  * `SHAPE` and a valid pack.
  */
 function damageIn(w: World): string[] {
-  const problems: string[] = [];
+  const problems = identityProblems(w.identities);
   const numbers = (what: string, record: unknown, fields: string[]) => {
     for (const field of fields) {
       if (!isFiniteField(record, field)) problems.push(`${what}.${field}: not a number`);

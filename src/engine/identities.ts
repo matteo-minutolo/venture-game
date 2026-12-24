@@ -1,0 +1,88 @@
+/**
+ * Worlds in which some companies and people bear names from a file of the player's
+ * (see overlay.ts). Names decide nothing, but one thing leans on them: the name of a
+ * new company is drawn again when it is taken. So that the same world lives the same
+ * life with those names and without, `drawnNames` keeps the name each company would
+ * have, and that is the one which counts as taken.
+ */
+import type { Company, Id, Identities, World } from './types';
+
+/** What companies are, at the end of their names: `Alfa S.p.A.` and `Alfa` are the same name. */
+const LEGAL_FORMS = new Set([
+  'spa', 'srl', 'sapa', 'scpa', 'scarl', 'inc', 'corp', 'corporation', 'co', 'company', 'ltd', 'limited', 'llc', 'plc',
+  'nv', 'bv', 'sa', 'se', 'ag', 'kgaa', 'gmbh', 'ab', 'asa', 'as', 'oyj', 'holding', 'holdings', 'group', 'gruppo',
+]);
+
+/** A name as it is compared with others: whatever its accents, capitals and dots. */
+export function nameKey(name: string): string {
+  const words = name.normalize('NFD').replace(/[\u0300-\u036f.'’]/g, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  while (words.length > 1 && LEGAL_FORMS.has(words.at(-1)!)) words.pop();
+  return words.join(' ');
+}
+
+/** The name the game drew for a company, whatever it is called. */
+export const drawnNameOf = (w: World, c: Pick<Company, 'id' | 'name'>): string => w.identities?.drawnNames[c.id] ?? c.name;
+
+const clashes = ({ taken }: Identities, name: string) =>
+  taken.companies.some((other) => name === other || name.startsWith(`${other} `));
+
+/**
+ * What to call a company for which that name was drawn: the same, unless it is that of a
+ * real one or somebody has it already. Draws nothing.
+ */
+export function freeCompanyName(w: World, drawn: string, shown: ReadonlySet<string>): string {
+  const { identities } = w;
+  if (identities === undefined || (!clashes(identities, drawn) && !shown.has(drawn))) return drawn;
+  const { companyPrefix } = w.pack.names;
+  const own = companyPrefix.filter((p) => drawn.startsWith(`${p} `)).sort((a, b) => b.length - a.length)[0];
+  const rest = own === undefined ? drawn : drawn.slice(own.length + 1);
+  const from = own === undefined ? 0 : companyPrefix.indexOf(own) + 1;
+  const others = companyPrefix.map((_, i) => `${companyPrefix[(from + i) % companyPrefix.length]!} ${rest}`)
+    .filter((name) => !clashes(identities, name));
+  const free = others.find((name) => !shown.has(name));
+  if (free !== undefined) return free;
+  // Every word is taken: numbered, as the game does with its own.
+  const base = others[0] ?? drawn;
+  let n = 2;
+  while (shown.has(`${base} ${n}`)) n++;
+  return `${base} ${n}`;
+}
+
+/** The names of all living companies, as everybody reads them. */
+export const shownNames = (w: World): Set<string> => new Set(w.companyIds.map((id) => w.companies[id]!.name));
+
+/** The first name drawn, or the next of the list if with that surname it would be a real person's. Draws nothing. */
+export function freeFirstName(w: World, sex: 'm' | 'f', drawn: string, lastName: string): string {
+  const people = w.identities?.taken.people;
+  if (people === undefined || !people.includes(`${drawn} ${lastName}`)) return drawn;
+  const list = sex === 'm' ? w.pack.names.male : w.pack.names.female;
+  const from = list.indexOf(drawn) + 1;
+  return list.map((_, i) => list[(from + i) % list.length]!).find((name) => !people.includes(`${name} ${lastName}`)) ?? drawn;
+}
+
+/** Forgets the name drawn for a company that is no more: who it was stays, for its page. */
+export function forgetDrawnName(w: World, id: Id): void {
+  if (w.identities !== undefined) delete w.identities.drawnNames[id];
+}
+
+const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+const isTextOrNull = (x: unknown) => x === null || typeof x === 'string';
+const isListOf = (type: string, x: unknown) => Array.isArray(x) && x.every((entry) => typeof entry === type);
+
+/** What is wrong with the identities of a save; nothing if it has none. */
+export function identityProblems(raw: unknown): string[] {
+  if (raw === undefined) return [];
+  if (!isRecord(raw)) return ['identities: not a record'];
+  const { packId, title, companies, personIds, drawnNames, taken } = raw;
+  const problems: string[] = [];
+  if (typeof packId !== 'string' || typeof title !== 'string') problems.push('identities: no name of a pack');
+  if (!isRecord(companies) || !Object.values(companies).every((c) => isRecord(c) && isTextOrNull(c.city) && isTextOrNull(c.logo))) {
+    problems.push('identities.companies: not all are identities');
+  }
+  if (!isListOf('number', personIds)) problems.push('identities.personIds: not a list of ids');
+  if (!isRecord(drawnNames) || !isListOf('string', Object.values(drawnNames))) problems.push('identities.drawnNames: not all are names');
+  if (!isRecord(taken) || !isListOf('string', taken.companies) || !isListOf('string', taken.people)) {
+    problems.push('identities.taken: not lists of names');
+  }
+  return problems;
+}

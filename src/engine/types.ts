@@ -550,6 +550,23 @@ export interface World {
   markets: Record<string, SectorMarket>;
   settings: Settings;
   attention: Attention;
+  /** Who is real, in a world begun with a file of real names; absent in all the others. */
+  identities?: Identities;
+}
+
+/** What a world keeps of the file its real names come from: neither the file nor its logos (see identities.ts). */
+export interface Identities {
+  packId: string;
+  /** Of the file, to name it to the player. */
+  title: string;
+  /** Companies with a real name, those that are no more included; `logo` is a key into the file. */
+  companies: Record<Id, { city: string | null; logo: string | null }>;
+  /** Characters with the name of a real person, ascending. */
+  personIds: Id[];
+  /** By living company called otherwise, the name the game drew for it. */
+  drawnNames: Record<Id, string>;
+  /** Names the game might draw, of companies or their first words and of people, that are somebody's. */
+  taken: { companies: string[]; people: string[] };
 }
 
 /** What the player has chosen about how the game runs; the engine itself does not use it. */

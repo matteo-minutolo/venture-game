@@ -2,6 +2,7 @@
 import { yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
 import { initialFame } from './fame';
+import { freeFirstName } from './identities';
 import { balance, newId, transfer } from './ledger';
 import { chance, pick, randInt, randNormal } from './rng';
 import { withdrawAll } from './rounds';
@@ -43,8 +44,9 @@ export function createPerson(
   }
   const { names, country, currency } = w.pack;
   const sex = opts.sex ?? (chance(w, 0.5) ? 'm' : 'f');
-  const firstName = opts.firstName ?? pick(w, sex === 'm' ? names.male : names.female);
+  const drawn = opts.firstName ?? pick(w, sex === 'm' ? names.male : names.female);
   const lastName = opts.lastName ?? relatives?.name ?? pick(w, names.last);
+  const firstName = opts.firstName ?? freeFirstName(w, sex, drawn, lastName);
   const birthDay = opts.birthDay ?? randomBirthDay(w, NEW_ADULT_AGE);
   const skill = opts.skill ?? Math.min(0.98, Math.max(0.02, randNormal(w, 0.5, 0.18)));
   const id = newId(w);

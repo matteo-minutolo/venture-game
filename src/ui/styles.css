@@ -2874,10 +2874,27 @@ a.bell {
   height: 14px;
 }
 
-/* A dialog taller than the window scrolls inside itself: its buttons can always be reached. */
+/* A dialog taller than the window keeps its title and its buttons in sight: what is between them scrolls. */
 .dialog {
+  display: flex;
+  flex-direction: column;
   max-height: calc(100vh - 24px);
+}
+
+/* The shades at its edges say that there is more above or below: they go where it ends. */
+.dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  background:
+    linear-gradient(var(--panel) 40%, transparent) top / 100% 28px no-repeat local,
+    linear-gradient(transparent, var(--panel) 60%) bottom / 100% 28px no-repeat local,
+    linear-gradient(rgb(0 0 0 / 45%), transparent) top / 100% 10px no-repeat scroll,
+    linear-gradient(transparent, rgb(0 0 0 / 45%)) bottom / 100% 10px no-repeat scroll;
+}
+
+.dialog-buttons {
+  flex: none;
 }
 
 .standing-link {

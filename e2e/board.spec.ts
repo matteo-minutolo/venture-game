@@ -93,3 +93,27 @@ test('subscribing to a round, the player asks for a seat and sees the board befo
   })).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('the confirmation of a sale that costs the seat keeps its buttons inside the smallest window', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'holder');
+  expect(page.viewportSize()).toEqual({ width: 1280, height: 720 });
+  await page.getByRole('link', { name: 'Portafoglio' }).first().click();
+  await page.locator('[data-index] .company-link').first().click();
+  await page.getByRole('button', { name: 'Vendi azioni', exact: true }).click();
+  await page.getByLabel('Numero di azioni').fill('100');
+  await page.getByLabel('Prezzo per azione').fill('1.000');
+  await page.getByRole('button', { name: 'Metti in vendita', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  // A fifth of the company less a hundred shares: the seat goes, and the dialog shows the board before and after.
+  await expect(dialog.getByTestId('board-preview')).toBeVisible();
+  for (const name of ['Conferma', 'Annulla']) {
+    await expect(dialog.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+  }
+  const box = (await dialog.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(720);
+  await dialog.getByRole('button', { name: 'Conferma', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

@@ -25,6 +25,10 @@ test('a bid for shares of the player stops time, is listed with its terms and ca
   await expect(dialog).toContainText('Incasso');
   await field.fill('100');
   await expect(dialog).toContainText('Azioni che ti restano');
+  // The sale costs the seat: the board before and after is shown, and the buttons are still in the window.
+  await expect(dialog.getByTestId('board-preview')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Vendi' })).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole('button', { name: 'Annulla' })).toBeInViewport({ ratio: 1 });
   await dialog.getByRole('button', { name: 'Vendi' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Offerte ricevute (0)' })).toBeVisible();

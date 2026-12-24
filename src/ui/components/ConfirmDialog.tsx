@@ -126,23 +126,26 @@ export function Dialog({
         onKeyDown={onKeyDown}
       >
         <h2 id={`${id}-title`}>{title}</h2>
-        <p id={`${id}-text`}>{text}</p>
-        {facts.length > 0 && (
-          <dl className="pairs">
-            {facts.map(({ label, value, help }) => (
-              <Fact key={label} label={label} help={help}>
-                {value}
-              </Fact>
-            ))}
-          </dl>
-        )}
-        {children}
-        {note !== undefined && <div className="quiet dialog-note">{note}</div>}
-        {refusal !== null && (
-          <p className="refusal" role="alert">
-            {refusal}
-          </p>
-        )}
+        {/* What is said scrolls, if the window is too low for it; the buttons below never leave it. */}
+        <div className="dialog-body">
+          <p id={`${id}-text`}>{text}</p>
+          {facts.length > 0 && (
+            <dl className="pairs">
+              {facts.map(({ label, value, help }) => (
+                <Fact key={label} label={label} help={help}>
+                  {value}
+                </Fact>
+              ))}
+            </dl>
+          )}
+          {children}
+          {note !== undefined && <div className="quiet dialog-note">{note}</div>}
+          {refusal !== null && (
+            <p className="refusal" role="alert">
+              {refusal}
+            </p>
+          )}
+        </div>
         <div className="dialog-buttons">
           <button type="button" className="control" disabled={busy} onClick={onCancel}>
             {it.common.cancel}

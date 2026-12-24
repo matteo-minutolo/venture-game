@@ -1,5 +1,8 @@
+import { MORE_NAMES } from './more';
+
 /** What the drawings of this style are called, and the parts that take each colour, in order; `''` where a colour is not used. */
-export const VINTAGE_NAMES: Record<string, { name: string; parts: readonly string[] }> = {
+export const VINTAGE_NAMES: Record<string, { name: string; parts: readonly string[]; inks?: readonly string[] }> = {
+  ...MORE_NAMES,
   'tools.vintage': { name: 'Chiave e martello', parts: ['Metallo e manico', 'Ombra', 'Testa del martello'] },
   'mountain.vintage': { name: 'Montagna', parts: ['Neve e roccia', 'Ombra', 'Raggi', 'Boschi e cima'] },
   'cup.vintage': { name: 'Tazza', parts: ['Tazza', 'Ombra e chicchi', 'Cuore'] },

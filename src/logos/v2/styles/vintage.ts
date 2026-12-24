@@ -3,6 +3,7 @@ import { circle, rect } from '../../geometry';
 import { blob, box, curve, cut, cutLine, fill, fine, mirrored, oval, place, polar, polygon, shade, stroke, times, type Drawing, type Part, type Point } from '../pen';
 import { VINTAGE_ANIMALS } from './vintage/animals';
 import { VINTAGE_FOODS } from './vintage/foods';
+import { VINTAGE_MORE } from './vintage/more';
 import { VINTAGE_THINGS } from './vintage/things';
 
 /** Colours: light, shade, accent, dark. */
@@ -64,5 +65,5 @@ export const VINTAGE: Record<string, Drawing> = {
     fill(0, blob('0,60! 10,46 24,42 34,50! 28,49 24,54 28,60 40,60 50,48 64,42 74,50! 68,49 64,54 68,60 82,60 92,50 100,46! 100,70! 0,70!', 0.36)),
     fill(1, box(0, 73, 100, 5), box(10, 81, 80, 4), box(24, 88, 52, 3)),
   ],
-  ...VINTAGE_ANIMALS, ...VINTAGE_FOODS, ...VINTAGE_THINGS,
+  ...VINTAGE_ANIMALS, ...VINTAGE_FOODS, ...VINTAGE_THINGS, ...VINTAGE_MORE,
 };

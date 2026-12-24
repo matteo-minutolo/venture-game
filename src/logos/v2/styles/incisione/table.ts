@@ -5,7 +5,7 @@ import { ball, clamp, form, ground, INK, limb, PAPER, poly, taper, wire } from '
 import { VINE_LEAF } from './leaf';
 
 /** A leaf along its middle rib, one half in the shade. */
-const leaf = (x: number, y: number, long: number, wide: number, turn: number, saw = false): Part[] => {
+export const leaf = (x: number, y: number, long: number, wide: number, turn: number, saw = false, gap = 1.6): Part[] => {
   const rim = saw
     ? times(6, (i) => `${((i + 0.5) / 6) * long},${-wide * Math.sin(((i + 0.7) / 6.4) * Math.PI)}! ${((i + 0.8) / 6) * long},${-wide * 0.82 * Math.sin(((i + 0.9) / 6.4) * Math.PI)}`).join(' ')
     : `${long * 0.25},${-wide * 0.86} ${long * 0.55},${-wide} ${long * 0.84},${-wide * 0.44}`;
@@ -14,7 +14,7 @@ const leaf = (x: number, y: number, long: number, wide: number, turn: number, sa
   const d = put(blob(`0,0! ${rim} ${long},0! ${under}`, 0.3));
   const [ux, uy] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
   const lower = uy * 0.6 - ux * 0.8 > 0 ? -1 : 1;
-  return [...form(d, (px, py) => { const v = ((py - y) * ux - (px - x) * uy) * lower; return v > 0 ? 0.75 : clamp(0.18 + v / wide / 3); }, { angle: turn + 38 * lower, gap: 1.6, thick: 1 }), stroke(INK, 0.9, put(`M0 0L${long * 0.94} 0`))];
+  return [...form(d, (px, py) => { const v = ((py - y) * ux - (px - x) * uy) * lower; return v > 0 ? 0.75 : clamp(0.18 + v / wide / 3); }, { angle: turn + 38 * lower, gap, thick: gap * 0.62 }), stroke(INK, 0.9, put(`M0 0L${long * 0.94} 0`))];
 };
 
 const PETAL = '-13,-3 -17,-14 -11,-25 1,-28 13,-23 17,-13 13,-3! 0,2';

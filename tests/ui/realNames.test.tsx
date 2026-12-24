@@ -291,3 +291,33 @@ test('a real company without a logo has its initials and nothing else: any other
     }
   }
 });
+
+test('whoever exports a game with real names is told to keep it private, also of one not being played', async () => {
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  await importPack(fileOf(), draw);
+  await openNewGame();
+  fireEvent.click(radio('Mondo di prova'));
+  await observe();
+  await waitFor(() => expect(state().saving).toBe('saved'));
+  await waitFor(() => expect(state().identities).not.toBeNull());
+  await act(async () => state().go('games'));
+  const said = () => screen.getByTestId('done-notice').textContent;
+  await click(text.games.exportRunning);
+  await waitFor(() => expect(said()).toContain('Contiene nomi reali: tienilo per te.'));
+  await act(async () => {
+    state().tellDone(null);
+    state().leaveGame('title');
+  });
+  // One of the game's own invention beside it, of which nothing is said.
+  await act(() => state().startGame('Inventata', 7, null));
+  await waitFor(() => expect(state().saving).toBe('saved'));
+  await act(async () => state().go('games'));
+  await click(text.games.exportRunning);
+  await waitFor(() => expect(said()).toContain(text.games.exported));
+  expect(said()).not.toContain('nomi reali');
+  await act(async () => state().tellDone(null));
+  const other = screen.getAllByTestId('game').find((game) => !game.textContent!.includes('Inventata'))!;
+  await act(async () => fireEvent.click(within(other).getByRole('button', { name: /^Salvataggi/ })));
+  await act(async () => fireEvent.click(within(other).getByRole('button', { name: /^Esporta/ })));
+  await waitFor(() => expect(said()).toContain('Contiene nomi reali: tienilo per te.'));
+});

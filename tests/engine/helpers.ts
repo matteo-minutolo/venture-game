@@ -9,6 +9,7 @@ import { addRole } from '../../src/engine/roles';
 import { stepRoundsDay } from '../../src/engine/rounds';
 import { addPlayer } from '../../src/engine/player';
 import { insertAscending } from '../../src/engine/util';
+import { createWorld } from '../../src/engine/worldgen';
 import type {
   Company, ExecArea, Fund, Id, InvestorProfile, Motion, Person, PlayerSetup, Round, World,
 } from '../../src/engine/types';
@@ -23,6 +24,7 @@ export function mkWorld(seed: number): World {
   return {
     version: 7,
     seed,
+    scale: 1,
     pack,
     day: start,
     startDay: start,
@@ -31,6 +33,8 @@ export function mkWorld(seed: number): World {
     cash: {},
     persons: {},
     families: {},
+    past: {},
+    careers: {},
     roles: {},
     talent: [],
     companies: {},
@@ -55,6 +59,16 @@ export function mkWorld(seed: number): World {
     settings: { autoPauseOnDecision: true, pauseThreshold: 0.01 },
     attention: { motionIds: [], bidIds: [] },
   };
+}
+
+/**
+ * A world that is small through and through: as many companies as `scale` says, born at that
+ * pace, in markets of that size. It lives long lives in seconds.
+ */
+export function smallWorld(seed: number, scale: number): World {
+  const raw = structuredClone(rawFittizioIt);
+  for (const sector of raw.sectors as { marketSize: number }[]) sector.marketSize = Math.round(sector.marketSize * scale);
+  return createWorld(loadDataPack(raw), { seed, scale });
 }
 
 export const PLAYER: PlayerSetup = {

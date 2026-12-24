@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
-import { yearsBetween } from '../../src/engine/calendar';
+import { addMonths, yearsBetween } from '../../src/engine/calendar';
 import { loadDataPack } from '../../src/engine/datapack';
 import { isFounder } from '../../src/engine/captable';
 import { checkInvariants } from '../../src/engine/invariants';
@@ -186,8 +186,14 @@ const A_YEAR_ON: Record<string, string> = {
   // 0.07 too. A game of the usual size saved by the code of version 4 or 5 counts about 0.01, like a
   // new one; by that of version 1, 0.026 in the third year and then about 0.012
   // (docs/calibrazione-strato-2a.md, "Le partite già iniziate").
-  'v1-eaf46b6.vgsave': 'b293e9f4416293ec8c555fe87c3ad1180610629932433e6efcd398266e3b4eaa',
-  'v2-7c29552.vgsave': 'b293e9f4416293ec8c555fe87c3ad1180610629932433e6efcd398266e3b4eaa',
+  // Then the rules for games that last for centuries, four of them and no number: an estate with nothing in it finds no heir (no
+  // person made, so no draw and no id), people with no part in anything beyond what new companies may need leave the
+  // scene, on opening and each 1 January (who founds a company is drawn from a shorter list), a new company never takes
+  // the name of an ended one still remembered, and listed shares beyond € 1,000 are split. With the four switched off
+  // and everything else in place, all four games came to what the engine of before gave, to the last digit.
+  // Before it: b293e9f4416293ec8c555fe87c3ad1180610629932433e6efcd398266e3b4eaa
+  'v1-eaf46b6.vgsave': '3cf7caee01b7ae4f614d8693dccd233b7a78f93f8410004268b6a28c69b7d94f',
+  'v2-7c29552.vgsave': '3cf7caee01b7ae4f614d8693dccd233b7a78f93f8410004268b6a28c69b7d94f',
   // Fame (Task 3) moved neither. The stars of a person (Task 4) moved both, as planned
   // ("Scelte da confermare" 3): the opinion of every CEO was drawn again, once, so in games
   // where a name has a price the beliefs of the market head elsewhere month by month, and
@@ -219,7 +225,9 @@ const A_YEAR_ON: Record<string, string> = {
   // nobody new is drawn in them. With that rule alone switched off all four values above came back
   // (checked before re-pinning): the head of the product and the table of fame, which came with it, move
   // nothing in these games, where both are worth nothing.
-  'v4-5237c85.vgsave': 'bff3e076eae4e1b6fbce9ebeb2ae08a2be938072e88b62134734a24668dffaad',
+  // Then the rules for games that last for centuries (see above). Before them:
+  // bff3e076eae4e1b6fbce9ebeb2ae08a2be938072e88b62134734a24668dffaad
+  'v4-5237c85.vgsave': '7c5d4a48d50929adfd7fba3277dc3a521d0dcf90bf3ace18f77846353f297a26',
   // At 9b3d60a and after Task 3: 00f5d53c6de07f3a9325e91c6c5628fa5aa7f7be60db2b1d43a615388c4ce494
   // After Task 4: f6d6cc0eb38f679b6cfd6407657bab8665a0e03bef27609a59b1cbe8c182acdb
   // After Task 5, unmoved by Task 6: 239e661e495303b53fb1f45903958f95f644c658b932b15d0c27b078d7ad53ac
@@ -229,7 +237,9 @@ const A_YEAR_ON: Record<string, string> = {
   // Then two quiet years (ruling R71, see above): 523ed28c12165765abab459e910bb91a45d22825c94c5aab53a5ee4726a6b881.
   // Then the calibration of delivery 2A (see above).
   // After it: 5dbaeaa7d05d3b207e7e37bec90a91abfff9aa7fe370e92459f3fbf0a1704537. Then the majority of the boards (R81, see above).
-  'v5-f7bf1d2.vgsave': 'eaa4ef3e6b4ca19195839038c2b993b5307e90d82dbc18958ebf02d08e966ac2',
+  // Then the rules for games that last for centuries (see above). Before them:
+  // eaa4ef3e6b4ca19195839038c2b993b5307e90d82dbc18958ebf02d08e966ac2
+  'v5-f7bf1d2.vgsave': '59f696bdbdde1d0a4a82bd173e5ac53e5108f51821ceeb399e4c1a493c7288d2',
 };
 
 function economyOf(w: World): string {
@@ -274,7 +284,10 @@ describe.each(fixtures)('%s', (name) => {
     // Model, knowledge and every other number it had: none has moved. One is written down
     // that was a rule of the engine until now: the reserve a dividend leaves (tested below).
     const had = beforeTeams(name).pack.params;
-    expect(before).toEqual({ ...had, model: { ...had.model, ...MODEL_FOR_OLD_GAMES } });
+    // What keeps a world within bounds leaves a young game alone until its thirtieth year, like a new one.
+    const { long } = before.model;
+    expect(long).toMatchObject({ fromDay: addMonths(w.startDay, 360), ramp: [0, 30], marketsFade: [20, 70] });
+    expect(before).toEqual({ ...had, model: { ...had.model, ...MODEL_FOR_OLD_GAMES, long } });
   });
 
   it('keeps the player\'s money and shares', () => {

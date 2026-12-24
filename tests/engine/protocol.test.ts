@@ -351,7 +351,7 @@ describe('sim handler', () => {
     const { damaged, ...rest } = written;
     expect(Object.keys(written)[0]).toBe('damaged');
     expect(damaged).toEqual({ problems: copy.problems, day: world.day, broken: null, app: expect.any(String), realNames: false });
-    expect(rest).toEqual(JSON.parse(serialize(world)));
+    expect(rest).toEqual(JSON.parse(JSON.stringify(world)));
     await expect(importFromFile(file)).rejects.toMatchObject({ name: 'SaveError', code: 'damaged' });
     // It is only looked at: the game goes on.
     s.handler.handle({ t: 'speed', speed: 'max' });
@@ -477,7 +477,7 @@ describe('sim handler', () => {
     handler.handle({ t: 'speed', speed: 'max' });
     handler.handle({ t: 'load', world: json });
     expect(handler.speed).toBe(0);
-    expect(JSON.stringify(handler.world)).toBe(json);
+    expect(serialize(handler.world!)).toBe(json);
   });
 
   it.each([

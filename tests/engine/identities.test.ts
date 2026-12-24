@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt, rawFittizioItProfiles } from '../../src/datapacks/fittizio-it';
+import { addMonths } from '../../src/engine/calendar';
 import { holdersOf } from '../../src/engine/captable';
 import { loadDataPack, loadProfileContent } from '../../src/engine/datapack';
 import type { DataPack } from '../../src/engine/datapack';
-import { endCompany, foundCompany } from '../../src/engine/lifecycle';
+import { dropTombstone, endCompany, foundCompany } from '../../src/engine/lifecycle';
 import { overlayIdentities, ROOMY_STAGES } from '../../src/engine/overlay';
 import type { IdentitySource } from '../../src/engine/overlay';
-import { createPerson } from '../../src/engine/people';
+import { createPerson, personName, whoIs } from '../../src/engine/people';
 import { addPlayer } from '../../src/engine/player';
 import { profileView } from '../../src/engine/profile';
-import { deserialize, serialize } from '../../src/engine/save';
+import { deserialize, problemsInSave, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
-import type { Id, World } from '../../src/engine/types';
+import type { Id, PastPost, World } from '../../src/engine/types';
 import { identitiesView, personView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 import { trueValuation } from '../../src/engine/valuation';
@@ -41,6 +42,8 @@ function pack({ fewNames = false } = {}): DataPack {
 }
 const small = (fewNames = false) => createWorld(pack({ fewNames }), { seed: 11, scale: 0.15 });
 
+const withoutNames = (posts: PastPost[]) => posts.map((post) => ({ ...post, companyName: 0 }));
+
 /** The world with nothing that says who anybody is. */
 function withoutIdentities(w: World): string {
   const nameless = <T extends object>(all: Record<Id, T>) =>
@@ -50,6 +53,8 @@ function withoutIdentities(w: World): string {
     identities: undefined,
     companies: nameless(w.companies), tombstones: nameless(w.tombstones), funds: nameless(w.funds),
     persons: nameless(w.persons), families: nameless(w.families),
+    past: nameless(Object.fromEntries(Object.entries(w.past).map(([id, p]) => [id, { ...p, posts: withoutNames(p.posts) }]))),
+    careers: Object.fromEntries(Object.entries(w.careers).map(([id, posts]) => [id, withoutNames(posts)])),
     news: w.news.map((n) => ({ ...n, data: { ...n.data, name: 0 } })),
   });
 }
@@ -86,6 +91,50 @@ describe('a world with real names', () => {
     expect(withoutIdentities(named) === withoutIdentities(plain)).toBe(true);
     expect(Object.keys(plain.companies).length).toBeGreaterThan(100);
   }, 120_000);
+
+  it('lives sixty years, saved and opened again each of them, with the same economy and nobody lost', () => {
+    const make = () => createWorld(pack({ fewNames: true }), { seed: 11, scale: 0.1 });
+    const plain = make();
+    let named = make();
+    overlayIdentities(named, crowded(named));
+    addPlayer(plain, PLAYER);
+    addPlayer(named, PLAYER);
+    const { personIds, familyIds, companies } = named.identities!;
+    const nameOf = new Map(personIds.map((id) => [id, fullName(named, id)]));
+    let [forgotten, remembered] = [0, 0];
+    for (let year = 1; year <= 60; year++) {
+      const days = addMonths(named.day, 12) - named.day;
+      advanceDays(plain, days);
+      advanceDays(named, days);
+      expect(problemsInSave(named), `year ${year}`).toEqual([]);
+      const text = serialize(named);
+      named = deserialize(text);
+      expect(serialize(named) === text, `year ${year}`).toBe(true);
+    }
+    expect(withoutIdentities(named) === withoutIdentities(plain)).toBe(true);
+    const now = named.identities!;
+    for (const id of personIds) {
+      if (whoIs(named, id) === null) {
+        forgotten += 1;
+        expect(now.personIds).not.toContain(id);
+        continue;
+      }
+      // Alive or in the short record, under the name of the file, and the page says whose it is.
+      expect(now.personIds).toContain(id);
+      expect(personName(named, id)).toBe(nameOf.get(id));
+      expect(personView(named, WORLD, id)!.realName).toBe('whole');
+      if (named.persons[id] === undefined) remembered += 1;
+    }
+    expect(Math.min(forgotten, remembered)).toBeGreaterThan(0);
+    // Whoever still bears a surname of the file is said to, though the real one of the family may be long forgotten.
+    const relatives = Object.values(named.persons).filter((p) => familyIds.includes(p.familyId) && !now.personIds.includes(p.id));
+    expect(relatives.length).toBeGreaterThan(0);
+    for (const p of relatives) expect(personView(named, WORLD, p.id)!.realName).toBe('surname');
+    expect(Object.keys(now.companies).length).toBeLessThan(Object.keys(companies).length);
+    // No name is of two companies, be one of them ended.
+    const names = [...Object.values(named.companies), ...Object.values(named.tombstones)].map((c) => c.name);
+    expect(new Set(names).size).toBe(names.length);
+  }, 240_000);
 
   it('goes on the same from a save', () => {
     const w = small(true);
@@ -229,14 +278,19 @@ describe('a world with real names', () => {
     for (const { firstName, lastName } of people) expect(everyone).not.toContain(`${firstName} ${lastName}`);
   });
 
-  it('keeps the identity of a company that is no more, and frees nothing of its own', () => {
+  it('keeps the identity of a company that is no more, and frees nothing of its own until the world forgets it', () => {
     const w = small();
     overlayIdentities(w, source([co(1, w.pack.sectors[0]!.id)]));
     const { id } = companyNamed(w, 'Zorblax 1');
+    const drawn = w.identities!.drawnNames[id]!;
     endCompany(w, id, 'liquidated');
     expect(w.tombstones[id]!.name).toBe('Zorblax 1');
     expect(w.identities!.companies[id]).toEqual({ city: 'Vattelapesca', logo: 'logos/z1.svg' });
-    expect(w.identities!.drawnNames[id]).toBeUndefined();
+    expect(w.identities!.drawnNames[id]).toBe(drawn);
+    expect(problemsInSave(w)).toEqual([]);
+    dropTombstone(w, id);
+    expect(w.identities).toMatchObject({ companies: {}, drawnNames: {} });
+    expect(problemsInSave(w)).toEqual([]);
   });
 
   it('says where a real company is, and nothing made up of what it does', () => {

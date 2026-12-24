@@ -82,6 +82,23 @@ describe('serialize / deserialize', () => {
     }
   });
 
+  it('refuses a company being overtaken of which it is not known when or by how much, and a past without days', () => {
+    const w = busyWorld();
+    const c = w.companies[w.companyIds[0]!]!;
+    const challenge = { sinceDay: w.day, fallsOn: w.day + 400, endsOn: w.day + 900, keep: 0.5, fallen: false, answer: 0 };
+    c.challenge = challenge;
+    expect(problemsInSave(w)).toEqual([]);
+    for (const key of ['sinceDay', 'fallsOn', 'endsOn', 'keep', 'answer'] as const) {
+      c.challenge = { ...challenge, [key]: NaN };
+      expect(problemsInSave(w), key).toEqual([expect.stringContaining(`challenge.${key}`)]);
+    }
+    c.challenge = { ...challenge, fallen: 1 } as never;
+    expect(problemsInSave(w)).toEqual([expect.stringContaining('challenge.fallen')]);
+    delete c.challenge;
+    w.player!.longWorth = [{ day: NaN, value: 0 }];
+    expect(problemsInSave(w)).toEqual([expect.stringContaining('longWorth')]);
+  });
+
   it('refuses to save whatever would not open, for every number in a world', () => {
     const w = busyWorld();
     expect(problemsInSave(w)).toEqual([]);
@@ -287,7 +304,7 @@ describe('serialize / deserialize', () => {
 
     it('and opens one that is whole', () => {
       const raw = JSON.parse(serialize(world));
-      raw.player.careerHistory = [{ day: world.day, fame: 0.3, skill: 0.5 }];
+      raw.player.careerHistory = [{ day: world.day, personId: world.playerId, fame: 0.3, skill: 0.5 }];
       expect(deserialize(JSON.stringify(raw)).player!.careerHistory).toHaveLength(1);
     });
     /* eslint-enable @typescript-eslint/no-explicit-any */

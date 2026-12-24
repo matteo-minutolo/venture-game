@@ -159,7 +159,7 @@ describe('the summary of a company', () => {
   it('is worded in many ways among the companies of one sector of a world', () => {
     const pack = loadDataPack(rawFittizioIt);
     const content = loadProfileContent(rawFittizioItProfiles, pack);
-    const w = createWorld(pack, { seed: 21, scale: 0.15 });
+    const w = createWorld(pack, { seed: 21, scale: 0.25 });
     advanceDays(w, 30);
     const profiles = w.companyIds.map((id) => profileView(w, WORLD, id, content));
     /** The sentences with what is the company's own taken out: what is left is how they are built. */

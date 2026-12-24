@@ -6,7 +6,8 @@
  */
 import { holdersOf } from './captable';
 import { freeCompanyName, freeFirstName, nameKey, shownNames } from './identities';
-import type { Company, Id, Identities, Person, Stage, World } from './types';
+import { whoIs } from './people';
+import type { Company, Id, Identities, Past, Person, Stage, World } from './types';
 import { trueValuation } from './valuation';
 
 export type IdentityRole = 'owner' | 'founder' | 'ceo' | 'chair';
@@ -29,6 +30,9 @@ export const ROOMY_STAGES: readonly Stage[] = ['early', 'growth', 'mature', 'dec
 
 type RealCompany = IdentitySource['companies'][number];
 type RealPerson = IdentitySource['people'][number];
+
+/** The living, and the dead who are remembered. */
+const everybody = (w: World): (Person | Past)[] => [...Object.values(w.persons), ...Object.values(w.past)];
 
 /** Changes of name, by id, for what has been written already. */
 interface Renamed {
@@ -124,8 +128,8 @@ function charactersFor(w: World, c: Company, kind: IdentityRole): Id[] {
 function namePeople(
   w: World, identities: Identities, { people, companies: ranked }: IdentitySource, companies: Map<string, Company>, renamed: Renamed,
 ): void {
-  const relatives = new Map<Id, Person[]>();
-  for (const p of Object.values(w.persons)) {
+  const relatives = new Map<Id, (Person | Past)[]>();
+  for (const p of everybody(w)) {
     const family = relatives.get(p.familyId);
     if (family === undefined) relatives.set(p.familyId, [p]);
     else family.push(p);
@@ -135,7 +139,7 @@ function namePeople(
   const taken = new Set<Id>();
   /** By family, once somebody real is in it. */
   const surnames = new Map<Id, string>();
-  const before = (p: Person) => {
+  const before = (p: Person | Past) => {
     if (!renamed.persons.has(p.id)) renamed.persons.set(p.id, fullName(p));
   };
 
@@ -171,6 +175,7 @@ function namePeople(
     }
   }
   identities.personIds = [...taken].sort((a, b) => a - b);
+  identities.familyIds = [...surnames.keys()].sort((a, b) => a - b);
 }
 
 /** Gives another name to whoever, invented, has a real one, and to the funds of a family that has changed its own. */
@@ -189,14 +194,16 @@ function clearClashes(w: World, identities: Identities, source: IdentitySource, 
     c.name = name;
   }
   for (const t of Object.values(w.tombstones)) {
-    const name = freeCompanyName(w, t.name, new Set());
-    if (name === t.name) continue;
+    if (freeCompanyName(w, t.name, realNames) === t.name) continue;
+    const name = freeCompanyName(w, t.name, shown);
+    shown.add(name);
+    identities.drawnNames[t.id] = t.name;
     renamed.companies.set(t.id, t.name);
     t.name = name;
   }
   const real = new Set(identities.personIds);
-  for (const p of Object.values(w.persons)) {
-    if (real.has(p.id) || p.isPlayer) continue;
+  for (const p of everybody(w)) {
+    if (real.has(p.id) || p.id === w.playerId) continue;
     const firstName = freeFirstName(w, p.sex, p.firstName, p.lastName);
     if (firstName === p.firstName) continue;
     if (!renamed.persons.has(p.id)) renamed.persons.set(p.id, fullName(p));
@@ -217,12 +224,17 @@ function clearClashes(w: World, identities: Identities, source: IdentitySource, 
   }
 }
 
-/** The log keeps names of its own, for when there is nobody left to ask. */
-function rewriteNews(w: World, { companies, persons }: Renamed): void {
+/** The log and the posts people have held keep names of their own, for when there is nobody left to ask. */
+function rewriteNames(w: World, { companies, persons }: Renamed): void {
   for (const { companyId, personId, data } of w.news) {
     if (companyId !== null && data.name === companies.get(companyId)) {
       data.name = (w.companies[companyId] ?? w.tombstones[companyId])!.name;
-    } else if (personId !== null && data.name === persons.get(personId)) data.name = fullName(w.persons[personId]!);
+    } else if (personId !== null && data.name === persons.get(personId)) data.name = fullName(whoIs(w, personId)!);
+  }
+  for (const posts of [...Object.values(w.careers), ...Object.values(w.past).map((p) => p.posts)]) {
+    for (const post of posts) {
+      if (companies.has(post.companyId)) post.companyName = (w.companies[post.companyId] ?? w.tombstones[post.companyId])!.name;
+    }
   }
 }
 
@@ -230,7 +242,7 @@ function rewriteNews(w: World, { companies, persons }: Renamed): void {
 export function overlayIdentities(w: World, source: IdentitySource): void {
   if (w.identities !== undefined) throw new Error('the world has its identities already');
   const identities: Identities = {
-    packId: source.packId, title: source.title, companies: {}, personIds: [], drawnNames: {}, taken: { companies: [], people: [] },
+    packId: source.packId, title: source.title, companies: {}, personIds: [], familyIds: [], drawnNames: {}, taken: { companies: [], people: [] },
   };
   const renamed: Renamed = { companies: new Map(), persons: new Map() };
   const byRealId = nameCompanies(w, identities, source, renamed);
@@ -238,5 +250,5 @@ export function overlayIdentities(w: World, source: IdentitySource): void {
   identities.taken = { companies: drawableCompanies(w, source), people: drawablePeople(w, source) };
   w.identities = identities;
   clearClashes(w, identities, source, renamed);
-  rewriteNews(w, renamed);
+  rewriteNames(w, renamed);
 }

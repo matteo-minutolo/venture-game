@@ -15,7 +15,7 @@ test('of two tabs that both have a game, the one that gave way leaves the other 
   // The rightful one asks before deleting something: nobody contests the game any more.
   expect(await a.isShared()).toBe(false);
   expect(a.isTaken).toBe(false);
-  const packed = { data: new ArrayBuffer(1), day: 0, dateIso: '2027-01-01', seed: 9, netWorth: 0, worth: { low: 0, high: 0, exact: true }, cash: 0, monthsInRed: 0, gameOver: false };
+  const packed = { data: new ArrayBuffer(1), day: 0, dateIso: '2027-01-01', seed: 9, netWorth: 0, worth: { low: 0, high: 0, exact: true }, cash: 0, monthsInRed: 0, gameOver: false, hasRealNames: false };
   await expect(a.write(1, packed, '')).resolves.toMatchObject({ slot: 1 });
   await expect(b.write(1, packed, '')).rejects.toThrow(OpenElsewhereError);
   expect(gaveWay).toBe(0);

@@ -2,6 +2,7 @@
 import { leadFame } from './fame';
 import { AVERAGE_STARS, estimate, stars } from './knowledge';
 import { balance, transfer } from './ledger';
+import { ramp } from './longRun';
 import { hash01, hashWithLast } from './rng';
 import { WORLD } from './types';
 import type { Cents, Company, Day, Id, InvestorProfile, Round, Stage, World } from './types';
@@ -75,6 +76,8 @@ interface Looks {
   /** For each of them, the draw behind the day they look at a round. */
   draws: ((roundId: Id) => number)[];
   rounds: Map<Id, RoundLooks>;
+  /** Whom they look for, and the very profiles and pack it was read from. */
+  taste: { profiles: readonly InvestorProfile[]; pack: World['pack']; suitedTo: (c: Company) => Uint8Array };
 }
 
 const looks = new WeakMap<World, Looks>();
@@ -84,6 +87,9 @@ function looksOf(w: World, investors: readonly InvestorProfile[]): Looks {
   const same = known?.seed === w.seed && known.holderIds.length === investors.length
     && investors.every(({ holderId }, i) => known.holderIds[i] === holderId);
   if (known !== undefined && same) {
+    const { profiles, pack } = known.taste;
+    // Whoever invests otherwise than yesterday has another profile: none is ever changed where it is.
+    if (pack !== w.pack || investors.some((profile, i) => profiles[i] !== profile)) known.taste = tasteOf(w, investors);
     for (const id of known.rounds.keys()) {
       if (w.rounds[id]?.status !== 'open') known.rounds.delete(id);
     }
@@ -91,7 +97,7 @@ function looksOf(w: World, investors: readonly InvestorProfile[]): Looks {
   }
   const holderIds = investors.map(({ holderId }) => holderId);
   const draws = holderIds.map((holderId) => hashWithLast(w.seed, holderId));
-  const made: Looks = { seed: w.seed, holderIds, draws, rounds: new Map() };
+  const made: Looks = { seed: w.seed, holderIds, draws, rounds: new Map(), taste: tasteOf(w, investors) };
   looks.set(w, made);
   return made;
 }
@@ -111,6 +117,9 @@ function roundLooks({ draws }: Looks, round: Round, days: number): RoundLooks {
 
 const STAGE_ORDER: Record<Stage, number> = { idea: 0, seed: 1, early: 2, growth: 3, mature: 4, decline: 5 };
 const STAGES = Object.keys(STAGE_ORDER).length;
+
+const tasteOf = (w: World, investors: readonly InvestorProfile[]): Looks['taste'] =>
+  ({ profiles: [...investors], pack: w.pack, suitedTo: tastes(w, investors) });
 
 /** Marks, for a stage and a sector, the positions of the investors who look for such companies. */
 function tastes(w: World, investors: readonly InvestorProfile[]): (c: Company) => Uint8Array {
@@ -148,10 +157,7 @@ export function lookersToday(
   investors: readonly InvestorProfile[],
 ): (round: Round) => InvestorProfile[] {
   const known = looksOf(w, investors);
-  const suitedTo = tastes(w, investors);
-  const positions = new Map(investors.map(({ holderId }, position) => [holderId, position]));
-  /** Marks the holders of the company at hand; cleared after each use. */
-  const holds = new Uint8Array(investors.length);
+  const { suitedTo } = known.taste;
   return (round) => {
     const days = round.closesDay - round.openedDay;
     if (!Number.isSafeInteger(days) || days < 1) {
@@ -168,20 +174,13 @@ export function lookersToday(
     const company = companyOf(w, round.companyId);
     const everyone = round.minTicket <= 0;
     const suited = suitedTo(company);
-    const holders: number[] = [];
-    for (const key of Object.keys(company.shares)) {
-      const position = positions.get(Number(key));
-      if (position !== undefined) holders.push(position);
-    }
-    for (const position of holders) holds[position] = 1;
     const lookers: InvestorProfile[] = [];
     for (let i = found.starts[day]!; i < found.starts[day + 1]!; i++) {
       const position = found.order[i]!;
-      if (everyone || suited[position] === 1 || holds[position] === 1) {
+      if (everyone || suited[position] === 1 || company.shares[investors[position]!.holderId] !== undefined) {
         lookers.push(investors[position]!);
       }
     }
-    for (const position of holders) holds[position] = 0;
     return lookers;
   };
 }
@@ -288,12 +287,16 @@ function moodOf(w: World, fundId: Id): number {
   return sectors.reduce((sum, id) => sum + w.markets[id]!.mood, 0) / Math.max(1, sectors.length);
 }
 
-/** New money for every fund, more of it when the mood of the market and of its sectors is good. */
+/** New money for every fund, more of it when the mood of the market and of its sectors is good; later on, what it could not place goes back. */
 export function stepFundsYear(w: World): void {
-  const { funds: { inflowY, sentimentOnInflow }, cycle } = w.pack.params.model;
+  const { funds: { inflowY, sentimentOnInflow }, cycle, long: { money: { fundYears, fundReturnY } } } = w.pack.params.model;
+  const on = ramp(w);
   for (const fund of Object.values(w.funds).sort((a, b) => a.id - b.id)) {
     const inflow = Math.round(inflowY[fund.kind] * (1 + sentimentOnInflow * w.macro.sentiment) * (1 + cycle.inflow * moodOf(w, fund.id)));
     transfer(w, WORLD, fund.id, inflow, 'fundInflow');
+    // Money it will never place goes back to who gave it.
+    const idle = on === 0 ? 0 : balance(w, fund.id) - Math.round(fundYears * inflowY[fund.kind]);
+    if (idle > 0) transfer(w, fund.id, WORLD, Math.floor(on * fundReturnY * idle), 'fundDistribution');
   }
 }
 

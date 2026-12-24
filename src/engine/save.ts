@@ -1,6 +1,6 @@
 /**
- * A world as text and back. A saved world is its JSON and nothing else; what is
- * read is brought up to the current shape and checked before anyone plays it.
+ * A world as text and back. A saved world is its JSON and nothing else, with the parts
+ * that repeat themselves written shorter (see columns.ts); what is read is brought up to the current shape and checked before anyone plays it.
  *
  * When the shape of `World` changes after saves are in players' hands:
  * 1. raise `SAVE_VERSION` by one;
@@ -10,12 +10,14 @@
  * A change of the data pack's schema needs a migration of `raw.pack` as well.
  * Migrations are never edited nor removed once released.
  */
+import { packColumns, unpackColumns } from './columns';
 import { loadDataPack, DataPackError } from './datapack';
 import { identityProblems } from './identities';
 import { checkInvariants } from './invariants';
+import { toLongShape } from './migrations/long';
 import { toTeamShape } from './migrations/team';
 import { THRESHOLDS } from './governance';
-import type { Motion, VoidWhy, World } from './types';
+import type { Challenge, Motion, RoleKind, VoidWhy, World } from './types';
 import { upgradeLoaded } from './upgrade';
 
 export const SAVE_VERSION = 7;
@@ -183,6 +185,8 @@ export const migrations: Record<number, (raw: any) => any> = {
    * What fame brings in sales is a table by stars, where it was so much a month for each
    * point of fame up to a level: such a game gets the table that says the same as its own
    * numbers. Its gains of fame do not shrink towards the top.
+   *
+   * And a world is fit to last for centuries: see `migrations/long.ts`.
    */
   6: (raw) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
@@ -194,11 +198,11 @@ export const migrations: Record<number, (raw: any) => any> = {
     if (fameGrowth !== undefined) {
       effects.fameSalesY = [0, 0.25, 0.5, 0.75, 1].map((level) => (1 + fameGrowth * Math.min(level, fameGrowthUpTo)) ** 12 - 1);
     }
-    return {
+    return toLongShape({
       ...raw,
       companies: Object.fromEntries(companies),
       pack: { ...raw.pack, params: { ...raw.pack.params, team: { ...team, effects }, fame: { gainsShrinkAbove: 0.6, gainAtTop: 1, ...fame } } },
-    };
+    });
   },
 };
 
@@ -222,7 +226,7 @@ export class SaveError extends Error {
 const MAX_DETAILS = 10;
 
 export function serialize(w: World): string {
-  return JSON.stringify({ ...w, version: SAVE_VERSION });
+  return JSON.stringify({ ...packColumns(w), version: SAVE_VERSION });
 }
 
 /** What a copy of a damaged game says of itself, before the world. */
@@ -290,12 +294,13 @@ export function serializeDamaged(w: World, report: DamageReport): Blob {
   return new Blob([...pieces, piece]);
 }
 
-type Kind = 'integer' | 'record' | 'array' | 'integerOrNull' | 'recordOrNull';
+type Kind = 'integer' | 'positive' | 'record' | 'array' | 'integerOrNull' | 'recordOrNull';
 
 /** All but what a world may do without: `identities` has a check of its own. */
 const SHAPE: Record<Exclude<keyof World, 'identities'>, Kind> = {
   version: 'integer',
   seed: 'integer',
+  scale: 'positive',
   pack: 'record',
   day: 'integer',
   startDay: 'integer',
@@ -304,6 +309,8 @@ const SHAPE: Record<Exclude<keyof World, 'identities'>, Kind> = {
   cash: 'record',
   persons: 'record',
   families: 'record',
+  past: 'record',
+  careers: 'record',
   roles: 'record',
   talent: 'array',
   companies: 'record',
@@ -334,6 +341,7 @@ const isRecord = (x: unknown): x is Record<string, unknown> =>
 
 const IS: Record<Kind, (x: unknown) => boolean> = {
   integer: Number.isSafeInteger,
+  positive: (x) => Number.isFinite(x) && (x as number) > 0,
   record: isRecord,
   array: Array.isArray,
   integerOrNull: (x) => x === null || Number.isSafeInteger(x),
@@ -436,6 +444,25 @@ function roundDamage(what: string, round: Record<string, unknown>, problems: str
   }
 }
 
+const POSTS: readonly RoleKind[] = ['director', 'chair', 'cLevel', 'ceo'];
+
+/** The posts of a career, which the page of a person reads one by one. */
+function postsDamage(
+  what: string, posts: unknown, problems: string[], numbers: (what: string, record: unknown, fields: string[]) => void,
+): void {
+  if (!Array.isArray(posts)) {
+    problems.push(`${what}: not a list`);
+    return;
+  }
+  posts.forEach((post: unknown, i) => {
+    numbers(`${what}.${i}`, post, ['companyId', 'from', 'to']);
+    if (!isRecord(post)) return;
+    if (typeof post.companyName !== 'string') problems.push(`${what}.${i}.companyName: not a name`);
+    if (!POSTS.includes(post.kind as RoleKind)) problems.push(`${what}.${i}.kind: not a post`);
+    if (post.area !== null && !AREAS.includes(post.area as string)) problems.push(`${what}.${i}.area: neither null nor an area`);
+  });
+}
+
 const MOTION_STATES: readonly Motion['status'][] = ['open', 'passed', 'rejected', 'void'];
 const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty'];
 
@@ -499,7 +526,11 @@ function damageIn(w: World): string[] {
     else posts.forEach((role: unknown, i) => numbers(`roles.${key}.${i}`, role, ['personId', 'companyId', 'sinceDay']));
   }
   for (const [key, company] of Object.entries<unknown>(w.companies)) {
-    if (isRecord(company)) teamDamage(`companies.${key}`, company, problems, numbers);
+    if (!isRecord(company)) continue;
+    teamDamage(`companies.${key}`, company, problems, numbers);
+    if (company.challenge === undefined) continue;
+    numbers(`companies.${key}.challenge`, company.challenge, ['sinceDay', 'fallsOn', 'endsOn', 'keep', 'answer']);
+    if (typeof (company.challenge as Partial<Challenge> | null)?.fallen !== 'boolean') problems.push(`companies.${key}.challenge.fallen: neither true nor false`);
   }
   for (const [key, round] of Object.entries<unknown>(w.rounds)) {
     if (isRecord(round)) roundDamage(`rounds.${key}`, round, problems);
@@ -507,13 +538,27 @@ function damageIn(w: World): string[] {
   for (const [key, motion] of Object.entries<unknown>(w.motions)) {
     if (isRecord(motion)) motionDamage(`motions.${key}`, motion, problems, numbers);
   }
+  // Read by the page of a person, and each 1 January by who is remembered.
+  for (const [key, past] of Object.entries<unknown>(w.past)) {
+    numbers(`past.${key}`, past, ['birthDay', 'deathDay', 'familyId', 'fame']);
+    if (!isRecord(past)) continue;
+    for (const list of ['why', 'parentIds', 'spouseIds', 'childIds']) if (!Array.isArray(past[list])) problems.push(`past.${key}.${list}: not a list`);
+    if (past.wealth !== null) numbers(`past.${key}.wealth`, past.wealth, ['low', 'high']);
+    postsDamage(`past.${key}.posts`, past.posts, problems, numbers);
+  }
+  for (const [key, posts] of Object.entries<unknown>(w.careers)) postsDamage(`careers.${key}`, posts, problems, numbers);
+  for (const list of ['met', 'everHeld', 'received'] as const) {
+    if (w.player !== null && !isRecord(w.player[list])) problems.push(`player.${list}: not a record`);
+  }
+  if (w.player !== null && !Array.isArray(w.player.longWorth)) problems.push('player.longWorth: not a list');
+  else w.player?.longWorth.forEach((point: unknown, i) => numbers(`player.longWorth.${i}`, point, ['day', 'value']));
   // Written to every 1 January (see `stepFameYear`).
   const career: unknown = w.player?.careerHistory;
   if (w.player !== null && !Array.isArray(career)) problems.push('player.careerHistory: not a list');
   else if (Array.isArray(career)) {
-    career.forEach((year: unknown, i) => numbers(`player.careerHistory.${i}`, year, ['day', 'fame', 'skill']));
+    career.forEach((year: unknown, i) => numbers(`player.careerHistory.${i}`, year, ['day', 'personId', 'fame', 'skill']));
   }
-  for (const name of ['persons', 'companies', 'funds'] as const) {
+  for (const name of ['persons', 'past', 'companies', 'funds'] as const) {
     for (const [key, entry] of Object.entries<unknown>(w[name])) {
       if (!isRecord(entry) || entry.id !== Number(key)) {
         problems.push(`${name}.${key}: not an entry with that id`);
@@ -571,6 +616,11 @@ export function deserialize(json: string): World {
   const save = parse(json);
   // Before anything else: a migration could make it pass for a good one.
   if (Object.hasOwn(save, 'damaged')) throw new SaveError('damaged');
+  try {
+    unpackColumns(save);
+  } catch (error) {
+    throw invalid([String(error)]);
+  }
   const fromVersion = save.version;
   const raw = migrate(save);
   // `migrate` has checked that it is a number.

@@ -48,8 +48,9 @@ export function freeCompanyName(w: World, drawn: string, shown: ReadonlySet<stri
   return `${base} ${n}`;
 }
 
-/** The names of all living companies, as everybody reads them. */
-export const shownNames = (w: World): Set<string> => new Set(w.companyIds.map((id) => w.companies[id]!.name));
+/** The names of all companies the world knows, live or ended, as everybody reads them. */
+export const shownNames = (w: World): Set<string> =>
+  new Set([...w.companyIds.map((id) => w.companies[id]!.name), ...Object.values(w.tombstones).map((t) => t.name)]);
 
 /** The first name drawn, or the next of the list if with that surname it would be a real person's. Draws nothing. */
 export function freeFirstName(w: World, sex: 'm' | 'f', drawn: string, lastName: string): string {
@@ -60,9 +61,19 @@ export function freeFirstName(w: World, sex: 'm' | 'f', drawn: string, lastName:
   return list.map((_, i) => list[(from + i) % list.length]!).find((name) => !people.includes(`${name} ${lastName}`)) ?? drawn;
 }
 
-/** Forgets the name drawn for a company that is no more: who it was stays, for its page. */
-export function forgetDrawnName(w: World, id: Id): void {
-  if (w.identities !== undefined) delete w.identities.drawnNames[id];
+/** Forgets who a company was, once the world forgets that it ever was: until then its page tells it, and its name is taken. */
+export function forgetIdentity(w: World, id: Id): void {
+  if (w.identities === undefined) return;
+  delete w.identities.companies[id];
+  delete w.identities.drawnNames[id];
+}
+
+/** Drops from the identities whoever the world has let go: neither alive nor remembered; and the families that are no more. */
+export function tidyIdentities(w: World): void {
+  const { identities } = w;
+  if (identities === undefined) return;
+  identities.personIds = identities.personIds.filter((id) => w.persons[id] !== undefined || w.past[id] !== undefined);
+  identities.familyIds = identities.familyIds.filter((id) => w.families[id] !== undefined);
 }
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -74,29 +85,32 @@ export function identityProblems(w: World): string[] {
   const raw: unknown = w.identities;
   if (raw === undefined) return [];
   if (!isRecord(raw)) return ['identities: not a record'];
-  const { packId, title, companies, personIds, drawnNames, taken } = raw;
+  const { packId, title, companies, personIds, familyIds, drawnNames, taken } = raw;
   const problems: string[] = [];
   if (typeof packId !== 'string' || typeof title !== 'string') problems.push('identities: no name of a pack');
   if (!isRecord(companies) || !Object.values(companies).every((c) => isRecord(c) && isTextOrNull(c.city) && isTextOrNull(c.logo))) {
     problems.push('identities.companies: not all are identities');
   }
   if (!isListOf('number', personIds)) problems.push('identities.personIds: not a list of ids');
+  if (!isListOf('number', familyIds)) problems.push('identities.familyIds: not a list of ids');
   if (!isRecord(drawnNames) || !isListOf('string', Object.values(drawnNames))) problems.push('identities.drawnNames: not all are names');
   if (!isRecord(taken) || !isListOf('string', taken.companies) || !isListOf('string', taken.people)) {
     problems.push('identities.taken: not lists of names');
   }
   if (problems.length > 0) return problems;
   // Of the right shape: now that it speaks of who is there.
-  const { companies: real, personIds: people, drawnNames: drawn } = raw as unknown as Identities;
+  const { companies: real, personIds: people, familyIds: families, drawnNames: drawn } = raw as unknown as Identities;
   const unknown = (what: string, ids: (string | number)[], isThere: (id: number) => boolean) => {
     const lost = ids.find((id) => !isThere(Number(id)));
     if (lost !== undefined) problems.push(`identities.${what}: nobody is ${lost}`);
   };
-  unknown('companies', Object.keys(real), (id) => w.companies[id] !== undefined || w.tombstones[id] !== undefined);
-  unknown('personIds', people, (id) => w.persons[id] !== undefined);
-  unknown('drawnNames', Object.keys(drawn), (id) => w.companies[id] !== undefined);
+  const isCompany = (id: number) => w.companies[id] !== undefined || w.tombstones[id] !== undefined;
+  unknown('companies', Object.keys(real), isCompany);
+  unknown('personIds', people, (id) => w.persons[id] !== undefined || w.past[id] !== undefined);
+  unknown('familyIds', families, (id) => w.families[id] !== undefined);
+  unknown('drawnNames', Object.keys(drawn), isCompany);
   // Without it the names drawn from here on would not be those of the same world.
-  if (Object.keys(real).some((id) => w.companies[Number(id)] !== undefined && drawn[Number(id)] === undefined)) {
+  if (Object.keys(real).some((id) => drawn[Number(id)] === undefined)) {
     problems.push('identities.drawnNames: missing for a company with a real name');
   }
   return problems;

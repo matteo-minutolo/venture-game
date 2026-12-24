@@ -93,7 +93,7 @@ function textOf(done: Done): string {
     case 'saved':
       return fill(t.done, { n: String(done.slot) });
     case 'exported':
-      return it.games.exported;
+      return done.hasRealNames ? `${it.games.exported} ${it.games.exportedPrivate}` : it.games.exported;
     case 'chooseSlot':
       return it.games.chooseSlot;
     case 'imported':

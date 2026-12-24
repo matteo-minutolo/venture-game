@@ -246,6 +246,18 @@
     "listingBuyerDiscount": 0.8,
     "bids": { "perYear": 0.6, "perStar": 0.4, "price": [0.8, 0.95], "days": 14 },
     "growthNews": { "minRevenueY": 60000000, "sizeSpread": 1.5 },
+    "long": {
+      "fromDay": null,
+      "ramp": [30, 60],
+      "marketsFade": [50, 100],
+      "room": { "from": 0.3, "push": 0.04, "max": 0.012, "thinBelow": 0.2, "thinPush": 0.02, "thinBirths": 2 },
+      "ageingM": 0.001,
+      "overtaken": {
+        "afterYears": 30, "hazardY": 0.02, "perShare": 0.5, "hazardMax": 0.12,
+        "warningMonths": [12, 24], "keep": [0.4, 0.8], "months": [24, 60], "lossM": 0.03, "foreseen": 0.5
+      },
+      "money": { "cashMonths": 12, "cashPart": 0.33, "spendFrom": 100000000, "spendY": 0.04, "fundYears": 10, "fundReturnY": 0.3 }
+    },
     "dividendPayout": 0.4,
     "dividendReserveMonths": 2,
     "mna": {

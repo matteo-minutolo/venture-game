@@ -26,6 +26,8 @@ export interface GameMeta {
   worth?: Estimate;
   /** The number of the world; absent until there is a save, as above. */
   seed?: number;
+  /** Its world has names from a file of the player's: whatever leaves the browser is private. */
+  hasRealNames?: boolean;
 }
 
 export interface SaveMeta {
@@ -79,6 +81,8 @@ export interface PackedWorld {
   /** How many month ends in a row the player has been in the red. */
   monthsInRed: number;
   gameOver: boolean;
+  /** Some of its names come from a file of the player's. */
+  hasRealNames: boolean;
 }
 
 const DB_NAME = 'venture-game';
@@ -255,7 +259,8 @@ export async function writeSave(
   const json = serialize(w);
   const dateIso = isoFromDay(w.day);
   const { seed } = w;
-  return store(gameId, slot, async () => ({ data: await gzip(json), seed, dateIso, netWorth }), label);
+  const hasRealNames = w.identities !== undefined;
+  return store(gameId, slot, async () => ({ data: await gzip(json), seed, dateIso, netWorth, hasRealNames }), label);
 }
 
 interface WriteOptions {
@@ -283,7 +288,7 @@ function store(
   gameId: string,
   slot: Slot,
   pack: () => Promise<
-    Pick<PackedWorld, 'data' | 'seed' | 'dateIso'> & { netWorth: Cents | undefined; worth?: Estimate }
+    Pick<PackedWorld, 'data' | 'seed' | 'dateIso' | 'hasRealNames'> & { netWorth: Cents | undefined; worth?: Estimate }
   >,
   label: string,
   { expected, isPlayed = true }: WriteOptions = {},
@@ -292,7 +297,7 @@ function store(
   askToPersist();
 
   return inTurn(async () => {
-    const { data, seed, dateIso, netWorth, worth } = await pack();
+    const { data, seed, dateIso, netWorth, worth, hasRealNames } = await pack();
     const meta: SaveMeta = {
       gameId, slot, savedAt: clock(), dateIso, label, bytes: data.byteLength,
     };
@@ -314,7 +319,7 @@ function store(
         await saves.delete([gameId, temporary]);
         await saves.put({ ...meta, data });
         await games.put({
-          ...game, lastPlayedAt: isPlayed ? meta.savedAt : game.lastPlayedAt, dateIso, seed,
+          ...game, lastPlayedAt: isPlayed ? meta.savedAt : game.lastPlayedAt, dateIso, seed, ...(hasRealNames && { hasRealNames }),
           ...(netWorth !== undefined && { netWorth, worth }),
         });
       });

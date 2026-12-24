@@ -209,9 +209,10 @@ export function createSimHandler(
       const { day, dateIso, cash, netWorth: worth, gameOver } = headerView(w, observerOf(w));
       const netWorth = Math.round((worth.low + worth.high) / 2);
       const { seed } = w;
+      const hasRealNames = w.identities !== undefined;
       const monthsInRed = characterView(w, observerOf(w))?.negativeMonths ?? 0;
       compress(text).then((data) => {
-        const value: PackedWorld = { data, seed, day, dateIso, cash, monthsInRed, netWorth, worth, gameOver };
+        const value: PackedWorld = { data, seed, day, dateIso, cash, monthsInRed, netWorth, worth, gameOver, hasRealNames };
         post({ t: 'reply', rid, ok: true, value });
       }, (error: unknown) => refuseWorld('failed', [String(error)]));
     } catch (error) {

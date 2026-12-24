@@ -296,14 +296,15 @@ describe('fame', () => {
     const w = withPlayer('medium');
     const player = w.playerId!;
     stepFameYear(w);
-    expect(w.player!.careerHistory).toEqual([{ day: w.day, fame: fameOf(w, player), skill: 0.5 }]);
+    expect(w.player!.careerHistory).toEqual([{ day: w.day, personId: player, fame: fameOf(w, player), skill: 0.5 }]);
 
     for (let year = 1; year <= 120; year++) {
       w.day += 365;
       stepFameYear(w);
     }
-    expect(w.player!.careerHistory).toHaveLength(100);
-    expect(w.player!.careerHistory.at(-1)).toEqual({ day: w.day, fame: fameOf(w, player), skill: 0.5 });
+    // For ever: whoever comes after them reads of them.
+    expect(w.player!.careerHistory).toHaveLength(121);
+    expect(w.player!.careerHistory.at(-1)).toEqual({ day: w.day, personId: player, fame: fameOf(w, player), skill: 0.5 });
   });
 
   it('takes the year\'s step each 1 January, and draws nothing for it', () => {

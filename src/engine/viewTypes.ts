@@ -20,6 +20,12 @@ export interface Header {
   /** Bids for the player's private shares that await an answer, ascending. */
   pendingBidIds: Id[];
   gameOver: boolean;
+  /**
+   * In the month in which the rules that keep the economy within bounds begin to come into a
+   * game begun without them (see longRun.ts): on opening an old one, or later, in its
+   * thirtieth year. The player is told once. Absent otherwise.
+   */
+  newRules?: true;
 }
 
 export interface CompanyRow {
@@ -216,12 +222,21 @@ export interface AskedView {
 export interface PersonView {
   id: Id;
   name: string;
+  /** Of somebody dead, the age they died at. */
   age: number;
+  bornIso: string;
   alive: boolean;
+  /** Null for the living. */
+  diedIso: string | null;
   isPlayer: boolean;
   fameStars: number;
-  /** A range at least one star wide; exact only for the player looking at themself. */
-  skillStars: { low: number; high: number };
+  /**
+   * A range at least one star wide; exact only for the player looking at themself. Null
+   * for the dead: what nobody knew while they lived is not told after.
+   */
+  skillStars: { low: number; high: number } | null;
+  /** What everybody could tell they were worth when they died; null for the living, or if nobody wrote it down. */
+  wealthAtDeath: Estimate | null;
   /** Points of attention their posts take, and the limit beyond which their operative posts are worth less. */
   attention: number;
   attentionLimit: number;
@@ -229,6 +244,11 @@ export interface PersonView {
   roles: { companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null; sinceIso: string }[];
   /** Whether the name is that of a real person, or only the surname, of a relative the game has made up. */
   realName: 'whole' | 'surname' | null;
+  /**
+   * Posts they held and that are worth telling, the latest first; `companyId` is null for a
+   * company of which nothing is left but the name.
+   */
+  pastRoles: { companyId: Id | null; companyName: string; kind: RoleKind; area: ExecArea | null; fromIso: string; toIso: string }[];
 }
 
 export interface FameRow {

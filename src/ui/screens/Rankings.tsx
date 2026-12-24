@@ -14,6 +14,7 @@ import { useStore } from '../store';
 import { useRememberedFlag } from '../useRemembered';
 import { useSimQuery } from '../useSimQuery';
 
+/** As many as `TABLE_LENGTH` in memory.ts, which remembers of the dead what was written here. */
 const LENGTH = 100;
 
 function columnsOf(kind: 'persons' | 'companies'): Column<RankRow, never>[] {

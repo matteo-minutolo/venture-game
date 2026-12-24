@@ -48,10 +48,11 @@ export interface NewGameOptions {
   source?: WorldSource;
 }
 
-function emptyWorld(pack: DataPack, seed: number, day: Day, startDay: Day): World {
+function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, startDay: Day): World {
   return {
     version: WORLD_VERSION,
     seed,
+    scale,
     pack,
     day,
     startDay,
@@ -60,6 +61,8 @@ function emptyWorld(pack: DataPack, seed: number, day: Day, startDay: Day): Worl
     cash: {},
     persons: {},
     families: {},
+    past: {},
+    careers: {},
     roles: {},
     talent: [],
     companies: {},
@@ -412,7 +415,7 @@ function inventWorld(pack: DataPack, o: NewGameOptions): World {
   const sized = (n: number) => Math.max(1, Math.round(n * scale));
 
   const startDay = dayFromIso(o.startIso ?? DEFAULT_START);
-  const w = emptyWorld(pack, o.seed, addMonths(startDay, -warmupMonths), startDay);
+  const w = emptyWorld(pack, o.seed, scale, addMonths(startDay, -warmupMonths), startDay);
   const pastHeat = liveThroughCycles(w, INDEX_MONTHS);
   createInvestors(w, sized(initialInvestors));
   createCompanies(w, sized(initialCompanies), pastHeat);

@@ -101,6 +101,8 @@ const { values, positionals } = parseArgs({
     set: { type: 'string', multiple: true, default: [] },
     /** One game, played by a process of its own. */
     one: { type: 'boolean', default: false },
+    /** Plays nothing: says which plays are asked for and after how many years they are looked at. */
+    list: { type: 'boolean', default: false },
   },
 });
 const years = Number(values.years);
@@ -122,7 +124,10 @@ function override(setting: string): void {
   parent[last] = JSON.parse(value);
 }
 
-if (values.one) {
+if (values.list) {
+  values.set.forEach(override);
+  console.log(JSON.stringify({ names, years: shownYears(years) }));
+} else if (values.one) {
   values.set.forEach(override);
   console.log(JSON.stringify(PLAYS[names[0]!]!(seeds[0]!, years)));
 } else {

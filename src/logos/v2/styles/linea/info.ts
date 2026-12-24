@@ -1,3 +1,5 @@
+import { LINEA_2 } from './info2';
+
 /** The catalogue of this style, by subject, for the editor: Italian name, what each colour paints, colours to begin with. */
 export interface Subject { name: string; parts: string[]; inks: string[] }
 
@@ -36,4 +38,5 @@ export const LINEA_1: Record<string, Subject> = {
   balance: about('Bilancia|Colonna|Piatto destro|Piatto sinistro', '8fd3ff'),
   book: about('Libro|Pagina destra|Pagina sinistra', '8fd3ff'),
   eye: about('Occhio|Iride|Palpebre', '8fd3ff'),
+  ...LINEA_2,
 };

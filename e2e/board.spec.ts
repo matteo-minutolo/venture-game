@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openWorld } from './helpers';
+import { DEV_PORT, openWorld } from './helpers';
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -116,5 +116,47 @@ test('the confirmation of a sale that costs the seat keeps its buttons inside th
   expect(box.y + box.height).toBeLessThanOrEqual(720);
   await dialog.getByRole('button', { name: 'Conferma', exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('who has most of the heads settles a board item with one vote, and the game is saved right then', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'control');
+  await link(page, '1 decisione in attesa').click();
+  const item = page.getByTestId('board-meetings').locator('[data-kind="dividend"]');
+  await expect(item).toContainText('Sì 0, no 0 su 5 consiglieri');
+  await expect(item).toContainText('Voti con 3 posti: il tuo e quello di chi siede per tuo conto.');
+  // Said before the click: there is no taking it back.
+  await expect(item).toContainText('Con il tuo voto la proposta passa subito, o è respinta subito: la tua scelta è definitiva.');
+  const company = (await item.getByRole('link').first().textContent())!;
+  await item.getByRole('button', { name: 'Favorevole' }).click();
+
+  // No day has passed: the item is closed, with three heads of five, and nothing waits any more.
+  const recent = page.getByTestId('recent-motion').filter({ hasText: company });
+  await expect(recent).toContainText('Approvata');
+  await expect(recent).toContainText('Chiusa il 1 gen 2027. Sì 3, no 0 su 5 consiglieri. Hai votato a favore.');
+  await expect(page.getByTestId('board-meetings')).toHaveCount(0);
+  await expect(page.getByTestId('date')).toHaveText('1 gen 2027');
+  await expect(link(page, 'Decisioni')).toBeVisible();
+
+  // The vote that closes an item leaves a game that can be saved at once, by hand and by itself.
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('done-notice')).toHaveText('Partita salvata nel posto 1');
+  await expect(page.getByTestId('save-status')).toHaveText('Salvato');
+  await expect(page.getByTestId('save-trouble')).toHaveCount(0);
+  await page.goto(`http://localhost:${DEV_PORT}/`);
+  await page.getByRole('button', { name: 'Continua', exact: true }).click();
+  await expect(page.getByTestId('date')).toHaveText('1 gen 2027');
+  await link(page, 'Decisioni').click();
+  await expect(page.getByTestId('recent-motion').filter({ hasText: company }))
+    .toContainText('Chiusa il 1 gen 2027. Sì 3, no 0 su 5 consiglieri. Hai votato a favore.');
+  await expect(page.getByTestId('board-meetings')).toHaveCount(0);
+
+  // The dividend is paid the day after, and the game goes on.
+  await page.keyboard.press('1');
+  await expect(page.getByTestId('date')).not.toHaveText('1 gen 2027', { timeout: 20_000 });
+  await page.keyboard.press('Space');
+  await link(page, 'Panoramica').click();
+  await expect(page.locator('.news-line').filter({ hasText: company }).filter({ hasText: /dividendo/i })).not.toHaveCount(0);
   expect(errors).toEqual([]);
 });

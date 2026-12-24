@@ -222,6 +222,57 @@ const WORLDS: Record<string, () => World> = {
     return w;
   },
 
+  /**
+   * Three fifths of a company, and with them three of the five seats on its board, which
+   * votes on a dividend: the player's one vote, followed by who sits for them, settles it.
+   */
+  control() {
+    const { w, player, privates } = firstDay();
+    w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
+    const c = privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.6))!;
+    openMotion(w, c.id, 'dividend', null, { total: Math.floor(balance(w, c.id) / 2) });
+    return w;
+  },
+
+  /**
+   * 45% of a company, two seats of five, and the cash to buy the 16% of a fund: with it come a third
+   * seat and most of the heads. Nothing is on the table of that board yet.
+   */
+  majority() {
+    const { w, player, privates } = firstDay();
+    w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
+    const sells = (x: Company) => holdersOf(w, x.id).slice(1).some(
+      ({ holderId, shares }) => w.funds[holderId] !== undefined && shares >= x.sharesOutstanding * 0.155,
+    );
+    privates.find((x) => isSolid(w, x) && sells(x) && give(w, player, x, 0.45));
+    transfer(w, WORLD, player, 100_000_000_00, 'seed');
+    return w;
+  },
+
+  /**
+   * A hundred shares more than a fifth of a company in the stock market, whose board is not
+   * voting on anything: a small sale there costs the seat, and buying back wins it again.
+   */
+  listedSeat() {
+    const { w, player } = firstDay();
+    const fifth = (c: Company) => (c.sharesOutstanding / 5 + 100) / c.sharesOutstanding;
+    w.companyIds.map((id) => w.companies[id]!)
+      .find((c) => c.listed && c.pendingMotionIds.length === 0 && give(w, player, c, fifth(c)));
+    // The seat was theirs before the game began: it is not news of the first day, against which a seat lost that day would cancel out.
+    w.news = w.news.filter((n) => n.kind !== 'seatChanged');
+    w.playerNewsCount = w.news.filter((n) => n.concernsPlayer).length;
+    return w;
+  },
+
+  /** A tenth of a young company that has not filled all its posts: its CEO covers the empty ones. */
+  vacant() {
+    const { w, player, privates } = firstDay();
+    w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
+    const posts = (c: Company) => Object.values(c.execs).filter((exec) => exec === null).length;
+    privates.find((x) => posts(x) >= 2 && posts(x) < 4 && x.pendingMotionIds.length === 0 && give(w, player, x, 0.1));
+    return w;
+  },
+
   /** A fifth of many companies and nothing to decide yet: something will come, and no bid before it. */
   holder() {
     const { w, player, privates } = firstDay();

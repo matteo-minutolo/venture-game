@@ -37,7 +37,8 @@ function play(seed: number, days: number) {
 
   for (let d = 0; d < days && !w.player!.gameOver; d++) {
     advanceDay(w);
-    if (d % 7 === 0) expect(checkInvariants(w), `day ${w.day}`).toEqual([]);
+    // After every day too: what the day settles of the player's (offers answered, bids, rounds closed) must leave the world whole.
+    expect(checkInvariants(w), `day ${w.day}`).toEqual([]);
     for (const id of [...w.attention.motionIds]) {
       const m = w.motions[id]!;
       const x = u(id, 1);

@@ -129,6 +129,59 @@ test('export then import restores the game', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+/** Games saved by the real code of published versions: the first one, and the last before companies had a team. */
+for (const [version, file] of [['first', 'v1-eaf46b6'], ['latest', 'v5-f7bf1d2']] as const) {
+  test(`a game saved with the ${version} published version opens, shows who governs its companies, and goes on`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = watchErrors(page);
+    await page.goto('/');
+    await importFile(page, `tests/fixtures/${file}.vgsave`);
+    await dialog(page).getByRole('button', { name: 'Importa' }).click();
+    await button(page, 'Continua').click();
+    await expect(page.getByTestId('date')).toBeVisible({ timeout: 60_000 });
+    await expect(button(page, 'Pausa')).toHaveAttribute('aria-pressed', 'true');
+    const opened = await dateOf(page);
+
+    // Any company: boards, posts and courses are there, with the line that says they do not move the accounts here.
+    await page.getByRole('link', { name: 'Mercato' }).click();
+    await page.locator('[data-index] .company-link').first().click();
+    const governo = page.getByTestId('governance');
+    await expect(governo.getByRole('heading', { name: 'Governo' })).toBeVisible();
+    await expect(governo).toContainText(it.governance.oldGame);
+    for (const part of ['Rotta', 'Chi la guida', 'Consiglio di amministrazione', 'Amministratore delegato', 'Finanza']) {
+      await expect(governo.getByText(part, { exact: true })).toBeVisible();
+    }
+    await expect(governo).toContainText(/Maggioranza: (fondatori|investitori|nessuno)/);
+    // A course that changes nothing is not offered to be asked for.
+    await expect(governo.getByTestId('course-control')).toHaveCount(0);
+    await expect(governo).not.toContainText(/[{}]|undefined|NaN/);
+    // What the player holds is still theirs, and its page opens too.
+    await page.getByRole('link', { name: 'Portafoglio' }).click();
+    if ((await page.locator('[data-index] .company-link').count()) > 0) {
+      await page.locator('[data-index] .company-link').first().click();
+      await expect(page.getByTestId('governance')).toContainText(it.governance.oldGame);
+    }
+
+    // Two months on, stopping for whatever asks for the player: the game runs, saves and is the same game after a reload.
+    const until = new Date(Date.parse(opened) + 60 * 86_400_000).toISOString().slice(0, 10);
+    await expect(async () => {
+      if ((await button(page, 'Pausa').getAttribute('aria-pressed')) === 'true') await page.keyboard.press('3');
+      expect((await dateOf(page)) >= until).toBe(true);
+    }).toPass({ timeout: 60_000, intervals: [200] });
+    if ((await button(page, 'Pausa').getAttribute('aria-pressed')) !== 'true') await page.keyboard.press('Space');
+    await expect(button(page, 'Pausa')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(status(page)).toHaveText('Salvato');
+    await expect(page.getByTestId('save-trouble')).toHaveCount(0);
+    const [date, worth] = [await dateOf(page), await worthOf(page)];
+    await page.reload();
+    await button(page, 'Continua').click();
+    await expect(page.getByTestId('net-worth')).toHaveText(worth!);
+    expect(await dateOf(page)).toBe(date);
+    expect(errors).toEqual([]);
+  });
+}
+
 test('importing a wrong file shows an Italian error', async ({ page }) => {
   await smallGame(page);
   await goToGames(page);

@@ -74,3 +74,23 @@ test('the ranking by fame lists the famous with their posts, and the player’s 
   await expect(page.getByRole('heading', { name: 'Persone più famose' })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('a post nobody holds is shown empty, with who covers it and what it costs them', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'vacant');
+  await openMine(page);
+  const governo = page.getByTestId('governance');
+  // At least two of the four posts are empty, and at least one is held.
+  const empty = governo.getByText('Posto vuoto: lo copre l’amministratore, con meno resa.');
+  expect(await empty.count()).toBeGreaterThanOrEqual(2);
+  expect(await empty.count()).toBeLessThan(4);
+  await expect(governo).toContainText(/Copre anche [23] posti vuoti: gli costano attenzione\./);
+  for (const part of ['Finanza', 'Operazioni', 'Commerciale', 'Prodotto']) {
+    await expect(governo.getByText(part, { exact: true })).toBeVisible();
+  }
+  await expect(governo).not.toContainText(/[{}]|undefined|NaN/);
+  // The card of who leads says what the empty posts take of their attention.
+  await governo.locator('.gov-post').first().getByRole('link').click();
+  await expect(page.getByTestId('person-roles')).toContainText(/Attenzione: (8|9)0 su 100/);
+  expect(errors).toEqual([]);
+});

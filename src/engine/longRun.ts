@@ -15,6 +15,8 @@ import { chance, rand, randInt } from './rng';
 import { recordStory } from './story';
 import type { Company, Day, World } from './types';
 import { companiesById } from './util';
+import { balance } from './ledger';
+import { trueValuation } from './valuation';
 
 const DAYS_PER_YEAR = 365.2425;
 /** Quality of an average product: age brings the best of them down towards it. */
@@ -121,6 +123,14 @@ function chanceOfChallenge(w: World, c: Company): number {
 
 /** The stock market reads the news on the day everybody does: nobody sells after it at the price of before. */
 function reprice(w: World, c: Company, before: number): void {
+  if ((globalThis as { LAB_FIX?: boolean }).LAB_FIX) {
+    // What it is worth today over what it was a moment ago: the cash in it is not discounted.
+    const now = trueValuation(w, c);
+    const business = now - balance(w, c.id) + c.debt;
+    const was = Math.max(1, (business * before) / challengeOnPrice(w, c) + balance(w, c.id) - c.debt);
+    if (c.listed && c.price !== null) c.price = Math.max(1, Math.round((c.price * now) / was));
+    return;
+  }
   if (c.listed && c.price !== null) c.price = Math.max(1, Math.round((c.price * challengeOnPrice(w, c)) / before));
 }
 

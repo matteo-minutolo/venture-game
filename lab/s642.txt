@@ -1,0 +1,5 @@
+642 {"idle":[1,1],"index":[1.13,1.4],"rebound15":[1.69,2.72],"reboundIndex":[1.22,1.96],"toTheFall":[1.56,2.68],"bottom2y":[1,1.4],"rebound15+fix":[0.96,0.95],"reboundIndex+fix":[0.98,1.09],"toTheFall+fix":[1.13,1.44]}
+
+real	0m23.407s
+user	0m26.313s
+sys	0m0.612s

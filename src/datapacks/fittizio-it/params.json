@@ -57,14 +57,14 @@
   "model": {
     "baseGrowth": {
       "idea": 0,
-      "seed": 0,
-      "early": -0.0165,
-      "growth": -0.0125,
-      "mature": 0.0005,
+      "seed": 0.002,
+      "early": -0.019,
+      "growth": -0.0175,
+      "mature": -0.0022,
       "decline": -0.015
     },
-    "qualityGrowth": 0.0745,
-    "ceoGrowth": 0.049,
+    "qualityGrowth": 0.062,
+    "ceoGrowth": 0.053,
     "traitWeight": {
       "idea": 0,
       "seed": 1,
@@ -377,12 +377,12 @@
     "talentPerCompany": 0.5,
     "worldgenFilled": 0.7,
     "effects": {
-      "commercialGrowth": 0.02,
-      "fameGrowth": 0.016,
+      "commercialGrowth": 0.05,
+      "fameGrowth": 0.05,
       "operationsCosts": 0.1,
       "financeOverhead": 0.2,
       "financeRoundPrice": 0.1,
-      "productDriftM": 0.002,
+      "productDriftM": 0.004,
       "fameConviction": 0.3,
       "chairFameWeight": 0.3
     },
@@ -423,7 +423,7 @@
       "dismissedExec": -0.03,
       "resignedInCrisis": -0.05
     },
-    "yearly": { "healthyCeo": 0.02, "doubled": 0.04, "richList": 0.02 },
+    "yearly": { "healthyCeo": 0.03, "doubled": 0.06, "richList": 0.02 },
     "richListPerCompany": 0.05,
     "chairShare": 0.5,
     "execShare": 0.25

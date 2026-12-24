@@ -1,16 +1,14 @@
 /** The characters by subject: name, what each colour paints, colours they start with. */
-import type { Drawing } from '../../pen';
 import { BEER, CHEF_HAT, ICE_CREAM } from './counter';
 import { BULL, COW, ELEPHANT } from './herd';
+import { entry, type Entry } from './entry';
 import { BEE, EAGLE, OWL, PENGUIN, ROOSTER } from './birds';
 import { BEAR, CAT, DOG, FOX, WOLF } from './hunters';
 import { BOLT, CAR, FLAME, ROBOT, TRUCK, WRENCH } from './machines';
 import { put } from './kit';
 import { APPLE, CHEESE, CHILLI, LEMON, LOAF, PIZZA, SUNFLOWER } from './pantry';
 import { OCTOPUS, WHALE } from './sea';
-
-interface Entry { name: string; parts: string[]; inks: string[]; drawing: Drawing }
-const entry = (name: string, parts: string, inks: string, drawing: Drawing): Entry => ({ name, parts: parts.split(', '), inks: inks.split(' ').map((c) => `#${c}`), drawing });
+import { SECOND } from './second';
 
 export const CATALOGUE: Record<string, Entry> = {
   'bull.mascotte': entry('Toro', 'Mantello, Ciuffo e muso, Corna e anello, Contorno', 'b5382a e8a07a ffe9c2 240d10', put(BULL, 1.37, 1.37, 0.97)),
@@ -44,4 +42,5 @@ export const CATALOGUE: Record<string, Entry> = {
   'flame.mascotte': entry('Fuoco', 'Cuore della fiamma, Fiamma, Occhi, Contorno', 'ffb52e e9431f fffaf0 34100a', put(FLAME, -0.36, 4.41, 1)),
   'car.mascotte': entry('Automobile', 'Carrozzeria, Specchi e stemma, Vetro e fari, Contorno', 'e8402f ffb52e eef8ff 1b1626', put(CAR, -0.91, -2.9, 1.02)),
   'truck.mascotte': entry('Camion', 'Cabina, Cassone, Vetro e fari, Contorno', 'ffb52e 2f7fd0 f2f9ff 13202f', put(TRUCK, 2.13, 0.44, 0.94)),
+  ...SECOND,
 };

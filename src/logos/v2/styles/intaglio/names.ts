@@ -1,5 +1,7 @@
+import { BLOCKS } from './second';
+
 /** What the drawings of this style are called, and the parts that take each colour, in order; `''` where a colour is not used. */
-export const INTAGLIO_NAMES: Record<string, { name: string; parts: readonly string[] }> = {
+export const INTAGLIO_NAMES: Record<string, { name: string; parts: readonly string[]; inks?: readonly string[] }> = {
   'lion.intaglio': { name: 'Leone', parts: ['Leone', 'Sole'] },
   'bird.intaglio': { name: 'Uccello', parts: ['Uccello', 'Sole'] },
   'tree.intaglio': { name: 'Albero', parts: ['Tronco e foglie', 'Chioma'] },
@@ -28,4 +30,5 @@ export const INTAGLIO_NAMES: Record<string, { name: string; parts: readonly stri
   'factory.intaglio': { name: 'Fabbrica', parts: ['Fabbrica', 'Sole e finestre'] },
   'sun.intaglio': { name: 'Sole', parts: ['Viso e raggi lunghi', 'Raggi corti'] },
   'lighthouse.intaglio': { name: 'Faro', parts: ['Faro e scogli', 'Luce'] },
+  ...BLOCKS,
 };

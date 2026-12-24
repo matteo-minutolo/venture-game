@@ -57,10 +57,10 @@
   "model": {
     "baseGrowth": {
       "idea": 0,
-      "seed": 0.002,
-      "early": -0.019,
+      "seed": 0,
+      "early": -0.021,
       "growth": -0.0175,
-      "mature": -0.0022,
+      "mature": -0.0036,
       "decline": -0.015
     },
     "qualityGrowth": 0.062,
@@ -70,7 +70,7 @@
       "seed": 1,
       "early": 1,
       "growth": 0.95,
-      "mature": 0.15,
+      "mature": 0.2,
       "decline": 0.3
     },
     "edgeHalvedAtRevenueY": null,
@@ -369,7 +369,7 @@
     "fireBelowStars": 2,
     "fireAfterMonths": 12,
     "layoffRunwayMonths": 3,
-    "quitYearly": 0.06,
+    "quitYearly": 0.14,
     "poachShare": 0.5,
     "ceoQuitYearly": 0.02,
     "retireAge": 72,
@@ -423,7 +423,7 @@
       "dismissedExec": -0.03,
       "resignedInCrisis": -0.05
     },
-    "yearly": { "healthyCeo": 0.03, "doubled": 0.06, "richList": 0.02 },
+    "yearly": { "healthyCeo": 0.02, "doubled": 0.04, "richList": 0.02 },
     "richListPerCompany": 0.05,
     "chairShare": 0.5,
     "execShare": 0.25

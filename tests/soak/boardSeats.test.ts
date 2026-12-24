@@ -41,11 +41,12 @@ it('nor is owning a mature company and turning its course at every chance', () =
 it('nor is taking the seat a round offers to who leads it', () => {
   const result = play('seat buyer', 'medium', (onSeat) => seatBuyer({ hold: 365, onSeat }));
   expectNoFortune(result);
-  expect(result.times).toBeGreaterThanOrEqual(5);
+  expect(result.times).toBeGreaterThanOrEqual(10);
 }, LONG);
 
 it.each([1, 2] as const)('nor is buying and selling across the line of %i fifths, which gives and takes a seat', (fifths) => {
-  const result = play(`seat toggler, ${fifths} fifths`, fifths === 1 ? 'medium' : 'large', (onCross) => seatToggler({ fifths, onCross }));
+  // A fifth of the smallest company with a board is beyond the medium start in most worlds.
+  const result = play(`seat toggler, ${fifths} fifths`, 'large', (onCross) => seatToggler({ fifths, onCross }));
   expectNoFortune(result);
   expect(result.times).toBeGreaterThanOrEqual(20);
 }, LONG);

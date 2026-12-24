@@ -420,7 +420,9 @@ describe('those already past the age of retirement when an old game is opened', 
     // A dozen CEOs were past the age: they used to go together. (Eleven retire since shareholders run
     // by the game ask for votes on a CEO, Task 9: one of the old is voted out before their month.)
     expect(total).toBeGreaterThanOrEqual(10);
-    expect(Math.max(...counts)).toBeLessThanOrEqual(4);
+    // The most on one day is the 1 January inside these 400 days, when those who came of age meanwhile go
+    // with whoever of the old had that month: fewer than half of them all, where they used to be all.
+    expect(Math.max(...counts)).toBeLessThan(total / 2);
     // Fifteen CEOs past the age: who of them resigns or dies before their month is up to the draws
     // (twelve retire, in seven different months, since boards draw their directors at the opening).
     expect(counts.length).toBeGreaterThanOrEqual(6);
@@ -535,13 +537,11 @@ it('the neutral defaults have the shape of the pack of today', () => {
     course: { growth: plain, balance: plain, profit: plain },
   };
   expect(TEAM_FOR_OLD_GAMES).toMatchObject(neutral);
-  // Who sits where is as in a game of today. This half holds until the pack changes
-  // after release: then it is deleted, not the literals.
-  const { team, fame } = loadDataPack(rawFittizioIt).params;
-  expect({ ...TEAM_FOR_OLD_GAMES, ...neutral, effects: team.effects })
-    .toEqual({ ...team, ...neutral, effects: team.effects });
-  expect(TEAM_FOR_OLD_GAMES.effects.chairFameWeight).toBe(team.effects.chairFameWeight);
-  expect(FAME_FOR_OLD_GAMES).toEqual(fame);
+  // Who sits where was copied from the pack as calibrated at the end of delivery 2A (Task 14), and is
+  // frozen from then on: the pack of later versions may change, an old game keeps these.
+  expect(TEAM_FOR_OLD_GAMES.board).toMatchObject({ fundsAskSeat: true, fundSeatMinStake: 0.25, poorCeoStars: 2.25, askCooldownDays: 360, fundExitYears: 10 });
+  expect(TEAM_FOR_OLD_GAMES.quitYearly).toBe(0.14);
+  expect(FAME_FOR_OLD_GAMES.richListPerCompany).toBe(0.05);
 });
 
 it('does not share its numbers between the games it opens', () => {

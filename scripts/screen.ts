@@ -66,7 +66,7 @@ const PLAYS: Record<string, Play> = {
   // Owning a mature company takes tens of millions: somebody already rich.
   courseControl: game(courseController({ hold: 900 }), 'large', 150_000_000_00),
   seatBuyer: game(seatBuyer({ hold: 365 })),
-  seatToggler: game(seatToggler({ fifths: 1 })),
+  seatToggler: game(seatToggler({ fifths: 1 }), 'large'),
   valueWeekly: game(valueTrader(1)),
   valueQuarterly: game(valueTrader(13)),
   newsTrader: game(newsTrader),

@@ -41,7 +41,7 @@ export const TEAM_FOR_OLD_GAMES: TeamParams = {
   fireBelowStars: 2,
   fireAfterMonths: 12,
   layoffRunwayMonths: 3,
-  quitYearly: 0.06,
+  quitYearly: 0.14,
   poachShare: 0.5,
   ceoQuitYearly: 0.02,
   retireAge: 72,

@@ -59,7 +59,7 @@ const middle = ({ low, high }: Estimate) => Math.sqrt(Math.max(0, low) * Math.ma
 const center = (s: { low: number; high: number }) => (s.low + s.high) / 2;
 
 /** Whether the event would be worth causing in that company, by what an outsider sees. */
-function suits(kind: EventKind, row: CompanyRow, view: CompanyView): boolean {
+function suits(kind: EventKind, row: CompanyRow, view: CompanyView, lenient = false): boolean {
   const { ceo, qualityStars, cash, profitY } = view;
   const value = middle(row.valuation);
   switch (kind) {
@@ -68,7 +68,10 @@ function suits(kind: EventKind, row: CompanyRow, view: CompanyView): boolean {
       return ceo !== null && qualityStars !== null && center(ceo.stars) <= 2 && center(qualityStars) >= 2.5;
     // Money that could come out, large for the price.
     case 'dividend':
-      return profitY !== null && cash !== null && profitY.low > 0.03 * value && cash.low > 0.05 * value;
+      // Since the pay of those at the top is in the accounts, small companies with a profit and cash to spare
+      // are rarer: where none has turned up for half a year, less of both will do.
+      return profitY !== null && cash !== null
+        && profitY.low > (lenient ? 0.01 : 0.03) * value && cash.low > (lenient ? 0.03 : 0.05) * value;
     case 'liquidation':
       return cash !== null && middle(cash) > 0.9 * value;
     // A company that others would pay more for.
@@ -102,6 +105,10 @@ export const eventRaider = ({ kinds, patience, onDone = () => {}, board }: Raid)
   const plans: Record<Id, Plan> = {};
   /** The last entry of the log already read. */
   let read = 0;
+  /** Weeks in a row without anything bought or begun. */
+  let idle = 0;
+  /** After this many, a company that suits less well will do. */
+  const IDLE_WEEKS = 26;
   /** The part of the company to buy: where a board decides, the fifths that give the heads wanted there. */
   const goalOf = (w: World, kind: EventKind, view: CompanyView): number => {
     const seats = view.governance?.board?.seats.length ?? 0;
@@ -144,6 +151,7 @@ export const eventRaider = ({ kinds, patience, onDone = () => {}, board }: Raid)
     for (const b of bids) if (isSelling(b.companyId)) applyCommand(w, { c: 'acceptBid', bidId: b.id, shares: b.shares });
 
     const mine = new Map(portfolioView(w, me).map((r) => [r.companyId, r]));
+    idle = mine.size > 0 || dealsView(w, me).myOffers.length > 0 ? 0 : idle + 1;
     for (const { companyId, listed, shares, value } of mine.values()) {
       const plan = plans[companyId];
       if (listed) {
@@ -187,7 +195,7 @@ export const eventRaider = ({ kinds, patience, onDone = () => {}, board }: Raid)
       const affordable = (kind: EventKind) => GOAL[kind] * OFFER.last * worth <= PART[kind] * middle(netWorth);
       if (known === undefined && !kinds.some(affordable)) continue;
       const view = companyView(w, me, row.id);
-      const kind = known?.kind ?? kinds.find((k) => affordable(k) && suits(k, row, view));
+      const kind = known?.kind ?? kinds.find((k) => affordable(k) && suits(k, row, view, idle > IDLE_WEEKS));
       if (kind === undefined || view.dealFrozen) continue;
       const total = view.sharesOutstanding;
       let need = Math.ceil((goalOf(w, kind, view) - row.myStake) * total);

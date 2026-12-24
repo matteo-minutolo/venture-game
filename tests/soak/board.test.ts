@@ -28,7 +28,7 @@ function play(
 }
 
 it.each([
-  ['replaceCeo', 0, 20], ['replaceCeo', 730, 20], ['dividend', 0, 1], ['course', 180, 30],
+  ['replaceCeo', 0, 20], ['replaceCeo', 730, 20], ['dividend', 0, 3], ['course', 180, 30],
 ] as const)('buying the heads of a board to get a %s through, and selling %i days later, is no quick fortune', (kind, patience, least) => {
   const result = play(`board raider, ${kind}, selling after ${patience} days`, 'large',
     (onDone) => boardRaider({ kinds: [kind], patience, onDone }));

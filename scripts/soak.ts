@@ -354,8 +354,11 @@ export interface TeamStats {
   boardSizes: Record<3 | 4 | 5 | 6 | 7, number>;
   /** Of private companies with at least 3 closed rounds, those where seats held in the right of holders who are not founders are the majority. */
   investorMajorityShare: number;
-  /** Fame of the living, 0..1. */
-  fame: { median: number; p90: number; shareAbove4Stars: number };
+  /**
+   * Fame of the living, 0..1; and of those who lead a company (`leadersP90`): most people never
+   * led anything, so the ninetieth of a hundred among everybody is still somebody unknown.
+   */
+  fame: { median: number; p90: number; shareAbove4Stars: number; leadersP90: number };
   maxAttentionOfWorldPeople: number;
   /** seekSale, liquidation, replaceCeo opened by holders run by the game (R43). */
   holderProposalsPerCompanyYear: number;
@@ -410,6 +413,7 @@ function teamStats(w: World, ch: Chronicle): TeamStats {
   }
   const boards = Object.values(sizes).reduce((sum, n) => sum + n, 0);
   const fames = Object.values(w.persons).filter((p) => p.deathDay === null).map((p) => p.repIndustry);
+  const leaders = companiesById(w).map((c) => w.persons[c.ceoId]?.repIndustry).filter((fame) => fame !== undefined);
   const companyYears = ch.companyDays / DAYS_PER_YEAR;
   let attention = 0;
   for (const key in w.roles) {
@@ -427,6 +431,7 @@ function teamStats(w: World, ch: Chronicle): TeamStats {
       median: quantile(fames, 0.5),
       p90: quantile(fames, 0.9),
       shareAbove4Stars: fames.filter((fame) => fameStars(fame) >= 4).length / fames.length,
+      leadersP90: quantile(leaders, 0.9),
     },
     maxAttentionOfWorldPeople: attention,
     holderProposalsPerCompanyYear: ch.holderProposals / companyYears,
@@ -548,6 +553,7 @@ export function runSoak(raw: unknown, seed: number, scale: number, years: number
   printRow(COLUMNS);
 
   const secondsOf: number[] = [];
+  const best: string[] = [];
   const { counts } = chronicleOf(w);
   for (let year = 1; year <= years; year++) {
     const before = { ...counts };
@@ -557,6 +563,8 @@ export function runSoak(raw: unknown, seed: number, scale: number, years: number
       checkHealth(w);
     }
     secondsOf.push(seconds);
+    // The giants are judged by the best ticket of the first 20 years as it stands after 20 and after 30.
+    if (year === 20 || year === 30) best.push(`best ticket after ${year} years: ${Math.max(0, ...seedRoundMultiples(w)).toFixed(0)}`);
     const companies = companiesById(w);
     const holdings = companies.reduce((sum, c) => sum + Object.keys(c.shares).length, 0);
     const during = (kind: keyof Counts) => counts[kind] - before[kind];
@@ -571,6 +579,7 @@ export function runSoak(raw: unknown, seed: number, scale: number, years: number
   }
 
   console.log(JSON.stringify(stats(w), null, 2));
+  for (const line of best) console.log(line);
   for (let from = 0; from < years; from += 10) {
     const decade = secondsOf.slice(from, from + 10);
     const [average, slowest] = [mean(decade), Math.max(...decade)].map((s) => s.toFixed(2));

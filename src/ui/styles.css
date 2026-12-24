@@ -1811,6 +1811,11 @@ kbd {
   margin: 0 0 8px;
 }
 
+/* After the button: nearer to it than to what follows. */
+.action-form .primary + .action-note {
+  margin: 8px 0 0;
+}
+
 .action-form .primary {
   width: 100%;
 }

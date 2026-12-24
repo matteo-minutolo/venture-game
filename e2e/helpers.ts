@@ -41,3 +41,25 @@ export async function runUntil(page: Page, iso: string, key: '1' | '2' | '3' = '
   await expect.poll(async () => (await dateOf(page)) >= iso, { timeout: 60_000, intervals: [100] }).toBe(true);
   await page.keyboard.press('Space');
 }
+
+/** From now on the page is written in a font 15% wider than here: the one of the player's system may be. */
+export async function widenFont(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    // The first the page asks for: drawn from the one these tests are always run with.
+    const face = "@font-face { font-family: 'Segoe UI'; src: local('Inter Regular'), local('Inter-Regular'); size-adjust: 115%; }";
+    addEventListener('DOMContentLoaded', () => {
+      document.head.append(Object.assign(document.createElement('style'), { textContent: face }));
+    });
+  });
+}
+
+/** How much wider a line is than in the font of the system. */
+export const widthOfFont = (page: Page): Promise<number> => page.evaluate(async () => {
+  await document.fonts.ready;
+  const brush = document.createElement('canvas').getContext('2d')!;
+  const width = (font: string) => {
+    brush.font = `100px ${font}`;
+    return brush.measureText('Chiedi un posto in consiglio').width;
+  };
+  return width("'Segoe UI'") / width('system-ui');
+});

@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { DEV_PORT, openWorld, runUntil } from './helpers';
+import { DEV_PORT, openWorld, runUntil, widenFont, widthOfFont } from './helpers';
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -180,6 +180,29 @@ test('a round subscribed with a seat asked for ends in a protected seat on the b
   const again = await openMine(page);
   await expect(again.getByTestId('board-seats').locator('li').filter({ hasText: 'Il tuo posto' })).toContainText('da investitore');
   expect(errors).toEqual([]);
+});
+
+test('with a wider font too, all that a round asks for can be pressed in the smallest window', async ({ page }) => {
+  await widenFont(page);
+  await openWorld(page, 'seatRound');
+  await openMine(page);
+  expect(await widthOfFont(page)).toBeCloseTo(1.15, 2);
+  expect(page.viewportSize()).toEqual({ width: 1280, height: 720 });
+  const panel = page.getByTestId('action-panel');
+  const subscribe = panel.getByRole('button', { name: 'Sottoscrivi' });
+  await panel.getByLabel('Chiedi un posto in consiglio').check();
+  // Too little for the seat, which is said; then enough.
+  await panel.getByLabel('Importo').fill('100.000');
+  await expect(panel.locator('.seat-warning')).toBeVisible();
+  await expect(subscribe).toBeInViewport({ ratio: 1 });
+  await panel.getByLabel('Importo').fill('1.200.000');
+  await expect(panel.locator('.seat-warning')).toHaveCount(0);
+  await expect(subscribe).toBeInViewport({ ratio: 1 });
+  // With room to spare: with real names there is a line more above it.
+  const box = (await subscribe.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(690);
+  await subscribe.click();
+  await expectWholeInWindow(page);
 });
 
 test('in the stock market a small sale costs the seat and buying back wins it again; both confirmations fit the smallest window', async ({ page }) => {

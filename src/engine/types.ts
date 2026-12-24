@@ -395,7 +395,7 @@ export type NewsKind =
   | 'playerTrade' | 'playerForcedSale' | 'pendingCancelled' | 'playerAllotment' | 'playerDividend'
   | 'bidReceived' | 'doubled' | 'sectorPhase'
   | 'execHired' | 'execLeft' | 'courseChanged' | 'chairElected' | 'seatChanged'
-  | 'playerYear';
+  | 'playerYear' | 'split';
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {

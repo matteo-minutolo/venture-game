@@ -253,6 +253,8 @@ test('news about the player say what happened to their money', () => {
     .toBe('Il tuo 2031 in Alfa: dividendi €\u00a074, tolte le imposte (€\u00a026), acquisti per €\u00a0500.');
   expect(line(['playerYear', { data: { ...year, net: 0, tax: 0, bought: 0, sold: 90_00 } }]))
     .toBe('Il tuo 2031 in Alfa: vendite per €\u00a090.');
+  expect(line(['split', { data: { name: 'Alfa', ratio: 100 } }]))
+    .toBe('Alfa divide le sue azioni: ognuna di quelle che avevi ora sono 100, e ognuna vale in proporzione di meno. Quello che possiedi non cambia.');
   const forced = (covers?: string) =>
     line(['playerForcedSale', { data: { shares: 10, amount: 100_00, ...(covers !== undefined && { covers }) } }]);
   const sold = 'Eri in rosso: il gioco vende al posto tuo 10 azioni di Alfa, per €\u00a0100.';

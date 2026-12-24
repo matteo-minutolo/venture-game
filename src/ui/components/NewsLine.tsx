@@ -118,6 +118,8 @@ function wordOf(n: NewsView, key: string): ReactNode {
     case 'bought':
     case 'sold':
       return <span className="num">{fmtMoney(Number(n.data[key]))}</span>;
+    case 'ratio':
+      return <span className="num">{fmtNumber(Number(n.data.ratio))}</span>;
     case 'year':
       return <span className="num">{n.data.year}</span>;
     case 'seats':

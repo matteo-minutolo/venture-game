@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import {
-  addMonths, advanceDay, checkInvariants, createWorld, isoFromDay, loadDataPack,
+  addMonths, advanceDay, checkInvariants, createWorld, isoFromDay, isYearStart, loadDataPack,
   marketValue, rand, richestPersons, seedRng,
 } from '../src/engine';
 import { boardBlocs } from '../src/engine/board';
@@ -243,11 +243,25 @@ function decadeOf(w: World, ch: Chronicle): Decade {
   };
 }
 
+/** Shares are split on 1 January (see `splitDearShares`): what was written down for each of them is brought up to those of today. */
+function noteSplits(w: World, ch: Chronicle, before: Map<Id, number>): void {
+  for (const [id, shares] of before) {
+    const c = w.companies[id];
+    const ratio = c === undefined || !c.listed ? 1 : c.sharesOutstanding / shares;
+    // Nothing else makes ten shares or more of one in a day.
+    if (ratio < 10) continue;
+    for (const round of ch.seedRounds) if (round.companyId === id) round.price /= ratio;
+    for (const payments of [ch.dividends, ch.sales]) for (const payment of payments.get(id) ?? []) payment.perShare /= ratio;
+  }
+}
+
 /** The engine's `advanceDays`, writing down along the way what `stats` needs. */
 export function advanceDays(w: World, n: number): void {
   const chronicle = chronicleOf(w);
   for (let i = 0; i < n; i++) {
+    const before = isYearStart(w.day + 1) ? new Map(w.companyIds.map((id) => [id, w.companies[id]!.sharesOutstanding])) : null;
     advanceDay(w);
+    if (before !== null) noteSplits(w, chronicle, before);
     observe(w, chronicle);
   }
 }

@@ -12,7 +12,7 @@ import { stepFundsYear } from './investors';
 import {
   dividendDue, endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
 } from './lifecycle';
-import { executeIpo, maybeProposeIpo, resetDailyTrading, stepPricesDay } from './listed';
+import { executeIpo, maybeProposeIpo, resetDailyTrading, splitDearShares, stepPricesDay } from './listed';
 import { stepCycles } from './cycles';
 import { stepMacro, stepMarkets } from './macro';
 import { stepBoardsQuarter, voteOfAnyone } from './meetings';
@@ -293,6 +293,8 @@ export function advanceDay(w: World): void {
   // The boards with an item being voted, or decided and not carried out, when the day began.
   const voting = new Set<Id>();
   stepDay(w, voting);
+  // Before anything new is put to the vote today: a vote of the shareholders makes it wait.
+  if (isYearStart(w.day)) splitDearShares(w);
   if (isMonthStart(w.day)) stepMonth(w);
   if (isQuarterStart(w.day)) {
     stepBoardsQuarter(w);

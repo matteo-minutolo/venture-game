@@ -9,10 +9,12 @@ import { MAX_POSTS, meetThoseOf, mostImportant, postOf } from './careers';
 import { companiesOf, stake } from './captable';
 import { estimate, publicNetWorth } from './knowledge';
 import { balance, transfer } from './ledger';
+import { dropTombstone } from './lifecycle';
+import { foldPlayerNews } from './news';
 import { ESTATE_FOR_AN_HEIR } from './people';
 import { rolesOf } from './roles';
 import { WORLD } from './types';
-import type { Estimate, Id, Past, PastPost, World } from './types';
+import type { Estimate, Id, Past, PastPost, Tombstone, World } from './types';
 
 /** Fame from which somebody is remembered: three stars. */
 const FAMOUS = 0.5;
@@ -20,6 +22,8 @@ const FAMOUS = 0.5;
 const RICH_ONE_IN = 100;
 /** The least part of a listed company, 1 / this, for which its owner is remembered. */
 const OWNER_PART = 10;
+/** How long every ended company is remembered. */
+const TOMBSTONE_DAYS = 3_653;
 /** People alive with no part in anything, for each live company: enough to found others with. */
 const IDLE_PER_COMPANY = 1.5;
 
@@ -135,7 +139,7 @@ function forget(w: World, personId: Id): void {
   delete w.cash[personId];
   delete w.persons[personId];
   delete w.careers[personId];
-  if (w.player !== null) delete w.player.met[personId];
+  delete w.player?.met[personId];
   const family = w.families[familyId];
   if (family !== undefined && family.memberIds.includes(personId)) {
     family.memberIds = family.memberIds.filter((id) => id !== personId);
@@ -152,6 +156,54 @@ export function leaveScene(w: World, personId: Id): void {
   }
   transfer(w, personId, WORLD, balance(w, personId), 'inheritance');
   forget(w, personId);
+}
+
+/** Every company whose name something in the save asks for: the log, a story, a vote, a round. */
+function namedCompanies(w: World): Set<Id> {
+  const named = new Set<Id>();
+  const name = (id: unknown) => {
+    if (typeof id === 'number') named.add(id);
+  };
+  for (const { companyId, data } of w.news) {
+    name(companyId);
+    name(data.acquirerId);
+  }
+  for (const key in w.stories) for (const { kind, ref } of w.stories[key]!) if (kind !== 'ceo') name(ref);
+  for (const id of w.motionIds) {
+    const { companyId, payload } = w.motions[id]!;
+    for (const mentioned of [companyId, payload.acquirerId, payload.targetId]) name(mentioned);
+  }
+  for (const id of w.roundIds) name(w.rounds[id]!.companyId);
+  return named;
+}
+
+/**
+ * Drops the companies that ended more than `TOMBSTONE_DAYS` ago and that nobody will ask
+ * about: not one that was listed or established, or that the player ever held, nor one
+ * that something still names, be it only the page of another that it had bought.
+ */
+export function pruneTombstones(w: World): void {
+  const named = namedCompanies(w);
+  const ended = Object.values(w.tombstones).sort((a, b) => a.endedDay - b.endedDay || a.id - b.id);
+  const kept = (t: Tombstone) => w.day - t.endedDay < TOMBSTONE_DAYS || t.major === true
+    || w.player?.everHeld[t.id] !== undefined || named.has(t.id);
+  // Who bought it may have ended since, bought in its turn: again, until nobody else is named.
+  for (let more = true; more;) {
+    more = false;
+    for (const t of ended) {
+      if (t.acquirerId === undefined || named.has(t.acquirerId) || !kept(t)) continue;
+      named.add(t.acquirerId);
+      more = true;
+    }
+  }
+  for (const t of ended) if (!kept(t)) dropTombstone(w, t.id);
+}
+
+/** What each 1 January the world lets go of: the log of the player first, for what it names goes with it. */
+export function tidyMemory(w: World): void {
+  foldPlayerNews(w);
+  prunePeople(w);
+  pruneTombstones(w);
 }
 
 /** A family stays while somebody of it is alive or remembered, or a fund bears its name. */

@@ -10,7 +10,7 @@ import { loadDataPack } from '../../src/engine/datapack';
 import {
   byTaste, chooseTicket, considersToday, lookersToday, matchingInvestors,
 } from '../../src/engine/investors';
-import { endCompany, foundCompany } from '../../src/engine/lifecycle';
+import { dropTombstone, endCompany, foundCompany } from '../../src/engine/lifecycle';
 import { advanceDays } from '../../src/engine/tick';
 import type { InvestorProfile, Round, Stage, World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
@@ -200,7 +200,7 @@ describe('byTaste', () => {
 });
 
 describe('company names', () => {
-  it('are never those of a living company, and are free again once it ends', () => {
+  it('are never those of a company alive or remembered, and are free again once it is forgotten', () => {
     const w = createWorld(pack(), { seed: 6, scale: 0.05 });
     // Two words only, so that names soon run out.
     w.pack.names.companyPrefix = ['Alfa', 'Beta'];
@@ -214,6 +214,9 @@ describe('company names', () => {
     const living = () => w.companyIds.map((id) => w.companies[id]!.name);
     const gone = w.companyIds.find((id) => w.companies[id]!.name === 'Alfa Uno')!;
     endCompany(w, gone, 'liquidated');
+    for (let i = 0; i < 6; i++) found();
+    expect(living()).not.toContain('Alfa Uno');
+    dropTombstone(w, gone);
     for (let i = 0; i < 6; i++) found();
     expect(living()).toContain('Alfa Uno');
     expect(new Set(living()).size).toBe(living().length);

@@ -16,6 +16,34 @@ function everHeld(raw: any): Record<string, number> {
   return held;
 }
 
+/** What the dividends of each company held have brought since the holding began: told by the log, which kept them all. */
+function received(raw: any): Record<string, { net: number; tax: number }> {
+  const sums: Record<string, { net: number; tax: number }> = {};
+  for (const n of raw.news) {
+    const since = raw.heldSince[`${raw.playerId}:${n.companyId}`];
+    if (n.kind !== 'playerDividend' || since === undefined || n.day < since) continue;
+    const sum = (sums[n.companyId] ??= { net: 0, tax: 0 });
+    sum.net += n.data.net;
+    sum.tax += n.data.tax ?? 0;
+  }
+  return sums;
+}
+
+const DAY = 86_400_000;
+const isNewYear = (day: number) => new Date(Date.UTC(2000, 0, 1) + day * DAY).toISOString().slice(5, 10) === '01-01';
+
+function toLongPlayer(raw: any): any {
+  const { player, playerId } = raw;
+  return {
+    met: {},
+    everHeld: everHeld(raw),
+    received: received(raw),
+    longWorth: player.netWorthHistory.filter(({ day }: any) => isNewYear(day)),
+    ...player,
+    careerHistory: player.careerHistory.map((point: any) => ({ personId: playerId, ...point })),
+  };
+}
+
 export function toLongShape(raw: any): any {
   return {
     // Companies were born at the pace of a full world, whatever the size of the one they were born in.
@@ -23,7 +51,7 @@ export function toLongShape(raw: any): any {
     past: {},
     careers: {},
     ...raw,
-    player: raw.player === null ? null : { met: {}, everHeld: everHeld(raw), ...raw.player },
+    player: raw.player === null ? null : toLongPlayer(raw),
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

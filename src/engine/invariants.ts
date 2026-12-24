@@ -317,8 +317,12 @@ function checkPlayer(w: World, report: Report): void {
   if (netWorthHistory.length > MAX_NET_WORTH_POINTS) {
     report(`player: net worth has ${netWorthHistory.length} points`);
   }
-  for (const { day, value } of netWorthHistory) {
+  for (const { day, value } of [...netWorthHistory, ...player.longWorth]) {
     checkIntegers(report, `player: net worth on day ${day}`, { value });
+  }
+  for (const [id, sums] of Object.entries(player.received)) {
+    checkIntegers(report, `player: dividends of company ${id}`, sums);
+    if (held(Number(id)) === 0) report(`player: dividends of company ${id}, but no shares`);
   }
 }
 

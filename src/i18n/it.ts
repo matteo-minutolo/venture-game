@@ -119,6 +119,7 @@ const newsTag: Record<NewsKind, string> = {
   courseChanged: 'Rotta',
   chairElected: 'Consiglio',
   seatChanged: 'Consiglio',
+  playerYear: 'Riepilogo',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -167,6 +168,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   courseChanged: { plain: '{company} cambia rotta.' },
   chairElected: { plain: 'Il consiglio di {company} elegge un nuovo Presidente.' },
   seatChanged: { plain: 'Cambiano i tuoi posti nel consiglio di {company}.' },
+  playerYear: { plain: 'Il tuo {year} in {company}.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -1573,6 +1575,13 @@ export const it = {
     allotted: 'Ricevi {shares} di {company} per {paid}.',
     allottedInPart: 'Ricevi {shares} di {company} per {paid}: ti tornano {refunded}.',
     notAllotted: 'Non ricevi azioni di {company}: ti tornano {refunded}.',
+    /** Many entries of long ago in one: what each part says, if there was any of it. */
+    year: {
+      start: 'Il tuo {year} in {company}:',
+      net: 'dividendi {net}, tolte le imposte ({tax})',
+      bought: 'acquisti per {bought}',
+      sold: 'vendite per {sold}',
+    },
     dividendReceived: 'Ricevi da {company} {net} di dividendi, tolte le imposte.',
     bidReceived: 'Un investitore offre {price} per azione per {shares} di {company} che possiedi.',
     cancelled: {

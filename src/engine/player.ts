@@ -5,6 +5,7 @@
  */
 import { acceptBid, refuseBid, stepBidsDay, stepBidsMonth } from './bids';
 import { knowsOfBidFor, syncBoard } from './board';
+import { isYearStart } from './calendar';
 import { companiesOf, isFounder, transferShares } from './captable';
 import { meet } from './careers';
 import type { Start } from './datapack';
@@ -97,7 +98,9 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     insiderSince: {},
     met: {},
     everHeld: {},
+    received: {},
     netWorthHistory: [],
+    longWorth: [],
     careerHistory: [],
   };
   return person.id;
@@ -417,7 +420,9 @@ function believedNetWorth(w: World, player: Id): Cents {
 }
 
 function recordNetWorth(w: World, player: Id, state: PlayerState, day: Day): void {
-  state.netWorthHistory.push({ day, value: believedNetWorth(w, player) });
+  const value = believedNetWorth(w, player);
+  if (isYearStart(day)) state.longWorth.push({ day, value });
+  state.netWorthHistory.push({ day, value });
   if (state.netWorthHistory.length > MAX_NET_WORTH_POINTS) state.netWorthHistory.shift();
 }
 

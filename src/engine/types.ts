@@ -385,6 +385,8 @@ export interface Tombstone {
   endedDay: Day;
   fate: 'bankrupt' | 'acquired' | 'liquidated';
   acquirerId?: Id;
+  /** It was listed or established when it ended: remembered for ever, like one the player has held. */
+  major?: true;
 }
 
 export type NewsKind =
@@ -392,7 +394,8 @@ export type NewsKind =
   | 'bankrupt' | 'liquidated' | 'ceoChanged' | 'motionOpened' | 'motionResolved' | 'death'
   | 'playerTrade' | 'playerForcedSale' | 'pendingCancelled' | 'playerAllotment' | 'playerDividend'
   | 'bidReceived' | 'doubled' | 'sectorPhase'
-  | 'execHired' | 'execLeft' | 'courseChanged' | 'chairElected' | 'seatChanged';
+  | 'execHired' | 'execLeft' | 'courseChanged' | 'chairElected' | 'seatChanged'
+  | 'playerYear';
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -403,7 +406,10 @@ export interface News {
   personId: Id | null;
   /** Details by kind; the text itself is written by the UI. */
   data: Record<string, number | string>;
-  /** About the player or a company they held then; such entries are never dropped. */
+  /**
+   * About the player or a company they held then: kept whole for ten years; after that what
+   * marked their life stays, and the rest becomes one entry a year for each company.
+   */
   concernsPlayer: boolean;
 }
 
@@ -536,10 +542,14 @@ export interface PlayerState {
   met: Record<Id, Day>;
   /** Every company the player has ever held shares of, gone or not, and the day they first did. */
   everHeld: Record<Id, Day>;
+  /** By company held: what its dividends have brought since the holding began, after tax, and the tax. */
+  received: Record<Id, { net: Cents; tax: Cents }>;
   /** Monthly, as far as the player can tell what they own is worth; the last 600. */
   netWorthHistory: { day: Day; value: Cents }[];
-  /** One point each 1 January, the last 100: for the career screen. */
-  careerHistory: { day: Day; fame: number; skill: number }[];
+  /** The same each 1 January, for ever. */
+  longWorth: { day: Day; value: Cents }[];
+  /** One point each 1 January, for ever, and whom it is about: a dynasty is played by several people. */
+  careerHistory: { day: Day; personId: Id; fame: number; skill: number }[];
 }
 
 export interface World {

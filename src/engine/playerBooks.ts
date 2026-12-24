@@ -60,6 +60,7 @@ export function realise(w: World, companyId: Id, sharesSold: number, proceeds: C
   if (sharesSold === held) {
     delete state.costBasis[companyId];
     delete state.costDay[companyId];
+    delete state.received[companyId];
   } else state.costBasis[companyId] = basis - cost;
 
   const gain = proceeds - cost;
@@ -89,6 +90,9 @@ export function onPlayerProceeds(
 }
 
 function reportDividend(w: World, companyId: Id, gross: Cents, tax: Cents): void {
+  const { received } = playerOf(w)!.state;
+  const before = received[companyId] ?? { net: 0, tax: 0 };
+  received[companyId] = { net: before.net + gross - tax, tax: before.tax + tax };
   const data = { gross, tax, net: gross - tax };
   addNews(w, { kind: 'playerDividend', companyId, personId: null, data }, true);
 }

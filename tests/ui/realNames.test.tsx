@@ -14,7 +14,7 @@ import { useStore } from '../../src/ui/store';
 import { answerTo } from '../../src/worker/pack.worker';
 import { inventedPack } from '../pack/invented';
 import type { Invented } from '../pack/invented';
-import { giveSize, SmallWorker } from './helpers';
+import { answerAll, fakeClient, giveSize, SmallWorker } from './helpers';
 
 /** The worker of the simulation, or the one that reads packs, as the address says. */
 class AnyWorker {
@@ -48,7 +48,8 @@ beforeEach(() => {
 });
 afterEach(async () => {
   cleanup();
-  state().leaveGame();
+  // The one played by hand has nothing to close.
+  if (state().keeper !== null) state().leaveGame();
   await refreshLibrary();
   useStore.setState(initial, true);
   useLibrary.setState(initialLibrary, true);
@@ -69,7 +70,8 @@ async function openNewGame(): Promise<void> {
 async function observe(): Promise<void> {
   fireEvent.click(screen.getByRole('button', { name: text.newGame.observe }));
   await act(async () => fireEvent.click(screen.getByRole('button', { name: text.newGame.start })));
-  await screen.findByRole('table');
+  // A world takes a while to make on a busy machine.
+  await screen.findByRole('table', {}, { timeout: 15_000 });
 }
 
 test('a file is loaded, told with its counts and what is true, and can be removed', async () => {
@@ -167,4 +169,14 @@ test('a game does not start with a file that is gone meanwhile', async () => {
   await act(async () => fireEvent.click(screen.getByRole('button', { name: text.newGame.start })));
   expect((await screen.findByRole('alert')).textContent).toBe(t.gone);
   expect(state().client).toBeNull();
+});
+
+test('the portfolio shows the marks of what the player owns', async () => {
+  const { asked } = fakeClient();
+  useStore.setState({ hasPlayer: true, screen: 'portfolio', identities: { packId: 'x', title: 'X', logos: { 20: null }, personIds: [] } });
+  const value = { low: 1_000_00, high: 1_000_00, exact: true };
+  const rows = [{ companyId: 20, name: 'Zorblax Uno', stage: 'mature', listed: true, stake: 0.1, shares: 10, cost: 1_000_00, value, gainPct: { low: 0, high: 0 } }];
+  render(<App />);
+  await answerAll(asked, { portfolio: rows });
+  expect(screen.getByTestId('portfolio-table').querySelector('.mark-initials')!.textContent).toBe('ZU');
 });

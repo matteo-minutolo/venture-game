@@ -610,6 +610,7 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
       roundNews: roundNewsOf(get().roundNews, notices, h, autoPaused),
       bidNews: bidNewsOf(get().bidNews, notices, h),
       seatNews: seatNewsOf(get().seatNews, notices),
+      ...(h.newRules === true && get().header?.newRules !== true && { rulesNews: true }),
       ...(!hasVotes && { stoppedToDecide: false }),
     });
     if (autoPaused) stop(client, notices);

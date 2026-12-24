@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
-import { yearsBetween } from '../../src/engine/calendar';
+import { addMonths, yearsBetween } from '../../src/engine/calendar';
 import { loadDataPack } from '../../src/engine/datapack';
 import { isFounder } from '../../src/engine/captable';
 import { checkInvariants } from '../../src/engine/invariants';
@@ -191,13 +191,9 @@ const A_YEAR_ON: Record<string, string> = {
   // scene, on opening and each 1 January (who founds a company is drawn from a shorter list), a new company never takes
   // the name of an ended one still remembered, and listed shares beyond € 1,000 are split. With the four switched off
   // and everything else in place, all four games came to what the engine of before gave, to the last digit.
-  // With them the rules that keep an economy within bounds for centuries (longRun.ts) begin to come in on the day such
-  // a game is opened, a thirtieth a year: in this first year they already move the last figures of the accounts. With
-  // their thirty years put off, all four games came to the values noted here as the ones before.
-  // Before those rules: 3cf7caee01b7ae4f614d8693dccd233b7a78f93f8410004268b6a28c69b7d94f
   // Before it: b293e9f4416293ec8c555fe87c3ad1180610629932433e6efcd398266e3b4eaa
-  'v1-eaf46b6.vgsave': 'e4f48ce054b59d200429d512be2c0404b9d3ae7dfd04a79132b3f7ee0ecdf82e',
-  'v2-7c29552.vgsave': 'e4f48ce054b59d200429d512be2c0404b9d3ae7dfd04a79132b3f7ee0ecdf82e',
+  'v1-eaf46b6.vgsave': '3cf7caee01b7ae4f614d8693dccd233b7a78f93f8410004268b6a28c69b7d94f',
+  'v2-7c29552.vgsave': '3cf7caee01b7ae4f614d8693dccd233b7a78f93f8410004268b6a28c69b7d94f',
   // Fame (Task 3) moved neither. The stars of a person (Task 4) moved both, as planned
   // ("Scelte da confermare" 3): the opinion of every CEO was drawn again, once, so in games
   // where a name has a price the beliefs of the market head elsewhere month by month, and
@@ -224,8 +220,7 @@ const A_YEAR_ON: Record<string, string> = {
   // 6cee9c4d3742d8e1e46d2d14b64cd747662ef20c407f62b12198fee08a6f7106. Then the calibration of delivery 2A (see above).
   // Then version 8 (see above). Before it, with the rules on the majority of a board and on the product already in place:
   // bff3e076eae4e1b6fbce9ebeb2ae08a2be938072e88b62134734a24668dffaad
-  // Before the rules of longRun.ts: 7c5d4a48d50929adfd7fba3277dc3a521d0dcf90bf3ace18f77846353f297a26
-  'v4-5237c85.vgsave': '5de7e4065ac378a12e66d7a3f6b128d7bdc453c0696ab9a050634f6a4223d750',
+  'v4-5237c85.vgsave': '7c5d4a48d50929adfd7fba3277dc3a521d0dcf90bf3ace18f77846353f297a26',
   // At 9b3d60a and after Task 3: 00f5d53c6de07f3a9325e91c6c5628fa5aa7f7be60db2b1d43a615388c4ce494
   // After Task 4: f6d6cc0eb38f679b6cfd6407657bab8665a0e03bef27609a59b1cbe8c182acdb
   // After Task 5, unmoved by Task 6: 239e661e495303b53fb1f45903958f95f644c658b932b15d0c27b078d7ad53ac
@@ -236,8 +231,7 @@ const A_YEAR_ON: Record<string, string> = {
   // Then the calibration of delivery 2A (see above).
   // Then version 8 (see above). Before it, as for the game above:
   // eaa4ef3e6b4ca19195839038c2b993b5307e90d82dbc18958ebf02d08e966ac2
-  // Before the rules of longRun.ts: 59f696bdbdde1d0a4a82bd173e5ac53e5108f51821ceeb399e4c1a493c7288d2
-  'v5-f7bf1d2.vgsave': '41a58c941d7faa9f3a48e0621e0d30d97cb6b7ec405fdc2a07fd43d4ed696929',
+  'v5-f7bf1d2.vgsave': '59f696bdbdde1d0a4a82bd173e5ac53e5108f51821ceeb399e4c1a493c7288d2',
 };
 
 function economyOf(w: World): string {
@@ -282,9 +276,9 @@ describe.each(fixtures)('%s', (name) => {
     // Model, knowledge and every other number it had: none has moved. One is written down
     // that was a rule of the engine until now: the reserve a dividend leaves (tested below).
     const had = beforeTeams(name).pack.params;
-    // What keeps a world within bounds comes in from the day it is opened, over thirty years.
+    // What keeps a world within bounds leaves a young game alone until its thirtieth year, like a new one.
     const { long } = before.model;
-    expect(long).toMatchObject({ fromDay: w.day, ramp: [0, 30], marketsFade: [0, 30] });
+    expect(long).toMatchObject({ fromDay: addMonths(w.startDay, 360), ramp: [0, 30], marketsFade: [20, 70] });
     expect(before).toEqual({ ...had, model: { ...had.model, ...MODEL_FOR_OLD_GAMES, long } });
   });
 

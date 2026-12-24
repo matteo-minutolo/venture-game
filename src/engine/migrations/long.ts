@@ -44,23 +44,37 @@ function toLongPlayer(raw: any): any {
   };
 }
 
-/**
- * The numbers that keep a world within bounds, for a game begun without them: all of it
- * comes in over thirty years from the day it is opened, whatever its age. In a world long
- * past the bounds it is a slow deflation, never a fall: a crowded sector empties more gently
- * than in a new game, and companies keep three years of costs in cash before they pay out.
- */
-const LONG_FOR_OLD_GAMES = {
+/** The numbers that keep a world within bounds, as they were when this step was written. */
+const LONG = {
   ramp: [0, 30],
-  marketsFade: [0, 30],
-  room: { from: 0.3, push: 0.03, max: 0.008, thinBelow: 0.2, thinPush: 0.02, thinBirths: 2 },
+  room: { from: 0.3, push: 0.04, max: 0.012, thinBelow: 0.2, thinPush: 0.02, thinBirths: 2 },
   ageingM: 0.001,
   overtaken: {
     afterYears: 30, hazardY: 0.02, perShare: 0.5, hazardMax: 0.12,
     warningMonths: [12, 24], keep: [0.4, 0.8], months: [24, 60], lossM: 0.03, foreseen: 0.5,
   },
-  money: { cashMonths: 36, cashPart: 0.33, spendFrom: 100_000_000, spendY: 0.04, fundYears: 10, fundReturnY: 0.3 },
+  money: { cashMonths: 12, cashPart: 0.33, spendFrom: 100_000_000, spendY: 0.04, fundYears: 10, fundReturnY: 0.3 },
 };
+/** The first years of any game, which these rules leave alone. */
+const UNTOUCHED_YEARS = 30;
+
+/**
+ * When and how those rules come into a game begun without them. One younger than thirty
+ * years is like a new one: nothing until then, and the same from there. In an older one all
+ * of it comes in over thirty years from the day it is opened: such a world may be long past
+ * the bounds, and gets a slow deflation, never a fall: a crowded sector empties more gently
+ * than in a new game, and companies keep three years of costs in cash before they pay out.
+ */
+function longFor(raw: any): any {
+  const start = new Date(Date.UTC(2000, 0, 1) + raw.startDay * DAY);
+  const untouched = (start.setUTCFullYear(start.getUTCFullYear() + UNTOUCHED_YEARS) - Date.UTC(2000, 0, 1)) / DAY;
+  const long = structuredClone(LONG);
+  if (raw.day <= untouched) return { ...long, fromDay: untouched, marketsFade: [20, 70] };
+  return {
+    ...long, fromDay: raw.day, marketsFade: [0, 30],
+    room: { ...long.room, push: 0.03, max: 0.008 }, money: { ...long.money, cashMonths: 36 },
+  };
+}
 
 /**
  * Ended companies did not say whether they had been listed or established: every one that
@@ -84,7 +98,7 @@ export function toLongShape(raw: any): any {
     player: raw.player === null ? null : toLongPlayer(raw),
     pack: {
       ...raw.pack,
-      params: { ...params, model: { long: { fromDay: raw.day, ...structuredClone(LONG_FOR_OLD_GAMES) }, ...params.model } },
+      params: { ...params, model: { long: longFor(raw), ...params.model } },
     },
   };
 }

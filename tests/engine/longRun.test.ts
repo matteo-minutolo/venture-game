@@ -37,10 +37,34 @@ describe('the first decades', () => {
     const w = mkWorld(1);
     expect([0, 29, 45, 60, 300].map((years) => Math.round(100 * ramp(aged(years, w))) / 100)).toEqual([0, 0, 0.5, 1, 1]);
     w.pack.params.model.long = { ...w.pack.params.model.long, fromDay: addMonths(w.startDay, 12 * 200), ramp: [0, 30] };
-    // The day it is opened, and no other, the player is told.
+    // Then, and at no other time, the player is told.
     expect(headerView(aged(200, w), WORLD).newRules).toBe(true);
     expect(headerView(aged(201, w), WORLD)).not.toHaveProperty('newRules');
     expect([100, 200, 215, 230].map((years) => Math.round(100 * ramp(aged(years, w))) / 100)).toEqual([0, 0, 0.5, 1]);
+  });
+
+  it('a game begun without these rules is like a new one if it is younger than thirty years, and otherwise takes them from its opening', () => {
+    const openedAt = (years: number) => {
+      const w = aged(years, withPlayer('medium'));
+      const raw = JSON.parse(serialize(w));
+      raw.version = 7;
+      for (const field of ['past', 'careers', 'scale']) delete raw[field];
+      delete raw.pack.params.model.long;
+      return deserialize(JSON.stringify(raw));
+    };
+    const [young, old] = [openedAt(5), openedAt(80)];
+    const fresh = mkWorld(1);
+    for (const years of [5, 29, 30, 31, 45, 60, 75, 100, 200]) {
+      for (const w of [young, fresh]) aged(years, w);
+      expect([ramp(young), marketGrowthLeft(young)], `year ${years}`).toEqual([ramp(fresh), marketGrowthLeft(fresh)]);
+    }
+    expect({ ...young.pack.params.model.long, fromDay: null, ramp: [30, 60], marketsFade: [50, 100] }).toEqual(fresh.pack.params.model.long);
+    // Nothing to tell until it matters, and then it is told.
+    const told = (years: number) => headerView(aged(years, young), WORLD).newRules;
+    expect([told(5), told(29), told(30), told(31)]).toEqual([undefined, undefined, true, undefined]);
+
+    expect(headerView(old, WORLD).newRules).toBe(true);
+    expect([80, 95, 110].map((years) => Math.round(100 * ramp(aged(years, old))) / 100)).toEqual([0, 0.5, 1]);
   });
 
   it('a world is byte for byte the one it would be without these rules', () => {

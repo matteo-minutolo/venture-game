@@ -365,7 +365,7 @@ export interface ModelParams {
 
 /** What keeps a world within bounds for centuries (see longRun.ts). Years are counted from the start of the game. */
 export interface LongParams {
-  /** In a game begun before these rules, the day it was opened with them: years are counted from then. Null in one born with them. */
+  /** In a game begun before these rules, the day they begin to come in: years are counted from then. Null in one born with them. */
   fromDay: number | null;
   /** [from, to] years over which all of it comes in, from nothing to the whole; the fading of the markets apart. */
   ramp: [number, number];

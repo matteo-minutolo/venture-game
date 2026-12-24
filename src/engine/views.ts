@@ -42,6 +42,8 @@ import type {
   PortfolioRow, PositionView, ProposalOption, RankingView, RoundOffer, RoundView, RulesView, SectorView,
 } from './viewTypes';
 
+/** Days for which the player may be told of rules that have come into their game: several may pass between two looks. */
+const NEW_RULES_DAYS = 30;
 /** News shown on the page of a company. */
 const COMPANY_NEWS = 10;
 /** News shown on the player's first page. */
@@ -178,6 +180,12 @@ export function roundsAwaiting(w: World, obs: Id): Round[] {
 const roundViewsAwaiting = (w: World, obs: Id) =>
   roundsAwaiting(w, obs).map((r) => roundView(w, obs, companyOf(w, r.companyId))!);
 
+/** Whether the rules that keep the economy within bounds have begun to come in this month, in a game begun without them. */
+function hasNewRules(w: World): boolean {
+  const { fromDay } = w.pack.params.model.long;
+  return fromDay !== null && w.day >= fromDay && w.day - fromDay <= NEW_RULES_DAYS;
+}
+
 export function headerView(w: World, obs: Id): Header {
   const pendingRoundIds = roundsAwaiting(w, obs).map((r) => r.id);
   const today = {
@@ -187,7 +195,7 @@ export function headerView(w: World, obs: Id): Header {
     pendingRoundIds,
     pendingBidIds: obs === w.playerId ? [...w.attention.bidIds] : [],
     gameOver: w.player?.gameOver ?? false,
-    ...(w.pack.params.model.long.fromDay === w.day && { newRules: true as const }),
+    ...(hasNewRules(w) && { newRules: true as const }),
   };
   // The observer of a world without a player owns nothing.
   if (w.persons[obs] === undefined) {

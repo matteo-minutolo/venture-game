@@ -244,13 +244,16 @@ describe('a seat on a board', () => {
     ]);
   });
 
-  test('tells of the rules that come into a game begun without them until it is read, and of nothing in any other', async () => {
-    await play('overview');
+  test('tells of the rules that come into a game begun without them until it is read, once, and of nothing in any other', async () => {
+    const w = await play('overview');
     expect(screen.queryByTestId('rules-notice')).toBeNull();
-    act(() => useStore.setState({ rulesNews: true }));
+    await tick(w, false, [], { ...PENDING, newRules: true });
     const notice = screen.getByTestId('rules-notice');
     expect(notice.textContent).toContain('in trent’anni di gioco');
     act(() => fireEvent.click(within(notice).getByRole('button', { name: 'Chiudi' })));
+    expect(screen.queryByTestId('rules-notice')).toBeNull();
+    // The same month goes on: it has been read.
+    await tick(w, false, [], { ...PENDING, newRules: true });
     expect(screen.queryByTestId('rules-notice')).toBeNull();
   });
 

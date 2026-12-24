@@ -21,8 +21,9 @@ export interface Header {
   pendingBidIds: Id[];
   gameOver: boolean;
   /**
-   * On the day a game begun before the rules that keep the economy within bounds is opened
-   * with them (see longRun.ts): the player is told once. Absent on any other.
+   * In the month in which the rules that keep the economy within bounds begin to come into a
+   * game begun without them (see longRun.ts): on opening an old one, or later, in its
+   * thirtieth year. The player is told once. Absent otherwise.
    */
   newRules?: true;
 }

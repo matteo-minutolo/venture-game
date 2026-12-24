@@ -8,6 +8,7 @@
 import { expect, it } from 'vitest';
 import { courseController, seatBuyer, seatToggler } from './board';
 import { playFlipper, TACTICS } from './flipper';
+import { whole } from './games';
 import { median, playSeeds, soakSeeds } from './players';
 import type { Results } from './players';
 
@@ -25,10 +26,10 @@ function expectNoFortune({ after }: Results): void {
 function play(
   name: string, start: 'medium' | 'large', rule: (count: () => void) => Parameters<typeof playSeeds>[1], endowment = 0,
 ): Results & { times: number } {
-  let times = 0;
-  const results = playSeeds(name, rule(() => (times += 1)), SEEDS, { start, years: 5, endowment });
-  console.log(`${name}: ${times} times`);
-  return { ...results, times };
+  const tally = { n: 0 };
+  const results = playSeeds(name, rule(() => (tally.n += 1)), SEEDS, { start, years: 5, endowment, tally });
+  console.log(`${name}: ${tally.n} times`);
+  return { ...results, times: tally.n };
 }
 
 // R67: measured on what the player can cash, since they sell before the end.
@@ -52,9 +53,9 @@ it.each([1, 2] as const)('nor is buying and selling across the line of %i fifths
 }, LONG);
 
 // flipper.test.ts looks at five years; nothing looked at two, where about one world in ten was above the start.
-it('reselling rounds at once is no fortune after two years either', () => {
+it('reselling rounds at once is no fortune after two years either', whole(() => {
   const after2 = SEEDS.map((seed) => playFlipper(seed, 2, TACTICS).worth / 500_000_00);
   console.log('flipper, times the start after 2 years:', after2.map((x) => x.toFixed(2)).join(' '));
   expect(median(after2)).toBeLessThan(1);
   expect(Math.max(...after2)).toBeLessThanOrEqual(1.5);
-}, LONG);
+}), LONG);

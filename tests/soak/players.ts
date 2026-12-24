@@ -10,6 +10,7 @@ import {
 } from '../../src/engine';
 import { transfer } from '../../src/engine/ledger';
 import { WORLD } from '../../src/engine/types';
+import { game, now } from './games';
 import type {
   Cents, CompanyView, Estimate, Id, MotionView, PlayerSetup, PortfolioRow, RoundView, SectorPhase, Trend, World,
 } from '../../src/engine';
@@ -483,21 +484,38 @@ export interface Results {
 const FIRST_SEED = Number(process.env.SOAK_FIRST_SEED ?? 501);
 export const soakSeeds = (n: number) => Array.from({ length: n }, (_, i) => FIRST_SEED + i);
 
+/** How many times a rule did what its test is about: its games may be played by other processes. */
+export interface Tally { n: number }
+
 /** Plays 20 years, unless told otherwise, by the rule in the world of each seed, and prints the results. */
 export function playSeeds(
   name: string, rule: StrategyName | ((seed: number, startCash: Cents) => Week), seeds: readonly number[],
-  { start = 'medium', years = 20, endowment = 0 }: Partial<Pick<GameOptions, 'start' | 'years' | 'endowment'>> = {},
+  { start = 'medium', years = 20, endowment = 0, tally = { n: 0 } }: Partial<Pick<GameOptions, 'start' | 'years' | 'endowment'>> & { tally?: Tally } = {},
 ): Results {
   const result: Results = { after: { 2: [], 5: [], 10: [], 20: [] }, bought: [], bankrupt: 0 };
+  // A rule known by its name is the same for every test; one made by a test is told apart by the file and the name given there.
+  const who = typeof rule === 'string' ? rule : `${now.file()} > "${name}"`;
   for (const seed of seeds) {
-    const { world, ends } = playGame(rule, { seed, start, years, endowment });
-    const problems = checkInvariants(world);
-    if (problems.length > 0) throw new Error(problems.join('\n'));
-    for (const year of [2, 5, 10, 20] as const) {
-      if (year <= years) result.after[year].push(ends[year - 1]!.worth / (world.pack.params.starts[start].cash + endowment));
-    }
-    if (ends.at(-1)!.bankrupt) result.bankrupt += 1;
-    result.bought.push(world.news.filter((n) => n.kind === 'playerTrade' && n.data.side === 'buy').length);
+    const played = game(`${who}, ${start} start + ${endowment}, ${years} years, seed ${seed}`, () => {
+      const before = tally.n;
+      const { world, ends } = playGame(rule, { seed, start, years, endowment });
+      const problems = checkInvariants(world);
+      if (problems.length > 0) throw new Error(problems.join('\n'));
+      const times = tally.n - before;
+      tally.n = before;
+      const cash = world.pack.params.starts[start].cash + endowment;
+      return {
+        after: ([2, 5, 10, 20] as const).filter((year) => year <= years).map((year) => [year, ends[year - 1]!.worth / cash] as const),
+        bankrupt: ends.at(-1)!.bankrupt,
+        bought: world.news.filter((n) => n.kind === 'playerTrade' && n.data.side === 'buy').length,
+        times,
+      };
+    });
+    if (played === undefined) continue;
+    for (const [year, x] of played.after) result.after[year].push(x);
+    if (played.bankrupt) result.bankrupt += 1;
+    result.bought.push(played.bought);
+    tally.n += played.times;
   }
   for (const [year, xs] of Object.entries(result.after)) {
     if (xs.length === 0) continue;

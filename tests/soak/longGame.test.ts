@@ -9,12 +9,13 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import {
   advanceDays, checkInvariants, createWorld, deserialize, loadDataPack, serialize, transfer, WORLD,
 } from '../../src/engine';
+import { whole } from './games';
 
 const YEARS = 150;
 /** Accounts of nobody: what they are given stays there. */
 const IDLE = [3, 4, 5];
 
-it(`a world can be saved and opened again every year for ${YEARS} years`, () => {
+it(`a world can be saved and opened again every year for ${YEARS} years`, whole(() => {
   const w = createWorld(loadDataPack(rawFittizioIt), { seed: 7, scale: 0.05 });
   for (const id of IDLE) transfer(w, WORLD, id, 3e15, 'seed');
   for (let year = 1; year <= YEARS; year++) {
@@ -26,4 +27,4 @@ it(`a world can be saved and opened again every year for ${YEARS} years`, () => 
   // All the money there is, to the cent: more than a number holds.
   const money = Object.entries(w.cash).reduce((sum, [id, cash]) => (Number(id) > WORLD + 1 ? sum + BigInt(cash) : sum), 0n);
   expect(money).toBeGreaterThan(BigInt(Number.MAX_SAFE_INTEGER));
-}, 3_000_000);
+}), 3_000_000);

@@ -24,8 +24,10 @@ import { teamPayM } from '../../src/engine/valuation';
 import { TEAM_VERSION } from '../../src/engine/upgrade';
 
 const folder = new URL('../fixtures/', import.meta.url);
-const fixtures = readdirSync(folder).filter((name) => name.endsWith('.vgsave')).sort();
+const published = readdirSync(folder).filter((name) => name.endsWith('.vgsave')).sort();
 const read = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
+/** Those from before companies had a team; a save of a later version is in publishedSaves.test.ts. */
+const fixtures = published.filter((name) => JSON.parse(read(name)).version < TEAM_VERSION);
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
 /** The save as every migration before this one leaves it. */
@@ -36,8 +38,8 @@ function beforeTeams(name: string): any {
 }
 
 it('has a real save of every published version', () => {
-  expect(fixtures.map((name) => JSON.parse(read(name)).version)).toEqual([1, 2, 4, 5]);
-  expect(SAVE_VERSION).toBe(TEAM_VERSION);
+  expect(published.map((name) => JSON.parse(read(name)).version)).toEqual([1, 2, 4, 5, 6]);
+  expect(SAVE_VERSION).toBe(7);
 });
 
 /** Companies of each real save whose CEO is not the one it was founded with. */
@@ -557,7 +559,7 @@ it('the neutral defaults have the shape of the pack of today', () => {
     vacantEffect: 1,
     effects: {
       commercialGrowth: 0, fameGrowth: 0, operationsCosts: 0, financeOverhead: 0, financeRoundPrice: 0,
-      productDriftM: 0, fameConviction: 0, chairFameWeight: 0.3,
+      productDriftM: 0, productFadeM: 0, fameConviction: 0, chairFameWeight: 0.3,
     },
     course: { growth: plain, balance: plain, profit: plain },
   };

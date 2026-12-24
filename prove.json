@@ -1,0 +1,9 @@
+{
+  "check": {
+    "parts": [
+      "unit"
+    ],
+    "path": "tests/engine/calendar.test.ts",
+    "repeat": 20
+  }
+}

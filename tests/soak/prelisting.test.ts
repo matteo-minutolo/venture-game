@@ -13,9 +13,9 @@ it('buying despised companies just before they are listed is no quick fortune', 
 }, 1_200_000);
 
 it('nor is buying them just before they pass to the next stage', () => {
-  let passed = 0;
-  const { after } = playSeeds('waiting by the gates', gateWaiter(() => (passed += 1)), soakSeeds(10), { years: 5 });
+  const tally = { n: 0 };
+  const { after } = playSeeds('waiting by the gates', gateWaiter(() => (tally.n += 1)), soakSeeds(10), { years: 5, tally });
   expect(Math.max(...after[2])).toBeLessThanOrEqual(1.5);
   expect(Math.max(...after[5])).toBeLessThanOrEqual(3);
-  expect(passed).toBeGreaterThan(50);
+  expect(tally.n).toBeGreaterThan(50);
 }, 1_200_000);

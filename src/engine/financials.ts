@@ -150,14 +150,20 @@ function updateStage(w: World, c: Company): void {
 
 /**
  * Whoever looks after the product makes it a little better each month, or lets it
- * slip: by thousandths, which reach the price only through what the market comes to
- * think of it.
+ * slip. What they have done fades a little each month too, so that it builds up over a
+ * couple of years to what they are worth and no further, and goes the same way once
+ * they have left: the idea the company was founded on stays under it. It reaches the
+ * price only through what the market comes to think of the product.
  */
 function improveProduct(w: World, c: Company): void {
-  const drift = w.pack.params.team.effects.productDriftM * (areaSkill(w, c, 'product') - AVERAGE);
-  if (drift === 0) return;
+  const { productDriftM, productFadeM } = w.pack.params.team.effects;
+  const change = productDriftM * (areaSkill(w, c, 'product') - AVERAGE) - productFadeM * c.polish;
+  if (change === 0) return;
   const [min, max] = QUALITY_RANGE;
-  c.quality = Math.min(max, Math.max(min, c.quality + drift));
+  const quality = Math.min(max, Math.max(min, c.quality + change));
+  // What does not fit between the ends of the scale is not added: it would not be there to fade.
+  c.polish += quality - c.quality;
+  c.quality = quality;
 }
 
 /** Advances a company by one month; cash may go negative. */

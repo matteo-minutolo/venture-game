@@ -84,7 +84,7 @@ describe('who has a board', () => {
     sell(w, c, PUBLIC, 0.3);
     expect(hasOutsideHolder(w, c)).toBe(true);
     // The public has no seat, however much it holds.
-    expect(seatClaims(w, c).map((claim) => claim.holderId)).toEqual([c.ceoId, c.ceoId, c.ceoId]);
+    expect(seatClaims(w, c).map((claim) => claim.holderId)).toEqual([c.ceoId, c.ceoId, c.ceoId, c.ceoId]);
   });
 });
 
@@ -144,20 +144,25 @@ describe('rights to a seat', () => {
       .toEqual([{ holderId: fund.id, kind: 'stake', priority: 0.3 }]);
   });
 
-  it('investors can outnumber a founder who still has most of the shares', () => {
-    const w = mkWorld(1);
-    const { c, founder } = founded(w, 0.55, { stage: 'seed' });
-    const funds = [mkFund(w), mkFund(w), mkFund(w)];
-    for (const fund of funds) {
-      sell(w, c, fund.id, 0.15);
-      grantInvestorRight(w, c, fund.id, fund.id, 15_000);
-    }
-    expect(w.pack.params.team.board.sizeByStage.seed).toBe(3);
-    syncBoard(w, c);
-    expect(c.board!.size).toBe(5);
-    expect(stake(w, c.id, founder.id)).toBeGreaterThan(0.5);
-    expect(boardBlocs(w, c)).toEqual({ size: 5, founders: 2, investors: 3, independent: 0, vacant: 0, majority: 'investors' });
-    expect(checkInvariants(w)).toEqual([]);
+  it('investors can outnumber a founder who has half of the shares, not one who has more', () => {
+    const build = (part: number) => {
+      const w = mkWorld(1);
+      const { c, founder } = founded(w, part, { stage: 'seed' });
+      const funds = [mkFund(w), mkFund(w), mkFund(w)];
+      for (const fund of funds) {
+        sell(w, c, fund.id, 0.15);
+        grantInvestorRight(w, c, fund.id, fund.id, 15_000);
+      }
+      sell(w, c, mkFund(w).id, 0.55 - part);
+      expect(w.pack.params.team.board.sizeByStage.seed).toBe(3);
+      syncBoard(w, c);
+      expect(checkInvariants(w)).toEqual([]);
+      expect(stake(w, c.id, founder.id)).toBeCloseTo(part, 9);
+      return boardBlocs(w, c);
+    };
+    expect(build(0.5)).toEqual({ size: 5, founders: 2, investors: 3, independent: 0, vacant: 0, majority: 'investors' });
+    // The board grows until the three protected seats stay beside a majority: four of seven.
+    expect(build(0.51)).toEqual({ size: 7, founders: 4, investors: 3, independent: 0, vacant: 0, majority: 'founders' });
   });
 
   it('grows to seven and no further: larger stakes first', () => {
@@ -851,8 +856,8 @@ describe('every company of a world', () => {
   const fixtures = readdirSync(folder).filter((name) => name.endsWith('.vgsave')).sort();
   const read = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
-  /** Every company with an outside holder has a full board of three to seven and a Chair who sits on it. */
-  function expectValidBoards(w: World): void {
+  /** Every company with an outside holder has a full board of three to seven and a Chair who sits on it; not full, where a game goes on, for its seats wait for a vote. */
+  function expectValidBoards(w: World, full = true): void {
     const { maxSize } = w.pack.params.team.board;
     let boards = 0;
     for (const id of w.companyIds) {
@@ -863,8 +868,9 @@ describe('every company of a world', () => {
       const { size, seats, chairId } = c.board!;
       expect(size, `company ${id}`).toBeGreaterThanOrEqual(3);
       expect(size, `company ${id}`).toBeLessThanOrEqual(maxSize);
-      expect(seats, `company ${id}`).toHaveLength(size);
-      expect(directorsOf(c), `company ${id}`).toContain(chairId);
+      if (full) expect(seats, `company ${id}`).toHaveLength(size);
+      else expect(seats.length, `company ${id}`).toBeLessThanOrEqual(size);
+      if (full || chairId !== null) expect(directorsOf(c), `company ${id}`).toContain(chairId);
     }
     expect(boards).toBeGreaterThan(0);
     expect(overTheLimit(w)).toEqual([]);
@@ -877,7 +883,8 @@ describe('every company of a world', () => {
   });
 
   it.each(fixtures)('old worlds get valid boards: %s', (name) => {
-    expectValidBoards(deserialize(read(name)));
+    // Boards came with version 6: older games get them on opening, all filled at once.
+    expectValidBoards(deserialize(read(name)), JSON.parse(read(name)).version < 6);
   });
 
   it('gives every company of a new world its board before it starts to live', () => {

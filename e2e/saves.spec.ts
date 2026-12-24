@@ -129,8 +129,13 @@ test('export then import restores the game', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-/** Games saved by the real code of published versions: the first one, and the last before companies had a team. */
-for (const [version, file] of [['first', 'v1-eaf46b6'], ['latest', 'v5-f7bf1d2']] as const) {
+/**
+ * Games saved by the real code of published versions: the first one, the last before
+ * companies had a team, and the first with one, whose teams and courses count.
+ */
+for (const [version, file, teamsCount] of [
+  ['first', 'v1-eaf46b6', false], ['last teamless', 'v5-f7bf1d2', false], ['first with teams', 'v6-f0413f1', true],
+] as const) {
   test(`a game saved with the ${version} published version opens, shows who governs its companies, and goes on`, async ({ page }) => {
     test.setTimeout(120_000);
     const errors = watchErrors(page);
@@ -147,19 +152,21 @@ for (const [version, file] of [['first', 'v1-eaf46b6'], ['latest', 'v5-f7bf1d2']
     await page.locator('[data-index] .company-link').first().click();
     const governo = page.getByTestId('governance');
     await expect(governo.getByRole('heading', { name: 'Governo' })).toBeVisible();
-    await expect(governo).toContainText(it.governance.oldGame);
+    if (teamsCount) await expect(governo).not.toContainText(it.governance.oldGame);
+    else await expect(governo).toContainText(it.governance.oldGame);
     for (const part of ['Rotta', 'Chi la guida', 'Consiglio di amministrazione', 'Amministratore delegato', 'Finanza']) {
       await expect(governo.getByText(part, { exact: true })).toBeVisible();
     }
     await expect(governo).toContainText(/Maggioranza: (fondatori|investitori|nessuno)/);
-    // A course that changes nothing is not offered to be asked for.
+    // A course that changes nothing is not offered to be asked for; nor to who holds nothing of the company.
     await expect(governo.getByTestId('course-control')).toHaveCount(0);
     await expect(governo).not.toContainText(/[{}]|undefined|NaN/);
     // What the player holds is still theirs, and its page opens too.
     await page.getByRole('link', { name: 'Portafoglio' }).click();
     if ((await page.locator('[data-index] .company-link').count()) > 0) {
       await page.locator('[data-index] .company-link').first().click();
-      await expect(page.getByTestId('governance')).toContainText(it.governance.oldGame);
+      if (teamsCount) await expect(page.getByTestId('governance')).toBeVisible();
+      else await expect(page.getByTestId('governance')).toContainText(it.governance.oldGame);
     }
 
     // Two months on, stopping for whatever asks for the player: the game runs, saves and is the same game after a reload.

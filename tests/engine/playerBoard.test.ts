@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import {
-  followRound, grantInvestorRight, knowsOfBidFor, seatIndependent, seatOf, syncBoard,
+  followRound, grantInvestorRight, knowsOfBidFor, seatIndependent, seatOf, setChair, syncBoard,
 } from '../../src/engine/board';
 import { previewBoard } from '../../src/engine/boardPreview';
 import { dayFromIso } from '../../src/engine/calendar';
@@ -17,7 +17,7 @@ import {
 } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
-import { aiBoardVote, voteOfAnyone } from '../../src/engine/meetings';
+import { aiBoardVote, stepBoardsQuarter, voteOfAnyone } from '../../src/engine/meetings';
 import { askAcquirerBoard } from '../../src/engine/mna';
 import { applyCommand } from '../../src/engine/player';
 import { courseBlock, proposalBlock } from '../../src/engine/proposals';
@@ -27,6 +27,7 @@ import { advanceDays } from '../../src/engine/tick';
 import { COURSES, PUBLIC, WORLD } from '../../src/engine/types';
 import type { Cents, Company, Id, Motion, Round, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
+import { decisionsView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 import { ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, runDays, withPlayer } from './helpers';
 
@@ -99,7 +100,7 @@ describe('a seat by stake', () => {
 
   it('forty per cent gives two votes: the player and a delegate who follows them', () => {
     const { w, player } = world();
-    const { c, founder } = company(w, 0.55, [[w.playerId!, 0.45]]);
+    const { c, founder } = company(w, 0.5, [[w.playerId!, 0.45], [mkPerson(w).id, 0.05]]);
     const mine = seatsOf(c, player);
     expect(mine.map((seat) => seat.personId === player)).toEqual([true, false]);
     const delegate = mine[1]!.personId;
@@ -644,7 +645,7 @@ describe('proposals of the player', () => {
     expect(Object.values(w.motions)).toMatchObject([{ kind: 'revokeIndependent', proposerId: player, payload: { personId: independent } }]);
   });
 
-  /** The player has three seats of five on the board of a mature company that steers for profit. */
+  /** The player has six tenths, and so four seats of seven, on the board of a mature company that steers for profit. */
   function controlled() {
     const { w, player } = world();
     w.day = dayFromIso('2027-02-10');
@@ -674,6 +675,27 @@ describe('proposals of the player', () => {
     expect(c.course).toBe('growth');
     expect(c.courseSinceDay).toBe(w.day);
     expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('the Chair may not put off what the player asks for with most of the heads, and may with fewer', () => {
+    const ask = (part: number) => {
+      const { w, player } = world();
+      w.day = dayFromIso('2027-02-10');
+      const { c } = company(w, 1 - part, [[player, part]], { stage: 'growth', course: 'profit' });
+      c.courseSinceDay = w.day - 400;
+      give(w, c.id, 100_000_000_00);
+      // A Chair of the founder's, who wants another course than the one asked for.
+      expect(setChair(w, c, seatsOf(c, c.ceoId).find((seat) => seat.personId !== c.ceoId)!.personId)).toBe(true);
+      expect(applyCommand(w, { c: 'proposeCourse', companyId: c.id, course: 'growth' })).toEqual(OK);
+      const m = Object.values(w.motions)[0]!;
+      const seen = decisionsView(w, player).board[0]!;
+      w.day = dayFromIso('2027-04-01');
+      expect(aiBoardVote(w, m, c.board!.chairId!)).toBe('no');
+      stepBoardsQuarter(w);
+      return { seen: seen.askedByMost, deferred: m.deferredOnce };
+    };
+    expect(ask(0.51)).toEqual({ seen: true, deferred: false });
+    expect(ask(0.45)).toEqual({ seen: false, deferred: true });
   });
 
   it('may not change course again before two quarters, like any board', () => {

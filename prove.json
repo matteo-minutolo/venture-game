@@ -1,0 +1,11 @@
+{ "variants": {
+    "com'è": [],
+    "riempie 2%": ["model.long.room.fill=0.02"],
+    "riempie 1%": ["model.long.room.fill=0.01"],
+    "riempie 0": ["model.long.room.fill=0"],
+    "riempie 2% visti 24": ["model.long.room.fill=0.02","model.long.room.foreseen=24"],
+    "riempie 2% crescita vista 0,5": ["model.long.room.fill=0.02","model.long.growthSeen=0.5"],
+    "riempie 1% crescita vista 1": ["model.long.room.fill=0.01","model.long.growthSeen=1"],
+    "riempie 2% vuoti 0,7%": ["model.long.room.fill=0.02","model.long.room.thinPush=0.007"]
+  },
+  "screens": [{ "plays": ["young38","growth38","growth62"], "seeds": [1,2,3,4,5,6,7,8,9,10], "years": 5 }] }

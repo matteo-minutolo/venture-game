@@ -150,6 +150,16 @@ function lineLetter(letter: string, f: LineFace): [d: string, right: number, sid
     case 'X': return [j('M', L, T, 'L', L + H * 0.74, B, 'M', L + H * 0.74, T, 'L', L, B), L + H * 0.74, 'dd'];
     case 'Y': return [j('M', L, T, 'L', L + H * 0.39, M + 2, 'L', L + H * 0.78, T, 'M', L + H * 0.39, M + 2, 'V', B), L + H * 0.78, 'dd'];
     case 'Z': return [j('M', L, T, 'H', L + H * 0.68, 'L', L, B, 'H', L + H * 0.68), L + H * 0.68, 'oo'];
+    case '0': { const w = R * 0.76; return [j('M', L, 50, 'A', w, H / 2, '0 1 1', L + 2 * w, 50, 'A', w, H / 2, '0 1 1', L, 50, 'Z'), L + 2 * w, 'rr']; }
+    case '1': return [j('M', L, T + H * 0.22, 'L', L + H * 0.26, T, 'V', B), L + H * 0.26, 'os'];
+    case '2': { const q = H * 0.29; return [j('M', on(L + q, T + q, q, q, 200), 'A', q, q, '0 0 1', on(L + q, T + q, q, q, 38), 'L', L, B, 'H', L + 2.05 * q), L + 2.05 * q, 'ro']; }
+    case '3': { const [u, w] = [H * 0.24, H * 0.27]; return [j('M', on(L + w, T + u, u, u, 205), 'A', u, u, '0 1 1', L + w, T + 2 * u, 'A', w, H / 2 - u, '0 1 1', on(L + w, B - H / 2 + u, w, H / 2 - u, 155)), L + 2 * w, 'or']; }
+    case '4': return [j('M', L + H * 0.62, B - H * 0.24, 'H', L, 'L', L + H * 0.44, T, 'V', B), L + H * 0.62, 'do'];
+    case '5': { const q = H * 0.31; return [j('M', L + 1.8 * q, T, 'H', L + q * 0.35, 'L', L + q * 0.2, B - 1.85 * q, 'A', q, q, '0 1 1', on(L + q, B - q, q, q, 155)), L + 2 * q, 'rr']; }
+    case '6': { const q = H * 0.31; return [j('M', L + 1.45 * q, T, 'L', on(L + q, B - q, q, q, 205), 'A', q, q, '0 1 1', on(L + q, B - q, q, q, 204), 'Z'), L + 2 * q, 'rr']; }
+    case '7': return [j('M', L, T, 'H', L + H * 0.6, 'L', L + H * 0.18, B), L + H * 0.6, 'od'];
+    case '8': { const [u, w] = [H * 0.23, H * 0.27]; return [j('M', L + w, T + 2 * u, 'A', u, u, '0 1 1', L + w + 0.01, T + 2 * u, 'A', w, H / 2 - u, '0 1 1', L + w, T + 2 * u, 'Z'), L + 2 * w, 'rr']; }
+    case '9': { const q = H * 0.31; return [j('M', L + 0.55 * q, B, 'L', on(L + q, T + q, q, q, 25), 'A', q, q, '0 1 1', on(L + q, T + q, q, q, 24), 'Z'), L + 2 * q, 'rr']; }
     case '&': return [curve(`${L + 62},${B} ${L + 14},${T + 26} ${L + 28},${T} ${L + 42},${T + 20} ${L},${B - 22} ${L + 24},${B} ${L + 62},${M + 6}`), L + 62, 'rd'];
     case '-': return [j('M', L, 56, 'H', L + 24), L + 24, 'oo'];
     case '.': return [j('M', L, B, 'V', B + 0.1), L, 'oo'];
@@ -180,7 +190,9 @@ function setLines(text: string, f: LineFace, spacing: number): { glyphs: PlacedG
 }
 
 /** The letters of a text one after the other, 100 high, the first one at zero. */
-export function setText(text: string, face: string, spacing = 0): { glyphs: PlacedGlyph[]; width: number } {
+export function setText(written: string, face: string, spacing = 0): { glyphs: PlacedGlyph[]; width: number } {
+  // No face has accents: the letter is drawn without.
+  const text = written.normalize('NFD').replace(/\p{M}/gu, '').replace(/['`‘]/g, '’');
   const line = LINES[face];
   if (line !== undefined) return setLines(text, line, spacing);
   const measured = MEASURED[face] ?? MEASURED.grottesco!;

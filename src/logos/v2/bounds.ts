@@ -1,27 +1,76 @@
 /** Where an element lies in the field, without turning a page into pixels. */
-import { setText } from './faces';
 import { drawingOf } from './library';
 import type { Element } from './model';
-import { flatten } from './pen';
+import { flatten, type Point } from './pen';
+import { textParts } from './letters';
 
-export function boundsOf(e: Element): [number, number, number, number] {
-  const s = e.size / 100;
+export type Box = [x: number, y: number, width: number, height: number];
+
+/** The outermost points of a figure in its own measures, with how much ink goes beyond them. */
+interface Edge { points: Point[]; beyond: number }
+
+/** Only the corners of the tightest fence around the points: whatever way a figure is turned, these reach furthest. */
+function fence(points: Point[]): Point[] {
+  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const side = (list: Point[]) => {
+    const kept: Point[] = [];
+    for (const p of list) {
+      while (kept.length > 1) {
+        const [a, b] = [kept.at(-2)!, kept.at(-1)!];
+        if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
+        kept.pop();
+      }
+      kept.push(p);
+    }
+    return kept;
+  };
+  return [...side(sorted), ...side(sorted.reverse())];
+}
+
+const drawings = new Map<string, Edge[]>();
+
+function edgesOf(e: Element): Edge[] {
   if (e.kind === 'text') {
-    const w = setText(e.text, e.face, e.spacing ?? 0).width * s;
-    return [e.x - w / 2, e.y - e.size / 2, w, e.size];
+    // Letters seldom change while something is moved, and there are few of them.
+    const beyond = new Map<number, Point[]>();
+    for (const { part, turn, x, y, width } of textParts(e)) {
+      const a = (turn * Math.PI) / 180;
+      const at = (px: number, py: number): Point => [x + px * Math.cos(a) - py * Math.sin(a), y + px * Math.sin(a) + py * Math.cos(a)];
+      const list = beyond.get(0) ?? [];
+      const foot = part.line !== undefined && /[gjpqy]/.test(e.text) ? 128 : 100;
+      list.push(at(0, 0), at(width, 0), at(0, foot), at(width, foot));
+      beyond.set(0, list);
+    }
+    return [...beyond].map(([by, points]) => ({ points, beyond: by }));
   }
+  const key = `${e.kind}/${e.id}`;
+  let edges = drawings.get(key);
+  if (edges === undefined) {
+    const byLine = new Map<number, Point[]>();
+    for (const part of drawingOf(e)) {
+      if (part.cut === true) continue;
+      // What is cut along an edge reaches no further than that edge.
+      const by = (part.line ?? 0) / 2;
+      byLine.set(by, [...(byLine.get(by) ?? []), ...flatten(part.inside ?? part.d, 6).flat()]);
+    }
+    edges = [...byLine].map(([beyond, points]) => ({ points: fence(points), beyond }));
+    drawings.set(key, edges);
+  }
+  return edges;
+}
+
+export function boundsOf(e: Element): Box {
+  const s = e.size / 100;
   const a = ((e.turn ?? 0) * Math.PI) / 180;
   const [cos, sin] = [Math.cos(a), Math.sin(a)];
+  const flip = e.mirror === true ? -1 : 1;
+  const [middle, stretch] = e.kind === 'text' ? [0, 1] : [50, e.stretch ?? 1];
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const part of drawingOf(e)) {
-    if (part.cut === true) continue;
-    const swell = ((part.line ?? 0) / 2) * s;
-    for (const run of flatten(part.d, 6)) {
-      for (const [px, py] of run) {
-        const [dx, dy] = [(px - 50) * s * (e.mirror === true ? -1 : 1), (py - 50) * s * (e.stretch ?? 1)];
-        const [x, y] = [e.x + dx * cos - dy * sin, e.y + dx * sin + dy * cos];
-        [x0, y0, x1, y1] = [Math.min(x0, x - swell), Math.min(y0, y - swell), Math.max(x1, x + swell), Math.max(y1, y + swell)];
-      }
+  for (const { points, beyond } of edgesOf(e)) {
+    for (const [px, py] of points) {
+      const [dx, dy] = [(px - middle) * s * flip, (py - middle) * s * stretch];
+      const [x, y] = [e.x + dx * cos - dy * sin, e.y + dx * sin + dy * cos];
+      [x0, y0, x1, y1] = [Math.min(x0, x - beyond * s), Math.min(y0, y - beyond * s), Math.max(x1, x + beyond * s), Math.max(y1, y + beyond * s)];
     }
   }
   return x0 === Infinity ? [e.x, e.y, 0, 0] : [x0, y0, x1 - x0, y1 - y0];

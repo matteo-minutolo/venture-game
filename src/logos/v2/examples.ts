@@ -1,6 +1,7 @@
-/** The logos of the style sheet: invented companies, each one composed by the rules of its style. */
-import { textWidth } from '../../../src/logos/v2/render';
-import type { DrawingElement, Element, LayeredLogo, TextElement } from '../../../src/logos/v2/model';
+/** Ready compositions: invented companies, each one composed by the rules of its style. The editor offers them with the player's name. */
+import { laceOf } from './lace';
+import { textWidth } from './letters';
+import type { DrawingElement, Element, LayeredLogo, TextElement } from './model';
 
 type More<T> = Partial<Omit<T, 'kind' | 'x' | 'y' | 'size' | 'colours'>>;
 export const sym = (id: string, x: number, y: number, size: number, colours: string[], more: More<DrawingElement> = {}): Element => ({ kind: 'symbol', id, x, y, size, colours, ...more });
@@ -12,8 +13,11 @@ export const txt = (text: string, face: string, x: number, y: number, size: numb
 export const fit = (text: string, face: string, x: number, y: number, size: number, room: number, colours: string[] | string, more: Partial<Omit<TextElement, 'kind'>> = {}): Element =>
   txt(text, face, x, y, Math.round(Math.min(size, room / textWidth(text, face, 1, more.spacing)) * 10) / 10, colours, more);
 
+/** Initials that pass over and under one another, as far apart as suits those letters. */
+export const laced = (text: string, face: string, x: number, y: number, size: number, colours: string[]): Element => txt(text, face, x, y, size, colours, { ...laceOf(text, face), laced: true });
+
 /** A word where one drawing stands in for a letter: what comes before it, the drawing, what comes after. */
-function word(before: string, id: string, after: string, face: string, size: number, wide: number, ink: string[], more = 0): { width: number; elements: Element[] } {
+export function word(before: string, id: string, after: string, face: string, size: number, wide: number, ink: string[], more = 0): { width: number; elements: Element[] } {
   const [a, b] = [before === '' ? 0 : textWidth(before, face, size), after === '' ? 0 : textWidth(after, face, size)];
   const gap = size * 0.1 + more;
   const w = size * wide;
@@ -100,11 +104,11 @@ export const STYLES: { id: string; title: string; note: string; samples: Sample[
     ((w) => S('Razzino', 'Spedizioni', 'scritta', w.width, ...w.elements))(word('RAZZ', 'rocket.scritta', 'NO', 'massiccio', 34, 0.66, ['#ffffff', '#ffffff', '#ff4d5e'])),
   ] },
   { id: 'monogramma', title: 'Monogramma intrecciato', note: 'Iniziali che passano una sopra e una sotto l’altra', samples: [
-    S('Maison Dorellina', 'Pelletteria', 'monogramma', 100, shp('anelli', 50, 40, 78, ['#d9b56d']), txt('MD', 'romano', 50, 40, 36, ['#f6e7c3', '#d9b56d'], { spacing: -76, laced: true }), txt('DORELLINA', 'romano', 50, 91, 8.5, '#f6e7c3', { spacing: 24 })),
-    S('Corte Olmi', 'Hotel', 'monogramma', 100, txt('CO', 'didone', 50, 38, 58, ['#f0f3f5', '#7fb8a4'], { spacing: -64, laced: true }), txt('CORTE OLMI', 'didone', 50, 86, 8.5, '#f0f3f5', { spacing: 20 })),
-    S('Atelier Verani', 'Sartoria', 'monogramma', 100, shp('rombo', 50, 42, 82, ['#e7a9b4']), txt('AV', 'romano', 50, 42, 34, ['#fff2f0', '#e7a9b4'], { spacing: -86, laced: true }), txt('VERANI', 'romano', 50, 93, 8, '#fff2f0', { spacing: 28 })),
-    S('Studio Orsani', 'Avvocati', 'monogramma', 100, shp('ottagono', 50, 40, 76, ['#b9c4d0']), txt('SO', 'nastro', 50, 40, 40, ['#ffffff', '#8fa7c4'], { spacing: -52, laced: true }), fit('STUDIO ORSANI', 'didone', 50, 91, 7.6, 90, '#ffffff', { spacing: 16 })),
-    S('Rosa Gelmira', 'Profumi', 'monogramma', 100, orn('alloro', 50, 37, 74, ['#6fae86']), txt('RG', 'nastro', 50, 36, 34, ['#ffe6d6', '#f2946f'], { spacing: -50, laced: true }), txt('GELMIRA', 'romano', 50, 92, 8.5, '#ffe6d6', { spacing: 24 })),
+    S('Maison Dorellina', 'Pelletteria', 'monogramma', 100, shp('anelli', 50, 40, 78, ['#d9b56d']), laced('MD', 'nastro', 50, 40, 36, ['#f6e7c3', '#d9b56d']), txt('DORELLINA', 'romano', 50, 91, 8.5, '#f6e7c3', { spacing: 24 })),
+    S('Corte Olmi', 'Hotel', 'monogramma', 100, laced('CO', 'didone', 50, 38, 58, ['#f0f3f5', '#7fb8a4']), txt('CORTE OLMI', 'didone', 50, 86, 8.5, '#f0f3f5', { spacing: 20 })),
+    S('Atelier Verani', 'Sartoria', 'monogramma', 100, shp('rombo', 50, 42, 82, ['#e7a9b4']), laced('AV', 'romano', 50, 42, 32, ['#fff2f0', '#e7a9b4']), txt('VERANI', 'romano', 50, 93, 8, '#fff2f0', { spacing: 28 })),
+    S('Studio Orsani', 'Avvocati', 'monogramma', 100, shp('ottagono', 50, 40, 76, ['#b9c4d0']), laced('SO', 'nastro', 50, 40, 40, ['#ffffff', '#8fa7c4']), fit('STUDIO ORSANI', 'didone', 50, 91, 7.6, 90, '#ffffff', { spacing: 16 })),
+    S('Rosa Gelmira', 'Profumi', 'monogramma', 100, orn('alloro', 50, 37, 74, ['#6fae86']), laced('RG', 'nastro', 50, 36, 34, ['#ffe6d6', '#f2946f']), txt('GELMIRA', 'romano', 50, 92, 8.5, '#ffe6d6', { spacing: 24 })),
   ] },
   { id: 'intaglio', title: 'Intagliato a mano', note: 'Linoleum: tagli di coltello, due colori fuori registro', samples: [
     S('Leobirbo', 'Birrificio', 'intaglio', 100, sym('lion.intaglio', 50, 38, 72, ['#f6ead2', '#e2592b']), fit('LEOBIRBO', 'intaglio', 50, 88, 14, 90, '#f6ead2')),

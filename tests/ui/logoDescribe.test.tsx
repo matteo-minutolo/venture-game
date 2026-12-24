@@ -3,15 +3,15 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { fill } from '../../src/i18n/it';
 import { logosIt } from '../../src/i18n/logos.it';
-import { readLogo } from '../../src/logos/rules';
-import type { Logo } from '../../src/logos/types';
+import type { LayeredLogo } from '../../src/logos/v2/model';
+import { readSavedLogo, saveLogo } from '../../src/logos/v2/save';
 import { LogoEditor } from '../../src/ui/components/logos/LogoEditor';
 
 const t = logosIt.describe;
 afterEach(cleanup);
 
 function open() {
-  const onSave = vi.fn<(logo: Logo) => void>();
+  const onSave = vi.fn<(logo: LayeredLogo) => void>();
   render(<LogoEditor company="Alvella Officine" sector="industria" startWith="describe" random={() => 0.3} onSave={onSave} onCancel={() => {}} />);
   const results = () => within(screen.getByRole('list', { name: t.results })).getAllByRole('button', { name: /^Proposta/ });
   return {
@@ -93,17 +93,20 @@ describe('Descrivi il tuo logo', () => {
     expect(names()).toEqual(before);
   });
 
-  test('opens the chosen one in the editor, where it can be changed and saved, and keeps the others', () => {
+  test('opens the chosen one in the editor as elements, where it can be changed and saved, and keeps the others', async () => {
     const { describe: ask, names, results, onSave, press } = open();
     ask('un leone');
     const before = names();
     fireEvent.click(results()[0]!);
     expect(screen.queryByRole('list', { name: t.results })).toBeNull();
-    fireEvent.click(within(screen.getByRole('radiogroup', { name: logosIt.shapeTitle })).getByRole('radio', { name: 'Scudo' }));
-    press(logosIt.save);
-    const saved = onSave.mock.lastCall![0];
-    expect(readLogo(saved)).toEqual(saved);
-    expect(saved).toMatchObject({ symbol: 'lion', shape: 'shield' });
+    press(/^Seleziona Leone$/);
+    press('Rosso');
+    await waitFor(() => {
+      press(logosIt.save);
+      const saved = onSave.mock.lastCall![0];
+      expect(readSavedLogo(saveLogo(saved))).toEqual(saved);
+      expect(saved.elements.find((e) => e.kind === 'symbol')).toMatchObject({ id: 'lion.semplice', colours: ['#cf2f35', expect.any(String)] });
+    });
     press(t.tab);
     expect(names()).toEqual(before);
   });

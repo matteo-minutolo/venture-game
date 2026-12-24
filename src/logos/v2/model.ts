@@ -19,6 +19,8 @@ interface Placed {
   /** Degrees, clockwise. */
   turn?: number;
   mirror?: boolean;
+  /** Kept in the list and not drawn. */
+  hidden?: boolean;
   /** `#rrggbb`, or `HOLE`. */
   colours: string[];
   /** A line drawn all around, `width` in the measures of the field. With `HOLE` it keeps two elements apart. */
@@ -41,6 +43,8 @@ export interface TextElement extends Placed {
   spacing?: number;
   /** Radius of the circle the text lies on; negative to hang from it. Absent when straight. */
   arc?: number;
+  /** How much lower every other letter is, in hundredths of their height; for monograms. Not on an arc. */
+  drop?: number;
   /** Letters go over and under one another. */
   laced?: boolean;
 }

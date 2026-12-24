@@ -3,7 +3,7 @@ import { chromium, type Browser } from '@playwright/test';
 import { logoSvg } from '../../../src/logos/v2/render';
 import type { LayeredLogo } from '../../../src/logos/v2/model';
 import { SYMBOLS } from '../../../src/logos/v2/styles';
-import { COMBINATIONS, STYLES } from './samples';
+import { COMBINATIONS, STYLES } from '../../../src/logos/v2/examples';
 
 const out = process.argv[2] ?? '.';
 const CSS = `*{box-sizing:border-box}body{margin:0;padding:28px;width:1600px;background:#0f171c;color:#e8eef1;font-family:Inter,sans-serif}

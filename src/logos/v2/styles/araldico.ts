@@ -1,6 +1,6 @@
 /** Beasts and charges of a coat of arms: silhouettes with cut joints, tufts and claws. Everything faces left. */
 import { circle } from '../../geometry';
-import { blob, curve, cut, cutLine, fill, fine, mirrored, oval, place, polygon, stroke, times, type Drawing, type Part } from '../pen';
+import { blob, curve, cut, cutLine, fill, fine, mirrored, oval, place, stroke, times, type Drawing, type Part } from '../pen';
 
 /** A limb laid over what is already there, with a thin gap all around it. */
 const over = (c: number, ...d: string[]): Part[] => [cutLine(2.6, ...d), fill(c, ...d)];
@@ -64,13 +64,22 @@ const KEY = (() => {
     cut(circle(50, 15, 4), circle(39, 26, 4), circle(61, 26, 4), 'M59 75H64V82H59Z'),
   ] as Drawing;
 })();
-const crossed = (turn: number, mirror: boolean): Drawing => KEY.map((p) => ({ ...p, d: '' , c: turn + Number(mirror) }));
-void crossed;
 
 const EAR = blob('0,0 4.4,-6 3,-13 0,-17! -3,-13 -4.4,-6');
 /** An ear of wheat from its foot, `long` grains to each side. */
 const wheatEar = (x: number, y: number, turn: number, size: number) => place(
   [...times(4, (i) => place(EAR, 1.5, -i * 9, 0.82, 32) + place(EAR, -1.5, -i * 9, 0.82, -32)), place(EAR, 0, -34, 0.9)].join(''), x, y, size, turn);
+
+/** A rope wound round the shank: twisted strands, hidden where they pass behind, with a knot and a frayed end. */
+const ROPE: Drawing = (() => {
+  const at = (t: number): readonly [number, number] => [50 + Math.sin(t * Math.PI * 3 + 0.5) * (17 - 4 * t), 18 + t * 60];
+  const strands = times(30, (i) => {
+    const [[x, y], [u, v]] = [at(i / 29), at((i + 0.4) / 29)];
+    const behind = Math.abs(x - 50) < 6.5 && Math.cos(i / 29 * Math.PI * 3 + 0.5) > 0;
+    return behind || i === 0 ? '' : place(oval(0, 0, 3.9, 2), x, y, 1, (Math.atan2(v - y, u - x) * 180) / Math.PI + 48);
+  }).filter((d) => d !== '');
+  return strands.flatMap((d) => [cutLine(1.9, d), fill(1, d)]);
+})();
 
 export const ARALDICO: Record<string, Drawing> = {
   'lion.araldico': LION,
@@ -80,7 +89,7 @@ export const ARALDICO: Record<string, Drawing> = {
     fill(0, 'M46 24H54V84H46Z', blob('26,30 74,30! 76,33 74,37! 26,37! 24,33')),
     fill(0, circle(50, 14, 10)), cut(circle(50, 14, 5)),
     fill(0, blob('50,97 28,90 14,72 12,64! 4,68! 13,48! 25,62! 19,65 30,79 50,86 70,79 81,65 75,62! 87,48! 96,68! 88,64! 86,72 72,90')),
-    ...over(1, blob('60,10 72,16 70,28 58,40 42,46 38,56 46,64 60,68 64,78 58,88 62,91 70,82 69,66 58,58 47,56 48,50 62,44 75,32 78,14 66,5')).slice(0, 2),
+    ...ROPE,
   ],
   // A sheaf held by a band.
   'wheat.araldico': [
@@ -95,4 +104,3 @@ export const ARALDICO: Record<string, Drawing> = {
     ...over(1, blob('40,70 50,73 60,70! 60.5,77! 50,80 39.5,77!')),
   ],
 };
-void oval; void polygon;

@@ -1,7 +1,7 @@
 /** Grounds, frames, ribbons and rules: what a style puts around or beside its symbols. */
 import { circle, rect, regular } from '../geometry';
 import {
-  at, blob, curve, cutLine, fill, fine, mirrored, oval, place, polar, polygon, shade, stroke, times, type Drawing, type Point,
+  at, blob, curve, cut, cutLine, fill, fine, handCut, mirrored, oval, place, polar, polygon, shade, stroke, times, type Drawing, type Point,
 } from './pen';
 
 const HEATER = 'M8 4H92V44C92 72 72 88 50 98C28 88 8 72 8 44Z';
@@ -15,6 +15,16 @@ const wave = (r: number, by: number, count: number, turn = 0) => polygon(times(c
 const TICKET = (by: number) => {
   const [a, b, r] = [by, 100 - by, 9];
   return `M${a + r} ${a}H${b - r}A${r} ${r} 0 0 0 ${b} ${a + r}V${b - r}A${r} ${r} 0 0 0 ${b - r} ${b}H${a + r}A${r} ${r} 0 0 0 ${a} ${b - r}V${a + r}A${r} ${r} 0 0 0 ${a + r} ${a}Z`;
+};
+
+const burst = (r: number, inner: number) => polygon(times(28, (i): Point => polar(50, 50, i % 2 === 0 ? r : inner, -90 + (i * 360) / 28)));
+const CLOUD = (by: number) => blob(times(16, (i) => {
+  const [x, y] = polar(50, 50, (i % 2 === 0 ? 50 : 41) - by, -90 + (i * 360) / 16);
+  return `${x.toFixed(2)},${y.toFixed(2)}${i % 2 === 0 ? '' : '!'}`;
+}).join(' '), 0.5);
+const STEPS = (by: number) => {
+  const [a, b] = [by, 100 - by];
+  return `M${a + 24} ${a}H${b - 24}V${a + 8}H${b - 16}V${a + 16}H${b - 8}V${a + 24}H${b}V${b - 24}H${b - 8}V${b - 16}H${b - 16}V${b - 8}H${b - 24}V${b}H${a + 24}V${b - 8}H${a + 16}V${b - 16}H${a + 8}V${b - 24}H${a}V${a + 24}H${a + 8}V${a + 16}H${a + 16}V${a + 8}H${a + 24}Z`;
 };
 
 export const SHAPES: Record<string, Drawing> = {
@@ -42,6 +52,35 @@ export const SHAPES: Record<string, Drawing> = {
   ottagono: [{ ...stroke(0, 2, 'M30 1.5H70L98.5 30V70L70 98.5H30L1.5 70V30Z'), square: true }, fine({ ...stroke(0, 0.8, 'M32 6.5H68L93.5 32V68L68 93.5H32L6.5 68V32Z'), square: true })],
   // Standing on a corner. Colours: field, border.
   losanga: [fill(1, 'M50 -4L104 50L50 104L-4 50Z'), fill(0, 'M50 1.5L98.5 50L50 98.5L1.5 50Z'), stroke(1, 1.1, 'M50 6L94 50L50 94L6 50Z')],
+  // Four discs and what they enclose.
+  quadrifoglio: [fill(0, circle(28, 28, 28), circle(72, 28, 28), circle(28, 72, 28), circle(72, 72, 28), rect(28, 28, 44, 44))],
+  quarto: [fill(0, 'M0 0H50A50 50 0 0 1 100 50V100H50A50 50 0 0 1 0 50Z')],
+  portale: [fill(0, 'M4 100V46A46 46 0 0 1 96 46V100Z')],
+  // One line, which stops before it closes.
+  cerchioAperto: [stroke(0, 2.4, `M${at(...polar(50, 50, 48, 118))}A48 48 0 1 1 ${at(...polar(50, 50, 48, 62))}`)],
+  riquadroAperto: [stroke(0, 2.4, 'M34 98H8A6 6 0 0 1 2 92V8A6 6 0 0 1 8 2H92A6 6 0 0 1 98 8V92A6 6 0 0 1 92 98H66')],
+  // Colours: inside, edge.
+  scoppio: [fill(1, burst(50, 37)), fill(0, burst(43.5, 32))],
+  fumetto: [fill(1, CLOUD(0)), fill(0, CLOUD(4))],
+  distintivo: [fill(1, 'M50 0L62 10H94V50C94 76 74 91 50 100C26 91 6 76 6 50V10H38Z'), fill(0, 'M50 8L59.6 16H88V50C88 72 70 85.5 50 93.4C30 85.5 12 72 12 50V16H40.4Z')],
+  // Colours: from, to.
+  velo: [{ ...fill(0, circle(50, 50, 50)), fade: { to: 1, from: [15, 10], at: [85, 92] } }],
+  ciottolo: [{ ...fill(0, blob('50,2 78,8 97,34 94,66 74,92 44,98 14,84 2,54 10,22', 0.36)), fade: { to: 1, from: [20, 4], at: [80, 98] } }],
+  piastrella: [{ ...fill(0, rect(0, 0, 100, 100, 26)), fade: { to: 1, from: [10, 0], at: [90, 100] } }],
+  triangolo: [fill(0, 'M50 3L102 94H-2Z')],
+  goccia: [fill(0, blob('50,0! 64,20 80,42 84,62 76,84 60,96 50,98 40,96 24,84 16,62 20,42 36,20', 0.34))],
+  barra: [fill(0, rect(0, 28, 100, 44))],
+  pillola: [fill(0, rect(0, 28, 100, 44, 22))],
+  tondoTagliato: [fill(0, handCut(circle(50, 50, 49), 11, 1, 13))],
+  quadroTagliato: [fill(0, handCut('M2 3L98 1L97 98L3 97Z', 12, 1.2, 16))],
+  stendardo: [fill(0, handCut('M6 2L94 4L92 97L50 80L8 98Z', 13, 1, 18))],
+  // Seen from a corner: one colour, three lights.
+  base: [shade(0.08, fill(0, 'M50 26L98 53L50 80L2 53Z')), shade(-0.14, fill(0, 'M2 53L50 80V92L2 65Z')), shade(-0.34, fill(0, 'M98 53L50 80V92L98 65Z'))],
+  cubo: [shade(0.08, fill(0, 'M50 0L93.3 25L50 50L6.7 25Z')), shade(-0.14, fill(0, 'M6.7 25L50 50V100L6.7 75Z')), shade(-0.34, fill(0, 'M93.3 25L50 50V100L93.3 75Z'))],
+  scatola: [shade(-0.14, fill(0, 'M50 0L93.3 25V75L50 100L6.7 75V25Z')), shade(-0.42, fill(0, 'M50 50L93.3 25V75L50 100Z')), shade(-0.28, fill(0, 'M6.7 25L50 50V100L6.7 75Z'))],
+  // Colours: metal, inside.
+  arcoDeco: [fill(0, 'M2 100V50A48 48 0 0 1 98 50V100Z'), fill(1, 'M6 96V50A44 44 0 0 1 94 50V96Z'), fine(stroke(0, 1.2, 'M10 92V50A40 40 0 0 1 90 50V92Z'))],
+  scalini: [fill(0, STEPS(0)), fill(1, STEPS(3)), fine({ ...stroke(0, 1.2, STEPS(6.5)), square: true })],
   // Field, border, chief: the band across the top.
   scudoCapo: [fill(1, HEATER), fill(0, HEATER_IN), { ...fill(2, 'M0 0H100V32H0Z'), inside: HEATER_IN }, stroke(1, 3, 'M13 32H87')],
   // Two fields side by side.
@@ -100,4 +139,12 @@ export const ORNAMENTS: Record<string, Drawing> = {
   stelle: [fill(0, ...[18, 50, 82].map((x) => star(x, 50, 13)))],
   onde: [stroke(0, 5, curve('0,42 12.5,36 25,42 37.5,48 50,42 62.5,36 75,42 87.5,48 100,42'), curve('12,58 25,52 37.5,58 50,64 62.5,58 75,52 88,58'))],
   smerlo: [fill(0, wave(47.5, 2.5, 28))],
+  puntini: [fill(0, ...times(5, (i) => circle(10 + i * 20, 50, i === 2 ? 7 : 4.5)))],
+  svolazzo: [stroke(0, 3, curve('2,58 22,42 42,44 50,54 44,62 38,54 50,44 72,42 98,58'))],
+  baffo: [fill(0, blob('0,60! 30,44 64,40 100,46! 70,48 40,54 14,66! 18,60 10,59', 0.36))],
+  pennellata: [fill(0, handCut('M0 44L30 40L70 43L100 38L96 56L60 58L28 62L3 58Z', 21, 1.2, 9))],
+  raggi: [fill(0, ...times(9, (i) => { const a = -180 + i * 22.5; return polygon([polar(50, 76, 30, a - 2.4), polar(50, 76, i % 2 === 0 ? 50 : 42, a - 2.4), polar(50, 76, i % 2 === 0 ? 50 : 42, a + 2.4), polar(50, 76, 30, a + 2.4)]); }))],
+  filettoDeco: [fill(0, 'M0 48.6H40V51.4H0Z', 'M60 48.6H100V51.4H60Z', 'M50 40L60 50L50 60L40 50Z'), cut('M50 45L55 50L50 55L45 50Z')],
+  mattonella: [shade(0.08, fill(0, 'M50 30L85 50L50 70L15 50Z')), shade(-0.14, fill(0, 'M15 50L50 70V78L15 58Z')), shade(-0.34, fill(0, 'M85 50L50 70V78L85 58Z'))],
+  sfumatura: [{ ...fill(0, rect(0, 45, 100, 10, 5)), fade: { to: 1, from: [0, 50], at: [100, 50] } }],
 };

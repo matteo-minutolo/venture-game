@@ -18,21 +18,25 @@ function groundOf(logo: LayeredLogo, e: Element): Element | undefined {
  * One thing only: the main element, and the ground it lies on if there is one. The main element is the largest symbol on a
  * ground, or else the largest symbol; with no symbol, the first letter of the largest text. Fine parts of the drawings are left out by `renderLogo`.
  */
-export function smallForm(logo: LayeredLogo): { logo: LayeredLogo; box: Box } {
+export function smallForm(whole: LayeredLogo): { logo: LayeredLogo; box: Box } {
+  const logo = { ...whole, elements: whole.elements.filter((e) => e.hidden !== true) };
   const symbols = logo.elements.filter((e) => e.kind === 'symbol');
   const texts = logo.elements.filter((e) => e.kind === 'text');
   const largest = <T extends Element>(list: T[]) => list.reduce<T | null>((a, b) => (a === null || b.size > a.size ? b : a), null);
+  /** What stands on the ground: for a text the whole of it, not its first letter. */
+  let stands: Element | null = null;
   let main: Element | null = largest(symbols.filter((e) => groundOf(logo, e) !== undefined)) ?? largest(symbols);
   if (main === null) {
     const text = largest(texts);
     if (text !== null) {
+      stands = text;
       main = { ...text, arc: undefined };
       if (text.laced !== true) main = { ...main, text: [...text.text][0] ?? '' };
     }
   }
   if (main === null) return { logo, box: [0, 0, logo.width, 100] };
   const [x, y, w, h] = boundsOf(main);
-  const ground = groundOf(logo, main);
+  const ground = groundOf(logo, stands ?? main);
   const [mx, my] = [x + w / 2, y + h / 2];
   if (ground === undefined) {
     const side = Math.max(w, h) * 1.04;

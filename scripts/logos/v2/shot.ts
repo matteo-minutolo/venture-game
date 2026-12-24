@@ -1,7 +1,7 @@
 /** `npx tsx scripts/logos/v2/shot.ts <file.png> [style …]`: large proofs, to be judged one style at a time. */
 import { chromium } from '@playwright/test';
 import { logoSvg } from '../../../src/logos/v2/render';
-import { STYLES } from './samples';
+import { STYLES } from '../../../src/logos/v2/examples';
 
 const [out = 'proof.png', ...only] = process.argv.slice(2);
 const cell = (svg: string) => `<div style="padding:14px;background:#141d23;display:flex;align-items:center;justify-content:center">${svg}</div>`;

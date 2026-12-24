@@ -10,7 +10,7 @@ import sectors from '../../src/datapacks/fittizio-it/sectors.json';
 import { hash01 } from '../../src/engine/rng';
 import { generateLogo } from '../../src/logos/generate';
 import { proposeLogos, understand } from '../../src/logos/describe';
-import type { Logo } from '../../src/logos/types';
+import type { LayeredLogo } from '../../src/logos/v2/model';
 import { HELD_OUT, SAMPLES } from '../../tests/logos/descriptions';
 import { LogoEditor } from '../../src/ui/components/logos/LogoEditor';
 import { LogoMark } from '../../src/ui/components/logos/LogoMark';
@@ -68,7 +68,7 @@ function Large() {
 }
 
 function Editor() {
-  const [saved, setSaved] = useState<Logo | null>(null);
+  const [saved, setSaved] = useState<LayeredLogo | null>(null);
   return (
     <>
       <LogoEditor startWith={query.get('vista') === 'descrivi' ? 'describe' : 'draw'} company="Alvella Officine" sector="industria" initial={saved ?? undefined} onSave={setSaved} onCancel={() => setSaved(null)} />

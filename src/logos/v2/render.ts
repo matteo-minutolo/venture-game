@@ -1,27 +1,14 @@
 /** Turns a layered logo into SVG. Text in, text out: nothing here depends on the browser. */
 import { hashText } from './hash';
-import { setText, type PlacedGlyph } from './faces';
 import { drawingOf } from './library';
 import { HOLE, type Element, type LayeredLogo, type TextElement } from './model';
 import type { Part } from './pen';
+import { textParts } from './letters';
+import { underpasses } from './lace';
+import { shaded } from './shade';
 import { smallForm } from './small';
 
 const n = (v: number) => String(Math.round(v * 100) / 100);
-
-function channel(hex: string, i: number): number {
-  return parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
-}
-/** A colour made lighter (above zero) or darker (below). */
-export function shaded(hex: string, by = 0): string {
-  if (by === 0 || hex === HOLE) return hex;
-  const to = by > 0 ? 255 : 0;
-  // Shadows keep some blue and lights some yellow, as they do outdoors.
-  const lean = by > 0 ? [1, 0.98, 0.9] : [1.04, 1.02, 0.86];
-  return `#${[0, 1, 2].map((i) => {
-    const v = channel(hex, i) + (to - channel(hex, i)) * Math.min(1, Math.abs(by) * lean[i]!);
-    return Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
-  }).join('')}`;
-}
 
 /** Collects definitions, each with a name of its own in the page. */
 class Sheet {
@@ -46,11 +33,12 @@ function path(part: Part, colour: string, swell: number, sheet: Sheet, colours?:
     sheet.defs.push(`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${n(from[0])}" y1="${n(from[1])}" x2="${n(at[0])}" y2="${n(at[1])}"><stop stop-color="${colour}"/><stop offset="1" stop-color="${shaded(colours[to] ?? colour, shade)}"/></linearGradient>`);
     paint = `url(#${id})`;
   }
-  const ends = part.square === true ? ' stroke-linejoin="miter" stroke-miterlimit="6"' : ' stroke-linecap="round" stroke-linejoin="round"';
+  const ends = part.square === true ? ' stroke-linejoin="miter" stroke-miterlimit="2.2"' : ' stroke-linecap="round" stroke-linejoin="round"';
   const width = (part.line ?? 0) + ((part.swell ?? 0) + swell) * 2;
   const line = width > 0 ? ` stroke="${paint}" stroke-width="${n(width)}"${ends}` : '';
   const see = part.opacity !== undefined && colours !== undefined ? ` opacity="${part.opacity}"` : '';
-  let out = `<path d="${part.d}" fill="${part.line === undefined ? paint : 'none'}"${line}${see}/>`;
+  const rule = part.evenOdd === true ? ' fill-rule="evenodd"' : '';
+  let out = `<path d="${part.d}" fill="${part.line === undefined ? paint : 'none'}"${rule}${line}${see}/>`;
   if (part.inside !== undefined) {
     const id = sheet.name();
     sheet.defs.push(`<clipPath id="${id}"><path d="${part.inside}"/></clipPath>`);
@@ -76,31 +64,6 @@ function drawParts(parts: readonly Part[], colours: readonly string[], sheet: Sh
 const silhouette = (parts: readonly Part[], colour: string, swell: number, sheet: Sheet) => parts
   .filter((p) => p.cut !== true).map((p) => path(p, colour, swell, sheet)).join('');
 
-/** The letters of a text around the point it is placed on, 100 high. */
-export function textParts(e: TextElement): { part: Part; turn: number; x: number; y: number; width: number }[] {
-  const { glyphs, width } = setText(e.text, e.face, e.spacing ?? 0);
-  const scale = e.size / 100;
-  const radius = e.arc === undefined ? 0 : e.arc / scale;
-  return glyphs.map((g: PlacedGlyph, i) => {
-    const mid = g.x + g.width / 2;
-    const part: Part = {
-      d: g.d, c: i % e.colours.length,
-      ...(g.line === undefined ? {} : { line: g.line }), ...(g.square === true ? { square: true } : {}), ...(g.swell === undefined ? {} : { swell: g.swell }),
-    };
-    if (radius === 0) return { part, turn: 0, x: g.x - width / 2, y: -50, width: g.width };
-    const angle = (mid - width / 2) / radius;
-    // The letter turns around its own middle, which lies on the circle.
-    const [cx, cy] = [Math.sin(angle) * radius, radius - Math.cos(angle) * radius];
-    const [dx, dy] = [-g.width / 2, -50];
-    return {
-      part, width: g.width, turn: (angle * 180) / Math.PI,
-      x: cx + dx * Math.cos(angle) - dy * Math.sin(angle), y: cy + dx * Math.sin(angle) + dy * Math.cos(angle),
-    };
-  });
-}
-
-export const textWidth = (text: string, face: string, size: number, spacing = 0) => (setText(text, face, spacing).width * size) / 100;
-
 function drawText(e: TextElement, sheet: Sheet): { ink: string; shape: (colour: string, swell: number) => string } {
   const letters = textParts(e);
   const put = (l: (typeof letters)[number], inner: string) =>
@@ -108,14 +71,16 @@ function drawText(e: TextElement, sheet: Sheet): { ink: string; shape: (colour: 
   const one = (l: (typeof letters)[number]) => put(l, path(l.part, e.colours[l.part.c]!, 0, sheet));
   const shape = (colour: string, swell: number) => letters.map((l) => put(l, path(l.part, colour, swell, sheet))).join('');
   if (e.laced !== true || letters.length < 2) return { ink: letters.map(one).join(''), shape };
-  // Each letter passes over the one before in the upper half and under it in the lower one.
+  // Each letter passes over the one before, and under it at every other crossing.
+  const back = underpasses(e.text, e.face, e.spacing ?? 0, e.drop ?? 0);
   let ink = one(letters[0]!);
   for (let i = 1; i < letters.length; i++) {
     const [under, over] = [letters[i - 1]!, letters[i]!];
-    // Two slanted letters cross halfway up, one crossing beside the other instead of above it.
-    const sides = [e.text[i - 1], e.text[i]].every((l) => 'AVWXYM'.includes(l ?? ''));
+    const places = back[i - 1] ?? [];
+    if (places.length === 0) { ink = sheet.without(ink, put(over, path(over.part, '#000', 4.5, sheet))) + one(over); continue; }
     const id = sheet.name();
-    sheet.defs.push(`<clipPath id="${id}"><path d="${sides ? `M${n((under.x + over.x + over.width) / 2)} -200H900V200H${n((under.x + over.x + over.width) / 2)}Z` : 'M-900 0H900V200H-900Z'}"/></clipPath>`);
+    const around = places.map(({ box: [x0, y0, x1, y1] }) => `M${n(x0 - 6)} ${n(y0 - 6)}H${n(x1 + 6)}V${n(y1 + 6)}H${n(x0 - 6)}Z`).join('');
+    sheet.defs.push(`<clipPath id="${id}"><path transform="translate(${n(under.x)} ${n(under.y)})" d="${around}"/></clipPath>`);
     const lower = (inner: string) => `<g clip-path="url(#${id})">${inner}</g>`;
     const halo = (l: typeof over) => put(l, path(l.part, '#000', 4.5, sheet));
     ink = sheet.without(ink, halo(over)) + lower(one(under)) + sheet.without(one(over), lower(halo(under)));
@@ -143,6 +108,7 @@ export function renderLogo(logo: LayeredLogo, options: RenderOptions = {}): { bo
   const sheet = new Sheet(`l${hashText(JSON.stringify(shown) + box.join())}`, logo.width);
   let out = '';
   for (const e of shown.elements) {
+    if (e.hidden === true) continue;
     const scale = e.size / 100;
     const text = e.kind === 'text' ? drawText(e, sheet) : null;
     const parts = e.kind === 'text' ? [] : (small ? sturdy(drawingOf(e), scale, box[3]) : drawingOf(e));

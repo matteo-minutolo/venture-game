@@ -8,6 +8,8 @@ export interface Part {
   d: string;
   /** Which of the colours of the element it takes. */
   c: number;
+  /** Where its outlines overlap they leave a hole; otherwise everything inside is filled. */
+  evenOdd?: boolean;
   /** Drawn as a line this thick instead of being filled. */
   line?: number;
   /** Lines end square instead of round. */
@@ -98,6 +100,15 @@ export function flatten(d: string, steps = 14): Point[][] {
             u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3);
         }
       }
+    } else if (command === 'Q') {
+      for (let i = 0; i < v.length; i += 4) {
+        const [x0, y0] = [x, y];
+        const [x1, y1, x2, y2] = v.slice(i, i + 4) as [number, number, number, number];
+        for (let k = 1; k <= steps; k++) {
+          const [t, u] = [k / steps, 1 - k / steps];
+          to(u * u * x0 + 2 * u * t * x1 + t * t * x2, u * u * y0 + 2 * u * t * y1 + t * t * y2);
+        }
+      }
     } else if (command === 'A') {
       for (let i = 0; i < v.length; i += 7) arcTo(v.slice(i, i + 7), x, y, steps * 2, to);
     } else if (command === 'Z') { const first = run[0]; end(); if (first !== undefined) [x, y] = first; }
@@ -162,6 +173,28 @@ export function handCut(d: string, seed: number, off = 0.7, stroke = 6): string 
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** The same line with only the points that bend it by more than the eye can see. */
+function straighten(points: Point[], by = 0.07): Point[] {
+  if (points.length < 3) return points;
+  const [[ax, ay], [bx, by2]] = [points[0]!, points.at(-1)!];
+  const long = Math.hypot(bx - ax, by2 - ay) || 1;
+  let [far, at] = [0, 0];
+  for (let i = 1; i < points.length - 1; i++) {
+    const off = Math.abs((points[i]![0] - ax) * (by2 - ay) - (points[i]![1] - ay) * (bx - ax)) / long;
+    if (off > far) [far, at] = [off, i];
+  }
+  if (far <= by) return [points[0]!, points.at(-1)!];
+  return [...straighten(points.slice(0, at + 1), by).slice(0, -1), ...straighten(points.slice(at), by)];
+}
+
+/** A closed outline written in as few characters as a tenth of a hundredth needs: steps from point to point. */
+function tidy(points: Point[]): string {
+  const whole = points.map(([x, y]) => [Math.round(x * 10), Math.round(y * 10)] as const);
+  let d = `M${whole[0]![0] / 10} ${whole[0]![1] / 10}L`;
+  whole.slice(1).forEach(([x, y], i) => { d += `${i === 0 ? '' : ' '}${x / 10} ${y / 10}`; });
+  return `${d}Z`;
+}
+
 /**
  * The shading of an engraver: lines that follow a form and swell where it is dark. `line(i, t)` gives the point at
  * `t` (0 to 1) of the line `i`; `tone(x, y)` how dark it is there, from 0 (no line) to 1 (full).
@@ -176,7 +209,7 @@ export function engrave(
     let left: Point[] = [];
     let right: Point[] = [];
     const close = () => {
-      if (left.length > 2) d += polygon([...left, ...right.reverse()]);
+      if (left.length > 2) d += tidy([...straighten(left), ...straighten(right).reverse()]);
       left = [];
       right = [];
     };

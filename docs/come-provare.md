@@ -17,6 +17,7 @@ Il gioco comincia fermo. La barra spaziatrice avvia e ferma; i tasti da 1 a 4 sc
 Il gioco si ferma da solo in questi casi:
 
 - quando devi votare, o quando una tua azienda apre un aumento di capitale, se hai almeno l'1% di quell'azienda;
+- quando si riunisce un consiglio in cui hai un posto, qualunque sia la tua quota;
 - quando si vota per vendere, chiudere o quotare una tua azienda, qualunque sia la tua quota;
 - quando ricevi un'offerta per le tue azioni, qualunque sia la tua quota.
 
@@ -26,13 +27,13 @@ In *Decisioni* puoi togliere la pausa, oppure scegliere da quale quota fermarti:
 
 - **Panoramica**: patrimonio, soldi impegnati, notizie che ti riguardano. Guardala dopo ogni pausa.
 - **Portafoglio**: le tue quote, quanto le hai pagate in tutto e per azione, e quanto valgono oggi.
-- **Mercato**: tutte le aziende. Prova i filtri per settore, «Momento» (come va il settore), «Andamento» (come va il fatturato) e «In borsa», ordina premendo il titolo di una colonna, apri una scheda. Poi confronta un'azienda in borsa con una che non lo è. Ogni scheda comincia con il **Profilo**: di che cosa si occupa l'azienda, dove e quando è nata, chi l'ha fondata, a che punto è oggi, e sotto la sua **Storia** (aumenti di capitale, cambi di amministratore, quotazione, acquisizioni, anni in cui ha raddoppiato il fatturato). Il Profilo si chiude e si riapre con la freccia accanto al titolo: resta come lo lasci, per tutte le aziende e anche la prossima volta che apri il gioco.
+- **Mercato**: tutte le aziende. Ogni scheda ha la sezione **Governo**: rotta, amministratore, dirigenti e consiglio. Prova i filtri per settore, «Momento» (come va il settore), «Andamento» (come va il fatturato) e «In borsa», ordina premendo il titolo di una colonna, apri una scheda. Poi confronta un'azienda in borsa con una che non lo è. Ogni scheda comincia con il **Profilo**: di che cosa si occupa l'azienda, dove e quando è nata, chi l'ha fondata, a che punto è oggi, e sotto la sua **Storia** (aumenti di capitale, cambi di amministratore, quotazione, acquisizioni, anni in cui ha raddoppiato il fatturato). Il Profilo si chiude e si riapre con la freccia accanto al titolo: resta come lo lasci, per tutte le aziende e anche la prossima volta che apri il gioco.
 - **Settori**: come va ogni settore (boom, buon momento, normale, rallentamento, crisi), da quando, e una linea con l'andamento degli ultimi dieci anni. La linea riassume affari e fiducia degli investitori: non è il valore delle aziende. Premi un settore per vedere le sue aziende.
 - **Operazioni**: gli aumenti di capitale aperti, le offerte ricevute per le tue azioni e ciò che hai in sospeso. Un numero accanto al nome dice quante offerte aspettano risposta. Ogni offerta ricevuta mostra quanto avevi pagato quelle azioni (in media per azione e in tutto), quanto ti offrono, il guadagno o la perdita in euro e in percentuale, il rendimento annuo, le imposte e quante azioni ti resterebbero. I dividendi che quelle azioni ti hanno già pagato sono mostrati a parte: non fanno parte del guadagno, si aggiungono. Gli stessi conti compaiono ogni volta che stai per vendere.
-- **Decisioni**: le votazioni che ti aspettano e quelle appena concluse.
+- **Decisioni**: le riunioni dei consigli in cui siedi, le votazioni dei soci che ti aspettano, ciò che hai chiesto a un consiglio e le decisioni appena concluse.
 - **Notizie**: che cosa succede nel mondo. Filtra «Fallimenti e chiusure» per vedere quante aziende spariscono, «Crescita» per vedere chi raddoppia il fatturato in un anno, «Settori» per sapere quando un settore cambia momento.
-- **Classifiche**: le persone più ricche e le aziende più grandi.
-- **Personaggio**: i tuoi conti e il tenore di vita, che decide quanto spendi ogni mese.
+- **Classifiche**: le persone più ricche, le più famose e le aziende più grandi.
+- **Personaggio**: i tuoi conti, il tenore di vita, che decide quanto spendi ogni mese, e la tua fama.
 - **Partite**: salvare, caricare, esportare, importare.
 
 ## Investire
@@ -56,7 +57,17 @@ Che cosa aspettarti:
 
 ## Votare
 
-Il tuo voto pesa quanto la tua quota. Hai 14 giorni. La votazione ti aspetta se il gioco si ferma per chiedertelo (vedi «Il tempo»); altrimenti può chiudersi prima, appena gli altri hanno deciso. Se non voti, risulti astenuto. Quasi sempre decidono i soci più grandi. Con almeno il 10% puoi proporre tu, dalla scheda dell'azienda: cambiare l'amministratore, distribuire un dividendo, cercare un compratore, chiudere l'azienda. Se i soci dicono no, devono passare 90 giorni. Un dividendo si può chiedere solo se c'è un utile e se dopo averlo pagato restano in cassa due mesi di spese (sei nelle partite cominciate con una versione precedente): se la cassa non basta, la scheda dice quanto manca.
+Le decisioni di un'azienda si dividono tra i soci e il consiglio di amministrazione.
+
+- **I soci** decidono vendita, quotazione in borsa, chiusura, nomina e revoca dei consiglieri indipendenti. Il tuo voto pesa quanto la tua quota.
+- **Il consiglio** decide amministratore e suo compenso, rotta, dividendi, aumenti di capitale, acquisti di altre aziende. Lì ogni consigliere ha un voto, qualunque sia la sua quota. Se non hai un posto non vedi la discussione: sai solo com'è finita.
+- Un'azienda che è ancora tutta dei fondatori non ha un consiglio: lì decidono tutto i soci, come prima.
+
+Hai 14 giorni per votare. La votazione ti aspetta se il gioco si ferma per chiedertelo (vedi «Il tempo»); altrimenti può chiudersi prima, appena gli altri hanno deciso. Se non voti, risulti astenuto.
+
+Con almeno il 10% puoi proporre tu, dalla scheda dell'azienda. Ai soci: cercare un compratore, chiudere l'azienda, un consigliere indipendente. Al consiglio: cambiare l'amministratore, un dividendo, un'altra rotta. Chiedere al consiglio non è decidere: ne discute alla riunione successiva, a inizio trimestre.
+
+Dopo un no devono passare 90 giorni per un dividendo, circa un anno per vendita, chiusura e cambio dell'amministratore. Un dividendo si può chiedere solo se c'è un utile e se dopo averlo pagato restano in cassa due mesi di spese (sei nelle partite cominciate con una versione precedente): se la cassa non basta, la scheda dice quanto manca.
 
 Durante una vendita o una quotazione in borsa, gli scambi privati su quell'azienda sono sospesi.
 
@@ -64,28 +75,80 @@ Durante una vendita o una quotazione in borsa, gli scambi privati su quell'azien
 
 Il gioco si salva da solo a ogni trimestre (al massimo ogni 10 secondi) e quando metti in pausa. Puoi tenere 10 partite, ognuna con 5 salvataggi fatti da te. Quando finisci in rosso per la prima volta, il gioco conserva una copia «Prima della crisi», se c'è un posto libero.
 
-Le partite salvate con le versioni precedenti si aprono e vanno avanti, ma tengono la vecchia economia: niente momenti dei settori, niente commissioni. Per provare quella nuova comincia una partita nuova.
+Le partite salvate con le versioni precedenti si aprono e vanno avanti, ma tengono la vecchia economia: niente momenti dei settori, niente commissioni, e squadre che non cambiano i conti (vedi sotto «Le vecchie partite»). Per provare quella nuova comincia una partita nuova.
 
 **Prima di provare una versione nuova**: *Partite* → *Esporta la partita in corso*. Ottieni un file `.vgsave`; per riaverla usa *Importa da file*. Fallo anche prima di cancellare i dati del browser, che cancella pure le partite. La stessa partita non si apre in due schede insieme.
 
+## Strato 2, prima consegna: le aziende hanno una squadra
+
+### Che cosa c'è di nuovo
+
+- **Rotta**: ogni azienda punta a crescere in fretta, a un equilibrio, oppure all'utile.
+- **Dirigenti**: fino a quattro, per finanza, operazioni, vendite e prodotto, con stipendio. Un posto vuoto lo copre l'amministratore, con meno resa.
+- **Consiglio di amministrazione**: da 3 a 7 posti. Un posto ogni 20% di quote; posti protetti per gli investitori che guidano un aumento di capitale; consiglieri indipendenti; un Presidente.
+- **Fama**: ogni persona ha una fama pubblica, in stelle, uguale per tutti.
+- **Attenzione**: ogni persona ha 100 punti. Guidare un'azienda ne prende 60, un posto da dirigente 50, un posto in consiglio 5.
+- **Tu resti socio**, ma puoi avere un posto in consiglio e votare lì.
+
+### Che cosa provare, passo per passo
+
+Comincia una **partita nuova**, con la partenza più ricca: nelle vecchie partite le squadre non cambiano i conti.
+
+1. **Governo.** *Mercato* → apri un'azienda → scendi fino a **Governo**. Devi vedere la rotta, l'amministratore e i quattro posti da dirigente (alcuni vuoti nelle aziende giovani), con capacità, fama e compenso, poi il consiglio: chi siede, a che titolo, chi ha la maggioranza. Si chiude e si riapre con la freccia.
+2. **La scheda di una persona.** In Governo premi un nome. Devi vedere fama, capacità (un intervallo di stelle: sei un estraneo), incarichi e quanta attenzione usa. Da lì torni alle sue aziende.
+3. **La classifica della fama.** *Classifiche* → **Fama**. Devi vedere i più famosi con i loro incarichi, e in fondo la tua posizione.
+4. **Chiedere un posto in un aumento di capitale.** *Operazioni* → apri l'aumento di un'azienda non in borsa → scrivi un importo di almeno un quarto dell'obiettivo → spunta **Chiedi un posto in consiglio**. Devi vedere «Il consiglio oggi» e «Il consiglio dopo», con «Tuoi: 1», e la frase che comincia con «Se». Sottoscrivi (nella finestra più piccola devi scorrere un poco per trovare il pulsante). Alla chiusura, se sei chi ha ottenuto più quote nuove, arriva l'avviso «Hai ottenuto un posto nel consiglio» e in Governo compare «Il tuo posto, da investitore».
+5. **Una riunione del consiglio.** Con un posto, lascia scorrere il tempo: quando il consiglio ha qualcosa da decidere, di solito a inizio trimestre, il gioco si ferma. *Decisioni* → **Riunioni del consiglio**. Devi vedere ogni punto con chi ha votato come, «Sì 1, no 0 su 5 consiglieri», e i tuoi voti. Vota e guarda come finisce tra le decisioni recenti.
+6. **Chiedere un cambio di rotta.** In un'azienda di cui hai almeno il 10%: Governo → **Chiedi «Crescita»** (o un'altra rotta). Devi leggere «Chiedere non è decidere» e poi «Già chiesto, in attesa della riunione del…». Il Presidente può rinviare il punto di un trimestre, una volta.
+7. **Un dividendo in un'azienda in utile.** Con almeno il 10% di un'azienda che guadagna: scheda → **Proponi** → Dividendo. Se c'è un consiglio lo chiedi al consiglio. Se non si può, il messaggio dice perché: manca l'utile, oppure la cassa, e in quel caso quanto manca.
+8. **Comprare il 20%.** Compra da un socio, o in borsa, fino al 20% di un'azienda. Prima di confermare devi vedere il consiglio prima e dopo. Quando le azioni arrivano, arriva anche il posto (se quel consiglio sta votando, a votazione chiusa). Vendendo sotto il 20% lo perdi subito.
+9. **Il Profilo a tendina.** In cima a ogni scheda, la freccia accanto a «Profilo» lo chiude e lo riapre. Resta come lo lasci.
+10. **Una vecchia partita.** *Partite* → *Importa da file*, oppure apri una tua partita salvata. In Governo devi leggere: «In questa partita, iniziata prima che esistessero le squadre, dirigenti e rotta non cambiano i conti dell'azienda».
+
+### Che cosa giudicare
+
+- **Persone, fama e gestione pesano abbastanza?** Confronta aziende giovani con un buon commerciale e una guida conosciuta con altre senza. Chi vende e la fama ora pesano molto più di prima; la fama smette di aggiungere crescita intorno a tre stelle e mezzo; il prodotto pesa ancora poco.
+- **I licenziamenti sono credibili?** Un amministratore viene cacciato solo se ha poche stelle e l'azienda è in difficoltà: meno di uno su cento ogni anno. Guarda le notizie «Vertici».
+- **Il consiglio si capisce?** Chi siede, perché, chi ha la maggioranza, che cosa succede quando compri o vendi.
+
+### Che cosa devi sapere
+
+- **Avere più di metà delle azioni non dà da sola la maggioranza del consiglio**: gli investitori hanno posti protetti, come hai approvato. Tra chi ha più di metà di un'azienda, il 12–15% non ha la maggioranza del consiglio; circa l'1% nemmeno dopo aver nominato gli indipendenti. I fondi ora chiedono un posto quando investono.
+- **Dove c'è un consiglio, i piccoli soci non vedono e non votano più dividendi, aumenti di capitale e cambio dell'amministratore.** Il pulsante che vota tutti i dividendi insieme vale solo per i consigli in cui siedi.
+- **Anche gli altri soci ora propongono** di cambiare l'amministratore, cercare un compratore o chiudere. Di rado.
+- **Un amministratore nuovo cambia il prezzo piano**, in mesi, mai in un giorno.
+- **Le azioni date ai dirigenti diluiscono tutti**, al massimo il 2% dell'azienda ogni 12 mesi.
+- **Le tue capacità e la tua fama si vedono (in *Personaggio* e nella tua scheda) ma non spostano ancora nessuna azienda.** Succederà quando potrai guidarne una o presiederne il consiglio.
+- **Prova finale su 30 mondi mai visti: 65 controlli su 67.** I due mancati rientrano nella tua tolleranza del 20%: un giocatore di prova che compra in borsa i titoli «a buon prezzo» è arrivato a 1,54 e 1,52 volte in due anni, in un solo mondo, contro un limite di 1,5.
+
+### Le vecchie partite
+
+- Le partite salvate prima di questa versione ricevono consiglio, dirigenti, rotta e fama, ma **squadre e fama non cambiano i risultati delle loro aziende**, e per i dividendi resta la riserva di sei mesi.
+- Le partite salvate con le ultime due versioni pubblicate **continuano con una storia diversa**: il giudizio sugli amministratori è stato ricalcolato una volta. Nessun prezzo salta quel giorno.
+- **Per due anni nessuno guidato dal gioco cambia un amministratore**, cerca un compratore o chiude un'azienda. Dopo, i licenziamenti sono più frequenti che nelle partite nuove (dal 2,5% al 10% l'anno).
+
 ## Che cosa manca, per scelta
 
-In questo primo strato non puoi fondare aziende, sedere in consiglio o avere incarichi, fare debiti. Il tuo personaggio invecchia ma non muore. I prossimi strati aggiungono:
+Non puoi ancora guidare un'azienda, fare il dirigente o il Presidente, ricevere offerte di lavoro, fondare aziende, fare debiti. Il tuo personaggio invecchia ma non muore. Arrivano con:
 
-2. **Fondatore e ruoli**: fondare e guidare aziende, con il tempo come risorsa scarsa.
-3. **Personaggi**: caratteri, rapporti, creazione completa, fama nel settore.
+2. **Fondatore e ruoli** (le prossime consegne di questo strato): incarichi operativi e carriera, imprevisti, fondare aziende, loghi.
+3. **Personaggi**: caratteri, rapporti, creazione completa.
 4. **Dinastia**: famiglia, eredi, successione.
 5. **Popolarità pubblica**: media, social, trattamento VIP.
 6. **Mondo reale**: aziende, marchi e persone vere, e cura grafica.
 
 ## Limiti che conosciamo
 
-- I soci gestiti dal gioco votano, ma non propongono ancora di cambiare l'amministratore, cercare un compratore o chiudere l'azienda. Arriva con lo strato 2.
 - Fallire è difficile, a meno di alzare il tenore di vita.
 - La classifica elenca solo i primi 100, ma ti dice la tua posizione.
-- Quasi tutti i dividendi si votano il 1° gennaio: un pulsante in *Decisioni* li vota tutti insieme.
 - Alcune aziende piccole raccolgono soldi per anni senza mai crescere.
+- Quando chiedi un posto in consiglio in un aumento, nella finestra più piccola il pulsante «Sottoscrivi» finisce sotto il disegno del consiglio: bisogna scorrere.
+- Un posto guadagnato mentre quel consiglio sta votando arriva a votazione chiusa. Se non siedi lì, non ti viene detto che sta votando.
+- Ogni tanto un consiglio resta qualche settimana senza Presidente: la scheda lo dice.
+- **Partite lunghissime.** Il salvataggio che si bloccava nell'anno 2155 è corretto. Restano tre limiti: intorno all'anno 300 gli importi diventano troppo grandi; le persone morte non vengono mai tolte, e dopo più di cent'anni il gioco rallenta; non c'è un «esporta comunque» per una partita danneggiata.
 - Nelle partite cominciate prima che esistessero il Profilo e i conti sulle offerte, la Storia di un'azienda riporta solo ciò che il gioco ricordava ancora (non gli aumenti di capitale di molti anni fa), e per le azioni che avevi già il rendimento annuo è «non disponibile»: il gioco non sapeva quando le avevi comprate, e non inventa una data. Per quelle che compri da ora in poi c'è.
+
+L'elenco completo delle scelte fatte e dei difetti minori è in `docs/decisioni-strato-2a.md`.
 
 ## Segnalare un problema
 

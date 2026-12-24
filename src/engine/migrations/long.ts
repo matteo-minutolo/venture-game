@@ -47,18 +47,19 @@ function toLongPlayer(raw: any): any {
 /**
  * The numbers that keep a world within bounds, for a game begun without them: all of it
  * comes in over thirty years from the day it is opened, whatever its age. In a world long
- * past the bounds it is a slow deflation, never a fall.
+ * past the bounds it is a slow deflation, never a fall: a crowded sector empties more gently
+ * than in a new game, and companies keep three years of costs in cash before they pay out.
  */
 const LONG_FOR_OLD_GAMES = {
   ramp: [0, 30],
   marketsFade: [0, 30],
-  room: { from: 0.3, push: 0.04, max: 0.012, thinBelow: 0.2, thinPush: 0.02, thinBirths: 2 },
+  room: { from: 0.3, push: 0.03, max: 0.008, thinBelow: 0.2, thinPush: 0.02, thinBirths: 2 },
   ageingM: 0.001,
   overtaken: {
     afterYears: 30, hazardY: 0.02, perShare: 0.5, hazardMax: 0.12,
     warningMonths: [12, 24], keep: [0.4, 0.8], months: [24, 60], lossM: 0.03, foreseen: 0.5,
   },
-  money: { cashMonths: 12, cashPart: 0.33, spendFrom: 100_000_000, spendY: 0.04, fundYears: 10, fundReturnY: 0.3 },
+  money: { cashMonths: 36, cashPart: 0.33, spendFrom: 100_000_000, spendY: 0.04, fundYears: 10, fundReturnY: 0.3 },
 };
 
 /**

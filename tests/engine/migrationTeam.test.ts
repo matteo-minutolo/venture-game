@@ -196,8 +196,8 @@ const A_YEAR_ON: Record<string, string> = {
   // their thirty years put off, all four games came to the values noted here as the ones before.
   // Before those rules: 3cf7caee01b7ae4f614d8693dccd233b7a78f93f8410004268b6a28c69b7d94f
   // Before it: b293e9f4416293ec8c555fe87c3ad1180610629932433e6efcd398266e3b4eaa
-  'v1-eaf46b6.vgsave': '28c4b50a98ba853e4b99db6fbc955e285c14b6d706701e676ae1c4c0af27fbf3',
-  'v2-7c29552.vgsave': '28c4b50a98ba853e4b99db6fbc955e285c14b6d706701e676ae1c4c0af27fbf3',
+  'v1-eaf46b6.vgsave': 'e4f48ce054b59d200429d512be2c0404b9d3ae7dfd04a79132b3f7ee0ecdf82e',
+  'v2-7c29552.vgsave': 'e4f48ce054b59d200429d512be2c0404b9d3ae7dfd04a79132b3f7ee0ecdf82e',
   // Fame (Task 3) moved neither. The stars of a person (Task 4) moved both, as planned
   // ("Scelte da confermare" 3): the opinion of every CEO was drawn again, once, so in games
   // where a name has a price the beliefs of the market head elsewhere month by month, and
@@ -225,7 +225,7 @@ const A_YEAR_ON: Record<string, string> = {
   // Then version 8 (see above). Before it, with the rules on the majority of a board and on the product already in place:
   // bff3e076eae4e1b6fbce9ebeb2ae08a2be938072e88b62134734a24668dffaad
   // Before the rules of longRun.ts: 7c5d4a48d50929adfd7fba3277dc3a521d0dcf90bf3ace18f77846353f297a26
-  'v4-5237c85.vgsave': '3838eeea9a787c5ddc34b7872131f3abdc165d563a05dccac50d7f2866b554a7',
+  'v4-5237c85.vgsave': '5de7e4065ac378a12e66d7a3f6b128d7bdc453c0696ab9a050634f6a4223d750',
   // At 9b3d60a and after Task 3: 00f5d53c6de07f3a9325e91c6c5628fa5aa7f7be60db2b1d43a615388c4ce494
   // After Task 4: f6d6cc0eb38f679b6cfd6407657bab8665a0e03bef27609a59b1cbe8c182acdb
   // After Task 5, unmoved by Task 6: 239e661e495303b53fb1f45903958f95f644c658b932b15d0c27b078d7ad53ac
@@ -237,7 +237,7 @@ const A_YEAR_ON: Record<string, string> = {
   // Then version 8 (see above). Before it, as for the game above:
   // eaa4ef3e6b4ca19195839038c2b993b5307e90d82dbc18958ebf02d08e966ac2
   // Before the rules of longRun.ts: 59f696bdbdde1d0a4a82bd173e5ac53e5108f51821ceeb399e4c1a493c7288d2
-  'v5-f7bf1d2.vgsave': 'f9272807f97f0460adc707c093a30fa6da641e78ff683e07cd73758f58120477',
+  'v5-f7bf1d2.vgsave': '41a58c941d7faa9f3a48e0621e0d30d97cb6b7ec405fdc2a07fd43d4ed696929',
 };
 
 function economyOf(w: World): string {

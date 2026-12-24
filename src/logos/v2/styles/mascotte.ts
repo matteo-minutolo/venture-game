@@ -1,30 +1,7 @@
 /** Characters: fat outline (fourth colour), one shadow and one light, eyes that look at somebody. */
-import { blob, curve, fill, fine, mirrored, oval, place, polygon, shade, stroke, type Drawing, type Part } from '../pen';
-
-const LINE = 3;
-const W = 3.4;
-/** A body with its outline; the shadow and the light stay inside it. */
-const solid = (c: number, d: string, shadow?: string, light?: string): Part[] => [
-  stroke(LINE, W * 2, d), fill(c, d),
-  ...(shadow === undefined ? [] : [{ ...shade(-0.2, fill(c, shadow)), inside: d }]),
-  ...(light === undefined ? [] : [{ ...shade(0.4, fill(c, light)), inside: d, fine: true }]),
-];
-const eye = (x: number, y: number, r: number, look = 0): Part[] => [
-  fill(2, oval(x, y, r, r * 1.28)), stroke(LINE, 1.6, oval(x, y, r, r * 1.28)),
-  fill(LINE, oval(x + r * (0.22 + look), y + r * 0.2, r * 0.56, r * 0.74)), fill(2, oval(x + r * (0.4 + look), y - r * 0.14, r * 0.2)),
-];
-const limb = (c: number, points: string, w = 5): Part[] => [stroke(LINE, w + 4, curve(points)), stroke(c, w - 1.5, curve(points))];
-/** A closed glove with its thumb up. */
-const glove = (x: number, y: number, s: number, turn = 0, mirror = false): Part[] => {
-  const to = (d: string) => place(d, x, y, s, turn, mirror);
-  return [
-    ...solid(2, to(blob('-8,-3 -4,-7 -4,-15 0,-18 4,-15 3,-7 9,-6 11,0 9,7 3,10 -5,9 -9,4'))),
-    stroke(LINE, 1.6, to(curve('4,-2.6 9.4,-2.4')), to(curve('4,1.4 9.6,1.6')), to(curve('3.4,5.2 8,5.4'))),
-  ];
-};
-const shoe = (x: number, y: number, mirror = false): Part[] => [
-  ...solid(1, place(blob('-5,-4 2,-5 8,-2 12,3 11,6! -5,6! -6,1'), x, y, 1, 0, mirror)), stroke(2, 1.6, place('M-4 4L9 4', x, y, 1, 0, mirror)),
-];
+import { blob, curve, fill, fine, mirrored, oval, polygon, shade, stroke, type Drawing } from '../pen';
+import { CATALOGUE } from './mascotte/index';
+import { eye, glove, limb, LINE, shoe, solid } from './mascotte/kit';
 
 const MANE = blob('50,3! 60,8 71,3! 74,12 86,10! 85,20 97,24! 90,33 99,43! 90,48 96,61! 85,62 86,75! 75,73 73,86! 63,83 58,95! 50,89 42,95! 37,83 27,86! 25,73 14,75! 15,62 4,61! 10,48 1,43! 10,33 3,24! 15,20 14,10! 26,12 29,3! 40,8', 0.3);
 const LION: Drawing = [
@@ -90,6 +67,7 @@ const CUP: Drawing = [
 ];
 
 export const MASCOTTE: Record<string, Drawing> = {
+  ...Object.fromEntries(Object.entries(CATALOGUE).map(([id, e]) => [id, e.drawing])),
   'lion.mascotte': LION, 'bird.mascotte': EAGLE, 'rocket.mascotte': ROCKET, 'drop.mascotte': DROP, 'cup.mascotte': CUP,
   'crown.mascotte': [
     ...solid(0, blob('16,84! 6,34! 28,54 50,14! 72,54 94,34! 84,84! 50,90', 0.2), blob('60,10 100,20 100,100 56,100 66,60'), blob('14,46 24,56 26,78 20,78')),

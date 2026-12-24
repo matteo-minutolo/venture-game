@@ -1,5 +1,6 @@
 /** Drawn as with a burin: paper (first colour) and ink (second), all shadows made of lines that swell and fade. */
 import { hash01 } from '../../../engine/rng';
+import { CATALOGUE } from './incisione/index';
 import { blob, curve, engrave, fill, fine, oval, place, polar, polygon, stroke, times, type Drawing, type Part, type Point } from '../pen';
 
 const PAPER = 0;
@@ -24,7 +25,7 @@ function clump(x: number, y: number, r: number, seed: number): Part[] {
 }
 
 const TRUNK = blob('42,60 45,72 44,82 38,90 26,96! 40,95 47,97! 52,94 60,97! 64,95 77,96! 64,90 57,82 56,70 60,58', 0.34);
-const TREE: Drawing = [
+const TREE = (): Drawing => [
   fill(PAPER, TRUNK), stroke(INK, 0.9, TRUNK),
   fill(INK, engrave(TRUNK, 17, (i, t) => {
     const x = 40 + i * 1.35;
@@ -52,7 +53,7 @@ const PEAK = polygon([[4, 80], [17, 62], [23, 57], [33, 40], [37, 36], [46, 17],
 const DARK = polygon([[51, 8], [55, 13], [59, 24], [66, 33], [71, 45], [79, 53], [86, 66], [97, 80], [58, 80], [63, 70], [55, 62], [60, 50], [51, 42], [55, 30], [49, 22]]);
 const GULLY = polygon([[37, 36], [42, 44], [38, 52], [44, 60], [38, 70], [42, 80], [22, 80], [30, 66], [27, 58], [33, 48]]);
 const LAKE = oval(50, 82, 48, 10);
-const MOUNTAIN: Drawing = [
+const MOUNTAIN = (): Drawing => [
   fill(PAPER, PEAK), stroke(INK, 1, PEAK),
   fill(INK, engrave(DARK, 46, (i, t) => [40 + i * 1.5 + t * 34, 4 + t * 80 - i * 0.2], (x, y) => clamp(0.62 + (x - 50) / 120 - (y - 40) / 260), 1.35, 70)),
   fine(fill(INK, engrave(DARK, 40, (i, t) => [100 - t * 52, 14 + i * 2.2 + t * 16], (x, y) => clamp((x - 50) / 60 - (y - 20) / 160 + 0.05) * 0.8, 0.8, 50))),
@@ -82,7 +83,7 @@ const swell = (y: number): Part[] => {
   const top = curve(`1,${y} 9,${y - 5} 17,${y} 25,${y - 5} 33,${y} 41,${y - 5} 50,${y} 59,${y - 5} 67,${y} 75,${y - 5} 83,${y} 91,${y - 5} 99,${y}`);
   return [stroke(INK, 1.1, top)];
 };
-const ANCHOR: Drawing = [
+const ANCHOR = (): Drawing => [
   ...tube(50, 24, 50, 88, 4.2), ...tube(25, 32, 75, 32, 3.4),
   fill(PAPER, oval(24, 32, 4.4), oval(76, 32, 4.4)), stroke(INK, 0.95, oval(24, 32, 4.4), oval(76, 32, 4.4)),
   fine(fill(INK, engrave(oval(24, 32, 4.4) + oval(76, 32, 4.4), 7, (i, t) => [18 + t * 64, 31 + i * 0.95], () => 0.8, 0.6, 80))),
@@ -132,7 +133,7 @@ const FACE = blob('50,20 60,21 69,28 71,38 68,48 66,58 63,68 57,76 50,79 43,76 3
 const half = (points: string) => [points, points.split(' ').map((p) => { const bang = p.endsWith('!') ? '!' : ''; const [x, y] = p.replace('!', '').split(','); return `${100 - Number(x)},${y}${bang}`; }).join(' ')];
 const both = (points: string) => half(points).map((p) => blob(p)).join('');
 const lines = (points: string) => half(points).map((p) => curve(p)).join('');
-const LION: Drawing = [
+const LION = (): Drawing => [
   ...mane(26, 25, 25, 4.6, 1), ...mane(24, 21, 21, 4.4, 2, 7.5, 367.5), ...mane(22, 17, 18, 4, 3),
   fill(PAPER, both('33,30 24,26 22,17 30,14 38,20')), stroke(INK, 0.9, both('33,30 24,26 22,17 30,14 38,20')), fill(INK, both('33,27 27,24 26.5,19 31,18 35,22')),
   fill(PAPER, FACE), stroke(INK, 0.9, FACE),
@@ -161,7 +162,7 @@ const ear = (x: number, y: number, turn: number, s: number, mirror = false): Par
     return [fill(PAPER, to(grain)), stroke(INK, 0.8, to(grain)), fine(stroke(INK, 0.6, to(curve('1.6,-3 2.2,-8 0.6,-14')), to(curve('0,-2 0.4,-8 0,-12')), to('M0 -17L0 -25')))];
   }).flat(),
 ];
-const BREAD: Drawing = [
+const BREAD = (): Drawing => [
   ...ear(30, 40, -38, 0.92), ...ear(70, 40, 38, 0.92, true), ...ear(50, 36, 0, 0.94),
   fill(PAPER, LOAF), stroke(INK, 1.1, LOAF),
   fill(INK, engrave(LOAF, 26, (i, t) => {
@@ -173,14 +174,14 @@ const BREAD: Drawing = [
 ];
 
 const CROWN = blob('12,80! 3,30! 26,52! 50,10! 74,52! 97,30! 88,80! 70,84 50,85.5 30,84', 0.3);
-const WAVES: Drawing = [
+const WAVES = (): Drawing => [
   fill(PAPER, blob('0,62! 9,52 17,58 25,52 33,58 41,52 50,58 59,52 67,58 75,52 83,58 91,52 100,62! 86,86 50,94 14,86', 0.36)),
   ...[62, 72, 82].flatMap(swell),
   fill(INK, engrave(blob('2,64! 25,58 50,62 75,58 98,64! 84,85 50,92 16,85', 0.3), 20, (i, t) => [t * 100, 58 + i * 1.9 + Math.sin(t * 38 + Math.floor(i / 5) * 0) * 2.4], (x, y) => clamp(0.6 + Math.sin(x * 0.38 + 1) * 0.5 - (y - 60) / 90), 0.9, 110)),
 ];
 
 const COG = polygon(times(12, (i): Point[] => [[-9, 39], [-6.5, 49], [6.5, 49], [9, 39]].map(([a, r]) => polar(50, 50, r!, i * 30 + a!))).flat());
-const GEAR: Drawing = [
+const GEAR = (): Drawing => [
   fill(PAPER, COG), stroke(INK, 1.3, COG),
   // Turned metal: the light goes round it.
   fine(fill(INK, engrave(COG, 90, (i, t) => polar(50, 50, 27 + t * 24, i * 4), (x, y) => clamp(0.28 + Math.cos(Math.atan2(y - 50, x - 50) * 2 - 0.6) * 0.75), 1.5, 30))),
@@ -189,9 +190,11 @@ const GEAR: Drawing = [
   fill(PAPER, oval(50, 50, 11)), stroke(INK, 1.2, oval(50, 50, 11)), fill(INK, oval(50, 50, 6)),
 ];
 
-export const INCISIONE: Record<string, Drawing> = {
+/** Made one by one when they are first seen: all of them together would keep the page waiting. */
+export const INCISIONE: Record<string, () => Drawing> = {
+  ...Object.fromEntries(Object.entries(CATALOGUE).map(([id, e]) => [id, e.drawing])),
   'tree.incisione': TREE, 'mountain.incisione': MOUNTAIN, 'anchor.incisione': ANCHOR, 'lion.incisione': LION, 'wheat.incisione': BREAD, 'waves.incisione': WAVES,
-  'crown.incisione': [
+  'crown.incisione': () => [
     fill(PAPER, CROWN), stroke(INK, 2.2, CROWN),
     fine(fill(INK, engrave(CROWN, 34, (i, t) => [2 + i * 2.9, 10 + t * 76], (x, y) => clamp((x - 42) / 60 + (y - 40) / 160), 2, 40))),
     fill(PAPER, oval(50, 10, 7), oval(4, 29, 6), oval(96, 29, 6)), stroke(INK, 2, oval(50, 10, 7), oval(4, 29, 6), oval(96, 29, 6)),

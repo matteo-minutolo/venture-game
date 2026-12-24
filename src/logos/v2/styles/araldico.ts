@@ -1,11 +1,8 @@
 /** Beasts and charges of a coat of arms: silhouettes with cut joints, tufts and claws. Everything faces left. */
 import { circle } from '../../geometry';
+import { CATALOGUE } from './araldico/index';
+import { claws, feather, over } from './araldico/kit';
 import { blob, curve, cut, cutLine, fill, fine, mirrored, oval, place, stroke, times, type Drawing, type Part } from '../pen';
-
-/** A limb laid over what is already there, with a thin gap all around it. */
-const over = (c: number, ...d: string[]): Part[] => [cutLine(2.6, ...d), fill(c, ...d)];
-
-const claws = (...at: [number, number, number][]) => at.map(([x, y, turn]) => place(blob('0,-2.2 6,0! 0,2.2 -1,0'), x, y, 1, turn)).join('');
 
 const LION_TAIL = 'M66 71C78 82 90 74 86 62C82 52 74 48 80 38';
 const LION: Drawing = [
@@ -30,11 +27,6 @@ const LION: Drawing = [
 ];
 
 function eagle(): Drawing {
-  const feather = (x0: number, y0: number, x1: number, y1: number, w: number) => {
-    const [dx, dy] = [x1 - x0, y1 - y0];
-    const long = Math.hypot(dx, dy);
-    return place(blob(`0,${-w * 0.45} ${long * 0.6},${-w * 0.62} ${long - 1},${-w * 0.3} ${long},${w * 0.45}! ${long * 0.6},${w * 0.5} 0,${w * 0.45}`), x0, y0, 1, (Math.atan2(dy, dx) * 180) / Math.PI);
-  };
   const tips: [number, number][] = [[36, 72], [27, 74], [18, 71], [10, 64], [5, 54], [2, 42], [2, 28], [6, 14]];
   const wing: Part[] = tips.flatMap(([x, y], i) => {
     const d = feather(38 - i * 1.6, 48 - i * 3.6, x, y, 9);
@@ -82,6 +74,7 @@ const ROPE: Drawing = (() => {
 })();
 
 export const ARALDICO: Record<string, Drawing> = {
+  ...Object.fromEntries(Object.entries(CATALOGUE).map(([id, e]) => [id, e.drawing])),
   'lion.araldico': LION,
   'bird.araldico': eagle(),
   'key.araldico': KEY,

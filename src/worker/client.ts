@@ -5,18 +5,18 @@ import type { Header } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
 import type { RescueCopy } from '../storage/file';
 import type { PackedWorld } from '../storage/saves';
-import type { FromWorker, Speed, TickNotice, ToWorker } from './protocol';
+import type { FromWorker, Speed, TickNotice, ToWorker, Unfit } from './protocol';
 
 interface Pending {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
 }
 
-/** The world does not pass the check made before every save. Its message says what is wrong, for a report. */
-export class DamagedWorldError extends Error {
-  constructor(readonly problems: string[]) {
+/** The world is not fit for a save, for the reason in `why`. Its message says more, for a report. */
+export class UnfitWorldError extends Error {
+  constructor(readonly why: Unfit, problems: string[]) {
     super(problems.slice(0, 10).join('; '));
-    this.name = 'DamagedWorldError';
+    this.name = 'UnfitWorldError';
   }
 }
 
@@ -56,7 +56,7 @@ export class SimClient {
     return this.request<CommandResult>((rid) => ({ t: 'command', rid, cmd }));
   }
 
-  /** The world ready to be stored; rejects if the simulation broke, or with `DamagedWorldError` if the world could not be loaded again. */
+  /** The world ready to be stored; rejects if the simulation broke, or with `UnfitWorldError` if the world cannot go into a save that opens. */
   pack(): Promise<PackedWorld> {
     return this.request<PackedWorld>((rid) => ({ t: 'pack', rid }));
   }
@@ -64,6 +64,11 @@ export class SimClient {
   /** A marked copy of the world as it is, even if it is damaged or the simulation broke. */
   rescue(): Promise<RescueCopy> {
     return this.request<RescueCopy>((rid) => ({ t: 'rescue', rid }));
+  }
+
+  /** Rejects what has been asked and not answered: the worker is not going to. */
+  abandon(): void {
+    this.fail(new Error('no answer'));
   }
 
   /** Ends the worker, and its game with it. What was asked and not answered yet is rejected. */
@@ -109,7 +114,7 @@ export class SimClient {
       const pending = this.requests.get(m.rid);
       this.requests.delete(m.rid);
       if (m.ok) pending?.resolve(m.value);
-      else pending?.reject(m.damaged === undefined ? new Error(m.error) : new DamagedWorldError(m.damaged));
+      else pending?.reject('unfit' in m ? new UnfitWorldError(m.unfit, m.problems) : new Error(m.error));
     }
   }
 

@@ -22,9 +22,17 @@ describe('export and import', () => {
   });
 
   it('mark in its name the copy of a damaged game', () => {
-    const copy = { data: new ArrayBuffer(1), problems: [], dateIso: '2155-03-01' };
+    const copy = { data: new ArrayBuffer(1), problems: [], dateIso: '2155-03-01', isDamaged: true };
     expect(damagedFile(copy, 'Prova: 1').name).toBe('Prova- 1 2155-03-01 DANNEGGIATA.vgsave');
     expect(damagedFile({ ...copy, dateIso: '' }, 'Prova').name).toBe('Prova DANNEGGIATA.vgsave');
+    expect(damagedFile({ ...copy, isDamaged: false }, 'Prova').name).toBe('Prova 2155-03-01 DA ESAMINARE.vgsave');
+  });
+
+  it('know the copy of a damaged game even when it is larger than any save may be', async () => {
+    const text = `{"damaged":{},"x":"${'x'.repeat(200)}"}`;
+    for (const file of [gzipped(text), new Blob([text])]) {
+      await expect(importFromFile(file, 100)).rejects.toMatchObject({ code: 'damaged' });
+    }
   });
 
   it('accept plain JSON', async () => {

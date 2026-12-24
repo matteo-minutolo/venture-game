@@ -917,11 +917,87 @@ describe('a damaged game', () => {
     expect(button(COPY)).toBeTruthy();
   });
 
+  test('with damage that only loading would find replaces no save either', async () => {
+    await playing();
+    const before = await allSaves();
+    await pass(1);
+    SmallWorker.last.handler.world!.rng.a = NaN;
+    await leavePage();
+    expect((await screen.findByTestId('save-trouble')).textContent).toContain(text.errors.gameDamaged);
+    expect(await allSaves()).toBe(before);
+  });
+
+  test('is not what a game too large to be saved is called', async () => {
+    await playing();
+    const { handler } = SmallWorker.last;
+    const real = handler.handle;
+    handler.handle = (m) => {
+      if (m.t !== 'pack') return real(m);
+      SmallWorker.last.onmessage?.({ data: { t: 'reply', rid: m.rid, ok: false, error: 'x', unfit: 'tooLarge', problems: ['x'] } });
+    };
+    await press('Esporta la partita in corso');
+    const trouble = await screen.findByTestId('save-trouble');
+    expect(trouble.textContent).toContain(text.errors.gameTooLarge);
+    expect(trouble.textContent).not.toMatch(/danneggiat/);
+    expect(button(BACK, trouble)).toBeTruthy();
+    await press('Scarica una copia', trouble);
+    await waitFor(() => expect(downloads).toHaveLength(1));
+  });
+
+  test('says so when the simulation does not answer any more, and going back works', async () => {
+    await playing();
+    damage();
+    await pass(100);
+    await leavePage();
+    const trouble = await screen.findByTestId('save-trouble');
+    const { handler } = SmallWorker.last;
+    handler.handle = () => {};
+    // A save that will never end must not keep the player from going back.
+    act(() => state().autosave!.acted());
+    await act(async () => void window.dispatchEvent(new Event('pagehide')));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(button(COPY, trouble));
+    await act(() => vi.advanceTimersByTimeAsync(89_000));
+    expect(button('Preparo la copia…')).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    vi.useRealTimers();
+    const crash = screen.getByRole('alert');
+    expect(crash.textContent).toContain(text.save.damaged.noAnswer);
+    expect(downloads).toHaveLength(0);
+    await press('Carica l’ultimo salvataggio');
+    await waitFor(() => expect(state().crash).toBeNull());
+    expect(today()).toBe('2027-01-01');
+  });
+
+  test('that is open in another tab too says why there is no going back from here', async () => {
+    await playing();
+    damage();
+    await pass(100);
+    await leavePage();
+    const trouble = await screen.findByTestId('save-trouble');
+    act(() => useStore.setState({ isTaken: true }));
+    expect(trouble.textContent).toContain(text.save.damaged.elsewhere);
+    expect(screen.queryByRole('button', { name: BACK })).toBeNull();
+  });
+
+  test('says that there is no good save only once it knows', async () => {
+    await playing();
+    act(() => {
+      useLibrary.setState({ games: null, saves: {} });
+      useStore.setState({ saveProblem: 'gameDamaged' });
+    });
+    const trouble = screen.getByTestId('save-trouble');
+    expect(trouble.textContent).not.toContain(text.save.damaged.noneGood);
+    act(() => useLibrary.setState({ games: [] }));
+    expect(trouble.textContent).toContain(text.save.damaged.noneGood);
+  });
+
   test('can be taken out after a crash and after the end', async () => {
     await playing();
     await act(async () => SmallWorker.last.crash());
     const crash = await screen.findByRole('alert');
     expect(crash.textContent).toContain('arriva al 1 gen 2027');
+    expect(crash.textContent).toContain(text.save.damaged.copyWhy);
     await press(COPY, crash);
     await waitFor(() => expect(downloads).toHaveLength(1));
 

@@ -1,5 +1,5 @@
 /** A game as a file the player keeps: the save, gzipped, with extension `.vgsave`. */
-import { deserialize, SaveError, serialize } from '../engine/save';
+import { DAMAGED_MARK, deserialize, SaveError, serialize } from '../engine/save';
 import type { World } from '../engine/types';
 import { gunzip, gzip, isGzip } from './gzip';
 
@@ -21,6 +21,8 @@ export interface RescueCopy {
   /** Empty if not even the day can be read. */
   dateIso: string;
   problems: string[];
+  /** False if the world is sound, and only cannot be saved. */
+  isDamaged: boolean;
 }
 
 /** The file to download; its `name` is made from that of the game. */
@@ -36,8 +38,9 @@ export function packedFile(data: BlobPart, name: string): File {
 }
 
 /** The file of a copy that cannot be played, which says so in its name too. */
-export function damagedFile({ data, dateIso }: RescueCopy, gameName: string): File {
-  return packedFile(data, [gameName, dateIso, 'DANNEGGIATA'].filter((part) => part !== '').join(' '));
+export function damagedFile({ data, dateIso, isDamaged }: RescueCopy, gameName: string): File {
+  const mark = isDamaged ? 'DANNEGGIATA' : 'DA ESAMINARE';
+  return packedFile(data, [gameName, dateIso, mark].filter((part) => part !== '').join(' '));
 }
 
 /** The world in a file, gzipped or plain JSON; stores nothing. Throws `SaveError`. */
@@ -50,6 +53,7 @@ export async function textOf(file: Blob, maxBytes = MAX_IMPORT_BYTES): Promise<s
   try {
     const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
     if (isGzip(head)) return await gunzip(file, maxBytes);
+    if ((await file.slice(0, DAMAGED_MARK.length).text()) === DAMAGED_MARK) throw new SaveError('damaged');
     if (file.size > maxBytes) throw new SaveError('corrupt', ['too large']);
     return await file.text();
   } catch (error) {

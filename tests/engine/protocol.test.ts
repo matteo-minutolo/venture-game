@@ -1,3 +1,4 @@
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
 import { syncBoard } from '../../src/engine/board';
 import { issueShares } from '../../src/engine/captable';
@@ -7,7 +8,7 @@ import { SaveError, serialize } from '../../src/engine/save';
 import { WORLD } from '../../src/engine/types';
 import { SimClient } from '../../src/worker/client';
 import { createSimHandler } from '../../src/worker/handler';
-import { importFromFile, textOf } from '../../src/storage/file';
+import { importFromFile } from '../../src/storage/file';
 import type { RescueCopy } from '../../src/storage/file';
 import { writePacked } from '../../src/storage/saves';
 import type { PackedWorld } from '../../src/storage/saves';
@@ -258,7 +259,71 @@ describe('sim handler', () => {
     const { handler, sent } = started();
     handler.world!.cash[handler.world!.companyIds[0]!]! += 1;
     handler.handle({ t: 'pack', rid: 1 });
-    expect(sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false, damaged: [expect.stringContaining('cash')] });
+    expect(sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false, unfit: 'damaged', problems: [expect.stringContaining('cash')] });
+  });
+
+  /** A small world with a player and some history, so that there is something of every kind in it. */
+  function grown() {
+    const s = setup();
+    s.handler.handle({ t: 'new', options: { seed: 1, scale: 0.02 }, player: PLAYER });
+    s.handler.handle({ t: 'speed', speed: 'max' });
+    s.handler.runSlice(400, clock(1));
+    s.handler.handle({ t: 'speed', speed: 0 });
+    s.sent.length = 0;
+    return s;
+  }
+
+  it('refuses to pack what loading would refuse', () => {
+    const { handler, sent } = grown();
+    const w = handler.world!;
+    const person = Object.values(w.persons).find((p) => p.deathDay === null)!;
+    const spoil: [string, () => () => void][] = [];
+    const at = <T, K extends keyof T>(name: string, record: T, key: K) =>
+      spoil.push([name, () => {
+        const before = record[key];
+        record[key] = NaN as T[K];
+        return () => void (record[key] = before);
+      }]);
+    for (const key of ['a', 'b', 'c', 'd'] as const) at(`rng.${key}`, w.rng, key);
+    for (const key of ['nextId', 'seed', 'startDay'] as const) at(key, w, key);
+    at('persons.id', person, 'id');
+    // In a save it would be null.
+    at('persons.deathDay', person, 'deathDay');
+    for (const [i, [name, set]] of spoil.entries()) {
+      const restore = set();
+      handler.handle({ t: 'pack', rid: i });
+      expect(sent.at(-1), name).toMatchObject({ t: 'reply', rid: i, ok: false, unfit: 'damaged' });
+      restore();
+    }
+  });
+
+  it('calls too large, and not damaged, a world whose save would be too long to open', async () => {
+    const sent: FromWorker[] = [];
+    const handler = createSimHandler((m) => sent.push(m), undefined, 100_000);
+    handler.handle({ t: 'new', options: OPTIONS, player: null });
+    handler.handle({ t: 'pack', rid: 1 });
+    await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false, unfit: 'tooLarge' }));
+    const { copy, written } = await rescued({ handler, sent, ticks: () => [] });
+    expect(copy).toMatchObject({ isDamaged: false, problems: [expect.stringContaining('100000')] });
+    expect(Object.keys(written)[0]).toBe('damaged');
+  });
+
+  it('says that it could not, and not that the world is damaged, when the save cannot be compressed', async () => {
+    const sent: FromWorker[] = [];
+    const handler = createSimHandler((m) => sent.push(m), () => Promise.reject(new Error('no memory')));
+    handler.handle({ t: 'new', options: OPTIONS, player: null });
+    handler.handle({ t: 'pack', rid: 1 });
+    await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ ok: false, unfit: 'failed', problems: ['Error: no memory'] }));
+  });
+
+  it('leaves in the copy a word for what cannot be written', async () => {
+    const s = started();
+    const world = s.handler.world!;
+    const [a, b] = world.companyIds as [number, number];
+    Object.assign(world.companies[a]!, { itself: world.companies[a] });
+    Object.assign(world.companies[b]!, { ceoId: undefined });
+    const { written } = await rescued(s);
+    expect(written).toMatchObject({ companies: { [a]: expect.stringContaining('TypeError'), [b]: { ceoId: 'undefined' } } });
   });
 
   /** The marked copy of the game under way, and what is written in it. */
@@ -268,7 +333,7 @@ describe('sim handler', () => {
     await vi.waitFor(() => expect(answer()).toMatchObject({ ok: true }));
     const copy = (answer() as { value: RescueCopy }).value;
     const file = new Blob([copy.data]);
-    return { copy, file, written: JSON.parse(await textOf(file)) as Record<string, unknown> };
+    return { copy, file, written: JSON.parse(gunzipSync(new Uint8Array(copy.data)).toString()) as Record<string, unknown> };
   }
 
   it('gives a marked copy of a world it refuses to pack, which says what is wrong and holds all the rest', async () => {
@@ -276,7 +341,7 @@ describe('sim handler', () => {
     const world = s.handler.world!;
     world.cash[world.companyIds[0]!]! += 1;
     const { copy, file, written } = await rescued(s);
-    expect(copy).toMatchObject({ dateIso: '2027-01-01', problems: [expect.stringContaining('cash')] });
+    expect(copy).toMatchObject({ isDamaged: true, dateIso: '2027-01-01', problems: [expect.stringContaining('cash')] });
     const { damaged, ...rest } = written;
     expect(Object.keys(written)[0]).toBe('damaged');
     expect(damaged).toEqual({ problems: copy.problems, day: world.day, broken: null, app: expect.any(String) });
@@ -294,7 +359,7 @@ describe('sim handler', () => {
     expect(() => s.handler.runSlice(2000, clock(1))).toThrow();
     s.handler.handle({ t: 'pack', rid: 1 });
     // The game says so in another way: it is not a world found damaged while saving.
-    expect(s.sent.at(-1)).not.toHaveProperty('damaged');
+    expect(s.sent.at(-1)).not.toHaveProperty('unfit');
     const { written } = await rescued(s);
     expect(written).toMatchObject({ macro: null, damaged: { broken: expect.stringContaining('TypeError') } });
   });
@@ -317,7 +382,7 @@ describe('sim handler', () => {
     const { handler, sent } = started();
     Object.assign(handler.world!, { rounds: null });
     handler.handle({ t: 'pack', rid: 1 });
-    expect(sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false, damaged: [expect.any(String)] });
+    expect(sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false, unfit: 'damaged', problems: [expect.any(String)] });
   });
 
   it('gives a copy of a world whose text is too long for a save', async () => {
@@ -329,7 +394,7 @@ describe('sim handler', () => {
     s.handler.handle({ t: 'pack', rid: 1 });
     stringify.mockRestore();
     const why = ['RangeError: Invalid string length'];
-    expect(s.sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false, damaged: why });
+    expect(s.sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false, unfit: 'tooLarge', problems: why });
     expect((await rescued(s)).copy.problems).toEqual(why);
   });
 

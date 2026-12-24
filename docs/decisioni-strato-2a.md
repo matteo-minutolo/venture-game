@@ -25,8 +25,9 @@ Il numero tra parentesi quadre serve solo a ritrovare la decisione. Le decisioni
 - **Avere la maggioranza delle azioni non dà da sola la maggioranza del consiglio.** È ciò che hai approvato con i posti protetti degli investitori. Misurato: tra chi possiede più di metà di un'azienda, il 12–15% non ha la maggioranza del consiglio; circa l'1% non ce l'ha nemmeno dopo aver nominato persone sue in tutti i posti da indipendente. Esempio: in un'azienda matura (7 posti) con il 60–79% hai 3 posti.
 - **I fondi ora chiedono un posto in consiglio quando investono**, se escono dall'aumento con almeno un quarto dell'azienda. Dopo tre aumenti di capitale circa quattro consigli su dieci hanno una maggioranza di investitori.
 - Anche gli altri soci ora propongono di cambiare l'amministratore, cercare un compratore o chiudere. Lo fanno di rado: circa tre volte ogni cento aziende in un anno.
-- Dopo un no, la stessa richiesta di vendita, chiusura o cambio dell'amministratore riposa circa un anno. Vale anche per te. Per il dividendo restano 90 giorni.
+- Dopo un no, la stessa richiesta di vendita, chiusura o cambio dell'amministratore riposa circa un anno. Vale anche per te. Per il dividendo restano 90 giorni. Per la rotta: la rotta respinta non si può chiedere di nuovo a quel consiglio per 90 giorni, da parte di nessuno; chi l'aveva chiesta non può chiedergli nessun'altra rotta per circa un anno, mentre gli altri soci possono.
 - Il Presidente può rinviare un punto di un trimestre, una volta sola. Non può rinviare il cambio dell'amministratore, la propria elezione, né l'aumento di capitale che l'azienda chiede.
+- **Una regola che avevi deciso non è ancora in vigore**: «il Presidente non può rinviare un punto chiesto dalla maggioranza dei consiglieri». Oggi il Presidente può rinviare di tre mesi, una volta, anche un punto chiesto da te quando hai 3 posti su 5. Sarà corretto nella prossima consegna. Cambiarlo tocca le regole del gioco e i giocatori di prova che comprano un consiglio: va fatto con la sua taratura.
 
 ### Quanto pesano le persone
 
@@ -68,7 +69,7 @@ Il numero tra parentesi quadre serve solo a ritrovare la decisione. Le decisioni
 - Dopo il voto che chiude un punto del consiglio la partita si salva subito. Prima bisognava aspettare un giorno. Se è sbagliata: nessun costo. [R72]
 - I fondi chiedono il posto in consiglio quando investono, ma solo se escono dall'aumento con almeno un quarto dell'azienda. Tu avevi scelto i posti protetti; senza la soglia otto consigli su dieci finivano agli investitori. Se è sbagliata: i fondatori perdono il consiglio troppo spesso o troppo di rado; un altro giro di taratura. [R73]
 - Avere la maggioranza delle azioni non dà da sola la maggioranza del consiglio: è la conseguenza voluta dei posti protetti, e la regola non è stata cambiata. Chi ha la maggioranza può ancora nominare gli indipendenti in assemblea. Se è sbagliata: con il 60–79% di un'azienda matura puoi essere messo in minoranza in consiglio; cambiare la regola richiede una nuova taratura. [R77]
-- Puoi chiedere al consiglio un cambio di rotta con il 10% delle quote: è un punto per la riunione successiva. Una rotta respinta blocca solo quella rotta. La rotta cambia al massimo una volta ogni due trimestri. Se è sbagliata: chi controlla un'azienda matura potrebbe guadagnare cambiando rotta avanti e indietro; un giocatore di prova lo tiene sotto controllo. [R67, R73, R74]
+- Puoi chiedere al consiglio un cambio di rotta con il 10% delle quote: è un punto per la riunione successiva. Una rotta respinta non si può chiedere di nuovo a quel consiglio per 90 giorni, da parte di nessuno; chi l'aveva chiesta non può chiedergli nessun'altra rotta per circa un anno, mentre gli altri soci possono: altrimenti un socio con il 10% terrebbe il consiglio occupato per sempre, una rotta alla volta. La rotta cambia al massimo una volta ogni due trimestri. Se è sbagliata: chi controlla un'azienda matura potrebbe guadagnare cambiando rotta avanti e indietro; un giocatore di prova lo tiene sotto controllo. [R67, R73, R74]
 - Se siedi nel consiglio di un'azienda che sta decidendo di comprarne un'altra, non puoi trattare le quote dell'altra finché il punto è aperto o rinviato, anche se vendi le tue azioni. Se avevi un'offerta in sospeso su quell'azienda, viene annullata e i soldi tornano. Se è sbagliata: per qualche settimana non puoi trattare quell'azienda. [R74, R76]
 
 ### Licenziamenti e proposte degli altri soci
@@ -134,18 +135,23 @@ Le prove di accettazione hanno trovato tre difetti, tutti corretti:
 - **L'elenco «già chiesto al consiglio» poteva rivelare che il consiglio aveva già quel punto sul tavolo**, dall'ordine delle righe. Ora l'ordine non dipende più da questo.
 - **Un avviso sbagliato sullo schermo**: vendendo e ricomprando lo stesso giorno le azioni che danno un posto restava scritto «hai perso il posto», anche con il posto di nuovo tuo; e un posto arrivato la mattina e perso lo stesso giorno restava «ottenuto». Ora l'avviso segue il posto.
 
-La prima correzione tocca una regola del motore dopo la prova finale. Riguarda solo ciò che viene risposto a te; i mondi senza giocatore restano identici, controllo per controllo.
+Il controllo finale ne ha trovati altri, corretti senza toccare le regole del gioco:
+
+- **Il pulsante «Sottoscrivi» finiva fuori dallo schermo** quando chiedevi un posto in consiglio in un aumento, anche su uno schermo normale. Ora il disegno del consiglio «prima e dopo» è nella conferma, e il pulsante resta nella finestra.
+- **Gli avvisi «hai ottenuto» o «hai perso un posto» restavano sullo schermo per sempre.** Ora se ne vanno da soli dopo dodici secondi, come gli altri; si possono sempre chiudere, e la notizia resta in *Notizie*.
+- **Un'offerta a un socio rifiutata non diceva perché.** Un fondatore tiene sempre almeno il 10% dell'azienda, a qualsiasi prezzo: ora lo dicono la conferma dell'offerta e la notizia del rifiuto.
+- **Tre frasi di questi documenti erano sbagliate**: che cosa blocca una rotta respinta, come comprare il 20%, il filtro «Vertici» che non esiste.
+
+La prima correzione delle prove di accettazione (il pulsante «Dividendo») tocca una regola del motore dopo la prova finale. Riguarda solo ciò che viene risposto a te; i mondi senza giocatore restano identici, controllo per controllo.
 
 ## Difetti minori lasciati aperti
 
 ### Che puoi notare giocando
 
-- Quando chiedi un posto in consiglio in un aumento di capitale, il disegno del consiglio «prima e dopo» occupa la colonna: nella finestra più piccola il pulsante «Sottoscrivi» finisce sotto e bisogna scorrere.
 - Se siedi in consiglio e chiedi tu un cambio di rotta, la scheda dell'azienda dice solo «Il consiglio sta già discutendo un cambio di rotta», senza dire che la richiesta è tua né la data. In *Decisioni* c'è tutto.
 - Una nomina a consigliere approvata mentre il consiglio vota risulta «Approvata», ma il posto arriva a votazione chiusa; a chi non siede non viene spiegato perché. Lo stesso se superi il 20% mentre quel consiglio vota: il posto arriva dopo, senza avviso fino ad allora.
 - L'anteprima del consiglio in un aumento suppone che il resto vada a nuovi soci senza posto. Ora che i fondi chiedono il posto, il consiglio vero può uscire diverso. Per questo è scritta con un «se».
 - I quadratini dell'anteprima non hanno una legenda: lo dicono le righe sotto.
-- L'avviso di un posto ottenuto o perso resta finché lo chiudi o apri l'azienda.
 - Se hai più posti e non voti entro la scadenza, risulti astenuto con tutti i tuoi posti e decidono gli altri.
 - Circa 2–3 consigli su cento restano per un po' senza Presidente (fino a uno su dieci alla vigilia di una riunione). La scheda lo dice.
 - Un amministratore licenziato può tornare, anni dopo, nella stessa azienda.
@@ -162,7 +168,7 @@ La prima correzione tocca una regola del motore dopo la prova finale. Riguarda s
 - Nel codice una regola («poche stelle bastano?») è ormai solo un altro nome di «l'azienda è in difficoltà»: da togliere o tenere sapendolo.
 - Il gruppo delle aziende in fase di crescita non è stato rimisurato a parte dopo la taratura.
 - Un giocatore di prova che controlla la rotta di un'azienda matura non si può giocare con nessuna delle tre partenze: gli sono stati dati 150 milioni.
-- Un anno in un mondo 25 volte più grande richiede 55 secondi (erano 43 prima di questa consegna; il limite è 90).
+- Un anno in un mondo 25 volte più grande richiede circa 60 secondi, erano circa 37 prima di questa consegna (il limite è 90).
 - Tre file del programma sono diventati molto lunghi (viste, testi, stile): da dividere.
 - Una prova che fa «un po' di tutto» richiede due minuti.
 - Il controllo «un mondo senza giocatore resta uguale» confronta il programma con sé stesso; lo coprono le impronte fissate.

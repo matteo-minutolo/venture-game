@@ -81,12 +81,13 @@ const newsOf = (w: World, kind: string) => w.news.filter((n) => n.kind === kind)
 
 describe('a world without a player', () => {
   it.each([
-    [1, 400, '59b3e78c557e1d4830ecf622787f40792e0033a1b54ed8797724ece7d91f3ab1'],
-    [7, 1200, '7a63dc87a8fbdfc81527b78167f29e69f8eac6c8bb023c9df31c72aecb00c85a'],
+    [1, 400, 'ca35e977597e46436fd9df1c664cf5db8bad2bc1d9059b116746a4a5f5fc4de4'],
+    [7, 1200, 'c6a6e549a8a6510c9368efb0a74539d783cf9dfe602423012c5ec4b1f57892db'],
   ])('lives the same life until its rules change on purpose (seed %i)', (seed, days, hash) => {
     // The hashes are taken again only when the rules or numbers of the world are meant to
     // change: last at the end of delivery 2A, when every company got a team and a board and
-    // the economy was calibrated again with them. What the player adds is left out.
+    // the economy was calibrated again with them; then with version 8, for the reasons given in
+    // sameWorld.test.ts. What the player adds is left out.
     // The news of who doubles its revenue came later, and takes nothing from the world: without it, all is as it was.
     const before = structuredClone(pack);
     before.params.model.growthNews.minRevenueY = Number.MAX_SAFE_INTEGER;

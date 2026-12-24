@@ -32,20 +32,26 @@ const fingerprint = (w: World) => createHash('sha256')
 /**
  * First taken at commit b4a22bf, before investors were sorted by day and names
  * counted, and found the same after. Taken again since, only when prices and the
- * numbers of the economy were changed on purpose: last at the end of delivery 2A,
+ * numbers of the economy were changed on purpose: at the end of delivery 2A,
  * when every company of the world got a team and a board and the economy was
- * calibrated again with them (docs/calibrazione-strato-2a.md).
+ * calibrated again with them (docs/calibrazione-strato-2a.md); and last with version 8,
+ * which changes who is there and no number of a company: no heir for an empty estate,
+ * idle people leave the scene, names of ended companies are not given again, dear shares
+ * are split; a small world, besides, has the births of its size, and all of them keep the
+ * dead and the careers elsewhere. With those four rules switched off three full worlds
+ * came out the same as before for thirty years, every account and price of every company
+ * and the generator; with them, 24 worlds were compared with 24 of before.
  */
 const BEFORE = [
   {
     seed: 7, scale: 0.3, days: 1200,
-    created: 'e7e5bba619aaa32fea8cd96fe97531f9196a0bd152731151113ae92c368a5e57',
-    later: '1c6e610a50e115a99f1bdefa2cc5aecdd01cbb8fdddef5a913705d24e50680e0',
+    created: '998beaa20726cde58de5adbe9ef402fe0aed51a782f53784764e60781cadc0c4',
+    later: '8eaec3f2d74a30621ec0269e106c94cdd8cb59de3ad4a2109ec2326eb3086891',
   },
   {
     seed: 1, scale: 1, days: 400,
-    created: 'ec37b46897048cd16298729edfff18f976a190b0901d22c5cef58a7d5abdccc0',
-    later: 'e413e7272cf827fec8f30259c009d962f15dc40864a7bd98d9a6c62834c338a2',
+    created: 'c69e8ce663dc67249144f7af11ed721cfece53594660216f34ebcdb2229b77f9',
+    later: '383e26971912fe430b707f26a66ecbe07cfcadc378483b03ffb4bbecb2f2b25a',
   },
 ];
 

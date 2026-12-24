@@ -39,7 +39,7 @@ function beforeTeams(name: string): any {
 
 it('has a real save of every published version', () => {
   expect(published.map((name) => JSON.parse(read(name)).version)).toEqual([1, 2, 4, 5, 6]);
-  expect(SAVE_VERSION).toBe(7);
+  expect(SAVE_VERSION).toBe(8);
 });
 
 /** Companies of each real save whose CEO is not the one it was founded with. */

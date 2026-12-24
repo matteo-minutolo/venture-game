@@ -500,6 +500,8 @@ export interface PlayerState {
 export interface World {
   version: number;
   seed: number;
+  /** Size of the world relative to that of the data pack: as many companies are born each year in proportion. */
+  scale: number;
   /** World content and tunable parameters, fixed at creation. */
   pack: DataPack;
   day: Day;

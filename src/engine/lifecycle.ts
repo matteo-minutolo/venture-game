@@ -198,7 +198,7 @@ export function stepFoundingMonth(w: World): void {
   };
 
   for (const sector of w.pack.sectors) {
-    const expected = Math.max(0, (sector.foundingRate / 12) * mood * (1 + cycle.founding * w.markets[sector.id]!.mood));
+    const expected = Math.max(0, ((w.scale * sector.foundingRate) / 12) * mood * (1 + cycle.founding * w.markets[sector.id]!.mood));
     const count = Math.floor(expected) + (chance(w, expected % 1) ? 1 : 0);
     for (let i = 0; i < count; i++) {
       const founders = Array.from({ length: randInt(w, 1, MAX_FOUNDERS) }, founder);

@@ -12,12 +12,13 @@
  */
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
+import { toLongShape } from './migrations/long';
 import { toTeamShape } from './migrations/team';
 import { THRESHOLDS } from './governance';
 import type { Motion, VoidWhy, World } from './types';
 import { upgradeLoaded } from './upgrade';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 /** From version n to n + 1. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- old shapes have no type
@@ -199,6 +200,8 @@ export const migrations: Record<number, (raw: any) => any> = {
       pack: { ...raw.pack, params: { ...raw.pack.params, team: { ...team, effects }, fame: { gainsShrinkAbove: 0.6, gainAtTop: 1, ...fame } } },
     };
   },
+  /** 8: a world fit to last for centuries (see `migrations/long.ts`). */
+  7: toLongShape,
 };
 
 /** `corrupt`: not a save at all; `tooNew`: from a later game; `invalid`: a save that cannot be played. */
@@ -221,11 +224,12 @@ export function serialize(w: World): string {
   return JSON.stringify({ ...w, version: SAVE_VERSION });
 }
 
-type Kind = 'integer' | 'record' | 'array' | 'integerOrNull' | 'recordOrNull';
+type Kind = 'integer' | 'positive' | 'record' | 'array' | 'integerOrNull' | 'recordOrNull';
 
 const SHAPE: Record<keyof World, Kind> = {
   version: 'integer',
   seed: 'integer',
+  scale: 'positive',
   pack: 'record',
   day: 'integer',
   startDay: 'integer',
@@ -264,6 +268,7 @@ const isRecord = (x: unknown): x is Record<string, unknown> =>
 
 const IS: Record<Kind, (x: unknown) => boolean> = {
   integer: Number.isSafeInteger,
+  positive: (x) => Number.isFinite(x) && (x as number) > 0,
   record: isRecord,
   array: Array.isArray,
   integerOrNull: (x) => x === null || Number.isSafeInteger(x),

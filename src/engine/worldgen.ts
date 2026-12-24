@@ -28,7 +28,7 @@ import type {
 } from './types';
 import { annualRevenue, trueValuation, trueValuePerShare } from './valuation';
 
-const WORLD_VERSION = 7;
+const WORLD_VERSION = 8;
 const DEFAULT_START = '2027-01-01';
 /** The youngest age at which a person can have invested. */
 const INVESTOR_MIN_AGE_DAYS = 22 * 366;
@@ -43,10 +43,11 @@ export interface NewGameOptions {
   scale?: number;
 }
 
-function emptyWorld(pack: DataPack, seed: number, day: Day, startDay: Day): World {
+function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, startDay: Day): World {
   return {
     version: WORLD_VERSION,
     seed,
+    scale,
     pack,
     day,
     startDay,
@@ -407,7 +408,7 @@ export function createWorld(pack: DataPack, o: NewGameOptions): World {
   const sized = (n: number) => Math.max(1, Math.round(n * scale));
 
   const startDay = dayFromIso(o.startIso ?? DEFAULT_START);
-  const w = emptyWorld(pack, o.seed, addMonths(startDay, -warmupMonths), startDay);
+  const w = emptyWorld(pack, o.seed, scale, addMonths(startDay, -warmupMonths), startDay);
   const pastHeat = liveThroughCycles(w, INDEX_MONTHS);
   createInvestors(w, sized(initialInvestors));
   createCompanies(w, sized(initialCompanies), pastHeat);

@@ -26,7 +26,7 @@ const pack = () => loadDataPack(rawFittizioIt);
  * like the log, the fingerprints are the same as before, so nothing else has moved.
  */
 const fingerprint = (w: World) => createHash('sha256')
-  .update(JSON.stringify({ ...w, pack: null, version: 0, attention: null, news: null, stories: undefined }))
+  .update(JSON.stringify({ ...w, pack: null, version: 0, scale: undefined, attention: null, news: null, stories: undefined }))
   .digest('hex');
 
 /**
@@ -108,7 +108,7 @@ describe('lookersToday', () => {
   };
 
   it('finds whom the rule finds, every day of every round', () => {
-    const w = createWorld(pack(), { seed: 3, scale: 0.2 });
+    const w = createWorld(pack(), { seed: 3, scale: 0.4 });
     const seen = { lookers: 0, holdersOnly: 0, everyone: 0 };
     for (let day = 0; day < 120; day++) {
       advanceDays(w, 1);
@@ -133,7 +133,7 @@ describe('lookersToday', () => {
   }, 60_000);
 
   it('leaves out only those for whom chooseTicket says no', () => {
-    const w = createWorld(pack(), { seed: 3, scale: 0.2 });
+    const w = createWorld(pack(), { seed: 3, scale: 0.4 });
     let left = 0;
     for (let day = 0; day < 60; day++) {
       advanceDays(w, 1);

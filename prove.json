@@ -1,0 +1,12 @@
+{ "soak": { "firstSeed": 1 },
+  "variants": {
+    "com'è": [],
+    "costi idea 2000": ["model.overheadM.idea=200000"],
+    "costi seed 5300": ["model.overheadM.seed=530000"],
+    "capitale 20-120": ["model.founding.seedCapital=[2000000,12000000]"],
+    "paghe seed": ["team.ceoPayM.seed=150000","team.execSalaryM.seed=200000"],
+    "fama 12-36": ["fame.initial=[0.12,0.36]"],
+    "lasciano 17%": ["team.quitYearly=0.17"],
+    "investitori 26%": ["model.investing.margin=0.26"]
+  },
+  "worlds": { "seeds": [1,2,3,4,5,6,7,8,9,10,11,12], "years": 50 } }

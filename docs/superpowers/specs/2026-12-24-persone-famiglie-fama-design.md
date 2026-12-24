@@ -48,8 +48,8 @@ Chi non studia e non lavora resta fermo. Un fallimento insegna qualcosa ma costa
 - **Esperienza e successi:** un ottimo affare o una grande crescita del valore di un'azienda può alzarlo di mezza stella. Vale poche volte nella vita, sempre più raro vicino alle cinque stelle, e solo per risultati veri: conta il guadagno realizzato o la crescita durata almeno due anni, non un prezzo salito per un mese. **[Proposta: i limiti contro le scorciatoie]**
 - **Età:** un giovane ha davanti più spazio di un anziano. Dai 45 anni la distanza che resta si accorcia piano; dopo i 70 anche le capacità di oggi calano lentamente. **[Proposta: le età]**
 
-### Una capacità o cinque **[Da decidere, §9]**
-Oggi ogni persona ha una sola capacità, usata per qualunque incarico. La proposta è darne cinque: **Guida, Finanza, Operazioni, Commerciale, Prodotto**. Un ottimo direttore finanziario può essere un amministratore mediocre, e la scelta di chi mettere dove diventa interessante. In elenco si vede solo quella che conta per il posto; tutte e cinque sulla scheda.
+### Cinque capacità **[Deciso, 24 dicembre 2026]**
+Oggi ogni persona ha una sola capacità, usata per qualunque incarico. Ne avrà cinque, ognuna con il valore di oggi e il proprio potenziale: **Guida, Finanza, Operazioni, Commerciale, Prodotto**. Un ottimo direttore finanziario può essere un amministratore mediocre, e la scelta di chi mettere dove diventa interessante. In elenco si vede solo quella che conta per il posto; tutte e cinque sulla scheda.
 
 ### Dove si costruisce
 Nella consegna B dello strato 2 (incarichi e carriera), che già prevede la crescita delle capacità. Nello strato 3 si aggiungono tratti e scuola. Vale per tutte le persone del mondo, che invecchiano e crescono come il giocatore: la media del mondo deve restare stabile nei secoli.
@@ -137,7 +137,7 @@ Regola da rispettare: una fortuna non deve crescere da sola per sempre. La frena
 
 ## 9. Decisioni del committente
 
-1. **Una capacità o cinque?** Consiglio cinque: rende le scelte sulle persone il centro del gioco. Costa circa mezza giornata in più nella consegna B. Va decisa prima, perché cambiarla dopo è più caro.
+1. **Una capacità o cinque?** Deciso il 24 dicembre 2026: cinque.
 2. **Quanto conta nascere bene?** Consiglio un vantaggio visibile ma superabile: il figlio di un genio parte in media mezza stella avanti nel potenziale, non di più.
 3. **Senza testamento si divide in parti uguali?** Consiglio sì: rende importante pensarci in tempo.
 

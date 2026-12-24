@@ -1244,6 +1244,7 @@ export const it = {
     tieNoChair: 'Oggi il consiglio non ha un Presidente: in caso di parità la proposta non passa.',
     deferredTo: 'Rinviato dal Presidente alla riunione del {date}. Può farlo una volta sola.',
     atMeeting: 'Se ne discute nella riunione del {date}.',
+    cannotPutOff: 'Lo chiede la maggioranza dei consiglieri: il Presidente non può rinviarlo.',
     notYetMeeting: 'Potrai votare dal giorno della riunione.',
     directors: 'Come hanno votato i consiglieri',
     directorVote: { yes: 'sì', no: 'no', none: 'non ha votato' },

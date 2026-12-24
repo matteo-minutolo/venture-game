@@ -21,10 +21,10 @@ function expectNoFortune({ after }: Results): void {
 function play(
   name: string, start: 'medium' | 'large', rule: (count: () => void) => Parameters<typeof playSeeds>[1], endowment = 0,
 ): Results & { times: number } {
-  let times = 0;
-  const results = playSeeds(name, rule(() => (times += 1)), SEEDS, { start, years: 5, endowment });
-  console.log(`${name}: ${times} times`);
-  return { ...results, times };
+  const tally = { n: 0 };
+  const results = playSeeds(name, rule(() => (tally.n += 1)), SEEDS, { start, years: 5, endowment, tally });
+  console.log(`${name}: ${tally.n} times`);
+  return { ...results, times: tally.n };
 }
 
 it.each([

@@ -501,9 +501,11 @@ describe('the player and a board', () => {
     const founder = mkPerson(w).id;
     const c = mkCompany(w, { ceoId: founder });
     const fund = mkFund(w).id;
-    issueShares(w, c.id, founder, 55_000);
+    // Half of the company, which gives no majority.
+    issueShares(w, c.id, founder, 50_000);
     w.day += 1;
     issueShares(w, c.id, fund, 45_000);
+    issueShares(w, c.id, mkPerson(w).id, 5_000);
     syncBoard(w, c);
     const m = item(w, c);
     expect(countVotes(w, m, fund)).toMatchObject({ outstanding: 4, playerShares: 2 });
@@ -595,9 +597,11 @@ describe('the day of a world', () => {
     const player = w.playerId!;
     const founder = mkPerson(w, { skill: 0.9 }).id;
     const c = mkCompany(w, { ceoId: founder, stage: 'mature' });
-    issueShares(w, c.id, founder, 55_000);
+    // Half of the company, which gives no majority.
+    issueShares(w, c.id, founder, 50_000);
     w.day += 1;
     issueShares(w, c.id, player, 45_000);
+    issueShares(w, c.id, mkPerson(w).id, 5_000);
     syncBoard(w, c);
     const mine = c.board!.seats.filter((seat) => seat.holderId === player).map((seat) => seat.personId);
     expect(mine).toHaveLength(2);

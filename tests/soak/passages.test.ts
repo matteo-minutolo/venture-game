@@ -4,9 +4,10 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { advanceDay, createWorld, loadDataPack, trueValuation } from '../../src/engine';
 import type { Stage } from '../../src/engine';
 import { balance } from '../../src/engine/ledger';
+import { whole } from './games';
 import { soakSeeds } from './players';
 
-it.each(soakSeeds(3))('no passage to another stage moves what a business is worth by more than a third in a day (seed %i)', (seed) => {
+it.each(soakSeeds(3))('no passage to another stage moves what a business is worth by more than a third in a day (seed %i)', (seed) => whole(() => {
   const w = createWorld(loadDataPack(rawFittizioIt), { seed });
   const before = new Map<number, { value: number; stage: Stage; listed: boolean }>();
   const moves: Record<string, number[]> = {};
@@ -29,4 +30,4 @@ it.each(soakSeeds(3))('no passage to another stage moves what a business is wort
     expect(Math.max(...all), passage).toBeLessThan(1.35);
   }
   expect(moves['growth to mature']!.length).toBeGreaterThan(5);
-}, 600_000);
+})(), 600_000);

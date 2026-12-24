@@ -5,7 +5,7 @@
  */
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { availableParallelism, tmpdir } from 'node:os';
+import { availableParallelism, homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { Check, Part } from './request';
 
@@ -16,7 +16,7 @@ export interface Piece { part: Exclude<Part, 'bench'>; shard: number; of: number
  * How many machines the tests are split among: one more of either would save little, since the
  * slowest file of each goes to one machine whole, and with these a check fits beside a soak.
  */
-const UNIT_MACHINES = 3, E2E_MACHINES = 3;
+const UNIT_MACHINES = 2, E2E_MACHINES = 2;
 
 /** What each machine does. The quick parts go before a share of the unit tests, all together. */
 export function piecesOf({ parts, path, name }: Check): Piece[][] {
@@ -58,6 +58,33 @@ export const command = (cwd: string, name: string, args: readonly string[], env:
     done({ ok: error === null, printed: `${stdout}\n${stderr}` });
   });
 });
+
+/**
+ * The browser tests measure what fits in the window, and that depends on the fonts: those of the
+ * machines where this game is written, where Inter stands for the font of the system.
+ */
+const FONTS = ['fonts-inter', 'fonts-dejavu-core', 'fonts-liberation', 'fonts-noto-color-emoji'];
+const FONT_RULES = `<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+${['system-ui', '-apple-system', 'Segoe UI', 'Helvetica Neue', 'sans-serif'].map((family) => (
+    `  <match target="pattern"><test name="family"><string>${family}</string></test><edit name="family" mode="prepend" binding="strong"><string>Inter</string></edit></match>`
+  )).join('\n')}
+</fontconfig>
+`;
+async function installFonts(): Promise<Ended> {
+  // Never on the computer of who tries these files by hand.
+  if (process.env.GITHUB_ACTIONS !== 'true') return { ok: true, printed: '' };
+  const folder = join(homedir(), '.config', 'fontconfig');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'fonts.conf'), FONT_RULES);
+  const install = () => command('.', 'sudo', ['apt-get', 'install', '-y', '--no-install-recommends', ...FONTS]);
+  const first = await install();
+  if (first.ok) return first;
+  // The list of packages of the machine may be old.
+  await command('.', 'sudo', ['apt-get', 'update']);
+  return install();
+}
 
 /** A commit in a new folder, with what it needs installed. */
 export async function folderOf(commit: string, name: string): Promise<string> {
@@ -103,6 +130,10 @@ export function readUnit(json: VitestJson, root: string): { passed: string[]; sk
   return { passed, skipped, failures };
 }
 
+/** Of the page that Playwright writes about a failure, what was to be seen: the rest is already known. */
+const pageIn = (text: string) => (text.split(/^# Page snapshot$/m)[1] ?? text.split(/^# Error details$/m)[1] ?? text).split(/^# /m)[0]!
+  .match(/```yaml\n([\s\S]*?)```/)?.[1]?.trim() ?? '(non descritta)';
+
 interface Spec {
   title: string; file: string; line: number;
   tests: { status: string; results: { status: string; error?: { message?: string; location?: { file: string; line: number } }; attachments: { name: string; path?: string }[] }[] }[];
@@ -128,7 +159,7 @@ export function readBrowser(
           failures.push({
             where: at === undefined ? `e2e/${file}:${line}` : `${plain(at.file, root)}:${at.line}`,
             test, message: cut(plain(error?.message ?? how, root), 1500),
-            ...(page === undefined ? {} : { page: cut(plain(read(page), root), 6000) }),
+            ...(page === undefined ? {} : { page: cut(pageIn(read(page)), 6000) }),
           });
         }
       }
@@ -170,8 +201,8 @@ async function perform(piece: Piece, { path, name, repeat }: Check, folder: stri
   const share = piece.of === 1 ? [] : [`--shard=${piece.shard}/${piece.of}`];
   if (piece.part === 'e2e') {
     // Only the part of the browser that shows no window, in the version the commit asks for.
-    const browser = await command(folder, 'npx', ['playwright', 'install', '--only-shell', 'chromium']);
-    if (!browser.ok) return report([browser], []);
+    const ready = await Promise.all([command(folder, 'npx', ['playwright', 'install', '--only-shell', 'chromium']), installFonts()]);
+    if (!ready.every(({ ok }) => ok)) return report(ready, []);
     const file = join(out, 'browser.json');
     const ended = await command(folder, 'npm', [
       'run', 'e2e', '--', ...(path === undefined ? [] : [path]), ...(name === undefined ? [] : ['-g', name]), ...share,

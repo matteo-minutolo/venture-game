@@ -8,9 +8,9 @@ import { readRequest } from '../../scripts/prove/request';
 const reference = 'a'.repeat(40);
 const check = (what: object) => readRequest(JSON.stringify({ check: what }), 'prove/x').check!;
 
-it('shares a check among six machines, and gives one to a single test', () => {
+it('shares a check among four machines, and gives one to a single test', () => {
   const machines = piecesOf(check({ reference }));
-  expect(machines).toHaveLength(6);
+  expect(machines).toHaveLength(4);
   expect(machines[0]!.map(({ part }) => part)).toEqual(['lint', 'typecheck', 'build', 'unit']);
   expect(piecesOf(check({ parts: ['lint'] }))).toHaveLength(1);
   expect(piecesOf(check({ parts: ['bench'], reference }))).toEqual([]);
@@ -54,9 +54,9 @@ it('finds those of a browser test too, with what was on the page', () => {
     suites: [{ title: 'a.spec.ts', specs: [{ title: 'good', file: 'a.spec.ts', line: 1, tests: tests('passed') }], suites: [{
       title: 'group', specs: [{ title: 'bad', file: 'a.spec.ts', line: 5, tests: tests('failed', { message: 'no button', location: { file: '/r/e2e/a.spec.ts', line: 9 } }) }],
     }] }],
-  }, '/r', () => 'heading "Home"');
+  }, '/r', () => '# Test info\n\n# Page snapshot\n\n```yaml\n- heading "Home"\n```\n\n# Test source\n');
   expect(read.passed).toEqual(['e2e/a.spec.ts: good']);
-  expect(read.failures).toEqual([{ where: 'e2e/a.spec.ts:9', test: 'group > bad', message: 'no button', page: 'heading "Home"' }]);
+  expect(read.failures).toEqual([{ where: 'e2e/a.spec.ts:9', test: 'group > bad', message: 'no button', page: '- heading "Home"' }]);
 });
 
 const piece = (more: Partial<PieceReport> = {}): PieceReport => ({

@@ -10,7 +10,8 @@
  *   npx tsx scripts/prove.ts <name> --again                                    only waits for the last run of that name and reads it
  *
  * The commit is pushed to the branch prove/<name>; no folder is touched. A new run of the same name
- * stops the one before. For a check, the commit need not contain these files; for the long tests it
+ * stops the one before. Long tests wait here for other long tests to end, so that checks always find
+ * machines free; checks start at once. For a check, the commit need not contain these files; for the long tests it
  * must. Ends with 0 only if everything passed.
  */
 import { execFileSync } from 'node:child_process';
@@ -32,6 +33,8 @@ const { values, positionals: [name] } = parseArgs({
     /** Added at the end of the message of the commit that is pushed. */
     note: { type: 'string', default: '' },
     again: { type: 'boolean', default: false },
+    /** Starts long tests even while others are on: both will take longer, and so will every check. */
+    subito: { type: 'boolean', default: false },
     verifica: { type: 'boolean', default: false },
     parti: { type: 'string' },
     solo: { type: 'string' },
@@ -47,6 +50,8 @@ const git = (args: string[], options: { input?: string; env?: Record<string, str
   execFileSync('git', args, { encoding: 'utf8', cwd: options.cwd, input: options.input, env: { ...process.env, ...options.env }, stdio: ['pipe', 'pipe', 'inherit'] }).trim()
 );
 const gh = (args: string[]) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 2 ** 30 });
+/** How the message of the commit of long tests begins. */
+const LONG = 'Prova in parallelo';
 const shaOf = (commit: string, cwd?: string) => git(['rev-parse', `${commit}^{commit}`], { cwd });
 
 /** The request for a check, from what was typed. */
@@ -83,13 +88,23 @@ function push(): string {
     const blob = git(['hash-object', '-w', '--stdin'], { input: request });
     git(['update-index', '--add', '--cacheinfo', `100644,${blob},prove.json`], { env });
     const tree = git(['write-tree'], { env });
-    const message = `${values.verifica ? 'Verifica' : 'Prova in parallelo'} "${name}" di ${base.slice(0, 7)}${values.note === '' ? '' : `\n\n${values.note}`}`;
+    const message = `${values.verifica ? 'Verifica' : LONG} "${name}" di ${base.slice(0, 7)}${values.note === '' ? '' : `\n\n${values.note}`}`;
     const commit = git(['commit-tree', tree, '-p', base], { input: message });
     // A final run never takes the place of another, not even one started in this moment elsewhere.
     git(['push', '--quiet', ...(finale ? [] : ['--force']), 'origin', `${commit}:refs/heads/${branch}`]);
     return commit;
   } finally {
     rmSync(folder, { recursive: true });
+  }
+}
+
+/** Waits for the long tests of others, told by the message of their commit. */
+async function waitForOthers(): Promise<void> {
+  for (let told = ''; ; await sleep(30_000)) {
+    const runs = JSON.parse(gh(['run', 'list', '--workflow', 'prove.yml', '--limit', '30', '--json', 'headBranch,displayTitle,status'])) as Record<string, string>[];
+    const on = runs.filter((r) => r.status !== 'completed' && r.headBranch !== branch && r.displayTitle!.startsWith(LONG)).map((r) => r.headBranch!);
+    if (on.length === 0) return;
+    if (told !== on.join()) console.log(`waiting for other long tests to end: ${told = on.join()}`);
   }
 }
 
@@ -120,9 +135,9 @@ function timesOf(run: Run, last: Job): string {
   ].join('\n');
 }
 
-/** Saves and prints what a job left in its log. */
+/** Saves and prints what a job left in its log: asked for by itself, it can be had before the whole run ends. */
 function read(run: Run, job: Job): void {
-  const files = readFiles(gh(['run', 'view', '--job', String(job.databaseId), '--log']));
+  const files = readFiles(gh(['api', `repos/{owner}/{repo}/actions/jobs/${job.databaseId}/logs`]));
   if (files['summary.md'] !== undefined) files['summary.md'] += `\n${timesOf(run, job)}\n${run.url}\n`;
   mkdirSync(out, { recursive: true });
   for (const [file, text] of Object.entries(files)) {
@@ -131,6 +146,7 @@ function read(run: Run, job: Job): void {
   }
 }
 
+if (!values.again && !values.verifica && !values.subito) await waitForOthers();
 const commit = values.again ? git(['ls-remote', 'origin', `refs/heads/${branch}`]).split('\t')[0]! : push();
 if (commit === '') throw new Error(`${branch} is not there`);
 const id = await find(commit);

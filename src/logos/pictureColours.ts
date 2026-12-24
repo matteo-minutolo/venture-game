@@ -1,12 +1,11 @@
-/** The colours of a picture, and pairs for a logo made from them. Works on bytes already read: it opens and sends nothing. */
-import { channels, contrast, distance, SWATCHES } from './colours';
+/** The colours of a picture. Works on bytes already read: it opens and sends nothing. */
+import { channels, distance } from './colours';
 
 const MOST_COLOURS = 5;
 /** Shades nearer than this are the same colour to the eye. */
 const SAME = 70;
 /** Less than this part of the picture is a detail. */
 const LEAST_PART = 0.03;
-const GOOD_CONTRAST = 3.6;
 
 /** From the pixels of a picture, four bytes each as a canvas gives them; the most telling colour first. */
 export function mainColours(pixels: Uint8ClampedArray): string[] {
@@ -33,17 +32,6 @@ export function mainColours(pixels: Uint8ClampedArray): string[] {
     return count * (0.15 + (Math.max(...parts) - Math.min(...parts)) / 255);
   };
   return groups.filter(({ count }) => count >= all * LEAST_PART).sort((a, b) => weight(b) - weight(a)).slice(0, MOST_COLOURS).map(({ hex }) => hex);
-}
-
-/** Pairs that can be read, those with both colours from the picture first. */
-export function pairsOf(colours: readonly string[]): { ground: string; ink: string }[] {
-  const both = colours.flatMap((ground) => colours.filter((ink) => contrast(ground, ink) >= GOOD_CONTRAST).map((ink) => ({ ground, ink })));
-  const mixed = colours.slice(0, 3).flatMap((colour) => (
-    [SWATCHES.white, SWATCHES.ivory, SWATCHES.black, SWATCHES.navy]
-      .filter((other) => contrast(colour, other) >= GOOD_CONTRAST)
-      .flatMap((other) => [{ ground: colour, ink: other }, { ground: other, ink: colour }])
-  ));
-  return [...both, ...mixed].filter((pair, i, all) => all.findIndex((p) => p.ground === pair.ground && p.ink === pair.ink) === i);
 }
 
 /**

@@ -1,6 +1,6 @@
 /** The colours of the selected element, one for each part of its drawing, and those of the whole logo. */
 import { fill } from '../../../../i18n/it';
-import { logoEditorIt } from '../../../../i18n/logoEditor.it';
+import { logoEditorIt, partNames } from '../../../../i18n/logoEditor.it';
 import { logosIt } from '../../../../i18n/logos.it';
 import { SWATCH_IDS, SWATCHES } from '../../../../logos/colours';
 import { kitOf, type StyleId } from '../../../../logos/v2/catalogue';
@@ -38,12 +38,12 @@ export function ColourPanel({ element: e, style, part, onPart, onFlash, onColour
       {e === undefined ? <p className="quiet">{logoEditorIt.fields.none}</p> : (
         <>
           <div className="colour-parts" role="group" aria-label={t.title}>
-            {[...e.colours.map((colour, i) => ({ i, colour })), { i: OUTLINE, colour: e.outline?.colour }].map(({ i, colour }) => (
+            {[...partNames(e).map((name, i) => ({ i, name, colour: e.colours[i] })).filter(({ name }) => name !== ''), { i: OUTLINE, name: t.outline, colour: e.outline?.colour }].map(({ i, name, colour }) => (
               <button
                 key={i}
                 type="button"
                 aria-pressed={part === i}
-                aria-label={i === OUTLINE ? fill(t.outlineOf, { name: nameOf(e), colour: colour === undefined ? t.none : colourName(colour) }) : fill(t.partOf, { n: String(i + 1), name: nameOf(e), colour: colourName(colour!) })}
+                aria-label={i === OUTLINE ? fill(t.outlineOf, { name: nameOf(e), colour: colour === undefined ? t.none : colourName(colour) }) : fill(t.partOf, { part: name, name: nameOf(e), colour: colourName(colour!) })}
                 onClick={() => onPart(i)}
                 onPointerEnter={() => onFlash(i === OUTLINE ? null : i)}
                 onPointerLeave={() => onFlash(null)}
@@ -51,7 +51,7 @@ export function ColourPanel({ element: e, style, part, onPart, onFlash, onColour
                 onBlur={() => onFlash(null)}
               >
                 <Chip colour={colour} outline={i === OUTLINE} />
-                <span>{i === OUTLINE ? t.outline : fill(t.part, { n: String(i + 1) })}</span>
+                <span>{name}</span>
               </button>
             ))}
           </div>

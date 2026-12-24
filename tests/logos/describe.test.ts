@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { contrast, hueOf, SWATCHES } from '../../src/logos/colours';
-import { PER_PAGE, proposeLogos, styleWish, understand, varyLogo } from '../../src/logos/describe';
-import type { Request } from '../../src/logos/describe';
-import { alikeAtAGlance, resemblance } from '../../src/logos/resemblance';
-import { readLogo } from '../../src/logos/rules';
-import { SYMBOL_IDS } from '../../src/logos/symbols';
+import { hueOf } from '../../src/logos/colours';
 import { SYMBOL_TAGS } from '../../src/logos/symbolTags';
-import type { Logo } from '../../src/logos/types';
-import { HARD, HELD_OUT, SAMPLES } from './descriptions';
-import type { Sample } from './descriptions';
+import { understand } from '../../src/logos/understand';
+import { subjectOf } from '../../src/logos/v2/library';
+import { likeness } from '../../src/logos/v2/likeness';
+import { HOLE, type LayeredLogo } from '../../src/logos/v2/model';
+import { drawnWish, mainFigure, PER_PAGE, proposeLogos, styleWish, varyLogo, type Request } from '../../src/logos/v2/propose';
+import { readSavedLogo, saveLogo } from '../../src/logos/v2/save';
+import { LEAD_IDS, leadOf, SUBJECT_IDS } from '../../src/logos/v2/subjects';
+import { HARD, HELD_OUT, SAMPLES, type Sample } from './descriptions';
 
 function request(text: string, name = 'Alvella', sector = 'alimentare'): Request {
   const { wishes, brands } = understand(text, name);
@@ -16,8 +16,10 @@ function request(text: string, name = 'Alvella', sector = 'alimentare'): Request
 }
 const logosFor = (text: string, page = 0, name?: string, sector?: string) => proposeLogos(request(text, name, sector), page).logos;
 const labels = (text: string, name = '') => understand(text, name).wishes.map((w) => (w.refused ? `non ${w.label}` : w.label));
-/** The symbols that are really seen, not only behind the letters. */
-const seen = (logos: Logo[]) => logos.filter((l) => l.layout !== 'letters' && l.layout !== 'backdrop').map((l) => l.symbol);
+const subjectsIn = (logo: LayeredLogo) => logo.elements.flatMap((e) => (e.kind === 'symbol' ? [subjectOf(e.id)] : []));
+const seen = (logos: LayeredLogo[]) => logos.flatMap(subjectsIn);
+const coloursIn = (logo: LayeredLogo) => logo.elements.flatMap((e) => e.colours).filter((c) => c !== HOLE);
+const canBeSaved = (logo: LayeredLogo) => { const back = readSavedLogo(JSON.parse(JSON.stringify(saveLogo(logo)))); return back !== null && JSON.stringify(saveLogo(back)) === JSON.stringify(saveLogo(logo)); };
 
 describe('understand', () => {
   it('finds things in plurals, with accents and with small mistakes', () => {
@@ -33,7 +35,7 @@ describe('understand', () => {
   });
 
   it('goes from an idea to what can show it', () => {
-    expect(understand('consegne veloci', '').wishes.flatMap((w) => Object.keys(w.symbols))).toEqual(expect.arrayContaining(['truck', 'bolt', 'swallow', 'wheel']));
+    expect(understand('consegne veloci', '').wishes.flatMap((w) => Object.keys(w.symbols))).toEqual(expect.arrayContaining(['truck', 'bolt', 'bird']));
     expect(understand('un albergo con vista mare', '').wishes.map((w) => w.label)).toContain('vista mare');
   });
 
@@ -47,8 +49,8 @@ describe('understand', () => {
   });
 
   it('says what it has no drawing for, offers the nearest, and lists what it did not use', () => {
-    const { nearest, unused } = understand('un lupo che ulula, zigrinato', '');
-    expect(nearest).toEqual([{ word: 'lupo', symbols: ['fox', 'dog'] }]);
+    const { nearest, unused } = understand('una giraffa che ulula, zigrinato', '');
+    expect(nearest).toEqual([{ word: 'giraffa', symbols: ['deer'] }]);
     expect(unused).toEqual(['ulula', 'zigrinato']);
   });
 
@@ -60,7 +62,7 @@ describe('understand', () => {
   it('does not take a named brand as something to draw', () => {
     const { brands, wishes } = understand('un baffo come la Nike', '');
     expect(brands.map((b) => b.word)).toEqual(['nike']);
-    expect(wishes.flatMap((w) => Object.keys(w.symbols))).not.toContain('sneaker');
+    expect(wishes.flatMap((w) => Object.keys(w.symbols))).toEqual([]);
     expect(seen(logosFor('una mela come quella della Apple'))).not.toContain('apple');
   });
 
@@ -71,91 +73,106 @@ describe('understand', () => {
     }
   });
 
-  it('has Italian words for every symbol', () => {
-    expect(SYMBOL_IDS.length).toBeGreaterThanOrEqual(220);
-    expect(SYMBOL_IDS.filter((id) => SYMBOL_TAGS[id].split(';')[0]!.trim() === '')).toEqual([]);
+  it('leads every known thing to a drawing, and every drawing has words', () => {
+    expect([...LEAD_IDS].sort()).toEqual(Object.keys(SYMBOL_TAGS).sort());
+    expect(LEAD_IDS.filter((id) => leadOf(id).to.length === 0)).toEqual([]);
+    expect(SUBJECT_IDS.filter((id) => !LEAD_IDS.some((l) => leadOf(l).to.includes(id)) && !['eagle', 'wolf'].includes(id))).toEqual([]);
+    expect(understand('un lupo e un’aquila', '').wishes.map((w) => w.figures)).toEqual([['wolf'], ['eagle']]);
+  });
+
+  it('knows two things in one picture from two choices', () => {
+    expect(understand('un leone con la corona', '').wishes.map((w) => w.joined)).toEqual([false, true]);
+    expect(understand('un leone o una corona', '').wishes.map((w) => w.joined)).toEqual([false, false]);
+    expect(understand('una mascotte, stile art déco', '').wishes.flatMap((w) => w.drawn)).toEqual(expect.arrayContaining(['mascotte', 'deco']));
   });
 });
 
 describe('proposeLogos', () => {
   it('gives the same proposals for the same description and page, and others for another page', () => {
-    const [a, b, c] = [logosFor('un leone blu'), logosFor('un leone blu'), logosFor('un leone blu', 1)];
+    const [a, b, c] = [logosFor('un leone verde'), logosFor('un leone verde'), logosFor('un leone verde', 1)];
     expect(a).toEqual(b);
     expect(c.filter((logo) => a.some((l) => JSON.stringify(l) === JSON.stringify(logo)))).toEqual([]);
   });
 
+  it('draws two things together where both were asked for', () => {
+    const logos = logosFor('un leone con la corona', 0, 'Alvella', 'fintech');
+    const crowned = logos.filter((l) => subjectsIn(l).includes('lion') && l.elements.some((e) => (e.kind === 'symbol' && subjectOf(e.id) === 'crown') || (e.kind === 'ornament' && e.id === 'corona')));
+    expect(crowned.length).toBeGreaterThanOrEqual(5);
+    expect(new Set(crowned.map((l) => l.style)).size).toBeGreaterThanOrEqual(4);
+  });
+
   it('keeps to the colours, the letters and the shapes asked for', () => {
-    const { red } = SWATCHES;
-    expect(logosFor('un sole rosso').every((l) => [l.ground, l.ink].includes(red))).toBe(true);
-    expect(logosFor('un sole, senza scritte').every((l) => l.layout === 'symbol')).toBe(true);
-    expect(logosFor('solo iniziali', 0, 'Anna Verdi').every((l) => l.layout === 'letters' && l.text.length <= 2)).toBe(true);
-    const inHexagon = logosFor('un’ape in un esagono').filter((l) => l.shape === 'hexagon');
-    expect(inHexagon.length).toBeGreaterThanOrEqual(6);
+    expect(logosFor('una balena rossa').every((l) => coloursIn(l).some((c) => ['red', 'pink', 'orange'].includes(hueOf(c))))).toBe(true);
+    expect(logosFor('un sole, senza scritte').every((l) => l.elements.every((e) => e.kind !== 'text'))).toBe(true);
+    expect(logosFor('solo iniziali', 0, 'Anna Verdi').every((l) => subjectsIn(l).length === 0 && l.elements.some((e) => e.kind === 'text' && e.text === 'AV'))).toBe(true);
+    const inShield = logosFor('un leone in uno scudo').filter((l) => l.elements.some((e) => e.kind === 'shape' && /^(scudo|distintivo)/.test(e.id)));
+    expect(inShield.length).toBeGreaterThanOrEqual(6);
   });
 
   it('never shows what was refused', () => {
     for (const page of [0, 1, 2]) {
-      const logos = logosFor('fattoria con mucche e galline, non rosso, niente cuori, niente mucche', page);
-      expect(logos.flatMap((l) => [hueOf(l.ground), hueOf(l.ink)])).not.toContain('red');
-      expect(seen(logos)).not.toContain('cow');
-      expect(seen(logos)).not.toContain('heart');
+      const logos = logosFor('fattoria con mucche e galline, non rosso, niente foglie, niente mucche', page);
+      expect(logos.flatMap(coloursIn).map(hueOf)).not.toContain('red');
+      for (const id of ['cow', 'leaf']) expect(seen(logos)).not.toContain(id);
+      // A drop that hides a leaf counts as one.
+      expect(logos.flatMap((l) => l.elements.map((e) => (e.kind === 'text' ? '' : e.id)))).not.toContain('drop.negativo');
     }
   });
 
-  it('follows the style that was chosen', () => {
-    const base = request('una casa');
+  it('follows the taste and the way of drawing that were chosen', () => {
+    const base = request('una farfalla');
     const elegant = proposeLogos({ ...base, wishes: [...base.wishes, styleWish('elegant', 'elegante')] }, 0).logos;
-    expect(elegant.filter((l) => ['fine', 'serif'].includes(l.face)).length).toBe(PER_PAGE);
+    expect(elegant.filter((l) => ['linea', 'deco', 'incisione', 'monogramma', 'negativo', 'sfumato', 'araldico'].includes(l.style)).length).toBeGreaterThanOrEqual(5);
+    const deco = proposeLogos({ ...base, wishes: [...base.wishes, drawnWish('deco', 'art déco')] }, 0).logos;
+    expect(deco.filter((l) => l.style === 'deco').length).toBeGreaterThanOrEqual(3);
   });
 
   it('uses the colours of a picture', () => {
-    const pair = { ground: '#123c69', ink: '#edc7b7' };
-    const logos = proposeLogos({ ...request('una casa'), pictureColours: [pair, { ground: pair.ink, ink: pair.ground }] }, 0).logos;
+    const { logos } = proposeLogos({ ...request('una casa'), pictureColours: ['#1fa35a'] }, 0);
     expect(logos).toHaveLength(PER_PAGE);
-    expect(logos.every((l) => [pair.ground, pair.ink].includes(l.ground))).toBe(true);
-    // With a colour asked for in words too, both are there.
-    const both = proposeLogos({ ...request('una casa verde'), pictureColours: [pair] }, 0).logos;
-    expect(both.some((l) => l.ground === pair.ground)).toBe(true);
-    expect(both.some((l) => l.ground !== pair.ground)).toBe(true);
+    expect(logos.every((l) => coloursIn(l).some((c) => hueOf(c) === 'green'))).toBe(true);
   });
 
-  it('answers real descriptions with valid, different logos that recall no known mark', () => {
+  it('answers real descriptions with eight valid, different logos, in different styles, that recall no known mark', () => {
+    let styles = 0;
+    let pages = 0;
     for (const { text, name, sector } of [...SAMPLES, ...HELD_OUT, ...HARD]) {
       for (const page of [0, 1]) {
         const logos = logosFor(text, page, name, sector);
         expect(logos, name).toHaveLength(PER_PAGE);
-        for (const [i, logo] of logos.entries()) {
-          expect(readLogo(logo)).toEqual(logo);
-          expect(resemblance(logo)).toBeNull();
-          expect(contrast(logo.ink, logo.ground)).toBeGreaterThan(1);
-          expect(logos.slice(0, i).some((l) => alikeAtAGlance(l, logo)), `${name} ${i}`).toBe(false);
+        for (const logo of logos) {
+          expect(canBeSaved(logo), name).toBe(true);
+          expect(likeness(logo)).toBeNull();
         }
-        expect(new Set(logos.map((l) => l.shape)).size, name).toBeGreaterThanOrEqual(name === 'Leone d’Oro' ? 2 : 4);
+        expect(new Set(logos.map((l) => JSON.stringify(l))).size).toBe(PER_PAGE);
+        styles += new Set(logos.map((l) => l.style)).size;
+        pages++;
       }
     }
-  });
+    expect(styles / pages).toBeGreaterThan(5.5);
+  }, 60_000);
 
-  it('shows the main idea of at least 85 descriptions out of 100', () => {
+  it('shows the main idea, or the nearest there is, of at least 90 descriptions out of 100', () => {
     const answers = ({ text, name, sector, fits }: Sample) => {
-      const shown = seen(logosFor(text, 0, name, sector));
-      return fits.length === 0 ? shown.length === 0 : shown.some((id) => (fits as string[]).includes(id));
+      const logos = logosFor(text, 0, name, sector);
+      const wanted = fits.flatMap((id) => leadOf(id).to);
+      return fits.length === 0 ? seen(logos).length === 0 : seen(logos).some((id) => wanted.includes(id));
     };
-    for (const samples of [SAMPLES, HELD_OUT, HARD]) {
-      expect(samples.filter(answers).length / samples.length).toBeGreaterThanOrEqual(0.85);
-    }
+    for (const samples of [SAMPLES, HELD_OUT, HARD]) expect(samples.filter(answers).length / samples.length).toBeGreaterThanOrEqual(0.9);
   });
 });
 
 describe('varyLogo', () => {
-  it('keeps the symbol and changes the rest a little', () => {
-    const from = request('un leone blu, non giallo');
+  it('keeps the figure and its style, and changes the rest', () => {
+    const from = request('una balena, non gialla');
     const base = proposeLogos(from, 0).logos[0]!;
     for (const page of [0, 1]) {
       const { logos } = varyLogo(base, from, page);
       expect(logos).toHaveLength(PER_PAGE);
-      expect(logos.every((l) => l.symbol === base.symbol && readLogo(l) !== null && resemblance(l) === null)).toBe(true);
+      expect(logos.every((l) => canBeSaved(l) && likeness(l) === null && subjectOf(mainFigure(l) ?? '') === subjectOf(mainFigure(base) ?? ''))).toBe(true);
+      expect(logos.filter((l) => l.style === base.style).length).toBeGreaterThanOrEqual(5);
       expect(new Set([base, ...logos].map((l) => JSON.stringify(l))).size).toBe(PER_PAGE + 1);
-      expect(logos.flatMap((l) => [hueOf(l.ground), hueOf(l.ink)])).not.toContain('yellow');
+      expect(logos.flatMap(coloursIn).map(hueOf)).not.toContain('yellow');
       expect(varyLogo(base, from, page).logos).toEqual(logos);
     }
   });

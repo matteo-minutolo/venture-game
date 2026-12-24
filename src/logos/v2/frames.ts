@@ -29,6 +29,7 @@ const STEPS = (by: number) => {
 
 export const SHAPES: Record<string, Drawing> = {
   disco: [fill(0, circle(50, 50, 50))],
+  smerlo: [fill(0, wave(47.5, 2.5, 28))],
   quadrato: [fill(0, rect(0, 0, 100, 100))],
   morbido: [fill(0, rect(0, 0, 100, 100, 24))],
   esagono: [fill(0, regular(6, 50))],
@@ -138,7 +139,6 @@ export const ORNAMENTS: Record<string, Drawing> = {
   ],
   stelle: [fill(0, ...[18, 50, 82].map((x) => star(x, 50, 13)))],
   onde: [stroke(0, 5, curve('0,42 12.5,36 25,42 37.5,48 50,42 62.5,36 75,42 87.5,48 100,42'), curve('12,58 25,52 37.5,58 50,64 62.5,58 75,52 88,58'))],
-  smerlo: [fill(0, wave(47.5, 2.5, 28))],
   puntini: [fill(0, ...times(5, (i) => circle(10 + i * 20, 50, i === 2 ? 7 : 4.5)))],
   svolazzo: [stroke(0, 3, curve('2,58 22,42 42,44 50,54 44,62 38,54 50,44 72,42 98,58'))],
   baffo: [fill(0, blob('0,60! 30,44 64,40 100,46! 70,48 40,54 14,66! 18,60 10,59', 0.36))],

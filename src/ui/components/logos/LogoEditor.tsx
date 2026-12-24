@@ -3,8 +3,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { it } from '../../../i18n/it';
 import { logoEditorIt } from '../../../i18n/logoEditor.it';
 import { logosIt as t } from '../../../i18n/logos.it';
-import { fromProposal, startingLogo } from '../../../logos/v2/compose';
 import type { LayeredLogo } from '../../../logos/v2/model';
+import { generateLogo } from '../../../logos/v2/propose';
 import { Segmented } from '../Segmented';
 import { DescribeLogo } from './DescribeLogo';
 import { LayerEditor } from './layers/LayerEditor';
@@ -14,11 +14,11 @@ import './logos.css';
 interface Props {
   company: string;
   sector: string;
-  /** The logo to start from; without one, an example that suits the sector. */
+  /** The logo to start from; without one, one made for its name and sector. */
   initial?: LayeredLogo;
   /** What is seen first: the drawing, unless said otherwise. */
   startWith?: 'draw' | 'describe';
-  /** From 0 to 1, for the first example. */
+  /** From 0 to 1, for the first proposal. */
   random?(): number;
   /** Given only logos that `readSavedLogo` accepts. */
   onSave(logo: LayeredLogo): void;
@@ -27,7 +27,7 @@ interface Props {
 
 export function LogoEditor({ company, sector, initial, startWith = 'draw', random = Math.random, onSave, onCancel }: Props) {
   const trade = it.sector[sector] ?? sector;
-  const history = useHistory<LayeredLogo>(() => initial ?? startingLogo(company, sector, trade, random));
+  const history = useHistory<LayeredLogo>(() => initial ?? generateLogo(Math.floor(random() * 2 ** 32), 0, company, sector));
   const [mode, setMode] = useState(startWith);
   const [chosen, setChosen] = useState(0);
   const drawing = useRef<HTMLDivElement>(null);
@@ -54,14 +54,14 @@ export function LogoEditor({ company, sector, initial, startWith = 'draw', rando
           company={company}
           sector={sector}
           onChoose={(proposal) => {
-            history.change(fromProposal(proposal));
+            history.change(proposal);
             setMode('draw');
             setChosen(chosen + 1);
           }}
         />
       </div>
       <div hidden={mode !== 'draw'} ref={drawing} tabIndex={-1} className="logo-draw">
-        <LayerEditor company={company} trade={trade} history={history} onSave={onSave} onCancel={onCancel} />
+        <LayerEditor company={company} trade={trade} sector={sector} history={history} onSave={onSave} onCancel={onCancel} />
       </div>
     </section>
   );

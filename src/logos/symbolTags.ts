@@ -1,10 +1,8 @@
 /**
- * The Italian words that call for each symbol: first what it is a picture of, then, after the semicolon, the ideas and
+ * Italian words by the thing they call for, which `v2/subjects.ts` leads to a drawing: first what it is a picture of, then, after the semicolon, the ideas and
  * trades it goes with. Singular is enough, plurals are made by `lexicon`. A star at the end stands for any ending.
  */
-import type { SymbolId } from './symbols';
-
-export const SYMBOL_TAGS: Record<SymbolId, string> = {
+export const SYMBOL_TAGS: Record<string, string> = {
   brackets: 'parentesi, codice; software, programma, programmatore, programmazione, sviluppo, sviluppatore, gestionale, sito, applicazione, informatica, web, svilupp*',
   prompt: 'terminale, riga di comando, cursore; software, programmatore, programmazione, informatica, codice, server, hacker, sistemista',
   network: 'rete, collegamento, connessione; nodo, intelligenza artificiale, internet, comunità, social, dati, comunicazione, collaborazione, piattaforma, conness*, colleg*, telecomunicazione',

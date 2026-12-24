@@ -22,7 +22,9 @@ export function smallForm(whole: LayeredLogo): { logo: LayeredLogo; box: Box } {
   const logo = { ...whole, elements: whole.elements.filter((e) => e.hidden !== true) };
   const symbols = logo.elements.filter((e) => e.kind === 'symbol');
   const texts = logo.elements.filter((e) => e.kind === 'text');
-  const largest = <T extends Element>(list: T[]) => list.reduce<T | null>((a, b) => (a === null || b.size > a.size ? b : a), null);
+  // By the room it takes: waves are wide and low, and are never what a logo is about if there is something else.
+  const area = (e: Element) => { const [, , w, h] = boundsOf(e); return w * h; };
+  const largest = <T extends Element>(list: T[]) => list.reduce<T | null>((a, b) => (a === null || area(b) > area(a) * 1.02 ? b : a), null);
   /** What stands on the ground: for a text the whole of it, not its first letter. */
   let stands: Element | null = null;
   let main: Element | null = largest(symbols.filter((e) => groundOf(logo, e) !== undefined)) ?? largest(symbols);

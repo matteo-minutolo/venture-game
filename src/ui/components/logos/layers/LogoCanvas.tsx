@@ -6,6 +6,7 @@ import { textParts } from '../../../../logos/v2/letters';
 import { drawingOf } from '../../../../logos/v2/library';
 import type { Element, LayeredLogo } from '../../../../logos/v2/model';
 import { renderLogo } from '../../../../logos/v2/render';
+import { useDrawings } from '../useDrawings';
 import { settle, snap, type Guide } from './geometry';
 import { GESTURE } from './useHistory';
 
@@ -25,7 +26,7 @@ const placeOf = (e: Element) => {
 };
 
 /** What can be pressed of one element, unseen, part by part. */
-const Hold = memo(function Hold({ element, index }: { element: Element; index: number }) {
+const Hold = memo(function Hold({ element, index }: { element: Element; index: number; isReady: boolean }) {
   if (element.hidden === true) return null;
   const parts = element.kind === 'text'
     ? textParts(element).map((l, i) => <path key={i} data-index={index} data-part={l.part.c} transform={`translate(${l.x} ${l.y}) rotate(${l.turn})`} d={`M-6 -8H${l.width + 6}V108H-6Z`} />)
@@ -62,7 +63,9 @@ export function LogoCanvas({ logo, selected, flash, label, emptyText, onSelect, 
   const gesture = useRef<Gesture | null>(null);
   const gestures = useRef(0);
   const [guides, setGuides] = useState<Guide[]>([]);
-  const body = useMemo(() => renderLogo(logo).body, [logo]);
+  const isReady = useDrawings(logo);
+  // Made again when the drawings it waited for have come.
+  const body = useMemo(() => (isReady ? renderLogo(logo).body : ''), [logo, isReady]);
   const [wide, tall] = [logo.width + 2 * MARGIN, 100 + 2 * MARGIN];
 
   /** Pixels for one measure of the field. */
@@ -137,7 +140,7 @@ export function LogoCanvas({ logo, selected, flash, label, emptyText, onSelect, 
       {/* Made by `renderLogo` out of numbers, colours that were checked and the drawings of the program: nothing typed gets in. */}
       <g pointerEvents="none" dangerouslySetInnerHTML={{ __html: body }} />
       {logo.elements.length === 0 && <text className="canvas-empty" x={logo.width / 2} y={50}>{emptyText}</text>}
-      <g className="canvas-hold">{logo.elements.map((e, i) => <Hold key={i} element={e} index={i} />)}</g>
+      <g className="canvas-hold">{logo.elements.map((e, i) => <Hold key={i} element={e} index={i} isReady={isReady} />)}</g>
       {chosen !== undefined && flash !== null && chosen.hidden !== true && <Flash element={chosen} part={flash} />}
       {guides.map((g) => (
         <path key={`${g.axis}${g.at}`} className="canvas-guide" d={g.axis === 'x' ? `M${g.at} ${-MARGIN}V${100 + MARGIN}` : `M${-MARGIN} ${g.at}H${logo.width + MARGIN}`} />

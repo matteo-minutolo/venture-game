@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import type { LayeredLogo } from '../../../logos/v2/model';
 import { renderLogo } from '../../../logos/v2/render';
+import { useDrawings } from './useDrawings';
 
 /** Pictures already made, by logo and form. The browser draws each of them once, however many rows of a list show it. */
 const made = new Map<string, string>();
@@ -38,6 +39,9 @@ interface Props {
 
 /** A layered logo as a picture, for lists, tiles and headings. */
 export const LayeredMark = memo(function LayeredMark({ logo, size, label = '', whole }: Props) {
+  const isReady = useDrawings(logo);
+  // An empty square of the same size meanwhile, so that nothing moves when the drawing comes.
+  if (!isReady) return <span className="layered-mark waiting" style={{ width: size, height: size }} role={label === '' ? undefined : 'img'} aria-label={label === '' ? undefined : label} />;
   return (
     <img className="layered-mark" src={pictureOf(logo, whole ?? isWhole(logo, size))} width={size} height={size} alt={label} decoding="async" draggable={false} />
   );

@@ -2,13 +2,15 @@
 import type { Mood } from './colours';
 import { CUES, corrected, FILLERS, formsOf, plain, REFUSALS, TURNS, wordsOf } from './italian';
 import type { Word } from './italian';
-import type { SymbolId } from './symbols';
 import { SYMBOL_TAGS } from './symbolTags';
 import type { ShapeId } from './types';
 import {
   BRANDS, COLOUR_WORDS, IDEAS, KINDS, LETTERS_ALONE, MOOD_WORDS, NEAREST, SHAPE_WORDS, SHOWN_WORDS, STYLE_WORDS,
 } from './vocabulary';
 import type { ColourWord, Showing, StyleId } from './vocabulary';
+import { DIRECT_WORDS, KIND_MEMBERS, leadOf, NEAR_WORDS, subjectsFor } from './v2/subjects';
+import { STYLES_SAID } from './v2/styleWords';
+import type { StyleId as DrawingStyle } from './v2/catalogue';
 
 /** Something asked for, or refused. The player can take each away. */
 export interface Wish {
@@ -17,55 +19,62 @@ export interface Wish {
   /** As the player said it, mistakes corrected. */
   label: string;
   refused: boolean;
-  /** How strongly it calls for each symbol; for a refusal, the symbols to leave out. */
-  symbols: Partial<Record<SymbolId, number>>;
+  /** How strongly it calls for each subject; for a refusal, the subjects to leave out. */
+  symbols: Record<string, number>;
   colours: ColourWord[];
   shapes: ShapeId[];
   styles: StyleId[];
   moods: Mood[];
   showing: Showing | null;
+  /** Ways of drawing that were named: "una mascotte", "stile art déco". */
+  drawn: DrawingStyle[];
+  /** What it names, where there is a drawing of it; empty where it only leads to one. */
+  figures: string[];
+  /** Said together with the thing before: "un leone con la corona". */
+  joined: boolean;
 }
 
 export interface Understood {
   wishes: Wish[];
   /** Words there is no drawing for, with the nearest there are. */
-  nearest: { word: string; symbols: SymbolId[] }[];
+  nearest: { word: string; symbols: string[] }[];
   /** Words that meant nothing here. */
   unused: string[];
   /** Names of others, whose marks are not imitated. */
-  brands: { word: string; symbols: SymbolId[] }[];
+  brands: { word: string; symbols: string[] }[];
 }
 
 interface Meaning {
-  direct: SymbolId[];
-  related: SymbolId[];
-  near: SymbolId[] | null;
-  brand: SymbolId[] | null;
+  direct: string[];
+  related: string[];
+  near: string[] | null;
+  brand: string[] | null;
   colours: ColourWord[];
   shapes: ShapeId[];
   styles: StyleId[];
   moods: Mood[];
   showing: Showing | null;
+  drawn: DrawingStyle[];
 }
 
 const LONGEST = 4;
 
 function nothing(): Meaning {
-  return { direct: [], related: [], near: null, brand: null, colours: [], shapes: [], styles: [], moods: [], showing: null };
+  return { direct: [], related: [], near: null, brand: null, colours: [], shapes: [], styles: [], moods: [], showing: null, drawn: [] };
 }
 
 interface Lexicon {
   /** Every form of every word known. */
   forms: Map<string, Meaning>;
   /** Beginnings that are enough, as "ripar" for ripariamo and riparatore. */
-  stems: [string, SymbolId[]][];
+  stems: [string, string[]][];
   /** Forms worth correcting a mistake to. */
   known: string[];
 }
 
 function buildLexicon(): Lexicon {
   const lemmas = new Map<string, Meaning>();
-  const stems = new Map<string, SymbolId[]>();
+  const stems = new Map<string, string[]>();
   // As descriptions are read: no accents, apostrophes or articles.
   const key = (word: string) => wordsOf(word).map((w) => w.text).join(' ') || plain(word);
   const at = (word: string) => {
@@ -74,34 +83,39 @@ function buildLexicon(): Lexicon {
     if (meaning === undefined) lemmas.set(lemma, (meaning = nothing()));
     return meaning;
   };
-  for (const [id, tags] of Object.entries(SYMBOL_TAGS) as [SymbolId, string][]) {
-    const [direct = '', related = ''] = tags.split(';');
-    for (const [words, kind] of [[direct, 'direct'], [related, 'related']] as const) {
-      for (const word of words.split(',').map((w) => w.trim()).filter(Boolean)) {
-        if (word.endsWith('*')) {
-          const stem = plain(word.slice(0, -1));
-          stems.set(stem, [...(stems.get(stem) ?? []), id]);
-        } else if (!at(word).direct.includes(id) && !at(word)[kind].includes(id)) at(word)[kind].push(id);
-      }
+  const push = (list: string[], ids: readonly string[]) => { for (const id of ids) if (!list.includes(id)) list.push(id); };
+  for (const [id, tags] of Object.entries(SYMBOL_TAGS)) {
+    const { exact, to } = leadOf(id);
+    const [named = '', around = ''] = tags.split(';');
+    for (const word of named.split(',').map((w) => w.trim()).filter(Boolean)) {
+      if (word.endsWith('*')) stems.set(plain(word.slice(0, -1)), [...(stems.get(plain(word.slice(0, -1))) ?? []), ...to]);
+      else if (exact) push(at(word).direct, to);
+      else { const m = at(word); push(m.near ??= [], to); }
+    }
+    for (const word of around.split(',').map((w) => w.trim()).filter(Boolean)) {
+      if (word.endsWith('*')) stems.set(plain(word.slice(0, -1)), [...new Set([...(stems.get(plain(word.slice(0, -1))) ?? []), ...to.slice(0, 2)])]);
+      else push(at(word).related, to.slice(0, 2));
     }
   }
-  for (const [word, symbols] of IDEAS) {
-    const { related } = at(word);
-    related.push(...symbols.filter((id) => !related.includes(id)));
-  }
-  for (const [word, symbols] of NEAREST) at(word).near = symbols;
-  for (const [word, symbols] of BRANDS) at(word).brand = symbols;
+  for (const [word, things] of IDEAS) push(at(word).related, subjectsFor(things));
+  for (const [word, things] of NEAREST) push(at(word).near ??= [], subjectsFor(things));
+  for (const [word, to] of NEAR_WORDS) at(word).near = to;
+  for (const [word, subject] of DIRECT_WORDS) push(at(word).direct, [subject]);
+  for (const [word, things] of BRANDS) at(word).brand = things.filter((id) => leadOf(id).exact).flatMap((id) => leadOf(id).to);
+  for (const [word, style] of STYLES_SAID) at(word).drawn.push(style);
   for (const [word, colour] of COLOUR_WORDS) at(word).colours.push(colour);
   for (const [word, moods] of MOOD_WORDS) at(word).moods.push(...moods);
   for (const [word, shapes] of SHAPE_WORDS) at(word).shapes.push(...shapes);
   for (const [word, showing] of SHOWN_WORDS) at(word).showing = showing;
   for (const [word, style] of STYLE_WORDS) at(word).styles.push(style);
 
+  // What there is a drawing of needs nothing in its place.
+  for (const meaning of lemmas.values()) if (meaning.direct.length > 0 || meaning.shapes.length > 0) meaning.near = null;
   // A plural never takes the place of a word that is in the list itself, as "porte" of "porta" and "porto".
   const forms = new Map(lemmas);
   const join = (a: Meaning, b: Meaning): Meaning => ({
     ...a, direct: [...new Set([...a.direct, ...b.direct])], related: [...new Set([...a.related, ...b.related])], near: a.near ?? b.near,
-    colours: [...a.colours, ...b.colours], shapes: [...a.shapes, ...b.shapes], styles: [...a.styles, ...b.styles], moods: [...a.moods, ...b.moods],
+    colours: [...a.colours, ...b.colours], shapes: [...a.shapes, ...b.shapes], styles: [...a.styles, ...b.styles], moods: [...a.moods, ...b.moods], drawn: [...a.drawn, ...b.drawn],
   });
   for (const [lemma, meaning] of lemmas) {
     if (meaning.brand !== null) continue;
@@ -180,6 +194,7 @@ function wishOf({ meaning, label }: Found, refused: boolean, strength: number, i
   const isColour = meaning.colours.length > 0 && !(isThing && meaning.direct.length > 0);
   const symbols: Wish['symbols'] = {};
   if (refused) {
+    for (const id of KIND_MEMBERS[plain(label)] ?? []) symbols[id] = 1;
     const kind = KINDS.has(plain(label));
     for (const id of meaning.direct.length === 0 || kind ? [...meaning.direct, ...(kind ? meaning.related : [])] : meaning.direct) symbols[id] = 1;
   } else if (!isColour) {
@@ -189,11 +204,15 @@ function wishOf({ meaning, label }: Found, refused: boolean, strength: number, i
   return {
     id: `${refused ? 'non ' : ''}${plain(label)}`, label, refused, symbols,
     colours: isColour ? meaning.colours : [], shapes: meaning.shapes, styles: meaning.styles, moods: meaning.moods, showing: meaning.showing,
+    drawn: meaning.drawn, figures: refused || isColour ? [] : meaning.direct, joined: false,
   };
 }
 
+/** Words that put two things in one picture. */
+const JOINTS = new Set('con e ed sopra sotto su sulla sul sulle sui dentro accanto insieme davanti dietro tiene regge porta'.split(' '));
+
 const saysSomething = (w: Wish) => (
-  Object.keys(w.symbols).length > 0 || w.colours.length > 0 || w.shapes.length > 0 || w.styles.length > 0 || w.moods.length > 0 || w.showing !== null
+  Object.keys(w.symbols).length > 0 || w.colours.length > 0 || w.shapes.length > 0 || w.styles.length > 0 || w.moods.length > 0 || w.showing !== null || w.drawn.length > 0
 );
 
 /** Generic words of company names, which are no hint of what to draw. */
@@ -206,9 +225,11 @@ export function understand(text: string, name: string): Understood {
   const add = (wish: Wish) => {
     const before = wishes.find((w) => w.id === wish.id);
     if (before === undefined) wishes.push(wish);
-    else for (const [id, value] of Object.entries(wish.symbols) as [SymbolId, number][]) before.symbols[id] = Math.max(before.symbols[id] ?? 0, value);
+    else for (const [id, value] of Object.entries(wish.symbols) as [string, number][]) before.symbols[id] = Math.max(before.symbols[id] ?? 0, value);
   };
 
+  /** Where the last thing to be drawn ended. */
+  let lastFigure = -1;
   let refusing: { word: string; found: Found | null } | null = null;
   let isAsked = false;
   for (let i = 0; i < words.length;) {
@@ -253,6 +274,11 @@ export function understand(text: string, name: string): Understood {
     else {
       const isDirect = meaning.direct.length > 0 || meaning.near !== null;
       const wish = wishOf(found, refused, (isAsked && isDirect ? ASKED : 1) * (word.isThing && isDirect ? THING : 1), word.isThing);
+      if (wish.figures.length > 0) {
+        const between = lastFigure < 0 ? null : words.slice(lastFigure, i + 1);
+        wish.joined = between !== null && between.length <= 4 && between.every((w) => w.after === '') && between.slice(0, -1).some((w) => JOINTS.has(w.text)) && !between.some((w) => w.text === 'o');
+        lastFigure = i + found.length;
+      }
       if (saysSomething(wish)) add(wish);
       if (meaning.near !== null && !refused && !nearest.some((n) => n.word === found.label)) nearest.push({ word: found.label, symbols: meaning.near });
     }

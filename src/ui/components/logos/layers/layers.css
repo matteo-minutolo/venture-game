@@ -1,5 +1,6 @@
 /* The editor with layers: three columns that fit 1280 by 720 without the page scrolling. */
 .layered-mark {
+  display: inline-block;
   flex: none;
   object-fit: contain;
 }

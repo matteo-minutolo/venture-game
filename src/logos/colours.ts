@@ -20,41 +20,6 @@ export const GAME_BACKGROUNDS = ['#162830', '#0f1c22', '#1e353f'] as const;
 
 export type Mood = 'cool' | 'deep' | 'fresh' | 'earth' | 'warm' | 'luxe' | 'vivid' | 'pale';
 
-export interface Pair {
-  ground: SwatchId;
-  ink: SwatchId;
-  mood: Mood;
-}
-
-const pairs = (mood: Mood, list: string): Pair[] => list.split(' ').map((pair) => {
-  const [ground, ink] = pair.split('/') as [SwatchId, SwatchId];
-  return { ground, ink, mood };
-});
-
-/** Ground / ink. */
-export const PAIRS: readonly Pair[] = [
-  ...pairs('cool', 'royal/white royal/ice petrol/aqua petrol/white teal/white sky/navy ice/royal ice/petrol silver/navy royal/mint teal/ivory aqua/petrol'),
-  ...pairs('deep', 'navy/white navy/sky navy/gold navy/aqua black/white graphite/yellow graphite/white navy/coral graphite/aqua black/orange navy/peach black/lime'),
-  ...pairs('fresh', 'forest/lime green/white forest/mint lime/forest mint/forest forest/white green/ivory sage/forest teal/mint mint/teal olive/ivory lime/navy'),
-  ...pairs('earth', 'olive/sand brown/sand cocoa/tan rust/ivory ochre/white sand/brown tan/cocoa brown/ivory sand/forest ivory/rust cocoa/peach sand/burgundy'),
-  ...pairs('warm', 'red/white rust/peach burgundy/peach orange/cocoa orange/black yellow/brown coral/cocoa red/ivory peach/burgundy yellow/burgundy burgundy/ivory peach/rust'),
-  ...pairs('luxe', 'black/gold black/ivory burgundy/sand ivory/black plum/sand cocoa/sand forest/sand black/blush ivory/burgundy sand/black burgundy/blush navy/sand'),
-  ...pairs('vivid', 'violet/white magenta/white violet/yellow plum/coral yellow/black magenta/blush coral/plum violet/mint yellow/violet yellow/navy plum/aqua orange/navy'),
-  ...pairs('pale', 'white/navy ivory/petrol blush/plum lilac/plum white/violet white/teal blush/burgundy white/magenta ivory/green lilac/navy white/graphite ivory/navy'),
-];
-
-/** The same for shapes with nothing inside, where both colours are seen straight on the game. */
-export const OPEN_PAIRS: readonly Pair[] = [
-  ...pairs('cool', 'sky/white aqua/white sky/ice silver/sky aqua/sky ice/aqua'),
-  ...pairs('deep', 'silver/white silver/gold orange/silver sky/yellow'),
-  ...pairs('fresh', 'lime/mint sage/ivory lime/white aqua/lime mint/lime'),
-  ...pairs('earth', 'tan/sand sage/sand tan/ivory sand/sage orange/sand'),
-  ...pairs('warm', 'coral/peach orange/yellow orange/white gold/peach coral/ivory yellow/orange'),
-  ...pairs('luxe', 'gold/ivory tan/blush gold/sand sand/ivory silver/ivory blush/white'),
-  ...pairs('vivid', 'coral/yellow lilac/aqua coral/lilac yellow/aqua orange/lilac lilac/white'),
-  ...pairs('pale', 'blush/ivory lilac/ice sage/mint peach/white ice/white silver/ice'),
-];
-
 export const isColour = (x: unknown): x is string => typeof x === 'string' && /^#[0-9a-f]{6}$/.test(x);
 
 export function channels(hex: string): [number, number, number] {

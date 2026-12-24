@@ -4,15 +4,15 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { fill } from '../../src/i18n/it';
 import { logoEditorIt as e } from '../../src/i18n/logoEditor.it';
 import { logosIt as t } from '../../src/i18n/logos.it';
-import { generateLogo } from '../../src/logos/generate';
-import type { Logo } from '../../src/logos/types';
 import type { LayeredLogo } from '../../src/logos/v2/model';
+import '../../src/logos/v2/styles';
 import { readSavedLogo, saveLogo } from '../../src/logos/v2/save';
 import { LayeredMark } from '../../src/ui/components/logos/LayeredMark';
 import { LogoEditor } from '../../src/ui/components/logos/LogoEditor';
-import { LogoMark } from '../../src/ui/components/logos/LogoMark';
 
 afterEach(cleanup);
+// Every step draws the logo and its tiles again, which takes long where other work is going on.
+vi.setConfig({ testTimeout: 30_000 });
 
 const LOGO: LayeredLogo = {
   style: 'geometrico', width: 100,
@@ -106,7 +106,7 @@ describe('LogoEditor', () => {
   test('gives an outline and takes it away', async () => {
     const { layer, press, saved } = open();
     layer('Leone');
-    press(/^Contorno di Leone/);
+    press(/^Bordo esterno, Leone/);
     press('Bianco');
     expect((await saved()).elements[1]!.outline).toEqual({ width: 2, colour: '#ffffff' });
     press(e.colours.noOutline);
@@ -134,13 +134,34 @@ describe('LogoEditor', () => {
     press(e.add.symbol);
     const search = (word: string) => fireEvent.change(screen.getByRole('searchbox'), { target: { value: word } });
     const list = () => screen.getByRole('group', { name: 'Stemma araldico' });
+    expect(within(list()).queryByRole('button', { name: /Mascotte/ })).toBeNull();
     search('gufo');
     expect(list().textContent).toContain('«gufo» non è ancora disegnato in questo stile.');
-    expect(within(list()).getByRole('button', { name: 'Aggiungi: Gufo' })).toBeTruthy();
-    search('tazza');
+    expect(within(list()).getByRole('button', { name: 'Aggiungi: Gufo, Mascotte' })).toBeTruthy();
+    search('');
+    press(e.add.showOthers);
     expect(within(list()).getByRole('button', { name: 'Aggiungi: Tazza, Mascotte' })).toBeTruthy();
     search('ornitorinco');
     expect(list().textContent).toContain('non è disegnato in nessuno stile');
+  });
+
+  test('names the parts of a drawing, and leaves out colours that show nowhere', () => {
+    const { layer } = open({ ...LOGO, elements: [...LOGO.elements, { kind: 'symbol', id: 'octopus.vintage', x: 50, y: 50, size: 50, colours: ['#ffffff', '#cccccc', '#aa3333'] }] });
+    const parts = () => within(screen.getByRole('group', { name: e.colours.title })).getAllByRole('button').map((b) => b.textContent);
+    layer('Leone');
+    expect(parts()).toEqual(['Criniera davanti', 'Criniera dietro', 'Muso', 'Fronte e naso', 'Bordo esterno']);
+    layer('Polpo');
+    expect(parts()).toEqual(['Occhi e ventose', 'Corpo', 'Bordo esterno']);
+    layer('Testo «ALVELLA»');
+    expect(parts()).toEqual(['Lettere', 'Bordo esterno']);
+  });
+
+  test('offers for a figured word only what can stand for one of its letters, and puts it there', async () => {
+    const { press, saved } = open({ style: 'scritta', width: 200, elements: [{ kind: 'text', text: 'ALVELLA', face: 'massiccio', x: 100, y: 50, size: 30, colours: ['#ffffff'] }] });
+    press(e.add.symbol);
+    expect(screen.queryByRole('button', { name: 'Aggiungi: Ape' })).toBeNull();
+    press('Aggiungi: Montagna');
+    expect((await saved()).elements.map((x) => (x.kind === 'text' ? x.text : x.id))).toEqual(['mountain.scritta', 'LVELLA']);
   });
 
   test('writes on an arc, crosses initials, and warns without blocking', async () => {
@@ -169,7 +190,7 @@ describe('LogoEditor', () => {
     const { press, saved } = open();
     press(/^Parti da questo: Uccello/);
     const logo = await saved();
-    expect(logo.elements.some((x) => x.kind === 'text' && x.text === 'alvella officine')).toBe(true);
+    expect(logo.elements.some((x) => x.kind === 'text' && /alvella/i.test(x.text))).toBe(true);
     press(e.canvas.undo);
     expect(await saved()).toEqual(LOGO);
   });
@@ -188,24 +209,5 @@ describe('LayeredMark', () => {
     const [large, larger] = [screen.getByRole('img', { name: 'Logo di Alvella' }), screen.getByRole('img', { name: 'Grande' })];
     expect(large.getAttribute('src')).toBe(larger.getAttribute('src'));
     expect(screen.getAllByRole('img')).toHaveLength(2);
-  });
-});
-
-describe('LogoMark', () => {
-  const OLD: Logo = { shape: 'circle', symbol: 'gear', text: 'AO', face: 'linear', ground: '#16264a', ink: '#ffffff', layout: 'above' };
-  test('has a name, or is only a decoration beside one', () => {
-    const { container, rerender } = render(<LogoMark logo={OLD} size={64} label="Logo di Alvella" />);
-    expect(screen.getByRole('img', { name: 'Logo di Alvella' }).getAttribute('width')).toBe('64');
-    rerender(<LogoMark logo={OLD} size={20} />);
-    expect(screen.queryByRole('img')).toBeNull();
-    expect(container.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
-  });
-
-  test('draws every generated logo without a gap in its data', () => {
-    for (let i = 0; i < 300; i++) {
-      const { container, unmount } = render(<LogoMark logo={generateLogo(3, i, 'Arvello Hub', 'media')} size={i % 2 === 0 ? 20 : 128} />);
-      expect(container.innerHTML).not.toMatch(/NaN|undefined|Infinity/);
-      unmount();
-    }
   });
 });

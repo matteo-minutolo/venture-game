@@ -69,6 +69,8 @@ function lineLetter(letter: string, f: LineFace): [d: string, right: number, sid
   const r = (B - X) / 2;
   const cy = (B + X) / 2;
   const D = 128 - h;
+  // A round end makes a dot of a point; a square one needs some length.
+  const DOT = f.square === true ? f.weight * 0.9 : 0.1;
   const a = r * 0.84;
   const o = (cx: number) => j('M', cx - r, cy, 'A', r, r, '0 1 1', cx + r, cy, 'A', r, r, '0 1 1', cx - r, cy, 'Z');
   const on = (cx: number, cyy: number, rx: number, ry: number, deg: number) => {
@@ -97,8 +99,8 @@ function lineLetter(letter: string, f: LineFace): [d: string, right: number, sid
     case 'f': return [j('M', L + 33, T, 'H', L + 28, 'A', 17, 17, '0 0 0', L + 11, T + 17, 'V', B, 'M', L, X, 'H', L + 30), L + 31, 'oo'];
     case 'g': return [o(L + r) + j('M', L + 2 * r, X, 'V', D - r, 'A', r, r, '0 0 1', on(L + r, D - r, r, r, 140)), L + 2 * r, 'rs'];
     case 'h': return [j('M', L, T, 'V', B) + arch(L), L + 2 * a, 'ss'];
-    case 'i': return [j('M', L, X, 'V', B, 'M', L, T + 2, 'V', T + 2.1), L, 'ss'];
-    case 'j': return [j('M', L + 12, X, 'V', D - 16, 'A', 16, 16, '0 0 1', L - 4, D, 'M', L + 12, T + 2, 'V', T + 2.1), L + 12, 'os'];
+    case 'i': return [j('M', L, X, 'V', B, 'M', L, T + 2, 'V', T + 2 + DOT), L, 'ss'];
+    case 'j': return [j('M', L + 12, X, 'V', D - 16, 'A', 16, 16, '0 0 1', L - 4, D, 'M', L + 12, T + 2, 'V', T + 2 + DOT), L + 12, 'os'];
     case 'k': return [j('M', L, T, 'V', B, 'M', L + 1.55 * r, X, 'L', L, cy + 9, 'M', L + 0.6 * r, cy, 'L', L + 1.7 * r, B), L + 1.7 * r, 'sd'];
     case 'l': return [j('M', L, T, 'V', B), L, 'ss'];
     case 'm': return [j('M', L, X, 'V', B) + arch(L) + arch(L + 2 * a), L + 4 * a, 'ss'];

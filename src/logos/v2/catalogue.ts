@@ -1,21 +1,21 @@
 /** What each style offers: its shapes, ornaments, typefaces and palettes. The one place where a style is switched off. */
 import { FACE_IDS } from './faces';
 import { ORNAMENTS, SHAPES } from './frames';
-import { PLAIN_SHAPES, PLAIN_SYMBOLS } from './plain';
-import { SYMBOLS } from './styles';
+import { DRAWINGS } from './drawings';
+import { styleOf } from './library';
 
 export const STYLE_IDS = [
-  'geometrico', 'linea', 'araldico', 'incisione', 'vintage', 'mascotte', 'sfumato', 'negativo', 'scritta', 'monogramma', 'intaglio', 'isometrico', 'deco', 'semplice',
+  'geometrico', 'linea', 'araldico', 'incisione', 'vintage', 'mascotte', 'sfumato', 'negativo', 'scritta', 'monogramma', 'intaglio', 'isometrico', 'deco',
 ] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 
 /**
  * SWITCH STYLES OFF HERE: put `false` and the style leaves the editor, with its drawings, shapes, ornaments and examples.
- * Logos already saved with it are still drawn. `semplice` is the old catalogue of pictograms.
+ * Logos already saved with it are still drawn.
  */
 const ON: Record<StyleId, boolean> = {
   geometrico: true, linea: true, araldico: true, incisione: true, vintage: true, mascotte: true, sfumato: true, negativo: true,
-  scritta: true, monogramma: true, intaglio: true, isometrico: true, deco: true, semplice: true,
+  scritta: true, monogramma: true, intaglio: true, isometrico: true, deco: true,
 };
 
 export interface StyleKit {
@@ -41,7 +41,7 @@ const KITS: Record<StyleId, StyleKit> = {
     'e9c169 16356b c8402f f3e6c4 f7ecd0', 'edc46b 8f1d2c f7ecd0 3a2413 f7ecd0', 'f3e6c4 134b63 e2b85c 0f3f4a f3e6c4', 'e8edf2 2f5d3a b9791f 1b2a20 f3e6c4', 'd8c3f0 4a2a6b e9c169 241238 f4ecff'),
   incisione: kit('finestra etichetta moneta scudoOvale', 'filetto alloro cartiglio', 'romano didone egizio',
     'f1e7d0 1d2a22 f1e7d0', 'e6ebe4 1b3040 e6ebe4', 'f0dcb0 2a1a10 f0dcb0', 'efc985 3b2110 f7e6c4', 'dfe7ee 28223f dfe7ee'),
-  vintage: kit('rondella corona losanga etichetta', 'fascia raggi onde stelle smerlo filetto', 'egizio stretto grottesco romano',
+  vintage: kit('rondella corona losanga etichetta smerlo', 'fascia raggi onde stelle filetto', 'egizio stretto grottesco romano',
     'f0dcb4 a83a24 1f3440 c9a56a f0dcb4', 'f2dfb8 1f5a4c e8743b d9a066 f2dfb8', 'f5e4c3 4a2618 d98a3d b8392b fff6e2', 'f4e6c8 17506b d8452e c9b182 f4e6c8', 'f3cf73 3a2a4f e4582f b9772a fff2d0'),
   mascotte: kit('scoppio distintivo fumetto disco', 'baffo stelle', 'corsa massiccio tondo',
     'ffb629 e2541f fff4dc 2b120c ffd23f', '1c4fa0 ffb81c f4f8ff 101c3a ffffff', '35b6f2 ff6b4a ffffff 0d2b52 ffffff', '2fbf9b 7a3d1e fff6e6 23160f fff6e6', 'ff5fa2 7a3ff2 fff0f8 2a0f3d ffe14d'),
@@ -59,18 +59,11 @@ const KITS: Record<StyleId, StyleKit> = {
     'fff3e0 ff6b4a 2b3a67 58c08a ffffff', '4d8dff ffc53d ff6b57 1d2f66 ffffff', '6fc276 8b86a8 ffffff 2f8fd0 ffffff', '8c6bff 2ee6c8 ffd166 3a2a7a ffffff', 'ff8fa3 5b6cff ffe08a 3b2f63 ffffff'),
   deco: kit('arcoDeco scalini ottagono rombo', 'filettoDeco raggi', 'deco filo nastro',
     'e6c884 2c8c86 e6c884', 'e9d7b0 c8553d e9d7b0', 'dfe6ea 3f7fd1 dfe6ea', 'e6c884 8fae6a e6c884', 'e8b9a0 6b4a8f f6e3d6'),
-  semplice: {
-    shapes: Object.keys(PLAIN_SHAPES), ornaments: ['filetto'], faces: FACE_IDS.filter((f) => ['grottesco', 'massiccio', 'tondo', 'stretto', 'romano', 'egizio'].includes(f)),
-    palettes: [['#1f4fbf', '#ffffff', '#5fb4ec'], ['#6fd3c7', '#0d4d5c', '#ffffff'], ['#f6cf47', '#5a3825', '#fff4d8'], ['#cf2f35', '#ffffff', '#fac7a0'], ['#6a45b8', '#ffffff', '#cdbcf0']],
-  },
 };
 
 export const STYLES_ON: readonly StyleId[] = STYLE_IDS.filter((id) => ON[id]);
 export const isStyleOn = (id: string) => (STYLES_ON as readonly string[]).includes(id);
-export const kitOf = (style: string): StyleKit => KITS[style as StyleId] ?? KITS.semplice;
-
-export const subjectOf = (id: string) => id.split('.')[0]!;
-export const styleOf = (id: string) => id.split('.')[1] ?? '';
+export const kitOf = (style: string): StyleKit => KITS[style as StyleId] ?? KITS.geometrico;
 
 export interface Offer {
   kind: 'symbol' | 'shape' | 'ornament';
@@ -82,7 +75,7 @@ export interface Offer {
 /** What there is of one kind: that of the style itself, and that of the other styles that are on. */
 export function offersOf(kind: Offer['kind'], style: StyleId): { own: Offer[]; others: Offer[] } {
   const all: Offer[] = kind === 'symbol'
-    ? [...Object.keys(SYMBOLS), ...Object.keys(PLAIN_SYMBOLS)].map((id) => ({ kind, id, style: styleOf(id) as StyleId })).filter((o) => isStyleOn(o.style))
+    ? Object.keys(DRAWINGS).map((id) => ({ kind, id, style: styleOf(id) as StyleId })).filter((o) => isStyleOn(o.style))
     : listed(kind, style);
   return { own: all.filter((o) => o.style === style), others: all.filter((o) => o.style !== style) };
 }
@@ -106,6 +99,6 @@ export const facesFor = (style: StyleId) => [...KITS[style].faces, ...FACE_IDS.f
 
 /** Names in the kits that no drawing answers to; empty, or a test says so. */
 export const missingDrawings = () => STYLE_IDS.flatMap((s) => [
-  ...KITS[s].shapes.filter((id) => !Object.hasOwn(SHAPES, id) && !Object.hasOwn(PLAIN_SHAPES, id)), ...KITS[s].ornaments.filter((id) => !Object.hasOwn(ORNAMENTS, id)),
+  ...KITS[s].shapes.filter((id) => !Object.hasOwn(SHAPES, id)), ...KITS[s].ornaments.filter((id) => !Object.hasOwn(ORNAMENTS, id)),
   ...KITS[s].faces.filter((id) => !FACE_IDS.includes(id)),
 ]);

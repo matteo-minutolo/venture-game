@@ -1,15 +1,18 @@
 /** Where a logo is put together out of layers: what can be added, the drawing itself, its elements and their colours. */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { fill } from '../../../../i18n/it';
 import { logoEditorIt } from '../../../../i18n/logoEditor.it';
 import { logosIt } from '../../../../i18n/logos.it';
 import { kitOf, STYLE_IDS, type Offer, type StyleId } from '../../../../logos/v2/catalogue';
-import { inksFor, legibleOn, repaint, shortName } from '../../../../logos/v2/compose';
+import { inksFor, legibleOn, repaint, replaceLetter, shortName } from '../../../../logos/v2/compose';
+import { figuredWord } from '../../../../logos/v2/layouts';
+import { styleOf } from '../../../../logos/v2/library';
 import { textWidth } from '../../../../logos/v2/letters';
 import { ELEMENTS_MAX, HOLE, type Element, type LayeredLogo } from '../../../../logos/v2/model';
 import { readSavedLogo, saveLogo } from '../../../../logos/v2/save';
 import { remarksOn, type Remark } from '../../../../logos/v2/under';
+import { useDrawings } from '../useDrawings';
 import { LayeredMark } from '../LayeredMark';
 import { AddPanel } from './AddPanel';
 import { ColourPanel, OUTLINE } from './ColourPanel';
@@ -22,19 +25,20 @@ import type { useHistory } from './useHistory';
 import './layers.css';
 
 const t = logoEditorIt;
-const styleIn = (logo: LayeredLogo): StyleId => (STYLE_IDS as readonly string[]).includes(logo.style) ? logo.style as StyleId : 'semplice';
+const styleIn = (logo: LayeredLogo): StyleId => (STYLE_IDS as readonly string[]).includes(logo.style) ? logo.style as StyleId : 'geometrico';
 const WIDTHS: [number, string][] = [[100, t.canvas.square], [150, t.canvas.medium], [220, t.canvas.wide]];
 
 interface Props {
   company: string;
   trade: string;
+  sector: string;
   history: ReturnType<typeof useHistory<LayeredLogo>>;
   /** Given only logos that a saved game accepts. */
   onSave(logo: LayeredLogo): void;
   onCancel(): void;
 }
 
-export function LayerEditor({ company, trade, history, onSave, onCancel }: Props) {
+export function LayerEditor({ company, trade, sector, history, onSave, onCancel }: Props) {
   const { value: logo, change, undo, redo, canUndo, canRedo } = history;
   const [picked, setPicked] = useState<number | null>(null);
   const [part, setPart] = useState(0);
@@ -65,6 +69,14 @@ export function LayerEditor({ company, trade, history, onSave, onCancel }: Props
     select(behind ? 0 : logo.elements.length);
   };
   const addOffer = ({ kind, id }: Offer) => {
+    if (kind === 'symbol' && styleOf(id) === 'scritta') {
+      // Into the word that is there, or into a new one with the name of the company.
+      const made = replaceLetter(logo, id, ELEMENTS_MAX, selected);
+      const word = made === null ? figuredWord(shortName(company), id, 'massiccio', kitOf('scritta').palettes[0]![0]!, inksFor(style, kind, id)) : null;
+      if (made !== null) change(made.logo);
+      else if (word !== null) change(word);
+      if (made !== null || word !== null) { select(made?.at ?? null); return; }
+    }
     const e: Element = { kind, id, x: logo.width / 2, y: 50, size: kind === 'shape' ? 96 : 60, colours: inksFor(style, kind, id) };
     // A shape goes under what is there; the rest must be seen on it.
     if (kind === 'shape') add(e, true);
@@ -132,9 +144,20 @@ export function LayerEditor({ company, trade, history, onSave, onCancel }: Props
     run();
   };
 
+  // The same functions at every step, each doing what is right for the logo of that moment.
+  const now = useRef({ addOffer, addText, change, logo, select });
+  useLayoutEffect(() => { now.current = { addOffer, addText, change, logo, select }; });
+  const adding = useMemo(() => ({
+    style: (s: StyleId) => now.current.change({ ...now.current.logo, style: s }, 'style'),
+    offer: (o: Offer) => now.current.addOffer(o),
+    text: (face: string) => now.current.addText(face),
+    example: (example: LayeredLogo) => { now.current.change(example); now.current.select(null); },
+  }), []);
+
   // While something is dragged, small sizes and remarks follow at the end of each step rather than hold it back.
   const settled = useSettled(logo);
-  const remarks = useMemo(() => remarksOn(settled), [settled]);
+  const isReady = useDrawings(settled);
+  const remarks = useMemo(() => (isReady ? remarksOn(settled) : []), [settled, isReady]);
   const ready = useMemo(() => (settled.elements.some((e) => e.hidden !== true) ? readSavedLogo(JSON.parse(JSON.stringify(saveLogo(settled)))) : null), [settled]);
   const isCustom = !WIDTHS.some(([w]) => w === logo.width);
 
@@ -145,14 +168,12 @@ export function LayerEditor({ company, trade, history, onSave, onCancel }: Props
           style={style}
           company={company}
           trade={trade}
+          sector={sector}
           full={full}
-          onStyle={(s) => change({ ...logo, style: s }, 'style')}
-          onAdd={addOffer}
-          onText={addText}
-          onExample={(example) => {
-            change(example);
-            select(null);
-          }}
+          onStyle={adding.style}
+          onAdd={adding.offer}
+          onText={adding.text}
+          onExample={adding.example}
         />
         <section className="layer-previews" aria-label={t.preview.title}>
           <LayeredMark logo={settled} size={256} label={fill(logosIt.logoOf, { company })} />

@@ -1,13 +1,13 @@
 /** What can be put in the logo, with what belongs to the chosen style first. */
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { fill } from '../../../../i18n/it';
 import { answers, drawingName, logoEditorIt } from '../../../../i18n/logoEditor.it';
 import { facesFor, isStyleOn, kitOf, offersOf, STYLES_ON, type Offer, type StyleId } from '../../../../logos/v2/catalogue';
 import { examplesOf, inksFor, shortName } from '../../../../logos/v2/compose';
 import { textWidth } from '../../../../logos/v2/letters';
+import { standsIn } from '../../../../logos/v2/propose';
 import { ELEMENTS_MAX, type LayeredLogo } from '../../../../logos/v2/model';
-import { PLAIN_STYLE } from '../../../../logos/v2/plain';
 import { Segmented } from '../../Segmented';
 import { LayeredMark } from '../LayeredMark';
 import { Grid } from './Grid';
@@ -23,6 +23,7 @@ interface Props {
   style: StyleId;
   company: string;
   trade: string;
+  sector: string;
   full: boolean;
   onStyle(style: StyleId): void;
   onAdd(offer: Offer): void;
@@ -30,7 +31,8 @@ interface Props {
   onExample(logo: LayeredLogo): void;
 }
 
-export function AddPanel({ style, company, trade, full, onStyle, onAdd, onText, onExample }: Props) {
+/** Hundreds of tiles: drawn again only when what they show is another, not at every step of a drag. */
+export const AddPanel = memo(function AddPanel({ style, company, trade, sector, full, onStyle, onAdd, onText, onExample }: Props) {
   const [tab, setTab] = useState<Tab>('examples');
   const [typed, setTyped] = useState('');
   const word = typed.trim();
@@ -65,39 +67,42 @@ export function AddPanel({ style, company, trade, full, onStyle, onAdd, onText, 
         options={[{ value: 'examples', label: t.examples }, { value: 'symbol', label: t.symbol }, { value: 'shape', label: t.shape }, { value: 'ornament', label: t.ornament }, { value: 'text', label: t.text }]}
       />
       {full && tab !== 'examples' && <p className="add-note">{fill(t.full, { max: String(ELEMENTS_MAX) })}</p>}
-      {tab === 'examples' && <Examples style={style} company={company} trade={trade} onExample={onExample} />}
+      {tab === 'examples' && <Examples style={style} company={company} trade={trade} sector={sector} onExample={onExample} />}
       {tab === 'text' && <Faces style={style} company={company} full={full} onText={onText} />}
-      {tab !== 'examples' && tab !== 'text' && <Drawings kind={tab} style={style} word={tab === 'symbol' ? word : ''} tile={tile} />}
+      {tab !== 'examples' && tab !== 'text' && <Drawings key={`${tab}-${style}`} kind={tab} style={style} company={company} word={tab === 'symbol' ? word : ''} tile={tile} />}
     </section>
   );
-}
+});
 
-function Drawings({ kind, style, word, tile }: { kind: Offer['kind']; style: StyleId; word: string; tile(offer: Offer, named?: boolean): ReactNode }) {
+function Drawings({ kind, style, company, word, tile }: { kind: Offer['kind']; style: StyleId; company: string; word: string; tile(offer: Offer, named?: boolean): ReactNode }) {
   const { own, others } = useMemo(() => offersOf(kind, style), [kind, style]);
-  const fits = (o: Offer) => word === '' || answers(o.id, word);
-  const [mine, drawn, plain] = [
-    own.filter(fits), others.filter((o) => o.style !== PLAIN_STYLE && fits(o)),
-    // Hundreds of them: only for who looks for a subject, or chose their style.
-    word === '' ? [] : others.filter((o) => o.style === PLAIN_STYLE && fits(o)),
-  ];
+  // Every style is loaded on its own: the others wait until somebody asks for them.
+  const [isWide, setWide] = useState(false);
+  const isWord = kind === 'symbol' && style === 'scritta';
+  const name = shortName(company);
+  const fits = (o: Offer) => (word === '' || answers(o.id, word)) && (o.style !== 'scritta' || standsIn(name, o.id));
+  const [mine, drawn] = [own.filter(fits), others.filter(fits)];
   return (
     <Grid label={logoEditorIt.style[style]} className="add-list">
-      {word !== '' && mine.length === 0 && <p className="add-note">{fill(drawn.length + plain.length === 0 ? t.nothing : t.missing, { word })}</p>}
+      {word !== '' && mine.length === 0 && <p className="add-note">{fill(drawn.length === 0 ? t.nothing : t.missing, { word })}</p>}
+      {isWord && word === '' && <p className="add-note">{fill(mine.length > 0 ? t.letterHelp : t.letterNone, { name })}</p>}
       {mine.length > 0 && <h4>{fill(t.own, { style: logoEditorIt.style[style] })}</h4>}
       <div className="add-tiles">{mine.map((o) => tile(o))}</div>
-      {drawn.length > 0 && <h4>{t.others}</h4>}
-      <div className="add-tiles">{drawn.map((o) => tile(o, true))}</div>
-      {plain.length > 0 && <h4>{t.plain}</h4>}
-      <div className="add-tiles">{plain.map((o) => tile(o))}</div>
+      {drawn.length > 0 && (word !== '' || isWide || kind !== 'symbol' ? (
+        <>
+          <h4>{t.others}</h4>
+          <div className="add-tiles">{drawn.map((o) => tile(o, true))}</div>
+        </>
+      ) : <button type="button" tabIndex={-1} className="add-more" onClick={() => setWide(true)}>{t.showOthers}</button>)}
     </Grid>
   );
 }
 
-function Examples({ style, company, trade, onExample }: { style: StyleId; company: string; trade: string; onExample(logo: LayeredLogo): void }) {
-  const examples = useMemo(() => examplesOf(style, company, trade), [style, company, trade]);
+function Examples({ style, company, trade, sector, onExample }: { style: StyleId; company: string; trade: string; sector: string; onExample(logo: LayeredLogo): void }) {
+  const examples = useMemo(() => examplesOf(style, company, trade, sector), [style, company, trade, sector]);
   return (
     <Grid label={t.examples} className="add-list">
-      <p className="add-note">{style === PLAIN_STYLE ? t.plainExamples : examples.length === 0 ? t.noExamples : t.exampleHelp}</p>
+      <p className="add-note">{examples.length === 0 ? t.noExamples : t.exampleHelp}</p>
       <div className="add-tiles large">
         {examples.map(({ key, logo }, i) => {
           const first = logo.elements.find((e) => e.kind === 'symbol') ?? logo.elements.find((e) => e.kind !== 'text');
@@ -135,5 +140,5 @@ function Faces({ style, company, full, onText }: { style: StyleId; company: stri
 }
 
 const sample = (text: string, face: string): LayeredLogo => ({
-  style: PLAIN_STYLE, width: 260, elements: [{ kind: 'text', text, face, x: 130, y: 50, size: Math.min(56, 250 / textWidth(text, face, 1)), colours: ['#ece6d6'] }],
+  style: 'geometrico', width: 260, elements: [{ kind: 'text', text, face, x: 130, y: 50, size: Math.min(56, 250 / textWidth(text, face, 1)), colours: ['#ece6d6'] }],
 });

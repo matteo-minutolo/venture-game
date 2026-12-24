@@ -3,7 +3,7 @@ import { setText, type PlacedGlyph } from './faces';
 import { flatten, within, type Point } from './pen';
 
 /** Side of the squares the letters are compared on. */
-const CELL = 2;
+const CELL = 2.8;
 
 /** Whether a point, from the left edge and the top of the letter, is on its ink. */
 function inkOf(g: PlacedGlyph): (x: number, y: number) => boolean {
@@ -84,24 +84,39 @@ export function underpasses(text: string, face: string, spacing: number, drop: n
   return found;
 }
 
+const laces = new Map<string, { spacing: number; drop: number }>();
+/** Every pair of capitals, in every face of the monograms. */
+const LACES_MAX = 3000;
+
 /**
  * How far apart, and how much one below the other, the letters of a monogram cross best: in at least two places, each about as small as two strokes
  * that meet, instead of one stem lying along the other.
  */
 export function laceOf(text: string, face: string): { spacing: number; drop: number } {
+  const key = `${face}/${text}`;
+  let found = laces.get(key);
+  if (found === undefined) {
+    if (laces.size >= LACES_MAX) laces.clear();
+    found = bestLace(text, face);
+    laces.set(key, found);
+  }
+  return found;
+}
+
+function bestLace(text: string, face: string): { spacing: number; drop: number } {
   const { glyphs } = setText(text, face, 0);
   if (glyphs.length < 2) return { spacing: 0, drop: 0 };
   const narrow = Math.min(...glyphs.map((g) => g.width));
   // Two letters made of straight strokes lie along one another when side by side: one is set lower.
   const drop = glyphs.some((g) => 'CGOQScgoqs'.includes(g.letter)) ? 0 : 38;
   let best = { spacing: 0, score: Infinity };
-  for (let share = 0.3; share <= 0.86; share += 0.04) {
+  for (let share = 0.3; share <= 0.86; share += 0.07) {
     let score = 0;
     const spacing = -Math.round(narrow * share + (glyphs[1]!.x - glyphs[0]!.width));
     for (let i = 1; i < glyphs.length; i++) {
       const found = crossingsOf(glyphs[i - 1]!, glyphs[i]!, glyphs[i]!.x - glyphs[i - 1]!.x + spacing, i % 2 === 1 ? drop : -drop);
       const longest = Math.max(0, ...found.map(({ box }) => Math.max(box[2] - box[0], box[3] - box[1])));
-      const slivers = found.filter((c) => c.cells < 12).length;
+      const slivers = found.filter((c) => c.cells < 6).length;
       score += (found.length - slivers < 2 ? 60 : 0) + Math.max(0, longest - 26) * 1.6 + slivers * 9 + Math.max(0, found.length - 4) * 6 + Math.abs(share - 0.5) * 30;
     }
     if (score < best.score) best = { spacing, score };

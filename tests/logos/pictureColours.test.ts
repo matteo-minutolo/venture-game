@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { contrast, distance, isColour } from '../../src/logos/colours';
-import { mainColours, pairsOf, pictureSize } from '../../src/logos/pictureColours';
+import { distance } from '../../src/logos/colours';
+import { mainColours, pictureSize } from '../../src/logos/pictureColours';
 
 /** A picture of blocks of colour, each as many pixels as said. */
 function pixels(...blocks: [string, number, number?][]): Uint8ClampedArray {
@@ -27,22 +27,6 @@ describe('mainColours', () => {
   it('finds nothing in nothing', () => {
     expect(mainColours(new Uint8ClampedArray())).toEqual([]);
     expect(mainColours(pixels(['#123456', 50, 0]))).toEqual([]);
-  });
-});
-
-describe('pairsOf', () => {
-  it('makes pairs that can be read out of any colours', () => {
-    for (const colours of [['#808080'], ['#1f4fbf', '#f6cf47'], ['#777777', '#7a7a7a', '#818181'], ['#ffffff'], ['#000000', '#010101']]) {
-      const pairs = pairsOf(colours);
-      expect(pairs.length).toBeGreaterThanOrEqual(2);
-      for (const { ground, ink } of pairs) {
-        expect(isColour(ground) && isColour(ink)).toBe(true);
-        expect(contrast(ground, ink)).toBeGreaterThanOrEqual(3.6);
-        expect(colours.includes(ground) || colours.includes(ink)).toBe(true);
-      }
-    }
-    expect(pairsOf(['#1f4fbf', '#f6cf47'])[0]).toEqual({ ground: '#1f4fbf', ink: '#f6cf47' });
-    expect(pairsOf([])).toEqual([]);
   });
 });
 

@@ -27,4 +27,17 @@ export function textParts(e: TextElement): { part: Part; turn: number; x: number
   });
 }
 
-export const textWidth = (text: string, face: string, size: number, spacing = 0) => (setText(text, face, spacing).width * size) / 100;
+const widths = new Map<string, number>();
+/** Enough for the names of several worlds; beyond it, it starts again. */
+const WIDTHS_MAX = 20_000;
+/** How wide a text is, its capitals `size` high. */
+export function textWidth(text: string, face: string, size: number, spacing = 0): number {
+  const key = `${face}/${spacing}/${text}`;
+  let wide = widths.get(key);
+  if (wide === undefined) {
+    if (widths.size >= WIDTHS_MAX) widths.clear();
+    wide = setText(text, face, spacing).width;
+    widths.set(key, wide);
+  }
+  return (wide * size) / 100;
+}

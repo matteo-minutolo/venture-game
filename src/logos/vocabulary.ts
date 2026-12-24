@@ -1,47 +1,21 @@
 /** What words of a description mean for the look of a logo, besides the symbols they call for (see `symbolTags`). */
 import type { Mood, SwatchId } from './colours';
 
-import type { SymbolId } from './symbols';
-import type { FaceId, LayoutId, ShapeId } from './types';
+import type { ShapeId } from './types';
 
 const list = <T extends string>(words: string) => words.split(' ').filter(Boolean) as T[];
 
 export const STYLE_IDS = ['modern', 'classic', 'elegant', 'playful', 'technical', 'handmade'] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 
-export interface Style {
-  shapes: ShapeId[];
-  faces: FaceId[];
-  moods: Mood[];
-  words: string;
-}
-
-export const STYLES: Record<StyleId, Style> = {
-  modern: {
-    shapes: list('none squircle rounded circle corner leaf splitSquare splitCircle'), faces: list('linear fine rounded technical'),
-    moods: list('cool vivid deep pale'),
-    words: 'moderno, contemporaneo, minimale, minimal, minimalista, essenziale, pulito, semplice, attuale, fresco, giovane, innovativo, lineare, smart',
-  },
-  classic: {
-    shapes: list('badge crest shield plaque seal arch circle'), faces: list('serif slab condensed'), moods: list('deep earth luxe'),
-    words: 'classico, tradizionale, antico, storico, vintage, retrò, d epoca, istituzionale, autorevole, senza tempo, vecchio stile, solenne, anni cinquanta',
-  },
-  elegant: {
-    shapes: list('none ring plaque badge square frame arch'), faces: list('fine serif'), moods: list('luxe deep pale'),
-    words: 'elegante, raffinato, sobrio, lussuoso, di lusso, lusso, chic, esclusivo, sofisticato, discreto, signorile, prestigioso, di classe, pregiato, serio, rispettoso, solenne, autorevole, formale',
-  },
-  playful: {
-    shapes: list('circle squircle seal leaf rounded splitCircle none'), faces: list('rounded heavy'), moods: list('vivid warm fresh pale'),
-    words: 'giocoso, allegro, divertente, simpatico, spiritoso, buffo, infantile, vivace, gioioso, per bambini, colorato, coloratissimo, scherzoso, tenero, carino',
-  },
-  technical: {
-    shapes: list('hexagon octagon square frame diamond corner splitSquare'), faces: list('technical condensed slanted'), moods: list('deep cool'),
-    words: 'tecnico, tecnologico, futuristico, industriale, preciso, robusto, geometrico, digitale, hi-tech, high tech, rigoroso, dinamico, sportivo, aggressivo, solido, grintoso',
-  },
-  handmade: {
-    shapes: list('seal badge pennant arch plaque leaf circle'), faces: list('slab serif rounded'), moods: list('earth fresh warm'),
-    words: 'artigianale, artigiano, rustico, fatto a mano, genuino, casereccio, naturale, nostrano, contadino, a mano, di una volta, come una volta, autentico, familiare, organico',
-  },
+/** Words for each taste. */
+export const STYLES: Record<StyleId, string> = {
+  modern: 'moderno, contemporaneo, minimale, minimal, minimalista, essenziale, pulito, semplice, attuale, fresco, giovane, innovativo, lineare, smart',
+  classic: 'classico, tradizionale, antico, storico, vintage, retrò, d epoca, istituzionale, autorevole, senza tempo, vecchio stile, solenne, anni cinquanta',
+  elegant: 'elegante, raffinato, sobrio, lussuoso, di lusso, lusso, chic, esclusivo, sofisticato, discreto, signorile, prestigioso, di classe, pregiato, serio, rispettoso, solenne, autorevole, formale',
+  playful: 'giocoso, allegro, divertente, simpatico, spiritoso, buffo, infantile, vivace, gioioso, per bambini, colorato, coloratissimo, scherzoso, tenero, carino',
+  technical: 'tecnico, tecnologico, futuristico, industriale, preciso, robusto, geometrico, digitale, hi-tech, high tech, rigoroso, dinamico, sportivo, aggressivo, solido, grintoso',
+  handmade: 'artigianale, artigiano, rustico, fatto a mano, genuino, casereccio, naturale, nostrano, contadino, a mano, di una volta, come una volta, autentico, familiare, organico',
 };
 
 export interface ColourWord {
@@ -131,12 +105,8 @@ export const SHOWN: Record<string, Showing> = {
 /** Of the ones above, those that also refuse the symbol. */
 export const LETTERS_ALONE = /^sol/;
 
-export const LAYOUTS_OF: Record<Showing, LayoutId[]> = {
-  symbol: ['symbol'], initials: ['letters', 'above', 'beside', 'backdrop'], name: ['above', 'band', 'letters'], lettersOnly: ['letters'],
-};
-
 /** Things there is no drawing of, and the nearest there are. */
-const NEAREST_BY_SYMBOL: [string, SymbolId[]][] = [
+const NEAREST_BY_SYMBOL: [string, string[]][] = [
   ['lupo, sciacallo, iena, husky', ['fox', 'dog']], ['tigre, leopardo, pantera, puma, giaguaro, ghepardo, lince', ['cat', 'lion']],
   ['panda, koala, orso polare, castoro, marmotta, tasso, procione', ['bear']], ['drago, dragone', ['snake', 'flame']], ['fenice', ['flame', 'swallow']],
   ['dinosauro, coccodrillo, alligatore, lucertola, geco, iguana, camaleonte', ['turtle', 'snake']], ['giraffa, antilope, gazzella, camoscio, stambecco', ['deer']],
@@ -171,7 +141,7 @@ const NEAREST_BY_SYMBOL: [string, SymbolId[]][] = [
 ];
 
 /** Trades and ideas that go with several symbols, where that is easier to say from their side. Strongest first. */
-const IDEAS_BY_SYMBOL: [string, SymbolId[]][] = [
+const IDEAS_BY_SYMBOL: [string, string[]][] = [
   ['tatuaggio, tatuatore, tattoo, piercing', ['brush', 'rose', 'needle', 'mask']], ['funebre, funerario, onoranze funebri, pompe funebri, cimitero, lutto', ['candle', 'pine', 'laurel', 'lotus']],
   ['commercialista, ragioniere, tributario, contabile, revisore, busta paga, paghe', ['barsRising', 'percent', 'balance', 'columns']],
   ['vetro, vetraio, vetreria, cristalleria, soffiatore', ['bottle', 'perfume', 'lamp', 'roof']], ['ceramista, terracotta, porcellana, stoviglia', ['pot', 'cup', 'bricks']],
@@ -198,7 +168,7 @@ const IDEAS_BY_SYMBOL: [string, SymbolId[]][] = [
 ];
 
 /** Names of others: their mark is not imitated. The symbols are the ones that would recall it, and are left out. */
-const BRANDS_BY_SYMBOL: [string, SymbolId[]][] = [
+const BRANDS_BY_SYMBOL: [string, string[]][] = [
   ['apple, iphone', ['apple']], ['ferrari, porsche, cavallino rampante', ['horse']], ['lamborghini, red bull, redbull', ['bull']], ['peugeot, generali, mgm', ['lion']],
   ['twitter', ['bird', 'swallow']], ['nike, adidas, reebok, fila, kappa, diadora, new balance, converse, asics', ['sneaker']], ['lacoste', ['snake']], ['puma, jaguar', ['cat']],
   ['shell', ['shell']], ['starbucks, lavazza, illy, nespresso', ['cup']], ['mcdonald, mcdonalds, mcdonald s, burger king, kfc', ['burger', 'arches']],
@@ -223,7 +193,7 @@ export const COLOUR_WORDS = byWord(Object.entries(COLOURS));
 export const MOOD_WORDS = byWord(Object.entries(MOODS));
 export const SHAPE_WORDS = byWord(Object.entries(SHAPES_SAID));
 export const SHOWN_WORDS = byWord(Object.entries(SHOWN));
-export const STYLE_WORDS = byWord(STYLE_IDS.map((id) => [STYLES[id].words, id] as const));
+export const STYLE_WORDS = byWord(STYLE_IDS.map((id) => [STYLES[id], id] as const));
 
 /** Refused, these keep out everything of their kind, not only what they name. */
 export const KINDS = new Set(['animale', 'animali', 'insetto', 'insetti', 'fiore', 'fiori', 'frutta', 'astratto', 'astratti', 'geometrico', 'persona', 'persone', 'cibo']);

@@ -1,19 +1,18 @@
 /**
  * What people could ask for, written before the module that understands it was tried on them.
- * `fits`: symbols that show the main idea; empty where only letters are asked for.
+ * `fits`: what shows the main idea, in the names of the older and longer list of things (`v2/subjects.ts` leads them to drawings); empty where only letters are asked for.
  * `HELD_OUT` was not looked at while improving the words the module knows.
  */
-import type { SymbolId } from '../../src/logos/symbols';
 
 export interface Sample {
   name: string;
   sector: string;
   text: string;
-  fits: SymbolId[];
+  fits: string[];
 }
 
 const s = (sector: string, name: string, text: string, fits: string): Sample => ({
-  name, sector, text, fits: (fits === '' ? [] : fits.split(' ')) as SymbolId[],
+  name, sector, text, fits: (fits === '' ? [] : fits.split(' ')) as string[],
 });
 
 export const SAMPLES: Sample[] = [

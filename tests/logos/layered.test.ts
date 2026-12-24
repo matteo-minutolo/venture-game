@@ -1,14 +1,20 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COMBINATIONS, STYLES } from '../../src/logos/v2/examples';
 import { coloursOf } from '../../src/logos/v2/library';
 import { missingDrawings, offersOf, STYLES_ON } from '../../src/logos/v2/catalogue';
-import { examplesOf, figuredWord, fromProposal, inksFor, initialsOf, repaint, startingLogo } from '../../src/logos/v2/compose';
+import { examplesOf, inksFor, repaint, replaceLetter } from '../../src/logos/v2/compose';
+import { DRAWINGS } from '../../src/logos/v2/drawings';
+import { figuredWord, initialsOf, wordsOf } from '../../src/logos/v2/layouts';
+import { glance, likeness } from '../../src/logos/v2/likeness';
+import { generateLogo } from '../../src/logos/v2/propose';
+import { TASTES } from '../../src/logos/v2/sectors';
+import { drawingsTable } from '../../scripts/logos/v2/table';
 import { laceOf, underpasses } from '../../src/logos/v2/lace';
 import { remarksOn } from '../../src/logos/v2/under';
-import { generateLogo } from '../../src/logos/generate';
-import { setText } from '../../src/logos/v2/faces';
+import { FACE_IDS, setText } from '../../src/logos/v2/faces';
 import { isDrawing } from '../../src/logos/v2/library';
-import { ELEMENTS_MAX, HOLE } from '../../src/logos/v2/model';
+import { ELEMENTS_MAX, HOLE, type LayeredLogo } from '../../src/logos/v2/model';
 import { logoSvg, renderLogo } from '../../src/logos/v2/render';
 import { readSavedLogo, saveLogo } from '../../src/logos/v2/save';
 import { shaded } from '../../src/logos/v2/shade';
@@ -65,12 +71,10 @@ describe('layered logos', () => {
     expect(renderLogo(changed).body).toBe(before);
   });
 
-  it('draws the 12 subjects in at least 4 styles each', () => {
-    const groups: string[][] = [
-      ['lion'], ['bird'], ['anchor', 'waves', 'wave'], ['tree'], ['mountain'], ['gear'], ['wheat'], ['key', 'house'], ['rocket'], ['drop'], ['cup'], ['mark'],
-    ];
-    const count = groups.map((g) => [g[0], new Set(Object.keys(SYMBOLS).filter((id) => g.includes(id.split('.')[0]!)).map((id) => id.split('.')[1])).size]);
-    expect(count.filter(([, n]) => (n as number) < 4)).toEqual([]);
+  it('knows of every drawing what the drawings themselves say', () => {
+    // If this fails: npx tsx scripts/logos/v2/makeIndex.ts
+    expect(readFileSync('src/logos/v2/drawings.ts', 'utf8')).toBe(drawingsTable());
+    expect(Object.keys(DRAWINGS).sort()).toEqual(Object.keys(SYMBOLS).sort());
   });
 
   it('keeps hexadecimal colours and leaves holes alone when shading', () => {
@@ -81,6 +85,12 @@ describe('layered logos', () => {
   it('writes capitals and small letters, and skips signs it does not know', () => {
     expect(setText('Ab☃', 'tondo').glyphs.map((g) => g.letter)).toEqual(['A', 'b']);
     expect(setText('ab', 'romano').glyphs.map((g) => g.letter)).toEqual(['A', 'B']);
+    for (const face of FACE_IDS) {
+      const [plain, accented] = [setText('CITTA', face), setText('CITTÀ', face)];
+      expect(accented.width).toBe(plain.width);
+      expect(accented.glyphs.at(-1)!.d.length, face).toBeGreaterThan(plain.glyphs.at(-1)!.d.length);
+      expect(accented.glyphs.slice(0, -1)).toEqual(plain.glyphs.slice(0, -1));
+    }
   });
 });
 
@@ -110,22 +120,45 @@ describe('what the editor puts together', () => {
         for (const e of back!.elements) if (e.kind === 'text') expect(['Alvella', 'Leovanto', 'BRANDAGLIO'].filter((w) => w !== 'Alvella' && e.text.includes(w))).toEqual([]);
       }
     }
-    const start = startingLogo(name, 'nessuno', 'X', () => 0.99);
-    expect(readSavedLogo(saveLogo(start))).not.toBeNull();
   });
 
   it('makes a figure of a letter only where the name has it', () => {
-    expect(figuredWord('Zebre', 'gear.scritta', 'massiccio', ['#ffffff', '#ff0000'])).toBeNull();
-    expect(figuredWord('Zorba', 'gear.scritta', 'massiccio', ['#ffffff', '#ff0000'])!.elements.map((e) => (e.kind === 'text' ? e.text : e.id))).toEqual(['Z', 'gear.scritta', 'RBA']);
-    expect(initialsOf('Àncora d’Oro')).toBe('AD');
+    const texts = (logo: LayeredLogo | null) => logo?.elements.map((e) => (e.kind === 'text' ? e.text : e.id));
+    expect(figuredWord('Zebre', 'gear.scritta', 'massiccio', '#ffffff', ['#ff0000', '#ffffff'])).toBeNull();
+    expect(texts(figuredWord('Zorba', 'gear.scritta', 'massiccio', '#ffffff', ['#ff0000', '#ffffff']))).toEqual(['Z', 'gear.scritta', 'RBA']);
+    expect(texts(figuredWord('Zoom', 'bicycle.scritta', 'massiccio', '#ffffff', ['#ff0000']))).toEqual(['Z', 'bicycle.scritta', 'M']);
+    const word: LayeredLogo = { style: 'scritta', width: 200, elements: [{ kind: 'text', text: 'Società', face: 'tondo', x: 100, y: 50, size: 30, colours: ['#ffffff'] }] };
+    expect(texts(replaceLetter(word, 'gear.scritta', 8, null)!.logo)).toEqual(['S', 'gear.scritta', 'cietà']);
+    expect(replaceLetter(word, 'hammer.scritta', 2, null)).toBeNull();
   });
 
-  it('turns the proposals of the description into elements that can be saved', () => {
-    for (let i = 0; i < 200; i++) {
-      const logo = fromProposal(generateLogo(5, i, 'Arvello Hub', 'media'));
-      expect(readSavedLogo(JSON.parse(JSON.stringify(saveLogo(logo))))).not.toBeNull();
-    }
+  it('shortens a name where it can be parted, and never ends it with a joint', () => {
+    expect(wordsOf('Il Forno di Nonna Pina')).toEqual(['Il Forno', 'di Nonna Pina']);
+    expect(wordsOf('Società Agricola Ponte Alto di Bertinoro')).toEqual(['Società', 'Agricola Ponte']);
+    expect(wordsOf('Banca del Corso')).toEqual(['Banca', 'del Corso']);
+    expect(initialsOf('Àncora d’Oro')).toBe('AD');
+    expect(initialsOf('Il Forno di Nonna Pina')).toBe('FN');
   });
+
+  it('gives every company a logo that can be saved, always the same, that is seen and recalls no known mark', () => {
+    const like = { twins: 0, all: 0 };
+    for (const sector of [...Object.keys(TASTES), 'nessuno']) {
+      const seen = new Map<string, number>();
+      for (let i = 0; i < 60; i++) {
+        const logo = generateLogo(3, i, `Alvella${i} Officine`, sector);
+        const text = JSON.stringify(saveLogo(logo));
+        expect(text.length).toBeLessThan(600);
+        expect(JSON.stringify(saveLogo(readSavedLogo(JSON.parse(text))!))).toBe(text);
+        expect(generateLogo(3, i, `Alvella${i} Officine`, sector)).toEqual(logo);
+        expect(likeness(logo)).toBeNull();
+        expect(remarksOn(logo).filter((r) => r.kind === 'faint').map((r) => (r.kind === 'faint' ? [logo.style, logo.elements[r.index]] : '')), text).toEqual([]);
+        seen.set(glance(logo), (seen.get(glance(logo)) ?? 0) + 1);
+        like.all++;
+      }
+      for (const n of seen.values()) if (n > 1) like.twins += n;
+    }
+    expect(like.twins / like.all).toBeLessThan(0.15);
+  }, 60_000);
 
   it('keeps light over dark when the whole palette changes', () => {
     const logo = repaint(STYLES[0]!.samples[0]!.logo, ['#111111', '#eeeeee']);

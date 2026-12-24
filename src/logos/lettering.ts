@@ -3,7 +3,6 @@
  * font of the machine would make the same logo different on every computer. Each face is a set of measures;
  * each letter is built out of stems, bars, slanted strokes and rounded corners.
  */
-import type { FaceId } from './types';
 
 /** Height of a capital. */
 export const CAP = 100;
@@ -33,18 +32,6 @@ export interface Face {
 
 export const PLAIN: Face = {
   stem: 20, bar: 18, width: 1, radius: Infinity, cut: false, serif: 0, serifHeight: 0, space: 13, lean: 0, swell: 0,
-};
-
-const FACES: Record<FaceId, Face> = {
-  linear: PLAIN,
-  heavy: { ...PLAIN, stem: 28, bar: 23, width: 1.1, space: 7 },
-  rounded: { ...PLAIN, stem: 12, bar: 12, swell: 11, width: 0.9, space: 15 },
-  condensed: { ...PLAIN, stem: 18, bar: 15, width: 0.66, radius: 26, space: 10 },
-  slanted: { ...PLAIN, stem: 24, bar: 19, radius: 30, width: 0.98, lean: 13, space: 8 },
-  technical: { ...PLAIN, stem: 16, bar: 16, radius: 24, cut: true, width: 0.9, space: 13 },
-  fine: { ...PLAIN, stem: 11, bar: 10, width: 1.02, space: 19 },
-  serif: { ...PLAIN, stem: 20, bar: 8, serif: 8, serifHeight: 6, space: 17, width: 1.02 },
-  slab: { ...PLAIN, stem: 18, bar: 14, serif: 9, serifHeight: 13, space: 15, width: 0.98 },
 };
 
 type Point = [number, number];
@@ -523,18 +510,12 @@ const KERNING: Record<string, number> = {
   AV: 13, VA: 13, AT: 13, TA: 13, AY: 14, YA: 14, AW: 9, WA: 9, LT: 12, LV: 14, LY: 14, PA: 12, FA: 11, TO: 3, OT: 3, 'L’': 12,
 };
 
-export const LETTERS = Object.keys(GLYPHS).join('');
-
 export interface Lettering {
   d: string;
   width: number;
   /** Also drawn around with a line this thick, in the same colour. */
   swell: number;
 }
-
-const made = new Map<string, Lettering>();
-/** Enough for every company of a world several times over; beyond it, it starts again. */
-const MADE_MAX = 4000;
 
 /** One letter of a text, from its own left edge, and where it starts and how wide it is. */
 export interface PlacedLetter {
@@ -585,19 +566,4 @@ function draw(text: string, face: Face, letters?: PlacedLetter[]): Lettering {
   if (before === null) return { d: '', width: 0, swell: 0 };
   if (face.serif > 0 && GLYPHS[before]!.sides[1] === 's') x += face.serif;
   return { d, width: x * scale + swell + CAP * lean, swell };
-}
-
-/** The elegant faces, whose names are set in another way from the others. */
-export const isElegant = (face: FaceId) => FACES[face].serif > 0 || face === 'fine';
-
-/** The outline of a text, 100 high. Letters there is no drawing for are left out. */
-export function typeset(text: string, face: FaceId): Lettering {
-  const key = `${face}/${text}`;
-  let lettering = made.get(key);
-  if (lettering === undefined) {
-    if (made.size >= MADE_MAX) made.clear();
-    lettering = draw(text, FACES[face]);
-    made.set(key, lettering);
-  }
-  return lettering;
 }

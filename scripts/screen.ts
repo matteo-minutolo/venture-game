@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import type { PlayerSetup } from '../src/engine';
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
-import { growthFollower, lagTrader, newsTrader, passageTrader, signsBuyer, valueTrader } from '../tests/soak/market';
+import { growthFollower, lagTrader, newsTrader, passageTrader, signsBuyer, valueTrader, youngGiants } from '../tests/soak/market';
 import { doublings } from '../tests/soak/doublings';
 import { boardRaider, courseController, fameFollower, managementFollower, saleFollower, seatBuyer, seatToggler } from '../tests/soak/board';
 import { eventRaider } from '../tests/soak/events';
@@ -84,6 +84,9 @@ const PLAYS: Record<string, Play> = {
   signs62: game(signsBuyer(52), undefined, 0, 62),
   growth38: game(growthFollower, undefined, 0, 38),
   growth62: game(growthFollower, undefined, 0, 62),
+  young30: game(youngGiants, undefined, 0, 30),
+  young38: game(youngGiants, undefined, 0, 38),
+  young62: game(youngGiants, undefined, 0, 62),
   index62: game('index', undefined, 0, 62),
   index38: game('index', undefined, 0, 38),
   stages: game(gateWaiter()),
@@ -92,7 +95,7 @@ const PLAYS: Record<string, Play> = {
 };
 const SETS: Record<string, string> = {
   prices: 'replaceCeo,dividend,seekSale,liquidation,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,famousPrivate,famousListed,saleFollower,courseControl,controlStrip,seatBuyer,seatToggler,flipper,bigRounds,prelisting,stages,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,passageBefore,passageAfter,passageSettled',
-  old: 'signs40,signs62,growth38,growth62,index38,index62',
+  old: 'signs40,signs62,growth38,growth62,young30,young38,young62,index38,index62',
   board: 'replaceCeo,dividend,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,famousPrivate,famousListed,saleFollower,courseControl,controlStrip,seatBuyer,seatToggler',
   listed: 'passageBefore,passageAfter,passageSettled,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,index',
   choice: 'careful,outsider,momentum,sectorReader,contrarian,stars,random',

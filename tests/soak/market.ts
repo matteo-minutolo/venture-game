@@ -19,6 +19,7 @@ interface Share {
   id: Id;
   stage: Stage;
   sectorId: string;
+  foundedIso: string;
   price: Cents;
   /** How far the price is from what the accounts call for, as a logarithm; null if it cannot be told. */
   gap: number | null;
@@ -42,10 +43,10 @@ function sharesOnSale(w: World, me: Id): Share[] {
     return known.length < 4 ? null : median(known);
   };
   const going = new Map(w.pack.sectors.map(({ id }) => [id, usual(id)]));
-  return seen.map(({ row: { id, sectorId, stage }, price, position, multiple }) => {
+  return seen.map(({ row: { id, sectorId, stage, foundedIso }, price, position, multiple }) => {
     const other = going.get(sectorId) ?? null;
     return {
-      id, stage, sectorId, price, gap: multiple === null || other === null ? null : Math.log(multiple / other),
+      id, stage, sectorId, foundedIso, price, gap: multiple === null || other === null ? null : Math.log(multiple / other),
       held: position.shares, buyable: position.buyableToday, sellable: position.sellableToday,
     };
   });
@@ -56,10 +57,10 @@ const sell = (w: World, { id, held, sellable }: Share) => {
   if (shares > 0) applyCommand(w, { c: 'tradeListed', companyId: id, side: 'sell', shares });
 };
 
-/** Buys up to a tenth of net worth in the company, as far as the cash goes. */
-function buy(w: World, me: Id, { id, held, price, buyable }: Share): void {
+/** Buys up to a tenth of net worth in the company, or another part of it, as far as the cash goes. */
+function buy(w: World, me: Id, { id, held, price, buyable }: Share, part = 1 / TEN): void {
   const { cash, netWorth } = headerView(w, me);
-  const room = Math.min(cash - KEPT, middle(netWorth) / TEN - held * price);
+  const room = Math.min(cash - KEPT, part * middle(netWorth) - held * price);
   // Something is left for the cost of the trade.
   const shares = Math.min(buyable, Math.floor((0.98 * room) / price));
   if (shares > 0 && shares * price > LEAST) applyCommand(w, { c: 'tradeListed', companyId: id, side: 'buy', shares });
@@ -229,4 +230,17 @@ export const growthFollower = (): Week => (w, me, week) => {
   const best = shares.map((s) => ({ s, g: grew(s) })).filter(({ g }) => g > 1).sort((a, b) => b.g - a.g).slice(0, HELD).map(({ s }) => s);
   for (const s of shares) if (s.held > 0 && !best.includes(s)) sell(w, s);
   for (const s of best) buy(w, me, s);
+};
+
+/** How many of the large young companies are held at once, and how old they may be. */
+const YOUNG_HELD = 20, YOUNG_YEARS = 29;
+
+/** Each quarter holds, in equal parts, the largest listed companies founded less than 29 years ago: age, size and listing are public. */
+export const youngGiants = (): Week => (w, me, week) => {
+  if (week % 13 !== 0) return;
+  const today = dayOf(headerView(w, me).dateIso);
+  const shares = sharesOnSale(w, me);
+  const largest = shares.filter(({ foundedIso }) => today - dayOf(foundedIso) < YOUNG_YEARS * 365.2425).slice(0, YOUNG_HELD);
+  for (const s of shares) if (s.held > 0 && !largest.includes(s)) sell(w, s);
+  for (const s of largest) buy(w, me, s, 1 / YOUNG_HELD);
 };

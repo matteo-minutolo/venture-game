@@ -375,8 +375,9 @@ export interface LongParams {
   room: {
     /** Part of the market they sell for, all together, beyond which each grows less and below which those grown up grow more. */
     from: number;
-    /** By how much a month, for each unit of difference. */
+    /** By how much a month, for each unit of difference: what is taken beyond it, and what is given below. */
     push: number;
+    fill: number;
     /** At most this much a month, either way. */
     max: number;
     /** Part of the market below which a sector is nearly empty. */
@@ -388,6 +389,8 @@ export interface LongParams {
     /** Months of what the room adds or takes that are already in the price of a company. */
     foreseen: number;
   };
+  /** How much more an established company goes for, for each unit by which its sales have grown in a year, on top of its profits. */
+  growthSeen: number;
   /** Part of what an established product has above the average that it loses each month. */
   ageingM: number;
   /** How those long at the top are overtaken. */
@@ -923,9 +926,10 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
     ramp: years,
     marketsFade: years,
     room: z.strictObject({
-      from: nonNegative, push: nonNegative, max: fraction, thinBelow: fraction, thinPush: fraction, thinBirths: nonNegative,
+      from: nonNegative, push: nonNegative, fill: nonNegative, max: fraction, thinBelow: fraction, thinPush: fraction, thinBirths: nonNegative,
       foreseen: nonNegative,
     }),
+    growthSeen: nonNegative,
     ageingM: fraction,
     overtaken: z.strictObject({
       afterYears: nonNegative, hazardY: fraction, perShare: nonNegative, hazardMax: fraction,

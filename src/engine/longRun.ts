@@ -69,10 +69,10 @@ export function roomPush(w: World, c: Company): number {
   const on = ramp(w);
   const { sold } = w.markets[c.sectorId]!;
   if (on === 0 || sold === undefined) return 0;
-  const { from, push, max, thinPush } = paramsOf(w).room;
+  const { from, push, fill, max, thinPush } = paramsOf(w).room;
   const beyond = sold - from;
   const grown = c.stage === 'growth' || c.stage === 'mature' || c.stage === 'decline';
-  const room = beyond > 0 || grown ? -Math.min(max, Math.max(-max, push * beyond)) : 0;
+  const room = beyond > 0 ? -Math.min(max, push * beyond) : grown ? Math.min(max, -fill * beyond) : 0;
   return on * (room + thinPush * emptiness(w, c.sectorId));
 }
 

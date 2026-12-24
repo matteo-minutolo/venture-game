@@ -110,6 +110,7 @@ describe('serialize / deserialize', () => {
     for (const written of ['sold', 'fallsOn']) expect([...numbers.keys()].some((where) => where.endsWith(written))).toBe(true);
     w.markets[w.pack.sectors[0]!.id]!.sold = -0.1;
     expect(problemsInSave(w)).toEqual([expect.stringContaining('sold: less than nothing')]);
+    expect(errorOf(serialize(w))).toMatchObject({ code: 'invalid' });
     w.markets[w.pack.sectors[0]!.id]!.sold = 0.3;
     for (const [where, { record, key }] of numbers) {
       const before = record[key];

@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, cpus } from 'node:os';
 import { join, resolve } from 'node:path';
+import { checkOnMachine } from './check';
 import { readRequest, shareOf, tasksOf } from './request';
 import type { Task } from './request';
 import { listScreens, perform, run } from './run';
@@ -13,16 +14,20 @@ export interface Done { task: Task; result?: unknown; error?: string; seconds: n
 export interface MachineReport { machine: number; cpu: string; cores: number; node: string; seconds: number; games: number; done: Done[] }
 
 const [machine, machines] = process.argv.slice(2).map(Number) as [number, number];
+const request = readRequest(readFileSync('prove.json', 'utf8'), process.env.GITHUB_REF_NAME!);
+if (request.check !== undefined) {
+  await checkOnMachine(request.check, machine);
+  process.exit();
+}
 const out = resolve('prove-out');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
-const request = readRequest(readFileSync('prove.json', 'utf8'), process.env.GITHUB_REF_NAME!);
 const start = performance.now();
 const secondsSince = (from: number) => (performance.now() - from) / 1000;
 
 /** Runs the soak suite in one process, in a step of tests/soak/games.ts; how its tests end means nothing here. */
-const suite = (step: 'list' | 'play') => run('npx', [
-  'vitest', 'run', ...(request.soak!.files ?? ['']).map((file) => `tests/soak/${file}${file === '' ? '' : '.test.ts'}`),
+const suite = (step: 'list' | 'play', files = request.soak!.files ?? ['']) => run('npx', [
+  'vitest', 'run', ...files.map((file) => `tests/soak/${file}${file === '' ? '' : '.test.ts'}`),
   '--mode', 'soak', '--maxWorkers=1', '--silent', '--reporter=dot',
 ], { SOAK_GAMES: out, SOAK_GAMES_STEP: step, SOAK_FIRST_SEED: String(request.soak!.firstSeed) }).catch(() => '');
 
@@ -42,14 +47,23 @@ async function gamesOfSuite(): Promise<string[]> {
   return [...games];
 }
 
+/** Files of the suite whose games take minutes each. */
+const LONG_FILES = ['world', 'longGame'];
+
 const queue: (() => Promise<unknown>)[] = [];
 let games = 0;
 if (request.soak !== undefined) {
   const mine = shareOf(await gamesOfSuite(), machine, machines);
   games = mine.length;
   writeFileSync(join(out, 'mine.json'), JSON.stringify(mine));
-  // Each goes through the whole suite, and plays what the others have not taken.
-  for (let i = 0; i < availableParallelism(); i++) queue.push(() => suite('play'));
+  // Each goes through the whole suite, and plays what the others have not taken: the longest first, not to be left alone at the end.
+  const long = LONG_FILES.filter((file) => request.soak!.files?.includes(file) ?? true);
+  for (let i = 0; i < availableParallelism(); i++) {
+    queue.push(async () => {
+      if (long.length > 0) await suite('play', long);
+      await suite('play');
+    });
+  }
 }
 const done: Done[] = [];
 const plays = (await listScreens(request)).map(({ names }) => names);

@@ -1,6 +1,6 @@
 /** Trading listed shares by a formula, by the chart or by the news of the day must not be a money machine. */
 import { expect, it } from 'vitest';
-import { lagTrader, newsTrader, passageTrader, valueTrader } from './market';
+import { growthFollower, lagTrader, newsTrader, passageTrader, signsBuyer, valueTrader } from './market';
 import { playSeeds, soakSeeds } from './players';
 
 it.each([
@@ -19,3 +19,15 @@ it.each([
   expect(Math.max(...after[2])).toBeLessThanOrEqual(1.5);
   expect(Math.max(...after[5])).toBeLessThanOrEqual(3);
 }, 1_200_000);
+
+/** The rules that keep an old economy within bounds act only from the thirtieth year: who enters then finds them at work. */
+it.each([
+  ['buying whoever is said to be about to be overtaken, for half a year', signsBuyer(26), 40],
+  ['doing so for a year, once those rules are all in', signsBuyer(52), 62],
+  ['following the fastest sales while the sectors fill up', growthFollower, 38],
+  ['doing so once they have', growthFollower, 62],
+])('in an old world, %s is no quick fortune', (name, rule, enters) => {
+  const { after } = playSeeds(`in an old world, ${name}`, rule, soakSeeds(6), { years: 5, enters });
+  expect(Math.max(...after[2])).toBeLessThanOrEqual(1.5);
+  expect(Math.max(...after[5])).toBeLessThanOrEqual(3);
+}, 3_000_000);

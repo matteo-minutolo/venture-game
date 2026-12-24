@@ -12,6 +12,7 @@ export * from './datapack';
 export * from './captable';
 export * from './macro';
 export * from './longRun';
+export * from './challenges';
 export * from './financials';
 export * from './valuation';
 export * from './knowledge';

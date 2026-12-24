@@ -385,6 +385,8 @@ export interface LongParams {
     thinPush: number;
     /** How many times the usual births more, then. */
     thinBirths: number;
+    /** Months of what the room adds or takes that are already in the price of a company. */
+    foreseen: number;
   };
   /** Part of what an established product has above the average that it loses each month. */
   ageingM: number;
@@ -922,6 +924,7 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
     marketsFade: years,
     room: z.strictObject({
       from: nonNegative, push: nonNegative, max: fraction, thinBelow: fraction, thinPush: fraction, thinBirths: nonNegative,
+      foreseen: nonNegative,
     }),
     ageingM: fraction,
     overtaken: z.strictObject({

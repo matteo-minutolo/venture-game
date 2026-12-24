@@ -2,7 +2,7 @@
 import { cycleOnPrice } from './cycles';
 import { sectorById } from './datapack';
 import { balance } from './ledger';
-import { challengeOnPrice } from './longRun';
+import { challengeOnPrice, roomOnPrice } from './longRun';
 import { areaSkill, AVERAGE_SKILL } from './roles';
 import type { Cents, Company, MonthPoint, World } from './types';
 
@@ -191,7 +191,7 @@ function businessValue(w: World, c: Company): number {
   const value =
     (maturity < 1 ? (1 - maturity) * valueForSales(w, c) : 0) +
     (maturity > 0 ? maturity * valueForProfits(w, c) : 0);
-  return value * cycleOnPrice(w, c) * challengeOnPrice(w, c);
+  return value * cycleOnPrice(w, c) * challengeOnPrice(w, c) * roomOnPrice(w, c);
 }
 
 /**

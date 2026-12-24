@@ -1,17 +1,20 @@
 /** What keeps the economy of a world within bounds: nothing at first, then room, age and falls. */
 import { describe, expect, it } from 'vitest';
-import { addMonths } from '../../src/engine/calendar';
+import { addMonths, ymd } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { growthParts, stepCompanyMonth } from '../../src/engine/financials';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
 import { stepFoundingMonth } from '../../src/engine/lifecycle';
+import { stepChallengeMonth, stepChallengesMonth } from '../../src/engine/challenges';
 import {
-  birthsFactor, challengeOnPrice, customersLost, marketGrowthLeft, productAgeing, ramp, roomPush, sectorShares, stepChallengeMonth, stepChallengesYear,
+  birthsFactor, challengeOnPrice, customersLost, marketGrowthLeft, noteSectorShares, productAgeing, ramp, roomOnPrice, roomPush,
 } from '../../src/engine/longRun';
 import { stepMarkets } from '../../src/engine/macro';
 import { createPerson } from '../../src/engine/people';
-import { deserialize, serialize } from '../../src/engine/save';
+import { deserialize, SaveError, serialize } from '../../src/engine/save';
+import { refreshAttention } from '../../src/engine/governance';
+import { onPlayerPurchase } from '../../src/engine/playerBooks';
 import { advanceDays } from '../../src/engine/tick';
 import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Company, World } from '../../src/engine/types';
@@ -85,10 +88,11 @@ describe('room in a sector', () => {
     const w = aged(100);
     const giant = selling(w, 0.6);
     const small = selling(w, 0, { stage: 'early' });
+    noteSectorShares(w);
     expect(roomPush(w, giant)).toBe(-0.012);
     expect(roomPush(w, small)).toBe(-0.012);
     giant.marketShare = 0.2;
-    w.day += 1;
+    noteSectorShares(w);
     expect(roomPush(w, giant)).toBeCloseTo(0.004, 6);
     expect(roomPush(w, small)).toBeCloseTo(0, 12);
   });
@@ -97,6 +101,7 @@ describe('room in a sector', () => {
     const w = aged(100);
     const { room } = w.pack.params.model.long;
     const [last, small] = [selling(w, 0.03), selling(w, 0, { stage: 'early' })];
+    noteSectorShares(w);
     const empty = 1 - 0.03 / room.thinBelow;
     expect(roomPush(w, small)).toBeCloseTo(room.thinPush * empty, 9);
     expect(roomPush(w, last)).toBeGreaterThan(roomPush(w, small));
@@ -108,6 +113,7 @@ describe('room in a sector', () => {
       world.pack.params.model.long = { ...world.pack.params.model.long, room: { ...room, thinBirths } };
       for (let month = 0; month < 12; month++) {
         world.day = addMonths(world.day, 1);
+        noteSectorShares(world);
         stepFoundingMonth(world);
       }
       return world.companyIds.length;
@@ -115,15 +121,34 @@ describe('room in a sector', () => {
     expect(born(1) / born(0)).toBeGreaterThan(1.6);
   });
 
-  it('is counted once a day, sector by sector', () => {
-    const w = aged(100);
+  it('is noted once a month in the world, sector by sector, and not at all in the first decades', () => {
+    const w = aged(20);
     const [a, b] = [selling(w, 0.1), selling(w, 0.25)];
     const elsewhere = selling(w, 0.4, { sectorId: w.pack.sectors[1]!.id });
-    expect(sectorShares(w).get(a.sectorId)).toBeCloseTo(0.35, 12);
-    expect(sectorShares(w).get(elsewhere.sectorId)).toBe(0.4);
+    noteSectorShares(w);
+    expect(w.markets[a.sectorId]!.sold).toBeUndefined();
+    expect([roomPush(w, a), roomOnPrice(w, a)]).toEqual([0, 1]);
+    noteSectorShares(aged(100, w));
+    expect(w.markets[a.sectorId]!.sold).toBeCloseTo(0.35, 12);
+    expect(w.markets[elsewhere.sectorId]!.sold).toBe(0.4);
     b.marketShare = 0;
-    w.day += 1;
-    expect(sectorShares(w).get(a.sectorId)).toBe(0.1);
+    expect(w.markets[a.sectorId]!.sold).toBeCloseTo(0.35, 12);
+    noteSectorShares(w);
+    expect(w.markets[a.sectorId]!.sold).toBe(0.1);
+  });
+
+  it('is in the price: some months of what it adds, or takes, are paid for already', () => {
+    const w = aged(100);
+    const { foreseen } = w.pack.params.model.long.room;
+    const c = selling(w, 0.01);
+    c.history = [{ day: w.day, revenue: 5_000_000_00, profit: 1_000_000_00, cash: 0, valuation: 0 }];
+    const plain = trueValuation(w, c);
+    noteSectorShares(w);
+    expect(trueValuation(w, c) / plain).toBeCloseTo((1 + roomPush(w, c)) ** foreseen, 6);
+    expect(trueValuation(w, c)).toBeGreaterThan(1.3 * plain);
+    c.marketShare = 0.9;
+    noteSectorShares(w);
+    expect(trueValuation(w, c)).toBeLessThan(plain);
   });
 
   it('markets stop growing of their own after a century', () => {
@@ -151,7 +176,7 @@ describe('an established product', () => {
 
 describe('those long at the top', () => {
   /** A world in which whoever can be challenged is, on that day. */
-  function challenged(overrides: Partial<Company> = {}) {
+  function challenged(overrides: Partial<Company> = {}, give?: (w: World, c: Company) => void) {
     const w = aged(100, withPlayer('medium'));
     const { long } = w.pack.params.model;
     w.pack.params.model.long = { ...long, overtaken: { ...long.overtaken, hazardY: 1, hazardMax: 1 } };
@@ -160,7 +185,11 @@ describe('those long at the top', () => {
     issueShares(w, c.id, PUBLIC, 100);
     c.history = Array.from({ length: 24 }, (_, i) => (
       { day: addMonths(w.day, i - 24), revenue: 5_000_000_00, profit: 1_000_000_00, cash: 0, valuation: 0 }));
-    stepChallengesYear(w);
+    // Sure to be this month, and as many months of the room in its sector as it takes are left out of the sums.
+    w.pack.params.model.long.room = { ...long.room, foreseen: 0 };
+    noteSectorShares(w);
+    give?.(w, c);
+    stepChallengesMonth(w);
     return { w, c };
   }
 
@@ -169,7 +198,7 @@ describe('those long at the top', () => {
     expect(challenged({ stage: 'growth' }).c.challenge).toBeUndefined();
     const { w, c } = challenged();
     const first = { ...c.challenge! };
-    stepChallengesYear(w);
+    stepChallengesMonth(w);
     expect(c.challenge).toEqual(first);
     // The last one of an empty sector: the chance is hardly there.
     const last = challenged({ marketShare: 0 }).c;
@@ -195,6 +224,42 @@ describe('those long at the top', () => {
     for (const hidden of ['fallsOn', 'endsOn', 'keep', 'challenge"', String(c.challenge!.keep)]) expect(told).not.toContain(hidden);
   });
 
+  it('move the price by what the company is worth less, and no more: its cash is worth what it is, however far the price was', () => {
+    let [value, price] = [0, 0];
+    const { w, c } = challenged({}, (world, company) => {
+      // Four fifths of it is cash, and the market has it a tenth above what it is worth.
+      transfer(world, WORLD, company.id, 4 * trueValuation(world, company), 'seed');
+      value = trueValuation(world, company);
+      company.price = price = Math.round((1.1 * value) / company.sharesOutstanding);
+    });
+    const less = trueValuation(w, c) / value;
+    expect(less).toBeCloseTo(1 - 0.2 * (1 - 0.97 ** 21), 2);
+    expect(c.price! / price).toBeCloseTo(less, 4);
+    // So there is nothing to gain by buying on the news and waiting for it to come back.
+    expect((c.price! * c.sharesOutstanding) / trueValuation(w, c)).toBeCloseTo(1.1, 2);
+  });
+
+  it('take away what the player had agreed on them before the news', () => {
+    const w = aged(100, withPlayer('large'));
+    const { long } = w.pack.params.model;
+    w.pack.params.model.long = { ...long, overtaken: { ...long.overtaken, hazardY: 1, hazardMax: 1 } };
+    const c = selling(w, 0.2, { revenueM: 1_000_000_00, costsM: 800_000_00 });
+    transfer(w, WORLD, c.id, 100_000_000_00, 'seed');
+    issueShares(w, c.id, c.ceoId, 800);
+    issueShares(w, c.id, w.playerId!, 200);
+    onPlayerPurchase(w, w.playerId!, c.id, 1_000_00);
+    const buyer = createPerson(w).id;
+    transfer(w, WORLD, buyer, 10_000_000_00, 'seed');
+    w.day = addMonths(w.day, 1) - 1;
+    w.player!.bids[9_999] = { id: 9_999, companyId: c.id, buyerId: buyer, shares: 1, pricePerShare: 1_00, openedDay: w.day, expiresDay: w.day + 14 };
+    refreshAttention(w);
+    for (const id in w.markets) w.markets[id]!.sold = 0.3;
+    advanceDays(w, 1);
+    expect(c.challenge).toBeDefined();
+    expect(w.player!.bids[9_999]).toBeUndefined();
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
   it('the price says no more than the news: not the day of the fall, nor its length, nor how it is answered', () => {
     const { w, c } = challenged();
     const value = trueValuation(w, c);
@@ -211,6 +276,7 @@ describe('those long at the top', () => {
     w.day = fallsOn;
     stepChallengeMonth(w, c);
     expect(c.quality).toBeCloseTo(0.8 * keep + 0.1, 12);
+    expect(challengeOnPrice(w, c)).toBeCloseTo(0.97 ** 21, 12);
     expect(customersLost(w, c)).toBe(0.03);
     expect(w.news.at(-1)).toMatchObject({ kind: 'overtaken', companyId: c.id });
     const once = c.quality;
@@ -266,6 +332,18 @@ describe('those long at the top', () => {
     expect(sales(true) / sales(false)).toBeCloseTo(0.97 ** 12, 1);
   });
 
+  it.each<[string, unknown]>([
+    ['nothing', null], ['a word', 'x'], ['a record of nothing', {}], ['a day that is not one', { fallsOn: null }], ['more than a whole', { keep: 3 }],
+    ['no say whether it has fallen', { fallen: 'forse' }],
+  ])('a save with %s for what is coming for a company is refused', (_, damage) => {
+    const { w, c } = challenged();
+    expect(() => deserialize(serialize(w))).not.toThrow();
+    const raw = JSON.parse(serialize(w));
+    const whole = typeof damage === 'object' && damage !== null && Object.keys(damage).length > 0;
+    raw.companies[c.id].challenge = whole ? { ...c.challenge, ...damage } : damage;
+    expect(() => deserialize(JSON.stringify(raw))).toThrow(SaveError);
+  });
+
   it('a world with one under way is whole, and is saved and opened as it is', () => {
     const w = smallWorld(709, 0.05);
     const { long } = w.pack.params.model;
@@ -274,5 +352,11 @@ describe('those long at the top', () => {
     expect(w.companyIds.some((id) => w.companies[id]!.challenge !== undefined)).toBe(true);
     expect(checkInvariants(w)).toEqual([]);
     expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+    // Opened again on the first of a month, when the sectors have just been counted, it prices everything the same and goes on the same.
+    advanceDays(w, addMonths(w.day - ymd(w.day).d + 1, 1) - w.day);
+    const copy = deserialize(serialize(w));
+    expect(copy.companyIds.map((id) => trueValuation(copy, copy.companies[id]!))).toEqual(w.companyIds.map((id) => trueValuation(w, w.companies[id]!)));
+    for (const world of [w, copy]) advanceDays(world, 75);
+    expect(JSON.stringify(copy)).toBe(JSON.stringify(w));
   }, 60_000);
 });

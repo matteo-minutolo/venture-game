@@ -250,7 +250,7 @@
       "fromDay": null,
       "ramp": [30, 60],
       "marketsFade": [50, 100],
-      "room": { "from": 0.3, "push": 0.04, "max": 0.012, "thinBelow": 0.2, "thinPush": 0.02, "thinBirths": 2 },
+      "room": { "from": 0.3, "push": 0.04, "max": 0.012, "thinBelow": 0.2, "thinPush": 0.02, "thinBirths": 2, "foreseen": 24 },
       "ageingM": 0.001,
       "overtaken": {
         "afterYears": 30, "hazardY": 0.02, "perShare": 0.5, "hazardMax": 0.12,

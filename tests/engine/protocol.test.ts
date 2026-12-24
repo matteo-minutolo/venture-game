@@ -1,11 +1,16 @@
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { syncBoard } from '../../src/engine/board';
 import { issueShares } from '../../src/engine/captable';
+import { loadDataPack } from '../../src/engine/datapack';
 import { openMotion } from '../../src/engine/governance';
 import { transfer } from '../../src/engine/ledger';
+import { overlayIdentities } from '../../src/engine/overlay';
 import { SaveError, serialize } from '../../src/engine/save';
 import { WORLD } from '../../src/engine/types';
+import type { Identities } from '../../src/engine/types';
+import { createWorld } from '../../src/engine/worldgen';
 import { SimClient } from '../../src/worker/client';
 import { createSimHandler } from '../../src/worker/handler';
 import { importFromFile } from '../../src/storage/file';
@@ -344,7 +349,7 @@ describe('sim handler', () => {
     expect(copy).toMatchObject({ isDamaged: true, dateIso: '2027-01-01', problems: [expect.stringContaining('cash')] });
     const { damaged, ...rest } = written;
     expect(Object.keys(written)[0]).toBe('damaged');
-    expect(damaged).toEqual({ problems: copy.problems, day: world.day, broken: null, app: expect.any(String) });
+    expect(damaged).toEqual({ problems: copy.problems, day: world.day, broken: null, app: expect.any(String), realNames: false });
     expect(rest).toEqual(JSON.parse(serialize(world)));
     await expect(importFromFile(file)).rejects.toMatchObject({ name: 'SaveError', code: 'damaged' });
     // It is only looked at: the game goes on.
@@ -396,6 +401,53 @@ describe('sim handler', () => {
     const why = ['RangeError: Invalid string length'];
     expect(s.sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false, unfit: 'tooLarge', problems: why });
     expect((await rescued(s)).copy.problems).toEqual(why);
+  });
+
+  describe('with real names', () => {
+    function named() {
+      const s = setup();
+      const w = createWorld(loadDataPack(rawFittizioIt), OPTIONS);
+      const at = (n: number) => ({
+        id: `z${n}`, name: `Zorblax ${n}`, shortName: `Zorblax ${n}`, sectorId: null, city: null, logo: n % 2 === 0 ? null : `logos/z${n}.svg`,
+      });
+      overlayIdentities(w, {
+        packId: 'prova', title: 'Prova', companies: [0, 1, 2, 3].map(at),
+        people: [{ id: 'q', firstName: 'Quixo', lastName: 'Brambazza', sex: null, roles: [{ companyId: 'z0', kind: 'ceo' }] }],
+      });
+      s.handler.handle({ t: 'load', world: w });
+      return s;
+    }
+
+    it('packs a world and gives it back with them', async () => {
+      const { handler, sent } = named();
+      const { identities } = handler.world!;
+      expect(Object.keys(identities!.companies).length).toBeGreaterThan(0);
+      handler.handle({ t: 'pack', rid: 1 });
+      await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: true }));
+      const other = setup();
+      other.handler.handle({ t: 'load', world: new Blob([(sent.at(-1) as { value: PackedWorld }).value.data]) });
+      await vi.waitFor(() => expect(other.handler.world).not.toBeNull());
+      expect(other.handler.world!.identities).toEqual(identities);
+    });
+
+    it.each([
+      ['of nobody', (x: Identities) => void x.personIds.push(NaN)],
+      ['without the name drawn', (x: Identities) => void delete x.drawnNames[Number(Object.keys(x.companies)[0])]],
+      ['of no shape', (x: Identities) => void Object.assign(x, { taken: null })],
+    ])('refuses to pack a world with identities %s, whose save would not open', (_, spoil) => {
+      const { handler, sent } = named();
+      spoil(handler.world!.identities!);
+      handler.handle({ t: 'pack', rid: 1 });
+      expect(sent.at(-1)).toMatchObject({ rid: 1, ok: false, unfit: 'damaged', problems: [expect.stringContaining('identities')] });
+    });
+
+    it('says in the copy of a damaged world that there are real names in it', async () => {
+      const s = named();
+      expect((await rescued(s)).written).toMatchObject({
+        damaged: { realNames: true }, identities: JSON.parse(JSON.stringify(s.handler.world!.identities)),
+      });
+      expect((await rescued(started())).written).toMatchObject({ damaged: { realNames: false } });
+    });
   });
 
   it('has nothing to rescue without a game', () => {

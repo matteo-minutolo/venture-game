@@ -233,6 +233,8 @@ export interface DamageReport {
   broken: string | null;
   /** Which build of the game made it. */
   app: string;
+  /** It holds names from a file of the player's: to be kept private. */
+  realNames: boolean;
 }
 
 /** How the text of such a copy begins, for it to be known without reading it all. */

@@ -1613,6 +1613,7 @@ export const it = {
       copying: 'Preparo la copia…',
       copyWhy: 'La copia danneggiata serve per far esaminare il problema: non si può giocare.',
       copySoundWhy: 'La copia serve per far esaminare il problema: non si può giocare.',
+      copyPrivate: 'Contiene nomi reali: tienila per te, e dalla solo a chi deve esaminarla.',
       copied: 'Ho preparato la copia: la trovi fra i download del browser.',
       copyFailed: 'Non sono riuscito a preparare la copia. I salvataggi sono rimasti com’erano.',
       noAnswer: 'Il gioco non risponde più: questa partita non può andare avanti, e non è stato possibile farne una copia.',

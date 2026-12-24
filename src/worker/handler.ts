@@ -229,7 +229,7 @@ export function createSimHandler(
       const isDamaged = found.length > 0 || broken !== null;
       const dateIso = dateOf(world);
       // Text already, so that time may go on; compressed here, since the other thread takes one whole text.
-      const copy = serializeDamaged(world, { problems, day: world.day, broken, app: BUILD });
+      const copy = serializeDamaged(world, { problems, day: world.day, broken, app: BUILD, realNames: world.identities !== undefined });
       gzip(copy).then((data) => {
         const value: RescueCopy = { data, dateIso, problems, isDamaged };
         post({ t: 'reply', rid, ok: true, value });

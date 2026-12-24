@@ -33,7 +33,12 @@ const useIsSound = () => useStore((s) =>
 export function AboutCopy() {
   const isSound = useIsSound();
   const hasFailed = useStore((s) => s.copyProblem === 'failed');
-  return <p className="crash-detail">{hasFailed ? t.copyFailed : isSound ? t.copySoundWhy : t.copyWhy}</p>;
+  const hasRealNames = useStore((s) => s.identities !== null);
+  return (
+    <p className="crash-detail">
+      {hasFailed ? t.copyFailed : isSound ? t.copySoundWhy : t.copyWhy} {hasRealNames && !hasFailed && t.copyPrivate}
+    </p>
+  );
 }
 
 export function DamagedCopyButton() {

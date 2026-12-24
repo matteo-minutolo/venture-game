@@ -41,9 +41,10 @@ it('nor is owning a mature company and turning its course at every chance', () =
 
 // Half and one share more, a dividend at every chance, the course on profit, and then the sale.
 it('nor is owning a mature company to empty it', () => {
-  const result = play('control strip', 'large', (onTurn) => courseController({ hold: 400, strip: true, onTurn }), RICH);
+  const result = play('control strip', 'large', (onControl) => courseController({ hold: 400, strip: true, onControl }), RICH);
   expectNoFortune(result);
-  expect(result.times).toBeGreaterThanOrEqual(20);
+  // A company of that size takes most of what they have: about one in each world.
+  expect(result.times).toBeGreaterThanOrEqual(10);
 }, LONG);
 
 it.each([['listed', 'medium', true], ['private', 'large', false]] as const)(

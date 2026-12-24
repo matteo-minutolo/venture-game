@@ -24,7 +24,7 @@ import { teamPayM } from '../../src/engine/valuation';
 import { TEAM_VERSION } from '../../src/engine/upgrade';
 
 const folder = new URL('../fixtures/', import.meta.url);
-const published = readdirSync(folder).filter((name) => name.endsWith('.vgsave')).sort();
+const published = readdirSync(folder).filter((name) => /^v\d+-[0-9a-f]{7}\.vgsave$/.test(name)).sort();
 const read = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 /** Those from before companies had a team; a save of a later version is in publishedSaves.test.ts. */
 const fixtures = published.filter((name) => JSON.parse(read(name)).version < TEAM_VERSION);

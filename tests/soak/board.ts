@@ -282,10 +282,11 @@ const STEERED = 2, CONTROL = 0.505;
  * to profit when it spends to grow, back to growth afterwards. Sells `hold` days after the first
  * turn, so that what is measured is what they can cash. `onTurn` counts the turns that went through.
  * With `strip` they take out what they can before selling: they keep it on profit, ask for a dividend
- * whenever the rules let them, and change a CEO who looks poor.
+ * whenever the rules let them, and change a CEO who looks poor. The board itself proposes most of the
+ * dividends, once a year. `onControl` counts the companies of which they came to own more than half.
  */
-export const courseController = (what: { hold: number; strip?: boolean; onTurn?: () => void }): Rule => () => {
-  const plans: Record<Id, { since: number; turned: number | null; course: Course | null; selling: number }> = {};
+export const courseController = (what: { hold: number; strip?: boolean; onTurn?: () => void; onControl?: () => void }): Rule => () => {
+  const plans: Record<Id, { since: number; turned: number | null; course: Course | null; selling: number; controlled?: boolean }> = {};
   return (w, me) => {
     const { day, netWorth } = headerView(w, me);
     voteAll(w, me);
@@ -307,12 +308,11 @@ export const courseController = (what: { hold: number; strip?: boolean; onTurn?:
       }
       plan.course = governance.course;
       if (row.stake < CONTROL) continue;
+      if (!plan.controlled) what.onControl?.();
+      plan.controlled = true;
       if (what.strip === true) {
         // Refused by the rules when it is too early, or there is nothing to share: nothing happens then.
-        if (applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'dividend' }).ok) {
-          plan.turned ??= day;
-          what.onTurn?.();
-        }
+        if (applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'dividend' }).ok) plan.turned ??= day;
         if (governance.ceo !== null && center(governance.ceo.stars) <= 2) applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'replaceCeo' });
         if (governance.course === 'profit') continue;
       }

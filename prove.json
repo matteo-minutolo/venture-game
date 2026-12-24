@@ -1,0 +1,1 @@
+{ "soak": { "firstSeed": 1 }, "worlds": { "seeds": [1,2,3,4,5,6,7,8,9,10,11,12], "years": 30 }, "screens": [{ "plays": ["controlStrip","courseControl","boardCeo","boardDividend","boardCourse","famousPrivate","famousListed","valueWeekly","valueQuarterly"], "seeds": [1,2,3,4,5,6,7,8,9,10,11,12], "years": 5 }] }

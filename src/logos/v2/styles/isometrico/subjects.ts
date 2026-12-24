@@ -1,4 +1,10 @@
 import { fill, fine, place, polygon, shade, times, type Drawing, type Part, type Point } from '../../pen';
+import { SIGNS } from './signs';
+import { DEVICES } from './devices';
+import { TOOLS } from './tools';
+import { WORKS } from './works';
+import { TRAVEL } from './travel';
+import { PLAY } from './play';
 import { block, disc, face, facet, LEFT, lid, onLeft, onRight, raised, RIGHT, round, see, turned, type Solid } from './solids';
 
 /** Brought to the middle of the box and made to fill it, whatever the size it was thought in. */
@@ -213,4 +219,5 @@ export const ISOMETRICO_1: Record<string, Subject> = {
   truck: { name: 'Camion', parts: ['Cassone', 'Cabina', 'Vetri, fascia e mozzi', 'Gomme e telaio'], inks: ['#f4f1ea', '#2fa89a', '#ffc247', '#41506e'], drawing: snug(TRUCK) },
   gem: { name: 'Diamante', parts: ['Facce chiare', 'Facce scure', 'Tavola'], inks: ['#6fdcf7', '#3a9fe8', '#dffaff'], drawing: snug(GEM) },
   book: { name: 'Libro', parts: ['Libro sotto', 'Pagine ed etichetta', 'Libro sopra', 'Segnalibro'], inks: ['#3f6fd8', '#fff3dc', '#e8653f', '#ffc83d'], drawing: snug(BOOK) },
+  ...SIGNS, ...DEVICES, ...TOOLS, ...WORKS, ...TRAVEL, ...PLAY,
 };

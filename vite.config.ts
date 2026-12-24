@@ -13,5 +13,7 @@ export default defineConfig(({ mode }) => ({
     exclude: [...configDefaults.exclude, ...(mode === 'soak' ? [] : ['tests/soak/**'])],
     // They only compute: a file on every core, where the default leaves one free.
     ...(mode === 'soak' ? { maxWorkers: availableParallelism() } : {}),
+    // Only when their games are played apart (scripts/prove): the plain command does not see it.
+    ...(mode === 'soak' && process.env.SOAK_GAMES ? { setupFiles: ['tests/soak/checks.ts'] } : {}),
   },
 }));

@@ -10,10 +10,10 @@ import type { Results } from './players';
 
 /** Plays five years of it, and says how many times the vote passed. */
 function raid(name: string, start: 'medium' | 'large', what: Omit<Raid, 'onDone'>): Results & { voted: number } {
-  let voted = 0;
-  const results = playSeeds(name, eventRaider({ ...what, onDone: () => (voted += 1) }), soakSeeds(10), { start, years: 5 });
-  console.log(`${name}: ${voted} votes passed`);
-  return { ...results, voted };
+  const tally = { n: 0 };
+  const results = playSeeds(name, eventRaider({ ...what, onDone: () => (tally.n += 1) }), soakSeeds(10), { start, years: 5, tally });
+  console.log(`${name}: ${tally.n} votes passed`);
+  return { ...results, voted: tally.n };
 }
 
 function expectNoFortune({ after }: Results): void {

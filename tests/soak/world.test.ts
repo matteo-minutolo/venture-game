@@ -5,6 +5,7 @@ import { advanceDays, seedRoundMultiples, stats } from '../../scripts/soak';
 import type { Stats } from '../../scripts/soak';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { checkInvariants, createWorld, loadDataPack } from '../../src/engine';
+import { game } from './games';
 import { median, soakSeeds } from './players';
 
 const pack = loadDataPack(rawFittizioIt);
@@ -24,18 +25,20 @@ const all = (what: (life: Life) => number) => lives.map(what);
 
 beforeAll(() => {
   for (const seed of SEEDS) {
-    const w = createWorld(pack, { seed });
-    const liveBefore = w.companyIds.length;
-    const best: Record<number, number> = {};
-    for (let year = 1; year <= 50; year++) {
-      for (let month = 0; month < 12; month++) {
-        advanceDays(w, 30);
-        expect(checkInvariants(w)).toEqual([]);
+    lives.push(game(`a world left alone for 50 years, seed ${seed}`, () => {
+      const w = createWorld(pack, { seed });
+      const liveBefore = w.companyIds.length;
+      const best: Record<number, number> = {};
+      for (let year = 1; year <= 50; year++) {
+        for (let month = 0; month < 12; month++) {
+          advanceDays(w, 30);
+          expect(checkInvariants(w)).toEqual([]);
+        }
+        if (year === 20 || year === 30) best[year] = Math.max(...seedRoundMultiples(w));
       }
-      if (year === 20 || year === 30) best[year] = Math.max(...seedRoundMultiples(w));
-    }
-    const s = stats(w);
-    lives.push({ liveBefore, liveAfter: w.companyIds.length, best20: best[20]!, best30: best[30]!, s });
+      const s = stats(w);
+      return { liveBefore, liveAfter: w.companyIds.length, best20: best[20]!, best30: best[30]!, s };
+    })!);
     console.log(`seed ${seed}:`, JSON.stringify(lives.at(-1)));
   }
 }, 3_000_000);

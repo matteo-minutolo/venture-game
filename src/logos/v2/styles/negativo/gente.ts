@@ -1,5 +1,5 @@
 /** Paper, voices and people. */
-import { blob, box, curve, cut, cutLine, fill, mirrored, oval, place, type Drawing } from '../../pen';
+import { blob, box, curve, cut, cutLine, fill, oval, place, type Drawing } from '../../pen';
 import { both, circle, gon, line } from './kit';
 
 export const GENTE: Record<string, Drawing> = {

@@ -807,6 +807,13 @@ kbd {
   gap: 10px;
 }
 
+/* Where the page is a narrow column the text needs all of it. */
+.opening .crash {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
 .crash + .crash {
   border-top: 1px solid #7a4337;
 }

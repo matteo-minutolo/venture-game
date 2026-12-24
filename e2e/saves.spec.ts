@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { it } from '../src/i18n/it';
@@ -335,10 +337,82 @@ test('after the simulation breaks the last save can be loaded', async ({ page })
   const notice = page.getByRole('alert');
   await expect(notice).toContainText('orologio rotto', { timeout: 20_000 });
   const broken = await dateOf(page);
+  // What is left of it can be taken out, to have it examined.
+  await expect(notice).toContainText('L’ultimo salvataggio buono è al sicuro');
+  const copy = button(page, it.save.damaged.copy);
+  await expect(copy).toBeInViewport({ ratio: 1 });
+  const [download] = await Promise.all([page.waitForEvent('download'), copy.click()]);
+  const written = JSON.parse(gunzipSync(await readFile(await download.path())).toString()) as { damaged: unknown };
+  expect(written.damaged).toMatchObject({
+    broken: 'Error: orologio rotto', app: expect.stringMatching(/^sim\.worker-.+\.js$/),
+  });
+  await page.screenshot({ path: test.info().outputPath('crash.png') });
   await notice.getByRole('button', { name: 'Carica l’ultimo salvataggio' }).click();
   await expect(notice).toHaveCount(0);
   const loaded = await dateOf(page);
   expect(loaded <= broken).toBe(true);
   await page.keyboard.press('1');
   await expect.poll(() => dateOf(page)).not.toBe(loaded);
+});
+
+test('a damaged game can be taken out and left for the last good save, which nothing has replaced', async ({ page }) => {
+  // The worker keeps hold of the world it opens, and puts a cent too many in it when told to.
+  await page.route('**/sim.worker*', async (route) => {
+    const response = await route.fetch();
+    const spoil = `{ const parse = JSON.parse; let world;
+      JSON.parse = (...args) => { const x = parse(...args); if (x?.companyIds) world = x; return x; };
+      new BroadcastChannel('spoil').onmessage = () => { world.cash[world.companyIds[0]] += 1; }; }`;
+    await route.fulfill({ response, body: spoil + (await response.text()) });
+  });
+  await smallGame(page);
+  const good = await page.getByTestId('date').textContent();
+  await page.evaluate(() => {
+    const channel = new BroadcastChannel('spoil');
+    channel.postMessage('now');
+    channel.close();
+  });
+  await page.keyboard.press('1');
+  await expect(page.getByTestId('date')).not.toHaveText(good!);
+  await page.keyboard.press('Space');
+
+  const trouble = page.getByTestId('save-trouble');
+  await expect(trouble).toContainText(it.errors.gameDamaged, { timeout: 20_000 });
+  await expect(trouble).toContainText(`arriva al ${good} di gioco`);
+  await expect(status(page)).toHaveText('Non salvato');
+  const damaged = await dateOf(page);
+
+  // All of it is in view, and within reach of the keyboard.
+  const [back, copy] = [button(page, it.save.damaged.goBack), button(page, it.save.damaged.copy)];
+  for (const target of [trouble, back, copy]) await expect(target).toBeInViewport({ ratio: 1 });
+  await back.focus();
+  await page.keyboard.press('Tab');
+  await expect(copy).toBeFocused();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+  expect(download.suggestedFilename()).toBe(`small ${damaged} DANNEGGIATA.vgsave`);
+  await expect(done(page)).toHaveText(it.save.damaged.copied);
+  await expect(copy).toBeFocused();
+  const path = test.info().outputPath(download.suggestedFilename());
+  await download.saveAs(path);
+  await page.screenshot({ path: test.info().outputPath('banner.png') });
+
+  await goToGames(page);
+  await expect(slot(page, 'auto')).toContainText(good!);
+  await importFile(page, path);
+  await expect(page.locator('.game-actions').getByRole('alert')).toHaveText(it.errors.saveDamaged);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByTestId('game')).toHaveCount(1);
+
+  await back.focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog(page)).toContainText('progressi non salvati');
+  await page.screenshot({ path: test.info().outputPath('dialog.png') });
+  await dialog(page).getByRole('button', { name: 'Carica' }).click();
+  await expect(page.getByTestId('date')).toHaveText(good!);
+  await expect(trouble).toHaveCount(0);
+
+  // It is a game like any other: it goes on and is saved.
+  await page.keyboard.press('1');
+  await expect(page.getByTestId('date')).not.toHaveText(good!);
+  await page.keyboard.press('Space');
+  await expect(status(page)).toHaveText('Salvato');
 });

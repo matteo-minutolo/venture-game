@@ -4,7 +4,7 @@ import { issueShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { addPlayer, applyCommand } from '../../src/engine/player';
-import { deserialize, migrations, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
+import { deserialize, migrations, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { syncBoard } from '../../src/engine/board';
 import { openRound } from '../../src/engine/rounds';
 import { openMotion } from '../../src/engine/governance';
@@ -53,7 +53,38 @@ function errorOf(json: string): SaveError {
   throw new Error('it loaded');
 }
 
+/** One number of every kind there is in the world, by its path with the ids left out. */
+function numbersOf(w: World): Map<string, { record: Record<string, unknown>; key: string }> {
+  const found = new Map<string, { record: Record<string, unknown>; key: string }>();
+  const visit = (record: Record<string, unknown>, path: string) => {
+    for (const [key, value] of Object.entries(record)) {
+      const where = `${path}.${/^[\d:]+$/.test(key) ? '*' : key}`;
+      if (typeof value === 'number' && !found.has(where)) found.set(where, { record, key });
+      else if (typeof value === 'object' && value !== null) visit(value as Record<string, unknown>, where);
+    }
+  };
+  visit(w as unknown as Record<string, unknown>, '');
+  return found;
+}
+
 describe('serialize / deserialize', () => {
+  it('refuses to save whatever would not open, for every number in a world', () => {
+    const w = busyWorld();
+    expect(problemsInSave(w)).toEqual([]);
+    const numbers = numbersOf(w);
+    expect(numbers.size).toBeGreaterThan(300);
+    for (const [where, { record, key }] of numbers) {
+      const before = record[key];
+      for (const spoiled of [NaN, null, undefined]) {
+        record[key] = spoiled;
+        if (problemsInSave(w).length > 0) continue;
+        const json = serialize(w);
+        expect(() => deserialize(json), `${where}: ${spoiled}`).not.toThrow();
+      }
+      record[key] = before;
+    }
+  }, 120_000);
+
   it('round-trips exactly and resumes identically', () => {
     const a = createWorld(pack, { seed: 3, scale: 0.1 });
     advanceDays(a, 100);

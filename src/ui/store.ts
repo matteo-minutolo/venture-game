@@ -12,9 +12,9 @@ import { CrisisWatch } from './crisis';
 import type { CrisisNote, CrisisStart } from './crisis';
 import { Keeper } from './keeper';
 import {
-  download, newestOf, refreshLibrary, removeGame, removeSave, savesOf, useLibrary,
+  download, downloadDamaged, newestOf, refreshLibrary, removeGame, removeSave, savesOf, useLibrary,
 } from './library';
-import { OpenElsewhereError, refusalOf } from './refusals';
+import { isUnfit, OpenElsewhereError, refusalOf } from './refusals';
 import type { Refusal } from './refusals';
 import { startSimulation } from './simulation';
 import type { Simulation } from './simulation';
@@ -105,6 +105,8 @@ interface State {
   savingByHand: boolean;
   /** Why the last save was not made; null again once one is. */
   saveProblem: Refusal | null;
+  /** Why the last copy asked for of a game that cannot be saved was not made. */
+  copyProblem: 'failed' | 'noAnswer' | null;
   /** The running game is open in another tab as well: this one no longer saves it. */
   isTaken: boolean;
   /** Why there is no save from before the crisis the player is in. */
@@ -186,8 +188,13 @@ interface State {
   deleteGame(gameId: string): Promise<Refusal | null>;
   /** Saves without asking anything, or goes where the player can choose the place. */
   quickSave(): Promise<void>;
-  /** Has the browser download the running game. */
+  /** Has the browser download the running game. One that cannot be saved is refused: `saveProblem` then says why. */
   exportGame(): Promise<Refusal | null>;
+  /**
+   * The same with a marked copy that can be neither played nor stored, whatever is wrong with the game.
+   * If it does not come, `copyProblem` says why; if there is no answer at all, the game counts as stopped.
+   */
+  exportDamaged(): Promise<void>;
   tellDone(done: Done | null): void;
 }
 
@@ -206,7 +213,7 @@ const NO_GAME = {
   client: null, gameName: '', hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
   stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [],
   crash: null,
-  keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, isTaken: false, lastSlot: null,
+  keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, copyProblem: null, isTaken: false, lastSlot: null,
   crisisNote: null,
   done: null, loadProblem: null,
   params: {}, market: FIRST_MARKET, news: FIRST_NEWS, dealsTab: 'rounds', commands: 0,
@@ -433,10 +440,11 @@ export const useStore = create<State>()((set, get) => ({
       await keeper.write(slot, packed, label, expected);
       autosave.kept(slot, { ...mark, day: packed.day });
     } catch (error) {
+      const why = refusalOf(error);
       // What the player is asked next must be about what is there now.
-      if (get().client === client) set({ savingByHand: false });
+      if (get().client === client) set({ savingByHand: false, ...(isUnfit(why) && { saveProblem: why }) });
       await refreshLibrary();
-      return refusalOf(error);
+      return why;
     }
     if (get().client === client) set({ savingByHand: false });
     await refreshLibrary();
@@ -529,17 +537,63 @@ export const useStore = create<State>()((set, get) => ({
       const { data, dateIso } = await client.pack();
       download(data, gameName, dateIso);
     } catch (error) {
-      console.warn(error);
-      return 'failed';
+      const why = refusalOf(error, 'failed');
+      if (isUnfit(why) && get().client === client) set({ saveProblem: why });
+      return why;
     }
     set({ done: { kind: 'exported' } });
     return null;
+  },
+
+  async exportDamaged() {
+    const { client, gameName } = get();
+    if (client === null) return;
+    set({ copyProblem: null });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const silence = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), RESCUE_MS)));
+    try {
+      const copy = await Promise.race([client.rescue(), silence]);
+      if (get().client !== client) return;
+      if (copy === null) {
+        // Nothing that is still waiting for the simulation may keep the player from leaving it.
+        set({ copyProblem: 'noAnswer' });
+        stopForGood(client, it.app.noAnswer);
+        client.abandon();
+        return;
+      }
+      downloadDamaged(copy, gameName);
+      set({ done: { kind: 'done', text: it.save.damaged.copied } });
+    } catch (error) {
+      console.warn(error);
+      if (get().client === client) set({ copyProblem: 'failed' });
+    } finally {
+      clearTimeout(timer);
+    }
   },
 
   tellDone(done) {
     set({ done });
   },
 }));
+
+/**
+ * After this long without the copy of a game, the simulation is taken for dead. Six hundred
+ * megabytes, more than any save may have, take some fifteen seconds.
+ */
+const RESCUE_MS = 90_000;
+
+/** The game cannot go on: from now on it is only looked at, and no longer saved. */
+function stopForGood(client: SimClient, error: string): void {
+  const { getState: get, setState: set } = useStore;
+  // Once is enough: stopping may itself raise another error.
+  if (get().crash !== null || get().client !== client) return;
+  get().autosave?.stop();
+  set({
+    crash: error, speed: 0, stoppedToDecide: false, stoppedForRound: false, roundNews: [],
+    stoppedForBid: false, bidNews: [], seatNews: [],
+  });
+  client.setSpeed(0);
+}
 
 /** The saves of `quickSave` under way, by game: the keys can ask for another at any time. */
 const quickSaves = new Map<SimClient, { again: boolean }>();
@@ -581,16 +635,7 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
   const { getState: get, setState: set } = useStore;
   const isCurrent = () => get().client === client;
   closeGame(keeper);
-  worker.addEventListener('error', (e) => {
-    // Once is enough: stopping may itself raise another error.
-    if (get().crash !== null || !isCurrent()) return;
-    get().autosave?.stop();
-    set({
-      crash: e.message, speed: 0, stoppedToDecide: false, stoppedForRound: false, roundNews: [],
-      stoppedForBid: false, bidNews: [], seatNews: [],
-    });
-    client.setSpeed(0);
-  });
+  worker.addEventListener('error', (e) => stopForGood(client, e.message));
   client.onTick((h, autoPaused, notices) => {
     if (!isCurrent()) return;
     // First, so that what is shown of the new day agrees with it.

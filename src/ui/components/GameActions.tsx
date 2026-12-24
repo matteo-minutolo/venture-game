@@ -5,7 +5,7 @@ import { MAX_GAMES } from '../../storage/saves';
 import type { PackedWorld } from '../../storage/saves';
 import { it } from '../../i18n/it';
 import { readFile, refreshLibrary, useLibrary } from '../library';
-import { refusalOf } from '../refusals';
+import { isUnfit, refusalOf } from '../refusals';
 import type { Refusal } from '../refusals';
 import { useStore } from '../store';
 import { ImportDialog, isUnderWay, MAX_NAME, NewGameDialog } from './GameDialogs';
@@ -64,6 +64,12 @@ export function GameActions({ prominent = false }: { prominent?: boolean }) {
     }
   };
 
+  const onExport = async () => {
+    const why = await exportGame();
+    // Of a game that cannot be saved the notice above says more, and offers a way out.
+    setRefusal(isUnfit(why) ? null : why);
+  };
+
   return (
     <div className="game-actions">
       <div className="game-buttons">
@@ -83,7 +89,7 @@ export function GameActions({ prominent = false }: { prominent?: boolean }) {
           onChange={(e) => void onFile(e)}
         />
         {isPlaying && !isBroken && (
-          <button type="button" className="control" onClick={() => void exportGame().then(setRefusal)}>
+          <button type="button" className="control" onClick={() => void onExport()}>
             {t.exportRunning}
           </button>
         )}

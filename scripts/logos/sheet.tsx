@@ -9,7 +9,9 @@ import names from '../../src/datapacks/fittizio-it/names.json';
 import sectors from '../../src/datapacks/fittizio-it/sectors.json';
 import { hash01 } from '../../src/engine/rng';
 import { generateLogo } from '../../src/logos/generate';
+import { proposeLogos, understand } from '../../src/logos/describe';
 import type { Logo } from '../../src/logos/types';
+import { HELD_OUT, SAMPLES } from '../../tests/logos/descriptions';
 import { LogoEditor } from '../../src/ui/components/logos/LogoEditor';
 import { LogoMark } from '../../src/ui/components/logos/LogoMark';
 import '../../src/ui/styles.css';
@@ -75,6 +77,26 @@ function Editor() {
   );
 }
 
-const VIEWS: Record<string, () => React.JSX.Element> = { editor: Editor, grandi: Large };
+/** What comes out of the sample descriptions, one a row. */
+function Descriptions() {
+  const from = Number(query.get('da') ?? 0);
+  const samples = (query.get('prova') === 'riservata' ? HELD_OUT : SAMPLES).slice(from, from + Number(query.get('quante') ?? 100));
+  return (
+    <main style={{ padding: 12 }}>
+      {samples.map((s) => {
+        const { wishes, brands } = understand(s.text, s.name);
+        const { logos } = proposeLogos({ name: s.name, sector: s.sector, wishes, avoid: brands.flatMap((b) => b.symbols), pictureColours: [] }, Number(query.get('pagina') ?? 0));
+        return (
+          <section key={s.name} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: 6, marginBottom: 6, background: 'var(--panel)' }}>
+            <p style={{ width: 230, fontSize: 11 }}><strong>{s.name}</strong> {s.text}</p>
+            {logos.map((logo, i) => <span key={i}><LogoMark logo={logo} size={82} /> <LogoMark logo={logo} size={20} /></span>)}
+          </section>
+        );
+      })}
+    </main>
+  );
+}
+
+const VIEWS: Record<string, () => React.JSX.Element> = { editor: Editor, grandi: Large, descrizioni: Descriptions };
 const View = VIEWS[query.get('vista') ?? ''] ?? Sheet;
 createRoot(document.getElementById('root')!).render(<StrictMode><View /></StrictMode>);

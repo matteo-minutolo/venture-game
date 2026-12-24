@@ -3,8 +3,8 @@ import { contrast, GAME_BACKGROUNDS, mix } from './colours';
 import { circle, rect } from './geometry';
 import { CAP, isElegant, typeset } from './lettering';
 import { SHAPES } from './shapes';
+import type { Layer } from './layers';
 import { isSymbolId, SYMBOLS } from './symbols';
-import type { Layer } from './symbols';
 import type { FaceId, Logo } from './types';
 
 export interface Part {

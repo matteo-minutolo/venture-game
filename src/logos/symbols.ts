@@ -1,21 +1,9 @@
 /** The catalogue of symbols, all drawn for this game, in a square of 100 by 100. */
 import { around, circle, ellipse, flip, move, polar, poly, rect, regular, ring, sector, turn } from './geometry';
-
-export interface Layer {
-  d: string;
-  /** Drawn in the second, quieter tone. */
-  soft?: boolean;
-  /** Drawn as a line this thick instead of being filled. */
-  line?: number;
-  /** Lines end square instead of round. */
-  square?: boolean;
-}
-
-const fill = (...d: string[]): Layer => ({ d: d.join('') });
-const soft = (...d: string[]): Layer => ({ d: d.join(''), soft: true });
-const line = (d: string, width: number): Layer => ({ d, line: width });
-const softLine = (d: string, width: number): Layer => ({ d, line: width, soft: true });
-const square = (layer: Layer): Layer => ({ ...layer, square: true });
+import { fill, line, soft, softLine, square } from './layers';
+import type { Layer } from './layers';
+import { ANIMALS, LANDSCAPE, PLANTS } from './symbolsLiving';
+import { HOME, PEOPLE, PLAY } from './symbolsThings';
 
 function gearPath(teeth: number, outer: number, root: number): string {
   const step = 360 / teeth;
@@ -499,6 +487,12 @@ export const SYMBOL_GROUPS = {
   trade: TRADE,
   transport: TRANSPORT,
   travel: TRAVEL,
+  animals: ANIMALS,
+  plants: PLANTS,
+  landscape: LANDSCAPE,
+  home: HOME,
+  play: PLAY,
+  people: PEOPLE,
   abstract: ABSTRACT,
 };
 

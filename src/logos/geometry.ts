@@ -58,7 +58,7 @@ function map(d: string, to: (x: number, y: number) => [number, number], turned =
     [x, y] = [v.at(-2)!, v.at(-1)!];
     if (command === 'A') {
       const sweep = mirrored ? 1 - v[4]! : v[4]!;
-      return `A${n(v[0]!)} ${n(v[1]!)} ${n(v[2]! + turned)} ${v[3]} ${sweep} ${to(x, y).map(n).join(' ')}`;
+      return `A${n(v[0]!)} ${n(v[1]!)} ${n(mirrored ? -v[2]! : v[2]! + turned)} ${v[3]} ${sweep} ${to(x, y).map(n).join(' ')}`;
     }
     const points: string[] = [];
     for (let i = 0; i < v.length; i += 2) points.push(to(v[i]!, v[i + 1]!).map(n).join(' '));

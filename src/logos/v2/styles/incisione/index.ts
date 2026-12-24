@@ -2,6 +2,7 @@
 import type { Drawing } from '../../pen';
 import { BULL, COW, DEER, EAGLE, ELEPHANT, HORSE } from './beasts';
 import { put } from './kit';
+import { MORE } from './more';
 import { BALANCE, BICYCLE, BOOK, BRIDGE, CASTLE, HAMMER } from './made';
 import { BEE, OCTOPUS, ROOSTER } from './small';
 import { BEER, CHEESE, GRAPES, LOAF, OLIVE, ROSE, WINE } from './table';
@@ -32,4 +33,5 @@ export const CATALOGUE: Record<string, Entry> = {
   'bicycle.incisione': entry('Bicicletta', () => put(BICYCLE(), 3.51, -0.66, 0.96)),
   'balance.incisione': entry('Bilancia', () => put(BALANCE(), 1.41, 3.32, 0.97)),
   'book.incisione': entry('Libro', () => put(BOOK(), 0.53, -9.28, 0.99)),
+  ...Object.fromEntries(MORE.map(([subject, name, draw, x, y, scale]) => [`${subject}.incisione`, entry(name, () => put(draw(), x, y, scale))])),
 };

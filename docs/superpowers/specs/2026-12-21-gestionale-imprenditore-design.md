@@ -112,6 +112,8 @@ Fino a 10 partite parallele, ciascuna con 1 salvataggio automatico e 5 manuali, 
 
 **Il mondo si sceglie prima della partita [Deciso, 24 dicembre 2026]:** il file del mondo reale si carica in un passo a parte, prima di creare la partita. Fino allo strato 5 dà solo nomi, loghi e persone; nello strato 6 le società reali nascono alla creazione del mondo con i loro valori reali (ricavi, utile, dipendenti, valore di borsa, anno di fondazione, proprietari). Il file li conserva già da ora, dove si trovano.
 
+**Banche e assicurazioni [Deciso, 24 dicembre 2026]:** nello strato 6 il settore «Fintech e servizi finanziari» si divide in due, Fintech e Banche e assicurazioni, con conti propri (depositi, interessi, premi). Fino ad allora le banche reali del file stanno in Fintech.
+
 Ogni strato successivo avrà il proprio documento di progetto. Fino allo strato 6 il gioco usa un pacchetto di dati fittizio ma verosimile.
 
 ### Fondamenta da predisporre fin dallo strato 1

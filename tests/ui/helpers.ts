@@ -50,7 +50,7 @@ export function motion(change: Partial<MotionView> = {}): MotionView {
     decidedWithoutMe: null, waitsForMe: true,
     yesShare: 0, noShare: 0, summary: { ceoName: 'Ugo Riva', ceoStarsLow: 2, ceoStarsHigh: 4 }, status: 'open',
     voidWhy: null,
-    body: 'assembly', votingFromIso: '2027-01-01', waitsForMeeting: false, deferred: false, seats: null, heads: null,
+    body: 'assembly', votingFromIso: '2027-01-01', waitsForMeeting: false, deferred: false, askedByMost: false, seats: null, heads: null,
     myVotes: 0, boardVotes: null, heldForBoardVote: false,
     ...change,
   };

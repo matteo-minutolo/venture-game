@@ -11,7 +11,7 @@ import { issueShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import { fameOf } from '../../src/engine/fame';
 import { stepCompanyMonth } from '../../src/engine/financials';
-import { aiVote, bodyOf, castVote, holderFavours, openMotion } from '../../src/engine/governance';
+import { aiVote, bodyOf, castVote, holderFavours, isAskedByMost, openMotion } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
 import { stars } from '../../src/engine/knowledge';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
@@ -574,6 +574,49 @@ describe('each quarter', () => {
     expect(isoFromDay(increase.votingFromDay)).toBe('2027-07-01');
     advanceDay(w);
     expect(increase.status).toBe('rejected');
+  });
+
+  it('the Chair may not put off what most directors put on the table: who asks, and who sits in their right', () => {
+    const w = mkWorld(1);
+    at(w, LATER);
+    // An independent Chair against new shares for a company with cash for years. Alone, who asks is one head of five.
+    const { c, directors } = company(w, { directors: 5, chair: 0, over: MATURE, ceoSkill: 1 });
+    give(w, c.id, 10_000_000_00);
+    const [chair, asker] = directors as [number, number];
+    const increase = openMotion(w, c.id, 'capitalIncrease', asker, { targetAmount: 1_000_00 }, { atNextMeeting: true });
+    expect(increase.backers).toEqual([]);
+    expect(isAskedByMost(w, increase)).toBe(false);
+    // With two who sit in their right they are three of five.
+    for (const id of directors.slice(2, 4)) Object.assign(c.board!.seats.find((seat) => seat.personId === id)!, { kind: 'stake', holderId: asker });
+    expect(isAskedByMost(w, increase)).toBe(true);
+    at(w, '2027-04-01');
+    expect(aiBoardVote(w, increase, chair)).toBe('no');
+    stepBoardsQuarter(w);
+    expect(increase).toMatchObject({ deferredOnce: false, votingFromDay: w.day });
+  });
+
+  it('directors run by the game who are for an item ask for it when its Chair would put it off', () => {
+    const w = mkWorld(1);
+    at(w, LATER);
+    const { c, directors } = company(w, { directors: 5, chair: 0, over: { ...MATURE, distressMonths: 1 }, ceoSkill: 0 });
+    const m = openMotion(w, c.id, 'dividend', null, { total: 1 }, { atNextMeeting: true });
+    at(w, '2027-04-01');
+    const forIt = directors.filter((id) => aiBoardVote(w, m, id) === 'yes');
+    expect(forIt.length).toBeGreaterThan(2);
+    stepBoardsQuarter(w);
+    // The Chair is for it too: nobody has to ask, and it is voted that day.
+    expect(m).toMatchObject({ backers: [], deferredOnce: false });
+    // A Chair who sits for the CEO, against the change the others want (which could never be put off in any case).
+    const other = company(w, { directors: 5, chair: 0, over: { ...MATURE, distressMonths: 1 }, ceoSkill: 0 });
+    Object.assign(other.c.board!.seats[0]!, { kind: 'stake', holderId: other.c.ceoId });
+    const replace = openMotion(w, other.c.id, 'replaceCeo', null);
+    const against = other.directors.slice(1).filter((id) => aiBoardVote(w, replace, id) === 'yes').sort((a, b) => a - b);
+    expect(aiBoardVote(w, replace, other.directors[0]!)).toBe('no');
+    expect(against.length).toBeGreaterThan(2);
+    stepBoardsQuarter(w);
+    expect(replace.backers).toEqual(against);
+    expect(replace.deferredOnce).toBe(false);
+    expect(isAskedByMost(w, replace)).toBe(true);
   });
 
   it('a Chair who is the player is left to decide', () => {

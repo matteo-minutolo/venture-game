@@ -227,7 +227,7 @@ export interface Motion {
   votingFromDay: Day;
   deadlineDay: Day;
   deferredOnce: boolean;
-  /** Directors who asked for the item, ascending. */
+  /** Directors run by the game who asked for the item when its Chair would have put it off, ascending; not who put it on the table (see `isAskedByMost`). */
   backers: Id[];
   /** Position among the board items of the same company applied on the same day; 0 for the assembly. */
   order: number;

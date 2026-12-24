@@ -622,6 +622,8 @@ export interface MotionView {
   waitsForMeeting: boolean;
   /** Whether the Chair has put it off by one meeting: it cannot be put off again. */
   deferred: boolean;
+  /** For who sits on the board, of an item that waits for its meeting: most directors already ask for it, so the Chair may not put it off. */
+  askedByMost: boolean;
   /** Directors who sit, for an item of a board the observer sits on (or sat on when it closed); null otherwise. */
   seats: number | null;
   /** Heads for and against among them, so far or when it closed; null where `seats` is. */

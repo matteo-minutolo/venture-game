@@ -1,0 +1,10 @@
+{ "variants": {
+    "com'è": [],
+    "listati 9%": ["model.cycle.listedMultiple=0.09"],
+    "spinta vuoti 0,7%": ["model.long.room.thinPush=0.007"],
+    "stanza 3%": ["model.long.room.push=0.03","model.long.room.max=0.009"],
+    "crescita vista 0,5": ["model.long.growthSeen=0.5"],
+    "crescita vista 1": ["model.long.growthSeen=1"],
+    "tratti maturi 15%": ["model.traitWeight.mature=0.15"]
+  },
+  "screens": [{ "plays": ["growth38","growth62"], "seeds": [1,2,3,4,5,6,7,8,9,10,11,12], "years": 5 }] }

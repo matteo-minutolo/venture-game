@@ -43,7 +43,7 @@ Misura (`scripts/people.ts`, semi 1 – 3 dopo cinque anni): tra le aziende giov
 Come si legge. Prima, tra due aziende uguali in tutto, quella con un buon commerciale cresceva dello 0,75% al mese in più di quella con uno scarso: in un anno il 9%, difficile da notare in mezzo al resto. Ora cresce dell'1,8% al mese in più: in un anno il 24%, in tre anni quasi il doppio. Per la fama: una guida conosciuta (poco meno di tre stelle) contro una sconosciuta (meno di due) vale l'1% al mese, il 13% in un anno; prima era il 4% in un anno.
 L'idea resta la cosa singola che pesa di più. Ma amministratore, commerciale e fama, messi insieme, ora pesano più dell'idea: 5,2% al mese contro 3,1% sommando le tre differenze (prima 3,1% contro 3,4%).
 
-La fama porta clienti **fino a tre stelle e mezzo** (0,6 su 1), non oltre: chi doveva sentirne parlare ne ha già sentito parlare. Senza questo limite una guida a cinque stelle valeva da sola il 3,5% al mese in più, e in un mondo su dodici bastavano due o tre aziende così per rendere conveniente investire a caso.
+**[Regola sostituita il 24 dicembre 2026 dalla tabella del committente: vedi «Dopo la consegna», in fondo.]** La fama portava clienti fino a tre stelle e mezzo (0,6 su 1), non oltre: chi doveva sentirne parlare ne ha già sentito parlare. Senza questo limite una guida a cinque stelle valeva da sola il 3,5% al mese in più, e in un mondo su dodici bastavano due o tre aziende così per rendere conveniente investire a caso.
 
 Che cosa è cambiato per ottenerlo:
 
@@ -74,7 +74,7 @@ La crescita di base è scesa perché le aziende che arrivano avanti hanno, in me
 10. **Un consiglio non perde il Presidente solo perché un socio con due posti resta con uno**: tra i delegati di un socio, chi presiede è l'ultimo a lasciare.
 11. **Chi aspetta un posto da più tempo rinuncia quando le aziende diminuiscono**: l'elenco delle persone disponibili non resta più gonfio dopo un periodo di molte chiusure.
 12. **I più ricchi che guadagnano fama ogni anno sono cinque ogni cento aziende vive** (`fame.richListPerCompany`), non più cento in ogni mondo qualunque sia la sua grandezza.
-13. **La fama porta clienti fino a tre stelle e mezzo** (vedi sopra).
+13. ~~La fama porta clienti fino a tre stelle e mezzo~~ (sostituita: vedi «Dopo la consegna», in fondo).
 
 Nessuna di queste regole scrive un prezzo: un cambio al vertice arriva ai prezzi solo attraverso i conti dei mesi seguenti e l'opinione lenta del mercato, come nello strato 1.
 
@@ -244,7 +244,7 @@ Se il proprietario preferisce le bande di prima, i numeri da muovere sono `team.
 
 ### Chi ha la maggioranza delle quote ha il consiglio? (R77)
 
-Non sempre, ed è voluto: i posti degli altri soci (un posto ogni 20% di quote, e i posti protetti dei fondi) non si toccano. La regola non è stata cambiata; questa è la misura chiesta. Tre mondi dopo 30 anni, tra le aziende in cui un solo socio ha più di metà delle quote (218 – 374 per mondo):
+**[Sostituito il 24 dicembre 2026: ora sempre, vedi «Dopo la consegna», in fondo.]** Non sempre, ed era voluto: i posti degli altri soci (un posto ogni 20% di quote, e i posti protetti dei fondi) non si toccano. La regola non è stata cambiata; questa è la misura chiesta. Tre mondi dopo 30 anni, tra le aziende in cui un solo socio ha più di metà delle quote (218 – 374 per mondo):
 
 | | 501 | 502 | 503 |
 |---|---|---|---|
@@ -322,3 +322,39 @@ Le quattro impronte «un anno dopo» di queste partite (`A_YEAR_ON`) sono state 
 7. **Quattro bande nuove sono state allargate dopo la misura** (vedi «Le misure nuove»): sono proposte, da confermare.
 8. **Operazioni e finanza non sono state toccate**: valgono il 2,8% di tutti i costi e il 5,7% dei costi fissi tra un dirigente buono e uno scarso. Il dirigente del prodotto resta poco visibile (0,12% al mese di crescita in più dopo un anno).
 9. **La prova completa dura di più**: un'ora circa, contro i tre quarti d'ora dello strato 1, per i sedici giocatori di prova nuovi.
+
+## Dopo la consegna: cinque richieste del committente (24 dicembre 2026)
+
+Cinque cambi, tarati insieme: la maggioranza delle quote dà la maggioranza del consiglio (R81); il Presidente non può rinviare ciò che la maggioranza dei consiglieri chiede; il responsabile di prodotto più forte (R82); la fama secondo una tabella (R84); i testi. Le regole che questa sezione sostituisce sono segnate sopra.
+
+**Metodo.** Non più un numero alla volta: diciassette varianti dei numeri provate insieme, in tre giri, sui mondi 1 – 12, sulle macchine di GitHub. Un giro dura da 14 a 36 minuti; a mano, su questa macchina, sarebbero stati molti giorni di calcolo.
+
+### Che cosa vale una persona in un anno di vendite
+
+Misurato su ciò che è successo davvero in due mondi, dodici anni, aziende giovani con dirigenti in carica da almeno un anno, a parità di tutto il resto: la decima migliore contro la decima peggiore su cento.
+
+| Che cosa | Prima | Ora |
+|---|---|---|
+| Idea | +47% | +46% |
+| Amministratore | +32% | +32% |
+| Commerciale | +24% | +24% |
+| Responsabile di prodotto | 0% | **+15%** |
+| Fama di chi guida | +14% | +8% |
+
+La fama tra una guida conosciuta e una sconosciuta vale meno di prima perché così dice la tabella: +10% per stella, e quasi tutti stanno tra 2 e 3 stelle. Ora però contano anche la quarta e la quinta.
+
+### I numeri cambiati
+
+| Parametro | Che cosa significa | Prima | Ora |
+|---|---|---|---|
+| `team.effects.fameSalesY` | Vendite in più in un anno con 1, 2, 3, 4, 5 stelle | (tetto a 3,5 stelle) | 0, 10, 20, 30, 50% |
+| `fame.gainsShrinkAbove`, `fame.gainAtTop` | Da quale fama i guadagni si riducono (0,75 = quattro stelle), e quanto ne resta in cima | nessuna riduzione | 0,75 e 0,7 |
+| `team.effects.productDriftM` | Quanto il lavoro sul prodotto aggiunge ogni mese | 0,4% | 4% |
+| `team.effects.productFadeM` | Quanta parte di quel lavoro svanisce ogni mese | 0 | 8% |
+@@NUMERI@@
+
+La fama è misurata rispetto a una guida di fama media, che lascia la crescita dov'era: solo le differenze tra le stelle spostano il mondo.
+
+### Che cosa si è misurato
+
+@@MISURE@@

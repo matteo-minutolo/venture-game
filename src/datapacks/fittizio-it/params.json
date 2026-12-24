@@ -59,7 +59,7 @@
       "idea": 0,
       "seed": 0.004,
       "early": -0.0215,
-      "growth": -0.0185,
+      "growth": -0.018,
       "mature": -0.0028,
       "decline": -0.015
     },
@@ -369,7 +369,7 @@
     "fireBelowStars": 2,
     "fireAfterMonths": 12,
     "layoffRunwayMonths": 3,
-    "quitYearly": 0.16,
+    "quitYearly": 0.15,
     "poachShare": 0.5,
     "ceoQuitYearly": 0.02,
     "retireAge": 72,

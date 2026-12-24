@@ -1,0 +1,3 @@
+{ "soak": { "firstSeed": 1, "files": ["passages"] },
+  "screens": [{ "plays": ["flipper", "careful", "seatBuyer"], "seeds": [1, 2], "years": 5 }],
+  "worlds": { "seeds": [1], "years": 5 } }

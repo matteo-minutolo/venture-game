@@ -291,6 +291,7 @@ describe('sim handler', () => {
       }]);
     for (const key of ['a', 'b', 'c', 'd'] as const) at(`rng.${key}`, w.rng, key);
     for (const key of ['nextId', 'seed', 'startDay'] as const) at(key, w, key);
+    at('companies.polish', w.companies[w.companyIds[0]!]!, 'polish');
     at('persons.id', person, 'id');
     // In a save it would be null.
     at('persons.deathDay', person, 'deathDay');

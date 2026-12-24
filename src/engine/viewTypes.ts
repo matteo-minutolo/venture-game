@@ -400,6 +400,8 @@ export interface RulesView {
   attentionLimit: number;
   /** False in a game begun before teams, where executives, pay and course do not move the accounts. */
   teamCounts: boolean;
+  /** False in a game begun when gains of fame did not shrink towards the top. */
+  fameGetsHarder: boolean;
   /** Sales a young company makes more in a year for being led by somebody of 1 to 5 stars of fame, against one star. */
   fameSalesY: number[];
 }

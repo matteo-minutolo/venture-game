@@ -595,6 +595,22 @@ describe('each quarter', () => {
     expect(increase).toMatchObject({ deferredOnce: false, votingFromDay: w.day });
   });
 
+  it('a player who asked for another course has not asked for the one on the table', () => {
+    const w = withPlayer('large');
+    const player = w.playerId!;
+    at(w, LATER);
+    const { c, directors } = company(w, { directors: 3, chair: 0, over: MATURE, ceoSkill: 1 });
+    for (const id of directors.slice(1)) Object.assign(c.board!.seats.find((seat) => seat.personId === id)!, { kind: 'stake', holderId: player });
+    const m = openMotion(w, c.id, 'course', null, { course: 0 }, { atNextMeeting: true });
+    m.asked = { day: w.day, course: 2 };
+    expect(isAskedByMost(w, m)).toBe(false);
+    m.asked = { day: w.day, course: 0 };
+    expect(isAskedByMost(w, m)).toBe(true);
+    // A request that says nothing of a course is for the item as it is.
+    m.asked = { day: w.day };
+    expect(isAskedByMost(w, m)).toBe(true);
+  });
+
   it('directors run by the game who are for an item ask for it when its Chair would put it off', () => {
     const w = mkWorld(1);
     at(w, LATER);

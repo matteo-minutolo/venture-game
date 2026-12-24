@@ -8,7 +8,9 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { controllerOf, seatsOf } from '../../src/engine/board';
+import { loadDataPack } from '../../src/engine/datapack';
 import { fameSalesM } from '../../src/engine/fame';
 import { isBoardVoting } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
@@ -16,7 +18,8 @@ import { applyCommand } from '../../src/engine/player';
 import { deserialize, SAVE_VERSION, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
-import { portfolioView } from '../../src/engine/views';
+import { portfolioView, rulesView } from '../../src/engine/views';
+import { createWorld } from '../../src/engine/worldgen';
 
 const textOf = (name: string) =>
   gunzipSync(readFileSync(new URL(`../fixtures/${name}.vgsave`, import.meta.url))).toString('utf8');
@@ -160,3 +163,8 @@ describe('a save of v6-f0413f1, whose boards did not follow the majority of the 
   }, 60_000);
 });
 /* eslint-enable @typescript-eslint/no-explicit-any */
+
+it('a game of the first version with teams says that fame does not get harder near the top, and a new one that it does', () => {
+  expect(rulesView(deserialize(textOf('v6-f0413f1'))).fameGetsHarder).toBe(false);
+  expect(rulesView(createWorld(loadDataPack(rawFittizioIt), { seed: 1, scale: 0.02 })).fameGetsHarder).toBe(true);
+});

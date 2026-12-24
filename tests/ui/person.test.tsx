@@ -64,7 +64,14 @@ describe('the card of a person', () => {
       .toContain('con 2 stelle +10%, con 3 stelle +20%, con 4 stelle +30%, con 5 stelle +50%');
     expect(screen.getByTestId('person-page').textContent).not.toMatch(/[{}]|undefined|NaN|tre stelle e mezzo/);
     expect(screen.getByTestId('person-page').textContent).toContain('spostano crescita, costi e qualità');
+    expect(screen.getByTestId('fame-sales').textContent).toContain('più è difficile salire ancora');
     unmount();
+    // In a game of the first version with teams it is as easy near the top as below.
+    const second = render(<PersonPage id={301} />);
+    await answerAll(asked, { person: personView(), rules: { ...RULES, fameGetsHarder: false } });
+    expect(screen.getByTestId('fame-sales').textContent).toContain('con 5 stelle +50%');
+    expect(screen.getByTestId('person-page').textContent).not.toContain('più è difficile salire ancora');
+    second.unmount();
     render(<PersonPage id={301} />);
     await answerAll(asked, { person: personView(), rules: { ...RULES, teamCounts: false } });
     const old = screen.getByTestId('person-page').textContent!;

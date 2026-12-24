@@ -1095,12 +1095,13 @@ export function dealsView(w: World, obs: Id): DealsView {
 }
 
 export function rulesView(w: World): RulesView {
-  const { taxRate, lifestyles, roundMinFill, agendaThreshold, team, model: { stockMarket: { dealingCost } } } = w.pack.params;
+  const { taxRate, lifestyles, roundMinFill, agendaThreshold, team, fame, model: { stockMarket: { dealingCost } } } = w.pack.params;
   return {
     seed: w.seed, taxRate, lifestyles: [...lifestyles], forcedSaleMonths: FORCED_SALE_MONTHS, lastMonth: LAST_MONTH,
     roundMinFill, dealingCost,
     stakePerSeat: team.board.stakePerSeat, seatRoundMinPart: team.board.seatRoundMinPart, agendaThreshold,
     attentionLimit: team.attentionLimit, teamCounts: teamCounts(w),
+    fameGetsHarder: fame.gainAtTop < 1,
     fameSalesY: [...team.effects.fameSalesY],
   };
 }

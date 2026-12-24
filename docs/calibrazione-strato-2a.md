@@ -341,7 +341,7 @@ Misurato su ciò che è successo davvero in due mondi, dodici anni, aziende giov
 | Responsabile di prodotto | 0% | **+15%** |
 | Fama di chi guida | +14% | +8% |
 
-La fama tra una guida conosciuta e una sconosciuta vale meno di prima perché così dice la tabella: +10% per stella, e quasi tutti stanno tra 2 e 3 stelle. Ora però contano anche la quarta e la quinta.
+La fama tra una guida conosciuta e una sconosciuta vale meno di prima perché così dice la tabella: +10% per stella, e circa metà delle guide ha tra 2 e 3 stelle, quasi tutte le altre meno di 2. Ora però contano anche la quarta e la quinta.
 
 ### I numeri cambiati
 
@@ -373,4 +373,4 @@ La fama è misurata rispetto a una guida di fama media, che lascia la crescita d
 
 ### Le partite già iniziate
 
-Le partite salvate con la versione pubblicata (versione 6) prendono le regole su chi siede e su che cosa il Presidente può rinviare, dal giorno in cui si aprono, e tengono i loro numeri: per la fama una tabella che dice le stesse cose di prima (rispetto a chi ha 1 stella: +16%, +34%, +43%, +43%), il lavoro sul prodotto come prima. Quelle più vecchie prendono le stesse regole, e fama e dirigenti continuano a non spostare i loro conti.
+Le partite salvate con la versione pubblicata (versione 6) prendono le regole su chi siede e su che cosa il Presidente può rinviare, dal giorno in cui si aprono, e tengono i loro numeri: per la fama una tabella che dice le stesse cose di prima (rispetto a chi ha 1 stella: +16%, +34%, +43%, +43%), il lavoro sul prodotto come prima. In queste partite, quindi, la qualità può ancora accumularsi verso il massimo: in una piccola partita di prova l’azienda di mezzo, tra quelle con più di 15 anni, era a 0,69 dopo 30 anni e a 0,98 dopo 60. Quelle più vecchie prendono le stesse regole, e fama e dirigenti continuano a non spostare i loro conti.

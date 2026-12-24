@@ -68,6 +68,7 @@ function Card({ person }: { person: PersonView }) {
   // What fame and skill are worth to a company is said only in a game where the team moves its accounts.
   const rules = useSimQuery<RulesView>('rules').answer?.value;
   const teamCounts = rules?.teamCounts;
+  const fameGetsHarder = rules?.fameGetsHarder === true;
   const [, two, three, four, five] = (rules?.fameSalesY ?? []).map((part) => `+${fmtNumber(Math.round(100 * part))}%`);
   return (
     <div data-testid="person-page">
@@ -103,7 +104,7 @@ function Card({ person }: { person: PersonView }) {
               <strong>{t.fame}.</strong> {t.fameHelp} {teamCounts === true && t.fameCounts}
               {teamCounts === true && (
                 <span className="person-fame-sales" data-testid="fame-sales">
-                  {fill(t.fameSales, { two: two!, three: three!, four: four!, five: five! })} {t.fameTop}
+                  {fill(t.fameSales, { two: two!, three: three!, four: four!, five: five! })} {fameGetsHarder && t.fameTop}
                 </span>
               )}
             </li>

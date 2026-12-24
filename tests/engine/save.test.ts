@@ -68,6 +68,20 @@ function numbersOf(w: World): Map<string, { record: Record<string, unknown>; key
 }
 
 describe('serialize / deserialize', () => {
+  it('refuses a company whose product owes more than there is to the work on it', () => {
+    const w = createWorld(pack, { seed: 3, scale: 0.05 });
+    const c = w.companies[w.companyIds[0]!]!;
+    for (const polish of [1000, -5, 1.01]) {
+      c.polish = polish;
+      expect(errorOf(serialize(w))).toMatchObject({ code: 'invalid', details: [expect.stringContaining('work on its product')] });
+    }
+    // From one end of the scale of quality to the other.
+    for (const polish of [-0.96, 0.96]) {
+      c.polish = polish;
+      expect(problemsInSave(w)).toEqual([]);
+    }
+  });
+
   it('refuses to save whatever would not open, for every number in a world', () => {
     const w = busyWorld();
     expect(problemsInSave(w)).toEqual([]);

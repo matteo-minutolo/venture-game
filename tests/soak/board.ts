@@ -198,7 +198,7 @@ const FAMOUS = 60, FAME_WEEKS = 4;
  * board, the most famous first, looking at nothing else, and sells `hold` days later. Fame is
  * public: if it were a sure thing, everybody would live off it.
  */
-export const fameFollower = (what: { hold: number; listed: boolean }): Rule => () => {
+export const fameFollower = (what: { hold: number; listed: boolean; onBuy?: () => void }): Rule => () => {
   const held: Record<Id, { since: number; selling: number }> = {};
   return (w, me, week) => {
     const { day, netWorth } = headerView(w, me);
@@ -219,7 +219,10 @@ export const fameFollower = (what: { hold: number; listed: boolean }): Rule => (
       if (ticket < LEAST) return;
       const view = companyView(w, me, post.companyId);
       if (view.status !== 'live' || view.row?.listed !== what.listed) continue;
-      if (buy(w, view, ticket) > 0) held[post.companyId] = { since: day, selling: 0 };
+      if (buy(w, view, ticket) > 0) {
+        held[post.companyId] = { since: day, selling: 0 };
+        what.onBuy?.();
+      }
     }
   };
 };
@@ -306,7 +309,10 @@ export const courseController = (what: { hold: number; strip?: boolean; onTurn?:
       if (row.stake < CONTROL) continue;
       if (what.strip === true) {
         // Refused by the rules when it is too early, or there is nothing to share: nothing happens then.
-        if (applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'dividend' }).ok) plan.turned ??= day;
+        if (applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'dividend' }).ok) {
+          plan.turned ??= day;
+          what.onTurn?.();
+        }
         if (governance.ceo !== null && center(governance.ceo.stars) <= 2) applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'replaceCeo' });
         if (governance.course === 'profit') continue;
       }

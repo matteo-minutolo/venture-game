@@ -98,6 +98,8 @@ function checkCompany(w: World, c: Company, report: Report): void {
   const { revenueM, costsM, debt, price, sharesOutstanding, employees } = c;
   checkIntegers(report, what, { revenueM, costsM, debt, price, sharesOutstanding, employees });
   checkFinite(report, what, { quality: c.quality, polish: c.polish, marketShare: c.marketShare });
+  // It is part of the quality, which goes from 0 to 1.
+  if (Math.abs(c.polish) > 1) report(`${what}: the work on its product counts ${c.polish}`);
   const { band: [least, most] } = w.pack.params.model.reputation;
   // It goes from one end of the band to the other, or towards 1.
   if (!(c.nameFactor >= Math.min(1, least) && c.nameFactor <= Math.max(1, most))) {

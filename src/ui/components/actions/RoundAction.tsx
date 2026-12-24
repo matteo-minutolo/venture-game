@@ -5,7 +5,7 @@ import { fmtDate, fmtExactMoney, fmtNumber, fmtShares, fmtStake } from '../../..
 import { fill, it } from '../../../i18n/it';
 import { fullAllotment } from '../../deals';
 import { AmountInput } from '../AmountInput';
-import { DealBoardPreview, partOf } from '../BoardPreview';
+import { partOf } from '../BoardPreview';
 import type { Proposal } from '../ConfirmDialog';
 import { Money } from '../Money';
 import { Fact } from '../Panel';
@@ -49,7 +49,7 @@ function isEnoughForSeat(round: RoundView, amount: number): boolean {
   return Math.floor(amount / round.pricePerShare) >= Math.ceil(round.seat.minPart * issued);
 }
 
-function subscription(round: RoundView, cash: number, amount: number, asksSeat: boolean): Proposal {
+function subscription(round: RoundView, cash: number, amount: number, asksSeat: boolean, stakePerSeat: number): Proposal {
   const { shares, stake } = fullAllotment(round, amount);
   const money = fmtExactMoney(amount);
   const date = fmtDate(round.closesIso);
@@ -67,6 +67,17 @@ function subscription(round: RoundView, cash: number, amount: number, asksSeat: 
     ],
     // The seat is not sure: it is said as an if, here too.
     note: asksSeat ? `${t.roundNote} ${fill(t.seatNote, { part: partOf(round.seat.minPart) })}` : t.roundNote,
+    // The board before and after is shown where the player confirms, so that the form stays short:
+    // even if nothing would change, for who asks for a seat is told when they would not get one.
+    ...(asksSeat && {
+      board: {
+        companyId: round.companyId,
+        change: { sharesDelta: 0, viaRoundId: round.id, amount, wantsSeat: true, otherId: null },
+        stakePerSeat,
+        conditional: true,
+        always: true,
+      },
+    }),
     command: { c: 'subscribeRound', roundId: round.id, amount, ...(asksSeat && { wantsSeat: true }) },
     done: asksSeat ? `${fill(t.doneRound, { amount: money, date })} ${t.seatAsked}` : fill(t.doneRound, { amount: money, date }),
   };
@@ -89,10 +100,9 @@ export function RoundAction({ round, position, rules, fresh, onDone }: ActionPro
   /** Null until the player touches the box: it then says what they have asked already. */
   const [chosen, setWantsSeat] = useState<boolean | null>(null);
   const wantsSeat = chosen ?? round.seat.asked;
-  /** False while the board that the subscription would leave is being asked for. */
-  const [seen, setSeen] = useState(true);
   const asksSeat = round.seat.offered && wantsSeat;
   const part = partOf(round.seat.minPart);
+  const isTooLittle = asksSeat && amount !== null && !isEnoughForSeat(round, amount);
   // An earlier subscription comes back when a new one takes its place.
   const available = position.cash + round.myCommitment;
   const echo = (value: number) => {
@@ -124,7 +134,7 @@ export function RoundAction({ round, position, rules, fresh, onDone }: ActionPro
       )}
       <ActionForm
         submit={t.subscribe}
-        proposal={amount === null || !seen ? null : subscription(round, position.cash, amount, asksSeat)}
+        proposal={amount === null ? null : subscription(round, position.cash, amount, asksSeat, rules.stakePerSeat)}
         onDone={(done) => onDone(done, true)}
       >
         <AmountInput
@@ -141,26 +151,13 @@ export function RoundAction({ round, position, rules, fresh, onDone }: ActionPro
             </label>
           )}
         />
-        {asksSeat && (
-          <div className="seat-ask">
-            <p className="action-note">{fill(t.seatHint, { part })}</p>
-            {amount !== null && !isEnoughForSeat(round, amount) && (
-              <p className="seat-warning" role="status">
-                {fill(t.seatTooLittle, { part })}
-              </p>
-            )}
-            <DealBoardPreview
-              companyId={round.companyId}
-              change={amount !== null ? { sharesDelta: 0, viaRoundId: round.id, amount, wantsSeat: true, otherId: null } : null}
-              conditional
-              // Shown even if nothing would change: who asks for a seat is told when they would not get one.
-              always
-              stakePerSeat={rules.stakePerSeat}
-              onReady={setSeen}
-            />
-          </div>
+        {isTooLittle && (
+          <p className="seat-warning" role="status">
+            {fill(t.seatTooLittle, { part })}
+          </p>
         )}
-        {round.myCommitment === 0 && <p className="action-note">{fill(t.roundShortNote, { part: partText(rules.roundMinFill) })}</p>}
+        {/* The warning takes its place, so that the button stays in the smallest window: the confirmation says both. */}
+        {round.myCommitment === 0 && !isTooLittle && <p className="action-note">{fill(t.roundShortNote, { part: partText(rules.roundMinFill) })}</p>}
       </ActionForm>
     </>
   );

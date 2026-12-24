@@ -570,7 +570,8 @@ const governance = {
   courseBlock: {
     alreadyOpen: 'Il consiglio sta già discutendo un cambio di rotta.',
     alreadyAsked: 'Già chiesto: il consiglio ne sta discutendo.',
-    cooldown: 'È troppo presto: la rotta è cambiata da poco, il consiglio ha appena respinto questa rotta, oppure ha respinto una tua richiesta di rotta da meno di un anno.',
+    cooldown:
+      'È troppo presto: la rotta è cambiata da poco, il consiglio ha respinto questa rotta da meno di 90 giorni, oppure ha respinto una tua richiesta di rotta da meno di un anno.',
   },
   courseAsked: 'Già chiesto, in attesa della riunione del {date}.',
   board: 'Consiglio di amministrazione',
@@ -964,7 +965,8 @@ export const it = {
     sellerHas: '{name} possiede soltanto {shares}.',
     offerNote:
       'I soldi restano da parte finché il socio risponde, dopo qualche giorno. Può rifiutare.',
-    offerHint: 'Di solito un socio vende solo a un prezzo più alto di quanto pensa che valgano le sue azioni.',
+    offerHint:
+      'Di solito un socio vende solo a un prezzo più alto di quanto pensa che valgano le sue azioni. Un fondatore tiene sempre almeno il 10% dell’azienda: oltre non vende, a nessun prezzo.',
     offer: 'Fai l’offerta',
     confirmOffer: 'Confermi l’offerta?',
     confirmOfferText:
@@ -1564,7 +1566,8 @@ export const it = {
     bidReceived: 'Un investitore offre {price} per azione per {shares} di {company} che possiedi.',
     cancelled: {
       offer: {
-        refused: 'Il socio rifiuta la tua offerta per {company}: ti tornano {amount}.',
+        refused:
+          'Il socio rifiuta la tua offerta per {company}: ti tornano {amount}. Di solito è perché il prezzo era troppo basso per lui, oppure perché è un fondatore e gli sarebbe rimasto meno del 10% dell’azienda.',
         company: 'La tua offerta per {company} non è più possibile: ti tornano {amount}.',
         outOfCash: 'Eri in rosso: la tua offerta per {company} è ritirata e ti tornano {amount}.',
       },

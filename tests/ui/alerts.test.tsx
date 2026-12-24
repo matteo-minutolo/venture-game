@@ -252,6 +252,20 @@ describe('a seat on a board', () => {
       'Hai perso il posto nel consiglio di Alfa.',
     ]);
   });
+  test('goes by itself after a while, even if no more days pass, and each one by its own time', async () => {
+    const w = await play('overview');
+    vi.useFakeTimers();
+    const told = () => screen.queryAllByTestId('seat-notice').map((n) => n.querySelector('p')!.textContent);
+    await tick(w, false, [{ kind: 'seat', changes: [{ companyId: 20, companyName: 'Alfa', change: 'gained', seats: 1 }] }]);
+    await act(async () => vi.advanceTimersByTime(8_000));
+    await tick(w, false, [{ kind: 'seat', changes: [{ companyId: 21, companyName: 'Beta', change: 'lost', seats: 0 }] }]);
+    expect(told()).toHaveLength(2);
+    // The first has been there for twelve seconds, the second for four.
+    await act(async () => vi.advanceTimersByTime(4_100));
+    expect(told()).toEqual(['Hai perso il posto nel consiglio di Beta.']);
+    await act(async () => vi.advanceTimersByTime(8_000));
+    expect(told()).toEqual([]);
+  });
 });
 
 describe('the choice of when to stop', () => {

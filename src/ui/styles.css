@@ -2846,12 +2846,6 @@ a.bell {
   color: var(--brass);
 }
 
-.seat-ask {
-  display: grid;
-  gap: 4px;
-  margin-top: 4px;
-}
-
 .seat-warning {
   color: var(--weak);
   font-size: 13px;

@@ -34,24 +34,24 @@ describe('asking for a seat with a subscription', () => {
   // 1,000 new shares at € 10 each, 100,000 already out; the seat goes to who takes at least a quarter of them.
   const open: Changes = { openRound: round(), position: position({ cash: 50_000_00 }) };
 
-  test('asking for a seat shows the board before and after, and who has the majority', async () => {
-    const { asked, previews, settle } = await openPage(open);
+  test('asking for a seat shows the board before and after where it is confirmed, and who has the majority', async () => {
+    const { previews, settle } = await openPage(open);
     const box = screen.getByLabelText('Chiedi un posto in consiglio');
     const hint = 'Lo ottieni se sottoscrivi più di tutti e almeno il 25% delle nuove quote. Resta tuo finché tieni almeno metà delle quote comprate.';
-    // Until it is ticked what it means is on the label, for who points at it: the form stays short.
+    // What it means is on the label, for who points at it, and in the confirmation: the form stays short.
     expect(box.closest('label')!.getAttribute('title')).toBe(hint);
-    expect(screen.queryByTestId('board-preview')).toBeNull();
     write('Importo', '5.000');
-    expect(button('Sottoscrivi').disabled).toBe(false);
     fireEvent.click(box);
     await act(async () => {});
-    expect(screen.getByTestId('action-panel').textContent).toContain(hint);
-    // Until the preview is there the subscription cannot be confirmed.
-    expect(button('Sottoscrivi').disabled).toBe(true);
+    // Nothing is added to the form, and nothing is asked, until the player goes on: the button stays in the window.
+    expect(screen.getByTestId('action-panel').textContent).not.toContain(hint);
+    expect(screen.queryByTestId('board-preview')).toBeNull();
+    expect(previews()).toEqual([]);
+    expect(button('Sottoscrivi').disabled).toBe(false);
+    fireEvent.click(button('Sottoscrivi'));
     expect(previews().at(-1)!.args).toEqual([20, { sharesDelta: 0, viaRoundId: 5, amount: 5_000_00, wantsSeat: true, otherId: null }]);
-    expect(asked.length).toBeGreaterThan(0);
     await settle();
-    const preview = screen.getByTestId('board-preview');
+    const preview = within(screen.getByRole('dialog')).getByTestId('board-preview');
     expect(within(preview).getByText('Il consiglio oggi')).toBeTruthy();
     expect(within(preview).getByText('Il consiglio dopo')).toBeTruthy();
     const [before, after] = within(preview).getAllByText(/^Maggioranza:/).map((el) => el.textContent);
@@ -61,11 +61,20 @@ describe('asking for a seat with a subscription', () => {
     // Whether that board is voting now is not theirs to know: it is said as an if.
     expect(preview.textContent).toContain('Se il consiglio sta votando, il cambiamento arriva a votazione chiusa.');
     expect(preview.textContent).not.toContain('dopo la votazione in corso');
-    expect(button('Sottoscrivi').disabled).toBe(false);
     // Another amount is another question.
+    fireEvent.click(button('Annulla'));
     write('Importo', '8.000');
-    await act(async () => {});
+    fireEvent.click(button('Sottoscrivi'));
     expect(previews().at(-1)!.args[1]).toMatchObject({ amount: 8_000_00, wantsSeat: true });
+  });
+
+  test('who would get no seat is shown the board all the same, unchanged', async () => {
+    const { settle } = await openPage(open, boardPreview({ after: sketch(3, 2, 1), changed: false }));
+    fireEvent.click(screen.getByLabelText('Chiedi un posto in consiglio'));
+    write('Importo', '2.000');
+    fireEvent.click(button('Sottoscrivi'));
+    await settle();
+    expect(within(screen.getByRole('dialog')).getByTestId('board-preview').textContent).toContain('Il consiglio dopo');
   });
 
   test('the command carries the request', async () => {

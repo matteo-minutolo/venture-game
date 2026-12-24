@@ -19,8 +19,8 @@ export interface Proposal {
   facts: { label: string; value: ReactNode; help?: string }[];
   note?: string;
   command: Command;
-  /** A deal on shares: how it would change the board of the company is shown, if it would. */
-  board?: { companyId: Id; change: BoardPreviewChange; stakePerSeat: number; conditional?: boolean };
+  /** A deal on shares: how it would change the board of the company is shown, if it would, or `always`. */
+  board?: { companyId: Id; change: BoardPreviewChange; stakePerSeat: number; conditional?: boolean; always?: boolean };
   /** True for what leaves nothing for the player to vote on: time is not stopped for it. */
   quiet?: boolean;
   /** Why it was not done, where the usual message would not fit. */

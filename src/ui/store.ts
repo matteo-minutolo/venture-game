@@ -69,6 +69,12 @@ export interface RoundNews extends RoundAlert {
   stopped: boolean;
 }
 
+/** A seat won or lost that the player is told about, for a while. */
+export interface SeatNews extends SeatAlert {
+  /** When it was told, on the player's own clock. */
+  at: number;
+}
+
 /** For how long what is told of a round can be read at least, however fast it closes. */
 const READING_MS = 6000;
 /** After this, what did not stop time goes by itself: the lists still tell of it. */
@@ -128,8 +134,8 @@ interface State {
   stoppedForBid: boolean;
   /** The bids the player has been told of and has not looked at yet. */
   bidNews: readonly BidAlert[];
-  /** Seats on a board the player has just won or lost, the latest for each company, until they have seen them. */
-  seatNews: readonly SeatAlert[];
+  /** Seats on a board the player has just won or lost, the latest for each company, until they have seen them or a while has passed. */
+  seatNews: readonly SeatNews[];
   /** The error the simulation stopped on. */
   crash: string | null;
   screen: Screen;
@@ -609,6 +615,10 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
       setTimeout(prune, READING_MS);
       setTimeout(prune, LASTING_MS);
     }
+    if (notices.some((n) => n.kind === 'seat')) {
+      // News, not a question: it goes by itself, even if no more days pass. The news list still tells of it.
+      setTimeout(() => isCurrent() && set({ seatNews: seatNewsOf(get().seatNews, []) }), LASTING_MS);
+    }
     if (hasPlayer) crisis.tick(h);
   });
   const first = header();
@@ -702,13 +712,19 @@ function bidNewsOf(before: readonly BidAlert[], notices: TickNotice[], today: He
 /** At most this many seats are told at once: the rest is in the news. */
 const MAX_SEAT_NEWS = 3;
 
-/** The seats still to be told of, with those of the day: the latest about a company takes the place of the one before. */
-function seatNewsOf(before: readonly SeatAlert[], notices: TickNotice[]): readonly SeatAlert[] {
+/**
+ * The seats still to be told of, with those of the day: the latest about a company takes the place
+ * of the one before, and what was told long enough ago goes.
+ */
+function seatNewsOf(before: readonly SeatNews[], notices: TickNotice[]): readonly SeatNews[] {
+  const now = Date.now();
   const fresh = notices.flatMap((n) => (n.kind === 'seat' ? n.changes : []));
-  if (fresh.length === 0) return before;
   const isOld = (s: SeatAlert) => fresh.some((f) => f.companyId === s.companyId);
+  const kept = before.filter((s) => !isOld(s) && now - s.at < LASTING_MS);
+  // Nothing new and nothing gone: the same list, so that nothing is drawn again.
+  if (fresh.length === 0 && kept.length === before.length) return before;
   const latest = fresh.filter((f, i) => !fresh.some((g, j) => j > i && g.companyId === f.companyId));
-  return [...before.filter((s) => !isOld(s)), ...latest].slice(-MAX_SEAT_NEWS);
+  return [...kept, ...latest.map((f) => ({ ...f, at: now }))].slice(-MAX_SEAT_NEWS);
 }
 
 /** Said to the worker even if it has stopped: the player may have changed the speed meanwhile. */

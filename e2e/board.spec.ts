@@ -66,28 +66,53 @@ test('subscribing to a round, the player asks for a seat and sees the board befo
   await link(page, 'Portafoglio').click();
   await page.locator('.company-link').first().click();
   const panel = page.getByTestId('action-panel');
-  await expect(panel.getByRole('button', { name: 'Sottoscrivi' })).toBeInViewport({ ratio: 1 });
+  const submit = panel.getByRole('button', { name: 'Sottoscrivi' });
+  const dialog = page.getByRole('dialog');
+  const preview = dialog.getByTestId('board-preview');
+  await expect(submit).toBeInViewport({ ratio: 1 });
   await panel.getByLabel('Importo').fill('1.000.000');
   await panel.getByLabel('Chiedi un posto in consiglio').check();
-  const preview = panel.getByTestId('board-preview');
-  await expect(preview).toContainText('Il consiglio oggi');
-  await expect(preview).toContainText('Il consiglio dopo');
-  await expect(preview.getByText(/^Maggioranza: /)).toHaveCount(2);
-  await expect(preview).toContainText('Tuoi: 0');
-  await expect(preview).toContainText('Tuoi: 1');
-  await expect(preview).toContainText('Se la tua richiesta viene accolta per intero e nessuno sottoscrive più di te.');
-  // Too little of the round for the seat: said at once, and the board shown is then without it.
+  // The board before and after is in the confirmation, not in the column: with the seat asked for,
+  // the button that subscribes and those that confirm are whole inside the window, small or large.
+  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
+    await page.setViewportSize(size);
+    await expect(panel.getByTestId('board-preview')).toHaveCount(0);
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    await submit.click();
+    await expect(preview).toContainText('Il consiglio oggi');
+    await expect(preview).toContainText('Il consiglio dopo');
+    await expect(preview.getByText(/^Maggioranza: /)).toHaveCount(2);
+    await expect(preview).toContainText('Tuoi: 0');
+    await expect(preview).toContainText('Tuoi: 1');
+    await expect(preview).toContainText('Se la tua richiesta viene accolta per intero e nessuno sottoscrive più di te.');
+    for (const name of ['Conferma', 'Annulla']) {
+      await expect(dialog.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    const box = (await dialog.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    await dialog.getByRole('button', { name: 'Annulla', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+  // Too little of the round for the seat: said at once, with the button still in the window,
+  // and the board shown before confirming is then without it.
   await panel.getByLabel('Importo').fill('100.000');
   await expect(panel).toContainText('Con questo importo non arrivi al 25% delle nuove quote');
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  await submit.click();
+  await expect(preview).toContainText('Tuoi: 0');
   await expect(preview.getByText('Tuoi: 1')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Annulla', exact: true }).click();
   await panel.getByLabel('Importo').fill('1.000.000');
+  await submit.click();
   await expect(preview).toContainText('Tuoi: 1');
-  await panel.getByRole('button', { name: 'Sottoscrivi' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Posto in consiglio');
+  await expect(dialog).toContainText('Posto in consiglio');
   await page.getByRole('button', { name: 'Conferma' }).click();
   await expect(panel).toContainText('Hai chiesto anche un posto in consiglio.');
   await expect(panel.getByLabel('Chiedi un posto in consiglio')).toBeChecked();
-  // No sideways scroll with the preview in the column.
+  // With a subscription already made, and said above the fields, the button is still in the window.
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  // No sideways scroll.
   expect(await page.evaluate(() => {
     const scroller = document.querySelector('.page')!;
     return scroller.scrollWidth - scroller.clientWidth;

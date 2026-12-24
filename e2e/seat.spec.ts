@@ -137,15 +137,16 @@ test('a round subscribed with a seat asked for ends in a protected seat on the b
   // Six tenths of what the company seeks: nobody can end with more new shares.
   await panel.getByLabel('Importo').fill('1.200.000');
   await panel.getByLabel('Chiedi un posto in consiglio').check();
-  const preview = panel.getByTestId('board-preview');
+  // The board before and after is shown in the confirmation: the button that leads there and the
+  // confirmation itself are whole inside the smallest window.
+  expect(page.viewportSize()).toEqual({ width: 1280, height: 720 });
+  await expect(panel.getByRole('button', { name: 'Sottoscrivi' })).toBeInViewport({ ratio: 1 });
+  await panel.getByRole('button', { name: 'Sottoscrivi' }).click();
+  const dialog = page.getByRole('dialog');
+  const preview = dialog.getByTestId('board-preview');
   await expect(preview).toContainText('Tuoi: 0');
   await expect(preview).toContainText('Tuoi: 1');
   await expect(preview).toContainText('Se la tua richiesta viene accolta per intero e nessuno sottoscrive più di te.');
-  // The board before and after takes the column: at the smallest window the button is reached by scrolling the page,
-  // and the confirmation that follows is whole inside the window.
-  expect(page.viewportSize()).toEqual({ width: 1280, height: 720 });
-  await panel.getByRole('button', { name: 'Sottoscrivi' }).click();
-  const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Posto in consiglio');
   await expect(dialog).toContainText('richiesto');
   for (const name of ['Conferma', 'Annulla']) {

@@ -1,5 +1,9 @@
 /** One line that never leaves the paper, always of the same thickness. */
 import { curve, stroke, type Drawing } from '../pen';
+import { ANIMALI } from './linea/animali';
+import { COSE } from './linea/cose';
+
+export { LINEA_1 } from './linea/info';
 
 const W = 3;
 const one = (points: string): Drawing => [stroke(0, W, curve(points))];
@@ -14,4 +18,6 @@ export const LINEA: Record<string, Drawing> = {
   'anchor.linea': one('78,60! 90,47! 97,63! 90,47! 85,68 70,82 50,87 30,82 15,68 10,47! 3,63! 10,47! 22,60! 24,44 34,36 50,35 68,35 75,30 68,25 60,22 63,11 50,3 37,11 40,22 50,27 50,87 56,95 68,91 79,97 90,92 98,95'),
   // Drawn small on top of something else, so with a line that is thick enough there.
   'crown.linea': [stroke(0, 7.5, curve('8,88! 4,30 28,56! 50,12! 72,56! 96,30 92,88! 8,88'))],
+  ...ANIMALI,
+  ...COSE,
 };

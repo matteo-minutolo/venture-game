@@ -1,6 +1,10 @@
 /** One ink and one hole: the empty space inside the first thing draws the second. */
 import { circle, rect } from '../../geometry';
 import { blob, curve, cut, fill, mirrored, polar, polygon, times, type Drawing } from '../pen';
+import { ANIMALI } from './negativo/animali';
+import { COSE } from './negativo/cose';
+
+export { NEGATIVO_1 } from './negativo/info';
 
 export const NEGATIVO: Record<string, Drawing> = {
   // A house whose door is a key, still in its lock.
@@ -43,4 +47,6 @@ export const NEGATIVO: Record<string, Drawing> = {
     fill(0, circle(50, 50, 49)),
     cut(blob('78,18! 60,20 46,33 38,46! 25,48 18,60! 32,60 30,70! 40,68 42,82! 54,75 56,62! 68,54 79,38', 0.34), polygon([[27, 72], [31, 76], [10, 96], [4, 90]])), fill(0, circle(60, 38, 6.4)),
   ],
+  ...ANIMALI,
+  ...COSE,
 };

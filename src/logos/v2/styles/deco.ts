@@ -4,6 +4,7 @@ import { at, box, cut, fill, fine, polar, polygon, times, type Drawing, type Par
 import { DECO_NATURE } from './deco/nature';
 import { half, line, ray, wedge } from './deco/ruler';
 import { DECO_THINGS } from './deco/things';
+import { DECO_SECOND } from './deco/second';
 
 export const DECO: Record<string, Drawing> = {
   'mountain.deco': [
@@ -53,5 +54,5 @@ export const DECO: Record<string, Drawing> = {
   // Three rows of fans, one resting on the next.
   'mark.deco': [[50, 34], [33.4, 60], [66.6, 60], [16.8, 86], [50, 86], [83.2, 86]].flatMap(([x, y]) => [15.6, 11.4, 7.2, 3].map((r, i): Part => (
     fill(i % 2, i === 3 ? `M${x! - r} ${y}A${r} ${r} 0 0 1 ${x! + r} ${y}Z` : `M${x! - r} ${y}A${r} ${r} 0 0 1 ${x! + r} ${y}H${x! + r - 2.8}A${r - 2.8} ${r - 2.8} 0 0 0 ${x! - r + 2.8} ${y}Z`)))),
-  ...DECO_NATURE, ...DECO_THINGS,
+  ...DECO_NATURE, ...DECO_THINGS, ...DECO_SECOND,
 };

@@ -20,8 +20,8 @@ export interface Raid {
   onDone?: (kind: EventKind) => void;
   /**
    * Where a board decides the matter (a change of CEO, a dividend, the course), how they go about
-   * it: `seat` buys the fifth that gives one head there, `majority` what gives most of the heads:
-   * enough fifths of a small board, or just more than half of the shares. Without it they buy what lets them ask, as in the
+   * it: `seat` buys the fifth that gives one head there, `majority` enough fifths for most of the
+   * heads, as far as a company can be bought. Without it they buy what lets them ask, as in the
    * assembly, and leave the board to decide.
    */
   board?: 'seat' | 'majority';
@@ -115,9 +115,8 @@ export const eventRaider = ({ kinds, patience, onDone = () => {}, board }: Raid)
     if (board === undefined || !OF_THE_BOARD.includes(kind) || seats === 0) return GOAL[kind];
     const { stakePerSeat } = rulesView(w);
     const size = view.governance!.board!.size;
-    // Most of the heads come with the fifths that make them or with more than half of the shares, whichever is less.
-    const wanted = board === 'majority' ? Math.min((Math.floor(size / 2) + 1) * stakePerSeat, 0.5) : stakePerSeat;
-    return Math.max(GOAL[kind], wanted + 0.002);
+    const heads = board === 'majority' ? Math.min(Math.floor(size / 2) + 1, Math.floor(0.8 / stakePerSeat)) : 1;
+    return Math.max(GOAL[kind], heads * stakePerSeat + 0.002);
   };
   return (w: World, me: Id): void => {
     const { livingM, salaryM, lifestyle } = characterView(w, me)!;

@@ -359,10 +359,6 @@ export interface TeamStats {
    * led anything, so the ninetieth of a hundred among everybody is still somebody unknown.
    */
   fame: { median: number; p90: number; shareAbove4Stars: number; leadersP90: number };
-  /** How many of the living are shown with at least 4, 4 and a half, 5 stars of fame. */
-  famous: { from4: number; from4half: number; five: number };
-  /** Quality of the companies 15 years old or more, and the part of all companies within 0.05 of an end of the scale. */
-  quality: { oldMedian: number; oldP90: number; atEnds: number };
   maxAttentionOfWorldPeople: number;
   /** seekSale, liquidation, replaceCeo opened by holders run by the game (R43). */
   holderProposalsPerCompanyYear: number;
@@ -418,8 +414,6 @@ function teamStats(w: World, ch: Chronicle): TeamStats {
   const boards = Object.values(sizes).reduce((sum, n) => sum + n, 0);
   const fames = Object.values(w.persons).filter((p) => p.deathDay === null).map((p) => p.repIndustry);
   const leaders = companiesById(w).map((c) => w.persons[c.ceoId]?.repIndustry).filter((fame) => fame !== undefined);
-  const shown = (stars: number) => fames.filter((fame) => fameStars(fame) >= stars).length;
-  const old = companiesById(w).filter((c) => w.day - c.foundedDay > 15 * DAYS_PER_YEAR).map((c) => c.quality);
   const companyYears = ch.companyDays / DAYS_PER_YEAR;
   let attention = 0;
   for (const key in w.roles) {
@@ -438,12 +432,6 @@ function teamStats(w: World, ch: Chronicle): TeamStats {
       p90: quantile(fames, 0.9),
       shareAbove4Stars: fames.filter((fame) => fameStars(fame) >= 4).length / fames.length,
       leadersP90: quantile(leaders, 0.9),
-    },
-    famous: { from4: shown(4), from4half: shown(4.5), five: shown(5) },
-    quality: {
-      oldMedian: quantile(old, 0.5),
-      oldP90: quantile(old, 0.9),
-      atEnds: companiesById(w).filter(({ quality }) => quality > 0.95 || quality < 0.05).length / w.companyIds.length,
     },
     maxAttentionOfWorldPeople: attention,
     holderProposalsPerCompanyYear: ch.holderProposals / companyYears,

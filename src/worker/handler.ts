@@ -5,11 +5,10 @@
 import { rawFittizioIt, rawFittizioItProfiles } from '../datapacks/fittizio-it';
 import { loadDataPack, loadProfileContent } from '../engine/datapack';
 import type { DataPack, ProfileContent } from '../engine/datapack';
-import { isoFromDay } from '../engine/calendar';
 import { addPlayer, applyCommand } from '../engine/player';
 import { checkInvariants } from '../engine/invariants';
 import { profileView } from '../engine/profile';
-import { deserialize, SaveError, serialize, serializeDamaged } from '../engine/save';
+import { deserialize, SaveError, serialize } from '../engine/save';
 import { advanceDay } from '../engine/tick';
 import { WORLD } from '../engine/types';
 import type { Id, NewsKind, World } from '../engine/types';
@@ -20,7 +19,6 @@ import {
 } from '../engine/views';
 import { createWorld } from '../engine/worldgen';
 import { textOf } from '../storage/file';
-import type { RescueCopy } from '../storage/file';
 import { gzip } from '../storage/gzip';
 import type { PackedWorld } from '../storage/saves';
 import { alertsOf, seatsAfterCommand, seatsToday } from './alerts';
@@ -30,8 +28,6 @@ import type { FromWorker, Speed, TickNotice, ToWorker } from './protocol';
 const TICK_INTERVAL_MS = 100;
 /** Longest pause made up for, as after the machine has been asleep. */
 const MAX_ELAPSED_MS = 1000;
-/** The most that a copy of a damaged world lists of what is wrong: the rest can be found again in it. */
-const MAX_PROBLEMS = 200;
 
 type Query = (w: World, obs: Id, args: unknown[]) => unknown;
 
@@ -72,37 +68,14 @@ const QUERIES: Record<string, Query> = {
   boardPreview: (w, obs, [companyId, change]) => boardPreviewView(w, obs, companyId as Id, change as BoardPreviewChange),
 };
 
-/** What keeps the world from being saved. A world too damaged to be looked at is damaged. */
-function problemsOf(w: World): string[] {
-  try {
-    return checkInvariants(w).slice(0, MAX_PROBLEMS);
-  } catch (error) {
-    return [`cannot be checked: ${String(error)}`];
-  }
-}
-
-/** Empty if the day is not a day. */
-function dateOf(w: World): string {
-  try {
-    return isoFromDay(w.day);
-  } catch {
-    return '';
-  }
-}
-
-/** The name of the file this code is in, which is another for every published build. */
-const BUILD = new URL(import.meta.url).pathname.split('/').at(-1)!;
-
 const observerOf = (w: World): Id => w.playerId ?? WORLD;
 
 /** `compress` makes the gzip of a text, for `pack`. */
-export function createSimHandler(post: (m: FromWorker) => void, compress: (text: string) => Promise<ArrayBuffer> = gzip) {
+export function createSimHandler(post: (m: FromWorker) => void, compress = gzip) {
   let world: World | null = null;
   let speed: Speed = 0;
-  /** The error a slice has thrown: the world may be half way through a day and must not go on. */
-  let broken: string | null = null;
-  /** Why the world was last found unfit for a save, for its copy to say. */
-  let unfit: string[] = [];
+  /** A slice has thrown: the world may be half way through a day and must not go on. */
+  let broken = false;
   /** When the days were last counted; null right after a change of speed. */
   let countedAt: number | null = null;
   /** Days owed but not yet run, at a numeric speed. */
@@ -125,7 +98,7 @@ export function createSimHandler(post: (m: FromWorker) => void, compress: (text:
   }
 
   function setSpeed(next: Speed): void {
-    speed = broken !== null ? 0 : next;
+    speed = broken ? 0 : next;
     countedAt = null;
     owed = 0;
   }
@@ -134,8 +107,7 @@ export function createSimHandler(post: (m: FromWorker) => void, compress: (text:
     // Before anything changes: a world that cannot even be looked at is not opened.
     headerView(next, observerOf(next));
     world = next;
-    broken = null;
-    unfit = [];
+    broken = false;
     setSpeed(0);
     post({ t: 'ready' });
     tickNow();
@@ -153,7 +125,7 @@ export function createSimHandler(post: (m: FromWorker) => void, compress: (text:
 
   /** The world, unless it broke: it may only be looked at, neither changed nor saved. */
   function sound(w: World): World {
-    if (broken !== null) throw new Error('the simulation has stopped');
+    if (broken) throw new Error('the simulation has stopped');
     return w;
   }
 
@@ -188,16 +160,11 @@ export function createSimHandler(post: (m: FromWorker) => void, compress: (text:
    */
   function pack(rid: number): void {
     const refusePack = (error: unknown) => post({ t: 'reply', rid, ok: false, error: String(error) });
-    const refuseWorld = (damaged: string[]) => {
-      unfit = damaged;
-      post({ t: 'reply', rid, ok: false, error: 'the world is damaged', damaged });
-    };
-    if (world === null || broken !== null) return refusePack(broken === null ? 'no game' : 'the simulation has stopped');
-    const w = world;
-    const problems = problemsOf(w);
-    if (problems.length > 0) return refuseWorld(problems);
-    unfit = [];
     try {
+      if (world === null) throw new Error('no game');
+      const w = sound(world);
+      const problems = checkInvariants(w);
+      if (problems.length > 0) throw new Error(problems.slice(0, 10).join('; '));
       const { day, dateIso, cash, netWorth: worth, gameOver } = headerView(w, observerOf(w));
       const netWorth = Math.round((worth.low + worth.high) / 2);
       const { seed } = w;
@@ -207,27 +174,7 @@ export function createSimHandler(post: (m: FromWorker) => void, compress: (text:
         post({ t: 'reply', rid, ok: true, value });
       }, refusePack);
     } catch (error) {
-      // It passes the check and yet cannot be put into a save, as when its text is too long for the browser.
-      refuseWorld([String(error)]);
-    }
-  }
-
-  /** Answers with a marked copy of the world, however damaged: it can be neither stored nor played. */
-  function rescue(rid: number): void {
-    const refuseRescue = (error: unknown) => post({ t: 'reply', rid, ok: false, error: String(error) });
-    try {
-      if (world === null) throw new Error('no game');
-      const found = problemsOf(world);
-      const problems = found.length > 0 ? found : unfit;
-      const dateIso = dateOf(world);
-      // Text already, so that time may go on; compressed here, since the other thread takes one whole text.
-      const copy = serializeDamaged(world, { problems, day: world.day, broken, app: BUILD });
-      gzip(copy).then((data) => {
-        const value: RescueCopy = { data, dateIso, problems };
-        post({ t: 'reply', rid, ok: true, value });
-      }, refuseRescue);
-    } catch (error) {
-      refuseRescue(error);
+      refusePack(error);
     }
   }
 
@@ -266,9 +213,6 @@ export function createSimHandler(post: (m: FromWorker) => void, compress: (text:
       case 'pack':
         pack(msg.rid);
         break;
-      case 'rescue':
-        rescue(msg.rid);
-        break;
     }
   }
 
@@ -277,11 +221,11 @@ export function createSimHandler(post: (m: FromWorker) => void, compress: (text:
    * If it throws, time stops for good, until another world is opened.
    */
   function runSlice(budgetMs: number, now: () => number): void {
-    if (world === null || broken !== null) return;
+    if (world === null || broken) return;
     try {
       runDays(world, budgetMs, now);
     } catch (error) {
-      broken = String(error);
+      broken = true;
       setSpeed(0);
       throw error;
     }

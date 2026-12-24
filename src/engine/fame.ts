@@ -27,43 +27,17 @@ export function fameStars(fame: number): number {
   return Math.round((1 + 4 * fame) * 2) / 2;
 }
 
-/**
- * What a fame brings in sales each month to a young company it leads: the rate that,
- * month upon month, makes the yearly gain of its stars (`team.effects.fameSalesY`).
- */
-export function fameSalesM(w: World, fame: number): number {
-  const table = w.pack.params.team.effects.fameSalesY;
-  const at = Math.min(1, Math.max(0, fame)) * (table.length - 1);
-  const star = Math.min(table.length - 2, Math.floor(at));
-  const yearly = table[star]! + (at - star) * (table[star + 1]! - table[star]!);
-  return (1 + yearly) ** (1 / 12) - 1;
-}
-
 /** What somebody new to the world starts with: from the seed and their id, never from the generator. */
 export function initialFame(w: World, personId: Id): number {
   const [lo, hi] = w.pack.params.fame.initial;
   return lo + (hi - lo) * hash01(w.seed, personId, FAME_DRAW);
 }
 
-/**
- * Fame after a gain. Above `gainsShrinkAbove` each success adds less than the one before,
- * down to `gainAtTop` of it at the very top: the best known are heard of already, and five
- * stars take a long run of successes. A gain counts the same all at once or in many small ones.
- */
-function gained(w: World, fame: number, gain: number): number {
-  const { gainsShrinkAbove: knee, gainAtTop } = w.pack.params.fame;
-  const rest = gain - Math.max(0, knee - fame);
-  if (rest <= 0 || gainAtTop === 1) return Math.min(1, fame + gain);
-  // The part that counts falls in a straight line from the knee to the top; it would come to nothing a little beyond it.
-  const nothing = knee + (1 - knee) / (1 - gainAtTop);
-  return Math.min(1, nothing - (nothing - Math.max(fame, knee)) * Math.exp(-rest / (nothing - knee)));
-}
-
-/** Changes the fame of a living person, within 0..1; what is lost is lost in full, however high. */
+/** Changes the fame of a living person, within 0..1. */
 export function bumpFame(w: World, personId: Id, delta: number): void {
   const person = w.persons[personId];
   if (person === undefined || person.deathDay !== null) return;
-  person.repIndustry = delta > 0 ? gained(w, person.repIndustry, delta) : Math.max(0, person.repIndustry + delta);
+  person.repIndustry = Math.min(1, Math.max(0, person.repIndustry + delta));
 }
 
 /** Lead fame of a company, 0..1: mostly its CEO's, partly its Chair's (the CEO again without a Chair). */

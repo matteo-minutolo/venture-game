@@ -558,7 +558,7 @@ it('the neutral defaults have the shape of the pack of today', () => {
     grantProbability: 0,
     vacantEffect: 1,
     effects: {
-      commercialGrowth: 0, fameSalesY: [0, 0, 0, 0, 0], operationsCosts: 0, financeOverhead: 0, financeRoundPrice: 0,
+      commercialGrowth: 0, fameGrowth: 0, operationsCosts: 0, financeOverhead: 0, financeRoundPrice: 0,
       productDriftM: 0, productFadeM: 0, fameConviction: 0, chairFameWeight: 0.3,
     },
     course: { growth: plain, balance: plain, profit: plain },

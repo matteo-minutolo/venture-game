@@ -16,9 +16,7 @@ export type ToWorker =
   | { t: 'command'; rid: number; cmd: Command }
   /** Returns the full World. */
   /** Returns a `PackedWorld`, for saving: made here, so that the page never stops for it. */
-  | { t: 'pack'; rid: number }
-  /** Returns a `RescueCopy`, whatever is wrong with the world: to be examined, never saved nor played. */
-  | { t: 'rescue'; rid: number };
+  | { t: 'pack'; rid: number };
 
 /** A funding round in a company of the player, for a notice. */
 export interface RoundAlert {
@@ -62,5 +60,4 @@ export type FromWorker =
   /** `autoPaused` if time has stopped by itself; `notices`, if there are any, say why or what else is new. */
   | { t: 'tick'; header: Header; autoPaused: boolean; notices?: TickNotice[] }
   | { t: 'reply'; rid: number; ok: true; value: unknown }
-  /** `damaged`, for `pack` only, says what is wrong with a world that is not fit for a save. */
-  | { t: 'reply'; rid: number; ok: false; error: string; damaged?: string[] };
+  | { t: 'reply'; rid: number; ok: false; error: string };

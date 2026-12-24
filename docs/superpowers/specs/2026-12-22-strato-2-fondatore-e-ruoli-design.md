@@ -160,8 +160,6 @@ Non c'è limite al numero di aziende fondate: il limite è l'attenzione e il cap
 
 - **Ogni azienda ha un logo.** Per le aziende inventate il gioco lo genera da solo, in modo riproducibile, a partire da nome e settore: forma, colori, iniziali o simbolo, con uno stile che prende spunto dai marchi veri del settore senza copiarne nessuno.
 - **Strumento di creazione** per le aziende fondate dal giocatore: sceglie forma di fondo, simbolo da un catalogo, iniziali o testo, carattere, due colori e disposizione, con anteprima; può anche partire da una proposta casuale e modificarla. Il logo si può cambiare in seguito dalla scheda dell'azienda.
-- **Proposte da una descrizione.** **[Deciso, 24 dicembre 2026]** Il giocatore descrive il logo che vuole (settore, attività, nome, immagini, colori, stile) e il gioco gli propone più opzioni diverse, da scegliere, rifare o modificare con lo strumento. Funziona nel browser, senza servizi esterni: compone dal catalogo di simboli e dice quali parole non ha saputo usare. Da un'immagine caricata può prendere i colori.
-- **Rifacimento chiesto dal committente. [Deciso, 24 dicembre 2026]** I primi loghi non piacciono: troppo uguali. Servono stili di disegno davvero diversi, più forme secondo lo stile, più elementi nello stesso logo e il colore di ogni singolo elemento modificabile. Prima si approvano gli stili su una tavola di esempi, poi si costruisce lo strumento.
 - I loghi compaiono in elenco, scheda, portafoglio, notizie e classifiche.
 - I loghi sono descritti da pochi dati (forma, simbolo, colori, testo), non da immagini: entrano nel salvataggio senza appesantirlo.
 - I marchi reali arrivano con lo strato 6 e restano fuori da questo.

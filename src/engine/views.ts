@@ -1101,7 +1101,6 @@ export function rulesView(w: World): RulesView {
     roundMinFill, dealingCost,
     stakePerSeat: team.board.stakePerSeat, seatRoundMinPart: team.board.seatRoundMinPart, agendaThreshold,
     attentionLimit: team.attentionLimit, teamCounts: teamCounts(w),
-    fameSalesY: [...team.effects.fameSalesY],
   };
 }
 

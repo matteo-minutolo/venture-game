@@ -36,9 +36,6 @@ export const SLOPES: Record<string, LetterSubject> = {
   paperPlane: { name: 'Aereo di carta', letters: ['A'], wide: 1.04, parts: ['Ala in luce', 'Ala in ombra', 'Piega'], inks: [WHITE, '#a9d8ff', '#4db5ff'], drawing: [
     fill(0, polygon([[50, -6], [38, 78], [-1, 98]])), fill(1, polygon([[50, -6], [101, 98], [62, 78]])), fill(2, polygon([[50, 4], [59, 79], [50, 104], [41, 79]])), cutLine(3, 'M50 -6L39.5 80L50 106', 'M50 -6L60.5 80L50 106'),
   ] },
-  trend: { name: 'Andamento', letters: ['N'], wide: 1.12, parts: ['Primo tratto', 'Freccia'], inks: [WHITE, '#38cf8c'], drawing: [
-    fill(0, polygon([[2, 0], [28, 0], [60, 53], [60, 100], [53, 100], [27, 58], [27, 100], [2, 100]])), cut(box(56.6, 10, 44, 96)), fill(1, box(61, 19, 25, 81), polygon([[73.5, -15], [101, 21], [46, 21]])),
-  ] },
   pulse: { name: 'Battito', letters: ['M'], wide: 1.28, parts: ['Tracciato', 'Cuore'], inks: ['#ff5f6b', WHITE], drawing: [
     stroke(0, 20, 'M-8 89H8L25 14L50 84L75 14L92 89H108'), fill(1, blob('50,26! 53,17 62,18 63,28 58,37 50,45! 42,37 37,28 38,18 47,17', 0.36)),
   ] },
@@ -69,11 +66,5 @@ export const SLOPES: Record<string, LetterSubject> = {
   ] },
   magnet: { name: 'Magnete', letters: ['U'], wide: 0.98, parts: ['Ferro di cavallo', 'Punte', 'Scintille'], inks: ['#ff4f55', WHITE, '#ffc42e'], drawing: [
     fill(0, 'M2 28H31V54A19 19 0 0 0 69 54V28H98V54A48 48 0 0 1 2 54Z'), fill(1, box(2, 0, 29, 23), box(69, 0, 29, 23)), stroke(2, 5, 'M42 12L48 18L52 8L58 14'), fine(stroke(2, 5, 'M42 30L48 36L52 26L58 32')),
-  ] },
-  armchair: { name: 'Poltrona', letters: ['U'], wide: 1.08, parts: ['Poltrona', 'Cuscino', 'Piedi'], inks: ['#ff8a4d', WHITE, '#ffc42e'], drawing: [
-    fill(2, polygon([[10, 90], [26, 90], [22, 104], [14, 104]]), polygon([[74, 90], [90, 90], [86, 104], [78, 104]])), fill(0, blob('-3,14 2,3 13,0 24,3 29,14! 29,74! 71,74! 71,14! 76,3 87,0 98,3 103,14! 103,84! 100,93 92,95! 8,95! 0,93 -3,84!', 0.34)), fill(1, rect(33, 52, 34, 18, 7)),
-  ] },
-  smile: { name: 'Sorriso', letters: ['U'], wide: 1.02, parts: ['Sorriso', 'Occhi'], inks: ['#ffc42e', WHITE], drawing: [
-    fill(0, blob('0,30 1,20 14,15 27,21 29,32! 32,56 50,69 68,56 71,32! 73,21 86,15 99,20 100,30! 97,72 76,98 50,103 24,98 3,72', 0.36)), fill(1, circle(37, 4, 10), circle(63, 4, 10)),
   ] },
 };

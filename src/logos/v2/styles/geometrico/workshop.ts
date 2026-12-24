@@ -5,6 +5,7 @@ import type { Subject } from './info';
 const both = (d: string) => d + flip(d);
 const slant = (...d: string[]) => turn(d.join(''), 45);
 const FACE = 'M12 10A80 80 0 0 0 88 10V46A44 50 0 0 1 50 96A44 50 0 0 1 12 46Z';
+const WINGS = both('M44 42L12 19A8 8 0 0 0 0 26V74A8 8 0 0 0 12 81L44 58Z');
 
 /** Tools, clothes and emblems of merit. */
 export const WORKSHOP: Record<string, Subject> = {
@@ -67,9 +68,10 @@ export const WORKSHOP: Record<string, Subject> = {
     stroke(2, 5.5, 'M50 34V28A11 11 0 1 0 39 17'), fill(0, 'M50 30L6 58A8 8 0 0 0 10 72H50V63H26L50 46Z'), fill(1, 'M50 30L94 58A8 8 0 0 1 90 72H50V63H74L50 46Z'),
     cutLine(5, 'M30 61H48V98H30Z'), fill(3, 'M30 61H48V98H30Z'), cut('M28 80H50V83.4H28Z', 'M28 87H50V90.4H28Z'),
   ] },
-  bow: { name: 'Papillon', parts: ['Stoffa', 'Pieghe', 'Nodo', 'Pois'], inks: ['#ff5f6b', '#b3264f', '#ffb54a', '#ffe9d0'], drawing: [
-    fill(0, both('M42 40A60 60 0 0 0 0 22V78A60 60 0 0 0 42 60Z')), fill(1, both('M0 78A60 60 0 0 0 42 60V55A70 70 0 0 1 0 64Z'), both('M42 42V53L20 47Z')),
-    fill(3, both(circle(12, 36, 4.4)), both(circle(25, 44, 4)), both(circle(10, 53, 4))), fill(2, 'M46 36H54A6 6 0 0 1 60 42V58A6 6 0 0 1 54 64H46A6 6 0 0 1 40 58V42A6 6 0 0 1 46 36Z'), cut(both('M37 30H38.4V70H37Z')), fill(1, 'M50 36H54A6 6 0 0 1 60 42V58A6 6 0 0 1 54 64H50Z'),
+  bow: { name: 'Papillon', parts: ['Stoffa in luce', 'Stoffa in ombra', 'Nodo', 'Righe'], inks: ['#ff5f6b', '#b3264f', '#ffb54a', '#ffe9d0'], drawing: [
+    fill(0, both('M44 50V42L12 19A8 8 0 0 0 0 26V50Z')), fill(1, both('M44 50V58L12 81A8 8 0 0 1 0 74V50Z')),
+    { ...fill(3, sector(50, 50, 43, 90, 270, 36), sector(50, 50, 43, -90, 90, 36)), inside: WINGS }, cutLine(3, both('M36 45L22 39'), both('M36 55L22 61')),
+    cut(rect(35, 32, 30, 36, 10)), fill(2, rect(38, 35, 24, 30, 7)), { ...fill(1, 'M50 30H70V70H50Z'), inside: rect(38, 35, 24, 30, 7) },
   ] },
   button: { name: 'Bottone', parts: ['Bordo in luce', 'Bordo in ombra', 'Fondo', 'Filo'], inks: ['#4fc9c0', '#1c7f92', '#c4f2e4', '#ff6b57'], drawing: [
     fill(0, sector(50, 50, 48, 135, 315)), fill(1, sector(50, 50, 48, -45, 135)), fill(2, circle(50, 50, 33)),

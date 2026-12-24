@@ -2,7 +2,13 @@
 import { circle, rect } from '../../geometry';
 import { blob, curve, cut, fill, mirrored, polar, polygon, times, type Drawing } from '../pen';
 import { ANIMALI } from './negativo/animali';
+import { BOTTEGA } from './negativo/bottega';
 import { COSE } from './negativo/cose';
+import { GENTE } from './negativo/gente';
+import { LAVORO } from './negativo/lavoro';
+import { MESTIERI } from './negativo/mestieri';
+import { SEGNALI } from './negativo/segnali';
+import { VALORI } from './negativo/valori';
 
 export { NEGATIVO_1 } from './negativo/info';
 
@@ -49,4 +55,10 @@ export const NEGATIVO: Record<string, Drawing> = {
   ],
   ...ANIMALI,
   ...COSE,
+  ...LAVORO,
+  ...SEGNALI,
+  ...VALORI,
+  ...MESTIERI,
+  ...BOTTEGA,
+  ...GENTE,
 };

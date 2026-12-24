@@ -8,7 +8,7 @@ import type { FaceId } from './types';
 /** Height of a capital. */
 export const CAP = 100;
 
-interface Face {
+export interface Face {
   /** Thickness of vertical strokes and of horizontal ones. */
   stem: number;
   bar: number;
@@ -21,6 +21,8 @@ interface Face {
   /** How far serifs stick out, and how thick they are. Zero for none. */
   serif: number;
   serifHeight: number;
+  /** How far up the stem a serif melts into it. Zero, or absent, for square serifs. */
+  bracket?: number;
   /** Space between letters. */
   space: number;
   /** Degrees by which letters lean forward. */
@@ -29,7 +31,7 @@ interface Face {
   swell: number;
 }
 
-const PLAIN: Face = {
+export const PLAIN: Face = {
   stem: 20, bar: 18, width: 1, radius: Infinity, cut: false, serif: 0, serifHeight: 0, space: 13, lean: 0, swell: 0,
 };
 
@@ -111,7 +113,22 @@ class Pen {
       if (serif === 0 || sides === undefined) continue;
       const left = sides.includes('l') ? serif : 0;
       this.block(x - left, y, thick + left + (sides.includes('r') ? serif : 0), serifHeight);
+      if (sides.includes('l')) this.bracket(x, y, -1);
+      if (sides.includes('r')) this.bracket(x + thick, y, 1);
     }
+  }
+
+  /** The hollow curve between a stem and its serif, on the side `way` of the edge `x`. */
+  private bracket(x: number, y: number, way: 1 | -1): void {
+    const { serif, serifHeight, bracket = 0 } = this.face;
+    if (bracket === 0) return;
+    const [from, up] = y === 0 ? [serifHeight, 1] : [CAP - serifHeight, -1];
+    const tip = x + way * serif * 0.9;
+    this.paths.push(outline([
+      { to: [x - way * 2, from] }, { to: [tip, from] },
+      { to: [x, from + up * bracket], by: [[x + way * serif * 0.3, from + up * 0.5], [x, from + up * bracket * 0.4]] },
+      { to: [x - way * 2, from + up * bracket] },
+    ]));
   }
 
   /** A slanted stroke from the point `x0` at `y0` to `x1` at `y1`, both its left edges; ends are cut level. */
@@ -519,7 +536,22 @@ const made = new Map<string, Lettering>();
 /** Enough for every company of a world several times over; beyond it, it starts again. */
 const MADE_MAX = 4000;
 
-function draw(text: string, face: Face): Lettering {
+/** One letter of a text, from its own left edge, and where it starts and how wide it is. */
+export interface PlacedLetter {
+  letter: string;
+  d: string;
+  x: number;
+  width: number;
+}
+
+/** The letters of a text one by one, for a baseline that bends or a letter that becomes a picture. */
+export function placeLetters(text: string, face: Face): { letters: PlacedLetter[]; width: number } {
+  const letters: PlacedLetter[] = [];
+  const { width } = draw(text, face, letters);
+  return { letters, width };
+}
+
+function draw(text: string, face: Face, letters?: PlacedLetter[]): Lettering {
   const swell = face.swell;
   // The line around it grows a letter by half its thickness on each side.
   const [scale, inset] = [(CAP - swell) / CAP, swell / 2];
@@ -541,10 +573,12 @@ function draw(text: string, face: Face): Lettering {
     const pen = new Pen(face);
     g.draw(pen, width);
     const [x0, k] = [x, scale];
-    d += pen.paths.join('').replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, a: string, b: string) => {
+    const at = (left: number) => pen.paths.join('').replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, a: string, b: string) => {
       const y = Number(b);
-      return fmt([inset + (x0 + Number(a)) * k + (CAP - y) * lean, inset + y * k]);
+      return fmt([inset + (left + Number(a)) * k + (CAP - y) * lean, inset + y * k]);
     });
+    d += at(x0);
+    letters?.push({ letter, d: at(0), x: x0 * k, width: width * k + swell });
     x += width;
     before = letter;
   }

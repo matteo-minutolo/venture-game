@@ -1,28 +1,37 @@
 /** Birds of the shield, facing left. */
 import { circle } from '../../../geometry';
-import { blob, curve, cut, cutLine, fill, fine, stroke, type Drawing } from '../../pen';
-import { claws, feather, over } from './kit';
+import { blob, curve, cut, cutLine, fill, fine, mirrored, place, stroke, type Drawing } from '../../pen';
+import { over } from './kit';
 
-const quills = (list: [number, number, number, number, number][]) => list.flatMap((q) => over(0, feather(...q)));
-/** Rising: seen from the side with both wings up, on a branch. */
+/** A feather bent like a sabre, `bend` off its line at the tip. */
+const sabre = (x0: number, y0: number, x1: number, y1: number, w: number, bend: number) => {
+  const long = Math.hypot(x1 - x0, y1 - y0);
+  const turn = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI;
+  return place(blob(`0,${-w * 0.4} ${long * 0.45},${-w * 0.56 - bend} ${long * 0.85},${-w * 0.36 - bend * 0.5} ${long},0! ${long * 0.6},${w * 0.5 - bend * 0.8} 0,${w * 0.5}`), x0, y0, 1, turn);
+};
+const TALON = blob('-1,-2 5,-2.8 10.4,-0.4 12,6! 8,2.4 1,2.2');
+const ARM = blob('56,34 64,33 71,26 76,14 83,3 92,-3 100,-1 101,6 96,9! 95,20 90,31 81,41 70,48 59,48');
+const THIGH = blob('56,54 65,59 72,68 80,74! 75,77 77,83! 70,80 66,84! 62,77 55,70', 0.32);
+const SHANK = 'M71 76L75 87';
+const TALONS = [place(TALON, 75, 87.4, 1, 6), place(TALON, 75, 87.4, 1, 50), place(TALON, 75, 87.4, 1, 94), place(TALON, 75, 87.4, 0.8, -8, true)];
+/** Displayed: wings open to the tips, talons spread, the beak open to the left. */
 export const EAGLE: Drawing = [
-  // The far wing, behind the near one.
-  ...quills([[52, 38, 90, -6, 8], [49, 36, 78, -11, 8], [46, 34, 66, -11, 7.4]]),
   // Tail.
-  ...quills([[70, 68, 99, 74, 9], [69, 71, 97, 84, 9], [66, 73, 91, 93, 9]]),
-  // Branch, legs.
-  stroke(1, 5, curve('18,96 36,93 56,95 76,91')), fill(1, blob('24,94 18,86 10,86! 13,94 20,97')), 
-  ...over(0, blob('44,64 54,66 53,76 48,82 40,83 40,74')), ...over(0, blob('56,68 66,68 66,78 60,84 53,84 53,76')),
-  stroke(1, 3.4, 'M44 80V90', 'M58 81V90'), fill(1, claws([44, 91, 160], [44, 91, 110], [45, 91, 30], [58, 91, 160], [58, 91, 110], [59, 91, 30])),
-  ...over(0, blob('38,26 50,30 60,42 72,58 78,70 68,76 52,74 40,66 34,54 34,40')),
-  // The near wing, long quills first.
-  ...quills([[52, 60, 86, 60, 9], [52, 56, 93, 51, 9], [51, 52, 98, 40, 9], [50, 47, 100, 27, 9], [49, 43, 98, 13, 9], [48, 40, 92, 1, 9]]),
-  ...over(0, blob('44,56 40,44 44,32 54,20 66,8 72,10! 68,20 72,24 66,32 69,37 62,43 63,50 55,53 53,61')),
-  fine(cutLine(1.4, curve('47,42 53,33 62,24'), curve('50,48 56,40 62,34'))),
-  // Head.
-  ...over(0, blob('27,8 36,5 44,10 47,20 52,30 50,38! 45,35 43,43! 38,37 34,43! 32,34 31,28 25,24 23,16')),
-  fill(1, blob('27,10 19,9 13,14 12,25! 16.6,20 23,21 27.6,18.6')), cut(blob('29,11.4! 37,10! 36,14.6 31,15.4')), cutLine(1.2, curve('17,17.4 22,16.8 26,18')),
-  fine(cutLine(1.3, curve('38,14 41,20 40,26'), curve('42,62 46,65 50,62'), curve('47,69 51,72 55,69'))),
+  ...([[47, 70, 27, 96, 8, -3], [48, 72, 38, 105, 8.4, -2]] as const).flatMap(([a, b, c, d, w, k]) => { const f = sabre(a, b, c, d, w, k); return over(0, f, mirrored(f)); }),
+  ...over(0, blob('46,70 54,70 56,92 50,109! 44,92')),
+  // Quills, from the body outwards, then the arm of the wing that curls at the top.
+  ...([[62, 42, 72, 73, 9, 3], [68, 38, 83, 73, 9, 4], [75, 32, 92, 67, 9, 5], [82, 24, 99, 57, 9, 5], [87, 16, 103, 44, 9, 5], [89, 8, 104, 29, 8.6, 5]] as const).flatMap(([a, b, c, d, w, k]) => { const f = sabre(a, b, c, d, w, k); return over(0, f, mirrored(f)); }),
+  ...over(0, ARM, mirrored(ARM)),
+  // Thighs in points, shanks, talons.
+  ...over(0, THIGH, mirrored(THIGH)),
+  cutLine(6, SHANK, mirrored(SHANK)), ...TALONS.map((d) => cutLine(2.6, d, mirrored(d))), stroke(1, 3.6, SHANK, mirrored(SHANK)), ...TALONS.map((d) => fill(1, d, mirrored(d))),
+  ...over(0, blob('42,34 50,28 58,34 64,43 63,56 57,67 50,75 43,67 37,56 36,43')),
+  // Neck in points at the back, a flat brow, a deep hook.
+  ...over(0, blob('40,3 47,-3 55,-3 61,2! 59,5 67,9! 60,12 67,20! 60,21 65,32! 57,30 50,41! 43,30 36,33! 41,25 42,18 38,13 37,7', 0.34)),
+  fill(1, blob('41,3 35,1.4 29,4 26,10 27.4,18! 30.4,12.8 35,11 40,10.4')), fill(1, blob('40,13 35.6,13.6 32,16.4! 36.4,17.6 41.4,16.6')),
+  cut(blob('42.4,3! 53,4.4! 50,8.6 45.4,8.4')), fill(1, circle(47.6, 5.9, 1.3)), cut(circle(34.6, 6, 0.9)),
+  fine(cutLine(1.4, ...[[45, 43], [55, 43], [40.6, 50], [50, 50], [59.4, 50], [45, 57], [55, 57], [50, 64]].map(([x, y]) => curve(`${x! - 3},${y! - 1.4} ${x},${y! + 1.8} ${x! + 3},${y! - 1.4}`)))),
+  fine(cutLine(1.4, ...['64,41 74,33 82,20', '66,45 77,38 86,26'].flatMap((d) => [curve(d), mirrored(curve(d))]), curve('54,10 56,16 53,23'), curve('48,15 48,21 45,26'))),
 ];
 
 const SICKLES = ['66,62 72,40 84,24 99,20! 90,34 84,50 80,68', '68,60 68,34 74,12 90,0! 83,18 80,38 80,60', '70,66 82,50 94,44 106,46! 96,54 88,64 82,74', '66,58 60,34 62,12 72,-6! 71,12 73,32 78,54', '72,70 86,62 97,60 105,66! 94,68 86,74 78,78'] as const;

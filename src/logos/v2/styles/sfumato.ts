@@ -1,6 +1,10 @@
 /** Soft light: folded sheets and layers of air, every surface fading from one colour to the next. */
 import { circle } from '../../geometry';
 import { blob, curve, fill, fine, place, times, type Drawing, type Part, type Point } from '../pen';
+import { ANIMALI } from './sfumato/animali';
+import { COSE } from './sfumato/cose';
+
+export { SFUMATO_1 } from './sfumato/info';
 
 const fade = (c: number, to: number, from: Point, at: Point, d: string, more: Partial<Part> = {}): Part => ({ ...fill(c, d), fade: { to, from, at }, ...more });
 
@@ -46,6 +50,8 @@ export const SFUMATO: Record<string, Drawing> = {
     fine({ ...fade(3, 2, [20, 80], [90, 96], blob('-4,94 20,85 44,90 66,97 104,92! 104,104! -4,104!', 0.36)), inside: DISC, opacity: 0.5 }),
     fine(fill(3, circle(88, 24, 2.4), circle(80, 17, 1.6))),
   ],
+  ...ANIMALI,
+  ...COSE,
 };
 void curve;
 

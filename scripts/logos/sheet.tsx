@@ -71,7 +71,7 @@ function Editor() {
   const [saved, setSaved] = useState<Logo | null>(null);
   return (
     <>
-      <LogoEditor company="Alvella Officine" sector="industria" initial={saved ?? undefined} onSave={setSaved} onCancel={() => setSaved(null)} />
+      <LogoEditor startWith={query.get('vista') === 'descrivi' ? 'describe' : 'draw'} company="Alvella Officine" sector="industria" initial={saved ?? undefined} onSave={setSaved} onCancel={() => setSaved(null)} />
       <pre hidden data-testid="saved">{JSON.stringify(saved)}</pre>
     </>
   );
@@ -97,6 +97,6 @@ function Descriptions() {
   );
 }
 
-const VIEWS: Record<string, () => React.JSX.Element> = { editor: Editor, grandi: Large, descrizioni: Descriptions };
+const VIEWS: Record<string, () => React.JSX.Element> = { editor: Editor, descrivi: Editor, grandi: Large, descrizioni: Descriptions };
 const View = VIEWS[query.get('vista') ?? ''] ?? Sheet;
 createRoot(document.getElementById('root')!).render(<StrictMode><View /></StrictMode>);

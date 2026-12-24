@@ -170,7 +170,9 @@ const DIRECT = 10;
 const RELATED = 3;
 /** What is described as the logo counts more than what the company does. */
 const ASKED = 2.2;
-const THING = 1.4;
+const THING = 1.8;
+/** Only the nearest thing to the one that was named. */
+const NEAR = 0.7;
 const IN_NAME = 0.6;
 
 function wishOf({ meaning, label }: Found, refused: boolean, strength: number, isThing: boolean): Wish {
@@ -182,7 +184,7 @@ function wishOf({ meaning, label }: Found, refused: boolean, strength: number, i
     for (const id of meaning.direct.length === 0 || kind ? [...meaning.direct, ...(kind ? meaning.related : [])] : meaning.direct) symbols[id] = 1;
   } else if (!isColour) {
     for (const id of meaning.related) symbols[id] = RELATED * strength;
-    for (const id of meaning.near ?? meaning.direct) symbols[id] = DIRECT * strength;
+    for (const id of meaning.near ?? meaning.direct) symbols[id] = DIRECT * strength * (meaning.near === null ? 1 : NEAR);
   }
   return {
     id: `${refused ? 'non ' : ''}${plain(label)}`, label, refused, symbols,

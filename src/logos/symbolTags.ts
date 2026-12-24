@@ -55,7 +55,7 @@ export const SYMBOL_TAGS: Record<SymbolId, string> = {
   bottle: 'bottiglia, calice, bicchiere, fiasco; vino, enoteca, cantina, bar, bevanda, liquore, brindisi, cocktail, aperitivo, vinicolo, spirito, spumante, distilleria, sommelier, degustazione',
   pot: 'pentola, casseruola, tegame, padella; cucina, cuoco, ricetta, trattoria, ristorante, zuppa, casalingo, nonna, cucinare, ristorazione, mensa, casereccio, sugo, catering',
   iceCream: 'gelato, cono, sorbetto, ghiacciolo; gelateria, gelataio, estate, dolce, dessert, freddo, granita, merenda, golos*',
-  honey: 'favo, alveare, celletta; miele, ape, apicoltura, apicoltore, propoli, dolce, esagono, struttura, operoso, cera',
+  honey: 'favo, alveare, celletta; miele, ape, apicoltura, apicoltore, propoli, dolce, struttura, operoso, cera',
   carrot: 'carota, ortaggio, verdura; orto, vegetale, vegetariano, vegano, agricoltura, ortolano, ortofrutta, fresco, contadino, minestra, mercato, fruttivendolo, dieta, nutrizione',
   cup: 'tazza, tazzina, caffè, cappuccino, espresso; bar, caffetteria, torrefazione, colazione, tè, tisana, barista, moka, pausa, cioccolata, infuso',
   needle: 'ago, filo, cucito, ago e filo; sarto, sartoria, ricamo, atelier, su misura, abito, maglieria, cucire, tessuto, sartoriale, stilista, moda, cuciture',

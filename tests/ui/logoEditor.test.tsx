@@ -19,7 +19,7 @@ function open(initial: Logo | undefined = LOGO) {
   const onCancel = vi.fn();
   let next = 0;
   render(<LogoEditor company="Alvella Officine" sector="industria" initial={initial} random={() => (next += 0.137) % 1} onSave={onSave} onCancel={onCancel} />);
-  const choice = (group: string, name: string) => within(screen.getByRole('radiogroup', { name: group })).getByRole<HTMLInputElement>('radio', { name });
+  const choice = (group: string, name: string) => within(screen.getByRole('radiogroup', { name: group })).getByLabelText<HTMLInputElement>(name);
   return {
     onSave, onCancel, choice,
     pick: (group: string, name: string) => fireEvent.click(choice(group, name)),
@@ -56,7 +56,7 @@ describe('LogoEditor', () => {
 
   test('shows the symbols of one category, or all of them', () => {
     const { pick, saved } = open();
-    expect(within(screen.getByRole('radiogroup', { name: t.symbolTitle })).queryByRole('radio', { name: 'Uva' })).toBeNull();
+    expect(within(screen.getByRole('radiogroup', { name: t.symbolTitle })).queryByLabelText('Uva')).toBeNull();
     fireEvent.change(screen.getByRole('combobox', { name: t.groupLabel }), { target: { value: 'all' } });
     pick(t.symbolTitle, 'Uva');
     expect(saved()?.symbol).toBe('grapes');

@@ -1,5 +1,5 @@
 /** Where the player draws the logo of a company: every choice is seen at once, at the sizes the game shows it. */
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { fill } from '../../../i18n/it';
 import { logosIt as t } from '../../../i18n/logos.it';
@@ -11,6 +11,8 @@ import { isSymbolId, SYMBOL_GROUPS, SYMBOL_IDS } from '../../../logos/symbols';
 import type { SymbolGroupId, SymbolId } from '../../../logos/symbols';
 import { FACE_IDS, LAYOUT_IDS, SHAPE_IDS } from '../../../logos/types';
 import type { FaceId, Logo } from '../../../logos/types';
+import { Segmented } from '../Segmented';
+import { DescribeLogo } from './DescribeLogo';
 import { LogoMark } from './LogoMark';
 import './logos.css';
 
@@ -77,15 +79,19 @@ function FaceSample({ face }: { face: FaceId }) {
   );
 }
 
-function swatches(isFine: (colour: string) => boolean): Option[] {
-  return SWATCH_IDS.map((swatch) => {
+/** `current` has its own tile when it is none of the usual ones, as those taken from a picture. */
+function swatches(isFine: (colour: string) => boolean, current: string): Option[] {
+  const own: Option[] = SWATCH_IDS.some((swatch) => SWATCHES[swatch] === current) ? [] : [{
+    id: current, name: fill(t.ownColour, { colour: current }), tile: <span className="logo-swatch" style={{ background: current }} />,
+  }];
+  return own.concat(SWATCH_IDS.map((swatch) => {
     const hex = SWATCHES[swatch];
     const disabled = !isFine(hex);
     return {
       id: hex, disabled, tile: <span className="logo-swatch" style={{ background: hex }} />,
       name: disabled ? fill(t.unreadable, { colour: t.colour[swatch] }) : t.colour[swatch],
     };
-  });
+  }));
 }
 
 /** What had to follow a change, in words. */
@@ -108,6 +114,8 @@ interface Props {
   sector: string;
   /** The logo to start from; without one, a proposal. */
   initial?: Logo;
+  /** What is seen first: the drawing, unless said otherwise. */
+  startWith?: 'draw' | 'describe';
   /** From 0 to 1, for the proposals. */
   random?(): number;
   /** Given only logos that `readLogo` accepts. */
@@ -115,7 +123,7 @@ interface Props {
   onCancel(): void;
 }
 
-export function LogoEditor({ company, sector, initial, random = Math.random, onSave, onCancel }: Props) {
+export function LogoEditor({ company, sector, initial, startWith = 'draw', random = Math.random, onSave, onCancel }: Props) {
   const propose = (): Draft => {
     const logo = generateLogo(Math.floor(random() * 2 ** 32), 0, company, sector);
     return { logo, typed: logo.text };
@@ -124,6 +132,13 @@ export function LogoEditor({ company, sector, initial, random = Math.random, onS
   const [past, setPast] = useState<Draft[]>([]);
   const [said, setSaid] = useState('');
   const [group, setGroup] = useState<SymbolGroupId | 'all'>(() => groupOf(draft.logo.symbol));
+  const [mode, setMode] = useState(startWith);
+  const drawing = useRef<HTMLDivElement>(null);
+  const [chosen, setChosen] = useState(0);
+  // The proposal that was pressed is no longer there to keep the focus.
+  useEffect(() => {
+    if (chosen > 0) drawing.current?.focus();
+  }, [chosen]);
   const id = useId();
 
   const { typed } = draft;
@@ -149,162 +164,186 @@ export function LogoEditor({ company, sector, initial, random = Math.random, onS
 
   return (
     <section className="logo-editor" aria-labelledby={`${id}-title`}>
-      <div className="logo-preview">
+      <header className="logo-head">
         <h2 id={`${id}-title`}>{t.title}</h2>
-        <div className="logo-stage">
-          <LogoMark logo={logo} size={208} label={fill(t.logoOf, { company })} />
-        </div>
-        <div className="logo-sizes" aria-hidden="true">
-          <LogoMark logo={logo} size={64} />
-          <LogoMark logo={logo} size={32} />
-          <LogoMark logo={logo} size={20} />
-        </div>
-        <p className="logo-row" aria-label={t.inList}>
-          <LogoMark logo={logo} size={20} />
-          <span>{company}</span>
-        </p>
-        <button
-          type="button"
-          className="control"
-          onClick={() => {
+        <Segmented<'describe' | 'draw'>
+          label={t.describe.tabs}
+          value={mode}
+          onChange={setMode}
+          options={[{ value: 'describe', label: t.describe.tab }, { value: 'draw', label: t.describe.drawTab }]}
+        />
+        {mode === 'describe' && <button type="button" className="control" onClick={onCancel}>{t.cancel}</button>}
+      </header>
+      {/* Kept while the other is seen, so that going back finds the same proposals. */}
+      <div hidden={mode !== 'describe'}>
+        <DescribeLogo
+          company={company}
+          sector={sector}
+          onChoose={(proposal) => {
             setPast([...past, draft]);
-            show(propose());
+            show({ logo: proposal, typed: proposal.text });
+            setMode('draw');
+            setChosen(chosen + 1);
           }}
-        >
-          {t.propose}
-        </button>
-        <button
-          type="button"
-          className="control"
-          disabled={past.length === 0}
-          onClick={() => {
-            show(past.at(-1)!);
-            setPast(past.slice(0, -1));
-          }}
-        >
-          {t.back}
-        </button>
-        <p className="logo-said quiet" role="status">{said}</p>
+        />
       </div>
-
-      <div className="logo-choices">
-        <Tiles
-          title={t.shapeTitle}
-          className="shapes"
-          value={logo.shape}
-          onChange={(shape) => change({ shape: shape as Logo['shape'] })}
-          options={SHAPE_IDS.map((shape) => ({
-            id: shape,
-            name: t.shape[shape],
-            tile: shape === 'none'
-              ? <span className="logo-no-shape" />
-              : <LogoMark logo={{ ...sample, shape, layout: 'letters', text: '' }} size={26} compact={false} />,
-          }))}
-        />
-        <Tiles
-          title={t.layoutTitle}
-          className="layouts"
-          value={logo.layout}
-          onChange={(layout) => change({ layout: layout as Logo['layout'] })}
-          options={LAYOUT_IDS.map((layout) => ({
-            id: layout,
-            name: t.layout[layout],
-            disabled: !fitsShape(layout, logo.shape),
-            tile: (
-              <>
-                <LogoMark logo={{ ...sample, shape: 'rounded', layout, face: 'linear', text: layout === 'above' || layout === 'band' ? 'ABCDE' : 'A' }} size={38} compact={false} />
-                <span>{t.layout[layout]}</span>
-              </>
-            ),
-          }))}
-        />
-        <section className="logo-field">
-          <header>
-            <h3>
-              <label htmlFor={`${id}-text`}>{t.textTitle}</label>
-            </h3>
-          </header>
-          <div className="logo-text">
-            <input
-              id={`${id}-text`}
-              value={typed}
-              maxLength={40}
-              autoComplete="off"
-              spellCheck={false}
-              aria-invalid={isMissingText}
-              aria-describedby={`${id}-text-help`}
-              onChange={(e) => {
-                setDraft({ logo: draft.logo, typed: e.target.value });
-                setSaid('');
-              }}
-            />
-            {isMissingText
-              ? <p id={`${id}-text-help`} className="logo-error" role="alert">{t.textMissing}</p>
-              : (
-                <p id={`${id}-text-help`} className="quiet">
-                  {showsLetters(logo.layout) ? fill(t.textHelp, { max: String(textMaxOf(logo.layout)) }) : t.textHidden}
-                </p>
-              )}
+      <div className="logo-draw" hidden={mode !== 'draw'} ref={drawing} tabIndex={-1}>
+        <div className="logo-preview">
+          <div className="logo-stage">
+            <LogoMark logo={logo} size={208} label={fill(t.logoOf, { company })} />
           </div>
-        </section>
-        <Tiles
-          title={t.faceTitle}
-          className="faces"
-          value={logo.face}
-          onChange={(face) => change({ face: face as FaceId })}
-          options={FACE_IDS.map((face) => ({
-            id: face,
-            name: t.face[face],
-            tile: (
-              <>
-                <FaceSample face={face} />
-                <span>{t.face[face]}</span>
-              </>
-            ),
-          }))}
-        />
-      </div>
+          <div className="logo-sizes" aria-hidden="true">
+            <LogoMark logo={logo} size={64} />
+            <LogoMark logo={logo} size={32} />
+            <LogoMark logo={logo} size={20} />
+          </div>
+          <p className="logo-row" aria-label={t.inList}>
+            <LogoMark logo={logo} size={20} />
+            <span>{company}</span>
+          </p>
+          <button
+            type="button"
+            className="control"
+            onClick={() => {
+              setPast([...past, draft]);
+              show(propose());
+            }}
+          >
+            {t.propose}
+          </button>
+          <button
+            type="button"
+            className="control"
+            disabled={past.length === 0}
+            onClick={() => {
+              show(past.at(-1)!);
+              setPast(past.slice(0, -1));
+            }}
+          >
+            {t.back}
+          </button>
+          <p className="logo-said quiet" role="status">{said}</p>
+        </div>
 
-      <div className="logo-choices">
-        <Tiles
-          title={t.symbolTitle}
-          className="symbols"
-          value={logo.symbol}
-          onChange={(symbol) => isSymbolId(symbol) && change({ symbol })}
-          note={(
-            <>
-              {!showsSymbol(logo.layout) && <span className="quiet">{t.symbolHidden}</span>}
-              <select aria-label={t.groupLabel} value={group} onChange={(e) => setGroup(e.target.value as SymbolGroupId | 'all')}>
-                <option value="all">{t.allGroups}</option>
-                {GROUP_IDS.map((g) => <option key={g} value={g}>{t.group[g]}</option>)}
-              </select>
-            </>
-          )}
-          options={shown.map((symbol) => ({
-            id: symbol,
-            name: t.symbol[symbol],
-            tile: <LogoMark logo={{ ...sample, shape: 'none', layout: 'symbol', symbol, ground: '#8fa3a8', ink: '#ece6d6' }} size={32} />,
-          }))}
-        />
-        <Tiles
-          title={t.groundTitle}
-          className="swatches"
-          value={logo.ground}
-          onChange={(ground) => change({ ground })}
-          note={<span className="quiet">{t.colourHelp}</span>}
-          options={swatches((c) => isReadableGround(c, logo.shape))}
-        />
-        <Tiles
-          title={t.inkTitle}
-          className="swatches"
-          value={logo.ink}
-          onChange={(ink) => change({ ink })}
-          options={swatches((c) => isReadableInk(c, logo.ground, logo.shape))}
-        />
-        <footer className="logo-buttons">
-          <button type="button" className="control" onClick={onCancel}>{t.cancel}</button>
-          <button type="button" className="primary" disabled={valid === null} onClick={() => valid !== null && onSave(valid)}>{t.save}</button>
-        </footer>
+        <div className="logo-choices">
+          <Tiles
+            title={t.shapeTitle}
+            className="shapes"
+            value={logo.shape}
+            onChange={(shape) => change({ shape: shape as Logo['shape'] })}
+            options={SHAPE_IDS.map((shape) => ({
+              id: shape,
+              name: t.shape[shape],
+              tile: shape === 'none'
+                ? <span className="logo-no-shape" />
+                : <LogoMark logo={{ ...sample, shape, layout: 'letters', text: '' }} size={26} compact={false} />,
+            }))}
+          />
+          <Tiles
+            title={t.layoutTitle}
+            className="layouts"
+            value={logo.layout}
+            onChange={(layout) => change({ layout: layout as Logo['layout'] })}
+            options={LAYOUT_IDS.map((layout) => ({
+              id: layout,
+              name: t.layout[layout],
+              disabled: !fitsShape(layout, logo.shape),
+              tile: (
+                <>
+                  <LogoMark logo={{ ...sample, shape: 'rounded', layout, face: 'linear', text: layout === 'above' || layout === 'band' ? 'ABCDE' : 'A' }} size={38} compact={false} />
+                  <span>{t.layout[layout]}</span>
+                </>
+              ),
+            }))}
+          />
+          <section className="logo-field">
+            <header>
+              <h3>
+                <label htmlFor={`${id}-text`}>{t.textTitle}</label>
+              </h3>
+            </header>
+            <div className="logo-text">
+              <input
+                id={`${id}-text`}
+                value={typed}
+                maxLength={40}
+                autoComplete="off"
+                spellCheck={false}
+                aria-invalid={isMissingText}
+                aria-describedby={`${id}-text-help`}
+                onChange={(e) => {
+                  setDraft({ logo: draft.logo, typed: e.target.value });
+                  setSaid('');
+                }}
+              />
+              {isMissingText
+                ? <p id={`${id}-text-help`} className="logo-error" role="alert">{t.textMissing}</p>
+                : (
+                  <p id={`${id}-text-help`} className="quiet">
+                    {showsLetters(logo.layout) ? fill(t.textHelp, { max: String(textMaxOf(logo.layout)) }) : t.textHidden}
+                  </p>
+                )}
+            </div>
+          </section>
+          <Tiles
+            title={t.faceTitle}
+            className="faces"
+            value={logo.face}
+            onChange={(face) => change({ face: face as FaceId })}
+            options={FACE_IDS.map((face) => ({
+              id: face,
+              name: t.face[face],
+              tile: (
+                <>
+                  <FaceSample face={face} />
+                  <span>{t.face[face]}</span>
+                </>
+              ),
+            }))}
+          />
+        </div>
+
+        <div className="logo-choices">
+          <Tiles
+            title={t.symbolTitle}
+            className="symbols"
+            value={logo.symbol}
+            onChange={(symbol) => isSymbolId(symbol) && change({ symbol })}
+            note={(
+              <>
+                {!showsSymbol(logo.layout) && <span className="quiet">{t.symbolHidden}</span>}
+                <select aria-label={t.groupLabel} value={group} onChange={(e) => setGroup(e.target.value as SymbolGroupId | 'all')}>
+                  <option value="all">{t.allGroups}</option>
+                  {GROUP_IDS.map((g) => <option key={g} value={g}>{t.group[g]}</option>)}
+                </select>
+              </>
+            )}
+            options={shown.map((symbol) => ({
+              id: symbol,
+              name: t.symbol[symbol],
+              tile: <LogoMark logo={{ ...sample, shape: 'none', layout: 'symbol', symbol, ground: '#8fa3a8', ink: '#ece6d6' }} size={32} />,
+            }))}
+          />
+          <Tiles
+            title={t.groundTitle}
+            className="swatches"
+            value={logo.ground}
+            onChange={(ground) => change({ ground })}
+            note={<span className="quiet">{t.colourHelp}</span>}
+            options={swatches((c) => isReadableGround(c, logo.shape), logo.ground)}
+          />
+          <Tiles
+            title={t.inkTitle}
+            className="swatches"
+            value={logo.ink}
+            onChange={(ink) => change({ ink })}
+            options={swatches((c) => isReadableInk(c, logo.ground, logo.shape), logo.ink)}
+          />
+          <footer className="logo-buttons">
+            <button type="button" className="control" onClick={onCancel}>{t.cancel}</button>
+            <button type="button" className="primary" disabled={valid === null} onClick={() => valid !== null && onSave(valid)}>{t.save}</button>
+          </footer>
+        </div>
       </div>
     </section>
   );

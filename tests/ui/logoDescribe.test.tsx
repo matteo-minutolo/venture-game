@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { fill } from '../../src/i18n/it';
+import { logosIt } from '../../src/i18n/logos.it';
+import { readLogo } from '../../src/logos/rules';
+import type { Logo } from '../../src/logos/types';
+import { LogoEditor } from '../../src/ui/components/logos/LogoEditor';
+
+const t = logosIt.describe;
+afterEach(cleanup);
+
+function open() {
+  const onSave = vi.fn<(logo: Logo) => void>();
+  render(<LogoEditor company="Alvella Officine" sector="industria" startWith="describe" random={() => 0.3} onSave={onSave} onCancel={() => {}} />);
+  const results = () => within(screen.getByRole('list', { name: t.results })).getAllByRole('button', { name: /^Proposta/ });
+  return {
+    onSave, results,
+    names: () => results().map((b) => b.getAttribute('aria-label')!),
+    press: (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name })),
+    describe: (text: string) => {
+      fireEvent.change(screen.getByRole('textbox', { name: t.text }), { target: { value: text } });
+      fireEvent.click(screen.getByRole('button', { name: t.submit }));
+    },
+    chips: () => screen.queryAllByRole('button', { name: /^Togli: / }).map((b) => b.textContent),
+  };
+}
+
+describe('Descrivi il tuo logo', () => {
+  test('starts with the name and the sector of the company', () => {
+    open();
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: t.company }).value).toBe('Alvella Officine');
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: t.sector }).value).toBe('industria');
+    expect(screen.queryByRole('list', { name: t.results })).toBeNull();
+  });
+
+  test('gives eight proposals of what was described, and eight more', () => {
+    const { describe: ask, names, press } = open();
+    ask('un leone blu elegante');
+    const first = names();
+    expect(first).toHaveLength(8);
+    expect(first.filter((n) => n.includes('Leone')).length).toBeGreaterThanOrEqual(4);
+    press(t.more);
+    expect(names()).toHaveLength(8);
+    expect(names()).not.toEqual(first);
+  });
+
+  test('shows what it understood, and changes the proposals when something is taken away', () => {
+    const { describe: ask, chips, names, press } = open();
+    ask('un leone, una stella, non rosso');
+    expect(chips()).toEqual(['leone', 'stella', 'non rosso']);
+    press(fill(t.remove, { wish: 'leone' }));
+    expect(chips()).toEqual(['stella', 'non rosso']);
+    expect(names().some((n) => n.includes('Leone'))).toBe(false);
+  });
+
+  test('says what it has no drawing for, what it did not use, and that it copies nobody', () => {
+    const { describe: ask } = open();
+    ask('un lupo zigrinato come la Nike');
+    const notes = screen.getByTestId('logo-notes').textContent;
+    expect(notes).toContain('Non ho un disegno per: lupo. Al suo posto: volpe, cane.');
+    expect(notes).toContain('zigrinato');
+    expect(notes).toContain('Non imito i marchi di altri: nike.');
+  });
+
+  test('says so when the text calls for no image', () => {
+    const { describe: ask, names } = open();
+    ask('');
+    expect(screen.getByTestId('logo-notes').textContent).toContain(t.nothing);
+    expect(names()).toHaveLength(8);
+  });
+
+  test('takes style and colours from the quick choices too', () => {
+    const { describe: ask, chips, names } = open();
+    fireEvent.click(screen.getByRole('button', { name: 'elegante' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Verde' }));
+    ask('una casa');
+    expect(chips()).toEqual(['casa', 'elegante', 'verde']);
+    expect(names().every((n) => /verde/i.test(n))).toBe(true);
+    // Taking away its chip lets the choice go.
+    fireEvent.click(screen.getByRole('button', { name: 'Togli: verde' }));
+    expect(screen.getByRole('button', { name: 'Verde' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  test('varies one of them, and goes back', () => {
+    const { describe: ask, names, press } = open();
+    ask('un leone');
+    const before = names();
+    press(fill(t.likeOf, { n: '2' }));
+    expect(names()).toHaveLength(8);
+    expect(names()).not.toEqual(before);
+    press(t.backToAll);
+    expect(names()).toEqual(before);
+  });
+
+  test('opens the chosen one in the editor, where it can be changed and saved, and keeps the others', () => {
+    const { describe: ask, names, results, onSave, press } = open();
+    ask('un leone');
+    const before = names();
+    fireEvent.click(results()[0]!);
+    expect(screen.queryByRole('list', { name: t.results })).toBeNull();
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: logosIt.shapeTitle })).getByRole('radio', { name: 'Scudo' }));
+    press(logosIt.save);
+    const saved = onSave.mock.lastCall![0];
+    expect(readLogo(saved)).toEqual(saved);
+    expect(saved).toMatchObject({ symbol: 'lion', shape: 'shield' });
+    press(t.tab);
+    expect(names()).toEqual(before);
+  });
+
+  test('refuses a file that is no picture, or too heavy, without opening it', async () => {
+    open();
+    const input = screen.getByLabelText<HTMLInputElement>(t.picture);
+    fireEvent.change(input, { target: { files: [new File(['<svg/>'], 'a.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(t.pictureErrors.kind));
+    const heavy = new File([new Uint8Array(10)], 'b.png', { type: 'image/png' });
+    Object.defineProperty(heavy, 'size', { value: 50_000_000 });
+    fireEvent.change(input, { target: { files: [heavy] } });
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/troppo grande/));
+  });
+});

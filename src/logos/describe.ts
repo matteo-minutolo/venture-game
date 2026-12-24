@@ -18,8 +18,10 @@ import type { Wish } from './understand';
 import { LAYOUTS_OF, STYLES } from './vocabulary';
 import type { StyleId } from './vocabulary';
 
-export { understand } from './understand';
+export { understand, wantsLettersAlone } from './understand';
 export type { Understood, Wish } from './understand';
+export { STYLE_IDS } from './vocabulary';
+export type { StyleId } from './vocabulary';
 
 export const PER_PAGE = 8;
 
@@ -190,10 +192,14 @@ function briefOf({ name, sector, wishes, avoid, pictureColours }: Request): Brie
   const closed = collect(PAIRS, false);
   // A dark colour that was asked for cannot be seen without a shape behind it.
   const open = collect(OPEN_PAIRS, true).filter(([p]) => asked.length === 0 || asked.some((c) => c.want.some((id) => SWATCHES[id] === p.ground || SWATCHES[id] === p.ink)));
-  if (pictureColours.length > 0 && asked.length === 0) {
-    closed.splice(0, closed.length, ...pictureColours.map((pair): Entry<typeof pair> => [pair, 1]));
-    open.splice(0, open.length, ...pictureColours.filter((p) => [p.ground, p.ink].every((c) => GAME_BACKGROUNDS.every((b) => contrast(c, b) >= MIN_CONTRAST)))
-      .map((pair): Entry<typeof pair> => [pair, 1]));
+  if (pictureColours.length > 0) {
+    const isSeen = (c: string) => GAME_BACKGROUNDS.every((b) => contrast(c, b) >= MIN_CONTRAST);
+    for (const [list, pairs] of [[closed, pictureColours], [open, pictureColours.filter((p) => isSeen(p.ground) && isSeen(p.ink))]] as const) {
+      // Alone they take the place of all the others; beside colours that were named, half of it.
+      const others = list.reduce((sum, [, weight]) => sum + weight, 0);
+      if (asked.length === 0) list.splice(0);
+      list.push(...pairs.map((pair): Entry<{ ground: string; ink: string }> => [pair, asked.length === 0 ? 1 : others / pairs.length]));
+    }
   }
 
   const key = hash01(...[...`${name}|${sector}|${wishes.map((w) => w.id).join()}`].map((c) => c.codePointAt(0)!));

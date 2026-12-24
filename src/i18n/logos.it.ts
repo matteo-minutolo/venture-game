@@ -2,6 +2,7 @@
 import type { SwatchId } from '../logos/colours';
 import type { SymbolGroupId, SymbolId } from '../logos/symbols';
 import type { FaceId, LayoutId, ShapeId } from '../logos/types';
+import type { StyleId } from '../logos/vocabulary';
 
 const shape: Record<ShapeId, string> = {
   circle: 'Cerchio', badge: 'Distintivo', splitCircle: 'Cerchio a due toni', square: 'Quadrato', rounded: 'Quadrato stondato',
@@ -93,6 +94,52 @@ const colour: Record<SwatchId, string> = {
   plum: 'Prugna', violet: 'Viola', lilac: 'Lilla', brown: 'Marrone', cocoa: 'Cacao', tan: 'Cuoio',
 };
 
+const style: Record<StyleId, string> = {
+  modern: 'moderno', classic: 'classico', elegant: 'elegante', playful: 'giocoso', technical: 'tecnico', handmade: 'artigianale',
+};
+
+const describe = {
+  tab: 'Descrivi il tuo logo',
+  drawTab: 'Disegna',
+  tabs: 'Come creare il logo',
+  company: 'Nome dell’azienda',
+  sector: 'Settore',
+  text: 'Che cosa fa l’azienda e che logo immagini',
+  example: 'Es.: consegne veloci in città, una rondine blu, elegante, non rosso',
+  style: 'Stile',
+  colours: 'Colori',
+  picture: 'Prendi i colori da un’immagine',
+  pictureHelp: 'PNG o JPEG, fino a {mb} MB. Resta sul tuo computer.',
+  pictureColours: 'Colori trovati: {colours}',
+  pictureRemove: 'Togli l’immagine',
+  pictureErrors: {
+    kind: 'Il file non è un’immagine PNG o JPEG.',
+    size: 'L’immagine è troppo grande: scegline una fino a {mb} MB e 40 megapixel.',
+    unreadable: 'Non riesco a leggere questa immagine.',
+    empty: 'Non trovo colori in questa immagine.',
+  },
+  submit: 'Proponi 8 loghi',
+  more: 'Altre proposte',
+  like: 'Più simili a questa',
+  likeOf: 'Più simili alla proposta {n}',
+  likeTitle: 'Variazioni sul logo scelto',
+  backToAll: 'Torna alle proposte',
+  empty: 'Descrivi il logo e premi «Proponi 8 loghi». Bastano anche il nome e il settore.',
+  results: 'Proposte',
+  /** Read out for each: number, symbol or letters, shape, colours. */
+  option: 'Proposta {n}: {figure}, {shape}, {ground} e {ink}. Apri per modificarla.',
+  letters: 'scritta {text}',
+  shown: '{count} proposte, pagina {page}',
+  understood: 'Ho capito:',
+  remove: 'Togli: {wish}',
+  refused: 'non {wish}',
+  nothing: 'Nel testo non ho trovato una figura da disegnare: ho usato i simboli del settore.',
+  nearest: 'Non ho un disegno per: {word}. Al suo posto: {symbols}.',
+  unused: 'Parole che non ho saputo usare: {words}.',
+  brands: 'Non imito i marchi di altri: {words}.',
+  avoided: 'Ho scartato proposte che ricordavano {marks}.',
+};
+
 export const logosIt = {
   title: 'Crea il logo',
   /** For who cannot see it. */
@@ -120,5 +167,6 @@ export const logosIt = {
   inkChanged: 'Colore di simbolo e scritta cambiato in {colour}, per restare leggibile.',
   groundChanged: 'Colore di fondo cambiato in {colour}, per restare leggibile.',
   layoutChanged: 'Questa forma non ha posto per quella disposizione: ora è «{layout}».',
-  shape, layout, face, group, symbol, colour,
+  ownColour: 'Colore preso da un’immagine: {colour}',
+  shape, layout, face, group, symbol, colour, style, describe,
 };

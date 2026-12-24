@@ -4,12 +4,13 @@
  * passed. Uses the views and the commands alone, as everyone in this folder.
  */
 import {
-  applyCommand, characterView, companiesView, companyView, dealsView, decisionsView, headerView, portfolioView,
+  applyCommand, characterView, companiesView, companyView, dealsView, decisionsView, headerView, newsView, portfolioView,
+  rulesView,
 } from '../../src/engine';
 import type { Cents, CompanyRow, CompanyView, Estimate, Id, World } from '../../src/engine';
 
-/** What they get the shareholders to vote on. */
-export type EventKind = 'replaceCeo' | 'dividend' | 'seekSale' | 'liquidation';
+/** What they get the shareholders, or the board, to vote on. */
+export type EventKind = 'replaceCeo' | 'dividend' | 'seekSale' | 'liquidation' | 'course';
 
 export interface Raid {
   kinds: EventKind[];
@@ -17,6 +18,13 @@ export interface Raid {
   patience: number;
   /** Told each time what they wanted has been voted. */
   onDone?: (kind: EventKind) => void;
+  /**
+   * Where a board decides the matter (a change of CEO, a dividend, the course), how they go about
+   * it: `seat` buys the fifth that gives one head there, `majority` enough fifths for most of the
+   * heads, as far as a company can be bought. Without it they buy what lets them ask, as in the
+   * assembly, and leave the board to decide.
+   */
+  board?: 'seat' | 'majority';
 }
 
 /** Years of living costs always kept in cash, so that nothing is ever sold in a hurry, and the least worth starting something new. */
@@ -39,9 +47,13 @@ const SOUGHT_DAYS = 365;
 const VOTE_DAYS = 200;
 
 /** The part of the company they want: enough to propose, or to decide alone. */
-const GOAL: Record<EventKind, number> = { replaceCeo: 0.15, dividend: 0.11, seekSale: 0.7, liquidation: 0.7 };
+const GOAL: Record<EventKind, number> = { replaceCeo: 0.15, dividend: 0.11, seekSale: 0.7, liquidation: 0.7, course: 0.11 };
+/** The matters a board decides where somebody sits on it. */
+const OF_THE_BOARD: readonly EventKind[] = ['replaceCeo', 'dividend', 'course'];
+/** News read back at each look: more than a week brings. */
+const NEWS_READ = 300;
 /** Largest part of net worth, at the highest price, put in one company: more where it must be bought nearly whole. */
-const PART: Record<EventKind, number> = { replaceCeo: 0.3, dividend: 0.7, seekSale: 0.6, liquidation: 0.8 };
+const PART: Record<EventKind, number> = { replaceCeo: 0.3, dividend: 0.9, seekSale: 0.6, liquidation: 0.8, course: 0.7 };
 
 const middle = ({ low, high }: Estimate) => Math.sqrt(Math.max(0, low) * Math.max(0, high));
 const center = (s: { low: number; high: number }) => (s.low + s.high) / 2;
@@ -62,6 +74,10 @@ function suits(kind: EventKind, row: CompanyRow, view: CompanyView): boolean {
     // A company that others would pay more for.
     case 'seekSale':
       return qualityStars !== null && center(qualityStars) >= 3.5;
+    // A company that spends to grow and could show a profit instead, or the other way round: the price follows the accounts.
+    case 'course':
+      return view.governance?.board != null && view.governance.board.seats.length > 0
+        && view.governance.course !== 'balance' && profitY !== null;
   }
 }
 
@@ -82,23 +98,40 @@ interface Plan {
  * is over, or if it never happens; then buys, going on with what is begun, among
  * the companies for which one of the events would be worth causing.
  */
-export const eventRaider = ({ kinds, patience, onDone = () => {} }: Raid) => () => {
+export const eventRaider = ({ kinds, patience, onDone = () => {}, board }: Raid) => () => {
   const plans: Record<Id, Plan> = {};
+  /** The last entry of the log already read. */
+  let read = 0;
+  /** The part of the company to buy: where a board decides, the fifths that give the heads wanted there. */
+  const goalOf = (w: World, kind: EventKind, view: CompanyView): number => {
+    const seats = view.governance?.board?.seats.length ?? 0;
+    if (board === undefined || !OF_THE_BOARD.includes(kind) || seats === 0) return GOAL[kind];
+    const { stakePerSeat } = rulesView(w);
+    const size = view.governance!.board!.size;
+    const heads = board === 'majority' ? Math.min(Math.floor(size / 2) + 1, Math.floor(0.8 / stakePerSeat)) : 1;
+    return Math.max(GOAL[kind], heads * stakePerSeat + 0.002);
+  };
   return (w: World, me: Id): void => {
     const { livingM, salaryM, lifestyle } = characterView(w, me)!;
     if (lifestyle !== 0) applyCommand(w, { c: 'setLifestyle', level: 0 });
     const { day } = headerView(w, me);
-    const { open, recent } = decisionsView(w, me);
-    for (const m of open) {
-      if (m.myVote !== null) continue;
+    const { open, board: items } = decisionsView(w, me);
+    // At a meeting of a board where they sit, as in the assembly: for whatever brings money or change.
+    for (const m of [...open, ...items]) {
+      if (m.myVote !== null || m.waitsForMeeting) continue;
       applyCommand(w, { c: 'castVote', motionId: m.id, vote: m.kind === 'capitalIncrease' ? 'no' : 'yes' });
     }
-    for (const m of recent) {
-      const plan = plans[m.companyId];
-      if (plan?.doneDay !== null || m.kind !== plan.kind || m.status !== 'passed') continue;
+    // How a vote ended is in the news of their companies, whoever decided it: a shareholder without
+    // a seat sees nothing else of what a board does.
+    const { rows: news } = newsView(w, me, 0, NEWS_READ, true, ['motionResolved']);
+    for (const n of news) {
+      if (n.id <= read) break;
+      const plan = n.companyId === null ? undefined : plans[n.companyId];
+      if (plan === undefined || plan.doneDay !== null || n.data.motion !== plan.kind || n.data.outcome !== 'passed') continue;
       plan.doneDay = day;
       onDone(plan.kind);
     }
+    read = Math.max(read, news[0]?.id ?? 0);
     const isSelling = (id: Id) => {
       const plan = plans[id];
       if (plan === undefined) return true;
@@ -118,7 +151,13 @@ export const eventRaider = ({ kinds, patience, onDone = () => {} }: Raid) => () 
         if (now > 0) applyCommand(w, { c: 'tradeListed', companyId, side: 'sell', shares: now });
       } else if (!isSelling(companyId)) {
         // Refused below a tenth of the company, or while something forbids it.
-        if (plan?.doneDay === null) applyCommand(w, { c: 'proposeMotion', companyId, kind: plan.kind });
+        if (plan?.doneDay !== null) continue;
+        if (plan.kind !== 'course') applyCommand(w, { c: 'proposeMotion', companyId, kind: plan.kind });
+        else {
+          // Away from the course it holds: towards profit if it spends to grow, towards growth otherwise.
+          const now = companyView(w, me, companyId).governance?.course;
+          applyCommand(w, { c: 'proposeCourse', companyId, course: now === 'growth' ? 'profit' : 'growth' });
+        }
       } else {
         const weeks = plan === undefined ? 0 : plan.selling++;
         const ask = Math.max(ASK.last, ASK.first * ASK.weekly ** weeks);
@@ -134,7 +173,7 @@ export const eventRaider = ({ kinds, patience, onDone = () => {} }: Raid) => () 
     let spare = cash - Math.max(LEAST, 12 * KEPT_YEARS * (livingM - salaryM));
     if (spare < LEAST) return;
     const { rows } = companiesView(
-      w, me, { listed: false, stages: ['idea', 'seed', 'early', 'growth', ...(kinds.includes('dividend') ? ['mature' as const] : [])] }, { by: 'valuation', dir: 'asc' }, 0, Infinity,
+      w, me, { listed: false, stages: ['idea', 'seed', 'early', 'growth', ...(kinds.includes('dividend') || kinds.includes('course') ? ['mature' as const] : [])] }, { by: 'valuation', dir: 'asc' }, 0, Infinity,
     );
     const offered = new Set(dealsView(w, me).myOffers.map((o) => o.companyId));
     let begun = Object.entries(plans).filter(([id, p]) =>
@@ -151,7 +190,7 @@ export const eventRaider = ({ kinds, patience, onDone = () => {} }: Raid) => () 
       const kind = known?.kind ?? kinds.find((k) => affordable(k) && suits(k, row, view));
       if (kind === undefined || view.dealFrozen) continue;
       const total = view.sharesOutstanding;
-      let need = Math.ceil((GOAL[kind] - row.myStake) * total);
+      let need = Math.ceil((goalOf(w, kind, view) - row.myStake) * total);
       if (need <= 0) continue;
       const plan = (plans[row.id] ??= { kind, since: day, tries: 0, doneDay: null, selling: 0 });
       if (known === undefined) begun += 1;

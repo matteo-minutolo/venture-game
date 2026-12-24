@@ -10,8 +10,13 @@ import {
   addMonths, advanceDay, checkInvariants, createWorld, isoFromDay, loadDataPack,
   marketValue, rand, richestPersons, seedRng,
 } from '../src/engine';
+import { boardBlocs } from '../src/engine/board';
+import { fameStars } from '../src/engine/fame';
+import { attentionOf } from '../src/engine/roles';
+import { EXEC_AREAS } from '../src/engine/pay';
+import { PUBLIC } from '../src/engine/types';
 import { companiesById } from '../src/engine/util';
-import type { Cents, Company, Day, Id, NewsKind, World } from '../src/engine';
+import type { Cents, Company, Day, Id, NewsKind, Stage, World } from '../src/engine';
 
 const DAYS_PER_YEAR = 365.2425;
 /** Age at which a new company counts as having survived. */
@@ -30,6 +35,9 @@ const COUNTED = [
   'founded', 'bankrupt', 'liquidated', 'acquired', 'ipo', 'roundClosed', 'roundFailed',
 ] as const satisfies NewsKind[];
 type Counts = Record<(typeof COUNTED)[number], number>;
+
+/** What a shareholder run by the game may ask for (R43). */
+const HOLDER_ASKS: readonly string[] = ['seekSale', 'liquidation', 'replaceCeo'];
 
 /** Years after which the result of a ticket is written down. */
 const HORIZONS = [5, 10, 20] as const;
@@ -67,6 +75,15 @@ interface Chronicle {
   reached: number[];
   /** Every round, motion and entry of the log up to this id has been read. */
   readUpTo: Id;
+  /** Live companies, summed over the days: divided by the days of a year, the company-years lived. */
+  companyDays: number;
+  /** Changes of CEO for any reason, and those decided by a vote. */
+  ceoChanges: number;
+  ceoDismissals: number;
+  /** Sales, closures and changes of CEO asked for by shareholders run by the game (R43). */
+  holderProposals: number;
+  /** Rounds closed by each company since the start. */
+  closedRounds: Map<Id, number>;
 }
 
 const chronicles = new WeakMap<World, Chronicle>();
@@ -88,6 +105,11 @@ function chronicleOf(w: World): Chronicle {
       listings: new Map(),
       reached: HORIZONS.map(() => 0),
       readUpTo: w.nextId - 1,
+      companyDays: 0,
+      ceoChanges: 0,
+      ceoDismissals: 0,
+      holderProposals: 0,
+      closedRounds: new Map(),
     };
     for (const id of w.motionIds) noteOffer(w, chronicle, id);
     chronicles.set(w, chronicle);
@@ -118,12 +140,18 @@ function notePayment(payments: Map<Id, Payment[]>, companyId: Id, payment: Payme
 /** Writes down what happened today. Only reads the world. */
 function observe(w: World, ch: Chronicle): void {
   const itself = (id: Id) => id;
-  for (const id of newerThan(w.motionIds, ch.readUpTo, itself)) noteOffer(w, ch, id);
+  for (const id of newerThan(w.motionIds, ch.readUpTo, itself)) {
+    noteOffer(w, ch, id);
+    const { kind, proposerId } = w.motions[id]!;
+    if (proposerId !== null && proposerId !== w.playerId && HOLDER_ASKS.includes(kind)) ch.holderProposals += 1;
+  }
+  ch.companyDays += w.companyIds.length;
 
   ch.openRounds.push(...newerThan(w.roundIds, ch.readUpTo, itself));
   ch.openRounds = ch.openRounds.filter((id) => {
     const { status, label, companyId, pricePerShare: price } = w.rounds[id]!;
     if (status === 'open') return true;
+    if (status === 'closed') ch.closedRounds.set(companyId, (ch.closedRounds.get(companyId) ?? 0) + 1);
     if (status === 'closed' && (label === 'pre-seed' || label === 'seed')) {
       ch.seedRounds.push({ companyId, day: w.day, price, multiples: [] });
     }
@@ -133,6 +161,10 @@ function observe(w: World, ch: Chronicle): void {
   for (const { kind, companyId, data } of newerThan(w.news, ch.readUpTo, (n) => n.id)) {
     const counted = COUNTED.find((k) => k === kind);
     if (counted !== undefined) ch.counts[counted] += 1;
+    if (kind === 'ceoChanged') {
+      ch.ceoChanges += 1;
+      if (data.how === 'dismissed') ch.ceoDismissals += 1;
+    }
     if (companyId === null) continue;
     if (kind === 'dividend') {
       notePayment(ch.dividends, companyId, { day: w.day, perShare: data.perShare as Cents });
@@ -305,6 +337,106 @@ export interface Stats {
   buyEverythingAnnualisedReturn: number;
   /** The same for every round of the whole run, the latest ones included. */
   buyEverythingAlwaysAnnualisedReturn: number;
+  /** Teams, boards and fame, as they are at the end; the rates over the whole run. */
+  team: TeamStats;
+}
+
+export interface TeamStats {
+  /** Companies with all the posts their stage wants; stages that want none are absent. */
+  fullTeamShare: Partial<Record<Stage, number>>;
+  /** Changes of CEO for any reason, over the whole run. */
+  ceoChangesPerCompanyYear: number;
+  /** Those of them decided by a vote, of the board or of the shareholders. */
+  ceoDismissalsPerCompanyYear: number;
+  /** Of live companies beyond the idea stage, those with a board somebody sits on. */
+  boardShare: number;
+  /** Shares of the boards by number of seats, summing to 1. */
+  boardSizes: Record<3 | 4 | 5 | 6 | 7, number>;
+  /** Of private companies with at least 3 closed rounds, those where seats held in the right of holders who are not founders are the majority. */
+  investorMajorityShare: number;
+  /** Fame of the living, 0..1. */
+  fame: { median: number; p90: number; shareAbove4Stars: number };
+  maxAttentionOfWorldPeople: number;
+  /** seekSale, liquidation, replaceCeo opened by holders run by the game (R43). */
+  holderProposalsPerCompanyYear: number;
+  /** Of the boards somebody sits on, those without a Chair. */
+  chairlessShare: number;
+  /**
+   * Companies where one holder (never the public) has more than half of the shares: how many,
+   * the part of them where that holder's own seats are not the majority of the board today, and
+   * the part where they would not be even with every seat that is nobody's by right (those the
+   * shareholders name and remove by simple majority) given to people of theirs (R77).
+   */
+  majorityOwners: { companies: number; withoutMajorityNow: number; withoutMajorityEver: number };
+}
+
+/** Teams, boards and fame of the world as it is, and the rates of what happened since the chronicle began. */
+function teamStats(w: World, ch: Chronicle): TeamStats {
+  const posts = w.pack.params.team.postsByStage;
+  const full: Partial<Record<Stage, [number, number]>> = {};
+  const sizes = { 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 };
+  let [beyondIdea, withBoard, chairless, manyRounds, investorLed] = [0, 0, 0, 0, 0];
+  const owners = { companies: 0, withoutMajorityNow: 0, withoutMajorityEver: 0 };
+  for (const c of companiesById(w)) {
+    if (posts[c.stage] > 0) {
+      const filled = EXEC_AREAS.filter((area) => c.execs[area] !== null).length;
+      const [yes, all] = full[c.stage] ?? [0, 0];
+      full[c.stage] = [yes + (filled >= posts[c.stage] ? 1 : 0), all + 1];
+    }
+    const seated = c.board !== null && c.board.seats.length > 0;
+    if (c.stage !== 'idea') {
+      beyondIdea += 1;
+      if (seated) withBoard += 1;
+    }
+    if (seated) {
+      sizes[c.board!.size as 3 | 4 | 5 | 6 | 7] += 1;
+      if (c.board!.chairId === null) chairless += 1;
+    }
+    if (!c.listed && (ch.closedRounds.get(c.id) ?? 0) >= 3) {
+      manyRounds += 1;
+      if (boardBlocs(w, c).majority === 'investors') investorLed += 1;
+    }
+    if (c.board === null) continue;
+    for (const key in c.shares) {
+      const holderId = Number(key);
+      if (holderId === PUBLIC || c.shares[holderId]! * 2 <= c.sharesOutstanding) continue;
+      const { size, seats } = c.board;
+      const own = seats.filter((seat) => seat.holderId === holderId || seat.personId === holderId).length;
+      const others = seats.filter((seat) => seat.holderId !== null && seat.holderId !== holderId && seat.personId !== holderId).length;
+      owners.companies += 1;
+      if (own * 2 <= size) owners.withoutMajorityNow += 1;
+      if ((size - others) * 2 <= size) owners.withoutMajorityEver += 1;
+    }
+  }
+  const boards = Object.values(sizes).reduce((sum, n) => sum + n, 0);
+  const fames = Object.values(w.persons).filter((p) => p.deathDay === null).map((p) => p.repIndustry);
+  const companyYears = ch.companyDays / DAYS_PER_YEAR;
+  let attention = 0;
+  for (const key in w.roles) {
+    const id = Number(key);
+    if (id !== w.playerId) attention = Math.max(attention, attentionOf(w, id));
+  }
+  return {
+    fullTeamShare: Object.fromEntries(Object.entries(full).map(([stage, [yes, all]]) => [stage, yes / all])),
+    ceoChangesPerCompanyYear: ch.ceoChanges / companyYears,
+    ceoDismissalsPerCompanyYear: ch.ceoDismissals / companyYears,
+    boardShare: withBoard / beyondIdea,
+    boardSizes: Object.fromEntries(Object.entries(sizes).map(([size, n]) => [size, n / boards])) as TeamStats['boardSizes'],
+    investorMajorityShare: investorLed / manyRounds,
+    fame: {
+      median: quantile(fames, 0.5),
+      p90: quantile(fames, 0.9),
+      shareAbove4Stars: fames.filter((fame) => fameStars(fame) >= 4).length / fames.length,
+    },
+    maxAttentionOfWorldPeople: attention,
+    holderProposalsPerCompanyYear: ch.holderProposals / companyYears,
+    chairlessShare: chairless / boards,
+    majorityOwners: {
+      companies: owners.companies,
+      withoutMajorityNow: owners.withoutMajorityNow / owners.companies,
+      withoutMajorityEver: owners.withoutMajorityEver / owners.companies,
+    },
+  };
 }
 
 /** Measures a world that has been moved only by the `advanceDays` of this script. */
@@ -371,6 +503,7 @@ export function stats(w: World): Stats {
     meanSeedTicketMultipleAt20Years: after20!,
     buyEverythingAnnualisedReturn: annualisedReturn(w, ch, buyableRounds(ch)),
     buyEverythingAlwaysAnnualisedReturn: annualisedReturn(w, ch, ch.seedRounds),
+    team: teamStats(w, ch),
   };
 }
 
@@ -452,6 +585,8 @@ function main(): void {
       years: { type: 'string', default: '10' },
       seed: { type: 'string', default: '1' },
       scale: { type: 'string', default: '1' },
+      /** A parameter to try without touching the files, by its path in params.json: `--set team.board.poorCeoStars=2`. */
+      set: { type: 'string', multiple: true, default: [] },
     },
   });
   const positive = (name: 'years' | 'scale') => {
@@ -461,6 +596,15 @@ function main(): void {
   };
   const seed = Number(values.seed);
   if (!Number.isInteger(seed)) throw new RangeError(`--seed must be an integer, not ${values.seed}`);
+  for (const setting of values.set) {
+    const [path, value] = setting.split('=') as [string, string];
+    const keys = path.split('.');
+    const last = keys.pop()!;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a path given by hand
+    const parent = keys.reduce((o: any, key) => o?.[key], rawFittizioIt.params as any);
+    if (parent?.[last] === undefined) throw new Error(`no parameter ${path}`);
+    parent[last] = JSON.parse(value);
+  }
   runSoak(rawFittizioIt, seed, positive('scale'), positive('years'));
 }
 

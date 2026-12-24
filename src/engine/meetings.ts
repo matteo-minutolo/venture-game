@@ -122,9 +122,10 @@ function ceoIsFailing(w: World, c: Company): boolean {
  * The items the board of the company opens at its quarterly meeting, each only if
  * none of its kind awaits an outcome: a Chair if it has none and somebody can take
  * the chair; the course, if the company would take another and may; the pay of the
- * CEO, if it is not what the post pays; the removal of a CEO who is failing.
+ * CEO, if it is not what the post pays; the removal of a CEO who is failing, unless it
+ * said no to that lately.
  */
-function openItems(w: World, c: Company, pending: Set<MotionKind>): void {
+function openItems(w: World, c: Company, pending: Set<MotionKind>, rejections: RecentRejections): void {
   const board = c.board!;
   if (board.chairId === null && !pending.has('electChair')) {
     const personId = chairCandidate(w, c);
@@ -138,7 +139,9 @@ function openItems(w: World, c: Company, pending: Set<MotionKind>): void {
     const payM = salaryFor(w, c, c.ceoId, 'ceo');
     if (payM !== c.ceoPayM) openMotion(w, c.id, 'ceoPay', null, { payM });
   }
-  if (!pending.has('replaceCeo') && !isSettlingIn(w) && ceoIsFailing(w, c)) openMotion(w, c.id, 'replaceCeo', null);
+  // A board that has said no does not ask itself again every quarter: the rest holds for it as for a shareholder.
+  if (pending.has('replaceCeo') || rejections.has(c.id, 'replaceCeo') || isSettlingIn(w)) return;
+  if (ceoIsFailing(w, c)) openMotion(w, c.id, 'replaceCeo', null);
 }
 
 /**
@@ -217,7 +220,7 @@ export function stepBoardsQuarter(w: World): void {
     if (c === undefined) continue;
     if (c.board !== null) {
       const pending = kindsPending(w, c);
-      if (hasDirectors(c)) openItems(w, c, pending);
+      if (hasDirectors(c)) openItems(w, c, pending, rejections);
       // One candidate at a time: the shareholders name and remove who sits by nobody's right.
       if (c.board.seats.length < c.board.size && !pending.has('appointIndependent')) {
         openMotion(w, c.id, 'appointIndependent', null, { personId: recruitDirector(w, c) });

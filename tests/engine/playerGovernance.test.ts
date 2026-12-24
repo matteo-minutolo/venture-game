@@ -431,7 +431,7 @@ describe('the right to propose', () => {
     }
   });
 
-  it('rests for 90 days after a rejection, for that kind only', () => {
+  it('rests for about a year after a rejection, for that kind only', () => {
     const { w, propose, option, vote, latest } = setup(200_000);
     propose('seekSale');
     vote(latest(), 'yes');
@@ -441,9 +441,12 @@ describe('the right to propose', () => {
     expect(propose('seekSale')).toEqual(refused('notAllowed'));
     expect(option('seekSale')).toEqual({ available: false, reason: 'cooldown' });
     expect(option('liquidation').available).toBe(true);
-    w.day = day + 89;
+    // A sale, a closure, a new CEO: the same question is not put again every quarter.
+    const rest = w.pack.params.team.board.askCooldownDays;
+    expect(rest).toBeGreaterThan(300);
+    w.day = day + rest - 1;
     expect(option('seekSale').reason).toBe('cooldown');
-    w.day = day + 90;
+    w.day = day + rest;
     expect(propose('seekSale')).toEqual(OK);
   });
 

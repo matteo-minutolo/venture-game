@@ -72,9 +72,12 @@ export const TEAM_FOR_OLD_GAMES: TeamParams = {
     maxSeats: 5,
     stakePerSeat: 0.2,
     seatRoundMinPart: 0.25,
-    fundsAskSeat: false,
+    fundsAskSeat: true,
+    fundSeatMinStake: 0.25,
     independentMinFame: 0.35,
-    poorCeoStars: 2.5,
+    poorCeoStars: 2.25,
+    askCooldownDays: 360,
+    fundExitYears: 10,
   },
 };
 
@@ -93,7 +96,7 @@ export const FAME_FOR_OLD_GAMES: FameParams = {
     dismissedCeo: -0.08, dismissedExec: -0.03, resignedInCrisis: -0.05,
   },
   yearly: { healthyCeo: 0.02, doubled: 0.04, richList: 0.02 },
-  richListSize: 100,
+  richListPerCompany: 0.05,
   chairShare: 0.5,
   execShare: 0.25,
 };

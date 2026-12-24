@@ -359,8 +359,8 @@
       "perFame": 0.5,
       "slack": 0.25
     },
-    "execSalaryM": { "idea": 300000, "seed": 400000, "early": 600000, "growth": 1000000, "mature": 1800000, "decline": 800000 },
-    "ceoPayM": { "idea": 0, "seed": 300000, "early": 600000, "growth": 1200000, "mature": 2500000, "decline": 1000000 },
+    "execSalaryM": { "idea": 300000, "seed": 300000, "early": 500000, "growth": 1000000, "mature": 1800000, "decline": 800000 },
+    "ceoPayM": { "idea": 0, "seed": 200000, "early": 450000, "growth": 1200000, "mature": 2500000, "decline": 1000000 },
     "salaryPerStar": 0.15,
     "livingShare": 0.7,
     "grantProbability": 0.25,
@@ -400,9 +400,12 @@
       "maxSeats": 5,
       "stakePerSeat": 0.2,
       "seatRoundMinPart": 0.25,
-      "fundsAskSeat": false,
+      "fundsAskSeat": true,
+      "fundSeatMinStake": 0.25,
       "independentMinFame": 0.35,
-      "poorCeoStars": 2.5
+      "poorCeoStars": 2.25,
+      "askCooldownDays": 360,
+      "fundExitYears": 10
     }
   },
   "fame": {
@@ -421,7 +424,7 @@
       "resignedInCrisis": -0.05
     },
     "yearly": { "healthyCeo": 0.02, "doubled": 0.04, "richList": 0.02 },
-    "richListSize": 100,
+    "richListPerCompany": 0.05,
     "chairShare": 0.5,
     "execShare": 0.25
   }

@@ -21,8 +21,6 @@ import { annualProfit } from './valuation';
 const RETENTION_DAYS = 365;
 /** What a founder still running the company wants on top of its value to sell it. */
 const FOUNDER_CEO_PREMIUM = 0.2;
-/** After this many years a fund wants its money back. */
-const FUND_EXIT_YEARS = 6;
 
 /** The majority each kind of motion needs. */
 export const THRESHOLDS: Record<MotionKind, Motion['threshold']> = {
@@ -452,14 +450,14 @@ export function isInTrouble(w: World, c: Company): boolean {
 }
 
 /**
- * Whether a CEO who looks poor is to go for that alone. In a game begun before boards
- * (the day it was opened with them is noted in the pack) it is not: the company must be
- * in trouble too, as when a board asks itself the question. Its CEOs were never judged
- * by anybody, a third of them look poor to some shareholder, and most of those lead
- * companies that do well. A game born with boards keeps the plain rule for now.
+ * Whether a CEO who looks poor is to go: never for that alone. The company must be in
+ * trouble too, short of cash for some months or with sales that shrink year on year, as
+ * when a board asks itself the question. A third of all CEOs look poor to some
+ * shareholder, and most of those lead companies that do well: without this they were
+ * voted out at five times a believable rate (R71).
  */
 export function poorIsEnough(w: World, c: Company): boolean {
-  return w.pack.params.team.retireSpreadFromDay === null || isInTrouble(w, c);
+  return isInTrouble(w, c);
 }
 
 /**
@@ -468,7 +466,7 @@ export function poorIsEnough(w: World, c: Company): boolean {
  * Only the kind and the payload of the motion are read.
  */
 export function holderFavours(w: World, c: Company, m: Pick<Motion, 'kind' | 'payload'>, holderId: Id): boolean {
-  const { poorCeoStars, independentMinFame } = w.pack.params.team.board;
+  const { poorCeoStars, independentMinFame, fundExitYears } = w.pack.params.team.board;
   switch (m.kind) {
     case 'acquisition': {
       const offer = m.payload.pricePerShare! * c.sharesOutstanding;
@@ -496,7 +494,7 @@ export function holderFavours(w: World, c: Company, m: Pick<Motion, 'kind' | 'pa
       const since = w.heldSince[`${holderId}:${c.id}`] ?? w.day;
       const isFund = w.funds[holderId] !== undefined;
       // On the anniversary itself it is exactly that many years, not more.
-      return c.stage === 'decline' || (isFund && yearsBetween(since, w.day - 1) >= FUND_EXIT_YEARS);
+      return c.stage === 'decline' || (isFund && yearsBetween(since, w.day - 1) >= fundExitYears);
     }
     // An independent director is worth the seat if known well enough.
     case 'appointIndependent':

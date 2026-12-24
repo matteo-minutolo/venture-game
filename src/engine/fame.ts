@@ -93,7 +93,7 @@ export function stepFameYear(w: World): void {
     const gain = yearAtTheHead(w, c);
     if (gain !== 0) bumpFame(w, c.ceoId, gain);
   }
-  for (const { personId } of richestPersons(w, fame.richListSize)) {
+  for (const { personId } of richestPersons(w, Math.max(1, Math.round(fame.richListPerCompany * w.companyIds.length)))) {
     bumpFame(w, personId, fame.yearly.richList);
   }
   // Each on their own: the order does not matter.

@@ -294,8 +294,10 @@ describe('a seat asked for in a round', () => {
   it('is asked for by the funds that commit, where the game is set so, and never by angels', () => {
     const run = (fundsAsk: boolean) => {
       const { w, c, round } = raising();
-      expect(w.pack.params.team.board.fundsAskSeat).toBe(false);
+      expect(w.pack.params.team.board.fundsAskSeat).toBe(true);
       w.pack.params.team.board.fundsAskSeat = fundsAsk;
+      // However small the stake the round leaves them with: the least worth a seat has a test of its own below.
+      w.pack.params.team.board.fundSeatMinStake = 0;
       // A bargain, so that whoever looks at it commits.
       round.pricePerShare = Math.round(round.pricePerShare / 2);
       const fund = mkFund(w).id;
@@ -321,7 +323,20 @@ describe('a seat asked for in a round', () => {
     expect(asked.c.board!.investorRights).toMatchObject([{ holderId: asked.fund, roundId: asked.round.id }]);
     expect(seatsOf(asked.c, asked.fund)).toMatchObject([{ kind: 'investor', holderId: asked.fund }]);
     expect(checkInvariants(asked.w)).toEqual([]);
-    // As the pack is today: nobody run by the game asks, and the world is the one it was.
+    // A fund left with too small a part of the company does not ask.
+    const { w: w2, c: c2, round: round2 } = raising();
+    w2.pack.params.team.board.fundSeatMinStake = 0.9;
+    round2.pricePerShare = Math.round(round2.pricePerShare / 2);
+    const small = mkFund(w2).id;
+    give(w2, small, 10_000_000_00);
+    mkInvestor(w2, small, { ticketMin: part(round2, 0.5), ticketMax: part(round2, 0.5) });
+    while (round2.status === 'open') {
+      w2.day += 1;
+      stepRoundsDay(w2, (company, closed, lead) => followRound(w2, company, closed, lead));
+    }
+    expect(c2.shares[small]).toBeGreaterThan(0);
+    expect(round2.seatRequests).toEqual([]);
+    // Where the game is set otherwise (the games begun before boards): nobody run by the game asks.
     const silent = run(false);
     expect(silent.round.seatRequests).toEqual([]);
     expect(silent.c.board!.investorRights).toEqual([]);
@@ -797,10 +812,9 @@ describe('a world without a player', () => {
     advanceDays(a, 400);
     advanceDays(b, 400);
     expect(fingerprint(a)).toBe(fingerprint(b));
-    // What is the player's alone has left no trace: nobody asked for a seat, nobody was told of one.
+    // What is the player's alone has left no trace: nobody was told of a seat. The funds do ask for theirs (R73).
     expect(Object.values(a.rounds).length).toBeGreaterThan(0);
-    expect(Object.values(a.rounds).flatMap((round) => round.seatRequests)).toEqual([]);
-    expect(Object.values(a.companies).flatMap((c) => c.board?.investorRights ?? [])).toEqual([]);
+    expect(Object.values(a.companies).flatMap((c) => c.board?.investorRights ?? []).length).toBeGreaterThan(0);
     expect(a.news.filter((n) => n.kind === 'seatChanged')).toEqual([]);
     expect(checkInvariants(a)).toEqual([]);
   }, 60_000);

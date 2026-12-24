@@ -19,8 +19,19 @@ import { annualProfit } from './valuation';
 export const PROPOSABLE_KINDS: ProposableKind[] = [
   'replaceCeo', 'dividend', 'seekSale', 'liquidation', 'appointIndependent', 'revokeIndependent',
 ];
-/** Days before a kind of motion the shareholders have rejected may be proposed to them again. */
+/** Days before a kind of motion that was rejected may be proposed again in its company. */
 const REJECTED_COOLDOWN_DAYS = 90;
+/**
+ * The kinds that rest longer (`team.board.askCooldownDays`): the end of the company and
+ * who leads it. A shareholder who wants out would otherwise put the same question to
+ * the others at every quarter, for years.
+ */
+const LONG_REST: readonly MotionKind[] = ['seekSale', 'liquidation', 'replaceCeo'];
+
+/** Days a rejection of that kind keeps the same question from being asked again. */
+export function restDays(w: World, kind: MotionKind): number {
+  return LONG_REST.includes(kind) ? w.pack.params.team.board.askCooldownDays : REJECTED_COOLDOWN_DAYS;
+}
 /** Days a new CEO is left alone. */
 const NEW_CEO_DAYS = 365;
 /**
@@ -34,7 +45,21 @@ const PROPOSED_PAYOUT = 0.5;
 /** Whether the motion was rejected too lately for one of its kind to be proposed again in its company. */
 function isFreshRejection(w: World, m: Motion): boolean {
   // Votes from before there was a player have no result: the deadline is the latest it can be.
-  return m.status === 'rejected' && w.day - (m.result?.day ?? m.deadlineDay) < REJECTED_COOLDOWN_DAYS;
+  return m.status === 'rejected' && w.day - (m.result?.day ?? m.deadlineDay) < restDays(w, m.kind);
+}
+
+/**
+ * Whether a board has lately refused a course that this holder asked it for: they may
+ * not ask it for another so soon, or one shareholder with a tenth of the company would
+ * keep the board's one item on the course for ever, a course at a time.
+ */
+function wasRefusedACourse(w: World, companyId: Id, holderId: Id): boolean {
+  const rest = w.pack.params.team.board.askCooldownDays;
+  return w.motionIds.some((id) => {
+    const m = w.motions[id]!;
+    return m.companyId === companyId && m.kind === 'course' && m.proposerId === holderId
+      && m.status === 'rejected' && w.day - (m.result?.day ?? m.deadlineDay) < rest;
+  });
 }
 
 /** `course`: for a change of course, the one asked for (an index): another course was not rejected. */
@@ -245,7 +270,8 @@ export function proposeCourse(w: World, player: Id, companyId: Id, course: Cours
  * they may. An item the board is discussing blocks only who can see it; a request of
  * their own blocks them too. Whoever cannot see the item is answered as if it were not
  * there, whatever else stands in the way. A course the board has just rejected may not
- * be asked for again so soon: another course may.
+ * be asked for again so soon: another course may, but not by who asked for the one
+ * that was rejected.
  */
 export function courseBlock(w: World, companyId: Id, holderId: Id, course: Course): CourseBlock | null {
   const company = w.companies[companyId];
@@ -256,6 +282,7 @@ export function courseBlock(w: World, companyId: Id, holderId: Id, course: Cours
   if (pending !== undefined && !isHiddenFrom(company, pending, holderId)) return 'alreadyOpen';
   if (pending !== undefined && hasAsked(w, pending, holderId)) return 'alreadyAsked';
   if (rejectedLately(w, companyId, 'course', COURSES.indexOf(course))) return 'cooldown';
+  if (wasRefusedACourse(w, companyId, holderId)) return 'cooldown';
   return mayChangeCourse(w, company, nextQuarterStart(w.day)) ? null : 'cooldown';
 }
 

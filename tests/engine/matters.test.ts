@@ -122,7 +122,7 @@ describe('the matters of the board', () => {
     at(w, LATER);
     const funds = [mkFund(w).id, mkFund(w).id, mkFund(w).id];
     const { c, founder } = company(w, {
-      founderPart: 0.55, holders: funds.map((id) => [id, 0.15]), over: { stage: 'seed' }, ceoSkill: 0,
+      founderPart: 0.55, holders: funds.map((id) => [id, 0.15]), over: { stage: 'seed', distressMonths: 1 }, ceoSkill: 0,
     });
     for (const id of funds) grantInvestorRight(w, c, id, 0, c.shares[id]!);
     syncBoard(w, c, { direct: true });
@@ -147,7 +147,7 @@ describe('the matters of the board', () => {
     const fund = mkFund(w).id;
     const { c, founder } = company(w, {
       founderPart: 0.3, holders: [[fund, 0.6]], ceoSkill: 0,
-      over: { stage: 'mature', listed: true, price: 1_234, revenueM: 900_000_00, costsM: 700_000_00, history: months(200_000_00, 24, 900_000_00) },
+      over: { stage: 'mature', listed: true, price: 1_234, revenueM: 900_000_00, costsM: 700_000_00, history: months(200_000_00, 24, 900_000_00), distressMonths: 1 },
     });
     syncBoard(w, c, { direct: true });
     openMotion(w, c.id, 'replaceCeo', null);
@@ -165,7 +165,7 @@ describe('the matters of the board', () => {
     const twinFund = mkFund(twin).id;
     const other = company(twin, {
       founderPart: 0.3, holders: [[twinFund, 0.6]], ceoSkill: 0,
-      over: { stage: 'mature', listed: true, price: 1_234, revenueM: 900_000_00, costsM: 700_000_00, history: months(200_000_00, 24, 900_000_00) },
+      over: { stage: 'mature', listed: true, price: 1_234, revenueM: 900_000_00, costsM: 700_000_00, history: months(200_000_00, 24, 900_000_00), distressMonths: 1 },
     });
     syncBoard(twin, other.c, { direct: true });
     advanceDay(twin);
@@ -226,7 +226,7 @@ describe('directors run by the game', () => {
     const w = mkWorld(2);
     at(w, LATER);
     // So poor a CEO that everybody else sees it. Nobody votes themself out, as a shareholder either.
-    const { c, founder, own, delegate } = mixed(w, { ceoSkill: 0 });
+    const { c, founder, own, delegate } = mixed(w, { ceoSkill: 0, over: { distressMonths: 1 } });
     const m = openMotion(w, c.id, 'replaceCeo', null);
     expect(aiVote(w, m, founder)).toBe('no');
     expect(aiBoardVote(w, m, founder)).toBe('no');
@@ -771,6 +771,7 @@ describe('acquisitions', () => {
 
 describe('shareholders run by the game propose (R43)', () => {
   /** In for that many years. */
+  const EXIT_YEARS = loadDataPack(rawFittizioIt).params.team.board.fundExitYears;
   const since = (w: World, c: Company, holderId: Id, years: number) =>
     (w.heldSince[`${holderId}:${c.id}`] = addMonths(w.day, -12 * years));
 
@@ -779,21 +780,23 @@ describe('shareholders run by the game propose (R43)', () => {
     at(w, '2027-04-01');
     const [fund, small] = [mkFund(w).id, mkFund(w).id];
     const { c, founder } = company(w, { founderPart: 0.7, holders: [[fund, 0.3]] });
-    since(w, c, fund, 7);
+    since(w, c, fund, EXIT_YEARS + 1);
     const other = company(w, { founderPart: 0.95, holders: [[small, 0.05]] });
-    since(w, other.c, small, 7);
+    since(w, other.c, small, EXIT_YEARS + 1);
     const young = company(w, { founderPart: 0.7, holders: [[mkFund(w).id, 0.3]] });
     stepBoardsQuarter(w);
     expect(only(w, c, 'seekSale')).toMatchObject({ proposerId: fund, body: 'assembly', status: 'open', votingFromDay: w.day });
     expect(motionsOf(w, other.c, 'seekSale')).toEqual([]);
     expect(motionsOf(w, young.c, 'seekSale')).toEqual([]);
-    // The founder, who has most of it, says no: not again for ninety days.
+    // The founder, who has most of it, says no: not again for about a year, where it was a quarter.
     castVote(w, only(w, c, 'seekSale').id, founder, 'no');
     expect(only(w, c, 'seekSale').status).toBe('rejected');
-    at(w, '2027-07-01');
-    stepBoardsQuarter(w);
-    expect(motionsOf(w, c, 'seekSale')).toHaveLength(1);
-    at(w, '2027-10-01');
+    for (const quarter of ['2027-07-01', '2027-10-01', '2028-01-01', '2028-04-01']) {
+      at(w, quarter);
+      stepBoardsQuarter(w);
+      expect(motionsOf(w, c, 'seekSale')).toHaveLength(1);
+    }
+    at(w, '2028-07-01');
     stepBoardsQuarter(w);
     expect(motionsOf(w, c, 'seekSale')).toHaveLength(2);
   });
@@ -804,7 +807,7 @@ describe('shareholders run by the game propose (R43)', () => {
     const setUp = (over: Partial<Company>) => {
       const fund = mkFund(w).id;
       const { c } = company(w, { founderPart: 0.7, holders: [[fund, 0.3]], over });
-      since(w, c, fund, 7);
+      since(w, c, fund, EXIT_YEARS + 1);
       return c;
     };
     const forSale = setUp({ seekingSaleUntil: w.day + 100 });
@@ -826,23 +829,29 @@ describe('shareholders run by the game propose (R43)', () => {
       return (seen.low + seen.high) / 2 < poorCeoStars;
     };
     const holder = mkPerson(w).id;
-    const governed = company(w, { holders: [[holder, 0.15]], directors: 3, ceoSkill: 0 }).c;
+    const troubled = { distressMonths: 1 };
+    const governed = company(w, { holders: [[holder, 0.15]], directors: 3, ceoSkill: 0, over: troubled }).c;
+    // Founded less than a year ago: its board does not yet ask itself the question, a shareholder may.
+    governed.foundedDay = governed.ceoSinceDay = w.day - 200;
     expect(poor(governed, holder)).toBe(true);
     // Two founders: the second sees the first, who leads, as a poor CEO.
     const second = mkPerson(w).id;
-    const alone = company(w, { founderPart: 0.6, holders: [[second, 0.4]], ceoSkill: 0 }).c;
+    const alone = company(w, { founderPart: 0.6, holders: [[second, 0.4]], ceoSkill: 0, over: troubled }).c;
     w.heldSince[`${second}:${alone.id}`] = alone.foundedDay;
     expect(alone.board).toBeNull();
     expect(poor(alone, second)).toBe(true);
-    const recent = company(w, { holders: [[mkPerson(w).id, 0.15]], directors: 3, ceoSkill: 0 }).c;
+    const recent = company(w, { holders: [[mkPerson(w).id, 0.15]], directors: 3, ceoSkill: 0, over: troubled }).c;
     recent.ceoSinceDay = w.day - 100;
-    const good = company(w, { holders: [[mkPerson(w).id, 0.15]], directors: 3, ceoSkill: 1 }).c;
+    const good = company(w, { holders: [[mkPerson(w).id, 0.15]], directors: 3, ceoSkill: 1, over: troubled }).c;
+    // And one whose CEO looks as poor, but that does well: nobody asks (R71).
+    const well = company(w, { holders: [[mkPerson(w).id, 0.15]], directors: 3, ceoSkill: 0 }).c;
     stepBoardsQuarter(w);
     expect(only(w, governed, 'replaceCeo')).toMatchObject({ body: 'board', proposerId: holder, status: 'open' });
     expect(isoFromDay(only(w, governed, 'replaceCeo').votingFromDay)).toBe('2027-07-01');
     expect(only(w, alone, 'replaceCeo')).toMatchObject({ body: 'assembly', proposerId: second, votingFromDay: w.day });
     expect(motionsOf(w, recent, 'replaceCeo')).toEqual([]);
     expect(motionsOf(w, good, 'replaceCeo')).toEqual([]);
+    expect(motionsOf(w, well, 'replaceCeo')).toEqual([]);
   });
 
   it('who has a seat does not ask from outside, and neither the CEO, the player, the public nor a company ask', () => {
@@ -881,12 +890,14 @@ describe('shareholders run by the game propose (R43)', () => {
     at(w, '2027-04-01');
     const opened = w.day;
     w.pack.params.team.retireSpreadFromDay = opened;
+    // Whatever the line below which a CEO looks poor: these are far below it.
+    w.pack.params.team.board.poorCeoStars = 3;
     const [fund, seller] = [mkFund(w).id, mkFund(w).id];
     const poor = mkPerson(w);
     const failing = company(w, { directors: 3, chair: 0, ceoSkill: 0, over: { distressMonths: 1 } });
     const asked = company(w, { founderPart: 0.8, holders: [[poor.id, 0.15]], ceoSkill: 0, over: { distressMonths: 1 } });
     const forSale = company(w, { founderPart: 0.7, holders: [[seller, 0.3]] });
-    since(w, forSale.c, seller, 7);
+    since(w, forSale.c, seller, EXIT_YEARS + 1);
     const dying = company(w, { founderPart: 0.7, holders: [[fund, 0.3]], over: { stage: 'decline', history: months(-10_000_00) } });
     const all = [failing, asked, forSale, dying];
     const asks = () => all.flatMap(({ c }) => (['replaceCeo', 'seekSale', 'liquidation'] as const).flatMap((kind) => motionsOf(w, c, kind)));
@@ -931,15 +942,17 @@ describe('shareholders run by the game propose (R43)', () => {
     expect(boarded.directors.map((id) => aiBoardVote(w, item, id))).toEqual(['no', 'no', 'no']);
     boarded.c.distressMonths = 1;
     expect(boarded.directors.map((id) => aiBoardVote(w, item, id))).toContain('yes');
-    // In a game born with boards the stars are enough, until its own rule is written (Task 14).
+    // And so in a game born with boards (R71): the stars alone are never enough.
     w.pack.params.team.retireSpreadFromDay = null;
-    expect(holderFavours(w, fine.c, judge, a.id)).toBe(true);
+    expect(holderFavours(w, fine.c, judge, a.id)).toBe(false);
+    expect(holderFavours(w, troubled.c, judge, b.id)).toBe(true);
   });
 
   it('a game born with boards has no such wait', () => {
     const w = mkWorld(1);
     at(w, '2027-04-01');
     expect(w.pack.params.team.retireSpreadFromDay).toBeNull();
+    w.pack.params.team.board.poorCeoStars = 3;
     const failing = company(w, { directors: 3, chair: 0, ceoSkill: 0, over: { distressMonths: 1 } });
     stepBoardsQuarter(w);
     expect(only(w, failing.c, 'replaceCeo')).toMatchObject({ proposerId: null });

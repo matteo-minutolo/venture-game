@@ -351,7 +351,7 @@ export function planSeats(w: World, c: Company, claims: SeatClaim[]): SeatPlan {
   const regrounded: SeatPlan['regrounded'] = [];
   const leaving: Id[] = [];
 
-  // Seats by right: each holder keeps as many as it has rights, its own before those of its delegates.
+  // Seats by right: each holder keeps as many as it has rights, its own before those of its delegates, the Chair first among these.
   const due = new Map<Id, { seats: number; kind: SeatKind }>();
   for (const { holderId, kind } of kept) due.set(holderId, { seats: (due.get(holderId)?.seats ?? 0) + 1, kind });
   // The player who sat by nobody's right and now has one keeps that seat, by right: one person, one seat.
@@ -364,7 +364,11 @@ export function planSeats(w: World, c: Company, claims: SeatClaim[]): SeatPlan {
   const held = new Map<Id, number>();
   const byRight = seats.filter((seat) => holderOf(seat) !== null);
   const own = byRight.filter((seat) => seat.personId === holderOf(seat));
-  for (const seat of [...own, ...byRight.filter((s) => s.personId !== holderOf(s))]) {
+  // Of those a holder has sent, whoever chairs the board is kept before the others: a board should not lose its
+  // Chair because a holder with two seats is left with one.
+  const sent = byRight.filter((seat) => seat.personId !== holderOf(seat));
+  const delegates = [...sent.filter((seat) => seat.personId === chairId), ...sent.filter((seat) => seat.personId !== chairId)];
+  for (const seat of [...own, ...delegates]) {
     const holderId = holderOf(seat)!;
     const right = due.get(holderId);
     const has = held.get(holderId) ?? 0;

@@ -8,6 +8,8 @@ import {
   addPlayer, advanceDay, applyCommand, characterView, checkInvariants, companiesView, companyView, createWorld,
   dealsView, decisionsView, deserialize, hash01, headerView, loadDataPack, portfolioView, sectorsView, serialize,
 } from '../../src/engine';
+import { transfer } from '../../src/engine/ledger';
+import { WORLD } from '../../src/engine/types';
 import type {
   Cents, CompanyView, Estimate, Id, MotionView, PlayerSetup, PortfolioRow, RoundView, SectorPhase, Trend, World,
 } from '../../src/engine';
@@ -421,16 +423,22 @@ export interface GameOptions {
   adjust?: (w: World) => void;
   /** At the end of this year the game is saved and loaded again. */
   resumeAfter?: number;
+  /**
+   * Cash given to the player on the first day, on top of the start: for tactics that only
+   * somebody already rich can try (owning a mature company costs tens of millions).
+   */
+  endowment?: Cents;
 }
 
 /** Plays a whole game in a full-size world and tells how each year ended. */
 export function playGame(
   strategy: StrategyName | ((seed: number, startCash: Cents) => Week),
-  { seed, start, years, adjust = () => {}, resumeAfter }: GameOptions,
+  { seed, start, years, adjust = () => {}, resumeAfter, endowment = 0 }: GameOptions,
 ): { world: World; ends: YearEnd[] } {
   let w = createWorld(loadDataPack(rawFittizioIt), { seed });
   adjust(w);
   const me = addPlayer(w, { firstName: 'Paola', lastName: 'Attenti', sex: 'f', age: 30, start });
+  if (endowment > 0) transfer(w, WORLD, me, endowment, 'seed');
   const startCash = headerView(w, me).cash;
   const act = (typeof strategy === 'string' ? STRATEGIES[strategy] : strategy)(seed, startCash);
   const ends: YearEnd[] = [];
@@ -475,15 +483,15 @@ export const soakSeeds = (n: number) => Array.from({ length: n }, (_, i) => FIRS
 /** Plays 20 years, unless told otherwise, by the rule in the world of each seed, and prints the results. */
 export function playSeeds(
   name: string, rule: StrategyName | ((seed: number, startCash: Cents) => Week), seeds: readonly number[],
-  { start = 'medium', years = 20 }: Partial<Pick<GameOptions, 'start' | 'years'>> = {},
+  { start = 'medium', years = 20, endowment = 0 }: Partial<Pick<GameOptions, 'start' | 'years' | 'endowment'>> = {},
 ): Results {
   const result: Results = { after: { 2: [], 5: [], 10: [], 20: [] }, bought: [], bankrupt: 0 };
   for (const seed of seeds) {
-    const { world, ends } = playGame(rule, { seed, start, years });
+    const { world, ends } = playGame(rule, { seed, start, years, endowment });
     const problems = checkInvariants(world);
     if (problems.length > 0) throw new Error(problems.join('\n'));
     for (const year of [2, 5, 10, 20] as const) {
-      if (year <= years) result.after[year].push(ends[year - 1]!.worth / world.pack.params.starts[start].cash);
+      if (year <= years) result.after[year].push(ends[year - 1]!.worth / (world.pack.params.starts[start].cash + endowment));
     }
     if (ends.at(-1)!.bankrupt) result.bankrupt += 1;
     result.bought.push(world.news.filter((n) => n.kind === 'playerTrade' && n.data.side === 'buy').length);

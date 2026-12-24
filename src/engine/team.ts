@@ -86,12 +86,14 @@ export function rejoinTalent(w: World, personId: Id): void {
 
 /**
  * Each month, before the companies look for people: who died, grew old or found a
- * post leaves the pool, and new people come until there is about one for every two
- * live companies.
+ * post leaves the pool, the oldest leave it if it has grown too large for the companies
+ * there are, and new people come until there is about one for every two live companies.
  */
 export function refillTalent(w: World): void {
   w.talent = w.talent.filter((id) => isOpenToPosts(w, id));
   const target = poolTarget(w);
+  // A world with fewer companies than it had needs fewer people: those who have waited longest give up.
+  if (w.talent.length > POOL_ROOM * target) w.talent.splice(0, w.talent.length - POOL_ROOM * target);
   // New ids are the largest: the pool stays ascending.
   while (w.talent.length < target) w.talent.push(createPerson(w).id);
 }

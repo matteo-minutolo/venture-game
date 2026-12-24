@@ -226,7 +226,7 @@ describe('fame', () => {
   it('rewards the richest', () => {
     const w = mkWorld(1);
     const { fame } = w.pack.params;
-    Object.assign(fame, { richListSize: 1, driftY: 0 });
+    Object.assign(fame, { richListPerCompany: 1e-9, driftY: 0 });
     const [rich, poor] = [famous(w, 0.3), famous(w, 0.3)];
     transfer(w, WORLD, rich, 1_000_00, 'seed');
     stepFameYear(w);

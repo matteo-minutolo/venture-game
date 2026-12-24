@@ -428,7 +428,7 @@ export function stepRoundsDay(
   const lookingAt = lookersToday(w, investors);
   forgetOldRounds(w);
   const choosiness = investorChoosiness(w, openRoundIds(w).length);
-  const { fundsAskSeat } = w.pack.params.team.board;
+  const { fundsAskSeat, fundSeatMinStake } = w.pack.params.team.board;
   for (const id of [...openRoundIds(w)]) {
     const round = w.rounds[id]!;
     if (round.status !== 'open') continue;
@@ -451,8 +451,13 @@ export function stepRoundsDay(
       const ticket = chooseTicket(w, profile, round, choosiness, known, fame);
       if (ticket === null || commit(w, round.id, profile.holderId, ticket) !== 'ok') continue;
       full = null;
-      // A fund that puts money in wants a say, if it turns out to lead the round; an angel does not ask.
-      if (fundsAskSeat && profile.kind !== 'angel') askSeat(w, round.id, profile.holderId, true);
+      // A fund that puts money in wants a say, if it turns out to lead the round; an angel does not
+      // ask, nor does a fund for a stake too small to be worth a seat.
+      if (fundsAskSeat && profile.kind !== 'angel') {
+        const offered = Math.floor(round.targetAmount / round.pricePerShare);
+        const after = (company.shares[profile.holderId] ?? 0) + Math.min(offered, Math.floor(ticket / round.pricePerShare));
+        if (after >= fundSeatMinStake * (company.sharesOutstanding + offered)) askSeat(w, round.id, profile.holderId, true);
+      }
     }
     if (w.day >= round.closesDay) {
       const seat = closeRound(w, round);

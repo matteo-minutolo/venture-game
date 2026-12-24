@@ -276,7 +276,10 @@ function addPast(w: World, c: Company, pastHeat: PastHeat): void {
     return { day, revenue: c.revenueM, profit: c.revenueM - c.costsM, cash: 0, valuation: 0 };
   });
 
-  const wanted = Math.round(between(w, cashMonths[c.stage]) * c.costsM);
+  // With what those at the top will cost once the company has them: they are hired later, and paid from this cash.
+  const { ceoPayM, execSalaryM, postsByStage, worldgenFilled } = w.pack.params.team;
+  const teamPay = ceoPayM[c.stage] + worldgenFilled * postsByStage[c.stage] * execSalaryM[c.stage];
+  const wanted = Math.round(between(w, cashMonths[c.stage]) * (c.costsM + teamPay));
   give(w, c.id, Math.max(0, wanted - balance(w, c.id)));
   let cash = balance(w, c.id);
   for (const point of [...points].reverse()) {

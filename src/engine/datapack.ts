@@ -471,10 +471,20 @@ export interface TeamParams {
      * seat won in a round.
      */
     fundsAskSeat: boolean;
+    /** The part of the company a fund must come out of the round with, if it took all it asks for, to ask for the seat. */
+    fundSeatMinStake: number;
     /** The least fame of an independent director. */
     independentMinFame: number;
-    /** A CEO who seems worse than this many stars should go. */
+    /** A CEO who seems worse than this many stars should go, if the company is in trouble too. */
     poorCeoStars: number;
+    /**
+     * Days after the shareholders or the board have said no to something before the same thing
+     * may be asked again in that company, by anybody; and before whoever asked a board for a
+     * course it refused may ask it for another. Under a year: votes are remembered that long.
+     */
+    askCooldownDays: number;
+    /** After this many years in a company a fund wants its money back, and asks to look for a buyer. */
+    fundExitYears: number;
   };
 }
 
@@ -497,7 +507,8 @@ export interface FameParams {
   };
   /** What a year brings: at the head of a healthy company, of one that doubled, among the richest. */
   yearly: { healthyCeo: number; doubled: number; richList: number };
-  richListSize: number;
+  /** The richest who gain fame each year: this many for each live company, one person at least. */
+  richListPerCompany: number;
   /** Part of what an event changes for the CEO that goes to the Chair... */
   chairShare: number;
   /** ...and to each executive. */
@@ -905,8 +916,11 @@ const teamSchema: z.ZodType<TeamParams> = z.strictObject({
       stakePerSeat: z.number().positive().max(1),
       seatRoundMinPart: fraction,
       fundsAskSeat: z.boolean(),
+      fundSeatMinStake: fraction,
       independentMinFame: fraction,
       poorCeoStars: stars,
+      askCooldownDays: z.int().min(0).max(360),
+      fundExitYears: z.number().positive(),
     })
     .refine(({ sizeByStage, maxSize }) => Object.values(sizeByStage).every((size) => size <= maxSize), {
       error: 'a stage has a board above the largest',
@@ -924,7 +938,7 @@ const fameSchema: z.ZodType<FameParams> = z.strictObject({
     dismissedCeo: change, dismissedExec: change, resignedInCrisis: change,
   }),
   yearly: z.strictObject({ healthyCeo: change, doubled: change, richList: change }),
-  richListSize: positiveCount,
+  richListPerCompany: z.number().positive(),
   chairShare: fraction,
   execShare: fraction,
 });

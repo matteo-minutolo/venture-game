@@ -472,6 +472,10 @@ describe('aiVote', () => {
 
   it('sends away a CEO who looks poor', () => {
     const { w, c, holders, vote } = votes('replaceCeo');
+    // Only where the company is in trouble too (R71): a poor CEO of a company that does well stays.
+    w.persons[c.ceoId]!.skill = 0;
+    expect(vote(holders[1]!)).toBe('no');
+    c.distressMonths = 1;
     for (const [skill, expected] of [[0, 'yes'], [1, 'no']] as const) {
       w.persons[c.ceoId]!.skill = skill;
       expect(vote(holders[1]!)).toBe(expected);
@@ -489,12 +493,12 @@ describe('aiVote', () => {
     expect(outcome('mature', -1_00)).toBe('no');
   });
 
-  it('seeks a sale in decline, or as a fund after more than six years', () => {
+  it('seeks a sale in decline, or as a fund after more years than the pack says', () => {
     expect(votes('seekSale', { stage: 'decline' }).vote(10)).toBe('yes');
     const { w, c, holders, vote } = votes('seekSale');
     const fund = mkFund(w).id;
     issueShares(w, c.id, fund, 1_000);
-    w.day = addMonths(w.day, 72);
+    w.day = addMonths(w.day, 12 * w.pack.params.team.board.fundExitYears);
     expect([vote(fund), vote(holders[1]!)]).toEqual(['no', 'no']);
     w.day += 1;
     expect([vote(fund), vote(holders[1]!)]).toEqual(['yes', 'no']);

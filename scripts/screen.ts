@@ -18,6 +18,7 @@ import type { PlayerSetup } from '../src/engine';
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import { lagTrader, newsTrader, passageTrader, valueTrader } from '../tests/soak/market';
 import { doublings } from '../tests/soak/doublings';
+import { boardRaider, courseController, managementFollower, saleFollower, seatBuyer, seatToggler } from '../tests/soak/board';
 import { eventRaider } from '../tests/soak/events';
 import { playFlipper, TACTICS } from '../tests/soak/flipper';
 import { careful, CAREFUL, median, playGame, STRATEGIES } from '../tests/soak/players';
@@ -33,10 +34,10 @@ const YEARS = [2, 5, 10, 20, 30];
 const shownYears = (years: number) => YEARS.filter((y) => y < years).concat(years);
 
 /** With the start asked for, unless the play only makes sense with one of its own. */
-const game = (rule: Parameters<typeof playGame>[0], own?: PlayerSetup['start']): Play => (seed, years) => {
+const game = (rule: Parameters<typeof playGame>[0], own?: PlayerSetup['start'], endowment = 0): Play => (seed, years) => {
   const start = own ?? (values.start as PlayerSetup['start']);
-  const { world, ends } = playGame(rule, { seed, start, years });
-  const { cash } = world.pack.params.starts[start];
+  const { world, ends } = playGame(rule, { seed, start, years, endowment });
+  const cash = world.pack.params.starts[start].cash + endowment;
   return { times: shownYears(years).map((y) => ends[y - 1]!.worth / cash), bankrupt: ends.at(-1)!.bankrupt };
 };
 const flipper = (tactics: Partial<typeof TACTICS>): Play => (seed, years) => (
@@ -55,6 +56,17 @@ const PLAYS: Record<string, Play> = {
   dividend: game(eventRaider({ kinds: ['dividend'], patience: 0 }), 'large'),
   seekSale: game(eventRaider({ kinds: ['seekSale'], patience: 0 }), 'large'),
   liquidation: game(eventRaider({ kinds: ['liquidation'], patience: 0 }), 'large'),
+  boardCeo: game(boardRaider({ kinds: ['replaceCeo'], patience: 0 }), 'large'),
+  boardDividend: game(boardRaider({ kinds: ['dividend'], patience: 0 }), 'large'),
+  boardCourse: game(boardRaider({ kinds: ['course'], patience: 180 }), 'large'),
+  followCeo: game(managementFollower({ signal: 'ceo', hold: 180 })),
+  followChair: game(managementFollower({ signal: 'chair', hold: 180 })),
+  followCourse: game(managementFollower({ signal: 'course', hold: 180 })),
+  saleFollower: game(saleFollower),
+  // Owning a mature company takes tens of millions: somebody already rich.
+  courseControl: game(courseController({ hold: 900 }), 'large', 150_000_000_00),
+  seatBuyer: game(seatBuyer({ hold: 365 })),
+  seatToggler: game(seatToggler({ fifths: 1 })),
   valueWeekly: game(valueTrader(1)),
   valueQuarterly: game(valueTrader(13)),
   newsTrader: game(newsTrader),
@@ -69,7 +81,8 @@ const PLAYS: Record<string, Play> = {
   bigRounds: flipper({ part: 0.5, size: 0.5, cheap: 1.02 }),
 };
 const SETS: Record<string, string> = {
-  prices: 'replaceCeo,dividend,seekSale,liquidation,flipper,bigRounds,prelisting,stages,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,passageBefore,passageAfter,passageSettled',
+  prices: 'replaceCeo,dividend,seekSale,liquidation,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,saleFollower,courseControl,seatBuyer,seatToggler,flipper,bigRounds,prelisting,stages,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,passageBefore,passageAfter,passageSettled',
+  board: 'replaceCeo,dividend,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,saleFollower,courseControl,seatBuyer,seatToggler',
   listed: 'passageBefore,passageAfter,passageSettled,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,index',
   choice: 'careful,outsider,momentum,sectorReader,contrarian,stars,random',
 };
@@ -128,7 +141,7 @@ if (values.one) {
   for (const name of names) {
     const all = seeds.map((seed) => outcomes.get(`${name} ${seed}`)!);
     shownYears(years).forEach((year, i) => console.log(
-      name.padEnd(11), `${year}y median ${median(all.map((o) => o.times[i]!)).toFixed(2)} |`,
+      name.padEnd(13), `${year}y median ${median(all.map((o) => o.times[i]!)).toFixed(2)} |`,
       all.map((o) => `${o.times[i]!.toFixed(2)}${o.bankrupt && year === years ? 'X' : ''}`).join(' '),
     ));
   }

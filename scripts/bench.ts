@@ -5,8 +5,11 @@
  *
  * - at full scale, a simulated year takes less than 3 s on average over the first ten;
  * - so does one of a world that has lived a century (some minutes to get there);
- * - at 25 times that scale, the size of the final international world, a world can be
- *   created, is in order, and a simulated year takes less than 90 s.
+ * - at 25 times that scale, the size of the final international world, a world is in order, and
+ *   a simulated year takes less than 1.8 ms for each company alive at its end: the 90 s once
+ *   allowed, for the 50,000 companies expected then (births have since come to follow the size of
+ *   the world, which holds more of them). Creating it takes no longer, for each company it makes,
+ *   than it took the version published before the rules for long games: 100 s for 44,177, on the machines of GitHub.
  *
  * Times are elapsed times, so run it with nothing else running. The time the
  * processor worked is printed next to them: when it is much shorter, the machine was busy.
@@ -26,7 +29,9 @@ const TARGET = {
   /** For a single year: a little more than the average, to allow for the noise of the machine. */
   yearAtMost: 4,
   largeScale: 25,
-  largeYear: 90,
+  /** Milliseconds for each company. */
+  largeYear: 90_000 / 50_000,
+  largeCreation: 100_000 / 44_177,
 };
 
 const failures: string[] = [];
@@ -105,14 +110,21 @@ function benchAged(): void {
   printSizes(w);
 }
 
+/** Checks a time against a target for each of the companies there are now. */
+function checkPerCompany(what: string, seconds: number, w: World, target: number): void {
+  const each = (1000 * seconds) / w.companyIds.length;
+  check(`${what} ${seconds.toFixed(1)} s, ${each.toFixed(2)} ms for each company, target under ${target.toFixed(2)} ms`, each < target);
+}
+
 function benchLargeScale(): void {
-  const { result: w, text } = timed(() => newWorld(TARGET.largeScale));
+  const { result: w, seconds, text } = timed(() => newWorld(TARGET.largeScale));
   console.log(`\nScale ${TARGET.largeScale}: ${census(w)}\n  created in ${text}`);
+  checkPerCompany('creation', seconds, w, TARGET.largeCreation);
   checkHealth(w);
   printSizes(w);
   const year = timed(() => runYear(w));
   console.log(`  first year: ${year.text}`);
-  check(`year ${year.seconds.toFixed(1)} s, target under ${TARGET.largeYear} s`, year.seconds < TARGET.largeYear);
+  checkPerCompany('year', year.seconds, w, TARGET.largeYear);
   checkHealth(w);
   console.log(`  after a year: ${census(w)}`);
   printSizes(w);

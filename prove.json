@@ -1,0 +1,4 @@
+{ "soak": { "firstSeed": 1, "files": ["world", "prelisting"] },
+  "variants": { "com'è": [], "stelle prodotto 0.8": ["model.reputation.perQualityStar=0.8"], "stelle capo 0.6": ["model.reputation.perCeoStar=0.6"],
+    "commerciale 0.08": ["team.effects.commercialGrowth=0.08"] },
+  "screens": [{ "plays": ["careful", "outsider", "flipper", "replaceCeo"], "seeds": [1, 2, 3, 4], "years": 5 }] }

@@ -1,5 +1,6 @@
 /** Drawn as with a burin: paper (first colour) and ink (second), all shadows made of lines that swell and fade. */
 import { hash01 } from '../../../engine/rng';
+import { CATALOGUE } from './incisione/index';
 import { blob, curve, engrave, fill, fine, oval, place, polar, polygon, stroke, times, type Drawing, type Part, type Point } from '../pen';
 
 const PAPER = 0;
@@ -190,6 +191,7 @@ const GEAR: Drawing = [
 ];
 
 export const INCISIONE: Record<string, Drawing> = {
+  ...Object.fromEntries(Object.entries(CATALOGUE).map(([id, e]) => [id, e.drawing])),
   'tree.incisione': TREE, 'mountain.incisione': MOUNTAIN, 'anchor.incisione': ANCHOR, 'lion.incisione': LION, 'wheat.incisione': BREAD, 'waves.incisione': WAVES,
   'crown.incisione': [
     fill(PAPER, CROWN), stroke(INK, 2.2, CROWN),

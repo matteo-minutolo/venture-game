@@ -81,7 +81,7 @@ const volcano: Drawing = [
   ...[[50, 1.8, 0], [57, 6, 1], [63, 12, 0], [69, 19, 1]].flatMap(([x, y, c]): Part[] => (x === 50 ? [fill(0, polygon([[50, -4], [53, 10], [51.4, 37], [48.6, 37], [47, 10]]))] : [stroke(c!, 2.8, half(curve(`${51 + (x! - 50) * 0.24},37! ${51 + (x! - 50) * 0.5},${y! + 9} ${x! + 3},${y!} ${x! + 12},${y! + 5} ${x! + 15},${y! + 17}!`)))])), fine(fill(1, half(oval(60, -2, 1.8)), half(oval(74, 5, 1.8)), half(oval(88, 40, 1.8)))), fill(0, box(-1, 94.4, 102, 2.6)),
 ];
 
-const lobe = (cx: number, cy: number, r: number, c: number): Part[] => { const floor = polygon([[-20, -20], [120, -20], [120, 55], [-20, 55]]); return [clip(floor, cut(oval(cx, cy, r + 2.2))), ...times(Math.floor(r / 5.6), (i): Part => clip(floor, fill((c + i) % 2, `${oval(cx, cy, r - i * 5.6)}`))).flatMap((q, i): Part[] => [q, clip(floor, cut(oval(cx, cy, r - i * 5.6 - 3.8)))])]; };
+const lobe = (cx: number, cy: number, r: number, c: number): Part[] => { const floor = polygon([[0, 0], [100, 0], [100, 55], [0, 55]]); return [clip(floor, cut(oval(cx, cy, r + 2.2))), ...times(Math.floor(r / 5.6), (i): Part => clip(floor, fill((c + i) % 2, `${oval(cx, cy, r - i * 5.6)}`))).flatMap((q, i): Part[] => [q, clip(floor, cut(oval(cx, cy, r - i * 5.6 - 3.8)))])]; };
 const rain: Drawing = [
   ...lobe(50, 28, 28, 0), ...lobe(22, 42, 21, 0), ...lobe(78, 42, 21, 0), ...lobe(50, 46, 17, 0), cut(box(-10, 55, 120, 60)), fill(0, box(4, 57, 92, 2.8)),
   ...times(9, (i): Part => { const x = 14 + i * 9; const long = [14, 24, 18, 30, 36, 30, 18, 24, 14][i]!; return fill(i % 2, polygon([[x - 1, 63], [x + 1, 63], [x + 1, 55 + long], [x + 3, 60 + long], [x, 66 + long], [x - 3, 60 + long], [x - 1, 55 + long]])); }),

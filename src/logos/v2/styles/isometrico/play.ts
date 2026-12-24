@@ -87,7 +87,7 @@ const stroller = made('Carrozzina', 'Culla|Mantice e cuscino|Ruote e telaio|Mozz
 
 const SOLE = smooth([[-46, 2], [-40, -13], [-22, -18], [-2, -15], [6, -13], [6, 14], [-4, 17], [-24, 17], [-40, 13]], 6);
 const HEEL = smooth([[16, -11], [36, -12], [46, -6], [48, 1], [45, 9], [36, 13], [16, 12]], 5);
-const footprint = made('Orma di scarpa', 'Suola|Disegno della suola|Terreno', 'ff8a4d fff0d8 5a6bb8',
+const footprint = made('Orma di scarpa', 'Suola|Disegno della suola|Sabbia', '44538c 9db4f5 f2cf8a',
   ...plate(e, 2, 'z', rect(-56, -30, 112, 60, 9), -22, 9), ...plate(e, 0, 'z', smooth([[-50, 2], [-43, -16], [-22, -22], [0, -17], [16, -13], [36, -16], [49, -8], [52, 1], [48, 12], [36, 17], [16, 14], [-2, 20], [-24, 21], [-43, 16]], 6), -13, 3, [], 0, -0.36), ...[SOLE, HEEL].flatMap((q) => plate(e, 0, 'z', q, -10, 7)),
   ...[-34, -23, -12, -1].map((x, i) => paint(e, 1, 'z', -2.9, 0, [[x - 3, -9 - (i === 0 ? -2 : 1)], [x + 1.6, -9 - (i === 0 ? -2 : 1)], [x - 1.6, 0], [x + 1.6, 9 + (i === 0 ? -1 : 1)], [x - 3, 9 + (i === 0 ? -1 : 1)], [x - 6.4, 0]])), ...[23, 32, 41].map((x, i) => paint(e, 1, 'z', -2.9, 0, rect(x - 2, -8 + (i === 2 ? 3 : 0), 4, 17 - (i === 2 ? 6 : 0), 1.8))));
 

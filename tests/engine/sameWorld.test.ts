@@ -32,25 +32,26 @@ const fingerprint = (w: World) => createHash('sha256')
 /**
  * First taken at commit b4a22bf, before investors were sorted by day and names
  * counted, and found the same after. Taken again since, only when prices and the
- * numbers of the economy were changed on purpose.
+ * numbers of the economy were changed on purpose: last at the end of delivery 2A,
+ * when every company of the world got a team and a board and the economy was
+ * calibrated again with them (docs/calibrazione-strato-2a.md).
  */
 const BEFORE = [
   {
     seed: 7, scale: 0.3, days: 1200,
-    created: 'a3d95de27d324dbcd12e68d60afb3ebe9b465a9971ad5a1e6427efd09d1c7492',
-    later: '231366ba9ff7d59cef6872884865e74aef86166ae89b5579afdaa5b3a5284272',
+    created: 'e7e5bba619aaa32fea8cd96fe97531f9196a0bd152731151113ae92c368a5e57',
+    later: '1c6e610a50e115a99f1bdefa2cc5aecdd01cbb8fdddef5a913705d24e50680e0',
   },
   {
     seed: 1, scale: 1, days: 400,
-    created: '0d2786e91428380cc694216f287944161f12e0bc27821e01d2a18bf4a14938d9',
-    later: '55a9799d1926e39f9715d521b2e0be3df70817e7ff2d6af97235ac9f389f9391',
+    created: 'ec37b46897048cd16298729edfff18f976a190b0901d22c5cef58a7d5abdccc0',
+    later: 'e413e7272cf827fec8f30259c009d962f15dc40864a7bd98d9a6c62834c338a2',
   },
 ];
 
 describe('a world without a player', () => {
   for (const { seed, scale, days, created, later } of BEFORE) {
-    // Taken again once at the end of delivery 2A (plan Task 14).
-    it.skip(`is the one it has always been (seed ${seed}, scale ${scale}, ${days} days)`, () => {
+    it(`is the one it has always been (seed ${seed}, scale ${scale}, ${days} days)`, () => {
       const w = createWorld(pack(), { seed, scale });
       expect(fingerprint(w)).toBe(created);
       advanceDays(w, days);

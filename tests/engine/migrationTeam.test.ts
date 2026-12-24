@@ -161,8 +161,27 @@ const A_YEAR_ON: Record<string, string> = {
   // years' holds that for both years); the other items of boards (course, Chair, directors
   // for vacant seats) go on as above. This moved all four; the limit on shares given to
   // executives (`team.grantYearlyCap`) had moved none, since these games give none.
-  'v1-eaf46b6.vgsave': 'b61a4dc311cc8c08f807249f3af0c53cce437ca4c321f14566a8697645669b29',
-  'v2-7c29552.vgsave': 'b61a4dc311cc8c08f807249f3af0c53cce437ca4c321f14566a8697645669b29',
+  // After R71: b61a4dc311cc8c08f807249f3af0c53cce437ca4c321f14566a8697645669b29
+  //
+  // Then the calibration of delivery 2A (Task 14) moved all four, once, by rules and by numbers of
+  // who sits and who works where; none of them is a formula of the accounts, and pay, team effects
+  // and courses are still nothing in these games (`TEAM_FOR_OLD_GAMES`, 'opens a real save'):
+  //  - executives leave for another company more often (`team.quitYearly` 6% -> 14% a year): other
+  //    people in other posts, other draws, and since the CEO covers an empty post in full here,
+  //    no change to any account by itself;
+  //  - funds ask for the seat a round offers when they would come out of it with a quarter of the
+  //    company (`fundsAskSeat`, `fundSeatMinStake`): other delegates are drawn;
+  //  - among the delegates of a holder who loses a right, whoever chairs the board is the last to go;
+  //  - those who have waited longest for a post give up when the companies are fewer than they were,
+  //    and the richest who gain fame each year are five for every hundred live companies;
+  //  - a CEO who looks poor goes only if the company is in trouble, below 2.25 stars and not 2.5, the
+  //    same question rests about a year after a no, and funds ask for a buyer after ten years and not
+  //    six: none of this acts in the year pinned here, which is one of the two quiet years (R71).
+  // What a year of these games counts after it: no CEO dismissed by a vote and nothing asked by
+  // shareholders in the first two years; from the third, 0.02 to 0.11 dismissals for each
+  // company-year (docs/calibrazione-strato-2a.md, "Le partite già iniziate").
+  'v1-eaf46b6.vgsave': 'b293e9f4416293ec8c555fe87c3ad1180610629932433e6efcd398266e3b4eaa',
+  'v2-7c29552.vgsave': 'b293e9f4416293ec8c555fe87c3ad1180610629932433e6efcd398266e3b4eaa',
   // Fame (Task 3) moved neither. The stars of a person (Task 4) moved both, as planned
   // ("Scelte da confermare" 3): the opinion of every CEO was drawn again, once, so in games
   // where a name has a price the beliefs of the market head elsewhere month by month, and
@@ -185,16 +204,18 @@ const A_YEAR_ON: Record<string, string> = {
   // After the cap: 9d529b7fd2c0943eb7ac23c2fc966b57dbc5230845c785e93b7f0e28cabb5606. Then who decides
   // what (Task 9, see above): 3c1f22eeddc26e95811c0f27e4d5e46a5246605784704fee118e197b200ba5b5.
   // Then the seats frozen during a vote (ruling R70, see above):
-  // c9d8a5882b39237e87ec042825b62fb0254567127e58aa1293a91775c5a2d147. Then two quiet years (ruling R71, see above).
-  'v4-5237c85.vgsave': '6cee9c4d3742d8e1e46d2d14b64cd747662ef20c407f62b12198fee08a6f7106',
+  // c9d8a5882b39237e87ec042825b62fb0254567127e58aa1293a91775c5a2d147. Then two quiet years (ruling R71, see above):
+  // 6cee9c4d3742d8e1e46d2d14b64cd747662ef20c407f62b12198fee08a6f7106. Then the calibration of delivery 2A (see above).
+  'v4-5237c85.vgsave': 'bebb7545eb76e95627afa4a4d37c587b618da55c18572028772c27fc3768042c',
   // At 9b3d60a and after Task 3: 00f5d53c6de07f3a9325e91c6c5628fa5aa7f7be60db2b1d43a615388c4ce494
   // After Task 4: f6d6cc0eb38f679b6cfd6407657bab8665a0e03bef27609a59b1cbe8c182acdb
   // After Task 5, unmoved by Task 6: 239e661e495303b53fb1f45903958f95f644c658b932b15d0c27b078d7ad53ac
   // After R66: 52c72ce77ee6efedce955c8ccf32f72de8a7f69d8879cc34c7843ff582682bb8. Then boards (see above).
   // After boards, unmoved by Task 8: f7af3de7ffdf70763a428daa3507d005c640aa00c1816bb8fd8335c26eaa7c2e.
   // Then who decides what (Task 9, see above): 7f5c92c14c045a8cd17eaa5eba47b17df00e01e2d09717c5f6403f46c06476e1.
-  // Then two quiet years (ruling R71, see above).
-  'v5-f7bf1d2.vgsave': '523ed28c12165765abab459e910bb91a45d22825c94c5aab53a5ee4726a6b881',
+  // Then two quiet years (ruling R71, see above): 523ed28c12165765abab459e910bb91a45d22825c94c5aab53a5ee4726a6b881.
+  // Then the calibration of delivery 2A (see above).
+  'v5-f7bf1d2.vgsave': '5dbaeaa7d05d3b207e7e37bec90a91abfff9aa7fe370e92459f3fbf0a1704537',
 };
 
 function economyOf(w: World): string {

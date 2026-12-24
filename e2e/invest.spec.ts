@@ -47,8 +47,14 @@ async function expectInView(page: Page, name: string): Promise<void> {
 
 test('the actions stay in view while something is pending', async ({ page }) => {
   await newGame(page, { start: 'medium' });
-  await page.getByRole('link', { name: 'Operazioni' }).click();
-  await page.getByTestId('open-round').first().click();
+  // The first round of the list whose company has shareholders enough for three offers: one may be of a
+  // company that a single fund owns.
+  for (let i = 0; ; i++) {
+    await page.getByRole('link', { name: 'Operazioni' }).click();
+    await page.getByTestId('open-round').nth(i).click();
+    await expect(page.locator('ul.holders li').first()).toBeVisible();
+    if ((await page.locator('ul.holders li').count()) >= 4) break;
+  }
   const button = (name: string) => page.getByRole('button', { name });
   const inView = (name: string) => expectInView(page, name);
   const offer = async (seller: number) => {

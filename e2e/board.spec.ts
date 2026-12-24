@@ -43,7 +43,8 @@ test('a shareholder without a seat asks the board for another course, and is tol
   const errors = watchErrors(page);
   await openWorld(page, 'board');
   await link(page, 'Portafoglio').click();
-  await page.locator('.company-link').nth(1).click();
+  // The company of which the player has an eighth, wherever the order of the day puts it in the list.
+  await page.locator('[data-index]').filter({ hasText: '12,5%' }).locator('.company-link').click();
   const control = page.getByTestId('course-control');
   await expect(control).toBeVisible();
   await expect(page.getByTestId('governance').getByText('Il tuo posto')).toHaveCount(0);

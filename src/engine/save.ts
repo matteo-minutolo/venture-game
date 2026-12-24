@@ -391,7 +391,7 @@ function motionDamage(
  * `SHAPE` and a valid pack.
  */
 function damageIn(w: World): string[] {
-  const problems = identityProblems(w.identities);
+  const problems = identityProblems(w);
   const numbers = (what: string, record: unknown, fields: string[]) => {
     for (const field of fields) {
       if (!isFiniteField(record, field)) problems.push(`${what}.${field}: not a number`);

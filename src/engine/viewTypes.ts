@@ -227,6 +227,8 @@ export interface PersonView {
   attentionLimit: number;
   /** Their posts in live companies: by ascending company, then post. */
   roles: { companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null; sinceIso: string }[];
+  /** Whether the name is that of a real person, or only the surname, of a relative the game has made up. */
+  realName: 'whole' | 'surname' | null;
 }
 
 export interface FameRow {
@@ -663,5 +665,4 @@ export interface IdentitiesView {
   title: string;
   /** By company with a real name, alive or not, the key of its logo in the file, if it has one there. */
   logos: Record<Id, string | null>;
-  personIds: Id[];
 }

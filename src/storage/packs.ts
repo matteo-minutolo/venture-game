@@ -7,7 +7,7 @@ import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
 import type { RealCompany, RealPerson, RealWorld } from '../engine/worldSource';
 import { PackError, readRealPack } from './realPack';
-import type { PackLogo } from './realPack';
+import type { DrawSvg } from './realPack';
 
 /** The values a file may have, which are told to the player. */
 const COMPANY_VALUES = ['marketCapUsd', 'revenueUsd', 'profitUsd', 'employees', 'foundedYear'] as const satisfies (keyof RealCompany)[];
@@ -30,7 +30,8 @@ export interface PackMeta {
 
 /** `at`: under which the rest of the pack is kept, new each time it is loaded. */
 type PackRecord = PackMeta & { at: string };
-type LogoRecord = Omit<PackLogo, 'data'> & { at: string; data: ArrayBuffer };
+/** Pictures only: a PNG each. */
+type LogoRecord = { at: string; key: string; png: ArrayBuffer };
 
 interface Schema extends DBSchema {
   packs: { key: string; value: PackRecord };
@@ -50,8 +51,10 @@ function database(): Promise<IDBPDatabase<Schema>> {
     if (connection === opening) connection = null;
   };
   const opening: Promise<IDBPDatabase<Schema>> = (async () =>
-    openDB<Schema>('venture-game-packs', 1, {
+    openDB<Schema>('venture-game-packs', 2, {
       upgrade(db) {
+        // Version 1 was never published: what it held is loaded again.
+        for (const name of [...db.objectStoreNames]) db.deleteObjectStore(name);
         db.createObjectStore('packs', { keyPath: 'id' });
         db.createObjectStore('worlds');
         db.createObjectStore('logos', { keyPath: ['at', 'key'] });
@@ -105,9 +108,10 @@ export async function listPacks(): Promise<PackMeta[]> {
 
 /**
  * Reads the file and keeps it, in place of the pack with the same id if there is one,
- * which stays if anything goes wrong. Throws `PackError`.
+ * which stays if anything goes wrong. `draw` is lent by the page: a worker cannot draw an
+ * SVG. Throws `PackError`.
  */
-export async function importPack(file: Blob): Promise<PackMeta> {
+export async function importPack(file: Blob, draw: DrawSvg): Promise<PackMeta> {
   const pack = await readRealPack(file);
   const db = await database();
   await clean(db);
@@ -121,9 +125,9 @@ export async function importPack(file: Blob): Promise<PackMeta> {
     await Promise.all([...full.map((logo) => tx.store.put(logo)), tx.done]);
   };
   try {
-    const leftOut = await pack.readLogos(async ({ key, type, data }) => {
+    const leftOut = await pack.readLogos(draw, async ({ key, png }) => {
       logos += 1;
-      batch.push({ at, key, type, data: data.buffer });
+      batch.push({ at, key, png: png.buffer });
       if (batch.length >= BATCH) await flush();
     });
     await flush();
@@ -168,7 +172,7 @@ export async function readLogo(id: string, key: string): Promise<Blob | null> {
   const db = await database();
   const pack = await db.get('packs', id);
   const logo = pack === undefined ? undefined : await db.get('logos', [pack.at, key]);
-  return logo === undefined ? null : new Blob([logo.data], { type: logo.type });
+  return logo === undefined ? null : new Blob([logo.png], { type: 'image/png' });
 }
 
 export async function removePack(id: string): Promise<void> {

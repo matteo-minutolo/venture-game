@@ -8,10 +8,12 @@ import { it as text } from '../../src/i18n/it';
 import { closePacks, importPack, listPacks, removePack } from '../../src/storage/packs';
 import { closeStorage } from '../../src/storage/saves';
 import { App } from '../../src/ui/App';
+import { CompanyMark } from '../../src/ui/components/CompanyMark';
 import { refreshLibrary, useLibrary } from '../../src/ui/library';
 import { forgetLogos } from '../../src/ui/packs';
 import { useStore } from '../../src/ui/store';
-import { answerTo } from '../../src/worker/pack.worker';
+import { createPackHandler } from '../../src/worker/packHandler';
+import type { ToPackWorker } from '../../src/worker/packHandler';
 import { company, inventedPack, person } from '../pack/invented';
 import type { Invented } from '../pack/invented';
 import { answerAll, fakeClient, giveSize, SmallWorker } from './helpers';
@@ -22,14 +24,20 @@ class AnyWorker {
     if (!String(url).includes('pack.worker')) return new SmallWorker() as unknown as AnyWorker;
   }
   onmessage: ((e: { data: unknown }) => void) | null = null;
-  postMessage(file: Blob): void {
-    void answerTo(file).then((data) => this.onmessage?.({ data }));
+  private readonly handle = createPackHandler((data) => queueMicrotask(() => this.onmessage?.({ data })));
+  postMessage(m: ToPackWorker): void {
+    this.handle(m);
   }
   terminate(): void {}
 }
 
 // Files are read and worlds are made here, on machines that may be busy.
 configure({ asyncUtilTimeout: 10_000 });
+
+/** Enough of a picture: there is nothing here to draw one with. */
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 1, 0, 0, 0, 1, 0]);
+vi.mock('../../src/ui/logoPicture', () => ({ drawLogo: async () => PNG.slice() }));
+const draw = async () => PNG.slice();
 
 const initial = useStore.getState();
 const initialLibrary = useLibrary.getState();
@@ -106,8 +114,8 @@ test('a file is loaded, told with its values and what the game makes of them, an
 });
 
 test('a world takes the place of another, even with an id of its own', async () => {
-  await importPack(fileOf());
-  await importPack(fileOf({ id: 'altro', title: 'Altro mondo' }));
+  await importPack(fileOf(), draw);
+  await importPack(fileOf({ id: 'altro', title: 'Altro mondo' }), draw);
   await openNewGame();
   fireEvent.click(radio('Mondo di prova'));
   await act(async () => void fireEvent.change(screen.getAllByTestId('replace-file')[1]!, { target: { files: [fileOf({ id: 'terzo', title: 'Terzo mondo' })] } }));
@@ -121,7 +129,7 @@ test('a world takes the place of another, even with an id of its own', async () 
 });
 
 test('going back to the world loses nothing of what has been written', async () => {
-  await importPack(fileOf());
+  await importPack(fileOf(), draw);
   await openNewGame();
   await click(t.next);
   const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
@@ -150,7 +158,7 @@ test('a file that is no pack is refused in words, and the game can start without
 });
 
 test('worlds are kept among the games too, and the logos on show follow them', async () => {
-  await importPack(fileOf());
+  await importPack(fileOf(), draw);
   render(<App />);
   await act(() => state().startGame('Prova', 7, null, 'mondo-di-prova'));
   await waitFor(() => expect(screen.getAllByTestId('company-logo').length).toBeGreaterThan(0));
@@ -179,7 +187,8 @@ test('the game begun with it has its names and its marks, and says what is real 
   await observe();
   await waitFor(() => expect(state().identities).not.toBeNull());
   await waitFor(() => expect(screen.getAllByTestId('company-logo').length).toBeGreaterThan(0));
-  const { logos, personIds } = state().identities!;
+  const { logos } = state().identities!;
+  const { personIds } = SmallWorker.last.handler.world!.identities!;
   const all = screen.getByRole('table');
   expect(all.textContent).toContain('Zorblax');
   // The others have their initials.
@@ -187,10 +196,19 @@ test('the game begun with it has its names and its marks, and says what is real 
 
   const companyId = Number(Object.keys(logos)[0]);
   act(() => state().go('company', { companyId }));
-  expect((await screen.findByTestId('real-company')).textContent!.trim()).toBe(real.truth);
+  expect((await screen.findByTestId('real-company')).textContent!.trim()).toBe(real.company.nameAndLogo);
   act(() => state().go('person', { personId: personIds[0]! }));
-  expect((await screen.findByTestId('real-person')).textContent).toBe(real.person);
+  expect((await screen.findByTestId('real-person')).textContent).toBe(real.person.whole);
   expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Quixo\d+ Brambazza\d+$/);
+
+  // Whoever the game has put in the family of a real person bears their surname, and is made up.
+  const { persons } = SmallWorker.last.handler.world!;
+  const relative = Object.values(persons).find((p) =>
+    !personIds.includes(p.id) && personIds.some((id) => persons[id]!.familyId === p.familyId));
+  if (relative !== undefined) {
+    act(() => state().go('person', { personId: relative.id }));
+    await waitFor(() => expect(screen.getByTestId('real-person').textContent).toBe(real.person.surname));
+  }
 
   const { row } = await state().client!.query<{ row: { id: number } }>('company', companyId);
   const other = SmallWorker.last.handler.world!.companyIds.find((id) => !Object.hasOwn(logos, id))!;
@@ -201,7 +219,7 @@ test('the game begun with it has its names and its marks, and says what is real 
 });
 
 test('without the file the names stay, the initials take the place of the logos, and the page says why', async () => {
-  await importPack(fileOf());
+  await importPack(fileOf(), draw);
   render(<App />);
   await act(() => state().startGame('Prova', 7, null, 'mondo-di-prova'));
   await waitFor(() => expect(state().autosave!.hasUnsaved()).toBe(false));
@@ -220,7 +238,7 @@ test('without the file the names stay, the initials take the place of the logos,
 });
 
 test('a game does not start with a file that is gone meanwhile', async () => {
-  await importPack(fileOf());
+  await importPack(fileOf(), draw);
   await openNewGame();
   fireEvent.click(radio('Mondo di prova'));
   await click(t.next);
@@ -235,10 +253,41 @@ test('a game does not start with a file that is gone meanwhile', async () => {
 
 test('the portfolio shows the marks of what the player owns', async () => {
   const { asked } = fakeClient();
-  useStore.setState({ hasPlayer: true, screen: 'portfolio', identities: { packId: 'x', title: 'X', logos: { 20: null }, personIds: [] } });
+  useStore.setState({ hasPlayer: true, screen: 'portfolio', identities: { packId: 'x', title: 'X', logos: { 20: null } } });
   const value = { low: 1_000_00, high: 1_000_00, exact: true };
   const rows = [{ companyId: 20, name: 'Zorblax Uno', stage: 'mature', listed: true, stake: 0.1, shares: 10, cost: 1_000_00, value, gainPct: { low: 0, high: 0 } }];
   render(<App />);
   await answerAll(asked, { portfolio: rows });
   expect(screen.getByTestId('portfolio-table').querySelector('.mark-initials')!.textContent).toBe('ZU');
+});
+
+test('every screen where names are read in passing says that the facts are invented', async () => {
+  await importPack(fileOf(), draw);
+  render(<App />);
+  await act(() => state().startGame('Prova', 7, null, 'mondo-di-prova'));
+  await waitFor(() => expect(state().identities).not.toBeNull());
+  for (const place of ['news', 'market', 'rankings', 'overview', 'portfolio', 'deals', 'decisions', 'sectors'] as const) {
+    act(() => state().go(place));
+    expect(screen.getByTestId('invented-notice').textContent).toBe(real.notice);
+  }
+  // Their pages say more.
+  act(() => state().go('company', { companyId: Number(Object.keys(state().identities!.logos)[0]) }));
+  expect(screen.queryByTestId('invented-notice')).toBeNull();
+  act(() => state().leaveGame('title'));
+  await act(() => state().startGame('Altra', 7, null));
+  act(() => state().go('news'));
+  expect(screen.queryByTestId('invented-notice')).toBeNull();
+});
+
+test('a real company without a logo has its initials and nothing else: any other mark would pass for its own', async () => {
+  useStore.setState({ identities: { packId: 'x', title: 'X', logos: { 20: null, 21: 'logos/perso.png' } } });
+  for (const id of [20, 21]) {
+    for (const size of ['row', 'page', 'text'] as const) {
+      const { container, unmount } = render(<CompanyMark id={id} name="Zorblax Uno" size={size} />);
+      await waitFor(() => expect(container.textContent).toBe('ZU'));
+      expect(container.querySelector('img, svg, canvas, picture, object')).toBeNull();
+      expect(container.innerHTML).not.toMatch(/url\(/);
+      unmount();
+    }
+  }
 });

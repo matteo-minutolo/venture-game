@@ -76,7 +76,7 @@ test('real names: load the file, play with it, save, come back, take the file aw
   const drawn = () => page.getByTestId('company-name').getByTestId('company-logo')
     .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0);
   await expect.poll(drawn).toBe(true);
-  await expect(page.getByTestId('real-company')).toContainText(TRUTH);
+  await expect(page.getByTestId('real-company')).toContainText('Nome e logo sono reali; settore, dirigenti, soci, conti, prezzi e storia sono inventati dal gioco.');
   await expect(page.getByTestId('profile-summary')).toContainText('a Vattelapesca');
   await shot(page, 'azienda');
   await page.getByRole('link', { name: 'Quixo13 Brambazza13' }).first().click();
@@ -84,6 +84,7 @@ test('real names: load the file, play with it, save, come back, take the file aw
   await shot(page, 'persona');
   await page.getByRole('link', { name: 'Notizie' }).click();
   await expect(page.getByTestId('news-item').first()).toBeVisible();
+  await expect(page.getByTestId('invented-notice')).toBeVisible();
   await shot(page, 'notizie');
 
   await page.keyboard.press('Control+s');
@@ -115,22 +116,36 @@ test('real names: load the file, play with it, save, come back, take the file aw
 test('real names: whatever is written in the file stays text and pictures', async ({ page }) => {
   test.setTimeout(90_000);
   const alarm = '<img src=x onerror="window.hacked=1">';
+  const svg = (inside: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">${inside}</svg>`;
+  /** Each level draws ten times the one below: read in a moment, drawn never. */
+  const bomb = Array.from({ length: 8 }, (_, i) =>
+    `<g id="l${i}">${i === 0 ? '<path d="M0 0h1v1z"/>' : `<use href="#l${i - 1}"/>`.repeat(10)}</g>`).join('');
+  const logos: Record<string, string> = {
+    'logos/zorb-0.svg': svg('<script>top.hacked=1</script><rect width="9" height="9"/>'),
+    'logos/zorb-1.svg': svg(bomb),
+  };
   const files = filesOf({
-    companies: [company(0, { shortName: alarm, city: alarm }), company(1)],
+    companies: [company(0, { shortName: alarm, city: alarm }), company(1), company(2)],
     people: [person(0, 'zorb-0', { firstName: alarm })],
     title: alarm,
-  }).map((f) => (f.name === 'logos/zorb-0.svg'
-    ? { ...f, data: '<svg xmlns="http://www.w3.org/2000/svg" onload="top.hacked=1"><script>top.hacked=1</script><rect width="9" height="9"/></svg>' }
-    : f));
+  }).map((f) => ({ ...f, data: logos[f.name] ?? f.data }));
   await toNewGame(page);
   await page.getByTestId('pack-file').setInputFiles({ name: 'x.zip', mimeType: 'application/zip', buffer: Buffer.from(zip(files)) });
   await expect(page.getByTestId('world')).toContainText(alarm);
+  // Two are not to be trusted: they are left out, and the rest is loaded.
+  await expect(page.getByTestId('world')).toContainText('loghi: 1 (2 scartati)');
   await start(page);
   await page.getByRole('link', { name: 'Mercato' }).click();
   await page.getByRole('searchbox').fill('onerror');
   await page.getByRole('link', { name: alarm }).click();
-  await expect(page.getByTestId('company-name')).toHaveText(alarm);
-  await expect(page.getByTestId('company-name').getByTestId('company-logo')).toBeVisible();
+  await expect(page.getByTestId('company-name').locator('.mark-initials')).toBeVisible();
+  await page.getByRole('link', { name: 'Mercato' }).click();
+  await page.getByRole('searchbox').fill('Zorblax 2');
+  await page.getByRole('link', { name: 'Zorblax 2', exact: true }).click();
+  // Opened by itself too, it is a picture and nothing else.
+  const type = await page.getByTestId('company-name').getByTestId('company-logo')
+    .evaluate(async (img: HTMLImageElement) => (await fetch(img.src)).headers.get('content-type'));
+  expect(type).toBe('image/png');
   expect(await page.evaluate(() => 'hacked' in window)).toBe(false);
 });
 
@@ -170,7 +185,7 @@ test('real names: a bad file is refused in words', async ({ page }) => {
 });
 
 test('real names: thousands of companies load while the page goes on', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const companies = Array.from({ length: 5500 }, (_, n) => company(n));
   const people = companies.slice(0, 3000).map((c, n) => person(n, c.id));
   await toNewGame(page);
@@ -194,7 +209,8 @@ test('real names: thousands of companies load while the page goes on', async ({ 
   });
   await page.getByTestId('pack-file').setInputFiles(packFile({ companies, people }));
   const since = Date.now();
-  await expect(page.getByTestId('world')).toContainText('5.500', { timeout: 60_000 });
+  await expect(page.getByRole('status')).toContainText('Loghi preparati finora', { timeout: 60_000 });
+  await expect(page.getByTestId('world')).toContainText('loghi: 5.500', { timeout: 120_000 });
   const loading = await longest();
   console.log(`loaded in ${Date.now() - since} ms, longest pause ${Math.round(loading)} ms`);
   expect(loading).toBeLessThan(1000);

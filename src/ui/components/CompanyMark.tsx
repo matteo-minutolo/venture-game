@@ -28,7 +28,7 @@ export function CompanyMark({ id, name, size }: Props) {
   // The name is written beside it: whoever does not see it misses nothing.
   if (address === undefined) return <span className={className} aria-hidden="true" />;
   if (address !== null) {
-    // As a picture from a file, never as part of the page: whatever is written in an SVG stays dead.
+    // Always a PNG: see logoPicture.ts.
     return <img className={`${className} mark-logo`} src={address} alt="" draggable={false} data-testid="company-logo" />;
   }
   return (

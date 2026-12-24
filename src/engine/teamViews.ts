@@ -17,7 +17,7 @@ import { age, personName } from './people';
 import { courseBlock } from './proposals';
 import { attentionOf, rolesOf } from './roles';
 import { COURSES } from './types';
-import type { Bloc, Company, Course, ExecArea, Id, Role, Seat, World } from './types';
+import type { Bloc, Company, Course, ExecArea, Id, Person, Role, Seat, World } from './types';
 import type {
   BoardPreviewChange, BoardPreviewView, CourseAsk, ExecView, FameRankingView, FameRow, GovernanceView, PersonRef,
   PersonView, SeatView,
@@ -122,6 +122,12 @@ function holderName(w: World, holderId: Id): string {
   return personName(w, holderId) ?? w.funds[holderId]?.name ?? w.companies[holderId]?.name ?? '';
 }
 
+function realNameOf(w: World, { id, familyId }: Person): PersonView['realName'] {
+  const real = w.identities?.personIds ?? [];
+  if (real.includes(id)) return 'whole';
+  return real.some((other) => w.persons[other]!.familyId === familyId) ? 'surname' : null;
+}
+
 /**
  * The card of a person, or null for an id that is nobody's. Fame, posts and the
  * attention they take are the same for everybody; skill is a range of stars as far as
@@ -138,6 +144,7 @@ export function personView(w: World, obs: Id, personId: Id): PersonView | null {
     isPlayer: personId === w.playerId,
     fameStars: fameStars(fameOf(w, personId)),
     skillStars: skillStars(w, obs, personId),
+    realName: realNameOf(w, person),
     attention: attentionOf(w, personId),
     attentionLimit: w.pack.params.team.attentionLimit,
     roles: rolesOf(w, personId).flatMap(({ companyId, kind, area, sinceDay }) => {

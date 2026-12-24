@@ -101,14 +101,15 @@ function WorldCard({ pack, disabled, title, chosen = false, onReplace, onRemove,
 }
 
 function LoadFile({ shelf, onFile }: { shelf: PackShelf; onFile(file: File): void }) {
-  const { packs, reading, problem } = shelf;
+  const { packs, reading, drawn, problem } = shelf;
+  const progress = drawn === 0 ? t.reading : fill(t.readingLogos, { n: fmtNumber(drawn) });
   return (
     <>
       <div className="world-load">
         <FileButton className="control" testId="pack-file" disabled={reading || packs === null} onFile={onFile}>
           {t.load}
         </FileButton>
-        <p role="status">{reading ? t.reading : t.loadHelp}</p>
+        <p role="status">{reading ? progress : t.loadHelp}</p>
       </div>
       {problem !== null && (
         <p className="help error worlds-problem" role="alert">

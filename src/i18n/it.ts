@@ -720,7 +720,17 @@ export const it = {
   /** What is real, on the pages of a game begun from a real world. */
   realNames: {
     truth: 'Nomi e loghi sono reali; conti, prezzi e storia sono inventati dal gioco.',
-    person: 'Il nome è di una persona reale; età, capacità, ricchezza e tutto quello che fa nel gioco sono inventati.',
+    /** On the page of a company. */
+    company: {
+      name: 'Il nome è reale; settore, dirigenti, soci, conti, prezzi e storia sono inventati dal gioco.',
+      nameAndLogo: 'Nome e logo sono reali; settore, dirigenti, soci, conti, prezzi e storia sono inventati dal gioco.',
+    },
+    /** On every other screen with names. */
+    notice: 'Nomi reali, fatti inventati: quello che leggi qui succede solo nel gioco.',
+    person: {
+      whole: 'Il nome è di una persona reale; età, capacità, ricchezza e tutto quello che fa nel gioco sono inventati.',
+      surname: 'È una persona inventata: nel gioco fa parte della famiglia di una persona reale e ne porta il cognome.',
+    },
     packMissing: 'I loghi non si vedono perché in questo browser manca il file «{title}»: puoi ricaricarlo dalla schermata «Partite».',
   },
   /** Where the world of a new game comes from: invented, or a file of the player's. */
@@ -734,6 +744,7 @@ export const it = {
     none: 'Non c’è ancora nessun mondo reale in questo browser.',
     load: 'Carica un mondo reale…',
     reading: 'Leggo e controllo il file…',
+    readingLogos: 'Leggo e controllo il file… Loghi preparati finora: {n}',
     loadHelp: 'È un tuo file ZIP: resta in questo browser e non viene inviato a nessuno.',
     replace: 'Sostituisci…',
     replaceThis: 'Sostituisci {title}',

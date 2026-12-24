@@ -69,8 +69,9 @@ const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'obj
 const isTextOrNull = (x: unknown) => x === null || typeof x === 'string';
 const isListOf = (type: string, x: unknown) => Array.isArray(x) && x.every((entry) => typeof entry === type);
 
-/** What is wrong with the identities of a save; nothing if it has none. */
-export function identityProblems(raw: unknown): string[] {
+/** What is wrong with the identities of a save, whose other records have their shape; nothing if it has none. */
+export function identityProblems(w: World): string[] {
+  const raw: unknown = w.identities;
   if (raw === undefined) return [];
   if (!isRecord(raw)) return ['identities: not a record'];
   const { packId, title, companies, personIds, drawnNames, taken } = raw;
@@ -83,6 +84,20 @@ export function identityProblems(raw: unknown): string[] {
   if (!isRecord(drawnNames) || !isListOf('string', Object.values(drawnNames))) problems.push('identities.drawnNames: not all are names');
   if (!isRecord(taken) || !isListOf('string', taken.companies) || !isListOf('string', taken.people)) {
     problems.push('identities.taken: not lists of names');
+  }
+  if (problems.length > 0) return problems;
+  // Of the right shape: now that it speaks of who is there.
+  const { companies: real, personIds: people, drawnNames: drawn } = raw as unknown as Identities;
+  const unknown = (what: string, ids: (string | number)[], isThere: (id: number) => boolean) => {
+    const lost = ids.find((id) => !isThere(Number(id)));
+    if (lost !== undefined) problems.push(`identities.${what}: nobody is ${lost}`);
+  };
+  unknown('companies', Object.keys(real), (id) => w.companies[id] !== undefined || w.tombstones[id] !== undefined);
+  unknown('personIds', people, (id) => w.persons[id] !== undefined);
+  unknown('drawnNames', Object.keys(drawn), (id) => w.companies[id] !== undefined);
+  // Without it the names drawn from here on would not be those of the same world.
+  if (Object.keys(real).some((id) => w.companies[Number(id)] !== undefined && drawn[Number(id)] === undefined)) {
+    problems.push('identities.drawnNames: missing for a company with a real name');
   }
   return problems;
 }

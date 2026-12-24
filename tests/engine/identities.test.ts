@@ -13,7 +13,7 @@ import { deserialize, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Id, World } from '../../src/engine/types';
-import { identitiesView } from '../../src/engine/views';
+import { identitiesView, personView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 import { trueValuation } from '../../src/engine/valuation';
 import { PLAYER } from './helpers';
@@ -255,8 +255,11 @@ describe('a world with real names', () => {
     overlayIdentities(w, source([co(1, null), co(2, null, { logo: null })], [who(1, [{ companyId: 'z1', kind: 'ceo' }])]));
     const [one, two] = [companyNamed(w, 'Zorblax 1'), companyNamed(w, 'Zorblax 2')];
     expect(identitiesView(w)).toEqual({
-      packId: 'prova', title: 'Prova', logos: { [one.id]: 'logos/z1.svg', [two.id]: null }, personIds: [one.ceoId],
+      packId: 'prova', title: 'Prova', logos: { [one.id]: 'logos/z1.svg', [two.id]: null },
     });
+    const relative = createPerson(w, { familyId: w.persons[one.ceoId]!.familyId });
+    const realName = (id: Id) => personView(w, WORLD, id)!.realName;
+    expect([one.ceoId, relative.id, createPerson(w).id].map(realName)).toEqual(['whole', 'surname', null]);
   });
 
   it('refuses a save whose identities are damaged', () => {
@@ -266,6 +269,13 @@ describe('a world with real names', () => {
     broken.identities.companies = { 5: 7 };
     expect(() => deserialize(JSON.stringify(broken))).toThrow(/identities/);
     broken.identities = 3;
+    expect(() => deserialize(JSON.stringify(broken))).toThrow(/identities/);
+    for (const change of [{ companies: { 999999: { city: null, logo: null } } }, { personIds: [999999] }, { drawnNames: {} }, { drawnNames: { 999999: 'X' } }]) {
+      const wrong = JSON.parse(serialize(w));
+      Object.assign(wrong.identities, change);
+      expect(() => deserialize(JSON.stringify(wrong)), JSON.stringify(change)).toThrow(/identities/);
+    }
+    broken.identities = null;
     expect(() => deserialize(JSON.stringify(broken))).toThrow(/identities/);
   });
 });

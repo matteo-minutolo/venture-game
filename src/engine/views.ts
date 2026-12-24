@@ -1146,7 +1146,7 @@ export function overviewView(w: World, obs: Id): OverviewView {
 /** Null in a world where every name is invented. */
 export function identitiesView({ identities }: World): IdentitiesView | null {
   if (identities === undefined) return null;
-  const { packId, title, companies, personIds } = identities;
+  const { packId, title, companies } = identities;
   const logos = Object.fromEntries(Object.entries(companies).map(([id, { logo }]) => [id, logo]));
-  return { packId, title, logos, personIds: [...personIds] };
+  return { packId, title, logos };
 }

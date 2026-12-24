@@ -1,6 +1,7 @@
 /** What is real and what is not, on the pages of those with a real name. */
 import { useEffect, useState } from 'react';
 import type { Id } from '../../engine/types';
+import type { PersonView } from '../../engine/viewTypes';
 import { fill, it } from '../../i18n/it';
 import { listPacks } from '../../storage/packs';
 import { useStore } from '../store';
@@ -25,17 +26,26 @@ export function RealCompanyNote({ id }: { id: Id }) {
   if (!isReal) return null;
   return (
     <p className="quiet real-note" data-testid="real-company">
-      {t.truth} {!isHere && fill(t.packMissing, { title: identities.title })}
+      {identities.logos[id] === null ? t.company.name : t.company.nameAndLogo} {!isHere && identities.logos[id] !== null && fill(t.packMissing, { title: identities.title })}
     </p>
   );
 }
 
-/** On the card of a character with the name of a real person. */
-export function RealPersonNote({ id }: { id: Id }) {
-  const isReal = useStore((s) => s.identities?.personIds.includes(id) === true);
-  return isReal ? (
+/** On the card of a character with the name of a real person, or of one of their family. */
+export function RealPersonNote({ realName }: Pick<PersonView, 'realName'>) {
+  return realName === null ? null : (
     <p className="quiet real-note" data-testid="real-person">
-      {t.person}
+      {t.person[realName]}
+    </p>
+  );
+}
+
+/** Where names are read in passing: news of a real name must not pass for news. The pages of a company and of a person say more. */
+export function InventedNotice() {
+  const isShown = useStore((s) => s.identities !== null && s.screen !== 'company' && s.screen !== 'person');
+  return isShown ? (
+    <p className="invented-notice" role="note" data-testid="invented-notice">
+      {t.notice}
     </p>
   ) : null;
 }

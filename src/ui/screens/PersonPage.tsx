@@ -79,7 +79,7 @@ function Card({ person }: { person: PersonView }) {
             {!person.alive && <span className="tag tag-void">{t.dead}</span>}
           </p>
         </div>
-        <RealPersonNote id={person.id} />
+        <RealPersonNote realName={person.realName} />
       </header>
       <dl className="figures person-figures">
         <Fact label={t.fame} help={t.fameHelp}>

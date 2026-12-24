@@ -47,7 +47,7 @@ const manifestSchema = z.object({
   id,
   title: line(120).min(1),
   scope: word,
-  createdOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  createdOn: z.iso.date(),
   sources: z.array(z.object({ name: line(200), url: note, licence: note })).max(1000).default([]),
 });
 
@@ -88,11 +88,14 @@ const personSchema: z.ZodType<RealPerson> = z.object({
   source: note,
 });
 
+/** Always a plain picture: what a file has as an SVG is drawn before it is kept. */
 export interface PackLogo {
   key: string;
-  type: 'image/svg+xml' | 'image/png';
-  data: Uint8Array<ArrayBuffer>;
+  png: Uint8Array<ArrayBuffer>;
 }
+
+/** Draws an SVG as a PNG; null if it is not to be trusted or cannot be drawn. */
+export type DrawSvg = (svg: Uint8Array<ArrayBuffer>) => Promise<Uint8Array<ArrayBuffer> | null>;
 
 /** A pack as it has been read, without its logos, which come one by one. */
 export interface RealPack {
@@ -100,9 +103,9 @@ export interface RealPack {
   world: RealWorld;
   /**
    * Unpacks the logos of the companies and gives each to `keep`. Those that are missing,
-   * too large or not what they should be are left out: returns their keys.
+   * too large, damaged or not what they should be are left out: returns their keys.
    */
-  readLogos(keep: (logo: PackLogo) => void | Promise<void>): Promise<Set<string>>;
+  readLogos(draw: DrawSvg, keep: (logo: PackLogo) => void | Promise<void>): Promise<Set<string>>;
 }
 
 /** `companies.json, 12, name`: places in a list count from one, as people do. */
@@ -136,16 +139,11 @@ async function readList<T extends { id: string }>(zip: ZipArchive, name: string,
 
 const PNG_START = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-/** The type of a picture that may be shown; null if it is not what its name says, or would weigh too much once drawn. */
-function logoType(key: string, data: Uint8Array): PackLogo['type'] | null {
-  if (key.endsWith('.png')) {
-    if (data.length < 24 || PNG_START.some((byte, i) => data[i] !== byte)) return null;
-    const view = new DataView(data.buffer, data.byteOffset);
-    return Math.max(view.getUint32(16), view.getUint32(20)) <= MAX_LOGO_SIDE ? 'image/png' : null;
-  }
-  const text = new TextDecoder().decode(data);
-  // Shown only as a picture, where scripts and links are dead: entities can still fill the memory.
-  return /<svg[\s>]/i.test(text) && !/<!ENTITY/i.test(text) ? 'image/svg+xml' : null;
+/** Whether it is a PNG of a size that can be drawn: a small file can be a picture that fills the memory. */
+function isGoodPng(data: Uint8Array): boolean {
+  if (data.length < 24 || PNG_START.some((byte, i) => data[i] !== byte)) return false;
+  const view = new DataView(data.buffer, data.byteOffset);
+  return Math.max(view.getUint32(16), view.getUint32(20)) <= MAX_LOGO_SIDE;
 }
 
 /** Throws `PackError`; stores nothing. */
@@ -165,11 +163,13 @@ export async function readRealPack(file: Blob): Promise<RealPack> {
       companies: await readList(zip, 'companies.json', companySchema, MAX_COMPANIES),
       people: await readList(zip, 'people.json', personSchema, MAX_PEOPLE),
     };
-    return { world, readLogos: (keep) => told(() => unpackLogos(zip, world.companies, keep)) };
+    return { world, readLogos: (draw, keep) => told(() => unpackLogos(zip, world.companies, draw, keep)) };
   });
 }
 
-async function unpackLogos(zip: ZipArchive, companies: RealCompany[], keep: (logo: PackLogo) => void | Promise<void>): Promise<Set<string>> {
+async function unpackLogos(
+  zip: ZipArchive, companies: RealCompany[], draw: DrawSvg, keep: (logo: PackLogo) => void | Promise<void>,
+): Promise<Set<string>> {
   const keys = [...new Set(companies.flatMap(({ logo }) => (logo === null ? [] : [logo])))];
   const leftOut = new Set<string>();
   const waiting = keys.values();
@@ -179,10 +179,14 @@ async function unpackLogos(zip: ZipArchive, companies: RealCompany[], keep: (log
         leftOut.add(key);
         continue;
       }
-      const data = await zip.read(key, MAX_LOGO_BYTES);
-      const type = logoType(key, data);
-      if (type === null) leftOut.add(key);
-      else await keep({ key, type, data });
+      // One that is damaged is only that one; too much in all is a reason to stop.
+      const data = await zip.read(key, MAX_LOGO_BYTES).catch((error: unknown) => {
+        if (error instanceof ZipError && error.code === 'damaged') return null;
+        throw error;
+      });
+      const png = data === null || key.endsWith('.png') ? data : await draw(data);
+      if (png === null || !isGoodPng(png)) leftOut.add(key);
+      else await keep({ key, png });
     }
   };
   // All of them, so that nothing is kept any more once this has failed.

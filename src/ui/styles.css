@@ -3070,3 +3070,11 @@ a.bell {
 .world-shelf > .quiet {
   margin-top: 10px;
 }
+
+.invented-notice {
+  flex: none;
+  padding: 4px var(--gutter);
+  color: var(--ink-soft);
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}

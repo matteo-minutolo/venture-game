@@ -4,7 +4,8 @@ import { openDB } from 'idb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { closePacks, importPack, listPacks, readLogo, readWorld, removePack } from '../../src/storage/packs';
 import { MAX_LOGO_BYTES, PackError } from '../../src/storage/realPack';
-import { company, filesOf, inventedPack, logo, person } from '../pack/invented';
+import type { DrawSvg } from '../../src/storage/realPack';
+import { company, filesOf, inventedPack, person } from '../pack/invented';
 import type { Invented } from '../pack/invented';
 import { zip } from '../pack/zip';
 import type { ZipFile } from '../pack/zip';
@@ -14,9 +15,21 @@ beforeEach(() => {
   globalThis.indexedDB = new IDBFactory();
 });
 
+/** A PNG as far as its header goes. */
+function png(width: number, height: number): Uint8Array<ArrayBuffer> {
+  const bytes = Buffer.alloc(33);
+  bytes.write('\x89PNG\r\n\x1a\n\0\0\0\rIHDR', 0, 'latin1');
+  bytes.writeUInt32BE(width, 16);
+  bytes.writeUInt32BE(height, 20);
+  return new Uint8Array(bytes);
+}
+
+/** Stands for the page, which draws what it trusts: here all but what says «brutto». */
+const draw: DrawSvg = async (svg) => (new TextDecoder().decode(svg).includes('brutto') ? null : png(256, 256));
+
 const blob = (bytes: Uint8Array<ArrayBuffer>) => new Blob([bytes]);
-const load = (what?: Invented) => importPack(blob(inventedPack(what)));
-const loadFiles = (files: ZipFile[]) => importPack(blob(zip(files)));
+const load = (what?: Invented) => importPack(blob(inventedPack(what)), draw);
+const loadFiles = (files: ZipFile[]) => importPack(blob(zip(files)), draw);
 /** The archive with one of its files written otherwise. */
 const withFile = (name: string, data: string) => filesOf().map((f) => (f.name === name ? { ...f, data } : f));
 
@@ -25,15 +38,6 @@ async function refusal(work: Promise<unknown>): Promise<PackError> {
   expect(error).toBeInstanceOf(PackError);
   expect(await listPacks()).toEqual([]);
   return error as PackError;
-}
-
-/** A PNG as far as its header goes. */
-function png(width: number, height: number): Uint8Array {
-  const bytes = Buffer.alloc(33);
-  bytes.write('\x89PNG\r\n\x1a\n\0\0\0\rIHDR', 0, 'latin1');
-  bytes.writeUInt32BE(width, 16);
-  bytes.writeUInt32BE(height, 20);
-  return bytes;
 }
 
 describe('a pack of real names', () => {
@@ -50,8 +54,9 @@ describe('a pack of real names', () => {
     expect(world.companies.map((c) => c.id)).toEqual(Array.from({ length: 42 }, (_, n) => `zorb-${n}`));
     expect(world.people[0]).toEqual(person(0, 'zorb-0'));
     const image = (await readLogo('mondo-di-prova', 'logos/zorb-3.svg'))!;
-    expect(image.type).toBe('image/svg+xml');
-    expect(await image.text()).toBe(logo(3));
+    // Drawn once and for all: what was written in the SVG is not kept.
+    expect(image.type).toBe('image/png');
+    expect(new Uint8Array(await image.arrayBuffer())).toEqual(png(256, 256));
   });
 
   it('counts of how many companies and people the file knows each value', async () => {
@@ -93,7 +98,7 @@ describe('a pack of real names', () => {
   it('sweeps away what a tab closed half way has left', async () => {
     await load({ id: 'altro' });
     const db = await openDB('venture-game-packs');
-    await db.put('logos', { at: 'mai-finito', key: 'logos/x.svg', type: 'image/png', data: new ArrayBuffer(4) });
+    await db.put('logos', { at: 'mai-finito', key: 'logos/x.svg', png: new ArrayBuffer(4) });
     await load();
     expect(await db.count('logos')).toBe(84);
     db.close();
@@ -101,7 +106,7 @@ describe('a pack of real names', () => {
 
   it('leaves the one there as it was when the new one is refused', async () => {
     await load();
-    await expect(importPack(blob(zip(withFile('people.json', '[{}]'))))).rejects.toBeInstanceOf(PackError);
+    await expect(importPack(blob(zip(withFile('people.json', '[{}]'))), draw)).rejects.toBeInstanceOf(PackError);
     expect(await listPacks()).toHaveLength(1);
     expect(await readLogo('mondo-di-prova', 'logos/zorb-4.svg')).not.toBeNull();
   });
@@ -113,9 +118,10 @@ describe('a pack of real names', () => {
       // A small file that would fill the memory once drawn.
       { name: 'logos/zorb-2.png', data: png(60_000, 60_000) },
       { name: 'logos/zorb-3.png', data: '<html>' },
-      { name: 'logos/zorb-4.svg', data: '<!DOCTYPE svg [<!ENTITY a "aaaa">]><svg xmlns="http://www.w3.org/2000/svg">&a;</svg>' },
+      { name: 'logos/zorb-4.svg', data: '<svg>brutto</svg>' },
       { name: 'logos/zorb-5.svg', data: `<svg>${' '.repeat(MAX_LOGO_BYTES)}</svg>` },
-      { name: 'logos/zorb-6.svg', data: 'solo testo' },
+      // Damaged: it is not as long as it says.
+      { name: 'logos/zorb-6.svg', data: '<svg/>', claims: 3 },
     ];
     const companies = [at(1), at(2), at(3), at(4, 'svg'), at(5, 'svg'), at(6, 'svg'), at(7), company(8, { logo: null })];
     const files = filesOf({ companies, people: [] }).filter((f) => !f.name.startsWith('logos/'));
@@ -126,18 +132,20 @@ describe('a pack of real names', () => {
   });
 
   it('is refused when it is not a pack at all', async () => {
-    expect((await refusal(importPack(new Blob(['ciao'])))).code).toBe('notZip');
-    expect((await refusal(importPack(new Blob([])))).code).toBe('notZip');
+    expect((await refusal(importPack(new Blob(['ciao']), draw))).code).toBe('notZip');
+    expect((await refusal(importPack(new Blob([]), draw))).code).toBe('notZip');
     expect((await refusal(loadFiles([{ name: 'foto.txt', data: 'x' }]))).code).toBe('missing');
     expect((await refusal(loadFiles(withFile('manifest.json', '{"format": 2}')))).code).toBe('wrongFormat');
+    const manifest = '{"format": 1, "id": "x", "title": "X", "createdOn": "2026-99-99"}';
+    expect((await refusal(loadFiles(withFile('manifest.json', manifest)))).detail).toBe('manifest.json, createdOn');
   });
 
   it('is refused when it is damaged, encrypted or cut short', async () => {
     const whole = inventedPack();
-    expect((await refusal(importPack(blob(whole.slice(0, whole.length - 200))))).code).toBe('notZip');
+    expect((await refusal(importPack(blob(whole.slice(0, whole.length - 200)), draw))).code).toBe('notZip');
     const holed = whole.slice();
     holed.fill(0xff, 60, 160);
-    expect((await refusal(importPack(blob(holed)))).code).toBe('damaged');
+    expect((await refusal(importPack(blob(holed), draw))).code).toBe('damaged');
     expect((await refusal(loadFiles(filesOf().map((f) => ({ ...f, flags: 1 }))))).code).toBe('damaged');
     expect((await refusal(loadFiles(withFile('companies.json', '[{')))).code).toBe('invalid');
   });

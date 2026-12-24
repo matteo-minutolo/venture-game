@@ -3,19 +3,28 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { listPacks, readLogo, removePack } from '../storage/packs';
 import type { PackMeta } from '../storage/packs';
 import { PackError } from '../storage/realPack';
-import type { PackAnswer } from '../worker/pack.worker';
+import type { FromPackWorker, ToPackWorker } from '../worker/packHandler';
+import { drawLogo } from './logoPicture';
 
 /** Reads the file and keeps it, in a worker of its own. Throws `PackError`. */
-async function loadPack(file: File): Promise<PackMeta> {
+async function loadPack(file: File, onLogo: () => void): Promise<PackMeta> {
   const worker = new Worker(new URL('../worker/pack.worker.ts', import.meta.url), { type: 'module' });
   try {
-    const answer = await new Promise<PackAnswer>((resolve, reject) => {
-      worker.onmessage = (e: MessageEvent<PackAnswer>) => resolve(e.data);
+    return await new Promise<PackMeta>((resolve, reject) => {
+      const send = (m: ToPackWorker) => worker.postMessage(m);
+      worker.onmessage = ({ data }: MessageEvent<FromPackWorker>) => {
+        if (data.t === 'loaded') resolve(data.meta);
+        else if (data.t === 'refused') reject(new PackError(data.code, data.detail));
+        else {
+          void drawLogo(data.svg).then((png) => {
+            send({ t: 'drawn', id: data.id, png });
+            onLogo();
+          });
+        }
+      };
       worker.onerror = (e) => reject(new PackError('unavailable', e.message));
-      worker.postMessage(file);
+      send({ t: 'load', file });
     });
-    if (!answer.ok) throw new PackError(answer.code, answer.detail);
-    return answer.meta;
   } finally {
     worker.terminate();
   }
@@ -26,6 +35,8 @@ export interface PackShelf {
   packs: PackMeta[] | null;
   /** While a file is being read and checked. */
   reading: boolean;
+  /** The logos drawn so far of the file being read, told now and then: thousands take a while. */
+  drawn: number;
   problem: unknown;
   /** Reads the list again: another tab may have changed it. */
   refresh(): void;
@@ -39,6 +50,7 @@ export interface PackShelf {
 export function usePacks(): PackShelf {
   const [packs, setPacks] = useState<PackMeta[] | null>(null);
   const [reading, setReading] = useState(false);
+  const [drawn, setDrawn] = useState(0);
   const [problem, setProblem] = useState<unknown>(null);
   // Without storage there are none; it is said to whoever loads one.
   const refresh = useCallback(() => void listPacks().then(setPacks, () => setPacks([])), []);
@@ -51,7 +63,8 @@ export function usePacks(): PackShelf {
       await work();
       return true;
     } catch (error) {
-      console.warn(error);
+      // The rest may quote the file, which is the player's own business.
+      console.warn(error instanceof PackError ? error.code : error);
       setProblem(error);
       return false;
     } finally {
@@ -62,13 +75,19 @@ export function usePacks(): PackShelf {
   return {
     packs,
     reading,
+    drawn,
     problem,
     refresh,
     async load(file, old) {
       let loaded: PackMeta | null = null;
       setReading(true);
+      setDrawn(0);
+      let count = 0;
       await change(async () => {
-        loaded = await loadPack(file);
+        loaded = await loadPack(file, () => {
+          count += 1;
+          if (count % 50 === 0) setDrawn(count);
+        });
         // One with the same id has taken its place already.
         if (old !== undefined && old.id !== loaded.id) await removePack(old.id);
       });

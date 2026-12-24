@@ -2,11 +2,14 @@
 import { circle, rect, regular } from '../../geometry';
 import { blob, box, cut, cutLine, fill, fine, mirrored, place, polygon, stroke, times, type Drawing } from '../pen';
 import type { LetterSubject } from './scritta/info';
+import { RINGS } from './scritta/rings';
 import { ROUND } from './scritta/round';
+import { SLOPES } from './scritta/slopes';
+import { STEMS } from './scritta/stems';
 import { STRAIGHT } from './scritta/straight';
 
 /** The catalogue, with the letters that each subject can replace. */
-export const SCRITTA_1: Record<string, LetterSubject> = { ...ROUND, ...STRAIGHT };
+export const SCRITTA_1: Record<string, LetterSubject> = { ...ROUND, ...STRAIGHT, ...RINGS, ...STEMS, ...SLOPES };
 
 export const SCRITTA: Record<string, Drawing> = {
   // A

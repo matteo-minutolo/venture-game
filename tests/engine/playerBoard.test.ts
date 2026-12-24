@@ -828,12 +828,12 @@ describe('what a shareholder without a seat asks a board', () => {
 describe('a world without a player', () => {
   const fingerprint = (w: World) => createHash('sha256').update(JSON.stringify(w)).digest('hex');
 
-  it('is the one it was when it was last changed on purpose', () => {
+  it('is the one it was when the five changes after delivery 2A were calibrated', () => {
     const a = createWorld(loadDataPack(rawFittizioIt), { seed: 9, scale: 0.1 });
     advanceDays(a, 400);
-    // Pinned, where it used to be compared with a second run of the same code: taken at the end of delivery 2A and again
-    // with version 8, with the fingerprints of sameWorld.test.ts and for the same reasons. The pack is left out: a parameter added later is no change of this world.
-    expect(fingerprint({ ...a, pack: null } as unknown as World)).toBe('d45791aa44dba896f6ff1cbb997c776f68b486730f1c3976c06c524e57c56ef7');
+    // Pinned, where it used to be compared with a second run of the same code: taken with the fingerprints of
+    // sameWorld.test.ts, and for the same reasons. The pack is left out: a parameter added later is no change of this world.
+    expect(fingerprint({ ...a, pack: null } as unknown as World)).toBe('421e7e95e6dafa02f892dc20a24552a1a01e53ee481d793ec85753553abd85b1');
     // What is the player's alone has left no trace: nobody was told of a seat. The funds do ask for theirs (R73).
     expect(Object.values(a.rounds).length).toBeGreaterThan(0);
     expect(Object.values(a.companies).flatMap((c) => c.board?.investorRights ?? []).length).toBeGreaterThan(0);

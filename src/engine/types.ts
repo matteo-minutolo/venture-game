@@ -47,47 +47,6 @@ export interface Person {
   isPlayer: boolean;
 }
 
-/** A post somebody held; the name of the company is copied, for the company may be forgotten. */
-export interface PastPost {
-  companyId: Id;
-  companyName: string;
-  kind: RoleKind;
-  /** Of an executive; null otherwise. */
-  area: ExecArea | null;
-  from: Day;
-  to: Day;
-  /** Whether the company was then listed or established. */
-  major: boolean;
-}
-
-/** What stays of somebody who has died and mattered, or is still named somewhere (kept by memory.ts). */
-export interface Past {
-  id: Id;
-  firstName: string;
-  lastName: string;
-  sex: 'm' | 'f';
-  birthDay: Day;
-  deathDay: Day;
-  familyId: Id;
-  /** Ids that may be of nobody the world remembers: whoever reads them shows what there is. */
-  parentIds: Id[];
-  spouseIds: Id[];
-  childIds: Id[];
-  /** The most important first (see careers.ts). */
-  posts: PastPost[];
-  /** What everybody could tell they were worth when they died; null if they were not in the league table, or nobody wrote it down. */
-  wealth: { low: Cents; high: Cents } | null;
-  /** 0..1, to the hundredth: public, like that of the living. */
-  fame: number;
-  /**
-   * Why they are remembered: they were the player, of the player's family, had to do with
-   * the player, led a listed or established company, owned a tenth or more of a listed one,
-   * were famous, or among the richest who died that year. With no reason, the record
-   * stays only while something in the world names them.
-   */
-  why: ('player' | 'kin' | 'met' | 'leader' | 'owner' | 'famous' | 'rich')[];
-}
-
 export interface Family {
   id: Id;
   name: string;
@@ -229,24 +188,8 @@ export interface Company {
   pendingMotionIds: Id[];
   /** Its latest funding round, as long as `world.rounds` remembers it (kept by rounds.ts). */
   lastRoundId: Id | null;
-  /** Something new is coming for its customers, or has overtaken it; absent otherwise (kept by longRun.ts). */
-  challenge?: Challenge;
   /** Last 120 months. */
   history: MonthPoint[];
-}
-
-/** How a long established company is overtaken: signs that everybody sees, then the fall. */
-export interface Challenge {
-  /** Since when everybody can see it coming. */
-  sinceDay: Day;
-  /** From when its product is worth less and customers leave; hidden, like all that follows. */
-  fallsOn: Day;
-  endsOn: Day;
-  /** What is left of the idea it was founded on, 0..1. */
-  keep: number;
-  fallen: boolean;
-  /** How well the company has answered, 0..1: 0 it does nothing, 1 the fall never comes. */
-  answer: number;
 }
 
 export interface MonthPoint {
@@ -401,8 +344,6 @@ export interface Tombstone {
   endedDay: Day;
   fate: 'bankrupt' | 'acquired' | 'liquidated';
   acquirerId?: Id;
-  /** It was listed or established when it ended, or may have been in a game that did not write it down: remembered for ever, like one the player has held. */
-  major?: true;
 }
 
 export type NewsKind =
@@ -410,8 +351,7 @@ export type NewsKind =
   | 'bankrupt' | 'liquidated' | 'ceoChanged' | 'motionOpened' | 'motionResolved' | 'death'
   | 'playerTrade' | 'playerForcedSale' | 'pendingCancelled' | 'playerAllotment' | 'playerDividend'
   | 'bidReceived' | 'doubled' | 'sectorPhase'
-  | 'execHired' | 'execLeft' | 'courseChanged' | 'chairElected' | 'seatChanged'
-  | 'playerYear' | 'split' | 'challenged' | 'overtaken' | 'heldOff';
+  | 'execHired' | 'execLeft' | 'courseChanged' | 'chairElected' | 'seatChanged';
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -422,16 +362,12 @@ export interface News {
   personId: Id | null;
   /** Details by kind; the text itself is written by the UI. */
   data: Record<string, number | string>;
-  /**
-   * About the player or a company they held then: kept whole for ten years; after that what
-   * marked their life stays, and the rest becomes one entry a year for each company.
-   */
+  /** About the player or a company they held then; such entries are never dropped. */
   concernsPlayer: boolean;
 }
 
 /** What a company's story tells of. */
-export type StoryKind =
-  | 'round' | 'roundFailed' | 'ceo' | 'ipo' | 'takenOver' | 'bought' | 'doubled' | 'challenged' | 'overtaken' | 'heldOff';
+export type StoryKind = 'round' | 'roundFailed' | 'ceo' | 'ipo' | 'takenOver' | 'bought' | 'doubled';
 
 /** Something everybody could see happen to a company (kept by story.ts): never an amount. */
 export interface StoryEvent {
@@ -555,25 +491,15 @@ export interface PlayerState {
   bids: Record<Id, Bid>;
   /** By company, the day from which the stake has been enough to see it from within. */
   insiderSince: Record<Id, Day>;
-  /** Whoever the player has had to do with and is alive, and since when (kept by careers.ts). */
-  met: Record<Id, Day>;
-  /** Every company the player has ever held shares of, gone or not, and the day they first did. */
-  everHeld: Record<Id, Day>;
-  /** By company held: what its dividends have brought since the holding began, after tax, and the tax. */
-  received: Record<Id, { net: Cents; tax: Cents }>;
   /** Monthly, as far as the player can tell what they own is worth; the last 600. */
   netWorthHistory: { day: Day; value: Cents }[];
-  /** The same each 1 January, for ever. */
-  longWorth: { day: Day; value: Cents }[];
-  /** One point each 1 January, for ever, and whom it is about: a dynasty is played by several people. */
-  careerHistory: { day: Day; personId: Id; fame: number; skill: number }[];
+  /** One point each 1 January, the last 100: for the career screen. */
+  careerHistory: { day: Day; fame: number; skill: number }[];
 }
 
 export interface World {
   version: number;
   seed: number;
-  /** Size of the world relative to that of the data pack: as many companies are born each year in proportion. */
-  scale: number;
   /** World content and tunable parameters, fixed at creation. */
   pack: DataPack;
   day: Day;
@@ -583,10 +509,6 @@ export interface World {
   cash: Record<Id, Cents>;
   persons: Record<Id, Person>;
   families: Record<Id, Family>;
-  /** The dead who are remembered; none of them is in `persons` (kept by memory.ts). */
-  past: Record<Id, Past>;
-  /** By living person, the posts that ended and are worth telling (kept by careers.ts). */
-  careers: Record<Id, PastPost[]>;
   /**
    * By person, the posts they hold (kept by roles.ts): each list by ascending company,
    * then kind, then area; nobody without a post is listed.

@@ -272,7 +272,7 @@ describe('sim handler', () => {
     handler.handle({ t: 'speed', speed: 'max' });
     handler.handle({ t: 'load', world: json });
     expect(handler.speed).toBe(0);
-    expect(serialize(handler.world!)).toBe(json);
+    expect(JSON.stringify(handler.world)).toBe(json);
   });
 
   it.each([

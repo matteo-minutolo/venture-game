@@ -12,12 +12,10 @@ import { stepFundsYear } from './investors';
 import {
   dividendDue, endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
 } from './lifecycle';
-import { executeIpo, maybeProposeIpo, resetDailyTrading, splitDearShares, stepPricesDay } from './listed';
+import { executeIpo, maybeProposeIpo, resetDailyTrading, stepPricesDay } from './listed';
 import { stepCycles } from './cycles';
-import { stepChallengesYear } from './longRun';
 import { stepMacro, stepMarkets } from './macro';
 import { stepBoardsQuarter, voteOfAnyone } from './meetings';
-import { tidyMemory, rememberThoseWhoDied } from './memory';
 import { executeAcquisition, openAcquisitionVote, stepAcquisitionsMonth } from './mna';
 import { addNews } from './news';
 import { cancelPendingOn } from './pending';
@@ -258,12 +256,7 @@ export function buryDead(w: World, personId: Id): void {
 }
 
 function stepYear(w: World): void {
-  const died = stepPeopleYear(w);
-  // Before any estate is settled: what each of them held and led is still theirs.
-  rememberThoseWhoDied(w, died);
-  for (const personId of died) buryDead(w, personId);
-  tidyMemory(w);
-  stepChallengesYear(w);
+  for (const personId of stepPeopleYear(w)) buryDead(w, personId);
   stepFameYear(w);
   stepFundsYear(w);
   forEachCompany(w, (c) => maybeProposeDividend(w, c));
@@ -295,8 +288,6 @@ export function advanceDay(w: World): void {
   // The boards with an item being voted, or decided and not carried out, when the day began.
   const voting = new Set<Id>();
   stepDay(w, voting);
-  // Before anything new is put to the vote today: a vote of the shareholders makes it wait.
-  if (isYearStart(w.day)) splitDearShares(w);
   if (isMonthStart(w.day)) stepMonth(w);
   if (isQuarterStart(w.day)) {
     stepBoardsQuarter(w);

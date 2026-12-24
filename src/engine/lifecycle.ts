@@ -1,12 +1,10 @@
 /** Birth, yearly dividends, distress and death of companies. */
-import { isMajor } from './careers';
 import { cancelAllShares, holdersOf, issueShares } from './captable';
 import { sectorById } from './datapack';
 import { onCompanyEvent } from './fame';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { nameTarget } from './knowledge';
 import { balance, newId, transfer } from './ledger';
-import { birthsFactor } from './longRun';
 import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
 import { createPerson } from './people';
@@ -33,7 +31,7 @@ const QUALITY = { mean: 0.45, sd: 0.2, min: 0.02, max: 0.98 };
 const NAME_ATTEMPTS = 10;
 
 /**
- * How many companies the world still knows bear each name, live or ended, kept beside the world and never saved:
+ * How many live companies bear each name, kept beside the world and never saved:
  * comparing a new name with every company is too slow in a large world.
  */
 interface NameCount {
@@ -56,35 +54,22 @@ function namesOf(w: World): Map<string, number> {
     const { name } = w.companies[id]!;
     byName.set(name, (byName.get(name) ?? 0) + 1);
   }
-  for (const key in w.tombstones) {
-    const { name } = w.tombstones[key]!;
-    byName.set(name, (byName.get(name) ?? 0) + 1);
-  }
   nameCounts.set(w, { companyIds: w.companyIds, companies: w.companyIds.length, byName });
   return byName;
 }
 
-/** Tells the count of names that a company was added to the list of the world, or left it for the ended ones, where it keeps its name. */
+/** Tells the count of names that a company was added to, or removed from, the list of the world. */
 function countName(w: World, name: string, change: 1 | -1): void {
   const known = nameCounts.get(w);
   // Out of step already: it will be made anew when next asked for.
   if (known?.companyIds !== w.companyIds || known.companies !== w.companyIds.length - change) return;
-  if (change === 1) known.byName.set(name, (known.byName.get(name) ?? 0) + 1);
+  const count = (known.byName.get(name) ?? 0) + change;
+  if (count > 0) known.byName.set(name, count);
+  else known.byName.delete(name);
   known.companies += change;
 }
 
-/** Forgets an ended company: its name is free again. */
-export function dropTombstone(w: World, companyId: Id): void {
-  const tombstone = w.tombstones[companyId];
-  if (tombstone === undefined) return;
-  delete w.tombstones[companyId];
-  const names = nameCounts.get(w)?.byName;
-  const left = (names?.get(tombstone.name) ?? 0) - 1;
-  if (left > 0) names?.set(tombstone.name, left);
-  else names?.delete(tombstone.name);
-}
-
-/** A name that no company has or has had, as far as the world remembers: a link to an ended one leads to nobody else. */
+/** A name no live company has. */
 function companyName(w: World): string {
   const { companyPrefix, companySuffix } = w.pack.names;
   const names = namesOf(w);
@@ -189,13 +174,9 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
 /** Living people who may found again: not the player, nobody who leads a company or works at the top of one. */
 function possibleFounders(w: World): Id[] {
   const works = (id: Id) => rolesOf(w, id).some((r) => r.kind === 'ceo' || r.kind === 'cLevel');
-  const found: Id[] = [];
-  // Keys that are ids are read in ascending order; everybody is asked about every month, so without a list for each question.
-  for (const key in w.persons) {
-    const { id, deathDay, isPlayer } = w.persons[key]!;
-    if (deathDay === null && !isPlayer && id !== w.playerId && (w.roles[id] === undefined || !works(id))) found.push(id);
-  }
-  return found;
+  return Object.values(w.persons)
+    .filter((p) => p.deathDay === null && !p.isPlayer && p.id !== w.playerId && !works(p.id))
+    .map((p) => p.id);
 }
 
 /** Someone starting out, with the savings they bring. */
@@ -217,7 +198,7 @@ export function stepFoundingMonth(w: World): void {
   };
 
   for (const sector of w.pack.sectors) {
-    const expected = Math.max(0, ((w.scale * sector.foundingRate) / 12) * mood * (1 + cycle.founding * w.markets[sector.id]!.mood) * birthsFactor(w, sector.id));
+    const expected = Math.max(0, (sector.foundingRate / 12) * mood * (1 + cycle.founding * w.markets[sector.id]!.mood));
     const count = Math.floor(expected) + (chance(w, expected % 1) ? 1 : 0);
     for (let i = 0; i < count; i++) {
       const founders = Array.from({ length: randInt(w, 1, MAX_FOUNDERS) }, founder);
@@ -337,7 +318,7 @@ export function endCompany(
   const acquirer: { acquirerId?: Id } = {};
   if (acquirerId !== undefined) acquirer.acquirerId = acquirerId;
   w.tombstones[companyId] = {
-    id: companyId, name, sectorId, foundedDay, endedDay: w.day, fate, ...acquirer, ...(isMajor(company) && { major: true as const }),
+    id: companyId, name, sectorId, foundedDay, endedDay: w.day, fate, ...acquirer,
   };
   delete w.companies[companyId];
   forgetStory(w, companyId);

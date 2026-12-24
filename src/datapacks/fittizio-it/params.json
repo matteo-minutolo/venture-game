@@ -58,7 +58,7 @@
     "baseGrowth": {
       "idea": 0,
       "seed": 0.004,
-      "early": -0.022,
+      "early": -0.0215,
       "growth": -0.0185,
       "mature": -0.0028,
       "decline": -0.015
@@ -109,8 +109,8 @@
     "declineYoYThreshold": 0.08,
     "overheadM": {
       "idea": 300000,
-      "seed": 600000,
-      "early": 1500000,
+      "seed": 570000,
+      "early": 1450000,
       "growth": 4000000,
       "mature": 8000000,
       "decline": 1000000
@@ -246,17 +246,6 @@
     "listingBuyerDiscount": 0.8,
     "bids": { "perYear": 0.6, "perStar": 0.4, "price": [0.8, 0.95], "days": 14 },
     "growthNews": { "minRevenueY": 60000000, "sizeSpread": 1.5 },
-    "long": {
-      "fromDay": null,
-      "ramp": [30, 60],
-      "marketsFade": [50, 100],
-      "room": { "from": 0.3, "push": 0.04, "max": 0.012, "thinBelow": 0.12, "thinPush": 0.01, "thinBirths": 1 },
-      "ageingM": 0.001,
-      "overtaken": {
-        "afterYears": 30, "hazardY": 0.02, "perShare": 0.5, "hazardMax": 0.12,
-        "warningMonths": [12, 24], "keep": [0.4, 0.8], "months": [24, 60], "lossM": 0.03, "foreseen": 0.5
-      }
-    },
     "dividendPayout": 0.4,
     "dividendReserveMonths": 2,
     "mna": {
@@ -370,7 +359,7 @@
       "perFame": 0.5,
       "slack": 0.25
     },
-    "execSalaryM": { "idea": 300000, "seed": 300000, "early": 500000, "growth": 1000000, "mature": 1800000, "decline": 800000 },
+    "execSalaryM": { "idea": 300000, "seed": 250000, "early": 500000, "growth": 1000000, "mature": 1800000, "decline": 800000 },
     "ceoPayM": { "idea": 0, "seed": 200000, "early": 450000, "growth": 1200000, "mature": 2500000, "decline": 1000000 },
     "salaryPerStar": 0.15,
     "livingShare": 0.7,
@@ -436,7 +425,7 @@
       "resignedInCrisis": -0.05
     },
     "yearly": { "healthyCeo": 0.02, "doubled": 0.04, "richList": 0.02 },
-    "gainsShrinkAbove": 0.7,
+    "gainsShrinkAbove": 0.75,
     "gainAtTop": 0.7,
     "richListPerCompany": 0.05,
     "chairShare": 0.5,

@@ -20,11 +20,6 @@ export interface Header {
   /** Bids for the player's private shares that await an answer, ascending. */
   pendingBidIds: Id[];
   gameOver: boolean;
-  /**
-   * On the day a game begun before the rules that keep the economy within bounds is opened
-   * with them (see longRun.ts): the player is told once. Absent on any other.
-   */
-  newRules?: true;
 }
 
 export interface CompanyRow {
@@ -221,31 +216,17 @@ export interface AskedView {
 export interface PersonView {
   id: Id;
   name: string;
-  /** Of somebody dead, the age they died at. */
   age: number;
-  bornIso: string;
   alive: boolean;
-  /** Null for the living. */
-  diedIso: string | null;
   isPlayer: boolean;
   fameStars: number;
-  /**
-   * A range at least one star wide; exact only for the player looking at themself. Null
-   * for the dead: what nobody knew while they lived is not told after.
-   */
-  skillStars: { low: number; high: number } | null;
-  /** What everybody could tell they were worth when they died; null for the living, or if nobody wrote it down. */
-  wealthAtDeath: Estimate | null;
+  /** A range at least one star wide; exact only for the player looking at themself. */
+  skillStars: { low: number; high: number };
   /** Points of attention their posts take, and the limit beyond which their operative posts are worth less. */
   attention: number;
   attentionLimit: number;
   /** Their posts in live companies: by ascending company, then post. */
   roles: { companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null; sinceIso: string }[];
-  /**
-   * Posts they held and that are worth telling, the latest first; `companyId` is null for a
-   * company of which nothing is left but the name.
-   */
-  pastRoles: { companyId: Id | null; companyName: string; kind: RoleKind; area: ExecArea | null; fromIso: string; toIso: string }[];
 }
 
 export interface FameRow {

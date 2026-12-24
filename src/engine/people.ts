@@ -5,8 +5,7 @@ import { initialFame } from './fame';
 import { balance, newId, transfer } from './ledger';
 import { chance, pick, randInt, randNormal } from './rng';
 import { withdrawAll } from './rounds';
-import { WORLD } from './types';
-import type { Cents, Family, Id, Past, Person, World } from './types';
+import type { Family, Id, Person, World } from './types';
 
 const ADULT_AGE = 18;
 /** [youngest, oldest] age of a newly created person, and of a newly created heir. */
@@ -21,18 +20,10 @@ export function randomBirthDay(w: World, [min, max]: readonly [number, number]):
   return w.day - Math.ceil(years * DAYS_PER_YEAR) - 2 - randInt(w, 0, 360);
 }
 
-/**
- * Whoever the id is of: somebody alive, or what is remembered of somebody dead; null for
- * an id that is nobody's, or of whom nothing is left. The only way a view asks who somebody is.
- */
-export function whoIs(w: World, id: Id): Person | Past | null {
-  return w.persons[id] ?? w.past[id] ?? null;
-}
-
-/** The full name of a person, alive or remembered; null otherwise. */
+/** The full name of a person; null for an id that is nobody's. */
 export function personName(w: World, id: Id): string | null {
-  const p = whoIs(w, id);
-  return p === null ? null : `${p.firstName} ${p.lastName}`;
+  const p = w.persons[id];
+  return p === undefined ? null : `${p.firstName} ${p.lastName}`;
 }
 
 function createFamily(w: World, name: string): Family {
@@ -78,7 +69,7 @@ export function createPerson(
 }
 
 /** Completed years; for the dead, the age they died at. */
-export function age(w: World, p: Pick<Person, 'birthDay' | 'deathDay'>): number {
+export function age(w: World, p: Person): number {
   return yearsBetween(p.birthDay, p.deathDay ?? w.day);
 }
 
@@ -108,28 +99,17 @@ export function stepPeopleYear(w: World): Id[] {
   return died;
 }
 
-/** The least cash that calls for an heir where there are no relatives, no shares and nobody who invests. */
-export const ESTATE_FOR_AN_HEIR: Cents = 5_000_000_00;
-
-/** Whether what the dead leaves must go to somebody, even if somebody has to be found. */
-function callsForHeir(w: World, dead: Person): boolean {
-  return w.holdings[dead.id] !== undefined || w.investorProfiles[dead.id] !== undefined
-    || balance(w, dead.id) >= ESTATE_FOR_AN_HEIR;
-}
-
-/**
- * The oldest living adult of the family, never the player; or else somebody new, if what
- * is left calls for it. Null if the line ends here.
- */
-function heirOf(w: World, dead: Person): Person | null {
+/** The oldest living adult of the family, or else a new one; never the player. */
+function heirOf(w: World, dead: Person): Person {
   // Relatives who died on the same day may still be waiting for their own `settleDeath`.
   const [eldest] = w.families[dead.familyId]!.memberIds
     .map((id) => w.persons[id]!)
     .filter((p) => p.deathDay === null && !p.isPlayer && age(w, p) >= ADULT_AGE)
     .sort((a, b) => a.birthDay - b.birthDay || a.id - b.id);
-  if (eldest !== undefined) return eldest;
-  if (!callsForHeir(w, dead)) return null;
-  return createPerson(w, { familyId: dead.familyId, birthDay: randomBirthDay(w, NEW_HEIR_AGE) });
+  return (
+    eldest ??
+    createPerson(w, { familyId: dead.familyId, birthDay: randomBirthDay(w, NEW_HEIR_AGE) })
+  );
 }
 
 /** An angel's heir takes over as investor, unless they already invest. */
@@ -142,8 +122,7 @@ function passInvestorProfile(w: World, dead: Person, heir: Person): void {
 }
 
 /**
- * Passes everything a dead person holds to an heir, or, where the line ends, their
- * savings to the world: there is nothing else then. The posts they held are not
+ * Passes everything a dead person holds to an heir. The posts they held are not
  * touched here: the caller then calls `leaveAllPosts` (team.ts) for them.
  */
 export function settleDeath(w: World, personId: Id): void {
@@ -153,17 +132,10 @@ export function settleDeath(w: World, personId: Id): void {
 
   const family = w.families[dead.familyId]!;
   family.memberIds = family.memberIds.filter((id) => id !== dead.id);
+  const heir = heirOf(w, dead);
+  passInvestorProfile(w, dead, heir);
   // The dead subscribe to nothing: what they had in escrow is inherited as cash.
   withdrawAll(w, dead.id);
-  const heir = heirOf(w, dead);
-  if (heir === null) {
-    const left = balance(w, dead.id);
-    // Only the player can owe money.
-    if (left >= 0) transfer(w, dead.id, WORLD, left, 'inheritance');
-    else transfer(w, WORLD, dead.id, -left, 'inheritance');
-    return;
-  }
-  passInvestorProfile(w, dead, heir);
   const cash = balance(w, dead.id);
   if (cash >= 0) transfer(w, dead.id, heir.id, cash, 'inheritance');
   else transfer(w, heir.id, dead.id, -cash, 'inheritance');

@@ -119,11 +119,6 @@ const newsTag: Record<NewsKind, string> = {
   courseChanged: 'Rotta',
   chairElected: 'Consiglio',
   seatChanged: 'Consiglio',
-  playerYear: 'Riepilogo',
-  split: 'Azioni',
-  challenged: 'Concorrenza',
-  overtaken: 'Concorrenza',
-  heldOff: 'Concorrenza',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -172,11 +167,6 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   courseChanged: { plain: '{company} cambia rotta.' },
   chairElected: { plain: 'Il consiglio di {company} elegge un nuovo Presidente.' },
   seatChanged: { plain: 'Cambiano i tuoi posti nel consiglio di {company}.' },
-  challenged: { plain: 'Qualcosa di nuovo attira i clienti di {company}: entro un paio d’anni rischia di essere superata.' },
-  overtaken: { plain: '{company} è stata superata: il suo prodotto non è più il migliore e per qualche anno perderà clienti.' },
-  heldOff: { plain: '{company} ha tenuto testa ai concorrenti nuovi: resta dov’era.' },
-  split: { plain: '{company} divide le sue azioni: ognuna di quelle che avevi ora sono {ratio}, e ognuna vale in proporzione di meno. Quello che possiedi non cambia.' },
-  playerYear: { plain: 'Il tuo {year} in {company}.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -339,9 +329,6 @@ const profile = {
     ceo: '{name} diventa amministratore delegato.',
     ceoUnknown: 'Cambia amministratore delegato.',
     ipo: 'Si quota in borsa.',
-    challenged: 'Qualcosa di nuovo comincia ad attirare i suoi clienti.',
-    overtaken: 'È superata da concorrenti più nuovi e perde clienti.',
-    heldOff: 'Tiene testa ai concorrenti nuovi.',
     takenOver: '{name} ne compra tutte le azioni.',
     takenOverUnknown: 'Un fondo ne compra tutte le azioni.',
     bought: 'Acquisisce {name}.',
@@ -625,11 +612,10 @@ const boardPreview = {
 
 /** The card of a person. */
 const person = {
-  unknown: 'Di questa persona non resta traccia: non aveva più parte in nessuna azienda e nessuno ne ha tenuto memoria.',
+  unknown: 'Questa persona non esiste.',
   me: 'Tu',
   age: '{n} anni',
   dead: 'Non è più in vita',
-  life: '{born} – {died}, {n} anni',
   fame: 'Fama',
   fameHelp:
     'La fama è pubblica e uguale per tutti. Nasce dai risultati: la alzano le aziende portate a crescere, vendute bene o quotate; la abbassano fallimenti e rimozioni.',
@@ -650,11 +636,6 @@ const person = {
   since: 'dal {date}',
   overLimit: 'Oltre il limite: rende meno in ogni incarico operativo.',
   overLimitRule: 'Oltre il limite una persona rende meno in ogni incarico operativo.',
-  wealth: 'Patrimonio alla morte',
-  wealthHelp: 'Quello che diceva la classifica delle persone più ricche nel giorno della sua morte. Di chi non era tra le prime cento non è noto.',
-  wealthUnknown: 'Non è noto',
-  pastRoles: 'Incarichi passati',
-  fromTo: 'dal {from} al {to}',
   roles: 'Incarichi',
   noRoles: 'Oggi non ha incarichi in nessuna azienda.',
   noRolesMine: 'Oggi non hai incarichi in nessuna azienda. Con un posto in consiglio lo trovi qui.',
@@ -1215,8 +1196,6 @@ export const it = {
     myPart: 'La tua parte: {amount}',
     closesOn: 'si chiude il {date}, {left}',
     toRound: 'Vedi e sottoscrivi',
-    newRules:
-      'In questa partita entrano a poco a poco, in trent’anni di gioco, regole nuove per l’economia: i mercati non crescono più senza fine, le aziende più grandi possono essere superate, le tue comprese, e il denaro fermo torna a girare. I valori di tutti cambieranno piano.',
     roundNotice: {
       opened: {
         one: '{company} ha aperto un aumento di capitale: puoi sottoscrivere la tua parte entro il {date}.',
@@ -1588,14 +1567,6 @@ export const it = {
     allotted: 'Ricevi {shares} di {company} per {paid}.',
     allottedInPart: 'Ricevi {shares} di {company} per {paid}: ti tornano {refunded}.',
     notAllotted: 'Non ricevi azioni di {company}: ti tornano {refunded}.',
-    /** Many entries of long ago in one: what each part says, if there was any of it. */
-    year: {
-      start: 'Il tuo {year} in {company}:',
-      net: 'dividendi {net}, tolte le imposte ({tax})',
-      bought: 'acquisti per {bought}',
-      sold: 'vendite per {sold}',
-      forced: 'vendite forzate per {forced}',
-    },
     dividendReceived: 'Ricevi da {company} {net} di dividendi, tolte le imposte.',
     bidReceived: 'Un investitore offre {price} per azione per {shares} di {company} che possiedi.',
     cancelled: {

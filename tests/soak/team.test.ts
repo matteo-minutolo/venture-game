@@ -8,6 +8,7 @@ import { advanceDays, stats } from '../../scripts/soak';
 import type { TeamStats } from '../../scripts/soak';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { checkInvariants, createWorld, loadDataPack } from '../../src/engine';
+import { game } from './games';
 import { soakSeeds } from './players';
 
 const pack = loadDataPack(rawFittizioIt);
@@ -15,12 +16,14 @@ const teams: TeamStats[] = [];
 
 beforeAll(() => {
   for (const seed of soakSeeds(3)) {
-    const w = createWorld(pack, { seed });
-    for (let month = 0; month < 30 * 12; month++) {
-      advanceDays(w, 30);
-      expect(checkInvariants(w)).toEqual([]);
-    }
-    teams.push(stats(w).team);
+    teams.push(game(`teams of a world left alone for 30 years, seed ${seed}`, () => {
+      const w = createWorld(pack, { seed });
+      for (let month = 0; month < 30 * 12; month++) {
+        advanceDays(w, 30);
+        expect(checkInvariants(w)).toEqual([]);
+      }
+      return stats(w).team;
+    })!);
     console.log(`seed ${seed}:`, JSON.stringify(teams.at(-1)));
   }
 }, 1_500_000);

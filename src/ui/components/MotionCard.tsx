@@ -307,6 +307,7 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
         {!isBoard && <p className="num">{fill(t.weight, { stake: fmtStake(motion.myStake) })}</p>}
         {motion.deferred && <p className="decides">{fill(t.deferredTo, { date: fmtDate(motion.votingFromIso) })}</p>}
         {waitsForMeeting && !motion.deferred && <p className="decides">{fill(t.atMeeting, { date: fmtDate(motion.votingFromIso) })}</p>}
+        {motion.askedByMost && !motion.deferred && <p className="quiet">{t.cannotPutOff}</p>}
         {isBoard ? <HeadsSoFar motion={motion} /> : <VotesSoFar {...motion} />}
         {waitsForMeeting ? (
           // Nobody votes before the meeting.

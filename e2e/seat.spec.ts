@@ -76,7 +76,8 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   await expect(governo.getByTestId('board-seats').locator('li')).toHaveCount(5);
   await page.getByTestId('seat-notice').getByRole('button', { name: 'Chiudi' }).click();
 
-  // Asking for another course is not deciding it: the item waits for the meeting, and the Chair may put it off once.
+  // Asking for another course is not deciding it: the item waits for the meeting, and with most of the heads
+  // behind it the Chair may not put it off.
   await expect(governo).toContainText('Equilibrio');
   await governo.getByRole('button', { name: 'Chiedi «Crescita»' }).click();
   await expect(page.getByRole('dialog')).toContainText('Chiedere non è decidere');
@@ -85,15 +86,16 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   await link(page, 'Decisioni').click();
   const item = page.getByTestId('board-meetings').locator('[data-kind="course"]');
   await expect(item).toContainText('Se ne discute nella riunione del 1 apr 2027.');
+  await expect(item).toContainText('Lo chiede la maggioranza dei consiglieri: il Presidente non può rinviarlo.');
   await expect(item).toContainText('Voti con 3 posti: il tuo e quello di chi siede per tuo conto.');
   await expect(item.getByRole('button', { name: 'Favorevole' })).toHaveCount(0);
 
-  // Time stops by itself on the day the board meets to vote on it, a quarter later than first said.
+  // Time stops by itself on the day the board meets to vote on it: the one first said.
   await page.keyboard.press('3');
   await expect(page.getByTestId('decision-notice')).toBeVisible({ timeout: 90_000 });
   await expect(button(page, 'Pausa')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('date')).toHaveText('1 lug 2027');
-  await expect(item).toContainText('Rinviato dal Presidente alla riunione del 1 lug 2027. Può farlo una volta sola.');
+  await expect(page.getByTestId('date')).toHaveText('1 apr 2027');
+  await expect(item).not.toContainText('Rinviato');
   await expect(item).toContainText('Con il tuo voto la proposta passa subito');
   await expect(item).toContainText('Sì 0, no 0 su 5 consiglieri');
 
@@ -101,13 +103,13 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   await item.getByRole('button', { name: 'Favorevole' }).click();
   const recent = page.getByTestId('recent-motion').filter({ hasText: company });
   await expect(recent).toContainText('Approvata');
-  await expect(recent).toContainText('Chiusa il 1 lug 2027. Sì 3, no 0 su 5 consiglieri. Hai votato a favore.');
+  await expect(recent).toContainText('Chiusa il 1 apr 2027. Sì 3, no 0 su 5 consiglieri. Hai votato a favore.');
   await expect(page.getByTestId('board-meetings')).toHaveCount(0);
 
   // Saved on the spot, with the vote just closed, and again once the new course is in force.
   await page.keyboard.press('Control+s');
   await expect(page.getByTestId('done-notice')).toHaveText('Partita salvata nel posto 1');
-  await runUntil(page, '2027-07-03', '1');
+  await runUntil(page, '2027-04-03', '1');
   await page.keyboard.press('Control+s');
   await expect(page.getByTestId('done-notice')).toHaveText('Partita salvata nel posto 1');
   const date = await page.getByTestId('date').textContent();
@@ -121,7 +123,7 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   const again = await openMine(page);
   await expect(again).toContainText('Hai 3 posti in questo consiglio.');
   await expect(again).toContainText('Crescita: ');
-  await expect(again).toContainText('dal lug 2027');
+  await expect(again).toContainText('dal apr 2027');
   await expect(again.getByRole('button', { name: 'Chiedi «Crescita»' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

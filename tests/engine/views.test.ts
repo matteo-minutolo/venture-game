@@ -128,7 +128,7 @@ describe('views', () => {
       decidedWithoutMe: null, waitsForMe: false,
       yesShare: 0, noShare: 0,
       summary: { total: 5_000_00, perShare: 0, myGross: 0 }, status: 'open', voidWhy: null,
-      body: 'assembly', votingFromIso: '2027-05-15', waitsForMeeting: false, deferred: false, seats: null, heads: null,
+      body: 'assembly', votingFromIso: '2027-05-15', waitsForMeeting: false, deferred: false, askedByMost: false, seats: null, heads: null,
       myVotes: 0, boardVotes: null, heldForBoardVote: false,
     }]);
     expect(companyView(w, outsider, priv.id).openRound!.myPreemption).toBe(0);

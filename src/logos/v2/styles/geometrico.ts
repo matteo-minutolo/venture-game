@@ -4,10 +4,15 @@ import { cut, cutLine, fill, oval, place, polygon, stroke, times, type Drawing }
 import { ANIMALS } from './geometrico/animals';
 import { GROWING } from './geometrico/growing';
 import type { Subject } from './geometrico/info';
+import { LAB } from './geometrico/lab';
 import { MADE } from './geometrico/made';
+import { NATURE } from './geometrico/nature';
+import { PLACES } from './geometrico/places';
+import { SIGNS } from './geometrico/signs';
+import { WORKSHOP } from './geometrico/workshop';
 
 /** The catalogue, with names of subjects and parts for the editor. */
-export const GEOMETRICO_1: Record<string, Subject> = { ...ANIMALS, ...GROWING, ...MADE };
+export const GEOMETRICO_1: Record<string, Subject> = { ...ANIMALS, ...GROWING, ...MADE, ...SIGNS, ...LAB, ...NATURE, ...WORKSHOP, ...PLACES };
 
 /** A square with two opposite corners rounded all the way: the module of the grain. */
 const leaf = (x: number, y: number, s: number, way: 1 | -1) => (way === 1

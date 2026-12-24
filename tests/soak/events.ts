@@ -73,7 +73,8 @@ function suits(kind: EventKind, row: CompanyRow, view: CompanyView, lenient = fa
       return profitY !== null && cash !== null
         && profitY.low > (lenient ? 0.01 : 0.03) * value && cash.low > (lenient ? 0.03 : 0.05) * value;
     case 'liquidation':
-      return cash !== null && middle(cash) > 0.9 * value;
+      // As for a dividend: where none has turned up for half a year, a little less will do.
+      return cash !== null && middle(cash) > (lenient ? 0.75 : 0.9) * value;
     // A company that others would pay more for.
     case 'seekSale':
       return qualityStars !== null && center(qualityStars) >= 3.5;

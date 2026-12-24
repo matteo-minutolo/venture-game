@@ -1,0 +1,12 @@
+{ "variants": {
+    "marg25": ["model.investing.margin=0.25"],
+    "marg24": ["model.investing.margin=0.24"],
+    "marg25 early-": ["model.investing.margin=0.25","model.baseGrowth.early=-0.0225"],
+    "marg25 boom4": ["model.investing.margin=0.25","model.cycle.edgeInBoom=0.4"],
+    "marg25 idea": ["model.investing.margin=0.25","model.qualityGrowth=0.066"],
+    "marg25 fama quit": ["model.investing.margin=0.25","fame.initial=[0.12,0.36]","team.quitYearly=0.155"],
+    "marg25 fama quit early-": ["model.investing.margin=0.25","fame.initial=[0.12,0.36]","team.quitYearly=0.155","model.baseGrowth.early=-0.0225"],
+    "marg24 fama quit early-": ["model.investing.margin=0.24","fame.initial=[0.12,0.36]","team.quitYearly=0.155","model.baseGrowth.early=-0.0225","model.baseGrowth.growth=-0.019"]
+  },
+  "screens": [{ "plays": ["careful"], "seeds": [1,2,3,4,5,6,7,8,9,10], "years": 10 }],
+  "worlds": { "seeds": [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16], "years": 50 } }

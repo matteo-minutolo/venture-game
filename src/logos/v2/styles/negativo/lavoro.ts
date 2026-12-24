@@ -3,7 +3,7 @@ import { blob, curve, cut, cutLine, fill, oval, place, polar, times, type Drawin
 import { both, circle, gon, line, rect } from './kit';
 
 /** `#` where a pixel is missing. */
-const DUCK = ['..........', '...###....', '...#.##...', '.#####....', '....##....', '...###..#.', '..#######.', '..#######.', '...#####..', '..........'];
+const CACTUS = ['...........', '.....#.....', '....###....', '..#.###....', '..#.###.#..', '..#####.#..', '....#####..', '....###....', '....###....', '...#####...', '...........'];
 
 export const LAVORO: Record<string, Drawing> = {
   // Between the braces somebody has left a bug.
@@ -21,9 +21,9 @@ export const LAVORO: Record<string, Drawing> = {
     fill(1, blob('45,66! 55,66! 50,71.6', 0.3)), line(1, 3, curve('41,75 46,78 50,73! 54,78 59,75')),
     cut(circle(41, 27, 2.6), circle(50, 27, 2.6), circle(59, 27, 2.6)),
   ],
-  // The pixels that are off draw a duck.
+  // The pixels that are off draw a cactus.
   'pixels.negativo': [
-    fill(0, ...DUCK.flatMap((row, y) => [...row].map((cell, x) => (cell === '#' ? '' : rect(1 + x * 9.85, 1 + y * 9.85, 9.1, 9.1, 1.2))))),
+    fill(0, ...CACTUS.flatMap((row, y) => [...row].map((cell, x) => (cell === '#' ? '' : rect(1 + x * 8.95, 1 + y * 8.95, 8.3, 8.3, 1.1))))),
   ],
   // The edges that meet at the corner are the trunk and boughs of a tree.
   'cube.negativo': [
@@ -67,13 +67,11 @@ export const LAVORO: Record<string, Drawing> = {
     cut(circle(50, 58, 14), circle(33, 76, 8), circle(68, 76, 8), circle(50, 31, 6)), cutLine(4, 'M50 58L33 76M50 58L68 76M50 58V31'),
     fill(1, oval(45.4, 53, 3.6, 2.6)),
   ],
-  // The nucleus of the cell is somebody asleep.
+  // Under the lens the cell turns out to be a flower.
   'cell.negativo': [
     fill(0, blob('46,2 66,1 80,12 95,26 98,46 92,64 90,82 74,94 56,95 38,99 18,92 8,76 5,58 1,40 9,22 26,14', 0.36)),
-    cut(circle(50, 50, 33)),
-    fill(1, oval(41, 38, 12.4, 11.6), blob('48,30! 62,30 73,40 76,54 70,68 58,76 45,75 37,69 38,64 45,64 52,66! 45,61 40,57 42,52 49,52 53,55! 50,48', 0.36)),
-    cutLine(2.4, curve('50,50 46,52 38,51 35,54'), curve('47,62.5 53,59 60,60')), cut(circle(35.6, 39.4, 1.5)),
-    cut(circle(18, 32, 3), circle(84, 32, 2.6), circle(82, 78, 3.4), circle(24, 82, 2.6)),
+    cut(...times(8, (i) => place(blob('0,-8! 6.4,-17 7.4,-26 0,-33 -7.4,-26 -6.4,-17', 0.36), 50, 50, 1, i * 45))), cut(circle(50, 50, 13)), fill(1, circle(50, 50, 8.6)),
+    cut(circle(16, 30, 3), circle(84, 27, 2.8), circle(85, 74, 3.4), circle(22, 82, 2.8), circle(58, 8.6, 2.2)),
   ],
   // Something has taken root at the bottom of the tube.
   'tube.negativo': [

@@ -3,11 +3,14 @@ import { blob, box, curve, cut, cutLine, fill, oval, place, type Drawing } from 
 import { both, circle, gon, line } from './kit';
 
 export const GENTE: Record<string, Drawing> = {
-  // Every house was a pencil first.
-  'pencil.negativo': [
-    fill(1, gon(50, 0, 56.6, 16, 43.4, 16)), fill(0, gon(42, 19.4, 58, 19.4, 73, 56, 73, 99, 27, 99, 27, 56)), cut(gon(23, 53, 34.6, 59, 42.2, 52, 50, 59, 57.8, 52, 65.4, 59, 77, 53, 77, 56, 65.4, 63.6, 57.8, 56.6, 50, 63.6, 42.2, 56.6, 34.6, 63.6, 23, 56)),
-    cutLine(2.4, 'M39.6 61V102', 'M60.4 61V102'), cut('M43.6 102V77A6.4 6.4 0 0 1 56.4 77V102Z', box(43.4, 32, 13.2, 14)), fill(0, box(49, 31, 2, 16), box(42, 38, 16, 2), circle(53.4, 88, 1.1)),
-  ],
+  // The pencil still remembers the tree.
+  'pencil.negativo': (() => {
+    const at = (...d: string[]) => d.map((one) => place(one, 50, 50, 1, 45));
+    return [
+      fill(1, ...at(blob('-15,-50! -15,-60 -9,-64 9,-64 15,-60 15,-50!', 0.3), gon(-4.6, 55, 4.6, 55, 0, 66))), fill(0, ...at(box(-15, -47, 30, 8), gon(-15, -36, 15, -36, 15, 28, 10, 33, 5, 28, 0, 33, -5, 28, -10, 33, -15, 28), gon(-14, 34.4, -10, 38, -5, 33, 0, 38, 5, 33, 10, 38, 14, 34.4, 6, 52, -6, 52))),
+      cut(...at(blob('0,27! -1.6,16! -7,11 -10,0 -9,-14 -4,-25 5,-33! 9,-22 10,-8 8,4 1.6,16!', 0.34))), line(0, 1.9, ...at('M0 16L3 -24', 'M0.4 8L-6 1', 'M1 0L-6.6 -8', 'M0.8 5L7 -2', 'M1.6 -5L8 -12')),
+    ];
+  })(),
   // The price has taken the bait.
   'tag.negativo': [
     fill(0, blob('1,58! 1,54! 27,27! 31,25 35,25! 96,25! 99,28! 99,84! 96,87! 35,87! 31,87 27,85!', 0.3)), cut(circle(24, 50, 6)), line(1, 3.4, curve('24,50 17,34 24,18 38,16 48,8')),

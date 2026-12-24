@@ -18,7 +18,7 @@ import { applyCommand } from '../../src/engine/player';
 import { deserialize, SAVE_VERSION, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
-import { portfolioView, rulesView } from '../../src/engine/views';
+import { identitiesView, portfolioView, rulesView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 
 const textOf = (name: string) =>
@@ -167,4 +167,24 @@ describe('a save of v6-f0413f1, whose boards did not follow the majority of the 
 it('a game of the first version with teams says that fame does not get harder near the top, and a new one that it does', () => {
   expect(rulesView(deserialize(textOf('v6-f0413f1'))).fameGetsHarder).toBe(false);
   expect(rulesView(createWorld(loadDataPack(rawFittizioIt), { seed: 1, scale: 0.02 })).fameGetsHarder).toBe(true);
+});
+
+/**
+ * Not of a published version: made on 24 December 2026 by the first engine with names from a file (all made up).
+ * Until version 7 is published it may be made again, with `scripts/make-old-save.ts`.
+ */
+describe('a save with names from a file', () => {
+  const text = textOf('v7-nomi');
+
+  it('opens with them, goes on, and is the same once saved again', () => {
+    const { identities } = JSON.parse(text) as World;
+    const w = deserialize(text);
+    expect(w.identities).toEqual(identities);
+    const [id] = Object.keys(identities!.companies).map(Number);
+    expect(w.companies[id!]!.name).toMatch(/^Zorblax \d+$/);
+    expect(identitiesView(w)).toMatchObject({ packId: 'mondo-di-prova' });
+    advanceDays(w, 60);
+    expect(checkInvariants(w)).toEqual([]);
+    expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
+  });
 });

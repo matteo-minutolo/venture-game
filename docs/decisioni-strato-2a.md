@@ -62,10 +62,10 @@ Il numero tra parentesi quadre serve solo a ritrovare la decisione. Le decisioni
 ### Le partite lunghissime
 
 - **Il difetto del salvataggio nell'anno 2155 è stato corretto** ed era già stato pubblicato come correzione urgente. È compreso anche qui.
-- Restano tre limiti, non corretti:
+- **Una partita danneggiata ora si può portare fuori dal gioco**: un riquadro rosso dice che cosa è successo e fino a quando arriva l’ultimo salvataggio buono, e lascia tornarci o scaricare una copia da far esaminare. La copia non si può giocare né prende il posto di un salvataggio.
+- Restano due limiti, non corretti:
   - intorno all'anno 300 gli importi diventano troppo grandi per essere contati al centesimo; serve una tua decisione (per esempio togliere degli zeri alla moneta, o far crescere meno i prezzi);
-  - le persone morte non vengono mai tolte: dopo 130 anni sono 250.000, il gioco rallenta e il salvataggio pesa 100 MB;
-  - non c'è un «esporta comunque» per una partita danneggiata.
+  - le persone morte non vengono mai tolte: dopo 130 anni sono 250.000, il gioco rallenta e il salvataggio pesa 100 MB.
 
 ## Decisioni prese al posto tuo
 

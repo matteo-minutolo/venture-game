@@ -147,7 +147,7 @@ Non puoi ancora guidare un'azienda, fare il dirigente o il Presidente, ricevere 
 - Alcune aziende piccole raccolgono soldi per anni senza mai crescere.
 - Un posto guadagnato mentre quel consiglio sta votando arriva a votazione chiusa. Se non siedi lì, non ti viene detto che sta votando.
 - Ogni tanto un consiglio resta qualche settimana senza Presidente: la scheda lo dice.
-- **Partite lunghissime.** Il salvataggio che si bloccava nell'anno 2155 è corretto. Restano tre limiti: intorno all'anno 300 gli importi diventano troppo grandi; le persone morte non vengono mai tolte, e dopo più di cent'anni il gioco rallenta; non c'è un «esporta comunque» per una partita danneggiata.
+- **Partite lunghissime.** Il salvataggio che si bloccava nell'anno 2155 è corretto. Restano due limiti: intorno all'anno 300 gli importi diventano troppo grandi; le persone morte non vengono mai tolte, e dopo più di cent'anni il gioco rallenta. Se una partita si danneggia, un riquadro rosso lo dice: puoi tornare all’ultimo salvataggio buono, o scaricare una copia da mandare a chi deve esaminarla.
 - Nelle partite cominciate prima che esistessero il Profilo e i conti sulle offerte, la Storia di un'azienda riporta solo ciò che il gioco ricordava ancora (non gli aumenti di capitale di molti anni fa), e per le azioni che avevi già il rendimento annuo è «non disponibile»: il gioco non sapeva quando le avevi comprate, e non inventa una data. Per quelle che compri da ora in poi c'è.
 
 L'elenco completo delle scelte fatte e dei difetti minori è in `docs/decisioni-strato-2a.md`.

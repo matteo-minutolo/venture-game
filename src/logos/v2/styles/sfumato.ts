@@ -3,6 +3,10 @@ import { circle } from '../../geometry';
 import { blob, curve, fill, fine, place, times, type Drawing, type Part, type Point } from '../pen';
 import { ANIMALI } from './sfumato/animali';
 import { COSE } from './sfumato/cose';
+import { GENTE } from './sfumato/gente';
+import { LASTRE } from './sfumato/lastre';
+import { NATURA } from './sfumato/natura';
+import { STRUMENTI } from './sfumato/strumenti';
 
 export { SFUMATO_1 } from './sfumato/info';
 
@@ -52,6 +56,10 @@ export const SFUMATO: Record<string, Drawing> = {
   ],
   ...ANIMALI,
   ...COSE,
+  ...LASTRE,
+  ...STRUMENTI,
+  ...NATURA,
+  ...GENTE,
 };
 void curve;
 

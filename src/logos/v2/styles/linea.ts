@@ -2,6 +2,9 @@
 import { curve, stroke, type Drawing } from '../pen';
 import { ANIMALI } from './linea/animali';
 import { COSE } from './linea/cose';
+import { OGGETTI } from './linea/oggetti';
+import { SEGNI } from './linea/segni';
+import { VIVI } from './linea/vivi';
 
 export { LINEA_1 } from './linea/info';
 
@@ -20,4 +23,7 @@ export const LINEA: Record<string, Drawing> = {
   'crown.linea': [stroke(0, 7.5, curve('8,88! 4,30 28,56! 50,12! 72,56! 96,30 92,88! 8,88'))],
   ...ANIMALI,
   ...COSE,
+  ...SEGNI,
+  ...OGGETTI,
+  ...VIVI,
 };

@@ -400,9 +400,11 @@ describe('votes of the two bodies', () => {
     const own = outside();
     expect(applyCommand(own.w, { c: 'proposeMotion', companyId: own.c.id, kind: 'replaceCeo' })).toEqual({ ok: true });
     expect(applyCommand(own.w, { c: 'proposeCourse', companyId: own.c.id, course: 'growth' })).toEqual({ ok: true });
+    // In an order that does not follow the numbers of the items: which is the older one is not theirs to know
+    // (see boardSecrecy.test.ts, where the board had one of the two already).
     const asked = [
-      { companyId: own.c.id, companyName: own.c.name, kind: 'replaceCeo', course: null, askedIso: '2027-02-11', meetingIso: '2027-04-01' },
       { companyId: own.c.id, companyName: own.c.name, kind: 'course', course: 'growth', askedIso: '2027-02-11', meetingIso: '2027-04-01' },
+      { companyId: own.c.id, companyName: own.c.name, kind: 'replaceCeo', course: null, askedIso: '2027-02-11', meetingIso: '2027-04-01' },
     ];
     expect(companyView(own.w, own.player, own.c.id).asked).toEqual(asked);
     expect(decisionsView(own.w, own.player).asked).toEqual(asked);

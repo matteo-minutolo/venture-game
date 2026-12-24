@@ -167,7 +167,12 @@ export function proposalBlock(
     if (hadDividendLately(w, companyId)) return 'cooldown';
     if (profitToShare(company) < company.sharesOutstanding) return 'noProfit';
     if (proposedDividend(w, company) === 0) return 'cashBelowReserve';
-    if (isDecidingExit(w, companyId) || isRaising(w, companyId)) return 'dealPending';
+    // A capital increase that a board is still discussing is not for who does not sit there to know:
+    // they are answered as if it were not on the table, and what they ask for goes to the next meeting.
+    const unseen = pendingMotions(w, companyId).some(
+      (m) => m.kind === 'capitalIncrease' && m.status === 'open' && isHiddenFrom(company, m, holderId),
+    );
+    if (isDecidingExit(w, companyId) || (isRaising(w, companyId) && !unseen)) return 'dealPending';
   }
   return null;
 }

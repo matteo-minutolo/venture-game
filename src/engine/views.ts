@@ -657,11 +657,16 @@ function askedView(w: World, c: Company, m: Motion): AskedView {
   };
 }
 
-/** What the observer has asked the boards of those companies for and still waits; soonest meeting first. */
+/**
+ * What the observer has asked the boards of those companies for and still waits; soonest
+ * meeting first, then by company and by what was asked. Never by the number of the item:
+ * one the board already had is older than those made by their other requests, and its
+ * place in the list would say so.
+ */
 function askedViews(w: World, obs: Id, companyIds: Id[]): AskedView[] {
   return companyIds
     .flatMap((id) => askedOf(w, w.companies[id]!, obs))
-    .sort((a, b) => meetingOf(a) - meetingOf(b) || a.id - b.id)
+    .sort((a, b) => meetingOf(a) - meetingOf(b) || a.companyId - b.companyId || (a.kind < b.kind ? -1 : 1))
     .map((m) => askedView(w, w.companies[m.companyId]!, m));
 }
 

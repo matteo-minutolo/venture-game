@@ -91,6 +91,8 @@ Valgono per tutti i personaggi del mondo, non solo per il giocatore.
 ### Personaggio e dinastia **[Deciso, salvo dove indicato]**
 - Creazione libera: età, sesso, famiglia d'origine, istruzione, scuola, patrimonio. Ogni scelta ha conseguenze (capitale, contatti, competenze).
 - Sistema a punti che dichiara la difficoltà della partenza, come in CK3. **[Scelta mia, non contestata]**
+- **Fama di partenza.** **[Deciso, 24 dicembre 2026]** La creazione del personaggio stabilisce anche la fama iniziale, secondo la famiglia d'origine: chi nasce in una famiglia famosa parte in vantaggio, chi è sconosciuto parte da una stella. Più avanti la fama potrà venire anche dai social (strato 5). La fama porta clienti con la stessa tabella per tutti (progetto dello strato 2, §10).
+- **Famiglie e personaggi.** **[Deciso, 24 dicembre 2026]** Struttura delle famiglie, passaggi generazionali e modo di vedere i personaggi prendono spunto da Crusader Kings 3; alla morte si continua come figlio.
 - Matrimonio, figli, loro educazione, successione, passaggio delle quote. Alla morte del personaggio la partita prosegue con l'erede.
 - Anche le grandi famiglie del mondo funzionano così: ci si può alleare, imparentare, scontrare.
 

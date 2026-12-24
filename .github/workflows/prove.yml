@@ -1,0 +1,101 @@
+# The long balance tests, or the whole check of a commit, all at the same time on many
+# machines: started only by scripts/prove.ts, which pushes a branch prove/… with a file, prove.json, that says what to
+# run. It publishes nothing and cannot write to the repository.
+name: Prove
+
+on:
+  push:
+    branches: ['prove/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prove-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      machines: ${{ steps.plan.outputs.machines }}
+      count: ${{ steps.plan.outputs.count }}
+      bench: ${{ steps.plan.outputs.bench }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - id: plan
+        run: npx tsx scripts/prove/plan.ts
+
+  play:
+    needs: plan
+    if: ${{ needs.plan.outputs.machines != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: ${{ fromJSON(needs.plan.outputs.machines) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsx scripts/prove/machine.ts ${{ matrix.machine }} ${{ needs.plan.outputs.count }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: machine-${{ matrix.machine }}
+          path: |
+            prove-out/*.game
+            prove-out/machine-*.json
+          retention-days: 7
+
+  # Also when a machine failed: the others are worth reading, and the summary says what is missing.
+  collect:
+    needs: [plan, play]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.machines != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: machine-*
+          path: prove-out
+          merge-multiple: true
+      - run: npx tsx scripts/prove/collect.ts ${{ needs.plan.outputs.count }}
+
+  # Alone on its machine, and apart from the rest, which is read without waiting for it.
+  bench:
+    needs: plan
+    if: ${{ needs.plan.outputs.bench == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsx scripts/prove/bench.ts

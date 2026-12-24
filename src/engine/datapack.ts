@@ -437,6 +437,12 @@ export interface TeamParams {
     financeRoundPrice: number;
     /** Quality gained a month per point of product skill. */
     productDriftM: number;
+    /**
+     * Part of what the work on the product has added, or lost, that fades each month: a
+     * product falls behind unless somebody keeps at it. So that work comes to at most
+     * `productDriftM / productFadeM` per point of skill, reached over the years. 0: it never fades.
+     */
+    productFadeM: number;
     /** Added to an investor's conviction per point of lead fame. */
     fameConviction: number;
     /** Weight of the Chair in lead fame; the rest is the CEO. */
@@ -900,6 +906,7 @@ const teamSchema: z.ZodType<TeamParams> = z.strictObject({
     financeOverhead: fraction,
     financeRoundPrice: fraction,
     productDriftM: nonNegative,
+    productFadeM: fraction,
     fameConviction: nonNegative,
     chairFameWeight: fraction,
   }),

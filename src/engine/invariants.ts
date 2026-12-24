@@ -2,7 +2,7 @@
  * Health check of the whole world, for tests and long runs: each part of the
  * world is read once, so it can be called every month even at full scale.
  */
-import { seatClaims } from './board';
+import { rightsOnFrozen, seatClaims } from './board';
 import { awaitsPlayer, isBoardVoting } from './governance';
 import { balance, totalCash } from './ledger';
 import { MAX_NET_WORTH_POINTS } from './player';
@@ -97,7 +97,7 @@ function checkCompany(w: World, c: Company, report: Report): void {
   if (!isAlive(w, c.ceoId)) report(`${what}: CEO ${c.ceoId} is dead or missing`);
   const { revenueM, costsM, debt, price, sharesOutstanding, employees } = c;
   checkIntegers(report, what, { revenueM, costsM, debt, price, sharesOutstanding, employees });
-  checkFinite(report, what, { quality: c.quality, marketShare: c.marketShare });
+  checkFinite(report, what, { quality: c.quality, polish: c.polish, marketShare: c.marketShare });
   const { band: [least, most] } = w.pack.params.model.reputation;
   // It goes from one end of the band to the other, or towards 1.
   if (!(c.nameFactor >= Math.min(1, least) && c.nameFactor <= Math.max(1, most))) {
@@ -383,10 +383,10 @@ function checkBoard(w: World, c: Company, board: Board, held: Held, report: Repo
   const voting = isBoardVoting(w, c);
   const claims = seatClaims(w, c);
   const due: Record<Id, number> = {};
-  for (const { holderId } of voting ? claims : claims.slice(0, size)) due[holderId] = (due[holderId] ?? 0) + 1;
+  for (const { holderId } of claims.slice(0, size)) due[holderId] = (due[holderId] ?? 0) + 1;
   for (const [holderId, has] of Object.entries(byRight)) {
     if (voting && Number(holderId) !== w.playerId) continue;
-    const right = due[Number(holderId)] ?? 0;
+    const right = voting ? rightsOnFrozen(c, claims, Number(holderId)) : due[Number(holderId)] ?? 0;
     if (has > right) report(`${what}: holder ${holderId} has ${has} seats on its board, backed by ${right} rights`);
   }
 }

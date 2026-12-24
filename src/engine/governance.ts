@@ -396,6 +396,19 @@ export function addBacker(w: World, motionId: Id, directorId: Id): void {
 }
 
 /**
+ * Whether most of the directors who sit have asked for the item: those noted
+ * (`Motion.backers`), and whoever sits in the right of who put it on the table, a
+ * shareholder with their delegates or the player whose request is this item.
+ */
+export function isAskedByMost(w: World, m: Motion): boolean {
+  const seats = companyOf(w, m.companyId).board?.seats ?? [];
+  const askers = [m.proposerId, m.asked === undefined ? null : w.playerId].filter((id) => id !== null);
+  const asking = seats.filter(({ personId, holderId }) =>
+    m.backers.includes(personId) || askers.some((id) => id === personId || id === holderId)).length;
+  return 2 * asking > seats.length;
+}
+
+/**
  * The Chair puts an item off by one meeting, to the start of the quarter after the
  * day its voting was to begin, even when asked before that day: what had been voted
  * is forgotten. Once only for each item; not once the voting has
@@ -411,10 +424,9 @@ export function deferItem(
   if (board === null || board.chairId !== byPersonId) return 'notChair';
   if (w.day > motion.votingFromDay) return 'tooLate';
   if (motion.deferredOnce) return 'alreadyDeferred';
-  const askedByMost = motion.backers.length * 2 > board.seats.length;
   // A company that asks for money is short of it: it cannot wait a quarter.
   const urgent = motion.kind === 'capitalIncrease' && motion.proposerId === null;
-  if (motion.kind === 'replaceCeo' || motion.kind === 'electChair' || urgent || askedByMost) return 'protected';
+  if (motion.kind === 'replaceCeo' || motion.kind === 'electChair' || urgent || isAskedByMost(w, motion)) return 'protected';
   motion.votes = {};
   // One meeting on from the one it was due at, whenever the Chair says so.
   motion.votingFromDay = nextQuarterStart(motion.votingFromDay);

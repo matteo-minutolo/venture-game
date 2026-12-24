@@ -58,6 +58,8 @@ export const TEAM_FOR_OLD_GAMES: TeamParams = {
     financeOverhead: 0,
     financeRoundPrice: 0,
     productDriftM: 0,
+    // With no work there is nothing to fade.
+    productFadeM: 0,
     fameConviction: 0,
     // A weight, not an effect.
     chairFameWeight: 0.3,

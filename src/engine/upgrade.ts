@@ -9,13 +9,20 @@ import type { World } from './types';
 
 /** The first version whose worlds were born with teams. */
 export const TEAM_VERSION = 6;
+/** The first version in which more than half of the shares gives the majority of the board. */
+export const CONTROL_VERSION = 7;
 
 /**
  * Called once on loading, after the migrations and before the invariants, for a save
  * older than today's; `fromVersion` is the version the save had. It may draw from `w.rng`.
  */
 export function upgradeLoaded(w: World, fromVersion: number): void {
-  if (fromVersion >= TEAM_VERSION) return;
+  if (fromVersion >= TEAM_VERSION) {
+    // The boards there are, in line with who has the majority of the shares; a board that is voting
+    // waits for its vote to close, as always, and vacant seats wait for the shareholders.
+    if (fromVersion < CONTROL_VERSION) syncBoards(w);
+    return;
+  }
   // People open to a post, for the companies to hire from in the months that follow.
   refillTalent(w);
   // Every company with a shareholder who is not a founder gets its board, filled without a vote.

@@ -10,7 +10,7 @@ import { companiesOf, holdersOf, isFounder, stake } from './captable';
 import { accessOf, employeesSeen, estimate, eyesOn, growthTrend, nameCounts, stars } from './knowledge';
 import { balance } from './ledger';
 import {
-  asksPlayer, awaitsPlayer, canPropose, companiesWithAVote, countVotes, decisiveVote, isBoardVoting, isDecidingExit,
+  asksPlayer, awaitsPlayer, canPropose, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, isDecidingExit,
   namesFormerCeo, outcomeWithout, pendingMotions, THRESHOLDS, weightOf,
 } from './governance';
 import { FORCED_SALE_MONTHS, LAST_MONTH } from './insolvency';
@@ -617,6 +617,7 @@ function motionView(w: World, obs: Id, m: Motion): MotionView {
     votingFromIso: isoFromDay(fromDay),
     waitsForMeeting: isOpen && w.day < fromDay,
     deferred: counted && m.deferredOnce,
+    askedByMost: inRoom && isOpen && w.day < fromDay && isAskedByMost(w, m),
     seats: inRoom ? outstanding : null,
     heads: inRoom ? { yes, no } : null,
     myVotes: isBoard ? myPart : 0,

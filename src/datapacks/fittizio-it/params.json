@@ -383,7 +383,8 @@
       "operationsCosts": 0.1,
       "financeOverhead": 0.2,
       "financeRoundPrice": 0.1,
-      "productDriftM": 0.004,
+      "productDriftM": 0.04,
+      "productFadeM": 0.08,
       "fameConviction": 0.3,
       "chairFameWeight": 0.3
     },

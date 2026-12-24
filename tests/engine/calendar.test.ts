@@ -13,7 +13,7 @@ describe('calendar', () => {
 
   it('counts days from 2000-01-01, also backwards', () => {
     expect(dayFromIso('2000-01-01')).toBe(0);
-    expect(dayFromIso('1999-12-31')).toBe(-2);
+    expect(dayFromIso('1999-12-31')).toBe(-1);
     expect(isoFromDay(-1)).toBe('1999-12-31');
     expect(ymd(dayFromIso('1965-07-09'))).toEqual({ y: 1965, m: 7, d: 9 });
   });

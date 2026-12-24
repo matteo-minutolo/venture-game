@@ -17,7 +17,7 @@ import { THRESHOLDS } from './governance';
 import type { Motion, VoidWhy, World } from './types';
 import { upgradeLoaded } from './upgrade';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 /** From version n to n + 1. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- old shapes have no type
@@ -172,6 +172,24 @@ export const migrations: Record<number, (raw: any) => any> = {
    * decided by the engine, once, on loading (see `upgrade.ts`).
    */
   5: toTeamShape,
+  /**
+   * 7: whoever has more than half of a company has the majority of its board. Nothing
+   * changes shape for it: the boards of a game begun before follow the rule from the day
+   * it is opened, once, as the engine decides (see `upgrade.ts`). And the work on a product
+   * is kept apart from the idea, for it to fade: not in a game begun before, which keeps
+   * its numbers and whose products are taken as they are.
+   */
+  6: (raw) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
+    const companies = Object.entries<any>(raw.companies).map(([id, c]) => [id, { polish: 0, ...c }]);
+    const { team } = raw.pack.params;
+    const effects = { productFadeM: 0, ...team.effects };
+    return {
+      ...raw,
+      companies: Object.fromEntries(companies),
+      pack: { ...raw.pack, params: { ...raw.pack.params, team: { ...team, effects } } },
+    };
+  },
 };
 
 /** `corrupt`: not a save at all; `tooNew`: from a later game; `invalid`: a save that cannot be played. */

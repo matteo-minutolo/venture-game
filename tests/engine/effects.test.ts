@@ -297,12 +297,21 @@ describe('costs and quality', () => {
 
   it('product raises quality over time', () => {
     const w = world();
-    const { productDriftM } = w.pack.params.team.effects;
+    const { productDriftM, productFadeM } = w.pack.params.team.effects;
     const { c } = company(w);
     inPost(w, c, 'product').skill = 1;
     for (let i = 0; i < 12; i++) stepCompanyMonth(w, c);
     expect(productDriftM).toBeGreaterThan(0);
-    expect(c.quality).toBeCloseTo(AVERAGE + 12 * productDriftM * 0.5, 12);
+    // What is added each month, less what fades of what was added before.
+    const work = (months: number) => (productDriftM / productFadeM) * 0.5 * (1 - (1 - productFadeM) ** months);
+    expect(c.quality).toBeCloseTo(AVERAGE + work(12), 12);
+    expect(c.polish).toBeCloseTo(work(12), 12);
+    // It comes to a limit, and goes back to the idea once somebody average is there.
+    for (let i = 0; i < 240; i++) stepCompanyMonth(w, c);
+    expect(c.quality).toBeCloseTo(AVERAGE + 0.5 * productDriftM / productFadeM, 6);
+    inPost(w, c, 'product').skill = AVERAGE;
+    for (let i = 0; i < 240; i++) stepCompanyMonth(w, c);
+    expect(c.quality).toBeCloseTo(AVERAGE, 6);
 
     const top = company(w, { quality: 0.979 });
     inPost(w, top.c, 'product').skill = 1;
@@ -312,6 +321,31 @@ describe('costs and quality', () => {
     inPost(w, bottom.c, 'product').skill = 0;
     for (let i = 0; i < 12; i++) stepCompanyMonth(w, bottom.c);
     expect(bottom.c.quality).toBe(0.02);
+  });
+});
+
+describe('a good head of the product against a poor one', () => {
+  /** What two companies the same in all else grow by in each of the first years, good over poor: the ninetieth and the tenth of a hundred of those at work. */
+  const years = (w0 = world) => [0.66, 0.29].map((skill) => {
+    const w = w0();
+    const { c } = company(w);
+    inPost(w, c, 'product').skill = skill;
+    const sales = [c.revenueM];
+    for (let month = 1; month <= 36; month++) {
+      stepCompanyMonth(w, c);
+      if (month % 12 === 0) sales.push(c.revenueM);
+    }
+    return sales.slice(1).map((s, i) => s / sales[i]!);
+  });
+
+  it('shows from the second year: a tenth to a fifth more on a year of sales, and little in the first', () => {
+    const [good, poor] = years();
+    const more = good!.map((growth, i) => growth / poor![i]! - 1);
+    expect(more[0]).toBeLessThan(0.1);
+    for (const later of more.slice(1)) {
+      expect(later).toBeGreaterThan(0.1);
+      expect(later).toBeLessThan(0.2);
+    }
   });
 });
 

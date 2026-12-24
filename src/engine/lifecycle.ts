@@ -122,6 +122,7 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
     costsM: 0,
     debt: 0,
     quality: Math.min(QUALITY.max, Math.max(QUALITY.min, quality)),
+    polish: 0,
     nameFactor: 1,
     marketView: 1,
     maturity: 0,

@@ -96,7 +96,9 @@ const WORLDS: Record<string, () => World> = {
   seatRound() {
     const { w, player, privates } = firstDay();
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
-    const c = privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.03))!;
+    // The third of them: few others subscribe there, so the player ends with most of the new shares.
+    const c = privates.filter((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5)[2]!;
+    give(w, player, c, 0.03);
     openRound(w, c.id, 2_000_000_00);
     return w;
   },

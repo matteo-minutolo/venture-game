@@ -10,6 +10,8 @@ export interface PlacedGlyph {
   square?: boolean;
   /** Grown by this much, to close the cuts between its strokes. */
   swell?: number;
+  /** It has an accent, which reaches above the others. */
+  marked?: boolean;
   x: number;
   width: number;
 }
@@ -189,10 +191,51 @@ function setLines(text: string, f: LineFace, spacing: number): { glyphs: PlacedG
   return { glyphs, width: x };
 }
 
-/** The letters of a text one after the other, 100 high, the first one at zero. */
+/** Signs over a letter, on a letter 100 wide around zero; thin at one end where the face has thin strokes. */
+const MARKS: Record<string, [x0: number, y0: number, x1: number, y1: number][]> = {
+  '\u0300': [[-20, -34, 6, -14]], '\u0301': [[20, -34, -6, -14]], '\u0302': [[-22, -14, 0, -33], [0, -33, 22, -14]], '\u0308': [[-17, -22, -17, -22], [17, -22, 17, -22]], '\u0303': [[-22, -20, 0, -27], [0, -27, 22, -20]],
+};
+const isMark = (c: string) => /\p{M}/u.test(c);
+
+/** Small letters that stay low, whose accent does too. */
+const LOW = 'aceimnorsuvwxyz';
+
+function marked(g: PlacedGlyph, marks: string, thick: number, lean: number): PlacedGlyph {
+  const low = g.line !== undefined && LOW.includes(g.letter);
+  const [cx, dy] = [g.width / 2 + lean * (low ? 0.8 : 1.15), low ? 34 : 0];
+  const strokes = [...marks].flatMap((m) => MARKS[m] ?? []);
+  if (strokes.length === 0) return g;
+  // An i loses its dot under an accent.
+  const body = g.letter === 'i' && low ? g.d.split('M').slice(0, 2).join('M') : g.d;
+  const added = strokes.map(([x0, y0, x1, y1]) => {
+    if (g.line !== undefined) return `M${r2(cx + x0)} ${r2(y0 + dy)}L${r2(cx + x1)} ${r2(y1 + dy + 0.1)}`;
+    const long = Math.hypot(x1 - x0, y1 - y0);
+    const [nx, ny] = long === 0 ? [0, thick / 2] : [(-(y1 - y0) / long) * (thick / 2), ((x1 - x0) / long) * (thick / 2)];
+    if (long === 0) return `M${r2(cx + x0 - thick / 2)} ${y0 - thick / 2}H${r2(cx + x0 + thick / 2)}V${y0 + thick / 2}H${r2(cx + x0 - thick / 2)}Z`;
+    return `M${r2(cx + x0 + nx)} ${r2(y0 + ny)}L${r2(cx + x1 + nx * 0.6)} ${r2(y1 + ny * 0.6)}L${r2(cx + x1 - nx * 0.6)} ${r2(y1 - ny * 0.6)}L${r2(cx + x0 - nx)} ${r2(y0 - ny)}Z`;
+  });
+  return { ...g, d: body + added.join(''), marked: true };
+}
+
+/** The letters of a text one after the other, 100 high, the first one at zero. Accents stand above. */
 export function setText(written: string, face: string, spacing = 0): { glyphs: PlacedGlyph[]; width: number } {
-  // No face has accents: the letter is drawn without.
-  const text = written.normalize('NFD').replace(/\p{M}/gu, '').replace(/['`‘]/g, '’');
+  const text = written.normalize('NFD').replace(/['`‘]/g, '’');
+  const set = setBare(text.replace(/\p{M}/gu, ''), face, spacing);
+  if (!/\p{M}/u.test(text)) return set;
+  const measured = LINES[face] === undefined ? MEASURED[face] ?? MEASURED.grottesco! : undefined;
+  const lean = measured === undefined ? 0 : Math.tan((measured.lean * Math.PI) / 180) * 24;
+  // The letters that were drawn come in the order they were written; signs no face has are skipped in both.
+  let next = 0;
+  let last: number | null = null;
+  const signs = new Map<number, string>();
+  for (const c of measured === undefined ? text : text.toLocaleUpperCase('it')) {
+    if (isMark(c)) { if (last !== null) signs.set(last, (signs.get(last) ?? '') + c); continue; }
+    last = set.glyphs[next]?.letter === c ? next++ : null;
+  }
+  return { ...set, glyphs: set.glyphs.map((g, i) => (signs.has(i) ? marked(g, signs.get(i)!, Math.max(9, (measured?.stem ?? 0) * 0.72), lean) : g)) };
+}
+
+function setBare(text: string, face: string, spacing: number): { glyphs: PlacedGlyph[]; width: number } {
   const line = LINES[face];
   if (line !== undefined) return setLines(text, line, spacing);
   const measured = MEASURED[face] ?? MEASURED.grottesco!;

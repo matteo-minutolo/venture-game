@@ -1,5 +1,5 @@
 /** Where an element lies in the field, without turning a page into pixels. */
-import { drawingOf } from './library';
+import { boxOf, drawingOf } from './library';
 import type { Element } from './model';
 import { flatten, type Point } from './pen';
 import { textParts } from './letters';
@@ -33,17 +33,22 @@ function edgesOf(e: Element): Edge[] {
   if (e.kind === 'text') {
     // Letters seldom change while something is moved, and there are few of them.
     const beyond = new Map<number, Point[]>();
-    for (const { part, turn, x, y, width } of textParts(e)) {
+    for (const { part, turn, x, y, width, marked } of textParts(e)) {
       const a = (turn * Math.PI) / 180;
       const at = (px: number, py: number): Point => [x + px * Math.cos(a) - py * Math.sin(a), y + px * Math.sin(a) + py * Math.cos(a)];
       const list = beyond.get(0) ?? [];
       const foot = part.line !== undefined && /[gjpqy]/.test(e.text) ? 128 : 100;
-      list.push(at(0, 0), at(width, 0), at(0, foot), at(width, foot));
+      const top = marked && !(part.line !== undefined && e.text === e.text.toLocaleLowerCase('it')) ? -38 : 0;
+      list.push(at(0, top), at(width, top), at(0, foot), at(width, foot));
       beyond.set(0, list);
     }
     return [...beyond].map(([by, points]) => ({ points, beyond: by }));
   }
   const key = `${e.kind}/${e.id}`;
+  if (e.kind === 'symbol' && drawingOf(e).length === 0) {
+    const [x, y, w, h] = boxOf(e.id);
+    return [{ points: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], beyond: 0 }];
+  }
   let edges = drawings.get(key);
   if (edges === undefined) {
     const byLine = new Map<number, Point[]>();

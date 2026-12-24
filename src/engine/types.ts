@@ -143,6 +143,8 @@ export interface Company {
   debt: Cents;
   /** 0..1, hidden. */
   quality: number;
+  /** The part of `quality` that is the work of whoever has looked after the product, above zero or below; hidden. */
+  polish: number;
   /**
    * What the market makes of the business for the name the company has, times what
    * its accounts say: 1 is neutral. It moves slowly (see `stepNameFactor`).

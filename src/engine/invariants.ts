@@ -97,7 +97,7 @@ function checkCompany(w: World, c: Company, report: Report): void {
   if (!isAlive(w, c.ceoId)) report(`${what}: CEO ${c.ceoId} is dead or missing`);
   const { revenueM, costsM, debt, price, sharesOutstanding, employees } = c;
   checkIntegers(report, what, { revenueM, costsM, debt, price, sharesOutstanding, employees });
-  checkFinite(report, what, { quality: c.quality, marketShare: c.marketShare });
+  checkFinite(report, what, { quality: c.quality, polish: c.polish, marketShare: c.marketShare });
   const { band: [least, most] } = w.pack.params.model.reputation;
   // It goes from one end of the band to the other, or towards 1.
   if (!(c.nameFactor >= Math.min(1, least) && c.nameFactor <= Math.max(1, most))) {

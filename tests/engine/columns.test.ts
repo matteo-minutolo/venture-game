@@ -49,6 +49,8 @@ describe('a save', () => {
     ['no column at all', (raw, id) => delete raw.companies[id].history.profit],
     ['a figure that is not one', (raw, id) => (raw.companies[id].history.revenue[3] = 'molto')],
     ['no first day', (raw, id) => delete raw.companies[id].history.from],
+    ['a person not written whole', (raw) => (Object.values(raw.persons) as unknown[][])[3]!.pop()],
+    ['a dead person not written whole', (raw) => (Object.values(raw.past) as unknown[][])[0]!.pop()],
   ])('is refused with %s', (_, damage) => {
     const raw = JSON.parse(text);
     damage(raw, w.companyIds.find((id) => w.companies[id]!.history.length > 10)!);
@@ -66,7 +68,7 @@ it.each<[string, unknown]>([
   rememberDeath(w, dead.id, null, ['famous'], w.careers[w.playerId!]);
   prunePeople(w);
   expect(() => deserialize(serialize(w))).not.toThrow();
-  for (const spoil of [(raw: any) => raw.past[dead.id].posts.push(post), (raw: any) => raw.careers[w.playerId!].push(post)]) {
+  for (const spoil of [(raw: any) => raw.past[dead.id].find((part: unknown) => Array.isArray(part)).push(post), (raw: any) => raw.careers[w.playerId!].push(post)]) {
     const raw = JSON.parse(serialize(w));
     spoil(raw);
     expect(() => deserialize(JSON.stringify(raw))).toThrow(SaveError);

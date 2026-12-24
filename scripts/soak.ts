@@ -18,7 +18,7 @@ import { balance } from '../src/engine/ledger';
 import { PUBLIC } from '../src/engine/types';
 import { annualRevenue } from '../src/engine/valuation';
 import { companiesById } from '../src/engine/util';
-import type { Cents, Company, Day, Id, NewsKind, Stage, Tombstone, World } from '../src/engine';
+import type { Cents, Company, Day, Id, News, NewsKind, Stage, Tombstone, World } from '../src/engine';
 
 const DAYS_PER_YEAR = 365.2425;
 /** Age at which a new company counts as having survived. */
@@ -184,6 +184,13 @@ function newerThan<T>(list: readonly T[], id: Id, idOf: (item: T) => Id): T[] {
   return list.slice(from);
 }
 
+/** The entries of the log written since, but for those that take no id of the world and may stand anywhere among the others. */
+function newsSince(w: World, id: Id): News[] {
+  let from = w.news.length;
+  while (from > 0 && (w.news[from - 1]!.id < 0 || w.news[from - 1]!.id > id)) from--;
+  return w.news.slice(from).filter((n) => n.id > id);
+}
+
 function notePayment(payments: Map<Id, Payment[]>, companyId: Id, payment: Payment): void {
   const earlier = payments.get(companyId);
   if (earlier === undefined) payments.set(companyId, [payment]);
@@ -211,7 +218,7 @@ function observe(w: World, ch: Chronicle): void {
     return false;
   });
 
-  for (const { kind, companyId, data } of newerThan(w.news, ch.readUpTo, (n) => n.id)) {
+  for (const { kind, companyId, data } of newsSince(w, ch.readUpTo)) {
     const counted = COUNTED.find((k) => k === kind);
     if (counted !== undefined) ch.counts[counted] += 1;
     if (kind === 'challenged' || kind === 'overtaken') ch[kind] += 1;

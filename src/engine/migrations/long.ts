@@ -52,7 +52,7 @@ function toLongPlayer(raw: any): any {
 const LONG_FOR_OLD_GAMES = {
   ramp: [0, 30],
   marketsFade: [0, 30],
-  room: { from: 0.3, push: 0.04, max: 0.012, thinBelow: 0.12, thinPush: 0.01, thinBirths: 1 },
+  room: { from: 0.3, push: 0.04, max: 0.012, thinBelow: 0.2, thinPush: 0.02, thinBirths: 2 },
   ageingM: 0.001,
   overtaken: {
     afterYears: 30, hazardY: 0.02, perShare: 0.5, hazardMax: 0.12,

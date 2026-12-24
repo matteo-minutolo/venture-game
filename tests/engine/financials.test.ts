@@ -354,6 +354,8 @@ describe('stepCompanyMonth', () => {
   it('brings a large mature company close to its sector margin', () => {
     const w = mkWorld(10);
     w.pack.params.model.noiseSd.mature = 0;
+    // Seventy years go by here: the rules of the long run would push whoever is alone in a sector.
+    w.pack.params.model.long.ramp = [900, 1000];
     for (const s of w.pack.sectors) {
       const c = mkCompany(w, { sectorId: s.id, stage: 'mature', revenueM: 50_000_000_00 });
       mkTeam(w, c);

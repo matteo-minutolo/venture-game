@@ -185,14 +185,20 @@ describe('what has just been decided', () => {
         closed(39, '2027-02-01', { kind: 'dividend' }),
         // The one time it passed is not hidden behind the refusals.
         closed(38, '2027-01-01', { status: 'passed' }),
+        // Two refusals of different terms are two decisions; what was approved twice is told twice.
+        closed(37, '2026-12-28', { kind: 'ceoPay', body: 'board', summary: { payM: 1_000_00 } }),
+        closed(36, '2026-12-27', { kind: 'ceoPay', body: 'board', summary: { payM: 2_000_00 } }),
+        closed(35, '2026-12-26', { kind: 'course', body: 'board', status: 'passed', summary: { course: 'profit' } }),
+        closed(34, '2026-12-25', { kind: 'course', body: 'board', status: 'passed', summary: { course: 'profit' } }),
       ],
     }));
     const lines = screen.getAllByTestId('recent-motion');
-    expect(lines).toHaveLength(4);
+    expect(lines).toHaveLength(8);
+    for (const line of lines.slice(3)) expect(line.textContent).not.toContain('volte');
     expect(lines[3]!.textContent).toContain('Approvata');
     expect(lines[3]!.textContent).not.toContain('volte');
     expect(lines[0]!.textContent).toContain('Alfa');
-    expect(lines[0]!.textContent).toContain('chiesto 3 volte in 90 giorni, sempre con questo esito');
+    expect(lines[0]!.textContent).toContain('respinta 3 volte in 90 giorni');
     expect(lines[0]!.textContent).toContain('Chiusa il 20 mar 2027');
     expect(lines[0]!.textContent).toContain('Hai votato contro');
     expect(lines[1]!.textContent).toContain('Beta');

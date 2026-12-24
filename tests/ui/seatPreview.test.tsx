@@ -76,7 +76,9 @@ describe('asking for a seat with a subscription', () => {
     fireEvent.click(button('Sottoscrivi'));
     const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).toContain('Posto in consigliorichiesto');
-    expect(dialog.textContent).toContain('solo se la tua richiesta viene accolta per intero e nessuno sottoscrive più di te.');
+    // What is true: the lead of the round wins the seat, even if their request was cut.
+    expect(dialog.textContent).toContain('Il posto in consiglio lo ottieni se, alla chiusura, sei chi ha ottenuto più quote nuove e ne hai almeno il 25%: anche se la tua richiesta è stata ridotta.');
+    expect(dialog.textContent).not.toContain('solo se');
     await confirm();
     expect(commands).toEqual([{ c: 'subscribeRound', roundId: 5, amount: 5_000_00, wantsSeat: true }]);
   });

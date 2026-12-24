@@ -38,6 +38,8 @@ export interface SeatAlert {
   companyId: Id;
   companyName: string;
   change: 'gained' | 'lost';
+  /** The seats the player has there now: one won may not be the first, one lost may not be the last. */
+  seats: number;
 }
 
 /**

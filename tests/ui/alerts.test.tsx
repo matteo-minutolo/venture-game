@@ -209,8 +209,8 @@ describe('a seat on a board', () => {
     const seats: TickNotice = {
       kind: 'seat',
       changes: [
-        { companyId: 20, companyName: 'Alfa', change: 'gained' },
-        { companyId: 21, companyName: 'Beta', change: 'lost' },
+        { companyId: 20, companyName: 'Alfa', change: 'gained', seats: 1 },
+        { companyId: 21, companyName: 'Beta', change: 'lost', seats: 0 },
       ],
     };
     await tick(w, false, [seats]);
@@ -229,10 +229,25 @@ describe('a seat on a board', () => {
     expect(useStore.getState().params.companyId).toBe(21);
   });
 
+  test('says how many seats are left when one of several goes, and how many there are when one more comes', async () => {
+    const w = await play('overview');
+    const seats: TickNotice = {
+      kind: 'seat',
+      changes: [
+        { companyId: 20, companyName: 'Alfa', change: 'lost', seats: 1 },
+        { companyId: 21, companyName: 'Beta', change: 'gained', seats: 2 },
+      ],
+    };
+    await tick(w, false, [seats]);
+    expect(screen.getAllByTestId('seat-notice').map((n) => n.querySelector('p')!.textContent)).toEqual([
+      'Hai un posto in meno nel consiglio di Alfa: ora ne hai 1.', 'Hai un posto in più nel consiglio di Beta: ora sono 2.',
+    ]);
+  });
+
   test('the latest about a company takes the place of what was said of it before', async () => {
     const w = await play('overview');
-    await tick(w, false, [{ kind: 'seat', changes: [{ companyId: 20, companyName: 'Alfa', change: 'gained' }] }]);
-    await tick(w, false, [{ kind: 'seat', changes: [{ companyId: 20, companyName: 'Alfa', change: 'lost' }] }]);
+    await tick(w, false, [{ kind: 'seat', changes: [{ companyId: 20, companyName: 'Alfa', change: 'gained', seats: 1 }] }]);
+    await tick(w, false, [{ kind: 'seat', changes: [{ companyId: 20, companyName: 'Alfa', change: 'lost', seats: 0 }] }]);
     expect(screen.getAllByTestId('seat-notice').map((n) => n.querySelector('p')!.textContent)).toEqual([
       'Hai perso il posto nel consiglio di Alfa.',
     ]);

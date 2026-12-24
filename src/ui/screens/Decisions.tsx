@@ -33,16 +33,18 @@ interface Recent {
 }
 
 /**
- * One line for each question with the same answer: a company asked the same thing again and
- * again (a sale turned down every quarter) is told once, by the latest, with how many times it was.
+ * One line for each refusal of the same question: a company asked the same thing again and
+ * again (a sale turned down every quarter) is told once, by the latest, with how many times it
+ * was refused. Only refusals, and only of the very same terms: two rises of pay, two courses or
+ * two candidates are two decisions, and what was approved always has its own line.
  * `recent` is newest first, and stays so.
  */
 function grouped(recent: MotionView[]): Recent[] {
   const byQuestion = new Map<string, Recent>();
   for (const motion of recent) {
     if (motion.status === 'open') continue;
-    // An approval is not hidden behind the refusals that came after it: only the same answer is counted.
-    const key = `${motion.companyId} ${motion.body} ${motion.kind} ${motion.status} ${motion.voidWhy}`;
+    const same = `${motion.companyId} ${motion.body} ${motion.kind} ${JSON.stringify(motion.summary)}`;
+    const key = motion.status === 'rejected' ? same : `${motion.id}`;
     const first = byQuestion.get(key);
     if (first === undefined) byQuestion.set(key, { motion, times: 1 });
     else first.times += 1;

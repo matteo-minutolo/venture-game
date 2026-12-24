@@ -100,13 +100,15 @@ interface DealProps {
 
 /** Asks how that deal would change the board, and shows it if it would. */
 function Asked({ companyId, change, conditional = false, stakePerSeat, always = false, onReady }: DealProps & { change: BoardPreviewChange }) {
-  const { answer } = useSimQuery<BoardPreviewView | null>('boardPreview', companyId, change);
+  const { answer, failed } = useSimQuery<BoardPreviewView | null>('boardPreview', companyId, change);
   // While the fields change, the answer may still be about the deal before.
   const isCurrent = answer !== null && JSON.stringify(answer.args) === JSON.stringify([companyId, change]);
+  // A question that got no answer must not keep the deal from being made: the board is then simply not shown.
+  const isReady = isCurrent || failed;
   useEffect(() => {
-    onReady?.(isCurrent);
+    onReady?.(isReady);
     return () => onReady?.(true);
-  }, [isCurrent, onReady]);
+  }, [isReady, onReady]);
   const preview = isCurrent ? (answer.value ?? null) : null;
   if (preview === null || !(preview.changed || always)) return null;
   return <BoardPreview preview={preview} conditional={conditional} stakePerSeat={stakePerSeat} />;

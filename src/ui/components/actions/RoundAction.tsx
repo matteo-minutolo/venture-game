@@ -66,7 +66,7 @@ function subscription(round: RoundView, cash: number, amount: number, asksSeat: 
       ...(asksSeat ? [{ label: t.seatFact, value: t.seatFactAsked }] : []),
     ],
     // The seat is not sure: it is said as an if, here too.
-    note: asksSeat ? `${t.roundNote} ${t.seatNote}` : t.roundNote,
+    note: asksSeat ? `${t.roundNote} ${fill(t.seatNote, { part: partOf(round.seat.minPart) })}` : t.roundNote,
     command: { c: 'subscribeRound', roundId: round.id, amount, ...(asksSeat && { wantsSeat: true }) },
     done: asksSeat ? `${fill(t.doneRound, { amount: money, date })} ${t.seatAsked}` : fill(t.doneRound, { amount: money, date }),
   };

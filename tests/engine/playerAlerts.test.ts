@@ -286,7 +286,7 @@ describe('the board of the player', () => {
     handler.handle({ t: 'command', rid: 1, cmd: { c: 'acceptBid', bidId: 900, shares: 150_000 } });
     expect(sent.find((m) => m.t === 'reply')).toMatchObject({ value: OK });
     const told = sent.flatMap((m) => (m.t === 'tick' ? (m.notices ?? []) : []));
-    expect(told).toEqual([{ kind: 'seat', changes: [{ companyId: c.id, companyName: c.name, change: 'lost' }] }]);
+    expect(told).toEqual([{ kind: 'seat', changes: [{ companyId: c.id, companyName: c.name, change: 'lost', seats: 0 }] }]);
     // Time is not stopped for it, and a command that moves no seat tells nothing.
     sent.length = 0;
     handler.handle({ t: 'command', rid: 2, cmd: { c: 'setAutoPause', on: true } });
@@ -300,13 +300,13 @@ describe('the board of the player', () => {
     transferShares(w, c.id, boss, player, 20_000);
     syncBoard(w, c);
     expect(alertsOf(w)).toEqual({
-      stops: false, notices: [{ kind: 'seat', changes: [{ companyId: c.id, companyName: c.name, change: 'gained' }] }],
+      stops: false, notices: [{ kind: 'seat', changes: [{ companyId: c.id, companyName: c.name, change: 'gained', seats: 1 }] }],
     });
     w.day += 1;
     expect(alertsOf(w)).toEqual(QUIET);
     transferShares(w, c.id, player, boss, 20_000);
     syncBoard(w, c);
-    expect(alertsOf(w).notices).toEqual([{ kind: 'seat', changes: [{ companyId: c.id, companyName: c.name, change: 'lost' }] }]);
+    expect(alertsOf(w).notices).toEqual([{ kind: 'seat', changes: [{ companyId: c.id, companyName: c.name, change: 'lost', seats: 0 }] }]);
     // Won and lost within the day: nothing to tell.
     w.day += 1;
     transferShares(w, c.id, boss, player, 20_000);

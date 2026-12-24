@@ -466,11 +466,11 @@ const proposalBlock: Record<Exclude<ProposalBlock, 'cooldown' | 'cashBelowReserv
 /** The same when it is too soon, which depends on what is proposed. */
 const proposalCooldown: Record<ProposableKind, string> = {
   replaceCeo:
-    'È troppo presto: l’amministratore è cambiato da meno di un anno, oppure i soci hanno detto no da meno di 90 giorni.',
+    'È troppo presto: l’amministratore è cambiato da meno di un anno, oppure la stessa richiesta è stata respinta da meno di un anno.',
   dividend:
     'È troppo presto: un dividendo è già stato approvato nell’ultimo anno, oppure i soci hanno detto no da meno di 90 giorni.',
-  seekSale: 'Una votazione di questo tipo c’è già stata da poco: devono passare 90 giorni.',
-  liquidation: 'Una votazione di questo tipo c’è già stata da poco: devono passare 90 giorni.',
+  seekSale: 'I soci hanno già detto no da poco: deve passare circa un anno prima di chiederlo di nuovo.',
+  liquidation: 'I soci hanno già detto no da poco: deve passare circa un anno prima di chiederlo di nuovo.',
   appointIndependent: 'Una votazione di questo tipo c’è già stata da poco: devono passare 90 giorni.',
   revokeIndependent: 'Una votazione di questo tipo c’è già stata da poco: devono passare 90 giorni.',
 };
@@ -862,7 +862,8 @@ export const it = {
     seatAsked: 'Hai chiesto anche un posto in consiglio.',
     seatFact: 'Posto in consiglio',
     seatFactAsked: 'richiesto',
-    seatNote: 'Il posto in consiglio lo ottieni solo se la tua richiesta viene accolta per intero e nessuno sottoscrive più di te.',
+    seatNote:
+      'Il posto in consiglio lo ottieni se, alla chiusura, sei chi ha ottenuto più quote nuove e ne hai almeno il {part}: anche se la tua richiesta è stata ridotta.',
     seatWithdraw: 'Con la sottoscrizione ritiri anche la richiesta del posto in consiglio.',
     roundKind: '{n} aumento di capitale',
     label: 'Cosa vuoi fare',
@@ -1219,7 +1220,9 @@ export const it = {
     paused: 'Il gioco è in pausa: c’è una decisione da prendere',
     seatNotice: {
       gained: 'Hai ottenuto un posto nel consiglio di {company}.',
+      more: 'Hai un posto in più nel consiglio di {company}: ora sono {seats}.',
       lost: 'Hai perso il posto nel consiglio di {company}.',
+      fewer: 'Hai un posto in meno nel consiglio di {company}: ora ne hai {seats}.',
       toCompany: 'Vai all’azienda',
     },
     open: 'Apri Decisioni',
@@ -1261,8 +1264,8 @@ export const it = {
     askedWaiting: 'già chiesto, in attesa della riunione del {date}',
     askedDiscussing: 'già chiesto: il consiglio ne sta discutendo',
     /** The same question asked again and again in the same company. */
-    times: 'chiesto {n} volte in 90 giorni, sempre con questo esito',
-    timesHelp: 'La stessa decisione è stata votata più volte nella stessa azienda, ed è finita ogni volta così: vedi l’ultima.',
+    times: 'respinta {n} volte in 90 giorni',
+    timesHelp: 'La stessa richiesta è stata respinta più volte nella stessa azienda: vedi l’ultima.',
     noneOpen: 'Nessuna votazione dei soci aperta. Quando i soci di una tua azienda sono chiamati a votare, la trovi qui.',
     recent: 'Recenti',
     noneRecent: 'Nessuna votazione conclusa negli ultimi 90 giorni.',
@@ -1566,7 +1569,7 @@ export const it = {
         outOfCash: 'Eri in rosso: la tua offerta per {company} è ritirata e ti tornano {amount}.',
       },
       subscription: {
-        company: 'L’aumento di capitale di {company} è annullato: ti tornano {amount}.',
+        company: 'La tua sottoscrizione all’aumento di capitale di {company} è annullata: ti tornano {amount}.',
         outOfCash: 'Eri in rosso: la tua sottoscrizione in {company} è ritirata e ti tornano {amount}.',
       },
       listing: {

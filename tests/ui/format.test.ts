@@ -144,6 +144,22 @@ test('fmtStake keeps two decimals for small stakes', () => {
   expect(fmtStake(0)).toBe('0%');
 });
 
+test('fmtStake never rounds a stake up to a line it has not reached', () => {
+  // A fifth gives a seat, a tenth the right to propose, half the majority.
+  expect(fmtStake(0.1995)).toBe('19,9%');
+  expect(fmtStake(0.19999)).toBe('19,9%');
+  expect(fmtStake(0.2)).toBe('20,0%');
+  expect(fmtStake(100 / 500)).toBe('20,0%');
+  expect(fmtStake(0.20004)).toBe('20,0%');
+  expect(fmtStake(0.09996)).toBe('9,9%');
+  expect(fmtStake(0.49999)).toBe('49,9%');
+  // Away from a whole number, rounding is as ever.
+  expect(fmtStake(0.1996 - 0.001)).toBe('19,9%');
+  expect(fmtStake(0.12349)).toBe('12,3%');
+  expect(fmtStake(0.1235)).toBe('12,4%');
+  expect(fmtStake(0.009996)).toBe('0,99%');
+});
+
 test('fmtGain signs both gains and losses', () => {
   expect(fmtGain({ low: 0.2012, high: 0.2012, exact: true })).toBe('+20,1%');
   expect(fmtGain({ low: -0.124, high: 0.08, exact: false })).toBe('−12% – +8%');

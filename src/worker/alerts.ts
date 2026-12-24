@@ -22,7 +22,10 @@ export function seatsToday(w: World): SeatAlert[] {
     const { kind, companyId, data } = w.news[i]!;
     if (kind !== 'seatChanged' || companyId === null) continue;
     const companyName = w.companies[companyId]?.name ?? w.tombstones[companyId]?.name ?? '';
-    changes.unshift({ companyId, companyName, change: data.change === 'lost' ? 'lost' : 'gained' });
+    const lost = data.change === 'lost';
+    // An entry written before the count was kept says only which way it went: the first seat, or the last.
+    const seats = typeof data.seats === 'number' ? data.seats : lost ? 0 : 1;
+    changes.unshift({ companyId, companyName, change: lost ? 'lost' : 'gained', seats });
   }
   return changes;
 }

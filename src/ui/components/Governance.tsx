@@ -40,7 +40,8 @@ function Holder({ exec }: { exec: ExecView }) {
         </Fact>
         {salaryM !== null && (
           <Fact label={t.pay}>
-            <span className="num">{fill(t.payM, { amount: fmtExactMoney(salaryM) })}</span>
+            {/* To the euro: pay follows the stars by a formula, and its cents say nothing. */}
+            <span className="num">{fill(t.payM, { amount: fmtExactMoney(Math.round(salaryM / 100) * 100) })}</span>
           </Fact>
         )}
       </dl>

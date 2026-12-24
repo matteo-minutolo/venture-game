@@ -182,11 +182,21 @@ export function fmtPctWithArticle(x: number): string {
   return `${[1, 8, 11].includes(n) ? 'l’' : 'il '}${n}%`;
 }
 
-/** A part of a company; small ones, common for the player, with two decimals. */
+/**
+ * A part of a company; small ones, common for the player, with two decimals. The lines
+ * that count for a shareholder are whole numbers (10% to propose, 20% for a seat, 50% for
+ * the majority): a stake just below one is never rounded up to it, so 19,95% reads
+ * 19,9% and not 20,0%.
+ */
 export function fmtStake(x: number): string {
   if (x === 0) return '0%';
   if (x < 0.0001) return '<0,01%';
-  return `${digits(x * 100, x < 0.01 ? 2 : 1)}%`;
+  const decimals = x < 0.01 ? 2 : 1;
+  const [pct, unit] = [x * 100, 10 ** decimals];
+  const rounded = Math.round(pct * unit) / unit;
+  // The tiny margin keeps a stake that is exactly on the line there, whatever the division made of it.
+  const below = Number.isInteger(rounded) && pct < rounded - 1e-9;
+  return `${digits(below ? Math.floor(pct * unit) / unit : rounded, decimals)}%`;
 }
 
 /** A number of shares, in words that agree with it. */

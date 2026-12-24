@@ -86,9 +86,12 @@ function BidNotice() {
 function SeatNotices() {
   const seats = useStore((s) => s.seatNews);
   const dismiss = useStore((s) => s.dismissSeat);
-  return seats.map(({ companyId, companyName, change }) => (
+  // The first seat and the last are said plainly; one more, or one fewer of several, with how many there are now.
+  const text = (change: 'gained' | 'lost', left: number) =>
+    change === 'gained' ? (left > 1 ? t.seatNotice.more : t.seatNotice.gained) : left > 0 ? t.seatNotice.fewer : t.seatNotice.lost;
+  return seats.map(({ companyId, companyName, change, seats: left }) => (
     <div className="notice" data-testid="seat-notice" key={companyId}>
-      <p>{fill(t.seatNotice[change], { company: companyName })}</p>
+      <p>{fill(text(change, left), { company: companyName, seats: fmtNumber(left) })}</p>
       {/* Going there takes the notice away. */}
       <Link to="company" params={{ companyId }} className="control">
         {t.seatNotice.toCompany}

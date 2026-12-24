@@ -1,10 +1,10 @@
 # Persone, famiglie e popolarità: progetto degli strati 3, 4 e 5
 
 **Data:** 24 dicembre 2026
-**Stato:** bozza da approvare
+**Stato:** approvato dal committente il 24 dicembre 2026
 **Parte da:** `2026-12-21-gestionale-imprenditore-design.md` (§5 e §6) e `2026-12-22-strato-2-fondatore-e-ruoli-design.md`
 
-**[Deciso]** = detto dal committente. **[Proposta]** = scelta mia, da confermare. I numeri sono valori di partenza: quelli finali escono dalla taratura.
+**[Deciso]** = detto dal committente. **[Proposta]** = scelta mia, approvata con il documento. I numeri sono valori di partenza: quelli finali escono dalla taratura.
 
 ## 1. Che cosa vogliamo ottenere
 
@@ -135,11 +135,11 @@ Regola da rispettare: una fortuna non deve crescere da sola per sempre. La frena
 - **Trattamento VIP:** inviti, incontri con persone altrimenti irraggiungibili, porte aperte; in cambio, esposizione.
 - Avrà un progetto proprio quando ci arriveremo.
 
-## 9. Decisioni del committente
+## 9. Decisioni del committente **[Tutte prese il 24 dicembre 2026]**
 
 1. **Una capacità o cinque?** Deciso il 24 dicembre 2026: cinque.
-2. **Quanto conta nascere bene?** Consiglio un vantaggio visibile ma superabile: il figlio di un genio parte in media mezza stella avanti nel potenziale, non di più.
-3. **Senza testamento si divide in parti uguali?** Consiglio sì: rende importante pensarci in tempo.
+2. **Quanto conta nascere bene?** Approvato un vantaggio visibile ma superabile: il figlio di un genio parte in media mezza stella avanti nel potenziale, non di più.
+3. **Senza testamento si divide in parti uguali?** Approvato, sì: rende importante pensarci in tempo.
 
 ## 10. Ordine e consegne **[Proposta]**
 

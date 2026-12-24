@@ -1,0 +1,9 @@
+{ "variants": {
+ "A mezzo": ["model.baseGrowth.early=-0.0215","model.baseGrowth.growth=-0.018","fame.gainsShrinkAbove=0.8","fame.gainAtTop=0.5"],
+ "B costi seed": ["model.baseGrowth.early=-0.0215","model.baseGrowth.growth=-0.018","fame.gainsShrinkAbove=0.7","fame.gainAtTop=0.85","model.overheadM.seed=560000"],
+ "C stipendi seed": ["model.baseGrowth.early=-0.0215","model.baseGrowth.growth=-0.018","fame.gainsShrinkAbove=0.8","fame.gainAtTop=0.3","team.execSalaryM.seed=200000"],
+ "D assume dopo": ["model.baseGrowth.early=-0.0215","model.baseGrowth.growth=-0.018","fame.gainsShrinkAbove=0.6","fame.gainAtTop=0.85","team.hireMinRunwayMonths=12"],
+ "E due costi": ["model.baseGrowth.early=-0.0215","model.baseGrowth.growth=-0.0185","fame.gainsShrinkAbove=0.75","fame.gainAtTop=0.7","model.overheadM.seed=570000","model.overheadM.early=1450000","team.execSalaryM.seed=250000"] },
+ "screens": [{ "plays": ["valueWeekly","valueQuarterly","lagProfitsPhase","lagPricesPhase","famousListed","flipper","prelisting","dividend"], "seeds": [1,2,3,4,5,6,7,8,9,10,11,12], "years": 5 },
+  { "plays": ["careful"], "seeds": [1,2,3,4,5,6,7,8,9,10,11,12], "years": 20 }],
+ "worlds": { "seeds": [1,2,3,4,5,6,7,8,9,10,11,12], "years": 30 } }

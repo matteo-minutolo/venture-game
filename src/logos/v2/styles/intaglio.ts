@@ -1,10 +1,12 @@
 /** Cut in linoleum by hand: no curve is quite round, and the gouge leaves its marks. Two inks. */
 import { circle } from '../../geometry';
+import type { Pack } from '../packs';
 import { blob, box, cut, fill, handCut, mirrored, oval, place, polygon, times, type Drawing } from '../pen';
 import { INTAGLIO_ANIMALS } from './intaglio/animals';
 import { INTAGLIO_PLANTS } from './intaglio/plants';
 import { INTAGLIO_THINGS } from './intaglio/things';
 import { chatter, gouges, ink, leaf, second } from './intaglio/knife';
+import { BLOCKS } from './intaglio/second';
 
 const LION: Drawing = [
   second(5, circle(31, 38, 31)),
@@ -64,11 +66,12 @@ const BREAD: Drawing = [
   chatter(6, [[2, 92, 0], [20, 94, 2], [70, 94, -2], [88, 91, 0], [8, 40, -30], [86, 38, 30]]),
 ];
 
-export const INTAGLIO: Record<string, Drawing> = {
+export const INTAGLIO: Pack = {
   'lion.intaglio': LION, 'bird.intaglio': BIRD, 'tree.intaglio': TREE, 'house.intaglio': HOUSE, 'wheat.intaglio': BREAD,
   'crown.intaglio': [
     ink(3, polygon([[12, 76], [4, 28], [28, 52], [50, 12], [72, 52], [96, 28], [88, 76]])), ink(4, box(12, 81, 76, 12)),
     second(5, circle(50, 10, 8), circle(5, 26, 7), circle(95, 26, 7)), gouges([22, 70, 14, -100, 3], [36, 72, 20, -84, 3], [52, 72, 26, -92, 3], [68, 72, 18, -84, 3]),
   ],
   ...INTAGLIO_ANIMALS, ...INTAGLIO_PLANTS, ...INTAGLIO_THINGS,
+  ...Object.fromEntries(Object.entries(BLOCKS).map(([id, b]) => [id, b.make])),
 };

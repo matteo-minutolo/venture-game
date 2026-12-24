@@ -5,6 +5,7 @@
  */
 import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { deserialize } from 'node:v8';
 import { gzipSync } from 'node:zlib';
 import type { Check } from '../../tests/soak/games';
 import type { MachineReport } from './machine';
@@ -52,9 +53,14 @@ if (request.soak !== undefined) {
   }).sort((a, b) => a.file.localeCompare(b.file));
 }
 
+/** Games are kept as tests/soak/games.ts writes them. */
+const longest = files.filter((name) => name.endsWith('.game'))
+  .map((name) => deserialize(readFileSync(join(out, name))) as { key: string; seconds: number })
+  .map(({ key, seconds }): [string, number] => [key, seconds])
+  .sort((a, b) => b[1] - a[1]);
 const missingFile = join(out, 'missing.txt');
 const results: Results = {
-  request, tests, machines, asked,
+  request, tests, machines, asked, longest,
   missing: existsSync(missingFile) ? readFileSync(missingFile, 'utf8').trim().split('\n') : [],
   screens: await listScreens(request),
 };

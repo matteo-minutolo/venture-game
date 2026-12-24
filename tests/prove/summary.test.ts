@@ -22,7 +22,7 @@ const done = [['prima', 1, 1], ['prima', 2, 3], ['dopo', 1, 4], ['dopo', 2, 6]].
   result: { times: [0, end], bankrupt: false }, seconds: 1,
 }));
 const results: Results = {
-  request, missing: [], asked: 1, screens: [{ names: ['flipper'], years: [2, 5] }],
+  request, missing: [], longest: [], asked: 1, screens: [{ names: ['flipper'], years: [2, 5] }],
   tests: [
     { file: 'a.test.ts', test: 'near', passed: true, error: null, checks: [check(1.4)] },
     { file: 'a.test.ts', test: 'far', passed: true, error: null, checks: [check(0.1)] },

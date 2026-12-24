@@ -15,7 +15,7 @@ const COMPARISONS = ['toBeLessThan', 'toBeLessThanOrEqual', 'toBeGreaterThan', '
 
 const sources = new Map<string, string[]>();
 const sourceLine = (file: string, line: number) => {
-  if (!sources.has(file)) sources.set(file, readFileSync(file, 'utf8').split('\n'));
+  if (!sources.has(file)) sources.set(file, readFileSync(file, 'utf8').split('\n').map((text) => text.replace(/;?\s*(\/\/.*)?$/, '')));
   return sources.get(file)![line - 1]!.trim();
 };
 

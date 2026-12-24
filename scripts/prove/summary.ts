@@ -13,6 +13,8 @@ export interface Results {
   missing: string[];
   screens: Listed[];
   machines: MachineReport[];
+  /** Seconds taken by each game of the suite, the longest first. */
+  longest: [string, number][];
   /** Machines that were asked for. */
   asked: number;
 }
@@ -53,7 +55,7 @@ const table = (head: string[], rows: string[][]) => [
 ];
 const checkRow = ({ check, times, failed }: ReturnType<typeof worstOf>[number]) => [
   check.pass ? 'sì' : 'NO',
-  check.what.replace(/;$/, ''),
+  check.what,
   short(check.value) + (times > 1 ? ` (il peggiore di ${times}${failed > 0 ? `, ${failed} fuori` : ''})` : ''),
   `${SIGNS[check.matcher]} ${short(check.limit)}`,
   `${(100 * marginOf(check)).toFixed(0)}%`,
@@ -145,7 +147,7 @@ export const isGood = (r: Results): boolean => (
 );
 
 export function summaryOf(r: Results): string {
-  const { request, tests, machines, asked } = r;
+  const { request, tests, machines, asked, longest } = r;
   const errors = failedTasks(r);
   const cores = machines.reduce((sum, m) => sum + m.seconds * m.cores, 0);
   return [
@@ -154,6 +156,7 @@ export function summaryOf(r: Results): string {
     `Macchine: ${machines.length} di ${asked}, la più lunga ${Math.round(Math.max(0, ...machines.map((m) => m.seconds)))} s, in tutto ${(cores / 3600).toFixed(1)} ore di un processore; Node ${[...new Set(machines.map((m) => m.node))].join(', ')}.`,
     ...(machines.length === asked ? [] : ['', `**MANCANO i risultati di ${asked - machines.length} macchine.**`]),
     ...(errors.length === 0 ? [] : ['', `**${errors.length} partite o mondi non sono riusciti:**`, ...errors.map(({ task, error }) => `- ${JSON.stringify(task)}: ${error!.trim().split('\n').reverse().find((line) => /Error/.test(line)) ?? error!.slice(0, 200)}`)]),
+    ...(longest.length === 0 ? [] : [`Le partite più lunghe: ${longest.slice(0, 5).map(([key, seconds]) => `${key} (${Math.round(seconds)} s)`).join('; ')}.`]),
     '',
     ...(request.soak === undefined ? [] : [...(tests.length === 0 ? ['**La prova lunga non ha dato risultati.**'] : soakLines(r))]),
     ...screenLines(r),

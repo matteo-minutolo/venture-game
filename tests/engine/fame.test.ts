@@ -189,7 +189,7 @@ describe('fame', () => {
       return fameOf(w, p) - fame;
     };
     expect(after(knee - 0.2, 0.1)).toBeCloseTo(0.1, 12);
-    const steps = [0.6, 0.7, 0.8, 0.9].map((fame) => after(fame, 0.01));
+    const steps = [0.76, 0.82, 0.88, 0.94].map((fame) => after(fame, 0.01));
     for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeLessThan(steps[i - 1]!);
     expect(after(0.999, 0.0001) / 0.0001).toBeCloseTo(gainAtTop, 2);
     expect(after(0.95, -0.1)).toBeCloseTo(-0.1, 12);

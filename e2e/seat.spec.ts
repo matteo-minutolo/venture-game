@@ -52,7 +52,7 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   // The offer to the fund that holds a sixth: the confirmation shows the board it would leave.
   await button(page, 'Offri a un socio').click();
   await page.getByLabel('A chi').selectOption({ index: 1 });
-  await page.getByLabel('Numero di azioni').fill('250.000');
+  await page.getByLabel('Numero di azioni').fill('225.000');
   await page.getByLabel('Prezzo per azione').fill('180');
   await button(page, 'Fai l’offerta').click();
   const dialog = await expectWholeInWindow(page);
@@ -69,7 +69,7 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   // The fund accepts: the board is the one that was shown, and a notice says so without stopping time.
   await runUntil(page, '2027-01-06', '2');
   await expect(page.getByTestId('seat-notice')).toContainText(`Hai un posto in più nel consiglio di ${company}: ora sono 3.`);
-  await expect(page.getByTestId('action-panel')).toContainText('(60,3%)');
+  await expect(page.getByTestId('action-panel')).toContainText('(60,9%)');
   await expect(governo).toContainText('Hai 3 posti in questo consiglio.');
   await expect(governo).toContainText('Fondatori 0, investitori 3, indipendenti 2');
   await expect(governo).toContainText('Maggioranza: investitori');

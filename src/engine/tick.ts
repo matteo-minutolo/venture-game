@@ -16,7 +16,7 @@ import { executeIpo, maybeProposeIpo, resetDailyTrading, stepPricesDay } from '.
 import { stepCycles } from './cycles';
 import { stepMacro, stepMarkets } from './macro';
 import { stepBoardsQuarter, voteOfAnyone } from './meetings';
-import { prunePeople, rememberThoseWhoDied } from './memory';
+import { tidyMemory, rememberThoseWhoDied } from './memory';
 import { executeAcquisition, openAcquisitionVote, stepAcquisitionsMonth } from './mna';
 import { addNews } from './news';
 import { cancelPendingOn } from './pending';
@@ -261,7 +261,7 @@ function stepYear(w: World): void {
   // Before any estate is settled: what each of them held and led is still theirs.
   rememberThoseWhoDied(w, died);
   for (const personId of died) buryDead(w, personId);
-  prunePeople(w);
+  tidyMemory(w);
   stepFameYear(w);
   stepFundsYear(w);
   forEachCompany(w, (c) => maybeProposeDividend(w, c));

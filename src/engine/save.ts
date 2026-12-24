@@ -452,14 +452,15 @@ function damageIn(w: World): string[] {
   for (const [key, posts] of Object.entries<unknown>(w.careers)) {
     if (!Array.isArray(posts)) problems.push(`careers.${key}: not a list`);
   }
-  for (const list of ['met', 'everHeld'] as const) {
+  for (const list of ['met', 'everHeld', 'received'] as const) {
     if (w.player !== null && !isRecord(w.player[list])) problems.push(`player.${list}: not a record`);
   }
+  if (w.player !== null && !Array.isArray(w.player.longWorth)) problems.push('player.longWorth: not a list');
   // Written to every 1 January (see `stepFameYear`).
   const career: unknown = w.player?.careerHistory;
   if (w.player !== null && !Array.isArray(career)) problems.push('player.careerHistory: not a list');
   else if (Array.isArray(career)) {
-    career.forEach((year: unknown, i) => numbers(`player.careerHistory.${i}`, year, ['day', 'fame', 'skill']));
+    career.forEach((year: unknown, i) => numbers(`player.careerHistory.${i}`, year, ['day', 'personId', 'fame', 'skill']));
   }
   for (const name of ['persons', 'past', 'companies', 'funds'] as const) {
     for (const [key, entry] of Object.entries<unknown>(w[name])) {

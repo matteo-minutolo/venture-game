@@ -93,6 +93,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   courseChanged: { open: ['course'], money: [] },
   chairElected: { open: ['name'], money: [] },
   seatChanged: { open: ['change', 'seats'], money: [] },
+  playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold'], money: [] },
 };
 
 
@@ -765,19 +766,6 @@ function offerView(w: World, o: BuyOffer): OfferView {
   };
 }
 
-/**
- * What the player's shares of the company have paid in dividends since the day, after
- * tax. Read in the log, which never drops what is about the player, the latest first.
- */
-function dividendsSince(w: World, companyId: Id, since: number): number {
-  let total = 0;
-  for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day >= since; i--) {
-    const n = w.news[i]!;
-    if (n.kind === 'playerDividend' && n.companyId === companyId) total += Number(n.data.net);
-  }
-  return total;
-}
-
 /** Since when the observer has held shares of the company, what they have paid, and how long ago the player paid for them. */
 function heldFor(
   w: World, obs: Id, state: PlayerState, companyId: Id,
@@ -787,7 +775,7 @@ function heldFor(
   return {
     heldSinceIso: since === undefined ? null : isoFromDay(since),
     heldDays: since === undefined ? null : w.day - since,
-    dividends: since === undefined ? 0 : dividendsSince(w, companyId, since),
+    dividends: since === undefined ? 0 : (state.received[companyId]?.net ?? 0),
     costDays: paidOn === undefined ? null : w.day - paidOn,
   };
 }
@@ -1104,6 +1092,14 @@ export function characterView(w: World, obs: Id): CharacterView | null {
   };
 }
 
+/** Month by month as long as every month is kept; then a point a year, from the beginning, and that of today. */
+function worthSeries({ netWorthHistory, longWorth }: PlayerState): PlayerState['netWorthHistory'] {
+  const oldest = netWorthHistory[0];
+  if (oldest === undefined || longWorth[0] === undefined || longWorth[0].day >= oldest.day) return netWorthHistory;
+  const latest = netWorthHistory.at(-1)!;
+  return latest.day === longWorth.at(-1)!.day ? longWorth : [...longWorth, latest];
+}
+
 export function overviewView(w: World, obs: Id): OverviewView {
   const state = stateOf(w, obs);
   if (state === null) return { netWorthSeries: [], pending: [], pendingRounds: [], news: [], warnings: [] };
@@ -1113,7 +1109,7 @@ export function overviewView(w: World, obs: Id): OverviewView {
     if (state.negativeMonths >= FORCED_SALE_MONTHS - 1) warnings.push('forcedSaleNext');
   }
   return {
-    netWorthSeries: state.netWorthHistory.map(({ day, value }) => ({
+    netWorthSeries: worthSeries(state).map(({ day, value }) => ({
       dateIso: isoFromDay(day), value,
     })),
     pending: motionsAwaiting(w, obs).map((m) => motionView(w, obs, m)),

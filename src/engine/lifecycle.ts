@@ -1,4 +1,5 @@
 /** Birth, yearly dividends, distress and death of companies. */
+import { isMajor } from './careers';
 import { cancelAllShares, holdersOf, issueShares } from './captable';
 import { sectorById } from './datapack';
 import { onCompanyEvent } from './fame';
@@ -31,7 +32,7 @@ const QUALITY = { mean: 0.45, sd: 0.2, min: 0.02, max: 0.98 };
 const NAME_ATTEMPTS = 10;
 
 /**
- * How many live companies bear each name, kept beside the world and never saved:
+ * How many companies the world still knows bear each name, live or ended, kept beside the world and never saved:
  * comparing a new name with every company is too slow in a large world.
  */
 interface NameCount {
@@ -54,22 +55,35 @@ function namesOf(w: World): Map<string, number> {
     const { name } = w.companies[id]!;
     byName.set(name, (byName.get(name) ?? 0) + 1);
   }
+  for (const key in w.tombstones) {
+    const { name } = w.tombstones[key]!;
+    byName.set(name, (byName.get(name) ?? 0) + 1);
+  }
   nameCounts.set(w, { companyIds: w.companyIds, companies: w.companyIds.length, byName });
   return byName;
 }
 
-/** Tells the count of names that a company was added to, or removed from, the list of the world. */
+/** Tells the count of names that a company was added to the list of the world, or left it for the ended ones, where it keeps its name. */
 function countName(w: World, name: string, change: 1 | -1): void {
   const known = nameCounts.get(w);
   // Out of step already: it will be made anew when next asked for.
   if (known?.companyIds !== w.companyIds || known.companies !== w.companyIds.length - change) return;
-  const count = (known.byName.get(name) ?? 0) + change;
-  if (count > 0) known.byName.set(name, count);
-  else known.byName.delete(name);
+  if (change === 1) known.byName.set(name, (known.byName.get(name) ?? 0) + 1);
   known.companies += change;
 }
 
-/** A name no live company has. */
+/** Forgets an ended company: its name is free again. */
+export function dropTombstone(w: World, companyId: Id): void {
+  const tombstone = w.tombstones[companyId];
+  if (tombstone === undefined) return;
+  delete w.tombstones[companyId];
+  const names = nameCounts.get(w)?.byName;
+  const left = (names?.get(tombstone.name) ?? 0) - 1;
+  if (left > 0) names?.set(tombstone.name, left);
+  else names?.delete(tombstone.name);
+}
+
+/** A name that no company has or has had, as far as the world remembers: a link to an ended one leads to nobody else. */
 function companyName(w: World): string {
   const { companyPrefix, companySuffix } = w.pack.names;
   const names = namesOf(w);
@@ -318,7 +332,7 @@ export function endCompany(
   const acquirer: { acquirerId?: Id } = {};
   if (acquirerId !== undefined) acquirer.acquirerId = acquirerId;
   w.tombstones[companyId] = {
-    id: companyId, name, sectorId, foundedDay, endedDay: w.day, fate, ...acquirer,
+    id: companyId, name, sectorId, foundedDay, endedDay: w.day, fate, ...acquirer, ...(isMajor(company) && { major: true as const }),
   };
   delete w.companies[companyId];
   forgetStory(w, companyId);

@@ -248,6 +248,11 @@ test('news about the player say what happened to their money', () => {
   expect(allotted(0, 0, 100_00)).toBe('Non ricevi azioni di Alfa: ti tornano €\u00a0100.');
   expect(line(['playerDividend', { data: { gross: 100_00, tax: 26_00, net: 74_00 } }]))
     .toBe('Ricevi da Alfa €\u00a074 di dividendi, tolte le imposte.');
+  const year = { year: 2031, net: 74_00, tax: 26_00, bought: 500_00, sold: 0 };
+  expect(line(['playerYear', { data: year }]))
+    .toBe('Il tuo 2031 in Alfa: dividendi €\u00a074, tolte le imposte (€\u00a026), acquisti per €\u00a0500.');
+  expect(line(['playerYear', { data: { ...year, net: 0, tax: 0, bought: 0, sold: 90_00 } }]))
+    .toBe('Il tuo 2031 in Alfa: vendite per €\u00a090.');
   const forced = (covers?: string) =>
     line(['playerForcedSale', { data: { shares: 10, amount: 100_00, ...(covers !== undefined && { covers }) } }]);
   const sold = 'Eri in rosso: il gioco vende al posto tuo 10 azioni di Alfa, per €\u00a0100.';

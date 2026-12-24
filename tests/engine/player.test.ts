@@ -127,8 +127,8 @@ describe('addPlayer', () => {
     expect(balance(w, id)).toBe(50_000_00);
     expect(w.player).toEqual({
       lifestyle: 0, salaryM: 2_500_00, costBasis: {}, costDay: {}, lossCarry: 0, taxPaidTotal: 0,
-      negativeMonths: 0, gameOver: false, listings: {}, offers: {}, bids: {}, insiderSince: {}, met: {}, everHeld: {}, netWorthHistory: [],
-      careerHistory: [],
+      negativeMonths: 0, gameOver: false, listings: {}, offers: {}, bids: {}, insiderSince: {}, met: {}, everHeld: {}, received: {},
+      netWorthHistory: [], longWorth: [], careerHistory: [],
     });
     // The story of the world does not depend on who is playing.
     expect(w.rng).toEqual(rng);

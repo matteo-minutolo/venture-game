@@ -1,6 +1,12 @@
 /** Things that stand in for a letter: as tall as a capital (the whole box), as heavy as the letters around them. */
 import { circle, rect, regular } from '../../geometry';
 import { blob, box, cut, cutLine, fill, fine, mirrored, place, polygon, stroke, times, type Drawing } from '../pen';
+import type { LetterSubject } from './scritta/info';
+import { ROUND } from './scritta/round';
+import { STRAIGHT } from './scritta/straight';
+
+/** The catalogue, with the letters that each subject can replace. */
+export const SCRITTA_1: Record<string, LetterSubject> = { ...ROUND, ...STRAIGHT };
 
 export const SCRITTA: Record<string, Drawing> = {
   // A
@@ -29,4 +35,5 @@ export const SCRITTA: Record<string, Drawing> = {
     fill(1, circle(50, 24, 25), circle(24, 34, 20), circle(76, 34, 20), rect(10, 30, 80, 24, 12)), fill(0, blob('42,46! 58,46! 58,80 66,100! 34,100! 42,80')),
     fine(cutLine(4, 'M50 60L36 40', 'M50 54L62 36')),
   ],
+  ...Object.fromEntries(Object.entries(SCRITTA_1).map(([id, s]) => [`${id}.scritta`, s.drawing])),
 };

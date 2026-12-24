@@ -1,41 +1,7 @@
 /** Solids seen from a corner, without perspective: light from above, the left side in half light, the right one in shadow. */
-import { fill, fine, polygon, shade, times, type Drawing, type Part, type Point } from '../pen';
-
-type Solid = readonly [number, number, number];
-/** x goes down to the right, y down to the left, z up; one unit is one hundredth of the box. */
-const see = (cy: number) => ([x, y, z]: Solid): Point => [50 + (x - y) * 0.866, cy + (x + y) * 0.5 - z];
-const RIGHT = -0.34;
-const LEFT = -0.14;
-
-const face = (to: (s: Solid) => Point, c: number, by: number, ...corners: Solid[]): Part => ({ ...shade(by, fill(c, polygon(corners.map(to)))), swell: 0.22 });
-/** A block from its lowest corner at the back. */
-function block(to: (s: Solid) => Point, c: number, [x, y, z]: Solid, [w, l, h]: Solid, top = c): Part[] {
-  const [X, Y, Z] = [x + w, y + l, z + h];
-  return [
-    face(to, c, LEFT, [x, Y, z], [X, Y, z], [X, Y, Z], [x, Y, Z]),
-    face(to, c, RIGHT, [X, y, z], [X, Y, z], [X, Y, Z], [X, y, Z]),
-    face(to, top, 0.08, [x, y, Z], [X, y, Z], [X, Y, Z], [x, Y, Z]),
-  ];
-}
-
-/** A flat outline raised from the ground. */
-function raised(to: (s: Solid) => Point, c: number, outline: Point[], z: number, h: number, hole: Point[] = []): Part[] {
-  const walls = (points: Point[], inner: boolean): Part[] => points.map(([x0, y0], i) => ({ a: [x0, y0] as Point, b: points[(i + 1) % points.length]! }))
-    .filter(({ a, b }) => { const out = (b[1] - a[1]) - (b[0] - a[0]); return inner ? out < 0 : out > 0; })
-    .sort((p, q) => (p.a[0] + p.a[1] + p.b[0] + p.b[1]) - (q.a[0] + q.a[1] + q.b[0] + q.b[1]))
-    .map(({ a, b }) => {
-      const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const toRight = Math.abs(b[1] - a[1]) / long;
-      return face(to, c, LEFT + (RIGHT - LEFT) * toRight, [...a, z], [...b, z], [...b, z + h], [...a, z + h]);
-    });
-  const top = polygon(outline.map(([x, y]) => to([x, y, z + h]))) + (hole.length > 0 ? polygon(hole.slice().reverse().map(([x, y]) => to([x, y, z + h]))) : '');
-  return [...walls(outline, false), ...(hole.length > 0 ? walls(hole, true) : []), shade(0.08, fill(c, top))];
-}
-const round = (cx: number, cy: number, r: number, count: number): Point[] => times(count, (i) => { const a = (i / count) * 2 * Math.PI; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
-const cog = (cx: number, cy: number, r: number, teeth: number, deep: number): Point[] => times(teeth, (i): Point[] => {
-  const step = (2 * Math.PI) / teeth;
-  return ([[-0.32, r - deep], [-0.2, r], [0.2, r], [0.32, r - deep]] as const).map(([k, q]) => { const a = (i + k) * step; return [cx + q * Math.cos(a), cy + q * Math.sin(a)]; });
-}).flat();
+import { fine, times, type Drawing, type Part, type Point } from '../pen';
+import { ISOMETRICO_1 } from './isometrico/subjects';
+import { block, cog, face, LEFT, raised, RIGHT, round, see, type Solid } from './isometrico/solids';
 
 const g = see(52);
 const h = see(58);
@@ -96,4 +62,5 @@ const letterE: Drawing = [
 
 export const ISOMETRICO: Record<string, Drawing> = {
   'house.isometrico': HOUSE, 'gear.isometrico': GEAR, 'mountain.isometrico': MOUNTAIN, 'tree.isometrico': TREE, 'mark.isometrico': letterE,
+  ...Object.fromEntries(Object.entries(ISOMETRICO_1).map(([id, s]) => [`${id}.isometrico`, s.drawing])),
 };

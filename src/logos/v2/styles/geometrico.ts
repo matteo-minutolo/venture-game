@@ -1,6 +1,13 @@
 /** Built on a grid out of circles, quarters and straight cuts, in flat colours that meet edge to edge. */
 import { circle, rect, sector } from '../../geometry';
 import { cut, cutLine, fill, oval, place, polygon, stroke, times, type Drawing } from '../pen';
+import { ANIMALS } from './geometrico/animals';
+import { GROWING } from './geometrico/growing';
+import type { Subject } from './geometrico/info';
+import { MADE } from './geometrico/made';
+
+/** The catalogue, with names of subjects and parts for the editor. */
+export const GEOMETRICO_1: Record<string, Subject> = { ...ANIMALS, ...GROWING, ...MADE };
 
 /** A square with two opposite corners rounded all the way: the module of the grain. */
 const leaf = (x: number, y: number, s: number, way: 1 | -1) => (way === 1
@@ -79,4 +86,5 @@ export const GEOMETRICO: Record<string, Drawing> = {
     fill(2, 'M28 46V72H8A20 26 0 0 1 28 46Z', 'M72 46V72H92A20 26 0 0 0 72 46Z'), fill(3, circle(50, 40, 9)),
     fill(2, 'M36 76H50V98A14 14 0 0 1 36 84Z'), fill(3, 'M50 76H64V84A14 14 0 0 1 50 98Z'),
   ],
+  ...Object.fromEntries(Object.entries(GEOMETRICO_1).map(([id, s]) => [`${id}.geometrico`, s.drawing])),
 };

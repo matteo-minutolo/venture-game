@@ -284,12 +284,13 @@ Un giocatore di prova si può toccare solo perché continui a giocare la sua tat
 - **Cambiare un amministratore scarso e rivendere**: il minimo di votazioni riuscite scende da «più di 20 in dieci mondi» ad «almeno 1» (più: almeno un acquisto in ogni mondo). Con il 15% di un'azienda oggi il voto quasi non passa più — 5 e 4 volte in dieci mondi nel pacchetto B, 3 e 3 nella prova finale — perché decide il consiglio, e un amministratore scarso se ne va solo se l'azienda è in difficoltà. La tattica vera oggi è comprare la maggioranza del consiglio: è il giocatore nuovo, che ci riesce 90 volte in dieci mondi e perde quasi tutto.
 - **Far votare un dividendo**: può mettere in una sola azienda fino al 90% del patrimonio (era il 70%), e dove per sei mesi non trova nulla si accontenta di un'azienda con meno utile e meno cassa (1% e 3% del valore invece di 3% e 5%). Con gli stipendi nei conti le aziende piccole, in utile e ricche di cassa sono più rare: in tre mondi su dieci non ne trovava una alla sua portata, e la prova che chiede «almeno un acquisto in ogni mondo» falliva. Il minimo di votazioni riuscite (3) non è cambiato: 10 nella prova finale.
 - Gli altri minimi non sono cambiati: vendita 30 votazioni riuscite (minimo 10), liquidazione 6 (minimo 5).
+- **Un controllo sulle vecchie partite è stato allentato** (`tests/engine/migrationTeam.test.ts`, «leave over the twelve months», i pensionamenti sparsi sul primo anno): prima chiedeva «al massimo 4 pensionamenti nello stesso giorno», ora «meno della metà di tutti». Motivo: il 1° gennaio che cade dentro i 400 giorni misurati vanno in pensione insieme chi ha compiuto l'età nel frattempo e chi dei vecchi aveva quel mese; il giorno peggiore misurato è 5 su 13. Prima della regola se ne andavano tutti insieme.
 
 ## Le partite già iniziate
 
 Le partite salvate con le versioni pubblicate tengono i conti con cui sono nate: in quelle partite stipendi, dirigenti, fama e rotta non spostano crescita, costi e prezzi, e il dividendo lascia in azienda sei mesi di costi (due nelle partite nuove). Ricevono però le regole su chi siede e chi decide, con i numeri finali di questa taratura (scritti in `TEAM_FOR_OLD_GAMES` e `FAME_FOR_OLD_GAMES`): un amministratore se ne va solo se l'azienda è in difficoltà, le richieste riposano un anno, i fondi chiedono il posto, i dirigenti cambiano azienda più spesso.
 
-Che cosa succede ai vertici, nelle quattro partite di prova, per ogni azienda-anno:
+Che cosa succede ai vertici, nelle quattro partite di prova, per ogni azienda-anno. Attenzione: le partite di prova sono **mondi in miniatura**, un ventesimo della grandezza normale.
 
 | Partita | Anni 1 – 2 (quieti, R71) | Anno 3 | Anno 4 | Anno 5 |
 |---|---|---|---|---|
@@ -297,7 +298,16 @@ Che cosa succede ai vertici, nelle quattro partite di prova, per ogni azienda-an
 | versione 4 | nessun cambio per voto; 0,03 richieste nel secondo anno | 0,038; 0,04 | 0,046; 0,09 | 0,025; 0,08 |
 | versione 5 | nessun cambio per voto, nessuna richiesta | 0,025; 0,06 | 0,053; 0,09 | 0,033; 0,06 |
 
-Passati i due anni quieti, in una partita vecchia gli amministratori cacciati per voto sono dal 2,5% al 10% l'anno: più dell'1% delle partite nuove. La regola è la stessa; in quei mondi, che tengono i conti dello strato 1 o di prima, sono di più le aziende in difficoltà (vendite in calo), e quindi di più gli amministratori che si possono cacciare. Prima di questa taratura era circa il 10% in tutte e quattro. Non c'è un'ondata: è un ritmo costante. **Da dire al proprietario**; un rimedio possibile, se lo vuole, è una soglia più severa solo per le partite vecchie.
+In queste partite di prova, passati i due anni quieti, gli amministratori cacciati per voto sono dal 2,5% al 10% l'anno. **Non è un effetto delle partite vecchie: è un effetto della miniatura.** In un mondo così piccolo le aziende a corto di cassa sono circa il 30%, contro il 4–5% di un mondo normale, qualunque sia la versione; una partita nuova della stessa grandezza caccia anch'essa dal 3% al 7% l'anno. Il controllo indipendente lo ha misurato su partite a grandezza normale, salvate con il codice vero delle versioni pubblicate (mondo 630), per ogni azienda-anno:
+
+| Partita, grandezza normale | Anno 3 | Anno 4 | Anno 5 | Anno 6 | Anno 7 |
+|---|---|---|---|---|---|
+| vecchia, versione 1 | 0,026 | 0,017 | 0,012 | 0,011 | 0,013 |
+| vecchia, versioni 4 e 5 | 0,013 | 0,009 | 0,007 | 0,006 | 0,006 |
+| nuova | 0,009 | 0,006 | 0,008 | 0,011 | 0,011 |
+| nuova, in miniatura (due mondi) | 0,042 / 0,039 | 0,049 / 0,070 | 0,047 / 0,029 | 0,071 / 0,042 | 0,062 / 0,028 |
+
+Quindi: **nelle partite vecchie, passati i due anni di quiete, i licenziamenti sono come nelle partite nuove, circa 1 ogni 100 aziende l'anno.** Solo una partita della versione 1 ha un primo anno un po' più mosso (2,6%), poi scende all'1,2%. La regola delle partite nuove vale già per le vecchie, con gli stessi numeri: non serve una soglia a parte.
 
 Le quattro impronte «un anno dopo» di queste partite (`A_YEAR_ON`) sono state riprese una volta, a taratura finita, con il motivo scritto accanto: nell'anno misurato, che è uno dei due quieti, cambiano solo chi siede e chi lavora dove (dirigenti che cambiano azienda, delegati dei fondi), non i conti.
 
@@ -306,7 +316,7 @@ Le quattro impronte «un anno dopo» di queste partite (`A_YEAR_ON`) sono state 
 1. **I trucchi di borsa stanno vicino al limite dei due anni**: 1,54 e 1,52 in un mondo su dieci nella prova finale, 1,43 al massimo sui mondi di lavoro. Dipende da quanto sale la borsa nei primi due anni di una partita. Da tenere d'occhio nelle prossime consegne.
 2. **I giganti a 30 anni sono raggiunti senza margine** nella prova finale (3 mondi su 6); sui dodici mondi di lavoro erano 10 su 12.
 3. **Un mondo su dodici può essere «troppo ricco»**: con le persone che contano di più, la differenza tra un mondo e l'altro è più grande che nello strato 1. Sui mondi di lavoro, con i numeri finali, comprare tutto dopo dieci anni va da 0,43 a 0,92 (limite 1); nella prova finale da 0,33 a 0,51.
-4. **Nelle partite già iniziate si cacciano più amministratori** che nelle nuove (vedi sopra).
+4. **Le partite di prova delle vecchie versioni sono mondi in miniatura**, e in miniatura si cacciano più amministratori (dal 3% al 10% l'anno, anche in una partita nuova). In una partita vecchia a grandezza normale i licenziamenti sono come nelle nuove, circa l'1% l'anno (vedi sopra). In un mondo normale su dieci circa, comprare tutto rende appena sopra il limite (1,01 contro 1 dopo dieci anni, misurato dal controllo indipendente su nove mondi mai visti).
 5. **Guardare da vicino non rende più che fidarsi delle stelle pubbliche**: ora rende uguale. Resta un punto aperto della specifica, per la consegna B.
 6. **Il giocatore che controlla la rotta ha bisogno di 150 milioni regalati**: nessuna partenza permette di comprare un'azienda matura. La tattica diventa possibile solo a partita avanzata, e lì non è stata misurata con un giocatore che ci arriva da solo.
 7. **Quattro bande nuove sono state allargate dopo la misura** (vedi «Le misure nuove»): sono proposte, da confermare.

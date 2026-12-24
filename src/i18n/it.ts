@@ -557,7 +557,7 @@ const governance = {
   emptyPostsOne: 'Copre anche 1 posto vuoto: gli costa attenzione.',
   /** What fame is worth to the company. */
   fameCounts:
-    'Conta anche la fama dell’amministratore e di chi presiede il consiglio: porta clienti, convince gli investitori e attira dirigenti migliori.',
+    'Conta anche la fama dell’amministratore e di chi presiede il consiglio: porta clienti (fino a circa tre stelle e mezzo: oltre non ne porta altri), convince gli investitori e attira dirigenti migliori.',
   /** Asking the board for another course, for who holds enough of the company. */
   askCourse: 'Chiedi al consiglio un’altra rotta',
   askCourseLead: 'Con la tua quota puoi chiedere al consiglio di cambiare rotta: decide il consiglio, alla prossima riunione.',
@@ -570,7 +570,7 @@ const governance = {
   courseBlock: {
     alreadyOpen: 'Il consiglio sta già discutendo un cambio di rotta.',
     alreadyAsked: 'Già chiesto: il consiglio ne sta discutendo.',
-    cooldown: 'È troppo presto: la rotta è cambiata da poco, oppure il consiglio ha appena detto no.',
+    cooldown: 'È troppo presto: la rotta è cambiata da poco, il consiglio ha appena respinto questa rotta, oppure ha respinto una tua richiesta di rotta da meno di un anno.',
   },
   courseAsked: 'Già chiesto, in attesa della riunione del {date}.',
   board: 'Consiglio di amministrazione',
@@ -619,7 +619,7 @@ const person = {
   fameHelp:
     'La fama è pubblica e uguale per tutti. Nasce dai risultati: la alzano le aziende portate a crescere, vendute bene o quotate; la abbassano fallimenti e rimozioni.',
   fameCounts:
-    'A un’azienda guidata o presieduta da una persona famosa la fama porta clienti, investitori meglio disposti e dirigenti migliori.',
+    'A un’azienda guidata o presieduta da una persona famosa la fama porta clienti (fino a circa tre stelle e mezzo: oltre non ne porta altri), investitori meglio disposti e dirigenti migliori.',
   skill: 'Capacità',
   skillHelp:
     'È una stima: il valore vero sta fra le stelle piene e quelle tratteggiate. La vedi meglio se hai una quota abbastanza grande di un’azienda che questa persona guida o dove è dirigente, e meglio ancora dopo tre anni.',

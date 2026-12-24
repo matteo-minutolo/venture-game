@@ -107,7 +107,7 @@ Comincia una **partita nuova**, con la partenza più ricca: nelle vecchie partit
 
 ### Che cosa giudicare
 
-- **Persone, fama e gestione pesano abbastanza?** Confronta aziende giovani con un buon commerciale e una guida conosciuta con altre senza. Chi vende e la fama ora pesano molto più di prima; la fama smette di aggiungere crescita intorno a tre stelle e mezzo; il prodotto pesa ancora poco.
+- **Persone, fama e gestione pesano abbastanza?** Confronta aziende giovani con un buon commerciale e una guida conosciuta con altre senza. In un anno di vendite, tra una «buona» e una «scarsa»: idea +40%, amministratore +32%, commerciale +19%, fama +9%. La fama smette di portare clienti intorno a tre stelle e mezzo (la scheda lo dice). **Il dirigente del prodotto non si nota: vuoi che lo rinforziamo nella prossima consegna?**
 - **I licenziamenti sono credibili?** Un amministratore viene cacciato solo se ha poche stelle e l'azienda è in difficoltà: meno di uno su cento ogni anno. Guarda le notizie «Vertici».
 - **Il consiglio si capisce?** Chi siede, perché, chi ha la maggioranza, che cosa succede quando compri o vendi.
 
@@ -119,13 +119,15 @@ Comincia una **partita nuova**, con la partenza più ricca: nelle vecchie partit
 - **Un amministratore nuovo cambia il prezzo piano**, in mesi, mai in un giorno.
 - **Le azioni date ai dirigenti diluiscono tutti**, al massimo il 2% dell'azienda ogni 12 mesi.
 - **Le tue capacità e la tua fama si vedono (in *Personaggio* e nella tua scheda) ma non spostano ancora nessuna azienda.** Succederà quando potrai guidarne una o presiederne il consiglio.
+- **Circa un mondo su dieci esce un po' più ricco del voluto**: lì comprare tutto il mercato rende appena sopra il limite (1,01 contro 1 dopo dieci anni).
+- **Quattro soglie dei controlli su squadre e fama aspettano la tua conferma**: sono in `docs/decisioni-strato-2a.md`.
 - **Prova finale su 30 mondi mai visti: 65 controlli su 67.** I due mancati rientrano nella tua tolleranza del 20%: un giocatore di prova che compra in borsa i titoli «a buon prezzo» è arrivato a 1,54 e 1,52 volte in due anni, in un solo mondo, contro un limite di 1,5.
 
 ### Le vecchie partite
 
 - Le partite salvate prima di questa versione ricevono consiglio, dirigenti, rotta e fama, ma **squadre e fama non cambiano i risultati delle loro aziende**, e per i dividendi resta la riserva di sei mesi.
 - Le partite salvate con le ultime due versioni pubblicate **continuano con una storia diversa**: il giudizio sugli amministratori è stato ricalcolato una volta. Nessun prezzo salta quel giorno.
-- **Per due anni nessuno guidato dal gioco cambia un amministratore**, cerca un compratore o chiude un'azienda. Dopo, i licenziamenti sono più frequenti che nelle partite nuove (dal 2,5% al 10% l'anno).
+- **Per due anni nessuno guidato dal gioco cambia un amministratore**, cerca un compratore o chiude un'azienda. Passati i due anni di quiete, i licenziamenti sono come nelle partite nuove (circa 1 ogni 100 aziende l'anno).
 
 ## Che cosa manca, per scelta
 

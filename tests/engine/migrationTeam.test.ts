@@ -179,7 +179,11 @@ const A_YEAR_ON: Record<string, string> = {
   //    six: none of this acts in the year pinned here, which is one of the two quiet years (R71).
   // What a year of these games counts after it: no CEO dismissed by a vote and nothing asked by
   // shareholders in the first two years; from the third, 0.02 to 0.11 dismissals for each
-  // company-year (docs/calibrazione-strato-2a.md, "Le partite già iniziate").
+  // company-year in these games — because they are miniature worlds (a twentieth of the usual
+  // size), where many more companies are short of cash: a new game of that size counts 0.03 to
+  // 0.07 too. A game of the usual size saved by the code of version 4 or 5 counts about 0.01, like a
+  // new one; by that of version 1, 0.026 in the third year and then about 0.012
+  // (docs/calibrazione-strato-2a.md, "Le partite già iniziate").
   'v1-eaf46b6.vgsave': 'b293e9f4416293ec8c555fe87c3ad1180610629932433e6efcd398266e3b4eaa',
   'v2-7c29552.vgsave': 'b293e9f4416293ec8c555fe87c3ad1180610629932433e6efcd398266e3b4eaa',
   // Fame (Task 3) moved neither. The stars of a person (Task 4) moved both, as planned

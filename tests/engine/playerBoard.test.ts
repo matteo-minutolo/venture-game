@@ -336,7 +336,7 @@ describe('a seat asked for in a round', () => {
     }
     expect(c2.shares[small]).toBeGreaterThan(0);
     expect(round2.seatRequests).toEqual([]);
-    // Where the game is set otherwise (the games begun before boards): nobody run by the game asks.
+    // Where the game is set otherwise, nobody run by the game asks. (No game is set so today: the funds of games begun before boards ask too.)
     const silent = run(false);
     expect(silent.round.seatRequests).toEqual([]);
     expect(silent.c.board!.investorRights).toEqual([]);

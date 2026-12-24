@@ -15,7 +15,7 @@ Il numero tra parentesi quadre serve solo a ritrovare la decisione. Le decisioni
 - **Ma tengono i conti con cui sono nate.** In quelle partite squadre e fama non cambiano i risultati delle aziende: niente stipendi dei dirigenti, nessun effetto su crescita, costi e prezzi. La scheda di ogni azienda lo dice. Per vedere le squadre che contano serve una partita nuova.
 - **Tengono anche la vecchia regola sui dividendi**: in cassa devono restare sei mesi di spese, non due.
 - **Le partite salvate con le ultime due versioni pubblicate continuano con una storia diversa** da quella che avrebbero avuto. Il giudizio di tutti sugli amministratori è stato ricalcolato una volta: ora appartiene alla persona, non alla coppia persona-azienda. Nessun prezzo salta il giorno in cui apri la partita; cambia piano nei mesi dopo.
-- **Per due anni nessuno, tra quelli guidati dal gioco, cambia un amministratore, cerca un compratore o chiude un'azienda.** Dopo, i licenziamenti sono più frequenti che nelle partite nuove: dal 2,5% al 10% degli amministratori ogni anno, contro l'1% circa. In quelle vecchie economie più aziende sono in difficoltà.
+- **Per due anni nessuno, tra quelli guidati dal gioco, cambia un amministratore, cerca un compratore o chiude un'azienda.** Nelle partite vecchie, passati i due anni di quiete, i licenziamenti sono come nelle partite nuove (circa 1 ogni 100 aziende l'anno). Solo in una partita della primissima versione il primo anno dopo la quiete è un po' più mosso (2,6%).
 - Nelle vecchie partite gli amministratori con più di 72 anni vanno in pensione, sparsi sul primo anno.
 
 ### Chi decide che cosa
@@ -31,8 +31,9 @@ Il numero tra parentesi quadre serve solo a ritrovare la decisione. Le decisioni
 ### Quanto pesano le persone
 
 - **Chi vende e la fama pesano molto più di prima.** Tra due aziende giovani uguali, un buon dirigente commerciale vale l'1,8% di crescita in più al mese (prima 0,75%), una guida conosciuta l'1% (prima 0,3%), un buon amministratore il 2,3%. L'idea vale il 3,1%. Messe insieme, le persone ora pesano più dell'idea.
+- **Che cosa si vede in un anno di vendite**, misurato dal controllo indipendente su mondi mai visti, tra un'azienda «buona» e una «scarsa» in quella sola cosa: idea +40%, amministratore +32%, commerciale +19%, fama +9%, prodotto nessun effetto visibile. Il commerciale si nota confrontando le aziende; la fama è vera ma si vede negli anni.
 - **La fama smette di portare crescita intorno a tre stelle e mezzo.** Oltre, chi doveva sentirne parlare ne ha già sentito parlare. È una regola aggiunta durante la taratura: senza, in un mondo su dodici bastavano due o tre aziende per rendere conveniente investire a caso.
-- **Il dirigente del prodotto pesa ancora poco** (raddoppiato, ma piccolo). Operazioni e finanza erano già forti sui costi e non sono state toccate.
+- **Il dirigente del prodotto è quasi invisibile**: è stato raddoppiato, ma in un anno di vendite non si nota, e costa lo stesso stipendio degli altri. È una mancanza rispetto alla tua richiesta. **Domanda per te: lo rinforziamo nella prossima consegna?** Operazioni e finanza erano già forti sui costi e non sono state toccate.
 - **Le tue capacità e la tua fama si vedono, ma non spostano ancora nessuna azienda.** Succederà quando potrai guidarne una o presiederne il consiglio: prossime consegne dello strato 2.
 - I dirigenti cambiano azienda abbastanza spesso: circa uno su sette ogni anno.
 - **Le azioni date ai dirigenti diluiscono tutti i soci**, te compreso. Il tetto è il 2% dell'azienda ogni 12 mesi.
@@ -41,7 +42,8 @@ Il numero tra parentesi quadre serve solo a ritrovare la decisione. Le decisioni
 ### La prova finale
 
 - **30 mondi mai visti: 65 controlli superati su 67.** I due mancati sono lo stesso caso: un giocatore di prova che compra in borsa i titoli «a buon prezzo» è arrivato a 1,54 e 1,52 volte in due anni, in un solo mondo, contro un limite di 1,5. Sono meno del 3% oltre il limite: rientrano nella tua regola «se sfora di meno del 20% accettala». Nessun numero è stato cambiato dopo la prova.
-- I giganti a 30 anni ci sono, ma senza margine: in 3 mondi su 6, il minimo richiesto.
+- I giganti a 30 anni ci sono, ma senza margine: in 3 mondi su 6, il minimo richiesto. Il controllo indipendente, su altri 11 mondi, li ha trovati in 9.
+- **Circa un mondo su dieci esce un po' troppo ricco**: lì chi compra tutto il mercato arriva a 1,01 volte dopo dieci anni, contro un limite di 1.
 - Sopravvive a cinque anni il 29–33% delle aziende nuove (nello strato 1 era il 33–39%).
 - Chi gioca con cura: 1,5 volte dopo 5 anni, 5,9 dopo 10, 29 dopo 20. Chi studia le aziende da vicino ora rende quanto chi si fida delle stelle pubbliche (29 contro 27), non di più.
 - Sono serviti quattro pacchetti di taratura invece di tre: il terzo non era passato per intero.
@@ -72,7 +74,7 @@ Il numero tra parentesi quadre serve solo a ritrovare la decisione. Le decisioni
 ### Licenziamenti e proposte degli altri soci
 
 - Gli altri soci proponevano troppo spesso, e un amministratore su 25 veniva cacciato ogni anno. Ora per cacciarlo servono poche stelle e un'azienda in difficoltà (cassa corta da mesi o vendite in calo), e la stessa richiesta riposa circa un anno. Risultato: meno di uno su cento l'anno. Se è sbagliata: amministratori scarsi restano troppo a lungo nelle aziende che vanno bene. [R71]
-- Nelle vecchie partite, per due anni dal caricamento nessuno guidato dal gioco apre un voto su amministratore, vendita o chiusura; poi vale la regola più severa. Se è sbagliata: dopo i due anni i licenziamenti restano dal 2,5% al 10% l'anno, più che nelle partite nuove. [R71, R72]
+- Nelle vecchie partite, per due anni dal caricamento nessuno guidato dal gioco apre un voto su amministratore, vendita o chiusura; poi vale la stessa regola delle partite nuove. Se è sbagliata: nessun costo noto; misurato su partite a grandezza normale, dopo la quiete i licenziamenti sono circa 1 ogni 100 aziende l'anno, come nelle nuove. Un primo allarme («dal 2,5% al 10%») veniva dalle partite di prova, che sono mondi in miniatura: è stato corretto. [R71, R72, R79]
 - Nelle vecchie partite i primi pensionamenti sono sparsi su 12 mesi, non tutti il primo 1° gennaio. Se è sbagliata: nessun costo. [R66]
 
 ### Informazioni visibili
@@ -91,7 +93,7 @@ Il numero tra parentesi quadre serve solo a ritrovare la decisione. Le decisioni
 - La fama porta crescita solo fino a tre stelle e mezzo (regola nuova, pacchetto D). Se è sbagliata: le persone famosissime contano meno di quanto vorresti. [taratura]
 - I primi stipendi di amministratori e dirigenti costano meno di quanto previsto all'inizio, e le aziende nascono con la cassa per pagarli. Se è sbagliata: le aziende appena nate muoiono troppo o troppo poco. [taratura]
 - I fondi aspettano dieci anni, non sei, prima di chiedere la vendita di un'azienda. Se è sbagliata: i fondi restano troppo a lungo. [taratura]
-- Quattro soglie dei controlli nuovi su squadre e fama sono state allargate dopo averle misurate, e due minimi dei controlli dello strato 1 («il trucco è stato provato davvero») sono stati rifatti perché due voti sono passati al consiglio. Nessun limite sui trucchi è stato toccato. Se è sbagliata: un controllo un po' meno severo. [taratura]
+- Quattro soglie dei controlli nuovi su squadre e fama sono state fissate dopo averle misurate (sono qui sotto, **da confermare**), e due minimi dei controlli dello strato 1 («il trucco è stato provato davvero») sono stati rifatti perché due voti sono passati al consiglio. Nessun limite sui trucchi è stato toccato. Se è sbagliata: un controllo un po' meno severo. [taratura]
 - I premi in azioni ai dirigenti hanno un tetto del 2% dell'azienda ogni 12 mesi. Se è sbagliata: i soci sono diluiti troppo o i dirigenti poco attirati. [R66]
 
 ### Salvataggi e lavori interni
@@ -103,12 +105,23 @@ Il numero tra parentesi quadre serve solo a ritrovare la decisione. Le decisioni
 - Un difetto grave è stato corretto prima della taratura: due offerte tue risolte lo stesso giorno potevano restituirti i soldi due volte e rendere la partita non salvabile. Era raro. Con lui: i pulsanti di conferma sempre visibili nella finestra più piccola, e alcuni testi resi più veri. Se è sbagliata: nessun costo. [R78]
 - La correzione urgente del salvataggio nelle partite lunghissime è stata pubblicata senza un controllo separato, perché piccola e urgente; è coperta dal controllo finale. Se è sbagliata: un errore emerge solo al controllo finale.
 
+## Quattro soglie da confermare
+
+Sono i controlli nuovi su squadre e fama. Erano stati proposti con un valore, la misura ha dato altro, e il valore è stato cambiato. Dicci se ti stanno bene.
+
+- **Aziende con un consiglio.** Proposta: tra il 60% e il 98% delle aziende oltre la fase dell'idea. Ora: almeno il 60%. Misurato: tutte, perché un'azienda tiene il consiglio per sempre dal primo socio non fondatore.
+- **Quanto sono famosi i più famosi.** Proposta: il decimo più famoso di tutte le persone vive ha almeno due stelle e tre quarti (0,45). Ora: il decimo più famoso **tra chi guida un'azienda** ha almeno due stelle e mezzo abbondanti (0,42). Misurato: 0,45–0,52. Nove persone su dieci non hanno mai guidato nulla e restano sconosciute. È un cambio di misura, non solo di numero.
+- **Aziende mature e in crescita con tutti i dirigenti.** Proposta: al massimo il 95%. Ora: al massimo il 97%. Misurato: 86–95%.
+- **Persone con almeno quattro stelle di fama.** Proposta: almeno 1 su 500. Ora: almeno 1 su 1.000. Misurato: tra 1 su 240 e 1 su 520.
+
+Se preferisci i valori di prima: più dirigenti che cambiano azienda (più posti liberi) e fama che sale più in fretta (più persone famose, ma giganti più grossi).
+
 ## Decisioni e richieste tue
 
 - **Profilo «a tendina, richiudibile».** Fatto: si apre e si chiude con la freccia, parte aperto, e resta come lo lasci per tutte le aziende e anche la prossima volta. [R64]
 - **Il dividendo che non si poteva chiedere in un'azienda in utile** (Orizia Manifatture). La regola era troppo severa: ora due mesi di spese, e il messaggio distingue le due ragioni. [R65]
 - **«Se sfora di meno del 20% accettala»**: usata questa volta, per i due controlli mancati della prova finale. [R58]
-- **Persone, fama e gestione devono pesare MOLTO.** Fatto per amministratore, commerciale e fama; non per prodotto, operazioni e finanza, che sono rimasti com'erano o quasi. Da giudicare giocando.
+- **Persone, fama e gestione devono pesare MOLTO.** Fatto per amministratore e commerciale; per la fama in modo più debole (vera, ma si vede negli anni); non per il prodotto. Operazioni e finanza sono rimaste com'erano. Da giudicare giocando.
 - **Posti protetti degli investitori** (la tua scelta sul progetto dello strato 2): costruiti come approvati, con i numeri detti sopra.
 - **Taratura a pacchetti**, con una sola prova finale su mondi mai visti: seguita.
 - **Il salvataggio che non funzionava più nel 2155**: corretto e pubblicato subito.
@@ -145,6 +158,8 @@ La prima correzione tocca una regola del motore dopo la prova finale. Riguarda s
 
 - Con un programma modificato, non con gli schermi del gioco, si può capire dalla numerazione interna che qualcosa è stato aperto in qualche consiglio, non in quale azienda né su che cosa.
 - Lo studio da vicino non rende ancora più delle stelle pubbliche (29 volte contro 27).
+- Due giocatori di prova che cercano di guadagnare cambiando un amministratore sono controlli poco sensibili: uno si rovina sempre da solo, l'altro quasi non riesce a far votare. Il trucco è chiuso (provato a mano dal controllo indipendente: al massimo 0,57 volte in due anni), ma i due controlli vanno affinati.
+- Nel codice una regola («poche stelle bastano?») è ormai solo un altro nome di «l'azienda è in difficoltà»: da togliere o tenere sapendolo.
 - Il gruppo delle aziende in fase di crescita non è stato rimisurato a parte dopo la taratura.
 - Un giocatore di prova che controlla la rotta di un'azienda matura non si può giocare con nessuna delle tre partenze: gli sono stati dati 150 milioni.
 - Un anno in un mondo 25 volte più grande richiede 55 secondi (erano 43 prima di questa consegna; il limite è 90).

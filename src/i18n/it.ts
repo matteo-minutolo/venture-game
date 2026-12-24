@@ -120,6 +120,7 @@ const newsTag: Record<NewsKind, string> = {
   chairElected: 'Consiglio',
   seatChanged: 'Consiglio',
   playerYear: 'Riepilogo',
+  split: 'Azioni',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -168,6 +169,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   courseChanged: { plain: '{company} cambia rotta.' },
   chairElected: { plain: 'Il consiglio di {company} elegge un nuovo Presidente.' },
   seatChanged: { plain: 'Cambiano i tuoi posti nel consiglio di {company}.' },
+  split: { plain: '{company} divide le sue azioni: ognuna di quelle che avevi ora sono {ratio}, e ognuna vale in proporzione di meno. Quello che possiedi non cambia.' },
   playerYear: { plain: 'Il tuo {year} in {company}.' },
 };
 

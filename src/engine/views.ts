@@ -93,6 +93,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   courseChanged: { open: ['course'], money: [] },
   chairElected: { open: ['name'], money: [] },
   seatChanged: { open: ['change', 'seats'], money: [] },
+  split: { open: ['name', 'ratio'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold'], money: [] },
 };
 

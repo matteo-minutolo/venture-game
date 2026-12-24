@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 const root = pathToFileURL(process.argv[2] + '/').href;
 const { smallWorld } = await import(root + 'tests/engine/helpers.ts'); const e = await import(root + 'src/engine/index.ts');
-for (const seed of [657, 658]) {
+for (const seed of [701, 702]) {
   const w = smallWorld(seed, 0.12);
   e.addPlayer(w, { firstName: 'A', lastName: 'B', sex: 'f', age: 30, start: 'large' });
   const hs = [];

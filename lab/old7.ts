@@ -20,7 +20,7 @@ for (const f of files) {
   const sums = `${raw.persons ? Object.keys(raw.persons).length : 0} -> ${Object.keys(w.persons).length} + ${Object.keys(w.past).length}`;
   console.log(f.split('/').at(-1), 'age', ((raw.day - raw.startDay) / 365.25).toFixed(1), 'fromDay - day', L.fromDay! - w.day, 'ramp', L.ramp, L.marketsFade, 'push', L.room.push, 'cashMonths', L.money.cashMonths, 'notice', headerView(w, w.playerId!).newRules, '| reopened same', again === t1, '| people', people.size, 'living', living, 'not met', notMet, 'dead', dead, 'no record', noRecord, 'not persons', funds, '| former CEOs', former, 'untold', untold, '| persons', sums);
   let b = deserialize(t1); let same = true;
-  for (let i = 0; i < 8; i++) { advanceDays(w, 97); advanceDays(b, 97); b = deserialize(serialize(b)); same &&= serialize(b) === serialize(w) && b.pack.params.model.long.fromDay === L.fromDay; }
+  for (let i = 0; i < 14; i++) { advanceDays(w, 97); advanceDays(b, 97); b = deserialize(serialize(b)); same &&= serialize(b) === serialize(w) && b.pack.params.model.long.fromDay === L.fromDay; }
   for (const id of people.keys()) if (raw.persons[id] && whoIs(w, id) === null) console.log('  forgotten two years on', id);
   for (const id of Object.keys(w.past).slice(0, 300)) personView(w, w.playerId!, Number(id));
   console.log('   two years on: same', same, 'cash', totalCash(w), 'problems', checkInvariants(w).length, 'ramp', ramp(w).toFixed(3));

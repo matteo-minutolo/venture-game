@@ -185,6 +185,10 @@ export function play(seed: number, grown: number, years: number, scale = 1, fixe
     (globalThis as { LAB_FIX?: boolean }).LAB_FIX = fix;
     const w = deserialize(text);
     if (process.env.NOROOM) { const { long } = w.pack.params.model; w.pack.params.model.long = { ...long, room: { ...long.room, thinPush: 0, thinBirths: 0, ...(process.env.NOROOM === 'all' && { max: 0 }) } }; }
+    const { long } = w.pack.params.model; const cause = process.env.CAUSE;
+    if (cause === 'noPrice') w.pack.params.model.long = { ...long, room: { ...long.room, foreseen: 0 } };
+    if (cause === 'noRoom') w.pack.params.model.long = { ...long, room: { ...long.room, thinPush: 0, thinBirths: 0, max: 0 } };
+    if (cause === 'noFalls') w.pack.params.model.long = { ...long, overtaken: { ...long.overtaken, hazardMax: 0 } };
     const me = addPlayer(w, { firstName: 'Paola', lastName: 'Attenti', sex: 'f', age: 30, start: 'medium' });
     const start = headerView(w, me).cash;
     const act = rule();

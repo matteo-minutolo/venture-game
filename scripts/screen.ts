@@ -53,6 +53,7 @@ const lab = (enters: number, off = false): Play => (seed, years) => {
   return { times: [1, 1, 1], bankrupt: false, all: signs(seed, enters, years) } as Outcome;
 };
 const PLAYS: Record<string, Play> = {
+  ...Object.fromEntries(['asIs', 'noPrice', 'noRoom', 'noFalls'].map((c) => [c, ((seed, years) => { process.env.CAUSE = c; process.env.ONLY = 'index,avoid,growOne'; return lab(38)(seed, years); }) as Play])),
   lab30: lab(30), lab38: lab(38), lab62: lab(62), labOff: lab(62, true),
   labRoom: (seed) => ({ times: [1, 1, 1], bankrupt: false, all: room(seed, 32, 130, 0) } as Outcome),
   ...Object.fromEntries((Object.keys(STRATEGIES) as StrategyName[]).map((name) => [name, game(name)])),

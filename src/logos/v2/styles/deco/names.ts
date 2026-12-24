@@ -8,7 +8,7 @@ export const DECO_NAMES: Record<string, { name: string; parts: readonly string[]
   'gear.deco': { name: 'Ingranaggio', parts: ['Metallo', 'Smalto'] },
   'rocket.deco': { name: 'Razzo', parts: ['Razzo', 'Alette e oblò'] },
   'mark.deco': { name: 'Ventagli', parts: ['Metallo', 'Smalto'] },
-  'eagle.deco': { name: 'Aquila', parts: ['Corpo e penne', 'Penne di smalto'] },
+  'eagle.deco': { name: 'Aquila', parts: ['Corpo e penne', 'Becco e penne di smalto'] },
   'cat.deco': { name: 'Gatto', parts: ['Gatto', 'Occhi, collare e petto'] },
   'butterfly.deco': { name: 'Farfalla', parts: ['Contorni e corpo', 'Ali'] },
   'owl.deco': { name: 'Gufo', parts: ['Gufo', 'Occhi e petto'] },

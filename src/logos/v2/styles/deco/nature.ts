@@ -2,18 +2,17 @@ import { circle } from '../../../geometry';
 import { blob, box, curve, cut, cutLine, fill, fine, oval, place, polar, polygon, stroke, times, type Drawing, type Part } from '../../pen';
 import { half, line, wedge } from './ruler';
 
-/** A quill with a round end, seen from the point where the wing begins. */
-const quill = (cx: number, cy: number, r0: number, r1: number, a: number, w0: number, w1: number) => {
-  const p = (r: number, off: number) => { const [x, y] = polar(cx, cy, r, a); const t = (a * Math.PI) / 180; return `${x - Math.sin(t) * off},${y + Math.cos(t) * off}`; };
-  return blob(`${p(r0, -w0)}! ${p(r1 - w1, -w1)}! ${p(r1, 0)} ${p(r1 - w1, w1)}! ${p(r0, w0)}!`, 0.4);
-};
-
+/** A broad quill cut off slantwise, so that the ends of a wing go down in steps. */
+const plank = (cx: number, cy: number, r0: number, r1: number, a: number, w0: number, w1: number) => polygon([polar(cx, cy, r0, a - w0), polar(cx, cy, r1, a - w1), polar(cx, cy, r1 - 5, a + w1), polar(cx, cy, r0, a + w0)]);
 const eagle: Drawing = [
-  ...times(7, (i): Part => fill(i % 2, half(quill(43, 52, 15, [41, 45, 48, 50, 51, 50, 46][i]!, 178 + i * 11, 1.2, 3.7)))),
-  fill(0, half(polygon([[41, 40], [36, 41], [28, 52], [36, 60], [41, 62]]))), cutLine(1.4, half('M40 45L32 54M40 51L35.4 57.4')),
-  ...times(5, (i): Part => fill((i + 1) % 2, quill(50, 62, 14, [31, 35, 37, 35, 31][i]!, 58 + i * 16, 2, 3.7))),
-  cut(blob('40,10! 60,8! 63,46 60,64 50,82! 40,64 37,46'), blob('48,8! 37,10 31,18 31.6,29! 44,29!')), fill(0, blob('45,28! 46,20! 46,10! 52,8 59,13 60,24 59,32 61,46 58,62 50,78! 42,62 39,46 42,34')),
-  fill(0, blob('44.4,12.4! 38,12.6 33.4,17.4 34.4,26.4! 37,22 40,20.8 44.4,20.8!', 0.34)), cut(circle(50.4, 15.4, 2)), cutLine(1.5, 'M46 11.6L55 13'), cutLine(2, ...times(4, (i) => `M${42.6 + i * 1.3} ${40 + i * 7}L50 ${46 + i * 7}L${57.4 - i * 1.3} ${40 + i * 7}`)),
+  ...times(5, (i): Part => fill(i % 2, half(plank(44, 64, 28, [40, 47, 53, 58, 62][i]!, 184 + i * 13.4, 5.4, 5.7)))),
+  fill(0, half(plank(44, 64, 11, 25.6, 190, 15, 9.4) + plank(44, 64, 11, 25.6, 211, 9, 9.4) + plank(44, 64, 11, 25.6, 232, 9, 9.4))),
+  ...times(5, (i): Part => fill((i + 1) % 2, wedge(50, 62, 14, [29, 34, 39, 34, 29][i]!, 58 + i * 16, 13))),
+  cut(blob('40,30! 60,30! 67,44 64,64 50,86! 36,64 33,44')), fill(0, polygon([[39, 37], [44.5, 42], [50, 37], [55.5, 42], [61, 37], [64, 48], [60, 65], [50, 81], [40, 65], [36, 48]])),
+  cutLine(2.2, ...times(3, (i) => `M${41 + i * 2} ${49 + i * 8}L50 ${56 + i * 8}L${59 - i * 2} ${49 + i * 8}`)),
+  // Flat crown, a brow that juts out over the eye, a short deep beak.
+  cut(polygon([[28, 8], [64, 2], [68, 38], [36, 38], [27, 31]])), fill(0, polygon([[41, 10], [55, 7], [62, 13], [65, 32], [60, 33], [55.5, 38], [50, 33], [44.5, 38], [42, 31], [45, 25], [43, 23]])),
+  fill(1, polygon([[39.4, 11.6], [32, 15], [29, 21], [30, 30], [34.6, 24.6], [41, 23.4]])), cut(polygon([[41, 13.4], [54, 17], [51, 20.4], [45, 19.6]])),
 ];
 
 const cat: Drawing = [

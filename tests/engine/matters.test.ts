@@ -122,7 +122,7 @@ describe('the matters of the board', () => {
     at(w, LATER);
     const funds = [mkFund(w).id, mkFund(w).id, mkFund(w).id];
     const { c, founder } = company(w, {
-      founderPart: 0.55, holders: funds.map((id) => [id, 0.15]), over: { stage: 'seed', distressMonths: 1 }, ceoSkill: 0,
+      founderPart: 0.5, holders: [...funds.map((id): [number, number] => [id, 0.15]), [mkPerson(w).id, 0.05]], over: { stage: 'seed', distressMonths: 1 }, ceoSkill: 0,
     });
     for (const id of funds) grantInvestorRight(w, c, id, 0, c.shares[id]!);
     syncBoard(w, c, { direct: true });
@@ -139,6 +139,23 @@ describe('the matters of the board', () => {
     expect(c.shares[founder]).toBe(shares);
     expect(fameOf(w, founder)).toBeCloseTo(fame + w.pack.params.fame.events.dismissedCeo);
     expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('and never one who has more than half of the shares, whatever they think of them', () => {
+    const w = mkWorld(3);
+    at(w, LATER);
+    const funds = [mkFund(w).id, mkFund(w).id, mkFund(w).id];
+    const { c, founder } = company(w, {
+      founderPart: 0.55, holders: funds.map((id) => [id, 0.15]), over: { stage: 'seed', distressMonths: 1 }, ceoSkill: 0,
+    });
+    for (const id of funds) grantInvestorRight(w, c, id, 0, c.shares[id]!);
+    syncBoard(w, c, { direct: true });
+    expect(c.board!.seats.map((seat) => seat.holderId)).toEqual([founder, founder, founder, founder, ...funds]);
+    const m = openMotion(w, c.id, 'replaceCeo', null);
+    advanceDay(w);
+    expect(m.status).toBe('rejected');
+    expect(Object.values(m.votes).sort()).toEqual(['no', 'no', 'no', 'no', 'yes', 'yes', 'yes']);
+    expect(c.ceoId).toBe(founder);
   });
 
   it('a CEO changed by a vote moves no price that day', () => {

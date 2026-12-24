@@ -21,7 +21,7 @@ export function mkWorld(seed: number): World {
   Object.assign(pack.params.model, { matureFloor: 0, floorsMeet: false });
   pack.params.model.stockMarket = { halfLifeDays: 60, dealingCost: 0, view: { perStar: 0, reversion: 0, sd: 0 } };
   return {
-    version: 6,
+    version: 7,
     seed,
     pack,
     day: start,

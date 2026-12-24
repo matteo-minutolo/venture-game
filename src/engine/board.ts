@@ -25,6 +25,8 @@ export interface SeatClaim {
   holderId: Id;
   kind: 'stake' | 'investor';
   priority: number;
+  /** One of the seats that make the majority of whoever has more than half of the shares: before all the others. */
+  controls?: true;
 }
 
 /** So that a stake of exactly three fifths counts as three seats of a fifth each. */
@@ -36,6 +38,20 @@ export function hasOutsideHolder(w: World, c: Company): boolean {
   return false;
 }
 
+/** The seats that make a strict majority of a board of that size: 2 of 3, 3 of 4 or 5, 4 of 6 or 7. */
+export function majorityOf(size: number): number {
+  return Math.floor(size / 2) + 1;
+}
+
+/** Who has strictly more than half of those shares, and so the majority of the board; null if nobody has. The public never. */
+export function controllerOf(shares: Record<Id, number>, outstanding: number): Id | null {
+  for (const key in shares) {
+    // Whole numbers of shares: exactly half is not more than half.
+    if (Number(key) !== PUBLIC && 2 * shares[Number(key)]! > outstanding) return Number(key);
+  }
+  return null;
+}
+
 /** Whether the holder still has at least half of the shares the right came with. */
 export function stands(right: InvestorRight, shares: Record<Id, number>): boolean {
   return (shares[right.holderId] ?? 0) >= Math.ceil(right.shares / 2);
@@ -45,7 +61,13 @@ export function stands(right: InvestorRight, shares: Record<Id, number>): boolea
  * Rights to a seat, strongest first. A holder (never the public) has one for each
  * `stakePerSeat` of the company, or one if it has a standing right from a round and
  * less than that; the k-th of a holder ranks as its stake divided by k; equals by
- * ascending holder. `shares`, `outstanding` and `rights` let a preview ask "what if".
+ * ascending holder.
+ *
+ * Whoever has more than half of the shares has as many as make a strict majority of
+ * the board, however large the rights of the others make it, and those come before
+ * all the others: what is left is for the rest, larger stakes first.
+ *
+ * `shares`, `outstanding` and `rights` let a preview ask "what if".
  */
 export function seatClaims(
   w: World,
@@ -56,23 +78,56 @@ export function seatClaims(
 ): SeatClaim[] {
   if (outstanding <= 0) return [];
   const { stakePerSeat } = w.pack.params.team.board;
+  const controller = controllerOf(shares, outstanding);
   const claims: SeatClaim[] = [];
+  let ofController = 0;
   for (const key in shares) {
     const holderId = Number(key);
     const part = shares[holderId]! / outstanding;
     if (holderId === PUBLIC || !(part > 0)) continue;
     const byStake = Math.floor(part / stakePerSeat + ROUNDING);
+    if (holderId === controller) {
+      ofController = byStake;
+      continue;
+    }
     const byRound = byStake === 0 && rights.some((right) => right.holderId === holderId && stands(right, shares));
     const kind = byStake > 0 ? 'stake' : 'investor';
     for (let k = 1; k <= (byRound ? 1 : byStake); k++) claims.push({ holderId, kind, priority: part / k });
   }
-  return claims.sort((a, b) => b.priority - a.priority || a.holderId - b.holderId);
+  const strongestFirst = (a: SeatClaim, b: SeatClaim) => b.priority - a.priority || a.holderId - b.holderId;
+  if (controller === null) return claims.sort(strongestFirst);
+
+  // The smallest board, from that of the stage up, where the majority and everybody else have room; or the largest.
+  const { maxSize } = w.pack.params.team.board;
+  const others = claims.length;
+  let size = boardSize(w, c, 0);
+  while (size < maxSize && Math.max(ofController, majorityOf(size)) + others > size) size += 1;
+  const part = shares[controller]! / outstanding;
+  const control: SeatClaim[] = [];
+  for (let k = 1; k <= Math.max(ofController, majorityOf(size)); k++) {
+    const claim = { holderId: controller, kind: 'stake', priority: part / k } as const;
+    if (k <= majorityOf(size)) control.push({ ...claim, controls: true });
+    else claims.push(claim);
+  }
+  return [...control, ...claims.sort(strongestFirst)];
 }
 
 /** As large as the stage says, larger if the rights to a seat are more, never beyond the largest. */
 export function boardSize(w: World, c: Company, claims: number): number {
   const { sizeByStage, maxSize } = w.pack.params.team.board;
   return Math.min(maxSize, Math.max(sizeByStage[c.stage], claims));
+}
+
+/**
+ * The seats the holder has a right to on a board whose size is frozen by a vote: as
+ * many as its claims, and never less than the majority of the board as it is if it has
+ * more than half of the shares. Somebody else who sells during the vote would make the
+ * board to come smaller, and must not cost the holder their majority of this one.
+ */
+export function rightsOnFrozen(c: Company, claims: SeatClaim[], holderId: Id): number {
+  const theirs = claims.filter((claim) => claim.holderId === holderId);
+  const least = theirs.some((claim) => claim.controls === true) ? majorityOf(c.board?.size ?? 0) : 0;
+  return Math.max(theirs.length, least);
 }
 
 function isLiving(w: World, personId: Id): boolean {
@@ -146,11 +201,8 @@ export function noteInsider(w: World, c: Company, m: Motion): void {
   if (m.payload.targetId !== undefined) cancelPendingOn(w, m.payload.targetId);
 }
 
-/**
- * Leaves the seat the person has on the board of the company, and the chair with it;
- * nothing if they have none. What they had said on the items still open goes with them.
- */
-export function leaveSeat(w: World, c: Company, personId: Id): void {
+/** Takes the person off the board, and off the chair; nothing if they do not sit. What they had said on the items still open goes with them. */
+function takeSeat(w: World, c: Company, personId: Id): void {
   const { board } = c;
   const seat = board?.seats.find((other) => other.personId === personId);
   if (board === null || seat === undefined) return;
@@ -160,6 +212,28 @@ export function leaveSeat(w: World, c: Company, personId: Id): void {
   removeRole(w, personId, c.id, wasChair ? 'chair' : 'director');
   unseat(w, c, personId);
   if (w.playerId !== null && isSeatOf(seat, w.playerId)) tellSeat(w, c, w.playerId, -1);
+}
+
+/**
+ * The person leaves the seat they have on the board of the company, and the chair with
+ * it: they have died, or have other things to do. Seats left during a vote wait for it to
+ * close, but for one: whoever has more than half of the shares sends somebody else at once,
+ * who says what the one before had said. Otherwise a delegate hired elsewhere on the day
+ * of the meeting would cost them the majority they have a right to.
+ */
+export function leaveSeat(w: World, c: Company, personId: Id): void {
+  const seat = seatOf(c, personId);
+  if (seat === null) return;
+  const said = pendingMotions(w, c.id)
+    .filter((m) => m.body === 'board' && m.votes[personId] !== undefined)
+    .map((m) => [m, m.votes[personId]!] as const);
+  takeSeat(w, c, personId);
+  const { holderId, kind } = seat;
+  if (holderId === null || holderId !== controllerOf(c.shares, c.sharesOutstanding) || !isBoardVoting(w, c)) return;
+  if (seatsOf(c, holderId) >= rightsOnFrozen(c, seatClaims(w, c), holderId)) return;
+  const next = recruitDirector(w, c, personId);
+  sit(w, c, next, kind, holderId);
+  for (const [m, vote] of said) if (m.status === 'open') m.votes[next] = vote;
 }
 
 /** Leaves every seat the person has, on every board, and every chair. */
@@ -187,13 +261,13 @@ function canBeSent(w: World, c: Company, personId: Id): boolean {
 /**
  * Somebody for a seat: the most famous of a few people open to a post, drawn at
  * random, who may be sent to one more board and do not sit there already; somebody
- * new to the world if none of them will do.
+ * new to the world if none of them will do. `butNot`: who has just left a seat there.
  */
-export function recruitDirector(w: World, c: Company): Id {
+export function recruitDirector(w: World, c: Company, butNot: Id | null = null): Id {
   let best: Id | null = null;
   for (const id of drawDistinct(w, w.talent, w.pack.params.team.candidatesPerSearch)) {
     // Whoever died today may still be among them.
-    if (!isLiving(w, id) || id === w.playerId || seatOf(c, id) !== null) continue;
+    if (!isLiving(w, id) || id === w.playerId || id === butNot || seatOf(c, id) !== null) continue;
     if (!canBeSent(w, c, id)) continue;
     const [fame, most] = [fameOf(w, id), fameOf(w, best)];
     if (best === null || fame > most || (fame === most && id < best)) best = id;
@@ -213,7 +287,7 @@ export function seatIndependent(w: World, c: Company, personId: Id): boolean {
 /** Takes the seat from a director who sits by nobody's right. */
 export function removeIndependent(w: World, c: Company, personId: Id): boolean {
   if (seatOf(c, personId)?.kind !== 'independent') return false;
-  leaveSeat(w, c, personId);
+  takeSeat(w, c, personId);
   return true;
 }
 
@@ -311,7 +385,7 @@ function fillDirectly(w: World, c: Company): boolean {
  */
 function dropPlayerSeats(w: World, c: Company, claims: SeatClaim[], player: Id): boolean {
   const going = seatsToDrop(c, claims, player);
-  for (const personId of going) leaveSeat(w, c, personId);
+  for (const personId of going) takeSeat(w, c, personId);
   return going.length > 0;
 }
 
@@ -319,7 +393,7 @@ function dropPlayerSeats(w: World, c: Company, claims: SeatClaim[], player: Id):
 export function seatsToDrop(c: Company, claims: SeatClaim[], holderId: Id): Id[] {
   const seats = c.board?.seats ?? [];
   const before = count(seats, holderId);
-  const rights = claims.filter((claim) => claim.holderId === holderId).length;
+  const rights = rightsOnFrozen(c, claims, holderId);
   if (before <= rights) return [];
   const theirs = seats.filter((seat) => seat.holderId === holderId);
   const lastToGo = [...theirs.filter((seat) => seat.personId !== holderId), ...theirs.filter((seat) => seat.personId === holderId)];
@@ -440,7 +514,7 @@ export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): b
     changed = true;
   }
   for (const personId of plan.leaving) {
-    leaveSeat(w, c, personId);
+    takeSeat(w, c, personId);
     changed = true;
   }
   // The holder sits, if a person with the attention for it, or sends somebody.

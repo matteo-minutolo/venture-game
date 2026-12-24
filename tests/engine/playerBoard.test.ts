@@ -99,7 +99,7 @@ describe('a seat by stake', () => {
 
   it('forty per cent gives two votes: the player and a delegate who follows them', () => {
     const { w, player } = world();
-    const { c, founder } = company(w, 0.55, [[w.playerId!, 0.45]]);
+    const { c, founder } = company(w, 0.5, [[w.playerId!, 0.45], [mkPerson(w).id, 0.05]]);
     const mine = seatsOf(c, player);
     expect(mine.map((seat) => seat.personId === player)).toEqual([true, false]);
     const delegate = mine[1]!.personId;
@@ -644,7 +644,7 @@ describe('proposals of the player', () => {
     expect(Object.values(w.motions)).toMatchObject([{ kind: 'revokeIndependent', proposerId: player, payload: { personId: independent } }]);
   });
 
-  /** The player has three seats of five on the board of a mature company that steers for profit. */
+  /** The player has six tenths, and so four seats of seven, on the board of a mature company that steers for profit. */
   function controlled() {
     const { w, player } = world();
     w.day = dayFromIso('2027-02-10');

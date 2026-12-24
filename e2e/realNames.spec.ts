@@ -209,7 +209,7 @@ test('real names: thousands of companies load while the page goes on', async ({ 
   });
   await page.getByTestId('pack-file').setInputFiles(packFile({ companies, people }));
   const since = Date.now();
-  await expect(page.getByRole('status')).toContainText('Loghi preparati finora', { timeout: 60_000 });
+  await expect(page.locator('.world-load')).toContainText('Loghi preparati finora', { timeout: 60_000 });
   await expect(page.getByTestId('world')).toContainText('loghi: 5.500', { timeout: 120_000 });
   const loading = await longest();
   console.log(`loaded in ${Date.now() - since} ms, longest pause ${Math.round(loading)} ms`);

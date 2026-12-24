@@ -3,7 +3,7 @@ import { monthsBetween } from './calendar';
 import { sectorPush } from './cycles';
 import { sectorById } from './datapack';
 import type { Sector } from './datapack';
-import { leadFame } from './fame';
+import { fameSalesM, leadFame } from './fame';
 import { stepMarketView, stepNameFactor } from './knowledge';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
@@ -46,8 +46,8 @@ export function growthParts(
     quality: p.qualityGrowth * (c.quality - AVERAGE),
     ceo: p.ceoGrowth * (leadSkill(w, c) - AVERAGE),
     commercial: effects.commercialGrowth * (areaSkill(w, c, 'commercial') - AVERAGE),
-    // Being known brings customers up to a point: beyond it, everybody who would come has heard of them.
-    fame: effects.fameGrowth * (Math.min(leadFame(w, c), effects.fameGrowthUpTo) - w.pack.params.fame.centre),
+    // Being known brings customers: more or less than somebody of average fame would.
+    fame: fameSalesM(w, leadFame(w, c)) - fameSalesM(w, w.pack.params.fame.centre),
     course: steers ? course[c.course].growthM : 0,
   };
 }

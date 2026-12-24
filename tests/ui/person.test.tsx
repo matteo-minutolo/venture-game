@@ -59,12 +59,17 @@ describe('the card of a person', () => {
     const { unmount } = render(<PersonPage id={301} />);
     await answerAll(asked, { person: personView(), rules: RULES });
     expect(screen.getByTestId('person-page').textContent).toContain('la fama porta clienti');
+    // The table of the game being played, in words.
+    expect(screen.getByTestId('fame-sales').textContent)
+      .toContain('con 2 stelle +10%, con 3 stelle +20%, con 4 stelle +30%, con 5 stelle +50%');
+    expect(screen.getByTestId('person-page').textContent).not.toMatch(/[{}]|undefined|NaN|tre stelle e mezzo/);
     expect(screen.getByTestId('person-page').textContent).toContain('spostano crescita, costi e qualità');
     unmount();
     render(<PersonPage id={301} />);
     await answerAll(asked, { person: personView(), rules: { ...RULES, teamCounts: false } });
     const old = screen.getByTestId('person-page').textContent!;
     expect(old).not.toContain('la fama porta clienti');
+    expect(screen.queryByTestId('fame-sales')).toBeNull();
     expect(old).not.toContain('spostano crescita');
     expect(old).toContain('In questa partita, iniziata prima che esistessero le squadre');
   });

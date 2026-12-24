@@ -178,16 +178,25 @@ export const migrations: Record<number, (raw: any) => any> = {
    * it is opened, once, as the engine decides (see `upgrade.ts`). And the work on a product
    * is kept apart from the idea, for it to fade: not in a game begun before, which keeps
    * its numbers and whose products are taken as they are.
+   *
+   * What fame brings in sales is a table by stars, where it was so much a month for each
+   * point of fame up to a level: such a game gets the table that says the same as its own
+   * numbers. Its gains of fame do not shrink towards the top.
    */
   6: (raw) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
     const companies = Object.entries<any>(raw.companies).map(([id, c]) => [id, { polish: 0, ...c }]);
-    const { team } = raw.pack.params;
-    const effects = { productFadeM: 0, ...team.effects };
+    const { team, fame } = raw.pack.params;
+    const { fameGrowth, fameGrowthUpTo, ...others } = team.effects;
+    const effects = { productFadeM: 0, ...others };
+    // Absent in a game from before version 6, which the step above has just given a table of nothing.
+    if (fameGrowth !== undefined) {
+      effects.fameSalesY = [0, 0.25, 0.5, 0.75, 1].map((level) => (1 + fameGrowth * Math.min(level, fameGrowthUpTo)) ** 12 - 1);
+    }
     return {
       ...raw,
       companies: Object.fromEntries(companies),
-      pack: { ...raw.pack, params: { ...raw.pack.params, team: { ...team, effects } } },
+      pack: { ...raw.pack, params: { ...raw.pack.params, team: { ...team, effects }, fame: { gainsShrinkAbove: 0.6, gainAtTop: 1, ...fame } } },
     };
   },
 };

@@ -57,7 +57,7 @@
   "model": {
     "baseGrowth": {
       "idea": 0,
-      "seed": 0,
+      "seed": 0.004,
       "early": -0.022,
       "growth": -0.0185,
       "mature": -0.0028,
@@ -378,8 +378,7 @@
     "worldgenFilled": 0.7,
     "effects": {
       "commercialGrowth": 0.05,
-      "fameGrowth": 0.05,
-      "fameGrowthUpTo": 0.6,
+      "fameSalesY": [0, 0.1, 0.2, 0.3, 0.5],
       "operationsCosts": 0.1,
       "financeOverhead": 0.2,
       "financeRoundPrice": 0.1,
@@ -426,6 +425,8 @@
       "resignedInCrisis": -0.05
     },
     "yearly": { "healthyCeo": 0.02, "doubled": 0.04, "richList": 0.02 },
+    "gainsShrinkAbove": 0.7,
+    "gainAtTop": 0.7,
     "richListPerCompany": 0.05,
     "chairShare": 0.5,
     "execShare": 0.25

@@ -2621,6 +2621,11 @@ a.bell {
   color: var(--ink-soft);
 }
 
+.person-fame-sales {
+  display: block;
+  margin-top: 4px;
+}
+
 .person-counts strong {
   color: var(--ink);
 }

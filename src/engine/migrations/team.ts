@@ -51,9 +51,7 @@ export const TEAM_FOR_OLD_GAMES: TeamParams = {
   worldgenFilled: 0.7,
   effects: {
     commercialGrowth: 0,
-    fameGrowth: 0,
-    // A level, not an effect: with no growth from fame it changes nothing.
-    fameGrowthUpTo: 1,
+    fameSalesY: [0, 0, 0, 0, 0],
     operationsCosts: 0,
     financeOverhead: 0,
     financeRoundPrice: 0,
@@ -100,6 +98,9 @@ export const FAME_FOR_OLD_GAMES: FameParams = {
     dismissedCeo: -0.08, dismissedExec: -0.03, resignedInCrisis: -0.05,
   },
   yearly: { healthyCeo: 0.02, doubled: 0.04, richList: 0.02 },
+  gainsShrinkAbove: 0.6,
+  // Here gains never shrink.
+  gainAtTop: 1,
   richListPerCompany: 0.05,
   chairShare: 0.5,
   execShare: 0.25,

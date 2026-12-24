@@ -362,6 +362,19 @@ function teamDamage(
   });
 }
 
+/** What is coming for the customers of a company, if anything is: the month of the company reads it all. */
+function challengeDamage(
+  what: string, challenge: unknown, problems: string[], numbers: (what: string, record: unknown, fields: string[]) => void,
+): void {
+  numbers(what, challenge, ['sinceDay', 'fallsOn', 'endsOn', 'keep', 'answer']);
+  if (!isRecord(challenge)) return;
+  if (typeof challenge.fallen !== 'boolean') problems.push(`${what}.fallen: neither true nor false`);
+  for (const field of ['keep', 'answer']) {
+    const part = challenge[field];
+    if (typeof part === 'number' && (part < 0 || part > 1)) problems.push(`${what}.${field}: not a part of 1`);
+  }
+}
+
 /** Whether a round offers a seat on the board, and who asks for it. */
 function roundDamage(what: string, round: Record<string, unknown>, problems: string[]): void {
   const { seatOffered, seatRequests } = round;
@@ -450,13 +463,18 @@ function damageIn(w: World): string[] {
     }
   }
   numbers('macro', w.macro, ['sentiment', 'growth', 'rate']);
-  for (const { id } of w.pack.sectors) numbers(`markets.${id}`, w.markets[id], ['size', 'growth', 'heat', 'mood']);
+  for (const { id } of w.pack.sectors) {
+    numbers(`markets.${id}`, w.markets[id], ['size', 'growth', 'heat', 'mood']);
+    if (isRecord(w.markets[id]) && w.markets[id].sold !== undefined) numbers(`markets.${id}`, w.markets[id], ['sold']);
+  }
   for (const [key, posts] of Object.entries<unknown>(w.roles)) {
     if (!Array.isArray(posts)) problems.push(`roles.${key}: not a list`);
     else posts.forEach((role: unknown, i) => numbers(`roles.${key}.${i}`, role, ['personId', 'companyId', 'sinceDay']));
   }
   for (const [key, company] of Object.entries<unknown>(w.companies)) {
-    if (isRecord(company)) teamDamage(`companies.${key}`, company, problems, numbers);
+    if (!isRecord(company)) continue;
+    teamDamage(`companies.${key}`, company, problems, numbers);
+    if (company.challenge !== undefined) challengeDamage(`companies.${key}.challenge`, company.challenge, problems, numbers);
   }
   for (const [key, round] of Object.entries<unknown>(w.rounds)) {
     if (isRecord(round)) roundDamage(`rounds.${key}`, round, problems);

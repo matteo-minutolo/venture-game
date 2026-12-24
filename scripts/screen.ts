@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import type { PlayerSetup } from '../src/engine';
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
-import { lagTrader, newsTrader, passageTrader, valueTrader } from '../tests/soak/market';
+import { growthFollower, lagTrader, newsTrader, passageTrader, signsBuyer, valueTrader } from '../tests/soak/market';
 import { doublings } from '../tests/soak/doublings';
 import { boardRaider, courseController, fameFollower, managementFollower, saleFollower, seatBuyer, seatToggler } from '../tests/soak/board';
 import { eventRaider } from '../tests/soak/events';
@@ -34,9 +34,9 @@ const YEARS = [2, 5, 10, 20, 30];
 const shownYears = (years: number) => YEARS.filter((y) => y < years).concat(years);
 
 /** With the start asked for, unless the play only makes sense with one of its own. */
-const game = (rule: Parameters<typeof playGame>[0], own?: PlayerSetup['start'], endowment = 0): Play => (seed, years) => {
+const game = (rule: Parameters<typeof playGame>[0], own?: PlayerSetup['start'], endowment = 0, enters = 0): Play => (seed, years) => {
   const start = own ?? (values.start as PlayerSetup['start']);
-  const { world, ends } = playGame(rule, { seed, start, years, endowment });
+  const { world, ends } = playGame(rule, { seed, start, years, enters, endowment });
   const cash = world.pack.params.starts[start].cash + endowment;
   return { times: shownYears(years).map((y) => ends[y - 1]!.worth / cash), bankrupt: ends.at(-1)!.bankrupt };
 };
@@ -79,12 +79,20 @@ const PLAYS: Record<string, Play> = {
   lagPricesPhase: game(lagTrader({ signal: 'prices', phases: true })),
   lagPrices: game(lagTrader({ signal: 'prices', phases: false, every: 4 })),
   lagProfitsPhase: game(lagTrader({ signal: 'profits', phases: true })),
+  // In a world old enough for the rules that keep it within bounds.
+  signs40: game(signsBuyer(26), undefined, 0, 40),
+  signs62: game(signsBuyer(52), undefined, 0, 62),
+  growth38: game(growthFollower, undefined, 0, 38),
+  growth62: game(growthFollower, undefined, 0, 62),
+  index62: game('index', undefined, 0, 62),
+  index38: game('index', undefined, 0, 38),
   stages: game(gateWaiter()),
   flipper: flipper({}),
   bigRounds: flipper({ part: 0.5, size: 0.5, cheap: 1.02 }),
 };
 const SETS: Record<string, string> = {
   prices: 'replaceCeo,dividend,seekSale,liquidation,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,famousPrivate,famousListed,saleFollower,courseControl,controlStrip,seatBuyer,seatToggler,flipper,bigRounds,prelisting,stages,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,passageBefore,passageAfter,passageSettled',
+  old: 'signs40,signs62,growth38,growth62,index38,index62',
   board: 'replaceCeo,dividend,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,famousPrivate,famousListed,saleFollower,courseControl,controlStrip,seatBuyer,seatToggler',
   listed: 'passageBefore,passageAfter,passageSettled,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,index',
   choice: 'careful,outsider,momentum,sectorReader,contrarian,stars,random',

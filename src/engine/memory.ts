@@ -11,7 +11,7 @@ import { estimate, publicNetWorth } from './knowledge';
 import { balance, transfer } from './ledger';
 import { dropTombstone } from './lifecycle';
 import { foldPlayerNews } from './news';
-import { ESTATE_FOR_AN_HEIR } from './people';
+import { ESTATE_FOR_AN_HEIR, isKin } from './people';
 import { rolesOf } from './roles';
 import { WORLD } from './types';
 import type { Day, Estimate, Id, News, Past, PastPost, Tombstone, World } from './types';
@@ -31,12 +31,6 @@ const IDLE_PER_COMPANY = 1.5;
 
 export type Why = Past['why'][number];
 type Wealth = Past['wealth'];
-
-/** Whether somebody alive is of the family of the player: remembered for ever, however far. */
-function isKin(w: World, personId: Id): boolean {
-  const player = w.playerId === null ? undefined : w.persons[w.playerId];
-  return player !== undefined && w.persons[personId]?.familyId === player.familyId;
-}
 
 /**
  * Why somebody would be remembered if they died today, before their estate is settled;

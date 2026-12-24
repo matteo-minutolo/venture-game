@@ -422,6 +422,8 @@ export interface GameOptions {
   years: number;
   /** Changes the world before the player enters it. */
   adjust?: (w: World) => void;
+  /** Years the world lives alone before the player enters it. */
+  enters?: number;
   /** At the end of this year the game is saved and loaded again. */
   resumeAfter?: number;
   /**
@@ -434,10 +436,11 @@ export interface GameOptions {
 /** Plays a whole game in a full-size world and tells how each year ended. */
 export function playGame(
   strategy: StrategyName | ((seed: number, startCash: Cents) => Week),
-  { seed, start, years, adjust = () => {}, resumeAfter, endowment = 0 }: GameOptions,
+  { seed, start, years, adjust = () => {}, enters = 0, resumeAfter, endowment = 0 }: GameOptions,
 ): { world: World; ends: YearEnd[] } {
   let w = createWorld(loadDataPack(rawFittizioIt), { seed });
   adjust(w);
+  for (let ago = Math.round(enters * DAYS_PER_YEAR); ago > 0; ago--) advanceDay(w);
   const me = addPlayer(w, { firstName: 'Paola', lastName: 'Attenti', sex: 'f', age: 30, start });
   if (endowment > 0) transfer(w, WORLD, me, endowment, 'seed');
   const startCash = headerView(w, me).cash;
@@ -490,15 +493,15 @@ export interface Tally { n: number }
 /** Plays 20 years, unless told otherwise, by the rule in the world of each seed, and prints the results. */
 export function playSeeds(
   name: string, rule: StrategyName | ((seed: number, startCash: Cents) => Week), seeds: readonly number[],
-  { start = 'medium', years = 20, endowment = 0, tally = { n: 0 } }: Partial<Pick<GameOptions, 'start' | 'years' | 'endowment'>> & { tally?: Tally } = {},
+  { start = 'medium', years = 20, enters = 0, endowment = 0, tally = { n: 0 } }: Partial<Pick<GameOptions, 'start' | 'years' | 'enters' | 'endowment'>> & { tally?: Tally } = {},
 ): Results {
   const result: Results = { after: { 2: [], 5: [], 10: [], 20: [] }, bought: [], bankrupt: 0 };
   // A rule known by its name is the same for every test; one made by a test is told apart by the file and the name given there.
   const who = typeof rule === 'string' ? rule : `${now.file()} > "${name}"`;
   for (const seed of seeds) {
-    const played = game(`${who}, ${start} start + ${endowment}, ${years} years, seed ${seed}`, () => {
+    const played = game(`${who}, ${start} start + ${endowment}, ${years} years${enters > 0 ? `, entering after ${enters}` : ''}, seed ${seed}`, () => {
       const before = tally.n;
-      const { world, ends } = playGame(rule, { seed, start, years, endowment });
+      const { world, ends } = playGame(rule, { seed, start, years, enters, endowment });
       const problems = checkInvariants(world);
       if (problems.length > 0) throw new Error(problems.join('\n'));
       const times = tally.n - before;

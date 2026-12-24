@@ -110,8 +110,20 @@ export function stepPeopleYear(w: World): Id[] {
 }
 
 /**
+ * Whether somebody alive is of the family of the player, the player included: remembered
+ * for ever, however far, and free to keep their money. For layer 4: today a family is a
+ * name in common; whoever marries into it, and children who bear another name, are to be
+ * found here too, and nowhere else.
+ */
+export function isKin(w: World, personId: Id): boolean {
+  const player = w.playerId === null ? undefined : w.persons[w.playerId];
+  return player !== undefined && w.persons[personId]?.familyId === player.familyId;
+}
+
+/**
  * Each 1 January, once the first decades are over: what those with more than a comfortable
- * sum in cash spend of it, or leave in taxes. Never the player, who has a way of life.
+ * sum in cash spend of it, or leave in taxes. Never the player, who has a way of life, nor
+ * their family.
  */
 export function stepSpendingYear(w: World): void {
   const on = ramp(w);
@@ -119,7 +131,7 @@ export function stepSpendingYear(w: World): void {
   const { spendFrom, spendY } = w.pack.params.model.long.money;
   for (const key in w.persons) {
     const { id, deathDay, isPlayer } = w.persons[key]!;
-    if (deathDay !== null || isPlayer || id === w.playerId) continue;
+    if (deathDay !== null || isPlayer || isKin(w, id)) continue;
     const spare = balance(w, id) - spendFrom;
     if (spare > 0) transfer(w, id, WORLD, Math.floor(on * spendY * spare), 'living');
   }

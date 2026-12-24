@@ -1,12 +1,13 @@
 /** Monthly life of a company: revenue, staff, costs, cash, stage and history. */
 import { monthsBetween } from './calendar';
+import { stepChallengeMonth } from './challenges';
 import { sectorPush } from './cycles';
 import { sectorById } from './datapack';
 import type { Sector } from './datapack';
 import { fameSalesM, leadFame } from './fame';
 import { stepMarketView, stepNameFactor } from './knowledge';
 import { balance, transfer } from './ledger';
-import { customersLost, productAgeing, roomPush, stepChallengeMonth } from './longRun';
+import { customersLost, productAgeing, roomPush } from './longRun';
 import { addNews } from './news';
 import { payTeamMonth, salaryFor } from './pay';
 import { recordStory } from './story';

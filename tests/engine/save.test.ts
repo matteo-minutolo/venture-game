@@ -99,11 +99,18 @@ describe('serialize / deserialize', () => {
     expect(problemsInSave(w)).toEqual([expect.stringContaining('longWorth')]);
   });
 
-  it('refuses to save whatever would not open, for every number in a world', () => {
+  it('refuses to save whatever would not open, for every number in a world, an old one included', () => {
     const w = busyWorld();
+    // What only the later decades write.
+    for (const { id } of w.pack.sectors) w.markets[id]!.sold = 0.3;
+    w.companies[w.companyIds[0]!]!.challenge = { sinceDay: w.day, fallsOn: w.day + 400, endsOn: w.day + 900, keep: 0.5, fallen: false, answer: 0 };
     expect(problemsInSave(w)).toEqual([]);
     const numbers = numbersOf(w);
     expect(numbers.size).toBeGreaterThan(300);
+    for (const written of ['sold', 'fallsOn']) expect([...numbers.keys()].some((where) => where.endsWith(written))).toBe(true);
+    w.markets[w.pack.sectors[0]!.id]!.sold = -0.1;
+    expect(problemsInSave(w)).toEqual([expect.stringContaining('sold: less than nothing')]);
+    w.markets[w.pack.sectors[0]!.id]!.sold = 0.3;
     for (const [where, { record, key }] of numbers) {
       const before = record[key];
       for (const spoiled of [NaN, null, undefined]) {

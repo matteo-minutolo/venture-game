@@ -172,7 +172,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   courseChanged: { plain: '{company} cambia rotta.' },
   chairElected: { plain: 'Il consiglio di {company} elegge un nuovo Presidente.' },
   seatChanged: { plain: 'Cambiano i tuoi posti nel consiglio di {company}.' },
-  challenged: { plain: 'Qualcosa di nuovo attira i clienti di {company}: entro un paio d’anni rischia di essere superata.' },
+  challenged: { plain: 'Qualcosa di nuovo attira i clienti di {company}: entro un paio d’anni rischia di essere superata. Il suo valore ne tiene già conto.' },
   overtaken: { plain: '{company} è stata superata: il suo prodotto non è più il migliore e per qualche anno perderà clienti.' },
   heldOff: { plain: '{company} ha tenuto testa ai concorrenti nuovi: resta dov’era.' },
   split: { plain: '{company} divide le sue azioni: ognuna di quelle che avevi ora sono {ratio}, e ognuna vale in proporzione di meno. Quello che possiedi non cambia.' },

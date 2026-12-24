@@ -14,7 +14,8 @@ import {
 } from './lifecycle';
 import { executeIpo, maybeProposeIpo, resetDailyTrading, splitDearShares, stepPricesDay } from './listed';
 import { stepCycles } from './cycles';
-import { stepChallengesYear } from './longRun';
+import { stepChallengesMonth } from './challenges';
+import { noteSectorShares } from './longRun';
 import { stepMacro, stepMarkets } from './macro';
 import { stepBoardsQuarter, voteOfAnyone } from './meetings';
 import { tidyMemory, rememberThoseWhoDied } from './memory';
@@ -226,6 +227,7 @@ function stepMonth(w: World): void {
   stepMacro(w);
   stepCycles(w);
   stepMarkets(w);
+  noteSectorShares(w);
   refillTalent(w);
   forEachCompany(w, (c) => {
     stepCompanyMonth(w, c);
@@ -238,6 +240,8 @@ function stepMonth(w: World): void {
   });
   stepFoundingMonth(w);
   stepAcquisitionsMonth(w);
+  // What the player had pending on them was agreed before the news.
+  for (const { id } of stepChallengesMonth(w)) cancelPendingOn(w, id);
   stepPlayerMonth(w);
 }
 
@@ -264,7 +268,6 @@ function stepYear(w: World): void {
   for (const personId of died) buryDead(w, personId);
   tidyMemory(w);
   stepSpendingYear(w);
-  stepChallengesYear(w);
   stepFameYear(w);
   stepFundsYear(w);
   forEachCompany(w, (c) => maybeProposeDividend(w, c));

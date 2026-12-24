@@ -239,7 +239,7 @@ export interface Company {
 export interface Challenge {
   /** Since when everybody can see it coming. */
   sinceDay: Day;
-  /** From when its product is worth less and customers leave; hidden, like all that follows. */
+  /** From when its product is worth less and customers leave: hidden until then, like all that follows; then the day it was told. */
   fallsOn: Day;
   endsOn: Day;
   /** What is left of the idea it was founded on, 0..1. */
@@ -491,6 +491,8 @@ export interface SectorMarket {
   heat: number;
   /** How keen investors are, -1..1: follows the heat late. */
   mood: number;
+  /** The part of it that the companies of the sector sell for, all together, noted each month; absent in the first decades (see longRun.ts). */
+  sold?: number;
   /** How business and the mood of investors have gone, month by month, from 100: a sign of the trend, not the value of anything. */
   index: number[];
 }

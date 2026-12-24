@@ -1,16 +1,26 @@
 import { circle, rect, sector } from '../../../geometry';
-import { blob, box, cut, cutLine, fill, fine, oval, place, polar, stroke, times } from '../../pen';
+import { blob, box, cut, cutLine, fill, fine, oval, place, polar, polygon, stroke, times } from '../../pen';
 import type { LetterSubject } from './info';
 
 const WHITE = '#ffffff';
+const STAR = polygon(times(10, (i) => polar(82, 18, (i % 2 === 0 ? 40 : 19), i * 36 - 78)));
 /** Stands in for a round letter, or one with a round side. */
 export const ROUND: Record<string, LetterSubject> = {
-  // The striped body is the stem of the B, the wings are its two bowls.
-  bee: { name: 'Ape', letters: ['B'], wide: 0.92, parts: ['Corpo', 'Ali', 'Strisce e testa'], inks: ['#ffc02e', WHITE, '#d9822b'], drawing: [
-    fill(1, 'M34 4H62A23 23 0 0 1 62 50H34Z', 'M34 50H66A25 25 0 0 1 66 100H34Z'), cut('M40 20H59A8 8 0 0 1 59 36H40Z', 'M40 66H62A9 9 0 0 1 62 84H40Z'), cutLine(5, 'M44 50H94'),
-    cutLine(9, 'M19 18V78'), cut(box(2, 18, 34, 60)),
-    fill(0, 'M2 24H36V72C36 88 26 97 19 106C12 97 2 88 2 72Z'), fill(2, 'M2 27C2 -4 36 -4 36 27Z', box(2, 37, 34, 10), box(2, 57, 34, 10), 'M2.6 77H35.4L31 87H7Z'),
-    fine(stroke(2, 3.4, 'M14 6L6 -7', 'M24 6L32 -7')),
+  // A bee as round as an O, in flight.
+  bee: { name: 'Ape', letters: ['O'], wide: 1.12, parts: ['Corpo', 'Ali', 'Strisce, occhio e antenne'], inks: ['#ffc42e', WHITE, '#9a5426'], drawing: [
+    fill(0, blob('88,40! 112,56! 88,70!', 0.2)),
+    fill(0, circle(50, 52, 48)),
+    ...[fill(2, box(46, 0, 15, 104)), fill(2, box(73, 0, 14, 104))].map((q) => ({ ...q, inside: circle(50, 52, 48) })),
+    fill(2, circle(24, 45, 7)), fine(stroke(2, 4.5, 'M15 62C18 69 25 71 31 67')),
+    stroke(2, 5, 'M26 10C24 0 18 -7 9 -9', 'M36 6C36 -3 32 -11 25 -16'),
+    cutLine(9, blob('54,30! 40,8 44,-18 58,-26 70,-14 67,10', 0.36), blob('58,32! 66,8 84,-10 100,-8 102,8 84,24', 0.36)),
+    fill(1, blob('54,30! 40,8 44,-18 58,-26 70,-14 67,10', 0.36)), cutLine(5, blob('58,32! 66,8 84,-10 100,-8 102,8 84,24', 0.36)), fill(1, blob('58,32! 66,8 84,-10 100,-8 102,8 84,24', 0.36)),
+  ] },
+  // The O stays whole, the star lands on its shoulder.
+  star: { name: 'Stella', letters: ['O', 'Q'], wide: 1.12, parts: ['Anello', 'Stella', 'Faccia in ombra'], inks: [WHITE, '#ffc83d', '#ff9a2e'], drawing: [
+    fill(0, oval(50, 50, 54, 51)), cut(oval(50, 50, 27, 25)),
+    cutLine(11, STAR), cut(STAR), fill(1, STAR),
+    fill(2, ...times(5, (i) => polygon([[82, 18], polar(82, 18, 40, i * 72 - 78), polar(82, 18, 19, i * 72 - 42)]))),
   ] },
   apple: { name: 'Mela', letters: ['O'], wide: 1.02, parts: ['Buccia', 'Foglia', 'Semi e gambo'], inks: ['#f0483e', '#58c26a', '#a9632f'], drawing: [
     stroke(2, 7, 'M50 16C50 4 48 -4 43 -10'), fill(1, blob('52,2! 58,-12 72,-18 86,-17! 82,-4 68,4', 0.36)),

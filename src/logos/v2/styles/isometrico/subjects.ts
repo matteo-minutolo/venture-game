@@ -74,16 +74,22 @@ const FACTORY: Drawing = [
 ];
 
 const r = see(56);
+/** The same eye on a piece that leans sideways around a joint. */
+const leaning = (degrees: number, jx: number, jz: number) => ([x, y, z]: Solid): Point => { const t = (degrees * Math.PI) / 180; const [u, v] = [x - jx, z - jz]; return r([jx + u * Math.cos(t) + v * Math.sin(t), y, jz - u * Math.sin(t) + v * Math.cos(t)]); };
+const [nod, wave] = [leaning(-9, 0, 8), leaning(-50, -22, -8)];
+/** It strides, greets with one arm and brings a parcel with the other. */
 const ROBOT: Drawing = [
-  ...block(r, 1, [4, -8, -42], [12, 20, 10]), ...block(r, 1, [-16, -8, -42], [12, 20, 10]),
-  ...block(r, 1, [-28, -6, -20], [8, 12, 24]),
-  ...block(r, 0, [-20, -12, -32], [40, 24, 38]), ...block(r, 1, [20, -6, -20], [8, 12, 24]),
-  onLeft(r, 2, 0, -12, 12, -22, 24, 16), ...times(3, (i) => onLeft(r, 3, 0, -8 + i * 6, 12, -18, 4, 4 + i * 2.6)),
-  ...block(r, 1, [-7, -5, 6], [14, 10, 4]),
-  ...block(r, 0, [-24, -17, 10], [48, 34, 32]), onLeft(r, 2, 0.05, -19, 17, 16, 38, 20),
-  disc(r, 3, 0, -9, 17, 28, 4.6), disc(r, 3, 0, 9, 17, 28, 4.6), fine(onLeft(r, 3, 0, -7, 17, 18.6, 14, 2.6)),
-  ...block(r, 1, [24, -7, 20], [4, 14, 12]),
-  ...block(r, 1, [-1.6, -1.6, 42], [3.2, 3.2, 8]), ...block(r, 3, [-4.5, -4.5, 50], [9, 9, 9]),
+  ...block(r, 1, [4, -16, -40], [11, 11, 16]), ...block(r, 1, [3, -18, -44], [13, 20, 7]),
+  ...block(r, 1, [-15, 0, -40], [11, 11, 16]), ...block(r, 1, [-16, 0, -44], [13, 20, 7]),
+  ...block(wave, 1, [-27, 0, -12], [9, 9, 38]), ...block(wave, 0, [-30, -2, 26], [15, 13, 5]), ...block(wave, 0, [-30, -1, 31], [4.6, 11, 9]), ...block(wave, 0, [-19.6, -1, 31], [4.6, 11, 9]),
+  ...block(r, 0, [-18, -12, -26], [36, 24, 30]), disc(r, 2, 0, 0, 12, -10, 8.4), disc(r, 3, 0, 0, 12, -10, 5),
+  ...block(r, 1, [-7, -6, 4], [14, 12, 5]),
+  ...block(nod, 1, [-31, -7, 17], [5, 14, 13]),
+  ...block(nod, 0, [-26, -18, 9], [52, 36, 31]), onLeft(nod, 2, 0.05, -21, 18, 14, 42, 21),
+  ...[-10, 10].flatMap((x) => [disc(nod, 3, 0.1, x, 18, 26.5, 6.4), disc(nod, 2, 0, x - 1.4, 18, 26.5, 3)]),
+  fine(face(nod, 3, 0, ...times(9, (i): Solid => { const t = (i * Math.PI) / 8; return [7 * Math.cos(t), 18, 20 - 4.4 * Math.sin(t)]; }))),
+  ...block(nod, 1, [26, -7, 17], [5, 14, 13]), ...block(nod, 1, [-1.5, -1.5, 40], [3, 3, 9]), ...block(nod, 3, [-4.5, -4.5, 49], [9, 9, 9]),
+  ...block(r, 1, [18, -6, -14], [9, 28, 9]), ...block(r, 3, [13, 20, -19], [19, 17, 17]), face(r, 0, 0.1, [20, 20, -1.9], [25, 20, -1.9], [25, 37, -1.9], [20, 37, -1.9]), onLeft(r, 0, LEFT, 20, 37, -9, 5, 7),
 ];
 
 const l = see(64);
@@ -198,7 +204,7 @@ export const ISOMETRICO_1: Record<string, Subject> = {
   hammer: { name: 'Martello', parts: ['Testa', 'Manico', 'Impugnatura', 'Bocca'], inks: ['#b9c6d8', '#e0a05a', '#e4553c', '#8da0bb'], drawing: snug(HAMMER) },
   wrench: { name: 'Chiave inglese', parts: ['Chiave', 'Dado', 'Targhetta'], inks: ['#5b8cff', '#ffc53d', '#dfe8ff'], drawing: snug(WRENCH) },
   factory: { name: 'Fabbrica', parts: ['Muri', 'Tetti e ciminiere', 'Vetri', 'Terreno'], inks: ['#f3e6d3', '#e2603f', '#7fd0f0', '#5dbb85'], drawing: snug(FACTORY) },
-  robot: { name: 'Robot', parts: ['Corpo e testa', 'Braccia e gambe', 'Viso e pannello', 'Occhi e spie'], inks: ['#5fc9d8', '#6d7fd8', '#16324f', '#ffcf4a'], drawing: snug(ROBOT) },
+  robot: { name: 'Robot', parts: ['Corpo e testa', 'Braccia e gambe', 'Viso e pannello', 'Occhi, spie e pacco'], inks: ['#5fc9d8', '#6d7fd8', '#16324f', '#ffcf4a'], drawing: snug(ROBOT) },
   laptop: { name: 'Computer', parts: ['Scocca', 'Schermo e tasti', 'Barre', 'Barra più alta'], inks: ['#c9d3e6', '#2f3f73', '#4fd1c5', '#ffb03d'], drawing: snug(LAPTOP) },
   towers: { name: 'Grattacielo', parts: ['Torre alta', 'Torri basse', 'Finestre', 'Terreno'], inks: ['#6b8cff', '#ff8a5c', '#fff0b8', '#54b98a'], drawing: snug(TOWERS) },
   castle: { name: 'Castello', parts: ['Pietra', 'Tetto', 'Porta e feritoie', 'Prato'], inks: ['#d8d2e4', '#e2553f', '#4a3f6b', '#63b56e'], drawing: snug(CASTLE) },

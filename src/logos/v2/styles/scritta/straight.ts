@@ -1,10 +1,9 @@
 import { circle, rect } from '../../../geometry';
-import { blob, box, cut, cutLine, fill, fine, mirrored, polar, polygon, stroke, times } from '../../pen';
+import { blob, box, cut, cutLine, fill, fine, mirrored, polygon, stroke, times } from '../../pen';
 import type { LetterSubject } from './info';
 
 const WHITE = '#ffffff';
 const both = (d: string) => d + mirrored(d);
-const star = (r: number, k: number) => times(10, (i) => polar(50, 55, i % 2 === 0 ? r : r * k, i * 36 - 90));
 
 /** Stands in for a letter made of stems and arms. */
 export const STRAIGHT: Record<string, LetterSubject> = {
@@ -54,10 +53,6 @@ export const STRAIGHT: Record<string, LetterSubject> = {
   ] },
   bolt: { name: 'Fulmine', letters: ['I'], wide: 0.76, parts: ['Metà alta', 'Metà bassa'], inks: ['#ffd23f', '#ff9f1c'], drawing: [
     fill(0, polygon([[40, 0], [84, 0], [64, 38], [55, 58], [14, 58]])), fill(1, polygon([[59, 38], [88, 38], [26, 104], [41, 58], [50, 58]])),
-  ] },
-  star: { name: 'Stella', letters: ['A'], wide: 1.12, parts: ['Stella', 'Faccia in ombra'], inks: ['#ffc83d', '#ff9a2e'], drawing: [
-    fill(0, polygon(star(56, 0.46))), fill(1, ...times(5, (i) => polygon([[50, 55], polar(50, 55, 56, i * 72 - 90), polar(50, 55, 25.8, i * 72 - 54)]))),
-    cut(polygon([[50, 70], [84, 104], [16, 104]])),
   ] },
   airplane: { name: 'Aereo', letters: ['A'], wide: 1.16, parts: ['Fusoliera', 'Ali', 'Coda'], inks: [WHITE, '#4db5ff', '#ff6b57'], drawing: [
     fill(1, both(blob('46,28! 50,28! 50,70! 42,68! -6,92! -4,80 8,68', 0.2))), fill(2, both(polygon([[50, 74], [44, 78], [26, 98], [50, 94]]))),

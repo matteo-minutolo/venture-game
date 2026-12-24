@@ -5,7 +5,7 @@
  * whoever is still named by something the player can read, for as long as it is named.
  * Runs each 1 January, and draws nothing at random.
  */
-import { MAX_POSTS, meetThoseOf, mostImportant, postOf } from './careers';
+import { meetThoseOf, mostImportant, postOf } from './careers';
 import { companiesOf, stake } from './captable';
 import { estimate, publicNetWorth } from './knowledge';
 import { balance, transfer } from './ledger';
@@ -14,12 +14,14 @@ import { foldPlayerNews } from './news';
 import { ESTATE_FOR_AN_HEIR } from './people';
 import { rolesOf } from './roles';
 import { WORLD } from './types';
-import type { Estimate, Id, Past, PastPost, Tombstone, World } from './types';
+import type { Day, Estimate, Id, News, Past, PastPost, Tombstone, World } from './types';
 
 /** Fame from which somebody is remembered: three stars. */
 const FAMOUS = 0.5;
 /** Of those who die in a year, one in this many is remembered for their wealth, as everybody could tell it. */
 const RICH_ONE_IN = 100;
+/** The richest people the league table shows. */
+export const TABLE_LENGTH = 100;
 /** The least part of a listed company, 1 / this, for which its owner is remembered. */
 const OWNER_PART = 10;
 /** How long every ended company is remembered. */
@@ -76,28 +78,39 @@ export function rememberDeath(w: World, personId: Id, wealth: Wealth, why: Why[]
 
 /**
  * Remembers those who mattered among the people who have died today, before any of
- * their estates is settled. What they were worth is what everybody could tell: the
- * range the league tables give, never the truth.
+ * their estates is settled. What they were worth is what everybody could read: the
+ * range the league table gave, for those who were in it, and nothing for the others.
  */
 export function rememberThoseWhoDied(w: World, died: readonly Id[]): void {
+  if (died.length === 0) return;
   const values = new Map<Id, Estimate>();
   const valueOf = (companyId: Id) => {
     const value = values.get(companyId) ?? estimate(w, WORLD, w.companies[companyId]!, 'valuation');
     values.set(companyId, value);
     return value;
   };
-  const worth = new Map(died.map((id) => [id, publicNetWorth(w, id, valueOf)]));
+  const worthOf = (id: Id) => publicNetWorth(w, id, valueOf);
+  const worth = new Map(died.map((id) => [id, worthOf(id)]));
   const richest = [...worth].sort(([a, x], [b, y]) => y.rank - x.rank || a - b)
     .slice(0, Math.ceil(died.length / RICH_ONE_IN))
     .filter(([, { rank }]) => rank >= ESTATE_FOR_AN_HEIR);
   const rich = new Set(richest.map(([id]) => id));
+  const shown = tableOf(w, worthOf);
   for (const id of died) {
     const why = reasonsToRemember(w, id);
     if (rich.has(id)) why.push('rich');
     if (why.length === 0) continue;
     const { low, high } = worth.get(id)!.value;
-    rememberDeath(w, id, { low, high }, why);
+    rememberDeath(w, id, shown.has(id) ? { low, high } : null, why);
   }
+}
+
+/** Who was in the league table of the richest that everybody can read, that very day and those who have just died included. */
+function tableOf(w: World, worthOf: (id: Id) => { rank: number }): Set<Id> {
+  const all: { id: Id; rank: number }[] = [];
+  for (const key in w.persons) all.push({ id: Number(key), rank: worthOf(Number(key)).rank });
+  all.sort((a, b) => b.rank - a.rank || a.id - b.id);
+  return new Set(all.slice(0, TABLE_LENGTH).map(({ id }) => id));
 }
 
 /** Everybody whom something in the save names: a story, the log, a vote, a round, a seat, an offer. */
@@ -251,32 +264,83 @@ export function prunePeople(w: World): void {
   pruneFamilies(w);
 }
 
-/**
- * For a game begun when the dead were all kept, once, on opening: a record of those who
- * mattered, as far as it can still be told. Their fame is as they left it and the
- * companies they led are in the stories of those that live on; what they were worth
- * nobody wrote down.
- */
-export function recallTheDead(w: World): void {
+/** Who has led the companies that live on, as their stories tell it: the posts that have ended, and when each began. */
+function pastLeaders(w: World): Map<Id, PastPost[]> {
   const led = new Map<Id, PastPost[]>();
   for (const id of w.companyIds) {
     const c = w.companies[id]!;
     const changes = (w.stories[id] ?? []).filter(({ kind }) => kind === 'ceo');
     changes.forEach(({ day, ref }, i) => {
-      if (ref === null || w.persons[ref]?.deathDay == null) return;
-      const post = postOf({ personId: ref, companyId: id, kind: 'ceo', area: null, sinceDay: day }, c, changes[i + 1]?.day ?? w.day);
-      led.set(ref, [...(led.get(ref) ?? []), post].slice(-MAX_POSTS));
+      const next = changes[i + 1];
+      // Whoever leads it still has the post, not a past.
+      if (ref === null || (next === undefined && c.ceoId === ref)) return;
+      const post = postOf({ personId: ref, companyId: id, kind: 'ceo', area: null, sinceDay: day }, c, next?.day ?? w.day);
+      led.set(ref, [...(led.get(ref) ?? []), post]);
     });
   }
-  // Whoever the log of the player's companies names has had to do with them.
-  const met = new Set(w.news.filter((n) => n.concernsPlayer && n.personId !== null).map((n) => n.personId!));
+  return led;
+}
+
+/**
+ * Whoever has had to do with the player, as far as the log and the stories tell, and since
+ * when: people named by what concerned the player, investors whose bid they took, and those
+ * who have led a company of theirs since they first held it, even if they have sold it
+ * since: how long they held it nobody can tell any more.
+ */
+function metBefore(w: World, led: ReadonlyMap<Id, readonly PastPost[]>): Map<Id, Day> {
+  const met = new Map<Id, Day>();
+  const note = (id: Id, day: Day) => met.set(id, Math.min(day, met.get(id) ?? day));
+  if (w.player === null) return met;
+  const { days } = w.pack.params.model.bids;
+  const bids: News[] = [];
+  for (const n of w.news) {
+    if (!n.concernsPlayer) continue;
+    if (n.personId !== null) note(n.personId, n.day);
+    if (n.kind === 'bidReceived') bids.push(n);
+    if (n.kind !== 'playerTrade' || n.data.side !== 'sell') continue;
+    // Sold at that very price while the bid stood: to who had made it.
+    for (const bid of bids) {
+      const same = bid.companyId === n.companyId && bid.data.pricePerShare === n.data.pricePerShare && n.day - bid.day <= days;
+      if (same && typeof bid.data.buyerId === 'number') note(bid.data.buyerId, n.day);
+    }
+  }
+  const { everHeld } = w.player;
+  for (const [id, posts] of led) {
+    for (const { companyId, from, to } of posts) {
+      const since = everHeld[companyId];
+      if (since !== undefined && to > since) note(id, Math.max(from, since));
+    }
+  }
+  for (const key in everHeld) {
+    const c = w.companies[Number(key)];
+    if (c !== undefined) note(c.ceoId, Math.max(c.ceoSinceDay, everHeld[key]!));
+  }
+  return met;
+}
+
+/**
+ * For a game begun when the dead were all kept, once, on opening, before anybody is let
+ * go: what the save can still tell of whoever mattered. Of the dead, a record: their fame
+ * is as they left it, and what they were worth nobody wrote down. Of the living, that they
+ * have had to do with the player, and the companies they once led. What is dropped after
+ * this cannot be told again, so in doubt somebody is remembered.
+ */
+export function recallThePast(w: World): void {
+  const led = pastLeaders(w);
+  const met = metBefore(w, led);
   for (const key in w.persons) {
     const id = Number(key);
-    if (w.persons[id]!.deathDay === null) continue;
-    const why = reasonsToRemember(w, id);
-    if (met.has(id) && !why.includes('met')) why.push('met');
     const posts = led.get(id) ?? [];
-    if (posts.some(({ major }) => major)) why.push('leader');
+    const since = met.get(id);
+    if (w.persons[id]!.deathDay === null) {
+      if (since !== undefined && w.player !== null && id !== w.playerId) w.player.met[id] ??= since;
+      const worth = posts.filter(({ companyId, major }) => major || w.player?.everHeld[companyId] !== undefined);
+      if (worth.length > 0) w.careers[id] = mostImportant([...(w.careers[id] ?? []), ...worth]);
+      continue;
+    }
+    const why = reasonsToRemember(w, id);
+    if (since !== undefined && !why.includes('met')) why.push('met');
+    if (posts.some(({ major }) => major) && !why.includes('leader')) why.push('leader');
     if (why.length > 0) rememberDeath(w, id, null, why, posts);
   }
   for (const id of companiesOf(w, w.playerId ?? WORLD)) meetThoseOf(w, w.companies[id]!);

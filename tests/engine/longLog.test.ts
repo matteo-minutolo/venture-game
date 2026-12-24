@@ -12,7 +12,7 @@ import { stepPlayerMonth } from '../../src/engine/player';
 import { onPlayerPurchase } from '../../src/engine/playerBooks';
 import { deserialize, serialize } from '../../src/engine/save';
 import { WORLD } from '../../src/engine/types';
-import type { Company, World } from '../../src/engine/types';
+import type { Company, NewsKind, World } from '../../src/engine/types';
 import { companyView, newsView, overviewView, portfolioView } from '../../src/engine/views';
 import { mkCompany, mkWorld, withPlayer } from './helpers';
 
@@ -51,10 +51,11 @@ describe('the log of the player', () => {
     const from = addMonths(w.day, -120);
     const old = mine(w).filter((n) => n.day < from);
     expect(old.map((n) => n.kind)).toEqual(['playerTrade', 'seatChanged', ...Array.from({ length: 30 }, () => 'playerYear')]);
-    // Four dividends of 5 euros a share for 100 shares, less the tax; the first year has three, and the purchase.
+    // Four dividends of 5 euros a share for 100 shares, less the tax; the first year has three; the first purchase is told whole.
     const rate = w.pack.params.taxRate;
     const year = (dividends: number) => ({ net: dividends * 500_00 * (1 - rate), tax: dividends * 500_00 * rate });
-    expect(old[2]).toMatchObject({ companyId: c.id, data: { year: 2027, ...year(3), bought: 1_000_00 } });
+    expect(old[2]).toMatchObject({ companyId: c.id, data: { year: 2027, ...year(3) } });
+    expect(old[2]!.data).not.toHaveProperty('bought');
     expect(isoFromDay(old[2]!.day)).toBe('2027-12-31');
     expect(old.at(-1)!.data).toEqual({ year: 2056, ...year(4) });
     expect(new Set(w.news.map((n) => n.id)).size).toBe(w.news.length);
@@ -67,6 +68,21 @@ describe('the log of the player', () => {
     // The player reads them with the rest, and is led to the company.
     const { rows } = newsView(w, w.playerId!, 0, 1000, true);
     expect(rows.at(-3)).toMatchObject({ kind: 'playerYear', companyId: c.id, companyName: c.name, data: { year: 2027 } });
+  });
+
+  it('counts everything once: what stays whole is in no sum, and a sale forced on the player is told in the line', () => {
+    const w = withPlayer('medium');
+    const c = held(w);
+    const log = (kind: NewsKind, data: Record<string, number | string>) => addNews(w, { kind, companyId: c.id, personId: null, data }, true);
+    log('playerTrade', { side: 'buy', shares: 50, pricePerShare: 20_00 });
+    log('playerTrade', { side: 'sell', shares: 10, pricePerShare: 30_00 });
+    log('playerForcedSale', { shares: 20, amount: 70_00, covers: 'hole' });
+    w.day = addMonths(w.day, 12 * 12);
+    foldPlayerNews(w);
+    expect(mine(w).map((n) => [n.kind, n.data])).toEqual([
+      ['playerTrade', { side: 'buy', shares: 100, pricePerShare: 10_00 }],
+      ['playerYear', { year: 2027, bought: 1_000_00, sold: 300_00, forced: 70_00 }],
+    ]);
   });
 
   it('folded once or every year, in a game that had never been, comes to the same', () => {

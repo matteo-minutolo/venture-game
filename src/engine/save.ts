@@ -16,7 +16,7 @@ import { checkInvariants } from './invariants';
 import { toLongShape } from './migrations/long';
 import { toTeamShape } from './migrations/team';
 import { THRESHOLDS } from './governance';
-import type { Motion, VoidWhy, World } from './types';
+import type { Motion, RoleKind, VoidWhy, World } from './types';
 import { upgradeLoaded } from './upgrade';
 
 export const SAVE_VERSION = 8;
@@ -374,6 +374,25 @@ function roundDamage(what: string, round: Record<string, unknown>, problems: str
   }
 }
 
+const POSTS: readonly RoleKind[] = ['director', 'chair', 'cLevel', 'ceo'];
+
+/** The posts of a career, which the page of a person reads one by one. */
+function postsDamage(
+  what: string, posts: unknown, problems: string[], numbers: (what: string, record: unknown, fields: string[]) => void,
+): void {
+  if (!Array.isArray(posts)) {
+    problems.push(`${what}: not a list`);
+    return;
+  }
+  posts.forEach((post: unknown, i) => {
+    numbers(`${what}.${i}`, post, ['companyId', 'from', 'to']);
+    if (!isRecord(post)) return;
+    if (typeof post.companyName !== 'string') problems.push(`${what}.${i}.companyName: not a name`);
+    if (!POSTS.includes(post.kind as RoleKind)) problems.push(`${what}.${i}.kind: not a post`);
+    if (post.area !== null && !AREAS.includes(post.area as string)) problems.push(`${what}.${i}.area: neither null nor an area`);
+  });
+}
+
 const MOTION_STATES: readonly Motion['status'][] = ['open', 'passed', 'rejected', 'void'];
 const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty'];
 
@@ -448,11 +467,12 @@ function damageIn(w: World): string[] {
   // Read by the page of a person, and each 1 January by who is remembered.
   for (const [key, past] of Object.entries<unknown>(w.past)) {
     numbers(`past.${key}`, past, ['birthDay', 'deathDay', 'familyId', 'fame']);
-    if (isRecord(past)) for (const list of ['posts', 'why']) if (!Array.isArray(past[list])) problems.push(`past.${key}.${list}: not a list`);
+    if (!isRecord(past)) continue;
+    for (const list of ['why', 'parentIds', 'spouseIds', 'childIds']) if (!Array.isArray(past[list])) problems.push(`past.${key}.${list}: not a list`);
+    if (past.wealth !== null) numbers(`past.${key}.wealth`, past.wealth, ['low', 'high']);
+    postsDamage(`past.${key}.posts`, past.posts, problems, numbers);
   }
-  for (const [key, posts] of Object.entries<unknown>(w.careers)) {
-    if (!Array.isArray(posts)) problems.push(`careers.${key}: not a list`);
-  }
+  for (const [key, posts] of Object.entries<unknown>(w.careers)) postsDamage(`careers.${key}`, posts, problems, numbers);
   for (const list of ['met', 'everHeld', 'received'] as const) {
     if (w.player !== null && !isRecord(w.player[list])) problems.push(`player.${list}: not a record`);
   }

@@ -1,10 +1,11 @@
 /** Saves write accounts by columns and careers by rows: shorter, and the same world once opened. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { unpackColumns } from '../../src/engine/columns';
+import { prunePeople, rememberDeath } from '../../src/engine/memory';
 import { deserialize, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
-import { smallWorld, withPlayer } from './helpers';
+import { mkPerson, smallWorld, withPlayer } from './helpers';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the text of a save has no type */
 describe('a save', () => {
@@ -53,6 +54,23 @@ describe('a save', () => {
     damage(raw, w.companyIds.find((id) => w.companies[id]!.history.length > 10)!);
     expect(() => deserialize(JSON.stringify(raw))).toThrow(SaveError);
   });
+});
+
+it.each<[string, unknown]>([
+  ['nothing', null], ['a word', 'x'], ['half a row', [1, 'Alfa', 'ceo']], ['a post of no kind', [1, 'Alfa', 'king', null, 0, 1, 1]],
+  ['a day that is not one', [1, 'Alfa', 'ceo', null, 0, 'ieri', 1]], ['no name', [1, null, 'ceo', null, 0, 1, 1]],
+])('a save with %s among the posts of somebody is refused, alive or dead', (_, post) => {
+  const w = withPlayer('modest');
+  const dead = mkPerson(w, { repIndustry: 0.7, deathDay: w.day });
+  w.careers[w.playerId!] = [{ companyId: 1, companyName: 'Alfa', kind: 'ceo', area: null, from: 0, to: 1, major: true }];
+  rememberDeath(w, dead.id, null, ['famous'], w.careers[w.playerId!]);
+  prunePeople(w);
+  expect(() => deserialize(serialize(w))).not.toThrow();
+  for (const spoil of [(raw: any) => raw.past[dead.id].posts.push(post), (raw: any) => raw.careers[w.playerId!].push(post)]) {
+    const raw = JSON.parse(serialize(w));
+    spoil(raw);
+    expect(() => deserialize(JSON.stringify(raw))).toThrow(SaveError);
+  }
 });
 
 it('leaves what is not there, or is no world at all, to the checks that follow', () => {

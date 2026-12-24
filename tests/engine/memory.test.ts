@@ -11,13 +11,15 @@ import { leaveScene, prunePeople, reasonsToRemember, rememberThoseWhoDied } from
 import { createPerson, whoIs } from '../../src/engine/people';
 import { onPlayerPurchase, sellPrivate } from '../../src/engine/playerBooks';
 import { commit, openRound } from '../../src/engine/rounds';
+import { addMonths } from '../../src/engine/calendar';
 import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
 import { personView } from '../../src/engine/teamViews';
 import { advanceDays, buryDead } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Company, Id, World } from '../../src/engine/types';
-import { newsView } from '../../src/engine/views';
+import type { NewsKind } from '../../src/engine/types';
+import { newsView, rankingsView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 import { mkCompany, mkInvestor, mkPerson, mkWorld, smallWorld, withPlayer } from './helpers';
 
@@ -153,6 +155,23 @@ describe('who is remembered', () => {
     expect(Object.values(w.past).every((p) => w.families[p.familyId] !== undefined)).toBe(true);
   });
 
+  it('has a wealth only if everybody could read it: among the hundred richest', () => {
+    const w = mkWorld(4);
+    const many = Array.from({ length: 120 }, (_, i) => {
+      const { id } = createPerson(w);
+      give(w, id, (i + 1) * 10_000_000_00);
+      return id;
+    });
+    const table = rankingsView(w, WORLD, 'persons', 100).rows;
+    const [below, inside] = [many[10]!, many[60]!];
+    for (const id of [below, inside]) w.persons[id]!.repIndustry = 0.8;
+    expect(table.map((r) => r.id)).not.toContain(below);
+    die(w, below, inside);
+    expect(w.past[below]!.wealth).toBeNull();
+    const { low, high } = table.find((r) => r.id === inside)!.value;
+    expect(w.past[inside]!.wealth).toEqual({ low, high });
+  });
+
   it('is told for a few posts at most, the most important first', () => {
     const w = mkWorld(4);
     const { c, ceo } = company(w, { stage: 'mature' });
@@ -259,6 +278,78 @@ describe('a world that lives on', () => {
     expect(play()).toBe(text);
     expect(serialize(deserialize(text))).toBe(text);
   }, 60_000);
+
+  /** What the version before saved: nobody met, no career, no company held that is not told by the log. */
+  function asBefore(w: World): string {
+    const raw = JSON.parse(serialize(w));
+    raw.version = 7;
+    for (const field of ['past', 'careers', 'scale']) delete raw[field];
+    for (const field of ['met', 'everHeld', 'received', 'longWorth']) delete raw.player[field];
+    for (const t of Object.values<{ major?: true }>(raw.tombstones)) delete t.major;
+    return JSON.stringify(raw);
+  }
+
+  it('opened from a save of before, the living the player has had to do with are met: from the log, the stories and the bids taken', () => {
+    const w = withPlayer('medium');
+    const sold = company(w, { foundedDay: w.day - 9_000, ceoSinceDay: w.day + 350 });
+    const [exec, before, during, taken, refused] = Array.from({ length: 5 }, () => createPerson(w).id);
+    const start = w.day;
+    const log = (day: number, kind: NewsKind, personId: Id | null, data: Record<string, number | string>, concernsPlayer = true) => {
+      w.news.push({ id: 10_000 + w.news.length, day, kind, companyId: sold.c.id, personId, data, concernsPlayer });
+      if (concernsPlayer) w.playerNewsCount += 1;
+    };
+    // Bought long ago, sold since: three CEOs, one of whom had gone before the player came.
+    log(start + 100, 'playerTrade', null, { side: 'buy', shares: 10, pricePerShare: 5_00 });
+    log(start + 200, 'execHired', exec!, { name: 'X', area: 'finance' });
+    log(start + 300, 'bidReceived', null, { bidId: 1, buyerId: refused!, shares: 10, pricePerShare: 7_00 });
+    log(start + 400, 'bidReceived', null, { bidId: 2, buyerId: taken!, shares: 10, pricePerShare: 9_00 });
+    log(start + 405, 'playerTrade', null, { side: 'sell', shares: 10, pricePerShare: 9_00 });
+    w.stories[sold.c.id] = [
+      { day: start - 2_000, kind: 'ceo', ref: before!, label: null }, { day: start - 10, kind: 'ceo', ref: during!, label: null },
+      { day: start + 350, kind: 'ceo', ref: sold.ceo, label: null },
+    ];
+    w.day = start + 500;
+    const opened = deserialize(asBefore(w));
+    expect(opened.player!.met).toEqual({ [exec!]: start + 200, [taken!]: start + 405, [during!]: start + 100, [sold.ceo]: start + 350 });
+    die(opened, exec!, during!);
+    expect([opened.past[exec!]!.why, opened.past[during!]!.why]).toEqual([['met'], ['met']]);
+    // What they did in a company of the player's is told, small as it is.
+    expect(opened.past[during!]!.posts).toMatchObject([{ companyId: sold.c.id, kind: 'ceo', from: start - 10, to: start + 350 }]);
+  });
+
+  it('opened from a save of before, whoever once led a company that is large has it in their career, but for the post they hold', () => {
+    const w = withPlayer('medium');
+    const { c, ceo } = company(w, { stage: 'mature', foundedDay: w.day - 9_000 });
+    const former = createPerson(w).id;
+    w.stories[c.id] = [
+      { day: w.day - 5_000, kind: 'ceo', ref: former, label: null }, { day: w.day - 700, kind: 'ceo', ref: ceo, label: null },
+    ];
+    const opened = deserialize(asBefore(w));
+    expect(opened.careers).toEqual({
+      [former]: [{ companyId: c.id, companyName: c.name, kind: 'ceo', area: null, from: w.day - 5_000, to: w.day - 700, major: true }],
+    });
+    expect(personView(opened, WORLD, former)!.pastRoles).toHaveLength(1);
+    die(opened, former);
+    expect(opened.past[former]!.why).toEqual(['leader']);
+  });
+
+  it('opened from a save of before, an ended company that may have been large is kept, and one that cannot have been is not', () => {
+    const w = withPlayer('medium');
+    const { stageGates } = w.pack.params.model;
+    const lived = (months: number) => {
+      const { c } = company(w, { foundedDay: addMonths(w.day, -120 * 3 - months) });
+      const endedDay = addMonths(w.day, -120 * 3);
+      endCompany(w, c.id, 'bankrupt');
+      w.tombstones[c.id]!.endedDay = endedDay;
+      return c.id;
+    };
+    const [tooYoung, perhaps] = [lived(stageGates.growth.minAgeMonths - 2), lived(stageGates.growth.minAgeMonths)];
+    w.news = [];
+    w.playerNewsCount = 0;
+    const opened = deserialize(asBefore(w));
+    expect(opened.tombstones[tooYoung]).toBeUndefined();
+    expect(opened.tombstones[perhaps]).toMatchObject({ major: true });
+  });
 
   it('opens a grown game of the version before with no dead among the living, and lighter', () => {
     const w = createWorld(loadDataPack(rawFittizioIt), { seed: 703, scale: 0.05 });

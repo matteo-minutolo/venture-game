@@ -432,7 +432,7 @@ describe('views', () => {
       challenged: ['name'],
       overtaken: ['name'],
       heldOff: ['name'],
-      playerYear: ['year', 'net', 'tax', 'bought', 'sold'],
+      playerYear: ['year', 'net', 'tax', 'bought', 'sold', 'forced'],
       pendingCancelled: ['what', 'reason', 'amount', 'shares'],
       playerAllotment: ['roundId', 'label', 'outcome', 'shares', 'paid', 'refunded'],
       playerDividend: ['gross', 'tax', 'net'],
@@ -450,7 +450,7 @@ describe('views', () => {
       'pricePerShare', 'shares', 'acquirerId', 'motionId', 'motion', 'outcome', 'secret',
       'quality', 'constructor', 'side', 'amount', 'what', 'reason',
       'paid', 'refunded', 'gross', 'tax', 'net', 'bidId', 'buyerId', 'covers', 'sectorId', 'phase', 'how',
-      'change', 'seats', 'from', 'area', 'course', 'year', 'bought', 'sold', 'ratio',
+      'change', 'seats', 'from', 'area', 'course', 'year', 'bought', 'sold', 'forced', 'ratio',
     ];
     const data = Object.fromEntries(KEYS.map((k) => [k, 1]));
     const { w, outsider, priv } = setup();

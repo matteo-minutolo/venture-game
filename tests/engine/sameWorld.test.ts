@@ -41,17 +41,18 @@ const fingerprint = (w: World) => createHash('sha256')
  * dead and the careers elsewhere. With those four rules switched off three full worlds
  * came out the same as before for thirty years, every account and price of every company
  * and the generator; with them, 24 worlds were compared with 24 of before.
+ * Again right after: the wealth of a dead person is noted only if the league table showed it.
  */
 const BEFORE = [
   {
     seed: 7, scale: 0.3, days: 1200,
     created: '998beaa20726cde58de5adbe9ef402fe0aed51a782f53784764e60781cadc0c4',
-    later: '8eaec3f2d74a30621ec0269e106c94cdd8cb59de3ad4a2109ec2326eb3086891',
+    later: '8d0c65e01a93cf34436ee2d59c7762edd2cb03c549e7b38c0a734f86ba09f446',
   },
   {
     seed: 1, scale: 1, days: 400,
-    created: 'c69e8ce663dc67249144f7af11ed721cfece53594660216f34ebcdb2229b77f9',
-    later: '383e26971912fe430b707f26a66ecbe07cfcadc378483b03ffb4bbecb2f2b25a',
+    created: '9d34ced4a24d52a66729387df441b4803ff702f5cbb3a6aadb2e22f98f11cebe',
+    later: 'bc5fe00e4d36df9a4f8269c8192f446d77ca8754a411cd1d5c13c94ac9a633d6',
   },
 ];
 

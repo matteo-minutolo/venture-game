@@ -4,7 +4,7 @@
  * decided by rules that live on (who sits on a board, who is open to a post, who is remembered).
  */
 import { syncBoards } from './board';
-import { recallTheDead, tidyMemory } from './memory';
+import { recallThePast, tidyMemory } from './memory';
 import { refillTalent } from './team';
 import type { World } from './types';
 
@@ -26,7 +26,7 @@ export function upgradeLoaded(w: World, fromVersion: number): void {
   else if (fromVersion < CONTROL_VERSION) syncBoards(w);
   if (fromVersion < MEMORY_VERSION) {
     // The dead were all kept: a record stays of those who mattered, and the idle are as many as in a game of today.
-    recallTheDead(w);
+    recallThePast(w);
     tidyMemory(w);
   }
 }

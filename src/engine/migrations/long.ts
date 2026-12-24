@@ -60,6 +60,16 @@ const LONG_FOR_OLD_GAMES = {
   },
 };
 
+/**
+ * Ended companies did not say whether they had been listed or established: every one that
+ * lived long enough to grow up may have been, and is kept as if it had.
+ */
+function endedCompanies(raw: any): any {
+  const { minAgeMonths } = raw.pack.params.model.stageGates.growth;
+  return Object.fromEntries(Object.entries<any>(raw.tombstones).map(([id, t]) => (
+    [id, t.endedDay - t.foundedDay >= 30 * minAgeMonths ? { ...t, major: true } : t])));
+}
+
 export function toLongShape(raw: any): any {
   const { params } = raw.pack;
   return {
@@ -68,6 +78,7 @@ export function toLongShape(raw: any): any {
     past: {},
     careers: {},
     ...raw,
+    tombstones: endedCompanies(raw),
     player: raw.player === null ? null : toLongPlayer(raw),
     pack: {
       ...raw.pack,

@@ -833,7 +833,7 @@ describe('a world without a player', () => {
     advanceDays(a, 400);
     // Pinned, where it used to be compared with a second run of the same code: taken at the end of delivery 2A and again
     // with version 8, with the fingerprints of sameWorld.test.ts and for the same reasons. The pack is left out: a parameter added later is no change of this world.
-    expect(fingerprint({ ...a, pack: null } as unknown as World)).toBe('0135273ec5f01e5a620efd7ce7ec55b195ada167116d69572b7a631320ad80da');
+    expect(fingerprint({ ...a, pack: null } as unknown as World)).toBe('d45791aa44dba896f6ff1cbb997c776f68b486730f1c3976c06c524e57c56ef7');
     // What is the player's alone has left no trace: nobody was told of a seat. The funds do ask for theirs (R73).
     expect(Object.values(a.rounds).length).toBeGreaterThan(0);
     expect(Object.values(a.companies).flatMap((c) => c.board?.investorRights ?? []).length).toBeGreaterThan(0);

@@ -75,7 +75,7 @@ export interface Past {
   childIds: Id[];
   /** The most important first (see careers.ts). */
   posts: PastPost[];
-  /** What everybody could tell they were worth when they died; null if nobody wrote it down. */
+  /** What everybody could tell they were worth when they died; null if they were not in the league table, or nobody wrote it down. */
   wealth: { low: Cents; high: Cents } | null;
   /** 0..1, to the hundredth: public, like that of the living. */
   fame: number;
@@ -401,7 +401,7 @@ export interface Tombstone {
   endedDay: Day;
   fate: 'bankrupt' | 'acquired' | 'liquidated';
   acquirerId?: Id;
-  /** It was listed or established when it ended: remembered for ever, like one the player has held. */
+  /** It was listed or established when it ended, or may have been in a game that did not write it down: remembered for ever, like one the player has held. */
   major?: true;
 }
 

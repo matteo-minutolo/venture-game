@@ -97,7 +97,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   challenged: { open: ['name'], money: [] },
   overtaken: { open: ['name'], money: [] },
   heldOff: { open: ['name'], money: [] },
-  playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold'], money: [] },
+  playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
 };
 
 

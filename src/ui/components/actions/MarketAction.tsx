@@ -101,6 +101,7 @@ export function MarketAction({ side, price, onDone, ...rest }: ActionProps & { s
         submit={isBuying ? t.buy : t.sell}
         proposal={shares === null ? null : propose({ ...rest, price }, shares)}
         onDone={onDone}
+        note={rest.rules.dealingCost > 0 ? `${t.capHelp} ${fill(t.dealingCostNote, { rate: fmtStake(rest.rules.dealingCost) })}` : t.capHelp}
       >
         <AmountInput
           label={t.shares}
@@ -111,10 +112,6 @@ export function MarketAction({ side, price, onDone, ...rest }: ActionProps & { s
           echo={(n) => fill(t.marketTotal, { total: fmtExactMoney(n * price) })}
           onValid={setShares}
         />
-        <p className="action-note">
-          {t.capHelp}
-          {rest.rules.dealingCost > 0 && ` ${fill(t.dealingCostNote, { rate: fmtStake(rest.rules.dealingCost) })}`}
-        </p>
       </ActionForm>
     </>
   );

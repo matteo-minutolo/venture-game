@@ -1818,6 +1818,9 @@ kbd {
 
 .action-form .primary {
   width: 100%;
+  /* If all the rest is taller than the window even so, it stays at the bottom of it. */
+  position: sticky;
+  bottom: 6px;
 }
 
 .action-note {

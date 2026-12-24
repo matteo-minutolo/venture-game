@@ -198,9 +198,15 @@ test('with a wider font too, all that a round asks for can be pressed in the sma
   await panel.getByLabel('Importo').fill('1.200.000');
   await expect(panel.locator('.seat-warning')).toHaveCount(0);
   await expect(subscribe).toBeInViewport({ ratio: 1 });
-  // With room to spare: with real names there is a line more above it.
-  const box = (await subscribe.boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual(690);
+  // Without covering anything; and if there is more above it, as with real names, it stays in view all the same.
+  const bottom = async () => {
+    const { y, height } = (await subscribe.boundingBox())!;
+    return y + height;
+  };
+  expect(await bottom()).toBeLessThanOrEqual(690);
+  await page.setViewportSize({ width: 1280, height: 660 });
+  await expect(subscribe).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await subscribe.click();
   await expectWholeInWindow(page);
 });

@@ -1,4 +1,4 @@
-import { blob, cut, cutLine, curve, fill, mirrored, oval, place, polygon, type Drawing } from '../../pen';
+import { blob, box, cut, cutLine, curve, fill, mirrored, oval, place, polygon, type Drawing } from '../../pen';
 
 const both = (d: string) => [d, mirrored(d)] as const;
 /** A fir as the axe leaves it: three skirts and a trunk, its foot at the origin. */
@@ -20,11 +20,12 @@ export const ANIMALI: Record<string, Drawing> = {
     fill(1, blob('50,30! 54,36 63,27! 64,38 64,48 60,60 58,74 56,84 50,88 44,84 42,74 40,60 36,48 36,38 37,27! 46,36', 0.34)),
     cut(...both(blob('38.5,46! 43,48 44,52! 40,51', 0.3)), ...both(blob('45.5,79! 48,80.5 47,83.5! 45,82', 0.3)), blob('50,40! 53,52 50,68! 47,52', 0.3)),
   ],
-  // Forehead and muzzle of the bull leave a double axe.
+  // A bull that would rather smell the flowers: a tulip, and its leaves are the eyes.
   'bull.negativo': [
     fill(0, blob('50,24 62,24 74,24 85,17 89,2! 98,14 96,30 84,39 76,41! 88,44 90,48! 82,54 73,52! 70,66 66,78 64,90 56,98 44,98 36,90 34,78 30,66 27,52! 18,54 10,48! 12,44 24,41! 16,39 4,30 2,14 11,2! 15,17 26,24 38,24', 0.34)),
-    cut(blob('47.4,35! 41,33 34.5,25! 29.5,38 34.5,51! 41,43 47.4,41! 47.4,84! 52.6,84! 52.6,41! 59,43 65.5,51! 70.5,38 65.5,25! 59,33 52.6,35! 52.6,29! 47.4,29!', 0.32)),
-    cut(...both(blob('38,56! 45,60 44,64! 38,62', 0.3)), ...both(blob('38,85! 44,85 43,90! 39,90', 0.3))),
+    cut(blob('50,52 41,49 37,40 38,28! 45,34! 50,26! 55,34! 62,28! 63,40 59,49', 0.32), polygon([[48.2, 50], [51.8, 50], [51.8, 82], [48.2, 82]])),
+    cut(...both(blob('49,75! 40,71 36.5,63 37.5,54! 45,59 49,66', 0.34))),
+    cut(...both(blob('38,86! 44,85 43,91! 39,91', 0.3))),
   ],
   // What is missing from the moon is the wolf that howls at it.
   'wolf.negativo': [
@@ -43,12 +44,12 @@ export const ANIMALI: Record<string, Drawing> = {
     cut(...both(blob('13,14! 25,25 17,34!', 0.3))),
     fill(1, blob('50,93 41,83 43,78 57,78 59,83', 0.34)), fill(1, ...both(blob('25,56! 34,52 39,59! 31,61', 0.34))),
   ],
-  // The blaze of the dog is the bone it dreams of.
+  // What the dog will not give back.
   'dog.negativo': [
     fill(0, blob('50,6 66,8 80,14 92,28 98,50 94,68 85,72 77,60! 74,76 64,92 50,97 36,92 26,76 23,60! 15,72 6,68 2,50 8,28 20,14 34,8', 0.34)),
     cutLine(2.6, curve('77,62! 78,46 72,30 66,22'), curve('23,62! 22,46 28,30 34,22')),
-    cut(blob('50,22 54,16 62,18 63,26 56,33! 56,62! 66,66 70,76 62,83 50,79 38,83 30,76 34,66 44,62! 44,33! 37,26 38,18 46,16', 0.36)),
-    fill(1, blob('50,60 58,62 57,68 50,72 43,68 42,62', 0.36)), cut(...both(oval(35.5, 46, 3.6))),
+    cut(...both(oval(35.5, 41, 4.2)), blob('50,64 41,56 43,51 57,51 59,56', 0.34)),
+    ...[71, 79].flatMap((y) => both(oval(38.5, y, 4.8)).map((d) => cut(d))), cut(box(38, 71.6, 24, 6.8)),
   ],
   // The cat sits very still: the fish is already inside.
   'cat.negativo': [

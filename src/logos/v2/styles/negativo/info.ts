@@ -13,7 +13,7 @@ export const NEGATIVO_1: Record<string, Subject> = {
   wolf: about('Lupo|Luna', '39d98a'),
   bear: about('Orso|Orso', '39d98a'),
   fox: about('Volpe|Volpe|Occhi e naso', '39d98a'),
-  dog: about('Cane|Cane|Naso', '39d98a'),
+  dog: about('Cane|Cane', '39d98a'),
   cat: about('Gatto|Gatto|Occhio del pesce', '39d98a'),
   whale: about('Balena|Balena', '39d98a'),
   owl: about('Gufo|Gufo|Occhi', '39d98a'),

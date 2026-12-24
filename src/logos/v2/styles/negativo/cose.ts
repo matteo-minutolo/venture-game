@@ -94,12 +94,12 @@ export const COSE: Record<string, Drawing> = {
     cut(rect(20, 46, 6, 13, 3), rect(74, 46, 6, 13, 3)),
     fill(1, box(49.2, 56, 1.6, 30)),
   ],
-  // The ship is safe because the light has found it.
+  // The boat is safe because the light has found it.
   'lighthouse.negativo': [
     fill(0, circle(50, 50, 49)),
-    cut(polygon([[62, 24], [101, 6], [101, 46]]), polygon([[52, 24], [-2, 30], [-2, 72]]), blob('51,34! 63,34! 68,84! 104,82! 104,104! 20,104! 34,92 46,84!', 0.3), 'M50 31V20L57 12L64 20V31Z'),
-    fill(1, polygon([[4, 47], [24, 47], [20, 55], [8, 55]]), polygon([[13, 45], [13, 32], [4, 45]]), polygon([[15, 45], [15, 36], [22, 45]])),
-    fill(0, polygon([[50, 45], [64.3, 45], [65.4, 54], [49, 54]]), polygon([[48, 64], [66.6, 64], [67.8, 74], [47, 74]])),
+    cut(polygon([[59.5, 19], [59.5, 27], [-4, 82], [-4, 8]]), blob('60,33! 78,33! 85,90! 85,104! 53,104! 53,90!', 0.3), polygon([[59, 30], [59, 20], [69, 10], [79, 20], [79, 30]])),
+    fill(0, polygon([[58, 50], [80, 50], [81.6, 64], [56.4, 64]])),
+    fill(1, polygon([[9, 45], [32, 45], [27, 53], [13, 53]]), polygon([[19, 42.4], [19, 24], [9, 42.4]]), polygon([[21.6, 42.4], [21.6, 28], [30, 42.4]])),
   ],
   // The wind in the sail has the shape of a dolphin.
   'sailboat.negativo': [

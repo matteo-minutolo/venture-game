@@ -343,7 +343,7 @@ const profile = {
 
 /** Why the game says no, one for each refusal of the engine and a few of the interface's own. */
 const errors: Record<
-  ErrorCode | 'invalidShares' | 'failed' | 'saveCorrupt' | 'saveDamaged' | 'gameDamaged' | 'gameTooLarge' | 'gameUnsavable' | 'saveTooNew' | 'saveInvalid' | 'saveNotFound' | 'saveFailed' | 'loadFailed'
+  ErrorCode | 'invalidShares' | 'failed' | 'saveCorrupt' | 'saveTooNew' | 'saveInvalid' | 'saveNotFound' | 'saveFailed' | 'loadFailed'
   | 'loading' | 'listFailed' | 'slotsUnreadable' | 'slotChanged'
   | 'storageFull' | 'storageUnavailable' | 'tooManyGames' | 'openElsewhere',
   string
@@ -366,13 +366,6 @@ const errors: Record<
   saveTooNew:
     'Questo salvataggio viene da una versione più nuova del gioco. Ricarica la pagina per aggiornare il gioco, poi riprova.',
   saveInvalid: 'Questo salvataggio contiene dati sbagliati e non si può giocare.',
-  saveDamaged:
-    'È la copia di una partita danneggiata, o che non si poteva più salvare: serve per farla esaminare, non si può giocare. I tuoi salvataggi buoni sono al loro posto.',
-  gameDamaged:
-    'Un errore del gioco ha danneggiato questa partita. Per questo non la salvo più: prenderebbe il posto di un salvataggio buono.',
-  gameTooLarge:
-    'Questa partita è diventata troppo grande per essere salvata. Puoi ancora giocarla, ma quello che fai da qui in poi non resta.',
-  gameUnsavable: 'Per un errore del gioco non riesco a salvare questa partita. Riprovo da solo ogni tanto.',
   saveNotFound: 'Questa partita o questo salvataggio non c’è più: forse è stato eliminato in un’altra scheda.',
   saveFailed:
     'Qualcosa è andato storto e la partita non è stata salvata. I salvataggi precedenti sono intatti. Se continua a succedere, ricarica la pagina: la partita riparte dall’ultimo salvataggio, e quello che hai fatto dopo va perso.',
@@ -662,7 +655,6 @@ export const it = {
     title: 'Venture',
     crashed:
       'Il gioco si è fermato per un errore interno e questa partita non può andare avanti. Puoi ancora guardarti intorno.',
-    noAnswer: 'nessuna risposta',
     crashDetail: 'Errore: {error}',
     loadLast: 'Carica l’ultimo salvataggio',
   },
@@ -1539,22 +1531,6 @@ export const it = {
     noEarlier: 'Il gioco non ha conservato una copia automatica precedente alla crisi',
     toGames: 'Vai a Partite',
     export: 'Esporta la partita',
-    /** Of a game that can no longer be saved, or that has stopped. */
-    damaged: {
-      lastGood: 'L’ultimo salvataggio buono è al sicuro: arriva al {date} di gioco (salvato {when}).',
-      noneGood: 'Non c’è un salvataggio buono a cui tornare.',
-      goBack: 'Torna all’ultimo salvataggio buono',
-      elsewhere: 'La partita è aperta anche in un’altra scheda: per tornare all’ultimo salvataggio buono usa quella.',
-      copy: 'Scarica la copia danneggiata',
-      /** Of a game that is sound and only cannot be saved. */
-      copySound: 'Scarica una copia',
-      copying: 'Preparo la copia…',
-      copyWhy: 'La copia danneggiata serve per far esaminare il problema: non si può giocare.',
-      copySoundWhy: 'La copia serve per far esaminare il problema: non si può giocare.',
-      copied: 'Ho preparato la copia: la trovi fra i download del browser.',
-      copyFailed: 'Non sono riuscito a preparare la copia. I salvataggi sono rimasti com’erano.',
-      noAnswer: 'Il gioco non risponde più: questa partita non può andare avanti, e non è stato possibile farne una copia.',
-    },
     alsoElsewhere:
       'Questa partita è stata aperta anche in un’altra scheda, e qui non viene più salvata. Per non perdere nulla esportala in un file, poi chiudi una delle due schede.',
   },

@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { fill, it } from '../i18n/it';
-import { AboutCopy, DamagedCopyButton, LastGoodSave } from './components/DamagedGame';
 import { Notices } from './components/Notices';
 import { DoneNotice, SaveTrouble } from './components/SaveStatus';
 import { SideNav } from './components/SideNav';
@@ -30,25 +29,18 @@ function CrashNotice({ error }: { error: string }) {
   const resume = useStore((s) => s.resume);
   const loading = useStore((s) => s.loading);
   const gameId = useStore((s) => s.gameId);
-  /** It does not even answer: there is nothing to look at, nor to copy. */
-  const isDead = useStore((s) => s.copyProblem === 'noAnswer');
   const hasSaves = useLibrary((s) => gameId !== null && (s.saves[gameId] ?? []).length > 0);
   return (
     <div className="crash" role="alert">
-      <div>
-        <p>
-          {isDead ? it.save.damaged.noAnswer : it.app.crashed} <LastGoodSave />{' '}
-          {!isDead && <span className="crash-detail">{fill(it.app.crashDetail, { error })}</span>}
-        </p>
-        {!isDead && <AboutCopy />}
-      </div>
+      <p>
+        {it.app.crashed} <span className="crash-detail">{fill(it.app.crashDetail, { error })}</span>
+      </p>
       <div className="crash-buttons">
         {hasSaves && (
           <button type="button" className="control" disabled={loading} onClick={() => void resume(gameId!)}>
             {it.app.loadLast}
           </button>
         )}
-        {!isDead && <DamagedCopyButton />}
         <button type="button" className="control" onClick={() => leaveGame()}>
           {it.title.newGame}
         </button>

@@ -1179,8 +1179,9 @@ describe('a world', () => {
     const chaired = boards.filter((c) => c.board!.chairId !== null).length;
     const whole = boards.filter((c) => c.board!.seats.length === c.board!.size).length;
     expect(boards.length).toBeGreaterThan(50);
-    // 0.9685 since whoever leads never votes their own removal as a shareholder either (was 0.97 and more).
-    expect(chaired / boards.length).toBeGreaterThan(0.95);
+    // 0.94 since more than half of the shares gives the majority of the seats: where somebody crosses that line others
+    // leave, the Chair among them, until the next meeting. Over eight such worlds 0.972 (0.940 to 0.994); it was 0.983.
+    expect(chaired / boards.length).toBeGreaterThan(0.93);
     expect(whole / boards.length).toBeGreaterThan(0.9);
     expect(checkInvariants(w)).toEqual([]);
   }, 300_000);

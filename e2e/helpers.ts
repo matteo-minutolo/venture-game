@@ -17,8 +17,7 @@ export async function newGame(page: Page, { start }: { start: 'modest' | 'medium
   await page.getByTestId(`start-${start}`).click();
   await page.getByLabel('Numero del mondo').fill(String(SEED));
   await page.getByRole('button', { name: 'Inizia' }).click();
-  // On a busy machine a whole world takes longer to make than what is usually waited for.
-  await expect(page.getByTestId('date')).toHaveText('1 gen 2027', { timeout: 30_000 });
+  await expect(page.getByTestId('date')).toHaveText('1 gen 2027');
 }
 
 /** Opens one of the worlds of worlds.ts, on the overview. */

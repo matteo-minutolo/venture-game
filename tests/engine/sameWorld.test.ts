@@ -34,18 +34,23 @@ const fingerprint = (w: World) => createHash('sha256')
  * counted, and found the same after. Taken again since, only when prices and the
  * numbers of the economy were changed on purpose: last at the end of delivery 2A,
  * when every company of the world got a team and a board and the economy was
- * calibrated again with them (docs/calibrazione-strato-2a.md).
+ * calibrated again with them (docs/calibrazione-strato-2a.md). And again after delivery
+ * 2A, for four changes on purpose: more than half of the shares gives the majority of the
+ * board (R81: other people sit, from the day a world is made); directors ask for what a
+ * Chair would put off; the work on a product is kept apart and fades (R82: `Company.polish`,
+ * other sales and qualities); fame sells by a table and grows less towards the top (R84);
+ * with the numbers of young companies calibrated after them.
  */
 const BEFORE = [
   {
     seed: 7, scale: 0.3, days: 1200,
-    created: 'e7e5bba619aaa32fea8cd96fe97531f9196a0bd152731151113ae92c368a5e57',
-    later: '1c6e610a50e115a99f1bdefa2cc5aecdd01cbb8fdddef5a913705d24e50680e0',
+    created: '4d6ca9bf77777c3570694af212ba07b098134789b5f1cf81bd516415a52e42b9',
+    later: '0e2260a70e9a3d09ed23df800abab07540e02a261060e05c0e8c20e2484b9e5b',
   },
   {
     seed: 1, scale: 1, days: 400,
-    created: 'ec37b46897048cd16298729edfff18f976a190b0901d22c5cef58a7d5abdccc0',
-    later: 'e413e7272cf827fec8f30259c009d962f15dc40864a7bd98d9a6c62834c338a2',
+    created: 'cbf9046cfa0bfe3183a2c8cb636f91c30ce06f33fe799dc496c145f433bf7067',
+    later: '6c1a9aec2efb51527c48e2cd09a325fa7f4df7943bbfbfdd531563fa6c2f92ed',
   },
 ];
 

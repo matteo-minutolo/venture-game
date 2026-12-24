@@ -201,11 +201,8 @@ export const migrations: Record<number, (raw: any) => any> = {
   },
 };
 
-/**
- * `corrupt`: not a save at all; `tooNew`: from a later game; `invalid`: a save that cannot be
- * played; `damaged`: the marked copy of a game that went wrong (see `serializeDamaged`).
- */
-export type SaveErrorCode = 'corrupt' | 'tooNew' | 'invalid' | 'damaged';
+/** `corrupt`: not a save at all; `tooNew`: from a later game; `invalid`: a save that cannot be played. */
+export type SaveErrorCode = 'corrupt' | 'tooNew' | 'invalid';
 
 export class SaveError extends Error {
   constructor(
@@ -222,69 +219,6 @@ const MAX_DETAILS = 10;
 
 export function serialize(w: World): string {
   return JSON.stringify({ ...w, version: SAVE_VERSION });
-}
-
-/** What a copy of a damaged game says of itself, before the world. */
-export interface DamageReport {
-  problems: string[];
-  day: number;
-  /** The error the simulation stopped on, half way through a day; null if it did not. */
-  broken: string | null;
-  /** Which build of the game made it. */
-  app: string;
-}
-
-/** How the text of such a copy begins, for it to be known without reading it all. */
-export const DAMAGED_MARK = '{"damaged":';
-
-/** About how many characters are put together at a time. */
-const PIECE = 1_000_000;
-
-/**
- * The JSON of a world that is not fit for a save, marked so that `deserialize` refuses it: it is
- * only for whoever looks into what went wrong. Nothing goes unsaid: what JSON does not know, as NaN,
- * is written as text, and in place of an entry that cannot be written there is the reason. It is made
- * in pieces, since the text of a whole world may be longer than the browser can hold.
- */
-export function serializeDamaged(w: World, report: DamageReport): Blob {
-  const pieces: Blob[] = [];
-  let piece = '';
-  const write = (text: string) => {
-    piece += text;
-    if (piece.length < PIECE) return;
-    pieces.push(new Blob([piece]));
-    piece = '';
-  };
-  const json = (value: unknown): string => {
-    try {
-      return JSON.stringify(value, (_, x: unknown) =>
-        x === undefined || (typeof x === 'number' && !Number.isFinite(x)) ? String(x) : x);
-    } catch (error) {
-      return JSON.stringify(`not written: ${String(error)}`);
-    }
-  };
-
-  write(`${DAMAGED_MARK}${json(report)}`);
-  for (const [field, value] of Object.entries({ ...w, version: SAVE_VERSION })) {
-    write(`,${JSON.stringify(field)}:`);
-    if (Array.isArray(value)) {
-      write('[');
-      value.forEach((item, i) => write(`${i > 0 ? ',' : ''}${json(item)}`));
-      write(']');
-    } else if (isRecord(value)) {
-      let separator = '';
-      write('{');
-      for (const [key, item] of Object.entries(value)) {
-        write(`${separator}${JSON.stringify(key)}:${json(item)}`);
-        separator = ',';
-      }
-      write('}');
-    } else {
-      write(json(value));
-    }
-  }
-  write('}');
-  return new Blob([...pieces, piece]);
 }
 
 type Kind = 'integer' | 'record' | 'array' | 'integerOrNull' | 'recordOrNull';
@@ -460,7 +394,7 @@ function motionDamage(
   if (!isRecord(payload)) problems.push(`${what}.payload: not a record`);
   else numbers(`${what}.payload`, payload, Object.keys(payload));
   if (voidWhy !== undefined && !VOID_REASONS.includes(voidWhy as VoidWhy)) problems.push(`${what}.voidWhy: not a reason`);
-  numbers(what, motion, ['votingFromDay', 'deadlineDay', 'order']);
+  numbers(what, motion, ['votingFromDay', 'order']);
   if (typeof deferredOnce !== 'boolean') problems.push(`${what}.deferredOnce: neither true nor false`);
   if (!Array.isArray(backers)) problems.push(`${what}.backers: not a list`);
   else {
@@ -516,10 +450,6 @@ function damageIn(w: World): string[] {
       }
     }
   }
-  for (const [key, { deathDay }] of Object.entries(w.persons)) {
-    // Not in what has been read, where it would be null: the dead would be alive again.
-    if (typeof deathDay === 'number' && !Number.isFinite(deathDay)) problems.push(`persons.${key}.deathDay: not a day`);
-  }
   const sectors = new Set(w.pack.sectors.map((s) => s.id));
   for (const [key, company] of Object.entries<unknown>(w.companies)) {
     if (isRecord(company) && !sectors.has(company.sectorId as string)) {
@@ -553,20 +483,9 @@ function problemsOf(raw: Record<string, unknown>, fromVersion: number): string[]
   }
 }
 
-/**
- * What would keep the save of a world from opening: to be asked before it takes the place of one
- * that opens. They are the checks that `deserialize` makes, on the world itself, which costs much
- * less than reading its text back. A test spoils every number there is to see that they agree.
- */
-export function problemsInSave(w: World): string[] {
-  return problemsOf(w as unknown as Record<string, unknown>, SAVE_VERSION);
-}
-
 /** The world of a save; throws `SaveError`. */
 export function deserialize(json: string): World {
   const save = parse(json);
-  // Before anything else: a migration could make it pass for a good one.
-  if (Object.hasOwn(save, 'damaged')) throw new SaveError('damaged');
   const fromVersion = save.version;
   const raw = migrate(save);
   // `migrate` has checked that it is a number.

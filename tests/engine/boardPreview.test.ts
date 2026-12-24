@@ -128,6 +128,8 @@ function compare(w: World, player: Id, companies: number): { compared: number; v
       const copy: World = JSON.parse(frozen);
       const company = copy.companies[id]!;
       deal.carryOut(copy, company);
+      // Whoever sells everything may be chosen by chance as the delegate of somebody else: a draw no preview can tell.
+      copy.talent = copy.talent.filter((personId) => personId !== holderId);
       syncBoard(copy, company);
       expectSame(seen.before, boardNow(w, c, holderId), `${what}, before`);
       if (!voting) {

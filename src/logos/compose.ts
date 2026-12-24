@@ -129,6 +129,10 @@ export function composeLogo(logo: Logo, compact: boolean): Part[] {
   if (shape.d !== null) {
     parts.push({ d: shape.d, colour: ground });
     if (shape.tone !== undefined) parts.push({ d: shape.tone, colour: tone });
+    // Under the edge, which it would cover.
+    if (logo.layout === 'backdrop' && !compact) {
+      parts.push(...drawLayers(symbol, [-6, -6, 112, 112], ghost, ghost).map((part) => ({ ...part, clipped: true })));
+    }
     if (shape.open !== true && contrast(ground, GAME_BACKGROUNDS[0]) < EDGE_CONTRAST) {
       parts.push({ d: shape.d, colour: mix(ground, ink, 0.4), line: compact ? 3 : 2 });
     }
@@ -167,7 +171,6 @@ export function composeLogo(logo: Logo, compact: boolean): Part[] {
       break;
     }
     case 'backdrop':
-      parts.push(...drawLayers(symbol, [-6, -6, 112, 112], ghost, ghost).map((part) => ({ ...part, clipped: true })));
       parts.push(...drawLetters(text, face, box, ink, soft, false));
       break;
   }

@@ -62,7 +62,7 @@ const RULES: Rule[] = [
   { recalls: 'programmi per la grafica e autonoleggi', texts: ['A'], one: ['red'] },
   { recalls: 'portali e incubatori', texts: ['Y'], one: ['orange', 'purple'] },
   { recalls: 'motori di ricerca', texts: ['G', 'B'], one: ['blue'] },
-  { recalls: 'i segni di marchio registrato e di diritto d’autore', texts: ['R', 'C'], shapes: ['ring'] },
+  { recalls: 'i segni di marchio registrato e di diritto d’autore', texts: ['R', 'C'], shapes: ROUND },
   { recalls: 'cereali', texts: ['K'], one: ['red'] },
   {
     recalls: 'una sigla che è già il nome di qualcuno',

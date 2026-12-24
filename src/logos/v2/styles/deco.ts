@@ -1,12 +1,9 @@
 /** The twenties: symmetry, fans of thin lines, steps. Metal and one enamel. */
 import { circle } from '../../geometry';
-import { at, box, cut, fill, fine, mirrored, polar, polygon, stroke, times, type Drawing, type Part, type Point } from '../pen';
-
-const line = (width: number, ...d: string[]): Part => ({ ...stroke(0, width, ...d), square: true });
-const ray = (cx: number, cy: number, r0: number, r1: number, a: number) => `M${at(...polar(cx, cy, r0, a))}L${at(...polar(cx, cy, r1, a))}`;
-const wedge = (cx: number, cy: number, r0: number, r1: number, a: number, w: number) => polygon([polar(cx, cy, r0, a - w / 2), polar(cx, cy, r1, a - w / 2), polar(cx, cy, r1, a + w / 2), polar(cx, cy, r0, a + w / 2)] as Point[]);
-
-const half = (d: string) => d + mirrored(d);
+import { at, box, cut, fill, fine, polar, polygon, times, type Drawing, type Part, type Point } from '../pen';
+import { DECO_NATURE } from './deco/nature';
+import { half, line, ray, wedge } from './deco/ruler';
+import { DECO_THINGS } from './deco/things';
 
 export const DECO: Record<string, Drawing> = {
   'mountain.deco': [
@@ -56,4 +53,5 @@ export const DECO: Record<string, Drawing> = {
   // Three rows of fans, one resting on the next.
   'mark.deco': [[50, 34], [33.4, 60], [66.6, 60], [16.8, 86], [50, 86], [83.2, 86]].flatMap(([x, y]) => [15.6, 11.4, 7.2, 3].map((r, i): Part => (
     fill(i % 2, i === 3 ? `M${x! - r} ${y}A${r} ${r} 0 0 1 ${x! + r} ${y}Z` : `M${x! - r} ${y}A${r} ${r} 0 0 1 ${x! + r} ${y}H${x! + r - 2.8}A${r - 2.8} ${r - 2.8} 0 0 0 ${x! - r + 2.8} ${y}Z`)))),
+  ...DECO_NATURE, ...DECO_THINGS,
 };

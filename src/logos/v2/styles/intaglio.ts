@@ -1,16 +1,10 @@
 /** Cut in linoleum by hand: no curve is quite round, and the gouge leaves its marks. Two inks. */
-import { hash01 } from '../../../engine/rng';
 import { circle } from '../../geometry';
-import { blob, box, cut, fill, handCut, mirrored, oval, place, polygon, times, type Drawing, type Part } from '../pen';
-
-const ink = (seed: number, ...d: string[]) => fill(0, handCut(d.join(''), seed));
-const second = (seed: number, ...d: string[]) => fill(1, handCut(d.join(''), seed, 0.9, 7));
-/** One stroke of the gouge: thin where it goes in, wide where it comes out. */
-const gouge = (x: number, y: number, long: number, turn: number, wide = 1.5) => place(`M0 0L${long * 0.7} ${-wide / 2}L${long} ${-wide * 0.2}L${long * 0.96} ${wide * 0.3}L${long * 0.6} ${wide / 2}Z`, x, y, 1, turn);
-const gouges = (...list: [number, number, number, number, number?][]): Part => cut(...list.map((g) => gouge(...g)));
-const leaf = (x: number, y: number, long: number, turn: number, wide = 0.3) => place(blob(`0,0! ${long * 0.4},${-long * wide} ${long},0! ${long * 0.4},${long * wide}`), x, y, 1, turn);
-/** Marks left around the figure where the background was not cut away to the end. */
-const chatter = (seed: number, list: [number, number, number][]): Part => fill(0, ...list.map(([x, y, turn], i) => gouge(x, y, 6 + hash01(seed, i) * 4, turn, 1)));
+import { blob, box, cut, fill, handCut, mirrored, oval, place, polygon, times, type Drawing } from '../pen';
+import { INTAGLIO_ANIMALS } from './intaglio/animals';
+import { INTAGLIO_PLANTS } from './intaglio/plants';
+import { INTAGLIO_THINGS } from './intaglio/things';
+import { chatter, gouges, ink, leaf, second } from './intaglio/knife';
 
 const LION: Drawing = [
   second(5, circle(31, 38, 31)),
@@ -76,4 +70,5 @@ export const INTAGLIO: Record<string, Drawing> = {
     ink(3, polygon([[12, 76], [4, 28], [28, 52], [50, 12], [72, 52], [96, 28], [88, 76]])), ink(4, box(12, 81, 76, 12)),
     second(5, circle(50, 10, 8), circle(5, 26, 7), circle(95, 26, 7)), gouges([22, 70, 14, -100, 3], [36, 72, 20, -84, 3], [52, 72, 26, -92, 3], [68, 72, 18, -84, 3]),
   ],
+  ...INTAGLIO_ANIMALS, ...INTAGLIO_PLANTS, ...INTAGLIO_THINGS,
 };

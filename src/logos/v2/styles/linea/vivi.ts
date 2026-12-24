@@ -1,6 +1,6 @@
 /** Animals, people, places and games, each drawn without lifting the pen. */
 import { times, type Drawing } from '../../pen';
-import { chiocciola, filo, gira, ovale, spago, taglia, tondo } from './filo';
+import { chiocciola, filo, gira, spago, taglia, tondo } from './filo';
 
 const cos = (a: number) => Math.cos((a * Math.PI) / 180);
 const sin = (a: number) => Math.sin((a * Math.PI) / 180);
@@ -8,7 +8,6 @@ const sin = (a: number) => Math.sin((a * Math.PI) / 180);
 const COMET = times(11, (i) => { const [r, a] = [i % 2 === 0 ? 11 : 28, 162 + i * 36]; return `${(69 + r * cos(a)).toFixed(1)},${(31 + r * sin(a)).toFixed(1)}!`; }).join(' ');
 /** Along the edge of the ball. */
 const B = (from: number, by: number) => tondo(50, 50, 46, from, by).replace(/>\S+$/, '!').replace(/^(\S+)>(\S+)/, '$1>/$2');
-const KEYS = times(6, (i) => { const x = 4 + (i + 1) * 13.14; return i === 2 ? `${x},24! ${x},86! ${x},24!` : `${x - 4},24! ${x - 4},58! ${x},58! ${x},86! ${x},58! ${x + 4},58! ${x + 4},24!`; }).join(' ');
 
 export const VIVI: Record<string, Drawing> = {
   'pig.linea': filo('2:2,38 8,28 16,34 10,44 3,38 16,38', '0:34,26 60,24 68,26! 73,10! 82,28', '1:87,38 97,39! 98,54! 88,56 80,66', '0:77,74! 77,92! 67,92! 66,82>-90 52,75>180 38,82>90 37,92! 27,92! 26,76 15,58 16,38'),
@@ -23,7 +22,6 @@ export const VIVI: Record<string, Drawing> = {
   'paperPlane.linea': filo('1:2,94 18,96 30,84 24,72 14,80 24,92 38,82 40,58!', '0:97,6! 6,40! 40,58!', '2:62,90! 97,6!'),
   'clapper.linea': filo('2:22,62 32,72 38,60 46,72 52,60 62,72 74,62 94,44!', '0:94,94! 6,94! 6,44! 94,44! 6,44!', '1:2,30! 86,4! 90,18! 6,44! 17,25! 34,35! 45,17! 62,27! 73,8! 90,18!'),
   'guitar.linea': filo(`2:${gira('42,82! 58,82! 50,82! 50,18!', 38)}`, `1:${gira('45,18! 43,2! 57,2! 55,18! 55,44!', 38)}`, `0:${gira('68,46 70,56 64,64 76,78>90 50,98>180 24,78>-90 36,64 30,56 32,46 45,44! 45,18!', 38)}`),
-  'piano.linea': filo('0:4,24!', `1:${KEYS}`, '0:96,24! 96,86! 4,86! 4,12! 96,12! 96,24!'),
   'basketball.linea': filo('1:32,7 50,50 62,94.4!', `0:${B(70, 100)}`, '1:50,58 95.3,42!', `0:${B(-10, 130)}`, '2:36,62 14.7,20.6!', `0:${B(220, -50)} ${B(170, 180)} ${B(350, -35)}`, '2:64,40 85.3,79.4!'),
   'bubbles.linea': filo(...taglia(spago([2, 98, 0], [30, 66, 24, 1], [62, 84, -10, 1], [76, 46, 15, 1], [46, 20, -11, 1], [80, 8, 6, 1]), 11, 18)),
   'stroller.linea': filo('1:98,20 88,14 80,24 78,46>90', `0:68,70 ${tondo(58, 82, 10, -90, -360)}`, `0:${tondo(28, 80, 10, -70, -360)}`, '0:12,60 6,46! 78,46! 42,46! 42,8!', '2:24,12 6,28 6,46!'),

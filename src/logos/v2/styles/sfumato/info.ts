@@ -1,3 +1,5 @@
+import { SFUMATO_2 } from './info2';
+
 /** The catalogue of this style, by subject, for the editor: Italian name, what each colour paints, colours to begin with. */
 export interface Subject { name: string; parts: string[]; inks: string[] }
 
@@ -27,4 +29,5 @@ export const SFUMATO_1: Record<string, Subject> = {
   heart: about('Cuore|Metà in luce|Metà in ombra|Ombra|Riflesso', 'ff8fa0 e9315f 6f1b72 ffffff'),
   gem: about('Diamante|Facce chiare|Facce piene|Ombra|Riflessi', '7de8f2 3a86e8 4a2bb0 ffffff'),
   eye: about('Occhio|Iride chiara|Iride e palpebra|Pupilla|Bianco', '7be0c3 1f8f9c 153a5b ffffff'),
+  ...SFUMATO_2,
 };

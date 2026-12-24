@@ -51,7 +51,7 @@ export const BLOCKS: Record<string, Block> = {
   'snowflake.intaglio': block('Fiocco di neve', 'Fiocco', 'Cristalli interni', '5aa8dc', garden.snowflake),
   'bigWave.intaglio': block('Cavallone', 'Onda', 'Sole e acqua', '2f86c0', garden.bigWave),
   'river.intaglio': block('Fiume', 'Monti campi e abeti', 'Fiume', '3a94c4', garden.river),
-  'mountains.intaglio': block('Montagne', 'Monte davanti e abeti', 'Sole e monte dietro', '4f9f94', garden.mountains),
+  'mountain.intaglio': block('Montagne', 'Monte davanti e abeti', 'Sole e monte dietro', '4f9f94', garden.mountains),
   'crab.intaglio': block('Granchio', 'Granchio', 'Fondo', 'dc4a32', travel.crab),
   'shell.intaglio': block('Conchiglia', 'Guscio', 'Fondo e camere', '3f9fa4', travel.shell),
   'ship.intaglio': block('Nave', 'Scafo ponti e fumo', 'Ciminiere e mare', '2f86b8', travel.ship),

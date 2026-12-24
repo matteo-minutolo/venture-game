@@ -6,7 +6,7 @@ import { answers, drawingName, logoEditorIt } from '../../../../i18n/logoEditor.
 import { facesFor, isStyleOn, kitOf, offersOf, STYLES_ON, type Offer, type StyleId } from '../../../../logos/v2/catalogue';
 import { examplesOf, inksFor, shortName } from '../../../../logos/v2/compose';
 import { textWidth } from '../../../../logos/v2/letters';
-import { standsIn } from '../../../../logos/v2/propose';
+import { standsIn } from '../../../../logos/v2/generate';
 import { ELEMENTS_MAX, type LayeredLogo } from '../../../../logos/v2/model';
 import { Segmented } from '../../Segmented';
 import { LayeredMark } from '../LayeredMark';
@@ -15,6 +15,8 @@ import { Grid } from './Grid';
 const t = logoEditorIt.add;
 type Tab = 'examples' | Offer['kind'] | 'text';
 const TILE = 58;
+/** Drawings of the other styles shown at a time: there are about a thousand. */
+const BATCH = 48;
 
 /** One drawing alone, in the first colours of the style. */
 const alone = (style: StyleId, { kind, id }: Offer): LayeredLogo => ({ style, width: 100, elements: [{ kind, id, x: 50, y: 50, size: 92, colours: inksFor(style, kind, id) }] });
@@ -77,23 +79,27 @@ export const AddPanel = memo(function AddPanel({ style, company, trade, sector, 
 function Drawings({ kind, style, company, word, tile }: { kind: Offer['kind']; style: StyleId; company: string; word: string; tile(offer: Offer, named?: boolean): ReactNode }) {
   const { own, others } = useMemo(() => offersOf(kind, style), [kind, style]);
   // Every style is loaded on its own: the others wait until somebody asks for them.
-  const [isWide, setWide] = useState(false);
+  const [wide, setWide] = useState(0);
   const isWord = kind === 'symbol' && style === 'scritta';
   const name = shortName(company);
   const fits = (o: Offer) => (word === '' || answers(o.id, word)) && (o.style !== 'scritta' || standsIn(name, o.id));
   const [mine, drawn] = [own.filter(fits), others.filter(fits)];
+  const shown = Math.min(drawn.length, BATCH * (wide + (word !== '' || kind !== 'symbol' ? 1 : 0)));
   return (
     <Grid label={logoEditorIt.style[style]} className="add-list">
       {word !== '' && mine.length === 0 && <p className="add-note">{fill(drawn.length === 0 ? t.nothing : t.missing, { word })}</p>}
       {isWord && word === '' && <p className="add-note">{fill(mine.length > 0 ? t.letterHelp : t.letterNone, { name })}</p>}
       {mine.length > 0 && <h4>{fill(t.own, { style: logoEditorIt.style[style] })}</h4>}
       <div className="add-tiles">{mine.map((o) => tile(o))}</div>
-      {drawn.length > 0 && (word !== '' || isWide || kind !== 'symbol' ? (
+      {shown > 0 && (
         <>
           <h4>{t.others}</h4>
-          <div className="add-tiles">{drawn.map((o) => tile(o, true))}</div>
+          <div className="add-tiles">{drawn.slice(0, shown).map((o) => tile(o, true))}</div>
         </>
-      ) : <button type="button" tabIndex={-1} className="add-more" onClick={() => setWide(true)}>{t.showOthers}</button>)}
+      )}
+      {drawn.length > shown && (
+        <button type="button" tabIndex={-1} className="add-more" onClick={() => setWide(wide + 1)}>{shown === 0 ? t.showOthers : fill(t.showMore, { count: String(drawn.length - shown) })}</button>
+      )}
     </Grid>
   );
 }

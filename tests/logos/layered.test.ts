@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COMBINATIONS, STYLES } from '../../src/logos/v2/examples';
@@ -7,9 +8,10 @@ import { examplesOf, inksFor, repaint, replaceLetter } from '../../src/logos/v2/
 import { DRAWINGS } from '../../src/logos/v2/drawings';
 import { figuredWord, initialsOf, wordsOf } from '../../src/logos/v2/layouts';
 import { glance, likeness } from '../../src/logos/v2/likeness';
-import { generateLogo } from '../../src/logos/v2/propose';
-import { TASTES } from '../../src/logos/v2/sectors';
-import { drawingsTable } from '../../scripts/logos/v2/table';
+import { generateLogo } from '../../src/logos/v2/generate';
+import { BORN_LATER, LOGO_GENERATOR } from '../../src/logos/v2/born';
+import { missingSubjects, TASTES } from '../../src/logos/v2/sectors';
+import { drawingsTables } from '../../scripts/logos/v2/table';
 import { laceOf, underpasses } from '../../src/logos/v2/lace';
 import { remarksOn } from '../../src/logos/v2/under';
 import { FACE_IDS, setText } from '../../src/logos/v2/faces';
@@ -73,7 +75,9 @@ describe('layered logos', () => {
 
   it('knows of every drawing what the drawings themselves say', () => {
     // If this fails: npx tsx scripts/logos/v2/makeIndex.ts
-    expect(readFileSync('src/logos/v2/drawings.ts', 'utf8')).toBe(drawingsTable());
+    const { drawings, names } = drawingsTables();
+    expect(readFileSync('src/logos/v2/drawings.ts', 'utf8')).toBe(drawings);
+    expect(readFileSync('src/logos/v2/names.ts', 'utf8')).toBe(names);
     expect(Object.keys(DRAWINGS).sort()).toEqual(Object.keys(SYMBOLS).sort());
   });
 
@@ -157,7 +161,36 @@ describe('what the editor puts together', () => {
       }
       for (const n of seen.values()) if (n > 1) like.twins += n;
     }
-    expect(like.twins / like.all).toBeLessThan(0.15);
+    expect(like.twins / like.all).toBeLessThan(0.08);
+  }, 60_000);
+
+  it('never changes the logos of games already under way', () => {
+    // One line for every version of the generator that has been published: see `born.ts` before touching any of them.
+    const PRINTS: Record<number, string> = { 1: '205c870c9b68a5ae' };
+    for (let version = 1; version <= LOGO_GENERATOR; version++) {
+      const all = [...Object.keys(TASTES), 'nessuno'].flatMap((sector) => Array.from({ length: 40 }, (_, i) => saveLogo(generateLogo(11, i, `Alvella${i} Officine`, sector, version))));
+      expect(createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 16), `version ${version}`).toBe(PRINTS[version]);
+    }
+  }, 60_000);
+
+  it('keeps drawings that came later out of older games', () => {
+    const shown = (version: number) => new Set(Array.from({ length: 300 }, (_, i) => generateLogo(11, i, `Alvella${i} Officine`, 'media', version)).flatMap((l) => l.elements.map((e) => (e.kind === 'symbol' ? e.id : ''))));
+    const id = [...shown(LOGO_GENERATOR)].find((x) => x !== '')!;
+    BORN_LATER[id] = LOGO_GENERATOR + 1;
+    try {
+      expect(shown(LOGO_GENERATOR).has(id)).toBe(false);
+      expect(shown(LOGO_GENERATOR + 1).has(id)).toBe(true);
+    } finally {
+      delete BORN_LATER[id];
+    }
+  }, 60_000);
+
+  it('gives companies signs of their own trade, and beasts for no reason only now and then', () => {
+    expect(missingSubjects((id) => Object.keys(DRAWINGS).some((d) => d.startsWith(`${id}.`)))).toEqual([]);
+    const weights = Object.keys(TASTES).flatMap((sector) => Array.from({ length: 60 }, (_, i) => generateLogo(5, i, `Alvella${i} Officine`, sector))
+      .flatMap((l) => l.elements.flatMap((e) => (e.kind === 'symbol' ? [TASTES[sector]!.subjects[e.id.split('.')[0]!]!] : [])).slice(0, 1)));
+    expect(weights.filter((w) => w >= 1).length / weights.length).toBeGreaterThan(0.8);
+    expect(weights.filter((w) => w < 0.1).length / weights.length).toBeLessThan(0.04);
   }, 60_000);
 
   it('keeps light over dark when the whole palette changes', () => {

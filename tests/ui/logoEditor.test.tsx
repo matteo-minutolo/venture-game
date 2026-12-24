@@ -140,7 +140,10 @@ describe('LogoEditor', () => {
     expect(within(list()).getByRole('button', { name: 'Aggiungi: Gufo, Mascotte' })).toBeTruthy();
     search('');
     press(e.add.showOthers);
-    expect(within(list()).getByRole('button', { name: 'Aggiungi: Tazza, Mascotte' })).toBeTruthy();
+    const others = () => within(list()).getAllByRole('button', { name: /^Aggiungi: .*, / }).length;
+    const first = others();
+    fireEvent.click(within(list()).getByRole('button', { name: /^Mostrane altri/ }));
+    expect(others()).toBeGreaterThan(first);
     search('ornitorinco');
     expect(list().textContent).toContain('non è disegnato in nessuno stile');
   });

@@ -8,7 +8,7 @@ import {
   BRANDS, COLOUR_WORDS, IDEAS, KINDS, LETTERS_ALONE, MOOD_WORDS, NEAREST, SHAPE_WORDS, SHOWN_WORDS, STYLE_WORDS,
 } from './vocabulary';
 import type { ColourWord, Showing, StyleId } from './vocabulary';
-import { DIRECT_WORDS, KIND_MEMBERS, leadOf, NEAR_WORDS, subjectsFor } from './v2/subjects';
+import { DIRECT_WORDS, KIND_MEMBERS, leadOf, subjectsFor } from './v2/subjects';
 import { STYLES_SAID } from './v2/styleWords';
 import type { StyleId as DrawingStyle } from './v2/catalogue';
 
@@ -93,13 +93,12 @@ function buildLexicon(): Lexicon {
       else { const m = at(word); push(m.near ??= [], to); }
     }
     for (const word of around.split(',').map((w) => w.trim()).filter(Boolean)) {
-      if (word.endsWith('*')) stems.set(plain(word.slice(0, -1)), [...new Set([...(stems.get(plain(word.slice(0, -1))) ?? []), ...to.slice(0, 2)])]);
-      else push(at(word).related, to.slice(0, 2));
+      if (word.endsWith('*')) stems.set(plain(word.slice(0, -1)), [...new Set([...(stems.get(plain(word.slice(0, -1))) ?? []), ...to])]);
+      else push(at(word).related, to);
     }
   }
   for (const [word, things] of IDEAS) push(at(word).related, subjectsFor(things));
   for (const [word, things] of NEAREST) push(at(word).near ??= [], subjectsFor(things));
-  for (const [word, to] of NEAR_WORDS) at(word).near = to;
   for (const [word, subject] of DIRECT_WORDS) push(at(word).direct, [subject]);
   for (const [word, things] of BRANDS) at(word).brand = things.filter((id) => leadOf(id).exact).flatMap((id) => leadOf(id).to);
   for (const [word, style] of STYLES_SAID) at(word).drawn.push(style);

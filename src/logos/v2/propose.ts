@@ -1,54 +1,26 @@
 /**
- * Logos nobody has drawn: the one of every company, and the eight that answer a description. All of it is worked out
+ * Logos made on request: the eight that answer a description, and the examples of the editor. All of it is worked out
  * here from words, tastes and measures; the same request always gives the same logos, and no drawing has to be loaded.
  */
 import { hash01 } from '../../engine/rng';
-import { contrast, GAME_BACKGROUNDS, hueOf, SWATCHES, type Hue, type SwatchId } from '../colours';
+import { hueOf, SWATCHES, type Hue, type SwatchId } from '../colours';
 import { wantsLettersAlone, type Wish } from '../understand';
 import type { StyleId as TasteWord } from '../vocabulary';
 import { STYLES_ON, type StyleId } from './catalogue';
-import { asOrnament, canHold, compose, figuredWord, GROUNDS, HABITS, LETTERS_ONLY, suits, type Brief, type Layout } from './layouts';
+import { choose, inksIn, isSeen, layoutsFor, OWN_COLOURS, seedOf, standsIn, TRUE_COLOURS, type Entry } from './generate';
+import { asOrnament, canHold, compose, GROUNDS, suits, type Brief, type Layout } from './layouts';
 import { glance, likeness } from './likeness';
-import { boxOf, inksOf, isDrawing, nameIn, styleOf, subjectOf } from './library';
+import { boxOf, isDrawing, subjectOf } from './library';
 import { HOLE, type DrawingElement, type LayeredLogo } from './model';
+import { NAMES } from './names';
 import { tasteOf } from './sectors';
 import { TASTE_STYLES } from './styleWords';
 import { COMPANIONS, SUBJECT_IDS } from './subjects';
-import { hexOf, isPlain, reinked, schemeOf, shadeOf, tinted, varied, type Scheme } from './tint';
+import { isPlain, schemeOf, shadeOf, type Scheme } from './tint';
 
 export const PER_PAGE = 8;
-type Entry<T> = readonly [item: T, weight: number];
-
-function choose<T>(entries: readonly Entry<T>[], at: number): T | undefined {
-  let left = at * entries.reduce((sum, [, weight]) => sum + weight, 0);
-  for (const [item, weight] of entries) {
-    left -= weight;
-    if (left < 0) return item;
-  }
-  return entries.at(-1)?.[0];
-}
-
-/** Things whose colour is part of what they are. */
-const TRUE_COLOURS = new Set('apple lemon grapes olive chilli pizza cheese loaf wheat iceCream beer wine sunflower tree leaf flame cow bee sun'.split(' '));
-/** How often a style keeps the colours a drawing was made with. */
-const OWN_COLOURS: Partial<Record<StyleId, number>> = { geometrico: 0.55, mascotte: 0.75, isometrico: 0.6, vintage: 0.35, scritta: 0.75, sfumato: 0.5, araldico: 0.45, intaglio: 0.4, deco: 0.35 };
-
-/** The colours of a drawing in this logo: its own, or turned towards those of the scheme. */
-function inksIn(style: StyleId, scheme: Scheme, own: boolean) {
-  return (id: string): string[] => {
-    const inks = inksOf(id);
-    switch (style) {
-      case 'linea': case 'negativo': return inks.map(() => scheme.main);
-      case 'incisione': return [scheme.light, scheme.deep];
-      case 'intaglio': return ['#f6ead2', own ? inks[1] ?? scheme.main : scheme.main];
-      case 'deco': return [scheme.metal, own ? inks[1] ?? scheme.main : scheme.main];
-      // The third colour is the one that stands out on these signs; the rest are paper and shadow.
-      case 'vintage': return own ? inks : [inks[0]!, inks[1] ?? scheme.light, scheme.main, hexOf({ ...shadeOf(scheme.field), l: 0.4 })].slice(0, inks.length);
-      case 'araldico': return own ? inks : inks.map((c, i) => (i === 0 ? scheme.metal : c));
-      default: return own ? inks : tinted(inks, scheme.main);
-    }
-  };
-}
+/** What a drawing shows, in words, in small letters. */
+const nameIn = (id: string) => (NAMES[id]?.split('|')[0] ?? '').toLocaleLowerCase('it');
 
 /** The second figure in a style: drawn in it, or an ornament that says the same. */
 function secondIn(subject: string | undefined, style: StyleId): Brief['second'] {
@@ -57,59 +29,6 @@ function secondIn(subject: string | undefined, style: StyleId): Brief['second'] 
   if (style !== 'scritta' && isDrawing('symbol', id)) return { kind: 'symbol', id };
   // Next to solids and to soft light a flat ornament would look pasted on.
   return ['isometrico', 'sfumato', 'mascotte', 'linea', 'scritta'].includes(style) ? undefined : asOrnament(subject);
-}
-
-/** Beasts that can stand on both sides of a shield. */
-const HOLDERS = new Set(['lion', 'horse', 'bull', 'wolf', 'deer', 'eagle', 'bird']);
-
-function layoutsFor(style: StyleId, text: Brief['text'], subject: string | null, hasSecond: boolean, isCrowned = false): Entry<Layout>[] {
-  const all = (Object.entries(HABITS[style]) as [Layout, number][]).filter(([id]) => suits(id, text)
-    && (id !== 'supporters' || (subject !== null && HOLDERS.has(subject) && !hasSecond)) && (subject !== null || LETTERS_ONLY.includes(id)) && !(hasSecond && ['seal', 'lozenge', 'initial'].includes(id))
-    // One crown is enough.
-    && !(isCrowned && id === 'crest'));
-  if (all.length > 0) return all;
-  return subject === null ? (text === 'none' ? [] : [[style === 'monogramma' ? 'monogram' : 'name', 1]]) : text === 'none' ? [['mark', 1]] : text === 'initials' ? [['initial', 1]] : [['stack', 1]];
-}
-
-const DARK = GAME_BACKGROUNDS[0];
-/** Whether the ground, or the figure where there is none, stands out from the game. */
-function isSeen(logo: LayeredLogo): boolean {
-  const ground = logo.elements.find((e) => e.kind === 'shape');
-  const first = ground ?? logo.elements.find((e) => e.kind === 'symbol') ?? logo.elements[0];
-  return first === undefined || Math.max(...first.colours.slice(0, 3).filter((c) => c !== HOLE).map((c) => contrast(c, DARK))) >= 2.2;
-}
-
-const seedOf = (text: string) => hash01(...[...text].map((c) => c.codePointAt(0)!));
-
-const ATTEMPTS = 24;
-
-/** The logo of a company. Same arguments, same logo, whatever happens in the world: it never touches the world's own generator. */
-export function generateLogo(seed: number, companyId: number, name: string, sector: string): LayeredLogo {
-  const taste = tasteOf(sector);
-  const words = seedOf(`${name}/${sector}`);
-  const styles = Object.entries(taste.styles) as [StyleId, number][];
-  const live = styles.filter(([id]) => STYLES_ON.includes(id)).map(([id, w]): Entry<StyleId> => [id, id === 'scritta' ? w * 0.6 : w]);
-  const subjects = Object.entries(taste.subjects);
-  let last: LayeredLogo | null = null;
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const draw = (i: number) => hash01(seed, companyId, words, attempt * 50 + i);
-    const style = choose(live.length > 0 ? live : STYLES_ON.map((id): Entry<StyleId> => [id, 1]), draw(0)) ?? 'geometrico';
-    const drawn = subjects.filter(([id]) => isDrawing('symbol', `${id}.${style}`) && (style !== 'scritta' || standsIn(name, `${id}.scritta`)));
-    const subject = style === 'monogramma' ? null : choose(drawn, draw(1)) ?? null;
-    if (subject === null && style !== 'monogramma') continue;
-    const layout = choose(layoutsFor(style, 'name', subject, false), draw(2));
-    if (layout === undefined) continue;
-    const colours = draw(6) < 0.7 ? taste.colours : taste.others;
-    const scheme = schemeOf(varied(colours[Math.floor(draw(3) * colours.length)]!, (i) => draw(30 + i)), draw(4));
-    // A green fox or a pink mountain looks like a mistake where the figure is drawn as it is in nature.
-    const own = draw(5) < (subject !== null && TRUE_COLOURS.has(subject) ? 0.75 : (OWN_COLOURS[style] ?? 0) * (style === 'mascotte' || style === 'isometrico' ? 1 : 0.6));
-    const inks = inksIn(style, scheme, own);
-    const logo = compose(layout, { style, symbol: subject === null ? null : `${subject}.${style}`, name, trade: '', text: 'name', inks: own ? (id) => reinked(inks(id), (i) => draw(35 + i)) : inks, scheme, at: (i) => draw(10 + i) });
-    if (logo === null) continue;
-    last = logo;
-    if (likeness(logo) === null && isSeen(logo)) return logo;
-  }
-  return last ?? compose('monogram', { style: 'monogramma', symbol: null, name, trade: '', text: 'name', inks: () => [], scheme: schemeOf(taste.colours[0]!, 0.3), at: () => 0.3 })!;
 }
 
 /** Compositions in one style, for the trade of a company: the examples the editor offers. */
@@ -132,11 +51,6 @@ export function inStyle(style: StyleId, name: string, sector: string, count: num
     logos.push(logo);
   }
   return logos;
-}
-
-/** Whether a figure of the figured words can take the place of a letter of this name. */
-export function standsIn(name: string, id: string): boolean {
-  return figuredWord(name, id, 'massiccio', '#ffffff', ['#ffffff']) !== null;
 }
 
 export interface Request {
@@ -247,7 +161,7 @@ function planOf({ name, sector, wishes, avoid, pictureColours }: Request): Plan 
   const asked = wanted.flatMap((w) => w.colours).map((c) => SWATCHES[c.want[0]!]);
   const others = wanted.flatMap((w) => w.colours).flatMap((c) => c.want.slice(1)).map((id) => SWATCHES[id]);
   const banned = new Set<Hue>(refused.flatMap((w) => w.colours).flatMap((c) => c.want).map((id) => hueOf(SWATCHES[id])));
-  const hidden = [...without].flatMap((id) => { const name = STYLES_ON.map((s) => `${id}.${s}`).find((k) => isDrawing('symbol', k)); return name === undefined ? [] : [nameIn(name).toLocaleLowerCase('it').split(' ')[0]!]; });
+  const hidden = [...without].flatMap((id) => { const name = STYLES_ON.map((s) => `${id}.${s}`).find((k) => isDrawing('symbol', k)); return name === undefined ? [] : [nameIn(name).split(' ')[0]!]; });
   const moods = wanted.flatMap((w) => w.moods);
   const fromPicture = pictureColours.filter((c) => shadeOf(c).l > 0.1);
   const usual = moods.length > 0 ? moods.flatMap((m) => MOOD_COLOURS[m] ?? []) : taste.colours;
@@ -256,7 +170,7 @@ function planOf({ name, sector, wishes, avoid, pictureColours }: Request): Plan 
     asked: [...asked, ...(asked.length === 0 ? fromPicture : [])],
     colours: [...asked, ...asked, ...others, ...fromPicture, ...(asked.length + fromPicture.length === 0 ? usual : [])].filter((c) => !banned.has(hueOf(c))),
     banned, first: subjects.filter(([, w]) => scores.size > 0 && w >= (subjects[0]?.[1] ?? 0) * 0.55).map(([id]) => id), spare: Object.entries(taste.subjects).filter(([id]) => !without.has(id)),
-    kept: (id) => !hidden.some((w) => nameIn(id).toLocaleLowerCase('it').includes(w)), key: seedOf(`${name}|${sector}|${wishes.map((w) => w.id).join()}`),
+    kept: (id) => !hidden.some((w) => nameIn(id).includes(w)), key: seedOf(`${name}|${sector}|${wishes.map((w) => w.id).join()}`),
   };
 }
 
@@ -347,6 +261,8 @@ function drawPage(request: Request, plan: Plan, page: number, before: Set<string
         style, symbol: subject === null || style === 'monogramma' ? null : `${subject}.${style}`, second: pairIn, name, trade, text, inks: inksIn(style, scheme, own), scheme, shape, at: (i) => draw(12 + i),
       });
       if (logo === null || showsBanned(logo, plan.banned) || !isSeen(logo)) continue;
+      // What was asked for has to be seen: metals and papers can cover all there is on some signs.
+      if (plan.asked.length > 0 && !isLate && !logo.elements.some((e) => e.colours.some((c) => c !== HOLE && plan.asked.some((a) => hueOf(a) === hueOf(c))))) continue;
       const recalled = likeness(logo);
       if (recalled !== null) { avoided.add(recalled); continue; }
       const seen = glance(logo);
@@ -425,4 +341,3 @@ export function varyLogo(logo: LayeredLogo, request: Request, page: number): Pro
 export const subjectsWished = (wishes: readonly Wish[]): string[] => [...new Set(wishes.filter((w) => !w.refused).flatMap((w) => Object.keys(w.symbols)))].filter((id) => SUBJECT_IDS.includes(id));
 /** The styles a logo of this subject can be drawn in. */
 export const stylesOf = (subject: string): StyleId[] => STYLES_ON.filter((id) => isDrawing('symbol', `${subject}.${id}`));
-export { styleOf };

@@ -7,7 +7,7 @@ import { textWidth } from './letters';
 import { boxOf, coloursOf, lettersOf, subjectOf } from './library';
 import { HOLE, type DrawingElement, type Element, type LayeredLogo, type TextElement } from './model';
 import { AS_ORNAMENT, COMPANIONS } from './subjects';
-import { bestOn, type Scheme } from './tint';
+import { bestOn, tinted, type Scheme } from './tint';
 
 export const LAYOUTS = ['mark', 'stack', 'side', 'badge', 'badgeName', 'label', 'seal', 'crest', 'supporters', 'banner', 'lozenge', 'word', 'monogram', 'initial', 'name'] as const;
 export type Layout = (typeof LAYOUTS)[number];
@@ -124,7 +124,7 @@ export const canHold = (id: string) => INSIDE[id] !== undefined;
 export const GROUNDS: Partial<Record<StyleId, string[]>> = {
   geometrico: ['disco', 'morbido', 'esagono', 'quadrifoglio', 'quarto', 'portale', 'quadrato'], linea: ['cerchioAperto', 'riquadroAperto', 'anelli'],
   araldico: ['scudo', 'scudoFrancese', 'scudoOvale'], incisione: ['moneta', 'etichetta', 'finestra', 'scudoOvale'], vintage: ['losanga', 'etichetta', 'smerlo'], mascotte: ['scoppio', 'distintivo', 'fumetto', 'disco'],
-  sfumato: ['velo', 'ciottolo', 'piastrella'], negativo: ['disco', 'morbido', 'esagono'], intaglio: ['tondoTagliato', 'quadroTagliato', 'stendardo'], isometrico: ['esagono', 'disco'],
+  sfumato: ['velo', 'ciottolo', 'piastrella', 'piastrella'], negativo: ['disco', 'morbido', 'esagono'], intaglio: ['tondoTagliato', 'quadroTagliato', 'stendardo'], isometrico: ['esagono', 'disco'],
   deco: ['arcoDeco', 'scalini', 'ottagono', 'rombo'], monogramma: ['anelli', 'rombo', 'ottagono', 'moneta'],
 };
 /** Grounds that are only lines: what is on them is seen on the dark of the game. */
@@ -162,6 +162,12 @@ function inksOn(b: Brief, id: string, ground: string | null): string[] {
   if (b.style === 'incisione') return [ground, inks[1] ?? b.scheme.deep];
   // A character has an outline of its own.
   if (b.style === 'mascotte') return inks;
+  // These grounds pass from the main colour to the field: the figure has to be told from both.
+  if (b.style === 'sfumato') {
+    const worst = (c: string) => Math.min(contrast(c, b.scheme.main), contrast(c, ground));
+    if (Math.max(...inks.slice(0, 2).map(worst)) >= 1.7) return inks;
+    return tinted(inks, worst(b.scheme.light) >= worst(b.scheme.deep) ? b.scheme.light : b.scheme.deep);
+  }
   if (least >= 2.1) return inks;
   // On a coat of arms metal goes on colour, never black.
   return [b.style === 'araldico' ? bestOn(ground, b.scheme.light, b.scheme.metal) : bestOn(ground, b.scheme.light, b.scheme.deep, b.scheme.metal), ...inks.slice(1)];
@@ -339,8 +345,8 @@ const MAKERS: Record<Layout, Maker> = {
     if (b.symbol === null) return null;
     const { scheme: k } = b;
     const letter = initialsOf(b.name).slice(0, 1);
-    const ink = bestOn(b.inks(b.symbol)[0]!, k.field, k.light, k.accent);
-    const seen = contrast(ink, '#162830') < 1.6 ? k.main : ink;
+    const clear = [k.field, k.light, k.accent, k.main].filter((c) => contrast(c, '#162830') >= 2.4);
+    const seen = bestOn(b.inks(b.symbol)[0]!, ...(clear.length > 0 ? clear : [k.light]));
     return logo(b, [line(letter, 'massiccio', 44, 46, Math.min(84, 88 / textWidth(letter, 'massiccio', 1)), seen), { ...into(b.symbol, 60, 60, 74, 72, b.inks(b.symbol)), outline: { width: 2, colour: HOLE } }]);
   },
   name: (b) => {
@@ -362,18 +368,18 @@ const MAKERS: Record<Layout, Maker> = {
 
 /** What each style does best, and how often. */
 export const HABITS: Record<StyleId, Partial<Record<Layout, number>>> = {
-  geometrico: { mark: 4, stack: 6, side: 0.6, badge: 5, badgeName: 3, initial: 1.2 },
-  linea: { mark: 3, stack: 6, side: 0.6, badge: 3, badgeName: 2.5 },
+  geometrico: { mark: 4, stack: 5, side: 0.6, badge: 6, badgeName: 4, initial: 1.2 },
+  linea: { mark: 3, stack: 5, side: 0.6, badge: 4, badgeName: 4 },
   araldico: { crest: 5, badge: 4, stack: 3, supporters: 2, badgeName: 1 },
   incisione: { stack: 5, label: 4, badge: 3, mark: 2 },
   vintage: { seal: 5, banner: 4, lozenge: 2, label: 1.5, stack: 2, badge: 1 },
-  mascotte: { stack: 6, mark: 3, badge: 4, side: 0.3 },
-  sfumato: { mark: 4, stack: 6, side: 0.7, badge: 1.5 },
-  negativo: { mark: 5, stack: 5, side: 0.6, badge: 4, badgeName: 1.5 },
+  mascotte: { stack: 5, mark: 2.5, badge: 5, side: 0.3 },
+  sfumato: { mark: 3, stack: 5, side: 0.7, badge: 4 },
+  negativo: { mark: 4, stack: 4, side: 0.6, badge: 5, badgeName: 3 },
   scritta: { word: 1 },
   monogramma: { monogram: 1 },
-  intaglio: { stack: 6, mark: 3, badge: 4, badgeName: 2, initial: 1.2 },
-  isometrico: { stack: 6, mark: 4, side: 0.6, badge: 2 },
+  intaglio: { stack: 5, mark: 2.5, badge: 5, badgeName: 3, initial: 1.2 },
+  isometrico: { stack: 5, mark: 4, side: 0.6, badge: 4 },
   deco: { stack: 5, badge: 4, badgeName: 2, mark: 2, name: 0.6 },
 };
 const WITH_NAME: readonly Layout[] = ['stack', 'side', 'badgeName', 'label', 'seal', 'crest', 'supporters', 'banner', 'lozenge', 'word', 'name'];

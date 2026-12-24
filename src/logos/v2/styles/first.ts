@@ -39,6 +39,9 @@ export const NATURAL: Record<string, string> = Object.fromEntries((
   + 'castle:8b7fb8 cat:e58a3a cheese:f0b93a chefHat:e4553c chilli:e23a2c cloud:5fb0ec cow:d98a6a crown:e6b93a cup:c9772b deer:b9763a dog:d9823b drop:3aa0e8 eagle:d9a23a elephant:7f9fc4 eye:2f9f8c '
   + 'factory:d9603c fish:3aa3c4 flame:f0602a fox:ee7a2c gear:e58a2c gem:4fc0e8 grapes:9058c0 hammer:e2602f heart:e5405a horse:b9693a house:d9483b iceCream:f08aa5 key:e0b040 laptop:4f7fe0 leaf:4fae5c '
   + 'lemon:f2cc2e lighthouse:e0483c lion:e2922b loaf:c98a45 mark:6f7bff moon:8fa4e8 mountain:3f9f8c octopus:d9507a olive:8fae4a owl:a8743a penguin:3f6fb0 pizza:e4552f planet:d97a4a robot:3fb5bf '
-  + 'rocket:ee5540 rooster:d9402f rose:dd4a68 sailboat:2f8fc0 star:f2b92e sun:f2a62a sunflower:f0b428 tools:d8653a towers:4f86d9 tree:4fa35b truck:e4683a waves:2f8fd0 whale:3f86c9 wheat:d9a03a '
-  + 'wine:b0304f wolf:7f93ab wrench:5f8fc0'
+  + 'rocket:ee5540 rooster:d9402f rose:dd4a68 sailboat:2f8fc0 star:f2b92e sun:f2a62a sunflower:f0b428 tools:d8653b towers:4f86d9 tree:4fa35b truck:e4683a waves:2f8fd0 whale:3f86c9 wheat:d9a03a '
+  + 'wine:b0304f wolf:7f93ab wrench:5f8fc0 acorn:b0743a balloon:e4557a basket:c98a45 bed:5f86c9 bell:e0b040 belltower:c9704a bigWave:2f8fd0 bow:c2407a bus:e8b030 button:d9507a cactus:4fa35b candle:f0a326 coins:e0ac34 columns:5f86b5 '
+  + 'comb:3fa39a comet:f2a62a compass:d9483b dividers:3f7fd1 dress:c2407a glasses:3f8f9f gradCap:3f5fb5 handbag:b9503a hands:e58a5a hanger:9f5fb5 hat:a8503a heel:d23a5a hills:5fae5c hourglass:d9a03a jewel:4fc0d8 laurel:5a9f5a lotus:e07aa5 '
+  + 'mask:d9483b medal:3f6fc9 openHand:e0905a padlock:3f86c9 palm:3f9f6a people:4f86d9 perfume:c26ac2 person:4f9fc9 petals:e06a8f pine:2f8f5a rain:4fa0e0 rainUmbrella:d9483b river:3f9fd0 road:e0a030 shamrock:3fa050 shieldCheck:3f7fc9 ship:3f7fb5 '
+  + 'snowflake:6fc0e8 sprout:5fb04a storefront:d9603c suitcase:b9703a swallow:3f6fb0 tent:d97a3a train:c9483a trophy:e0b040 tulip:dd4a6a vault:5f7f9f volcano:e0552f'
 ).split(' ').map((pair) => { const [id, hex] = pair.split(':'); return [id!, `#${hex}`]; }));

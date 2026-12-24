@@ -8,7 +8,8 @@ import { figuredWord, initialsOf, wordsOf } from './layouts';
 import { textWidth } from './letters';
 import { coloursOf, inksOf, lettersOf, styleOf } from './library';
 import { HOLE, type DrawingElement, type Element, type LayeredLogo, type TextElement } from './model';
-import { inStyle, standsIn } from './propose';
+import { standsIn } from './generate';
+import { inStyle } from './propose';
 import { TEXT_MAX } from './save';
 import { legibility } from './under';
 

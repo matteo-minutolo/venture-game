@@ -3,7 +3,7 @@ import { chromium } from '@playwright/test';
 import names from '../../../src/datapacks/fittizio-it/names.json';
 import sectors from '../../../src/datapacks/fittizio-it/sectors.json';
 import { hash01 } from '../../../src/engine/rng';
-import { generateLogo } from '../../../src/logos/v2/propose';
+import { generateLogo } from '../../../src/logos/v2/generate';
 import { logoSvg, renderLogo } from '../../../src/logos/v2/render';
 import type { LayeredLogo } from '../../../src/logos/v2/model';
 import '../../../src/logos/v2/styles';

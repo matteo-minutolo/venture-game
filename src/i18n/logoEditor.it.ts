@@ -1,9 +1,8 @@
 /** The words of the logo editor with layers, in Italian. Names of drawings and of their parts come with the drawings. */
 import type { StyleId } from '../logos/v2/catalogue';
-import { DRAWINGS } from '../logos/v2/drawings';
+import { NAMES } from '../logos/v2/names';
 import type { Element } from '../logos/v2/model';
 import { DIRECT_WORDS } from '../logos/v2/subjects';
-import { nameIn, partsOf } from '../logos/v2/library';
 
 const style: Record<StyleId, string> = {
   geometrico: 'Geometrico a moduli', linea: 'Linea unica', araldico: 'Stemma araldico', incisione: 'Incisione', vintage: 'Insegna d’epoca', mascotte: 'Mascotte',
@@ -11,14 +10,12 @@ const style: Record<StyleId, string> = {
   deco: 'Art Déco',
 };
 
-/** The plain name of each subject, whatever a style calls its own drawing of it. */
-const subject: Record<string, string> = Object.fromEntries((
-  'airplane:Aereo anchor:Ancora apple:Mela balance:Bilancia bear:Orso bee:Ape beer:Birra bicycle:Bicicletta bird:Uccello bolt:Fulmine book:Libro bridge:Ponte bull:Toro butterfly:Farfalla car:Automobile castle:Castello '
-  + 'cat:Gatto cheese:Formaggio chefHat:Cappello_da_cuoco chilli:Peperoncino cloud:Nuvola cow:Mucca crown:Corona cup:Tazza deer:Cervo dog:Cane drop:Goccia eagle:Aquila elephant:Elefante eye:Occhio factory:Fabbrica '
-  + 'fish:Pesce flame:Fuoco fox:Volpe gear:Ingranaggio gem:Diamante grapes:Uva hammer:Martello heart:Cuore horse:Cavallo house:Casa iceCream:Gelato key:Chiave laptop:Computer leaf:Foglia lemon:Limone lighthouse:Faro '
-  + 'lion:Leone loaf:Pane mark:Segno_astratto moon:Luna mountain:Montagna octopus:Polpo olive:Olivo owl:Gufo penguin:Pinguino pizza:Pizza planet:Pianeta robot:Robot rocket:Razzo rooster:Gallo rose:Rosa '
-  + 'sailboat:Barca_a_vela star:Stella sun:Sole sunflower:Girasole tools:Attrezzi towers:Grattacieli tree:Albero truck:Camion waves:Onde whale:Balena wheat:Grano wine:Vino wolf:Lupo wrench:Chiave_inglese'
-).split(' ').map((pair) => { const [id, name] = pair.split(':'); return [id!, name!.replaceAll('_', ' ')]; }));
+/** Plain names, where the styles call their drawings in different ways or do not name the subject alone. */
+const subject: Record<string, string> = {
+  bird: 'Uccello', mark: 'Segno astratto', house: 'Casa', lion: 'Leone', wheat: 'Grano', drop: 'Goccia', mountain: 'Montagna', rocket: 'Razzo', gear: 'Ingranaggio', cup: 'Tazza', tools: 'Attrezzi',
+  balloon: 'Palloncino', bricks: 'Mattoni', bubbles: 'Bolle', carrot: 'Carota', cherries: 'Ciliegie', clock: 'Orologio', coffeeBean: 'Chicco di caffè', coins: 'Monete', cupcake: 'Dolcetto', cutlery: 'Posate',
+  football: 'Pallone da calcio', glasses: 'Occhiali', headphones: 'Cuffie', hills: 'Colline', notes: 'Note musicali', olive: 'Olivo', petals: 'Fiore', puzzle: 'Puzzle', scissors: 'Forbici', waves: 'Onde', bigWave: 'Cavallone',
+};
 
 const shape: Record<string, string> = {
   disco: 'Disco', smerlo: 'Disco smerlato', quadrato: 'Quadrato', morbido: 'Quadrato morbido', esagono: 'Esagono', quadrifoglio: 'Quadrifoglio', quarto: 'Foglia', portale: 'Portale',
@@ -42,7 +39,7 @@ export const logoEditorIt = {
   drawTab: 'Componi',
   add: {
     title: 'Aggiungi', style: 'Stile', kinds: 'Che cosa aggiungere', symbol: 'Simboli', shape: 'Forme', ornament: 'Ornamenti', text: 'Testo', examples: 'Esempi',
-    search: 'Cerca un soggetto', own: '{style}', others: 'In altri stili', showOthers: 'Mostra anche gli altri stili', letterHelp: 'Queste figure prendono il posto di una lettera di «{name}».', letterNone: 'Nessuna figura sta al posto di una lettera di «{name}».',
+    search: 'Cerca un soggetto', own: '{style}', others: 'In altri stili', showOthers: 'Mostra anche gli altri stili', showMore: 'Mostrane altri (ne restano {count})', letterHelp: 'Queste figure prendono il posto di una lettera di «{name}».', letterNone: 'Nessuna figura sta al posto di una lettera di «{name}».',
     loading: 'Carico i disegni…',
     missing: '«{word}» non è ancora disegnato in questo stile.', nothing: '«{word}» non è disegnato in nessuno stile.',
     exampleHelp: 'Un esempio prende il posto del logo. Per tornare indietro: Annulla.', noExamples: 'Nessun esempio con le lettere di questo nome.',
@@ -81,17 +78,19 @@ const FRAME_PARTS: Record<string, string> = {
   velo: 'Da|A', ciottolo: 'Da|A', piastrella: 'Da|A', arcoDeco: 'Metallo|Dentro', scalini: 'Metallo|Dentro', cartiglio: 'Nastro|Filetti', fascia: 'Nastro|Filetti', sfumatura: 'Da|A',
 };
 
+const nameIn = (id: string) => NAMES[id]?.split('|')[0] ?? id;
+
 /** What each colour of an element paints, in order; empty for a colour that shows nowhere. */
 export function partNames(e: Element): string[] {
   if (e.kind === 'text') return e.colours.map((_, i) => (e.colours.length === 1 ? logoEditorIt.colours.letters : logoEditorIt.colours.letter.replace('{n}', String(i + 1))));
-  const names = e.kind === 'symbol' ? partsOf(e.id) : e.id === 'corona' && e.kind === 'ornament' ? ['Metallo', 'Gemme', 'Fodera'] : (FRAME_PARTS[e.id] ?? 'Colore').split('|');
+  const names = e.kind === 'symbol' ? NAMES[e.id]?.split('|').slice(1) ?? [] : e.id === 'corona' && e.kind === 'ornament' ? ['Metallo', 'Gemme', 'Fodera'] : (FRAME_PARTS[e.id] ?? 'Colore').split('|');
   return e.colours.map((_, i) => names[i] ?? '');
 }
 
 export function drawingName(kind: string, id: string): string {
   return (kind === 'symbol' ? nameIn(id) : kind === 'shape' ? shape[id] : ornament[id]) ?? id;
 }
-export const subjectName = (id: string): string => subject[id] ?? id;
+export const subjectName = (id: string): string => subject[id] ?? nameIn(Object.keys(NAMES).find((k) => k.startsWith(`${id}.`)) ?? id);
 
 const bare = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 /** The words a drawing can be looked for by: its names in every style, and those the descriptions know. */
@@ -99,7 +98,7 @@ const looked = new Map<string, string>();
 function namesOf(what: string): string {
   let names = looked.get(what);
   if (names === undefined) {
-    const own = Object.keys(DRAWINGS).filter((id) => id.startsWith(`${what}.`)).map(nameIn);
+    const own = Object.keys(NAMES).filter((id) => id.startsWith(`${what}.`)).map(nameIn);
     names = bare([subjectName(what), ...own, ...DIRECT_WORDS.filter(([, to]) => to === what).map(([word]) => word)].join(' '));
     looked.set(what, names);
   }

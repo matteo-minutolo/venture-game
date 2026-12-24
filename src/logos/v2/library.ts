@@ -25,7 +25,7 @@ export const isReady = (logo: LayeredLogo): boolean => stylesIn(logo).every(hasP
 const counts = new Map<string, number>();
 /** How many colours a drawing asks for. */
 export function coloursOf({ kind, id }: Pick<DrawingElement, 'kind' | 'id'>): number {
-  if (kind === 'symbol') return DRAWINGS[id]?.[1].split(' ').length ?? 1;
+  if (kind === 'symbol') return DRAWINGS[id]?.[0].split(' ').length ?? 1;
   const key = `${kind}/${id}`;
   let count = counts.get(key);
   if (count === undefined) {
@@ -34,11 +34,8 @@ export function coloursOf({ kind, id }: Pick<DrawingElement, 'kind' | 'id'>): nu
   }
   return count;
 }
-export const inksOf = (id: string): string[] => (DRAWINGS[id]?.[1] ?? 'ffffff').split(' ').map((c) => `#${c}`);
+export const inksOf = (id: string): string[] => (DRAWINGS[id]?.[0] ?? 'ffffff').split(' ').map((c) => `#${c}`);
 /** Left, top, width and height of a symbol in its box of 100. */
-export const boxOf = (id: string): readonly [number, number, number, number] => DRAWINGS[id]?.[2] ?? [0, 0, 100, 100];
-export const nameIn = (id: string): string => DRAWINGS[id]?.[0].split('|')[0] ?? id;
-/** What each colour paints; empty where a colour is not used. */
-export const partsOf = (id: string): string[] => DRAWINGS[id]?.[0].split('|').slice(1) ?? [];
+export const boxOf = (id: string): readonly [number, number, number, number] => DRAWINGS[id]?.[1] ?? [0, 0, 100, 100];
 /** The letters a drawing can stand for, the best first, and how wide it is beside them. */
-export const lettersOf = (id: string): { letters: string[]; wide: number } => ({ letters: DRAWINGS[id]?.[3]?.split(' ') ?? [], wide: DRAWINGS[id]?.[4] ?? 1 });
+export const lettersOf = (id: string): { letters: string[]; wide: number } => ({ letters: DRAWINGS[id]?.[2]?.split(' ') ?? [], wide: DRAWINGS[id]?.[3] ?? 1 });

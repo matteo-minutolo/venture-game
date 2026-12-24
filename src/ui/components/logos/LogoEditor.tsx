@@ -4,7 +4,7 @@ import { it } from '../../../i18n/it';
 import { logoEditorIt } from '../../../i18n/logoEditor.it';
 import { logosIt as t } from '../../../i18n/logos.it';
 import type { LayeredLogo } from '../../../logos/v2/model';
-import { generateLogo } from '../../../logos/v2/propose';
+import { generateLogo } from '../../../logos/v2/generate';
 import { Segmented } from '../Segmented';
 import { DescribeLogo } from './DescribeLogo';
 import { LayerEditor } from './layers/LayerEditor';

@@ -5,7 +5,7 @@ import { proposeLogos } from '../../../src/logos/v2/propose';
 import { renderLogo } from '../../../src/logos/v2/render';
 import type { LayeredLogo } from '../../../src/logos/v2/model';
 import '../../../src/logos/v2/styles';
-import { HARD, HELD_OUT, SAMPLES } from '../../../tests/logos/descriptions';
+import { HARD, HELD_OUT, NEW_GROUND, SAMPLES } from '../../../tests/logos/descriptions';
 
 const [out = 'risposte.png', start = '0', count = '14'] = process.argv.slice(2);
 const OWN = [
@@ -13,7 +13,7 @@ const OWN = [
   { name: 'Porto Azzurro', sector: 'turismo', text: 'un’ancora con le onde, blu' }, { name: 'Società Più', sector: 'software', text: 'una mascotte, un gufo viola' },
   { name: 'Medusina', sector: 'turismo', text: 'una medusa' }, { name: 'Alvella Officine', sector: 'industria', text: '' },
 ];
-const LIST = start === 'own' ? OWN : [...SAMPLES, ...HELD_OUT, ...HARD].slice(Number(start), Number(start) + Number(count));
+const LIST = start === 'own' ? OWN : [...SAMPLES, ...HELD_OUT, ...HARD, ...NEW_GROUND].slice(Number(start), Number(start) + Number(count));
 const draw = (logo: LayeredLogo, side: number, small: boolean) => { const { body, box } = renderLogo(logo, { size: small ? 20 : 100 }); return `<svg width="${side}" height="${side}" viewBox="${box.join(' ')}">${body}</svg>`; };
 const rows = LIST.map((s) => {
   const { wishes, brands, nearest } = understand(s.text, s.name);

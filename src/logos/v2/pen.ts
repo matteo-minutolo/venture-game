@@ -137,14 +137,33 @@ function arcTo(v: number[], x0: number, y0: number, steps: number, to: (x: numbe
 }
 
 export function within(runs: readonly (readonly Point[])[], x: number, y: number): boolean {
+  let rows = sides.get(runs);
+  if (rows === undefined) sides.set(runs, rows = sidesOf(runs));
   let odd = false;
-  for (const run of runs) {
-    for (let i = 0, j = run.length - 1; i < run.length; j = i++) {
-      const [[xi, yi], [xj, yj]] = [run[i]!, run[j]!];
-      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) odd = !odd;
-    }
+  const row = rows.get(Math.floor(y));
+  if (row === undefined) return false;
+  for (let i = 0; i < row.length; i += 4) {
+    const [yi, yj] = [row[i + 1]!, row[i + 3]!];
+    if (yi > y !== yj > y && x < ((row[i + 2]! - row[i]!) * (y - yi)) / (yj - yi) + row[i]!) odd = !odd;
   }
   return odd;
+}
+
+/** The sides of a region by the row of the plane they cross, since engravings ask for thousands of points of the same one. */
+const sides = new WeakMap<readonly (readonly Point[])[], Map<number, number[]>>();
+function sidesOf(runs: readonly (readonly Point[])[]): Map<number, number[]> {
+  const rows = new Map<number, number[]>();
+  for (const run of runs) {
+    for (let i = 0, j = run.length - 1; i < run.length; j = i++) {
+      const [a, b] = [run[i]!, run[j]!];
+      for (let y = Math.floor(Math.min(a[1], b[1])); y <= Math.max(a[1], b[1]); y++) {
+        const row = rows.get(y);
+        if (row === undefined) rows.set(y, [a[0], a[1], b[0], b[1]]);
+        else row.push(a[0], a[1], b[0], b[1]);
+      }
+    }
+  }
+  return rows;
 }
 
 /** The same outline as if cut with a knife: short straight strokes of uneven length, slightly off the mark. */

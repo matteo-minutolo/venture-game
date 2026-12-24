@@ -342,7 +342,6 @@ export interface ModelParams {
     /** That is multiplied or divided by up to this, once and for all for each company. */
     sizeSpread: number;
   };
-  long: LongParams;
   /** Share of a yearly profit that a mature company proposes to pay as dividend. */
   dividendPayout: number;
   /** Months of its costs that a dividend must leave in the company. */
@@ -361,69 +360,6 @@ export interface ModelParams {
     priceDailyVol: number;
   };
   worldgen: WorldgenParams;
-}
-
-/** What keeps a world within bounds for centuries (see longRun.ts). Years are counted from the start of the game. */
-export interface LongParams {
-  /** In a game begun before these rules, the day it was opened with them: years are counted from then. Null in one born with them. */
-  fromDay: number | null;
-  /** [from, to] years over which all of it comes in, from nothing to the whole; the fading of the markets apart. */
-  ramp: [number, number];
-  /** [from, to] years over which the long-run growth of the markets goes to nothing. */
-  marketsFade: [number, number];
-  /** How the companies of a sector share the room there is. */
-  room: {
-    /** Part of the market they sell for, all together, beyond which each grows less and below which those grown up grow more. */
-    from: number;
-    /** By how much a month, for each unit of difference. */
-    push: number;
-    /** At most this much a month, either way. */
-    max: number;
-    /** Part of the market below which a sector is nearly empty. */
-    thinBelow: number;
-    /** Added to the monthly growth of everybody who sells there, once nothing is sold. */
-    thinPush: number;
-    /** How many times the usual births more, then. */
-    thinBirths: number;
-  };
-  /** Part of what an established product has above the average that it loses each month. */
-  ageingM: number;
-  /** How those long at the top are overtaken. */
-  overtaken: {
-    /** Not before a company is this old. */
-    afterYears: number;
-    /** Chance a year. */
-    hazardY: number;
-    /** More of it for each unit of the market the company holds... */
-    perShare: number;
-    /** ...up to this. */
-    hazardMax: number;
-    /** [min, max] months between the first signs and the fall. */
-    warningMonths: [number, number];
-    /** [min, max] part of the product that is left. */
-    keep: [number, number];
-    /** [min, max] months for which customers then leave. */
-    months: [number, number];
-    /** Part of them that leaves each month. */
-    lossM: number;
-    /** Part of that loss which the price discounts as soon as the signs are there. */
-    foreseen: number;
-  };
-  /** What makes idle money go round. */
-  money: {
-    /** Months of its costs in cash beyond which an established company has more than it can use. */
-    cashMonths: number;
-    /** Part of what is beyond that it proposes to pay out each year, on top of the usual dividend. */
-    cashPart: number;
-    /** Cash of a person beyond which they spend, or leave in taxes... */
-    spendFrom: Cents;
-    /** ...this part of it a year; never the player. */
-    spendY: number;
-    /** Years of new money that a fund may hold; of what is beyond... */
-    fundYears: number;
-    /** ...it gives this part back a year. */
-    fundReturnY: number;
-  };
 }
 
 /** Who works in a company and who sits on its board (see roles.ts, team.ts, board.ts). */
@@ -751,8 +687,6 @@ const byStage = <T extends z.ZodType>(value: T) =>
     idea: value, seed: value, early: value, growth: value, mature: value, decline: value,
   });
 const nonNegative = z.number().nonnegative();
-/** [from, to] years, the second later: something comes in, or fades, between them. */
-const years = z.tuple([z.int().nonnegative(), z.int().nonnegative()]).refine(([from, to]) => from < to, 'the second must come later');
 const monthlyRate = z.number().min(-1).max(1);
 const stageGate = z.strictObject({ minRevenueY: money, minAgeMonths: count });
 
@@ -916,23 +850,6 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
     days: positiveCount,
   }),
   growthNews: z.strictObject({ minRevenueY: money, sizeSpread: z.number().min(1) }),
-  long: z.strictObject({
-    fromDay: z.int().nullable(),
-    ramp: years,
-    marketsFade: years,
-    room: z.strictObject({
-      from: nonNegative, push: nonNegative, max: fraction, thinBelow: fraction, thinPush: fraction, thinBirths: nonNegative,
-    }),
-    ageingM: fraction,
-    overtaken: z.strictObject({
-      afterYears: nonNegative, hazardY: fraction, perShare: nonNegative, hazardMax: fraction,
-      warningMonths: countRange, keep: range, months: countRange,
-      lossM: z.number().min(0).max(0.5), foreseen: fraction,
-    }),
-    money: z.strictObject({
-      cashMonths: nonNegative, cashPart: fraction, spendFrom: money, spendY: fraction, fundYears: nonNegative, fundReturnY: fraction,
-    }),
-  }),
   dividendPayout: fraction,
   dividendReserveMonths: z.number().nonnegative(),
   mna: z.strictObject({

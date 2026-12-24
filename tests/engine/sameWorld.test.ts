@@ -10,7 +10,7 @@ import { loadDataPack } from '../../src/engine/datapack';
 import {
   byTaste, chooseTicket, considersToday, lookersToday, matchingInvestors,
 } from '../../src/engine/investors';
-import { dropTombstone, endCompany, foundCompany } from '../../src/engine/lifecycle';
+import { endCompany, foundCompany } from '../../src/engine/lifecycle';
 import { advanceDays } from '../../src/engine/tick';
 import type { InvestorProfile, Round, Stage, World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
@@ -26,33 +26,31 @@ const pack = () => loadDataPack(rawFittizioIt);
  * like the log, the fingerprints are the same as before, so nothing else has moved.
  */
 const fingerprint = (w: World) => createHash('sha256')
-  .update(JSON.stringify({ ...w, pack: null, version: 0, scale: undefined, attention: null, news: null, stories: undefined }))
+  .update(JSON.stringify({ ...w, pack: null, version: 0, attention: null, news: null, stories: undefined }))
   .digest('hex');
 
 /**
  * First taken at commit b4a22bf, before investors were sorted by day and names
  * counted, and found the same after. Taken again since, only when prices and the
- * numbers of the economy were changed on purpose: at the end of delivery 2A,
+ * numbers of the economy were changed on purpose: last at the end of delivery 2A,
  * when every company of the world got a team and a board and the economy was
- * calibrated again with them (docs/calibrazione-strato-2a.md); and last with version 8,
- * which changes who is there and no number of a company: no heir for an empty estate,
- * idle people leave the scene, names of ended companies are not given again, dear shares
- * are split; a small world, besides, has the births of its size, and all of them keep the
- * dead and the careers elsewhere. With those four rules switched off three full worlds
- * came out the same as before for thirty years, every account and price of every company
- * and the generator; with them, 24 worlds were compared with 24 of before.
- * Again right after: the wealth of a dead person is noted only if the league table showed it.
+ * calibrated again with them (docs/calibrazione-strato-2a.md). And again after delivery
+ * 2A, for four changes on purpose: more than half of the shares gives the majority of the
+ * board (R81: other people sit, from the day a world is made); directors ask for what a
+ * Chair would put off; the work on a product is kept apart and fades (R82: `Company.polish`,
+ * other sales and qualities); fame sells by a table and grows less towards the top (R84);
+ * with the numbers of young companies calibrated after them.
  */
 const BEFORE = [
   {
     seed: 7, scale: 0.3, days: 1200,
-    created: '998beaa20726cde58de5adbe9ef402fe0aed51a782f53784764e60781cadc0c4',
-    later: '8d0c65e01a93cf34436ee2d59c7762edd2cb03c549e7b38c0a734f86ba09f446',
+    created: '4d6ca9bf77777c3570694af212ba07b098134789b5f1cf81bd516415a52e42b9',
+    later: '0e2260a70e9a3d09ed23df800abab07540e02a261060e05c0e8c20e2484b9e5b',
   },
   {
     seed: 1, scale: 1, days: 400,
-    created: '9d34ced4a24d52a66729387df441b4803ff702f5cbb3a6aadb2e22f98f11cebe',
-    later: 'bc5fe00e4d36df9a4f8269c8192f446d77ca8754a411cd1d5c13c94ac9a633d6',
+    created: 'cbf9046cfa0bfe3183a2c8cb636f91c30ce06f33fe799dc496c145f433bf7067',
+    later: '6c1a9aec2efb51527c48e2cd09a325fa7f4df7943bbfbfdd531563fa6c2f92ed',
   },
 ];
 
@@ -115,7 +113,7 @@ describe('lookersToday', () => {
   };
 
   it('finds whom the rule finds, every day of every round', () => {
-    const w = createWorld(pack(), { seed: 3, scale: 0.4 });
+    const w = createWorld(pack(), { seed: 3, scale: 0.2 });
     const seen = { lookers: 0, holdersOnly: 0, everyone: 0 };
     for (let day = 0; day < 120; day++) {
       advanceDays(w, 1);
@@ -140,7 +138,7 @@ describe('lookersToday', () => {
   }, 60_000);
 
   it('leaves out only those for whom chooseTicket says no', () => {
-    const w = createWorld(pack(), { seed: 3, scale: 0.4 });
+    const w = createWorld(pack(), { seed: 3, scale: 0.2 });
     let left = 0;
     for (let day = 0; day < 60; day++) {
       advanceDays(w, 1);
@@ -207,7 +205,7 @@ describe('byTaste', () => {
 });
 
 describe('company names', () => {
-  it('are never those of a company alive or remembered, and are free again once it is forgotten', () => {
+  it('are never those of a living company, and are free again once it ends', () => {
     const w = createWorld(pack(), { seed: 6, scale: 0.05 });
     // Two words only, so that names soon run out.
     w.pack.names.companyPrefix = ['Alfa', 'Beta'];
@@ -221,9 +219,6 @@ describe('company names', () => {
     const living = () => w.companyIds.map((id) => w.companies[id]!.name);
     const gone = w.companyIds.find((id) => w.companies[id]!.name === 'Alfa Uno')!;
     endCompany(w, gone, 'liquidated');
-    for (let i = 0; i < 6; i++) found();
-    expect(living()).not.toContain('Alfa Uno');
-    dropTombstone(w, gone);
     for (let i = 0; i < 6; i++) found();
     expect(living()).toContain('Alfa Uno');
     expect(new Set(living()).size).toBe(living().length);

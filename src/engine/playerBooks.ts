@@ -4,7 +4,6 @@
  * player.ts can build on those modules without a cycle.
  */
 import { transferShares } from './captable';
-import { meet, meetThoseOf } from './careers';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
 import { WORLD } from './types';
@@ -31,8 +30,6 @@ function payTax(w: World, taxable: Cents): Cents {
 export function onPlayerPurchase(w: World, holderId: Id, companyId: Id, paid: Cents): void {
   const player = playerOf(w);
   if (player?.id !== holderId || paid === 0) return;
-  player.state.everHeld[companyId] ??= w.day;
-  meetThoseOf(w, companyOf(w, companyId));
   const { costBasis, costDay } = player.state;
   const before = costBasis[companyId] ?? 0;
   const since = costDay[companyId];
@@ -60,7 +57,6 @@ export function realise(w: World, companyId: Id, sharesSold: number, proceeds: C
   if (sharesSold === held) {
     delete state.costBasis[companyId];
     delete state.costDay[companyId];
-    delete state.received[companyId];
   } else state.costBasis[companyId] = basis - cost;
 
   const gain = proceeds - cost;
@@ -90,9 +86,6 @@ export function onPlayerProceeds(
 }
 
 function reportDividend(w: World, companyId: Id, gross: Cents, tax: Cents): void {
-  const { received } = playerOf(w)!.state;
-  const before = received[companyId] ?? { net: 0, tax: 0 };
-  received[companyId] = { net: before.net + gross - tax, tax: before.tax + tax };
   const data = { gross, tax, net: gross - tax };
   addNews(w, { kind: 'playerDividend', companyId, personId: null, data }, true);
 }
@@ -107,7 +100,6 @@ export function sellPrivate(
 ): void {
   const player = playerOf(w)!;
   const amount = shares * pricePerShare;
-  meet(w, buyerId);
   transfer(w, buyerId, player.id, amount, 'purchase');
   onPlayerProceeds(w, companyId, 'sale', amount, shares);
   transferShares(w, companyId, player.id, buyerId, shares);

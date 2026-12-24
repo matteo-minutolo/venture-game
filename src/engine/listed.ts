@@ -1,11 +1,10 @@
 /** The stock market: listing, daily prices and trades against the public. */
 import { syncBoard } from './board';
-import { ymd } from './calendar';
-import { issueShares, multiplyShares, transferShares } from './captable';
+import { issueShares, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
-import { isDecidingExit, openMotion, pendingMotions } from './governance';
+import { isDecidingExit, openMotion } from './governance';
 import { balance, transfer } from './ledger';
-import { addNews, concernsPlayer } from './news';
+import { addNews } from './news';
 import { cancelPendingOn } from './pending';
 import { onPlayerProceeds, onPlayerPurchase } from './playerBooks';
 import { chance, rand, randNormal } from './rng';
@@ -74,39 +73,6 @@ export function stepPricesDay(w: World): void {
     const gap = Math.log(trueValuePerShare(w, c) / c.price);
     const change = pull * gap + priceDailyVol * randNormal(w, 0, 1);
     c.price = Math.max(1, Math.floor(c.price * Math.exp(change) + rand(w)));
-  }
-}
-
-/** A listed share that costs more than this is split, */
-const SPLIT_ABOVE: Cents = 1_000_00;
-/** each into this many, as often as it takes, */
-const SPLIT_INTO = 10;
-/** as long as the shares of the company are no more than this. */
-const MOST_SHARES = 2 ** 50;
-/** Keeps the ids of the news of a split apart, by day and company, from the other news that take none of the world's. */
-const SPLIT_NEWS = 2 ** 52 + 2 ** 51 + 2 ** 50, SPLIT_SPAN = 2 ** 31;
-
-/**
- * Each 1 January the companies whose shares have become too dear for most people split
- * them: ten new shares for each old one at a tenth of the price, again until one costs
- * less than `SPLIT_ABOVE`. Nobody is richer or poorer for it, nor has more or less of
- * the company. It waits for another year while the shareholders are voting on something
- * or new shares are being sold. It draws nothing at random and takes no id of the world.
- */
-export function splitDearShares(w: World): void {
-  for (const id of w.companyIds) {
-    const c = w.companies[id]!;
-    if (!c.listed || c.price === null || c.price <= SPLIT_ABOVE) continue;
-    if (isRaising(w, id) || pendingMotions(w, id).some((m) => m.body === 'assembly')) continue;
-    let ratio = 1;
-    while (c.price / ratio > SPLIT_ABOVE && c.sharesOutstanding * ratio * SPLIT_INTO <= MOST_SHARES) ratio *= SPLIT_INTO;
-    if (ratio === 1) continue;
-    multiplyShares(w, id, ratio);
-    c.price = Math.max(1, Math.round(c.price / ratio));
-    for (const key in w.tradedToday) if (key.endsWith(`:${id}`)) w.tradedToday[key]! *= ratio;
-    if (!concernsPlayer(w, id, null)) continue;
-    const news = { kind: 'split', companyId: id, personId: null, data: { name: c.name, ratio } } as const;
-    addNews(w, news, true, -(SPLIT_NEWS + ymd(w.day).y * SPLIT_SPAN + id));
   }
 }
 

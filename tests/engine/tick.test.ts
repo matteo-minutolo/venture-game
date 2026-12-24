@@ -185,8 +185,7 @@ describe('advanceDay', () => {
     for (const kind of ['founded', 'bankrupt', 'acquired', 'ipo', 'dividend']) {
       expect(seen, kind).toContain(kind);
     }
-    expect(Object.values(w.past).some((p) => p.why.length > 0)).toBe(true);
-    expect(Object.values(w.persons).every((p) => p.deathDay === null)).toBe(true);
+    expect(Object.values(w.persons).some((p) => p.deathDay !== null)).toBe(true);
   }, 60_000);
 
   it('runs a year at full scale in seconds', () => {
@@ -209,7 +208,7 @@ describe('advanceDay', () => {
     w.persons[holders[0]!]!.birthDay = addMonths(w.day, -110 * 12); // certain to die
     w.day = addMonths(w.day, 12) - 1;
     advanceDay(w);
-    expect(w.persons[holders[0]!]).toBeUndefined();
+    expect(w.persons[holders[0]!]!.deathDay).toBe(w.day);
     expect(c.shares[holders[0]!]).toBeUndefined();
     expect(checkInvariants(w)).toEqual([]);
   });

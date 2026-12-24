@@ -4,7 +4,7 @@
  * changes nothing: the errors come from `hash01`, never from `world.rng`.
  */
 import { quarterStart, yearsBetween, ymd } from './calendar';
-import { companiesOf, stake } from './captable';
+import { stake } from './captable';
 import { balance } from './ledger';
 import { hash01, randNormal } from './rng';
 import { rolesOf } from './roles';
@@ -358,31 +358,4 @@ export function stars(
   const eyes = level === LEVEL.outsider && observerId === w.playerId ? WORLD : observerId;
   const u = 2 * hash01(w.seed, eyes, c.id, QUALITY_INDEX, c.id, level) - 1;
   return starRange(c.quality, u, starsHalfWidth(w, level));
-}
-
-/** The single figure a range is ranked by: its geometric middle. */
-export const middle = ({ low, high }: Estimate) => Math.sqrt(low * high);
-
-/**
- * What everybody can tell a person is worth: their cash plus their stakes at the public
- * values that `valueOf` gives; `rank` takes the middle of each. The league tables show it,
- * and it is what is remembered of the dead.
- */
-export function publicNetWorth(
-  w: World,
-  personId: Id,
-  valueOf: (companyId: Id) => Estimate,
-): { value: Estimate; rank: number } {
-  const cash = balance(w, personId);
-  let [low, high, rank] = [cash, cash, cash];
-  for (const companyId of companiesOf(w, personId)) {
-    const value = valueOf(companyId);
-    const part = stake(w, companyId, personId);
-    low += part * value.low;
-    high += part * value.high;
-    rank += part * middle(value);
-  }
-  // Rounded, or the ends would give away the exact cash.
-  const rough = (x: number) => Number(x.toPrecision(2));
-  return { value: { low: rough(low), high: rough(high), exact: false }, rank };
 }

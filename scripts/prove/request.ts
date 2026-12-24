@@ -15,9 +15,27 @@
  */
 import { z } from 'zod';
 
+const PARTS = ['lint', 'typecheck', 'build', 'unit', 'e2e', 'bench'] as const;
+export type Part = (typeof PARTS)[number];
+
+/** The whole check of a commit, written by `prove.ts --verifica`: it goes alone. */
+const Check = z.strictObject({
+  parts: z.array(z.enum(PARTS)).min(1).default([...PARTS]),
+  /** Only the tests of a file, or with such a name: `e2e/…` or `tests/…`, with a line for the first if wanted. */
+  path: z.string().regex(/^(e2e|tests)\/[\w./:-]+$/).optional(),
+  name: z.string().min(1).optional(),
+  repeat: z.int().min(1).max(200).default(1),
+  /** The commit the speed is compared with. */
+  reference: z.string().regex(/^[0-9a-f]{40}$/).optional(),
+}).refine(({ parts, reference }) => !parts.includes('bench') || reference !== undefined, 'the bench needs a reference')
+  .refine(({ parts, path, name }) => (path === undefined && name === undefined) || (parts.length === 1 && ['unit', 'e2e'].includes(parts[0]!)), 'a filter is for unit or for e2e')
+  .refine(({ path, name, repeat }) => repeat === 1 || path !== undefined || name !== undefined, 'say which test to repeat');
+export type Check = z.infer<typeof Check>;
+
 const seeds = z.array(z.int().positive()).min(1);
 const Request = z.strictObject({
   finale: z.boolean().default(false),
+  check: Check.optional(),
   soak: z.strictObject({ firstSeed: z.int().positive(), files: z.array(z.string().regex(/^\w+$/)).min(1).optional() }).optional(),
   variants: z.record(z.string(), z.array(z.string().regex(/^[\w.]+=.+$/))).default({ base: [] })
     .refine((all) => Object.keys(all).length > 0, 'at least one variant'),
@@ -29,7 +47,8 @@ const Request = z.strictObject({
     careful: z.record(z.string(), z.unknown()).default({}),
   })).default([]),
   worlds: z.strictObject({ seeds, years: z.int().min(1).max(200).default(50), scale: z.number().positive().default(1) }).optional(),
-}).refine(({ soak, screens, worlds }) => soak !== undefined || screens.length > 0 || worlds !== undefined, 'nothing to run');
+}).refine(({ check, soak, screens, worlds }) => check !== undefined || soak !== undefined || screens.length > 0 || worlds !== undefined, 'nothing to run')
+  .refine(({ check, soak, screens, worlds }) => check === undefined || (soak === undefined && screens.length === 0 && worlds === undefined), 'a check goes alone');
 export type Request = z.infer<typeof Request>;
 
 /** Seeds never looked at, each range kept for one final run (see `soakSeeds` in tests/soak/players.ts). */
@@ -73,8 +92,8 @@ export function tasksOf({ variants, screens, worlds }: Request, plays: readonly 
   ];
 }
 
-/** GitHub runs 20 jobs of an account at once: two are left for the checks of `main`. */
-export const MOST_MACHINES = 18;
+/** GitHub runs 20 jobs of an account at once: six are left, as many as a check of a commit takes at once (see check.ts). */
+export const MOST_MACHINES = 14;
 /** Seconds of one core: the whole suite as measured on a machine of four, and a year of a game or of a world. */
 const SOAK_SECONDS = 14_400, SOAK_FILES = 15, YEAR_SECONDS = 4;
 /** What is worth starting another machine for: two minutes of its four cores. */

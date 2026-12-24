@@ -242,7 +242,7 @@ describe('serialize / deserialize', () => {
 
     it('and opens one that is whole', () => {
       const raw = JSON.parse(serialize(world));
-      raw.player.careerHistory = [{ day: world.day, personId: world.playerId, fame: 0.3, skill: 0.5 }];
+      raw.player.careerHistory = [{ day: world.day, fame: 0.3, skill: 0.5 }];
       expect(deserialize(JSON.stringify(raw)).player!.careerHistory).toHaveLength(1);
     });
     /* eslint-enable @typescript-eslint/no-explicit-any */

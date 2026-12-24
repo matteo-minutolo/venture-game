@@ -81,13 +81,14 @@ const newsOf = (w: World, kind: string) => w.news.filter((n) => n.kind === kind)
 
 describe('a world without a player', () => {
   it.each([
-    [1, 400, 'ca35e977597e46436fd9df1c664cf5db8bad2bc1d9059b116746a4a5f5fc4de4'],
-    [7, 1200, 'c6a6e549a8a6510c9368efb0a74539d783cf9dfe602423012c5ec4b1f57892db'],
+    [1, 400, 'cb7ad05e966aec95eb81bc730cf8278de5edd72e19431843483ea4f836e3a878'],
+    [7, 1200, 'ce449a56393d6f6d86bca6038037a8d09d9049cbcb86bb7eea5dc8a55b6aecde'],
   ])('lives the same life until its rules change on purpose (seed %i)', (seed, days, hash) => {
     // The hashes are taken again only when the rules or numbers of the world are meant to
     // change: last at the end of delivery 2A, when every company got a team and a board and
-    // the economy was calibrated again with them; then with version 8, for the reasons given in
-    // sameWorld.test.ts. What the player adds is left out.
+    // the economy was calibrated again with them; and once more after it, for the majority of the
+    // boards, the Chair, the head of the product and the table of fame (see sameWorld.test.ts).
+    // What the player adds is left out.
     // The news of who doubles its revenue came later, and takes nothing from the world: without it, all is as it was.
     const before = structuredClone(pack);
     before.params.model.growthNews.minRevenueY = Number.MAX_SAFE_INTEGER;
@@ -106,8 +107,6 @@ describe('a world without a player', () => {
     delete (w.pack.params as Partial<World['pack']['params']>).forcedSaleBufferMonths;
     delete model.bids;
     delete model.growthNews;
-    // Nor what acts only after thirty years.
-    delete model.long;
     delete (w.pack.params.knowledge as Partial<World['pack']['params']['knowledge']>).trend;
     // Nor are the stories of the companies, kept since for their pages: like the log, nothing in the world reads them.
     expect(Object.keys(w.stories).length).toBeGreaterThan(0);
@@ -130,8 +129,8 @@ describe('addPlayer', () => {
     expect(balance(w, id)).toBe(50_000_00);
     expect(w.player).toEqual({
       lifestyle: 0, salaryM: 2_500_00, costBasis: {}, costDay: {}, lossCarry: 0, taxPaidTotal: 0,
-      negativeMonths: 0, gameOver: false, listings: {}, offers: {}, bids: {}, insiderSince: {}, met: {}, everHeld: {}, received: {},
-      netWorthHistory: [], longWorth: [], careerHistory: [],
+      negativeMonths: 0, gameOver: false, listings: {}, offers: {}, bids: {}, insiderSince: {}, netWorthHistory: [],
+      careerHistory: [],
     });
     // The story of the world does not depend on who is playing.
     expect(w.rng).toEqual(rng);

@@ -232,8 +232,8 @@ describe('the price of a company that passes to the next stage', () => {
     const sector = w.pack.sectors.find(({ id }) => id === 'distribuzione')!;
     w.markets[sector.id]!.growth = 0;
     // Neither do its people move its sales or its costs: average ones in every post, known as most are.
-    // (Or, with no team, a CEO who covers every post alone and is better known than most.)
-    const ceoId = mkPerson(w, { repIndustry: team ? w.pack.params.fame.centre : 0.5 }).id;
+    // (Or, with no team, a CEO who covers every post alone and is better known than most: four stars.)
+    const ceoId = mkPerson(w, { repIndustry: team ? w.pack.params.fame.centre : 0.75 }).id;
     const c = mkCompany(w, {
       sectorId: sector.id, stage, revenueM, employees: 20, foundedDay: w.day - 20 * YEAR, ceoId,
     });

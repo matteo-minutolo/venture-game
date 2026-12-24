@@ -13,7 +13,7 @@ import { isFounder } from './captable';
 import { fameOf, fameStars } from './fame';
 import { accessOf, eyesOn, skillStars } from './knowledge';
 import { EXEC_AREAS } from './pay';
-import { age, personName, whoIs } from './people';
+import { age, personName } from './people';
 import { courseBlock } from './proposals';
 import { attentionOf, rolesOf } from './roles';
 import { COURSES } from './types';
@@ -28,7 +28,7 @@ const OPERATIVE: readonly Role['kind'][] = ['ceo', 'cLevel'];
 
 /** A person by name, with the fame everybody knows them to have; a nameless one for an id that is nobody's. */
 export function personRef(w: World, id: Id): PersonRef {
-  return { id, name: personName(w, id) ?? '', fameStars: fameStars(w.past[id]?.fame ?? fameOf(w, id)) };
+  return { id, name: personName(w, id) ?? '', fameStars: fameStars(fameOf(w, id)) };
 }
 
 /** Whether the course a company takes changes anything in this game: not in one begun before courses. */
@@ -123,37 +123,27 @@ function holderName(w: World, holderId: Id): string {
 }
 
 /**
- * The card of a person, alive or remembered, or null for an id that is nobody's. Fame, posts and the
+ * The card of a person, or null for an id that is nobody's. Fame, posts and the
  * attention they take are the same for everybody; skill is a range of stars as far as
  * the observer can tell, exact only for the player looking at themself.
  */
 export function personView(w: World, obs: Id, personId: Id): PersonView | null {
-  const person = whoIs(w, personId);
-  if (person === null) return null;
-  const past = w.persons[personId] === undefined ? w.past[personId]! : null;
+  const person = w.persons[personId];
+  if (person === undefined) return null;
   return {
     id: personId,
     name: `${person.firstName} ${person.lastName}`,
     age: age(w, person),
-    bornIso: isoFromDay(person.birthDay),
     alive: person.deathDay === null,
-    diedIso: person.deathDay === null ? null : isoFromDay(person.deathDay),
     isPlayer: personId === w.playerId,
-    fameStars: fameStars(past?.fame ?? fameOf(w, personId)),
-    skillStars: past === null ? skillStars(w, obs, personId) : null,
-    wealthAtDeath: past === null || past.wealth === null ? null : { ...past.wealth, exact: false },
+    fameStars: fameStars(fameOf(w, personId)),
+    skillStars: skillStars(w, obs, personId),
     attention: attentionOf(w, personId),
     attentionLimit: w.pack.params.team.attentionLimit,
     roles: rolesOf(w, personId).flatMap(({ companyId, kind, area, sinceDay }) => {
       const company = w.companies[companyId];
       return company === undefined ? [] : [{ companyId, companyName: company.name, kind, area, sinceIso: isoFromDay(sinceDay) }];
     }),
-    pastRoles: [...(past?.posts ?? w.careers[personId] ?? [])]
-      .sort((a, b) => b.to - a.to || b.from - a.from || a.companyId - b.companyId)
-      .map(({ companyId, companyName, kind, area, from, to }) => ({
-        companyId: w.companies[companyId] === undefined && w.tombstones[companyId] === undefined ? null : companyId,
-        companyName, kind, area, fromIso: isoFromDay(from), toIso: isoFromDay(to),
-      })),
   };
 }
 

@@ -54,22 +54,6 @@ export function transferShares(w: World, companyId: Id, from: Id, to: Id, n: num
   company.shares[to] = heldByTo + n;
 }
 
-/**
- * Makes each share of the company `ratio` shares: every holding, and every count kept
- * of its shares (the rights won in a round, what was given to executives). Nobody
- * owns a larger or a smaller part of it.
- */
-export function multiplyShares(w: World, companyId: Id, ratio: number): void {
-  const company = companyOf(w, companyId);
-  assertShareCount(ratio);
-  const outstanding = company.sharesOutstanding * ratio;
-  if (!Number.isSafeInteger(outstanding)) throw new Error(`too many shares: ${outstanding}`);
-  for (const holderId in company.shares) company.shares[holderId]! *= ratio;
-  company.sharesOutstanding = outstanding;
-  for (const grant of company.grants) grant.shares *= ratio;
-  for (const right of company.board?.investorRights ?? []) right.shares *= ratio;
-}
-
 /** Voids every share of a company (bankruptcy or absorption). */
 export function cancelAllShares(w: World, companyId: Id): void {
   const company = companyOf(w, companyId);

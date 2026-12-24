@@ -7,18 +7,16 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import {
-  addMonths, advanceDay, budgetOf, checkInvariants, createWorld, isoFromDay, isYearStart, loadDataPack,
+  addMonths, advanceDay, checkInvariants, createWorld, isoFromDay, loadDataPack,
   marketValue, rand, richestPersons, seedRng,
 } from '../src/engine';
 import { boardBlocs } from '../src/engine/board';
 import { fameStars } from '../src/engine/fame';
 import { attentionOf } from '../src/engine/roles';
 import { EXEC_AREAS } from '../src/engine/pay';
-import { balance } from '../src/engine/ledger';
 import { PUBLIC } from '../src/engine/types';
-import { annualRevenue } from '../src/engine/valuation';
 import { companiesById } from '../src/engine/util';
-import type { Cents, Company, Day, Id, News, NewsKind, Stage, Tombstone, World } from '../src/engine';
+import type { Cents, Company, Day, Id, NewsKind, Stage, World } from '../src/engine';
 
 const DAYS_PER_YEAR = 365.2425;
 /** Age at which a new company counts as having survived. */
@@ -86,52 +84,6 @@ interface Chronicle {
   holderProposals: number;
   /** Rounds closed by each company since the start. */
   closedRounds: Map<Id, number>;
-  /** Every company that has ended since the start: the world forgets most of them after some years. */
-  ended: Tombstone[];
-  decades: Decade[];
-  /** The fifty largest companies at the end of each decade. */
-  tops: Id[][];
-  challenged: number;
-  overtaken: number;
-}
-
-/** The economy as it is every ten years from the start, and what happened in those ten years. */
-export interface Decade {
-  founded: number;
-  bankrupt: number;
-  liquidated: number;
-  acquired: number;
-  ipo: number;
-  live: number;
-  listed: number;
-  mature: number;
-  /** Of all the companies together: sales of a year, cash, and what they would go for. */
-  sales: Cents;
-  cash: Cents;
-  value: Cents;
-  /** Of the private company in the middle, the year's sales; of the listed one, the value and the price of a share. */
-  medianPrivateSales: Cents;
-  medianListedValue: Cents;
-  medianPrice: Cents;
-  people: number;
-  /** Sales of a year over the size of the markets: of all of them, and of the sectors with the least and the most. */
-  soldPart: number;
-  leastSold: number;
-  mostSold: number;
-  /** Sectors whose companies sell less than 3% of their market, and the fewest companies in one. */
-  emptySectors: number;
-  fewestInSector: number;
-  /** Part of all the value that is cash, and that the ten largest have. */
-  cashPart: number;
-  topTen: number;
-  /** Of the fifty largest: those founded before the game, and those that were among the fifty largest fifty years before. */
-  topOld: number;
-  topKept: number;
-  largest: Cents;
-  challenged: number;
-  overtaken: number;
-  /** The largest amount over what a number holds. */
-  headroom: number;
 }
 
 const chronicles = new WeakMap<World, Chronicle>();
@@ -158,11 +110,6 @@ function chronicleOf(w: World): Chronicle {
       ceoDismissals: 0,
       holderProposals: 0,
       closedRounds: new Map(),
-      ended: [],
-      decades: [],
-      tops: [],
-      challenged: 0,
-      overtaken: 0,
     };
     for (const id of w.motionIds) noteOffer(w, chronicle, id);
     chronicles.set(w, chronicle);
@@ -182,13 +129,6 @@ function newerThan<T>(list: readonly T[], id: Id, idOf: (item: T) => Id): T[] {
   let from = list.length;
   while (from > 0 && idOf(list[from - 1]!) > id) from--;
   return list.slice(from);
-}
-
-/** The entries of the log written since, but for those that take no id of the world and may stand anywhere among the others. */
-function newsSince(w: World, id: Id): News[] {
-  let from = w.news.length;
-  while (from > 0 && (w.news[from - 1]!.id < 0 || w.news[from - 1]!.id > id)) from--;
-  return w.news.slice(from).filter((n) => n.id > id);
 }
 
 function notePayment(payments: Map<Id, Payment[]>, companyId: Id, payment: Payment): void {
@@ -218,18 +158,14 @@ function observe(w: World, ch: Chronicle): void {
     return false;
   });
 
-  for (const { kind, companyId, data } of newsSince(w, ch.readUpTo)) {
+  for (const { kind, companyId, data } of newerThan(w.news, ch.readUpTo, (n) => n.id)) {
     const counted = COUNTED.find((k) => k === kind);
     if (counted !== undefined) ch.counts[counted] += 1;
-    if (kind === 'challenged' || kind === 'overtaken') ch[kind] += 1;
     if (kind === 'ceoChanged') {
       ch.ceoChanges += 1;
       if (data.how === 'dismissed') ch.ceoDismissals += 1;
     }
     if (companyId === null) continue;
-    // One sold to a fund lives on.
-    const tombstone = w.tombstones[companyId];
-    if (tombstone !== undefined && kind === tombstone.fate) ch.ended.push(tombstone);
     if (kind === 'dividend') {
       notePayment(ch.dividends, companyId, { day: w.day, perShare: data.perShare as Cents });
     } else if (kind === 'ipo') {
@@ -249,74 +185,13 @@ function observe(w: World, ch: Chronicle): void {
     }
   });
   ch.readUpTo = w.nextId - 1;
-  if (w.day - ch.startDay >= (ch.decades.length + 1) * DECADE_DAYS) ch.decades.push(decadeOf(w, ch));
-}
-
-function decadeOf(w: World, ch: Chronicle): Decade {
-  const companies = companiesById(w);
-  const listed = companies.filter((c) => c.listed);
-  const during = (kind: keyof Counts) => ch.counts[kind] - ch.decades.reduce((sum, d) => sum + (d as Partial<Counts>)[kind]!, 0);
-  const total = (of: (c: Company) => number) => companies.reduce((sum, c) => sum + of(c), 0);
-  const { bySector, headroom } = budgetOf(w);
-  const sold = Object.values(bySector);
-  const markets = Object.values(w.markets).reduce((sum, { size }) => sum + size, 0);
-  const largest = [...companies].sort((a, b) => marketValue(w, b) - marketValue(w, a) || a.id - b.id);
-  const top = largest.slice(0, 50).map((c) => c.id);
-  const before = ch.tops[ch.tops.length - 5];
-  ch.tops.push(top);
-  const value = total((c) => marketValue(w, c));
-  const since = (kind: 'challenged' | 'overtaken') => ch[kind] - ch.decades.reduce((sum, d) => sum + d[kind], 0);
-  return {
-    founded: during('founded'),
-    bankrupt: during('bankrupt'),
-    liquidated: during('liquidated'),
-    acquired: during('acquired'),
-    ipo: during('ipo'),
-    live: companies.length,
-    listed: listed.length,
-    mature: companies.filter((c) => c.stage === 'mature').length,
-    sales: total(annualRevenue),
-    cash: total((c) => balance(w, c.id)),
-    value,
-    medianPrivateSales: quantile(companies.filter((c) => !c.listed).map(annualRevenue), 0.5),
-    medianListedValue: quantile(listed.map((c) => marketValue(w, c)), 0.5),
-    medianPrice: quantile(listed.map((c) => c.price!), 0.5),
-    people: Object.values(w.persons).filter((p) => p.deathDay === null).length,
-    soldPart: total(annualRevenue) / markets,
-    leastSold: Math.min(...sold),
-    mostSold: Math.max(...sold),
-    emptySectors: sold.filter((part) => part < 0.03).length,
-    fewestInSector: Math.min(...w.pack.sectors.map(({ id }) => companies.filter((c) => c.sectorId === id).length)),
-    cashPart: total((c) => balance(w, c.id)) / value,
-    topTen: largest.slice(0, 10).reduce((sum, c) => sum + marketValue(w, c), 0) / value,
-    topOld: top.filter((id) => w.companies[id]!.foundedDay < w.startDay).length,
-    topKept: before === undefined ? 50 : top.filter((id) => before.includes(id)).length,
-    largest: largest[0] === undefined ? 0 : marketValue(w, largest[0]),
-    challenged: since('challenged'),
-    overtaken: since('overtaken'),
-    headroom,
-  };
-}
-
-/** Shares are split on 1 January (see `splitDearShares`): what was written down for each of them is brought up to those of today. */
-function noteSplits(w: World, ch: Chronicle, before: Map<Id, number>): void {
-  for (const [id, shares] of before) {
-    const c = w.companies[id];
-    const ratio = c === undefined || !c.listed ? 1 : c.sharesOutstanding / shares;
-    // Nothing else makes ten shares or more of one in a day.
-    if (ratio < 10) continue;
-    for (const round of ch.seedRounds) if (round.companyId === id) round.price /= ratio;
-    for (const payments of [ch.dividends, ch.sales]) for (const payment of payments.get(id) ?? []) payment.perShare /= ratio;
-  }
 }
 
 /** The engine's `advanceDays`, writing down along the way what `stats` needs. */
 export function advanceDays(w: World, n: number): void {
   const chronicle = chronicleOf(w);
   for (let i = 0; i < n; i++) {
-    const before = isYearStart(w.day + 1) ? new Map(w.companyIds.map((id) => [id, w.companies[id]!.sharesOutstanding])) : null;
     advanceDay(w);
-    if (before !== null) noteSplits(w, chronicle, before);
     observe(w, chronicle);
   }
 }
@@ -464,7 +339,6 @@ export interface Stats {
   buyEverythingAlwaysAnnualisedReturn: number;
   /** Teams, boards and fame, as they are at the end; the rates over the whole run. */
   team: TeamStats;
-  decades: Decade[];
 }
 
 export interface TeamStats {
@@ -592,7 +466,7 @@ export function stats(w: World): Stats {
       id: c.id, foundedDay: c.foundedDay, endedDay: Infinity, value: marketValue(w, c),
     });
   }
-  for (const { id, foundedDay, endedDay, fate } of ch.ended) {
+  for (const { id, foundedDay, endedDay, fate } of Object.values(w.tombstones)) {
     if (foundedDay <= ch.startDay) continue;
     const offer = fate === 'acquired' ? ch.offers.get(id)! : { price: 0, shares: 0 };
     startups.push({ id, foundedDay, endedDay, value: offer.price * offer.shares });
@@ -621,7 +495,7 @@ export function stats(w: World): Stats {
     fiveYearSurvivalOfNewCompanies: survived.length / oldEnough.length,
     shareOfStartupValueInTopDecile: top / total,
     minFoundedPerDecade: fewestPerDecade(w, ch, startups.map((s) => s.foundedDay)),
-    minEndedPerDecade: fewestPerDecade(w, ch, ch.ended.map((t) => t.endedDay)),
+    minEndedPerDecade: fewestPerDecade(w, ch, Object.values(w.tombstones).map((t) => t.endedDay)),
     ipos: ch.counts.ipo,
     acquisitions: ch.counts.acquired,
     richestNetWorth: richestPersons(w, 1)[0]?.netWorth ?? 0,
@@ -647,7 +521,6 @@ export function stats(w: World): Stats {
     buyEverythingAnnualisedReturn: annualisedReturn(w, ch, buyableRounds(ch)),
     buyEverythingAlwaysAnnualisedReturn: annualisedReturn(w, ch, ch.seedRounds),
     team: teamStats(w, ch),
-    decades: ch.decades,
   };
 }
 

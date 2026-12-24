@@ -1,9 +1,8 @@
 /**
  * Who holds which post: the index by person of what companies say (`ceoId`,
  * `execs`, `board`), and what the posts cost in attention. This is the only
- * module that writes `World.roles`. A post that ends is noted in the career of who held it.
+ * module that writes `World.roles`.
  */
-import { meet, meetThoseOf, noteCareer } from './careers';
 import type { Company, ExecArea, Id, Role, RoleKind, Seat, World } from './types';
 
 /** The order of the posts of a person within one company. */
@@ -55,12 +54,6 @@ export function addRole(w: World, role: Role): void {
   }
   const at = posts.findIndex((r) => compareRoles(r, role) > 0);
   posts.splice(at === -1 ? posts.length : at, 0, { ...role });
-  const { playerId } = w;
-  const company = w.companies[companyId];
-  if (playerId === null || company === undefined) return;
-  // The player meets those they sit with, and those who come to a company they hold.
-  if (personId === playerId) meetThoseOf(w, company);
-  else if ((company.shares[playerId] ?? 0) > 0 || rolesOf(w, playerId).some((r) => r.companyId === companyId)) meet(w, personId);
 }
 
 export function removeRole(
@@ -71,8 +64,6 @@ export function removeRole(
   if (posts === undefined || at === -1) {
     throw new Error(`person ${personId} holds no ${kind} post in company ${companyId}`);
   }
-  const company = w.companies[companyId];
-  if (company !== undefined) noteCareer(w, posts[at]!, company);
   if (posts.length === 1) delete w.roles[personId];
   else posts.splice(at, 1);
 }
@@ -85,7 +76,6 @@ export function clearCompanyRoles(w: World, c: Company): void {
   for (const personId of people) {
     const posts = w.roles[personId];
     if (posts === undefined) continue;
-    for (const role of posts) if (role.companyId === c.id) noteCareer(w, role, c);
     const kept = posts.filter((r) => r.companyId !== c.id);
     if (kept.length === 0) delete w.roles[personId];
     else w.roles[personId] = kept;

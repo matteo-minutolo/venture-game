@@ -1,0 +1,8 @@
+{
+  "check": {
+    "parts": [
+      "e2e"
+    ],
+    "repeat": 1
+  }
+}

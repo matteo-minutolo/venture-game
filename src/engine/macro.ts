@@ -2,7 +2,6 @@
 import { randNormal } from './rng';
 import type { DataPack } from './datapack';
 import { calmMarket } from './cycles';
-import { marketGrowthLeft } from './longRun';
 import type { Day, SectorMarket, World } from './types';
 
 const MAX_RATE = 0.12;
@@ -39,11 +38,9 @@ export function initialMarkets(pack: DataPack, day: Day): Record<string, SectorM
 /** Monthly step: markets grow, and as they age their growth nears that of the whole economy. */
 export function stepMarkets(w: World): void {
   const { market: { longRunGrowth, reversion }, cycle: { marketSwing } } = w.pack.params.model;
-  // After a century a euro is worth a euro: markets have their good and bad years, and no more growth of their own.
-  const target = longRunGrowth * marketGrowthLeft(w);
   for (const { id } of w.pack.sectors) {
     const market = w.markets[id]!;
     market.size = Math.round(market.size * (1 + market.growth / 12 + marketSwing * market.heat));
-    market.growth += reversion * (target - market.growth);
+    market.growth += reversion * (longRunGrowth - market.growth);
   }
 }

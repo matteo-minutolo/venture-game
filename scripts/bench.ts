@@ -4,7 +4,6 @@
  *   npx tsx scripts/bench.ts
  *
  * - at full scale, a simulated year takes less than 3 s on average over the first ten;
- * - so does one of a world that has lived a century (some minutes to get there);
  * - at 25 times that scale, the size of the final international world, a world can be
  *   created, is in order, and a simulated year takes less than 90 s.
  *
@@ -20,7 +19,6 @@ import type { World } from '../src/engine';
 
 const SEED = 1;
 const YEARS = 10;
-const AGE = 100;
 const TARGET = {
   yearAverage: 3,
   /** For a single year: a little more than the average, to allow for the noise of the machine. */
@@ -89,22 +87,6 @@ function benchFullScale(): void {
   printSizes(w);
 }
 
-/** The world does more as it grows old: a century on, a year must still take what it took at the beginning. */
-function benchAged(): void {
-  const w = newWorld(1);
-  const { text } = timed(() => {
-    for (let year = 0; year < AGE; year++) runYear(w);
-  });
-  console.log(`\nA world of ${AGE} years: ${census(w)}\n  grown in ${text}`);
-  const { seconds, text: three } = timed(() => {
-    for (let year = 0; year < 3; year++) runYear(w);
-  });
-  console.log(`  three more years: ${three}`);
-  check(`average year ${(seconds / 3).toFixed(2)} s, target under ${TARGET.yearAverage} s`, seconds / 3 < TARGET.yearAverage);
-  checkHealth(w);
-  printSizes(w);
-}
-
 function benchLargeScale(): void {
   const { result: w, text } = timed(() => newWorld(TARGET.largeScale));
   console.log(`\nScale ${TARGET.largeScale}: ${census(w)}\n  created in ${text}`);
@@ -119,7 +101,6 @@ function benchLargeScale(): void {
 }
 
 benchFullScale();
-benchAged();
 benchLargeScale();
 console.log(failures.length === 0 ? '\nAll targets met.' : `\n${failures.length} missed: ${failures.join('; ')}`);
 process.exitCode = failures.length === 0 ? 0 : 1;

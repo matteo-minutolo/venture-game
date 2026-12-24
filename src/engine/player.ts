@@ -5,9 +5,7 @@
  */
 import { acceptBid, refuseBid, stepBidsDay, stepBidsMonth } from './bids';
 import { knowsOfBidFor, syncBoard } from './board';
-import { isYearStart } from './calendar';
 import { companiesOf, isFounder, transferShares } from './captable';
-import { meet } from './careers';
 import type { Start } from './datapack';
 import { companiesWithAVote, isBoardVoting, isDecidingExit, refreshAttention } from './governance';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
@@ -96,11 +94,7 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     offers: {},
     bids: {},
     insiderSince: {},
-    met: {},
-    everHeld: {},
-    received: {},
     netWorthHistory: [],
-    longWorth: [],
     careerHistory: [],
   };
   return person.id;
@@ -311,7 +305,6 @@ function resolveOffer(
   const { id, companyId, sellerId, shares, pricePerShare } = offer;
   const amount = shares * pricePerShare;
   delete state.offers[id];
-  meet(w, sellerId);
   transfer(w, ESCROW, sellerId, amount, 'purchase');
   if (w.funds[sellerId] !== undefined) distributeExit(w, sellerId, amount);
   onPlayerPurchase(w, player, companyId, amount);
@@ -420,9 +413,7 @@ function believedNetWorth(w: World, player: Id): Cents {
 }
 
 function recordNetWorth(w: World, player: Id, state: PlayerState, day: Day): void {
-  const value = believedNetWorth(w, player);
-  if (isYearStart(day)) state.longWorth.push({ day, value });
-  state.netWorthHistory.push({ day, value });
+  state.netWorthHistory.push({ day, value: believedNetWorth(w, player) });
   if (state.netWorthHistory.length > MAX_NET_WORTH_POINTS) state.netWorthHistory.shift();
 }
 

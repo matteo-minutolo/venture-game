@@ -3,7 +3,6 @@ import type { Id } from '../../engine/types';
 import type { PersonView, RulesView } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { EstimateText } from '../components/EstimateText';
 import { Fame } from '../components/Governance';
 import { Link } from '../components/Link';
 import { Fact, Panel } from '../components/Panel';
@@ -24,7 +23,7 @@ function Back() {
 }
 
 /** A post in words: an executive is told by what they look after. */
-function roleText({ kind, area }: Pick<PersonView['roles'][number], 'kind' | 'area'>): string {
+function roleText({ kind, area }: PersonView['roles'][number]): string {
   return kind === 'cLevel' && area !== null ? fill(t.execOf, { area: it.execArea[area] }) : it.roleKind[kind];
 }
 
@@ -63,30 +62,6 @@ function Roles({ person }: { person: PersonView }) {
   );
 }
 
-/** The posts of the past that are worth telling, with the years; nothing if there are none. */
-function PastRoles({ person }: { person: PersonView }) {
-  if (person.pastRoles.length === 0) return null;
-  return (
-    <Panel title={t.pastRoles} testId="person-past-roles">
-      <ul className="person-roles">
-        {person.pastRoles.map((role) => (
-          <li key={`${role.companyId} ${role.companyName} ${role.kind} ${role.area} ${role.fromIso}`}>
-            <span>{roleText(role)}</span>
-            {role.companyId === null ? (
-              <span>{role.companyName}</span>
-            ) : (
-              <Link to="company" params={{ companyId: role.companyId }} className="company-link">
-                {role.companyName}
-              </Link>
-            )}
-            <span className="quiet num">{fill(t.fromTo, { from: role.fromIso.slice(0, 4), to: role.toIso.slice(0, 4) })}</span>
-          </li>
-        ))}
-      </ul>
-    </Panel>
-  );
-}
-
 function Card({ person }: { person: PersonView }) {
   const { fameStars, skillStars, isPlayer } = person;
   // What fame and skill are worth to a company is said only in a game where the team moves its accounts.
@@ -101,16 +76,8 @@ function Card({ person }: { person: PersonView }) {
           <h1>{person.name}</h1>
           <p className="company-tags">
             {isPlayer && <span className="tag tag-mine">{t.me}</span>}
-            {person.diedIso === null ? (
-              <span className="quiet num">{fill(t.age, { n: fmtNumber(person.age) })}</span>
-            ) : (
-              <>
-                <span className="tag tag-void">{t.dead}</span>
-                <span className="quiet num" data-testid="person-life">
-                  {fill(t.life, { born: fmtDate(person.bornIso), died: fmtDate(person.diedIso), n: fmtNumber(person.age) })}
-                </span>
-              </>
-            )}
+            <span className="quiet num">{fill(t.age, { n: fmtNumber(person.age) })}</span>
+            {!person.alive && <span className="tag tag-void">{t.dead}</span>}
           </p>
         </div>
       </header>
@@ -120,24 +87,14 @@ function Card({ person }: { person: PersonView }) {
             <Fame stars={fameStars} />
           </span>
         </Fact>
-        {skillStars !== null && (
-          <Fact label={t.skill} help={isPlayer ? t.skillMine : t.skillHelp}>
-            <span data-testid="person-skill">
-              <Stars {...skillStars} />
-            </span>
-          </Fact>
-        )}
-        {!person.alive && (
-          <Fact label={t.wealth} help={t.wealthHelp}>
-            <span data-testid="person-wealth">
-              {person.wealthAtDeath === null ? t.wealthUnknown : <EstimateText value={person.wealthAtDeath} />}
-            </span>
-          </Fact>
-        )}
+        <Fact label={t.skill} help={isPlayer ? t.skillMine : t.skillHelp}>
+          <span data-testid="person-skill">
+            <Stars {...skillStars} />
+          </span>
+        </Fact>
       </dl>
       <div className="person-grid">
-        {person.alive && <Roles person={person} />}
-        <PastRoles person={person} />
+        <Roles person={person} />
         <Panel title={t.counts}>
           <ul className="person-counts">
             <li>
@@ -148,16 +105,12 @@ function Card({ person }: { person: PersonView }) {
                 </span>
               )}
             </li>
-            {person.alive && (
-              <>
-                <li>
-                  <strong>{t.skill}.</strong> {isPlayer ? t.skillMine : t.skillHelp} {teamCounts === true && t.skillCounts}
-                </li>
-                <li>
-                  <strong>{t.attention}.</strong> {t.attentionHelp} {t.overLimitRule}
-                </li>
-              </>
-            )}
+            <li>
+              <strong>{t.skill}.</strong> {isPlayer ? t.skillMine : t.skillHelp} {teamCounts === true && t.skillCounts}
+            </li>
+            <li>
+              <strong>{t.attention}.</strong> {t.attentionHelp} {t.overLimitRule}
+            </li>
             {teamCounts === false && <li>{it.governance.oldGame}</li>}
           </ul>
         </Panel>

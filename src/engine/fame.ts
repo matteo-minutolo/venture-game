@@ -13,6 +13,8 @@ import { annualProfit, revenueByYear } from './valuation';
 const FAME_DRAW = 8;
 /** A year in post, before a year of the company counts as the CEO's. */
 const DAYS_IN_POST = 365;
+/** Points kept of the player's career. */
+const CAREER_POINTS = 100;
 
 /** The fame of a person, 0..1; that of somebody average for nobody. */
 export function fameOf(w: World, personId: Id | null | undefined): number {
@@ -125,7 +127,8 @@ export function stepFameYear(w: World): void {
     if (person.deathDay === null) bumpFame(w, person.id, fame.driftY * (fame.centre - person.repIndustry));
   }
   if (w.playerId !== null && w.player !== null) {
-    const { playerId: personId } = w;
-    w.player.careerHistory.push({ day: w.day, personId, fame: fameOf(w, personId), skill: w.persons[personId]!.skill });
+    const { careerHistory } = w.player;
+    careerHistory.push({ day: w.day, fame: fameOf(w, w.playerId), skill: w.persons[w.playerId]!.skill });
+    if (careerHistory.length > CAREER_POINTS) careerHistory.splice(0, careerHistory.length - CAREER_POINTS);
   }
 }

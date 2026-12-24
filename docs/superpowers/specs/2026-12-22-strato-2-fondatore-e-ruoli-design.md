@@ -141,6 +141,7 @@ Il progetto generale colloca la fama completa negli strati 3 e 5. Il committente
 - **Che cos'è:** un valore per persona, già presente nei dati dallo strato 1 e finora inutilizzato.
 - **Da che cosa nasce:** dai risultati. La alzano aziende portate a crescere, vendute bene o quotate, anni alla guida di aziende sane, patrimonio visibile in classifica. La abbassano fallimenti, cacciate, dimissioni in mezzo a una crisi. Con il tempo tende lentamente verso il centro.
 - **Che cosa fa:** a un'azienda guidata o presieduta da una persona famosa porta più crescita del fatturato (clienti, marketing), investitori più disposti negli aumenti di capitale e candidati dirigenti migliori. A una persona famosa arrivano più offerte di incarico.
+- **Quanto porta in clienti.** **[Deciso dal committente, 24 dicembre 2026]** Vendite in più in un anno per la fama di chi guida, rispetto a chi ha una stella: 1 stella 0%, 2 stelle +10%, 3 stelle +20%, 4 stelle +30%, 5 stelle +50%; in mezzo si sale con continuità. Vale per un'azienda giovane; per le grandi e mature pesa meno, come ogni altra qualità. Arrivare a cinque stelle deve essere molto difficile. Sostituisce il tetto a tre stelle e mezzo.
 - **Come si vede:** in stelle, pubblica e uguale per tutti, sulla scheda di ogni persona e in una nuova classifica.
 - **Limite dichiarato:** in questa versione la fama non cambia il comportamento degli altri in trattative e votazioni (soggezione): è lo strato 3.
 

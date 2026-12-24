@@ -1,6 +1,6 @@
 /**
- * A world as text and back. A saved world is its JSON and nothing else; what is
- * read is brought up to the current shape and checked before anyone plays it.
+ * A world as text and back. A saved world is its JSON and nothing else, with the parts
+ * that repeat themselves written shorter (see columns.ts); what is read is brought up to the current shape and checked before anyone plays it.
  *
  * When the shape of `World` changes after saves are in players' hands:
  * 1. raise `SAVE_VERSION` by one;
@@ -10,6 +10,7 @@
  * A change of the data pack's schema needs a migration of `raw.pack` as well.
  * Migrations are never edited nor removed once released.
  */
+import { packColumns, unpackColumns } from './columns';
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
 import { toLongShape } from './migrations/long';
@@ -221,7 +222,7 @@ export class SaveError extends Error {
 const MAX_DETAILS = 10;
 
 export function serialize(w: World): string {
-  return JSON.stringify({ ...w, version: SAVE_VERSION });
+  return JSON.stringify({ ...packColumns(w), version: SAVE_VERSION });
 }
 
 type Kind = 'integer' | 'positive' | 'record' | 'array' | 'integerOrNull' | 'recordOrNull';
@@ -505,6 +506,11 @@ function problemsOf(raw: Record<string, unknown>, fromVersion: number): string[]
 /** The world of a save; throws `SaveError`. */
 export function deserialize(json: string): World {
   const save = parse(json);
+  try {
+    unpackColumns(save);
+  } catch (error) {
+    throw invalid([String(error)]);
+  }
   const fromVersion = save.version;
   const raw = migrate(save);
   // `migrate` has checked that it is a number.

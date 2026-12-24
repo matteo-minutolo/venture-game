@@ -13,7 +13,7 @@ import { hash01, randNormal } from './rng';
 import { areaSkill, hasDirectors, leadSkill } from './roles';
 import { WORLD } from './types';
 import type { Cents, Company, MonthPoint, World } from './types';
-import { annualRevenue, costFactors, revenueByYear, teamPayM, trueValuation } from './valuation';
+import { annualRevenue, costFactors, noteYear, revenueByYear, teamPayM, trueValuation } from './valuation';
 
 const HISTORY_MONTHS = 120;
 const BURN_MONTHS = 3;
@@ -192,6 +192,8 @@ export function stepCompanyMonth(w: World, c: Company): void {
   };
   c.history.push(point);
   if (c.history.length > HISTORY_MONTHS) c.history.splice(0, c.history.length - HISTORY_MONTHS);
+
+  noteYear(c);
 
   // Share, stage and valuation all read the history just updated.
   const { size } = w.markets[sector.id]!;

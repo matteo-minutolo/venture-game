@@ -1,7 +1,7 @@
 /** Gzip with the browser's own streams. */
 import { SaveError } from '../engine/save';
 
-export async function gzip(text: string): Promise<ArrayBuffer> {
+export async function gzip(text: string | Blob): Promise<ArrayBuffer> {
   const packed = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
   return new Response(packed).arrayBuffer();
 }

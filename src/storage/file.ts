@@ -11,6 +11,18 @@ import { gunzip, gzip, isGzip } from './gzip';
  */
 export const MAX_IMPORT_BYTES = 500 * 1024 * 1024;
 
+/**
+ * A copy of a game that cannot be saved, for whoever looks into what went wrong. It has not
+ * what a `PackedWorld` has, so that it can never be stored among the saves.
+ */
+export interface RescueCopy {
+  /** Gzipped JSON, marked: see `serializeDamaged`. */
+  data: ArrayBuffer;
+  /** Empty if not even the day can be read. */
+  dateIso: string;
+  problems: string[];
+}
+
 /** The file to download; its `name` is made from that of the game. */
 export async function exportToFile(w: World, name: string): Promise<File> {
   return packedFile(await gzip(serialize(w)), name);
@@ -21,6 +33,11 @@ export function packedFile(data: BlobPart, name: string): File {
   // eslint-disable-next-line no-control-regex -- not allowed in the name of a file either
   const safe = name.trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-') || 'partita';
   return new File([data], `${safe}.vgsave`, { type: 'application/gzip' });
+}
+
+/** The file of a copy that cannot be played, which says so in its name too. */
+export function damagedFile({ data, dateIso }: RescueCopy, gameName: string): File {
+  return packedFile(data, [gameName, dateIso, 'DANNEGGIATA'].filter((part) => part !== '').join(' '));
 }
 
 /** The world in a file, gzipped or plain JSON; stores nothing. Throws `SaveError`. */

@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { MAX_GAMES } from '../../storage/saves';
 import { fmtAgo, fmtBytes, fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { DamagedGame } from '../components/DamagedGame';
 import { GameActions } from '../components/GameActions';
 import { GameList, GameWorth } from '../components/GameList';
 import { newestOf, refreshLibrary, useLibrary } from '../library';
@@ -90,6 +91,7 @@ export function GamesAfterEnd() {
           {t.back}
         </button>
       </div>
+      <DamagedGame />
       <div className="games-scroll">
         <GameList />
       </div>

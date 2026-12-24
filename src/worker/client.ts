@@ -3,12 +3,21 @@ import { SaveError } from '../engine/save';
 import type { Command, CommandResult, PlayerSetup, World } from '../engine/types';
 import type { Header } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
+import type { RescueCopy } from '../storage/file';
 import type { PackedWorld } from '../storage/saves';
 import type { FromWorker, Speed, TickNotice, ToWorker } from './protocol';
 
 interface Pending {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
+}
+
+/** The world does not pass the check made before every save. Its message says what is wrong, for a report. */
+export class DamagedWorldError extends Error {
+  constructor(readonly problems: string[]) {
+    super(problems.slice(0, 10).join('; '));
+    this.name = 'DamagedWorldError';
+  }
 }
 
 type TickListener = (h: Header, autoPaused: boolean, notices: TickNotice[]) => void;
@@ -47,9 +56,14 @@ export class SimClient {
     return this.request<CommandResult>((rid) => ({ t: 'command', rid, cmd }));
   }
 
-  /** The world ready to be stored; rejects if the simulation broke or the world could not be loaded again. */
+  /** The world ready to be stored; rejects if the simulation broke, or with `DamagedWorldError` if the world could not be loaded again. */
   pack(): Promise<PackedWorld> {
     return this.request<PackedWorld>((rid) => ({ t: 'pack', rid }));
+  }
+
+  /** A marked copy of the world as it is, even if it is damaged or the simulation broke. */
+  rescue(): Promise<RescueCopy> {
+    return this.request<RescueCopy>((rid) => ({ t: 'rescue', rid }));
   }
 
   /** Ends the worker, and its game with it. What was asked and not answered yet is rejected. */
@@ -95,7 +109,7 @@ export class SimClient {
       const pending = this.requests.get(m.rid);
       this.requests.delete(m.rid);
       if (m.ok) pending?.resolve(m.value);
-      else pending?.reject(new Error(m.error));
+      else pending?.reject(m.damaged === undefined ? new Error(m.error) : new DamagedWorldError(m.damaged));
     }
   }
 

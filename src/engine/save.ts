@@ -201,8 +201,11 @@ export const migrations: Record<number, (raw: any) => any> = {
   },
 };
 
-/** `corrupt`: not a save at all; `tooNew`: from a later game; `invalid`: a save that cannot be played. */
-export type SaveErrorCode = 'corrupt' | 'tooNew' | 'invalid';
+/**
+ * `corrupt`: not a save at all; `tooNew`: from a later game; `invalid`: a save that cannot be
+ * played; `damaged`: the marked copy of a game that went wrong (see `serializeDamaged`).
+ */
+export type SaveErrorCode = 'corrupt' | 'tooNew' | 'invalid' | 'damaged';
 
 export class SaveError extends Error {
   constructor(
@@ -219,6 +222,63 @@ const MAX_DETAILS = 10;
 
 export function serialize(w: World): string {
   return JSON.stringify({ ...w, version: SAVE_VERSION });
+}
+
+/** What a copy of a damaged game says of itself, before the world. */
+export interface DamageReport {
+  problems: string[];
+  day: number;
+  /** The error the simulation stopped on, half way through a day; null if it did not. */
+  broken: string | null;
+  /** Which build of the game made it. */
+  app: string;
+}
+
+/** About how many characters are put together at a time. */
+const PIECE = 1_000_000;
+
+/**
+ * The JSON of a world that is not fit for a save, marked so that `deserialize` refuses it: it is
+ * only for whoever looks into what went wrong. Nothing is left out: numbers that JSON does not
+ * know are written as text. It is made in pieces, since the text of a whole world may be longer
+ * than the browser can hold.
+ */
+export function serializeDamaged(w: World, report: DamageReport): Blob {
+  const pieces: Blob[] = [];
+  let piece = '';
+  const write = (text: string) => {
+    piece += text;
+    if (piece.length < PIECE) return;
+    pieces.push(new Blob([piece]));
+    piece = '';
+  };
+  const json = (value: unknown): string | undefined =>
+    JSON.stringify(value, (_, x: unknown) => (typeof x === 'number' && !Number.isFinite(x) ? String(x) : x));
+
+  write(`{"damaged":${json(report)}`);
+  for (const [field, value] of Object.entries({ ...w, version: SAVE_VERSION })) {
+    if (value === undefined) continue;
+    write(`,${JSON.stringify(field)}:`);
+    if (Array.isArray(value)) {
+      write('[');
+      value.forEach((item, i) => write(`${i > 0 ? ',' : ''}${json(item) ?? 'null'}`));
+      write(']');
+    } else if (isRecord(value)) {
+      let separator = '';
+      write('{');
+      for (const [key, item] of Object.entries(value)) {
+        const text = json(item);
+        if (text === undefined) continue;
+        write(`${separator}${JSON.stringify(key)}:${text}`);
+        separator = ',';
+      }
+      write('}');
+    } else {
+      write(json(value)!);
+    }
+  }
+  write('}');
+  return new Blob([...pieces, piece]);
 }
 
 type Kind = 'integer' | 'record' | 'array' | 'integerOrNull' | 'recordOrNull';
@@ -486,6 +546,8 @@ function problemsOf(raw: Record<string, unknown>, fromVersion: number): string[]
 /** The world of a save; throws `SaveError`. */
 export function deserialize(json: string): World {
   const save = parse(json);
+  // Before anything else: a migration could make it pass for a good one.
+  if (Object.hasOwn(save, 'damaged')) throw new SaveError('damaged');
   const fromVersion = save.version;
   const raw = migrate(save);
   // `migrate` has checked that it is a number.

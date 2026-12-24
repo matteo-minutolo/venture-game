@@ -64,6 +64,12 @@ export function GameActions({ prominent = false }: { prominent?: boolean }) {
     }
   };
 
+  const onExport = async () => {
+    const why = await exportGame();
+    // Of a damaged game the notice above says more, and offers a way out.
+    setRefusal(why === 'gameDamaged' ? null : why);
+  };
+
   return (
     <div className="game-actions">
       <div className="game-buttons">
@@ -83,7 +89,7 @@ export function GameActions({ prominent = false }: { prominent?: boolean }) {
           onChange={(e) => void onFile(e)}
         />
         {isPlaying && !isBroken && (
-          <button type="button" className="control" onClick={() => void exportGame().then(setRefusal)}>
+          <button type="button" className="control" onClick={() => void onExport()}>
             {t.exportRunning}
           </button>
         )}

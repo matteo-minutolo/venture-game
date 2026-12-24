@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { serialize } from '../../src/engine/save';
-import { exportToFile, importFromFile } from '../../src/storage/file';
+import { damagedFile, exportToFile, importFromFile } from '../../src/storage/file';
 import { mkWorld } from '../engine/helpers';
 
 const gzipped = (text: string) => new Blob([gzipSync(text)]);
@@ -19,6 +19,12 @@ describe('export and import', () => {
   it('name the file after the game', async () => {
     expect((await exportToFile(world, 'Prova: 1/2')).name).toBe('Prova- 1-2.vgsave');
     expect((await exportToFile(world, '  ')).name).toBe('partita.vgsave');
+  });
+
+  it('mark in its name the copy of a damaged game', () => {
+    const copy = { data: new ArrayBuffer(1), problems: [], dateIso: '2155-03-01' };
+    expect(damagedFile(copy, 'Prova: 1').name).toBe('Prova- 1 2155-03-01 DANNEGGIATA.vgsave');
+    expect(damagedFile({ ...copy, dateIso: '' }, 'Prova').name).toBe('Prova DANNEGGIATA.vgsave');
   });
 
   it('accept plain JSON', async () => {

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { fill, it } from '../i18n/it';
+import { DamagedCopyButton, LastGoodSave } from './components/DamagedGame';
 import { Notices } from './components/Notices';
 import { DoneNotice, SaveTrouble } from './components/SaveStatus';
 import { SideNav } from './components/SideNav';
@@ -33,7 +34,7 @@ function CrashNotice({ error }: { error: string }) {
   return (
     <div className="crash" role="alert">
       <p>
-        {it.app.crashed} <span className="crash-detail">{fill(it.app.crashDetail, { error })}</span>
+        {it.app.crashed} <LastGoodSave /> <span className="crash-detail">{fill(it.app.crashDetail, { error })}</span>
       </p>
       <div className="crash-buttons">
         {hasSaves && (
@@ -41,6 +42,7 @@ function CrashNotice({ error }: { error: string }) {
             {it.app.loadLast}
           </button>
         )}
+        <DamagedCopyButton />
         <button type="button" className="control" onClick={() => leaveGame()}>
           {it.title.newGame}
         </button>

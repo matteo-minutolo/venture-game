@@ -41,7 +41,7 @@ export function addNews(
 const WHOLE_YEARS = 10;
 /** What marks the life of a player, kept for ever: seats, exits, failures, listings and sales they did not want. */
 const MILESTONES: readonly NewsKind[] = [
-  'seatChanged', 'acquired', 'ipo', 'bankrupt', 'liquidated', 'playerForcedSale', 'playerYear',
+  'seatChanged', 'acquired', 'ipo', 'bankrupt', 'liquidated', 'playerForcedSale', 'overtaken', 'playerYear',
 ];
 /** Keeps the ids of the yearly entries apart, by year and then company, and all of them from the other news that take none of the world's. */
 const YEAR_SPAN = 2 ** 31, YEAR_NEWS = 2 ** 52 + 2 ** 51;

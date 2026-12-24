@@ -117,6 +117,10 @@ export function storyParts(item: StoryItem, p: ProfileView): { before: string; n
       return whole(item.ordinal === null ? story.roundFailedUnknown : fill(story.roundFailed, n));
     case 'ceo':
       return named(story.ceo, story.ceoUnknown);
+    case 'challenged':
+    case 'overtaken':
+    case 'heldOff':
+      return whole(story[kind]);
     case 'takenOver':
       return named(story.takenOver, story.takenOverUnknown);
     case 'bought':

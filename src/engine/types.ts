@@ -229,8 +229,24 @@ export interface Company {
   pendingMotionIds: Id[];
   /** Its latest funding round, as long as `world.rounds` remembers it (kept by rounds.ts). */
   lastRoundId: Id | null;
+  /** Something new is coming for its customers, or has overtaken it; absent otherwise (kept by longRun.ts). */
+  challenge?: Challenge;
   /** Last 120 months. */
   history: MonthPoint[];
+}
+
+/** How a long established company is overtaken: signs that everybody sees, then the fall. */
+export interface Challenge {
+  /** Since when everybody can see it coming. */
+  sinceDay: Day;
+  /** From when its product is worth less and customers leave; hidden, like all that follows. */
+  fallsOn: Day;
+  endsOn: Day;
+  /** What is left of the idea it was founded on, 0..1. */
+  keep: number;
+  fallen: boolean;
+  /** How well the company has answered, 0..1: 0 it does nothing, 1 the fall never comes. */
+  answer: number;
 }
 
 export interface MonthPoint {
@@ -395,7 +411,7 @@ export type NewsKind =
   | 'playerTrade' | 'playerForcedSale' | 'pendingCancelled' | 'playerAllotment' | 'playerDividend'
   | 'bidReceived' | 'doubled' | 'sectorPhase'
   | 'execHired' | 'execLeft' | 'courseChanged' | 'chairElected' | 'seatChanged'
-  | 'playerYear' | 'split';
+  | 'playerYear' | 'split' | 'challenged' | 'overtaken' | 'heldOff';
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -414,7 +430,8 @@ export interface News {
 }
 
 /** What a company's story tells of. */
-export type StoryKind = 'round' | 'roundFailed' | 'ceo' | 'ipo' | 'takenOver' | 'bought' | 'doubled';
+export type StoryKind =
+  | 'round' | 'roundFailed' | 'ceo' | 'ipo' | 'takenOver' | 'bought' | 'doubled' | 'challenged' | 'overtaken' | 'heldOff';
 
 /** Something everybody could see happen to a company (kept by story.ts): never an amount. */
 export interface StoryEvent {

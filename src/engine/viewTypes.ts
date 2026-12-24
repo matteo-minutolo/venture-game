@@ -20,6 +20,11 @@ export interface Header {
   /** Bids for the player's private shares that await an answer, ascending. */
   pendingBidIds: Id[];
   gameOver: boolean;
+  /**
+   * On the day a game begun before the rules that keep the economy within bounds is opened
+   * with them (see longRun.ts): the player is told once. Absent on any other.
+   */
+  newRules?: true;
 }
 
 export interface CompanyRow {

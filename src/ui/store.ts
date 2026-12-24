@@ -136,6 +136,8 @@ interface State {
   bidNews: readonly BidAlert[];
   /** Seats on a board the player has just won or lost, the latest for each company, until they have seen them or a while has passed. */
   seatNews: readonly SeatNews[];
+  /** The game has just got rules it was begun without: told until the player has read it. */
+  rulesNews: boolean;
   /** The error the simulation stopped on. */
   crash: string | null;
   screen: Screen;
@@ -162,6 +164,7 @@ interface State {
    */
   run(command: Command, how?: { quiet?: boolean }): Promise<Refusal | null>;
   dismissSeat(companyId: Id): void;
+  dismissRules(): void;
   /** Drops the game under way, as it is, and goes to the screen for a new one or to the first one. */
   leaveGame(to?: 'newGame' | 'title'): void;
   /** Rejects if the world could not be created, or with `StorageError('tooManyGames')`. */
@@ -204,7 +207,7 @@ const FIRST_NEWS: NewsState = { group: 'all', scroll: AT_TOP };
 /** What changes from one game to the next. */
 const NO_GAME = {
   client: null, gameName: '', hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
-  stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [],
+  stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [], rulesNews: false,
   crash: null,
   keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, isTaken: false, lastSlot: null,
   crisisNote: null,
@@ -325,6 +328,10 @@ export const useStore = create<State>()((set, get) => ({
 
   setDealsTab(tab) {
     set({ dealsTab: tab });
+  },
+
+  dismissRules() {
+    set({ rulesNews: false });
   },
 
   dismissSeat(companyId) {
@@ -646,6 +653,7 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
   game += 1;
   set({
     ...NO_GAME, client, gameName: keeper.name, hasPlayer, header: first, keeper, autosave, gameId: keeper.gameId,
+    rulesNews: first.newRules === true,
   });
   get().go(hasPlayer ? 'overview' : 'market');
   if (hasPlayer) crisis.begin();

@@ -6,6 +6,7 @@ import type { Sector } from './datapack';
 import { fameSalesM, leadFame } from './fame';
 import { stepMarketView, stepNameFactor } from './knowledge';
 import { balance, transfer } from './ledger';
+import { customersLost, productAgeing, roomPush, stepChallengeMonth } from './longRun';
 import { addNews } from './news';
 import { payTeamMonth, salaryFor } from './pay';
 import { recordStory } from './story';
@@ -71,6 +72,8 @@ function revenueGrowth(w: World, c: Company, sector: Sector): number {
     parts.course;
   // A large share makes growing harder, not shrinking: the only limit to a success is its market.
   if (expected > 0) expected *= (1 - c.marketShare) ** p.shareDamping;
+  // Nothing at all in the first decades of a game.
+  expected += roomPush(w, c) - customersLost(w, c);
   const [min, max] = p.monthlyGrowthBand;
   const sd = p.noiseSd[c.stage] * w.pack.params.team.course[c.course].noise;
   return Math.min(max, Math.max(min, expected + randNormal(w, 0, sd)));
@@ -158,6 +161,9 @@ function updateStage(w: World, c: Company): void {
 function improveProduct(w: World, c: Company): void {
   const { productDriftM, productFadeM } = w.pack.params.team.effects;
   const change = productDriftM * (areaSkill(w, c, 'product') - AVERAGE) - productFadeM * c.polish;
+  // Age wears the idea itself, not the work done on it.
+  const age = productAgeing(w, c);
+  if (age > 0) c.quality -= age;
   if (change === 0) return;
   const [min, max] = QUALITY_RANGE;
   const quality = Math.min(max, Math.max(min, c.quality + change));
@@ -172,6 +178,7 @@ export function stepCompanyMonth(w: World, c: Company): void {
 
   // Without directors the CEO sets their own pay; where a board sits, only the board changes it.
   if (!hasDirectors(c)) c.ceoPayM = salaryFor(w, c, c.ceoId, 'ceo');
+  stepChallengeMonth(w, c);
   c.revenueM = nextRevenue(w, c, sector);
   c.employees = nextEmployees(w, c, sector);
   // The pay of those at the top is a cost like the others: in the accounts, hence in

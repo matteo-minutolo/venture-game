@@ -12,6 +12,7 @@ export const MAX_STORY = 24;
 /** What is forgotten last. */
 const WEIGHT: Record<StoryKind, number> = {
   roundFailed: 0, doubled: 1, ceo: 2, round: 3, bought: 4, takenOver: 5, ipo: 5,
+  challenged: 1, heldOff: 2, overtaken: 4,
 };
 
 /** Adds what happened today to the story of the company. */

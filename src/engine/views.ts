@@ -94,6 +94,9 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   chairElected: { open: ['name'], money: [] },
   seatChanged: { open: ['change', 'seats'], money: [] },
   split: { open: ['name', 'ratio'], money: [] },
+  challenged: { open: ['name'], money: [] },
+  overtaken: { open: ['name'], money: [] },
+  heldOff: { open: ['name'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold'], money: [] },
 };
 
@@ -184,6 +187,7 @@ export function headerView(w: World, obs: Id): Header {
     pendingRoundIds,
     pendingBidIds: obs === w.playerId ? [...w.attention.bidIds] : [],
     gameOver: w.player?.gameOver ?? false,
+    ...(w.pack.params.model.long.fromDay === w.day && { newRules: true as const }),
   };
   // The observer of a world without a player owns nothing.
   if (w.persons[obs] === undefined) {

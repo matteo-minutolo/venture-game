@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import {
-  addMonths, advanceDay, checkInvariants, createWorld, isoFromDay, isYearStart, loadDataPack,
+  addMonths, advanceDay, budgetOf, checkInvariants, createWorld, isoFromDay, isYearStart, loadDataPack,
   marketValue, rand, richestPersons, seedRng,
 } from '../src/engine';
 import { boardBlocs } from '../src/engine/board';
@@ -89,6 +89,10 @@ interface Chronicle {
   /** Every company that has ended since the start: the world forgets most of them after some years. */
   ended: Tombstone[];
   decades: Decade[];
+  /** The fifty largest companies at the end of each decade. */
+  tops: Id[][];
+  challenged: number;
+  overtaken: number;
 }
 
 /** The economy as it is every ten years from the start, and what happened in those ten years. */
@@ -110,6 +114,24 @@ export interface Decade {
   medianListedValue: Cents;
   medianPrice: Cents;
   people: number;
+  /** Sales of a year over the size of the markets: of all of them, and of the sectors with the least and the most. */
+  soldPart: number;
+  leastSold: number;
+  mostSold: number;
+  /** Sectors whose companies sell less than 3% of their market, and the fewest companies in one. */
+  emptySectors: number;
+  fewestInSector: number;
+  /** Part of all the value that is cash, and that the ten largest have. */
+  cashPart: number;
+  topTen: number;
+  /** Of the fifty largest: those founded before the game, and those that were among the fifty largest fifty years before. */
+  topOld: number;
+  topKept: number;
+  largest: Cents;
+  challenged: number;
+  overtaken: number;
+  /** The largest amount over what a number holds. */
+  headroom: number;
 }
 
 const chronicles = new WeakMap<World, Chronicle>();
@@ -138,6 +160,9 @@ function chronicleOf(w: World): Chronicle {
       closedRounds: new Map(),
       ended: [],
       decades: [],
+      tops: [],
+      challenged: 0,
+      overtaken: 0,
     };
     for (const id of w.motionIds) noteOffer(w, chronicle, id);
     chronicles.set(w, chronicle);
@@ -189,6 +214,7 @@ function observe(w: World, ch: Chronicle): void {
   for (const { kind, companyId, data } of newerThan(w.news, ch.readUpTo, (n) => n.id)) {
     const counted = COUNTED.find((k) => k === kind);
     if (counted !== undefined) ch.counts[counted] += 1;
+    if (kind === 'challenged' || kind === 'overtaken') ch[kind] += 1;
     if (kind === 'ceoChanged') {
       ch.ceoChanges += 1;
       if (data.how === 'dismissed') ch.ceoDismissals += 1;
@@ -224,6 +250,15 @@ function decadeOf(w: World, ch: Chronicle): Decade {
   const listed = companies.filter((c) => c.listed);
   const during = (kind: keyof Counts) => ch.counts[kind] - ch.decades.reduce((sum, d) => sum + (d as Partial<Counts>)[kind]!, 0);
   const total = (of: (c: Company) => number) => companies.reduce((sum, c) => sum + of(c), 0);
+  const { bySector, headroom } = budgetOf(w);
+  const sold = Object.values(bySector);
+  const markets = Object.values(w.markets).reduce((sum, { size }) => sum + size, 0);
+  const largest = [...companies].sort((a, b) => marketValue(w, b) - marketValue(w, a) || a.id - b.id);
+  const top = largest.slice(0, 50).map((c) => c.id);
+  const before = ch.tops[ch.tops.length - 5];
+  ch.tops.push(top);
+  const value = total((c) => marketValue(w, c));
+  const since = (kind: 'challenged' | 'overtaken') => ch[kind] - ch.decades.reduce((sum, d) => sum + d[kind], 0);
   return {
     founded: during('founded'),
     bankrupt: during('bankrupt'),
@@ -235,11 +270,24 @@ function decadeOf(w: World, ch: Chronicle): Decade {
     mature: companies.filter((c) => c.stage === 'mature').length,
     sales: total(annualRevenue),
     cash: total((c) => balance(w, c.id)),
-    value: total((c) => marketValue(w, c)),
+    value,
     medianPrivateSales: quantile(companies.filter((c) => !c.listed).map(annualRevenue), 0.5),
     medianListedValue: quantile(listed.map((c) => marketValue(w, c)), 0.5),
     medianPrice: quantile(listed.map((c) => c.price!), 0.5),
     people: Object.values(w.persons).filter((p) => p.deathDay === null).length,
+    soldPart: total(annualRevenue) / markets,
+    leastSold: Math.min(...sold),
+    mostSold: Math.max(...sold),
+    emptySectors: sold.filter((part) => part < 0.03).length,
+    fewestInSector: Math.min(...w.pack.sectors.map(({ id }) => companies.filter((c) => c.sectorId === id).length)),
+    cashPart: total((c) => balance(w, c.id)) / value,
+    topTen: largest.slice(0, 10).reduce((sum, c) => sum + marketValue(w, c), 0) / value,
+    topOld: top.filter((id) => w.companies[id]!.foundedDay < w.startDay).length,
+    topKept: before === undefined ? 50 : top.filter((id) => before.includes(id)).length,
+    largest: largest[0] === undefined ? 0 : marketValue(w, largest[0]),
+    challenged: since('challenged'),
+    overtaken: since('overtaken'),
+    headroom,
   };
 }
 

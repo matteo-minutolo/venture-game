@@ -276,7 +276,10 @@ describe.each(fixtures)('%s', (name) => {
     // Model, knowledge and every other number it had: none has moved. One is written down
     // that was a rule of the engine until now: the reserve a dividend leaves (tested below).
     const had = beforeTeams(name).pack.params;
-    expect(before).toEqual({ ...had, model: { ...had.model, ...MODEL_FOR_OLD_GAMES } });
+    // What keeps a world within bounds comes in from the day it is opened, over thirty years.
+    const { long } = before.model;
+    expect(long).toMatchObject({ fromDay: w.day, ramp: [0, 30], marketsFade: [0, 30] });
+    expect(before).toEqual({ ...had, model: { ...had.model, ...MODEL_FOR_OLD_GAMES, long } });
   });
 
   it('keeps the player\'s money and shares', () => {

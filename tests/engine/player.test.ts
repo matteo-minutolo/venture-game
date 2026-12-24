@@ -106,6 +106,8 @@ describe('a world without a player', () => {
     delete (w.pack.params as Partial<World['pack']['params']>).forcedSaleBufferMonths;
     delete model.bids;
     delete model.growthNews;
+    // Nor what acts only after thirty years.
+    delete model.long;
     delete (w.pack.params.knowledge as Partial<World['pack']['params']['knowledge']>).trend;
     // Nor are the stories of the companies, kept since for their pages: like the log, nothing in the world reads them.
     expect(Object.keys(w.stories).length).toBeGreaterThan(0);

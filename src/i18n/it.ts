@@ -121,6 +121,9 @@ const newsTag: Record<NewsKind, string> = {
   seatChanged: 'Consiglio',
   playerYear: 'Riepilogo',
   split: 'Azioni',
+  challenged: 'Concorrenza',
+  overtaken: 'Concorrenza',
+  heldOff: 'Concorrenza',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -169,6 +172,9 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   courseChanged: { plain: '{company} cambia rotta.' },
   chairElected: { plain: 'Il consiglio di {company} elegge un nuovo Presidente.' },
   seatChanged: { plain: 'Cambiano i tuoi posti nel consiglio di {company}.' },
+  challenged: { plain: 'Qualcosa di nuovo attira i clienti di {company}: entro un paio d’anni rischia di essere superata.' },
+  overtaken: { plain: '{company} è stata superata: il suo prodotto non è più il migliore e per qualche anno perderà clienti.' },
+  heldOff: { plain: '{company} ha tenuto testa ai concorrenti nuovi: resta dov’era.' },
   split: { plain: '{company} divide le sue azioni: ognuna di quelle che avevi ora sono {ratio}, e ognuna vale in proporzione di meno. Quello che possiedi non cambia.' },
   playerYear: { plain: 'Il tuo {year} in {company}.' },
 };
@@ -333,6 +339,9 @@ const profile = {
     ceo: '{name} diventa amministratore delegato.',
     ceoUnknown: 'Cambia amministratore delegato.',
     ipo: 'Si quota in borsa.',
+    challenged: 'Qualcosa di nuovo comincia ad attirare i suoi clienti.',
+    overtaken: 'È superata da concorrenti più nuovi e perde clienti.',
+    heldOff: 'Tiene testa ai concorrenti nuovi.',
     takenOver: '{name} ne compra tutte le azioni.',
     takenOverUnknown: 'Un fondo ne compra tutte le azioni.',
     bought: 'Acquisisce {name}.',
@@ -1206,6 +1215,8 @@ export const it = {
     myPart: 'La tua parte: {amount}',
     closesOn: 'si chiude il {date}, {left}',
     toRound: 'Vedi e sottoscrivi',
+    newRules:
+      'In questa partita entrano a poco a poco, in trent’anni di gioco, regole nuove per l’economia: i mercati non crescono più senza fine, le aziende più grandi possono essere superate, le tue comprese, e il denaro fermo torna a girare. I valori di tutti cambieranno piano.',
     roundNotice: {
       opened: {
         one: '{company} ha aperto un aumento di capitale: puoi sottoscrivere la tua parte entro il {date}.',

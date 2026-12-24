@@ -14,6 +14,7 @@ import {
 } from './lifecycle';
 import { executeIpo, maybeProposeIpo, resetDailyTrading, splitDearShares, stepPricesDay } from './listed';
 import { stepCycles } from './cycles';
+import { stepChallengesYear } from './longRun';
 import { stepMacro, stepMarkets } from './macro';
 import { stepBoardsQuarter, voteOfAnyone } from './meetings';
 import { tidyMemory, rememberThoseWhoDied } from './memory';
@@ -262,6 +263,7 @@ function stepYear(w: World): void {
   rememberThoseWhoDied(w, died);
   for (const personId of died) buryDead(w, personId);
   tidyMemory(w);
+  stepChallengesYear(w);
   stepFameYear(w);
   stepFundsYear(w);
   forEachCompany(w, (c) => maybeProposeDividend(w, c));

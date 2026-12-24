@@ -3,6 +3,7 @@ import { yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
 import { initialFame } from './fame';
 import { balance, newId, transfer } from './ledger';
+import { ramp } from './longRun';
 import { chance, pick, randInt, randNormal } from './rng';
 import { withdrawAll } from './rounds';
 import { WORLD } from './types';
@@ -106,6 +107,22 @@ export function stepPeopleYear(w: World): Id[] {
     died.push(p.id);
   }
   return died;
+}
+
+/**
+ * Each 1 January, once the first decades are over: what those with more than a comfortable
+ * sum in cash spend of it, or leave in taxes. Never the player, who has a way of life.
+ */
+export function stepSpendingYear(w: World): void {
+  const on = ramp(w);
+  if (on === 0) return;
+  const { spendFrom, spendY } = w.pack.params.model.long.money;
+  for (const key in w.persons) {
+    const { id, deathDay, isPlayer } = w.persons[key]!;
+    if (deathDay !== null || isPlayer || id === w.playerId) continue;
+    const spare = balance(w, id) - spendFrom;
+    if (spare > 0) transfer(w, id, WORLD, Math.floor(on * spendY * spare), 'living');
+  }
 }
 
 /** The least cash that calls for an heir where there are no relatives, no shares and nobody who invests. */

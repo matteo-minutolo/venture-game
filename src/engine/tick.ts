@@ -21,7 +21,7 @@ import { tidyMemory, rememberThoseWhoDied } from './memory';
 import { executeAcquisition, openAcquisitionVote, stepAcquisitionsMonth } from './mna';
 import { addNews } from './news';
 import { cancelPendingOn } from './pending';
-import { settleDeath, stepPeopleYear } from './people';
+import { settleDeath, stepPeopleYear, stepSpendingYear } from './people';
 import { stepPlayerDay, stepPlayerMonth } from './player';
 import { hasOpenRound, maybeProposeRound, openRound, stepRoundsDay } from './rounds';
 import {
@@ -263,6 +263,7 @@ function stepYear(w: World): void {
   rememberThoseWhoDied(w, died);
   for (const personId of died) buryDead(w, personId);
   tidyMemory(w);
+  stepSpendingYear(w);
   stepChallengesYear(w);
   stepFameYear(w);
   stepFundsYear(w);

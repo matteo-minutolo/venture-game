@@ -2,6 +2,7 @@
 import { leadFame } from './fame';
 import { AVERAGE_STARS, estimate, stars } from './knowledge';
 import { balance, transfer } from './ledger';
+import { ramp } from './longRun';
 import { hash01, hashWithLast } from './rng';
 import { WORLD } from './types';
 import type { Cents, Company, Day, Id, InvestorProfile, Round, Stage, World } from './types';
@@ -286,12 +287,16 @@ function moodOf(w: World, fundId: Id): number {
   return sectors.reduce((sum, id) => sum + w.markets[id]!.mood, 0) / Math.max(1, sectors.length);
 }
 
-/** New money for every fund, more of it when the mood of the market and of its sectors is good. */
+/** New money for every fund, more of it when the mood of the market and of its sectors is good; later on, what it could not place goes back. */
 export function stepFundsYear(w: World): void {
-  const { funds: { inflowY, sentimentOnInflow }, cycle } = w.pack.params.model;
+  const { funds: { inflowY, sentimentOnInflow }, cycle, long: { money: { fundYears, fundReturnY } } } = w.pack.params.model;
+  const on = ramp(w);
   for (const fund of Object.values(w.funds).sort((a, b) => a.id - b.id)) {
     const inflow = Math.round(inflowY[fund.kind] * (1 + sentimentOnInflow * w.macro.sentiment) * (1 + cycle.inflow * moodOf(w, fund.id)));
     transfer(w, WORLD, fund.id, inflow, 'fundInflow');
+    // Money it will never place goes back to who gave it.
+    const idle = on === 0 ? 0 : balance(w, fund.id) - Math.round(fundYears * inflowY[fund.kind]);
+    if (idle > 0) transfer(w, fund.id, WORLD, Math.floor(on * fundReturnY * idle), 'fundDistribution');
   }
 }
 

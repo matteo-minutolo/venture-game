@@ -409,6 +409,21 @@ export interface LongParams {
     /** Part of that loss which the price discounts as soon as the signs are there. */
     foreseen: number;
   };
+  /** What makes idle money go round. */
+  money: {
+    /** Months of its costs in cash beyond which an established company has more than it can use. */
+    cashMonths: number;
+    /** Part of what is beyond that it proposes to pay out each year, on top of the usual dividend. */
+    cashPart: number;
+    /** Cash of a person beyond which they spend, or leave in taxes... */
+    spendFrom: Cents;
+    /** ...this part of it a year; never the player. */
+    spendY: number;
+    /** Years of new money that a fund may hold; of what is beyond... */
+    fundYears: number;
+    /** ...it gives this part back a year. */
+    fundReturnY: number;
+  };
 }
 
 /** Who works in a company and who sits on its board (see roles.ts, team.ts, board.ts). */
@@ -913,6 +928,9 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
       afterYears: nonNegative, hazardY: fraction, perShare: nonNegative, hazardMax: fraction,
       warningMonths: countRange, keep: range, months: countRange,
       lossM: z.number().min(0).max(0.5), foreseen: fraction,
+    }),
+    money: z.strictObject({
+      cashMonths: nonNegative, cashPart: fraction, spendFrom: money, spendY: fraction, fundYears: nonNegative, fundReturnY: fraction,
     }),
   }),
   dividendPayout: fraction,

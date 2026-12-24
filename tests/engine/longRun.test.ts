@@ -244,7 +244,8 @@ describe('those long at the top', () => {
 
   it('a world with one under way is whole, and is saved and opened as it is', () => {
     const w = smallWorld(709, 0.05);
-    w.pack.params.model.long = { ...w.pack.params.model.long, ramp: [0, 1] };
+    const { long } = w.pack.params.model;
+    w.pack.params.model.long = { ...long, ramp: [0, 1], overtaken: { ...long.overtaken, hazardY: 0.5, hazardMax: 0.5 } };
     advanceDays(w, 365 * 12);
     expect(w.companyIds.some((id) => w.companies[id]!.challenge !== undefined)).toBe(true);
     expect(checkInvariants(w)).toEqual([]);

@@ -6,7 +6,7 @@ import { onCompanyEvent } from './fame';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { nameTarget } from './knowledge';
 import { balance, newId, transfer } from './ledger';
-import { birthsFactor } from './longRun';
+import { birthsFactor, ramp } from './longRun';
 import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
 import { createPerson } from './people';
@@ -256,13 +256,23 @@ export function dividendPerShare(w: World, c: Company, total: Cents): Cents {
   return c.sharesOutstanding > 0 ? Math.floor(available / c.sharesOutstanding) : 0;
 }
 
+/** What an established company pays out on top of `usual` because it has more cash than it can use; nothing in the first decades. */
+export function idleCashDue(w: World, c: Company, usual: Cents): Cents {
+  const on = ramp(w);
+  if (on === 0) return 0;
+  const { cashMonths, cashPart } = w.pack.params.model.long.money;
+  const beyond = balance(w, c.id) - usual - Math.ceil(cashMonths * c.costsM);
+  return Math.max(0, Math.floor(on * cashPart * beyond));
+}
+
 /**
  * Opens a motion to pay out part of the yearly profit of a mature company, as
- * long as the reserve of cash stays in it.
+ * long as the reserve of cash stays in it, and part of the cash it has no use for.
  */
 export function maybeProposeDividend(w: World, c: Company): Motion | null {
   if (c.stage !== 'mature') return null;
-  const total = dividendOf(w, c, w.pack.params.model.dividendPayout);
+  const usual = dividendOf(w, c, w.pack.params.model.dividendPayout);
+  const total = usual + idleCashDue(w, c, usual);
   if (total === 0) return null;
   const pending = pendingMotions(w, c.id).some(
     (m) => m.kind === 'dividend' && m.status === 'open',

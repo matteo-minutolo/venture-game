@@ -58,6 +58,7 @@ const LONG_FOR_OLD_GAMES = {
     afterYears: 30, hazardY: 0.02, perShare: 0.5, hazardMax: 0.12,
     warningMonths: [12, 24], keep: [0.4, 0.8], months: [24, 60], lossM: 0.03, foreseen: 0.5,
   },
+  money: { cashMonths: 12, cashPart: 0.33, spendFrom: 100_000_000, spendY: 0.04, fundYears: 10, fundReturnY: 0.3 },
 };
 
 /**

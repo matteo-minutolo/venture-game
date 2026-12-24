@@ -1,5 +1,5 @@
 import { circle, rect, sector } from '../../../geometry';
-import { blob, box, cut, cutLine, fill, fine, place, polygon, stroke, times } from '../../pen';
+import { blob, box, cut, cutLine, fill, fine, polygon, stroke, times } from '../../pen';
 import type { LetterSubject } from './info';
 
 const WHITE = '#ffffff';

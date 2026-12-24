@@ -3,7 +3,6 @@ import { cut, cutLine, fill, fine, polygon, stroke, times } from '../../pen';
 import type { Subject } from './info';
 
 const both = (d: string) => d + flip(d);
-const FROG = 'M50 24C24 24 6 40 6 56C6 74 26 84 50 84C74 84 94 74 94 56C94 40 76 24 50 24Z';
 const WAVE = 'M0 92C2 46 28 14 60 14A30 30 0 0 1 90 44A9 9 0 0 1 73 47A15 15 0 0 0 46 50C44 72 66 86 100 86V92Z';
 const DISC = circle(50, 50, 48);
 

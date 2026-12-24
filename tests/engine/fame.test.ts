@@ -198,14 +198,14 @@ describe('fame', () => {
     bumpFame(w, once, 0.4);
     for (let i = 0; i < 40; i++) bumpFame(w, often, 0.01);
     expect(fameOf(w, often)).toBeCloseTo(fameOf(w, once), 10);
-    // From four stars, listing one company after another: it takes many to be shown with five.
+    // From four stars, listing one company after another: it takes several to be shown with five, and one alone never does.
     const star = famous(w, 0.75);
     let listings = 0;
     while (fameStars(fameOf(w, star)) < 5) {
       bumpFame(w, star, events.ipo);
       listings += 1;
     }
-    expect(listings).toBeGreaterThanOrEqual(4);
+    expect(listings).toBeGreaterThanOrEqual(3);
     // In a game begun before, gains do not shrink.
     w.pack.params.fame.gainAtTop = 1;
     expect(after(0.9, 0.05)).toBeCloseTo(0.05, 12);

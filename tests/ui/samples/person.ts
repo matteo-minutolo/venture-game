@@ -1,5 +1,7 @@
 /** Sample people, on which the interface is built before the engine can answer: see ../samples.test.ts. */
+import { bornLook } from '../../../src/engine/looks';
 import type { AbilityView, PersonView } from '../../../src/engine/viewTypes';
+import type { FaceFacts, Faces, PersonCardView } from '../../../src/ui/components/person/view';
 import { ability, personView } from '../helpers';
 
 /** Seen from outside: good at finance, and still able to go far. */
@@ -28,3 +30,91 @@ export const PERSON_OF_OLD: PersonView = personView({
   abilities: ABILITIES_FROM_OUTSIDE.map(({ ability: which }) => ability(which, { at: 3, upTo: 3 })),
   schooling: null,
 });
+
+const about = (low: number, high: number) => ({ low, high, exact: false });
+const exactly = (value: number) => ({ low: value, high: value, exact: true });
+const MLN = 1_000_000_00;
+
+/** A card on which only what is given differs from that of somebody of whom little is known. */
+const card = (change: Partial<PersonCardView>): PersonCardView => ({
+  ...personView({ abilities: ABILITIES_FROM_OUTSIDE, attention: 0, roles: [] }),
+  family: { id: 7, name: 'Sala', relatives: [] }, owns: [], wealth: null, life: [], ...change,
+});
+
+/** Eighty years, four companies, a family. */
+export const TYCOON = card({
+  id: 401, name: 'Elvira Corsanti', age: 80, bornIso: '1956-03-14', fameStars: 4.5, attention: 85, schooling: { level: 'degree', field: 'lead' },
+  family: { id: 22, name: 'Corsanti', relatives: [{ id: 402, name: 'Fabrizio Corsanti', tie: 'relative' }, { id: 403, name: 'Marina Corsanti', tie: 'relative' }, { id: 404, name: 'Renato Corsanti', tie: 'relative', isDead: true }] },
+  roles: [
+    { companyId: 20, companyName: 'Corsanti Tessuti', kind: 'chair', area: null, sinceIso: '2026-04-02' },
+    { companyId: 30, companyName: 'Lanificio Brenta', kind: 'director', area: null, sinceIso: '2028-06-01' },
+    { companyId: 31, companyName: 'Tessitura Adda', kind: 'director', area: null, sinceIso: '2031-01-15' },
+  ],
+  owns: [
+    { companyId: 20, companyName: 'Corsanti Tessuti', stake: 0.512 }, { companyId: 31, companyName: 'Tessitura Adda', stake: about(0.2, 0.3) },
+    { companyId: 30, companyName: 'Lanificio Brenta', stake: 0.084 },
+  ],
+  wealth: about(310 * MLN, 390 * MLN),
+  pastRoles: [{ companyId: 20, companyName: 'Corsanti Tessuti', kind: 'ceo', area: null, fromIso: '1984-05-01', toIso: '2026-04-02' }],
+  life: [
+    { year: 1956, kind: 'born', companyId: null, name: null }, { year: 1984, kind: 'ceo', companyId: 20, name: 'Corsanti Tessuti' },
+    { year: 2001, kind: 'listed', companyId: 20, name: 'Corsanti Tessuti' }, { year: 2009, kind: 'director', companyId: null, name: 'Filatura Ollona' }, { year: 2014, kind: 'bankrupt', companyId: null, name: null },
+    { year: 2019, kind: 'richest', companyId: null, name: null, n: 12 }, { year: 2026, kind: 'chair', companyId: 20, name: 'Corsanti Tessuti' },
+    { year: 2028, kind: 'director', companyId: 30, name: 'Lanificio Brenta' }, { year: 2031, kind: 'director', companyId: 31, name: 'Tessitura Adda' }, { year: 2033, kind: 'fame', companyId: null, name: null, n: 3.5 },
+  ],
+});
+
+/** Twenty-four years and nothing to tell yet. */
+export const UNKNOWN = card({
+  id: 501, name: 'Nadia Oreggi', age: 24, bornIso: '2011-09-30', fameStars: 1, schooling: { level: 'diploma', field: 'product' },
+  family: { id: 61, name: 'Oreggi', relatives: [] }, life: [{ year: 2011, kind: 'born', companyId: null, name: null }],
+});
+
+/** Who founded a company that is still talked about. */
+export const FOUNDER_REMEMBERED = card({
+  id: 601, name: 'Guido Sartelli', age: 77, bornIso: '1951-01-20', alive: false, diedIso: '2028-11-03', fameStars: 3.5, abilities: [], wealthAtDeath: about(60 * MLN, 80 * MLN),
+  family: { id: 90, name: 'Sartelli', relatives: [{ id: 602, name: 'Lucia Sartelli', tie: 'relative' }] },
+  pastRoles: [
+    { companyId: 40, companyName: 'Officine Sartelli', kind: 'chair', area: null, fromIso: '2016-02-01', toIso: '2028-11-03' },
+    { companyId: 40, companyName: 'Officine Sartelli', kind: 'ceo', area: null, fromIso: '1979-02-01', toIso: '2016-02-01' },
+  ],
+  life: [
+    { year: 1951, kind: 'born', companyId: null, name: null }, { year: 1979, kind: 'ceo', companyId: 40, name: 'Officine Sartelli' }, { year: 1998, kind: 'listed', companyId: 40, name: 'Officine Sartelli' },
+    { year: 2016, kind: 'chair', companyId: 40, name: 'Officine Sartelli' }, { year: 2028, kind: 'died', companyId: null, name: null, n: 77 },
+  ],
+});
+
+/** Marked as bearing the name of a real person; the name itself is invented here. */
+export const REAL_NAME = card({
+  id: 701, name: 'Ottavio Prandelmi', age: 58, bornIso: '1977-05-05', fameStars: 5, realName: 'whole', attention: 70,
+  family: { id: 14, name: 'Prandelmi', relatives: [] },
+  roles: [{ companyId: 50, companyName: 'Prandelmi Energia', kind: 'ceo', area: null, sinceIso: '2026-01-01' }],
+  owns: [{ companyId: 50, companyName: 'Prandelmi Energia', stake: 0.21 }], wealth: about(1_900 * MLN, 2_400 * MLN),
+  life: [{ year: 2026, kind: 'ceo', companyId: 50, name: 'Prandelmi Energia' }],
+});
+
+export const MYSELF = card({
+  id: 801, name: 'Dario Venturoli', age: 34, bornIso: '2001-07-12', isPlayer: true, fameStars: 2, attention: 60, schooling: { level: 'degree', field: 'product' },
+  abilities: ABILITIES_FROM_OUTSIDE.map(({ ability: which, at, upTo }) => ability(which, { at, upTo, sureness: 'exact' })),
+  family: { id: 33, name: 'Venturoli', relatives: [] },
+  roles: [{ companyId: 60, companyName: 'Quadrivio', kind: 'ceo', area: null, sinceIso: '2033-03-01' }],
+  owns: [{ companyId: 60, companyName: 'Quadrivio', stake: 0.64 }, { companyId: 20, companyName: 'Corsanti Tessuti', stake: 0.004 }], wealth: exactly(2_350_000_00),
+  life: [{ year: 2001, kind: 'born', companyId: null, name: null }, { year: 2033, kind: 'founded', companyId: 60, name: 'Quadrivio' }],
+});
+
+/** Names as long as they come, and too many posts. */
+const LONG = 'Manifatture Riunite dell’Alto Adriatico e Figli';
+export const NAMES_AT_THE_LIMIT = card({
+  id: 901, name: 'Massimiliano-Alessandro Della Quercia Montefiascone', age: 61, bornIso: '1974-12-01', fameStars: 3, attention: 130, schooling: { level: 'top', field: 'finance' },
+  family: { id: 48, name: 'Della Quercia Montefiascone', relatives: [{ id: 902, name: 'Maria Guglielmina Della Quercia Montefiascone', tie: 'relative' }] },
+  roles: (['ceo', 'chair', 'director'] as const).map((kind, i) => ({ companyId: 70 + i, companyName: LONG, kind, area: null, sinceIso: '2030-10-10' })),
+  owns: [{ companyId: 70, companyName: LONG, stake: about(0.00004, 0.125) }], wealth: about(9_500_000_00, 14 * MLN),
+  life: [{ year: 2030, kind: 'ceo', companyId: 70, name: LONG }],
+});
+
+const face = (id: number, familyId: number, sex: 'm' | 'f', age: number): [number, FaceFacts] => [id, { look: bornLook(16, familyId, id), sex, age }];
+/** The faces of all of them, as the game would give them. */
+export const FACES: Faces = new Map([
+  face(401, 22, 'f', 80), face(402, 22, 'm', 52), face(403, 22, 'f', 47), face(404, 22, 'm', 76), face(501, 61, 'f', 24), face(601, 90, 'm', 77), face(602, 90, 'f', 45),
+  face(801, 33, 'm', 34), face(901, 48, 'm', 61), face(902, 48, 'f', 66), [701, { look: null, sex: 'm', age: 58 }],
+]);

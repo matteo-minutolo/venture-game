@@ -25,7 +25,7 @@ import { chairPlayer, insider, insiderBlind, insiderTrader, potentialFarmer } fr
 import { eventRaider } from '../tests/soak/events';
 import { playFlipper, TACTICS } from '../tests/soak/flipper';
 import {
-  flipFounder, founder, founderInvestor, ideaSeller, ideaShopper, ownPayer, poolPlayer, raiseAndClose, relativesSeller, resumeFounder, selfBuyer, serialFounder,
+  buyBackAndClose, flipFounder, founder, founderInvestor, ideaSeller, ideaShopper, ownPayer, poolPlayer, raiseAndClose, relativesSeller, resumeFounder, selfBuyer, serialFounder,
 } from '../tests/soak/founders';
 import type { FounderRule } from '../tests/soak/founders';
 import { famous, playFounder, wellConnected } from '../tests/soak/foundlife';
@@ -147,6 +147,7 @@ const PLAYS: Record<string, Play> = {
   relatives: founding(relativesSeller, { start: 'medium', arrange: wellConnected }),
   ideaShopper: founding(ideaShopper, { start: 'medium' }),
   raiseAndClose: founding(raiseAndClose),
+  buyBackAndClose: founding(buyBackAndClose, { arrange: famous }),
   ownPayer: founding(ownPayer),
   selfBuyer: founding(selfBuyer({}), { start: 'medium' }),
   poolPlayer: founding(poolPlayer, { start: 'medium' }),
@@ -163,7 +164,7 @@ const SETS: Record<string, string> = {
   board: 'replaceCeo,dividend,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,famousPrivate,famousListed,saleFollower,courseControl,controlStrip,seatBuyer,seatToggler',
   listed: 'passageBefore,passageAfter,passageSettled,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,index',
   career: 'chair180,chair730,farmer,insiderTrader,insider,insiderBlind,boardCeo,payAndFail,payAndLeave,postCollector,cheapRound,fairRound,cheapResigner,selfDealer,cardSeller,cardResigner,cardListed,cardNews,giantSaver,jobHopper,jobYear,offerTrader,seatSwitcher,farmerAtWork,oneJob',
-  founder: 'flipFounder,flipFounderBig,serialFounder,serialChooses,serialRaises,serialFamous,ideaSeller,relatives,ideaShopper,raiseAndClose,ownPayer,selfBuyer,poolPlayer,resumeDay,resumeStays,resumeNone,founderLeast,founderMost,founderInvestor',
+  founder: 'flipFounder,flipFounderBig,serialFounder,serialChooses,serialRaises,serialFamous,ideaSeller,relatives,ideaShopper,raiseAndClose,buyBackAndClose,ownPayer,selfBuyer,poolPlayer,resumeDay,resumeStays,resumeNone,founderLeast,founderMost,founderInvestor',
   choice: 'careful,outsider,momentum,sectorReader,contrarian,stars,random',
 };
 

@@ -115,12 +115,15 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
         before.set(f.id, was);
       }
       if (story.fate !== null) continue;
-      seen.putIn += f.own - was.own;
+      let bought = 0;
       for (const n of w.news) {
         if (n.id < read || n.companyId !== f.id) continue;
         if (n.kind === 'playerTrade' && n.data.side === 'sell') took(Number(n.data.shares) * Number(n.data.pricePerShare), was.grown);
+        if (n.kind === 'playerTrade' && n.data.side === 'buy') bought += Number(n.data.shares) * Number(n.data.pricePerShare);
         if (n.kind === 'playerDividend') took(Number(n.data.gross), was.grown);
       }
+      // What goes to the company may be told as a purchase too: it is counted once.
+      seen.putIn += Math.max(bought, f.own - was.own);
       if (c === undefined) {
         const { fate, acquirerId } = w.tombstones[f.id]!;
         [story.fate, story.ended] = [fate, day - story.born];

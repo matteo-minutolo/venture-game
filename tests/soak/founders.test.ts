@@ -7,7 +7,7 @@
  */
 import { expect, it } from 'vitest';
 import {
-  flipFounder, founder, founderInvestor, ideaSeller, ideaShopper, ownPayer, poolPlayer, raiseAndClose, relativesSeller, resumeFounder, selfBuyer, serialFounder,
+  buyBackAndClose, flipFounder, founder, founderInvestor, ideaSeller, ideaShopper, ownPayer, poolPlayer, raiseAndClose, relativesSeller, resumeFounder, selfBuyer, serialFounder,
 } from './founders';
 import type { FounderRule, Serial } from './founders';
 import { famous, playFounders, tellOfHonest, timesDone, triedIn, wellConnected } from './foundlife';
@@ -106,6 +106,13 @@ it.each(WHO)('who raises money and closes, or has it paid out, takes none of it 
   expect(games.reduce((sum, { closedAgainst }) => sum + closedAgainst, 0)).toBe(0);
   expectTried(games, { founded: 1 });
   if (arrange !== undefined) expectRaised(games, { 'closing asked for': 1, 'closing refused': 10, 'dividends refused': 1 });
+}, LONG);
+
+it('who buys back what investors have had, to close the company alone with their money in it, gains nothing', () => {
+  const games = playFounders('buy back and close', buyBackAndClose, soakSeeds(SEEDS), { arrange: famous });
+  expectBackAtMost(games, 1);
+  // Whether anybody sells is what the rules decide.
+  expectRaised(games, { founded: 1, 'shares asked back': 3 });
 }, LONG);
 
 it.each(WHO)('who pays themself all they can and lets the company fail makes no fortune and is thought less of (%s)', (who, arrange) => {

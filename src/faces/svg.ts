@@ -11,14 +11,20 @@ function nameOf(text: string): string {
   return h.toString(36);
 }
 
-/** What goes inside the <svg>. Names inside come from what they stand for: the same twice on a page is the same thing. */
+/** Stands for the name of the picture until all of it is written; no number, colour or small picture has it. */
+const OWN = '~';
+
+/**
+ * What goes inside the <svg>. Names inside hold for the whole page, where many pictures may be: they begin with
+ * a name made from all of this picture, so that no other one can answer for it, and the same picture always has the same.
+ */
 export function markup(drawing: Drawing): string {
   let defs = '', grain = GRAIN;
-  const made = new Set<string>();
+  const made = new Map<string, string>();
   const define = (body: string, wrap: (id: string) => string): string => {
-    const id = `f${nameOf(body)}`;
-    if (!made.has(id)) {
-      made.add(id);
+    let id = made.get(body);
+    if (id === undefined) {
+      made.set(body, id = `f${OWN}${made.size.toString(36)}`);
       defs += wrap(id);
     }
     return `url(#${id})`;
@@ -48,7 +54,7 @@ export function markup(drawing: Drawing): string {
       if (inside === '') return '';
       const cut = item.clip === undefined ? '' : ` clip-path="${define(item.clip, (id) => `<clipPath id="${id}"><path d="${item.clip}"/></clipPath>`)}"`;
       const turn = item.mirror ? ` transform="matrix(-1 0 0 1 ${2 * MIDDLE * (grain / GRAIN)} 0)"` : item.turn === undefined ? '' : ` transform="rotate(${[item.turn[0].toFixed(2), ...item.turn.slice(1).map((x) => Math.round(x * grain))].join(' ')})"`;
-      const soft = item.blur === undefined ? '' : ` filter="${define(`b${item.blur}`, (id) => `<filter id="${id}" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${Math.round(item.blur! * grain)}"/></filter>`)}"`;
+      const soft = item.blur === undefined ? '' : ` filter="${define(`b${Math.round(item.blur * grain)}`, (id) => `<filter id="${id}" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${Math.round(item.blur! * grain)}"/></filter>`)}"`;
       return `<g${cut}${turn}${soft}${item.fade === undefined ? '' : ` opacity="${item.fade}"`}>${inside}</g>`;
     }
     if ('image' in item) {
@@ -60,5 +66,6 @@ export function markup(drawing: Drawing): string {
     return `<path d="${d}"${fill === undefined ? '' : ` fill="${paint(fill)}"`}${stroke === undefined ? '' : ` stroke="${stroke}" stroke-width="${Math.round((width ?? 1) * grain)}"`}${opacity === undefined ? '' : ` opacity="${Math.round(opacity * 100) / 100}"`}/>`;
   }).join('');
   const body = write(drawing);
-  return `${defs === '' ? '' : `<defs>${defs}</defs>`}<g fill="none" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
+  const picture = `${defs === '' ? '' : `<defs>${defs}</defs>`}<g fill="none" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
+  return picture.replaceAll(OWN, `${nameOf(picture)}-`);
 }

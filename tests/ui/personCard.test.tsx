@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
+import { personCard } from '../../src/i18n/person';
 import { PersonCard } from '../../src/ui/components/person/PersonCard';
 import { hueOf, initialsOf } from '../../src/ui/components/person/familyLook';
 import { outfitOf } from '../../src/ui/components/person/view';
@@ -30,11 +31,38 @@ describe('the card of a person', () => {
     const story = part('person-story');
     const years = [...story.querySelectorAll('.life-year')].map((x) => x.textContent);
     expect(years.slice(0, 3)).toEqual(['1956', '1984', '2001']);
-    expect(story.textContent).toContain('Fonda Corsanti Tessuti');
+    expect(story.textContent).toContain('Diventa amministratore delegato di Corsanti Tessuti');
+    expect(story.textContent).toContain('La sua fama arriva a 3,5 stelle');
     expect(story.textContent).toContain('Sale al numero 12 fra le persone più ricche');
     expect(story.textContent).toContain('Vede fallire un’azienda di cui non resta il nome');
     expect(within(story).queryByRole('link', { name: 'Filatura Ollona' })).toBeNull();
     expect(within(story).getByRole('link', { name: 'Lanificio Brenta' }).getAttribute('href')).toBe('#/azienda/30');
+  });
+
+  test('counts one star as one', () => {
+    show({ ...UNKNOWN, life: [{ year: 2030, kind: 'fame', companyId: null, name: null, n: 1 }] });
+    expect(part('person-story').textContent).toContain('La sua fama arriva a 1 stella');
+    expect(part('person-story').textContent).not.toContain('stelle');
+  });
+
+  test('says who of the relatives is dead, and shows many of them only when asked', () => {
+    show(TYCOON);
+    const said = () => within(part('person-relatives')).getAllByRole('listitem').map((li) => li.textContent);
+    expect(said().map((x) => x!.includes('non è più in vita'))).toEqual([false, false, true]);
+    cleanup();
+    const many = Array.from({ length: 30 }, (_, i) => ({ id: 2000 + i, name: `Zeno Corsanti ${i}`, tie: 'relative' as const }));
+    show({ ...TYCOON, family: { ...TYCOON.family, relatives: many } });
+    expect(said()).toHaveLength(8);
+    fireEvent.click(within(part('person-relatives')).getByRole('button', { name: 'Mostra gli altri 22' }));
+    expect(said()).toHaveLength(30);
+    expect(within(part('person-relatives')).queryByRole('button')).toBeNull();
+  });
+
+  test('does not promise a part that may be next to nothing', () => {
+    show(NAMES_AT_THE_LIMIT);
+    expect(part('person-owns').textContent).toContain('fino al 12,5%');
+    expect(part('person-owns').textContent).not.toContain('<');
+    expect(['0,5%', '1,2%', '8,4%', '11,0%', '18,0%', '85,0%'].map(personCard.upTo)).toEqual(['fino allo 0,5%', 'fino all’1,2%', 'fino all’8,4%', 'fino all’11,0%', 'fino al 18,0%', 'fino all’85,0%']);
   });
 
   test('says in one line that little is known, and promises nothing', () => {

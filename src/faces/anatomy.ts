@@ -2,7 +2,7 @@
  * From the genes, the sex and the age to the measures of a head, in centimetres: the eyes are at 0,
  * the chin at about 11, the top of the skull at about -11.5.
  */
-import { GENES } from '../engine/looks';
+import { GENES, readLook } from '../engine/looks';
 import type { GeneId, Look } from '../engine/looks';
 
 export type Sex = 'm' | 'f';
@@ -33,8 +33,8 @@ export interface Anatomy {
   gene: Record<GeneId, number>;
   /** The same steps, from -1 to 1. */
   part: Record<GeneId, number>;
-  /** Always the same draws for the same look: `draw(i)` is between 0 and 1. */
-  draw: (i: number) => number;
+  /** Always the same draws for the same person, between 0 and 1. */
+  draw: Draw;
   /** How far the head is turned, nods and leans; `mirrored` who looks the other way. */
   yaw: number; pitch: number; roll: number; mirrored: boolean;
   /** The expression: how far the corners of the mouth rise, and how much the eyes narrow. */
@@ -49,6 +49,8 @@ export interface Anatomy {
   grey: number;
   /** 0 to 1: how far the hair has gone back, 1 for a bald top. */
   bald: number;
+  /** 0 until sixty-four, 1 at ninety: skin gone thin, less flesh under it. */
+  late: number;
   /** Who wears glasses, from an age on. */
   glasses: boolean;
   /** For the clothes, in units of ten centimetres or so. */
@@ -61,10 +63,20 @@ export const smoothstep = (lo: number, hi: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-function drawsOf(look: string): (i: number) => number {
-  let h = 2166136261;
-  for (let i = 0; i < look.length; i++) h = Math.imul(h ^ look.charCodeAt(i), 16777619);
-  return (i) => {
+/**
+ * What the genes do not say. Each draw has a name of its own and hangs on the person's seed alone, never on
+ * a gene: a change of hair colour, or a gene added one day, moves nothing else. A name never changes its use.
+ */
+export type Draw = (what: string, i?: number) => number;
+function drawsOf(seed: string): Draw {
+  const starts = new Map<string, number>();
+  return (what, i = 0) => {
+    let h = starts.get(what);
+    if (h === undefined) {
+      h = 2166136261;
+      for (const text of [seed, '/', what]) for (let k = 0; k < text.length; k++) h = Math.imul(h ^ text.charCodeAt(k), 16777619);
+      starts.set(what, h);
+    }
     let x = (h ^ Math.imul(i + 1, 0x9e3779b9)) >>> 0;
     x = Math.imul(x ^ (x >>> 16), 0x85ebca6b);
     x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
@@ -78,32 +90,35 @@ export interface Expression { warm?: number; keen?: number }
 export function anatomyOf(look: Look, sex: Sex, years: number, expression: Expression = {}): Anatomy {
   const gene = {} as Record<GeneId, number>;
   const part = {} as Record<GeneId, number>;
+  const { seed, genes } = readLook(look);
   GENES.forEach(({ id, steps }, i) => {
-    gene[id] = parseInt(look[i]!, 36);
+    gene[id] = genes[i]!;
     part[id] = (2 * gene[id]) / (steps - 1) - 1;
   });
   // Dark skin and coiled hair often go together, not always.
   if (gene.skin >= 7 && gene.hairKind % 2 === 1) gene.hairKind = 4;
   const age = clamp(Math.round((Number.isFinite(years) ? years : 40) / 5) * 5, 20, 95);
   const old = clamp((age - 33) / 58) ** 0.75, young = 1 - smoothstep(20, 42, age);
-  const draw = drawsOf(look);
+  const draw = drawsOf(seed);
   const m = sex === 'm' ? 1 : 0, f = 1 - m;
   const { shape, jaw, cheekbones, eyeSize, eyeSlant, brows, noseLength, noseWidth, mouth, build } = part;
+  const late = smoothstep(64, 92, age);
   // The middle of life adds some weight, the end takes it away.
   const middle = smoothstep(26, 52, age) * (1 - smoothstep(68, 92, age));
   const fat = clamp(0.38 - 0.1 * m * young + 0.42 * build + (0.26 + 0.1 * m) * middle - 0.25 * smoothstep(66, 90, age), 0, 1.1);
-  const gaunt = clamp(0.26 - 0.32 * build - 0.2 * young + 0.38 * smoothstep(50, 88, age) - 0.25 * middle);
+  const gaunt = clamp(0.26 - 0.32 * build - 0.2 * young + 0.38 * smoothstep(50, 88, age) + 0.22 * late - 0.25 * middle);
   const early = gene.greying / 5;
-  const greyFrom = 45 - 17 * early + 5 * draw(1);
-  // Not every man loses his hair: about half of them, the more the earlier it turns grey.
-  const loses = m * clamp(1.5 * draw(2) + 0.35 * early - 0.55);
+  const greyFrom = 45 - 17 * early + 5 * draw('grey from');
+  // Nearly every man loses some hair, few all of it: from an age of his own, over fifteen to twenty-five years, up to an end of his own.
+  const end = m * clamp(1.15 * draw('hair loss end') ** 1.5 + 0.1 * (early - 0.5));
+  const lossFrom = 27 + 26 * draw('hair loss from') - 5 * early, lossOver = 15 + 10 * draw('hair loss years');
   const moved = (x: number | undefined) => 0.6 * (Number.isFinite(x) ? clamp(x!, -1, 1) : 0);
   const warm = clamp(gene.mood / 5 + moved(expression.warm)), keen = clamp(gene.gaze / 4 + moved(expression.keen));
   // The mouth at rest: grave and straight, pursed, wry, a closed smile, or an open one that shows the teeth.
   // It all moves with `warm`, so that a trait or a moment can bring anyone from one to the other.
-  const habit = draw(60), open = smoothstep(0.72, 1, warm + 0.3 * (draw(61) - 0.5));
-  const purse = habit > 0.68 ? (0.55 + 0.45 * draw(62)) * (1 - smoothstep(0.45, 0.75, warm)) : 0;
-  const wry = habit < 0.34 ? (draw(62) < 0.5 ? -1 : 1) * (1 - open) * smoothstep(0.1, 0.3, warm) : 0;
+  const habit = draw('mouth habit'), open = smoothstep(0.72, 1, warm + 0.3 * (draw('mouth open') - 0.5));
+  const purse = habit > 0.68 ? (0.55 + 0.45 * draw('mouth purse')) * (1 - smoothstep(0.45, 0.75, warm)) : 0;
+  const wry = habit < 0.34 ? (draw('mouth side') < 0.5 ? -1 : 1) * (1 - open) * smoothstep(0.1, 0.3, warm) : 0;
   const smile = Math.max(0.012, (0.02 + 0.36 * warm ** 1.6 + 0.12 * Math.abs(wry) + 0.16 * open) * (1 - 0.7 * purse) - 0.04 * old);
   const chinY = 10.65 + 0.65 * shape + 0.75 * m - 0.1 * young;
   const noseY = 4.4 + 0.38 * noseLength + 0.2 * m + 0.25 * old;
@@ -116,31 +131,32 @@ export function anatomyOf(look: Look, sex: Sex, years: number, expression: Expre
     cheek: 6.35 - 0.32 * shape + 0.16 * cheekbones + 0.32 * m + 0.3 * (fat - 0.4),
     jaw: 4.65 + 0.42 * jaw + 0.95 * m - 0.12 * shape + 0.75 * (fat - 0.4),
     gonion: 5.9 + 0.35 * m + 0.2 * shape, chinY,
-    chinW: 0.8 + 0.36 * jaw + 0.65 * m + 0.2 * (fat - 0.4), chinOut: 0.15 * m + 0.5 * (draw(7) - 0.5),
+    chinW: 0.8 + 0.36 * jaw + 0.65 * m + 0.2 * (fat - 0.4), chinOut: 0.15 * m + 0.5 * (draw('chin out') - 0.5),
     brow: 0.1 + 0.34 * m + 0.06 * brows,
     eyeX: 3.18 - 0.07 * shape + 0.05 * m, eyeZ: 6.62,
     noseY, noseOut: 10.95 + 0.38 * noseLength + 0.45 * m + 0.15 * old,
     noseW: 1.5 + 0.32 * noseWidth + 0.25 * m + 0.08 * old, bridge: 0.5 + 0.1 * noseWidth + 0.1 * m,
-    hump: 0.75 * (draw(5) - 0.38) * (0.7 + 0.5 * m), tipR: 0.78 + 0.1 * noseWidth + 0.1 * m + 0.05 * old,
+    hump: 0.75 * (draw('nose hump') - 0.38) * (0.7 + 0.5 * m), tipR: 0.78 + 0.1 * noseWidth + 0.1 * m + 0.05 * old,
     wry, gap: 0.68 * open, tight: 0.14 * purse + 0.06 * Math.abs(wry),
     mouthY, mouthW: 2.38 + 0.14 * mouth + 0.2 * m + 0.16 * warm + 0.42 * open - 0.38 * purse, lipUp, lipDown, lipOut: 0.12 * mouth + 0.16 * purse + 0.1 * (1 - old), smile,
-    sag: 0.9 * old, fold: 0.02 + 0.24 * old + 0.05 * middle + 0.05 * warm + 0.09 * open + 0.04 * (fat - 0.4), marionette: 0.14 * smoothstep(0.25, 1, old),
-    bags: 0.02 + 0.03 * middle + 0.2 * smoothstep(0.1, 0.9, old) * (0.6 + 0.8 * draw(8)), tear: 0.16 * old ** 1.5, jowl: 0.42 * smoothstep(0.3, 1, old) * (0.5 + fat), frown: 0.12 * smoothstep(0.2, 0.9, old) + 0.05 * keen,
-    neckR: 4.05 + 1.7 * m + 0.7 * (fat - 0.4) - 0.35 * smoothstep(70, 92, age),
+    sag: 0.9 * old + 0.3 * late, fold: 0.02 + 0.24 * old + 0.05 * middle + 0.05 * warm + 0.09 * open + 0.04 * (fat - 0.4), marionette: 0.14 * smoothstep(0.25, 1, old),
+    bags: 0.02 + 0.03 * middle + 0.2 * smoothstep(0.1, 0.9, old) * (0.6 + 0.8 * draw('bags')), tear: 0.16 * old ** 1.5, jowl: 0.42 * smoothstep(0.3, 1, old) * (0.5 + fat), frown: 0.12 * smoothstep(0.2, 0.9, old) + 0.05 * keen,
+    neckR: 4.05 + 1.7 * m + 0.7 * (fat - 0.4) - 0.5 * late,
   };
   return {
-    warm, keen, smile, mirrored: draw(6) < 0.4,
-    sex, age, old, young, gene, part, draw, form,
-    yaw: 0.16 + 0.4 * draw(3), pitch: 0.12 * (draw(9) - 0.45), roll: 6 * (draw(4) - 0.5),
+    warm, keen, smile, mirrored: draw('looks away') < 0.4,
+    sex, age, old, young, late, gene, part, draw, form,
+    yaw: 0.16 + 0.4 * draw('yaw'), pitch: 0.12 * (draw('pitch') - 0.45), roll: 6 * (draw('roll') - 0.5),
     eyeW: 1.6 + 0.09 * eyeSize - 0.02 * m + 0.07 * f,
-    eyeUp: (0.78 + 0.09 * eyeSize - 0.12 * m + 0.08 * young) * (1 - 0.24 * old) * (1.02 - 0.2 * keen),
+    eyeUp: (0.78 + 0.09 * eyeSize - 0.12 * m + 0.08 * young) * (1 - 0.2 * old - 0.1 * late) * (1.02 - 0.2 * keen),
     eyeDown: (0.42 + 0.05 * eyeSize) * (1.02 - 0.14 * warm - 0.12 * open - 0.12 * keen),
     slant: 0.1 + 0.16 * eyeSlant + 0.08 * f - 0.14 * old,
-    lidShown: 0.4 - 0.12 * m - 0.1 * old + 0.16 * (draw(10) - 0.5), hood: clamp(0.15 * m + 0.75 * old + 0.3 * (draw(12) - 0.5)),
-    browY: -2.0 - 0.28 * f + 0.1 * m - 0.08 * brows + 0.25 * old * f + 0.12 * keen, browThick: 0.42 + 0.12 * brows + 0.26 * m, browArch: 0.42 - 0.16 * brows - 0.2 * m,
+    lidShown: 0.4 - 0.12 * m - 0.1 * old - 0.06 * late + 0.16 * (draw('lid shown') - 0.5), hood: clamp(0.15 * m + 0.7 * old + 0.3 * late + 0.3 * (draw('hood') - 0.5)),
+    browY: -2.0 - 0.28 * f + 0.1 * m - 0.08 * brows + 0.25 * old * f + 0.12 * keen, browThick: (0.42 + 0.12 * brows + 0.26 * m) * (1 - 0.2 * late), browArch: 0.42 - 0.16 * brows - 0.2 * m,
     grey: smoothstep(greyFrom, greyFrom + 38, age),
-    bald: clamp(loses * 1.25) * smoothstep(26, 76 - 14 * early, age),
-    glasses: draw(50) < 0.16 || (age >= 45 && draw(50) < 0.42),
+    // Even steps: a face changes every five years, and never by more than a third of the way.
+    bald: end * clamp((age - lossFrom) / lossOver),
+    glasses: draw('glasses') < 0.16 || (age >= 45 && draw('glasses') < 0.42),
     neck: 0.34 + 0.13 * m + 0.07 * (fat - 0.4) - 0.03 * smoothstep(70, 92, age), shoulders: 1.66 + 0.24 * m + 0.22 * (fat - 0.4) - 0.08 * old,
   };
 }

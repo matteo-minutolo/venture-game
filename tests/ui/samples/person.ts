@@ -44,7 +44,7 @@ const card = (change: Partial<PersonCardView>): PersonCardView => ({
 /** Eighty years, four companies, a family. */
 export const TYCOON = card({
   id: 401, name: 'Elvira Corsanti', age: 80, bornIso: '1956-03-14', fameStars: 4.5, attention: 85, schooling: { level: 'degree', field: 'lead' },
-  family: { id: 22, name: 'Corsanti', relatives: [{ id: 402, name: 'Fabrizio Corsanti', tie: 'relative' }, { id: 403, name: 'Marina Corsanti', tie: 'relative' }, { id: 404, name: 'Renato Corsanti', tie: 'relative' }] },
+  family: { id: 22, name: 'Corsanti', relatives: [{ id: 402, name: 'Fabrizio Corsanti', tie: 'relative' }, { id: 403, name: 'Marina Corsanti', tie: 'relative' }, { id: 404, name: 'Renato Corsanti', tie: 'relative', isDead: true }] },
   roles: [
     { companyId: 20, companyName: 'Corsanti Tessuti', kind: 'chair', area: null, sinceIso: '2026-04-02' },
     { companyId: 30, companyName: 'Lanificio Brenta', kind: 'director', area: null, sinceIso: '2028-06-01' },
@@ -57,10 +57,10 @@ export const TYCOON = card({
   wealth: about(310 * MLN, 390 * MLN),
   pastRoles: [{ companyId: 20, companyName: 'Corsanti Tessuti', kind: 'ceo', area: null, fromIso: '1984-05-01', toIso: '2026-04-02' }],
   life: [
-    { year: 1956, kind: 'born', companyId: null, name: null }, { year: 1984, kind: 'founded', companyId: 20, name: 'Corsanti Tessuti' }, { year: 1984, kind: 'ceo', companyId: 20, name: 'Corsanti Tessuti' },
-    { year: 2001, kind: 'listed', companyId: 20, name: 'Corsanti Tessuti' }, { year: 2009, kind: 'bought', companyId: null, name: 'Filatura Ollona' }, { year: 2014, kind: 'bankrupt', companyId: null, name: null },
+    { year: 1956, kind: 'born', companyId: null, name: null }, { year: 1984, kind: 'ceo', companyId: 20, name: 'Corsanti Tessuti' },
+    { year: 2001, kind: 'listed', companyId: 20, name: 'Corsanti Tessuti' }, { year: 2009, kind: 'director', companyId: null, name: 'Filatura Ollona' }, { year: 2014, kind: 'bankrupt', companyId: null, name: null },
     { year: 2019, kind: 'richest', companyId: null, name: null, n: 12 }, { year: 2026, kind: 'chair', companyId: 20, name: 'Corsanti Tessuti' },
-    { year: 2028, kind: 'director', companyId: 30, name: 'Lanificio Brenta' }, { year: 2031, kind: 'director', companyId: 31, name: 'Tessitura Adda' }, { year: 2033, kind: 'fame', companyId: null, name: null, n: 4 },
+    { year: 2028, kind: 'director', companyId: 30, name: 'Lanificio Brenta' }, { year: 2031, kind: 'director', companyId: 31, name: 'Tessitura Adda' }, { year: 2033, kind: 'fame', companyId: null, name: null, n: 3.5 },
   ],
 });
 
@@ -79,7 +79,7 @@ export const FOUNDER_REMEMBERED = card({
     { companyId: 40, companyName: 'Officine Sartelli', kind: 'ceo', area: null, fromIso: '1979-02-01', toIso: '2016-02-01' },
   ],
   life: [
-    { year: 1951, kind: 'born', companyId: null, name: null }, { year: 1979, kind: 'founded', companyId: 40, name: 'Officine Sartelli' }, { year: 1998, kind: 'listed', companyId: 40, name: 'Officine Sartelli' },
+    { year: 1951, kind: 'born', companyId: null, name: null }, { year: 1979, kind: 'ceo', companyId: 40, name: 'Officine Sartelli' }, { year: 1998, kind: 'listed', companyId: 40, name: 'Officine Sartelli' },
     { year: 2016, kind: 'chair', companyId: 40, name: 'Officine Sartelli' }, { year: 2028, kind: 'died', companyId: null, name: null, n: 77 },
   ],
 });

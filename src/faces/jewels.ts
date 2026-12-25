@@ -16,11 +16,11 @@ const FRAMES = [['#5b3a22', 1.05], ['#1d1a1a', 1.05], ['#8b8f95', 0.5], ['#b08a4
 
 /** Frames that stand before the eyes; their arms go back to the ears. */
 export function eyeglasses({ a, put }: Head, page: boolean): Shape[] {
-  const [frame, width] = FRAMES[Math.floor((a.sex === 'm' ? 4.4 : 6) * a.draw(51))]!;
-  const shape = Math.floor(6 * a.draw(52));
+  const [frame, width] = FRAMES[Math.floor((a.sex === 'm' ? 4.4 : 6) * a.draw('frame colour'))]!;
+  const shape = Math.floor(6 * a.draw('frame shape'));
   const [w, h, square, cat] = LENSES[a.sex === 'm' && shape === 3 ? 1 : shape]!;
   // Some frames hold the lenses from above only.
-  const half = width < 0.9 && a.draw(53) < 0.4, { eyeX, eyeZ, cheek } = a.form, wide = page ? width : width * 1.5;
+  const half = width < 0.9 && a.draw('frame half') < 0.4, { eyeX, eyeZ, cheek } = a.form, wide = page ? width : width * 1.5;
   const P = (x: number, y: number): Point => put(x, y, eyeZ + 3.0 - 0.055 * x * x);
   const lens = (s: 1 | -1) => along(19, (q): Point => {
     const t = (2 * Math.PI * q * 19) / 20, [c, d] = [Math.cos(t), Math.sin(t)], x = w * Math.sign(c) * Math.abs(c) ** square;
@@ -44,11 +44,11 @@ export function eyeglasses({ a, put }: Head, page: boolean): Shape[] {
 const FREE: readonly CutName[] = ['shorn', 'fade', 'pixie', 'chignon', 'highBun', 'puff', 'tail', 'crown'];
 export function earrings(head: Head, cut: CutName, means: Means): Shape[] {
   const { a } = head;
-  if (a.sex === 'm' || !FREE.includes(cut) || a.draw(55) < 0.25) return [];
+  if (a.sex === 'm' || !FREE.includes(cut) || a.draw('earrings') < 0.25) return [];
   const [x, y] = earOf(head, -1).lobe;
-  const metal = a.draw(56) < 0.65 ? '#d9b264' : '#c9ced2', kind = a.draw(57), U = UNIT / 2.75;
+  const metal = a.draw('metal') < 0.65 ? '#d9b264' : '#c9ced2', kind = a.draw('earring kind'), U = UNIT / 2.75;
   if (kind < 0.35) return [{ d: disc(x, y, 0.95 * U), fill: means === 'rich' ? '#f2ece2' : metal }, { d: disc(x + 0.3, y - 0.3, 0.3), fill: '#ffffff', opacity: 0.8 }];
   if (kind < 0.6) return [{ d: disc(x, y + 2.6, 1.7, 2.7), stroke: metal, width: 0.6 }, { d: line([[x + 1.2, y + 0.9], [x + 1.65, y + 2.4], [x + 1.4, y + 4]]), stroke: '#fff6e0', width: 0.25, opacity: 0.8 }];
-  const stone = means === 'rich' ? ['#3f7d68', '#7a2f3d', '#f2ece2', '#35567d'][Math.floor(4 * a.draw(58))]! : metal;
+  const stone = means === 'rich' ? ['#3f7d68', '#7a2f3d', '#f2ece2', '#35567d'][Math.floor(4 * a.draw('stone'))]! : metal;
   return [{ d: line([[x, y], [x, y + 2.4]]), stroke: metal, width: 0.45 }, { d: disc(x, y + 3.4, 0.95, 1.45), fill: stone }, { d: disc(x + 0.25, y + 2.9, 0.28), fill: '#ffffff', opacity: 0.7 }];
 }

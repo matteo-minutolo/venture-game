@@ -1,5 +1,5 @@
 /** From the numbers of a face to its picture. The same numbers always make the same picture. */
-import { GENES, isLook } from '../engine/looks';
+import { FACE_GENERATOR, GENES, isLook, SEED_LENGTH } from '../engine/looks';
 import type { Look } from '../engine/looks';
 import { anatomyOf } from './anatomy';
 import type { Expression, Sex } from './anatomy';
@@ -9,7 +9,7 @@ import type { Outfit, Size } from './sizes';
 import { markup } from './svg';
 
 /** For numbers that are not a face: one in the middle of every scale, never an error. */
-const PLAIN: Look = GENES.map(({ steps }) => Math.floor(steps / 2).toString(36)).join('');
+const PLAIN: Look = FACE_GENERATOR + '0'.repeat(SEED_LENGTH) + GENES.map(({ steps }) => Math.floor(steps / 2).toString(36)).join('');
 
 /** Pictures already made: a list that scrolls or is sorted again draws none twice. */
 const made = new Map<string, string>();
@@ -17,7 +17,11 @@ const made = new Map<string, string>();
 const MOST_KEPT = 12_000_000;
 let kept = 0;
 
-/** What is not in the numbers of the face: the clothes for a role and a purse, and a mood that is not the usual one. */
+/**
+ * What is not in the numbers of the face: the clothes for a role and a purse, and a mood that is not the usual one.
+ * Only the large portrait of a person's own card is told of role and purse; lists, relatives and events draw everybody
+ * in their everyday clothes, so that a small picture of someone is the same wherever it is.
+ */
 export interface Manner extends Expression, Partial<Outfit> {}
 
 function asked(look: Look, sex: Sex, age: number, size: Size, { dress = 'smart', means = 'comfortable', warm = 0, keen = 0 }: Manner) {
@@ -26,13 +30,23 @@ function asked(look: Look, sex: Sex, age: number, size: Size, { dress = 'smart',
   return { anatomy, outfit: { dress, means }, key: [sound, anatomy.sex, anatomy.age, size, dress, means, warm, keen].join() };
 }
 
+/** Asked for again: it goes to the end of the line, and the ones nobody asks for are dropped first. */
+function recall(key: string): string | undefined {
+  const picture = made.get(key);
+  if (picture !== undefined) {
+    made.delete(key);
+    made.set(key, picture);
+  }
+  return picture;
+}
+
 /** The picture of a face if it is already made: asking costs nothing. */
-export const knownFace = (look: Look, sex: Sex, age: number, size: Size, manner: Manner = {}): string | null => made.get(asked(look, sex, age, size, manner).key) ?? null;
+export const knownFace = (look: Look, sex: Sex, age: number, size: Size, manner: Manner = {}): string | null => recall(asked(look, sex, age, size, manner).key) ?? null;
 
 /** What goes inside the <svg> of a face. */
 export function drawFace(look: Look, sex: Sex, age: number, size: Size, manner: Manner = {}): string {
   const { anatomy, outfit, key } = asked(look, sex, age, size, manner);
-  const known = made.get(key);
+  const known = recall(key);
   if (known !== undefined) return known;
   const picture = markup(size === 'row' ? small(anatomy, outfit) : painted(anatomy, size, outfit));
   made.set(key, picture);

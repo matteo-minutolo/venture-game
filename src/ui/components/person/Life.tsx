@@ -1,15 +1,17 @@
 /** A life, year by year: only what everybody could see. */
-import { fmtNumber } from '../../../i18n/format';
+import { fmtNumber, fmtStars } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
 import { personCard as t } from '../../../i18n/person';
 import { Link } from '../Link';
 import { Panel } from '../Panel';
 import type { LifeLine } from './view';
 
+const starsText = (n: number) => (n === 1 ? t.star : fill(t.stars, { n: fmtStars(n) }));
+
 function Fact({ line: { kind, companyId, name, n }, isMine }: { line: LifeLine; isMine: boolean }) {
   const words = (isMine ? t.myLife : t.life)[kind];
   const [before, after] = words.split('{name}');
-  if (after === undefined) return <>{fill(words, { n: n === undefined ? '' : fmtNumber(n) })}</>;
+  if (after === undefined) return <>{fill(words, { n: n === undefined ? '' : kind === 'fame' ? starsText(n) : fmtNumber(n) })}</>;
   return (
     <>
       {before}

@@ -1,13 +1,13 @@
 /** Faces as pictures: always the same, light, different from one another, and safe whatever comes in. */
-import { createHash } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { bornLook, GENES } from '../../src/engine/looks';
+import { bornLook, GENES, SEED_LENGTH, withGene } from '../../src/engine/looks';
 import { anatomyOf } from '../../src/faces/anatomy';
 import { drawFace } from '../../src/faces/draw';
 import type { Manner } from '../../src/faces/draw';
 import { Face } from '../../src/faces/Face';
+import { beardOf } from '../../src/faces/beard';
 import { cutOf } from '../../src/faces/hairdo';
 import { headOf } from '../../src/faces/features';
 import { viewOf } from '../../src/faces/light';
@@ -26,7 +26,13 @@ const fresh = (look: string, sex: 'm' | 'f', age: number, size: (typeof sizes)[n
 const NUMBERS = /NaN|Infinity|undefined|null/;
 /** Without the small pictures inside, whose letters may spell anything. */
 const bare = (svg: string) => svg.replaceAll(/base64,[A-Za-z0-9+/=]*/g, '');
-const hashOf = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 12);
+/** What a picture is made of, to be told from another without its last digits, which are of the machine: its parts, its numbers, and their mean. */
+const measureOf = (svg: string) => {
+  const numbers = bare(svg).replaceAll(/#[\w-]+/g, '').match(/-?\d+(\.\d+)?/g)!.map(Number);
+  return { parts: svg.match(/</g)!.length, numbers: numbers.length, mean: Math.round(numbers.reduce((sum, x) => sum + x, 0) / numbers.length) };
+};
+/** A look with these characters for its genes. */
+const withGenes = (genes: string) => `1${'0'.repeat(SEED_LENGTH)}${genes}`;
 
 describe('a face', () => {
   it('is always the same picture', () => {
@@ -38,9 +44,8 @@ describe('a face', () => {
   });
 
   it('is well written at every age, in every cut and at the ends of every scale', () => {
-    const at = GENES.findIndex(({ id }) => id === 'style');
-    const cuts = Array.from({ length: GENES[at]!.steps }, (_, i) => bornLook(6, i, 100 + i).split('').map((x, k) => (k === at ? i.toString(36) : x)).join(''));
-    const ends = [GENES.map(() => '0').join(''), GENES.map(({ steps }) => (steps - 1).toString(36)).join('')];
+    const cuts = Array.from({ length: GENES.find(({ id }) => id === 'style')!.steps }, (_, i) => withGene(bornLook(6, i, 100 + i), 'style', i));
+    const ends = [GENES.map(() => '0').join(''), GENES.map(({ steps }) => (steps - 1).toString(36)).join('')].map(withGenes);
     const sound = (svg: string) => {
       expect(bare(svg)).not.toMatch(NUMBERS);
       expect(svg.match(/<g/g)?.length).toBe(svg.match(/<\/g>/g)?.length);
@@ -49,6 +54,39 @@ describe('a face', () => {
     for (const look of [...ends, ...cuts]) sound(fresh(look, 'f', 40, 'card'));
     for (const look of ends) for (const size of ['card', 'page'] as const) sound(fresh(look, 'm', 60, size));
   });
+
+  it('keeps all that no gene says when a gene is changed, or when one is added', () => {
+    const named = [['yaw'], ['glasses'], ['hair loss end'], ['nose hump'], ['jacket cut'], ['locks 0', 12], ['a draw of tomorrow']] as [string, number?][];
+    const rest = (a: ReturnType<typeof anatomyOf>) => [a.yaw, a.pitch, a.roll, a.mirrored, a.bald, a.glasses, ...named.map(([what, i]) => a.draw(what, i))];
+    for (let i = 0; i < 60; i++) {
+      const born = bornLook(6, i, 100 + i), usual = anatomyOf(born, 'm', 60);
+      for (const { id, steps } of GENES) {
+        // Early grey goes with early baldness, and which way they look is a gene.
+        if (id === 'greying' || id === 'gaze') continue;
+        const changed = anatomyOf(withGene(born, id, (usual.gene[id] + 1) % steps), 'm', 60);
+        expect(rest(changed), id).toEqual(rest(usual));
+      }
+    }
+    // One of a later game, longer by two genes, is the same picture.
+    const born = bornLook(6, 1, 101);
+    for (const size of sizes) expect(fresh(`2${born.slice(1)}5z`, 'm', 60, size)).toBe(fresh(born, 'm', 60, size));
+  });
+
+  it('is the same whoever is beside it: no two pictures give one name to different things', () => {
+    const things = new Map<string, string>();
+    for (let i = 0; i < 40; i++) for (const size of sizes) {
+      const svg = fresh(bornLook(9, i, 500 + i), i % 2 === 0 ? 'm' : 'f', 25 + (i * 7) % 70, size);
+      const own = new Set<string>();
+      for (const [thing, , id] of svg.matchAll(/<(\w+) id="([^"]+)".*?<\/\1>/g)) {
+        own.add(id!);
+        expect(things.get(id!) ?? thing, id).toBe(thing);
+        things.set(id!, thing);
+      }
+      expect(own.size).toBeGreaterThan(5);
+      // And it asks for nothing that another would have to bring.
+      for (const [, id] of svg.matchAll(/(?:url\(#|href="#)([^)"]+)/g)) expect(own.has(id!), id).toBe(true);
+    }
+  }, 60_000);
 
   it('is light: a list of them weighs little', () => {
     const most = { row: 11_000, card: 110_000, page: 260_000 };
@@ -89,17 +127,29 @@ describe('a face', () => {
     }));
     expect(measures).toMatchInlineSnapshot(`
       [
-        "pixie 0.313 0.179 4.864 0.817 4.172 0.000",
-        "pixie 0.313 0.153 5.059 0.641 4.332 0.878",
-        "layered 0.211 0.179 5.024 0.740 4.476 0.000",
-        "layered 0.211 0.153 5.219 0.572 4.636 0.764",
+        "pixie 0.419 0.179 4.864 0.817 4.172 0.000",
+        "pixie 0.419 0.153 5.059 0.660 4.332 0.879",
+        "layered 0.301 0.179 5.024 0.740 4.476 0.000",
+        "layered 0.301 0.153 5.219 0.589 4.636 0.753",
       ]
     `);
-    expect(sizes.map((size) => hashOf(fresh(bornLook(1, 100, 200), 'f', 47, size)))).toMatchInlineSnapshot(`
+    expect(sizes.map((size) => measureOf(fresh(bornLook(1, 100, 200), 'f', 47, size)))).toMatchInlineSnapshot(`
       [
-        "0ebb78749034",
-        "3245c66dd032",
-        "03e339bc03f1",
+        {
+          "mean": 36,
+          "numbers": 1147,
+          "parts": 85,
+        },
+        {
+          "mean": 98,
+          "numbers": 12258,
+          "parts": 462,
+        },
+        {
+          "mean": 68,
+          "numbers": 40467,
+          "parts": 961,
+        },
       ]
     `);
   });
@@ -137,11 +187,33 @@ describe('ageing', () => {
     }
   });
 
-  it('takes the hair of some men, and of no woman', () => {
-    const bald = (sex: 'm' | 'f') => Array.from({ length: 300 }, (_, i) => anatomyOf(bornLook(3, i, 900 + i), sex, 70).bald).filter((b) => b > 0.4).length;
-    expect(bald('f')).toBe(0);
-    expect(bald('m')).toBeGreaterThan(60);
-    expect(bald('m')).toBeLessThan(240);
+  it('takes the hair of men by degrees, from their own age and to their own end, and of no woman', () => {
+    const N = 600, SHORT = ['crop', 'shorn'], THIN = [...SHORT, 'thin', 'fade'];
+    const lives = Array.from({ length: N }, (_, i) => Array.from({ length: 16 }, (__, k) => anatomyOf(bornLook(3, i, 900 + i), 'm', 20 + 5 * k)));
+    for (const life of lives) for (let k = 1; k < life.length; k++) {
+      expect(life[k]!.bald - life[k - 1]!.bald).toBeGreaterThanOrEqual(0);
+      expect(life[k]!.bald - life[k - 1]!.bald).toBeLessThan(0.34);
+      // Never from a full head of hair to a cropped one between two birthdays.
+      if (!THIN.includes(cutOf(life[k - 1]!))) expect(SHORT).not.toContain(cutOf(life[k]!));
+    }
+    const at = (age: number) => lives.map((life) => life[(age - 20) / 5]!.bald);
+    const share = (of: number[], is: (bald: number) => boolean) => of.filter(is).length / N;
+    expect(share(at(30), (b) => b > 0.3)).toBeLessThan(0.05);
+    // At seventy most have hair on their head, and some all of it.
+    expect(share(at(70), (b) => b > 0.84)).toBeLessThan(0.3);
+    expect(share(at(70), (b) => b > 0.84)).toBeGreaterThan(0.08);
+    expect(share(at(70), (b) => b < 0.16)).toBeGreaterThan(0.15);
+    const began = new Set(lives.map((life) => life.findIndex(({ bald }) => bald > 0.1)));
+    expect(began.size).toBeGreaterThan(5);
+    expect(Array.from({ length: 100 }, (_, i) => anatomyOf(bornLook(3, i, 900 + i), 'f', 90).bald).every((b) => b === 0)).toBe(true);
+  });
+
+  it('adds to a beard with the years, and never takes it away', () => {
+    const much = ['none', 'shadow', 'moustache', 'chin', 'short', 'full'];
+    for (let i = 0; i < 300; i++) for (let age = 25; age < 90; age += 5) {
+      const [now, then] = [age, age + 5].map((x) => much.indexOf(beardOf(anatomyOf(bornLook(3, i, 900 + i), 'm', x)).zone)) as [number, number];
+      expect(then).toBeGreaterThanOrEqual(now);
+    }
   });
 });
 

@@ -12,19 +12,22 @@ import { brush, loose } from './shapes';
 export interface Beard { zone: 'none' | 'shadow' | 'moustache' | 'chin' | 'short' | 'full'; long: number }
 export function beardOf(a: Anatomy): Beard {
   if (a.sex === 'f' || a.age < 25) return { zone: 'none', long: 0 };
-  const own = a.draw(19);
+  const own = a.draw('beard length');
   const all: readonly Beard[] = [
     { zone: 'none', long: 0 }, { zone: 'none', long: 0 }, { zone: 'shadow', long: 0.2 }, { zone: 'shadow', long: 0.2 },
-    a.age >= 40 ? { zone: 'moustache', long: 0.62 + 0.4 * own } : { zone: 'short', long: 0.55 }, { zone: 'chin', long: 0.8 + 0.8 * own }, { zone: 'short', long: 0.6 + 0.35 * own }, { zone: 'full', long: 1.4 + 1.3 * own },
+    // A moustache grows out of stubble: with the years something is added, never taken away.
+    a.age >= 35 ? { zone: 'moustache', long: 0.62 + 0.4 * own } : { zone: 'shadow', long: 0.2 }, { zone: 'chin', long: 0.8 + 0.8 * own }, { zone: 'short', long: 0.6 + 0.35 * own }, { zone: 'full', long: 1.4 + 1.3 * own },
   ];
-  return all[a.gene.beard]!;
+  const { zone, long } = all[a.gene.beard]!;
+  // The first beard is short, and full only past thirty.
+  return a.age < 35 && long > 0.6 ? { zone: zone === 'full' ? 'short' : zone, long: 0.6 + (long - 0.6) * (a.age < 30 ? 0.15 : 0.5) } : { zone, long };
 }
 
 /** How thick the beard is at a point of the face: 0 where there is none. */
 export function beardAt(a: Anatomy, zone: Beard['zone']): (x: number, y: number, z: number) => number {
   const { mouthY, mouthW, noseY, noseW, chinY } = a.form;
   if (zone === 'none') return () => 0;
-  const low = 0.8 * a.draw(20);
+  const low = 0.8 * a.draw('beard edge');
   return (x, y, z) => {
     const s = Math.abs(x);
     if (y < 0 || z < -2.5) return 0;
@@ -55,7 +58,7 @@ export function beardHair(head: Head, { zone, long }: Beard, tone: HairTone, fin
   const cells = Array.from({ length: BANDS }, () => Array.from({ length: LEVELS }, () => ''));
   const wide = shadow ? 0.075 : (page ? 0.3 : 0.17 / Math.sqrt(fine) + 0.27) * (long > 1.2 ? 1.25 : 1), curl = 0.1 * a.gene.hairKind;
   for (let i = 0; i < n; i++) {
-    const draw = (k: number) => a.draw(3_000_000 + 8 * i + k);
+    const draw = (k: number) => a.draw('beard hairs', 8 * i + k);
     const w = (2 * ((i * 0.754877) % 1) - 1) * narrow, y0 = from + ((i * 0.569840) % 1) * (chinY + 0.6 - from);
     const [c, s] = [Math.cos(w), Math.sin(w)];
     let r = 11;

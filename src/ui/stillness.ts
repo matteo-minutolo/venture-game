@@ -1,5 +1,5 @@
 /**
- * Whether something on the page is being scrolled. Then all of the time is for moving: logos are worked out and
+ * Whether something on the page is being scrolled. Then all of the time is for moving: logos and faces are worked out and
  * painted once it rests, for what is still in view.
  */
 import { useEffect, useState } from 'react';

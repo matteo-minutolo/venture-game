@@ -4,7 +4,7 @@
 export type LifeKind =
   | 'born' | 'ceo' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'listed' | 'sold' | 'bought' | 'bankrupt' | 'richest' | 'fame' | 'died';
 
-/** {name} is a company; {n} an age, a place in the ranking or a number of stars. */
+/** {name} is a company; {n} an age, a place in the ranking or, for fame, «3,5 stelle». */
 const life: Record<LifeKind, string> = {
   born: 'Nasce',
   ceo: 'Diventa amministratore delegato di {name}',
@@ -18,7 +18,7 @@ const life: Record<LifeKind, string> = {
   bought: 'Compra {name}',
   bankrupt: 'Vede fallire {name}',
   richest: 'Sale al numero {n} fra le persone più ricche',
-  fame: 'La sua fama arriva a {n} stelle',
+  fame: 'La sua fama arriva a {n}',
   died: 'Muore a {n} anni',
 };
 
@@ -35,7 +35,7 @@ const myLife: Record<LifeKind, string> = {
   bought: 'Compri {name}',
   bankrupt: 'Vedi fallire {name}',
   richest: 'Sali al numero {n} fra le persone più ricche',
-  fame: 'La tua fama arriva a {n} stelle',
+  fame: 'La tua fama arriva a {n}',
   died: 'Muori a {n} anni',
 };
 
@@ -45,13 +45,17 @@ export const personCard = {
   noRelatives: 'Non si conoscono suoi parenti.',
   noRelativesMine: 'Non hai parenti conosciuti.',
   tie: { relative: 'stessa famiglia' },
+  dead: 'non è più in vita',
+  moreRelatives: 'Mostra gli altri {n}',
+  star: '1 stella',
+  stars: '{n} stelle',
   /** The first post, in the line under the name. */
   post: '{role}, {company}',
   morePosts: 'e altri {n} incarichi',
   morePostsOne: 'e un altro incarico',
   wealth: 'Patrimonio stimato',
   wealthMine: 'Il tuo patrimonio',
-  wealthHelp: 'Quello che si può capire da fuori: le quote conosciute, al valore di oggi.',
+  wealthHelp: 'Quello che si può capire da fuori: soldi e quote, al valore di oggi. È una stima.',
   wealthUnknown: 'Non è noto',
   owns: 'Che cosa possiede',
   ownsMine: 'Che cosa possiedi',
@@ -60,6 +64,8 @@ export const personCard = {
   ownsNothingMine: 'Non hai quote in nessuna azienda.',
   /** A stake that is only estimated. */
   between: 'tra {low} e {high}',
+  /** Of one that may be next to nothing. */
+  upTo: (high: string) => `fino ${/^0/.test(high) ? 'allo ' : /^(1|8|11|8\d)\D/.test(high) ? 'all’' : 'al '}${high}`,
   lifeTitle: 'La sua vita, anno per anno',
   lifeTitleMine: 'La tua vita, anno per anno',
   life,

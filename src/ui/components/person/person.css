@@ -247,3 +247,22 @@
 .person-card .abilities .stars-figure {
   white-space: normal;
 }
+
+/* A long name goes on under itself, not under its logo. */
+.person-roles .marked,
+.person-owns .marked {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.person-roles .marked .mark,
+.person-owns .marked .mark {
+  align-self: flex-start;
+}
+
+.person-roles .marked .company-link,
+.person-owns .marked .company-link {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -96,7 +96,7 @@ export interface Ear { outline: Point[]; helix: Point[]; bowl: Point[]; fold: Po
 /** An ear stands out from the side of the skull, a little open to the front. */
 export function earOf({ a, put }: Head, side: Side): Ear {
   const { cheek, old } = a.form;
-  const tall = 3.05 + 0.25 * old + 0.3 * (a.draw(13) - 0.5) + 0.12 * a.form.male, flare = 0.42 + 0.3 * a.draw(14), wide = 3.3;
+  const tall = 3.05 + 0.25 * old + 0.3 * (a.draw('ear height') - 0.5) + 0.12 * a.form.male, flare = 0.42 + 0.3 * a.draw('ear flare'), wide = 3.3;
   /** `x` from the cheek (0) to the back of the ear (1), `y` from its top (-1) to the lobe (1). */
   const at = (x: number, y: number, out = 0): Point => {
     const back = x * wide - 0.35 * y;

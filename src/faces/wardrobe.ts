@@ -49,13 +49,13 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
       pale.push(brush(at(points.map(([x, y]) => [x + 0.055, y - 0.03])), swell(wide * 0.6)));
     };
     for (let i = 0; i < n; i++) {
-      const s = i % 2 === 0 ? -1 : 1, u = a.draw(80 + 3 * i), v = a.draw(81 + 3 * i), k = Math.floor(i / 2);
+      const s = i % 2 === 0 ? -1 : 1, u = a.draw('fold place', i), v = a.draw('fold length', i), k = Math.floor(i / 2);
       // From under the arm towards the middle, lower and lower; from the shoulder down.
       if (k < 2) fold([[s * (w - 0.34), 2.42 + 0.3 * k + 0.12 * u], [s * (w - 0.72 - 0.2 * v), 2.52 + 0.34 * k + 0.2 * u], [s * (0.62 + 0.3 * u) + MID, 2.9 + 0.3 * k + 0.3 * v]], 1.5 + 1.6 * soft * v);
       else fold([[s * (0.74 + 0.4 * u) + MID, 1.86 + 0.1 * v], [s * (0.66 + 0.35 * u) + MID, 2.3 + 0.2 * v], [s * (0.72 + 0.4 * v) + MID, 3.0]], 1.2 + 1.7 * soft * u);
     }
     // At the bend of the sleeves.
-    for (const s of [-1, 1]) for (let k = 0; k < (soft > 0.5 || modest ? 3 : 2); k++) fold([[s * (w + 0.12), 2.5 + 0.24 * k], [s * (w - 0.08), 2.62 + 0.24 * k + 0.08 * a.draw(110 + k)], [s * (w - 0.3), 2.58 + 0.26 * k]], 1.1 + 0.9 * soft);
+    for (const s of [-1, 1]) for (let k = 0; k < (soft > 0.5 || modest ? 3 : 2); k++) fold([[s * (w + 0.12), 2.5 + 0.24 * k], [s * (w - 0.08), 2.62 + 0.24 * k + 0.08 * a.draw('sleeve folds', k)], [s * (w - 0.3), 2.58 + 0.26 * k]], 1.1 + 0.9 * soft);
     return [{ clip: cut, shapes: [{ blur: 1.6, shapes: [
       { d: closed(at([[-w - 0.3, 1.9], [-w + 0.3, 2.05], [-w + 0.5, 2.7], [-w + 0.42, 3.6], [-w - 0.4, 3.6]])), fill: hex(tone(0)), opacity: 0.42 },
       { d: brush(at([[-w + 0.42, 2.1], [-w + 0.6, 2.6], [-w + 0.5, 3.5]]), (t) => 3.5 * Math.sin(Math.PI * (0.1 + 0.8 * t))) + brush(at([[w - 0.4, 2.15], [w - 0.52, 2.7], [w - 0.4, 3.5]]), (t) => 3.5 * Math.sin(Math.PI * (0.1 + 0.8 * t))), fill: hex(tone(0)), opacity: 0.4 },
@@ -125,12 +125,12 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
   const chain = at([[l + 0.06, 1.46], [MID - 0.3, 1.74], [MID, 1.83], [MID + 0.3, 1.73], [r - 0.05, 1.46]]);
   /** Beads, a chain, a pendant: what the neck of a woman may carry. */
   const necklace = (often: number): Shape[] => {
-    const u = a.draw(43);
+    const u = a.draw('necklace');
     if (!f || u > often + (rich ? 0.3 : modest ? -0.25 : 0)) return [];
-    const metal = a.draw(56) < 0.65 ? '#d9b56d' : '#c9ced2';
+    const metal = a.draw('metal') < 0.65 ? '#d9b56d' : '#c9ced2';
     if (rich ? u < 0.4 : u < 0.12) return [{ d: Array.from({ length: 19 }, (_, i) => { const k = (i / 18) * 3.999, j = Math.floor(k), [p, q] = [chain[j]!, chain[j + 1]!]; return disc(p[0] + (q[0] - p[0]) * (k - j), p[1] + (q[1] - p[1]) * (k - j), 0.8); }).join(''), fill: '#ece4da' }];
     const [x, y] = chain[2]!;
-    return [{ d: line(chain), stroke: metal, width: rich ? 0.7 : 0.45 }, ...(a.draw(47) < 0.5 ? [{ d: disc(x, y + 1.2, 0.9, 1.2), fill: rich ? '#3f7d68' : metal }] : [])];
+    return [{ d: line(chain), stroke: metal, width: rich ? 0.7 : 0.45 }, ...(a.draw('pendant') < 0.5 ? [{ d: disc(x, y + 1.2, 0.9, 1.2), fill: rich ? '#3f7d68' : metal }] : [])];
   };
   const chest = (tone: (t: number) => Rgb, top: Point[], point = false): Shape => ({
     d: cornered(...(point ? top.map((p) => [p]) : [top]), at([[1.1, 1.8], [0.8, 3.5]]), at([[-0.6, 3.5], [-0.9, 1.8]])),
@@ -142,8 +142,8 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
     return [...(f ? [chest(linen, vest.edge), vest.front, ...necklace(0.5)] : [chest(linen, at([[l, 1.36], [MID, 1.92], [r, 1.36]]), true), ...turnover(linen, 1.97)]), ...collarless(tone, tone(0.3), 2.2, 2.6, true), ...buttons(linen, [2.85, 3.2], MID + 0.03)];
   };
   // Nobody over fifty in a hood; the older, the more often a cardigan.
-  const drawn = a.draw(41), elder = a.age >= 50 && drawn >= 0.4 && drawn < (a.age >= 65 ? 0.66 : 0.54);
-  if (dress === 'relaxed' && (a.age >= 60 ? elder || a.draw(72) < 0.3 : elder && f)) return cardigan(cloth);
+  const drawn = a.draw('relaxed garment'), elder = a.age >= 50 && drawn >= 0.4 && drawn < (a.age >= 65 ? 0.66 : 0.54);
+  if (dress === 'relaxed' && (a.age >= 60 ? elder || a.draw('cardigan') < 0.3 : elder && f)) return cardigan(cloth);
   const kind = elder ? 0.95 : drawn;
 
   if (dress === 'relaxed') {
@@ -154,7 +154,7 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
       const short = kind < 0.24;
       return [
         ...necklace(0.4),
-        ...garment(cornered([vee[0]!, ...body.slice(1, -1), vee[2]!], [vee[1]!]), cloth, !short && a.draw(71) < 0.4 ? 'check' : 'plain', 1),
+        ...garment(cornered([vee[0]!, ...body.slice(1, -1), vee[2]!], [vee[1]!]), cloth, !short && a.draw('cloth pattern') < 0.4 ? 'check' : 'plain', 1),
         { d: line(at([[MID + 0.09, 1.95], [MID + 0.11, short ? 2.6 : 3.5]])), stroke: hex(cloth(0.05)), width: 0.4, opacity: 0.6 },
         ...buttons(cloth, short ? [2.12, 2.4] : [2.2, 2.62, 3.04]), ...turnover(cloth, 1.95),
       ];
@@ -186,7 +186,7 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
     const under = kind > 0.88 && !f ? turnover(linen, 1.74) : [];
     return [...under, ...garment(pullover(neck.edge), cloth, 'knit', 0.7), neck.front];
   }
-  const other = a.draw(46);
+  const other = a.draw('smart garment');
   const softer = shades(clothOf(a, false, means).main);
   if (dress === 'smart' && other < (f ? 0.42 : 0.3)) {
     if (f && other < 0.16) {
@@ -212,13 +212,13 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
   }
 
   // Tweed and checks come with the years and outside of offices, a chalk stripe with money and a tie.
-  const pattern = a.draw(71), stuff = dress === 'formal' ? (pattern < (rich ? 0.42 : modest ? 0 : 0.16) ? 'stripe' : 'plain') : pattern < (a.age >= 55 ? 0.5 : 0.2) ? 'check' : 'plain';
+  const pattern = a.draw('cloth pattern'), stuff = dress === 'formal' ? (pattern < (rich ? 0.42 : modest ? 0 : 0.16) ? 'stripe' : 'plain') : pattern < (a.age >= 55 ? 0.5 : 0.2) ? 'check' : 'plain';
   const all: Drawing[number][] = [];
   // For men: two rows of buttons, or a waistcoat; more often for those who can afford a tailor.
-  const cutBy = a.draw(48), rows = !f && cutBy < (rich ? 0.36 : modest ? 0 : 0.13), waistcoat = !f && dress === 'formal' && !rows && cutBy > (rich ? 0.68 : 0.88);
+  const cutBy = a.draw('jacket cut'), rows = !f && cutBy < (rich ? 0.36 : modest ? 0 : 0.13), waistcoat = !f && dress === 'formal' && !rows && cutBy > (rich ? 0.68 : 0.88);
   const deep = f ? 2.62 : rows ? 2.4 : waistcoat ? 2.8 : 2.55;
-  const inner = a.draw(42);
-  if (dress === 'formal' && !f && a.draw(49) < (rich ? 0.12 : 0.06)) {
+  const inner = a.draw('under the jacket');
+  if (dress === 'formal' && !f && a.draw('bow tie') < (rich ? 0.12 : 0.06)) {
     // A bow tie.
     const wing = (s: 1 | -1): Shape => ({ d: closed(at([[MID + s * 0.03, 1.74], [MID + s * 0.17, 1.64], [MID + s * 0.3, 1.62], [MID + s * 0.3, 1.9], [MID + s * 0.17, 1.86], [MID + s * 0.03, 1.8]])), fill: hex(s < 0 ? times(accent, rgb('#a0a0a8')) : accent) });
     all.push(chest(linen, at([[l, 1.4], [MID, 1.66], [r, 1.4]])), ...buttons(linen, [2.12, 2.42]), ...turnover(linen, 1.68), wing(-1), wing(1), { d: disc(...P(MID, 1.765), 1.3, 1.6), fill: hex(times(accent, rgb('#c8c8cc'))) });
@@ -244,9 +244,9 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
   }
   if (waistcoat) all.push({ d: cornered(at([[l + 0.1, 1.95], [MID - 0.24, 2.2], [MID, 2.46]]), at([[MID + 0.24, 2.2], [r - 0.1, 1.95]]), at([[0.9, 3.5]]), at([[-0.7, 3.5]])), fill: lit(shades(mix(main, rgb('#8d8a86'), 0.12))) }, ...buttons(cloth, [2.62], MID));
   // A silk scarf, a bow: colour near the face.
-  if (f && a.draw(48) < (rich ? 0.34 : 0.16)) {
+  if (f && a.draw('jacket cut') < (rich ? 0.34 : 0.16)) {
     const silk = shades(accent);
-    if (a.draw(49) < 0.5) all.push({ d: blob(at([[l + 0.02, 1.34], [l + 0.12, 1.66], [MID, 1.98], [r - 0.12, 1.66], [r - 0.02, 1.34], [MID + 0.2, 1.62], [MID - 0.12, 1.64]])), fill: hex(silk(0.45)) }, { d: blob(at([[MID - 0.09, 1.74], [MID + 0.09, 1.72], [MID + 0.2, 2.5], [MID - 0.2, 2.56]])), fill: hex(silk(0.62)) }, { d: line(at([[l + 0.1, 1.5], [MID - 0.1, 1.82], [r - 0.12, 1.5]])) + line(at([[MID - 0.02, 1.9], [MID - 0.06, 2.45]])), stroke: hex(silk(0.95)), width: 0.45, opacity: 0.7 });
+    if (a.draw('bow tie') < 0.5) all.push({ d: blob(at([[l + 0.02, 1.34], [l + 0.12, 1.66], [MID, 1.98], [r - 0.12, 1.66], [r - 0.02, 1.34], [MID + 0.2, 1.62], [MID - 0.12, 1.64]])), fill: hex(silk(0.45)) }, { d: blob(at([[MID - 0.09, 1.74], [MID + 0.09, 1.72], [MID + 0.2, 2.5], [MID - 0.2, 2.56]])), fill: hex(silk(0.62)) }, { d: line(at([[l + 0.1, 1.5], [MID - 0.1, 1.82], [r - 0.12, 1.5]])) + line(at([[MID - 0.02, 1.9], [MID - 0.06, 2.45]])), stroke: hex(silk(0.95)), width: 0.45, opacity: 0.7 });
     else all.push(...([-1, 1] as const).flatMap((s): Shape[] => [{ d: blob(at([[MID, 1.78], [MID + s * 0.2, 1.62], [MID + s * 0.42, 1.74], [MID + s * 0.32, 1.96]])), fill: hex(silk(s < 0 ? 0.35 : 0.7)) }, { d: blob(at([[MID - s * 0.03, 1.8], [MID + s * 0.09, 1.82], [MID + s * 0.24, 2.4], [MID + s * 0.08, 2.44]])), fill: hex(silk(s < 0 ? 0.28 : 0.6)) }]), { d: disc(...P(MID, 1.8), 1.4, 1.5), fill: hex(silk(0.5)) });
   } else if (f && inner >= 0.2) {
     all.push(...necklace(0.6));
@@ -271,7 +271,7 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
     if (rows) all.push(...buttons(cloth, [deep + 0.2, deep + 0.62], MID - 0.3), ...buttons(cloth, [deep + 0.2, deep + 0.62], MID + 0.38), { d: line(at([[MID, deep], [MID + 0.46, deep + 0.36], [MID + 0.5, 3.5]])), stroke: hex(cloth(0.02)), width: 0.5, opacity: 0.6 });
     else all.push(...buttons(cloth, [deep + 0.24], MID + 0.05));
     const [x, y] = P(1.02, 2.62);
-    if (!f && dress === 'formal' && a.draw(44) < (rich ? 0.9 : modest ? 0 : 0.35)) all.push({ d: polygon([[x - 5, y + 0.4], [x - 4.4, y - 1.9], [x - 2.6, y - 0.9], [x - 1, y - 2.1], [x + 0.6, y - 0.4]]), fill: hex(linen(0.5)) });
+    if (!f && dress === 'formal' && a.draw('pocket square') < (rich ? 0.9 : modest ? 0 : 0.35)) all.push({ d: polygon([[x - 5, y + 0.4], [x - 4.4, y - 1.9], [x - 2.6, y - 0.9], [x - 1, y - 2.1], [x + 0.6, y - 0.4]]), fill: hex(linen(0.5)) });
     if (!f) all.push({ d: brush([[x - 5.4, y + 0.6], [x + 1, y - 0.2]], () => 0.9), fill: hex(cloth(0.2)) });
   }
   return all;
@@ -279,7 +279,7 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
 }
 
 function stripes(a: Anatomy, accent: Rgb, at: (points: readonly (readonly [number, number])[]) => Point[], mid: number): Shape[] {
-  if (a.draw(45) < 0.5) return [];
+  if (a.draw('tie stripes') < 0.5) return [];
   const lines = [2.0, 2.2, 2.4, 2.6, 2.8].map((y) => {
     const out = 0.08 + (y - 1.88) * 0.21;
     return line(at([[mid + 0.01 - out, y + 0.1], [mid + 0.01 + out, y - 0.06]]));

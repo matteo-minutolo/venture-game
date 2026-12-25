@@ -4,7 +4,7 @@
  * They are the first ones that the generator gives: nobody is chosen or left out. With a second
  * folder, that of another copy of the project, six of them are drawn by both, side by side.
  */
-import { bornLook } from '../../src/engine/looks';
+import { bornLook, HEAD, SEED_LENGTH } from '../../src/engine/looks';
 import type { Look } from '../../src/engine/looks';
 import type { Sex } from '../../src/faces/anatomy';
 import { drawFace } from '../../src/faces/draw';
@@ -58,7 +58,10 @@ const listed = Array.from({ length: 40 }, (_, i) => someone(30 + i, 24 + ((i * 2
 const half = (from: number) => `<div class="list">${listed.slice(from, from + 20).map((who) => `<div class="row">${face(who, 'row', 24)}<div>${who.role}</div><span>${who.age}</span></div>`).join('')}</div>`;
 await make('elenco', 'In un elenco, a grandezza vera', () => `${grid(2, [half(0), half(20)])}<div class="head" style="margin:22px 0 10px;text-align:left">Su una scheda piccola</div><div style="display:flex;gap:10px;flex-wrap:wrap">${listed.slice(0, 22).map((who) => face(who, 'card', 56)).join('')}</div>`);
 if (other !== undefined) {
-  const before = (await import(`${other}/src/faces/draw.ts`) as { drawFace: typeof drawFace }).drawFace;
+  const { drawFace: old } = await import(`${other}/src/faces/draw.ts`) as { drawFace: typeof drawFace };
+  const { isLook: isOld } = await import(`${other}/src/engine/looks.ts`) as { isLook: (x: unknown) => boolean };
+  // Before the first published faces a look was its genes alone.
+  const before: typeof drawFace = (look, ...rest) => old(isOld(look) ? look : look.slice(HEAD + SEED_LENGTH), ...rest);
   await make('prima-dopo', 'Prima e dopo', () => grid(4, [...['prima', 'dopo', 'prima', 'dopo'].map((x) => `<div class="head">${x}</div>`), ...[0, 3, 5, 7, 16, 20].flatMap((i) => {
     const who = people[i]!;
     return [named(who, face(who, 'page', 173, who.age, before)), named(who, face(who, 'page', 173))];

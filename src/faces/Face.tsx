@@ -1,7 +1,7 @@
 /** The face of a person, beside their name: whoever cannot see it loses nothing. */
 import { memo, useEffect, useReducer, useRef } from 'react';
 import type { Look } from '../engine/looks';
-import { hasTime, now, soonSeen } from '../ui/components/logos/slices';
+import { hasTime, now, soonSeen } from '../ui/slices';
 import type { Sex } from './anatomy';
 import { drawFace, knownFace } from './draw';
 import type { Manner } from './draw';

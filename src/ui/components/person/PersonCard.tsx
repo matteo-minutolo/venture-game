@@ -1,4 +1,5 @@
 /** The card of a person: who they are, what they do and own, whom they come from, and their life. */
+import { useState } from 'react';
 import type { Ability } from '../../../engine/types';
 import { fmtDate, fmtNumber, fmtStake } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
@@ -101,6 +102,7 @@ function Posts({ person: { roles, isPlayer, attention, attentionLimit } }: { per
 
 function stakeText(stake: PersonCardView['owns'][number]['stake']): string {
   if (typeof stake === 'number') return fmtStake(stake);
+  if (!stake.exact && stake.low < 0.0001) return stake.high < 0.0001 ? fmtStake(stake.high) : t.upTo(fmtStake(stake.high));
   return stake.exact ? fmtStake(stake.low) : fill(t.between, { low: fmtStake(stake.low), high: fmtStake(stake.high) });
 }
 
@@ -121,22 +123,30 @@ function Owned({ person: { owns, isPlayer } }: { person: PersonCardView }) {
   );
 }
 
+/** So many relatives are shown at first: the abilities under them stay in sight. */
+const FIRST_RELATIVES = 8;
+
 function Relatives({ person: { family, isPlayer }, faces }: { person: PersonCardView; faces: Faces }) {
+  const [isOpen, setOpen] = useState(false);
+  // One left over takes no more room than the button would.
+  const shown = isOpen || family.relatives.length <= FIRST_RELATIVES + 1 ? family.relatives : family.relatives.slice(0, FIRST_RELATIVES);
+  const left = family.relatives.length - shown.length;
   return (
     <Panel title={t.relatives} testId="person-relatives">
       {family.relatives.length === 0 ? <p className="quiet">{isPlayer ? t.noRelativesMine : t.noRelatives}</p> : (
         <ul className="person-relatives">
-          {family.relatives.map(({ id, name, tie }) => (
+          {shown.map(({ id, name, tie, isDead = false }) => (
             <li key={id}>
-              <Portrait id={id} name={name} size="card" facts={faces.get(id)} />
+              <Portrait id={id} name={name} size="card" facts={faces.get(id)} dead={isDead} />
               <span className="person-relative">
                 <PersonLink id={id} name={name} />
-                <span className="quiet">{t.tie[tie]}</span>
+                <span className="quiet">{t.tie[tie]}{isDead && `, ${t.dead}`}</span>
               </span>
             </li>
           ))}
         </ul>
       )}
+      {left > 0 && <button type="button" className="plain more" onClick={() => setOpen(true)}>{fill(t.moreRelatives, { n: fmtNumber(left) })}</button>}
     </Panel>
   );
 }

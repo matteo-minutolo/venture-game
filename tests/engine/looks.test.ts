@@ -1,13 +1,15 @@
 /** The numbers of a face: where they come from, and that relatives share them. */
 import { describe, expect, it } from 'vitest';
-import { bornLook, GENES, isLook, lookOf } from '../../src/engine/looks';
-import type { Look } from '../../src/engine/looks';
+import { bornLook, FACE_GENERATOR, GENES, isLook, lookOf, readLook, SEED_LENGTH, withGene } from '../../src/engine/looks';
+import type { Gene, Look } from '../../src/engine/looks';
 import { createPerson } from '../../src/engine/people';
 import { deserialize, serialize } from '../../src/engine/save';
 import { mkWorld } from './helpers';
 
-const steps = (look: Look) => [...look].map((x) => parseInt(x, 36));
-const shared = (a: Look, b: Look) => [...a].filter((x, i) => x === b[i]).length;
+const steps = (look: Look) => readLook(look).genes;
+const shared = (a: Look, b: Look) => steps(a).filter((x, i) => x === steps(b)[i]).length;
+/** A look with these characters for its genes. */
+const withGenes = (genes: string) => `1${'0'.repeat(SEED_LENGTH)}${genes}`;
 
 describe('the look of a person', () => {
   it('is the same every time it is asked for, and after a reload', () => {
@@ -31,13 +33,43 @@ describe('the look of a person', () => {
     const w = mkWorld(3);
     const person = createPerson(w);
     const born = lookOf(w, person.id);
-    const chosen = GENES.map(() => '1').join('');
+    const chosen = withGenes(GENES.map(() => '1').join(''));
     const with_ = (look: unknown) => {
       Object.assign(person, { look });
       return lookOf(w, person.id);
     };
     expect(with_(chosen)).toBe(chosen);
-    for (const spoiled of ['', 'zzz', chosen + '1', GENES.map(() => 'z').join(''), GENES.map(() => ' ').join(''), GENES.map(() => 'A').join(''), 7, null, {}, [chosen]]) expect(with_(spoiled)).toBe(born);
+    for (const spoiled of ['', 'zzz', chosen.slice(0, -1), withGenes(GENES.map(() => 'z').join('')), withGenes(GENES.map(() => ' ').join('')), withGenes(GENES.map(() => 'A').join('')), '0' + chosen.slice(1), chosen + '1'.repeat(500), 7, null, {}, [chosen]]) expect(with_(spoiled)).toBe(born);
+  });
+
+  describe('with genes of a later game', () => {
+    /** A made-up future: the second generator brings hats, which those before it do not wear. */
+    const LATER: readonly Gene[] = [...GENES, { id: 'hat', steps: 6, since: 2, absent: 0 }];
+
+    it('is read by this one, which leaves out what it does not know', () => {
+      const [now, then] = [bornLook(3, 7, 70), bornLook(3, 7, 70, 2, LATER)];
+      expect(then.slice(1, -1)).toBe(now.slice(1));
+      expect(isLook(then)).toBe(true);
+      expect(readLook(then).genes).toEqual(readLook(now).genes);
+      expect(isLook(`2${now.slice(1)}zz9`)).toBe(true);
+      const w = mkWorld(3), person = createPerson(w);
+      Object.assign(person, { look: then });
+      expect(lookOf(w, person.id)).toBe(then);
+    });
+
+    it('is not needed by those of today: they have none of it, and are what they were', () => {
+      const now = bornLook(3, 7, 70);
+      expect(isLook(now, LATER, 2)).toBe(true);
+      expect(readLook(now, LATER).genes).toEqual([...readLook(now).genes, 0]);
+      expect(bornLook(3, 7, 70, FACE_GENERATOR, LATER)).toBe(now);
+      expect(isLook(`2${now.slice(1)}`, LATER, 2)).toBe(false);
+    });
+  });
+
+  it('changes one gene by hand and nothing else', () => {
+    const born = bornLook(3, 7, 70), changed = withGene(born, 'hairColour', 6);
+    expect(readLook(changed)).toEqual({ ...readLook(born), genes: readLook(born).genes.map((step, i) => (GENES[i]!.id === 'hairColour' ? 6 : step)) });
+    expect(isLook(changed)).toBe(true);
   });
 
   it('answers for who is not in the world', () => {
@@ -66,9 +98,9 @@ describe('the look of a person', () => {
   it('is what it was when faces were published', () => {
     expect([bornLook(1, 100, 200), bornLook(1, 100, 201), bornLook(2, 7, 8)]).toMatchInlineSnapshot(`
       [
-        "32304232125120344433",
-        "11504233114411324421",
-        "15511301312302424732",
+        "16to9i32304232125120344433",
+        "1o45yc11504233114411324421",
+        "1oekg215511301312302424732",
       ]
     `);
   });

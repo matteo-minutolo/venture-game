@@ -129,7 +129,7 @@ function face(head: Head, tone: Tone, hair: Tone, size: Large): Drawing {
   } else all.push({ d: brush(between, (t) => 0.25 + 0.55 * Math.sin(Math.PI * t) ** 0.6), fill: hex(times(tone(0.06), rgb('#c87f78'))), opacity: 0.85 });
   const [lx, ly] = on(0.25, form.mouthY + 0.6 * form.gap + form.lipDown * 0.55);
   all.push(glow(lx, ly, 3.2, 0.95, rgb('#fff0e6'), (f ? 0.26 : 0.1) * (1 - 0.6 * old)));
-  if (page && old > 0.12) all.push({ d: wrinkles(head), fill: hex(tone(0.14)), opacity: 0.3 + 0.2 * old });
+  if (page && old > 0.12) all.push({ d: wrinkles(head), fill: hex(tone(0.14)), opacity: 0.3 + 0.2 * old + 0.2 * a.late });
   for (const side of [1, -1] as const) all.push(...eyePainted(head, side, tone, hair, page));
   return all;
 }
@@ -138,7 +138,7 @@ function wrinkles({ a, on }: Head): string {
   const { old, eyeW } = a, { eyeX, mouthW, mouthY, lipUp } = a.form, all: Point[][] = [];
   for (const side of [-1, 1]) {
     for (let k = 0; k < 2 + Math.round(2 * old); k++) {
-      const x = eyeX + eyeW + 0.35, y = -0.25 + 0.42 * (k - 0.4), long = (0.5 + 0.9 * old) * (0.8 + 0.4 * a.draw(840 + k));
+      const x = eyeX + eyeW + 0.35, y = -0.25 + 0.42 * (k - 0.4), long = (0.5 + 0.9 * old) * (0.8 + 0.4 * a.draw('crow feet', k));
       all.push([on(side * x, y), on(side * (x + long * 0.5), y + 0.14 * (k - 1.2)), on(side * (x + long), y + 0.42 * (k - 1.1))]);
     }
     if (old > 0.55) for (let k = 0; k < 3; k++) {
@@ -148,7 +148,7 @@ function wrinkles({ a, on }: Head): string {
   }
   if (old > 0.25) for (let k = 0; k < 1 + Math.round(2.2 * old); k++) {
     const y = -4.1 - 1.05 * k, w = 3.4 - 0.5 * k;
-    all.push([-1, -0.5, 0, 0.5, 1].map((u) => on(u * w + 0.3 * (a.draw(850 + k) - 0.5), y + 0.12 * Math.sin(5 * u + 9 * a.draw(860 + k)) + 0.2 * u * u)));
+    all.push([-1, -0.5, 0, 0.5, 1].map((u) => on(u * w + 0.3 * (a.draw('forehead shift', k) - 0.5), y + 0.12 * Math.sin(5 * u + 9 * a.draw('forehead wave', k)) + 0.2 * u * u)));
   }
   return all.map((p) => brush(p, (t) => 0.34 * Math.sin(Math.PI * (0.06 + 0.88 * t)))).join('');
 }
@@ -201,7 +201,7 @@ function eyePainted(head: Head, side: Side, tone: Tone, hair: Tone, page: boolea
     const n = 40;
     all.push({ d: along(n, (q) => {
       const t = q * 0.97, at = t * (mid.length - 1), k = Math.min(mid.length - 2, Math.floor(at)), i = Math.round(q * n);
-      const [p, w] = [mid[k]!, mid[k + 1]!], off = (a.draw(700 + i) - 0.5) * profile(t) * 0.75;
+      const [p, w] = [mid[k]!, mid[k + 1]!], off = (a.draw('brow hairs', i) - 0.5) * profile(t) * 0.75;
       const x = p[0] + (w[0] - p[0]) * (at - k), y = p[1] + (w[1] - p[1]) * (at - k) + off, long = 1.35 * (1.05 - 0.4 * t);
       return line([[x - side * long * 0.35, y + long * (0.5 - 0.75 * t)], [x + side * long * 0.7, y - long * (0.45 - 0.65 * t)]]);
     }).join(''), stroke: hex(hair(0.12)), width: 0.3, opacity: 0.6 });

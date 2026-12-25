@@ -5,12 +5,27 @@ import type { PersonView } from '../../../engine/viewTypes';
 import type { Dress, Means } from '../../../faces/sizes';
 import type { LifeKind } from '../../../i18n/person';
 
-/** A fact of a life: `name` of the company it is about; `companyId` only if its page can still be opened. */
-export interface LifeLine { year: number; kind: LifeKind; companyId: Id | null; name: string | null; n?: number }
+/**
+ * A fact of a life: `name` of the company it is about; `companyId` only if its page can still be opened.
+ * `founded`, `bought` and `sold` are for the player alone: of others the game does not keep who it was.
+ */
+export interface LifeLine {
+  year: number;
+  kind: LifeKind;
+  companyId: Id | null;
+  name: string | null;
+  /** The age of who dies, the place among the richest, or the stars of fame, by halves. */
+  n?: number;
+  /** Whom it is about beside them, for ties and losses; the id only if their page can still be opened. */
+  personId?: Id | null;
+  personName?: string | null;
+  /** The id of what it is about when it is neither: a trait, a course, an event of life. */
+  ref?: string;
+}
 
 export interface PersonCardView extends PersonView {
   /** Their relatives that the world knows. */
-  family: { id: Id; name: string; relatives: { id: Id; name: string; tie: 'relative' }[] };
+  family: { id: Id; name: string; relatives: { id: Id; name: string; tie: 'relative'; isDead?: boolean }[] };
   /** Companies of which everybody knows they have a part, the largest part first; a number is exact. */
   owns: { companyId: Id; companyName: string; stake: Estimate | number }[];
   wealth: Estimate | null;

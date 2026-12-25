@@ -37,7 +37,7 @@ export function paintSkin(a: Anatomy, field: Field, view: View, { step, x0, y0, 
   const red = [1 + 0.02 * (1 - dark), 0.8 + 0.1 * dark, 0.78 + 0.08 * dark] as const;
   const blood = (a.sex === 'f' ? 0.45 : 0.38) + 0.15 * a.young;
   /** The brown spots of great age, on the temples and the cheeks. */
-  const spots = a.old < 0.7 ? [] : Array.from({ length: Math.round(30 * (a.old - 0.65)) }, (_, i) => [(a.draw(800 + 3 * i) < 0.5 ? -1 : 1) * (2.5 + 4 * a.draw(801 + 3 * i)), -8 + 12 * a.draw(802 + 3 * i) ** 1.3, 0.03 + 0.1 * a.draw(803 + 3 * i)] as const);
+  const spots = a.old < 0.7 ? [] : Array.from({ length: Math.round(30 * (a.old - 0.65)) }, (_, i) => [(a.draw('spots', 4 * i) < 0.5 ? -1 : 1) * (2.5 + 4 * a.draw('spots', 4 * i + 1)), -8 + 12 * a.draw('spots', 4 * i + 2) ** 1.3, 0.03 + 0.1 * a.draw('spots', 4 * i + 3)] as const);
   const smooth = (0.18 + 0.16 * a.young) * (1 - a.old) * (1 - 0.35 * male);
   /** For small pictures the way the skin faces comes from the depths alone. */
   const rough = (c: number, r: number) => {
@@ -166,6 +166,6 @@ const WALLS = [['#5c6a66', '#1c2a2f'], ['#6b6250', '#262521'], ['#53616f', '#1a2
 /** Behind the head, near the light and away from it: lighter for darker skin. */
 export function wallOf(a: Anatomy, tiny: boolean): [string, string] {
   const dark = Math.max(0, a.gene.skin - 5) / 4;
-  const wall = WALLS[Math.floor(4 * a.draw(31))]!;
+  const wall = WALLS[Math.floor(4 * a.draw('wall'))]!;
   return [hex(mix(rgb(wall[0]), rgb('#a9b4ae'), (tiny ? 0.35 : 0.08) + 0.25 * dark)), hex(mix(rgb(wall[1]), rgb('#8d9a98'), (tiny ? 0.35 : 0.12) * dark))];
 }

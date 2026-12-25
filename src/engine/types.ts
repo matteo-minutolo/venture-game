@@ -571,10 +571,13 @@ export interface PlayerState {
   careerHistory: { day: Day; personId: Id; fame: number; skill: number }[];
 }
 
+/** A larger world would take minutes for a day; those of the game are of 1, and the tests go up to 25. */
+export const MAX_SCALE = 100;
+
 export interface World {
   version: number;
   seed: number;
-  /** Size of the world relative to that of the data pack: as many companies are born each year in proportion. */
+  /** Size of the world relative to that of the data pack, up to `MAX_SCALE`: as many companies are born each year in proportion. */
   scale: number;
   /** World content and tunable parameters, fixed at creation. */
   pack: DataPack;

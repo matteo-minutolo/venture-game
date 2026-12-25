@@ -1,7 +1,7 @@
 /** What the player reads about abilities, studies, the career, the Chair's desk and what is known from inside; part of `it`. */
 import type { Brake, InsidePicture, Outlook } from '../engine/inside';
 import type { Sureness } from '../engine/knowledge';
-import type { Ability, SchoolLevel } from '../engine/types';
+import type { Ability, SchoolLevel, StandingBlock, TradeBlock } from '../engine/types';
 
 const ability: Record<Ability, string> = {
   lead: 'Guida',
@@ -58,6 +58,17 @@ const opinion: Record<NonNullable<InsidePicture['opinion']>, string> = {
   above: 'Da fuori la stimano più di quanto vedi tu',
 };
 
+const tradingBlock: Record<TradeBlock, string> = {
+  quarter: 'Chi ha un incarico qui può comprare e vendere queste azioni solo nei primi 30 giorni di ogni trimestre, e non mentre il consiglio decide.',
+  item: 'Chi ha un incarico qui non può comprare o vendere queste azioni mentre c’è una decisione aperta.',
+  atRisk: 'Questa azienda rischia di essere superata: chi ha un incarico qui non può comprarne o venderne le azioni finché non si sa com’è andata.',
+};
+
+const standing: Record<StandingBlock, string> = {
+  alreadyOpen: 'Il consiglio deve già votare chi lo presiede.',
+  cooldown: 'Il consiglio ti ha detto di no da poco: aspetta prima di candidarti ancora.',
+};
+
 export const career = {
   title: 'Carriera',
   ability,
@@ -78,6 +89,7 @@ export const career = {
     brake,
     opinion,
   },
-  tradingBlock:
-    'Chi ha un incarico qui può comprare e vendere queste azioni solo nei primi 30 giorni di ogni trimestre, e non mentre il consiglio decide.',
+  tradingBlock,
+  /** Why a director may not stand for Chair now. */
+  standing,
 } as const;

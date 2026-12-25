@@ -13,7 +13,7 @@ import { issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import { fameOf, fameStars } from '../../src/engine/fame';
 import { castVote, deferItem, isBoardVoting, openMotion } from '../../src/engine/governance';
-import { skillStars } from '../../src/engine/knowledge';
+import { abilityStars } from '../../src/engine/knowledge';
 import { transfer } from '../../src/engine/ledger';
 import { addNews } from '../../src/engine/news';
 import { addPlayer, applyCommand } from '../../src/engine/player';
@@ -152,16 +152,16 @@ describe('who governs a company', () => {
     const outside = governanceView(w, player, c);
     for (const [i, area] of (['finance', 'operations', 'commercial', 'product'] as const).entries()) {
       // From outside the player sees what everybody sees: one public opinion, not a second draw of their own.
-      expect(outside.execs[area]!.stars).toEqual(skillStars(w, WORLD, team[i]!.id));
+      expect(outside.execs[area]!.stars).toEqual(abilityStars(w, WORLD, team[i]!.id, 'lead'));
     }
-    expect(outside.ceo!.stars).toEqual(skillStars(w, WORLD, c.ceoId));
+    expect(outside.ceo!.stars).toEqual(abilityStars(w, WORLD, c.ceoId, 'lead'));
     // With 2% they see through their own eyes, at a level of its own.
     issueShares(w, c.id, player, 2_041);
     const within = governanceView(w, player, c);
     const persons = [c.ceoId, ...team.map((p) => p.id)];
     const views = [within.ceo!, within.execs.finance!, within.execs.operations!, within.execs.commercial!, within.execs.product!];
-    persons.forEach((id, i) => expect(views[i]!.stars).toEqual(skillStars(w, player, id)));
-    expect(persons.some((id) => JSON.stringify(skillStars(w, player, id)) !== JSON.stringify(skillStars(w, WORLD, id)))).toBe(true);
+    persons.forEach((id, i) => expect(views[i]!.stars).toEqual(abilityStars(w, player, id, 'lead')));
+    expect(persons.some((id) => JSON.stringify(abilityStars(w, player, id, 'lead')) !== JSON.stringify(abilityStars(w, WORLD, id, 'lead')))).toBe(true);
   });
 
   it('keeps pay for shareholders', () => {

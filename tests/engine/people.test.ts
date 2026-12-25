@@ -220,7 +220,7 @@ describe('settleDeath', () => {
     const dead = personAged(w, 80);
     const other = personAged(w, 40);
     const led = [mkCompany(w, { ceoId: dead.id }), mkCompany(w, { ceoId: dead.id })];
-    const notLed = mkCompany(w, { ceoId: other.id, board: { size: 3, seats: [], chairId: null, investorRights: [] } });
+    const notLed = mkCompany(w, { ceoId: other.id, board: { size: 3, seats: [], chairId: null, chairSinceDay: null, investorRights: [] } });
     notLed.board!.seats.push({ personId: dead.id, kind: 'independent', holderId: null, sinceDay: 0 });
     addRole(w, { personId: dead.id, companyId: notLed.id, kind: 'director', area: null, sinceDay: 0 });
     w.day += 100;

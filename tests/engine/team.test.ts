@@ -1,7 +1,7 @@
 /** Those at the top of a company: who is open to a post, who is hired, paid, dismissed and taken away. */
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { abilityOf } from '../../src/engine/abilities';
+import { describe, expect, it, vi } from 'vitest';
 import { setChair } from '../../src/engine/board';
+import { abilityOf } from '../../src/engine/abilities';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { addMonths, dayFromIso } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
@@ -25,13 +25,13 @@ import { staffIn, trueValuation } from '../../src/engine/valuation';
 import { createWorld } from '../../src/engine/worldgen';
 import { mkBoard, mkCompany, mkPerson, mkWorld, setSkill, withPlayer } from './helpers';
 
-// Itself, unless a test puts opinions that are never wrong in its place.
+// Itself, and it remembers what it was asked.
 vi.mock('../../src/engine/knowledge', async (original) => {
   const knowledge = await original<typeof import('../../src/engine/knowledge')>();
   return { ...knowledge, abilityStars: vi.fn(knowledge.abilityStars) };
 });
 
-const EMPTY_BOARD = (): Board => ({ size: 3, seats: [], chairId: null, investorRights: [] });
+const EMPTY_BOARD = (): Board => ({ size: 3, seats: [], chairId: null, chairSinceDay: null, investorRights: [] });
 const middle = ({ low, high }: { low: number; high: number }) => (low + high) / 2;
 
 /** A world in which nobody leaves by chance, so that each test sees only what it asks for. */
@@ -194,25 +194,13 @@ describe('prices', () => {
 });
 
 describe('the ability of the post', () => {
-  const real = vi.mocked(abilityStars).getMockImplementation()!;
-  afterEach(() => { vi.mocked(abilityStars).mockImplementation(real); });
-
-  /** Everybody tells exactly what a person can do, ability by ability: what the post asks for is then plain to see. */
-  function seeEverything(): void {
-    vi.mocked(abilityStars).mockImplementation((w, _observer, personId, ability) => {
-      const stars = 1 + 4 * abilityOf(w, personId, ability).now;
-      return { low: stars, high: stars };
-    });
-  }
-
-  /** Somebody good at one thing and poor at the others. */
-  function goodAt(w: World, ability: Ability, good = 0.9, poor = 0.1): Person {
+  /** Somebody as good as can be at one thing and hopeless at the others: whatever the estimates, nobody can take one for the other. */
+  function goodAt(w: World, ability: Ability, good = 1, poor = 0): Person {
     const now = ABILITIES.map((a) => (a === ability ? good : poor));
     return mkPerson(w, { abilities: [...now, ...now] });
   }
 
   it('pays and hires by the ability of the post', () => {
-    seeEverything();
     const w = quiet();
     const c = mkCompany(w, { ceoId: mkPerson(w).id, stage: 'mature' });
     // A company that nobody refuses.
@@ -220,19 +208,21 @@ describe('the ability of the post', () => {
     const { execSalaryM, ceoPayM, salaryPerStar } = w.pack.params.team;
     w.talent = ABILITIES.map((ability) => goodAt(w, ability).id);
     const [lead, ...specialists] = w.talent;
+    const paid = (figure: number, id: Id, ability: Ability) => Math.round(figure * (1 + salaryPerStar * (middle(abilityStars(w, WORLD, id, ability)) - 3)));
     for (const [i, area] of EXEC_AREAS.entries()) {
       const person = specialists[i]!;
-      expect(salaryFor(w, c, person, area)).toBe(Math.round(execSalaryM.mature * (1 + salaryPerStar * 1.6)));
-      expect(salaryFor(w, c, person, 'ceo')).toBe(Math.round(ceoPayM.mature * (1 + salaryPerStar * -1.6)));
+      expect(salaryFor(w, c, person, area)).toBe(paid(execSalaryM.mature, person, area));
+      expect(salaryFor(w, c, person, area)).toBeGreaterThan(execSalaryM.mature);
+      expect(salaryFor(w, c, person, 'ceo')).toBe(paid(ceoPayM.mature, person, 'lead'));
+      expect(salaryFor(w, c, person, 'ceo')).toBeLessThan(ceoPayM.mature);
       expect(hireBest(w, c, area)!.personId).toBe(person);
     }
-    expect(salaryFor(w, c, lead!, 'ceo')).toBe(Math.round(ceoPayM.mature * (1 + salaryPerStar * 1.6)));
+    expect(salaryFor(w, c, lead!, 'ceo')).toBe(paid(ceoPayM.mature, lead!, 'lead'));
     // Leading is another trade: whoever can do it is preferred to the best at anything else.
     expect(appointCeo(w, c, null, 'resigned').id).toBe(lead);
   });
 
   it('dismisses who is poor at the post they hold, however good at the rest', () => {
-    seeEverything();
     const w = quiet();
     const c = mkCompany(w, { ceoId: mkPerson(w).id });
     burning(w, c, 10_000_00, 6);

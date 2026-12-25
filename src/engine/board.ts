@@ -137,7 +137,7 @@ function isLiving(w: World, personId: Id): boolean {
 
 /** The board of the company, an empty one if it had none. */
 function boardOf(w: World, c: Company): Board {
-  return (c.board ??= { size: boardSize(w, c, 0), seats: [], chairId: null, investorRights: [] });
+  return (c.board ??= { size: boardSize(w, c, 0), seats: [], chairId: null, chairSinceDay: null, investorRights: [] });
 }
 
 /** Whether the seat is the holder's: they sit there, or somebody does in their right. */
@@ -208,7 +208,7 @@ function takeSeat(w: World, c: Company, personId: Id): void {
   if (board === null || seat === undefined) return;
   const wasChair = board.chairId === personId;
   board.seats = board.seats.filter((other) => other.personId !== personId);
-  if (wasChair) board.chairId = null;
+  if (wasChair) [board.chairId, board.chairSinceDay] = [null, null];
   removeRole(w, personId, c.id, wasChair ? 'chair' : 'director');
   unseat(w, c, personId);
   if (w.playerId !== null && isSeatOf(seat, w.playerId)) tellSeat(w, c, w.playerId, -1);
@@ -336,7 +336,7 @@ export function setChair(w: World, c: Company, personId: Id): boolean {
   }
   removeRole(w, personId, c.id, 'director');
   addRole(w, { ...post, personId, kind: 'chair', sinceDay: seat.sinceDay });
-  board.chairId = personId;
+  [board.chairId, board.chairSinceDay] = [personId, w.day];
   return true;
 }
 

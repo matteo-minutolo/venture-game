@@ -67,7 +67,7 @@ function monthOf(w: World, c: Company): number {
 }
 
 const sectorOf = (w: World, c: Company) => sectorById(w.pack, c.sectorId);
-const board = (chairId: Id | null): Board => ({ size: 3, seats: [], chairId, investorRights: [] });
+const board = (chairId: Id | null): Board => ({ size: 3, seats: [], chairId, chairSinceDay: chairId === null ? null : 0, investorRights: [] });
 
 /** A Chair for the company, of that fame. */
 function chair(w: World, c: Company, fame: number): Id {

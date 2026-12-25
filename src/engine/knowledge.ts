@@ -390,9 +390,6 @@ export function potentialStars(w: World, observerId: Id, personId: Id, ability: 
   return starRange(abilityOf(w, personId, ability).max, u, half);
 }
 
-// For who still reads one skill: goes with the merge of wave 1.
-export const skillStars = (w: World, observerId: Id, personId: Id): StarRange => abilityStars(w, observerId, personId, 'lead');
-
 export interface StarRange {
   low: number;
   high: number;

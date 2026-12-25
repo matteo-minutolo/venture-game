@@ -9,6 +9,7 @@ import type { StyleId as TasteWord } from '../vocabulary';
 import { STYLES_ON, type StyleId } from './catalogue';
 import { choose, inksIn, isSeen, layoutsFor, OWN_COLOURS, seedOf, standsIn, TRUE_COLOURS, type Entry } from './generate';
 import { asOrnament, canHold, compose, GROUNDS, suits, type Brief, type Layout } from './layouts';
+import { canBeWritten } from './latin';
 import { glance, likeness } from './likeness';
 import { boxOf, isDrawing, subjectOf } from './library';
 import { HOLE, type DrawingElement, type LayeredLogo } from './model';
@@ -155,7 +156,7 @@ function planOf({ name, sector, wishes, avoid, pictureColours }: Request): Plan 
   const showing = wanted.flatMap((w) => (w.showing === null ? [] : [w.showing]));
   const isAlone = wantsLettersAlone([...wishes]);
   const noText = refused.some((w) => w.showing === 'name' || w.showing === 'initials');
-  const text: Brief['text'] = showing.includes('symbol') || (noText && !isAlone) ? 'none' : showing.includes('initials') ? 'initials' : 'name';
+  const text: Brief['text'] = showing.includes('symbol') || (noText && !isAlone) || !canBeWritten(name === '' ? 'a' : name) ? 'none' : showing.includes('initials') ? 'initials' : 'name';
 
   const shapes = [...new Set(wanted.flatMap((w) => w.shapes).flatMap((id) => (SHAPES_SAID[id] ?? '').split(' ')).filter((id) => id !== ''))];
   const asked = wanted.flatMap((w) => w.colours).map((c) => SWATCHES[c.want[0]!]);

@@ -581,3 +581,17 @@
   min-width: 150px;
   padding: 8px 18px;
 }
+
+/* On a large screen; everything else keeps its size, so that more of it is seen at once. */
+@media (min-width: 1600px) and (min-height: 940px) {
+  .layer-editor {
+    grid-template-columns: 430px 640px minmax(0, 1fr);
+    gap: 0 28px;
+    height: 804px;
+  }
+
+  .logo-canvas {
+    width: 640px;
+    height: 593px;
+  }
+}

@@ -6,7 +6,7 @@ import { chatter, gouge, gouges, ink, second } from './knife';
 const nick = (seed: number, ...d: string[]) => cut(...d.map((x, i) => handCut(x, seed + i, 0.35)));
 const both = (d: string) => d + mirrored(d);
 
-const bear: Drawing = [
+const bear = (): Drawing => [
   second(41, circle(30, 28, 25)),
   ink(43, blob('50,66! 60,66! 58,80 64,93! 48,93! 47,80'), blob('8,62! 18,70 13,82 15,93! 0,93! 2,80 4,70')), cut(handCut(blob('17,70! 21,80 18,96! 21,96! 23,80 21,68!'), 44, 0.3), handCut(blob('62,66! 64,80 66,96! 69,96! 67,80 65,66!'), 45, 0.3)),
   ink(42, blob('4,58 7,42 18,31 34,28 46,25 57,18 67,20 73,26! 71,18 77,14 82,18 82,27! 90,34 95,42 100,48! 99,55 92,58 84,58 78,64 76,74 80,85 86,94! 69,94! 66,82 61,70 48,72 37,69 35,81 39,94! 21,94! 20,82 10,72', 0.32)),
@@ -17,7 +17,7 @@ const bear: Drawing = [
 
 // A hound sitting, turned to the left: square muzzle, ears that hang.
 const dogEar = blob('41,17! 50,17 57,26 59,40 54,50 47,48 43,38 42,27');
-const dog: Drawing = [
+const dog = (): Drawing => [
   second(51, oval(50, 91, 47, 8)),
   ink(52, blob('37,97! 36,84 35,70 32,58 34,48 27,46 14,47! 8,43 7,31! 12,28 22,27 26,18 34,12 44,11 53,17 58,28 62,44 71,58 78,72 78,86 74,97! 52,97! 54,88! 50,78 47,86 49,97!', 0.32)),
   ink(59, taper('72,92 86,90 93,80 91,66', [8, 7, 5, 2])), cut(circle(30, 24.6, 2.2)), nick(53, blob('3,27! 15,27! 14,34 9,36.6 3,36!', 0.3), blob('13,41.4! 22,41 30,37! 23,43.6', 0.3)),
@@ -28,7 +28,7 @@ const dog: Drawing = [
 ];
 
 const fishBody = blob('4,55 12,42 28,33 48,31 66,38 80,47 95,32! 92,46 91,54 96,70! 80,59 64,68 44,72 24,68 11,62');
-const fish: Drawing = [
+const fish = (): Drawing => [
   second(61, blob('8,62 18,46 36,37 56,36 74,44 88,54 100,40! 98,60 100,76! 86,66 70,76 48,79 28,76 14,70')),
   ink(62, fishBody), ink(63, blob('30,35! 36,20 44,16 50,22 56,18 62,30 64,39!', 0.3), blob('36,69! 34,80 42,85 50,72!', 0.3), blob('58,68! 60,77 67,77 68,65!', 0.3)),
   cut(circle(17, 48, 3.8)), fill(0, circle(17.4, 48, 1.6)), nick(64, blob('26,37! 34,46 34,56 27,66! 31,56 31,46')), nick(65, blob('5,57! 14,58.4! 13,60!')),
@@ -37,7 +37,7 @@ const fish: Drawing = [
   chatter(66, [[8, 24, -6], [70, 20, 6], [78, 26, 0], [6, 84, 4], [14, 90, -4], [62, 88, 2], [74, 84, -4]]),
 ];
 
-const whale: Drawing = [
+const whale = (): Drawing => [
   second(81, blob('0,80! 12,74 24,80 36,74 48,80 60,74 72,80 84,74 100,80! 98,92 60,95 20,94 2,91')),
   ink(82, blob('4,54 7,40 20,31 38,29 56,34 68,46 78,52 84,44 82,34 72,28 70,20! 80,20 88,27! 93,18 100,14! 100,26 95,35 93,50 86,66 72,76 50,80 26,79 10,70')),
   nick(83, blob('5,57! 18,60 34,58 44,52! 36,61 20,64 7,62!')), cut(circle(36, 48, 2.6)), nick(84, blob('46,66! 56,66 62,72 58,84! 52,84 46,76')), ink(85, blob('48,67! 55,68 59,73 57,84! 51,81 48,75')),
@@ -47,7 +47,7 @@ const whale: Drawing = [
 
 const upper = blob('46,42! 36,20 20,8 4,8! 4,24 10,40 24,48 46,50!');
 const lower = blob('46,52! 28,50 14,56 14,70 22,84! 34,82 44,68');
-const butterfly: Drawing = [
+const butterfly = (): Drawing => [
   second(91, place(both(upper + lower), 2.6, 3)), ink(92, upper, mirrored(upper)), ink(93, lower, mirrored(lower)),
   nick(94, both(blob('40,40! 30,24 18,14 11,14! 13,24 22,34')), both(blob('38,45! 24,40 15,32 13,30! 17,42 26,46'))), nick(98, both(oval(26, 66, 5, 6.4))), cut(both(blob('38,56! 32,55 27,56! 32,58'))),
   ink(100, both(gouge(16, 19, 16, 44, 1.7)), both(gouge(20, 40, 13, 14, 1.4))), cut(both(oval(8, 26, 1.2, 1.8) + oval(12, 36, 1.2, 1.8) + oval(20, 76, 1.3, 1.6) + oval(32, 76, 1.3, 1.6))),
@@ -56,7 +56,7 @@ const butterfly: Drawing = [
   chatter(104, [[4, 92, 0], [14, 95, 3], [76, 94, -4], [90, 88, 2], [47, 8, 0]]),
 ];
 
-const rooster: Drawing = [
+const rooster = (): Drawing => [
   second(111, circle(34, 32, 27)),
   ink(112, blob('38,97! 40,84! 28,80 18,68 16,54 21,42 20,33 12,30! 19,26 24,19 33,18 39,26 42,38 54,46 66,43 72,30 80,14 92,8! 90,16 98,18! 92,26 99,32! 90,38 95,48! 86,52 78,66 66,78 54,83! 57,97! 49,97! 47,86! 46,97!', 0.3)),
   ink(113, blob('23,21! 18,10 24,13 26,3 31,11 38,5 37,13 43,14 37,22!', 0.3), blob('20,34! 25,36 24,45 19,46 16,40')), cut(circle(28.6, 26, 2)), 
@@ -66,7 +66,7 @@ const rooster: Drawing = [
 ];
 
 const owlBody = blob('50,14 62,14 76,5! 77,20 80,36 79,60 70,78 58,86 50,87 42,86 30,78 21,60 20,36 23,20 24,5! 38,14');
-const owl: Drawing = [
+const owl = (): Drawing => [
   second(121, circle(70, 24, 23)), ink(122, owlBody),
   cut(handCut(circle(37, 31, 12.4), 123, 0.6), handCut(circle(63, 31, 12.4), 124, 0.6)),
   ink(125, circle(37, 31, 8.4), circle(63, 31, 8.4)), cut(circle(38, 31, 4.6), circle(62, 31, 4.6)), fill(0, circle(36.8, 29.6, 1.5), circle(60.8, 29.6, 1.5)),
@@ -78,7 +78,7 @@ const owl: Drawing = [
 ];
 
 const arms = [taper('40,44 26,54 10,48 6,34 14,28 20,34', [13, 12, 9, 6, 4, 3]), taper('42,50 28,68 10,66 3,78 9,88 16,84', [13, 12, 9, 6, 4, 3]), taper('46,52 40,74 26,84 26,96 36,98 38,91', [13, 12, 9, 6, 4, 3])];
-const octopus: Drawing = [
+const octopus = (): Drawing => [
   second(151, oval(54, 26, 27, 27)),
   ...arms.flatMap((d, i) => [ink(155 + i, d), ink(158 + i, mirrored(d))]),
   ink(162, blob('50,2 66,7 74,20 72,34 64,44 60,56 50,58 40,56 36,44 28,34 26,20 34,7')),
@@ -88,7 +88,7 @@ const octopus: Drawing = [
   chatter(165, [[4, 12, 10], [10, 20, -4], [84, 14, -8], [88, 60, 0], [48, 92, 80], [90, 92, 0]]),
 ];
 
-const cow: Drawing = [
+const cow = (): Drawing => [
   second(171, blob('0,84! 20,80 50,83 80,80 100,84! 98,95 50,97 4,95')),
   ink(172, blob('6,44! 5,36 12,30! 11,22! 18,25 22,23 27,18! 28,27 42,28 62,25 82,28 91,34 93,48 92,66 91,90! 82,90! 81,74 74,66 68,66 66,72 58,73 54,66 42,68 41,90! 32,90! 31,72 26,62 22,52 14,51 7,50', 0.3)),
   ink(173, blob('26,28! 36,24 38,30 30,33!', 0.3), taper('91,34 98,42 96,56 97,68', [2.6, 2, 2, 5])), cut(circle(17, 34.6, 1.9)), nick(174, oval(8.4, 44.6, 1.4, 1.8)), gouges([8, 48.6, 7, 0, 1.2], [26, 34, 9, 20, 1.6]),
@@ -97,6 +97,7 @@ const cow: Drawing = [
   ink(177, ...[14, 22, 62, 66].map((x) => blob(`${x - 3},92! ${x - 4},84! ${x},90! ${x + 2},82! ${x + 3},92!`, 0.1))), chatter(178, [[8, 12, 4], [46, 14, -4], [58, 10, 2], [76, 16, 0], [4, 66, 4], [10, 74, -4]]),
 ];
 
-export const INTAGLIO_ANIMALS: Record<string, Drawing> = {
+/** Each cut when it is asked for: all of them at once would hold the page. */
+export const INTAGLIO_ANIMALS: Record<string, () => Drawing> = {
   'bear.intaglio': bear, 'dog.intaglio': dog, 'fish.intaglio': fish, 'whale.intaglio': whale, 'butterfly.intaglio': butterfly, 'rooster.intaglio': rooster, 'owl.intaglio': owl, 'octopus.intaglio': octopus, 'cow.intaglio': cow,
 };

@@ -6,7 +6,7 @@ import { half, line, ray, wedge } from './deco/ruler';
 import { DECO_THINGS } from './deco/things';
 import { DECO_SECOND } from './deco/second';
 
-export const DECO: Record<string, Drawing> = {
+export const DECO: Record<string, Drawing | (() => Drawing)> = {
   'mountain.deco': [
     fill(0, ...times(17, (i) => wedge(50, 62, 20, i % 2 === 0 ? 60 : 50, -172 + i * 10.25, 1.9))),
     cut(polygon([[50, 14], [100, 92], [0, 92]])),

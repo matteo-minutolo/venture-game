@@ -48,6 +48,26 @@ describe('Descrivi il tuo logo', () => {
     expect(names()).not.toEqual(first);
   });
 
+  test('undoes the choice of a proposal from the keyboard', async () => {
+    const { describe: ask, results, onSave } = open();
+    const save = async () => {
+      await new Promise((r) => setTimeout(r, 140));
+      fireEvent.click(screen.getByRole('button', { name: logosIt.save }));
+      return onSave.mock.lastCall![0];
+    };
+    ask('un leone blu');
+    fireEvent.click(results()[0]!);
+    const chosen = await save();
+    fireEvent.keyDown(document.activeElement!, { key: 'z', ctrlKey: true });
+    expect(await save()).not.toEqual(chosen);
+  });
+
+  test('shows as a colour what it read as a colour', () => {
+    const { describe: ask } = open();
+    ask('due limoni, color arancio');
+    expect(screen.getAllByRole('button', { name: /^Togli: / }).map((b) => b.querySelector('.logo-swatch') !== null)).toEqual([false, true]);
+  });
+
   test('shows what it understood, and changes the proposals when something is taken away', () => {
     const { describe: ask, chips, names, press } = open();
     ask('un leone, una stella, non rosso');

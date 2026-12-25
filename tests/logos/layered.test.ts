@@ -8,8 +8,9 @@ import { examplesOf, inksFor, repaint, replaceLetter } from '../../src/logos/v2/
 import { DRAWINGS } from '../../src/logos/v2/drawings';
 import { figuredWord, initialsOf, wordsOf } from '../../src/logos/v2/layouts';
 import { glance, likeness } from '../../src/logos/v2/likeness';
-import { generateLogo } from '../../src/logos/v2/generate';
-import { BORN_LATER, LOGO_GENERATOR } from '../../src/logos/v2/born';
+import { companyLogo, generateLogo } from '../../src/logos/v2/generate';
+import { latin } from '../../src/logos/v2/latin';
+import { BORN_LATER, isBornBy, LOGO_GENERATOR } from '../../src/logos/v2/born';
 import { missingSubjects, TASTES } from '../../src/logos/v2/sectors';
 import { drawingsTables } from '../../scripts/logos/v2/table';
 import { laceOf, underpasses } from '../../src/logos/v2/lace';
@@ -174,16 +175,65 @@ describe('what the editor puts together', () => {
   }, 60_000);
 
   it('keeps drawings that came later out of older games', () => {
-    const shown = (version: number) => new Set(Array.from({ length: 300 }, (_, i) => generateLogo(11, i, `Alvella${i} Officine`, 'media', version)).flatMap((l) => l.elements.map((e) => (e.kind === 'symbol' ? e.id : ''))));
-    const id = [...shown(LOGO_GENERATOR)].find((x) => x !== '')!;
+    // Choices are kept for each sector: under another name, a sector nobody knows is worked out again.
+    const shown = (sector: string) => new Set(Array.from({ length: 300 }, (_, i) => generateLogo(11, i, `Alvella${i} Officine`, sector)).flatMap((l) => l.elements.map((e) => (e.kind === 'symbol' ? e.id : ''))));
+    const id = [...shown('ignoto')].filter((x) => shown('ignoto due').has(x)).find((x) => x !== '')!;
     BORN_LATER[id] = LOGO_GENERATOR + 1;
     try {
-      expect(shown(LOGO_GENERATOR).has(id)).toBe(false);
-      expect(shown(LOGO_GENERATOR + 1).has(id)).toBe(true);
+      expect(isBornBy(id, LOGO_GENERATOR)).toBe(false);
+      expect(isBornBy(id, LOGO_GENERATOR + 1)).toBe(true);
+      expect(shown('ignoto tre').has(id)).toBe(false);
     } finally {
       delete BORN_LATER[id];
     }
   }, 60_000);
+
+  it('keeps every drawing a game under way may show', () => {
+    // If this fails, a drawing of a published version was taken away, or changed in what logos are made with.
+    // New drawings go in `BORN_LATER`, and are not in this list.
+    const old = Object.entries(DRAWINGS).filter(([id]) => isBornBy(id, 1)).sort(([a], [b]) => (a < b ? -1 : 1));
+    expect(old.length).toBeGreaterThan(1000);
+    expect(createHash('sha256').update(JSON.stringify(old)).digest('hex').slice(0, 16)).toBe('f00ffc55022040fc');
+  });
+
+  it('does not make logos for a version it does not know', () => {
+    for (const version of [0, LOGO_GENERATOR + 1, 1.5, NaN]) expect(() => generateLogo(1, 1, 'Alvella', 'media', version), String(version)).toThrow(RangeError);
+  });
+
+  it('gives a company the same logo every time, and works it out once', () => {
+    const logo = companyLogo(3, 9, 'Alvella Officine', 'moda', 1);
+    expect(logo).toEqual(generateLogo(3, 9, 'Alvella Officine', 'moda', 1));
+    expect(companyLogo(3, 9, 'Alvella Officine', 'moda', 1)).toBe(logo);
+    expect(companyLogo(4, 9, 'Alvella Officine', 'moda', 1)).not.toBe(logo);
+  });
+
+  it('makes hundreds of new logos in the time of a glance', () => {
+    const from = performance.now();
+    for (let i = 0; i < 300; i++) generateLogo(77, i, `${String.fromCharCode(65 + (i % 26))}lvella ${String.fromCharCode(65 + (i % 23))}fficine`, i % 2 === 0 ? 'moda' : 'fintech');
+    // About 0.2 s; it was several before pairs of letters were measured quickly. The room is for busy machines.
+    expect(performance.now() - from).toBeLessThan(2000);
+  });
+
+  it('writes names of other alphabets with the letters it has, and draws a figure alone where it has none', () => {
+    expect(latin('Ørvel Æther Łódź Straße Đuro Þór ØRVEL ÞÓR')).toBe('Orvel Aether Lódź Strasse Duro Thór ORVEL THÓR');
+    expect(latin('Заря Юпитер ΔΕΑ Ωμέγα')).toBe('Zarya Yupiter DEA Omega');
+    expect(wordsOf('Ørvel Łódź')[0]!.toUpperCase()).toContain('ORVEL');
+    expect(setText('Ø', 'grottesco').width).toBe(setText('O', 'grottesco').width);
+    for (const sector of Object.keys(TASTES)) for (let i = 0; i < 20; i++) {
+      const logo = generateLogo(5, i, '東風山川', sector);
+      expect(logo.elements.filter((e) => e.kind === 'text'), sector).toEqual([]);
+      expect(logo.elements.some((e) => e.kind === 'symbol'), sector).toBe(true);
+    }
+  });
+
+  it('saves as many colours as eight elements can have', () => {
+    const colour = (i: number) => `#${(0x203040 + i * 0x010307).toString(16)}`;
+    const elements = Array.from({ length: 8 }, (_, i): LayeredLogo['elements'][number] => ({
+      kind: 'symbol', id: 'lion.geometrico', x: 50, y: 50, size: 40, colours: [0, 1, 2, 3].map((k) => colour(i * 5 + k)), outline: { width: 2, colour: colour(i * 5 + 4) },
+    }));
+    const logo: LayeredLogo = { style: 'geometrico', width: 100, elements };
+    expect(readSavedLogo(JSON.parse(JSON.stringify(saveLogo(logo))))).toEqual(logo);
+  });
 
   it('gives companies signs of their own trade, and beasts for no reason only now and then', () => {
     expect(missingSubjects((id) => Object.keys(DRAWINGS).some((d) => d.startsWith(`${id}.`)))).toEqual([]);

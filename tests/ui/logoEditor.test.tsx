@@ -198,6 +198,64 @@ describe('LogoEditor', () => {
     expect(await saved()).toEqual(LOGO);
   });
 
+  test('undoes from the keyboard after an element was deleted in the list, and keeps the place there', async () => {
+    const { press, saved } = open();
+    screen.getByRole('button', { name: 'Elimina Leone' }).focus();
+    press('Elimina Leone');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Elimina Disco' }));
+    fireEvent.keyDown(document.activeElement!, { key: 'z', ctrlKey: true });
+    expect(await saved()).toEqual(LOGO);
+    // The focus is nobody's after the button that had it can no longer be pressed.
+    fireEvent.keyDown(document.body, { key: 'y', ctrlKey: true });
+    expect((await saved()).elements).toHaveLength(2);
+  });
+
+  test('leaves the undoing of what is typed to the field, and of other parts of the page to them', async () => {
+    const { layer, press, saved } = open();
+    press('Elimina Leone');
+    layer('Testo «ALVELLA»');
+    fireEvent.keyDown(screen.getByLabelText(e.fields.text), { key: 'z', ctrlKey: true });
+    const other = document.body.appendChild(document.createElement('button'));
+    fireEvent.keyDown(other, { key: 'z', ctrlKey: true });
+    other.remove();
+    expect((await saved()).elements).toHaveLength(2);
+  });
+
+  test('takes no keys while something is held', async () => {
+    const { canvas, saved } = open();
+    fireEvent.pointerDown(canvas().querySelector('[data-index="1"]')!, { button: 0, clientX: 63, clientY: 60 });
+    for (const key of ['PageDown', 'Delete', 'ArrowLeft']) fireEvent.keyDown(canvas(), { key });
+    fireEvent.pointerUp(canvas());
+    expect(await saved()).toEqual(LOGO);
+  });
+
+  test('can still be saved in another width, whatever was near the edge', async () => {
+    const { field, saved } = open({ ...LOGO, width: 220, elements: [{ ...LOGO.elements[0]!, x: -20 }, { ...LOGO.elements[1]!, x: 240 }] });
+    field(e.canvas.width, '100');
+    const logo = await saved();
+    expect(logo.width).toBe(100);
+    expect(readSavedLogo(saveLogo(logo))).toEqual(logo);
+  });
+
+  test('lets the text be emptied to write another, and gives it back if nothing is written', async () => {
+    const { layer, field, saved } = open();
+    layer('Testo «ALVELLA»');
+    const input = () => screen.getByLabelText<HTMLInputElement>(e.fields.text);
+    field(e.fields.text, '');
+    expect(input().value).toBe('');
+    fireEvent.blur(input());
+    expect(input().value).toBe('ALVELLA');
+    field(e.fields.text, '');
+    field(e.fields.text, 'B');
+    expect((await saved()).elements[2]).toMatchObject({ text: 'B' });
+  });
+
+  test.each(['   ', '東風'])('does not save a logo where only «%s» is written, and says why', async (text) => {
+    open({ ...LOGO, elements: [{ ...LOGO.elements[2]!, text } as LayeredLogo['elements'][number]] });
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Nel logo non si vede niente'));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: t.save }).disabled).toBe(true);
+  });
+
   test('leaves without saving', () => {
     const { onSave, onCancel, press } = open();
     press(t.cancel);

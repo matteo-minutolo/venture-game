@@ -257,6 +257,7 @@ export function DescribeLogo({ company, sector, onChoose }: {
                 const label = wish.refused ? fill(t.refused, { wish: wish.label }) : wish.label;
                 return (
                   <button key={wish.id} type="button" aria-label={fill(t.remove, { wish: label })} title={fill(t.remove, { wish: label })} onClick={() => remove(wish)}>
+                    {!wish.refused && wish.colours.slice(0, 1).map((c) => <span key={c.want[0]} className="logo-swatch" style={{ background: SWATCHES[c.want[0]!] }} />)}
                     {label}
                   </button>
                 );

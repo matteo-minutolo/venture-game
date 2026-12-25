@@ -87,7 +87,9 @@ const TASTES_OF: Record<number, Record<string, Taste>> = { 1: TASTES_1 };
 export const TASTES = TASTES_OF[LOGO_GENERATOR]!;
 
 export function tasteOf(sector: string, version = LOGO_GENERATOR): Taste {
-  const tastes = TASTES_OF[version] ?? TASTES;
+  const tastes = TASTES_OF[version];
+  // Somebody else's logos in silence would be worse than a mistake that is seen.
+  if (tastes === undefined) throw new RangeError(`no tastes for the logo generator ${version}`);
   return Object.hasOwn(tastes, sector) ? tastes[sector]! : PLAIN_TASTE;
 }
 

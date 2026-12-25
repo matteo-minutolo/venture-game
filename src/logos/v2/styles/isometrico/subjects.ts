@@ -16,7 +16,8 @@ function snug(drawing: Drawing): Drawing {
   return drawing.map((q) => ({ ...q, d: place(q.d, 50 - ((x0 + x1) / 2) * by, 50 - ((y0 + y1) / 2) * by, by) }));
 }
 
-export interface Subject { name: string; parts: string[]; inks: string[]; drawing: Drawing }
+/** The drawing is worked out when it is asked for: all of them at once would hold the page. */
+export interface Subject { name: string; parts: string[]; inks: string[]; drawing: () => Drawing }
 
 const arc = (r: number, from: number, to: number, count: number): Point[] => times(count + 1, (i) => { const a = ((from + ((to - from) * i) / count) * Math.PI) / 180; return [r * Math.cos(a), r * Math.sin(a)]; });
 const moved = (points: Point[], x: number, y: number): Point[] => points.map(([a, b]) => [a + x, b + y]);
@@ -205,19 +206,19 @@ const BOOK: Drawing = [
 ];
 
 export const ISOMETRICO_1: Record<string, Subject> = {
-  pizza: { name: 'Pizza', parts: ['Formaggio', 'Crosta', 'Salame', 'Basilico'], inks: ['#ffcf5c', '#d98a45', '#e0453a', '#3fae68'], drawing: snug(PIZZA) },
-  cheese: { name: 'Formaggio', parts: ['Pasta', 'Buchi', 'Crosta', 'Tagliere'], inks: ['#ffd44d', '#f0a52a', '#e8733a', '#a8683a'], drawing: snug(CHEESE) },
-  hammer: { name: 'Martello', parts: ['Testa', 'Manico', 'Impugnatura', 'Bocca'], inks: ['#b9c6d8', '#e0a05a', '#e4553c', '#8da0bb'], drawing: snug(HAMMER) },
-  wrench: { name: 'Chiave inglese', parts: ['Chiave', 'Dado', 'Targhetta'], inks: ['#5b8cff', '#ffc53d', '#dfe8ff'], drawing: snug(WRENCH) },
-  factory: { name: 'Fabbrica', parts: ['Muri', 'Tetti e ciminiere', 'Vetri', 'Terreno'], inks: ['#f3e6d3', '#e2603f', '#7fd0f0', '#5dbb85'], drawing: snug(FACTORY) },
-  robot: { name: 'Robot', parts: ['Corpo e testa', 'Braccia e gambe', 'Viso e pannello', 'Occhi, spie e pacco'], inks: ['#5fc9d8', '#6d7fd8', '#16324f', '#ffcf4a'], drawing: snug(ROBOT) },
-  laptop: { name: 'Computer', parts: ['Scocca', 'Schermo e tasti', 'Barre', 'Barra più alta'], inks: ['#c9d3e6', '#2f3f73', '#4fd1c5', '#ffb03d'], drawing: snug(LAPTOP) },
-  towers: { name: 'Grattacielo', parts: ['Torre alta', 'Torri basse', 'Finestre', 'Terreno'], inks: ['#6b8cff', '#ff8a5c', '#fff0b8', '#54b98a'], drawing: snug(TOWERS) },
-  castle: { name: 'Castello', parts: ['Pietra', 'Tetto', 'Porta e feritoie', 'Prato'], inks: ['#d8d2e4', '#e2553f', '#4a3f6b', '#63b56e'], drawing: snug(CASTLE) },
-  lighthouse: { name: 'Faro', parts: ['Torre', 'Fasce e cupola', 'Luce e porta', 'Scoglio'], inks: ['#fdf5e6', '#e64b3f', '#ffd23f', '#7d8fb0'], drawing: snug(LIGHTHOUSE) },
-  car: { name: 'Automobile', parts: ['Carrozzeria', 'Fari e mozzi', 'Vetri', 'Gomme'], inks: ['#ff6a4d', '#fff0c4', '#a9e3f5', '#3a4a6b'], drawing: snug(CAR) },
-  truck: { name: 'Camion', parts: ['Cassone', 'Cabina', 'Vetri, fascia e mozzi', 'Gomme e telaio'], inks: ['#f4f1ea', '#2fa89a', '#ffc247', '#41506e'], drawing: snug(TRUCK) },
-  gem: { name: 'Diamante', parts: ['Facce chiare', 'Facce scure', 'Tavola'], inks: ['#6fdcf7', '#3a9fe8', '#dffaff'], drawing: snug(GEM) },
-  book: { name: 'Libro', parts: ['Libro sotto', 'Pagine ed etichetta', 'Libro sopra', 'Segnalibro'], inks: ['#3f6fd8', '#fff3dc', '#e8653f', '#ffc83d'], drawing: snug(BOOK) },
+  pizza: { name: 'Pizza', parts: ['Formaggio', 'Crosta', 'Salame', 'Basilico'], inks: ['#ffcf5c', '#d98a45', '#e0453a', '#3fae68'], drawing: () => snug(PIZZA) },
+  cheese: { name: 'Formaggio', parts: ['Pasta', 'Buchi', 'Crosta', 'Tagliere'], inks: ['#ffd44d', '#f0a52a', '#e8733a', '#a8683a'], drawing: () => snug(CHEESE) },
+  hammer: { name: 'Martello', parts: ['Testa', 'Manico', 'Impugnatura', 'Bocca'], inks: ['#b9c6d8', '#e0a05a', '#e4553c', '#8da0bb'], drawing: () => snug(HAMMER) },
+  wrench: { name: 'Chiave inglese', parts: ['Chiave', 'Dado', 'Targhetta'], inks: ['#5b8cff', '#ffc53d', '#dfe8ff'], drawing: () => snug(WRENCH) },
+  factory: { name: 'Fabbrica', parts: ['Muri', 'Tetti e ciminiere', 'Vetri', 'Terreno'], inks: ['#f3e6d3', '#e2603f', '#7fd0f0', '#5dbb85'], drawing: () => snug(FACTORY) },
+  robot: { name: 'Robot', parts: ['Corpo e testa', 'Braccia e gambe', 'Viso e pannello', 'Occhi, spie e pacco'], inks: ['#5fc9d8', '#6d7fd8', '#16324f', '#ffcf4a'], drawing: () => snug(ROBOT) },
+  laptop: { name: 'Computer', parts: ['Scocca', 'Schermo e tasti', 'Barre', 'Barra più alta'], inks: ['#c9d3e6', '#2f3f73', '#4fd1c5', '#ffb03d'], drawing: () => snug(LAPTOP) },
+  towers: { name: 'Grattacielo', parts: ['Torre alta', 'Torri basse', 'Finestre', 'Terreno'], inks: ['#6b8cff', '#ff8a5c', '#fff0b8', '#54b98a'], drawing: () => snug(TOWERS) },
+  castle: { name: 'Castello', parts: ['Pietra', 'Tetto', 'Porta e feritoie', 'Prato'], inks: ['#d8d2e4', '#e2553f', '#4a3f6b', '#63b56e'], drawing: () => snug(CASTLE) },
+  lighthouse: { name: 'Faro', parts: ['Torre', 'Fasce e cupola', 'Luce e porta', 'Scoglio'], inks: ['#fdf5e6', '#e64b3f', '#ffd23f', '#7d8fb0'], drawing: () => snug(LIGHTHOUSE) },
+  car: { name: 'Automobile', parts: ['Carrozzeria', 'Fari e mozzi', 'Vetri', 'Gomme'], inks: ['#ff6a4d', '#fff0c4', '#a9e3f5', '#3a4a6b'], drawing: () => snug(CAR) },
+  truck: { name: 'Camion', parts: ['Cassone', 'Cabina', 'Vetri, fascia e mozzi', 'Gomme e telaio'], inks: ['#f4f1ea', '#2fa89a', '#ffc247', '#41506e'], drawing: () => snug(TRUCK) },
+  gem: { name: 'Diamante', parts: ['Facce chiare', 'Facce scure', 'Tavola'], inks: ['#6fdcf7', '#3a9fe8', '#dffaff'], drawing: () => snug(GEM) },
+  book: { name: 'Libro', parts: ['Libro sotto', 'Pagine ed etichetta', 'Libro sopra', 'Segnalibro'], inks: ['#3f6fd8', '#fff3dc', '#e8653f', '#ffc83d'], drawing: () => snug(BOOK) },
   ...SIGNS, ...DEVICES, ...TOOLS, ...WORKS, ...TRAVEL, ...PLAY,
 };

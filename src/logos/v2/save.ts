@@ -11,8 +11,9 @@ export type SavedLogo = [version: number, style: string, width: number, colours:
 const KINDS = { y: 'symbol', s: 'shape', o: 'ornament', t: 'text' } as const;
 const CODES = { symbol: 'y', shape: 's', ornament: 'o', text: 't' } as const;
 export const TEXT_MAX = 24;
-/** One character for each colour. */
-const PALETTE_MAX = 36;
+/** One character for each colour: as many as eight elements with four colours and an outline can have. */
+const SIGNS = '0123456789abcdefghijklmnopqrstuvwxyzABCD';
+const PALETTE_MAX = SIGNS.length;
 const round = (v: number) => Math.round(v * 10) / 10;
 
 export function saveLogo(logo: LayeredLogo): SavedLogo {
@@ -20,7 +21,7 @@ export function saveLogo(logo: LayeredLogo): SavedLogo {
   const index = (colour: string) => {
     const short = colour === HOLE ? '' : colour.slice(1);
     if (!palette.includes(short)) palette.push(short);
-    return palette.indexOf(short).toString(36);
+    return SIGNS[palette.indexOf(short)] ?? '';
   };
   const elements = logo.elements.map((e): unknown[] => {
     const row: unknown[] = [
@@ -60,7 +61,7 @@ function readElement(row: unknown, palette: string[]): Element | null {
   if (typeof code !== 'string' || !Object.hasOwn(KINDS, code) || typeof name !== 'string' || typeof inks !== 'string') return null;
   if (!number(x, -60, 320) || !number(y, -60, 160) || !number(size, 2, 200) || !number(turn, -360, 360) || ![0, 1, 2, 3].includes(mirror as number)) return null;
   if (inks.length === 0 || inks.length > COLOURS_MAX) return null;
-  const colours = [...inks].map((k) => palette[parseInt(k, 36)]);
+  const colours = [...inks].map((k) => palette[SIGNS.indexOf(k)]);
   if (!colours.every((k) => k !== undefined)) return null;
   const placed = { x, y, size, colours, ...(turn === 0 ? {} : { turn }), ...((mirror as number) % 2 === 1 ? { mirror: true } : {}), ...((mirror as number) >= 2 ? { hidden: true } : {}) };
   const outline = readOutline(line, palette);
@@ -81,6 +82,6 @@ function readElement(row: unknown, palette: string[]): Element | null {
 function readOutline(line: unknown, palette: string[]): { outline?: { width: number; colour: string } } | null {
   if (line === 0) return {};
   if (!Array.isArray(line) || line.length !== 2 || !number(line[0], 0.1, 10) || typeof line[1] !== 'string') return null;
-  const colour = palette[parseInt(line[1], 36)];
+  const colour = palette[SIGNS.indexOf(line[1] === '' ? '?' : line[1])];
   return colour === undefined ? null : { outline: { width: line[0], colour } };
 }

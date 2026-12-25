@@ -16,6 +16,24 @@ export interface Word {
   after: '' | ',' | '.';
   /** Said with "un", "uno" or "una": a thing, not a colour or a quality. */
   isThing: boolean;
+  /** The article it was said with, or nothing. */
+  article: string;
+}
+
+/** Words that mostly say nothing, but with these articles are things: "il sole", "la porta", "l'ancora". */
+const THING_WITH: Record<string, string[]> = { porta: ['la'], mondo: ['il'], ancora: ['l'] };
+/** After these "sole" is said of women, or of somebody alone. */
+const ALONE_AFTER = new Set('da le delle alle loro noi due tre quattro cinque poche tante donne madri queste quelle siamo sono sei'.split(' '));
+/** "In tutto il mondo", "il mondo delle api": no globe is meant. */
+const WORLDWIDE = new Set('tutto per in intorno del nel dal'.split(' '));
+
+function isMeant(words: Word[], at: number): boolean {
+  const word = words[at]!;
+  const before = word.after === '' ? words[at - 1]?.text : undefined;
+  const next = words[at + 1]?.after === '' ? words[at + 1]!.text : undefined;
+  if (word.text === 'sole') return word.article !== 'le' && !(before !== undefined && ALONE_AFTER.has(before)) && !['donne', 'persone', 'signore', 'mamme', 'cose'].includes(next ?? '');
+  if (word.text === 'mondo' && ((before !== undefined && WORLDWIDE.has(before)) || /^(?:di|del|dell|dello|della|dei|degli|delle)$/.test(next ?? ''))) return false;
+  return THING_WITH[word.text]?.includes(word.article) ?? false;
 }
 
 /** The words of a text, without articles. */
@@ -38,10 +56,11 @@ export function wordsOf(text: string): Word[] {
       article = known;
       continue;
     }
-    words.push({ text: known, written: word, after, isThing: ['un', 'uno', 'una'].includes(article) || (after === '' && isSome()) });
+    words.push({ text: known, written: word, after, isThing: ['un', 'uno', 'una'].includes(article) || (after === '' && isSome()), article });
     after = '';
     article = '';
   }
+  words.forEach((word, i) => { word.isThing ||= isMeant(words, i); });
   return words;
 }
 

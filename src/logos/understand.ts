@@ -5,7 +5,7 @@ import type { Word } from './italian';
 import { SYMBOL_TAGS } from './symbolTags';
 import type { ShapeId } from './types';
 import {
-  BRANDS, COLOUR_WORDS, IDEAS, KINDS, LETTERS_ALONE, MOOD_WORDS, NEAREST, SHAPE_WORDS, SHOWN_WORDS, STYLE_WORDS,
+  BRANDS, COLOUR_CUES, COLOUR_WORDS, IDEAS, KINDS, LETTERS_ALONE, MOOD_WORDS, NEAREST, SHAPE_WORDS, SHOWN_WORDS, STYLE_WORDS,
 } from './vocabulary';
 import type { ColourWord, Showing, StyleId } from './vocabulary';
 import { DIRECT_WORDS, KIND_MEMBERS, leadOf, subjectsFor } from './v2/subjects';
@@ -188,13 +188,37 @@ const THING = 1.8;
 const NEAR = 0.7;
 const IN_NAME = 0.6;
 
-function wishOf({ meaning, label }: Found, refused: boolean, strength: number, isThing: boolean): Wish {
+const NUMBERS = new Set('due tre quattro cinque sei sette otto nove dieci dodici venti cento mille alcuni alcune molti molte tanti tante pochi poche'.split(' '));
+/** Things of the feminine, which with "il" or "un" are colours: "un rosa antico". */
+const FEMININE = new Set('rosa viola pesca nocciola albicocca prugna melanzana'.split(' '));
+const NAMED_COLOURS = new Set(COLOUR_WORDS.map(([word]) => plain(word)));
+
+/** Whether a word that may name a colour or a thing is the thing: "due limoni" and "la rosa", not "color limone" or "un cuore rosa". */
+function isThingAt(words: Word[], at: number, { meaning, length }: Found): boolean {
+  const word = words[at]!;
+  if (meaning.colours.length === 0 || length > 1) return word.isThing;
+  const before = word.after === '' ? words[at - 1]?.text : undefined;
+  if (before !== undefined && COLOUR_CUES.has(before)) return false;
+  // Colours that are the name of a thing have no plural: it is always the thing.
+  if (!NAMED_COLOURS.has(word.text) || PLURALS.has(word.text)) return true;
+  if (before !== undefined && (NUMBERS.has(before) || /^\d+$/.test(before))) return true;
+  if (FEMININE.has(word.text)) return ['la', 'una'].includes(word.article) || before === 'da';
+  return word.isThing || ['il', 'lo', 'l'].includes(word.article) || (before !== undefined && ['di', 'al', 'allo', 'con', 'dal', 'del'].includes(before));
+}
+/** In the list by themselves, since what shows them is another drawing. */
+const PLURALS = new Set('viole pesche albicocche prugne melanzane'.split(' '));
+
+function wishOf(found: Found, refused: boolean, strength: number, isThing: boolean): Wish {
+  const { meaning } = found;
+  const names = meaning.direct.length > 0 || meaning.near !== null;
   // "una rosa" is a flower, "rosa" a colour; "verde oliva" is never an olive.
-  const isColour = meaning.colours.length > 0 && !(isThing && meaning.direct.length > 0);
+  const isColour = meaning.colours.length > 0 && !(isThing && (names || meaning.related.length > 0));
+  // Told apart where the player sees what was understood.
+  const label = isColour && names && found.length === 1 ? `${found.label} (colore)` : found.label;
   const symbols: Wish['symbols'] = {};
   if (refused) {
-    for (const id of KIND_MEMBERS[plain(label)] ?? []) symbols[id] = 1;
-    const kind = KINDS.has(plain(label));
+    for (const id of KIND_MEMBERS[plain(found.label)] ?? []) symbols[id] = 1;
+    const kind = KINDS.has(plain(found.label));
     for (const id of meaning.direct.length === 0 || kind ? [...meaning.direct, ...(kind ? meaning.related : [])] : meaning.direct) symbols[id] = 1;
   } else if (!isColour) {
     for (const id of meaning.related) symbols[id] = RELATED * strength;
@@ -261,6 +285,11 @@ export function understand(text: string, name: string): Understood {
       continue;
     }
 
+    const isThing = isThingAt(words, i, found);
+    // "da pesca" and "la pesca" are what fishermen do; "una pesca" is a fruit, and "pesca" alone a colour.
+    if (found.meaning.colours.length > 0 && found.meaning.near !== null && (!isThing || (found.meaning.related.length > 0 && word.article !== 'una'))) {
+      found.meaning = { ...found.meaning, near: null };
+    } else if (found.meaning.colours.length > 0 && found.meaning.near !== null) found.meaning = { ...found.meaning, related: [] };
     const { meaning } = found;
     if (refusing?.found) {
       const joint = words[i - 1]!.text;
@@ -272,7 +301,7 @@ export function understand(text: string, name: string): Understood {
     if (meaning.brand !== null) brands.push({ word: found.label, symbols: meaning.brand });
     else {
       const isDirect = meaning.direct.length > 0 || meaning.near !== null;
-      const wish = wishOf(found, refused, (isAsked && isDirect ? ASKED : 1) * (word.isThing && isDirect ? THING : 1), word.isThing);
+      const wish = wishOf(found, refused, (isAsked && isDirect ? ASKED : 1) * (isThing && isDirect ? THING : 1), isThing);
       if (wish.figures.length > 0) {
         const between = lastFigure < 0 ? null : words.slice(lastFigure, i + 1);
         wish.joined = between !== null && between.length <= 4 && between.every((w) => w.after === '') && between.slice(0, -1).some((w) => JOINTS.has(w.text)) && !between.some((w) => w.text === 'o');

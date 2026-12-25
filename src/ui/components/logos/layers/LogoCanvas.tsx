@@ -1,5 +1,5 @@
 /** The logo as it is, with what is needed to take hold of its elements laid over it. */
-import { memo, useMemo, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { boundsOf } from '../../../../logos/v2/bounds';
 import { textParts } from '../../../../logos/v2/letters';
@@ -10,8 +10,8 @@ import { useDrawings } from '../useDrawings';
 import { settle, snap, type Guide } from './geometry';
 import { GESTURE } from './useHistory';
 
-/** Width and height in the page, as in `layers.css`: handles are drawn the same whatever the width of the logo. */
-const CANVAS = [440, 408] as const;
+/** Width and height in the page before they are measured, as in `layers.css`: handles are drawn the same whatever the width of the logo. */
+const CANVAS: readonly [number, number] = [440, 408];
 /** Room around the field, so that handles at its edge can be reached. */
 const MARGIN = 13;
 /** Pixels the pointer moves before a press becomes a drag. */
@@ -63,6 +63,13 @@ export function LogoCanvas({ logo, selected, flash, label, emptyText, onSelect, 
   const gesture = useRef<Gesture | null>(null);
   const gestures = useRef(0);
   const [guides, setGuides] = useState<Guide[]>([]);
+  const [canvas, setCanvas] = useState(CANVAS);
+  useLayoutEffect(() => {
+    const measure = () => { const { width = 0, height = 0 } = svg.current?.getBoundingClientRect() ?? {}; if (width > 0) setCanvas([width, height]); };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
   const isReady = useDrawings(logo);
   // Made again when the drawings it waited for have come.
   const body = useMemo(() => (isReady ? renderLogo(logo).body : ''), [logo, isReady]);
@@ -120,7 +127,7 @@ export function LogoCanvas({ logo, selected, flash, label, emptyText, onSelect, 
   };
 
   const chosen = selected === null ? undefined : logo.elements[selected];
-  const px = Math.max(wide / CANVAS[0], tall / CANVAS[1]);
+  const px = Math.max(wide / canvas[0], tall / canvas[1]);
   const box = chosen === undefined ? null : boundsOf({ ...chosen, turn: 0 });
   return (
     <svg
@@ -134,7 +141,11 @@ export function LogoCanvas({ logo, selected, flash, label, emptyText, onSelect, 
       onPointerMove={drag}
       onPointerUp={end}
       onPointerCancel={end}
-      onKeyDown={onKeyDown}
+      onKeyDown={(e) => {
+        // What is held must stay where it is in the list until it is let go.
+        if (gesture.current === null) onKeyDown(e);
+        else { e.preventDefault(); e.stopPropagation(); }
+      }}
     >
       <rect className="canvas-field" width={logo.width} height={100} />
       {/* Made by `renderLogo` out of numbers, colours that were checked and the drawings of the program: nothing typed gets in. */}

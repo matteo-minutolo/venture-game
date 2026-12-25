@@ -8,11 +8,11 @@ import { kitOf, STYLE_IDS, type Offer, type StyleId } from '../../../../logos/v2
 import { inksFor, legibleOn, repaint, replaceLetter, shortName } from '../../../../logos/v2/compose';
 import { figuredWord } from '../../../../logos/v2/layouts';
 import { styleOf } from '../../../../logos/v2/library';
-import { textWidth } from '../../../../logos/v2/letters';
+import { textParts, textWidth } from '../../../../logos/v2/letters';
 import { ELEMENTS_MAX, HOLE, type Element, type LayeredLogo } from '../../../../logos/v2/model';
 import { readSavedLogo, saveLogo } from '../../../../logos/v2/save';
 import { remarksOn, type Remark } from '../../../../logos/v2/under';
-import { useDrawings } from '../useDrawings';
+import { useDrawingsState } from '../useDrawings';
 import { LayeredMark } from '../LayeredMark';
 import { AddPanel } from './AddPanel';
 import { ColourPanel, OUTLINE } from './ColourPanel';
@@ -115,17 +115,6 @@ export function LayerEditor({ company, trade, sector, history, onSave, onCancel 
     else edit({ colours: chosen.colours.map((c, i) => (i === at ? value : c)) }, tag ?? `colour-${at}`);
   };
 
-  const history_ = (e: KeyboardEvent) => {
-    if (!(e.ctrlKey || e.metaKey)) return false;
-    // In a field, these undo what was typed in it.
-    if ((e.target as HTMLElement).matches('input:not([type=color], [type=range], [type=checkbox]), textarea')) return false;
-    const key = e.key.toLowerCase();
-    if (key === 'z' && !e.shiftKey) undo();
-    else if (key === 'y' || (key === 'z' && e.shiftKey)) redo();
-    else return false;
-    e.preventDefault();
-    return true;
-  };
   const onCanvasKey = (e: KeyboardEvent) => {
     if (chosen === undefined || selected === null) return;
     const step = e.shiftKey ? 5 : 1;
@@ -156,13 +145,17 @@ export function LayerEditor({ company, trade, sector, history, onSave, onCancel 
 
   // While something is dragged, small sizes and remarks follow at the end of each step rather than hold it back.
   const settled = useSettled(logo);
-  const isReady = useDrawings(settled);
+  const drawings = useDrawingsState(settled);
+  const isReady = drawings === 'ready';
   const remarks = useMemo(() => (isReady ? remarksOn(settled) : []), [settled, isReady]);
-  const ready = useMemo(() => (settled.elements.some((e) => e.hidden !== true) ? readSavedLogo(JSON.parse(JSON.stringify(saveLogo(settled)))) : null), [settled]);
+  // Nothing to see is no logo: spaces and signs that are not drawn count for nothing.
+  const isSeen = settled.elements.some((e) => e.hidden !== true && (e.kind !== 'text' || textParts(e).some(({ part }) => part.d !== '')));
+  const ready = useMemo(() => (isReady && isSeen ? readSavedLogo(JSON.parse(JSON.stringify(saveLogo(settled)))) : null), [settled, isReady, isSeen]);
+  const trouble = drawings === 'failed' ? t.remark.notLoaded : logo.elements.length > 0 && !isSeen ? t.remark.nothingSeen : null;
   const isCustom = !WIDTHS.some(([w]) => w === logo.width);
 
   return (
-    <div className="layer-editor" onKeyDown={history_}>
+    <div className="layer-editor">
       <div className="layer-side">
         <AddPanel
           style={style}
@@ -230,7 +223,7 @@ export function LayerEditor({ company, trade, sector, history, onSave, onCancel 
           onOutline={(outline) => edit({ outline }, 'outline')}
           onPalette={(palette) => change(repaint(logo, palette))}
         />
-        <Remarks logo={settled} remarks={remarks} />
+        <Remarks logo={settled} remarks={remarks} trouble={trouble} isReady={isReady} />
         <footer className="logo-buttons">
           <button type="button" className="control" onClick={onCancel}>{logosIt.cancel}</button>
           <button type="button" className="primary" disabled={ready === null} onClick={() => ready !== null && onSave(ready)}>{logosIt.save}</button>
@@ -240,11 +233,11 @@ export function LayerEditor({ company, trade, sector, history, onSave, onCancel 
   );
 }
 
-function Remarks({ logo, remarks }: { logo: LayeredLogo; remarks: Remark[] }) {
-  const lines = remarks.slice(0, 2).map((r) => (r.kind === 'smallFaint' ? t.remark.smallFaint : fill(t.remark[r.kind], { name: nameOf(logo.elements[r.index]!) })));
+function Remarks({ logo, remarks, trouble, isReady }: { logo: LayeredLogo; remarks: Remark[]; trouble: string | null; isReady: boolean }) {
+  const lines = trouble !== null ? [trouble] : remarks.slice(0, 2).map((r) => (r.kind === 'smallFaint' ? t.remark.smallFaint : fill(t.remark[r.kind], { name: nameOf(logo.elements[r.index]!) })));
   return (
     <div className={`layer-remarks${lines.length > 0 ? ' warn' : ''}`} role="status">
-      {lines.length === 0 ? <p>{logo.elements.length === 0 ? '' : t.remark.fine}</p> : lines.map((line) => <p key={line}>{line}</p>)}
+      {lines.length === 0 ? <p>{logo.elements.length === 0 || !isReady ? '' : t.remark.fine}</p> : lines.map((line) => <p key={line}>{line}</p>)}
     </div>
   );
 }

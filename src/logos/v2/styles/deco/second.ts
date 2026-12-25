@@ -19,4 +19,5 @@ function fitted(drawing: Drawing): Drawing {
   return drawing.map((q) => ({ ...q, d: put(q.d), ...(q.line === undefined ? {} : { line: q.line * by }), ...(q.inside === undefined ? {} : { inside: put(q.inside) }) }));
 }
 
-export const DECO_SECOND: Record<string, Drawing> = Object.fromEntries(Object.entries({ ...DECO_WORTH, ...DECO_GROWING, ...DECO_WORN, ...DECO_TOWN }).map(([subject, drawing]) => [`${subject}.deco`, fitted(drawing)]));
+/** Each fitted when it is asked for: all of them at once would hold the page. */
+export const DECO_SECOND: Record<string, () => Drawing> = Object.fromEntries(Object.entries({ ...DECO_WORTH, ...DECO_GROWING, ...DECO_WORN, ...DECO_TOWN }).map(([subject, drawing]) => [`${subject}.deco`, () => fitted(drawing)]));

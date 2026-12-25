@@ -3,7 +3,7 @@ import { fill, oval, place, polygon, shade, stroke, times, type Drawing, type Pa
 import { face, see, type Solid } from './solids';
 
 export type Eye = (s: Solid) => Point;
-export interface Subject { name: string; parts: string[]; inks: string[]; drawing: Drawing }
+export interface Subject { name: string; parts: string[]; inks: string[]; drawing: () => Drawing }
 
 const lit = ([x, y, z]: Solid): number => { const long = Math.hypot(x, y, z) || 1; return (z * 0.1 - y * 0.13 - x * 0.34) / long; };
 const seen = ([x, y, z]: Solid) => x + y + z > 1e-6;
@@ -119,7 +119,7 @@ export function snugly(drawing: Drawing): Drawing {
   const put = (d: string) => place(d, 50 - ((x0 + x1) / 2) * by, 50 - ((y0 + y1) / 2) * by, by);
   return drawing.map((q) => ({ ...q, d: put(q.d), ...(q.line === undefined ? {} : { line: q.line * by }), ...(q.inside === undefined ? {} : { inside: put(q.inside) }) }));
 }
-export const made = (name: string, parts: string, inks: string, ...drawing: Part[]): Subject => ({ name, parts: parts.split('|'), inks: inks.split(' ').map((c) => `#${c}`), drawing: snugly(drawing) });
+export const made = (name: string, parts: string, inks: string, drawing: () => Drawing): Subject => ({ name, parts: parts.split('|'), inks: inks.split(' ').map((c) => `#${c}`), drawing: () => snugly(drawing()) });
 /** Figures rolled around an upright cylinder: points are degrees to the right of what looks at you, and heights. */
 export const rolled = (to: Eye, c: number, by: number, x: number, y: number, r: number, ...runs: (readonly Point[])[]): Part => ({ ...shade(by, fill(c, ...runs.map((run) => polygon(run.map(([u, z]) => { const a = ((45 - u) * Math.PI) / 180; return to([x + r * Math.cos(a), y + r * Math.sin(a), z]); }))))), evenOdd: true });
 export const turnedBy = (points: readonly Point[], degrees: number, x = 0, y = 0): Point[] => { const t = (degrees * Math.PI) / 180; return points.map(([u, v]) => [x + u * Math.cos(t) - v * Math.sin(t), y + u * Math.sin(t) + v * Math.cos(t)]); };

@@ -1,4 +1,5 @@
 /** The elements of the logo, the front one first. */
+import { useLayoutEffect, useRef } from 'react';
 import { fill } from '../../../../i18n/it';
 import { drawingName, logoEditorIt } from '../../../../i18n/logoEditor.it';
 import { ELEMENTS_MAX, type Element, type LayeredLogo } from '../../../../logos/v2/model';
@@ -26,8 +27,18 @@ interface Props {
 
 export function LayerList({ logo, selected, onSelect, onHide, onMove, onRemove }: Props) {
   const last = logo.elements.length - 1;
+  const section = useRef<HTMLElement>(null);
+  /** The row, from the top, whose element was just removed with its button. */
+  const gone = useRef<number | null>(null);
+  // The button that was pressed is gone: the keyboard goes on from the row that took its place.
+  useLayoutEffect(() => {
+    if (gone.current === null) return;
+    const rows = section.current?.querySelectorAll<HTMLButtonElement>('li button:last-child') ?? [];
+    (rows[Math.min(gone.current, rows.length - 1)] ?? section.current)?.focus();
+    gone.current = null;
+  }, [logo]);
   return (
-    <section className="layer-list">
+    <section className="layer-list" ref={section} tabIndex={-1}>
       <h3>{t.title} <span className="quiet num">{fill(t.count, { n: String(logo.elements.length), max: String(ELEMENTS_MAX) })}</span></h3>
       {logo.elements.length === 0 ? <p className="quiet">{t.empty}</p> : (
         <ol>
@@ -44,7 +55,7 @@ export function LayerList({ logo, selected, onSelect, onHide, onMove, onRemove }
                 </button>
                 <button type="button" className="layer-icon" aria-label={fill(t.up, { name })} disabled={i === last} onClick={() => onMove(i, 1)}><Icon name="up" /></button>
                 <button type="button" className="layer-icon" aria-label={fill(t.down, { name })} disabled={i === 0} onClick={() => onMove(i, -1)}><Icon name="down" /></button>
-                <button type="button" className="layer-icon" aria-label={fill(t.remove, { name })} onClick={() => onRemove(i)}><Icon name="remove" /></button>
+                <button type="button" className="layer-icon" aria-label={fill(t.remove, { name })} onClick={() => { gone.current = last - i; onRemove(i); }}><Icon name="remove" /></button>
               </li>
             );
           })}

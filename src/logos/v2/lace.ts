@@ -5,12 +5,44 @@ import { flatten, within, type Point } from './pen';
 /** Side of the squares the letters are compared on. */
 const CELL = 2.8;
 
-/** Whether a point, from the left edge and the top of the letter, is on its ink. */
-function inkOf(g: PlacedGlyph): (x: number, y: number) => boolean {
-  const runs = flatten(g.d, 8);
-  if (g.line === undefined) return (x, y) => runs.some((run) => within([run], x, y));
-  const reach = g.line / 2;
-  return (x, y) => runs.some((run) => run.some((p, i) => i > 0 && toSegment(x, y, run[i - 1]!, p) <= reach));
+type Ink = (x: number, y: number) => boolean;
+const inks = new Map<string, Ink>();
+const INKS_MAX = 300;
+
+/**
+ * Whether a point, from the left edge and the top of the letter, is on its ink. Letters are laid over one another in many
+ * ways before the best is found, and in the middle of a list: each is worked out once, by the rows of the plane.
+ */
+function inkOf(g: PlacedGlyph): Ink {
+  const key = `${g.line ?? ''}/${g.d}`;
+  let ink = inks.get(key);
+  if (ink === undefined) {
+    if (inks.size >= INKS_MAX) inks.clear();
+    inks.set(key, ink = g.line === undefined ? filled(g.d) : drawn(g.d, g.line / 2));
+  }
+  return ink;
+}
+
+function filled(d: string): Ink {
+  // Each outline by itself, and always the same list: `within` keeps what it has worked out by it.
+  const runs = flatten(d, 8).map((run) => [run]);
+  return (x, y) => runs.some((run) => within(run, x, y));
+}
+
+function drawn(d: string, reach: number): Ink {
+  const rows = new Map<number, [Point, Point][]>();
+  for (const run of flatten(d, 8)) {
+    for (let i = 1; i < run.length; i++) {
+      const side: [Point, Point] = [run[i - 1]!, run[i]!];
+      const [top, bottom] = [Math.min(side[0][1], side[1][1]) - reach, Math.max(side[0][1], side[1][1]) + reach];
+      for (let y = Math.floor(top); y <= bottom; y++) {
+        const row = rows.get(y);
+        if (row === undefined) rows.set(y, [side]);
+        else row.push(side);
+      }
+    }
+  }
+  return (x, y) => rows.get(Math.floor(y))?.some(([a, b]) => toSegment(x, y, a, b) <= reach) ?? false;
 }
 
 function toSegment(x: number, y: number, [ax, ay]: Point, [bx, by]: Point): number {

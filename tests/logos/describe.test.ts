@@ -34,6 +34,39 @@ describe('understand', () => {
     expect(understand('verde oliva', '').wishes[0]!.symbols).toEqual({});
   });
 
+  it('reads the plural of a fruit or a flower as the thing, and as a colour only where one is meant', () => {
+    const read = (text: string) => understand(text, '').wishes.map((w) => (w.colours.length > 0 ? 'colour' : w.figures[0] ?? Object.keys(w.symbols)[0]));
+    for (const text of ['limoni', 'due limoni', '2 limoni', 'i limoni', 'un limone', 'il limone', 'succo di limone']) expect(read(text).at(-1), text).toBe('lemon');
+    for (const text of ['rose', 'due rose', 'le rose', 'una rosa', 'la rosa', 'delle rose']) expect(read(text), text).toEqual(['rose']);
+    for (const text of ['salmoni', 'tre salmoni']) expect(read(text), text).toEqual(['fish']);
+    expect(read('smeraldi')).toEqual(['gem']);
+    expect(read('viole')).toEqual(['petals']);
+    expect(read('le pesche')).toEqual(['apple']);
+    expect(read('una pesca')).toContain('apple');
+    expect(read('la pesca')).toEqual(['fish']);
+    for (const text of ['limone', 'color limone', 'colore rosa', 'giallo limone', 'un rosa antico', 'il viola', 'viola', 'rosa pastello', 'tinta mattone', 'color pesca', 'verde smeraldo']) {
+      expect(read(text)[0], text).toBe('colour');
+    }
+    expect(read('un cuore rosa')).toEqual(['heart', 'colour']);
+    expect(understand('color limone', '').wishes.map((w) => w.label)).toEqual(['limone (colore)']);
+    expect(understand('un cuore color nocciola', '').nearest).toEqual([]);
+    expect(understand('due viole', '').nearest.map((n) => n.word)).toEqual(['viole']);
+    expect(seen(logosFor('due limoni')).filter((id) => id === 'lemon').length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('never passes over the sun, the world or the door without a word', () => {
+    const figures = (text: string) => understand(text, '').wishes.flatMap((w) => w.figures.concat(Object.keys(w.symbols).filter((id) => ['arches'].includes(id))));
+    for (const text of ['il sole', 'sole giallo', 'montagne e sole', 'il sole e la luna', 'un sole', 'riscaldati dal sole']) expect(figures(text), text).toContain('sun');
+    expect(figures('il mondo')).toEqual(['globe']);
+    expect(figures('la porta')).toContain('arches');
+    expect(figures('l’ancora')).toEqual(['anchor']);
+    for (const text of ['le sole donne', 'spediamo in tutto il mondo', 'il mondo delle api', 'ancora da decidere', 'porta fortuna', 'siamo in due sole']) expect(figures(text).filter((id) => ['sun', 'globe', 'arches', 'anchor'].includes(id)), text).toEqual([]);
+  });
+
+  it('knows eyes from glasses', () => {
+    for (const text of ['occhio', 'occhi', 'due occhi', 'un occhio']) expect(understand(text, '').wishes.flatMap((w) => w.figures), text).toEqual(['eye']);
+  });
+
   it('goes from an idea to what can show it', () => {
     expect(understand('consegne veloci', '').wishes.flatMap((w) => Object.keys(w.symbols))).toEqual(expect.arrayContaining(['truck', 'bolt', 'swallow']));
     expect(understand('un albergo con vista mare', '').wishes.map((w) => w.label)).toContain('vista mare');

@@ -40,8 +40,8 @@ export function snap(logo: LayeredLogo, index: number, moved: Element, reach: nu
   };
 }
 
-/** Another width for the field, everything staying in the middle. */
+/** Another width for the field, everything staying in the middle and within reach. */
 export function widen(logo: LayeredLogo, width: number): LayeredLogo {
   const by = (width - logo.width) / 2;
-  return { ...logo, width, elements: logo.elements.map((e) => ({ ...e, x: round(e.x + by) })) };
+  return { ...logo, width, elements: logo.elements.map((e) => settle({ ...e, x: e.x + by }, width)) };
 }

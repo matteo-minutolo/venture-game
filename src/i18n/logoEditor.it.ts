@@ -67,7 +67,7 @@ export const logoEditorIt = {
   preview: { title: 'Anteprima' },
   remark: {
     faint: '{name} si confonde con ciò che ha sotto.', tiny: '{name} non si legge in piccolo.', unwritten: 'Il testo è vuoto o usa segni non disegnati.', smallFaint: 'Negli elenchi il logo si vede poco: prova un colore più chiaro.',
-    fine: 'Leggibile sul fondo del gioco.', dropped: 'Il logo ha preso il posto del precedente. Annulla per riaverlo.',
+    fine: 'Leggibile sul fondo del gioco.', nothingSeen: 'Nel logo non si vede niente: mostra un elemento o scrivi un testo.', notLoaded: 'Alcuni disegni non si caricano: ci riprovo. Se dura, controlla la connessione o ricarica la pagina.', dropped: 'Il logo ha preso il posto del precedente. Annulla per riaverlo.',
   },
 };
 

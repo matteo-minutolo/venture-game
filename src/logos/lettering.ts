@@ -532,7 +532,12 @@ export function placeLetters(text: string, face: Face): { letters: PlacedLetter[
   return { letters, width };
 }
 
+/** Each letter of a face from its own left edge. The same few are asked for thousands of times where many names are measured. */
+const drawn = new WeakMap<Face, Map<string, string>>();
+
 function draw(text: string, face: Face, letters?: PlacedLetter[]): Lettering {
+  let own = drawn.get(face);
+  if (own === undefined) drawn.set(face, own = new Map());
   const swell = face.swell;
   // The line around it grows a letter by half its thickness on each side.
   const [scale, inset] = [(CAP - swell) / CAP, swell / 2];
@@ -551,15 +556,21 @@ function draw(text: string, face: Face, letters?: PlacedLetter[]): Lettering {
       const serifs = face.serif * ((last.sides[1] === 's' ? 0.75 : 0.2) + (g.sides[0] === 's' ? 0.75 : 0.2));
       x += swell * 0.8 + face.space * (SIDE_SPACE[last.sides[1]] + SIDE_SPACE[g.sides[0]]) + serifs - (KERNING[before + letter] ?? 0) * face.width;
     }
-    const pen = new Pen(face);
-    g.draw(pen, width);
     const [x0, k] = [x, scale];
-    const at = (left: number) => pen.paths.join('').replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, a: string, b: string) => {
-      const y = Number(b);
-      return fmt([inset + (left + Number(a)) * k + (CAP - y) * lean, inset + y * k]);
-    });
-    d += at(x0);
-    letters?.push({ letter, d: at(0), x: x0 * k, width: width * k + swell });
+    const at = (left: number) => {
+      const pen = new Pen(face);
+      g.draw(pen, width);
+      return pen.paths.join('').replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, a: string, b: string) => {
+        const y = Number(b);
+        return fmt([inset + (left + Number(a)) * k + (CAP - y) * lean, inset + y * k]);
+      });
+    };
+    if (letters === undefined) d += at(x0);
+    else {
+      let alone = own.get(letter);
+      if (alone === undefined) own.set(letter, alone = at(0));
+      letters.push({ letter, d: alone, x: x0 * k, width: width * k + swell });
+    }
     x += width;
     before = letter;
   }

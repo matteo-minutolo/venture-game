@@ -65,6 +65,9 @@ export const COLOURS: Record<string, ColourWord> = {
   'argento, argentato': colour('silver'),
 };
 
+/** Said before one of them, the next word is a colour whatever else it names: "color limone". */
+export const COLOUR_CUES = new Set('colore colori color colorato colorata colorati colorate tinta tinte tono toni sfumatura sfumature'.split(' '));
+
 /** Words for a whole range of colours. */
 export const MOODS: Record<string, Mood[]> = {
   'pastello, tenue, tenui, delicato, chiaro, luminoso, soffuso': ['pale'],
@@ -120,6 +123,7 @@ const NEAREST_BY_SYMBOL: [string, string[]][] = [
   ['formica, scarabeo, grillo, cicala, cavalletta, ragno, mosca, zanzara', ['ladybird', 'bee']], ['libellula, falena, fata', ['butterfly']],
   ['ippopotamo, rinoceronte, bisonte, cinghiale', ['elephant', 'bull']], ['girasole', ['rosette', 'sun']],
   ['orchidea, papavero, garofano, peonia, iris, ciclamino, narciso, mimosa, giglio, gelsomino, ortensia', ['tulip', 'rose', 'rosette']],
+  ['viola, viole, mammola', ['petals', 'rose']], ['pesca, pesche, albicocca, albicocche', ['apple', 'citrus']], ['prugna, prugne', ['cherries', 'apple']], ['melanzana, melanzane', ['carrot', 'tomato']],
   ['bambu, edera, felce, basilico, rosmarino, aloe, luppolo, canapa', ['leaf', 'sprout']], ['pera, melograno, cachi, prugna secca', ['apple']],
   ['banana, mango, avocado, kiwi, cocco, noce di cocco', ['pineapple', 'lemon']], ['anguria, melone', ['citrus']], ['lampone, mirtillo, mora', ['strawberry', 'grapes']],
   ['zucca, patata, cipolla, aglio, cavolo, insalata, zucchina, asparago, carciofo, broccolo, peperone', ['carrot', 'tomato']],
@@ -128,7 +132,7 @@ const NEAREST_BY_SYMBOL: [string, string[]][] = [
   ['elicottero, drone, aliante, paracadute', ['airplane']], ['mongolfiera, dirigibile', ['balloon']], ['ambulanza', ['pulse', 'bus']], ['motoscafo, canoa, kayak, gondola, zattera, sottomarino', ['sailboat', 'ship']],
   ['escavatore, ruspa, betoniera, muletto, mietitrebbia', ['tractor', 'crane']], ['trapano, pinza, tenaglia, pialla, cazzuola, ascia, piccone', ['screwdriver', 'hammer', 'wrench']],
   ['racchetta, tennis, golf, padel, rugby, pallavolo, boxe, karate, scherma', ['trophy', 'medal']], ['sci, snowboard, slitta, pattino', ['snowflake', 'mountains']],
-  ['cervello', ['bulb', 'network']], ['occhio, occhi', ['glasses', 'aperture']], ['polmone, osso, scheletro, stomaco, rene, fegato', ['stethoscope', 'pulse']], ['orecchio', ['headphones', 'soundwave']],
+  ['cervello', ['bulb', 'network']], ['polmone, osso, scheletro, stomaco, rene, fegato', ['stethoscope', 'pulse']], ['orecchio', ['headphones', 'soundwave']],
   ['bocca, labbra, labbro, rossetto', ['smile', 'brush']], ['croce', ['plaster', 'stethoscope']],
   ['stivale, sandalo, pantofola, ciabatta', ['heel', 'sneaker']], ['collana, orecchino, bracciale, collier', ['jewel', 'gem']], ['pantalone, jeans, calzino, cappotto, giacca, felpa, costume da bagno', ['tshirt', 'hanger']],
   ['tavolo, sedia, sgabello, scrivania, armadio, tenda di casa', ['armchair', 'lamp']], ['porta, portone, cancello', ['arches', 'keyhole']], ['lavatrice', ['bubbles', 'tshirt']], ['frigorifero', ['snowflake']],

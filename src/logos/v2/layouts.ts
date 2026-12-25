@@ -3,6 +3,7 @@ import { contrast } from '../colours';
 import { kitOf, type StyleId } from './catalogue';
 import { hasSmallLetters } from './faces';
 import { laceOf } from './lace';
+import { latin } from './latin';
 import { textWidth } from './letters';
 import { boxOf, coloursOf, lettersOf, subjectOf } from './library';
 import { HOLE, type DrawingElement, type Element, type LayeredLogo, type TextElement } from './model';
@@ -73,7 +74,7 @@ const isJoint = (w: string) => JOINTS.has(w.toLocaleLowerCase('it'));
 
 /** A name in one or two parts that can stand on lines of their own; what does not fit is left out from the end. */
 export function wordsOf(name: string): string[] {
-  let words = name.normalize('NFC').trim().replace(/\s+/g, ' ').split(' ').filter(isWritable).map((w) => w.slice(0, TEXT_MAX));
+  let words = latin(name).normalize('NFC').trim().replace(/\s+/g, ' ').split(' ').filter(isWritable).map((w) => w.slice(0, TEXT_MAX));
   while (words.length > 1 && words.join(' ').length > TEXT_MAX) words = words.slice(0, -1);
   while (words.length > 1 && isJoint(words.at(-1)!)) words = words.slice(0, -1);
   if (words.length < 2) return words.length === 0 ? ['Nome'] : words;
@@ -88,7 +89,7 @@ export function wordsOf(name: string): string[] {
 const ribbonName = (name: string) => { const parts = wordsOf(name); const whole = parts.join(' '); return upper(whole.length <= 15 ? whole : parts.find((p) => p.length > 3) ?? parts[0]!); };
 
 export function initialsOf(name: string): string {
-  const words = name.normalize('NFD').replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter((w) => w.length > 0);
+  const words = latin(name).normalize('NFD').replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter((w) => w.length > 0);
   const own = words.filter((w) => !isJoint(w));
   const [first = 'A', second] = own.length > 0 ? own : words;
   return upper(`${first[0]!}${second?.[0] ?? ''}`);
@@ -211,13 +212,20 @@ const nameLook = (b: Brief): Partial<TextElement> => (b.style === 'mascotte' ? {
 
 const logo = (b: Brief, elements: Element[], width = 100): LayeredLogo => ({ style: b.style, width, elements: elements.slice(0, 8) });
 
-/** A word where the drawing `id` stands for the letters it replaces. Null where the word has none of them. */
-export function figuredWord(name: string, id: string, face: string, ink: string, inks: string[], most = 250): LayeredLogo | null {
-  const { letters, wide } = lettersOf(id);
+/** The first word of a name, and which of its letters the drawing `id` can stand for; null where there is none. */
+export function letterFor(name: string, id: string): { word: string; bare: string; letter: string } | null {
   const word = upper(name.normalize('NFC').trim().split(/\s+/).find((w) => !isJoint(w)) ?? '');
   const bare = [...word].map((c) => c.normalize('NFD')[0]!).join('');
-  const letter = letters.find((l) => bare.includes(l));
-  if (letter === undefined || word.length > 14 || word.length < 2) return null;
+  const letter = lettersOf(id).letters.find((l) => bare.includes(l));
+  return letter === undefined || word.length > 14 || word.length < 2 ? null : { word, bare, letter };
+}
+
+/** A word where the drawing `id` stands for the letters it replaces. Null where the word has none of them. */
+export function figuredWord(name: string, id: string, face: string, ink: string, inks: string[], most = 250): LayeredLogo | null {
+  const found = letterFor(name, id);
+  if (found === null) return null;
+  const { word, bare, letter } = found;
+  const { wide } = lettersOf(id);
   const at = bare.indexOf(letter);
   const [before, after] = [[...word].slice(0, at).join(''), [...word].slice(at + letter.length).join('')];
   const wideAt = (size: number) => {

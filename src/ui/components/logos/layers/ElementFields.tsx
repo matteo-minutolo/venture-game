@@ -66,6 +66,8 @@ export function ElementFields({ element: e, style, width, onChange, onDuplicate,
 
 function TextFields({ e, style, onChange }: { e: TextElement; style: StyleId; onChange(part: Partial<TextElement>, tag: string): void }) {
   const id = useId();
+  /** The field may be emptied to write something else; the logo keeps the last text meanwhile. */
+  const [isEmpty, setEmpty] = useState(false);
   const line = e.arc === undefined ? 'straight' : e.arc > 0 ? 'up' : 'down';
   /** Two letters that cross have to be set again when one of them, or the face, is another. */
   const relaced = (part: Partial<TextElement>) => (e.laced === true ? { ...part, ...laceOf(part.text ?? e.text, part.face ?? e.face) } : part);
@@ -74,7 +76,7 @@ function TextFields({ e, style, onChange }: { e: TextElement; style: StyleId; on
       <div className="field-row">
         <label className="num-field wide">
           <span>{t.text}</span>
-          <input value={e.text} maxLength={TEXT_MAX} autoComplete="off" spellCheck={false} aria-describedby={`${id}-help`} onChange={(x) => x.target.value !== '' && onChange(relaced({ text: x.target.value }), 'text')} />
+          <input value={isEmpty ? '' : e.text} maxLength={TEXT_MAX} autoComplete="off" spellCheck={false} aria-describedby={`${id}-help`} onBlur={() => setEmpty(false)} onChange={(x) => { setEmpty(x.target.value === ''); if (x.target.value !== '') onChange(relaced({ text: x.target.value }), 'text'); }} />
         </label>
         <label className="num-field wide">
           <span>{t.face}</span>

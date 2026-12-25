@@ -60,7 +60,7 @@ const letterE: Drawing = [
   ...block(L, 0, [-16, -30, -26], [32, 14, 66]), ...times(3, (i) => block(L, i === 1 ? 1 : 0, [-16, -16, -26 + i * 26], [32, i === 1 ? 32 : 42, 14])).flat(),
 ];
 
-export const ISOMETRICO: Record<string, Drawing> = {
+export const ISOMETRICO: Record<string, Drawing | (() => Drawing)> = {
   'house.isometrico': HOUSE, 'gear.isometrico': GEAR, 'mountain.isometrico': MOUNTAIN, 'tree.isometrico': TREE, 'mark.isometrico': letterE,
   ...Object.fromEntries(Object.entries(ISOMETRICO_1).map(([id, s]) => [`${id}.isometrico`, s.drawing])),
 };

@@ -35,9 +35,28 @@ export function LogoEditor({ company, sector, initial, startWith = 'draw', rando
   useEffect(() => {
     if (chosen > 0) drawing.current?.focus();
   }, [chosen]);
+  // Listened to from the page: a button that goes away, or can no longer be pressed, leaves the focus to nobody.
+  const { undo, redo } = history;
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (mode !== 'draw') return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as Element;
+      if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || (target !== document.body && section.current?.contains(target) !== true)) return;
+      // In a field, these undo what was typed in it.
+      if (target.matches('input:not([type=color], [type=range], [type=checkbox]), textarea')) return;
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) undo();
+      else if (key === 'y' || (key === 'z' && e.shiftKey)) redo();
+      else return;
+      e.preventDefault();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mode, undo, redo]);
   const id = useId();
   return (
-    <section className="logo-editor" aria-labelledby={`${id}-title`}>
+    <section ref={section} className="logo-editor" aria-labelledby={`${id}-title`}>
       <header className="logo-head">
         <h2 id={`${id}-title`}>{t.title}</h2>
         <Segmented<'describe' | 'draw'>

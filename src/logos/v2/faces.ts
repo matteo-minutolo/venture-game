@@ -1,4 +1,5 @@
 /** The typefaces: capitals made of measures (see `lettering.ts`), and letters made of one line, small ones too. */
+import { latin } from './latin';
 import { PLAIN, placeLetters, type Face } from '../lettering';
 import { curve, handCut } from './pen';
 
@@ -221,7 +222,7 @@ function marked(g: PlacedGlyph, marks: string, thick: number, lean: number): Pla
 
 /** The letters of a text one after the other, 100 high, the first one at zero. Accents stand above. */
 export function setText(written: string, face: string, spacing = 0): { glyphs: PlacedGlyph[]; width: number } {
-  const text = written.normalize('NFD').replace(/['`‘]/g, '’');
+  const text = latin(written).normalize('NFD').replace(/['`‘]/g, '’');
   const set = setBare(text.replace(/\p{M}/gu, ''), face, spacing);
   if (!/\p{M}/u.test(text)) return set;
   const measured = LINES[face] === undefined ? MEASURED[face] ?? MEASURED.grottesco! : undefined;

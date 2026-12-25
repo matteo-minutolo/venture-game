@@ -8,7 +8,7 @@ const nick = (seed: number, ...d: string[]) => cut(...d.map((x, i) => handCut(x,
 const veined = (seed: number, x: number, y: number, long: number, turn: number, wide = 0.3) =>
   [ink(seed, leaf(x, y, long, turn, wide)), cut(place(gouge(long * 0.12, 0, long * 0.7, 0, 1.6), x, y, 1, turn), ...[0.32, 0.5].flatMap((t) => [place(gouge(long * t, -1, long * 0.2, -46, 1.1), x, y, 1, turn), place(gouge(long * t, 1, long * 0.2, 46, 1.1), x, y, 1, turn)]))];
 
-const rose: Drawing = [
+const rose = (): Drawing => [
   second(201, circle(55, 33, 30)),
   ink(202, taper('50,56 47,76 51,100', [4, 3.6, 4.6])), ...veined(203, 49, 84, 32, -32, 0.34), ...veined(204, 48, 78, 30, -154, 0.34), ink(205, blob('50,66! 54,60 57,61! 53,68!'), blob('47,72! 42,69 41,71! 46,76!')),
   ink(206, blob('48,3 62,5 73,13! 79,24 77,40 68,54 52,62 36,57 25,46 21,30 25,15! 35,7', 0.34)),
@@ -17,7 +17,7 @@ const rose: Drawing = [
 ];
 
 const petals = (seed: number, off: number, r: number, long: number, count: number) => times(count, (i) => handCut(place(blob(`0,${-r}! -5.6,${-r - long * 0.5} 0,${-r - long}! 5.6,${-r - long * 0.5}`), 50, 37, 1, (i * 360) / count + off), seed + i, 0.6));
-const sunflower: Drawing = [
+const sunflower = (): Drawing => [
   ink(221, taper('50,60 52,80 49,100', [4.4, 4.4, 5.4])), ...veined(222, 51, 92, 36, -34, 0.36), ...veined(223, 50, 88, 34, -152, 0.36), cut(handCut(circle(50, 37, 37), 224)),
   fill(1, ...petals(230, 11, 15, 20, 16)), cut(...petals(250, 0, 13, 24.6, 16).map((d) => d)), fill(0, ...petals(250, 0, 15, 20.6, 16)), cut(...times(16, (i) => place(gouge(0, -30, 9, 90, 1.1), 50, 37, 1, i * 22.5))),
   cut(handCut(circle(50, 37, 15.6), 270)), ink(271, circle(50, 37, 13.4)), nick(272, ...[-8, -3, 2, 7].map((x) => place(gouge(-9, 0, 18, 0, 1.5), 50 + x * 0.7, 37 + x * 0.7, 1, -45)), ...[-8, -3, 2, 7].map((x) => place(gouge(-9, 0, 18, 0, 1.5), 50 - x * 0.7, 37 + x * 0.7, 1, 45))),
@@ -25,7 +25,7 @@ const sunflower: Drawing = [
 ];
 
 const grapeSeats = [4, 5, 4, 3, 2, 1].flatMap((count, row) => times(count, (i) => [50 + (i - (count - 1) / 2) * 15.6, 35 + row * 12] as const));
-const grapes: Drawing = [
+const grapes = (): Drawing => [
   ...grapeSeats.flatMap(([x, y], i) => [second(302 + i, circle(x, y, 7.4))]), fill(0, ...grapeSeats.map(([x, y], i) => gouge(x - 3, y - 4.4, 7.4, 66 + (i % 3) * 14, 2.4))), cut(...grapeSeats.map(([x, y], i) => gouge(x + 3.4, y - 3, 6, 84 + (i % 3) * 12, 1.2))),
   ink(330, taper('50,30 50,14 58,2', [4, 3.4, 5]), taper('53,16 68,18 80,10 86,16 80,20', [2.4, 2, 1.8, 1.6, 0.8])),
   cut(handCut(blob('50,16! 39,15 36,3! 27,10 12,9! 17,19 8,29! 21,31 22,42! 33,35 42,41! 44,31 54,28!'), 331, 1.2)), ink(332, blob('48,17! 39,17 35,7! 28,13 16,11! 20,20 12,28! 23,29 24,38! 33,32 41,37! 42,29 50,26!')),
@@ -33,7 +33,7 @@ const grapes: Drawing = [
 ];
 
 const twigs = [[14, 80, -106, 25], [25, 71, 14, 25], [32, 61, -118, 27], [44, 50, 14, 27], [50, 44, -122, 26], [62, 34, 8, 27], [68, 29, -120, 24], [80, 21, -34, 21]] as const;
-const olive: Drawing = [
+const olive = (): Drawing => [
   ink(341, taper('4,92 24,72 52,43 84,18', [5, 4, 3, 1.8]), taper('36,60 44,66 47,72', [1.8, 1.6, 1.8]), taper('56,41 66,47 70,53', [1.8, 1.6, 1.8]), taper('20,76 26,78 28,83', [1.6, 1.4, 1.6])),
   ...twigs.map(([x, y, turn, long], i) => ink(342 + i, leaf(x, y, long, turn, 0.2))), cut(...twigs.map(([x, y, turn, long]) => place(gouge(long * 0.16, 0, long * 0.66, 0, 1.5), x, y, 1, turn))),
   second(351, oval(50, 82, 9.4, 11.4), oval(73, 63, 9, 11), oval(29, 90, 7, 8.4)), fill(0, gouge(45, 76, 9, 104, 2.4), gouge(68.4, 57, 9, 104, 2.4)), gouges([53, 78, 11, 96, 1.6], [56, 78, 8, 100, 1.4], [76, 59, 11, 96, 1.6], [79, 59, 8, 100, 1.4]),
@@ -41,7 +41,7 @@ const olive: Drawing = [
 ];
 
 const half = blob('50,30 60,23 76,24 88,36 89,54 80,76 66,92 57,92 50,88! 43,92 34,92 20,76 11,54 12,36 24,24 40,23');
-const apple: Drawing = [
+const apple = (): Drawing => [
   second(361, place(half, 3, 2.4)), cut(handCut(place(half, 5, 4, 0.9), 362)), ink(363, place(half, 5.6, 4.6, 0.888)),
   nick(364, taper('50,40 34,42 29,56 36,72 50,78', [0.4, 1.8, 2, 1.8, 0.4]), taper('50,40 66,42 71,56 64,72 50,78', [0.4, 1.8, 2, 1.8, 0.4])),
   nick(366, blob('48,46! 38,54 40,65 48,70!'), blob('52,46! 62,54 60,65 52,70!')), second(368, blob('45.6,53! 42,59 44,65 46,66! 47,60'), blob('54.4,53! 58,59 56,65 54,66! 53,60')),
@@ -50,7 +50,7 @@ const apple: Drawing = [
 ];
 
 const lemonShape = blob('0,-25! 5,-20 15,-13 18,0 14,13 6,20 0,27! -6,20 -14,13 -18,0 -15,-13 -5,-20', 0.36);
-const lemon: Drawing = [
+const lemon = (): Drawing => [
   second(381, place(lemonShape, 37, 66, 1.08, 14), place(lemonShape, 76, 59, 0.86, -10)),
   ink(382, taper('4,22 34,14 62,18 98,8', [5, 4, 3.4, 2]), taper('36,16 40,28 40,38', [2, 1.8, 2.4]), taper('66,17 71,28 73,36', [2, 1.8, 2.4])),
   ...veined(383, 24, 17, 32, 118, 0.3), ...veined(384, 44, 16, 30, 40, 0.3), ...veined(385, 74, 15, 27, 52, 0.3), ...veined(386, 58, 16, 24, -38, 0.3), ...veined(387, 28, 14, 22, -140, 0.3),
@@ -61,13 +61,14 @@ const lemon: Drawing = [
 
 const pod = taper('76,26 70,46 54,64 30,70 5,52', [21, 23, 20, 14, 0.8]);
 const cap = blob('-15,-4! -10,-11 0,-14 10,-11 15,-4! 13,9! 5,3 0,11! -5,3 -13,9!');
-const chilli: Drawing = [
+const chilli = (): Drawing => [
   second(403, pod), fill(0, gouge(65, 37, 18, 116, 2.8), gouge(54, 55, 17, 146, 2.4), gouge(36, 64.6, 12, 178, 1.8)),
   gouges([76, 43, 16, 110, 2.1], [71, 41, 14, 112, 1.7], [69, 59, 16, 138, 2.1], [64, 58, 12, 138, 1.6], [52, 71, 16, 164, 2], [46, 68, 12, 172, 1.5], [31, 73, 12, 196, 1.7], [18, 64, 8, 220, 1.2]),
   cut(handCut(place(cap, 76, 25, 1.26, 42), 404, 0.5)), ink(405, place(cap, 77, 24, 1.08, 42)), ink(407, taper('81,18 90,12 90,1', [7, 5.4, 7])), gouges([72, 17, 10, 52, 1.6], [80, 21, 9, 74, 1.5], [82, 15, 9, -40, 1.3]),
   chatter(408, [[14, 36, 20], [26, 44, 10], [40, 34, -30], [70, 78, -36], [82, 68, -50], [90, 50, -70], [24, 86, 6], [42, 88, -4]]),
 ];
 
-export const INTAGLIO_PLANTS: Record<string, Drawing> = {
+/** Each cut when it is asked for: all of them at once would hold the page. */
+export const INTAGLIO_PLANTS: Record<string, () => Drawing> = {
   'rose.intaglio': rose, 'sunflower.intaglio': sunflower, 'grapes.intaglio': grapes, 'olive.intaglio': olive, 'apple.intaglio': apple, 'lemon.intaglio': lemon, 'chilli.intaglio': chilli,
 };

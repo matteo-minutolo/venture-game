@@ -31,7 +31,7 @@ function Contents({ pack }: { pack: PackMeta }) {
   return (
     <>
       <p className="num">
-        {fill(logosLeftOut > 0 ? t.countsWithoutSome : t.counts, {
+        {fill(logosLeftOut === 0 ? t.counts : logosLeftOut === 1 ? t.countsWithoutOne : t.countsWithoutSome, {
           companies: fmtNumber(companies), people: fmtNumber(people), logos: fmtNumber(logos), out: fmtNumber(logosLeftOut),
           date: fmtDate(createdOn),
         })}

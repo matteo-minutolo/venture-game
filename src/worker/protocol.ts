@@ -14,7 +14,6 @@ export type ToWorker =
   | { t: 'speed'; speed: Speed }
   | { t: 'query'; rid: number; q: string; args: unknown[] }
   | { t: 'command'; rid: number; cmd: Command }
-  /** Returns the full World. */
   /** Returns a `PackedWorld`, for saving: made here, so that the page never stops for it. */
   | { t: 'pack'; rid: number }
   /** Returns a `RescueCopy`, whatever is wrong with the world: to be examined, never saved nor played. */

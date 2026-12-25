@@ -11,7 +11,9 @@ import { dayFromIso } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { deferItem, isBoardVoting, openMotion } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
+import { accessOf } from '../../src/engine/knowledge';
 import { transfer } from '../../src/engine/ledger';
+import { addRole } from '../../src/engine/roles';
 import { WORLD } from '../../src/engine/types';
 import type { Command, Company, Id, MotionKind, World } from '../../src/engine/types';
 import { createSimHandler } from '../../src/worker/handler';
@@ -41,9 +43,10 @@ function company(w: World, founderPart: number, holders: [Id, number][] = [], ov
 /**
  * A mature company with a profit, of which the player holds `part` and no seat, and a
  * smaller one its board may want to buy, of which the player holds a tenth. With
- * `hidden`, the board of the first has an item of that kind in that state.
+ * `hidden`, the board of the first has an item of that kind in that state; with `works`,
+ * the player runs its finance.
  */
-function world(part: number, hidden: { kind: Kind; state: State } | null) {
+function world(part: number, hidden: { kind: Kind; state: State } | null, works = false) {
   const w = withPlayer('large');
   w.pack.params.lifestyles = [0, 0, 0];
   w.day = dayFromIso('2027-02-10');
@@ -63,6 +66,11 @@ function world(part: number, hidden: { kind: Kind; state: State } | null) {
   // Somebody chairs that board, in both worlds.
   if (c.board!.chairId === null) {
     expect(c.board!.seats.some(({ personId }) => personId !== player && setChair(w, c, personId))).toBe(true);
+  }
+  if (works) {
+    c.execs.finance = { personId: player, sinceDay: w.day, salaryM: 0 };
+    addRole(w, { personId: player, companyId: c.id, kind: 'cLevel', area: 'finance', sinceDay: w.day });
+    expect(accessOf(w, player, c)).toBe('insider');
   }
   // A fifth of the company is a seat: below it the player is outside the room.
   expect(seatsOf(c, player)).toBe((c.shares[player] ?? 0) >= c.sharesOutstanding / 5 ? 1 : 0);
@@ -185,6 +193,19 @@ describe('a board that has something on its table, seen by a shareholder who doe
       }
     });
   }
+
+  it('stays in the room for who works there without a seat: a post opens the accounts, not the board', { timeout: 120_000 }, () => {
+    for (const part of [0, 0.02]) {
+      const plain = heard(world(part, null, true));
+      for (const kind of KINDS) {
+        for (const state of STATES.filter((x) => canBe(kind, x))) {
+          const other = heard(world(part, { kind, state }, true));
+          expect(other.length, `${kind}, ${state}`).toBe(plain.length);
+          other.forEach((m, i) => expect(m, `${kind}, ${state}: message ${i}`).toBe(plain[i]));
+        }
+      }
+    }
+  });
 
   it('is seen by who sits there: the same comparison tells the two worlds apart', () => {
     // 0.4 of the shares issued after the founder's are a third of the company, and a seat.

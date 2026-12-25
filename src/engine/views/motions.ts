@@ -5,7 +5,7 @@ import {
   asksPlayer, awaitsPlayer, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, namesFormerCeo,
   outcomeWithout, pendingMotions, THRESHOLDS, weightOf,
 } from '../governance';
-import { accessOf, estimate, eyesOn, stars } from '../knowledge';
+import { accessOf, estimate, isInside, stars } from '../knowledge';
 import { dividendDue, dividendPerShare } from '../lifecycle';
 import { personName } from '../people';
 import { askedOf, dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from '../proposals';
@@ -95,8 +95,7 @@ function prospectsOf(w: World, obs: Id, c: Company, m: Motion): MotionView['summ
       return { perShare, myGross: perShare * (c.shares[obs] ?? 0) };
     }
     case 'replaceCeo': {
-      // A director who holds no shares sees the CEO as everybody does.
-      const { low, high } = stars(w, eyesOn(w, obs, c), c, 'ceo');
+      const { low, high } = stars(w, obs, c, 'ceo');
       const ceoName = personName(w, c.ceoId);
       return { ...(ceoName !== null && { ceoName }), ceoStarsLow: low, ceoStarsHigh: high };
     }
@@ -263,7 +262,7 @@ export function proposalsView(w: World, obs: Id, companyId: Id): CompanyView['pr
     if (reason !== 'cashBelowReserve') return { available: false, reason, threshold };
     const c = w.companies[companyId]!;
     // Only for who reads the cash and the costs in the accounts: it tells nothing more than they do.
-    const missing = accessOf(w, obs, c) === 'holder' ? dividendShortfall(w, c) : null;
+    const missing = isInside(accessOf(w, obs, c)) ? dividendShortfall(w, c) : null;
     return { available: false, reason, threshold, reserve: { months: w.pack.params.model.dividendReserveMonths, missing } };
   };
   return Object.fromEntries(

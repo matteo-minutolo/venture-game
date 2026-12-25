@@ -1,6 +1,6 @@
 # Decisioni dello strato 2, seconda consegna: «Persone e presidenza» e «Incarichi»
 
-> **[DA COMPLETARE DOPO LA TARATURA: l'equilibrio non è più provvisorio; che cosa è cambiato nei numeri da «Persone e presidenza».]**
+**L'equilibrio non è più provvisorio.** Rispetto a «Persone e presidenza» sopravvivono più aziende, investire a caso è di nuovo una perdita, e lavorare rende. Le misure sono in `docs/calibrazione-strato-2b.md`.
 
 La consegna ha due metà. «Incarichi» è la più recente: offerte di lavoro, tu come dirigente o amministratore delegato, e gli imprevisti. «Persone e presidenza» viene dopo, più in basso.
 Qui trovi che cosa è bene sapere prima di provare, le scelte fatte al posto tuo e i difetti rimasti. Ogni scelta si può cambiare: basta chiederlo. I numeri tra parentesi quadre servono solo a ritrovarla.
@@ -18,6 +18,9 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Nessuna azienda annuncia che cambierà chi la guida.** Puoi chiederlo dalla sua scheda: risponde quando il posto si libera, un anno al massimo.
 - **Il consiglio e la presidenza non si danno da soli**: se accetti un posto in consiglio votano i soci, se accetti una presidenza vota il consiglio.
 
+- **Ti offrono di guidare un'azienda solo quelle che guadagnano, o hanno soldi per almeno un anno.** L'offerta lo dice, ed è vero. Candidarti a un'azienda in difficoltà resta possibile. [R131, R136]
+- **Prima di accettare o candidarti leggi se i soldi sembrano pochi**: meno di sei mesi, o meno di un anno. È una stima, la stessa della scheda dell'azienda: da fuori può sbagliare. Se non dice niente, sembrano bastare. [R136]
+
 ### Che cosa puoi fare
 
 - **Se guidi l'azienda**, persone e imprevisti li decidi tu. Rotta, capitale, dividendo, acquisti e il tuo compenso passano dal consiglio, se c'è. Vendita e borsa passano dai soci.
@@ -29,7 +32,7 @@ Che cosa provare è in `docs/come-provare.md`.
 
 - **Un acquisto proposto da te finisce sempre con una notizia**: comprata, rifiutata dai suoi soci, o non più possibile e perché.
 - **Ogni scelta dice quanto costa di sicuro e quanto è rischiosa**, in tre parole: «Buon esito probabile», «Esito incerto», «Rischioso». È una stima: conta quanto sei capace, chi lavora con te e quanti impegni hai. L'esito non è mai sicuro.
-- **Se non rispondi, si fa la scelta più prudente.** È segnata prima che tu decida.
+- **Se non rispondi, si fa la scelta più prudente, e l'attesa costa.** Quella scelta è segnata prima che tu decida. L'azienda perde un po' di vendite nei sei mesi dopo: la scheda te lo dice prima, la notizia dopo. Vale solo dove decidi tu. [R131]
 - **Ricaricare la partita e dare la stessa risposta porta allo stesso esito.** Non serve riprovare.
 
 ### Azioni e incarichi
@@ -49,7 +52,12 @@ Che cosa provare è in `docs/come-provare.md`.
 
 ### Che cosa hanno detto le prove
 
-> **[DA COMPLETARE DOPO LA TARATURA: risultati della prova lunga; quanto rende lavorare rispetto a investire; quante offerte arrivano e quanti no; quanto pesano gli imprevisti; quanto spesso resiste un'azienda che rischia di essere superata.]**
+- **Lavorare rende subito, investire bene rende di più dopo.** Con la partenza media, chi lavora e non investe ha circa 3 volte i soldi dopo cinque anni; chi investe con cura 1,2. Dopo vent'anni 8 volte contro 25.
+- **Un posto da dirigente si trova in poche settimane. Guidare un'azienda è più difficile**: ci riescono circa tre giocatori su quattro in vent'anni. Otto di quelle aziende su dieci sono vive due anni dopo.
+- **Offerte da sole**: una o due l'anno se sei sconosciuto, da quattro a sei con tre stelle di fama.
+- **Imprevisti**: circa tre l'anno nell'azienda che guidi. Nel resto del mondo non spostano quasi niente.
+- **Un gigante che rischia di essere superato cade quasi sempre**, anche se si difende: più di due volte su tre.
+- **I trucchi non rendono.** Due soli superano il limite di guadagno in un mondo, per meno del 10%. Sono scritti nella pagina delle misure, con altri due controlli di poco fuori.
 
 ## Incarichi: decisioni prese al posto tuo
 
@@ -107,19 +115,16 @@ Che cosa provare è in `docs/come-provare.md`.
 - **I grandi successi alzano anche il massimo**, ma di rado: un'azienda che triplica le vendite in due anni mentre la presiedi, o una grande vendita di azioni tenute a lungo.
 - Dai 45 anni lo spazio che resta si accorcia; dopo i 70 le capacità calano.
 
-### Che cosa avevano detto le prove di «Persone e presidenza»
+### Che cosa hanno detto le prove su persone e presidenza
 
-> **[DA COMPLETARE DOPO LA TARATURA: aggiornare o togliere queste misure.]**
+Le misure sono state rifatte per tutta la consegna. Tutte sono in `docs/calibrazione-strato-2b.md`.
 
-Misure provvisorie di allora, su pochi mondi. Tutte sono in `docs/calibrazione-strato-2b.md`. La prova lunga passa 82 controlli su 89; nessun limite è stato allargato.
-
-- **Sapere le cose da dentro ora sembra servire, ma non è ancora provato.** Dopo dieci anni, su 51 mondi, chi usa il quadro riservato ha in media 1,6 volte quanto uno uguale che non lo guarda, e fa meglio in 31. Sui soli 20 mondi della prova lunga la partita di mezzo è pari: 0,96, volevamo 1,25.
-- **Studiare le aziende da vicino paga, ma tardi**: in media 1,4 volte chi si fida delle stelle pubbliche dopo vent'anni, niente dopo cinque.
-- **Investire a caso non è più una perdita sicura**: dopo vent'anni metà delle partite finisce sopra la pari. Volevamo di meno; lo correggiamo nella taratura completa.
-- **I giovani hanno più spazio per crescere**: il 20% ha davanti almeno una stella e mezza, come volevamo.
-- **Le cinque stelle sono rare quanto volevi, per un soffio**: ci può arrivare una persona su 146 (tra 70 e 150), ci è arrivata una su 999 (tra 350 e 1.000).
-- **I salvataggi delle partite lunghissime pesano di più**: fino a 31 MB in 200 anni, contro un limite di 30.
-- **I trucchi non rendono**: nessuno dei giocatori che provano ad arricchirsi in fretta con presidenze e incarichi ha superato i limiti. In borsa, chi compra ogni settimana i titoli «a buon prezzo» è arrivato a 1,52 volte in due anni in un mondo, contro un limite di 1,5.
+- **Sapere le cose da dentro serve.** Le aziende che piacciono solo a chi ha un incarico dopo due anni valgono in media 1,6 volte; quelle che non piacciono solo a lui, 0,7. In una singola partita però decide la fortuna: una o due aziende giganti contano più di tutto.
+- **Studiare le aziende da vicino paga poco e tardi**: niente dopo cinque anni; dopo venti il vantaggio cambia molto da un mondo all'altro.
+- **Investire a caso è di nuovo una perdita**: 0,65 volte dopo vent'anni.
+- **I giovani hanno più spazio per crescere**: il 21% ha davanti almeno una stella e mezza.
+- **Le cinque stelle sono rare quanto volevi**: ci può arrivare una persona su 131, ci è arrivata una su 761.
+- **I salvataggi delle partite lunghissime pesano fino a 32 MB**, contro un limite di 30.
 
 ## Persone e presidenza: decisioni prese al posto tuo
 

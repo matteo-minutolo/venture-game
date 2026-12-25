@@ -176,13 +176,17 @@ function ceoIsFailing(w: World, c: Company): boolean {
   return isInTrouble(w, c);
 }
 
-/** Who has been refused as Chair of that board in the last year. */
-function refusedChairs(w: World, c: Company): Id[] {
-  return w.motionIds.flatMap((id) => {
+/** Who has been refused as Chair in the last year, by company: read once for all of them, as there are motions by the thousand. */
+function refusedChairs(w: World): Map<Id, Id[]> {
+  const refused = new Map<Id, Id[]>();
+  for (const id of w.motionIds) {
     const { companyId, kind, status, result, deadlineDay, payload } = w.motions[id]!;
-    const isNo = companyId === c.id && kind === 'electChair' && status === 'rejected';
-    return isNo && w.day - (result?.day ?? deadlineDay) < CHAIR_REST_DAYS ? [payload.personId!] : [];
-  });
+    if (kind !== 'electChair' || status !== 'rejected' || w.day - (result?.day ?? deadlineDay) >= CHAIR_REST_DAYS) continue;
+    const those = refused.get(companyId);
+    if (those === undefined) refused.set(companyId, [payload.personId!]);
+    else those.push(payload.personId!);
+  }
+  return refused;
 }
 
 /**
@@ -194,11 +198,11 @@ function refusedChairs(w: World, c: Company): Id[] {
  * course or their pay, is left as it is for a while. Nobody is put forward to chair it for a year after a no. Nobody is put forward for a chair that has been offered to the player.
  */
 function openItems(
-  w: World, c: Company, pending: Set<MotionKind>, rejections: RecentRejections, isChairOffered: boolean,
+  w: World, c: Company, pending: Set<MotionKind>, rejections: RecentRejections, refused: Id[], isChairOffered: boolean,
 ): void {
   const board = c.board!;
   if (board.chairId === null && !isChairOffered && !pending.has('electChair')) {
-    const personId = chairCandidate(w, c, refusedChairs(w, c));
+    const personId = chairCandidate(w, c, refused);
     if (personId !== null) openMotion(w, c.id, 'electChair', null, { personId });
   }
   if (!pending.has('course') && mayChangeCourse(w, c) && (!keepsCourse(w, c) || isInTrouble(w, c))) {
@@ -289,13 +293,14 @@ function holderAsks(w: World, c: Company, rejections: RecentRejections): void {
 export function stepBoardsQuarter(w: World): void {
   // Nothing is rejected within this step: read once, it holds for every company.
   const rejections = recentRejections(w);
+  const refused = refusedChairs(w);
   for (const id of [...w.companyIds]) {
     const c = w.companies[id];
     if (c === undefined) continue;
     if (c.board !== null) {
       const pending = kindsPending(w, c);
       const offered = offerSeats(w, c);
-      if (hasDirectors(c)) openItems(w, c, pending, rejections, offered.chair);
+      if (hasDirectors(c)) openItems(w, c, pending, rejections, refused.get(id) ?? [], offered.chair);
       // One candidate at a time: the shareholders name and remove who sits by nobody's right.
       if (c.board.seats.length < c.board.size && !offered.seat && !pending.has('appointIndependent')) {
         openMotion(w, c.id, 'appointIndependent', null, { personId: recruitDirector(w, c) });

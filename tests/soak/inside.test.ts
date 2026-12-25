@@ -35,10 +35,10 @@ it.each([180, 730])('chairing boards to change who leads, and selling %i days la
 
 it('nor is trading a listed company, from its board, whenever the rules allow it', () => {
   const trades = { n: 0 };
-  const result = playSeeds('insider trader', insiderTrader({ onTrade: () => (trades.n += 1) }), TWINS, { start: 'large', years: 5, endowment: RICH, tally: trades });
+  const result = playSeeds('insider trader', insiderTrader({ onTrade: () => (trades.n += 1) }), soakSeeds(30), { start: 'large', years: 5, endowment: RICH, tally: trades });
   console.log(`insider trader: ${trades.n} trades`);
   expectNoFortune(result);
-  expect(trades.n).toBeGreaterThanOrEqual(60);
+  expect(trades.n).toBeGreaterThanOrEqual(90);
 }, LONG);
 
 // The same player in the same worlds, once reading what the post shows and once what everybody sees. Only measured: one

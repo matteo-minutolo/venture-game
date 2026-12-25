@@ -218,7 +218,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
   const { position, governance } = view;
   const board = governance?.board ?? null;
   const canVote = view.openMotions.some((m) => !m.waitsForMeeting);
-  const votes = <OpenMotions key="votes" title={t.motions} motions={view.openMotions} />;
+  const votes = <OpenMotions title={t.motions} motions={view.openMotions} />;
   // Whether the team moves the accounts in this game: nothing is said of it before that is known.
   const rules = useSimQuery<RulesView>('rules').answer?.value;
   return (
@@ -249,11 +249,11 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
         <div>
           {/* First what cannot wait: the votes, unless they all wait for a meeting. */}
           {canVote && votes}
-          {board !== null && <ChairDesk key="desk" view={view} row={row} board={board} />}
-          {!canVote && votes}
-          {view.inside !== null && <InsidePicture picture={view.inside} />}
           {/* In the wide column: above the columns it would push what the player can do out of view. */}
           <Profile id={row.id} />
+          {board !== null && <ChairDesk view={view} row={row} board={board} />}
+          {!canVote && votes}
+          {view.inside !== null && <InsidePicture picture={view.inside} />}
           <History history={view.history} listed={row.listed} />
           <Judgement view={view} />
           {governance !== null && rules !== undefined && (

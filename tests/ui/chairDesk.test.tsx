@@ -70,6 +70,16 @@ describe('the desk of the Chair', () => {
     expect(screen.queryByTestId('chair-desk')).toBeNull();
   });
 
+  test('comes before items that wait for their meeting, and after a vote that is open now', async () => {
+    const isAfter = (id: string) =>
+      (screen.getByTestId('open-motions').compareDocumentPosition(screen.getByTestId(id)) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    await page(alfa({ isChair: true }, { openMotions: [ITEM_FOR_CHAIR] }));
+    expect(isAfter('chair-desk')).toBe(false);
+    cleanup();
+    await page(alfa({ isChair: true }, { openMotions: [ITEM_FOR_CHAIR, motion({ id: 30, kind: 'seekSale' })] }));
+    expect(isAfter('chair-desk')).toBe(true);
+  });
+
   test('orders the items of one meeting, and only those', async () => {
     const { commands } = await page(alfa({ isChair: true }, { openMotions: [ITEM_FOR_CHAIR, PAY, LATER, motion({ id: 30, kind: 'seekSale' })] }));
     const items = desk().getAllByRole('listitem');

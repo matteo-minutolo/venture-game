@@ -1,13 +1,16 @@
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
-import type { MotionKind, Round } from '../../engine/types';
+import type { JobOffer, LeaveHow, LostWhy, MotionKind, PurchaseEnd, PurchaseWhy, Round } from '../../engine/types';
 import type { SectorPhase } from '../../engine/types';
 import type { NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNames, fmtNumber, fmtShares } from '../../i18n/format';
-import { it } from '../../i18n/it';
+import { it, withAd } from '../../i18n/it';
+import { setbackText } from '../../i18n/setbacks';
 import { NewsMark } from './CompanyMark';
 import { Link } from './Link';
 import { PersonLink } from './PersonLink';
+import { roleInText } from './RoleList';
+import { lostText, purchaseText, purchaseWhy } from '../workWords';
 
 /** The amount that sums up the event, if it is known. */
 function amountOf({ kind, data }: NewsView): string | null {
@@ -36,6 +39,16 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
     const told = (['net', 'bought', 'sold', 'forced'] as const).filter((part) => Number(data[part] ?? 0) > 0).map((part) => parts[part]);
     return `${start} ${told.join(', ')}.`;
   }
+  if (kind === 'shortOfCash' && data.delegated === 1) return it.news.shortOfCashAlone;
+  if (kind === 'purchaseEnded' && data.outcome !== undefined) return purchaseText(data.outcome as PurchaseEnd);
+  if (data.kind !== undefined) {
+    if (kind === 'jobOffered') return it.news.jobOffered;
+    if (kind === 'postLost') return lostText(data.how as LeaveHow, (data.why ?? null) as LostWhy | null);
+    if (kind === 'applicationAnswered') {
+      const { accepted, refused, companyEnded } = it.news.applicationAnswered;
+      return data.outcome === 'accepted' ? accepted : data.reason === 'companyEnded' ? companyEnded : refused;
+    }
+  }
   if (kind === 'bidReceived' && data.shares !== undefined) return it.news.bidReceived;
   if (kind === 'pendingCancelled') {
     const byReason: Record<string, Record<string, string>> = it.news.cancelled;
@@ -43,6 +56,10 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
   }
   return undefined;
 }
+
+/** What a setback is called; null for one without words, and for any other news. */
+const setbackOf = ({ def }: NewsView['data'], company = ''): string | null =>
+  (def === undefined ? null : (setbackText(String(def), { company })?.title ?? null));
 
 /** The sentence for somebody who comes to a post or leaves one, or for a new course, if its details are there. */
 function teamTemplateOf({ kind, data, personName }: NewsView): string | undefined {
@@ -59,6 +76,10 @@ function teamTemplateOf({ kind, data, personName }: NewsView): string | undefine
     return it.news.courseChanged;
   }
   if (kind === 'chairElected' && named) return it.news.chairElected;
+  if (setbackOf(data) !== null) {
+    if (kind === 'setbackOpened') return it.news.setbackOpened;
+    if (kind === 'setbackSettled') return (it.news.setbackEnded as Record<string, string>)[data.result as string];
+  }
   return undefined;
 }
 
@@ -105,6 +126,8 @@ function wordOf(n: NewsView, key: string): ReactNode {
       // Whoever is still known by id has a card to go to.
       return n.personId === null ? name : <PersonLink id={n.personId} name={String(name)} />;
     }
+    case 'setback':
+      return setbackOf(n.data, n.companyName ?? it.common.none);
     case 'proposed':
       return n.data.proposed ?? it.common.none;
     case 'founders':
@@ -137,6 +160,12 @@ function wordOf(n: NewsView, key: string): ReactNode {
       return it.sectorNews[n.data.phase as SectorPhase] ?? it.common.none;
     case 'motion':
       return it.motion[n.data.motion as MotionKind] ?? it.common.none;
+    case 'target':
+      return n.data.target ?? it.common.none;
+    case 'why':
+      return purchaseWhy((n.data.reason ?? null) as PurchaseWhy | null);
+    case 'role':
+      return roleInText({ kind: n.data.kind as JobOffer['kind'], area: (n.data.area ?? null) as JobOffer['area'] });
     case 'area':
       return (it.news.area as Record<string, string>)[n.data.area as string] ?? it.common.none;
     case 'course':
@@ -149,7 +178,8 @@ function wordOf(n: NewsView, key: string): ReactNode {
 /** An event told in a sentence, with links to the companies in it. */
 export function NewsLine({ news }: { news: NewsView }) {
   // Splitting on a group keeps it: odd parts are the words in braces.
-  const parts = templateOf(news).split(/\{(\w+)\}/);
+  const names = { company: news.companyName ?? '', person: String(news.personName ?? news.data.name ?? '') };
+  const parts = withAd(templateOf(news), names).split(/\{(\w+)\}/);
   return (
     <span className="news-line">
       <NewsMark id={news.companyId} name={news.companyName} />

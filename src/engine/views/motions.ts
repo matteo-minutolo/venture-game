@@ -3,18 +3,21 @@ import { isoFromDay, nextQuarterStart } from '../calendar';
 import { companiesOf, stake } from '../captable';
 import { deferralOf } from '../chair';
 import {
-  asksPlayer, awaitsPlayer, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, namesFormerCeo,
+  asksPlayer, awaitsPlayer, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, knowsItem, namesFormerCeo,
   outcomeWithout, pendingMotions, THRESHOLDS, weightOf,
 } from '../governance';
 import { accessOf, estimate, isInside, stars } from '../knowledge';
 import { dividendDue, dividendPerShare } from '../lifecycle';
 import { personName } from '../people';
 import { askedOf, dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from '../proposals';
+import { pausesForOffers, rolesOf } from '../roles';
+import { defOf, riskWord, shownOrder, subjectOf, sureCostOf } from '../setbacks';
 import { personRef } from '../teamViews';
 import { COURSES } from '../types';
 import type { Company, Id, Motion, ProposableKind, World } from '../types';
-import type { AskedView, CompanyView, DecisionsView, MotionView, ProposalOption } from '../viewTypes';
-import { acquirerOf, holderOf, roundViewsAwaiting, stateOf } from './common';
+import type { AgendaView, AskedView, ChallengeView, CompanyView, DecisionsView, MotionView, ProposalOption, SetbackView } from '../viewTypes';
+import { acquirerOf, holderOf, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
+import { challengeAnswerOf } from './mandate';
 
 /** Days for which a closed vote is still listed among the player's. */
 const RECENT_DAYS = 90;
@@ -65,7 +68,12 @@ function termsOf(w: World, m: Motion, myShares: number): MotionView['summary'] {
       };
     }
     case 'capitalIncrease':
-      return { targetAmount: m.payload.targetAmount! };
+      return {
+        targetAmount: m.payload.targetAmount!,
+        // The price is there if somebody has asked for one; below what the player thinks, it binds them.
+        ...(m.payload.pricePerShare !== undefined && { pricePerShare: m.payload.pricePerShare }),
+        ...(m.payload.wasBelow === 1 && m.payload.askedBy === w.playerId && { onlyMyPart: 1 }),
+      };
     case 'dividend':
       return { total: m.payload.total! };
     case 'course': {
@@ -268,6 +276,25 @@ export function askedViews(w: World, obs: Id, companyIds: Id[]): AskedView[] {
     .map((m) => askedView(w, w.companies[m.companyId]!, m));
 }
 
+/**
+ * What the boards of those companies have on the agenda that the observer is told of for their post
+ * (`knowsItem`) and has no vote on, in the order in which it will be decided. What they have asked for
+ * themself as a shareholder is left to `askedViews`.
+ */
+export function agendaViews(w: World, obs: Id, companyIds: Id[]): AgendaView[] {
+  return companyIds.flatMap((id) => {
+    const c = w.companies[id];
+    if (c === undefined) return [];
+    const asked = askedOf(w, c, obs);
+    return pendingMotions(w, id).filter((m) =>
+      m.status === 'open' && m.body === 'board' && knowsItem(w, obs, m) && weightOf(w, m, obs) === 0 && !asked.includes(m));
+  }).sort(asCarriedOut).map((m) => ({
+    motionId: m.id, companyId: m.companyId, companyName: w.companies[m.companyId]!.name, kind: m.kind,
+    summary: termsOf(w, m, 0),
+    meetingIso: w.day < m.votingFromDay ? isoFromDay(m.votingFromDay) : null,
+  }));
+}
+
 export function proposalsView(w: World, obs: Id, companyId: Id): CompanyView['proposals'] {
   const optionFor = (kind: ProposableKind): ProposalOption => {
     const reason = proposalBlock(w, companyId, obs, kind);
@@ -284,13 +311,47 @@ export function proposalsView(w: World, obs: Id, companyId: Id): CompanyView['pr
   ) as CompanyView['proposals'];
 }
 
+/** What the player has to choose about, soonest to end first: words and money that are sure, never a chance or what may come of it. */
+function setbackViews(w: World, obs: Id): SetbackView[] {
+  return setbacksAwaiting(w, obs)
+    .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id)
+    .flatMap((card) => {
+      const [c, def] = [w.companies[card.companyId], defOf(w, card)];
+      if (c === undefined || def === undefined) return [];
+      const subject = subjectOf(w, c, def, card.openedDay);
+      return [{
+        id: card.id, companyId: c.id, companyName: c.name, def: def.id, area: def.area,
+        openedIso: isoFromDay(card.openedDay), deadlineIso: isoFromDay(card.deadlineDay), daysLeft: card.deadlineDay - w.day,
+        executive: subject === null ? null : personRef(w, subject.personId),
+        options: shownOrder(w, card).map((option) => ({
+          option, risk: riskWord(w, obs, c, def, option), cost: sureCostOf(w, c, card, option),
+        })),
+        prudent: def.prudent,
+      }];
+    });
+}
+
+/** The companies the player leads that may be overtaken, and what each does against it. */
+function challengeViews(w: World, obs: Id): ChallengeView[] {
+  return rolesOf(w, obs)
+    .filter(({ kind }) => kind === 'ceo')
+    .map(({ companyId }) => companyId)
+    .sort((a, b) => a - b)
+    .flatMap((companyId) => {
+      const c = w.companies[companyId];
+      const answer = c === undefined ? null : challengeAnswerOf(w, obs, c);
+      return answer === null ? [] : [{ companyId, companyName: c!.name, ...answer }];
+    });
+}
+
 /**
  * The votes in the player's companies and on the boards where they sit, open now or
- * closed lately, what they have asked other boards for, and the rounds that wait for them.
+ * closed lately, what they have asked other boards for, what their posts tell them of, and the rounds, the setbacks and the
+ * companies about to be overtaken that wait for them.
  */
 export function decisionsView(w: World, obs: Id): DecisionsView {
-  const settings = { ...w.settings };
-  if (stateOf(w, obs) === null) return { open: [], board: [], asked: [], recent: [], rounds: [], ...settings };
+  const settings = { ...w.settings, pauseOnOffers: pausesForOffers(w) };
+  if (stateOf(w, obs) === null) return { open: [], board: [], asked: [], agenda: [], recent: [], rounds: [], setbacks: [], challenges: [], ...settings };
   const mine = openMotionsOf(w, obs);
   const open = mine.filter((m) => m.body === 'assembly')
     .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id);
@@ -310,6 +371,8 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
   const view = (m: Motion) => motionView(w, obs, m);
   return {
     open: open.map(view), board: board.map(view), asked: askedViews(w, obs, companiesOf(w, obs)),
-    recent: recent.map(view), rounds: roundViewsAwaiting(w, obs), ...settings,
+    agenda: agendaViews(w, obs, [...new Set(rolesOf(w, obs).map(({ companyId }) => companyId))]),
+    recent: recent.map(view), rounds: roundViewsAwaiting(w, obs),
+    setbacks: setbackViews(w, obs), challenges: challengeViews(w, obs), ...settings,
   };
 }

@@ -11,19 +11,19 @@ import { profileView } from '../engine/profile';
 import { deserialize, problemsInSave, SaveError, serialize, serializeDamaged } from '../engine/save';
 import { advanceDay } from '../engine/tick';
 import { WORLD } from '../engine/types';
-import type { ExecArea, Id, NewsKind, World } from '../engine/types';
-import type { BoardPreviewChange, CompanyFilter, CompanySort } from '../engine/viewTypes';
+import type { ExecArea, Id, NewsKind, PostRef, World } from '../engine/types';
+import type { BoardPreviewChange, CompanyFilter, CompanySort, OpenPostFilter } from '../engine/viewTypes';
 import {
   boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, fameRankingView, headerView, identitiesView,
-  marksView, newsView, overviewView, personView, portfolioView, rankingsView, rulesView, sectorsView,
+  marksView, newsView, overviewView, personView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView,
 } from '../engine/views';
-import { candidatesView, careerView } from '../engine/views/career';
+import { candidatesView, careerView, jobPreviewView, openPostsView } from '../engine/views/career';
 import { createWorld } from '../engine/worldgen';
 import { MAX_IMPORT_BYTES, textOf } from '../storage/file';
 import type { RescueCopy } from '../storage/file';
 import { gzip } from '../storage/gzip';
 import type { PackedWorld } from '../storage/saves';
-import { alertsOf, seatsAfterCommand, seatsToday } from './alerts';
+import { alertsOf, focusOfPlayer, seatsAfterCommand, seatsToday, workAfterCommand, workToday } from './alerts';
 import type { FromWorker, Speed, TickNotice, ToWorker, Unfit } from './protocol';
 
 /** At most 10 ticks a second. */
@@ -52,6 +52,8 @@ const QUERIES: Record<string, Query> = {
     companiesView(
       w, obs, filter as CompanyFilter, sort as CompanySort, offset as number, limit as number,
     ),
+  purchaseTargets: (w, obs, [companyId, text, premiumPermille, offset, limit]) =>
+    purchaseTargetsView(w, obs, companyId as Id, text as string, premiumPermille as number, offset as number, limit as number),
   company: (w, obs, [id]) => companyView(w, obs, id as Id),
   profile: (w, obs, [id]) => profileView(w, obs, id as Id, profileContent(w.pack)),
   news: (w, obs, [offset, limit, onlyMine, kinds]) =>
@@ -73,6 +75,8 @@ const QUERIES: Record<string, Query> = {
   fameRanking: (w, obs, [n]) => fameRankingView(w, obs, n as number),
   boardPreview: (w, obs, [companyId, change]) => boardPreviewView(w, obs, companyId as Id, change as BoardPreviewChange),
   career: (w, obs) => careerView(w, obs),
+  openPosts: (w, obs, [filter]) => openPostsView(w, obs, (filter ?? null) as OpenPostFilter),
+  jobPreview: (w, obs, [post]) => jobPreviewView(w, obs, post as PostRef),
   candidates: (w, obs, [companyId, post]) => candidatesView(w, obs, companyId as Id, post as ExecArea | 'ceo' | 'director'),
 };
 
@@ -269,11 +273,15 @@ export function createSimHandler(
         });
         break;
       case 'command': {
-        // A seat won or lost by what the player has just done is told with the answer, as one that a day brings is.
+        // What the player has just done brings about is told with the answer, as what a day brings is.
         const before = world === null ? [] : seatsToday(world);
+        const work = world === null ? null : workToday(world);
         reply(msg.rid, (w) => applyCommand(sound(w), msg.cmd));
         const changes = world === null ? [] : seatsAfterCommand(world, before);
-        tickNow(false, changes.length > 0 ? [{ kind: 'seat', changes }] : []);
+        tickNow(false, [
+          ...(changes.length > 0 ? [{ kind: 'seat' as const, changes }] : []),
+          ...(world === null || work === null ? [] : workAfterCommand(world, work)),
+        ]);
         break;
       }
       case 'pack':
@@ -302,8 +310,9 @@ export function createSimHandler(
 
   /** Runs a day and tells what came up for the player; stops time and returns true if it is worth it. */
   function runDay(w: World): boolean {
+    const focus = focusOfPlayer(w);
     advanceDay(w);
-    const { stops, notices } = alertsOf(w);
+    const { stops, notices } = alertsOf(w, focus);
     if (stops) setSpeed(0);
     if (notices.length > 0) tickNow(stops, notices);
     return stops;

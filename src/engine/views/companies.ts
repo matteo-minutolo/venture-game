@@ -1,11 +1,13 @@
 /** The list of companies: what of each is told in a row, and how the list is filtered and sorted. */
 import { stake } from '../captable';
 import { estimate, eyesOn, growthTrend } from '../knowledge';
+import { isOnTheMarket, targetBlock } from '../mandate';
+import { canPayAsked } from '../mna';
 import { hasOpenRound } from '../rounds';
 import type { Company, Id, SectorPhase, Stage, Trend, World } from '../types';
 import { companiesById } from '../util';
-import type { CompanyFilter, CompanyRow, CompanySort } from '../viewTypes';
-import { byItalian, offerOf, phaseOf, rowOf } from './common';
+import type { CompanyFilter, CompanyRow, CompanySort, PurchaseTarget } from '../viewTypes';
+import { byItalian, offerOf, phaseOf, rowOf, stateOf } from './common';
 
 const STAGE_ORDER: Record<Stage, number> = {
   idea: 0, seed: 1, early: 2, growth: 3, mature: 4, decline: 5,
@@ -90,4 +92,28 @@ export function companiesView(
   const from = Math.max(0, offset);
   const page = sorted.slice(from, from + Math.max(0, limit));
   return { total: sorted.length, rows: page.map(({ c }) => rowOf(w, obs, c)) };
+}
+
+/**
+ * The companies that the one the player leads could be asked to buy at that premium, those its cash can pay first and then
+ * the dearest, whose name has that text; none for whoever does not lead it. An interest of the player in one does not hide it.
+ */
+export function purchaseTargetsView(
+  w: World, obs: Id, companyId: Id, text: string, premiumPermille: number, offset: number, limit: number,
+): { total: number; rows: PurchaseTarget[] } {
+  const c = w.companies[companyId];
+  if (c === undefined || obs !== w.playerId || c.ceoId !== obs || (stateOf(w, obs)?.gameOver ?? true)) return { total: 0, rows: [] };
+  const worth = sortKey(w, obs, { by: 'valuation', dir: 'desc' });
+  const found = companiesById(w)
+    .filter(matches(w, obs, { text }))
+    .filter((target) => target !== c && isOnTheMarket(w, c, target))
+    .map((target) => ({ target, canPay: canPayAsked(w, c, target, premiumPermille), worth: worth(target) as number }))
+    .sort((a, b) => Number(b.canPay) - Number(a.canPay) || b.worth - a.worth || a.target.id - b.target.id);
+  const from = Math.max(0, offset);
+  return {
+    total: found.length,
+    rows: found.slice(from, from + Math.max(0, limit)).map(({ target, canPay }) => ({
+      row: rowOf(w, obs, target), canPay, block: targetBlock(w, obs, c, target.id, premiumPermille),
+    })),
+  };
 }

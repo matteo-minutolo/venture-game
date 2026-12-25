@@ -6,6 +6,7 @@ import type {
 } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPct, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { mandate } from '../../i18n/mandate';
 import { ActionPanel } from '../components/ActionPanel';
 import { ChairDesk } from '../components/ChairDesk';
 import { CompanyMark } from '../components/CompanyMark';
@@ -14,6 +15,7 @@ import { EstimateText } from '../components/EstimateText';
 import { Governance } from '../components/Governance';
 import { LineChart } from '../components/LineChart';
 import { Link } from '../components/Link';
+import { hasOperativePost, isLeader, Mandate } from '../components/Mandate';
 import { NewsList } from '../components/NewsList';
 import { InsidePicture } from '../components/InsidePicture';
 import { OpenMotions } from '../components/OpenMotions';
@@ -24,6 +26,7 @@ import { ProposeVote } from '../components/ProposeVote';
 import { RealCompanyNote } from '../components/RealNames';
 import { RoundTerms } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
+import { CompanySetbacks } from '../components/SetbackCard';
 import { middleOf, Stars } from '../components/Stars';
 import { ListedTag, PhaseTag, SectorTag, StageTag, TrendTag } from '../components/Tags';
 import { useSimQuery } from '../useSimQuery';
@@ -212,12 +215,22 @@ function OpenRound({ round }: { round: RoundView }) {
   );
 }
 
+/** The halves of the page of a company the player leads: what they do there, and what the company is. */
+type Half = 'lead' | 'company';
+const HALVES = (['lead', 'company'] as const).map((value) => ({ value, label: mandate.halves[value] }));
+
 function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
   // Without a chart there is room for the holders in the wide column.
   const isPrivate = view.history === null;
   const { position, governance } = view;
   const board = governance?.board ?? null;
   const canWait = view.openMotions.filter((m) => m.waitsForMeeting);
+  const leads = isLeader(view);
+  const works = hasOperativePost(view);
+  const [half, setHalf] = useState<Half>('lead');
+  // Everybody else has it all in one page: they have little to do there.
+  const showsLead = !leads || half === 'lead';
+  const showsCompany = !leads || half === 'company';
   const cannotWait = view.openMotions.filter((m) => !m.waitsForMeeting);
   // Whether the team moves the accounts in this game: nothing is said of it before that is known.
   const rules = useSimQuery<RulesView>('rules').answer?.value;
@@ -249,22 +262,39 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
         <div>
           {/* First, for it is what cannot wait. Always there, even empty: it tells what came of the last vote. */}
           <OpenMotions title={t.motions} motions={cannotWait} />
-          {/* In the wide column: above the columns it would push what the player can do out of view. */}
-          <Profile id={row.id} />
-          {board !== null && <ChairDesk view={view} row={row} board={board} />}
-          <OpenMotions title={it.chair.waiting} testId="waiting-motions" motions={canWait} />
-          {view.inside !== null && <InsidePicture picture={view.inside} />}
-          <History history={view.history} listed={row.listed} />
-          <Judgement view={view} />
-          {governance !== null && rules !== undefined && (
-            <Governance
-              view={governance}
-              teamCounts={rules.teamCounts}
-              courseControl={position !== null && <CourseControl company={row} view={governance} asked={view.asked} />}
-            />
+          {/* Together they would be a page of four screens, with the desk or the accounts always out of view. */}
+          {leads && (
+            <div className="halves">
+              <Segmented<Half> label={mandate.halves.label} options={HALVES} value={half} onChange={setHalf} />
+            </div>
           )}
-          {isPrivate && <Holders holders={view.holders} founders={view.founders} />}
-          <News news={view.news} />
+          {works && <CompanySetbacks view={view} company={row} />}
+          {/* In the wide column: above the columns it would push what the player can do out of view. */}
+          {showsCompany && <Profile id={row.id} />}
+          {showsLead && (
+            <>
+              {works && <Mandate view={view} row={row} teamCounts={rules?.teamCounts ?? true} />}
+              {board !== null && <ChairDesk view={view} row={row} board={board} />}
+              <OpenMotions title={it.chair.waiting} testId="waiting-motions" motions={canWait} />
+              {view.inside !== null && <InsidePicture picture={view.inside} />}
+            </>
+          )}
+          {showsCompany && (
+            <>
+              <History history={view.history} listed={row.listed} />
+              <Judgement view={view} />
+              {governance !== null && rules !== undefined && (
+                <Governance
+                  view={governance}
+                  teamCounts={rules.teamCounts}
+                  // Whoever leads the company chooses its course from their desk.
+                  courseControl={position !== null && !leads && <CourseControl company={row} view={governance} asked={view.asked} />}
+                />
+              )}
+              {isPrivate && <Holders holders={view.holders} founders={view.founders} />}
+              <News news={view.news} />
+            </>
+          )}
         </div>
         <div>
           {position !== null && <ActionPanel view={view} row={row} position={position} />}

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { newGame } from './helpers';
+import { newGame, runUntil } from './helpers';
 
 test('every sector shows its phase, leads to its companies, and changing it is news', async ({ page }) => {
   await newGame(page, { start: 'medium' });
@@ -16,9 +16,7 @@ test('every sector shows its phase, leads to its companies, and changing it is n
   await expect(page.getByTestId('phase').first()).toHaveText(`Settore: ${phase.toLowerCase()}`);
 
   // In two years some sector or other changes phase.
-  await page.keyboard.press('4');
-  await expect(page.getByTestId('date')).toContainText('2029', { timeout: 60_000 });
-  await page.keyboard.press('Space');
+  await runUntil(page, '2029-01-01', '4');
   await page.getByRole('link', { name: 'Notizie' }).click();
   await page.getByRole('button', { name: 'Settori', exact: true }).click();
   await expect(page.getByText(/: il settore (è in pieno boom|attraversa un buon momento|torna alla normalità|rallenta|entra in crisi)\./).first()).toBeVisible();

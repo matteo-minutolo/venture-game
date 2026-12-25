@@ -10,8 +10,8 @@ export { personName } from './people';
 // Who governs a company, persons and their fame: views of their own.
 export { boardPreviewView, fameRankingView, governanceView, personView } from './teamViews';
 
-export { companiesView } from './views/companies';
-export { acquirerOf, roundsAwaiting } from './views/common';
+export { companiesView, purchaseTargetsView } from './views/companies';
+export { acquirerOf, REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from './views/common';
 export { companyView } from './views/company';
 export { dealsView } from './views/deals';
 export { marksView } from './views/marks';

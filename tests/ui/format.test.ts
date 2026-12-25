@@ -3,6 +3,7 @@ import {
   fmtAgo, fmtAxisMoney, fmtBytes, fmtDate, fmtDuration, fmtEstimate, fmtEstimateOfOffer, fmtExactMoney, fmtGain, fmtMoney, fmtNumber, fmtPct, fmtPctWithArticle, fmtStake,
   parseAmount, parseCount,
 } from '../../src/i18n/format';
+import { fill } from '../../src/i18n/it';
 
 const range = (low: number, high: number) => ({ low, high, exact: false });
 const exactly = (value: number) => ({ low: value, high: value, exact: true });
@@ -243,4 +244,9 @@ describe('an estimate next to the price of a round', () => {
 test('a percentage takes the article it is read with', () => {
   expect(fmtPctWithArticle(0.0025)).toBe('lo 0,25%');
   expect([0.01, 0.05, 0.08, 0.1, 0.11, 0.2].map(fmtPctWithArticle)).toEqual(['l’1%', 'il 5%', 'l’8%', 'il 10%', 'l’11%', 'il 20%']);
+});
+
+test('«a» becomes «ad» before a name that begins with it', () => {
+  expect(fill('Offri a {company}, e a {other}.', { company: 'Agrisca', other: 'Beta' })).toBe('Offri ad Agrisca, e a Beta.');
+  expect(fill('Vale fino a {amount}, pasta {company}', { amount: '€ 3', company: 'Alfa' })).toBe('Vale fino a € 3, pasta Alfa');
 });

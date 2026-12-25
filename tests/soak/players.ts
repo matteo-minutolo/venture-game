@@ -511,15 +511,12 @@ export interface Results {
 }
 
 /**
- * The first seed of the worlds, with players or left alone. From 501 nothing was tuned, and the
- * range (501 to 530) was chosen before any result on it was known: it is that of the final run of
- * delivery 2A (teams and boards), whose economy was tuned on 1 to 30. Spent before: 401 to 430,
- * the final run of layer 1; 101 to 110, 201 to 220, 301 to 320 and 951 to 980, earlier runs and
- * reviews. If a number changes after a final run has been seen, the next one takes 531 to 560,
- * then 561 to 590. `SOAK_FIRST_SEED=1` runs the suite on the tuning seeds instead, while numbers
- * may still change.
+ * The first seed of the worlds, with players or left alone: 1 to 30 are those numbers are tuned on, and the plain
+ * command plays them. Any other range is asked for by name (`SOAK_FIRST_SEED`), as a final run does: each is good
+ * for one, before any result on it is known. Spent: 401 to 430, the final run of layer 1; 501 to 530, that of delivery 2A;
+ * 101 to 110, 201 to 220, 301 to 320 and 951 to 980, earlier runs and reviews. Those still kept are in scripts/prove/request.ts.
  */
-const FIRST_SEED = Number(process.env.SOAK_FIRST_SEED ?? 501);
+const FIRST_SEED = Number(process.env.SOAK_FIRST_SEED ?? 1);
 export const soakSeeds = (n: number) => Array.from({ length: n }, (_, i) => FIRST_SEED + i);
 
 /** How many times a rule did what its test is about: its games may be played by other processes. */

@@ -1,6 +1,7 @@
 /** A sale of the player's shares against what they paid, in the figures of a dialog or of a card. */
 import type { ReactNode } from 'react';
-import { fmtDate, fmtExactMoney, fmtHeld, fmtSignedPct } from '../../i18n/format';
+import type { LockedSharesView } from '../../engine/viewTypes';
+import { fmtDate, fmtExactMoney, fmtHeld, fmtShares, fmtSignedPct } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import type { SaleFigures } from '../deals';
 
@@ -62,6 +63,10 @@ export function taxText(f: SaleFigures): string {
   if (f.tax > 0) return fmtExactMoney(f.tax);
   return f.gain > 0 ? t.noTaxLosses : it.action.noTax;
 }
+
+/** Which shares may not be sold yet, and from when; null if they all may. */
+export const lockedText = (locked: LockedSharesView | null): string | null =>
+  locked && fill(it.action.locked, { shares: fmtShares(locked.shares), date: fmtDate(locked.untilIso) });
 
 /** For how long the shares have been the player's; nothing for whoever has none. */
 export function heldFact(heldDays: number | null, heldSinceIso: string | null): SaleFact[] {

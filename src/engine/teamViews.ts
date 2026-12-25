@@ -23,7 +23,7 @@ import { attentionOf, holdsPost, rolesOf, seatOf } from './roles';
 import { ABILITIES, COURSES } from './types';
 import type { Bloc, Company, Course, Day, ExecArea, Id, Person, ProposalBlock, Role, Seat, World } from './types';
 import type {
-  BoardPreviewChange, BoardPreviewView, ChairStanding, CourseAsk, ExecView, FameRankingView, FameRow, GovernanceView, PersonRef,
+  BoardPreviewChange, BoardPreviewView, ChairStanding, CourseAsk, ExecView, FameRankingView, FameRow, GovernanceView, IndependentAsk, PersonRef,
   PersonView, SeatView, SuccessorAsk,
 } from './viewTypes';
 
@@ -117,9 +117,21 @@ export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
       blocs: boardBlocs(w, c),
       mine: board.seats.filter(isMine).length,
     },
+    independentAsk: independentAskOf(w, obs, c),
     standing: standingOf(w, obs, c),
     successor: successorOf(w, obs, c),
   };
+}
+
+/** Whether the board, as it is, leaves room for the observer among those who sit by nobody's right; not whether they may propose it. */
+function independentAskOf(w: World, obs: Id, c: Company): IndependentAsk | null {
+  if (obs !== w.playerId) return null;
+  const { board } = c;
+  const no = (reason: NonNullable<IndependentAsk['reason']>): IndependentAsk => ({ available: false, reason });
+  if (board === null) return no('noBoard');
+  if (seatOf(c, obs) !== null) return no('seated');
+  if (board.seats.some(({ holderId }) => holderId === obs)) return no('delegateSits');
+  return board.seats.length < board.size ? { available: true, reason: null } : no('noFreeSeat');
 }
 
 function standingOf(w: World, obs: Id, c: Company): ChairStanding | null {

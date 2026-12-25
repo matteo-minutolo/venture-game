@@ -19,7 +19,7 @@ const QUIET: OverviewView = { netWorthSeries: [], pending: [], pendingRounds: []
 const ANNA = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
 const HOLDING = {
   companyId: 20, name: 'Alfa', sectorId: 'software', stage: 'seed', listed: false, stake: 0.2, shares: 20_000,
-  cost: 100_000_00, heldSinceIso: '2025-01-01', heldDays: 730, dividends: 0, costDays: 730,
+  cost: 100_000_00, heldSinceIso: '2025-01-01', heldDays: 730, dividends: 0, costDays: 730, locked: null,
   value: { low: 180_000_00, high: 220_000_00, exact: false },
   gainPct: { low: 0.8, high: 1.2, exact: false },
 } as const;
@@ -382,7 +382,7 @@ test('an offer for the whole company says what the shares were paid and what wou
   const show = async (cost: number) => {
     FakeWorker.answers.portfolio = [{ ...HOLDING, cost }];
     FakeWorker.answers.decisions = {
-      open: [motion({ kind: 'acquisition', summary })], board: [], asked: [], recent: [], rounds: [], autoPauseOnDecision: true, pauseThreshold: 0.01,
+      open: [motion({ kind: 'acquisition', summary })], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0.01, pauseOnOffers: true,
     };
     await play('decisions');
     const said = screen.getByTestId('motion-card').textContent!;

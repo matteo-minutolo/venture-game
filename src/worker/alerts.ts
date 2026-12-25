@@ -3,13 +3,15 @@ import { isoFromDay } from '../engine/calendar';
 import { stake } from '../engine/captable';
 import { seatsOf } from '../engine/board';
 import { asksPlayer } from '../engine/governance';
+import { focusOf, pausesForOffers } from '../engine/roles';
 import type { Id, Round, World } from '../engine/types';
 import { companyOf } from '../engine/util';
-import { roundsAwaiting } from '../engine/views';
-import type { RoundAlert, SeatAlert, TickNotice } from './protocol';
+import { REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
+import type { AnswerAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
 
-/** Days before a round closes when whoever has not subscribed is told again. */
-const REMINDER_DAYS = 5;
+
+type PostLostAlert = Extract<TickNotice, { kind: 'postLost' }>['posts'][number];
+type CompanyAlert = Extract<TickNotice, { kind: 'shortOfCash' }>['companies'][number];
 
 const alertOf = (w: World, { id, companyId, closesDay }: Round): RoundAlert => ({
   roundId: id, companyId, companyName: companyOf(w, companyId).name, closesIso: isoFromDay(closesDay),
@@ -22,7 +24,7 @@ export function seatsToday(w: World): SeatAlert[] {
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === w.day; i--) {
     const { kind, companyId, data } = w.news[i]!;
     if (kind !== 'seatChanged' || companyId === null) continue;
-    const companyName = w.companies[companyId]?.name ?? w.tombstones[companyId]?.name ?? '';
+    const companyName = nameOf(w, companyId);
     const lost = data.change === 'lost';
     // An entry written before the count was kept says only which way it went: the first seat, or the last.
     const seats = typeof data.seats === 'number' ? data.seats : lost ? 0 : 1;
@@ -52,6 +54,96 @@ export function seatsAfterCommand(w: World, before: SeatAlert[]): SeatAlert[] {
   return [...undone, ...fresh];
 }
 
+/** Of the notices on the working life of the player, those that stop time as decisions do; offers have a choice of their own. */
+const STOPPING: readonly TickNotice['kind'][] = ['setback', 'postLost', 'shortOfCash'];
+
+/** An answer does only if it is a yes: the player has a post, or is being voted for one, from today. */
+const stopsTime = (notice: TickNotice): boolean =>
+  STOPPING.includes(notice.kind) || (notice.kind === 'applicationAnswered' && notice.answers.some(({ outcome }) => outcome === 'accepted'));
+
+/** What the operative posts of the player are worth for the time they have, 0..1: below 1, they have more to do than anybody can. */
+export const focusOfPlayer = (w: World): number => (w.playerId === null ? 1 : focusOf(w, w.playerId));
+
+const nameOf = (w: World, companyId: Id): string => w.companies[companyId]?.name ?? w.tombstones[companyId]?.name ?? '';
+
+/** What a day has brought to the working life of the player, one list for each notice. */
+interface Work {
+  offers: OfferAlert[];
+  setbacks: SetbackAlert[];
+  posts: PostLostAlert[];
+  answers: AnswerAlert[];
+  companies: CompanyAlert[];
+  purchases: PurchaseAlert[];
+  /** See `focusOfPlayer`. */
+  focus: number;
+}
+
+/**
+ * Today's: what waits for their answer as it is now, the rest as the log has it. Not a post they have
+ * left by choice, which is no news to them.
+ */
+export function workToday(w: World): Work {
+  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], purchases: [], focus: focusOfPlayer(w) };
+  const { player, day } = w;
+  if (!player) return work;
+  for (const { id, companyId, kind, area, openedDay } of Object.values(player.jobOffers)) {
+    if (openedDay === day) work.offers.push({ offerId: id, companyId, companyName: nameOf(w, companyId), post: kind, area });
+  }
+  for (const { id, companyId, openedDay } of setbacksAwaiting(w, w.playerId!)) {
+    if (openedDay === day) work.setbacks.push({ setbackId: id, companyId, companyName: nameOf(w, companyId) });
+  }
+  for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === day; i--) {
+    const { kind, companyId, data } = w.news[i]!;
+    if (companyId === null) continue;
+    const company = { companyId, companyName: nameOf(w, companyId) };
+    const post = { ...company, post: data.kind as PostAlert['post'], area: (data.area ?? null) as PostAlert['area'] };
+    if (kind === 'postLost' && data.how !== 'resigned') work.posts.unshift({ ...post, how: data.how as PostLostAlert['how'], why: (data.why ?? null) as PostLostAlert['why'] });
+    if (kind === 'shortOfCash') work.companies.unshift({ ...company, delegated: data.delegated === 1 });
+    if (kind === 'purchaseEnded') {
+      work.purchases.unshift({
+        ...company, targetId: Number(data.targetId), targetName: String(data.target),
+        outcome: data.outcome as PurchaseAlert['outcome'], why: (data.reason ?? null) as PurchaseAlert['why'],
+      });
+    }
+    if (kind === 'applicationAnswered') {
+      const outcome = data.outcome === 'accepted' ? 'accepted' : 'refused';
+      // A company that is no more has said nothing.
+      const why = data.reason === 'betterCandidate' || data.reason === 'notHiring' ? data.reason : null;
+      work.answers.unshift({ ...post, outcome, why });
+    }
+  }
+  return work;
+}
+
+/** The overload is told once, on the day they come to have too much to do, and not each time it gets worse. */
+function workNotices(
+  w: World, { offers, setbacks, posts, answers, companies, purchases, focus }: Work, focusBefore: number,
+): TickNotice[] {
+  const notices: TickNotice[] = [];
+  if (offers.length > 0) notices.push({ kind: 'jobOffer', offers, stops: pausesForOffers(w) });
+  if (setbacks.length > 0) notices.push({ kind: 'setback', setbacks });
+  if (posts.length > 0) notices.push({ kind: 'postLost', posts });
+  if (answers.length > 0) notices.push({ kind: 'applicationAnswered', answers });
+  if (companies.length > 0) notices.push({ kind: 'shortOfCash', companies });
+  if (purchases.length > 0) notices.push({ kind: 'purchaseEnded', purchases });
+  if (focusBefore === 1 && focus < 1) notices.push({ kind: 'overload', focus });
+  return notices;
+}
+
+/** What a command has brought about, given the work of today as it was before it: the rest has been told already. */
+export function workAfterCommand(w: World, before: Work): TickNotice[] {
+  const now = workToday(w);
+  const fresh = <T>(lines: T[], told: T[]): T[] => {
+    const known = told.map((line) => JSON.stringify(line));
+    return lines.filter((line) => !known.includes(JSON.stringify(line)));
+  };
+  return workNotices(w, {
+    offers: fresh(now.offers, before.offers), setbacks: fresh(now.setbacks, before.setbacks), posts: fresh(now.posts, before.posts),
+    answers: fresh(now.answers, before.answers), companies: fresh(now.companies, before.companies),
+    purchases: fresh(now.purchases, before.purchases), focus: now.focus,
+  }, before.focus);
+}
+
 /**
  * To be asked right after a day has passed. What the player proposed was opened
  * between days, so it is not of today. A vote stops time on the day its voting
@@ -61,11 +153,13 @@ export function seatsAfterCommand(w: World, before: SeatAlert[]): SeatAlert[] {
  * stopped by what a board decides. A round is told in any case, but stops time
  * only when it opens; a bid for the player's shares, on the day it comes and
  * however few they are, since it does not last long. A seat won or lost today is
- * told, and does not stop time.
+ * told, and does not stop time. Of their working life, a setback, the loss of a post, a yes to an application and a company short of cash stop time;
+ * an offer of work does by a choice of its own (`pausesForOffers`); the rest does not. `focusBefore`: what `focusOfPlayer` said before the day.
  */
-export function alertsOf(w: World): { stops: boolean; notices: TickNotice[] } {
+export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boolean; notices: TickNotice[] } {
   const player = w.playerId;
   if (player === null) return { stops: false, notices: [] };
+  const work = workNotices(w, workToday(w), focusBefore);
   const { autoPauseOnDecision, pauseThreshold } = w.settings;
   const counts = (companyId: Id) => autoPauseOnDecision && stake(w, companyId, player) >= pauseThreshold;
 
@@ -90,6 +184,9 @@ export function alertsOf(w: World): { stops: boolean; notices: TickNotice[] } {
   }
   const seats = seatsToday(w);
   if (seats.length > 0) notices.push({ kind: 'seat', changes: seats });
-  const stops = hasDecision || opened.some((r) => counts(r.companyId)) || (autoPauseOnDecision && bids.length > 0);
+  notices.push(...work);
+  const asks = bids.length > 0 || work.some(stopsTime);
+  const stops = hasDecision || opened.some((r) => counts(r.companyId)) || (autoPauseOnDecision && asks)
+    || work.some((n) => n.kind === 'jobOffer' && n.stops);
   return { stops, notices };
 }

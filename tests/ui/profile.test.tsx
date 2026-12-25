@@ -40,7 +40,7 @@ beforeEach(() => {
     companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rules: RULES, character: character(),
     portfolio: [], overview: QUIET, company: companyView(), profile: profile(),
     deals: { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [], bids: [] },
-    decisions: { open: [], board: [], asked: [], recent: [], rounds: [], autoPauseOnDecision: true, pauseThreshold: 0.01 },
+    decisions: { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0.01, pauseOnOffers: true },
   };
   giveSize(400);
   vi.stubGlobal('Worker', FakeWorker);

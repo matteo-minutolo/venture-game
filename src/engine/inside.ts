@@ -6,17 +6,19 @@
  */
 import { averageAbility } from './abilities';
 import { nextQuarterStart, quarterStart } from './calendar';
+import { boundUntil, isNoted } from './careers';
 import { sectorPush } from './cycles';
 import { sectorById } from './datapack';
 import { fameOf, fameStars } from './fame';
 import { growthPartsFrom, runwayMonths } from './financials';
-import { pendingMotions } from './governance';
+import { isInvestedIn, isToldOf, knowsItem, pendingMotions } from './governance';
 import { abilityStars, accessOf, nameCounts, stars, starsAbove } from './knowledge';
 import type { StarRange } from './knowledge';
 import { DAYS_PER_MONTH, roomPush } from './longRun';
 import { EXEC_AREAS } from './pay';
 import { focusOf, holdsPost, rolesOf, seatOf } from './roles';
 import { proRataOf } from './rounds';
+import { hasSettledSince, openCardOf } from './setbacks';
 import { WORLD } from './types';
 import type { Ability, Cents, Company, Day, ExecArea, Id, RoleKind, Round, TradingBlock, World } from './types';
 import { companyOf } from './util';
@@ -60,21 +62,28 @@ interface Seen {
   areas: Record<ExecArea, number>;
 }
 
+/** What somebody can do in their post, 0..1, as the observer can tell: from stars, and from the attention they have left, which is on their page for everybody. */
+export function workSeen(w: World, observerId: Id, personId: Id, ability: Ability): number {
+  return worth(middle(abilityStars(w, observerId, personId, ability))) * focusOf(w, personId);
+}
+
+/** How well the company is led, or one of its areas, as the observer can tell: `leadSkill` and `areaSkill` on what is seen. */
+export function skillSeen(w: World, observerId: Id, c: Company, area: Ability): number {
+  if (area === 'lead') return workSeen(w, observerId, c.ceoId, area);
+  const exec = c.execs[area];
+  if (exec !== null) return workSeen(w, observerId, exec.personId, area);
+  return w.pack.params.team.vacantEffect * workSeen(w, observerId, c.ceoId, area);
+}
+
 function seenBy(w: World, obs: Id, c: Company): Seen {
-  const { vacantEffect, effects: { chairFameWeight } } = w.pack.params.team;
-  // How much attention somebody has left is on their page for everybody.
-  const atWork = (personId: Id, ability: Ability) =>
-    worth(middle(abilityStars(w, obs, personId, ability))) * focusOf(w, personId);
-  const areas = Object.fromEntries(EXEC_AREAS.map((area) => {
-    const exec = c.execs[area];
-    return [area, exec === null ? vacantEffect * atWork(c.ceoId, area) : atWork(exec.personId, area)];
-  })) as Record<ExecArea, number>;
+  const { chairFameWeight } = w.pack.params.team.effects;
+  const areas = Object.fromEntries(EXEC_AREAS.map((area) => [area, skillSeen(w, obs, c, area)])) as Record<ExecArea, number>;
   // Fame is public by half stars, not to the last decimal.
   const known = (personId: Id) => worth(fameStars(fameOf(w, personId)));
   const chair = c.board?.chairId ?? c.ceoId;
   return {
     quality: worth(middle(stars(w, obs, c, 'quality'))),
-    lead: atWork(c.ceoId, 'lead'),
+    lead: skillSeen(w, obs, c, 'lead'),
     fame: (1 - chairFameWeight) * known(c.ceoId) + chairFameWeight * known(chair),
     areas,
   };
@@ -128,7 +137,7 @@ function brakeOf(w: World, c: Company, seen: Seen): Brake | null {
     ['idea', inAYear * parts.quality],
     ['lead', inAYear * parts.ceo],
     ['finance', effects.financeOverhead * (seen.areas.finance - average) * perSale(overhead)],
-    ['operations', effects.operationsCosts * (seen.areas.operations - average) * perSale(Math.max(0, c.costsM - teamPayM(c)))],
+    ['operations', effects.operationsCosts * (seen.areas.operations - average) * perSale(Math.max(0, c.costsM - teamPayM(w, c)))],
     ['commercial', inAYear * parts.commercial],
     ['product', inAYear * model.qualityGrowth * built * (seen.areas.product - average)],
     ['fame', inAYear * parts.fame],
@@ -168,63 +177,113 @@ const isInWindow = (day: Day) => day - quarterStart(day) < WINDOW_DAYS;
 /** Whether it may be overtaken, as everybody can see, and has neither fallen nor held off yet. */
 const isAtRisk = ({ challenge }: Company) => challenge !== undefined && !challenge.fallen;
 
-/** The last day on which a post of those kinds that the person had in the company ended; null if none is remembered. */
-function lastLeft(w: World, personId: Id, c: Company, kinds?: readonly RoleKind[]): Day | null {
+/** The last day on which a post that the person had in the company ended; null if none is remembered. */
+function lastLeft(w: World, personId: Id, c: Company): Day | null {
   const days = (w.careers[personId] ?? [])
-    .filter((post) => post.companyId === c.id && (kinds === undefined || kinds.includes(post.kind)))
+    .filter((post) => post.companyId === c.id)
     .map((post) => post.to);
   return days.length === 0 ? null : Math.max(...days);
 }
 
-/** Whoever left a post on that day is free from this one on, whatever happens: the votes of the next meeting are over. */
-const boundUntil = (w: World, left: Day): Day => nextQuarterStart(left) + w.pack.params.motionDays;
+/**
+ * Whether the person knew before the others of a setback, in a listed company or not, that has yet to
+ * show in the accounts: they were to choose about it, or had to when they left. Those of the first day
+ * of the next quarter show it.
+ */
+function knowsOfSettled(w: World, personId: Id, c: Company): boolean {
+  if (personId !== w.playerId) return false;
+  const since = quarterStart(w.day);
+  return hasSettledSince(w, personId, c, since)
+    || (w.careers[personId] ?? []).some(({ companyId, to, card }) => companyId === c.id && card !== undefined && to >= since);
+}
+
+/**
+ * The first day on which no offer of theirs to lead the listed company, or to work there, will be open;
+ * null if none is. Until then they know what the others do not. The day it closes the post is taken, or
+ * whoever was to leave it goes, and everybody is told.
+ */
+function offeredUntil(w: World, personId: Id, c: Company): Day | null {
+  if (!c.listed || personId !== w.playerId || w.player === null) return null;
+  const days = Object.values(w.player.jobOffers).flatMap(({ companyId, kind, expiresDay }) =>
+    companyId === c.id && (kind === 'ceo' || kind === 'cLevel') ? [expiresDay] : []);
+  return days.length === 0 ? null : Math.max(...days);
+}
 
 const ON_THE_BOARD: readonly RoleKind[] = ['director', 'chair'];
 
 const hasItems = (w: World, c: Company) => pendingMotions(w, c.id).some((m) => m.body === 'board');
 
 /**
- * Whether the board has on its table something that the person knows of: anything, for who sits
- * there; for who has left lately, only what stood there when they did (`Motion.playerSaw`).
- * Who works there and never sat is not told that the board has anything to decide.
+ * Whether the board has on its table something that the person knows of: today (`knowsItem`), because
+ * they have asked for it themselves, or because it stood there when they left lately the seat
+ * (`Motion.playerSaw`) or the post for which they were told. The rest nobody tells them.
  */
 function knowsOfItems(w: World, personId: Id, c: Company): boolean {
-  if (seatOf(c, personId) !== null) return hasItems(w, c);
-  const left = lastLeft(w, personId, c, ON_THE_BOARD);
-  return left !== null && w.day < boundUntil(w, left) && personId === w.playerId
-    && pendingMotions(w, c.id).some((m) => m.playerSaw === true);
+  const pending = pendingMotions(w, c.id);
+  if (pending.some((m) => m.body === 'board' && knowsItem(w, personId, m))) return true;
+  const lastDay = holdsPost(w, personId, c.id) ? w.day : lastLeft(w, personId, c);
+  if (lastDay !== null && pending.some((m) => m.proposerId === personId && m.openedDay <= lastDay)) return true;
+  if (personId !== w.playerId) return false;
+  const left = (w.careers[personId] ?? []).filter(({ companyId, to }) => companyId === c.id && w.day < boundUntil(w, to));
+  return pending.some((m) => m.body === 'board' && left.some(({ kind, area, to }) =>
+    (ON_THE_BOARD.includes(kind) ? m.playerSaw === true : m.openedDay <= to && isToldOf(kind, area, m.kind))));
 }
 
-/** What ties somebody to the company: a post, or one left on day `left`, and whether they know of items on the table of the board. */
+/**
+ * What ties somebody to the company: a post, or one left on day `left`; whether they know of items on
+ * the table of the board; whether something has happened there that waits for their choice.
+ * `settled`: see `knowsOfSettled`; `offerUntil`: see `offeredUntil`.
+ */
 interface Ties {
   hasPost: boolean;
   left: Day | null;
   items: boolean;
+  card: boolean;
+  settled: boolean;
+  offerUntil: Day | null;
 }
 
-/** The rule on the trades of who has or has just had a post, for those ties; null if they are free today. */
-function blockFor(w: World, c: Company, { hasPost, left, items }: Ties): TradingBlock | null {
+/** The same rule, but for what an offer tells. */
+function blockOfPost(w: World, c: Company, { hasPost, left, items, card, settled }: Ties): TradingBlock | null {
   if (hasPost) {
     if (isAtRisk(c)) return { why: 'atRisk', left: false, day: null, dayIs: null };
+    if (card) return { why: 'setback', left: false, day: null, dayIs: null };
+    if (settled) return { why: 'setbackSettled', left: false, day: nextQuarterStart(w.day), dayIs: c.listed ? 'earliest' : 'exact' };
     if (!c.listed) return null;
     // A quarter opens the window, and with it the meetings: nobody can promise more than "not before".
     if (!isInWindow(w.day)) return { why: 'quarter', left: false, day: nextQuarterStart(w.day), dayIs: 'earliest' };
     return items ? { why: 'item', left: false, day: null, dayIs: null } : null;
   }
-  if (left === null || w.day >= boundUntil(w, left)) return null;
+  const untilAccounts = { why: 'setbackSettled', left: true, day: nextQuarterStart(w.day), dayIs: 'exact' } as const;
+  // Of a post in a small company nothing may be remembered.
+  if (left === null || w.day >= boundUntil(w, left)) return settled ? untilAccounts : null;
   const atLatest = { left: true, day: boundUntil(w, left), dayIs: 'latest' } as const;
   // What everybody has come to know since they left they do not know from inside.
   if (isAtRisk(c) && c.challenge!.sinceDay <= left) return { why: 'atRisk', ...atLatest };
+  if (settled) return c.listed && items ? { why: 'setbackSettled', ...atLatest } : untilAccounts;
   if (!c.listed) return null;
   if (items) return { why: 'item', ...atLatest };
   return isInWindow(w.day) ? null : { why: 'quarter', left: true, day: nextQuarterStart(w.day), dayIs: 'exact' };
 }
 
+/** The rule on the trades of who has or has just had a post, or is offered one, for those ties; null if they are free today. */
+function blockFor(w: World, c: Company, ties: Ties): TradingBlock | null {
+  const block = blockOfPost(w, c, ties);
+  const { hasPost, left, offerUntil } = ties;
+  if (offerUntil === null) return block;
+  // What binds them for their post says when it ends, or that nobody can.
+  if (hasPost) return block ?? { why: 'jobOffer', left: false, day: null, dayIs: null };
+  if (block !== null && block.day !== null && block.day >= offerUntil) return block;
+  const isBound = left !== null && w.day < boundUntil(w, left);
+  return { why: 'jobOffer', left: isBound, day: isBound ? Math.max(offerUntil, boundUntil(w, left)) : offerUntil, dayIs: 'latest' };
+}
+
 /**
  * Whether the person may trade its shares today; if not, why, and what can be said for sure of
  * the day on which they may. Who has a post in a listed company may only in the first days of a
- * quarter, and not while the board they sit on has something to decide; in any company, not
- * from the signs that it may be overtaken to the day it falls or holds off.
+ * quarter, and not while its board has something to decide that they know of; in any company, not
+ * from the signs that it may be overtaken to the day it falls or holds off, nor from the day something
+ * that has happened there waits for their choice to the next quarterly accounts after it is settled.
  *
  * Whoever leaves knows today what they knew yesterday: the same rules bind them, for what they
  * knew then and not for what has come since, until the votes of the next meeting are over. So
@@ -233,23 +292,45 @@ function blockFor(w: World, c: Company, { hasPost, left, items }: Ties): Trading
 export function mayTrade(w: World, personId: Id, c: Company): { ok: true } | ({ ok: false } & TradingBlock) {
   const block = blockFor(w, c, {
     hasPost: holdsPost(w, personId, c.id), left: lastLeft(w, personId, c), items: knowsOfItems(w, personId, c),
+    card: openCardOf(w, personId, c) !== null, settled: knowsOfSettled(w, personId, c),
+    offerUntil: offeredUntil(w, personId, c),
   });
   return block === null ? { ok: true } : { ok: false, ...block };
 }
 
-/**
- * What would become of their trades if they left today the seat where they sit: the block they
- * would find, or, if none, until which day they could go on and from which they could again;
- * null for those days if nothing would stop them. Null for who does not sit there.
- */
-export function ifSeatLeft(w: World, personId: Id, c: Company): {
-  block: TradingBlock | null; open: { until: Day; again: Day } | null;
-} | null {
-  if (seatOf(c, personId) === null) return null;
-  const hasPost = rolesOf(w, personId).some((role) => role.companyId === c.id && !ON_THE_BOARD.includes(role.kind));
-  const block = blockFor(w, c, { hasPost, left: w.day, items: hasItems(w, c) });
+/** The trades of who leaves a post: the block they would find, or, if none, until which day they could go on and from which they could again. */
+export interface TradesOnceLeft {
+  block: TradingBlock | null;
+  /** Null if nothing would stop them. */
+  open: { until: Day; again: Day } | null;
+}
+
+function onceLeft(w: World, c: Company, ties: Ties): TradesOnceLeft {
+  const block = blockFor(w, c, ties);
   const closes = block === null && c.listed;
   return { block, open: closes ? { until: quarterStart(w.day) + WINDOW_DAYS - 1, again: nextQuarterStart(w.day) } : null };
+}
+
+/** What would become of their trades if they left today the post in which they work there, and kept the seat they may have. Null for who does not work there. */
+export function ifWorkLeft(w: World, personId: Id, c: Company): TradesOnceLeft | null {
+  const roles = rolesOf(w, personId).filter((role) => role.companyId === c.id);
+  if (roles.every(({ kind }) => ON_THE_BOARD.includes(kind))) return null;
+  // What waited for their choice is for who comes after them, but they know of it (see `noteCareer`).
+  const card = openCardOf(w, personId, c);
+  return onceLeft(w, c, {
+    hasPost: seatOf(c, personId) !== null, left: card !== null || isNoted(w, c) ? w.day : null, items: knowsOfItems(w, personId, c), card: false,
+    settled: card !== null || knowsOfSettled(w, personId, c), offerUntil: offeredUntil(w, personId, c),
+  });
+}
+
+/** The same if they left the seat where they sit. Null for who does not sit there. */
+export function ifSeatLeft(w: World, personId: Id, c: Company): TradesOnceLeft | null {
+  if (seatOf(c, personId) === null) return null;
+  const hasPost = rolesOf(w, personId).some((role) => role.companyId === c.id && !ON_THE_BOARD.includes(role.kind));
+  return onceLeft(w, c, {
+    hasPost, left: isNoted(w, c) ? w.day : null, items: hasItems(w, c), card: hasPost && openCardOf(w, personId, c) !== null, settled: knowsOfSettled(w, personId, c),
+    offerUntil: offeredUntil(w, personId, c),
+  });
 }
 
 /** What a post there would keep somebody from today: trading but in the first days of a quarter, trading at all, or nothing. */
@@ -260,9 +341,13 @@ export function limitsOfPost(c: Company): 'window' | 'atRisk' | null {
 
 /**
  * The most the person may put in the round for a post they have or have just left there: while it
- * keeps them from trading, the part that keeps their stake as it is, at the price everybody pays.
- * Null if nothing limits them.
+ * keeps them from trading, the part that keeps their stake as it is, at the price everybody pays. The
+ * same for whoever, leading the company, asked for a price below what they think a share is worth, and
+ * for a company in which they hold shares, directly or through others. Null if nothing limits them. `personId`: or that company.
  */
 export function mostToSubscribe(w: World, round: Round, personId: Id): Cents | null {
-  return mayTrade(w, personId, companyOf(w, round.companyId)).ok ? null : proRataOf(w, round, personId);
+  const { askedBelow } = round;
+  const isTheirPrice = askedBelow !== undefined && (askedBelow === personId || isInvestedIn(w, askedBelow, personId));
+  const isFree = !isTheirPrice && mayTrade(w, personId, companyOf(w, round.companyId)).ok;
+  return isFree ? null : proRataOf(w, round, personId);
 }

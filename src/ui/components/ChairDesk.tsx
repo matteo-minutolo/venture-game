@@ -1,14 +1,21 @@
 /** What the player can do from their own seat on a board: a little as a director, more as its Chair. */
-import { useEffect, useId, useRef } from 'react';
-import type { CompanyRow, CompanyView, GovernanceView, SeatView } from '../../engine/viewTypes';
-import { fmtDate } from '../../i18n/format';
+import { useId, useState } from 'react';
+import type { Id } from '../../engine/types';
+import type { CareerView, CompanyRow, CompanyView, GovernanceView, JobPreviewView, PostPreviewView, SeatView } from '../../engine/viewTypes';
+import { fmtDate, fmtNames, fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { useStore } from '../store';
+import { tradesOnceLeft } from '../tradesOnceLeft';
 import { useSaidToday } from '../useSaidToday';
+import { useSimQuery } from '../useSimQuery';
 import { Agenda, boardItems } from './Agenda';
 import { Candidates } from './Candidates';
-import { ProposalButton } from './ConfirmDialog';
+import { Dialog, ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
+import { AttentionChange } from './JobOffers';
+import { hasOperativePost, isLeader } from './Mandate';
 import { Panel } from './Panel';
+import { Said } from './Said';
 import './chairDesk.css';
 
 const t = it.chair;
@@ -44,18 +51,7 @@ function leavingChair(company: CompanyRow): Proposal {
   };
 }
 
-/** Whether they will be able to trade its shares once they have left the seat, and if not until when. */
-function tradesOnceLeft(then: CompanyView['ifSeatLeft']): string {
-  const { trades } = t.post;
-  if (then === null) return '';
-  const { block, open } = then;
-  if (block === null) {
-    return open === null ? trades.free : fill(trades.open, { until: fmtDate(open.untilIso), again: fmtDate(open.againIso) });
-  }
-  return !block.left || block.dayIso === null ? trades.otherPost : fill(trades[block.why], { date: fmtDate(block.dayIso) });
-}
-
-function leavingSeat(company: CompanyRow, { kind, isChair }: SeatView, then: CompanyView['ifSeatLeft']): Proposal {
+function leavingSeat(company: CompanyRow, { kind, isChair }: SeatView, view: CompanyView): Proposal {
   return {
     title: t.post.leaveSeatConfirm,
     text: [
@@ -64,24 +60,111 @@ function leavingSeat(company: CompanyRow, { kind, isChair }: SeatView, then: Com
       kind === 'independent' ? t.post.vacant : t.post.delegate,
     ].filter(Boolean).join(' '),
     facts: [],
-    note: `${t.post.leaveSeatNote} ${tradesOnceLeft(then)}`.trim(),
+    // Who works there goes on seeing it from inside.
+    note: `${hasOperativePost(view) ? '' : t.post.leaveSeatNote} ${tradesOnceLeft(view.ifSeatLeft)}`.trim(),
     command: { c: 'leaveSeat', companyId: company.id, what: 'seat' },
     quiet: true,
     done: t.post.leaveSeatDone,
   };
 }
 
-/**
- * What was just done. The keyboard goes there: the button that did it may be gone, or no longer
- * be one that can be pressed.
- */
-function Said({ text }: { text: string }) {
-  const line = useRef<HTMLParagraphElement>(null);
-  useEffect(() => line.current?.focus(), [text]);
+/** Says what sitting there again takes and forbids, before they do. */
+function BackDialog({ row, onDone, onCancel }: { row: CompanyRow; onDone(done: string): void; onCancel(): void }) {
+  const run = useStore((s) => s.run);
+  const preview = useSimQuery<JobPreviewView | null>('jobPreview', { companyId: row.id, kind: 'director', area: null });
+  const career = useSimQuery<CareerView | null>('career');
+  if ((preview.answer === null && !preview.failed) || (career.answer === null && !career.failed)) return null;
+  const change = preview.answer?.value ?? null;
+  const now = career.answer?.value?.attention;
+  const act = async () => {
+    const why = await run({ c: 'retakeSeat', companyId: row.id });
+    return why && (why === 'cooldown' ? t.back.tooSoon : why === 'notAllowed' ? t.back.refused : it.errors[why]);
+  };
   return (
-    <p ref={line} className="done" role="status" tabIndex={-1}>
-      {text}
-    </p>
+    <Dialog
+      title={t.back.confirm}
+      text={fill(t.back.text, { company: row.name, limits: row.listed ? t.back.limits.listed : t.back.limits.private })}
+      note={t.back.note}
+      act={act}
+      onDone={() => onDone(t.back.done)}
+      onCancel={onCancel}
+    >
+      {change !== null && now !== undefined && <AttentionChange preview={change} now={now} />}
+    </Dialog>
+  );
+}
+
+/** They put themself forward to lead it: says first what it takes, as for any post. */
+function MyselfButton({ row, playerId, onDone }: { row: CompanyRow; playerId: Id; onDone(done: string): void }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <button type="button" className="control" onClick={() => setAsking(true)}>
+        {t.ceo.me.button}
+      </button>
+      {asking && (
+        <MyselfDialog
+          row={row}
+          playerId={playerId}
+          onCancel={() => setAsking(false)}
+          onDone={() => {
+            setAsking(false);
+            onDone(t.ceo.me.done);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function MyselfDialog({ row, playerId, onDone, onCancel }: { row: CompanyRow; playerId: Id; onDone(): void; onCancel(): void }) {
+  const run = useStore((s) => s.run);
+  const preview = useSimQuery<PostPreviewView | null>('jobPreview', { companyId: row.id, kind: 'ceo', area: null });
+  const career = useSimQuery<CareerView | null>('career');
+  if ((preview.answer === null && !preview.failed) || (career.answer === null && !career.failed)) return null;
+  const change = preview.answer?.value ?? null;
+  const now = career.answer?.value?.attention;
+  const { confirm, text, pay, refused } = t.ceo.me;
+  const act = async () => {
+    const why = await run({ c: 'proposeMotion', companyId: row.id, kind: 'replaceCeo', personId: playerId }, { quiet: true });
+    return why && (why === 'alreadyOpen' ? t.candidate.waiting : why === 'notAllowed' ? refused : it.errors[why]);
+  };
+  return (
+    <Dialog title={confirm} text={fill(text, { company: row.name })} note={pay} act={act} onDone={onDone} onCancel={onCancel}>
+      {change !== null && now !== undefined && <AttentionChange preview={change} now={now} />}
+      {change !== null && change.salaryLost > 0 && <p className="dialog-line">{fill(t.ceo.me.salary, { amount: fmtPay(change.salaryLost) })}</p>}
+    </Dialog>
+  );
+}
+
+/** A seat of theirs where somebody else sits: they may have it back. */
+function DelegatedSeat({ row, seats, back, onDone }: { row: CompanyRow; seats: SeatView[]; back: CompanyView['seatBack']; onDone(done: string): void }) {
+  const [asking, setAsking] = useState(false);
+  const id = useId();
+  const from = back?.fromIso ?? null;
+  const names = seats.map(({ person }) => person.name);
+  return (
+    <Panel title={t.seatTitle} className="chair-desk" testId="seat-delegated">
+      <div className="desk-row">
+        <div>
+          <p>{names.length === 1 ? fill(t.back.one, { name: names[0]! }) : fill(t.back.many, { names: fmtNames(names) })}</p>
+          {from !== null && <p className="quiet num" id={id}>{fill(t.back.from, { date: fmtDate(from) })}</p>}
+        </div>
+        <button type="button" className="control" disabled={from !== null} aria-describedby={from === null ? undefined : id} onClick={() => setAsking(true)}>
+          {t.back.button}
+        </button>
+      </div>
+      {asking && (
+        <BackDialog
+          row={row}
+          onCancel={() => setAsking(false)}
+          onDone={(done) => {
+            setAsking(false);
+            onDone(done);
+          }}
+        />
+      )}
+    </Panel>
   );
 }
 
@@ -91,21 +174,27 @@ interface Props {
   board: NonNullable<GovernanceView['board']>;
 }
 
-/** Nothing for who does not sit there in person: a seat in their right only votes as they do. */
+/** For who does not sit there in person, only the seat they may take back, if there is one. */
 export function ChairDesk({ view, row, board }: Props) {
   const [done, setDone] = useSaidToday();
   const id = useId();
   const me = board.seats.find((seat) => seat.isMe);
   // What was just done may be to leave: that is still said where the desk was.
   if (me === undefined) {
-    return done === null ? null : <Said text={done} />;
+    const theirs = board.seats.filter((seat) => seat.mine);
+    return (
+      <>
+        {done !== null && <Said text={done} />}
+        {theirs.length > 0 && <DelegatedSeat row={row} seats={theirs} back={view.seatBack} onDone={setDone} />}
+      </>
+    );
   }
   const { isChair } = me;
   const reason = view.governance?.standing?.reason ?? null;
   const block = reason === null ? null : it.career.standing[reason];
   return (
     <Panel title={isChair ? t.title : t.seatTitle} className="chair-desk" testId="chair-desk">
-      <p className="quiet">{isChair ? t.lead : t.seatLead}</p>
+      <p className="quiet">{isChair ? t.lead : isLeader(view) ? t.seatLeadHead : t.seatLead}</p>
       {done !== null && <Said text={done} />}
       {isChair && (
         <section>
@@ -113,7 +202,12 @@ export function ChairDesk({ view, row, board }: Props) {
           <Agenda companyId={row.id} items={boardItems(view.openMotions, row.id)} />
         </section>
       )}
-      <Candidates company={row} opening="ceo" block={successorBlock(view)} onDone={setDone} />
+      {/* Who leads it does not look for somebody in their own place: to go, they resign. */}
+      {!isLeader(view) && (
+        <Candidates company={row} opening="ceo" block={successorBlock(view)} onDone={setDone}>
+          <MyselfButton row={row} playerId={me.person.id} onDone={setDone} />
+        </Candidates>
+      )}
       {isChair && board.blocs.vacant > 0 && <Candidates company={row} opening="director" block={null} onDone={setDone} />}
       <section className="desk-row">
         <div>
@@ -130,7 +224,7 @@ export function ChairDesk({ view, row, board }: Props) {
           ) : (
             <ProposalButton label={t.post.stand} describedBy={id} disabled={block !== null} proposal={standing(row)} onDone={setDone} />
           )}
-          <ProposalButton label={t.post.leaveSeat} proposal={leavingSeat(row, me, view.ifSeatLeft)} onDone={setDone} />
+          <ProposalButton label={t.post.leaveSeat} proposal={leavingSeat(row, me, view)} onDone={setDone} />
         </div>
       </section>
     </Panel>

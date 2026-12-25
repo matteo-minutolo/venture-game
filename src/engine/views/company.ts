@@ -1,5 +1,6 @@
 /** The page of a company, or what is left of it. */
 import { isoFromDay, quarterStart } from '../calendar';
+import { knowsOfBidFor } from '../board';
 import { holdersOf } from '../captable';
 import { canPropose, isDecidingExit, pendingMotions, weightOf } from '../governance';
 import { ifSeatLeft, insidePicture, mayTrade } from '../inside';
@@ -11,10 +12,11 @@ import { age } from '../people';
 import { hash01 } from '../rng';
 import { governanceView } from '../teamViews';
 import { PUBLIC } from '../types';
-import type { Company, Id, TradingBlock, World } from '../types';
-import type { CompanyView, PositionView, TradingBlockView } from '../viewTypes';
-import { acquirerOf, heldFor, holderOf, listingView, offerView, roundView, rowOf, stateOf } from './common';
-import { asCarriedOut, askedViews, motionView, proposalsView } from './motions';
+import type { Company, Id, World } from '../types';
+import type { CompanyView, PositionView } from '../viewTypes';
+import { acquirerOf, blockView, heldFor, holderOf, listingView, offerView, roundView, rowOf, stateOf, tradesLeftView } from './common';
+import { mandateView, NO_MANDATE } from './mandate';
+import { agendaViews, asCarriedOut, askedViews, motionView, proposalsView } from './motions';
 import { companyNews, foundersOf } from './news';
 
 /** A holder's valuation of a private company is about this much off, either way. */
@@ -83,25 +85,13 @@ function positionView(w: World, obs: Id, c: Company): PositionView | null {
   };
 }
 
-/** What keeps the player from trading its shares now, for the post they have or have just left there. */
+/** What keeps the player from trading its shares now: the post they have or have just left there, or that they know who is about to offer for it. */
 function tradingBlockOf(w: World, obs: Id, c: Company): CompanyView['tradingBlock'] {
   const state = stateOf(w, obs);
   if (state === null || state.gameOver) return null;
   const answer = mayTrade(w, obs, c);
-  return answer.ok ? null : blockView(answer);
-}
-
-const blockView = ({ why, left, day, dayIs }: TradingBlock): TradingBlockView =>
-  ({ why, left, dayIso: day === null ? null : isoFromDay(day), dayIs });
-
-function ifSeatLeftView(w: World, obs: Id, c: Company): CompanyView['ifSeatLeft'] {
-  const then = obs === w.playerId ? ifSeatLeft(w, obs, c) : null;
-  if (then === null) return null;
-  const { block, open } = then;
-  return {
-    block: block === null ? null : blockView(block),
-    open: open === null ? null : { untilIso: isoFromDay(open.until), againIso: isoFromDay(open.again) },
-  };
+  if (!answer.ok) return blockView(answer);
+  return !c.listed && knowsOfBidFor(w, c.id) ? { why: 'purchase', left: false, dayIso: null, dayIs: null } : null;
 }
 
 function liveView(w: World, obs: Id, c: Company): CompanyView {
@@ -150,6 +140,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
             .filter((m) => m.status === 'open' && (m.body === 'assembly' || weightOf(w, m, obs) > 0))
             .sort(asCarriedOut)
             .map((m) => motionView(w, obs, m)),
+    agenda: agendaViews(w, obs, [c.id]),
     dealFrozen: isDecidingExit(w, c.id),
     canPropose: obs === w.playerId && canPropose(w, c.id, obs),
     proposals: proposalsView(w, obs, c.id),
@@ -159,8 +150,9 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
     governance: governanceView(w, obs, c),
     inside: insidePicture(w, obs, c),
     tradingBlock: tradingBlockOf(w, obs, c),
-    ifSeatLeft: ifSeatLeftView(w, obs, c),
+    ifSeatLeft: tradesLeftView(obs === w.playerId ? ifSeatLeft(w, obs, c) : null),
     asked: askedViews(w, obs, [c.id]),
+    ...mandateView(w, obs, c),
   };
 }
 
@@ -191,6 +183,7 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     founders: [],
     openRound: null,
     openMotions: [],
+    agenda: [],
     dealFrozen: false,
     canPropose: false,
     proposals: proposalsView(w, obs, id),
@@ -202,5 +195,6 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     tradingBlock: null,
     ifSeatLeft: null,
     asked: [],
+    ...NO_MANDATE,
   };
 }

@@ -1,8 +1,9 @@
 import type {
-  CharacterView, DealsView, MotionView, OverviewView, PortfolioRow, RoundView, RulesView,
+  CharacterView, DealsView, DecisionsView, MotionView, OverviewView, PortfolioRow, RoundView, RulesView, SetbackView,
 } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { setback } from '../../i18n/mandate';
 import { CashWarning } from '../components/CashWarning';
 import { MarkedLink } from '../components/CompanyMark';
 import { EstimateText } from '../components/EstimateText';
@@ -11,6 +12,7 @@ import { Link } from '../components/Link';
 import { Money } from '../components/Money';
 import { NewsList } from '../components/NewsList';
 import { Fact, Panel } from '../components/Panel';
+import { bySetbackDeadline, setbackTitle } from '../components/SetbackCard';
 import { sumOf } from '../deals';
 import { useSimQuery } from '../useSimQuery';
 
@@ -68,11 +70,19 @@ function Ongoing({ deals }: { deals: DealsView }) {
   );
 }
 
-/** What the shareholders are voting and the player has not voted yet, and the rounds they may subscribe to. */
-function Pending({ motions, rounds }: { motions: MotionView[]; rounds: RoundView[] }) {
+/** Setbacks that wait for the player, what the shareholders are voting and they have not voted yet, and the rounds they may subscribe to. */
+function Pending({ setbacks, motions, rounds }: { setbacks: SetbackView[]; motions: MotionView[]; rounds: RoundView[] }) {
   return (
     <Panel title={t.pending} testId="pending">
       <ul className="ongoing votes-due">
+        {[...setbacks].sort(bySetbackDeadline).map((s) => (
+          <li key={s.id}>
+            <MarkedLink id={s.companyId} name={s.companyName} />
+            <Link to="decisions">{setback.toAnswer}</Link>
+            <span>{setbackTitle(s)}</span>
+            <span className="quiet num">{fill(setback.answerBy, { date: fmtDate(s.deadlineIso) })}</span>
+          </li>
+        ))}
         {motions.map((m) => (
           <li key={m.id}>
             <MarkedLink id={m.companyId} name={m.companyName} />
@@ -168,6 +178,8 @@ export function Overview() {
   const deals = useSimQuery<DealsView>('deals');
   const portfolio = useSimQuery<PortfolioRow[]>('portfolio');
   const rules = useSimQuery<RulesView>('rules');
+  // Only for the setbacks: the page does not wait for it.
+  const setbacks = useSimQuery<DecisionsView>('decisions').answer?.value?.setbacks ?? [];
   const failed = [character, overview, deals, portfolio, rules].some((q) => q.failed);
 
   const me = character.answer?.value;
@@ -199,7 +211,7 @@ export function Overview() {
           </Panel>
         </div>
         <div>
-          {pending.length + pendingRounds.length > 0 && <Pending motions={pending} rounds={pendingRounds} />}
+          {setbacks.length + pending.length + pendingRounds.length > 0 && <Pending setbacks={setbacks} motions={pending} rounds={pendingRounds} />}
           {isNew ? <Begin /> : <Ongoing deals={going} />}
         </div>
       </div>

@@ -173,8 +173,15 @@ describe('refused, before a save and in one', () => {
 
   it.each<[string, (row: any[]) => void]>([
     ['a value too many', (row) => row.push(1)],
-    ['something nobody knows beside the abilities', (row) => (row[12].talento = 1)],
+    ['something nobody knows beside the abilities', (row) => row.push({ talento: 1 })],
+    ['abilities twice', (row) => row.push({ abilities: good.persons[ceo!]!.abilities })],
+    ['nothing after the abilities', (row) => row.push({})],
     ['nothing where the abilities were', (row) => (row[12] = {})],
+    ['an ability too few', (row) => (row[12] = row[12].slice(3))],
+    ['part of one too many', (row) => (row[12] += '0')],
+    ['a figure there is not', (row) => (row[12] = `${row[12].slice(0, 5)}.${row[12].slice(6)}`)],
+    ['an ability beyond the most', (row) => (row[12] = `${row[12].slice(0, 27)}7pt`)],
+    ['a present above its potential', (row) => (row[12] = `7ps${row[12].slice(3, 15)}000${row[12].slice(18)}`)],
     ['no record there', (row) => (row[12] = [0.5])],
     ['two values too few', (row) => row.splice(11)],
   ])('a row with %s', (_, damage) => {
@@ -197,8 +204,29 @@ it('writes whatever a person has, and reads it back in the same order', () => {
   const w = createWorld(loadDataPack(rawFittizioIt), { seed: 715, scale: 0.02 });
   const id = addPlayer(w, PLAYER);
   w.persons[id]!.raises = { n: 1, day: w.day };
+  // The most and the least there can be, for who has nothing else to say.
+  const idle = Object.values(w.persons).find((p) => p.abilities === undefined)!;
+  idle.abilities = [0, 0.0001, 0.29, 0.57, 0.9999, 1, 1, 1, 1, 1];
+  const { persons } = JSON.parse(serialize(w));
+  expect(persons[idle.id].slice(12)).toEqual(['00000128k4ec7pr7ps7ps7ps7ps7ps']);
+  expect(persons[id].slice(13)).toEqual([{ schooling: w.persons[id]!.schooling, raises: { n: 1, day: w.day } }]);
   expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
   expect(JSON.stringify(deserialize(JSON.stringify(w)))).toBe(JSON.stringify(w));
+});
+
+it('writes every ability there can be, and gets it back', () => {
+  const w = createWorld(loadDataPack(rawFittizioIt), { seed: 715, scale: 0.02 });
+  const [p] = Object.values(w.persons);
+  const persons = Object.fromEntries(Array.from({ length: 2001 }, (_, id) => {
+    const five = Array.from({ length: 5 }, (_, i) => Math.min(10_000, 5 * id + i) / 10_000);
+    return [id, { ...p!, id, abilities: [...five, ...five] }];
+  }));
+  const raw = JSON.parse(serialize({ ...w, persons }));
+  for (const row of Object.values<any>(raw.persons)) expect(row[12]).toHaveLength(30);
+  unpackColumns(raw);
+  expect(JSON.stringify(raw.persons)).toBe(JSON.stringify(Object.fromEntries(
+    Object.entries(persons).map(([id, person]) => [id, { ...person, schooling: undefined, flat: undefined }]),
+  )));
 });
 /* eslint-enable @typescript-eslint/no-explicit-any */
 

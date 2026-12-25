@@ -1,0 +1,678 @@
+{
+  "clienteInFuga": {
+    "title": "Il cliente più grande vuole andarsene",
+    "situation": "Il cliente che compra di più da {azienda} ha ricevuto un’offerta migliore e pensa di cambiare. Da solo vale una bella fetta delle vendite. Vuole una risposta entro pochi giorni.",
+    "options": [
+      {
+        "label": "Concedi lo sconto che chiede: resta, ma rende meno",
+        "good": "Il cliente firma e resta. Per qualche mese ogni vendita lascia un guadagno più piccolo.",
+        "bad": "Il cliente prende lo sconto, ma intanto sposta altrove una parte degli ordini."
+      },
+      {
+        "label": "Vai di persona a capire che cosa non funziona",
+        "good": "Dall’incontro esce un accordo nuovo: il cliente resta e ordina più di prima.",
+        "bad": "L’incontro va male. Il cliente se ne va, e altri cominciano a farsi domande."
+      },
+      {
+        "label": "Lascialo andare e cerca clienti meno esigenti",
+        "good": "Al suo posto arrivano tanti clienti più piccoli, che insieme comprano di più.",
+        "bad": "I clienti nuovi arrivano piano, e il vuoto nelle vendite si sente a lungo."
+      }
+    ]
+  },
+  "concorrenteOffre": {
+    "title": "Un concorrente vuole un tuo dirigente",
+    "situation": "Un concorrente vuole {dirigente} e promette il doppio della paga. {dirigente} ne parla con franchezza: qui si lavora bene, ma la cifra è alta. Una risposta serve in settimana.",
+    "options": [
+      {
+        "label": "Offri un buon aumento e chiudi il discorso",
+        "good": "{dirigente} resta e torna al lavoro. La paga più alta, però, è per sempre.",
+        "bad": "{dirigente} resta, ma la voce dell’aumento gira e anche altri ne chiedono uno."
+      },
+      {
+        "label": "Proponi un progetto ambizioso al posto dei soldi",
+        "good": "{dirigente} accetta la sfida e ci mette un’energia che contagia tutta la squadra.",
+        "bad": "Il progetto non basta. {dirigente} se ne va, e qualche cliente segue."
+      },
+      {
+        "label": "Lascia che vada, e dai spazio a chi resta",
+        "good": "Chi resta si divide il lavoro, e saltano fuori capacità che nessuno aveva notato.",
+        "bad": "{dirigente} porta con sé contatti ed esperienza. Il lavoro rallenta per mesi."
+      }
+    ]
+  },
+  "prodottoDifettoso": {
+    "title": "L’ultima consegna ha un difetto",
+    "situation": "Diversi clienti segnalano lo stesso difetto nell’ultima consegna. Non è pericoloso, ma dà fastidio. Nessuno sa ancora quanti altri lo troveranno.",
+    "options": [
+      {
+        "label": "Ritira tutto e sostituisci a tue spese",
+        "good": "Il ritiro costa, ma i clienti apprezzano, e il controllo prima delle consegne migliora.",
+        "bad": "Il ritiro costa e fa rumore: qualcuno scopre il difetto proprio dalla notizia."
+      },
+      {
+        "label": "Rimedia solo con chi protesta, e spendi poco",
+        "good": "Chi protesta riceve aiuto in un giorno e ne parla bene. Il difetto non torna più.",
+        "bad": "Le proteste aumentano ogni settimana, e chi non è stato avvisato si arrabbia."
+      },
+      {
+        "label": "Sostieni che è tutto a posto e vai avanti",
+        "good": "Le segnalazioni si fermano da sole, e nessuna consegna si blocca.",
+        "bad": "Un cliente mostra le prove a tutti. Il difetto si perdona, la bugia no."
+      }
+    ]
+  },
+  "offertaInattesa": {
+    "title": "Qualcuno chiede se l’azienda è in vendita",
+    "situation": "Una società più grande chiede, con molta cortesia, se {azienda} è in vendita. Non fa cifre. La voce però gira già tra chi ci lavora.",
+    "options": [
+      {
+        "label": "Ringrazia e rispondi che non è in vendita",
+        "good": "La società prende atto, la voce si spegne e tutti tornano al lavoro.",
+        "bad": "La voce continua a girare, e qualche cliente rimanda gli ordini per prudenza."
+      },
+      {
+        "label": "Chiedi ai soci se vogliono vendere",
+        "good": "Vendere o no spetta ai soci. Intanto l’interesse fa buona pubblicità, e i clienti aumentano.",
+        "bad": "Vendere o no spetta ai soci. Intanto l’incertezza pesa: chi lavora si distrae e i clienti aspettano."
+      }
+    ]
+  },
+  "socioStanco": {
+    "title": "Un socio vuole uscire e lo dice in giro",
+    "situation": "Un socio di {azienda} si lamenta con chiunque: dice che i suoi soldi sono fermi da troppo tempo. Le sue parole arrivano anche a banche e fornitori.",
+    "options": [
+      {
+        "label": "Rassicuralo con dati chiari e incontri regolari",
+        "good": "Il socio vede i numeri, fa le sue domande e smette di lamentarsi.",
+        "bad": "Il socio ascolta e ringrazia, poi continua a lamentarsi con tutti."
+      },
+      {
+        "label": "Promettigli conti migliori entro un anno",
+        "good": "I tagli sono quelli giusti: i conti migliorano davvero, e il socio diventa un alleato.",
+        "bad": "Per mantenere la promessa si taglia dove non si doveva, e i clienti se ne accorgono."
+      }
+    ]
+  },
+  "magazzinoSconto": {
+    "title": "Un fornitore in difficoltà svende tutto",
+    "situation": "Un fornitore ha bisogno di soldi e svende quello che ha: materiali, attrezzature, scorte. Il prezzo è ottimo. Tenere tanta roba ferma, però, costa.",
+    "options": [
+      {
+        "label": "Compra solo quello che serve subito",
+        "good": "La spesa è piccola e per qualche mese si risparmia un po’.",
+        "bad": "Una parte della roba non è adatta, e il risparmio svanisce."
+      },
+      {
+        "label": "Compra tutto finché il prezzo è questo",
+        "good": "Quello che avanza si rivende bene, e {azienda} serve in fretta clienti che altri fanno aspettare.",
+        "bad": "Metà della roba non serve a nessuno. Occupa spazio, costa e perde valore."
+      }
+    ]
+  },
+  "scioperoInVista": {
+    "title": "Il personale chiede turni diversi",
+    "situation": "Una parte del personale chiede turni meno pesanti e parla di fermarsi. Le richieste non sono assurde, ma costano. Anche i capi delle squadre sono divisi.",
+    "options": [
+      {
+        "label": "Accetta le richieste così come sono",
+        "good": "I turni nuovi partono subito. Costano di più, ma si lavora più sereni.",
+        "bad": "I turni nuovi partono, ma organizzarli costa più del previsto."
+      },
+      {
+        "label": "Tratta, e cerca turni che vadano bene a tutti",
+        "good": "Dalla trattativa nascono turni più comodi e anche più efficienti.",
+        "bad": "La trattativa si trascina, il lavoro si ferma più volte e i clienti aspettano."
+      },
+      {
+        "label": "Rifiuta: i turni restano questi",
+        "good": "Dopo qualche giorno di malumore il lavoro riprende, e i conti ne guadagnano.",
+        "bad": "Il lavoro si ferma, i giornali locali ne parlano e i più bravi cercano altro."
+      }
+    ]
+  },
+  "macchinaFerma": {
+    "title": "Un impianto si ferma nel mese peggiore",
+    "situation": "Un impianto importante si guasta proprio quando c’è più lavoro. Il tecnico di fuori è libero solo tra settimane. In azienda c’è chi lo conosce bene, ma non ha mai fatto una riparazione così grande.",
+    "options": [
+      {
+        "label": "Noleggiane un altro finché serve",
+        "good": "L’impianto a noleggio arriva in tempo, e nessun cliente si accorge di niente.",
+        "bad": "L’impianto a noleggio arriva, ma è più lento, e qualche consegna slitta."
+      },
+      {
+        "label": "Riparalo in casa, con chi lo conosce bene",
+        "good": "La riparazione riesce, e l’impianto va meglio di prima. Ora in azienda sanno curarlo da soli.",
+        "bad": "La riparazione non tiene. L’impianto resta fermo settimane, e molti ordini saltano."
+      }
+    ]
+  },
+  "ordineEnorme": {
+    "title": "Un ordine molto più grande del solito",
+    "situation": "Un cliente nuovo ordina a {azienda} il triplo di quello che si fa di solito. È un’occasione rara. Per riuscirci, però, tutto deve girare senza intoppi.",
+    "options": [
+      {
+        "label": "Accetta solo la parte che sai di poter fare",
+        "good": "La consegna arriva puntuale, e il cliente promette di tornare.",
+        "bad": "Il cliente trova chi gli dà tutto insieme, e con lui se ne va anche la parte promessa."
+      },
+      {
+        "label": "Prendilo tutto e aggiungi turni e persone",
+        "good": "La consegna riesce, e nel settore se ne parla: arrivano altri ordini grandi.",
+        "bad": "La consegna arriva tardi e fatta in fretta. Ci rimettono anche i clienti di sempre."
+      }
+    ]
+  },
+  "fornitoreUnico": {
+    "title": "L’unico fornitore alza i prezzi",
+    "situation": "Una cosa indispensabile per {azienda} la vende un solo fornitore, che ora alza i prezzi. Sa bene di essere l’unico. Qualche alternativa esiste, ma nessuno l’ha mai provata.",
+    "options": [
+      {
+        "label": "Paga il nuovo prezzo e non cambiare niente",
+        "good": "Tutto continua come prima, con una spesa in più per qualche mese.",
+        "bad": "Il fornitore vede che nessuno protesta, e dopo poco alza ancora il prezzo."
+      },
+      {
+        "label": "Cambia fornitore in fretta",
+        "good": "Il fornitore nuovo costa meno e lavora meglio. Il vecchio ora offre sconti.",
+        "bad": "Il fornitore nuovo sbaglia le prime consegne, e a pagarne le spese sono i clienti."
+      }
+    ]
+  },
+  "fuoriTempo": {
+    "title": "Il nuovo prodotto è in ritardo",
+    "situation": "La data di uscita è vicina e il nuovo prodotto non è pronto. I clienti lo aspettano da mesi. Chi ci lavora dice che manca poco, ma lo diceva anche il mese scorso.",
+    "options": [
+      {
+        "label": "Rinvia l’uscita finché non è pronto",
+        "good": "Il prodotto esce più tardi, ma esce bene. Quasi tutti hanno aspettato.",
+        "bad": "Il rinvio si allunga, e una parte dei clienti compra altrove."
+      },
+      {
+        "label": "Esci lo stesso e correggi strada facendo",
+        "good": "Il prodotto piace già così. I primi clienti segnalano gli errori e si sentono ascoltati.",
+        "bad": "Gli errori sono troppi. I clienti si sentono usati come cavie e lo raccontano."
+      },
+      {
+        "label": "Togli metà delle funzioni ed esci in tempo",
+        "good": "Il prodotto è semplice e si capisce al volo: ai clienti basta e avanza.",
+        "bad": "Mancano proprio le funzioni che i clienti aspettavano di più."
+      }
+    ]
+  },
+  "ideaDalBasso": {
+    "title": "Un’idea arriva da chi nessuno ascolta",
+    "situation": "Un’impiegata di {azienda} ha preparato, per conto suo, il progetto di una linea nuova. È preciso, e lei ne ha già parlato con qualche cliente. Se il mercato ci sia davvero, nessuno lo sa.",
+    "options": [
+      {
+        "label": "Fai una prova piccola, con pochi clienti",
+        "good": "La prova insegna qualcosa di utile, anche se per ora non cambia i conti.",
+        "bad": "La prova non dice né sì né no, e qualche settimana di lavoro va persa."
+      },
+      {
+        "label": "Puntaci forte, con soldi e persone",
+        "good": "L’idea era giusta: la linea nuova porta clienti che prima non c’erano.",
+        "bad": "La linea nuova non la compra quasi nessuno, e intanto il resto è rimasto indietro."
+      }
+    ]
+  },
+  "brevettoAltrui": {
+    "title": "Una lettera di avvocati parla di un brevetto",
+    "situation": "Una lettera sostiene che un prodotto di {azienda} copia un brevetto altrui. Il brevetto esiste, ma è scritto in modo vago. Una causa può durare a lungo.",
+    "options": [
+      {
+        "label": "Paga una licenza e chiudi la questione",
+        "good": "L’accordo è firmato, e della lettera non si parla più.",
+        "bad": "L’accordo è firmato, ma dentro ci sono spese che nessuno aveva letto bene."
+      },
+      {
+        "label": "Resisti: per te il brevetto non c’entra",
+        "good": "Il giudice dà ragione a {azienda}. I clienti vedono un prodotto davvero originale.",
+        "bad": "Il giudice dà torto a {azienda}, e il conto finale è molto più alto della licenza."
+      },
+      {
+        "label": "Cambia il prodotto quel tanto che basta",
+        "good": "Per aggirare il brevetto si trova una soluzione nuova, migliore della prima.",
+        "bad": "Il prodotto cambiato funziona peggio, e chi lo usava se ne lamenta."
+      }
+    ]
+  },
+  "recensioneFeroce": {
+    "title": "Una recensione cattiva gira molto",
+    "situation": "Un cliente racconta in rete la sua brutta esperienza con {azienda}. Scrive bene, fa ridere e lo leggono in tanti. Su un punto ha ragione, sugli altri esagera.",
+    "options": [
+      {
+        "label": "Rispondi con calma e rimedia all’errore",
+        "good": "Il cliente aggiunge due righe gentili, e la storia finisce lì.",
+        "bad": "La risposta è corretta, ma la leggono in pochi. La recensione gira ancora un po’."
+      },
+      {
+        "label": "Non rispondere: prima o poi passa",
+        "good": "In pochi giorni si parla d’altro, e nessuno ci ha perso tempo.",
+        "bad": "Il silenzio sembra una conferma, e la recensione è la prima cosa che si trova in rete."
+      },
+      {
+        "label": "Rispondi a tono, con un po’ d’ironia",
+        "good": "La risposta fa più ridere della recensione, e tanti scoprono {azienda} così.",
+        "bad": "La battuta non piace. Ora sembra che {azienda} prenda in giro i suoi clienti."
+      }
+    ]
+  },
+  "vetrinaNazionale": {
+    "title": "L’invito a una grande fiera, molto cara",
+    "situation": "La fiera più importante del settore ha un posto libero per {azienda}. Ci vanno tutti quelli che contano. Un buon posto costa parecchio, e nessuno garantisce i clienti.",
+    "options": [
+      {
+        "label": "Manda poche persone, con un banco piccolo",
+        "good": "Il banco è piccolo, ma qualche contatto buono arriva.",
+        "bad": "Il banco è nascosto in fondo a un corridoio, e si fermano in pochi."
+      },
+      {
+        "label": "Prenota lo spazio più bello che c’è",
+        "good": "C’è la fila per tutta la fiera, e gli ordini continuano ad arrivare per mesi.",
+        "bad": "Tanti curiosi, pochi clienti. E in azienda, intanto, il lavoro è rimasto fermo."
+      }
+    ]
+  },
+  "guerraPrezzi": {
+    "title": "Un rivale vende sotto costo",
+    "situation": "Il momento è difficile per tutti, e un rivale abbassa i prezzi fino a perderci. Non può andare avanti per sempre. Nel frattempo, però, i clienti fanno i conti.",
+    "options": [
+      {
+        "label": "Tieni i tuoi prezzi e aspetta che passi",
+        "good": "Qualche cliente se ne va. Poi il rivale rialza i prezzi, e la vita riprende.",
+        "bad": "Il rivale resiste più del previsto, e i clienti che se ne vanno sono di più."
+      },
+      {
+        "label": "Seguilo e abbassa i prezzi anche tu",
+        "good": "Il rivale si arrende per primo, e molti dei suoi clienti passano a {azienda}.",
+        "bad": "Il rivale scende ancora. Si perdono soldi su ogni vendita, e i clienti non bastano mai."
+      },
+      {
+        "label": "Punta sul servizio, e spiega perché vali di più",
+        "good": "I clienti provano il rivale, vedono la differenza e tornano.",
+        "bad": "In tempi duri conta il prezzo. Le attenzioni in più non le nota nessuno."
+      }
+    ]
+  },
+  "clienteNonPaga": {
+    "title": "Un grosso cliente non paga da mesi",
+    "situation": "Un cliente importante deve a {azienda} molti soldi e rimanda sempre. Dice che è solo un brutto momento. Potrebbe essere vero, oppure una scusa.",
+    "options": [
+      {
+        "label": "Lascialo pagare a rate, un po’ alla volta",
+        "good": "Le rate arrivano puntuali, e il cliente non dimentica il favore.",
+        "bad": "Le prime rate arrivano, poi più niente. Una parte dei soldi è persa."
+      },
+      {
+        "label": "Portalo in tribunale",
+        "good": "I soldi arrivano tutti. E adesso anche gli altri clienti pagano prima.",
+        "bad": "La causa va per le lunghe, il cliente fallisce e restano da pagare gli avvocati."
+      }
+    ]
+  },
+  "contiSbagliati": {
+    "title": "C’è un errore nei conti dell’anno scorso",
+    "situation": "Rileggendo i conti dell’anno scorso salta fuori un errore. Non è una truffa, è una svista, ma il risultato vero è peggiore di quello detto ai soci. Per ora lo sanno in pochi.",
+    "options": [
+      {
+        "label": "Dillo subito ai soci, e prenditi la colpa",
+        "good": "I soci brontolano, poi apprezzano. I controlli diventano più seri.",
+        "bad": "I soci brontolano a lungo, e la notizia arriva anche a qualche cliente."
+      },
+      {
+        "label": "Correggi in silenzio e vai avanti",
+        "good": "Nessuno chiede niente. Cercando l’errore si scoprono anche spese inutili da tagliare.",
+        "bad": "Un socio lo scopre da solo. Adesso il problema non è più l’errore, è il silenzio."
+      }
+    ]
+  },
+  "cassaCorta": {
+    "title": "Gli stipendi del mese sono a rischio",
+    "situation": "In cassa c’è poco, e la fine del mese è vicina. I soldi dei clienti arriveranno, ma non in tempo. Bisogna trovare da qualche parte quello che manca.",
+    "options": [
+      {
+        "label": "Chiedi ai fornitori di aspettare i loro soldi",
+        "good": "I fornitori accettano, e gli stipendi sono salvi. Per un po’, però, fanno prezzi più alti.",
+        "bad": "I fornitori accettano di malavoglia, e le consegne per {azienda} finiscono in fondo alla lista."
+      },
+      {
+        "label": "Vendi qualcosa che si usa poco",
+        "good": "I soldi arrivano subito, e quello che si è venduto non manca a nessuno.",
+        "bad": "I soldi arrivano subito, ma proprio quello che si è venduto serviva per un lavoro grosso."
+      },
+      {
+        "label": "Chiedi un sacrificio a tutti, a cominciare da te",
+        "good": "Tutti stringono i denti insieme, e la squadra ne esce più unita.",
+        "bad": "I più bravi non ci stanno e cercano altro. Chi resta lavora di malumore."
+      }
+    ]
+  },
+  "lite": {
+    "title": "Due dirigenti non si parlano più",
+    "situation": "Da settimane {dirigente} e chi guida un’altra area non si parlano. Le riunioni saltano e ogni decisione arriva tardi. Le squadre cominciano a schierarsi.",
+    "options": [
+      {
+        "label": "Dividi i compiti, così si incontrano poco",
+        "good": "Ognuno ha il suo spazio. Non è un’amicizia, ma il lavoro va avanti.",
+        "bad": "I due si evitano, ma le squadre si passano le informazioni male e tardi."
+      },
+      {
+        "label": "Dai ragione a uno dei due, davanti a tutti",
+        "good": "La decisione è netta e sembra giusta a tutti. In pochi giorni si torna a lavorare insieme.",
+        "bad": "Chi si sente umiliato se ne va, e la sua area resta senza guida."
+      }
+    ]
+  },
+  "intervistaScomoda": {
+    "title": "Un giornale vuole parlare di licenziamenti",
+    "situation": "Un giornale prepara un articolo sui licenziamenti nel settore e chiede un’opinione a chi guida {azienda}. Le domande sono difficili. L’articolo uscirà comunque.",
+    "options": [
+      {
+        "label": "Di’ poche parole, gentili e prudenti",
+        "good": "L’articolo riporta una frase sola, che nessuno ricorda.",
+        "bad": "Il giornale scrive che {azienda} preferisce non rispondere. Non fa una bella figura."
+      },
+      {
+        "label": "Di’ tutto quello che pensi",
+        "good": "La sincerità piace. L’intervista gira molto, e con lei il nome di {azienda}.",
+        "bad": "Una frase tolta dal discorso finisce nel titolo, e per settimane si parla solo di quella."
+      }
+    ]
+  },
+  "sedeNuova": {
+    "title": "Gli uffici sono diventati stretti",
+    "situation": "In {azienda} si lavora gomito a gomito, e per una riunione bisogna fare la fila. C’è una sede grande e luminosa, a un prezzo onesto. Le cose vanno bene, ma nessuno sa per quanto.",
+    "options": [
+      {
+        "label": "Resta, e usa meglio lo spazio che c’è",
+        "good": "Con qualche mobile spostato e turni più furbi ci si sta, e si risparmia.",
+        "bad": "Lo spazio è quello che è. Tra rumore e confusione si lavora un po’ peggio."
+      },
+      {
+        "label": "Trasloca nella sede grande",
+        "good": "Nella sede nuova si lavora meglio, i clienti restano colpiti e i più bravi chiedono di entrare.",
+        "bad": "Il trasloco dura mesi e costa più del previsto. Metà delle stanze resta vuota."
+      }
+    ]
+  },
+  "attaccoInformatico": {
+    "title": "I computer sono bloccati da un ricatto",
+    "situation": "Una mattina in {azienda} non si apre più nessun file. Un messaggio chiede soldi per sbloccare tutto. Esistono delle copie, ma sono vecchie di qualche settimana.",
+    "options": [
+      {
+        "label": "Riparti dalle copie, anche se ci vuole tempo",
+        "good": "Si rifà a mano il lavoro perso. È lento, ma alla fine torna tutto.",
+        "bad": "Le copie erano incomplete, e per rimettere tutto a posto servono altri soldi."
+      },
+      {
+        "label": "Paga, e riaccendi tutto il prima possibile",
+        "good": "I file tornano in poche ore, e il lavoro riparte mentre altri rivali colpiti sono ancora fermi.",
+        "bad": "Dopo il pagamento i file restano bloccati, e arriva una seconda richiesta."
+      },
+      {
+        "label": "Ricostruisci in fretta, con sistemi nuovi",
+        "good": "I sistemi nuovi sono più sicuri e più veloci: bisognava farlo da anni.",
+        "bad": "Con la fretta si sbaglia. Per settimane ordini e consegne si confondono."
+      }
+    ]
+  },
+  "giovaneTalento": {
+    "title": "Un giovane molto bravo chiede più spazio",
+    "situation": "Un giovane molto promettente dice che in {azienda} impara, ma decide troppo poco. {dirigente} ne parla bene e consiglia pazienza. Lui, di pazienza, ne ha poca.",
+    "options": [
+      {
+        "label": "Affiancalo a {dirigente}, così impara",
+        "good": "Il giovane impara in fretta, e {dirigente} ha finalmente un aiuto.",
+        "bad": "Il giovane si annoia, {dirigente} perde tempo e nessuno dei due è contento."
+      },
+      {
+        "label": "Affidagli un progetto intero, da solo",
+        "good": "Il progetto riesce, e piace ai clienti. Il giovane ha già in mente il prossimo.",
+        "bad": "Il progetto era troppo grande. Quando chiede aiuto è tardi, e i clienti hanno già perso la pazienza."
+      }
+    ]
+  },
+  "premioInatteso": {
+    "title": "Arriva un premio che nessuno aspettava",
+    "situation": "Una giuria di esperti ha scelto {azienda} tra molte altre, e la cerimonia va in televisione. Per qualche settimana se ne parlerà. Poi, come sempre, si passerà ad altro.",
+    "options": [
+      {
+        "label": "Ritira il premio, ringrazia e torna al lavoro",
+        "good": "Il premio finisce su uno scaffale, e chi entra lo guarda con rispetto.",
+        "bad": "Chi ci ha lavorato si aspettava almeno una festa, e resta un po’ di delusione."
+      },
+      {
+        "label": "Costruisci una grande campagna intorno al premio",
+        "good": "Il premio è dappertutto, e arrivano clienti che non avevano mai sentito questo nome.",
+        "bad": "La campagna sembra una vanteria, e i clienti di sempre si sentono messi da parte."
+      }
+    ]
+  },
+  "bandoPubblico": {
+    "title": "Un bando offre soldi, ma con molte regole",
+    "situation": "Un bando pubblico può pagare una parte dei progetti di {azienda}. Le carte da riempire sono tante, e chi vince deve rispettare ogni scadenza. Finora si sono fatti avanti in pochi.",
+    "options": [
+      {
+        "label": "Chiedi una somma piccola, con poche regole",
+        "good": "I soldi sono pochi ma arrivano, e ripagano il tempo perso con le carte.",
+        "bad": "Manca una firma, e la domanda viene respinta. Restano solo le ore perse."
+      },
+      {
+        "label": "Chiedi il massimo, per un progetto tutto nuovo",
+        "good": "Il progetto vince, e {azienda} costruisce in pochi mesi quello che sognava da anni.",
+        "bad": "Una scadenza salta, e i soldi vanno restituiti. Intanto il lavoro vero è rimasto indietro."
+      }
+    ]
+  },
+  "rivaleChiude": {
+    "title": "Un rivale chiude da un giorno all’altro",
+    "situation": "Un rivale di {azienda} ha chiuso senza avvisare nessuno. I suoi clienti cercano in fretta qualcun altro, e chi ci lavorava cerca un posto. Anche gli altri rivali si stanno muovendo.",
+    "options": [
+      {
+        "label": "Accogli chi arriva, senza correre",
+        "good": "Qualche cliente arriva da solo, e si trova bene.",
+        "bad": "I clienti migliori li prendono gli altri rivali, che ora sono un po’ più forti."
+      },
+      {
+        "label": "Cerca tutti i suoi clienti, uno per uno",
+        "good": "Quasi tutti dicono di sì, e scoprono che qui si trovano meglio di prima.",
+        "bad": "Sono troppi tutti insieme. Le consegne ritardano, e se ne va anche qualche cliente di vecchia data."
+      },
+      {
+        "label": "Assumi le sue persone migliori",
+        "good": "Le persone nuove portano mestiere e idee, e in poco tempo si lavora meglio tutti.",
+        "bad": "Le due squadre non si capiscono: ognuna vuole lavorare come faceva prima."
+      }
+    ]
+  },
+  "personaFamosa": {
+    "title": "Una persona famosa ti fa pubblicità",
+    "situation": "Una persona molto famosa ha mostrato a tutti un prodotto di {azienda}, senza chiedere niente. In una notte sono arrivate più richieste che in un anno. Le mani per lavorare, però, sono le stesse.",
+    "options": [
+      {
+        "label": "Apri una lista d’attesa e servi tutti con calma",
+        "good": "Molti aspettano volentieri, e ognuno riceve un lavoro fatto bene.",
+        "bad": "L’attesa è lunga, e la moda passa prima che arrivi il turno di molti."
+      },
+      {
+        "label": "Servi tutti subito, lavorando giorno e notte",
+        "good": "Tutti ricevono quello che volevano, e lo raccontano agli amici.",
+        "bad": "Con la fretta si lavora male. Chi era arrivato per curiosità se ne va deluso, e lo dice."
+      },
+      {
+        "label": "Alza i prezzi finché dura",
+        "good": "Chi vuole davvero il prodotto paga senza discutere, e la cassa si riempie.",
+        "bad": "I nuovi arrivati si sentono presi in giro, e la storia gira più della pubblicità."
+      }
+    ]
+  },
+  "giganteAlleato": {
+    "title": "Un gigante propone di vendere insieme",
+    "situation": "Una società enorme propone di offrire i prodotti di {azienda} a tutti i suoi clienti. È un’occasione che capita di rado. Il contratto, però, lo hanno scritto i suoi avvocati.",
+    "options": [
+      {
+        "label": "Comincia con una prova piccola",
+        "good": "La prova va bene, e si impara come lavora un gigante senza rischiare troppo.",
+        "bad": "Il gigante si stanca presto delle cose piccole, e la proposta sfuma."
+      },
+      {
+        "label": "Firma così com’è, prima che ci ripensi",
+        "good": "Le vendite partono di corsa, e il nome di {azienda} arriva dove non era mai arrivato.",
+        "bad": "Il gigante decide prezzi e tempi, e dopo qualche mese cambia idea. Lascia un vuoto enorme."
+      },
+      {
+        "label": "Chiedi un contratto più giusto",
+        "good": "Gli avvocati del gigante cedono su quasi tutto. Non succede spesso.",
+        "bad": "Il gigante non è abituato a sentirsi dire di no, e firma con un rivale."
+      }
+    ]
+  },
+  "repartiDoppi": {
+    "title": "Due reparti fanno lo stesso lavoro",
+    "situation": "In {azienda} due reparti fanno quasi le stesse cose, ognuno a modo suo. È successo negli anni, un pezzo alla volta. Ora se n’è accorto anche un cliente.",
+    "options": [
+      {
+        "label": "Lasciali come sono, ma falli parlare tra loro",
+        "good": "Un incontro alla settimana evita i doppioni peggiori, e nessuno si offende.",
+        "bad": "Agli incontri ognuno difende il suo modo di fare, e tutto resta com’era."
+      },
+      {
+        "label": "Uniscili in uno solo",
+        "good": "Il reparto unico lavora meglio e costa meno. Bisognava farlo prima.",
+        "bad": "Per mesi si litiga su chi comanda e su come si fa. Le consegne ne risentono."
+      },
+      {
+        "label": "Mettili in gara: resta il metodo migliore",
+        "good": "La gara sveglia tutti, e il metodo che vince piace anche ai clienti.",
+        "bad": "La gara diventa una guerra. I due reparti si nascondono il lavoro, e i clienti ci rimettono."
+      }
+    ]
+  },
+  "impiantiVecchi": {
+    "title": "Gli impianti hanno l’età di chi li usa",
+    "situation": "Gli impianti di {azienda} funzionano ancora, ma hanno tanti anni e consumano molto. I rivali ne hanno di nuovi. Cambiarli vuol dire spendere oggi per stare meglio domani.",
+    "options": [
+      {
+        "label": "Continua con la manutenzione di sempre",
+        "good": "Con un po’ di cura tutto va avanti, e i conti restano tranquilli.",
+        "bad": "Le riparazioni si moltiplicano, e i pezzi di ricambio si trovano a fatica."
+      },
+      {
+        "label": "Cambiali tutti in una volta sola",
+        "good": "Dopo qualche settimana di confusione si lavora meglio, in meno tempo e con meno sprechi.",
+        "bad": "Niente funziona come promesso, e per mesi si produce la metà del solito."
+      },
+      {
+        "label": "Cambiane uno alla volta, senza fermarti",
+        "good": "Ogni cambio insegna qualcosa per il successivo, e il lavoro non si ferma mai.",
+        "bad": "Nuovo e vecchio insieme creano intoppi ogni giorno, e la fine dei lavori si allontana."
+      }
+    ]
+  },
+  "leggeNuova": {
+    "title": "Una legge cambia le regole del mestiere",
+    "situation": "Una legge nuova chiede a tutte le aziende del settore controlli più severi. C’è tempo per mettersi in regola. Qualcuno dice che la legge cambierà ancora, ma qualcuno lo dice sempre.",
+    "options": [
+      {
+        "label": "Fai quello che serve, nei tempi previsti",
+        "good": "Tutto è in regola il giorno giusto, e nessuno se ne accorge: è un buon segno.",
+        "bad": "Tutto è in regola il giorno giusto, ma i controlli costano più di quanto si pensava."
+      },
+      {
+        "label": "Mettiti in regola subito, e fallo sapere a tutti",
+        "good": "I clienti più attenti scelgono chi è già in regola, e {azienda} lo è prima degli altri.",
+        "bad": "La legge cambia poco dopo. Metà del lavoro è da rifare, e ai clienti non importava."
+      },
+      {
+        "label": "Aspetta l’ultimo giorno: forse la legge cambia",
+        "good": "La legge cambia davvero, e chi aveva già speso rimpiange la fretta.",
+        "bad": "La legge resta com’è. I lavori si fanno di corsa, costano il doppio e bloccano le vendite."
+      }
+    ]
+  },
+  "prodottoDiSempre": {
+    "title": "I giovani non comprano il prodotto di sempre",
+    "situation": "Il prodotto che ha fatto grande {azienda} piace ancora, ma a chi lo compra da una vita. I più giovani lo trovano vecchio. Toccarlo è un rischio, e non toccarlo pure.",
+    "options": [
+      {
+        "label": "Rinnova l’aspetto e lascia stare il resto",
+        "good": "L’aspetto nuovo piace, e chi lo compra da sempre lo riconosce ancora.",
+        "bad": "Qualche vecchio cliente non lo riconosce, e per i giovani resta quello dei nonni."
+      },
+      {
+        "label": "Rifallo da capo, pensando ai giovani",
+        "good": "I giovani arrivano, e i clienti di una vita restano, un po’ sorpresi.",
+        "bad": "I giovani non arrivano, e chi lo comprava da una vita si sente tradito."
+      },
+      {
+        "label": "Riportalo com’era all’inizio, e raccontane la storia",
+        "good": "La versione di una volta diventa di moda, anche tra chi allora non era nato.",
+        "bad": "La nostalgia dura poche settimane. Poi il prodotto sembra ancora più vecchio."
+      }
+    ]
+  },
+  "suMisura": {
+    "title": "Il primo cliente grosso vuole tutto per sé",
+    "situation": "Un cliente molto più grande di {azienda} è pronto a comprare, ma chiede un prodotto fatto solo per lui. Accontentarlo prende quasi tutto il tempo che c’è. Dirgli di no fa paura.",
+    "options": [
+      {
+        "label": "Proponi qualche modifica piccola",
+        "good": "Al cliente basta così, e le modifiche tornano utili anche agli altri.",
+        "bad": "Il cliente ringrazia e compra altrove. In azienda ci speravano in molti."
+      },
+      {
+        "label": "Costruisci esattamente quello che chiede",
+        "good": "Il cliente paga bene e resta, e il suo nome ne convince altri.",
+        "bad": "Il cliente cambia idea a lavoro quasi finito, e il prodotto per tutti gli altri è rimasto indietro."
+      },
+      {
+        "label": "Digli di no, e spiegagli perché",
+        "good": "Il cliente ci pensa un mese, poi torna e compra il prodotto di tutti.",
+        "bad": "Il cliente racconta in giro che con {azienda} non si riesce a lavorare."
+      }
+    ]
+  },
+  "pagamentoAnticipato": {
+    "title": "Un cliente vuole pagare tutto in anticipo",
+    "situation": "Un cliente fedele propone di pagare subito il lavoro dei prossimi mesi, in cambio di un prezzo più basso. Avere i soldi oggi fa gola. Il lavoro, però, andrà fatto lo stesso domani.",
+    "options": [
+      {
+        "label": "Ringrazia, e tieni i pagamenti di sempre",
+        "good": "Il cliente capisce, e tutto continua come prima.",
+        "bad": "Il cliente ci resta male, e per un po’ ordina meno."
+      },
+      {
+        "label": "Accetta, e usa i soldi per crescere",
+        "good": "I soldi arrivano al momento giusto, e la crescita ripaga lo sconto più volte.",
+        "bad": "I soldi finiscono prima del lavoro, e per mesi si fatica senza incassare niente."
+      },
+      {
+        "label": "Accetta, e proponi lo stesso a tutti i clienti",
+        "good": "Accettano in molti, e in cassa c’è finalmente un po’ di respiro.",
+        "bad": "Ai clienti la proposta sembra un segno di difficoltà, e qualcuno si allontana."
+      }
+    ]
+  },
+  "squadraStanca": {
+    "title": "In pochi fanno il lavoro di molti",
+    "situation": "In {azienda} ognuno fa il lavoro di tre persone. Finora l’entusiasmo è bastato. Da qualche settimana, però, gli errori aumentano e qualcuno si addormenta alla scrivania.",
+    "options": [
+      {
+        "label": "Rallenta per qualche settimana",
+        "good": "Dopo un po’ di riposo si sbaglia meno, e il tempo perso si recupera.",
+        "bad": "Ci si riposa, ma il lavoro arretrato cresce e qualche cliente si spazientisce."
+      },
+      {
+        "label": "Stringi i denti fino al prossimo traguardo",
+        "good": "Il traguardo arriva, e con lui una festa che nessuno dimenticherà.",
+        "bad": "I più stanchi si fermano tutti insieme, e il traguardo si allontana."
+      },
+      {
+        "label": "Fai entrare aiuti nuovi, anche se costa",
+        "good": "Gli aiuti imparano in fretta, e portano idee che qui non aveva nessuno.",
+        "bad": "Spiegare tutto ai nuovi ruba altro tempo, e il lavoro riesce peggio di prima."
+      }
+    ]
+  }
+}

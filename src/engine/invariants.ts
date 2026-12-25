@@ -5,8 +5,10 @@
 import { rightsOnFrozen, seatClaims } from './board';
 import { MAX_PLAYER_POSTS, MAX_POSTS } from './careers';
 import { awaitsPlayer, isBoardVoting } from './governance';
+import { checkJobs } from './jobs';
 import { balance, totalCash } from './ledger';
 import { MAX_NET_WORTH_POINTS } from './player';
+import { checkSetbacks } from './setbacks';
 import { MAX_STORY } from './story';
 import { attentionOf, compareRoles, rolesOf } from './roles';
 import { escrowExpected } from './rounds';
@@ -261,7 +263,7 @@ function checkMotions(w: World, report: Report): void {
 
 /** What waits for the player must really be waiting (see `Attention`). */
 function checkAttention(w: World, report: Report): void {
-  const { autoPauseOnDecision, pauseThreshold } = w.settings;
+  const { autoPauseOnDecision, pauseThreshold, pauseOnOffers } = w.settings;
   if (typeof autoPauseOnDecision !== 'boolean') {
     report(`settings: autoPauseOnDecision is ${String(autoPauseOnDecision)}`);
   }
@@ -269,6 +271,7 @@ function checkAttention(w: World, report: Report): void {
   if (typeof pauseThreshold !== 'number' || !(pauseThreshold >= 0 && pauseThreshold <= 1)) {
     report(`settings: pauseThreshold is ${String(pauseThreshold)}`);
   }
+  if (pauseOnOffers !== undefined && typeof pauseOnOffers !== 'boolean') report(`settings: pauseOnOffers is ${String(pauseOnOffers)}`);
   const { motionIds, bidIds } = w.attention;
   const bids = Object.keys(w.player?.bids ?? {}).map(Number);
   if (!Array.isArray(bidIds) || bidIds.length !== bids.length || bidIds.some((id, i) => id !== bids[i])) {
@@ -554,6 +557,8 @@ export function checkInvariants(w: World): string[] {
   checkPlayer(w, report);
   checkStories(w, report);
   checkRoles(w, report);
+  checkJobs(w, report);
+  checkSetbacks(w, report);
   checkIds(report, 'companyIds', w.companyIds, w.companies);
   checkIds(report, 'motionIds', w.motionIds, w.motions);
   checkIds(report, 'roundIds', w.roundIds, w.rounds);

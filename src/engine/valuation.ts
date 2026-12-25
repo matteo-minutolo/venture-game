@@ -1,10 +1,12 @@
 /** What a company really earns and is worth; observers only see estimates of it. */
 import { cycleOnPrice } from './cycles';
 import { sectorById } from './datapack';
+import { seatFeesM } from './jobs';
 import { balance } from './ledger';
 import { challengeOnPrice, roomOnPrice } from './longRun';
 import { averageAbility } from './abilities';
 import { areaSkill } from './atWork';
+import { lasting } from './setbacks';
 import type { Cents, Company, MonthPoint, World } from './types';
 
 /** Sum over `months` months of history, the last of which is `skipped` months ago. */
@@ -78,9 +80,9 @@ export function annualProfit(c: Company): Cents {
   return annual(c, 'profit');
 }
 
-/** What the CEO and the executives cost the company a month, as they are paid today. */
-export function teamPayM(c: Company): Cents {
-  let pay = c.ceoPayM;
+/** What those at the top cost the company a month, as they are paid today: the CEO, the executives, and who is paid to sit on its board. */
+export function teamPayM(w: World, c: Company): Cents {
+  let pay = c.ceoPayM + seatFeesM(w, c);
   for (const exec of Object.values(c.execs)) if (exec !== null) pay += exec.salaryM;
   return pay;
 }
@@ -88,14 +90,14 @@ export function teamPayM(c: Company): Cents {
 /**
  * What the month's costs are multiplied by: the overhead for how good finance is, and
  * all of them for the course the company holds and for how good operations are. Both
- * are 1 with average people and a course of balance.
+ * are 1 with average people and a course of balance, when nothing has happened that is still felt.
  */
 export function costFactors(w: World, c: Company): { onOverhead: number; onAll: number } {
   const { effects, course } = w.pack.params.team;
   const average = averageAbility(w);
   return {
     onOverhead: 1 - effects.financeOverhead * (areaSkill(w, c, 'finance') - average),
-    onAll: course[c.course].costs * (1 - effects.operationsCosts * (areaSkill(w, c, 'operations') - average)),
+    onAll: course[c.course].costs * (1 - effects.operationsCosts * (areaSkill(w, c, 'operations') - average)) * lasting(w, c).costs,
   };
 }
 
@@ -118,7 +120,7 @@ function staffFor(
  * rough one. Hidden things go into it: it is for who may know them (see `staffFromOutside`).
  */
 export function staffIn(w: World, c: Company, point: MonthPoint): number {
-  return staffFor(w, c, point, teamPayM(c), costFactors(w, c));
+  return staffFor(w, c, point, teamPayM(w, c), costFactors(w, c));
 }
 
 /**

@@ -15,6 +15,7 @@ import { recordStory } from './story';
 import { hash01 } from './rng';
 import { averageAbility } from './abilities';
 import { areaSkill } from './atWork';
+import { raisesAlone, warnOfCash } from './mandate';
 import { ESCROW } from './types';
 import type { Cents, Company, Id, Motion, Round, World } from './types';
 import { companyOf, insertAscending, mulDiv } from './util';
@@ -86,14 +87,25 @@ export function isRaising(w: World, companyId: Id): boolean {
   );
 }
 
+/** Whether investors have turned the company down too lately for it to ask them again. */
+export function failedLately(w: World, c: Company): boolean {
+  return c.lastFailedRoundDay !== null && w.day - c.lastFailedRoundDay < RETRY_DAYS;
+}
+
+/** The least a company may ask investors for. */
+export const leastTarget = (w: World): Cents => MIN_TARGET_TICKETS * w.pack.params.minTicketFloor;
+
 /**
  * Opens a motion for a capital increase if the company is running out of cash,
  * unless its shareholders are deciding on a sale or a listing, or investors have
- * turned it down in the last 90 days (or it could put off bankruptcy forever).
+ * turned it down in the last 90 days (or it could put off bankruptcy forever). Not where the
+ * player leads it and has kept the matter to themself.
  */
 export function maybeProposeRound(w: World, c: Company): Motion | null {
-  if (c.lastFailedRoundDay !== null && w.day - c.lastFailedRoundDay < RETRY_DAYS) return null;
-  const { roundRunwayTriggerMonths, roundTargetMonths, minTicketFloor } = w.pack.params;
+  // Before it asks for any: what it has is what the player is told of.
+  warnOfCash(w, c);
+  if (!raisesAlone(w, c) || failedLately(w, c)) return null;
+  const { roundRunwayTriggerMonths, roundTargetMonths } = w.pack.params;
   // Before its first month a new idea has no history: its costs are its burn.
   const isNewIdea = c.stage === 'idea' && c.history.length === 0 && c.costsM > 0;
   const burn = isNewIdea ? c.costsM : monthlyBurn(c);
@@ -102,7 +114,7 @@ export function maybeProposeRound(w: World, c: Company): Motion | null {
   if (c.listed && annualProfit(c) > 0) return null;
   if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return null;
 
-  const wanted = Math.max(burn * roundTargetMonths, minTicketFloor * MIN_TARGET_TICKETS);
+  const wanted = Math.max(burn * roundTargetMonths, leastTarget(w));
   const targetAmount = Math.round(wanted / CENTS_PER_EURO) * CENTS_PER_EURO;
   return openMotion(w, c.id, 'capitalIncrease', null, { targetAmount });
 }
@@ -121,19 +133,23 @@ function negotiatedValuation(w: World, company: Company, roundId: Id): number {
   return trueValuation(w, company) * (1 + roundPriceNoise) ** u * mood * bargain;
 }
 
-/** Offers new shares at a negotiated price. One open round per company. */
-export function openRound(w: World, companyId: Id, targetAmount: Cents): Round {
+/**
+ * Offers new shares at a negotiated price, or at the one asked by whoever leads the company
+ * (`asked`, for each share). One open round per company.
+ */
+export function openRound(w: World, companyId: Id, targetAmount: Cents, asked?: Cents): Round {
   const company = companyOf(w, companyId);
   if (!Number.isSafeInteger(targetAmount) || targetAmount <= 0) {
     throw new RangeError(`invalid round target ${targetAmount}`);
   }
+  if (asked !== undefined && (!Number.isSafeInteger(asked) || asked <= 0)) throw new RangeError(`invalid round price ${asked}`);
   if (company.sharesOutstanding === 0) throw new Error(`company ${companyId} has no shares`);
   if (hasOpenRound(w, companyId)) {
     throw new Error(`a round is already open for company ${companyId}`);
   }
   const { minTicketFloor, roundOpenDays } = w.pack.params;
   const id = newId(w);
-  const perShare = negotiatedValuation(w, company, id) / company.sharesOutstanding;
+  const perShare = asked ?? negotiatedValuation(w, company, id) / company.sharesOutstanding;
   const round: Round = {
     id,
     companyId,

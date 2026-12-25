@@ -13,6 +13,9 @@ const NO_COURSE = { growthM: 0, costs: 1, noise: 1 };
 /** As they were in version 6; what was added later is given by the steps that follow. */
 type TeamThen = Omit<TeamParams, 'board'> & { board: Omit<TeamParams['board'], 'betterCeoStars'> };
 
+/** The same. */
+type FameThen = Omit<FameParams, 'events'> & { events: Omit<FameParams['events'], 'leftEarly'> };
+
 /**
  * The team numbers of a game begun before teams existed: the structures work, the
  * accounts do not move. Who sits where is as shipped with this version; whatever moves
@@ -90,7 +93,7 @@ export const TEAM_FOR_OLD_GAMES: TeamThen = {
  * The fame numbers of such a game, as shipped with this version. Not neutral: fame is
  * information, and what it does to money is in the effects above.
  */
-export const FAME_FOR_OLD_GAMES: FameParams = {
+export const FAME_FOR_OLD_GAMES: FameThen = {
   initial: [0.1, 0.35],
   centre: 0.3,
   driftY: 0.03,

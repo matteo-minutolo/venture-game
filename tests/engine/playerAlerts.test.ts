@@ -8,13 +8,17 @@ import { transfer } from '../../src/engine/ledger';
 import { applyCommand } from '../../src/engine/player';
 import { deserialize, serialize } from '../../src/engine/save';
 import { openRound } from '../../src/engine/rounds';
+import { appointCeo } from '../../src/engine/team';
+import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Company, MotionKind, World } from '../../src/engine/types';
 import { dealsView, decisionsView, headerView, overviewView } from '../../src/engine/views';
+import { careerView } from '../../src/engine/views/career';
+import { addWorkNews, newWorkId } from '../../src/engine/workIds';
 import { alertsOf } from '../../src/worker/alerts';
 import { createSimHandler } from '../../src/worker/handler';
 import type { FromWorker } from '../../src/worker/protocol';
-import { mkBoard, mkCompany, mkPerson, withoutTeams, withPlayer } from './helpers';
+import { FERMO, mkBoard, mkCompany, mkPerson, mkTeam, smallWorld, withoutTeams, withPlayer } from './helpers';
 
 const TOTAL = 1_000_000;
 const OK = { ok: true };
@@ -376,5 +380,154 @@ describe('the board of the player', () => {
     syncBoard(w, c);
     expect(alertsOf(w)).toEqual(QUIET);
     expect(checkInvariants(w)).toEqual([]);
+  });
+});
+
+describe('the working life of the player', () => {
+  const CARD = { ...FERMO, id: 'avviso' };
+  /** A company the player leads, with its executives, and another they have nothing to do with. */
+  function working() {
+    const { w, c, player } = setup(0, { stage: 'growth' });
+    mkTeam(w, c);
+    appointCeo(w, c, player, 'founded');
+    const other = mkCompany(w, { stage: 'growth', ceoId: mkPerson(w).id });
+    mkTeam(w, other);
+    w.pack.setbacks = [CARD];
+    w.day += 1;
+    return { w, c, other, player };
+  }
+  const offer = (w: World, c: Company) => {
+    const id = newWorkId(w);
+    w.player!.jobOffers[id] = {
+      id, companyId: c.id, kind: 'cLevel', area: 'finance', payM: 5_000_00, sharesPart: 0, openedDay: w.day, expiresDay: w.day + 14, why: 'vacant',
+    };
+    return id;
+  };
+  const deal = (w: World, c: Company) => {
+    const id = newWorkId(w);
+    w.setbacks[id] = { id, companyId: c.id, def: CARD.id, openedDay: w.day, deadlineDay: w.day + 14 };
+    return id;
+  };
+  const kinds = (w: World, focusBefore?: number) => alertsOf(w, focusBefore).notices.map(({ kind }) => kind);
+
+  it('an offer and a setback stop time on the day they come, once, and only if the setting says so', () => {
+    const { w, c, other } = working();
+    const [offerId, setbackId] = [offer(w, other), deal(w, c)];
+    expect(alertsOf(w)).toEqual({
+      stops: true,
+      notices: [
+        { kind: 'jobOffer', stops: false, offers: [{ offerId, companyId: other.id, companyName: other.name, post: 'cLevel', area: 'finance' }] },
+        { kind: 'setback', setbacks: [{ setbackId, companyId: c.id, companyName: c.name }] },
+      ],
+    });
+    w.settings.autoPauseOnDecision = false;
+    expect(alertsOf(w)).toMatchObject({ stops: false, notices: [{ kind: 'jobOffer' }, { kind: 'setback' }] });
+    w.settings.autoPauseOnDecision = true;
+    w.day += 1;
+    expect(alertsOf(w)).toEqual({ stops: false, notices: [] });
+  });
+
+  it('offers have a choice of their own: unless the player says otherwise, they stop only who has no post', () => {
+    const { w, c, player } = setup(0);
+    offer(w, mkCompany(w, { ceoId: mkPerson(w).id }));
+    const shown = () => [alertsOf(w).stops, decisionsView(w, player).pauseOnOffers];
+    const choose = (cmd: 'setAutoPause' | 'setOfferPause', on: boolean) => expect(applyCommand(w, { c: cmd, on })).toEqual(OK);
+    expect(shown()).toEqual([true, true]);
+    // The other choice does not count for them.
+    choose('setAutoPause', false);
+    expect(shown()).toEqual([true, true]);
+    choose('setAutoPause', true);
+    choose('setOfferPause', false);
+    expect(shown()).toEqual([false, false]);
+    delete w.settings.pauseOnOffers;
+    appointCeo(w, c, player, 'founded');
+    expect(shown()).toEqual([false, false]);
+    choose('setOfferPause', true);
+    expect(shown()).toEqual([true, true]);
+    expect(deserialize(serialize(w)).settings.pauseOnOffers).toBe(true);
+    expect(applyCommand(w, { c: 'setOfferPause', on: 'yes' as unknown as boolean })).toMatchObject({ ok: false });
+    w.settings.pauseOnOffers = 1 as unknown as boolean;
+    expect(checkInvariants(w).join()).toContain('pauseOnOffers');
+  });
+
+  it('a post taken from them stops time and says how; one they leave says nothing', () => {
+    const { w, c } = working();
+    const gone = structuredClone(w);
+    appointCeo(gone, gone.companies[c.id]!, null, 'dismissed');
+    expect(alertsOf(gone)).toEqual({
+      stops: true, notices: [{ kind: 'postLost', posts: [{ companyId: c.id, companyName: c.name, post: 'ceo', area: null, how: 'dismissed', why: null }] }],
+    });
+    expect(applyCommand(w, { c: 'resign', post: { companyId: c.id, kind: 'ceo', area: null } })).toEqual(OK);
+    expect(w.news.some(({ kind }) => kind === 'postLost')).toBe(true);
+    expect(alertsOf(w)).toEqual({ stops: false, notices: [] });
+  });
+
+  it('a no, and too much to do, are told and time goes on; a yes and a company short of cash stop it', () => {
+    const { w, c, other, player } = working();
+    const about = (kind: 'applicationAnswered' | 'shortOfCash', companyId: number, data: Record<string, string>) =>
+      addWorkNews(w, { kind, companyId, personId: player, data }, true);
+    about('applicationAnswered', other.id, { kind: 'cLevel', area: 'product', outcome: 'refused', reason: 'betterCandidate' });
+    expect(alertsOf(w)).toMatchObject({ stops: false, notices: [{ kind: 'applicationAnswered' }] });
+    about('applicationAnswered', other.id, { kind: 'ceo', outcome: 'accepted' });
+    about('applicationAnswered', other.id, { kind: 'director', outcome: 'refused', reason: 'companyEnded' });
+    about('shortOfCash', c.id, {});
+    const company = { companyId: other.id, companyName: other.name };
+    expect(alertsOf(w)).toEqual({
+      stops: true,
+      notices: [
+        {
+          kind: 'applicationAnswered',
+          answers: [
+            { ...company, post: 'cLevel', area: 'product', outcome: 'refused', why: 'betterCandidate' },
+            { ...company, post: 'ceo', area: null, outcome: 'accepted', why: null },
+            { ...company, post: 'director', area: null, outcome: 'refused', why: null },
+          ],
+        },
+        { kind: 'shortOfCash', companies: [{ companyId: c.id, companyName: c.name, delegated: false }] },
+      ],
+    });
+    // The first company they lead leaves them time; the second does not.
+    w.news = [];
+    appointCeo(w, other, player, 'founded');
+    const { focus } = careerView(w, player)!;
+    expect(focus).toBeLessThan(1);
+    expect(alertsOf(w, 1)).toEqual({ stops: false, notices: [{ kind: 'overload', focus }] });
+    expect(kinds(w, focus)).toEqual([]);
+    expect(kinds(w)).toEqual([]);
+  });
+
+  it('is told with the answer to the command that brings it about, once, and not again when the game is opened', () => {
+    const { w, other } = working();
+    const offerId = offer(w, other);
+    w.player!.jobOffers[offerId]!.kind = 'ceo';
+    w.player!.jobOffers[offerId]!.area = null;
+    const { handler, sent } = play(w);
+    // The offer waits, and was told on its day: opening the game says nothing of it but in the count.
+    const now = handler.world!;
+    expect(headerView(now, now.playerId!).pendingOfferIds).toEqual([offerId]);
+    const told = () => sent.flatMap((m) => (m.t === 'tick' ? (m.notices ?? []) : []));
+    handler.handle({ t: 'speed', speed: 0 });
+    handler.handle({ t: 'command', rid: 1, cmd: { c: 'setAutoPause', on: true } });
+    expect(told()).toEqual([]);
+    handler.handle({ t: 'command', rid: 2, cmd: { c: 'answerJobOffer', offerId, accept: true } });
+    expect(told()).toMatchObject([{ kind: 'overload' }]);
+    sent.length = 0;
+    handler.handle({ t: 'command', rid: 3, cmd: { c: 'setAutoPause', on: true } });
+    handler.handle({ t: 'load', world: JSON.stringify(JSON.parse(serialize(handler.world!))) });
+    handler.runSlice(0, () => 0);
+    expect(told()).toEqual([]);
+  });
+
+  it('tells nothing to who only watches', () => {
+    const { w, c, other } = working();
+    offer(w, other);
+    deal(w, c);
+    w.playerId = null;
+    expect(alertsOf(w)).toEqual({ stops: false, notices: [] });
+    const watched = smallWorld(701, 0.02);
+    for (let i = 0; i < 40; i++) {
+      advanceDay(watched);
+      expect(alertsOf(watched)).toEqual({ stops: false, notices: [] });
+    }
   });
 });

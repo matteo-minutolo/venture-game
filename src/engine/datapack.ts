@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
-import type { Cents, Course, ExecArea, Fund, InvestorProfile, RoleKind, SchoolLevel, Schooling, SectorPhase, Stage } from './types';
+import type { Ability, Cents, Course, ExecArea, Fund, InvestorProfile, RoleKind, SchoolLevel, Schooling, SectorPhase, Stage } from './types';
 
 export interface Sector {
   id: string;
@@ -411,6 +411,17 @@ export interface LongParams {
     lossM: number;
     /** Part of that loss which the price discounts as soon as the signs are there. */
     foreseen: number;
+    /** What a company may do between the signs and the fall: something, or all it can. */
+    answer: {
+      /** All its costs grow by this part, with the smaller effort and with the greater... */
+      costs: [number, number];
+      /** ...and this much is added each month to how well it has answered, with an average head of product. */
+      perMonth: [number, number];
+      /** The effort of who is run by the game... */
+      gameEffort: 0 | 1 | 2;
+      /** ...with at least this many months of cash. */
+      gameRunwayMonths: number;
+    };
   };
   /** What makes idle money go round. */
   money: {
@@ -511,6 +522,68 @@ export interface AbilityParams {
     minGainOfWorth: number;
   };
 }
+
+/**
+ * What a company must have, or be, for a setback to fit it: somebody in the post of its area; a profit;
+ * little cash, or much; a shareholder who is not a founder; not to be listed; a sector in boom, or in
+ * crisis; at least two executives.
+ */
+export type SetbackNeed = 'exec' | 'profit' | 'shortCash' | 'richCash' | 'outsider' | 'private' | 'boom' | 'crisis' | 'exec2';
+/** In the order above. */
+export const SETBACK_NEEDS: readonly SetbackNeed[] = [
+  'exec', 'profit', 'shortCash', 'richCash', 'outsider', 'private', 'boom', 'crisis', 'exec2',
+];
+
+/** What an option does to the company. The bounds of each figure are in the schema below. */
+export type SetbackEffect =
+  /** Added to the monthly growth of sales, for so many months. */
+  | { k: 'growth'; monthly: number; months: number }
+  /** All costs times this, for so many months. */
+  | { k: 'costs'; factor: number; months: number }
+  /** Cash gained or spent at once, in months of costs. */
+  | { k: 'cash'; monthsOfCosts: number }
+  | { k: 'quality'; delta: number }
+  /** Of whoever decides. */
+  | { k: 'fame'; delta: number }
+  /** The executive of the area goes, or their pay is multiplied. */
+  | { k: 'execLeaves' }
+  | { k: 'execPay'; factor: number }
+  /** The shareholders are asked to look for a buyer. */
+  | { k: 'seekSale' };
+
+export interface SetbackOption {
+  /** The chance that it ends well for somebody average, 0..1. Hidden. */
+  base: number;
+  /** What it does in any case, and what else it does if it ends well, or badly. */
+  always: SetbackEffect[];
+  good: SetbackEffect[];
+  bad: SetbackEffect[];
+}
+
+/** Something that happens to companies and asks for a choice (see setbacks.ts); its words are not here. */
+export interface SetbackDef {
+  id: string;
+  /** Whose matter it is, and which ability counts. */
+  area: Ability;
+  stages: Stage[];
+  needs: SetbackNeed[];
+  /** How often it comes, relative to the others that fit. */
+  weight: number;
+  options: SetbackOption[];
+  /** Which option is taken for who does not answer, from 0. */
+  prudent: number;
+}
+
+/**
+ * The words of the setbacks, by id: apart from the world, which is saved without them. `{azienda}` and
+ * `{dirigente}` stand for the company and for the executive it is about.
+ */
+export type SetbackTexts = Record<string, {
+  title: string;
+  situation: string;
+  /** In the order of `SetbackDef.options`: the choice, and how it ends, well or badly. */
+  options: { label: string; good: string; bad: string }[];
+}>;
 
 /** Who works in a company and who sits on its board (see roles.ts, team.ts, board.ts). */
 export interface TeamParams {
@@ -667,6 +740,8 @@ export interface FameParams {
   events: {
     ipo: number; soldWell: number; bankrupt: number; liquidated: number;
     dismissedCeo: number; dismissedExec: number; resignedInCrisis: number;
+    /** Leaving a post by one's own choice too soon (`JobParams.earlyLeaveDays`). */
+    leftEarly: number;
   };
   /** What a year brings: at the head of a healthy company, of one that doubled, among the richest. */
   yearly: { healthyCeo: number; doubled: number; richList: number };
@@ -680,6 +755,56 @@ export interface FameParams {
   chairShare: number;
   /** ...and to each executive. */
   execShare: number;
+}
+
+/** How the player comes by a post, and what whoever sits on a board is paid (see jobs.ts). */
+export interface JobParams {
+  /** Offers a year to somebody of one star of fame, and how many more for each star above. */
+  offersPerYear: number;
+  perFameStar: number;
+  /** Companies that may think of the player in a month. */
+  companiesAMonth: number;
+  /**
+   * How readily a sound company whose head goes thinks of them: the chance is this, times their offers a year, over the
+   * companies there are. Few of the heads that go leave a sound company, so this is far more than the offers it brings.
+   */
+  leadsOffered: number;
+  /** Offers open at the same time. */
+  maxOpen: number;
+  /** For how many days an offer stands. */
+  offerDays: number;
+  /** [min, max] days in which a company answers an application. */
+  answerDays: [number, number];
+  /** What the Chair and an independent director earn, as a part of the pay of the CEO; the same for everybody. */
+  fee: { chair: number; independent: number };
+  /** The stages in which a company pays them. */
+  feeStages: Stage[];
+  /** Seats, chairs included, for which one person is paid; the others bring nothing. */
+  paidSeats: number;
+  /** [min, max] of what a CEO may ask to be paid, as a multiple of the usual pay. */
+  payBand: [number, number];
+  /** Leaving a post by one's own choice within so many days costs fame. */
+  earlyLeaveDays: number;
+  /** [min, max] of the price per share a CEO may ask for, as a multiple of what they think a share is worth. */
+  roundPrice: [number, number];
+}
+
+/** How often something happens that asks for a choice, and how it ends (see setbacks.ts). */
+export interface SetbackParams {
+  /** A year, in each company where the player has an operative post, and in each of the others. */
+  perYear: number;
+  worldPerYear: number;
+  /** How much the chance moves between nobody and the best, for the ability of who decides and for how well the area is led. */
+  byAbility: number;
+  byArea: number;
+  /** [min, max] of the chance. */
+  range: [number, number];
+  /** Chances from which a choice is open, and likely; below it is risky. */
+  words: [number, number];
+  /** Days to answer. */
+  days: number;
+  /** What a company loses, added to the monthly growth of its sales, when whoever should have chosen let the days go by. */
+  silence: { growthM: number; months: number };
 }
 
 export interface Params {
@@ -746,6 +871,8 @@ export interface Params {
   team: TeamParams;
   fame: FameParams;
   abilities: AbilityParams;
+  jobs: JobParams;
+  setbacks: SetbackParams;
 }
 
 export interface DataPack {
@@ -763,6 +890,8 @@ export interface DataPack {
     fund: Record<Fund['kind'], string[]>;
   };
   params: Params;
+  /** What may happen in a company and ask for a choice; none: nothing ever does. */
+  setbacks: SetbackDef[];
 }
 
 /**
@@ -859,12 +988,14 @@ const ordered = (value: z.ZodType<number>) =>
 const positiveMoneyRange = ordered(positiveCount);
 const countRange = ordered(count);
 
+const stage = z.enum(['idea', 'seed', 'early', 'growth', 'mature', 'decline']);
+
 const worldgenInvestors = z.strictObject({
   weight: nonNegative,
   cash: positiveMoneyRange,
   ticketMin: positiveMoneyRange,
   ticketMax: positiveMoneyRange,
-  stages: z.array(z.enum(['idea', 'seed', 'early', 'growth', 'mature', 'decline'])).min(1),
+  stages: z.array(stage).min(1),
   anySectorProbability: fraction,
   sectors: ordered(positiveCount),
 });
@@ -1024,6 +1155,9 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
       afterYears: nonNegative, hazardY: fraction, perShare: nonNegative, hazardMax: fraction,
       warningMonths: countRange, keep: range, months: countRange,
       lossM: z.number().min(0).max(0.5), foreseen: fraction,
+      answer: z.strictObject({
+        costs: range.refine(([, most]) => most <= 0.5, { error: 'costs may not grow by more than half' }), perMonth: range, gameEffort: z.union([z.literal(0), z.literal(1), z.literal(2)]), gameRunwayMonths: nonNegative,
+      }),
     }),
     money: z.strictObject({
       cashMonths: nonNegative, cashPart: fraction, spendFrom: money, spendY: fraction, fundYears: nonNegative, fundReturnY: fraction,
@@ -1131,7 +1265,7 @@ const fameSchema: z.ZodType<FameParams> = z.strictObject({
   worldgenListed: fraction,
   events: z.strictObject({
     ipo: change, soldWell: change, bankrupt: change, liquidated: change,
-    dismissedCeo: change, dismissedExec: change, resignedInCrisis: change,
+    dismissedCeo: change, dismissedExec: change, resignedInCrisis: change, leftEarly: change,
   }),
   yearly: z.strictObject({ healthyCeo: change, doubled: change, richList: change }),
   gainsShrinkAbove: z.number().min(0).lt(1),
@@ -1187,6 +1321,70 @@ const abilitySchema: z.ZodType<AbilityParams> = z.strictObject({
   }),
 });
 
+/** Around 1, which is allowed: what a figure may be, as a multiple of the usual one. */
+const around1 = z.tuple([z.number().positive().max(1), z.number().min(1)]);
+
+const jobSchema: z.ZodType<JobParams> = z.strictObject({
+  offersPerYear: nonNegative,
+  perFameStar: nonNegative,
+  companiesAMonth: count,
+  leadsOffered: nonNegative,
+  maxOpen: count,
+  offerDays: positiveCount,
+  answerDays: countRange,
+  fee: z.strictObject({ chair: fraction, independent: fraction }),
+  feeStages: z.array(stage),
+  paidSeats: count,
+  payBand: around1,
+  earlyLeaveDays: count,
+  roundPrice: around1,
+});
+
+/** No more than a quarter: what waits any longer nobody remembers. */
+const MOST_DAYS_TO_ANSWER = 90;
+
+const setbackParamsSchema: z.ZodType<SetbackParams> = z.strictObject({
+  // More than one a month there cannot be.
+  perYear: z.number().min(0).max(12),
+  worldPerYear: z.number().min(0).max(12),
+  byAbility: fraction,
+  byArea: fraction,
+  range,
+  words: range,
+  days: z.int().min(1).max(MOST_DAYS_TO_ANSWER),
+  silence: z.strictObject({ growthM: z.number().min(-0.03).max(0), months: z.int().min(1).max(12) }),
+});
+
+/** The bounds within which nothing that happens can shake a company, or make it. */
+const upToAYear = z.int().min(1).max(12);
+/** For the checks of a save too: what is left behind in a company is the same figure. */
+export const EFFECT_BOUNDS = { growthM: [-0.03, 0.03], costs: [0.95, 1.1], months: 12 } as const;
+const setbackEffect: z.ZodType<SetbackEffect> = z.discriminatedUnion('k', [
+  z.strictObject({ k: z.literal('growth'), monthly: z.number().min(EFFECT_BOUNDS.growthM[0]).max(EFFECT_BOUNDS.growthM[1]), months: upToAYear }),
+  z.strictObject({ k: z.literal('costs'), factor: z.number().min(EFFECT_BOUNDS.costs[0]).max(EFFECT_BOUNDS.costs[1]), months: upToAYear }),
+  z.strictObject({ k: z.literal('cash'), monthsOfCosts: z.number().min(-3).max(1) }),
+  z.strictObject({ k: z.literal('quality'), delta: z.number().min(-0.05).max(0.05) }),
+  z.strictObject({ k: z.literal('fame'), delta: z.number().min(-0.03).max(0.03) }),
+  z.strictObject({ k: z.literal('execLeaves') }),
+  z.strictObject({ k: z.literal('execPay'), factor: z.number().min(1).max(2) }),
+  z.strictObject({ k: z.literal('seekSale') }),
+]);
+
+const setbackSchema: z.ZodType<SetbackDef> = z
+  .strictObject({
+    id: text,
+    area: ability,
+    stages: z.array(stage).min(1),
+    needs: z.array(z.enum(SETBACK_NEEDS)),
+    weight: z.number().positive(),
+    options: z
+      .array(z.strictObject({ base: fraction, always: z.array(setbackEffect), good: z.array(setbackEffect), bad: z.array(setbackEffect) }))
+      .min(2)
+      .max(3),
+    prudent: count,
+  })
+  .refine(({ options, prudent }) => prudent < options.length, { error: 'the prudent option is none of its options' });
+
 const paramsSchema: z.ZodType<Params> = z.strictObject({
   initialCompanies: positiveCount,
   initialPersons: positiveCount,
@@ -1231,6 +1429,8 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   team: teamSchema,
   fame: fameSchema,
   abilities: abilitySchema,
+  jobs: jobSchema,
+  setbacks: setbackParamsSchema,
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({
@@ -1247,6 +1447,7 @@ const packSchema: z.ZodType<DataPack> = z.strictObject({
     fund: z.strictObject({ vc: names, pe: names, familyHolding: names }),
   }),
   params: paramsSchema,
+  setbacks: z.array(setbackSchema).refine((defs) => new Set(defs.map(({ id }) => id)).size === defs.length, { error: 'two setbacks have the same id' }),
 });
 
 /** Begins in lower case and does not end the sentence: it goes inside one. */
@@ -1274,6 +1475,32 @@ export function loadProfileContent(raw: unknown, pack: DataPack): ProfileContent
     for (const { id } of pack.sectors) {
       if (result.data.lines[id] === undefined) problems.push(`profiles.lines: nothing for sector "${id}"`);
     }
+  }
+  if (!result.success || problems.length > 0) throw new DataPackError(problems);
+  return result.data;
+}
+
+/** Something to read, where nothing else is to be filled in. */
+const setbackLine = text.refine((line) => (line.match(/\{\w*\}/g) ?? []).every((word) => word === '{azienda}' || word === '{dirigente}'), {
+  error: ({ input }) => `nobody knows what to fill in here: ${String(input)}`,
+});
+const setbackTextsSchema: z.ZodType<SetbackTexts> = z.record(text, z.strictObject({
+  title: setbackLine,
+  situation: setbackLine,
+  options: z.array(z.strictObject({ label: setbackLine, good: setbackLine, bad: setbackLine })),
+}));
+
+/** Validates the words of the setbacks of a pack; throws `DataPackError` listing every problem. */
+export function loadSetbackTexts(raw: unknown, pack: Pick<DataPack, 'setbacks'>): SetbackTexts {
+  const result = setbackTextsSchema.safeParse(raw);
+  const problems = (result.error?.issues ?? []).map((issue) => `setbackTexts.${issue.path.join('.') || '(root)'}: ${issue.message}`);
+  if (result.success) {
+    for (const { id, options } of pack.setbacks) {
+      const words = result.data[id];
+      if (words === undefined) problems.push(`setbackTexts: nothing for setback "${id}"`);
+      else if (words.options.length !== options.length) problems.push(`setbackTexts.${id}.options: ${words.options.length}, and there are ${options.length}`);
+    }
+    for (const id in result.data) if (!pack.setbacks.some((def) => def.id === id)) problems.push(`setbackTexts.${id}: no such setback`);
   }
   if (!result.success || problems.length > 0) throw new DataPackError(problems);
   return result.data;

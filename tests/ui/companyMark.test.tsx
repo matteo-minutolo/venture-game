@@ -266,7 +266,7 @@ describe('where it was missing', () => {
     cleanup();
     render(<BidCard rules={undefined} bid={{
       id: 1, companyId: 20, companyName: 'Alfa', buyerName: 'Ugo', shares: 1, held: 2, free: 2, pricePerShare: 100, expiresIso: '2027-02-01', daysLeft: 9,
-      sharesOutstanding: 10, cost: 100, costDays: null, heldDays: null, heldSinceIso: null, dividends: 0, lossCarry: 0, verdict: 'within',
+      sharesOutstanding: 10, cost: 100, costDays: null, locked: null, heldDays: null, heldSinceIso: null, dividends: 0, lossCarry: 0, verdict: 'within',
       estimate: { low: 1, high: 1, exact: true },
     } as never} />);
     marked('Alfa');
@@ -280,7 +280,7 @@ describe('where it was missing', () => {
       portfolio: [],
       decisions: {
         open: [motion()], board: [], asked: [{ companyId: 30, companyName: 'Beta', kind: 'dividend', course: null, meetingIso: null }],
-        recent: [motion({ id: 10, status: 'passed', resolvedIso: '2027-01-02' })], rounds: [round()], autoPauseOnDecision: true, pauseThreshold: 0,
+        recent: [motion({ id: 10, status: 'passed', resolvedIso: '2027-01-02' })], rounds: [round()], setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0, pauseOnOffers: true,
       },
     });
     marked('Alfa');

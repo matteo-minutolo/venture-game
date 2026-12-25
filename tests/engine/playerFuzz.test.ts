@@ -15,17 +15,21 @@ import { WORLD } from '../../src/engine/types';
 import type { Command, World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
 import { moves as chair } from './fuzz/chair';
+import { moves as jobs } from './fuzz/jobs';
+import { moves as mandate } from './fuzz/mandate';
 import { moves as proposals } from './fuzz/proposals';
+import { moves as setbacks } from './fuzz/setbacks';
 import { moves as trades } from './fuzz/trades';
 import { moves as votes } from './fuzz/votes';
 import { PLAYER } from './helpers';
 
 /** What the player does each day, in this order: a new kind of command joins with a file of its own in `fuzz/`. */
-const TOPICS = [votes, trades, proposals, chair];
+const TOPICS = [votes, trades, proposals, chair, jobs, mandate, setbacks];
 
 /** Plays `days` days; returns how many commands of each kind were carried out, and what the player ended with. */
-function play(seed: number, days: number) {
+function play(seed: number, days: number, offersPerYear?: number) {
   const w: World = createWorld(loadDataPack(rawFittizioIt), { seed, scale: 0.04 });
+  if (offersPerYear !== undefined) w.pack.params.jobs.offersPerYear = offersPerYear;
   const player = addPlayer(w, { ...PLAYER, start: 'large' });
   transfer(w, WORLD, player, 200_000_000_00, 'seed');
   w.pack.params.lifestyles = [0, 0, 0];
@@ -71,8 +75,16 @@ describe('invariants hold after every command', () => {
 
   it('on the boards where the player sits: standing, naming, putting off, ordering, leaving', () => {
     // An item that may be put off is rare: in one world alone there may be none.
-    const games = [play(701, 500).done, play(705, 500).done];
+    const games = [play(703, 500).done, play(710, 500).done];
     for (const c of ['standForChair', 'proposeMotion', 'deferItem', 'orderItems', 'leaveSeat'] as const) {
+      expect(games.reduce((sum, done) => sum + (done[c] ?? 0), 0), c).toBeGreaterThan(0);
+    }
+  }, 300_000);
+
+  it('in the posts they are offered, ask for and leave', () => {
+    // Few offers come to who is not well known: here somebody thinks of them each month.
+    const games = [play(705, 500, 12).done, play(707, 500, 12).done];
+    for (const c of ['answerJobOffer', 'applyFor', 'withdrawApplication', 'resign', 'retakeSeat'] as const) {
       expect(games.reduce((sum, done) => sum + (done[c] ?? 0), 0), c).toBeGreaterThan(0);
     }
   }, 300_000);

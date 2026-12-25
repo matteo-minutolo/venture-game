@@ -14,6 +14,7 @@ function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
   const perShare = { low: Math.floor(part(low)), high: Math.ceil(part(high)), exact };
   const { pricePerShare: price } = b;
   const held = company.shares[obs] ?? 0;
+  const holding = heldFor(w, obs, state, company.id);
   return {
     id: b.id,
     companyId: b.companyId,
@@ -21,11 +22,11 @@ function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
     buyerId: b.buyerId,
     buyerName: holderOf(w, b.buyerId).name,
     shares: b.shares,
-    free: Math.max(0, Math.min(b.shares, held - sharesForSale(w, company.id))),
+    free: Math.max(0, Math.min(b.shares, held - sharesForSale(w, company.id) - (holding.locked?.shares ?? 0))),
     held,
     cost: state.costBasis[company.id] ?? 0,
     lossCarry: state.lossCarry,
-    ...heldFor(w, obs, state, company.id),
+    ...holding,
     sharesOutstanding: company.sharesOutstanding,
     pricePerShare: price,
     estimate: perShare,

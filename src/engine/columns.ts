@@ -1,11 +1,12 @@
 /**
  * How the parts of a world that repeat themselves the most are written in a save: the
  * accounts of a company by columns, instead of naming every figure of every month, and
- * people, the dead and the posts of a career as plain rows. In memory nothing changes: this is only for
+ * people, families, the dead and the posts of a career as plain rows. In memory nothing changes: this is only for
  * `serialize` and `deserialize`, and what goes in comes out the same.
  */
 import { addMonths } from './calendar';
-import type { Company, Day, Id, MonthPoint, Past, PastPost, Person, World } from './types';
+import { ABILITIES } from './types';
+import type { Company, Day, Family, Id, MonthPoint, Past, PastPost, Person, World } from './types';
 
 interface HistoryColumns {
   /** The first month; the others follow it one by one. */
@@ -16,7 +17,7 @@ interface HistoryColumns {
   valuation: number[];
 }
 
-type PostRow = [companyId: number, companyName: string, kind: PastPost['kind'], area: PastPost['area'], from: Day, to: Day, major: 0 | 1];
+type PostRow = [companyId: number, companyName: string, kind: PastPost['kind'], area: PastPost['area'], from: Day, to: Day, major: 0 | 1, card?: [id: Id, until: Day]];
 
 /** The first of the month after each first of the month asked about so far: the same few hundred for every company. */
 const followers = new Map<Day, Day>();
@@ -57,10 +58,16 @@ function fromColumns({ from, revenue, profit, cash, valuation }: HistoryColumns)
   });
 }
 
-const toRow = ({ companyId, companyName, kind, area, from, to, major }: PastPost): PostRow =>
-  [companyId, companyName, kind, area, from, to, major ? 1 : 0];
-const fromRow = ([companyId, companyName, kind, area, from, to, major]: PostRow): PastPost =>
-  ({ companyId, companyName, kind, area, from, to, major: major === 1 });
+function toRow({ companyId, companyName, kind, area, from, to, major, card }: PastPost): PostRow {
+  const row: PostRow = [companyId, companyName, kind, area, from, to, major ? 1 : 0];
+  if (card !== undefined) row.push([card.id, card.until]);
+  return row;
+}
+const fromRow = ([companyId, companyName, kind, area, from, to, major, card]: PostRow): PastPost => ({
+  companyId, companyName, kind, area, from, to, major: major === 1,
+  // What is there and is no pair is left for the checks to refuse.
+  ...(card !== undefined && { card: Array.isArray(card) ? { id: card[0], until: card[1] } : card }),
+});
 
 const mapped = <T, U>(record: Record<string, T>, f: (value: T) => U): Record<string, U> => {
   const out: Record<string, U> = {};
@@ -72,7 +79,11 @@ const mapped = <T, U>(record: Record<string, T>, f: (value: T) => U): Record<str
 const PERSON_KEYS = [
   'id', 'firstName', 'lastName', 'sex', 'birthDay', 'deathDay', 'familyId', 'country', 'currency', 'repIndustry', 'repPublic', 'isPlayer',
 ] as const satisfies readonly (keyof Person)[];
-/** What only some have: it follows as one more value, a record of what there is, for those who have any. */
+/**
+ * What only some have. Abilities follow as one text (see `toText`); then, for those who have any of the
+ * others, one more value, a record of what there is. Version 8 had abilities in the record as well, as
+ * the list they are, and so has a person whose abilities do not fit the text.
+ */
 const EXTRA_KEYS = ['schooling', 'flat', 'abilities', 'raises'] as const satisfies readonly (keyof Person)[];
 /** The rows of version 7, the only one before this that wrote people in rows. Frozen. */
 const PERSON_KEYS_7 = [
@@ -84,9 +95,37 @@ const PAST_KEYS = [
 ] as const satisfies readonly (keyof Past)[];
 const RELATIVES = 3;
 
+/** What an ability is written in: ten-thousandths, as three figures in base 36. */
+const PARTS = 10_000;
+const DIGITS = 3;
+/** Today's, then what they may become. */
+const HOW_MANY = 2 * ABILITIES.length;
+const WRITTEN = new RegExp(`^[0-9a-z]{${HOW_MANY * DIGITS}}$`);
+
+/** Abilities as one text, a third of the list; null for numbers that would not come back the same, which the checks refuse. */
+function toText(abilities: unknown): string | null {
+  if (!Array.isArray(abilities) || abilities.length !== HOW_MANY) return null;
+  let text = '';
+  for (const x of abilities as unknown[]) {
+    const parts = typeof x === 'number' ? Math.round(x * PARTS) : NaN;
+    if (!(parts >= 0 && parts <= PARTS) || !Object.is(parts / PARTS, x)) return null;
+    text += parts.toString(36).padStart(DIGITS, '0');
+  }
+  return text;
+}
+
+/** Null for a text that says no abilities. */
+function fromText(text: string): number[] | null {
+  if (!WRITTEN.test(text)) return null;
+  const abilities = Array.from({ length: HOW_MANY }, (_, i) => parseInt(text.slice(i * DIGITS, (i + 1) * DIGITS), 36) / PARTS);
+  return abilities.every((x) => x <= 1) ? abilities : null;
+}
+
 function packPerson(person: Person): unknown[] {
   const row: unknown[] = PERSON_KEYS.map((key) => person[key]);
-  const extra = EXTRA_KEYS.filter((key) => person[key] !== undefined);
+  const abilities = toText(person.abilities);
+  if (abilities !== null) row.push(abilities);
+  const extra = EXTRA_KEYS.filter((key) => person[key] !== undefined && (key !== 'abilities' || abilities === null));
   if (extra.length > 0) row.push(Object.fromEntries(extra.map((key) => [key, person[key]])));
   return row;
 }
@@ -96,12 +135,22 @@ function unpackPerson(row: unknown[], version: unknown): Record<string, unknown>
   const keys: readonly string[] = typeof version === 'number' && version <= 7 ? PERSON_KEYS_7 : PERSON_KEYS;
   const person = Object.fromEntries(keys.map((key, i) => [key, row[i]]));
   if (row.length === keys.length) return person;
-  const extra = row[keys.length];
-  if (keys !== PERSON_KEYS || row.length !== keys.length + 1 || !isRecord(extra)) return null;
+  if (keys !== PERSON_KEYS) return null;
+  const rest = row.slice(keys.length);
+  const text = typeof rest[0] === 'string' ? rest.shift() as string : null;
+  const abilities = text === null ? null : fromText(text);
+  if (text !== null && abilities === null) return null;
+  if (rest.length === 0) return { ...person, abilities };
+  const extra = rest[0];
+  if (rest.length !== 1 || !isRecord(extra) || (abilities !== null && extra.abilities !== undefined)) return null;
   const known = EXTRA_KEYS.filter((key) => extra[key] !== undefined);
   if (known.length === 0 || known.length !== Object.keys(extra).length) return null;
-  return { ...person, ...Object.fromEntries(known.map((key) => [key, extra[key]])) };
+  const all = abilities === null ? extra : { ...extra, abilities };
+  return { ...person, ...Object.fromEntries(EXTRA_KEYS.filter((key) => all[key] !== undefined).map((key) => [key, all[key]])) };
 }
+
+/** A family is its name and its members, under its id. Version 8 and before wrote it whole. */
+const packFamily = ({ name, memberIds }: Family): unknown[] => [name, memberIds];
 
 function packPast(past: Past): unknown[] {
   const row = PAST_KEYS.map((key) => (key === 'posts' ? past.posts.map(toRow) : past[key]));
@@ -117,6 +166,7 @@ export function packColumns(w: World): object {
       return columns === null ? c : { ...c, history: columns };
     }),
     persons: mapped(w.persons, packPerson),
+    families: mapped(w.families, packFamily),
     past: mapped(w.past, packPast),
     careers: mapped(w.careers, (posts) => posts.map(toRow)),
   };
@@ -140,6 +190,13 @@ export function unpackColumns(raw: Record<string, unknown>): void {
       const person = unpackPerson(row, raw.version);
       if (person === null) throw new Error(`person ${id} is not written whole`);
       raw.persons[id] = person;
+    }
+  }
+  if (isRecord(raw.families)) {
+    for (const [id, row] of Object.entries(raw.families)) {
+      if (!Array.isArray(row)) continue;
+      if (row.length !== 2) throw new Error(`family ${id} is not written whole`);
+      raw.families[id] = { id: Number(id), name: row[0] as unknown, memberIds: row[1] as unknown };
     }
   }
   if (isRecord(raw.past)) {

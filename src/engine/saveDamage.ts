@@ -2,11 +2,13 @@
  * What a save may hold that would show only while playing, or not at all: numbers that are not, words
  * nobody knows, lists that are none. `checkInvariants` then judges a world of the right shape.
  */
+import { EFFECT_BOUNDS } from './datapack';
 import type { AbilityParams } from './datapack';
 import { THRESHOLDS } from './governance';
 import { identityProblems } from './identities';
+import { REST_DAYS } from './jobs';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
-import type { Motion, RoleKind, VoidWhy, World } from './types';
+import type { LeaveHow, Motion, RefusalWhy, RoleKind, VoidWhy, World } from './types';
 
 export const isRecord = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -27,7 +29,10 @@ function teamDamage(
   numbers(what, company, ['ceoSinceDay', 'ceoPayM', 'courseSinceDay']);
   const { execs, board, grants } = company;
   if (!Array.isArray(grants)) problems.push(`${what}.grants: not a list`);
-  else grants.forEach((grant: unknown, i) => numbers(`${what}.grants.${i}`, grant, ['day', 'shares']));
+  else grants.forEach((grant: unknown, i) => {
+    const isOfSomebody = (grant as { to?: unknown } | null)?.to !== undefined;
+    numbers(`${what}.grants.${i}`, grant, isOfSomebody ? ['day', 'shares', 'to'] : ['day', 'shares']);
+  });
   if (!isRecord(execs)) problems.push(`${what}.execs: not a record`);
   else {
     for (const area of AREAS) {
@@ -68,15 +73,121 @@ function challengeDamage(
   numbers(what, challenge, ['sinceDay', 'fallsOn', 'endsOn', 'keep', 'answer']);
   if (!isRecord(challenge)) return;
   if (typeof challenge.fallen !== 'boolean') problems.push(`${what}.fallen: neither true nor false`);
-  for (const field of ['keep', 'answer']) {
+  if (challenge.seen !== undefined) numbers(what, challenge, ['seen']);
+  for (const field of ['keep', 'answer', 'seen']) {
     const part = challenge[field];
     if (typeof part === 'number' && (part < 0 || part > 1)) problems.push(`${what}.${field}: not a part of 1`);
+  }
+  const { effort } = challenge;
+  if (effort !== undefined && effort !== 1 && effort !== 2) problems.push(`${what}.effort: not one of the two there are`);
+}
+
+type Numbers = (what: string, record: unknown, fields: string[]) => void;
+
+/** A month to begin, and the longest that anything lasts. */
+const MOST_EFFECT_DAYS = 31 * (EFFECT_BOUNDS.months + 1);
+
+/** What setbacks have left behind in a company: the month reads it all. */
+function effectsDamage(what: string, effects: unknown, today: number, problems: string[], numbers: Numbers): void {
+  if (!Array.isArray(effects)) {
+    problems.push(`${what}: not a list of something`);
+    return;
+  }
+  effects.forEach((effect: unknown, i) => {
+    numbers(`${what}.${i}`, effect, ['from', 'until']);
+    if (!isRecord(effect)) return;
+    for (const field of ['growthM', 'costs'] as const) {
+      if (effect[field] === undefined) continue;
+      numbers(`${what}.${i}`, effect, [field]);
+      const [least, most] = EFFECT_BOUNDS[field];
+      const figure = effect[field] as number;
+      if (figure < least || figure > most) problems.push(`${what}.${i}.${field}: ${figure} is more than anything that happens does`);
+    }
+    // From the month after the choice, for a year at most; and forgotten in the month it ends.
+    for (const field of ['from', 'until']) {
+      const day = effect[field] as number;
+      if (Math.abs(day - today) > MOST_EFFECT_DAYS) problems.push(`${what}.${i}.${field}: ${day} is too far from day ${today}`);
+    }
+  });
+}
+
+const LEFT_HOW: readonly LeaveHow[] = ['dismissed', 'laidOff', 'resigned', 'poached', 'retired', 'died'];
+const REFUSALS: readonly (RefusalWhy | 'withdrawn')[] = ['betterCandidate', 'notHiring', 'withdrawn'];
+/** Days for which an application may wait and then be remembered: a year for each. */
+const MOST_APPLICATION_DAYS = 2 * REST_DAYS;
+
+/** The most that any post pays a month at the figures of the pack: that of whoever has five stars. */
+function mostPay({ pack: { params: { team: { ceoPayM, execSalaryM, salaryPerStar } } } }: World): number {
+  return Math.max(...Object.values(ceoPayM), ...Object.values(execSalaryM)) * (1 + 5 * salaryPerStar);
+}
+
+/** Which post an offer or an application is about: an area for an executive, and for nobody else. */
+function postRefDamage(what: string, post: Record<string, unknown>, problems: string[], numbers: Numbers): void {
+  numbers(what, post, ['companyId']);
+  if (!POSTS.includes(post.kind as RoleKind)) problems.push(`${what}.kind: not a post`);
+  if (post.kind === 'cLevel' ? !AREAS.includes(post.area as string) : post.area !== null) problems.push(`${what}.area: not that of the post`);
+}
+
+/** The entries of a record kept by id, each with its own; what is not one is reported and left out. */
+function entriesById(what: string, record: unknown, problems: string[]): [string, Record<string, unknown>][] {
+  if (!isRecord(record)) {
+    problems.push(`${what}: not a record`);
+    return [];
+  }
+  return Object.entries(record).flatMap(([key, entry]) => {
+    if (isRecord(entry) && entry.id === Number(key)) return [[`${what}.${key}`, entry]];
+    problems.push(`${what}.${key}: not an entry with that id`);
+    return [];
+  });
+}
+
+/** What waits for the player, or was decided by them, about their work: read each day, and by the pages of their career. */
+function workDamage(w: World, problems: string[], numbers: Numbers): void {
+  const taken = [w.setbacks, w.player?.jobOffers, w.player?.applications].flatMap((record) => Object.keys(record ?? {}).map(Number));
+  if (w.nextWorkId <= Math.max(0, ...taken)) problems.push(`the next work id is ${w.nextWorkId}, and one is taken from there on`);
+  for (const [what, setback] of entriesById('setbacks', w.setbacks, problems)) {
+    numbers(what, setback, ['companyId', 'openedDay', 'deadlineDay']);
+    if ((setback.deadlineDay as number) - (setback.openedDay as number) > w.pack.params.setbacks.days) problems.push(`${what}.deadlineDay: later than it could be`);
+    if (!w.pack.setbacks.some(({ id }) => id === setback.def)) problems.push(`${what}.def: no such setback`);
+  }
+  if (w.player === null) return;
+  const { offerDays } = w.pack.params.jobs;
+  const within = (what: string, record: Record<string, unknown>, field: string, least: number, most: number) => {
+    const n = record[field] as number;
+    if (!Number.isSafeInteger(n) || n < least || n > most) problems.push(`${what}.${field}: ${String(n)} is not a whole number from ${least} to ${most}`);
+  };
+  for (const [what, offer] of entriesById('player.jobOffers', w.player.jobOffers, problems)) {
+    postRefDamage(what, offer, problems, numbers);
+    numbers(what, offer, ['sharesPart']);
+    within(what, offer, 'payM', 0, mostPay(w));
+    within(what, offer, 'openedDay', w.day - offerDays, w.day);
+    within(what, offer, 'expiresDay', w.day, w.day + offerDays);
+    // After the issue: the whole of it would be an issue without end.
+    if (!isPart(offer.sharesPart) || offer.sharesPart === 1) problems.push(`${what}.sharesPart: not a part of 1`);
+    if (offer.why !== 'vacant' && !LEFT_HOW.includes(offer.why as LeaveHow)) problems.push(`${what}.why: not a reason`);
+  }
+  for (const [what, application] of entriesById('player.applications', w.player.applications, problems)) {
+    postRefDamage(what, application, problems, numbers);
+    within(what, application, 'sinceDay', w.day - MOST_APPLICATION_DAYS, w.day);
+    within(what, application, 'answersDay', w.day - MOST_APPLICATION_DAYS, w.day + MOST_APPLICATION_DAYS);
+    const { refused } = application;
+    if (refused === undefined) continue;
+    if (isRecord(refused)) within(`${what}.refused`, refused, 'day', w.day - REST_DAYS, w.day);
+    else problems.push(`${what}.refused: not a record`);
+    if (isRecord(refused) && !REFUSALS.includes(refused.why as RefusalWhy | 'withdrawn')) problems.push(`${what}.refused.why: not a reason`);
+  }
+  if (!isRecord(w.player.delegated)) problems.push('player.delegated: not a record');
+  for (const [key, left] of Object.entries<unknown>(w.player.delegated ?? {})) {
+    for (const what of ['hiring', 'funding']) {
+      if (!isRecord(left) || typeof left[what] !== 'boolean') problems.push(`player.delegated.${key}.${what}: neither true nor false`);
+    }
   }
 }
 
 /** Whether a round offers a seat on the board, and who asks for it. */
 function roundDamage(what: string, round: Record<string, unknown>, problems: string[]): void {
-  const { seatOffered, seatRequests } = round;
+  const { seatOffered, seatRequests, askedBelow } = round;
+  if (askedBelow !== undefined && !Number.isSafeInteger(askedBelow)) problems.push(`${what}.askedBelow: not a person`);
   if (typeof seatOffered !== 'boolean') problems.push(`${what}.seatOffered: neither true nor false`);
   if (!Array.isArray(seatRequests)) problems.push(`${what}.seatRequests: not a list`);
   else {
@@ -88,9 +199,12 @@ function roundDamage(what: string, round: Record<string, unknown>, problems: str
 
 const POSTS: readonly RoleKind[] = ['director', 'chair', 'cLevel', 'ceo'];
 
+/** Whether it is a day that has come: long ago too, for who was at work before the game began. */
+const isPastDay = (x: unknown, today: number) => Number.isSafeInteger(x) && (x as number) <= today;
+
 /** The posts of a career, which the page of a person reads one by one. */
 function postsDamage(
-  what: string, posts: unknown, problems: string[], numbers: (what: string, record: unknown, fields: string[]) => void,
+  what: string, posts: unknown, today: number, problems: string[], numbers: (what: string, record: unknown, fields: string[]) => void,
 ): void {
   if (!Array.isArray(posts)) {
     problems.push(`${what}: not a list`);
@@ -99,9 +213,14 @@ function postsDamage(
   posts.forEach((post: unknown, i) => {
     numbers(`${what}.${i}`, post, ['companyId', 'from', 'to']);
     if (!isRecord(post)) return;
+    if (!Number.isSafeInteger(post.companyId)) problems.push(`${what}.${i}.companyId: not a company`);
+    for (const field of ['from', 'to']) if (!isPastDay(post[field], today)) problems.push(`${what}.${i}.${field}: not a day up to today`);
+    if ((post.from as number) > (post.to as number)) problems.push(`${what}.${i}: ends before it begins`);
+    if (typeof post.major !== 'boolean') problems.push(`${what}.${i}.major: neither true nor false`);
     if (typeof post.companyName !== 'string') problems.push(`${what}.${i}.companyName: not a name`);
     if (!POSTS.includes(post.kind as RoleKind)) problems.push(`${what}.${i}.kind: not a post`);
     if (post.area !== null && !AREAS.includes(post.area as string)) problems.push(`${what}.${i}.area: neither null nor an area`);
+    if (post.card !== undefined) numbers(`${what}.${i}.card`, post.card, ['id', 'until']);
   });
 }
 
@@ -206,6 +325,7 @@ export function damageIn(w: World): string[] {
     if (!isRecord(company)) continue;
     teamDamage(`companies.${key}`, company, problems, numbers);
     if (company.challenge !== undefined) challengeDamage(`companies.${key}.challenge`, company.challenge, problems, numbers);
+    if (company.effects !== undefined) effectsDamage(`companies.${key}.effects`, company.effects, w.day, problems, numbers);
   }
   for (const [key, round] of Object.entries<unknown>(w.rounds)) {
     if (isRecord(round)) roundDamage(`rounds.${key}`, round, problems);
@@ -221,11 +341,19 @@ export function damageIn(w: World): string[] {
     if (past.wealth !== null) numbers(`past.${key}.wealth`, past.wealth, ['low', 'high']);
     if (isRecord(past.wealth) && (past.wealth.low as number) > (past.wealth.high as number)) problems.push(`past.${key}.wealth: the least above the most`);
     if ((past.fame as number) < 0 || (past.fame as number) > 1) problems.push(`past.${key}.fame: not a part of 1`);
-    postsDamage(`past.${key}.posts`, past.posts, problems, numbers);
+    postsDamage(`past.${key}.posts`, past.posts, w.day, problems, numbers);
   }
-  for (const [key, posts] of Object.entries<unknown>(w.careers)) postsDamage(`careers.${key}`, posts, problems, numbers);
+  for (const [key, posts] of Object.entries<unknown>(w.careers)) postsDamage(`careers.${key}`, posts, w.day, problems, numbers);
+  workDamage(w, problems, numbers);
   for (const list of ['met', 'everHeld', 'received'] as const) {
-    if (w.player !== null && !isRecord(w.player[list])) problems.push(`player.${list}: not a record`);
+    if (w.player === null) continue;
+    if (!isRecord(w.player[list])) problems.push(`player.${list}: not a record`);
+    else if (list !== 'received') {
+      // By person, or by company, the day it began.
+      for (const [key, day] of Object.entries<unknown>(w.player[list])) {
+        if (!Number.isSafeInteger(Number(key)) || !isPastDay(day, w.day)) problems.push(`player.${list}.${key}: not a day up to today`);
+      }
+    }
   }
   if (w.player !== null && !Array.isArray(w.player.longWorth)) problems.push('player.longWorth: not a list');
   else w.player?.longWorth.forEach((point: unknown, i) => numbers(`player.longWorth.${i}`, point, ['day', 'value']));

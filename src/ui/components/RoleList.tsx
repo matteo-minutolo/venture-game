@@ -1,4 +1,5 @@
 /** Posts in words, as lists show them. */
+import type { JobOffer } from '../../engine/types';
 import type { PersonView } from '../../engine/viewTypes';
 import { fill, it } from '../../i18n/it';
 import { MarkedLink } from './CompanyMark';
@@ -7,6 +8,12 @@ import { Panel } from './Panel';
 /** A post in words: an executive is told by what they look after. */
 export function roleText({ kind, area }: Pick<PersonView['roles'][number], 'kind' | 'area'>): string {
   return kind === 'cLevel' && area !== null ? fill(it.person.execOf, { area: it.execArea[area] }) : it.roleKind[kind];
+}
+
+/** The same in the middle of a sentence. */
+export function roleInText({ kind, area }: Pick<JobOffer, 'kind' | 'area'>): string {
+  const { roleInText: words, areaOfRole } = it.career.jobs;
+  return kind === 'cLevel' && area === null ? words.cLevel.split(' ')[0]! : fill(words[kind], { area: area === null ? '' : areaOfRole[area] });
 }
 
 /** The posts of the past that are worth telling, with the years; nothing if there are none. */

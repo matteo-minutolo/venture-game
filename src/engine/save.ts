@@ -14,13 +14,14 @@ import { packColumns, unpackColumns } from './columns';
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
 import { toFiveAbilities } from './migrations/abilities';
+import { toJobs } from './migrations/jobs';
 import { toLongShape } from './migrations/long';
 import { toTeamShape } from './migrations/team';
 import { damageIn, isRecord } from './saveDamage';
 import type { World } from './types';
 import { upgradeLoaded } from './upgrade';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 /** From version n to n + 1. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- old shapes have no type
@@ -210,6 +211,12 @@ export const migrations: Record<number, (raw: any) => any> = {
    * counts for every post: its companies go on as they would have (see `migrations/abilities.ts`).
    */
   7: toFiveAbilities,
+  /**
+   * 9: the player is offered posts, leads companies and is asked to choose when something happens there.
+   * In a game begun before nothing of it is for the others (see `migrations/jobs.ts`). Abilities and
+   * families are written shorter too, which `columns.ts` reads either way.
+   */
+  8: toJobs,
 };
 
 /**
@@ -340,6 +347,8 @@ const SHAPE: Record<Exclude<keyof World, 'identities'>, Kind> = {
   markets: 'record',
   settings: 'record',
   attention: 'record',
+  nextWorkId: 'integer',
+  setbacks: 'record',
 };
 
 const IS: Record<Kind, (x: unknown) => boolean> = {

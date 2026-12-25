@@ -11,8 +11,8 @@ import { aiEstimateValue, matchingInvestors } from './investors';
 import { starsAbove } from './knowledge';
 import { balance, newId } from './ledger';
 import { addNews } from './news';
-import { cancelBid, sharesForSale } from './pending';
-import { playerOf, sellPrivate } from './playerBooks';
+import { cancelBid } from './pending';
+import { lockedShares, playerOf, saleBlock, sellPrivate } from './playerBooks';
 import { chance, pick, rand } from './rng';
 import { WORLD } from './types';
 import type { Bid, Company, ErrorCode, Id, InvestorProfile, PlayerState, World } from './types';
@@ -38,6 +38,9 @@ function possibleBidders(w: World, player: Id, c: Company): InvestorProfile[] {
     holderId !== player && (c.shares[holderId] ?? 0) === 0 && balance(w, holderId) >= Math.max(1, ticketMin));
 }
 
+/** The shares of the company that the player has and may sell, or could if they were not up for sale. */
+const sellable = (w: World, player: Id, c: Company) => (c.shares[player] ?? 0) - (lockedShares(w, c)?.shares ?? 0);
+
 /**
  * The bid of this month for the player's shares of the company, if any. The price
  * comes from what the buyer can tell of the company from where they stand, never
@@ -56,7 +59,7 @@ function maybeBid(w: World, player: Id, state: PlayerState, c: Company): void {
   if (pricePerShare < 1) return;
   const most = Math.min(ticketMax, balance(w, buyerId));
   const ticket = ticketMin + Math.floor(size * (most - ticketMin + 1));
-  const shares = Math.min(c.shares[player] ?? 0, Math.floor(ticket / pricePerShare));
+  const shares = Math.min(sellable(w, player, c), Math.floor(ticket / pricePerShare));
   if (shares < 1) return;
   const bid: Bid = {
     id: newId(w), companyId: c.id, buyerId, shares, pricePerShare, openedDay: w.day, expiresDay: w.day + days,
@@ -85,7 +88,7 @@ function lapseOf(w: World, player: Id, bid: Bid): 'expired' | 'company' | 'withd
   const c = w.companies[bid.companyId];
   if (c === undefined || c.listed || isDecidingExit(w, c.id)) return 'company';
   if (w.day >= bid.expiresDay) return 'expired';
-  if ((c.shares[player] ?? 0) === 0 || balance(w, bid.buyerId) < bid.pricePerShare) return 'withdrawn';
+  if (sellable(w, player, c) === 0 || balance(w, bid.buyerId) < bid.pricePerShare) return 'withdrawn';
   return null;
 }
 
@@ -102,15 +105,16 @@ export function stepBidsDay(w: World): void {
 
 /** Sells the buyer that many of the shares they asked for, at their price; says why not otherwise. */
 export function acceptBid(w: World, bidId: Id, shares: number): ErrorCode | null {
-  const { id: player, state } = playerOf(w)!;
+  const { state } = playerOf(w)!;
   const bid = state.bids[bidId];
   if (bid === undefined) return 'notFound';
   if (!Number.isSafeInteger(shares) || shares < 1 || shares > bid.shares) return 'invalidAmount';
   const c = w.companies[bid.companyId];
   if (c === undefined) return 'notFound';
-  if (c.listed || isDecidingExit(w, c.id) || knowsOfBidFor(w, c.id)) return 'notAllowed';
-  // Shares up for sale are promised to whoever takes them at that price.
-  if (shares > (c.shares[player] ?? 0) - sharesForSale(w, c.id)) return 'insufficientShares';
+  if (c.listed || isDecidingExit(w, c.id)) return 'notAllowed';
+  if (knowsOfBidFor(w, c.id)) return 'purchaseKnown';
+  const block = saleBlock(w, c, shares);
+  if (block !== null) return block;
   // The buyer has spent the money since: what they can still pay for stays on offer.
   if (shares * bid.pricePerShare > balance(w, bid.buyerId)) return 'buyerShort';
   delete state.bids[bidId];

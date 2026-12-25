@@ -2,15 +2,18 @@
 import { isoFromDay, yearsBetween } from '../calendar';
 import { companiesOf, stake } from '../captable';
 import { mostToSubscribe } from '../inside';
+import type { TradesOnceLeft } from '../inside';
 import { estimate, eyesOn, growthTrend, middle } from '../knowledge';
 import { personName } from '../people';
-import { playerOf } from '../playerBooks';
+import { lockedShares, playerOf } from '../playerBooks';
 import { proRataOf } from '../rounds';
 import { PUBLIC, WORLD } from '../types';
-import type { BuyOffer, Company, Estimate, Id, Listing, PlayerState, Round, SectorPhase, World } from '../types';
+import type { BuyOffer, Company, Estimate, Id, Listing, PlayerState, Round, SectorPhase, Setback, TradingBlock, World } from '../types';
 import { companyOf, mulDiv } from '../util';
-import type { AcquirerView, CompanyRow, ListingView, OfferView, PositionView, RoundOffer, RoundView } from '../viewTypes';
+import type { AcquirerView, CompanyRow, ListingView, OfferView, PositionView, RoundOffer, RoundView, TradesOnceLeftView, TradingBlockView } from '../viewTypes';
 
+/** Days before something that waits for the player ends when they are told of it again. */
+export const REMINDER_DAYS = 5;
 /** The name of the public, for the interface to translate. */
 const PUBLIC_NAME = 'public';
 export const byItalian = new Intl.Collator('it').compare;
@@ -66,6 +69,11 @@ export function roundsAwaiting(w: World, obs: Id): Round[] {
 
 export const roundViewsAwaiting = (w: World, obs: Id) =>
   roundsAwaiting(w, obs).map((r) => roundView(w, obs, companyOf(w, r.companyId))!);
+
+/** The setbacks that wait for a choice of the player's, by ascending id; none for any other observer. */
+export function setbacksAwaiting(w: World, obs: Id): Setback[] {
+  return (stateOf(w, obs)?.gameOver ?? true) ? [] : Object.values(w.setbacks);
+}
 
 const VERDICTS: RoundOffer['verdict'][] = ['below', 'within', 'above'];
 
@@ -151,14 +159,16 @@ export function offerView(w: World, o: BuyOffer): OfferView {
 /** Since when the observer has held shares of the company, what they have paid, and how long ago the player paid for them. */
 export function heldFor(
   w: World, obs: Id, state: PlayerState, companyId: Id,
-): Pick<PositionView, 'heldSinceIso' | 'heldDays' | 'dividends' | 'costDays'> {
+): Pick<PositionView, 'heldSinceIso' | 'heldDays' | 'dividends' | 'costDays' | 'locked'> {
   const since = w.heldSince[`${obs}:${companyId}`];
   const paidOn = state.costDay[companyId];
+  const locked = lockedShares(w, companyOf(w, companyId));
   return {
     heldSinceIso: since === undefined ? null : isoFromDay(since),
     heldDays: since === undefined ? null : w.day - since,
     dividends: since === undefined ? 0 : (state.received[companyId]?.net ?? 0),
     costDays: paidOn === undefined ? null : w.day - paidOn,
+    locked: locked === null ? null : { shares: locked.shares, untilIso: isoFromDay(locked.until) },
   };
 }
 
@@ -189,4 +199,16 @@ export function publicValue(w: World, c: Company): Estimate {
 export function stateOf(w: World, obs: Id) {
   const player = playerOf(w);
   return player?.id === obs ? player.state : null;
+}
+
+export const blockView = ({ why, left, day, dayIs }: TradingBlock): TradingBlockView =>
+  ({ why, left, dayIso: day === null ? null : isoFromDay(day), dayIs });
+
+export function tradesLeftView(then: TradesOnceLeft | null): TradesOnceLeftView | null {
+  if (then === null) return null;
+  const { block, open } = then;
+  return {
+    block: block === null ? null : blockView(block),
+    open: open === null ? null : { untilIso: isoFromDay(open.until), againIso: isoFromDay(open.again) },
+  };
 }

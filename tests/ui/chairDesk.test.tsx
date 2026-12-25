@@ -8,7 +8,8 @@ import { Deals } from '../../src/ui/screens/Deals';
 import { Decisions } from '../../src/ui/screens/Decisions';
 import { useStore } from '../../src/ui/store';
 import { RULES, answerAll, companyView, fakeClient, giveSize, governance, motion, position, round, seat, settle } from './helpers';
-import { CANDIDATES } from './samples/career';
+import { CANDIDATES, CAREER } from './samples/career';
+import { POST_PREVIEW } from './samples/jobs';
 import { COMPANY_BLOCKED, COMPANY_BLOCKED_AT_RISK, COMPANY_BLOCKED_BY_ITEM, COMPANY_FROM_INSIDE } from './samples/company';
 import { ITEM_FOR_CHAIR, PROTECTED_ITEM } from './samples/motion';
 
@@ -66,9 +67,10 @@ describe('the desk of the Chair', () => {
     clean();
   });
 
-  test('is not there for who only has somebody sitting in their right', async () => {
+  test('is not there for who only has somebody sitting in their right: only the seat they may take back', async () => {
     await page(alfa({ isMe: false }));
     expect(screen.queryByTestId('chair-desk')).toBeNull();
+    expect(screen.getByTestId('seat-delegated')).toBeTruthy();
   });
 
   test('comes after a vote that is open now, and before the items that wait for their meeting', async () => {
@@ -83,7 +85,7 @@ describe('the desk of the Chair', () => {
     await answerAll(asked, {
       company: alfa({ isChair: true }, { openMotions: [ITEM_FOR_CHAIR] }), portfolio: [], rules: RULES,
       decisions: {
-        open: [], board: [], asked: [], rounds: [], recent: [{ ...sale, status: 'rejected' }], autoPauseOnDecision: true, pauseThreshold: 0,
+        open: [], board: [], asked: [], rounds: [], recent: [{ ...sale, status: 'rejected' }], setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0, pauseOnOffers: true,
       },
     });
     expect(screen.queryByRole('button', { name: 'Contrario' })).toBeNull();
@@ -142,6 +144,19 @@ describe('the desk of the Chair', () => {
     expect(screen.getByRole('dialog').textContent).toContain('Nora Galli');
     await confirm();
     expect(commands).toEqual([{ c: 'proposeMotion', companyId: 20, kind: 'replaceCeo', personId: 501 }]);
+    clean();
+  });
+
+  test('lets them put themself forward to lead it, saying what it takes', async () => {
+    const { commands, asked } = await page(alfa({}));
+    fireEvent.click(desk().getByRole('button', { name: 'Proponi te' }));
+    await answerAll(asked, { jobPreview: POST_PREVIEW, career: CAREER });
+    const said = screen.getByRole('dialog').textContent!;
+    expect(said).toContain('il consiglio di Alfa voterà se affidarti la guida');
+    expect(said).toContain('Attenzione che prende');
+    await confirm();
+    expect(commands).toEqual([{ c: 'proposeMotion', companyId: 20, kind: 'replaceCeo', personId: 1 }]);
+    expect(desk().getByRole('status').textContent).toContain('Hai proposto te');
     clean();
   });
 
@@ -215,7 +230,7 @@ describe('the desk of the Chair', () => {
     await page(alfa({}));
     expect(desk().queryByRole('button', { name: 'Lascia la presidenza' })).toBeNull();
     fireEvent.click(desk().getByRole('button', { name: 'Lascia il consiglio' }));
-    expect(screen.getByRole('dialog').textContent).toContain('che vota per te. Per ora non potrai riprenderlo di persona.');
+    expect(screen.getByRole('dialog').textContent).toContain('che vota sì a quello che chiedi tu e sul resto decide con la sua testa. Potrai riprenderlo di persona finché avrai le azioni che ti danno il posto, ma non prima dei voti della prossima riunione.');
   });
 
   test.each([
@@ -230,6 +245,25 @@ describe('the desk of the Chair', () => {
     fireEvent.click(desk().getByRole('button', { name: 'Lascia il consiglio' }));
     expect(screen.getByRole('dialog').textContent).toMatch(typeof said === 'string' ? new RegExp(said) : said);
     clean();
+  });
+
+  test('does not ask who leads it who should', async () => {
+    await page(alfa({}));
+    expect(screen.getByTestId('chair-desk').textContent).toContain('Chi deve guidarla');
+    cleanup();
+    await page(alfa({}, { delegation: { hiring: true, funding: true } }));
+    expect(screen.getByTestId('chair-desk').textContent).not.toMatch(/chi deve guidar/i);
+  });
+
+  test('tells who works there too that they go on seeing it from inside', async () => {
+    const leaving = () => screen.getByRole('dialog').textContent;
+    await page(alfa({}));
+    fireEvent.click(desk().getByRole('button', { name: 'Lascia il consiglio' }));
+    expect(leaving()).toContain('non vedrai più l’azienda da dentro');
+    cleanup();
+    await page(alfa({}, { delegation: { hiring: true, funding: true } }));
+    fireEvent.click(desk().getByRole('button', { name: 'Lascia il consiglio' }));
+    expect(leaving()).not.toContain('non vedrai più l’azienda da dentro');
   });
 
   test('keeps the keyboard at the desk once something has been done: on what is said of it', async () => {
@@ -255,8 +289,8 @@ describe('the desk of the Chair', () => {
     const { asked, commands } = fakeClient();
     render(<Decisions />);
     const view: DecisionsView = {
-      open: [], board: [ITEM_FOR_CHAIR, PAY, { ...PAY, id: 40, companyId: 30, companyName: 'Beta', deferral: null }], asked: [], recent: [], rounds: [],
-      autoPauseOnDecision: true, pauseThreshold: 0,
+      open: [], board: [ITEM_FOR_CHAIR, PAY, { ...PAY, id: 40, companyId: 30, companyName: 'Beta', deferral: null }], asked: [], agenda: [], recent: [], rounds: [], setbacks: [], challenges: [],
+      autoPauseOnDecision: true, pauseThreshold: 0, pauseOnOffers: true,
     };
     await answerAll(asked, { decisions: view, portfolio: [] });
     const agendas = screen.getAllByTestId('agenda');
@@ -329,14 +363,14 @@ describe('the block on trades of who has a post', () => {
 
   test('gives the reason of an open decision for what it is, and says what must happen first', async () => {
     await page(listed(COMPANY_BLOCKED_BY_ITEM));
-    expectBlocked('Compra', 'mentre c’è una decisione aperta');
+    expectBlocked('Compra', 'Il consiglio ha una decisione aperta');
     expect(screen.getByTestId('trading-block').textContent).toContain('Potrai farlo quando sarà chiusa');
     expect(screen.getByTestId('trading-block').textContent).not.toMatch(/superata|\d{4}/);
   });
 
   test.each([
     ['quarter', '2027-04-01', 'exact', /Hai lasciato da poco.*Potrai farlo dal 1 apr 2027\./],
-    ['item', '2027-04-15', 'latest', /Quando hai lasciato il consiglio.*Potrai farlo al più tardi dal 15 apr 2027\./],
+    ['item', '2027-04-15', 'latest', /Quando hai lasciato il tuo incarico.*Potrai farlo al più tardi dal 15 apr 2027\./],
     ['atRisk', '2027-04-15', 'latest', /Quando hai lasciato.*superata.*Potrai farlo al più tardi dal 15 apr 2027\./],
   ] as const)('tells who has left what is true of them: %s', async (why, dayIso, dayIs, said) => {
     await page(listed({ ...COMPANY_BLOCKED, tradingBlock: { why, left: true, dayIso, dayIs } }));
@@ -391,7 +425,7 @@ describe('the block on trades of who has a post', () => {
     const { asked } = fakeClient();
     render(<Decisions />);
     const rounds = [round({ myPreemption: 2_000_00, most: 2_000_00 })];
-    await answerAll(asked, { decisions: { open: [], board: [], asked: [], recent: [], rounds, autoPauseOnDecision: true, pauseThreshold: 0 }, portfolio: [] });
+    await answerAll(asked, { decisions: { open: [], board: [], asked: [], recent: [], rounds, setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0, pauseOnOffers: true }, portfolio: [] });
     expect(screen.getByTestId('open-rounds').textContent).toContain('Per il tuo incarico ora non puoi sottoscrivere di più.');
     cleanup();
     const deals = fakeClient();

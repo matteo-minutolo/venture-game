@@ -26,7 +26,7 @@ const pack = () => loadDataPack(rawFittizioIt);
  * like the log, the fingerprints are the same as before, so nothing else has moved.
  */
 const fingerprint = (w: World) => createHash('sha256')
-  .update(JSON.stringify({ ...w, pack: null, version: 0, scale: undefined, attention: null, news: null, stories: undefined }))
+  .update(JSON.stringify({ ...w, pack: null, version: 0, scale: undefined, attention: null, news: null, stories: undefined, nextWorkId: undefined, setbacks: undefined }))
   .digest('hex');
 
 /**
@@ -55,20 +55,20 @@ const fingerprint = (w: World) => createHash('sha256')
 const BEFORE = [
   {
     seed: 7, scale: 0.3, days: 1200,
-    created: 'ca27d59a335b5c373cdce975617ebd3f239ca8aceeb208d72c562ea37fe244ce',
-    later: 'c9059db8e73efecdff6eb1a97c246317d2fe8e9ac05897eecd8fcf2ed13368d0',
+    created: '20e4d727f27068db87e3aaff63dffc292313795b92c76cfd0f1e8a38f090218e',
+    later: '81e60f2685aff9259e0cff844ee80bea4161758f879366e38382b95767a6dfae',
   },
   {
     seed: 1, scale: 1, days: 400,
-    created: 'ba3bed20cd7d8c19c64f68916ae7ded18b8659061aa3f84f733f65a38caae899',
-    later: 'fafadae59deb31ba060fe4ef30914ccfacf5f5f89b69782f02c70e71db8a9448',
+    created: 'fd2c732468757a287c053378b472fc03a167cc4d7ab379c216b2ed0a8aaf66ed',
+    later: 'e222d357889d2fd23b134aba744de3313a9dac3631d4170c96405d6447bfab4c',
   },
 ];
 
 describe('a world without a player', () => {
   for (const { seed, scale, days, created, later } of BEFORE) {
-    // PROVISIONAL: taken on 25 December 2026 with the provisional balance of delivery B1, since new people have five abilities
-    // and one draw less (docs/calibrazione-strato-2b.md). The full calibration at the end of delivery B2 takes them once more.
+    // Taken on 25 December 2026 with the calibration of the whole of delivery 2B (docs/calibrazione-strato-2b.md): new people have
+    // five abilities, boards are paid, setbacks and whoever may overtake a company are answered in every world, player or not.
     it(`is the one it has always been (seed ${seed}, scale ${scale}, ${days} days)`, () => {
       const w = createWorld(pack(), { seed, scale });
       expect(fingerprint(w)).toBe(created);

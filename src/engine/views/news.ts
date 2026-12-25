@@ -2,6 +2,7 @@
 import { isoFromDay } from '../calendar';
 import { holdersOf, isFounder } from '../captable';
 import { personName, whoIs } from '../people';
+import { holdsPost } from '../roles';
 import { courseCounts } from '../teamViews';
 import type { Company, Id, News, NewsKind, World } from '../types';
 import type { NewsView } from '../viewTypes';
@@ -47,6 +48,16 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   challenged: { open: ['name'], money: [] },
   overtaken: { open: ['name'], money: [] },
   heldOff: { open: ['name'], money: [] },
+  // About the working life of the player: nobody else has such news. `kind` and `area` say which post.
+  jobOffered: { open: ['kind', 'area', 'payM', 'offerId'], money: [] },
+  jobOfferClosed: { open: ['kind', 'area', 'reason'], money: [] },
+  applicationAnswered: { open: ['kind', 'area', 'outcome', 'reason'], money: [] },
+  postLost: { open: ['kind', 'area', 'how', 'why'], money: [] },
+  shortOfCash: { open: ['delegated'], money: [] },
+  purchaseEnded: { open: ['targetId', 'target', 'outcome', 'reason'], money: [] },
+  // Of any company, told as widely as the comment on `NewsKind` says.
+  setbackOpened: { open: ['def'], money: [] },
+  setbackSettled: { open: ['def', 'option', 'result', 'by'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
 };
 
@@ -82,17 +93,32 @@ function newsDetails(w: World, obs: Id, n: News): News['data'] {
   const { open, money } = NEWS_KEYS[n.kind];
   const allowed = maySeeMoney(w, obs, n) ? [...open, ...money] : open;
   const details = Object.fromEntries(Object.entries(n.data).filter(([key]) => allowed.includes(key)));
-  if (details.how !== undefined && !mayKnowWhy(w, obs, n)) delete details.how;
+  if (details.how !== undefined && !mayKnowWhy(w, obs, n)) {
+    delete details.how;
+    delete details.why;
+  }
   return details;
 }
 
+/** Whether the observer hears of a setback: who was to choose, and who has shares or a post there today; the others only how it ended, on the market. */
+function hearsOfSetback(w: World, obs: Id, n: News): boolean {
+  if (n.concernsPlayer && obs === w.playerId) return true;
+  const company = n.companyId === null ? undefined : w.companies[n.companyId];
+  if (company !== undefined && ((company.shares[obs] ?? 0) > 0 || holdsPost(w, obs, company.id))) return true;
+  // One that was not the player's is in the log only if everybody was told.
+  return n.kind === 'setbackSettled' && (!n.concernsPlayer || company?.listed === true);
+}
+
 /**
- * Whether an entry of the log is told at all. Not a change of course in a game where
- * the course changes nothing (one begun before courses): it would be news of nothing.
+ * Whether an entry of the log is told to the observer at all. Not a change of course in a game
+ * where the course changes nothing (one begun before courses): it would be news of nothing.
  */
-function isTold(w: World): (n: News) => boolean {
+function isTold(w: World, obs: Id): (n: News) => boolean {
   const course = courseCounts(w);
-  return (n) => course || n.kind !== 'courseChanged';
+  return (n) => {
+    if (n.kind === 'setbackOpened' || n.kind === 'setbackSettled') return hearsOfSetback(w, obs, n);
+    return course || n.kind !== 'courseChanged';
+  };
 }
 
 /** The persons who have been there since the beginning, by name. */
@@ -131,7 +157,7 @@ export function newsView(
   onlyMine: boolean,
   kinds: NewsKind[] = [],
 ): { total: number; rows: NewsView[] } {
-  const told = isTold(w);
+  const told = isTold(w, obs);
   const found = w.news
     .filter((n) => (!onlyMine || n.concernsPlayer) && (!kinds.length || kinds.includes(n.kind)) && told(n))
     .reverse();
@@ -142,7 +168,7 @@ export function newsView(
 
 export function companyNews(w: World, obs: Id, companyId: Id): NewsView[] {
   const found: NewsView[] = [];
-  const told = isTold(w);
+  const told = isTold(w, obs);
   for (let i = w.news.length - 1; i >= 0 && found.length < COMPANY_NEWS; i--) {
     const n = w.news[i]!;
     if (n.companyId === companyId && told(n)) found.push(newsItem(w, obs, n));

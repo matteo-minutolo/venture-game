@@ -246,7 +246,7 @@ describe('views', () => {
     ignoreReputation(w);
     expect(headerView(w, WORLD)).toEqual({
       dateIso: '2027-05-15', day: w.day, cash: 0, netWorth: { low: 0, high: 0, exact: true },
-      pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], gameOver: false,
+      pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], pendingOfferIds: [], pendingSetbackIds: [], gameOver: false,
     });
     const h = headerView(w, holder);
     expect(h.netWorth.exact).toBe(false);
@@ -442,6 +442,14 @@ describe('views', () => {
       execHired: ['name', 'area'],
       execLeft: ['name', 'area'],
       courseChanged: ['course'],
+      jobOffered: ['kind', 'area', 'payM', 'offerId'],
+      jobOfferClosed: ['kind', 'area', 'reason'],
+      applicationAnswered: ['kind', 'area', 'outcome', 'reason'],
+      postLost: ['kind', 'area'],
+      shortOfCash: ['delegated'],
+      purchaseEnded: ['targetId', 'target', 'outcome', 'reason'],
+      setbackOpened: ['def'],
+      setbackSettled: ['def', 'option', 'result', 'by'],
       chairElected: ['name'],
       seatChanged: ['change', 'seats'],
     };
@@ -451,13 +459,16 @@ describe('views', () => {
       'quality', 'constructor', 'side', 'amount', 'what', 'reason',
       'paid', 'refunded', 'gross', 'tax', 'net', 'bidId', 'buyerId', 'covers', 'sectorId', 'phase', 'how',
       'change', 'seats', 'from', 'area', 'course', 'year', 'bought', 'sold', 'forced', 'ratio',
+      'kind', 'payM', 'offerId', 'def', 'option', 'result', 'by', 'why', 'delegated', 'targetId', 'target',
     ];
     const data = Object.fromEntries(KEYS.map((k) => [k, 1]));
     const { w, outsider, priv } = setup();
     for (const kind of [...Object.keys(PUBLIC_KEYS), 'unheardOf'] as NewsKind[]) {
       addNews(w, { kind, companyId: priv.id, personId: null, data });
       const expected = PUBLIC_KEYS[kind] ?? [];
-      const seen = [newsView(w, outsider, 0, 1, false).rows[0]!, companyView(w, outsider, priv.id).news[0]!];
+      // Only who holds shares or works there hears that something has happened.
+      const obs = kind === 'setbackOpened' ? priv.ceoId : outsider;
+      const seen = [newsView(w, obs, 0, 1, false).rows[0]!, companyView(w, obs, priv.id).news[0]!];
       for (const n of seen) expect(Object.keys(n.data).sort(), kind).toEqual([...expected].sort());
     }
   });

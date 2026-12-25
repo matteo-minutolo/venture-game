@@ -18,10 +18,11 @@ import { seesFromWithin } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { tradeListed } from './listed';
 import { addNews } from './news';
-import { cancelListing, cancelOffer, sharesForSale } from './pending';
+import { wasPaidToday } from './pay';
+import { cancelListing, cancelOffer } from './pending';
 import { createPerson } from './people';
 import {
-  onPlayerPurchase, playerEscrow, playerOf, playerShortfall, sellPrivate,
+  onPlayerPurchase, playerEscrow, playerOf, playerShortfall, saleBlock, sellPrivate,
 } from './playerBooks';
 import { hash01 } from './rng';
 import { askSeat, commit, withdraw } from './rounds';
@@ -106,6 +107,9 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     netWorthHistory: [],
     longWorth: [],
     careerHistory: [],
+    jobOffers: {},
+    applications: {},
+    delegated: {},
   };
   return person.id;
 }
@@ -118,7 +122,7 @@ export function subscribeRound(w: World, player: Id, roundId: Id, amount: Cents,
   const round = w.rounds[roundId];
   if (round === undefined) return refuse('notFound');
   // Whoever sits where a bid for the company is being decided knows what its new shares will be paid.
-  if (round.status === 'open' && knowsOfBidFor(w, round.companyId)) return refuse('notAllowed');
+  if (round.status === 'open' && knowsOfBidFor(w, round.companyId)) return refuse('purchaseKnown');
   if (round.status === 'open') {
     // What was put in before stands, as it does for who would take it back.
     const most = mostToSubscribe(w, round, player);
@@ -175,7 +179,8 @@ export function offerBuyPrivate(
   const canSell = w.persons[sellerId] !== undefined || w.funds[sellerId] !== undefined;
   if (company.listed || !canSell || sellerId === player) return refuse('notAllowed');
   // Whoever knows what is about to be paid for the company would trade without risk.
-  if (isDecidingExit(w, companyId) || knowsOfBidFor(w, companyId)) return refuse('notAllowed');
+  if (isDecidingExit(w, companyId)) return refuse('notAllowed');
+  if (knowsOfBidFor(w, companyId)) return refuse('purchaseKnown');
   if (isBound(w, player, companyId)) return refuse('insiderPeriod');
   const isOpen = Object.values(state.offers).some(
     (o) => o.companyId === companyId && o.sellerId === sellerId,
@@ -205,10 +210,11 @@ export function listForSale(
   if (!Number.isSafeInteger(shares * pricePerShare)) return refuse('invalidAmount');
   const company = w.companies[companyId];
   if (company === undefined) return refuse('notFound');
-  if (company.listed || isDecidingExit(w, companyId) || knowsOfBidFor(w, companyId)) return refuse('notAllowed');
+  if (company.listed || isDecidingExit(w, companyId)) return refuse('notAllowed');
+  if (knowsOfBidFor(w, companyId)) return refuse('purchaseKnown');
   if (isBound(w, player, companyId)) return refuse('insiderPeriod');
-  const free = (company.shares[player] ?? 0) - sharesForSale(w, companyId);
-  if (shares > free) return refuse('insufficientShares');
+  const block = saleBlock(w, company, shares);
+  if (block !== null) return refuse(block);
   const id = newId(w);
   state.listings[id] = { id, companyId, shares, pricePerShare, openedDay: w.day };
   return OK;
@@ -361,12 +367,12 @@ function recordNetWorth(w: World, player: Id, state: PlayerState, day: Day): voi
   if (state.netWorthHistory.length > MAX_NET_WORTH_POINTS) state.netWorthHistory.shift();
 }
 
-/** Salary and living costs, what happens to who has been out of cash for too long, then new bids. */
+/** The salary of the game, if no post of theirs has paid them, and living costs; what happens to who has been out of cash for too long, then new bids. */
 export function stepPlayerMonth(w: World): void {
   const player = playerOf(w);
   if (player === null || player.state.gameOver) return;
   const { id, state } = player;
-  transfer(w, WORLD, id, state.salaryM, 'salary');
+  if (!wasPaidToday(w)) transfer(w, WORLD, id, state.salaryM, 'salary');
   transfer(w, id, WORLD, w.pack.params.lifestyles[state.lifestyle], 'living');
   state.negativeMonths = playerShortfall(w) > 0 ? state.negativeMonths + 1 : 0;
   if (state.negativeMonths >= FORCED_SALE_MONTHS) settleShortfall(w);

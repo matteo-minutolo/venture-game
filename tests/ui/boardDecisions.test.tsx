@@ -27,7 +27,7 @@ afterEach(() => {
 const nextDay = () => act(() => useStore.setState(({ header }) => ({ header: { ...header!, day: (header?.day ?? 0) + 1 } })));
 
 const decisions = (change: Partial<DecisionsView>): DecisionsView => ({
-  open: [], board: [], asked: [], recent: [], rounds: [], autoPauseOnDecision: true, pauseThreshold: 0.01, ...change,
+  open: [], board: [], asked: [], agenda: [], recent: [], rounds: [], setbacks: [], challenges: [], autoPauseOnDecision: true, pauseThreshold: 0.01, pauseOnOffers: true, ...change,
 });
 
 /** An item of the board of Alfa, where the player has one of five seats; the Chair has said yes, another no. */
@@ -119,6 +119,14 @@ describe('the decisions of the two bodies', () => {
     expect(within(first!).queryByRole('button', { name: 'Favorevole' })).toBeNull();
     expect(first!.textContent).toContain('Potrai votare dal giorno della riunione.');
     expect(commands).toEqual([]);
+  });
+
+  test('of new capital says the price somebody asked for, and what a low one means for who asked it', async () => {
+    const round = { kind: 'capitalIncrease', summary: { targetAmount: 100_000_00, pricePerShare: 9_50, onlyMyPart: 1 } } as const;
+    await show(decisions({ board: [item(round)] }));
+    const said = screen.getByTestId('motion-card').textContent!.replace(/\s/g, ' ');
+    expect(said).toContain('Prezzo chiesto per azione€ 9,50');
+    expect(said).toContain('potrai comprare solo la tua parte');
   });
 
   test('says that the Chair may not put off what most directors ask for', async () => {
@@ -303,17 +311,23 @@ describe('asking as a shareholder', () => {
 
   test('says why a seat as an independent cannot be asked for, or nobody removed', () => {
     fakeClient();
-    const full = holder();
+    const room = (reason: 'seated' | 'delegateSits' | 'noFreeSeat') => ({ independentAsk: { available: false, reason } as const });
+    const full = holder({ governance: governance(room('noFreeSeat')) });
     const { unmount } = render(<ProposeVote row={full.row!} view={full} />);
     expect(rowOf('Il tuo ingresso in consiglio come indipendente').textContent).toContain('In consiglio non ci sono posti liberi.');
     unmount();
     const board = governance().board!;
     const mine = { ...board, size: 7, seats: [seat(1, 'Anna Bruni', { isMe: true, mine: true }), seat(300, 'Ugo Riva')], mine: 1 };
-    const seated = holder({ governance: governance({ board: mine }) });
+    const seated = holder({ governance: governance({ board: mine, ...room('seated') }) });
     const again = render(<ProposeVote row={seated.row!} view={seated} />);
     expect(rowOf('Il tuo ingresso in consiglio come indipendente').textContent).toContain('Hai già un posto in questo consiglio.');
     expect(rowOf('Revoca di un consigliere indipendente').textContent).toContain('In consiglio non siede nessun consigliere indipendente.');
     again.unmount();
+    const theirs = { ...mine, seats: [seat(314, 'Tina Vero', { mine: true, principal: { id: 1, name: 'Anna Bruni' } }), seat(300, 'Ugo Riva')] };
+    const left = holder({ governance: governance({ board: theirs, ...room('delegateSits') }) });
+    const away = render(<ProposeVote row={left.row!} view={left} />);
+    expect(rowOf('Il tuo ingresso in consiglio come indipendente').textContent).toContain('ci siede una persona di fiducia');
+    away.unmount();
     const none = holder({ governance: governance({ board: null }), proposals: { ...full.proposals, appointIndependent: NOT } });
     render(<ProposeVote row={none.row!} view={none} />);
     expect(rowOf('Revoca di un consigliere indipendente').textContent).toContain('Questa azienda non ha un consiglio.');

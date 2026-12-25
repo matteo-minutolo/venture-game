@@ -122,7 +122,7 @@ function isInOwnHands(w: World, personId: Id, holderId: Id, asked = new Set<Id>(
 
 /**
  * Shares have been sold. To be called once they are paid for and before they leave the
- * seller; `heldDays` is null when nobody remembers the day of the purchase.
+ * seller, and only for shares that were bought; `heldDays` is null when nobody remembers the day of the purchase.
  */
 export function onRealisedGain(w: World, sale: {
   personId: Id; companyId: Id; buyerId: Id; cost: Cents; proceeds: Cents; heldDays: number | null;

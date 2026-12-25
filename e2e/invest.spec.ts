@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { nextToFail } from './doomed';
-import { dateOf, newGame, openWorld } from './helpers';
+import { dateOf, newGame, openWorld, runTill } from './helpers';
 
 test('invest in a round and see it in the portfolio', async ({ page }) => {
   const errors: string[] = [];
@@ -167,8 +167,7 @@ test('company page survives the company ending', async ({ page }) => {
   await expect(page.getByTestId('company-name')).toHaveText(doomed);
   await expect(page.getByTestId('action-panel')).toBeVisible();
 
-  await page.keyboard.press('3');
-  await expect(page.getByTestId('company-ended')).toBeVisible({ timeout: 60_000 });
+  await runTill(page, () => page.getByTestId('company-ended').isVisible());
   await expect(page.getByTestId('action-panel')).toHaveCount(0);
   await expect(page.getByTestId('company-name')).toHaveText(doomed);
 });

@@ -10,10 +10,14 @@ import { addMonths } from './calendar';
 import { fameOf } from './fame';
 import { runwayMonths } from './financials';
 import {
-  addBacker, aiVote, deferItem, holderFavours, isCandidacy, isDecidingExit, isInTrouble, openMotion, pendingMotions, poorIsEnough,
+  addBacker, aiVote, deferItem, holderFavours, isCandidacy, isConflicted, isDecidingExit, isFairPrice, isInTrouble, openMotion, pendingMotions,
+  poorIsEnough,
 } from './governance';
-import { abilityStars } from './knowledge';
-import { canStillOffer } from './mna';
+import { abilityStars, averagePersonStars } from './knowledge';
+import { aiEstimateValue } from './investors';
+import { offerSeats } from './jobs';
+import { keepsCourse, keepsPay } from './mandate';
+import { askedPerShare, canStillAsk, canStillOffer } from './mna';
 import { salaryFor } from './pay';
 import { openProposal, proposalBlock, recentRejections } from './proposals';
 import type { RecentRejections } from './proposals';
@@ -21,9 +25,12 @@ import { hasDirectors, seatOf } from './roles';
 import { mayChangeCourse, wantedCourse } from './team';
 import { COURSES, PUBLIC, WORLD } from './types';
 import type { Company, Id, Motion, MotionKind, World } from './types';
+import { annualProfit } from './valuation';
 
 /** Days a CEO is given before their board asks whether they should go. */
 const CEO_TRIAL_DAYS = 365;
+/** Days for which a board that has refused somebody as its Chair does not put them forward again. */
+const CHAIR_REST_DAYS = 365;
 /** What the largest shareholder run by the game may ask for, the gravest first: one thing a quarter. */
 const HOLDER_ASKS = ['liquidation', 'seekSale', 'replaceCeo'] as const;
 
@@ -49,13 +56,14 @@ const answer = (yes: boolean) => (yes ? 'yes' : 'no');
 /**
  * The vote of a director run by the game. Null (they say nothing) for the player,
  * and for whoever sits in the player's right beside them until the player has voted:
- * then they vote the same. Where the player has left the room to them, they vote as
- * whoever sits in anybody else's right.
+ * then they vote the same. Where the player has left the room to them, they are for what
+ * the player has asked for, and on the rest vote as whoever sits in anybody else's right.
  *
  * Whoever leads the company, and whoever sits in their right, is against their own
  * removal whatever they think of themself: nobody learns from that vote how good
  * they are. A seat held in a holder's right votes as the holder judges; an
- * independent by what they see of the CEO and of the cash.
+ * independent by what they see of the CEO and of the cash. Nobody votes for the player
+ * on what the player may not vote on.
  */
 export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' | null {
   const c = w.companies[m.companyId];
@@ -66,12 +74,16 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
     if (directorId === player || w.persons[directorId]?.isPlayer === true) return null;
     if (seat.holderId === player && seatOf(c, player) !== null) return m.votes[player] ?? null;
   }
+  if (isConflicted(w, m, directorId)) return null;
+  if (player !== null && seat.holderId === player && isPlayersWish(m, player)) return 'yes';
   const { board } = w.pack.params.team;
+  // What a CEO asks for, as the player does: those run by the game leave it to their board.
+  const isAsked = m.proposerId !== null && m.proposerId === c.ceoId;
   switch (m.kind) {
     case 'course':
-      return answer(COURSES[m.payload.course!] === wantedCourse(w, c));
+      return answer(COURSES[m.payload.course!] === wantedCourse(w, c) || (isAsked && trustsCeo(w, c, directorId)));
     case 'ceoPay':
-      return 'yes';
+      return answer(!isAsked || m.payload.payM! <= salaryFor(w, c, c.ceoId, 'ceo') || canBeGenerous(w, c));
     case 'electChair': {
       const candidate = m.payload.personId!;
       // Whoever stands for an empty chair is weighed against who the game would have put there.
@@ -79,6 +91,8 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
       return answer(fameOf(w, candidate) >= fameOf(w, chair ?? candidate));
     }
     case 'acquire':
+      // Asked for by the player, whoever leads now: the offer is on what they think it is worth.
+      if (m.proposerId !== null) return answer(isGoodPurchase(w, m, directorId));
       return answer(canStillOffer(w, c.id, m.payload.targetId!, m.payload.premiumPermille!));
     case 'replaceCeo':
       if (directorId === c.ceoId || seat.holderId === c.ceoId) return 'no';
@@ -87,7 +101,7 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
       return answer(mid(abilityStars(w, directorId, c.ceoId, 'lead')) < board.poorCeoStars && poorIsEnough(w, c));
     case 'capitalIncrease':
       if (seat.holderId !== null) return answer(holderFavours(w, c, m, seat.holderId));
-      return answer(runwayMonths(w, c) < w.pack.params.roundRunwayTriggerMonths);
+      return answer(runwayMonths(w, c) < w.pack.params.roundRunwayTriggerMonths && isFairPrice(w, c, m, directorId));
     case 'dividend':
       return seat.holderId === null ? 'yes' : answer(holderFavours(w, c, m, seat.holderId));
     // Matters of the shareholders: no board votes on them.
@@ -99,6 +113,30 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
     case 'revokeIndependent':
       return null;
   }
+}
+
+/** Whether the player has put the item on the table, or asked for it when it was there already: a change of course only if for the same. */
+function isPlayersWish({ proposerId, asked, payload }: Motion, player: Id): boolean {
+  return proposerId === player || (asked !== undefined && (asked.course === undefined || asked.course === payload.course));
+}
+
+/** Whether the director lets whoever leads the company choose its course: a CEO who looks no worse than most, of a company that is well. */
+function trustsCeo(w: World, c: Company, directorId: Id): boolean {
+  return !isInTrouble(w, c) && runwayMonths(w, c) >= w.pack.params.team.courseCashMonths
+    && mid(abilityStars(w, directorId, c.ceoId, 'lead')) >= averagePersonStars(w);
+}
+
+/** Whether the company can pay its CEO more than the post does: it is well, and could afford one more at its top. */
+function canBeGenerous(w: World, c: Company): boolean {
+  return !isInTrouble(w, c) && (annualProfit(c) > 0 || runwayMonths(w, c) >= w.pack.params.team.hireMinRunwayMonths);
+}
+
+/** Whether the offer the player has asked for can be made, and is not more than the director would ever pay on top of what they think the target goes for. */
+function isGoodPurchase(w: World, m: Motion, directorId: Id): boolean {
+  const { targetId, premiumPermille } = m.payload as { targetId: Id; premiumPermille: number };
+  if (!canStillAsk(w, m.companyId, targetId, premiumPermille)) return false;
+  const most = aiEstimateValue(w, directorId, targetId) * (1 + w.pack.params.acquisitionPremium[1]);
+  return askedPerShare(w, w.companies[targetId]!, premiumPermille) * w.companies[targetId]!.sharesOutstanding <= most;
 }
 
 /**
@@ -138,24 +176,40 @@ function ceoIsFailing(w: World, c: Company): boolean {
   return isInTrouble(w, c);
 }
 
+/** Who has been refused as Chair in the last year, by company: read once for all of them, as there are motions by the thousand. */
+function refusedChairs(w: World): Map<Id, Id[]> {
+  const refused = new Map<Id, Id[]>();
+  for (const id of w.motionIds) {
+    const { companyId, kind, status, result, deadlineDay, payload } = w.motions[id]!;
+    if (kind !== 'electChair' || status !== 'rejected' || w.day - (result?.day ?? deadlineDay) >= CHAIR_REST_DAYS) continue;
+    const those = refused.get(companyId);
+    if (those === undefined) refused.set(companyId, [payload.personId!]);
+    else those.push(payload.personId!);
+  }
+  return refused;
+}
+
 /**
  * The items the board of the company opens at its quarterly meeting, each only if
  * none of its kind awaits an outcome: a Chair if it has none and somebody can take
  * the chair; the course, if the company would take another and may; the pay of the
  * CEO, if it is not what the post pays; the removal of a CEO who is failing, unless it
- * said no to that lately.
+ * said no to that lately. What the board has granted to a player who leads the company, a
+ * course or their pay, is left as it is for a while. Nobody is put forward to chair it for a year after a no. Nobody is put forward for a chair that has been offered to the player.
  */
-function openItems(w: World, c: Company, pending: Set<MotionKind>, rejections: RecentRejections): void {
+function openItems(
+  w: World, c: Company, pending: Set<MotionKind>, rejections: RecentRejections, refused: Id[], isChairOffered: boolean,
+): void {
   const board = c.board!;
-  if (board.chairId === null && !pending.has('electChair')) {
-    const personId = chairCandidate(w, c);
+  if (board.chairId === null && !isChairOffered && !pending.has('electChair')) {
+    const personId = chairCandidate(w, c, refused);
     if (personId !== null) openMotion(w, c.id, 'electChair', null, { personId });
   }
-  if (!pending.has('course') && mayChangeCourse(w, c)) {
+  if (!pending.has('course') && mayChangeCourse(w, c) && (!keepsCourse(w, c) || isInTrouble(w, c))) {
     const wanted = wantedCourse(w, c);
     if (wanted !== c.course) openMotion(w, c.id, 'course', null, { course: COURSES.indexOf(wanted) });
   }
-  if (!pending.has('ceoPay')) {
+  if (!pending.has('ceoPay') && !keepsPay(w, c)) {
     const payM = salaryFor(w, c, c.ceoId, 'ceo');
     if (payM !== c.ceoPayM) openMotion(w, c.id, 'ceoPay', null, { payM });
   }
@@ -239,14 +293,16 @@ function holderAsks(w: World, c: Company, rejections: RecentRejections): void {
 export function stepBoardsQuarter(w: World): void {
   // Nothing is rejected within this step: read once, it holds for every company.
   const rejections = recentRejections(w);
+  const refused = refusedChairs(w);
   for (const id of [...w.companyIds]) {
     const c = w.companies[id];
     if (c === undefined) continue;
     if (c.board !== null) {
       const pending = kindsPending(w, c);
-      if (hasDirectors(c)) openItems(w, c, pending, rejections);
+      const offered = offerSeats(w, c);
+      if (hasDirectors(c)) openItems(w, c, pending, rejections, refused.get(id) ?? [], offered.chair);
       // One candidate at a time: the shareholders name and remove who sits by nobody's right.
-      if (c.board.seats.length < c.board.size && !pending.has('appointIndependent')) {
+      if (c.board.seats.length < c.board.size && !offered.seat && !pending.has('appointIndependent')) {
         openMotion(w, c.id, 'appointIndependent', null, { personId: recruitDirector(w, c) });
       }
       if (hasDirectors(c)) deferItems(w, c);

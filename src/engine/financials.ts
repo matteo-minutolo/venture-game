@@ -10,8 +10,10 @@ import { fameSalesM, leadFame } from './fame';
 import { stepMarketView, stepNameFactor } from './knowledge';
 import { balance, transfer } from './ledger';
 import { customersLost, productAgeing, roomPush } from './longRun';
+import { keepsPay } from './mandate';
 import { addNews } from './news';
 import { payTeamMonth, salaryFor } from './pay';
+import { lasting } from './setbacks';
 import { recordStory } from './story';
 import { hash01, randNormal } from './rng';
 import { hasDirectors } from './roles';
@@ -24,7 +26,7 @@ const BURN_MONTHS = 3;
 /** Quality of an average company; the ability of average people is `averageAbility`. */
 const AVERAGE_QUALITY = 0.5;
 /** Quality never leaves these, as when a company is founded. */
-const QUALITY_RANGE = [0.02, 0.98] as const;
+export const QUALITY_RANGE = [0.02, 0.98] as const;
 
 const NEXT_STAGE = {
   idea: 'seed',
@@ -96,7 +98,7 @@ function revenueGrowth(w: World, c: Company, sector: Sector): number {
   // A large share makes growing harder, not shrinking: the only limit to a success is its market.
   if (expected > 0) expected *= (1 - c.marketShare) ** p.shareDamping;
   // Nothing at all in the first decades of a game.
-  expected += roomPush(w, c) - customersLost(w, c);
+  expected += roomPush(w, c) - customersLost(w, c) + lasting(w, c).growthM;
   const [min, max] = p.monthlyGrowthBand;
   const sd = p.noiseSd[c.stage] * w.pack.params.team.course[c.course].noise;
   return Math.min(max, Math.max(min, expected + randNormal(w, 0, sd)));
@@ -199,14 +201,15 @@ function improveProduct(w: World, c: Company): void {
 export function stepCompanyMonth(w: World, c: Company): void {
   const sector = sectorById(w.pack, c.sectorId);
 
-  // Without directors the CEO sets their own pay; where a board sits, only the board changes it.
-  if (!hasDirectors(c)) c.ceoPayM = salaryFor(w, c, c.ceoId, 'ceo');
+  // Without directors the CEO sets their own pay, which is the usual one unless the player has chosen
+  // another; where a board sits, only the board changes it.
+  if (!hasDirectors(c) && !keepsPay(w, c)) c.ceoPayM = salaryFor(w, c, c.ceoId, 'ceo');
   stepChallengeMonth(w, c);
   c.revenueM = nextRevenue(w, c, sector);
   c.employees = nextEmployees(w, c, sector);
   // The pay of those at the top is a cost like the others: in the accounts, hence in
   // the burn, the runway, the yearly profit and the value of an established company.
-  const pay = teamPayM(c);
+  const pay = teamPayM(w, c);
   c.costsM = monthlyCosts(w, c, sector) + pay;
   transfer(w, WORLD, c.id, c.revenueM, 'revenue');
   transfer(w, c.id, WORLD, c.costsM - pay, 'costs');

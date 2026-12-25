@@ -17,6 +17,9 @@ const KINDS: ProposableKind[] = ['replaceCeo', 'dividend', 'seekSale', 'liquidat
 /** What a board decides, where there is one with somebody on it: a shareholder can only ask it to discuss them. */
 const BOARD_MATTERS: readonly ProposableKind[] = ['replaceCeo', 'dividend'];
 
+/** What who leads the company asks for from their own desk, with the figures: not here too. */
+const ON_THE_DESK: readonly ProposableKind[] = ['dividend', 'seekSale'];
+
 /** Why the proposal cannot be made now, in words. */
 export function whyNot(option: ProposalOption & { available: false }, kind: ProposableKind): string {
   if (option.reason === 'cooldown') return t.cooldown[kind];
@@ -28,12 +31,13 @@ export function whyNot(option: ProposalOption & { available: false }, kind: Prop
 }
 
 /** A proposal about an independent director that the board, as it is, leaves no room for; null if it does. */
-function seatBlock(kind: ProposableKind, board: NonNullable<CompanyView['governance']>['board'] | null): string | null {
+function seatBlock(kind: ProposableKind, governance: CompanyView['governance']): string | null {
+  const board = governance?.board ?? null;
   if (kind !== 'appointIndependent' && kind !== 'revokeIndependent') return null;
   if (board === null) return t.noBoard;
   if (kind === 'revokeIndependent') return board.seats.some((seat) => seat.kind === 'independent') ? null : t.noIndependent;
-  if (board.mine > 0) return t.alreadySeated;
-  return board.seats.length < board.size ? null : t.noFreeSeat;
+  const why = governance?.independentAsk?.reason ?? null;
+  return why === null ? null : { noBoard: t.noBoard, seated: t.alreadySeated, delegateSits: t.alreadyTheirs, noFreeSeat: t.noFreeSeat }[why];
 }
 
 interface Asking {
@@ -118,14 +122,14 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
         </p>
       )}
       <ul className="proposals">
-        {KINDS.map((kind) => {
+        {KINDS.filter((kind) => view.delegation === null || !ON_THE_DESK.includes(kind)).map((kind) => {
           const option = view.proposals[kind];
           const { reason, threshold } = option;
           const { name } = t.proposal[kind];
           // Said once for all of them, above.
           const isTooSmall = reason === 'belowThreshold';
           const toBoard = hasDirectors && BOARD_MATTERS.includes(kind);
-          const noRoom = isTooSmall ? null : seatBlock(kind, board);
+          const noRoom = isTooSmall ? null : seatBlock(kind, view.governance);
           const choosing = kind === 'revokeIndependent' && reason === null && noRoom === null;
           const why = reason !== null && !isTooSmall ? whyNot(option, kind) : noRoom;
           const disabled = reason !== null || noRoom !== null || (choosing && named === null);

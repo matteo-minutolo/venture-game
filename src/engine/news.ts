@@ -43,6 +43,11 @@ const WHOLE_YEARS = 10;
 const MILESTONES: readonly NewsKind[] = [
   'seatChanged', 'acquired', 'ipo', 'bankrupt', 'liquidated', 'overtaken', 'playerYear',
 ];
+/**
+ * What is about the player in person and is forgotten all the same after those years: who asks for posts all their life
+ * has thousands of answers. Not the posts lost, which are part of that life.
+ */
+const PASSING: readonly NewsKind[] = ['jobOffered', 'jobOfferClosed', 'applicationAnswered', 'shortOfCash', 'purchaseEnded'];
 /** Keeps the ids of the yearly entries apart, by year and then company, and all of them from the other news that take none of the world's. */
 const YEAR_SPAN = 2 ** 31, YEAR_NEWS = 2 ** 52 + 2 ** 51;
 
@@ -55,7 +60,7 @@ function boughtWith({ kind, data }: News): number {
 /**
  * Each 1 January, of what is about the player and more than ten years old, only what
  * marked their life stays as it was: the first purchase of each company, seats, exits,
- * failures. The rest becomes one entry a year for each company, dated the last day of the
+ * failures, posts lost. What they were offered or answered goes (`PASSING`); the rest becomes one entry a year for each company, dated the last day of the
  * year: dividends and their tax, what else was bought, what was sold and what the game sold
  * for them. Nothing is counted twice. It takes no id of
  * the world.
@@ -80,7 +85,7 @@ export function foldPlayerNews(w: World): void {
     const isFirst = bought > 0 && !known.has(n.companyId!);
     if (isFirst) known.add(n.companyId!);
     // What stays whole is told once: it is in no sum.
-    if (isFirst || MILESTONES.includes(n.kind) || n.personId === w.playerId) {
+    if (isFirst || MILESTONES.includes(n.kind) || (n.personId === w.playerId && !PASSING.includes(n.kind))) {
       kept.push(n);
       continue;
     }

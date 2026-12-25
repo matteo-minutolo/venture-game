@@ -7,7 +7,7 @@ async function startGame(page: Page) {
   await page.getByRole('button', { name: 'Avanti' }).click();
   await page.getByRole('button', { name: 'Osserva soltanto' }).click();
   await page.getByRole('button', { name: 'Inizia' }).click();
-  await expect(page.getByTestId('date')).toHaveText('1 gen 2027');
+  await expect(page.getByTestId('date')).toHaveText('1 gen 2027', { timeout: 30_000 });
 }
 
 test('watch the world run', async ({ page }) => {

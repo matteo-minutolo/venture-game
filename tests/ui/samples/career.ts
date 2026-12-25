@@ -2,11 +2,14 @@
 import type { CandidateView, CareerView } from '../../../src/engine/viewTypes';
 import { ability } from '../helpers';
 
+/** A post that costs nothing to leave. */
+const FREE = { fameLost: 0, leftEarly: false, inCrisis: false, sharesBack: 0, trades: null };
+
 /** Anna Bruni after three years: chairs Alfa, sits on the board of Beta, once sat on that of Gamma. */
 export const CAREER: CareerView = {
   posts: [
-    { companyId: 20, companyName: 'Alfa', kind: 'chair', area: null, sinceIso: '2028-04-01', attention: 10, payM: 0 },
-    { companyId: 30, companyName: 'Beta', kind: 'director', area: null, sinceIso: '2027-10-01', attention: 5, payM: 0 },
+    { companyId: 20, companyName: 'Alfa', kind: 'chair', area: null, sinceIso: '2028-04-01', attention: 10, payM: 0, resign: FREE },
+    { companyId: 30, companyName: 'Beta', kind: 'director', area: null, sinceIso: '2027-10-01', attention: 5, payM: 0, resign: FREE },
   ],
   attention: 15,
   attentionLimit: 100,
@@ -30,6 +33,10 @@ export const CAREER: CareerView = {
   pastPosts: [
     { companyId: 40, companyName: 'Gamma', kind: 'director', area: null, fromIso: '2027-04-01', toIso: '2028-02-10' },
   ],
+  offers: [],
+  applications: [],
+  salaryM: { gross: 0, net: 0, generic: 3_000_00 },
+  warnings: [],
 };
 
 /** Just begun: no post, nothing behind. */
@@ -44,7 +51,7 @@ export const CAREER_OF_OLD: CareerView = {
 export const CANDIDATES: CandidateView[] = [
   {
     person: { id: 501, name: 'Nora Galli', fameStars: 2.5 }, age: 48, ability: ability('lead', { at: 3.5, upTo: 4 }),
-    payM: 14_000_00, post: { kind: 'cLevel', companyName: 'Delta' },
+    payM: 14_000_00, post: { kind: 'cLevel', companyId: 50, companyName: 'Delta' },
   },
   {
     person: { id: 502, name: 'Tito Serra', fameStars: 1 }, age: 33, ability: ability('lead', { at: 2.5, upTo: 4.5 }),

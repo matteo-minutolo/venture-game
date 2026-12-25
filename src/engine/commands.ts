@@ -3,15 +3,25 @@ import { acceptBid, refuseBid } from './bids';
 import { syncBoard } from './board';
 import { putInOrder, putItemOff, runForChair, stepDown } from './chair';
 import { companiesWithAVote, isBoardVoting, refreshAttention } from './governance';
+import { carryOutJob, retakeSeat, tidyJobs } from './jobs';
+import { carryOutMandate, tidyMandates } from './mandate';
 import { refundOffer } from './pending';
 import { cancelSubscriptionTo, listForSale, offerBuyPrivate, subscribeRound, tradeOnMarket } from './player';
 import { playerOf } from './playerBooks';
 import { proposeCourse, proposeMotion, voteOnMotion } from './proposals';
+import { carryOutSetback, tidySetbacks } from './setbacks';
 import type { Command, CommandResult, ErrorCode, Id, World } from './types';
 
 const OK: CommandResult = { ok: true };
 const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
 const isPart = (x: number) => Number.isFinite(x) && x >= 0 && x <= 1;
+
+/** Closes what waited for the player, or was left to a company, for a post that is no longer theirs or no longer free. */
+export function tidyWork(w: World): void {
+  tidyJobs(w);
+  tidyMandates(w);
+  tidySetbacks(w);
+}
 
 /** The boards that are voting on an item now, among those of the companies the player holds or sits in; ascending. */
 function boardsVotingNear(w: World, player: Id): Id[] {
@@ -34,6 +44,7 @@ export function applyCommand(w: World, cmd: Command): CommandResult {
     const company = w.companies[id];
     if (company !== undefined && !isBoardVoting(w, company)) syncBoard(w, company);
   }
+  tidyWork(w);
   // A vote, or a sale of all the shares, leaves nothing to decide.
   refreshAttention(w);
   return result;
@@ -87,6 +98,26 @@ function carryOut(w: World, cmd: Command): CommandResult {
       return runForChair(w, id, cmd.companyId);
     case 'leaveSeat':
       return stepDown(w, id, cmd.companyId, cmd.what);
+    case 'retakeSeat':
+      return retakeSeat(w, id, cmd.companyId);
+    case 'answerJobOffer':
+    case 'applyFor':
+    case 'withdrawApplication':
+    case 'resign':
+      return carryOutJob(w, id, cmd);
+    case 'hireExec':
+    case 'dismissExec':
+    case 'setCourse':
+    case 'askRound':
+    case 'askDividend':
+    case 'askPurchase':
+    case 'askShareholders':
+    case 'askOwnPay':
+    case 'setDelegation':
+      return carryOutMandate(w, id, cmd);
+    case 'answerSetback':
+    case 'answerChallenge':
+      return carryOutSetback(w, id, cmd);
     case 'deferItem':
       return putItemOff(w, id, cmd.motionId);
     case 'orderItems':
@@ -94,6 +125,10 @@ function carryOut(w: World, cmd: Command): CommandResult {
     case 'setAutoPause':
       if (typeof cmd.on !== 'boolean') return refuse('notAllowed');
       w.settings.autoPauseOnDecision = cmd.on;
+      return OK;
+    case 'setOfferPause':
+      if (typeof cmd.on !== 'boolean') return refuse('notAllowed');
+      w.settings.pauseOnOffers = cmd.on;
       return OK;
     case 'setPauseThreshold':
       if (!isPart(cmd.stake)) return refuse('invalidAmount');

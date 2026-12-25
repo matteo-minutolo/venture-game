@@ -31,7 +31,7 @@ import { annualRevenue, trueValuation, trueValuePerShare } from './valuation';
 import { identitiesOf } from './worldSource';
 import type { WorldSource } from './worldSource';
 
-const WORLD_VERSION = 8;
+const WORLD_VERSION = 9;
 const DEFAULT_START = '2027-01-01';
 /** The youngest age at which a person can have invested. */
 const INVESTOR_MIN_AGE_DAYS = 22 * 366;
@@ -86,6 +86,8 @@ function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, start
     markets: initialMarkets(pack, day),
     settings: { autoPauseOnDecision: true, pauseThreshold: DEFAULT_PAUSE_THRESHOLD },
     attention: { motionIds: [], bidIds: [] },
+    nextWorkId: 1,
+    setbacks: {},
   };
 }
 

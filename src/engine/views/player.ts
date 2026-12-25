@@ -2,12 +2,13 @@
 import { isoFromDay } from '../calendar';
 import { companiesOf, stake } from '../captable';
 import { FORCED_SALE_MONTHS } from '../insolvency';
+import { incomeM } from '../jobs';
 import { balance } from '../ledger';
 import { age } from '../people';
 import { playerEscrow } from '../playerBooks';
 import type { Estimate, Id, PlayerState, World } from '../types';
 import type { CharacterView, Header, OverviewView, PlayerWarning, PortfolioRow } from '../viewTypes';
-import { heldFor, holdingValue, roundsAwaiting, roundViewsAwaiting, stateOf } from './common';
+import { heldFor, holdingValue, roundsAwaiting, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
 import { motionsAwaiting, motionView } from './motions';
 import { newsView } from './news';
 
@@ -36,12 +37,16 @@ function hasNewRules(w: World): boolean {
 
 export function headerView(w: World, obs: Id): Header {
   const pendingRoundIds = roundsAwaiting(w, obs).map((r) => r.id);
+  const pendingOfferIds = Object.values(stateOf(w, obs)?.jobOffers ?? {}).map(({ id }) => id);
+  const pendingSetbackIds = setbacksAwaiting(w, obs).map(({ id }) => id);
   const today = {
     dateIso: isoFromDay(w.day),
     day: w.day,
-    pendingDecisions: motionsAwaiting(w, obs).length + pendingRoundIds.length,
+    pendingDecisions: motionsAwaiting(w, obs).length + pendingRoundIds.length + pendingOfferIds.length + pendingSetbackIds.length,
     pendingRoundIds,
     pendingBidIds: obs === w.playerId ? [...w.attention.bidIds] : [],
+    pendingOfferIds,
+    pendingSetbackIds,
     gameOver: w.player?.gameOver ?? false,
     ...(hasNewRules(w) && { newRules: true as const }),
   };
@@ -84,7 +89,8 @@ export function characterView(w: World, obs: Id): CharacterView | null {
   const state = stateOf(w, obs);
   const person = w.persons[obs];
   if (state === null || person === undefined) return null;
-  const { lifestyle, salaryM, lossCarry, taxPaidTotal, negativeMonths } = state;
+  const { net, generic } = incomeM(w, obs);
+  const { lifestyle, lossCarry, taxPaidTotal, negativeMonths } = state;
   return {
     name: `${person.firstName} ${person.lastName}`,
     age: age(w, person),
@@ -92,7 +98,7 @@ export function characterView(w: World, obs: Id): CharacterView | null {
     cash: balance(w, obs),
     netWorth: knownNetWorth(w, obs),
     lifestyle,
-    salaryM,
+    salaryM: net + (generic ?? 0),
     livingM: w.pack.params.lifestyles[lifestyle],
     lossCarry,
     taxPaidTotal,

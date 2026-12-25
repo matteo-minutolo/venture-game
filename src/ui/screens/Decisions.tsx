@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Id } from '../../engine/types';
-import type { AskedView, DecisionsView, MotionView, RoundView } from '../../engine/viewTypes';
+import type { AgendaView, AskedView, DecisionsView, MotionView, RoundView } from '../../engine/viewTypes';
 import { fmtDate, fmtMoney, fmtNumber, fmtPct } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { Agenda, boardItems, canOrder } from '../components/Agenda';
@@ -13,6 +13,8 @@ import { Panel } from '../components/Panel';
 import { daysLeft } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
 import { Sentence } from '../components/Sentence';
+import { Challenges, Setbacks } from '../components/SetbackCard';
+import { agendaTerms, agendaWhen } from '../agenda';
 import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
 
@@ -21,7 +23,8 @@ const t = it.decisions;
 /** The terms that were voted, if they are more than the kind itself says. */
 function termsOf({ summary }: MotionView): ReactNode {
   const { pricePerShare, targetAmount, total } = summary;
-  if (pricePerShare !== undefined) {
+  // New capital may have a price too, asked for by whoever leads the company: nobody makes an offer there.
+  if (pricePerShare !== undefined && targetAmount === undefined) {
     const words = { acquirer: <Acquirer summary={summary} />, price: fmtMoney(Number(pricePerShare)) };
     return <Sentence template={t.offered} words={words} />;
   }
@@ -122,6 +125,29 @@ function Asked({ asked }: { asked: AskedView[] }) {
   );
 }
 
+/** What boards have on the table in the matters of a post of the player, who has no vote on it. */
+function OnTheAgenda({ agenda }: { agenda: AgendaView[] }) {
+  return (
+    <div className="asked" data-testid="told-agenda">
+      <h3>{t.agenda}</h3>
+      <ul className="recent">
+        {agenda.map((item) => {
+          const terms = agendaTerms(item);
+          return (
+            <li key={item.motionId}>
+              <div>
+                <MarkedLink id={item.companyId} name={item.companyName} className="company-link" /> {t.motion[item.kind].title}
+                {terms !== null && <span className="quiet num"> ({terms})</span>}
+              </div>
+              <p className="quiet num">{agendaWhen(item)}</p>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 /** Open rounds of the player's companies that wait for them. */
 function OpenRounds({ rounds }: { rounds: RoundView[] }) {
   return (
@@ -157,7 +183,7 @@ function chairedAgendas(board: MotionView[]): [Id, MotionView[]][] {
 const THRESHOLDS = Object.entries(t.thresholds).map(([value, label]) => ({ value, label }));
 
 /** When time stops by itself. */
-function PauseSettings({ on, threshold }: { on: boolean; threshold: number }) {
+function PauseSettings({ on, threshold, onOffers }: { on: boolean; threshold: number; onOffers: boolean }) {
   const run = useStore((s) => s.run);
   return (
     <div className="pause-settings">
@@ -182,6 +208,15 @@ function PauseSettings({ on, threshold }: { on: boolean; threshold: number }) {
           />
         </div>
       )}
+      <label className="check" title={t.pauseOnOffersHelp}>
+        <input
+          type="checkbox"
+          checked={onOffers}
+          onChange={(e) => void run({ c: 'setOfferPause', on: e.target.checked })}
+          onClick={(e) => e.detail > 0 && e.currentTarget.blur()}
+        />
+        {t.pauseOnOffers}
+      </label>
     </div>
   );
 }
@@ -192,7 +227,7 @@ export function Decisions() {
   if (answer === null) {
     return <section className="screen page">{failed && <p className="empty">{it.common.failed}</p>}</section>;
   }
-  const { open, board, asked, rounds, autoPauseOnDecision, pauseThreshold } = answer.value;
+  const { open, board, asked, agenda, rounds, setbacks, challenges, autoPauseOnDecision, pauseThreshold, pauseOnOffers } = answer.value;
   const recent = grouped(answer.value.recent);
   // A dividend the board has not met about yet cannot be voted: it is not among those voted together.
   const votable = [...board, ...open].filter((m) => !m.waitsForMeeting);
@@ -203,12 +238,14 @@ export function Decisions() {
           <h1>{t.title}</h1>
           <p className="quiet">{t.lead}</p>
         </div>
-        <PauseSettings on={autoPauseOnDecision} threshold={pauseThreshold} />
+        <PauseSettings on={autoPauseOnDecision} threshold={pauseThreshold} onOffers={pauseOnOffers} />
       </header>
+      {/* First, for nobody else answers them, and they do not wait long. */}
+      <Setbacks cards={setbacks}>{challenges.length > 0 && <Challenges challenges={challenges} />}</Setbacks>
       {rounds.length > 0 && <OpenRounds rounds={rounds} />}
       <DividendVotes motions={votable} />
       {/* First the boards where the player sits: there they are one head among a few. Nothing for who sits nowhere. */}
-      {(board.length > 0 || asked.length > 0) && (
+      {(board.length > 0 || asked.length > 0 || agenda.length > 0) && (
         <OpenMotions title={t.boardMeetings} testId="board-meetings" motions={board} showCompany lead={t.boardLead}>
           {chairedAgendas(board).map(([companyId, items]) => (
             <div className="board-agenda" data-testid="agenda" key={companyId}>
@@ -219,6 +256,7 @@ export function Decisions() {
               <Agenda companyId={companyId} items={items} />
             </div>
           ))}
+          {agenda.length > 0 && <OnTheAgenda agenda={agenda} />}
           {asked.length > 0 && <Asked asked={asked} />}
         </OpenMotions>
       )}

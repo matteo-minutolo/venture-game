@@ -3,13 +3,15 @@
  * modules that sell shares to the player or pay them call in here, so that
  * player.ts can build on those modules without a cycle.
  */
-import { transferShares } from './captable';
+import { returnShares, transferShares } from './captable';
 import { meet, meetThoseOf } from './careers';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
 import { onRealisedGain } from './success';
 import { WORLD } from './types';
-import type { Cents, Id, PlayerState, World } from './types';
+import { addWorkNews } from './workIds';
+import type { Cents, Company, Day, ExecArea, Id, LeaveHow, LostWhy, News, NewsKind, PlayerState, PostRef, World } from './types';
+import { cancelListing, sharesForSale } from './pending';
 import { companyOf, mulDiv } from './util';
 
 /** The state and id of the player, or null in a world without one. */
@@ -17,12 +19,17 @@ export function playerOf(w: World): { id: Id; state: PlayerState } | null {
   return w.playerId === null || w.player === null ? null : { id: w.playerId, state: w.player };
 }
 
-/** Takes the tax on an amount just earned, rounded to the nearest cent, and returns it. */
-function payTax(w: World, taxable: Cents): Cents {
-  const player = playerOf(w)!;
+/** The tax on that amount, rounded to the nearest cent. */
+export function taxOn(w: World, taxable: Cents): Cents {
   const millionths = Math.round(w.pack.params.taxRate * 1_000_000);
   const { quotient, remainder } = mulDiv(taxable, millionths, 1_000_000);
-  const tax = quotient + (remainder >= 500_000 ? 1 : 0);
+  return quotient + (remainder >= 500_000 ? 1 : 0);
+}
+
+/** Takes the tax on an amount the player has just earned, and returns it. */
+export function payTax(w: World, taxable: Cents): Cents {
+  const player = playerOf(w)!;
+  const tax = taxOn(w, taxable);
   transfer(w, player.id, WORLD, tax, 'tax');
   player.state.taxPaidTotal += tax;
   return tax;
@@ -43,6 +50,87 @@ export function onPlayerPurchase(w: World, holderId: Id, companyId: Id, paid: Ce
   costBasis[companyId] = before + paid;
 }
 
+/** Notes that the company has given the player shares with a post: they have cost nothing, and are taxed whole once sold. */
+export function onPlayerGrant(w: World, holderId: Id, companyId: Id): void {
+  const player = playerOf(w);
+  if (player?.id === holderId) player.state.everHeld[companyId] ??= w.day;
+}
+
+/** The shares the company has given the player with a post and they still have, oldest first; empty in a world without a player. */
+const givenTo = (w: World, c: Company): Company['grants'] => (w.playerId === null ? [] : c.grants.filter(({ to }) => to === w.playerId));
+
+const inAll = (grants: Company['grants']) => grants.reduce((sum, { shares }) => sum + shares, 0);
+
+/** Of those shares, the ones that are not wholly theirs yet: given less than `jobs.earlyLeaveDays` ago, by a company that is still private. */
+export function unvested(w: World, c: Company): Company['grants'] {
+  return c.listed ? [] : givenTo(w, c).filter(({ day }) => w.day - day < w.pack.params.jobs.earlyLeaveDays);
+}
+
+/**
+ * The shares of the company that the player may not sell or offer yet, because they came with a post, also
+ * if they have lost it since, and the first day on which all of them are free; null if there are none. They
+ * follow those of everybody when the whole company is sold, or listed.
+ */
+export function lockedShares(w: World, c: Company): { shares: number; until: Day } | null {
+  const grants = unvested(w, c);
+  const shares = Math.min(inAll(grants), c.shares[w.playerId!] ?? 0);
+  return shares === 0 ? null : { shares, until: Math.max(...grants.map(({ day }) => day)) + w.pack.params.jobs.earlyLeaveDays };
+}
+
+/** Why the player may not sell or offer that many shares of a private company today, whatever its price; null if they may. */
+export function saleBlock(w: World, c: Company, shares: number): 'insufficientShares' | 'sharesLocked' | null {
+  // Shares up for sale are promised to whoever takes them at that price.
+  const theirs = (c.shares[w.playerId!] ?? 0) - sharesForSale(w, c.id);
+  if (shares > theirs) return 'insufficientShares';
+  return shares > theirs - (lockedShares(w, c)?.shares ?? 0) ? 'sharesLocked' : null;
+}
+
+/**
+ * The player gives back shares they had been given with a post. They had cost nothing: what was paid for
+ * the others stays their cost, and is lost only if none are left.
+ */
+export function giveBackShares(w: World, companyId: Id, shares: number): void {
+  const { id, state } = playerOf(w)!;
+  const held = companyOf(w, companyId).shares[id] ?? 0;
+  if (shares === held) realise(w, companyId, shares, 0);
+  returnShares(w, companyId, id, shares);
+  for (const listing of Object.values(state.listings).reverse()) {
+    if (sharesForSale(w, companyId) <= held - shares) return;
+    if (listing.companyId === companyId) cancelListing(w, listing, 'withdrawn');
+  }
+}
+
+/** Which post some news is about; the area only for an executive. */
+export const postData = ({ kind, area }: { kind: PostRef['kind']; area: ExecArea | null }): News['data'] =>
+  (area === null ? { kind } : { kind, area });
+
+/** Tells the player something of their working life: it takes nothing from the world (see workIds.ts). */
+export function tellOfWork(w: World, kind: NewsKind, companyId: Id, data: News['data']): void {
+  addWorkNews(w, { kind, companyId, personId: w.playerId, data }, true);
+}
+
+/**
+ * Notes in the log that the player has a post no more. Also when it is they who leave it (`how` is then
+ * `resigned`): the log is what tells for how long the company will not have them back (see jobs.ts). `why`: for who was let go.
+ */
+export function reportPostLost(
+  w: World, c: Company, post: { kind: PostRef['kind']; area: ExecArea | null }, how: LeaveHow, why?: LostWhy,
+): void {
+  tellOfWork(w, 'postLost', c.id, { ...postData(post), how, ...(why !== undefined && { why }) });
+}
+
+/** That many of the shares that came with a post are the player's no more. */
+function forgetGiven(w: World, c: Company, shares: number): void {
+  if (shares === 0) return;
+  let left = shares;
+  c.grants = c.grants.flatMap((grant) => {
+    if (grant.to !== w.playerId || left === 0) return [grant];
+    const gone = Math.min(left, grant.shares);
+    left -= gone;
+    return gone === grant.shares ? [] : [{ ...grant, shares: grant.shares - gone }];
+  });
+}
+
 /**
  * Settles shares of the player that are about to leave them, already paid for:
  * their part of the cost goes, a loss is carried forward, and a gain is taxed
@@ -60,9 +148,19 @@ export function realise(w: World, companyId: Id, sharesSold: number, proceeds: C
   const basis = state.costBasis[companyId] ?? 0;
   const cost = mulDiv(basis, sharesSold, held).quotient;
   const since = state.costDay[companyId];
-  if (buyerId !== null) {
-    onRealisedGain(w, { personId: player.id, companyId, buyerId, cost, proceeds, heldDays: since === undefined ? null : w.day - since });
+  // Those they have bought go first, and those that came with a post after them, oldest first.
+  const company = companyOf(w, companyId);
+  const bought = Math.max(0, held - inAll(givenTo(w, company)));
+  const boughtSold = Math.min(sharesSold, bought);
+  if (buyerId !== null && boughtSold > 0) {
+    // It takes money put in to succeed as an investor: what was given counts for nothing.
+    onRealisedGain(w, {
+      personId: player.id, companyId, buyerId,
+      cost: mulDiv(basis, boughtSold, bought).quotient, proceeds: mulDiv(proceeds, boughtSold, sharesSold).quotient,
+      heldDays: since === undefined ? null : w.day - since,
+    });
   }
+  forgetGiven(w, company, sharesSold - boughtSold);
   if (sharesSold === held) {
     delete state.costBasis[companyId];
     delete state.costDay[companyId];

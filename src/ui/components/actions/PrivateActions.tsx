@@ -8,7 +8,7 @@ import { saleFigures, valuePerShare } from '../../deals';
 import { AmountInput } from '../AmountInput';
 import type { Proposal } from '../ConfirmDialog';
 import { EstimateText } from '../EstimateText';
-import { costFacts, dividendFact, gainFacts } from '../SaleFacts';
+import { costFacts, dividendFact, gainFacts, lockedText } from '../SaleFacts';
 import { ActionForm, Pending, rateText } from './ActionForm';
 import type { ActionProps } from './ActionForm';
 import { TradingBlock } from './TradingBlock';
@@ -186,7 +186,8 @@ export function OfferAction({ view, row, position, rules, fresh, onDone }: Actio
 export function ListingAction({ view, row, position, rules, fresh, onDone }: ActionProps) {
   const [shares, setShares] = useState<number | null>(null);
   const [price, setPrice] = useState<Cents | null>(null);
-  const free = position.shares - position.forSale;
+  const free = position.shares - position.forSale - (position.locked?.shares ?? 0);
+  const locked = lockedText(position.locked);
   const block = view.tradingBlock;
   const stakeOf = (n: number) => fmtStake(n / view.sharesOutstanding);
 
@@ -240,6 +241,7 @@ export function ListingAction({ view, row, position, rules, fresh, onDone }: Act
       )}
       {block !== null && <TradingBlock block={block} isListed={false} submit={t.list} />}
       {block === null && view.dealFrozen && <Frozen />}
+      {block === null && !view.dealFrozen && locked !== null && <p className="action-note">{locked}</p>}
       {block === null && !view.dealFrozen && free > 0 && (
         <ActionForm
           submit={t.list} proposal={proposal} onDone={(done) => onDone(done, true)}

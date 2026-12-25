@@ -1,0 +1,215 @@
+/* The desk of whoever leads a company, or heads one of its areas. */
+.mandate h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.mandate {
+  container-type: inline-size;
+}
+
+.mandate section .quiet,
+.mandate-commands .quiet {
+  font-size: 13px;
+}
+
+/* The two halves of the page. */
+.halves {
+  display: flex;
+  margin-bottom: 16px;
+}
+
+.panel + .halves {
+  margin-top: 16px;
+}
+
+.mandate-team {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.mandate-team > ul {
+  margin: 6px 0;
+}
+
+.mandate-team > ul > li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 14px;
+  min-height: 44px;
+  padding: 4px 0;
+}
+
+.mandate-team > ul > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.mandate-area {
+  color: var(--brass);
+  font-weight: 600;
+}
+
+.mandate-holder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 14px;
+}
+
+.mandate-pay {
+  width: 100%;
+  font-size: 13px;
+}
+
+.mandate-team > ul > .mandate-candidates {
+  display: block;
+  padding: 8px 0 12px;
+  border-top: 0;
+}
+
+.hiring {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+  background: var(--raised);
+}
+
+.hiring th,
+.hiring td {
+  padding: 7px;
+  text-align: left;
+  font-weight: 400;
+}
+
+.hiring thead th {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.hiring tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.hiring tbody th {
+  min-width: 126px;
+}
+
+.hiring tbody th > .quiet {
+  display: block;
+}
+
+.hiring .control {
+  height: 30px;
+}
+
+.alone .quiet {
+  margin-left: 25px;
+  font-size: 13px;
+}
+
+.mandate-commands {
+  margin-top: 12px;
+}
+
+.mandate-commands > li {
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.mandate-commands .desk-row > .control {
+  min-width: 172px;
+  justify-content: center;
+}
+
+.mandate .control:disabled {
+  border-color: var(--line);
+  color: var(--ink-soft);
+}
+
+.mandate-commands > .off h3 {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.mandate-commands .alone {
+  margin-top: 8px;
+}
+
+.mandate-form {
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: var(--raised);
+}
+
+.mandate-form .action-form {
+  display: grid;
+  gap: 8px;
+}
+
+.mandate-form .action-form > .primary {
+  justify-self: start;
+  width: auto;
+  min-width: 172px;
+}
+
+.mandate-form .segmented {
+  justify-self: start;
+}
+
+.mandate-form .action-note {
+  margin: 0;
+}
+
+.mandate-form .pairs {
+  max-width: 420px;
+}
+
+.mandate-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 4px 20px;
+}
+
+.course-choices {
+  display: grid;
+  gap: 8px;
+}
+
+.course-choices li {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+
+.course-choices .control {
+  justify-content: center;
+}
+
+.target {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  cursor: pointer;
+}
+
+.target input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--brass);
+}
+
+.target:has(input:disabled) {
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.target-search {
+  max-width: 320px;
+}

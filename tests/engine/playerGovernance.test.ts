@@ -1023,9 +1023,10 @@ describe('decisionsView', () => {
     expect(view.open).toEqual([]);
     expect(ids(view.recent)).toEqual([second.id]);
     expect(view.recent[0]).toMatchObject({ myStake: 0.6, yesShare: 0.6 });
-    const nothing = { open: [], board: [], asked: [], recent: [], rounds: [], autoPauseOnDecision: true, pauseThreshold: 0.01 };
-    expect(decisionsView(w, WORLD)).toEqual(nothing);
-    expect(decisionsView(mkWorld(1), WORLD)).toEqual(nothing);
+    const nothing = { open: [], board: [], asked: [], agenda: [], recent: [], rounds: [], setbacks: [], challenges: [], autoPauseOnDecision: true, pauseThreshold: 0.01 };
+    // Without a post of theirs, an offer stops time; without a player there is nobody to stop for.
+    expect(decisionsView(w, WORLD)).toEqual({ ...nothing, pauseOnOffers: true });
+    expect(decisionsView(mkWorld(1), WORLD)).toEqual({ ...nothing, pauseOnOffers: false });
     applyCommand(w, { c: 'setAutoPause', on: false });
     expect(decisionsView(w, player).autoPauseOnDecision).toBe(false);
   });

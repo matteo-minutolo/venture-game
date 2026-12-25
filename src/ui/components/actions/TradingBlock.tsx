@@ -9,10 +9,10 @@ const t = it.career;
 
 /** Why whoever has, or has left, a post there may not trade its shares now, and what is sure of when they may. */
 function reasonOf({ why, left, dayIso, dayIs }: TradingBlockView, isListed: boolean): string[] {
-  const reason = why === 'atRisk' && !isListed ? 'atRiskPrivate' : why;
+  const reason = isListed ? why : why === 'atRisk' ? 'atRiskPrivate' : why === 'setbackSettled' ? 'setbackSettledPrivate' : why;
   const text = t.tradingBlock[left ? 'left' : 'inPost'][reason];
   if (dayIso !== null && dayIs !== null) return [text, fill(t.tradingWhen[dayIs], { date: fmtDate(dayIso) })];
-  return reason === 'quarter' ? [text] : [text, t.tradingWhen[reason]];
+  return reason === 'quarter' ? [text] : [text, t.tradingWhen[reason === 'setbackSettledPrivate' ? 'setbackSettled' : reason]];
 }
 
 interface Props {

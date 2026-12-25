@@ -80,11 +80,11 @@ const reservation = (w: World, seller: Id, c: Company) =>
 const newsOf = (w: World, kind: string) => w.news.filter((n) => n.kind === kind);
 
 describe('a world without a player', () => {
-  // PROVISIONAL: taken on 25 December 2026 with the provisional balance of delivery B1, since new people have five abilities
-  // and one draw less (docs/calibrazione-strato-2b.md). The full calibration at the end of delivery B2 takes them once more.
+  // Taken on 25 December 2026 with the calibration of the whole of delivery 2B (docs/calibrazione-strato-2b.md): new people have
+  // five abilities, boards are paid, setbacks and whoever may overtake a company are answered in every world, player or not.
   it.each([
-    [1, 400, 'c28f05873bc64f908c39d2ef7b0a75a0ab7367cf121c4e54ea41509bb145db64'],
-    [7, 1200, '0e5acea35b017dd3d3fab65f9098b1ab68ac84f73efa5c63f3aa83dc760d450f'],
+    [1, 400, 'ecbd0969a35d3b1619f94449da2386533535b04e670a96b62e303c67df9cf2dd'],
+    [7, 1200, 'b14a33249766045967d88f8f00202810f6e9e8fd374529295449217662ffd31e'],
   ])('lives the same life until its rules change on purpose (seed %i)', (seed, days, hash) => {
     // The hashes are taken again only when the rules or numbers of the world are meant to
     // change: last at the end of delivery 2A, when every company got a team and a board and
@@ -97,6 +97,7 @@ describe('a world without a player', () => {
     expect(player).toBeNull();
     expect(settings).toEqual({ autoPauseOnDecision: true, pauseThreshold: 0.01 });
     expect(attention).toEqual({ motionIds: [], bidIds: [] });
+    expect(w.setbacks).toEqual({});
     advanceDays(w as World, days);
     // The number of the shape of a save, which says nothing of how the world goes.
     w.version = 1;
@@ -111,6 +112,11 @@ describe('a world without a player', () => {
     // Nor what acts only after thirty years.
     delete model.long;
     delete (w.pack.params.knowledge as Partial<World['pack']['params']['knowledge']>).trend;
+    // Nor what came for the working life of the player.
+    delete (w.pack as Partial<World['pack']>).setbacks;
+    delete (w.pack.params as Partial<World['pack']['params']>).jobs;
+    delete (w.pack.params as Partial<World['pack']['params']>).setbacks;
+    delete (w.pack.params.fame.events as Partial<World['pack']['params']['fame']['events']>).leftEarly;
     // Nor are the stories of the companies, kept since for their pages: like the log, nothing in the world reads them.
     expect(Object.keys(w.stories).length).toBeGreaterThan(0);
     delete (w as Partial<World>).stories;
@@ -134,6 +140,7 @@ describe('addPlayer', () => {
       lifestyle: 0, salaryM: 2_500_00, costBasis: {}, costDay: {}, lossCarry: 0, taxPaidTotal: 0,
       negativeMonths: 0, gameOver: false, listings: {}, offers: {}, bids: {}, insiderSince: {}, met: {}, everHeld: {}, received: {},
       netWorthHistory: [], longWorth: [], careerHistory: [],
+      jobOffers: {}, applications: {}, delegated: {},
     });
     // The story of the world does not depend on who is playing.
     expect(w.rng).toEqual(rng);

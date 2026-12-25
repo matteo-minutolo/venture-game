@@ -1,6 +1,6 @@
 /** Messages between the interface and the worker that runs the simulation. */
 import type { SaveErrorCode } from '../engine/save';
-import type { Command, Id, PlayerSetup, World } from '../engine/types';
+import type { Command, ExecArea, Id, LeaveHow, LostWhy, PlayerSetup, PostRef, PurchaseEnd, PurchaseWhy, RefusalWhy, World } from '../engine/types';
 import type { Header } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
 
@@ -43,16 +43,66 @@ export interface SeatAlert {
   seats: number;
 }
 
+/** A post in a company, for a notice. */
+export interface PostAlert {
+  companyId: Id;
+  companyName: string;
+  post: PostRef['kind'];
+  area: ExecArea | null;
+}
+
+/** A post just offered to the player. */
+export interface OfferAlert extends PostAlert {
+  offerId: Id;
+}
+
+/** A setback that has just come up for the player to decide. */
+export interface SetbackAlert {
+  setbackId: Id;
+  companyId: Id;
+  companyName: string;
+}
+
+/** What a company has just answered to the player, who had asked for a post; a yes has already given it to them. */
+export interface AnswerAlert extends PostAlert {
+  outcome: 'accepted' | 'refused';
+  why: RefusalWhy | null;
+}
+
+/** How a purchase ended that a company of the player's had decided on (`PurchaseEnd`), and why it came to nothing if nobody refused it. */
+export interface PurchaseAlert {
+  /** Whoever was to buy. */
+  companyId: Id;
+  companyName: string;
+  targetId: Id;
+  targetName: string;
+  outcome: PurchaseEnd;
+  why: PurchaseWhy | null;
+}
+
 /**
  * What a day has brought that the player is told at once: a decision to take,
  * rounds to which they may subscribe, just opened or about to close, bids for
- * their shares, just received, or seats on a board won or lost.
+ * their shares, just received, or seats on a board won or lost; posts they are offered,
+ * have lost, or had asked for; setbacks to decide; and that they have come to have more to
+ * do than anybody can, with what their operative posts are worth from now on, 0..1; companies they
+ * lead that have cash for less than six months, and whether they look for capital by themselves (`delegated`); how a purchase ended.
+ * Setbacks, posts lost, a yes to what they had asked for and a company short of cash stop time as decisions do (`Settings.autoPauseOnDecision`); offers have
+ * a choice of their own (`pausesForOffers`).
  */
 export type TickNotice =
   | { kind: 'decision' }
   | { kind: 'round'; stage: 'opened' | 'closing'; rounds: RoundAlert[] }
   | { kind: 'bid'; bids: BidAlert[] }
-  | { kind: 'seat'; changes: SeatAlert[] };
+  | { kind: 'seat'; changes: SeatAlert[] }
+  /** `stops`: whether they do, by the choice of the player: what stopped time may be something else. */
+  | { kind: 'jobOffer'; offers: OfferAlert[]; stops: boolean }
+  | { kind: 'setback'; setbacks: SetbackAlert[] }
+  | { kind: 'postLost'; posts: (PostAlert & { how: LeaveHow; why: LostWhy | null })[] }
+  | { kind: 'applicationAnswered'; answers: AnswerAlert[] }
+  | { kind: 'overload'; focus: number }
+  | { kind: 'shortOfCash'; companies: { companyId: Id; companyName: string; delegated: boolean }[] }
+  | { kind: 'purchaseEnded'; purchases: PurchaseAlert[] };
 
 /**
  * Why a world is not fit for a save: it would not open as the same world, its save would be too

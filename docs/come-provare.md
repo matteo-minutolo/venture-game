@@ -3,16 +3,50 @@
 **Il gioco si apre qui: <https://matteo-minutolo.github.io/venture-game/>**
 Serve un computer: non è fatto per telefoni e tablet. Usa Chrome o Edge. Non si installa nulla. Usa sempre lo stesso browser, perché le partite restano salvate lì dentro.
 
-**L'equilibrio di questa consegna è provvisorio.** L'abbiamo controllato con prove veloci su pochi mondi: guadagni, stipendi delle aziende e velocità di crescita possono ancora cambiare. La taratura completa arriva alla fine della prossima consegna. Una partita cominciata adesso terrà i numeri di adesso.
+L'equilibrio non è più provvisorio. Rispetto alla consegna di prima, in una partita nuova lavorare rende bene fin dai primi anni, investire a caso fa perdere, e più aziende giovani sopravvivono.
+
+Una partita cominciata prima tiene i numeri di allora.
+
+## Novità da provare per prime: gli incarichi
+
+Ora puoi **lavorare in un'azienda, guidarla e decidere che cosa fare quando succede un imprevisto**.
+
+Per le prove 1 e 2 comincia una **partita nuova**, a 35 anni. Per la 3 e la 4 scegli la partenza più ricca.
+
+1. **Candidati a un posto.** *Carriera* → **Cerca un incarico** → **Vedi chi cerca qualcuno**. Scegli un posto e premi **Candidati**. Prima di confermare leggi quale tua capacità conta. L'azienda risponde in una, due o tre settimane: il giorno è scritto in *Carriera*. Se dice di sì cominci subito. Se dice di no leggi perché, e da quando puoi riprovare: circa un anno. L'elenco mostra solo chi sta assumendo davvero: puoi restringerlo per grandezza e settore. All'inizio i no sono normali: comincia dalle «Piccole».
+2. **Rispondi a un'offerta.** Le offerte arrivano da sole, più spesso a chi è famoso. Se non hai incarichi, il tempo si ferma. In *Carriera* devi vedere quanto guadagni, quanta attenzione ti prende e che cosa non potrai più fare con le azioni di quell'azienda. Hai 14 giorni. Leggi anche se l'azienda sembra avere pochi soldi: se chiude, perdi il posto. Se invece ti offrono di guidarla, garantiscono loro che i soldi ci sono. **Se rifiuti o non rispondi, quell'azienda non ti cerca più per un anno.**
+3. **Guida una piccola azienda.** Un modo che di solito funziona:
+   - compra più di metà di un'azienda non quotata da 1 a 1,5 milioni, con un consiglio e molta più cassa di quanto perde in un anno (come fare: «Persone e presidenza», punto 3);
+   - nella sua scheda, in **Il tuo posto in consiglio**, premi **Proponi te**. Il consiglio vota alla riunione dopo, a inizio trimestre: hai la maggioranza dei posti, quindi con il tuo «Favorevole» passa e cominci subito;
+   - c'è anche un'altra strada: **Candidati** per il posto di amministratore delegato e proponi il cambio. Lì però sceglie l'azienda, e può preferire un altro;
+   - quando guidi l'azienda, la scheda si apre su **La tua guida**. Assumi qualcuno per un posto vuoto, poi chiedi una nuova rotta o nuovo capitale. Accanto a ogni pulsante leggi chi decide: tu, il consiglio o i soci. Se è spento, leggi perché.
+4. **Affronta un imprevisto.** Continua a guidarla: ne arrivano alcuni ogni anno. Il tempo si ferma e in *Decisioni* leggi che cosa è successo, entro quando rispondere, quanto costa ogni scelta e quanto è rischiosa. Scegli: sai subito com'è andata. Se non rispondi entro 14 giorni, si fa la scelta più prudente, che è segnata, e l'azienda perde un po' di vendite nei mesi dopo.
+
+Se hai ancora voglia:
+
+- **Troppi impegni.** Guidare un'azienda prende 60 punti di attenzione, un posto da dirigente 50, e il limite è 100. Oltre, rendi meno. L'offerta te lo dice prima che tu accetti.
+- **Dimettiti**, da *Carriera*. La conferma dice quanta fama perdi, quali azioni restituisci e quando potrai comprare e vendere.
+- **Il responsabile della finanza** può chiedere capitale o un dividendo, ma non cambiare la rotta: la scheda lo dice.
+- **Riprendi un posto in consiglio** che avevi lasciato a una persona di fiducia: **Torna nel consiglio**, nella scheda dell'azienda.
+- **Una vecchia partita.** Aprila: offerte, incarichi e imprevisti ci sono anche lì.
+
+Dimmi soprattutto:
+
+- si capisce che cosa puoi decidere tu e che cosa no?
+- gli imprevisti sono troppi, pochi, ripetitivi? Il rischio scritto ti sembra onesto?
+- trovare lavoro è troppo facile o troppo difficile?
+- guidare un'azienda è divertente, o c'è troppo da fare?
+
+Scelte fatte al posto tuo, misure e difetti: `docs/decisioni-strato-2b.md`.
 
 ## Novità: un logo per ogni azienda
 
 Ogni azienda ha ora il suo logo accanto al nome: apri *Mercato*, poi una scheda, *Portafoglio*, *Notizie* e *Classifiche*; c'è anche nelle partite già iniziate.
 Lo stesso logo resta per sempre a quell'azienda; con il tuo file di nomi reali vedi i loghi del file, o le iniziali dove il logo manca.
 
-## Novità da provare per prime: persone e presidenza
+## Persone e presidenza
 
-Ora le persone hanno cinque capacità, che crescono negli anni, e tu puoi diventare **Presidente** del consiglio di un'azienda.
+Le persone hanno cinque capacità, che crescono negli anni, e tu puoi diventare **Presidente** del consiglio di un'azienda.
 
 Comincia una **partita nuova**, a 35 anni, con la partenza più ricca. Nelle vecchie partite le capacità restano ferme.
 
@@ -21,13 +55,13 @@ Comincia una **partita nuova**, a 35 anni, con la partenza più ricca. Nelle vec
 3. **Prendi più di metà di un'azienda.** *Mercato* → **Non quotate** → ordina per Valutazione. **Salta le più piccole: quasi tutte stanno per fallire.** Cercane una da 1 a 1,5 milioni con un consiglio, e con in cassa ben più di quanto perde in un anno (li leggi in cima alla scheda). Con **Offri a un socio** compra da più soci, a circa una volta e mezza la stima più alta, fino a superare il 50%. A ogni fondatore devi lasciare almeno il 10% dell'azienda. Spesa: circa un milione. Se tutti accettano, in qualche giorno hai la maggioranza dei posti.
 4. **Candidati Presidente.** Nella scheda dell'azienda, in **Il tuo posto in consiglio**, premi **Candidati alla presidenza**. Lascia scorrere il tempo fino al trimestre seguente, poi vota «Favorevole». Il giorno dopo compare **Il tavolo del Presidente**.
 5. **Usa il tavolo.** Cambia l'ordine dei punti con le frecce. Rinvia un punto alla riunione dopo: si può una volta sola, e non per ciò che hai chiesto tu con la maggioranza. Se non c'è nessun punto, aspetta: arrivano soprattutto a inizio trimestre.
-6. **Scegli chi guida.** Sul tavolo premi **Vedi chi verrebbe a guidarla**, confronta le stelle e proponi un nome. Il consiglio vota alla riunione dopo. Se quella persona intanto non è più libera, la notizia lo dice.
+6. **Scegli chi guida.** Sul tavolo premi **Vedi chi verrebbe a guidarla**, confronta le stelle e proponi un nome. Con **Proponi te** puoi proporti tu (prova prima il punto 4 e il 5: chi guida non sceglie un altro al suo posto). Il consiglio vota alla riunione dopo. Se quella persona intanto non è più libera, la notizia lo dice.
 7. **Il quadro riservato.** Nella stessa scheda, chi ha un incarico legge come vede i prossimi dodici mesi, che cosa frena l'azienda e che cosa ne pensano gli altri. Apri poi un'azienda dove non hai un posto: lì non c'è.
 8. **I giorni per comprare e vendere.** Serve un posto in un'azienda **in borsa** (il 20%: costa molto, ci si arriva dopo anni). Puoi trattarne le azioni solo nei primi 30 giorni del trimestre, e mai con una decisione del consiglio aperta. Il pulsante è spento e la scheda dice perché. In un aumento di capitale puoi comunque sottoscrivere la tua parte. Dimettersi non libera subito, ma la finestra di conferma dice prima se e da quando potrai trattarle.
 9. **Dopo qualche anno, torna in *Carriera*.** Devi vedere incarichi, attenzione usata e «La tua crescita», anno per anno.
 10. **Una vecchia partita.** Aprila e guarda *Carriera*: «In questa partita, cominciata prima, le capacità non cambiano nel tempo». Il quadro riservato e i limiti sulla compravendita valgono però anche lì.
 
-**Attento a «Lascia il consiglio»**: al tuo posto va una persona di fiducia che vota per te, e per ora non puoi riprenderlo quando vuoi.
+**Se premi «Lascia il consiglio»**, al tuo posto va una persona di fiducia: vota sì a quello che chiedi tu, e sul resto decide con la sua testa. Puoi riprenderlo finché hai le azioni che ti danno quel posto, ma non prima dei voti della riunione seguente.
 
 **Come si impara.** L'incarico che insegna di più conta per intero, gli altri aggiungono poco, e tutti insieme non insegnano mai più di guidare un'azienda a tempo pieno. Accumulare presidenze non serve.
 
@@ -37,8 +71,6 @@ Dimmi soprattutto:
 - la crescita è troppo lenta? Mezza stella può chiedere molti anni;
 - fare il Presidente è interessante, o ti manca qualcosa?
 - il quadro riservato ti aiuta a decidere?
-
-Scelte fatte al posto tuo, misure e difetti: `docs/decisioni-strato-2b.md`.
 
 ## Cominciare
 
@@ -56,9 +88,15 @@ Il gioco si ferma da solo in questi casi:
 - quando devi votare, o quando una tua azienda apre un aumento di capitale, se hai almeno l'1% di quell'azienda;
 - quando si riunisce un consiglio in cui hai un posto, qualunque sia la tua quota;
 - quando si vota per vendere, chiudere o quotare una tua azienda, qualunque sia la tua quota;
-- quando ricevi un'offerta per le tue azioni, qualunque sia la tua quota.
+- quando ricevi un'offerta per le tue azioni, qualunque sia la tua quota;
+- quando in un'azienda c'è un imprevisto da decidere, o quando perdi un incarico;
+- quando un'azienda dice sì alla tua candidatura;
+- quando un'azienda che guidi ha cassa per meno di sei mesi;
+- quando ricevi un'offerta di lavoro, se non hai nessun incarico (anche un posto in consiglio è un incarico).
 
-In *Decisioni* puoi togliere la pausa, oppure scegliere da quale quota fermarti: «sempre», «con almeno l'1%», «con almeno il 10%».
+Se i motivi sono più di uno, li leggi in una riga sola.
+
+In *Decisioni* ci sono due caselle: una per le offerte di lavoro, una per tutto il resto. Quella delle offerte puoi accenderla anche se hai già un incarico. Puoi anche scegliere da quale quota fermarti: «sempre», «con almeno l'1%», «con almeno il 10%».
 
 ## Le schermate
 
@@ -67,11 +105,11 @@ In *Decisioni* puoi togliere la pausa, oppure scegliere da quale quota fermarti:
 - **Mercato**: tutte le aziende. Ogni scheda ha la sezione **Governo**: rotta, amministratore, dirigenti e consiglio. Prova i filtri per settore, «Momento» (come va il settore), «Andamento» (come va il fatturato) e «In borsa», ordina premendo il titolo di una colonna, apri una scheda. Poi confronta un'azienda in borsa con una che non lo è. Ogni scheda comincia con il **Profilo**: di che cosa si occupa l'azienda, dove e quando è nata, chi l'ha fondata, a che punto è oggi, e sotto la sua **Storia** (aumenti di capitale, cambi di amministratore, quotazione, acquisizioni, anni in cui ha raddoppiato il fatturato). Il Profilo si chiude e si riapre con la freccia accanto al titolo: resta come lo lasci, per tutte le aziende e anche la prossima volta che apri il gioco.
 - **Settori**: come va ogni settore (boom, buon momento, normale, rallentamento, crisi), da quando, e una linea con l'andamento degli ultimi dieci anni. La linea riassume affari e fiducia degli investitori: non è il valore delle aziende. Premi un settore per vedere le sue aziende.
 - **Operazioni**: gli aumenti di capitale aperti, le offerte ricevute per le tue azioni e ciò che hai in sospeso. Un numero accanto al nome dice quante offerte aspettano risposta. Ogni offerta ricevuta mostra quanto avevi pagato quelle azioni (in media per azione e in tutto), quanto ti offrono, il guadagno o la perdita in euro e in percentuale, il rendimento annuo, le imposte e quante azioni ti resterebbero. I dividendi che quelle azioni ti hanno già pagato sono mostrati a parte: non fanno parte del guadagno, si aggiungono. Gli stessi conti compaiono ogni volta che stai per vendere.
-- **Decisioni**: le riunioni dei consigli in cui siedi, le votazioni dei soci che ti aspettano, ciò che hai chiesto a un consiglio e le decisioni appena concluse.
+- **Decisioni**: le riunioni dei consigli in cui siedi, le votazioni dei soci che ti aspettano, ciò che hai chiesto a un consiglio, gli imprevisti da affrontare e le decisioni appena concluse.
 - **Notizie**: che cosa succede nel mondo. Filtra «Fallimenti e chiusure» per vedere quante aziende spariscono, «Crescita» per vedere chi raddoppia il fatturato in un anno, «Settori» per sapere quando un settore cambia momento.
 - **Classifiche**: le persone più ricche, le più famose e le aziende più grandi.
 - **Personaggio**: i tuoi conti, il tenore di vita, che decide quanto spendi ogni mese.
-- **Carriera**: i tuoi incarichi, l'attenzione che usano, le tue capacità, la tua fama e come sono cambiate negli anni.
+- **Carriera**: le offerte di lavoro, le candidature, i tuoi incarichi e quanto ti pagano, l'attenzione che usano, le tue capacità, la tua fama e come sono cambiate negli anni.
 - **Partite**: salvare, caricare, esportare, importare.
 
 ## Investire
@@ -126,7 +164,7 @@ Le partite salvate con le versioni precedenti si aprono e vanno avanti, ma tengo
 - **Consiglio di amministrazione**: da 3 a 7 posti. Un posto ogni 20% di quote; posti protetti per gli investitori che guidano un aumento di capitale; consiglieri indipendenti; un Presidente.
 - **Fama**: ogni persona ha una fama pubblica, in stelle, uguale per tutti.
 - **Attenzione**: ogni persona ha 100 punti. Guidare un'azienda ne prende 60, un posto da dirigente 50, la presidenza 10, un posto in consiglio 5.
-- **Tu** puoi avere un posto in consiglio e votare lì; ora anche presiederlo (vedi «Novità da provare per prime»).
+- **Tu** puoi avere un posto in consiglio e votare lì; ora anche presiederlo (vedi «Persone e presidenza»), oppure lavorare nell'azienda e guidarla (vedi «Novità da provare per prime»).
 
 ### Che cosa provare, passo per passo
 
@@ -157,7 +195,7 @@ Comincia una **partita nuova**, con la partenza più ricca: nelle vecchie partit
 - **Anche gli altri soci ora propongono** di cambiare l'amministratore, cercare un compratore o chiudere. Di rado.
 - **Un amministratore nuovo cambia il prezzo piano**, in mesi, mai in un giorno.
 - **Le azioni date ai dirigenti diluiscono tutti**, al massimo il 2% dell'azienda ogni 12 mesi.
-- **La tua fama sposta un'azienda solo se ne presiedi il consiglio**: lì conta per il 30%, quella dell'amministratore per il 70%. Le tue capacità non ne spostano ancora nessuna: succederà quando potrai guidarne una.
+- **La tua fama sposta un'azienda solo se ne presiedi il consiglio**: lì conta per il 30%, quella dell'amministratore per il 70%. Le tue capacità contano dove lavori: Guida se sei l'amministratore delegato, quella della tua area se sei dirigente.
 - **Circa un mondo su dieci esce un po' più ricco del voluto**: lì comprare tutto il mercato rende appena sopra il limite (1,01 contro 1 dopo dieci anni).
 - **Quattro soglie dei controlli su squadre e fama aspettano la tua conferma**: sono in `docs/decisioni-strato-2a.md`.
 - **Prova finale su 30 mondi mai visti: 65 controlli su 67.** I due mancati rientrano nella tua tolleranza del 20%: un giocatore di prova che compra in borsa i titoli «a buon prezzo» è arrivato a 1,54 e 1,52 volte in due anni, in un solo mondo, contro un limite di 1,5.
@@ -167,7 +205,7 @@ Comincia una **partita nuova**, con la partenza più ricca: nelle vecchie partit
 Nei primi trent'anni di gioco non cambia nulla. Poi, poco alla volta:
 
 - **I mercati smettono di crescere** tra il cinquantesimo e il centesimo anno, e in un settore affollato si cresce meno.
-- **Anche un gigante può cadere, il tuo compreso.** Prima lo dice una notizia: «rischia di essere superata». Il prezzo scende subito di una parte, e la caduta arriva dopo uno o due anni. Per ora non puoi evitarla.
+- **Anche un gigante può cadere, il tuo compreso.** Prima lo dice una notizia: «rischia di essere superata». Il prezzo scende subito di una parte, e la caduta arriva dopo uno o due anni. Se la guidi puoi spendere per difenderti: la scheda dice quante possibilità hai. Non basta sempre.
 - **I molto ricchi spendono ogni anno il 4% del denaro fermo oltre il milione.** Tu mai.
 - **Le azioni che costano più di 1.000 € si dividono in dieci** ogni 1° gennaio: ne hai di più, ma valgono in tutto lo stesso.
 - **In una partita che ha già più di trent'anni** queste regole entrano in trent'anni, dal giorno in cui la apri.
@@ -182,9 +220,9 @@ Nei primi trent'anni di gioco non cambia nulla. Poi, poco alla volta:
 
 ## Che cosa manca, per scelta
 
-Non puoi ancora guidare un'azienda, fare il dirigente, ricevere offerte di lavoro, fondare aziende, fare debiti. Il tuo personaggio invecchia ma non muore. Arrivano con:
+Non puoi ancora fondare aziende né fare debiti. Il tuo personaggio invecchia ma non muore. Arrivano con:
 
-2. **Fondatore e ruoli** (le prossime consegne di questo strato): tu come dirigente o amministratore, imprevisti, fondare aziende e disegnarne il logo.
+2. **Fondatore** (la prossima consegna di questo strato): fondare un'azienda tua e disegnarne il logo. Gli incarichi ci sono già.
 3. **Personaggi**: caratteri, rapporti, creazione completa.
 4. **Dinastia**: famiglia, eredi, successione.
 5. **Popolarità pubblica**: media, social, trattamento VIP.

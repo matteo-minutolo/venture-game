@@ -5,13 +5,14 @@
  * it. Like everyone in this folder they read views and send commands, nothing else.
  */
 import {
-  applyCommand, characterView, companyView, dealsView, decisionsView, EXEC_AREAS, foundingView, headerView, leadersView, nameProblem, portfolioView,
+  applyCommand, careerView, characterView, companiesView, companyView, dealsView, decisionsView, EXEC_AREAS, foundingView, headerView, jobPreviewView,
+  leadersView, nameProblem, portfolioView,
 } from '../../src/engine';
 import type { Cents, CompanyView, FoundingSector, Id, SectorPhase, World } from '../../src/engine';
 import { center, middle, spare, voteAll } from './board';
 import type { Rule, Week } from './board';
 import { careful, CAREFUL } from './players';
-import { conquest, done, doTheJob, hireTheBest, leads, liveSparingly, monthsLeft, PREMIUMS, privateOnes } from './work';
+import { conquest, done, doTheJob, hireTheBest, leads, liveSparingly, monthsLeft, PREMIUMS, privateOnes, takeOffers, waiting } from './work';
 
 /** What a player says of what they do: that it has been done, or which company it was about. */
 export interface Tell {
@@ -416,6 +417,50 @@ export const poolPlayer: FounderRule = (tell) => () => {
       if (!isAlone(view)) sellToWhoeverAsks(w, me, companyId, week % 26, tell);
     }
     if (!live.some(leads)) mine.begin(w, me, week, { lead: 'me', capital: () => 0.4 * spare(w, me), poolPermille: foundingView(w, me)?.poolMostPermille ?? 0 });
+  };
+};
+
+/** A month's pay worth having founded a company for, and how many of the smallest companies that may pay it they look at. */
+const GOOD_PAY: Cents = 5_000_00, HEADS_SOUGHT = 200;
+
+/**
+ * Founds a company only to have led one: closes it the next week, or stays until its money ends, and then takes the first
+ * post at the head of a company that pays well, offered or asked for. With `founds` false they only look for the post:
+ * the difference between the two is what having founded was good for.
+ */
+export const resumeFounder = (what: { stays: boolean; founds?: boolean }): FounderRule => (tell) => () => {
+  const mine = new Founded(tell);
+  let begun = what.founds === false;
+  return (w, me, week) => {
+    liveSparingly(w, me);
+    voteAll(w, me, ['replaceCeo']);
+    const live = mine.live(w, me);
+    if (!begun) {
+      begun = mine.begin(w, me, week, { lead: 'me' }) !== null;
+      return;
+    }
+    if (live.length > 0) {
+      if (!what.stays) for (const view of live) close(w, view, tell);
+      return;
+    }
+    const isHead = careerView(w, me)!.posts.some(({ kind }) => kind === 'ceo');
+    if (isHead) {
+      doTheJob(w, me);
+      return;
+    }
+    takeOffers(w, me, ({ kind, payM }) => kind === 'ceo' && payM > GOOD_PAY, () => tell.done('leads for good pay'));
+    if (week % 2 !== 0) return;
+    let open = waiting(careerView(w, me)!).length;
+    const { rows } = companiesView(w, me, { stages: ['early', 'growth', 'mature'] }, { by: 'valuation', dir: 'asc' }, 0, HEADS_SOUGHT);
+    for (const { id } of rows) {
+      if (open >= w.pack.params.jobs.maxOpen) return;
+      const post = { companyId: id, kind: 'ceo', area: null } as const;
+      const preview = jobPreviewView(w, me, post);
+      if (preview === null || preview.block !== null || preview.payM <= GOOD_PAY) continue;
+      if (!done(w, { c: 'applyFor', post })) return;
+      open += 1;
+      tell.done('posts asked for');
+    }
   };
 };
 

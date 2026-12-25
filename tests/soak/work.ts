@@ -139,13 +139,13 @@ export const privateOnes = (stages: Stage[], dir: 'asc' | 'desc' = 'asc') => (w:
 // ---- Asking for posts, and answering
 
 /** Takes the offers they like, and leaves the others to end by themselves. */
-function takeOffers(w: World, me: Id, likes: (offer: JobOfferView) => boolean, onPost: Count = none): void {
+export function takeOffers(w: World, me: Id, likes: (offer: JobOfferView) => boolean, onPost: Count = none): void {
   for (const offer of careerView(w, me)!.offers) {
     if (likes(offer) && done(w, { c: 'answerJobOffer', offerId: offer.id, accept: true })) onPost();
   }
 }
 
-const waiting = ({ applications }: CareerView) => applications.filter(({ refused }) => refused === null);
+export const waiting = ({ applications }: CareerView) => applications.filter(({ refused }) => refused === null);
 
 /** Asks for the posts of that kind that pay best, as many as may be open at once. Those of `asked` have been asked before. */
 function askForPosts(w: World, me: Id, kind: OpenPostFilter, onAsk: Count = none): void {

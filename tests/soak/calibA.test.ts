@@ -1,3 +1,3 @@
 import { calibrate } from './calibration';
 
-calibrate("base", {}, 12, 4);
+calibrate("A2", {"minCapital.base": 4000000, "minCapital.perIntensity": 0.5, "idea.rounds.chance": [0, 0.15, 0.55, 0.85, 0.95], "idea.rounds.months": [0, 4, 14, 18, 20], "idea.rounds.partMost": 0.2, "idea.rounds.askBelowMonths": 9}, 20, 4);

@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import type { Id, ProposableKind } from '../../engine/types';
 import type { CompanyRow, CompanyView, MotionView, ProposalOption } from '../../engine/viewTypes';
 import { fmtMoney, fmtMonths, fmtStake } from '../../i18n/format';
+import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import { useSaidToday } from '../useSaidToday';
 import { ProposalButton } from './ConfirmDialog';
@@ -70,7 +71,7 @@ function proposalOf({ row, kind, threshold, toBoard, person }: Asking): Proposal
   const effect = kind === 'dividend' && row.listed && t.dividendListed;
   return {
     title: t.confirm,
-    text: [fill(what, words), effect, t.confirmRules[threshold]].filter(Boolean).join(' '),
+    text: [fill(what, words), effect, t.confirmRules[threshold], kind === 'liquidation' && founding.closing].filter(Boolean).join(' '),
     facts: [],
     note: t.confirmNote,
     command,
@@ -108,6 +109,9 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
     setDone(null);
   }
 
+  /** Not here what is asked from the desk, nor to be asked to end a company they may close by themself. */
+  const isHere = (kind: ProposableKind) =>
+    (view.delegation === null || !ON_THE_DESK.includes(kind)) && !(kind === 'liquidation' && view.founded?.close === 'now');
   const said = asked ?? done?.text ?? null;
   const stake = fmtStake(row.myStake);
   const lead = !view.canPropose ? t.belowThreshold : hasDirectors ? t.proposeLeadBoard : t.proposeLead;
@@ -122,7 +126,7 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
         </p>
       )}
       <ul className="proposals">
-        {KINDS.filter((kind) => view.delegation === null || !ON_THE_DESK.includes(kind)).map((kind) => {
+        {KINDS.filter(isHere).map((kind) => {
           const option = view.proposals[kind];
           const { reason, threshold } = option;
           const { name } = t.proposal[kind];

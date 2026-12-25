@@ -7,8 +7,8 @@ import '../../src/logos/v2/styles';
 import { generateLogo } from '../../src/logos/v2/generate';
 import { readSavedLogo, saveLogo } from '../../src/logos/v2/save';
 import { FoundCompany } from '../../src/ui/screens/FoundCompany';
-import type { Founded } from '../../src/ui/screens/FoundCompany';
 import { useStore } from '../../src/ui/store';
+import type { Founded } from '../../src/ui/store';
 import { answerAll, fakeClient, settle } from './helpers';
 import { FOUNDING, FOUNDING_BUSY, FOUNDING_POOR, FOUNDING_LOCKED, LEADERS, moneyMonths } from './samples/founding';
 

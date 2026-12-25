@@ -19,6 +19,7 @@ import { hasOperativePost, isLeader, Mandate } from '../components/Mandate';
 import { NewsList } from '../components/NewsList';
 import { InsidePicture } from '../components/InsidePicture';
 import { OpenMotions } from '../components/OpenMotions';
+import { ChangeLogo, FounderDesk } from '../components/FounderDesk';
 import { Fact, Panel } from '../components/Panel';
 import { PersonLink } from '../components/PersonLink';
 import { Profile } from '../components/Profile';
@@ -254,6 +255,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
             </span>
           </p>
         </div>
+        {view.founded?.mayChangeLogo && <ChangeLogo row={row} />}
         <RealCompanyNote id={row.id} />
       </header>
       <Figures row={row} view={view} />
@@ -300,6 +302,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           {position !== null && <ActionPanel view={view} row={row} position={position} />}
           {/* The panel above has the terms of the round too. */}
           {position === null && view.openRound !== null && <OpenRound round={view.openRound} />}
+          {view.founded !== null && <FounderDesk row={row} founded={view.founded} />}
           {position !== null && position.shares > 0 && <ProposeVote row={row} view={view} />}
           {!isPrivate && <Holders holders={view.holders} founders={view.founders} />}
         </div>

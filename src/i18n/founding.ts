@@ -40,6 +40,22 @@ export const founding = {
   /** Said once it is there. */
   done: 'Hai fondato {name}: in bocca al lupo!',
 
+  /** On its page: only its founder reads it. */
+  desk: {
+    title: 'La tua azienda',
+    logo: 'Cambia logo',
+    logoDone: 'Il logo nuovo è al suo posto.',
+    logoRefused: 'Il logo non è cambiato: riprova.',
+    pool: 'Hai messo da parte {shares} ({part}) per i dirigenti. Quando ne assumi uno, una parte va a chi arriva.',
+    close: 'Chiudi l’azienda',
+    closeNow: 'È tutta tua: puoi chiuderla quando vuoi.',
+    closeVote: 'Per chiuderla devi chiederlo ai soci: proponi la liquidazione.',
+    closeTitle: 'Vuoi chiudere {company}?',
+    closeText: '{company} smette di esistere e non si torna indietro. Se ha debiti, li paga; i soldi che restano in cassa tornano a te.',
+    closeNote: 'Chi ci lavora perde il posto.',
+    closeDone: '{company} ha chiuso.',
+  },
+
   steps: {
     label: 'I quattro passi',
     /** For who cannot see the number. */

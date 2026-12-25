@@ -13,6 +13,7 @@ import { Decisions } from './screens/Decisions';
 import { Deals } from './screens/Deals';
 import { GameOver } from './screens/GameOver';
 import { Market } from './screens/Market';
+import { FoundCompany } from './screens/FoundCompany';
 import { Games, GamesAfterEnd, Title } from './screens/Games';
 import { NewGame } from './screens/NewGame';
 import { NewsScreen } from './screens/NewsScreen';
@@ -59,6 +60,8 @@ function CrashNotice({ error }: { error: string }) {
   );
 }
 
+const Found = () => <FoundCompany found={useStore((s) => s.found)} />;
+
 function CurrentScreen() {
   const screen = useStore((s) => s.screen);
   const { companyId, personId } = useStore((s) => s.params);
@@ -79,6 +82,8 @@ function CurrentScreen() {
       return <Character />;
     case 'career':
       return <Career />;
+    case 'found':
+      return <Found />;
     case 'news':
       return <NewsScreen />;
     case 'sectors':

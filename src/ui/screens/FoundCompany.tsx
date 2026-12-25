@@ -1,6 +1,5 @@
 /** Founding a company in four steps, with the company taking shape beside them. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Command, Id } from '../../engine/types';
 import type { FoundingView, LeaderView } from '../../engine/viewTypes';
 import { fmtMoney } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
@@ -16,14 +15,10 @@ import { SectorStep } from '../components/founding/SectorStep';
 import { StepBar } from '../components/founding/StepBar';
 import { useLogoKit } from '../components/founding/useLogoKit';
 import { useStore } from '../store';
-import type { Refusal } from '../store';
+import type { FoundCommand, Founded, Refusal } from '../store';
 import { useSimQuery } from '../useSimQuery';
 
 const t = founding.steps;
-
-type FoundCommand = Extract<Command, { c: 'foundCompany' }>;
-/** How it went. */
-export type Founded = { companyId: Id } | { refusal: Refusal };
 
 /** Why a step is not done, in words; `waiting`: it is not known yet; null if it is done. */
 type Lack = string | 'waiting' | null;
@@ -183,7 +178,8 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
     if ('companyId' in answer) {
       forget();
       tellDone({ kind: 'done', text: fill(founding.done, { name }) });
-      go('company', { companyId: answer.companyId });
+      // Going back opens what was there before, not four empty steps.
+      go('company', { companyId: answer.companyId }, { instead: true });
       return;
     }
     sending.current = false;

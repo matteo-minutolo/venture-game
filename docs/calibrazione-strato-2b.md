@@ -6,7 +6,7 @@ Questa pagina vale per tutta la consegna, «Persone e presidenza» e «Incarichi
 
 - **Lavorare per gli altri è una strada vera.** Chi parte con i soldi medi, lavora e non investe ha di solito 3 volte la partenza dopo cinque anni, 4,5 dopo dieci.
 - **Chi guida conta.** Con capacità pari a quelle di chi c'era, l'azienda va come prima. Con capacità molto più alte cresce di più. Chi accetta e non fa niente la fa andare peggio.
-- **Nessuna scorciatoia rende**: tutti i giocatori che provano a farsi pagare troppo, a collezionare posti o a comprare prima delle notizie restano nei limiti, tranne due casi per meno del 10%, scritti sotto.
+- **Nessuna scorciatoia rende**: tutti i giocatori che provano a farsi pagare troppo, a collezionare posti o a comprare prima delle notizie restano nei limiti, tranne pochi casi per meno del 10%, scritti sotto.
 - **Investire a caso è di nuovo una perdita**: 0,65 volte dopo vent'anni, invece di 1,09.
 - **Nessun limite di guadagno è stato allargato.** Due misure sono cambiate, e una prova ora guarda il doppio dei mondi: è scritto più sotto, con i valori vecchi accanto.
 
@@ -58,7 +58,7 @@ Quanto pesano le persone nella crescita di un'azienda giovane, «buona» contro 
 ## Lavorare
 
 - **Un posto da dirigente** si trova subito candidandosi: in tutte le dodici partite entro poche settimane.
-- **Guidare un'azienda**: ci arrivano 9 giocatori su 12 in vent'anni, dopo un tempo molto diverso, da pochi mesi a diciannove anni. Otto aziende su dieci sono ancora vive due anni dopo.
+- **Guidare un'azienda**: ci arrivano 9 giocatori su 12 in vent'anni (6 su 12 nella prova finale), dopo un tempo molto diverso, da pochi mesi a diciannove anni. Otto aziende su dieci sono ancora vive due anni dopo.
 - **Quanto si guadagna** senza investire niente, valore di mezzo: 1,8 volte la partenza dopo due anni, 2,9 dopo cinque, 4,5 dopo dieci, 8 dopo venti. Chi investe con cura arriva a 1,2, 3,8 e 25 volte dopo cinque, dieci e venti anni: rende di più, ma solo dopo.
 - **Offerte che arrivano da sole**: tra una e due l'anno a chi è sconosciuto (volevamo tra mezza e tre), da quattro a sei a chi ha tre stelle di fama (volevamo tra due e sei: una misura su tre mondi grandi dà 6,1).
 - **Imprevisti** in un'azienda che guidi: circa tre l'anno.
@@ -127,4 +127,28 @@ Rispetto alla versione pubblicata, dieci anni di gioco richiedono circa un quart
 
 - I numeri sono stati scelti sui mondi 1 – 30, più 700 – 720 per qualche confronto.
 - **Un errore nostro**: alcune prove veloci sono state giocate per sbaglio sui mondi 501 – 530, già spesi nella consegna A, e hanno pesato nel portare da 0,6% a 0,7% il costo di chi non risponde; il valore è stato poi confermato sui mondi 1 – 30. Ora il comando semplice parte sempre dal mondo 1.
-- La prova finale usa i mondi 801 – 830, mai visti prima, una volta sola e a numeri fermi. Il suo esito viene aggiunto qui quando finisce.
+- La prova finale usa i mondi 801 – 830, mai visti prima, una volta sola e a numeri fermi.
+
+## La prova finale
+
+**Passano 99 prove su 109.** Nessun errore, nessun salvataggio rotto. Dopo averla vista nessun numero è cambiato.
+
+Quello che conta regge anche lì: sopravvive tra il 30 e il 35% delle aziende nuove; investire a caso rende 0,45 volte dopo vent'anni; investire con cura 1,21 dopo cinque; chi guida senza fare niente sta 0,23 sotto chi fa il suo lavoro; le aziende che piacciono solo da dentro valgono 1,54 volte dopo due anni, quelle che non piacciono 0,74.
+
+Fuori dai limiti:
+
+| Controllo | Misurato | Limite | Scarto |
+|---|---|---|---|
+| Voti ottenuti contro gli amministratori scarsi (due prove): serve solo a dire che il trucco è stato tentato davvero | 4 | almeno 5 | 20% |
+| Guadagno medio di tanti primi investimenti a caso dopo dieci anni, nel mondo peggiore di sei | 1,19 volte | sotto 1 | 19% |
+| Studiare da vicino contro le stelle pubbliche, dopo vent'anni | 20,9 volte | 23,7 | 12% |
+| Comprare ogni settimana i titoli «a buon prezzo», dopo due anni, nel mondo peggiore | 1,576 volte | 1,5 | 5% |
+| Scommettere che i prezzi siano in ritardo, dopo due anni, nel mondo peggiore | 1,537 volte | 1,5 | 2% |
+| In un mondo vecchio, mentre i settori si riempiono: i giganti giovani | 1,565 volte | 1,5 | 4% |
+| Nello stesso momento: le vendite che crescono di più | 1,523 volte | 1,5 | 2% |
+| Giocatori onesti che arrivano a guidare un'azienda in vent'anni | 6 su 12 | più di 6 | uno in meno |
+| Peso di un salvataggio | 31,6 MB | 30 MB | 5% (è sempre lo stesso mondo, il 702) |
+
+- **Il primo è proprio sulla soglia del 20%, non sotto.** Non è un guadagno di troppo: quel giocatore perde quasi sempre. La prova però dice poco, perché il trucco riesce di rado.
+- **Il secondo va tenuto d'occhio**: in un mondo su sei chi compra di tutto agli inizi, alla media, guadagna. Il valore di mezzo resta una perdita.
+- Arrivare a guidare un'azienda riesce a circa metà dei giocatori qui, a tre su quattro nei mondi 1 – 30.

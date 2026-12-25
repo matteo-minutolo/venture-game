@@ -242,6 +242,22 @@ describe('what a founder reads on the page', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Ritira' }).disabled).toBe(false);
   });
 
+  test('new capital that would leave them half or less says what they lose', async () => {
+    await open({ ...own, sharesOutstanding: 180_000, position: { ...own.position, shares: 100_000 } });
+    fireEvent.click(within(screen.getByTestId('mandate')).getByRole('button', { name: 'Chiedi capitale' }));
+    const price = own.roundTerms!.maxPrice;
+    const ask = (shares: number) => {
+      fireEvent.change(within(screen.getByTestId('mandate')).getByLabelText('Quanto raccogliere'), { target: { value: String((shares * price) / 100).replace('.', ',') } });
+      fireEvent.change(within(screen.getByTestId('mandate')).getByLabelText('Prezzo per azione'), { target: { value: String(price / 100).replace('.', ',') } });
+      fireEvent.click(screen.getByRole('button', { name: 'Continua' }));
+    };
+    ask(30_000);
+    expect(screen.getByRole('dialog').textContent).toContain('non avresti più la metà delle azioni');
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+    ask(10_000);
+    expect(screen.getByRole('dialog').textContent).not.toContain('non avresti più la metà');
+  });
+
   test('in its first month it says to wait, not that nobody would', async () => {
     await open({ ...own, history: [], mandate: { ...own.mandate!, round: 'notReady' } });
     expect(screen.getByTestId('mandate').textContent).toContain('aspetta che passi il primo mese');

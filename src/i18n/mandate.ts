@@ -23,7 +23,7 @@ const blockOf: Partial<Record<Power, Partial<Record<PowerBlock, string>>>> = {
     pending: 'L’azienda aspetta già la risposta di una persona per il posto libero.',
     noCash: 'L’azienda non ha abbastanza soldi per pagare un altro dirigente.',
   },
-  course: { cooldown: 'La rotta è cambiata da poco, o ti hanno detto di no da poco: riprova più avanti.' },
+  course: { cooldown: 'La rotta è stata scelta da poco, o ti hanno detto di no da poco: riprova più avanti.' },
   round: {
     pending: 'C’è già un aumento di capitale in corso, oppure i soci stanno decidendo una vendita o la borsa.',
     cooldown: 'L’ultimo aumento di capitale non ha trovato abbastanza soldi: riprova più avanti.',

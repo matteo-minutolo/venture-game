@@ -184,6 +184,8 @@ interface State {
   stoppedForWork: boolean;
   /** The posts offered, and the setbacks, that the player has been told of and has not looked at yet. */
   offerNews: readonly OfferNews[];
+  /** The company whose page is about to open for the first time: its title takes the focus, as those of the steps did. */
+  justFounded: Id | null;
   setbackNews: readonly SetbackAlert[];
   workNews: readonly WorkNews[];
   /** The game has just got rules it was begun without: told until the player has read it. */
@@ -279,7 +281,7 @@ const NO_GAME = {
   keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, copyProblem: null, isTaken: false, lastSlot: null,
   crisisNote: null,
   done: null, loadProblem: null,
-  params: {}, market: FIRST_MARKET, news: FIRST_NEWS, dealsTab: 'rounds', commands: 0,
+  params: {}, justFounded: null, market: FIRST_MARKET, news: FIRST_NEWS, dealsTab: 'rounds', commands: 0,
 } as const;
 
 /** Written in the browser's history, where the screens of earlier games also remain. */
@@ -440,7 +442,9 @@ export const useStore = create<State>()((set, get) => ({
   async found(command) {
     const result = await carryOut(command);
     if (!result.ok) return { refusal: result.error };
-    return result.companyId === undefined ? { refusal: 'failed' } : { companyId: result.companyId };
+    if (result.companyId === undefined) return { refusal: 'failed' };
+    set({ justFounded: result.companyId });
+    return { companyId: result.companyId };
   },
 
   leaveGame(to = 'newGame') {

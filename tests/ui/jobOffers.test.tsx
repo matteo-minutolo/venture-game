@@ -593,7 +593,7 @@ describe('what is told while the days pass', () => {
   ] as const)('of a company they founded it says what is being done, and that they may put in their own: %o', async (what, words) => {
     const w = await play();
     await tick(w, false, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa', ...what }] }], HEADER);
-    expect(told()[0]).toContain(`${words} Se hai più di metà delle azioni puoi metterne altri tu, dalla sua pagina.`);
+    expect(told()[0]).toContain(`${words} Finché è piccola, e hai più di metà delle azioni, puoi metterne altri tu dalla sua pagina.`);
     expect(told()[0]).not.toContain('hai deciso tu');
   });
 

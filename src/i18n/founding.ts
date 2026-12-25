@@ -57,7 +57,7 @@ export const founding = {
     closeNow: 'È tutta tua: puoi chiuderla quando vuoi.',
     closeVote: 'Per chiuderla devi chiederlo ai soci: proponi la liquidazione.',
     closeTitle: 'Vuoi chiudere {company}?',
-    closeText: '{company} smette di esistere e non si torna indietro. Se ha debiti, li paga; i soldi che restano in cassa tornano a te.',
+    closeText: '{company} smette di esistere e non si torna indietro. I soldi che restano in cassa tornano a te.',
     closeNote: 'Chi ci lavora perde il posto.',
     closeDone: '{company} ha chiuso.',
   },
@@ -79,6 +79,8 @@ export const founding = {
     lasts: 'Tempo in più, ai ritmi di oggi',
     cashAfter: 'Ti restano',
     risk: 'Se l’azienda chiude senza soldi, li perdi.',
+    /** Of new capital that would leave them half of it, or less. */
+    losesHalf: 'Dopo questo aumento non avresti più la metà delle azioni: gli altri soci potrebbero mettere un altro alla guida, e non potresti più mettere soldi tuoi quando vuoi.',
     /** While it has not closed its first month. */
     firstMonth: 'L’azienda è appena nata: per chiedere soldi agli investitori aspetta che passi il primo mese.',
     done: 'Fatto: {amount} sono nella cassa di {company}.',
@@ -96,7 +98,7 @@ export const founding = {
     yourVote: '{company} ha soldi per meno di sei mesi: chiederà soldi agli investitori, e il tuo voto decide.',
     nobody: '{company} ha soldi per meno di sei mesi, e oggi nessun investitore ne metterebbe altri.',
     /** After any of them. */
-    ownMoney: 'Se hai più di metà delle azioni puoi metterne altri tu, dalla sua pagina.',
+    ownMoney: 'Finché è piccola, e hai più di metà delle azioni, puoi metterne altri tu dalla sua pagina.',
   },
 
   /** As `cheapRound` (mandate.ts), where the price is not theirs. */

@@ -50,6 +50,7 @@ test('found: from the career, with the keyboard alone, leading it', async ({ pag
   await press(button(page, 'Fonda Verde Oro'), 'Enter');
 
   await expect(page.getByTestId('company-name')).toHaveText('Verde Oro');
+  await expect(page.getByTestId('company-name')).toBeFocused();
   await expect(page.getByText('Hai fondato Verde Oro: in bocca al lupo!')).toBeVisible();
   // What was put in is less the costs, and is no longer in the pocket.
   await expect(page.getByTestId('founder-desk')).toContainText('È tutta tua');

@@ -75,7 +75,6 @@ Che cosa provare è in `docs/come-provare.md`.
 
 ## Difetti minori lasciati aperti
 
-- Il primo giorno la rotta dice «è cambiata da poco»: per un'azienda appena nata non è esatto.
 - Dopo che hai venduto tutto, un'idea è ancora giudicata sulle tue capacità e non su quelle di chi la guida.
 
 ## Rimandato

@@ -360,7 +360,7 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
           {kind === 'dividend' && holding?.listed && t.dividendListed}
         </p>
         <p className="quiet motion-rules">
-          {proposer === null ? t.byCompany : fill(t.by, { name: proposer })}. {t[motion.threshold]}{motion.kind === 'liquidation' && ` ${t.othersToo}`}
+          {proposer === null ? t.byCompany : fill(t.by, { name: proposer })}. {t[motion.threshold]}{kind === 'liquidation' && proposer !== null && ` ${t.othersToo}`}
         </p>
       </div>
       <div className="ballot">

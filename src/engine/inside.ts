@@ -11,7 +11,7 @@ import { sectorById } from './datapack';
 import { fameOf, fameStars } from './fame';
 import { growthPartsFrom, runwayMonths } from './financials';
 import { pendingMotions } from './governance';
-import { abilityStars, accessOf, AVERAGE_STARS, nameCounts, stars } from './knowledge';
+import { abilityStars, accessOf, nameCounts, stars, starsAbove } from './knowledge';
 import type { StarRange } from './knowledge';
 import { DAYS_PER_MONTH, roomPush } from './longRun';
 import { EXEC_AREAS } from './pay';
@@ -139,10 +139,8 @@ function brakeOf(w: World, c: Company, seen: Seen): Brake | null {
 function opinionOf(w: World, obs: Id, c: Company): InsidePicture['opinion'] {
   if (!nameCounts(w, obs, c)) return null;
   const { perQualityStar, perCeoStar, band: [min, max] } = w.pack.params.model.reputation;
-  const nameFor = (eyes: Id) => {
-    const above = (what: 'quality' | 'ceo') => middle(stars(w, eyes, c, what)) - AVERAGE_STARS;
-    return Math.min(max, Math.max(min, 1 + perQualityStar * above('quality') + perCeoStar * above('ceo')));
-  };
+  const nameFor = (eyes: Id) =>
+    Math.min(max, Math.max(min, 1 + perQualityStar * starsAbove(w, eyes, c, 'quality') + perCeoStar * starsAbove(w, eyes, c, 'ceo')));
   const ratio = nameFor(WORLD) / nameFor(obs);
   if (ratio < 1 / SAME_OPINION) return 'below';
   return ratio > SAME_OPINION ? 'above' : 'fair';

@@ -8,10 +8,11 @@ import { issueShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import { openMotion } from '../../src/engine/governance';
 import {
-  abilityStars, abilityView, accessOf, estimate, eyesOn, potentialStars, stars,
+  abilityStars, abilityView, accessOf, averagePersonStars, estimate, eyesOn, potentialStars, stars, starsAbove,
 } from '../../src/engine/knowledge';
 import type { AbilityView, StarRange } from '../../src/engine/knowledge';
 import { transfer } from '../../src/engine/ledger';
+import { salaryFor } from '../../src/engine/pay';
 import { addPlayer } from '../../src/engine/player';
 import { hash01 } from '../../src/engine/rng';
 import { addRole, holdsPost, removeRole } from '../../src/engine/roles';
@@ -175,6 +176,23 @@ describe('the five abilities, as others see them', () => {
       }
     }
     expect(off).toBeGreaterThan(50);
+  });
+});
+
+describe('what counts as average', () => {
+  it('is one number, for how a company grows and for what others make of who leads it', () => {
+    const w = mkWorld(712);
+    // The middle of the scale only where abilities do not grow; of a business always.
+    w.pack.params.abilities.centre = 0.5;
+    expect(averagePersonStars(w)).toBe(3);
+    const c = ledBy(w, mkPerson(w).id);
+    const [business, leader] = [starsAbove(w, WORLD, c, 'quality'), starsAbove(w, WORLD, c, 'ceo')];
+    const pay = salaryFor(w, c, c.ceoId, 'ceo');
+    w.pack.params.abilities.centre = 0.45;
+    expect(averagePersonStars(w)).toBeCloseTo(2.8, 12);
+    expect(starsAbove(w, WORLD, c, 'quality')).toBe(business);
+    expect(starsAbove(w, WORLD, c, 'ceo')).toBeCloseTo(leader + 0.2, 12);
+    expect(salaryFor(w, c, c.ceoId, 'ceo')).toBeGreaterThan(pay);
   });
 });
 

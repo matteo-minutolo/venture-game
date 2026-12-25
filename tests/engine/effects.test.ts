@@ -11,7 +11,7 @@ import { loadDataPack, sectorById } from '../../src/engine/datapack';
 import { fameSalesM } from '../../src/engine/fame';
 import { growthParts, growthPartsFrom, monthlyCosts, stepCompanyMonth } from '../../src/engine/financials';
 import { aiEstimateValue, chooseTicket } from '../../src/engine/investors';
-import { AVERAGE_STARS, employeesSeen, stars } from '../../src/engine/knowledge';
+import { AVERAGE_STARS, averagePersonStars, employeesSeen, stars } from '../../src/engine/knowledge';
 import { balance, transfer } from '../../src/engine/ledger';
 import { TEAM_FOR_OLD_GAMES } from '../../src/engine/migrations/team';
 import { addRole, attentionOf } from '../../src/engine/roles';
@@ -505,7 +505,7 @@ describe('rounds', () => {
     // What the investor would pay for a share of a company led by somebody of average fame.
     const seen = [stars(w, fund.id, c, 'quality'), stars(w, fund.id, c, 'ceo')];
     const average = seen.reduce((sum, { low, high }) => sum + (low + high) / 2, 0) / seen.length;
-    const conviction = 1 + perStar * (average - AVERAGE_STARS);
+    const conviction = 1 + perStar * (average - (AVERAGE_STARS + averagePersonStars(w)) / 2);
     const plain = (aiEstimateValue(w, fund.id, c.id) / c.sharesOutstanding) * conviction;
     expect(fameConviction * 0.6 / conviction).toBeGreaterThan(0.02);
     // Just too dear for them, with nothing asked beyond the price.

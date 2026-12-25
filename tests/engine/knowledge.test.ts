@@ -4,7 +4,7 @@ import { averageAbility } from '../../src/engine/abilities';
 import { dayFromIso } from '../../src/engine/calendar';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { balance, transfer } from '../../src/engine/ledger';
-import { accessOf, employeesSeen, estimate, nameTarget, stars, stepNameFactor } from '../../src/engine/knowledge';
+import { accessOf, averagePersonStars, employeesSeen, estimate, nameTarget, stars, stepNameFactor } from '../../src/engine/knowledge';
 import { loadDataPack, sectorById } from '../../src/engine/datapack';
 import { monthlyCosts } from '../../src/engine/financials';
 import { WORLD } from '../../src/engine/types';
@@ -427,7 +427,7 @@ describe('nameTarget', () => {
       const { low, high } = stars(w, WORLD, c, what);
       return (low + high) / 2;
     };
-    expect(nameTarget(w, c)).toBeCloseTo(1 + 0.6 * (middle('quality') - 3) + 0.5 * (middle('ceo') - 3));
+    expect(nameTarget(w, c)).toBeCloseTo(1 + 0.6 * (middle('quality') - 3) + 0.5 * (middle('ceo') - averagePersonStars(w)));
     model.reputation.band = [1.01, 1.02];
     c.quality = 1;
     expect(nameTarget(w, c)).toBe(1.02);

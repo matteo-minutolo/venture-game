@@ -1,6 +1,6 @@
 /** Investors run by the game: how they value companies, what they commit, where their money comes from. */
 import { leadFame } from './fame';
-import { AVERAGE_STARS, estimate, stars } from './knowledge';
+import { estimate, starsAbove } from './knowledge';
 import { balance, transfer } from './ledger';
 import { ramp } from './longRun';
 import { hash01, hashWithLast } from './rng';
@@ -28,12 +28,11 @@ export function aiEstimateValue(w: World, holderId: Id, companyId: Id, known?: C
  */
 function appraiseShare(w: World, holderId: Id, company: Company, known?: Cents, fame?: number): number {
   const { investing: { perStar, sentimentOnAppraisal }, cycle } = w.pack.params.model;
-  const seen = [stars(w, holderId, company, 'quality'), stars(w, holderId, company, 'ceo')];
-  const average = seen.reduce((sum, { low, high }) => sum + (low + high) / 2, 0) / seen.length;
+  const above = (starsAbove(w, holderId, company, 'quality') + starsAbove(w, holderId, company, 'ceo')) / 2;
   // Well-known leaders draw money, whatever the investor makes of them.
   const { effects } = w.pack.params.team;
   const renown = effects.fameConviction * ((fame ?? leadFame(w, company)) - w.pack.params.fame.centre);
-  const conviction = Math.max(0, 1 + perStar * (average - AVERAGE_STARS) + renown);
+  const conviction = Math.max(0, 1 + perStar * above + renown);
   const mood = (1 + sentimentOnAppraisal * w.macro.sentiment) * (1 + cycle.appraisal * w.markets[company.sectorId]!.mood);
   const going = aiEstimateValue(w, holderId, company.id, known) / company.sharesOutstanding;
   return going * conviction * mood;

@@ -9,7 +9,7 @@ import { loadDataPack, sectorById } from '../../src/engine/datapack';
 import { fameOf } from '../../src/engine/fame';
 import { monthlyCosts, runwayMonths, stepCompanyMonth } from '../../src/engine/financials';
 import { checkInvariants } from '../../src/engine/invariants';
-import { abilityStars } from '../../src/engine/knowledge';
+import { abilityStars, averagePersonStars } from '../../src/engine/knowledge';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { endCompany, stepFoundingMonth } from '../../src/engine/lifecycle';
 import { settleDeath } from '../../src/engine/people';
@@ -149,7 +149,7 @@ describe('pay', () => {
     const { execSalaryM, salaryPerStar } = w.pack.params.team;
     for (const id of [...poor, ...good]) {
       const stars = middle(abilityStars(w, WORLD, id, 'product'));
-      expect(salaryFor(w, c, id, 'product')).toBe(Math.round(execSalaryM.growth * (1 + salaryPerStar * (stars - 3))));
+      expect(salaryFor(w, c, id, 'product')).toBe(Math.round(execSalaryM.growth * (1 + salaryPerStar * (stars - averagePersonStars(w)))));
     }
     const looks = (id: Id) => middle(abilityStars(w, WORLD, id, 'product'));
     const byStars = [...poor, ...good].sort((x, y) => looks(x) - looks(y));
@@ -208,7 +208,7 @@ describe('the ability of the post', () => {
     const { execSalaryM, ceoPayM, salaryPerStar } = w.pack.params.team;
     w.talent = ABILITIES.map((ability) => goodAt(w, ability).id);
     const [lead, ...specialists] = w.talent;
-    const paid = (figure: number, id: Id, ability: Ability) => Math.round(figure * (1 + salaryPerStar * (middle(abilityStars(w, WORLD, id, ability)) - 3)));
+    const paid = (figure: number, id: Id, ability: Ability) => Math.round(figure * (1 + salaryPerStar * (middle(abilityStars(w, WORLD, id, ability)) - averagePersonStars(w))));
     for (const [i, area] of EXEC_AREAS.entries()) {
       const person = specialists[i]!;
       expect(salaryFor(w, c, person, area)).toBe(paid(execSalaryM.mature, person, area));

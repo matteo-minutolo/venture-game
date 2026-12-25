@@ -228,16 +228,15 @@ interface Props {
 export function Setbacks({ cards, companyId, children }: Props) {
   const { answer } = useSimQuery<{ rows: NewsView[] }>('news', 0, 20, true, ['setbackSettled']);
   const today = useStore((s) => s.header?.dateIso);
-  /** The card just answered: how it ended is told as soon as it is known. */
-  const [answered, setAnswered] = useState<{ companyId: Id; def: string; since: Id } | null>(null);
+  /** The card just answered, and the ends told before it (their ids say nothing of which came first): how it ended is told as soon as it is known. */
+  const [answered, setAnswered] = useState<{ companyId: Id; def: string; known: Id[] } | null>(null);
   const ended = (answer?.value?.rows ?? []).filter((n) =>
     (companyId === undefined || n.companyId === companyId) && (n.data.by === 'player' || n.data.by === 'silence')
       && today !== undefined && Date.parse(today) - Date.parse(n.dateIso) <= TOLD_DAYS * DAY_MS);
-  const isNew = (n: NewsView) => answered !== null && n.companyId === answered.companyId && n.data.def === answered.def && n.id > answered.since;
+  const isNew = (n: NewsView) => answered !== null && n.companyId === answered.companyId && n.data.def === answered.def && !answered.known.includes(n.id);
   const mine = cards.filter((card) => companyId === undefined || card.companyId === companyId).sort(bySetbackDeadline);
   const waits = mine.length > 0 || Boolean(children);
   if (!waits && ended.length === 0) return null;
-  const latest = Math.max(0, ...ended.map((n) => n.id));
   return (
     <Panel title={t.title} className="setbacks" testId="setbacks">
       {mine.length > 0 && <p className="quiet motions-lead">{t.lead}</p>}
@@ -248,7 +247,7 @@ export function Setbacks({ cards, companyId, children }: Props) {
               key={card.id}
               card={card}
               showCompany={companyId === undefined}
-              onAnswered={() => setAnswered({ companyId: card.companyId, def: card.def, since: latest })}
+              onAnswered={() => setAnswered({ companyId: card.companyId, def: card.def, known: ended.map((n) => n.id) })}
             />
           ))}
           {children}

@@ -94,7 +94,7 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Che cosa può fare**: mettere in ordine i punti, rinviarne uno alla riunione dopo (una volta sola), proporre un indipendente per un posto libero. A parità di voti il suo decide.
 - **Che cosa non può rinviare**: il cambio dell'amministratore, la propria elezione, l'aumento di capitale chiesto dall'azienda, ciò che chiede la maggioranza dei consiglieri. Quindi, se hai la maggioranza dei posti, non puoi rinviare ciò che hai chiesto tu.
 - **Chi deve guidare l'azienda lo propone per nome qualunque consigliere**, anche con pochissime azioni. Decide il consiglio.
-- **Se lasci un posto che hai grazie alle azioni, ci va una persona di fiducia che vota per te.** Puoi riprenderlo più avanti: vedi «Il posto lasciato a una persona di fiducia».
+- **Se lasci un posto che hai grazie alle azioni, ci va una persona di fiducia.** Vota sì a quello che chiedi tu; sul resto decide con la sua testa. Puoi riprenderlo più avanti: vedi «Il posto lasciato a una persona di fiducia».
 
 ### Come si impara
 

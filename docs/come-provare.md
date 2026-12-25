@@ -13,7 +13,7 @@ Ora puoi **lavorare in un'azienda, guidarla e decidere che cosa fare quando succ
 
 Per le prove 1 e 2 comincia una **partita nuova**, a 35 anni. Per la 3 e la 4 scegli la partenza più ricca.
 
-1. **Candidati a un posto.** *Carriera* → **Cerca un incarico** → **Vedi chi cerca qualcuno**. Scegli un posto e premi **Candidati**. Prima di confermare leggi quale tua capacità conta. L'azienda risponde in una, due o tre settimane: il giorno è scritto in *Carriera*. Se dice di sì cominci subito. Se dice di no leggi perché, e da quando puoi riprovare: circa un anno. All'inizio i no sono normali: prova con aziende piccole.
+1. **Candidati a un posto.** *Carriera* → **Cerca un incarico** → **Vedi chi cerca qualcuno**. Scegli un posto e premi **Candidati**. Prima di confermare leggi quale tua capacità conta. L'azienda risponde in una, due o tre settimane: il giorno è scritto in *Carriera*. Se dice di sì cominci subito. Se dice di no leggi perché, e da quando puoi riprovare: circa un anno. L'elenco mostra solo chi sta assumendo davvero: puoi restringerlo per grandezza e settore. All'inizio i no sono normali: comincia dalle «Piccole».
 2. **Rispondi a un'offerta.** Le offerte arrivano da sole, più spesso a chi è famoso. Se non hai incarichi, il tempo si ferma. In *Carriera* devi vedere quanto guadagni, quanta attenzione ti prende e che cosa non potrai più fare con le azioni di quell'azienda. Hai 14 giorni. **Se rifiuti o non rispondi, quell'azienda non ti cerca più per un anno.**
 3. **Guida una piccola azienda.** Un modo che di solito funziona:
    - compra più di metà di un'azienda non quotata da 1 a 1,5 milioni, con un consiglio e molta più cassa di quanto perde in un anno (come fare: «Persone e presidenza», punto 3);
@@ -61,7 +61,7 @@ Comincia una **partita nuova**, a 35 anni, con la partenza più ricca. Nelle vec
 9. **Dopo qualche anno, torna in *Carriera*.** Devi vedere incarichi, attenzione usata e «La tua crescita», anno per anno.
 10. **Una vecchia partita.** Aprila e guarda *Carriera*: «In questa partita, cominciata prima, le capacità non cambiano nel tempo». Il quadro riservato e i limiti sulla compravendita valgono però anche lì.
 
-**Se premi «Lascia il consiglio»**, al tuo posto va una persona di fiducia che vota per te. Puoi riprenderlo finché hai le azioni che ti danno quel posto, ma non prima dei voti della riunione seguente.
+**Se premi «Lascia il consiglio»**, al tuo posto va una persona di fiducia: vota sì a quello che chiedi tu, e sul resto decide con la sua testa. Puoi riprenderlo finché hai le azioni che ti danno quel posto, ma non prima dei voti della riunione seguente.
 
 **Come si impara.** L'incarico che insegna di più conta per intero, gli altri aggiungono poco, e tutti insieme non insegnano mai più di guidare un'azienda a tempo pieno. Accumulare presidenze non serve.
 
@@ -89,7 +89,9 @@ Il gioco si ferma da solo in questi casi:
 - quando si riunisce un consiglio in cui hai un posto, qualunque sia la tua quota;
 - quando si vota per vendere, chiudere o quotare una tua azienda, qualunque sia la tua quota;
 - quando ricevi un'offerta per le tue azioni, qualunque sia la tua quota;
-- quando in un'azienda c'è un imprevisto da decidere, o quando ti tolgono un incarico;
+- quando in un'azienda c'è un imprevisto da decidere, o quando perdi un incarico;
+- quando un'azienda dice sì alla tua candidatura;
+- quando un'azienda che guidi ha cassa per meno di sei mesi;
 - quando ricevi un'offerta di lavoro, se non hai nessun incarico (anche un posto in consiglio è un incarico).
 
 Se i motivi sono più di uno, li leggi in una riga sola.
@@ -220,7 +222,7 @@ Nei primi trent'anni di gioco non cambia nulla. Poi, poco alla volta:
 
 Non puoi ancora fondare aziende né fare debiti. Il tuo personaggio invecchia ma non muore. Arrivano con:
 
-2. **Fondatore e ruoli** (la prossima consegna di questo strato): fondare aziende e disegnarne il logo.
+2. **Fondatore** (la prossima consegna di questo strato): fondare un'azienda tua e disegnarne il logo. Gli incarichi ci sono già.
 3. **Personaggi**: caratteri, rapporti, creazione completa.
 4. **Dinastia**: famiglia, eredi, successione.
 5. **Popolarità pubblica**: media, social, trattamento VIP.

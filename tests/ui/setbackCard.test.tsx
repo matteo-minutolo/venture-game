@@ -27,7 +27,7 @@ const NO_DECISIONS: DecisionsView = {
   open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0.01, pauseOnOffers: true,
 };
 const settled = (data: NewsView['data'], change: Partial<NewsView> = {}) =>
-  news('setbackSettled', { id: 70, dateIso: '2026-12-31', data: { def: SETBACK.def, option: 1, result: 'good', by: 'player', ...data }, concernsPlayer: true, ...change });
+  news('setbackSettled', { id: -70, dateIso: '2026-12-31', data: { def: SETBACK.def, option: 1, result: 'good', by: 'player', ...data }, concernsPlayer: true, ...change });
 const told = (...rows: NewsView[]) => ({ total: rows.length, rows });
 
 async function decisions(change: Partial<DecisionsView>, rows: NewsView[] = [], answers: CommandResult[] = []) {

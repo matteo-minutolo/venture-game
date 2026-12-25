@@ -503,7 +503,7 @@ describe('what it says', () => {
     await toMoney(game, 'Nora Galli');
     await invest(game, '60.000');
     expect(said(screen.getByTestId('money-lasts'))).toBe(
-      'All’inizio spenderà circa € 14.780 al mese: i soldi bastano per circa 3 mesi. Sono pochi: presto serviranno altri soldi, tuoi o di chi vorrà investire.',
+      'All’inizio spenderà circa € 14.780 al mese: i soldi bastano per circa 3 mesi. Sono pochi: presto ne serviranno altri, e non è detto che qualcuno voglia investire.',
     );
     expect(game.known.moneyMonths(['software', 60_000_00, 3_200_00])).toEqual({ months: 3, orMore: false });
     await invest(game, '25.000');

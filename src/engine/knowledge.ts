@@ -6,7 +6,7 @@
 import { abilityOf, averageAbility } from './abilities';
 import { quarterStart, yearsBetween, ymd } from './calendar';
 import { companiesOf, stake } from './captable';
-import { foundedWorth } from './founding';
+import { foundedWorth } from './founded';
 import { balance } from './ledger';
 import { hash01, randNormal } from './rng';
 import { holdsPost, rolesOf } from './roles';

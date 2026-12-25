@@ -8,6 +8,7 @@ import { abilityOf, averageAbility } from './abilities';
 import { addMonths, ymd } from './calendar';
 import type { FounderParams, Sector } from './datapack';
 import { monthlyCosts, wantedStaff } from './financials';
+import { foundedOf } from './founded';
 import { nameKey, shownNames } from './identities';
 import type { JobPreview } from './jobs';
 import { abilityStars } from './knowledge';
@@ -16,7 +17,9 @@ import { hash01 } from './rng';
 import { attentionOf, focusOf, rolesOf } from './roles';
 import { isOpenToPosts, standingFor, withinReach } from './team';
 import { WORLD } from './types';
-import type { Cents, CommandResult, Company, Day, FoundedCompany, FoundingCommand, Id, LeadOffer, Stage, World } from './types';
+import type { Cents, CommandResult, Company, Day, FoundingCommand, Id, LeadOffer, Stage, World } from './types';
+
+export { foundedOf, foundedWorth } from './founded';
 
 /** Keep what is drawn here apart from the other draws about the same person: the luck of the years, who is asked, what they lean to. */
 const LUCK_DRAW = 26, LEADER_DRAW = 27, LEANING_DRAW = 28;
@@ -24,9 +27,6 @@ const DAYS_PER_YEAR = 365.25;
 
 /** The numbers of who founds; null in a game in which nobody can. */
 export const founderRules = (w: World): FounderParams | null => w.pack.params.founder ?? null;
-
-/** What is kept of a company for having been founded by the player; null if it was not. */
-export const foundedOf = (w: World, companyId: Id): FoundedCompany | null => w.player?.founded?.[companyId] ?? null;
 
 const sectorOf = (w: World, sectorId: string): Sector | undefined => w.pack.sectors.find(({ id }) => id === sectorId);
 
@@ -231,15 +231,6 @@ export function founderLock(w: World, c: Company): { until: Day } | null {
   if (rules === null || founded === null || c.listed || !rules.lock.stages.includes(c.stage)) return null;
   const until = addMonths(founded.day, rules.lock.monthsMost);
   return w.day < until ? { until } : null;
-}
-
-/**
- * What the player's shares of a company they founded count for in all they own: what they have put in, until somebody
- * else has paid for a share (`priced`). Null for the usual estimate. Every total, list and history asks here.
- */
-export function foundedWorth(w: World, playerId: Id, c: Company): Cents | null {
-  const founded = playerId === w.playerId ? foundedOf(w, c.id) : null;
-  return founded === null || founded.priced ? null : (w.player?.costBasis[c.id] ?? 0);
 }
 
 // STUB Task 5: what follows

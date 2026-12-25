@@ -9,10 +9,17 @@ import { endCompany } from '../../src/engine/lifecycle';
 import { stepBoardsQuarter } from '../../src/engine/meetings';
 import { salaryFor } from '../../src/engine/pay';
 import { applyCommand } from '../../src/engine/player';
+import { decisiveVote, openMotion } from '../../src/engine/governance';
+import { lockedShares } from '../../src/engine/playerBooks';
+import { proposalBlock } from '../../src/engine/proposals';
+import { powerBlock } from '../../src/engine/mandate';
+import { advanceDay } from '../../src/engine/tick';
+import { addMonths } from '../../src/engine/calendar';
+import { directorsOf, syncBoard } from '../../src/engine/board';
 import { appeal, appointCeo, hireExec } from '../../src/engine/team';
-import { WORLD } from '../../src/engine/types';
+import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Company, FoundedCompany, Id, World } from '../../src/engine/types';
-import { addFounded, mkPerson, withPlayer } from './helpers';
+import { addFounded, mkFund, mkPerson, runDays, withPlayer } from './helpers';
 
 const me = (w: World) => w.playerId!;
 const kept = (w: World, c: Company): FoundedCompany => w.player!.founded![c.id]!;
@@ -144,4 +151,156 @@ it('the founder who leads pays themself nothing while it is an idea, and afterwa
   const usual = salaryFor(w, c, me(w), 'ceo');
   expect(applyCommand(w, { c: 'askOwnPay', companyId: c.id, payM: Math.floor(high * usual) + 1 })).toEqual({ ok: false, error: 'outOfRange' });
   expect(applyCommand(w, { c: 'askOwnPay', companyId: c.id, payM: Math.ceil(low * usual) })).toEqual({ ok: true });
+});
+
+/** Company led by nobody in particular, whose shares are these; the player proposes to close it and says yes. */
+function closing(shares: (w: World) => [Id, number][], changes: (w: World, c: Company) => void = () => {}) {
+  const { w, c } = game();
+  const held = c.shares[me(w)]!;
+  delete kept(w, c).pool;
+  const gone = c.shares[c.ceoId]!;
+  for (const [id, n] of shares(w)) issueShares(w, c.id, id, n);
+  // Sold and lost a lot: not worth its cash to anybody.
+  kept(w, c).worked = 0;
+  changes(w, c);
+  expect(applyCommand(w, { c: 'proposeMotion', companyId: c.id, kind: 'liquidation' })).toEqual({ ok: true });
+  const motion = Object.values(w.motions).at(-1)!;
+  return { w, c, motion, held, gone };
+}
+
+describe('closing a company where others have a part', () => {
+  /** The others think it is worth more than its cash, and it is not in decline: they say no. */
+  const dear = (w: World, c: Company) => { c.quality = 0.98; kept(w, c).worked = 30_000_00; };
+
+  it('with nine tenths of the shares nobody closes against the investors', () => {
+    const { w, c, motion, held, gone } = closing((x) => [[person(x), 100]], dear);
+    expect(held / (held + gone + 100)).toBeGreaterThan(0.9);
+    // Their yes does not pass it; their no would end it.
+    expect(decisiveVote(w, motion, me(w))).toBe('no');
+    applyCommand(w, { c: 'castVote', motionId: motion.id, vote: 'yes' });
+    expect(motion.status).toBe('open');
+    for (let i = 0; i < 40 && motion.status === 'open'; i++) advanceDay(w);
+    expect(motion.status).toBe('rejected');
+    expect(w.companies[c.id]).toBeDefined();
+  });
+
+  it('it is closed if most of the others agree, or are paid what they think their shares are worth', () => {
+    const { w, c, motion } = closing((x) => [[person(x), 1_000]], (x, y) => { y.quality = 0.02; kept(x, y).worked = 0; });
+    applyCommand(w, { c: 'castVote', motionId: motion.id, vote: 'yes' });
+    for (let i = 0; i < 40 && motion.status === 'open'; i++) advanceDay(w);
+    expect(motion.status).toBe('passed');
+    expect(w.companies[c.id]).toBeUndefined();
+  });
+
+  it('the votes of relatives and of the family fund do not close a company against the investors', () => {
+    const { w, c, motion } = closing((x) => {
+      const { familyId } = x.persons[me(x)]!;
+      const mine = addFounded(x).id;
+      return [[mkPerson(x, { familyId }).id, 5_000], [mkFund(x, { kind: 'familyHolding', familyId }).id, 5_000], [mine, 5_000], [person(x), 600]];
+    }, dear);
+    for (const id of Object.keys(c.shares).map(Number)) if (id !== c.ceoId && c.shares[id] !== 600) motion.votes[id] = 'yes';
+    runDays(w, w.pack.params.motionDays);
+    expect(motion.status).toBe('rejected');
+  });
+
+  it('nobody asks the public, unless it is the player who would close', () => {
+    const { w, c } = game();
+    issueShares(w, c.id, PUBLIC, 5_000);
+    const other = person(w);
+    issueShares(w, c.id, other, 40_000);
+    const theirs = openMotion(w, c.id, 'liquidation', other);
+    for (const id of [other, c.ceoId, me(w)]) theirs.votes[id] = 'yes';
+    runDays(w, w.pack.params.motionDays);
+    expect(theirs.status).toBe('passed');
+    const mine = game();
+    issueShares(mine.w, mine.c.id, PUBLIC, 5_000);
+    const asked = openMotion(mine.w, mine.c.id, 'liquidation', me(mine.w));
+    for (const id of [mine.c.ceoId, me(mine.w)]) asked.votes[id] = 'yes';
+    runDays(mine.w, 1);
+    expect(asked.status).toBe('rejected');
+  });
+});
+
+describe('a founder who may not sell yet', () => {
+  /** Not in force by the numbers of today: these set 36 months themselves. */
+  function locked() {
+    const w = withPlayer('large');
+    w.pack.params.founder.lock.monthsMost = 36;
+    const c = addFounded(w);
+    const until = addMonths(w.day, 36);
+    w.day += 1;
+    stepFoundingDay(w);
+    return { w, c, until };
+  }
+
+  it('has all their shares locked, whatever came with a post, until the later of the two days', () => {
+    const { w, c, until } = locked();
+    expect(lockedShares(w, c)).toEqual({ why: 'founder', shares: 9_500, until });
+    expect(applyCommand(w, { c: 'listForSale', companyId: c.id, shares: 1, pricePerShare: 100 })).toEqual({ ok: false, error: 'sharesLocked' });
+    c.grants.push({ day: until, shares: 10, to: me(w) });
+    expect(lockedShares(w, c)!.until).toBe(until + w.pack.params.jobs.earlyLeaveDays);
+    w.pack.params.founder.lock.monthsMost = 0;
+    c.grants = [];
+    expect(lockedShares(w, c)).toBeNull();
+  });
+
+  it('may not look for a buyer of the whole company, by either door', () => {
+    const { w, c } = locked();
+    expect(proposalBlock(w, c.id, me(w), 'seekSale')).toBe('cooldown');
+    appointCeo(w, c, me(w), 'dismissed');
+    expect(powerBlock(w, me(w), c.id, 'seekSale')).toBe('cooldown');
+    c.stage = 'early';
+    expect(proposalBlock(w, c.id, me(w), 'seekSale')).toBeNull();
+    expect(powerBlock(w, me(w), c.id, 'seekSale')).toBeNull();
+  });
+
+  it('shares given to who leads or to an executive stay locked as long as the founder\'s own', () => {
+    const { w, c } = locked();
+    const [exec, investor] = [person(w), person(w)];
+    hireExec(w, c, 'finance', exec);
+    issueShares(w, c.id, investor, 500);
+    const offer = (sellerId: Id) => applyCommand(w, { c: 'offerBuyPrivate', companyId: c.id, sellerId, shares: 1, pricePerShare: 1_000 });
+    expect(offer(c.ceoId)).toEqual({ ok: false, error: 'sharesLocked' });
+    expect(offer(exec)).toEqual({ ok: false, error: 'sharesLocked' });
+    expect(offer(investor)).toEqual({ ok: true });
+    c.stage = 'early';
+    expect(offer(c.ceoId)).toEqual({ ok: true });
+  });
+
+  it('nor does a company of theirs sell them sooner', () => {
+    const { w, c } = locked();
+    const own = addFounded(w);
+    issueShares(w, c.id, own.id, 500);
+    expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: c.id, sellerId: own.id, shares: 1, pricePerShare: 1_000 })).toMatchObject({ ok: false });
+  });
+});
+
+describe('who leads what they founded', () => {
+  /** The player leads it, has that part of it, and the others want somebody else. */
+  function led(others: number) {
+    const { w, c } = game();
+    appointCeo(w, c, me(w), 'dismissed');
+    const investors = [person(w), person(w)];
+    for (const id of investors) issueShares(w, c.id, id, others);
+    syncBoard(w, c);
+    const motion = openMotion(w, c.id, 'replaceCeo', investors[0]!);
+    const byHolder = (id: Id) => c.board?.seats.find((seat) => seat.personId === id)?.holderId ?? id;
+    for (const id of directorsOf(c)) motion.votes[id] = byHolder(id) === me(w) ? 'no' : 'yes';
+    for (let i = 0; i < 40 && motion.status === 'open'; i++) advanceDay(w);
+    return { w, c, motion };
+  }
+
+  it('a founder with a third is replaced, keeps shares and seat', () => {
+    const { w, c, motion } = led(9_500);
+    expect(motion.status).toBe('passed');
+    expect(c.ceoId).not.toBe(me(w));
+    expect(c.shares[me(w)]).toBeGreaterThan(9_000);
+    expect(directorsOf(c)).toContain(me(w));
+  });
+
+  it('one with six tenths is not', () => {
+    const { w, c, motion } = led(2_500);
+    expect(motion.status).toBe('rejected');
+    expect(c.ceoId).toBe(me(w));
+  });
 });

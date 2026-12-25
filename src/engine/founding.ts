@@ -27,10 +27,10 @@ import { isInOwnHands } from './success';
 import { giveFromPool, isOpenToPosts, leaveTalent, standingFor, withinReach } from './team';
 import { WORLD } from './types';
 import type {
-  Cents, CommandResult, Company, Day, ErrorCode, FoundingCommand, Id, InvestorProfile, LeadOffer, SavedShape, Stage, World,
+  Cents, CommandResult, Company, ErrorCode, FoundingCommand, Id, InvestorProfile, LeadOffer, SavedShape, Stage, World,
 } from './types';
 
-export { foundedOf } from './founded';
+export { foundedOf, founderLock } from './founded';
 export { askersOf, firstMoney, foundedValue, interestIn, noteBuyer, noteGrown, noteWork, offeredValue, putIn } from './ideaWorth';
 
 /** Keep what is drawn here apart from the other draws about the same person: the luck of the years, who is asked, what they lean to. */
@@ -230,18 +230,6 @@ export function leadProblem(w: World, playerId: Id, sectorId: string, lead: Lead
   const today = leadersFor(w, playerId, sectorId).find(({ personId }) => personId === lead.personId);
   if (today === undefined) return 'candidateGone';
   return today.payM === lead.payM && today.sharesPermille === lead.sharesPermille ? null : 'termsChanged';
-}
-
-/**
- * Until when at the latest the player may not sell the shares of a company they founded: the first day on which they may,
- * sooner if the company leaves the stages of `founder.lock`. Null if they may already. `lockedShares` (playerBooks.ts)
- * is to ask it (Task 5): from there it reaches sales, bids and every view.
- */
-export function founderLock(w: World, c: Company): { until: Day } | null {
-  const [rules, founded] = [founderRules(w), foundedOf(w, c.id)];
-  if (founded === null || c.listed || !rules.lock.stages.includes(c.stage)) return null;
-  const until = addMonths(founded.day, rules.lock.monthsMost);
-  return w.day < until ? { until } : null;
 }
 
 /** What must hold of the companies the player has founded: each is there or remembered, and what is to be given of it is theirs to give. */

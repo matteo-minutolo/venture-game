@@ -309,7 +309,7 @@ export function giveFromPool(w: World, c: Company, personId: Id): boolean {
   foundedOf(w, c.id)!.pool = pool - shares;
   giveAway(w, c.id, personId, shares);
   forgetOldGrants(w, c);
-  c.grants.push({ day: w.day, shares });
+  c.grants.push({ day: w.day, shares, to: personId });
   syncBoard(w, c);
   return true;
 }

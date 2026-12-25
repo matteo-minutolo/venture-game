@@ -5,6 +5,7 @@
  */
 import { nextQuarterStart } from './calendar';
 import { castVote, canPropose, isConflicted, isDecidingExit, knowsItem, openMotion, pendingMotions, weightOf } from './governance';
+import { founderLock } from './founded';
 import { dividendOf, dividendPerShare, dividendReserve } from './lifecycle';
 import { balance } from './ledger';
 import { isRaising } from './rounds';
@@ -179,6 +180,8 @@ function blockOfKind(
   if (pending !== undefined && hasAsked(w, pending, holderId)) return 'alreadyAsked';
   if (rejections?.has(companyId, kind) ?? rejectedLately(w, companyId, kind)) return 'cooldown';
   if (kind === 'replaceCeo' && hasNewCeo(w, company)) return 'cooldown';
+  // Whoever may not sell their shares yet may not look for who buys them all either.
+  if (kind === 'seekSale' && holderId === w.playerId && founderLock(w, company) !== null) return 'cooldown';
   if (kind === 'dividend') {
     if (hadDividendLately(w, companyId)) return 'cooldown';
     if (profitToShare(company) < company.sharesOutstanding) return 'noProfit';

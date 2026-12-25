@@ -2,25 +2,26 @@
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { addMonths, nextQuarterStart } from '../../src/engine/calendar';
-import { issueShares } from '../../src/engine/captable';
+import { issueShares, transferShares } from '../../src/engine/captable';
 import { applyCommand } from '../../src/engine/commands';
 import { loadDataPack } from '../../src/engine/datapack';
-import { hasInterestIn, isConflicted, openMotion, votersOf } from '../../src/engine/governance';
-import { mostToSubscribe } from '../../src/engine/inside';
+import { hasInterestIn, isConflicted, knowsItem, openMotion, votersOf } from '../../src/engine/governance';
+import { mayTrade, mostToSubscribe } from '../../src/engine/inside';
+import { knowsOfBidFor } from '../../src/engine/board';
 import { checkInvariants } from '../../src/engine/invariants';
 import { aiEstimateValue } from '../../src/engine/investors';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
 import { hiresAlone, keepsCourse, keepsPay, payTerms, powerBlock, raisesAlone, roundTerms } from '../../src/engine/mandate';
 import { aiBoardVote, stepBoardsQuarter } from '../../src/engine/meetings';
-import { stepAcquisitionsMonth } from '../../src/engine/mna';
+import { askAcquirerBoard, stepAcquisitionsMonth } from '../../src/engine/mna';
 import { addPlayer } from '../../src/engine/player';
 import { maybeProposeRound } from '../../src/engine/rounds';
 import { hash01 } from '../../src/engine/rng';
 import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo, candidatesFor, hireExec, vacate } from '../../src/engine/team';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
-import { POWERS, WORLD } from '../../src/engine/types';
+import { COURSES, POWERS, WORLD } from '../../src/engine/types';
 import type { Command, CommandResult, Company, Id, Motion, Power, PowerBlock, World } from '../../src/engine/types';
 import { trueValuePerShare } from '../../src/engine/valuation';
 import { createWorld } from '../../src/engine/worldgen';
@@ -196,11 +197,11 @@ describe('the course', () => {
     expect(keepsCourse(w, c)).toBe(false);
   });
 
-  it('nobody is told that the board has the matter on its table already', () => {
+  it('who leads is told that the board has the matter on its table already', () => {
     const { w, c, player } = withBoard(led());
     const hidden = openMotion(w, c.id, 'course', null, { course: 2 });
-    expect(powerBlock(w, player, c.id, 'course')).toBeNull();
-    expect(ask(w, { c: 'setCourse', companyId: c.id, course: 'growth' })).toEqual(OK);
+    expect(powerBlock(w, player, c.id, 'course')).toBe('pending');
+    expect(ask(w, { c: 'setCourse', companyId: c.id, course: 'growth' })).toEqual(no('pending'));
     expect(only(w, c, 'course').id).toBe(hidden.id);
   });
 });
@@ -239,23 +240,22 @@ describe('a round', () => {
     ask(dear.w, round(dear, 1.1));
     expect(below(dear)).toBeUndefined();
     const voted = withBoard(led());
-    ask(voted.w, round(voted, 0.801));
+    ask(voted.w, round(voted, 0.9));
     const m = only(voted.w, voted.c, 'capitalIncrease');
     m.votingFromDay = voted.w.day;
     for (const id of voted.others) m.votes[id] = 'yes';
-    // Who has left the post before the vote is noted all the same, by what they think by then.
-    appointCeo(voted.w, voted.c, voted.founder, 'resigned');
     advanceDays(voted.w, 2);
     expect(below(voted)).toBe(voted.player);
   });
 
-  it('judges on the day it opens: a price that was fair a quarter before may give something away by then, or no more', () => {
-    const opened = (part: number, times: number) => {
+  it('judges on the day they ask, on the day it opens, and by whether they still have the post they asked with', () => {
+    const opened = (part: number, times: number, then: (s: Scene) => void = () => {}) => {
       const s = withBoard(led());
       s.w.pack.params.setbacks.perYear = 0;
       expect(ask(s.w, round(s, part))).toEqual(OK);
       const m = only(s.w, s.c, 'capitalIncrease');
       for (const id of s.others) m.votes[id] = 'yes';
+      then(s);
       s.w.day = m.votingFromDay - 1;
       s.c.revenueM = Math.round(times * s.c.revenueM);
       s.c.costsM = Math.round(times * s.c.costsM);
@@ -267,7 +267,29 @@ describe('a round', () => {
     const risen = opened(1.05, 2);
     expect(risen.by).toBe(risen.player);
     expect(risen.most).not.toBeNull();
-    expect(opened(0.9, 0.3).by).toBeUndefined();
+    // It gave something away when they asked, if no more.
+    const fallen = opened(0.9, 0.3);
+    expect(fallen.by).toBe(fallen.player);
+    // Dear on both days.
+    expect(opened(1.25, 0.9).by).toBeUndefined();
+    // The same, but they have left, or have left and have another post there, or the same again.
+    const leaves = ({ w, c, founder }: Scene) => {
+      w.day += 1;
+      appointCeo(w, c, founder, 'resigned');
+    };
+    const inFinance = (s: Scene) => {
+      leaves(s);
+      hireExec(s.w, s.c, 'finance', s.player, false);
+    };
+    const back = (s: Scene) => {
+      leaves(s);
+      s.w.day += 1;
+      appointCeo(s.w, s.c, s.player, 'resigned');
+    };
+    for (const then of [leaves, inFinance, back]) {
+      const left = opened(1.25, 0.9, then);
+      expect(left.by, then.name).toBe(left.player);
+    }
   });
 
   it('sees an interest through any number of companies, and does not go round in circles', () => {
@@ -539,6 +561,162 @@ describe('what only the shareholders decide', () => {
     expect(only(large.w, large.c, 'ipo').threshold).toBe('twoThirds');
     advanceDays(large.w, 20);
     expect(large.c.listed).toBe(true);
+  });
+});
+
+describe('what the board has on its table, for who does not sit there', () => {
+  type Post = 'ceo' | 'finance' | 'product' | 'none';
+  /** The player in that post of a listed company, with a tenth of it, and no seat on its board. */
+  const outside = (post: Post) => {
+    const s = withBoard(post === 'ceo' ? led() : scene());
+    const { w, c, player, founder } = s;
+    if (post === 'finance' || post === 'product') hireExec(w, c, post, player, false);
+    transferShares(w, c.id, founder, player, 1_000);
+    c.listed = true;
+    // The first days of a quarter: nothing but an item keeps them from trading.
+    while (w.day !== nextQuarterStart(w.day - 1)) w.day += 1;
+    return { ...s, target: mkTarget(s, mkPerson(w).id) };
+  };
+  type Outside = ReturnType<typeof outside>;
+  const open = ({ w, c, founder, others, target }: Outside, kind: Motion['kind']) => {
+    const payloads: Partial<Record<Motion['kind'], Record<string, number>>> = {
+      dividend: { total: M }, capitalIncrease: { targetAmount: 7 * M }, course: { course: COURSES.findIndex((one) => one !== c.course) },
+      ceoPay: { payM: 1_000_00 }, acquire: { targetId: target.id, premiumPermille: 200 }, replaceCeo: { successorId: founder },
+      electChair: { personId: others[1]! }, appointIndependent: { personId: w.talent[0]! }, revokeIndependent: { personId: others[2]! },
+    };
+    return openMotion(w, c.id, kind, null, payloads[kind], { atNextMeeting: true });
+  };
+  const POWER_OF = { course: 'course', capitalIncrease: 'round', dividend: 'dividend', acquire: 'purchase', ceoPay: 'ownPay' } as const;
+  type Matter = keyof typeof POWER_OF;
+  const MATTERS = Object.keys(POWER_OF) as Matter[];
+  const commandsOf = (s: Outside): Record<Matter, Command> => ({
+    course: { c: 'setCourse', companyId: s.c.id, course: COURSES.find((one) => one !== s.c.course)! },
+    capitalIncrease: { c: 'askRound', companyId: s.c.id, targetAmount: M, pricePerShare: fairPrice(s) },
+    dividend: { c: 'askDividend', companyId: s.c.id, payout: 0.4 },
+    acquire: { c: 'askPurchase', companyId: s.c.id, targetId: s.target.id, premiumPermille: 200 },
+    ceoPay: { c: 'askOwnPay', companyId: s.c.id, payM: Math.round(payTerms(s.w, s.player, s.c).usual) },
+  });
+
+  it.each<[Post, Matter[]]>([['ceo', MATTERS], ['finance', ['capitalIncrease', 'dividend']], ['product', []], ['none', []]])(
+    'the %s is told of the matters of their powers, and may not trade meanwhile', (post, told) => {
+      for (const kind of MATTERS) {
+        const s = outside(post);
+        const { w, c, player } = s;
+        expect(mayTrade(w, player, c)).toEqual({ ok: true });
+        const m = open(s, kind);
+        const knows = told.includes(kind);
+        expect(knowsItem(w, player, m), kind).toBe(knows);
+        expect(mayTrade(w, player, c), kind).toEqual(knows ? { ok: false, why: 'item', left: false, day: null, dayIs: null } : { ok: true });
+        if (!knows) continue;
+        expect(powerBlock(w, player, c.id, POWER_OF[kind]), kind).toBe('pending');
+        // Refused, and nothing is noted: what they asked for is never lost in silence.
+        expect(ask(w, commandsOf(s)[kind]), kind).toEqual(no('pending'));
+        expect(m.asked).toBeUndefined();
+        expect(ask(w, { c: 'tradeListed', companyId: c.id, side: 'sell', shares: 1 })).toMatchObject({ ok: false, error: 'insiderPeriod' });
+      }
+    });
+
+  it('as shareholders too, they are told what they know of already', () => {
+    const answer = (post: Post, kind: Matter, cmd: (s: Outside) => Command) => {
+      const s = outside(post);
+      open(s, kind);
+      return ask(s.w, cmd(s));
+    };
+    const dividend = (s: Outside): Command => ({ c: 'proposeMotion', companyId: s.c.id, kind: 'dividend' });
+    const course = (s: Outside): Command => ({ ...commandsOf(s).course, c: 'proposeCourse' }) as Command;
+    for (const post of ['ceo', 'finance'] as const) {
+      expect(answer(post, 'dividend', dividend), post).toEqual(no('alreadyOpen'));
+      expect(answer(post, 'capitalIncrease', dividend), post).toEqual(no('notAllowed'));
+    }
+    expect(answer('ceo', 'course', course)).toEqual(no('alreadyOpen'));
+    // Of the course the head of finance is not told, nor any other shareholder: theirs joins it.
+    for (const post of ['finance', 'none'] as const) expect(answer(post, 'course', course), post).toEqual(OK);
+    expect(answer('none', 'dividend', dividend)).toEqual(OK);
+  });
+
+  it('what was there when they left the post binds them as if they had stayed, and no more', () => {
+    for (const [post, kinds] of [['ceo', MATTERS], ['finance', ['capitalIncrease', 'dividend']]] as [Post, Matter[]][]) {
+      for (const kind of kinds) {
+        const s = outside(post);
+        const { w, c, player } = s;
+        const leave = () => (post === 'ceo' ? appointCeo(w, c, s.founder, 'resigned') : vacate(w, c, 'finance', 'resigned'));
+        const late = structuredClone(w);
+        const m = open(s, kind);
+        leave();
+        // The vote on the pay of who has gone lapses.
+        if (m.status !== 'open') continue;
+        expect(knowsItem(w, player, m)).toBe(false);
+        expect(mayTrade(w, player, c), kind).toMatchObject({ ok: false, why: 'item', left: true });
+        // What comes later they are not told.
+        const other = { ...s, w: late, c: late.companies[c.id]! };
+        if (post === 'ceo') appointCeo(late, other.c, s.founder, 'resigned');
+        else vacate(late, other.c, 'finance', 'resigned');
+        late.day += 1;
+        open(other, kind);
+        expect(mayTrade(late, player, other.c), kind).toEqual({ ok: true });
+      }
+    }
+  });
+
+  it('an item about people is never revealed, by any command or answer', () => {
+    const ABOUT_PEOPLE = ['replaceCeo', 'electChair', 'appointIndependent', 'revokeIndependent'] as const;
+    for (const post of ['ceo', 'finance'] as const) {
+      const told = (hidden: Motion['kind'] | null) => {
+        const s = outside(post);
+        const { w, c, player, others } = s;
+        const m = hidden === null ? null : open(s, hidden);
+        // Of the shareholders' own votes, a shareholder is told as any other.
+        if (m !== null && m.body === 'board') expect(knowsItem(w, player, m), hidden!).toBe(false);
+        const at = { companyId: c.id };
+        const commands: Command[] = [
+          ...Object.values(commandsOf(s)), { c: 'hireExec', ...at, area: 'product', personId: candidatesFor(w, c, 'product', player)[0]! },
+          { c: 'dismissExec', ...at, area: 'finance' }, { c: 'askShareholders', ...at, kind: 'seekSale' }, { c: 'askShareholders', ...at, kind: 'ipo' },
+          { c: 'setDelegation', ...at, what: 'hiring', on: false }, { ...commandsOf(s).course, c: 'proposeCourse' } as Command,
+          ...(['replaceCeo', 'dividend', 'seekSale', 'liquidation'] as const).map((kind) => ({ c: 'proposeMotion', ...at, kind }) as Command),
+          { c: 'proposeMotion', ...at, kind: 'replaceCeo', personId: others[0]! },
+          { c: 'tradeListed', ...at, side: 'sell', shares: 1 }, { c: 'tradeListed', ...at, side: 'buy', shares: 1 },
+        ];
+        // Each from the same day, for one answer not to hide another.
+        const answers = commands.map((cmd) => [cmd.c, applyCommand(structuredClone(w), cmd)]);
+        return { answers, trade: mayTrade(w, player, c), powers: POWERS.map((power) => powerBlock(w, player, c.id, power)) };
+      };
+      const nothing = told(null);
+      expect(nothing.answers.filter(([, answer]) => (answer as CommandResult).ok).length).toBeGreaterThan(3);
+      for (const kind of ABOUT_PEOPLE) expect(told(kind), `${post} ${kind}`).toEqual(nothing);
+    }
+  });
+
+  it('of the votes on who sits by nobody\'s right, who leads without shares is not told; who sits knows everything', () => {
+    const s = withBoard(led());
+    const m = openMotion(s.w, s.c.id, 'appointIndependent', null, { personId: s.w.talent[0]! });
+    expect(knowsItem(s.w, s.player, m)).toBe(false);
+    const inside = withBoard(scene(), true);
+    for (const kind of ['replaceCeo', 'dividend'] as const) {
+      expect(knowsItem(inside.w, inside.player, openMotion(inside.w, inside.c.id, kind, null, { total: M })), kind).toBe(true);
+    }
+  });
+
+  it('who is told that the company means to buy another does not trade that one, from the day they lead it', () => {
+    for (const leadsFirst of [true, false]) {
+      const s = withBoard(leadsFirst ? led() : scene());
+      const { w, c, player, founder } = s;
+      const t = mkTarget(s, mkPerson(w).id);
+      const [holder] = Object.keys(t.shares).map(Number);
+      const offer: Command = { c: 'offerBuyPrivate', companyId: t.id, sellerId: holder!, shares: 10, pricePerShare: 1_000 };
+      expect(ask(w, offer)).toEqual(OK);
+      askAcquirerBoard(w, c.id, t.id, 200);
+      if (!leadsFirst) {
+        expect(knowsOfBidFor(w, t.id)).toBe(false);
+        expect(Object.keys(w.player!.offers)).toHaveLength(1);
+        appointCeo(w, c, player, 'retired');
+      }
+      expect(knowsOfBidFor(w, t.id)).toBe(true);
+      expect(w.player!.offers).toEqual({});
+      expect(ask(w, offer)).toEqual(no('notAllowed'));
+      // Leaving does not make them forget.
+      appointCeo(w, c, founder, 'resigned');
+      expect(knowsOfBidFor(w, t.id)).toBe(true);
+    }
   });
 });
 

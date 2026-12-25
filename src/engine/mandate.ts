@@ -20,7 +20,7 @@ import { failedLately, hasOpenRound, isRaising, leastTarget, openRound } from '.
 import { candidatesFor, hireExec, mayChangeCourse, setCourse, vacate } from './team';
 import { COURSES } from './types';
 import type {
-  Cents, CommandResult, Company, Course, Delegation, ErrorCode, ExecArea, Id, MandateCommand, MotionKind, Power, PowerBlock, Round, World,
+  Cents, CommandResult, Company, Course, Day, Delegation, ErrorCode, ExecArea, Id, MandateCommand, MotionKind, Power, PowerBlock, Round, World,
 } from './types';
 import { annualProfit } from './valuation';
 import { addWorkNews } from './workIds';
@@ -122,7 +122,7 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
   }
 }
 
-/** Why the board of the company may not be asked for that course by who leads it. An item they cannot see says nothing. */
+/** Why the board of the company may not be asked for that course by who leads it, who is told of an item already there (`knowsItem`). */
 function courseBlockFor(w: World, c: Company, personId: Id, course: Course): PowerBlock | null {
   const refusal = courseRefusal(w, c, personId, course);
   if (refusal === null) return null;
@@ -249,13 +249,25 @@ function chooseCourse(w: World, player: Id, c: Company, course: Course): Command
   return OK;
 }
 
+/** Whether that person thinks today that a share of the company is worth more than that. */
+const isBelow = (w: World, personId: Id, c: Company, pricePerShare: Cents) =>
+  pricePerShare < Math.floor(roundTerms(w, personId, c).estimate);
+
+/** Whether the person has gone on leading the company, or its finance, since that day. */
+function hasStayedSince(c: Company, personId: Id, day: Day): boolean {
+  if (c.ceoId === personId) return c.ceoSinceDay <= day;
+  const { finance } = c.execs;
+  return finance?.personId === personId && finance.sinceDay <= day;
+}
+
 /**
- * Notes on a round just opened who asked for its price, if they think that a share is worth more today:
- * what they thought when they asked says nothing of what the price gives away now.
+ * Notes on a round just opened who asked for its price (`payload.askedBy`), on that day, if it gives
+ * something away: it was below what they thought a share was worth when they asked (`payload.wasBelow`),
+ * it is today, or they have left the post they asked with, and nobody can say what they know.
  */
-export function noteAsked(w: World, c: Company, round: Round, personId: Id): void {
+export function noteAsked(w: World, c: Company, round: Round, personId: Id, askedDay: Day, wasBelow: boolean): void {
   if (w.persons[personId] === undefined) return;
-  if (round.pricePerShare < Math.floor(roundTerms(w, personId, c).estimate)) round.askedBelow = personId;
+  if (wasBelow || !hasStayedSince(c, personId, askedDay) || isBelow(w, personId, c, round.pricePerShare)) round.askedBelow = personId;
 }
 
 function askForRound(w: World, player: Id, c: Company, targetAmount: Cents, pricePerShare: Cents): CommandResult {
@@ -264,9 +276,10 @@ function askForRound(w: World, player: Id, c: Company, targetAmount: Cents, pric
   if (!isPositiveInteger(targetAmount) || !isPositiveInteger(pricePerShare)) return refuse('invalidAmount');
   const { price, target } = roundTerms(w, player, c);
   if (!isWithin(pricePerShare, price) || !isWithin(targetAmount, target) || targetAmount < pricePerShare) return refuse('outOfRange');
-  const payload = { targetAmount, pricePerShare, askedBy: player };
+  const wasBelow = isBelow(w, player, c, pricePerShare);
+  const payload = { targetAmount, pricePerShare, askedBy: player, ...(wasBelow && { wasBelow: 1 }) };
   if (!isPutToOthers(w, c, player, 'capitalIncrease', payload, runwayMonths(w, c) < URGENT_RUNWAY_MONTHS)) {
-    noteAsked(w, c, openRound(w, c.id, targetAmount, pricePerShare), player);
+    noteAsked(w, c, openRound(w, c.id, targetAmount, pricePerShare), player, w.day, wasBelow);
   }
   return OK;
 }

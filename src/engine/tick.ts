@@ -64,9 +64,9 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
   switch (m.kind) {
     case 'capitalIncrease':
       if (!hasOpenRound(w, company.id)) {
-        const { targetAmount, pricePerShare, askedBy } = m.payload;
+        const { targetAmount, pricePerShare, askedBy, wasBelow } = m.payload;
         const round = openRound(w, company.id, targetAmount!, pricePerShare);
-        if (askedBy !== undefined) noteAsked(w, company, round, askedBy);
+        if (askedBy !== undefined) noteAsked(w, company, round, askedBy, m.openedDay, wasBelow === 1);
       }
       break;
     case 'acquisition':

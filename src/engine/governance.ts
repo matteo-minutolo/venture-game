@@ -14,7 +14,7 @@ import { newId } from './ledger';
 import { playerOf } from './playerBooks';
 import { directorsOf, hasDirectors, holdsPost, rolesOf, seatOf } from './roles';
 import { PUBLIC, WORLD } from './types';
-import type { Company, Id, Motion, MotionBody, MotionKind, MotionResult, VoidWhy, World } from './types';
+import type { Company, ExecArea, Id, Motion, MotionBody, MotionKind, MotionResult, RoleKind, VoidWhy, World } from './types';
 import { companyOf, insertAscending } from './util';
 import { annualProfit } from './valuation';
 
@@ -50,6 +50,11 @@ const ORDER: Partial<Record<MotionKind, number>> = {
 };
 /** The kinds that are about whoever leads the company when they are opened. */
 const ABOUT_CEO: readonly MotionKind[] = ['replaceCeo', 'ceoPay'];
+
+/** The kinds about people: who leads the company, who chairs its board, who sits there by nobody's right. */
+const ABOUT_PEOPLE: readonly MotionKind[] = ['replaceCeo', 'electChair', 'appointIndependent', 'revokeIndependent'];
+/** The kinds the head of finance answers for besides the CEO. */
+const OF_FINANCE: readonly MotionKind[] = ['capitalIncrease', 'dividend'];
 
 type Outcome = 'passed' | 'rejected';
 
@@ -116,6 +121,27 @@ export function weightOf(w: World, m: Motion, voterId: Id): number {
 /** The company's motions that are open, or closed by a vote but not yet returned by `stepMotionsDay`. */
 export function pendingMotions(w: World, companyId: Id): Motion[] {
   return companyOf(w, companyId).pendingMotionIds.map((id) => w.motions[id]!);
+}
+
+/**
+ * Whether who has that post in a company is told when an item of that kind is on the agenda, with no seat on
+ * the board: who leads it, of everything but what is about people; the head of finance, of rounds and dividends.
+ */
+export function isToldOf(post: RoleKind, area: ExecArea | null, kind: MotionKind): boolean {
+  if (post === 'ceo') return !ABOUT_PEOPLE.includes(kind);
+  return post === 'cLevel' && area === 'finance' && OF_FINANCE.includes(kind);
+}
+
+/**
+ * Whether the person knows today that the item is on the agenda: they sit on the board, they are to vote on
+ * it as a shareholder, or they are told for the post they have (`isToldOf`). What their own requests
+ * and the posts they have left taught them is another matter (`mayTrade`).
+ */
+export function knowsItem(w: World, personId: Id, m: Motion): boolean {
+  const c = w.companies[m.companyId];
+  if (c === undefined) return false;
+  if (seatOf(c, personId) !== null || (m.body === 'assembly' && (c.shares[personId] ?? 0) > 0)) return true;
+  return rolesOf(w, personId).some(({ companyId, kind, area }) => companyId === c.id && isToldOf(kind, area, m.kind));
 }
 
 /**

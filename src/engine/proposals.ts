@@ -4,7 +4,7 @@
  * is an item the board discusses at its next meeting.
  */
 import { nextQuarterStart } from './calendar';
-import { castVote, canPropose, isConflicted, isDecidingExit, openMotion, pendingMotions, weightOf } from './governance';
+import { castVote, canPropose, isConflicted, isDecidingExit, knowsItem, openMotion, pendingMotions, weightOf } from './governance';
 import { dividendOf, dividendPerShare, dividendReserve } from './lifecycle';
 import { balance } from './ledger';
 import { isRaising } from './rounds';
@@ -119,9 +119,9 @@ function proposedDividend(w: World, c: Company): Cents {
   return dividendPerShare(w, c, total) === 0 ? 0 : total;
 }
 
-/** Whether the motion is an item of the board that the holder cannot see: they do not sit there. Who sits in their right tells them nothing. */
-function isHiddenFrom(c: Company, m: Motion, holderId: Id): boolean {
-  return m.body === 'board' && seatOf(c, holderId) === null;
+/** Whether the motion is an item of the board that the holder is not to know of (`knowsItem`). Who sits in their right tells them nothing. */
+function isHiddenFrom(w: World, m: Motion, holderId: Id): boolean {
+  return m.body === 'board' && !knowsItem(w, holderId, m);
 }
 
 /** Whether the motion is one the holder has asked a board for: only the player's requests are noted. */
@@ -135,8 +135,8 @@ function hasAsked(w: World, m: Motion, holderId: Id): boolean {
  * there. By ascending id.
  */
 export function askedOf(w: World, c: Company, holderId: Id): Motion[] {
-  if ((c.shares[holderId] ?? 0) === 0) return [];
-  return pendingMotions(w, c.id).filter((m) => m.status === 'open' && hasAsked(w, m, holderId) && isHiddenFrom(c, m, holderId));
+  if ((c.shares[holderId] ?? 0) === 0 || seatOf(c, holderId) !== null) return [];
+  return pendingMotions(w, c.id).filter((m) => m.status === 'open' && m.body === 'board' && hasAsked(w, m, holderId));
 }
 
 /**
@@ -172,10 +172,9 @@ function blockOfKind(
 ): ProposalBlock | null {
   const companyId = company.id;
   // One that has passed but is not carried out yet counts too, or it could be passed twice. Not an
-  // item of a board the holder does not sit on: what a board is discussing is not theirs to know,
-  // and their request then joins the item that is there (`openProposal`).
+  // item of a board that the holder is not to know of: their request then joins the item that is there (`openProposal`).
   const pending = pendingMotions(w, companyId).find((m) => m.kind === kind && m.status !== 'rejected');
-  if (pending !== undefined && !isHiddenFrom(company, pending, holderId)) return 'alreadyOpen';
+  if (pending !== undefined && !isHiddenFrom(w, pending, holderId)) return 'alreadyOpen';
   // What they asked for themself they know of: they are not to ask twice.
   if (pending !== undefined && hasAsked(w, pending, holderId)) return 'alreadyAsked';
   if (rejections?.has(companyId, kind) ?? rejectedLately(w, companyId, kind)) return 'cooldown';
@@ -184,10 +183,10 @@ function blockOfKind(
     if (hadDividendLately(w, companyId)) return 'cooldown';
     if (profitToShare(company) < company.sharesOutstanding) return 'noProfit';
     if (proposedDividend(w, company) === 0) return 'cashBelowReserve';
-    // A capital increase that a board is still discussing is not for who does not sit there to know:
+    // A capital increase that a board is still discussing may not be theirs to know:
     // they are answered as if it were not on the table, and what they ask for goes to the next meeting.
     const unseen = pendingMotions(w, companyId).some(
-      (m) => m.kind === 'capitalIncrease' && m.status === 'open' && isHiddenFrom(company, m, holderId),
+      (m) => m.kind === 'capitalIncrease' && m.status === 'open' && isHiddenFrom(w, m, holderId),
     );
     if (isDecidingExit(w, companyId) || (isRaising(w, companyId) && !unseen)) return 'dealPending';
   }
@@ -323,7 +322,7 @@ export function proposeCourse(w: World, player: Id, companyId: Id, course: Cours
 /** Puts to the next meeting of the board another course, having checked that they may ask for it. */
 export function askCourse(w: World, player: Id, companyId: Id, course: Course): void {
   const index = COURSES.indexOf(course);
-  // An item the board has opened itself is theirs to see only if they sit there: otherwise theirs joins it, unseen.
+  // An item the board has opened itself they may not be told of: then theirs joins it, unseen.
   const there = pendingMotions(w, companyId).find((m) => m.kind === 'course' && m.status !== 'rejected');
   const motion = there ?? openMotion(w, companyId, 'course', player, { course: index }, { atNextMeeting: true });
   noteAsked(w, motion, player, index);
@@ -349,7 +348,7 @@ export function courseRefusal(w: World, company: Company, holderId: Id, course: 
   const companyId = company.id;
   if (course === company.course) return 'current';
   const pending = pendingMotions(w, companyId).find((m) => m.kind === 'course' && m.status !== 'rejected');
-  if (pending !== undefined && !isHiddenFrom(company, pending, holderId)) return 'alreadyOpen';
+  if (pending !== undefined && !isHiddenFrom(w, pending, holderId)) return 'alreadyOpen';
   if (pending !== undefined && hasAsked(w, pending, holderId)) return 'alreadyAsked';
   if (rejectedLately(w, companyId, 'course', COURSES.indexOf(course))) return 'cooldown';
   if (wasRefusedACourse(w, companyId, holderId)) return 'cooldown';

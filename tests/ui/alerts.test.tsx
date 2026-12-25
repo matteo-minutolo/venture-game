@@ -285,7 +285,7 @@ describe('the choice of when to stop', () => {
   test('covers decisions and rounds, from a stake the player chooses', async () => {
     const worker = await play('decisions');
     const box = screen.getByLabelText<HTMLInputElement>(
-      'Metti in pausa quando c’è una decisione o un aumento di capitale in una tua azienda');
+      'Metti in pausa per decisioni, aumenti di capitale, imprevisti e offerte di lavoro');
     expect(box.checked).toBe(true);
     const choice = within(screen.getByRole('group', { name: 'Fermati' }));
     expect(choice.getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')]))

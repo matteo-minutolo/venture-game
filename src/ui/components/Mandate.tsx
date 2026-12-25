@@ -5,11 +5,12 @@
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Delegation, Power } from '../../engine/types';
+import type { Delegation, MotionKind, Power } from '../../engine/types';
 import type { CareerView, CompanyRow, CompanyView } from '../../engine/viewTypes';
 import { fmtExactMoney } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { mandate as t } from '../../i18n/mandate';
+import { agendaTerms, agendaWhen } from '../agenda';
 import { useStore } from '../store';
 import { useSaidToday } from '../useSaidToday';
 import { useSimQuery } from '../useSimQuery';
@@ -31,6 +32,11 @@ export const hasOperativePost = (view: CompanyView): boolean =>
 /** What is asked for from here, in the order shown. */
 type Command = Exclude<Power, 'hire' | 'dismiss' | 'delegate'>;
 const COMMANDS: Command[] = ['course', 'round', 'dividend', 'purchase', 'ownPay', 'seekSale', 'listing'];
+
+/** What the board has on its table when each is asked for. */
+const ITEM_OF: Partial<Record<MotionKind, Command>> = {
+  course: 'course', capitalIncrease: 'round', dividend: 'dividend', acquire: 'purchase', ceoPay: 'ownPay',
+};
 
 /** Why something cannot be done now, in words; null if it can. */
 export function whyNot(view: CompanyView, power: Power): string | null {
@@ -113,6 +119,7 @@ interface RowProps extends Omit<FormProps, 'done'> {
 function CommandRow({ power, isOpen, onToggle, onDone, view, row }: RowProps) {
   const id = useId();
   const why = whyNot(view, power);
+  const agenda = view.agenda.filter(({ kind }) => ITEM_OF[kind] === power);
   const decider = view.deciders?.[power] ?? 'leader';
   const shown = isOpen && why === null;
   const who = power === 'round' && decider === 'board' ? t.roundBoard : t.who[decider];
@@ -129,6 +136,10 @@ function CommandRow({ power, isOpen, onToggle, onDone, view, row }: RowProps) {
           <p className="quiet" id={id}>
             {[now, why ?? who].filter(Boolean).join(' ')}
           </p>
+          {agenda.map((item) => {
+            const terms = agendaTerms(item);
+            return <p key={item.motionId} className="num on-agenda">{terms !== null && `${fill(it.decisions.agendaTerms, { terms })} `}{agendaWhen(item)}</p>;
+          })}
         </div>
         {power === 'seekSale' || power === 'listing' ? (
           <ProposalButton label={t[power].open} describedBy={id} disabled={why !== null} proposal={toShareholders(row, power)} onDone={onDone} />

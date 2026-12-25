@@ -200,6 +200,14 @@ describe('a company that may be overtaken', () => {
   });
 });
 
+describe('what boards discuss without a vote of the player', () => {
+  test('is told among the decisions: where, what and when', async () => {
+    await decisions({ agenda: [{ companyId: 20, companyName: 'Alfa', motionId: 70, kind: 'capitalIncrease', summary: { targetAmount: 2_000_000_00 }, meetingIso: '2030-04-01' }] });
+    expect(screen.getByTestId('told-agenda').textContent).toMatch(/Alfa.*2\.000\.000.*Il consiglio ne discute il 1 apr 2030\./s);
+    clean();
+  });
+});
+
 describe('in the overview', () => {
   test('a card that waits is among what is to be decided, first', async () => {
     const { asked } = fakeClient();

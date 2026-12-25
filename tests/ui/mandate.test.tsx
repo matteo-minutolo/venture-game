@@ -145,6 +145,19 @@ describe('what is asked for from the desk', () => {
   });
 });
 
+describe('what the board has on its table', () => {
+  const item = { companyId: 20, companyName: 'Alfa', motionId: 70, kind: 'dividend', summary: { total: 5_000_000_00 }, meetingIso: '2030-04-01' } as const;
+  test('stands by the power it is about, with its figures and its day, and nowhere else', async () => {
+    await page({ ...LED, agenda: [item, { ...item, motionId: 71, kind: 'course', summary: { course: 'growth' }, meetingIso: null }] });
+    const rows = [...screen.getByTestId('mandate').querySelectorAll('.on-agenda')].map((p) => [p.closest('li')!.querySelector('h3')!.textContent, p.textContent!.replace(/\s/g, ' ')]);
+    expect(rows).toEqual([
+      ['Rotta', 'In agenda: rotta «Crescita». Il consiglio lo sta votando.'],
+      ['Dividendo', 'In agenda: € 5.000.000. Il consiglio ne discute il 1 apr 2030.'],
+    ]);
+    clean();
+  });
+});
+
 describe('the team', () => {
   test('compares at most five candidates: ability, reach, age and pay', async () => {
     const { commands, asked } = await page(LED);

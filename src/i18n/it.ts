@@ -1317,12 +1317,12 @@ export const it = {
   decisions: {
     title: 'Decisioni',
     lead: 'Imprevisti, votazioni e aumenti di capitale nelle aziende dove hai una quota o un incarico.',
-    autoPause: 'Metti in pausa quando c’è una decisione o un aumento di capitale in una tua azienda',
+    autoPause: 'Metti in pausa per decisioni, aumenti di capitale, imprevisti e offerte di lavoro',
     threshold: 'Fermati',
     /** By the least stake for which time stops. */
     thresholds: { '0': 'sempre', '0.01': 'con almeno l’1%', '0.1': 'con almeno il 10%' },
     thresholdHelp:
-      'È la tua quota nell’azienda. Vendita, liquidazione, quotazione e offerte per le tue azioni fermano sempre il gioco; quello che non lo ferma lo trovi comunque qui.',
+      'È la tua quota nell’azienda. Vendita, liquidazione, quotazione, offerte per le tue azioni, imprevisti, offerte di lavoro e incarichi persi fermano sempre il gioco; quello che non lo ferma lo trovi comunque qui.',
     rounds: 'Aumenti di capitale nelle tue aziende',
     roundsLead: 'Se non sottoscrivi la tua parte, la tua quota diventa più piccola.',
     myPart: 'La tua parte: {amount}',
@@ -1401,6 +1401,11 @@ export const it = {
     currentCourse: 'Rotta di oggi',
     currentPay: 'Compenso di oggi',
     payM: '{amount} al mese',
+    /** What the boards have on the table in the matters of a post of the player, who has no vote on it. */
+    agenda: 'Di che cosa discute il consiglio dove lavori',
+    agendaTerms: 'In agenda: {terms}.',
+    agendaOn: 'Il consiglio ne discute il {date}.',
+    agendaVoting: 'Il consiglio lo sta votando.',
     /** What the player has asked boards where they do not sit. */
     asked: 'Chiesto da te al consiglio',
     askedCourse: 'rotta «{course}»',

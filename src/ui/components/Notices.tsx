@@ -116,6 +116,12 @@ function SeatNotices() {
   ));
 }
 
+/** That time is still because of what a notice tells; it can be kept from stopping, on the page of the decisions. */
+function Stopped() {
+  const isStopped = useStore((s) => s.stoppedForWork && s.speed === 0);
+  return isStopped && ` ${jobs.notice.stopped}`;
+}
+
 /** Tells of the posts just offered. */
 function OfferNotice() {
   const offers = useStore((s) => s.offerNews);
@@ -131,6 +137,7 @@ function OfferNotice() {
         {isOne
           ? fill(jobs.notice.offer, { company: first.companyName, role: roleText({ kind: first.post, area: first.area }) })
           : fill(jobs.notice.offers, { n: fmtNumber(offers.length) })}
+        <Stopped />
       </p>
       {/* Going there takes the notice away. */}
       {!isThere && (
@@ -158,6 +165,7 @@ function SetbackNotice() {
       <p>
         {isOne && <CompanyMark id={first.companyId} name={first.companyName} size="text" />}
         {isOne ? fill(jobs.notice.setback, { company: first.companyName }) : fill(jobs.notice.setbacks, { n: fmtNumber(setbacks.length) })}
+        <Stopped />
       </p>
       {!isThere && (
         <Link to="decisions" className="control">
@@ -192,6 +200,7 @@ function WorkNotices() {
       <p>
         {one.kind !== 'overload' && <CompanyMark id={one.companyId} name={one.companyName} size="text" />}
         {workText(one)}
+        {one.stopped && <Stopped />}
       </p>
       {one.kind === 'shortOfCash' ? (
         <Link to="company" params={{ companyId: one.companyId }} className="control">

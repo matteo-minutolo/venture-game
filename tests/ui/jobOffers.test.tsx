@@ -452,7 +452,7 @@ describe('what is told while the days pass', () => {
     vi.useFakeTimers();
     await tick(w, true, [lost], HEADER);
     expect(useStore.getState().speed).toBe(0);
-    expect(told()).toEqual(['Alfa ti ha tolto l’incarico: Amministratore delegato. Anche la tua fama ne risente.']);
+    expect(told()).toEqual(['Alfa ti ha tolto l’incarico: Amministratore delegato. Anche la tua fama ne risente. Il tempo è in pausa.']);
     await act(async () => vi.advanceTimersByTime(60_000));
     expect(told()).toHaveLength(1);
     await act(async () => useStore.getState().togglePause());

@@ -278,6 +278,8 @@ const jobs = {
   /** What the number next to Carriera counts. */
   badge: 'Offerte di lavoro che aspettano risposta',
   notice: {
+    /** After what has stopped it. */
+    stopped: 'Il tempo è in pausa.',
     offer: '{company} ti offre un incarico: {role}.',
     offers: 'Hai {n} nuove offerte di lavoro.',
     setback: 'Un imprevisto in {company} aspetta la tua decisione.',

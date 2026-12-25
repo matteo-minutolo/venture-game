@@ -64,11 +64,19 @@ export function dayOf(text: string, later = 0): string {
 
 export const dateOf = async (page: Page): Promise<string> => dayOf((await page.getByTestId('date').textContent())!);
 
-/** Lets time run until the day, or a little after: at one month a second, or with another key at another speed. */
-export async function runUntil(page: Page, iso: string, key: '1' | '2' | '3' = '3'): Promise<void> {
-  await page.keyboard.press(key);
-  await expect.poll(async () => (await dateOf(page)) >= iso, { timeout: 60_000, intervals: [100] }).toBe(true);
-  await page.keyboard.press('Space');
+/**
+ * Lets time run until the day, or a little after: at one month a second, or with another key at another speed.
+ * Where something stops time on the way (a job offer, say), it goes on: which days those are is for the game to say.
+ */
+export async function runUntil(page: Page, iso: string, key: '1' | '2' | '3' | '4' = '3'): Promise<void> {
+  const isStill = async () => (await page.getByRole('button', { name: 'Pausa', exact: true }).getAttribute('aria-pressed')) === 'true';
+  await expect.poll(async () => {
+    if ((await dateOf(page)) >= iso) return true;
+    if (await isStill()) await page.keyboard.press(key);
+    return false;
+  }, { timeout: 60_000, intervals: [100] }).toBe(true);
+  // It may have stopped by itself on that very day, and Space would start it again.
+  if (!(await isStill())) await page.keyboard.press('Space');
 }
 
 /** From now on the page is written in a font 15% wider than here: the one of the player's system may be. */

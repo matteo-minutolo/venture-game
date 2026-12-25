@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Id } from '../../engine/types';
-import type { AskedView, DecisionsView, MotionView, RoundView } from '../../engine/viewTypes';
+import type { AgendaView, AskedView, DecisionsView, MotionView, RoundView } from '../../engine/viewTypes';
 import { fmtDate, fmtMoney, fmtNumber, fmtPct } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { Agenda, boardItems, canOrder } from '../components/Agenda';
@@ -14,6 +14,7 @@ import { daysLeft } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
 import { Sentence } from '../components/Sentence';
 import { Challenges, Setbacks } from '../components/SetbackCard';
+import { agendaTerms, agendaWhen } from '../agenda';
 import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
 
@@ -123,6 +124,29 @@ function Asked({ asked }: { asked: AskedView[] }) {
   );
 }
 
+/** What boards have on the table in the matters of a post of the player, who has no vote on it. */
+function OnTheAgenda({ agenda }: { agenda: AgendaView[] }) {
+  return (
+    <div className="asked" data-testid="told-agenda">
+      <h3>{t.agenda}</h3>
+      <ul className="recent">
+        {agenda.map((item) => {
+          const terms = agendaTerms(item);
+          return (
+            <li key={item.motionId}>
+              <div>
+                <MarkedLink id={item.companyId} name={item.companyName} className="company-link" /> {t.motion[item.kind].title}
+                {terms !== null && <span className="quiet num"> ({terms})</span>}
+              </div>
+              <p className="quiet num">{agendaWhen(item)}</p>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 /** Open rounds of the player's companies that wait for them. */
 function OpenRounds({ rounds }: { rounds: RoundView[] }) {
   return (
@@ -193,7 +217,7 @@ export function Decisions() {
   if (answer === null) {
     return <section className="screen page">{failed && <p className="empty">{it.common.failed}</p>}</section>;
   }
-  const { open, board, asked, rounds, setbacks, challenges, autoPauseOnDecision, pauseThreshold } = answer.value;
+  const { open, board, asked, agenda, rounds, setbacks, challenges, autoPauseOnDecision, pauseThreshold } = answer.value;
   const recent = grouped(answer.value.recent);
   // A dividend the board has not met about yet cannot be voted: it is not among those voted together.
   const votable = [...board, ...open].filter((m) => !m.waitsForMeeting);
@@ -211,7 +235,7 @@ export function Decisions() {
       {rounds.length > 0 && <OpenRounds rounds={rounds} />}
       <DividendVotes motions={votable} />
       {/* First the boards where the player sits: there they are one head among a few. Nothing for who sits nowhere. */}
-      {(board.length > 0 || asked.length > 0) && (
+      {(board.length > 0 || asked.length > 0 || agenda.length > 0) && (
         <OpenMotions title={t.boardMeetings} testId="board-meetings" motions={board} showCompany lead={t.boardLead}>
           {chairedAgendas(board).map(([companyId, items]) => (
             <div className="board-agenda" data-testid="agenda" key={companyId}>
@@ -222,6 +246,7 @@ export function Decisions() {
               <Agenda companyId={companyId} items={items} />
             </div>
           ))}
+          {agenda.length > 0 && <OnTheAgenda agenda={agenda} />}
           {asked.length > 0 && <Asked asked={asked} />}
         </OpenMotions>
       )}

@@ -1,6 +1,7 @@
 /** What a company really earns and is worth; observers only see estimates of it. */
 import { cycleOnPrice } from './cycles';
 import { sectorById } from './datapack';
+import { leanPart } from './founded';
 import { seatFeesM } from './jobs';
 import { balance } from './ledger';
 import { challengeOnPrice, roomOnPrice } from './longRun';
@@ -90,14 +91,14 @@ export function teamPayM(w: World, c: Company): Cents {
 /**
  * What the month's costs are multiplied by: the overhead for how good finance is, and
  * all of them for the course the company holds and for how good operations are. Both
- * are 1 with average people and a course of balance, when nothing has happened that is still felt.
+ * are 1 with average people and a course of balance, when nothing has happened that is still felt and no founder saves on them.
  */
 export function costFactors(w: World, c: Company): { onOverhead: number; onAll: number } {
   const { effects, course } = w.pack.params.team;
   const average = averageAbility(w);
   return {
     onOverhead: 1 - effects.financeOverhead * (areaSkill(w, c, 'finance') - average),
-    onAll: course[c.course].costs * (1 - effects.operationsCosts * (areaSkill(w, c, 'operations') - average)) * lasting(w, c).costs,
+    onAll: course[c.course].costs * (1 - effects.operationsCosts * (areaSkill(w, c, 'operations') - average)) * lasting(w, c).costs * leanPart(w, c),
   };
 }
 

@@ -103,7 +103,7 @@ export const poolChoices = ({ poolMostPermille }: FoundingView): number[] =>
 export const fmtPermille = (permille: number) => `${fmtStars(permille / 10)}%`;
 
 /** What the company spends in its first month. */
-export const spendM = (sector: FoundingSector, leader: LeaderView | null): Cents => sector.costsM + (leader?.payM ?? 0);
+export const spendM = (sector: FoundingSector, leader: LeaderView | null): Cents => (leader === null ? sector.leanCostsM : sector.costsM + leader.payM);
 
 /** What reaches the company of what is put in. */
 export const netOf = (capital: Cents, { cost }: FoundingView): Cents => capital - Math.round(capital * cost);
@@ -122,10 +122,10 @@ export function lastsText({ months, orMore }: MoneyMonthsView): string {
 }
 
 /**
- * For how many whole months the money put in lasts, as the game works it out: the costs grow with the company. An
+ * For how many whole months the money put in lasts, as the game works it out: the costs grow with the company. `payM` is null if the player leads it. An
  * answer about other figures does not count.
  */
-export function useMoneyMonths(sectorId: string, capital: Cents, payM: Cents): MoneyMonths {
+export function useMoneyMonths(sectorId: string, capital: Cents, payM: Cents | null): MoneyMonths {
   const { answer, failed } = useSimQuery<MoneyMonthsView>('moneyMonths', sectorId, capital, payM);
   const isOfThese = answer?.args[0] === sectorId && answer.args[1] === capital && answer.args[2] === payM;
   if (isOfThese) return answer.value;

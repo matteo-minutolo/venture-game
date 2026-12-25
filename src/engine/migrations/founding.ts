@@ -8,6 +8,7 @@
 export const FOUNDER_FOR_OLD_GAMES = {
   minCapital: { base: 2000000, perIntensity: 2, roundTo: 500000 },
   cost: 0.05,
+  leanCosts: 0.7,
   shares: 10000,
   quality: {
     mean: 0.45, byAbility: 0.35, perSectorYear: 0.01, sectorYearsMost: 10,

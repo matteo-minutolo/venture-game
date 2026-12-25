@@ -3,7 +3,7 @@ import type { FoundingSector, FoundingView, LeaderView } from '../../../src/engi
 import { ability } from '../helpers';
 
 const sector = (id: string, minCapital: number, costsM: number, change: Partial<FoundingSector> = {}): FoundingSector =>
-  ({ id, minCapital, costsM, phase: 'normal', experienceYears: 0, ...change });
+  ({ id, minCapital, costsM, leanCostsM: Math.round(0.7 * costsM), phase: 'normal', experienceYears: 0, ...change });
 
 /** A quiet life and € 250,000: three years in software, where business is good; to lead alone takes all the attention there is. */
 export const FOUNDING: FoundingView = {
@@ -24,10 +24,10 @@ export const FOUNDING: FoundingView = {
  * About what it does: the least lasts two months or so, € 200,000 twelve, for the costs grow with the company.
  */
 export function moneyMonths([sectorId, capital, payM]: unknown[]): { months: number; orMore: boolean } {
-  const { costsM } = FOUNDING.sectors.find(({ id }) => id === sectorId)!;
+  const { costsM, leanCostsM } = FOUNDING.sectors.find(({ id }) => id === sectorId)!;
   let left = Number(capital) * (1 - FOUNDING.cost);
   for (let month = 0; month < 24; month++) {
-    left -= costsM * 1.04 ** month + Number(payM);
+    left -= (payM === null && month < 9 ? leanCostsM : costsM) * 1.04 ** month + Number(payM);
     if (left < 0) return { months: month, orMore: false };
   }
   return { months: 24, orMore: true };

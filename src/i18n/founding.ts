@@ -200,6 +200,8 @@ export const founding = {
     lasts: 'All’inizio spenderà circa {costs} al mese: i soldi bastano per {time}, anche se non incassa niente.',
     lastsLittle: 'All’inizio spenderà circa {costs} al mese: i soldi bastano per {time}. Sono pochi: presto ne serviranno altri, e non è detto che qualcuno voglia investire. Finché hai più di metà dell’azienda puoi metterne altri tu.',
     lastsUnknown: 'All’inizio spenderà circa {costs} al mese. Per quanto bastano i soldi, ora non riesco a dirlo.',
+    /** Only where the player leads it. */
+    lean: 'All’inizio, finché la guidi tu, spende meno: le spese salgono quando altri ci mettono soldi, quando l’azienda comincia a vendere o se passi la guida.',
     working: 'Sto calcolando per quanto bastano…',
     about: 'circa {time}',
     orMore: 'almeno {time}',

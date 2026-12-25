@@ -81,7 +81,7 @@ const QUERIES: Record<string, Query> = {
   candidates: (w, obs, [companyId, post]) => candidatesView(w, obs, companyId as Id, post as ExecArea | 'ceo' | 'director'),
   founding: (w, obs) => foundingView(w, obs),
   leaders: (w, obs, [sectorId]) => leadersView(w, obs, sectorId as string),
-  moneyMonths: (w, _obs, [sectorId, capital, payM]) => monthsOfMoney(w, sectorId as string, capital as Cents, payM as Cents),
+  moneyMonths: (w, _obs, [sectorId, capital, payM]) => monthsOfMoney(w, sectorId as string, capital as Cents, payM as Cents | null),
   nameProblem: (w, _obs, [name]) => nameProblem(w, name as string),
 };
 

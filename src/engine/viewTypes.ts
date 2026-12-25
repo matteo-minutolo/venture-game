@@ -249,12 +249,14 @@ export interface FoundingSector {
   minCapital: Cents;
   /** What the company would spend a month at first, without the pay of who leads it: to say how long the money lasts. */
   costsM: Cents;
+  /** The same if the player leads it: less, while it is an idea and nobody else has put money in it. */
+  leanCostsM: Cents;
   phase: SectorPhase | null;
   /** Years of the player's posts in companies of the sector, with their fractions. */
   experienceYears: number;
 }
 
-/** For how many whole months the money put in would last (`moneyMonths` [sectorId, capital, payM]); `orMore`: at least, for the game looks no further ahead. */
+/** For how many whole months the money put in would last (`moneyMonths` [sectorId, capital, payM], where `payM` is null if the player leads it); `orMore`: at least, for the game looks no further ahead. */
 export type MoneyMonthsView = MoneyMonths;
 
 /** Somebody who would lead the company to be founded; `payM` is what they ask for, like the shares. */

@@ -491,7 +491,8 @@ describe('what it says', () => {
     expect(said(button(/€\s25\.000/))).toBe('€ 25.000 circa 2 mesi');
     await game.press(/€\s200\.000/);
     expect(amountField().value).toBe('200.000');
-    expect(said(screen.getByTestId('money-lasts'))).toBe('All’inizio spenderà circa € 11.580 al mese: i soldi bastano per circa 12 mesi, anche se non incassa niente.');
+    expect(said(screen.getByTestId('money-lasts'))).toBe('All’inizio spenderà circa € 8.106 al mese: i soldi bastano per circa 14 mesi, anche se non incassa niente.');
+    expect(text()).toContain('finché la guidi tu, spende meno');
     game.known.moneyMonths = () => ({ months: 24, orMore: true });
     await invest(game, '210.000');
     expect(said(screen.getByTestId('money-lasts'))).toContain('per almeno 24 mesi');
@@ -502,6 +503,7 @@ describe('what it says', () => {
     const game = await open();
     await toMoney(game, 'Nora Galli');
     await invest(game, '60.000');
+    expect(text()).not.toContain('spende meno');
     expect(said(screen.getByTestId('money-lasts'))).toBe(
       'All’inizio spenderà circa € 14.780 al mese: i soldi bastano per circa 3 mesi. Sono pochi: presto ne serviranno altri, e non è detto che qualcuno voglia investire. Finché hai più di metà dell’azienda puoi metterne altri tu.',
     );
@@ -517,7 +519,7 @@ describe('what it says', () => {
     game.known.moneyMonths = () => Promise.reject(new Error('no'));
     await toMoney(game);
     await invest(game, '200.000');
-    expect(said(screen.getByTestId('money-lasts'))).toBe('All’inizio spenderà circa € 11.580 al mese. Per quanto bastano i soldi, ora non riesco a dirlo.');
+    expect(said(screen.getByTestId('money-lasts'))).toBe('All’inizio spenderà circa € 8.106 al mese. Per quanto bastano i soldi, ora non riesco a dirlo.');
     expect(cardText()).toContain('non si sa');
   });
 
@@ -529,9 +531,9 @@ describe('what it says', () => {
     await settle();
     expect(said(screen.getByTestId('money-lasts'))).toBe('Sto calcolando per quanto bastano…');
     expect(cardText()).not.toContain('12 mesi');
-    expect(game.asked.map(({ q, args }) => [q, args])).toContainEqual(['moneyMonths', ['software', 30_000_00, 0]]);
+    expect(game.asked.map(({ q, args }) => [q, args])).toContainEqual(['moneyMonths', ['software', 30_000_00, null]]);
     await game.reply();
-    expect(said(screen.getByTestId('money-lasts'))).toContain('circa 2 mesi');
+    expect(said(screen.getByTestId('money-lasts'))).toContain('circa 3 mesi');
   });
 
   test('at the end, what they will own, what they keep and what they risk', async () => {

@@ -8,7 +8,7 @@ import { BURN_MONTHS, monthlyBurn, runwayMonths, wantedStaff } from './financial
 import { isDecidingExit, openMotion, pendingMotions } from './governance';
 import { sectorById } from './datapack';
 import { leadFame } from './fame';
-import { foundedOf, notePaid } from './founded';
+import { endLean, foundedOf, leanPart, notePaid } from './founded';
 import { firstMoney, hasBackers, isByIdea, noteRoundPrice, putIn } from './ideaWorth';
 import { aiEstimateValue, chooseTicket, investorChoosiness, lookersToday } from './investors';
 import { balance, newId, transfer } from './ledger';
@@ -150,7 +150,8 @@ function negotiatedValuation(w: World, company: Company, roundId: Id): number {
 
 /**
  * What a company of that sector and stage, with such sales, usually spends in a month: led and run by average people, with the posts of
- * its stage filled and paid as the stage pays, on the course such companies hold. Nothing its founder chooses enters it but its sales.
+ * its stage filled and paid as the stage pays, on the course such companies hold. Nothing its founder
+ * chooses enters it but its sales, and that they do much of the work themself while it does (`leanPart`).
  */
 export function usualCostsM(w: World, c: Company): Cents {
   const { model: p, team: { ceoPayM, execSalaryM, postsByStage, course, courseByStage } } = w.pack.params;
@@ -161,7 +162,7 @@ export function usualCostsM(w: World, c: Company): Cents {
   const overhead = p.overheadM[stage] * (1 + p.capitalOverhead * sector.capitalIntensity);
   const staff = wantedStaff(w, { ...c, revenueM }, sector) * p.employeeCostM;
   const variable = revenueM * (1 - sector.margin) * (1 - p.payrollShare);
-  return Math.round((overhead + staff + variable) * course[courseByStage[stage]].costs + ceoPayM[stage] + postsByStage[stage] * execSalaryM[stage]);
+  return Math.round((overhead + staff + variable) * course[courseByStage[stage]].costs * leanPart(w, c) + ceoPayM[stage] + postsByStage[stage] * execSalaryM[stage]);
 }
 
 /** What investors take a company valued for its idea to spend in a month: as much as in the last three closed, and no more than such ones usually do. */
@@ -443,6 +444,7 @@ function closeRound(w: World, round: Round): SeatWon | null {
     if (won > 0) issueShares(w, company.id, holderId, won);
     notePaid(w, company.id, holderId, won, paid);
     round.raised += paid;
+    if (won > 0 && holderId !== w.playerId) endLean(w, company.id);
   }
   round.status = 'closed';
   noteRoundPrice(w, company, round.pricePerShare);

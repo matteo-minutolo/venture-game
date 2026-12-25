@@ -27,7 +27,7 @@ interface Props {
 function Ready({ amount, sector, leader, isChosen, isOut, onChoose }: Pick<Props, 'sector' | 'leader'> & {
   amount: number; isChosen: boolean; isOut: boolean; onChoose(): void;
 }) {
-  const months = useMoneyMonths(sector.id, amount, leader?.payM ?? 0);
+  const months = useMoneyMonths(sector.id, amount, leader?.payM ?? null);
   return (
     <button type="button" className="control num" aria-pressed={isChosen} disabled={isOut} onClick={onChoose}>
       <strong>{fmtMoney(amount)}</strong>{' '}
@@ -77,6 +77,7 @@ function Amount({ view, sector, leader, draft, months, onChange }: Props) {
       <p className={isShort ? 'found-lasts loss num' : 'found-lasts num'} role="status" data-testid="money-lasts">
         {lasts()}
       </p>
+      {leader === null && <p className="quiet">{t.lean}</p>}
     </div>
   );
 }

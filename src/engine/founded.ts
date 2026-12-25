@@ -6,3 +6,19 @@ import type { FoundedCompany, Id, World } from './types';
 
 /** What is kept of a company for having been founded by the player; null if it was not. */
 export const foundedOf = (w: World, companyId: Id): FoundedCompany | null => w.player?.founded?.[companyId] ?? null;
+
+/** Of the shares the player still has of a company they founded, no more can be kept for its executives than what is not promised to who leads it. */
+export function trimPool(w: World, companyId: Id, held: number): void {
+  const founded = foundedOf(w, companyId);
+  if (founded?.pool === undefined) return;
+  founded.pool = Math.min(founded.pool, held - (founded.lead?.sharesDue ?? 0));
+  if (founded.pool <= 0) delete founded.pool;
+}
+
+/** The company is no more: nothing of it is left to give. */
+export function keepNothing(w: World, companyId: Id): void {
+  const founded = foundedOf(w, companyId);
+  if (founded === null) return;
+  delete founded.pool;
+  if (founded.lead !== undefined) delete founded.lead.sharesDue;
+}

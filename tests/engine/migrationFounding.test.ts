@@ -182,10 +182,10 @@ describe('what a save may hold of who has founded', () => {
   it('keeps an ended company with its logo, and nothing that was to be given of it', () => {
     const w = structuredClone(good);
     endCompany(w, id, 'liquidated');
+    expect(problemsInSave(w)).toEqual([]);
+    kept(w).pool = 1;
     expect(checkInvariants(w).join('\n')).toContain('shares are kept or promised');
     delete kept(w).pool;
-    delete kept(w).lead!.sharesDue;
-    expect(problemsInSave(w)).toEqual([]);
     expect(deserialize(serialize(w)).player!.founded![id]!.logo).toEqual(kept(good).logo);
   });
 });

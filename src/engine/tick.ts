@@ -8,6 +8,7 @@ import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
+import { stepFoundingDay } from './founding';
 import { isBoardVoting, namesFormerCeo, refreshAttention, stepMotionsDay, voidMotion } from './governance';
 import { stepFundsYear } from './investors';
 import {
@@ -230,6 +231,8 @@ function amendReports(w: World, told: [Motion, News][]): void {
 
 function stepDay(w: World, boards: Set<Id>): void {
   resetDailyTrading(w);
+  // Before anything can take the shares away: they were promised.
+  stepFoundingDay(w);
   stepPricesDay(w);
   // Before anybody leaves a post today, and after the prices: what people learn moves none.
   if (isYearStart(w.day)) stepExperienceYear(w);

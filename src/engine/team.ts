@@ -77,7 +77,8 @@ function placeInPool(w: World, personId: Id): number {
   return -1;
 }
 
-function leaveTalent(w: World, personId: Id): void {
+/** Whoever takes a post is no longer among those open to one. */
+export function leaveTalent(w: World, personId: Id): void {
   const at = placeInPool(w, personId);
   if (at !== -1) w.talent.splice(at, 1);
 }

@@ -4,8 +4,11 @@
  */
 import { ABILITIES, advanceDays, applyCommand, checkInvariants, deserialize, serialize } from '../../src/engine';
 import { abilityOf } from '../../src/engine/abilities';
+import { yearsBetween } from '../../src/engine/calendar';
 import { fameOf } from '../../src/engine/fame';
+import { addNews } from '../../src/engine/news';
 import { holdsPost, rolesOf } from '../../src/engine/roles';
+import { appointCeo } from '../../src/engine/team';
 import { trueValuation } from '../../src/engine/valuation';
 import type { Ability, Company, Day, Id, RoleKind, Stage, World } from '../../src/engine';
 import type { Rule } from './board';
@@ -21,7 +24,7 @@ export interface Lead {
   days: number;
   /**
    * Its value two years after they came, or when they left if sooner, against that of the day it
-   * became theirs to lead: 0 if it is gone. Null when that time had not passed at the end of the game.
+   * became theirs to lead: 0 if it has closed. Null if it was bought, or if that time had not passed at the end of the game.
    */
   grew: number | null;
   /** The same for the companies of its stage that somebody else leads, over the same days. */
@@ -58,10 +61,12 @@ export type Count = (what: string, n?: number) => void;
 /** Days after which a company led by the player is compared with the others. */
 const COMPARED = 730;
 
-const valueOf = (w: World, id: Id) => {
+/** What it has grown to since it was worth `then`: 0 if it has closed; null if somebody has bought it, which is no failure and leaves nothing to weigh. */
+function growthOf(w: World, id: Id, then: number): number | null {
   const c = w.companies[id];
-  return c === undefined ? 0 : trueValuation(w, c);
-};
+  if (c !== undefined) return trueValuation(w, c) / then;
+  return w.tombstones[id]?.fate === 'acquired' ? null : 0;
+}
 
 /** Companies in which the player may not trade today, because of a card or of a fall in sight. */
 function frozenFor(w: World, me: Id): Set<Id> {
@@ -72,25 +77,52 @@ function frozenFor(w: World, me: Id): Set<Id> {
   return frozen;
 }
 
+/** What the test itself changes in the world, before the player acts each week. */
+type Arrange = (w: World, me: Id, week: number) => void;
 type Seen = Omit<WorkGame, 'seed' | 'worth' | 'bankrupt'>;
 interface Open { lead: Lead; from: Day; value: number; like: [Id, number][] }
 
 /** What the company grows in the days of the comparison in a copy of the world where the player gives the post up at once. */
-function withoutThem(w: World, companyId: Id, value: number): number {
+function withoutThem(w: World, companyId: Id, value: number): number | null {
   const copy = deserialize(serialize(w));
   if (!applyCommand(copy, { c: 'resign', post: { companyId, kind: 'ceo', area: null } }).ok) throw new Error('cannot resign');
   advanceDays(copy, COMPARED);
-  return valueOf(copy, companyId) / value;
+  return growthOf(copy, companyId, value);
 }
 
-function watched(make: (count: Count) => Rule, seen: Seen, twins: boolean): Rule {
+/** Old companies on the market that somebody is put at the head of, what they are worth at most and at least, and the week of the signs. */
+const GIANTS = 3, GIANT: readonly [number, number] = [100_000_000_00, 1_000_000_000_00], SIGNS_WEEK = 26;
+
+/**
+ * Puts the player at the head of a few giants as the game begins, and half a year later has somebody come for the
+ * customers of each, in sight of everybody: hardly anybody gets there in five years, and what is asked is what they could make of it.
+ */
+export function atTheHeadOfGiants(w: World, me: Id, week: number): void {
+  if (week === 0) {
+    const old = Object.values(w.companies).filter((c) => {
+      const value = trueValuation(w, c);
+      return c.listed && c.stage === 'mature' && c.challenge === undefined && yearsBetween(c.foundedDay, w.day) >= 30 && value >= GIANT[0] && value <= GIANT[1];
+    });
+    for (const c of old.slice(0, GIANTS)) appointCeo(w, c, me, 'founded');
+  }
+  if (week !== SIGNS_WEEK) return;
+  for (const c of Object.values(w.companies)) {
+    if (c.ceoId !== me || c.challenge !== undefined) continue;
+    // As `stepChallengesMonth` would, at the middle of what it draws.
+    c.challenge = { sinceDay: w.day, fallsOn: w.day + 540, endsOn: w.day + 540 + 1_260, keep: 0.6, fallen: false, answer: 0 };
+    addNews(w, { kind: 'challenged', companyId: c.id, personId: null, data: { name: c.name } });
+  }
+}
+
+function watched(make: (count: Count) => Rule, seen: Seen, { twins, arrange }: { twins: boolean; arrange?: Arrange }): Rule {
   return (seed, startCash) => {
     const act = make((what, n = 1) => { seen.did[what] = (seen.did[what] ?? 0) + n; })(seed, startCash);
     const open = new Map<Id, Open>();
-    let [frozen, since, read] = [new Set<Id>(), 0, 0];
+    let [frozen, read] = [new Set<Id>(), 0];
     const able = (w: World, me: Id) => Object.fromEntries(ABILITIES.map((a) => [a, abilityOf(w, me, a).now])) as Record<Ability, number>;
     const isLed = (c: Company | undefined, me: Id) => c?.ceoId === me;
     return (w, me, week) => {
+      arrange?.(w, me, week);
       const fame = fameOf(w, me);
       if (week === 0) seen.fame.first = fame;
       if (week === 0) seen.able.first = able(w, me);
@@ -104,18 +136,18 @@ function watched(make: (count: Count) => Rule, seen: Seen, twins: boolean): Rule
       if (seen.leadYear === null && has('ceo')) seen.leadYear = week / 52.18;
 
       const still = frozenFor(w, me);
-      for (const { id, kind, companyId, day } of w.news) {
-        if (id >= read && kind === 'playerTrade' && day >= since && frozen.has(companyId!) && still.has(companyId!)) seen.frozenTrades += 1;
-      }
-      read = (w.news.at(-1)?.id ?? -1) + 1;
-      since = w.day;
+      // Trades are numbered as everything else is; news of a setback have ids of their own.
+      const since = (from: number, before: Set<Id>, after: Set<Id>) => w.news.filter(({ id, kind, companyId }) =>
+        id >= from && kind === 'playerTrade' && before.has(companyId!) && after.has(companyId!)).length;
+      seen.frozenTrades += since(read, frozen, still);
+      read = w.nextId;
 
       for (const [id, { lead, from, value, like }] of open) {
         const led = isLed(w.companies[id], me);
         if (led) lead.days = w.day - from;
         if (lead.grew === null && (!led || w.day - from >= COMPARED)) {
-          lead.grew = valueOf(w, id) / value;
-          lead.others = like.map(([other, then]) => valueOf(w, other) / then);
+          lead.grew = growthOf(w, id, value);
+          lead.others = like.flatMap(([other, then]) => growthOf(w, other, then) ?? []);
         }
         if (!led) open.delete(id);
       }
@@ -131,7 +163,10 @@ function watched(make: (count: Count) => Rule, seen: Seen, twins: boolean): Rule
         open.set(c.id, { lead, from: w.day, value, like });
       }
       act(w, me, week);
+      // What they did today, and from here on what goes through while they wait.
       frozen = frozenFor(w, me);
+      seen.frozenTrades += since(read, still, frozen);
+      read = w.nextId;
     };
   };
 }
@@ -139,12 +174,12 @@ function watched(make: (count: Count) => Rule, seen: Seen, twins: boolean): Rule
 /** Plays a way of living off posts in each of those worlds, prints what came of it, and gives it all. */
 export function playWork(
   name: string, make: (count: Count) => Rule, seeds: readonly number[],
-  { start = 'medium', years = 5, endowment = 0, enters = 0, twins = false }: Partial<Pick<GameOptions, 'start' | 'years' | 'endowment' | 'enters'>> & { twins?: boolean } = {},
+  { start = 'medium', years = 5, endowment = 0, enters = 0, twins = false, arrange }: Partial<Pick<GameOptions, 'start' | 'years' | 'endowment' | 'enters'>> & { twins?: boolean; arrange?: Arrange } = {},
 ): WorkGame[] {
   const games = seeds.flatMap((seed) => game(`${now.file()} > "${name}" at work, ${start} start + ${endowment}, ${years} years after ${enters}, seed ${seed}`, (): WorkGame => {
     const none = Object.fromEntries(ABILITIES.map((a) => [a, 0])) as Record<Ability, number>;
     const seen: Seen = { fame: { first: 0, best: 0, last: 0 }, able: { first: none, last: none }, raises: 0, execYear: null, leadYear: null, leads: [], did: {}, frozenTrades: 0 };
-    const { world, ends } = playGame(watched(make, seen, twins), { seed, start, years, endowment, enters });
+    const { world, ends } = playGame(watched(make, seen, { twins, arrange }), { seed, start, years, endowment, enters });
     const problems = checkInvariants(world);
     if (problems.length > 0) throw new Error(problems.join('\n'));
     const cash = world.pack.params.starts[start].cash + endowment;
@@ -158,6 +193,9 @@ export function playWork(
   for (const what of [...new Set(games.flatMap(({ did }) => Object.keys(did)))].sort()) line(what, ({ did }) => did[what] ?? 0);
   return games;
 }
+
+/** In how many of those games it has been done at least so many times. */
+export const doneIn = (games: readonly WorkGame[], what: string, times = 1) => games.filter(({ did }) => (did[what] ?? 0) >= times).length;
 
 /** How many times that has been done over all of those games. */
 export const total = (games: readonly WorkGame[], what: string) => games.reduce((sum, { did }) => sum + (did[what] ?? 0), 0);

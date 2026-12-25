@@ -184,7 +184,7 @@ const fromOutside: Read = (w, { row }) => {
  * It comes from what companies were worth three years after being read so, in three worlds
  * (docs/calibrazione-strato-2b.md): those seen about to shrink lose half or more, sound ideas too.
  */
-function judge({ quality, outlook, opinion }: Reading): 'add' | 'sell' | 'hold' {
+export function judge({ quality, outlook, opinion }: Reading): 'add' | 'sell' | 'hold' {
   const stars = center(quality);
   if (outlook === 'down' || (outlook === 'flat' && stars < 4 && opinion !== 'below')) return 'sell';
   if (opinion === 'above' || outlook === 'flat') return 'hold';

@@ -472,7 +472,10 @@ export function answerMonth(w: World, c: Company): void {
     if (gameEffort !== 0 && runwayMonths(w, c) >= gameRunwayMonths) challenge.effort = gameEffort;
     else delete challenge.effort;
   }
+  if (challenge.effort === undefined) return;
   challenge.answer = Math.min(1, challenge.answer + progressM(w, challenge.effort, areaSkill(w, c, 'product')));
+  const seen = skillSeen(w, w.playerId ?? WORLD, c, 'product');
+  challenge.seen = Math.min(1, (challenge.seen ?? 0) + progressM(w, challenge.effort, seen));
 }
 
 /** From how well it would have answered by then, in the middle of the usual range, it looks good. */
@@ -481,19 +484,16 @@ const GOOD_ANSWER = 0.5;
 /**
  * How the answer looks to that person, who leads the company: whether it is about to hold off the
  * fall whenever it comes, or to spare it half of it at the usual time. From how long it usually takes,
- * never from the day it will; and from the stars they give the head of product: what has been done
- * so far is counted as if those were the truth, or the word would tell what it is. Null with
- * nothing to answer.
+ * never from the day it will; and from the stars of who has been at the head of the product, for what
+ * has been done and for what will be, never from what it really came to. Null with nothing to answer.
  */
 export function challengeOutlook(w: World, observerId: Id, c: Company): AnswerOutlook | null {
   const { challenge } = c;
   if (challenge === undefined || challenge.fallen) return null;
-  const [seen, real] = [skillSeen(w, observerId, c, 'product'), areaSkill(w, c, 'product')];
-  const done = real === 0 ? challenge.answer : (challenge.answer * seen) / real;
-  const monthly = progressM(w, challenge.effort, seen);
+  const monthly = progressM(w, challenge.effort, skillSeen(w, observerId, c, 'product'));
   const [least, most] = w.pack.params.model.long.overtaken.warningMonths;
   const past = (w.day - challenge.sinceDay) / DAYS_PER_MONTH;
-  const after = (months: number) => done + monthly * Math.max(0, months - past);
+  const after = (months: number) => (challenge.seen ?? 0) + monthly * Math.max(0, months - past);
   if (after(least) >= 1) return 'nearSure';
   return after((least + most) / 2) >= GOOD_ANSWER ? 'good' : 'poor';
 }

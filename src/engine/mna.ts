@@ -157,7 +157,7 @@ export function stepAcquisitionsMonth(w: World): void {
 /**
  * Puts to the board of the acquirer whether to offer that premium for the target;
  * null, and nothing happens, if it is already deciding on a purchase. If the player
- * sits on that board they now know what nobody else does: what they had pending on
+ * sits on that board, or leads the company, they now know what nobody else does: what they had pending on
  * the target is called off, and they may not trade it until the board has decided
  * (`knowsOfBidFor`).
  */
@@ -165,7 +165,7 @@ export function askAcquirerBoard(w: World, acquirerId: Id, targetId: Id, premium
   const deciding = pendingMotions(w, acquirerId).some((m) => m.kind === 'acquire' && m.status === 'open');
   if (deciding) return null;
   const motion = openMotion(w, acquirerId, 'acquire', null, { targetId, premiumPermille });
-  noteInsider(w, companyOf(w, acquirerId), motion);
+  noteInsider(w, motion);
   if (knowsOfBidFor(w, targetId)) cancelPendingOn(w, targetId);
   return motion;
 }

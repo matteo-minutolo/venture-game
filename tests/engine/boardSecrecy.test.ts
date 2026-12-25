@@ -332,9 +332,7 @@ describe('what is hidden of people and of a company', () => {
       shift((by) => (one.quality = quality + by), () => eyes.map((id) => stars(w, id, one, 'quality')));
       one.polish += 0.01;
     }
-    // What a company led by the player has done against it goes into the word for how it looks (see `challengeOutlook`).
-    const answer = c.ceoId === player ? 0 : 0.6;
-    Object.assign(c.challenge ?? {}, { fallsOn: w.day + 700, endsOn: w.day + 1_900, keep: 0.75, answer });
+    Object.assign(c.challenge ?? {}, { fallsOn: w.day + 700, endsOn: w.day + 1_900, keep: 0.75, answer: 0.6 });
     return moved;
   }
 

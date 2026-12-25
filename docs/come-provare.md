@@ -33,18 +33,18 @@ Sei sulla pagina della tua azienda. Solo ora scopri quanto è buona l'idea, in s
 ### 3. Falla vivere
 
 - **Assumi un dirigente**: in **La tua guida** premi **Scegli chi assumere**. Se hai tenuto da parte delle quote, una parte va a chi arriva.
-- **Chiedi capitale agli investitori.** Il prezzo e la voglia di entrare dipendono da quanto è buona l'idea. Con un'idea debole non viene nessuno, e la pagina lo dice.
-- **Metti altri soldi tuoi**: il pulsante è in **La tua azienda**. Scrivi l'importo e leggi quanti mesi compra e quanta parte avrai dopo. Si può finché hai più di metà dell'azienda e l'azienda è ancora piccola.
+- **Chiedi capitale agli investitori.** Lascia passare almeno il primo mese. In **La tua guida** premi **Chiedi capitale**, scrivi quanto vuoi raccogliere e il prezzo: sotto leggi tra quali cifre deve stare. Dopo circa due mesi vedi com'è finita. Il prezzo e la voglia di entrare dipendono dall'idea e dal momento del settore: spesso non viene nessuno, e la pagina lo dice. Puoi riprovare più avanti.
+- **Metti altri soldi tuoi**: il pulsante è in **La tua azienda**. Scrivi l'importo e leggi quanti mesi compra e quanta parte avrai dopo. Si può finché hai più di metà dell'azienda e l'azienda è ancora piccola. Quando i soldi bastano per meno di sei mesi il gioco si ferma e te lo ricorda.
 - **Vendi una parte delle tue azioni**: puoi, ma all'inizio chi compra guarda soprattutto all'idea.
 
 ### 4. Affidala a un altro
 
-Fonda una seconda azienda e al terzo passo scegli una persona invece di «Tu». Leggi quanto chiede al mese e quante quote vuole. Dal giorno dopo quelle quote sono sue, e nasce un consiglio.
+Fonda una seconda azienda e al terzo passo scegli una persona invece di «Tu». Leggi quanto chiede al mese e quante quote vuole. Dal giorno dopo quelle quote sono sue, e nasce un consiglio di quattro posti: uno è tuo, negli altri tre siedono persone di fiducia.
 
 ### 5. Chiudila
 
 - **Se è tutta tua**, in **La tua azienda** premi **Chiudi l'azienda**. I soldi rimasti tornano a te.
-- **Se ci sono altri soci**, sotto **Proponi** scegli **Liquidazione** e poi vota «Favorevole». Chi ha ricevuto le azioni in regalo non può impedirtelo. Chi le ha comprate dice di sì se riprende quanto ha pagato, o se i soldi stanno per finire.
+- **Se ci sono altri soci**, sotto **Proponi** scegli **Liquidazione** e poi vota «Favorevole». Chi ha ricevuto le azioni in regalo non può impedirtelo. Chi le ha comprate dice di sì se riprende quanto ha pagato, o se i soldi stanno per finire. Se passa, l'azienda chiude il giorno dopo.
 
 Dimmi soprattutto:
 

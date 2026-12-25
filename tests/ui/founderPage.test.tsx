@@ -12,7 +12,7 @@ import { CompanyMark } from '../../src/ui/components/CompanyMark';
 import { LayeredMark } from '../../src/ui/components/logos/LayeredMark';
 import { CompanyPage } from '../../src/ui/screens/CompanyPage';
 import { useStore } from '../../src/ui/store';
-import { answerAll, fakeClient, RULES, settle } from './helpers';
+import { answerAll, fakeClient, round, RULES, settle } from './helpers';
 import { CAREER } from './samples/career';
 import { COMPANY_FOUNDED, COMPANY_FOUNDED_LONG_AGO, COMPANY_FOUNDED_WITH_OTHERS, MARKS_WITH_LOGOS, PLAYER_LOGO, UNREADABLE_LOGO } from './samples/founded';
 import { FOUNDING, LEADERS, moneyMonths } from './samples/founding';
@@ -229,6 +229,25 @@ describe('what a founder reads on the page', () => {
     expect(screen.getByTestId('mandate').textContent).toContain('Intanto puoi mettere altri soldi tuoi: il pulsante è in «La tua azienda».');
   });
 
+  test('in a round priced below their estimate they take their part alone, and may put in less than before', async () => {
+    const openRound = round({ most: 2_000_00, myPreemption: 2_000_00, myShares: 100_000, myCommitment: 1_500_00, cheapForFounder: true });
+    await open({ ...own, openRound });
+    expect(text()).toContain('l’azienda l’hai fondata tu: puoi sottoscrivere solo la tua parte, fino a € 2.000');
+    expect(text()).not.toContain('Il prezzo lo hai chiesto tu');
+    const field = screen.getByLabelText('Importo');
+    fireEvent.change(field, { target: { value: '2.500' } });
+    expect(text()).toContain('puoi sottoscrivere al massimo € 2.000, cioè la tua parte.');
+    fireEvent.change(field, { target: { value: '1.000' } });
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Sottoscrivi' }).disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Ritira' }).disabled).toBe(false);
+  });
+
+  test('in its first month it says to wait, not that nobody would', async () => {
+    await open({ ...own, history: [], mandate: { ...own.mandate!, round: 'notReady' } });
+    expect(screen.getByTestId('mandate').textContent).toContain('aspetta che passi il primo mese');
+    expect(screen.getByTestId('mandate').textContent).not.toContain('nessun investitore');
+  });
+
   test('whoever paid for their shares does not sell them for less, and it is said before asking', async () => {
     const seller = { holderId: 88, name: 'Fondo Aurora', shares: 25_000 };
     await open({ ...own, sharesOutstanding: 125_000, position: { ...own.position, sellers: [seller] }, founded: { ...own.founded!, paidBy: [{ holderId: seller.holderId, pricePerShare: 5_00 }] } });
@@ -244,7 +263,7 @@ describe('what a founder reads on the page', () => {
     await open(COMPANY_FOUNDED_WITH_OTHERS);
     const desk = screen.getByTestId('founder-desk');
     expect(within(desk).queryByRole('button')).toBeNull();
-    expect(desk.textContent).toContain('serve anche il sì di chi ha comprato azioni. Lo dà se riprende almeno quanto ha pagato');
+    expect(desk.textContent).toContain('Serve anche il sì di chi ha comprato azioni. Lo dà se riprende almeno quanto ha pagato');
     expect(screen.getByTestId('propose-vote').textContent).toContain('Liquidazione');
   });
 

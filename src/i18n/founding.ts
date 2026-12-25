@@ -33,8 +33,8 @@ export const founding = {
   /** The same of a company the player founded. */
   closingAsks: {
     nobody: 'Gli altri soci hanno ricevuto le azioni senza pagarle: votano, ma non possono impedirti di chiudere.',
-    payers: 'Per chiudere serve anche il sì di chi ha comprato azioni. Lo dà se riprende almeno quanto ha pagato, o se i soldi in cassa bastano per meno di tre mesi, purché tu non riprenda più di quanto ci hai messo.',
-    bought: 'Per chiudere serve anche il sì di chi ha più di metà delle azioni comprate dagli altri soci.',
+    payers: 'Serve anche il sì di chi ha comprato azioni. Lo dà se riprende almeno quanto ha pagato, o se i soldi in cassa bastano per meno di tre mesi, purché tu non riprenda più di quanto ci hai messo.',
+    bought: 'Serve anche il sì di chi ha più di metà delle azioni comprate dagli altri soci.',
   },
   /** On the shares of a company the player has founded, where they would sell them. */
   locked: '{shares} non si possono ancora vendere: l’azienda l’hai fondata tu ed è appena nata. Potrai farlo quando sarà cresciuta, al più tardi dal {date}.',
@@ -79,6 +79,8 @@ export const founding = {
     lasts: 'Tempo in più, ai ritmi di oggi',
     cashAfter: 'Ti restano',
     risk: 'Se l’azienda chiude senza soldi, li perdi.',
+    /** While it has not closed its first month. */
+    firstMonth: 'L’azienda è appena nata: per chiedere soldi agli investitori aspetta che passi il primo mese.',
     done: 'Fatto: {amount} sono nella cassa di {company}.',
     block: {
       notMajority: 'Puoi mettere altri soldi tuoi solo quando hai più di metà dell’azienda.',
@@ -95,6 +97,15 @@ export const founding = {
     nobody: '{company} ha soldi per meno di sei mesi, e oggi nessun investitore ne metterebbe altri.',
     /** After any of them. */
     ownMoney: 'Se hai più di metà delle azioni puoi metterne altri tu, dalla sua pagina.',
+  },
+
+  /** As `cheapRound` (mandate.ts), where the price is not theirs. */
+  cheapRound: {
+    only: 'Queste azioni costano meno di quanto valgono secondo la tua stima, e l’azienda l’hai fondata tu: puoi sottoscrivere solo la tua parte, fino a {amount}. Così la tua quota non scende.',
+    above: 'L’azienda l’hai fondata tu e il prezzo è sotto la tua stima: puoi sottoscrivere al massimo {amount}, cioè la tua parte.',
+    none: 'L’azienda l’hai fondata tu e il prezzo è sotto la tua stima: puoi sottoscrivere solo la tua parte, e adesso non ti spetta nemmeno un’azione.',
+    done: 'L’azienda l’hai fondata tu e il prezzo è sotto la tua stima: hai già sottoscritto tutta la tua parte, e di più non puoi.',
+    short: 'L’hai fondata tu e il prezzo è sotto la tua stima: puoi sottoscrivere solo la tua parte.',
   },
 
   steps: {

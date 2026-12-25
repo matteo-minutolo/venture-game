@@ -18,12 +18,12 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Il primo giorno leggi già una stima in stelle**: quasi sicura se la guidi tu, più incerta se la affidi. È la regola che vale per chiunque abbia un incarico.
 - **Ricaricare la partita, o fondare tante aziende di fila, non porta idee migliori**: la fortuna è la stessa per tutte le idee di due anni. [D4]
 - **Il quarto passo dice per quanto bastano i soldi.** È un conto prudente: non promette vendite, e non conta i dirigenti che assumerai.
-- **Se la affidi a un altro, il giorno dopo le sue quote sono sue** e nasce un consiglio. I tuoi posti sono più di uno: negli altri siedono persone di fiducia.
+- **Se la affidi a un altro, il giorno dopo le sue quote sono sue** e nasce un consiglio di quattro posti: uno è tuo, negli altri tre siedono persone di fiducia.
 
 ### Quando i soldi finiscono
 
 - **Finché hai più di metà dell'azienda puoi sempre mettere altri soldi tuoi**, con **Metti altri soldi tuoi**, finché è piccola. Ricevi azioni nuove, quindi la tua parte sale. [R143]
-- **Gli investitori entrano solo se l'idea convince.** Se oggi non verrebbe nessuno, la pagina lo dice prima che tu chieda.
+- **Gli investitori entrano solo se l'idea convince.** Se oggi non verrebbe nessuno, la pagina lo dice prima che tu chieda. Nel primo mese non viene mai nessuno: si aspetta.
 - **Il tempo si ferma se l'azienda ha soldi per meno di sei mesi**, anche quando la guida un altro. In quel caso te lo dice una volta, ogni volta che ci arriva. [R145]
 - **Se nessuno mette altri soldi, l'azienda fallisce** e perdi quello che ci hai messo.
 
@@ -38,6 +38,7 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Se ci sono altri soci serve un voto.** Vale per tutte le aziende, anche per quelle che non hai fondato: oltre ai due terzi dei voti serve il sì di chi ha più di metà delle azioni degli altri. I tuoi parenti e le tue altre aziende non contano come «altri». [D5]
 - **Nelle aziende che hai fondato conta solo chi ha pagato le sue azioni.** Le quote regalate a chi guida o ai dirigenti votano, ma non ti bloccano. [R144]
 - **Gli investitori dicono di sì in due casi**: se riprendono almeno quanto hanno pagato, o se i soldi rimasti bastano per meno di tre mesi. In ogni caso dicono di no se tu ti riprendi più di quanto ci hai messo. [R144]
+- **Se un aumento costa meno della tua stima, puoi comprare solo la tua parte.** Vale per te, i tuoi parenti e le tue altre aziende. Così la parte degli altri non scende a poco prezzo. [R147]
 - **Chi ha pagato in un aumento non ti rivende le azioni a meno**, finché l'azienda è piccola. La finestra di acquisto te lo dice prima. [R144]
 
 ### I loghi

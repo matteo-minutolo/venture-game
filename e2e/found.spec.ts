@@ -102,25 +102,25 @@ test('found: from the portfolio, with who is hired to lead it, and closed by a v
   await expect(button(page, 'Chiudi l’azienda')).toBeVisible();
   await runTill(page, async () => (await button(page, 'Chiudi l’azienda').count()) === 0, '1');
   await page.keyboard.press('Space');
-  await expect(page.getByTestId('founder-desk')).toContainText('Per chiudere serve anche il sì della maggioranza degli altri soci.');
+  await expect(page.getByTestId('founder-desk')).toContainText('votano, ma non possono impedirti di chiudere');
   await expect(page.getByTestId('founder-desk')).toContainText('per i dirigenti');
   await isSound(page);
 
   await confirmAtEverySize(page, page.getByTestId('propose-vote').getByRole('button', { name: /Liquidazione/ }));
   const motion = page.getByTestId('motion-card').filter({ hasText: 'Liquidazione' });
-  await expect(motion).toContainText('Serve anche il sì di chi ha più della metà delle azioni degli altri soci');
-  // Their yes is not enough: it is not said to be.
-  await expect(motion).not.toContainText('la proposta passa subito');
+  // Whoever leads it was given their shares: they vote, and cannot keep it open.
+  await expect(motion).toContainText('votano, ma non possono impedirti di chiudere');
   await motion.getByRole('button', { name: 'Favorevole' }).click();
-  await expect(motion).toContainText('Hai votato');
-  await runTill(page, async () => (await motion.count()) === 0, '1');
+  // The vote of who has nearly all settles it; the company ends the day after.
+  await expect(page.getByText('la proposta è approvata. Ha effetto il giorno dopo.')).toBeVisible();
+  await runTill(page, async () => (await page.getByTestId('company-ended').count()) === 1, '1');
   await link(page, 'Decisioni').click();
-  await expect(page.getByText(/Approvata|Respinta/).first()).toBeVisible();
+  await expect(page.getByText('Approvata').first()).toBeVisible();
   await isSound(page);
   expect(errors).toEqual([]);
 });
 
-test('found: goes on after a reload, takes on an executive, and is closed at once by who has it all', async ({ page }) => {
+test('found: goes on after a reload, takes on an executive, gets more of the player’s own money, and is closed at once by who has it all', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
   await newGame(page, { start: 'medium' });
@@ -131,6 +131,17 @@ test('found: goes on after a reload, takes on an executive, and is closed at onc
   await link(page, 'Portafoglio').click();
   await page.locator('.company-link').first().click();
   expect(await logoOnPage(page)).toBe(logo);
+
+  // The first day too it says how long the money lasts.
+  const theirs = page.getByTestId('founder-desk');
+  const had = inEuros((await page.getByTestId('cash').textContent())!);
+  await theirs.getByRole('button', { name: 'Metti altri soldi tuoi' }).click();
+  await theirs.getByLabel('Quanto ci metti ancora').fill('50000');
+  await expect(theirs).toContainText(/€\s50\.000: ai ritmi di oggi, circa \d+ mesi in più\./);
+  await confirmAtEverySize(page, theirs.getByRole('button', { name: 'Mettili' }));
+  await expect(theirs.getByRole('status')).toContainText('sono nella cassa di Verde Oro');
+  await expect.poll(async () => had - inEuros((await page.getByTestId('cash').textContent())!)).toBeGreaterThan(49_000);
+  await expect(page.locator('.company-head + .figures')).toContainText('€ 239.');
 
   const desk = page.getByTestId('mandate');
   await desk.getByRole('button', { name: /^Scegli chi assumere/ }).first().click();

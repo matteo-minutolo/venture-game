@@ -69,14 +69,17 @@ it('a company does worse under who has too much to do than under who has that po
   // The companies that look for a head by themselves are mostly about to close: these are sound, bought into for it.
   const rich = { start: 'large', endowment: 150_000_000_00, twins: true } as const;
   const [job, everything, nothing] = (['job', 'everything', 'nothing'] as const).map((does) => {
-    const games = playWork(`leader who does ${does}`, (n) => leader({ does, onLead: as(n, 'leads'), onPost: as(n, 'other posts asked for') }), soakSeeds(20), rich);
+    const games = playWork(`leader who does ${does}`, (n) => leader({ does, onLead: as(n, 'leads'), onPost: as(n, 'other posts asked for') }), soakSeeds(30), rich);
+    const like = ledAgainstOthers(`leader who does ${does}`, games);
     const result = ledAgainstTwins(`leader who does ${does}`, games);
     expect(result.led).toBeGreaterThanOrEqual(games.length / 2);
     if (does === 'everything') expectDone(games, { 'other posts asked for': 3 });
-    return result;
+    return { ...result, like };
   });
   expect(everything!.mine / everything!.instead).toBeLessThan(job!.mine / job!.instead);
-  expect(nothing!.mine).toBeGreaterThanOrEqual(0.9 * nothing!.instead);
+  // Against companies like it, as the plan asks, and against the same company without the player.
+  expect.soft(nothing!.like.mine).toBeGreaterThanOrEqual(0.9 * nothing!.like.others);
+  expect.soft(nothing!.mine).toBeGreaterThanOrEqual(0.9 * nothing!.instead);
 }, LONG);
 
 it.each([

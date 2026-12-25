@@ -11,7 +11,7 @@ import { sectorPush } from './cycles';
 import { sectorById } from './datapack';
 import { fameOf, fameStars } from './fame';
 import { growthPartsFrom, runwayMonths } from './financials';
-import { isInvestedIn, pendingMotions } from './governance';
+import { isInvestedIn, isToldOf, knowsItem, pendingMotions } from './governance';
 import { abilityStars, accessOf, nameCounts, stars, starsAbove } from './knowledge';
 import type { StarRange } from './knowledge';
 import { DAYS_PER_MONTH, roomPush } from './longRun';
@@ -20,7 +20,7 @@ import { focusOf, holdsPost, rolesOf, seatOf } from './roles';
 import { proRataOf } from './rounds';
 import { hasSettledSince, openCardOf } from './setbacks';
 import { WORLD } from './types';
-import type { Ability, Cents, Company, Day, ExecArea, Id, Motion, RoleKind, Round, TradingBlock, World } from './types';
+import type { Ability, Cents, Company, Day, ExecArea, Id, RoleKind, Round, TradingBlock, World } from './types';
 import { companyOf } from './util';
 import { annualRevenue, teamPayM } from './valuation';
 
@@ -177,10 +177,10 @@ const isInWindow = (day: Day) => day - quarterStart(day) < WINDOW_DAYS;
 /** Whether it may be overtaken, as everybody can see, and has neither fallen nor held off yet. */
 const isAtRisk = ({ challenge }: Company) => challenge !== undefined && !challenge.fallen;
 
-/** The last day on which a post of those kinds that the person had in the company ended; null if none is remembered. */
-function lastLeft(w: World, personId: Id, c: Company, kinds?: readonly RoleKind[]): Day | null {
+/** The last day on which a post that the person had in the company ended; null if none is remembered. */
+function lastLeft(w: World, personId: Id, c: Company): Day | null {
   const days = (w.careers[personId] ?? [])
-    .filter((post) => post.companyId === c.id && (kinds === undefined || kinds.includes(post.kind)))
+    .filter((post) => post.companyId === c.id)
     .map((post) => post.to);
   return days.length === 0 ? null : Math.max(...days);
 }
@@ -213,23 +213,20 @@ const ON_THE_BOARD: readonly RoleKind[] = ['director', 'chair'];
 
 const hasItems = (w: World, c: Company) => pendingMotions(w, c.id).some((m) => m.body === 'board');
 
-/** Whether the person had asked for it by that day: it is their item, or one the board already had, and they cannot tell which. */
-const isRequestOf = (w: World, m: Motion, personId: Id, day: Day) =>
-  (m.proposerId === personId && m.openedDay <= day) || (personId === w.playerId && m.asked !== undefined && m.asked.day <= day);
-
 /**
- * Whether the board has on its table something that the person knows of: anything, for who sits
- * there; for who has left lately, only what stood there when they did (`Motion.playerSaw`).
- * Who works there and never sat is not told that the board has anything to decide, but for what
- * they have asked for themselves.
+ * Whether the board has on its table something that the person knows of: today (`knowsItem`), because
+ * they have asked for it themselves, or because it stood there when they left lately the seat
+ * (`Motion.playerSaw`) or the post for which they were told. The rest nobody tells them.
  */
 function knowsOfItems(w: World, personId: Id, c: Company): boolean {
-  if (seatOf(c, personId) !== null) return hasItems(w, c);
+  const pending = pendingMotions(w, c.id);
+  if (pending.some((m) => m.body === 'board' && knowsItem(w, personId, m))) return true;
   const lastDay = holdsPost(w, personId, c.id) ? w.day : lastLeft(w, personId, c);
-  if (lastDay !== null && pendingMotions(w, c.id).some((m) => isRequestOf(w, m, personId, lastDay))) return true;
-  const left = lastLeft(w, personId, c, ON_THE_BOARD);
-  return left !== null && w.day < boundUntil(w, left) && personId === w.playerId
-    && pendingMotions(w, c.id).some((m) => m.playerSaw === true);
+  if (lastDay !== null && pending.some((m) => m.proposerId === personId && m.openedDay <= lastDay)) return true;
+  if (personId !== w.playerId) return false;
+  const left = (w.careers[personId] ?? []).filter(({ companyId, to }) => companyId === c.id && w.day < boundUntil(w, to));
+  return pending.some((m) => m.body === 'board' && left.some(({ kind, area, to }) =>
+    (ON_THE_BOARD.includes(kind) ? m.playerSaw === true : m.openedDay <= to && isToldOf(kind, area, m.kind))));
 }
 
 /**
@@ -284,7 +281,7 @@ function blockFor(w: World, c: Company, ties: Ties): TradingBlock | null {
 /**
  * Whether the person may trade its shares today; if not, why, and what can be said for sure of
  * the day on which they may. Who has a post in a listed company may only in the first days of a
- * quarter, and not while the board they sit on has something to decide; in any company, not
+ * quarter, and not while its board has something to decide that they know of; in any company, not
  * from the signs that it may be overtaken to the day it falls or holds off, nor from the day something
  * that has happened there waits for their choice to the next quarterly accounts after it is settled.
  *

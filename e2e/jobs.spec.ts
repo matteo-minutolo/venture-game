@@ -56,10 +56,16 @@ test('an application is answered by the day it says', async ({ page }) => {
 
   await runUntil(page, due, '1');
   await runUntil(page, dayOf(due, 2), '1');
-  // Yes or no is for the game: a yes is a post, a no is written where the question was, with its reason.
+  // Yes or no is for the game: a yes is a post, a no is folded away with its reason, unless nobody was wanted any more.
+  await expect(applications).toHaveCount(0);
   const hired = page.getByTestId('career-posts').filter({ hasText: company });
-  const refused = applications.filter({ hasText: /Potrai riprovare|riprovare dal/ });
-  await expect(hired.or(refused).first()).toBeVisible();
+  const refused = page.getByRole('button', { name: '1 candidatura respinta o ritirata' });
+  if (await refused.isVisible()) {
+    await refused.click();
+    await expect(applications).toContainText(/Potrai riprovare dal/);
+  } else if (!(await hired.isVisible())) {
+    await expect(page.getByTestId('work-notice')).toContainText('per ora non prende nessuno');
+  }
   await isSound(page);
   expect(errors).toEqual([]);
 });

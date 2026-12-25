@@ -199,9 +199,12 @@ function roundDamage(what: string, round: Record<string, unknown>, problems: str
 
 const POSTS: readonly RoleKind[] = ['director', 'chair', 'cLevel', 'ceo'];
 
+/** Whether it is a day that has come: long ago too, for who was at work before the game began. */
+const isPastDay = (x: unknown, today: number) => Number.isSafeInteger(x) && (x as number) <= today;
+
 /** The posts of a career, which the page of a person reads one by one. */
 function postsDamage(
-  what: string, posts: unknown, problems: string[], numbers: (what: string, record: unknown, fields: string[]) => void,
+  what: string, posts: unknown, today: number, problems: string[], numbers: (what: string, record: unknown, fields: string[]) => void,
 ): void {
   if (!Array.isArray(posts)) {
     problems.push(`${what}: not a list`);
@@ -210,6 +213,10 @@ function postsDamage(
   posts.forEach((post: unknown, i) => {
     numbers(`${what}.${i}`, post, ['companyId', 'from', 'to']);
     if (!isRecord(post)) return;
+    if (!Number.isSafeInteger(post.companyId)) problems.push(`${what}.${i}.companyId: not a company`);
+    for (const field of ['from', 'to']) if (!isPastDay(post[field], today)) problems.push(`${what}.${i}.${field}: not a day up to today`);
+    if ((post.from as number) > (post.to as number)) problems.push(`${what}.${i}: ends before it begins`);
+    if (typeof post.major !== 'boolean') problems.push(`${what}.${i}.major: neither true nor false`);
     if (typeof post.companyName !== 'string') problems.push(`${what}.${i}.companyName: not a name`);
     if (!POSTS.includes(post.kind as RoleKind)) problems.push(`${what}.${i}.kind: not a post`);
     if (post.area !== null && !AREAS.includes(post.area as string)) problems.push(`${what}.${i}.area: neither null nor an area`);
@@ -334,12 +341,19 @@ export function damageIn(w: World): string[] {
     if (past.wealth !== null) numbers(`past.${key}.wealth`, past.wealth, ['low', 'high']);
     if (isRecord(past.wealth) && (past.wealth.low as number) > (past.wealth.high as number)) problems.push(`past.${key}.wealth: the least above the most`);
     if ((past.fame as number) < 0 || (past.fame as number) > 1) problems.push(`past.${key}.fame: not a part of 1`);
-    postsDamage(`past.${key}.posts`, past.posts, problems, numbers);
+    postsDamage(`past.${key}.posts`, past.posts, w.day, problems, numbers);
   }
-  for (const [key, posts] of Object.entries<unknown>(w.careers)) postsDamage(`careers.${key}`, posts, problems, numbers);
+  for (const [key, posts] of Object.entries<unknown>(w.careers)) postsDamage(`careers.${key}`, posts, w.day, problems, numbers);
   workDamage(w, problems, numbers);
   for (const list of ['met', 'everHeld', 'received'] as const) {
-    if (w.player !== null && !isRecord(w.player[list])) problems.push(`player.${list}: not a record`);
+    if (w.player === null) continue;
+    if (!isRecord(w.player[list])) problems.push(`player.${list}: not a record`);
+    else if (list !== 'received') {
+      // By person, or by company, the day it began.
+      for (const [key, day] of Object.entries<unknown>(w.player[list])) {
+        if (!Number.isSafeInteger(Number(key)) || !isPastDay(day, w.day)) problems.push(`player.${list}.${key}: not a day up to today`);
+      }
+    }
   }
   if (w.player !== null && !Array.isArray(w.player.longWorth)) problems.push('player.longWorth: not a list');
   else w.player?.longWorth.forEach((point: unknown, i) => numbers(`player.longWorth.${i}`, point, ['day', 'value']));

@@ -21,7 +21,7 @@ import { stepMacro, stepMarkets } from './macro';
 import { noteAsked } from './mandate';
 import { stepBoardsQuarter, voteOfAnyone } from './meetings';
 import { tidyMemory, rememberThoseWhoDied } from './memory';
-import { executeAcquisition, openAcquisitionVote, stepAcquisitionsMonth } from './mna';
+import { putOffer, settleOffer, stepAcquisitionsMonth } from './mna';
 import { addNews } from './news';
 import { cancelPendingOn } from './pending';
 import { settleDeath, stepPeopleYear, stepSpendingYear } from './people';
@@ -59,6 +59,8 @@ const isInGame = (w: World) => w.player !== null && !w.player.gameOver;
  * are the motions resolved today that are still to be carried out.
  */
 function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
+  // Whoever asked for it is told also of a no.
+  if (m.kind === 'acquisition') return settleOffer(w, m);
   const company = w.companies[m.companyId];
   if (m.status !== 'passed' || company === undefined) return false;
   switch (m.kind) {
@@ -69,8 +71,6 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
         if (askedBy !== undefined) noteAsked(w, company, round, askedBy, m.openedDay, wasBelow === 1);
       }
       break;
-    case 'acquisition':
-      return executeAcquisition(w, company.id, m.payload.acquirerId!, m.payload.pricePerShare!);
     case 'ipo':
       if (!company.listed) executeIpo(w, company.id);
       break;
@@ -127,8 +127,8 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       // The offer goes to the shareholders of the target, at the price of today, if it can still be made.
       const targetId = m.payload.targetId!;
       // Not while something its shareholders decided today is still to be done: a listing, new shares, its end.
-      if (later.some((other) => other.companyId === targetId && other.status === 'passed')) break;
-      if (openAcquisitionVote(w, company.id, targetId, m.payload.premiumPermille!) !== null) cancelPendingOn(w, targetId);
+      const isBusy = later.some((other) => other.companyId === targetId && other.status === 'passed');
+      if (putOffer(w, company.id, targetId, m.payload.premiumPermille!, isBusy) !== null) cancelPendingOn(w, targetId);
       break;
     }
     case 'appointIndependent':

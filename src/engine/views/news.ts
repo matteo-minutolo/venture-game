@@ -52,8 +52,9 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   jobOffered: { open: ['kind', 'area', 'payM', 'offerId'], money: [] },
   jobOfferClosed: { open: ['kind', 'area', 'reason'], money: [] },
   applicationAnswered: { open: ['kind', 'area', 'outcome', 'reason'], money: [] },
-  postLost: { open: ['kind', 'area', 'how'], money: [] },
-  shortOfCash: { open: [], money: [] },
+  postLost: { open: ['kind', 'area', 'how', 'why'], money: [] },
+  shortOfCash: { open: ['delegated'], money: [] },
+  purchaseEnded: { open: ['targetId', 'target', 'outcome', 'reason'], money: [] },
   // Of any company, told as widely as the comment on `NewsKind` says.
   setbackOpened: { open: ['def'], money: [] },
   setbackSettled: { open: ['def', 'option', 'result', 'by'], money: [] },
@@ -92,7 +93,10 @@ function newsDetails(w: World, obs: Id, n: News): News['data'] {
   const { open, money } = NEWS_KEYS[n.kind];
   const allowed = maySeeMoney(w, obs, n) ? [...open, ...money] : open;
   const details = Object.fromEntries(Object.entries(n.data).filter(([key]) => allowed.includes(key)));
-  if (details.how !== undefined && !mayKnowWhy(w, obs, n)) delete details.how;
+  if (details.how !== undefined && !mayKnowWhy(w, obs, n)) {
+    delete details.how;
+    delete details.why;
+  }
   return details;
 }
 

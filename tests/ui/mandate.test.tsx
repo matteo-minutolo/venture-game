@@ -310,14 +310,17 @@ describe('what they ask for', () => {
   test('a purchase: only possible targets, never one the player has shares of', async () => {
     const { commands, asked } = await page(LED);
     press('Cerca un’azienda');
-    const { args } = asked.find(({ q }) => q === 'companies')!;
-    expect(args[0]).toMatchObject({ sectorIds: ['software'], listed: false });
+    const { args } = asked.find(({ q }) => q === 'purchaseTargets')!;
+    expect(args.slice(0, 3)).toEqual([20, '', 200]);
     const row = { ...companyView().row!, stage: 'early' as const };
-    await answerAll(asked, { companies: { total: 4, rows: [
-      { ...row, id: 20 }, { ...row, id: 30, name: 'Beta', myStake: 0.1 }, { ...row, id: 40, name: 'Gamma' }, { ...row, id: 41, name: 'Idea', stage: 'idea' },
+    await answerAll(asked, { purchaseTargets: { total: 3, rows: [
+      { row: { ...row, id: 40, name: 'Gamma' }, canPay: true, block: null },
+      { row: { ...row, id: 30, name: 'Beta', myStake: 0.1 }, canPay: true, block: 'conflict' },
+      { row: { ...row, id: 41, name: 'Delta' }, canPay: false, block: 'noCash' },
     ] } });
     const radios = desk().getAllByRole('radio') as HTMLInputElement[];
-    expect(radios.map((r) => [r.parentElement!.textContent!.includes('Beta'), r.disabled])).toEqual([[false, false], [true, true]]);
+    expect(radios.map((r) => [r.parentElement!.textContent!.includes('Beta'), r.disabled])).toEqual([[false, false], [true, true], [false, false]]);
+    expect(radios[2]!.parentElement!.textContent).toContain('costa più di quanto c’è in cassa');
     expect(screen.getByTestId('mandate').textContent).toContain('non puoi farla comprare');
     fireEvent.click(radios[0]!);
     press('30%');

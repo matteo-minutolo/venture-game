@@ -374,7 +374,10 @@ export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow): voi
   if (how === 'dismissed') bumpFame(w, personId, events.dismissedExec);
   else if (how === 'resigned' && inCrisis(w, c)) bumpFame(w, personId, events.resignedInCrisis);
   tellHolders(w, c, 'execLeft', personId, { area, how });
-  if (personId === w.playerId && how !== 'died') reportPostLost(w, c, { kind: 'cLevel', area }, how);
+  if (personId === w.playerId && how !== 'died') {
+    // A company lets somebody go only for want of cash.
+    reportPostLost(w, c, { kind: 'cLevel', area }, how, how === 'laidOff' ? 'noCash' : undefined);
+  }
   rejoinTalent(w, personId);
   shedOverload(w, c.ceoId);
 }

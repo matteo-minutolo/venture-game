@@ -235,10 +235,9 @@ it('closes what is open about a company that ends and a person who dies', () => 
   w.persons[ceoId]!.deathDay = w.day;
   buryDead(w, ceoId);
   endCompany(w, c.id, 'liquidated');
-  for (const close of [jobs.closeJobsOf, setbacks.closeSetbacksOf]) {
-    expect(close).toHaveBeenCalledWith(w, { personId: ceoId });
-    expect(close).toHaveBeenCalledWith(w, { companyId: c.id });
-  }
+  for (const close of [jobs.closeJobsOf, setbacks.closeSetbacksOf]) expect(close).toHaveBeenCalledWith(w, { personId: ceoId });
+  expect(jobs.closeJobsOf).toHaveBeenCalledWith(w, { companyId: c.id, fate: 'liquidated' });
+  expect(setbacks.closeSetbacksOf).toHaveBeenCalledWith(w, { companyId: c.id });
 });
 
 it('puts things in order after each command that is carried out, and each day', () => {

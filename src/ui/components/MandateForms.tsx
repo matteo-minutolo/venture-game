@@ -1,8 +1,8 @@
 /** What whoever leads a company fills in to do something with it: each asks for what is needed, says what comes of it, and has it confirmed. */
 import { useId, useState } from 'react';
 import { COURSES } from '../../engine/types';
-import type { Cents, Course, Estimate, Id } from '../../engine/types';
-import type { CompanyFilter, CompanyRow, CompanySort, CompanyView } from '../../engine/viewTypes';
+import type { Cents, Course, ErrorCode, Estimate, Id } from '../../engine/types';
+import type { CompanyRow, CompanyView, PurchaseTarget } from '../../engine/viewTypes';
 import { fmtEstimate, fmtExactMoney, fmtNumber, fmtPay, fmtPct } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { mandate } from '../../i18n/mandate';
@@ -187,9 +187,9 @@ type Premium = keyof typeof mandate.purchase.premium;
 const PREMIUMS = (['0', '100', '200', '300', '500'] as const).map((value) => ({ value, label: mandate.purchase.premium[value] }));
 /** Companies shown at a time: the search finds the others. */
 const SHOWN = 6;
-/** More than the private companies of any sector. */
-const WHOLE_SECTOR = 1000;
-const BY_VALUE: CompanySort = { by: 'valuation', dir: 'desc' };
+
+/** Why one of them cannot be bought today, in a few words. */
+const whyNot = (why: ErrorCode): string => (why === 'conflict' ? mandate.purchase.mine : why === 'cooldown' ? mandate.purchase.cooldown : it.errors[why]);
 
 export function PurchaseForm({ view, row, done, onDone }: FormProps) {
   const t = mandate.purchase;
@@ -197,19 +197,12 @@ export function PurchaseForm({ view, row, done, onDone }: FormProps) {
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState<CompanyRow | null>(null);
   const [premium, setPremium] = useState<Premium>('200');
-  const filter: CompanyFilter = { text, sectorIds: [row.sectorId], listed: false };
-  const { answer, failed } = useSimQuery<{ rows: CompanyRow[] }>('companies', filter, BY_VALUE, 0, WHOLE_SECTOR);
-  // What the cash can pay first, the largest of those before the others; then the rest, the nearest first.
-  const isBeyond = ({ valuation }: CompanyRow) => view.cash !== null && times(valuation, 1 + Number(premium) / 1000).low > view.cash.high;
-  // Those the player has shares of, which cannot be bought, come after all.
-  const placeOf = (c: CompanyRow) => (c.myStake !== null && c.myStake > 0 ? 2 : isBeyond(c) ? 1 : 0);
-  const others = (answer?.value.rows ?? []).filter(({ id: other, stage }) => other !== row.id && stage !== 'idea');
-  const targets = [0, 1, 2].flatMap((place) => {
-    const some = others.filter((c) => placeOf(c) === place);
-    return place === 1 ? some.reverse() : some;
-  }).slice(0, SHOWN);
+  // In the order of the game: those that the cash can pay first, the dearest of them before the others.
+  const { answer, failed } = useSimQuery<{ rows: PurchaseTarget[] }>('purchaseTargets', row.id, text, Number(premium), 0, SHOWN);
+  const found = answer?.value.rows ?? [];
   // As it is now, if it is still among those on show: its estimate moves with time.
-  const target = targets.find((c) => c.id === chosen?.id) ?? chosen;
+  const now = found.find((c) => c.row.id === chosen?.id);
+  const target = now?.row ?? chosen;
   const cost = target === null ? null : times(target.valuation, 1 + Number(premium) / 1000);
   const facts = cost === null ? [] : [
     { label: t.cost, value: <EstimateText value={{ ...cost, exact: false }} /> },
@@ -226,8 +219,9 @@ export function PurchaseForm({ view, row, done, onDone }: FormProps) {
     },
     done,
   };
-  const choice = (company: CompanyRow, i: number) => {
-    const isMine = company.myStake > 0;
+  const choice = ({ row: company, canPay, block }: PurchaseTarget, i: number) => {
+    // Too little cash is said and not barred: another premium may do.
+    const isBarred = block !== null && block !== 'noCash';
     return (
       <li key={company.id}>
         <label className="target">
@@ -235,7 +229,7 @@ export function PurchaseForm({ view, row, done, onDone }: FormProps) {
             type="radio"
             name={id}
             checked={target?.id === company.id}
-            disabled={isMine}
+            disabled={isBarred}
             aria-describedby={`${id}-${i}`}
             onChange={() => setChosen(company)}
           />
@@ -244,8 +238,8 @@ export function PurchaseForm({ view, row, done, onDone }: FormProps) {
             {company.name}
           </span>
           <span className="quiet num" id={`${id}-${i}`}>
-            {isMine ? t.mine : fmtEstimate(company.valuation, 'money')}
-            {!isMine && isBeyond(company) && `, ${t.beyond}`}
+            {isBarred ? whyNot(block) : fmtEstimate(company.valuation, 'money')}
+            {!isBarred && !canPay && `, ${t.beyond}`}
           </span>
         </label>
       </li>
@@ -256,9 +250,9 @@ export function PurchaseForm({ view, row, done, onDone }: FormProps) {
       <p className="quiet">{t.lead}</p>
       <input type="search" className="target-search" value={text} placeholder={t.search} aria-label={t.search} onChange={(e) => setText(e.target.value)} />
       {answer === null && failed && <p className="quiet">{it.common.failed}</p>}
-      {answer !== null && targets.length === 0 && <p className="quiet">{t.none}</p>}
+      {answer !== null && found.length === 0 && <p className="quiet">{t.none}</p>}
       <ul className="targets" role="radiogroup" aria-label={t.which}>
-        {targets.map(choice)}
+        {found.map(choice)}
       </ul>
       <p>{t.more}</p>
       <Segmented<Premium> label={t.more} options={PREMIUMS} value={premium} onChange={setPremium} />

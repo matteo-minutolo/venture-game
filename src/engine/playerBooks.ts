@@ -10,7 +10,7 @@ import { addNews } from './news';
 import { onRealisedGain } from './success';
 import { WORLD } from './types';
 import { addWorkNews } from './workIds';
-import type { Cents, Company, Day, ExecArea, Id, LeaveHow, News, NewsKind, PlayerState, PostRef, World } from './types';
+import type { Cents, Company, Day, ExecArea, Id, LeaveHow, LostWhy, News, NewsKind, PlayerState, PostRef, World } from './types';
 import { cancelListing, sharesForSale } from './pending';
 import { companyOf, mulDiv } from './util';
 
@@ -111,10 +111,12 @@ export function tellOfWork(w: World, kind: NewsKind, companyId: Id, data: News['
 
 /**
  * Notes in the log that the player has a post no more. Also when it is they who leave it (`how` is then
- * `resigned`): the log is what tells for how long the company will not have them back (see jobs.ts).
+ * `resigned`): the log is what tells for how long the company will not have them back (see jobs.ts). `why`: for who was let go.
  */
-export function reportPostLost(w: World, c: Company, post: { kind: PostRef['kind']; area: ExecArea | null }, how: LeaveHow): void {
-  tellOfWork(w, 'postLost', c.id, { ...postData(post), how });
+export function reportPostLost(
+  w: World, c: Company, post: { kind: PostRef['kind']; area: ExecArea | null }, how: LeaveHow, why?: LostWhy,
+): void {
+  tellOfWork(w, 'postLost', c.id, { ...postData(post), how, ...(why !== undefined && { why }) });
 }
 
 /** That many of the shares that came with a post are the player's no more. */

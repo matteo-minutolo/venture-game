@@ -11,7 +11,7 @@ import { heldForOffer } from './jobs';
 import { balance } from './ledger';
 import { dividendOf, dividendPerShare, dividendReserve, payDividend } from './lifecycle';
 import { isReadyToList } from './listed';
-import { askedPerShare, canPayAsked, isBuyer, isPossibleTarget, openAcquisitionVote } from './mna';
+import { askedPerShare, canPayAsked, isBuyer, isPossibleTarget, putOffer } from './mna';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { cancelPendingOn } from './pending';
 import { askCourse, courseRefusal, hadDividendLately, rejectedLately } from './proposals';
@@ -100,7 +100,7 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
       if (c.sharesOutstanding === 0 || annualProfit(c) < c.sharesOutstanding) return 'noProfit';
       return dividendPerShare(w, c, dividendOf(w, c, 1)) > 0 ? null : 'noCash';
     case 'purchase':
-      if (!isBuyer(c)) return 'notReady';
+      if (!isBuyer(c)) return c.stage === 'decline' ? 'inDecline' : 'notReady';
       if (!hasDirectors(c) && c.board !== null) return 'boardDecides';
       if (isPending(w, c, 'acquire') || hasOffered(w, c, (status) => status === 'waits')) return 'pending';
       if (rejectedLately(w, c.id, 'acquire')) return 'cooldown';
@@ -171,11 +171,14 @@ export function raisesAlone(w: World, c: Company): boolean {
 /** How often who keeps the raising of capital for themself is told that the cash is about to end. */
 const REMINDER_DAYS = 85;
 
-/** Tells the player, once a quarter while it lasts, that a company they lead and that asks for no capital by itself is about to run out of cash. */
+/**
+ * Tells the player, once a quarter while it lasts, that a company they lead is about to run out of cash, and whether it
+ * looks for capital by itself (`delegated`): not while it is raising some, or its end is being decided.
+ */
 export function warnOfCash(w: World, c: Company): void {
-  if (raisesAlone(w, c) || runwayMonths(w, c) >= URGENT_RUNWAY_MONTHS || isRaising(w, c.id) || isDecidingExit(w, c.id)) return;
+  if (!isLedByPlayer(w, c) || runwayMonths(w, c) >= URGENT_RUNWAY_MONTHS || isRaising(w, c.id) || isDecidingExit(w, c.id)) return;
   const isTold = w.news.some((n) => n.kind === 'shortOfCash' && n.companyId === c.id && w.day - n.day < REMINDER_DAYS);
-  if (!isTold) addWorkNews(w, { kind: 'shortOfCash', companyId: c.id, personId: w.playerId, data: {} }, true);
+  if (!isTold) addWorkNews(w, { kind: 'shortOfCash', companyId: c.id, personId: w.playerId, data: { delegated: raisesAlone(w, c) ? 1 : 0 } }, true);
 }
 
 /** Whether what the player, who leads the company, has asked for since they came was granted, as far back as motions are remembered: about a year. */
@@ -293,26 +296,34 @@ function askForDividend(w: World, player: Id, c: Company, payout: number): Comma
   return OK;
 }
 
+/** Whether everybody can see that the company may be asked to buy that one: of its sector, private, and not raising capital. */
+export const isOnTheMarket = (w: World, c: Company, target: Company): boolean =>
+  isPossibleTarget(w, c, target) && !hasOpenRound(w, target.id);
+
+/** Why the player, who leads the company and may have it buy another, may not have it buy that one at that premium today; null if they may. */
+export function targetBlock(w: World, player: Id, c: Company, targetId: Id, premiumPermille: number): ErrorCode | null {
+  const target = w.companies[targetId];
+  if (target === undefined) return 'notFound';
+  if (hasInterestIn(w, player, targetId)) return 'conflict';
+  if (!isOnTheMarket(w, c, target)) return 'notAllowed';
+  if (!Number.isSafeInteger(premiumPermille) || !isWithin(premiumPermille, [0, Math.round(1000 * w.pack.params.acquisitionPremium[1])])) {
+    return 'outOfRange';
+  }
+  if (hasOffered(w, c, (status) => status === 'refused', targetId)) return 'cooldown';
+  if (askedPerShare(w, target, premiumPermille) < 1) return 'notAllowed';
+  return canPayAsked(w, c, target, premiumPermille) ? null : 'noCash';
+}
+
 /**
  * The company offers to buy another at a premium on what the player thinks it goes for. What is going on
- * there and nobody can see from outside is not said: then the offer comes to nothing.
+ * there and nobody can see from outside is not said now: then the offer comes to nothing, and it is told why (`tellPurchase`).
  */
 function askForPurchase(w: World, player: Id, c: Company, targetId: Id, premiumPermille: number): CommandResult {
-  const block = powerBlock(w, player, c.id, 'purchase');
+  const block = powerBlock(w, player, c.id, 'purchase') ?? targetBlock(w, player, c, targetId, premiumPermille);
   if (block !== null) return refuse(block);
-  const target = w.companies[targetId];
-  if (target === undefined) return refuse('notFound');
-  if (hasInterestIn(w, player, targetId)) return refuse('conflict');
-  if (!isPossibleTarget(w, c, target) || hasOpenRound(w, targetId)) return refuse('notAllowed');
-  if (!Number.isSafeInteger(premiumPermille) || !isWithin(premiumPermille, [0, Math.round(1000 * w.pack.params.acquisitionPremium[1])])) {
-    return refuse('outOfRange');
-  }
-  if (hasOffered(w, c, (status) => status === 'refused', targetId)) return refuse('cooldown');
-  if (askedPerShare(w, target, premiumPermille) < 1) return refuse('notAllowed');
-  if (!canPayAsked(w, c, target, premiumPermille)) return refuse('noCash');
   // What they had asked its shareholders for was asked before they knew what is about to be offered.
   cancelPendingOn(w, targetId);
-  if (!isPutToOthers(w, c, player, 'acquire', { targetId, premiumPermille })) openAcquisitionVote(w, c.id, targetId, premiumPermille);
+  if (!isPutToOthers(w, c, player, 'acquire', { targetId, premiumPermille })) putOffer(w, c.id, targetId, premiumPermille);
   return OK;
 }
 

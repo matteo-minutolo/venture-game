@@ -210,7 +210,8 @@ describe('offers of an empty post', () => {
     empty(w, c, 'finance');
     const { id } = untilOffered(w);
     endCompany(w, c.id, 'liquidated');
-    expect(newsOf(w, 'jobOfferClosed').at(-1)!.data.reason).toBe('companyEnded');
+    // Of a company that is no more nothing else is said.
+    expect(newsOf(w, 'jobOfferClosed')).toEqual([]);
     const before = JSON.stringify(w);
     expect(applyCommand(w, { c: 'answerJobOffer', offerId: id, accept: true })).toEqual(no('notFound'));
     expect(JSON.stringify(w)).toBe(before);
@@ -326,7 +327,8 @@ describe('the head of a company', () => {
     applyCommand(late.w, { c: 'applyFor', post: ceo(late.c) });
     late.w.day += 365;
     stepJobsDay(late.w);
-    expect(applications(late.w)[0]!.refused).toEqual({ day: late.w.day, why: 'notHiring' });
+    expect(newsOf(late.w, 'applicationAnswered').at(-1)!.data).toEqual({ kind: 'ceo', outcome: 'refused', reason: 'notHiring' });
+    expect(applications(late.w)).toEqual([]);
   });
 });
 
@@ -458,8 +460,8 @@ describe('applications', () => {
     sound(w);
   });
 
-  it('say why it is no: somebody better, or nobody is wanted; then a year of rest', () => {
-    const refused = (spoil: (w: World, c: Company) => void) => {
+  it('say why it is no: somebody better, then a year of rest; or nobody is wanted, and they may ask again', () => {
+    const refused = (spoil: (w: World, c: Company) => void, rests = true) => {
       const { w, c } = world();
       empty(w, c, 'finance');
       expect(applyCommand(w, { c: 'applyFor', post: exec(c, 'finance') })).toEqual(OK);
@@ -467,6 +469,11 @@ describe('applications', () => {
       w.day = applications(w)[0]!.answersDay;
       stepJobsDay(w);
       const [application] = applications(w);
+      if (!rests) {
+        expect(application).toBeUndefined();
+        expect(applyCommand(w, { c: 'applyFor', post: ceo(c) })).toEqual(OK);
+        return newsOf(w, 'applicationAnswered').at(-1)!.data.reason;
+      }
       expect(applyCommand(w, { c: 'applyFor', post: ceo(c) })).toEqual(no('cooldown'));
       expect(applyCommand(w, { c: 'withdrawApplication', applicationId: application!.id })).toEqual(no('notAllowed'));
       expect(newsOf(w, 'applicationAnswered').at(-1)!.data).toMatchObject({ outcome: 'refused', reason: application!.refused!.why });
@@ -480,7 +487,7 @@ describe('applications', () => {
       for (const id of w.talent) setSkill(w.persons[id]!, 0.99);
       setSkill(w.persons[w.playerId!]!, 0.05);
     })).toBe('betterCandidate');
-    expect(refused((w) => (w.pack.params.team.postsByStage.growth = 3))).toBe('notHiring');
+    expect(refused((w) => (w.pack.params.team.postsByStage.growth = 3), false)).toBe('notHiring');
     expect(refused((w, c) => { hireExec(w, c, 'finance', mkPerson(w).id, false); tidyJobs(w); })).toBe('betterCandidate');
   });
 

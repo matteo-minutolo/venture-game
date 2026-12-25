@@ -1,7 +1,7 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
 import type { CharacterView, CompanyFilter, CompanySort, Header, IdentitiesView, MarksView } from '../engine/viewTypes';
-import type { Command, Id, LeaveHow, PlayerSetup, World } from '../engine/types';
+import type { Command, Id, LeaveHow, LostWhy, PlayerSetup, World } from '../engine/types';
 import type { WorldSource } from '../engine/worldSource';
 import { readWorld } from '../storage/packs';
 import { PackError } from '../storage/realPack';
@@ -9,7 +9,7 @@ import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
 import type {
-  AnswerAlert, BidAlert, OfferAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
+  AnswerAlert, BidAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
 } from '../worker/protocol';
 import { Autosave } from './autosave';
 import type { SaveReport } from './autosave';
@@ -92,10 +92,11 @@ export type WorkNews = {
   /** True if time stopped to say it: it then waits for the player. */
   stopped: boolean;
 } & (
-  | ({ kind: 'postLost'; how: LeaveHow } & PostAlert)
+  | ({ kind: 'postLost'; how: LeaveHow; why: LostWhy | null } & PostAlert)
   | ({ kind: 'answer' } & AnswerAlert)
   | { kind: 'overload'; focus: number }
-  | { kind: 'shortOfCash'; companyId: Id; companyName: string }
+  | { kind: 'shortOfCash'; companyId: Id; companyName: string; delegated: boolean }
+  | ({ kind: 'purchase' } & PurchaseAlert)
 );
 
 /** For how long what is told of a round can be read at least, however fast it closes. */
@@ -877,7 +878,7 @@ function stop(client: SimClient, notices: TickNotice[]): void {
     client.setSpeed(0);
     useStore.setState({ speed: 0, stoppedForBid: true });
   }
-  if (notices.some((n) => (n.kind === 'jobOffer' && n.stops) || n.kind === 'setback' || (n.kind === 'postLost' && n.posts.some(isNews)))) {
+  if (notices.some((n) => (n.kind === 'jobOffer' && n.stops) || n.kind === 'setback' || toldOf(n).some(stopsForWork))) {
     client.setSpeed(0);
     useStore.setState({ speed: 0, stoppedForWork: true });
   }
@@ -889,7 +890,7 @@ function stillOpen<T>(before: readonly T[], fresh: T[], idOf: (item: T) => Id, o
   return [...before.filter((b) => !fresh.some((f) => idOf(f) === idOf(b))), ...fresh].filter((item) => open.includes(idOf(item)));
 }
 
-const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash'];
+const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'purchaseEnded'];
 /** At most so many are told at once: the rest is in the news. */
 const MAX_WORK_NEWS = 4;
 
@@ -906,16 +907,22 @@ function toldOf(notice: TickNotice): (WorkNews extends infer N ? N extends WorkN
       return [{ kind: 'overload', focus: notice.focus, key: 'overload' }];
     case 'shortOfCash':
       return notice.companies.map((company) => ({ ...company, kind: 'shortOfCash', key: `cash ${company.companyId}` }));
+    case 'purchaseEnded':
+      return notice.purchases.map((purchase) => ({ ...purchase, kind: 'purchase', key: `purchase ${purchase.companyId} ${purchase.targetId}` }));
     default:
       return [];
   }
 }
 
+/** What of it is worth stopping for: the game stops for the same (`alertsOf`). */
+const stopsForWork = (news: ReturnType<typeof toldOf>[number]): boolean =>
+  news.kind === 'postLost' || news.kind === 'shortOfCash' || (news.kind === 'answer' && news.outcome === 'accepted');
+
 /** The same for the news of their work as for the seats; what stopped time stays until the player goes on. */
 function workNewsOf(before: readonly WorkNews[], notices: TickNotice[], autoPaused = false): readonly WorkNews[] {
   const now = Date.now();
   const fresh = notices.flatMap(toldOf)
-    .map((news) => ({ ...news, at: now, stopped: autoPaused && news.kind === 'postLost' }) as WorkNews);
+    .map((news) => ({ ...news, at: now, stopped: autoPaused && stopsForWork(news) }) as WorkNews);
   const kept = before.filter((n) => !fresh.some((f) => f.key === n.key) && (n.stopped || now - n.at < LASTING_MS));
   if (fresh.length === 0 && kept.length === before.length) return before;
   return [...kept, ...fresh].slice(-MAX_WORK_NEWS);

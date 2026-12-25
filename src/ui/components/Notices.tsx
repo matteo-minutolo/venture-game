@@ -7,6 +7,7 @@ import { CompanyMark } from './CompanyMark';
 import { takenBy } from './JobOffers';
 import { Link } from './Link';
 import { roleInText, roleText } from './RoleList';
+import { lostText, purchaseText, purchaseWhy } from '../workWords';
 
 const t = it.decisions;
 const { jobs } = it.career;
@@ -141,11 +142,15 @@ function useReasons(opened: RoundNews[]): Reason[] {
     return [{ text, notices, to }];
   };
   const lost = workNews.flatMap((n) => (n.kind === 'postLost' && n.stopped ? [n] : []));
+  const hired = workNews.flatMap((n) => (n.kind === 'answer' && n.stopped ? [n] : []));
+  const cash = workNews.flatMap((n) => (n.kind === 'shortOfCash' && n.stopped ? [n] : []));
   return [
     ...(stoppedToDecide ? [{ text: reasons.decision, notices: 1, to: 'decisions' as const }] : []),
     ...(stoppedForWork ? about(reasons.setback, setbackNews, 'decisions') : []),
     ...(stoppedForRound ? about(reasons.round, opened, 'decisions') : []),
     ...(stoppedForWork ? about(reasons.lost, lost, 'career', lost.length) : []),
+    ...(stoppedForWork ? about(reasons.hired, hired, 'career', hired.length) : []),
+    ...(stoppedForWork ? about(reasons.cash, cash, 'portfolio', cash.length) : []),
     ...(stoppedForWork ? about(reasons.offer, offerNews.filter((offer) => offer.stopped), 'career') : []),
     ...(stoppedForBid ? about(reasons.bid, bidNews, 'deals') : []),
   ];
@@ -155,7 +160,7 @@ function useReasons(opened: RoundNews[]): Reason[] {
 function PauseNotice({ reasons, opened }: { reasons: Reason[]; opened: RoundNews[] }) {
   const screen = useStore((s) => s.screen);
   const { dismissNotice, dismissRounds, dismissBids, dismissOffers, dismissSetbacks, dismissWork, setDealsTab } = useStore.getState();
-  const names: Partial<Record<Screen, string>> = { decisions: t.open, career: jobs.toCareer, deals: it.deals.bid.notice.openMany };
+  const names: Partial<Record<Screen, string>> = { decisions: t.open, career: jobs.toCareer, portfolio: t.toPortfolio, deals: it.deals.bid.notice.openMany };
   const follow: Partial<Record<Screen, () => void>> = { decisions: dismissNotice, deals: () => setDealsTab('received') };
   const dismissAll = () => {
     dismissNotice();
@@ -240,12 +245,13 @@ function SetbackNotice() {
 }
 
 function workText(news: WorkNews): string {
-  const { lost, answered, overload, shortOfCash } = jobs.notice;
+  const { answered, overload, shortOfCash, shortOfCashAlone } = jobs.notice;
   if (news.kind === 'overload') return fill(overload, { part: fmtPctWithArticle(news.focus) });
   const company = news.companyName;
-  if (news.kind === 'shortOfCash') return fill(shortOfCash, { company });
+  if (news.kind === 'shortOfCash') return fill(news.delegated ? shortOfCashAlone : shortOfCash, { company });
+  if (news.kind === 'purchase') return fill(purchaseText(news.outcome), { company, target: news.targetName, why: purchaseWhy(news.why) });
   const role = roleInText({ kind: news.post, area: news.area });
-  if (news.kind === 'postLost') return fill(lost[news.how] ?? lost.other, { company, role });
+  if (news.kind === 'postLost') return fill(lostText(news.how, news.why), { company, role });
   if (news.outcome === 'accepted') return fill(answered[takenBy(news.post)], { company, role });
   return news.why === null ? fill(answered.refusedPlain, { company }) : fill(answered.refused, { company, why: jobs.refusedWhy[news.why] });
 }
@@ -263,7 +269,7 @@ function WorkNotices({ isTogether }: { isTogether: boolean }) {
         {workText(one)}
         {one.stopped && <Stopped />}
       </p>
-      {one.kind === 'shortOfCash' || (one.kind === 'answer' && one.outcome === 'accepted') ? (
+      {one.kind === 'shortOfCash' || one.kind === 'purchase' || (one.kind === 'answer' && one.outcome === 'accepted') ? (
         <Link to="company" params={{ companyId: one.companyId }} className="control">
           {t.seatNotice.toCompany}
         </Link>

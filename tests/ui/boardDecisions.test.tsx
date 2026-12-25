@@ -311,19 +311,20 @@ describe('asking as a shareholder', () => {
 
   test('says why a seat as an independent cannot be asked for, or nobody removed', () => {
     fakeClient();
-    const full = holder();
+    const room = (reason: 'seated' | 'delegateSits' | 'noFreeSeat') => ({ independentAsk: { available: false, reason } as const });
+    const full = holder({ governance: governance(room('noFreeSeat')) });
     const { unmount } = render(<ProposeVote row={full.row!} view={full} />);
     expect(rowOf('Il tuo ingresso in consiglio come indipendente').textContent).toContain('In consiglio non ci sono posti liberi.');
     unmount();
     const board = governance().board!;
     const mine = { ...board, size: 7, seats: [seat(1, 'Anna Bruni', { isMe: true, mine: true }), seat(300, 'Ugo Riva')], mine: 1 };
-    const seated = holder({ governance: governance({ board: mine }) });
+    const seated = holder({ governance: governance({ board: mine, ...room('seated') }) });
     const again = render(<ProposeVote row={seated.row!} view={seated} />);
     expect(rowOf('Il tuo ingresso in consiglio come indipendente').textContent).toContain('Hai già un posto in questo consiglio.');
     expect(rowOf('Revoca di un consigliere indipendente').textContent).toContain('In consiglio non siede nessun consigliere indipendente.');
     again.unmount();
     const theirs = { ...mine, seats: [seat(314, 'Tina Vero', { mine: true, principal: { id: 1, name: 'Anna Bruni' } }), seat(300, 'Ugo Riva')] };
-    const left = holder({ governance: governance({ board: theirs }) });
+    const left = holder({ governance: governance({ board: theirs, ...room('delegateSits') }) });
     const away = render(<ProposeVote row={left.row!} view={left} />);
     expect(rowOf('Il tuo ingresso in consiglio come indipendente').textContent).toContain('ci siede una persona di fiducia');
     away.unmount();

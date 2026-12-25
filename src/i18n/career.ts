@@ -1,7 +1,7 @@
 /** What the player reads about abilities, studies, the career, the Chair's desk and what is known from inside; part of `it`. */
 import type { Brake, InsidePicture, Outlook } from '../engine/inside';
 import type { Sureness } from '../engine/knowledge';
-import type { Ability, ErrorCode, ExecArea, JobOffer, LeaveHow, RefusalWhy, SchoolLevel, StandingBlock, TradeBlock } from '../engine/types';
+import type { Ability, ErrorCode, ExecArea, JobOffer, LostWhy, LeaveHow, RefusalWhy, SchoolLevel, StandingBlock, TradeBlock } from '../engine/types';
 
 const ability: Record<Ability, string> = {
   lead: 'Guida',
@@ -70,6 +70,7 @@ const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate
     setbackSettled: 'Di un imprevisto di questa azienda hai saputo prima degli altri, e gli effetti non sono ancora nei conti: puoi comprare e vendere queste azioni solo dopo i prossimi conti trimestrali, nei soliti 30 giorni.',
     setbackSettledPrivate: 'Di un imprevisto di questa azienda hai saputo prima degli altri, e gli effetti non sono ancora nei conti: puoi comprare e vendere queste azioni solo dopo i prossimi conti trimestrali.',
     jobOffer: 'Questa azienda ti ha offerto un lavoro, e gli altri ancora non lo sanno: finché l’offerta è aperta non puoi comprare o vendere le sue azioni.',
+    purchase: 'Sai che un’altra azienda sta per fare un’offerta per comprarla, e gli altri ancora non lo sanno: per ora non puoi comprarne o venderne le azioni.',
   },
   left: {
     quarter: 'Hai lasciato da poco un incarico qui: per ora vale ancora la regola di chi ce l’ha, e queste azioni si comprano e si vendono solo nei primi 30 giorni di ogni trimestre.',
@@ -80,6 +81,7 @@ const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate
     setbackSettled: 'Quando avevi un incarico qui hai saputo di un imprevisto prima degli altri, e gli effetti non sono ancora nei conti: per comprare o vendere queste azioni aspetta i prossimi conti trimestrali.',
     setbackSettledPrivate: 'Quando avevi un incarico qui hai saputo di un imprevisto prima degli altri, e gli effetti non sono ancora nei conti: per comprare o vendere queste azioni aspetta i prossimi conti trimestrali.',
     jobOffer: 'Questa azienda ti ha offerto un lavoro, e gli altri ancora non lo sanno: finché l’offerta è aperta non puoi comprare o vendere le sue azioni.',
+    purchase: 'Sai che un’altra azienda sta per fare un’offerta per comprarla, e gli altri ancora non lo sanno: per ora non puoi comprarne o venderne le azioni.',
   },
 };
 
@@ -94,6 +96,7 @@ const tradingWhen = {
   setback: 'Potrai farlo dopo avere deciso, se non ci sono altri limiti.',
   setbackSettled: 'Potrai farlo dopo i prossimi conti trimestrali.',
   jobOffer: 'Potrai farlo dopo avere risposto, se non ci sono altri limiti.',
+  purchase: 'Potrai farlo quando si saprà com’è finita.',
 } as const;
 
 const standing: Record<StandingBlock, string> = {
@@ -128,8 +131,16 @@ const applyBlock: Partial<Record<ErrorCode, string>> = {
 /** A post that is lost, by how it went: `{role}` is a post, `{company}` its company. */
 const lost: Partial<Record<LeaveHow, string>> & { other: string } = {
   dismissed: '{company} ti ha tolto l’incarico: {role}. Anche la tua fama ne risente.',
-  laidOff: '{company} rinuncia al tuo incarico, {role}: in cassa restano pochi soldi.',
+  laidOff: '{company} rinuncia al tuo incarico: {role}.',
   other: 'Non hai più il tuo incarico in {company}: {role}.',
+};
+
+/** The same where the company itself is the reason. */
+const laidOff: Record<LostWhy, string> = {
+  noCash: '{company} non ha più i soldi per pagarti: perdi il tuo incarico ({role}).',
+  bankrupt: '{company} è fallita: perdi il tuo incarico ({role}).',
+  liquidated: '{company} ha chiuso: perdi il tuo incarico ({role}).',
+  acquired: '{company} è stata comprata da un’altra azienda: perdi il tuo incarico ({role}).',
 };
 
 /** A post in a sentence; `{area}` is what an executive looks after. */
@@ -310,6 +321,7 @@ const jobs = {
     setback: 'Un imprevisto in {company} aspetta la tua decisione.',
     setbacks: '{n} imprevisti aspettano la tua decisione.',
     lost,
+    laidOff,
     answered: {
       works: '{company} ha detto sì: è tuo il posto di {role}.',
       director: '{company} ha detto sì: ora i soci votano se farti entrare in consiglio.',
@@ -318,7 +330,8 @@ const jobs = {
       refusedPlain: '{company} ha detto di no alla tua candidatura.',
     },
     overload: 'Hai troppi impegni: nei tuoi incarichi operativi ora rendi circa {part} di quanto potresti.',
-    shortOfCash: '{company} ha cassa per meno di sei mesi, e hai deciso tu che non cerca capitali da sola.',
+    shortOfCash: '{company} ha soldi per meno di sei mesi, e hai deciso tu che non cerca capitale da sola: pensaci adesso.',
+    shortOfCashAlone: '{company} ha soldi per meno di sei mesi: cercherà capitale da sola, ma puoi pensarci tu.',
   },
 } as const;
 

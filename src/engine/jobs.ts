@@ -27,7 +27,7 @@ import { WORLD } from './types';
 import { newWorkId } from './workIds';
 import type {
   Application, Cents, CommandResult, Company, Day, ErrorCode, ExecArea, Id, JobCommand, JobOffer, LeaveHow, PlayerState, PostRef,
-  RefusalWhy, World,
+  RefusalWhy, Tombstone, World,
 } from './types';
 
 /** What taking a post would change for the player. */
@@ -43,7 +43,7 @@ export interface JobPreview {
 }
 
 /** What ends all that is open about somebody or about a company: it is no more, or they are. */
-export type Gone = { companyId: Id } | { personId: Id };
+export type Gone = { companyId: Id; fate?: Tombstone['fate'] } | { personId: Id };
 
 /** Why an offer is no longer there, as the log says it. */
 export type OfferEnd = 'refused' | 'expired' | 'postTaken' | 'seatLost' | 'companyEnded' | 'gameOver';
@@ -226,7 +226,8 @@ function openOffer(w: World, c: Company, { id: playerId, state }: Player, ref: P
 function closeOffer(w: World, offer: JobOffer, reason: OfferEnd): void {
   delete w.player!.jobOffers[offer.id];
   const { companyId, kind, why } = offer;
-  tellOfWork(w, 'jobOfferClosed', companyId, { ...postData(offer), reason });
+  // Nothing is said of a company that is no more: the news of its end are enough.
+  if (reason !== 'companyEnded') tellOfWork(w, 'jobOfferClosed', companyId, { ...postData(offer), reason });
   const c = w.companies[companyId];
   const goesAhead = reason === 'refused' || reason === 'expired' || reason === 'gameOver';
   if (goesAhead && c !== undefined && kind === 'ceo' && why !== 'vacant') appointCeo(w, c, null, why);
@@ -271,17 +272,20 @@ function give(w: World, c: Company, playerId: Id, { kind, area }: PostRef, payM:
   }
 }
 
-/** What the company answers to an application, and what it does if it is a yes. */
+/**
+ * What the company answers to an application, and what it does if it is a yes. A no because it takes nobody now says
+ * nothing of the player: they may ask again when it does. Any other is remembered for a year.
+ */
 function answer(w: World, c: Company, player: Player, application: Application, no: RefusalWhy | null, how: LeaveHow = 'resigned'): void {
   tellOfWork(w, 'applicationAnswered', c.id, {
     ...postData(application), outcome: no === null ? 'accepted' : 'refused', ...(no !== null && { reason: no }),
   });
-  if (no !== null) {
+  if (no !== null && no !== 'notHiring') {
     application.refused = { day: w.day, why: no };
     return;
   }
   delete player.state.applications[application.id];
-  give(w, c, player.id, application, payFor(w, c, player.id, application), 0, how);
+  if (no === null) give(w, c, player.id, application, payFor(w, c, player.id, application), 0, how);
 }
 
 /** Why the company says no today to who asks for the post of an executive or a seat; null if it is a yes. */
@@ -445,15 +449,14 @@ export function closeJobsOf(w: World, gone: Gone): void {
   for (const offer of offersOf(w)) if (offer.companyId === companyId) closeOffer(w, offer, 'companyEnded');
   for (const application of Object.values(player.state.applications)) {
     if (application.companyId !== companyId) continue;
+    // Who is no more has answered nobody.
     delete player.state.applications[application.id];
-    if (!isWaiting(application)) continue;
-    tellOfWork(w, 'applicationAnswered', companyId, { ...postData(application), outcome: 'refused', reason: 'companyEnded' });
   }
   // Who holds shares hears of the end of the company; who only works or sits there, of the end of their post.
   const holds = (c.shares[player.id] ?? 0) > 0;
   for (const { companyId: where, kind, area } of rolesOf(w, player.id)) {
     if (where !== companyId || kind === 'shareholder') continue;
-    if (!holds || isOperative(kind)) reportPostLost(w, c, { kind, area }, 'laidOff');
+    if (!holds || isOperative(kind)) reportPostLost(w, c, { kind, area }, 'laidOff', gone.fate);
   }
 }
 

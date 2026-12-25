@@ -29,6 +29,8 @@ import { annualProfit } from './valuation';
 
 /** Days a CEO is given before their board asks whether they should go. */
 const CEO_TRIAL_DAYS = 365;
+/** Days for which a board that has refused somebody as its Chair does not put them forward again. */
+const CHAIR_REST_DAYS = 365;
 /** What the largest shareholder run by the game may ask for, the gravest first: one thing a quarter. */
 const HOLDER_ASKS = ['liquidation', 'seekSale', 'replaceCeo'] as const;
 
@@ -54,8 +56,8 @@ const answer = (yes: boolean) => (yes ? 'yes' : 'no');
 /**
  * The vote of a director run by the game. Null (they say nothing) for the player,
  * and for whoever sits in the player's right beside them until the player has voted:
- * then they vote the same. Where the player has left the room to them, they vote as
- * whoever sits in anybody else's right.
+ * then they vote the same. Where the player has left the room to them, they are for what
+ * the player has asked for, and on the rest vote as whoever sits in anybody else's right.
  *
  * Whoever leads the company, and whoever sits in their right, is against their own
  * removal whatever they think of themself: nobody learns from that vote how good
@@ -73,6 +75,7 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
     if (seat.holderId === player && seatOf(c, player) !== null) return m.votes[player] ?? null;
   }
   if (isConflicted(w, m, directorId)) return null;
+  if (player !== null && seat.holderId === player && isPlayersWish(m, player)) return 'yes';
   const { board } = w.pack.params.team;
   // What a CEO asks for, as the player does: those run by the game leave it to their board.
   const isAsked = m.proposerId !== null && m.proposerId === c.ceoId;
@@ -110,6 +113,11 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
     case 'revokeIndependent':
       return null;
   }
+}
+
+/** Whether the player has put the item on the table, or asked for it when it was there already: a change of course only if for the same. */
+function isPlayersWish({ proposerId, asked, payload }: Motion, player: Id): boolean {
+  return proposerId === player || (asked !== undefined && (asked.course === undefined || asked.course === payload.course));
 }
 
 /** Whether the director lets whoever leads the company choose its course: a CEO who looks no worse than most, of a company that is well. */
@@ -168,20 +176,29 @@ function ceoIsFailing(w: World, c: Company): boolean {
   return isInTrouble(w, c);
 }
 
+/** Who has been refused as Chair of that board in the last year. */
+function refusedChairs(w: World, c: Company): Id[] {
+  return w.motionIds.flatMap((id) => {
+    const { companyId, kind, status, result, deadlineDay, payload } = w.motions[id]!;
+    const isNo = companyId === c.id && kind === 'electChair' && status === 'rejected';
+    return isNo && w.day - (result?.day ?? deadlineDay) < CHAIR_REST_DAYS ? [payload.personId!] : [];
+  });
+}
+
 /**
  * The items the board of the company opens at its quarterly meeting, each only if
  * none of its kind awaits an outcome: a Chair if it has none and somebody can take
  * the chair; the course, if the company would take another and may; the pay of the
  * CEO, if it is not what the post pays; the removal of a CEO who is failing, unless it
  * said no to that lately. What the board has granted to a player who leads the company, a
- * course or their pay, is left as it is for a while. Nobody is put forward for a chair that has been offered to the player.
+ * course or their pay, is left as it is for a while. Nobody is put forward to chair it for a year after a no. Nobody is put forward for a chair that has been offered to the player.
  */
 function openItems(
   w: World, c: Company, pending: Set<MotionKind>, rejections: RecentRejections, isChairOffered: boolean,
 ): void {
   const board = c.board!;
   if (board.chairId === null && !isChairOffered && !pending.has('electChair')) {
-    const personId = chairCandidate(w, c);
+    const personId = chairCandidate(w, c, refusedChairs(w, c));
     if (personId !== null) openMotion(w, c.id, 'electChair', null, { personId });
   }
   if (!pending.has('course') && mayChangeCourse(w, c) && (!keepsCourse(w, c) || isInTrouble(w, c))) {

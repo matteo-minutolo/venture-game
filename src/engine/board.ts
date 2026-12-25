@@ -381,12 +381,12 @@ export function canChair(w: World, c: Company, personId: Id): boolean {
 /**
  * Who would chair the board if it were for the game to say: the most famous director
  * with the attention for it, the lowest id among equals; never the player, who is not
- * given a chair unasked; null if nobody can.
+ * given a chair unasked, nor one of `but`; null if nobody can.
  */
-export function chairCandidate(w: World, c: Company): Id | null {
+export function chairCandidate(w: World, c: Company, but: readonly Id[] = []): Id | null {
   let chair: Id | null = null;
   for (const { personId } of c.board?.seats ?? []) {
-    if (personId === w.playerId || !canChair(w, c, personId)) continue;
+    if (personId === w.playerId || but.includes(personId) || !canChair(w, c, personId)) continue;
     const [fame, most] = [fameOf(w, personId), fameOf(w, chair)];
     if (chair === null || fame > most || (fame === most && personId < chair)) chair = personId;
   }

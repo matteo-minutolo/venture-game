@@ -76,7 +76,7 @@ export const OPEN_POSTS: OpenPostView[] = [
 
 export const JOB_NOTICES: TickNotice[] = [
   { kind: 'jobOffer', stops: true, offers: [{ offerId: 900, companyId: 50, companyName: 'Delta', post: 'cLevel', area: 'finance' }] },
-  { kind: 'postLost', posts: [{ companyId: 20, companyName: 'Alfa', post: 'ceo', area: null, how: 'dismissed' }] },
+  { kind: 'postLost', posts: [{ companyId: 20, companyName: 'Alfa', post: 'ceo', area: null, how: 'dismissed', why: null }] },
   {
     kind: 'applicationAnswered',
     answers: [{ companyId: 90, companyName: 'Lambda', post: 'director', area: null, outcome: 'refused', why: 'betterCandidate' }],

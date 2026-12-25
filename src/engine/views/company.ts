@@ -1,5 +1,6 @@
 /** The page of a company, or what is left of it. */
 import { isoFromDay, quarterStart } from '../calendar';
+import { knowsOfBidFor } from '../board';
 import { holdersOf } from '../captable';
 import { canPropose, isDecidingExit, pendingMotions, weightOf } from '../governance';
 import { ifSeatLeft, insidePicture, mayTrade } from '../inside';
@@ -84,12 +85,13 @@ function positionView(w: World, obs: Id, c: Company): PositionView | null {
   };
 }
 
-/** What keeps the player from trading its shares now, for the post they have or have just left there. */
+/** What keeps the player from trading its shares now: the post they have or have just left there, or that they know who is about to offer for it. */
 function tradingBlockOf(w: World, obs: Id, c: Company): CompanyView['tradingBlock'] {
   const state = stateOf(w, obs);
   if (state === null || state.gameOver) return null;
   const answer = mayTrade(w, obs, c);
-  return answer.ok ? null : blockView(answer);
+  if (!answer.ok) return blockView(answer);
+  return !c.listed && knowsOfBidFor(w, c.id) ? { why: 'purchase', left: false, dayIso: null, dayIs: null } : null;
 }
 
 function liveView(w: World, obs: Id, c: Company): CompanyView {

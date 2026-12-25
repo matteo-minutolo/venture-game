@@ -564,11 +564,35 @@ describe('what is told while the days pass', () => {
 
   test('a company they lead that is short of cash is told, and leads there', async () => {
     const w = await play();
-    await tick(w, false, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa' }] }], HEADER);
-    expect(told()[0]).toContain('Alfa ha cassa per meno di sei mesi');
+    await tick(w, false, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa', delegated: false }] }], HEADER);
+    expect(told()[0]).toContain('Alfa ha soldi per meno di sei mesi, e hai deciso tu');
     fireEvent.click(screen.getByRole('link', { name: 'Vai all’azienda' }));
     expect(useStore.getState()).toMatchObject({ screen: 'company', params: { companyId: 20 } });
     expect(told()).toEqual([]);
+    await tick(w, false, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa', delegated: true }] }], HEADER);
+    expect(told()[0]).toContain('cercherà capitale da sola');
+  });
+
+  test('a yes and a company short of cash stop time too, and are named together', async () => {
+    const w = await play();
+    const cash: TickNotice = { kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa', delegated: false }] };
+    await tick(w, true, [cash], HEADER);
+    expect(useStore.getState().speed).toBe(0);
+    expect(told()[0]).toContain('Il tempo è in pausa.');
+    await tick(w, true, [{ kind: 'applicationAnswered', answers: [{ companyId: 50, companyName: 'Delta', post: 'cLevel', area: 'finance', outcome: 'accepted', why: null }] }], HEADER);
+    expect(said(screen.getByTestId('pause-notice'))).toContain('un sì da Delta e Alfa con pochi soldi');
+  });
+
+  test('how a purchase ended is always told, with why', async () => {
+    const w = await play();
+    const end = { companyId: 20, companyName: 'Alfa', targetId: 40, targetName: 'Gamma' };
+    await tick(w, false, [{ kind: 'purchaseEnded', purchases: [
+      { ...end, outcome: 'bought', why: null }, { ...end, targetId: 41, targetName: 'Rho', outcome: 'refused', why: null },
+      { ...end, targetId: 42, targetName: 'Tau', outcome: 'notPut', why: 'noCash' },
+    ] }], HEADER);
+    expect(told()).toEqual([
+      'Alfa ha comprato Gamma: ora è sua.', 'Alfa non compra Rho: i suoi soci hanno detto di no all’offerta.', 'Alfa non compra Tau: i soldi in cassa non bastano.',
+    ]);
   });
 });
 

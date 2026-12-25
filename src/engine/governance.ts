@@ -147,16 +147,18 @@ export function knowsItem(w: World, personId: Id, m: Motion): boolean {
 /**
  * Forgets the motions that ended long ago. The candidacy of a director who asked to chair a
  * board is remembered from its end and not from its opening, months before: a board that said
- * no is not to be asked again for as long as `askCooldownDays` says.
+ * no is not to be asked again for as long as `askCooldownDays` says. So is any other refusal of a
+ * Chair, whom the board does not put forward again for a year.
  */
 function forgetOldMotions(w: World): void {
+  const isKeptLonger = (m: Motion) => isCandidacy(m) || (m.kind === 'electChair' && m.status === 'rejected');
   const isOld = (id: Id) => {
     const m = w.motions[id]!;
-    const from = isCandidacy(m) ? m.deadlineDay : m.openedDay;
+    const from = isKeptLonger(m) ? m.deadlineDay : m.openedDay;
     return m.status !== 'open' && w.day - from > RETENTION_DAYS;
   };
   // Ids ascend with the opening day; a candidacy may stay longer than those opened after it.
-  const first = w.motionIds.find((id) => !isCandidacy(w.motions[id]!) || isOld(id));
+  const first = w.motionIds.find((id) => !isKeptLonger(w.motions[id]!) || isOld(id));
   if (first === undefined || !isOld(first)) return;
   w.motionIds = w.motionIds.filter((id) => {
     if (!isOld(id)) return true;

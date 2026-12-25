@@ -61,6 +61,15 @@ export interface CompanyRow {
   sectorPhase: SectorPhase | null;
 }
 
+/** A company that the one the player leads could be asked to buy. */
+export interface PurchaseTarget {
+  row: CompanyRow;
+  /** Whether its cash can pay the offer at that premium, on what the player thinks it goes for, and keep its reserve. */
+  canPay: boolean;
+  /** Why this one cannot be bought today; null if it can. The same as the command answers. */
+  block: ErrorCode | null;
+}
+
 /** How a sector is going: all of it is public. */
 export interface SectorView {
   id: string;
@@ -248,6 +257,14 @@ export interface SeatView {
 /** Whether the observer may ask the board for a course now and, if not, why. */
 export type CourseAsk = { available: true; reason: null } | { available: false; reason: CourseBlock };
 
+/**
+ * Whether there is room for the player on the board as an independent and, if not, why: there is no board; they sit there;
+ * somebody sits there in their right, as for who has just left the room; every seat is taken.
+ */
+export type IndependentAsk =
+  | { available: true; reason: null }
+  | { available: false; reason: 'noBoard' | 'seated' | 'delegateSits' | 'noFreeSeat' };
+
 /** Whether the observer, who sits on the board, may stand for its Chair now and, if not, why. */
 export type ChairStanding = { available: true; reason: null } | { available: false; reason: StandingBlock };
 
@@ -268,6 +285,8 @@ export interface GovernanceView {
   board: { size: number; seats: SeatView[]; blocs: BoardBlocs; mine: number } | null;
   /** Null for whoever does not sit on the board in person, or chairs it already. */
   standing: ChairStanding | null;
+  /** Null for who only watches. */
+  independentAsk: IndependentAsk | null;
   /** Null for whoever does not sit on the board in person. Not what a shareholder may ask it, which takes a tenth of the shares. */
   successor: SuccessorAsk | null;
 }

@@ -37,6 +37,18 @@ export type Course = 'growth' | 'balance' | 'profit';
 export const COURSES: readonly Course[] = ['growth', 'balance', 'profit'];
 /** How somebody left a post at the top of a company. */
 export type LeaveHow = 'dismissed' | 'laidOff' | 'resigned' | 'poached' | 'retired' | 'died';
+/** Why a company has let the player go (`laidOff`): it was short of cash, or it is no more, and how it ended. In the news of a post lost. */
+export type LostWhy = 'noCash' | 'bankrupt' | 'liquidated' | 'acquired';
+/**
+ * How a purchase ends that a board, or who leads the company, has decided on: done; refused by the shareholders of the
+ * other company; never put to them; or come to nothing after that. With a reason for the last two, `PurchaseWhy`.
+ */
+export type PurchaseEnd = 'bought' | 'refused' | 'notPut' | 'fellThrough';
+/**
+ * Why nobody was asked, or a yes came to nothing: the other company is raising capital or deciding its own future; the
+ * buyer has not the cash; the player, who asked for it, has come to have an interest in it; it is no more; it is not one that can be bought.
+ */
+export type PurchaseWhy = 'targetBusy' | 'noCash' | 'conflict' | 'targetGone' | 'notForSale';
 /** By what right a director sits: a stake, a funding round, or the shareholders' choice. */
 export type SeatKind = 'stake' | 'investor' | 'independent';
 /** Who votes a motion: the shareholders by shares, or the directors by heads. */
@@ -382,10 +394,11 @@ export const POWERS: readonly Power[] = [
  * Why they may not: no post there, or one of another area; the board decides it and they are not
  * the one to ask; it waits for an answer already; the last one was too lately; the company has not the
  * cash, or no profit; they would deal with themself; the company is not ready for it; the figure is
- * beyond what is allowed.
+ * beyond what is allowed; the company is in decline, and buys nobody.
  */
 export type PowerBlock =
-  | 'noPost' | 'otherArea' | 'boardDecides' | 'pending' | 'cooldown' | 'noCash' | 'noProfit' | 'conflict' | 'notReady' | 'outOfRange';
+  | 'noPost' | 'otherArea' | 'boardDecides' | 'pending' | 'cooldown' | 'noCash' | 'noProfit' | 'conflict' | 'notReady' | 'outOfRange'
+  | 'inDecline';
 
 /**
  * Why a motion came to nothing: the company was sold or ended, or changed hands; the
@@ -544,8 +557,11 @@ export type NewsKind =
   | 'bidReceived' | 'doubled' | 'sectorPhase'
   | 'execHired' | 'execLeft' | 'courseChanged' | 'chairElected' | 'seatChanged'
   | 'playerYear' | 'split' | 'challenged' | 'overtaken' | 'heldOff'
-  /** About the working life of the player, and of nobody else; the last is of a company they lead that asks for no capital by itself. */
-  | 'jobOffered' | 'jobOfferClosed' | 'applicationAnswered' | 'postLost' | 'shortOfCash'
+  /**
+   * About the working life of the player, and of nobody else; the last two are of a company they lead: that it has cash
+   * for less than six months, and how a purchase ended that they had asked for or knew of (also from its board).
+   */
+  | 'jobOffered' | 'jobOfferClosed' | 'applicationAnswered' | 'postLost' | 'shortOfCash' | 'purchaseEnded'
   /** Of any company: told to whoever holds shares or a post there, and to everybody if it is listed. */
   | 'setbackOpened' | 'setbackSettled';
 
@@ -902,6 +918,8 @@ export type ErrorCode =
   | 'postTaken'
   /** Shares that came with a post, and may not be sold yet. */
   | 'sharesLocked'
+  /** A company that they know somebody is about to offer to buy: nobody trades its shares on that. */
+  | 'purchaseKnown'
   | PowerBlock;
 
 /**
@@ -909,9 +927,10 @@ export type ErrorCode =
  * the quarter in which they know what the others do not, an item that waits for their decision, a
  * company that may be overtaken, listed or not, a setback there that waits for their choice, or one
  * of a listed company that is settled and not yet in the accounts everybody reads; or the offer to lead
- * a listed company, or to work there, which tells them alone what is about to change.
+ * a listed company, or to work there, which tells them alone what is about to change. `purchase`, for whoever knows, from the
+ * company that means to buy, that a private one is about to be offered for: they need have no post in it.
  */
-export type TradeBlock = 'quarter' | 'item' | 'atRisk' | 'setback' | 'setbackSettled' | 'jobOffer';
+export type TradeBlock = 'quarter' | 'item' | 'atRisk' | 'setback' | 'setbackSettled' | 'jobOffer' | 'purchase';
 
 /**
  * That somebody may not trade the shares of a company now, and why. `left`: they have no post

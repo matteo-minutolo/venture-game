@@ -131,6 +131,7 @@ const newsTag: Record<NewsKind, string> = {
   applicationAnswered: 'Lavoro',
   postLost: 'Lavoro',
   shortOfCash: 'Cassa',
+  purchaseEnded: 'Acquisizione',
   setbackOpened: 'Imprevisto',
   setbackSettled: 'Imprevisto',
 };
@@ -190,7 +191,8 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   jobOfferClosed: { plain: 'L’offerta di lavoro di {company} non è più valida.' },
   applicationAnswered: { plain: '{company} risponde alla tua candidatura.' },
   postLost: { plain: 'Non hai più il tuo incarico in {company}.' },
-  shortOfCash: { plain: '{company} ha soldi per meno di sei mesi, e la raccolta di capitale è affidata a te.' },
+  shortOfCash: { plain: '{company} ha soldi per meno di sei mesi, e hai deciso tu che non cerca capitale da sola.' },
+  purchaseEnded: { plain: '{company} ha chiuso la trattativa per comprare {target}.' },
   setbackOpened: { plain: 'Un imprevisto in {company}.' },
   setbackSettled: { plain: 'Si chiude un imprevisto in {company}.' },
 };
@@ -407,6 +409,8 @@ const errors: Record<
   conflict: 'Non puoi decidere per l’azienda un affare che riguarda te.',
   notReady: 'L’azienda non ha ancora quello che serve per farlo.',
   outOfRange: 'Questa cifra è fuori dai limiti permessi.',
+  inDecline: 'L’azienda è in calo: per ora non può farlo.',
+  purchaseKnown: 'Sai che un’altra azienda sta per fare un’offerta per comprarla: finché non si sa come va a finire non puoi comprarne o venderne le azioni.',
   failed: 'Qualcosa è andato storto e l’operazione non è stata fatta. Riprova.',
   saveCorrupt: 'Questo non è un salvataggio del gioco, oppure è danneggiato: non si può aprire.',
   saveTooNew:
@@ -1378,7 +1382,11 @@ export const it = {
       offer: { one: 'un’offerta di lavoro da {company}', many: '{n} offerte di lavoro' },
       setback: { one: 'un imprevisto in {company}', many: '{n} imprevisti' },
       lost: { one: 'un incarico perso in {company}', many: '{n} incarichi persi' },
+      hired: { one: 'un sì da {company}', many: '{n} sì alle tue candidature' },
+      cash: { one: '{company} con pochi soldi', many: '{n} aziende con pochi soldi' },
     },
+    /** To the companies they hold: where one short of cash is found. */
+    toPortfolio: 'Apri Portafoglio',
     seatNotice: {
       gained: 'Hai ottenuto un posto nel consiglio di {company}.',
       more: 'Hai più posti nel consiglio di {company}: ora sono {seats}.',
@@ -1805,6 +1813,21 @@ export const it = {
     courseChanged: '{company} cambia rotta: ora punta {course}.',
     /** About the work of the player; `{role}` is a post. */
     jobOffered: '{company} ti offre un incarico: {role}.',
+    shortOfCashAlone: '{company} ha soldi per meno di sei mesi: cercherà capitale da sola.',
+    /** How a purchase ended that the player had asked for or knew of, by who and why. */
+    purchase: {
+      bought: '{company} ha comprato {target}: ora è sua.',
+      refused: '{company} non compra {target}: i suoi soci hanno detto di no all’offerta.',
+      nothing: '{company} non compra {target}: {why}.',
+      why: {
+        targetBusy: 'sta già raccogliendo capitale, o decidendo il suo futuro',
+        noCash: 'i soldi in cassa non bastano',
+        conflict: 'ne hai delle azioni, o ci lavori',
+        targetGone: 'non esiste più',
+        notForSale: 'non si può comprare',
+      },
+      unknown: 'non è più possibile',
+    },
     applicationAnswered: {
       accepted: '{company} dice sì alla tua candidatura: {role}.',
       refused: '{company} dice no alla tua candidatura: {role}.',

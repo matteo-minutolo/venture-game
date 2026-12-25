@@ -14,6 +14,7 @@ const block: Record<PowerBlock, string> = {
   conflict: 'Riguarda i tuoi interessi, quindi non puoi deciderlo tu.',
   notReady: 'L’azienda non ha ancora quello che serve.',
   outOfRange: 'Questa cifra è troppo lontana da quella che ci si aspetta.',
+  inDecline: 'L’azienda è in calo: finché è così non compra altre aziende.',
 };
 
 /** ...and a clearer one where what is missing depends on what they want to do. */
@@ -33,7 +34,7 @@ const blockOf: Partial<Record<Power, Partial<Record<PowerBlock, string>>>> = {
   },
   purchase: {
     noCash: 'In cassa ci sono solo i soldi che servono per le spese dei prossimi mesi.',
-    notReady: 'L’azienda è troppo piccola, troppo fragile o in calo: adesso non può comprarne un’altra.',
+    notReady: 'L’azienda è ancora troppo piccola o fragile: adesso non può comprarne un’altra.',
   },
   seekSale: { notReady: 'Le sue azioni sono già in borsa: chi vuole le compra lì.' },
   listing: {

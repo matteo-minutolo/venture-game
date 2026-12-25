@@ -131,7 +131,7 @@ export function governance(change: Partial<GovernanceView> = {}): GovernanceView
       blocs: { size: 5, founders: 1, investors: 3, independent: 1, vacant: 0, majority: 'investors' },
       mine: 0,
     },
-    standing: null, successor: null,
+    standing: null, independentAsk: null, successor: null,
     ...change,
   };
 }

@@ -1,6 +1,6 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
-import type { CharacterView, CompanyFilter, CompanySort, Header, IdentitiesView } from '../engine/viewTypes';
+import type { CharacterView, CompanyFilter, CompanySort, Header, IdentitiesView, MarksView } from '../engine/viewTypes';
 import type { Command, Id, PlayerSetup, World } from '../engine/types';
 import type { WorldSource } from '../engine/worldSource';
 import { readWorld } from '../storage/packs';
@@ -96,6 +96,16 @@ export type Done =
   /** In words, for what has a sentence of its own. */
   | { kind: 'done'; text: string };
 
+/** What draws the marks of the companies of the running game. */
+export interface Marks {
+  seed: number;
+  sectors: readonly string[];
+  /** The sector, as a place in `sectors`, and the name. */
+  byId: ReadonlyMap<Id, readonly [sector: number, name: string]>;
+  /** All the companies up to this id have been told: whoever is not there is no longer known to the world. */
+  upTo: Id;
+}
+
 interface State {
   client: SimClient | null;
   gameName: string;
@@ -122,6 +132,8 @@ interface State {
   loadProblem: LoadProblem | null;
   /** Who has a real name in this game; null if nobody has. */
   identities: IdentitiesView | null;
+  /** Null until known, together with `identities`: who has a real name must not be taken for one who has not. */
+  marks: Marks | null;
   /** False when only watching. */
   hasPlayer: boolean;
   /** Null until the world exists. */
@@ -207,6 +219,8 @@ interface State {
    */
   exportDamaged(): Promise<void>;
   tellDone(done: Done | null): void;
+  /** Asks for the marks of the companies born since they were last told, for one of them is on show. */
+  askMark(id: Id): void;
 }
 
 const AT_TOP: KeptScroll = { key: '', top: 0 };
@@ -221,7 +235,7 @@ const FIRST_NEWS: NewsState = { group: 'all', scroll: AT_TOP };
 
 /** What changes from one game to the next. */
 const NO_GAME = {
-  client: null, gameName: '', identities: null, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
+  client: null, gameName: '', identities: null, marks: null, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
   stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [], rulesNews: false,
   crash: null,
   keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, copyProblem: null, isTaken: false, lastSlot: null,
@@ -591,6 +605,17 @@ export const useStore = create<State>()((set, get) => ({
   tellDone(done) {
     set({ done });
   },
+
+  askMark(id) {
+    const { client, marks } = get();
+    // What is under way tells of many; whoever is still missing after it asks again.
+    if (client === null || marks === null || id <= marks.upTo || askingMarks.has(client)) return;
+    askingMarks.add(client);
+    client.query<MarksView>('marks', marks.upTo).then((more) => {
+      askingMarks.delete(client);
+      if (get().client === client) set({ marks: withMore(marks, more, id) });
+    }, () => void askingMarks.delete(client));
+  },
 }));
 
 /**
@@ -610,6 +635,18 @@ function stopForGood(client: SimClient, error: string): void {
     stoppedForBid: false, bidNews: [], seatNews: [],
   });
   client.setSpeed(0);
+}
+
+/** The games that have been asked for more marks and have not answered yet. */
+const askingMarks = new WeakSet<SimClient>();
+
+/** With the companies told now. `wanted` was already in the world: up to it nobody else will come. */
+function withMore({ byId, upTo }: Pick<Marks, 'byId' | 'upTo'>, { seed, sectors, companies }: MarksView, wanted: Id): Marks {
+  return {
+    seed, sectors,
+    byId: new Map([...byId, ...companies.map(([id, ...rest]) => [id, rest] as const)]),
+    upTo: Math.max(upTo, wanted, companies.at(-1)?.[0] ?? 0),
+  };
 }
 
 /** The saves of `quickSave` under way, by game: the keys can ask for another at any time. */
@@ -719,9 +756,13 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
     ...NO_GAME, client, gameName: keeper.name, hasPlayer, header: first, keeper, autosave, gameId: keeper.gameId,
     rulesNews: first.newRules === true,
   });
-  // They never change during a game. Without them it is only the marks that are missing.
-  client.query<IdentitiesView | null>('identities').then(
-    (identities) => isCurrent() && set({ identities: identities ?? null }), () => {});
+  // They never change during a game. Without them it is only the marks that are missing. Asked before
+  // anything the screens ask, so that they are there with the first names.
+  const marked = client.query<MarksView | undefined>('marks', 0).catch(() => undefined);
+  client.query<IdentitiesView | null>('identities').then(async (identities) => {
+    const marks = await marked;
+    if (isCurrent()) set({ identities: identities ?? null, marks: marks === undefined ? null : withMore({ byId: new Map(), upTo: 0 }, marks, 0) });
+  }).catch(() => {});
   get().go(hasPlayer ? 'overview' : 'market');
   if (hasPlayer) crisis.begin();
   if (start.from === null) autosave.begin();

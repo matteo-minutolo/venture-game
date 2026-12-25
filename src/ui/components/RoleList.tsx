@@ -1,7 +1,7 @@
 /** Posts in words, as lists show them. */
 import type { PersonView } from '../../engine/viewTypes';
 import { fill, it } from '../../i18n/it';
-import { Link } from './Link';
+import { MarkedLink } from './CompanyMark';
 import { Panel } from './Panel';
 
 /** A post in words: an executive is told by what they look after. */
@@ -21,9 +21,7 @@ export function PastRoles({ roles, testId }: { roles: PersonView['pastRoles']; t
             {role.companyId === null ? (
               <span>{role.companyName}</span>
             ) : (
-              <Link to="company" params={{ companyId: role.companyId }} className="company-link">
-                {role.companyName}
-              </Link>
+              <MarkedLink id={role.companyId} name={role.companyName} className="company-link" />
             )}
             <span className="quiet num">{fill(it.person.fromTo, { from: role.fromIso.slice(0, 4), to: role.toIso.slice(0, 4) })}</span>
           </li>

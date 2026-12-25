@@ -1,0 +1,489 @@
+/* The logo editor: made to fit a window of 1280 by 720 without scrolling. */
+.logo-editor {
+  max-width: 1240px;
+  padding: 14px 22px 18px;
+  background: var(--panel);
+}
+
+.logo-editor [hidden] {
+  display: none;
+}
+
+.logo-head {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 14px;
+}
+
+.logo-head .control {
+  margin-left: auto;
+}
+
+/* Said in words: what is wanted on the left, eight answers on the right. */
+.logo-describe {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  gap: 0 28px;
+}
+
+.logo-wishes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.logo-wishes > label,
+.logo-wishes > span {
+  font-weight: 600;
+}
+
+.logo-wishes > input,
+.logo-wishes > select,
+.logo-wishes > textarea,
+.logo-quick,
+.logo-picture {
+  margin-bottom: 6px;
+}
+
+.logo-wishes select,
+.logo-wishes textarea {
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.logo-wishes textarea {
+  padding: 8px 11px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  resize: none;
+}
+
+.logo-wishes textarea::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+.logo-quick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.logo-quick button {
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  color: var(--ink-soft);
+}
+
+.logo-quick button:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.logo-quick button[aria-pressed='true'] {
+  background: var(--brass-dim);
+  border-color: var(--brass);
+  color: var(--ink);
+}
+
+.logo-quick.colours {
+  grid-template-columns: repeat(12, 1fr);
+  gap: 2px;
+}
+
+.logo-quick.colours button {
+  display: grid;
+  padding: 2px;
+  border-color: transparent;
+}
+
+.logo-quick.colours button[aria-pressed='true'] {
+  border-color: var(--brass);
+}
+
+.logo-picture {
+  min-height: 58px;
+}
+
+.logo-picture label {
+  position: relative;
+  display: inline-flex;
+  margin-bottom: 4px;
+  cursor: pointer;
+}
+
+.logo-picture input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.logo-picture label:has(:focus-visible) {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+.logo-found,
+.logo-found > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.logo-found {
+  justify-content: space-between;
+}
+
+.logo-found .logo-swatch {
+  width: 26px;
+}
+
+.logo-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 536px;
+}
+
+.logo-answers:focus,
+.logo-draw:focus {
+  outline: none;
+}
+
+.logo-empty {
+  margin: auto;
+  max-width: 40ch;
+  text-align: center;
+}
+
+.logo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-height: 58px;
+  overflow-y: auto;
+  font-size: 13px;
+}
+
+.logo-chips .logo-swatch {
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
+.logo-chips button {
+  padding: 2px 9px;
+  background: var(--raised);
+  border-radius: 12px;
+}
+
+.logo-chips button::after {
+  margin-left: 7px;
+  color: var(--ink-soft);
+  content: '×' / '';
+}
+
+.logo-chips button:hover {
+  background: var(--brass-dim);
+}
+
+.logo-like {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.logo-options li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 6px;
+  background: var(--ground);
+  font-size: 13px;
+}
+
+.logo-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding-top: 14px;
+}
+
+.logo-option:hover {
+  background: var(--raised);
+}
+
+.logo-option .logo-row {
+  max-width: 100%;
+  background: none;
+}
+
+.logo-after {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: auto;
+}
+
+.logo-after .control {
+  flex: none;
+}
+
+.logo-notes {
+  max-height: 66px;
+  overflow-y: auto;
+  font-size: 12.5px;
+}
+
+.logo-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.logo-row {
+  max-width: 100%;
+  background: none;
+}
+
+.logo-after {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: auto;
+}
+
+.logo-after .control {
+  flex: none;
+}
+
+.logo-notes {
+  max-height: 66px;
+  overflow-y: auto;
+  font-size: 12.5px;
+}
+
+.logo-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.logo-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.logo-stage {
+  display: grid;
+  place-items: center;
+  height: 240px;
+  background: var(--ground);
+}
+
+.logo-sizes {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  padding: 12px;
+  background: var(--ground);
+}
+
+.logo-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 12px;
+  background: var(--ground);
+}
+
+.logo-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.logo-said {
+  min-height: 4.2em;
+  font-size: 13px;
+}
+
+.logo-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.logo-field header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 26px;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.logo-field h3 {
+  margin: 0;
+  font: 600 13px/1.3 var(--sans);
+  white-space: nowrap;
+}
+
+.logo-field header .quiet {
+  font-size: 12px;
+}
+
+.logo-field select {
+  height: 26px;
+  margin-left: auto;
+  padding: 0 6px;
+  color: var(--ink);
+  font: inherit;
+}
+
+.logo-tiles {
+  display: grid;
+  gap: 4px;
+}
+
+.logo-tiles.shapes {
+  grid-template-columns: repeat(11, 1fr);
+}
+
+.logo-tiles.layouts {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.logo-tiles.faces {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+/* Four rows, whatever the category, so that nothing below moves; more of them scroll. */
+.logo-tiles.symbols {
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  grid-auto-rows: 48px;
+  align-content: start;
+  height: 212px;
+  padding: 3px;
+  overflow-y: auto;
+  background: var(--ground);
+}
+
+.logo-tiles.swatches {
+  grid-template-columns: repeat(12, 1fr);
+}
+
+/* With one more, taken from a picture, still three rows. */
+.logo-tiles.swatches:has(> :nth-child(37)) {
+  grid-template-columns: repeat(13, 1fr);
+}
+
+.logo-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px 2px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* On top of its tile and not seen, so that the tile is what is pressed and what focus is drawn around. */
+.logo-tile input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.logo-tile:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.logo-tile:has(:checked) {
+  background: var(--brass-dim);
+  border-color: var(--brass);
+  color: var(--ink);
+}
+
+.logo-tile:has(:focus-visible) {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+.logo-tile:has(:disabled) {
+  cursor: default;
+  background: none;
+}
+
+.layouts .logo-tile:has(:disabled) {
+  opacity: 0.4;
+}
+
+.swatches .logo-tile {
+  padding: 3px;
+}
+
+.logo-swatch {
+  position: relative;
+  width: 100%;
+  height: 22px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%);
+}
+
+.logo-error {
+  color: var(--bad);
+}
+
+.logo-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: auto;
+}
+
+/* On a large screen the drawing and the lists beside it take the room there is. */
+@media (min-width: 1600px) and (min-height: 940px) {
+  .logo-editor {
+    max-width: 1560px;
+  }
+}

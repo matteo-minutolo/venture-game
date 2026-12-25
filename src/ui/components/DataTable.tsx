@@ -38,8 +38,8 @@ interface Props<Row, By> {
   onOpen?(row: Row): void;
   /** Set apart from the others. */
   isMarked?(row: Row): boolean;
-  /** `tall`: with room for a few lines of text; `dense`: with less room between many columns. */
-  layout?: 'tall' | 'dense';
+  /** `tall`: with room for a few lines of text; `dense`: with less room between many columns; `packed`: with the least. */
+  layout?: 'tall' | 'dense' | 'packed';
   /** Marks each row for the tests in a browser. */
   rowTestId?: string;
   /** Tells which row is the first in view. */

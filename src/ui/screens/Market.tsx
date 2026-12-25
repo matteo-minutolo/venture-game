@@ -3,12 +3,11 @@ import type { SectorPhase, Stage, Trend } from '../../engine/types';
 import type { CompanyFilter, CompanyRow, CompanySort } from '../../engine/viewTypes';
 import { fmtEstimate, fmtEstimateOfOffer, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { CompanyMark } from '../components/CompanyMark';
+import { MarkedLink } from '../components/CompanyMark';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { EstimateText } from '../components/EstimateText';
 import { FilterMenu } from '../components/FilterMenu';
-import { Link } from '../components/Link';
 import { Money } from '../components/Money';
 import { Segmented } from '../components/Segmented';
 import { ListedTag, OpenRoundTag, PhaseMark, SectorTag, StageTag, TrendTag, VerdictTag } from '../components/Tags';
@@ -35,16 +34,9 @@ const COLUMNS: MarketColumn[] = [
   {
     id: 'name',
     title: column.name,
-    width: 'minmax(144px, 1.6fr)',
+    width: 'minmax(170px, 1.8fr)',
     sortBy: 'name',
-    cell: (c) => (
-      <span title={c.name}>
-        <CompanyMark id={c.id} name={c.name} size="row" />
-        <Link to="company" params={{ companyId: c.id }} className="company-link">
-          {c.name}
-        </Link>
-      </span>
-    ),
+    cell: (c) => <MarkedLink id={c.id} name={c.name} className="company-link" />,
   },
   {
     id: 'sector',
@@ -61,14 +53,14 @@ const COLUMNS: MarketColumn[] = [
   {
     id: 'stage',
     title: column.stage,
-    width: 'minmax(134px, 1fr)',
+    width: 'minmax(143px, 0.9fr)',
     sortBy: 'stage',
     cell: (c) => <StageTag stage={c.stage} />,
   },
   {
     id: 'revenueY',
     title: column.revenueY,
-    width: 'minmax(148px, 1.1fr)',
+    width: 'minmax(146px, 1fr)',
     sortBy: 'revenueY',
     numeric: true,
     cell: (c) => <EstimateText value={c.revenueY} />,
@@ -76,7 +68,7 @@ const COLUMNS: MarketColumn[] = [
   {
     id: 'valuation',
     title: column.valuation,
-    width: 'minmax(148px, 1.1fr)',
+    width: 'minmax(146px, 1fr)',
     sortBy: 'valuation',
     numeric: true,
     cell: (c) => <EstimateText value={c.valuation} />,
@@ -84,7 +76,7 @@ const COLUMNS: MarketColumn[] = [
   {
     id: 'trend',
     title: column.trend,
-    width: 'minmax(126px, 0.9fr)',
+    width: 'minmax(120px, 0.8fr)',
     sortBy: 'trend',
     // Exact sales are those of the accounts: for who has a share or a post there, or of a listed company. Else it is what is said outside.
     cell: (c) =>
@@ -93,7 +85,7 @@ const COLUMNS: MarketColumn[] = [
   {
     id: 'status',
     title: it.market.status,
-    width: 'minmax(124px, 0.9fr)',
+    width: 'minmax(116px, 0.8fr)',
     cell: (c) => (
       <>
         {c.listed && <ListedTag />}
@@ -129,7 +121,7 @@ const ROUND_COLUMNS: MarketColumn[] = [
   {
     id: 'offer',
     title: column.offer,
-    width: 'minmax(136px, 0.9fr)',
+    width: 'minmax(133px, 0.9fr)',
     sortBy: 'offer',
     cell: (c) => c.offer !== null && <VerdictTag verdict={c.offer.verdict} />,
   },
@@ -207,17 +199,14 @@ function Filters({ filter, onChange }: { filter: CompanyFilter; onChange(f: Comp
   );
 }
 
-/** In a game with marks the names need more room: the space between the columns gives it. */
-const WITH_MARKS: Record<string, string> = {
-  name: 'minmax(178px, 1.8fr)', stage: 'minmax(143px, 0.9fr)', revenueY: 'minmax(146px, 1fr)', valuation: 'minmax(146px, 1fr)',
-  trend: 'minmax(120px, 0.8fr)', status: 'minmax(108px, 0.8fr)', agreed: 'minmax(104px, 0.8fr)', offer: 'minmax(133px, 0.9fr)',
-};
-const withMarks = (columns: MarketColumn[]) => columns.map((c) => ({ ...c, width: WITH_MARKS[c.id] ?? c.width }));
-const MARKED_COLUMNS = withMarks(COLUMNS), MARKED_ROUND_COLUMNS = withMarks(ROUND_COLUMNS);
+/** Real logos may be wide: the names need more room there, and the other columns give it. */
+const WITH_REAL: Record<string, string> = { name: 'minmax(178px, 1.8fr)', status: 'minmax(108px, 0.8fr)' };
+const withReal = (columns: MarketColumn[]) => columns.map((c) => ({ ...c, width: WITH_REAL[c.id] ?? c.width }));
+const REAL_COLUMNS = withReal(COLUMNS), REAL_ROUND_COLUMNS = withReal(ROUND_COLUMNS);
 
 export function Market() {
-  const hasMarks = useStore((s) => s.identities !== null);
-  const [columns, roundColumns] = hasMarks ? [MARKED_COLUMNS, MARKED_ROUND_COLUMNS] : [COLUMNS, ROUND_COLUMNS];
+  const hasReal = useStore((s) => s.identities !== null);
+  const [columns, roundColumns] = hasReal ? [REAL_COLUMNS, REAL_ROUND_COLUMNS] : [COLUMNS, ROUND_COLUMNS];
   const { filter, sort, scroll } = useStore((s) => s.market);
   const setMarket = useStore((s) => s.setMarket);
   const go = useStore((s) => s.go);
@@ -261,7 +250,8 @@ export function Market() {
           onScrollTo={setFirst}
           rowsKey={JSON.stringify([filter, sort])}
           scroll={scroll}
-          layout={hasMarks ? 'dense' : undefined}
+          // The space between the columns gives the logos their room.
+          layout="dense"
           onLeave={(left) => setMarket({ scroll: left })}
         />
       )}

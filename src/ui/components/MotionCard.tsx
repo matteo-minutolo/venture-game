@@ -10,6 +10,7 @@ import { useStore } from '../store';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
 import { EstimateText } from './EstimateText';
+import { MarkedLink } from './CompanyMark';
 import { Link } from './Link';
 import { Money } from './Money';
 import { Fact } from './Panel';
@@ -332,9 +333,7 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
           </span>
           {showCompany && (
             <>
-              <Link to="company" params={{ companyId: motion.companyId }} className="company-link">
-                {motion.companyName}
-              </Link>{' '}
+              <MarkedLink id={motion.companyId} name={motion.companyName} className="company-link" />{' '}
             </>
           )}
           <span>{text.title}</span>

@@ -14,6 +14,7 @@ export { companiesView } from './views/companies';
 export { acquirerOf, roundsAwaiting } from './views/common';
 export { companyView } from './views/company';
 export { dealsView } from './views/deals';
+export { marksView } from './views/marks';
 export { decisionsView } from './views/motions';
 export { foundersOf, newsView } from './views/news';
 export { characterView, headerView, overviewView, portfolioView } from './views/player';

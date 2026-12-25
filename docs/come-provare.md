@@ -5,6 +5,11 @@ Serve un computer: non è fatto per telefoni e tablet. Usa Chrome o Edge. Non si
 
 **L'equilibrio di questa consegna è provvisorio.** L'abbiamo controllato con prove veloci su pochi mondi: guadagni, stipendi delle aziende e velocità di crescita possono ancora cambiare. La taratura completa arriva alla fine della prossima consegna. Una partita cominciata adesso terrà i numeri di adesso.
 
+## Novità: un logo per ogni azienda
+
+Ogni azienda ha ora il suo logo accanto al nome: apri *Mercato*, poi una scheda, *Portafoglio*, *Notizie* e *Classifiche*; c'è anche nelle partite già iniziate.
+Lo stesso logo resta per sempre a quell'azienda; con il tuo file di nomi reali vedi i loghi del file, o le iniziali dove il logo manca.
+
 ## Novità da provare per prime: persone e presidenza
 
 Ora le persone hanno cinque capacità, che crescono negli anni, e tu puoi diventare **Presidente** del consiglio di un'azienda.
@@ -179,7 +184,7 @@ Nei primi trent'anni di gioco non cambia nulla. Poi, poco alla volta:
 
 Non puoi ancora guidare un'azienda, fare il dirigente, ricevere offerte di lavoro, fondare aziende, fare debiti. Il tuo personaggio invecchia ma non muore. Arrivano con:
 
-2. **Fondatore e ruoli** (le prossime consegne di questo strato): tu come dirigente o amministratore, imprevisti, fondare aziende, loghi.
+2. **Fondatore e ruoli** (le prossime consegne di questo strato): tu come dirigente o amministratore, imprevisti, fondare aziende e disegnarne il logo.
 3. **Personaggi**: caratteri, rapporti, creazione completa.
 4. **Dinastia**: famiglia, eredi, successione.
 5. **Popolarità pubblica**: media, social, trattamento VIP.

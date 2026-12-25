@@ -3,6 +3,7 @@ import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useStore } from '../store';
 import type { RoundNews } from '../store';
+import { CompanyMark } from './CompanyMark';
 import { Link } from './Link';
 
 const t = it.decisions;
@@ -41,7 +42,10 @@ function RoundNotice({ stage, rounds }: { stage: Stage; rounds: RoundNews[] }) {
   const isThere = isOne ? screen === 'company' && companyId === first.companyId : screen === 'decisions';
   return (
     <div className="notice" data-testid="round-notice">
-      <p>{fill(t.roundNotice[stage][isOne ? 'one' : 'many'], words)}</p>
+      <p>
+        {isOne && <CompanyMark id={first.companyId} name={first.companyName} size="text" />}
+        {fill(t.roundNotice[stage][isOne ? 'one' : 'many'], words)}
+      </p>
       {!isThere && (
         <Link
           to={isOne ? 'company' : 'decisions'}
@@ -70,7 +74,10 @@ function BidNotice() {
   const { notice } = it.deals.bid;
   return (
     <div className="notice" data-testid="bid-notice">
-      <p>{isOne ? fill(notice.one, { company: first.companyName }) : fill(notice.many, { n: fmtNumber(bids.length) })}</p>
+      <p>
+        {isOne && <CompanyMark id={first.companyId} name={first.companyName} size="text" />}
+        {isOne ? fill(notice.one, { company: first.companyName }) : fill(notice.many, { n: fmtNumber(bids.length) })}
+      </p>
       {/* Going there takes the notice away. */}
       <Link to="deals" className="control" onFollow={() => setDealsTab('received')}>
         {isOne ? notice.open : notice.openMany}
@@ -91,7 +98,10 @@ function SeatNotices() {
     change === 'gained' ? (left > 1 ? t.seatNotice.more : t.seatNotice.gained) : left > 0 ? t.seatNotice.fewer : t.seatNotice.lost;
   return seats.map(({ companyId, companyName, change, seats: left }) => (
     <div className="notice" data-testid="seat-notice" key={companyId}>
-      <p>{fill(text(change, left), { company: companyName, seats: fmtNumber(left) })}</p>
+      <p>
+        <CompanyMark id={companyId} name={companyName} size="text" />
+        {fill(text(change, left), { company: companyName, seats: fmtNumber(left) })}
+      </p>
       {/* Going there takes the notice away. */}
       <Link to="company" params={{ companyId }} className="control">
         {t.seatNotice.toCompany}

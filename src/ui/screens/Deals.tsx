@@ -6,11 +6,11 @@ import { fill, it } from '../../i18n/it';
 import { withdrawListing, withdrawOffer } from '../components/actions/PrivateActions';
 import { withdrawSubscription } from '../components/actions/RoundAction';
 import { BidCard } from '../components/BidCard';
+import { MarkedLink } from '../components/CompanyMark';
 import { ProposalButton } from '../components/ConfirmDialog';
 import type { Proposal } from '../components/ConfirmDialog';
 import { DataTable } from '../components/DataTable';
 import type { Column, Sort } from '../components/DataTable';
-import { Link } from '../components/Link';
 import { Money } from '../components/Money';
 import { daysLeft } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
@@ -37,11 +37,7 @@ const company = <T extends Deal>(): Column<T, never> => ({
   id: 'company',
   title: column.company,
   width: 'minmax(170px, 1.6fr)',
-  cell: (d) => (
-    <Link to="company" params={{ companyId: d.companyId }} className="company-link">
-      {d.companyName}
-    </Link>
-  ),
+  cell: (d) => <MarkedLink id={d.companyId} name={d.companyName} className="company-link" />,
 });
 
 const amount = <T,>(id: string, title: string, of: (d: T) => number): Column<T, never> => ({
@@ -110,11 +106,15 @@ function sorted(rounds: RoundView[], { by, dir }: Sort<RoundKey>): RoundView[] {
 }
 
 const ROUNDS = ([
-  { ...company(), width: 'minmax(138px, 1.2fr)' },
+  {
+    ...company(),
+    width: 'minmax(171px, 1.2fr)',
+    cell: (r) => <MarkedLink id={r.companyId} name={r.companyName} className="company-link" narrow />,
+  },
   { id: 'sector', title: column.sector, width: 'minmax(108px, 1fr)', cell: (r) => <SectorTag sectorId={r.sectorId} /> },
-  { id: 'stage', title: column.stage, width: 'minmax(132px, 1fr)', cell: (r) => <StageTag stage={r.stage} /> },
-  { ...amount('target', column.target, (r) => r.targetAmount), width: 'minmax(88px, 0.7fr)' },
-  { ...amount('agreed', column.agreed, (r) => r.offer.agreed), width: 'minmax(98px, 0.7fr)' },
+  { id: 'stage', title: column.stage, width: 'minmax(131px, 1fr)', cell: (r) => <StageTag stage={r.stage} /> },
+  { ...amount('target', column.target, (r) => r.targetAmount), width: 'minmax(86px, 0.7fr)' },
+  { ...amount('agreed', column.agreed, (r) => r.offer.agreed), width: 'minmax(93px, 0.7fr)' },
   {
     id: 'estimate',
     title: column.estimate,
@@ -123,12 +123,12 @@ const ROUNDS = ([
     // The title says already that it is an estimate.
     cell: (r) => <span className="num range" title={it.common.estimateHelp}>{fmtEstimateOfOffer(r.offer.estimate, r.offer)}</span>,
   },
-  { id: 'offer', title: column.offer, width: 'minmax(134px, 0.8fr)', cell: (r) => <VerdictTag verdict={r.offer.verdict} /> },
+  { id: 'offer', title: column.offer, width: 'minmax(133px, 0.8fr)', cell: (r) => <VerdictTag verdict={r.offer.verdict} /> },
   { ...amount('minTicket', column.minTicket, (r) => r.minTicket), width: 'minmax(64px, 0.6fr)' },
   {
     id: 'closes',
     title: column.closes,
-    width: 'minmax(84px, 0.6fr)',
+    width: 'minmax(83px, 0.6fr)',
     numeric: true,
     cell: (r) => <span className="num" title={fmtDate(r.closesIso)}>{daysLeft(r.daysLeft)}</span>,
   },
@@ -230,7 +230,7 @@ function RoundsTable({ rounds }: { rounds: RoundView[] }) {
       onSort={(by) => setSort({ by, dir: by === sort.by && sort.dir === 'asc' ? 'desc' : 'asc' })}
       onOpen={(r) => go('company', { companyId: r.companyId })}
       rowsKey={`${sort.by} ${sort.dir}`}
-      layout="dense"
+      layout="packed"
       rowTestId="open-round"
     />
   );

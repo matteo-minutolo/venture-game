@@ -1,18 +1,17 @@
 /** What the rules of founding, the views and the screens have agreed on, whoever builds each of them. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { rawFittizioIt, rawFittizioItFounder } from '../../src/datapacks/fittizio-it';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { loadDataPack } from '../../src/engine/datapack';
 import type { FounderParams } from '../../src/engine/datapack';
 import * as founding from '../../src/engine/founding';
 import { applyCommand } from '../../src/engine/player';
-import { serialize } from '../../src/engine/save';
 import type { FoundingCommand, SavedShape } from '../../src/engine/types';
 import * as views from '../../src/engine/views/founding';
 import { ELEMENTS_MAX } from '../../src/logos/v2/model';
 import type { SavedLogo } from '../../src/logos/v2/save';
 import { LOGO_ELEMENTS_MOST } from '../../src/engine/logoShape';
 import { createSimHandler } from '../../src/worker/handler';
-import { withFounding, withPlayer } from './helpers';
+import { withPlayer } from './helpers';
 
 vi.mock('../../src/engine/founding', { spy: true });
 vi.mock('../../src/engine/views/founding', { spy: true });
@@ -30,13 +29,6 @@ describe('the commands of a founder', () => {
     vi.mocked(founding.carryOutFounding).mockReturnValue({ ok: true, companyId: 77 });
     expect(applyCommand(w, cmd)).toEqual({ ok: true, companyId: 77 });
     expect(founding.carryOutFounding).toHaveBeenCalledExactlyOnceWith(w, w.playerId, cmd);
-  });
-
-  it.each(COMMANDS)('$c changes nothing in a game that has no numbers for it', (cmd) => {
-    const w = withPlayer('medium');
-    const before = serialize(w);
-    expect(applyCommand(w, cmd).ok).toBe(false);
-    expect(serialize(w)).toBe(before);
   });
 });
 
@@ -61,20 +53,19 @@ it('the questions of who founds reach whoever answers them', () => {
 
 describe('the numbers of who founds', () => {
   const packWith = (change: (founder: FounderParams) => void = () => {}) => {
-    const founder = structuredClone(rawFittizioItFounder) as FounderParams;
+    const founder = structuredClone(rawFittizioIt.params.founder) as FounderParams;
     change(founder);
     return () => loadDataPack({ ...rawFittizioIt, params: { ...rawFittizioIt.params, founder } });
   };
 
-  it('fit the pack, but no new game has them until saves can hold what founding writes', () => {
-    expect(packWith()().params.founder).toEqual(rawFittizioItFounder);
-    expect(loadDataPack(rawFittizioIt).params).not.toHaveProperty('founder');
-    expect(founding.founderRules(withFounding(withPlayer('medium')))).toEqual(rawFittizioItFounder);
+  it('are in every new game, and no pack goes without them', () => {
+    expect(founding.founderRules(withPlayer('medium'))).toEqual(rawFittizioIt.params.founder);
+    expect(() => loadDataPack({ ...rawFittizioIt, params: { ...rawFittizioIt.params, founder: undefined } })).toThrow('params.founder');
   });
 
   it('let a founder sell at once, and take one figure to make them wait', () => {
-    expect(packWith()().params.founder!.lock.monthsMost).toBe(0);
-    expect(packWith(({ lock }) => { lock.monthsMost = 36; })().params.founder!.lock.monthsMost).toBe(36);
+    expect(packWith()().params.founder.lock.monthsMost).toBe(0);
+    expect(packWith(({ lock }) => { lock.monthsMost = 36; })().params.founder.lock.monthsMost).toBe(36);
   });
 
   it.each<[string, (founder: FounderParams) => void]>([

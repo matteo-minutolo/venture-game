@@ -12,14 +12,14 @@ import { serialize } from '../../src/engine/save';
 import { WORLD } from '../../src/engine/types';
 import type { Company, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
-import { mkCompany, mkInvestor, mkPerson, smallWorld, withFounding, withPlayer } from './helpers';
+import { mkCompany, mkInvestor, mkPerson, smallWorld, withPlayer } from './helpers';
 
 const NET = 47_500_00;
 const me = (w: World) => w.playerId!;
-const idea = (w: World) => founderRules(w)!.idea;
+const idea = (w: World) => founderRules(w).idea;
 /** A game in which others see things as they are and the player is an ordinary person, so that the figures are those of the pack. */
 function game(world?: World): World {
-  const w = withFounding(withPlayer('medium', world === undefined ? {} : { world }));
+  const w = withPlayer('medium', world === undefined ? {} : { world });
   idea(w).opinionError = 0;
   idea(w).perLeft = 0;
   idea(w).takeMost = 1000;
@@ -127,15 +127,12 @@ describe('what a founded idea is worth to others', () => {
     expect(Math.abs(worth(w, c) / seed - 1)).toBeLessThan(0.02);
   });
 
-  it('is the usual one of a company nobody founded, one that is listed, and in a game where nobody can found', () => {
+  it('is the usual one of a company nobody founded, and of one that is listed', () => {
     const w = game();
     const c = mkCompany(w, { stage: 'idea', quality: POOR });
     expect(foundedValue(w, c, 123)).toBe(123);
     const listed = founded(w, POOR, 0, { listed: true });
     expect(foundedValue(w, listed, 123)).toBe(123);
-    const mine = founded(w, POOR, 0);
-    delete w.pack.params.founder;
-    expect(foundedValue(w, mine, 123)).toBe(123);
   });
 
   it('falls with each company its founder has left small, from the top of the scale too, and not with one that has grown', () => {
@@ -276,7 +273,7 @@ describe('who asks', () => {
 
   it('nobody pays at once more than was put in, on any seed and for any idea', () => {
     for (let seed = 1; seed <= 200; seed++) {
-      const w = withFounding(withPlayer('medium'));
+      const w = withPlayer('medium');
       w.seed = seed;
       const c = founded(w, 1);
       const { id } = mkPerson(w);

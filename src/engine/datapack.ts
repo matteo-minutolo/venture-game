@@ -937,8 +937,7 @@ export interface Params {
   abilities: AbilityParams;
   jobs: JobParams;
   setbacks: SetbackParams;
-  /** Absent in games in which nobody can found: all of them, until saves can hold what founding writes. */
-  founder?: FounderParams;
+  founder: FounderParams;
 }
 
 export interface DataPack {
@@ -1530,7 +1529,7 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   abilities: abilitySchema,
   jobs: jobSchema,
   setbacks: setbackParamsSchema,
-  founder: founderSchema.optional(),
+  founder: founderSchema,
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({

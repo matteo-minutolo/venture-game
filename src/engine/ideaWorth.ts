@@ -38,7 +38,7 @@ function atStars(table: IdeaParams['worth'], stars: number): number {
 /** The numbers by which the company is judged for its idea; null if it is worth what any other would be. */
 function rulesFor(w: World, c: Company): IdeaParams | null {
   const rules = w.pack.params.founder;
-  if (rules === undefined || foundedOf(w, c.id) === null || c.listed) return null;
+  if (foundedOf(w, c.id) === null || c.listed) return null;
   return isYoung(c) ? rules.idea : null;
 }
 
@@ -64,7 +64,7 @@ interface Appeal { idea: number; founder: number; moment: number; left: number }
 
 function appeal(w: World, c: Company, rules: IdeaParams): Appeal {
   // One opinion for all that is founded in the same years, as the luck of the idea is: trying again does not change it.
-  const period = Math.floor(ymd(c.foundedDay).y / w.pack.params.founder!.quality.luckYears);
+  const period = Math.floor(ymd(c.foundedDay).y / w.pack.params.founder.quality.luckYears);
   const error = rules.opinionError * (2 * hash01(w.seed, OPINION_DRAW, period) - 1);
   const founder = w.playerId!;
   const can = (abilityOf(w, founder, 'lead').now + abilityOf(w, founder, 'product').now) / 2;

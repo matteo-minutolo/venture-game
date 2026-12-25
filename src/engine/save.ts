@@ -13,7 +13,9 @@
 import { packColumns, unpackColumns } from './columns';
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
+import { isLogoShape } from './logoShape';
 import { toFiveAbilities } from './migrations/abilities';
+import { toFounding } from './migrations/founding';
 import { toJobs } from './migrations/jobs';
 import { toLongShape } from './migrations/long';
 import { toTeamShape } from './migrations/team';
@@ -21,7 +23,7 @@ import { damageIn, isRecord } from './saveDamage';
 import type { World } from './types';
 import { upgradeLoaded } from './upgrade';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 /** From version n to n + 1. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- old shapes have no type
@@ -217,6 +219,11 @@ export const migrations: Record<number, (raw: any) => any> = {
    * families are written shorter too, which `columns.ts` reads either way.
    */
   8: toJobs,
+  /**
+   * 10: the player can found companies, in a game begun before as well and by the same rules; as long as
+   * they do not, it goes on as it would have (see `migrations/founding.ts`).
+   */
+  9: toFounding,
 };
 
 /**
@@ -443,5 +450,14 @@ export function deserialize(json: string): World {
   // `migrate` has checked that it is a number.
   const problems = problemsOf(raw, fromVersion as number);
   if (problems.length > 0) throw invalid(problems);
-  return raw as unknown as World;
+  const w = raw as unknown as World;
+  dropBrokenLogos(w);
+  return w;
+}
+
+/** A logo that is not even of the shape of one is left out, and the automatic one shows: no reason to refuse a game. */
+function dropBrokenLogos(w: World): void {
+  for (const company of Object.values(w.player?.founded ?? {})) {
+    if (company.logo !== undefined && !isLogoShape(company.logo)) delete company.logo;
+  }
 }

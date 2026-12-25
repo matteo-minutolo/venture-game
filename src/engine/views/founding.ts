@@ -4,7 +4,7 @@
 import type { Company, Id, World } from '../types';
 import type { CompanyView, FoundingView, LeaderView } from '../viewTypes';
 
-/** What founding takes; null for who only watches or is out of the game, and in a game in which nobody can found. */
+/** What founding takes; null for who only watches or is out of the game. */
 export function foundingView(_w: World, _obs: Id): FoundingView | null {
   return null;
 }

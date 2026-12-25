@@ -2,7 +2,6 @@
  * Founding a company: what it costs, how good the idea is, who would lead it, how long the founder may not
  * sell, what the company counts for, and its end. All that is a founder's own is here; for the rest a founded
  * company lives by the rules of the others. Nothing here takes a number from the generator of the world.
- * In a game without `params.founder` nobody can found, and what is asked is answered as if there were nothing to choose.
  */
 import { abilityOf, averageAbility } from './abilities';
 import { addMonths, ymd } from './calendar';
@@ -26,15 +25,15 @@ export { askersOf, firstMoney, foundedValue, interestIn, noteBuyer, noteGrown, n
 const LUCK_DRAW = 26, LEADER_DRAW = 27, LEANING_DRAW = 28;
 const DAYS_PER_YEAR = 365.25;
 
-/** The numbers of who founds; null in a game in which nobody can. */
-export const founderRules = (w: World): FounderParams | null => w.pack.params.founder ?? null;
+/** The numbers of who founds. */
+export const founderRules = (w: World): FounderParams => w.pack.params.founder;
 
 const sectorOf = (w: World, sectorId: string): Sector | undefined => w.pack.sectors.find(({ id }) => id === sectorId);
 
 /** The least that may be put in to found a company of the sector. */
 export function minCapital(w: World, sectorId: string): Cents {
   const [rules, sector] = [founderRules(w), sectorOf(w, sectorId)];
-  if (rules === null || sector === undefined) return 0;
+  if (sector === undefined) return 0;
   const { base, perIntensity, roundTo } = rules.minCapital;
   return Math.round((base * (1 + perIntensity * sector.capitalIntensity)) / roundTo) * roundTo;
 }
@@ -82,7 +81,6 @@ const YOUNG: readonly Stage[] = ['idea', 'seed'];
  */
 export function ideaQuality(w: World, playerId: Id, sectorId: string): number {
   const rules = founderRules(w);
-  if (rules === null) return 0;
   const { mean, byAbility, perSectorYear, sectorYearsMost, luck, luckYears, perYoung, range: [least, most] } = rules.quality;
   const can = (abilityOf(w, playerId, 'lead').now + abilityOf(w, playerId, 'product').now) / 2;
   const years = Math.min(sectorYearsMost, sectorYears(w, playerId, sectorId));
@@ -142,7 +140,7 @@ export interface MoneyMonths {
  */
 export function monthsOfMoney(w: World, sectorId: string, capital: Cents, payM: Cents = 0): MoneyMonths {
   const [rules, sector] = [founderRules(w), sectorOf(w, sectorId)];
-  if (rules === null || sector === undefined || !(capital > 0)) return { months: 0, orMore: false };
+  if (sector === undefined || !(capital > 0)) return { months: 0, orMore: false };
   const { model: { firstRevenueM, stageGates }, team: { ceoPayM } } = w.pack.params;
   const c = newborn(w, sector);
   let cash = capital - Math.round(capital * rules.cost);
@@ -195,7 +193,7 @@ function asks(w: World, rules: FounderParams, personId: Id, looks: number): Lead
  */
 export function leadersFor(w: World, playerId: Id, sectorId: string): LeadOffer[] {
   const [rules, sector] = [founderRules(w), sectorOf(w, sectorId)];
-  if (rules === null || sector === undefined) return [];
+  if (sector === undefined) return [];
   const { candidatesPerSearch, attentionLimit } = w.pack.params.team;
   const { y, m } = ymd(w.day);
   const [index, room] = [w.pack.sectors.indexOf(sector), attentionLimit - attentionToLead(w)];
@@ -229,9 +227,20 @@ export function leadProblem(w: World, playerId: Id, sectorId: string, lead: Lead
  */
 export function founderLock(w: World, c: Company): { until: Day } | null {
   const [rules, founded] = [founderRules(w), foundedOf(w, c.id)];
-  if (rules === null || founded === null || c.listed || !rules.lock.stages.includes(c.stage)) return null;
+  if (founded === null || c.listed || !rules.lock.stages.includes(c.stage)) return null;
   const until = addMonths(founded.day, rules.lock.monthsMost);
   return w.day < until ? { until } : null;
+}
+
+/** What must hold of the companies the player has founded: each is there or remembered, and what is to be given of it is theirs to give. */
+export function checkFounded(w: World, report: (problem: string) => void): void {
+  for (const { id, pool = 0, lead, paidIn, own, worked } of Object.values(w.player?.founded ?? {})) {
+    const c = w.companies[id];
+    if (c === undefined && w.tombstones[id] === undefined) report(`founded company ${id}: neither there nor remembered`);
+    const [toGive, held] = [pool + (lead?.sharesDue ?? 0), c?.shares[w.playerId!] ?? 0];
+    if (toGive > held) report(`founded company ${id}: ${toGive} shares are kept or promised, and the player has ${held}`);
+    if (own > paidIn || worked > paidIn) report(`founded company ${id}: ${own} of the player's and ${worked} spent, more than was paid in (${paidIn})`);
+  }
 }
 
 // STUB Task 5: what follows

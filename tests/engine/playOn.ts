@@ -18,6 +18,9 @@ const ADDED_TO_WORLD = ['nextWorkId', 'setbacks'];
 const ADDED_TO_PLAYER = ['jobOffers', 'applications', 'delegated'];
 
 /** Everything there is in the world but its data pack and the number of its version. */
+export const fingerprintOf9 = (w: World): string => createHash('sha256').update(JSON.stringify({ ...w, pack: null, version: 0 })).digest('hex');
+
+/** The same, for a world to be compared with one of version 8. */
 export function fingerprintOf8(w: World): string {
   const without = (record: object, fields: string[]) => Object.fromEntries(Object.entries(record).filter(([key]) => !fields.includes(key)));
   const player = w.player === null ? null : without(w.player, ADDED_TO_PLAYER);
@@ -49,18 +52,28 @@ function movesOf(w: World, n: number): Command[] {
   return moves;
 }
 
+/** What a player at work does on the nth day: chooses what happens to their company now one way and now the other, and takes every other post they are offered. */
+export function workMovesOf(w: World, n: number): Command[] {
+  const moves: Command[] = [];
+  for (const { id, openedDay } of Object.values(w.setbacks)) if (w.day - openedDay >= 3) moves.push({ c: 'answerSetback', setbackId: id, option: id % 2 });
+  for (const { id, openedDay } of Object.values(w.player!.jobOffers)) if (w.day - openedDay >= 5) moves.push({ c: 'answerJobOffer', offerId: id, accept: id % 2 === 0 });
+  if (n === 500) for (const { companyId, kind, area } of w.roles[w.playerId!] ?? []) if (kind === 'cLevel') moves.push({ c: 'resign', post: { companyId, kind, area } });
+  return moves;
+}
+
 /**
  * Plays that many days of the save, saving and opening it again every so many: the world it comes to, and what
- * the player was answered. `first` is done to the world as soon as it is opened.
+ * the player was answered. `first` is done to the world as soon as it is opened; `more` is what the player does each day besides.
  */
 export function playOn(
   engine: AnyEngine, text: string, days: number, reloadEvery: number | null, first: (w: World) => void = () => {},
+  more: (w: World, n: number) => Command[] = () => [],
 ): { w: World; answers: Record<string, number> } {
   let w = engine.deserialize(text);
   first(w);
   const answers: Record<string, number> = {};
   for (let n = 1; n <= days; n++) {
-    for (const command of movesOf(w, n)) {
+    for (const command of [...movesOf(w, n), ...more(w, n)]) {
       const result = engine.applyCommand(w, command);
       const key = `${command.c} ${result.ok ? 'ok' : result.error}`;
       answers[key] = (answers[key] ?? 0) + 1;

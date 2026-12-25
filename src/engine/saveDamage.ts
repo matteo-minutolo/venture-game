@@ -2,6 +2,7 @@
  * What a save may hold that would show only while playing, or not at all: numbers that are not, words
  * nobody knows, lists that are none. `checkInvariants` then judges a world of the right shape.
  */
+import { ymd } from './calendar';
 import { EFFECT_BOUNDS } from './datapack';
 import type { AbilityParams } from './datapack';
 import { THRESHOLDS } from './governance';
@@ -184,6 +185,36 @@ function workDamage(w: World, problems: string[], numbers: Numbers): void {
   }
 }
 
+/** A whole number that is not below nothing: of shares, or of cents. */
+const isAmount = (x: unknown) => Number.isSafeInteger(x) && (x as number) >= 0;
+
+/**
+ * The companies the player has founded, and who has bought into them this year. Not the logos: one that is not
+ * of the right shape is no reason to refuse a game, and is dropped on opening it (see `deserialize`).
+ */
+function foundingDamage(w: World, problems: string[]): void {
+  if (w.player === null) return;
+  const { founded, earlyBuyers }: { founded?: unknown; earlyBuyers?: unknown } = w.player;
+  if (founded !== undefined) {
+    for (const [what, { day, sectorId, pool, lead, grown, ...money }] of entriesById('player.founded', founded, problems)) {
+      if (!isPastDay(day, w.day)) problems.push(`${what}.day: not a day up to today`);
+      if (!w.pack.sectors.some(({ id }) => id === sectorId)) problems.push(`${what}.sectorId: no such sector`);
+      if (pool !== undefined && !isAmount(pool)) problems.push(`${what}.pool: not a number of shares`);
+      if (grown !== undefined && grown !== true) problems.push(`${what}.grown: not true`);
+      for (const field of ['paidIn', 'own', 'taken', 'worked']) if (!isAmount(money[field])) problems.push(`${what}.${field}: not a sum of money`);
+      if (lead === undefined) continue;
+      const { personId, payM, sharesDue } = isRecord(lead) ? lead : {};
+      if (!Number.isSafeInteger(personId)) problems.push(`${what}.lead.personId: not a person`);
+      if (!isAmount(payM) || (payM as number) > w.pack.params.founder.leaders.payM[1]) problems.push(`${what}.lead.payM: not what anybody asks`);
+      if (sharesDue !== undefined && !isAmount(sharesDue)) problems.push(`${what}.lead.sharesDue: not a number of shares`);
+    }
+  }
+  if (earlyBuyers === undefined) return;
+  const { year, ids } = isRecord(earlyBuyers) ? earlyBuyers : {};
+  if (!Number.isSafeInteger(year) || (year as number) > ymd(w.day).y) problems.push('player.earlyBuyers.year: not a year up to this one');
+  if (!Array.isArray(ids) || !ids.every(Number.isSafeInteger)) problems.push('player.earlyBuyers.ids: not a list of holders');
+}
+
 /** Whether a round offers a seat on the board, and who asks for it. */
 function roundDamage(what: string, round: Record<string, unknown>, problems: string[]): void {
   const { seatOffered, seatRequests, askedBelow } = round;
@@ -345,6 +376,7 @@ export function damageIn(w: World): string[] {
   }
   for (const [key, posts] of Object.entries<unknown>(w.careers)) postsDamage(`careers.${key}`, posts, w.day, problems, numbers);
   workDamage(w, problems, numbers);
+  foundingDamage(w, problems);
   for (const list of ['met', 'everHeld', 'received'] as const) {
     if (w.player === null) continue;
     if (!isRecord(w.player[list])) problems.push(`player.${list}: not a record`);

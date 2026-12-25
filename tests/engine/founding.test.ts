@@ -18,11 +18,11 @@ import { WORLD } from '../../src/engine/types';
 import type { Company, Id, PastPost, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
 import { characterView, headerView, portfolioView } from '../../src/engine/views';
-import { mkCompany, mkPerson, smallWorld, withFounding, withPlayer } from './helpers';
+import { mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
 
-const game = (world?: World) => withFounding(withPlayer('medium', world === undefined ? {} : { world }));
+const game = (world?: World) => withPlayer('medium', world === undefined ? {} : { world });
 const me = (w: World) => w.playerId!;
-const rules = (w: World) => founderRules(w)!;
+const rules = (w: World) => founderRules(w);
 const sectors = (w: World) => w.pack.sectors.map(({ id }) => id);
 const at = (w: World, iso: string) => { w.day = dayFromIso(iso); };
 /** Makes the player that good at everything. */
@@ -44,7 +44,7 @@ describe('the least that may be put in', () => {
   });
 
   it('is within the modest start everywhere but in one sector', () => {
-    const w = withFounding(withPlayer('modest'));
+    const w = withPlayer('modest');
     expect(sectors(w).filter((id) => minCapital(w, id) > balance(w, me(w)))).toEqual(['immobiliare']);
   });
 });
@@ -442,10 +442,4 @@ it('nothing here touches the generator of the world', () => {
   const first = askAll(w);
   expect(askAll(w)).toEqual(first);
   expect(serialize(w)).toBe(before);
-});
-
-it('where nobody can found there is nothing to choose, and nothing fails', () => {
-  const w = withPlayer('medium', { world: smallWorld(5, 0.05) });
-  const [least, , months, quality, , leaders, , , lock] = askAll(w)[0] as unknown[];
-  expect([least, months, quality, leaders, lock]).toEqual([0, { months: 0, orMore: false }, 0, [], null]);
 });

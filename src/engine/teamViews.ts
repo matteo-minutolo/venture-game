@@ -20,7 +20,7 @@ import { age, personName, whoIs } from './people';
 import { courseBlock, successorBlock } from './proposals';
 import { attentionOf, rolesOf, seatOf } from './roles';
 import { ABILITIES, COURSES } from './types';
-import type { Bloc, Company, Course, ExecArea, Id, Person, ProposalBlock, Role, Seat, World } from './types';
+import type { Bloc, Company, Course, Day, ExecArea, Id, Person, ProposalBlock, Role, Seat, World } from './types';
 import type {
   BoardPreviewChange, BoardPreviewView, ChairStanding, CourseAsk, ExecView, FameRankingView, FameRow, GovernanceView, PersonRef,
   PersonView, SeatView, SuccessorAsk,
@@ -158,6 +158,12 @@ function schoolingOf(w: World, person: Pick<Person, 'id' | 'familyId' | 'deathDa
   return { level, field };
 }
 
+/** Since when somebody has had a post: a Chair since their election, though the post remembers the day they sat down. */
+export function heldSince(w: World, { personId, companyId, kind, sinceDay }: Role): Day {
+  const board = w.companies[companyId]?.board ?? null;
+  return kind === 'chair' && board?.chairId === personId ? board.chairSinceDay ?? sinceDay : sinceDay;
+}
+
 /**
  * The card of a person, alive or remembered, or null for an id that is nobody's. Fame, posts and the
  * attention they take are the same for everybody; abilities are estimates as far as
@@ -183,9 +189,10 @@ export function personView(w: World, obs: Id, personId: Id): PersonView | null {
     wealthAtDeath: past === null || past.wealth === null ? null : { ...past.wealth, exact: false },
     attention: attentionOf(w, personId),
     attentionLimit: w.pack.params.team.attentionLimit,
-    roles: rolesOf(w, personId).flatMap(({ companyId, kind, area, sinceDay }) => {
+    roles: rolesOf(w, personId).flatMap((role) => {
+      const { companyId, kind, area } = role;
       const company = w.companies[companyId];
-      return company === undefined ? [] : [{ companyId, companyName: company.name, kind, area, sinceIso: isoFromDay(sinceDay) }];
+      return company === undefined ? [] : [{ companyId, companyName: company.name, kind, area, sinceIso: isoFromDay(heldSince(w, role)) }];
     }),
     pastRoles: mostImportant(eachOnce(past?.posts ?? w.careers[personId] ?? []))
       .sort((a, b) => b.to - a.to || b.from - a.from || a.companyId - b.companyId)

@@ -4,6 +4,7 @@ import type { Id, ProposableKind } from '../../engine/types';
 import type { CompanyRow, CompanyView, MotionView, ProposalOption } from '../../engine/viewTypes';
 import { fmtMoney, fmtMonths, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { useSaidToday } from '../useSaidToday';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
 import { Panel } from './Panel';
@@ -74,17 +75,18 @@ function proposalOf({ row, kind, threshold, toBoard, person }: Asking): Proposal
   };
 }
 
-/** What the player has just proposed. */
+/** What the player has just put to the vote of the shareholders. */
 interface Proposed {
   text: string;
   kind: ProposableKind;
-  /** Once it shows up: at most one of each kind is open. A request to a board where they do not sit never does. */
+  /** Once it shows up: at most one of each kind is open. */
   id: Id | null;
-  toBoard: boolean;
 }
 
 export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView }) {
   const [done, setDone] = useState<Proposed | null>(null);
+  /** What they have just asked the board to discuss. */
+  const [asked, setAsked] = useSaidToday();
   /** The independent director to remove. */
   const [whom, setWhom] = useState<Id | null>(null);
   const id = useId();
@@ -102,6 +104,7 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
     setDone(null);
   }
 
+  const said = asked ?? done?.text ?? null;
   const stake = fmtStake(row.myStake);
   const lead = !view.canPropose ? t.belowThreshold : hasDirectors ? t.proposeLeadBoard : t.proposeLead;
   return (
@@ -109,9 +112,9 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
       <p className="quiet" id={`${id}-lead`}>
         {fill(lead, { stake })}
       </p>
-      {done !== null && (
+      {said !== null && (
         <p className="done" role="status">
-          {done.text}
+          {said}
         </p>
       )}
       <ul className="proposals">
@@ -135,7 +138,10 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
                 describedBy={isTooSmall ? `${id}-lead` : why !== null || toBoard ? `${id}-${kind}` : undefined}
                 disabled={disabled}
                 proposal={proposalOf({ row, kind, threshold, toBoard, person: kind === 'revokeIndependent' ? named : null })}
-                onDone={(text) => setDone({ text, kind, id: null, toBoard })}
+                onDone={(text) => {
+                  setAsked(toBoard ? text : null);
+                  setDone(toBoard ? null : { text, kind, id: null });
+                }}
               />
               {choosing && (
                 <label className="choice proposal-whom">

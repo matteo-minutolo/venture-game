@@ -1,7 +1,7 @@
 /** What a post on a board brings: the Chair's desk, the reserved picture and the days on which shares cannot be traded. */
 import { expect, test } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
-import { openWorld, runUntil } from './helpers';
+import type { Page } from '@playwright/test';
+import { confirmAtEverySize, openMine, openWorld, runUntil } from './helpers';
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -11,31 +11,6 @@ function watchErrors(page: Page): string[] {
 }
 const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true });
 const desk = (page: Page) => page.getByTestId('chair-desk');
-
-/** The page of the first company the player holds. */
-async function openMine(page: Page): Promise<void> {
-  await link(page, 'Portafoglio').click();
-  await page.locator('.company-link').first().click();
-  await expect(page.getByTestId('governance')).toBeVisible();
-}
-
-/** Opens a dialog and leaves it at each size of the window, its buttons whole inside; then opens it again and confirms. */
-async function confirmAtEverySize(page: Page, opener: Locator): Promise<void> {
-  const dialog = page.getByRole('dialog');
-  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
-    await page.setViewportSize(size);
-    await opener.click();
-    await expect(dialog).not.toContainText(/[{}]|undefined|NaN/);
-    for (const name of ['Conferma', 'Annulla']) {
-      await expect(dialog.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
-    }
-    await dialog.getByRole('button', { name: 'Annulla', exact: true }).click();
-    await expect(dialog).toHaveCount(0);
-  }
-  await opener.click();
-  await dialog.getByRole('button', { name: 'Conferma', exact: true }).click();
-  await expect(dialog).toHaveCount(0);
-}
 
 test.describe('the desk of the Chair', () => {
   test('a director stands for Chair, is elected at the next meeting and finds the desk', async ({ page }) => {
@@ -80,6 +55,15 @@ test.describe('the desk of the Chair', () => {
     // Once only: the button stays, and cannot be pressed.
     await expect(defer).toBeDisabled();
     await expect(waiting.locator('[data-kind="dividend"]')).toContainText('1 apr 2027');
+
+    // At this width the badges of a director stay in line, and start where the name does if they go under it.
+    const crooked = await waiting.locator('.director-who').evaluateAll((all) => all.filter((who) => {
+      const tags = [...who.querySelectorAll('.tag')].map((tag) => tag.getBoundingClientRect());
+      const name = who.querySelector('button, a')!.getBoundingClientRect();
+      const isUnder = tags.length > 0 && tags[0]!.top >= name.bottom - 2;
+      return tags.some(({ top }) => Math.abs(top - tags[0]!.top) > 1) || (isUnder && Math.abs(tags[0]!.left - name.left) > 1);
+    }).map((who) => who.textContent));
+    expect(crooked).toEqual([]);
     expect(errors).toEqual([]);
   });
 
@@ -94,6 +78,18 @@ test.describe('the desk of the Chair', () => {
     await confirmAtEverySize(page, candidate.getByRole('button', { name: `Proponi: ${name}` }));
     await expect(desk(page).getByRole('status')).toContainText(`Hai proposto ${name}`);
     await expect(page.getByTestId('waiting-motions').locator('[data-kind="replaceCeo"]')).toContainText(name);
+    expect(errors).toEqual([]);
+  });
+
+  test('a Chair proposes by name who should take an empty seat', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openWorld(page, 'emptySeat');
+    await openMine(page);
+    await desk(page).getByRole('button', { name: 'Vedi chi entrerebbe in consiglio' }).click();
+    const candidate = page.getByTestId('candidates-director').getByRole('listitem').first();
+    const name = (await candidate.getByRole('link').first().textContent())!;
+    await confirmAtEverySize(page, candidate.getByRole('button', { name: `Proponi: ${name}` }));
+    await expect(desk(page).getByRole('status')).toContainText(`Hai proposto ${name}`);
     expect(errors).toEqual([]);
   });
 

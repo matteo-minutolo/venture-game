@@ -133,12 +133,14 @@ test('export then import restores the game', async ({ page }) => {
 
 /**
  * Games saved by the real code of published versions: the first one, the last before
- * companies had a team, and the first with one, whose teams and courses count.
+ * companies had a team, the first with one, whose teams and courses count, and the last
+ * where what people can do never changes.
  */
 for (const [version, file, teamsCount] of [
   ['first', 'v1-eaf46b6', false], ['last teamless', 'v5-f7bf1d2', false], ['first with teams', 'v6-f0413f1', true],
+  ['last before abilities were five', 'v7-9e248bf', true],
 ] as const) {
-  test(`a game saved with the ${version} published version opens, shows who governs its companies, and goes on`, async ({ page }) => {
+  test(`a game saved with the ${version} published version opens, shows who governs its companies, says its abilities stay still, and goes on`, async ({ page }) => {
     test.setTimeout(120_000);
     const errors = watchErrors(page);
     await page.goto('/');
@@ -170,6 +172,13 @@ for (const [version, file, teamsCount] of [
       if (teamsCount) await expect(page.getByTestId('governance')).toBeVisible();
       else await expect(page.getByTestId('governance')).toContainText(it.governance.oldGame);
     }
+
+    // Nothing is promised that will not come.
+    await page.getByRole('link', { name: 'Carriera' }).click();
+    const abilities = page.getByTestId('abilities');
+    await expect(abilities.getByRole('listitem')).toHaveCount(5);
+    await expect(abilities).toContainText('In questa partita, cominciata prima, le capacità non cambiano nel tempo.');
+    await expect(abilities).not.toContainText('può arrivare a');
 
     // Two months on, stopping for whatever asks for the player: the game runs, saves and is the same game after a reload.
     const until = new Date(Date.parse(opened) + 60 * 86_400_000).toISOString().slice(0, 10);

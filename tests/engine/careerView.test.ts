@@ -11,6 +11,7 @@ import { salaryFor } from '../../src/engine/pay';
 import { applyCommand } from '../../src/engine/player';
 import { addRole, attentionOf } from '../../src/engine/roles';
 import { advanceDays } from '../../src/engine/tick';
+import { personView } from '../../src/engine/teamViews';
 import { ABILITIES, PUBLIC, WORLD } from '../../src/engine/types';
 import type { Company, Id, Motion, World } from '../../src/engine/types';
 import { companyView, decisionsView, rulesView } from '../../src/engine/views';
@@ -60,6 +61,21 @@ describe('the posts of the past', () => {
     expect(careerView(w, me)!.pastPosts.map(({ kind, fromIso, toIso }) => [kind, fromIso, toIso])).toEqual([
       ['director', seated, isoFromDay(w.day)], ['chair', seated, isoFromDay(w.day - 100)],
     ]);
+  });
+});
+
+describe('the chair', () => {
+  it('is told since the election, and the seat since the day they sat down', () => {
+    const { w, me, c, other } = boardroom();
+    const seated = isoFromDay(w.day);
+    w.day += 100;
+    setChair(w, c, me);
+    const elected = isoFromDay(w.day);
+    w.day += 100;
+    const since = () => [careerView(w, me)!.posts, personView(w, me, me)!.roles].map((posts) => posts.map(({ kind, sinceIso }) => [kind, sinceIso]));
+    expect(since()).toEqual([[['chair', elected]], [['chair', elected]]]);
+    setChair(w, c, other);
+    expect(since()).toEqual([[['director', seated]], [['director', seated]]]);
   });
 });
 

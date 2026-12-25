@@ -240,10 +240,14 @@ function HeadsSoFar({ motion }: { motion: MotionView }) {
         <ul className="directors" aria-label={t.directors}>
           {boardVotes.map(({ person, vote, isChair, mine }, i) => (
             <li key={`${person.id} ${i}`} className={mine ? 'mine' : undefined}>
-              <span>
+              <span className="director-who">
                 <PersonLink id={person.id} name={person.name} />
-                {isChair && <span className="tag tag-chair">{t.chair}</span>}
-                {mine && <span className="tag tag-mine">{t.mineSeat}</span>}
+                {(isChair || mine) && (
+                  <span className="director-tags">
+                    {isChair && <span className="tag tag-chair">{t.chair}</span>}
+                    {mine && <span className="tag tag-mine">{t.mineSeat}</span>}
+                  </span>
+                )}
               </span>
               <span className={vote === null ? 'quiet' : vote === 'yes' ? 'gain' : 'loss'}>{t.directorVote[vote ?? 'none']}</span>
             </li>

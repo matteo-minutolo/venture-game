@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /** Of the development server. */
 export const DEV_PORT = 4174;
@@ -23,9 +23,34 @@ export async function newGame(page: Page, { start }: { start: 'modest' | 'medium
 }
 
 /** Opens one of the worlds of worlds.ts, on the overview. */
-export async function openWorld(page: Page, name: string): Promise<void> {
+export async function openWorld(page: Page, name: string, date = '1 gen 2027'): Promise<void> {
   await page.goto(`http://localhost:${DEV_PORT}/?fixture=${name}`);
-  await expect(page.getByTestId('date')).toHaveText('1 gen 2027', { timeout: 60_000 });
+  await expect(page.getByTestId('date')).toHaveText(date, { timeout: 60_000 });
+}
+
+/** The page of the first company the player holds. */
+export async function openMine(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'Portafoglio', exact: true }).click();
+  await page.locator('.company-link').first().click();
+  await expect(page.getByTestId('governance')).toBeVisible();
+}
+
+/** Opens a dialog and leaves it at each size of the window, its buttons whole inside; then opens it again and confirms. */
+export async function confirmAtEverySize(page: Page, opener: Locator): Promise<void> {
+  const dialog = page.getByRole('dialog');
+  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
+    await page.setViewportSize(size);
+    await opener.click();
+    await expect(dialog).not.toContainText(/[{}]|undefined|NaN/);
+    for (const name of ['Conferma', 'Annulla']) {
+      await expect(dialog.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    await dialog.getByRole('button', { name: 'Annulla', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+  await opener.click();
+  await dialog.getByRole('button', { name: 'Conferma', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
 }
 
 const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];

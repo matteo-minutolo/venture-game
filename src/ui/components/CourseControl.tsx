@@ -1,10 +1,10 @@
 /** Lets a shareholder with enough of a company ask its board for another course. */
-import { useState } from 'react';
 import { COURSES } from '../../engine/types';
 import type { Course, Id } from '../../engine/types';
 import type { AskedView, GovernanceView } from '../../engine/viewTypes';
 import { fmtDate } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { useSaidToday } from '../useSaidToday';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
 
@@ -36,7 +36,7 @@ interface Props {
  * says so, and until when it waits.
  */
 export function CourseControl({ company, view, asked }: Props) {
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useSaidToday();
   const { courseAsk } = view;
   const others = COURSES.filter((course) => course !== view.course);
   const reasons = others.map((course) => courseAsk[course].reason);

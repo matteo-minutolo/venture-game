@@ -12,7 +12,7 @@ import { Fact } from '../Panel';
 import { RoundTerms } from '../RoundTerms';
 import { ActionForm, Pending } from './ActionForm';
 import type { ActionProps } from './ActionForm';
-import { TradingBlock } from './TradingBlock';
+import { TradingBlock, TradingReason } from './TradingBlock';
 
 const t = it.action;
 
@@ -34,7 +34,9 @@ export function withdrawSubscription(round: RoundView, cash: Cents): Proposal {
 
 /** Why the round would not take the amount, beyond what the player can afford. */
 function refusalOf(round: RoundView, amount: number): string | null {
-  const { minTicket, myPreemption, targetAmount, pricePerShare } = round;
+  const { minTicket, myPreemption, targetAmount, pricePerShare, most, myCommitment } = round;
+  if (most !== null && amount > most) return fill(t.abovePart, { amount: fmtExactMoney(most) });
+  if (most !== null && amount < myCommitment) return fill(t.belowCommitted, { amount: fmtExactMoney(myCommitment) });
   if (amount > targetAmount) return fill(t.aboveTarget, { target: fmtExactMoney(targetAmount) });
   if (amount < minTicket && amount > myPreemption) {
     const words = { min: fmtExactMoney(minTicket), preemption: fmtExactMoney(myPreemption) };
@@ -52,6 +54,8 @@ function isEnoughForSeat(round: RoundView, amount: number): boolean {
 
 function subscription(round: RoundView, cash: number, amount: number, asksSeat: boolean, stakePerSeat: number): Proposal {
   const { shares, stake } = fullAllotment(round, amount);
+  // The seat may come with the shares alone, unasked: that is said beforehand too.
+  const reachesSeat = round.myShares / round.sharesOutstanding < stakePerSeat && stake >= stakePerSeat;
   const money = fmtExactMoney(amount);
   const date = fmtDate(round.closesIso);
   const replaced = fill(t.confirmRoundReplace, { amount: fmtExactMoney(round.myCommitment) });
@@ -67,16 +71,18 @@ function subscription(round: RoundView, cash: number, amount: number, asksSeat: 
       ...(asksSeat ? [{ label: t.seatFact, value: t.seatFactAsked }] : []),
     ],
     // The seat is not sure: it is said as an if, here too.
-    note: asksSeat ? `${t.roundNote} ${fill(t.seatNote, { part: partOf(round.seat.minPart) })}` : t.roundNote,
+    note: [
+      t.roundNote, asksSeat && fill(t.seatNote, { part: partOf(round.seat.minPart) }), round.most !== null && t.partNote,
+    ].filter(Boolean).join(' '),
     // The board before and after is shown where the player confirms, so that the form stays short:
     // even if nothing would change, for who asks for a seat is told when they would not get one.
-    ...(asksSeat && {
+    ...((asksSeat || reachesSeat) && {
       board: {
         companyId: round.companyId,
-        change: { sharesDelta: 0, viaRoundId: round.id, amount, wantsSeat: true, otherId: null },
+        change: { sharesDelta: 0, viaRoundId: round.id, amount, wantsSeat: asksSeat, otherId: null },
         stakePerSeat,
         conditional: true,
-        always: true,
+        always: asksSeat,
       },
     }),
     command: { c: 'subscribeRound', roundId: round.id, amount, ...(asksSeat && { wantsSeat: true }) },
@@ -96,7 +102,7 @@ function partText(part: number): string {
 }
 
 /** Puts money in the open round of a company. */
-export function RoundAction({ view, round, position, rules, fresh, onDone }: ActionProps & { round: RoundView }) {
+export function RoundAction({ view, row, round, position, rules, fresh, onDone }: ActionProps & { round: RoundView }) {
   const [amount, setAmount] = useState<number | null>(null);
   /** Null until the player touches the box: it then says what they have asked already. */
   const [chosen, setWantsSeat] = useState<boolean | null>(null);
@@ -105,6 +111,9 @@ export function RoundAction({ view, round, position, rules, fresh, onDone }: Act
   const part = partOf(round.seat.minPart);
   const isTooLittle = asksSeat && amount !== null && !isEnoughForSeat(round, amount);
   const block = view.tradingBlock;
+  const { most } = round;
+  // Kept from trading, they may still take their part: unless it is not even a share, or is all in already.
+  const isClosed = most !== null && (most < round.pricePerShare || round.myCommitment >= most);
   // An earlier subscription comes back when a new one takes its place.
   const available = position.cash + round.myCommitment;
   const echo = (value: number) => {
@@ -135,8 +144,13 @@ export function RoundAction({ view, round, position, rules, fresh, onDone }: Act
           onDone={onDone}
         />
       )}
-      {block !== null ? (
-        <TradingBlock block={block} submit={t.subscribe} />
+      {block !== null && most !== null && !isClosed && (
+        <TradingReason block={block} isListed={row.listed}>
+          <p>{fill(t.partOnly, { amount: fmtExactMoney(most) })}</p>
+        </TradingReason>
+      )}
+      {block !== null && isClosed ? (
+        <TradingBlock block={block} isListed={row.listed} submit={t.subscribe} />
       ) : (
         <ActionForm
           submit={t.subscribe}

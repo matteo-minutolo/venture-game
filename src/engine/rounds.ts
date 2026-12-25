@@ -187,13 +187,15 @@ function reportAllotment(w: World, round: Round, shares: number): void {
   addNews(w, { kind: 'playerAllotment', companyId, personId: null, data }, true);
 }
 
-/** Whether the amount is within the part of the target matching the holder's current stake. */
-function withinProRata(w: World, round: Round, holderId: Id, amount: Cents): boolean {
-  const company = companyOf(w, round.companyId);
-  const held = company.shares[holderId] ?? 0;
-  if (amount <= 0 || held === 0) return false;
-  return amount <= mulDiv(round.targetAmount, held, company.sharesOutstanding).quotient;
+/** The part of the target matching the holder's current stake: taking it whole keeps that stake as it is. */
+export function proRataOf(w: World, round: Round, holderId: Id): Cents {
+  const { shares, sharesOutstanding } = companyOf(w, round.companyId);
+  const held = shares[holderId] ?? 0;
+  return held === 0 ? 0 : mulDiv(round.targetAmount, held, sharesOutstanding).quotient;
 }
+
+const withinProRata = (w: World, round: Round, holderId: Id, amount: Cents): boolean =>
+  amount > 0 && amount <= proRataOf(w, round, holderId);
 
 /**
  * Puts cash in escrow for the round, in place of any earlier commitment by the same holder.

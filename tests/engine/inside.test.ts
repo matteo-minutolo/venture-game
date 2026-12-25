@@ -6,8 +6,8 @@ import { dayFromIso } from '../../src/engine/calendar';
 import { MAX_POSTS } from '../../src/engine/careers';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
-import { castVote, deferItem, openMotion, voidMotion } from '../../src/engine/governance';
-import { insidePicture, mayTrade } from '../../src/engine/inside';
+import { castVote, openMotion, voidMotion } from '../../src/engine/governance';
+import { insidePicture, ifSeatLeft, mayTrade } from '../../src/engine/inside';
 import type { InsidePicture } from '../../src/engine/inside';
 import { settleShortfall } from '../../src/engine/insolvency';
 import { checkInvariants } from '../../src/engine/invariants';
@@ -17,7 +17,7 @@ import { applyCommand, stepPlayerDay } from '../../src/engine/player';
 import { addRole, removeRole } from '../../src/engine/roles';
 import { openRound } from '../../src/engine/rounds';
 import { ABILITIES, PUBLIC, WORLD } from '../../src/engine/types';
-import type { Challenge, Company, Id, World } from '../../src/engine/types';
+import type { Challenge, Company, Id, TradeBlock, World } from '../../src/engine/types';
 import { personView } from '../../src/engine/teamViews';
 import { advanceDays } from '../../src/engine/tick';
 import { createWorld } from '../../src/engine/worldgen';
@@ -26,6 +26,10 @@ import { mkBoard, mkCompany, mkFund, mkPerson, mkTeam, runDays, setSkill, withPl
 const on = (iso: string) => dayFromIso(iso);
 const REFUSED = { ok: false, error: 'insiderPeriod' };
 const OK = { ok: true };
+/** Why somebody in a post may not trade: a day only if they surely cannot before it. */
+const inPost = (why: TradeBlock, day: number | null = null) => ({ ok: false, why, left: false, day, dayIs: day === null ? null : 'earliest' });
+/** The same for who has left, with the day on which they surely may, or by which they surely may. */
+const gone = (why: TradeBlock, day: number, dayIs: 'exact' | 'latest' = 'latest') => ({ ok: false, why, left: true, day, dayIs });
 
 /** Everybody sees it coming; when it will fall and how it answers, nobody. */
 const signs = (w: World, over: Partial<Challenge> = {}): Challenge =>
@@ -65,7 +69,7 @@ describe('the window in which who has a post may trade', () => {
     expect(trade(w, c, 'buy')).toEqual(OK);
 
     const item = setCourse(w, c);
-    expect(mayTrade(w, me, c)).toEqual({ ok: false, why: 'item', until: on('2027-04-01') });
+    expect(mayTrade(w, me, c)).toEqual(inPost('item'));
     expect(trade(w, c)).toEqual(REFUSED);
     expect(trade(w, c, 'buy')).toEqual(REFUSED);
 
@@ -74,12 +78,12 @@ describe('the window in which who has a post may trade', () => {
     const seats = c.board!.seats.map(({ personId }) => personId);
     for (const id of seats) if (item.status === 'open') castVote(w, item.id, id, 'yes');
     expect(item.status).toBe('passed');
-    expect(mayTrade(w, me, c)).toEqual({ ok: false, why: 'item', until: on('2027-01-22') });
+    expect(mayTrade(w, me, c)).toEqual(inPost('item'));
     runDays(w, 1);
     expect(trade(w, c)).toEqual(OK);
 
     w.day = on('2027-03-10');
-    expect(mayTrade(w, me, c)).toEqual({ ok: false, why: 'quarter', until: on('2027-04-01') });
+    expect(mayTrade(w, me, c)).toEqual(inPost('quarter', on('2027-04-01')));
     expect(trade(w, c)).toEqual(REFUSED);
   });
 
@@ -91,11 +95,13 @@ describe('the window in which who has a post may trade', () => {
     }
   });
 
-  it('counts what waits for the next meeting, and says from when at the earliest', () => {
+  it('counts what waits for the next meeting, and promises no day: only the one before which it cannot be', () => {
     const { w, me, c } = boardroom({ day: '2027-03-10' });
     setCourse(w, c, true);
-    // The vote ends within the window that follows it.
-    expect(mayTrade(w, me, c)).toEqual({ ok: false, why: 'quarter', until: on('2027-04-01') + w.pack.params.motionDays });
+    // The quarter that begins opens the window, and the vote is still to be held.
+    expect(mayTrade(w, me, c)).toEqual(inPost('quarter', on('2027-04-01')));
+    w.day = on('2027-04-01');
+    expect(mayTrade(w, me, c)).toEqual(inPost('item'));
   });
 
   it('is for who has a post: a shareholder trades whenever they like', () => {
@@ -112,7 +118,7 @@ describe('the window in which who has a post may trade', () => {
     setCourse(w, c);
     expect(mayTrade(w, me, c)).toEqual(OK);
     w.day = on('2027-03-10');
-    expect(mayTrade(w, me, c)).toEqual({ ok: false, why: 'quarter', until: on('2027-04-01') });
+    expect(mayTrade(w, me, c)).toEqual(inPost('quarter', on('2027-04-01')));
   });
 
   it('does not hold in a private company', () => {
@@ -142,7 +148,7 @@ describe('a company that everybody sees may be overtaken', () => {
         ? trade(w, c)
         : applyCommand(w, { c: 'offerBuyPrivate', companyId: c.id, sellerId: fund, shares: 10, pricePerShare: 1_00 }));
       c.challenge = signs(w);
-      expect(mayTrade(w, me, c)).toEqual({ ok: false, why: 'atRisk', until: null });
+      expect(mayTrade(w, me, c)).toEqual(inPost('atRisk'));
       expect(deal()).toEqual(REFUSED);
       if (!listed) expect(applyCommand(w, { c: 'listForSale', companyId: c.id, shares: 10, pricePerShare: 1_00 })).toEqual(REFUSED);
       // The fall is public, though its end is not.
@@ -161,23 +167,36 @@ describe('a company that everybody sees may be overtaken', () => {
 });
 
 describe('the block cannot be dodged', () => {
-  it('by leaving with something on the table and trading the same day', () => {
+  it('by leaving with something on the table and trading the same day; but who has left waits no longer than who has stayed', () => {
     const { w, me, c } = boardroom();
     const item = setCourse(w, c);
     leaveSeat(w, c, me);
-    const free = on('2027-04-01') + w.pack.params.motionDays;
-    const block = { ok: false, why: 'item', until: free };
+    const block = gone('item', on('2027-04-01') + w.pack.params.motionDays);
     expect(mayTrade(w, me, c)).toEqual(block);
     expect(trade(w, c)).toEqual(REFUSED);
-    // What becomes of the item afterwards is not theirs to know: the answer does not change.
     w.day += 1;
-    expect(deferItem(w, item.id, c.board!.chairId!)).toBe('tooLate');
+    // What the board opens now is not theirs to know, and does not keep them.
+    const later = openMotion(w, c.id, 'ceoPay', null, { payM: 1_00 }, { atNextMeeting: true });
+    expect(mayTrade(w, me, c)).toEqual(block);
     for (const { personId } of c.board!.seats) if (item.status === 'open') castVote(w, item.id, personId, 'yes');
+    expect(mayTrade(w, me, c)).toEqual(block);
     runDays(w, 1);
     expect(item.reported).toBe(true);
-    expect(mayTrade(w, me, c)).toEqual(block);
-    w.day = free;
+    expect(later.status).toBe('open');
+    expect(mayTrade(w, me, c)).toEqual(OK);
     expect(trade(w, c)).toEqual(OK);
+  });
+
+  it('by leaving with something put off time after time: at the latest once the next meeting is over', () => {
+    const { w, me, c } = boardroom();
+    const item = setCourse(w, c, true);
+    leaveSeat(w, c, me);
+    item.deadlineDay += 400;
+    const free = on('2027-04-01') + w.pack.params.motionDays;
+    w.day = free - 1;
+    expect(mayTrade(w, me, c)).toEqual(gone('item', free));
+    w.day = free;
+    expect(mayTrade(w, me, c)).toEqual(OK);
   });
 
   it('by the command that leaves the seat, which ends the reserved picture and not the block', () => {
@@ -216,29 +235,22 @@ describe('the block cannot be dodged', () => {
     expect(mayTrade(w, me, last).ok).toBe(false);
   });
 
-  it('by an item that is called off once they have left, nor closed by one decided long before', () => {
+  it('nor lasts beyond the item they knew of: called off, it frees them as it does who stayed', () => {
     const { w, me, c } = boardroom();
-    // Closed before anybody played: such votes keep no day of their end.
-    const old = setCourse(w, c);
-    Object.assign(old, { status: 'passed', reported: true, openedDay: w.day - 60, votingFromDay: w.day - 60, deadlineDay: w.day - 46 });
-    c.pendingMotionIds = [];
-    const free = mayTrade(w, me, c);
-    expect(free).toEqual(OK);
-    const other = boardroom();
-    const item = setCourse(other.w, other.c);
+    const item = setCourse(w, c);
     leaveSeat(w, c, me);
+    expect(mayTrade(w, me, c).ok).toBe(false);
+    voidMotion(w, item, 'ceoChanged');
+    c.pendingMotionIds = c.pendingMotionIds.filter((id) => id !== item.id);
     expect(mayTrade(w, me, c)).toEqual(OK);
-    leaveSeat(other.w, other.c, other.me);
-    const before = mayTrade(other.w, other.me, other.c);
-    voidMotion(other.w, item, 'ceoChanged');
-    expect(mayTrade(other.w, other.me, other.c)).toEqual(before);
-    expect(before.ok).toBe(false);
   });
 
   it('by leaving in the days in which nobody inside trades', () => {
     const { w, me, c } = boardroom({ day: '2027-03-10' });
     leaveSeat(w, c, me);
-    expect(mayTrade(w, me, c)).toEqual({ ok: false, why: 'quarter', until: on('2027-04-01') });
+    expect(mayTrade(w, me, c)).toEqual(gone('quarter', on('2027-04-01'), 'exact'));
+    // Signs that come once they have left are news to them as to everybody: the day they were told holds.
+    c.challenge = signs(w, { sinceDay: w.day + 1 });
     w.day = on('2027-04-01');
     // What the board opens now they know nothing of.
     setCourse(w, c);
@@ -259,7 +271,7 @@ describe('the block cannot be dodged', () => {
     c.challenge = signs(w);
     leaveSeat(w, c, me);
     const until = on('2027-04-01') + w.pack.params.motionDays;
-    expect(mayTrade(w, me, c)).toEqual({ ok: false, why: 'atRisk', until });
+    expect(mayTrade(w, me, c)).toEqual(gone('atRisk', until));
     expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: c.id, sellerId: fund, shares: 10, pricePerShare: 1_00 })).toEqual(REFUSED);
     w.day = until;
     expect(mayTrade(w, me, c)).toEqual(OK);
@@ -292,16 +304,20 @@ describe('the block cannot be dodged', () => {
     expect(answer('before')).toMatchObject({ ok: false, why: 'item' });
   });
 
-  it('and where nobody can tell which came first, the answer is the same with and without an item', () => {
-    const answers = [true, false].map((opens) => {
-      const { w, me, c } = boardroom({ day: '2027-04-01' });
-      leaveSeat(w, c, me);
-      if (opens) setCourse(w, c);
-      w.news = w.news.filter(({ kind }) => kind !== 'seatChanged');
-      return mayTrade(w, me, c);
-    });
-    expect(answers[0]).toEqual(answers[1]);
-    expect(answers[0]!.ok).toBe(false);
+  it('by leaving to somebody they trust a seat that is theirs by right', () => {
+    const { w, me, c, fund } = boardroom({ seated: false, day: '2027-01-01' });
+    transferShares(w, c.id, fund, me, 180_000);
+    syncBoard(w, c);
+    setCourse(w, c);
+    expect(applyCommand(w, { c: 'leaveSeat', companyId: c.id, what: 'seat' })).toEqual(OK);
+    expect(c.board!.seats.filter(({ holderId }) => holderId === me)).toHaveLength(1);
+    expect(mayTrade(w, me, c)).toMatchObject({ ok: false, why: 'item', left: true });
+    // A delegate tells them nothing: what comes later does not keep them.
+    runDays(w, 20);
+    expect(mayTrade(w, me, c)).toEqual(OK);
+    setCourse(w, c);
+    expect(mayTrade(w, me, c)).toEqual(OK);
+    expect(checkInvariants(w)).toEqual([]);
   });
 
   it('nor does a seat sold and bought back on the first of the year close the window', () => {
@@ -336,17 +352,90 @@ describe('the block cannot be dodged', () => {
     expect(w.cash[me]).toBe(cash);
   });
 
-  it('by new shares: what was put in a round within the window stands, and can be neither changed nor taken back outside it', () => {
+  it('by new shares, but for the part that keeps their stake: what is put in stands, and can be raised to that part alone', () => {
     const { w, me, c } = boardroom();
     const round = openRound(w, c.id, 1_000_000_00);
     const put = (amount: number) => applyCommand(w, { c: 'subscribeRound', roundId: round.id, amount });
     expect(put(200_000_00)).toEqual(OK);
     expect(applyCommand(w, { c: 'cancelSubscription', roundId: round.id })).toEqual(OK);
+    w.day = on('2027-02-10');
+    // They hold a fiftieth of the company.
+    expect(put(20_001_00)).toEqual(REFUSED);
+    expect(put(10_000_00)).toEqual(OK);
+    expect(put(5_000_00)).toEqual(REFUSED);
+    expect(put(20_000_00)).toEqual(OK);
+    expect(applyCommand(w, { c: 'cancelSubscription', roundId: round.id })).toEqual(REFUSED);
+    expect(round.commitments[me]).toBe(20_000_00);
+    // What they had put in beyond it while they were free stands as it is.
+    w.day = on('2027-01-20');
     expect(put(200_000_00)).toEqual(OK);
     w.day = on('2027-02-10');
-    expect(put(400_000_00)).toEqual(REFUSED);
-    expect(applyCommand(w, { c: 'cancelSubscription', roundId: round.id })).toEqual(REFUSED);
+    for (const amount of [20_000_00, 200_000_00, 400_000_00]) expect(put(amount)).toEqual(REFUSED);
     expect(round.commitments[me]).toBe(200_000_00);
+  });
+
+  it('is no longer for who leaves than for who stays, whenever they leave and whatever the board does', () => {
+    let [blocked, freed] = [0, 0];
+    for (let i = 0; i < 60; i++) {
+      const day = `2027-01-${String(1 + (i % 30)).padStart(2, '0')}`;
+      const [stays, leaves] = [0, 1].map(() => boardroom({ day })) as [ReturnType<typeof boardroom>, ReturnType<typeof boardroom>];
+      for (const { w, c } of [stays, leaves]) {
+        if (i % 2 === 0) setCourse(w, c, i % 4 === 0);
+        if (i % 7 === 0) c.challenge = signs(w);
+      }
+      leaveSeat(leaves.w, leaves.c, leaves.me);
+      for (let day = 0; day < 130; day++) {
+        const [one, other] = [stays, leaves].map(({ w, c, me }) => mayTrade(w, me, c)) as [ReturnType<typeof mayTrade>, ReturnType<typeof mayTrade>];
+        if (one.ok) expect(other, `${i}, day ${day}`).toEqual(OK);
+        blocked += Number(!other.ok);
+        freed += Number(other.ok && !one.ok);
+        for (const { w, c } of [stays, leaves]) {
+          if (day === 40 + i) delete c.challenge;
+          w.day += 1;
+          for (const m of c.pendingMotionIds.map((id) => w.motions[id]!)) if (w.day >= m.deadlineDay) Object.assign(m, { status: 'rejected', reported: true });
+          c.pendingMotionIds = c.pendingMotionIds.filter((id) => w.motions[id]!.status === 'open');
+          // Another item, that only who has stayed is told of.
+          if (day === 20) openMotion(w, c.id, 'ceoPay', null, { payM: 1_00 }, { atNextMeeting: true });
+        }
+      }
+    }
+    expect(blocked).toBeGreaterThan(100);
+    expect(freed).toBeGreaterThan(100);
+  });
+});
+
+describe('what leaving the board would bring', () => {
+  it('is told beforehand as it then happens', () => {
+    for (const [day, item, risk] of [
+      ['2027-01-20', false, false], ['2027-01-20', true, false], ['2027-03-10', false, false], ['2027-03-10', true, false],
+      ['2027-01-20', false, true], ['2027-03-10', true, true],
+    ] as const) {
+      const { w, me, c } = boardroom({ day });
+      if (item) setCourse(w, c, day === '2027-03-10');
+      if (risk) c.challenge = signs(w);
+      const told = ifSeatLeft(w, me, c)!;
+      leaveSeat(w, c, me);
+      expect(told.block === null ? OK : { ok: false, ...told.block }).toEqual(mayTrade(w, me, c));
+      expect(told.block === null).toBe(day === '2027-01-20' && !item && !risk);
+    }
+  });
+
+  it('says until when they may go on, where they still may', () => {
+    const { w, me, c } = boardroom();
+    const told = ifSeatLeft(w, me, c)!;
+    expect(told).toEqual({ block: null, open: { until: on('2027-01-30'), again: on('2027-04-01') } });
+    leaveSeat(w, c, me);
+    for (const [iso, ok] of [['2027-01-30', true], ['2027-01-31', false], ['2027-03-31', false], ['2027-04-01', true]] as const) {
+      w.day = on(iso);
+      expect(mayTrade(w, me, c).ok, iso).toBe(ok);
+    }
+    const own = boardroom({ listed: false });
+    expect(ifSeatLeft(own.w, own.me, own.c)).toEqual({ block: null, open: null });
+  });
+
+  it('is nothing for who does not sit there', () => {
+    const { w, me, c } = boardroom({ seated: false });
+    expect(ifSeatLeft(w, me, c)).toBeNull();
   });
 });
 

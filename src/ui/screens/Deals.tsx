@@ -53,22 +53,34 @@ const date = <T,>(id: string, title: string, of: (d: T) => string): Column<T, ne
   cell: (d) => <span className="num">{fmtDate(of(d))}</span>,
 });
 
-function Withdraw<T extends Deal>({ deal, proposalOf }: {
+function Withdraw<T extends Deal>({ deal, proposalOf, heldBy }: {
   deal: T;
+  /** The id of what says why it cannot be taken back now; undefined if it can. */
+  heldBy: string | undefined;
   proposalOf(d: T, cash: Cents): Proposal;
 }) {
   const cash = useStore((s) => s.header?.cash ?? 0);
-  return <ProposalButton label={it.common.withdraw} className="plain" proposal={proposalOf(deal, cash)} />;
+  return (
+    <ProposalButton
+      label={it.common.withdraw} className="plain" describedBy={heldBy} disabled={heldBy !== undefined} proposal={proposalOf(deal, cash)}
+    />
+  );
 }
 
-const withdrawal = <T extends Deal>(proposalOf: (d: T, cash: Cents) => Proposal): Column<T, never> => ({
+const HELD_NOTE = 'subscriptions-held';
+/** A post there keeps the player from taking back what they have put in: the company page says until when. */
+const heldBy = (r: RoundView) => (r.most === null ? undefined : HELD_NOTE);
+
+const withdrawal = <T extends Deal>(
+  proposalOf: (d: T, cash: Cents) => Proposal, heldByOf?: (d: T) => string | undefined,
+): Column<T, never> => ({
   id: 'action',
   title: column.action,
   width: '76px',
   numeric: true,
   cell: (d) => (
     // With a key: another operation in the same row must not take over an open dialog.
-    <Withdraw key={d.id} deal={d} proposalOf={proposalOf} />
+    <Withdraw key={d.id} deal={d} proposalOf={proposalOf} heldBy={heldByOf?.(d)} />
   ),
 });
 
@@ -134,7 +146,7 @@ const SUBSCRIPTIONS: Columns<RoundView> = [
     cell: (r) => <span className="num">{fmtStake(fullAllotment(r, r.myCommitment).stake)}</span>,
   },
   date('closes', column.closes, (r) => r.closesIso),
-  withdrawal(withdrawSubscription),
+  withdrawal(withdrawSubscription, heldBy),
 ];
 
 const OFFERS: Columns<OfferView> = [
@@ -229,7 +241,16 @@ function table(tab: DealsTab, deals: DealsView, rules: RulesView | undefined) {
     case 'rounds':
       return <RoundsTable rounds={deals.openRounds} />;
     case 'subscriptions':
-      return <DealsTable key={tab} tab={tab} rows={deals.mySubscriptions} columns={SUBSCRIPTIONS} />;
+      return (
+        <>
+          {deals.mySubscriptions.some((r) => heldBy(r) !== undefined) && (
+            <p className="quiet" id={HELD_NOTE}>
+              {t.held}
+            </p>
+          )}
+          <DealsTable key={tab} tab={tab} rows={deals.mySubscriptions} columns={SUBSCRIPTIONS} />
+        </>
+      );
     case 'offers':
       return <DealsTable key={tab} tab={tab} rows={deals.myOffers} columns={OFFERS} />;
     case 'received':

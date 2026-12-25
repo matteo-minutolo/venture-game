@@ -23,6 +23,9 @@ afterEach(() => {
   useStore.setState(initial, true);
 });
 
+/** "At the next meeting" is said on the day of the request: later that meeting may have been held. */
+const nextDay = () => act(() => useStore.setState(({ header }) => ({ header: { ...header!, day: (header?.day ?? 0) + 1 } })));
+
 const decisions = (change: Partial<DecisionsView>): DecisionsView => ({
   open: [], board: [], asked: [], recent: [], rounds: [], autoPauseOnDecision: true, pauseThreshold: 0.01, ...change,
 });
@@ -261,6 +264,8 @@ describe('asking as a shareholder', () => {
     expect(screen.getByRole('status').textContent).toBe('Fatto: il consiglio ne discute alla prossima riunione.');
     // Nothing waits for their vote: time is not stopped as for a vote of the shareholders.
     expect(useStore.getState().stoppedToDecide).toBe(false);
+    nextDay();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   test('in a company without a board the same proposals go to the shareholders, and time waits for the vote', async () => {
@@ -333,6 +338,8 @@ describe('asking the board for another course', () => {
     expect(commands).toEqual([{ c: 'proposeCourse', companyId: 20, course: 'growth' }]);
     expect(within(box).getByRole('status').textContent).toBe('Fatto: il consiglio ne discute alla prossima riunione.');
     expect(useStore.getState().stoppedToDecide).toBe(false);
+    nextDay();
+    expect(within(box).queryByRole('status')).toBeNull();
   });
 
   test('a request made already says so, with the meeting it waits for', () => {

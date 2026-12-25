@@ -7,7 +7,7 @@ import type { AbilityView } from './knowledge';
 import type {
   Access, Bloc, BoardBlocs, BoardSketch, Cents, Course, CourseBlock, Day, ErrorCode, Estimate, ExecArea, Id, Motion, MotionBody,
   MotionKind, NewsKind, ProposableKind, ProposalBlock, RoleKind, Round, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind,
-  Tombstone, TradeBlock, Trend, VoidWhy,
+  Tombstone, TradingBlock, Trend, VoidWhy,
 } from './types';
 
 export type { InsidePicture } from './inside';
@@ -150,9 +150,15 @@ export interface CompanyView {
   inside: InsidePicture | null;
   /**
    * That the observer, for the post they have there or have just left, may not trade its shares
-   * now, why, and from which day they may; that day is null if nobody can say. Null if they may.
+   * now, why, and what can be said of when they may. Null if they may.
    */
-  tradingBlock: { why: TradeBlock; untilIso: string | null } | null;
+  tradingBlock: TradingBlockView | null;
+  /**
+   * For who sits there: what would become of their trades if they left the seat today. With no
+   * `block`, `open` says until when they could go on and from when they could again; null if
+   * nothing would stop them. Null for anybody else.
+   */
+  ifSeatLeft: { block: TradingBlockView | null; open: { untilIso: string; againIso: string } | null } | null;
   /**
    * What the observer has asked its board to discuss, as a shareholder who does not
    * sit there, and that still waits: "already asked". Soonest meeting first.
@@ -290,8 +296,9 @@ export interface FameRankingView {
 }
 
 /**
- * A board as it is and as a deal would leave it. For an observer who has a seat on it,
- * their own or held for them: `afterVote` says whether the board is voting on something
+ * A board as it is and as a deal would leave it. `limits`: that the deal would have the
+ * observer sit there, who has no post in it now, and what that would keep them from today
+ * (see `limitsOfPost`); null otherwise. For an observer who sits on it: `afterVote` says whether the board is voting on something
  * now, and so keeps its seats until that vote closes and only then becomes what `after`
  * shows; `atOnce` is what changes right away even so (the seats the observer loses by
  * selling go at once), null when nothing does before `after`. Whether a board is voting
@@ -304,6 +311,7 @@ export interface BoardPreviewView {
   changed: boolean;
   afterVote: boolean | null;
   atOnce: BoardSketch | null;
+  limits: 'window' | 'atRisk' | null;
 }
 
 /**
@@ -449,6 +457,11 @@ export interface RulesView {
   fameSalesY: number[];
 }
 
+/** `TradingBlock` as the interface has it. */
+export interface TradingBlockView extends Pick<TradingBlock, 'why' | 'left' | 'dayIs'> {
+  dayIso: string | null;
+}
+
 /** Demand from others is not shown; `myPreemption` may be asked for even below `minTicket`. */
 export interface RoundView {
   id: Id;
@@ -465,6 +478,12 @@ export interface RoundView {
   status: Round['status'];
   myCommitment: Cents;
   myPreemption: Cents;
+  /**
+   * The most the observer may put in while a post they have or have just left there keeps them
+   * from trading: what keeps their stake as it is. What they have put in already they can then
+   * raise up to it, and neither lower nor take back. Null if nothing limits them.
+   */
+  most: Cents | null;
   myShares: number;
   /** Before the round. */
   sharesOutstanding: number;

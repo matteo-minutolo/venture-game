@@ -26,7 +26,7 @@ export function round(change: Partial<RoundView> = {}): RoundView {
   return {
     id: 5, companyId: 20, companyName: 'Alfa', sectorId: 'software', stage: 'seed', label: 'seed',
     targetAmount: 10_000_00, pricePerShare: 10_00, minTicket: 1_000_00, closesIso: '2027-02-01', daysLeft: 31,
-    status: 'open', myCommitment: 0, myPreemption: 0, myShares: 0, sharesOutstanding: 100_000,
+    status: 'open', myCommitment: 0, myPreemption: 0, most: null, myShares: 0, sharesOutstanding: 100_000,
     offer: {
       agreed: 1_000_000_00, estimate: { low: 900_000_00, high: 1_100_000_00, exact: false }, verdict: 'within', dearness: 1.5,
     },
@@ -71,7 +71,7 @@ export function companyView(change: Partial<CompanyView> = {}): CompanyView {
     },
     tombstone: null, acquirer: null, ceo: null, qualityStars: null, growthTrend: null, nameCounts: true, insiderStake: 0.01, access: 'outsider', profitY: null,
     cash: null, employees: 5, employeesExact: true, price: null, history: null, holders: [], founders: [], openRound: null, openMotions: [],
-    news: [], sharesOutstanding: 100_000, position: null, dealFrozen: false, canPropose: false, governance: null, inside: null, tradingBlock: null, asked: [],
+    news: [], sharesOutstanding: 100_000, position: null, dealFrozen: false, canPropose: false, governance: null, inside: null, tradingBlock: null, ifSeatLeft: null, asked: [],
     proposals: {
       replaceCeo: cannot, dividend: cannot, seekSale: cannot, liquidation: cannot,
       appointIndependent: cannot, revokeIndependent: cannot,
@@ -359,5 +359,5 @@ export function sketch(size: number, founders: number, investors: number, mine =
 
 /** Founders have two seats of three; afterwards the player has two of five, and investors three. */
 export function boardPreview(change: Partial<BoardPreviewView> = {}): BoardPreviewView {
-  return { before: sketch(3, 2, 1), after: sketch(5, 2, 1, 2), changed: true, afterVote: null, atOnce: null, ...change };
+  return { before: sketch(3, 2, 1), after: sketch(5, 2, 1, 2), changed: true, afterVote: null, atOnce: null, limits: null, ...change };
 }

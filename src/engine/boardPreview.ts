@@ -87,6 +87,8 @@ function seatsAfter(w: World, c: Company, claims: SeatClaim[]): { seats: Planned
  */
 export function previewBoard(w: World, c: Company, change: BoardChange): {
   before: BoardSketch | null; after: BoardSketch | null; changed: boolean; afterVote: boolean; atOnce: BoardSketch | null;
+  /** Whether the holder would sit there in person. */
+  sits: boolean;
 } {
   const { holderId, sharesDelta, issued, investorSeat } = change;
   const before = c.board === null ? null : sketch(w, c, c.board.seats, c.board.size, holderId);
@@ -110,13 +112,15 @@ export function previewBoard(w: World, c: Company, change: BoardChange): {
   const newcomers = issued > Math.max(0, sharesDelta);
   const outside = newcomers || Object.keys(shares).some((key) => !isFounder(w, c, Number(key)));
   let after: BoardSketch | null = null;
+  let sits = false;
   const claims = seatClaims(w, c, shares, outstanding, standing);
   if (c.board !== null || outside) {
     const planned = seatsAfter(w, c, claims);
+    sits = planned.seats.some((seat) => seat.personId === holderId);
     after = sketch(w, c, planned.seats, planned.size, holderId, shares);
   }
   const same = (a: BoardSketch | null, b: BoardSketch | null) => JSON.stringify(a) === JSON.stringify(b);
-  if (c.board === null || !isBoardVoting(w, c)) return { before, after, changed: !same(before, after), afterVote: false, atOnce: null };
+  if (c.board === null || !isBoardVoting(w, c)) return { before, after, changed: !same(before, after), afterVote: false, atOnce: null, sits };
 
   // While it votes: only the player's seats beyond their rights go, as `syncBoard` has it.
   const player = w.playerId;
@@ -124,5 +128,5 @@ export function previewBoard(w: World, c: Company, change: BoardChange): {
   const left = c.board.seats.filter((seat) => !going.includes(seat.personId));
   const now = sketch(w, c, left, c.board.size, holderId, shares);
   const atOnce = same(now, before) ? null : now;
-  return { before, after, changed: !same(before, after) || atOnce !== null, afterVote: !same(now, after), atOnce };
+  return { before, after, changed: !same(before, after) || atOnce !== null, afterVote: !same(now, after), atOnce, sits };
 }

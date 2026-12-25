@@ -59,11 +59,31 @@ const opinion: Record<NonNullable<InsidePicture['opinion']>, string> = {
   above: 'Da fuori la stimano più di quanto vedi tu',
 };
 
-const tradingBlock: Record<TradeBlock, string> = {
-  quarter: 'Chi ha, o ha appena lasciato, un incarico qui può comprare e vendere queste azioni solo nei primi 30 giorni di ogni trimestre, e non mentre il consiglio decide.',
-  item: 'Chi siede in questo consiglio, o lo ha appena lasciato, non può comprare o vendere queste azioni mentre c’è una decisione aperta.',
-  atRisk: 'Questa azienda potrebbe essere superata da un’altra. Finché non si sa come va a finire, chi ha, o ha appena lasciato, un incarico qui non può comprarne né venderne le azioni.',
+/** Why somebody may not trade: who has a post there, and who has left one, for whom only what they knew then counts. */
+const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate', string>> = {
+  inPost: {
+    quarter: 'Chi ha un incarico qui può comprare e vendere queste azioni solo nei primi 30 giorni di ogni trimestre, e non mentre il consiglio ha una decisione aperta.',
+    item: 'Chi siede in questo consiglio non può comprare o vendere queste azioni mentre c’è una decisione aperta.',
+    atRisk: 'Questa azienda potrebbe essere superata da un’altra. Finché non si sa come va a finire, chi ha un incarico qui non può comprarne né venderne le azioni.',
+    atRiskPrivate: 'Questa azienda potrebbe essere superata da un’altra. Finché non si sa come va a finire, chi ha un incarico qui non può offrirsi di comprarne le azioni né mettere in vendita le sue. Puoi accettare un’offerta che ti arriva.',
+  },
+  left: {
+    quarter: 'Hai lasciato da poco un incarico qui: per ora vale ancora la regola di chi ce l’ha, e queste azioni si comprano e si vendono solo nei primi 30 giorni di ogni trimestre.',
+    item: 'Quando hai lasciato il consiglio c’era una decisione aperta, e non è ancora chiusa. Fino ad allora non puoi comprare o vendere queste azioni; dopo, solo nei primi 30 giorni di un trimestre.',
+    atRisk: 'Quando hai lasciato il tuo incarico questa azienda rischiava di essere superata da un’altra, e non si sa ancora come va a finire: per ora non puoi comprarne né venderne le azioni.',
+    atRiskPrivate: 'Quando hai lasciato il tuo incarico questa azienda rischiava di essere superata da un’altra, e non si sa ancora come va a finire: per ora non puoi offrirti di comprarne le azioni né mettere in vendita le tue. Puoi accettare un’offerta che ti arriva.',
+  },
 };
+
+/** When they may again: a date only where it is sure, or else what must happen first. */
+const tradingWhen = {
+  exact: 'Potrai farlo dal {date}.',
+  earliest: 'Non prima del {date}, e solo quando il consiglio avrà chiuso le decisioni aperte: spesso ne apre proprio a inizio trimestre.',
+  latest: 'Potrai farlo al più tardi dal {date}.',
+  item: 'Potrai farlo quando sarà chiusa, se i 30 giorni non sono già passati; altrimenti bisogna aspettare il trimestre dopo.',
+  atRisk: 'Potrai farlo quando si saprà com’è finita, nei primi 30 giorni di un trimestre.',
+  atRiskPrivate: 'Potrai farlo quando si saprà com’è finita.',
+} as const;
 
 const standing: Record<StandingBlock, string> = {
   alreadyOpen: 'Il consiglio deve già votare chi lo presiede.',
@@ -135,7 +155,7 @@ export const career = {
     opinion,
   },
   tradingBlock,
-  tradingFrom: 'Potrai farlo dal {date}.',
+  tradingWhen,
   /** Why a director may not stand for Chair now. */
   standing,
 } as const;

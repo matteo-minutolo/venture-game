@@ -7,7 +7,7 @@ import { salaryFor } from '../pay';
 import { age } from '../people';
 import { attentionCost, focusOf, rolesOf, seatOf } from '../roles';
 import { candidatesFor } from '../team';
-import { fameRankingView, mainPostOf, personRef, personView } from '../teamViews';
+import { fameRankingView, heldSince, mainPostOf, personRef, personView } from '../teamViews';
 import type { Cents, Company, ExecArea, Id, Role, World } from '../types';
 import type { CandidateView, CareerView } from '../viewTypes';
 import { stateOf } from './common';
@@ -34,7 +34,7 @@ export function careerView(w: World, obs: Id): CareerView | null {
     posts: rolesOf(w, obs).flatMap((role) => {
       const company = w.companies[role.companyId];
       return company === undefined ? [] : [{
-        companyId: company.id, companyName: company.name, kind: role.kind, area: role.area, sinceIso: isoFromDay(role.sinceDay),
+        companyId: company.id, companyName: company.name, kind: role.kind, area: role.area, sinceIso: isoFromDay(heldSince(w, role)),
         attention: attentionCost(w, role), payM: payOf(company, role),
       }];
     }),

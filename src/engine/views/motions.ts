@@ -225,7 +225,7 @@ export function motionView(w: World, obs: Id, m: Motion): MotionView {
         }))
       : null,
     // That it is held says that the board is voting: for who sits there.
-    heldForBoardVote: seats.some(({ personId, holderId }) => personId === obs || holderId === obs) && isHeldForBoardVote(w, m),
+    heldForBoardVote: seats.some(({ personId }) => personId === obs) && isHeldForBoardVote(w, m),
     // The Chair's alone: nobody else is told whether it could be put off.
     deferral: isOpen && isBoard && company?.board?.chairId === obs ? deferralOf(w, m, obs) : null,
   };

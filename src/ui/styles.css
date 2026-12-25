@@ -2745,8 +2745,26 @@ a.bell {
   font-size: 13px;
 }
 
+.directors li > :last-child {
+  flex: none;
+}
+
+/* The badges stay together: where they do not fit beside the name, all of them go under it. */
+.director-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.director-tags {
+  display: inline-flex;
+  gap: 6px;
+}
+
 .directors .tag {
-  margin-left: 8px;
+  margin-left: 0;
   font-size: 11px;
   line-height: 16px;
 }

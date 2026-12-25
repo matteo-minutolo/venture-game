@@ -7,7 +7,8 @@ import {
   addPlayer, advanceDays, applyCommand, balance, castVote, checkInvariants, companyView, createWorld, holdersOf, loadDataPack,
   openMotion, openRound, setChair, syncBoard, transfer, transferShares, votersOf, WORLD,
 } from '../src/engine';
-import { COURSES } from '../src/engine/types';
+import { dayFromIso } from '../src/engine/calendar';
+import { ABILITIES, COURSES } from '../src/engine/types';
 import { onPlayerPurchase } from '../src/engine/playerBooks';
 import type { Company, Id, MotionKind, World } from '../src/engine';
 import { useStore } from '../src/ui/store';
@@ -76,6 +77,8 @@ function richFund(w: World): Id {
 function seatedWithMost(): { w: World; player: Id; c: Company } {
   const { w, player, privates } = firstDay();
   w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
+  // Everybody is asked, not the few of each month: there is always somebody to propose.
+  w.pack.params.team = { ...w.pack.params.team, candidatesPerSearch: w.talent.length };
   // Few holders have so much to give, in some worlds none: it comes from as many as it takes.
   const take = (world: World, x: Company) => {
     collect(world, x, player, Math.ceil(x.sharesOutstanding * 0.6));
@@ -288,6 +291,46 @@ const WORLDS: Record<string, () => World> = {
   /** The same majority on a board that votes on nothing: enough for the player to be elected its Chair. */
   director() {
     return seatedWithMost().w;
+  },
+
+  /** The same, with an item for the meeting after next: whoever is elected Chair at the next one can still put it off. */
+  contender() {
+    const { w, c } = seatedWithMost();
+    const course = COURSES.findIndex((other) => other !== c.course);
+    const motion = openMotion(w, c.id, 'course', null, { course }, { atNextMeeting: true });
+    const later = dayFromIso('2027-07-01') - motion.votingFromDay;
+    motion.votingFromDay += later;
+    motion.deadlineDay += later;
+    return w;
+  },
+
+  /** The same as a director of a company led by somebody who has a long way still to go in everything. */
+  promising() {
+    const { w, c } = seatedWithMost();
+    w.persons[c.ceoId]!.abilities = [...ABILITIES.map(() => 0.2), ...ABILITIES.map(() => 1)];
+    return w;
+  },
+
+  /** Chairing a board of five that has just been given two more seats, still empty. */
+  emptySeat() {
+    const { w, player, c } = seatedWithMost();
+    if (!setChair(w, c, player)) throw new Error('the player cannot chair that board');
+    c.board!.size = 7;
+    return w;
+  },
+
+  /** Five years of a small world without a post; then the chair of a company, whatever has become of the others. */
+  career() {
+    const w = createWorld(loadDataPack(rawFittizioIt), { seed: SEED, scale: 0.1 });
+    const player = addPlayer(w, { ...PLAYER, start: 'large' });
+    advanceDays(w, dayFromIso('2032-01-01') - w.day);
+    const c = w.companyIds.map((id) => w.companies[id]!)
+      .find((x) => !x.listed && x.board !== null && x.pendingMotionIds.length === 0 && holdersOf(w, x.id).length > 1)!;
+    collect(w, c, player, Math.ceil(c.sharesOutstanding * 0.6));
+    syncBoard(w, c);
+    onPlayerPurchase(w, player, c.id, 100_000_00);
+    if (!setChair(w, c, player)) throw new Error('the player cannot chair that board');
+    return w;
   },
 
   /** The same, chairing it, with two items that wait for its next meeting and that a Chair may order and put off. */

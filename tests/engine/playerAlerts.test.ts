@@ -10,11 +10,11 @@ import { deserialize, serialize } from '../../src/engine/save';
 import { openRound } from '../../src/engine/rounds';
 import { WORLD } from '../../src/engine/types';
 import type { Company, MotionKind, World } from '../../src/engine/types';
-import { decisionsView, headerView, overviewView } from '../../src/engine/views';
+import { dealsView, decisionsView, headerView, overviewView } from '../../src/engine/views';
 import { alertsOf } from '../../src/worker/alerts';
 import { createSimHandler } from '../../src/worker/handler';
 import type { FromWorker } from '../../src/worker/protocol';
-import { mkCompany, mkPerson, withoutTeams, withPlayer } from './helpers';
+import { mkBoard, mkCompany, mkPerson, withoutTeams, withPlayer } from './helpers';
 
 const TOTAL = 1_000_000;
 const OK = { ok: true };
@@ -157,6 +157,38 @@ describe('a round in a company of the player', () => {
     w.player!.gameOver = true;
     expect(headerView(w, player).pendingRoundIds).toEqual([]);
     expect(headerView(w, WORLD).pendingRoundIds).toEqual([]);
+  });
+});
+
+describe('a round of a company where a post keeps the player from trading', () => {
+  /** A director of a listed company in February. */
+  const director = (shares: number) => {
+    const made = setup(shares, { listed: true, price: 10_00 });
+    const { w, c, player, boss } = made;
+    w.day = dayFromIso('2027-02-10');
+    mkBoard(w, c, [boss, player]);
+    transfer(w, WORLD, player, 10_000_000_00, 'seed');
+    return made;
+  };
+
+  it('is told all the same, for the part that keeps their stake: the one they may subscribe', () => {
+    const { w, c, player } = director(200_000);
+    const round = openRound(w, c.id, 1_000_000_00);
+    expect(alertsOf(w)).toMatchObject({ stops: true, notices: [{ kind: 'round', stage: 'opened' }] });
+    expect(decisionsView(w, player).rounds).toMatchObject([{ id: round.id, myPreemption: 200_000_00, most: 200_000_00 }]);
+    expect(applyCommand(w, { c: 'subscribeRound', roundId: round.id, amount: 200_000_01 })).toEqual({ ok: false, error: 'insiderPeriod' });
+    expect(applyCommand(w, { c: 'subscribeRound', roundId: round.id, amount: 200_000_00 })).toEqual(OK);
+    // For anybody else there is no such end.
+    w.day = dayFromIso('2027-04-20');
+    expect(dealsView(w, player).mySubscriptions).toMatchObject([{ most: null }]);
+  });
+
+  it('is not told to who may not buy even a share of it', () => {
+    const { w, c, player } = director(1);
+    openRound(w, c.id, 1_000_000_00);
+    expect(alertsOf(w)).toEqual({ stops: false, notices: [] });
+    expect(headerView(w, player).pendingRoundIds).toEqual([]);
+    expect(decisionsView(w, player).rounds).toEqual([]);
   });
 });
 

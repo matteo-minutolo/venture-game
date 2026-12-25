@@ -1,0 +1,87 @@
+# Decisioni dello strato 2, seconda consegna: «Persone e presidenza»
+
+**L'equilibrio di questa consegna è provvisorio.** L'abbiamo controllato con prove veloci su pochi mondi: guadagni, stipendi delle aziende e velocità di crescita possono ancora cambiare. La taratura completa arriva alla fine della prossima consegna. Una partita cominciata adesso terrà i numeri di adesso.
+
+Questa è la prima metà della consegna B. La seconda, «Incarichi», porterà offerte di lavoro, tu come dirigente o amministratore, e gli imprevisti.
+Qui trovi che cosa è bene sapere prima di provare, le scelte fatte al posto tuo e i difetti rimasti. Ogni scelta si può cambiare: basta chiederlo. I numeri tra parentesi quadre servono solo a ritrovarla.
+Che cosa provare è in `docs/come-provare.md`.
+
+## Cose che devi sapere
+
+### Le nuove partite
+
+- **Non cominci più con tre stelle in tutto.** Conta l'età: a 35 anni parti con circa tre stelle e di solito puoi arrivare a tre e mezzo o quattro; a 22 parti più in basso e hai più spazio davanti. Per ora hai sempre una laurea in gestione d'impresa: studi, famiglia e carattere li sceglierai nello strato 3.
+- **Le capacità sono cinque**: Guida, Finanza, Operazioni, Commerciale, Prodotto. Stelle piene: quello che uno sa fare oggi. Stelle trasparenti: fin dove può arrivare. Una parola dice quanto fidarti: «stima incerta», «stima buona», «stima molto buona».
+- **La tua fama ora conta**: se presiedi un'azienda, la fama di chi la guida è per il 70% quella dell'amministratore e per il 30% la tua. Le tue capacità, invece, non spostano ancora un'azienda: succederà quando potrai guidarla.
+
+### Le tue vecchie partite
+
+- **Si aprono e proseguono, con le capacità ferme com'erano.** La Carriera lo dice, e lì le stelle trasparenti non ci sono.
+- **Due cose nuove valgono però anche lì**: con un incarico vedi il quadro riservato, e sei soggetto ai limiti sulla compravendita qui sotto. Le due cose vanno insieme: chi sa di più non può approfittarne. [R108]
+- Puoi candidarti Presidente anche lì.
+
+### Quando puoi comprare e vendere
+
+- **Se hai un incarico in un'azienda in borsa, ne compri e vendi le azioni solo nei primi 30 giorni di ogni trimestre**: da inizio gennaio, aprile, luglio e ottobre. È la tua decisione.
+- **Nemmeno in quei giorni, se il tuo consiglio ha una decisione aperta.** Si aspetta che sia chiusa.
+- **Se l'azienda rischia di essere superata da un'altra**, chi ha un incarico non ne tratta le azioni finché non si sa come finisce. Vale anche per le aziende non in borsa.
+- **Lasciare il posto non libera subito, ma non blocca mai più a lungo che restare.** Per un po' valgono ancora gli stessi limiti, ma delle decisioni del consiglio contano solo quelle aperte quando sei uscito: le nuove non ti riguardano. Al più tardi sei libero circa due settimane dopo l'inizio del trimestre seguente. Prima di lasciare, il gioco ti dice se potrai comprare e vendere, e da quando. [R109]
+- **In un aumento di capitale puoi sempre sottoscrivere la tua parte**, anche quando il resto è bloccato: il prezzo è uguale per tutti e così la tua quota non scende. Di più no, e finché dura il blocco non puoi ritirarla. [R109]
+- **Se al tuo posto siede una persona di fiducia, finito quel periodo compri e vendi quando vuoi**: non ti racconta che cosa si discute, e nemmeno il gioco. [R109]
+- Se non puoi, la scheda dice perché. Dà una data solo quando è sicura; altrimenti dice che cosa deve succedere prima.
+- Prima di un acquisto che ti farebbe entrare in consiglio, il gioco ti avvisa di questi limiti.
+- Se finisci in rosso, la vendita forzata per pagare i debiti si fa comunque.
+
+### Il Presidente
+
+- **Ti candidi, e il consiglio vota alla riunione seguente.** Gli altri consiglieri guardano la fama. Con più della metà delle azioni hai anche la maggioranza dei posti, e puoi eleggerti da solo. Con meno, all'inizio, ti diranno quasi sempre di no: parti poco conosciuto.
+- **Che cosa può fare**: mettere in ordine i punti, rinviarne uno alla riunione dopo (una volta sola), proporre un indipendente per un posto libero. A parità di voti il suo decide.
+- **Che cosa non può rinviare**: il cambio dell'amministratore, la propria elezione, l'aumento di capitale chiesto dall'azienda, ciò che chiede la maggioranza dei consiglieri. Quindi, se hai la maggioranza dei posti, non puoi rinviare ciò che hai chiesto tu.
+- **Chi deve guidare l'azienda lo propone per nome qualunque consigliere**, anche con pochissime azioni. Decide il consiglio.
+- **Se lasci un posto che hai grazie alle azioni, ci va una persona di fiducia che vota per te. Per ora non puoi riprenderlo di persona quando vuoi.** Lascialo solo se ne sei sicuro.
+
+### Come si impara
+
+- **Con gli anni negli incarichi.** L'incarico che insegna di più conta per intero; ogni altro aggiunge poco; tutti insieme non insegnano mai più di guidare un'azienda a tempo pieno.
+- In numeri, ogni anno si copre questa parte della strada che manca al massimo: 2% da consigliere, 5% da Presidente, 10% da amministratore. Con due presidenze il 6,7%, non il 10%. In un'azienda giovane o in difficoltà si impara metà in più. Sono i numeri di oggi: possono cambiare.
+- **Si vede poco alla volta.** In una prova di otto anni, due presidenze e un posto in consiglio non hanno mosso nessuna capacità di mezza stella. Dimmi se ti sembra troppo lento.
+- **I grandi successi alzano anche il massimo**, ma di rado: un'azienda che triplica le vendite in due anni mentre la presiedi, o una grande vendita di azioni tenute a lungo.
+- Dai 45 anni lo spazio che resta si accorcia; dopo i 70 le capacità calano.
+
+### Che cosa hanno detto le prove finora
+
+Misure fatte **prima** degli ultimi ritocchi all'equilibrio, su pochi mondi. Quelle aggiornate sono in `docs/calibrazione-strato-2b.md`.
+
+- **Sapere le cose da dentro non fa ancora guadagnare.** Un giocatore di prova che usa il quadro riservato ha reso 0,8 volte uno uguale che non lo guarda; volevamo almeno 1,25.
+- **Nemmeno studiare le aziende da vicino**: 0,7 volte chi si fida delle stelle pubbliche; volevamo almeno 1,1.
+- **I giovani hanno troppo poco spazio per crescere**: l'8% ha davanti almeno una stella e mezza; volevamo il 20%.
+- **Le cinque stelle sono un po' più rare del voluto**: ci può arrivare una persona su 188 (volevamo tra 70 e 150), ci è arrivata una su 1.035 (volevamo tra 350 e 1.000).
+- **I trucchi non rendono**: nessuno dei giocatori che provano ad arricchirsi in fretta con presidenze e incarichi ha superato i limiti.
+
+## Decisioni prese al posto tuo
+
+- **Le capacità di tutti nascono da età, studi, inclinazione, famiglia e lavoro fatto.** L'inclinazione non viene mostrata: la si intuisce dalle stelle. Se è sbagliata: si può mostrare. [C1, C5]
+- **«Famiglia» per ora è una parte in comune tra persone della stessa famiglia**, non i genitori uno per uno: arrivano nello strato 4. Se è sbagliata: nessun costo. [C2]
+- **Di chi ha il nome di una persona vera non si mostrano gli studi**: il gioco non deve inventarli. Se è sbagliata: quella riga resta vuota senza motivo. [C6]
+- **Tutti cominciano con lo stesso personaggio**, con un po' di talento in più della media. Così non serve provare tanti mondi per nascere fortunati. Se è sbagliata: partenze tutte simili fino allo strato 3. [C7]
+- **Dopo i 30 anni cresci solo con incarichi e successi.** Le persone guidate dal gioco senza incarico imparano fino ai 45, perché si suppone che lavorino altrove. Se è sbagliata: chi investe soltanto resta indietro. [C8]
+- **Le persone della stessa azienda che aspirano a guidarla vengono prima** nell'elenco di chi verrebbe. L'elenco cambia ogni mese. Se è sbagliata: vedi troppo spesso gli stessi nomi.
+- **Chi hai proposto può non essere più libero il giorno del voto.** Allora sceglie l'azienda, e la notizia dice chi avevi proposto. Se è sbagliata: una proposta può finire in modo inatteso.
+- **Un consigliere vota sì a un nome nuovo se gli sembra migliore di almeno una stella** di chi guida oggi. Se è sbagliata: i cambi sono troppo facili o troppo rari.
+- **Se la presidenza è vuota, chi si candida è confrontato con chi il gioco avrebbe scelto.** Altrimenti vincerebbe chiunque. Se è sbagliata: è più difficile farsi eleggere.
+- **Dopo un no alla tua candidatura devi aspettare circa un anno.** Se è sbagliata: è troppo o troppo poco.
+- **«Stima molto buona»** al posto di «lo conosci bene», che non andava per una donna né per un'azienda. Se è sbagliata: si cambia la parola.
+- **Il quadro riservato non rivela mai i numeri nascosti.** Qualità, prossimi dodici mesi e freno sono stime tue: possono sbagliare. Se è sbagliata: può sembrare poco utile.
+
+## Difetti minori lasciati aperti
+
+- Tra gli «Incarichi passati», una presidenza finita porta l'anno in cui ti sei seduto in consiglio, non quello dell'elezione. Finché sei Presidente la data è giusta.
+- Se lasci la presidenza ma tieni il posto, quell'anno conta come un anno da semplice consigliere.
+- Dopo un no, il cambio dell'amministratore a volte si può chiedere di nuovo circa tre mesi prima dell'anno.
+- Nelle schede lunghe la colonna di destra resta vuota in fondo.
+
+## Rimandato
+
+- **Prossima consegna, «Incarichi»**: offerte e candidature, tu come dirigente o amministratore, stipendi, dimissioni e cacciate, 24 imprevisti, reagire quando un'azienda rischia di essere superata; poi la taratura completa.
+- **Consegna C**: fondare un'azienda, i loghi.
+- **Strato 3**: scegliere studi, famiglia e carattere; corsi da adulto.

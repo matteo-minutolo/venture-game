@@ -1,16 +1,15 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { ABILITIES } from '../../src/engine/types';
 import type { FameRankingView } from '../../src/engine/viewTypes';
 import { NewsLine } from '../../src/ui/components/NewsLine';
 import { PersonLink } from '../../src/ui/components/PersonLink';
+import { Character } from '../../src/ui/screens/Character';
 import { PersonPage } from '../../src/ui/screens/PersonPage';
 import { Rankings } from '../../src/ui/screens/Rankings';
 import { hrefOf, useStore } from '../../src/ui/store';
 import { forgetRemembered } from '../../src/ui/useRemembered';
-import { RULES, ability, fakeClient, fameRow, giveSize, news, personView } from './helpers';
-import { PERSON_OF_OLD } from './samples/person';
+import { RULES, fakeClient, fameRow, giveSize, news, personView } from './helpers';
 
 const initial = useStore.getState();
 beforeEach(() => giveSize(400));
@@ -34,7 +33,7 @@ async function answerAll(asked: ReturnType<typeof fakeClient>['asked'], answers:
 }
 
 describe('the card of a person', () => {
-  test('shows fame, abilities, posts and attention', async () => {
+  test('shows fame, skill as a range, posts and attention', async () => {
     const { asked } = fakeClient();
     render(<PersonPage id={301} />);
     expect(asked[0]).toMatchObject({ q: 'person', args: [301] });
@@ -43,7 +42,7 @@ describe('the card of a person', () => {
     expect(within(page).getByRole('heading', { level: 1 }).textContent).toBe('Lia Sala');
     expect(page.textContent).toContain('44 anni');
     expect(screen.getByTestId('person-fame').textContent).toContain('2,5 su 5');
-    expect(screen.getByTestId('abilities').textContent).toContain('Finanzaper l’incarico che ha3 su 5, può arrivare a 4');
+    expect(screen.getByTestId('person-skill').textContent).toContain('2–3,5 su 5');
     expect(page.textContent).toContain('Attenzione: 55 su 100');
     expect(screen.queryByText('Oltre il limite: rende meno in ogni incarico operativo.')).toBeNull();
     const roles = within(screen.getByTestId('person-roles')).getAllByRole('listitem');
@@ -90,27 +89,15 @@ describe('the card of a person', () => {
     expect(screen.getByText('Oltre il limite: rende meno in ogni incarico operativo.')).toBeTruthy();
   });
 
-  test('tells the player that they know what they can do exactly, and not how far they may go', async () => {
+  test('tells the player that they know their own skill, and shows it as one figure', async () => {
     const { asked } = fakeClient();
     render(<PersonPage id={1} />);
-    const me = personView({ id: 1, name: 'Anna Bruni', isPlayer: true, abilities: ABILITIES.map((which) => ability(which, { sureness: 'exact' })), roles: [], attention: 0 });
+    const me = personView({ id: 1, name: 'Anna Bruni', isPlayer: true, skillStars: { low: 3, high: 3 }, roles: [], attention: 0 });
     await answerAll(asked, { person: me });
-    expect(screen.getByTestId('abilities').textContent).toContain('3 su 5, può arrivare a 4');
-    expect(screen.getByTestId('abilities').textContent).toContain('fin dove puoi arrivare: è una buona stima');
-    expect(screen.getByTestId('abilities').textContent).not.toMatch(/stima incerta|oggi tra/);
+    expect(screen.getByTestId('person-skill').textContent).toContain('3 su 5');
+    expect(screen.getByTestId('person-page').textContent).toContain('Le tue capacità le conosci con esattezza');
     expect(screen.getByTestId('person-page').textContent).toContain('Oggi non hai incarichi');
     expect(screen.getByText('Tu')).toBeTruthy();
-  });
-
-  test('of an old game says that abilities stand still, of anybody', async () => {
-    const { asked } = fakeClient();
-    const { unmount } = render(<PersonPage id={301} />);
-    await answerAll(asked, { person: PERSON_OF_OLD, rules: { ...RULES, stillAbilities: true } });
-    expect(screen.getByTestId('abilities').textContent).toContain('le capacità non cambiano nel tempo');
-    unmount();
-    render(<PersonPage id={301} />);
-    await answerAll(asked, { person: personView(), rules: RULES });
-    expect(screen.getByTestId('abilities').textContent).not.toContain('non cambiano');
   });
 
   test('says of an id that is nobody’s that nothing is left of them, and of the dead when they lived and what they did', async () => {
@@ -121,7 +108,7 @@ describe('the card of a person', () => {
     unmount();
     render(<PersonPage id={301} />);
     const dead = personView({
-      alive: false, diedIso: '2041-01-01', age: 57, roles: [], attention: 0, abilities: [],
+      alive: false, diedIso: '2041-01-01', age: 57, roles: [], attention: 0, skillStars: null,
       wealthAtDeath: { low: 12_000_000_00, high: 19_000_000_00, exact: false },
       pastRoles: [
         { companyId: 20, companyName: 'Alfa', kind: 'ceo', area: null, fromIso: '2030-03-01', toIso: '2041-01-01' },
@@ -133,7 +120,7 @@ describe('the card of a person', () => {
     expect(screen.getByTestId('person-life').textContent).toBe('11 feb 1983 – 1 gen 2041, 57 anni');
     expect(screen.getByTestId('person-wealth').textContent).toContain('12');
     // Nobody ever knew how good they were, and nobody comes to know it now.
-    expect(screen.queryByTestId('abilities')).toBeNull();
+    expect(screen.queryByTestId('person-skill')).toBeNull();
     expect(screen.queryByTestId('person-roles')).toBeNull();
     const past = within(screen.getByTestId('person-past-roles')).getAllByRole('listitem');
     expect(past.map((r) => r.textContent)).toEqual(['Amministratore delegatoAlfadal 2030 al 2041', 'Dirigente, FinanzaGammadal 2021 al 2025']);
@@ -207,5 +194,25 @@ describe('the ranking by fame', () => {
     }
     expect(screen.getByRole('heading', { name: 'Persone più ricche' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Persona 1' }).getAttribute('href')).toBe('#/persona/101');
+  });
+});
+
+describe('the player’s own standing', () => {
+  test('is on their page: fame, their skill as one figure, their place, and the way to their card', async () => {
+    const { asked } = fakeClient();
+    render(<Character />);
+    const me = personView({ id: 1, name: 'Anna Bruni', isPlayer: true, skillStars: { low: 2.5, high: 2.5 }, fameStars: 1.5, roles: [], attention: 5 });
+    await answerAll(asked, {
+      character: { name: 'Anna Bruni', age: 35, sex: 'f', cash: 0, netWorth: { low: 0, high: 0, exact: true }, lifestyle: 1, salaryM: 0, livingM: 0, lossCarry: 0, taxPaidTotal: 0, negativeMonths: 0 },
+      rules: RULES,
+      fameRanking: { rows: [], me: fameRow(9381, { id: 1, name: 'Anna Bruni', isPlayer: true, fameStars: 1.5 }), total: 9803 },
+      person: me,
+    });
+    const box = screen.getByTestId('standing');
+    expect(box.textContent).toContain('La tua fama1,5 su 5');
+    expect(box.textContent).toContain('Le tue capacità2,5 su 5');
+    expect(box.textContent).toContain('9.381ª su 9.803');
+    expect(box.textContent).toContain('5 su 100');
+    expect(within(box).getByRole('link', { name: 'Apri la tua scheda' }).getAttribute('href')).toBe('#/persona/1');
   });
 });

@@ -34,10 +34,10 @@ describe('who governs a company', () => {
     expect(panel().textContent).not.toMatch(/[{}]|undefined|NaN/);
   });
 
-  test('shows what each can do and how far they may go, their fame as it is, and what each post moves', () => {
+  test('shows the skill of each as a range, their fame as it is, and what each post moves', () => {
     render(<Governance view={governance()} teamCounts />);
     const finance = within(panel()).getByText('Finanza').closest('li')!;
-    expect(finance.textContent).toContain('Capacità3 su 5, può arrivare a 4 · stima incerta, tra 1,5 e 4,5');
+    expect(finance.textContent).toContain('2–3,5 su 5');
     expect(finance.textContent).toContain('2,5 su 5');
     expect(finance.textContent).toContain('Tiene bassi i costi fissi');
     expect(finance.textContent).toContain('€\u00a09.000 al mese');

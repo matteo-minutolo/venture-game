@@ -4,8 +4,7 @@
  * caller passes the raw data to `loadDataPack`.
  */
 import { z } from 'zod';
-import { ABILITIES, SCHOOL_LEVELS } from './types';
-import type { Cents, Course, ExecArea, Fund, InvestorProfile, RoleKind, SchoolLevel, Schooling, SectorPhase, Stage } from './types';
+import type { Cents, Course, ExecArea, Fund, InvestorProfile, RoleKind, SectorPhase, Stage } from './types';
 
 export interface Sector {
   id: string;
@@ -429,89 +428,6 @@ export interface LongParams {
   };
 }
 
-/** [age, value] by ascending age: straight lines in between, and the end values beyond. */
-export type ByAge = [age: number, value: number][];
-
-/** The five abilities of people: where they start from, how they grow and how they fade (see abilities.ts, success.ts). */
-export interface AbilityParams {
-  /** Off in a game begun before abilities were five: everybody keeps the one value they had, for ever. */
-  grows: boolean;
-  /** The ability that neither helps nor holds back a company: that of the average adult. */
-  centre: number;
-  /** The potential people are born with, 0..1: a sum of the parts below, kept within `range`. */
-  birth: {
-    mean: number;
-    /** Spread of the part that a whole family has in common. */
-    sdFamily: number;
-    /** Spread of the part of each ability of each person. */
-    sdEach: number;
-    range: [number, number];
-    /** How many people reach each level of schooling, as parts of 1. */
-    levels: Record<SchoolLevel, number>;
-    /** How much a gifted family counts for the level, beside a draw of the person's own that counts 1. */
-    familyOnLevel: number;
-    /** What schooling adds to every ability... */
-    general: Record<SchoolLevel, number>;
-    /** ...and more to the one they studied for. */
-    field: Record<SchoolLevel, number>;
-    /** What it adds to the ability they are inclined to. */
-    inclination: number;
-    /** Chance that they studied what they are inclined to. */
-    sameAsField: number;
-  };
-  /** The part of their potential that people without a career have reached at each age. */
-  byAge: ByAge;
-  /** The part of what is still missing that schooling gives at once, until the ages in `schoolAheadUntil`: all of it, then nothing. */
-  schoolAhead: Record<SchoolLevel, number>;
-  schoolAheadUntil: [number, number];
-  /** The same, more, in what they studied. */
-  fieldAhead: number;
-  /** Who the player is, until they can choose: their schooling, and what they have more than others in every ability. */
-  player: Schooling & { talent: number };
-  /** Without a post: the part of the distance closed in a year by people run by the game, until each age, once they have had one... */
-  elsewhereY: ByAge;
-  /** ...and by the player. */
-  playerYoungY: ByAge;
-  /** The part of the distance closed by a year in a post. */
-  experienceY: {
-    ceo: number;
-    /** In each area left empty, which the CEO covers. */
-    ceoVacantArea: number;
-    /** In the area of an executive, and in leading. */
-    cLevel: number;
-    cLevelLead: number;
-    chair: number;
-    director: number;
-    /** Times as much in a young company or one in trouble. */
-    hard: number;
-  };
-  /** From this age the distance left narrows by this part of itself a year. */
-  narrowFromAge: number;
-  narrowY: number;
-  /** From this one what they can do falls by this part of itself a year. */
-  fallFromAge: number;
-  fallY: number;
-  /** What counts as a success, and what it is worth. */
-  success: {
-    /** Potential gained at most by one, how many in a life, and the years between two. */
-    raise: number;
-    most: number;
-    restYears: number;
-    /** The part of the distance closed by a success, and by a failure. */
-    learn: number;
-    failureLearn: number;
-    /** Of who leads a company: sales so many times those of two years before, no less than this, after these months in the post. */
-    growthTimes: number;
-    minRevenueY: Cents;
-    minTenureMonths: number;
-    /** Of an investor: so many times the cost, after these days, for no less than this and than this part of their wealth. */
-    gainTimes: number;
-    minHeldDays: number;
-    minGain: Cents;
-    minGainOfWorth: number;
-  };
-}
-
 /** Who works in a company and who sits on its board (see roles.ts, team.ts, board.ts). */
 export interface TeamParams {
   /** Points of attention a post takes from whoever holds it. */
@@ -638,8 +554,6 @@ export interface TeamParams {
     independentMinFame: number;
     /** A CEO who seems worse than this many stars should go, if the company is in trouble too. */
     poorCeoStars: number;
-    /** By how many stars a candidate must seem better than a CEO who is not poor, to be voted in their place. */
-    betterCeoStars: number;
     /**
      * Days after the shareholders or the board have said no to something before the same thing
      * may be asked again in that company, by anybody; and before whoever asked a board for a
@@ -718,12 +632,6 @@ export interface Params {
     holderStarsHalfWidth: number;
     /** Smallest part of a company that lets a shareholder see its stars better than an outsider. */
     holderStarsMinStake: number;
-    /** Who sees from within a company where they hold a post: only the player in games begun before anybody did. */
-    postsSeeWithin: 'all' | 'player';
-    /** Half the width of a range of stars for who holds a post there. */
-    postStarsHalfWidth: number;
-    /** How much wider, on each side, a range of potential is than that of the ability. */
-    potentialExtraHalfWidth: number;
     /**
      * How the revenue of the last 12 months compares with that of the 12 before,
      * told as a class and never as a figure. Growth is a fraction: 1 is twice as much.
@@ -745,7 +653,6 @@ export interface Params {
   model: ModelParams;
   team: TeamParams;
   fame: FameParams;
-  abilities: AbilityParams;
 }
 
 export interface DataPack {
@@ -1114,7 +1021,6 @@ const teamSchema: z.ZodType<TeamParams> = z.strictObject({
       fundSeatMinStake: fraction,
       independentMinFame: fraction,
       poorCeoStars: stars,
-    betterCeoStars: stars,
       askCooldownDays: z.int().min(0).max(360),
       fundExitYears: z.number().positive(),
     })
@@ -1139,52 +1045,6 @@ const fameSchema: z.ZodType<FameParams> = z.strictObject({
   richListPerCompany: z.number().positive(),
   chairShare: fraction,
   execShare: fraction,
-});
-
-const ability = z.enum(ABILITIES);
-const byLevel = <T extends z.ZodType>(of: T) => z.strictObject({ basic: of, diploma: of, degree: of, top: of });
-const byAge = z
-  .array(z.tuple([count, fraction]))
-  .min(1)
-  .refine((points) => points.every(([age], i) => i === 0 || age > points[i - 1]![0]), { error: 'ages are not ascending' });
-
-const abilitySchema: z.ZodType<AbilityParams> = z.strictObject({
-  grows: z.boolean(),
-  centre: fraction,
-  birth: z.strictObject({
-    mean: fraction,
-    sdFamily: fraction,
-    sdEach: fraction,
-    range,
-    levels: byLevel(fraction).refine(
-      ({ basic, diploma, degree, top }) => Math.abs(basic + diploma + degree + top - 1) < 1e-9, { error: 'the levels do not add up to 1' },
-    ),
-    familyOnLevel: nonNegative,
-    general: byLevel(change),
-    field: byLevel(change),
-    inclination: fraction,
-    sameAsField: fraction,
-  }),
-  byAge,
-  schoolAhead: byLevel(fraction),
-  schoolAheadUntil: z.tuple([count, count]).refine(([full, none]) => full < none, { error: 'range minimum is not below its maximum' }),
-  fieldAhead: fraction,
-  player: z.strictObject({ level: z.enum(SCHOOL_LEVELS), field: ability, talent: fraction }),
-  elsewhereY: byAge,
-  playerYoungY: byAge,
-  experienceY: z.strictObject({
-    ceo: fraction, ceoVacantArea: fraction, cLevel: fraction, cLevelLead: fraction, chair: fraction, director: fraction,
-    hard: z.number().min(1),
-  }),
-  narrowFromAge: count,
-  narrowY: fraction,
-  fallFromAge: count,
-  fallY: fraction,
-  success: z.strictObject({
-    raise: fraction, most: count, restYears: nonNegative, learn: fraction, failureLearn: fraction,
-    growthTimes: z.number().min(1), minRevenueY: money, minTenureMonths: count,
-    gainTimes: z.number().min(1), minHeldDays: count, minGain: money, minGainOfWorth: fraction,
-  }),
 });
 
 const paramsSchema: z.ZodType<Params> = z.strictObject({
@@ -1215,9 +1075,6 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
     outsiderStarsHalfWidth: z.number().nonnegative(),
     holderStarsHalfWidth: z.number().nonnegative(),
     holderStarsMinStake: fraction,
-    postsSeeWithin: z.enum(['all', 'player']),
-    postStarsHalfWidth: nonNegative,
-    potentialExtraHalfWidth: nonNegative,
     trend: z
       .strictObject({
         boom: z.number().positive(),
@@ -1230,7 +1087,6 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   model: modelSchema,
   team: teamSchema,
   fame: fameSchema,
-  abilities: abilitySchema,
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({

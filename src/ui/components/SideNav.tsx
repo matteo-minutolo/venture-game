@@ -7,7 +7,7 @@ import { SaveStatus } from './SaveStatus';
 
 /** Screens to come later are left out, not shown as disabled. */
 const PLAYER_ENTRIES = [
-  'overview', 'portfolio', 'market', 'sectors', 'deals', 'decisions', 'news', 'rankings', 'character', 'career', 'games',
+  'overview', 'portfolio', 'market', 'sectors', 'deals', 'decisions', 'news', 'rankings', 'character', 'games',
 ] as const satisfies readonly Screen[];
 /** Who only watches has no affairs of their own. */
 const OBSERVER_ENTRIES = ['market', 'sectors', 'news', 'rankings', 'games'] as const satisfies readonly Screen[];

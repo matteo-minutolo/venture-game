@@ -22,15 +22,13 @@ export interface ActionProps {
 }
 
 /** An operation under way here: the latest, with a link to the list of the others so that the form stays in view. */
-export function Pending({ text, fresh, others, tab, proposal, isHeld = false, onDone }: {
+export function Pending({ text, fresh, others, tab, proposal, onDone }: {
   text: string;
   fresh: string | null;
   others: number;
   /** Where the others are listed. */
   tab: DealsTab;
   proposal: Proposal;
-  /** It cannot be taken back now: the block shown under it says why. */
-  isHeld?: boolean;
   onDone(done: string): void;
 }) {
   const setDealsTab = useStore((s) => s.setDealsTab);
@@ -39,7 +37,7 @@ export function Pending({ text, fresh, others, tab, proposal, isHeld = false, on
     <div className={fresh === null ? 'pending-item' : 'pending-item fresh'}>
       <p role={fresh === null ? undefined : 'status'}>{fresh ?? text}</p>
       <div>
-        <ProposalButton label={it.common.withdraw} className="plain" disabled={isHeld} proposal={proposal} onDone={onDone} />
+        <ProposalButton label={it.common.withdraw} className="plain" proposal={proposal} onDone={onDone} />
         {others > 0 && (
           <Link to="deals" onFollow={() => setDealsTab(tab)}>
             {others === 1 ? otherOne : fill(otherMany, { n: fmtNumber(others) })}

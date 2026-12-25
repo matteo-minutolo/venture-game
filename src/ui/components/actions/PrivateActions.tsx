@@ -11,7 +11,6 @@ import { EstimateText } from '../EstimateText';
 import { costFacts, dividendFact, gainFacts } from '../SaleFacts';
 import { ActionForm, Pending, rateText } from './ActionForm';
 import type { ActionProps } from './ActionForm';
-import { TradingBlock } from './TradingBlock';
 
 const t = it.action;
 
@@ -59,7 +58,6 @@ function Frozen() {
 /** Asks a shareholder to sell. */
 export function OfferAction({ view, row, position, rules, fresh, onDone }: ActionProps) {
   const { sellers, offers, cash } = position;
-  const block = view.tradingBlock;
   const isBusy = (id: Id) => offers.some((o) => o.sellerId === id);
   const [seller, setSeller] = useState<{ holderId: Id; name: string; shares: number } | null>(null);
   const [lost, setLost] = useState<string | null>(null);
@@ -119,9 +117,8 @@ export function OfferAction({ view, row, position, rules, fresh, onDone }: Actio
           onDone={onDone}
         />
       )}
-      {block !== null && <TradingBlock block={block} submit={t.offer} />}
-      {block === null && view.dealFrozen && <Frozen />}
-      {block === null && !view.dealFrozen && (free.length > 0 || lost !== null) && (
+      {view.dealFrozen && <Frozen />}
+      {!view.dealFrozen && (free.length > 0 || lost !== null) && (
         <ActionForm
           submit={t.offer} proposal={proposal} onDone={(done) => onDone(done, true)}
           note={latest === undefined && t.offerNote}
@@ -187,7 +184,6 @@ export function ListingAction({ view, row, position, rules, fresh, onDone }: Act
   const [shares, setShares] = useState<number | null>(null);
   const [price, setPrice] = useState<Cents | null>(null);
   const free = position.shares - position.forSale;
-  const block = view.tradingBlock;
   const stakeOf = (n: number) => fmtStake(n / view.sharesOutstanding);
 
   let proposal: Proposal | null = null;
@@ -238,9 +234,8 @@ export function ListingAction({ view, row, position, rules, fresh, onDone }: Act
           onDone={onDone}
         />
       )}
-      {block !== null && <TradingBlock block={block} submit={t.list} />}
-      {block === null && view.dealFrozen && <Frozen />}
-      {block === null && !view.dealFrozen && free > 0 && (
+      {view.dealFrozen && <Frozen />}
+      {!view.dealFrozen && free > 0 && (
         <ActionForm
           submit={t.list} proposal={proposal} onDone={(done) => onDone(done, true)}
           note={latest === undefined && t.listNote}

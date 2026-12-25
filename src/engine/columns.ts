@@ -70,38 +70,15 @@ const mapped = <T, U>(record: Record<string, T>, f: (value: T) => U): Record<str
 
 /** What is written of a person, in this order. */
 const PERSON_KEYS = [
-  'id', 'firstName', 'lastName', 'sex', 'birthDay', 'deathDay', 'familyId', 'country', 'currency', 'repIndustry', 'repPublic', 'isPlayer',
-] as const satisfies readonly (keyof Person)[];
-/** What only some have: it follows as one more value, a record of what there is, for those who have any. */
-const EXTRA_KEYS = ['schooling', 'flat', 'abilities', 'raises'] as const satisfies readonly (keyof Person)[];
-/** The rows of version 7, the only one before this that wrote people in rows. Frozen. */
-const PERSON_KEYS_7 = [
   'id', 'firstName', 'lastName', 'sex', 'birthDay', 'deathDay', 'familyId', 'country', 'currency', 'skill', 'repIndustry', 'repPublic', 'isPlayer',
-];
+] as const satisfies readonly (keyof Person)[];
 /** The same of the dead who are remembered; relatives nobody has, the last three, are not written. */
 const PAST_KEYS = [
   'id', 'firstName', 'lastName', 'sex', 'birthDay', 'deathDay', 'familyId', 'posts', 'wealth', 'fame', 'why', 'parentIds', 'spouseIds', 'childIds',
 ] as const satisfies readonly (keyof Past)[];
 const RELATIVES = 3;
 
-function packPerson(person: Person): unknown[] {
-  const row: unknown[] = PERSON_KEYS.map((key) => person[key]);
-  const extra = EXTRA_KEYS.filter((key) => person[key] !== undefined);
-  if (extra.length > 0) row.push(Object.fromEntries(extra.map((key) => [key, person[key]])));
-  return row;
-}
-
-/** The person of a row, with the keys in the order in which the world writes them; null if it is not written whole. */
-function unpackPerson(row: unknown[], version: unknown): Record<string, unknown> | null {
-  const keys: readonly string[] = typeof version === 'number' && version <= 7 ? PERSON_KEYS_7 : PERSON_KEYS;
-  const person = Object.fromEntries(keys.map((key, i) => [key, row[i]]));
-  if (row.length === keys.length) return person;
-  const extra = row[keys.length];
-  if (keys !== PERSON_KEYS || row.length !== keys.length + 1 || !isRecord(extra)) return null;
-  const known = EXTRA_KEYS.filter((key) => extra[key] !== undefined);
-  if (known.length === 0 || known.length !== Object.keys(extra).length) return null;
-  return { ...person, ...Object.fromEntries(known.map((key) => [key, extra[key]])) };
-}
+const packPerson = (person: Person) => PERSON_KEYS.map((key) => person[key]);
 
 function packPast(past: Past): unknown[] {
   const row = PAST_KEYS.map((key) => (key === 'posts' ? past.posts.map(toRow) : past[key]));
@@ -137,9 +114,8 @@ export function unpackColumns(raw: Record<string, unknown>): void {
   if (isRecord(raw.persons)) {
     for (const [id, row] of Object.entries(raw.persons)) {
       if (!Array.isArray(row)) continue;
-      const person = unpackPerson(row, raw.version);
-      if (person === null) throw new Error(`person ${id} is not written whole`);
-      raw.persons[id] = person;
+      if (row.length !== PERSON_KEYS.length) throw new Error(`person ${id} is not written whole`);
+      raw.persons[id] = Object.fromEntries(PERSON_KEYS.map((key, i) => [key, row[i]]));
     }
   }
   if (isRecord(raw.past)) {

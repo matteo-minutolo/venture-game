@@ -17,7 +17,7 @@ const KINDS: ProposableKind[] = ['replaceCeo', 'dividend', 'seekSale', 'liquidat
 const BOARD_MATTERS: readonly ProposableKind[] = ['replaceCeo', 'dividend'];
 
 /** Why the proposal cannot be made now, in words. */
-export function whyNot(option: ProposalOption & { available: false }, kind: ProposableKind): string {
+function whyNot(option: ProposalOption & { available: false }, kind: ProposableKind): string {
   if (option.reason === 'cooldown') return t.cooldown[kind];
   if (option.reason !== 'cashBelowReserve') return t.block[option.reason];
   const { months, missing } = option.reserve;

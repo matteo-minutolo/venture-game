@@ -67,8 +67,7 @@ const BEFORE = [
 
 describe('a world without a player', () => {
   for (const { seed, scale, days, created, later } of BEFORE) {
-    // Suspended until the provisional balance of B1 (Task 10b): new people have five abilities, and one draw less.
-    it.skip(`is the one it has always been (seed ${seed}, scale ${scale}, ${days} days)`, () => {
+    it(`is the one it has always been (seed ${seed}, scale ${scale}, ${days} days)`, () => {
       const w = createWorld(pack(), { seed, scale });
       expect(fingerprint(w)).toBe(created);
       advanceDays(w, days);

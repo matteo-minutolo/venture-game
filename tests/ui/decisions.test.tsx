@@ -72,7 +72,7 @@ describe('an open vote', () => {
     ['capitalIncrease', { targetAmount: 500_000_00 }, ['raccogliere €\u00a0500.000']],
     ['dividend', { total: 50_000_00, perShare: 50, myGross: 10_000_00 },
       ['distribuire ai soci €\u00a050.000', 'prima delle imposte€\u00a010.000', 'cassa di oggi€\u00a00,50']],
-    ['replaceCeo', { ceoName: 'Ugo Riva', ceoStarsLow: 2, ceoStarsHigh: 4 }, ['Ugo Riva', '3 su 5 · stima, tra 2 e 4']],
+    ['replaceCeo', { ceoName: 'Ugo Riva', ceoStarsLow: 2, ceoStarsHigh: 4 }, ['Ugo Riva', '2–4 su 5']],
     ['liquidation', { cashPerShareLow: 1_23, cashPerShareHigh: 1_23 }, ['stima~€\u00a025.000', 'stima~€\u00a01,20']],
     ['seekSale', {}, ['qualcuno che compri tutta l’azienda']],
     ['ipo', {}, ['quotarsi in borsa']],

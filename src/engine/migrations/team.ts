@@ -10,16 +10,13 @@ import { hash01 } from '../rng';
 const NOTHING = { idea: 0, seed: 0, early: 0, growth: 0, mature: 0, decline: 0 };
 const NO_COURSE = { growthM: 0, costs: 1, noise: 1 };
 
-/** As they were in version 6; what was added later is given by the steps that follow. */
-type TeamThen = Omit<TeamParams, 'board'> & { board: Omit<TeamParams['board'], 'betterCeoStars'> };
-
 /**
  * The team numbers of a game begun before teams existed: the structures work, the
  * accounts do not move. Who sits where is as shipped with this version; whatever moves
  * money or growth is neutral (no pay, no grants, an empty post covered in full, no
  * effect of anybody's skill or fame, a course that changes nothing).
  */
-export const TEAM_FOR_OLD_GAMES: TeamThen = {
+export const TEAM_FOR_OLD_GAMES: TeamParams = {
   attention: { shareholder: 0, director: 5, chair: 10, cLevel: 50, ceo: 60 },
   attentionPerVacantPost: 10,
   attentionLimit: 100,

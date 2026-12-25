@@ -299,19 +299,17 @@ describe('serialize / deserialize', () => {
       ['a CEO since a day that is not one', (raw) => (raw.companies[company].ceoSinceDay = 'ieri'), `companies.${company}.ceoSinceDay`],
       ['a company with no word about its board', (raw) => delete raw.companies[company].board, `companies.${company}.board`],
       ['a board that is not one', (raw) => (raw.companies[company].board = []), `companies.${company}.board`],
-      ['a board without seats', (raw) => (raw.companies[company].board = { size: 3, chairId: null, chairSinceDay: null, investorRights: [] }), `companies.${company}.board.seats`],
-      ['a board without rights', (raw) => (raw.companies[company].board = { size: 3, chairId: null, chairSinceDay: null, seats: [] }), `companies.${company}.board.investorRights`],
-      ['a seat that is not one', (raw) => (raw.companies[company].board = { size: 3, chairId: null, chairSinceDay: null, seats: [null], investorRights: [] }), `companies.${company}.board.seats.0`],
-      ['a board of no size', (raw) => (raw.companies[company].board = { chairId: null, chairSinceDay: null, seats: [], investorRights: [] }), `companies.${company}.board.size`],
-      ['a board of a size that is not a number', (raw) => (raw.companies[company].board = { size: '3', chairId: null, chairSinceDay: null, seats: [], investorRights: [] }), `companies.${company}.board.size`],
+      ['a board without seats', (raw) => (raw.companies[company].board = { size: 3, chairId: null, investorRights: [] }), `companies.${company}.board.seats`],
+      ['a board without rights', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [] }), `companies.${company}.board.investorRights`],
+      ['a seat that is not one', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [null], investorRights: [] }), `companies.${company}.board.seats.0`],
+      ['a board of no size', (raw) => (raw.companies[company].board = { chairId: null, seats: [], investorRights: [] }), `companies.${company}.board.size`],
+      ['a board of a size that is not a number', (raw) => (raw.companies[company].board = { size: '3', chairId: null, seats: [], investorRights: [] }), `companies.${company}.board.size`],
       ['a Chair who is not a person', (raw) => (raw.companies[company].board = { size: 3, chairId: 'x', seats: [], investorRights: [] }), `companies.${company}.board.chairId`],
-      ['a Chair since a day that is not one', (raw) => (raw.companies[company].board = { size: 3, chairId: 1, chairSinceDay: 'ieri', seats: [{ personId: 1, sinceDay: 0, kind: 'independent', holderId: null }], investorRights: [] }), `companies.${company}.board.chairSinceDay`],
-      ['a board that does not say since when it has its Chair', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [], investorRights: [] }), `companies.${company}.board.chairSinceDay`],
       ['a board with no word about its Chair', (raw) => (raw.companies[company].board = { size: 3, seats: [], investorRights: [] }), `companies.${company}.board.chairId`],
-      ['a seat of no kind', (raw) => (raw.companies[company].board = { size: 3, chairId: null, chairSinceDay: null, seats: [{ personId: 1, sinceDay: 0, holderId: null }], investorRights: [] }), `companies.${company}.board.seats.0.kind`],
-      ['a seat of a kind there is not', (raw) => (raw.companies[company].board = { size: 3, chairId: null, chairSinceDay: null, seats: [{ personId: 1, sinceDay: 0, holderId: null, kind: 'throne' }], investorRights: [] }), `companies.${company}.board.seats.0.kind`],
-      ['a seat that does not say whose it is', (raw) => (raw.companies[company].board = { size: 3, chairId: null, chairSinceDay: null, seats: [{ personId: 1, sinceDay: 0, kind: 'stake' }], investorRights: [] }), `companies.${company}.board.seats.0.holderId`],
-      ['a seat of a holder that is not one', (raw) => (raw.companies[company].board = { size: 3, chairId: null, chairSinceDay: null, seats: [{ personId: 1, sinceDay: 0, kind: 'stake', holderId: 'x' }], investorRights: [] }), `companies.${company}.board.seats.0.holderId`],
+      ['a seat of no kind', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [{ personId: 1, sinceDay: 0, holderId: null }], investorRights: [] }), `companies.${company}.board.seats.0.kind`],
+      ['a seat of a kind there is not', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [{ personId: 1, sinceDay: 0, holderId: null, kind: 'throne' }], investorRights: [] }), `companies.${company}.board.seats.0.kind`],
+      ['a seat that does not say whose it is', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [{ personId: 1, sinceDay: 0, kind: 'stake' }], investorRights: [] }), `companies.${company}.board.seats.0.holderId`],
+      ['a seat of a holder that is not one', (raw) => (raw.companies[company].board = { size: 3, chairId: null, seats: [{ personId: 1, sinceDay: 0, kind: 'stake', holderId: 'x' }], investorRights: [] }), `companies.${company}.board.seats.0.holderId`],
       ['a company with no list of the shares given to its executives', (raw) => delete raw.companies[company].grants, `companies.${company}.grants`],
       ['shares given to executives on no day', (raw) => (raw.companies[company].grants = [{ shares: 5 }]), `companies.${company}.grants.0.day`],
       ['a round that does not say whether it offers a seat', (raw) => delete raw.rounds[round].seatOffered, `rounds.${round}.seatOffered`],
@@ -356,14 +354,12 @@ describe('serialize / deserialize', () => {
     /* eslint-disable @typescript-eslint/no-explicit-any -- damaged saves have no type */
     const world = createWorld(pack, { seed: 2, scale: 0.02 });
     addPlayer(world, PLAYER);
-    const FIVE = [0.5, 0.4, 0.3, 0.2, 0.1];
     it.each<[string, (player: any) => void, string]>([
       ['no career at all', (player) => delete player.careerHistory, 'player.careerHistory'],
       ['a career that is not a list', (player) => (player.careerHistory = {}), 'player.careerHistory'],
       ['a year that is not one', (player) => (player.careerHistory = [null]), 'player.careerHistory.0'],
-      ['a year without its fame', (player) => (player.careerHistory = [{ day: 1, abilities: FIVE }]), 'player.careerHistory.0.fame'],
-      ['a year on a day that is not one', (player) => (player.careerHistory = [{ day: 'ieri', fame: 0.3, abilities: FIVE }]), 'player.careerHistory.0.day'],
-      ['a year with four abilities', (player) => (player.careerHistory = [{ day: 1, personId: 1, fame: 0.3, abilities: FIVE.slice(1) }]), 'player.careerHistory.0.abilities'],
+      ['a year without its fame', (player) => (player.careerHistory = [{ day: 1, skill: 0.5 }]), 'player.careerHistory.0.fame'],
+      ['a year on a day that is not one', (player) => (player.careerHistory = [{ day: 'ieri', fame: 0.3, skill: 0.5 }]), 'player.careerHistory.0.day'],
     ])('%s', (_, damage, named) => {
       const raw = JSON.parse(serialize(world));
       damage(raw.player);
@@ -374,7 +370,7 @@ describe('serialize / deserialize', () => {
 
     it('and opens one that is whole', () => {
       const raw = JSON.parse(serialize(world));
-      raw.player.careerHistory = [{ day: world.day, personId: world.playerId, fame: 0.3, abilities: FIVE }];
+      raw.player.careerHistory = [{ day: world.day, personId: world.playerId, fame: 0.3, skill: 0.5 }];
       expect(deserialize(JSON.stringify(raw)).player!.careerHistory).toHaveLength(1);
     });
     /* eslint-enable @typescript-eslint/no-explicit-any */

@@ -2,7 +2,6 @@
  * The passage of time: calls the steps of every module in a fixed order.
  * Changing the order changes the history of every seed.
  */
-import { stepAbilitiesYear } from './abilities';
 import { followRound, removeIndependent, seatIndependent, setChair, syncBoard } from './board';
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
@@ -27,10 +26,9 @@ import { settleDeath, stepPeopleYear, stepSpendingYear } from './people';
 import { stepPlayerDay, stepPlayerMonth } from './player';
 import { hasOpenRound, maybeProposeRound, openRound, stepRoundsDay } from './rounds';
 import {
-  appointCeo, leaveAllPosts, mayChangeCourse, refillTalent, setCourse, stepCoursesQuarter, stepTeamMonth, wouldLead,
+  appointCeo, leaveAllPosts, mayChangeCourse, refillTalent, setCourse, stepCoursesQuarter, stepTeamMonth,
 } from './team';
-import { rolesOf, stepExperienceYear } from './roles';
-import { stepSuccessYear } from './success';
+import { rolesOf } from './roles';
 import { COURSES } from './types';
 import type { Company, Id, Motion, News, World } from './types';
 import { insertAscending } from './util';
@@ -74,12 +72,7 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
     case 'replaceCeo':
       // Voted against somebody who has gone since: it is not the successor's to answer for.
       if (namesFormerCeo(company, m)) voidMotion(w, m, 'ceoChanged');
-      else {
-        // Whoever was named may have died, or found another post, since: then the company chooses as it always does.
-        const named = m.payload.successorId ?? null;
-        const comes = named !== null && wouldLead(w, company, named);
-        appointCeo(w, company, comes ? named : null, 'dismissed', comes ? null : named);
-      }
+      else appointCeo(w, company, null, 'dismissed');
       break;
     case 'liquidation':
       endCompany(w, company.id, 'liquidated');
@@ -217,8 +210,6 @@ function amendReports(w: World, told: [Motion, News][]): void {
 function stepDay(w: World, boards: Set<Id>): void {
   resetDailyTrading(w);
   stepPricesDay(w);
-  // Before anybody leaves a post today, and after the prices: what people learn moves none.
-  if (isYearStart(w.day)) stepExperienceYear(w);
   const resolved = stepMotionsDay(w, (m, voterId) => voteOfAnyone(w, m, voterId), boards);
   // Before any outcome, which may leave the player without shares.
   const told: [Motion, News][] = [];
@@ -277,8 +268,6 @@ function stepYear(w: World): void {
   for (const personId of died) buryDead(w, personId);
   tidyMemory(w);
   stepSpendingYear(w);
-  stepSuccessYear(w);
-  stepAbilitiesYear(w);
   stepFameYear(w);
   stepFundsYear(w);
   forEachCompany(w, (c) => maybeProposeDividend(w, c));

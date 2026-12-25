@@ -10,7 +10,6 @@ import { Fact } from '../Panel';
 import { costFacts, dividendFact, gainFacts } from '../SaleFacts';
 import { ActionForm, rateText } from './ActionForm';
 import type { ActionProps } from './ActionForm';
-import { TradingBlock } from './TradingBlock';
 
 const t = it.action;
 
@@ -88,7 +87,6 @@ export function MarketAction({ side, price, onDone, ...rest }: ActionProps & { s
     return affordable === 0 ? it.errors.insufficientCash : fill(t.affordable, { n: fmtNumber(affordable) });
   };
   const propose = isBuying ? purchase : sale;
-  const { tradingBlock } = rest.view;
   return (
     <>
       <dl className="pairs">
@@ -99,26 +97,22 @@ export function MarketAction({ side, price, onDone, ...rest }: ActionProps & { s
           <span className="num">{fmtNumber(cap)}</span>
         </Fact>
       </dl>
-      {tradingBlock !== null ? (
-        <TradingBlock block={tradingBlock} submit={isBuying ? t.buy : t.sell} />
-      ) : (
-        <ActionForm
-          submit={isBuying ? t.buy : t.sell}
-          proposal={shares === null ? null : propose({ ...rest, price }, shares)}
-          onDone={onDone}
-          note={rest.rules.dealingCost > 0 ? `${t.capHelp} ${fill(t.dealingCostNote, { rate: fmtStake(rest.rules.dealingCost) })}` : t.capHelp}
-        >
-          <AmountInput
-            label={t.shares}
-            unit="shares"
-            available={available}
-            tooMuch={tooMuch()}
-            fillAll={t.all}
-            echo={(n) => fill(t.marketTotal, { total: fmtExactMoney(n * price) })}
-            onValid={setShares}
-          />
-        </ActionForm>
-      )}
+      <ActionForm
+        submit={isBuying ? t.buy : t.sell}
+        proposal={shares === null ? null : propose({ ...rest, price }, shares)}
+        onDone={onDone}
+        note={rest.rules.dealingCost > 0 ? `${t.capHelp} ${fill(t.dealingCostNote, { rate: fmtStake(rest.rules.dealingCost) })}` : t.capHelp}
+      >
+        <AmountInput
+          label={t.shares}
+          unit="shares"
+          available={available}
+          tooMuch={tooMuch()}
+          fillAll={t.all}
+          echo={(n) => fill(t.marketTotal, { total: fmtExactMoney(n * price) })}
+          onValid={setShares}
+        />
+      </ActionForm>
     </>
   );
 }

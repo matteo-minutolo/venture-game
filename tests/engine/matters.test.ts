@@ -213,7 +213,7 @@ describe('the matters of the board', () => {
     const w = mkWorld(1);
     at(w, LATER);
     const { c, founder } = company(w, { founderPart: 0.8, over: { stage: 'early', history: months(-10_000_00, 3) } });
-    c.board = { size: 3, seats: [], chairId: null, chairSinceDay: null, investorRights: [] };
+    c.board = { size: 3, seats: [], chairId: null, investorRights: [] };
     give(w, c.id, 20_000_00);
     expect(bodyOf(w, c.id, 'capitalIncrease')).toBe('assembly');
     const m = maybeProposeRound(w, c)!;
@@ -516,7 +516,7 @@ describe('each quarter', () => {
     const w = mkWorld(1);
     at(w, '2027-04-01');
     const { c } = company(w, { over: { stage: 'early', course: 'growth', history: months(-10_000_00, 3) } });
-    c.board = { size: 3, seats: [], chairId: null, chairSinceDay: null, investorRights: [] };
+    c.board = { size: 3, seats: [], chairId: null, investorRights: [] };
     give(w, c.id, 30_000_00);
     stepBoardsQuarter(w);
     expect(motionsOf(w, c, 'appointIndependent')).toHaveLength(1);

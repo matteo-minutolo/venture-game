@@ -12,7 +12,6 @@ import { Fact } from '../Panel';
 import { RoundTerms } from '../RoundTerms';
 import { ActionForm, Pending } from './ActionForm';
 import type { ActionProps } from './ActionForm';
-import { TradingBlock } from './TradingBlock';
 
 const t = it.action;
 
@@ -96,7 +95,7 @@ function partText(part: number): string {
 }
 
 /** Puts money in the open round of a company. */
-export function RoundAction({ view, round, position, rules, fresh, onDone }: ActionProps & { round: RoundView }) {
+export function RoundAction({ round, position, rules, fresh, onDone }: ActionProps & { round: RoundView }) {
   const [amount, setAmount] = useState<number | null>(null);
   /** Null until the player touches the box: it then says what they have asked already. */
   const [chosen, setWantsSeat] = useState<boolean | null>(null);
@@ -104,7 +103,6 @@ export function RoundAction({ view, round, position, rules, fresh, onDone }: Act
   const asksSeat = round.seat.offered && wantsSeat;
   const part = partOf(round.seat.minPart);
   const isTooLittle = asksSeat && amount !== null && !isEnoughForSeat(round, amount);
-  const block = view.tradingBlock;
   // An earlier subscription comes back when a new one takes its place.
   const available = position.cash + round.myCommitment;
   const echo = (value: number) => {
@@ -131,40 +129,35 @@ export function RoundAction({ view, round, position, rules, fresh, onDone }: Act
           others={0}
           tab="subscriptions"
           proposal={withdrawSubscription(round, position.cash)}
-          isHeld={block !== null}
           onDone={onDone}
         />
       )}
-      {block !== null ? (
-        <TradingBlock block={block} submit={t.subscribe} />
-      ) : (
-        <ActionForm
-          submit={t.subscribe}
-          proposal={amount === null ? null : subscription(round, position.cash, amount, asksSeat, rules.stakePerSeat)}
-          onDone={(done) => onDone(done, true)}
-          // The warning takes the place of the other: the confirmation says both.
-          note={isTooLittle ? (
-            <p className="seat-warning" role="status">
-              {fill(t.seatTooLittle, { part })}
-            </p>
-          ) : round.myCommitment === 0 && fill(t.roundShortNote, { part: partText(rules.roundMinFill) })}
-        >
-          <AmountInput
-            label={t.amount}
-            available={available}
-            check={(value) => refusalOf(round, value)}
-            echo={echo}
-            onValid={setAmount}
-            // Beside the label, where it takes no room: what it means is said once it is ticked.
-            hint={round.seat.offered && (
-              <label className="check seat-check" title={fill(t.seatHint, { part })}>
-                <input type="checkbox" checked={wantsSeat} onChange={(e) => setWantsSeat(e.target.checked)} />
-                {t.seatAsk}
-              </label>
-            )}
-          />
-        </ActionForm>
-      )}
+      <ActionForm
+        submit={t.subscribe}
+        proposal={amount === null ? null : subscription(round, position.cash, amount, asksSeat, rules.stakePerSeat)}
+        onDone={(done) => onDone(done, true)}
+        // The warning takes the place of the other: the confirmation says both.
+        note={isTooLittle ? (
+          <p className="seat-warning" role="status">
+            {fill(t.seatTooLittle, { part })}
+          </p>
+        ) : round.myCommitment === 0 && fill(t.roundShortNote, { part: partText(rules.roundMinFill) })}
+      >
+        <AmountInput
+          label={t.amount}
+          available={available}
+          check={(value) => refusalOf(round, value)}
+          echo={echo}
+          onValid={setAmount}
+          // Beside the label, where it takes no room: what it means is said once it is ticked.
+          hint={round.seat.offered && (
+            <label className="check seat-check" title={fill(t.seatHint, { part })}>
+              <input type="checkbox" checked={wantsSeat} onChange={(e) => setWantsSeat(e.target.checked)} />
+              {t.seatAsk}
+            </label>
+          )}
+        />
+      </ActionForm>
     </>
   );
 }

@@ -13,7 +13,7 @@ import { issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import { fameOf, fameStars } from '../../src/engine/fame';
 import { castVote, deferItem, isBoardVoting, openMotion } from '../../src/engine/governance';
-import { abilityStars } from '../../src/engine/knowledge';
+import { skillStars } from '../../src/engine/knowledge';
 import { transfer } from '../../src/engine/ledger';
 import { addNews } from '../../src/engine/news';
 import { addPlayer, applyCommand } from '../../src/engine/player';
@@ -28,7 +28,7 @@ import {
   companyView, dealsView, decisionsView, headerView, newsView, overviewView, rulesView,
 } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
-import { mkBoard, mkCompany, mkFund, mkPerson, mkTeam, payTeam, PLAYER, runDays, withPlayer, setSkill } from './helpers';
+import { mkBoard, mkCompany, mkFund, mkPerson, mkTeam, payTeam, PLAYER, runDays, withPlayer } from './helpers';
 
 const TOTAL = 100_000;
 const give = (w: World, id: Id, cash: Cents) => transfer(w, WORLD, id, cash, 'seed');
@@ -57,7 +57,7 @@ function company(w: World, founderPart: number, holders: [Id, number][] = [], ov
 }
 
 /** Everything a view may never carry: what is hidden of a person, of a company, of a board. */
-const HIDDEN_KEYS = ['"flat":', '"raises":', '"inclination":', '"repIndustry":', '"repPublic":', '"quality":', '"marketView":', '"nameFactor":', '"maturity":', '"votes":', '"backers":'];
+const HIDDEN_KEYS = ['"skill":', '"repIndustry":', '"repPublic":', '"quality":', '"marketView":', '"nameFactor":', '"maturity":', '"votes":', '"backers":'];
 function expectNothingHidden(view: unknown, what: string): void {
   const text = JSON.stringify(view);
   for (const key of HIDDEN_KEYS) expect(text.includes(key), `${what} carries ${key}`).toBe(false);
@@ -127,7 +127,7 @@ describe('who governs a company', () => {
         const { ceo, execs } = view.governance!;
         for (const exec of [ceo, ...Object.values(execs)]) {
           if (exec === null) continue;
-          expect(exec.ability.range.high - exec.ability.range.low).toBeGreaterThanOrEqual(1);
+          expect(exec.stars.high - exec.stars.low).toBeGreaterThanOrEqual(1);
           seen += 1;
         }
         expectNothingHidden(view, `company ${id} for ${obs}`);
@@ -137,7 +137,7 @@ describe('who governs a company', () => {
     for (const obs of [player, WORLD]) {
       for (const id of Object.keys(w.persons).slice(0, 300).map(Number)) {
         const card = personView(w, obs, id)!;
-        if (id !== obs) for (const { range } of card.abilities) expect(range.high - range.low).toBeGreaterThanOrEqual(1);
+        if (id !== obs) expect(card.skillStars!.high - card.skillStars!.low).toBeGreaterThanOrEqual(1);
         expectNothingHidden(card, `person ${id} for ${obs}`);
       }
       expectNothingHidden(fameRankingView(w, obs, 100), 'the fame ranking');
@@ -152,16 +152,16 @@ describe('who governs a company', () => {
     const outside = governanceView(w, player, c);
     for (const [i, area] of (['finance', 'operations', 'commercial', 'product'] as const).entries()) {
       // From outside the player sees what everybody sees: one public opinion, not a second draw of their own.
-      expect(outside.execs[area]!.ability.range).toEqual(abilityStars(w, WORLD, team[i]!.id, area));
+      expect(outside.execs[area]!.stars).toEqual(skillStars(w, WORLD, team[i]!.id));
     }
-    expect(outside.ceo!.ability.range).toEqual(abilityStars(w, WORLD, c.ceoId, 'lead'));
+    expect(outside.ceo!.stars).toEqual(skillStars(w, WORLD, c.ceoId));
     // With 2% they see through their own eyes, at a level of its own.
     issueShares(w, c.id, player, 2_041);
     const within = governanceView(w, player, c);
     const persons = [c.ceoId, ...team.map((p) => p.id)];
     const views = [within.ceo!, within.execs.finance!, within.execs.operations!, within.execs.commercial!, within.execs.product!];
-    persons.forEach((id, i) => expect(views[i]!.ability.range).toEqual(abilityStars(w, player, id, views[i]!.ability.ability)));
-    expect(persons.some((id) => JSON.stringify(abilityStars(w, player, id, 'lead')) !== JSON.stringify(abilityStars(w, WORLD, id, 'lead')))).toBe(true);
+    persons.forEach((id, i) => expect(views[i]!.stars).toEqual(skillStars(w, player, id)));
+    expect(persons.some((id) => JSON.stringify(skillStars(w, player, id)) !== JSON.stringify(skillStars(w, WORLD, id)))).toBe(true);
   });
 
   it('keeps pay for shareholders', () => {
@@ -245,9 +245,9 @@ describe('the card of a person', () => {
 
   it('tells only the player their own skill exactly', () => {
     const { w, player } = world();
-    setSkill(w.persons[player]!, 0.6);
-    expect(personView(w, player, player)!.abilities[0]!.range).toEqual({ low: 3.5, high: 3.5 });
-    const seen = personView(w, WORLD, player)!.abilities[0]!.range;
+    w.persons[player]!.skill = 0.6;
+    expect(personView(w, player, player)!.skillStars).toEqual({ low: 3.5, high: 3.5 });
+    const seen = personView(w, WORLD, player)!.skillStars!;
     expect(seen.high - seen.low).toBeGreaterThanOrEqual(1);
     const dead = mkPerson(w, { deathDay: w.day - 10 });
     expect(personView(w, player, dead.id)).toMatchObject({ alive: false, roles: [] });

@@ -1,14 +1,10 @@
 /**
  * Who holds which post: the index by person of what companies say (`ceoId`,
  * `execs`, `board`), and what the posts cost in attention. This is the only
- * module that writes `World.roles`. A post that ends is noted in the career of who held
- * it, and each has taught them something by then.
+ * module that writes `World.roles`. A post that ends is noted in the career of who held it.
  */
-import { learn, startCareer } from './abilities';
-import { dayFromIso, ymd } from './calendar';
 import { meet, meetThoseOf, noteCareer } from './careers';
-import { ABILITIES } from './types';
-import type { Ability, Company, Day, ExecArea, Id, Role, RoleKind, Seat, Stage, World } from './types';
+import type { Company, ExecArea, Id, Role, RoleKind, Seat, World } from './types';
 
 /** The order of the posts of a person within one company. */
 const KINDS: readonly RoleKind[] = ['shareholder', 'director', 'chair', 'cLevel', 'ceo'];
@@ -28,11 +24,6 @@ const isPost = (r: Role, companyId: Id, kind: RoleKind, area: ExecArea | null) =
 /** The posts of a person, by ascending company, then kind, then area. */
 export function rolesOf(w: World, personId: Id): readonly Role[] {
   return w.roles[personId] ?? NONE;
-}
-
-/** Whether the person has a post in the company: CEO, executive, Chair, or a seat on the board where they sit themself. */
-export function holdsPost(w: World, personId: Id, companyId: Id): boolean {
-  return rolesOf(w, personId).some((role) => role.companyId === companyId);
 }
 
 /** Who sits on the board of the company, in the order of the seats; nobody without a board. */
@@ -64,7 +55,6 @@ export function addRole(w: World, role: Role): void {
   }
   const at = posts.findIndex((r) => compareRoles(r, role) > 0);
   posts.splice(at === -1 ? posts.length : at, 0, { ...role });
-  startCareer(w, personId);
   const { playerId } = w;
   const company = w.companies[companyId];
   if (playerId === null || company === undefined) return;
@@ -82,9 +72,6 @@ export function removeRole(
     throw new Error(`person ${personId} holds no ${kind} post in company ${companyId}`);
   }
   const company = w.companies[companyId];
-  // Whoever takes or leaves the chair goes on sitting there: the year of that seat is counted once, when it ends.
-  const stays = (kind === 'director' || kind === 'chair') && company !== undefined && seatOf(company, personId) !== null;
-  if (!stays) creditExperience(w, personId, [posts[at]!]);
   if (company !== undefined) noteCareer(w, posts[at]!, company);
   if (posts.length === 1) delete w.roles[personId];
   else posts.splice(at, 1);
@@ -98,120 +85,11 @@ export function clearCompanyRoles(w: World, c: Company): void {
   for (const personId of people) {
     const posts = w.roles[personId];
     if (posts === undefined) continue;
-    const ending = posts.filter((role) => role.companyId === c.id);
-    creditExperience(w, personId, ending);
-    for (const role of ending) noteCareer(w, role, c);
+    for (const role of posts) if (role.companyId === c.id) noteCareer(w, role, c);
     const kept = posts.filter((r) => r.companyId !== c.id);
     if (kept.length === 0) delete w.roles[personId];
     else w.roles[personId] = kept;
   }
-}
-
-const HARD_STAGES: readonly Stage[] = ['idea', 'seed', 'early'];
-
-const yearStart = (day: Day): Day => dayFromIso(`${ymd(day).y}-01-01`);
-
-/** What a post teaches in one ability in a year at it: a part of the distance left, since a day. */
-interface Lesson {
-  ability: Ability;
-  part: number;
-  /** How much more it teaches as the first of all the posts somebody has: that of one post alone counts. */
-  asFirst: number;
-  since: Day;
-  /** In a young company, or one in trouble, the same time teaches more. */
-  isHard: boolean;
-}
-
-/**
- * What the post teaches. A seat on a board or a chair has a rate of its own if it is the post
- * that teaches most; beside another it adds only the part of what a CEO learns that the
- * attention it takes is of a CEO's. The days before a Chair was elected count as those of a
- * plain seat.
- */
-function lessonsOf(w: World, { personId, companyId, kind, area, sinceDay }: Role): Lesson[] {
-  const { abilities: { experienceY }, team: { attention } } = w.pack.params;
-  const c = w.companies[companyId];
-  const isHard = c !== undefined && (HARD_STAGES.includes(c.stage) || c.distressMonths > 0);
-  const lesson = (ability: Ability, part: number, asFirst = 0, since = sinceDay): Lesson =>
-    ({ ability, part, asFirst, since, isHard });
-  const [seat, chair] = [attention.director, attention.chair].map((points) => experienceY.ceo * points / attention.ceo) as [number, number];
-  const sitting = lesson('lead', seat, experienceY.director - seat);
-  switch (kind) {
-    case 'cLevel':
-      return [lesson(area!, experienceY.cLevel), lesson('lead', experienceY.cLevelLead)];
-    case 'ceo':
-      return [
-        lesson('lead', experienceY.ceo),
-        ...ABILITIES.filter((ability) => ability !== 'lead' && c !== undefined && c.execs[ability] === null)
-          .map((ability) => lesson(ability, experienceY.ceoVacantArea)),
-      ];
-    case 'director':
-      return [sitting];
-    case 'chair': {
-      const elected = c?.board?.chairId === personId ? c.board.chairSinceDay ?? sinceDay : sinceDay;
-      // The chair takes the place of the seat: what it adds to it, and the greater rate as the first.
-      return [sitting, lesson('lead', chair - seat, experienceY.chair - chair, elected)];
-    }
-    case 'shareholder':
-      return [];
-  }
-}
-
-/**
- * A day of lessons in one ability: the post that teaches most as the first, the others by their
- * part; never more than a whole post of its kind teaches (`most`), the hardest counted first.
- * One post more never makes it less.
- */
-function dayOf(lessons: readonly Lesson[], most: number, hard: number): number {
-  const sum = (isHard: boolean) => lessons.reduce((total, one) => total + (one.isHard === isHard ? one.part : 0), 0);
-  const [hardParts, otherParts] = [sum(true), sum(false)];
-  return lessons.reduce((best, first) => {
-    const fromHard = Math.min(most, hardParts + (first.isHard ? first.asFirst : 0));
-    return Math.max(best, hard * fromHard + Math.min(most - fromHard, otherParts + (first.isHard ? 0 : first.asFirst)));
-  }, 0);
-}
-
-/** What those posts, held together, have taught in the ability from `from`, 1 January, or since each began, to today. */
-function taughtBy(lessons: readonly Lesson[], w: World, ability: Ability, from: Day): number {
-  const { ceo, cLevel, hard } = w.pack.params.abilities.experienceY;
-  const most = ability === 'lead' ? ceo : cLevel;
-  const about = lessons.filter((one) => one.ability === ability && one.since < w.day);
-  const starts = [...new Set(about.map(({ since }) => Math.max(from, since)))].sort((a, b) => a - b);
-  let sum = 0;
-  starts.forEach((start, i) => {
-    sum += dayOf(about.filter(({ since }) => since <= start), most, hard) * ((starts[i + 1] ?? w.day) - start);
-  });
-  return sum / (yearStart(from + 366) - from);
-}
-
-/**
- * What the posts that end, all of the same person, have taught them since `from`: what all
- * their posts have together, less what those they keep have, which is counted when they end or
- * the year does. So a year teaches the same in whatever order they leave, and never more than
- * one whole post; and less to whoever has more to do than anybody can.
- */
-function creditFrom(w: World, personId: Id, ending: readonly Role[], from: Day): void {
-  const all = rolesOf(w, personId);
-  const before = all.flatMap((role) => lessonsOf(w, role));
-  const after = all.filter((role) => !ending.includes(role)).flatMap((role) => lessonsOf(w, role));
-  const focus = focusOf(w, personId);
-  for (const ability of ABILITIES) {
-    const part = taughtBy(before, w, ability, from) - taughtBy(after, w, ability, from);
-    if (part > 0) learn(w, personId, ability, focus * part);
-  }
-}
-
-/** Experience of posts of one person that end today, which they still hold: since the last 1 January, or their first day if later. */
-function creditExperience(w: World, personId: Id, ending: readonly Role[]): void {
-  if (w.pack.params.abilities.grows) creditFrom(w, personId, ending, yearStart(w.day));
-}
-
-/** Each 1 January, before anybody leaves a post that day: what the year just ended has taught to whoever holds one. */
-export function stepExperienceYear(w: World): void {
-  if (!w.pack.params.abilities.grows) return;
-  const from = yearStart(w.day - 1);
-  // Each on their own: the order of the people does not matter.
-  for (const key in w.roles) creditFrom(w, Number(key), w.roles[key]!, from);
 }
 
 /**
@@ -248,4 +126,25 @@ export function canTake(w: World, personId: Id, kind: RoleKind, companyId: Id): 
   const seat = kind === 'ceo' && rolesOf(w, personId).some((r) => isPost(r, companyId, 'director', null));
   const saved = seat && w.companies[companyId]?.ceoId !== personId ? attention.director : 0;
   return attentionOf(w, personId) + more - saved <= attentionLimit;
+}
+
+/** Skill of somebody average, and of a company that nobody leads. */
+export const AVERAGE_SKILL = 0.5;
+
+/** Skill of whoever leads the company, as far as their attention reaches; that of somebody average if nobody does. */
+export function leadSkill(w: World, c: Company): number {
+  const ceo = w.persons[c.ceoId];
+  return ceo === undefined ? AVERAGE_SKILL : ceo.skill * focusOf(w, c.ceoId);
+}
+
+/**
+ * Skill a company gets in an area, 0..1: its executive's, as far as their attention
+ * reaches, or, with the post empty, a part of the CEO's, who covers it. Here, with
+ * attention, and not in team.ts: the month of a company reads it, and must not
+ * depend on how people come and go.
+ */
+export function areaSkill(w: World, c: Company, area: ExecArea): number {
+  const exec = c.execs[area];
+  if (exec === null) return w.pack.params.team.vacantEffect * leadSkill(w, c);
+  return (w.persons[exec.personId]?.skill ?? AVERAGE_SKILL) * focusOf(w, exec.personId);
 }

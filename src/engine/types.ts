@@ -19,18 +19,6 @@ export type Stage = 'idea' | 'seed' | 'early' | 'growth' | 'mature' | 'decline';
 export type RoleKind = 'shareholder' | 'director' | 'chair' | 'cLevel' | 'ceo';
 /** What a first-level executive looks after. */
 export type ExecArea = 'finance' | 'operations' | 'commercial' | 'product';
-/** What a person can be good at: leading, and each of the areas of an executive. */
-export type Ability = 'lead' | ExecArea;
-/** In this order wherever the five are listed. */
-export const ABILITIES: readonly Ability[] = ['lead', 'finance', 'operations', 'commercial', 'product'];
-export type SchoolLevel = 'basic' | 'diploma' | 'degree' | 'top';
-/** From the shortest studies to the longest. */
-export const SCHOOL_LEVELS: readonly SchoolLevel[] = ['basic', 'diploma', 'degree', 'top'];
-export interface Schooling {
-  level: SchoolLevel;
-  /** What they studied for; also what they know best. */
-  field: Ability;
-}
 /** What a company is steered for: growing, or making money, or something of both. */
 export type Course = 'growth' | 'balance' | 'profit';
 /** Payloads carry the index. */
@@ -50,21 +38,13 @@ export interface Person {
   familyId: Id;
   country: string;
   currency: string;
+  /** 0..1, hidden. */
+  skill: number;
   /** 0..1: fame in the business world, public (see fame.ts). */
   repIndustry: number;
   /** 0..1, stored, unused in this layer. */
   repPublic: number;
   isPlayer: boolean;
-  // What follows is there only for who has it, and hidden but for the schooling. Without it
-  // the abilities of a person are worked out from their id (see abilities.ts).
-  /** Schooling that was chosen and not drawn: the player's. */
-  schooling?: Schooling;
-  /** In a game begun before abilities were five: the one value they all have, for ever. */
-  flat?: number;
-  /** Ten numbers 0..1 with four decimals: the five abilities of today, then how far each may go. From their first post on. */
-  abilities?: number[];
-  /** Results that raised how far they may go: how many, and the day of the last. */
-  raises?: { n: number; day: Day };
 }
 
 /** A post somebody held; the name of the company is copied, for the company may be forgotten. */
@@ -155,8 +135,6 @@ export interface Board {
   size: number;
   seats: Seat[];
   chairId: Id | null;
-  /** The day they became Chair, which may come long after that of their seat; null without one. */
-  chairSinceDay: Day | null;
   investorRights: InvestorRight[];
 }
 
@@ -477,8 +455,8 @@ export type Field = 'revenueY' | 'profitY' | 'cash' | 'valuation';
 /** How the revenue of a company is going, year on year, as far as an observer can tell. */
 export type Trend = 'boom' | 'growing' | 'flat' | 'shrinking';
 
-/** How close the observer is to a company; `insider` is who has a post there, with or without shares. */
-export type Access = 'holder' | 'insider' | 'listed' | 'outsider';
+/** How close the observer is to a company. */
+export type Access = 'holder' | 'listed' | 'outsider';
 
 /** State of the sfc32 generator: four unsigned 32-bit integers. */
 export interface Rng {
@@ -589,8 +567,8 @@ export interface PlayerState {
   netWorthHistory: { day: Day; value: Cents }[];
   /** The same each 1 January, for ever. */
   longWorth: { day: Day; value: Cents }[];
-  /** One point each 1 January, for ever, and whom it is about: a dynasty is played by several people. `abilities`: the five of that day. */
-  careerHistory: { day: Day; personId: Id; fame: number; abilities: number[] }[];
+  /** One point each 1 January, for ever, and whom it is about: a dynasty is played by several people. */
+  careerHistory: { day: Day; personId: Id; fame: number; skill: number }[];
 }
 
 /** A larger world would take minutes for a day; those of the game are of 1, and the tests go up to 25. */
@@ -712,7 +690,7 @@ export interface PlayerSetup {
   start: 'modest' | 'medium' | 'large';
 }
 
-/** What the player asks the engine to do (see commands.ts). */
+/** What the player asks the engine to do (see player.ts). */
 export type Command =
   | { c: 'subscribeRound'; roundId: Id; amount: Cents; wantsSeat?: boolean }
   | { c: 'cancelSubscription'; roundId: Id }
@@ -725,30 +703,14 @@ export type Command =
   | { c: 'refuseBid'; bidId: Id }
   | { c: 'setLifestyle'; level: 0 | 1 | 2 }
   | { c: 'castVote'; motionId: Id; vote: 'yes' | 'no' }
-  /** `personId`: the independent to remove; whom to appoint as CEO; and, from a Chair, whom to appoint as independent. */
   | { c: 'proposeMotion'; companyId: Id; kind: ProposableKind; personId?: Id }
   | { c: 'proposeCourse'; companyId: Id; course: Course }
-  | { c: 'standForChair'; companyId: Id }
-  | { c: 'leaveSeat'; companyId: Id; what: 'chair' | 'seat' }
-  | { c: 'deferItem'; motionId: Id }
-  /** All the open items of the board, in the order in which the Chair wants them carried out. */
-  | { c: 'orderItems'; companyId: Id; motionIds: Id[] }
   | { c: 'setAutoPause'; on: boolean }
   | { c: 'setPauseThreshold'; stake: number };
 
 export type ErrorCode =
   | 'gameOver' | 'invalidAmount' | 'insufficientCash' | 'insufficientShares' | 'belowMinTicket'
   | 'roundClosed' | 'notListed' | 'volumeCap' | 'notFound' | 'notAllowed' | 'alreadyOpen'
-  | 'buyerShort' | 'insiderPeriod' | 'tooLate' | 'alreadyDeferred' | 'protected';
-
-/**
- * Why whoever has a post in a company may not trade its shares now: a listed company in the days of
- * the quarter in which they know what the others do not, an item that waits for their decision, or
- * a company that may be overtaken, listed or not.
- */
-export type TradeBlock = 'quarter' | 'item' | 'atRisk';
-
-/** Why a director may not stand for Chair now: an election already waits for the board, or it refused them lately. */
-export type StandingBlock = 'alreadyOpen' | 'cooldown';
+  | 'buyerShort';
 
 export type CommandResult = { ok: true } | { ok: false; error: ErrorCode };

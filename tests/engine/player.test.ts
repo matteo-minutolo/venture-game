@@ -80,8 +80,7 @@ const reservation = (w: World, seller: Id, c: Company) =>
 const newsOf = (w: World, kind: string) => w.news.filter((n) => n.kind === kind);
 
 describe('a world without a player', () => {
-  // Suspended until the provisional balance of B1 (Task 10b): new people have five abilities, and one draw less.
-  it.skip.each([
+  it.each([
     [1, 400, 'c030116af5d6645d343d2d70f8afe08e587f6ce158b38d940a725cd8d5a82453'],
     [7, 1200, '883cd016c23eae201916f4c8b8d022c3134ed5687fb20f8f35a3dd1daa2af46c'],
   ])('lives the same life until its rules change on purpose (seed %i)', (seed, days, hash) => {

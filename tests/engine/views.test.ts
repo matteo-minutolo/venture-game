@@ -65,7 +65,7 @@ describe('views', () => {
     const v = companyView(w, outsider, priv.id);
     const json = JSON.stringify(v);
     expect(json).not.toContain('"quality":');
-    for (const hidden of ['"flat":', '"abilities":[0', '"inclination":']) expect(json).not.toContain(hidden);
+    expect(json).not.toContain('"skill":');
     expect(json).not.toContain(String(trueValuation(w, priv)));
     expect(v.history).toBeNull();
     expect(v.price).toBeNull();
@@ -129,7 +129,7 @@ describe('views', () => {
       yesShare: 0, noShare: 0,
       summary: { total: 5_000_00, perShare: 0, myGross: 0 }, status: 'open', voidWhy: null,
       body: 'assembly', votingFromIso: '2027-05-15', waitsForMeeting: false, deferred: false, askedByMost: false, seats: null, heads: null,
-      myVotes: 0, boardVotes: null, heldForBoardVote: false, deferral: null,
+      myVotes: 0, boardVotes: null, heldForBoardVote: false,
     }]);
     expect(companyView(w, outsider, priv.id).openRound!.myPreemption).toBe(0);
   });
@@ -320,7 +320,7 @@ describe('views', () => {
     expect(page.profitY).toEqual(estimate(w, WORLD, priv, 'profitY'));
     expect(page.cash).toEqual(estimate(w, WORLD, priv, 'cash'));
     expect(page.qualityStars).toEqual(stars(w, WORLD, priv, 'quality'));
-    expect(page.governance!.ceo!.ability.range).toEqual(stars(w, WORLD, priv, 'ceo'));
+    expect(page.ceo!.stars).toEqual(stars(w, WORLD, priv, 'ceo'));
   });
 
   it('ends the valuation history of a holder at the estimate shown', () => {

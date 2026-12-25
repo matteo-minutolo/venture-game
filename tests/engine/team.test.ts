@@ -1,7 +1,6 @@
 /** Those at the top of a company: who is open to a post, who is hired, paid, dismissed and taken away. */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { setChair } from '../../src/engine/board';
-import { abilityOf } from '../../src/engine/abilities';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { addMonths, dayFromIso } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
@@ -9,29 +8,23 @@ import { loadDataPack, sectorById } from '../../src/engine/datapack';
 import { fameOf } from '../../src/engine/fame';
 import { monthlyCosts, runwayMonths, stepCompanyMonth } from '../../src/engine/financials';
 import { checkInvariants } from '../../src/engine/invariants';
-import { abilityStars } from '../../src/engine/knowledge';
+import { skillStars } from '../../src/engine/knowledge';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { endCompany, stepFoundingMonth } from '../../src/engine/lifecycle';
 import { settleDeath } from '../../src/engine/people';
 import { addRole, attentionOf, rolesOf } from '../../src/engine/roles';
 import {
-  appeal, appointCeo, areaSkill, EXEC_AREAS, findCandidates, hireBest, hireExec, leadSkill, leaveAllPosts,
+  appeal, appointCeo, areaSkill, EXEC_AREAS, findCandidates, hireExec, leadSkill, leaveAllPosts,
   refillTalent, rejoinTalent, salaryFor, shedOverload, stepTeamMonth, teamPayM, vacate,
 } from '../../src/engine/team';
 import { advanceDays } from '../../src/engine/tick';
-import { ABILITIES, WORLD } from '../../src/engine/types';
-import type { Ability, Board, Company, ExecArea, Id, MonthPoint, Person, World } from '../../src/engine/types';
+import { WORLD } from '../../src/engine/types';
+import type { Board, Company, ExecArea, Id, MonthPoint, Person, World } from '../../src/engine/types';
 import { staffIn, trueValuation } from '../../src/engine/valuation';
 import { createWorld } from '../../src/engine/worldgen';
-import { mkBoard, mkCompany, mkPerson, mkWorld, setSkill, withPlayer } from './helpers';
+import { mkBoard, mkCompany, mkPerson, mkWorld, withPlayer } from './helpers';
 
-// Itself, and it remembers what it was asked.
-vi.mock('../../src/engine/knowledge', async (original) => {
-  const knowledge = await original<typeof import('../../src/engine/knowledge')>();
-  return { ...knowledge, abilityStars: vi.fn(knowledge.abilityStars) };
-});
-
-const EMPTY_BOARD = (): Board => ({ size: 3, seats: [], chairId: null, chairSinceDay: null, investorRights: [] });
+const EMPTY_BOARD = (): Board => ({ size: 3, seats: [], chairId: null, investorRights: [] });
 const middle = ({ low, high }: { low: number; high: number }) => (low + high) / 2;
 
 /** A world in which nobody leaves by chance, so that each test sees only what it asks for. */
@@ -138,7 +131,7 @@ describe('pay', () => {
     const c = mkCompany(w, { stage: 'growth' });
     const poor = Array.from({ length: 60 }, () => mkPerson(w, { skill: 0.2 }).id);
     const good = Array.from({ length: 60 }, () => mkPerson(w, { skill: 0.9 }).id);
-    const seen = (id: Id) => JSON.stringify((['lead', 'finance'] as const).map((ability) => abilityStars(w, WORLD, id, ability)));
+    const seen = (id: Id) => JSON.stringify(skillStars(w, WORLD, id));
     const twin = poor.map((a) => [a, good.find((b) => seen(b) === seen(a))] as const).find(([, b]) => b !== undefined);
     expect(twin).toBeDefined();
     const [a, b] = twin!;
@@ -148,11 +141,10 @@ describe('pay', () => {
     // The figure of the stage for three stars, 15% more or less for each star.
     const { execSalaryM, salaryPerStar } = w.pack.params.team;
     for (const id of [...poor, ...good]) {
-      const stars = middle(abilityStars(w, WORLD, id, 'product'));
+      const stars = middle(skillStars(w, WORLD, id));
       expect(salaryFor(w, c, id, 'product')).toBe(Math.round(execSalaryM.growth * (1 + salaryPerStar * (stars - 3))));
     }
-    const looks = (id: Id) => middle(abilityStars(w, WORLD, id, 'product'));
-    const byStars = [...poor, ...good].sort((x, y) => looks(x) - looks(y));
+    const byStars = [...poor, ...good].sort((x, y) => middle(skillStars(w, WORLD, x)) - middle(skillStars(w, WORLD, y)));
     expect(salaryFor(w, c, byStars.at(-1)!, 'product')).toBeGreaterThan(salaryFor(w, c, byStars[0]!, 'product'));
   });
 });
@@ -189,119 +181,6 @@ describe('prices', () => {
       const was = young.nameFactor;
       stepCompanyMonth(w, young);
       expect(Math.abs(Math.log(young.nameFactor / was))).toBeLessThanOrEqual(monthlyStep + 1e-12);
-    }
-  });
-});
-
-describe('the ability of the post', () => {
-  /** Somebody as good as can be at one thing and hopeless at the others: whatever the estimates, nobody can take one for the other. */
-  function goodAt(w: World, ability: Ability, good = 1, poor = 0): Person {
-    const now = ABILITIES.map((a) => (a === ability ? good : poor));
-    return mkPerson(w, { abilities: [...now, ...now] });
-  }
-
-  it('pays and hires by the ability of the post', () => {
-    const w = quiet();
-    const c = mkCompany(w, { ceoId: mkPerson(w).id, stage: 'mature' });
-    // A company that nobody refuses.
-    w.pack.params.team.appeal.slack = 1;
-    const { execSalaryM, ceoPayM, salaryPerStar } = w.pack.params.team;
-    w.talent = ABILITIES.map((ability) => goodAt(w, ability).id);
-    const [lead, ...specialists] = w.talent;
-    const paid = (figure: number, id: Id, ability: Ability) => Math.round(figure * (1 + salaryPerStar * (middle(abilityStars(w, WORLD, id, ability)) - 3)));
-    for (const [i, area] of EXEC_AREAS.entries()) {
-      const person = specialists[i]!;
-      expect(salaryFor(w, c, person, area)).toBe(paid(execSalaryM.mature, person, area));
-      expect(salaryFor(w, c, person, area)).toBeGreaterThan(execSalaryM.mature);
-      expect(salaryFor(w, c, person, 'ceo')).toBe(paid(ceoPayM.mature, person, 'lead'));
-      expect(salaryFor(w, c, person, 'ceo')).toBeLessThan(ceoPayM.mature);
-      expect(hireBest(w, c, area)!.personId).toBe(person);
-    }
-    expect(salaryFor(w, c, lead!, 'ceo')).toBe(paid(ceoPayM.mature, lead!, 'lead'));
-    // Leading is another trade: whoever can do it is preferred to the best at anything else.
-    expect(appointCeo(w, c, null, 'resigned').id).toBe(lead);
-  });
-
-  it('dismisses who is poor at the post they hold, however good at the rest', () => {
-    const w = quiet();
-    const c = mkCompany(w, { ceoId: mkPerson(w).id });
-    burning(w, c, 10_000_00, 6);
-    const misplaced = goodAt(w, 'lead');
-    const right = goodAt(w, 'product');
-    put(w, c, 'finance', misplaced.id, 0, 13);
-    put(w, c, 'product', right.id, 0, 13);
-    stepTeamMonth(w, c);
-    expect(posts(c)).toEqual([null, null, null, right.id]);
-  });
-
-  it('asks everybody\'s opinion for the pay, and that of whoever chooses for a hire', () => {
-    const w = quiet();
-    const c = mkCompany(w, { ceoId: mkPerson(w).id });
-    burning(w, c, 10_000_00, 24);
-    const [id] = pool(w, 1);
-    vi.mocked(abilityStars).mockClear();
-    expect(hireBest(w, c, 'operations')!.personId).toBe(id);
-    const asked = vi.mocked(abilityStars).mock.calls.map(([, observer, person, ability]) => [observer, person, ability]);
-    expect(asked).toContainEqual([c.ceoId, id, 'operations']);
-    expect(asked).toContainEqual([WORLD, id, 'operations']);
-    expect(asked.every(([, , ability]) => ability === 'operations')).toBe(true);
-  });
-
-  it('a refusal says no more than the public stars do', () => {
-    const w = quiet();
-    const c = mkCompany(w, { ceoId: mkPerson(w).id });
-    burning(w, c, 10_000_00, 0);
-    const ids = pool(w, 5);
-    const told = (post: ExecArea | 'ceo', skill: number, id: Id) => {
-      setSkill(w.persons[id]!, skill);
-      return JSON.stringify(abilityStars(w, WORLD, id, post === 'ceo' ? 'lead' : post));
-    };
-    for (const post of [...EXEC_AREAS, 'ceo'] as const) {
-      for (const id of ids) {
-        // Two abilities that look the same from outside, with what the company can ask for between them.
-        const looks = told(post, 0.6, id);
-        const alike = [0.45, 0.48, 0.52, 0.55, 0.65, 0.68, 0.72].filter((skill) => told(post, skill, id) === looks);
-        expect(alike.length).toBeGreaterThan(0);
-        w.talent = [id];
-        for (const skill of alike) {
-          w.pack.params.team.appeal.slack = (0.6 + skill) / 2 - appeal(w, c);
-          const found = [0.6, skill].map((truth) => {
-            setSkill(w.persons[id]!, truth);
-            return findCandidates(w, c, post);
-          });
-          expect(found[0]).toEqual(found[1]);
-        }
-      }
-    }
-  });
-
-  it('takes who comes by the middle of the public stars, in a game where abilities grow', () => {
-    const w = quiet();
-    const c = mkCompany(w, { ceoId: mkPerson(w).id });
-    burning(w, c, 10_000_00, 0);
-    for (const skill of [0.1, 0.35, 0.6, 0.85]) {
-      const [id] = pool(w, 1, skill);
-      w.talent = [id!];
-      const looks = (middle(abilityStars(w, WORLD, id!, 'commercial')) - 1) / 4;
-      w.pack.params.team.appeal.slack = looks - appeal(w, c) + 1e-9;
-      expect(findCandidates(w, c, 'commercial')).toEqual([id]);
-      w.pack.params.team.appeal.slack -= 2e-9;
-      expect(findCandidates(w, c, 'commercial')).toEqual([]);
-    }
-  });
-
-  it('and by the truth, as ever, in one where they do not', () => {
-    const w = quiet();
-    w.pack.params.abilities.grows = false;
-    const c = mkCompany(w, { ceoId: mkPerson(w).id });
-    burning(w, c, 10_000_00, 0);
-    for (const skill of [0.1, 0.35, 0.6, 0.85]) {
-      const [id] = pool(w, 1, skill);
-      w.talent = [id!];
-      w.pack.params.team.appeal.slack = skill - appeal(w, c) + 1e-9;
-      expect(findCandidates(w, c, 'commercial')).toEqual([id]);
-      w.pack.params.team.appeal.slack -= 2e-9;
-      expect(findCandidates(w, c, 'commercial')).toEqual([]);
     }
   });
 });
@@ -419,7 +298,7 @@ describe('hiring', () => {
     const c = mkCompany(w, { ceoId: mkPerson(w).id });
     burning(w, c, 10_000_00, 24);
     const ids = pool(w, 5, 0.3);
-    const looks = (id: Id) => middle(abilityStars(w, c.ceoId, id, 'commercial'));
+    const looks = (id: Id) => middle(skillStars(w, c.ceoId, id));
     const best = ids.find((id) => looks(id) === Math.max(...ids.map(looks)));
     stepTeamMonth(w, c);
     expect(c.execs.commercial!.personId).toBe(best);
@@ -543,15 +422,13 @@ describe('what the people at the top are worth', () => {
     expect(areaSkill(w, c, 'finance')).toBe(0.7);
     expect(areaSkill(w, c, 'product')).toBeCloseTo(0.48, 12);
     // A company led by nobody is led as by somebody average.
-    const nobody = mkCompany(w);
-    expect(leadSkill(w, nobody)).toBe(w.pack.params.abilities.centre);
-    expect(areaSkill(w, nobody, 'finance')).toBeCloseTo(0.6 * w.pack.params.abilities.centre, 12);
+    expect(leadSkill(w, mkCompany(w))).toBe(0.5);
   });
 
   it('an overloaded person is worth less in every operative post', () => {
     const w = withPlayer('medium', { world: quiet() });
     const me = w.playerId!;
-    const skill = abilityOf(w, me, 'lead').now;
+    const { skill } = w.persons[me]!;
     const first = mkCompany(w, { ceoId: me });
     const second = mkCompany(w, { ceoId: me });
     fullTeam(w, first);
@@ -585,7 +462,7 @@ describe('leaving', () => {
     put(w, c, 'commercial', poor.id, 0, 13);
     put(w, c, 'product', fresh.id, 0, 11);
     put(w, c, 'finance', fine.id, 0, 40);
-    expect(middle(abilityStars(w, c.ceoId, poor.id, 'commercial'))).toBeLessThan(2);
+    expect(middle(skillStars(w, c.ceoId, poor.id))).toBeLessThan(2);
     const fame = fameOf(w, poor.id);
 
     stepTeamMonth(w, c);
@@ -719,7 +596,7 @@ describe('the CEO', () => {
     issueShares(w, c.id, founder.id, 1_000);
     burning(w, c, 10_000_00, 24);
     const ids = pool(w, 5, 0.4);
-    const looks = (id: Id) => middle(abilityStars(w, founder.id, id, 'lead'));
+    const looks = (id: Id) => middle(skillStars(w, founder.id, id));
     const best = ids.find((id) => looks(id) === Math.max(...ids.map(looks)));
     const fame = fameOf(w, founder.id);
     const news = w.news.length;

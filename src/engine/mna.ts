@@ -17,7 +17,6 @@ import { chance, rand } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
 import { recordStory } from './story';
 import { hasDirectors } from './roles';
-import { onSaleOrListing } from './success';
 import type { Cents, Company, Id, Motion, World } from './types';
 import { companiesById, companyOf } from './util';
 import { trueValuation, trueValuePerShare } from './valuation';
@@ -263,13 +262,10 @@ export function executeAcquisition(
     const proceeds = shares * pricePerShare;
     transfer(w, acquirerId, holderId, proceeds, 'acquisition');
     if (w.funds[holderId] !== undefined) distributeExit(w, holderId, proceeds);
-    if (holderId === w.playerId) onPlayerProceeds(w, targetId, 'acquisition', proceeds, shares, acquirerId);
+    if (holderId === w.playerId) onPlayerProceeds(w, targetId, 'acquisition', proceeds, shares);
   }
   // While the target still says who was at its top.
-  if (soldWell) {
-    onCompanyEvent(w, target, 'soldWell');
-    onSaleOrListing(w, target, acquirerId);
-  }
+  if (soldWell) onCompanyEvent(w, target, 'soldWell');
   if (acquirer !== undefined) absorb(w, target, acquirer);
   else takeOver(w, target, acquirerId);
   return true;

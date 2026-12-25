@@ -2,28 +2,25 @@
  * What the interface reads about who governs a company and about persons: the team
  * and the board of a company, the card of a person, the league table of fame, and a
  * board before and after a deal. Like every view: copies, and looking changes nothing.
- * The abilities of a person go through knowledge.ts and are only ever estimates in stars;
- * fame, studies, posts, seats and the course are public; pay is the shareholders' business.
+ * The skill of a person goes through knowledge.ts and is only ever a range of stars;
+ * fame, posts, seats and the course are public; pay is the shareholders' business.
  */
-import { abilityFor, originOf } from './abilities';
 import { boardBlocs, seatsOf } from './board';
 import { previewBoard } from './boardPreview';
 import type { BoardChange } from './boardPreview';
 import { isoFromDay } from './calendar';
 import { isFounder } from './captable';
-import { eachOnce, mostImportant } from './careers';
-import { standingBlock } from './chair';
 import { fameOf, fameStars } from './fame';
-import { abilityView, accessOf } from './knowledge';
+import { accessOf, eyesOn, skillStars } from './knowledge';
 import { EXEC_AREAS } from './pay';
 import { age, personName, whoIs } from './people';
-import { courseBlock, successorBlock } from './proposals';
-import { attentionOf, rolesOf, seatOf } from './roles';
-import { ABILITIES, COURSES } from './types';
-import type { Bloc, Company, Course, ExecArea, Id, Person, ProposalBlock, Role, Seat, World } from './types';
+import { courseBlock } from './proposals';
+import { attentionOf, rolesOf } from './roles';
+import { COURSES } from './types';
+import type { Bloc, Company, Course, ExecArea, Id, Person, Role, Seat, World } from './types';
 import type {
-  BoardPreviewChange, BoardPreviewView, ChairStanding, CourseAsk, ExecView, FameRankingView, FameRow, GovernanceView, PersonRef,
-  PersonView, SeatView, SuccessorAsk,
+  BoardPreviewChange, BoardPreviewView, CourseAsk, ExecView, FameRankingView, FameRow, GovernanceView, PersonRef,
+  PersonView, SeatView,
 } from './viewTypes';
 
 /** The posts in which somebody works for a company, as against a seat on its board. */
@@ -58,28 +55,29 @@ export function teamCounts(w: World): boolean {
 
 /**
  * Who governs the company. Names, posts, seats and the course are public. The stars of
- * whoever leads it and of its executives are what the observer can tell of each of them,
- * the same as on their own page. What they are paid is for who has shares or a post there,
- * and for listed companies.
+ * whoever leads it and of its executives are what the observer can tell, through the
+ * same eyes as the rest of the company (one public opinion for every outsider). What
+ * they are paid is for shareholders and for listed companies.
  */
 export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
+  const eyes = eyesOn(w, obs, c);
   const seesPay = accessOf(w, obs, c) !== 'outsider' && teamCounts(w);
-  const execOf = (post: ExecArea | 'ceo', personId: Id, sinceDay: number, salaryM: number): ExecView | null => {
+  const execOf = (personId: Id, sinceDay: number, salaryM: number): ExecView | null => {
     const person = w.persons[personId];
     if (person === undefined) return null;
     return {
       person: personRef(w, personId),
       age: age(w, person),
-      ability: abilityView(w, obs, personId, abilityFor(post)),
+      stars: skillStars(w, eyes, personId),
       sinceIso: isoFromDay(sinceDay),
       salaryM: seesPay ? salaryM : null,
     };
   };
   const execs = Object.fromEntries(EXEC_AREAS.map((area) => {
     const exec = c.execs[area];
-    return [area, exec === null ? null : execOf(area, exec.personId, exec.sinceDay, exec.salaryM)];
+    return [area, exec === null ? null : execOf(exec.personId, exec.sinceDay, exec.salaryM)];
   })) as Record<ExecArea, ExecView | null>;
-  const ceo = execOf('ceo', c.ceoId, c.ceoSinceDay, c.ceoPayM);
+  const ceo = execOf(c.ceoId, c.ceoSinceDay, c.ceoPayM);
   const courseAsk = Object.fromEntries(COURSES.map((course) => {
     const block = courseBlock(w, c.id, obs, course);
     const ask: CourseAsk = block === null ? { available: true, reason: null } : { available: false, reason: block };
@@ -116,23 +114,7 @@ export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
       blocs: boardBlocs(w, c),
       mine: board.seats.filter(isMine).length,
     },
-    standing: standingOf(w, obs, c),
-    successor: successorOf(w, obs, c),
   };
-}
-
-function standingOf(w: World, obs: Id, c: Company): ChairStanding | null {
-  const block = standingBlock(w, c, obs);
-  if (block === undefined) return null;
-  return block === null ? { available: true, reason: null } : { available: false, reason: block };
-}
-
-/** Whoever sits there in person may name who should lead the company, however little of it they hold. */
-function successorOf(w: World, obs: Id, c: Company): SuccessorAsk | null {
-  if (obs !== w.playerId || seatOf(c, obs) === null) return null;
-  const reason = successorBlock(w, c.id, obs);
-  if (reason === null) return { available: true, reason };
-  return { available: false, reason: reason as Exclude<ProposalBlock, 'cashBelowReserve'> };
 }
 
 /** The name of whoever holds a right to a seat: a person, a fund or a company. */
@@ -148,38 +130,25 @@ function realNameOf(w: World, { id, familyId }: Pick<Person, 'id' | 'familyId'>)
 }
 
 /**
- * What a person studied, which everybody knows. Null in a game begun before studies, for the
- * dead, and for whoever has the name of a real person: theirs are not the game's to invent.
- */
-function schoolingOf(w: World, person: Pick<Person, 'id' | 'familyId' | 'deathDay'>): PersonView['schooling'] {
-  const origin = originOf(w, person.id);
-  if (origin === null || person.deathDay !== null || realNameOf(w, person) === 'whole') return null;
-  const { level, field } = origin;
-  return { level, field };
-}
-
-/**
  * The card of a person, alive or remembered, or null for an id that is nobody's. Fame, posts and the
- * attention they take are the same for everybody; abilities are estimates as far as
+ * attention they take are the same for everybody; skill is a range of stars as far as
  * the observer can tell, exact only for the player looking at themself.
  */
 export function personView(w: World, obs: Id, personId: Id): PersonView | null {
   const person = whoIs(w, personId);
   if (person === null) return null;
   const past = w.persons[personId] === undefined ? w.past[personId]! : null;
-  const alive = person.deathDay === null;
   return {
     id: personId,
     name: `${person.firstName} ${person.lastName}`,
     age: age(w, person),
     bornIso: isoFromDay(person.birthDay),
-    alive,
+    alive: person.deathDay === null,
     diedIso: person.deathDay === null ? null : isoFromDay(person.deathDay),
     isPlayer: personId === w.playerId,
     realName: realNameOf(w, person),
     fameStars: fameStars(past?.fame ?? fameOf(w, personId)),
-    abilities: alive ? ABILITIES.map((ability) => abilityView(w, obs, personId, ability)) : [],
-    schooling: schoolingOf(w, person),
+    skillStars: past === null ? skillStars(w, obs, personId) : null,
     wealthAtDeath: past === null || past.wealth === null ? null : { ...past.wealth, exact: false },
     attention: attentionOf(w, personId),
     attentionLimit: w.pack.params.team.attentionLimit,
@@ -187,20 +156,13 @@ export function personView(w: World, obs: Id, personId: Id): PersonView | null {
       const company = w.companies[companyId];
       return company === undefined ? [] : [{ companyId, companyName: company.name, kind, area, sinceIso: isoFromDay(sinceDay) }];
     }),
-    pastRoles: mostImportant(eachOnce(past?.posts ?? w.careers[personId] ?? []))
+    pastRoles: [...(past?.posts ?? w.careers[personId] ?? [])]
       .sort((a, b) => b.to - a.to || b.from - a.from || a.companyId - b.companyId)
       .map(({ companyId, companyName, kind, area, from, to }) => ({
         companyId: w.companies[companyId] === undefined && w.tombstones[companyId] === undefined ? null : companyId,
         companyName, kind, area, fromIso: isoFromDay(from), toIso: isoFromDay(to),
       })),
   };
-}
-
-/** The post somebody is known for: the first in which they work for a company, or else their first seat; null without any. */
-export function mainPostOf(w: World, id: Id): FameRow['post'] {
-  const roles = rolesOf(w, id).filter(({ companyId }) => w.companies[companyId] !== undefined);
-  const post = roles.find(({ kind }) => OPERATIVE.includes(kind)) ?? roles[0];
-  return post === undefined ? null : { kind: post.kind, companyId: post.companyId, companyName: w.companies[post.companyId]!.name };
 }
 
 /**
@@ -215,12 +177,14 @@ export function fameRankingView(w: World, obs: Id, n: number): FameRankingView {
     .sort((a, b) => b.stars - a.stars || a.id - b.id);
   const rowAt = (i: number): FameRow => {
     const { id, stars } = all[i]!;
+    const roles = rolesOf(w, id).filter(({ companyId }) => w.companies[companyId] !== undefined);
+    const post = roles.find(({ kind }) => OPERATIVE.includes(kind)) ?? roles[0];
     return {
       rank: i + 1,
       id,
       name: personName(w, id)!,
       fameStars: stars,
-      post: mainPostOf(w, id),
+      post: post === undefined ? null : { kind: post.kind, companyId: post.companyId, companyName: w.companies[post.companyId]!.name },
       isPlayer: id === w.playerId,
     };
   };

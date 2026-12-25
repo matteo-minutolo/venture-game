@@ -4,8 +4,8 @@
  */
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import {
-  addPlayer, advanceDays, applyCommand, balance, castVote, checkInvariants, companyView, createWorld, holdersOf, loadDataPack,
-  openMotion, openRound, setChair, syncBoard, transfer, transferShares, votersOf, WORLD,
+  addPlayer, applyCommand, balance, castVote, checkInvariants, companyView, createWorld, holdersOf, loadDataPack,
+  openMotion, openRound, syncBoard, transfer, transferShares, votersOf, WORLD,
 } from '../src/engine';
 import { COURSES } from '../src/engine/types';
 import { onPlayerPurchase } from '../src/engine/playerBooks';
@@ -36,21 +36,6 @@ function give(w: World, player: Id, c: Company, part: number): boolean {
   return true;
 }
 
-/** What each holder but those `spared` would give for so many shares in all, the largest first. */
-function shareOut(w: World, c: Company, shares: number, spared: Id[]): { holderId: Id; gives: number; keeps: number }[] {
-  let missing = shares;
-  return holdersOf(w, c.id).filter(({ holderId }) => !spared.includes(holderId)).map(({ holderId, shares: theirs }) => {
-    const gives = Math.min(missing, theirs);
-    missing -= gives;
-    return { holderId, gives, keeps: theirs - gives };
-  });
-}
-
-/** Moves that many shares of the company to `to`, from as many of its other holders as it takes, but for those `spared`. */
-function collect(w: World, c: Company, to: Id, shares: number, spared: Id[] = []): void {
-  for (const { holderId, gives } of shareOut(w, c, shares, [to, ...spared])) if (gives > 0) transferShares(w, c.id, holderId, to, gives);
-}
-
 /** Of a growing company with a profit and cash to spare, so that every kind of vote makes sense there. */
 const isSolid = (w: World, c: Company) =>
   c.stage === 'growth' && c.pendingMotionIds.length === 0 && c.revenueM > c.costsM
@@ -70,27 +55,6 @@ function richFund(w: World): Id {
   const { id } = Object.values(w.funds)[0]!;
   transfer(w, WORLD, id, 1_000_000_000_00, 'seed');
   return id;
-}
-
-/** Three fifths of a company, and with them the majority of the seats on its board. */
-function seatedWithMost(): { w: World; player: Id; c: Company } {
-  const { w, player, privates } = firstDay();
-  w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
-  // Few holders have so much to give, in some worlds none: it comes from as many as it takes.
-  const take = (world: World, x: Company) => {
-    collect(world, x, player, Math.ceil(x.sharesOutstanding * 0.6));
-    syncBoard(world, x);
-  };
-  // One that still has all its five heads afterwards: it is tried in a copy of the world.
-  const c = privates.find((x) => {
-    if (!isSolid(w, x) || x.board?.size !== 5 || holdersOf(w, x.id).length <= 5) return false;
-    const copy = structuredClone(w);
-    take(copy, copy.companies[x.id]!);
-    return copy.companies[x.id]!.board!.seats.length === 5;
-  })!;
-  take(w, c);
-  onPlayerPurchase(w, player, c.id, 100_000_00);
-  return { w, player, c };
 }
 
 /** The most the player thinks a share is worth. */
@@ -132,19 +96,10 @@ const WORLDS: Record<string, () => World> = {
   seatRound() {
     const { w, player, privates } = firstDay();
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
-    const target = 2_000_000_00;
-    /** What the others put in, in a copy of the world that lives until the round closes. */
-    const fromOthers = (c: Company): number => {
-      const copy = structuredClone(w);
-      const { id, closesDay } = openRound(copy, c.id, target);
-      advanceDays(copy, closesDay - copy.day);
-      return Object.values(copy.rounds[id]!.commitments).reduce((sum, amount) => sum + amount, 0);
-    };
-    // One where the others are not a crowd: what a crowd asks for is cut in proportion, the player's too,
-    // who may then be left without the quarter of the new shares that the seat asks for.
-    const c = privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && fromOthers(x) < target / 2)!;
+    // The first of them: few others subscribe there, so the player ends with most of the new shares.
+    const c = privates.filter((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5)[0]!;
     give(w, player, c, 0.03);
-    openRound(w, c.id, target);
+    openRound(w, c.id, 2_000_000_00);
     return w;
   },
 
@@ -187,14 +142,12 @@ const WORLDS: Record<string, () => World> = {
   /** 20% of a company for whose shares somebody is certain to bid at the next month start. */
   bid() {
     const { w, player, privates } = firstDay();
-    // Exactly a fifth, and the seat it gives: new shares given to an executive hired meanwhile would cost it before the bid comes.
-    w.pack.params.team.grantProbability = 0;
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 12, perStar: 0 };
     privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.2));
     return w;
   },
 
-  /** Three lots for sale: at a fair price, too dear, and too dear for over a year. Of the open rounds, one is cheap and one too dear. */
+  /** Three lots for sale: at a fair price, too dear, and too dear for over a year. */
   selling() {
     const { w, player, privates } = firstDay();
     const chosen = giveSome(w, player, privates, 3, 0.2);
@@ -203,10 +156,6 @@ const WORLDS: Record<string, () => World> = {
       applyCommand(w, { c: 'listForSale', companyId: c.id, shares: 100, pricePerShare });
     });
     Object.values(w.player!.listings).at(-1)!.openedDay -= 500;
-    // Not every world has a round of each kind on its first day.
-    const [cheap, dear] = Object.values(w.rounds).filter((r) => r.status === 'open' && Object.keys(r.commitments).length === 0);
-    cheap!.pricePerShare = Math.round(cheap!.pricePerShare / 3);
-    dear!.pricePerShare *= 3;
     return w;
   },
 
@@ -280,45 +229,29 @@ const WORLDS: Record<string, () => World> = {
    * votes on a dividend: the player's one vote, followed by who sits for them, settles it.
    */
   control() {
-    const { w, c } = seatedWithMost();
+    const { w, player, privates } = firstDay();
+    w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
+    const c = privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.6))!;
     openMotion(w, c.id, 'dividend', null, { total: Math.floor(balance(w, c.id) / 2) });
     return w;
   },
 
-  /** The same majority on a board that votes on nothing: enough for the player to be elected its Chair. */
-  director() {
-    return seatedWithMost().w;
-  },
-
-  /** The same, chairing it, with two items that wait for its next meeting and that a Chair may order and put off. */
-  chair() {
-    const { w, player, c } = seatedWithMost();
-    if (!setChair(w, c, player)) throw new Error('the player cannot chair that board');
-    const course = COURSES.findIndex((other) => other !== c.course);
-    openMotion(w, c.id, 'course', null, { course }, { atNextMeeting: true });
-    openMotion(w, c.id, 'dividend', null, { total: Math.floor(balance(w, c.id) / 2) }, { atNextMeeting: true });
-    return w;
-  },
-
   /**
-   * 45% of a company, two seats of five, and the cash to buy the 16% of a fund, which has more than
-   * anybody else but the player: with it come a third seat and most of the heads. No founder has a
-   * seat, and nothing is on the table of that board yet.
+   * 45% of a company, two seats of five, and the cash to buy the 16% of a fund: with it come a third
+   * seat and most of the heads. Nothing is on the table of that board yet.
    */
   majority() {
     const { w, player, privates } = firstDay();
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
-    const fundOf = (x: Company) => holdersOf(w, x.id).find(({ holderId }) => w.funds[holderId] !== undefined);
-    const c = privates.find((x) => {
-      const [fund, sixth] = [fundOf(x), x.sharesOutstanding * 0.16];
-      if (!isSolid(w, x) || x.board?.size !== 5 || x.board.investorRights.length > 0 || fund === undefined || fund.shares > sixth) return false;
-      return shareOut(w, x, x.sharesOutstanding * 0.61 - fund.shares, [fund.holderId]).every(({ keeps }) => keeps < sixth);
-    })!;
-    const { holderId: fund, shares } = fundOf(c)!;
-    collect(w, c, player, Math.ceil(c.sharesOutstanding * 0.45), [fund]);
-    collect(w, c, fund, Math.ceil(c.sharesOutstanding * 0.16) - shares, [player]);
+    const fundOf = (x: Company) => holdersOf(w, x.id).slice(1).find(({ holderId }) => w.funds[holderId] !== undefined);
+    const c = privates.find((x) => isSolid(w, x) && fundOf(x) !== undefined && give(w, player, x, 0.45))!;
+    // The fund has exactly 16%, from or for whoever else has most.
+    const { holderId: fund, shares } = holdersOf(w, c.id).find(({ holderId }) => w.funds[holderId] !== undefined)!;
+    const missing = Math.ceil(c.sharesOutstanding * 0.16) - shares;
+    const other = holdersOf(w, c.id).find(({ holderId }) => holderId !== fund && holderId !== player)!.holderId;
+    if (missing > 0) transferShares(w, c.id, other, fund, missing);
+    else if (missing < 0) transferShares(w, c.id, fund, other, -missing);
     syncBoard(w, c);
-    onPlayerPurchase(w, player, c.id, 100_000_00);
     transfer(w, WORLD, player, 100_000_000_00, 'seed');
     return w;
   },

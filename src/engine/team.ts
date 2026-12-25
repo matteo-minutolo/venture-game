@@ -5,28 +5,27 @@
  * of the market (`nameFactor`, `marketView`, `maturity`, `price`): a change at the top
  * reaches prices only through the accounts and the slow opinions that follow.
  */
-import { abilityFor, abilityOf } from './abilities';
-import { isYearStart, monthsBetween, quarterStart, ymd } from './calendar';
-import { chairCandidate, leaveSeat, syncBoard, wouldSit } from './board';
+import { isYearStart, monthsBetween, quarterStart } from './calendar';
+import { leaveSeat, syncBoard } from './board';
 import { holdersOf, issueShares } from './captable';
-import { bumpFame, fameOf, leadFame } from './fame';
+import { bumpFame, leadFame } from './fame';
 import { runwayMonths } from './financials';
 import { voidFormerCeoMotions } from './governance';
-import { abilityStars } from './knowledge';
+import { skillStars } from './knowledge';
 import { addNews, concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
-import { age, createPerson, personName } from './people';
+import { age, createPerson } from './people';
 import { chance, drawDistinct, hash01, rand, randInt } from './rng';
 import { addRole, attentionCost, attentionOf, canTake, hasDirectors, removeRole, rolesOf } from './roles';
 import { isRaising } from './rounds';
 import { recordStory } from './story';
-import { ABILITIES, COURSES, WORLD } from './types';
+import { COURSES, WORLD } from './types';
 import type { Company, Course, Day, Exec, ExecArea, Id, Person, Role, World } from './types';
 import { insertAscending } from './util';
 import { annualProfit } from './valuation';
 
 export { EXEC_AREAS, payTeamMonth, salaryFor, teamPayM } from './pay';
-export { areaSkill, leadSkill } from './atWork';
+export { areaSkill, leadSkill } from './roles';
 
 export type LeaveHow = 'dismissed' | 'laidOff' | 'resigned' | 'poached' | 'retired' | 'died';
 
@@ -139,94 +138,35 @@ function mustBeAbleToTake(w: World, c: Company, personId: Id, post: ExecArea | '
 }
 
 /**
- * How good somebody is held to be when they weigh an offer, 0..1. By what everybody
- * makes of them: who may hire watches the refusals, which would otherwise measure the
- * truth. In a game begun before abilities were five, by the truth, as when it began.
- */
-function standingFor(w: World, personId: Id, post: ExecArea | 'ceo'): number {
-  const ability = abilityFor(post);
-  if (!w.pack.params.abilities.grows) return abilityOf(w, personId, ability).now;
-  return (mid(abilityStars(w, WORLD, personId, ability)) - 1) / 4;
-}
-
-/** The most that somebody may be held to be worth, 0..1, and still come to the company: the best refuse one that is not attractive enough. */
-const withinReach = (w: World, c: Company) => appeal(w, c) + w.pack.params.team.appeal.slack;
-
-/** Whether somebody from outside would take the post: free, not too good for the company (`reach`), and with the attention for it. */
-function wouldJoin(w: World, c: Company, post: ExecArea | 'ceo', personId: Id, reach: number): boolean {
-  // Whoever died today may still be in the pool, and whoever founded this month still has no post there.
-  return isOpenToPosts(w, personId) && standingFor(w, personId, post) <= reach
-    && canTake(w, personId, post === 'ceo' ? 'ceo' : 'cLevel', c.id);
-}
-
-/** The company's own executives who could come to lead it, in the order of their posts. */
-function whoCouldRise(w: World, c: Company): Id[] {
-  return EXEC_AREAS.flatMap((area) => {
-    const id = c.execs[area]?.personId;
-    const person = id === undefined ? undefined : w.persons[id];
-    if (id === undefined || person === undefined || person.deathDay !== null || id === c.ceoId) return [];
-    return age(w, person) < w.pack.params.team.retireAge && canLeadFromWithin(w, c, id) ? [id] : [];
-  });
-}
-
-/** Whether that person, run by the game, could lead the company today and would: what they were asked months ago may no longer hold. */
-export function wouldLead(w: World, c: Company, personId: Id): boolean {
-  if (personId === w.playerId || personId === c.ceoId) return false;
-  return whoCouldRise(w, c).includes(personId) || wouldJoin(w, c, 'ceo', personId, withinReach(w, c));
-}
-
-/**
  * Up to `candidatesPerSearch` people of the pool, drawn at random, who would come:
  * the best refuse a company that is not attractive enough for them, and nobody takes
  * a post beyond their attention. For the CEO's post also the company's own
  * executives. By ascending id; there may be none.
  */
 export function findCandidates(w: World, c: Company, post: ExecArea | 'ceo'): Id[] {
-  const reach = withinReach(w, c);
-  const found = drawDistinct(w, w.talent, w.pack.params.team.candidatesPerSearch)
-    .filter((id) => wouldJoin(w, c, post, id, reach));
-  if (post === 'ceo') found.push(...whoCouldRise(w, c));
+  const { candidatesPerSearch, retireAge, appeal: { slack } } = w.pack.params.team;
+  const within = appeal(w, c) + slack;
+  const kind = post === 'ceo' ? 'ceo' : 'cLevel';
+  const found = drawDistinct(w, w.talent, candidatesPerSearch).filter((id) =>
+    // Whoever died today may still be in the pool, and whoever founded this month still has no post there.
+    isOpenToPosts(w, id) && w.persons[id]!.skill <= within && canTake(w, id, kind, c.id));
+  if (post === 'ceo') {
+    for (const area of EXEC_AREAS) {
+      const id = c.execs[area]?.personId;
+      const person = id === undefined ? undefined : w.persons[id];
+      if (id === undefined || person === undefined || person.deathDay !== null || id === c.ceoId) continue;
+      if (age(w, person) < retireAge && canLeadFromWithin(w, c, id)) found.push(id);
+    }
+  }
   return found.sort((a, b) => a - b);
 }
 
-/** What tells whom a company hears of in a month from the other draws about it. */
-const CANDIDATE_DRAW = 12;
-
-/**
- * At most `candidatesPerSearch` people who would come to that post, or to a seat as an
- * independent; for the CEO's post the company's own executives first of all. The same all
- * month, whoever asks and however often, and without a draw from the generator: each month
- * has its own order of the people of the pool, and only the first few are asked. Who dies,
- * or takes a post, in the meantime leaves their place to the next. Those who look best to
- * the observer come first (for a seat, the most famous), the lowest id among equals.
- */
-export function candidatesFor(w: World, c: Company, post: ExecArea | 'ceo' | 'director', observerId: Id): Id[] {
-  const own = post === 'ceo' ? whoCouldRise(w, c).filter((id) => id !== w.playerId) : [];
-  const { y, m } = ymd(w.day);
-  const postIndex = post === 'director' ? ABILITIES.length : ABILITIES.indexOf(abilityFor(post));
-  const asked = w.talent
-    .map((id) => ({ id, at: hash01(w.seed, c.id, CANDIDATE_DRAW, postIndex, 12 * y + m, id) }))
-    .sort((a, b) => a.at - b.at || a.id - b.id)
-    .slice(0, Math.max(0, w.pack.params.team.candidatesPerSearch - own.length))
-    .map(({ id }) => id);
-  const reach = withinReach(w, c);
-  const come = asked.filter((id) => (post === 'director' ? wouldSit(w, c, id) : wouldJoin(w, c, post, id, reach)));
-  const looks = (id: Id) => (post === 'director' ? fameOf(w, id) : mid(abilityStars(w, observerId, id, abilityFor(post))));
-  return [...own, ...come]
-    .map((id) => ({ id, seen: looks(id) }))
-    .sort((a, b) => b.seen - a.seen || a.id - b.id)
-    .map(({ id }) => id);
-}
-
-/**
- * The candidate who looks best at the post to the observer; the lowest id among equals; null if
- * there is none. In a game begun before abilities were five, by what was seen when it began.
- */
-function bestOf(w: World, observerId: Id, candidates: Id[], post: ExecArea | 'ceo'): Id | null {
+/** The candidate who looks best to the observer; the lowest id among equals; null if there is none. */
+function bestOf(w: World, observerId: Id, candidates: Id[]): Id | null {
   let best: Id | null = null;
   let seen = -Infinity;
   for (const id of candidates) {
-    const looks = mid(abilityStars(w, observerId, id, abilityFor(post), w.pack.params.abilities.grows));
+    const looks = mid(skillStars(w, observerId, id));
     if (looks > seen) [best, seen] = [id, looks];
   }
   return best;
@@ -296,7 +236,7 @@ export function hireExec(w: World, c: Company, area: ExecArea, personId: Id, gra
 
 /** Looks for somebody for the post and hires who looks best to the CEO; null if nobody would come. */
 export function hireBest(w: World, c: Company, area: ExecArea, grant = true): Exec | null {
-  const best = bestOf(w, c.ceoId, findCandidates(w, c, area), area);
+  const best = bestOf(w, c.ceoId, findCandidates(w, c, area));
   return best === null ? null : hireExec(w, c, area, best, grant);
 }
 
@@ -350,20 +290,11 @@ export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow): voi
   shedOverload(w, c.ceoId);
 }
 
-/**
- * Through whose eyes a new CEO is chosen: the Chair's; without one, or if it is the player,
- * those of the director run by the game who would chair the board; or else of the largest
- * shareholder who is a person run by the game, or everybody's. Never the player's: what they
- * happen to know must not change whom the company takes. In a game begun before abilities were
- * five, a company without a Chair chooses as it did then, whoever its largest shareholder is.
- */
+/** Through whose eyes a new CEO is chosen: the Chair's, or those of the largest shareholder who is a person, or everybody's. */
 function chooserOf(w: World, c: Company): Id {
   const chairId = c.board?.chairId ?? null;
-  if (chairId !== null && chairId !== w.playerId) return chairId;
-  const asThen = chairId === null && !w.pack.params.abilities.grows;
-  const largest = () => holdersOf(w, c.id).find(({ holderId }) =>
-    w.persons[holderId] !== undefined && (asThen || holderId !== w.playerId))?.holderId;
-  return (asThen ? null : chairCandidate(w, c)) ?? largest() ?? WORLD;
+  if (chairId !== null) return chairId;
+  return holdersOf(w, c.id).find(({ holderId }) => w.persons[holderId] !== undefined)?.holderId ?? WORLD;
 }
 
 /**
@@ -372,17 +303,14 @@ function chooserOf(w: World, c: Company): Id {
  * led it loses the post, keeps their shares and is open to another post; a dismissal
  * costs them fame, and so does resigning from a company in trouble. Everybody hears
  * of it. No price moves: the market changes its mind about the name month by month.
- * `insteadOf`: who had been voted for the post and could not take it, which the news then says.
  */
-export function appointCeo(
-  w: World, c: Company, personId: Id | null, how: LeaveHow | 'founded', insteadOf: Id | null = null,
-): Person {
+export function appointCeo(w: World, c: Company, personId: Id | null, how: LeaveHow | 'founded'): Person {
   const outgoing = c.ceoId;
   if (personId === outgoing) throw new Error(`person ${personId} already leads company ${c.id}`);
   if (personId !== null) mustBeAbleToTake(w, c, personId, 'ceo');
   const { events } = w.pack.params.fame;
   const troubled = how === 'resigned' && inCrisis(w, c);
-  const chosen = personId ?? bestOf(w, chooserOf(w, c), findCandidates(w, c, 'ceo'), 'ceo');
+  const chosen = personId ?? bestOf(w, chooserOf(w, c), findCandidates(w, c, 'ceo'));
   const ceo = chosen === null ? createPerson(w) : w.persons[chosen];
   if (ceo === undefined) throw new Error(`unknown person ${chosen}`);
 
@@ -406,9 +334,7 @@ export function appointCeo(
   rejoinTalent(w, outgoing);
   if (how !== 'founded') {
     recordStory(w, c.id, 'ceo', { ref: ceo.id });
-    const proposed = insteadOf === null ? null : personName(w, insteadOf);
-    const data = { name: fullName(ceo), how, ...(proposed !== null && { proposed }) };
-    addNews(w, { kind: 'ceoChanged', companyId: c.id, personId: ceo.id, data });
+    addNews(w, { kind: 'ceoChanged', companyId: c.id, personId: ceo.id, data: { name: fullName(ceo), how } });
   }
   shedOverload(w, ceo.id);
   return ceo;
@@ -543,7 +469,7 @@ function stepLeaving(w: World, c: Company): boolean {
     if (decides(personId) && tooOld(personId)) vacate(w, c, area, 'retired');
     else if (
       monthsBetween(exec.sinceDay, w.day) >= t.fireAfterMonths &&
-      mid(abilityStars(w, c.ceoId, personId, area)) < t.fireBelowStars
+      mid(skillStars(w, c.ceoId, personId)) < t.fireBelowStars
     ) vacate(w, c, area, 'dismissed');
     else if (decides(personId) && chance(w, t.quitYearly / 12)) quit(w, c, area);
     else continue;

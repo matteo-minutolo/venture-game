@@ -5,7 +5,6 @@
  *
  *   npx tsx scripts/screen.ts prices                 ways to exploit a price
  *   npx tsx scripts/screen.ts choice                 ways to choose companies
- *   npx tsx scripts/screen.ts career                 posts held for gain, and what they show
  *   npx tsx scripts/screen.ts careful,outsider --seeds 1,2,3,4 --years 20
  *   ... --set model.reputation.perQualityStar=0.8 --set knowledge.holderStarsHalfWidth=1
  *
@@ -20,7 +19,6 @@ import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import { growthFollower, lagTrader, newsTrader, passageTrader, signsBuyer, valueTrader, youngGiants } from '../tests/soak/market';
 import { doublings } from '../tests/soak/doublings';
 import { boardRaider, courseController, fameFollower, managementFollower, saleFollower, seatBuyer, seatToggler } from '../tests/soak/board';
-import { chairPlayer, insider, insiderBlind, insiderTrader, potentialFarmer } from '../tests/soak/career';
 import { eventRaider } from '../tests/soak/events';
 import { playFlipper, TACTICS } from '../tests/soak/flipper';
 import { careful, CAREFUL, median, playGame, STRATEGIES } from '../tests/soak/players';
@@ -72,13 +70,6 @@ const PLAYS: Record<string, Play> = {
   controlStrip: game(courseController({ hold: 400, strip: true }), 'large', 150_000_000_00),
   seatBuyer: game(seatBuyer({ hold: 365 })),
   seatToggler: game(seatToggler({ fifths: 1 }), 'large'),
-  chair180: game(chairPlayer({ hold: 180 }), 'large'),
-  chair730: game(chairPlayer({ hold: 730 }), 'large'),
-  farmer: game(potentialFarmer(), 'large'),
-  insider: game(insider(), 'large'),
-  // The same posts and the same rule, on what everybody sees: only the ratio of the two says something.
-  insiderBlind: game(insiderBlind(), 'large'),
-  insiderTrader: game(insiderTrader(), 'large', 150_000_000_00),
   valueWeekly: game(valueTrader(1)),
   valueQuarterly: game(valueTrader(13)),
   newsTrader: game(newsTrader),
@@ -107,7 +98,6 @@ const SETS: Record<string, string> = {
   old: 'signs40,signs62,growth38,growth62,young30,young38,young62,index38,index62',
   board: 'replaceCeo,dividend,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,famousPrivate,famousListed,saleFollower,courseControl,controlStrip,seatBuyer,seatToggler',
   listed: 'passageBefore,passageAfter,passageSettled,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,index',
-  career: 'chair180,chair730,farmer,insiderTrader,insider,insiderBlind,boardCeo',
   choice: 'careful,outsider,momentum,sectorReader,contrarian,stars,random',
 };
 

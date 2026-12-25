@@ -124,7 +124,6 @@ function namedPeople(w: World): Set<Id> {
     name(proposerId);
     name(payload.personId);
     name(payload.ceoId);
-    name(payload.successorId);
     for (const voter in votes) named.add(Number(voter));
     backers.forEach(name);
   }

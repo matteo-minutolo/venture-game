@@ -1,16 +1,14 @@
-/** The card of a person: what everybody knows of them, and their abilities as far as the player can tell. */
-import type { Ability, Id } from '../../engine/types';
+/** The card of a person: what everybody knows of them, and their skill as far as the player can tell. */
+import type { Id } from '../../engine/types';
 import type { PersonView, RulesView } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { Abilities } from '../components/Abilities';
 import { EstimateText } from '../components/EstimateText';
 import { Fame } from '../components/Governance';
 import { Link } from '../components/Link';
 import { Fact, Panel } from '../components/Panel';
 import { RealPersonNote } from '../components/RealNames';
-import { PastRoles, roleText } from '../components/RoleList';
-import { schoolingText } from '../schooling';
+import { Stars } from '../components/Stars';
 import { useSimQuery } from '../useSimQuery';
 
 const t = it.person;
@@ -24,6 +22,11 @@ function Back() {
       {it.company.back}
     </button>
   );
+}
+
+/** A post in words: an executive is told by what they look after. */
+function roleText({ kind, area }: Pick<PersonView['roles'][number], 'kind' | 'area'>): string {
+  return kind === 'cLevel' && area !== null ? fill(t.execOf, { area: it.execArea[area] }) : it.roleKind[kind];
 }
 
 function Roles({ person }: { person: PersonView }) {
@@ -61,12 +64,32 @@ function Roles({ person }: { person: PersonView }) {
   );
 }
 
-/** What the posts of a person ask of them. */
-const askedFor = ({ roles }: PersonView): Ability[] =>
-  roles.flatMap(({ kind, area }) => (kind === 'ceo' ? ['lead' as const] : kind === 'cLevel' && area !== null ? [area] : []));
+/** The posts of the past that are worth telling, with the years; nothing if there are none. */
+function PastRoles({ person }: { person: PersonView }) {
+  if (person.pastRoles.length === 0) return null;
+  return (
+    <Panel title={t.pastRoles} testId="person-past-roles">
+      <ul className="person-roles">
+        {person.pastRoles.map((role) => (
+          <li key={`${role.companyId} ${role.companyName} ${role.kind} ${role.area} ${role.fromIso}`}>
+            <span>{roleText(role)}</span>
+            {role.companyId === null ? (
+              <span>{role.companyName}</span>
+            ) : (
+              <Link to="company" params={{ companyId: role.companyId }} className="company-link">
+                {role.companyName}
+              </Link>
+            )}
+            <span className="quiet num">{fill(t.fromTo, { from: role.fromIso.slice(0, 4), to: role.toIso.slice(0, 4) })}</span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
 
 function Card({ person }: { person: PersonView }) {
-  const { fameStars, abilities, isPlayer, schooling } = person;
+  const { fameStars, skillStars, isPlayer } = person;
   // What fame and skill are worth to a company is said only in a game where the team moves its accounts.
   const rules = useSimQuery<RulesView>('rules').answer?.value;
   const teamCounts = rules?.teamCounts;
@@ -90,7 +113,6 @@ function Card({ person }: { person: PersonView }) {
                 </span>
               </>
             )}
-            {schooling !== null && <span className="quiet">{schoolingText(schooling)}</span>}
           </p>
         </div>
         <RealPersonNote realName={person.realName} />
@@ -101,6 +123,13 @@ function Card({ person }: { person: PersonView }) {
             <Fame stars={fameStars} />
           </span>
         </Fact>
+        {skillStars !== null && (
+          <Fact label={t.skill} help={isPlayer ? t.skillMine : t.skillHelp}>
+            <span data-testid="person-skill">
+              <Stars {...skillStars} />
+            </span>
+          </Fact>
+        )}
         {!person.alive && (
           <Fact label={t.wealth} help={t.wealthHelp}>
             <span data-testid="person-wealth">
@@ -110,20 +139,9 @@ function Card({ person }: { person: PersonView }) {
         )}
       </dl>
       <div className="person-grid">
-        {abilities.length > 0 && (
-          <Abilities
-            views={abilities}
-            first={askedFor(person)}
-            mark={isPlayer ? it.career.forMyPost : it.career.forPost}
-            isMine={isPlayer}
-            note={rules?.stillAbilities === true ? it.career.still : undefined}
-          />
-        )}
-        <div className="person-posts">
-          {person.alive && <Roles person={person} />}
-          <PastRoles roles={person.pastRoles} testId="person-past-roles" />
-        </div>
-        <Panel title={t.counts} className="person-what-counts">
+        {person.alive && <Roles person={person} />}
+        <PastRoles person={person} />
+        <Panel title={t.counts}>
           <ul className="person-counts">
             <li>
               <strong>{t.fame}.</strong> {t.fameHelp} {teamCounts === true && t.fameCounts}

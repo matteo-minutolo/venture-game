@@ -86,9 +86,9 @@ const COLUMNS: MarketColumn[] = [
     title: column.trend,
     width: 'minmax(126px, 0.9fr)',
     sortBy: 'trend',
-    // Exact sales are those of the accounts: for who has a share or a post there, or of a listed company. Else it is what is said outside.
+    // Of a private company in which the player has no part, it is what is said outside.
     cell: (c) =>
-      c.growthTrend !== null && <TrendTag trend={c.growthTrend} fromAccounts={c.listed || c.myStake > 0 || c.revenueY.exact} />,
+      c.growthTrend !== null && <TrendTag trend={c.growthTrend} fromAccounts={c.listed || c.myStake > 0} />,
   },
   {
     id: 'status',

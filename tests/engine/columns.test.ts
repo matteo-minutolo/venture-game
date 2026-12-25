@@ -49,7 +49,7 @@ describe('a save', () => {
     ['no column at all', (raw, id) => delete raw.companies[id].history.profit],
     ['a figure that is not one', (raw, id) => (raw.companies[id].history.revenue[3] = 'molto')],
     ['no first day', (raw, id) => delete raw.companies[id].history.from],
-    ['a person not written whole', (raw) => (Object.values(raw.persons) as unknown[][]).find((row) => row.length === 12)!.pop()],
+    ['a person not written whole', (raw) => (Object.values(raw.persons) as unknown[][])[3]!.pop()],
     ['a dead person not written whole', (raw) => (Object.values(raw.past) as unknown[][])[0]!.pop()],
   ])('is refused with %s', (_, damage) => {
     const raw = JSON.parse(text);

@@ -49,12 +49,10 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   await expect(governo).toContainText('Maggioranza: nessuno');
   await expect(governo.locator('.course-control')).toBeVisible();
 
-  // The offer to the fund that holds a sixth, first of the list, for an eighth of the company: the confirmation shows the board it would leave.
-  const holding = (await page.getByTestId('action-panel').getByText(/Possiedi [\d.]+ azioni \(45,0%\)/).textContent())!;
-  const mine = Number(/Possiedi ([\d.]+) azioni/.exec(holding)![1]!.replaceAll('.', ''));
+  // The offer to the fund that holds a sixth: the confirmation shows the board it would leave.
   await button(page, 'Offri a un socio').click();
   await page.getByLabel('A chi').selectOption({ index: 1 });
-  await page.getByLabel('Numero di azioni').fill(String(Math.round(mine / 0.45 / 8)));
+  await page.getByLabel('Numero di azioni').fill('225.000');
   await page.getByLabel('Prezzo per azione').fill('180');
   await button(page, 'Fai l’offerta').click();
   const dialog = await expectWholeInWindow(page);
@@ -71,7 +69,7 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   // The fund accepts: the board is the one that was shown, and a notice says so without stopping time.
   await runUntil(page, '2027-01-09', '2');
   await expect(page.getByTestId('seat-notice')).toContainText(`Hai un posto in più nel consiglio di ${company}: ora sono 3.`);
-  await expect(page.getByTestId('action-panel')).toContainText(/Possiedi [\d.]+ azioni \(57,\d%\)/);
+  await expect(page.getByTestId('action-panel')).toContainText('(57,9%)');
   await expect(governo).toContainText('Hai 3 posti in questo consiglio.');
   await expect(governo).toContainText('Fondatori 0, investitori 3, indipendenti 2');
   await expect(governo).toContainText('Maggioranza: investitori');
@@ -138,8 +136,8 @@ test('a round subscribed with a seat asked for ends in a protected seat on the b
   const company = (await page.getByTestId('company-name').textContent())!;
   await expect(governo.getByText('Il tuo posto')).toHaveCount(0);
   const panel = page.getByTestId('action-panel');
-  // Seven tenths of what the company seeks: more than anybody else puts in.
-  await panel.getByLabel('Importo').fill('1.400.000');
+  // Six tenths of what the company seeks: nobody can end with more new shares.
+  await panel.getByLabel('Importo').fill('1.200.000');
   await panel.getByLabel('Chiedi un posto in consiglio').check();
   // The board before and after is shown in the confirmation: the button that leads there and the
   // confirmation itself are whole inside the smallest window.

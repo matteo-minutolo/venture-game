@@ -39,7 +39,7 @@ function healthy(w: World, ceoId: Id, overrides: Partial<Company> = {}): Company
 
 function boardOf(chairId: Id, sinceDay: number): Board {
   return {
-    size: 3, chairId, chairSinceDay: sinceDay, investorRights: [],
+    size: 3, chairId, investorRights: [],
     seats: [{ personId: chairId, kind: 'independent', holderId: null, sinceDay }],
   };
 }
@@ -77,15 +77,12 @@ describe('fame', () => {
     expect(p.repIndustry).toBe(initialFame(w, p.id));
   });
 
-  it('creating a person draws what it drew before fame, and in a new game not their abilities', () => {
-    // Sex, first name, last name, birthday (two draws); in an old game their one ability too (two draws).
-    for (const [grows, draws] of [[true, 5], [false, 7]] as const) {
-      const [w, twin] = [mkWorld(5), mkWorld(5)];
-      w.pack.params.abilities.grows = grows;
-      createPerson(w);
-      for (let i = 0; i < draws; i++) rand(twin);
-      expect(w.rng).toEqual(twin.rng);
-    }
+  it('creating a person draws what it drew before fame', () => {
+    // Sex, first name, last name, birthday (two draws), skill (two draws).
+    const [w, twin] = [mkWorld(5), mkWorld(5)];
+    createPerson(w);
+    for (let i = 0; i < 7; i++) rand(twin);
+    expect(w.rng).toEqual(twin.rng);
   });
 
   it('starts the player at the low end', () => {
@@ -299,7 +296,7 @@ describe('fame', () => {
     const w = withPlayer('medium');
     const player = w.playerId!;
     stepFameYear(w);
-    expect(w.player!.careerHistory).toEqual([{ day: w.day, personId: player, fame: fameOf(w, player), abilities: w.persons[player]!.abilities!.slice(0, 5) }]);
+    expect(w.player!.careerHistory).toEqual([{ day: w.day, personId: player, fame: fameOf(w, player), skill: 0.5 }]);
 
     for (let year = 1; year <= 120; year++) {
       w.day += 365;
@@ -307,7 +304,7 @@ describe('fame', () => {
     }
     // For ever: whoever comes after them reads of them.
     expect(w.player!.careerHistory).toHaveLength(121);
-    expect(w.player!.careerHistory.at(-1)).toEqual({ day: w.day, personId: player, fame: fameOf(w, player), abilities: w.persons[player]!.abilities!.slice(0, 5) });
+    expect(w.player!.careerHistory.at(-1)).toEqual({ day: w.day, personId: player, fame: fameOf(w, player), skill: 0.5 });
   });
 
   it('takes the year\'s step each 1 January, and draws nothing for it', () => {

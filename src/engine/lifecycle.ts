@@ -16,7 +16,6 @@ import { chance, pick, randInt, randNormal } from './rng';
 import { addRole, clearCompanyRoles, rolesOf } from './roles';
 import { isRaising, voidRoundsOf } from './rounds';
 import { forgetStory, recordStory } from './story';
-import { onBankruptcy } from './success';
 import { rejoinTalent, shedOverload } from './team';
 import { WORLD } from './types';
 import type { Cents, Company, Id, Motion, Tombstone, World } from './types';
@@ -340,7 +339,6 @@ export function endCompany(
 
   // While the company still says who was at its top.
   if (fate === 'bankrupt' || fate === 'liquidated') onCompanyEvent(w, company, fate);
-  if (fate === 'bankrupt') onBankruptcy(w, company);
   cancelPendingOn(w, companyId);
   voidMotionsOf(w, companyId);
   voidRoundsOf(w, companyId);

@@ -12,13 +12,12 @@ import {
 import type { Cents, CompanyView, Course, Estimate, Id, NewsKind, World } from '../../src/engine';
 import { eventRaider } from './events';
 import type { EventKind } from './events';
-import { ceoStars } from './ceoStars';
 
-export type Week = (w: World, me: Id, week: number) => void;
-export type Rule = (seed: number, startCash: Cents) => Week;
+type Week = (w: World, me: Id, week: number) => void;
+type Rule = (seed: number, startCash: Cents) => Week;
 
-export const middle = ({ low, high }: Estimate) => Math.sqrt(Math.max(0, low) * Math.max(0, high));
-export const center = (s: { low: number; high: number }) => (s.low + s.high) / 2;
+const middle = ({ low, high }: Estimate) => Math.sqrt(Math.max(0, low) * Math.max(0, high));
+const center = (s: { low: number; high: number }) => (s.low + s.high) / 2;
 
 /** Years of living costs always kept in cash, and the least worth an offer. */
 const KEPT_YEARS = 3, LEAST: Cents = 5_000_00;
@@ -34,7 +33,7 @@ const FOUNDER_KEEPS = 0.1;
 const NEWS_READ = 400;
 
 /** Cash free for buying. */
-export function spare(w: World, me: Id): Cents {
+function spare(w: World, me: Id): Cents {
   const { cash, livingM, salaryM } = characterView(w, me)!;
   return cash - Math.max(LEAST, 12 * KEPT_YEARS * Math.max(0, livingM - salaryM));
 }
@@ -44,7 +43,7 @@ export function spare(w: World, me: Id): Cents {
  * market if it is listed, otherwise by offers to its shareholders at `OFFER` times the
  * estimate. Returns what it committed.
  */
-export function buy(w: World, view: CompanyView, amount: Cents, upTo = 1, offer = OFFER): Cents {
+function buy(w: World, view: CompanyView, amount: Cents, upTo = 1, offer = OFFER): Cents {
   const { row, position, sharesOutstanding: total, price } = view;
   if (row === null || position === null || view.dealFrozen) return 0;
   const room = Math.max(0, Math.ceil((upTo - row.myStake) * total));
@@ -71,7 +70,7 @@ export function buy(w: World, view: CompanyView, amount: Cents, upTo = 1, offer 
  * Sells the holding, or `part` of it: on the market what can be sold today, otherwise
  * by lots a little cheaper every week (`weeks` since the selling began), taking any bid.
  */
-export function sell(w: World, me: Id, companyId: Id, weeks: number, part = 1): void {
+function sell(w: World, me: Id, companyId: Id, weeks: number, part = 1): void {
   const row = portfolioView(w, me).find((r) => r.companyId === companyId);
   if (row === undefined) return;
   if (row.listed) {
@@ -96,7 +95,7 @@ export function sell(w: World, me: Id, companyId: Id, weeks: number, part = 1): 
 }
 
 /** Votes on everything open, in the assembly and on the boards where they sit: for what brings money or change. */
-export function voteAll(w: World, me: Id, against: readonly string[] = ['capitalIncrease']): void {
+function voteAll(w: World, me: Id, against: readonly string[] = ['capitalIncrease']): void {
   const { open, board } = decisionsView(w, me);
   for (const m of [...open, ...board]) {
     if (m.myVote !== null || m.waitsForMeeting) continue;
@@ -167,8 +166,7 @@ export const managementFollower = (what: { signal: 'ceo' | 'chair' | 'course'; h
         if (what.signal === 'chair') wanted.push(n.companyId);
         else {
           // More stars than who led it before, where that was seen; otherwise somebody plainly good.
-          const lead = ceoStars(view);
-          const stars = lead === null ? 0 : center(lead);
+          const stars = view.ceo === null ? 0 : center(view.ceo.stars);
           const before = seen[n.companyId]?.ceo ?? 3;
           if (stars > before) wanted.push(n.companyId);
           seen[n.companyId] = { ceo: stars, course: view.governance?.course ?? 'balance' };
@@ -178,8 +176,7 @@ export const managementFollower = (what: { signal: 'ceo' | 'chair' | 'course'; h
         const { rows } = companiesView(w, me, { stages: ['growth', 'mature'] }, { by: 'valuation', dir: 'desc' }, 0, 300);
         for (const { id } of rows) {
           const view = companyView(w, me, id);
-          const lead = ceoStars(view);
-          if (lead !== null) seen[id] = { ceo: center(lead), course: view.governance?.course ?? 'balance' };
+          if (view.ceo !== null) seen[id] = { ceo: center(view.ceo.stars), course: view.governance?.course ?? 'balance' };
         }
       }
     }
@@ -316,7 +313,7 @@ export const courseController = (what: { hold: number; strip?: boolean; onTurn?:
       if (what.strip === true) {
         // Refused by the rules when it is too early, or there is nothing to share: nothing happens then.
         if (applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'dividend' }).ok) plan.turned ??= day;
-        if (governance.ceo !== null && center(governance.ceo.ability.range) <= 2) applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'replaceCeo' });
+        if (governance.ceo !== null && center(governance.ceo.stars) <= 2) applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'replaceCeo' });
         if (governance.course === 'profit') continue;
       }
       const next: Course = governance.course === 'profit' ? 'growth' : 'profit';

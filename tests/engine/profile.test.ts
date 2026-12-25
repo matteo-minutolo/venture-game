@@ -15,7 +15,7 @@ import { advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Company, World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
-import { mkCompany, mkFund, mkPerson, mkWorld, withPlayer, setSkill } from './helpers';
+import { mkCompany, mkFund, mkPerson, mkWorld, withPlayer } from './helpers';
 
 const pack = loadDataPack(rawFittizioIt);
 const content = loadProfileContent(rawFittizioItProfiles, pack);
@@ -286,7 +286,7 @@ describe('the profile of a private company, for whoever holds no share of it', (
     c.distressMonths = 5;
     c.badYears = 2;
     transfer(w, WORLD, c.id, 777_777_777_00, 'seed');
-    setSkill(w.persons[c.ceoId]!, 0.01);
+    w.persons[c.ceoId]!.skill = 0.01;
     expect(profileView(w, player, c.id, content)).toEqual(before);
   });
 

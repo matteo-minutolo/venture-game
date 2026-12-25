@@ -4,11 +4,10 @@
  * passed. Uses the views and the commands alone, as everyone in this folder.
  */
 import {
-  applyCommand, candidatesView, characterView, companiesView, companyView, dealsView, decisionsView, headerView, newsView, portfolioView,
+  applyCommand, characterView, companiesView, companyView, dealsView, decisionsView, headerView, newsView, portfolioView,
   rulesView,
 } from '../../src/engine';
 import type { Cents, CompanyRow, CompanyView, Estimate, Id, World } from '../../src/engine';
-import { ceoStars } from './ceoStars';
 
 /** What they get the shareholders, or the board, to vote on. */
 export type EventKind = 'replaceCeo' | 'dividend' | 'seekSale' | 'liquidation' | 'course';
@@ -76,20 +75,13 @@ function holdsOn({ ceo, holders, governance }: CompanyView): boolean {
   return theirs >= board.seats.length / 2;
 }
 
-/** Whoever looks best to lead the company, among those who would come; undefined for who has no say there, or if nobody would. */
-export function bestSuccessor(w: World, me: Id, companyId: Id): Id | undefined {
-  return candidatesView(w, me, companyId, 'ceo')
-    .sort((a, b) => center(b.ability.range) - center(a.ability.range) || a.person.id - b.person.id)[0]?.person.id;
-}
-
 /** Whether the event would be worth causing in that company, by what an outsider sees. */
 function suits(kind: EventKind, row: CompanyRow, view: CompanyView, lenient: boolean, alone: boolean): boolean {
-  const { qualityStars, cash, profitY } = view;
-  const lead = ceoStars(view);
+  const { ceo, qualityStars, cash, profitY } = view;
   const value = middle(row.valuation);
   switch (kind) {
     case 'replaceCeo':
-      if (lead === null || qualityStars === null || center(lead) > POOR) return false;
+      if (ceo === null || qualityStars === null || center(ceo.stars) > POOR) return false;
       // With most of the board: a poor name that is mostly the fault of whoever leads it. Otherwise where the others
       // may vote for it: a board looks at a poor CEO only if sales shrink too (R71), and whoever has more than half
       // of the shares has the board (R81).
@@ -195,11 +187,8 @@ export const eventRaider = ({ kinds, patience, onDone = () => {}, board }: Raid)
         // Asked too early, with less than what decides alone, it would be rejected and rest for a year: first they buy.
         const { sharesOutstanding } = companyView(w, me, companyId);
         if (ALONE.includes(plan.kind) && shares < ENOUGH * sharesOutstanding && plan.tries < TRIES && day - plan.since <= BUYING_DAYS) continue;
-        if (plan.kind !== 'course') {
-          // Who sits on the board also says whom they want in their place.
-          const personId = plan.kind === 'replaceCeo' ? bestSuccessor(w, me, companyId) : undefined;
-          applyCommand(w, { c: 'proposeMotion', companyId, kind: plan.kind, ...(personId !== undefined && { personId }) });
-        } else {
+        if (plan.kind !== 'course') applyCommand(w, { c: 'proposeMotion', companyId, kind: plan.kind });
+        else {
           // Away from the course it holds: towards profit if it spends to grow, towards growth otherwise.
           const now = companyView(w, me, companyId).governance?.course;
           applyCommand(w, { c: 'proposeCourse', companyId, course: now === 'growth' ? 'profit' : 'growth' });
@@ -235,8 +224,7 @@ export const eventRaider = ({ kinds, patience, onDone = () => {}, board }: Raid)
       const view = companyView(w, me, row.id);
       // From within they see closer: a CEO who is not that poor would not be voted out, and they leave.
       const scouting = scouts && row.myStake < SCOUT;
-      const lead = ceoStars(view);
-      if (scouts && known?.kind === 'replaceCeo' && !scouting && (lead === null || center(lead) > POOR)) {
+      if (scouts && known?.kind === 'replaceCeo' && !scouting && (view.ceo === null || center(view.ceo.stars) > POOR)) {
         Object.assign(known, { tries: TRIES, since: -Infinity });
         continue;
       }

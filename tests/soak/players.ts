@@ -14,7 +14,6 @@ import { game, now } from './games';
 import type {
   Cents, CompanyView, Estimate, Id, MotionView, PlayerSetup, PortfolioRow, RoundView, SectorPhase, Trend, World,
 } from '../../src/engine';
-import { ceoStars } from './ceoStars';
 
 const DAYS_PER_YEAR = 365.2425;
 
@@ -186,10 +185,6 @@ export interface CarefulRules {
   private: number;
   /** If given, they enter only sectors in one of these phases. */
   phases?: SectorPhase[];
-  /** Whether they ask for the seat a round offers, putting in what it takes where their limits allow it. */
-  seats?: boolean;
-  /** Companies they leave to somebody else once they hold them: neither more money, nor a sale, nor a vote. */
-  leaveAlone?: (companyId: Id) => boolean;
   /** If given, they put money only in companies whose revenue is seen to go one of these ways. */
   trends?: Trend[];
 }
@@ -201,8 +196,8 @@ export const CAREFUL: CarefulRules = {
   sectors: 7, phases: ['normal', 'expansion', 'boom'], lookInside: true, look: 0.1, outsiderStars: 4, holderStars: 4, fairPrice: 1.3, ticket: 0.06, most: 0.25, private: 1,
 };
 
-const starsOf = (view: CompanyView) =>
-  (center(view.qualityStars ?? { low: 1, high: 1 }) + center(ceoStars(view) ?? { low: 3, high: 3 })) / 2;
+const starsOf = ({ qualityStars, ceo }: CompanyView) =>
+  (center(qualityStars ?? { low: 1, high: 1 }) + center(ceo?.stars ?? { low: 3, high: 3 })) / 2;
 
 /** Revenue of the last 12 months over that of the 12 before, minus 1; null if too young to say. */
 function growthOf({ history }: CompanyView): number | null {
@@ -247,7 +242,7 @@ function vote(w: World, me: Id, m: MotionView): void {
         return growth === null ? starsOf(company) < 3.5
           : (Number(m.summary.premiumLow) + Number(m.summary.premiumHigh)) / 2 >= growth;
       case 'replaceCeo':
-        return center(ceoStars(company) ?? { low: 1, high: 1 }) < 2.5;
+        return center(company.ceo?.stars ?? { low: 1, high: 1 }) < 2.5;
       case 'seekSale':
       case 'liquidation':
         return growth !== null && growth < 0;
@@ -302,20 +297,14 @@ export function careful(rules: CarefulRules = CAREFUL): Week {
     if (r.pricePerShare * r.sharesOutstanding > worthPaying) return;
     const room = rules.most * worth - (row === undefined ? 0 : middle(row.value));
     const wanted = Math.max(rules.ticket * worth, r.myPreemption, r.minTicket);
-    const most = Math.floor(Math.min(room, left, r.targetAmount, spareCash(w, me)));
-    // The seat is for whoever takes the largest part: half of the round leads it for sure.
-    const lead = Math.ceil(Math.max(0.5, r.seat.minPart) * r.targetAmount);
-    const wantsSeat = rules.seats === true && r.seat.offered && lead <= most;
-    const amount = Math.min(Math.floor(wantsSeat ? Math.max(wanted, lead) : wanted), most);
-    if (amount > 0) applyCommand(w, { c: 'subscribeRound', roundId: r.id, amount, ...(wantsSeat && { wantsSeat }) });
+    const amount = Math.floor(Math.min(wanted, room, left, r.targetAmount, spareCash(w, me)));
+    if (amount > 0) applyCommand(w, { c: 'subscribeRound', roundId: r.id, amount });
   };
-
-  const isLeft = (companyId: Id) => rules.leaveAlone?.(companyId) === true;
 
   return (w, me, week) => {
     raiseCash(w, me);
     if (week % 52 === 0) sectors = dearestSectors(w, me, rules.sectors);
-    for (const m of decisionsView(w, me).open) if (m.myVote === null && !isLeft(m.companyId)) vote(w, me, m);
+    for (const m of decisionsView(w, me).open) if (m.myVote === null) vote(w, me, m);
 
     const phases = new Map(sectorsView(w).map(({ id, phase }) => [id, phase]));
     const mine = new Map(portfolioView(w, me).map((row) => [row.companyId, row]));
@@ -325,7 +314,6 @@ export function careful(rules: CarefulRules = CAREFUL): Week {
       .reduce((sum, row) => sum + (row.listed ? 0 : middle(row.value)), 0);
     const left = rules.private * worth - inPrivate;
     for (const r of openRounds) {
-      if (isLeft(r.companyId)) continue;
       const row = mine.get(r.companyId);
       const isTarget = EARLY_LABELS.includes(r.label) && sectors.has(r.sectorId)
         && (rules.phases === undefined || rules.phases.includes(phases.get(r.sectorId)!));
@@ -344,7 +332,6 @@ export function careful(rules: CarefulRules = CAREFUL): Week {
     for (const row of mine.values()) {
       // Those bought on the market are not a matter for this strategy.
       if (!row.listed) wasPrivate.add(row.companyId);
-      if (isLeft(row.companyId)) continue;
       if (!row.listed || !wasPrivate.has(row.companyId)) continue;
       const company = companyView(w, me, row.companyId);
       const growth = growthOf(company);
@@ -470,28 +457,6 @@ export function playGame(
     ends.push({ year, worth: Math.round(worthOf(w, me)), cash, bankrupt: gameOver, taxPaid: characterView(w, me)!.taxPaidTotal });
   }
   return { world: w, ends };
-}
-
-/** What a way of playing has come to in each of those worlds, and how often a success raised how far the player may go. */
-export function playForRaises(
-  name: string, rule: StrategyName | ((seed: number, startCash: Cents) => Week), seeds: readonly number[],
-  { start = 'medium', years = 20, tally = { n: 0 } }: Partial<Pick<GameOptions, 'start' | 'years'>> & { tally?: Tally } = {},
-): { after: Record<number, number[]>; raises: number[] } {
-  const looked = [2, 5, 10, 20].filter((year) => year <= years);
-  const played = seeds.flatMap((seed) => game(`raises of ${name}, ${start} start, ${years} years, seed ${seed}`, () => {
-    const before = tally.n;
-    const { world, ends } = playGame(rule, { seed, start, years });
-    const times = tally.n - before;
-    tally.n = before;
-    const problems = checkInvariants(world);
-    if (problems.length > 0) throw new Error(problems.join('\n'));
-    const cash = world.pack.params.starts[start].cash;
-    return { times, worth: looked.map((year) => ends[year - 1]!.worth / cash), raises: world.persons[world.playerId!]!.raises?.n ?? 0 };
-  }) ?? []);
-  const raises = played.map((one) => one.raises);
-  for (const { times } of played) tally.n += times;
-  console.log(`${name}, times a success raised their potential in ${years} years:`, raises.join(' '));
-  return { after: Object.fromEntries(looked.map((year, i) => [year, played.map(({ worth }) => worth[i]!)])), raises };
 }
 
 export function median(xs: readonly number[]): number {

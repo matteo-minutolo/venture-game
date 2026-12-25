@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { playerOrigin } from '../../src/engine/abilities';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { addMonths, isoFromDay, monthsBetween } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
@@ -16,7 +15,7 @@ import { ESCROW, PUBLIC, WORLD } from '../../src/engine/types';
 import type { Cents, Company, Id, MotionKind, Stage, World } from '../../src/engine/types';
 import { annualProfit, annualRevenue, trueValuation } from '../../src/engine/valuation';
 import { createWorld } from '../../src/engine/worldgen';
-import { mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, setSkill } from './helpers';
+import { mkCompany, mkFund, mkInvestor, mkPerson, mkWorld } from './helpers';
 
 const pack = loadDataPack(rawFittizioIt);
 const small = JSON.stringify(createWorld(pack, { seed: 1, scale: 0.1 }));
@@ -475,11 +474,11 @@ describe('aiVote', () => {
   it('sends away a CEO who looks poor', () => {
     const { w, c, holders, vote } = votes('replaceCeo');
     // Only where the company is in trouble too (R71): a poor CEO of a company that does well stays.
-    setSkill(w.persons[c.ceoId]!, 0);
+    w.persons[c.ceoId]!.skill = 0;
     expect(vote(holders[1]!)).toBe('no');
     c.distressMonths = 1;
     for (const [skill, expected] of [[0, 'yes'], [1, 'no']] as const) {
-      setSkill(w.persons[c.ceoId]!, skill);
+      w.persons[c.ceoId]!.skill = skill;
       expect(vote(holders[1]!)).toBe(expected);
     }
   });
@@ -643,7 +642,7 @@ describe('checkInvariants', () => {
       const other = w.companies[w.companyIds[1]!]!;
       for (const board of [c, other]) {
         board.board = {
-          size: 3, chairId: null, chairSinceDay: null, investorRights: [],
+          size: 3, chairId: null, investorRights: [],
           seats: [{ personId: c.ceoId, kind: 'independent', holderId: null, sinceDay: w.day }],
         };
         addRole(w, { personId: c.ceoId, companyId: board.id, kind: 'director', area: null, sinceDay: w.day });
@@ -667,19 +666,19 @@ describe('checkInvariants', () => {
     }, /company \d+: ceoId is held by \d+, who has no such post/],
     ['a director the index does not know', (w) => {
       firstCompany(w).board = {
-        size: 3, chairId: null, chairSinceDay: null, investorRights: [],
+        size: 3, chairId: null, investorRights: [],
         seats: [{ personId: mkPerson(w).id, kind: 'independent', holderId: null, sinceDay: w.day }],
       };
     }, /company \d+: board.seats.0 is held by \d+, who has no such post/],
     ['a Chair who has no seat', (w) => {
       const c = firstCompany(w);
-      c.board = { size: 3, chairId: c.ceoId, chairSinceDay: w.day, investorRights: [], seats: [] };
+      c.board = { size: 3, chairId: c.ceoId, investorRights: [], seats: [] };
     }, /company \d+: its Chair \d+ has no seat/],
     ['a Chair recorded as a plain director', (w) => {
       const c = firstCompany(w);
       const p = mkPerson(w).id;
       c.board = {
-        size: 3, chairId: p, chairSinceDay: w.day, investorRights: [],
+        size: 3, chairId: p, investorRights: [],
         seats: [{ personId: p, kind: 'independent', holderId: null, sinceDay: w.day }],
       };
       addRole(w, { personId: p, companyId: c.id, kind: 'director', area: null, sinceDay: w.day });
@@ -704,7 +703,6 @@ describe('checkInvariants', () => {
     expect(checkInvariants(smallWorld())).toEqual([]);
     const { w, holders } = oneCompany();
     w.playerId = holders[1]!;
-    w.persons[w.playerId]!.schooling = playerOrigin(w);
     addNews(w, { kind: 'death', companyId: null, personId: w.playerId, data: {} });
     expect(checkInvariants(w)).toEqual([]);
   });
@@ -721,7 +719,6 @@ describe('checkInvariants', () => {
   it('reports the player among the people open to a post', () => {
     const { w, holders } = oneCompany();
     w.playerId = holders[1]!;
-    w.persons[w.playerId]!.schooling = playerOrigin(w);
     w.talent.push(w.playerId);
     expect(checkInvariants(w)).toEqual([`talent: ${w.playerId} is the player`]);
   });

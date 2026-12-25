@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
-import { averageAbility } from '../../src/engine/abilities';
 import { dayFromIso } from '../../src/engine/calendar';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { balance, transfer } from '../../src/engine/ledger';
@@ -511,7 +510,7 @@ describe('employeesSeen', () => {
       // Its own people at the top, of mixed skill, each paid by what everybody thinks of them:
       // not the ordinary team at the ordinary pay that somebody outside takes for granted.
       (['operations', 'commercial', 'finance'] as const).forEach((area, i) => {
-        const person = mkPerson(w, { skill: averageAbility(w) - 0.2 + 0.2 * i });
+        const person = mkPerson(w, { skill: 0.3 + 0.2 * i });
         c.execs[area] = { personId: person.id, sinceDay: w.day, salaryM: 0 };
         addRole(w, { personId: person.id, companyId: c.id, kind: 'cLevel', area, sinceDay: w.day });
       });

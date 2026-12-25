@@ -7,7 +7,6 @@ import { transferShares } from './captable';
 import { meet, meetThoseOf } from './careers';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
-import { onRealisedGain } from './success';
 import { WORLD } from './types';
 import type { Cents, Id, PlayerState, World } from './types';
 import { companyOf, mulDiv } from './util';
@@ -46,10 +45,9 @@ export function onPlayerPurchase(w: World, holderId: Id, companyId: Id, paid: Ce
 /**
  * Settles shares of the player that are about to leave them, already paid for:
  * their part of the cost goes, a loss is carried forward, and a gain is taxed
- * once past losses are used up. The part of the cost is rounded down. `buyerId` is null
- * if nobody bought them.
+ * once past losses are used up. The part of the cost is rounded down.
  */
-export function realise(w: World, companyId: Id, sharesSold: number, proceeds: Cents, buyerId: Id | null = null): void {
+export function realise(w: World, companyId: Id, sharesSold: number, proceeds: Cents): void {
   const player = playerOf(w);
   if (player === null) return;
   const { state } = player;
@@ -59,10 +57,6 @@ export function realise(w: World, companyId: Id, sharesSold: number, proceeds: C
 
   const basis = state.costBasis[companyId] ?? 0;
   const cost = mulDiv(basis, sharesSold, held).quotient;
-  const since = state.costDay[companyId];
-  if (buyerId !== null) {
-    onRealisedGain(w, { personId: player.id, companyId, buyerId, cost, proceeds, heldDays: since === undefined ? null : w.day - since });
-  }
   if (sharesSold === held) {
     delete state.costBasis[companyId];
     delete state.costDay[companyId];
@@ -81,8 +75,7 @@ export function realise(w: World, companyId: Id, sharesSold: number, proceeds: C
 
 /**
  * To be called when the player has been paid for shares, before the shares leave
- * them, or has received a dividend (`sharesSold` is then 0): takes the tax. `buyerId`
- * is who bought them; null for what nobody buys.
+ * them, or has received a dividend (`sharesSold` is then 0): takes the tax.
  */
 export function onPlayerProceeds(
   w: World,
@@ -90,11 +83,10 @@ export function onPlayerProceeds(
   kind: 'sale' | 'acquisition' | 'liquidation' | 'dividend',
   amount: Cents,
   sharesSold: number,
-  buyerId: Id | null = null,
 ): void {
   if (playerOf(w) === null) return;
   if (kind === 'dividend') reportDividend(w, companyId, amount, payTax(w, amount));
-  else realise(w, companyId, sharesSold, amount, buyerId);
+  else realise(w, companyId, sharesSold, amount);
 }
 
 function reportDividend(w: World, companyId: Id, gross: Cents, tax: Cents): void {
@@ -117,7 +109,7 @@ export function sellPrivate(
   const amount = shares * pricePerShare;
   meet(w, buyerId);
   transfer(w, buyerId, player.id, amount, 'purchase');
-  onPlayerProceeds(w, companyId, 'sale', amount, shares, buyerId);
+  onPlayerProceeds(w, companyId, 'sale', amount, shares);
   transferShares(w, companyId, player.id, buyerId, shares);
 }
 

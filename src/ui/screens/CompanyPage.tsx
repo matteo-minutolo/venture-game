@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { isoFromDay, yearsBetween } from '../../engine/calendar';
 import type { Estimate, Id, Tombstone } from '../../engine/types';
 import type {
-  AcquirerView, CompanyRow, CompanyView, NewsView, RoundView, RulesView, Sureness,
+  AcquirerView, CompanyRow, CompanyView, NewsView, RoundView, RulesView,
 } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPct, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { ActionPanel } from '../components/ActionPanel';
-import { ChairDesk } from '../components/ChairDesk';
 import { CompanyMark } from '../components/CompanyMark';
 import { CourseControl } from '../components/CourseControl';
 import { EstimateText } from '../components/EstimateText';
@@ -15,7 +14,6 @@ import { Governance } from '../components/Governance';
 import { LineChart } from '../components/LineChart';
 import { Link } from '../components/Link';
 import { NewsList } from '../components/NewsList';
-import { InsidePicture } from '../components/InsidePicture';
 import { OpenMotions } from '../components/OpenMotions';
 import { Fact, Panel } from '../components/Panel';
 import { PersonLink } from '../components/PersonLink';
@@ -24,7 +22,7 @@ import { ProposeVote } from '../components/ProposeVote';
 import { RealCompanyNote } from '../components/RealNames';
 import { RoundTerms } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
-import { middleOf, Stars } from '../components/Stars';
+import { Stars } from '../components/Stars';
 import { ListedTag, PhaseTag, SectorTag, StageTag, TrendTag } from '../components/Tags';
 import { useSimQuery } from '../useSimQuery';
 
@@ -120,22 +118,16 @@ function History({ history, listed }: { history: CompanyView['history']; listed:
   );
 }
 
-/** How sure the stars of a company are: by how closely the player looks at it, never by the figures. */
-const surenessOf = (access: CompanyView['access']): Sureness =>
-  (access === 'insider' ? 'well' : access === 'holder' ? 'good' : 'uncertain');
-
 function Judgement({ view }: { view: CompanyView }) {
   const { ceo, qualityStars, row, insiderStake } = view;
-  const leads = view.governance?.ceo?.ability;
   // Whoever sees it from within already, or a company that everybody sees well, needs no advice.
-  const canSeeBetter = row !== null && !row.listed && view.access !== 'insider' && insiderStake > 0 && row.myStake < insiderStake;
+  const canSeeBetter = row !== null && !row.listed && insiderStake > 0 && row.myStake < insiderStake;
   return (
     <Panel title={t.judgement}>
       <dl className="pairs">
-        {/* Who has a post there reads it with the rest of what they know. */}
-        {qualityStars !== null && view.inside === null && (
+        {qualityStars !== null && (
           <Fact label={t.quality}>
-            <Stars at={middleOf(qualityStars)} range={qualityStars} sureness={surenessOf(view.access)} />
+            <Stars {...qualityStars} />
           </Fact>
         )}
         <Fact label={t.ceo}>
@@ -145,9 +137,9 @@ function Judgement({ view }: { view: CompanyView }) {
             </>
           )}
         </Fact>
-        {leads !== undefined && (
-          <Fact label={it.career.howTheyLead}>
-            <Stars {...leads} />
+        {ceo !== null && (
+          <Fact label={t.ceoSkill}>
+            <Stars {...ceo.stars} />
           </Fact>
         )}
         {view.growthTrend !== null && (
@@ -216,9 +208,6 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
   // Without a chart there is room for the holders in the wide column.
   const isPrivate = view.history === null;
   const { position, governance } = view;
-  const board = governance?.board ?? null;
-  const canWait = view.openMotions.filter((m) => m.waitsForMeeting);
-  const cannotWait = view.openMotions.filter((m) => !m.waitsForMeeting);
   // Whether the team moves the accounts in this game: nothing is said of it before that is known.
   const rules = useSimQuery<RulesView>('rules').answer?.value;
   return (
@@ -247,13 +236,10 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
       {view.access === 'listed' && <p className="quiet published">{t.published}</p>}
       <div className="company-grid">
         <div>
-          {/* First, for it is what cannot wait. Always there, even empty: it tells what came of the last vote. */}
-          <OpenMotions title={t.motions} motions={cannotWait} />
+          {/* First, for it is what cannot wait. */}
+          <OpenMotions title={t.motions} motions={view.openMotions} />
           {/* In the wide column: above the columns it would push what the player can do out of view. */}
           <Profile id={row.id} />
-          {board !== null && <ChairDesk view={view} row={row} board={board} />}
-          <OpenMotions title={it.chair.waiting} testId="waiting-motions" motions={canWait} />
-          {view.inside !== null && <InsidePicture picture={view.inside} />}
           <History history={view.history} listed={row.listed} />
           <Judgement view={view} />
           {governance !== null && rules !== undefined && (

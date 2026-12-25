@@ -84,30 +84,19 @@ export function pendingMotions(w: World, companyId: Id): Motion[] {
   return companyOf(w, companyId).pendingMotionIds.map((id) => w.motions[id]!);
 }
 
-/**
- * Forgets the motions that ended long ago. The candidacy of a director who asked to chair a
- * board is remembered from its end and not from its opening, months before: a board that said
- * no is not to be asked again for as long as `askCooldownDays` says.
- */
+/** Forgets the motions that ended long ago. */
 function forgetOldMotions(w: World): void {
   const isOld = (id: Id) => {
     const m = w.motions[id]!;
-    const from = isCandidacy(m) ? m.deadlineDay : m.openedDay;
-    return m.status !== 'open' && w.day - from > RETENTION_DAYS;
+    return m.status !== 'open' && w.day - m.openedDay > RETENTION_DAYS;
   };
-  // Ids ascend with the opening day; a candidacy may stay longer than those opened after it.
-  const first = w.motionIds.find((id) => !isCandidacy(w.motions[id]!) || isOld(id));
-  if (first === undefined || !isOld(first)) return;
+  // Ids ascend with the opening day.
+  if (w.motionIds.length === 0 || !isOld(w.motionIds[0]!)) return;
   w.motionIds = w.motionIds.filter((id) => {
     if (!isOld(id)) return true;
     delete w.motions[id];
     return false;
   });
-}
-
-/** Whether the motion is a director's own request to chair the board, and not the game's choice for a vacant chair. */
-export function isCandidacy(m: Motion): boolean {
-  return m.kind === 'electChair' && m.proposerId !== null;
 }
 
 /** Yes and no votes, weighted by the shares held now, or one for each director who sits now. */
@@ -410,46 +399,36 @@ export function addBacker(w: World, motionId: Id, directorId: Id): void {
  * Whether most of the directors who sit have asked for the item: those noted
  * (`Motion.backers`), and whoever sits in the right of who put it on the table, a
  * shareholder with their delegates or the player whose request is this item: not one
- * whose request for another course has only joined it. `backers` lets a question ask "what if".
+ * whose request for another course has only joined it.
  */
-export function isAskedByMost(w: World, m: Motion, backers: readonly Id[] = m.backers): boolean {
+export function isAskedByMost(w: World, m: Motion): boolean {
   const seats = companyOf(w, m.companyId).board?.seats ?? [];
   const isPlayers = m.asked !== undefined && (m.asked.course === undefined || m.asked.course === m.payload.course);
   const askers = [m.proposerId, isPlayers ? w.playerId : null].filter((id) => id !== null);
   const asking = seats.filter(({ personId, holderId }) =>
-    backers.includes(personId) || askers.some((id) => id === personId || id === holderId)).length;
+    m.backers.includes(personId) || askers.some((id) => id === personId || id === holderId)).length;
   return 2 * asking > seats.length;
 }
 
-export type DeferralBlock = 'notChair' | 'tooLate' | 'alreadyDeferred' | 'protected';
-
 /**
- * Why that person may not put an open item of a board off now, or null if they may: only
- * the Chair, once for each item, not once the voting has gone on for a day; and never an
- * item that most directors asked for, a change of CEO or the election of a Chair, which
- * may be their own removal, nor the capital increase the company itself asks for.
- * `backers`: who would be asking for it, if not only those noted.
+ * The Chair puts an item off by one meeting, to the start of the quarter after the
+ * day its voting was to begin, even when asked before that day: what had been voted
+ * is forgotten. Once only for each item; not once the voting has
+ * gone on for a day; and never an item that most directors asked for, a change of CEO
+ * or the election of a Chair, which may be their own removal, nor the capital increase
+ * the company itself asks for.
  */
-export function deferralBlock(w: World, motion: Motion, byPersonId: Id, backers?: readonly Id[]): DeferralBlock | null {
+export function deferItem(
+  w: World, motionId: Id, byPersonId: Id,
+): 'ok' | 'notChair' | 'tooLate' | 'alreadyDeferred' | 'protected' {
+  const motion = openItemOf(w, motionId);
   const board = companyOf(w, motion.companyId).board;
   if (board === null || board.chairId !== byPersonId) return 'notChair';
   if (w.day > motion.votingFromDay) return 'tooLate';
   if (motion.deferredOnce) return 'alreadyDeferred';
   // A company that asks for money is short of it: it cannot wait a quarter.
   const urgent = motion.kind === 'capitalIncrease' && motion.proposerId === null;
-  if (motion.kind === 'replaceCeo' || motion.kind === 'electChair' || urgent || isAskedByMost(w, motion, backers)) return 'protected';
-  return null;
-}
-
-/**
- * The Chair puts an item off by one meeting, to the start of the quarter after the
- * day its voting was to begin, even when asked before that day: what had been voted
- * is forgotten. Not where `deferralBlock` says why not.
- */
-export function deferItem(w: World, motionId: Id, byPersonId: Id): 'ok' | DeferralBlock {
-  const motion = openItemOf(w, motionId);
-  const block = deferralBlock(w, motion, byPersonId);
-  if (block !== null) return block;
+  if (motion.kind === 'replaceCeo' || motion.kind === 'electChair' || urgent || isAskedByMost(w, motion)) return 'protected';
   motion.votes = {};
   // One meeting on from the one it was due at, whenever the Chair says so.
   motion.votingFromDay = nextQuarterStart(motion.votingFromDay);

@@ -43,11 +43,11 @@ test('logos: beside every name, the same after a reload, asked of nobody else', 
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Nuova partita' })).toBeVisible();
   // The first page does not wait for what draws them.
-  expect(loaded.filter((url) => /GeneratedMark|geometrico|mascotte/.test(url))).toEqual([]);
+  expect(loaded.filter((url) => /CompanyDrawing|GeneratedMark|geometrico|mascotte/.test(url))).toEqual([]);
   await newGame(page, { start: 'large' });
   await go(page, 'Mercato');
   await drawn(page);
-  expect(loaded.some((url) => url.includes('GeneratedMark'))).toBe(true);
+  expect(loaded.some((url) => url.includes('CompanyDrawing'))).toBe(true);
   await shot(page, 'mercato');
   const name = await nameOf(page);
   const inList = await markOf(page, '[role=row][data-index="0"]');

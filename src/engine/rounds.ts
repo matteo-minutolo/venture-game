@@ -4,11 +4,12 @@
  * issued and what was not spent is given back.
  */
 import { issueShares } from './captable';
-import { monthlyBurn, runwayMonths } from './financials';
+import { BURN_MONTHS, monthlyBurn, runwayMonths, wantedStaff } from './financials';
 import { isDecidingExit, openMotion, pendingMotions } from './governance';
+import { sectorById } from './datapack';
 import { leadFame } from './fame';
 import { foundedOf, notePaid } from './founded';
-import { firstMoney, isByIdea, noteRoundPrice, putIn } from './ideaWorth';
+import { firstMoney, hasBackers, isByIdea, noteRoundPrice, putIn } from './ideaWorth';
 import { aiEstimateValue, chooseTicket, investorChoosiness, lookersToday } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
@@ -147,6 +148,39 @@ function negotiatedValuation(w: World, company: Company, roundId: Id): number {
   return trueValuation(w, company) * (1 + roundPriceNoise) ** u * mood * bargain;
 }
 
+/**
+ * What a company of that sector and stage, with such sales, usually spends in a month: led and run by average people, with the posts of
+ * its stage filled and paid as the stage pays, on the course such companies hold. Nothing its founder chooses enters it but its sales.
+ */
+export function usualCostsM(w: World, c: Company): Cents {
+  const { model: p, team: { ceoPayM, execSalaryM, postsByStage, course, courseByStage } } = w.pack.params;
+  const { stage } = c;
+  const sector = sectorById(w.pack, c.sectorId);
+  const recent = c.history.slice(-BURN_MONTHS);
+  const revenueM = recent.length === 0 ? c.revenueM : recent.reduce((sum, { revenue }) => sum + revenue, 0) / recent.length;
+  const overhead = p.overheadM[stage] * (1 + p.capitalOverhead * sector.capitalIntensity);
+  const staff = wantedStaff(w, { ...c, revenueM }, sector) * p.employeeCostM;
+  const variable = revenueM * (1 - sector.margin) * (1 - p.payrollShare);
+  return Math.round((overhead + staff + variable) * course[courseByStage[stage]].costs + ceoPayM[stage] + postsByStage[stage] * execSalaryM[stage]);
+}
+
+/** What investors take a company valued for its idea to spend in a month: as much as in the last three closed, and no more than such ones usually do. */
+export function askCostsM(w: World, c: Company): Cents {
+  const recent = c.history.slice(-BURN_MONTHS);
+  const spent = recent.length === 0 ? c.costsM : recent.reduce((sum, { revenue, profit }) => sum + revenue - profit, 0) / recent.length;
+  return Math.round(Math.min(spent, usualCostsM(w, c)));
+}
+
+/** For how many months the money of a company valued for its idea still lasts, if for too many to ask investors for more (Infinity if it loses nothing); null if it may ask. */
+export function moneyLasts(w: World, c: Company): number | null {
+  if (!isByIdea(w, c)) return null;
+  const months = c.history.length === 0 && c.costsM > 0 ? Math.max(0, balance(w, c.id)) / c.costsM : runwayMonths(w, c);
+  return months < w.pack.params.founder.idea.rounds.askBelowMonths ? null : months;
+}
+
+/** Whether investors believe in the idea today, however much money it still has. */
+export const isBelievedIn = (w: World, c: Company): boolean => hasBackers(w, c) && askCostsM(w, c) > 0;
+
 /** What a company valued for its idea can ask of investors today: the most money, and between which prices of a share. */
 export interface IdeaRound {
   target: Cents;
@@ -154,12 +188,13 @@ export interface IdeaRound {
 }
 
 /**
- * The round of a company valued for its idea, which would like that much; null if nobody would put money in it, or if it is valued as any
- * other (`isByIdea`). At the lowest price, and at the most money, the new shares are still no more than `rounds.partMost` of the company
+ * The round of a company valued for its idea, which would like that much; null if nobody would put money in it, if what it has still lasts
+ * (`moneyLasts`), or if it is valued as any other (`isByIdea`). At the lowest price, and at the most money, the new shares are still no more than `rounds.partMost` of the company
  * (`firstMoney`); the highest is what the company counts for before the money comes in.
  */
 export function ideaRound(w: World, c: Company, wanted: Cents): IdeaRound | null {
-  const money = firstMoney(w, c, wanted, trueValuation(w, c));
+  if (!isByIdea(w, c) || moneyLasts(w, c) !== null) return null;
+  const money = firstMoney(w, c, wanted, trueValuation(w, c), askCostsM(w, c));
   if (money === null) return null;
   const { partMost } = w.pack.params.founder.idea.rounds;
   const newMost = Math.floor((c.sharesOutstanding * partMost) / (1 - partMost));

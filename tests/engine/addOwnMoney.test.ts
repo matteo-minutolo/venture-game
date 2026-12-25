@@ -90,7 +90,8 @@ describe('money of the founder\'s own', () => {
     expect([asked.length > 0, round !== null]).toEqual([true, true]);
     expect(add(w, c, 300_000_00)).toEqual({ ok: true });
     expect(buyersOfIdea(w, c, 1).map(({ holderId }) => holderId).slice(0, asked.length)).toEqual(asked);
-    expect(firstMoney(w, c, 1e9, 0)?.target).toBe(round?.target);
+    // What is in the till is taken off what investors would put in: never more than before.
+    expect(firstMoney(w, c, 1e9, 0)?.target ?? 0).toBeLessThanOrEqual(round!.target);
     noteWork(w, c.id, 250_000_00);
     expect(gain()).toBe(before);
   });

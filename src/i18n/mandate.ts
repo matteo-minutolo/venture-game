@@ -12,6 +12,7 @@ const block: Record<PowerBlock, string> = {
   noCash: 'L’azienda non ha abbastanza soldi in cassa.',
   noProfit: 'Non c’è un utile da distribuire: nell’ultimo anno l’azienda non ha guadagnato.',
   conflict: 'Riguarda i tuoi interessi, quindi non puoi deciderlo tu.',
+  moneyLasts: 'L’azienda ha ancora soldi per almeno sei mesi: gli investitori ti ascolteranno quando ne resteranno meno di sei.',
   notReady: 'L’azienda non ha ancora quello che serve.',
   outOfRange: 'Questa cifra è troppo lontana da quella che ci si aspetta.',
   inDecline: 'L’azienda è in calo: finché è così non compra altre aziende.',

@@ -18,7 +18,7 @@ import { EXEC_AREAS, salaryFor } from './pay';
 import { cancelPendingOn } from './pending';
 import { askCourse, courseRefusal, hadDividendLately, rejectedLately } from './proposals';
 import { hasDirectors, seatOf } from './roles';
-import { failedLately, hasOpenRound, ideaRound, isRaising, leastTarget, openDecidedRound } from './rounds';
+import { askCostsM, failedLately, hasOpenRound, ideaRound, isBelievedIn, isRaising, leastTarget, moneyLasts, openDecidedRound } from './rounds';
 import { candidatesFor, hireExec, mayChangeCourse, setCourse, vacate } from './team';
 import { COURSES } from './types';
 import type {
@@ -97,7 +97,9 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
       if (failedLately(w, c)) return 'cooldown';
       if (c.sharesOutstanding === 0) return 'notReady';
       // Investors would put nothing in it today: `interestIn` says why.
-      return isByIdea(w, c) && ideaRound(w, c, mostToAsk(w, c)) === null ? 'notReady' : null;
+      if (!isByIdea(w, c)) return null;
+      if (moneyLasts(w, c) !== null && isBelievedIn(w, c)) return 'moneyLasts';
+      return ideaRound(w, c, mostToAsk(w, c)) === null ? 'notReady' : null;
     case 'dividend':
       if (isPending(w, c, 'dividend') || isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
       if (hadDividendLately(w, c.id) || rejectedLately(w, c.id, 'dividend')) return 'cooldown';
@@ -135,7 +137,7 @@ function courseBlockFor(w: World, c: Company, personId: Id, course: Course): Pow
 }
 
 /** What the company spends in the months a round is to last, or the least that may be asked for. */
-const mostToAsk = (w: World, c: Company): Cents => Math.max(leastTarget(w), Math.round(w.pack.params.roundTargetMonths * c.costsM));
+const mostToAsk = (w: World, c: Company): Cents => Math.max(leastTarget(w), Math.round(w.pack.params.roundTargetMonths * (isByIdea(w, c) ? askCostsM(w, c) : c.costsM)));
 
 /**
  * The figures within which somebody may ask for new capital: a price for each share around what they

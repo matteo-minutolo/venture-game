@@ -1,6 +1,6 @@
 /**
  * What an observer knows about a company: ranges for outsiders, exact figures
- * for shareholders and, a quarter late, for everyone once it is listed. Looking
+ * for shareholders and for who has a post there and, a quarter late, for everyone once it is listed. Looking
  * changes nothing: the errors come from `hash01`, never from `world.rng`.
  */
 import { abilityOf } from './abilities';
@@ -8,7 +8,7 @@ import { quarterStart, yearsBetween, ymd } from './calendar';
 import { companiesOf, stake } from './captable';
 import { balance } from './ledger';
 import { hash01, randNormal } from './rng';
-import { rolesOf } from './roles';
+import { holdsPost, rolesOf } from './roles';
 import { WORLD } from './types';
 import type { Ability, Access, Cents, Company, Day, Estimate, Field, Id, Trend, World } from './types';
 import { annualProfit, annualRevenue, revenueByYear, staffFromOutside, trueValuation } from './valuation';
@@ -17,8 +17,10 @@ import { annualProfit, annualRevenue, revenueByYear, staffFromOutside, trueValua
 const FIELD_INDEX: Record<Field, number> = { revenueY: 0, profitY: 1, cash: 2, valuation: 3 };
 /** Of the quality of a company; 1 was the CEO of a company, when that opinion was of the pair. */
 const QUALITY_INDEX = 0;
-/** Of the skill of a person, whatever they do and wherever. */
-const PERSON_INDEX = 2;
+/** Of each ability of a person, whatever they do and wherever; the first is that of the one skill people had. */
+const PERSON_INDEX: Record<Ability, number> = { lead: 2, finance: 10, operations: 11, commercial: 12, product: 13 };
+/** Of how far each may go. */
+const POTENTIAL_INDEX: Record<Ability, number> = { lead: 20, finance: 21, operations: 22, commercial: 23, product: 24 };
 /** In the place of a field in the hash behind the error of a trend, apart from all of them. */
 const TREND_INDEX = 4;
 /** The same for how many people work there. */
@@ -27,13 +29,11 @@ const STAFF_INDEX = 5;
  * How close an observer looks. Each level draws its own errors: were they shared,
  * comparing the ranges of two levels would give the truth away.
  */
-const LEVEL = { outsider: 0, holder: 1, seniorHolder: 2 } as const;
+const LEVEL = { outsider: 0, holder: 1, seniorHolder: 2, post: 3 } as const;
 /** How far the centre of a range strays, as a part of its error; below 1, so the truth stays in. */
 const CENTRE_REACH = 0.9;
 /** Error of a holder's valuation of a private company. */
 const HOLDER_VALUATION_ERROR = 0.1;
-/** Skill of somebody nobody knows about. */
-const AVERAGE_SKILL = 0.5;
 /** Years as holder after which stars get sharper, and by how much. */
 const SENIORITY_YEARS = 3;
 const SENIORITY_GAIN = 0.5;
@@ -42,10 +42,20 @@ const MIN_STARS_HALF_WIDTH = 0.5;
 /** The centre of a star range strays at most its half-width minus this, so the truth stays in. */
 const STARS_MARGIN = 0.25;
 
-export function accessOf(_w: World, observerId: Id, c: Company): Access {
+/** Whether a post in the company lets the observer see it from inside, from the first day to the last. */
+function seesByPost(w: World, observerId: Id, companyId: Id): boolean {
+  return (w.pack.params.knowledge.postsSeeWithin === 'all' || observerId === w.playerId) && holdsPost(w, observerId, companyId);
+}
+
+/** A post comes before shares: who has both sees at least as well as either. */
+export function accessOf(w: World, observerId: Id, c: Company): Access {
+  if (seesByPost(w, observerId, c.id)) return 'insider';
   if ((c.shares[observerId] ?? 0) > 0) return 'holder';
   return c.listed ? 'listed' : 'outsider';
 }
+
+/** Whether they read the accounts of the company as they are today, and what its shareholders are asked. */
+export const isInside = (access: Access): boolean => access === 'holder' || access === 'insider';
 
 /**
  * Whose eyes a company is seen through. All outsiders see the same public
@@ -133,11 +143,11 @@ export function estimate(w: World, observerId: Id, c: Company, f: Field, truth?:
     if (c.listed && c.price !== null) return exactly(c.price * c.sharesOutstanding);
     return blurred(w, observerId, c, f, LEVEL.holder, HOLDER_VALUATION_ERROR, truth);
   }
-  return exactly(access === 'holder' ? truthOf(w, c, f) : published(w, c, f));
+  return exactly(isInside(access) ? truthOf(w, c, f) : published(w, c, f));
 }
 
 /**
- * How many people work there: exactly for shareholders and for listed companies.
+ * How many people work there: exactly for who is inside and for listed companies.
  * An outsider counts them from afar, as of the last quarter start, with the error of
  * the other figures: staff follows revenue so closely that it would give it away.
  */
@@ -157,8 +167,8 @@ export function employeesSeen(w: World, observerId: Id, c: Company): { count: nu
 
 /**
  * How the company's revenue is going, year on year, as a class and never as a
- * figure; null for a company without two years of sales to compare. Shareholders
- * read it in the accounts of today, everybody else in those of the last quarter
+ * figure; null for a company without two years of sales to compare. Who is inside
+ * reads it in the accounts of today, everybody else in those of the last quarter
  * start. Of a private company an outsider has only an impression of them, which may
  * be off by `outsiderError` either way: it is drawn once a year for each company,
  * apart from every other draw, and is the same for the player and everybody else
@@ -167,7 +177,7 @@ export function employeesSeen(w: World, observerId: Id, c: Company): { count: nu
 export function growthTrend(w: World, observerId: Id, c: Company): Trend | null {
   const access = accessOf(w, observerId, c);
   const cutoff = quarterStart(w.day);
-  const years = revenueByYear(access === 'holder' ? c.history : c.history.filter((p) => p.day <= cutoff));
+  const years = revenueByYear(isInside(access) ? c.history : c.history.filter((p) => p.day <= cutoff));
   if (years === null) return null;
   const { boom, growing, shrinking, outsiderError } = w.pack.params.knowledge.trend;
   let seen = years.last / years.before;
@@ -196,18 +206,20 @@ function insiderSince(w: World, holderId: Id, companyId: Id): Day | undefined {
 
 /** Half the width of a range of stars seen that closely. */
 function starsHalfWidth(w: World, level: number): number {
-  const { holderStarsHalfWidth, outsiderStarsHalfWidth } = w.pack.params.knowledge;
+  const { holderStarsHalfWidth, outsiderStarsHalfWidth, postStarsHalfWidth } = w.pack.params.knowledge;
   if (level === LEVEL.outsider) return Math.max(MIN_STARS_HALF_WIDTH, outsiderStarsHalfWidth);
+  if (level === LEVEL.post) return Math.max(MIN_STARS_HALF_WIDTH, postStarsHalfWidth);
   const gain = level === LEVEL.seniorHolder ? SENIORITY_GAIN : 0;
   return Math.max(MIN_STARS_HALF_WIDTH, holderStarsHalfWidth - gain);
 }
 
 /**
- * How closely the observer sees the company: a token holding is not enough to see it
- * from within. Whoever has for years gets sharper, about those who have been there as
+ * How closely the observer sees the company. Who has a post there sees it at once as
+ * closely as it can be; a token holding is not enough to see it from within. Whoever has for years gets sharper, about those who have been there as
  * long (`sinceDay`: the company itself, unless it is a person in a post).
  */
 function sightOf(w: World, observerId: Id, companyId: Id, sinceDay?: Day): number {
+  if (seesByPost(w, observerId, companyId)) return LEVEL.post;
   if (!seesFromWithin(w, observerId, companyId)) return LEVEL.outsider;
   const since = insiderSince(w, observerId, companyId);
   const longHere = since !== undefined && yearsBetween(since, w.day) >= SENIORITY_YEARS;
@@ -305,7 +317,7 @@ export function nameCounts(w: World, observerId: Id, c: Company): boolean {
  * A range of stars `half` either way of a centre that strays from the truth by `u`
  * (-1..1) of what leaves the truth inside; at least one star wide, on the scale.
  */
-function starRange(value: number, u: number, half: number): { low: number; high: number } {
+function starRange(value: number, u: number, half: number): StarRange {
   const centre = 1 + 4 * value + u * (half - STARS_MARGIN);
   // Rounding moves an end by 0.25 at most, so the truth stays inside.
   let low = onScale(toHalfStars(centre - half));
@@ -314,74 +326,116 @@ function starRange(value: number, u: number, half: number): { low: number; high:
   return { low, high };
 }
 
-/**
- * A person's skill as a range of 1 to 5 stars, at least one star wide, as far as the
- * observer can tell. Everybody sees it from outside, but who sees from within a
- * company where the person leads or is an executive: they see closer, and closer still
- * after years together. Only the player knows their own exactly; anybody else sees
- * themself as closely as an insider of many years, and no closer. The opinion is of the person, not of the post: one draw for
- * each observer and each way of seeing, wherever the person works, so that somebody
- * who changes company or holds two posts is never drawn twice the same way.
- */
-export function skillStars(w: World, observerId: Id, personId: Id): { low: number; high: number } {
-  const person = w.persons[personId];
-  const self = observerId === personId;
-  // The player is told their own skill. Nobody else knows theirs: what they do with
-  // it (a vote on their own removal, for one) would give the truth away to who watches.
-  if (person !== undefined && self && personId === w.playerId) {
-    const own = onScale(toHalfStars(1 + 4 * abilityOf(w, personId, 'lead').now));
-    return { low: own, high: own };
-  }
-  // They see themself as anybody who has long been beside them would.
-  let level: number = self ? LEVEL.seniorHolder : LEVEL.outsider;
-  for (const role of rolesOf(w, personId)) {
-    if (role.kind !== 'ceo' && role.kind !== 'cLevel') continue;
-    level = Math.max(level, sightOf(w, observerId, role.companyId, role.sinceDay));
+/** How closely the observer sees the person, and through whose eyes: those of everybody for the player outside. */
+function lookAt(w: World, observerId: Id, personId: Id): { level: number; eyes: Id } {
+  // They see themself as anybody who has long been beside them would, wherever they work.
+  let level: number = observerId === personId ? LEVEL.seniorHolder : LEVEL.outsider;
+  if (observerId !== personId) {
+    for (const role of rolesOf(w, personId)) {
+      if (role.kind !== 'ceo' && role.kind !== 'cLevel') continue;
+      level = Math.max(level, sightOf(w, observerId, role.companyId, role.sinceDay));
+    }
   }
   // What the player sees from outside is what everybody sees: a second draw would sharpen it.
-  const eyes = level === LEVEL.outsider && observerId === w.playerId ? WORLD : observerId;
+  return { level, eyes: level === LEVEL.outsider && observerId === w.playerId ? WORLD : observerId };
+}
+
+/** The player looking at themself: the only one who is told a truth. */
+const isPlayerThemself = (w: World, observerId: Id, personId: Id) =>
+  observerId === personId && personId === w.playerId && w.persons[personId] !== undefined;
+
+/**
+ * One of a person's abilities as a range of 1 to 5 stars, at least one star wide, as far as
+ * the observer can tell. Everybody sees it from outside, but who sees from within a company
+ * where the person leads or is an executive: they see closer, and closer still with a post
+ * there themself, or after years together. Only the player knows their own exactly; anybody
+ * else sees themself as closely as an insider of many years, and no closer. The opinion is of
+ * the person, not of the post: one draw for each observer, each way of seeing and each
+ * ability, wherever the person works, so that somebody who changes company or holds two posts
+ * is never drawn twice the same way.
+ */
+export function abilityStars(w: World, observerId: Id, personId: Id, ability: Ability): StarRange {
+  const { now } = abilityOf(w, personId, ability);
+  // The player is told their own. Nobody else knows theirs: what they do with it (a
+  // vote on their own removal, for one) would give the truth away to who watches.
+  if (isPlayerThemself(w, observerId, personId)) {
+    const own = onScale(toHalfStars(1 + 4 * now));
+    return { low: own, high: own };
+  }
+  const { level, eyes } = lookAt(w, observerId, personId);
+  // Five opinions of the one value somebody has would tell what it is.
+  const index = PERSON_INDEX[isFlat(w, personId) ? 'lead' : ability];
   // An opinion lasts: drawn again from time to time, it would give the truth away
   // to whoever remembers, and prices that follow it would jump for no reason.
-  const u = 2 * hash01(w.seed, eyes, personId, PERSON_INDEX, level) - 1;
-  return starRange(person === undefined ? AVERAGE_SKILL : abilityOf(w, personId, 'lead').now, u, starsHalfWidth(w, level));
+  const u = 2 * hash01(w.seed, eyes, personId, index, level) - 1;
+  return starRange(now, u, starsHalfWidth(w, level));
 }
+
+/** Whether the person has one value for every ability and its potential, as in a game where abilities do not grow. */
+const isFlat = (w: World, personId: Id) => w.persons[personId]?.flat !== undefined;
+
+/**
+ * How far that ability may go, as the observer can tell: a wider range, with a draw of its
+ * own. Not even the player knows it of themself: they have a good estimate. Of somebody
+ * whose abilities are still, the same opinion as of the ability: a wider look at the same
+ * number would sharpen it.
+ */
+export function potentialStars(w: World, observerId: Id, personId: Id, ability: Ability): StarRange {
+  if (isFlat(w, personId)) return abilityStars(w, observerId, personId, ability);
+  const { level, eyes } = isPlayerThemself(w, observerId, personId)
+    ? { level: LEVEL.holder, eyes: observerId }
+    : lookAt(w, observerId, personId);
+  const u = 2 * hash01(w.seed, eyes, personId, POTENTIAL_INDEX[ability], level) - 1;
+  const half = starsHalfWidth(w, level) + w.pack.params.knowledge.potentialExtraHalfWidth;
+  return starRange(abilityOf(w, personId, ability).max, u, half);
+}
+
+// For who still reads one skill: goes with the merge of wave 1.
+export const skillStars = (w: World, observerId: Id, personId: Id): StarRange => abilityStars(w, observerId, personId, 'lead');
 
 export interface StarRange {
   low: number;
   high: number;
 }
 
-/** A person's ability as a range of stars, as far as the observer can tell. */
-// STUB Task 3
-export const abilityStars: (w: World, observerId: Id, personId: Id, ability: Ability) => StarRange = skillStars;
-
 /** How sure an opinion of a person is: it tells how close the observer looks, never anything of the figures. */
 export type Sureness = 'uncertain' | 'good' | 'well' | 'exact';
 
-/** `at`: the middle of the range; `upTo`: that of the potential, never less than `at`. Both by half stars. */
+/** The word for each way of seeing. */
+function surenessAt(level: number): Sureness {
+  if (level === LEVEL.outsider) return 'uncertain';
+  return level === LEVEL.holder ? 'good' : 'well';
+}
+
+/**
+ * `range`: the estimate of what they can do today, with equal ends when it is exact; `at`: its
+ * middle; `upTo`: that of the potential, never less than `at`. All by half stars. The word is about `at`: how far the player may go is only estimated, for them too.
+ */
 export interface AbilityView {
   ability: Ability;
+  range: StarRange;
   at: number;
   upTo: number;
   sureness: Sureness;
 }
 
-// STUB Task 3
 export function abilityView(w: World, observerId: Id, personId: Id, ability: Ability): AbilityView {
-  const { low, high } = abilityStars(w, observerId, personId, ability);
-  const at = toHalfStars((low + high) / 2);
-  const isOwn = observerId === personId && personId === w.playerId;
-  return { ability, at, upTo: at, sureness: isOwn ? 'exact' : 'uncertain' };
+  const halfway = ({ low, high }: StarRange) => toHalfStars((low + high) / 2);
+  const range = abilityStars(w, observerId, personId, ability);
+  const at = halfway(range);
+  const upTo = Math.max(at, halfway(potentialStars(w, observerId, personId, ability)));
+  const sureness = isPlayerThemself(w, observerId, personId) ? 'exact' : surenessAt(lookAt(w, observerId, personId).level);
+  return { ability, range, at, upTo, sureness };
 }
 
-/** The company's quality or its CEO's skill as a range of 1 to 5 stars, at least one star wide. */
+/** The company's quality or how well its CEO leads, as a range of 1 to 5 stars, at least one star wide. */
 export function stars(
   w: World,
   observerId: Id,
   c: Company,
   what: 'quality' | 'ceo',
-): { low: number; high: number } {
-  if (what === 'ceo') return skillStars(w, observerId, c.ceoId);
+): StarRange {
+  if (what === 'ceo') return abilityStars(w, observerId, c.ceoId, 'lead');
   const level = sightOf(w, observerId, c.id);
   // As for a person: one public opinion for the player outside, and one that lasts.
   const eyes = level === LEVEL.outsider && observerId === w.playerId ? WORLD : observerId;

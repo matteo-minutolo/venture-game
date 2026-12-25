@@ -2,7 +2,7 @@
 import { isoFromDay, quarterStart } from '../calendar';
 import { holdersOf } from '../captable';
 import { canPropose, isDecidingExit, pendingMotions, weightOf } from '../governance';
-import { accessOf, employeesSeen, estimate, eyesOn, nameCounts, stars } from '../knowledge';
+import { accessOf, employeesSeen, estimate, eyesOn, isInside, nameCounts, stars } from '../knowledge';
 import { balance } from '../ledger';
 import { tradableToday } from '../listed';
 import { sharesForSale } from '../pending';
@@ -13,7 +13,7 @@ import { PUBLIC } from '../types';
 import type { Company, Id, World } from '../types';
 import type { CompanyView, PositionView } from '../viewTypes';
 import { acquirerOf, heldFor, holderOf, listingView, offerView, roundView, rowOf, stateOf } from './common';
-import { askedViews, motionView, proposalsView } from './motions';
+import { asCarriedOut, askedViews, motionView, proposalsView } from './motions';
 import { companyNews, foundersOf } from './news';
 
 /** A holder's valuation of a private company is about this much off, either way. */
@@ -37,14 +37,14 @@ function historyScale(w: World, obs: Id, c: Company, visible: Company['history']
 }
 
 /**
- * The accounts of past months, for holders and listed companies; the others see
+ * The accounts of past months, for who is inside and for listed companies; the others see
  * them a quarter late. The true value of each month is never shown: of a listed company
  * it is the price it had, of a private one an estimate.
  */
 function historyView(w: World, obs: Id, c: Company): CompanyView['history'] {
   const access = accessOf(w, obs, c);
   if (access === 'outsider') return null;
-  const cutoff = access === 'holder' ? w.day : quarterStart(w.day);
+  const cutoff = isInside(access) ? w.day : quarterStart(w.day);
   const visible = c.history.filter((p) => p.day <= cutoff);
   const scale = historyScale(w, obs, c, visible);
   return visible.map((p) => ({
@@ -101,7 +101,8 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
             id: ceo.id,
             name: `${ceo.firstName} ${ceo.lastName}`,
             age: age(w, ceo),
-            stars: stars(w, eyes, c, 'ceo'),
+            // Of the person, whom the observer may see closer than this company.
+            stars: stars(w, obs, c, 'ceo'),
           },
     qualityStars: stars(w, eyes, c, 'quality'),
     nameCounts: nameCounts(w, eyes, c),
@@ -120,13 +121,14 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
     })),
     founders: foundersOf(w, c),
     openRound: roundView(w, obs, c),
-    // Terms of a decision are the shareholders' business.
+    // Terms of a decision are the business of the shareholders and of who works there.
     openMotions:
-      access !== 'holder'
+      !isInside(access)
         ? []
         : pendingMotions(w, c.id)
             // A board is a room: its open items are for who sits there.
             .filter((m) => m.status === 'open' && (m.body === 'assembly' || weightOf(w, m, obs) > 0))
+            .sort(asCarriedOut)
             .map((m) => motionView(w, obs, m)),
     dealFrozen: isDecidingExit(w, c.id),
     canPropose: obs === w.playerId && canPropose(w, c.id, obs),

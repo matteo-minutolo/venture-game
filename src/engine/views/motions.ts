@@ -5,7 +5,7 @@ import {
   asksPlayer, awaitsPlayer, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, namesFormerCeo,
   outcomeWithout, pendingMotions, THRESHOLDS, weightOf,
 } from '../governance';
-import { accessOf, estimate, eyesOn, stars } from '../knowledge';
+import { accessOf, estimate, isInside, stars } from '../knowledge';
 import { dividendDue, dividendPerShare } from '../lifecycle';
 import { personName } from '../people';
 import { askedOf, dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from '../proposals';
@@ -23,6 +23,13 @@ function openMotionsOf(w: World, obs: Id): Motion[] {
     .flatMap((id) => pendingMotions(w, id))
     .filter((m) => m.status === 'open' && weightOf(w, m, obs) > 0);
 }
+
+/**
+ * Soonest voting first; those decided on the same day in the order in which they are then
+ * carried out, which is that of the Chair (`Motion.order`, see `tick.ts`).
+ */
+export const asCarriedOut = (a: Motion, b: Motion) =>
+  a.votingFromDay - b.votingFromDay || a.deadlineDay - b.deadlineDay || a.order - b.order || a.id - b.id;
 
 /** Open votes in which the player has a say and has not said it; none for any other observer. */
 export function motionsAwaiting(w: World, obs: Id): Motion[] {
@@ -95,8 +102,7 @@ function prospectsOf(w: World, obs: Id, c: Company, m: Motion): MotionView['summ
       return { perShare, myGross: perShare * (c.shares[obs] ?? 0) };
     }
     case 'replaceCeo': {
-      // A director who holds no shares sees the CEO as everybody does.
-      const { low, high } = stars(w, eyesOn(w, obs, c), c, 'ceo');
+      const { low, high } = stars(w, obs, c, 'ceo');
       const ceoName = personName(w, c.ceoId);
       return { ...(ceoName !== null && { ceoName }), ceoStarsLow: low, ceoStarsHigh: high };
     }
@@ -263,7 +269,7 @@ export function proposalsView(w: World, obs: Id, companyId: Id): CompanyView['pr
     if (reason !== 'cashBelowReserve') return { available: false, reason, threshold };
     const c = w.companies[companyId]!;
     // Only for who reads the cash and the costs in the accounts: it tells nothing more than they do.
-    const missing = accessOf(w, obs, c) === 'holder' ? dividendShortfall(w, c) : null;
+    const missing = isInside(accessOf(w, obs, c)) ? dividendShortfall(w, c) : null;
     return { available: false, reason, threshold, reserve: { months: w.pack.params.model.dividendReserveMonths, missing } };
   };
   return Object.fromEntries(
@@ -282,7 +288,7 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
   const open = mine.filter((m) => m.body === 'assembly')
     .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id);
   const board = mine.filter((m) => m.body === 'board')
-    .sort((a, b) => a.votingFromDay - b.votingFromDay || a.deadlineDay - b.deadlineDay || a.id - b.id);
+    .sort(asCarriedOut);
   // What a board decided is told to the shareholders too, once it is decided: how it ended, not how it
   // went. To who was a shareholder by then and has been since: a share bought today opens no past.
   const holdsStill = (m: Motion) =>

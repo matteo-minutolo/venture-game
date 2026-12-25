@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { dayFromIso, isoFromDay } from '../../engine/calendar';
 import type { CareerView, JobOfferView, JobPreviewView, PostView } from '../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtNumber, fmtPctWithArticle, fmtStake } from '../../i18n/format';
+import { fmtDate, fmtNumber, fmtPay, fmtPctWithArticle, fmtStake,  } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
@@ -68,8 +68,8 @@ export function rivalsText(rivals: number | null): string | null {
 export function salaryText(netM: number, { salaryLost }: JobPreviewView): string | null {
   if (salaryLost === 0) return null;
   const change = netM - salaryLost;
-  const words = change === 0 ? t.same : fill(change > 0 ? t.more : t.less, { amount: fmtExactMoney(Math.abs(change)) });
-  return fill(t.stops, { amount: fmtExactMoney(salaryLost), change: words });
+  const words = change === 0 ? t.same : fill(change > 0 ? t.more : t.less, { amount: fmtPay(Math.abs(change)) });
+  return fill(t.stops, { amount: fmtPay(salaryLost), change: words });
 }
 
 const HOW = { works: t.starts, director: t.votedByHolders, chair: t.votedByBoard };
@@ -81,7 +81,7 @@ function answerTo(offer: JobOfferView, accept: boolean): Proposal {
   return {
     title: accept ? t.acceptConfirm : t.refuseConfirm,
     text: fill(accept ? t.acceptText[how] : t.refuseText, words),
-    facts: accept && offer.payM > 0 ? [{ label: t.net, value: <span className="num">{fmtExactMoney(offer.netM)}</span> }] : [],
+    facts: accept && offer.payM > 0 ? [{ label: t.net, value: <span className="num">{fmtPay(offer.netM)}</span> }] : [],
     note: accept && isOver ? effortText(offer.preview) : undefined,
     command: { c: 'answerJobOffer', offerId: offer.id, accept },
     refusals: { notFound: t.gone, postTaken: t.gone, notAllowed: t.gone },
@@ -104,7 +104,7 @@ function OfferCard({ offer, career, isUrgent, onDone }: {
   const { companyId, companyName, kind, payM, netM, sharesPart, daysLeft, expiresIso, preview } = offer;
   const salary = salaryText(netM, preview);
   const rivals = rivalsText(offer.rivals);
-  const money = (amount: number) => <span className="num">{fmtExactMoney(amount)}</span>;
+  const money = (amount: number) => <span className="num">{fmtPay(amount)}</span>;
   // On the day of `expiresIso` it is no longer there.
   const lastDay = fmtDate(isoFromDay(dayFromIso(expiresIso) - 1));
   return (

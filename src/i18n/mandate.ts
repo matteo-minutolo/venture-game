@@ -34,7 +34,7 @@ const blockOf: Partial<Record<Power, Partial<Record<PowerBlock, string>>>> = {
   },
   seekSale: { notReady: 'Le sue azioni sono già in borsa: chi vuole le compra lì.' },
   listing: {
-    notReady: 'È troppo presto per la borsa: l’azienda deve prima vendere di più, oppure è già quotata.',
+    notReady: 'È troppo presto per la borsa: l’azienda deve prima vendere di più.',
     pending: 'C’è un aumento di capitale in corso, oppure i soci stanno già decidendo.',
   },
   ownPay: { conflict: 'Nel consiglio vota solo chi sta dalla tua parte: nessun altro può dire di sì al tuo compenso.' },
@@ -50,6 +50,7 @@ export const mandate = {
   block,
   blockOf,
   /** The two halves of the page of a company the player leads. */
+  alreadyListed: 'È già in borsa.',
   halves: { label: 'Che cosa vuoi vedere', lead: 'La tua guida', company: 'L’azienda' },
   title: 'Guidi questa azienda',
   leadWithBoard: 'Persone e imprevisti li decidi tu. Per rotta, capitale, dividendo, acquisti e compenso chiedi al consiglio.',

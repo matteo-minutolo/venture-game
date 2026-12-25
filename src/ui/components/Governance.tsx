@@ -3,7 +3,7 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 import type { ExecArea, Id, PostRef } from '../../engine/types';
 import type { CareerView, ExecView, GovernanceView, SeatView } from '../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtMonth, fmtNumber } from '../../i18n/format';
+import { fmtDate, fmtMonth, fmtNumber, fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useStore } from '../store';
 import { useRememberedFlag } from '../useRemembered';
@@ -49,7 +49,7 @@ function Holder({ exec }: { exec: ExecView }) {
         {salaryM !== null && (
           <Fact label={t.pay}>
             {/* To the euro: pay follows the stars by a formula, and its cents say nothing. */}
-            <span className="num">{fill(t.payM, { amount: fmtExactMoney(Math.round(salaryM / 100) * 100) })}</span>
+            <span className="num">{fill(t.payM, { amount: fmtPay(salaryM) })}</span>
           </Fact>
         )}
       </dl>

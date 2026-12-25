@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Delegation, MotionKind, Power } from '../../engine/types';
 import type { CareerView, CompanyRow, CompanyView } from '../../engine/viewTypes';
-import { fmtExactMoney } from '../../i18n/format';
+import { fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { mandate as t } from '../../i18n/mandate';
 import { agendaTerms, agendaWhen } from '../agenda';
@@ -41,6 +41,7 @@ const ITEM_OF: Partial<Record<MotionKind, Command>> = {
 /** Why something cannot be done now, in words; null if it can. */
 export function whyNot(view: CompanyView, power: Power): string | null {
   const block = view.mandate?.[power] ?? null;
+  if (power === 'listing' && block === 'notReady' && view.row?.listed === true) return t.alreadyListed;
   return block === null ? null : (t.blockOf[power]?.[block] ?? t.block[block]);
 }
 
@@ -125,7 +126,7 @@ function CommandRow({ power, isOpen, onToggle, onDone, view, row }: RowProps) {
   const who = power === 'round' && decider === 'board' ? t.roundBoard : t.who[decider];
   const pay = view.governance?.ceo?.salaryM ?? null;
   const now = power === 'course' && view.governance !== null ? fill(t.course.now, { course: it.course[view.governance.course] })
-    : power === 'ownPay' && pay !== null ? fill(t.ownPay.now, { amount: fmtExactMoney(Math.round(pay / 100) * 100) })
+    : power === 'ownPay' && pay !== null ? fill(t.ownPay.now, { amount: fmtPay(pay) })
       : null;
   const Form = power === 'seekSale' || power === 'listing' ? null : FORMS[power];
   return (

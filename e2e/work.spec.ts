@@ -4,7 +4,7 @@
  */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { confirmAtEverySize, dayOf, openMine, openWorld, runUntil } from './helpers';
+import { confirmAtEverySize, dayOf, openWorld, runUntil } from './helpers';
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -14,6 +14,12 @@ function watchErrors(page: Page): string[] {
 }
 const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true });
 const openCareer = (page: Page) => page.getByRole('link', { name: /^Carriera/ }).first().click();
+/** The page of the one company they hold: that of who leads it opens on what they do there. */
+async function openMine(page: Page): Promise<void> {
+  await link(page, 'Portafoglio').click();
+  await page.locator('.company-link').first().click();
+  await expect(page.getByTestId('mandate')).toBeVisible();
+}
 const isSound = (page: Page) => expect(page.locator('main, #root').first()).not.toContainText(/[{}]|undefined|NaN/);
 
 test('an offer accepted is a post, and a post can be left, knowing first what it costs', async ({ page }) => {
@@ -51,7 +57,8 @@ test('an application is answered by the day it says', async ({ page }) => {
   const applications = page.getByTestId('applications').getByRole('listitem');
   await expect(applications).toHaveCount(1);
   const company = (await applications.getByRole('link').first().textContent())!.trim();
-  const due = dayOf((await applications.textContent())!);
+  // The day it was made may be there too: the answer comes after it.
+  const due = (await applications.textContent())!.match(/\d{1,2} [a-z]{3} \d{4}/g)!.map((day) => dayOf(day)).sort().at(-1)!;
 
   await runUntil(page, due, '1');
   await runUntil(page, dayOf(due, 2), '1');
@@ -77,7 +84,7 @@ test('who leads a company fills an empty post', async ({ page }) => {
   await confirmAtEverySize(page, hire);
   await expect(desk.getByRole('status')).toContainText(name);
   await expect(choose).toHaveCount(before - 1);
-  await expect(page.getByTestId('governance')).toContainText(name);
+  await expect(desk.getByRole('link', { name, exact: true })).toBeVisible();
   await isSound(page);
   expect(errors).toEqual([]);
 });

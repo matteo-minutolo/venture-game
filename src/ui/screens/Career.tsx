@@ -1,6 +1,6 @@
 /** The working life of the player: their posts, what they can do, how famous they are, and how it all went. */
 import type { CareerView, ResignView, RulesView } from '../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtNumber, fmtPctWithArticle, fmtStars } from '../../i18n/format';
+import { fmtDate, fmtNumber, fmtPay, fmtPctWithArticle, fmtStars } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { Abilities } from '../components/Abilities';
 import { Applications, JobSearch } from '../components/Applications';
@@ -61,7 +61,7 @@ function Attention({ posts, attention, attentionLimit, focus }: CareerView) {
 function Pay({ salaryM: { gross, net, generic } }: CareerView) {
   const { pay } = t.jobs;
   if (gross === 0 && (generic ?? 0) === 0) return null;
-  const money = (amount: number) => <span className="num">{fmtExactMoney(amount)}</span>;
+  const money = (amount: number) => <span className="num">{fmtPay(amount)}</span>;
   return (
     <div className="career-pay-box" data-testid="career-pay">
       <h3>{pay.title}</h3>
@@ -96,7 +96,7 @@ function resignation(post: Post, resign: ResignView, posts: Post[]): Proposal {
     text: fill(text, words),
     facts: [],
     note: [
-      post.payM > 0 && fill(pay, { amount: fmtExactMoney(post.payM) }), isLastPaid && genericBack, fameText(resign),
+      post.payM > 0 && fill(pay, { amount: fmtPay(post.payM) }), isLastPaid && genericBack, fameText(resign),
       resign.sharesBack > 0 && (resign.sharesBack === 1 ? sharesOne : fill(shares, { n: fmtNumber(resign.sharesBack) })), tradesOnceLeft(resign.trades),
     ].filter(Boolean).join(' '),
     command: { c: 'resign', post: { companyId: post.companyId, kind: post.kind as 'ceo' | 'cLevel', area: post.area } },
@@ -119,7 +119,7 @@ function Posts({ career, onDone }: { career: CareerView; onDone(done: string): v
               <span className="quiet num">{fill(it.person.since, { date: fmtDate(post.sinceIso) })}</span>
               <span className="quiet num">{fill(t.takes, { n: fmtNumber(post.attention) })}</span>
               {post.payM > 0 && (
-                <span className="quiet num career-pay">{fill(it.governance.payM, { amount: fmtExactMoney(post.payM) })}</span>
+                <span className="quiet num career-pay">{fill(it.governance.payM, { amount: fmtPay(post.payM) })}</span>
               )}
               {isOperative(post) && post.resign !== null && (
                 <ProposalButton

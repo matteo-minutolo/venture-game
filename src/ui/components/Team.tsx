@@ -3,7 +3,7 @@ import { Fragment, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ExecArea } from '../../engine/types';
 import type { CandidateView, CompanyRow, CompanyView, ExecView } from '../../engine/viewTypes';
-import { fmtExactMoney, fmtNumber } from '../../i18n/format';
+import { fmtNumber, fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { areaInText, mandate } from '../../i18n/mandate';
 import { useSimQuery } from '../useSimQuery';
@@ -22,7 +22,7 @@ const AREAS: ExecArea[] = ['finance', 'operations', 'commercial', 'product'];
 const MOST = 5;
 
 /** To the euro: pay follows the stars by a formula, and its cents say nothing. */
-const payText = (payM: number) => fmtExactMoney(Math.round(payM / 100) * 100);
+const payText = (payM: number) => fmtPay(payM);
 
 function hiring(company: CompanyRow, area: ExecArea, { person, payM }: CandidateView): Proposal {
   const words = { name: person.name, company: company.name, area: areaInText[area] };

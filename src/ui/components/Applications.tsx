@@ -2,7 +2,7 @@
 import { useId, useState } from 'react';
 import type { PostRef } from '../../engine/types';
 import type { ApplicationView, CareerView, OpenPostFilter, OpenPostView, PostPreviewView } from '../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtNumber, fmtStars } from '../../i18n/format';
+import { fmtDate, fmtNumber, fmtPay, fmtStars } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
@@ -18,7 +18,7 @@ import { ListedTag, SectorTag, StageTag } from './Tags';
 const t = it.career.jobs;
 
 const isSame = (a: PostRef, b: PostRef) => a.companyId === b.companyId && a.kind === b.kind && a.area === b.area;
-const payText = (payM: number) => (payM === 0 ? t.unpaid : fill(it.governance.payM, { amount: fmtExactMoney(payM) }));
+const payText = (payM: number) => (payM === 0 ? t.unpaid : fill(it.governance.payM, { amount: fmtPay(payM) }));
 const blockText = (why: NonNullable<OpenPostView['block']>) => t.apply.block[why] ?? it.errors[why];
 
 interface ApplyProps {
@@ -58,8 +58,8 @@ function ApplyDialog({ post, companyName, career, onDone, onCancel }: ApplyProps
       text={fill(isHead ? t.apply.head : t.apply.text, { company, role: roleText(post) })}
       facts={[
         ...(change === null ? [] : change.payM === 0 ? [{ label: t.gross, value: t.unpaid }] : [
-          { label: t.gross, value: <span className="num">{fmtExactMoney(change.payM)}</span> },
-          { label: t.net, value: <span className="num">{fmtExactMoney(change.netM)}</span> },
+          { label: t.gross, value: <span className="num">{fmtPay(change.payM)}</span> },
+          { label: t.net, value: <span className="num">{fmtPay(change.netM)}</span> },
         ]),
         ...(mine === undefined ? [] : [{
           label: fill(t.apply.counts, { ability: it.career.ability[ability] }),
@@ -179,7 +179,7 @@ function OpenPost({ post, career, onDone }: { post: OpenPostView; career: Career
       </div>
       <span className="num open-post-pay">
         {payText(payM)}
-        {payM > 0 && <span className="quiet">{fill(t.search.net, { amount: fmtExactMoney(netM) })}</span>}
+        {payM > 0 && <span className="quiet">{fill(t.search.net, { amount: fmtPay(netM) })}</span>}
       </span>
       <ApplyButton
         name={named(t.apply.button, post)} describedBy={block === null ? undefined : id} disabled={block !== null}

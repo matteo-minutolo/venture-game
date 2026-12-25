@@ -1,7 +1,7 @@
 /** Who would come to a post this month, side by side, for who may propose one of them by name. */
 import { useId, useState } from 'react';
 import type { CandidateView, CompanyRow } from '../../engine/viewTypes';
-import { fmtExactMoney } from '../../i18n/format';
+import { fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useSimQuery } from '../useSimQuery';
 import { MarkedLink } from './CompanyMark';
@@ -23,7 +23,7 @@ function proposalOf(company: CompanyRow, opening: Opening, { person, payM }: Can
   return {
     title: fill(confirm, words),
     text: fill(text, words),
-    facts: payM > 0 ? [{ label: t.candidate.asked, value: fmtExactMoney(payM) }] : [],
+    facts: payM > 0 ? [{ label: t.candidate.asked, value: fmtPay(payM) }] : [],
     command: {
       c: 'proposeMotion', companyId: company.id, kind: opening === 'ceo' ? 'replaceCeo' : 'appointIndependent', personId: person.id,
     },
@@ -72,7 +72,7 @@ function List({ company, opening, onDone }: { company: CompanyRow; opening: Open
               </Fact>
             </dl>
             <div className="candidate-do">
-              {payM > 0 && <span className="quiet num">{fill(t.candidate.pay, { amount: fmtExactMoney(payM) })}</span>}
+              {payM > 0 && <span className="quiet num">{fill(t.candidate.pay, { amount: fmtPay(payM) })}</span>}
               <ProposalButton
                 label={t.candidate.propose}
                 name={fill(t.candidate.proposeName, { name: person.name })}

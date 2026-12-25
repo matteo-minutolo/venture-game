@@ -19,7 +19,7 @@ import { directorsOf, syncBoard } from '../../src/engine/board';
 import { appeal, appointCeo, hireExec } from '../../src/engine/team';
 import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Company, FoundedCompany, Id, World } from '../../src/engine/types';
-import { addFounded, mkFund, mkPerson, runDays, withPlayer } from './helpers';
+import { addFounded, mkCompany, mkFund, mkPerson, runDays, withPlayer } from './helpers';
 
 const me = (w: World) => w.playerId!;
 const kept = (w: World, c: Company): FoundedCompany => w.player!.founded![c.id]!;
@@ -273,6 +273,16 @@ describe('a founder who may not sell yet', () => {
     issueShares(w, c.id, own.id, 500);
     expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: c.id, sellerId: own.id, shares: 1, pricePerShare: 1_000 })).toMatchObject({ ok: false });
   });
+});
+
+it('a company the player leads does not buy one they founded', () => {
+  const { w, c } = game();
+  const other = mkCompany(w, { stage: 'mature', ceoId: person(w) });
+  issueShares(w, other.id, person(w), 1_000);
+  transfer(w, WORLD, other.id, 1_000_000_00_000, 'investment');
+  appointCeo(w, other, me(w), 'dismissed');
+  c.stage = 'early';
+  expect(applyCommand(w, { c: 'askPurchase', companyId: other.id, targetId: c.id, premiumPermille: 0 })).toEqual({ ok: false, error: 'conflict' });
 });
 
 describe('who leads what they founded', () => {

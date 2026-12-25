@@ -23,7 +23,7 @@ import { overlayIdentities } from './overlay';
 import { recordStory } from './story';
 import { hireBest, refillTalent, salaryFor, setCourse, wantedCourse } from './team';
 import { advanceDays } from './tick';
-import { DEFAULT_PAUSE_THRESHOLD, MAX_SCALE, PUBLIC, WORLD } from './types';
+import { DEFAULT_PAUSE_THRESHOLD, MAX_SCALE, PUBLIC, SAVE_VERSION, WORLD } from './types';
 import type {
   Cents, Company, Day, Fund, Id, InvestorProfile, MonthPoint, Person, Stage, World,
 } from './types';
@@ -31,7 +31,6 @@ import { annualRevenue, trueValuation, trueValuePerShare } from './valuation';
 import { identitiesOf } from './worldSource';
 import type { WorldSource } from './worldSource';
 
-const WORLD_VERSION = 10;
 const DEFAULT_START = '2027-01-01';
 /** The youngest age at which a person can have invested. */
 const INVESTOR_MIN_AGE_DAYS = 22 * 366;
@@ -50,7 +49,7 @@ export interface NewGameOptions {
 
 function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, startDay: Day): World {
   return {
-    version: WORLD_VERSION,
+    version: SAVE_VERSION,
     seed,
     scale,
     pack,

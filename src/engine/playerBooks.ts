@@ -3,7 +3,7 @@
  * modules that sell shares to the player or pay them call in here, so that
  * player.ts can build on those modules without a cycle.
  */
-import { founderLock, foundedOf, trimPool } from './founded';
+import { founderLock, foundedOf } from './founded';
 import { returnShares, transferShares } from './captable';
 import { meet, meetThoseOf } from './careers';
 import { isByIdea, noteBuyer } from './ideaWorth';
@@ -101,7 +101,6 @@ export function giveBackShares(w: World, companyId: Id, shares: number): void {
   const held = companyOf(w, companyId).shares[id] ?? 0;
   if (shares === held) realise(w, companyId, shares, 0);
   returnShares(w, companyId, id, shares);
-  trimPool(w, companyId, held - shares);
   withdrawListings(w, companyId, held - shares);
 }
 
@@ -126,7 +125,6 @@ export function giveAway(w: World, companyId: Id, to: Id, shares: number): void 
     delete state.costDay[companyId];
     delete state.received[companyId];
   }
-  trimPool(w, companyId, left);
   withdrawListings(w, companyId, left);
 }
 
@@ -191,7 +189,6 @@ export function realise(w: World, companyId: Id, sharesSold: number, proceeds: C
     });
   }
   forgetGiven(w, company, sharesSold - boughtSold);
-  trimPool(w, companyId, held - sharesSold);
   if (sharesSold === held) {
     delete state.costBasis[companyId];
     delete state.costDay[companyId];

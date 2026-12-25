@@ -14,11 +14,20 @@ export function promisedPayM(w: World, c: Company): Cents {
   return lead !== undefined && lead.personId === c.ceoId ? lead.payM : 0;
 }
 
-/** Of the shares the player still has of a company they founded, no more can be kept for its executives than what is not promised to who leads it. */
+/**
+ * Of the shares the player still has of a company they founded, no more can be promised to who leads it, nor kept for its executives
+ * besides. To be told whenever the player's are fewer: `captable.ts` does.
+ */
 export function trimPool(w: World, companyId: Id, held: number): void {
   const founded = foundedOf(w, companyId);
-  if (founded?.pool === undefined) return;
-  founded.pool = Math.min(founded.pool, held - (founded.lead?.sharesDue ?? 0));
+  if (founded === null) return;
+  const { lead } = founded;
+  if (lead?.sharesDue !== undefined && lead.sharesDue > held) {
+    if (held > 0) lead.sharesDue = held;
+    else delete lead.sharesDue;
+  }
+  if (founded.pool === undefined) return;
+  founded.pool = Math.min(founded.pool, held - (lead?.sharesDue ?? 0));
   if (founded.pool <= 0) delete founded.pool;
 }
 

@@ -238,9 +238,17 @@ export function leadProblem(w: World, playerId: Id, sectorId: string, lead: Lead
 
 /** What must hold of the companies the player has founded: each is there or remembered, and what is to be given of it is theirs to give. */
 export function checkFounded(w: World, report: (problem: string) => void): void {
-  for (const { id, pool = 0, lead, paidIn, own, worked } of Object.values(w.player?.founded ?? {})) {
+  for (const { id, day, sectorId, grown, pool = 0, lead, paidIn, own, worked } of Object.values(w.player?.founded ?? {})) {
     const c = w.companies[id];
     if (c === undefined && w.tombstones[id] === undefined) report(`founded company ${id}: neither there nor remembered`);
+    // Without it, it would be forgotten some years after its end, and this record would speak of nothing.
+    if (w.player!.everHeld[id] === undefined) report(`founded company ${id}: not among those the player has held`);
+    const born = c ?? w.tombstones[id];
+    if (born !== undefined && born.sectorId !== sectorId) report(`founded company ${id}: sectorId is ${sectorId}, and its own ${born.sectorId}`);
+    if (born !== undefined && born.foundedDay !== day) report(`founded company ${id}: day is ${day}, and it was born on ${born.foundedDay}`);
+    if (grown === true && (c?.stage === 'idea' || c?.stage === 'seed')) report(`founded company ${id}: grown, and still ${c.stage}`);
+    // Later they may have died, and been forgotten.
+    if (lead?.sharesDue !== undefined && w.persons[lead.personId] === undefined) report(`founded company ${id}: shares are promised to a lead who is nobody`);
     const [toGive, held] = [pool + (lead?.sharesDue ?? 0), c?.shares[w.playerId!] ?? 0];
     if (toGive > held) report(`founded company ${id}: ${toGive} shares are kept or promised, and the player has ${held}`);
     if (own > paidIn || worked > paidIn) report(`founded company ${id}: ${own} of the player's and ${worked} spent, more than was paid in (${paidIn})`);

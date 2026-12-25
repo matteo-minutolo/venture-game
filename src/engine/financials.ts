@@ -25,7 +25,7 @@ const BURN_MONTHS = 3;
 /** Quality of an average company; the ability of average people is `averageAbility`. */
 const AVERAGE_QUALITY = 0.5;
 /** Quality never leaves these, as when a company is founded. */
-const QUALITY_RANGE = [0.02, 0.98] as const;
+export const QUALITY_RANGE = [0.02, 0.98] as const;
 
 const NEXT_STAGE = {
   idea: 'seed',

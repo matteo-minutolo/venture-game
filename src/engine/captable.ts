@@ -4,7 +4,7 @@
  * started) are only ever changed here, together.
  * Holders with no shares and holders with no companies have no entry at all.
  */
-import { foundedOf } from './founded';
+import { foundedOf, keepNothing, trimPool } from './founded';
 import type { Company, Id, World } from './types';
 import { companyOf, insertAscending } from './util';
 
@@ -53,6 +53,7 @@ export function transferShares(w: World, companyId: Id, from: Id, to: Id, n: num
   const heldByTo = company.shares[to] ?? 0;
   if (heldByTo === 0) addToIndex(w, to, companyId);
   company.shares[to] = heldByTo + n;
+  if (from === w.playerId) trimPool(w, companyId, held - n);
 }
 
 /**
@@ -85,6 +86,7 @@ export function returnShares(w: World, companyId: Id, holderId: Id, n: number): 
     removeFromIndex(w, holderId, companyId);
   } else company.shares[holderId] = held - n;
   company.sharesOutstanding -= n;
+  if (holderId === w.playerId) trimPool(w, companyId, held - n);
 }
 
 /** Voids every share of a company (bankruptcy or absorption). */
@@ -95,6 +97,7 @@ export function cancelAllShares(w: World, companyId: Id): void {
   }
   company.shares = {};
   company.sharesOutstanding = 0;
+  keepNothing(w, companyId);
 }
 
 /** Fraction of the company held, 0..1. */

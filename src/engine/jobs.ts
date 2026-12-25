@@ -15,6 +15,7 @@ import { seatBackFrom } from './careers';
 import { leftSoon, stepDown } from './chair';
 import { fameOf, fameStars } from './fame';
 import { runwayMonths } from './financials';
+import { foundedOf } from './founded';
 import { openMotion, pendingMotions } from './governance';
 import { abilityStars, estimate, eyesOn } from './knowledge';
 import { EXEC_AREAS, operativePayM, salaryFor } from './pay';
@@ -108,10 +109,28 @@ function isResting(w: World, companyId: Id): boolean {
   return false;
 }
 
-/** Whether the player leads or has led a company, or an area of one: nobody comes to offer a whole company to who never has. */
-function hasWorked(w: World, playerId: Id): boolean {
-  return rolesOf(w, playerId).some(({ kind }) => isOperative(kind))
-    || w.news.some(({ kind, data }) => kind === 'postLost' && isOperative(data.kind));
+/** The companies that the player leads or has led, or an area of them, as far as the log remembers. */
+const workedAt = (w: World, playerId: Id): Id[] => [
+  ...rolesOf(w, playerId).filter(({ kind }) => isOperative(kind)).map(({ companyId }) => companyId),
+  ...w.news.filter(({ kind, data }) => kind === 'postLost' && isOperative(data.kind)).map(({ companyId }) => companyId!),
+];
+
+/** Whether it is, or was to its end, an idea or a seed of the player's own: anybody can name themselves the head of one, for a day. */
+function isNewborn(w: World, companyId: Id): boolean {
+  const founded = foundedOf(w, companyId);
+  return founded !== null && founded.grown !== true;
+}
+
+/**
+ * Whether the player leads or has led a company, or an area of one: nobody comes to offer a whole company to who never has. One
+ * they founded counts from when it has grown.
+ */
+const hasWorked = (w: World, playerId: Id): boolean => workedAt(w, playerId).some((companyId) => !isNewborn(w, companyId));
+
+/** Whether all that the player has ever led are companies of their own that have not grown: why nobody offers them the lead of another. */
+export function hasLedOnlyNewborn(w: World, playerId: Id): boolean {
+  const companies = workedAt(w, playerId);
+  return companies.length > 0 && companies.every((companyId) => isNewborn(w, companyId));
 }
 
 /** Whether the company has something open with the player already: an offer, or an application, answered or not. */

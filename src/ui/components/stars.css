@@ -1,0 +1,79 @@
+/* Solid, translucent, empty: told apart by fill and outline, so also without colour. */
+.stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stars svg {
+  flex: none;
+  overflow: visible;
+}
+
+.star-empty {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.star-maybe {
+  fill: var(--brass);
+  fill-opacity: 0.3;
+  stroke: var(--brass);
+  stroke-width: 1;
+}
+
+.star-sure {
+  fill: var(--brass);
+  stroke: var(--brass);
+  stroke-width: 1;
+}
+
+.stars-text {
+  color: var(--ink-soft);
+  font-size: 12px;
+  text-align: left;
+}
+
+.stars-figure,
+.stars-sureness {
+  white-space: nowrap;
+}
+
+/* Where there is little room the word for the estimate goes under the figure. */
+.pairs .stars-text,
+.gov-post .stars-text,
+.candidates .stars-text {
+  display: grid;
+  line-height: 1.35;
+}
+
+/* So that the stars of one line stand under those of the line above. */
+.pairs .stars-text {
+  min-width: 166px;
+}
+
+/* A post or a candidate has little room: the words go under the stars. */
+.gov-post .stars:has(.stars-sureness),
+.candidates .stars:has(.stars-sureness) {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+  padding-bottom: 5px;
+}
+
+.gov-post .fact:has(.stars-sureness),
+.candidates .fact:has(.stars-sureness) {
+  align-items: start;
+}
+
+.gov-post .stars-text,
+.candidates .stars-text {
+  min-width: 0;
+  text-align: right;
+}
+
+.pairs .stars-dot,
+.gov-post .stars-dot {
+  display: none;
+}

@@ -48,7 +48,11 @@ test('the page of a company says who governs it, and a name leads to the card of
   const card = page.getByTestId('person-page');
   await expect(card.getByRole('heading', { level: 1 })).toHaveText(name);
   await expect(page.getByTestId('person-fame')).toContainText(/^[1-5](,5)? su 5$/);
-  await expect(page.getByTestId('person-skill')).toContainText(/^[1-5](,5)?–[1-5](,5)? su 5$/);
+  const abilities = page.getByTestId('abilities');
+  await expect(abilities.getByRole('listitem')).toHaveCount(5);
+  // Who leads is asked to lead: that comes first, in words as well as in stars.
+  await expect(abilities.getByRole('listitem').first()).toContainText(/^Guida.*[1-5](,5)? su 5/);
+  await expect(abilities).toContainText(/stima (incerta|buona|molto buona)/);
   await expect(page.getByTestId('person-roles')).toContainText('Amministratore delegato');
   await expect(page.getByTestId('person-roles')).toContainText(/Attenzione: \d+ su 100/);
   await page.getByTestId('person-roles').getByRole('link').first().click();

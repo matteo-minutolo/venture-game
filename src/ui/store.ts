@@ -28,7 +28,7 @@ export type { Refusal } from './refusals';
 
 export type Screen =
   | 'title' | 'newGame' | 'overview' | 'portfolio' | 'market' | 'company' | 'deals' | 'decisions'
-  | 'news' | 'sectors' | 'rankings' | 'character' | 'games' | 'person';
+  | 'news' | 'sectors' | 'rankings' | 'character' | 'career' | 'games' | 'person';
 
 /** What the list of operations can show. */
 export type DealsTab = 'rounds' | 'subscriptions' | 'offers' | 'received' | 'listings';
@@ -246,6 +246,7 @@ const PATHS: Record<Screen, string> = {
   deals: 'operazioni',
   decisions: 'decisioni',
   character: 'personaggio',
+  career: 'carriera',
   market: 'mercato',
   company: 'azienda',
   news: 'notizie',

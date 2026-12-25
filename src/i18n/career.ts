@@ -15,7 +15,8 @@ const ability: Record<Ability, string> = {
 const sureness: Record<Sureness, string | null> = {
   uncertain: 'stima incerta',
   good: 'stima buona',
-  well: 'lo conosci bene',
+  // Not «lo conosci bene»: the game cannot tell how to say it of a woman, and it is said of companies too.
+  well: 'stima molto buona',
   exact: null,
 };
 
@@ -61,7 +62,7 @@ const opinion: Record<NonNullable<InsidePicture['opinion']>, string> = {
 const tradingBlock: Record<TradeBlock, string> = {
   quarter: 'Chi ha un incarico qui può comprare e vendere queste azioni solo nei primi 30 giorni di ogni trimestre, e non mentre il consiglio decide.',
   item: 'Chi ha un incarico qui non può comprare o vendere queste azioni mentre c’è una decisione aperta.',
-  atRisk: 'Questa azienda rischia di essere superata: chi ha un incarico qui non può comprarne o venderne le azioni finché non si sa com’è andata.',
+  atRisk: 'Questa azienda potrebbe essere superata da un’altra. Finché non si sa come va a finire, chi ha un incarico qui non può comprarne né venderne le azioni.',
 };
 
 const standing: Record<StandingBlock, string> = {
@@ -71,25 +72,68 @@ const standing: Record<StandingBlock, string> = {
 
 export const career = {
   title: 'Carriera',
+  lead: 'Gli incarichi che hai, che cosa sai fare e quanta fama hai: tutto quello che conta quando qualcuno ti affida un’azienda.',
   ability,
+  abilities: 'Capacità',
   sureness,
-  /** `{at}` and `{upTo}` are numbers of stars, `{sureness}` one of the words above. */
-  stars: '{at} su 5, può arrivare a {upTo} · {sureness}',
-  starsExact: '{at} su 5, può arrivare a {upTo}',
+  /** `{at}` and `{upTo}` are numbers of stars. */
+  stars: '{at} su 5, può arrivare a {upTo}',
+  /** Of what cannot get better, or has no potential. */
+  starsStill: '{at} su 5',
+  /** An estimate of which nobody says how sure it is. */
+  guess: 'stima',
+  range: 'tra {low} e {high}',
+  /** Before a range: an ability as it is today. */
+  today: 'oggi',
+  rangeHelp: 'Il valore di oggi sta {range} stelle.',
+  surenessHelp: 'Più vedi da vicino, più la stima è buona: da fuori è incerta, da socio migliora, con un incarico in azienda è molto buona.',
   starsHelp: 'Le stelle piene dicono che cosa sa fare oggi, quelle trasparenti fin dove può arrivare.',
   still: 'In questa partita, cominciata prima, le capacità non cambiano nel tempo.',
+  /** What the player can tell of themself. */
+  mine: 'Le stelle piene dicono che cosa sai fare oggi: lo conosci con esattezza. Quelle trasparenti dicono fin dove puoi arrivare: è una buona stima.',
+  /** The ability that a post asks for. */
+  forPost: 'per l’incarico che ha',
+  forMyPost: 'per l’incarico che hai',
   /** `{level}` and `{field}` are words from the two lists that follow. */
   schooling: 'Studi: {level}, {field}',
+  schoolingPlain: 'Studi: {level}',
   schoolLevel,
   schoolField,
+  fame: 'Fama',
+  fameRank: 'Posto nella classifica della fama',
+  rankOf: '{rank}ª su {total}',
+  attentionOf: '{used} su {limit}',
+  /** After a post: the points of attention it takes. */
+  takes: 'attenzione {n}',
+  withinLimit: 'Sei dentro il limite: segui bene tutto quello che hai.',
+  overLimit: 'Oltre il limite: dove guidi un’azienda o ne sei dirigente rendi solo {part} di quanto potresti.',
+  noCareer: 'Qui non c’è ancora niente da raccontare.',
+  history: {
+    title: 'La tua crescita',
+    none: 'Fama e capacità si segnano qui ogni anno: dal secondo anno vedrai come cambiano.',
+    year: 'Nel {year}',
+    scale: 'Dal {first} al {last}. Ogni riquadro va da 1 a 5 stelle.',
+    column: 'Anno',
+    /** For who has the drawing read to them. */
+    moved: '{name}: da {from} a {to} stelle, dal {first} al {last}',
+    steady: '{name}: ferma a {to} stelle, dal {first} al {last}',
+  },
+  toCareer: 'Vai alla tua carriera',
+  toCareerLead: 'Incarichi, capacità e fama hanno una schermata loro.',
+  howTheyLead: 'Come guida',
   inside: {
     title: 'Quadro riservato',
+    lead: 'Lo vedi perché hai un incarico qui: da fuori non si sa.',
+    outlookTitle: 'Nei prossimi dodici mesi',
     outlook,
     brakeTitle: 'Che cosa frena l’azienda',
     brake,
+    noBrake: 'niente in particolare',
+    opinionTitle: 'Che cosa ne pensano gli altri',
     opinion,
   },
   tradingBlock,
+  tradingFrom: 'Potrai farlo dal {date}.',
   /** Why a director may not stand for Chair now. */
   standing,
 } as const;

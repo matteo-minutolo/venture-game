@@ -8,6 +8,7 @@ import type {
   SeatKind, Stage, Tombstone, SectorPhase, Trend,
 } from '../engine/types';
 import { career } from './career';
+import { chair } from './chair';
 
 const stage: Record<Stage, string> = {
   idea: 'Idea',
@@ -560,7 +561,7 @@ const governance = {
   team: 'Chi la guida',
   /** What moves the company, for a game where it does. */
   teamLead:
-    'Le capacità di chi guida spostano i conti dell’azienda: chi è più capace della media la aiuta, chi lo è meno la frena. Le stelle tratteggiate sono incerte.',
+    'Le capacità di chi guida spostano i conti dell’azienda: chi è più capace della media la aiuta, chi lo è meno la frena.',
   ceo: 'Amministratore delegato',
   ceoHelp: 'Guida l’azienda: le sue capacità pesano sulla crescita delle vendite.',
   noCeo: 'Nessuno in carica.',
@@ -654,8 +655,8 @@ const person = {
   fameTop: 'Più si è famosi, più è difficile salire ancora: a 5 stelle arriva quasi nessuno.',
   skill: 'Capacità',
   skillHelp:
-    'È una stima: il valore vero sta fra le stelle piene e quelle tratteggiate. La vedi meglio se hai una quota abbastanza grande di un’azienda che questa persona guida o dove è dirigente, e meglio ancora dopo tre anni.',
-  skillMine: 'Le tue capacità le conosci con esattezza. Gli altri le vedono solo da fuori.',
+    'Da fuori si possono solo stimare. Le vedi meglio se hai una quota abbastanza grande di un’azienda che questa persona guida o dove è dirigente, e meglio ancora dopo tre anni; le vedi molto bene da subito se hai un incarico in quell’azienda.',
+  skillMine: 'Quello che sai fare oggi lo conosci con esattezza, fin dove puoi arrivare è una stima. Gli altri ti vedono solo da fuori.',
   skillCounts: 'Le capacità di chi guida un’azienda o ne è dirigente spostano crescita, costi e qualità di quell’azienda.',
   attention: 'Attenzione',
   attentionUsed: 'Attenzione: {used} su {limit}',
@@ -842,6 +843,7 @@ export const it = {
     bids: 'Offerte ricevute che aspettano risposta',
     decisions: 'Decisioni',
     character: 'Personaggio',
+    career: 'Carriera',
     market: 'Mercato',
     news: 'Notizie',
     sectors: 'Settori',
@@ -856,8 +858,6 @@ export const it = {
     estimate: 'stima',
     estimateHelp: 'Non è una cifra esatta: il valore vero sta da qualche parte in questo intervallo.',
     none: '—',
-    starsRange: '{low}–{high} su 5',
-    starsExact: '{n} su 5',
     failed: 'Dati non disponibili.',
     cancel: 'Annulla',
     confirm: 'Conferma',
@@ -926,7 +926,6 @@ export const it = {
     sharper: 'Con almeno {stake} dell’azienda vedi le stelle un po’ meglio, e molto meglio dopo tre anni. Se scendi sotto, si ricomincia. Quel primo sguardo costa un sovrapprezzo: i soci di solito vendono solo sopra la stima.',
     quality: 'Qualità',
     ceo: 'Amministratore',
-    ceoSkill: 'Sue capacità',
     age: '{n} anni',
     noCeo: 'Nessuno in carica',
     holders: 'Soci',
@@ -1377,6 +1376,8 @@ export const it = {
 
     motion: motionText,
     someAcquirer: 'Un compratore',
+    /** In place of what follows a change of CEO that names who comes. */
+    successor: 'Se passa, al suo posto arriva {successor}. Se nel frattempo non sarà più disponibile, sceglierà l’azienda.',
     someCeo: 'quello in carica',
     byCompany: 'Proposta dall’azienda',
     by: 'Proposta da {name}',
@@ -1389,7 +1390,7 @@ export const it = {
     holdingValue: 'Valore della tua quota',
     premium: 'Prezzo rispetto alla tua stima',
     perShare: 'Per azione, con la cassa di oggi',
-    ceoSkill: 'Sue capacità',
+    ceoSkill: 'Come guida',
     cashPerShare: 'Per azione, con la cassa di oggi',
 
     simple: 'Serve la maggioranza semplice: più voti a favore che contro.',
@@ -1502,16 +1503,6 @@ export const it = {
     livingBefore: 'Spese di adesso',
     livingAfter: 'Spese nuove',
     monthlyAfter: 'Bilancio del mese, dopo',
-    standing: 'Fama e capacità',
-    fame: 'La tua fama',
-    skill: 'Le tue capacità',
-    fameRank: 'Posto nella classifica della fama',
-    rankOf: '{rank}ª su {total}',
-    attention: 'Attenzione usata',
-    attentionOf: '{used} su {limit}',
-    toCard: 'Apri la tua scheda',
-    standingNote:
-      'Fama e capacità pesano sui conti delle aziende che una persona guida, o di cui presiede il consiglio. Da socio o da consigliere contano il tuo voto e le tue quote.',
   },
   gameOver: {
     title: 'Bancarotta',
@@ -1796,6 +1787,7 @@ export const it = {
     copied: 'Copiato',
   },
   career,
+  chair,
   profile,
   governance,
   boardPreview,

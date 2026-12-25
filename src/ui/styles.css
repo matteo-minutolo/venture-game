@@ -1280,30 +1280,6 @@ kbd {
 .stage-mature { --hue: #8fb8e8; }
 .stage-decline { --hue: #c9705c; }
 
-.stars {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.star-empty {
-  fill: var(--line);
-}
-
-.star-maybe {
-  fill: #7d6a40;
-}
-
-.star-sure {
-  fill: var(--brass);
-}
-
-.stars-text {
-  color: var(--ink-soft);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
 /* News */
 
 .news-list {
@@ -2649,6 +2625,10 @@ a.bell {
   margin-top: 0;
 }
 
+.person-what-counts {
+  grid-column: 1 / -1;
+}
+
 .person-roles li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
@@ -2721,10 +2701,8 @@ a.bell {
 }
 
 /* So that the stars of one line stand under those of the line above, whatever figure follows them. */
-.gov-post .stars-text,
 .gov-seat-fame .stars-text {
-  min-width: 66px;
-  text-align: right;
+  min-width: 46px;
 }
 
 /* The two bodies that decide, told apart at a glance */
@@ -2948,7 +2926,7 @@ a.bell {
   flex: none;
 }
 
-.standing-link {
+.career-link {
   margin-top: 8px;
 }
 

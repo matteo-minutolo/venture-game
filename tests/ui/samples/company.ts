@@ -20,3 +20,6 @@ export const COMPANY_BLOCKED: CompanyView = companyView({
 
 /** Everybody can see that it may be overtaken: nobody can say until when the block lasts. */
 export const COMPANY_BLOCKED_AT_RISK: CompanyView = { ...COMPANY_BLOCKED, tradingBlock: { why: 'atRisk', untilIso: null } };
+
+/** Its board is deciding something: that too has no day anybody can count on. */
+export const COMPANY_BLOCKED_BY_ITEM: CompanyView = { ...COMPANY_BLOCKED, tradingBlock: { why: 'item', untilIso: null } };

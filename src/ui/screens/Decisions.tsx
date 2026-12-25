@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
+import type { Id } from '../../engine/types';
 import type { AskedView, DecisionsView, MotionView, RoundView } from '../../engine/viewTypes';
 import { fmtDate, fmtMoney, fmtNumber, fmtPct } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { Agenda, boardItems, canOrder } from '../components/Agenda';
 import { DividendVotes } from '../components/DividendVotes';
 import { Link } from '../components/Link';
 import { Acquirer } from '../components/MotionCard';
@@ -150,6 +152,12 @@ function OpenRounds({ rounds }: { rounds: RoundView[] }) {
   );
 }
 
+/** The items of each board the player chairs, where there is an order to choose. */
+function chairedAgendas(board: MotionView[]): [Id, MotionView[]][] {
+  const chaired = [...new Set(board.filter((m) => m.deferral !== null).map((m) => m.companyId))];
+  return chaired.map((id): [Id, MotionView[]] => [id, boardItems(board, id)]).filter(([, items]) => canOrder(items));
+}
+
 const THRESHOLDS = Object.entries(t.thresholds).map(([value, label]) => ({ value, label }));
 
 /** When time stops by itself. */
@@ -206,6 +214,14 @@ export function Decisions() {
       {/* First the boards where the player sits: there they are one head among a few. Nothing for who sits nowhere. */}
       {(board.length > 0 || asked.length > 0) && (
         <OpenMotions title={t.boardMeetings} testId="board-meetings" motions={board} showCompany lead={t.boardLead}>
+          {chairedAgendas(board).map(([companyId, items]) => (
+            <div className="board-agenda" data-testid="agenda" key={companyId}>
+              <h3>
+                {it.chair.agenda.title}: {items[0]!.companyName}
+              </h3>
+              <Agenda companyId={companyId} items={items} />
+            </div>
+          ))}
           {asked.length > 0 && <Asked asked={asked} />}
         </OpenMotions>
       )}

@@ -90,10 +90,14 @@ export function onSaleOrListing(w: World, c: Company, buyerId: Id | null): void 
   }
 }
 
-/** The company has gone bankrupt: something is learnt from that too. To be called while it still says who was at its top. */
+/**
+ * The company has gone bankrupt: who ran it learns something from that too, not who only chaired
+ * it, or a year in ten chairs could teach more than any company one leads. To be called while it
+ * still says who was at its top.
+ */
 export function onBankruptcy(w: World, c: Company): void {
   const { failureLearn } = w.pack.params.abilities.success;
-  for (const { personId, ability } of atTheTop(c)) learn(w, personId, ability, failureLearn);
+  for (const { personId, ability, share } of atTheTop(c)) if (share === 1) learn(w, personId, ability, failureLearn);
 }
 
 /**

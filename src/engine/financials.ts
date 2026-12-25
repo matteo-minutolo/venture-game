@@ -1,4 +1,5 @@
 /** Monthly life of a company: revenue, staff, costs, cash, stage and history. */
+import { averageAbility } from './abilities';
 import { areaSkill, leadSkill } from './atWork';
 import { monthsBetween } from './calendar';
 import { stepChallengeMonth } from './challenges';
@@ -20,8 +21,8 @@ import { annualRevenue, costFactors, noteYear, revenueByYear, teamPayM, trueValu
 
 const HISTORY_MONTHS = 120;
 const BURN_MONTHS = 3;
-/** Quality and skill of an average company or CEO. */
-const AVERAGE = 0.5;
+/** Quality of an average company; the ability of average people is `averageAbility`. */
+const AVERAGE_QUALITY = 0.5;
 /** Quality never leaves these, as when a company is founded. */
 const QUALITY_RANGE = [0.02, 0.98] as const;
 
@@ -62,12 +63,13 @@ export function growthPartsFrom(
 ): GrowthParts {
   const p = w.pack.params.model;
   const { effects, course } = w.pack.params.team;
+  const average = averageAbility(w);
   // A course pushes sales, or holds them back: where there are none, or people do not count, it has nothing to act on.
   const steers = p.traitWeight[c.stage] > 0 && c.revenueM > 0;
   return {
-    quality: p.qualityGrowth * (seen.quality - AVERAGE),
-    ceo: p.ceoGrowth * (seen.lead - AVERAGE),
-    commercial: effects.commercialGrowth * (seen.commercial - AVERAGE),
+    quality: p.qualityGrowth * (seen.quality - AVERAGE_QUALITY),
+    ceo: p.ceoGrowth * (seen.lead - average),
+    commercial: effects.commercialGrowth * (seen.commercial - average),
     // Being known brings customers: more or less than somebody of average fame would.
     fame: fameSalesM(w, seen.fame) - fameSalesM(w, w.pack.params.fame.centre),
     course: steers ? course[c.course].growthM : 0,
@@ -181,7 +183,7 @@ function updateStage(w: World, c: Company): void {
  */
 function improveProduct(w: World, c: Company): void {
   const { productDriftM, productFadeM } = w.pack.params.team.effects;
-  const change = productDriftM * (areaSkill(w, c, 'product') - AVERAGE) - productFadeM * c.polish;
+  const change = productDriftM * (areaSkill(w, c, 'product') - averageAbility(w)) - productFadeM * c.polish;
   // Age wears the idea itself, not the work done on it.
   const age = productAgeing(w, c);
   if (age > 0) c.quality -= age;

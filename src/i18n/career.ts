@@ -1,7 +1,7 @@
 /** What the player reads about abilities, studies, the career, the Chair's desk and what is known from inside; part of `it`. */
 import type { Brake, InsidePicture, Outlook } from '../engine/inside';
 import type { Sureness } from '../engine/knowledge';
-import type { Ability, SchoolLevel, StandingBlock, TradeBlock } from '../engine/types';
+import type { Ability, ErrorCode, JobOffer, LeaveHow, RefusalWhy, SchoolLevel, StandingBlock, TradeBlock } from '../engine/types';
 
 const ability: Record<Ability, string> = {
   lead: 'Guida',
@@ -93,6 +93,188 @@ const standing: Record<StandingBlock, string> = {
   cooldown: 'Il consiglio ti ha detto di no da poco: aspetta prima di candidarti ancora.',
 };
 
+/** Why a post is free: with anything but `vacant`, whoever leads the company stays until the player has answered. */
+const whyFree: Record<JobOffer['why'], string> = {
+  vacant: 'Il posto è vuoto.',
+  dismissed: 'Il consiglio sostituisce chi la guida oggi, che resta finché non rispondi.',
+  resigned: 'Chi la guida oggi ha deciso di andarsene, e resta finché non rispondi.',
+  retired: 'Chi la guida oggi va in pensione, e resta finché non rispondi.',
+  poached: 'Chi la guida oggi passa a un’altra azienda, e resta finché non rispondi.',
+  laidOff: 'Chi la guida oggi lascia, e resta finché non rispondi.',
+  died: 'Il posto è vuoto.',
+};
+
+/** Why a company said no: after a colon. */
+const refusedWhy: Record<RefusalWhy, string> = {
+  betterCandidate: 'un’altra persona le è sembrata più adatta',
+  notHiring: 'per ora non prende nessuno per questo posto',
+};
+
+/** Why a post cannot be asked for now, where the usual message would not fit. */
+const applyBlock: Partial<Record<ErrorCode, string>> = {
+  pending: 'Hai già una richiesta o un’offerta aperta con questa azienda, oppure troppe candidature in attesa: aspetta le risposte.',
+  cooldown: 'Con questa azienda è andata male da meno di un anno: riprova più avanti.',
+  notAllowed: 'Questo posto non lo puoi chiedere: forse hai già un incarico in questa azienda.',
+};
+
+/** A post that is lost, by how it went: `{role}` is a post, `{company}` its company. */
+const lost: Partial<Record<LeaveHow, string>> & { other: string } = {
+  dismissed: '{company} ti ha tolto l’incarico: {role}. Anche la tua fama ne risente.',
+  other: 'Non hai più il tuo incarico in {company}: {role}.',
+};
+
+/** Posts offered, asked for, taken and left. */
+const jobs = {
+  offers: 'Offerte di lavoro',
+  offersLead: 'Il lavoro ti dà uno stipendio, ma prende attenzione e mette limiti alle azioni dell’azienda.',
+  days: 'Hai {n} giorni: rispondi entro il {date}',
+  lastDay: 'Rispondi oggi: da domani non vale più',
+  /** After why the post is free: the last day on which they can answer. */
+  kept: 'Fino al {date} il posto è tenuto per te: se non rispondi, l’azienda sceglie qualcun altro.',
+  whyFree,
+  gives: 'Che cosa ti dà',
+  gross: 'Al mese, prima delle tasse',
+  net: 'Al mese, in tasca',
+  unpaid: 'Nessun compenso',
+  shares: 'Azioni in regalo',
+  sharesPart: '{part} dell’azienda',
+  stops: 'Il tuo stipendio base di {amount} al mese si ferma: {change}.',
+  more: 'in tutto prendi {amount} al mese in più',
+  less: 'in tutto prendi {amount} al mese in meno',
+  same: 'in tutto prendi quanto oggi',
+  /** Of an application, whose pay is known before tax only. */
+  stopsPlain: 'Il tuo stipendio base di {amount} al mese si ferma.',
+  attention: 'Quanta attenzione prende',
+  takes: 'Attenzione che prende',
+  now: 'Oggi ne usi',
+  then: 'Dopo ne useresti',
+  of: '{n} su {limit}',
+  within: 'Resti dentro il limite: segui bene tutto.',
+  beyond: 'Oltre il limite: i tuoi incarichi operativi renderanno circa {part} di ora.',
+  changes: 'Che cosa cambia per te',
+  starts: 'Se accetti, cominci oggi.',
+  votedByHolders: 'Se accetti, l’azienda ti propone ai soci: entri in consiglio solo se votano sì.',
+  votedByBoard: 'Se accetti, vota il consiglio: presiedi solo se dice sì.',
+  /** What a post keeps them from. */
+  limits: {
+    already: 'Hai già un incarico qui: per le sue azioni valgono i limiti di adesso.',
+    maybeListed: 'Se l’azienda è quotata, potrai comprarne e venderne le azioni solo nei primi 30 giorni di ogni trimestre, e mai mentre il consiglio ha una decisione aperta.',
+    listed: 'Potrai comprare e vendere le sue azioni solo nei primi 30 giorni di ogni trimestre, e mai mentre il consiglio ha una decisione aperta.',
+    private: 'Non è quotata: potrai comprarne e venderne le azioni, ma non mentre rischia di essere superata da un’altra azienda.',
+  },
+  accept: 'Accetta',
+  refuse: 'Rifiuta',
+  /** `{act}` is what a button says: for who cannot see which post it is about. */
+  named: '{act}: {role}, {company}',
+  acceptConfirm: 'Accetti l’incarico?',
+  acceptText: {
+    works: '{role} in {company}. Cominci oggi.',
+    director: '{role} in {company}. L’azienda ti propone ai soci: entri in consiglio solo se votano sì.',
+    chair: '{role} di {company}. Vota il consiglio: presiedi solo se dice sì.',
+  },
+  accepted: {
+    works: 'Hai accettato: da oggi lavori in {company}.',
+    director: 'Hai accettato: ora i soci di {company} votano se farti entrare in consiglio.',
+    chair: 'Hai accettato: ora il consiglio di {company} vota se farti presiedere.',
+  },
+  refuseConfirm: 'Rifiuti l’offerta?',
+  refuseText: '{role} in {company}: l’azienda sceglierà qualcun altro.',
+  refused: 'Hai detto di no a {company}.',
+  gone: 'Questa offerta non c’è più: è scaduta, o l’azienda ha cambiato idea.',
+  pay: {
+    title: 'Che cosa guadagni al mese',
+    net: 'Dai tuoi incarichi, in tasca',
+    gross: 'Prima delle tasse',
+    generic: 'Stipendio base',
+    genericStops: 'Si ferma quando prendi un incarico pagato da dirigente o da amministratore delegato.',
+    genericStopped: 'Lo stipendio base non arriva finché ti paga un incarico da dirigente o da amministratore delegato.',
+  },
+  resign: {
+    button: 'Dimettiti',
+    confirm: 'Ti dimetti?',
+    text: '{role} in {company}: te ne vai oggi, e l’azienda sceglierà qualcun altro.',
+    pay: 'Non prenderai più {amount} al mese.',
+    genericBack: 'Dal mese prossimo torna lo stipendio base, se ne avevi uno.',
+    fame: 'Chi se ne va entro un anno perde un po’ di fama; chi lascia un’azienda in difficoltà ne perde di più.',
+    trades: 'Per qualche tempo valgono ancora i limiti di oggi sulle azioni dell’azienda.',
+    done: 'Hai lasciato il tuo incarico in {company}.',
+    gone: 'Questo incarico non è più tuo.',
+    seats: 'La presidenza e i posti in consiglio si lasciano dalla scheda dell’azienda.',
+  },
+  applications: {
+    title: 'Le tue candidature',
+    since: 'chiesto il {date}',
+    answers: 'Risponde il {date}.',
+    waits: 'Aspetta che chi la guida se ne vada: un anno al massimo, poi ti dice di no.',
+    refused: 'Ha detto di no: {why}. Potrai riprovare dal {date}.',
+    withdraw: 'Ritira',
+    withdrawConfirm: 'Ritiri la candidatura?',
+    withdrawText: '{role} in {company}: l’azienda non ti risponderà più.',
+    withdrawn: 'Hai ritirato la candidatura a {company}.',
+    gone: 'Questa candidatura non c’è più: forse l’azienda ha già risposto.',
+  },
+  refusedWhy,
+  search: {
+    title: 'Cerca un incarico',
+    lead: 'Le offerte arrivano da sole, più spesso a chi è famoso. Se non vuoi aspettare, candidati tu.',
+    show: 'Vedi chi cerca qualcuno',
+    hide: 'Chiudi l’elenco',
+    filter: 'Quale incarico',
+    any: 'Tutti',
+    cLevel: 'Dirigente',
+    director: 'Consigliere',
+    ceo: 'Amministratore delegato',
+    none: 'Oggi nessuna azienda cerca qualcuno per questi posti.',
+    more: 'Mostra altri {n}',
+  },
+  apply: {
+    button: 'Candidati',
+    /** On the page of a company there is no need to say which. */
+    named: 'Candidati: {role}',
+    confirm: 'Ti candidi?',
+    text: 'Chiedi a {company} questo posto: {role}. Risponde in qualche settimana: il giorno lo trovi in Carriera.',
+    head: 'Chiedi a {company} di guidarla. Ti risponde solo quando chi la guida se ne va, e aspetta un anno al massimo.',
+    /** Where its name is not known yet. */
+    thisCompany: 'questa azienda',
+    /** The player's own ability that the post asks for. */
+    counts: 'La tua capacità: {ability}',
+    others: 'L’azienda guarda anche altre persone: sceglie te solo se le sembri la persona più adatta.',
+    yes: {
+      works: 'Se dice di sì cominci subito, senza un’altra conferma.',
+      director: 'Se dice di sì ti propone ai soci: entri in consiglio solo se votano sì.',
+    },
+    notLooking: 'Non risulta che l’azienda stia cercando qualcuno per questo posto: può dirti di no.',
+    done: 'Candidatura inviata a {company}.',
+    block: applyBlock,
+    /** On the page of a company, in place of the buttons. */
+    asked: 'Hai chiesto il posto di {role}: risponde il {date}.',
+    askedHead: 'Hai chiesto di guidarla: risponde quando chi la guida se ne va.',
+    saidNo: 'Ha detto di no alla tua candidatura: {why}. Potrai riprovare dal {date}.',
+    offered: 'Ti offre un posto: {role}.',
+  },
+  toOffer: 'Vedi l’offerta',
+  toOffers: 'Vedi le offerte',
+  toCareer: 'Apri Carriera',
+  /** What the number next to Carriera counts. */
+  badge: 'Offerte di lavoro che aspettano risposta',
+  notice: {
+    offer: '{company} ti offre un incarico: {role}.',
+    offers: 'Hai {n} nuove offerte di lavoro.',
+    setback: 'Un imprevisto in {company} aspetta la tua decisione.',
+    setbacks: '{n} imprevisti aspettano la tua decisione.',
+    lost,
+    answered: {
+      works: '{company} ha detto sì: da oggi è tuo il posto di {role}.',
+      director: '{company} ha detto sì: ora i soci votano se farti entrare in consiglio.',
+      chair: '{company} ha detto sì: ora il consiglio vota se farti presiedere.',
+      refused: '{company} ha detto di no alla tua candidatura: {why}.',
+      refusedPlain: '{company} ha detto di no alla tua candidatura.',
+    },
+    overload: 'Hai troppi impegni: nei tuoi incarichi operativi ora rendi circa {part} di quanto potresti.',
+    shortOfCash: '{company} ha cassa per meno di sei mesi, e hai deciso tu che non cerca capitali da sola.',
+  },
+} as const;
+
 export const career = {
   title: 'Carriera',
   lead: 'Gli incarichi che hai, che cosa sai fare e quanta fama hai: tutto quello che conta quando qualcuno ti affida un’azienda.',
@@ -161,4 +343,5 @@ export const career = {
   tradingWhen,
   /** Why a director may not stand for Chair now. */
   standing,
+  jobs,
 } as const;

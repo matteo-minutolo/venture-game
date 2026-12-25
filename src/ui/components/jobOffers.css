@@ -1,0 +1,167 @@
+/* What the player is offered, asks for and is told of posts. */
+.job-offers {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.job-offers > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 18px;
+}
+
+.offer-card header {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 18px;
+}
+
+.offer-card .offer-until {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.offer-card section > p {
+  margin-top: 4px;
+}
+
+.offer-card section > p,
+.attention-change > p {
+  font-size: 13px;
+}
+
+.offer-card footer p {
+  max-width: 78ch;
+}
+
+.offer-buttons {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.offer-buttons .primary {
+  height: 34px;
+  padding: 0 18px;
+}
+
+.attention-change .attention-bar {
+  margin: 6px 0;
+}
+
+/* What they already do, before what would come on top of it. */
+.attention-bar .had {
+  background: var(--line-strong);
+}
+
+.dialog .attention-change {
+  margin: 12px 0;
+}
+
+.dialog .attention-change .pairs {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dialog-line {
+  margin-top: 10px;
+}
+
+.career-pay-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.career-pay-box > p {
+  font-size: 13px;
+}
+
+.applications li {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 8px 0;
+  font-size: 13px;
+}
+
+.applications li + li,
+.open-posts li + li {
+  border-top: 1px solid var(--line);
+}
+
+.application-post {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  font-size: 14px;
+}
+
+.application-post .quiet {
+  font-size: 13px;
+}
+
+.job-search .segmented {
+  width: fit-content;
+  margin-top: 12px;
+}
+
+.open-posts,
+.open-posts-none {
+  margin-top: 8px;
+}
+
+.open-posts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 2px 16px;
+  padding: 8px 0;
+}
+
+.open-posts li > .quiet {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+
+.open-posts .control:disabled {
+  border-color: var(--line);
+  color: var(--ink-soft);
+}
+
+.open-post-what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+}
+
+.open-post-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  width: 100%;
+  font-size: 13px;
+}
+
+/* On the page of a company. */
+.gov-post > .control,
+.gov-contact {
+  margin-top: 6px;
+}
+
+.gov-post > .control {
+  justify-self: start;
+  align-self: end;
+}
+
+.gov-contact {
+  padding: 8px 12px;
+  border-left: 3px solid var(--brass);
+  background: var(--raised);
+}

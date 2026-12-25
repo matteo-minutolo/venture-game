@@ -66,9 +66,10 @@ describe('the desk of the Chair', () => {
     clean();
   });
 
-  test('is not there for who only has somebody sitting in their right', async () => {
+  test('is not there for who only has somebody sitting in their right: only the seat they may take back', async () => {
     await page(alfa({ isMe: false }));
     expect(screen.queryByTestId('chair-desk')).toBeNull();
+    expect(screen.getByTestId('seat-delegated')).toBeTruthy();
   });
 
   test('comes after a vote that is open now, and before the items that wait for their meeting', async () => {
@@ -215,7 +216,7 @@ describe('the desk of the Chair', () => {
     await page(alfa({}));
     expect(desk().queryByRole('button', { name: 'Lascia la presidenza' })).toBeNull();
     fireEvent.click(desk().getByRole('button', { name: 'Lascia il consiglio' }));
-    expect(screen.getByRole('dialog').textContent).toContain('che vota per te. Per ora non potrai riprenderlo di persona.');
+    expect(screen.getByRole('dialog').textContent).toContain('che vota per te. Potrai riprenderlo di persona finché avrai le azioni che ti danno il posto, ma non prima dei voti della prossima riunione.');
   });
 
   test.each([

@@ -3,16 +3,26 @@ import type { CareerView, RulesView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNumber, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { Abilities } from '../components/Abilities';
+import { Applications, JobSearch } from '../components/Applications';
 import { CareerHistory } from '../components/CareerHistory';
 import { MarkedLink } from '../components/CompanyMark';
+import { ProposalButton } from '../components/ConfirmDialog';
+import type { Proposal } from '../components/ConfirmDialog';
 import { Fame } from '../components/Governance';
+import { JobOffers, named } from '../components/JobOffers';
 import { Fact, Panel } from '../components/Panel';
 import { PastRoles, roleText } from '../components/RoleList';
+import { Said } from '../components/Said';
 import { schoolingText } from '../schooling';
+import { useSaidToday } from '../useSaidToday';
 import { useSimQuery } from '../useSimQuery';
 import './career.css';
 
 const t = it.career;
+type Post = CareerView['posts'][number];
+
+/** Whether they work there: only these posts are paid in place of the salary they have without one. */
+const isOperative = ({ kind }: Post) => kind === 'ceo' || kind === 'cLevel';
 
 /** How much of what a person can follow is taken: each post its own piece, and the limit marked once it is passed. */
 function Attention({ posts, attention, attentionLimit, focus }: CareerView) {
@@ -46,7 +56,46 @@ function Attention({ posts, attention, attentionLimit, focus }: CareerView) {
   );
 }
 
-function Posts({ career }: { career: CareerView }) {
+/** What they earn: from the posts, and the salary that comes only without a paid one. */
+function Pay({ salaryM: { gross, net, generic } }: CareerView) {
+  const { pay } = t.jobs;
+  if (gross === 0 && (generic ?? 0) === 0) return null;
+  const money = (amount: number) => <span className="num">{fmtExactMoney(amount)}</span>;
+  return (
+    <div className="career-pay-box" data-testid="career-pay">
+      <h3>{pay.title}</h3>
+      <dl className="pairs">
+        {gross > 0 && (
+          <>
+            <Fact label={pay.net}>{money(net)}</Fact>
+            <Fact label={pay.gross}>{money(gross)}</Fact>
+          </>
+        )}
+        {generic !== null && generic > 0 && <Fact label={pay.generic}>{money(generic)}</Fact>}
+      </dl>
+      {generic !== 0 && <p className="quiet">{generic === null ? pay.genericStopped : pay.genericStops}</p>}
+    </div>
+  );
+}
+
+function resignation(post: Post, posts: Post[]): Proposal {
+  const { resign } = t.jobs;
+  const words = { role: roleText(post), company: post.companyName };
+  const isLastPaid = post.payM > 0 && !posts.some((other) => other !== post && isOperative(other) && other.payM > 0);
+  return {
+    title: resign.confirm,
+    text: fill(resign.text, words),
+    facts: [],
+    note: [
+      post.payM > 0 && fill(resign.pay, { amount: fmtExactMoney(post.payM) }), isLastPaid && resign.genericBack, resign.fame, resign.trades,
+    ].filter(Boolean).join(' '),
+    command: { c: 'resign', post: { companyId: post.companyId, kind: post.kind as 'ceo' | 'cLevel', area: post.area } },
+    refusals: { noPost: resign.gone, notFound: resign.gone },
+    done: fill(resign.done, words),
+  };
+}
+
+function Posts({ career, onDone }: { career: CareerView; onDone(done: string): void }) {
   return (
     <Panel title={it.person.roles} testId="career-posts">
       {career.posts.length === 0 ? (
@@ -62,11 +111,19 @@ function Posts({ career }: { career: CareerView }) {
               {post.payM > 0 && (
                 <span className="quiet num career-pay">{fill(it.governance.payM, { amount: fmtExactMoney(post.payM) })}</span>
               )}
+              {isOperative(post) && (
+                <ProposalButton
+                  label={t.jobs.resign.button} name={named(t.jobs.resign.button, { ...post, kind: post.kind as 'ceo' | 'cLevel' })}
+                  className="plain career-leave" proposal={resignation(post, career.posts)} onDone={onDone}
+                />
+              )}
             </li>
           ))}
         </ul>
       )}
+      {career.posts.some((post) => !isOperative(post)) && <p className="quiet career-seats">{t.jobs.resign.seats}</p>}
       <Attention {...career} />
+      <Pay {...career} />
     </Panel>
   );
 }
@@ -74,6 +131,7 @@ function Posts({ career }: { career: CareerView }) {
 export function Career() {
   const { answer, failed } = useSimQuery<CareerView | null>('career');
   const career = answer?.value;
+  const [done, setDone] = useSaidToday();
   const isStill = useSimQuery<RulesView>('rules').answer?.value.stillAbilities === true;
   return (
     <section className="screen page">
@@ -94,14 +152,18 @@ export function Career() {
           </>
         )}
       </header>
+      {done !== null && <Said text={done} />}
+      {career && <JobOffers career={career} onDone={setDone} />}
       {career && (
         <div className="company-grid">
           <div>
+            <JobSearch career={career} onDone={setDone} />
             <Abilities views={career.abilities} isMine note={isStill ? t.still : undefined} />
             <CareerHistory history={career.history} grows={!isStill} />
           </div>
           <div>
-            <Posts career={career} />
+            <Posts career={career} onDone={setDone} />
+            <Applications applications={career.applications} onDone={setDone} />
             <PastRoles roles={career.pastPosts} testId="career-past" />
           </div>
         </div>

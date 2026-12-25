@@ -80,10 +80,11 @@ const reservation = (w: World, seller: Id, c: Company) =>
 const newsOf = (w: World, kind: string) => w.news.filter((n) => n.kind === kind);
 
 describe('a world without a player', () => {
-  // Suspended until the provisional balance of B1 (Task 10b): new people have five abilities, and one draw less.
-  it.skip.each([
-    [1, 400, 'c030116af5d6645d343d2d70f8afe08e587f6ce158b38d940a725cd8d5a82453'],
-    [7, 1200, '883cd016c23eae201916f4c8b8d022c3134ed5687fb20f8f35a3dd1daa2af46c'],
+  // PROVISIONAL: taken on 25 December 2026 with the provisional balance of delivery B1, since new people have five abilities
+  // and one draw less (docs/calibrazione-strato-2b.md). The full calibration at the end of delivery B2 takes them once more.
+  it.each([
+    [1, 400, 'c28f05873bc64f908c39d2ef7b0a75a0ab7367cf121c4e54ea41509bb145db64'],
+    [7, 1200, '0e5acea35b017dd3d3fab65f9098b1ab68ac84f73efa5c63f3aa83dc760d450f'],
   ])('lives the same life until its rules change on purpose (seed %i)', (seed, days, hash) => {
     // The hashes are taken again only when the rules or numbers of the world are meant to
     // change: last at the end of delivery 2A, when every company got a team and a board and

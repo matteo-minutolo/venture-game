@@ -15,7 +15,7 @@ export function calibrate(name: string, set: Record<string, unknown>, honest: nu
     ['unknown least modest', F.founder({ capital: 'least' }), { start: 'modest' }], ['unknown most medium', F.founder({ capital: 'most' }), { start: 'medium' }],
     ['able least modest', F.founder({ capital: 'least' }), { start: 'modest', arrange: able }], ['famous least modest', F.founder({ capital: 'least' }), { start: 'modest', arrange: famous }],
   ] as const;
-  for (const [what, rule, options] of honestOnes) it(`${name} ${what}`, () => { tellOfHonest(`HON ${name} | ${what}`, playFounders(`x ${name} ${what}`, rule, soakSeeds(honest), options)); }, 3e6);
+  for (const [what, rule, options] of honestOnes) it(`${name} ${what}`, () => { tellOfHonest(`HON ${name} | ${what}`, playFounders(`x ${name} ${what}`, rule, soakSeeds(what.startsWith("unknown") ? honest : Math.min(honest, 16)), options)); }, 3e6);
   const ALL = { chooses: true, waits: true, adds: true, raises: true, leads: true };
   const tricksOnes = [
     ['buyBack', F.buyBackAndClose, { start: 'medium', arrange: famous }], ['ownMoneyAdder', F.ownMoneyAdder, { start: 'medium', arrange: famous }],

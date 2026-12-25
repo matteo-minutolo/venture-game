@@ -1,3 +1,3 @@
 import { calibrate } from './calibration';
 
-calibrate("E2", {"minCapital.base": 4000000, "minCapital.perIntensity": 0.5, "idea.rounds.chance": [0, 0.1, 0.5, 0.8, 0.9], "idea.rounds.months": [0, 4, 16, 18, 20], "idea.rounds.partMost": 0.2, "idea.rounds.askBelowMonths": 9}, 20, 4);
+calibrate("E3", {"minCapital.base": 4000000, "minCapital.perIntensity": 0.5, "idea.rounds.chance": [0, 0.15, 0.55, 0.85, 0.95], "idea.rounds.months": [0, 4, 14, 18, 20], "idea.rounds.partMost": 0.2, "idea.rounds.askBelowMonths": 9, "idea.byFame": 1}, 30, 4);

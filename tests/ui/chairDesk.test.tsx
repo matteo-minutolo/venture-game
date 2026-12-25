@@ -70,14 +70,23 @@ describe('the desk of the Chair', () => {
     expect(screen.queryByTestId('chair-desk')).toBeNull();
   });
 
-  test('comes before items that wait for their meeting, and after a vote that is open now', async () => {
-    const isAfter = (id: string) =>
-      (screen.getByTestId('open-motions').compareDocumentPosition(screen.getByTestId(id)) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-    await page(alfa({ isChair: true }, { openMotions: [ITEM_FOR_CHAIR] }));
-    expect(isAfter('chair-desk')).toBe(false);
-    cleanup();
-    await page(alfa({ isChair: true }, { openMotions: [ITEM_FOR_CHAIR, motion({ id: 30, kind: 'seekSale' })] }));
-    expect(isAfter('chair-desk')).toBe(true);
+  test('comes after a vote that is open now, and before the items that wait for their meeting', async () => {
+    const sale = motion({ id: 30, kind: 'seekSale' });
+    const { asked } = await page(alfa({ isChair: true }, { openMotions: [ITEM_FOR_CHAIR, sale] }));
+    const order = ['open-motions', 'chair-desk', 'waiting-motions'].map((id) => screen.getByTestId(id));
+    expect(order.slice(1).map((el, i) => order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)).toEqual([4, 4]);
+    expect(order[0]!.textContent).not.toContain('Cambio di rotta');
+    // What came of a vote is still told when no other can be cast.
+    fireEvent.click(within(order[0]!).getByRole('button', { name: 'Contrario' }));
+    await settle();
+    await answerAll(asked, {
+      company: alfa({ isChair: true }, { openMotions: [ITEM_FOR_CHAIR] }), portfolio: [], rules: RULES,
+      decisions: {
+        open: [], board: [], asked: [], rounds: [], recent: [{ ...sale, status: 'rejected' }], autoPauseOnDecision: true, pauseThreshold: 0,
+      },
+    });
+    expect(screen.queryByRole('button', { name: 'Contrario' })).toBeNull();
+    expect(screen.getByTestId('open-motions').textContent).toContain('la votazione si è chiusa');
   });
 
   test('orders the items of one meeting, and only those', async () => {

@@ -4,6 +4,8 @@ export const chair = {
   seatTitle: 'Il tuo posto in consiglio',
   lead: 'Presiedi il consiglio: decidi in che ordine si discute, e puoi rinviare un punto alla riunione dopo.',
   seatLead: 'Siedi in questo consiglio: oltre a votare puoi proporre chi deve guidare l’azienda.',
+  /** The items that nobody votes yet, on the page of the company. */
+  waiting: 'In attesa della riunione',
   agenda: {
     title: 'Ordine dei punti',
     lead: 'Nella stessa riunione si discute e si esegue dall’alto in basso.',

@@ -1,0 +1,6 @@
+{ "variants": { "com'e": [] },
+  "screens": [
+   { "plays": ["prices","old"], "seeds": [1,2,3,4], "years": 5 },
+   { "plays": ["choice"], "seeds": [1,2,3,4], "years": 20 },
+   { "plays": ["career"], "seeds": [1,2,3,4], "years": 10 } ],
+  "worlds": { "seeds": [1,2,3], "years": 50 } }

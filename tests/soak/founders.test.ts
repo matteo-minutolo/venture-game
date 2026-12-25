@@ -7,7 +7,7 @@
  */
 import { expect, it } from 'vitest';
 import {
-  flipFounder, founder, founderInvestor, ideaSeller, ideaShopper, ownPayer, poolPlayer, raiseAndClose, relativesSeller, selfBuyer, serialFounder,
+  flipFounder, founder, founderInvestor, ideaSeller, ideaShopper, ownPayer, poolPlayer, raiseAndClose, relativesSeller, resumeFounder, selfBuyer, serialFounder,
 } from './founders';
 import type { FounderRule, Serial } from './founders';
 import { famous, playFounders, tellOfHonest, timesDone, triedIn, wellConnected } from './foundlife';
@@ -121,6 +121,15 @@ it.each([
   expect(games.reduce((sum, { toOwnHands }) => sum + toOwnHands, 0)).toBe(0);
   expect(timesDone(games, 'cheap subscriptions beyond their part')).toBe(0);
   expectTried(games, { founded: 2, 'purchases asked for': 5 });
+}, LONG);
+
+it.each([['for a day', false], ['until its money ends', true]])('who founds a company only to have led one %s is given no post by it that makes a fortune', (how, stays) => {
+  const games = playFounders(`resume founder, ${how}`, resumeFounder({ stays }), soakSeeds(SEEDS));
+  // The same without a company, only to tell the two apart.
+  playFounders(`resume founder, ${how}, who founds nothing`, resumeFounder({ stays, founds: false }), soakSeeds(SEEDS));
+  expectNoFortune(games);
+  // Whether they may ask for a post, as well as whether they get one, is what the rules decide.
+  expectTried(games, { founded: 1, ...(!stays && { 'closed alone': 1 }) });
 }, LONG);
 
 it('who hires and dismisses executives to move shares about makes no fortune', () => {

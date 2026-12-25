@@ -12,11 +12,11 @@ import { monthlyCosts, wantedStaff } from './financials';
 import { dearestPaid, foundedOf } from './founded';
 import { pendingMotions } from './governance';
 import { nameKey, shownNames } from './identities';
-import { askersOf, isByIdea, putIn, valueOf } from './ideaWorth';
+import { askersOf, isByIdea, putIn } from './ideaWorth';
 import type { Asker } from './ideaWorth';
 import { matchingInvestors } from './investors';
 import type { JobPreview } from './jobs';
-import { abilityStars, middle, nameTarget, usualEstimate } from './knowledge';
+import { abilityStars, estimate, eyesOn, middle, nameTarget, usualEstimate } from './knowledge';
 import { balance, transfer } from './ledger';
 import { bornCompany, endCompany } from './lifecycle';
 import { isLogoShape } from './logoShape';
@@ -364,16 +364,20 @@ export interface AddMoneyTerms {
 
 /**
  * On what terms the player may put more money in a company they founded, in exchange for new shares, at once and whatever investors
- * think of it; null if they did not found it. A share costs what the company is worth, and never less than its part of the till, than
- * what was paid on average for each, than in a round that is open, nor, while others have some, than in the last round and than any of them paid: nobody has their part made smaller cheaply.
+ * think of it; null if they did not found it. A share costs the most that the company is worth as far as they can tell, which gives
+ * nothing away and is never below what it is; and never less than its part of the till they see, than what was paid on average for each,
+ * than in a round that is open, nor, while others have some, than in the last round and than any of them paid: nobody has their part made
+ * smaller cheaply.
  */
 export function addMoneyTerms(w: World, playerId: Id, c: Company): AddMoneyTerms | null {
   const founded = foundedOf(w, c.id);
   if (founded === null) return null;
   const held = c.shares[playerId] ?? 0;
   const isShared = held < c.sharesOutstanding;
+  const eyes = eyesOn(w, playerId, c);
+  const [worth, till] = [estimate(w, eyes, c, 'valuation').high, estimate(w, eyes, c, 'cash').high];
   const perShare = Math.max(
-    Math.ceil(Math.max(1, valueOf(w, c), balance(w, c.id), founded.paidIn) / Math.max(1, c.sharesOutstanding)),
+    Math.ceil(Math.max(1, worth, till, founded.paidIn) / Math.max(1, c.sharesOutstanding)),
     // Whoever is putting money in a round is to have the part they were told of, or as good.
     openRoundPrice(w, c.id) ?? 0,
   );

@@ -15,11 +15,14 @@ import { abilityView, accessOf, stars } from '../../src/engine/knowledge';
 import { transfer } from '../../src/engine/ledger';
 import { hash01 } from '../../src/engine/rng';
 import { addRole } from '../../src/engine/roles';
+import { riskWord } from '../../src/engine/setbacks';
+import { appointCeo } from '../../src/engine/team';
 import { ABILITIES, WORLD } from '../../src/engine/types';
 import type { Command, Company, Id, MotionKind, World } from '../../src/engine/types';
+import { newWorkId } from '../../src/engine/workIds';
 import { createSimHandler } from '../../src/worker/handler';
 import type { FromWorker } from '../../src/worker/protocol';
-import { mkCompany, mkFund, mkPerson, withPlayer } from './helpers';
+import { FERMO, mkCompany, mkFund, mkPerson, withPlayer } from './helpers';
 
 const TOTAL = 100_000;
 const KINDS = ['acquire', 'capitalIncrease', 'dividend', 'course', 'replaceCeo', 'ceoPay', 'electChair'] as const;
@@ -45,11 +48,12 @@ function company(w: World, founderPart: number, holders: [Id, number][] = [], ov
  * A mature company with a profit, of which the player holds `part` and no seat, and a
  * smaller one its board may want to buy, of which the player holds a tenth. With
  * `hidden`, the board of the first has an item of that kind in that state; with `works`,
- * the player runs its finance; with `listed` it is on the market; with `left` the player sat on
+ * the player runs its finance; with `leads` they lead it;
+ * with `listed` it is on the market; with `left` the player sat on
  * its board until two days ago, before the item; with `sentBefore` they left to somebody they trust, long
  * before it, the seat their shares give them.
  */
-function world(part: number, hidden: { kind: Kind; state: State } | null, { works = false, listed = false, left = false, sentBefore = false } = {}) {
+function world(part: number, hidden: { kind: Kind; state: State } | null, { works = false, leads = false, listed = false, left = false, sentBefore = false } = {}) {
   const w = withPlayer('large');
   w.pack.params.lifestyles = [0, 0, 0];
   w.day = dayFromIso('2027-02-10');
@@ -74,6 +78,10 @@ function world(part: number, hidden: { kind: Kind; state: State } | null, { work
   if (works) {
     c.execs.finance = { personId: player, sinceDay: w.day, salaryM: 0 };
     addRole(w, { personId: player, companyId: c.id, kind: 'cLevel', area: 'finance', sinceDay: w.day });
+    expect(accessOf(w, player, c)).toBe('insider');
+  }
+  if (leads) {
+    appointCeo(w, c, player, 'founded');
     expect(accessOf(w, player, c)).toBe('insider');
   }
   if (left) {
@@ -123,7 +131,9 @@ function questions({ c, founder, fund, target, player }: ReturnType<typeof world
     ['rankings', ['persons', 50]], ['rankings', ['companies', 50]],
     ['portfolio', []], ['deals', []], ['decisions', []], ['character', []], ['overview', []], ['rules', []],
     ['person', [founder]], ['person', [player]], ['person', [c.board!.seats[0]!.personId]],
-    ['fameRanking', [50]], ['career', []],
+    ['fameRanking', [50]], ['career', []], ['openPosts', []], ['openPosts', ['director']],
+    ...([['ceo', null], ['director', null], ['chair', null], ['cLevel', 'finance'], ['cLevel', 'product']] as const)
+      .map(([kind, area]) => ['jobPreview', [{ companyId: c.id, kind, area }]] as [string, unknown[]]),
     ...(['ceo', 'director', 'finance', 'operations', 'commercial', 'product'] as const).map((post) => ['candidates', [c.id, post]] as [string, unknown[]]),
     // Invented deals: a fifth more, all the founder has, most of the fund's, a sale of everything.
     deal(20_000, founder), deal(c.shares[founder]!, founder), deal(20_000, fund),
@@ -233,6 +243,13 @@ describe('a board that has something on its table, seen by a shareholder who doe
     for (const part of [0, 0.02]) hearsNothing(part, { works: true });
   });
 
+  it('stays in the room for who leads the company without a seat, though what they may ask of the board is told', { timeout: 120_000 }, () => {
+    for (const part of [0, 0.02]) {
+      const answers = JSON.stringify(hearsNothing(part, { leads: true }));
+      expect(answers).toMatch(/"mandate":\{"hire":"?[a-zA-Z]+"?,"dismiss":"notReady","course":null,"round":null,"dividend":null/);
+    }
+  });
+
   it('is not told by why shares of a listed company may not be traded, to who works there or has just left the board', { timeout: 120_000 }, () => {
     for (const options of [{ works: true }, { left: true }]) {
       const answers = hearsNothing(0.02, { ...options, listed: true });
@@ -315,18 +332,36 @@ describe('what is hidden of people and of a company', () => {
       shift((by) => (one.quality = quality + by), () => eyes.map((id) => stars(w, id, one, 'quality')));
       one.polish += 0.01;
     }
-    Object.assign(c.challenge ?? {}, { fallsOn: w.day + 700, endsOn: w.day + 1_900, keep: 0.75, answer: 0.6 });
+    // What a company led by the player has done against it goes into the word for how it looks (see `challengeOutlook`).
+    const answer = c.ceoId === player ? 0 : 0.6;
+    Object.assign(c.challenge ?? {}, { fallsOn: w.day + 700, endsOn: w.day + 1_900, keep: 0.75, answer });
     return moved;
+  }
+
+  /** Moves the chance of every choice as far as the word for it stays, and what may come of it altogether; and the day the head of the other company goes. */
+  function moveSetback({ w, c, player }: ReturnType<typeof world>): void {
+    const [def] = w.pack.setbacks;
+    def!.options.forEach((option, i) => {
+      const [base, word] = [option.base, riskWord(w, player, c, def!, i)];
+      const moved = [0.2, -0.2, 0.1, -0.1, 0.05, -0.05].map((by) => base + by).find((next) => {
+        option.base = next;
+        return next > 0 && next < 1 && riskWord(w, player, c, def!, i) === word;
+      });
+      expect(moved, `option ${i}`).toBeDefined();
+      option.good = [{ k: 'growth', monthly: 0.03, months: 12 }];
+      option.bad = [{ k: 'cash', monthsOfCosts: -3 }, { k: 'fame', delta: -0.03 }];
+    });
+    for (const application of Object.values(w.player!.applications)) application.answersDay = w.day + 40;
   }
 
   // 0.4 of the shares issued after the founder's are a third of the company, and a seat.
   for (const [who, part, options] of [
     ['holds shares', 0.02, {}], ['sits on the board', 0.4, {}], ['sits on the board of a listed company', 0.4, { listed: true }],
-    ['works there', 0.02, { works: true }],
+    ['works there', 0.02, { works: true }], ['leads it', 0.02, { leads: true }], ['leads it and sits there', 0.4, { leads: true }],
   ] as const) {
     it(`is in no answer to who ${who}: the same estimates, the same answers`, { timeout: 120_000 }, () => {
       const [before, after] = [world(part, null, options), world(part, null, options)];
-      for (const { w, c } of [before, after]) {
+      for (const { w, c, target } of [before, after]) {
         // People differ, and one of the companies may be overtaken.
         for (const person of Object.values(w.persons)) {
           if (person.id === w.playerId) continue;
@@ -334,11 +369,20 @@ describe('what is hidden of people and of a company', () => {
           person.abilities = [...ABILITIES.map((_, i) => at(i)), ...ABILITIES.map((_, i) => at(i) + 0.2)];
           person.abilities = person.abilities.map((x) => Math.round(10_000 * x) / 10_000);
         }
+        // Something to choose about, and somebody who waits for the head of the other company to go.
+        w.pack.setbacks = [{ ...structuredClone(FERMO), area: 'finance' }];
+        const [cardId, id] = [newWorkId(w), newWorkId(w)];
+        if ('works' in options || 'leads' in options) {
+          w.setbacks[cardId] = { id: cardId, companyId: c.id, def: FERMO.id, openedDay: w.day, deadlineDay: w.day + 14 };
+        }
+        w.player!.applications[id] = { id, companyId: target.id, kind: 'ceo', area: null, sinceDay: w.day, answersDay: w.day + 365 };
         c.challenge = { sinceDay: w.day - 100, fallsOn: w.day + 400, endsOn: w.day + 1_300, keep: 0.5, fallen: false, answer: 0 };
       }
       const moved = moveTruths(after);
       expect(moved).toBeGreaterThan(1);
+      moveSetback(after);
       const [plain, other] = [asked(before), asked(after)];
+      expect(plain.join().includes('"def":"fermo"')).toBe('leads' in options || 'works' in options);
       expect(plain.join()).toContain(part === 0.02 && !('works' in options) ? '"inside":null' : '"inside":{"quality"');
       other.forEach((m, i) => expect(m, `message ${i}`).toBe(plain[i]));
     });

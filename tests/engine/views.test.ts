@@ -465,7 +465,9 @@ describe('views', () => {
     for (const kind of [...Object.keys(PUBLIC_KEYS), 'unheardOf'] as NewsKind[]) {
       addNews(w, { kind, companyId: priv.id, personId: null, data });
       const expected = PUBLIC_KEYS[kind] ?? [];
-      const seen = [newsView(w, outsider, 0, 1, false).rows[0]!, companyView(w, outsider, priv.id).news[0]!];
+      // Only who holds shares or works there hears that something has happened.
+      const obs = kind === 'setbackOpened' ? priv.ceoId : outsider;
+      const seen = [newsView(w, obs, 0, 1, false).rows[0]!, companyView(w, obs, priv.id).news[0]!];
       for (const n of seen) expect(Object.keys(n.data).sort(), kind).toEqual([...expected].sort());
     }
   });

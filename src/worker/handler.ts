@@ -23,7 +23,7 @@ import { MAX_IMPORT_BYTES, textOf } from '../storage/file';
 import type { RescueCopy } from '../storage/file';
 import { gzip } from '../storage/gzip';
 import type { PackedWorld } from '../storage/saves';
-import { alertsOf, seatsAfterCommand, seatsToday } from './alerts';
+import { alertsOf, focusOfPlayer, seatsAfterCommand, seatsToday, workAfterCommand, workToday } from './alerts';
 import type { FromWorker, Speed, TickNotice, ToWorker, Unfit } from './protocol';
 
 /** At most 10 ticks a second. */
@@ -271,11 +271,15 @@ export function createSimHandler(
         });
         break;
       case 'command': {
-        // A seat won or lost by what the player has just done is told with the answer, as one that a day brings is.
+        // What the player has just done brings about is told with the answer, as what a day brings is.
         const before = world === null ? [] : seatsToday(world);
+        const work = world === null ? null : workToday(world);
         reply(msg.rid, (w) => applyCommand(sound(w), msg.cmd));
         const changes = world === null ? [] : seatsAfterCommand(world, before);
-        tickNow(false, changes.length > 0 ? [{ kind: 'seat', changes }] : []);
+        tickNow(false, [
+          ...(changes.length > 0 ? [{ kind: 'seat' as const, changes }] : []),
+          ...(world === null || work === null ? [] : workAfterCommand(world, work)),
+        ]);
         break;
       }
       case 'pack':
@@ -304,8 +308,9 @@ export function createSimHandler(
 
   /** Runs a day and tells what came up for the player; stops time and returns true if it is worth it. */
   function runDay(w: World): boolean {
+    const focus = focusOfPlayer(w);
     advanceDay(w);
-    const { stops, notices } = alertsOf(w);
+    const { stops, notices } = alertsOf(w, focus);
     if (stops) setSpeed(0);
     if (notices.length > 0) tickNow(stops, notices);
     return stops;

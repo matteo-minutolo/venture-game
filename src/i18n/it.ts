@@ -8,6 +8,7 @@ import type {
   SeatKind, Stage, Tombstone, SectorPhase, Trend,
 } from '../engine/types';
 import { career } from './career';
+import { chair } from './chair';
 
 const stage: Record<Stage, string> = {
   idea: 'Idea',
@@ -1375,6 +1376,8 @@ export const it = {
 
     motion: motionText,
     someAcquirer: 'Un compratore',
+    /** In place of what follows a change of CEO that names who comes. */
+    successor: 'Se passa, al suo posto arriva {successor}. Se nel frattempo non sarà più disponibile, sceglierà l’azienda.',
     someCeo: 'quello in carica',
     byCompany: 'Proposta dall’azienda',
     by: 'Proposta da {name}',
@@ -1784,6 +1787,7 @@ export const it = {
     copied: 'Copiato',
   },
   career,
+  chair,
   profile,
   governance,
   boardPreview,

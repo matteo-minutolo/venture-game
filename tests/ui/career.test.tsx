@@ -81,6 +81,7 @@ describe('the career', () => {
   test('at the start says what to expect in place of what is not there yet', async () => {
     await career(CAREER_AT_START);
     expect(part('career-posts').textContent).toContain('Oggi non hai incarichi');
+    expect(document.body.textContent).not.toContain('dentro il limite');
     expect(part('career-history').textContent).toContain('ogni anno');
     expect(screen.queryByTestId('career-past')).toBeNull();
   });

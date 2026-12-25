@@ -36,9 +36,12 @@ function Attention({ posts, attention, attentionLimit, focus }: CareerView) {
         ))}
         {isOver && <b style={{ left: `${(attentionLimit / whole) * 100}%` }} />}
       </div>
-      <p className={isOver ? 'loss' : 'quiet'}>
-        {isOver ? fill(t.overLimit, { part: fmtPctWithArticle(focus) }) : t.withinLimit}
-      </p>
+      {/* Without any post there is nothing to follow well. */}
+      {attention > 0 && (
+        <p className={isOver ? 'loss' : 'quiet'}>
+          {isOver ? fill(t.overLimit, { part: fmtPctWithArticle(focus) }) : t.withinLimit}
+        </p>
+      )}
     </div>
   );
 }

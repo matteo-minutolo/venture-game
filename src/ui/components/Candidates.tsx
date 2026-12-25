@@ -1,0 +1,128 @@
+/** Who would come to a post this month, side by side, for who may propose one of them by name. */
+import { useId, useState } from 'react';
+import type { CandidateView, CompanyRow } from '../../engine/viewTypes';
+import { fmtExactMoney } from '../../i18n/format';
+import { fill, it } from '../../i18n/it';
+import { useSimQuery } from '../useSimQuery';
+import { ProposalButton } from './ConfirmDialog';
+import type { Proposal } from './ConfirmDialog';
+import { Fame } from './Governance';
+import { Fact } from './Panel';
+import { PersonLink } from './PersonLink';
+import { roleText } from './RoleList';
+import { Stars } from './Stars';
+
+const t = it.chair;
+/** Each is also the name of its texts. */
+export type Opening = 'ceo' | 'director';
+
+function proposalOf(company: CompanyRow, opening: Opening, { person, payM }: CandidateView): Proposal {
+  const words = { name: person.name, company: company.name };
+  const { confirm, text, done } = t[opening];
+  return {
+    title: fill(confirm, words),
+    text: fill(text, words),
+    facts: payM > 0 ? [{ label: t.candidate.asked, value: fmtExactMoney(payM) }] : [],
+    command: {
+      c: 'proposeMotion', companyId: company.id, kind: opening === 'ceo' ? 'replaceCeo' : 'appointIndependent', personId: person.id,
+    },
+    // Nothing to vote on before the meeting: time goes on.
+    quiet: true,
+    refusals: {
+      alreadyOpen: t.candidate.waiting, notAllowed: t.candidate.unavailable, notFound: t.candidate.unavailable,
+    },
+    done: fill(done, words),
+  };
+}
+
+function postText({ post }: CandidateView): string {
+  if (post === null) return t.candidate.free;
+  return fill(t.candidate.now, { role: roleText({ kind: post.kind, area: null }), company: post.companyName });
+}
+
+function List({ company, opening, onDone }: { company: CompanyRow; opening: Opening; onDone(done: string): void }) {
+  const { answer, failed } = useSimQuery<CandidateView[]>('candidates', company.id, opening);
+  if (answer === null) return failed ? <p className="quiet">{it.common.failed}</p> : null;
+  if (answer.value.length === 0) return <p className="quiet">{t[opening].none}</p>;
+  return (
+    <ul className="candidates" data-testid={`candidates-${opening}`}>
+      {answer.value.map((candidate) => {
+        const { person, age, ability, payM } = candidate;
+        return (
+          <li key={person.id}>
+            <div className="candidate-who">
+              <PersonLink id={person.id} name={person.name} />
+              <span className="quiet num">
+                {fill(it.company.age, { n: String(age) })}, {postText(candidate)}
+              </span>
+            </div>
+            <dl className="pairs">
+              <Fact label={ability.ability === 'lead' ? it.career.howTheyLead : it.career.ability[ability.ability]}>
+                <Stars {...ability} />
+              </Fact>
+              <Fact label={it.career.fame}>
+                <Fame stars={person.fameStars} />
+              </Fact>
+            </dl>
+            <div className="candidate-do">
+              {payM > 0 && <span className="quiet num">{fill(t.candidate.pay, { amount: fmtExactMoney(payM) })}</span>}
+              <ProposalButton
+                label={t.candidate.propose}
+                name={fill(t.candidate.proposeName, { name: person.name })}
+                proposal={proposalOf(company, opening, candidate)}
+                onDone={onDone}
+              />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+interface Props {
+  company: CompanyRow;
+  opening: Opening;
+  /** Why nobody can be proposed now, in words; null if they can. */
+  block: string | null;
+  onDone(done: string): void;
+}
+
+/** Asked for only when the player wants to see them. */
+export function Candidates({ company, opening, block, onDone }: Props) {
+  const [isOpen, setOpen] = useState(false);
+  const id = useId();
+  const shown = isOpen && block === null;
+  return (
+    <section>
+      <div className="desk-row">
+        <div>
+          <h3>{t[opening].title}</h3>
+          <p className="quiet" id={id}>
+            {block ?? t[opening].lead}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="control"
+          aria-expanded={shown}
+          aria-describedby={id}
+          disabled={block !== null}
+          onClick={() => setOpen(!isOpen)}
+        >
+          {shown ? t.candidate.hide : t[opening].show}
+        </button>
+      </div>
+      {shown && (
+        <List
+          company={company}
+          opening={opening}
+          onDone={(done) => {
+            setOpen(false);
+            onDone(done);
+          }}
+        />
+      )}
+    </section>
+  );
+}

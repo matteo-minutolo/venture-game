@@ -1,12 +1,14 @@
 /** A vote of the shareholders: what is decided, what it means for the player, and their vote. */
 import type { ReactNode } from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { Cents, Course, Estimate } from '../../engine/types';
 import type { MotionView, PortfolioRow } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtMoney, fmtNumber, fmtPct, fmtPctWithArticle, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { saleFigures } from '../deals';
 import { useStore } from '../store';
+import { ProposalButton } from './ConfirmDialog';
+import type { Proposal } from './ConfirmDialog';
 import { EstimateText } from './EstimateText';
 import { Link } from './Link';
 import { Money } from './Money';
@@ -16,6 +18,7 @@ import { daysLeft } from './RoundTerms';
 import { costFacts, dividendFact, gainFacts } from './SaleFacts';
 import { Sentence } from './Sentence';
 import { middleOf, Stars } from './Stars';
+import './chairDesk.css';
 
 const t = it.decisions;
 export type Vote = 'yes' | 'no';
@@ -48,6 +51,11 @@ function Named({ summary }: Pick<MotionView, 'summary'>) {
   const { personId, personName } = summary;
   if (personName === undefined) return t.somePerson;
   return <PersonLink id={Number(personId)} name={String(personName)} />;
+}
+
+/** Who would take over from the CEO, when the proposal names them. */
+function Successor({ summary }: Pick<MotionView, 'summary'>) {
+  return <PersonLink id={Number(summary.successorId)} name={String(summary.successorName)} />;
 }
 
 function wordsOf({ kind, summary }: MotionView): Record<string, ReactNode> {
@@ -248,6 +256,39 @@ function HeadsSoFar({ motion }: { motion: MotionView }) {
   );
 }
 
+/** For the Chair alone: puts the item off by one meeting, or says why it cannot be. */
+function Deferral({ motion, deferral }: { motion: MotionView; deferral: NonNullable<MotionView['deferral']> }) {
+  const id = useId();
+  const words = { name: t.motion[motion.kind].title, company: motion.companyName };
+  const { defer } = it.chair;
+  const proposal: Proposal = {
+    title: defer.confirm,
+    text: fill(defer.text, words),
+    facts: [],
+    note: defer.note,
+    command: { c: 'deferItem', motionId: motion.id },
+    quiet: true,
+    done: defer.done,
+  };
+  const why = deferral.available ? null : it.errors[deferral.reason ?? 'notAllowed'];
+  return (
+    <div className="defer">
+      <ProposalButton
+        label={defer.button}
+        name={fill(defer.name, words)}
+        describedBy={why === null ? undefined : id}
+        disabled={why !== null}
+        proposal={proposal}
+      />
+      {why !== null && (
+        <p className="quiet" id={id}>
+          {why}
+        </p>
+      )}
+    </div>
+  );
+}
+
 interface Props {
   motion: MotionView;
   holding: PortfolioRow | undefined;
@@ -299,7 +340,10 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
         </p>
         <Terms motion={motion} holding={holding} />
         <p>
-          {text.then} {kind === 'dividend' && holding?.listed && t.dividendListed}
+          {kind === 'replaceCeo' && motion.summary.successorName !== undefined ? (
+            <Sentence template={t.successor} words={{ successor: <Successor summary={motion.summary} /> }} />
+          ) : text.then}{' '}
+          {kind === 'dividend' && holding?.listed && t.dividendListed}
         </p>
         <p className="quiet motion-rules">
           {proposer === null ? t.byCompany : fill(t.by, { name: proposer })}. {t[motion.threshold]}
@@ -330,6 +374,7 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
             </p>
           </>
         )}
+        {motion.deferral !== null && <Deferral motion={motion} deferral={motion.deferral} />}
       </div>
     </li>
   );

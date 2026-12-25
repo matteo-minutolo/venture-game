@@ -7,6 +7,7 @@ import type {
 import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPct, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { ActionPanel } from '../components/ActionPanel';
+import { ChairDesk } from '../components/ChairDesk';
 import { CompanyMark } from '../components/CompanyMark';
 import { CourseControl } from '../components/CourseControl';
 import { EstimateText } from '../components/EstimateText';
@@ -14,6 +15,7 @@ import { Governance } from '../components/Governance';
 import { LineChart } from '../components/LineChart';
 import { Link } from '../components/Link';
 import { NewsList } from '../components/NewsList';
+import { InsidePicture } from '../components/InsidePicture';
 import { OpenMotions } from '../components/OpenMotions';
 import { Fact, Panel } from '../components/Panel';
 import { PersonLink } from '../components/PersonLink';
@@ -130,7 +132,8 @@ function Judgement({ view }: { view: CompanyView }) {
   return (
     <Panel title={t.judgement}>
       <dl className="pairs">
-        {qualityStars !== null && (
+        {/* Who has a post there reads it with the rest of what they know. */}
+        {qualityStars !== null && view.inside === null && (
           <Fact label={t.quality}>
             <Stars at={middleOf(qualityStars)} range={qualityStars} sureness={surenessOf(view.access)} />
           </Fact>
@@ -213,6 +216,9 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
   // Without a chart there is room for the holders in the wide column.
   const isPrivate = view.history === null;
   const { position, governance } = view;
+  const board = governance?.board ?? null;
+  const canVote = view.openMotions.some((m) => !m.waitsForMeeting);
+  const votes = <OpenMotions key="votes" title={t.motions} motions={view.openMotions} />;
   // Whether the team moves the accounts in this game: nothing is said of it before that is known.
   const rules = useSimQuery<RulesView>('rules').answer?.value;
   return (
@@ -241,8 +247,11 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
       {view.access === 'listed' && <p className="quiet published">{t.published}</p>}
       <div className="company-grid">
         <div>
-          {/* First, for it is what cannot wait. */}
-          <OpenMotions title={t.motions} motions={view.openMotions} />
+          {/* First what cannot wait: the votes, unless they all wait for a meeting. */}
+          {canVote && votes}
+          {board !== null && <ChairDesk key="desk" view={view} row={row} board={board} />}
+          {!canVote && votes}
+          {view.inside !== null && <InsidePicture picture={view.inside} />}
           {/* In the wide column: above the columns it would push what the player can do out of view. */}
           <Profile id={row.id} />
           <History history={view.history} listed={row.listed} />

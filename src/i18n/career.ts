@@ -112,11 +112,18 @@ export const career = {
   howTheyLead: 'Come guida',
   inside: {
     title: 'Quadro riservato',
+    lead: 'Lo vedi perché hai un incarico qui: da fuori non si sa.',
+    outlookTitle: 'Nei prossimi dodici mesi',
     outlook,
     brakeTitle: 'Che cosa frena l’azienda',
     brake,
+    noBrake: 'niente in particolare',
+    opinionTitle: 'Che cosa ne pensano gli altri',
     opinion,
   },
   tradingBlock:
     'Chi ha un incarico qui può comprare e vendere queste azioni solo nei primi 30 giorni di ogni trimestre, e non mentre il consiglio decide.',
+  tradingFrom: 'Potrai farlo dal {date}.',
+  tradingAtRisk:
+    'Questa azienda potrebbe essere superata da un’altra. Finché non si sa come va a finire, chi ha un incarico qui non può comprarne né venderne le azioni.',
 } as const;

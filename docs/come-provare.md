@@ -18,7 +18,7 @@ Comincia una **partita nuova**, a 35 anni, con la partenza **media**.
 1. Apri *Carriera* e premi **Fonda un'azienda**. Trovi lo stesso pulsante in *Portafoglio*.
 2. **Settore e nome.** Scrivi un nome: ti dice subito se è libero. Scegli il settore: su ogni riquadro leggi quanto serve almeno. Premi **Avanti: il logo**.
 3. **Logo.** Vedi otto proposte. Scegline una, chiedi **Altre proposte**, oppure fallo tu (prova 2). Premi **Avanti: chi la guida**.
-4. **Chi la guida.** Scegli **Tu**. Leggi che cosa cambia per te: lo stipendio base si ferma e quasi tutta la tua attenzione va lì. Premi **Avanti: i soldi**.
+4. **Chi la guida.** Scegli **Tu**. Leggi quanta attenzione prende: all'inizio tutta, perché copri anche i posti vuoti. Finché è solo un'idea, l'azienda non ti paga. Premi **Avanti: i soldi**.
 5. **Soldi e quote.** Scrivi quanto ci metti. Sotto leggi per quanto tempo bastano. Metti almeno **€ 100.000**: con il minimo si resta presto senza. Tieni da parte un po' di quote per i dirigenti.
 6. A destra vedi la scheda della tua azienda che si riempie. Premi **Fonda**, con il nome accanto.
 
@@ -35,7 +35,7 @@ Sei sulla pagina della tua azienda. Solo ora scopri quanto è buona l'idea, in s
 - **Assumi un dirigente**: in **La tua guida** premi **Scegli chi assumere**. Se hai tenuto da parte delle quote, una parte va a chi arriva.
 - **Chiedi capitale agli investitori.** Lascia passare almeno il primo mese. In **La tua guida** premi **Chiedi capitale**, scrivi quanto vuoi raccogliere e il prezzo: sotto leggi tra quali cifre deve stare. Dopo circa due mesi vedi com'è finita. Il prezzo e la voglia di entrare dipendono dall'idea e dal momento del settore: spesso non viene nessuno, e la pagina lo dice. Puoi riprovare più avanti.
 - **Metti altri soldi tuoi**: il pulsante è in **La tua azienda**. Scrivi l'importo e leggi quanti mesi compra e quanta parte avrai dopo. Si può finché hai più di metà dell'azienda e l'azienda è ancora piccola. Quando i soldi bastano per meno di sei mesi il gioco si ferma e te lo ricorda.
-- **Vendi una parte delle tue azioni**: puoi, ma all'inizio chi compra guarda soprattutto all'idea.
+- **Vendi una parte delle tue azioni**: nel riquadro **Investi** premi **Vendi azioni**, scrivi quante e a che prezzo, poi **Metti in vendita**. Puoi farlo dal primo giorno, ma all'inizio chi compra guarda soprattutto all'idea.
 
 ### 4. Affidala a un altro
 

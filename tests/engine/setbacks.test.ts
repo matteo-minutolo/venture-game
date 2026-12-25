@@ -408,6 +408,23 @@ describe('while the card is open', () => {
     }
   });
 
+  it('also by who has left the post that had to choose and keeps another there', () => {
+    for (const listed of [false, true]) {
+      const { w, c, player } = led(listed ? { listed, price: 1_00 } : {});
+      w.pack.params.setbacks.perYear = 0;
+      w.player!.everHeld[c.id] = w.day;
+      vacate(w, c, 'finance', 'resigned');
+      const { deadlineDay } = deal(w, c, 'sciopero');
+      appointCeo(w, c, mkPerson(w).id, 'resigned');
+      hireExec(w, c, 'finance', player, false);
+      advanceDay(w);
+      expect(w.setbacks).toEqual({});
+      expect(mayTrade(w, player, c)).toEqual({ ok: false, why: 'setback', left: true, day: deadlineDay, dayIs: listed ? 'earliest' : 'exact' });
+      w.day = deadlineDay;
+      expect(mayTrade(w, player, c)).toEqual({ ok: true });
+    }
+  });
+
   it('nor longer by who has answered before leaving, whatever they had left before', () => {
     const { w, c, player } = led();
     w.player!.everHeld[c.id] = w.day;

@@ -460,6 +460,8 @@ export function carryOutSetback(w: World, playerId: Id, cmd: SetbackCommand): Co
     const [c, def] = [w.companies[card.companyId]!, defOf(w, card)!];
     if (!playerDecides(w, c, def) || !Number.isInteger(cmd.option) || def.options[cmd.option] === undefined) return refuse('notAllowed');
     delete w.setbacks[card.id];
+    // Whoever left another post there meanwhile has chosen all the same: it binds them no more.
+    for (const post of w.careers[playerId] ?? []) if (post.card?.id === card.id) delete post.card;
     settle(w, c, def, card.openedDay, cmd.option, playerId, 'player');
     return { ok: true };
   }

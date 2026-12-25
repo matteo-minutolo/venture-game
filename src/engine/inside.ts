@@ -186,13 +186,14 @@ function lastLeft(w: World, personId: Id, c: Company, kinds?: readonly RoleKind[
 }
 
 /**
- * Until when a setback that waited for the choice of the person on the day they left the company, for
- * good or so far, would have kept them from trading had they stayed; null if none did.
+ * Until when a setback that waited for the choice of the person on the day they left a post in the
+ * company would have kept them from trading had they stayed; null if none does any more. One that they
+ * have answered all the same, from another post, is no longer noted there (see setbacks.ts).
  */
-function cardLeft(w: World, personId: Id, c: Company, left: Day | null): Day | null {
-  const cards = (w.careers[personId] ?? []).flatMap(({ companyId, to, card }) =>
-    companyId === c.id && to === left && card !== undefined ? [card.until] : []);
-  return cards.length === 0 ? null : Math.max(...cards);
+function cardLeft(w: World, personId: Id, c: Company): Day | null {
+  const days = (w.careers[personId] ?? []).flatMap(({ companyId, card }) =>
+    companyId === c.id && card !== undefined && card.until > w.day ? [card.until] : []);
+  return days.length === 0 ? null : Math.max(...days);
 }
 
 const ON_THE_BOARD: readonly RoleKind[] = ['director', 'chair'];
@@ -214,7 +215,7 @@ function knowsOfItems(w: World, personId: Id, c: Company): boolean {
 /**
  * What ties somebody to the company: a post, or one left on day `left`; whether they know of items on
  * the table of the board; whether something has happened there that waits for their choice; and,
- * if something did when they left, until when it would have.
+ * if something did when they left a post, until when it would have.
  */
 interface Ties {
   hasPost: boolean;
@@ -229,6 +230,8 @@ function blockFor(w: World, c: Company, { hasPost, left, items, card, cardUntil 
   if (hasPost) {
     if (isAtRisk(c)) return { why: 'atRisk', left: false, day: null, dayIs: null };
     if (card) return { why: 'setback', left: false, day: null, dayIs: null };
+    // They have left the post that had to choose, and keep another.
+    if (cardUntil !== null) return { why: 'setback', left: true, day: cardUntil, dayIs: c.listed ? 'earliest' : 'exact' };
     if (!c.listed) return null;
     // A quarter opens the window, and with it the meetings: nobody can promise more than "not before".
     if (!isInWindow(w.day)) return { why: 'quarter', left: false, day: nextQuarterStart(w.day), dayIs: 'earliest' };
@@ -238,7 +241,7 @@ function blockFor(w: World, c: Company, { hasPost, left, items, card, cardUntil 
   const atLatest = { left: true, day: boundUntil(w, left), dayIs: 'latest' } as const;
   // What everybody has come to know since they left they do not know from inside.
   if (isAtRisk(c) && c.challenge!.sinceDay <= left) return { why: 'atRisk', ...atLatest };
-  if (cardUntil !== null && w.day < cardUntil) {
+  if (cardUntil !== null) {
     // Of a listed company the days of the quarter may bind them still.
     return c.listed ? { why: 'setback', ...atLatest } : { why: 'setback', left: true, day: cardUntil, dayIs: 'exact' };
   }
@@ -259,10 +262,9 @@ function blockFor(w: World, c: Company, { hasPost, left, items, card, cardUntil 
  * they are never bound for longer than if they had stayed.
  */
 export function mayTrade(w: World, personId: Id, c: Company): { ok: true } | ({ ok: false } & TradingBlock) {
-  const left = lastLeft(w, personId, c);
   const block = blockFor(w, c, {
-    hasPost: holdsPost(w, personId, c.id), left, items: knowsOfItems(w, personId, c),
-    card: openCardOf(w, personId, c) !== null, cardUntil: cardLeft(w, personId, c, left),
+    hasPost: holdsPost(w, personId, c.id), left: lastLeft(w, personId, c), items: knowsOfItems(w, personId, c),
+    card: openCardOf(w, personId, c) !== null, cardUntil: cardLeft(w, personId, c),
   });
   return block === null ? { ok: true } : { ok: false, ...block };
 }
@@ -277,7 +279,9 @@ export function ifSeatLeft(w: World, personId: Id, c: Company): {
 } | null {
   if (seatOf(c, personId) === null) return null;
   const hasPost = rolesOf(w, personId).some((role) => role.companyId === c.id && !ON_THE_BOARD.includes(role.kind));
-  const block = blockFor(w, c, { hasPost, left: w.day, items: hasItems(w, c), card: hasPost && openCardOf(w, personId, c) !== null, cardUntil: null });
+  const block = blockFor(w, c, {
+    hasPost, left: w.day, items: hasItems(w, c), card: hasPost && openCardOf(w, personId, c) !== null, cardUntil: cardLeft(w, personId, c),
+  });
   const closes = block === null && c.listed;
   return { block, open: closes ? { until: quarterStart(w.day) + WINDOW_DAYS - 1, again: nextQuarterStart(w.day) } : null };
 }

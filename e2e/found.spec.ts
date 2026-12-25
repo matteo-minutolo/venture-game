@@ -1,0 +1,184 @@
+/**
+ * Founding a company, from the first of the four steps to its end. What the game chooses is read in the page:
+ * who would lead it, what they ask, how long the money lasts.
+ */
+import { expect, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import {
+  beginCompany, confirmAtEverySize, finishCompany, logoOnPage, newGame, runTill, runUntil, saveAndReload, watchErrors,
+} from './helpers';
+
+const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true });
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
+const isSound = (page: Page) => expect(page.locator('main, #root').first()).not.toContainText(/[{}]|undefined|NaN/);
+const inEuros = (text: string) => Number(/€\s*([\d.]+)/.exec(text)![1]!.replaceAll('.', ''));
+
+/** Goes there with the Tab key alone. */
+async function tabTo(page: Page, there: Locator): Promise<void> {
+  const isThere = () => there.evaluate((e) => e === document.activeElement);
+  for (let i = 0; i < 120 && !(await isThere()); i++) await page.keyboard.press('Tab');
+  await expect(there).toBeFocused();
+}
+
+test('found: from the career, with the keyboard alone, leading it', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = watchErrors(page);
+  await newGame(page, { start: 'medium' });
+  const press = async (there: Locator, key: string) => {
+    await tabTo(page, there);
+    await page.keyboard.press(key);
+  };
+  await press(link(page, 'Carriera'), 'Enter');
+  await press(link(page, 'Fonda un’azienda'), 'Enter');
+  await tabTo(page, page.getByLabel('Come si chiama?'));
+  await page.keyboard.type('Verde Oro');
+  await expect(page.getByText('Il nome è libero.')).toBeVisible();
+  await press(page.getByRole('radio').first(), 'Space');
+  // What is left to choose is said; here nothing is.
+  await press(button(page, 'Avanti: il logo'), 'Enter');
+  await expect(page.getByRole('heading', { name: 'Dalle una faccia' })).toBeFocused();
+  await tabTo(page, page.getByRole('radio', { name: 'Proposta 1' }));
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Proposta 2' })).toBeChecked();
+  await press(button(page, 'Avanti: chi la guida'), 'Enter');
+  await press(page.getByRole('radio', { name: 'Tu', exact: true }), 'Space');
+  await press(button(page, 'Avanti: i soldi'), 'Enter');
+  await tabTo(page, page.getByLabel('Quanto ci metti di tasca tua'));
+  await page.keyboard.type('100000');
+  await expect(page.getByTestId('found-company')).toContainText('Quanto è buona l’idea lo capirai solo dopo la fondazione');
+  await isSound(page);
+  await press(button(page, 'Fonda Verde Oro'), 'Enter');
+
+  await expect(page.getByTestId('company-name')).toHaveText('Verde Oro');
+  await expect(page.getByText('Hai fondato Verde Oro: in bocca al lupo!')).toBeVisible();
+  // What was put in is less the costs, and is no longer in the pocket.
+  await expect(page.getByTestId('founder-desk')).toContainText('È tutta tua');
+  await expect(page.locator('.company-head + .figures')).toContainText('€ 95.000');
+  await expect(page.getByTestId('mandate')).toBeVisible();
+  await isSound(page);
+  // Back to where they came from, not to four empty steps.
+  await page.goBack();
+  await expect(page.getByTestId('career-posts')).toContainText('Verde Oro');
+  await expect(page.getByTestId('job-search')).toContainText('Hai guidato solo aziende appena nate');
+  expect(errors).toEqual([]);
+});
+
+test('found: a name in use and too little money are said at once, and what was written stays', async ({ page }) => {
+  const errors = watchErrors(page);
+  await newGame(page, { start: 'medium' });
+  await link(page, 'Mercato').click();
+  const taken = (await page.locator('[role=row][data-index="0"] .company-link').textContent())!;
+  await link(page, 'Portafoglio').click();
+  await link(page, 'Fonda un’azienda').click();
+  await page.getByLabel('Come si chiama?').fill(taken);
+  await expect(page.getByText('C’è già un’azienda con questo nome')).toBeVisible();
+  await button(page, 'Avanti: il logo').click();
+  await expect(page.getByTestId('found-problem')).not.toBeEmpty();
+  await expect(page.getByRole('heading', { name: 'Che azienda vuoi creare?' })).toBeVisible();
+  await beginCompany(page, 'Portafoglio', 'Verde Oro');
+  await button(page, 'Avanti: chi la guida').click();
+  await page.getByRole('radio', { name: 'Tu', exact: true }).check({ force: true });
+  await button(page, 'Avanti: i soldi').click();
+  await page.getByLabel('Quanto ci metti di tasca tua').fill('1000');
+  await button(page, 'Fonda Verde Oro').click();
+  await expect(page.getByTestId('found-problem')).not.toBeEmpty();
+  await expect(page.getByTestId('found-company')).toBeVisible();
+  // Another screen and back: nothing is lost.
+  await link(page, 'Notizie').click();
+  await link(page, 'Carriera').click();
+  await link(page, 'Fonda un’azienda').click();
+  await expect(page.getByRole('complementary').or(page.getByTestId('found-company')).first()).toContainText('Verde Oro');
+  expect(errors).toEqual([]);
+});
+
+test('found: from the portfolio, with who is hired to lead it, and closed by a vote with them', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = watchErrors(page);
+  await newGame(page, { start: 'medium' });
+  await beginCompany(page, 'Portafoglio', 'Pane di Luna', 'Alimentare');
+  const leader = (await finishCompany(page, 'Pane di Luna', { hired: true, euros: 150_000 }))!;
+  await expect(page.getByTestId('governance')).toContainText(leader);
+  // All theirs on the first day; from the next the leader has the shares they asked for.
+  await expect(button(page, 'Chiudi l’azienda')).toBeVisible();
+  await runTill(page, async () => (await button(page, 'Chiudi l’azienda').count()) === 0, '1');
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('founder-desk')).toContainText('Per chiudere serve anche il sì della maggioranza degli altri soci.');
+  await expect(page.getByTestId('founder-desk')).toContainText('per i dirigenti');
+  await isSound(page);
+
+  await confirmAtEverySize(page, page.getByTestId('propose-vote').getByRole('button', { name: /Liquidazione/ }));
+  const motion = page.getByTestId('motion-card').filter({ hasText: 'Liquidazione' });
+  await expect(motion).toContainText('Serve anche il sì di chi ha più della metà delle azioni degli altri soci');
+  // Their yes is not enough: it is not said to be.
+  await expect(motion).not.toContainText('la proposta passa subito');
+  await motion.getByRole('button', { name: 'Favorevole' }).click();
+  await expect(motion).toContainText('Hai votato');
+  await runTill(page, async () => (await motion.count()) === 0, '1');
+  await link(page, 'Decisioni').click();
+  await expect(page.getByText(/Approvata|Respinta/).first()).toBeVisible();
+  await isSound(page);
+  expect(errors).toEqual([]);
+});
+
+test('found: goes on after a reload, takes on an executive, and is closed at once by who has it all', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = watchErrors(page);
+  await newGame(page, { start: 'medium' });
+  await beginCompany(page, 'Carriera', 'Verde Oro');
+  await finishCompany(page, 'Verde Oro', { euros: 200_000 });
+  const logo = await logoOnPage(page);
+  await saveAndReload(page);
+  await link(page, 'Portafoglio').click();
+  await page.locator('.company-link').first().click();
+  expect(await logoOnPage(page)).toBe(logo);
+
+  const desk = page.getByTestId('mandate');
+  await desk.getByRole('button', { name: /^Scegli chi assumere/ }).first().click();
+  await confirmAtEverySize(page, desk.getByRole('table').getByRole('button', { name: /^Assumi: / }).first());
+  await expect(desk.getByRole('status')).toBeVisible();
+  await runUntil(page, '2027-02-15');
+  await isSound(page);
+
+  await page.locator('.company-link').first().or(page.getByTestId('company-name')).first().waitFor();
+  const close = button(page, 'Chiudi l’azienda');
+  // An executive may have been given shares: then it takes a vote.
+  if ((await close.count()) === 0) {
+    await expect(page.getByTestId('founder-desk')).toContainText('proponi la liquidazione');
+  } else {
+    const before = inEuros((await page.getByTestId('cash').textContent())!);
+    await confirmAtEverySize(page, close);
+    await expect(page.getByTestId('company-ended')).toBeVisible();
+    expect(inEuros((await page.getByTestId('cash').textContent())!)).toBeGreaterThan(before);
+    expect(await logoOnPage(page)).toBe(logo);
+  }
+  await isSound(page);
+  expect(errors).toEqual([]);
+});
+
+/** `isPoor`: its player has less than nothing, and is told so. */
+for (const [file, isPoor] of [
+  ['v1-eaf46b6', true], ['v2-7c29552', false], ['v4-5237c85', false], ['v5-f7bf1d2', false],
+  ['v6-f0413f1', false], ['v7-9e248bf', false], ['v8-f96b31a', false], ['v9-77d8abf', false],
+] as const) {
+  test(`found: in a game saved by a version published before, ${file}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = watchErrors(page);
+    await page.goto('/');
+    await page.getByTestId('import-file').setInputFiles(`tests/fixtures/${file}.vgsave`);
+    await page.getByRole('dialog').getByRole('button', { name: 'Importa' }).click();
+    await page.getByRole('button', { name: 'Continua', exact: true }).click();
+    await expect(page.getByTestId('date')).toBeVisible({ timeout: 60_000 });
+    if (isPoor) {
+      await page.getByRole('link', { name: /^Carriera/ }).click();
+      await link(page, 'Fonda un’azienda').click();
+      await expect(page.getByTestId('found-company')).toContainText('Con i soldi che hai non puoi ancora fondare un’azienda');
+    } else {
+      await beginCompany(page, 'Carriera', 'Verde Oro');
+      await finishCompany(page, 'Verde Oro', { euros: 30_000 });
+      const day = await page.getByTestId('date').textContent();
+      await runTill(page, async () => (await page.getByTestId('date').textContent()) !== day, '1');
+    }
+    await isSound(page);
+    expect(errors).toEqual([]);
+  });
+}

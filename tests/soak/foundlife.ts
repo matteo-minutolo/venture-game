@@ -6,7 +6,7 @@
  * on; what their shares of ideas and seeds are said to be worth, which after a round is several times the
  * start and which nobody pays; and what those of companies that have really grown are worth.
  */
-import { checkInvariants, headerView, holdersOf, isKin, portfolioView } from '../../src/engine';
+import { characterView, checkInvariants, headerView, holdersOf, isKin, portfolioView } from '../../src/engine';
 import { fameOf } from '../../src/engine/fame';
 import { newId, transfer } from '../../src/engine/ledger';
 import { createPerson } from '../../src/engine/people';
@@ -66,6 +66,8 @@ export interface FounderGame {
   backEarly: Cents;
   backGrown: Cents;
   stories: Story[];
+  /** What they were paid after tax, month by month: for a post, or the salary of who has none that pays. */
+  paid: Cents;
   /** What the player says they have done, by name, and which companies it was about. */
   did: Record<string, number>;
   of: Record<string, Id[]>;
@@ -96,8 +98,13 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
   const before = new Map<Id, Before>();
   const sold = new Set<string>();
   let read = 0;
+  let month = '';
   return (w, me, day) => {
     const { cost } = w.pack.params.founder;
+    const current = headerView(w, me).dateIso.slice(0, 7);
+    // A month has ended: what they were paid is what came in for it.
+    if (month !== '' && current !== month) seen.paid += characterView(w, me)!.salaryM;
+    month = current;
     if (day === 1) seen.fame.first = fameOf(w, me);
     seen.fame.last = fameOf(w, me);
     const took = (from: Story, amount: Cents, grown: boolean) => {
@@ -217,7 +224,7 @@ export function playFounder(
   rule: FounderRule, { seed, start = 'modest', years = 5, endowment = 0, arrange }: Partial<Pick<GameOptions, 'start' | 'years' | 'endowment'>> & { seed: number; arrange?: Arrange },
 ): FounderGame {
   const seen: Seen = {
-    years: [], fame: { first: 0, last: 0 }, putIn: 0, backEarly: 0, backGrown: 0, stories: [], did: {}, of: {},
+    years: [], fame: { first: 0, last: 0 }, putIn: 0, backEarly: 0, backGrown: 0, paid: 0, stories: [], did: {}, of: {},
     toOwnHands: 0, closedAgainst: 0, boughtYoung: 0, boughtByOwn: 0,
   };
   const make = rule({
@@ -256,6 +263,7 @@ export function playFounders(
     line(`  besides, companies that have grown`, told('grown'));
   }
   line('had back from ideas and seeds, times what they put in', ({ backEarly, putIn }) => share(backEarly, putIn));
+  line('paid to them in salaries over the whole game, times the start', ({ paid, start: from }) => share(paid, from));
   line('fame at the start and at the end', ({ fame }) => `${fame.first.toFixed(2)}>${fame.last.toFixed(2)}`);
   line('companies founded, with a round, grown', ({ stories }) => (
     `${stories.length}/${stories.filter(({ firstRound }) => firstRound !== null).length}/${stories.filter(({ grown }) => grown !== null).length}`));

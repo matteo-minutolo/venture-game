@@ -1,0 +1,9 @@
+{
+  "check": {
+    "parts": [
+      "e2e"
+    ],
+    "path": "e2e/seat.spec.ts:73",
+    "repeat": 5
+  }
+}

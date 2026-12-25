@@ -6,8 +6,8 @@ import type { InsidePicture } from './inside';
 import type { AbilityView } from './knowledge';
 import type {
   Access, Bloc, BoardBlocs, BoardSketch, Cents, Course, CourseBlock, Day, ErrorCode, Estimate, ExecArea, Id, Motion, MotionBody,
-  MotionKind, NewsKind, ProposableKind, ProposalBlock, RoleKind, Round, Schooling, SeatKind, SectorPhase, Stage, StoryKind,
-  Tombstone, Trend, VoidWhy,
+  MotionKind, NewsKind, ProposableKind, ProposalBlock, RoleKind, Round, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind,
+  Tombstone, TradeBlock, Trend, VoidWhy,
 } from './types';
 
 export type { InsidePicture } from './inside';
@@ -149,10 +149,10 @@ export interface CompanyView {
   /** What the observer knows of it for having a post there; null without one. */
   inside: InsidePicture | null;
   /**
-   * That the observer, for the post they have there, may not trade its shares now, and until
-   * when; that day is null if nobody can say. Null if they may.
+   * That the observer, for the post they have there, may not trade its shares now, why, and
+   * until when; that day is null if nobody can say. Null if they may.
    */
-  tradingBlock: { untilIso: string | null } | null;
+  tradingBlock: { why: TradeBlock; untilIso: string | null } | null;
   /**
    * What the observer has asked its board to discuss, as a shareholder who does not
    * sit there, and that still waits: "already asked". Soonest meeting first.
@@ -199,6 +199,9 @@ export interface SeatView {
 /** Whether the observer may ask the board for a course now and, if not, why. */
 export type CourseAsk = { available: true; reason: null } | { available: false; reason: CourseBlock };
 
+/** Whether the observer, who sits on the board, may stand for its Chair now and, if not, why. */
+export type ChairStanding = { available: true; reason: null } | { available: false; reason: StandingBlock };
+
 /** Who governs a company: its course, who leads it, its first-level posts and its board. */
 export interface GovernanceView {
   course: Course;
@@ -211,6 +214,8 @@ export interface GovernanceView {
   execs: Record<ExecArea, ExecView | null>;
   /** Null while the company has none; `mine` counts the seats that vote in the observer's right. */
   board: { size: number; seats: SeatView[]; blocs: BoardBlocs; mine: number } | null;
+  /** Null for whoever does not sit on the board in person, or chairs it already. */
+  standing: ChairStanding | null;
 }
 
 /**

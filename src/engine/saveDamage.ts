@@ -44,6 +44,7 @@ function teamDamage(
   }
   numbers(`${what}.board`, board, ['size']);
   if (board.chairId !== null && !Number.isFinite(board.chairId)) problems.push(`${what}.board.chairId: neither null nor a person`);
+  if (board.chairSinceDay !== null && !Number.isSafeInteger(board.chairSinceDay)) problems.push(`${what}.board.chairSinceDay: neither null nor a day`);
   const lists = { seats: ['personId', 'sinceDay'], investorRights: ['holderId', 'roundId', 'shares', 'sinceDay'] };
   for (const [list, fields] of Object.entries(lists)) {
     const entries = board[list];
@@ -155,6 +156,8 @@ function abilityDamage(what: string, person: Record<string, unknown>, { success 
   if (abilities !== undefined) {
     if (!areParts(abilities, 2 * n)) problems.push(`${what}.abilities: not ${2 * n} parts of 1`);
     else if (abilities.slice(0, n).some((now, i) => now > abilities[n + i]!)) problems.push(`${what}.abilities: more than they may become`);
+    // As they are always written, or the next step of a year would round them.
+    else if (abilities.some((x) => Math.round(x * 10_000) / 10_000 !== x)) problems.push(`${what}.abilities: finer than a ten-thousandth`);
   }
   if (raises !== undefined) {
     const { n: times, day } = isRecord(raises) ? raises : {};

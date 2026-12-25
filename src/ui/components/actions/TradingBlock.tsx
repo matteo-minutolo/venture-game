@@ -6,11 +6,9 @@ import '../chairDesk.css';
 
 const t = it.career;
 
-/** Why whoever has a post there may not trade its shares now, and from when they may. */
-function reasonOf({ untilIso }: NonNullable<CompanyView['tradingBlock']>): string[] {
-  // Without a day it is not the calendar that stops them: the rule of the quarter would be false.
-  if (untilIso === null) return [t.tradingAtRisk];
-  return [t.tradingBlock, fill(t.tradingFrom, { date: fmtDate(untilIso) })];
+/** Why whoever has a post there may not trade its shares now, and from when they may, if anybody can say. */
+function reasonOf({ why, untilIso }: NonNullable<CompanyView['tradingBlock']>): string[] {
+  return [t.tradingBlock[why], ...(untilIso === null ? [] : [fill(t.tradingFrom, { date: fmtDate(untilIso) })])];
 }
 
 /** In place of the fields: the same button, that cannot be pressed, and why. */

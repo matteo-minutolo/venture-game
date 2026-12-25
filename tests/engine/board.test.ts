@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import {
   boardBlocs, boardSize, directorsOf, grantInvestorRight, hasOutsideHolder, recruitDirector, removeIndependent,
-  seatClaims, seatIndependent, seatOf, setChair, syncBoard, syncBoards, vacateSeats,
+  leaveSeat, seatClaims, seatIndependent, seatOf, setChair, syncBoard, syncBoards, vacateSeats,
 } from '../../src/engine/board';
 import { issueShares, stake, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
@@ -389,7 +389,7 @@ describe('who sits', () => {
     const fund = mkFund(w);
     sell(w, c, fund.id, 0.5);
     sell(w, c, PUBLIC, 0.4);
-    c.board = { size: 3, seats: [], chairId: null, investorRights: [] };
+    c.board = { size: 3, seats: [], chairId: null, chairSinceDay: null, investorRights: [] };
     const [old, mid, late] = [mkPerson(w), mkPerson(w), mkPerson(w)];
     for (const p of [old, mid, late]) {
       w.day += 1;
@@ -413,7 +413,7 @@ describe('who sits', () => {
     const fund = mkFund(w);
     sell(w, c, fund.id, 0.3);
     sell(w, c, PUBLIC, 0.6);
-    c.board = { size: 3, seats: [], chairId: null, investorRights: [] };
+    c.board = { size: 3, seats: [], chairId: null, chairSinceDay: null, investorRights: [] };
     const [old, mid, late] = [mkPerson(w), mkPerson(w), mkPerson(w)];
     for (const p of [old, mid, late]) {
       w.day += 1;
@@ -491,6 +491,22 @@ describe('the Chair', () => {
     expect(checkInvariants(w)).toEqual([]);
   });
 
+  it('is dated apart from the seat: the day they came to the chair, and no day without one', () => {
+    const w = mkWorld(1);
+    const { c } = chaired(w);
+    const first = c.board!.chairId!;
+    const started = w.day;
+    expect(c.board!.chairSinceDay).toBe(started);
+    w.day += 400;
+    expect(c.board!.chairSinceDay).toBe(started);
+    const other = directorsOf(c).find((id) => id !== first && id !== c.ceoId)!;
+    expect(setChair(w, c, other)).toBe(true);
+    expect([c.board!.chairSinceDay, seatOf(c, other)!.sinceDay]).toEqual([started + 400, started]);
+    leaveSeat(w, c, other);
+    expect(c.board).toMatchObject({ chairId: null, chairSinceDay: null });
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
   it('is never somebody without the ten points it costs', () => {
     const w = mkWorld(1);
     const { c, founder } = chaired(w);
@@ -509,11 +525,11 @@ describe('the Chair', () => {
     expect(attentionOf(w, busy.id)).toBe(70);
     c.board!.size += 1;
     expect(seatIndependent(w, c, busy.id)).toBe(true);
-    const more = mkCompany(w, { ceoId: mkPerson(w).id, board: { size: 3, seats: [], chairId: null, investorRights: [] } });
+    const more = mkCompany(w, { ceoId: mkPerson(w).id, board: { size: 3, seats: [], chairId: null, chairSinceDay: null, investorRights: [] } });
     expect(seatIndependent(w, more, busy.id)).toBe(true);
     expect(setChair(w, more, busy.id)).toBe(true);
     expect(attentionOf(w, busy.id)).toBe(85);
-    const third = mkCompany(w, { ceoId: mkPerson(w).id, board: { size: 3, seats: [], chairId: null, investorRights: [] } });
+    const third = mkCompany(w, { ceoId: mkPerson(w).id, board: { size: 3, seats: [], chairId: null, chairSinceDay: null, investorRights: [] } });
     expect(seatIndependent(w, third, busy.id)).toBe(true);
     expect(setChair(w, third, busy.id)).toBe(true);
     expect(attentionOf(w, busy.id)).toBe(95);
@@ -810,6 +826,10 @@ describe('what the health check of a world says of a board', () => {
       c.board!.seats[4] = { ...c.board!.seats[3]! };
     }, 'sits twice'],
     ['a Chair who has no seat', (_w, c) => (c.board!.chairId = 123_456), 'its Chair 123456 has no seat'],
+    ['a Chair since before their seat', (_w, c) => (c.board!.chairSinceDay! -= 1), 'has had its Chair'],
+    ['a Chair since a day still to come', (_w, c) => (c.board!.chairSinceDay! += 1), 'has had its Chair'],
+    ['a Chair since no day', (_w, c) => (c.board!.chairSinceDay = null), 'has had its Chair'],
+    ['since when, and no Chair', (_w, c) => (c.board!.chairId = null), 'has had its Chair null'],
     ['a seat by right that nothing backs', (_w, c) => {
       const seat = c.board!.seats.find((s) => s.kind === 'independent')!;
       Object.assign(seat, { kind: 'stake', holderId: c.ceoId });

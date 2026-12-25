@@ -1,6 +1,6 @@
 /**
- * The step to version 8, in which people have five abilities and a potential for each. In a game
- * begun before, everybody keeps the one ability they had, for every post and for ever: its
+ * The step to version 8, in which people have five abilities and a potential for each, and a board
+ * remembers since when it has its Chair. In a game begun before, everybody keeps the one ability they had, for every post and for ever: its
  * companies go on exactly as they would have. Frozen once released: it imports nothing, and
  * the numbers it gives old games are written out here.
  */
@@ -51,9 +51,17 @@ export function toFiveAbilities(raw: any): any {
   const persons = Object.entries<any>(raw.persons).map(([id, { skill, ...person }]) => [id, { ...person, flat: skill }]);
   const careerHistory = raw.player?.careerHistory
     .map(({ skill, ...point }: any) => ({ ...point, abilities: Array.from({ length: HOW_MANY }, () => skill) }));
+  // Nobody wrote down when they became Chair: as far as such a game knows, it was with their seat.
+  const companies = Object.entries<any>(raw.companies).map(([id, c]) => {
+    if (!c.board) return [id, c];
+    const { size, seats, chairId, ...others } = c.board;
+    const chairSinceDay = seats.find((seat: any) => seat.personId === chairId)?.sinceDay ?? null;
+    return [id, { ...c, board: { size, seats, chairId, chairSinceDay, ...others } }];
+  });
   const { params } = raw.pack;
   return {
     ...raw,
+    companies: Object.fromEntries(companies),
     persons: Object.fromEntries(persons),
     player: raw.player === null ? null : { ...raw.player, careerHistory },
     pack: {

@@ -10,7 +10,7 @@ import { MAX_NET_WORTH_POINTS } from './player';
 import { MAX_STORY } from './story';
 import { attentionOf, compareRoles, rolesOf } from './roles';
 import { escrowExpected } from './rounds';
-import { COURSES, ESCROW, MAX_SCALE, PUBLIC } from './types';
+import { ABILITIES, COURSES, ESCROW, MAX_SCALE, PUBLIC } from './types';
 import type { Board, Company, ExecArea, Id, Motion, Role, RoleKind, SeatKind, World } from './types';
 
 /** The smallest board the game knows. */
@@ -124,10 +124,17 @@ function checkFame(w: World, report: Report): void {
  * written down for whoever has had a post, and for the player, and for the others worked out.
  */
 function checkAbilities(w: World, report: Report): void {
-  const { grows } = w.pack.params.abilities;
-  for (const { id, abilities, flat } of Object.values(w.persons)) {
+  const { grows, success: { most } } = w.pack.params.abilities;
+  const n = ABILITIES.length;
+  for (const { id, abilities, flat, raises, schooling } of Object.values(w.persons)) {
     if (abilities !== undefined && flat !== undefined) report(`person ${id}: both one ability for all and five`);
     if (!grows && flat === undefined) report(`person ${id}: no ability in a game where they do not grow`);
+    if (grows && flat !== undefined) report(`person ${id}: one ability for ever in a game where they grow`);
+    if (grows && id === w.playerId && schooling === undefined) report(`person ${id}: the player's studies are not written`);
+    if (abilities?.some((x, i) => !(x >= 0 && x <= 1) || (i < n && x > abilities[n + i]!))) report(`person ${id}: abilities are ${abilities.join(' ')}`);
+    if (raises !== undefined && (abilities === undefined || !(raises.n >= 1 && raises.n <= most) || raises.day > w.day)) {
+      report(`person ${id}: raised ${raises.n} times, the last on day ${raises.day}`);
+    }
     if (abilities !== undefined || flat !== undefined) continue;
     if (id === w.playerId) report(`person ${id}: the player's abilities are not written`);
     else if (w.roles[id] !== undefined) report(`person ${id}: has a post, and abilities that are not written`);
@@ -412,7 +419,7 @@ type Held = (where: string, personId: Id, sinceDay: number, kind: RoleKind) => v
 /** The board of a company: its size, who sits, by what right, and who chairs. */
 function checkBoard(w: World, c: Company, board: Board, held: Held, report: Report): void {
   const what = `company ${c.id}`;
-  const { size, seats, chairId, investorRights } = board;
+  const { size, seats, chairId, chairSinceDay, investorRights } = board;
   const { maxSize } = w.pack.params.team.board;
   if (!Number.isSafeInteger(size) || size < MIN_BOARD || size > maxSize) report(`${what}: a board of ${size}`);
   if (seats.length > size) report(`${what}: ${seats.length} directors on a board of ${size}`);
@@ -430,6 +437,9 @@ function checkBoard(w: World, c: Company, board: Board, held: Held, report: Repo
     if (seat.holderId !== null) byRight[seat.holderId] = (byRight[seat.holderId] ?? 0) + 1;
   });
   if (chairId !== null && !sitting.has(chairId)) report(`${what}: its Chair ${chairId} has no seat`);
+  const seatedSince = seats.find((seat) => seat.personId === chairId)?.sinceDay ?? null;
+  const isDated = chairSinceDay === null ? chairId === null : seatedSince !== null && chairSinceDay >= seatedSince && chairSinceDay <= w.day;
+  if (!isDated) report(`${what}: it has had its Chair ${chairId} since day ${chairSinceDay}`);
   investorRights.forEach((right, i) => {
     if (!Number.isSafeInteger(right.shares) || right.shares <= 0) {
       report(`${what}: board.investorRights.${i} is for ${right.shares} shares`);

@@ -8,7 +8,7 @@ import { Decisions } from '../../src/ui/screens/Decisions';
 import { useStore } from '../../src/ui/store';
 import { RULES, answerAll, companyView, fakeClient, giveSize, governance, motion, position, round, seat, settle } from './helpers';
 import { CANDIDATES } from './samples/career';
-import { COMPANY_BLOCKED, COMPANY_BLOCKED_AT_RISK, COMPANY_FROM_INSIDE } from './samples/company';
+import { COMPANY_BLOCKED, COMPANY_BLOCKED_AT_RISK, COMPANY_BLOCKED_BY_ITEM, COMPANY_FROM_INSIDE } from './samples/company';
 import { ITEM_FOR_CHAIR, PROTECTED_ITEM } from './samples/motion';
 
 const initial = useStore.getState();
@@ -276,6 +276,15 @@ describe('the block on trades of who has a post', () => {
     await page(listed(COMPANY_BLOCKED_AT_RISK));
     expectBlocked('Compra', 'potrebbe essere superata');
     expect(screen.getByTestId('trading-block').textContent).not.toContain(RULE);
+  });
+
+  test('gives the reason of an open decision for what it is, with a day only if there is one', async () => {
+    await page(listed(COMPANY_BLOCKED_BY_ITEM));
+    expectBlocked('Compra', 'mentre c’è una decisione aperta');
+    expect(screen.getByTestId('trading-block').textContent).not.toMatch(/30 giorni|superata|Potrai farlo/);
+    cleanup();
+    await page(listed({ ...COMPANY_BLOCKED_BY_ITEM, tradingBlock: { why: 'item', untilIso: '2027-04-15' } }));
+    expectBlocked('Compra', 'Potrai farlo dal 15 apr 2027.');
   });
 
   test('stops private deals and the rounds of a listed company, not what is already under way', async () => {

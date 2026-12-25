@@ -39,7 +39,7 @@ function healthy(w: World, ceoId: Id, overrides: Partial<Company> = {}): Company
 
 function boardOf(chairId: Id, sinceDay: number): Board {
   return {
-    size: 3, chairId, investorRights: [],
+    size: 3, chairId, chairSinceDay: sinceDay, investorRights: [],
     seats: [{ personId: chairId, kind: 'independent', holderId: null, sinceDay }],
   };
 }

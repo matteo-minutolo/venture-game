@@ -189,16 +189,16 @@ describe('whoever is named by something the player can read', () => {
   it('is kept while it lasts: a story, the log, a vote', () => {
     const w = withPlayer('medium');
     const { c } = company(w);
-    const [told, inNews, voter, nobody] = Array.from({ length: 4 }, () => createPerson(w).id);
+    const [told, inNews, voter, successor, nobody] = Array.from({ length: 5 }, () => createPerson(w).id);
     w.stories[c.id] = [{ day: w.day, kind: 'ceo', ref: told!, label: null }];
     w.news.push({ id: 1, day: w.day, kind: 'ceoChanged', companyId: c.id, personId: inNews!, data: { name: 'X', how: 'retired' }, concernsPlayer: false });
     w.motions[9000] = {
       id: 9000, companyId: c.id, kind: 'seekSale', proposerId: null, body: 'assembly', openedDay: w.day, votingFromDay: w.day, deadlineDay: w.day,
-      deferredOnce: false, backers: [], order: 0, threshold: 'simple', votes: { [voter!]: 'yes' }, payload: {}, status: 'rejected', reported: true,
+      deferredOnce: false, backers: [], order: 0, threshold: 'simple', votes: { [voter!]: 'yes' }, payload: { successorId: successor! }, status: 'rejected', reported: true,
     };
     w.motionIds.push(9000);
-    die(w, told!, inNews!, voter!, nobody!);
-    expect([told, inNews, voter].map((id) => w.past[id!]?.why)).toEqual([[], [], []]);
+    die(w, told!, inNews!, voter!, successor!, nobody!);
+    expect([told, inNews, voter, successor].map((id) => w.past[id!]?.why)).toEqual([[], [], [], []]);
     expect(whoIs(w, nobody!)).toBeNull();
     // The entry leads to them still; nobody wrote down what they had.
     expect(newsView(w, WORLD, 0, 1, false).rows[0]).toMatchObject({ personId: inNews });

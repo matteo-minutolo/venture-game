@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { playerOrigin } from '../../src/engine/abilities';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { addMonths, isoFromDay, monthsBetween } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
@@ -642,7 +643,7 @@ describe('checkInvariants', () => {
       const other = w.companies[w.companyIds[1]!]!;
       for (const board of [c, other]) {
         board.board = {
-          size: 3, chairId: null, investorRights: [],
+          size: 3, chairId: null, chairSinceDay: null, investorRights: [],
           seats: [{ personId: c.ceoId, kind: 'independent', holderId: null, sinceDay: w.day }],
         };
         addRole(w, { personId: c.ceoId, companyId: board.id, kind: 'director', area: null, sinceDay: w.day });
@@ -666,19 +667,19 @@ describe('checkInvariants', () => {
     }, /company \d+: ceoId is held by \d+, who has no such post/],
     ['a director the index does not know', (w) => {
       firstCompany(w).board = {
-        size: 3, chairId: null, investorRights: [],
+        size: 3, chairId: null, chairSinceDay: null, investorRights: [],
         seats: [{ personId: mkPerson(w).id, kind: 'independent', holderId: null, sinceDay: w.day }],
       };
     }, /company \d+: board.seats.0 is held by \d+, who has no such post/],
     ['a Chair who has no seat', (w) => {
       const c = firstCompany(w);
-      c.board = { size: 3, chairId: c.ceoId, investorRights: [], seats: [] };
+      c.board = { size: 3, chairId: c.ceoId, chairSinceDay: w.day, investorRights: [], seats: [] };
     }, /company \d+: its Chair \d+ has no seat/],
     ['a Chair recorded as a plain director', (w) => {
       const c = firstCompany(w);
       const p = mkPerson(w).id;
       c.board = {
-        size: 3, chairId: p, investorRights: [],
+        size: 3, chairId: p, chairSinceDay: w.day, investorRights: [],
         seats: [{ personId: p, kind: 'independent', holderId: null, sinceDay: w.day }],
       };
       addRole(w, { personId: p, companyId: c.id, kind: 'director', area: null, sinceDay: w.day });
@@ -703,6 +704,7 @@ describe('checkInvariants', () => {
     expect(checkInvariants(smallWorld())).toEqual([]);
     const { w, holders } = oneCompany();
     w.playerId = holders[1]!;
+    w.persons[w.playerId]!.schooling = playerOrigin(w);
     addNews(w, { kind: 'death', companyId: null, personId: w.playerId, data: {} });
     expect(checkInvariants(w)).toEqual([]);
   });
@@ -719,6 +721,7 @@ describe('checkInvariants', () => {
   it('reports the player among the people open to a post', () => {
     const { w, holders } = oneCompany();
     w.playerId = holders[1]!;
+    w.persons[w.playerId]!.schooling = playerOrigin(w);
     w.talent.push(w.playerId);
     expect(checkInvariants(w)).toEqual([`talent: ${w.playerId} is the player`]);
   });

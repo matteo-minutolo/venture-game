@@ -72,6 +72,7 @@ describe('the posts of a person', () => {
         { personId: chair.id, kind: 'independent', holderId: null, sinceDay: w.day },
       ],
       chairId: chair.id,
+      chairSinceDay: w.day,
       investorRights: [],
     };
     post(w, ceo.id, c, 'director');

@@ -155,6 +155,8 @@ export interface Board {
   size: number;
   seats: Seat[];
   chairId: Id | null;
+  /** The day they became Chair, which may come long after that of their seat; null without one. */
+  chairSinceDay: Day | null;
   investorRights: InvestorRight[];
 }
 
@@ -738,5 +740,15 @@ export type ErrorCode =
   | 'gameOver' | 'invalidAmount' | 'insufficientCash' | 'insufficientShares' | 'belowMinTicket'
   | 'roundClosed' | 'notListed' | 'volumeCap' | 'notFound' | 'notAllowed' | 'alreadyOpen'
   | 'buyerShort' | 'insiderPeriod' | 'tooLate' | 'alreadyDeferred' | 'protected';
+
+/**
+ * Why whoever has a post in a company may not trade its shares now: a listed company in the days of
+ * the quarter in which they know what the others do not, an item that waits for their decision, or
+ * a company that may be overtaken, listed or not.
+ */
+export type TradeBlock = 'quarter' | 'item' | 'atRisk';
+
+/** Why a director may not stand for Chair now: an election already waits for the board, or it refused them lately. */
+export type StandingBlock = 'alreadyOpen' | 'cooldown';
 
 export type CommandResult = { ok: true } | { ok: false; error: ErrorCode };

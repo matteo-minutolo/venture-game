@@ -12,7 +12,8 @@ import type { BoardChange } from './boardPreview';
 import { isoFromDay } from './calendar';
 import { isFounder } from './captable';
 import { fameOf, fameStars } from './fame';
-import { abilityView, accessOf, skillStars } from './knowledge';
+import { standingBlock } from './chair';
+import { abilityStars, abilityView, accessOf } from './knowledge';
 import { EXEC_AREAS } from './pay';
 import { age, personName, whoIs } from './people';
 import { courseBlock } from './proposals';
@@ -20,7 +21,7 @@ import { attentionOf, rolesOf } from './roles';
 import { ABILITIES, COURSES } from './types';
 import type { Bloc, Company, Course, ExecArea, Id, Person, Role, Seat, World } from './types';
 import type {
-  BoardPreviewChange, BoardPreviewView, CourseAsk, ExecView, FameRankingView, FameRow, GovernanceView, PersonRef,
+  BoardPreviewChange, BoardPreviewView, ChairStanding, CourseAsk, ExecView, FameRankingView, FameRow, GovernanceView, PersonRef,
   PersonView, SeatView,
 } from './viewTypes';
 
@@ -68,7 +69,7 @@ export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
     return {
       person: personRef(w, personId),
       age: age(w, person),
-      stars: skillStars(w, obs, personId),
+      stars: abilityStars(w, obs, personId, 'lead'),
       ability: abilityView(w, obs, personId, abilityFor(post)),
       sinceIso: isoFromDay(sinceDay),
       salaryM: seesPay ? salaryM : null,
@@ -115,7 +116,14 @@ export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
       blocs: boardBlocs(w, c),
       mine: board.seats.filter(isMine).length,
     },
+    standing: standingOf(w, obs, c),
   };
+}
+
+function standingOf(w: World, obs: Id, c: Company): ChairStanding | null {
+  const block = standingBlock(w, c, obs);
+  if (block === undefined) return null;
+  return block === null ? { available: true, reason: null } : { available: false, reason: block };
 }
 
 /** The name of whoever holds a right to a seat: a person, a fund or a company. */
@@ -161,7 +169,7 @@ export function personView(w: World, obs: Id, personId: Id): PersonView | null {
     isPlayer: personId === w.playerId,
     realName: realNameOf(w, person),
     fameStars: fameStars(past?.fame ?? fameOf(w, personId)),
-    skillStars: alive ? skillStars(w, obs, personId) : null,
+    skillStars: alive ? abilityStars(w, obs, personId, 'lead') : null,
     abilities: alive ? ABILITIES.map((ability) => abilityView(w, obs, personId, ability)) : [],
     schooling: schoolingOf(w, person),
     wealthAtDeath: past === null || past.wealth === null ? null : { ...past.wealth, exact: false },

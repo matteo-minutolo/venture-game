@@ -26,10 +26,9 @@ const names = readdirSync(folder).filter((name) => /^v[1-7]-/.test(name)).sort()
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
 /**
- * PROVISIONAL: made by the engine of 1d741b8, while version 7 was about to be published. To be
- * made again from the published commit with `scripts/make-old-save.ts`, and the value below with it.
+ * Made by the published engine of version 7, 9e248bf, with `scripts/make-old-save.ts`; so is the value below.
  */
-const V7 = 'v7-1d741b8.vgsave';
+const V7 = 'v7-9e248bf.vgsave';
 /** What the engine that saved it makes of it after 200 days: of every company the accounts and what the market thinks. */
 const V7_200_DAYS_ON = '3bc357abc4587c82b0b516a5b9daa1098babea8732a553831ea8498d7c8c3f66';
 
@@ -78,7 +77,28 @@ describe.each(names)('%s', (name) => {
     expect(abilities).toEqual(ABILITIES_FOR_OLD_GAMES);
     expect(knowledge).toMatchObject(KNOWLEDGE_FOR_OLD_GAMES);
     expect(team.board).toMatchObject(BOARD_FOR_OLD_GAMES);
+    // Written out, not read from the step: what the published engine did without these numbers.
+    // There 0.5 was the neutral ability of every formula, nobody grew, and a post showed nobody more.
+    expect(abilities).toMatchObject({ grows: false, centre: 0.5 });
+    expect(knowledge).toMatchObject({ postsSeeWithin: 'player', postStarsHalfWidth: 0.5, potentialExtraHalfWidth: 0.5 });
+    expect(team.board.betterCeoStars).toBe(1);
     for (const point of w.player!.careerHistory) expect(point.abilities).toEqual(ABILITIES.map(() => w.persons[point.personId]!.flat));
+  });
+
+  it('has had each Chair since they sat down, or since it was opened if it had no boards', () => {
+    const w = deserialize(textOf(name));
+    const before = asWritten(name);
+    let chairs = 0;
+    for (const { id, board } of Object.values(w.companies)) {
+      if (board === null) continue;
+      expect(board.chairId === null, `company ${id}`).toBe(board.chairSinceDay === null);
+      if (board.chairId === null) continue;
+      chairs += 1;
+      const had = before.companies[id].board;
+      const since = had?.chairId === board.chairId ? had.seats.find((seat: any) => seat.personId === had.chairId).sinceDay : w.day;
+      expect(board.chairSinceDay, `company ${id}`).toBe(since);
+    }
+    expect(chairs).toBeGreaterThan(5);
   });
 
   it('is the same once saved again', () => {
@@ -124,6 +144,11 @@ describe('refused, before a save and in one', () => {
     ['one beyond the most', (w) => (w.persons[ceo!]!.abilities![7] = 1.2), 'abilities'],
     ['a present above its potential', (w) => (w.persons[ceo!]!.abilities![2] = w.persons[ceo!]!.abilities![7]! + 0.0001), 'more than they may become'],
     ['both one ability and five', (w) => (w.persons[ceo!]!.flat = 0.5), 'both'],
+    ['one ability for ever, for somebody idle, in a game where they grow', (w) => (w.persons[idle]!.flat = 0.5), 'one ability for ever'],
+    ['an ability finer than they are written', (w) => (w.persons[ceo!]!.abilities![0] = 0.12345), 'finer'],
+    ['raises of somebody whose abilities are not written', (w) => (w.persons[idle]!.raises = { n: 1, day: w.day }), 'raised 1 times'],
+    ['a raise on a day still to come', (w) => (w.persons[ceo!]!.raises = { n: 1, day: w.day + 1 }), 'raised 1 times'],
+    ['a player without studies', (w) => delete w.persons[w.playerId!]!.schooling, 'studies are not written'],
     ['one ability that is not a part of 1', (w) => (w.persons[idle]!.flat = -0.1), 'flat'],
     ['a post and no abilities', (w) => delete w.persons[ceo!]!.abilities, 'not written'],
     ['a player with no abilities', (w) => delete w.persons[w.playerId!]!.abilities, 'not written'],

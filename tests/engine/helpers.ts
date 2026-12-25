@@ -195,7 +195,7 @@ export function mkTeam(w: World, c: Company, skill = 0.5): Person[] {
  */
 export function mkBoard(w: World, c: Company, persons: Id[], chair?: Id): void {
   const size = Math.min(w.pack.params.team.board.maxSize, Math.max(3, persons.length));
-  c.board = { size, seats: [], chairId: chair ?? null, investorRights: [] };
+  c.board = { size, seats: [], chairId: chair ?? null, chairSinceDay: chair === undefined ? null : w.day, investorRights: [] };
   for (const personId of persons) {
     c.board.seats.push({ personId, kind: 'independent', holderId: null, sinceDay: w.day });
     const kind = personId === chair ? 'chair' : 'director';

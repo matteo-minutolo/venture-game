@@ -19,21 +19,26 @@ async function confirm(page: Page): Promise<void> {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
-/** Puts the amount in the first rounds of the list that the player can still enter. */
-async function subscribe(page: Page, rounds: number, amount: string): Promise<void> {
-  await goTo(page, 'Operazioni');
-  for (let i = 0, done = 0; done < rounds; i++) {
+/** Puts the amounts, one each, in the rounds that the player can still enter, those that seek the least first. */
+async function subscribe(page: Page, amounts: string[]): Promise<void> {
+  const smallestFirst = async () => {
+    await goTo(page, 'Operazioni');
+    await page.getByRole('button', { name: 'Obiettivo' }).click();
+    await expect(page.getByRole('columnheader', { name: 'Obiettivo' })).toHaveAttribute('aria-sort', 'ascending');
+  };
+  await smallestFirst();
+  for (let i = 0, done = 0; done < amounts.length; i++) {
     await page.getByTestId('open-round').nth(i).click();
-    await page.getByLabel('Importo').fill(amount);
+    await page.getByLabel('Importo').fill(amounts[done]!);
     if (await button(page, 'Sottoscrivi').isEnabled()) {
       await button(page, 'Sottoscrivi').click();
       await confirm(page);
       await expect(page.getByTestId('action-panel')).toContainText('hai messo da parte');
       done++;
     }
-    await goTo(page, 'Operazioni');
+    await smallestFirst();
   }
-  await expect(button(page, `Tue sottoscrizioni (${rounds})`)).toBeVisible();
+  await expect(button(page, `Tue sottoscrizioni (${amounts.length})`)).toBeVisible();
 }
 
 /** Buys shares of the largest listed company, and stays on its page. */
@@ -93,9 +98,10 @@ test('from a new game to a save that gives everything back', async ({ page }) =>
   const errors = watchErrors(page);
   await newGame(page, { start: 'medium' });
 
-  // Money goes into some rounds, for not all of them will find the investors they need.
-  await subscribe(page, 8, '20.000');
-  await expect(page.getByTestId('cash')).toHaveText('€ 340.000');
+  // Money goes into some rounds, for not all of them will find the investors they need: whoever subscribes, none
+  // may, in some worlds. One is sure to close: the smallest, where the player alone puts in more than the half it takes.
+  await subscribe(page, ['130.000', ...Array.from({ length: 5 }, () => '20.000')]);
+  await expect(page.getByTestId('cash')).toHaveText('€ 270.000');
 
   // A listed share is bought and sold at once. It gives no vote on a dividend any more: that is
   // for the board, where a few shares give no seat (a vote kept through a save is in the test below).
@@ -152,7 +158,7 @@ test('a game exported, deleted and imported is the same game', async ({ page }) 
   const errors = watchErrors(page);
   // A fifth of a company, and the seat on its board that comes with it: the board votes on its CEO.
   await openWorld(page, 'vote');
-  await subscribe(page, 2, '20.000');
+  await subscribe(page, ['20.000', '20.000']);
   await goTo(page, 'Decisioni');
   // The vote is still open here, and so are the rounds.
   await voteYes(page);

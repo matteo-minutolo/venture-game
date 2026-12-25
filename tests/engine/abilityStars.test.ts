@@ -8,11 +8,12 @@ import { issueShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import { openMotion } from '../../src/engine/governance';
 import {
-  abilityStars, abilityView, accessOf, estimate, eyesOn, potentialStars, skillStars, stars,
+  abilityStars, abilityView, accessOf, estimate, eyesOn, potentialStars, stars,
 } from '../../src/engine/knowledge';
 import type { AbilityView, StarRange } from '../../src/engine/knowledge';
 import { transfer } from '../../src/engine/ledger';
 import { addPlayer } from '../../src/engine/player';
+import { hash01 } from '../../src/engine/rng';
 import { addRole, holdsPost, removeRole } from '../../src/engine/roles';
 import { deserialize } from '../../src/engine/save';
 import { governanceView, personView } from '../../src/engine/teamViews';
@@ -109,7 +110,12 @@ describe('the five abilities, as others see them', () => {
     const columns = [abilityStars, potentialStars].flatMap((see) =>
       ABILITIES.map((ability) => JSON.stringify(ids.map((id) => middle(see(w, WORLD, id, ability))))));
     expect(new Set(columns).size).toBe(10);
-    for (const id of ids) expect(abilityStars(w, WORLD, id, 'lead')).toEqual(skillStars(w, WORLD, id));
+    // As the published engine drew the one opinion there was: at index 2, up to a star and a quarter either way of the truth.
+    for (const id of ids) {
+      const centre = 3 + 1.25 * (2 * hash01(w.seed, WORLD, id, 2, 0) - 1);
+      const half = (x: number) => Math.min(5, Math.max(1, Math.round(x * 2) / 2));
+      expect(abilityStars(w, WORLD, id, 'lead')).toEqual({ low: half(centre - 1.5), high: half(centre + 1.5) });
+    }
   });
 
   it('the word tells how close one looks and nothing else', () => {
@@ -135,7 +141,7 @@ describe('the five abilities, as others see them', () => {
   });
 
   it('five opinions of a person of an old game are one opinion', () => {
-    const w = open('v7-1d741b8.vgsave');
+    const w = open('v7-9e248bf.vgsave');
     const player = w.playerId!;
     const ids = Object.keys(w.persons).map(Number).slice(0, 300);
     for (const observer of [player, WORLD]) {
@@ -145,7 +151,7 @@ describe('the five abilities, as others see them', () => {
         // Nor is the potential a second look at the same number, through a wider range.
         expect(upTo).toBe(at);
         for (const other of others) expect(other).toMatchObject({ at, upTo, sureness });
-        for (const ability of ABILITIES) expect(potentialStars(w, observer, id, ability)).toEqual(skillStars(w, observer, id));
+        for (const ability of ABILITIES) expect(potentialStars(w, observer, id, ability)).toEqual(abilityStars(w, observer, id, 'lead'));
       }
     }
   });
@@ -339,7 +345,7 @@ describe('what a post lets one see', () => {
       expect(personView(w, player, id)!.abilities).toEqual(views);
       expect(governanceView(w, player, led).ceo!.ability).toEqual(lead);
       expect(governanceView(w, player, served).execs.finance!.ability).toEqual(finance);
-      expect(governanceView(w, player, served).execs.finance!.stars).toEqual(skillStars(w, player, id));
+      expect(governanceView(w, player, served).execs.finance!.stars).toEqual(abilityStars(w, player, id, 'lead'));
       expect(companyView(w, player, led.id).ceo!.stars).toEqual(abilityStars(w, player, id, 'lead'));
       w.day += 200;
       expect(personView(w, player, id)!.abilities).toEqual(views);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { averageAbility } from '../../src/engine/abilities';
 import { ymd, dayFromIso } from '../../src/engine/calendar';
 import { runwayMonths, stepCompanyMonth } from '../../src/engine/financials';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
@@ -165,7 +166,7 @@ describe('stepCompanyMonth', () => {
         model.edgeHalvedAtRevenueY = 12 * 1_000_000_00;
         const c = mkCompany(w, { stage: 'growth', revenueM, quality: q });
         // Average people in every post: the product is all that tells the two apart.
-        mkTeam(w, c);
+        mkTeam(w, c, averageAbility(w));
         c.history = flat(12, revenueM);
         run(w, 1);
         return c.revenueM;
@@ -278,7 +279,7 @@ describe('stepCompanyMonth', () => {
       ...overrides,
     });
     // With average people in every post, revenue stays where it is.
-    mkTeam(w, c);
+    mkTeam(w, c, averageAbility(w));
     return c;
   };
 
@@ -358,7 +359,7 @@ describe('stepCompanyMonth', () => {
     w.pack.params.model.long.ramp = [900, 1000];
     for (const s of w.pack.sectors) {
       const c = mkCompany(w, { sectorId: s.id, stage: 'mature', revenueM: 50_000_000_00 });
-      mkTeam(w, c);
+      mkTeam(w, c, averageAbility(w));
       run(w, 60);
       expect(Math.abs(annualProfit(c) / annualRevenue(c) - s.margin), s.id).toBeLessThan(0.02);
       delete w.companies[c.id];

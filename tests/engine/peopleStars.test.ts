@@ -127,7 +127,7 @@ describe('the stars of a person', () => {
       const outside = leadStars(w, fund, id);
       const c = ledBy(w, mkPerson(w).id, fund, 5);
       c.board = {
-        size: 3, chairId: id, investorRights: [],
+        size: 3, chairId: id, chairSinceDay: w.day, investorRights: [],
         seats: [{ personId: id, kind: 'independent', holderId: null, sinceDay: w.day }],
       };
       addRole(w, { personId: id, companyId: c.id, kind: 'chair', area: null, sinceDay: w.day });

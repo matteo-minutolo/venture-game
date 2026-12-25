@@ -1,8 +1,15 @@
 /** What a director who wants to chair a board, and its Chair, may do there. */
-import type { CommandResult, Id, Motion, World } from './types';
+import type { CommandResult, Company, Id, Motion, StandingBlock, World } from './types';
 import type { MotionView } from './viewTypes';
 
 const NOT_YET: CommandResult = { ok: false, error: 'notAllowed' };
+
+/**
+ * Whether that person may stand for Chair of the company now and, if not, why: what the command
+ * and the screens both ask. Undefined for whoever has no seat there in person, or chairs it already.
+ */
+// STUB Task 7
+export const standingBlock: (w: World, c: Company, personId: Id) => StandingBlock | null | undefined = () => undefined;
 
 /** Command `standForChair`. */
 // STUB Task 7

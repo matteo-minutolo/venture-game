@@ -55,25 +55,27 @@ export function FounderDesk({ row, view, founded: { addMoney, close, closeAsks, 
   const words = { company: row.name };
   return (
     <Panel title={t.title} testId="founder-desk">
-      {pool.shares > 0 && (
-        <p className="quiet num">{fill(t.pool, { shares: fmtShares(pool.shares), part: fmtStake(pool.stake) })}</p>
-      )}
-      {addMoney !== undefined && <AddMoney view={view} terms={addMoney} />}
-      {close === 'vote' && <p className="quiet">{t.closeVote} {closeAsks === undefined ? founding.closing : founding.closingAsks[closeAsks]}</p>}
-      {close === 'now' && (
-        <div className="founder-close">
-          <p className="quiet">{t.closeNow}</p>
-          <ProposalButton
-            label={t.close}
-            proposal={{
-              title: fill(t.closeTitle, words), text: fill(t.closeText, words), facts: [], note: t.closeNote,
-              command: { c: 'closeCompany', companyId: row.id }, done: fill(t.closeDone, words),
-            }}
-            // The page is then of a company that is no more: it is said outside of it.
-            onDone={(text) => tellDone({ kind: 'done', text })}
-          />
-        </div>
-      )}
+      <div className="founder-desk">
+        {pool.shares > 0 && (
+          <p className="quiet num">{fill(t.pool, { shares: fmtShares(pool.shares), part: fmtStake(pool.stake) })}</p>
+        )}
+        {addMoney !== undefined && <AddMoney view={view} terms={addMoney} />}
+        {close === 'vote' && <p className="quiet">{t.closeVote} {closeAsks === undefined ? founding.closing : founding.closingAsks[closeAsks]}</p>}
+        {close === 'now' && (
+          <div className="founder-close">
+            <p className="quiet">{t.closeNow}</p>
+            <ProposalButton
+              label={t.close}
+              proposal={{
+                title: fill(t.closeTitle, words), text: fill(t.closeText, words), facts: [], note: t.closeNote,
+                command: { c: 'closeCompany', companyId: row.id }, done: fill(t.closeDone, words),
+              }}
+              // The page is then of a company that is no more: it is said outside of it.
+              onDone={(text) => tellDone({ kind: 'done', text })}
+            />
+          </div>
+        )}
+      </div>
     </Panel>
   );
 }

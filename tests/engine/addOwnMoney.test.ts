@@ -1,7 +1,7 @@
 /** A founder with more than half of an idea or a seed puts in more money of their own, whoever leads it and whatever investors think (R143). */
 import { describe, expect, it } from 'vitest';
 import { issueShares } from '../../src/engine/captable';
-import { addMoneyTerms, buyersOfIdea, foundedValue, valueOf } from '../../src/engine/founding';
+import { ideaCostsM, addMoneyTerms, buyersOfIdea, foundedValue, valueOf } from '../../src/engine/founding';
 import { openMotion } from '../../src/engine/governance';
 import { firstMoney, noteWork } from '../../src/engine/ideaWorth';
 import { checkInvariants } from '../../src/engine/invariants';
@@ -175,7 +175,7 @@ describe('is refused, and nothing changes', () => {
 
 it('the page is told the price, and why not', () => {
   const { w, c } = game();
-  expect(foundedView(w, me(w), c)!.addMoney).toEqual({ pricePerShare: addMoneyTerms(w, me(w), c)!.pricePerShare, block: null, burnM: 0 });
+  expect(foundedView(w, me(w), c)!.addMoney).toEqual({ pricePerShare: addMoneyTerms(w, me(w), c)!.pricePerShare, block: null, burnM: ideaCostsM(w, c.sectorId) + c.ceoPayM });
   c.history = [{ day: w.day, revenue: 0, profit: -12_000_00, cash: 0, valuation: 0 }];
   expect(foundedView(w, me(w), c)!.addMoney!.burnM).toBeGreaterThan(0);
   outsider(w, c, 20_000);

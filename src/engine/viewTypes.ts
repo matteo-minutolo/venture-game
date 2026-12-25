@@ -218,7 +218,7 @@ export interface FoundedView {
    * the price of a share buys nothing, and the cents left over are not taken.
    */
   addMoney?: AddMoneyTerms & {
-    /** What it seems to lose a month, as far as the player can tell; 0 if nothing. */
+    /** What it seems to lose a month, as far as the player can tell, or is about to before its first month; 0 if nothing. */
     burnM: Cents;
   };
   /** Who else has paid for their shares, and the least each would take for one: they may want more. Absent if nobody, or once it is a seed no more. */

@@ -41,9 +41,10 @@ export function leadersView(w: World, obs: Id, sectorId: string): LeaderView[] {
   }));
 }
 
-/** What the company loses a month, by what its page tells the observer of its accounts. */
+/** What the company loses a month, by what its page tells the observer of its accounts; before its first month, what one like it spends in that. */
 function burnSeen(w: World, obs: Id, c: Company): Cents {
   const { low, high } = estimate(w, eyesOn(w, obs, c), c, 'profitY');
+  if (low === 0 && high === 0 && c.revenueM === 0) return ideaCostsM(w, c.sectorId) + c.ceoPayM;
   return Math.max(0, Math.round(-(low + high) / 2 / 12));
 }
 

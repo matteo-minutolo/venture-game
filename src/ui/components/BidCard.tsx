@@ -9,7 +9,7 @@ import {
 import { fill, it } from '../../i18n/it';
 import { saleFigures } from '../deals';
 import { BidActions } from './actions/BidActions';
-import { Link } from './Link';
+import { MarkedLink } from './CompanyMark';
 import { Fact } from './Panel';
 import { daysLeft } from './RoundTerms';
 import { costFacts, dividendFact, gainFacts, heldFact, taxText } from './SaleFacts';
@@ -53,9 +53,7 @@ export function BidCard({ bid, rules }: { bid: BidView; rules: RulesView | undef
     <article className="bid-card" data-testid="bid-row">
       <header>
         <h3>
-          <Link to="company" params={{ companyId: bid.companyId }} className="company-link">
-            {bid.companyName}
-          </Link>
+          <MarkedLink id={bid.companyId} name={bid.companyName} className="company-link" />
         </h3>
         <p>{fill(bid.shares >= bid.held ? t.asksAll : t.asks, words)}</p>
         <span className="quiet num bid-expires" title={fmtDate(bid.expiresIso)}>

@@ -171,7 +171,9 @@ test('a file that is no pack is refused in words, and the game can start without
   expect(radio(t.invented).checked).toBe(true);
   await observe();
   expect(state().identities).toBeNull();
-  expect(document.querySelector('.mark')).toBeNull();
+  // Only the game's own logos: nobody is real here.
+  await waitFor(() => expect(document.querySelector('.mark-square .layered-mark')).not.toBeNull());
+  expect(document.querySelector('.mark-initials, .mark-tile')).toBeNull();
 });
 
 test('worlds are kept among the games too, and the logos on show follow them', async () => {
@@ -208,8 +210,9 @@ test('the game begun with it has its names and its marks, and says what is real 
   const { personIds } = SmallWorker.last.handler.world!.identities!;
   const all = screen.getByRole('table');
   expect(all.textContent).toContain('Zorblax');
-  // The others have their initials.
-  expect(all.querySelector('.mark-initials')!.textContent).toMatch(/^\p{Lu}/u);
+  // The others are the game's own, and have the logos it makes.
+  await waitFor(() => expect(all.querySelector('.layered-mark')).not.toBeNull());
+  expect(all.querySelector('.mark-initials')).toBeNull();
 
   const companyId = Number(Object.keys(logos)[0]);
   act(() => state().go('company', { companyId }));

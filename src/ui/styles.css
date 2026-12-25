@@ -3013,8 +3013,34 @@ a.bell {
   font-size: 18px;
 }
 
-.mark-page > * {
+.mark-page > .mark-tile,
+.mark-page > .mark-initials {
   border-radius: 5px;
+}
+
+/* Between many columns there is less room for a wide logo, or the names could not be read. */
+.marked.narrow .mark:not(.mark-square) {
+  width: 30px;
+  margin-right: 6px;
+}
+
+/* The automatic logos, where no real one asks for more room beside them. */
+.mark.mark-square {
+  --tile: 20px;
+  width: var(--tile);
+}
+
+.mark.mark-square.mark-text {
+  --tile: 16px;
+}
+
+.mark.mark-square.mark-page {
+  --tile: 56px;
+}
+
+.mark .layered-mark {
+  flex: none;
+  object-fit: contain;
 }
 
 .mark-page .mark-tile {

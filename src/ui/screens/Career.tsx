@@ -4,8 +4,8 @@ import { fmtDate, fmtExactMoney, fmtNumber, fmtPctWithArticle } from '../../i18n
 import { fill, it } from '../../i18n/it';
 import { Abilities } from '../components/Abilities';
 import { CareerHistory } from '../components/CareerHistory';
+import { MarkedLink } from '../components/CompanyMark';
 import { Fame } from '../components/Governance';
-import { Link } from '../components/Link';
 import { Fact, Panel } from '../components/Panel';
 import { PastRoles, roleText } from '../components/RoleList';
 import { schoolingText } from '../schooling';
@@ -56,9 +56,7 @@ function Posts({ career }: { career: CareerView }) {
           {career.posts.map((post) => (
             <li key={`${post.companyId} ${post.kind} ${post.area}`}>
               <strong>{roleText(post)}</strong>
-              <Link to="company" params={{ companyId: post.companyId }} className="company-link">
-                {post.companyName}
-              </Link>
+              <MarkedLink id={post.companyId} name={post.companyName} className="company-link" />
               <span className="quiet num">{fill(it.person.since, { date: fmtDate(post.sinceIso) })}</span>
               <span className="quiet num">{fill(t.takes, { n: fmtNumber(post.attention) })}</span>
               {post.payM > 0 && (

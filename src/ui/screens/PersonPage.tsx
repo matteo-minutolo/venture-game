@@ -4,9 +4,9 @@ import type { PersonView, RulesView } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { Abilities } from '../components/Abilities';
+import { MarkedLink } from '../components/CompanyMark';
 import { EstimateText } from '../components/EstimateText';
 import { Fame } from '../components/Governance';
-import { Link } from '../components/Link';
 import { Fact, Panel } from '../components/Panel';
 import { RealPersonNote } from '../components/RealNames';
 import { PastRoles, roleText } from '../components/RoleList';
@@ -49,9 +49,7 @@ function Roles({ person }: { person: PersonView }) {
           {roles.map((role) => (
             <li key={`${role.companyId} ${role.kind} ${role.area}`}>
               <span>{roleText(role)}</span>
-              <Link to="company" params={{ companyId: role.companyId }} className="company-link">
-                {role.companyName}
-              </Link>
+              <MarkedLink id={role.companyId} name={role.companyName} className="company-link" />
               <span className="quiet num">{fill(t.since, { date: fmtDate(role.sinceIso) })}</span>
             </li>
           ))}

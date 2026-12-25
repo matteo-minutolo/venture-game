@@ -3,12 +3,11 @@ import type { SectorPhase, Stage, Trend } from '../../engine/types';
 import type { CompanyFilter, CompanyRow, CompanySort } from '../../engine/viewTypes';
 import { fmtEstimate, fmtEstimateOfOffer, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { CompanyMark } from '../components/CompanyMark';
+import { MarkedLink } from '../components/CompanyMark';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { EstimateText } from '../components/EstimateText';
 import { FilterMenu } from '../components/FilterMenu';
-import { Link } from '../components/Link';
 import { Money } from '../components/Money';
 import { Segmented } from '../components/Segmented';
 import { ListedTag, OpenRoundTag, PhaseMark, SectorTag, StageTag, TrendTag, VerdictTag } from '../components/Tags';
@@ -37,14 +36,7 @@ const COLUMNS: MarketColumn[] = [
     title: column.name,
     width: 'minmax(144px, 1.6fr)',
     sortBy: 'name',
-    cell: (c) => (
-      <span title={c.name}>
-        <CompanyMark id={c.id} name={c.name} size="row" />
-        <Link to="company" params={{ companyId: c.id }} className="company-link">
-          {c.name}
-        </Link>
-      </span>
-    ),
+    cell: (c) => <MarkedLink id={c.id} name={c.name} className="company-link" />,
   },
   {
     id: 'sector',

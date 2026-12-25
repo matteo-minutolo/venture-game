@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useReducer, useRef } from 'react';
 import type { RefObject } from 'react';
 import type { LayeredLogo } from '../../../logos/v2/model';
 import { renderLogo } from '../../../logos/v2/render';
+import { canPaint, paint, paintedOf } from './painted';
 import { hasTime, now, soonSeen } from './slices';
 import { useDrawings } from './useDrawings';
 
@@ -26,9 +27,9 @@ function draw(key: string, logo: LayeredLogo, whole: boolean): string {
   return picture;
 }
 
-/** The picture of a logo, or null while its drawings are on their way or its turn has not come. */
-function usePicture(logo: LayeredLogo, whole: boolean, place: RefObject<HTMLElement | null>): string | null {
-  const isReady = useDrawings(logo);
+/** The picture of a logo, or null while its drawings are on their way or its turn has not come, or if nobody needs it. */
+function usePicture(logo: LayeredLogo, whole: boolean, place: RefObject<HTMLElement | null>, isNeeded = true): string | null {
+  const isReady = useDrawings(logo) && isNeeded;
   const key = useMemo(() => keyOf(logo, whole), [logo, whole]);
   const [, again] = useReducer((n: number) => n + 1, 0);
   const picture = !isReady ? null : made.get(key) ?? (hasTime() ? now(() => draw(key, logo, whole)) : null);
@@ -47,13 +48,33 @@ interface Props {
   whole?: boolean;
 }
 
-/** A layered logo as a picture, for lists, tiles and headings. */
+/** A layered logo, for lists, tiles and headings. */
 export const LayeredMark = memo(function LayeredMark({ logo, size, label = '', whole }: Props) {
+  const Mark = canPaint && size < WHOLE_FROM ? PaintedMark : PictureMark;
+  return <Mark logo={logo} size={size} label={label} whole={whole ?? isWhole(logo, size)} />;
+});
+
+/** A small one, which many rows show again and again: painted once. */
+function PaintedMark({ logo, size, label, whole }: Required<Props>) {
   const place = useRef<HTMLSpanElement>(null);
-  const picture = usePicture(logo, whole ?? isWhole(logo, size), place);
+  const [, again] = useReducer((n: number) => n + 1, 0);
+  const dots = Math.round(size * devicePixelRatio);
+  const id = useMemo(() => `${dots} ${keyOf(logo, whole)}`, [dots, logo, whole]);
+  const painted = paintedOf(id) ?? null;
+  const picture = usePicture(logo, whole, place, painted === null);
+  useEffect(() => (painted === null && picture !== null ? paint(id, picture, dots, again) : undefined), [painted, picture, id, dots]);
+  return <Picture place={place} picture={painted} size={size} label={label} />;
+}
+
+function PictureMark({ logo, size, label, whole }: Required<Props>) {
+  const place = useRef<HTMLSpanElement>(null);
+  return <Picture place={place} picture={usePicture(logo, whole, place)} size={size} label={label} />;
+}
+
+function Picture({ place, picture, size, label }: { place: RefObject<HTMLSpanElement | null>; picture: string | null; size: number; label: string }) {
   // An empty square of the same size meanwhile, so that nothing moves when the drawing comes.
-  if (picture === null) return <span ref={place} className="layered-mark waiting" style={{ width: size, height: size }} role={label === '' ? undefined : 'img'} aria-label={label === '' ? undefined : label} />;
+  if (picture === null) return <span ref={place as RefObject<HTMLSpanElement>} className="layered-mark waiting" style={{ width: size, height: size }} role={label === '' ? undefined : 'img'} aria-label={label === '' ? undefined : label} />;
   return (
     <img className="layered-mark" src={picture} width={size} height={size} alt={label} decoding="async" draggable={false} />
   );
-});
+}

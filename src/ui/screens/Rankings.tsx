@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { FameRankingView, FameRow, RankingView, RankRow } from '../../engine/viewTypes';
 import { fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { MarkedLink } from '../components/CompanyMark';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { EstimateText } from '../components/EstimateText';
@@ -33,9 +34,7 @@ function columnsOf(kind: 'persons' | 'companies'): Column<RankRow, never>[] {
       width: 'minmax(150px, 1fr)',
       cell: (r) =>
         ofCompanies ? (
-          <Link to="company" params={{ companyId: r.id }} className="company-link">
-            {r.name}
-          </Link>
+          <MarkedLink id={r.id} name={r.name} className="company-link" />
         ) : (
           <>
             <PersonLink id={r.id} name={r.name} />

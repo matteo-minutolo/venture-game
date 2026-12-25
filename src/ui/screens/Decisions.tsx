@@ -4,6 +4,7 @@ import type { AskedView, DecisionsView, MotionView, RoundView } from '../../engi
 import { fmtDate, fmtMoney, fmtNumber, fmtPct } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { Agenda, boardItems, canOrder } from '../components/Agenda';
+import { CompanyMark, MarkedLink } from '../components/CompanyMark';
 import { DividendVotes } from '../components/DividendVotes';
 import { Link } from '../components/Link';
 import { Acquirer } from '../components/MotionCard';
@@ -75,9 +76,7 @@ function RecentMotion({ motion: m, times }: Recent) {
   return (
     <li data-testid="recent-motion">
       <div>
-        <Link to="company" params={{ companyId: m.companyId }} className="company-link">
-          {m.companyName}
-        </Link>{' '}
+        <MarkedLink id={m.companyId} name={m.companyName} className="company-link" />{' '}
         {t.motion[m.kind].title}
         {terms !== null && <span className="quiet num"> ({terms})</span>}
         <span className={`tag tag-${m.body}`} title={t.tagHelp[m.body]}>
@@ -110,9 +109,7 @@ function Asked({ asked }: { asked: AskedView[] }) {
         {asked.map((a) => (
           <li key={`${a.companyId} ${a.kind}`}>
             <div>
-              <Link to="company" params={{ companyId: a.companyId }} className="company-link">
-                {a.companyName}
-              </Link>{' '}
+              <MarkedLink id={a.companyId} name={a.companyName} className="company-link" />{' '}
               {a.course === null ? t.motion[a.kind].title : fill(t.askedCourse, { course: it.course[a.course] })}
             </div>
             <p className="quiet num">
@@ -134,9 +131,7 @@ function OpenRounds({ rounds }: { rounds: RoundView[] }) {
         {rounds.map((r) => (
           <li key={r.id}>
             <div>
-              <Link to="company" params={{ companyId: r.companyId }} className="company-link">
-                {r.companyName}
-              </Link>
+              <MarkedLink id={r.companyId} name={r.companyName} className="company-link" />
             </div>
             <Link to="company" params={{ companyId: r.companyId }}>
               {t.toRound}
@@ -218,6 +213,7 @@ export function Decisions() {
           {chairedAgendas(board).map(([companyId, items]) => (
             <div className="board-agenda" data-testid="agenda" key={companyId}>
               <h3>
+                <CompanyMark id={companyId} name={items[0]!.companyName} size="row" />
                 {it.chair.agenda.title}: {items[0]!.companyName}
               </h3>
               <Agenda companyId={companyId} items={items} />

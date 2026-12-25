@@ -4,6 +4,7 @@ import type {
 import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { CashWarning } from '../components/CashWarning';
+import { MarkedLink } from '../components/CompanyMark';
 import { EstimateText } from '../components/EstimateText';
 import { LineChart } from '../components/LineChart';
 import { Link } from '../components/Link';
@@ -40,9 +41,7 @@ function Ongoing({ deals }: { deals: DealsView }) {
         <ul className="ongoing">
           {lines.map((l) => (
             <li key={l.id}>
-              <Link to="company" params={{ companyId: l.companyId }}>
-                {l.name}
-              </Link>
+              <MarkedLink id={l.companyId} name={l.name} />
               <Money value={l.amount} />
               {l.when !== undefined && <span className="quiet num">{l.when}</span>}
             </li>
@@ -76,9 +75,7 @@ function Pending({ motions, rounds }: { motions: MotionView[]; rounds: RoundView
       <ul className="ongoing votes-due">
         {motions.map((m) => (
           <li key={m.id}>
-            <Link to="company" params={{ companyId: m.companyId }}>
-              {m.companyName}
-            </Link>
+            <MarkedLink id={m.companyId} name={m.companyName} />
             <Link to="decisions" params={{ motionId: m.id }}>
               {t.toDecisions}
             </Link>
@@ -88,9 +85,7 @@ function Pending({ motions, rounds }: { motions: MotionView[]; rounds: RoundView
         ))}
         {rounds.map((r) => (
           <li key={r.id}>
-            <Link to="company" params={{ companyId: r.companyId }}>
-              {r.companyName}
-            </Link>
+            <MarkedLink id={r.companyId} name={r.companyName} />
             <Link to="company" params={{ companyId: r.companyId }}>
               {t.toRound}
             </Link>

@@ -768,3 +768,11 @@ export interface IdentitiesView {
   /** By company with a real name, alive or not, the key of its logo in the file, if it has one there. */
   logos: Record<Id, string | null>;
 }
+
+/** What draws the marks of companies: those with an id above the one asked for, ended ones included, by ascending id. */
+export interface MarksView {
+  seed: number;
+  /** The ids of the sectors: `sector` below is a place in this list. */
+  sectors: string[];
+  companies: [id: Id, sector: number, name: string][];
+}

@@ -6,7 +6,7 @@ import { founderRules, ideaCostsM, leadersFor, monthsOfMoney } from '../../src/e
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
 import { applyCommand } from '../../src/engine/player';
-import { askCostsM, commit, openRound, usualCostsM } from '../../src/engine/rounds';
+import { askCostsM, commit, maybeProposeRound, moneyLasts, openRound, usualCostsM } from '../../src/engine/rounds';
 import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
 import { WORLD } from '../../src/engine/types';
@@ -67,10 +67,30 @@ describe('an idea led by who founded it', () => {
     const spent = month(s);
     // As somebody average would: the founder may be a little better or worse.
     expect(spent / sector.leanCostsM).toBeCloseTo(1, 1);
-    expect(askCostsM(w, c)).toBeLessThanOrEqual(usualCostsM(w, c));
-    const usual = usualCostsM(w, c);
-    delete kept(w, c).lean;
-    expect(Math.abs(usual - 0.7 * usualCostsM(w, c))).toBeLessThanOrEqual(1);
+  });
+
+  it('asks investors for what it will spend once their money is in, and counts the months left at what it spends today', () => {
+    const [lean, full] = [found(), found(true, 1)];
+    const [spent] = [month(lean), month(full)];
+    expect(usualCostsM(lean.w, lean.c)).toBe(usualCostsM(full.w, full.c));
+    expect(Math.abs(askCostsM(lean.w, lean.c) - askCostsM(full.w, full.c))).toBeLessThanOrEqual(2);
+    const target = ({ w, c }: typeof lean, cash: number) => {
+      founderRules(w).idea.rounds.chance = [1, 1, 1, 1, 1];
+      founderRules(w).idea.rounds.months = [20, 20, 20, 20, 20];
+      transfer(w, c.id, WORLD, balance(w, c.id) - cash, 'costs');
+      return maybeProposeRound(w, c)!.payload.targetAmount! / askCostsM(full.w, full.c);
+    };
+    // Six months at full costs are more than six at today's.
+    expect(moneyLasts(lean.w, lean.c)).toBeCloseTo(balance(lean.w, lean.c.id) / spent);
+    expect(target(lean, 20_000_00)).toBeCloseTo(target(full, 20_000_00), 1);
+  });
+
+  it('what is paid to those at the top is no part of the saving, and hiring brings no more', () => {
+    const s = found();
+    month(s);
+    const before = askCostsM(s.w, s.c);
+    s.c.ceoPayM = 5_000_00;
+    expect(askCostsM(s.w, s.c)).toBeLessThanOrEqual(before);
   });
 
   it('makes the money last longer, as it is told', () => {

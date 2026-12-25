@@ -23,7 +23,7 @@ import { isInOwnHands } from './success';
 import { ESCROW } from './types';
 import type { Cents, Company, Id, Motion, Round, World } from './types';
 import { companyOf, insertAscending, mulDiv } from './util';
-import { annualProfit, trueValuation } from './valuation';
+import { annualProfit, teamPayM, trueValuation } from './valuation';
 
 /** Smallest ticket as a fraction of the target. */
 const MIN_TICKET_SHARE = 0.005;
@@ -124,7 +124,7 @@ export function maybeProposeRound(w: World, c: Company): Motion | null {
   if (c.listed && annualProfit(c) > 0) return null;
   if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return null;
 
-  const wanted = Math.max(burn * roundTargetMonths, leastTarget(w));
+  const wanted = Math.max((leanPart(w, c) < 1 ? askCostsM(w, c) : burn) * roundTargetMonths, leastTarget(w));
   const targetAmount = Math.round(wanted / CENTS_PER_EURO) * CENTS_PER_EURO;
   if (isByIdea(w, c)) {
     // Nobody is asked to vote on money that nobody would put in.
@@ -151,7 +151,7 @@ function negotiatedValuation(w: World, company: Company, roundId: Id): number {
 /**
  * What a company of that sector and stage, with such sales, usually spends in a month: led and run by average people, with the posts of
  * its stage filled and paid as the stage pays, on the course such companies hold. Nothing its founder
- * chooses enters it but its sales, and that they do much of the work themself while it does (`leanPart`).
+ * chooses enters it but its sales: not even what they save while they do much of the work themself (`leanPart`).
  */
 export function usualCostsM(w: World, c: Company): Cents {
   const { model: p, team: { ceoPayM, execSalaryM, postsByStage, course, courseByStage } } = w.pack.params;
@@ -162,14 +162,18 @@ export function usualCostsM(w: World, c: Company): Cents {
   const overhead = p.overheadM[stage] * (1 + p.capitalOverhead * sector.capitalIntensity);
   const staff = wantedStaff(w, { ...c, revenueM }, sector) * p.employeeCostM;
   const variable = revenueM * (1 - sector.margin) * (1 - p.payrollShare);
-  return Math.round((overhead + staff + variable) * course[courseByStage[stage]].costs * leanPart(w, c) + ceoPayM[stage] + postsByStage[stage] * execSalaryM[stage]);
+  return Math.round((overhead + staff + variable) * course[courseByStage[stage]].costs + ceoPayM[stage] + postsByStage[stage] * execSalaryM[stage]);
 }
 
-/** What investors take a company valued for its idea to spend in a month: as much as in the last three closed, and no more than such ones usually do. */
+/**
+ * What investors take a company valued for its idea to spend in a month: as much as in the last three closed, and no more than such ones usually do.
+ * What its founder saves by leading it is put back (`leanPart`): it ends when that money comes in. The months left are counted without.
+ */
 export function askCostsM(w: World, c: Company): Cents {
   const recent = c.history.slice(-BURN_MONTHS);
   const spent = recent.length === 0 ? c.costsM : recent.reduce((sum, { revenue, profit }) => sum + revenue - profit, 0) / recent.length;
-  return Math.round(Math.min(spent, usualCostsM(w, c)));
+  const pay = Math.min(spent, teamPayM(w, c));
+  return Math.round(Math.min(pay + (spent - pay) / leanPart(w, c), usualCostsM(w, c)));
 }
 
 /** For how many months the money of a company valued for its idea still lasts, if for too many to ask investors for more (Infinity if it loses nothing); null if it may ask. */

@@ -4,7 +4,9 @@ Un gioco gestionale nel browser sulla carriera di un imprenditore: un mondo di c
 
 È costruito il primo strato, «Mondo vivo e investitore»: si studiano le aziende con informazioni incomplete, si entra negli aumenti di capitale, si comprano e vendono quote, si vota in assemblea, si salvano più partite.
 
-Del secondo strato, «Fondatore e ruoli», è costruita la prima consegna, «Le aziende hanno una squadra»: ogni azienda ha una rotta, fino a quattro dirigenti con stipendio e un consiglio di amministrazione con un Presidente, e ogni persona ha una fama pubblica; cambio dell'amministratore, dividendi, aumenti di capitale e rotta li decide il consiglio. Chi gioca resta socio, ma con il 20% delle quote, o guidando un aumento di capitale, ottiene un posto in consiglio e vota lì. Le partite delle versioni pubblicate si aprono e proseguono con i conti con cui sono nate.
+Del secondo strato, «Fondatore e ruoli», è costruita la prima consegna, «Le aziende hanno una squadra»: ogni azienda ha una rotta, fino a quattro dirigenti con stipendio e un consiglio di amministrazione con un Presidente, e ogni persona ha una fama pubblica; cambio dell'amministratore, dividendi, aumenti di capitale e rotta li decide il consiglio. Con il 20% delle quote, o guidando un aumento di capitale, chi gioca ottiene un posto in consiglio e vota lì. È costruita anche la prima metà della seconda consegna, «Persone e presidenza»: ogni persona ha cinque capacità, con quanto vale oggi e fin dove può arrivare, che crescono con incarichi e successi; chi gioca può farsi eleggere Presidente, vede da dentro le aziende in cui ha un incarico e segue la propria carriera. L'equilibrio è provvisorio.
+
+Le partite delle versioni pubblicate si aprono e proseguono con i conti con cui sono nate.
 
 Si prova su <https://matteo-minutolo.github.io/venture-game/>; le istruzioni per chi gioca sono in [docs/come-provare.md](docs/come-provare.md).
 
@@ -31,3 +33,4 @@ Ogni invio su `main` viene controllato e pubblicato da GitHub Actions.
 - [Piano dello strato 1](docs/superpowers/plans/2026-12-21-strato-1-mondo-vivo-investitore.md)
 - [Calibrazione dell'economia](docs/calibrazione-strato-1.md)
 - [Piano dello strato 2, prima consegna](docs/superpowers/plans/2026-12-22-strato-2a-squadra-e-consiglio.md), [calibrazione](docs/calibrazione-strato-2a.md), [decisioni e difetti minori](docs/decisioni-strato-2a.md)
+- [Decisioni di «Persone e presidenza»](docs/decisioni-strato-2b.md)

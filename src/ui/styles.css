@@ -2240,7 +2240,7 @@ a.bell {
 
 @container (min-width: 600px) {
   .motion {
-    grid-template-columns: minmax(0, 1fr) 290px;
+    grid-template-columns: minmax(0, 1fr) 270px;
   }
 }
 

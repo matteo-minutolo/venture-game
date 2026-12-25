@@ -45,7 +45,7 @@ Il numero tra parentesi quadre serve solo a ritrovare la decisione. Le decisioni
   Tra una stella e l'altra si sale poco alla volta. Nelle aziende mature pesa circa un quinto. Il vecchio tetto a tre stelle e mezzo non c'è più. **Arrivare a 5 stelle è molto difficile**: sopra le 4 stelle ogni successo aggiunge sempre meno, ciò che si perde invece si perde per intero. In un mondo intero (più di 30.000 persone) dopo trent'anni ne trovi da 1 a 6.
 - **Una cosa da sapere sulla tabella**: a metà scala la fama pesa meno di prima. Circa metà delle guide ha tra 2 e 3 stelle, quasi tutte le altre meno di 2, e tra una conosciuta e una sconosciuta un anno di vendite cambia ora dell'8% (era il 14%). In cambio ora contano le stelle alte, che prima non portavano altro.
 - **Il responsabile di prodotto ora si nota**, come avevi chiesto: tra uno buono e uno scarso un anno di vendite cambia del 15% (prima zero), dal secondo anno in poi. Il suo lavoro migliora il prodotto mese dopo mese fino a un limite, e svanisce in un paio d'anni se se ne va: l'idea di partenza resta sotto. Così nelle partite lunghe la qualità non corre più verso il massimo. **Vale solo per le partite nuove**: in quelle già iniziate il lavoro sul prodotto resta com’era, e dopo molti decenni la qualità può ancora accumularsi vicino al massimo. Operazioni e finanza non sono state toccate.
-- **Le tue capacità e la tua fama si vedono, ma non spostano ancora nessuna azienda.** Succederà quando potrai guidarne una o presiederne il consiglio: prossime consegne dello strato 2.
+- **La tua fama sposta un'azienda solo se ne presiedi il consiglio**: dalla consegna «Persone e presidenza» puoi farlo (vedi `docs/decisioni-strato-2b.md`). Le tue capacità non ne spostano ancora nessuna: succederà quando potrai guidarne una.
 - I dirigenti cambiano azienda abbastanza spesso: circa uno su sette ogni anno.
 - **Le azioni date ai dirigenti diluiscono tutti i soci**, te compreso. Il tetto è il 2% dell'azienda ogni 12 mesi.
 - Una persona guidata dal gioco siede in al massimo 5 consigli.
@@ -233,8 +233,9 @@ La prima correzione delle prove di accettazione (il pulsante «Dividendo») tocc
 
 ## Rimandato alle prossime consegne dello strato 2
 
-- Tu come amministratore, dirigente o Presidente; offerte di lavoro; schermata Carriera.
-- Le tue capacità e la tua fama che pesano sulle aziende che guidi.
-- Scegliere tu l'ordine dei punti e i candidati, da Presidente.
+Presidente, schermata Carriera, ordine dei punti e scelta dei candidati sono arrivati con «Persone e presidenza»: vedi `docs/decisioni-strato-2b.md`. Restano:
+
+- Tu come amministratore o dirigente; offerte di lavoro.
+- Le tue capacità che pesano sulle aziende che guidi.
 - Fondare un'azienda, imprevisti, loghi.
 - Reagire quando un'azienda che guidi rischia di essere superata.

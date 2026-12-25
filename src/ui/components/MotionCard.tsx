@@ -15,7 +15,7 @@ import { PersonLink } from './PersonLink';
 import { daysLeft } from './RoundTerms';
 import { costFacts, dividendFact, gainFacts } from './SaleFacts';
 import { Sentence } from './Sentence';
-import { Stars } from './Stars';
+import { middleOf, Stars } from './Stars';
 
 const t = it.decisions;
 export type Vote = 'yes' | 'no';
@@ -140,15 +140,17 @@ function Terms({ motion, holding }: { motion: MotionView; holding: PortfolioRow 
           </Fact>
         </dl>
       );
-    case 'replaceCeo':
+    case 'replaceCeo': {
+      const ceoStars = { low: of('ceoStarsLow'), high: of('ceoStarsHigh') };
       // The terms are for who is in the room, or among the shareholders, while the vote is open.
       return summary.ceoStarsLow === undefined ? null : (
         <dl className="pairs">
           <Fact label={t.ceoSkill}>
-            <Stars low={of('ceoStarsLow')} high={of('ceoStarsHigh')} />
+            <Stars at={middleOf(ceoStars)} range={ceoStars} />
           </Fact>
         </dl>
       );
+    }
     case 'course': {
       const current = courseName(summary.currentCourse);
       return current === null ? null : (

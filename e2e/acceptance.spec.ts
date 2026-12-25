@@ -72,8 +72,7 @@ async function stateOf(page: Page): Promise<Record<string, string>> {
   for (const [screen, ready] of [
     ['Portafoglio', page.getByTestId('portfolio-table')],
     ['Decisioni', main.getByText('Recenti')],
-    // The last thing to come on that page: fame and skill are asked for after the accounts.
-    ['Personaggio', main.getByText('Apri la tua scheda')],
+    ['Personaggio', main.getByRole('link', { name: 'Vai alla tua carriera' })],
   ] as const) {
     await goTo(page, screen);
     await expect(ready).toBeVisible();

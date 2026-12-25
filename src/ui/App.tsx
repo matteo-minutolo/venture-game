@@ -6,6 +6,7 @@ import { InventedNotice } from './components/RealNames';
 import { DoneNotice, SaveTrouble } from './components/SaveStatus';
 import { SideNav } from './components/SideNav';
 import { TopBar } from './components/TopBar';
+import { Career } from './screens/Career';
 import { Character } from './screens/Character';
 import { CompanyPage } from './screens/CompanyPage';
 import { Decisions } from './screens/Decisions';
@@ -76,6 +77,8 @@ function CurrentScreen() {
       return <Decisions />;
     case 'character':
       return <Character />;
+    case 'career':
+      return <Career />;
     case 'news':
       return <NewsScreen />;
     case 'sectors':

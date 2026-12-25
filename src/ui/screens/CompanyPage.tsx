@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { isoFromDay, yearsBetween } from '../../engine/calendar';
 import type { Estimate, Id, Tombstone } from '../../engine/types';
 import type {
-  AcquirerView, CompanyRow, CompanyView, NewsView, RoundView, RulesView,
+  AcquirerView, CompanyRow, CompanyView, NewsView, RoundView, RulesView, Sureness,
 } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPct, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
@@ -22,7 +22,7 @@ import { ProposeVote } from '../components/ProposeVote';
 import { RealCompanyNote } from '../components/RealNames';
 import { RoundTerms } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
-import { Stars } from '../components/Stars';
+import { middleOf, Stars } from '../components/Stars';
 import { ListedTag, PhaseTag, SectorTag, StageTag, TrendTag } from '../components/Tags';
 import { useSimQuery } from '../useSimQuery';
 
@@ -118,16 +118,21 @@ function History({ history, listed }: { history: CompanyView['history']; listed:
   );
 }
 
+/** How sure the stars of a company are: by how closely the player looks at it, never by the figures. */
+const surenessOf = (access: CompanyView['access']): Sureness =>
+  (access === 'insider' ? 'well' : access === 'holder' ? 'good' : 'uncertain');
+
 function Judgement({ view }: { view: CompanyView }) {
   const { ceo, qualityStars, row, insiderStake } = view;
+  const leads = view.governance?.ceo?.ability;
   // Whoever sees it from within already, or a company that everybody sees well, needs no advice.
-  const canSeeBetter = row !== null && !row.listed && insiderStake > 0 && row.myStake < insiderStake;
+  const canSeeBetter = row !== null && !row.listed && view.access !== 'insider' && insiderStake > 0 && row.myStake < insiderStake;
   return (
     <Panel title={t.judgement}>
       <dl className="pairs">
         {qualityStars !== null && (
           <Fact label={t.quality}>
-            <Stars {...qualityStars} />
+            <Stars at={middleOf(qualityStars)} range={qualityStars} sureness={surenessOf(view.access)} />
           </Fact>
         )}
         <Fact label={t.ceo}>
@@ -137,9 +142,9 @@ function Judgement({ view }: { view: CompanyView }) {
             </>
           )}
         </Fact>
-        {ceo !== null && (
-          <Fact label={t.ceoSkill}>
-            <Stars {...ceo.stars} />
+        {leads !== undefined && (
+          <Fact label={it.career.howTheyLead}>
+            <Stars {...leads} />
           </Fact>
         )}
         {view.growthTrend !== null && (

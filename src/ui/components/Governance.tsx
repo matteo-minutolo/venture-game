@@ -6,6 +6,7 @@ import type { ExecView, GovernanceView, SeatView } from '../../engine/viewTypes'
 import { fmtExactMoney, fmtMonth, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useRememberedFlag } from '../useRemembered';
+import { canGrow } from './Abilities';
 import { Fact, Panel } from './Panel';
 import { PersonLink } from './PersonLink';
 import { Stars } from './Stars';
@@ -17,12 +18,12 @@ const AREAS: ExecArea[] = ['finance', 'operations', 'commercial', 'product'];
 
 /** Fame is the same for everybody: one figure, not a range. */
 export function Fame({ stars }: { stars: number }) {
-  return <Stars low={stars} high={stars} />;
+  return <Stars at={stars} />;
 }
 
 /** Whoever holds a post: their name, which leads to their card, and what can be told of them. */
 function Holder({ exec }: { exec: ExecView }) {
-  const { person, age, stars, sinceIso, salaryM } = exec;
+  const { person, age, ability, sinceIso, salaryM } = exec;
   return (
     <>
       <p className="gov-who">
@@ -32,8 +33,8 @@ function Holder({ exec }: { exec: ExecView }) {
         </span>
       </p>
       <dl className="pairs">
-        <Fact label={t.skill}>
-          <Stars {...stars} />
+        <Fact label={ability.ability === 'lead' ? it.career.howTheyLead : t.skill}>
+          <Stars {...ability} />
         </Fact>
         <Fact label={t.fame} help={t.fameHelp}>
           <Fame stars={person.fameStars} />
@@ -72,10 +73,15 @@ function Team({ view, teamCounts }: { view: GovernanceView; teamCounts: boolean 
   const covers = ceo === null || ceo.emptyPosts === 0
     ? null
     : ceo.emptyPosts === 1 ? t.emptyPostsOne : fill(t.emptyPosts, { n: fmtNumber(ceo.emptyPosts) });
+  const grows = canGrow([ceo, ...Object.values(execs)].flatMap((exec) => (exec === null ? [] : [exec.ability])));
   return (
     <section className="gov-part">
       <h3>{t.team}</h3>
-      {teamCounts && <p className="quiet gov-lead">{t.teamLead}</p>}
+      {(teamCounts || grows) && (
+        <p className="quiet gov-lead">
+          {teamCounts && t.teamLead} {grows && it.career.starsHelp}
+        </p>
+      )}
       <ul className="gov-posts">
         <Post title={t.ceo} help={teamCounts ? t.ceoHelp : null} empty={t.noCeo} exec={ceo}>
           {teamCounts && covers !== null && <p className="quiet gov-help">{covers}</p>}

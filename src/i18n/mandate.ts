@@ -33,7 +33,7 @@ const blockOf: Partial<Record<Power, Partial<Record<PowerBlock, string>>>> = {
   },
   purchase: {
     noCash: 'In cassa ci sono solo i soldi che servono per le spese dei prossimi mesi.',
-    notReady: 'L’azienda è ancora troppo piccola o fragile per comprarne un’altra.',
+    notReady: 'L’azienda è troppo piccola, troppo fragile o in calo: adesso non può comprarne un’altra.',
   },
   seekSale: { notReady: 'Le sue azioni sono già in borsa: chi vuole le compra lì.' },
   listing: {
@@ -70,16 +70,21 @@ export const mandate = {
     board: 'Decide il consiglio, alla prossima riunione.',
     shareholders: 'Decidono i soci, con un voto.',
   },
-  roundBoard: 'Decide il consiglio, alla prossima riunione; subito se i soldi bastano per meno di sei mesi.',
+  /** With cash for less than six months the board does not wait for its meeting. */
+  roundNow: 'Decide il consiglio, e vota subito: i soldi bastano per meno di sei mesi.',
+  /** In place of why a power is off, when the board is already dealing with the matter. */
+  onTable: 'Il consiglio ha già una richiesta di questo tipo.',
   /** After something has been asked for. */
   asked: {
     leader: 'Fatto: vale da subito.',
     board: 'Richiesta inviata: il consiglio ne discuterà alla prossima riunione.',
+    boardNow: 'Richiesta inviata: il consiglio vota da subito, senza aspettare la riunione.',
     shareholders: 'Richiesta inviata: adesso votano i soci.',
   },
   close: 'Chiudi',
   team: {
     title: 'La tua squadra',
+    pay: '{amount} al mese',
     lead: 'Assumi e mandi via tu i dirigenti. Un posto vuoto lo copri tu: toglie attenzione e rende meno.',
     empty: 'Posto vuoto',
     hire: 'Scegli chi assumere',
@@ -126,13 +131,21 @@ export const mandate = {
     target: 'Quanto raccogliere',
     price: 'Prezzo per azione',
     /** `{price}` compared with the player's own estimate. */
-    verdict: { below: '{price}: sotto la tua stima', within: '{price}: in linea con la tua stima', above: '{price}: sopra la tua stima' },
+    verdict: {
+      below: '{price}: sotto la tua stima',
+      lower: '{price}: nella tua stima, ma sotto la metà',
+      within: '{price}: in linea con la tua stima',
+      above: '{price}: sopra la tua stima',
+    },
     effect: {
-      below: 'Più facile trovare i soldi, ma l’azienda cede una parte più grande.',
+      below: 'Più facile trovare i soldi, ma l’azienda cede una parte più grande. Potrai comprare solo la tua parte: nessuno può vendersi azioni a poco.',
+      lower: 'È un po’ meno di quanto pensi che valga: potrai comprare solo la tua parte.',
       within: 'Un prezzo che per te è giusto.',
       above: 'L’azienda cede meno, ma è più difficile trovare i soldi: se ne arrivano troppo pochi non se ne fa niente.',
     },
-    cheap: 'Con un prezzo sotto la tua stima potrai comprare solo la tua parte: nessuno può vendersi azioni a poco.',
+    /** In the confirmation. */
+    cheap: 'A questo prezzo potrai comprare solo la tua parte.',
+    from: 'Per comprare più della tua parte chiedi almeno {price}.',
     /** What is asked for must stay between two figures. */
     between: 'Deve stare tra {min} e {max}.',
     tooSmall: 'Deve bastare per almeno un’azione.',
@@ -165,7 +178,8 @@ export const mandate = {
   purchase: {
     title: 'Comprare un’altra azienda',
     open: 'Cerca un’azienda',
-    lead: 'Solo aziende dello stesso settore e non in borsa. Pagate dalla cassa, entrano nella tua.',
+    lead: 'Solo aziende dello stesso settore e non in borsa. Pagate dalla cassa, entrano nella tua. Prima quelle che la cassa può pagare.',
+    beyond: 'costa più di quanto c’è in cassa',
     search: 'Cerca per nome',
     which: 'Quale azienda',
     none: 'Nessuna azienda con questo nome.',

@@ -472,7 +472,7 @@ const motionText: Record<MotionKind, { title: string; what: string; then: string
   replaceCeo: {
     title: 'Cambio dell’amministratore delegato',
     what: 'Si decide se sostituire l’amministratore delegato, {ceo}.',
-    then: 'Se passa ne arriva uno nuovo, che non puoi scegliere: può essere migliore o peggiore.',
+    then: 'Se passa ne arriva uno nuovo, che sceglie l’azienda. Se ti sei candidato a guidarla, valuta anche te.',
   },
   course: {
     title: 'Cambio di rotta',
@@ -531,8 +531,8 @@ const proposalCooldown: Record<ProposableKind, string> = {
 const proposalText: Record<ProposableKind, { name: string; what: string; toBoard?: string }> = {
   replaceCeo: {
     name: 'Cambio dell’amministratore delegato',
-    what: 'Chiedi ai soci di {company} di sostituire l’amministratore delegato. Il nuovo non lo scegli tu.',
-    toBoard: 'Chiedi al consiglio di {company} di sostituire l’amministratore delegato. Il nuovo non lo scegli tu.',
+    what: 'Chiedi ai soci di {company} di sostituire l’amministratore delegato. Il nuovo lo sceglie l’azienda: se ti sei candidato a guidarla, valuta anche te.',
+    toBoard: 'Chiedi al consiglio di {company} di sostituire l’amministratore delegato. Il nuovo lo sceglie l’azienda: se ti sei candidato a guidarla, valuta anche te.',
   },
   dividend: {
     name: 'Dividendo',
@@ -1423,6 +1423,10 @@ export const it = {
     /** What the boards have on the table in the matters of a post of the player, who has no vote on it. */
     agenda: 'Di che cosa discute il consiglio dove lavori',
     agendaTerms: 'In agenda: {terms}.',
+    /** After an amount asked for. */
+    agendaPrice: '{amount}, a {price} per azione',
+    wantedPrice: 'Prezzo chiesto per azione',
+    onlyMyPartHere: 'Il prezzo lo hai chiesto tu, sotto la tua stima: di questo aumento potrai comprare solo la tua parte.',
     agendaOn: 'Il consiglio ne discute il {date}.',
     agendaVoting: 'Il consiglio lo sta votando.',
     /** What the player has asked boards where they do not sit. */
@@ -1535,6 +1539,8 @@ export const it = {
     /** Why a proposal about an independent director cannot be made. */
     noFreeSeat: 'In consiglio non ci sono posti liberi.',
     alreadySeated: 'Hai già un posto in questo consiglio.',
+    /** Where somebody else sits for them. */
+    alreadyTheirs: 'Qui hai già un posto per le tue azioni: ci siede una persona di fiducia. Per tornare di persona usa «Torna nel consiglio».',
     noIndependent: 'In consiglio non siede nessun consigliere indipendente.',
     noBoard: 'Questa azienda non ha un consiglio.',
     whom: 'Consigliere da revocare',
@@ -1797,6 +1803,13 @@ export const it = {
     /** In a sentence: what an executive looks after. */
     area: { finance: 'la finanza', operations: 'le operazioni', commercial: 'le vendite', product: 'il prodotto' },
     courseChanged: '{company} cambia rotta: ora punta {course}.',
+    /** About the work of the player; `{role}` is a post. */
+    jobOffered: '{company} ti offre un incarico: {role}.',
+    applicationAnswered: {
+      accepted: '{company} dice sì alla tua candidatura: {role}.',
+      refused: '{company} dice no alla tua candidatura: {role}.',
+      companyEnded: '{company} non esiste più: decade la tua candidatura ({role}).',
+    },
     setbackOpened: 'Un imprevisto in {company}: «{setback}».',
     setbackEnded: { good: 'Si chiude bene l’imprevisto in {company}: «{setback}».', bad: 'Si chiude male l’imprevisto in {company}: «{setback}».' },
     /** In a sentence, after «ora punta». */
@@ -1882,7 +1895,12 @@ export const it = {
   someRound: 'un aumento di capitale',
 } as const;
 
+/** «a» becomes «ad» before a word that begins with it, as names may: the template, still to be filled in. */
+export const withAd = (template: string, words: Record<string, string>): string =>
+  template.replace(/(^| )a \{(\w+)\}/g, (whole, before: string, key: string) => (/^a/i.test(words[key] ?? '') ? `${before}ad {${key}}` : whole));
+
 /** Fills in the words in {braces}. */
 export function fill(template: string, words: Record<string, string>): string {
-  return template.replace(/\{(\w+)\}/g, (whole, key: string) => words[key] ?? whole);
+  return withAd(template, words)
+    .replace(/\{(\w+)\}/g, (whole, key: string) => words[key] ?? whole);
 }

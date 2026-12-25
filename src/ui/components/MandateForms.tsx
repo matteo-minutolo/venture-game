@@ -53,14 +53,24 @@ export function CourseForm({ view, row, done, onDone }: FormProps) {
   );
 }
 
-/** A price next to what the player thinks a share is worth. */
-function verdictOf(price: Cents, { low, high }: Estimate): 'below' | 'within' | 'above' {
-  return price < low ? 'below' : price > high ? 'above' : 'within';
+/**
+ * A price next to what the player thinks a share is worth: one judgement alone. Below `middle` who asks
+ * for it may subscribe no more than their part, and that is said wherever in their estimate it falls.
+ */
+function verdictOf(price: Cents, { low, high }: Estimate, middle: Cents): 'below' | 'lower' | 'within' | 'above' {
+  if (price < middle) return price < low ? 'below' : 'lower';
+  return price > high ? 'above' : 'within';
 }
 
 /** An amount within the figures of the game, or why not. */
 const within = (words: string, min: Cents, max: Cents) => (value: Cents): string | null =>
   (value < min || value > max ? fill(words, { min: fmtExactMoney(min), max: fmtExactMoney(max) }) : null);
+
+/** To the euro, on the side that is accepted; as they are if there is none between. */
+const inEuros = (min: Cents, max: Cents): [Cents, Cents] => {
+  const [from, to] = [Math.ceil(min / 100) * 100, Math.floor(max / 100) * 100];
+  return from <= to ? [from, to] : [min, max];
+};
 
 export function RoundForm({ view, row, done, onDone }: FormProps) {
   const t = mandate.round;
@@ -68,9 +78,9 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
   const [price, setPrice] = useState<Cents | null>(null);
   const each = valuePerShare(view);
   const terms = view.roundTerms;
-  // From there on who asks for it may subscribe no more than their part.
-  const isCheap = price !== null && terms !== null && price < terms.estimate;
-  const verdict = price === null ? null : verdictOf(price, each);
+  const middle = terms?.estimate ?? Math.round((each.low + each.high) / 2);
+  const verdict = price === null ? null : verdictOf(price, each, middle);
+  const isCheap = verdict === 'below' || verdict === 'lower';
   const isTooSmall = target !== null && price !== null && target < price;
   const shares = target === null || price === null || isTooSmall ? null : Math.floor(target / price);
   const part = shares === null ? null : shares / (view.sharesOutstanding + shares);
@@ -92,7 +102,7 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
         <AmountInput
           label={t.target}
           available={ANY}
-          check={terms === null ? undefined : within(t.between, terms.minTarget, terms.maxTarget)}
+          check={terms === null ? undefined : within(t.between, ...inEuros(terms.minTarget, terms.maxTarget))}
           onValid={setTarget}
         />
         <AmountInput
@@ -104,13 +114,13 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
               <EstimateText value={each} />
             </span>
           )}
-          echo={(value) => fill(t.verdict[verdictOf(value, each)], { price: fmtExactMoney(value) })}
+          echo={(value) => fill(t.verdict[verdictOf(value, each, middle)], { price: fmtExactMoney(value) })}
           onValid={setPrice}
         />
       </div>
       {verdict !== null && (
         <p className="mandate-effect">
-          {t.effect[verdict]} {isCheap && t.cheap}
+          {t.effect[verdict]} {isCheap && fill(t.from, { price: fmtExactMoney(middle) })}
         </p>
       )}
       {isTooSmall && (
@@ -177,6 +187,8 @@ type Premium = keyof typeof mandate.purchase.premium;
 const PREMIUMS = (['0', '100', '200', '300', '500'] as const).map((value) => ({ value, label: mandate.purchase.premium[value] }));
 /** Companies shown at a time: the search finds the others. */
 const SHOWN = 6;
+/** More than the private companies of any sector. */
+const WHOLE_SECTOR = 1000;
 const BY_VALUE: CompanySort = { by: 'valuation', dir: 'desc' };
 
 export function PurchaseForm({ view, row, done, onDone }: FormProps) {
@@ -186,9 +198,16 @@ export function PurchaseForm({ view, row, done, onDone }: FormProps) {
   const [chosen, setChosen] = useState<CompanyRow | null>(null);
   const [premium, setPremium] = useState<Premium>('200');
   const filter: CompanyFilter = { text, sectorIds: [row.sectorId], listed: false };
-  // One more than is shown for itself, and some for those that are still an idea and cannot be bought.
-  const { answer, failed } = useSimQuery<{ rows: CompanyRow[] }>('companies', filter, BY_VALUE, 0, SHOWN * 3);
-  const targets = (answer?.value.rows ?? []).filter(({ id: other, stage }) => other !== row.id && stage !== 'idea').slice(0, SHOWN);
+  const { answer, failed } = useSimQuery<{ rows: CompanyRow[] }>('companies', filter, BY_VALUE, 0, WHOLE_SECTOR);
+  // What the cash can pay first, the largest of those before the others; then the rest, the nearest first.
+  const isBeyond = ({ valuation }: CompanyRow) => view.cash !== null && times(valuation, 1 + Number(premium) / 1000).low > view.cash.high;
+  // Those the player has shares of, which cannot be bought, come after all.
+  const placeOf = (c: CompanyRow) => (c.myStake !== null && c.myStake > 0 ? 2 : isBeyond(c) ? 1 : 0);
+  const others = (answer?.value.rows ?? []).filter(({ id: other, stage }) => other !== row.id && stage !== 'idea');
+  const targets = [0, 1, 2].flatMap((place) => {
+    const some = others.filter((c) => placeOf(c) === place);
+    return place === 1 ? some.reverse() : some;
+  }).slice(0, SHOWN);
   // As it is now, if it is still among those on show: its estimate moves with time.
   const target = targets.find((c) => c.id === chosen?.id) ?? chosen;
   const cost = target === null ? null : times(target.valuation, 1 + Number(premium) / 1000);
@@ -226,6 +245,7 @@ export function PurchaseForm({ view, row, done, onDone }: FormProps) {
           </span>
           <span className="quiet num" id={`${id}-${i}`}>
             {isMine ? t.mine : fmtEstimate(company.valuation, 'money')}
+            {!isMine && isBeyond(company) && `, ${t.beyond}`}
           </span>
         </label>
       </li>

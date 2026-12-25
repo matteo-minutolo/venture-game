@@ -1,8 +1,9 @@
 /** What the player may do in a company for the post they have there: which powers, who has the last word, within which figures. */
 import { isoFromDay } from '../calendar';
 import { seatBackFrom } from '../careers';
+import { runwayMonths } from '../financials';
 import { bodyOf } from '../governance';
-import { payTerms, powerBlock, roundTerms } from '../mandate';
+import { payTerms, powerBlock, roundTerms, URGENT_RUNWAY_MONTHS } from '../mandate';
 import { hasDirectors, holdsPost, seatOf } from '../roles';
 import { challengeOutlook } from '../setbacks';
 import { POWERS } from '../types';
@@ -75,6 +76,7 @@ export function mandateView(w: World, obs: Id, c: Company): MandateView {
     roundTerms: round && {
       // Shares have whole prices: this is the lowest that is not below what they think.
       estimate: Math.floor(round.estimate),
+      isUrgent: runwayMonths(w, c) < URGENT_RUNWAY_MONTHS,
       minPrice: round.price[0], maxPrice: round.price[1], minTarget: round.target[0], maxTarget: round.target[1],
     },
     payTerms: pay && { usual: pay.usual, min: pay.band[0], max: pay.band[1] },

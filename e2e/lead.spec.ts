@@ -55,6 +55,8 @@ test('a setback is answered, and says at once how it went', async ({ page }) => 
   await expect(card).toHaveCount(0);
   await expect(page.getByTestId('setback-outcomes')).toContainText(/È andata (bene|male)/);
   await expect(page.getByTestId('setback-outcomes')).toContainText(`Hai scelto: «${label}»`);
+  // The keyboard goes on from what came of it, not from the top of the page.
+  await expect(page.getByTestId('setback-outcomes').locator('li > div').first()).toBeFocused();
   await isSound(page);
   expect(errors).toEqual([]);
 });
@@ -107,7 +109,7 @@ test('a CEO whom the board votes out is told at once, and leads nothing any more
   await expect(posts).toContainText('Amministratore delegato');
   await page.keyboard.press('1');
   const notice = page.getByTestId('work-notice');
-  await expect(notice).toContainText('ti ha tolto l’incarico: Amministratore delegato', { timeout: 30_000 });
+  await expect(notice).toContainText('ti ha tolto l’incarico: amministratore delegato', { timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Pausa', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(posts).not.toContainText('Amministratore delegato');
   await isSound(page);

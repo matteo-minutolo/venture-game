@@ -74,6 +74,9 @@ export interface RoundNews extends RoundAlert {
   stopped: boolean;
 }
 
+/** A post offered; `stopped`: time is still for it, which is the player's choice. */
+export type OfferNews = OfferAlert & { stopped: boolean };
+
 /** A seat won or lost that the player is told about, for a while. */
 export interface SeatNews extends SeatAlert {
   /** When it was told, on the player's own clock. */
@@ -175,7 +178,7 @@ interface State {
   /** The same as for a decision, because of an offer of work, a setback or a post lost. */
   stoppedForWork: boolean;
   /** The posts offered, and the setbacks, that the player has been told of and has not looked at yet. */
-  offerNews: readonly OfferAlert[];
+  offerNews: readonly OfferNews[];
   setbackNews: readonly SetbackAlert[];
   workNews: readonly WorkNews[];
   /** The game has just got rules it was begun without: told until the player has read it. */
@@ -344,7 +347,12 @@ export const useStore = create<State>()((set, get) => ({
       return;
     }
     set({ speed, lastSpeed: speed, hasRun: true, stoppedToDecide: false, stoppedForBid: false });
-    if (get().stoppedForWork) set({ stoppedForWork: false, workNews: get().workNews.filter((n) => !n.stopped) });
+    if (get().stoppedForWork) {
+      set({
+        stoppedForWork: false, workNews: get().workNews.filter((n) => !n.stopped),
+        offerNews: get().offerNews.map((offer) => ({ ...offer, stopped: false })),
+      });
+    }
     // Going on is an answer to what stopped time, not to what was said while it ran.
     // A reminder is not said again, so it stays.
     if (get().stoppedForRound) {
@@ -757,7 +765,7 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
       roundNews: roundNewsOf(get().roundNews, notices, h, autoPaused),
       bidNews: bidNewsOf(get().bidNews, notices, h),
       seatNews: seatNewsOf(get().seatNews, notices),
-      offerNews: stillOpen(get().offerNews, notices.flatMap((n) => (n.kind === 'jobOffer' ? n.offers : [])), (o) => o.offerId, h.pendingOfferIds),
+      offerNews: stillOpen(get().offerNews, notices.flatMap((n) => (n.kind === 'jobOffer' ? n.offers.map((o) => ({ ...o, stopped: autoPaused && n.stops })) : [])), (o) => o.offerId, h.pendingOfferIds),
       setbackNews: stillOpen(get().setbackNews, notices.flatMap((n) => (n.kind === 'setback' ? n.setbacks : [])), (s) => s.setbackId, h.pendingSetbackIds),
       workNews: workNewsOf(get().workNews, notices, autoPaused),
       ...(h.newRules === true && get().header?.newRules !== true && { rulesNews: true }),
@@ -869,7 +877,7 @@ function stop(client: SimClient, notices: TickNotice[]): void {
     client.setSpeed(0);
     useStore.setState({ speed: 0, stoppedForBid: true });
   }
-  if (notices.some((n) => n.kind === 'jobOffer' || n.kind === 'setback' || (n.kind === 'postLost' && n.posts.some(isNews)))) {
+  if (notices.some((n) => (n.kind === 'jobOffer' && n.stops) || n.kind === 'setback' || (n.kind === 'postLost' && n.posts.some(isNews)))) {
     client.setSpeed(0);
     useStore.setState({ speed: 0, stoppedForWork: true });
   }

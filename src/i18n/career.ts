@@ -1,7 +1,7 @@
 /** What the player reads about abilities, studies, the career, the Chair's desk and what is known from inside; part of `it`. */
 import type { Brake, InsidePicture, Outlook } from '../engine/inside';
 import type { Sureness } from '../engine/knowledge';
-import type { Ability, ErrorCode, JobOffer, LeaveHow, RefusalWhy, SchoolLevel, StandingBlock, TradeBlock } from '../engine/types';
+import type { Ability, ErrorCode, ExecArea, JobOffer, LeaveHow, RefusalWhy, SchoolLevel, StandingBlock, TradeBlock } from '../engine/types';
 
 const ability: Record<Ability, string> = {
   lead: 'Guida',
@@ -60,14 +60,15 @@ const opinion: Record<NonNullable<InsidePicture['opinion']>, string> = {
 };
 
 /** Why somebody may not trade: who has a post there, and who has left one, for whom only what they knew then counts. */
-const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate', string>> = {
+const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate' | 'setbackSettledPrivate', string>> = {
   inPost: {
     quarter: 'Chi ha un incarico qui può comprare e vendere queste azioni solo nei primi 30 giorni di ogni trimestre, e non mentre il consiglio ha una decisione aperta.',
     item: 'Il consiglio ha una decisione aperta: finché non è chiusa, chi ha un incarico qui non può comprare o vendere queste azioni.',
     atRisk: 'Questa azienda potrebbe essere superata da un’altra. Finché non si sa come va a finire, chi ha un incarico qui non può comprarne né venderne le azioni.',
     atRiskPrivate: 'Questa azienda potrebbe essere superata da un’altra. Finché non si sa come va a finire, chi ha un incarico qui non può offrirsi di comprarne le azioni né mettere in vendita le sue. Puoi accettare un’offerta che ti arriva.',
     setback: 'In questa azienda c’è un imprevisto che aspetta la tua decisione: finché non hai scelto non puoi comprarne o venderne le azioni.',
-    setbackSettled: 'Di un imprevisto di questa azienda hai saputo prima degli altri, e gli effetti non sono ancora nei conti: puoi comprare e vendere queste azioni solo dopo i prossimi conti trimestrali e, se l’azienda è quotata, nei soliti 30 giorni.',
+    setbackSettled: 'Di un imprevisto di questa azienda hai saputo prima degli altri, e gli effetti non sono ancora nei conti: puoi comprare e vendere queste azioni solo dopo i prossimi conti trimestrali, nei soliti 30 giorni.',
+    setbackSettledPrivate: 'Di un imprevisto di questa azienda hai saputo prima degli altri, e gli effetti non sono ancora nei conti: puoi comprare e vendere queste azioni solo dopo i prossimi conti trimestrali.',
     jobOffer: 'Questa azienda ti ha offerto un lavoro, e gli altri ancora non lo sanno: finché l’offerta è aperta non puoi comprare o vendere le sue azioni.',
   },
   left: {
@@ -77,6 +78,7 @@ const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate
     atRiskPrivate: 'Quando hai lasciato il tuo incarico questa azienda rischiava di essere superata da un’altra, e non si sa ancora come va a finire: per ora non puoi offrirti di comprarne le azioni né mettere in vendita le tue. Puoi accettare un’offerta che ti arriva.',
     setback: 'Quando hai lasciato il tuo incarico c’era un imprevisto da decidere: per ora non puoi comprare o vendere queste azioni.',
     setbackSettled: 'Quando avevi un incarico qui hai saputo di un imprevisto prima degli altri, e gli effetti non sono ancora nei conti: per comprare o vendere queste azioni aspetta i prossimi conti trimestrali.',
+    setbackSettledPrivate: 'Quando avevi un incarico qui hai saputo di un imprevisto prima degli altri, e gli effetti non sono ancora nei conti: per comprare o vendere queste azioni aspetta i prossimi conti trimestrali.',
     jobOffer: 'Questa azienda ti ha offerto un lavoro, e gli altri ancora non lo sanno: finché l’offerta è aperta non puoi comprare o vendere le sue azioni.',
   },
 };
@@ -118,7 +120,7 @@ const refusedWhy: Record<RefusalWhy, string> = {
 
 /** Why a post cannot be asked for now, where the usual message would not fit. */
 const applyBlock: Partial<Record<ErrorCode, string>> = {
-  pending: 'Hai già una richiesta o un’offerta aperta con questa azienda, oppure troppe candidature in attesa: aspetta le risposte.',
+  pending: 'Hai già una richiesta o un’offerta aperta con questa azienda: aspetta la risposta.',
   cooldown: 'Con questa azienda è andata male da meno di un anno: riprova più avanti.',
   notAllowed: 'Questo posto non lo puoi chiedere: forse hai già un incarico in questa azienda.',
 };
@@ -126,11 +128,20 @@ const applyBlock: Partial<Record<ErrorCode, string>> = {
 /** A post that is lost, by how it went: `{role}` is a post, `{company}` its company. */
 const lost: Partial<Record<LeaveHow, string>> & { other: string } = {
   dismissed: '{company} ti ha tolto l’incarico: {role}. Anche la tua fama ne risente.',
+  laidOff: '{company} rinuncia al tuo incarico, {role}: in cassa restano pochi soldi.',
   other: 'Non hai più il tuo incarico in {company}: {role}.',
 };
 
+/** A post in a sentence; `{area}` is what an executive looks after. */
+const roleInText: Record<JobOffer['kind'], string> = {
+  ceo: 'amministratore delegato', chair: 'Presidente', director: 'consigliere', cLevel: 'dirigente per {area}',
+};
+const areaOfRole: Record<ExecArea, string> = { finance: 'la finanza', operations: 'le operazioni', commercial: 'le vendite', product: 'il prodotto' };
+
 /** Posts offered, asked for, taken and left. */
 const jobs = {
+  roleInText,
+  areaOfRole,
   offers: 'Offerte di lavoro',
   offersLead: 'Il lavoro ti dà uno stipendio, ma prende attenzione e mette limiti alle azioni dell’azienda.',
   days: 'Hai {n} giorni: rispondi entro il {date}',
@@ -229,6 +240,8 @@ const jobs = {
     /** Counts as a no: the company is not asked again at once. */
     takenBack: 'Hai ritirato la candidatura. Potrai riprovare dal {date}.',
     withdraw: 'Ritira',
+    /** Those that got a no, folded away. */
+    refusedOnes: { one: '1 candidatura respinta o ritirata', many: '{n} candidature respinte o ritirate' },
     withdrawConfirm: 'Ritiri la candidatura?',
     withdrawText: '{role} in {company}: l’azienda non ti risponderà più, e per un anno non potrai chiederle altri posti.',
     withdrawn: 'Hai ritirato la candidatura a {company}.',
@@ -237,10 +250,15 @@ const jobs = {
   refusedWhy,
   search: {
     title: 'Cerca un incarico',
-    lead: 'Le offerte arrivano da sole, più spesso a chi è famoso. Se non vuoi aspettare, candidati tu.',
+    lead: 'Le offerte arrivano da sole, più spesso a chi è famoso. Se non vuoi aspettare, candidati tu: qui trovi solo aziende che stanno assumendo.',
     show: 'Vedi chi cerca qualcuno',
     hide: 'Chiudi l’elenco',
     filter: 'Quale incarico',
+    size: 'Grandezza dell’azienda',
+    sizes: { any: 'Tutte', small: 'Piccole', medium: 'Medie', large: 'Grandi' },
+    sizesHelp: 'Piccole: ancora agli inizi. Medie: in crescita. Grandi: mature o in calo.',
+    sectors: 'Settori',
+    noneSuch: 'Oggi nessuna azienda con queste caratteristiche cerca qualcuno: cambia i filtri.',
     any: 'Tutti',
     cLevel: 'Dirigente',
     director: 'Consigliere',
@@ -268,9 +286,11 @@ const jobs = {
       works: 'Se dice di sì cominci subito, senza un’altra conferma.',
       director: 'Se dice di sì ti propone ai soci: entri in consiglio solo se votano sì.',
     },
-    notLooking: 'Non risulta che l’azienda stia cercando qualcuno per questo posto: può dirti di no.',
+    notLooking: 'Adesso l’azienda non sta assumendo per questo posto: quasi di sicuro ti dirà di no.',
     done: 'Candidatura inviata a {company}.',
     block: applyBlock,
+    /** With as many waiting as there may be. */
+    tooMany: 'Hai già {n} candidature in attesa, e di più non si può: aspetta una risposta, o ritirane una.',
     /** On the page of a company, in place of the buttons. */
     asked: 'Hai chiesto il posto di {role}: risponde il {date}.',
     askedHead: 'Hai chiesto di guidarla: risponde quando chi la guida se ne va, o quando il consiglio lo sostituisce.',
@@ -291,7 +311,7 @@ const jobs = {
     setbacks: '{n} imprevisti aspettano la tua decisione.',
     lost,
     answered: {
-      works: '{company} ha detto sì: da oggi è tuo il posto di {role}.',
+      works: '{company} ha detto sì: è tuo il posto di {role}.',
       director: '{company} ha detto sì: ora i soci votano se farti entrare in consiglio.',
       chair: '{company} ha detto sì: ora il consiglio vota se farti presiedere.',
       refused: '{company} ha detto di no alla tua candidatura: {why}.',

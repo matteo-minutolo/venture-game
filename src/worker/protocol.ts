@@ -84,7 +84,8 @@ export type TickNotice =
   | { kind: 'round'; stage: 'opened' | 'closing'; rounds: RoundAlert[] }
   | { kind: 'bid'; bids: BidAlert[] }
   | { kind: 'seat'; changes: SeatAlert[] }
-  | { kind: 'jobOffer'; offers: OfferAlert[] }
+  /** `stops`: whether they do, by the choice of the player: what stopped time may be something else. */
+  | { kind: 'jobOffer'; offers: OfferAlert[]; stops: boolean }
   | { kind: 'setback'; setbacks: SetbackAlert[] }
   | { kind: 'postLost'; posts: (PostAlert & { how: LeaveHow })[] }
   | { kind: 'applicationAnswered'; answers: AnswerAlert[] }

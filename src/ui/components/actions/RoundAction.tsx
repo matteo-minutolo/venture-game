@@ -53,7 +53,7 @@ function isEnoughForSeat(round: RoundView, amount: number): boolean {
   return Math.floor(amount / round.pricePerShare) >= Math.ceil(round.seat.minPart * issued);
 }
 
-function subscription(round: RoundView, cash: number, amount: number, asksSeat: boolean, stakePerSeat: number): Proposal {
+function subscription(round: RoundView, cash: number, amount: number, asksSeat: boolean, stakePerSeat: number, isHeld: boolean): Proposal {
   const { shares, stake } = fullAllotment(round, amount);
   // The seat may come with the shares alone, unasked: that is said beforehand too.
   const reachesSeat = round.myShares / round.sharesOutstanding < stakePerSeat && stake >= stakePerSeat;
@@ -73,7 +73,7 @@ function subscription(round: RoundView, cash: number, amount: number, asksSeat: 
     ],
     // The seat is not sure: it is said as an if, here too.
     note: [
-      t.roundNote, asksSeat && fill(t.seatNote, { part: partOf(round.seat.minPart) }), round.most !== null && t.partNote,
+      t.roundNote, asksSeat && fill(t.seatNote, { part: partOf(round.seat.minPart) }), isHeld && t.partNote,
     ].filter(Boolean).join(' '),
     // The board before and after is shown where the player confirms, so that the form stays short:
     // even if nothing would change, for who asks for a seat is told when they would not get one.
@@ -168,7 +168,7 @@ export function RoundAction({ view, row, round, position, rules, fresh, onDone }
       ) : (
         <ActionForm
           submit={t.subscribe}
-          proposal={amount === null ? null : subscription(round, position.cash, amount, asksSeat, rules.stakePerSeat)}
+          proposal={amount === null ? null : subscription(round, position.cash, amount, asksSeat, rules.stakePerSeat, block !== null)}
           onDone={(done) => onDone(done, true)}
           // The warning takes the place of the other: the confirmation says both.
           note={isTooLittle ? (

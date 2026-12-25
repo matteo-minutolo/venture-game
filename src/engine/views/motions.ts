@@ -68,7 +68,12 @@ function termsOf(w: World, m: Motion, myShares: number): MotionView['summary'] {
       };
     }
     case 'capitalIncrease':
-      return { targetAmount: m.payload.targetAmount! };
+      return {
+        targetAmount: m.payload.targetAmount!,
+        // The price is there if somebody has asked for one; below what the player thinks, it binds them.
+        ...(m.payload.pricePerShare !== undefined && { pricePerShare: m.payload.pricePerShare }),
+        ...(m.payload.wasBelow === 1 && m.payload.askedBy === w.playerId && { onlyMyPart: 1 }),
+      };
     case 'dividend':
       return { total: m.payload.total! };
     case 'course': {

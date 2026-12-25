@@ -111,6 +111,22 @@
   margin-top: 12px;
 }
 
+.open-posts-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 10px;
+}
+
+.job-search .open-posts-filters .segmented {
+  margin-top: 0;
+}
+
+.open-posts-filters > p {
+  font-size: 13px;
+}
+
 .open-posts,
 .open-posts-none {
   margin-top: 8px;

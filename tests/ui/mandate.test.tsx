@@ -7,7 +7,7 @@ import type { CandidateView, CompanyView } from '../../src/engine/viewTypes';
 import { mandate as text } from '../../src/i18n/mandate';
 import { CompanyPage } from '../../src/ui/screens/CompanyPage';
 import { useStore } from '../../src/ui/store';
-import { RULES, ability, answerAll, companyView, fakeClient, giveSize, governance, position, round, settle } from './helpers';
+import { RULES, ability, answerAll, companyView, fakeClient, giveSize, governance, motion, position, round, settle } from './helpers';
 import { CAREER } from './samples/career';
 import { COMPANY_FROM_INSIDE } from './samples/company';
 import { COMPANY_AS_FINANCE, COMPANY_LED } from './samples/mandate';
@@ -156,6 +156,17 @@ describe('what the board has on its table', () => {
     ]);
     clean();
   });
+
+  test('is told also to who sits there and has a vote: what they asked for, and when it is discussed', async () => {
+    const asked = motion({
+      kind: 'capitalIncrease', body: 'board', waitsForMeeting: true, votingFromIso: '2030-04-01', summary: { targetAmount: 100_000_00, pricePerShare: 9_50 },
+    });
+    await page({ ...LED, mandate: { ...free, round: 'pending' }, openMotions: [asked] });
+    const row = button('Chiedi capitale').closest('li')!.textContent!.replace(/\s/g, ' ');
+    expect(row).toContain('Il consiglio ha già una richiesta di questo tipo.');
+    expect(row).toContain('In agenda: € 100.000, a € 9,50 per azione. Il consiglio ne discute il 1 apr 2030.');
+    clean();
+  });
 });
 
 describe('the team', () => {
@@ -240,10 +251,15 @@ describe('what they ask for', () => {
     type('Quanto raccogliere', '100.000');
     type('Prezzo per azione', '8');
     expect(form()).toContain('sotto la tua stima');
+    expect(form()).toContain('Potrai comprare solo la tua parte');
+    // Inside their estimate and below its middle: one sentence, which says both.
+    type('Prezzo per azione', '9,50');
+    expect(form()).toContain('nella tua stima, ma sotto la metà');
     expect(form()).toContain('potrai comprare solo la tua parte');
+    expect(form()).not.toContain('in linea con la tua stima');
     type('Prezzo per azione', '10');
     expect(form()).toContain('in linea con la tua stima');
-    expect(form()).not.toContain('potrai comprare solo la tua parte');
+    expect(form()).not.toMatch(/potrai comprare solo la tua parte/i);
     // 10,000 new shares beside 100,000.
     expect(form()).toMatch(/Nuove azioni\s*10\.000/);
     expect(form()).toMatch(/9,1%/);
@@ -253,6 +269,17 @@ describe('what they ask for', () => {
     await confirm();
     expect(commands).toEqual([{ c: 'askRound', companyId: 20, targetAmount: 100_000_00, pricePerShare: 12_00 }]);
     clean();
+  });
+
+  test('with cash for less than six months the board votes at once, and it is said before and after', async () => {
+    await page({ ...LED, roundTerms: { ...LED.roundTerms!, isUrgent: true } });
+    expect(button('Chiedi capitale').closest('li')!.textContent).toContain('vota subito: i soldi bastano per meno di sei mesi');
+    press('Chiedi capitale');
+    type('Quanto raccogliere', '100.000');
+    type('Prezzo per azione', '10');
+    press('Continua');
+    await confirm();
+    expect(desk().getByRole('status').textContent).toContain('il consiglio vota da subito');
   });
 
   test('a figure out of the limits says how to come back in', async () => {
@@ -290,9 +317,9 @@ describe('what they ask for', () => {
       { ...row, id: 20 }, { ...row, id: 30, name: 'Beta', myStake: 0.1 }, { ...row, id: 40, name: 'Gamma' }, { ...row, id: 41, name: 'Idea', stage: 'idea' },
     ] } });
     const radios = desk().getAllByRole('radio') as HTMLInputElement[];
-    expect(radios.map((r) => [r.parentElement!.textContent!.includes('Beta'), r.disabled])).toEqual([[true, true], [false, false]]);
+    expect(radios.map((r) => [r.parentElement!.textContent!.includes('Beta'), r.disabled])).toEqual([[false, false], [true, true]]);
     expect(screen.getByTestId('mandate').textContent).toContain('non puoi farla comprare');
-    fireEvent.click(radios[1]!);
+    fireEvent.click(radios[0]!);
     press('30%');
     press('Continua');
     expect(screen.getByRole('dialog').textContent).toContain('Gamma');

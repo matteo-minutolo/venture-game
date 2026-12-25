@@ -146,6 +146,7 @@ export function Team({ view, row, hireBlock, dismissBlock, onDone, children }: P
                     <span className="mandate-holder">
                       <PersonLink id={exec.person.id} name={exec.person.name} />
                       <Stars {...exec.ability} />
+                      {exec.salaryM !== null && <span className="quiet num mandate-pay">{fill(t.pay, { amount: fmtPay(exec.salaryM) })}</span>}
                     </span>
                     <ProposalButton
                       label={t.dismiss}

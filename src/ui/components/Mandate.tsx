@@ -6,7 +6,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Delegation, MotionKind, Power } from '../../engine/types';
-import type { CareerView, CompanyRow, CompanyView } from '../../engine/viewTypes';
+import type { AgendaView, CareerView, CompanyRow, CompanyView } from '../../engine/viewTypes';
 import { fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { mandate as t } from '../../i18n/mandate';
@@ -38,10 +38,18 @@ const ITEM_OF: Partial<Record<MotionKind, Command>> = {
   course: 'course', capitalIncrease: 'round', dividend: 'dividend', acquire: 'purchase', ceoPay: 'ownPay',
 };
 
+/** What its board has on the table in a matter: from the agenda where they have no vote, or among the votes where they have one. */
+const onTheTable = (view: CompanyView, power: Power): Pick<AgendaView, 'motionId' | 'summary' | 'meetingIso'>[] => [
+  ...view.agenda.filter(({ kind }) => ITEM_OF[kind] === power),
+  ...view.openMotions.filter(({ kind, body, status }) => ITEM_OF[kind] === power && body === 'board' && status === 'open')
+    .map(({ id, summary, waitsForMeeting, votingFromIso }) => ({ motionId: id, summary, meetingIso: waitsForMeeting ? votingFromIso : null })),
+];
+
 /** Why something cannot be done now, in words; null if it can. */
 export function whyNot(view: CompanyView, power: Power): string | null {
   const block = view.mandate?.[power] ?? null;
   if (power === 'listing' && block === 'notReady' && view.row?.listed === true) return t.alreadyListed;
+  if (block === 'pending' && onTheTable(view, power).length > 0) return t.onTable;
   return block === null ? null : (t.blockOf[power]?.[block] ?? t.block[block]);
 }
 
@@ -120,10 +128,12 @@ interface RowProps extends Omit<FormProps, 'done'> {
 function CommandRow({ power, isOpen, onToggle, onDone, view, row }: RowProps) {
   const id = useId();
   const why = whyNot(view, power);
-  const agenda = view.agenda.filter(({ kind }) => ITEM_OF[kind] === power);
+  const agenda = onTheTable(view, power);
   const decider = view.deciders?.[power] ?? 'leader';
   const shown = isOpen && why === null;
-  const who = power === 'round' && decider === 'board' ? t.roundBoard : t.who[decider];
+  // Short of cash, a board does not wait for its meeting.
+  const isNow = power === 'round' && decider === 'board' && view.roundTerms?.isUrgent === true;
+  const who = isNow ? t.roundNow : t.who[decider];
   const pay = view.governance?.ceo?.salaryM ?? null;
   const now = power === 'course' && view.governance !== null ? fill(t.course.now, { course: it.course[view.governance.course] })
     : power === 'ownPay' && pay !== null ? fill(t.ownPay.now, { amount: fmtPay(pay) })
@@ -159,7 +169,7 @@ function CommandRow({ power, isOpen, onToggle, onDone, view, row }: RowProps) {
       </div>
       {shown && Form !== null && (
         <div className="mandate-form">
-          <Form view={view} row={row} done={t.asked[decider]} onDone={onDone} />
+          <Form view={view} row={row} done={isNow ? t.asked.boardNow : t.asked[decider]} onDone={onDone} />
         </div>
       )}
       {power === 'round' && <Alone view={view} companyId={row.id} what="funding" />}

@@ -30,7 +30,7 @@ const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
 const isPositiveInteger = (n: number) => Number.isSafeInteger(n) && n > 0;
 
 /** With fewer months of cash, a company is about to run out: its board votes on new capital at once, without waiting for the next meeting. */
-const URGENT_RUNWAY_MONTHS = 6;
+export const URGENT_RUNWAY_MONTHS = 6;
 
 /** What the head of finance may ask for besides the CEO. */
 const OF_FINANCE: readonly Power[] = ['round', 'dividend'];

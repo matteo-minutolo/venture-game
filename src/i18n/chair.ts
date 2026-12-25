@@ -73,7 +73,7 @@ export const chair = {
     leaveSeatConfirm: 'Lasci il consiglio?',
     leaveSeatText: 'Non siederai più nel consiglio di {company}.',
     /** What becomes of the seat of who holds it by their shares, and of an independent. */
-    delegate: 'Il posto resta tuo: ci andrà una persona di fiducia, che vota per te. Potrai riprenderlo di persona finché avrai le azioni che ti danno il posto, ma non prima dei voti della prossima riunione.',
+    delegate: 'Il posto resta tuo: ci andrà una persona di fiducia, che vota sì a quello che chiedi tu e sul resto decide con la sua testa. Potrai riprenderlo di persona finché avrai le azioni che ti danno il posto, ma non prima dei voti della prossima riunione.',
     vacant: 'Il posto resta libero, per un altro indipendente.',
     alsoChair: 'Lasci anche la presidenza.',
     leaveSeatNote: 'Senza incarichi non vedrai più l’azienda da dentro.',
@@ -93,8 +93,8 @@ export const chair = {
   },
   /** A seat of the player's where somebody else sits for them. */
   back: {
-    one: '{name} siede qui per te e vota come te. Il posto è tuo, per le azioni che hai.',
-    many: '{names} siedono qui per te e votano come te. I posti sono tuoi, per le azioni che hai.',
+    one: '{name} siede qui per te. Vota sì a quello che chiedi tu; sul resto decide con la sua testa. Il posto è tuo, per le azioni che hai.',
+    many: '{names} siedono qui per te. Votano sì a quello che chiedi tu; sul resto decidono con la loro testa. I posti sono tuoi, per le azioni che hai.',
     button: 'Torna nel consiglio',
     from: 'Hai lasciato il posto da poco: potrai riprenderlo dal {date}.',
     confirm: 'Torni nel consiglio?',

@@ -198,6 +198,8 @@ export type PowerDecider = 'leader' | 'board' | 'shareholders';
 /** What a round may ask for, as the command has it. A price below `estimate`, what they think a share goes for, binds them to their part. */
 export interface RoundTermsView {
   estimate: Cents;
+  /** Whether its cash ends so soon that a board votes on it at once, and not at its next meeting. */
+  isUrgent: boolean;
   minPrice: Cents;
   maxPrice: Cents;
   minTarget: Cents;

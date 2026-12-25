@@ -121,6 +121,14 @@ describe('the decisions of the two bodies', () => {
     expect(commands).toEqual([]);
   });
 
+  test('of new capital says the price somebody asked for, and what a low one means for who asked it', async () => {
+    const round = { kind: 'capitalIncrease', summary: { targetAmount: 100_000_00, pricePerShare: 9_50, onlyMyPart: 1 } } as const;
+    await show(decisions({ board: [item(round)] }));
+    const said = screen.getByTestId('motion-card').textContent!.replace(/\s/g, ' ');
+    expect(said).toContain('Prezzo chiesto per azione€ 9,50');
+    expect(said).toContain('potrai comprare solo la tua parte');
+  });
+
   test('says that the Chair may not put off what most directors ask for', async () => {
     await show(decisions({ board: [item({ waitsForMeeting: true, votingFromIso: '2027-04-01', askedByMost: true })] }));
     expect(screen.getByTestId('motion-card').textContent).toContain('Lo chiede la maggioranza dei consiglieri: il Presidente non può rinviarlo.');
@@ -314,6 +322,11 @@ describe('asking as a shareholder', () => {
     expect(rowOf('Il tuo ingresso in consiglio come indipendente').textContent).toContain('Hai già un posto in questo consiglio.');
     expect(rowOf('Revoca di un consigliere indipendente').textContent).toContain('In consiglio non siede nessun consigliere indipendente.');
     again.unmount();
+    const theirs = { ...mine, seats: [seat(314, 'Tina Vero', { mine: true, principal: { id: 1, name: 'Anna Bruni' } }), seat(300, 'Ugo Riva')] };
+    const left = holder({ governance: governance({ board: theirs }) });
+    const away = render(<ProposeVote row={left.row!} view={left} />);
+    expect(rowOf('Il tuo ingresso in consiglio come indipendente').textContent).toContain('ci siede una persona di fiducia');
+    away.unmount();
     const none = holder({ governance: governance({ board: null }), proposals: { ...full.proposals, appointIndependent: NOT } });
     render(<ProposeVote row={none.row!} view={none} />);
     expect(rowOf('Revoca di un consigliere indipendente').textContent).toContain('Questa azienda non ha un consiglio.');

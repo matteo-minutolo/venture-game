@@ -59,6 +59,11 @@
   gap: 2px 14px;
 }
 
+.mandate-pay {
+  width: 100%;
+  font-size: 13px;
+}
+
 .mandate-team > ul > .mandate-candidates {
   display: block;
   padding: 8px 0 12px;

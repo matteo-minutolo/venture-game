@@ -6,7 +6,7 @@ import type { RoundNews, Screen, WorkNews } from '../store';
 import { CompanyMark } from './CompanyMark';
 import { takenBy } from './JobOffers';
 import { Link } from './Link';
-import { roleText } from './RoleList';
+import { roleInText, roleText } from './RoleList';
 
 const t = it.decisions;
 const { jobs } = it.career;
@@ -117,9 +117,9 @@ function SeatNotices() {
 }
 
 /** That time is still because of what a notice tells; it can be kept from stopping, on the page of the decisions. */
-function Stopped() {
+function Stopped({ is = true }: { is?: boolean }) {
   const isStopped = useStore((s) => s.stoppedForWork && s.speed === 0);
-  return isStopped && ` ${jobs.notice.stopped}`;
+  return is && isStopped && ` ${jobs.notice.stopped}`;
 }
 
 /** One thing that time has stopped for, in a few words, how many notices it would take, and where it is dealt with. */
@@ -146,7 +146,7 @@ function useReasons(opened: RoundNews[]): Reason[] {
     ...(stoppedForWork ? about(reasons.setback, setbackNews, 'decisions') : []),
     ...(stoppedForRound ? about(reasons.round, opened, 'decisions') : []),
     ...(stoppedForWork ? about(reasons.lost, lost, 'career', lost.length) : []),
-    ...(stoppedForWork ? about(reasons.offer, offerNews, 'career') : []),
+    ...(stoppedForWork ? about(reasons.offer, offerNews.filter((offer) => offer.stopped), 'career') : []),
     ...(stoppedForBid ? about(reasons.bid, bidNews, 'deals') : []),
   ];
 }
@@ -181,8 +181,10 @@ function PauseNotice({ reasons, opened }: { reasons: Reason[]; opened: RoundNews
 }
 
 /** Tells of the posts just offered. */
-function OfferNotice() {
-  const offers = useStore((s) => s.offerNews);
+function OfferNotice({ isTogether }: { isTogether: boolean }) {
+  const all = useStore((s) => s.offerNews);
+  // Those that time is still for are in the line about all of it, if there is one.
+  const offers = isTogether ? all.filter((offer) => !offer.stopped) : all;
   const dismiss = useStore((s) => s.dismissOffers);
   const isThere = useStore((s) => s.screen === 'career');
   const [first] = offers;
@@ -195,7 +197,7 @@ function OfferNotice() {
         {isOne
           ? fill(jobs.notice.offer, { company: first.companyName, role: roleText({ kind: first.post, area: first.area }) })
           : fill(jobs.notice.offers, { n: fmtNumber(offers.length) })}
-        <Stopped />
+        <Stopped is={offers.some((offer) => offer.stopped)} />
       </p>
       {/* Going there takes the notice away. */}
       {!isThere && (
@@ -242,7 +244,7 @@ function workText(news: WorkNews): string {
   if (news.kind === 'overload') return fill(overload, { part: fmtPctWithArticle(news.focus) });
   const company = news.companyName;
   if (news.kind === 'shortOfCash') return fill(shortOfCash, { company });
-  const role = roleText({ kind: news.post, area: news.area });
+  const role = roleInText({ kind: news.post, area: news.area });
   if (news.kind === 'postLost') return fill(lost[news.how] ?? lost.other, { company, role });
   if (news.outcome === 'accepted') return fill(answered[takenBy(news.post)], { company, role });
   return news.why === null ? fill(answered.refusedPlain, { company }) : fill(answered.refused, { company, why: jobs.refusedWhy[news.why] });
@@ -311,7 +313,7 @@ export function Notices() {
       {isTogether && <PauseNotice reasons={reasons} opened={opened} />}
       {!isTogether && hasDecision && <DecisionNotice />}
       {!(isTogether && forBid) && <BidNotice />}
-      {!(isTogether && forWork) && <OfferNotice />}
+      <OfferNotice isTogether={isTogether} />
       {!(isTogether && forWork) && <SetbackNotice />}
       <WorkNotices isTogether={isTogether} />
       <SeatNotices />

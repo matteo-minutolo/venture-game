@@ -1,6 +1,6 @@
 /** The posts the player asks for: who looks for somebody, asking, and what the companies answer. */
 import { useId, useState } from 'react';
-import type { PostRef } from '../../engine/types';
+import type { Id, PostRef, Stage } from '../../engine/types';
 import type { ApplicationView, CareerView, OpenPostFilter, OpenPostView, PostPreviewView } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber, fmtPay, fmtStars } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
@@ -9,6 +9,7 @@ import { useSimQuery } from '../useSimQuery';
 import { MarkedLink } from './CompanyMark';
 import { Dialog, ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
+import { FilterMenu } from './FilterMenu';
 import { AttentionChange, limitsText, named, rivalsText, salaryText, takenBy } from './JobOffers';
 import { Panel } from './Panel';
 import { roleText } from './RoleList';
@@ -19,7 +20,13 @@ const t = it.career.jobs;
 
 const isSame = (a: PostRef, b: PostRef) => a.companyId === b.companyId && a.kind === b.kind && a.area === b.area;
 const payText = (payM: number) => (payM === 0 ? t.unpaid : fill(it.governance.payM, { amount: fmtPay(payM) }));
-const blockText = (why: NonNullable<OpenPostView['block']>) => t.apply.block[why] ?? it.errors[why];
+/** `pending` is for two reasons: something open with that company, or as many applications waiting as there may be. */
+function blockText(why: NonNullable<OpenPostView['block']>, companyId: Id, { applications, offers }: CareerView): string {
+  const waiting = applications.filter(({ refused }) => refused === null);
+  const isOpenThere = [...waiting, ...offers].some((one) => one.companyId === companyId);
+  if (why === 'pending' && !isOpenThere && waiting.length > 0) return fill(t.apply.tooMany, { n: fmtNumber(waiting.length) });
+  return t.apply.block[why] ?? it.errors[why];
+}
 
 interface ApplyProps {
   post: PostRef;
@@ -50,7 +57,7 @@ function ApplyDialog({ post, companyName, career, onDone, onCancel }: ApplyProps
   const how = takenBy(kind);
   const act = async () => {
     const why = await run({ c: 'applyFor', post: { companyId: post.companyId, kind, area } });
-    return why && (t.apply.block[why as keyof typeof t.apply.block] ?? it.errors[why]);
+    return why && blockText(why as NonNullable<OpenPostView['block']>, post.companyId, career);
   };
   return (
     <Dialog
@@ -80,7 +87,7 @@ function ApplyDialog({ post, companyName, career, onDone, onCancel }: ApplyProps
       {change !== null && <AttentionChange preview={change} now={career.attention} />}
       {salary !== null && <p className="dialog-line">{salary}</p>}
       {open === undefined && !isHead && !wanted.failed && <p className="dialog-line">{t.apply.notLooking}</p>}
-      {block !== null && <p className="refusal">{blockText(block)}</p>}
+      {block !== null && <p className="refusal">{blockText(block, post.companyId, career)}</p>}
     </Dialog>
   );
 }
@@ -138,11 +145,13 @@ function withdrawal(application: ApplicationView): Proposal {
 
 /** What the player has asked for, and what they were told. */
 export function Applications({ applications, onDone }: Pick<CareerView, 'applications'> & { onDone(done: string): void }) {
+  const [isOpen, setOpen] = useState(false);
   if (applications.length === 0) return null;
-  return (
-    <Panel title={t.applications.title} testId="applications">
+  const refused = applications.filter((application) => application.refused !== null);
+  const waiting = applications.filter((application) => application.refused === null);
+  const list = (some: ApplicationView[]) => (
       <ul className="applications">
-        {applications.map((application) => (
+        {some.map((application) => (
           <li key={application.id}>
             <div className="application-post">
               <strong>{roleText(application)}</strong>
@@ -159,6 +168,16 @@ export function Applications({ applications, onDone }: Pick<CareerView, 'applica
           </li>
         ))}
       </ul>
+  );
+  return (
+    <Panel title={t.applications.title} testId="applications">
+      {waiting.length > 0 && list(waiting)}
+      {refused.length > 0 && (
+        <button type="button" className="plain more" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
+          {refused.length === 1 ? t.applications.refusedOnes.one : fill(t.applications.refusedOnes.many, { n: fmtNumber(refused.length) })}
+        </button>
+      )}
+      {isOpen && list(refused)}
     </Panel>
   );
 }
@@ -167,6 +186,20 @@ export function Applications({ applications, onDone }: Pick<CareerView, 'applica
 const SOME = 8;
 const FILTERS = ['any', 'cLevel', 'director', 'ceo'] as const;
 type Filter = (typeof FILTERS)[number];
+
+/** How large a company is, by its stage: what who looks for a post can tell at a glance. */
+const SIZE_OF: Record<Stage, 'small' | 'medium' | 'large'> = {
+  idea: 'small', seed: 'small', early: 'small', growth: 'medium', mature: 'large', decline: 'large',
+};
+const SIZES = ['any', 'small', 'medium', 'large'] as const;
+type Size = (typeof SIZES)[number];
+const SECTORS = Object.entries(it.sector).map(([value, label]) => ({ value, label }));
+
+/** One of each size in turn, as long as there are any: the small ones are not left at the end of a long list. */
+function inTurn(posts: OpenPostView[]): OpenPostView[] {
+  const bySize = (['small', 'medium', 'large'] as const).map((size) => posts.filter(({ stage }) => SIZE_OF[stage] === size));
+  return posts.flatMap((_, i) => bySize.flatMap((some) => some[i] ?? []));
+}
 
 function OpenPost({ post, career, onDone }: { post: OpenPostView; career: CareerView; onDone(done: string): void }) {
   const id = useId();
@@ -191,7 +224,7 @@ function OpenPost({ post, career, onDone }: { post: OpenPostView; career: Career
         name={named(t.apply.button, post)} describedBy={block === null ? undefined : id} disabled={block !== null}
         post={{ companyId, kind: post.kind, area: post.area }} companyName={companyName} career={career} onDone={onDone}
       />
-      {block !== null && <p className="quiet" id={id}>{blockText(block)}</p>}
+      {block !== null && <p className="quiet" id={id}>{blockText(block, companyId, career)}</p>}
       {block === null && rivals !== null && <p className="quiet">{rivals}</p>}
     </li>
   );
@@ -201,9 +234,13 @@ function OpenPosts({ career, onDone }: { career: CareerView; onDone(done: string
   const [filter, setFilter] = useState<Filter>('any');
   const [shown, setShown] = useState(SOME);
   const asked: OpenPostFilter = filter === 'any' ? null : filter;
+  const [size, setSize] = useState<Size>('any');
+  const [sectorIds, setSectors] = useState<string[]>([]);
   const { answer, failed } = useSimQuery<OpenPostView[]>('openPosts', asked);
-  // Those they may ask for first; the rest as the game has them.
-  const posts = [...(answer?.value ?? [])].sort((a, b) => Number(a.block !== null) - Number(b.block !== null));
+  const all = answer?.value ?? [];
+  const wanted = all.filter((post) => (size === 'any' || SIZE_OF[post.stage] === size) && (sectorIds.length === 0 || sectorIds.includes(post.sectorId)));
+  // Those they may ask for first.
+  const posts = [...inTurn(wanted.filter(({ block }) => block === null)), ...inTurn(wanted.filter(({ block }) => block !== null))];
   const left = posts.length - shown;
   return (
     <>
@@ -216,7 +253,32 @@ function OpenPosts({ career, onDone }: { career: CareerView; onDone(done: string
           setShown(SOME);
         }}
       />
-      {answer !== null && posts.length === 0 && <p className="quiet open-posts-none">{filter === 'ceo' ? t.search.noneToLead : t.search.none}</p>}
+      {filter !== 'ceo' && (
+        <div className="open-posts-filters">
+          <Segmented
+            label={t.search.size}
+            options={SIZES.map((value) => ({ value, label: t.search.sizes[value] }))}
+            value={size}
+            onChange={(value) => {
+              setSize(value);
+              setShown(SOME);
+            }}
+          />
+          <FilterMenu
+            label={t.search.sectors}
+            options={SECTORS}
+            chosen={sectorIds}
+            onChange={(chosen) => {
+              setSectors(chosen);
+              setShown(SOME);
+            }}
+          />
+          <p className="quiet">{t.search.sizesHelp}</p>
+        </div>
+      )}
+      {answer !== null && posts.length === 0 && (
+        <p className="quiet open-posts-none">{filter === 'ceo' ? t.search.noneToLead : all.length === 0 ? t.search.none : t.search.noneSuch}</p>
+      )}
       {answer === null && failed && <p className="quiet open-posts-none">{it.common.failed}</p>}
       {posts.length > 0 && (
         <ul className="open-posts" data-testid="open-posts">

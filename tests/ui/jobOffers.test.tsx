@@ -208,6 +208,9 @@ describe('an application', () => {
 
   test('says when the answer comes, what it waits for, and after a no why and from when to try again', async () => {
     await career(CAREER_WITH_OFFERS);
+    // The noes are folded away.
+    expect(list()).toHaveLength(2);
+    await press('1 candidatura respinta o ritirata');
     const [waiting, forTheHead, refused] = list();
     expect(waiting).toContain('Dirigente, Prodotto');
     expect(waiting).toContain('Risponde il 12 feb 2030');
@@ -219,6 +222,7 @@ describe('an application', () => {
   test('taken back says so, and not that the company said no', async () => {
     const refused = { why: 'withdrawn', againIso: '2031-02-01' } as const;
     await career({ ...CAREER, applications: [{ ...APPLICATIONS[0]!, answersIso: null, refused, rivals: null }] });
+    await press('1 candidatura respinta o ritirata');
     expect(list()[0]).toContain('Hai ritirato la candidatura. Potrai riprovare dal 1 feb 2031.');
     expect(list()[0]).not.toContain('Ha detto di no');
     clean();
@@ -257,6 +261,34 @@ describe('an application', () => {
     await confirm();
     expect(commands).toEqual([{ c: 'applyFor', post: { companyId: 95, kind: 'director', area: null } }]);
     clean();
+  });
+
+  test('the list can be narrowed by size and sector, and does not begin with giants alone', async () => {
+    const post = OPEN_POSTS[1]!;
+    const posts = (['mature', 'mature', 'growth', 'seed'] as const).map((stage, i) => ({
+      ...post, stage, companyId: 200 + i, companyName: `Azienda ${i}`, sectorId: i === 0 ? 'energy' : 'software',
+    }));
+    const { reply } = await career(CAREER, { posts });
+    fireEvent.click(screen.getByRole('button', { name: 'Vedi chi cerca qualcuno' }));
+    await settle();
+    await reply();
+    const rows = () => (screen.queryByTestId('open-posts') === null ? []
+      : within(screen.getByTestId('open-posts')).getAllByRole('listitem').map((li) => /Azienda \d/.exec(said(li))![0]));
+    expect(rows()).toEqual(['Azienda 3', 'Azienda 2', 'Azienda 0', 'Azienda 1']);
+    await press('Grandi');
+    expect(rows()).toEqual(['Azienda 0', 'Azienda 1']);
+    await press('Medie');
+    expect(rows()).toEqual(['Azienda 2']);
+    clean();
+  });
+
+  test('with as many waiting as there may be, says so and how many', async () => {
+    const elsewhere = [1, 2, 3].map((i) => ({ ...APPLICATIONS[0]!, id: 920 + i, companyId: 300 + i }));
+    const { reply } = await career({ ...CAREER, applications: elsewhere }, { posts: [{ ...OPEN_POSTS[1]!, block: 'pending' }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Vedi chi cerca qualcuno' }));
+    await settle();
+    await reply();
+    expect(said(screen.getByTestId('open-posts'))).toContain('Hai già 3 candidature in attesa');
   });
 
   test('says before asking what one post too many costs', async () => {
@@ -320,7 +352,7 @@ describe('the page of a company', () => {
     expect(commands).toEqual([{ c: 'applyFor', post: { companyId: 20, kind: 'cLevel', area: 'operations' } }]);
     await press('Candidati: Dirigente, Prodotto');
     await reply();
-    expect(said(dialog())).toContain('Non risulta che l’azienda stia cercando qualcuno per questo posto');
+    expect(said(dialog())).toContain('Adesso l’azienda non sta assumendo per questo posto');
   });
 
   test('of the head says that the answer waits for who has it to go', async () => {
@@ -333,7 +365,7 @@ describe('the page of a company', () => {
   test('says what is already open with that company in place of the buttons', async () => {
     await page({}, { ...FREE, applications: [{ ...APPLICATIONS[0]!, companyId: 20 }] });
     expect(names()).toEqual([]);
-    expect(said(screen.getByTestId('governance'))).toContain('Hai chiesto il posto di Dirigente, Prodotto: risponde il 12 feb 2030.');
+    expect(said(screen.getByTestId('governance'))).toContain('Hai chiesto il posto di dirigente per il prodotto: risponde il 12 feb 2030.');
     cleanup();
     await page({}, { ...FREE, offers: [{ ...OFFER, companyId: 20 }] });
     expect(names()).toEqual([]);
@@ -354,7 +386,7 @@ describe('the page of a company', () => {
         rules: RULES, career: CAREER, jobPreview: TAKEN,
       };
       await answerAll(client.asked, known);
-      expect(said(screen.getByTestId('seat-delegated'))).toContain('Tina Vero siede qui per te e vota come te.');
+      expect(said(screen.getByTestId('seat-delegated'))).toContain('Tina Vero siede qui per te. Vota sì a quello che chiedi tu; sul resto decide con la sua testa.');
       await press('Torna nel consiglio');
       await answerAll(client.asked, known);
       expect(client.asked).toEqual([]);
@@ -426,6 +458,14 @@ describe('what is told while the days pass', () => {
     expect(screen.queryByTestId('offer-notice')).toBeNull();
   });
 
+  test('an offer that does not stop time, come with something that does, is not given as the reason', async () => {
+    const w = await play();
+    await tick(w, true, [{ ...offered, stops: false } as TickNotice, lost]);
+    expect(screen.queryByTestId('pause-notice')).toBeNull();
+    expect(said(screen.getByTestId('offer-notice'))).not.toContain('in pausa');
+    expect(told()[0]).toContain('Il tempo è in pausa.');
+  });
+
   test('an offer no longer open is not told of any more', async () => {
     const w = await play();
     await tick(w, true, [offered]);
@@ -486,7 +526,7 @@ describe('what is told while the days pass', () => {
     vi.useFakeTimers();
     await tick(w, true, [lost], HEADER);
     expect(useStore.getState().speed).toBe(0);
-    expect(told()).toEqual(['Alfa ti ha tolto l’incarico: Amministratore delegato. Anche la tua fama ne risente. Il tempo è in pausa.']);
+    expect(told()).toEqual(['Alfa ti ha tolto l’incarico: amministratore delegato. Anche la tua fama ne risente. Il tempo è in pausa.']);
     await act(async () => vi.advanceTimersByTime(60_000));
     expect(told()).toHaveLength(1);
     await act(async () => useStore.getState().togglePause());
@@ -516,7 +556,7 @@ describe('what is told while the days pass', () => {
       { ...yes, post: 'cLevel', area: 'finance' }, { ...yes, companyId: 70, companyName: 'Sigma', post: 'director', area: null },
     ] }], HEADER);
     expect(told()).toEqual([
-      'Delta ha detto sì: da oggi è tuo il posto di Dirigente, Finanza.', 'Sigma ha detto sì: ora i soci votano se farti entrare in consiglio.',
+      'Delta ha detto sì: è tuo il posto di dirigente per la finanza.', 'Sigma ha detto sì: ora i soci votano se farti entrare in consiglio.',
     ]);
     fireEvent.click(within(screen.getAllByTestId('work-notice')[0]!).getByRole('button', { name: 'Chiudi' }));
     expect(told()).toHaveLength(1);

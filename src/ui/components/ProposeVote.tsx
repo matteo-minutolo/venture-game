@@ -35,7 +35,7 @@ function seatBlock(kind: ProposableKind, board: NonNullable<CompanyView['governa
   if (kind !== 'appointIndependent' && kind !== 'revokeIndependent') return null;
   if (board === null) return t.noBoard;
   if (kind === 'revokeIndependent') return board.seats.some((seat) => seat.kind === 'independent') ? null : t.noIndependent;
-  if (board.mine > 0) return t.alreadySeated;
+  if (board.mine > 0) return board.seats.some((seat) => seat.isMe) ? t.alreadySeated : t.alreadyTheirs;
   return board.seats.length < board.size ? null : t.noFreeSeat;
 }
 

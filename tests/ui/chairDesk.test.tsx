@@ -216,7 +216,7 @@ describe('the desk of the Chair', () => {
     await page(alfa({}));
     expect(desk().queryByRole('button', { name: 'Lascia la presidenza' })).toBeNull();
     fireEvent.click(desk().getByRole('button', { name: 'Lascia il consiglio' }));
-    expect(screen.getByRole('dialog').textContent).toContain('che vota per te. Potrai riprenderlo di persona finché avrai le azioni che ti danno il posto, ma non prima dei voti della prossima riunione.');
+    expect(screen.getByRole('dialog').textContent).toContain('che vota sì a quello che chiedi tu e sul resto decide con la sua testa. Potrai riprenderlo di persona finché avrai le azioni che ti danno il posto, ma non prima dei voti della prossima riunione.');
   });
 
   test.each([

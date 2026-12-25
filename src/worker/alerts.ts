@@ -105,9 +105,9 @@ export function workToday(w: World): Work {
 }
 
 /** The overload is told once, on the day they come to have too much to do, and not each time it gets worse. */
-function workNotices({ offers, setbacks, posts, answers, companies, focus }: Work, focusBefore: number): TickNotice[] {
+function workNotices(w: World, { offers, setbacks, posts, answers, companies, focus }: Work, focusBefore: number): TickNotice[] {
   const notices: TickNotice[] = [];
-  if (offers.length > 0) notices.push({ kind: 'jobOffer', offers });
+  if (offers.length > 0) notices.push({ kind: 'jobOffer', offers, stops: pausesForOffers(w) });
   if (setbacks.length > 0) notices.push({ kind: 'setback', setbacks });
   if (posts.length > 0) notices.push({ kind: 'postLost', posts });
   if (answers.length > 0) notices.push({ kind: 'applicationAnswered', answers });
@@ -123,7 +123,7 @@ export function workAfterCommand(w: World, before: Work): TickNotice[] {
     const known = told.map((line) => JSON.stringify(line));
     return lines.filter((line) => !known.includes(JSON.stringify(line)));
   };
-  return workNotices({
+  return workNotices(w, {
     offers: fresh(now.offers, before.offers), setbacks: fresh(now.setbacks, before.setbacks), posts: fresh(now.posts, before.posts),
     answers: fresh(now.answers, before.answers), companies: fresh(now.companies, before.companies), focus: now.focus,
   }, before.focus);
@@ -144,7 +144,7 @@ export function workAfterCommand(w: World, before: Work): TickNotice[] {
 export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boolean; notices: TickNotice[] } {
   const player = w.playerId;
   if (player === null) return { stops: false, notices: [] };
-  const work = workNotices(workToday(w), focusBefore);
+  const work = workNotices(w, workToday(w), focusBefore);
   const { autoPauseOnDecision, pauseThreshold } = w.settings;
   const counts = (companyId: Id) => autoPauseOnDecision && stake(w, companyId, player) >= pauseThreshold;
 
@@ -172,6 +172,6 @@ export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boo
   notices.push(...work);
   const asks = bids.length > 0 || work.some(({ kind }) => STOPPING.includes(kind));
   const stops = hasDecision || opened.some((r) => counts(r.companyId)) || (autoPauseOnDecision && asks)
-    || (pausesForOffers(w) && work.some(({ kind }) => kind === 'jobOffer'));
+    || work.some((n) => n.kind === 'jobOffer' && n.stops);
   return { stops, notices };
 }

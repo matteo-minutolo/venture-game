@@ -23,7 +23,8 @@ const t = it.decisions;
 /** The terms that were voted, if they are more than the kind itself says. */
 function termsOf({ summary }: MotionView): ReactNode {
   const { pricePerShare, targetAmount, total } = summary;
-  if (pricePerShare !== undefined) {
+  // New capital may have a price too, asked for by whoever leads the company: nobody makes an offer there.
+  if (pricePerShare !== undefined && targetAmount === undefined) {
     const words = { acquirer: <Acquirer summary={summary} />, price: fmtMoney(Number(pricePerShare)) };
     return <Sentence template={t.offered} words={words} />;
   }

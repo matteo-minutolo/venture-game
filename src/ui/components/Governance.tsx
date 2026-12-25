@@ -14,7 +14,7 @@ import { ApplyButton, refusedText } from './Applications';
 import { Link } from './Link';
 import { Fact, Panel } from './Panel';
 import { PersonLink } from './PersonLink';
-import { roleText } from './RoleList';
+import { roleInText, roleText } from './RoleList';
 import { Said } from './Said';
 import { Stars } from './Stars';
 
@@ -81,7 +81,7 @@ function Contact({ career, companyId }: { career: CareerView; companyId: Id }) {
       {refused !== null
         ? refusedText(refused, jobs.apply.saidNo)
         : answersIso === null ? jobs.apply.askedHead
-          : fill(jobs.apply.asked, { role: roleText(application), date: fmtDate(answersIso) })}
+          : fill(jobs.apply.asked, { role: roleInText(application), date: fmtDate(answersIso) })}
     </p>
   );
 }

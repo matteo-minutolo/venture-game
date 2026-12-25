@@ -45,9 +45,9 @@ export function courseCounts(w: World): boolean {
  */
 export function teamCounts(w: World): boolean {
   const { effects, execSalaryM, ceoPayM } = w.pack.params.team;
-  // Two of them are a weight and a level: they move nothing by themselves.
+  // Two are a weight and a fading: they move nothing by themselves.
   const moves = Object.entries(effects).some(
-    ([name, value]) => name !== 'chairFameWeight' && name !== 'fameGrowthUpTo' && value !== 0,
+    ([name, value]) => name !== 'chairFameWeight' && name !== 'productFadeM' && [value].flat().some((x) => x !== 0),
   );
   const pays = [...Object.values(execSalaryM), ...Object.values(ceoPayM)].some((pay) => pay !== 0);
   return moves || pays || courseCounts(w);

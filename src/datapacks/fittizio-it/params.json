@@ -57,8 +57,8 @@
   "model": {
     "baseGrowth": {
       "idea": 0,
-      "seed": 0,
-      "early": -0.022,
+      "seed": 0.004,
+      "early": -0.0215,
       "growth": -0.0185,
       "mature": -0.0028,
       "decline": -0.015
@@ -109,8 +109,8 @@
     "declineYoYThreshold": 0.08,
     "overheadM": {
       "idea": 300000,
-      "seed": 600000,
-      "early": 1500000,
+      "seed": 570000,
+      "early": 1450000,
       "growth": 4000000,
       "mature": 8000000,
       "decline": 1000000
@@ -359,7 +359,7 @@
       "perFame": 0.5,
       "slack": 0.25
     },
-    "execSalaryM": { "idea": 300000, "seed": 300000, "early": 500000, "growth": 1000000, "mature": 1800000, "decline": 800000 },
+    "execSalaryM": { "idea": 300000, "seed": 250000, "early": 500000, "growth": 1000000, "mature": 1800000, "decline": 800000 },
     "ceoPayM": { "idea": 0, "seed": 200000, "early": 450000, "growth": 1200000, "mature": 2500000, "decline": 1000000 },
     "salaryPerStar": 0.15,
     "livingShare": 0.7,
@@ -378,12 +378,12 @@
     "worldgenFilled": 0.7,
     "effects": {
       "commercialGrowth": 0.05,
-      "fameGrowth": 0.05,
-      "fameGrowthUpTo": 0.6,
+      "fameSalesY": [0, 0.1, 0.2, 0.3, 0.5],
       "operationsCosts": 0.1,
       "financeOverhead": 0.2,
       "financeRoundPrice": 0.1,
-      "productDriftM": 0.004,
+      "productDriftM": 0.04,
+      "productFadeM": 0.08,
       "fameConviction": 0.3,
       "chairFameWeight": 0.3
     },
@@ -425,6 +425,8 @@
       "resignedInCrisis": -0.05
     },
     "yearly": { "healthyCeo": 0.02, "doubled": 0.04, "richList": 0.02 },
+    "gainsShrinkAbove": 0.75,
+    "gainAtTop": 0.7,
     "richListPerCompany": 0.05,
     "chairShare": 0.5,
     "execShare": 0.25

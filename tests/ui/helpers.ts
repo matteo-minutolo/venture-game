@@ -17,7 +17,7 @@ export const HEADER: Header = {
 
 export const RULES: RulesView = {
   seed: 2027, taxRate: 0.26, lifestyles: [2_000_00, 4_000_00, 10_000_00], forcedSaleMonths: 3, lastMonth: 12, roundMinFill: 0.5, dealingCost: 0,
-  stakePerSeat: 0.2, seatRoundMinPart: 0.25, agendaThreshold: 0.1, attentionLimit: 100, teamCounts: true,
+  stakePerSeat: 0.2, seatRoundMinPart: 0.25, agendaThreshold: 0.1, attentionLimit: 100, teamCounts: true, fameSalesY: [0, 0.1, 0.2, 0.3, 0.5],
 };
 
 /** Seeks € 10,000 at € 10 a share, with 100,000 shares out. */
@@ -50,7 +50,7 @@ export function motion(change: Partial<MotionView> = {}): MotionView {
     decidedWithoutMe: null, waitsForMe: true,
     yesShare: 0, noShare: 0, summary: { ceoName: 'Ugo Riva', ceoStarsLow: 2, ceoStarsHigh: 4 }, status: 'open',
     voidWhy: null,
-    body: 'assembly', votingFromIso: '2027-01-01', waitsForMeeting: false, deferred: false, seats: null, heads: null,
+    body: 'assembly', votingFromIso: '2027-01-01', waitsForMeeting: false, deferred: false, askedByMost: false, seats: null, heads: null,
     myVotes: 0, boardVotes: null, heldForBoardVote: false,
     ...change,
   };

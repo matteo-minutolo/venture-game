@@ -10,7 +10,7 @@ import { addMonths } from './calendar';
 import { fameOf } from './fame';
 import { runwayMonths } from './financials';
 import {
-  aiVote, deferItem, holderFavours, isDecidingExit, isInTrouble, openMotion, pendingMotions, poorIsEnough,
+  addBacker, aiVote, deferItem, holderFavours, isDecidingExit, isInTrouble, openMotion, pendingMotions, poorIsEnough,
 } from './governance';
 import { skillStars } from './knowledge';
 import { canStillOffer } from './mna';
@@ -146,15 +146,19 @@ function openItems(w: World, c: Company, pending: Set<MotionKind>, rejections: R
 
 /**
  * The Chair run by the game puts off, once and where it may, each item whose voting
- * begins today and that it would vote against. A Chair who is the player, or sits
- * in the player's right, is left to decide.
+ * begins today and that it would vote against. The other directors run by the game who
+ * are for it ask, then and there, that it be voted (`Motion.backers`): with whoever put
+ * it on the table and their delegates, if they are most of those who sit the Chair may
+ * not. A Chair who is the player, or sits in the player's right, is left to decide.
  */
 function deferItems(w: World, c: Company): void {
   const chair = c.board!.chairId;
   if (chair === null) return;
   for (const m of pendingMotions(w, c.id)) {
     if (m.body !== 'board' || m.status !== 'open' || m.votingFromDay !== w.day || m.deferredOnce) continue;
-    if (aiBoardVote(w, m, chair) === 'no') deferItem(w, m.id, chair);
+    if (aiBoardVote(w, m, chair) !== 'no') continue;
+    for (const { personId } of c.board!.seats) if (aiBoardVote(w, m, personId) === 'yes') addBacker(w, m.id, personId);
+    deferItem(w, m.id, chair);
   }
 }
 

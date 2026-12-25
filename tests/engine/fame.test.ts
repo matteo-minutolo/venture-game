@@ -180,6 +180,37 @@ describe('fame', () => {
     expect(() => bumpFame(w, 9999, 0.2)).not.toThrow();
   });
 
+  it('gains shrink towards the top and losses do not: five stars take a long run of successes', () => {
+    const w = mkWorld(1);
+    const { gainsShrinkAbove: knee, gainAtTop, events } = w.pack.params.fame;
+    const after = (fame: number, change: number) => {
+      const p = famous(w, fame);
+      bumpFame(w, p, change);
+      return fameOf(w, p) - fame;
+    };
+    expect(after(knee - 0.2, 0.1)).toBeCloseTo(0.1, 12);
+    const steps = [0.76, 0.82, 0.88, 0.94].map((fame) => after(fame, 0.01));
+    for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeLessThan(steps[i - 1]!);
+    expect(after(0.999, 0.0001) / 0.0001).toBeCloseTo(gainAtTop, 2);
+    expect(after(0.95, -0.1)).toBeCloseTo(-0.1, 12);
+    // All at once or in small steps, it is the same.
+    const [once, often] = [famous(w, 0.5), famous(w, 0.5)];
+    bumpFame(w, once, 0.4);
+    for (let i = 0; i < 40; i++) bumpFame(w, often, 0.01);
+    expect(fameOf(w, often)).toBeCloseTo(fameOf(w, once), 10);
+    // From four stars, listing one company after another: it takes several to be shown with five, and one alone never does.
+    const star = famous(w, 0.75);
+    let listings = 0;
+    while (fameStars(fameOf(w, star)) < 5) {
+      bumpFame(w, star, events.ipo);
+      listings += 1;
+    }
+    expect(listings).toBeGreaterThanOrEqual(3);
+    // In a game begun before, gains do not shrink.
+    w.pack.params.fame.gainAtTop = 1;
+    expect(after(0.9, 0.05)).toBeCloseTo(0.05, 12);
+  });
+
   it('drifts slowly to the centre', () => {
     const w = noRichList(mkWorld(1));
     const [high, low] = [famous(w, 0.9), famous(w, 0.1)];

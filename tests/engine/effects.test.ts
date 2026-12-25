@@ -8,6 +8,7 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { dayFromIso, quarterStart } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { loadDataPack, sectorById } from '../../src/engine/datapack';
+import { fameSalesM } from '../../src/engine/fame';
 import { growthParts, monthlyCosts, stepCompanyMonth } from '../../src/engine/financials';
 import { aiEstimateValue, chooseTicket } from '../../src/engine/investors';
 import { AVERAGE_STARS, employeesSeen, stars } from '../../src/engine/knowledge';
@@ -85,27 +86,43 @@ describe('growth', () => {
   });
 
   it('a famous CEO or Chair brings customers', () => {
-    const { fameGrowth, chairFameWeight, fameGrowthUpTo: top } = world().pack.params.team.effects;
-    expect(top).toBeGreaterThan(0.3);
     const led = (fame: number) => {
       const w = world();
       const { c, ceo } = company(w);
       ceo.repIndustry = fame;
       return { w, c };
     };
-    const [famous, plain] = [led(top), led(0.3)];
-    expect(growthParts(famous.w, famous.c).fame - growthParts(plain.w, plain.c).fame)
-      .toBeCloseTo(fameGrowth * (top - 0.3), 12);
-    // Beyond that level more fame brings nothing more: everybody who would come has heard of them.
-    const star = led(1);
-    expect(growthParts(star.w, star.c).fame).toBe(growthParts(famous.w, famous.c).fame);
-    expect(growthParts(plain.w, plain.c).fame).toBeCloseTo(fameGrowth * (0.3 - plain.w.pack.params.fame.centre), 12);
+    const [famous, plain] = [led(1), led(0.3)];
+    const { chairFameWeight } = famous.w.pack.params.team.effects;
+    const more = fameSalesM(famous.w, 1) - fameSalesM(famous.w, 0.3);
+    expect(more).toBeGreaterThan(0);
+    expect(growthParts(famous.w, famous.c).fame - growthParts(plain.w, plain.c).fame).toBeCloseTo(more, 12);
+    // A leader of average fame leaves a company where it would be: only the differences move the world.
+    expect(plain.w.pack.params.fame.centre).toBe(0.3);
+    expect(growthParts(plain.w, plain.c).fame).toBe(0);
     // A famous Chair counts for their part of the lead fame.
-    const before = growthParts(plain.w, plain.c).fame;
     chair(plain.w, plain.c, 0.5);
-    expect(growthParts(plain.w, plain.c).fame - before).toBeCloseTo(fameGrowth * chairFameWeight * 0.2, 12);
+    expect(growthParts(plain.w, plain.c).fame).toBeCloseTo(fameSalesM(plain.w, 0.3 + chairFameWeight * 0.2) - fameSalesM(plain.w, 0.3), 12);
     const other = led(0.3);
-    expect(monthOf(famous.w, famous.c) - monthOf(other.w, other.c)).toBeCloseTo(fameGrowth * (top - 0.3), 7);
+    expect(monthOf(famous.w, famous.c) - monthOf(other.w, other.c)).toBeCloseTo(more, 7);
+  });
+
+  it('a year of sales follows the table of the owner: 0, 10, 20, 30, 50 per cent more than under a leader of one star', () => {
+    const { effects } = loadDataPack(rawFittizioIt).params.team;
+    expect(effects.fameSalesY).toEqual([0, 0.1, 0.2, 0.3, 0.5]);
+    /** What the sales of a young company grow by in a year, led by somebody of that fame; nobody becomes better known meanwhile. */
+    const year = (fame: number) => {
+      const w = world();
+      const { c, ceo } = company(w, { revenueM: 10 * REVENUE });
+      ceo.repIndustry = fame;
+      for (let month = 0; month < 12; month++) stepCompanyMonth(w, c);
+      return c.revenueM / (10 * REVENUE);
+    };
+    const unknown = year(0);
+    for (const [stars, more] of [[1, 0], [1.5, 0.05], [2, 0.1], [3, 0.2], [4, 0.3], [4.5, 0.4], [5, 0.5]] as const) {
+      const measured = year((stars - 1) / 4) / unknown - 1;
+      expect(Math.abs(measured - more), `${stars} stars: ${measured}`).toBeLessThan(0.02);
+    }
   });
 
   it('the course trades growth for cash', () => {
@@ -178,9 +195,9 @@ describe('growth', () => {
   });
 
   it('for a young company people can count more than the idea', () => {
-    const { model, team: { effects }, fame } = loadDataPack(rawFittizioIt).params;
-    // The best against the worst in everything: skill from 0.1 to 0.9, fame from the centre to where it stops counting.
-    const people = (model.ceoGrowth + effects.commercialGrowth) * 0.8 + effects.fameGrowth * (effects.fameGrowthUpTo - fame.centre);
+    const { model, team: { effects } } = loadDataPack(rawFittizioIt).params;
+    // The best against the worst in everything: skill from 0.1 to 0.9, fame from one star to four.
+    const people = (model.ceoGrowth + effects.commercialGrowth) * 0.8 + (1 + effects.fameSalesY[3]) ** (1 / 12) - 1;
     expect(people).toBeGreaterThan(model.qualityGrowth * 0.8);
     expect(model.traitWeight.seed).toBeGreaterThan(0);
   });
@@ -297,12 +314,21 @@ describe('costs and quality', () => {
 
   it('product raises quality over time', () => {
     const w = world();
-    const { productDriftM } = w.pack.params.team.effects;
+    const { productDriftM, productFadeM } = w.pack.params.team.effects;
     const { c } = company(w);
     inPost(w, c, 'product').skill = 1;
     for (let i = 0; i < 12; i++) stepCompanyMonth(w, c);
     expect(productDriftM).toBeGreaterThan(0);
-    expect(c.quality).toBeCloseTo(AVERAGE + 12 * productDriftM * 0.5, 12);
+    // What is added each month, less what fades of what was added before.
+    const work = (months: number) => (productDriftM / productFadeM) * 0.5 * (1 - (1 - productFadeM) ** months);
+    expect(c.quality).toBeCloseTo(AVERAGE + work(12), 12);
+    expect(c.polish).toBeCloseTo(work(12), 12);
+    // It comes to a limit, and goes back to the idea once somebody average is there.
+    for (let i = 0; i < 240; i++) stepCompanyMonth(w, c);
+    expect(c.quality).toBeCloseTo(AVERAGE + 0.5 * productDriftM / productFadeM, 6);
+    inPost(w, c, 'product').skill = AVERAGE;
+    for (let i = 0; i < 240; i++) stepCompanyMonth(w, c);
+    expect(c.quality).toBeCloseTo(AVERAGE, 6);
 
     const top = company(w, { quality: 0.979 });
     inPost(w, top.c, 'product').skill = 1;
@@ -312,6 +338,31 @@ describe('costs and quality', () => {
     inPost(w, bottom.c, 'product').skill = 0;
     for (let i = 0; i < 12; i++) stepCompanyMonth(w, bottom.c);
     expect(bottom.c.quality).toBe(0.02);
+  });
+});
+
+describe('a good head of the product against a poor one', () => {
+  /** What two companies the same in all else grow by in each of the first years, good over poor: the ninetieth and the tenth of a hundred of those at work. */
+  const years = (w0 = world) => [0.66, 0.29].map((skill) => {
+    const w = w0();
+    const { c } = company(w);
+    inPost(w, c, 'product').skill = skill;
+    const sales = [c.revenueM];
+    for (let month = 1; month <= 36; month++) {
+      stepCompanyMonth(w, c);
+      if (month % 12 === 0) sales.push(c.revenueM);
+    }
+    return sales.slice(1).map((s, i) => s / sales[i]!);
+  });
+
+  it('shows from the second year: a tenth to a fifth more on a year of sales, and little in the first', () => {
+    const [good, poor] = years();
+    const more = good!.map((growth, i) => growth / poor![i]! - 1);
+    expect(more[0]).toBeLessThan(0.1);
+    for (const later of more.slice(1)) {
+      expect(later).toBeGreaterThan(0.1);
+      expect(later).toBeLessThan(0.2);
+    }
   });
 });
 

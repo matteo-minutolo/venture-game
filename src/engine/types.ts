@@ -143,6 +143,8 @@ export interface Company {
   debt: Cents;
   /** 0..1, hidden. */
   quality: number;
+  /** The part of `quality` that is the work of whoever has looked after the product, above zero or below; hidden. */
+  polish: number;
   /**
    * What the market makes of the business for the name the company has, times what
    * its accounts say: 1 is neutral. It moves slowly (see `stepNameFactor`).
@@ -227,7 +229,7 @@ export interface Motion {
   votingFromDay: Day;
   deadlineDay: Day;
   deferredOnce: boolean;
-  /** Directors who asked for the item, ascending. */
+  /** Directors run by the game who asked for the item when its Chair would have put it off, ascending; not who put it on the table (see `isAskedByMost`). */
   backers: Id[];
   /** Position among the board items of the same company applied on the same day; 0 for the assembly. */
   order: number;

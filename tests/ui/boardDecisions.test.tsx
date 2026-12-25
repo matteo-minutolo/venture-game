@@ -110,11 +110,17 @@ describe('the decisions of the two bodies', () => {
     const [first, second] = screen.getAllByTestId('motion-card');
     expect(first!.textContent).toContain('Se ne discute nella riunione del 1 apr 2027.');
     expect(first!.textContent).not.toContain('Rinviato');
+    expect(first!.textContent).not.toContain('non può rinviarlo');
     expect(second!.textContent).toContain('Rinviato dal Presidente alla riunione del 1 lug 2027. Può farlo una volta sola.');
     // Nobody votes before the meeting: there is nothing to press.
     expect(within(first!).queryByRole('button', { name: 'Favorevole' })).toBeNull();
     expect(first!.textContent).toContain('Potrai votare dal giorno della riunione.');
     expect(commands).toEqual([]);
+  });
+
+  test('says that the Chair may not put off what most directors ask for', async () => {
+    await show(decisions({ board: [item({ waitsForMeeting: true, votingFromIso: '2027-04-01', askedByMost: true })] }));
+    expect(screen.getByTestId('motion-card').textContent).toContain('Lo chiede la maggioranza dei consiglieri: il Presidente non può rinviarlo.');
   });
 
   test('every new kind of decision has a title and an explanation', () => {

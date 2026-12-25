@@ -2,15 +2,20 @@
  * Saves made by the versions that were published, with their own engines: whatever
  * changes, they must open and go on. `v1` is of commit eaf46b6, `v2` of 7c29552:
  * both hold a player with eleven companies and one share for sale. `v4` is of 5237c85,
- * the last of layer 1, and `v5` of f7bf1d2, the last before companies had a team.
+ * the last of layer 1, `v5` of f7bf1d2, the last before companies had a team, and `v6` of
+ * f0413f1, the first with teams and boards.
  */
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { controllerOf, seatsOf } from '../../src/engine/board';
+import { fameSalesM } from '../../src/engine/fame';
+import { isBoardVoting } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
 import { applyCommand } from '../../src/engine/player';
 import { deserialize, SAVE_VERSION, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
+import type { World } from '../../src/engine/types';
 import { portfolioView } from '../../src/engine/views';
 
 const textOf = (name: string) =>
@@ -104,5 +109,54 @@ describe.each([
       expect(applyCommand(w, { c: 'cancelListing', listingId: id })).toEqual({ ok: true });
     }
   }, 30_000);
+});
+
+describe('a save of v6-f0413f1, whose boards did not follow the majority of the shares', () => {
+  const text = textOf('v6-f0413f1');
+  /** Whoever has more than half of the shares, on boards that are not voting: seats against size. */
+  const controlled = (w: World) => w.companyIds.map((id) => w.companies[id]!)
+    .filter((c) => c.board !== null && !isBoardVoting(w, c))
+    .flatMap((c) => {
+      const holder = controllerOf(c.shares, c.sharesOutstanding);
+      return holder === null ? [] : [2 * seatsOf(c, holder) > c.board!.size];
+    });
+
+  it('opens with all that was in it, and its boards follow the rule from that day', () => {
+    const raw = JSON.parse(text);
+    expect(raw.version).toBe(6);
+    expect(controlled(raw as World)).toContain(false);
+    const w = deserialize(text);
+    expect(w.version).toBe(SAVE_VERSION);
+    expect(controlled(w).length).toBeGreaterThan(5);
+    expect(controlled(w)).not.toContain(false);
+    expect(checkInvariants(w)).toEqual([]);
+    // Who sits where, who is new to the world to sit there, and what the player is told of it: nothing else has moved.
+    for (const key of ['version', 'roles', 'rng', 'nextId', 'playerNewsCount']) delete raw[key];
+    for (const c of Object.values<any>(raw.companies)) delete c.board;
+    // What fame brings is a table by stars now: the one that says what its numbers said, by month and against
+    // somebody of average fame, within a third of a per cent.
+    const { fameGrowth, fameGrowthUpTo } = raw.pack.params.team.effects;
+    expect([fameGrowth, fameGrowthUpTo]).toEqual([0.05, 0.6]);
+    for (let fame = 0; fame <= 1; fame += 0.05) {
+      const before = fameGrowth * (Math.min(fame, fameGrowthUpTo) - 0.3);
+      expect(Math.abs(fameSalesM(w, fame) - fameSalesM(w, 0.3) - before), `fame ${fame}`).toBeLessThan(0.0035);
+    }
+    expect(w.pack.params.fame.gainAtTop).toBe(1);
+    delete raw.pack.params.team.effects.fameGrowth;
+    delete raw.pack.params.team.effects.fameGrowthUpTo;
+    // Whoever left a seat has withdrawn their vote.
+    for (const m of Object.values<any>(raw.motions)) if (m.body === 'board' && m.status === 'open') delete m.votes;
+    expect(keeps(raw, w)).toBe(true);
+    expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
+  });
+
+  it('goes on for a year with its own numbers', () => {
+    const w = deserialize(text);
+    const { params } = structuredClone(w.pack);
+    advanceDays(w, 400);
+    expect(checkInvariants(w)).toEqual([]);
+    expect(w.pack.params).toEqual(params);
+    expect(controlled(w)).not.toContain(false);
+  }, 60_000);
 });
 /* eslint-enable @typescript-eslint/no-explicit-any */

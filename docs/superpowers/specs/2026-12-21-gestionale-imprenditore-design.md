@@ -91,6 +91,8 @@ Valgono per tutti i personaggi del mondo, non solo per il giocatore.
 ### Personaggio e dinastia **[Deciso, salvo dove indicato]**
 - Creazione libera: età, sesso, famiglia d'origine, istruzione, scuola, patrimonio. Ogni scelta ha conseguenze (capitale, contatti, competenze).
 - Sistema a punti che dichiara la difficoltà della partenza, come in CK3. **[Scelta mia, non contestata]**
+- **Fama di partenza.** **[Deciso, 24 dicembre 2026]** La creazione del personaggio stabilisce anche la fama iniziale, secondo la famiglia d'origine: chi nasce in una famiglia famosa parte in vantaggio, chi è sconosciuto parte da una stella. Più avanti la fama potrà venire anche dai social (strato 5). La fama porta clienti con la stessa tabella per tutti (progetto dello strato 2, §10).
+- **Famiglie e personaggi.** **[Deciso, 24 dicembre 2026]** Struttura delle famiglie, passaggi generazionali e modo di vedere i personaggi prendono spunto da Crusader Kings 3; alla morte si continua come figlio.
 - Matrimonio, figli, loro educazione, successione, passaggio delle quote. Alla morte del personaggio la partita prosegue con l'erede.
 - Anche le grandi famiglie del mondo funzionano così: ci si può alleare, imparentare, scontrare.
 
@@ -107,6 +109,10 @@ Fino a 10 partite parallele, ciascuna con 1 salvataggio automatico e 5 manuali, 
 6. **Mondo reale e rifinitura**: pacchetto di aziende, marchi e persone reali; cura grafica.
 
 **Strato 6, indicazioni del committente (22 dicembre 2026) [Deciso]:** reali le aziende quotate con valore di borsa sopra il miliardo (circa 5.500 nel mondo), con nome e logo veri, e i 100 maggiori investitori e proprietari del mondo; inventate tutte le altre aziende e persone, con nomi e loghi che prendono spunto da quelli veri. I dati e i loghi reali li raccoglie l'assistente. Il pacchetto reale non va mai nel deposito pubblico: dove conservarlo si decide all'inizio dello strato 6. Lo strumento per creare il logo delle proprie aziende è anticipato allo strato 2.
+
+**Il mondo si sceglie prima della partita [Deciso, 24 dicembre 2026]:** il file del mondo reale si carica in un passo a parte, prima di creare la partita. Fino allo strato 5 dà solo nomi, loghi e persone; nello strato 6 le società reali nascono alla creazione del mondo con i loro valori reali (ricavi, utile, dipendenti, valore di borsa, anno di fondazione, proprietari). Il file li conserva già da ora, dove si trovano.
+
+**Banche e assicurazioni [Deciso, 24 dicembre 2026]:** nello strato 6 il settore «Fintech e servizi finanziari» si divide in due, Fintech e Banche e assicurazioni, con conti propri (depositi, interessi, premi). Fino ad allora le banche reali del file stanno in Fintech.
 
 Ogni strato successivo avrà il proprio documento di progetto. Fino allo strato 6 il gioco usa un pacchetto di dati fittizio ma verosimile.
 

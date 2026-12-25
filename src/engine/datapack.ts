@@ -425,10 +425,13 @@ export interface TeamParams {
   effects: {
     /** Monthly growth per point of commercial skill. */
     commercialGrowth: number;
-    /** Monthly growth per point of lead fame above `fame.centre`. */
-    fameGrowth: number;
-    /** The lead fame beyond which more fame brings no more growth: a level, not an effect. */
-    fameGrowthUpTo: number;
+    /**
+     * Sales a young company makes more in a year for being led by somebody of 1, 2, 3, 4
+     * and 5 stars of fame, against one led by somebody of one star; in between, in between.
+     * Only the differences count: what a leader of average fame brings (`fame.centre`) is
+     * part of the growth of every company already.
+     */
+    fameSalesY: [number, number, number, number, number];
     /** Part of costs saved per point of operations skill. */
     operationsCosts: number;
     /** Part of overhead saved per point of finance skill. */
@@ -437,6 +440,12 @@ export interface TeamParams {
     financeRoundPrice: number;
     /** Quality gained a month per point of product skill. */
     productDriftM: number;
+    /**
+     * Part of what the work on the product has added, or lost, that fades each month: a
+     * product falls behind unless somebody keeps at it. So that work comes to at most
+     * `productDriftM / productFadeM` per point of skill, reached over the years. 0: it never fades.
+     */
+    productFadeM: number;
     /** Added to an investor's conviction per point of lead fame. */
     fameConviction: number;
     /** Weight of the Chair in lead fame; the rest is the CEO. */
@@ -509,6 +518,10 @@ export interface FameParams {
   };
   /** What a year brings: at the head of a healthy company, of one that doubled, among the richest. */
   yearly: { healthyCeo: number; doubled: number; richList: number };
+  /** Above this fame each gain adds less and less, down to `gainAtTop` of it at five stars; losses never shrink. */
+  gainsShrinkAbove: number;
+  /** The part of a gain that still counts at the very top; 1: gains never shrink. */
+  gainAtTop: number;
   /** The richest who gain fame each year: this many for each live company, one person at least. */
   richListPerCompany: number;
   /** Part of what an event changes for the CEO that goes to the Chair... */
@@ -894,12 +907,12 @@ const teamSchema: z.ZodType<TeamParams> = z.strictObject({
   worldgenFilled: fraction,
   effects: z.strictObject({
     commercialGrowth: nonNegative,
-    fameGrowth: nonNegative,
-    fameGrowthUpTo: fraction,
+    fameSalesY: z.tuple([nonNegative, nonNegative, nonNegative, nonNegative, nonNegative]),
     operationsCosts: fraction,
     financeOverhead: fraction,
     financeRoundPrice: fraction,
     productDriftM: nonNegative,
+    productFadeM: fraction,
     fameConviction: nonNegative,
     chairFameWeight: fraction,
   }),
@@ -941,6 +954,8 @@ const fameSchema: z.ZodType<FameParams> = z.strictObject({
     dismissedCeo: change, dismissedExec: change, resignedInCrisis: change,
   }),
   yearly: z.strictObject({ healthyCeo: change, doubled: change, richList: change }),
+  gainsShrinkAbove: z.number().min(0).lt(1),
+  gainAtTop: z.number().positive().max(1),
   richListPerCompany: z.number().positive(),
   chairShare: fraction,
   execShare: fraction,

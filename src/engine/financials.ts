@@ -3,7 +3,7 @@ import { monthsBetween } from './calendar';
 import { sectorPush } from './cycles';
 import { sectorById } from './datapack';
 import type { Sector } from './datapack';
-import { leadFame } from './fame';
+import { fameSalesM, leadFame } from './fame';
 import { stepMarketView, stepNameFactor } from './knowledge';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
@@ -46,8 +46,8 @@ export function growthParts(
     quality: p.qualityGrowth * (c.quality - AVERAGE),
     ceo: p.ceoGrowth * (leadSkill(w, c) - AVERAGE),
     commercial: effects.commercialGrowth * (areaSkill(w, c, 'commercial') - AVERAGE),
-    // Being known brings customers up to a point: beyond it, everybody who would come has heard of them.
-    fame: effects.fameGrowth * (Math.min(leadFame(w, c), effects.fameGrowthUpTo) - w.pack.params.fame.centre),
+    // Being known brings customers: more or less than somebody of average fame would.
+    fame: fameSalesM(w, leadFame(w, c)) - fameSalesM(w, w.pack.params.fame.centre),
     course: steers ? course[c.course].growthM : 0,
   };
 }
@@ -150,14 +150,20 @@ function updateStage(w: World, c: Company): void {
 
 /**
  * Whoever looks after the product makes it a little better each month, or lets it
- * slip: by thousandths, which reach the price only through what the market comes to
- * think of it.
+ * slip. What they have done fades a little each month too, so that it builds up over a
+ * couple of years to what they are worth and no further, and goes the same way once
+ * they have left: the idea the company was founded on stays under it. It reaches the
+ * price only through what the market comes to think of the product.
  */
 function improveProduct(w: World, c: Company): void {
-  const drift = w.pack.params.team.effects.productDriftM * (areaSkill(w, c, 'product') - AVERAGE);
-  if (drift === 0) return;
+  const { productDriftM, productFadeM } = w.pack.params.team.effects;
+  const change = productDriftM * (areaSkill(w, c, 'product') - AVERAGE) - productFadeM * c.polish;
+  if (change === 0) return;
   const [min, max] = QUALITY_RANGE;
-  c.quality = Math.min(max, Math.max(min, c.quality + drift));
+  const quality = Math.min(max, Math.max(min, c.quality + change));
+  // What does not fit between the ends of the scale is not added: it would not be there to fade.
+  c.polish += quality - c.quality;
+  c.quality = quality;
 }
 
 /** Advances a company by one month; cash may go negative. */

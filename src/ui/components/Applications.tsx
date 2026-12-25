@@ -210,7 +210,7 @@ function OpenPosts({ career, onDone }: { career: CareerView; onDone(done: string
           setShown(SOME);
         }}
       />
-      {answer !== null && posts.length === 0 && <p className="quiet open-posts-none">{t.search.none}</p>}
+      {answer !== null && posts.length === 0 && <p className="quiet open-posts-none">{filter === 'ceo' ? t.search.noneToLead : t.search.none}</p>}
       {answer === null && failed && <p className="quiet open-posts-none">{it.common.failed}</p>}
       {posts.length > 0 && (
         <ul className="open-posts" data-testid="open-posts">

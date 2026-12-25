@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Id } from '../../engine/types';
 import type { ChallengeView, CompanyView, DecisionsView, NewsView, SetbackView, SureCost } from '../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtNumber } from '../../i18n/format';
+import { fmtDate, fmtNumber, fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { areaInText, challenge as c, setback as t } from '../../i18n/mandate';
 import { setbackText } from '../../i18n/setbacks';
@@ -46,9 +46,9 @@ function costText({ once, monthly }: SureCost, executive: string | undefined): s
   const { none, atOnce, forMonths, forOneMonth, whileThere, somebody } = t.cost;
   const parts = monthly.map(({ amount, months }) =>
     fill(months === null ? whileThere : months === 1 ? forOneMonth : forMonths, {
-      amount: fmtExactMoney(amount), n: fmtNumber(months ?? 0), executive: executive ?? somebody,
+      amount: fmtPay(amount), n: fmtNumber(months ?? 0), executive: executive ?? somebody,
     }));
-  if (once > 0) parts.unshift(fill(atOnce, { amount: fmtExactMoney(once) }));
+  if (once > 0) parts.unshift(fill(atOnce, { amount: fmtPay(once) }));
   return parts.length === 0 ? none : `${t.cost.sure} ${parts.join(t.cost.and)}.`;
 }
 

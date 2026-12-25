@@ -1362,9 +1362,9 @@ export const it = {
     paused: 'Il gioco è in pausa: c’è una decisione da prendere',
     seatNotice: {
       gained: 'Hai ottenuto un posto nel consiglio di {company}.',
-      more: 'Hai un posto in più nel consiglio di {company}: ora sono {seats}.',
+      more: 'Hai più posti nel consiglio di {company}: ora sono {seats}.',
       lost: 'Hai perso il posto nel consiglio di {company}.',
-      fewer: 'Hai un posto in meno nel consiglio di {company}: ora ne hai {seats}.',
+      fewer: 'Hai meno posti nel consiglio di {company}: ora ne hai {seats}.',
       toCompany: 'Vai all’azienda',
     },
     open: 'Apri Decisioni',
@@ -1778,6 +1778,8 @@ export const it = {
     /** In a sentence: what an executive looks after. */
     area: { finance: 'la finanza', operations: 'le operazioni', commercial: 'le vendite', product: 'il prodotto' },
     courseChanged: '{company} cambia rotta: ora punta {course}.',
+    setbackOpened: 'Un imprevisto in {company}: «{setback}».',
+    setbackEnded: { good: 'Si chiude bene l’imprevisto in {company}: «{setback}».', bad: 'Si chiude male l’imprevisto in {company}: «{setback}».' },
     /** In a sentence, after «ora punta». */
     course: { growth: 'a crescere in fretta', balance: 'a crescere senza forzare la cassa', profit: 'a fare utile' },
     chairElected: 'Il consiglio di {company} elegge Presidente {person}.',

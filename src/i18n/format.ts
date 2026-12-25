@@ -65,7 +65,7 @@ export function fmtExactMoney(c: Cents): string {
   return `${sign(c)}${EUR}${digits(c / EURO, c % EURO === 0 ? 0 : 2)}`;
 }
 
-/** What somebody is paid a month: to the euro, for its cents come from a percentage and say nothing. */
+/** What somebody is paid, or what something costs, a month: to the euro, for its cents come from a percentage and say nothing. */
 export const fmtPay = (c: Cents): string => fmtExactMoney(Math.round(c / 100) * 100);
 
 /** Without the currency, for the axis of a chart. */

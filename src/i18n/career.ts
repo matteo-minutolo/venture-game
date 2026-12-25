@@ -245,6 +245,8 @@ const jobs = {
     /** Under what a post pays before tax. */
     net: '{amount} in tasca',
     none: 'Oggi nessuna azienda cerca qualcuno per questi posti.',
+    /** Of the head: no company says beforehand that it will change. */
+    noneToLead: 'Nessuna azienda annuncia che cambierà chi la guida. Se ne vuoi guidare una, candidati dalla sua scheda: ti risponde quando il posto si libera.',
     more: 'Mostra altri {n}',
   },
   apply: {
@@ -268,7 +270,7 @@ const jobs = {
     block: applyBlock,
     /** On the page of a company, in place of the buttons. */
     asked: 'Hai chiesto il posto di {role}: risponde il {date}.',
-    askedHead: 'Hai chiesto di guidarla: risponde quando chi la guida se ne va.',
+    askedHead: 'Hai chiesto di guidarla: risponde quando chi la guida se ne va, o quando il consiglio lo sostituisce.',
     saidNo: 'Ha detto di no alla tua candidatura: {why}. Potrai riprovare dal {date}.',
     offered: 'Ti offre un posto: {role}.',
   },

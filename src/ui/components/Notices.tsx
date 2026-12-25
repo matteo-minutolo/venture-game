@@ -202,7 +202,7 @@ function WorkNotices() {
         {workText(one)}
         {one.stopped && <Stopped />}
       </p>
-      {one.kind === 'shortOfCash' ? (
+      {one.kind === 'shortOfCash' || (one.kind === 'answer' && one.outcome === 'accepted') ? (
         <Link to="company" params={{ companyId: one.companyId }} className="control">
           {t.seatNotice.toCompany}
         </Link>

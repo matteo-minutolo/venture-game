@@ -21,15 +21,13 @@ const AREAS: ExecArea[] = ['finance', 'operations', 'commercial', 'product'];
 /** As many as can be compared at a glance. */
 const MOST = 5;
 
-/** To the euro: pay follows the stars by a formula, and its cents say nothing. */
-const payText = (payM: number) => fmtPay(payM);
-
 function hiring(company: CompanyRow, area: ExecArea, { person, payM }: CandidateView): Proposal {
   const words = { name: person.name, company: company.name, area: areaInText[area] };
   return {
     title: fill(tc.confirm, words),
     text: fill(tc.text, words),
-    facts: payM > 0 ? [{ label: tc.pay, value: payText(payM) }] : [],
+    facts: payM > 0 ? [{ label: tc.pay, value: fmtPay(payM) }] : [],
+    ...(!company.listed && company.stage !== 'mature' && company.stage !== 'decline' && { note: tc.mayGiveShares }),
     command: { c: 'hireExec', companyId: company.id, area, personId: person.id },
     quiet: true,
     refusals: { ...mandate.block, noCash: mandate.blockOf.hire!.noCash, notAllowed: tc.gone, notFound: tc.gone, postTaken: tc.gone },
@@ -81,7 +79,7 @@ function Candidates({ company, area, onDone }: { company: CompanyRow; area: Exec
                 <td>
                   <Stars {...ability} />
                 </td>
-                <td className="num">{payM > 0 ? payText(payM) : it.common.none}</td>
+                <td className="num">{payM > 0 ? fmtPay(payM) : it.common.none}</td>
                 <td>
                   <ProposalButton label={tc.hire} name={fill(tc.hireName, { name: person.name })} proposal={hiring(company, area, candidate)} onDone={onDone} />
                 </td>

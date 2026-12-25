@@ -240,7 +240,7 @@ describe('a seat on a board', () => {
     };
     await tick(w, false, [seats]);
     expect(screen.getAllByTestId('seat-notice').map((n) => n.querySelector('p')!.textContent)).toEqual([
-      'Hai un posto in meno nel consiglio di Alfa: ora ne hai 1.', 'Hai un posto in più nel consiglio di Beta: ora sono 2.',
+      'Hai meno posti nel consiglio di Alfa: ora ne hai 1.', 'Hai più posti nel consiglio di Beta: ora sono 2.',
     ]);
   });
 

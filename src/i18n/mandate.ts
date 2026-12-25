@@ -103,6 +103,8 @@ export const mandate = {
     hireName: 'Assumi: {name}',
     confirm: 'Assumi {name}?',
     text: '{name} comincia oggi a {company}, area {area}. Il compenso lo paga l’azienda ogni mese.',
+    /** In a private company that is not yet mature. */
+    mayGiveShares: 'Un’azienda ancora giovane a volte dà anche qualche azione nuova a chi arriva: in quel caso la quota di tutti scende un po’.',
     gone: 'Adesso non si può: forse quella persona non è più disponibile, o il posto è stato preso.',
     done: '{name} lavora ora per l’azienda.',
   },

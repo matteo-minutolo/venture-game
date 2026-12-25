@@ -57,7 +57,7 @@ describe('the dialog of the logo', () => {
     fireEvent.keyDown(screen.getByRole('application'), { key: 'Escape' });
     expect(onCancel).not.toHaveBeenCalled();
     expect(screen.getByRole('alertdialog').textContent).toContain('Vuoi uscire senza salvare il logo?');
-    fireEvent.click(button('Continua a disegnare'));
+    fireEvent.click(button('Resta qui'));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     fireEvent.keyDown(screen.getByRole('application'), { key: 'Escape' });
     fireEvent.click(screen.getAllByRole('button', { name: 'Esci senza salvare' })[0]!);

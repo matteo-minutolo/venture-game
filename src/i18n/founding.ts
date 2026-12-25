@@ -3,7 +3,7 @@ export const founding = {
   born: 'Un’idea nasce tutta tua. Quanto è buona lo capirai lavorandoci.',
   /** Only where `lockMonths` is not 0. */
   noSelling: 'Chi fonda non vende le sue quote finché l’azienda è un’idea o muove i primi passi, al massimo per {time}.',
-  worth: 'Fino al primo investitore vale quanto ci hai messo.',
+  worth: 'Fino al primo investitore l’azienda vale quanto ci hai messo.',
   closing: 'Per chiudere serve anche il sì della maggioranza degli altri soci.',
   /** On the shares of a company the player has founded, where they would sell them. */
   locked: '{shares} non si possono ancora vendere: l’azienda l’hai fondata tu ed è appena nata. Potrai farlo quando sarà cresciuta, al più tardi dal {date}.',
@@ -13,7 +13,7 @@ export const founding = {
   notHere: 'In questa partita non si possono fondare aziende.',
   tooPoor: 'Con i soldi che hai non puoi ancora fondare un’azienda: servono almeno {amount}.',
   /** Said once it is there. */
-  done: 'Hai fondato {name}. In bocca al lupo!',
+  done: 'Hai fondato {name}: in bocca al lupo!',
 
   steps: {
     label: 'I quattro passi',
@@ -42,16 +42,20 @@ export const founding = {
   },
 
   logo: {
-    lead: 'Fatti per {name}. Scegline uno, o fallo come vuoi tu: potrai cambiarlo anche dopo.',
+    lead: 'Fatti per {name}: scegline uno, o fallo come vuoi tu. Potrai cambiarlo anche dopo.',
     legend: 'Proposte di logo',
     option: 'Proposta {n}',
-    mine: 'Il tuo logo',
+    /** The last one the player has made, by hand or in words. */
+    mine: 'Il tuo',
+    /** One chosen among proposals no longer on show. */
+    earlier: 'Scelto prima',
     others: 'Altre proposte',
     draw: 'Disegnalo tu',
     drawHelp: 'Cambia figure, scritte e colori del logo scelto.',
     describe: 'Descrivilo a parole',
     describeHelp: 'Scrivi che cosa immagini: ti proponiamo otto loghi.',
-    renamed: 'Ora l’azienda si chiama {name}, ma questo logo l’hai scelto per {old}.',
+    renamed: 'Ora l’azienda si chiama {name}, ma questo logo l’hai scelto per {old}: può avere ancora il nome di prima.',
+    otherSector: 'Ora il settore è {sector}, ma questo logo l’hai scelto per {old}.',
     keep: 'Tieni questo logo',
     redo: 'Fanne uno nuovo',
     answer: 'Decidi se tenere il logo o farne uno nuovo.',
@@ -66,7 +70,7 @@ export const founding = {
     retry: 'Riprova',
     close: 'Chiudi',
     leave: 'Vuoi uscire senza salvare il logo?',
-    stay: 'Continua a disegnare',
+    stay: 'Resta qui',
     leaveNow: 'Esci senza salvare',
   },
 
@@ -84,6 +88,7 @@ export const founding = {
     cardOf: 'La scheda di {name}',
     none: 'Questo mese nessuno è disposto a guidarla. Puoi farlo tu, o riprovare il mese prossimo.',
     missing: 'Scegli chi guida l’azienda.',
+    changed: '{name} ha cambiato quello che chiede: guarda le nuove condizioni, poi scegli.',
     gone: '{name} non è più disponibile: scegli di nuovo.',
     failed: 'Non riesco a sapere chi verrebbe. Riprova tra poco.',
   },
@@ -102,19 +107,22 @@ export const founding = {
     orMore: 'almeno {time}',
     underMonth: 'meno di un mese',
     missing: 'Scrivi quanti soldi ci metti.',
+    wrong: 'Correggi l’importo.',
     pool: 'Quote da tenere per i dirigenti',
     poolHelp: 'Restano tue finché non assumi un dirigente: allora una parte va a chi arriva. Con le quote è più facile convincere i bravi.',
     owns: 'Che cosa avrai',
-    ownsAll: 'Tutte le quote di {name}.',
-    ownsPart: '{mine} delle quote di {name}. L’altro {theirs} passa a {leader} il giorno dopo.',
-    ownsPool: 'Di queste, il {part} è da parte per i dirigenti.',
+    /** Counted as on the card. */
+    ownsPart: 'Quote tue: {part}.',
+    ownsPool: 'Quote per i dirigenti: {part}. Finché non le dai, contano come tue.',
+    ownsLeader: 'Quote di {leader}: {part}, dal giorno dopo.',
     quality: 'Quanto è buona l’idea lo capirai strada facendo.',
     left: '{amount} ancora in tasca.',
     leftNone: 'Niente più in tasca: ci hai messo tutto.',
     risks: 'Che cosa rischi',
     loseAll: 'Se l’azienda resta senza soldi, perdi tutti i {amount} che ci metti.',
     fees: '{amount} di spese non tornano comunque.',
-    tired: 'Hai troppi incarichi: da solo renderai meno, {part} di ora.',
+    pays: 'L’azienda paga {amount} al mese a {leader}.',
+    tired: 'Avrai troppi incarichi: in ognuno renderai solo {part} di quanto rendi oggi.',
     salary: 'Perdi il tuo stipendio base di {amount} al mese.',
     control: 'Se cedi metà delle quote o più, gli altri soci possono mettere qualcun altro a guidarla.',
   },

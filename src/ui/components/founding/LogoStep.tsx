@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { founding } from '../../../i18n/founding';
-import { fill } from '../../../i18n/it';
+import { fill, it } from '../../../i18n/it';
 import type { LayeredLogo } from '../../../logos/v2/model';
 import { LogoDialog } from '../LogoDialog';
-import { PROPOSALS } from './draft';
+import { isForAnother, PROPOSALS } from './draft';
 import type { Draft } from './draft';
 import type { LogoKit } from './useLogoKit';
 
@@ -26,41 +26,54 @@ interface Props {
 }
 
 export function LogoStep({ draft, name, sectorId, seed, shown, kit, onChange }: Props) {
-  const { page, chosen } = draft;
+  const { page, chosen, mine, earlier } = draft;
   const [opened, setOpened] = useState<'draw' | 'describe' | null>(null);
   const { generateLogo, LayeredMark } = kit;
   const proposals = useMemo(
     () => Array.from({ length: PROPOSALS }, (_, i) => generateLogo(seed, page * PROPOSALS + i, name, sectorId)),
     [generateLogo, seed, page, name, sectorId],
   );
-  const choose = (logo: LayeredLogo) => onChange({ chosen: { logo, name } });
-  // One drawn by hand, or chosen among others, takes the first place.
-  const isOutside = chosen !== null && !proposals.some((logo) => isSame(logo, chosen.logo));
-  const options = isOutside
-    ? [{ label: t.mine, logo: chosen.logo }, ...proposals.slice(0, -1).map((logo, i) => ({ label: fill(t.option, { n: String(i + 1) }), logo }))]
-    : proposals.map((logo, i) => ({ label: fill(t.option, { n: String(i + 1) }), logo }));
+  const isOneOf = (logo: LayeredLogo, others: (LayeredLogo | null)[]) => others.some((other) => other !== null && isSame(logo, other));
+  // Whatever is chosen stays on show: also one of proposals that have given way to others.
+  const kept = chosen !== null && !isOneOf(chosen.logo, [mine, ...proposals]) ? chosen.logo : earlier;
+  const own = [
+    ...(mine === null ? [] : [{ label: t.mine, logo: mine, isOwn: true }]),
+    ...(kept === null ? [] : [{ label: t.earlier, logo: kept, isOwn: true }]),
+  ];
+  const options = [
+    ...own,
+    ...proposals.slice(0, PROPOSALS - own.length).map((logo, i) => ({ label: fill(t.option, { n: String(i + 1) }), logo, isOwn: false })),
+  ];
+  const choose = (logo: LayeredLogo) => onChange({ chosen: { logo, name, sectorId }, earlier: kept });
+  /** The one on show counts as chosen, even if nothing was ever pressed: it is what the player is leaving behind. */
+  const askOthers = () => onChange({
+    page: page + 1, chosen: chosen ?? { logo: shown, name, sectorId }, earlier: isOneOf(shown, [mine]) ? kept : shown,
+  });
   const at = options.findIndex(({ logo }) => isSame(logo, shown));
   return (
     <>
-      {chosen !== null && chosen.name !== name && (
+      {chosen !== null && isForAnother(chosen, name, sectorId) && (
         <div className="found-renamed" role="group" aria-labelledby="found-renamed">
-          <p id="found-renamed">{fill(t.renamed, { name, old: chosen.name })}</p>
+          <p id="found-renamed">
+            {chosen.name !== name ? fill(t.renamed, { name, old: chosen.name })
+              : fill(t.otherSector, { sector: it.sector[sectorId] ?? sectorId, old: it.sector[chosen.sectorId] ?? chosen.sectorId })}
+          </p>
           <button type="button" className="control" onClick={() => choose(chosen.logo)}>{t.keep}</button>
-          <button type="button" className="control" onClick={() => onChange({ chosen: null, page: 0 })}>{t.redo}</button>
+          <button type="button" className="control" onClick={() => onChange({ chosen: null, earlier: null, page: 0 })}>{t.redo}</button>
         </div>
       )}
       <div className="found-row">
         <p className="quiet">{fill(t.lead, { name })}</p>
-        <button type="button" className="control" onClick={() => onChange({ page: page + 1 })}>{t.others}</button>
+        <button type="button" className="control" onClick={askOthers}>{t.others}</button>
       </div>
       <fieldset className="found-set">
         <legend className="found-unseen">{t.legend}</legend>
         <div className="found-logos">
-          {options.map(({ label, logo }, i) => (
+          {options.map(({ label, logo, isOwn }, i) => (
             <label key={label} className={i === at ? 'found-card chosen' : 'found-card'}>
               <input type="radio" name="found-logo" aria-label={label} checked={i === at} onChange={() => choose(logo)} />
               <LayeredMark logo={logo} size={SIDE} />
-              {isOutside && i === 0 && <span className="quiet" aria-hidden="true">{label}</span>}
+              {isOwn && <span className="quiet" aria-hidden="true">{label}</span>}
             </label>
           ))}
         </div>
@@ -82,7 +95,9 @@ export function LogoStep({ draft, name, sectorId, seed, shown, kit, onChange }: 
           initial={shown}
           startWith={opened}
           onSave={(logo) => {
-            choose(logo);
+            // Taken as it was, it is not one of theirs.
+            if (!isSame(logo, shown)) onChange({ mine: logo, chosen: { logo, name, sectorId }, earlier: kept });
+            else choose(logo);
             setOpened(null);
           }}
           onCancel={() => setOpened(null)}

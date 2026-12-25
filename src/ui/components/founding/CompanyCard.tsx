@@ -4,7 +4,7 @@ import { founding } from '../../../i18n/founding';
 import type { LayeredLogo } from '../../../logos/v2/model';
 import { Fact } from '../Panel';
 import { SectorTag, StageTag } from '../Tags';
-import { fmtPermille, lastsText, netOf, poolOf } from './draft';
+import { fmtPermille, lastsText, mineOf, netOf, poolOf } from './draft';
 import type { Draft, MoneyMonths } from './draft';
 import type { LogoKit } from './useLogoKit';
 
@@ -30,7 +30,7 @@ export function CompanyCard({ view, draft, sector, leader, months, logo, kit }: 
   const toChoose = <span className="quiet">{t.toChoose}</span>;
   const pool = poolOf(draft, view);
   const parts = [
-    { key: 'mine', label: t.mine, permille: 1000 - pool - (leader?.sharesPermille ?? 0) },
+    { key: 'mine', label: t.mine, permille: mineOf(draft, view, leader) },
     ...(leader === null ? [] : [{ key: 'leader', label: leader.person.name, permille: leader.sharesPermille }]),
     ...(pool === 0 ? [] : [{ key: 'pool', label: t.pool, permille: pool }]),
   ];
@@ -50,7 +50,8 @@ export function CompanyCard({ view, draft, sector, leader, months, logo, kit }: 
         <Fact label={t.leader}>{lead === 'me' ? t.me : leader?.person.name ?? toChoose}</Fact>
         <Fact label={t.cash}>{capital === null ? toChoose : <span className="num">{fmtMoney(netOf(capital, view))}</span>}</Fact>
         <Fact label={t.lasts}>
-          {capital === null ? toChoose : <span className="num">{lasts}</span>}
+          {/* It depends on the pay of who leads it. */}
+          {capital === null || !isLed ? toChoose : <span className="num">{lasts}</span>}
         </Fact>
       </dl>
       {draft.reached >= 2 && isLed && (

@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import type { FoundingSector, FoundingView, LeaderView } from '../../../engine/viewTypes';
-import { fmtMoney, fmtPay, fmtPctWithArticle } from '../../../i18n/format';
+import { fmtExactMoney, fmtMoney, fmtNumber, fmtPay, fmtPctWithArticle } from '../../../i18n/format';
 import { founding } from '../../../i18n/founding';
 import { fill } from '../../../i18n/it';
 import { AmountInput } from '../AmountInput';
 import { Segmented } from '../Segmented';
-import { fmtPermille, lastsText, monthsText, netOf, poolChoices, poolOf, readyAmounts, spendM, useMoneyMonths } from './draft';
+import { fmtPermille, lastsText, mineOf, monthsText, netOf, poolChoices, poolOf, readyAmounts, spendM, useMoneyMonths } from './draft';
 import type { Draft, MoneyMonths } from './draft';
 
 const t = founding.money;
 /** With less than this there is hardly the time to find investors. */
 const FEW_MONTHS = 6;
+const EURO = 100;
 
 interface Props {
   view: FoundingView;
@@ -19,8 +20,6 @@ interface Props {
   draft: Draft;
   /** That the money lasts. */
   months: MoneyMonths;
-  /** Without the spaces around it. */
-  name: string;
   onChange(part: Partial<Draft>): void;
 }
 
@@ -39,7 +38,7 @@ function Ready({ amount, sector, leader, isChosen, isOut, onChoose }: Pick<Props
 
 function Amount({ view, sector, leader, draft, months, onChange }: Props) {
   // Written by a button, the field begins again from there.
-  const [written, setWritten] = useState({ times: 0, amount: draft.capital });
+  const [written, setWritten] = useState({ times: 0, text: draft.amountText });
   const { capital } = draft;
   const isShort = months !== null && months !== 'unknown' && months.months < FEW_MONTHS;
   const lasts = () => {
@@ -54,12 +53,13 @@ function Amount({ view, sector, leader, draft, months, onChange }: Props) {
       <AmountInput
         key={written.times}
         label={t.amount}
-        hint={<span className="quiet num">{fill(t.have, { amount: fmtMoney(view.cash) })}</span>}
+        hint={<span className="quiet num">{fill(t.have, { amount: fmtExactMoney(Math.floor(view.cash / EURO) * EURO) })}</span>}
         available={view.cash}
         check={(value) => (value < sector.minCapital ? fill(t.atLeast, { amount: fmtMoney(sector.minCapital) }) : null)}
-        initial={written.amount === null ? undefined : written.amount / 100}
+        initialText={written.text}
         echo={(value) => fill(t.arrives, { net: fmtMoney(netOf(value, view)), cost: fmtMoney(value - netOf(value, view)) })}
         onValid={(value) => onChange({ capital: value })}
+        onText={(amountText) => onChange({ amountText })}
       />
       <div className="found-picks" role="group" aria-label={t.picks}>
         {readyAmounts(sector).map((amount) => (
@@ -70,7 +70,7 @@ function Amount({ view, sector, leader, draft, months, onChange }: Props) {
             leader={leader}
             isChosen={capital === amount}
             isOut={amount > view.cash}
-            onChoose={() => setWritten({ times: written.times + 1, amount })}
+            onChoose={() => setWritten({ times: written.times + 1, text: fmtNumber(amount / EURO) })}
           />
         ))}
       </div>
@@ -82,23 +82,25 @@ function Amount({ view, sector, leader, draft, months, onChange }: Props) {
 }
 
 /** What they will have and what they may lose, before the button that does it. */
-function Summary({ view, leader, draft, name }: Props & { draft: Draft & { capital: number } }) {
+function Summary({ view, leader, draft }: Props & { draft: Draft & { capital: number } }) {
   const { cash, lead, lockMonths } = view;
   const { capital } = draft;
   const pool = poolOf(draft, view);
   const isTired = leader === null && lead.after > lead.limit;
+  const mine = mineOf(draft, view, leader);
+  const isAllMine = mine === 1000;
   const has = [
-    leader === null ? fill(t.ownsAll, { name }) : fill(t.ownsPart, {
-      mine: fmtPermille(1000 - leader.sharesPermille), name, theirs: fmtPermille(leader.sharesPermille), leader: leader.person.name,
-    }),
+    isAllMine ? founding.born : fill(t.ownsPart, { part: fmtPermille(mine) }),
+    leader !== null && fill(t.ownsLeader, { leader: leader.person.name, part: fmtPermille(leader.sharesPermille) }),
     pool > 0 && fill(t.ownsPool, { part: fmtPermille(pool) }),
     cash === capital ? t.leftNone : fill(t.left, { amount: fmtMoney(cash - capital) }),
     founding.worth,
-    leader === null ? founding.born : t.quality,
+    !isAllMine && t.quality,
   ];
   const risks = [
     `${fill(t.loseAll, { amount: fmtMoney(capital) })} ${fill(t.fees, { amount: fmtMoney(capital - netOf(capital, view)) })}`,
     lockMonths > 0 && fill(founding.noSelling, { time: monthsText(lockMonths) }),
+    leader !== null && fill(t.pays, { amount: fmtPay(leader.payM), leader: leader.person.name }),
     leader === null && lead.salaryLost > 0 && fill(t.salary, { amount: fmtPay(lead.salaryLost) }),
     isTired && fill(t.tired, { part: fmtPctWithArticle(lead.focusAfter / lead.focus) }),
     leader === null && t.control,

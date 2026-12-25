@@ -18,6 +18,25 @@ export const PROPOSALS = 8;
 /** From 0, in the order of the page. */
 export type Step = 0 | 1 | 2 | 3;
 
+export interface ChosenLogo {
+  logo: LayeredLogo;
+  name: string;
+  sectorId: string;
+}
+/** Whether it was chosen for a company other than the one being put together now. */
+export const isForAnother = (chosen: ChosenLogo, name: string, sectorId: string | null) =>
+  chosen.name !== name || chosen.sectorId !== sectorId;
+
+/** Who is to lead it, on the terms the player has said yes to. The name is kept to say who is gone. */
+export interface AcceptedLeader {
+  id: Id;
+  name: string;
+  payM: Cents;
+  sharesPermille: number;
+}
+export const isAccepted = (lead: Draft['lead'], { person, payM, sharesPermille }: LeaderView) =>
+  lead !== null && lead !== 'me' && lead.id === person.id && lead.payM === payM && lead.sharesPermille === sharesPermille;
+
 export interface Draft {
   step: Step;
   /** The last one that has been seen. */
@@ -26,17 +45,24 @@ export interface Draft {
   sectorId: string | null;
   /** Which proposals are on show. */
   page: number;
-  /** The logo the player has chosen or drawn, and for which name; null while it is the first of the proposals. */
-  chosen: { logo: LayeredLogo; name: string } | null;
-  /** The name is kept to say who is gone. */
-  lead: 'me' | { id: Id; name: string } | null;
+  /** The logo the player has chosen or drawn, and for what; null while it is the first of the proposals. */
+  chosen: ChosenLogo | null;
+  /** The last logo they have made, by hand or in words: kept until they make another. */
+  mine: LayeredLogo | null;
+  /** One they had chosen among proposals no longer on show: kept until they leave another behind. */
+  earlier: LayeredLogo | null;
+  lead: 'me' | AcceptedLeader | null;
+  /** Null while what is written is not an amount that can be put in. */
   capital: Cents | null;
+  /** Just as it was written. */
+  amountText: string;
   /** Null until the player says otherwise. */
   poolPermille: number | null;
 }
 
 const NOTHING: Draft = {
-  step: 0, reached: 0, name: '', sectorId: null, page: 0, chosen: null, lead: null, capital: null, poolPermille: null,
+  step: 0, reached: 0, name: '', sectorId: null, page: 0, chosen: null, mine: null, earlier: null,
+  lead: null, capital: null, amountText: '', poolPermille: null,
 };
 
 /** One for each game: to look at a person or a sector, the player leaves the page and comes back. */
@@ -65,6 +91,10 @@ const USUAL_POOL = 100;
 const POOL_STEP = 50;
 
 export const poolOf = (draft: Draft, { poolMostPermille }: FoundingView) => Math.min(draft.poolPermille ?? USUAL_POOL, poolMostPermille);
+
+/** What is the player's own, in thousandths: neither the leader's nor kept for executives. */
+export const mineOf = (draft: Draft, view: FoundingView, leader: LeaderView | null) =>
+  1000 - poolOf(draft, view) - (leader?.sharesPermille ?? 0);
 
 export const poolChoices = ({ poolMostPermille }: FoundingView): number[] =>
   Array.from({ length: Math.floor(poolMostPermille / POOL_STEP) + 1 }, (_, i) => i * POOL_STEP);

@@ -7,7 +7,7 @@ import { AttentionChange, salaryText } from '../JobOffers';
 import { Link } from '../Link';
 import { Stars } from '../Stars';
 import '../../screens/career.css';
-import { fmtPermille } from './draft';
+import { fmtPermille, isAccepted } from './draft';
 import type { Draft } from './draft';
 
 const t = founding.leader;
@@ -91,8 +91,10 @@ export function LeaderStep({ view: { lead }, draft, leaders, failed, onChange }:
           <Person
             key={leader.person.id}
             leader={leader}
-            isChosen={typeof draft.lead === 'object' && draft.lead?.id === leader.person.id}
-            onChoose={() => onChange({ lead: { id: leader.person.id, name: leader.person.name } })}
+            isChosen={isAccepted(draft.lead, leader)}
+            onChoose={() => onChange({
+              lead: { id: leader.person.id, name: leader.person.name, payM: leader.payM, sharesPermille: leader.sharesPermille },
+            })}
           />
         ))}
       </ul>

@@ -6,7 +6,7 @@ import { fmtMoney } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import { CompanyCard } from '../components/founding/CompanyCard';
-import { poolOf, PROPOSALS, useDraft, useMoneyMonths } from '../components/founding/draft';
+import { isAccepted, isForAnother, poolOf, PROPOSALS, useDraft, useMoneyMonths } from '../components/founding/draft';
 import type { Step } from '../components/founding/draft';
 import '../components/founding/founding.css';
 import { LeaderStep } from '../components/founding/LeaderStep';
@@ -80,7 +80,8 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
   /** What the game has said to be no longer so. */
   const [outdated, setOutdated] = useState<typeof asked.answer>(null);
   const leaders = asked.answer !== null && asked.answer !== outdated && asked.answer.args[0] === sectorId ? asked.answer.value : null;
-  const leader = lead === null || lead === 'me' ? null : leaders?.find(({ person }) => person.id === lead.id) ?? null;
+  // Only on the terms the player has said yes to.
+  const leader = leaders?.find((one) => isAccepted(lead, one)) ?? null;
 
   // Of the least, until there is an amount to ask about.
   const least = sector ?? view.sectors[0]!;
@@ -95,8 +96,11 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
     return kit.generateLogo(seed, draft.page * PROPOSALS, logoName, sectorId);
   }, [chosen, kit, seed, draft.page, logoName, sectorId]);
 
+  const affordable = Math.min(...view.sectors.map(({ minCapital }) => minCapital));
+  const tooPoor = fill(founding.tooPoor, { amount: fmtMoney(affordable) });
   const lackOf: Record<Step, () => Lack> = {
     0: () => {
+      if (affordable > view.cash) return tooPoor;
       const missing: string[] = [];
       if (name === '') missing.push(founding.sector.missingName);
       if (sector === null) missing.push(founding.sector.missingSector);
@@ -109,15 +113,19 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
     },
     1: () => {
       if (kit === null || seed === undefined) return kitFailed ? founding.logo.failed : founding.logo.loading;
-      return chosen !== null && chosen.name !== name ? founding.logo.answer : null;
+      return chosen !== null && isForAnother(chosen, name, sectorId) ? founding.logo.answer : null;
     },
     2: () => {
       if (lead === null) return founding.leader.missing;
       if (lead === 'me' || leader !== null) return null;
       if (leaders === null) return asked.failed ? founding.leader.failed : 'waiting';
-      return fill(founding.leader.gone, { name: lead.name });
+      const isThere = leaders.some(({ person }) => person.id === lead.id);
+      return fill(isThere ? founding.leader.changed : founding.leader.gone, { name: lead.name });
     },
-    3: () => (capital === null ? founding.money.missing : null),
+    3: () => {
+      if (capital !== null) return null;
+      return draft.amountText.trim() === '' ? founding.money.missing : founding.money.wrong;
+    },
   };
   const lacks = ([0, 1, 2, 3] as const).map((i) => lackOf[i]());
   const firstLacking = lacks.findIndex((lack) => lack !== null && lack !== 'waiting');
@@ -133,6 +141,7 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
   const sending = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const place = useRef<HTMLDivElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
   const isFirst = useRef(true);
   // Whoever goes by keyboard, or has the page read, begins again from the title of the step.
   useEffect(() => {
@@ -140,6 +149,12 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
     isFirst.current = false;
     if (place.current !== null) place.current.scrollTop = 0;
   }, [step]);
+  // A button that cannot be pressed for a moment loses the focus.
+  const wasSending = useRef(false);
+  useEffect(() => {
+    if (wasSending.current && !isSending && document.activeElement === document.body) next.current?.focus();
+    wasSending.current = isSending;
+  }, [isSending]);
 
   const open = (to: Step) => {
     setGoing(false);
@@ -173,11 +188,13 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
     }
     sending.current = false;
     setSending(false);
-    if (WHERE[answer.refusal] === 2) setOutdated(asked.answer);
-    // They have not said yes to the new terms.
-    if (answer.refusal === 'termsChanged') change({ lead: null });
     open(WHERE[answer.refusal] ?? 3);
-    setRefusal(it.errors[answer.refusal]);
+    if (leader !== null && (answer.refusal === 'termsChanged' || answer.refusal === 'candidateGone')) {
+      setOutdated(asked.answer);
+      setRefusal(fill(answer.refusal === 'termsChanged' ? founding.leader.changed : founding.leader.gone, { name: leader.person.name }));
+    } else {
+      setRefusal(it.errors[answer.refusal]);
+    }
   };
   // As soon as what is being asked is known, it goes on by itself.
   useEffect(() => {
@@ -200,7 +217,6 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
     setGoing(true);
   };
   const said = refusal ?? (isTold && lack !== null && lack !== 'waiting' ? lack : '');
-  const affordable = Math.min(...view.sectors.map(({ minCapital }) => minCapital));
   return (
     <>
       <header className="found-head">
@@ -215,7 +231,7 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
           <div className="found-scroll" ref={place}>
             <h2 id="found-title" ref={heading} tabIndex={-1}>{t.titles[step]}</h2>
             {step === 0 && affordable > view.cash && (
-              <p className="found-poor">{fill(founding.tooPoor, { amount: fmtMoney(affordable) })}</p>
+              <p className="found-poor">{tooPoor}</p>
             )}
             {step === 0 && (
               <SectorStep
@@ -229,7 +245,7 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
             {/* Kept while the others are seen, so that an amount refused for now stays written. */}
             {draft.reached === 3 && sector !== null && (
               <div hidden={step !== 3}>
-                <MoneyStep view={view} sector={sector} leader={leader} draft={draft} months={months} name={name} onChange={edit} />
+                <MoneyStep view={view} sector={sector} leader={leader} draft={draft} months={months} onChange={edit} />
               </div>
             )}
           </div>
@@ -238,7 +254,7 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
               <button type="button" className="control" disabled={isSending} onClick={() => open((step - 1) as Step)}>{t.back}</button>
             )}
             <p className="loss" role="alert" data-testid="found-problem">{said}</p>
-            <button type="button" className="primary" disabled={isSending} onClick={onNext}>
+            <button ref={next} type="button" className="primary" disabled={isSending} onClick={onNext}>
               {isSending ? t.founding : step === 3 ? fill(t.found, { name }) : t.next[step]}
             </button>
           </footer>

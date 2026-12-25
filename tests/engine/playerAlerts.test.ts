@@ -278,6 +278,7 @@ describe('the board of the player', () => {
     // The seat is of yesterday: one won and lost within a day is not told at all.
     w.day += 1;
     w.player!.bids[900] = { id: 900, companyId: c.id, buyerId: mkPerson(w).id, shares: 150_000, pricePerShare: 1, openedDay: w.day, expiresDay: w.day + 10 };
+    w.nextId = 901;
     transfer(w, WORLD, w.player!.bids[900]!.buyerId, 1_000_000_00, 'seed');
     refreshAttention(w);
     const { handler, sent } = play(w);
@@ -303,6 +304,7 @@ describe('the board of the player', () => {
     const gained = { companyId: c.id, companyName: c.name, change: 'gained', seats: 1 };
     expect(alertsOf(w).notices).toEqual([{ kind: 'seat', changes: [gained] }]);
     w.player!.bids[900] = { id: 900, companyId: c.id, buyerId: mkPerson(w).id, shares: 150_000, pricePerShare: 1, openedDay: w.day, expiresDay: w.day + 10 };
+    w.nextId = 901;
     transfer(w, WORLD, w.player!.bids[900]!.buyerId, 1_000_000_00, 'seed');
     refreshAttention(w);
     const { handler, sent } = play(w);

@@ -309,6 +309,8 @@ describe('a world that lives on', () => {
       { day: start + 350, kind: 'ceo', ref: sold.ceo, label: null },
     ];
     w.day = start + 500;
+    // Above the ids given by hand to the news.
+    w.nextId = 20_000;
     const opened = deserialize(asBefore(w));
     expect(opened.player!.met).toEqual({ [exec!]: start + 200, [taken!]: start + 405, [during!]: start + 100, [sold.ceo]: start + 350 });
     die(opened, exec!, during!);

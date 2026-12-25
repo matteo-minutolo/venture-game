@@ -95,7 +95,7 @@ describe('founding a company', () => {
     await game.press('15%');
     await game.press('Fonda Alfa');
     expect(game.found).toHaveBeenCalledExactlyOnceWith({
-      c: 'foundCompany', sectorId: 'software', name: 'Alfa', capital: 100_000_00, leadId: 501, poolPermille: 150,
+      c: 'foundCompany', sectorId: 'software', name: 'Alfa', capital: 100_000_00, lead: { personId: 501, payM: 3_200_00, sharesPermille: 60 }, poolPermille: 150,
       logo: saveLogo(generateLogo(2027, 0, 'Alfa', 'software')),
     });
     expect(useStore.getState()).toMatchObject({ screen: 'company', params: { companyId: 77 }, done: { text: expect.stringContaining('Alfa') as string } });
@@ -181,6 +181,7 @@ describe('each step says in words why it does not go on', () => {
     ['nameTaken', 'Che azienda vuoi creare?', 'C’è già un’azienda con questo nome'],
     ['invalidLogo', 'Dalle una faccia', 'Questo logo non si può salvare'],
     ['candidateGone', 'Chi la guida ogni giorno?', 'Questa persona non è più disponibile'],
+    ['termsChanged', 'Chi la guida ogni giorno?', 'guarda le nuove condizioni, poi scegli'],
     ['belowMinCapital', 'Quanti soldi le dai?', 'È meno di quanto serve'],
     ['failed', 'Quanti soldi le dai?', ''],
   ] as const)('refused by the game for %s: goes back to where it can be put right', async (refusal, where, why) => {
@@ -192,6 +193,36 @@ describe('each step says in words why it does not go on', () => {
     expect(problem()).toContain(why);
     expect(problem()).not.toBe('');
     expect(useStore.getState().screen).not.toBe('company');
+  });
+
+  test('whoever was to lead it asks for something else: the new terms are shown, the old ones no more, and all the rest stays', async () => {
+    const game = await open();
+    game.found.mockImplementationOnce(() => {
+      // As the store does, refused or not: everything on show is asked for again.
+      useStore.setState((s) => ({ commands: s.commands + 1 }));
+      return Promise.resolve({ refusal: 'termsChanged' });
+    });
+    await toMoney(game, 'Nora Galli');
+    await invest(game, '100.000');
+    await game.press('15%');
+    fireEvent.click(button('Fonda Alfa'));
+    await settle();
+    expect(title()).toBe('Chi la guida ogni giorno?');
+    expect(text()).not.toContain('€ 3.200');
+    const [nora, ...others] = LEADERS;
+    game.known.leaders = [{ ...nora!, payM: 3_900_00, sharesPermille: 75 }, ...others];
+    await game.reply();
+    expect(text()).toContain('€ 3.900 al mese7,5% delle quote');
+    expect(problem()).toContain('guarda le nuove condizioni');
+    // Not chosen for the player: they say yes to what is asked now.
+    expect(radio('Nora Galli').checked).toBe(false);
+    await game.pick('Nora Galli');
+    await game.press('Avanti: i soldi');
+    expect(amountField().value).toBe('100.000');
+    await game.press('Fonda Alfa');
+    expect(game.found).toHaveBeenLastCalledWith(expect.objectContaining({
+      name: 'Alfa', capital: 100_000_00, poolPermille: 150, lead: { personId: 501, payM: 3_900_00, sharesPermille: 75 },
+    }));
   });
 });
 
@@ -353,14 +384,14 @@ describe('what it says', () => {
   test('ready amounts say how long each lasts, and write themselves', async () => {
     const game = await open();
     await toMoney(game);
-    expect(said(button(/€\s25\.000/))).toBe('€ 25.000 circa 1 mese');
+    expect(said(button(/€\s25\.000/))).toBe('€ 25.000 circa 2 mesi');
     await game.press(/€\s200\.000/);
     expect(amountField().value).toBe('200.000');
-    expect(said(screen.getByTestId('money-lasts'))).toBe('All’inizio spenderà circa € 12.000 al mese: i soldi bastano per circa 12 mesi, anche se non incassa niente.');
-    game.known.moneyMonths = () => 24;
+    expect(said(screen.getByTestId('money-lasts'))).toBe('All’inizio spenderà circa € 11.580 al mese: i soldi bastano per circa 12 mesi, anche se non incassa niente.');
+    game.known.moneyMonths = () => ({ months: 24, orMore: true });
     await invest(game, '210.000');
-    expect(said(screen.getByTestId('money-lasts'))).toContain('per 24 mesi o più');
-    expect(cardText()).toContain('24 mesi o più');
+    expect(said(screen.getByTestId('money-lasts'))).toContain('per almeno 24 mesi');
+    expect(cardText()).toContain('almeno 24 mesi');
   });
 
   test('money for less than six months: other money will be needed soon', async () => {
@@ -368,11 +399,11 @@ describe('what it says', () => {
     await toMoney(game, 'Nora Galli');
     await invest(game, '60.000');
     expect(said(screen.getByTestId('money-lasts'))).toBe(
-      'All’inizio spenderà circa € 15.200 al mese: i soldi bastano per circa 3 mesi. Sono pochi: presto serviranno altri soldi, tuoi o di chi vorrà investire.',
+      'All’inizio spenderà circa € 14.780 al mese: i soldi bastano per circa 3 mesi. Sono pochi: presto serviranno altri soldi, tuoi o di chi vorrà investire.',
     );
-    expect(game.known.moneyMonths(['software', 60_000_00, 3_200_00])).toBe(3);
+    expect(game.known.moneyMonths(['software', 60_000_00, 3_200_00])).toEqual({ months: 3, orMore: false });
     await invest(game, '25.000');
-    game.known.moneyMonths = () => 0;
+    game.known.moneyMonths = () => ({ months: 0, orMore: false });
     await invest(game, '26.000');
     expect(said(screen.getByTestId('money-lasts'))).toContain('meno di un mese');
   });
@@ -382,7 +413,7 @@ describe('what it says', () => {
     game.known.moneyMonths = () => Promise.reject(new Error('no'));
     await toMoney(game);
     await invest(game, '200.000');
-    expect(said(screen.getByTestId('money-lasts'))).toBe('All’inizio spenderà circa € 12.000 al mese. Per quanto bastano i soldi, ora non riesco a dirlo.');
+    expect(said(screen.getByTestId('money-lasts'))).toBe('All’inizio spenderà circa € 11.580 al mese. Per quanto bastano i soldi, ora non riesco a dirlo.');
     expect(cardText()).toContain('non si sa');
   });
 

@@ -337,11 +337,6 @@
   font: 18px/1.3 var(--serif);
 }
 
-/* The mark of where they work now must not make a line higher than the others. */
-.found-leader .mark {
-  margin-block: -3px;
-}
-
 .found-leader .attention-change .pairs {
   display: flex;
   justify-content: space-between;
@@ -359,7 +354,7 @@
 
 .found-leaders {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   margin-top: 5px;
 }
 

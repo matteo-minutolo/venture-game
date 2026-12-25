@@ -29,7 +29,7 @@ export type Founded = { companyId: Id } | { refusal: Refusal };
 type Lack = string | 'waiting' | null;
 
 /** Where what the game refuses can be put right; the last step for all the rest. */
-const WHERE: Partial<Record<Refusal, Step>> = { invalidName: 0, nameTaken: 0, notFound: 0, invalidLogo: 1, candidateGone: 2 };
+const WHERE: Partial<Record<Refusal, Step>> = { invalidName: 0, nameTaken: 0, notFound: 0, invalidLogo: 1, candidateGone: 2, termsChanged: 2 };
 
 /** While a name is being written, the logo waits for it. */
 const WRITING_MS = 400;
@@ -58,7 +58,7 @@ function useStillTime(): void {
 }
 
 interface Props {
-  /** Founds it: gives back the new company, or why it was refused. */
+  /** Founds it: gives back the new company, or why it was refused. Either way everything on show is asked for again, as the store's `run` does. */
   found(command: FoundCommand): Promise<Founded>;
 }
 
@@ -77,7 +77,9 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
   const isChecked = checked.answer?.args[0] === name;
   // Those of another sector are not looked at.
   const asked = useSimQuery<LeaderView[]>('leaders', sectorId ?? view.sectors[0]!.id);
-  const leaders = asked.answer !== null && asked.answer.args[0] === sectorId ? asked.answer.value : null;
+  /** What the game has said to be no longer so. */
+  const [outdated, setOutdated] = useState<typeof asked.answer>(null);
+  const leaders = asked.answer !== null && asked.answer !== outdated && asked.answer.args[0] === sectorId ? asked.answer.value : null;
   const leader = lead === null || lead === 'me' ? null : leaders?.find(({ person }) => person.id === lead.id) ?? null;
 
   // Of the least, until there is an amount to ask about.
@@ -159,7 +161,9 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
     setSending(true);
     setRefusal(null);
     const answer = await found({
-      c: 'foundCompany', sectorId: sector.id, name, capital, leadId: leader?.person.id ?? null, poolPermille: poolOf(draft, view), logo: kit.saveLogo(logo),
+      c: 'foundCompany', sectorId: sector.id, name, capital,
+      lead: leader && { personId: leader.person.id, payM: leader.payM, sharesPermille: leader.sharesPermille },
+      poolPermille: poolOf(draft, view), logo: kit.saveLogo(logo),
     });
     if ('companyId' in answer) {
       forget();
@@ -169,6 +173,9 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
     }
     sending.current = false;
     setSending(false);
+    if (WHERE[answer.refusal] === 2) setOutdated(asked.answer);
+    // They have not said yes to the new terms.
+    if (answer.refusal === 'termsChanged') change({ lead: null });
     open(WHERE[answer.refusal] ?? 3);
     setRefusal(it.errors[answer.refusal]);
   };

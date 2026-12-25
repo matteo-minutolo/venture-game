@@ -82,24 +82,26 @@ const DAYS_A_MONTH = 30.44;
 /** Months in words, as years where they are: 3 anni. The day more is for the rounding. */
 export const monthsText = (months: number) => fmtHeld(months * DAYS_A_MONTH + 1);
 
-/** The game looks no further ahead: so many months stand for as many or more. */
-const MONTHS_MOST = 24;
-
-/** How long the money lasts: circa 7 mesi. */
-export function lastsText(months: number): string {
-  if (months === 0) return t.underMonth;
-  return fill(months >= MONTHS_MOST ? t.orMore : t.about, { time: fmtMonths(months) });
+/** How long money lasts: whole months; `orMore`: at least, for the game looks no further ahead. */
+export interface Lasting {
+  months: number;
+  orMore: boolean;
 }
+/** Null while it is being worked out. */
+export type MoneyMonths = Lasting | 'unknown' | null;
 
-/** Whole months; null while they are being worked out. */
-export type MoneyMonths = number | 'unknown' | null;
+/** In words: circa 7 mesi. */
+export function lastsText({ months, orMore }: Lasting): string {
+  if (months === 0) return t.underMonth;
+  return fill(orMore ? t.orMore : t.about, { time: fmtMonths(months) });
+}
 
 /**
  * For how many whole months the money put in lasts, as the game works it out: the costs grow with the company. An
  * answer about other figures does not count.
  */
 export function useMoneyMonths(sectorId: string, capital: Cents, payM: Cents): MoneyMonths {
-  const { answer, failed } = useSimQuery<number>('moneyMonths', sectorId, capital, payM);
+  const { answer, failed } = useSimQuery<Lasting>('moneyMonths', sectorId, capital, payM);
   const isOfThese = answer?.args[0] === sectorId && answer.args[1] === capital && answer.args[2] === payM;
   if (isOfThese) return answer.value;
   return failed ? 'unknown' : null;

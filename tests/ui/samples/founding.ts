@@ -14,26 +14,26 @@ export const FOUNDING: FoundingView = {
   cost: 0.05,
   lead: { attention: 100, after: 100, limit: 100, focus: 1, focusAfter: 1, salaryLost: 0 },
   sectors: [
-    sector('software', 25_000_00, 12_000_00, { phase: 'boom', experienceYears: 3.2 }),
-    sector('alimentare', 40_000_00, 12_600_00),
-    sector('immobiliare', 55_000_00, 13_500_00, { phase: 'crisis' }),
+    sector('software', 25_000_00, 11_580_00, { phase: 'boom', experienceYears: 3.2 }),
+    sector('alimentare', 40_000_00, 12_080_00),
+    sector('immobiliare', 55_000_00, 12_740_00, { phase: 'crisis' }),
   ],
   lockMonths: 36,
   poolMostPermille: 200,
 };
 
 /**
- * Whole months that the money lasts, as the game answers `moneyMonths` [sectorId, capital, payM]: 24 stands for 24 or more.
+ * Whole months that the money lasts, as the game answers `moneyMonths` [sectorId, capital, payM]: it looks 24 ahead.
  * About what it does: the least lasts two months or so, € 200,000 twelve, for the costs grow with the company.
  */
-export function moneyMonths([sectorId, capital, payM]: unknown[]): number {
+export function moneyMonths([sectorId, capital, payM]: unknown[]): { months: number; orMore: boolean } {
   const { costsM } = FOUNDING.sectors.find(({ id }) => id === sectorId)!;
   let left = Number(capital) * (1 - FOUNDING.cost);
   for (let month = 0; month < 24; month++) {
     left -= costsM * 1.04 ** month + Number(payM);
-    if (left < 0) return month;
+    if (left < 0) return { months: month, orMore: false };
   }
-  return 24;
+  return { months: 24, orMore: true };
 }
 
 /** With € 30,000: only one sector is within reach. */
@@ -51,8 +51,5 @@ export const FOUNDING_UNLOCKED: FoundingView = { ...FOUNDING, lockMonths: 0 };
 export const LEADERS: LeaderView[] = [
   { person: { id: 501, name: 'Nora Galli', fameStars: 2.5 }, age: 48, ability: ability('lead', { at: 3.5, upTo: 4 }), payM: 3_200_00, sharesPermille: 60, post: null },
   { person: { id: 502, name: 'Tito Serra', fameStars: 1.5 }, age: 39, ability: ability('lead', { at: 3, upTo: 4 }), payM: 1_900_00, sharesPermille: 110, post: null },
-  {
-    person: { id: 503, name: 'Ivo Conti', fameStars: 1 }, age: 33, ability: ability('lead', { at: 2, upTo: 4.5 }), payM: 1_600_00, sharesPermille: 25,
-    post: { kind: 'director', companyId: 50, companyName: 'Delta' },
-  },
+  { person: { id: 503, name: 'Ivo Conti', fameStars: 1 }, age: 33, ability: ability('lead', { at: 2, upTo: 4.5 }), payM: 1_600_00, sharesPermille: 25, post: null },
 ];

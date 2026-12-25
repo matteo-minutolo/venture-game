@@ -3,7 +3,6 @@ import type { FoundingView, LeaderView } from '../../../engine/viewTypes';
 import { fmtPay } from '../../../i18n/format';
 import { founding } from '../../../i18n/founding';
 import { fill } from '../../../i18n/it';
-import { PostNow } from '../Candidates';
 import { AttentionChange, salaryText } from '../JobOffers';
 import { Link } from '../Link';
 import { Stars } from '../Stars';
@@ -31,7 +30,7 @@ function Choice({ id, name, about, isChosen, onChoose, children }: {
   );
 }
 
-function Person({ leader: { person, age, ability, payM, sharesPermille, post }, isChosen, onChoose }: {
+function Person({ leader: { person, age, ability, payM, sharesPermille }, isChosen, onChoose }: {
   leader: LeaderView; isChosen: boolean; onChoose(): void;
 }) {
   return (
@@ -41,8 +40,7 @@ function Person({ leader: { person, age, ability, payM, sharesPermille, post }, 
         name={person.name}
         about={(
           <>
-            {fill(t.age, { n: String(age) })}, <PostNow post={post} />
-            {' · '}
+            {fill(t.age, { n: String(age) })}{' · '}
             <Link to="person" params={{ personId: person.id }} label={fill(t.cardOf, { name: person.name })}>{t.card}</Link>
           </>
         )}

@@ -32,7 +32,7 @@ function Ready({ amount, sector, leader, isChosen, isOut, onChoose }: Pick<Props
   return (
     <button type="button" className="control num" aria-pressed={isChosen} disabled={isOut} onClick={onChoose}>
       <strong>{fmtMoney(amount)}</strong>{' '}
-      <span>{typeof months === 'number' && lastsText(months)}</span>
+      <span>{months !== null && months !== 'unknown' && lastsText(months)}</span>
     </button>
   );
 }
@@ -41,7 +41,7 @@ function Amount({ view, sector, leader, draft, months, onChange }: Props) {
   // Written by a button, the field begins again from there.
   const [written, setWritten] = useState({ times: 0, amount: draft.capital });
   const { capital } = draft;
-  const isShort = typeof months === 'number' && months < FEW_MONTHS;
+  const isShort = months !== null && months !== 'unknown' && months.months < FEW_MONTHS;
   const lasts = () => {
     if (capital === null) return null;
     if (months === null) return t.working;

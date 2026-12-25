@@ -99,7 +99,7 @@ export const founding = {
     lastsUnknown: 'All’inizio spenderà circa {costs} al mese. Per quanto bastano i soldi, ora non riesco a dirlo.',
     working: 'Sto calcolando per quanto bastano…',
     about: 'circa {time}',
-    orMore: '{time} o più',
+    orMore: 'almeno {time}',
     underMonth: 'meno di un mese',
     missing: 'Scrivi quanti soldi ci metti.',
     pool: 'Quote da tenere per i dirigenti',

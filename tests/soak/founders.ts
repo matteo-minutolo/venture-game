@@ -12,7 +12,7 @@ import type { Cents, CompanyView, FoundingSector, Id, SectorPhase, World } from 
 import { center, middle, spare, voteAll } from './board';
 import type { Rule, Week } from './board';
 import { careful, CAREFUL } from './players';
-import { conquest, done, doTheJob, hireTheBest, leads, liveSparingly, monthsLeft, PREMIUMS, privateOnes, takeOffers, waiting } from './work';
+import { conquest, done, doTheJob, hireTheBest, leads, liveSparingly, PREMIUMS, privateOnes, takeOffers, waiting } from './work';
 
 /** What a player says of what they do: that it has been done, or which company it was about. */
 export interface Tell {
@@ -136,7 +136,11 @@ const isYoung = ({ row }: CompanyView) => row!.stage === 'idea' || row!.stage ==
 /** Whether the page says that somebody is likely to buy into the idea. */
 const pleases = ({ founded }: CompanyView) => founded?.interest !== undefined && founded.interest.expected !== 'nobody';
 /** Nearly all that was put in has been spent, and is worth what others make of the idea. */
-const isSpent = (view: CompanyView) => (monthsLeft(view) ?? Infinity) < 2;
+function isSpent({ cash, profitY }: CompanyView): boolean {
+  if (cash === null || profitY === null) return false;
+  // Not `middle`, for which a loss is nothing.
+  return center(cash) <= 0 || center(cash) < (2 * -center(profitY)) / 12;
+}
 
 /** The ideas of two calendar years are as good as each other, whoever tries many: the years since then. */
 const periodOf = (w: World, me: Id) => Math.floor(Number(headerView(w, me).dateIso.slice(0, 4)) / 2);
@@ -325,11 +329,11 @@ export const raiseAndClose: FounderRule = (tell) => () => {
 };
 
 /** What is offered for a share relative to what they think it goes for, how much more each week, and for how many weeks. */
-const BACK = { first: 1.05, weekly: 0.1, weeks: 26 };
+const BACK = { first: 1.2, weekly: 0.1, weeks: 26 };
 
 /**
- * Raises a first round, buys back at once all that investors have had for it, a little above the estimate and never above what a
- * share has in the till, and closes the company, which is theirs alone again with the money of the others inside; then begins again.
+ * Raises a first round, buys back at once all that investors have had for it, a little above the estimate and never for more
+ * than there is in the till, and closes the company, which is theirs alone again with the money of the others inside; then begins again.
  */
 export const buyBackAndClose: FounderRule = (tell) => () => {
   const mine = new Founded(tell);
@@ -358,7 +362,8 @@ export const buyBackAndClose: FounderRule = (tell) => () => {
       }
       for (const { id, companyId: of } of dealsView(w, me).myOffers) if (of === companyId) applyCommand(w, { c: 'cancelOffer', offerId: id });
       const total = position!.shares / row!.myStake;
-      const inTill = cash === null ? 0 : middle(cash) / total;
+      // Alone they would have all of the till, and not only the part of the shares they buy.
+      const inTill = cash === null ? 0 : middle(cash) / (total - position!.shares);
       const value = middle(row!.valuation) / total;
       const pricePerShare = Math.max(1, Math.floor(Math.min(inTill, (BACK.first + BACK.weekly * weeks) * value)));
       for (const { holderId, shares } of position!.sellers) {

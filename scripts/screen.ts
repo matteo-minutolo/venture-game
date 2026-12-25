@@ -147,7 +147,7 @@ const PLAYS: Record<string, Play> = {
   relatives: founding(relativesSeller, { start: 'medium', arrange: wellConnected }),
   ideaShopper: founding(ideaShopper, { start: 'medium' }),
   raiseAndClose: founding(raiseAndClose),
-  buyBackAndClose: founding(buyBackAndClose, { arrange: famous }),
+  buyBackAndClose: founding(buyBackAndClose, { start: 'medium', arrange: famous }),
   ownPayer: founding(ownPayer),
   selfBuyer: founding(selfBuyer({}), { start: 'medium' }),
   poolPlayer: founding(poolPlayer, { start: 'medium' }),

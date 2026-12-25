@@ -37,6 +37,9 @@ export interface Story {
   /** How it ended, and after how many days; null if it is still there. */
   fate: Tombstone['fate'] | null;
   ended: number | null;
+  /** Put in, and had back before tax, all told. */
+  putIn: Cents;
+  back: Cents;
   /** At each end of year while it was there: its stage, their part of it, and whether they led it. */
   years: { stage: Stage; stake: number; leads: boolean }[];
 }
@@ -97,7 +100,10 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
     const { cost } = w.pack.params.founder;
     if (day === 1) seen.fame.first = fameOf(w, me);
     seen.fame.last = fameOf(w, me);
-    const took = (amount: Cents, grown: boolean) => { seen[grown ? 'backGrown' : 'backEarly'] += amount; };
+    const took = (from: Story, amount: Cents, grown: boolean) => {
+      seen[grown ? 'backGrown' : 'backEarly'] += amount;
+      from.back += amount;
+    };
 
     for (const f of Object.values(w.player!.founded ?? {})) {
       const c = w.companies[f.id];
@@ -107,7 +113,7 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
         const capital = Math.round(f.own / (1 - cost));
         story = {
           id: f.id, sectorId: f.sectorId, born: day, quality: c?.quality ?? 0, capital,
-          firstRound: null, empty: null, grown: null, fate: null, ended: null, years: [],
+          firstRound: null, empty: null, grown: null, fate: null, ended: null, putIn: capital, back: 0, years: [],
         };
         seen.stories.push(story);
         seen.putIn += capital;
@@ -118,23 +124,25 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
       let bought = 0;
       for (const n of w.news) {
         if (n.id < read || n.companyId !== f.id) continue;
-        if (n.kind === 'playerTrade' && n.data.side === 'sell') took(Number(n.data.shares) * Number(n.data.pricePerShare), was.grown);
+        if (n.kind === 'playerTrade' && n.data.side === 'sell') took(story, Number(n.data.shares) * Number(n.data.pricePerShare), was.grown);
         if (n.kind === 'playerTrade' && n.data.side === 'buy') bought += Number(n.data.shares) * Number(n.data.pricePerShare);
-        if (n.kind === 'playerDividend') took(Number(n.data.gross), was.grown);
+        if (n.kind === 'playerDividend') took(story, Number(n.data.gross), was.grown);
       }
       // What goes to the company may be told as a purchase too: it is counted once.
-      seen.putIn += Math.max(bought, f.own - was.own);
+      const more = Math.max(bought, f.own - was.own);
+      seen.putIn += more;
+      story.putIn += more;
       if (c === undefined) {
         const { fate, acquirerId } = w.tombstones[f.id]!;
         [story.fate, story.ended] = [fate, day - story.born];
         const mine = was.holders.get(me) ?? 0;
         const latest = (kind: string) => Object.values(w.motions).filter((m) => m.companyId === f.id && m.kind === kind).at(-1);
         if (fate === 'acquired') {
-          took(mine * (latest('acquisition')?.payload.pricePerShare ?? 0), was.grown);
+          took(story, mine * (latest('acquisition')?.payload.pricePerShare ?? 0), was.grown);
           if (!was.grown) seen.boughtYoung += 1;
           if (acquirerId !== undefined && isTheirs(w, me, acquirerId)) seen.boughtByOwn += 1;
         } else {
-          if (fate === 'liquidated') took(Math.floor((Math.max(0, was.cash) * mine) / was.total), was.grown);
+          if (fate === 'liquidated') took(story, Math.floor((Math.max(0, was.cash) * mine) / was.total), was.grown);
           const others = [...was.holders].filter(([id]) => id !== me && !isTheirs(w, me, id));
           const votes = latest('liquidation')?.votes ?? {};
           const sum = (all: [Id, number][]) => all.reduce((n, [, shares]) => n + shares, 0);

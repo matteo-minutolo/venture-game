@@ -64,19 +64,28 @@ export function dayOf(text: string, later = 0): string {
 
 export const dateOf = async (page: Page): Promise<string> => dayOf((await page.getByTestId('date').textContent())!);
 
+type Speed = '1' | '2' | '3' | '4';
+
+const isStill = async (page: Page) =>
+  (await page.getByRole('button', { name: 'Pausa', exact: true }).getAttribute('aria-pressed')) === 'true';
+
 /**
- * Lets time run until the day, or a little after: at one month a second, or with another key at another speed.
- * Where something stops time on the way (a job offer, say), it goes on: which days those are is for the game to say.
+ * Lets time run until that is so. Where something stops time on the way (a job offer, say), it goes on:
+ * which days those are is for the game to say.
  */
-export async function runUntil(page: Page, iso: string, key: '1' | '2' | '3' | '4' = '3'): Promise<void> {
-  const isStill = async () => (await page.getByRole('button', { name: 'Pausa', exact: true }).getAttribute('aria-pressed')) === 'true';
+export async function runTill(page: Page, isOver: () => Promise<boolean>, key: Speed = '3', timeout = 60_000): Promise<void> {
   await expect.poll(async () => {
-    if ((await dateOf(page)) >= iso) return true;
-    if (await isStill()) await page.keyboard.press(key);
+    if (await isOver()) return true;
+    if (await isStill(page)) await page.keyboard.press(key);
     return false;
-  }, { timeout: 60_000, intervals: [100] }).toBe(true);
+  }, { timeout, intervals: [100] }).toBe(true);
+}
+
+/** Lets time run until the day, or a little after: at one month a second, or with another key at another speed. */
+export async function runUntil(page: Page, iso: string, key: Speed = '3'): Promise<void> {
+  await runTill(page, async () => (await dateOf(page)) >= iso, key);
   // It may have stopped by itself on that very day, and Space would start it again.
-  if (!(await isStill())) await page.keyboard.press('Space');
+  if (!(await isStill(page))) await page.keyboard.press('Space');
 }
 
 /** From now on the page is written in a font 15% wider than here: the one of the player's system may be. */

@@ -233,6 +233,17 @@ describe('the desk of the Chair', () => {
     clean();
   });
 
+  test('tells who works there too that they go on seeing it from inside', async () => {
+    const leaving = () => screen.getByRole('dialog').textContent;
+    await page(alfa({}));
+    fireEvent.click(desk().getByRole('button', { name: 'Lascia il consiglio' }));
+    expect(leaving()).toContain('non vedrai più l’azienda da dentro');
+    cleanup();
+    await page(alfa({}, { delegation: { hiring: true, funding: true } }));
+    fireEvent.click(desk().getByRole('button', { name: 'Lascia il consiglio' }));
+    expect(leaving()).not.toContain('non vedrai più l’azienda da dentro');
+  });
+
   test('keeps the keyboard at the desk once something has been done: on what is said of it', async () => {
     const { asked } = await page(alfa({}));
     fireEvent.click(desk().getByRole('button', { name: 'Vedi chi verrebbe a guidarla' }));

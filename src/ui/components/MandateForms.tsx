@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import { COURSES } from '../../engine/types';
 import type { Cents, Course, Estimate, Id } from '../../engine/types';
 import type { CompanyFilter, CompanyRow, CompanySort, CompanyView } from '../../engine/viewTypes';
-import { fmtEstimate, fmtExactMoney, fmtNumber, fmtPct } from '../../i18n/format';
+import { fmtEstimate, fmtExactMoney, fmtNumber, fmtPay, fmtPct } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { mandate } from '../../i18n/mandate';
 import { valuePerShare } from '../deals';
@@ -256,7 +256,10 @@ export function PurchaseForm({ view, row, done, onDone }: FormProps) {
 export function PayForm({ view, row, done, onDone }: FormProps & { row: { id: Id; name: string } }) {
   const t = mandate.ownPay;
   const [payM, setPay] = useState<Cents | null>(null);
-  const terms = view.payTerms;
+  // To the euro, on the side that is accepted.
+  const terms = view.payTerms && {
+    usual: view.payTerms.usual, min: Math.ceil(view.payTerms.min / 100) * 100, max: Math.floor(view.payTerms.max / 100) * 100,
+  };
   return (
     <ActionForm
       submit={t.submit}
@@ -274,7 +277,7 @@ export function PayForm({ view, row, done, onDone }: FormProps & { row: { id: Id
     >
       {terms !== null && (
         <p className="quiet">
-          {fill(t.lead, { usual: fmtExactMoney(terms.usual), min: fmtExactMoney(terms.min), max: fmtExactMoney(terms.max) })}
+          {fill(t.lead, { usual: fmtPay(terms.usual), min: fmtExactMoney(terms.min), max: fmtExactMoney(terms.max) })}
         </p>
       )}
       <div className="mandate-fields">

@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { it } from '../src/i18n/it';
-import { dateOf, DEV_PORT, newGame, openWorld, runUntil } from './helpers';
+import { dateOf, DEV_PORT, newGame, openWorld, runTill, runUntil } from './helpers';
 
 /** The first screen where the ready-made worlds are stored too. */
 const SMALL_HOME = `http://localhost:${DEV_PORT}/`;
@@ -67,9 +67,9 @@ test('autosave survives closing the tab', async ({ context, page }) => {
 test('closing the tab while time runs loses at most a quarter or ten seconds of play', async ({ context, page }) => {
   await newGame(page, { start: 'medium' });
   // One month a second: quarters go by faster than saves.
-  await page.keyboard.press('3');
-  await page.waitForTimeout(14_000);
-  await expect(page.getByRole('button', { name: '1 mese/s' })).toHaveAttribute('aria-pressed', 'true');
+  const end = Date.now() + 14_000;
+  const isRunning = async () => (await page.getByRole('button', { name: '1 mese/s' }).getAttribute('aria-pressed')) === 'true';
+  await runTill(page, async () => Date.now() >= end && (await isRunning()));
   const d = await dateOf(page);
   await page.close();
   const p2 = await context.newPage();
@@ -342,9 +342,9 @@ test('after the simulation breaks the last save can be loaded', async ({ page })
     await route.fulfill({ response, body: breakClock + (await response.text()) });
   });
   await newGame(page, { start: 'medium' });
-  await page.keyboard.press('4');
   const notice = page.getByRole('alert');
-  await expect(notice).toContainText('orologio rotto', { timeout: 20_000 });
+  await runTill(page, () => notice.isVisible(), '4', 20_000);
+  await expect(notice).toContainText('orologio rotto');
   const broken = await dateOf(page);
   // What is left of it can be taken out, to have it examined.
   await expect(notice).toContainText('L’ultimo salvataggio buono è al sicuro');

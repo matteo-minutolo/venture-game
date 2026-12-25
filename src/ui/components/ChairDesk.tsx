@@ -12,6 +12,7 @@ import { Candidates } from './Candidates';
 import { Dialog, ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
 import { AttentionChange } from './JobOffers';
+import { hasOperativePost } from './Mandate';
 import { Panel } from './Panel';
 import { Said } from './Said';
 import './chairDesk.css';
@@ -49,7 +50,7 @@ function leavingChair(company: CompanyRow): Proposal {
   };
 }
 
-function leavingSeat(company: CompanyRow, { kind, isChair }: SeatView, then: CompanyView['ifSeatLeft']): Proposal {
+function leavingSeat(company: CompanyRow, { kind, isChair }: SeatView, view: CompanyView): Proposal {
   return {
     title: t.post.leaveSeatConfirm,
     text: [
@@ -58,7 +59,8 @@ function leavingSeat(company: CompanyRow, { kind, isChair }: SeatView, then: Com
       kind === 'independent' ? t.post.vacant : t.post.delegate,
     ].filter(Boolean).join(' '),
     facts: [],
-    note: `${t.post.leaveSeatNote} ${tradesOnceLeft(then)}`.trim(),
+    // Who works there goes on seeing it from inside.
+    note: `${hasOperativePost(view) ? '' : t.post.leaveSeatNote} ${tradesOnceLeft(view.ifSeatLeft)}`.trim(),
     command: { c: 'leaveSeat', companyId: company.id, what: 'seat' },
     quiet: true,
     done: t.post.leaveSeatDone,
@@ -173,7 +175,7 @@ export function ChairDesk({ view, row, board }: Props) {
           ) : (
             <ProposalButton label={t.post.stand} describedBy={id} disabled={block !== null} proposal={standing(row)} onDone={setDone} />
           )}
-          <ProposalButton label={t.post.leaveSeat} proposal={leavingSeat(row, me, view.ifSeatLeft)} onDone={setDone} />
+          <ProposalButton label={t.post.leaveSeat} proposal={leavingSeat(row, me, view)} onDone={setDone} />
         </div>
       </section>
     </Panel>

@@ -12,7 +12,7 @@ import type { Field } from './solid';
 
 export function skinTone(a: Anatomy): (t: number) => Rgb {
   // The years take some colour away.
-  const skin = mix(SKINS[a.gene.skin]!, rgb('#a98d72'), 0.12 * a.old);
+  const skin = mix(SKINS[a.gene.skin]!, rgb('#a98d72'), 0.12 * a.old + 0.1 * a.mid);
   const dark = a.gene.skin / 9;
   return ramp([
     [0, times(skin, rgb(dark > 0.6 ? '#3c2624' : '#4c2c28'))], [0.2, times(skin, rgb('#8c5e52'))], [0.42, times(skin, rgb('#cda292'))], [0.64, times(skin, rgb('#fbeee6'))],
@@ -35,10 +35,10 @@ export function paintSkin(a: Anatomy, field: Field, view: View, { step, x0, y0, 
   const lip = mix(LIPS[a.gene.skin]!, rgb('#a87a70'), 0.35 * a.old), dark = a.gene.skin / 9;
   const lipStrong = a.sex === 'f' ? 0.8 - 0.2 * a.old : 0.5;
   const red = [1 + 0.02 * (1 - dark), 0.8 + 0.1 * dark, 0.78 + 0.08 * dark] as const;
-  const blood = (a.sex === 'f' ? 0.45 : 0.38) + 0.15 * a.young;
+  const blood = (a.sex === 'f' ? 0.45 : 0.38) + 0.15 * a.young - 0.12 * a.mid;
   /** The brown spots of great age, on the temples and the cheeks. */
   const spots = a.old < 0.7 ? [] : Array.from({ length: Math.round(30 * (a.old - 0.65)) }, (_, i) => [(a.draw('spots', 4 * i) < 0.5 ? -1 : 1) * (2.5 + 4 * a.draw('spots', 4 * i + 1)), -8 + 12 * a.draw('spots', 4 * i + 2) ** 1.3, 0.03 + 0.1 * a.draw('spots', 4 * i + 3)] as const);
-  const smooth = (0.18 + 0.16 * a.young) * (1 - a.old) * (1 - 0.35 * male);
+  const smooth = (0.18 + 0.16 * a.young) * (1 - a.old) * (1 - 0.35 * male) * (1 - 0.75 * a.mid);
   /** For small pictures the way the skin faces comes from the depths alone. */
   const rough = (c: number, r: number) => {
     const at = (cc: number, rr: number, z: number) => { const d = cc < 0 || rr < 0 || cc >= cols || rr >= rows ? -99 : seen.depth[rr * cols + cc]!; return d < -90 ? z - 1.2 * step : d; };
@@ -69,7 +69,7 @@ export function paintSkin(a: Anatomy, field: Field, view: View, { step, x0, y0, 
       tint(blood * ((0.95 - 0.3 * a.old) * g(4.4, 3.3 + 0.6 * a.old, 2.5, 2.1) + 0.75 * g(0, noseY - 0.7, 1.5, 1.1) + 0.4 * g(0, chinY - 1.2, 1.5, 0.9) + 0.35 * g(cheek, 1.5, 1.2, 3)));
       // Around the eyes the skin is thin; the forehead is a little golden.
       tint((0.2 + 0.4 * a.old) * g(eyeX, 0.2, 2.1, 1.25));
-      t -= (0.02 + 0.05 * a.old) * g(eyeX - 0.4, 1.0, 1.7, 0.7);
+      t -= (0.02 + 0.05 * a.old + 0.025 * a.mid) * g(eyeX - 0.4, 1.0, 1.7, 0.7);
       kb *= 1 - 0.05 * g(0, -5, 4.5, 2.6);
       for (const [px, py, size] of spots) {
         const e = ((x - px) ** 2 + (y - py) ** 2 * 1.4) / size;

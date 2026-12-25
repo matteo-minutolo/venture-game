@@ -1,4 +1,5 @@
 /** The numbers of a face: where they come from, and that relatives share them. */
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { bornLook, FACE_GENERATOR, GENES, isLook, lookOf, readLook, SEED_LENGTH, withGene } from '../../src/engine/looks';
 import type { Gene, Look } from '../../src/engine/looks';
@@ -93,6 +94,11 @@ describe('the look of a person', () => {
     const seen = GENES.map(() => new Set<number>());
     for (let i = 0; i < 3000; i++) steps(bornLook(8, i, 9000 + i)).forEach((step, gene) => seen[gene]!.add(step));
     expect(seen.map((s) => s.size)).toEqual(GENES.map((g) => g.steps));
+  });
+
+  it('gives everybody the genes they had when faces were approved', () => {
+    const all = Array.from({ length: 3000 }, (_, i) => bornLook(1 + (i % 7), i % 400, 5000 + i)).join();
+    expect(createHash('sha256').update(all).digest('hex').slice(0, 16)).toBe('db09f0058c31ba96');
   });
 
   it('is what it was when faces were published', () => {

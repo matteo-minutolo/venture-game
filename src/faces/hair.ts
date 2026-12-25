@@ -206,15 +206,43 @@ function grow(head: Head, groom: Groom, count: number, steps: number, salt: stri
   }
 }
 
+/**
+ * Without the few locks that lie apart from the others: under short hair, a dot alone on the temple or beside the ear.
+ * Two locks hold together when they are nearer than `reach`, on the page. In a list they are so few that only one by itself is alone.
+ */
+export function together<L extends { points: Point[] }>(locks: readonly L[], reach: number, few = Math.max(3, 0.035 * locks.length)): L[] {
+  const cells = new Map<string, number[]>(), group = locks.map((_, i) => i);
+  const root = (i: number): number => { while (group[i] !== i) i = group[i] = group[group[i]!]!; return i; };
+  const at = (v: number) => Math.floor(v / reach);
+  locks.forEach(({ points }, i) => points.forEach(([x, y]) => {
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const j of cells.get(`${at(x) + dx} ${at(y) + dy}`) ?? []) {
+      if (root(i) !== root(j) && locks[j]!.points.some(([u, v]) => (u - x) ** 2 + (v - y) ** 2 < reach * reach)) group[root(i)] = root(j);
+    }
+    const key = `${at(x)} ${at(y)}`, cell = cells.get(key);
+    if (cell === undefined) cells.set(key, [i]); else if (!cell.includes(i)) cell.push(i);
+  }));
+  const size = new Map<number, number>();
+  locks.forEach((_, i) => size.set(root(i), (size.get(root(i)) ?? 0) + 1));
+  return locks.filter((_, i) => size.get(root(i))! > few);
+}
+
 /** Paints a groom: a dark mass, then every lock over it. `fine` is 1 on a page, less when smaller. */
 export function hairOf(head: Head, groom: Groom, tone: HairTone, fine: number, salt: string): Laid {
   const { a } = head, page = fine > 0.8;
   const steps = groom.wave !== undefined || groom.rope === true ? (groom.flat === true ? (page ? 7 : 5) : page ? 13 : fine > 0.2 ? 9 : 4) : page ? 8 : fine > 0.2 ? 6 : 3;
   const locks = grow(head, groom, Math.round(groom.locks * fine * (fine >= 0.2 ? 1 : groom.rope === true ? 2 : groom.weight >= 0.3 ? 1.1 : groom.flat === true ? 0.42 : 1.3)), steps, salt).sort((p, q) => p.rank - q.rank);
   const scale = page ? 1 : 0.95 / Math.sqrt(fine);
-  const laid: Laid = { behind: [], front: [], mass: '' };
+  const laid: Laid = { behind: [], front: [], mass: '' }, isStubble = groom.dense === 0, isShort = groom.weight < 0.3;
+  // On a head that is losing its hair a small tuft by itself is a speck too.
+  const loses = a.bald >= 0.4, wide = groom.wide * UNIT * scale;
+  const held = (all: Lock[]) => (!isShort || isStubble ? all : fine < 0.2 ? together(all, wide * 2.6, loses ? 0.2 * all.length : 1) : together(all, wide * (page ? 0.55 : 1.1), Math.max(3, (loses ? 0.09 : 0.035) * all.length)));
+  const before = held(locks.filter((l) => l.front));
+  // Of short hair behind the head only a speck would be seen under the ear, and on the far side wherever there is none before it.
+  const [centre, low] = place([loses ? -0.4 : 0, -0.8]);
+  const ends = before.reduce((y, { points }) => points.reduce((z, p) => (p[0] >= centre ? Math.max(z, p[1]) : z), y), -Infinity);
+  const isSeen = ([x, y]: Point) => !isShort || fine < 0.2 || y < (x < centre ? low : Math.min(low, ends));
   for (const front of [false, true]) {
-    const into = front ? laid.front : laid.behind, own = locks.filter((l) => l.front === front);
+    const into = front ? laid.front : laid.behind, own = front ? before : held(locks.filter((l) => !l.front && isSeen(l.points[0]!)));
     if (own.length === 0) continue;
     const under = own.map(({ points, root, whole }) => {
       const n = points.length, part = points.slice(root && n > 3 ? 1 : 0, n > 4 ? -Math.ceil(n * (whole ? 0.4 : 0.2)) : n);
@@ -226,14 +254,16 @@ export function hairOf(head: Head, groom: Groom, tone: HairTone, fine: number, s
     if (fine < 0.2) {
       if (!front) { (into[0] as Shape).width = groom.wide * UNIT * scale; continue; }
       // Fewer steps from dark to light than there are: a strong contrast would read as two things.
+      // Grey hair even less: its light and dark strokes would read as ropes.
+      const even = 1 - 0.6 * Math.min(1, a.grey * 1.4);
       const bands = 2, levels = 4, cells = Array.from({ length: bands * levels }, () => '');
       const mean = own.reduce((sum, l) => sum + l.lights[l.lights.length >> 1]!, 0) / own.length;
-      Object.assign(into[0] as Shape, { d: own.map((l) => (groom.flat === true ? line([l.points[0]!, l.points.at(-1)!]) : loose(l.points))).join(''), width: groom.wide * UNIT * scale * (groom.flat === true ? 1.5 : 1.05), stroke: hex(tone(mean * 0.75, own[0]!.grey)) });
+      Object.assign(into[0] as Shape, { d: own.map((l) => (groom.flat === true ? line([l.points[0]!, l.points.at(-1)!]) : loose(l.points))).join(''), width: groom.wide * UNIT * scale * (groom.flat === true ? 1.5 : 1.05), stroke: hex(tone(mean * (1 - 0.25 * even), own[0]!.grey)) });
       own.forEach((l, i) => {
         const light = 0.45 * mean + 0.6 * (l.lights[l.lights.length >> 1]! + 0.6 * l.tint);
         cells[Math.floor((i / own.length) * bands) * levels + Math.min(levels - 1, Math.max(0, Math.floor(light * 1.35 * levels)))] += groom.flat === true ? line([l.points[0]!, l.points.at(-1)!]) : line([l.points[0]!, l.points[l.points.length >> 1]!, l.points.at(-1)!]);
       });
-      cells.forEach((d, k) => { if (d !== '') into.push({ d, stroke: hex(tone(((k % levels) + 0.5) / levels / 1.35, own[0]!.grey)), width: groom.wide * UNIT * scale * 0.5 }); });
+      cells.forEach((d, k) => { if (d !== '') into.push({ d, stroke: hex(tone(mean + (((k % levels) + 0.5) / levels / 1.35 - mean) * even, own[0]!.grey)), width: groom.wide * UNIT * scale * 0.5 }); });
       continue;
     }
     if (groom.flat === true) {

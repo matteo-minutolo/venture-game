@@ -9,6 +9,7 @@ import type { Manner } from '../../src/faces/draw';
 import { Face } from '../../src/faces/Face';
 import { beardOf } from '../../src/faces/beard';
 import { cutOf } from '../../src/faces/hairdo';
+import { together } from '../../src/faces/hair';
 import { headOf } from '../../src/faces/features';
 import { viewOf } from '../../src/faces/light';
 import { headField } from '../../src/faces/solid';
@@ -128,27 +129,27 @@ describe('a face', () => {
     expect(measures).toMatchInlineSnapshot(`
       [
         "pixie 0.419 0.179 4.864 0.817 4.172 0.000",
-        "pixie 0.419 0.153 5.059 0.660 4.332 0.879",
+        "pixie 0.419 0.153 5.072 0.657 4.332 0.879",
         "layered 0.301 0.179 5.024 0.740 4.476 0.000",
-        "layered 0.301 0.153 5.219 0.589 4.636 0.753",
+        "layered 0.301 0.153 5.232 0.587 4.636 0.753",
       ]
     `);
     expect(sizes.map((size) => measureOf(fresh(bornLook(1, 100, 200), 'f', 47, size)))).toMatchInlineSnapshot(`
       [
         {
-          "mean": 36,
-          "numbers": 1147,
+          "mean": 37,
+          "numbers": 1140,
           "parts": 85,
         },
         {
-          "mean": 98,
-          "numbers": 12258,
-          "parts": 462,
+          "mean": 97,
+          "numbers": 10927,
+          "parts": 415,
         },
         {
           "mean": 68,
-          "numbers": 40467,
-          "parts": 961,
+          "numbers": 37351,
+          "parts": 915,
         },
       ]
     `);
@@ -187,6 +188,23 @@ describe('ageing', () => {
     }
   });
 
+  it('can be read at forty-five in both sexes alike, and not yet at thirty-five', () => {
+    const N = 200;
+    const mean = (sex: 'm' | 'f', age: number, of: (a: ReturnType<typeof anatomyOf>) => number) => Array.from({ length: N }, (_, i) => of(anatomyOf(bornLook(3, i, 900 + i), sex, age))).reduce((x, y) => x + y) / N;
+    const lines = (a: ReturnType<typeof anatomyOf>) => a.form.fold + a.form.bags + a.form.tear;
+    const gained = (sex: 'm' | 'f', age: number) => mean(sex, age, lines) - mean(sex, 25, lines);
+    for (const sex of ['m', 'f'] as const) {
+      expect(gained(sex, 45)).toBeGreaterThan(0.15);
+      expect(gained(sex, 35)).toBeLessThan(0.3 * gained(sex, 45));
+      expect(gained(sex, 65)).toBeGreaterThan(gained(sex, 45));
+      const grey = Array.from({ length: N }, (_, i) => anatomyOf(bornLook(3, i, 900 + i), sex, 45).grey).filter((g) => g > 0.08).length / N;
+      expect(grey).toBeGreaterThan(0.4);
+      expect(grey).toBeLessThan(0.95);
+    }
+    expect(gained('f', 45) / gained('m', 45)).toBeGreaterThan(0.85);
+    expect(gained('f', 45) / gained('m', 45)).toBeLessThan(1.15);
+  });
+
   it('takes the hair of men by degrees, from their own age and to their own end, and of no woman', () => {
     const N = 600, SHORT = ['crop', 'shorn'], THIN = [...SHORT, 'thin', 'fade'];
     const lives = Array.from({ length: N }, (_, i) => Array.from({ length: 16 }, (__, k) => anatomyOf(bornLook(3, i, 900 + i), 'm', 20 + 5 * k)));
@@ -215,6 +233,17 @@ describe('ageing', () => {
       expect(then).toBeGreaterThanOrEqual(now);
     }
   });
+});
+
+it('leaves no lock of short hair alone, away from the others', () => {
+  const lock = (x: number, y: number) => ({ points: [[x, y], [x + 2, y + 3]] as [number, number][] });
+  const near = Array.from({ length: 60 }, (_, i) => lock(3 * (i % 12), 4 * Math.floor(i / 12)));
+  const [alone, pair] = [lock(70, 40), [lock(-30, 0), lock(-28, 1)]];
+  expect(together([alone, ...near, ...pair], 4)).toEqual(near);
+  // Two sides that do not meet are both hair.
+  const far = near.map(({ points }) => points[0]!).map(([x, y]) => lock(x + 200, y));
+  expect(together([...near, ...far], 4)).toHaveLength(120);
+  expect(together([], 4)).toEqual([]);
 });
 
 it('writes small pictures that any browser can read', () => {

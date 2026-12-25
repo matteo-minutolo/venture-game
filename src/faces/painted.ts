@@ -129,7 +129,7 @@ function face(head: Head, tone: Tone, hair: Tone, size: Large): Drawing {
   } else all.push({ d: brush(between, (t) => 0.25 + 0.55 * Math.sin(Math.PI * t) ** 0.6), fill: hex(times(tone(0.06), rgb('#c87f78'))), opacity: 0.85 });
   const [lx, ly] = on(0.25, form.mouthY + 0.6 * form.gap + form.lipDown * 0.55);
   all.push(glow(lx, ly, 3.2, 0.95, rgb('#fff0e6'), (f ? 0.26 : 0.1) * (1 - 0.6 * old)));
-  if (page && old > 0.12) all.push({ d: wrinkles(head), fill: hex(tone(0.14)), opacity: 0.3 + 0.2 * old + 0.2 * a.late });
+  if (page && old > 0.12) all.push({ d: wrinkles(head), fill: hex(tone(0.14)), opacity: 0.3 + 0.2 * old + 0.2 * a.mid + 0.2 * a.late });
   for (const side of [1, -1] as const) all.push(...eyePainted(head, side, tone, hair, page));
   return all;
 }

@@ -29,6 +29,8 @@ export interface Anatomy {
   old: number;
   /** 1 at twenty, 0 from forty on: what is still round and full. */
   young: number;
+  /** The middle of life: nothing until thirty-five, most at forty-five and fifty, then left to `old`. */
+  mid: number;
   /** Steps of the genes as they are, for what is chosen from a list. */
   gene: Record<GeneId, number>;
   /** The same steps, from -1 to 1. */
@@ -103,10 +105,13 @@ export function anatomyOf(look: Look, sex: Sex, years: number, expression: Expre
   const m = sex === 'm' ? 1 : 0, f = 1 - m;
   const { shape, jaw, cheekbones, eyeSize, eyeSlant, brows, noseLength, noseWidth, mouth, build } = part;
   const late = smoothstep(64, 92, age);
+  const mid = smoothstep(33, 46, age) * (1 - smoothstep(50, 68, age));
+  // Those years make some fuller and others leaner: by build first, then by chance.
+  const tends = 1.1 * part.build + 1.6 * (draw('middle age') - 0.5), turn = (tends < 0 ? -1 : 1) * clamp(Math.abs(tends), 0.5, 1), filled = mid * Math.max(0, turn), dried = mid * Math.max(0, -turn);
   // The middle of life adds some weight, the end takes it away.
   const middle = smoothstep(26, 52, age) * (1 - smoothstep(68, 92, age));
-  const fat = clamp(0.38 - 0.1 * m * young + 0.42 * build + (0.26 + 0.1 * m) * middle - 0.25 * smoothstep(66, 90, age), 0, 1.1);
-  const gaunt = clamp(0.26 - 0.32 * build - 0.2 * young + 0.38 * smoothstep(50, 88, age) + 0.22 * late - 0.25 * middle);
+  const fat = clamp(0.38 - 0.1 * m * young + 0.42 * build + (0.26 + 0.1 * m) * middle - 0.25 * smoothstep(66, 90, age) + 0.3 * filled - 0.12 * dried, 0, 1.1);
+  const gaunt = clamp(0.26 - 0.32 * build - 0.2 * young + 0.38 * smoothstep(50, 88, age) + 0.22 * late - 0.25 * middle + 0.42 * dried);
   const early = gene.greying / 5;
   const greyFrom = 45 - 17 * early + 5 * draw('grey from');
   // Nearly every man loses some hair, few all of it: from an age of his own, over fifteen to twenty-five years, up to an end of his own.
@@ -139,21 +144,22 @@ export function anatomyOf(look: Look, sex: Sex, years: number, expression: Expre
     hump: 0.75 * (draw('nose hump') - 0.38) * (0.7 + 0.5 * m), tipR: 0.78 + 0.1 * noseWidth + 0.1 * m + 0.05 * old,
     wry, gap: 0.68 * open, tight: 0.14 * purse + 0.06 * Math.abs(wry),
     mouthY, mouthW: 2.38 + 0.14 * mouth + 0.2 * m + 0.16 * warm + 0.42 * open - 0.38 * purse, lipUp, lipDown, lipOut: 0.12 * mouth + 0.16 * purse + 0.1 * (1 - old), smile,
-    sag: 0.9 * old + 0.3 * late, fold: 0.02 + 0.24 * old + 0.05 * middle + 0.05 * warm + 0.09 * open + 0.04 * (fat - 0.4), marionette: 0.14 * smoothstep(0.25, 1, old),
-    bags: 0.02 + 0.03 * middle + 0.2 * smoothstep(0.1, 0.9, old) * (0.6 + 0.8 * draw('bags')), tear: 0.16 * old ** 1.5, jowl: 0.42 * smoothstep(0.3, 1, old) * (0.5 + fat), frown: 0.12 * smoothstep(0.2, 0.9, old) + 0.05 * keen,
+    sag: 0.9 * old + 0.3 * late, fold: 0.02 + 0.24 * old + 0.05 * middle + (0.085 - 0.015 * f) * mid + 0.05 * warm + 0.09 * open + 0.04 * (fat - 0.4), marionette: 0.14 * smoothstep(0.25, 1, old),
+    bags: 0.02 + 0.03 * middle + 0.06 * mid * (0.5 + draw('bags')) + 0.2 * smoothstep(0.1, 0.9, old) * (0.6 + 0.8 * draw('bags')), tear: 0.16 * old ** 1.5 + 0.045 * mid, jowl: 0.42 * smoothstep(0.3, 1, old) * (0.5 + fat) + 0.1 * filled, frown: 0.12 * smoothstep(0.2, 0.9, old) + 0.05 * mid + 0.05 * keen,
     neckR: 4.05 + 1.7 * m + 0.7 * (fat - 0.4) - 0.5 * late,
   };
   return {
     warm, keen, smile, mirrored: draw('looks away') < 0.4,
-    sex, age, old, young, late, gene, part, draw, form,
+    sex, age, old, young, mid, late, gene, part, draw, form,
     yaw: 0.16 + 0.4 * draw('yaw'), pitch: 0.12 * (draw('pitch') - 0.45), roll: 6 * (draw('roll') - 0.5),
     eyeW: 1.6 + 0.09 * eyeSize - 0.02 * m + 0.07 * f,
-    eyeUp: (0.78 + 0.09 * eyeSize - 0.12 * m + 0.08 * young) * (1 - 0.2 * old - 0.1 * late) * (1.02 - 0.2 * keen),
+    eyeUp: (0.78 + 0.09 * eyeSize - 0.12 * m + 0.08 * young) * (1 - 0.2 * old - 0.05 * mid - 0.1 * late) * (1.02 - 0.2 * keen),
     eyeDown: (0.42 + 0.05 * eyeSize) * (1.02 - 0.14 * warm - 0.12 * open - 0.12 * keen),
     slant: 0.1 + 0.16 * eyeSlant + 0.08 * f - 0.14 * old,
-    lidShown: 0.4 - 0.12 * m - 0.1 * old - 0.06 * late + 0.16 * (draw('lid shown') - 0.5), hood: clamp(0.15 * m + 0.7 * old + 0.3 * late + 0.3 * (draw('hood') - 0.5)),
+    lidShown: 0.4 - 0.12 * m - 0.1 * old - 0.06 * late + 0.16 * (draw('lid shown') - 0.5), hood: clamp(0.15 * m + 0.7 * old + 0.12 * mid + 0.3 * late + 0.3 * (draw('hood') - 0.5)),
     browY: -2.0 - 0.28 * f + 0.1 * m - 0.08 * brows + 0.25 * old * f + 0.12 * keen, browThick: (0.42 + 0.12 * brows + 0.26 * m) * (1 - 0.2 * late), browArch: 0.42 - 0.16 * brows - 0.2 * m,
-    grey: smoothstep(greyFrom, greyFrom + 38, age),
+    // In two out of three the first grey is there at forty-five.
+    grey: Math.max(smoothstep(greyFrom, greyFrom + 38, age), 0.26 * smoothstep(34, 46, age) * smoothstep(0.3, 0.75, draw('first grey') + 0.3 * early)),
     // Even steps: a face changes every five years, and never by more than a third of the way.
     bald: end * clamp((age - lossFrom) / lossOver),
     glasses: draw('glasses') < 0.16 || (age >= 45 && draw('glasses') < 0.42),

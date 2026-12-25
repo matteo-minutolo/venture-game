@@ -2,7 +2,7 @@
 import type { Anatomy } from './anatomy';
 import { place, UNIT } from './features';
 import type { Head } from './features';
-import { curls, hairlineOf, hairOf, rope, SKULL_Y, SKULL_Z, baldTop, aroundOf } from './hair';
+import { curls, hairlineOf, hairOf, rope, together, SKULL_Y, SKULL_Z, baldTop, aroundOf } from './hair';
 import type { Groom, HairTone, Root } from './hair';
 import { KEY } from './light';
 import type { Point, Vec } from './light';
@@ -226,7 +226,7 @@ export function hairdoOf(head: Head, fine: number): Hairdo {
   /** Coils all over the head, on a shell that thick. */
   function coils(thick: number): void {
     const lowest = hairlineOf(a), bare = baldTop(a), short = cut === 'fade';
-    const n = Math.round((short ? 1300 : 1250) * (page ? 1 : 0.7 * fine)), found: { p: Point; light: number }[] = [];
+    const n = Math.round((short ? 1300 : 1250) * (page ? 1 : 0.7 * fine)), places: { p: Point; light: number; points: Point[] }[] = [];
     for (let i = 0; i < n; i++) {
       const h = 1 - (1.62 * (i + 0.5)) / n, w = Math.sqrt(1 - h * h), way = 2.399963 * i;
       const [nx, ny, nz] = [w * Math.sin(way), -h, w * Math.cos(way)];
@@ -241,9 +241,12 @@ export function hairdoOf(head: Head, fine: number): Hairdo {
       // On the far side what is below the temple would hang in the air.
       if (sz < -1 || (sx > 0 && sz < 5.2 && p[1] > -7.2)) continue;
       const [vx, vy, vz] = view.turn(nx, ny, nz);
-      found.push({ p: place([sx, sy]), light: 0.08 + 0.62 * Math.max(0, vx * KEY[0] + vy * KEY[1] + vz * KEY[2]) });
+      const at = place([sx, sy]);
+      places.push({ p: at, points: [at], light: 0.08 + 0.62 * Math.max(0, vx * KEY[0] + vy * KEY[1] + vz * KEY[2]) });
     }
-    all.front.push(...curls(a, found, (short ? 0.26 : 0.36) * (page ? 1 : 1.05 / Math.sqrt(fine)), tone, 'coils', page, fine < 0.2));
+    // As in `hairOf`, where coils that touch hold together: no coil by itself, and no small tuft on a head that is losing its hair.
+    const size = (short ? 0.26 : 0.36) * (page ? 1 : 1.05 / Math.sqrt(fine)), found = short ? together(places, 3.8 * size * UNIT, (a.bald < 0.3 ? 0.035 : 0.2) * places.length) : places;
+    all.front.push(...curls(a, found, size, tone, 'coils', page, fine < 0.2));
     all.mass += found.map(({ p }) => disc(p[0], p[1], 1.2)).join('');
   }
 }

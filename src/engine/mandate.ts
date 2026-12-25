@@ -7,6 +7,7 @@
 import { hasInterestIn, isDecidingExit, noteDecision, openMotion, pendingMotions } from './governance';
 import { runwayMonths } from './financials';
 import { founderLock } from './founded';
+import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
 import { heldForOffer } from './jobs';
 import { balance } from './ledger';
@@ -17,7 +18,7 @@ import { EXEC_AREAS, salaryFor } from './pay';
 import { cancelPendingOn } from './pending';
 import { askCourse, courseRefusal, hadDividendLately, rejectedLately } from './proposals';
 import { hasDirectors, seatOf } from './roles';
-import { failedLately, hasOpenRound, isRaising, leastTarget, openRound } from './rounds';
+import { failedLately, hasOpenRound, ideaRound, isRaising, leastTarget, openDecidedRound } from './rounds';
 import { candidatesFor, hireExec, mayChangeCourse, setCourse, vacate } from './team';
 import { COURSES } from './types';
 import type {
@@ -94,7 +95,9 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
     case 'round':
       if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
       if (failedLately(w, c)) return 'cooldown';
-      return c.sharesOutstanding > 0 ? null : 'notReady';
+      if (c.sharesOutstanding === 0) return 'notReady';
+      // Investors would put nothing in it today: `interestIn` says why.
+      return isByIdea(w, c) && ideaRound(w, c, mostToAsk(w, c)) === null ? 'notReady' : null;
     case 'dividend':
       if (isPending(w, c, 'dividend') || isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
       if (hadDividendLately(w, c.id) || rejectedLately(w, c.id, 'dividend')) return 'cooldown';
@@ -131,16 +134,26 @@ function courseBlockFor(w: World, c: Company, personId: Id, course: Course): Pow
   return refusal === 'cooldown' ? 'cooldown' : refusal === 'current' ? 'notReady' : 'pending';
 }
 
+/** What the company spends in the months a round is to last, or the least that may be asked for. */
+const mostToAsk = (w: World, c: Company): Cents => Math.max(leastTarget(w), Math.round(w.pack.params.roundTargetMonths * c.costsM));
+
 /**
  * The figures within which somebody may ask for new capital: a price for each share around what they
  * think it goes for, which gives nothing away, and an amount that is worth asking for and is not more
- * than the company is worth to them, or than what it spends in the months a round is to last.
+ * than the company is worth to them, or than what it spends in the months a round is to last. For a company
+ * valued for its idea, what investors would put in, and pay (`ideaRound`).
  */
 export function roundTerms(w: World, personId: Id, c: Company): { estimate: number; price: [Cents, Cents]; target: [Cents, Cents] } {
   const { jobs: { roundPrice: [low, high] }, roundTargetMonths } = w.pack.params;
   const worth = aiEstimateValue(w, personId, c.id);
   const estimate = Math.max(1, worth / c.sharesOutstanding);
   const least = leastTarget(w);
+  if (isByIdea(w, c)) {
+    const round = ideaRound(w, c, mostToAsk(w, c));
+    // Nobody would come: `powerBlock` refuses whatever is asked.
+    const { target, price: [lowest, highest] } = round ?? { target: least, price: [Math.ceil(estimate), Math.ceil(estimate)] };
+    return { estimate, price: [Math.min(highest, Math.max(lowest, Math.ceil(low * estimate))), highest], target: [least, target] };
+  }
   return {
     estimate,
     price: [Math.ceil(low * estimate), Math.floor(high * estimate)],
@@ -284,7 +297,8 @@ function askForRound(w: World, player: Id, c: Company, targetAmount: Cents, pric
   const wasBelow = isBelow(w, player, c, pricePerShare);
   const payload = { targetAmount, pricePerShare, askedBy: player, ...(wasBelow && { wasBelow: 1 }) };
   if (!isPutToOthers(w, c, player, 'capitalIncrease', payload, runwayMonths(w, c) < URGENT_RUNWAY_MONTHS)) {
-    noteAsked(w, c, openRound(w, c.id, targetAmount, pricePerShare), player, w.day, wasBelow);
+    const round = openDecidedRound(w, c, targetAmount, pricePerShare);
+    if (round !== null) noteAsked(w, c, round, player, w.day, wasBelow);
   }
   return OK;
 }

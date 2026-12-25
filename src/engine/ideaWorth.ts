@@ -15,7 +15,7 @@ import { foundedOf } from './founded';
 import { balance } from './ledger';
 import { hash01 } from './rng';
 import type { Cents, Company, Estimate, FoundedCompany, Id, InvestorProfile, World } from './types';
-import { annualRevenue } from './valuation';
+import { annualRevenue, trueValuation } from './valuation';
 
 type IdeaParams = FounderParams['idea'];
 
@@ -114,6 +114,15 @@ export function foundedValue(w: World, c: Company, usual: number): number {
   const rules = rulesFor(w, c);
   return rules === null ? usual : valueAt(w, c, rules, starsOf(w, c, rules), usual);
 }
+
+/**
+ * What the company goes for, the idea of a founder's counted for what others make of it: wherever the true figure is asked
+ * and not an estimate. Never to be handed to `estimate` as the truth: the idea would count twice.
+ */
+export const valueOf = (w: World, c: Company): Cents => foundedValue(w, c, trueValuation(w, c));
+
+/** The same for one share, rounded down, at least 1 cent. */
+export const valuePerShare = (w: World, c: Company): Cents => Math.max(1, Math.floor(valueOf(w, c) / c.sharesOutstanding));
 
 /** The same as somebody can tell it, where `usual` is what they would by the rules of all: half a star less, and more. */
 export function foundedEstimate(w: World, c: Company, usual: Estimate): Estimate {

@@ -11,7 +11,9 @@ import { companiesOf, isFounder, transferShares } from './captable';
 import { meet } from './careers';
 import type { Start } from './datapack';
 import { holdsLockedGift } from './founded';
+import { buyersOfIdea } from './founding';
 import { isDecidingExit } from './governance';
+import { isByIdea } from './ideaWorth';
 import { mayTrade, mostToSubscribe } from './inside';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
 import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
@@ -293,7 +295,8 @@ function viewersOf(w: World, company: Company): InvestorProfile[] {
 /**
  * The week's sales of what the player has listed: each lot goes whole to the
  * first of those who look at it and find it cheap enough. Nobody spends more
- * than their largest ticket on a company in a week, however small the lots.
+ * than their largest ticket on a company in a week, however small the lots. For shares of a company valued
+ * for its idea come only those who ask for them that year, once each (`buyersOfIdea`).
  */
 function sellListings(w: World, { id: player, state }: { id: Id; state: PlayerState }): void {
   const spent: Record<string, Cents> = {};
@@ -308,7 +311,8 @@ function sellListings(w: World, { id: player, state }: { id: Id; state: PlayerSt
     }
     const company = companyOf(w, companyId);
     const amount = shares * pricePerShare;
-    const buyer = viewersOf(w, company).find(({ holderId, ticketMax }) => {
+    const buyer = isByIdea(w, company) ? buyersOfIdea(w, company, listingBuyerDiscount).find(({ amountMost, value }) =>
+      amount <= amountMost && pricePerShare * company.sharesOutstanding <= value) : viewersOf(w, company).find(({ holderId, ticketMax }) => {
       const alreadySpent = spent[`${holderId}:${companyId}`] ?? 0;
       if (amount > Math.min(balance(w, holderId), ticketMax - alreadySpent)) return false;
       const estimated = aiEstimateValue(w, holderId, companyId) / company.sharesOutstanding;

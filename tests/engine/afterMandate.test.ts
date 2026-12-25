@@ -56,8 +56,8 @@ describe('who works in a listed company without a seat', () => {
       hireExec(w, c, 'finance', player, false);
     }
     c.board!.seats = c.board!.seats.filter(({ personId }) => personId !== player);
-    // What others have asked for they are not told.
-    openMotion(w, c.id, 'dividend', seated, { total: 1_000 }, { atNextMeeting: true });
+    // Of what is about people they are not told.
+    openMotion(w, c.id, 'electChair', seated, { personId: seated }, { atNextMeeting: true });
     expect(mayTrade(w, player, c)).toEqual({ ok: true });
     const m = openMotion(w, c.id, 'capitalIncrease', player, { targetAmount: 1_000_00, pricePerShare: 1_00 }, { atNextMeeting: true });
     expect(mayTrade(w, player, c)).toMatchObject({ ok: false, why: 'item', left: false });

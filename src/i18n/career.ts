@@ -63,7 +63,7 @@ const opinion: Record<NonNullable<InsidePicture['opinion']>, string> = {
 const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate', string>> = {
   inPost: {
     quarter: 'Chi ha un incarico qui può comprare e vendere queste azioni solo nei primi 30 giorni di ogni trimestre, e non mentre il consiglio ha una decisione aperta.',
-    item: 'C’è una decisione aperta di cui sei al corrente per il tuo incarico: finché non è chiusa non puoi comprare o vendere queste azioni.',
+    item: 'Il consiglio ha una decisione aperta: finché non è chiusa, chi ha un incarico qui non può comprare o vendere queste azioni.',
     atRisk: 'Questa azienda potrebbe essere superata da un’altra. Finché non si sa come va a finire, chi ha un incarico qui non può comprarne né venderne le azioni.',
     atRiskPrivate: 'Questa azienda potrebbe essere superata da un’altra. Finché non si sa come va a finire, chi ha un incarico qui non può offrirsi di comprarne le azioni né mettere in vendita le sue. Puoi accettare un’offerta che ti arriva.',
     setback: 'In questa azienda c’è un imprevisto che aspetta la tua decisione: finché non hai scelto non puoi comprarne o venderne le azioni.',
@@ -72,7 +72,7 @@ const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate
   },
   left: {
     quarter: 'Hai lasciato da poco un incarico qui: per ora vale ancora la regola di chi ce l’ha, e queste azioni si comprano e si vendono solo nei primi 30 giorni di ogni trimestre.',
-    item: 'Quando hai lasciato il tuo incarico c’era una decisione aperta, e non è ancora chiusa. Fino ad allora non puoi comprare o vendere queste azioni; dopo, solo nei primi 30 giorni di un trimestre.',
+    item: 'Quando hai lasciato il tuo incarico il consiglio aveva una decisione aperta, e non l’ha ancora chiusa. Fino ad allora non puoi comprare o vendere queste azioni; dopo, solo nei primi 30 giorni di un trimestre.',
     atRisk: 'Quando hai lasciato il tuo incarico questa azienda rischiava di essere superata da un’altra, e non si sa ancora come va a finire: per ora non puoi comprarne né venderne le azioni.',
     atRiskPrivate: 'Quando hai lasciato il tuo incarico questa azienda rischiava di essere superata da un’altra, e non si sa ancora come va a finire: per ora non puoi offrirti di comprarne le azioni né mettere in vendita le tue. Puoi accettare un’offerta che ti arriva.',
     setback: 'Quando hai lasciato il tuo incarico c’era un imprevisto da decidere: per ora non puoi comprare o vendere queste azioni.',

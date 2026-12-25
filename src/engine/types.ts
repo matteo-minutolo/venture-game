@@ -423,14 +423,14 @@ export interface Motion {
   /** Why it is void; absent otherwise, and on motions cancelled before reasons were kept. */
   voidWhy?: VoidWhy;
   /**
-   * That the player, as a shareholder or for their post, has asked the board for this item, and the day
+   * That the player, as a shareholder, has asked the board for this item, and the day
    * they did; for a change of course, the one they asked for (an index of `COURSES`),
    * which may not be the one the board is discussing. Absent otherwise: nobody else needs it.
    */
   asked?: { day: Day; course?: number };
   /**
-   * On an item about buying another company: the player has sat on the board while it
-   * was on the table, in person, and so knows of it until
+   * On an item about buying another company: the player has sat on the board, in person, or led
+   * the company while it was on the table, and so knows of it until
    * it is carried out, whatever they have sold since. Absent otherwise.
    */
   playerKnows?: true;

@@ -783,6 +783,7 @@ export const it = {
     removeThis: 'Rimuovi {title}',
     removeHelp: 'Se togli un mondo, le partite già iniziate tengono i nomi ma perdono i loghi, finché non ricarichi il file.',
     counts: 'Aziende: {companies} · persone: {people} · loghi: {logos} · file del {date}',
+    countsWithoutOne: 'Aziende: {companies} · persone: {people} · loghi: {logos} (1 scartato) · file del {date}',
     countsWithoutSome: 'Aziende: {companies} · persone: {people} · loghi: {logos} ({out} scartati) · file del {date}',
     values: 'Valori reali nel file:',
     value: {
@@ -792,7 +793,7 @@ export const it = {
     ofCompanies: { none: '{value} per nessuna azienda', one: '{value} per 1 azienda su {all}', many: '{value} per {n} aziende su {all}' },
     ofPeople: { none: '{value} per nessuna persona', one: '{value} per 1 persona su {all}', many: '{value} per {n} persone su {all}' },
     notYet: 'Per ora il gioco usa solo nomi, loghi e persone. I valori reali arriveranno più avanti.',
-    howMany: 'I nomi vanno alle aziende più grandi, finché c’è posto; tutte le altre e quelle che nascono dopo restano inventate.',
+    howMany: 'In ogni settore i nomi vanno prima alle aziende in borsa, poi alle più grandi, finché c’è posto; tutte le altre e quelle che nascono dopo restano inventate.',
     gone: 'Il mondo scelto non è più in questo browser. Premi «Cambia mondo» per caricarlo di nuovo o sceglierne un altro.',
     problems: {
       notZip: 'Questo non è un file ZIP, o non è completo. Scegli il file dei nomi così come ti è stato dato, senza aprirlo.',

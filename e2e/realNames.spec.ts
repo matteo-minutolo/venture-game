@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { company, filesOf, inventedPack, person } from '../tests/pack/invented';
 import type { Invented } from '../tests/pack/invented';
 import { zip } from '../tests/pack/zip';
+import { cutFigures, widenFont, widthOfFont } from './helpers';
 
 /** Where to leave pictures to look at; nowhere unless asked. */
 const SHOTS = process.env.SHOTS;
@@ -219,3 +220,56 @@ test('real names: thousands of companies load while the page goes on', async ({ 
   await page.getByRole('link', { name: 'Mercato' }).click();
   await expect(page.getByTestId('company-logo').first()).toBeVisible();
 });
+
+for (const font of ['the font of the system', 'a font 15% wider'] as const) {
+  test(`real names, at 1280x720 in ${font}: no list cuts an estimate, however long the names`, async ({ page }) => {
+    test.setTimeout(180_000);
+    if (font !== 'the font of the system') await widenFont(page);
+    /** Every list with estimates in it, from its top. */
+    const lists = async (game: string) => {
+      const check = async (where: string) => {
+        await expect(page.locator('.estimate, .range').first()).toBeVisible();
+        await expect.poll(() => cutFigures(page), { message: `${game}, ${where}` }).toEqual([]);
+      };
+      await page.getByRole('link', { name: 'Mercato' }).click();
+      await expect(page.getByRole('table').locator('.estimate').first()).toBeVisible();
+      await check('Mercato');
+      await page.getByRole('button', { name: 'Aumento aperto' }).click();
+      await expect(page.getByRole('table').locator('.range').first()).toBeVisible();
+      await check('Mercato, aumenti aperti');
+      await page.getByRole('button', { name: 'Aumento aperto' }).click();
+      await page.getByRole('link', { name: 'Operazioni' }).click();
+      await expect(page.getByTestId('open-round').first()).toBeVisible();
+      await check('Operazioni');
+      for (const name of ['Portafoglio', 'Classifiche', 'Panoramica', 'Personaggio']) {
+        await page.getByRole('link', { name, exact: true }).click();
+        await check(name);
+      }
+    };
+    const longName = (n: number) => `Zorblax Internazionale Compagnia Riunita ${n}`;
+    const companies = Array.from({ length: 700 }, (_, n) => company(n, { name: `${longName(n)} S.p.A.`, shortName: longName(n) }));
+    const people = companies.slice(0, 300).map((c, n) => person(n, c.id, { firstName: `Quixofrediana${n}`, lastName: `Brambazzaferri della Vattelapesca${n}` }));
+    await toNewGame(page);
+    if (font !== 'the font of the system') expect(await widthOfFont(page)).toBeCloseTo(1.15, 2);
+    await page.getByTestId('pack-file').setInputFiles(packFile({ companies, people }));
+    await expect(world(page, REAL)).toBeChecked({ timeout: 60_000 });
+    await start(page);
+    await lists('nomi lunghi');
+    // Two games that have been played: the first with real names, the second with a portfolio, and in the red.
+    for (const file of ['v7-nomi', 'v2-7c29552']) {
+      await page.goto('/');
+      await page.getByTestId('import-file').setInputFiles(`tests/fixtures/${file}.vgsave`);
+      await page.getByRole('dialog').getByRole('button', { name: 'Importa' }).click();
+      await page.getByTestId('game').filter({ hasText: file }).getByRole('button', { name: file }).first().click();
+      await expect(page.getByTestId('date')).toBeVisible({ timeout: 60_000 });
+      await lists(file);
+    }
+    // Returns of thousands of times what was paid, which take years to see.
+    await page.getByRole('link', { name: 'Portafoglio' }).click();
+    await page.locator('[role=cell] .range').first().evaluate((gain) => (gain.firstChild!.textContent = '+140.151% – +144.268%'));
+    expect(await cutFigures(page)).toEqual([]);
+    // The words that say the game is stopped do not end up under the button beside them.
+    const [hint, save] = await Promise.all([page.locator('.top-hint').boundingBox(), page.locator('.save-button').boundingBox()]);
+    expect(hint!.x + hint!.width).toBeLessThanOrEqual(save!.x);
+  });
+}

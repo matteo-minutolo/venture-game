@@ -11,7 +11,7 @@ export function EstimateText({ value, kind = 'money' }: { value: Estimate; kind?
           {it.common.estimate}
         </span>
       )}
-      {kind === 'gain' ? fmtGain(value) : fmtEstimate(value, 'money')}
+      <span className="estimate-figure">{kind === 'gain' ? fmtGain(value) : fmtEstimate(value, 'money')}</span>
     </span>
   );
 }

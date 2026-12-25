@@ -1,10 +1,14 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { openDB } from 'idb';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { loadDataPack } from '../../src/engine/datapack';
+import { createWorld } from '../../src/engine/worldgen';
 import { closePacks, importPack, listPacks, readLogo, readWorld, removePack } from '../../src/storage/packs';
 import { MAX_LOGO_BYTES, PackError } from '../../src/storage/realPack';
 import type { DrawLogo } from '../../src/storage/realPack';
+import { closeStorage, createGame, deleteGame, readSave, writeSave } from '../../src/storage/saves';
 import { company, filesOf, inventedPack, person } from '../pack/invented';
 import type { Invented } from '../pack/invented';
 import { zip } from '../pack/zip';
@@ -105,7 +109,54 @@ describe('a pack of real names', () => {
     await db.put('logos', { at: 'mai-finito', key: 'logos/x.svg', png: new ArrayBuffer(4) });
     await load();
     expect(await db.count('logos')).toBe(84);
+    // Names too, not only pictures: nothing else would ever show that they are there.
+    await db.put('worlds', { id: 'x' }, 'mai-finito');
+    await load();
+    expect(await db.count('worlds')).toBe(2);
     db.close();
+  });
+
+  it('is removed all at once: a tab closed half way leaves all of it or no name at all', async () => {
+    await load();
+    await load({ id: 'altro' });
+    const { transaction } = IDBDatabase.prototype;
+    const begin = vi.spyOn(IDBDatabase.prototype, 'transaction');
+    // The tab lives as long as the first change to what is kept, and no longer.
+    let changes = 0;
+    begin.mockImplementation(function (this: IDBDatabase, ...args) {
+      if (args[1] === 'readwrite' && ++changes > 1) throw new Error('closed');
+      return transaction.apply(this, args);
+    });
+    await removePack('mondo-di-prova').catch(() => {});
+    begin.mockRestore();
+    const db = await openDB('venture-game-packs');
+    expect([await db.count('packs'), await db.count('worlds'), await db.count('logos')]).toEqual([1, 1, 42]);
+    db.close();
+    expect((await readWorld('altro'))!.companies).toHaveLength(42);
+  });
+
+  it('serves every game begun from it: one deleted takes nothing from the other, and both outlive the file', async () => {
+    closeStorage();
+    await load();
+    const world = (await readWorld('mondo-di-prova'))!;
+    const pack = loadDataPack(rawFittizioIt);
+    const begin = async (seed: number) => {
+      const w = createWorld(pack, { seed, scale: 0.1, source: { kind: 'pack', pack: world } });
+      const { id } = await createGame(`Prova ${seed}`);
+      await writeSave(id, 'auto', w, '', 0);
+      return id;
+    };
+    const [gone, kept] = [await begin(1), await begin(2)];
+    const names = async () => Object.values((await readSave(kept, 'auto')).companies).filter((c) => c.name.startsWith('Zorblax')).length;
+    const before = await names();
+    expect(before).toBeGreaterThan(5);
+    await deleteGame(gone);
+    expect(await readLogo('mondo-di-prova', 'logos/zorb-4.svg')).not.toBeNull();
+    expect(await names()).toBe(before);
+    await removePack('mondo-di-prova');
+    expect(await readWorld('mondo-di-prova')).toBeNull();
+    expect(await names()).toBe(before);
+    closeStorage();
   });
 
   it('leaves the one there as it was when the new one is refused', async () => {

@@ -121,7 +121,7 @@ const ROUND_COLUMNS: MarketColumn[] = [
     sortBy: 'valuation',
     numeric: true,
     cell: (c) => (
-      <span className="num" title={it.common.estimateHelp}>
+      <span className="num range" title={it.common.estimateHelp}>
         {c.offer === null ? fmtEstimate(c.valuation, 'money') : fmtEstimateOfOffer(c.valuation, c.offer)}
       </span>
     ),
@@ -207,10 +207,10 @@ function Filters({ filter, onChange }: { filter: CompanyFilter; onChange(f: Comp
   );
 }
 
-/** In a game with marks the names need more room, and the others give it. */
+/** In a game with marks the names need more room: the space between the columns gives it. */
 const WITH_MARKS: Record<string, string> = {
-  name: 'minmax(196px, 1.8fr)', stage: 'minmax(112px, 0.9fr)', revenueY: 'minmax(136px, 1fr)', valuation: 'minmax(136px, 1fr)',
-  trend: 'minmax(112px, 0.8fr)', status: 'minmax(108px, 0.8fr)', agreed: 'minmax(100px, 0.8fr)', offer: 'minmax(120px, 0.9fr)',
+  name: 'minmax(178px, 1.8fr)', stage: 'minmax(143px, 0.9fr)', revenueY: 'minmax(146px, 1fr)', valuation: 'minmax(146px, 1fr)',
+  trend: 'minmax(120px, 0.8fr)', status: 'minmax(108px, 0.8fr)', agreed: 'minmax(104px, 0.8fr)', offer: 'minmax(133px, 0.9fr)',
 };
 const withMarks = (columns: MarketColumn[]) => columns.map((c) => ({ ...c, width: WITH_MARKS[c.id] ?? c.width }));
 const MARKED_COLUMNS = withMarks(COLUMNS), MARKED_ROUND_COLUMNS = withMarks(ROUND_COLUMNS);
@@ -261,6 +261,7 @@ export function Market() {
           onScrollTo={setFirst}
           rowsKey={JSON.stringify([filter, sort])}
           scroll={scroll}
+          layout={hasMarks ? 'dense' : undefined}
           onLeave={(left) => setMarket({ scroll: left })}
         />
       )}

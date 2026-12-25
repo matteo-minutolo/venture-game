@@ -175,17 +175,22 @@ export async function readLogo(id: string, key: string): Promise<{ picture: Blob
   return logo === undefined ? null : { picture: new Blob([logo.png], { type: 'image/png' }), dark: logo.dark };
 }
 
+/** All of it or nothing: were the tab closed half way, names nobody sees any more would stay. */
 export async function removePack(id: string): Promise<void> {
-  const db = await database();
-  const pack = await db.get('packs', id);
-  if (pack === undefined) return;
-  await db.delete('packs', id);
-  await drop(db, pack.at);
+  const tx = (await database()).transaction(STORES, 'readwrite');
+  const packs = tx.objectStore('packs');
+  const pack = await packs.get(id);
+  await Promise.all([
+    packs.delete(id),
+    pack !== undefined && tx.objectStore('worlds').delete(pack.at),
+    pack !== undefined && tx.objectStore('logos').delete(logosOf(pack.at)),
+    tx.done,
+  ]);
 }
 
 /** Removes what a pack cut short has left behind, as when the tab was closed half way. */
 async function clean(db: IDBPDatabase<Schema>): Promise<void> {
   const known = new Set((await db.getAll('packs')).map((p) => p.at));
-  const seen = new Set((await db.getAllKeys('logos')).map(([at]) => at));
+  const seen = new Set([...(await db.getAllKeys('logos')).map(([at]) => at), ...(await db.getAllKeys('worlds'))]);
   for (const at of seen) if (!known.has(at)) await drop(db, at);
 }

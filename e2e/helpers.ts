@@ -53,6 +53,25 @@ export async function widenFont(page: Page): Promise<void> {
   });
 }
 
+/** The estimates and ranges on the page that lose a piece outside their row, their box or the window: all must be read whole, unit included. */
+export const cutFigures = (page: Page): Promise<string[]> => page.evaluate(() => {
+  const cut: string[] = [];
+  for (const figure of document.querySelectorAll('.estimate, .range')) {
+    const ink = document.createRange();
+    ink.selectNodeContents(figure);
+    const box = (figure.closest('[role=cell], .fact, .top') ?? document.body).getBoundingClientRect();
+    // The box of a line is a little taller than its figures.
+    const row = figure.closest('[role=row]')?.getBoundingClientRect() ?? box;
+    for (const line of ink.getClientRects()) {
+      if (line.left < box.left - 1 || line.right > box.right + 1 || line.top < row.top - 3 || line.bottom > row.bottom + 3) {
+        cut.push(`${figure.textContent} (${Math.round(line.width)} px in ${Math.round(box.width)})`);
+        break;
+      }
+    }
+  }
+  return cut;
+});
+
 /** How much wider a line is than in the font of the system. */
 export const widthOfFont = (page: Page): Promise<number> => page.evaluate(async () => {
   await document.fonts.ready;

@@ -23,7 +23,7 @@ import { overlayIdentities } from './overlay';
 import { recordStory } from './story';
 import { hireBest, refillTalent, salaryFor, setCourse, wantedCourse } from './team';
 import { advanceDays } from './tick';
-import { DEFAULT_PAUSE_THRESHOLD, PUBLIC, WORLD } from './types';
+import { DEFAULT_PAUSE_THRESHOLD, MAX_SCALE, PUBLIC, WORLD } from './types';
 import type {
   Cents, Company, Day, Fund, Id, InvestorProfile, MonthPoint, Person, Stage, World,
 } from './types';
@@ -410,7 +410,7 @@ function fillPopulation(w: World, total: number): void {
 /** A world with companies, people and a past all made by the game, on its start date after `warmupMonths` of life. */
 function inventWorld(pack: DataPack, o: NewGameOptions): World {
   const scale = o.scale ?? 1;
-  if (!Number.isFinite(scale) || scale <= 0) throw new RangeError(`invalid scale ${scale}`);
+  if (!(scale > 0 && scale <= MAX_SCALE)) throw new RangeError(`invalid scale ${scale}`);
   const { initialCompanies, initialPersons, initialInvestors, warmupMonths } = pack.params;
   const sized = (n: number) => Math.max(1, Math.round(n * scale));
 

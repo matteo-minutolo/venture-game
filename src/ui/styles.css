@@ -658,6 +658,26 @@ input[aria-invalid='true'] {
   line-height: 1.25;
 }
 
+/* In the red there is a warning more, and on a small screen no room for this too: the lit button and the keys on the left say it. */
+@media (max-width: 1400px) {
+  .top:has(.red-flag) .top-hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .top:has(.red-flag) .purse {
+    gap: 14px;
+  }
+
+  .top:has(.red-flag) .purse dl {
+    gap: 16px;
+  }
+}
+
 .judgement-note {
   margin: 12px 0 0;
 }
@@ -1093,7 +1113,20 @@ kbd {
   white-space: nowrap;
 }
 
+/* In a row a range that does not fit goes on two lines, between its ends or after its tag, and never loses its unit. */
+.table-row .estimate,
+.table-row .range {
+  display: block;
+  line-height: 15px;
+  white-space: normal;
+}
+
+.table-row .estimate-figure {
+  display: inline-block;
+}
+
 .estimate-tag {
+  display: inline-block;
   margin-right: 7px;
   color: var(--ink-soft);
   font-size: 11px;
@@ -1626,13 +1659,13 @@ kbd {
   min-height: 30px;
 }
 
-.pairs dt,
-.pairs dd {
-  white-space: nowrap;
+.pairs dt {
+  line-height: 1.25;
 }
 
 .pairs dd {
   text-align: right;
+  white-space: nowrap;
 }
 
 .holders li {
@@ -1958,7 +1991,8 @@ kbd {
 }
 
 .bid-figures dd {
-  white-space: nowrap;
+  line-height: 1.25;
+  white-space: normal;
 }
 
 .bid-card footer {

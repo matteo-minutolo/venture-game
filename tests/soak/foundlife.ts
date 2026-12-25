@@ -32,6 +32,9 @@ export interface Story {
   /** Days until the first round that brought money in, and until the money ran out; null if never. */
   firstRound: number | null;
   empty: number | null;
+  /** What others had put in by the evening of that round, and their own part of the company once a second one had closed; null if none did. */
+  firstRaised: Cents | null;
+  afterTwo: number | null;
   /** Days until it left the seed stage; null if it has not. */
   grown: number | null;
   /** How it ended, and after how many days; null if it is still there. */
@@ -120,7 +123,7 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
         const capital = Math.round(f.own / (1 - cost));
         story = {
           id: f.id, sectorId: f.sectorId, born: day, quality: c?.quality ?? 0, capital,
-          firstRound: null, empty: null, grown: null, fate: null, ended: null, putIn: capital, back: 0, years: [],
+          firstRound: null, empty: null, firstRaised: null, afterTwo: null, grown: null, fate: null, ended: null, putIn: capital, back: 0, years: [],
         };
         seen.stories.push(story);
         seen.putIn += capital;
@@ -159,7 +162,11 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
       }
       const age = day - story.born;
       const cash = w.cash[c.id] ?? 0;
-      if (c.roundsClosed > 0) story.firstRound ??= age;
+      if (c.roundsClosed > 0) {
+        story.firstRound ??= age;
+        story.firstRaised ??= f.paidIn - f.own;
+      }
+      if (c.roundsClosed > 1) story.afterTwo ??= (c.shares[me] ?? 0) / c.sharesOutstanding;
       if (cash <= 0) story.empty ??= age;
       const grown = was.grown || (c.stage !== 'idea' && c.stage !== 'seed');
       if (grown) story.grown ??= age;
@@ -199,6 +206,11 @@ export const famous: Arrange = (w, me) => {
   const person = w.persons[me]!;
   person.abilities = [...ABILITIES.map(() => 0.9), ...ABILITIES.map(() => 0.95)];
   person.repIndustry = 0.9;
+};
+
+/** Makes them able, of three and a half to four stars, and no better known than before. */
+export const able: Arrange = (w, me) => {
+  w.persons[me]!.abilities = [...ABILITIES.map(() => 0.68), ...ABILITIES.map(() => 0.75)];
 };
 
 const RELATIVES = 80, FAMILY_FUNDS = 5;
@@ -273,6 +285,9 @@ export function playFounders(
   return games;
 }
 
+/** Whether it was a success for who founded it: still there, or sold for more than they had put in. */
+const hasLived = ({ fate, back, putIn }: Story) => fate === null || (fate === 'acquired' && back > putIn);
+
 const percent = (n: number, of: number) => `${of === 0 ? '-' : Math.round((100 * n) / of)}%`;
 const middleOf = (xs: number[]) => (xs.length === 0 ? '-' : (median(xs) / (DAYS_PER_YEAR / 12)).toFixed(1));
 
@@ -296,6 +311,11 @@ export function tellOfHonest(name: string, games: readonly FounderGame[]): void 
       + ` of these, more than half theirs ${percent(there.filter(({ stake }) => stake > 0.5).length, there.length)}, led by them ${percent(there.filter((y) => y.leads).length, there.length)}`);
   }
   const stories = games.flatMap(({ stories: [story] }) => story ?? []);
+  const raised = stories.flatMap(({ firstRaised }) => firstRaised ?? []).map((sum) => sum / 100_000);
+  const kept = stories.flatMap(({ afterTwo }) => afterTwo ?? []);
+  console.log(`${name}, at the end of the game: still there, or sold at a gain ${percent(stories.filter(hasLived).length, of)}, grown ${percent(stories.filter(({ grown }) => grown !== null).length, of)};`
+    + ` first round within 4 months ${percent(stories.filter(({ firstRound }) => firstRound !== null && firstRound <= 122).length, of)}, of thousands ${raised.length === 0 ? '-' : median(raised).toFixed(0)};`
+    + ` more than half theirs after two rounds ${percent(kept.filter((stake) => stake > 0.5).length, kept.length)} of ${kept.length}`);
   const days = (what: 'firstRound' | 'empty' | 'ended') => stories.flatMap((story) => story[what] ?? []);
   const beforeRound = stories.filter(({ empty, firstRound }) => empty !== null && (firstRound === null || empty <= firstRound)).map(({ empty }) => empty!);
   console.log(`${name}, months, medians: to the first round ${middleOf(days('firstRound'))} (${days('firstRound').length} of ${of} had one),`

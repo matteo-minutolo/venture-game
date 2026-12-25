@@ -373,11 +373,11 @@ export interface LongParams {
   marketsFade: [number, number];
   /** How the companies of a sector share the room there is. */
   room: {
-    /** Part of the market they sell for, all together, beyond which each grows less and below which those grown up grow more. */
+    /** Part of the market they sell for, all together, beyond which each grows less. */
     from: number;
     /** By how much a month, for each unit of difference. */
     push: number;
-    /** At most this much a month, either way. */
+    /** At most this much a month. */
     max: number;
     /** Part of the market below which a sector is nearly empty. */
     thinBelow: number;

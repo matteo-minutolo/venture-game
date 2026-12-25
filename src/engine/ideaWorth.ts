@@ -264,20 +264,29 @@ export interface FirstMoney {
   before: Cents;
 }
 
+/** Whether investors would come today, by how good the idea looks: the same answer for half a year, and for all that the player has founded, so that asking again does not change it. */
+export function hasBackers(w: World, c: Company): boolean {
+  const rules = rulesFor(w, c);
+  if (rules === null) return false;
+  const { y, m } = ymd(w.day);
+  const { chance, months } = rules.rounds;
+  const [stars, fade] = [starsOf(w, c, rules), fadeOf(w, c)];
+  return between(atStars(months, stars), 1, fade) > 0 && hash01(w.seed, ROUND_DRAW, y, m > 6 ? 1 : 0) < between(atStars(chance, stars), 1, fade);
+}
+
 /**
  * The most that a company valued for its idea can raise today, or null if nobody would: the better the idea looks, the more
  * months of its costs. Its price is such that the new shares are never more than `rounds.partMost` of it, so that who
- * founded it still holds it. `wanted` is what it would ask for, and `usual` what it would be worth, by the rules of all.
+ * founded it still holds it. What is in the till is taken off, so that rounds do not pile up. `wanted` is what it would ask for, `usual`
+ * what it would be worth, by the rules of all, and `costsM` what it spends a month, as investors count it (`askCostsM` in rounds.ts).
  */
-export function firstMoney(w: World, c: Company, wanted: Cents, usual: number): FirstMoney | null {
+export function firstMoney(w: World, c: Company, wanted: Cents, usual: number, costsM: Cents = c.costsM): FirstMoney | null {
   const rules = rulesFor(w, c);
-  if (rules === null) return null;
-  const { chance, months, partMost } = rules.rounds;
+  if (rules === null || !hasBackers(w, c)) return null;
+  const { months, partMost } = rules.rounds;
   const [stars, fade] = [starsOf(w, c, rules), fadeOf(w, c)];
-  // The same answer for half a year, and for all that the player has founded: asking again does not change it.
-  const { y, m } = ymd(w.day);
-  if (hash01(w.seed, ROUND_DRAW, y, m > 6 ? 1 : 0) >= between(atStars(chance, stars), 1, fade)) return null;
-  const target = Math.round(Math.min(wanted, between(atStars(months, stars) * c.costsM, wanted, fade)));
+  const spends = between(atStars(months, stars), w.pack.params.roundTargetMonths, fade) * costsM;
+  const target = Math.round(Math.min(wanted, spends - Math.max(0, balance(w, c.id))));
   if (target < 4 * w.pack.params.minTicketFloor) return null;
   return { target, before: Math.max(foundedValue(w, c, usual), Math.ceil(target * (1 - partMost) / partMost)) };
 }

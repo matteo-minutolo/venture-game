@@ -397,11 +397,11 @@ export const POWERS: readonly Power[] = [
  * Why they may not: no post there, or one of another area; the board decides it and they are not
  * the one to ask; it waits for an answer already; the last one was too lately; the company has not the
  * cash, or no profit; they would deal with themself; the company is not ready for it; the figure is
- * beyond what is allowed; the company is in decline, and buys nobody.
+ * beyond what is allowed; the company is in decline, and buys nobody; it is still an idea, and its money lasts too long for investors to listen.
  */
 export type PowerBlock =
   | 'noPost' | 'otherArea' | 'boardDecides' | 'pending' | 'cooldown' | 'noCash' | 'noProfit' | 'conflict' | 'notReady' | 'outOfRange'
-  | 'inDecline';
+  | 'inDecline' | 'moneyLasts';
 
 /**
  * Why a motion came to nothing: the company was sold or ended, or changed hands; the

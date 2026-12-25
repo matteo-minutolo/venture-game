@@ -382,7 +382,7 @@ describe('the first money of others', () => {
 
   it('never sells shares below what a buyer would pay the founder for theirs', () => {
     const w = game();
-    const c = founded(w, GREAT, 900_000_00);
+    const c = founded(w, GREAT, 2_000_00, { costsM: 2_000_00 });
     const x = firstMoney(w, c, WANTED, 1_000_000_00)!;
     expect(x.before).toBe(worth(w, c));
     expect(offeredValue(w, c, mkPerson(w).id, 1e12)).toBeLessThan(x.before);

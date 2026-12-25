@@ -12,6 +12,7 @@ const block: Record<PowerBlock, string> = {
   noCash: 'L’azienda non ha abbastanza soldi in cassa.',
   noProfit: 'Non c’è un utile da distribuire: nell’ultimo anno l’azienda non ha guadagnato.',
   conflict: 'Riguarda i tuoi interessi, quindi non puoi deciderlo tu.',
+  moneyLasts: 'L’azienda ha ancora soldi per almeno sei mesi: gli investitori ti ascolteranno quando ne resteranno meno di sei.',
   notReady: 'L’azienda non ha ancora quello che serve.',
   outOfRange: 'Questa cifra è troppo lontana da quella che ci si aspetta.',
   inDecline: 'L’azienda è in calo: finché è così non compra altre aziende.',
@@ -23,7 +24,7 @@ const blockOf: Partial<Record<Power, Partial<Record<PowerBlock, string>>>> = {
     pending: 'L’azienda aspetta già la risposta di una persona per il posto libero.',
     noCash: 'L’azienda non ha abbastanza soldi per pagare un altro dirigente.',
   },
-  course: { cooldown: 'La rotta è cambiata da poco, o ti hanno detto di no da poco: riprova più avanti.' },
+  course: { cooldown: 'La rotta è stata scelta da poco, o ti hanno detto di no da poco: riprova più avanti.' },
   round: {
     pending: 'C’è già un aumento di capitale in corso, oppure i soci stanno decidendo una vendita o la borsa.',
     cooldown: 'L’ultimo aumento di capitale non ha trovato abbastanza soldi: riprova più avanti.',

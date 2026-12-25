@@ -1,7 +1,7 @@
 /** A founder with more than half of an idea or a seed puts in more money of their own, whoever leads it and whatever investors think (R143). */
 import { describe, expect, it } from 'vitest';
 import { issueShares } from '../../src/engine/captable';
-import { addMoneyTerms, buyersOfIdea, foundedValue, valueOf } from '../../src/engine/founding';
+import { addMoneyTerms, buyersOfIdea, foundedValue, founderRules, valueOf } from '../../src/engine/founding';
 import { openMotion } from '../../src/engine/governance';
 import { firstMoney, noteWork } from '../../src/engine/ideaWorth';
 import { checkInvariants } from '../../src/engine/invariants';
@@ -12,6 +12,7 @@ import { commit, openDecidedRound } from '../../src/engine/rounds';
 import { deserialize, serialize } from '../../src/engine/save';
 import { ESCROW, WORLD } from '../../src/engine/types';
 import type { Company, FoundedCompany, Id, World } from '../../src/engine/types';
+import { companyView } from '../../src/engine/views/company';
 import { foundedView } from '../../src/engine/views/founding';
 import { addFounded, closeNow, mkInvestor, mkPerson, withPlayer } from './helpers';
 
@@ -90,24 +91,44 @@ describe('money of the founder\'s own', () => {
     expect([asked.length > 0, round !== null]).toEqual([true, true]);
     expect(add(w, c, 300_000_00)).toEqual({ ok: true });
     expect(buyersOfIdea(w, c, 1).map(({ holderId }) => holderId).slice(0, asked.length)).toEqual(asked);
-    expect(firstMoney(w, c, 1e9, 0)?.target).toBe(round?.target);
+    // What is in the till is taken off what investors would put in: never more than before.
+    expect(firstMoney(w, c, 1e9, 0)?.target ?? 0).toBeLessThanOrEqual(round!.target);
     noteWork(w, c.id, 250_000_00);
     expect(gain()).toBe(before);
   });
 });
 
 describe('its price', () => {
-  it('is what the company is worth, never less than its till nor than what was paid on average', () => {
+  it('is the most the page says the company is worth, never less than its till nor than what was paid on average', () => {
     const { w, c } = game(1);
     const per = (amount: number) => Math.ceil(amount / c.sharesOutstanding);
     const price = () => addMoneyTerms(w, me(w), c)!.pricePerShare;
-    expect(price()).toBe(per(valueOf(w, c)));
+    const shown = companyView(w, me(w), c.id).row!.valuation;
+    expect(shown.exact).toBe(false);
+    expect(price()).toBe(per(shown.high));
+    expect(shown.high).toBeGreaterThanOrEqual(valueOf(w, c));
     expect(valueOf(w, c)).toBeGreaterThan(kept(w, c).paidIn);
     c.quality = 0;
     expect(price()).toBe(per(kept(w, c).paidIn));
     transfer(w, WORLD, c.id, 5_000_000_00, 'investment');
     c.debt = 5_000_000_00;
     expect(price()).toBe(per(balance(w, c.id)));
+  });
+
+  it('says nothing that the page does not: two companies that differ only in what is hidden, and look as good at best, have the same', () => {
+    const terms = (quality: number) => {
+      const { w, c } = game(quality);
+      founderRules(w).idea.opinionError = 0;
+      founderRules(w).idea.byAbility = 0;
+      founderRules(w).idea.byFame = 0;
+      founderRules(w).idea.byMood = 0;
+      return { worth: valueOf(w, c), price: addMoneyTerms(w, me(w), c)!.pricePerShare };
+    };
+    const [good, better] = [terms(0.875), terms(1)];
+    expect(good.worth).toBeLessThan(better.worth);
+    expect(good.price).toBe(better.price);
+    // Nor can the true worth be worked out from it.
+    expect(good.price * 10_000).toBeGreaterThan(1.05 * good.worth);
   });
 
   it('is never below the last round\'s while others hold shares, also years later, and what they have is worth no less', () => {

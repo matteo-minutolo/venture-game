@@ -33,7 +33,7 @@ Sei sulla pagina della tua azienda. Solo ora scopri quanto è buona l'idea, in s
 ### 3. Falla vivere
 
 - **Assumi un dirigente**: in **La tua guida** premi **Scegli chi assumere**. Se hai tenuto da parte delle quote, una parte va a chi arriva.
-- **Chiedi capitale agli investitori.** Lascia passare almeno il primo mese. In **La tua guida** premi **Chiedi capitale**, scrivi quanto vuoi raccogliere e il prezzo: sotto leggi tra quali cifre deve stare. Dopo circa due mesi vedi com'è finita. Il prezzo e la voglia di entrare dipendono dall'idea e dal momento del settore: spesso non viene nessuno, e la pagina lo dice. Puoi riprovare più avanti.
+- **Chiedi capitale agli investitori.** Ti ascoltano quando all'azienda restano soldi per meno di sei mesi, e mai nel primo mese. In **La tua guida** premi **Chiedi capitale**, scrivi quanto vuoi raccogliere e il prezzo: sotto leggi tra quali cifre deve stare. Dopo circa due mesi vedi com'è finita. Il prezzo e la voglia di entrare dipendono dall'idea e dal momento del settore: spesso non viene nessuno, e la pagina lo dice. Puoi riprovare più avanti. [DA COMPLETARE DOPO LA TARATURA: quanto spesso gli investitori dicono di sì.]
 - **Metti altri soldi tuoi**: il pulsante è in **La tua azienda**. Scrivi l'importo e leggi quanti mesi compra e quanta parte avrai dopo. Si può finché hai più di metà dell'azienda e l'azienda è ancora piccola. Quando i soldi bastano per meno di sei mesi il gioco si ferma e te lo ricorda.
 - **Vendi una parte delle tue azioni**: nel riquadro **Investi** premi **Vendi azioni**, scrivi quante e a che prezzo, poi **Metti in vendita**. Puoi farlo dal primo giorno, ma all'inizio chi compra guarda soprattutto all'idea.
 

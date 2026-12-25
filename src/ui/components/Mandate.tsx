@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Delegation, MotionKind, Power } from '../../engine/types';
 import type { AgendaView, CareerView, CompanyRow, CompanyView } from '../../engine/viewTypes';
-import { fmtPay } from '../../i18n/format';
+import { fmtMonths, fmtPay } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import { mandate as t } from '../../i18n/mandate';
@@ -52,6 +52,12 @@ export function whyNot(view: CompanyView, power: Power): string | null {
   if (power === 'listing' && block === 'notReady' && view.row?.listed === true) return t.alreadyListed;
   if (block === 'pending' && onTheTable(view, power).length > 0) return t.onTable;
   if (power === 'round' && block === 'notReady' && view.founded?.byIdea && view.history?.length === 0) return founding.addMoney.firstMonth;
+  const lasting = power === 'round' && block === 'moneyLasts' ? view.roundTerms?.moneyLasts : undefined;
+  if (lasting !== undefined) {
+    const { lastsStill, lastsAlways } = founding.addMoney;
+    const below = fmtMonths(lasting.below);
+    return lasting.months === null ? fill(lastsAlways, { below }) : fill(lastsStill, { time: fmtMonths(lasting.months), below });
+  }
   // Nobody else would: they still can.
   const isTheirs = power === 'round' && block === 'notReady' && view.founded?.addMoney?.block === null;
   if (isTheirs) return `${t.blockOf.round?.notReady ?? t.block.notReady} ${founding.addMoney.instead}`;

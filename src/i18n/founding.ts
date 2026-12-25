@@ -81,6 +81,9 @@ export const founding = {
     risk: 'Se l’azienda chiude senza soldi, li perdi.',
     /** Of new capital that would leave them half of it, or less. */
     losesHalf: 'Dopo questo aumento non avresti più la metà delle azioni: gli altri soci potrebbero mettere un altro alla guida, e non potresti più mettere soldi tuoi quando vuoi.',
+    /** While its money lasts too long for investors to listen; the last word is a number. */
+    lastsStill: 'Hai ancora soldi per {time}: gli investitori ti ascolteranno quando ne resteranno per meno di {below}.',
+    lastsAlways: 'L’azienda per ora non perde soldi: gli investitori ti ascolteranno se la cassa basterà per meno di {below}.',
     /** While it has not closed its first month. */
     firstMonth: 'L’azienda è appena nata: per chiedere soldi agli investitori aspetta che passi il primo mese.',
     done: 'Fatto: {amount} sono nella cassa di {company}.',

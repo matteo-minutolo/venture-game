@@ -24,6 +24,7 @@ Che cosa provare è in `docs/come-provare.md`.
 
 - **Finché hai più di metà dell'azienda puoi sempre mettere altri soldi tuoi**, con **Metti altri soldi tuoi**, finché è piccola. Ricevi azioni nuove, quindi la tua parte sale. [R143]
 - **Gli investitori entrano solo se l'idea convince.** Se oggi non verrebbe nessuno, la pagina lo dice prima che tu chieda. Nel primo mese non viene mai nessuno: si aspetta.
+- **Finché l'azienda ha soldi per sei mesi o più, gli investitori non ti ascoltano.** Poi mettono quello che manca, contando la cassa che c'è. Così non si accumulano soldi che non servono. [R151]
 - **Il tempo si ferma se l'azienda ha soldi per meno di sei mesi**, anche quando la guida un altro. In quel caso te lo dice una volta, ogni volta che ci arriva. [R145]
 - **Se nessuno mette altri soldi, l'azienda fallisce** e perdi quello che ci hai messo.
 

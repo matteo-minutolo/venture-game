@@ -55,10 +55,14 @@ export async function confirmAtEverySize(page: Page, opener: Locator): Promise<v
 
 const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
 
-export async function dateOf(page: Page): Promise<string> {
-  const [d, m, y] = (await page.getByTestId('date').textContent())!.split(' ') as [string, string, string];
-  return `${y}-${String(MONTHS.indexOf(m) + 1).padStart(2, '0')}-${d.padStart(2, '0')}`;
+/** The first day written in a text, as the page writes days or as this does; so many days later, if asked. */
+export function dayOf(text: string, later = 0): string {
+  const [, d, m, y] = /(\d{1,2}) ([a-z]{3}) (\d{4})/.exec(text) ?? [];
+  const iso = d === undefined ? text : `${y}-${String(MONTHS.indexOf(m!) + 1).padStart(2, '0')}-${d.padStart(2, '0')}`;
+  return new Date(Date.parse(iso) + later * 86_400_000).toISOString().slice(0, 10);
 }
+
+export const dateOf = async (page: Page): Promise<string> => dayOf((await page.getByTestId('date').textContent())!);
 
 /** Lets time run until the day, or a little after: at one month a second, or with another key at another speed. */
 export async function runUntil(page: Page, iso: string, key: '1' | '2' | '3' = '3'): Promise<void> {

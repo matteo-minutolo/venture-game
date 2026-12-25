@@ -9,7 +9,10 @@ import {
 } from '../src/engine';
 import { dayFromIso } from '../src/engine/calendar';
 import { ABILITIES, COURSES } from '../src/engine/types';
+import { EXEC_AREAS } from '../src/engine/pay';
+import { newWorkId } from '../src/engine/workIds';
 import { onPlayerPurchase } from '../src/engine/playerBooks';
+import { appointCeo, vacate } from '../src/engine/team';
 import type { Company, Id, MotionKind, World } from '../src/engine';
 import { useStore } from '../src/ui/store';
 
@@ -93,6 +96,22 @@ function seatedWithMost(): { w: World; player: Id; c: Company } {
   })!;
   take(w, c);
   onPlayerPurchase(w, player, c.id, 100_000_00);
+  return { w, player, c };
+}
+
+/** Somebody whom everybody knows, and good at everything: whoever they ask, and whoever they ask for, says yes more often than not. */
+function makeRenowned(w: World, player: Id): void {
+  const person = w.persons[player]!;
+  person.repIndustry = 0.8;
+  person.abilities = [...ABILITIES.map(() => 0.8), ...ABILITIES.map(() => 0.9)];
+}
+
+/** The player leads a company of which they have three fifths, and has a seat on its board. Nobody makes offers for it, and time stops for nothing. */
+function leading(): { w: World; player: Id; c: Company } {
+  const { w, player, c } = seatedWithMost();
+  makeRenowned(w, player);
+  appointCeo(w, c, player, 'founded');
+  applyCommand(w, { c: 'setAutoPause', on: false });
   return { w, player, c };
 }
 
@@ -392,6 +411,46 @@ const WORLDS: Record<string, () => World> = {
     const posts = (c: Company) => Object.values(c.execs).filter((exec) => exec === null).length;
     const elsewhere = (c: Company) => w.companyIds.some((id) => id !== c.id && w.companies[id]!.board?.seats.some((s) => s.personId === c.ceoId));
     privates.find((x) => posts(x) >= 2 && posts(x) < 4 && !elsewhere(x) && x.pendingMotionIds.length === 0 && give(w, player, x, 0.1));
+    return w;
+  },
+
+  /** Leading a company that has nobody at the head of one of its areas. */
+  leading() {
+    const { w, c } = leading();
+    const area = EXEC_AREAS.find((one) => c.execs[one] !== null);
+    if (area !== undefined && EXEC_AREAS.every((one) => c.execs[one] !== null)) vacate(w, c, area, 'resigned');
+    return w;
+  },
+
+  /** Leading a company where something has just happened, for them to choose what to do. */
+  setback() {
+    const { w, c } = leading();
+    const def = w.pack.setbacks.find(({ area }) => area === 'commercial')!;
+    const id = newWorkId(w);
+    w.setbacks[id] = { id, companyId: c.id, def: def.id, openedDay: w.day, deadlineDay: w.day + w.pack.params.setbacks.days };
+    return w;
+  },
+
+  /** Without a post, and offered to look after the finance of a company where nobody does. */
+  offer() {
+    const { w, player, privates } = firstDay();
+    makeRenowned(w, player);
+    applyCommand(w, { c: 'setAutoPause', on: false });
+    const c = privates.find((x) => isSolid(w, x))!;
+    if (c.execs.finance !== null) vacate(w, c, 'finance', 'resigned');
+    const id = newWorkId(w);
+    w.player!.jobOffers[id] = {
+      id, companyId: c.id, kind: 'cLevel', area: 'finance', payM: 6_000_00, sharesPart: 0.005,
+      openedDay: w.day, expiresDay: w.day + w.pack.params.jobs.offerDays, why: 'vacant',
+    };
+    return w;
+  },
+
+  /** Without a post, and somebody that companies would like to have. */
+  renowned() {
+    const { w, player } = firstDay();
+    makeRenowned(w, player);
+    applyCommand(w, { c: 'setAutoPause', on: false });
     return w;
   },
 

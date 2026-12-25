@@ -5,7 +5,7 @@
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import {
   addPlayer, advanceDays, applyCommand, balance, castVote, checkInvariants, companyView, createWorld, holdersOf, loadDataPack,
-  openMotion, openRound, syncBoard, transfer, transferShares, votersOf, WORLD,
+  openMotion, openRound, setChair, syncBoard, transfer, transferShares, votersOf, WORLD,
 } from '../src/engine';
 import { COURSES } from '../src/engine/types';
 import { onPlayerPurchase } from '../src/engine/playerBooks';
@@ -70,6 +70,18 @@ function richFund(w: World): Id {
   const { id } = Object.values(w.funds)[0]!;
   transfer(w, WORLD, id, 1_000_000_000_00, 'seed');
   return id;
+}
+
+/** Three fifths of a company, and with them the majority of the seats on its board. */
+function seatedWithMost(): { w: World; player: Id; c: Company } {
+  const { w, player, privates } = firstDay();
+  w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
+  // Few holders have so much to give, in some worlds none: it comes from as many as it takes.
+  const c = privates.find((x) => isSolid(w, x) && x.board?.size === 5 && holdersOf(w, x.id).length > 5)!;
+  collect(w, c, player, Math.ceil(c.sharesOutstanding * 0.6));
+  syncBoard(w, c);
+  onPlayerPurchase(w, player, c.id, 100_000_00);
+  return { w, player, c };
 }
 
 /** The most the player thinks a share is worth. */
@@ -255,14 +267,23 @@ const WORLDS: Record<string, () => World> = {
    * votes on a dividend: the player's one vote, followed by who sits for them, settles it.
    */
   control() {
-    const { w, player, privates } = firstDay();
-    w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
-    // Few holders have so much to give, in some worlds none: it comes from as many as it takes.
-    const c = privates.find((x) => isSolid(w, x) && x.board?.size === 5 && holdersOf(w, x.id).length > 5)!;
-    collect(w, c, player, Math.ceil(c.sharesOutstanding * 0.6));
-    syncBoard(w, c);
-    onPlayerPurchase(w, player, c.id, 100_000_00);
+    const { w, c } = seatedWithMost();
     openMotion(w, c.id, 'dividend', null, { total: Math.floor(balance(w, c.id) / 2) });
+    return w;
+  },
+
+  /** The same majority on a board that votes on nothing: enough for the player to be elected its Chair. */
+  director() {
+    return seatedWithMost().w;
+  },
+
+  /** The same, chairing it, with two items that wait for its next meeting and that a Chair may order and put off. */
+  chair() {
+    const { w, player, c } = seatedWithMost();
+    if (!setChair(w, c, player)) throw new Error('the player cannot chair that board');
+    const course = COURSES.findIndex((other) => other !== c.course);
+    openMotion(w, c.id, 'course', null, { course }, { atNextMeeting: true });
+    openMotion(w, c.id, 'dividend', null, { total: Math.floor(balance(w, c.id) / 2) }, { atNextMeeting: true });
     return w;
   },
 

@@ -19,8 +19,8 @@
 }
 
 .logo-dialog .logo-editor {
-  width: 1240px;
-  max-width: 100vw;
+  /* As wide as the editor lets itself be, which is more on a large screen (logos.css). */
+  width: 1560px;
 }
 
 .logo-dialog-wait {

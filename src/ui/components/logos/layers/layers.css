@@ -582,8 +582,11 @@
   padding: 8px 18px;
 }
 
-/* On a large screen; everything else keeps its size, so that more of it is seen at once. */
-@media (min-width: 1600px) and (min-height: 940px) {
+/*
+ * With room to spare; everything else keeps its size, so that more of it is seen at once. Asked of the width
+ * the editor has, not of the window: whoever makes it narrower cannot leave the third column with nothing.
+ */
+@container logo-draw (min-width: 1500px) {
   .layer-editor {
     grid-template-columns: 430px 640px minmax(0, 1fr);
     gap: 0 28px;

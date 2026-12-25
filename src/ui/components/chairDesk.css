@@ -184,3 +184,10 @@
 .trading-block + .primary {
   width: 100%;
 }
+
+/* Said before a yes that cannot be taken back. */
+.majority-lost {
+  padding-left: 10px;
+  color: var(--weak);
+  border-left: 2px solid var(--weak);
+}

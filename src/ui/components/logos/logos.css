@@ -481,6 +481,11 @@
   margin-top: auto;
 }
 
+/* The columns of the drawing follow the width there is in here (layers.css). */
+.logo-draw {
+  container: logo-draw / inline-size;
+}
+
 /* On a large screen the drawing and the lists beside it take the room there is. */
 @media (min-width: 1600px) and (min-height: 940px) {
   .logo-editor {

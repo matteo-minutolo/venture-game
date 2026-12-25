@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
-import type { Cents, Course, ExecArea, Fund, InvestorProfile, RoleKind, SchoolLevel, Schooling, SectorPhase, Stage } from './types';
+import type { Ability, Cents, Course, ExecArea, Fund, InvestorProfile, RoleKind, SchoolLevel, Schooling, SectorPhase, Stage } from './types';
 
 export interface Sector {
   id: string;
@@ -510,6 +510,57 @@ export interface AbilityParams {
     minGain: Cents;
     minGainOfWorth: number;
   };
+}
+
+/**
+ * What a company must have, or be, for a setback to fit it: somebody in the post of its area; a profit;
+ * little cash, or much; a shareholder who is not a founder; not to be listed; a sector in boom, or in
+ * crisis; at least two executives.
+ */
+export type SetbackNeed = 'exec' | 'profit' | 'shortCash' | 'richCash' | 'outsider' | 'private' | 'boom' | 'crisis' | 'exec2';
+/** In the order above. */
+export const SETBACK_NEEDS: readonly SetbackNeed[] = [
+  'exec', 'profit', 'shortCash', 'richCash', 'outsider', 'private', 'boom', 'crisis', 'exec2',
+];
+
+/** What an option does to the company. The bounds of each figure are in the schema below. */
+export type SetbackEffect =
+  /** Added to the monthly growth of sales, for so many months. */
+  | { k: 'growth'; monthly: number; months: number }
+  /** All costs times this, for so many months. */
+  | { k: 'costs'; factor: number; months: number }
+  /** Cash gained or spent at once, in months of costs. */
+  | { k: 'cash'; monthsOfCosts: number }
+  | { k: 'quality'; delta: number }
+  /** Of whoever decides. */
+  | { k: 'fame'; delta: number }
+  /** The executive of the area goes, or their pay is multiplied. */
+  | { k: 'execLeaves' }
+  | { k: 'execPay'; factor: number }
+  /** The shareholders are asked to look for a buyer. */
+  | { k: 'seekSale' };
+
+export interface SetbackOption {
+  /** The chance that it ends well for somebody average, 0..1. Hidden. */
+  base: number;
+  /** What it does in any case, and what else it does if it ends well, or badly. */
+  always: SetbackEffect[];
+  good: SetbackEffect[];
+  bad: SetbackEffect[];
+}
+
+/** Something that happens to companies and asks for a choice (see setbacks.ts); its words are not here. */
+export interface SetbackDef {
+  id: string;
+  /** Whose matter it is, and which ability counts. */
+  area: Ability;
+  stages: Stage[];
+  needs: SetbackNeed[];
+  /** How often it comes, relative to the others that fit. */
+  weight: number;
+  options: SetbackOption[];
+  /** Which option is taken for who does not answer, from 0. */
+  prudent: number;
 }
 
 /** Who works in a company and who sits on its board (see roles.ts, team.ts, board.ts). */

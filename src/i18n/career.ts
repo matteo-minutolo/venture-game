@@ -66,12 +66,14 @@ const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate
     item: 'Chi siede in questo consiglio non può comprare o vendere queste azioni mentre c’è una decisione aperta.',
     atRisk: 'Questa azienda potrebbe essere superata da un’altra. Finché non si sa come va a finire, chi ha un incarico qui non può comprarne né venderne le azioni.',
     atRiskPrivate: 'Questa azienda potrebbe essere superata da un’altra. Finché non si sa come va a finire, chi ha un incarico qui non può offrirsi di comprarne le azioni né mettere in vendita le sue. Puoi accettare un’offerta che ti arriva.',
+    setback: 'In questa azienda c’è un imprevisto che aspetta la tua decisione: finché non hai scelto non puoi comprarne o venderne le azioni.',
   },
   left: {
     quarter: 'Hai lasciato da poco un incarico qui: per ora vale ancora la regola di chi ce l’ha, e queste azioni si comprano e si vendono solo nei primi 30 giorni di ogni trimestre.',
     item: 'Quando hai lasciato il consiglio c’era una decisione aperta, e non è ancora chiusa. Fino ad allora non puoi comprare o vendere queste azioni; dopo, solo nei primi 30 giorni di un trimestre.',
     atRisk: 'Quando hai lasciato il tuo incarico questa azienda rischiava di essere superata da un’altra, e non si sa ancora come va a finire: per ora non puoi comprarne né venderne le azioni.',
     atRiskPrivate: 'Quando hai lasciato il tuo incarico questa azienda rischiava di essere superata da un’altra, e non si sa ancora come va a finire: per ora non puoi offrirti di comprarne le azioni né mettere in vendita le tue. Puoi accettare un’offerta che ti arriva.',
+    setback: 'Quando hai lasciato il tuo incarico c’era un imprevisto da decidere: per ora non puoi comprare o vendere queste azioni.',
   },
 };
 
@@ -83,6 +85,7 @@ const tradingWhen = {
   item: 'Potrai farlo quando sarà chiusa, se i 30 giorni non sono già passati; altrimenti bisogna aspettare il trimestre dopo.',
   atRisk: 'Potrai farlo quando si saprà com’è finita, nei primi 30 giorni di un trimestre.',
   atRiskPrivate: 'Potrai farlo quando si saprà com’è finita.',
+  setback: 'Potrai farlo dopo avere deciso, se non ci sono altri limiti.',
 } as const;
 
 const standing: Record<StandingBlock, string> = {

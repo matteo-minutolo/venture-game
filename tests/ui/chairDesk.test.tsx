@@ -255,7 +255,7 @@ describe('the desk of the Chair', () => {
     const { asked, commands } = fakeClient();
     render(<Decisions />);
     const view: DecisionsView = {
-      open: [], board: [ITEM_FOR_CHAIR, PAY, { ...PAY, id: 40, companyId: 30, companyName: 'Beta', deferral: null }], asked: [], recent: [], rounds: [],
+      open: [], board: [ITEM_FOR_CHAIR, PAY, { ...PAY, id: 40, companyId: 30, companyName: 'Beta', deferral: null }], asked: [], recent: [], rounds: [], setbacks: [],
       autoPauseOnDecision: true, pauseThreshold: 0,
     };
     await answerAll(asked, { decisions: view, portfolio: [] });

@@ -12,7 +12,9 @@ import { holdersOf, issueShares } from './captable';
 import { bumpFame, fameOf, leadFame } from './fame';
 import { runwayMonths } from './financials';
 import { voidFormerCeoMotions } from './governance';
+import { heldForOffer, succession } from './jobs';
 import { abilityStars } from './knowledge';
+import { hiresAlone } from './mandate';
 import { addNews, concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { age, createPerson, personName } from './people';
@@ -21,14 +23,14 @@ import { addRole, attentionCost, attentionOf, canTake, hasDirectors, removeRole,
 import { isRaising } from './rounds';
 import { recordStory } from './story';
 import { ABILITIES, COURSES, WORLD } from './types';
-import type { Company, Course, Day, Exec, ExecArea, Id, Person, Role, World } from './types';
+import type { Company, Course, Day, Exec, ExecArea, Id, LeaveHow, Person, Role, World } from './types';
 import { insertAscending } from './util';
 import { annualProfit } from './valuation';
 
 export { EXEC_AREAS, payTeamMonth, salaryFor, teamPayM } from './pay';
 export { areaSkill, leadSkill } from './atWork';
 
-export type LeaveHow = 'dismissed' | 'laidOff' | 'resigned' | 'poached' | 'retired' | 'died';
+export type { LeaveHow } from './types';
 
 /** Years of cash beyond which a company is no more attractive. */
 const APPEAL_RUNWAY_YEARS = 2;
@@ -481,9 +483,12 @@ export function stepCoursesQuarter(w: World, c: Company): void {
 
 const filledPosts = (c: Company) => EXEC_AREAS.filter((area) => c.execs[area] !== null).length;
 
+/** Whether the company may look for somebody for that post by itself: it is empty, and kept for nobody. */
+const isFree = (w: World, c: Company, area: ExecArea) => c.execs[area] === null && !heldForOffer(w, c, area);
+
 /** Whether the company would take somebody for that post today. */
 function wants(w: World, c: Company, area: ExecArea): boolean {
-  return c.execs[area] === null && filledPosts(c) < w.pack.params.team.postsByStage[c.stage];
+  return hiresAlone(w, c) && isFree(w, c, area) && filledPosts(c) < w.pack.params.team.postsByStage[c.stage];
 }
 
 /** An executive leaves of their own will: for a more attractive company that has heard of it, or for nowhere. */
@@ -530,11 +535,12 @@ function stepLeaving(w: World, c: Company): boolean {
   // People run by the game decide for themselves when to go; the player does for their own posts.
   const decides = (personId: Id) => personId !== w.playerId;
   const tooOld = (personId: Id) => age(w, w.persons[personId]!) >= t.retireAge && retiresNow(w, personId, newYear);
+  const alone = hiresAlone(w, c);
   let left = false;
 
   if (w.persons[c.ceoId] !== undefined && decides(c.ceoId)) {
-    if (tooOld(c.ceoId)) appointCeo(w, c, null, 'retired');
-    else if (chance(w, t.ceoQuitYearly / 12)) appointCeo(w, c, null, 'resigned');
+    const how = tooOld(c.ceoId) ? 'retired' : chance(w, t.ceoQuitYearly / 12) ? 'resigned' : null;
+    if (how !== null && !succession(w, c, how)) appointCeo(w, c, null, how);
   }
   for (const area of EXEC_AREAS) {
     const exec = c.execs[area];
@@ -542,7 +548,7 @@ function stepLeaving(w: World, c: Company): boolean {
     const { personId } = exec;
     if (decides(personId) && tooOld(personId)) vacate(w, c, area, 'retired');
     else if (
-      monthsBetween(exec.sinceDay, w.day) >= t.fireAfterMonths &&
+      alone && monthsBetween(exec.sinceDay, w.day) >= t.fireAfterMonths &&
       mid(abilityStars(w, c.ceoId, personId, area)) < t.fireBelowStars
     ) vacate(w, c, area, 'dismissed');
     else if (decides(personId) && chance(w, t.quitYearly / 12)) quit(w, c, area);
@@ -556,11 +562,12 @@ function stepLeaving(w: World, c: Company): boolean {
  * The month of a company's team: who retires, resigns, is taken by another company
  * or is dismissed; then, short of cash, the company lets its best paid executive go;
  * otherwise, if nobody has left this month and it can afford it, it fills one of
- * the posts it wants.
+ * the posts it wants. Led by a player who keeps these decisions, it only sees people leave.
  */
 export function stepTeamMonth(w: World, c: Company): void {
   const t = w.pack.params.team;
   const left = stepLeaving(w, c);
+  if (!hiresAlone(w, c)) return;
   const runway = runwayMonths(w, c);
   if (runway < t.layoffRunwayMonths) {
     let dearest: ExecArea | null = null;
@@ -573,6 +580,6 @@ export function stepTeamMonth(w: World, c: Company): void {
   }
   if (left || filledPosts(c) >= t.postsByStage[c.stage]) return;
   if (runway < t.hireMinRunwayMonths && annualProfit(c) <= 0) return;
-  const area = t.fillOrder.find((a) => c.execs[a] === null);
+  const area = t.fillOrder.find((a) => isFree(w, c, a));
   if (area !== undefined) hireBest(w, c, area);
 }

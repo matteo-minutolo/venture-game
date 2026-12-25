@@ -27,7 +27,7 @@ afterEach(() => {
 const nextDay = () => act(() => useStore.setState(({ header }) => ({ header: { ...header!, day: (header?.day ?? 0) + 1 } })));
 
 const decisions = (change: Partial<DecisionsView>): DecisionsView => ({
-  open: [], board: [], asked: [], recent: [], rounds: [], autoPauseOnDecision: true, pauseThreshold: 0.01, ...change,
+  open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], autoPauseOnDecision: true, pauseThreshold: 0.01, ...change,
 });
 
 /** An item of the board of Alfa, where the player has one of five seats; the Chair has said yes, another no. */

@@ -1,12 +1,13 @@
 /**
  * How a company long at the top is overtaken: `Company.challenge`, from the first public
- * signs to the last customer lost. What it does about it is `answer`, 0..1: nobody run by
- * the game answers yet; whoever leads the company as a player will, through that number alone.
+ * signs to the last customer lost. What it does about it is `answer`, 0..1, which setbacks.ts
+ * moves month by month (`answerMonth`).
  */
 import { yearsBetween } from './calendar';
 import { challengeOnPrice, DAYS_PER_MONTH, emptiness, ramp } from './longRun';
 import { addNews } from './news';
 import { chance, rand, randInt } from './rng';
+import { answerMonth } from './setbacks';
 import { recordStory } from './story';
 import type { Company, World } from './types';
 import { companiesById } from './util';
@@ -64,7 +65,9 @@ export function stepChallengesMonth(w: World): Company[] {
 /** The month of a company that is being overtaken: the day its product is no longer the best, and the day it is over. */
 export function stepChallengeMonth(w: World, c: Company): void {
   const { challenge } = c;
-  if (challenge === undefined || w.day < challenge.fallsOn) return;
+  if (challenge === undefined) return;
+  if (!challenge.fallen) answerMonth(w, c);
+  if (w.day < challenge.fallsOn) return;
   if (challenge.answer >= 1) {
     const before = trueValuation(w, c);
     delete c.challenge;

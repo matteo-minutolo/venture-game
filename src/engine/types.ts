@@ -35,6 +35,8 @@ export interface Schooling {
 export type Course = 'growth' | 'balance' | 'profit';
 /** Payloads carry the index. */
 export const COURSES: readonly Course[] = ['growth', 'balance', 'profit'];
+/** How somebody left a post at the top of a company. */
+export type LeaveHow = 'dismissed' | 'laidOff' | 'resigned' | 'poached' | 'retired' | 'died';
 /** By what right a director sits: a stake, a funding round, or the shareholders' choice. */
 export type SeatKind = 'stake' | 'investor' | 'independent';
 /** Who votes a motion: the shareholders by shares, or the directors by heads. */
@@ -288,6 +290,85 @@ export type MotionKind =
   | 'dividend' | 'replaceCeo'
   | 'course' | 'ceoPay' | 'electChair' | 'acquire' | 'appointIndependent' | 'revokeIndependent';
 
+/** One post in one company; `area` is non-null only for `cLevel`. */
+export interface PostRef {
+  companyId: Id;
+  kind: 'ceo' | 'cLevel' | 'chair' | 'director';
+  area: ExecArea | null;
+}
+
+/** A post the player is offered (kept by jobs.ts); nobody else is given it until they answer or the offer expires. */
+export interface JobOffer extends PostRef {
+  id: Id;
+  /** Monthly, before tax. */
+  payM: Cents;
+  /** The part of the company, after the issue, that comes with it; 0 for none. */
+  sharesPart: number;
+  openedDay: Day;
+  /** The first day on which it is no longer there. */
+  expiresDay: Day;
+  /** Why the post is free. With anything but `vacant`, whoever leads the company stays until the answer. */
+  why: 'vacant' | LeaveHow;
+}
+
+/** Why a company says no to an application, as it may be told: somebody else looked better, or it takes nobody now. */
+export type RefusalWhy = 'betterCandidate' | 'notHiring';
+
+/** A post the player has asked for (kept by jobs.ts). */
+export interface Application extends PostRef {
+  id: Id;
+  sinceDay: Day;
+  /** The day of the answer; for the head of a company that has one, the last on which it still waits for them to go. */
+  answersDay: Day;
+  /** The company has said no, and when: it stays here until it may be asked again. Absent while it waits. */
+  refused?: { day: Day; why: RefusalWhy };
+}
+
+/** What a company led by the player goes on doing by itself. */
+export interface Delegation {
+  hiring: boolean;
+  funding: boolean;
+}
+
+/** Something that has happened in a company of the player's and waits for their choice (kept by setbacks.ts). */
+export interface Setback {
+  id: Id;
+  companyId: Id;
+  /** Which one: `SetbackDef.id` in the data pack. */
+  def: string;
+  openedDay: Day;
+  /** The first day on which the prudent option is taken for them. */
+  deadlineDay: Day;
+}
+
+/** What a setback has left behind in the company, for some months. */
+export interface LastingEffect {
+  from: Day;
+  /** The first day on which it no longer counts. */
+  until: Day;
+  /** Added to the monthly growth of sales. */
+  growthM?: number;
+  /** What all its costs are multiplied by. */
+  costs?: number;
+}
+
+/** What somebody may do in a company for the post they have there (see mandate.ts). */
+export type Power =
+  | 'hire' | 'dismiss' | 'course' | 'round' | 'dividend' | 'purchase' | 'seekSale' | 'listing' | 'ownPay' | 'delegate';
+/** In the order in which the interface shows them. */
+export const POWERS: readonly Power[] = [
+  'hire', 'dismiss', 'course', 'round', 'dividend', 'purchase', 'seekSale', 'listing', 'ownPay', 'delegate',
+];
+
+/**
+ * Why they may not: no post there, or one of another area; the board decides it and they are not
+ * the one to ask; it waits for an answer already; the last one was too lately; the company has not the
+ * cash, or no profit; they would deal with themself; the company is not ready for it; the figure is
+ * beyond what is allowed.
+ */
+export type PowerBlock =
+  | 'noPost' | 'otherArea' | 'boardDecides' | 'pending' | 'cooldown' | 'noCash' | 'noProfit' | 'conflict' | 'notReady' | 'outOfRange';
+
 /**
  * Why a motion came to nothing: the company was sold or ended, or changed hands; the
  * CEO it was about had gone; whoever it named for a seat or for the chair could not
@@ -438,7 +519,10 @@ export type NewsKind =
   | 'playerTrade' | 'playerForcedSale' | 'pendingCancelled' | 'playerAllotment' | 'playerDividend'
   | 'bidReceived' | 'doubled' | 'sectorPhase'
   | 'execHired' | 'execLeft' | 'courseChanged' | 'chairElected' | 'seatChanged'
-  | 'playerYear' | 'split' | 'challenged' | 'overtaken' | 'heldOff';
+  | 'playerYear' | 'split' | 'challenged' | 'overtaken' | 'heldOff'
+  /** About the working life of the player, and of nobody else. */
+  | 'jobOffered' | 'jobOfferClosed' | 'applicationAnswered' | 'postLost'
+  | 'setbackOpened' | 'setbackSettled';
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -717,6 +801,33 @@ export interface PlayerSetup {
   start: 'modest' | 'medium' | 'large';
 }
 
+/** What the player asks about the posts they have or would have (answered by jobs.ts). */
+export type JobCommand =
+  | { c: 'answerJobOffer'; offerId: Id; accept: boolean }
+  | { c: 'applyFor'; post: PostRef }
+  | { c: 'withdrawApplication'; applicationId: Id }
+  | { c: 'resign'; post: PostRef };
+
+/** What the player does for the post they have in a company (answered by mandate.ts). */
+export type MandateCommand =
+  | { c: 'hireExec'; companyId: Id; area: ExecArea; personId: Id }
+  | { c: 'dismissExec'; companyId: Id; area: ExecArea }
+  | { c: 'setCourse'; companyId: Id; course: Course }
+  | { c: 'askRound'; companyId: Id; targetAmount: Cents; pricePerShare: Cents }
+  /** `payout`: the part of the yearly profit, 0..1. */
+  | { c: 'askDividend'; companyId: Id; payout: number }
+  | { c: 'askPurchase'; companyId: Id; targetId: Id; premiumPermille: number }
+  | { c: 'askShareholders'; companyId: Id; kind: 'seekSale' | 'ipo' }
+  | { c: 'askOwnPay'; companyId: Id; payM: Cents }
+  | { c: 'setDelegation'; companyId: Id; what: keyof Delegation; on: boolean };
+
+/** What the player chooses when something happens in a company they lead or work in (answered by setbacks.ts). */
+export type SetbackCommand =
+  /** `option`: which one, from 0, in the order of the definition. */
+  | { c: 'answerSetback'; setbackId: Id; option: number }
+  /** How much a company that may be overtaken spends against it: nothing, something, or all it can. */
+  | { c: 'answerChallenge'; companyId: Id; effort: 0 | 1 | 2 };
+
 /** What the player asks the engine to do (see commands.ts). */
 export type Command =
   | { c: 'subscribeRound'; roundId: Id; amount: Cents; wantsSeat?: boolean }
@@ -735,23 +846,31 @@ export type Command =
   | { c: 'proposeCourse'; companyId: Id; course: Course }
   | { c: 'standForChair'; companyId: Id }
   | { c: 'leaveSeat'; companyId: Id; what: 'chair' | 'seat' }
+  /** Sits again in person where somebody they have sent sits in their right. */
+  | { c: 'retakeSeat'; companyId: Id }
   | { c: 'deferItem'; motionId: Id }
   /** All the open items of the board, in the order in which the Chair wants them carried out. */
   | { c: 'orderItems'; companyId: Id; motionIds: Id[] }
+  | JobCommand
+  | MandateCommand
+  | SetbackCommand
   | { c: 'setAutoPause'; on: boolean }
   | { c: 'setPauseThreshold'; stake: number };
 
 export type ErrorCode =
   | 'gameOver' | 'invalidAmount' | 'insufficientCash' | 'insufficientShares' | 'belowMinTicket'
   | 'roundClosed' | 'notListed' | 'volumeCap' | 'notFound' | 'notAllowed' | 'alreadyOpen'
-  | 'buyerShort' | 'insiderPeriod' | 'tooLate' | 'alreadyDeferred' | 'protected';
+  | 'buyerShort' | 'insiderPeriod' | 'tooLate' | 'alreadyDeferred' | 'protected'
+  /** The post asked for is somebody's, or kept for somebody. */
+  | 'postTaken'
+  | PowerBlock;
 
 /**
  * Why whoever has a post in a company may not trade its shares now: a listed company in the days of
- * the quarter in which they know what the others do not, an item that waits for their decision, or
- * a company that may be overtaken, listed or not.
+ * the quarter in which they know what the others do not, an item that waits for their decision, a
+ * company that may be overtaken, listed or not, or a setback there that waits for their choice.
  */
-export type TradeBlock = 'quarter' | 'item' | 'atRisk';
+export type TradeBlock = 'quarter' | 'item' | 'atRisk' | 'setback';
 
 /**
  * That somebody may not trade the shares of a company now, and why. `left`: they have no post

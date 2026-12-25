@@ -11,13 +11,13 @@ import { profileView } from '../engine/profile';
 import { deserialize, problemsInSave, SaveError, serialize, serializeDamaged } from '../engine/save';
 import { advanceDay } from '../engine/tick';
 import { WORLD } from '../engine/types';
-import type { ExecArea, Id, NewsKind, World } from '../engine/types';
-import type { BoardPreviewChange, CompanyFilter, CompanySort } from '../engine/viewTypes';
+import type { ExecArea, Id, NewsKind, PostRef, World } from '../engine/types';
+import type { BoardPreviewChange, CompanyFilter, CompanySort, OpenPostFilter } from '../engine/viewTypes';
 import {
   boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, fameRankingView, headerView, identitiesView,
   marksView, newsView, overviewView, personView, portfolioView, rankingsView, rulesView, sectorsView,
 } from '../engine/views';
-import { candidatesView, careerView } from '../engine/views/career';
+import { candidatesView, careerView, jobPreviewView, openPostsView } from '../engine/views/career';
 import { createWorld } from '../engine/worldgen';
 import { MAX_IMPORT_BYTES, textOf } from '../storage/file';
 import type { RescueCopy } from '../storage/file';
@@ -73,6 +73,8 @@ const QUERIES: Record<string, Query> = {
   fameRanking: (w, obs, [n]) => fameRankingView(w, obs, n as number),
   boardPreview: (w, obs, [companyId, change]) => boardPreviewView(w, obs, companyId as Id, change as BoardPreviewChange),
   career: (w, obs) => careerView(w, obs),
+  openPosts: (w, obs, [filter]) => openPostsView(w, obs, (filter ?? null) as OpenPostFilter),
+  jobPreview: (w, obs, [post]) => jobPreviewView(w, obs, post as PostRef),
   candidates: (w, obs, [companyId, post]) => candidatesView(w, obs, companyId as Id, post as ExecArea | 'ceo' | 'director'),
 };
 

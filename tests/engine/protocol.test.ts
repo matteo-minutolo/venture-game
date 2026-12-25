@@ -596,7 +596,7 @@ describe('SimClient', () => {
       autoPaused: false,
       header: {
         day, dateIso: '', cash: 0, netWorth: { low: 0, high: 0, exact: true },
-        pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], gameOver: false,
+        pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], pendingOfferIds: [], pendingSetbackIds: [], gameOver: false,
       },
     });
     reply(tick(1));

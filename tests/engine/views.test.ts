@@ -246,7 +246,7 @@ describe('views', () => {
     ignoreReputation(w);
     expect(headerView(w, WORLD)).toEqual({
       dateIso: '2027-05-15', day: w.day, cash: 0, netWorth: { low: 0, high: 0, exact: true },
-      pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], gameOver: false,
+      pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], pendingOfferIds: [], pendingSetbackIds: [], gameOver: false,
     });
     const h = headerView(w, holder);
     expect(h.netWorth.exact).toBe(false);
@@ -442,6 +442,12 @@ describe('views', () => {
       execHired: ['name', 'area'],
       execLeft: ['name', 'area'],
       courseChanged: ['course'],
+      jobOffered: ['kind', 'area', 'payM', 'offerId'],
+      jobOfferClosed: ['kind', 'area', 'reason'],
+      applicationAnswered: ['kind', 'area', 'outcome', 'reason'],
+      postLost: ['kind', 'area'],
+      setbackOpened: ['def'],
+      setbackSettled: ['def', 'option', 'result', 'by'],
       chairElected: ['name'],
       seatChanged: ['change', 'seats'],
     };
@@ -451,6 +457,7 @@ describe('views', () => {
       'quality', 'constructor', 'side', 'amount', 'what', 'reason',
       'paid', 'refunded', 'gross', 'tax', 'net', 'bidId', 'buyerId', 'covers', 'sectorId', 'phase', 'how',
       'change', 'seats', 'from', 'area', 'course', 'year', 'bought', 'sold', 'forced', 'ratio',
+      'kind', 'payM', 'offerId', 'def', 'option', 'result', 'by',
     ];
     const data = Object.fromEntries(KEYS.map((k) => [k, 1]));
     const { w, outsider, priv } = setup();

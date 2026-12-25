@@ -5,6 +5,7 @@ import { sectorById } from './datapack';
 import { onCompanyEvent } from './fame';
 import { drawnNameOf, forgetIdentity, freeCompanyName, shownNames } from './identities';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
+import { closeJobsOf } from './jobs';
 import { nameTarget } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { birthsFactor, ramp } from './longRun';
@@ -15,6 +16,7 @@ import { onPlayerProceeds } from './playerBooks';
 import { chance, pick, randInt, randNormal } from './rng';
 import { addRole, clearCompanyRoles, rolesOf } from './roles';
 import { isRaising, voidRoundsOf } from './rounds';
+import { closeSetbacksOf } from './setbacks';
 import { forgetStory, recordStory } from './story';
 import { onBankruptcy } from './success';
 import { rejoinTalent, shedOverload } from './team';
@@ -341,6 +343,8 @@ export function endCompany(
   // While the company still says who was at its top.
   if (fate === 'bankrupt' || fate === 'liquidated') onCompanyEvent(w, company, fate);
   if (fate === 'bankrupt') onBankruptcy(w, company);
+  closeJobsOf(w, { companyId });
+  closeSetbacksOf(w, { companyId });
   cancelPendingOn(w, companyId);
   voidMotionsOf(w, companyId);
   voidRoundsOf(w, companyId);

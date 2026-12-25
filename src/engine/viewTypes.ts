@@ -3,14 +3,17 @@
  * Types only, so that the interface can import them without any engine code.
  */
 import type { InsidePicture } from './inside';
+import type { JobPreview } from './jobs';
 import type { AbilityView } from './knowledge';
+import type { RiskWord } from './setbacks';
 import type {
-  Access, Bloc, BoardBlocs, BoardSketch, Cents, Course, CourseBlock, Day, ErrorCode, Estimate, ExecArea, Id, Motion, MotionBody,
-  MotionKind, NewsKind, ProposableKind, ProposalBlock, RoleKind, Round, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind,
+  Ability, Access, Bloc, BoardBlocs, BoardSketch, Cents, Course, CourseBlock, Day, Delegation, ErrorCode, Estimate, ExecArea, Id,
+  JobOffer, Motion, MotionBody, MotionKind, NewsKind, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy, RoleKind, Round, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind,
   Tombstone, TradingBlock, Trend, VoidWhy,
 } from './types';
 
 export type { InsidePicture } from './inside';
+export type { RiskWord } from './setbacks';
 export type { AbilityView, StarRange, Sureness } from './knowledge';
 
 export interface Header {
@@ -24,6 +27,9 @@ export interface Header {
   pendingRoundIds: Id[];
   /** Bids for the player's private shares that await an answer, ascending. */
   pendingBidIds: Id[];
+  /** Posts offered to the player, and setbacks that wait for their choice, ascending. */
+  pendingOfferIds: Id[];
+  pendingSetbackIds: Id[];
   gameOver: boolean;
   /**
    * In the month in which the rules that keep the economy within bounds begin to come into a
@@ -164,6 +170,15 @@ export interface CompanyView {
    * sit there, and that still waits: "already asked". Soonest meeting first.
    */
   asked: AskedView[];
+  /** What the player may do there for the post they have, and why not the rest; null without a post there. */
+  mandate: Record<Power, PowerBlock | null> | null;
+  /** What it does by itself while the player leads it; null if they do not. */
+  delegation: Delegation | null;
+  /**
+   * If everybody can see that it may be overtaken, and the player leads it: how much it spends against
+   * that, and how it looks as far as they can tell. Null otherwise.
+   */
+  challengeAnswer: { effort: 0 | 1 | 2; outlook: 'poor' | 'good' | 'nearSure' } | null;
 }
 
 /** A person as a name to show and to follow, with their fame, which is public. */
@@ -732,6 +747,83 @@ export interface CareerView {
   schooling: Schooling | null;
   /** Posts that ended and are worth telling, the latest first. */
   pastPosts: PersonView['pastRoles'];
+  /** What the player is offered, soonest to expire first. */
+  offers: JobOfferView[];
+  /** What they have asked for and what they were told, the latest first. */
+  applications: ApplicationView[];
+  /**
+   * What the posts pay a month, before and after tax. `generic`: the salary of the game that comes
+   * without a paid post; null while a post pays in its place.
+   */
+  salaryM: { gross: Cents; net: Cents; generic: Cents | null };
+  warnings: CareerWarning[];
+}
+
+/** That the player has more to do than anybody can, or an offer about to expire. */
+export type CareerWarning = 'overloaded' | 'offerExpiring';
+
+/** Which post, for the interface. */
+export interface PostView {
+  companyId: Id;
+  companyName: string;
+  kind: PostRef['kind'];
+  area: ExecArea | null;
+}
+
+/** What taking a post would change, as `jobPreview` says, and the limit of attention. */
+export interface JobPreviewView extends JobPreview {
+  limit: number;
+}
+
+export interface JobOfferView extends PostView {
+  id: Id;
+  /** A month, before and after tax. */
+  payM: Cents;
+  netM: Cents;
+  /** The part of the company that comes with it; 0 for none. */
+  sharesPart: number;
+  why: JobOffer['why'];
+  expiresIso: string;
+  daysLeft: number;
+  preview: JobPreviewView;
+}
+
+export interface ApplicationView extends PostView {
+  id: Id;
+  sinceIso: string;
+  /** The day of the answer; null while the company waits for whoever leads it to go. */
+  answersIso: string | null;
+  /** If the company has said no: why, and from when it may be asked again. */
+  refused: { why: RefusalWhy; againIso: string } | null;
+}
+
+/** A post a company is known to be looking for somebody for. */
+export interface OpenPostView extends PostView {
+  sectorId: string;
+  stage: Stage;
+  listed: boolean;
+  /** What it would pay the player a month, before tax. */
+  payM: Cents;
+  /** Why they may not ask for it now; null if they may. */
+  block: ErrorCode | null;
+}
+
+/** Which posts to list; all of them without it. */
+export type OpenPostFilter = PostRef['kind'] | null;
+
+/** A setback that waits for the player: ids and words, never figures. Its texts are in `src/i18n/setbacks.ts`. */
+export interface SetbackView {
+  id: Id;
+  companyId: Id;
+  companyName: string;
+  def: string;
+  area: Ability;
+  openedIso: string;
+  deadlineIso: string;
+  daysLeft: number;
+  /** In the order of the definition, and which is taken for who does not answer. */
+  options: { risk: RiskWord }[];
+  prudent: number;
 }
 
 /** Somebody who would come to a post, for who has a say in filling it. */
@@ -756,6 +848,8 @@ export interface DecisionsView {
   recent: MotionView[];
   /** Open rounds in the player's companies to which they have not subscribed, soonest to close first. */
   rounds: RoundView[];
+  /** What has happened in the companies they lead or work in and waits for their choice, soonest deadline first. */
+  setbacks: SetbackView[];
   /** Whether time stops when a decision reaches the player, and from which stake. */
   autoPauseOnDecision: boolean;
   pauseThreshold: number;

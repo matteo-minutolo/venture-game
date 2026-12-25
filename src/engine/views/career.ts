@@ -2,14 +2,15 @@
 import { abilityFor } from '../abilities';
 import { isoFromDay } from '../calendar';
 import { fameStars } from '../fame';
+import { jobPreview } from '../jobs';
 import { abilityView } from '../knowledge';
 import { salaryFor } from '../pay';
 import { age } from '../people';
 import { attentionCost, focusOf, rolesOf, seatOf } from '../roles';
 import { candidatesFor } from '../team';
 import { fameRankingView, heldSince, mainPostOf, personRef, personView } from '../teamViews';
-import type { Cents, Company, ExecArea, Id, Role, World } from '../types';
-import type { CandidateView, CareerView } from '../viewTypes';
+import type { Cents, Company, ExecArea, Id, PostRef, Role, World } from '../types';
+import type { CandidateView, CareerView, JobPreviewView, OpenPostFilter, OpenPostView } from '../viewTypes';
 import { stateOf } from './common';
 
 type Post = ExecArea | 'ceo' | 'director';
@@ -51,7 +52,25 @@ export function careerView(w: World, obs: Id): CareerView | null {
       .map(({ day, fame, abilities }) => ({ dateIso: isoFromDay(day), fameStars: fameStars(fame), abilities: abilities.map(fameStars) })),
     schooling: me.schooling,
     pastPosts: me.pastRoles,
+    // STUB Task 17
+    offers: [],
+    applications: [],
+    salaryM: { gross: 0, net: 0, generic: state.salaryM },
+    warnings: [],
   };
+}
+
+/** The posts that companies are known to look for somebody for, and that the player could ask for. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- a stub answers without looking
+export function openPostsView(_w: World, _obs: Id, _filter: OpenPostFilter): OpenPostView[] {
+  // STUB Task 17
+  return [];
+}
+
+/** What a post would change for the player; null for who only watches, and for a company that is no more. */
+export function jobPreviewView(w: World, obs: Id, post: PostRef): JobPreviewView | null {
+  if (stateOf(w, obs) === null || w.companies[post.companyId] === undefined) return null;
+  return { ...jobPreview(w, obs, post), limit: w.pack.params.team.attentionLimit };
 }
 
 /** Whether the observer may name somebody for that post: a director a new CEO, a Chair an independent. */

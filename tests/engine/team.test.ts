@@ -92,7 +92,7 @@ describe('pay', () => {
     put(w, c, 'finance', finance.id, 400_000);
     transfer(w, WORLD, c.id, 1_000_000_00, 'seed');
     const before = balance(w, c.id);
-    expect(teamPayM(c)).toBe(700_000);
+    expect(teamPayM(w, c)).toBe(700_000);
 
     stepCompanyMonth(w, c);
 
@@ -127,7 +127,7 @@ describe('pay', () => {
     const c = mkCompany(w, { ceoId: ceo.id, stage: 'growth', revenueM: 400_000_00, employees: 40 });
     fullTeam(w, c).forEach((_, i) => (c.execs[EXEC_AREAS[i]!]!.salaryM = 1_000_000));
     stepCompanyMonth(w, c);
-    expect(teamPayM(c)).toBeGreaterThan(4_000_000);
+    expect(teamPayM(w, c)).toBeGreaterThan(4_000_000);
     expect(Math.abs(staffIn(w, c, c.history.at(-1)!) - c.employees)).toBeLessThanOrEqual(1);
   });
 
@@ -919,10 +919,10 @@ describe('a whole world', () => {
       expect(checkInvariants(w)).toEqual([]);
       expect(totalCash(w)).toBe(0);
     }
-    const paid = Object.values(w.companies).filter((c) => teamPayM(c) > 0);
+    const paid = Object.values(w.companies).filter((c) => teamPayM(w, c) > 0);
     expect(paid.length).toBeGreaterThan(0);
     // Pay is in the accounts of the month.
-    for (const c of paid) expect(c.costsM).toBeGreaterThanOrEqual(teamPayM(c));
+    for (const c of paid) expect(c.costsM).toBeGreaterThanOrEqual(teamPayM(w, c));
     const how = new Set(w.news.filter((n) => n.kind === 'ceoChanged').map((n) => n.data.how));
     expect(how.size).toBeGreaterThan(0);
   });

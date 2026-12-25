@@ -161,6 +161,10 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
     tradingBlock: tradingBlockOf(w, obs, c),
     ifSeatLeft: ifSeatLeftView(w, obs, c),
     asked: askedViews(w, obs, [c.id]),
+    // STUB Task 17
+    mandate: null,
+    delegation: null,
+    challengeAnswer: null,
   };
 }
 
@@ -202,5 +206,8 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     tradingBlock: null,
     ifSeatLeft: null,
     asked: [],
+    mandate: null,
+    delegation: null,
+    challengeAnswer: null,
   };
 }

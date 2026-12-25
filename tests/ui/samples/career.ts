@@ -30,6 +30,10 @@ export const CAREER: CareerView = {
   pastPosts: [
     { companyId: 40, companyName: 'Gamma', kind: 'director', area: null, fromIso: '2027-04-01', toIso: '2028-02-10' },
   ],
+  offers: [],
+  applications: [],
+  salaryM: { gross: 0, net: 0, generic: 3_000_00 },
+  warnings: [],
 };
 
 /** Just begun: no post, nothing behind. */

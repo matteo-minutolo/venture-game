@@ -290,7 +290,7 @@ export function proposalsView(w: World, obs: Id, companyId: Id): CompanyView['pr
  */
 export function decisionsView(w: World, obs: Id): DecisionsView {
   const settings = { ...w.settings };
-  if (stateOf(w, obs) === null) return { open: [], board: [], asked: [], recent: [], rounds: [], ...settings };
+  if (stateOf(w, obs) === null) return { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], ...settings };
   const mine = openMotionsOf(w, obs);
   const open = mine.filter((m) => m.body === 'assembly')
     .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id);
@@ -310,6 +310,8 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
   const view = (m: Motion) => motionView(w, obs, m);
   return {
     open: open.map(view), board: board.map(view), asked: askedViews(w, obs, companiesOf(w, obs)),
-    recent: recent.map(view), rounds: roundViewsAwaiting(w, obs), ...settings,
+    recent: recent.map(view), rounds: roundViewsAwaiting(w, obs),
+    // STUB Task 17
+    setbacks: [], ...settings,
   };
 }

@@ -12,6 +12,7 @@ import { balance, transfer } from './ledger';
 import { customersLost, productAgeing, roomPush } from './longRun';
 import { addNews } from './news';
 import { payTeamMonth, salaryFor } from './pay';
+import { lasting } from './setbacks';
 import { recordStory } from './story';
 import { hash01, randNormal } from './rng';
 import { hasDirectors } from './roles';
@@ -96,7 +97,7 @@ function revenueGrowth(w: World, c: Company, sector: Sector): number {
   // A large share makes growing harder, not shrinking: the only limit to a success is its market.
   if (expected > 0) expected *= (1 - c.marketShare) ** p.shareDamping;
   // Nothing at all in the first decades of a game.
-  expected += roomPush(w, c) - customersLost(w, c);
+  expected += roomPush(w, c) - customersLost(w, c) + lasting(w, c).growthM;
   const [min, max] = p.monthlyGrowthBand;
   const sd = p.noiseSd[c.stage] * w.pack.params.team.course[c.course].noise;
   return Math.min(max, Math.max(min, expected + randNormal(w, 0, sd)));
@@ -206,7 +207,7 @@ export function stepCompanyMonth(w: World, c: Company): void {
   c.employees = nextEmployees(w, c, sector);
   // The pay of those at the top is a cost like the others: in the accounts, hence in
   // the burn, the runway, the yearly profit and the value of an established company.
-  const pay = teamPayM(c);
+  const pay = teamPayM(w, c);
   c.costsM = monthlyCosts(w, c, sector) + pay;
   transfer(w, WORLD, c.id, c.revenueM, 'revenue');
   transfer(w, c.id, WORLD, c.costsM - pay, 'costs');

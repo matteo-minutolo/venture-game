@@ -42,6 +42,9 @@ export function headerView(w: World, obs: Id): Header {
     pendingDecisions: motionsAwaiting(w, obs).length + pendingRoundIds.length,
     pendingRoundIds,
     pendingBidIds: obs === w.playerId ? [...w.attention.bidIds] : [],
+    // STUB Task 17
+    pendingOfferIds: [],
+    pendingSetbackIds: [],
     gameOver: w.player?.gameOver ?? false,
     ...(hasNewRules(w) && { newRules: true as const }),
   };

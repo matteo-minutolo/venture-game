@@ -13,6 +13,7 @@ import {
   addBacker, aiVote, deferItem, holderFavours, isCandidacy, isDecidingExit, isInTrouble, openMotion, pendingMotions, poorIsEnough,
 } from './governance';
 import { abilityStars } from './knowledge';
+import { offerSeats } from './jobs';
 import { canStillOffer } from './mna';
 import { salaryFor } from './pay';
 import { openProposal, proposalBlock, recentRejections } from './proposals';
@@ -143,11 +144,13 @@ function ceoIsFailing(w: World, c: Company): boolean {
  * none of its kind awaits an outcome: a Chair if it has none and somebody can take
  * the chair; the course, if the company would take another and may; the pay of the
  * CEO, if it is not what the post pays; the removal of a CEO who is failing, unless it
- * said no to that lately.
+ * said no to that lately. Nobody is put forward for a chair that has been offered to the player.
  */
-function openItems(w: World, c: Company, pending: Set<MotionKind>, rejections: RecentRejections): void {
+function openItems(
+  w: World, c: Company, pending: Set<MotionKind>, rejections: RecentRejections, isChairOffered: boolean,
+): void {
   const board = c.board!;
-  if (board.chairId === null && !pending.has('electChair')) {
+  if (board.chairId === null && !isChairOffered && !pending.has('electChair')) {
     const personId = chairCandidate(w, c);
     if (personId !== null) openMotion(w, c.id, 'electChair', null, { personId });
   }
@@ -244,9 +247,10 @@ export function stepBoardsQuarter(w: World): void {
     if (c === undefined) continue;
     if (c.board !== null) {
       const pending = kindsPending(w, c);
-      if (hasDirectors(c)) openItems(w, c, pending, rejections);
+      const offered = offerSeats(w, c);
+      if (hasDirectors(c)) openItems(w, c, pending, rejections, offered.chair);
       // One candidate at a time: the shareholders name and remove who sits by nobody's right.
-      if (c.board.seats.length < c.board.size && !pending.has('appointIndependent')) {
+      if (c.board.seats.length < c.board.size && !offered.seat && !pending.has('appointIndependent')) {
         openMotion(w, c.id, 'appointIndependent', null, { personId: recruitDirector(w, c) });
       }
       if (hasDirectors(c)) deferItems(w, c);

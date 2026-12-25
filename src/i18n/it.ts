@@ -126,6 +126,12 @@ const newsTag: Record<NewsKind, string> = {
   challenged: 'Concorrenza',
   overtaken: 'Concorrenza',
   heldOff: 'Concorrenza',
+  jobOffered: 'Lavoro',
+  jobOfferClosed: 'Lavoro',
+  applicationAnswered: 'Lavoro',
+  postLost: 'Lavoro',
+  setbackOpened: 'Imprevisto',
+  setbackSettled: 'Imprevisto',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -179,6 +185,12 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   heldOff: { plain: '{company} ha tenuto testa ai concorrenti nuovi: resta dov’era.' },
   split: { plain: '{company} divide le sue azioni: ognuna di quelle che avevi ora sono {ratio}, e ognuna vale in proporzione di meno. Quello che possiedi non cambia.' },
   playerYear: { plain: 'Il tuo {year} in {company}.' },
+  jobOffered: { plain: '{company} ti offre un incarico.' },
+  jobOfferClosed: { plain: 'L’offerta di lavoro di {company} non è più valida.' },
+  applicationAnswered: { plain: '{company} risponde alla tua candidatura.' },
+  postLost: { plain: 'Non hai più il tuo incarico in {company}.' },
+  setbackOpened: { plain: 'Un imprevisto in {company}: tocca a te decidere.' },
+  setbackSettled: { plain: 'Si chiude un imprevisto in {company}.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -381,6 +393,17 @@ const errors: Record<
   protected:
     'Questo punto non si può rinviare: lo chiede la maggior parte dei consiglieri, oppure riguarda chi guida l’azienda, il Presidente o i soldi di cui l’azienda ha bisogno.',
   alreadyOpen: 'Hai già un’offerta in corso con questo socio. Ritirala prima di farne un’altra.',
+  postTaken: 'Questo posto non è più libero.',
+  noPost: 'Per farlo ti serve un incarico in questa azienda.',
+  otherArea: 'Questa decisione spetta a chi si occupa di un’altra area.',
+  boardDecides: 'Questa decisione spetta al consiglio.',
+  pending: 'C’è già una richiesta di questo tipo che aspetta risposta.',
+  cooldown: 'È passato troppo poco tempo dall’ultima volta: riprova più avanti.',
+  noCash: 'L’azienda non ha abbastanza soldi per farlo.',
+  noProfit: 'L’azienda non ha un utile da distribuire.',
+  conflict: 'Non puoi decidere per l’azienda un affare che riguarda te.',
+  notReady: 'L’azienda non ha ancora quello che serve per farlo.',
+  outOfRange: 'Questa cifra è fuori dai limiti permessi.',
   failed: 'Qualcosa è andato storto e l’operazione non è stata fatta. Riprova.',
   saveCorrupt: 'Questo non è un salvataggio del gioco, oppure è danneggiato: non si può aprire.',
   saveTooNew:

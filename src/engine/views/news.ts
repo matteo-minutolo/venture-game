@@ -47,6 +47,13 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   challenged: { open: ['name'], money: [] },
   overtaken: { open: ['name'], money: [] },
   heldOff: { open: ['name'], money: [] },
+  // About the working life of the player: nobody else has such news. `kind` and `area` say which post.
+  jobOffered: { open: ['kind', 'area', 'payM', 'offerId'], money: [] },
+  jobOfferClosed: { open: ['kind', 'area', 'reason'], money: [] },
+  applicationAnswered: { open: ['kind', 'area', 'outcome', 'reason'], money: [] },
+  postLost: { open: ['kind', 'area', 'how'], money: [] },
+  setbackOpened: { open: ['def'], money: [] },
+  setbackSettled: { open: ['def', 'option', 'result', 'by'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
 };
 

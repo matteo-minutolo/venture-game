@@ -5,8 +5,10 @@
 import { rightsOnFrozen, seatClaims } from './board';
 import { MAX_PLAYER_POSTS, MAX_POSTS } from './careers';
 import { awaitsPlayer, isBoardVoting } from './governance';
+import { checkJobs } from './jobs';
 import { balance, totalCash } from './ledger';
 import { MAX_NET_WORTH_POINTS } from './player';
+import { checkSetbacks } from './setbacks';
 import { MAX_STORY } from './story';
 import { attentionOf, compareRoles, rolesOf } from './roles';
 import { escrowExpected } from './rounds';
@@ -554,6 +556,8 @@ export function checkInvariants(w: World): string[] {
   checkPlayer(w, report);
   checkStories(w, report);
   checkRoles(w, report);
+  checkJobs(w, report);
+  checkSetbacks(w, report);
   checkIds(report, 'companyIds', w.companyIds, w.companies);
   checkIds(report, 'motionIds', w.motionIds, w.motions);
   checkIds(report, 'roundIds', w.roundIds, w.rounds);

@@ -39,7 +39,7 @@ function beforeTeams(name: string): any {
 }
 
 it('has a real save of every published version', () => {
-  expect(published.map((name) => JSON.parse(read(name)).version)).toEqual([1, 2, 4, 5, 6, 7]);
+  expect(published.map((name) => JSON.parse(read(name)).version)).toEqual([1, 2, 4, 5, 6, 7, 8]);
   expect(SAVE_VERSION).toBe(8);
 });
 
@@ -435,7 +435,7 @@ describe.each(fixtures)('%s', (name) => {
     const hired = companies.flatMap((c) => Object.values(c.execs).filter((exec) => exec !== null));
     expect(hired.length).toBeGreaterThan(0);
     for (const c of companies) {
-      expect(teamPayM(c), `company ${c.id}`).toBe(0);
+      expect(teamPayM(w, c), `company ${c.id}`).toBe(0);
       // Whoever has bought another company since its last month carries that one's costs too.
       const last = c.history.at(-1);
       const bought = Object.values(w.tombstones).some((t) => t.acquirerId === c.id && t.endedDay >= (last?.day ?? 0));

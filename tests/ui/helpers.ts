@@ -13,7 +13,7 @@ import type { FromWorker, Speed, ToWorker } from '../../src/worker/protocol';
 
 export const HEADER: Header = {
   dateIso: '2027-01-01', day: 0, cash: 0, netWorth: { low: 0, high: 0, exact: true },
-  pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], gameOver: false,
+  pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], pendingOfferIds: [], pendingSetbackIds: [], gameOver: false,
 };
 
 export const RULES: RulesView = {
@@ -72,6 +72,7 @@ export function companyView(change: Partial<CompanyView> = {}): CompanyView {
     tombstone: null, acquirer: null, ceo: null, qualityStars: null, growthTrend: null, nameCounts: true, insiderStake: 0.01, access: 'outsider', profitY: null,
     cash: null, employees: 5, employeesExact: true, price: null, history: null, holders: [], founders: [], openRound: null, openMotions: [],
     news: [], sharesOutstanding: 100_000, position: null, dealFrozen: false, canPropose: false, governance: null, inside: null, tradingBlock: null, ifSeatLeft: null, asked: [],
+    mandate: null, delegation: null, challengeAnswer: null,
     proposals: {
       replaceCeo: cannot, dividend: cannot, seekSale: cannot, liquidation: cannot,
       appointIndependent: cannot, revokeIndependent: cannot,

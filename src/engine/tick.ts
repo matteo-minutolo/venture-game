@@ -25,6 +25,9 @@ import { addNews } from './news';
 import { cancelPendingOn } from './pending';
 import { settleDeath, stepPeopleYear, stepSpendingYear } from './people';
 import { stepPlayerDay, stepPlayerMonth } from './player';
+import { tidyWork } from './commands';
+import { closeJobsOf, stepJobsDay, stepJobsMonth, succession } from './jobs';
+import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
 import { hasOpenRound, maybeProposeRound, openRound, stepRoundsDay } from './rounds';
 import {
   appointCeo, leaveAllPosts, mayChangeCourse, refillTalent, setCourse, stepCoursesQuarter, stepTeamMonth, wouldLead,
@@ -46,6 +49,9 @@ function forEachCompany(w: World, step: (c: Company) => void): void {
   }
 }
 
+/** Whether there is a player who can still take a post. */
+const isInGame = (w: World) => w.player !== null && !w.player.gameOver;
+
 /**
  * Carries out a passed motion; does nothing if the company is gone or it is no
  * longer possible. True if it left the company in other hands or ended it. `later`
@@ -56,7 +62,7 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
   if (m.status !== 'passed' || company === undefined) return false;
   switch (m.kind) {
     case 'capitalIncrease':
-      if (!hasOpenRound(w, company.id)) openRound(w, company.id, m.payload.targetAmount!);
+      if (!hasOpenRound(w, company.id)) openRound(w, company.id, m.payload.targetAmount!, m.payload.pricePerShare);
       break;
     case 'acquisition':
       return executeAcquisition(w, company.id, m.payload.acquirerId!, m.payload.pricePerShare!);
@@ -77,7 +83,9 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       else {
         // Whoever was named may have died, or found another post, since: then the company chooses as it always does.
         const named = m.payload.successorId ?? null;
-        const comes = named !== null && wouldLead(w, company, named);
+        const comes = named !== null && (named === w.playerId ? isInGame(w) : wouldLead(w, company, named));
+        // With nobody named, the player may be asked first: until they answer, whoever leads the company stays.
+        if (named === null && succession(w, company, 'dismissed')) break;
         appointCeo(w, company, comes ? named : null, 'dismissed', comes ? null : named);
       }
       break;
@@ -230,6 +238,8 @@ function stepDay(w: World, boards: Set<Id>): void {
   amendReports(w, told);
   stepRoundsDay(w, (company, round, seat) => followRound(w, company, round, seat));
   stepPlayerDay(w);
+  stepJobsDay(w);
+  stepSetbacksDay(w);
 }
 
 function stepMonth(w: World): void {
@@ -252,6 +262,8 @@ function stepMonth(w: World): void {
   // What the player had pending on them was agreed before the news.
   for (const { id } of stepChallengesMonth(w)) cancelPendingOn(w, id);
   stepPlayerMonth(w);
+  stepJobsMonth(w);
+  stepSetbacksMonth(w);
 }
 
 /**
@@ -264,6 +276,8 @@ export function buryDead(w: World, personId: Id): void {
   for (const role of rolesOf(w, personId)) concerned.add(role.companyId);
   settleDeath(w, personId);
   leaveAllPosts(w, personId, 'died');
+  closeJobsOf(w, { personId });
+  closeSetbacksOf(w, { personId });
   for (const id of [...concerned].sort((a, b) => a - b)) {
     const company = w.companies[id];
     if (company !== undefined) syncBoard(w, company);
@@ -322,6 +336,7 @@ export function advanceDay(w: World): void {
   }
   if (isYearStart(w.day)) stepYear(w);
   thawBoards(w, voting);
+  tidyWork(w);
   refreshAttention(w);
 }
 

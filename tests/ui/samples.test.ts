@@ -121,4 +121,9 @@ describe('the samples of the interface are like the answers of the game', () => 
     expect(candidates.length).toBeGreaterThan(0);
     expect(differences(CANDIDATES, candidates)).toEqual([]);
   });
+
+  // Enabled by the merge that brings the answers: Tasks 13, 14 and 15 of delivery B2, with the views of Task 17.
+  it.todo('offers, applications and pay in the career, the posts to ask for and what one would change (samples/jobs.ts)');
+  it.todo('what the player may do in a company they lead, or work in (samples/mandate.ts)');
+  it.todo('a setback among the decisions (samples/setbacks.ts)');
 });

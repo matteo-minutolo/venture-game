@@ -516,10 +516,10 @@ describe('employeesSeen', () => {
         addRole(w, { personId: person.id, companyId: c.id, kind: 'cLevel', area, sinceDay: w.day });
       });
       payTeam(w, c);
-      expect(teamPayM(c)).not.toBe(w.pack.params.team.ceoPayM.growth + 4 * w.pack.params.team.execSalaryM.growth);
+      expect(teamPayM(w, c)).not.toBe(w.pack.params.team.ceoPayM.growth + 4 * w.pack.params.team.execSalaryM.growth);
       // 1 April: what the accounts of that day paid for.
       const p = c.history.find((x) => x.day === dayFromIso('2027-04-01'))!;
-      p.profit = p.revenue - monthlyCosts(w, { ...c, revenueM: p.revenue }, sectorById(w.pack, c.sectorId)) - teamPayM(c);
+      p.profit = p.revenue - monthlyCosts(w, { ...c, revenueM: p.revenue }, sectorById(w.pack, c.sectorId)) - teamPayM(w, c);
       const seen = employeesSeen(w, WORLD, c);
       expect(seen.exact).toBe(false);
       expect(seen.count / 137).toBeGreaterThan(0.75);

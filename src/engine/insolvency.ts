@@ -7,7 +7,7 @@ import { balance } from './ledger';
 import { tradableToday, tradeListed } from './listed';
 import { addNews } from './news';
 import { cancelBid, cancelListing, cancelOffer, cancelSubscription, sharesForSale } from './pending';
-import { playerOf, playerShortfall, sellPrivate } from './playerBooks';
+import { maySellTo, playerOf, playerShortfall, sellPrivate } from './playerBooks';
 import { PUBLIC } from './types';
 import type { Cents, Company, Id, PlayerState, World } from './types';
 import { companyOf } from './util';
@@ -91,7 +91,7 @@ function possibleBuyers(w: World, player: Id, c: Company): Set<Id> {
   const buyers = new Set([...holders, ...investors]);
   buyers.delete(player);
   buyers.delete(PUBLIC);
-  return buyers;
+  return new Set([...buyers].filter((id) => maySellTo(w, c, id)));
 }
 
 /**

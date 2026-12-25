@@ -4,6 +4,7 @@
  * started) are only ever changed here, together.
  * Holders with no shares and holders with no companies have no entry at all.
  */
+import { foundedOf } from './founded';
 import type { Company, Id, World } from './types';
 import { companyOf, insertAscending } from './util';
 
@@ -56,7 +57,7 @@ export function transferShares(w: World, companyId: Id, from: Id, to: Id, n: num
 
 /**
  * Makes each share of the company `ratio` shares: every holding, and every count kept
- * of its shares (the rights won in a round, what was given to executives). Nobody
+ * of its shares (the rights won in a round, what was given to executives, what its founder keeps for them). Nobody
  * owns a larger or a smaller part of it.
  */
 export function multiplyShares(w: World, companyId: Id, ratio: number): void {
@@ -68,6 +69,9 @@ export function multiplyShares(w: World, companyId: Id, ratio: number): void {
   company.sharesOutstanding = outstanding;
   for (const grant of company.grants) grant.shares *= ratio;
   for (const right of company.board?.investorRights ?? []) right.shares *= ratio;
+  const founded = foundedOf(w, companyId);
+  if (founded?.pool !== undefined) founded.pool *= ratio;
+  if (founded?.lead?.sharesDue !== undefined) founded.lead.sharesDue *= ratio;
 }
 
 /** The holder gives those shares back to the company, which has as many fewer: everybody else owns a little more of it. */

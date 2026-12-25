@@ -8,11 +8,13 @@ import { nextQuarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, isFounder, stake } from './captable';
 import { runwayMonths } from './financials';
 import { fameOf } from './fame';
+import { foundedOf } from './founded';
 import { aiEstimateValue } from './investors';
 import { growthTrend, stars } from './knowledge';
-import { newId } from './ledger';
+import { balance, newId } from './ledger';
 import { playerOf } from './playerBooks';
 import { directorsOf, hasDirectors, holdsPost, rolesOf, seatOf } from './roles';
+import { isInOwnHands } from './success';
 import { PUBLIC, WORLD } from './types';
 import type { Company, ExecArea, Id, Motion, MotionBody, MotionKind, MotionResult, RoleKind, VoidWhy, World } from './types';
 import { companyOf, insertAscending } from './util';
@@ -186,6 +188,27 @@ function chairVote(w: World, m: Motion): 'yes' | 'no' | null {
   return chair === null || weightOf(w, m, chair) === 0 ? null : (m.votes[chair] ?? null);
 }
 
+/**
+ * To close a company takes more than two thirds of the votes: more than half of the shares that are not in the hands of who
+ * proposes it must say yes, or whoever has nearly all would take home the money others have just put in. In the player's hands are also
+ * the shares of their relatives, of the fund of their family and of companies in which they have a part. The public, which never votes,
+ * counts against the player only. `most`: every vote not cast is counted as a yes.
+ */
+function othersAgree(w: World, m: Motion, most = false): boolean {
+  if (m.kind !== 'liquidation' || m.proposerId === null) return true;
+  const player = w.playerId;
+  // A relative who asks for it asks for the player too.
+  const proposer = player !== null && isInOwnHands(w, player, m.proposerId) ? player : m.proposerId;
+  let [yes, all] = [0, 0];
+  for (const { voterId, weight } of votersOf(w, m)) {
+    if ((voterId === PUBLIC && proposer !== player) || isInOwnHands(w, proposer, voterId)) continue;
+    all += weight;
+    const vote = m.votes[voterId];
+    if (vote === 'yes' || (most && vote === undefined && voterId !== PUBLIC)) yes += weight;
+  }
+  return all === 0 || 2 * yes > all;
+}
+
 /** The outcome no further vote can change, or null. Integer arithmetic only. */
 function earlyOutcome(w: World, m: Motion): Outcome | null {
   const company = companyOf(w, m.companyId);
@@ -204,7 +227,8 @@ function earlyOutcome(w: World, m: Motion): Outcome | null {
     if (2 * yes > total) return 'passed';
     return 2 * no >= total ? 'rejected' : null;
   }
-  if (3 * yes >= 2 * total) return 'passed';
+  if (!othersAgree(w, m, true)) return 'rejected';
+  if (3 * yes >= 2 * total && othersAgree(w, m)) return 'passed';
   return 3 * no > total ? 'rejected' : null;
 }
 
@@ -289,7 +313,7 @@ function finalOutcome(w: World, m: Motion): Outcome {
   if (m.body === 'board') return yes > no || (yes === no && chairVote(w, m) === 'yes') ? 'passed' : 'rejected';
   if (yes + no === 0) return 'rejected';
   const passed = m.threshold === 'simple' ? yes > no : 3 * yes >= 2 * (yes + no);
-  return passed ? 'passed' : 'rejected';
+  return passed && othersAgree(w, m) ? 'passed' : 'rejected';
 }
 
 /**
@@ -564,7 +588,12 @@ export function aiVote(w: World, m: Motion, holderId: Id): 'yes' | 'no' | null {
   if (person === undefined && !isFund && w.companies[holderId] === undefined) return null;
   // The director the company itself puts forward is wanted by everybody.
   if (m.kind === 'appointIndependent' && m.proposerId === null) return 'yes';
-  return holderFavours(w, companyOf(w, m.companyId), m, holderId) ? 'yes' : 'no';
+  const c = companyOf(w, m.companyId);
+  // Closing pays each their part of the cash: enough for who thinks their shares worth no more. Asked only where a player has
+  // founded the company or proposes it: the companies of the game close as they always have.
+  const isPlayers = foundedOf(w, c.id) !== null || (m.proposerId !== null && m.proposerId === w.playerId);
+  if (m.kind === 'liquidation' && isPlayers && balance(w, c.id) >= aiEstimateValue(w, holderId, c.id)) return 'yes';
+  return holderFavours(w, c, m, holderId) ? 'yes' : 'no';
 }
 
 /** Whether the company is in trouble: short of cash for some months, or with sales that shrink. */

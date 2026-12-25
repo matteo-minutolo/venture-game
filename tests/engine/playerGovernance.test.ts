@@ -712,6 +712,8 @@ describe('a liquidation proposed by the player', () => {
     const liquidation = latest();
     propose('dividend');
     const dividend = latest();
+    // Seven tenths are not enough to close it: most of the others must agree.
+    castVote(w, liquidation.id, boss, 'yes');
     vote(liquidation, 'yes');
     vote(dividend, 'yes');
     advanceDays(w, 3);

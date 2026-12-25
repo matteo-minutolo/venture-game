@@ -7,6 +7,7 @@ import { knowsOfBidFor, noteInsider, syncBoard } from './board';
 import { companiesOf, holdersOf, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
 import { hasInterestIn, isDecidingExit, openMotion, pendingMotions, voidMotionsOf } from './governance';
+import { isByIdea, valueOf, valuePerShare } from './ideaWorth';
 import { aiEstimateValue, distributeExit } from './investors';
 import { balance, transfer } from './ledger';
 import { dividendReserve, endCompany } from './lifecycle';
@@ -21,7 +22,6 @@ import { hasDirectors } from './roles';
 import { onSaleOrListing } from './success';
 import type { Cents, Company, Id, Motion, PurchaseWhy, World } from './types';
 import { companiesById, companyOf } from './util';
-import { trueValuation, trueValuePerShare } from './valuation';
 
 /** An acquiring company is worth at least this many times the target. */
 const ACQUIRER_VALUE_RATIO = 3;
@@ -50,7 +50,7 @@ function canBeAcquiredBy(w: World, target: Company, acquirerId: Id): boolean {
 const crisisOf = (w: World, c: Company) => Math.max(0, -w.markets[c.sectorId]!.mood);
 
 function offerProbability(w: World, c: Company): number {
-  if (c.listed || c.stage === 'idea' || c.sharesOutstanding === 0) return 0;
+  if (c.listed || c.stage === 'idea' || c.sharesOutstanding === 0 || isByIdea(w, c)) return 0;
   const { mna: { offerProbabilityM, seekingSaleMultiplier }, cycle } = w.pack.params.model;
   const seeking = c.seekingSaleUntil !== null && c.seekingSaleUntil > w.day;
   return (
@@ -90,9 +90,10 @@ function buyersBySector(w: World): Buyers {
 
 /** Who could buy the target at this price, by ascending id. */
 function eligibleAcquirers(w: World, buyers: Buyers, target: Company, pricePerShare: Cents): Id[] {
+  if (isByIdea(w, target)) return [];
   const affordable = (id: Id) =>
     sharesToBuy(target, id) > 0 && canAfford(w, target, id, pricePerShare);
-  const leastValue = ACQUIRER_VALUE_RATIO * trueValuation(w, target);
+  const leastValue = ACQUIRER_VALUE_RATIO * valueOf(w, target);
 
   const companies = buyers(target.sectorId)
     .filter((buyer) => {
@@ -100,7 +101,7 @@ function eligibleAcquirers(w: World, buyers: Buyers, target: Company, pricePerSh
       // Where the player decides alone, nobody buys companies in their place.
       if (buyer.company.ceoId === w.playerId && !hasDirectors(buyer.company)) return false;
       if (!canBeAcquiredBy(w, target, id) || !affordable(id)) return false;
-      buyer.value ??= trueValuation(w, buyer.company);
+      buyer.value ??= valueOf(w, buyer.company);
       return buyer.value >= leastValue;
     })
     .map(({ company }) => company);
@@ -140,7 +141,7 @@ export function stepAcquisitionsMonth(w: World): void {
 
     const usual = minPremium + rand(w) * (maxPremium - minPremium);
     const premium = usual * (1 - w.pack.params.model.cycle.crisisPremium * crisisOf(w, target));
-    const pricePerShare = Math.round(trueValuePerShare(w, target) * (1 + premium));
+    const pricePerShare = Math.round(valuePerShare(w, target) * (1 + premium));
     const acquirers = eligibleAcquirers(w, buyers, target, pricePerShare);
     if (acquirers.length === 0) continue;
     const acquirerId = pickByCash(w, acquirers);
@@ -173,13 +174,13 @@ export function askAcquirerBoard(w: World, acquirerId: Id, targetId: Id, premium
 
 /** What an offer at that premium over the value of today comes to for each share; the name is inside the value. */
 export function offeredPerShare(w: World, target: Company, premiumPermille: number): Cents {
-  return Math.round(trueValuePerShare(w, target) * (1 + premiumPermille / 1000));
+  return Math.round(valuePerShare(w, target) * (1 + premiumPermille / 1000));
 }
 
 /** Whether the acquirer could make that offer for the target today. */
 export function canStillOffer(w: World, acquirerId: Id, targetId: Id, premiumPermille: number): boolean {
   const target = w.companies[targetId];
-  if (target === undefined || target.listed || target.sharesOutstanding === 0) return false;
+  if (target === undefined || target.listed || target.sharesOutstanding === 0 || isByIdea(w, target)) return false;
   if (w.companies[acquirerId] === undefined && w.funds[acquirerId] === undefined) return false;
   if (isRaising(w, targetId) || isDecidingExit(w, targetId)) return false;
   if (!canBeAcquiredBy(w, target, acquirerId) || sharesToBuy(target, acquirerId) <= 0) return false;
@@ -190,9 +191,12 @@ export function canStillOffer(w: World, acquirerId: Id, targetId: Id, premiumPer
 /** Whether the company is of those that buy others. */
 export const isBuyer = (c: Company): boolean => c.stage === 'growth' || c.stage === 'mature';
 
-/** Whether a company could ever be bought by that one, as far as everybody can see. */
+/**
+ * Whether a company could ever be bought by that one, as far as everybody can see. Nobody buys whole one that is still valued for the
+ * idea of who founded it: they would pay the founder for money that investors have just put in.
+ */
 export function isPossibleTarget(w: World, acquirer: Company, target: Company): boolean {
-  return !target.listed && target.stage !== 'idea' && target.sharesOutstanding > 0 && target.sectorId === acquirer.sectorId
+  return !target.listed && target.stage !== 'idea' && !isByIdea(w, target) && target.sharesOutstanding > 0 && target.sectorId === acquirer.sectorId
     && canBeAcquiredBy(w, target, acquirer.id) && sharesToBuy(target, acquirer.id) > 0;
 }
 
@@ -343,13 +347,13 @@ export function executeAcquisition(
   }
   const target = w.companies[targetId];
   const acquirer = w.companies[acquirerId];
-  if (target === undefined || target.listed) return false;
+  if (target === undefined || target.listed || isByIdea(w, target)) return false;
   if (acquirer === undefined && w.funds[acquirerId] === undefined) return false;
   if (!canBeAcquiredBy(w, target, acquirerId)) return false;
   if (!canAfford(w, target, acquirerId, pricePerShare)) return false;
 
   // Sold for at least what it is worth: asked before any money moves.
-  const soldWell = pricePerShare >= trueValuePerShare(w, target);
+  const soldWell = pricePerShare >= valuePerShare(w, target);
   for (const { holderId, shares } of holdersOf(w, targetId)) {
     if (holderId === acquirerId) continue;
     const proceeds = shares * pricePerShare;

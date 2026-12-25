@@ -5,17 +5,21 @@
  * lets it lapse. Without a player holding private shares nothing here draws a number.
  */
 import { knowsOfBidFor, syncBoard } from './board';
+import { ymd } from './calendar';
 import { companiesOf } from './captable';
+import { buyersOfIdea } from './founding';
 import { isDecidingExit } from './governance';
+import { isByIdea } from './ideaWorth';
+import type { Asker } from './ideaWorth';
 import { aiEstimateValue, matchingInvestors } from './investors';
 import { starsAbove } from './knowledge';
 import { balance, newId } from './ledger';
 import { addNews } from './news';
 import { cancelBid } from './pending';
 import { lockedShares, playerOf, saleBlock, sellPrivate } from './playerBooks';
-import { chance, pick, rand } from './rng';
+import { chance, hash01, pick, rand } from './rng';
 import { WORLD } from './types';
-import type { Bid, Company, ErrorCode, Id, InvestorProfile, PlayerState, World } from './types';
+import type { Bid, Cents, Company, ErrorCode, Id, InvestorProfile, PlayerState, World } from './types';
 import { companyOf } from './util';
 
 /** What everybody sees of the company and of its CEO, in stars above the average. */
@@ -50,7 +54,7 @@ function maybeBid(w: World, player: Id, state: PlayerState, c: Company): void {
   if (!chance(w, monthlyChance(w, c))) return;
   const bidders = possibleBidders(w, player, c);
   if (bidders.length === 0) return;
-  const { price: [low, high], days } = w.pack.params.model.bids;
+  const { price: [low, high] } = w.pack.params.model.bids;
   const { holderId: buyerId, ticketMin, ticketMax } = pick(w, bidders);
   const part = low + rand(w) * (high - low);
   const size = rand(w);
@@ -60,13 +64,36 @@ function maybeBid(w: World, player: Id, state: PlayerState, c: Company): void {
   const most = Math.min(ticketMax, balance(w, buyerId));
   const ticket = ticketMin + Math.floor(size * (most - ticketMin + 1));
   const shares = Math.min(sellable(w, player, c), Math.floor(ticket / pricePerShare));
+  putBid(w, state, c, buyerId, shares, pricePerShare);
+}
+
+/** Tells the player of a bid, if it is for any shares. */
+function putBid(w: World, state: PlayerState, c: Company, buyerId: Id, shares: number, pricePerShare: Cents): void {
   if (shares < 1) return;
+  const { days } = w.pack.params.model.bids;
   const bid: Bid = {
     id: newId(w), companyId: c.id, buyerId, shares, pricePerShare, openedDay: w.day, expiresDay: w.day + days,
   };
   state.bids[bid.id] = bid;
   const data = { bidId: bid.id, buyerId, shares, pricePerShare };
   addNews(w, { kind: 'bidReceived', companyId: c.id, personId: null, data }, true);
+}
+
+/** Keeps the draw of the month in which each investor asks for shares of what the player has founded apart from the others with `hash01`. */
+const MONTH_DRAW = 35;
+
+/** What the buyer would pay today for shares of a company valued for its idea, if they are still among those who ask for them. */
+const askerOf = (w: World, c: Company, buyerId: Id): Asker | undefined =>
+  buyersOfIdea(w, c, w.pack.params.model.bids.price[0]).find(({ holderId }) => holderId === buyerId);
+
+/** The bid of this month for shares of a company valued for its idea: each of those who ask this year (`askersOf`) comes in a month of theirs, for all they would put in. */
+function maybeBidForIdea(w: World, player: Id, state: PlayerState, c: Company): void {
+  const { y, m } = ymd(w.day);
+  const asker = buyersOfIdea(w, c, w.pack.params.model.bids.price[0])
+    .find(({ holderId }) => Math.floor(12 * hash01(w.seed, MONTH_DRAW, y, holderId)) === m - 1);
+  if (asker === undefined) return;
+  const pricePerShare = Math.floor(asker.value / c.sharesOutstanding);
+  if (pricePerShare >= 1) putBid(w, state, c, asker.holderId, Math.min(sellable(w, player, c), Math.floor(asker.amountMost / pricePerShare)), pricePerShare);
 }
 
 /** This month's new bids: one at most for each private company the player holds, by ascending id. */
@@ -79,7 +106,8 @@ export function stepBidsMonth(w: World): void {
     const c = companyOf(w, companyId);
     // Whoever knows what is about to be paid for the company would trade without risk.
     if (c.listed || sought.has(c.id) || isDecidingExit(w, c.id) || knowsOfBidFor(w, c.id)) continue;
-    maybeBid(w, id, state, c);
+    if (isByIdea(w, c)) maybeBidForIdea(w, id, state, c);
+    else maybeBid(w, id, state, c);
   }
 }
 
@@ -88,6 +116,8 @@ function lapseOf(w: World, player: Id, bid: Bid): 'expired' | 'company' | 'withd
   const c = w.companies[bid.companyId];
   if (c === undefined || c.listed || isDecidingExit(w, c.id)) return 'company';
   if (w.day >= bid.expiresDay) return 'expired';
+  // Whoever has bought into another of the player's since, or has come into their hands, asks no more.
+  if (isByIdea(w, c) && askerOf(w, c, bid.buyerId) === undefined) return 'withdrawn';
   if (sellable(w, player, c) === 0 || balance(w, bid.buyerId) < bid.pricePerShare) return 'withdrawn';
   return null;
 }
@@ -117,6 +147,7 @@ export function acceptBid(w: World, bidId: Id, shares: number): ErrorCode | null
   if (block !== null) return block;
   // The buyer has spent the money since: what they can still pay for stays on offer.
   if (shares * bid.pricePerShare > balance(w, bid.buyerId)) return 'buyerShort';
+  if (isByIdea(w, c) && shares * bid.pricePerShare > (askerOf(w, c, bid.buyerId)?.amountMost ?? 0)) return 'buyerShort';
   delete state.bids[bidId];
   sellPrivate(w, c.id, bid.buyerId, shares, bid.pricePerShare);
   const data = { side: 'sell', shares, pricePerShare: bid.pricePerShare };

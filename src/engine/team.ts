@@ -14,7 +14,7 @@ import { runwayMonths } from './financials';
 import { voidFormerCeoMotions } from './governance';
 import { heldForOffer, succession } from './jobs';
 import { abilityStars } from './knowledge';
-import { hiresAlone } from './mandate';
+import { hiresAlone, keepsCourse } from './mandate';
 import { addNews, concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { age, createPerson, personName } from './people';
@@ -502,10 +502,11 @@ export function mayChangeCourse(w: World, c: Company, day: Day = w.day): boolean
 
 /**
  * At the start of a quarter, where no board decides it (there is none, or nobody
- * sits on it): the CEO sets the course alone, if it has not changed too lately.
+ * sits on it): the CEO sets the course alone, if it has not changed too lately. A player who
+ * leads it has their own command for that: what they have lately chosen stays.
  */
 export function stepCoursesQuarter(w: World, c: Company): void {
-  if (!hasDirectors(c) && mayChangeCourse(w, c)) setCourse(w, c, wantedCourse(w, c));
+  if (!hasDirectors(c) && mayChangeCourse(w, c) && !keepsCourse(w, c)) setCourse(w, c, wantedCourse(w, c));
 }
 
 /** Whether the company may look for somebody for that post by itself: it is empty, and kept for nobody. */

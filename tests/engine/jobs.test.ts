@@ -1,7 +1,7 @@
 /** The posts of the player: offered, asked for, paid, left, and a seat taken back in person. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { seatOf, syncBoard } from '../../src/engine/board';
-import { addMonths, dayFromIso } from '../../src/engine/calendar';
+import { addMonths, dayFromIso, quarterStart } from '../../src/engine/calendar';
 import { boundUntil } from '../../src/engine/careers';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { applyCommand } from '../../src/engine/commands';
@@ -20,7 +20,7 @@ import { payTeamMonth } from '../../src/engine/pay';
 import { stepPlayerMonth } from '../../src/engine/player';
 import { attentionOf, holdsPost } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
-import { appointCeo, hireExec, stepTeamMonth, vacate } from '../../src/engine/team';
+import { appointCeo, hireExec, stepCoursesQuarter, stepTeamMonth, vacate, wantedCourse } from '../../src/engine/team';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
 import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Command, Company, ExecArea, Id, JobOffer, PostRef, World } from '../../src/engine/types';
@@ -610,6 +610,28 @@ describe('leaving', () => {
     expect(newsOf(w, 'postLost').at(-1)).toMatchObject({ companyId: c.id, data: { kind: 'cLevel', area: 'finance', how: 'laidOff' } });
     expect(checkInvariants(w)).toEqual([]);
   });
+});
+
+it('where the player leads with no board, the company does not change by itself the course they have chosen', () => {
+  const quarters = (chosen: boolean) => {
+    const { w, c, player } = world();
+    appointCeo(w, c, player, 'dismissed');
+    w.pack.params.team.courseCooldownQuarters = 1;
+    c.courseSinceDay = w.day - 1_000;
+    const usual = wantedCourse(w, c);
+    const other = usual === 'profit' ? 'growth' : 'profit';
+    if (chosen) expect(applyCommand(w, { c: 'setCourse', companyId: c.id, course: other })).toEqual(OK);
+    else c.course = other;
+    for (let i = 0; i < 2; i++) {
+      w.day = addMonths(quarterStart(w.day), 3);
+      expect(wantedCourse(w, c)).toBe(usual);
+      stepCoursesQuarter(w, c);
+    }
+    return c.course === other;
+  };
+  expect(quarters(true)).toBe(true);
+  // One that nobody has chosen changes as it always did.
+  expect(quarters(false)).toBe(false);
 });
 
 it('the preview says what a post takes and what it is worth, and changes nothing', () => {

@@ -87,6 +87,8 @@ const add = <T extends object>(all: readonly T[]): T =>
 
 beforeAll(() => {
   const worlds = soakSeeds(WORLDS).flatMap((seed) => game(`abilities over ${YEARS} years, seed ${seed}`, () => live(seed)) ?? []);
+  // While games are only listed or played apart (games.ts) there are no results: the games of the tests below must still be reached.
+  if (worlds.length < WORLDS) return;
   spans = worlds[0]!.spans.map((_, i) => add(worlds.map((one) => one.spans[i]!)));
   rare = add(worlds.map((one) => one.rare));
   spans.forEach((s, i) => console.log(

@@ -181,9 +181,8 @@ const fromOutside: Read = (w, { row }) => {
 
 /**
  * More of it, less of it, or as it is: the same rule for whoever reads, and whatever they read.
- * It follows what became, in three years of the companies of three worlds, each looked at every year, by what could be
- * read of them (docs/calibrazione-strato-2b.md): those about to shrink lose half of their worth
- * and more, sound ideas too.
+ * It comes from what companies were worth three years after being read so, in three worlds
+ * (docs/calibrazione-strato-2b.md): those seen about to shrink lose half or more, sound ideas too.
  */
 function judge({ quality, outlook, opinion }: Reading): 'add' | 'sell' | 'hold' {
   const stars = center(quality);

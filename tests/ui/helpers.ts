@@ -81,10 +81,7 @@ export function companyView(change: Partial<CompanyView> = {}): CompanyView {
 
 /** Three stars today, up to four, seen from outside. */
 export function ability(which: Ability, change: Partial<AbilityView> = {}): AbilityView {
-  const { at = 3, sureness = 'uncertain' } = change;
-  const half = { uncertain: 1.5, good: 1, well: 0.5, exact: 0 }[sureness];
-  const range = { low: Math.max(1, at - half), high: Math.min(5, at + half) };
-  return { ability: which, range, at, upTo: 4, sureness, ...change };
+  return { ability: which, at: 3, upTo: 4, sureness: 'uncertain', ...change };
 }
 
 /** Lia Sala, 44, seen from outside. */

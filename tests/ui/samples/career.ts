@@ -38,7 +38,7 @@ export const CAREER_AT_START: CareerView = { ...CAREER, posts: [], attention: 0,
 
 /** In a game begun before abilities were five. */
 export const CAREER_OF_OLD: CareerView = {
-  ...CAREER, grows: false, schooling: null, abilities: CAREER.abilities.map((view) => ability(view.ability, { at: 3, upTo: 3, sureness: 'exact' })),
+  ...CAREER, grows: false, schooling: null, abilities: CAREER.abilities.map((view) => ({ ...view, at: 3, upTo: 3 })),
 };
 
 /** For the head of Alfa: one who works elsewhere, and one who is free. */

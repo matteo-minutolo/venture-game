@@ -19,12 +19,12 @@ export const PERSON: PersonView = personView({
 
 /** The same, for who works with her. */
 export const COLLEAGUE: PersonView = personView({
-  abilities: ABILITIES_FROM_OUTSIDE.map(({ ability: which, at, upTo }) => ability(which, { at, upTo, sureness: 'well' })),
+  abilities: ABILITIES_FROM_OUTSIDE.map((view) => ({ ...view, sureness: 'well' })),
   schooling: { level: 'degree', field: 'finance' },
 });
 
 /** The same in a game begun before abilities were five: all alike, as far as she can go, and no studies. */
 export const PERSON_OF_OLD: PersonView = personView({
-  abilities: ABILITIES_FROM_OUTSIDE.map(({ ability: which }) => ability(which, { at: 3, upTo: 3 })),
+  abilities: ABILITIES_FROM_OUTSIDE.map((view) => ({ ...view, at: 3, upTo: 3 })),
   schooling: null,
 });

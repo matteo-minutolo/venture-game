@@ -517,8 +517,8 @@ export interface Round {
   /** Subscribers who ask for a board seat if they lead the round, ascending. */
   seatRequests: Id[];
   /**
-   * Who asked for that price, if on the day the round opened it was below their own estimate of a share: neither
-   * they nor a company in which they hold shares, directly or through others, may put in more than their part.
+   * Who asked for that price, if it was below their own estimate of a share on the day they asked or on the day the
+   * round opened, or if by then they had left the post they asked with (see `noteAsked`): neither they nor a company in which they hold shares, directly or through others, may put in more than their part.
    * Absent otherwise. Who asked is in `payload.askedBy` of the motion, if others had to vote.
    */
   askedBelow?: Id;

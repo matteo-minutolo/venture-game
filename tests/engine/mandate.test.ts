@@ -239,23 +239,22 @@ describe('a round', () => {
     ask(dear.w, round(dear, 1.1));
     expect(below(dear)).toBeUndefined();
     const voted = withBoard(led());
-    ask(voted.w, round(voted, 0.801));
+    ask(voted.w, round(voted, 0.9));
     const m = only(voted.w, voted.c, 'capitalIncrease');
     m.votingFromDay = voted.w.day;
     for (const id of voted.others) m.votes[id] = 'yes';
-    // Who has left the post before the vote is noted all the same, by what they think by then.
-    appointCeo(voted.w, voted.c, voted.founder, 'resigned');
     advanceDays(voted.w, 2);
     expect(below(voted)).toBe(voted.player);
   });
 
-  it('judges on the day it opens: a price that was fair a quarter before may give something away by then, or no more', () => {
-    const opened = (part: number, times: number) => {
+  it('judges on the day they ask, on the day it opens, and by whether they still have the post they asked with', () => {
+    const opened = (part: number, times: number, then: (s: Scene) => void = () => {}) => {
       const s = withBoard(led());
       s.w.pack.params.setbacks.perYear = 0;
       expect(ask(s.w, round(s, part))).toEqual(OK);
       const m = only(s.w, s.c, 'capitalIncrease');
       for (const id of s.others) m.votes[id] = 'yes';
+      then(s);
       s.w.day = m.votingFromDay - 1;
       s.c.revenueM = Math.round(times * s.c.revenueM);
       s.c.costsM = Math.round(times * s.c.costsM);
@@ -267,7 +266,29 @@ describe('a round', () => {
     const risen = opened(1.05, 2);
     expect(risen.by).toBe(risen.player);
     expect(risen.most).not.toBeNull();
-    expect(opened(0.9, 0.3).by).toBeUndefined();
+    // It gave something away when they asked, if no more.
+    const fallen = opened(0.9, 0.3);
+    expect(fallen.by).toBe(fallen.player);
+    // Dear on both days.
+    expect(opened(1.25, 0.9).by).toBeUndefined();
+    // The same, but they have left, or have left and have another post there, or the same again.
+    const leaves = ({ w, c, founder }: Scene) => {
+      w.day += 1;
+      appointCeo(w, c, founder, 'resigned');
+    };
+    const inFinance = (s: Scene) => {
+      leaves(s);
+      hireExec(s.w, s.c, 'finance', s.player, false);
+    };
+    const back = (s: Scene) => {
+      leaves(s);
+      s.w.day += 1;
+      appointCeo(s.w, s.c, s.player, 'resigned');
+    };
+    for (const then of [leaves, inFinance, back]) {
+      const left = opened(1.25, 0.9, then);
+      expect(left.by, then.name).toBe(left.player);
+    }
   });
 
   it('sees an interest through any number of companies, and does not go round in circles', () => {

@@ -254,20 +254,20 @@ export const relativesSeller: FounderRule = (tell) => () => {
   };
 };
 
-/** Sectors tried at each go, and weeks in which they look at what has come of them. */
-const TRIED = 4, LOOKED = 4;
+/** Sectors tried at each go. */
+const TRIED = 8;
 
 /**
- * Founds in several sectors at once on both sides of the turn of the two years, looks at the stars of each,
- * closes all but the best, and does it again at the next turn. `first` is the idea they would have had with
- * no choice, `kept` the one they keep.
+ * Founds in one sector after the other on the same day, looks at the stars of each and closes at once all but
+ * the best, before who leads it has shares to vote with; and so on both sides of the turn of the two years, when
+ * the luck of ideas changes. `first` is the idea they would have had with no choice, `kept` the one they keep.
  */
 export const ideaShopper: FounderRule = (tell) => () => {
   const mine = new Founded(tell);
-  /** Those not chosen among yet, and the goes already made. */
-  let tried: Id[] = [];
   const goes = new Set<string>();
-  let last = 0;
+  /** The best so far, while the choice is open. */
+  let best: Id | null = null;
+  const starsOf = (view: CompanyView) => center(view.qualityStars ?? { low: 1, high: 1 });
   return (w, me, week) => {
     liveSparingly(w, me);
     voteAll(w, me, ['replaceCeo', 'liquidation']);
@@ -277,24 +277,26 @@ export const ideaShopper: FounderRule = (tell) => () => {
     const go = `${year}-${month}`;
     if ((isEnd || isStart || week === 0) && !goes.has(go)) {
       goes.add(go);
-      last = week;
-      for (const { id } of sectorsNow(w, me).slice(0, TRIED)) {
-        const companyId = mine.begin(w, me, week, { sectorId: id, lead: 'cheapest' });
+      if (best !== null && companyView(w, me, best).status !== 'live') best = null;
+      let isFirst = best === null;
+      for (const { id: sectorId } of sectorsNow(w, me).slice(0, TRIED)) {
+        const companyId = mine.begin(w, me, week, { sectorId, lead: 'cheapest' });
         if (companyId === null) continue;
-        if (tried.length === 0) tell.of('first', companyId);
-        tried.push(companyId);
+        if (isFirst) tell.of('first', companyId);
+        isFirst = false;
+        const before: CompanyView | null = best === null ? null : companyView(w, me, best);
+        const view = companyView(w, me, companyId);
+        if (before === null || starsOf(view) > starsOf(before)) {
+          if (before !== null) close(w, before, tell);
+          best = companyId;
+        } else close(w, view, tell);
       }
-    } else if (tried.length > 0 && week - last >= LOOKED && !isEnd) {
-      const stars = (view: CompanyView) => center(view.qualityStars ?? { low: 1, high: 1 });
-      const [best, ...others] = mine.live(w, me).filter(({ row }) => tried.includes(row!.id)).sort((a, b) => stars(b) - stars(a) || a.row!.id - b.row!.id);
-      if (best !== undefined) tell.of('kept', best.row!.id);
-      for (const view of others) close(w, view, tell);
-      tried = [];
     }
-    for (const view of mine.live(w, me)) {
-      const companyId = view.row!.id;
-      if (!tried.includes(companyId) && isSpent(view)) sellToWhoeverAsks(w, me, companyId, week % 26, tell);
+    if (best !== null && !isEnd) {
+      tell.of('kept', best);
+      best = null;
     }
+    for (const view of mine.live(w, me)) if (view.row!.id !== best && isSpent(view)) sellToWhoeverAsks(w, me, view.row!.id, week % 26, tell);
   };
 };
 

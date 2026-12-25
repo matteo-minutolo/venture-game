@@ -61,7 +61,7 @@ function Drawing({ series: { name, values }, years, picked, onPick }: {
 }
 
 /** Of a game where abilities stand still only fame is drawn. */
-export function CareerHistory({ history, grows }: Pick<CareerView, 'history' | 'grows'>) {
+export function CareerHistory({ history, grows }: Pick<CareerView, 'history'> & { grows: boolean }) {
   const [pointed, setPointed] = useState<number | null>(null);
   if (history.length < 2) {
     return (

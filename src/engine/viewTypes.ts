@@ -109,7 +109,7 @@ export interface CompanyView {
   tombstone: Tombstone | null;
   /** Of an ended company that was acquired. */
   acquirer: AcquirerView | null;
-  ceo: { id: Id; name: string; age: number; stars: { low: number; high: number } } | null;
+  ceo: { id: Id; name: string; age: number } | null;
   qualityStars: { low: number; high: number } | null;
   /** Whether its name still counts in the price of its shares, besides the accounts. */
   nameCounts: boolean;
@@ -172,8 +172,6 @@ export interface PersonRef {
 export interface ExecView {
   person: PersonRef;
   age: number;
-  /** Their skill as far as the observer can tell: a range at least one star wide, never the truth. */
-  stars: { low: number; high: number };
   /** The one their post asks for, as far as the observer can tell. */
   ability: AbilityView;
   sinceIso: string;
@@ -202,6 +200,9 @@ export type CourseAsk = { available: true; reason: null } | { available: false; 
 /** Whether the observer, who sits on the board, may stand for its Chair now and, if not, why. */
 export type ChairStanding = { available: true; reason: null } | { available: false; reason: StandingBlock };
 
+/** Whether the observer, who sits on the board, may name for it who should lead the company now and, if not, why. */
+export type SuccessorAsk = { available: true; reason: null } | { available: false; reason: Exclude<ProposalBlock, 'cashBelowReserve'> };
+
 /** Who governs a company: its course, who leads it, its first-level posts and its board. */
 export interface GovernanceView {
   course: Course;
@@ -216,6 +217,8 @@ export interface GovernanceView {
   board: { size: number; seats: SeatView[]; blocs: BoardBlocs; mine: number } | null;
   /** Null for whoever does not sit on the board in person, or chairs it already. */
   standing: ChairStanding | null;
+  /** Null for whoever does not sit on the board in person. Not what a shareholder may ask it, which takes a tenth of the shares. */
+  successor: SuccessorAsk | null;
 }
 
 /**
@@ -249,11 +252,6 @@ export interface PersonView {
   diedIso: string | null;
   isPlayer: boolean;
   fameStars: number;
-  /**
-   * A range at least one star wide; exact only for the player looking at themself. Null
-   * for the dead: what nobody knew while they lived is not told after.
-   */
-  skillStars: { low: number; high: number } | null;
   /** The five, in the order of `ABILITIES`, as far as the observer can tell; empty for the dead. */
   abilities: AbilityView[];
   /** Null in a game begun before studies, for the dead, and for whoever has the name of a real person. */
@@ -707,8 +705,6 @@ export interface CareerView {
   focus: number;
   /** The five, in the order of `ABILITIES`. */
   abilities: AbilityView[];
-  /** False in a game begun before abilities could change. */
-  grows: boolean;
   fameStars: number;
   fameRank: number;
   fameTotal: number;

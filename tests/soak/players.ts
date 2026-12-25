@@ -14,6 +14,7 @@ import { game, now } from './games';
 import type {
   Cents, CompanyView, Estimate, Id, MotionView, PlayerSetup, PortfolioRow, RoundView, SectorPhase, Trend, World,
 } from '../../src/engine';
+import { ceoStars } from './ceoStars';
 
 const DAYS_PER_YEAR = 365.2425;
 
@@ -200,8 +201,8 @@ export const CAREFUL: CarefulRules = {
   sectors: 7, phases: ['normal', 'expansion', 'boom'], lookInside: true, look: 0.1, outsiderStars: 4, holderStars: 4, fairPrice: 1.3, ticket: 0.06, most: 0.25, private: 1,
 };
 
-const starsOf = ({ qualityStars, ceo }: CompanyView) =>
-  (center(qualityStars ?? { low: 1, high: 1 }) + center(ceo?.stars ?? { low: 3, high: 3 })) / 2;
+const starsOf = (view: CompanyView) =>
+  (center(view.qualityStars ?? { low: 1, high: 1 }) + center(ceoStars(view) ?? { low: 3, high: 3 })) / 2;
 
 /** Revenue of the last 12 months over that of the 12 before, minus 1; null if too young to say. */
 function growthOf({ history }: CompanyView): number | null {
@@ -246,7 +247,7 @@ function vote(w: World, me: Id, m: MotionView): void {
         return growth === null ? starsOf(company) < 3.5
           : (Number(m.summary.premiumLow) + Number(m.summary.premiumHigh)) / 2 >= growth;
       case 'replaceCeo':
-        return center(company.ceo?.stars ?? { low: 1, high: 1 }) < 2.5;
+        return center(ceoStars(company) ?? { low: 1, high: 1 }) < 2.5;
       case 'seekSale':
       case 'liquidation':
         return growth !== null && growth < 0;

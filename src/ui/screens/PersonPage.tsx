@@ -1,6 +1,6 @@
 /** The card of a person: what everybody knows of them, and their abilities as far as the player can tell. */
 import type { Ability, Id } from '../../engine/types';
-import type { CareerView, PersonView, RulesView } from '../../engine/viewTypes';
+import type { PersonView, RulesView } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { Abilities } from '../components/Abilities';
@@ -69,8 +69,6 @@ function Card({ person }: { person: PersonView }) {
   const { fameStars, abilities, isPlayer, schooling } = person;
   // What fame and skill are worth to a company is said only in a game where the team moves its accounts.
   const rules = useSimQuery<RulesView>('rules').answer?.value;
-  // Whether abilities change is the same for everybody in a game: the player's career tells it.
-  const grows = useSimQuery<CareerView | null>('career').answer?.value?.grows;
   const teamCounts = rules?.teamCounts;
   const fameGetsHarder = rules?.fameGetsHarder === true;
   const [, two, three, four, five] = (rules?.fameSalesY ?? []).map((part) => `+${fmtNumber(Math.round(100 * part))}%`);
@@ -118,7 +116,7 @@ function Card({ person }: { person: PersonView }) {
             first={askedFor(person)}
             mark={isPlayer ? it.career.forMyPost : it.career.forPost}
             isMine={isPlayer}
-            note={grows === false ? it.career.still : undefined}
+            note={rules?.stillAbilities === true ? it.career.still : undefined}
           />
         )}
         <div className="person-posts">

@@ -375,7 +375,7 @@ const errors: Record<
   notFound: 'L’azienda o l’operazione non esiste più.',
   notAllowed: 'Questa operazione non è possibile.',
   buyerShort: 'Chi compra non ha abbastanza soldi per tutte queste azioni.',
-  insiderPeriod: 'Hai un incarico in questa azienda: in questo momento non puoi comprarne o venderne le azioni.',
+  insiderPeriod: 'Hai, o hai appena lasciato, un incarico in questa azienda: in questo momento non puoi comprarne o venderne le azioni, né cambiare quello che hai già sottoscritto.',
   tooLate: 'È tardi per rinviare questo punto: il consiglio lo sta già votando.',
   alreadyDeferred: 'Questo punto è già stato rinviato una volta: non si può rinviare ancora.',
   protected:
@@ -1718,6 +1718,8 @@ export const it = {
       retired: '{company} cambia amministratore delegato: chi c’era va in pensione. Arriva {person}.',
       died: '{company} cambia amministratore delegato: chi c’era è morto. Arriva {person}.',
     },
+    /** The board had voted for somebody by name, who could no longer come. */
+    ceoInstead: '{company} cambia amministratore delegato: chi c’era è stato rimosso con un voto. Era stato scelto il nome di {proposed}, che non è più disponibile: arriva {person}.',
     /** An executive who leaves, by why; `{area}` is what they looked after. */
     execLeft: {
       unknown: '{person} lascia {company}, dove seguiva {area}.',

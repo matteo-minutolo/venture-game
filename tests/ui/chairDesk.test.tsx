@@ -150,8 +150,9 @@ describe('the desk of the Chair', () => {
     await answerAll(asked, { candidates: [] });
     expect(desk().getByText(/Questo mese nessuno/)).toBeDefined();
     cleanup();
-    const cooldown = { available: false, reason: 'cooldown', threshold: 'simple' } as const;
-    await page(alfa({}, { proposals: { ...companyView().proposals, replaceCeo: cooldown } }));
+    // By what a director may do: what a shareholder with so little may not is another matter.
+    const view = alfa({}, { proposals: { ...companyView().proposals, replaceCeo: { available: false, reason: 'belowThreshold', threshold: 'simple' } } });
+    await page({ ...view, governance: { ...view.governance!, successor: { available: false, reason: 'cooldown' } } });
     const button = desk().getByRole('button', { name: 'Vedi chi verrebbe a guidarla' }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(document.getElementById(button.getAttribute('aria-describedby')!)!.textContent).toContain('È troppo presto');
@@ -303,5 +304,15 @@ describe('the block on trades of who has a post', () => {
     cleanup();
     await page({ ...listed(COMPANY_BLOCKED), openRound: round() });
     expectBlocked('Sottoscrivi', RULE);
+  });
+
+  test('keeps what was subscribed where it is, in the round of a private company too', async () => {
+    const at = { ...COMPANY_BLOCKED_AT_RISK, price: null, position: position({}), openRound: round({ myCommitment: 50_000_00 }) };
+    await page(at);
+    expectBlocked('Sottoscrivi', 'potrebbe essere superata');
+    expect((panel().getByRole('button', { name: 'Ritira' }) as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    await page({ ...at, tradingBlock: null });
+    expect((panel().getByRole('button', { name: 'Ritira' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

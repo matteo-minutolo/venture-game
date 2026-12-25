@@ -77,9 +77,18 @@ function seatedWithMost(): { w: World; player: Id; c: Company } {
   const { w, player, privates } = firstDay();
   w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
   // Few holders have so much to give, in some worlds none: it comes from as many as it takes.
-  const c = privates.find((x) => isSolid(w, x) && x.board?.size === 5 && holdersOf(w, x.id).length > 5)!;
-  collect(w, c, player, Math.ceil(c.sharesOutstanding * 0.6));
-  syncBoard(w, c);
+  const take = (world: World, x: Company) => {
+    collect(world, x, player, Math.ceil(x.sharesOutstanding * 0.6));
+    syncBoard(world, x);
+  };
+  // One that still has all its five heads afterwards: it is tried in a copy of the world.
+  const c = privates.find((x) => {
+    if (!isSolid(w, x) || x.board?.size !== 5 || holdersOf(w, x.id).length <= 5) return false;
+    const copy = structuredClone(w);
+    take(copy, copy.companies[x.id]!);
+    return copy.companies[x.id]!.board!.seats.length === 5;
+  })!;
+  take(w, c);
   onPlayerPurchase(w, player, c.id, 100_000_00);
   return { w, player, c };
 }
@@ -185,7 +194,7 @@ const WORLDS: Record<string, () => World> = {
     return w;
   },
 
-  /** Three lots for sale: at a fair price, too dear, and too dear for over a year. */
+  /** Three lots for sale: at a fair price, too dear, and too dear for over a year. Of the open rounds, one is cheap and one too dear. */
   selling() {
     const { w, player, privates } = firstDay();
     const chosen = giveSome(w, player, privates, 3, 0.2);
@@ -194,6 +203,10 @@ const WORLDS: Record<string, () => World> = {
       applyCommand(w, { c: 'listForSale', companyId: c.id, shares: 100, pricePerShare });
     });
     Object.values(w.player!.listings).at(-1)!.openedDay -= 500;
+    // Not every world has a round of each kind on its first day.
+    const [cheap, dear] = Object.values(w.rounds).filter((r) => r.status === 'open' && Object.keys(r.commitments).length === 0);
+    cheap!.pricePerShare = Math.round(cheap!.pricePerShare / 3);
+    dear!.pricePerShare *= 3;
     return w;
   },
 

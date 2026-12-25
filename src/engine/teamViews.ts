@@ -11,18 +11,19 @@ import { previewBoard } from './boardPreview';
 import type { BoardChange } from './boardPreview';
 import { isoFromDay } from './calendar';
 import { isFounder } from './captable';
-import { fameOf, fameStars } from './fame';
+import { mostImportant } from './careers';
 import { standingBlock } from './chair';
-import { abilityStars, abilityView, accessOf } from './knowledge';
+import { fameOf, fameStars } from './fame';
+import { abilityView, accessOf } from './knowledge';
 import { EXEC_AREAS } from './pay';
 import { age, personName, whoIs } from './people';
-import { courseBlock } from './proposals';
-import { attentionOf, rolesOf } from './roles';
+import { courseBlock, successorBlock } from './proposals';
+import { attentionOf, rolesOf, seatOf } from './roles';
 import { ABILITIES, COURSES } from './types';
-import type { Bloc, Company, Course, ExecArea, Id, Person, Role, Seat, World } from './types';
+import type { Bloc, Company, Course, ExecArea, Id, Person, ProposalBlock, Role, Seat, World } from './types';
 import type {
   BoardPreviewChange, BoardPreviewView, ChairStanding, CourseAsk, ExecView, FameRankingView, FameRow, GovernanceView, PersonRef,
-  PersonView, SeatView,
+  PersonView, SeatView, SuccessorAsk,
 } from './viewTypes';
 
 /** The posts in which somebody works for a company, as against a seat on its board. */
@@ -69,7 +70,6 @@ export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
     return {
       person: personRef(w, personId),
       age: age(w, person),
-      stars: abilityStars(w, obs, personId, 'lead'),
       ability: abilityView(w, obs, personId, abilityFor(post)),
       sinceIso: isoFromDay(sinceDay),
       salaryM: seesPay ? salaryM : null,
@@ -117,6 +117,7 @@ export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
       mine: board.seats.filter(isMine).length,
     },
     standing: standingOf(w, obs, c),
+    successor: successorOf(w, obs, c),
   };
 }
 
@@ -124,6 +125,14 @@ function standingOf(w: World, obs: Id, c: Company): ChairStanding | null {
   const block = standingBlock(w, c, obs);
   if (block === undefined) return null;
   return block === null ? { available: true, reason: null } : { available: false, reason: block };
+}
+
+/** Whoever sits there in person may name who should lead the company, however little of it they hold. */
+function successorOf(w: World, obs: Id, c: Company): SuccessorAsk | null {
+  if (obs !== w.playerId || seatOf(c, obs) === null) return null;
+  const reason = successorBlock(w, c.id, obs);
+  if (reason === null) return { available: true, reason };
+  return { available: false, reason: reason as Exclude<ProposalBlock, 'cashBelowReserve'> };
 }
 
 /** The name of whoever holds a right to a seat: a person, a fund or a company. */
@@ -169,7 +178,6 @@ export function personView(w: World, obs: Id, personId: Id): PersonView | null {
     isPlayer: personId === w.playerId,
     realName: realNameOf(w, person),
     fameStars: fameStars(past?.fame ?? fameOf(w, personId)),
-    skillStars: alive ? abilityStars(w, obs, personId, 'lead') : null,
     abilities: alive ? ABILITIES.map((ability) => abilityView(w, obs, personId, ability)) : [],
     schooling: schoolingOf(w, person),
     wealthAtDeath: past === null || past.wealth === null ? null : { ...past.wealth, exact: false },
@@ -179,7 +187,7 @@ export function personView(w: World, obs: Id, personId: Id): PersonView | null {
       const company = w.companies[companyId];
       return company === undefined ? [] : [{ companyId, companyName: company.name, kind, area, sinceIso: isoFromDay(sinceDay) }];
     }),
-    pastRoles: [...(past?.posts ?? w.careers[personId] ?? [])]
+    pastRoles: mostImportant(past?.posts ?? w.careers[personId] ?? [])
       .sort((a, b) => b.to - a.to || b.from - a.from || a.companyId - b.companyId)
       .map(({ companyId, companyName, kind, area, from, to }) => ({
         companyId: w.companies[companyId] === undefined && w.tombstones[companyId] === undefined ? null : companyId,

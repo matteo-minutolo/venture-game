@@ -98,8 +98,7 @@ describe('the samples of the interface are like the answers of the game', () => 
     expect(differences(PERSON.schooling, schooling)).toEqual([]);
   });
 
-  // Suspended until the merge of wave 2 (Tasks 6, 7 and 8), like the two that follow.
-  it.skip('what is known from inside, the block of trades and the deferral of an item', () => {
+  it('what is known from inside, the block of trades and the deferral of an item', () => {
     const { ask, c, m } = chairing();
     const { inside, tradingBlock, openMotions } = ask<CompanyView>('company', c.id);
     const deferral = openMotions.find(({ id }) => id === m.id)!.deferral;
@@ -109,13 +108,13 @@ describe('the samples of the interface are like the answers of the game', () => 
     expect(differences(ITEM_FOR_CHAIR.deferral, deferral)).toEqual([]);
   });
 
-  it.skip('the career of the player', () => {
+  it('the career of the player', () => {
     const career = chairing().ask<CareerView | null>('career');
     expect(career).not.toBeNull();
     expect(differences(CAREER, career)).toEqual([]);
   });
 
-  it.skip('the candidates for a post', () => {
+  it('the candidates for a post', () => {
     const { ask, c } = chairing();
     const candidates = ask<CandidateView[]>('candidates', c.id, 'ceo');
     expect(candidates.length).toBeGreaterThan(0);

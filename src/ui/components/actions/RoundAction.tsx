@@ -96,7 +96,7 @@ function partText(part: number): string {
 }
 
 /** Puts money in the open round of a company. */
-export function RoundAction({ view, row, round, position, rules, fresh, onDone }: ActionProps & { round: RoundView }) {
+export function RoundAction({ view, round, position, rules, fresh, onDone }: ActionProps & { round: RoundView }) {
   const [amount, setAmount] = useState<number | null>(null);
   /** Null until the player touches the box: it then says what they have asked already. */
   const [chosen, setWantsSeat] = useState<boolean | null>(null);
@@ -104,8 +104,7 @@ export function RoundAction({ view, row, round, position, rules, fresh, onDone }
   const asksSeat = round.seat.offered && wantsSeat;
   const part = partOf(round.seat.minPart);
   const isTooLittle = asksSeat && amount !== null && !isEnoughForSeat(round, amount);
-  // The money of a round goes to the company: only the shares of a listed one are shares to trade.
-  const block = row.listed ? view.tradingBlock : null;
+  const block = view.tradingBlock;
   // An earlier subscription comes back when a new one takes its place.
   const available = position.cash + round.myCommitment;
   const echo = (value: number) => {
@@ -132,6 +131,7 @@ export function RoundAction({ view, row, round, position, rules, fresh, onDone }
           others={0}
           tab="subscriptions"
           proposal={withdrawSubscription(round, position.cash)}
+          isHeld={block !== null}
           onDone={onDone}
         />
       )}

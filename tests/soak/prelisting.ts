@@ -7,6 +7,7 @@ import {
   applyCommand, companiesView, companyView, dealsView, headerView, portfolioView,
 } from '../../src/engine';
 import type { Cents, Estimate, Id, World } from '../../src/engine';
+import { ceoStars } from './ceoStars';
 
 /** Yearly revenue from which a company may be on its way to a listing, which takes 30 million. */
 const LEAST_REVENUE: Cents = 3_000_000_00;
@@ -42,8 +43,9 @@ export function prelisting(): (w: World, me: Id, week: number) => void {
       const ticket = Math.min(headerView(w, me).cash - KEPT, PART * middle(netWorth));
       if (ticket < LEAST) return;
       if (busy.has(id) || middle(revenueY) < LEAST_REVENUE) continue;
-      const { qualityStars, ceo, position, sharesOutstanding } = companyView(w, me, id);
-      const above = [qualityStars, ceo?.stars]
+      const view = companyView(w, me, id);
+      const { qualityStars, position, sharesOutstanding } = view;
+      const above = [qualityStars, ceoStars(view)]
         .reduce((sum, stars) => sum + (stars == null ? 0 : (stars.low + stars.high) / 2 - 3), 0);
       const sellers = position?.sellers ?? [];
       if (above > -0.8 || sellers.length === 0) continue;

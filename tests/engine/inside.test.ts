@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { leaveSeat, syncBoard } from '../../src/engine/board';
 import { dayFromIso } from '../../src/engine/calendar';
+import { MAX_POSTS } from '../../src/engine/careers';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import { castVote, deferItem, openMotion, voidMotion } from '../../src/engine/governance';
@@ -17,6 +18,7 @@ import { addRole, removeRole } from '../../src/engine/roles';
 import { openRound } from '../../src/engine/rounds';
 import { ABILITIES, PUBLIC, WORLD } from '../../src/engine/types';
 import type { Challenge, Company, Id, World } from '../../src/engine/types';
+import { personView } from '../../src/engine/teamViews';
 import { advanceDays } from '../../src/engine/tick';
 import { createWorld } from '../../src/engine/worldgen';
 import { mkBoard, mkCompany, mkFund, mkPerson, mkTeam, runDays, setSkill, withPlayer } from './helpers';
@@ -176,6 +178,42 @@ describe('the block cannot be dodged', () => {
     expect(mayTrade(w, me, c)).toEqual(block);
     w.day = free;
     expect(trade(w, c)).toEqual(OK);
+  });
+
+  it('by the command that leaves the seat, which ends the reserved picture and not the block', () => {
+    const { w, me, c } = boardroom({ day: '2027-02-10' });
+    expect(insidePicture(w, me, c)).not.toBeNull();
+    expect(applyCommand(w, { c: 'leaveSeat', companyId: c.id, what: 'seat' })).toEqual(OK);
+    expect(insidePicture(w, me, c)).toBeNull();
+    expect(trade(w, c)).toEqual(REFUSED);
+    expect(trade(w, c, 'buy')).toEqual(REFUSED);
+    w.day = on('2027-04-14');
+    expect(trade(w, c)).toEqual(OK);
+  });
+
+  it('by weightier posts of long ago, nor by leaving many at once: all that ended lately are remembered', () => {
+    const { w, me, c } = boardroom({ day: '2027-02-10' });
+    w.careers[me] = Array.from({ length: MAX_POSTS }, (_, i) => (
+      { companyId: 90_000 + i, companyName: `Vecchia ${i}`, kind: 'ceo', area: null, from: 0, to: 1_000 + i, major: true }));
+    const small = Array.from({ length: 12 }, () => {
+      const other = mkCompany(w, { ceoId: mkPerson(w).id, stage: 'mature', listed: true, price: 1_00 });
+      issueShares(w, other.id, me, 100);
+      mkBoard(w, other, [me]);
+      return other;
+    });
+    for (const x of [c, ...small]) expect(applyCommand(w, { c: 'leaveSeat', companyId: x.id, what: 'seat' })).toEqual(OK);
+    expect(w.careers[me]).toHaveLength(MAX_POSTS + 13);
+    for (const x of [c, ...small]) expect(mayTrade(w, me, x).ok).toBe(false);
+    expect(checkInvariants(w)).toEqual([]);
+    // Told as before, the weightiest; and those of the others are never more than that.
+    expect(personView(w, me, me)!.pastRoles).toHaveLength(MAX_POSTS);
+    // Once they bind no more, the next that ends takes them away.
+    w.day += 200;
+    const last = small[0]!;
+    mkBoard(w, last, [me]);
+    expect(applyCommand(w, { c: 'leaveSeat', companyId: last.id, what: 'seat' })).toEqual(OK);
+    expect(w.careers[me]).toHaveLength(MAX_POSTS + 1);
+    expect(mayTrade(w, me, last).ok).toBe(false);
   });
 
   it('by an item that is called off once they have left, nor closed by one decided long before', () => {

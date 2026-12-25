@@ -23,7 +23,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   dividend: { open: [], money: ['total', 'perShare'] },
   bankrupt: { open: ['name'], money: [] },
   liquidated: { open: ['name'], money: [] },
-  ceoChanged: { open: ['name', 'how'], money: [] },
+  ceoChanged: { open: ['name', 'how', 'proposed'], money: [] },
   motionOpened: { open: ['motionId', 'motion'], money: [] },
   motionResolved: { open: ['motionId', 'motion', 'outcome', 'body'], money: [] },
   death: { open: ['name'], money: [] },

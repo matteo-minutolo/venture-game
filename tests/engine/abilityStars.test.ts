@@ -345,8 +345,6 @@ describe('what a post lets one see', () => {
       expect(personView(w, player, id)!.abilities).toEqual(views);
       expect(governanceView(w, player, led).ceo!.ability).toEqual(lead);
       expect(governanceView(w, player, served).execs.finance!.ability).toEqual(finance);
-      expect(governanceView(w, player, served).execs.finance!.stars).toEqual(abilityStars(w, player, id, 'lead'));
-      expect(companyView(w, player, led.id).ceo!.stars).toEqual(abilityStars(w, player, id, 'lead'));
       w.day += 200;
       expect(personView(w, player, id)!.abilities).toEqual(views);
       w.day -= 200;
@@ -376,7 +374,7 @@ describe('the studies of a person', () => {
     expect(personView(w, player, real.id)!.schooling).toBeNull();
     // Only the surname is real: the game has made them up.
     expect(personView(w, player, kin.id)!.schooling).not.toBeNull();
-    expect(personView(w, player, dead.id)).toMatchObject({ alive: false, schooling: null, abilities: [], skillStars: null });
+    expect(personView(w, player, dead.id)).toMatchObject({ alive: false, schooling: null, abilities: [] });
     for (const name of fixtures()) {
       const old = open(name);
       for (const id of Object.keys(old.persons).slice(0, 50).map(Number)) {

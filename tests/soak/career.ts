@@ -12,6 +12,7 @@ import { buy, center, middle, sell, spare, voteAll } from './board';
 import type { Rule } from './board';
 import { bestSuccessor } from './events';
 import { careful, CAREFUL } from './players';
+import { ceoStars } from './ceoStars';
 
 /** The least worth starting something for. */
 const LEAST = 20_000_00;
@@ -95,8 +96,9 @@ export const chairPlayer = (what: { hold: number; onChair?: () => void; onCeo?: 
       if (0.6 * OFFER.last * value > Math.min(spare(w, me), 0.45 * middle(netWorth))) return;
       const view = companyView(w, me, row.id);
       // A sound business in the hands of somebody poor: that is where another CEO would show.
-      if (seatsOf(view).length === 0 || view.ceo === null || view.qualityStars === null) continue;
-      if (center(view.ceo.stars) > 2.5 || center(view.qualityStars) < 3) continue;
+      const lead = ceoStars(view);
+      if (seatsOf(view).length === 0 || lead === null || view.qualityStars === null) continue;
+      if (center(lead) > 2.5 || center(view.qualityStars) < 3) continue;
       if (buy(w, view, spare(w, me), majorityOf(w, view), offerAt(0)) <= 0) continue;
       plans[row.id] = { since: day, tries: 1, chairedOn: null, asked: false, selling: 0 };
       return;

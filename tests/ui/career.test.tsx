@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { CareerView, PersonView } from '../../src/engine/viewTypes';
+import type { CareerView, PersonView, RulesView } from '../../src/engine/viewTypes';
 import { SideNav } from '../../src/ui/components/SideNav';
 import { Career } from '../../src/ui/screens/Career';
 import { Character } from '../../src/ui/screens/Character';
@@ -21,10 +21,10 @@ afterEach(() => {
   useStore.setState(initial, true);
 });
 
-async function career(view: CareerView | null) {
+async function career(view: CareerView | null, rules: Partial<RulesView> = {}) {
   const { asked } = fakeClient();
   render(<Career />);
-  await answerAll(asked, { career: view });
+  await answerAll(asked, { career: view, rules: { ...RULES, ...rules } });
 }
 const part = (id: string) => screen.getByTestId(id);
 
@@ -87,7 +87,7 @@ describe('the career', () => {
   });
 
   test('of an old game says that abilities stand still, and shows nothing to reach', async () => {
-    await career(CAREER_OF_OLD);
+    await career(CAREER_OF_OLD, { stillAbilities: true });
     const box = part('abilities');
     expect(box.textContent).toContain('In questa partita, cominciata prima, le capacità non cambiano nel tempo.');
     expect(box.textContent).not.toMatch(/può arrivare|trasparenti/);
@@ -152,7 +152,7 @@ test('the page of a company tells quality without a potential, and of its head o
   const { asked } = fakeClient();
   render(<CompanyPage id={20} />);
   const view = companyView({
-    governance: governance(), qualityStars: { low: 2, high: 4 }, ceo: { id: 300, name: 'Ugo Riva', age: 51, stars: { low: 2, high: 4 } },
+    governance: governance(), qualityStars: { low: 2, high: 4 }, ceo: { id: 300, name: 'Ugo Riva', age: 51 },
   });
   for (const question of asked.splice(0)) question.answer(question.q === 'company' ? view : null);
   await settle();

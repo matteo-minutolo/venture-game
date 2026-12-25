@@ -60,9 +60,9 @@ const opinion: Record<NonNullable<InsidePicture['opinion']>, string> = {
 };
 
 const tradingBlock: Record<TradeBlock, string> = {
-  quarter: 'Chi ha un incarico qui può comprare e vendere queste azioni solo nei primi 30 giorni di ogni trimestre, e non mentre il consiglio decide.',
-  item: 'Chi ha un incarico qui non può comprare o vendere queste azioni mentre c’è una decisione aperta.',
-  atRisk: 'Questa azienda potrebbe essere superata da un’altra. Finché non si sa come va a finire, chi ha un incarico qui non può comprarne né venderne le azioni.',
+  quarter: 'Chi ha, o ha appena lasciato, un incarico qui può comprare e vendere queste azioni solo nei primi 30 giorni di ogni trimestre, e non mentre il consiglio decide.',
+  item: 'Chi siede in questo consiglio, o lo ha appena lasciato, non può comprare o vendere queste azioni mentre c’è una decisione aperta.',
+  atRisk: 'Questa azienda potrebbe essere superata da un’altra. Finché non si sa come va a finire, chi ha, o ha appena lasciato, un incarico qui non può comprarne né venderne le azioni.',
 };
 
 const standing: Record<StandingBlock, string> = {

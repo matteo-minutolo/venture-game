@@ -320,7 +320,7 @@ describe('views', () => {
     expect(page.profitY).toEqual(estimate(w, WORLD, priv, 'profitY'));
     expect(page.cash).toEqual(estimate(w, WORLD, priv, 'cash'));
     expect(page.qualityStars).toEqual(stars(w, WORLD, priv, 'quality'));
-    expect(page.ceo!.stars).toEqual(stars(w, WORLD, priv, 'ceo'));
+    expect(page.governance!.ceo!.ability.range).toEqual(stars(w, WORLD, priv, 'ceo'));
   });
 
   it('ends the valuation history of a holder at the estimate shown', () => {

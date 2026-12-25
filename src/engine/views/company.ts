@@ -110,8 +110,6 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
             id: ceo.id,
             name: `${ceo.firstName} ${ceo.lastName}`,
             age: age(w, ceo),
-            // Of the person, whom the observer may see closer than this company.
-            stars: stars(w, obs, c, 'ceo'),
           },
     qualityStars: stars(w, eyes, c, 'quality'),
     nameCounts: nameCounts(w, eyes, c),

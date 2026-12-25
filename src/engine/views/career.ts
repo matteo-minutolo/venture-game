@@ -42,7 +42,6 @@ export function careerView(w: World, obs: Id): CareerView | null {
     attentionLimit: me.attentionLimit,
     focus: focusOf(w, obs),
     abilities: me.abilities,
-    grows: w.pack.params.abilities.grows,
     fameStars: me.fameStars,
     fameRank: ranking.me?.rank ?? ranking.total,
     fameTotal: ranking.total,

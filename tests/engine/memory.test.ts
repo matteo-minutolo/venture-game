@@ -92,7 +92,7 @@ describe('who is remembered', () => {
     expect(past.wealth!.low).toBe(Number(past.wealth!.low.toPrecision(2)));
     expect(JSON.stringify(past)).not.toContain('4321');
     const view = personView(w, w.playerId!, ceo)!;
-    expect(view).toMatchObject({ alive: false, skillStars: null, roles: [], attention: 0, wealthAtDeath: { ...past.wealth, exact: false } });
+    expect(view).toMatchObject({ alive: false, abilities: [], roles: [], attention: 0, wealthAtDeath: { ...past.wealth, exact: false } });
     expect(view.pastRoles).toMatchObject([{ companyId: c.id, companyName: c.name, kind: 'ceo' }]);
     expect(checkInvariants(w)).toEqual([]);
   });

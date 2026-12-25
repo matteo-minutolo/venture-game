@@ -1,5 +1,5 @@
 /** The working life of the player: their posts, what they can do, how famous they are, and how it all went. */
-import type { CareerView } from '../../engine/viewTypes';
+import type { CareerView, RulesView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNumber, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { Abilities } from '../components/Abilities';
@@ -76,6 +76,7 @@ function Posts({ career }: { career: CareerView }) {
 export function Career() {
   const { answer, failed } = useSimQuery<CareerView | null>('career');
   const career = answer?.value;
+  const isStill = useSimQuery<RulesView>('rules').answer?.value.stillAbilities === true;
   return (
     <section className="screen page">
       <header className="company-head" data-testid="career-head">
@@ -98,8 +99,8 @@ export function Career() {
       {career && (
         <div className="company-grid">
           <div>
-            <Abilities views={career.abilities} isMine note={career.grows ? undefined : t.still} />
-            <CareerHistory history={career.history} grows={career.grows} />
+            <Abilities views={career.abilities} isMine note={isStill ? t.still : undefined} />
+            <CareerHistory history={career.history} grows={!isStill} />
           </div>
           <div>
             <Posts career={career} />

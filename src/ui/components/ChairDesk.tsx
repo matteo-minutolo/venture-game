@@ -7,15 +7,15 @@ import { Candidates } from './Candidates';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
 import { Panel } from './Panel';
-import { whyNot } from './ProposeVote';
 import './chairDesk.css';
 
 const t = it.chair;
 
-/** Why no successor can be named now, in words. A director needs no part of the shares for it. */
-function successorBlock({ proposals }: CompanyView): string | null {
-  const option = proposals.replaceCeo;
-  return option.available || option.reason === 'belowThreshold' ? null : whyNot(option, 'replaceCeo');
+/** Why no successor can be named now, in words. */
+function successorBlock({ governance }: CompanyView): string | null {
+  const reason = governance?.successor?.reason ?? null;
+  if (reason === null) return null;
+  return reason === 'cooldown' ? it.decisions.cooldown.replaceCeo : it.decisions.block[reason];
 }
 
 function standing(company: CompanyRow): Proposal {

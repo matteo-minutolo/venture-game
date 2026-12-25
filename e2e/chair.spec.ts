@@ -3,10 +3,6 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { openWorld, runUntil } from './helpers';
 
-// Each waits for the part of the engine that answers it: whoever merges that part takes its line away.
-const WAITS_FOR_CHAIR = 'Waits for Tasks 7 and 8: the commands of the Chair and the candidates are stubs';
-const WAITS_FOR_INSIDE = 'Waits for Tasks 6 and 8: the reserved picture and the block on trades are stubs';
-
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -42,8 +38,6 @@ async function confirmAtEverySize(page: Page, opener: Locator): Promise<void> {
 }
 
 test.describe('the desk of the Chair', () => {
-  test.skip(true, WAITS_FOR_CHAIR);
-
   test('a director stands for Chair, is elected at the next meeting and finds the desk', async ({ page }) => {
     test.setTimeout(120_000);
     const errors = watchErrors(page);
@@ -117,8 +111,6 @@ test.describe('the desk of the Chair', () => {
 });
 
 test.describe('what a post lets one know, and keeps one from doing', () => {
-  test.skip(true, WAITS_FOR_INSIDE);
-
   test('who has a post sees the reserved picture, and who only has shares does not', async ({ page }) => {
     const errors = watchErrors(page);
     await openWorld(page, 'board');

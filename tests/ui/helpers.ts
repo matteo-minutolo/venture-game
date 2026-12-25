@@ -90,7 +90,7 @@ export function ability(which: Ability, change: Partial<AbilityView> = {}): Abil
 /** Lia Sala, 44, seen from outside. */
 export function exec(change: Partial<ExecView> = {}): ExecView {
   return {
-    person: { id: 301, name: 'Lia Sala', fameStars: 2.5 }, age: 44, stars: { low: 2, high: 3.5 }, ability: ability('finance'),
+    person: { id: 301, name: 'Lia Sala', fameStars: 2.5 }, age: 44, ability: ability('finance'),
     sinceIso: '2026-03-01', salaryM: 9_000_00, ...change,
   };
 }
@@ -130,7 +130,7 @@ export function governance(change: Partial<GovernanceView> = {}): GovernanceView
       blocs: { size: 5, founders: 1, investors: 3, independent: 1, vacant: 0, majority: 'investors' },
       mine: 0,
     },
-    standing: null,
+    standing: null, successor: null,
     ...change,
   };
 }
@@ -138,7 +138,7 @@ export function governance(change: Partial<GovernanceView> = {}): GovernanceView
 /** Lia Sala, who looks after the finance of Alfa and sits on the board of Beta. */
 export function personView(change: Partial<PersonView> = {}): PersonView {
   return {
-    id: 301, name: 'Lia Sala', age: 44, bornIso: '1983-02-11', alive: true, diedIso: null, wealthAtDeath: null, pastRoles: [], isPlayer: false, fameStars: 2.5, skillStars: { low: 2, high: 3.5 },
+    id: 301, name: 'Lia Sala', age: 44, bornIso: '1983-02-11', alive: true, diedIso: null, wealthAtDeath: null, pastRoles: [], isPlayer: false, fameStars: 2.5,
     abilities: ABILITIES.map((which) => ability(which)), schooling: null,
     realName: null, attention: 55, attentionLimit: 100,
     roles: [

@@ -3,7 +3,7 @@
  * world is read once, so it can be called every month even at full scale.
  */
 import { rightsOnFrozen, seatClaims } from './board';
-import { MAX_POSTS } from './careers';
+import { MAX_PLAYER_POSTS, MAX_POSTS } from './careers';
 import { awaitsPlayer, isBoardVoting } from './governance';
 import { balance, totalCash } from './ledger';
 import { MAX_NET_WORTH_POINTS } from './player';
@@ -107,7 +107,8 @@ function checkMemory(w: World, report: Report): void {
   }
   for (const [key, posts] of Object.entries(w.careers)) {
     if (!isAlive(w, Number(key))) report(`career of ${key}: dead or missing`);
-    if (posts.length === 0 || posts.length > MAX_POSTS) report(`career of ${key}: ${posts.length} posts`);
+    const most = Number(key) === w.playerId ? MAX_PLAYER_POSTS : MAX_POSTS;
+    if (posts.length === 0 || posts.length > most) report(`career of ${key}: ${posts.length} posts`);
   }
   for (const key of Object.keys(w.player?.met ?? {})) if (!isAlive(w, Number(key))) report(`the player has met ${key}: dead or missing`);
 }

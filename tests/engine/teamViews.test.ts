@@ -127,7 +127,7 @@ describe('who governs a company', () => {
         const { ceo, execs } = view.governance!;
         for (const exec of [ceo, ...Object.values(execs)]) {
           if (exec === null) continue;
-          expect(exec.stars.high - exec.stars.low).toBeGreaterThanOrEqual(1);
+          expect(exec.ability.range.high - exec.ability.range.low).toBeGreaterThanOrEqual(1);
           seen += 1;
         }
         expectNothingHidden(view, `company ${id} for ${obs}`);
@@ -137,7 +137,7 @@ describe('who governs a company', () => {
     for (const obs of [player, WORLD]) {
       for (const id of Object.keys(w.persons).slice(0, 300).map(Number)) {
         const card = personView(w, obs, id)!;
-        if (id !== obs) expect(card.skillStars!.high - card.skillStars!.low).toBeGreaterThanOrEqual(1);
+        if (id !== obs) for (const { range } of card.abilities) expect(range.high - range.low).toBeGreaterThanOrEqual(1);
         expectNothingHidden(card, `person ${id} for ${obs}`);
       }
       expectNothingHidden(fameRankingView(w, obs, 100), 'the fame ranking');
@@ -152,15 +152,15 @@ describe('who governs a company', () => {
     const outside = governanceView(w, player, c);
     for (const [i, area] of (['finance', 'operations', 'commercial', 'product'] as const).entries()) {
       // From outside the player sees what everybody sees: one public opinion, not a second draw of their own.
-      expect(outside.execs[area]!.stars).toEqual(abilityStars(w, WORLD, team[i]!.id, 'lead'));
+      expect(outside.execs[area]!.ability.range).toEqual(abilityStars(w, WORLD, team[i]!.id, area));
     }
-    expect(outside.ceo!.stars).toEqual(abilityStars(w, WORLD, c.ceoId, 'lead'));
+    expect(outside.ceo!.ability.range).toEqual(abilityStars(w, WORLD, c.ceoId, 'lead'));
     // With 2% they see through their own eyes, at a level of its own.
     issueShares(w, c.id, player, 2_041);
     const within = governanceView(w, player, c);
     const persons = [c.ceoId, ...team.map((p) => p.id)];
     const views = [within.ceo!, within.execs.finance!, within.execs.operations!, within.execs.commercial!, within.execs.product!];
-    persons.forEach((id, i) => expect(views[i]!.stars).toEqual(abilityStars(w, player, id, 'lead')));
+    persons.forEach((id, i) => expect(views[i]!.ability.range).toEqual(abilityStars(w, player, id, views[i]!.ability.ability)));
     expect(persons.some((id) => JSON.stringify(abilityStars(w, player, id, 'lead')) !== JSON.stringify(abilityStars(w, WORLD, id, 'lead')))).toBe(true);
   });
 
@@ -246,8 +246,8 @@ describe('the card of a person', () => {
   it('tells only the player their own skill exactly', () => {
     const { w, player } = world();
     setSkill(w.persons[player]!, 0.6);
-    expect(personView(w, player, player)!.skillStars).toEqual({ low: 3.5, high: 3.5 });
-    const seen = personView(w, WORLD, player)!.skillStars!;
+    expect(personView(w, player, player)!.abilities[0]!.range).toEqual({ low: 3.5, high: 3.5 });
+    const seen = personView(w, WORLD, player)!.abilities[0]!.range;
     expect(seen.high - seen.low).toBeGreaterThanOrEqual(1);
     const dead = mkPerson(w, { deathDay: w.day - 10 });
     expect(personView(w, player, dead.id)).toMatchObject({ alive: false, roles: [] });

@@ -12,6 +12,7 @@ import {
 import type { Cents, CompanyView, Course, Estimate, Id, NewsKind, World } from '../../src/engine';
 import { eventRaider } from './events';
 import type { EventKind } from './events';
+import { ceoStars } from './ceoStars';
 
 export type Week = (w: World, me: Id, week: number) => void;
 export type Rule = (seed: number, startCash: Cents) => Week;
@@ -166,7 +167,8 @@ export const managementFollower = (what: { signal: 'ceo' | 'chair' | 'course'; h
         if (what.signal === 'chair') wanted.push(n.companyId);
         else {
           // More stars than who led it before, where that was seen; otherwise somebody plainly good.
-          const stars = view.ceo === null ? 0 : center(view.ceo.stars);
+          const lead = ceoStars(view);
+          const stars = lead === null ? 0 : center(lead);
           const before = seen[n.companyId]?.ceo ?? 3;
           if (stars > before) wanted.push(n.companyId);
           seen[n.companyId] = { ceo: stars, course: view.governance?.course ?? 'balance' };
@@ -176,7 +178,8 @@ export const managementFollower = (what: { signal: 'ceo' | 'chair' | 'course'; h
         const { rows } = companiesView(w, me, { stages: ['growth', 'mature'] }, { by: 'valuation', dir: 'desc' }, 0, 300);
         for (const { id } of rows) {
           const view = companyView(w, me, id);
-          if (view.ceo !== null) seen[id] = { ceo: center(view.ceo.stars), course: view.governance?.course ?? 'balance' };
+          const lead = ceoStars(view);
+          if (lead !== null) seen[id] = { ceo: center(lead), course: view.governance?.course ?? 'balance' };
         }
       }
     }
@@ -313,7 +316,7 @@ export const courseController = (what: { hold: number; strip?: boolean; onTurn?:
       if (what.strip === true) {
         // Refused by the rules when it is too early, or there is nothing to share: nothing happens then.
         if (applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'dividend' }).ok) plan.turned ??= day;
-        if (governance.ceo !== null && center(governance.ceo.stars) <= 2) applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'replaceCeo' });
+        if (governance.ceo !== null && center(governance.ceo.ability.range) <= 2) applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'replaceCeo' });
         if (governance.course === 'profit') continue;
       }
       const next: Course = governance.course === 'profit' ? 'growth' : 'profit';

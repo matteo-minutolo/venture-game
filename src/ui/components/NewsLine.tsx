@@ -48,6 +48,7 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
 function teamTemplateOf({ kind, data, personName }: NewsView): string | undefined {
   const named = personName !== null || data.name !== undefined;
   const area = (it.news.area as Record<string, string>)[data.area as string];
+  if (kind === 'ceoChanged' && data.how === 'dismissed' && data.proposed !== undefined) return it.news.ceoInstead;
   if (kind === 'ceoChanged') return (it.news.ceoChanged as Record<string, string>)[data.how as string];
   if (kind === 'execLeft' && named && area !== undefined) {
     const byReason: Record<string, string> = it.news.execLeft;
@@ -104,6 +105,8 @@ function wordOf(n: NewsView, key: string): ReactNode {
       // Whoever is still known by id has a card to go to.
       return n.personId === null ? name : <PersonLink id={n.personId} name={String(name)} />;
     }
+    case 'proposed':
+      return n.data.proposed ?? it.common.none;
     case 'founders':
       return fmtNames(n.founders);
     case 'amount':

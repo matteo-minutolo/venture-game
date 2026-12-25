@@ -8,6 +8,7 @@ import { openMotion } from '../../src/engine/governance';
 import { insidePicture } from '../../src/engine/inside';
 import { abilityView } from '../../src/engine/knowledge';
 import { salaryFor } from '../../src/engine/pay';
+import { applyCommand } from '../../src/engine/player';
 import { addRole, attentionOf } from '../../src/engine/roles';
 import { advanceDays } from '../../src/engine/tick';
 import { ABILITIES, PUBLIC, WORLD } from '../../src/engine/types';
@@ -46,6 +47,22 @@ const giveFinance = (w: World, c: Company, personId: Id, salaryM: number) => {
   addRole(w, { personId, companyId: c.id, kind: 'cLevel', area: 'finance', sinceDay: w.day });
 };
 
+describe('naming who should lead the company', () => {
+  it('is open to who sits on the board, however little they hold, and says why when it is not', () => {
+    const { w, me, c, ceo, other } = boardroom();
+    const asks = () => companyView(w, me, c.id);
+    expect(asks().proposals.replaceCeo).toMatchObject({ available: false, reason: 'belowThreshold' });
+    expect(asks().governance!.successor).toEqual({ available: true, reason: null });
+    said.candidates = [other];
+    expect(applyCommand(w, { c: 'proposeMotion', companyId: c.id, kind: 'replaceCeo', personId: other })).toEqual({ ok: true });
+    said.candidates = [];
+    expect(asks().governance!.successor).toEqual({ available: false, reason: 'alreadyOpen' });
+    expect(companyView(w, ceo, c.id).governance!.successor).toBeNull();
+    leaveSeat(w, c, me);
+    expect(asks().governance!.successor).toBeNull();
+  });
+});
+
 describe('the career of the player', () => {
   it('tells their posts, what they take and what they bring', () => {
     const { w, me, c } = boardroom({ chairs: true });
@@ -75,7 +92,6 @@ describe('the career of the player', () => {
     expect(career.abilities).toEqual(ABILITIES.map((ability) => abilityView(w, me, me, ability)));
     expect(career.abilities.every(({ sureness }) => sureness === 'exact')).toBe(true);
     expect(career.focus).toBe(1);
-    expect(career.grows).toBe(true);
     expect(career.schooling).toEqual({ level: 'degree', field: 'lead' });
     expect(career.fameTotal).toBe(Object.keys(w.persons).length);
     // Nobody has heard of them yet: everybody else here is known.
@@ -113,7 +129,6 @@ describe('the career of the player', () => {
     delete person.abilities;
     person.flat = averageAbility(w);
     const career = careerView(w, me)!;
-    expect(career.grows).toBe(false);
     expect(career.schooling).toBeNull();
     expect(career.abilities.every(({ at, upTo }) => at === upTo)).toBe(true);
     expect(rulesView(w).stillAbilities).toBe(true);

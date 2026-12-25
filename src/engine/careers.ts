@@ -1,13 +1,17 @@
 /**
  * What is worth telling of the posts people have held: `World.careers` for the living,
  * `Past.posts` for the dead. A post is noted when it ends, if the company was listed or
- * established, or one the player has held. Nothing in the world reads it, and noting
- * draws nothing at random.
+ * established, or one the player has held. Noting draws nothing at random, and only one
+ * rule reads it: whoever has just left a post is still bound by it (see `mayTrade`).
  */
 import type { Company, Day, Id, PastPost, Role, World } from './types';
 
 /** Posts kept for each person: beyond them, the least important goes first. */
 export const MAX_POSTS = 8;
+/** For the player, those that have just ended are kept besides, however small: more than anybody has the attention for at once. */
+export const MAX_PLAYER_POSTS = 40;
+/** The longest quarter: a post binds whoever left it until the votes of the meeting that opens the next. */
+const QUARTER_DAYS = 92;
 
 /** A company everybody has heard of: listed, or established. */
 export function isMajor(c: Company): boolean {
@@ -31,7 +35,14 @@ export function mostImportant(posts: readonly PastPost[]): PastPost[] {
 export function noteCareer(w: World, role: Role, c: Company): void {
   if (w.persons[role.personId]?.deathDay !== null) return;
   if (!isMajor(c) && w.player?.everHeld[c.id] === undefined) return;
-  w.careers[role.personId] = mostImportant([...(w.careers[role.personId] ?? []), postOf(role, c, w.day)]);
+  const posts = [...(w.careers[role.personId] ?? []), postOf(role, c, w.day)];
+  const kept = mostImportant(posts);
+  if (role.personId === w.playerId) {
+    // Only the player is asked whether they may trade: of the others nothing more has to be remembered.
+    const stillBinds = ({ to }: PastPost) => w.day - to <= QUARTER_DAYS + w.pack.params.motionDays;
+    kept.push(...posts.filter((post) => !kept.includes(post) && stillBinds(post)).sort((a, b) => b.to - a.to));
+  }
+  w.careers[role.personId] = kept.slice(0, MAX_PLAYER_POSTS);
 }
 
 /** Notes that the player and somebody have had to do with each other; the first day counts. */

@@ -8,6 +8,7 @@ import {
   rulesView,
 } from '../../src/engine';
 import type { Cents, CompanyRow, CompanyView, Estimate, Id, World } from '../../src/engine';
+import { ceoStars } from './ceoStars';
 
 /** What they get the shareholders, or the board, to vote on. */
 export type EventKind = 'replaceCeo' | 'dividend' | 'seekSale' | 'liquidation' | 'course';
@@ -83,11 +84,12 @@ export function bestSuccessor(w: World, me: Id, companyId: Id): Id | undefined {
 
 /** Whether the event would be worth causing in that company, by what an outsider sees. */
 function suits(kind: EventKind, row: CompanyRow, view: CompanyView, lenient: boolean, alone: boolean): boolean {
-  const { ceo, qualityStars, cash, profitY } = view;
+  const { qualityStars, cash, profitY } = view;
+  const lead = ceoStars(view);
   const value = middle(row.valuation);
   switch (kind) {
     case 'replaceCeo':
-      if (ceo === null || qualityStars === null || center(ceo.stars) > POOR) return false;
+      if (lead === null || qualityStars === null || center(lead) > POOR) return false;
       // With most of the board: a poor name that is mostly the fault of whoever leads it. Otherwise where the others
       // may vote for it: a board looks at a poor CEO only if sales shrink too (R71), and whoever has more than half
       // of the shares has the board (R81).
@@ -233,7 +235,8 @@ export const eventRaider = ({ kinds, patience, onDone = () => {}, board }: Raid)
       const view = companyView(w, me, row.id);
       // From within they see closer: a CEO who is not that poor would not be voted out, and they leave.
       const scouting = scouts && row.myStake < SCOUT;
-      if (scouts && known?.kind === 'replaceCeo' && !scouting && (view.ceo === null || center(view.ceo.stars) > POOR)) {
+      const lead = ceoStars(view);
+      if (scouts && known?.kind === 'replaceCeo' && !scouting && (lead === null || center(lead) > POOR)) {
         Object.assign(known, { tries: TRIES, since: -Infinity });
         continue;
       }

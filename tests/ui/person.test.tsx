@@ -10,7 +10,6 @@ import { Rankings } from '../../src/ui/screens/Rankings';
 import { hrefOf, useStore } from '../../src/ui/store';
 import { forgetRemembered } from '../../src/ui/useRemembered';
 import { RULES, ability, fakeClient, fameRow, giveSize, news, personView } from './helpers';
-import { CAREER, CAREER_OF_OLD } from './samples/career';
 import { PERSON_OF_OLD } from './samples/person';
 
 const initial = useStore.getState();
@@ -106,11 +105,11 @@ describe('the card of a person', () => {
   test('of an old game says that abilities stand still, of anybody', async () => {
     const { asked } = fakeClient();
     const { unmount } = render(<PersonPage id={301} />);
-    await answerAll(asked, { person: PERSON_OF_OLD, career: CAREER_OF_OLD });
+    await answerAll(asked, { person: PERSON_OF_OLD, rules: { ...RULES, stillAbilities: true } });
     expect(screen.getByTestId('abilities').textContent).toContain('le capacità non cambiano nel tempo');
     unmount();
     render(<PersonPage id={301} />);
-    await answerAll(asked, { person: personView(), career: CAREER });
+    await answerAll(asked, { person: personView(), rules: RULES });
     expect(screen.getByTestId('abilities').textContent).not.toContain('non cambiano');
   });
 
@@ -122,7 +121,7 @@ describe('the card of a person', () => {
     unmount();
     render(<PersonPage id={301} />);
     const dead = personView({
-      alive: false, diedIso: '2041-01-01', age: 57, roles: [], attention: 0, abilities: [], skillStars: null,
+      alive: false, diedIso: '2041-01-01', age: 57, roles: [], attention: 0, abilities: [],
       wealthAtDeath: { low: 12_000_000_00, high: 19_000_000_00, exact: false },
       pastRoles: [
         { companyId: 20, companyName: 'Alfa', kind: 'ceo', area: null, fromIso: '2030-03-01', toIso: '2041-01-01' },

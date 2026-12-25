@@ -6,6 +6,7 @@ import {
   applyCommand, companyView, dealsView, headerView, newsView, portfolioView,
 } from '../../src/engine';
 import type { Cents, CompanyView, Estimate, Id, World } from '../../src/engine';
+import { ceoStars } from './ceoStars';
 
 /** Cash always kept, and the least worth an offer. */
 const KEPT: Cents = 20_000_00, LEAST: Cents = 5_000_00;
@@ -19,8 +20,8 @@ const LEAST_STARS = 3;
 const READ = 50;
 
 const middle = ({ low, high }: Estimate) => (low + high) / 2;
-const starsOf = ({ qualityStars, ceo }: CompanyView) =>
-  [qualityStars, ceo?.stars].reduce((sum, s) => sum + (s == null ? 3 : (s.low + s.high) / 2), 0) / 2;
+const starsOf = (view: CompanyView) =>
+  [view.qualityStars, ceoStars(view)].reduce((sum, s) => sum + (s == null ? 3 : (s.low + s.high) / 2), 0) / 2;
 
 /**
  * Every week reads the news. A private company that has doubled, with fair stars,

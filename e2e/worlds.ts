@@ -372,21 +372,24 @@ const WORLDS: Record<string, () => World> = {
    */
   listedSeat() {
     const { w, player } = firstDay();
-    const fifth = (c: Company) => (c.sharesOutstanding / 5 + 100) / c.sharesOutstanding;
-    w.companyIds.map((id) => w.companies[id]!)
-      .find((c) => c.listed && c.pendingMotionIds.length === 0 && give(w, player, c, fifth(c)));
+    const c = w.companyIds.map((id) => w.companies[id]!).find((x) => x.listed && x.pendingMotionIds.length === 0)!;
+    // From as many holders as it takes: not every world has a listed company with one so large.
+    collect(w, c, player, Math.ceil(c.sharesOutstanding / 5) + 100);
+    syncBoard(w, c);
+    onPlayerPurchase(w, player, c.id, 100_000_00);
     // The seat was theirs before the game began: it is not news of the first day, against which a seat lost that day would cancel out.
     w.news = w.news.filter((n) => n.kind !== 'seatChanged');
     w.playerNewsCount = w.news.filter((n) => n.concernsPlayer).length;
     return w;
   },
 
-  /** A tenth of a young company that has not filled all its posts: its CEO covers the empty ones. */
+  /** A tenth of a young company that has not filled all its posts: its CEO, who has no other company, covers the empty ones. */
   vacant() {
     const { w, player, privates } = firstDay();
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
     const posts = (c: Company) => Object.values(c.execs).filter((exec) => exec === null).length;
-    privates.find((x) => posts(x) >= 2 && posts(x) < 4 && x.pendingMotionIds.length === 0 && give(w, player, x, 0.1));
+    const elsewhere = (c: Company) => w.companyIds.some((id) => id !== c.id && w.companies[id]!.board?.seats.some((s) => s.personId === c.ceoId));
+    privates.find((x) => posts(x) >= 2 && posts(x) < 4 && !elsewhere(x) && x.pendingMotionIds.length === 0 && give(w, player, x, 0.1));
     return w;
   },
 

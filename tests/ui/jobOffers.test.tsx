@@ -123,18 +123,16 @@ describe('a job offered', () => {
     expect(said(offers()[0]!)).toContain('Hai già un incarico qui: per le sue azioni valgono i limiti di adesso.');
   });
 
-  test('says when the money of the company is short, and for about how long', async () => {
-    const says = async (months: number | null) => {
+  test('says how the money of the company looks, and when who offers the post vouches for it', async () => {
+    const says = async (money: JobOfferView['money']) => {
       cleanup();
-      await career(offering({ ...OFFER, money: { months, accountsIso: '2030-01-01' } }));
+      await career(offering({ ...OFFER, money }));
       return said(offers()[0]!);
     };
-    await career(offering(OFFER));
-    expect(said(offers()[0]!)).not.toContain('conti pubblici');
-    expect(await says(5)).toContain('ha soldi per circa 5 mesi. Se non ne trova altri chiude, e perdi l’incarico.');
-    expect(await says(1)).toContain('ha soldi per circa un mese.');
-    expect(await says(0)).toContain('i soldi dovrebbero essere finiti.');
-    expect(await says(null)).toContain('Non ha ancora conti pubblici');
+    expect(await says(null)).not.toMatch(/soldi per|chiude/);
+    expect(await says('underSixMonths')).toContain('sembra avere soldi per meno di sei mesi. Se non ne trova altri chiude, e perdi l’incarico.');
+    expect(await says('underAYear')).toContain('sembra avere soldi per meno di un anno.');
+    expect(await says('sound')).toContain('oggi l’azienda guadagna, o ha soldi per almeno un anno.');
   });
 
   test('says that a seat and a chair are voted, and by whom', async () => {

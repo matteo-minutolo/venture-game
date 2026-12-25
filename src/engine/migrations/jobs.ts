@@ -11,6 +11,8 @@
 export const JOBS_FOR_OLD_GAMES = {
   offersPerYear: 2,
   perFameStar: 2,
+  companiesAMonth: 60,
+  leadsOffered: 100,
   maxOpen: 3,
   offerDays: 14,
   answerDays: [7, 21],

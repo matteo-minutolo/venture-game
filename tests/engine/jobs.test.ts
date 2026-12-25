@@ -1,7 +1,7 @@
 /** The posts of the player: offered, asked for, paid, left, and a seat taken back in person. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { seatOf, syncBoard } from '../../src/engine/board';
-import { addMonths, dayFromIso, isoFromDay, monthsBetween, quarterStart } from '../../src/engine/calendar';
+import { addMonths, dayFromIso, isoFromDay, quarterStart } from '../../src/engine/calendar';
 import { boundUntil } from '../../src/engine/careers';
 import { issueShares, multiplyShares, transferShares } from '../../src/engine/captable';
 import { applyCommand } from '../../src/engine/commands';
@@ -12,8 +12,9 @@ import { mayTrade } from '../../src/engine/inside';
 import { settleShortfall } from '../../src/engine/insolvency';
 import { checkInvariants } from '../../src/engine/invariants';
 import {
-  applicationBlock, checkJobs, heldForOffer, incomeM, jobPreview, moneyWarning, offerSeats, publicAccountsDay, resignPreview, seatFeeM, seatFeesM, stepJobsDay, stepJobsMonth, succession, tidyJobs,
+  applicationBlock, checkJobs, heldForOffer, incomeM, jobPreview, moneySeen, offerSeats, resignPreview, seatFeeM, seatFeesM, stepJobsDay, stepJobsMonth, succession, tidyJobs,
 } from '../../src/engine/jobs';
+import { estimate } from '../../src/engine/knowledge';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
 import { stepBoardsQuarter } from '../../src/engine/meetings';
@@ -326,21 +327,40 @@ describe('the head of a company', () => {
     expect(offers({ stage: 'idea' }, null)).toBe(false);
   });
 
-  it('is asked for knowing what the last public accounts say of the money, and nothing newer', () => {
-    const { w, c } = world();
-    const year = publicAccountsDay(w, c);
-    expect(isoFromDay(year)).toMatch(/-01-01$/);
-    expect(moneyWarning(w, c)).toBeNull();
-    c.history = [0, 1, 2].map((i) => ({ day: addMonths(year, i - 2), revenue: 1, profit: -100, cash: 900, valuation: 0 }));
-    const since = monthsBetween(year, w.day);
-    expect(moneyWarning(w, c)).toEqual({ months: 9 - since, day: year });
-    // What has happened since is not public yet: only a listed company tells it each quarter.
-    c.history.push({ day: year + 1, revenue: 1, profit: -100, cash: 100_000, valuation: 0 });
-    expect(moneyWarning(w, c)).toEqual({ months: 9 - since, day: year });
-    c.listed = true;
-    expect(publicAccountsDay(w, c)).toBe(quarterStart(w.day));
-    c.history = [];
-    expect(moneyWarning(w, c)).toMatchObject({ months: null });
+  it('is asked for knowing of its money what its page lets them guess, in classes, and no more', () => {
+    const { w, c, player } = world();
+    const seen = (months: number, profit = -500_000_00) => {
+      for (const point of c.history) Object.assign(point, { profit });
+      transfer(w, c.id, WORLD, balance(w, c.id), 'costs');
+      transfer(w, WORLD, c.id, Math.round(months * 500_000_00), 'revenue');
+      return moneySeen(w, player, c);
+    };
+    expect(seen(1)).toBe('underSixMonths');
+    expect(seen(100)).toBeNull();
+    expect(seen(1, 100_00)).toBeNull();
+    // Two worlds that differ only in the exact cash, by as little as a guess from outside does not notice: they read the same.
+    const middles = [0, 1].map((extra) => {
+      const word = seen(8.2 + extra / 10);
+      const { low, high } = estimate(w, WORLD, c, 'cash');
+      return { word, middle: (low + high) / 2 };
+    });
+    expect(middles[0]!.word).not.toBeNull();
+    expect(middles[1]!.word).toBe(middles[0]!.word);
+    // The word follows the guess they are shown, right or wrong, and never the truth.
+    const { low, high } = estimate(w, WORLD, c, 'cash'), burned = estimate(w, WORLD, c, 'profitY');
+    const guess = (low + high) / (-(burned.low + burned.high) / 12);
+    expect(middles[1]!.word).toBe(guess < 6 ? 'underSixMonths' : 'underAYear');
+  });
+
+  it('is offered with the word of the company that it has money, whatever it looks like from outside', () => {
+    const { w, c, player } = world();
+    const offer = { companyId: c.id, kind: 'ceo', area: null, why: 'retired' } as JobOffer;
+    for (const point of c.history) point.profit = -500_000_00;
+    transfer(w, c.id, WORLD, balance(w, c.id) - 12 * 500_000_00, 'costs');
+    expect(moneySeen(w, player, c, offer)).toBe('sound');
+    // It is their word only while it is true.
+    transfer(w, c.id, WORLD, 9 * 500_000_00, 'costs');
+    expect(moneySeen(w, player, c, offer)).toBe('underSixMonths');
   });
 
   it('the player who works there never rises unasked', () => {

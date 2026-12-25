@@ -10,13 +10,13 @@
  */
 import { abilityFor } from './abilities';
 import { chairCandidate, syncBoard, takeBackSeat } from './board';
-import { addMonths, isQuarterStart, monthsBetween, quarterStart, ymd } from './calendar';
+import { isQuarterStart, ymd } from './calendar';
 import { seatBackFrom } from './careers';
 import { leftSoon, stepDown } from './chair';
 import { fameOf, fameStars } from './fame';
-import { monthlyBurn, runwayMonths } from './financials';
+import { runwayMonths } from './financials';
 import { openMotion, pendingMotions } from './governance';
-import { abilityStars } from './knowledge';
+import { abilityStars, estimate, eyesOn } from './knowledge';
 import { EXEC_AREAS, operativePayM, salaryFor } from './pay';
 import { giveBackShares, playerOf, postData, reportPostLost, taxOn, tellOfWork, unvested } from './playerBooks';
 import { hash01 } from './rng';
@@ -50,11 +50,7 @@ export type Gone = { companyId: Id; fate?: Tombstone['fate'] } | { personId: Id 
 /** Why an offer is no longer there, as the log says it. */
 export type OfferEnd = 'refused' | 'expired' | 'postTaken' | 'seatLost' | 'companyEnded' | 'gameOver';
 
-/** Companies that may think of the player in a month. */
-const COMPANIES_A_MONTH = 60;
-/** Of the offers a year, how many are to lead a company whose head is going; and how many heads of sound companies go in a year, for each company there is. */
-const TO_LEAD = 1.5, HEADS_GOING_Y = 0.015;
-/** Months of money below which a company is short of it for whoever is to lead it: such a one is not offered to anybody outside, and its page says so. */
+/** Months of money below which a company is short of it for whoever is to lead it: such a one does not look outside for them. */
 const SOUND_MONTHS = 12;
 /** What each star of fame above two adds to the stars of whoever is judged for a post. */
 const PER_FAME_STAR = 0.25, FAME_STARS_FROM = 2;
@@ -370,7 +366,7 @@ export function stepJobsMonth(w: World): void {
   const drawn = w.companyIds
     .map((id) => ({ id, at: hash01(w.seed, id, DRAW.company, month) }))
     .sort((a, b) => a.at - b.at || a.id - b.id)
-    .slice(0, COMPANIES_A_MONTH);
+    .slice(0, w.pack.params.jobs.companiesAMonth);
   for (const { id } of drawn) {
     const c = w.companies[id]!;
     if (c.ceoId === player.id || !mayApproach(w, player, id)) continue;
@@ -395,25 +391,25 @@ export function heldForOffer(w: World, c: Company, area: ExecArea): boolean {
 /** Whether the company may go looking outside for who is to lead it: it has begun to work, and has money for a year or earns some. */
 const isSound = (w: World, c: Company) => c.stage !== 'idea' && (annualProfit(c) > 0 || runwayMonths(w, c) >= SOUND_MONTHS);
 
-/** The last accounts that everybody can read: those of the quarter for a listed company, those of the year for the others. */
-export function publicAccountsDay(w: World, c: Company): Day {
-  const quarter = quarterStart(w.day);
-  return c.listed ? quarter : addMonths(quarter, 1 - ymd(quarter).m);
-}
+/** How the money of a company looks to somebody: they are told by who offers them its lead that it is `sound`, or it seems to have less than half a year of it, or than a year. */
+export type MoneySeen = 'sound' | 'underSixMonths' | 'underAYear';
 
 /**
- * What the last public accounts of the company say of its money to who may work there: null if it is enough
- * for a year; otherwise about how many months are left today, or null for those too if there are no accounts yet.
+ * What the observer can tell of the money of the company where they may work: null if it seems enough, for a year at least.
+ * It is worked out from the very estimates its page shows them, and said in classes, so that it tells nothing
+ * more than they do. Only `sound` is certain: who offers its lead to somebody from outside says so, and it is true (see `isSound`).
  */
-export function moneyWarning(w: World, c: Company): { months: number | null; day: Day } | null {
-  const day = publicAccountsDay(w, c);
-  const history = c.history.filter((point) => point.day <= day);
-  const last = history.at(-1);
-  if (last === undefined) return { months: null, day };
-  const burn = monthlyBurn({ ...c, history });
-  if (burn === 0) return last.cash < 0 ? { months: 0, day } : null;
-  const months = Math.max(0, Math.floor(last.cash / burn) - monthsBetween(day, w.day));
-  return months < SOUND_MONTHS ? { months, day } : null;
+export function moneySeen(w: World, observerId: Id, c: Company, offered: JobOffer | null = null): MoneySeen | null {
+  if (offered?.kind === 'ceo' && !worksIn(w, observerId, c) && isSound(w, c)) return 'sound';
+  const eyes = eyesOn(w, observerId, c);
+  const [cash, profitY] = (['cash', 'profitY'] as const).map((field) => {
+    const { low, high } = estimate(w, eyes, c, field);
+    return (low + high) / 2;
+  });
+  if (profitY! >= 0) return null;
+  const months = cash! / (-profitY! / 12);
+  if (months >= SOUND_MONTHS) return null;
+  return months < SOUND_MONTHS / 2 ? 'underSixMonths' : 'underAYear';
 }
 
 /**
@@ -426,7 +422,7 @@ function thinksOfPlayer(w: World, c: Company, player: Player): boolean {
   if (aYear <= 0) return false;
   if (worksIn(w, player.id, c)) return true;
   if (!isSound(w, c)) return false;
-  if (hash01(w.seed, c.id, DRAW.head, w.day) >= (TO_LEAD * aYear) / (HEADS_GOING_Y * w.companyIds.length)) return false;
+  if (hash01(w.seed, c.id, DRAW.head, w.day) >= (w.pack.params.jobs.leadsOffered * aYear) / w.companyIds.length) return false;
   return hasWorked(w, player.id) && standingFor(w, player.id, 'ceo') <= withinReach(w, c);
 }
 

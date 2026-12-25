@@ -10,7 +10,7 @@ import { MarkedLink } from './CompanyMark';
 import { Dialog, ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
 import { FilterMenu } from './FilterMenu';
-import { AttentionChange, limitsText, moneyText, named, rivalsText, salaryText, takenBy } from './JobOffers';
+import { AttentionChange, limitsText, named, rivalsText, salaryText, takenBy } from './JobOffers';
 import { Panel } from './Panel';
 import { roleText } from './RoleList';
 import { Segmented } from './Segmented';
@@ -54,7 +54,7 @@ function ApplyDialog({ post, companyName, career, onDone, onCancel }: ApplyProps
   const block = change?.block ?? null;
   const rivals = rivalsText(change?.rivals ?? null);
   const salary = change === null ? null : salaryText(change.netM, change);
-  const short = moneyText(change?.money ?? null);
+  const short = change?.money ? t.money[change.money] : null;
   const how = takenBy(kind);
   const act = async () => {
     const why = await run({ c: 'applyFor', post: { companyId: post.companyId, kind, area } });
@@ -161,6 +161,7 @@ export function Applications({ applications, onDone }: Pick<CareerView, 'applica
               <span className="quiet num">{fill(t.applications.since, { date: fmtDate(application.sinceIso) })}</span>
             </div>
             <p className={application.refused === null ? undefined : 'quiet'}>{stateOf(application)} {rivalsText(application.rivals)}</p>
+            {application.money !== null && <p className="quiet">{t.money[application.money]}</p>}
             {application.refused === null && (
               <ProposalButton
                 label={t.applications.withdraw} name={named(t.applications.withdraw, application)} className="plain"
@@ -214,7 +215,7 @@ function OpenPost({ post, career, onDone }: { post: OpenPostView; career: Career
   const id = useId();
   const { companyId, companyName, sectorId, stage, listed, payM, netM, block } = post;
   const rivals = rivalsText(post.rivals);
-  const short = moneyText(post.money);
+  const short = post.money === null ? null : t.money[post.money];
   return (
     <li>
       <div className="open-post-what">

@@ -688,7 +688,7 @@ export const oneJob = (what: { onExec?: Count; onLead?: Count }): Rule => () => 
     [worked, led] = [worked || isExec, led || isHead];
     // One job at a time: the old one is left once there is a better one.
     if (isHead) for (const { companyId, kind, area } of posts) if (kind === 'cLevel') applyCommand(w, { c: 'resign', post: { companyId, kind, area } });
-    takeOffers(w, me, ({ kind, money }) => !isHead && ((kind === 'ceo' && money === null) || (kind === 'cLevel' && !isExec)));
+    takeOffers(w, me, ({ kind, money }) => !isHead && ((kind === 'ceo' && (money === null || money === 'sound')) || (kind === 'cLevel' && !isExec)));
     doTheJob(w, me);
     if (isHead || week % 2 !== 0) return;
     if (worked) askToLead(w, me, ['early', 'growth', 'mature'], isExec ? 3 : 1, true);

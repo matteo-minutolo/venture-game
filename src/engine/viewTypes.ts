@@ -3,7 +3,7 @@
  * Types only, so that the interface can import them without any engine code.
  */
 import type { InsidePicture } from './inside';
-import type { JobPreview } from './jobs';
+import type { JobPreview, MoneySeen } from './jobs';
 import type { AbilityView } from './knowledge';
 import type { RiskWord } from './setbacks';
 import type {
@@ -881,17 +881,8 @@ export interface PostPreviewView extends JobPreviewView {
   /** As in `JobOfferView`. */
   limits: 'window' | 'atRisk' | null;
   rivals: number | null;
-  money: MoneyView | null;
-}
-
-/**
- * That the company may not have money for a year, from the last accounts that everybody can read: about how many
- * months it has left today, null if there are no accounts yet. The whole is null if it has enough.
- */
-export interface MoneyView {
-  months: number | null;
-  /** The day of those accounts. */
-  accountsIso: string;
+  /** How the money of the company looks to them; null if it seems enough for a year. */
+  money: MoneySeen | null;
 }
 
 export interface JobOfferView extends PostView {
@@ -914,7 +905,8 @@ export interface JobOfferView extends PostView {
   limits: 'window' | 'atRisk' | null;
   /** How many others would come to it: only for who sits on that board, and so would hear of them; null for the others. */
   rivals: number | null;
-  money: MoneyView | null;
+  /** How the money of the company looks to them; null if it seems enough for a year. */
+  money: MoneySeen | null;
 }
 
 export interface ApplicationView extends PostView {
@@ -926,6 +918,8 @@ export interface ApplicationView extends PostView {
   refused: { why: RefusalWhy | 'withdrawn'; againIso: string } | null;
   /** As in `JobOfferView`; null too for a post that is not free yet, and once refused. */
   rivals: number | null;
+  /** As it looks today, which may not be as it did when they asked; null too once refused. */
+  money: MoneySeen | null;
 }
 
 /** A post a company is known to be looking for somebody for. */
@@ -940,7 +934,8 @@ export interface OpenPostView extends PostView {
   block: ErrorCode | null;
   /** As in `JobOfferView`. */
   rivals: number | null;
-  money: MoneyView | null;
+  /** How the money of the company looks to them; null if it seems enough for a year. */
+  money: MoneySeen | null;
 }
 
 /** Which posts to list; all of them without it. */

@@ -30,12 +30,12 @@ export const OFFER_OF_SEAT: JobOfferView = {
 /** One that waits for its answer, one for whoever leads the company to go, one that was refused. */
 export const APPLICATIONS: ApplicationView[] = [
   {
-    id: 910, companyId: 50, companyName: 'Delta', kind: 'cLevel', area: 'product', sinceIso: '2030-02-01', answersIso: '2030-02-12', refused: null, rivals: 2,
+    id: 910, companyId: 50, companyName: 'Delta', kind: 'cLevel', area: 'product', sinceIso: '2030-02-01', answersIso: '2030-02-12', refused: null, rivals: 2, money: null,
   },
-  { id: 911, companyId: 80, companyName: 'Kappa', kind: 'ceo', area: null, sinceIso: '2030-01-10', answersIso: null, refused: null, rivals: null },
+  { id: 911, companyId: 80, companyName: 'Kappa', kind: 'ceo', area: null, sinceIso: '2030-01-10', answersIso: null, refused: null, rivals: null, money: null },
   {
     id: 912, companyId: 90, companyName: 'Lambda', kind: 'director', area: null, sinceIso: '2029-12-01', answersIso: '2029-12-15',
-    refused: { why: 'betterCandidate', againIso: '2030-12-15' }, rivals: null,
+    refused: { why: 'betterCandidate', againIso: '2030-12-15' }, rivals: null, money: null,
   },
 ];
 

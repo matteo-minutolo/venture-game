@@ -762,6 +762,13 @@ export interface JobParams {
   /** Offers a year to somebody of one star of fame, and how many more for each star above. */
   offersPerYear: number;
   perFameStar: number;
+  /** Companies that may think of the player in a month. */
+  companiesAMonth: number;
+  /**
+   * How readily a sound company whose head goes thinks of them: the chance is this, times their offers a year, over the
+   * companies there are. Few of the heads that go leave a sound company, so this is far more than the offers it brings.
+   */
+  leadsOffered: number;
   /** Offers open at the same time. */
   maxOpen: number;
   /** For how many days an offer stands. */
@@ -1320,6 +1327,8 @@ const around1 = z.tuple([z.number().positive().max(1), z.number().min(1)]);
 const jobSchema: z.ZodType<JobParams> = z.strictObject({
   offersPerYear: nonNegative,
   perFameStar: nonNegative,
+  companiesAMonth: count,
+  leadsOffered: nonNegative,
   maxOpen: count,
   offerDays: positiveCount,
   answerDays: countRange,

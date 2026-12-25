@@ -135,7 +135,7 @@ describe('what the player has asked for', () => {
     expect(views.map(({ companyId }) => companyId)).toEqual([third.id, other.id, c.id]);
     expect(views[2]).toEqual({
       id: asked!.id, companyId: c.id, companyName: c.name, kind: 'cLevel', area: 'finance', sinceIso: isoFromDay(w.day),
-      answersIso: isoFromDay(asked!.answersDay), refused: null, rivals: null,
+      answersIso: isoFromDay(asked!.answersDay), refused: null, rivals: null, money: null,
     });
     expect(views[1]).toMatchObject({ answersIso: null, refused: null });
     expect(views[0]).toMatchObject({ refused: { why: 'betterCandidate', againIso: isoFromDay(w.day + 365) }, rivals: null });

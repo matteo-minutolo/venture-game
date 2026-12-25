@@ -84,7 +84,7 @@ describe('the desk of the Chair', () => {
     await answerAll(asked, {
       company: alfa({ isChair: true }, { openMotions: [ITEM_FOR_CHAIR] }), portfolio: [], rules: RULES,
       decisions: {
-        open: [], board: [], asked: [], rounds: [], recent: [{ ...sale, status: 'rejected' }], autoPauseOnDecision: true, pauseThreshold: 0,
+        open: [], board: [], asked: [], rounds: [], recent: [{ ...sale, status: 'rejected' }], setbacks: [], challenges: [], autoPauseOnDecision: true, pauseThreshold: 0,
       },
     });
     expect(screen.queryByRole('button', { name: 'Contrario' })).toBeNull();
@@ -256,8 +256,8 @@ describe('the desk of the Chair', () => {
     const { asked, commands } = fakeClient();
     render(<Decisions />);
     const view: DecisionsView = {
-      open: [], board: [ITEM_FOR_CHAIR, PAY, { ...PAY, id: 40, companyId: 30, companyName: 'Beta', deferral: null }], asked: [], recent: [], rounds: [], setbacks: [], challenges: [],
-      autoPauseOnDecision: true, pauseThreshold: 0,
+      open: [], board: [ITEM_FOR_CHAIR, PAY, { ...PAY, id: 40, companyId: 30, companyName: 'Beta', deferral: null }], asked: [], recent: [], rounds: [],
+      setbacks: [], challenges: [], autoPauseOnDecision: true, pauseThreshold: 0,
     };
     await answerAll(asked, { decisions: view, portfolio: [] });
     const agendas = screen.getAllByTestId('agenda');
@@ -392,7 +392,7 @@ describe('the block on trades of who has a post', () => {
     const { asked } = fakeClient();
     render(<Decisions />);
     const rounds = [round({ myPreemption: 2_000_00, most: 2_000_00 })];
-    await answerAll(asked, { decisions: { open: [], board: [], asked: [], recent: [], rounds, autoPauseOnDecision: true, pauseThreshold: 0 }, portfolio: [] });
+    await answerAll(asked, { decisions: { open: [], board: [], asked: [], recent: [], rounds, setbacks: [], challenges: [], autoPauseOnDecision: true, pauseThreshold: 0 }, portfolio: [] });
     expect(screen.getByTestId('open-rounds').textContent).toContain('Per il tuo incarico ora non puoi sottoscrivere di più.');
     cleanup();
     const deals = fakeClient();

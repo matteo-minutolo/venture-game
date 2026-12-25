@@ -25,7 +25,7 @@ const HOLDING: PortfolioRow = {
 };
 
 function decisions(change: Partial<DecisionsView>): void {
-  FakeWorker.answers.decisions = { open: [], board: [], asked: [], recent: [], rounds: [], autoPauseOnDecision: true, pauseThreshold: 0.01, ...change };
+  FakeWorker.answers.decisions = { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], autoPauseOnDecision: true, pauseThreshold: 0.01, ...change };
 }
 
 beforeEach(() => {

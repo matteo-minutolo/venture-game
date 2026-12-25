@@ -1,7 +1,7 @@
 /** The posts the player asks for: who looks for somebody, asking, and what the companies answer. */
 import { useId, useState } from 'react';
 import type { PostRef } from '../../engine/types';
-import type { ApplicationView, CareerView, JobPreviewView, OpenPostFilter, OpenPostView } from '../../engine/viewTypes';
+import type { ApplicationView, CareerView, OpenPostFilter, OpenPostView, PostPreviewView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNumber, fmtStars } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useStore } from '../store';
@@ -9,7 +9,7 @@ import { useSimQuery } from '../useSimQuery';
 import { MarkedLink } from './CompanyMark';
 import { Dialog, ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
-import { AttentionChange, named, takenBy } from './JobOffers';
+import { AttentionChange, limitsText, named, rivalsText, salaryText, takenBy } from './JobOffers';
 import { Panel } from './Panel';
 import { roleText } from './RoleList';
 import { Segmented } from './Segmented';
@@ -32,7 +32,7 @@ interface ApplyProps {
 /** Says what the post would give and take, as an offer does, before it is asked for: a yes gives it to them. */
 function ApplyDialog({ post, companyName, career, onDone, onCancel }: ApplyProps & { onCancel(): void }) {
   const run = useStore((s) => s.run);
-  const preview = useSimQuery<JobPreviewView | null>('jobPreview', post);
+  const preview = useSimQuery<PostPreviewView | null>('jobPreview', post);
   const wanted = useSimQuery<OpenPostView[]>('openPosts', post.kind);
   // Not before everything is there: nothing is to move under the eyes of who reads.
   if ((preview.answer === null && !preview.failed) || (wanted.answer === null && !wanted.failed)) return null;
@@ -44,9 +44,9 @@ function ApplyDialog({ post, companyName, career, onDone, onCancel }: ApplyProps
   const ability = area ?? 'lead';
   const mine = career.abilities.find((view) => view.ability === ability);
   const isInside = career.posts.some((other) => other.companyId === post.companyId);
-  const limits = isInside ? t.limits.already
-    : open === undefined ? t.limits.maybeListed : open.listed ? t.limits.listed : t.limits.private;
-  const block = open?.block ?? null;
+  const block = change?.block ?? null;
+  const rivals = rivalsText(change?.rivals ?? null);
+  const salary = change === null ? null : salaryText(change.netM, change);
   const how = takenBy(kind);
   const act = async () => {
     const why = await run({ c: 'applyFor', post: { companyId: post.companyId, kind, area } });
@@ -57,7 +57,10 @@ function ApplyDialog({ post, companyName, career, onDone, onCancel }: ApplyProps
       title={t.apply.confirm}
       text={fill(isHead ? t.apply.head : t.apply.text, { company, role: roleText(post) })}
       facts={[
-        ...(open === undefined ? [] : [{ label: t.gross, value: <span className="num">{open.payM === 0 ? t.unpaid : fmtExactMoney(open.payM)}</span> }]),
+        ...(change === null ? [] : change.payM === 0 ? [{ label: t.gross, value: t.unpaid }] : [
+          { label: t.gross, value: <span className="num">{fmtExactMoney(change.payM)}</span> },
+          { label: t.net, value: <span className="num">{fmtExactMoney(change.netM)}</span> },
+        ]),
         ...(mine === undefined ? [] : [{
           label: fill(t.apply.counts, { ability: it.career.ability[ability] }),
           value: <span className="num">{fill(it.career.starsStill, { at: fmtStars(mine.at) })}</span>,
@@ -66,8 +69,8 @@ function ApplyDialog({ post, companyName, career, onDone, onCancel }: ApplyProps
       disabled={block !== null}
       note={(
         <>
-          <p>{t.apply.others}</p>
-          <p>{how === 'director' ? t.apply.yes.director : t.apply.yes.works} {limits}</p>
+          <p>{t.apply.others}{rivals !== null && ` ${rivals}`}</p>
+          <p>{how === 'director' ? t.apply.yes.director : t.apply.yes.works} {change !== null && limitsText(change.limits, isInside)}</p>
         </>
       )}
       act={act}
@@ -75,9 +78,7 @@ function ApplyDialog({ post, companyName, career, onDone, onCancel }: ApplyProps
       onCancel={onCancel}
     >
       {change !== null && <AttentionChange preview={change} now={career.attention} />}
-      {change !== null && change.salaryLost > 0 && (
-        <p className="dialog-line">{fill(t.stopsPlain, { amount: fmtExactMoney(change.salaryLost) })}</p>
-      )}
+      {salary !== null && <p className="dialog-line">{salary}</p>}
       {open === undefined && !isHead && !wanted.failed && <p className="dialog-line">{t.apply.notLooking}</p>}
       {block !== null && <p className="refusal">{blockText(block)}</p>}
     </Dialog>
@@ -142,7 +143,7 @@ export function Applications({ applications, onDone }: Pick<CareerView, 'applica
               <MarkedLink id={application.companyId} name={application.companyName} className="company-link" />
               <span className="quiet num">{fill(t.applications.since, { date: fmtDate(application.sinceIso) })}</span>
             </div>
-            <p className={application.refused === null ? undefined : 'quiet'}>{stateOf(application)}</p>
+            <p className={application.refused === null ? undefined : 'quiet'}>{stateOf(application)} {rivalsText(application.rivals)}</p>
             {application.refused === null && (
               <ProposalButton
                 label={t.applications.withdraw} name={named(t.applications.withdraw, application)} className="plain"
@@ -163,7 +164,8 @@ type Filter = (typeof FILTERS)[number];
 
 function OpenPost({ post, career, onDone }: { post: OpenPostView; career: CareerView; onDone(done: string): void }) {
   const id = useId();
-  const { companyId, companyName, sectorId, stage, listed, payM, block } = post;
+  const { companyId, companyName, sectorId, stage, listed, payM, netM, block } = post;
+  const rivals = rivalsText(post.rivals);
   return (
     <li>
       <div className="open-post-what">
@@ -175,12 +177,16 @@ function OpenPost({ post, career, onDone }: { post: OpenPostView; career: Career
           {listed && <ListedTag />}
         </span>
       </div>
-      <span className="num open-post-pay">{payText(payM)}</span>
+      <span className="num open-post-pay">
+        {payText(payM)}
+        {payM > 0 && <span className="quiet">{fill(t.search.net, { amount: fmtExactMoney(netM) })}</span>}
+      </span>
       <ApplyButton
         name={named(t.apply.button, post)} describedBy={block === null ? undefined : id} disabled={block !== null}
         post={{ companyId, kind: post.kind, area: post.area }} companyName={companyName} career={career} onDone={onDone}
       />
       {block !== null && <p className="quiet" id={id}>{blockText(block)}</p>}
+      {block === null && rivals !== null && <p className="quiet">{rivals}</p>}
     </li>
   );
 }

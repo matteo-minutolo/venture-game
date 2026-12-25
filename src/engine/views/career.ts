@@ -2,7 +2,7 @@
 import { abilityFor } from '../abilities';
 import { isoFromDay } from '../calendar';
 import { fameOf, fameStars } from '../fame';
-import { limitsOfPost } from '../inside';
+import { ifWorkLeft, limitsOfPost } from '../inside';
 import { applicationBlock, heldForOffer, incomeM, jobPreview, payFor, resignPreview, REST_DAYS, seatFeeM } from '../jobs';
 import { abilityView } from '../knowledge';
 import { EXEC_AREAS, salaryFor } from '../pay';
@@ -15,7 +15,7 @@ import type { Cents, Company, ErrorCode, ExecArea, Id, PlayerState, PostRef, Rol
 import type {
   ApplicationView, CandidateView, CareerView, JobOfferView, JobPreviewView, OpenPostFilter, OpenPostView, PostPreviewView, ResignView,
 } from '../viewTypes';
-import { REMINDER_DAYS, stateOf } from './common';
+import { REMINDER_DAYS, stateOf, tradesLeftView } from './common';
 
 /** Fame goes from one star to five. */
 const STARS_OF_FAME = 4;
@@ -35,9 +35,14 @@ const netOf = (w: World, payM: Cents): Cents => payM - taxOn(w, payM);
 function resignView(w: World, obs: Id, { companyId, kind, area }: Role): ResignView | null {
   const cost = kind === 'shareholder' ? null : resignPreview(w, obs, { companyId, kind, area });
   if (cost === null) return null;
+  const c = w.companies[companyId]!;
+  const works = kind === 'ceo' || kind === 'cLevel';
   const { leftEarly, resignedInCrisis } = w.pack.params.fame.events;
   const change = (cost.leftEarly ? leftEarly : 0) + (cost.inCrisis ? resignedInCrisis : 0);
-  return { ...cost, fameLost: STARS_OF_FAME * Math.min(fameOf(w, obs), Math.max(0, -change)) };
+  return {
+    ...cost, fameLost: STARS_OF_FAME * Math.min(fameOf(w, obs), Math.max(0, -change)),
+    trades: works ? tradesLeftView(ifWorkLeft(w, obs, c)) : null,
+  };
 }
 
 /**
@@ -213,7 +218,7 @@ export function candidatesView(w: World, obs: Id, companyId: Id, post: Post): Ca
       age: age(w, person),
       ability: abilityView(w, obs, id, post === 'director' ? 'lead' : abilityFor(post)),
       payM: post === 'director' ? 0 : salaryFor(w, c, id, post),
-      post: now === null ? null : { kind: now.kind, companyName: now.companyName },
+      post: now,
     }];
   });
 }

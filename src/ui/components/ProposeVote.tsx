@@ -17,6 +17,9 @@ const KINDS: ProposableKind[] = ['replaceCeo', 'dividend', 'seekSale', 'liquidat
 /** What a board decides, where there is one with somebody on it: a shareholder can only ask it to discuss them. */
 const BOARD_MATTERS: readonly ProposableKind[] = ['replaceCeo', 'dividend'];
 
+/** What who leads the company asks for from their own desk, with the figures: not here too. */
+const ON_THE_DESK: readonly ProposableKind[] = ['dividend', 'seekSale'];
+
 /** Why the proposal cannot be made now, in words. */
 export function whyNot(option: ProposalOption & { available: false }, kind: ProposableKind): string {
   if (option.reason === 'cooldown') return t.cooldown[kind];
@@ -118,7 +121,7 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
         </p>
       )}
       <ul className="proposals">
-        {KINDS.map((kind) => {
+        {KINDS.filter((kind) => view.delegation === null || !ON_THE_DESK.includes(kind)).map((kind) => {
           const option = view.proposals[kind];
           const { reason, threshold } = option;
           const { name } = t.proposal[kind];

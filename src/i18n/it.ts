@@ -1316,7 +1316,7 @@ export const it = {
   },
   decisions: {
     title: 'Decisioni',
-    lead: 'Votazioni e aumenti di capitale nelle aziende di cui hai una quota.',
+    lead: 'Imprevisti, votazioni e aumenti di capitale nelle aziende dove hai una quota o un incarico.',
     autoPause: 'Metti in pausa quando c’è una decisione o un aumento di capitale in una tua azienda',
     threshold: 'Fermati',
     /** By the least stake for which time stops. */

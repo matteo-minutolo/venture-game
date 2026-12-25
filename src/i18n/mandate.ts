@@ -62,14 +62,14 @@ export const mandate = {
   execRest: 'Il resto lo decide chi guida l’azienda: persone, rotta, acquisti, vendita e borsa.',
   /** Who has the last word, and when. */
   who: {
-    me: 'Decidi tu: vale da subito.',
+    leader: 'Decidi tu: vale da subito.',
     board: 'Decide il consiglio, alla prossima riunione.',
     shareholders: 'Decidono i soci, con un voto.',
   },
   roundBoard: 'Decide il consiglio, alla prossima riunione; subito se i soldi bastano per meno di sei mesi.',
   /** After something has been asked for. */
   asked: {
-    me: 'Fatto: vale da subito.',
+    leader: 'Fatto: vale da subito.',
     board: 'Richiesta inviata: il consiglio ne discuterà alla prossima riunione.',
     shareholders: 'Richiesta inviata: adesso votano i soci.',
   },
@@ -98,8 +98,6 @@ export const mandate = {
     ability: 'Capacità',
     pay: 'Compenso al mese',
     action: 'Scelta',
-    free: 'senza incarichi',
-    now: 'oggi in {company}',
     hire: 'Assumi',
     hireName: 'Assumi: {name}',
     confirm: 'Assumi {name}?',
@@ -129,6 +127,8 @@ export const mandate = {
       above: 'L’azienda cede meno, ma è più difficile trovare i soldi: se ne arrivano troppo pochi non se ne fa niente.',
     },
     cheap: 'Con un prezzo sotto la tua stima potrai comprare solo la tua parte: nessuno può vendersi azioni a poco.',
+    /** What is asked for must stay between two figures. */
+    between: 'Deve stare tra {min} e {max}.',
     tooSmall: 'Deve bastare per almeno un’azione.',
     submit: 'Continua',
     confirm: 'Chiedi questo capitale?',
@@ -197,7 +197,8 @@ export const mandate = {
     now: 'Oggi {amount} al mese, prima delle tasse.',
     open: 'Chiedi di cambiarlo',
     field: 'Nuovo compenso al mese',
-    lead: 'Lo paga l’azienda. Conta quanto si paga di solito per questo posto: una cifra molto diversa non viene accettata.',
+    lead: 'Lo paga l’azienda. Di solito questo posto vale {usual} al mese: puoi chiedere da {min} a {max}.',
+    between: 'Deve stare tra {min} e {max}.',
     submit: 'Continua',
     confirm: 'Chiedi questo compenso?',
     text: 'Il tuo compenso a {company} diventa {amount} al mese, prima delle tasse.',
@@ -217,6 +218,17 @@ export const setback = {
   options: 'Che cosa puoi fare',
   risk,
   riskHelp: 'È una stima: conta la tua capacità in {area}, chi lavora con te in quell’area e quanti incarichi segui. L’esito non è mai sicuro.',
+  /** What an option takes however it ends. */
+  cost: {
+    none: 'Nessuna spesa certa.',
+    sure: 'Spesa certa:',
+    atOnce: '{amount} subito',
+    forMonths: '{amount} in più al mese per {n} mesi',
+    forOneMonth: '{amount} in più per un mese',
+    whileThere: '{amount} in più al mese finché resta {executive}',
+    somebody: 'il dirigente',
+    and: ', e ',
+  },
   choose: 'Scegli',
   chooseName: 'Scegli: {option}',
   prudent: 'Se non rispondi',

@@ -2,8 +2,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Id } from '../../engine/types';
-import type { CompanyView, DecisionsView, NewsView, SetbackView } from '../../engine/viewTypes';
-import { fmtDate, fmtNumber } from '../../i18n/format';
+import type { ChallengeView, CompanyView, DecisionsView, NewsView, SetbackView, SureCost } from '../../engine/viewTypes';
+import { fmtDate, fmtExactMoney, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { areaInText, challenge as c, setback as t } from '../../i18n/mandate';
 import { setbackText } from '../../i18n/setbacks';
@@ -21,8 +21,9 @@ const TOLD_DAYS = 60;
 const DAY_MS = 86_400_000;
 
 /** What a card says; plain words for a kind that has none of its own, which can still be answered. */
-function wordsOf(def: string, company: string, options: number) {
-  const known = setbackText(def, { company });
+function wordsOf(def: string, names: { company: string; executive?: string }, options: number) {
+  const { company } = names;
+  const known = setbackText(def, names);
   if (known !== null) return known;
   const { title, situation, option } = t.unknown;
   return {
@@ -35,7 +36,21 @@ function wordsOf(def: string, company: string, options: number) {
 /** The one that waits least first. */
 export const bySetbackDeadline = (a: SetbackView, b: SetbackView): number => Date.parse(a.deadlineIso) - Date.parse(b.deadlineIso);
 
-export const setbackTitle = (card: SetbackView): string => wordsOf(card.def, card.companyName, card.options.length).title;
+const wordsOfCard = (card: SetbackView) =>
+  wordsOf(card.def, { company: card.companyName, executive: card.executive?.name }, card.options.length);
+
+export const setbackTitle = (card: SetbackView): string => wordsOfCard(card).title;
+
+/** What an option costs however it ends. */
+function costText({ once, monthly }: SureCost, executive: string | undefined): string {
+  const { none, atOnce, forMonths, forOneMonth, whileThere, somebody } = t.cost;
+  const parts = monthly.map(({ amount, months }) =>
+    fill(months === null ? whileThere : months === 1 ? forOneMonth : forMonths, {
+      amount: fmtExactMoney(amount), n: fmtNumber(months ?? 0), executive: executive ?? somebody,
+    }));
+  if (once > 0) parts.unshift(fill(atOnce, { amount: fmtExactMoney(once) }));
+  return parts.length === 0 ? none : `${t.cost.sure} ${parts.join(t.cost.and)}.`;
+}
 
 /** The head of a card: that it is no vote, where it has happened if that is not clear, and what. */
 function Head({ tag, help, title, company }: { tag: string; help?: string; title: string; company: { id: Id; name: string } | null }) {
@@ -63,14 +78,14 @@ interface CardProps {
 function SetbackCard({ card, showCompany, onAnswered }: CardProps) {
   const id = useId();
   const { companyId, companyName, options, prudent, area } = card;
-  const words = wordsOf(card.def, companyName, options.length);
-  const labelOf = (i: number) => words.options[i]?.label ?? fill(t.unknown.option, { n: fmtNumber(i + 1) });
-  const proposalOf = (i: number): Proposal => ({
+  const words = wordsOfCard(card);
+  const labelOf = (option: number) => words.options[option]?.label ?? fill(t.unknown.option, { n: fmtNumber(option + 1) });
+  const proposalOf = ({ option, risk, cost }: SetbackView['options'][number]): Proposal => ({
     title: t.confirm,
-    text: `${labelOf(i)}.`,
+    text: `${labelOf(option)}.`,
     facts: [],
-    note: `${t.risk[options[i]!.risk]}. ${t.confirmNote}`,
-    command: { c: 'answerSetback', setbackId: card.id, option: i },
+    note: `${t.risk[risk]}. ${costText(cost, card.executive?.name)} ${t.confirmNote}`,
+    command: { c: 'answerSetback', setbackId: card.id, option },
     quiet: true,
     refusals: { notFound: t.gone, notAllowed: t.gone },
     done: t.done,
@@ -80,22 +95,22 @@ function SetbackCard({ card, showCompany, onAnswered }: CardProps) {
       <Head tag={t.tag} help={t.tagHelp} title={words.title} company={showCompany ? { id: companyId, name: companyName } : null} />
       <p className="setback-what">{words.situation}</p>
       <ol className="setback-options" aria-label={t.options}>
-        {options.map(({ risk }, i) => (
-          <li key={i}>
-            <span className="setback-option" id={`${id}-${i}`}>
-              {labelOf(i)}
-            </span>
-            <span className="setback-signs" id={`${id}-${i}-signs`}>
-              <span className={`setback-risk risk-${risk} helped`} title={fill(t.riskHelp, { area: areaInText[area] })}>
-                {t.risk[risk]}
+        {/* As they come: the order says nothing of them, and `option` is the number to answer with. */}
+        {options.map((one) => (
+          <li key={one.option}>
+            <span className="setback-option">{labelOf(one.option)}</span>
+            <span className="setback-signs" id={`${id}-${one.option}-signs`}>
+              <span className={`setback-risk risk-${one.risk} helped`} title={fill(t.riskHelp, { area: areaInText[area] })}>
+                {t.risk[one.risk]}
               </span>
-              {i === prudent && <span className="tag setback-prudent">{t.prudent}</span>}
+              {one.option === prudent && <span className="tag setback-prudent">{t.prudent}</span>}
+              <span className="quiet num setback-cost">{costText(one.cost, card.executive?.name)}</span>
             </span>
             <ProposalButton
               label={t.choose}
-              name={fill(t.chooseName, { option: labelOf(i) })}
-              describedBy={`${id}-${i}-signs`}
-              proposal={proposalOf(i)}
+              name={fill(t.chooseName, { option: labelOf(one.option) })}
+              describedBy={`${id}-${one.option}-signs`}
+              proposal={proposalOf(one)}
               onDone={onAnswered}
             />
           </li>
@@ -113,11 +128,12 @@ type Effort = 0 | 1 | 2;
 const EFFORTS: Effort[] = [0, 1, 2];
 
 /** How much a company that everybody can see may be overtaken spends against it. It can be changed at any time: nothing to confirm. */
-function ChallengeCard({ company, answer, noProduct }: {
+function ChallengeCard({ company, answer, noProduct = false, showCompany = false }: {
   company: { id: Id; name: string };
   answer: NonNullable<CompanyView['challengeAnswer']>;
-  /** Nobody heads the product. */
-  noProduct: boolean;
+  /** Nobody heads the product, as far as the page knows. */
+  noProduct?: boolean;
+  showCompany?: boolean;
 }) {
   const run = useStore((s) => s.run);
   const id = useId();
@@ -128,7 +144,7 @@ function ChallengeCard({ company, answer, noProduct }: {
   };
   return (
     <li className="setback" data-testid="challenge-card">
-      <Head tag={c.tag} title={c.title} company={null} />
+      <Head tag={c.tag} title={c.title} company={showCompany ? company : null} />
       <p className="setback-what">{fill(c.situation, { company: company.name })}</p>
       <fieldset className="efforts">
         <legend>{c.effort}</legend>
@@ -178,7 +194,7 @@ function Outcome({ news, showCompany, isNew }: { news: NewsView; showCompany: bo
   }, [isNew]);
   const option = Number(news.data.option);
   const result = news.data.result === 'good' ? 'good' : 'bad';
-  const words = wordsOf(String(news.data.def), news.companyName ?? it.common.none, option + 1);
+  const words = wordsOf(String(news.data.def), { company: news.companyName ?? it.common.none }, option + 1);
   const chosen = words.options[option];
   const by = news.data.by === 'silence' ? 'silence' : 'player';
   return (
@@ -251,6 +267,11 @@ export function Setbacks({ cards, companyId, children }: Props) {
     </Panel>
   );
 }
+
+/** The companies that somebody may overtake, among all that is to be decided. */
+export const Challenges = ({ challenges }: { challenges: ChallengeView[] }) => challenges.map(({ companyId, companyName, ...answer }) => (
+  <ChallengeCard key={companyId} company={{ id: companyId, name: companyName }} answer={answer} showCompany />
+));
 
 /** On the page of a company where the player decides about them. */
 export function CompanySetbacks({ view, company }: { view: CompanyView; company: { id: Id; name: string } }) {

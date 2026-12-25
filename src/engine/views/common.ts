@@ -2,14 +2,15 @@
 import { isoFromDay, yearsBetween } from '../calendar';
 import { companiesOf, stake } from '../captable';
 import { mostToSubscribe } from '../inside';
+import type { TradesOnceLeft } from '../inside';
 import { estimate, eyesOn, growthTrend, middle } from '../knowledge';
 import { personName } from '../people';
 import { playerOf } from '../playerBooks';
 import { proRataOf } from '../rounds';
 import { PUBLIC, WORLD } from '../types';
-import type { BuyOffer, Company, Estimate, Id, Listing, PlayerState, Round, SectorPhase, Setback, World } from '../types';
+import type { BuyOffer, Company, Estimate, Id, Listing, PlayerState, Round, SectorPhase, Setback, TradingBlock, World } from '../types';
 import { companyOf, mulDiv } from '../util';
-import type { AcquirerView, CompanyRow, ListingView, OfferView, PositionView, RoundOffer, RoundView } from '../viewTypes';
+import type { AcquirerView, CompanyRow, ListingView, OfferView, PositionView, RoundOffer, RoundView, TradesOnceLeftView, TradingBlockView } from '../viewTypes';
 
 /** Days before something that waits for the player ends when they are told of it again. */
 export const REMINDER_DAYS = 5;
@@ -196,4 +197,16 @@ export function publicValue(w: World, c: Company): Estimate {
 export function stateOf(w: World, obs: Id) {
   const player = playerOf(w);
   return player?.id === obs ? player.state : null;
+}
+
+export const blockView = ({ why, left, day, dayIs }: TradingBlock): TradingBlockView =>
+  ({ why, left, dayIso: day === null ? null : isoFromDay(day), dayIs });
+
+export function tradesLeftView(then: TradesOnceLeft | null): TradesOnceLeftView | null {
+  if (then === null) return null;
+  const { block, open } = then;
+  return {
+    block: block === null ? null : blockView(block),
+    open: open === null ? null : { untilIso: isoFromDay(open.until), againIso: isoFromDay(open.again) },
+  };
 }

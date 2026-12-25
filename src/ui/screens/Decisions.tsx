@@ -13,7 +13,7 @@ import { Panel } from '../components/Panel';
 import { daysLeft } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
 import { Sentence } from '../components/Sentence';
-import { Setbacks } from '../components/SetbackCard';
+import { Challenges, Setbacks } from '../components/SetbackCard';
 import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
 
@@ -193,7 +193,7 @@ export function Decisions() {
   if (answer === null) {
     return <section className="screen page">{failed && <p className="empty">{it.common.failed}</p>}</section>;
   }
-  const { open, board, asked, rounds, autoPauseOnDecision, pauseThreshold } = answer.value;
+  const { open, board, asked, rounds, setbacks, challenges, autoPauseOnDecision, pauseThreshold } = answer.value;
   const recent = grouped(answer.value.recent);
   // A dividend the board has not met about yet cannot be voted: it is not among those voted together.
   const votable = [...board, ...open].filter((m) => !m.waitsForMeeting);
@@ -207,7 +207,7 @@ export function Decisions() {
         <PauseSettings on={autoPauseOnDecision} threshold={pauseThreshold} />
       </header>
       {/* First, for nobody else answers them, and they do not wait long. */}
-      <Setbacks cards={answer.value.setbacks ?? []} />
+      <Setbacks cards={setbacks}>{challenges.length > 0 && <Challenges challenges={challenges} />}</Setbacks>
       {rounds.length > 0 && <OpenRounds rounds={rounds} />}
       <DividendVotes motions={votable} />
       {/* First the boards where the player sits: there they are one head among a few. Nothing for who sits nowhere. */}

@@ -4,6 +4,7 @@ import type { CandidateView, CompanyRow } from '../../engine/viewTypes';
 import { fmtExactMoney } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useSimQuery } from '../useSimQuery';
+import { MarkedLink } from './CompanyMark';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
 import { Fame } from './Governance';
@@ -35,9 +36,15 @@ function proposalOf(company: CompanyRow, opening: Opening, { person, payM }: Can
   };
 }
 
-function postText({ post }: CandidateView): string {
-  if (post === null) return t.candidate.free;
-  return fill(t.candidate.now, { role: roleText({ kind: post.kind, area: null }), company: post.companyName });
+/** Where somebody works now. */
+export function PostNow({ post }: Pick<CandidateView, 'post'>) {
+  if (post === null) return <>{t.candidate.free}</>;
+  return (
+    <>
+      {fill(t.candidate.now, { role: roleText({ kind: post.kind, area: null }).toLocaleLowerCase('it') })}{' '}
+      <MarkedLink id={post.companyId} name={post.companyName} />
+    </>
+  );
 }
 
 function List({ company, opening, onDone }: { company: CompanyRow; opening: Opening; onDone(done: string): void }) {
@@ -53,7 +60,7 @@ function List({ company, opening, onDone }: { company: CompanyRow; opening: Open
             <div className="candidate-who">
               <PersonLink id={person.id} name={person.name} />
               <span className="quiet num">
-                {fill(it.company.age, { n: String(age) })}, {postText(candidate)}
+                {fill(it.company.age, { n: String(age) })}, <PostNow post={candidate.post} />
               </span>
             </div>
             <dl className="pairs">

@@ -117,17 +117,31 @@ describe('who decides', () => {
     await page(LED);
     expect(leads()).toEqual(['consiglio', 'consiglio', 'consiglio', 'consiglio', 'soci', 'soci', 'consiglio']);
     cleanup();
-    await page(ALONE);
+    await page({ ...ALONE, deciders: { ...LED.deciders!, course: 'leader', round: 'leader', dividend: 'leader', purchase: 'leader', ownPay: 'leader' } });
     expect(leads()).toEqual(['tu', 'tu', 'tu', 'tu', 'soci', 'soci', 'tu']);
     cleanup();
     // A board where nobody sits: the course is theirs, and money is for the shareholders.
-    await page({ ...LED, governance: governance({ board: { ...board, seats: [] } }), mandate: { ...free, purchase: 'boardDecides', ownPay: 'boardDecides' } });
+    await page({ ...LED, governance: governance({ board: { ...board, seats: [] } }), mandate: { ...free, purchase: 'boardDecides', ownPay: 'boardDecides' }, deciders: { ...LED.deciders!, course: 'leader', round: 'shareholders', dividend: 'shareholders' } });
     expect(leads().slice(0, 3)).toEqual(['tu', 'soci', 'soci']);
   });
 
   test('a head of finance never decides alone', async () => {
-    await page({ ...COMPANY_AS_FINANCE, mandate: { ...every('otherArea'), round: null, dividend: null }, governance: governance({ board: null }) });
+    await page({ ...COMPANY_AS_FINANCE, deciders: { ...COMPANY_AS_FINANCE.deciders!, round: 'shareholders' }, mandate: { ...every('otherArea'), round: null, dividend: null }, governance: governance({ board: null }) });
     expect(why(button('Chiedi capitale'))).toContain('Decidono i soci');
+  });
+});
+
+describe('what is asked for from the desk', () => {
+  test('is not proposed a second time as a vote', async () => {
+    const asks = () => within(screen.getByTestId('propose-vote')).getAllByRole('button').length;
+    await page({ ...LED, delegation: null, mandate: null });
+    const all = asks();
+    cleanup();
+    await page(LED);
+    // The desk has its own: a dividend, and somebody to buy the company.
+    expect(asks()).toBe(all - 2);
+    expect(button('Proponi un dividendo')).toBeTruthy();
+    expect(button('Cerca un compratore')).toBeTruthy();
   });
 });
 
@@ -233,6 +247,10 @@ describe('what they ask for', () => {
     press('Chiedi capitale');
     type('Quanto raccogliere', '100.000');
     type('Prezzo per azione', '90');
+    expect(desk().getByRole('alert').textContent!.replace(/\s/g, ' ')).toBe('Deve stare tra € 8 e € 16.');
+    expect(button('Continua').disabled).toBe(true);
+    // What is within them may be so no more by the time it is asked for.
+    type('Prezzo per azione', '15');
     press('Continua');
     await confirm();
     expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toContain('avvicinali alla tua stima');

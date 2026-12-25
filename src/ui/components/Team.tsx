@@ -7,6 +7,7 @@ import { fmtExactMoney, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { areaInText, mandate } from '../../i18n/mandate';
 import { useSimQuery } from '../useSimQuery';
+import { PostNow } from './Candidates';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
 import { PersonLink } from './PersonLink';
@@ -74,7 +75,7 @@ function Candidates({ company, area, onDone }: { company: CompanyRow; area: Exec
               <tr key={person.id}>
                 <th scope="row">
                   <PersonLink id={person.id} name={person.name} />
-                  <span className="quiet">{post === null ? tc.free : fill(tc.now, { company: post.companyName })}</span>
+                  <span className="quiet"><PostNow post={post} /></span>
                 </th>
                 <td className="num">{fmtNumber(age)}</td>
                 <td>

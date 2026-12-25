@@ -148,8 +148,6 @@ const jobs = {
   more: 'in tutto prendi {amount} al mese in più',
   less: 'in tutto prendi {amount} al mese in meno',
   same: 'in tutto prendi quanto oggi',
-  /** Of an application, whose pay is known before tax only. */
-  stopsPlain: 'Il tuo stipendio base di {amount} al mese si ferma.',
   attention: 'Quanta attenzione prende',
   takes: 'Attenzione che prende',
   now: 'Oggi ne usi',
@@ -164,9 +162,15 @@ const jobs = {
   /** What a post keeps them from. */
   limits: {
     already: 'Hai già un incarico qui: per le sue azioni valgono i limiti di adesso.',
-    maybeListed: 'Se l’azienda è quotata, potrai comprarne e venderne le azioni solo nei primi 30 giorni di ogni trimestre, e mai mentre il consiglio ha una decisione aperta.',
-    listed: 'Potrai comprare e vendere le sue azioni solo nei primi 30 giorni di ogni trimestre, e mai mentre il consiglio ha una decisione aperta.',
+    window: 'Potrai comprare e vendere le sue azioni solo nei primi 30 giorni di ogni trimestre, e mai mentre il consiglio ha una decisione aperta.',
+    atRisk: 'L’azienda rischia di essere superata da un’altra: finché non si sa come va a finire non potrai comprarne o venderne le azioni.',
     private: 'Non è quotata: potrai comprarne e venderne le azioni, ma non mentre rischia di essere superata da un’altra azienda.',
+  },
+  /** For who sits on that board, and so knows. */
+  rivals: {
+    none: 'Non c’è nessun altro in corsa.',
+    one: 'C’è un’altra persona in corsa.',
+    many: 'Ci sono altre {n} persone in corsa.',
   },
   accept: 'Accetta',
   refuse: 'Rifiuta',
@@ -201,8 +205,16 @@ const jobs = {
     text: '{role} in {company}: te ne vai oggi, e l’azienda sceglierà qualcun altro.',
     pay: 'Non prenderai più {amount} al mese.',
     genericBack: 'Dal mese prossimo torna lo stipendio base, se ne avevi uno.',
-    fame: 'Chi se ne va entro un anno perde un po’ di fama; chi lascia un’azienda in difficoltà ne perde di più.',
-    trades: 'Per qualche tempo valgono ancora i limiti di oggi sulle azioni dell’azienda.',
+    /** `{stars}` is a number, with a comma. */
+    fame: 'Perdi {stars} stelle di fama: {why}.',
+    fameWhy: {
+      leftEarly: 'te ne vai dopo meno di un anno',
+      inCrisis: 'lasci un’azienda in difficoltà',
+      both: 'te ne vai dopo meno di un anno, e lasci un’azienda in difficoltà',
+    },
+    noFame: 'La tua fama non ne risente.',
+    shares: 'Restituisci {n} azioni che avevi ricevuto con l’incarico.',
+    sharesOne: 'Restituisci l’azione che avevi ricevuto con l’incarico.',
     done: 'Hai lasciato il tuo incarico in {company}.',
     gone: 'Questo incarico non è più tuo.',
     seats: 'La presidenza e i posti in consiglio si lasciano dalla scheda dell’azienda.',
@@ -230,6 +242,8 @@ const jobs = {
     cLevel: 'Dirigente',
     director: 'Consigliere',
     ceo: 'Amministratore delegato',
+    /** Under what a post pays before tax. */
+    net: '{amount} in tasca',
     none: 'Oggi nessuna azienda cerca qualcuno per questi posti.',
     more: 'Mostra altri {n}',
   },

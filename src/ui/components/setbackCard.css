@@ -69,6 +69,11 @@
   }
 }
 
+/* On a line of its own under the risk. */
+.setback-cost {
+  flex-basis: 100%;
+}
+
 .setback-risk::before {
   content: '';
   display: inline-block;

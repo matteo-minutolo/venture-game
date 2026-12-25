@@ -160,11 +160,9 @@ export interface CompanyView {
    */
   tradingBlock: TradingBlockView | null;
   /**
-   * For who sits there: what would become of their trades if they left the seat today. With no
-   * `block`, `open` says until when they could go on and from when they could again; null if
-   * nothing would stop them. Null for anybody else.
+   * For who sits there: what would become of their trades if they left the seat today. Null for anybody else.
    */
-  ifSeatLeft: { block: TradingBlockView | null; open: { untilIso: string; againIso: string } | null } | null;
+  ifSeatLeft: TradesOnceLeftView | null;
   /**
    * What the observer has asked its board to discuss, as a shareholder who does not
    * sit there, and that still waits: "already asked". Soonest meeting first.
@@ -789,6 +787,12 @@ export interface CareerView {
   warnings: CareerWarning[];
 }
 
+/** With no `block`, `open` says until when they could go on trading and from when they could again; null if nothing would stop them. */
+export interface TradesOnceLeftView {
+  block: TradingBlockView | null;
+  open: { untilIso: string; againIso: string } | null;
+}
+
 /** What leaving a post by choice costs. */
 export interface ResignView {
   /** Stars of fame, a fraction of one; 0 if nothing. */
@@ -798,6 +802,8 @@ export interface ResignView {
   inCrisis: boolean;
   /** Of the shares that came with the post, those they give back. */
   sharesBack: number;
+  /** What would become of their trades in its shares; null for a seat, which the page of the company tells. */
+  trades: TradesOnceLeftView | null;
 }
 
 /** That the player has more to do than anybody can, or an offer about to expire. */
@@ -922,7 +928,7 @@ export interface CandidateView {
   ability: AbilityView;
   payM: Cents;
   /** Where they work now, if anywhere. */
-  post: { kind: RoleKind; companyName: string } | null;
+  post: { kind: RoleKind; companyId: Id; companyName: string } | null;
 }
 
 export interface DecisionsView {

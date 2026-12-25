@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { CommandResult } from '../../src/engine/types';
-import type { CareerView, CompanyView, GovernanceView, Header, JobOfferView, JobPreviewView, OpenPostView } from '../../src/engine/viewTypes';
+import type { CareerView, CompanyView, GovernanceView, Header, JobOfferView, JobPreviewView, OpenPostView, PostPreviewView } from '../../src/engine/viewTypes';
 import { App } from '../../src/ui/App';
 import { SideNav } from '../../src/ui/components/SideNav';
 import { Career } from '../../src/ui/screens/Career';
@@ -14,7 +14,7 @@ import {
 } from './helpers';
 import { CAREER } from './samples/career';
 import {
-  APPLICATIONS, CAREER_PAID, CAREER_WITH_OFFERS, JOB_NOTICES, OFFER, OFFER_OF_SEAT, OFFER_TO_LEAD, OPEN_POSTS, PREVIEW, PREVIEW_TOO_MUCH,
+  APPLICATIONS, CAREER_PAID, CAREER_WITH_OFFERS, JOB_NOTICES, OFFER, OFFER_OF_SEAT, OFFER_TO_LEAD, OPEN_POSTS, POST_PREVIEW, PREVIEW_TOO_MUCH,
 } from './samples/jobs';
 
 const initial = useStore.getState();
@@ -38,8 +38,8 @@ const press = async (name: string | RegExp, within_: HTMLElement = document.body
 const confirm = () => press('Conferma', dialog());
 const clean = () => expect(document.body.textContent).not.toMatch(/[{}]|undefined|NaN/);
 
-async function career(view: CareerView, { posts = OPEN_POSTS, preview = PREVIEW, answers = [] }: {
-  posts?: OpenPostView[]; preview?: JobPreviewView | null; answers?: CommandResult[];
+async function career(view: CareerView, { posts = OPEN_POSTS, preview = POST_PREVIEW, answers = [] }: {
+  posts?: OpenPostView[]; preview?: PostPreviewView | null; answers?: CommandResult[];
 } = {}) {
   const client = fakeClient(answers);
   render(<Career />);
@@ -84,7 +84,7 @@ describe('a job offered', () => {
     expect(said(offers()[0]!)).toContain('Dopo ne useresti55 su 100');
     expect(said(offers()[0]!)).not.toContain('renderanno');
     cleanup();
-    await career(offering(OFFER_TO_LEAD));
+    await career({ ...offering({ ...OFFER_TO_LEAD, preview: PREVIEW_TOO_MUCH }), attention: 55 });
     expect(said(offers()[0]!)).toContain('Dopo ne useresti125 su 100');
     expect(said(offers()[0]!)).toContain('Oltre il limite: i tuoi incarichi operativi renderanno circa l’80% di ora.');
   });
@@ -110,7 +110,13 @@ describe('a job offered', () => {
 
   test('says what they could no longer do with the shares, and that nothing changes where they already have a post', async () => {
     await career(offering(OFFER));
-    expect(said(offers()[0]!)).toContain('Se l’azienda è quotata, potrai comprarne e venderne le azioni solo nei primi 30 giorni di ogni trimestre');
+    expect(said(offers()[0]!)).toContain('Non è quotata: potrai comprarne');
+    cleanup();
+    await career(offering({ ...OFFER, listed: true, limits: 'window' }));
+    expect(said(offers()[0]!)).toContain('Potrai comprare e vendere le sue azioni solo nei primi 30 giorni di ogni trimestre');
+    cleanup();
+    await career(offering({ ...OFFER, limits: 'atRisk' }));
+    expect(said(offers()[0]!)).toContain('L’azienda rischia di essere superata da un’altra');
     cleanup();
     await career({ ...CAREER, offers: [{ ...OFFER_OF_SEAT, kind: 'chair', companyId: 30, companyName: 'Beta' }] });
     expect(said(offers()[0]!)).toContain('Hai già un incarico qui: per le sue azioni valgono i limiti di adesso.');
@@ -139,7 +145,7 @@ describe('a job offered', () => {
   });
 
   test('says before the yes that the effort goes beyond the limit', async () => {
-    await career(offering(OFFER_TO_LEAD));
+    await career(offering({ ...OFFER_TO_LEAD, preview: PREVIEW_TOO_MUCH }));
     await press(/^Accetta/);
     expect(said(dialog())).toContain('renderanno circa l’80% di ora');
   });
@@ -171,9 +177,13 @@ describe('pay and posts', () => {
     await press('Dimettiti: Amministratore delegato, Delta');
     const text = said(dialog());
     expect(text).toContain('Non prenderai più € 14.000 al mese.');
-    expect(text).toContain('Chi se ne va entro un anno perde un po’ di fama; chi lascia un’azienda in difficoltà ne perde di più.');
+    expect(text).toContain('Perdi 0,2 stelle di fama: lasci un’azienda in difficoltà.');
+    // To the day, as the market has it.
+    expect(text).toContain('Non potrai comprare o vendere le sue azioni fino al 1 apr 2030');
     await confirm();
     expect(commands).toEqual([{ c: 'resign', post: { companyId: 50, kind: 'ceo', area: null } }]);
+    await press('Dimettiti: Dirigente, Finanza, Alfa');
+    expect(said(dialog())).toContain('La tua fama non ne risente. Potrai comprare e vendere le sue azioni quando vuoi.');
     // From a board they leave on the page of the company, which knows what follows for their trades.
     cleanup();
     await career(CAREER);
@@ -214,7 +224,7 @@ describe('an application', () => {
   });
 
   test('starts from the list of who looks for somebody, asked for only when it is opened', async () => {
-    const { asked, reply, commands } = await career(CAREER);
+    const { asked, reply, commands } = await career(CAREER, { preview: { ...POST_PREVIEW, payM: 400_00, netM: 296_00, limits: 'window' } });
     expect(screen.queryByTestId('open-posts')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Vedi chi cerca qualcuno' }));
     await settle();
@@ -241,7 +251,7 @@ describe('an application', () => {
   });
 
   test('says before asking what one post too many costs', async () => {
-    const { reply } = await career(CAREER, { preview: PREVIEW_TOO_MUCH });
+    const { reply } = await career(CAREER, { preview: { ...POST_PREVIEW, ...PREVIEW_TOO_MUCH } });
     fireEvent.click(screen.getByRole('button', { name: 'Vedi chi cerca qualcuno' }));
     await reply();
     fireEvent.click(screen.getByRole('button', { name: 'Candidati: Consigliere, Tau' }));
@@ -258,12 +268,12 @@ describe('an application', () => {
 });
 
 describe('the page of a company', () => {
-  async function page(view: Partial<GovernanceView>, mine: CareerView | null = CAREER, change: Partial<CompanyView> = {}, posts = OPEN_POSTS, answers: CommandResult[] = []) {
+  async function page(view: Partial<GovernanceView>, mine: CareerView | null = CAREER, change: Partial<CompanyView> = {}, posts = OPEN_POSTS, answers: CommandResult[] = [], preview = POST_PREVIEW) {
     const client = fakeClient(answers);
     useStore.setState({ params: { companyId: 20 } });
     render(<CompanyPage id={20} />);
     const known = {
-      company: companyView({ governance: governance(view), ...change }), rules: RULES, career: mine, openPosts: posts, jobPreview: PREVIEW, portfolio: [],
+      company: companyView({ governance: governance(view), ...change }), rules: RULES, career: mine, openPosts: posts, jobPreview: preview, portfolio: [],
     };
     await answerAll(client.asked, known);
     return { ...client, reply: () => answerAll(client.asked, known) };
@@ -291,10 +301,12 @@ describe('the page of a company', () => {
 
   test('says what it would pay if the company is known to look for somebody, or that it is not', async () => {
     const looking = { ...OPEN_POSTS[0]!, companyId: 20, companyName: 'Alfa', area: 'operations' as const, block: null };
-    const { reply, commands } = await page({}, FREE, {}, [looking]);
+    const { reply, commands } = await page({}, FREE, {}, [looking], [], { ...POST_PREVIEW, rivals: 2 });
     await press('Candidati: Dirigente, Operazioni');
     await reply();
     expect(said(dialog())).toContain('Al mese, prima delle tasse€ 6.000');
+    expect(said(dialog())).toContain('Al mese, in tasca€ 4.440');
+    expect(said(dialog())).toContain('Ci sono altre 2 persone in corsa.');
     await confirm();
     expect(commands).toEqual([{ c: 'applyFor', post: { companyId: 20, kind: 'cLevel', area: 'operations' } }]);
     await press('Candidati: Dirigente, Prodotto');
@@ -345,6 +357,13 @@ describe('the page of a company', () => {
       expect(document.activeElement!.textContent).toBe('Sei di nuovo in consiglio.');
     });
 
+    test('soon after leaving it is off, and says from which day it may be', async () => {
+      await page({ board: { ...board, seats, mine: 1 } }, CAREER, { position: position({ shares: 20_000 }), seatBack: { fromIso: '2030-04-15' } });
+      const back = screen.getByRole<HTMLButtonElement>('button', { name: 'Torna nel consiglio' });
+      expect(back.disabled).toBe(true);
+      expect(document.getElementById(back.getAttribute('aria-describedby')!)!.textContent).toContain('potrai riprenderlo dal 15 apr 2030');
+    });
+
     test('says why not yet, soon after leaving it', async () => {
       const { reply } = await page({ board: { ...board, seats, mine: 1 } }, CAREER, { position: position({ shares: 20_000 }) }, [], [{ ok: false, error: 'cooldown' }]);
       await press('Torna nel consiglio');
@@ -365,7 +384,7 @@ describe('what is told while the days pass', () => {
       companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rules: RULES, character: character(), career: CAREER, portfolio: [],
       overview: { netWorthSeries: [], pending: [], pendingRounds: [], news: [], warnings: [] },
       deals: { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [], bids: [] },
-      decisions: { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], autoPauseOnDecision: true, pauseThreshold: 0.01 },
+      decisions: { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], autoPauseOnDecision: true, pauseThreshold: 0.01 },
       company: companyView(),
     };
     vi.stubGlobal('Worker', FakeWorker);

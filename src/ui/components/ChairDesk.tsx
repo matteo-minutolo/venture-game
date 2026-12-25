@@ -4,6 +4,7 @@ import type { CareerView, CompanyRow, CompanyView, GovernanceView, JobPreviewVie
 import { fmtDate, fmtNames } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useStore } from '../store';
+import { tradesOnceLeft } from '../tradesOnceLeft';
 import { useSaidToday } from '../useSaidToday';
 import { useSimQuery } from '../useSimQuery';
 import { Agenda, boardItems } from './Agenda';
@@ -46,17 +47,6 @@ function leavingChair(company: CompanyRow): Proposal {
     quiet: true,
     done: t.post.leaveChairDone,
   };
-}
-
-/** Whether they will be able to trade its shares once they have left the seat, and if not until when. */
-function tradesOnceLeft(then: CompanyView['ifSeatLeft']): string {
-  const { trades } = t.post;
-  if (then === null) return '';
-  const { block, open } = then;
-  if (block === null) {
-    return open === null ? trades.free : fill(trades.open, { until: fmtDate(open.untilIso), again: fmtDate(open.againIso) });
-  }
-  return !block.left || block.dayIso === null ? trades.otherPost : fill(trades[block.why], { date: fmtDate(block.dayIso) });
 }
 
 function leavingSeat(company: CompanyRow, { kind, isChair }: SeatView, then: CompanyView['ifSeatLeft']): Proposal {
@@ -102,14 +92,19 @@ function BackDialog({ row, onDone, onCancel }: { row: CompanyRow; onDone(done: s
 }
 
 /** A seat of theirs where somebody else sits: they may have it back. */
-function DelegatedSeat({ row, seats, onDone }: { row: CompanyRow; seats: SeatView[]; onDone(done: string): void }) {
+function DelegatedSeat({ row, seats, back, onDone }: { row: CompanyRow; seats: SeatView[]; back: CompanyView['seatBack']; onDone(done: string): void }) {
   const [asking, setAsking] = useState(false);
+  const id = useId();
+  const from = back?.fromIso ?? null;
   const names = seats.map(({ person }) => person.name);
   return (
     <Panel title={t.seatTitle} className="chair-desk" testId="seat-delegated">
       <div className="desk-row">
-        <p>{names.length === 1 ? fill(t.back.one, { name: names[0]! }) : fill(t.back.many, { names: fmtNames(names) })}</p>
-        <button type="button" className="control" onClick={() => setAsking(true)}>
+        <div>
+          <p>{names.length === 1 ? fill(t.back.one, { name: names[0]! }) : fill(t.back.many, { names: fmtNames(names) })}</p>
+          {from !== null && <p className="quiet num" id={id}>{fill(t.back.from, { date: fmtDate(from) })}</p>}
+        </div>
+        <button type="button" className="control" disabled={from !== null} aria-describedby={from === null ? undefined : id} onClick={() => setAsking(true)}>
           {t.back.button}
         </button>
       </div>
@@ -144,7 +139,7 @@ export function ChairDesk({ view, row, board }: Props) {
     return (
       <>
         {done !== null && <Said text={done} />}
-        {theirs.length > 0 && <DelegatedSeat row={row} seats={theirs} onDone={setDone} />}
+        {theirs.length > 0 && <DelegatedSeat row={row} seats={theirs} back={view.seatBack} onDone={setDone} />}
       </>
     );
   }

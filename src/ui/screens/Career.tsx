@@ -1,6 +1,6 @@
 /** The working life of the player: their posts, what they can do, how famous they are, and how it all went. */
-import type { CareerView, RulesView } from '../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtNumber, fmtPctWithArticle } from '../../i18n/format';
+import type { CareerView, ResignView, RulesView } from '../../engine/viewTypes';
+import { fmtDate, fmtExactMoney, fmtNumber, fmtPctWithArticle, fmtStars } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { Abilities } from '../components/Abilities';
 import { Applications, JobSearch } from '../components/Applications';
@@ -14,6 +14,7 @@ import { Fact, Panel } from '../components/Panel';
 import { PastRoles, roleText } from '../components/RoleList';
 import { Said } from '../components/Said';
 import { schoolingText } from '../schooling';
+import { tradesOnceLeft } from '../tradesOnceLeft';
 import { useSaidToday } from '../useSaidToday';
 import { useSimQuery } from '../useSimQuery';
 import './career.css';
@@ -78,20 +79,29 @@ function Pay({ salaryM: { gross, net, generic } }: CareerView) {
   );
 }
 
-function resignation(post: Post, posts: Post[]): Proposal {
-  const { resign } = t.jobs;
+/** What it costs them in fame, and why. */
+function fameText({ fameLost, leftEarly, inCrisis }: ResignView): string {
+  const { fame, fameWhy, noFame } = t.jobs.resign;
+  // To the hundredth: less than a tenth of a star is common.
+  const stars = Math.round(fameLost * 100) / 100;
+  return stars === 0 ? noFame : fill(fame, { stars: fmtStars(stars), why: fameWhy[leftEarly && inCrisis ? 'both' : inCrisis ? 'inCrisis' : 'leftEarly'] });
+}
+
+function resignation(post: Post, resign: ResignView, posts: Post[]): Proposal {
+  const { confirm, text, pay, genericBack, shares, sharesOne, gone, done } = t.jobs.resign;
   const words = { role: roleText(post), company: post.companyName };
   const isLastPaid = post.payM > 0 && !posts.some((other) => other !== post && isOperative(other) && other.payM > 0);
   return {
-    title: resign.confirm,
-    text: fill(resign.text, words),
+    title: confirm,
+    text: fill(text, words),
     facts: [],
     note: [
-      post.payM > 0 && fill(resign.pay, { amount: fmtExactMoney(post.payM) }), isLastPaid && resign.genericBack, resign.fame, resign.trades,
+      post.payM > 0 && fill(pay, { amount: fmtExactMoney(post.payM) }), isLastPaid && genericBack, fameText(resign),
+      resign.sharesBack > 0 && (resign.sharesBack === 1 ? sharesOne : fill(shares, { n: fmtNumber(resign.sharesBack) })), tradesOnceLeft(resign.trades),
     ].filter(Boolean).join(' '),
     command: { c: 'resign', post: { companyId: post.companyId, kind: post.kind as 'ceo' | 'cLevel', area: post.area } },
-    refusals: { noPost: resign.gone, notFound: resign.gone },
-    done: fill(resign.done, words),
+    refusals: { noPost: gone, notFound: gone },
+    done: fill(done, words),
   };
 }
 
@@ -111,10 +121,10 @@ function Posts({ career, onDone }: { career: CareerView; onDone(done: string): v
               {post.payM > 0 && (
                 <span className="quiet num career-pay">{fill(it.governance.payM, { amount: fmtExactMoney(post.payM) })}</span>
               )}
-              {isOperative(post) && (
+              {isOperative(post) && post.resign !== null && (
                 <ProposalButton
                   label={t.jobs.resign.button} name={named(t.jobs.resign.button, { ...post, kind: post.kind as 'ceo' | 'cLevel' })}
-                  className="plain career-leave" proposal={resignation(post, career.posts)} onDone={onDone}
+                  className="plain career-leave" proposal={resignation(post, post.resign, career.posts)} onDone={onDone}
                 />
               )}
             </li>

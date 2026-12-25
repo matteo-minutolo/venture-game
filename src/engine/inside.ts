@@ -6,7 +6,7 @@
  */
 import { averageAbility } from './abilities';
 import { nextQuarterStart, quarterStart } from './calendar';
-import { boundUntil } from './careers';
+import { boundUntil, isNoted } from './careers';
 import { sectorPush } from './cycles';
 import { sectorById } from './datapack';
 import { fameOf, fameStars } from './fame';
@@ -313,22 +313,42 @@ export function mayTrade(w: World, personId: Id, c: Company): { ok: true } | ({ 
   return block === null ? { ok: true } : { ok: false, ...block };
 }
 
-/**
- * What would become of their trades if they left today the seat where they sit: the block they
- * would find, or, if none, until which day they could go on and from which they could again;
- * null for those days if nothing would stop them. Null for who does not sit there.
- */
-export function ifSeatLeft(w: World, personId: Id, c: Company): {
-  block: TradingBlock | null; open: { until: Day; again: Day } | null;
-} | null {
-  if (seatOf(c, personId) === null) return null;
-  const hasPost = rolesOf(w, personId).some((role) => role.companyId === c.id && !ON_THE_BOARD.includes(role.kind));
-  const block = blockFor(w, c, {
-    hasPost, left: w.day, items: hasItems(w, c), card: hasPost && openCardOf(w, personId, c) !== null, cardUntil: cardLeft(w, personId, c), settled: knowsOfSettled(w, personId, c),
-    offerUntil: offeredUntil(w, personId, c),
-  });
+/** The trades of who leaves a post: the block they would find, or, if none, until which day they could go on and from which they could again. */
+export interface TradesOnceLeft {
+  block: TradingBlock | null;
+  /** Null if nothing would stop them. */
+  open: { until: Day; again: Day } | null;
+}
+
+function onceLeft(w: World, c: Company, ties: Ties): TradesOnceLeft {
+  const block = blockFor(w, c, ties);
   const closes = block === null && c.listed;
   return { block, open: closes ? { until: quarterStart(w.day) + WINDOW_DAYS - 1, again: nextQuarterStart(w.day) } : null };
+}
+
+/** What would become of their trades if they left today the post in which they work there, and kept the seat they may have. Null for who does not work there. */
+export function ifWorkLeft(w: World, personId: Id, c: Company): TradesOnceLeft | null {
+  const roles = rolesOf(w, personId).filter((role) => role.companyId === c.id);
+  if (roles.every(({ kind }) => ON_THE_BOARD.includes(kind))) return null;
+  // What waited for their choice is for who comes after them, but they know of it (see `noteCareer`).
+  const card = openCardOf(w, personId, c);
+  const isBound = isNoted(w, c);
+  const until = [cardLeft(w, personId, c), isBound && card !== null ? card.deadlineDay : null].filter((day) => day !== null);
+  return onceLeft(w, c, {
+    hasPost: seatOf(c, personId) !== null, left: isBound ? w.day : null, items: knowsOfItems(w, personId, c), card: false,
+    cardUntil: until.length === 0 ? null : Math.max(...until), settled: knowsOfSettled(w, personId, c) || (c.listed && card !== null),
+    offerUntil: offeredUntil(w, personId, c),
+  });
+}
+
+/** The same if they left the seat where they sit. Null for who does not sit there. */
+export function ifSeatLeft(w: World, personId: Id, c: Company): TradesOnceLeft | null {
+  if (seatOf(c, personId) === null) return null;
+  const hasPost = rolesOf(w, personId).some((role) => role.companyId === c.id && !ON_THE_BOARD.includes(role.kind));
+  return onceLeft(w, c, {
+    hasPost, left: isNoted(w, c) ? w.day : null, items: hasItems(w, c), card: hasPost && openCardOf(w, personId, c) !== null, cardUntil: cardLeft(w, personId, c), settled: knowsOfSettled(w, personId, c),
+    offerUntil: offeredUntil(w, personId, c),
+  });
 }
 
 /** What a post there would keep somebody from today: trading but in the first days of a quarter, trading at all, or nothing. */

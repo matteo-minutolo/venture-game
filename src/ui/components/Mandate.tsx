@@ -28,21 +28,9 @@ export const isLeader = (view: CompanyView): boolean => view.delegation !== null
 export const hasOperativePost = (view: CompanyView): boolean =>
   isLeader(view) || (view.mandate !== null && Object.values(view.mandate).some((block) => block === null || block === 'otherArea'));
 
-/** Who has the last word on something. */
-export type Decider = 'me' | 'board' | 'shareholders';
-
 /** What is asked for from here, in the order shown. */
 type Command = Exclude<Power, 'hire' | 'dismiss' | 'delegate'>;
 const COMMANDS: Command[] = ['course', 'round', 'dividend', 'purchase', 'ownPay', 'seekSale', 'listing'];
-
-function deciderOf(view: CompanyView, power: Command): Decider {
-  if (power === 'seekSale' || power === 'listing') return 'shareholders';
-  const board = view.governance?.board ?? null;
-  if (board !== null && board.seats.length > 0) return 'board';
-  // With a board where nobody sits, money is for the shareholders; and only who leads ever decides alone.
-  const isMoney = power === 'round' || power === 'dividend';
-  return isMoney && (board !== null || !isLeader(view)) ? 'shareholders' : 'me';
-}
 
 /** Why something cannot be done now, in words; null if it can. */
 export function whyNot(view: CompanyView, power: Power): string | null {
@@ -125,7 +113,7 @@ interface RowProps extends Omit<FormProps, 'done'> {
 function CommandRow({ power, isOpen, onToggle, onDone, view, row }: RowProps) {
   const id = useId();
   const why = whyNot(view, power);
-  const decider = deciderOf(view, power);
+  const decider = view.deciders?.[power] ?? 'leader';
   const shown = isOpen && why === null;
   const who = power === 'round' && decider === 'board' ? t.roundBoard : t.who[decider];
   const pay = view.governance?.ceo?.salaryM ?? null;

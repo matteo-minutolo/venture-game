@@ -5,11 +5,12 @@
 import { describe, expect, it } from 'vitest';
 import { syncBoard } from '../../src/engine/board';
 import { dayFromIso, isoFromDay } from '../../src/engine/calendar';
-import { issueShares } from '../../src/engine/captable';
+import { issueShares, transferShares } from '../../src/engine/captable';
 import { seatBackFrom } from '../../src/engine/careers';
 import { applyCommand } from '../../src/engine/commands';
 import type { SetbackDef } from '../../src/engine/datapack';
 import { fameOf } from '../../src/engine/fame';
+import { openMotion } from '../../src/engine/governance';
 import { incomeM, jobPreview } from '../../src/engine/jobs';
 import { transfer } from '../../src/engine/ledger';
 import { powerBlock, roundTerms } from '../../src/engine/mandate';
@@ -245,6 +246,39 @@ describe('what the posts of the player pay, and what leaving them costs', () => 
       expect(applyCommand(w, { c: 'resign', post: post(c, 'cLevel', 'finance') })).toEqual(OK);
       expect(resign!.fameLost).toBeCloseTo(4 * (before - fameOf(w, player)), 6);
     }
+  });
+
+  it('says what becomes of their trades by resigning today, and that is what does', () => {
+    let blocked = 0;
+    for (const iso of ['2027-02-10', '2027-04-10']) for (const listed of [true, false]) for (const leads of [true, false]) {
+      for (const sits of [true, false]) for (const [card, risk, item] of [
+        [false, false, false], [true, false, false], [false, true, false], [false, false, true], [true, false, true],
+      ] as const) {
+        const { w, c, player } = world({ listed });
+        w.day = dayFromIso(iso);
+        if (sits) {
+          transferShares(w, c.id, c.ceoId, player, 30_000);
+          syncBoard(w, c);
+          if (c.board === null) mkBoard(w, c, [c.ceoId, player]);
+        }
+        if (leads) appointCeo(w, c, player, 'founded');
+        else {
+          empty(w, c, 'finance');
+          hireExec(w, c, 'finance', player);
+        }
+        w.day += 100;
+        w.day = dayFromIso(iso);
+        if (card) deal(w, c, { ...FERMO, area: 'finance' });
+        if (risk) c.challenge = { sinceDay: w.day - 30, fallsOn: w.day + 300, keep: 0.5 } as never;
+        if (item && c.board !== null) openMotion(w, c.id, 'course', null, { course: 1 }, { atNextMeeting: true });
+        const { trades } = careerView(w, player)!.posts.find((one) => one.kind === 'ceo' || one.kind === 'cLevel')!.resign!;
+        expect(applyCommand(w, { c: 'resign', post: leads ? post(c, 'ceo') : post(c, 'cLevel', 'finance') })).toEqual(OK);
+        const what = JSON.stringify({ iso, listed, leads, sits, card, risk, item });
+        expect(trades!.block, what).toEqual(companyView(w, player, c.id).tradingBlock);
+        if (trades!.block !== null) blocked++;
+      }
+    }
+    expect(blocked).toBeGreaterThan(20);
   });
 });
 

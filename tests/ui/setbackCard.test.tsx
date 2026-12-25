@@ -11,7 +11,7 @@ import { useStore } from '../../src/ui/store';
 import { RULES, answerAll, character, fakeClient, giveSize, motion, news, settle } from './helpers';
 import { COMPANY_ANSWERING, COMPANY_AS_FINANCE, COMPANY_LED } from './samples/mandate';
 import { COMPANY_FROM_INSIDE } from './samples/company';
-import { SETBACK, SETBACK_LATE } from './samples/setbacks';
+import { CHALLENGE, SETBACK, SETBACK_LATE } from './samples/setbacks';
 
 const initial = useStore.getState();
 beforeEach(() => giveSize(400));
@@ -22,9 +22,9 @@ afterEach(() => {
   useStore.setState(initial, true);
 });
 
-const words = (card: SetbackView) => setbackText(card.def, { company: card.companyName })!;
+const words = (card: SetbackView) => setbackText(card.def, { company: card.companyName, executive: card.executive?.name })!;
 const NO_DECISIONS: DecisionsView = {
-  open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], autoPauseOnDecision: true, pauseThreshold: 0.01,
+  open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], autoPauseOnDecision: true, pauseThreshold: 0.01,
 };
 const settled = (data: NewsView['data'], change: Partial<NewsView> = {}) =>
   news('setbackSettled', { id: 70, dateIso: '2026-12-31', data: { def: SETBACK.def, option: 1, result: 'good', by: 'player', ...data }, concernsPlayer: true, ...change });
@@ -69,15 +69,26 @@ describe('the card of a setback', () => {
     const text = words(SETBACK);
     expect(choices).toHaveLength(3);
     expect(choices.map((li) => li.textContent)).toEqual([
-      expect.stringContaining('Buon esito probabile'), expect.stringContaining('Esito incerto'), expect.stringContaining('Rischioso'),
+      expect.stringContaining('Esito incerto'), expect.stringContaining('Buon esito probabile'), expect.stringContaining('Rischioso'),
     ]);
-    expect(choices.map((li) => li.textContent!.includes('Se non rispondi'))).toEqual([false, true, false]);
-    choices.forEach((li, i) => expect(li.textContent).toContain(text.options[i]!.label));
+    expect(choices.map((li) => li.textContent!.includes('Se non rispondi'))).toEqual([true, false, false]);
+    // The words are those of the number of the option, wherever it is shown.
+    choices.forEach((li, i) => expect(li.textContent).toContain(text.options[SETBACK.options[i]!.option]!.label));
     for (const { good, bad } of text.options) {
       expect(document.body.textContent).not.toContain(good);
       expect(document.body.textContent).not.toContain(bad);
     }
     expect(cards()[0]!.textContent).not.toContain('%');
+  });
+
+  test('says what each choice costs however it ends, and whom it is about', async () => {
+    await decisions({ setbacks: [SETBACK, SETBACK_LATE] });
+    const said = (i: number) => within(cards()[i]!).getAllByRole('listitem').map((li) => li.querySelector('.setback-cost')!.textContent!.replace(/\s/g, ' '));
+    expect(said(0)).toEqual(['Spesa certa: € 900 in più al mese finché resta Lia Sala.', 'Nessuna spesa certa.']);
+    expect(said(1)).toEqual(['Spesa certa: € 20.000 subito.', 'Spesa certa: € 3.000 in più al mese per 6 mesi.', 'Nessuna spesa certa.']);
+    fireEvent.click(within(cards()[1]!).getAllByRole('button')[0]!);
+    expect(screen.getByRole('dialog').textContent).toMatch(/Spesa certa: €\s20\.000 subito/);
+    clean();
   });
 
   test('is told apart from a vote, and comes before it', async () => {
@@ -119,7 +130,7 @@ describe('the card of a setback', () => {
 
   test('of a kind without words can still be answered', async () => {
     await decisions({ setbacks: [{ ...SETBACK, def: 'mai-vista' }] });
-    expect(within(cards()[0]!).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Scegli: Scelta 1', 'Scegli: Scelta 2', 'Scegli: Scelta 3']);
+    expect(within(cards()[0]!).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Scegli: Scelta 2', 'Scegli: Scelta 1', 'Scegli: Scelta 3']);
     clean();
   });
 });
@@ -171,6 +182,18 @@ describe('on the page of the company', () => {
     // Nobody looks after the product of Alfa.
     expect(screen.getByTestId('challenge-card').textContent).toContain('è vuoto');
     fireEvent.click(efforts[2]!);
+    await settle();
+    expect(commands).toEqual([{ c: 'answerChallenge', companyId: 20, effort: 2 }]);
+    clean();
+  });
+});
+
+describe('a company that may be overtaken', () => {
+  test('is among the decisions too, by name, and is answered there', async () => {
+    const { commands } = await decisions({ challenges: [CHALLENGE] });
+    const card = screen.getByTestId('challenge-card');
+    expect(within(card).getByRole('link', { name: 'Alfa' })).toBeTruthy();
+    fireEvent.click(within(card).getAllByRole('radio')[2]!);
     await settle();
     expect(commands).toEqual([{ c: 'answerChallenge', companyId: 20, effort: 2 }]);
     clean();

@@ -10,6 +10,7 @@ import { valuePerShare } from '../deals';
 import { useSimQuery } from '../useSimQuery';
 import { ActionForm } from './actions/ActionForm';
 import { AmountInput } from './AmountInput';
+import { CompanyMark } from './CompanyMark';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
 import { EstimateText } from './EstimateText';
@@ -57,17 +58,18 @@ function verdictOf(price: Cents, { low, high }: Estimate): 'below' | 'within' | 
   return price < low ? 'below' : price > high ? 'above' : 'within';
 }
 
-/**
- * Whether a price is below their estimate, as the rules have it: one figure, between the two ends of
- * the range. From there on who asks for it may subscribe no more than their part.
- */
-const isCheap = (price: Cents, { low, high }: Estimate) => price < Math.floor(Math.sqrt(low * high));
+/** An amount within the figures of the game, or why not. */
+const within = (words: string, min: Cents, max: Cents) => (value: Cents): string | null =>
+  (value < min || value > max ? fill(words, { min: fmtExactMoney(min), max: fmtExactMoney(max) }) : null);
 
 export function RoundForm({ view, row, done, onDone }: FormProps) {
   const t = mandate.round;
   const [target, setTarget] = useState<Cents | null>(null);
   const [price, setPrice] = useState<Cents | null>(null);
   const each = valuePerShare(view);
+  const terms = view.roundTerms;
+  // From there on who asks for it may subscribe no more than their part.
+  const isCheap = price !== null && terms !== null && price < terms.estimate;
   const verdict = price === null ? null : verdictOf(price, each);
   const isTooSmall = target !== null && price !== null && target < price;
   const shares = target === null || price === null || isTooSmall ? null : Math.floor(target / price);
@@ -78,7 +80,7 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
     title: t.confirm,
     text: fill(t.text, words),
     facts,
-    ...(isCheap(price!, each) && { note: t.cheap }),
+    ...(isCheap && { note: t.cheap }),
     command: { c: 'askRound', companyId: row.id, targetAmount: target!, pricePerShare: price! },
     refusals: { ...mandate.block, ...mandate.blockOf.round, outOfRange: t.range },
     done,
@@ -87,10 +89,16 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
     <ActionForm submit={t.submit} proposal={proposal} onDone={onDone}>
       <p className="quiet">{t.lead}</p>
       <div className="mandate-fields">
-        <AmountInput label={t.target} available={ANY} onValid={setTarget} />
+        <AmountInput
+          label={t.target}
+          available={ANY}
+          check={terms === null ? undefined : within(t.between, terms.minTarget, terms.maxTarget)}
+          onValid={setTarget}
+        />
         <AmountInput
           label={t.price}
           available={ANY}
+          check={terms === null ? undefined : within(t.between, terms.minPrice, terms.maxPrice)}
           hint={(
             <span className="quiet" title={it.action.perShareGuess}>
               <EstimateText value={each} />
@@ -102,7 +110,7 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
       </div>
       {verdict !== null && (
         <p className="mandate-effect">
-          {t.effect[verdict]} {isCheap(price!, each) && t.cheap}
+          {t.effect[verdict]} {isCheap && t.cheap}
         </p>
       )}
       {isTooSmall && (
@@ -212,7 +220,10 @@ export function PurchaseForm({ view, row, done, onDone }: FormProps) {
             aria-describedby={`${id}-${i}`}
             onChange={() => setChosen(company)}
           />
-          <span>{company.name}</span>
+          <span className="target-name">
+            <CompanyMark id={company.id} name={company.name} size="row" />
+            {company.name}
+          </span>
           <span className="quiet num" id={`${id}-${i}`}>
             {isMine ? t.mine : fmtEstimate(company.valuation, 'money')}
           </span>
@@ -242,9 +253,10 @@ export function PurchaseForm({ view, row, done, onDone }: FormProps) {
   );
 }
 
-export function PayForm({ row, done, onDone }: FormProps & { row: { id: Id; name: string } }) {
+export function PayForm({ view, row, done, onDone }: FormProps & { row: { id: Id; name: string } }) {
   const t = mandate.ownPay;
   const [payM, setPay] = useState<Cents | null>(null);
+  const terms = view.payTerms;
   return (
     <ActionForm
       submit={t.submit}
@@ -260,9 +272,15 @@ export function PayForm({ row, done, onDone }: FormProps & { row: { id: Id; name
         done,
       }}
     >
-      <p className="quiet">{t.lead}</p>
+      {terms !== null && (
+        <p className="quiet">
+          {fill(t.lead, { usual: fmtExactMoney(terms.usual), min: fmtExactMoney(terms.min), max: fmtExactMoney(terms.max) })}
+        </p>
+      )}
       <div className="mandate-fields">
-        <AmountInput label={t.field} available={ANY} onValid={setPay} />
+        <AmountInput
+          label={t.field} available={ANY} check={terms === null ? undefined : within(t.between, terms.min, terms.max)} onValid={setPay}
+        />
       </div>
     </ActionForm>
   );

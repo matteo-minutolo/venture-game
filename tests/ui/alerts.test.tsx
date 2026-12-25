@@ -18,7 +18,7 @@ const BETA: RoundAlert = { roundId: 6, companyId: 21, companyName: 'Beta', close
 
 function decisions(change: Partial<DecisionsView>): void {
   FakeWorker.answers.decisions = {
-    open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], autoPauseOnDecision: true, pauseThreshold: 0.01, ...change,
+    open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], autoPauseOnDecision: true, pauseThreshold: 0.01, ...change,
   };
 }
 

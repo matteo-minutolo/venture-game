@@ -47,7 +47,7 @@ export const chair = {
     hide: 'Chiudi l’elenco',
     propose: 'Proponi',
     proposeName: 'Proponi: {name}',
-    now: 'oggi: {role}, {company}',
+    now: 'oggi {role} in',
     free: 'senza incarichi',
     pay: 'chiede {amount} al mese',
     asked: 'Compenso al mese',
@@ -94,6 +94,7 @@ export const chair = {
     one: '{name} siede qui per te e vota come te. Il posto è tuo, per le azioni che hai.',
     many: '{names} siedono qui per te e votano come te. I posti sono tuoi, per le azioni che hai.',
     button: 'Torna nel consiglio',
+    from: 'Hai lasciato il posto da poco: potrai riprenderlo dal {date}.',
     confirm: 'Torni nel consiglio?',
     limits: {
       listed: 'Da oggi potrai comprare e vendere le sue azioni solo nei primi 30 giorni di ogni trimestre, e mai mentre il consiglio ha una decisione aperta o l’azienda rischia di essere superata da un’altra.',

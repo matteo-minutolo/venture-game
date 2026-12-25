@@ -9,6 +9,7 @@ import type { Proposal } from './ConfirmDialog';
 import { MarkedLink } from './CompanyMark';
 import { Fact } from './Panel';
 import { roleText } from './RoleList';
+import { ListedTag, SectorTag, StageTag } from './Tags';
 import './jobOffers.css';
 
 const t = it.career.jobs;
@@ -53,8 +54,18 @@ export function AttentionChange({ preview, now }: { preview: JobPreviewView; now
   );
 }
 
+/** What a post would keep them from; `isInside`: they have another one there already. */
+export const limitsText = (limits: JobOfferView['limits'], isInside: boolean): string =>
+  (isInside ? t.limits.already : t.limits[limits ?? 'private']);
+
+/** How many others are in the running, for who may know: nothing for the others. */
+export function rivalsText(rivals: number | null): string | null {
+  if (rivals === null) return null;
+  return rivals === 0 ? t.rivals.none : rivals === 1 ? t.rivals.one : fill(t.rivals.many, { n: fmtNumber(rivals) });
+}
+
 /** What becomes of the salary that comes without a post, and of what they are paid in all. */
-function salaryText({ netM, preview: { salaryLost } }: JobOfferView): string | null {
+export function salaryText(netM: number, { salaryLost }: JobPreviewView): string | null {
   if (salaryLost === 0) return null;
   const change = netM - salaryLost;
   const words = change === 0 ? t.same : fill(change > 0 ? t.more : t.less, { amount: fmtExactMoney(Math.abs(change)) });
@@ -91,7 +102,8 @@ function OfferCard({ offer, career, isUrgent, onDone }: {
   offer: JobOfferView; career: CareerView; isUrgent: boolean; onDone(done: string): void;
 }) {
   const { companyId, companyName, kind, payM, netM, sharesPart, daysLeft, expiresIso, preview } = offer;
-  const salary = salaryText(offer);
+  const salary = salaryText(netM, preview);
+  const rivals = rivalsText(offer.rivals);
   const money = (amount: number) => <span className="num">{fmtExactMoney(amount)}</span>;
   // On the day of `expiresIso` it is no longer there.
   const lastDay = fmtDate(isoFromDay(dayFromIso(expiresIso) - 1));
@@ -100,6 +112,11 @@ function OfferCard({ offer, career, isUrgent, onDone }: {
       <header>
         <h3>{roleText(offer)}</h3>
         <MarkedLink id={companyId} name={companyName} className="company-link" />
+        <span className="open-post-tags">
+          <SectorTag sectorId={offer.sectorId} />
+          <StageTag stage={offer.stage} />
+          {offer.listed && <ListedTag />}
+        </span>
         <strong className={isUrgent ? 'offer-until num loss' : 'offer-until num'}>
           {daysLeft <= 1 ? t.lastDay : fill(t.days, { n: fmtNumber(daysLeft), date: lastDay })}
         </strong>
@@ -128,13 +145,14 @@ function OfferCard({ offer, career, isUrgent, onDone }: {
         </Part>
         <Part title={t.changes}>
           <p>{HOW[takenBy(kind)]}</p>
-          <p className="quiet">{career.posts.some((post) => post.companyId === companyId) ? t.limits.already : t.limits.maybeListed}</p>
+          <p className="quiet">{limitsText(offer.limits, career.posts.some((post) => post.companyId === companyId))}</p>
         </Part>
       </div>
       <footer>
         <p className="quiet">
           <span>
             {t.whyFree[offer.why]} {fill(t.kept, { date: lastDay })}
+            {rivals !== null && ` ${rivals}`}
           </span>
         </p>
         <div className="offer-buttons">

@@ -8,7 +8,8 @@ import { nextQuarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, isFounder, stake } from './captable';
 import { runwayMonths } from './financials';
 import { fameOf } from './fame';
-import { foundedOf } from './founded';
+import { foundedOf, paidBy } from './founded';
+import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
 import { growthTrend, stars } from './knowledge';
 import { balance, newId } from './ledger';
@@ -189,6 +190,15 @@ function chairVote(w: World, m: Motion): 'yes' | 'no' | null {
 }
 
 /**
+ * Of the shares of a voter, those that count when the others are asked whether to close: all, but of a private company that the player
+ * founded only those that were paid for. What was given to who leads it, or works there, votes and does not stop anybody.
+ */
+function sharesPaidFor(w: World, c: Company, voterId: Id, shares: number): number {
+  if (c.listed || foundedOf(w, c.id) === null || voterId === w.playerId) return shares;
+  return paidBy(w, c.id, voterId)?.shares ?? 0;
+}
+
+/**
  * To close a company takes more than two thirds of the votes: more than half of the shares that are not in the hands of who
  * proposes it must say yes, or whoever has nearly all would take home the money others have just put in. In the player's hands are also
  * the shares of their relatives, of the fund of their family and of companies in which they have a part. The public, which never votes,
@@ -200,8 +210,12 @@ function othersAgree(w: World, m: Motion, most = false): boolean {
   // A relative who asks for it asks for the player too.
   const proposer = player !== null && isInOwnHands(w, player, m.proposerId) ? player : m.proposerId;
   let [yes, all] = [0, 0];
-  for (const { voterId, weight } of votersOf(w, m)) {
-    if ((voterId === PUBLIC && proposer !== player) || isInOwnHands(w, proposer, voterId)) continue;
+  const c = companyOf(w, m.companyId);
+  // Whoever asks for it, the founder is not one of those whose money is to be kept safe from them.
+  const founder = foundedOf(w, c.id) === null ? proposer : player!;
+  for (const { voterId, weight: shares } of votersOf(w, m)) {
+    if ((voterId === PUBLIC && proposer !== player) || isInOwnHands(w, proposer, voterId) || isInOwnHands(w, founder, voterId)) continue;
+    const weight = sharesPaidFor(w, c, voterId, shares);
     all += weight;
     const vote = m.votes[voterId];
     if (vote === 'yes' || (most && vote === undefined && voterId !== PUBLIC)) yes += weight;
@@ -577,6 +591,20 @@ export function canPropose(w: World, companyId: Id, holderId: Id): boolean {
   return held > 0 && held >= w.pack.params.agendaThreshold;
 }
 
+/** With money for fewer months than these, whoever has put some in a company of the player's takes what is left of it. */
+const LAST_MONTHS = 3;
+
+/**
+ * Whether somebody who paid for shares of an idea of the player's agrees to close it: if their part of the cash is what they paid, or if
+ * the money is about to end, and something is better than nothing. Never if the founder would take home more than they have put in.
+ */
+function acceptsClosing(w: World, c: Company, holderId: Id): boolean {
+  const { own, taken } = foundedOf(w, c.id)!;
+  const partOf = (id: Id) => (Math.max(0, balance(w, c.id)) * (c.shares[id] ?? 0)) / c.sharesOutstanding;
+  if (partOf(w.playerId!) > own - taken) return false;
+  return partOf(holderId) >= paidBy(w, c.id, holderId)!.paid || runwayMonths(w, c) < LAST_MONTHS;
+}
+
 /**
  * How a holder run by the game votes, out of economic interest; null (abstaining)
  * for the public, the player and whoever is not a person, a fund or a live company.
@@ -592,6 +620,7 @@ export function aiVote(w: World, m: Motion, holderId: Id): 'yes' | 'no' | null {
   // Closing pays each their part of the cash: enough for who thinks their shares worth no more. Asked only where a player has
   // founded the company or proposes it: the companies of the game close as they always have.
   const isPlayers = foundedOf(w, c.id) !== null || (m.proposerId !== null && m.proposerId === w.playerId);
+  if (m.kind === 'liquidation' && isByIdea(w, c) && paidBy(w, c.id, holderId) !== null) return acceptsClosing(w, c, holderId) ? 'yes' : 'no';
   if (m.kind === 'liquidation' && isPlayers && balance(w, c.id) >= aiEstimateValue(w, holderId, c.id)) return 'yes';
   return holderFavours(w, c, m, holderId) ? 'yes' : 'no';
 }

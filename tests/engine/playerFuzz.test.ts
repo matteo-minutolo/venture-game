@@ -39,7 +39,7 @@ function play(seed: number, days: number, offersPerYear?: number) {
   let boardVotes = 0;
   let withDelegates = 0;
   const u = (...key: number[]) => hash01(w.seed, w.day, ...key, 991);
-  const FOUNDER: readonly Command['c'][] = ['foundCompany', 'setLogo', 'closeCompany'];
+  const FOUNDER: readonly Command['c'][] = ['foundCompany', 'setLogo', 'addOwnMoney', 'closeCompany'];
   const run = (cmd: Command) => {
     const motion = cmd.c === 'castVote' ? w.motions[cmd.motionId] : undefined;
     const before = Object.keys(motion?.votes ?? {}).length;
@@ -96,7 +96,7 @@ describe('invariants hold after every command', () => {
 
   it('as a founder, of companies that they lead or have led, and close', () => {
     const games = [play(711, 500).done, play(712, 500).done];
-    for (const c of ['foundCompany', 'setLogo', 'closeCompany'] as const) {
+    for (const c of ['foundCompany', 'setLogo', 'addOwnMoney', 'closeCompany'] as const) {
       expect(games.reduce((sum, done) => sum + (done[c] ?? 0), 0), c).toBeGreaterThan(0);
     }
   }, 300_000);

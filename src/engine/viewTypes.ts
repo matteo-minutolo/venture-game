@@ -2,7 +2,7 @@
  * The plain data the interface reads: answers of the queries in views.ts.
  * Types only, so that the interface can import them without any engine code.
  */
-import type { MoneyMonths } from './founding';
+import type { AddMoneyTerms, MoneyMonths } from './founding';
 import type { Interest } from './ideaWorth';
 import type { InsidePicture } from './inside';
 import type { JobPreview, MoneySeen } from './jobs';
@@ -213,6 +213,16 @@ export interface FoundedView {
   byIdea?: true;
   /** How many are likely to ask for its shares, and why nobody does now; absent where the usual rules hold. */
   interest?: Interest;
+  /**
+   * On what terms they may put more money of their own in it (`addOwnMoney`), and why not now; absent once it is a seed no more. Less than
+   * the price of a share buys nothing, and the cents left over are not taken.
+   */
+  addMoney?: AddMoneyTerms & {
+    /** What it seems to lose a month, as far as the player can tell; 0 if nothing. */
+    burnM: Cents;
+  };
+  /** Who else has paid for their shares, and the least each would take for one: they may want more. Absent if nobody, or once it is a seed no more. */
+  paidBy?: { holderId: Id; pricePerShare: Cents }[];
   /** Shares still kept for executives, and the part of the company they are. */
   pool: { shares: number; stake: number };
 }
@@ -625,6 +635,8 @@ export interface RoundView {
    * raise up to it, and neither lower nor take back. Null if nothing limits them.
    */
   most: Cents | null;
+  /** They founded the company, and a share costs less than they think it is worth: `most` is their own part, which they can lower or take back. Only if so, and if no post keeps them from trading. */
+  cheapForFounder?: true;
   myShares: number;
   /** Before the round. */
   sharesOutstanding: number;

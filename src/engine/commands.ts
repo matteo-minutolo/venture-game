@@ -122,6 +122,7 @@ function carryOut(w: World, cmd: Command): CommandResult {
     case 'foundCompany':
     case 'closeCompany':
     case 'setLogo':
+    case 'addOwnMoney':
       return carryOutFounding(w, id, cmd);
     case 'deferItem':
       return putItemOff(w, id, cmd.motionId);

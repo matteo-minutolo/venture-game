@@ -3,7 +3,7 @@
  * modules that sell shares to the player or pay them call in here, so that
  * player.ts can build on those modules without a cycle.
  */
-import { founderLock, foundedOf } from './founded';
+import { founderLock, foundedOf, notePaid } from './founded';
 import { returnShares, transferShares } from './captable';
 import { meet, meetThoseOf } from './careers';
 import { isByIdea, noteBuyer } from './ideaWorth';
@@ -255,6 +255,7 @@ export function sellPrivate(
   transfer(w, buyerId, player.id, amount, 'purchase');
   onPlayerProceeds(w, companyId, 'sale', amount, shares, buyerId);
   transferShares(w, companyId, player.id, buyerId, shares);
+  notePaid(w, companyId, buyerId, shares, amount);
 }
 
 /** Cash in escrow for the player's buy offers. */

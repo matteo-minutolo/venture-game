@@ -172,6 +172,7 @@ function attempts({ c, founder, fund, target }: ReturnType<typeof world>): Comma
     { c: 'askRound', companyId: c.id, targetAmount: 1_000_000_00, pricePerShare: 40_00 },
     { c: 'closeCompany', companyId: c.id },
     { c: 'setLogo', companyId: c.id, logo: null },
+    { c: 'addOwnMoney', companyId: c.id, amount: 10_000_00 },
     // Last, for they freeze dealings: the answers above must not depend on them.
     { c: 'proposeMotion', companyId: c.id, kind: 'seekSale' },
     { c: 'proposeMotion', companyId: c.id, kind: 'liquidation' },

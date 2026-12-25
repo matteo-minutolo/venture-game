@@ -1,6 +1,7 @@
 /** What happens to a player out of cash for too long: forced sales and, in the end, game over. */
 import { syncBoard } from './board';
 import { companiesOf, holdersOf } from './captable';
+import { mostToTake } from './ideaWorth';
 import { aiEstimateValue, matchingInvestors } from './investors';
 import { incomeM } from './jobs';
 import { balance } from './ledger';
@@ -97,7 +98,8 @@ function possibleBuyers(w: World, player: Id, c: Company): Set<Id> {
 /**
  * Private shares go to whoever has cash, in as many pieces as it takes. They go at
  * half price: only for the hole itself, as long as there are listed shares to sell
- * tomorrow for the months to come.
+ * tomorrow for the months to come. For an idea of the player's they give no more in all than whoever buys by choice (`mostToTake`):
+ * the shares left are worth nothing to who is owed money.
  */
 function sellPrivately(w: World, player: Id, c: Company): Sale {
   const hasListed = companiesOf(w, player).some((id) => companyOf(w, id).listed);
@@ -107,7 +109,7 @@ function sellPrivately(w: World, player: Id, c: Company): Sale {
     if (needed() === 0) break;
     const estimated = aiEstimateValue(w, buyerId, c.id) / c.sharesOutstanding;
     const price = Math.max(1, Math.floor(PRIVATE_PRICE * estimated));
-    const atMost = () => Math.min(c.shares[player] ?? 0, Math.floor(balance(w, buyerId) / price));
+    const atMost = () => Math.min(c.shares[player] ?? 0, Math.floor(Math.min(balance(w, buyerId), mostToTake(w, c)) / price));
     const bought = sellUntil(needed, price, atMost, (shares) =>
       sellPrivate(w, c.id, buyerId, shares, price));
     sold += bought;

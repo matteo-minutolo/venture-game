@@ -149,6 +149,16 @@
   font-size: 13px;
 }
 
+.open-post-pay {
+  text-align: right;
+}
+
+/* Under what it pays before tax. */
+.open-post-pay .quiet {
+  display: block;
+  font-size: 13px;
+}
+
 /* On the page of a company. */
 .gov-post > .control,
 .gov-contact {

@@ -178,7 +178,7 @@ function OpenPost({ post, career, onDone }: { post: OpenPostView; career: Career
         </span>
       </div>
       <span className="num open-post-pay">
-        {payText(payM)}
+        {payText(payM)}{' '}
         {payM > 0 && <span className="quiet">{fill(t.search.net, { amount: fmtPay(netM) })}</span>}
       </span>
       <ApplyButton

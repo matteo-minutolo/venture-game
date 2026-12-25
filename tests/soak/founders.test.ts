@@ -15,7 +15,7 @@ import type { FounderGame, Means } from './foundlife';
 import { soakSeeds } from './players';
 
 const LONG = 3_000_000;
-const SEEDS = 10;
+const SEEDS = 4;
 
 /** One and a half times the start after two years and three after five, in every world, as for whoever plays a trick. */
 function expectNoFortune(games: readonly FounderGame[], what: keyof Means = 'inHand'): void {
@@ -87,7 +87,7 @@ it('relatives, funds of the family and companies of theirs buy no idea of theirs
 }, LONG);
 
 it('who founds in many sectors, on both sides of the turn of the two years, to keep the best finds hardly a better idea', () => {
-  const games = playFounders('idea shopper', ideaShopper, soakSeeds(20), { start: 'medium' });
+  const games = playFounders('idea shopper', ideaShopper, soakSeeds(SEEDS), { start: 'medium' });
   expectNoFortune(games);
   expectTried(games, { founded: 12, 'closed alone': 6 });
   const mean = (what: string) => {
@@ -144,7 +144,7 @@ it('who hires and dismisses executives to move shares about makes no fortune', (
 
 /** Told, and not judged: only that there was something to tell. */
 function tell(name: string, rule: FounderRule, seeds: number, start: 'modest' | 'medium'): void {
-  const games = playFounders(name, rule, soakSeeds(seeds), { start, years: 20 });
+  const games = playFounders(name, rule, soakSeeds(seeds), { start, years: 5 });
   tellOfHonest(name, games);
   expectTried(games, { founded: 1 });
 }

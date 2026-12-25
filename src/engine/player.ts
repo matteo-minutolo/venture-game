@@ -11,6 +11,7 @@ import { companiesOf, isFounder, transferShares } from './captable';
 import { meet } from './careers';
 import type { Start } from './datapack';
 import { isDecidingExit } from './governance';
+import { mayTrade } from './inside';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
 import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
 import { seesFromWithin } from './knowledge';
@@ -109,12 +110,16 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
   return person.id;
 }
 
+/** Whether a post the player has in the company, or has just left, keeps them from dealing in its shares today. */
+const isBound = (w: World, player: Id, companyId: Id) => !mayTrade(w, player, companyOf(w, companyId)).ok;
+
 export function subscribeRound(w: World, player: Id, roundId: Id, amount: Cents, wantsSeat: boolean): CommandResult {
   if (!isPositiveInteger(amount)) return refuse('invalidAmount');
   const round = w.rounds[roundId];
   if (round === undefined) return refuse('notFound');
   // Whoever sits where a bid for the company is being decided knows what its new shares will be paid.
   if (round.status === 'open' && knowsOfBidFor(w, round.companyId)) return refuse('notAllowed');
+  if (round.status === 'open' && isBound(w, player, round.companyId)) return refuse('insiderPeriod');
   const available = balance(w, player) + (round.commitments[player] ?? 0);
   // Asking for more than is offered would crowd out the others; no investor does it.
   if (round.status === 'open' && amount <= available && amount > round.targetAmount) {
@@ -132,6 +137,8 @@ export function cancelSubscriptionTo(w: World, player: Id, roundId: Id): Command
   if (round === undefined) return refuse('notFound');
   if (round.status !== 'open') return refuse('roundClosed');
   if (round.commitments[player] === undefined) return refuse('notFound');
+  // What they put in before stands: free to take it back, they would decide by what they know now.
+  if (isBound(w, player, round.companyId)) return refuse('insiderPeriod');
   withdraw(w, roundId, player);
   return OK;
 }
@@ -146,7 +153,9 @@ export function tradeOnMarket(
   // A message the types do not allow.
   if (side !== 'buy' && side !== 'sell') return refuse('notAllowed');
   if (!isPositiveInteger(shares)) return refuse('invalidAmount');
-  if (w.companies[companyId] === undefined) return refuse('notFound');
+  const company = w.companies[companyId];
+  if (company === undefined) return refuse('notFound');
+  if (company.listed && isBound(w, player, companyId)) return refuse('insiderPeriod');
   const result = tradeListed(w, player, companyId, side, shares);
   return result === 'ok' ? OK : refuse(result);
 }
@@ -163,6 +172,7 @@ export function offerBuyPrivate(
   if (company.listed || !canSell || sellerId === player) return refuse('notAllowed');
   // Whoever knows what is about to be paid for the company would trade without risk.
   if (isDecidingExit(w, companyId) || knowsOfBidFor(w, companyId)) return refuse('notAllowed');
+  if (isBound(w, player, companyId)) return refuse('insiderPeriod');
   const isOpen = Object.values(state.offers).some(
     (o) => o.companyId === companyId && o.sellerId === sellerId,
   );
@@ -192,6 +202,7 @@ export function listForSale(
   const company = w.companies[companyId];
   if (company === undefined) return refuse('notFound');
   if (company.listed || isDecidingExit(w, companyId) || knowsOfBidFor(w, companyId)) return refuse('notAllowed');
+  if (isBound(w, player, companyId)) return refuse('insiderPeriod');
   const free = (company.shares[player] ?? 0) - sharesForSale(w, companyId);
   if (shares > free) return refuse('insufficientShares');
   const id = newId(w);
@@ -219,7 +230,8 @@ function resolveOffer(
   { id: player, state }: { id: Id; state: PlayerState },
   offer: BuyOffer,
 ): void {
-  if (isDecidingExit(w, offer.companyId)) {
+  // They may have come to a post there since, and would buy with what they know now.
+  if (isDecidingExit(w, offer.companyId) || isBound(w, player, offer.companyId)) {
     cancelOffer(w, offer, 'company');
     return;
   }
@@ -271,14 +283,14 @@ function viewersOf(w: World, company: Company): InvestorProfile[] {
  * first of those who look at it and find it cheap enough. Nobody spends more
  * than their largest ticket on a company in a week, however small the lots.
  */
-function sellListings(w: World, state: PlayerState): void {
+function sellListings(w: World, { id: player, state }: { id: Id; state: PlayerState }): void {
   const spent: Record<string, Cents> = {};
   const { listingBuyerDiscount } = w.pack.params.model;
   for (const listing of Object.values(state.listings)) {
     const { id, companyId, shares, pricePerShare } = listing;
     // Called off by what an earlier sale of today did to a board.
     if (state.listings[id] !== listing) continue;
-    if (isDecidingExit(w, companyId)) {
+    if (isDecidingExit(w, companyId) || isBound(w, player, companyId)) {
       cancelListing(w, listing, 'company');
       continue;
     }
@@ -325,7 +337,7 @@ export function stepPlayerDay(w: World): void {
     if (w.day >= offer.decidesDay) resolveOffer(w, player, offer);
   }
   noteInsider(w, player);
-  if (w.day % LISTING_CHECK_DAYS === 0) sellListings(w, player.state);
+  if (w.day % LISTING_CHECK_DAYS === 0) sellListings(w, player);
   stepBidsDay(w);
 }
 

@@ -2,6 +2,7 @@
 import { isoFromDay, quarterStart } from '../calendar';
 import { holdersOf } from '../captable';
 import { canPropose, isDecidingExit, pendingMotions, weightOf } from '../governance';
+import { insidePicture, mayTrade } from '../inside';
 import { accessOf, employeesSeen, estimate, eyesOn, isInside, nameCounts, stars } from '../knowledge';
 import { balance } from '../ledger';
 import { tradableToday } from '../listed';
@@ -82,6 +83,14 @@ function positionView(w: World, obs: Id, c: Company): PositionView | null {
   };
 }
 
+/** What keeps the player from trading its shares now, for the post they have or have just left there. */
+function tradingBlockOf(w: World, obs: Id, c: Company): CompanyView['tradingBlock'] {
+  const state = stateOf(w, obs);
+  if (state === null || state.gameOver) return null;
+  const answer = mayTrade(w, obs, c);
+  return answer.ok ? null : { why: answer.why, untilIso: answer.until === null ? null : isoFromDay(answer.until) };
+}
+
 function liveView(w: World, obs: Id, c: Company): CompanyView {
   const ceo = w.persons[c.ceoId];
   const access = accessOf(w, obs, c);
@@ -137,9 +146,8 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
     sharesOutstanding: c.sharesOutstanding,
     position: positionView(w, obs, c),
     governance: governanceView(w, obs, c),
-    // STUB Task 8
-    inside: null,
-    tradingBlock: null,
+    inside: insidePicture(w, obs, c),
+    tradingBlock: tradingBlockOf(w, obs, c),
     asked: askedViews(w, obs, [c.id]),
   };
 }

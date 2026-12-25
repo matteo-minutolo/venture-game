@@ -13,11 +13,11 @@ import type { Cents, CompanyView, Course, Estimate, Id, NewsKind, World } from '
 import { eventRaider } from './events';
 import type { EventKind } from './events';
 
-type Week = (w: World, me: Id, week: number) => void;
-type Rule = (seed: number, startCash: Cents) => Week;
+export type Week = (w: World, me: Id, week: number) => void;
+export type Rule = (seed: number, startCash: Cents) => Week;
 
-const middle = ({ low, high }: Estimate) => Math.sqrt(Math.max(0, low) * Math.max(0, high));
-const center = (s: { low: number; high: number }) => (s.low + s.high) / 2;
+export const middle = ({ low, high }: Estimate) => Math.sqrt(Math.max(0, low) * Math.max(0, high));
+export const center = (s: { low: number; high: number }) => (s.low + s.high) / 2;
 
 /** Years of living costs always kept in cash, and the least worth an offer. */
 const KEPT_YEARS = 3, LEAST: Cents = 5_000_00;
@@ -33,7 +33,7 @@ const FOUNDER_KEEPS = 0.1;
 const NEWS_READ = 400;
 
 /** Cash free for buying. */
-function spare(w: World, me: Id): Cents {
+export function spare(w: World, me: Id): Cents {
   const { cash, livingM, salaryM } = characterView(w, me)!;
   return cash - Math.max(LEAST, 12 * KEPT_YEARS * Math.max(0, livingM - salaryM));
 }
@@ -43,7 +43,7 @@ function spare(w: World, me: Id): Cents {
  * market if it is listed, otherwise by offers to its shareholders at `OFFER` times the
  * estimate. Returns what it committed.
  */
-function buy(w: World, view: CompanyView, amount: Cents, upTo = 1, offer = OFFER): Cents {
+export function buy(w: World, view: CompanyView, amount: Cents, upTo = 1, offer = OFFER): Cents {
   const { row, position, sharesOutstanding: total, price } = view;
   if (row === null || position === null || view.dealFrozen) return 0;
   const room = Math.max(0, Math.ceil((upTo - row.myStake) * total));
@@ -70,7 +70,7 @@ function buy(w: World, view: CompanyView, amount: Cents, upTo = 1, offer = OFFER
  * Sells the holding, or `part` of it: on the market what can be sold today, otherwise
  * by lots a little cheaper every week (`weeks` since the selling began), taking any bid.
  */
-function sell(w: World, me: Id, companyId: Id, weeks: number, part = 1): void {
+export function sell(w: World, me: Id, companyId: Id, weeks: number, part = 1): void {
   const row = portfolioView(w, me).find((r) => r.companyId === companyId);
   if (row === undefined) return;
   if (row.listed) {
@@ -95,7 +95,7 @@ function sell(w: World, me: Id, companyId: Id, weeks: number, part = 1): void {
 }
 
 /** Votes on everything open, in the assembly and on the boards where they sit: for what brings money or change. */
-function voteAll(w: World, me: Id, against: readonly string[] = ['capitalIncrease']): void {
+export function voteAll(w: World, me: Id, against: readonly string[] = ['capitalIncrease']): void {
   const { open, board } = decisionsView(w, me);
   for (const m of [...open, ...board]) {
     if (m.myVote !== null || m.waitsForMeeting) continue;

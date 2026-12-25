@@ -115,22 +115,27 @@ const yearStart = (day: Day): Day => dayFromIso(`${ymd(day).y}-01-01`);
 interface Lesson {
   ability: Ability;
   part: number;
+  /** How much more it teaches as the first of all the posts somebody has: that of one post alone counts. */
+  asFirst: number;
   since: Day;
   /** In a young company, or one in trouble, the same time teaches more. */
   isHard: boolean;
 }
 
 /**
- * What the post teaches. Leading is learnt by the attention a post takes: a seat on a board
- * or a chair teaches that part of what the post of a CEO does. The days before a Chair was
- * elected count as those of a plain seat.
+ * What the post teaches. A seat on a board or a chair has a rate of its own if it is the post
+ * that teaches most; beside another it adds only the part of what a CEO learns that the
+ * attention it takes is of a CEO's. The days before a Chair was elected count as those of a
+ * plain seat.
  */
 function lessonsOf(w: World, { personId, companyId, kind, area, sinceDay }: Role): Lesson[] {
   const { abilities: { experienceY }, team: { attention } } = w.pack.params;
   const c = w.companies[companyId];
   const isHard = c !== undefined && (HARD_STAGES.includes(c.stage) || c.distressMonths > 0);
-  const lesson = (ability: Ability, part: number, since = sinceDay): Lesson => ({ ability, part, since, isHard });
-  const byAttention = (points: number) => experienceY.ceo * points / attention.ceo;
+  const lesson = (ability: Ability, part: number, asFirst = 0, since = sinceDay): Lesson =>
+    ({ ability, part, asFirst, since, isHard });
+  const [seat, chair] = [attention.director, attention.chair].map((points) => experienceY.ceo * points / attention.ceo) as [number, number];
+  const sitting = lesson('lead', seat, experienceY.director - seat);
   switch (kind) {
     case 'cLevel':
       return [lesson(area!, experienceY.cLevel), lesson('lead', experienceY.cLevelLead)];
@@ -141,24 +146,29 @@ function lessonsOf(w: World, { personId, companyId, kind, area, sinceDay }: Role
           .map((ability) => lesson(ability, experienceY.ceoVacantArea)),
       ];
     case 'director':
-      return [lesson('lead', byAttention(attention.director))];
+      return [sitting];
     case 'chair': {
       const elected = c?.board?.chairId === personId ? c.board.chairSinceDay ?? sinceDay : sinceDay;
-      return [
-        lesson('lead', byAttention(attention.director)),
-        lesson('lead', byAttention(attention.chair - attention.director), elected),
-      ];
+      // The chair takes the place of the seat: what it adds to it, and the greater rate as the first.
+      return [sitting, lesson('lead', chair - seat, experienceY.chair - chair, elected)];
     }
     case 'shareholder':
       return [];
   }
 }
 
-/** A day of lessons in one ability: never more than a whole post of its kind teaches (`most`), the hardest first. */
+/**
+ * A day of lessons in one ability: the post that teaches most as the first, the others by their
+ * part; never more than a whole post of its kind teaches (`most`), the hardest counted first.
+ * One post more never makes it less.
+ */
 function dayOf(lessons: readonly Lesson[], most: number, hard: number): number {
   const sum = (isHard: boolean) => lessons.reduce((total, one) => total + (one.isHard === isHard ? one.part : 0), 0);
-  const fromHard = Math.min(most, sum(true));
-  return hard * fromHard + Math.min(most - fromHard, sum(false));
+  const [hardParts, otherParts] = [sum(true), sum(false)];
+  return lessons.reduce((best, first) => {
+    const fromHard = Math.min(most, hardParts + (first.isHard ? first.asFirst : 0));
+    return Math.max(best, hard * fromHard + Math.min(most - fromHard, otherParts + (first.isHard ? 0 : first.asFirst)));
+  }, 0);
 }
 
 /** What those posts, held together, have taught in the ability from `from`, 1 January, or since each began, to today. */

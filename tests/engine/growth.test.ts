@@ -92,9 +92,8 @@ describe('experience', () => {
     mkBoard(w, c, [chair, director], chair);
     yearAtWork(w);
     for (const area of AREAS) expect(nowOf(w, boss, area), area).toBeCloseTo(0.42, 9);
-    // By the attention they take: a sixth and a twelfth of what leading a company does.
-    expect(nowOf(w, chair)).toBe(0.4066);
-    expect(nowOf(w, director)).toBe(0.4033);
+    expect(nowOf(w, chair)).toBeCloseTo(0.42, 9);
+    expect(nowOf(w, director)).toBeCloseTo(0.408, 9);
     expect(nowOf(w, director, 'finance')).toBe(0.4);
   });
 
@@ -148,9 +147,8 @@ describe('experience', () => {
     expect(nowOf(w, one)).toBe(0.4);
     yearAtWork(w);
     // A year of a seat, and the last month of it as the Chair they are again: never more.
-    expect(nowOf(w, one)).toBeCloseTo(0.4 + 0.04 * (5 + 5 * 31 / 365) / 60, 3);
-    expect(nowOf(w, one)).toBeLessThan(0.4 + 0.04 * 10 / 60);
-    expect(nowOf(w, other)).toBe(0.4033);
+    expect(nowOf(w, one)).toBeCloseTo(0.4 + 0.4 * (0.02 + 0.03 * 31 / 365), 4);
+    expect(nowOf(w, other)).toBeCloseTo(0.408, 9);
   });
 
   it('many posts never teach in a year more than leading one company, to the player and to anybody else', () => {
@@ -171,7 +169,14 @@ describe('experience', () => {
         expect(led(20, { stage })).toBe(ceo);
         // Beside leading a company there is no time left to learn it better.
         expect(led(4, { stage, chairs: true }, true)).toBe(ceo);
-        expect(led(3, { stage, chairs: true })).toBeCloseTo(0.4 + (ceo - 0.4) / 2, 3);
+        // The first at its own rate, each of the others by the attention it takes: a sixth, or a twelfth, of a CEO's.
+        const [chair, seat] = [{ stage, chairs: true }, { stage }];
+        const ofCeo = (part: number) => 0.4 + (ceo - 0.4) * part;
+        expect(led(1, chair)).toBeCloseTo(ofCeo(0.5), 3);
+        expect(led(2, chair)).toBeCloseTo(ofCeo(0.5 + 1 / 6), 3);
+        expect(led(3, chair)).toBeCloseTo(ofCeo(0.5 + 2 / 6), 3);
+        expect(led(1, seat)).toBeCloseTo(ofCeo(0.2), 3);
+        expect(led(4, seat)).toBeCloseTo(ofCeo(0.2 + 3 / 12), 3);
       }
     }
   });
@@ -181,16 +186,16 @@ describe('experience', () => {
       const w = mkWorld(1);
       const { id } = rising(w);
       const boards = [...onBoards(w, id, 5, { chairs: true }), ...onBoards(w, id, 8)];
-      w.day = dayFromIso('2027-12-20');
+      // The last leaves before the year ends.
+      w.day = dayFromIso('2027-12-10');
       for (const c of order === 1 ? boards : boards.reverse()) {
         leaveSeat(w, c, id);
         w.day += 1;
       }
       const left = nowOf(w, id);
       expect(left).toBeLessThanOrEqual(0.44);
-      // A little less than a year, 0.4385: thirteen lessons are each rounded down, and each closes a part
-      // of the distance left by those before.
-      expect(left).toBeGreaterThan(0.43);
+      // A little less: thirteen lessons are each rounded down, and each closes a part of the distance left.
+      expect(left).toBeGreaterThan(0.435);
     }
   });
 

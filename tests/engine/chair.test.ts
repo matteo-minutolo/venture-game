@@ -589,9 +589,9 @@ describe('what the chair teaches', () => {
     w.day = start + 365;
     stepExperienceYear(w);
     const learnt = (id: Id) => abilityOf(w, id, 'lead').now - 0.4;
-    expect(learnt(never)).toBeCloseTo(0.0033, 9);
-    expect(learnt(late)).toBeCloseTo(0.04 * (5 + 5 * 7 / 365) / 60, 3);
-    expect(learnt(late)).toBeLessThan(0.0035);
+    expect(learnt(never)).toBeCloseTo(0.4 * 0.02, 9);
+    expect(learnt(late)).toBeCloseTo(0.4 * (0.02 + 0.03 * 7 / 365), 4);
+    expect(learnt(late)).toBeLessThan(0.0083);
     // The year of a seat is counted once, when it ends or the year does: by then the first is a plain director.
     expect(learnt(first)).toBeCloseTo(learnt(never), 9);
   });
@@ -602,7 +602,7 @@ describe('what the chair teaches', () => {
     w.persons[player]!.abilities = [...ABILITIES.map(() => 0.4), ...ABILITIES.map(() => 0.8)];
     w.day += 73;
     does(w, { c: 'leaveSeat', companyId: c.id, what: 'seat' });
-    expect(abilityOf(w, player, 'lead').now - 0.4).toBeCloseTo(Math.floor(0.04 * 10_000 / 6 / 5) / 10_000, 9);
+    expect(abilityOf(w, player, 'lead').now - 0.4).toBeCloseTo(0.4 * 0.05 / 5, 9);
   });
 
   it('a success is not of who came to the chair at the last minute', () => {

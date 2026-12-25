@@ -13,6 +13,7 @@ import { isFounder } from '../../src/engine/captable';
 import { checkInvariants } from '../../src/engine/invariants';
 import { totalCash } from '../../src/engine/ledger';
 import { ABILITIES_FOR_OLD_GAMES, BOARD_FOR_OLD_GAMES, KNOWLEDGE_FOR_OLD_GAMES } from '../../src/engine/migrations/abilities';
+import { JOBS_FOR_OLD_GAMES, LEFT_EARLY_FOR_OLD_GAMES, SETBACK_RULES_FOR_OLD_GAMES } from '../../src/engine/migrations/jobs';
 import {
   FAME_FOR_OLD_GAMES, MODEL_FOR_OLD_GAMES, TEAM_FOR_OLD_GAMES, toTeamShape,
 } from '../../src/engine/migrations/team';
@@ -40,7 +41,7 @@ function beforeTeams(name: string): any {
 
 it('has a real save of every published version', () => {
   expect(published.map((name) => JSON.parse(read(name)).version)).toEqual([1, 2, 4, 5, 6, 7, 8]);
-  expect(SAVE_VERSION).toBe(8);
+  expect(SAVE_VERSION).toBe(9);
 });
 
 /** Companies of each real save whose CEO is not the one it was founded with. */
@@ -278,13 +279,14 @@ describe.each(fixtures)('%s', (name) => {
     const w = deserialize(read(name));
     expect(w.version).toBe(SAVE_VERSION);
     expect(checkInvariants(w)).toEqual([]);
-    const { team, fame, abilities, ...before } = w.pack.params;
+    const { team, fame, abilities, jobs, setbacks, ...before } = w.pack.params;
     expect(abilities).toEqual(ABILITIES_FOR_OLD_GAMES);
     // The day of opening is noted, for those already past the age of retirement (see below).
     expect(team).toEqual({
       ...TEAM_FOR_OLD_GAMES, retireSpreadFromDay: w.day, board: { ...TEAM_FOR_OLD_GAMES.board, ...BOARD_FOR_OLD_GAMES },
     });
-    expect(fame).toEqual(FAME_FOR_OLD_GAMES);
+    expect(fame).toEqual({ ...FAME_FOR_OLD_GAMES, events: { ...FAME_FOR_OLD_GAMES.events, leftEarly: LEFT_EARLY_FOR_OLD_GAMES } });
+    expect([jobs, setbacks]).toEqual([JOBS_FOR_OLD_GAMES, SETBACK_RULES_FOR_OLD_GAMES]);
     // Model, knowledge and every other number it had: none has moved. One is written down
     // that was a rule of the engine until now: the reserve a dividend leaves (tested below).
     const had = beforeTeams(name).pack.params;
@@ -572,7 +574,8 @@ describe('a small save made by hand', () => {
 it('the neutral defaults have the shape of the pack of today', () => {
   const raw = structuredClone(rawFittizioIt);
   const board = { ...TEAM_FOR_OLD_GAMES.board, ...BOARD_FOR_OLD_GAMES };
-  Object.assign(raw.params, { team: { ...TEAM_FOR_OLD_GAMES, board }, fame: FAME_FOR_OLD_GAMES, abilities: ABILITIES_FOR_OLD_GAMES });
+  const fame = { ...FAME_FOR_OLD_GAMES, events: { ...FAME_FOR_OLD_GAMES.events, leftEarly: LEFT_EARLY_FOR_OLD_GAMES } };
+  Object.assign(raw.params, { team: { ...TEAM_FOR_OLD_GAMES, board }, fame, abilities: ABILITIES_FOR_OLD_GAMES });
   expect(() => loadDataPack(raw)).not.toThrow();
 
   const still = { idea: 0, seed: 0, early: 0, growth: 0, mature: 0, decline: 0 };

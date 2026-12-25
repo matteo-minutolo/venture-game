@@ -257,7 +257,8 @@
       "ageingM": 0.001,
       "overtaken": {
         "afterYears": 30, "hazardY": 0.02, "perShare": 0.5, "hazardMax": 0.12,
-        "warningMonths": [12, 24], "keep": [0.4, 0.8], "months": [24, 60], "lossM": 0.03, "foreseen": 0.5
+        "warningMonths": [12, 24], "keep": [0.4, 0.8], "months": [24, 60], "lossM": 0.03, "foreseen": 0.5,
+        "answer": { "costs": [0.03, 0.08], "perMonth": [0.015, 0.035], "gameEffort": 1, "gameRunwayMonths": 12 }
       },
       "money": { "cashMonths": 12, "cashPart": 0.33, "spendFrom": 100000000, "spendY": 0.04, "fundYears": 10, "fundReturnY": 0.3 }
     },
@@ -438,7 +439,8 @@
       "liquidated": -0.08,
       "dismissedCeo": -0.08,
       "dismissedExec": -0.03,
-      "resignedInCrisis": -0.05
+      "resignedInCrisis": -0.05,
+      "leftEarly": -0.02
     },
     "yearly": { "healthyCeo": 0.02, "doubled": 0.04, "richList": 0.02 },
     "gainsShrinkAbove": 0.75,
@@ -490,5 +492,27 @@
       "minGain": 25000000,
       "minGainOfWorth": 0.25
     }
+  },
+  "jobs": {
+    "offersPerYear": 2,
+    "perFameStar": 1,
+    "maxOpen": 3,
+    "offerDays": 14,
+    "answerDays": [7, 21],
+    "fee": { "chair": 0.1, "independent": 0.03 },
+    "feeStages": ["growth", "mature"],
+    "paidSeats": 5,
+    "payBand": [0.5, 1.25],
+    "earlyLeaveDays": 365,
+    "roundPrice": [0.8, 1.6]
+  },
+  "setbacks": {
+    "perYear": 3,
+    "worldPerYear": 3,
+    "byAbility": 0.35,
+    "byArea": 0.25,
+    "range": [0.05, 0.95],
+    "words": [0.4, 0.65],
+    "days": 14
   }
 }

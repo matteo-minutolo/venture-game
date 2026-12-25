@@ -1023,7 +1023,7 @@ describe('decisionsView', () => {
     expect(view.open).toEqual([]);
     expect(ids(view.recent)).toEqual([second.id]);
     expect(view.recent[0]).toMatchObject({ myStake: 0.6, yesShare: 0.6 });
-    const nothing = { open: [], board: [], asked: [], recent: [], rounds: [], autoPauseOnDecision: true, pauseThreshold: 0.01 };
+    const nothing = { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], autoPauseOnDecision: true, pauseThreshold: 0.01 };
     expect(decisionsView(w, WORLD)).toEqual(nothing);
     expect(decisionsView(mkWorld(1), WORLD)).toEqual(nothing);
     applyCommand(w, { c: 'setAutoPause', on: false });

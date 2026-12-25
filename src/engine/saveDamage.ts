@@ -6,7 +6,7 @@ import type { AbilityParams } from './datapack';
 import { THRESHOLDS } from './governance';
 import { identityProblems } from './identities';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
-import type { Motion, RoleKind, VoidWhy, World } from './types';
+import type { LeaveHow, Motion, RefusalWhy, RoleKind, VoidWhy, World } from './types';
 
 export const isRecord = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -71,6 +71,80 @@ function challengeDamage(
   for (const field of ['keep', 'answer']) {
     const part = challenge[field];
     if (typeof part === 'number' && (part < 0 || part > 1)) problems.push(`${what}.${field}: not a part of 1`);
+  }
+  const { effort } = challenge;
+  if (effort !== undefined && effort !== 1 && effort !== 2) problems.push(`${what}.effort: not one of the two there are`);
+}
+
+type Numbers = (what: string, record: unknown, fields: string[]) => void;
+
+/** What setbacks have left behind in a company: the month reads it all. */
+function effectsDamage(what: string, effects: unknown, problems: string[], numbers: Numbers): void {
+  if (!Array.isArray(effects) || effects.length === 0) {
+    problems.push(`${what}: not a list of something`);
+    return;
+  }
+  effects.forEach((effect: unknown, i) => {
+    numbers(`${what}.${i}`, effect, ['from', 'until']);
+    if (!isRecord(effect)) return;
+    for (const field of ['growthM', 'costs']) if (effect[field] !== undefined) numbers(`${what}.${i}`, effect, [field]);
+    if ((effect.costs as number) <= 0) problems.push(`${what}.${i}.costs: nothing, or less`);
+  });
+}
+
+const LEFT_HOW: readonly LeaveHow[] = ['dismissed', 'laidOff', 'resigned', 'poached', 'retired', 'died'];
+const REFUSALS: readonly RefusalWhy[] = ['betterCandidate', 'notHiring'];
+
+/** Which post an offer or an application is about: an area for an executive, and for nobody else. */
+function postRefDamage(what: string, post: Record<string, unknown>, problems: string[], numbers: Numbers): void {
+  numbers(what, post, ['companyId']);
+  if (!POSTS.includes(post.kind as RoleKind)) problems.push(`${what}.kind: not a post`);
+  if (post.kind === 'cLevel' ? !AREAS.includes(post.area as string) : post.area !== null) problems.push(`${what}.area: not that of the post`);
+}
+
+/** The entries of a record kept by id, each with its own; what is not one is reported and left out. */
+function entriesById(what: string, record: unknown, problems: string[]): [string, Record<string, unknown>][] {
+  if (!isRecord(record)) {
+    problems.push(`${what}: not a record`);
+    return [];
+  }
+  return Object.entries(record).flatMap(([key, entry]) => {
+    if (isRecord(entry) && entry.id === Number(key)) return [[`${what}.${key}`, entry]];
+    problems.push(`${what}.${key}: not an entry with that id`);
+    return [];
+  });
+}
+
+/** What waits for the player, or was decided by them, about their work: read each day, and by the pages of their career. */
+function workDamage(w: World, problems: string[], numbers: Numbers): void {
+  for (const [what, setback] of entriesById('setbacks', w.setbacks, problems)) {
+    numbers(what, setback, ['companyId', 'openedDay', 'deadlineDay']);
+    if (!w.pack.setbacks.some(({ id }) => id === setback.def)) problems.push(`${what}.def: no such setback`);
+  }
+  if (w.player === null) return;
+  for (const [what, offer] of entriesById('player.jobOffers', w.player.jobOffers, problems)) {
+    postRefDamage(what, offer, problems, numbers);
+    numbers(what, offer, ['payM', 'sharesPart', 'openedDay', 'expiresDay']);
+    if (!isPart(offer.sharesPart)) problems.push(`${what}.sharesPart: not a part of 1`);
+    if (offer.why !== 'vacant' && !LEFT_HOW.includes(offer.why as LeaveHow)) problems.push(`${what}.why: not a reason`);
+  }
+  for (const [what, application] of entriesById('player.applications', w.player.applications, problems)) {
+    postRefDamage(what, application, problems, numbers);
+    numbers(what, application, ['sinceDay', 'answersDay']);
+    const { refused } = application;
+    if (refused === undefined) continue;
+    numbers(`${what}.refused`, refused, ['day']);
+    if (isRecord(refused) && !REFUSALS.includes(refused.why as RefusalWhy)) problems.push(`${what}.refused.why: not a reason`);
+  }
+  for (const list of ['delegated', 'seenSetbacks'] as const) if (!isRecord(w.player[list])) problems.push(`player.${list}: not a record`);
+  for (const [key, left] of Object.entries<unknown>(w.player.delegated ?? {})) {
+    for (const what of ['hiring', 'funding']) {
+      if (!isRecord(left) || typeof left[what] !== 'boolean') problems.push(`player.delegated.${key}.${what}: neither true nor false`);
+    }
+  }
+  for (const [key, days] of Object.entries<unknown>(w.player.seenSetbacks ?? {})) {
+    if (!isRecord(days)) problems.push(`player.seenSetbacks.${key}: not a record`);
+    else numbers(`player.seenSetbacks.${key}`, days, Object.keys(days));
   }
 }
 
@@ -206,6 +280,7 @@ export function damageIn(w: World): string[] {
     if (!isRecord(company)) continue;
     teamDamage(`companies.${key}`, company, problems, numbers);
     if (company.challenge !== undefined) challengeDamage(`companies.${key}.challenge`, company.challenge, problems, numbers);
+    if (company.effects !== undefined) effectsDamage(`companies.${key}.effects`, company.effects, problems, numbers);
   }
   for (const [key, round] of Object.entries<unknown>(w.rounds)) {
     if (isRecord(round)) roundDamage(`rounds.${key}`, round, problems);
@@ -224,6 +299,7 @@ export function damageIn(w: World): string[] {
     postsDamage(`past.${key}.posts`, past.posts, problems, numbers);
   }
   for (const [key, posts] of Object.entries<unknown>(w.careers)) postsDamage(`careers.${key}`, posts, problems, numbers);
+  workDamage(w, problems, numbers);
   for (const list of ['met', 'everHeld', 'received'] as const) {
     if (w.player !== null && !isRecord(w.player[list])) problems.push(`player.${list}: not a record`);
   }

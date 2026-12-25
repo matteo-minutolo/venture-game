@@ -50,6 +50,8 @@ describe('a save', () => {
     ['a figure that is not one', (raw, id) => (raw.companies[id].history.revenue[3] = 'molto')],
     ['no first day', (raw, id) => delete raw.companies[id].history.from],
     ['a person not written whole', (raw) => (Object.values(raw.persons) as unknown[][]).find((row) => row.length === 12)!.pop()],
+    ['a family not written whole', (raw) => (Object.values(raw.families) as unknown[][])[0]!.pop()],
+    ['a family of nobody knows whom', (raw) => ((Object.values(raw.families) as unknown[][])[0]![1] = 'tutti')],
     ['a dead person not written whole', (raw) => (Object.values(raw.past) as unknown[][])[0]!.pop()],
   ])('is refused with %s', (_, damage) => {
     const raw = JSON.parse(text);

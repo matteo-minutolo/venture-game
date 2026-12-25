@@ -255,6 +255,8 @@ export interface Company {
   lastRoundId: Id | null;
   /** Something new is coming for its customers, or has overtaken it; absent otherwise (kept by longRun.ts). */
   challenge?: Challenge;
+  /** What setbacks have left behind and is still felt; absent if nothing (kept by setbacks.ts). */
+  effects?: LastingEffect[];
   /** Last 120 months. */
   history: MonthPoint[];
 }
@@ -271,6 +273,8 @@ export interface Challenge {
   fallen: boolean;
   /** How well the company has answered, 0..1: 0 it does nothing, 1 the fall never comes. */
   answer: number;
+  /** How much it spends on answering, of the two that are possible; absent if nothing (kept by setbacks.ts). */
+  effort?: 1 | 2;
 }
 
 export interface MonthPoint {
@@ -680,6 +684,16 @@ export interface PlayerState {
   longWorth: { day: Day; value: Cents }[];
   /** One point each 1 January, for ever, and whom it is about: a dynasty is played by several people. `abilities`: the five of that day. */
   careerHistory: { day: Day; personId: Id; fame: number; abilities: number[] }[];
+  /** What the player has been offered and what they have asked for, by the id of each (kept by jobs.ts). */
+  jobOffers: Record<Id, JobOffer>;
+  applications: Record<Id, Application>;
+  /** By company led: what it still does by itself. With no entry, everything (kept by mandate.ts). */
+  delegated: Record<Id, Delegation>;
+  /**
+   * By company, the last day on which each kind of setback has come up for the player, for it not to come
+   * again too soon; forgotten once it may (kept by setbacks.ts).
+   */
+  seenSetbacks: Record<Id, Record<string, Day>>;
 }
 
 /** A larger world would take minutes for a day; those of the game are of 1, and the tests go up to 25. */
@@ -746,6 +760,8 @@ export interface World {
   markets: Record<string, SectorMarket>;
   settings: Settings;
   attention: Attention;
+  /** The setbacks that wait for the player: those of the others are settled the day they come (kept by setbacks.ts). */
+  setbacks: Record<Id, Setback>;
   /** Who is real, in a world begun with a file of real names; absent in all the others. */
   identities?: Identities;
 }

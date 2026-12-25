@@ -2,6 +2,7 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { dayFromIso } from '../../src/engine/calendar';
 import { unpackColumns } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
+import type { SetbackDef } from '../../src/engine/datapack';
 import { stepMotionsDay } from '../../src/engine/governance';
 import { initialMarkets } from '../../src/engine/macro';
 import { salaryFor } from '../../src/engine/pay';
@@ -10,6 +11,7 @@ import { addRole } from '../../src/engine/roles';
 import { SAVE_VERSION } from '../../src/engine/save';
 import { stepRoundsDay } from '../../src/engine/rounds';
 import { addPlayer } from '../../src/engine/player';
+import { appointCeo } from '../../src/engine/team';
 import { insertAscending } from '../../src/engine/util';
 import { createWorld } from '../../src/engine/worldgen';
 import { ABILITIES } from '../../src/engine/types';
@@ -61,6 +63,7 @@ export function mkWorld(seed: number): World {
     markets: initialMarkets(pack, start),
     settings: { autoPauseOnDecision: true, pauseThreshold: 0.01 },
     attention: { motionIds: [], bidIds: [] },
+    setbacks: {},
   };
 }
 
@@ -325,4 +328,37 @@ export function runDays(
     resolved.push(...stepMotionsDay(w, aiVote));
   }
   return resolved;
+}
+
+/** Something that may happen, for the tests of those who only keep it. */
+export const FERMO: SetbackDef = {
+  id: 'fermo', area: 'operations', stages: ['growth', 'mature'], needs: [], weight: 1, prudent: 0,
+  options: [
+    { base: 0.7, always: [{ k: 'cash', monthsOfCosts: -0.5 }], good: [], bad: [{ k: 'growth', monthly: -0.01, months: 3 }] },
+    { base: 0.4, always: [], good: [{ k: 'quality', delta: 0.01 }], bad: [{ k: 'costs', factor: 1.05, months: 6 }] },
+  ],
+};
+
+/**
+ * One of everything that the working life of the player may leave in a world, as it is kept: the
+ * player leads the first company, which may be overtaken; an offer and two applications are about others.
+ */
+export function addWork(w: World): Company {
+  const [led, other, third] = w.companyIds.map((id) => w.companies[id]!).filter((c) => c.ceoId !== w.playerId);
+  const { day } = w;
+  w.pack.setbacks.push(FERMO);
+  appointCeo(w, led!, w.playerId!, 'dismissed');
+  led!.challenge = { sinceDay: day, fallsOn: day + 400, endsOn: day + 900, keep: 0.5, fallen: false, answer: 0.1, effort: 1 };
+  led!.effects = [{ from: day, until: day + 60, growthM: -0.01 }, { from: day, until: day + 90, costs: 1.05 }];
+  const setback = { id: w.nextId++, companyId: led!.id, def: FERMO.id, openedDay: day, deadlineDay: day + 14 };
+  w.setbacks[setback.id] = setback;
+  const player = w.player!;
+  const offer = { id: w.nextId++, companyId: other!.id, kind: 'ceo', area: null, payM: 5_000_00, sharesPart: 0.01, openedDay: day, expiresDay: day + 14, why: 'retired' } as const;
+  player.jobOffers[offer.id] = offer;
+  const asked = { id: w.nextId++, companyId: third!.id, kind: 'ceo', area: null, sinceDay: day, answersDay: day + 365 } as const;
+  const refused = { ...asked, id: w.nextId++, companyId: other!.id, answersDay: day, refused: { day, why: 'notHiring' } } as const;
+  for (const application of [asked, refused]) player.applications[application.id] = application;
+  player.delegated[led!.id] = { hiring: false, funding: true };
+  player.seenSetbacks[led!.id] = { [FERMO.id]: day };
+  return led!;
 }

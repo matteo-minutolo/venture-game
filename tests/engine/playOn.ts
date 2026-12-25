@@ -15,7 +15,7 @@ export interface AnyEngine {
 
 /** What versions after 8 have added to a world: left out, for it to be compared with one of version 8. */
 const ADDED_TO_WORLD = ['setbacks'];
-const ADDED_TO_PLAYER = ['jobOffers', 'applications', 'delegated'];
+const ADDED_TO_PLAYER = ['jobOffers', 'applications', 'delegated', 'seenSetbacks'];
 
 /** Everything there is in the world but its data pack and the number of its version. */
 export function fingerprintOf8(w: World): string {
@@ -49,9 +49,15 @@ function movesOf(w: World, n: number): Command[] {
   return moves;
 }
 
-/** Plays that many days of the save, saving and opening it again every so many: the world it comes to, and what the player was answered. */
-export function playOn(engine: AnyEngine, text: string, days: number, reloadEvery: number | null): { w: World; answers: Record<string, number> } {
+/**
+ * Plays that many days of the save, saving and opening it again every so many: the world it comes to, and what
+ * the player was answered. `first` is done to the world as soon as it is opened.
+ */
+export function playOn(
+  engine: AnyEngine, text: string, days: number, reloadEvery: number | null, first: (w: World) => void = () => {},
+): { w: World; answers: Record<string, number> } {
   let w = engine.deserialize(text);
+  first(w);
   const answers: Record<string, number> = {};
   for (let n = 1; n <= days; n++) {
     for (const command of movesOf(w, n)) {

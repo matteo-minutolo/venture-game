@@ -106,6 +106,10 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     netWorthHistory: [],
     longWorth: [],
     careerHistory: [],
+    jobOffers: {},
+    applications: {},
+    delegated: {},
+    seenSetbacks: {},
   };
   return person.id;
 }

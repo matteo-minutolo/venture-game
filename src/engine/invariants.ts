@@ -59,7 +59,10 @@ function checkIds(report: Report, what: string, ids: Id[], record: Record<Id, un
 /** The next id is above every one there is, or two things would come to have the same. */
 function checkIdsLeft(w: World, report: Report): void {
   let last = 0;
-  const records = [w.persons, w.past, w.families, w.companies, w.tombstones, w.funds, w.rounds, w.motions, w.player?.listings, w.player?.offers, w.player?.bids];
+  const records = [
+    w.persons, w.past, w.families, w.companies, w.tombstones, w.funds, w.rounds, w.motions, w.player?.listings, w.player?.offers, w.player?.bids,
+    w.player?.jobOffers, w.player?.applications, w.setbacks,
+  ];
   for (const record of records) for (const id in record) last = Math.max(last, Number(id));
   for (const { id } of w.news) last = Math.max(last, id);
   if (!(w.nextId > last)) report(`the next id is ${w.nextId}, and ${last} is taken`);

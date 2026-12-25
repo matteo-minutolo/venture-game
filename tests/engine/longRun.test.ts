@@ -61,7 +61,11 @@ describe('the first decades', () => {
       for (const w of [young, fresh]) aged(years, w);
       expect([ramp(young), marketGrowthLeft(young)], `year ${years}`).toEqual([ramp(fresh), marketGrowthLeft(fresh)]);
     }
-    expect({ ...young.pack.params.model.long, fromDay: null, ramp: [30, 60], marketsFade: [50, 100] }).toEqual(fresh.pack.params.model.long);
+    // But that nobody run by the game defends a company about to be overtaken, which came later (version 9).
+    const { overtaken, ...others } = young.pack.params.model.long;
+    expect(overtaken.answer.gameEffort).toBe(0);
+    const defended = { ...overtaken, answer: { ...overtaken.answer, gameEffort: 1 } };
+    expect({ ...others, overtaken: defended, fromDay: null, ramp: [30, 60], marketsFade: [50, 100] }).toEqual(fresh.pack.params.model.long);
     // Nothing to tell until it matters, and then it is told.
     const told = (years: number) => headerView(aged(years, young), WORLD).newRules;
     expect([told(5), told(29), told(30), told(31)]).toEqual([undefined, undefined, true, undefined]);

@@ -411,6 +411,17 @@ export interface LongParams {
     lossM: number;
     /** Part of that loss which the price discounts as soon as the signs are there. */
     foreseen: number;
+    /** What a company may do between the signs and the fall: something, or all it can. */
+    answer: {
+      /** All its costs grow by this part, with the smaller effort and with the greater... */
+      costs: [number, number];
+      /** ...and this much is added each month to how well it has answered, with an average head of product. */
+      perMonth: [number, number];
+      /** The effort of who is run by the game... */
+      gameEffort: 0 | 1 | 2;
+      /** ...with at least this many months of cash. */
+      gameRunwayMonths: number;
+    };
   };
   /** What makes idle money go round. */
   money: {
@@ -718,6 +729,8 @@ export interface FameParams {
   events: {
     ipo: number; soldWell: number; bankrupt: number; liquidated: number;
     dismissedCeo: number; dismissedExec: number; resignedInCrisis: number;
+    /** Leaving a post by one's own choice too soon (`JobParams.earlyLeaveDays`). */
+    leftEarly: number;
   };
   /** What a year brings: at the head of a healthy company, of one that doubled, among the richest. */
   yearly: { healthyCeo: number; doubled: number; richList: number };
@@ -731,6 +744,47 @@ export interface FameParams {
   chairShare: number;
   /** ...and to each executive. */
   execShare: number;
+}
+
+/** How the player comes by a post, and what whoever sits on a board is paid (see jobs.ts). */
+export interface JobParams {
+  /** Offers a year to somebody of one star of fame, and how many more for each star above. */
+  offersPerYear: number;
+  perFameStar: number;
+  /** Offers open at the same time. */
+  maxOpen: number;
+  /** For how many days an offer stands. */
+  offerDays: number;
+  /** [min, max] days in which a company answers an application. */
+  answerDays: [number, number];
+  /** What the Chair and an independent director earn, as a part of the pay of the CEO; the same for everybody. */
+  fee: { chair: number; independent: number };
+  /** The stages in which a company pays them. */
+  feeStages: Stage[];
+  /** Seats, chairs included, for which one person is paid; the others bring nothing. */
+  paidSeats: number;
+  /** [min, max] of what a CEO may ask to be paid, as a multiple of the usual pay. */
+  payBand: [number, number];
+  /** Leaving a post by one's own choice within so many days costs fame. */
+  earlyLeaveDays: number;
+  /** [min, max] of the price per share a CEO may ask for, as a multiple of what they think a share is worth. */
+  roundPrice: [number, number];
+}
+
+/** How often something happens that asks for a choice, and how it ends (see setbacks.ts). */
+export interface SetbackParams {
+  /** A year, in each company where the player has an operative post, and in each of the others. */
+  perYear: number;
+  worldPerYear: number;
+  /** How much the chance moves between nobody and the best, for the ability of who decides and for how well the area is led. */
+  byAbility: number;
+  byArea: number;
+  /** [min, max] of the chance. */
+  range: [number, number];
+  /** Chances from which a choice is open, and likely; below it is risky. */
+  words: [number, number];
+  /** Days to answer. */
+  days: number;
 }
 
 export interface Params {
@@ -797,6 +851,8 @@ export interface Params {
   team: TeamParams;
   fame: FameParams;
   abilities: AbilityParams;
+  jobs: JobParams;
+  setbacks: SetbackParams;
 }
 
 export interface DataPack {
@@ -814,6 +870,8 @@ export interface DataPack {
     fund: Record<Fund['kind'], string[]>;
   };
   params: Params;
+  /** What may happen in a company and ask for a choice; none: nothing ever does. */
+  setbacks: SetbackDef[];
 }
 
 /**
@@ -910,12 +968,14 @@ const ordered = (value: z.ZodType<number>) =>
 const positiveMoneyRange = ordered(positiveCount);
 const countRange = ordered(count);
 
+const stage = z.enum(['idea', 'seed', 'early', 'growth', 'mature', 'decline']);
+
 const worldgenInvestors = z.strictObject({
   weight: nonNegative,
   cash: positiveMoneyRange,
   ticketMin: positiveMoneyRange,
   ticketMax: positiveMoneyRange,
-  stages: z.array(z.enum(['idea', 'seed', 'early', 'growth', 'mature', 'decline'])).min(1),
+  stages: z.array(stage).min(1),
   anySectorProbability: fraction,
   sectors: ordered(positiveCount),
 });
@@ -1075,6 +1135,9 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
       afterYears: nonNegative, hazardY: fraction, perShare: nonNegative, hazardMax: fraction,
       warningMonths: countRange, keep: range, months: countRange,
       lossM: z.number().min(0).max(0.5), foreseen: fraction,
+      answer: z.strictObject({
+        costs: range, perMonth: range, gameEffort: z.union([z.literal(0), z.literal(1), z.literal(2)]), gameRunwayMonths: nonNegative,
+      }),
     }),
     money: z.strictObject({
       cashMonths: nonNegative, cashPart: fraction, spendFrom: money, spendY: fraction, fundYears: nonNegative, fundReturnY: fraction,
@@ -1182,7 +1245,7 @@ const fameSchema: z.ZodType<FameParams> = z.strictObject({
   worldgenListed: fraction,
   events: z.strictObject({
     ipo: change, soldWell: change, bankrupt: change, liquidated: change,
-    dismissedCeo: change, dismissedExec: change, resignedInCrisis: change,
+    dismissedCeo: change, dismissedExec: change, resignedInCrisis: change, leftEarly: change,
   }),
   yearly: z.strictObject({ healthyCeo: change, doubled: change, richList: change }),
   gainsShrinkAbove: z.number().min(0).lt(1),
@@ -1238,6 +1301,62 @@ const abilitySchema: z.ZodType<AbilityParams> = z.strictObject({
   }),
 });
 
+/** Around 1, which is allowed: what a figure may be, as a multiple of the usual one. */
+const around1 = z.tuple([z.number().positive().max(1), z.number().min(1)]);
+
+const jobSchema: z.ZodType<JobParams> = z.strictObject({
+  offersPerYear: nonNegative,
+  perFameStar: nonNegative,
+  maxOpen: count,
+  offerDays: positiveCount,
+  answerDays: countRange,
+  fee: z.strictObject({ chair: fraction, independent: fraction }),
+  feeStages: z.array(stage),
+  paidSeats: count,
+  payBand: around1,
+  earlyLeaveDays: count,
+  roundPrice: around1,
+});
+
+const setbackParamsSchema: z.ZodType<SetbackParams> = z.strictObject({
+  // More than one a month there cannot be.
+  perYear: z.number().min(0).max(12),
+  worldPerYear: z.number().min(0).max(12),
+  byAbility: fraction,
+  byArea: fraction,
+  range,
+  words: range,
+  days: positiveCount,
+});
+
+/** The bounds within which nothing that happens can shake a company, or make it. */
+const upToAYear = z.int().min(1).max(12);
+const setbackEffect: z.ZodType<SetbackEffect> = z.discriminatedUnion('k', [
+  z.strictObject({ k: z.literal('growth'), monthly: z.number().min(-0.03).max(0.03), months: upToAYear }),
+  z.strictObject({ k: z.literal('costs'), factor: z.number().min(0.95).max(1.1), months: upToAYear }),
+  z.strictObject({ k: z.literal('cash'), monthsOfCosts: z.number().min(-3).max(1) }),
+  z.strictObject({ k: z.literal('quality'), delta: z.number().min(-0.05).max(0.05) }),
+  z.strictObject({ k: z.literal('fame'), delta: z.number().min(-0.03).max(0.03) }),
+  z.strictObject({ k: z.literal('execLeaves') }),
+  z.strictObject({ k: z.literal('execPay'), factor: z.number().min(1).max(2) }),
+  z.strictObject({ k: z.literal('seekSale') }),
+]);
+
+const setbackSchema: z.ZodType<SetbackDef> = z
+  .strictObject({
+    id: text,
+    area: ability,
+    stages: z.array(stage).min(1),
+    needs: z.array(z.enum(SETBACK_NEEDS)),
+    weight: z.number().positive(),
+    options: z
+      .array(z.strictObject({ base: fraction, always: z.array(setbackEffect), good: z.array(setbackEffect), bad: z.array(setbackEffect) }))
+      .min(2)
+      .max(3),
+    prudent: count,
+  })
+  .refine(({ options, prudent }) => prudent < options.length, { error: 'the prudent option is none of its options' });
+
 const paramsSchema: z.ZodType<Params> = z.strictObject({
   initialCompanies: positiveCount,
   initialPersons: positiveCount,
@@ -1282,6 +1401,8 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   team: teamSchema,
   fame: fameSchema,
   abilities: abilitySchema,
+  jobs: jobSchema,
+  setbacks: setbackParamsSchema,
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({
@@ -1298,6 +1419,7 @@ const packSchema: z.ZodType<DataPack> = z.strictObject({
     fund: z.strictObject({ vc: names, pe: names, familyHolding: names }),
   }),
   params: paramsSchema,
+  setbacks: z.array(setbackSchema).refine((defs) => new Set(defs.map(({ id }) => id)).size === defs.length, { error: 'two setbacks have the same id' }),
 });
 
 /** Begins in lower case and does not end the sentence: it goes inside one. */

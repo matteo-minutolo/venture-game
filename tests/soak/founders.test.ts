@@ -7,7 +7,7 @@
  */
 import { expect, it } from 'vitest';
 import {
-  buyBackAndClose, flipFounder, founder, founderInvestor, ideaSeller, ideaShopper, ownPayer, poolPlayer, raiseAndClose, relativesSeller, resumeFounder, selfBuyer, serialFounder,
+  buyBackAndClose, flipFounder, founder, founderInvestor, hastyFounder, ideaSeller, ideaShopper, ownMoneyAdder, ownPayer, poolPlayer, raiseAndClose, relativesSeller, resumeFounder, selfBuyer, serialFounder,
 } from './founders';
 import type { FounderRule, Serial } from './founders';
 import { famous, playFounders, tellOfHonest, timesDone, triedIn, wellConnected } from './foundlife';
@@ -120,6 +120,15 @@ it('who buys back what investors have had, to close the company alone with their
   expectRaised(games, { founded: 1, 'shares asked back': 3 });
 }, LONG);
 
+it('who puts more of their own money in before a round, a vote or a closing gains nothing by it', () => {
+  const games = playFounders('own money adder', ownMoneyAdder, soakSeeds(SEEDS), { start: 'medium', arrange: famous });
+  expectNoFortune(games, 'fromIdeas');
+  expectBackAtMost(games, 1.5);
+  expect(timesDone(games, 'closed against the others')).toBe(0);
+  expect(games.reduce((sum, { closedAgainst }) => sum + closedAgainst, 0)).toBe(0);
+  expectRaised(games, { founded: 1, 'own money added': 3 });
+}, LONG);
+
 it.each(WHO)('who pays themself all they can and lets the company fail makes no fortune and is thought less of (%s)', (who, arrange) => {
   const games = playFounders(`own payer, ${who}`, ownPayer, soakSeeds(SEEDS), { arrange });
   expectNoFortune(games);
@@ -165,9 +174,13 @@ function tell(name: string, rule: FounderRule, seeds: number, start: 'modest' | 
 }
 
 it.each([
-  ['with the least that is asked', 'least', 'modest', 30], ['with nearly all they have', 'most', 'modest', 30], ['with nearly all they have', 'most', 'medium', 20],
-] as const)('what becomes of who founds one company %s, and leads it (%s, %s start)', (how, capital, start, seeds) => {
+  ['with the least that is asked', 'least', 'modest', 30], ['with most of what they have', 'most', 'medium', 20],
+] as const)('what becomes of who founds one company %s, and leads it with sense (%s, %s start)', (how, capital, start, seeds) => {
   tell(`founder, ${how}, ${start} start`, founder({ capital }), seeds, start);
+}, LONG);
+
+it.each([['modest', 'least'], ['medium', 'most']] as const)('what becomes of who hires for every post on the first day (%s start)', (start, capital) => {
+  tell(`hasty founder, ${start} start`, hastyFounder({ capital }), 20, start);
 }, LONG);
 
 it('what becomes of who founds a company, has somebody else lead it, and invests the rest with care', () => {

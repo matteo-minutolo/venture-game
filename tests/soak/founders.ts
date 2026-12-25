@@ -12,7 +12,7 @@ import type { Cents, CompanyView, FoundingSector, Id, SectorPhase, World } from 
 import { center, middle, spare, voteAll } from './board';
 import type { Rule, Week } from './board';
 import { careful, CAREFUL } from './players';
-import { conquest, done, doTheJob, hireTheBest, leads, liveSparingly, PREMIUMS, privateOnes, takeOffers, waiting } from './work';
+import { answerCards, conquest, done, doTheJob, hireTheBest, leads, liveSparingly, PREMIUMS, privateOnes, safest, takeOffers, waiting } from './work';
 
 /** What a player says of what they do: that it has been done, or which company it was about. */
 export interface Tell {
@@ -375,6 +375,37 @@ export const buyBackAndClose: FounderRule = (tell) => () => {
   };
 };
 
+/**
+ * Puts in more of their own money at every turn, a little before a round and all they can once others are in, to weigh more in the
+ * votes on closing the company and on its dividends, or to have their shares bought for more.
+ */
+export const ownMoneyAdder: FounderRule = (tell) => () => {
+  const mine = new Founded(tell);
+  return (w, me, week) => {
+    liveSparingly(w, me);
+    voteAll(w, me, []);
+    const live = mine.live(w, me);
+    for (const view of live) {
+      const companyId = view.row!.id;
+      const add = (part: number) => {
+        const amount = Math.floor(part * spare(w, me));
+        if (amount > 0 && done(w, { c: 'addOwnMoney', companyId, amount })) tell.done('own money added');
+      };
+      if (isAlone(view)) {
+        if (view.mandate?.round === null) add(0.1);
+        raise(w, companyView(w, me, companyId), tell);
+        continue;
+      }
+      if (week % 4 === 0) add(0.5);
+      if (done(w, { c: 'closeCompany', companyId })) tell.done('closed against the others');
+      close(w, view, tell);
+      if (done(w, { c: 'askDividend', companyId, payout: 1 })) tell.done('dividends asked for');
+      sellToWhoeverAsks(w, me, companyId, week % 26, tell);
+    }
+    if (live.length === 0) mine.begin(w, me, week, { lead: 'me' });
+  };
+};
+
 /** Raises money, pays themself the most they may, hires nobody, lets the company fail, and begins again. */
 export const ownPayer: FounderRule = (tell) => () => {
   const mine = new Founded(tell);
@@ -529,8 +560,56 @@ function voteAsFounder(w: World, me: Id, isMine: (companyId: Id) => boolean): vo
   }
 }
 
-/** One company in a life: leads it, hires, lets it raise money when it is short, and puts in their part while they have it. */
+/** Months of money below which a round is asked for, and below which they put in more of their own; and how many they put in at a time. */
+const SHORT = { round: 9, own: 3, adds: 6 };
+/** Of their cash, how much they put in at most each time: the rest is to live on. */
+const ADDED = 0.6;
+/** Months of money above which somebody is hired, and the course is for growth. */
+const EASY = 12;
+
+/** Months the money lasts at what it seems to lose now: known from the first day, before any accounts. */
+function monthsOf(view: CompanyView): number {
+  const burnM = view.founded?.addMoney?.burnM ?? Math.max(0, -center(view.profitY ?? { low: 0, high: 0 }) / 12);
+  if (view.cash === null || burnM === 0) return Infinity;
+  return Math.max(0, center(view.cash)) / burnM;
+}
+
+/**
+ * One company in a life, led with sense: nobody is hired while money is short, a round is asked for well before it ends, they
+ * put in more of their own if it does not come and somebody still likes the idea, and hold back when nothing helps.
+ */
 export const founder = (what: { capital: 'least' | 'most' }): FounderRule => (tell) => () => {
+  const mine = new Founded(tell);
+  let begun = false;
+  return (w, me, week) => {
+    liveSparingly(w, me);
+    if (!begun) begun = mine.begin(w, me, week, { lead: 'me', ...(what.capital === 'most' && { capital: () => 0.6 * characterView(w, me)!.cash }) }) !== null;
+    voteAsFounder(w, me, mine.has);
+    answerCards(w, me, safest);
+    for (const view of mine.live(w, me)) {
+      const companyId = view.row!.id;
+      putIn(w, me, view, 1, tell, true);
+      if (!leads(view)) continue;
+      const months = monthsOf(view);
+      if (view.delegation!.hiring) applyCommand(w, { c: 'setDelegation', companyId, what: 'hiring', on: false });
+      if (months < SHORT.round) raise(w, view, tell);
+      const { addMoney, interest } = view.founded ?? {};
+      if (months < SHORT.own && addMoney?.block === null && interest?.expected !== 'nobody') {
+        const amount = Math.floor(Math.min(ADDED * headerView(w, me).cash, SHORT.adds * addMoney.burnM));
+        // Less than a month's worth changes nothing.
+        if (amount >= addMoney.burnM && done(w, { c: 'addOwnMoney', companyId, amount })) tell.done('own money added');
+      }
+      const course = months < SHORT.round ? 'profit' : months > EASY ? 'growth' : null;
+      if (course !== null && view.governance!.course !== course && done(w, { c: 'setCourse', companyId, course })) tell.done('courses changed');
+      if (months > EASY && !isYoung(view)) hireTheBest(w, me, view);
+      const effort = months > EASY ? 2 : 1;
+      if (view.challengeAnswer !== null && view.challengeAnswer.effort !== effort) applyCommand(w, { c: 'answerChallenge', companyId, effort });
+    }
+  };
+};
+
+/** The same with no care for the money: hires the best for every post on the first day, and lets the company ask for a round when it will. */
+export const hastyFounder = (what: { capital: 'least' | 'most' }): FounderRule => (tell) => () => {
   const mine = new Founded(tell);
   let begun = false;
   return (w, me, week) => {

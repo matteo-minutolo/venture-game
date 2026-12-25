@@ -53,8 +53,10 @@ function majorityOf(w: World, view: CompanyView): number {
 /** Months a company goes on with the money it has, as far as they can tell; null for who is not told. */
 export function monthsLeft({ cash, profitY }: CompanyView): number | null {
   if (cash === null || profitY === null) return null;
-  const loss = -middle(profitY) / 12;
-  return loss <= 0 && middle(cash) > 0 ? Infinity : middle(cash) / Math.max(1, loss);
+  // Not `middle`, for which a loss is nothing.
+  if (center(cash) <= 0) return 0;
+  const loss = -center(profitY) / 12;
+  return loss <= 0 ? Infinity : center(cash) / loss;
 }
 
 /** The first sliver, which opens the accounts, and how many companies are looked at for each one wanted. */

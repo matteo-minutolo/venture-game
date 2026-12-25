@@ -8,12 +8,15 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { abilityOf, originOf } from '../../src/engine/abilities';
+import { syncBoard } from '../../src/engine/board';
+import { holdersOf, transferShares } from '../../src/engine/captable';
 import { unpackColumns } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { totalCash } from '../../src/engine/ledger';
 import { ABILITIES_FOR_OLD_GAMES, BOARD_FOR_OLD_GAMES, KNOWLEDGE_FOR_OLD_GAMES } from '../../src/engine/migrations/abilities';
-import { addPlayer } from '../../src/engine/player';
+import { addPlayer, applyCommand } from '../../src/engine/player';
+import { onPlayerPurchase } from '../../src/engine/playerBooks';
 import { deserialize, problemsInSave, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import { ABILITIES } from '../../src/engine/types';
@@ -198,3 +201,36 @@ it('writes whatever a person has, and reads it back in the same order', () => {
   expect(JSON.stringify(deserialize(JSON.stringify(w)))).toBe(JSON.stringify(w));
 });
 /* eslint-enable @typescript-eslint/no-explicit-any */
+
+/**
+ * Whom 9e248bf puts at the head of each company when the player, given six tenths of it, has its CEO
+ * removed: by a script that did the same with that engine. 197 and the two 253 had gone another way.
+ */
+const NEW_CEOS: [string, Record<number, number>][] = [
+  ['v6-f0413f1.vgsave', { 123: 1580, 197: 1614, 253: 1233 }],
+  [V7, { 97: 824, 253: 1036 }],
+];
+
+it.each(NEW_CEOS)('%s: a company whose board the player has come to control takes the CEO it would have taken', (name, expected) => {
+  const saved = deserialize(textOf(name));
+  for (const [key, ceoId] of Object.entries(expected)) {
+    const w = structuredClone(saved);
+    const c = w.companies[Number(key)]!;
+    const player = w.playerId!;
+    const former = c.ceoId;
+    let missing = Math.ceil(c.sharesOutstanding * 0.6) - (c.shares[player] ?? 0);
+    for (const { holderId, shares } of holdersOf(w, c.id)) {
+      if (holderId === player || missing <= 0) continue;
+      transferShares(w, c.id, holderId, player, Math.min(missing, shares));
+      missing -= shares;
+    }
+    syncBoard(w, c);
+    onPlayerPurchase(w, player, c.id, 100_000_00);
+    expect(applyCommand(w, { c: 'proposeMotion', companyId: c.id, kind: 'replaceCeo' })).toEqual({ ok: true });
+    for (let day = 0; day < 200 && c.ceoId === former; day++) {
+      for (const motionId of [...c.pendingMotionIds]) applyCommand(w, { c: 'castVote', motionId, vote: 'yes' });
+      advanceDays(w, 1);
+    }
+    expect(c.ceoId, `company ${key}`).toBe(ceoId);
+  }
+}, 120_000);

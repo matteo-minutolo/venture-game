@@ -10,7 +10,7 @@ import { addMonths } from './calendar';
 import { fameOf } from './fame';
 import { runwayMonths } from './financials';
 import {
-  addBacker, aiVote, deferItem, holderFavours, isDecidingExit, isInTrouble, openMotion, pendingMotions, poorIsEnough,
+  addBacker, aiVote, deferItem, holderFavours, isCandidacy, isDecidingExit, isInTrouble, openMotion, pendingMotions, poorIsEnough,
 } from './governance';
 import { abilityStars } from './knowledge';
 import { canStillOffer } from './mna';
@@ -48,8 +48,9 @@ const answer = (yes: boolean) => (yes ? 'yes' : 'no');
 
 /**
  * The vote of a director run by the game. Null (they say nothing) for the player,
- * and for whoever sits in the player's right until the player has voted: then they
- * vote the same.
+ * and for whoever sits in the player's right beside them until the player has voted:
+ * then they vote the same. Where the player has left the room to them, they vote as
+ * whoever sits in anybody else's right.
  *
  * Whoever leads the company, and whoever sits in their right, is against their own
  * removal whatever they think of themself: nobody learns from that vote how good
@@ -63,7 +64,7 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
   const player = w.playerId;
   if (player !== null) {
     if (directorId === player || w.persons[directorId]?.isPlayer === true) return null;
-    if (seat.holderId === player) return m.votes[player] ?? null;
+    if (seat.holderId === player && seatOf(c, player) !== null) return m.votes[player] ?? null;
   }
   const { board } = w.pack.params.team;
   switch (m.kind) {
@@ -73,13 +74,15 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
       return 'yes';
     case 'electChair': {
       const candidate = m.payload.personId!;
-      const chair = c.board?.chairId ?? null;
+      // Whoever stands for an empty chair is weighed against who the game would have put there.
+      const chair = c.board?.chairId ?? (isCandidacy(m) ? chairCandidate(w, c) : null);
       return answer(fameOf(w, candidate) >= fameOf(w, chair ?? candidate));
     }
     case 'acquire':
       return answer(canStillOffer(w, c.id, m.payload.targetId!, m.payload.premiumPermille!));
     case 'replaceCeo':
       if (directorId === c.ceoId || seat.holderId === c.ceoId) return 'no';
+      if (isMuchBetter(w, c, m.payload.successorId, seat.holderId ?? directorId)) return 'yes';
       if (seat.holderId !== null) return answer(holderFavours(w, c, m, seat.holderId));
       return answer(mid(abilityStars(w, directorId, c.ceoId, 'lead')) < board.poorCeoStars && poorIsEnough(w, c));
     case 'capitalIncrease':
@@ -96,6 +99,23 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
     case 'revokeIndependent':
       return null;
   }
+}
+
+/**
+ * Whether the successor an item names, if any, looks to `eyes` so much better at leading
+ * than who leads the company that they would have the change even in good times. Who is
+ * named themself looks as everybody does: what they think of themself would tell too much.
+ */
+function isMuchBetter(w: World, c: Company, successorId: Id | undefined, eyes: Id): boolean {
+  if (successorId === undefined || w.persons[successorId]?.deathDay !== null) return false;
+  const looks = (personId: Id) => mid(abilityStars(w, eyes === successorId ? WORLD : eyes, personId, 'lead'));
+  return looks(successorId) >= looks(c.ceoId) + w.pack.params.team.board.betterCeoStars;
+}
+
+/** The directors run by the game who would vote for the item: they ask for it, if its Chair would put it off. Ascending. */
+export function wouldBack(w: World, m: Motion): Id[] {
+  const seats = w.companies[m.companyId]?.board?.seats ?? [];
+  return seats.map((seat) => seat.personId).filter((id) => aiBoardVote(w, m, id) === 'yes').sort((a, b) => a - b);
 }
 
 /** How whoever is run by the game votes: a shareholder out of their own interest, a director as directors do. */
@@ -149,7 +169,7 @@ function openItems(w: World, c: Company, pending: Set<MotionKind>, rejections: R
  * begins today and that it would vote against. The other directors run by the game who
  * are for it ask, then and there, that it be voted (`Motion.backers`): with whoever put
  * it on the table and their delegates, if they are most of those who sit the Chair may
- * not. A Chair who is the player, or sits in the player's right, is left to decide.
+ * not. A Chair who is the player, or sits in the player's right beside them, is left to decide.
  */
 function deferItems(w: World, c: Company): void {
   const chair = c.board!.chairId;
@@ -157,7 +177,7 @@ function deferItems(w: World, c: Company): void {
   for (const m of pendingMotions(w, c.id)) {
     if (m.body !== 'board' || m.status !== 'open' || m.votingFromDay !== w.day || m.deferredOnce) continue;
     if (aiBoardVote(w, m, chair) !== 'no') continue;
-    for (const { personId } of c.board!.seats) if (aiBoardVote(w, m, personId) === 'yes') addBacker(w, m.id, personId);
+    for (const personId of wouldBack(w, m)) addBacker(w, m.id, personId);
     deferItem(w, m.id, chair);
   }
 }

@@ -10,7 +10,7 @@ import { holdersOf } from './captable';
 import { isKin } from './people';
 import { playerEscrow } from './playerBooks';
 import { netWorth } from './rankings';
-import { directorsOf, seatOf } from './roles';
+import { directorsOf } from './roles';
 import { ABILITIES } from './types';
 import type { Ability, Cents, Company, Day, Id, World } from './types';
 
@@ -30,7 +30,7 @@ interface AtTheTop {
 function atTheTop(c: Company): AtTheTop[] {
   const found: AtTheTop[] = [{ personId: c.ceoId, ability: 'lead', share: 1, sinceDay: c.ceoSinceDay }];
   const chairId = c.board?.chairId ?? null;
-  if (chairId !== null) found.push({ personId: chairId, ability: 'lead', share: CHAIR_SHARE, sinceDay: seatOf(c, chairId)!.sinceDay });
+  if (chairId !== null) found.push({ personId: chairId, ability: 'lead', share: CHAIR_SHARE, sinceDay: c.board!.chairSinceDay! });
   for (const ability of ABILITIES) {
     const exec = ability === 'lead' ? null : c.execs[ability];
     if (exec !== null) found.push({ personId: exec.personId, ability, share: 1, sinceDay: exec.sinceDay });
@@ -62,11 +62,14 @@ function grewIt(w: World, c: Company): AtTheTop[] {
   return atTheTop(c).filter(({ sinceDay }) => sinceDay <= since);
 }
 
-/** Each 1 January: growth that lasted. */
+/** Each 1 January: growth that lasted. It teaches once, however many companies of theirs have grown. */
 export function stepSuccessYear(w: World): void {
+  const taught = new Set<string>();
   for (const id of w.companyIds) {
     for (const { personId, ability, share } of grewIt(w, w.companies[id]!)) {
       raisePotential(w, personId, ability, share);
+      if (taught.has(`${personId}:${ability}`)) continue;
+      taught.add(`${personId}:${ability}`);
       learn(w, personId, ability, w.pack.params.abilities.success.learn);
     }
   }
@@ -87,10 +90,14 @@ export function onSaleOrListing(w: World, c: Company, buyerId: Id | null): void 
   }
 }
 
-/** The company has gone bankrupt: something is learnt from that too. To be called while it still says who was at its top. */
+/**
+ * The company has gone bankrupt: who ran it learns something from that too, not who only chaired
+ * it, or a year in ten chairs could teach more than any company one leads. To be called while it
+ * still says who was at its top.
+ */
 export function onBankruptcy(w: World, c: Company): void {
   const { failureLearn } = w.pack.params.abilities.success;
-  for (const { personId, ability } of atTheTop(c)) learn(w, personId, ability, failureLearn);
+  for (const { personId, ability, share } of atTheTop(c)) if (share === 1) learn(w, personId, ability, failureLearn);
 }
 
 /**

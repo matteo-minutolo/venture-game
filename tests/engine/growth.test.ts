@@ -1,7 +1,7 @@
 /** How abilities grow with work and with successes that are real, and how they fade with age. */
 import { describe, expect, it } from 'vitest';
 import { abilityOf, learn, raisePotential, stepAbilitiesYear } from '../../src/engine/abilities';
-import { setChair } from '../../src/engine/board';
+import { leaveSeat, setChair } from '../../src/engine/board';
 import { addMonths, dayFromIso } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { checkInvariants } from '../../src/engine/invariants';
@@ -34,6 +34,15 @@ function fill(w: World, c: Company): Id[] {
     c.execs[area] = { personId: id, sinceDay: c.ceoSinceDay, salaryM: 0 };
     addRole(w, { personId: id, companyId: c.id, kind: 'cLevel', area, sinceDay: c.ceoSinceDay });
     return id;
+  });
+}
+
+/** Somebody who chairs, or only sits on, that many boards, and leads a company too if asked. */
+function onBoards(w: World, id: Id, n: number, o: { chairs?: boolean; stage?: Company['stage'] } = {}): Company[] {
+  return Array.from({ length: n }, () => {
+    const c = mkCompany(w, { ceoId: rising(w).id, stage: o.stage ?? 'growth' });
+    mkBoard(w, c, [id], o.chairs === true ? id : undefined);
+    return c;
   });
 }
 
@@ -137,8 +146,68 @@ describe('experience', () => {
     for (let i = 0; i < 100; i++) setChair(w, c, i % 2 === 0 ? other : one);
     expect(nowOf(w, one)).toBe(0.4);
     yearAtWork(w);
-    expect(nowOf(w, one)).toBeCloseTo(0.42, 9);
+    // A year of a seat, and the last month of it as the Chair they are again: never more.
+    expect(nowOf(w, one)).toBeCloseTo(0.4 + 0.4 * (0.02 + 0.03 * 31 / 365), 4);
     expect(nowOf(w, other)).toBeCloseTo(0.408, 9);
+  });
+
+  it('many posts never teach in a year more than leading one company, to the player and to anybody else', () => {
+    for (const player of [true, false]) {
+      const led = (n: number, o: { chairs?: boolean; stage?: Company['stage'] }, leads = false) => {
+        const w = player ? withPlayer('large') : mkWorld(1);
+        const id = player ? w.playerId! : rising(w).id;
+        w.persons[id]!.abilities = [...ABILITIES.map(() => 0.4), ...ABILITIES.map(() => 0.8)];
+        if (leads) fill(w, mkCompany(w, { ceoId: id, stage: o.stage ?? 'growth' }));
+        onBoards(w, id, n, o);
+        yearAtWork(w);
+        return nowOf(w, id);
+      };
+      for (const stage of ['growth', 'seed'] as const) {
+        const ceo = led(0, { stage }, true);
+        expect(ceo).toBeCloseTo(stage === 'seed' ? 0.46 : 0.44, 9);
+        expect(led(10, { stage, chairs: true })).toBe(ceo);
+        expect(led(20, { stage })).toBe(ceo);
+        // Beside leading a company there is no time left to learn it better.
+        expect(led(4, { stage, chairs: true }, true)).toBe(ceo);
+        // The first at its own rate, each of the others by the attention it takes: a sixth, or a twelfth, of a CEO's.
+        const [chair, seat] = [{ stage, chairs: true }, { stage }];
+        const ofCeo = (part: number) => 0.4 + (ceo - 0.4) * part;
+        expect(led(1, chair)).toBeCloseTo(ofCeo(0.5), 3);
+        expect(led(2, chair)).toBeCloseTo(ofCeo(0.5 + 1 / 6), 3);
+        expect(led(3, chair)).toBeCloseTo(ofCeo(0.5 + 2 / 6), 3);
+        expect(led(1, seat)).toBeCloseTo(ofCeo(0.2), 3);
+        expect(led(4, seat)).toBeCloseTo(ofCeo(0.2 + 3 / 12), 3);
+      }
+    }
+  });
+
+  it('nor by leaving them one at a time, in whatever order, and the year is not lost by leaving either', () => {
+    for (const order of [1, -1]) {
+      const w = mkWorld(1);
+      const { id } = rising(w);
+      const boards = [...onBoards(w, id, 5, { chairs: true }), ...onBoards(w, id, 8)];
+      // The last leaves before the year ends.
+      w.day = dayFromIso('2027-12-10');
+      for (const c of order === 1 ? boards : boards.reverse()) {
+        leaveSeat(w, c, id);
+        w.day += 1;
+      }
+      const left = nowOf(w, id);
+      expect(left).toBeLessThanOrEqual(0.44);
+      // A little less: thirteen lessons are each rounded down, and each closes a part of the distance left.
+      expect(left).toBeGreaterThan(0.435);
+    }
+  });
+
+  it('who leads a company and sits on its board learns one year, whichever they leave first', () => {
+    const w = mkWorld(1);
+    const boss = rising(w).id;
+    const c = mkCompany(w, { ceoId: boss, stage: 'growth' });
+    fill(w, c);
+    mkBoard(w, c, [boss], boss);
+    w.day = dayFromIso('2027-12-31');
+    clearCompanyRoles(w, c);
+    expect(nowOf(w, boss)).toBeCloseTo(0.4 + 0.04 * 364 / 365, 3);
   });
 
   it('counts the months a new world lives before the game begins', () => {
@@ -257,11 +326,29 @@ describe('a company that grew', () => {
     expect(w.persons[boss]!.raises!.n).toBe(3);
   });
 
+  it('that did so together with ten others teaches whoever chairs them all what one does', () => {
+    const learnt = (n: number) => {
+      const w = mkWorld(1);
+      const { id } = rising(w);
+      for (let i = 0; i < n; i++) {
+        const { c } = tripled(undefined, undefined, w);
+        mkBoard(w, c, [id], id);
+        c.board!.seats[0]!.sinceDay = c.ceoSinceDay;
+        c.board!.chairSinceDay = c.ceoSinceDay;
+      }
+      stepSuccessYear(w);
+      return nowOf(w, id);
+    };
+    expect(learnt(1)).toBeGreaterThan(0.4);
+    expect(learnt(10)).toBe(learnt(1));
+  });
+
   it('raises its executives in their own area, and its Chair by half as much', () => {
     const { w, c, execs } = tripled();
     const [chair, director] = [rising(w, 0.4, 0.5).id, rising(w, 0.4, 0.5).id];
     mkBoard(w, c, [chair, director], chair);
     for (const seat of c.board!.seats) seat.sinceDay = c.ceoSinceDay;
+    c.board!.chairSinceDay = c.ceoSinceDay;
     stepSuccessYear(w);
     AREAS.forEach((area, i) => {
       expect(maxOf(w, execs[i]!, area), area).toBeCloseTo(0.85, 9);
@@ -325,6 +412,14 @@ describe('a company that grew', () => {
     expect(nowOf(w, execs[0]!, 'finance')).toBeCloseTo(0.44, 9);
     expect(maxOf(w, boss)).toBe(0.6);
     expect(w.persons[boss]!.raises).toBeUndefined();
+  });
+
+  it('a bankruptcy teaches who ran the company, not who only chaired it: ten chairs would teach ten times', () => {
+    const w = mkWorld(1);
+    const { id } = rising(w);
+    w.day = NEW_YEAR;
+    for (const c of onBoards(w, id, 10, { chairs: true })) endCompany(w, c.id, 'bankrupt');
+    expect(nowOf(w, id)).toBe(0.4);
   });
 });
 

@@ -27,7 +27,7 @@ import { settleDeath, stepPeopleYear, stepSpendingYear } from './people';
 import { stepPlayerDay, stepPlayerMonth } from './player';
 import { hasOpenRound, maybeProposeRound, openRound, stepRoundsDay } from './rounds';
 import {
-  appointCeo, leaveAllPosts, mayChangeCourse, refillTalent, setCourse, stepCoursesQuarter, stepTeamMonth,
+  appointCeo, leaveAllPosts, mayChangeCourse, refillTalent, setCourse, stepCoursesQuarter, stepTeamMonth, wouldLead,
 } from './team';
 import { rolesOf, stepExperienceYear } from './roles';
 import { stepSuccessYear } from './success';
@@ -74,7 +74,12 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
     case 'replaceCeo':
       // Voted against somebody who has gone since: it is not the successor's to answer for.
       if (namesFormerCeo(company, m)) voidMotion(w, m, 'ceoChanged');
-      else appointCeo(w, company, null, 'dismissed');
+      else {
+        // Whoever was named may have died, or found another post, since: then the company chooses as it always does.
+        const named = m.payload.successorId ?? null;
+        const comes = named !== null && wouldLead(w, company, named);
+        appointCeo(w, company, comes ? named : null, 'dismissed', comes ? null : named);
+      }
       break;
     case 'liquidation':
       endCompany(w, company.id, 'liquidated');

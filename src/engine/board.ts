@@ -208,8 +208,9 @@ function takeSeat(w: World, c: Company, personId: Id): void {
   if (board === null || seat === undefined) return;
   const wasChair = board.chairId === personId;
   board.seats = board.seats.filter((other) => other.personId !== personId);
-  if (wasChair) [board.chairId, board.chairSinceDay] = [null, null];
+  // While the board still says since when they chaired it: what that taught them depends on it.
   removeRole(w, personId, c.id, wasChair ? 'chair' : 'director');
+  if (wasChair) [board.chairId, board.chairSinceDay] = [null, null];
   unseat(w, c, personId);
   if (w.playerId !== null && isSeatOf(seat, w.playerId)) tellSeat(w, c, w.playerId, -1);
 }
@@ -224,16 +225,57 @@ function takeSeat(w: World, c: Company, personId: Id): void {
 export function leaveSeat(w: World, c: Company, personId: Id): void {
   const seat = seatOf(c, personId);
   if (seat === null) return;
-  const said = pendingMotions(w, c.id)
-    .filter((m) => m.body === 'board' && m.votes[personId] !== undefined)
-    .map((m) => [m, m.votes[personId]!] as const);
+  const said = saidBy(w, c, personId);
   takeSeat(w, c, personId);
-  const { holderId, kind } = seat;
+  const { holderId } = seat;
   if (holderId === null || holderId !== controllerOf(c.shares, c.sharesOutstanding) || !isBoardVoting(w, c)) return;
   if (seatsOf(c, holderId) >= rightsOnFrozen(c, seatClaims(w, c), holderId)) return;
+  replace(w, c, seat, said);
+}
+
+/** How the director has voted on the items of the board not carried out yet. */
+function saidBy(w: World, c: Company, personId: Id): [Motion, 'yes' | 'no'][] {
+  return pendingMotions(w, c.id).flatMap((m) => {
+    const vote = m.body === 'board' ? m.votes[personId] : undefined;
+    return vote === undefined ? [] : [[m, vote] as [Motion, 'yes' | 'no']];
+  });
+}
+
+/** Somebody else takes the seat that has just been left, in the same right, and has said what the one before had. */
+function replace(w: World, c: Company, { personId, kind, holderId }: Seat, said: [Motion, 'yes' | 'no'][]): void {
   const next = recruitDirector(w, c, personId);
   sit(w, c, next, kind, holderId);
   for (const [m, vote] of said) if (m.status === 'open') m.votes[next] = vote;
+}
+
+/**
+ * A director who is well but no longer wants to sit leaves the seat, and the chair with
+ * it. One that is nobody's by right stays vacant; one held in a right goes at once to
+ * somebody else sent in that right, even during a vote: left vacant, it would come back
+ * to who has just left it. False if they do not sit there.
+ */
+export function resignSeat(w: World, c: Company, personId: Id): boolean {
+  const seat = seatOf(c, personId);
+  if (seat === null) return false;
+  const said = saidBy(w, c, personId);
+  takeSeat(w, c, personId);
+  if (seat.holderId !== null) replace(w, c, seat, said);
+  return true;
+}
+
+/** The Chair goes back to a plain seat, and the board has no Chair until it elects one. False if they do not chair it. */
+export function resignChair(w: World, c: Company, personId: Id): boolean {
+  const { board } = c;
+  if (board === null || board.chairId !== personId) return false;
+  backToSeat(w, c, personId);
+  [board.chairId, board.chairSinceDay] = [null, null];
+  return true;
+}
+
+/** Whoever chaired the board is a plain director again, since the day they sat down. */
+function backToSeat(w: World, c: Company, personId: Id): void {
+  removeRole(w, personId, c.id, 'chair');
+  addRole(w, { personId, companyId: c.id, kind: 'director', area: null, sinceDay: seatOf(c, personId)!.sinceDay });
 }
 
 /** Leaves every seat the person has, on every board, and every chair. */
@@ -258,6 +300,11 @@ function canBeSent(w: World, c: Company, personId: Id): boolean {
   return seats < w.pack.params.team.board.maxSeats;
 }
 
+/** Whether somebody run by the game would take a seat there: alive, not seated there already, and free to be sent to one more board. */
+export function wouldSit(w: World, c: Company, personId: Id): boolean {
+  return isLiving(w, personId) && personId !== w.playerId && seatOf(c, personId) === null && canBeSent(w, c, personId);
+}
+
 /**
  * Somebody for a seat: the most famous of a few people open to a post, drawn at
  * random, who may be sent to one more board and do not sit there already; somebody
@@ -266,9 +313,7 @@ function canBeSent(w: World, c: Company, personId: Id): boolean {
 export function recruitDirector(w: World, c: Company, butNot: Id | null = null): Id {
   let best: Id | null = null;
   for (const id of drawDistinct(w, w.talent, w.pack.params.team.candidatesPerSearch)) {
-    // Whoever died today may still be among them.
-    if (!isLiving(w, id) || id === w.playerId || id === butNot || seatOf(c, id) !== null) continue;
-    if (!canBeSent(w, c, id)) continue;
+    if (id === butNot || !wouldSit(w, c, id)) continue;
     const [fame, most] = [fameOf(w, id), fameOf(w, best)];
     if (best === null || fame > most || (fame === most && id < best)) best = id;
   }
@@ -328,14 +373,9 @@ export function setChair(w: World, c: Company, personId: Id): boolean {
   const { board } = c;
   const seat = seatOf(c, personId);
   if (board === null || seat === null || board.chairId === personId || !canChair(w, c, personId)) return false;
-  const post = { companyId: c.id, area: null };
-  const former = board.chairId;
-  if (former !== null) {
-    removeRole(w, former, c.id, 'chair');
-    addRole(w, { ...post, personId: former, kind: 'director', sinceDay: seatOf(c, former)!.sinceDay });
-  }
+  if (board.chairId !== null) backToSeat(w, c, board.chairId);
   removeRole(w, personId, c.id, 'director');
-  addRole(w, { ...post, personId, kind: 'chair', sinceDay: seat.sinceDay });
+  addRole(w, { personId, companyId: c.id, kind: 'chair', area: null, sinceDay: seat.sinceDay });
   [board.chairId, board.chairSinceDay] = [personId, w.day];
   return true;
 }

@@ -6,6 +6,7 @@ import { EFFECT_BOUNDS } from './datapack';
 import type { AbilityParams } from './datapack';
 import { THRESHOLDS } from './governance';
 import { identityProblems } from './identities';
+import { REST_DAYS } from './jobs';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
 import type { LeaveHow, Motion, RefusalWhy, RoleKind, VoidWhy, World } from './types';
 
@@ -88,7 +89,7 @@ const MOST_EFFECT_DAYS = 31 * (EFFECT_BOUNDS.months + 1);
 
 /** What setbacks have left behind in a company: the month reads it all. */
 function effectsDamage(what: string, effects: unknown, today: number, problems: string[], numbers: Numbers): void {
-  if (!Array.isArray(effects) || effects.length === 0) {
+  if (!Array.isArray(effects)) {
     problems.push(`${what}: not a list of something`);
     return;
   }
@@ -111,7 +112,14 @@ function effectsDamage(what: string, effects: unknown, today: number, problems: 
 }
 
 const LEFT_HOW: readonly LeaveHow[] = ['dismissed', 'laidOff', 'resigned', 'poached', 'retired', 'died'];
-const REFUSALS: readonly RefusalWhy[] = ['betterCandidate', 'notHiring'];
+const REFUSALS: readonly (RefusalWhy | 'withdrawn')[] = ['betterCandidate', 'notHiring', 'withdrawn'];
+/** Days for which an application may wait and then be remembered: a year for each. */
+const MOST_APPLICATION_DAYS = 2 * REST_DAYS;
+
+/** The most that any post pays a month at the figures of the pack: that of whoever has five stars. */
+function mostPay({ pack: { params: { team: { ceoPayM, execSalaryM, salaryPerStar } } } }: World): number {
+  return Math.max(...Object.values(ceoPayM), ...Object.values(execSalaryM)) * (1 + 5 * salaryPerStar);
+}
 
 /** Which post an offer or an application is about: an area for an executive, and for nobody else. */
 function postRefDamage(what: string, post: Record<string, unknown>, problems: string[], numbers: Numbers): void {
@@ -143,20 +151,30 @@ function workDamage(w: World, problems: string[], numbers: Numbers): void {
     if (!w.pack.setbacks.some(({ id }) => id === setback.def)) problems.push(`${what}.def: no such setback`);
   }
   if (w.player === null) return;
+  const { offerDays } = w.pack.params.jobs;
+  const within = (what: string, record: Record<string, unknown>, field: string, least: number, most: number) => {
+    const n = record[field] as number;
+    if (!Number.isSafeInteger(n) || n < least || n > most) problems.push(`${what}.${field}: ${String(n)} is not a whole number from ${least} to ${most}`);
+  };
   for (const [what, offer] of entriesById('player.jobOffers', w.player.jobOffers, problems)) {
     postRefDamage(what, offer, problems, numbers);
-    numbers(what, offer, ['payM', 'sharesPart', 'openedDay', 'expiresDay']);
+    numbers(what, offer, ['sharesPart']);
+    within(what, offer, 'payM', 0, mostPay(w));
+    within(what, offer, 'openedDay', w.day - offerDays, w.day);
+    within(what, offer, 'expiresDay', w.day, w.day + offerDays);
     // After the issue: the whole of it would be an issue without end.
     if (!isPart(offer.sharesPart) || offer.sharesPart === 1) problems.push(`${what}.sharesPart: not a part of 1`);
     if (offer.why !== 'vacant' && !LEFT_HOW.includes(offer.why as LeaveHow)) problems.push(`${what}.why: not a reason`);
   }
   for (const [what, application] of entriesById('player.applications', w.player.applications, problems)) {
     postRefDamage(what, application, problems, numbers);
-    numbers(what, application, ['sinceDay', 'answersDay']);
+    within(what, application, 'sinceDay', w.day - MOST_APPLICATION_DAYS, w.day);
+    within(what, application, 'answersDay', w.day - MOST_APPLICATION_DAYS, w.day + MOST_APPLICATION_DAYS);
     const { refused } = application;
     if (refused === undefined) continue;
-    numbers(`${what}.refused`, refused, ['day']);
-    if (isRecord(refused) && !REFUSALS.includes(refused.why as RefusalWhy)) problems.push(`${what}.refused.why: not a reason`);
+    if (isRecord(refused)) within(`${what}.refused`, refused, 'day', w.day - REST_DAYS, w.day);
+    else problems.push(`${what}.refused: not a record`);
+    if (isRecord(refused) && !REFUSALS.includes(refused.why as RefusalWhy | 'withdrawn')) problems.push(`${what}.refused.why: not a reason`);
   }
   if (!isRecord(w.player.delegated)) problems.push('player.delegated: not a record');
   for (const [key, left] of Object.entries<unknown>(w.player.delegated ?? {})) {

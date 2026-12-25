@@ -162,11 +162,9 @@ export interface CompanyView {
    */
   tradingBlock: TradingBlockView | null;
   /**
-   * For who sits there: what would become of their trades if they left the seat today. With no
-   * `block`, `open` says until when they could go on and from when they could again; null if
-   * nothing would stop them. Null for anybody else.
+   * For who sits there: what would become of their trades if they left the seat today. Null for anybody else.
    */
-  ifSeatLeft: { block: TradingBlockView | null; open: { untilIso: string; againIso: string } | null } | null;
+  ifSeatLeft: TradesOnceLeftView | null;
   /**
    * What the observer has asked its board to discuss, as a shareholder who does not
    * sit there, and that still waits: "already asked". Soonest meeting first.
@@ -457,6 +455,12 @@ export type ProposalOption = { threshold: Motion['threshold'] } & (
 );
 
 /** What the player has in a company, and how far they can go in trading its shares now. */
+/** Shares that came with a post and may not be sold or offered yet: how many, and from which day all of them may. */
+export interface LockedSharesView {
+  shares: number;
+  untilIso: string;
+}
+
 export interface PositionView {
   /** The player's cash; money set aside is not in it. */
   cash: Cents;
@@ -473,6 +477,8 @@ export interface PositionView {
    * and for shares bought before the game kept the day: nothing is made up for them.
    */
   costDays: number | null;
+  /** Of those shares, the ones that may not be sold yet; null if they all may. */
+  locked: LockedSharesView | null;
   /** Past losses that reduce the tax on a gain. */
   lossCarry: Cents;
   /** Shares of a private company already listed for sale. */
@@ -606,7 +612,7 @@ export interface BidView {
   buyerName: string;
   /** The most the buyer takes. */
   shares: number;
-  /** How many of them the player can sell now: those they hold and have not put up for sale. */
+  /** How many of them the player can sell now: those they hold, have not put up for sale and may sell (`locked`). */
   free: number;
   /** What the player holds of the company, what it cost, and their past losses: a sale is taxed on these. */
   held: number;
@@ -617,6 +623,7 @@ export interface BidView {
   heldDays: number | null;
   dividends: Cents;
   costDays: number | null;
+  locked: LockedSharesView | null;
   /** All the shares of the company, to say what part of it stays with the player. */
   sharesOutstanding: number;
   pricePerShare: Cents;
@@ -643,6 +650,7 @@ export interface PortfolioRow {
   heldDays: number | null;
   dividends: Cents;
   costDays: number | null;
+  locked: LockedSharesView | null;
   value: Estimate;
   /** Gain on the cost, as a fraction: 0.25 is 25% more. */
   gainPct: Estimate;
@@ -665,6 +673,7 @@ export interface CharacterView {
   cash: Cents;
   netWorth: Estimate;
   lifestyle: 0 | 1 | 2;
+  /** What comes in each month, after tax: from their posts, or the salary they have without one that pays. */
   salaryM: Cents;
   livingM: Cents;
   lossCarry: Cents;
@@ -807,6 +816,12 @@ export interface CareerView {
   warnings: CareerWarning[];
 }
 
+/** With no `block`, `open` says until when they could go on trading and from when they could again; null if nothing would stop them. */
+export interface TradesOnceLeftView {
+  block: TradingBlockView | null;
+  open: { untilIso: string; againIso: string } | null;
+}
+
 /** What leaving a post by choice costs. */
 export interface ResignView {
   /** Stars of fame, a fraction of one; 0 if nothing. */
@@ -816,6 +831,8 @@ export interface ResignView {
   inCrisis: boolean;
   /** Of the shares that came with the post, those they give back. */
   sharesBack: number;
+  /** What would become of their trades in its shares; null for a seat, which the page of the company tells. */
+  trades: TradesOnceLeftView | null;
 }
 
 /** That the player has more to do than anybody can, or an offer about to expire. */
@@ -852,6 +869,8 @@ export interface JobOfferView extends PostView {
   netM: Cents;
   /** The part of the company that comes with it; 0 for none. */
   sharesPart: number;
+  /** The first day on which those shares might be sold if they said yes today; null if there are none. */
+  sharesLockedUntilIso: string | null;
   why: JobOffer['why'];
   expiresIso: string;
   daysLeft: number;
@@ -870,8 +889,8 @@ export interface ApplicationView extends PostView {
   sinceIso: string;
   /** The day of the answer; null while the company waits for whoever leads it to go. */
   answersIso: string | null;
-  /** If the company has said no: why, and from when it may be asked again. */
-  refused: { why: RefusalWhy; againIso: string } | null;
+  /** If the company has said no, or they have taken it back (`withdrawn`): why, and from when it may be asked again. */
+  refused: { why: RefusalWhy | 'withdrawn'; againIso: string } | null;
   /** As in `JobOfferView`; null too for a post that is not free yet, and once refused. */
   rivals: number | null;
 }
@@ -940,7 +959,7 @@ export interface CandidateView {
   ability: AbilityView;
   payM: Cents;
   /** Where they work now, if anywhere. */
-  post: { kind: RoleKind; companyName: string } | null;
+  post: { kind: RoleKind; companyId: Id; companyName: string } | null;
 }
 
 export interface DecisionsView {
@@ -962,6 +981,8 @@ export interface DecisionsView {
   challenges: ChallengeView[];
   /** Whether time stops when a decision reaches the player, and from which stake. */
   autoPauseOnDecision: boolean;
+  /** Whether it does for an offer of work. */
+  pauseOnOffers: boolean;
   pauseThreshold: number;
 }
 

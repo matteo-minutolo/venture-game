@@ -3,7 +3,7 @@ import type { CandidateView, CareerView } from '../../../src/engine/viewTypes';
 import { ability } from '../helpers';
 
 /** A post that costs nothing to leave. */
-const FREE = { fameLost: 0, leftEarly: false, inCrisis: false, sharesBack: 0 };
+const FREE = { fameLost: 0, leftEarly: false, inCrisis: false, sharesBack: 0, trades: null };
 
 /** Anna Bruni after three years: chairs Alfa, sits on the board of Beta, once sat on that of Gamma. */
 export const CAREER: CareerView = {
@@ -51,7 +51,7 @@ export const CAREER_OF_OLD: CareerView = {
 export const CANDIDATES: CandidateView[] = [
   {
     person: { id: 501, name: 'Nora Galli', fameStars: 2.5 }, age: 48, ability: ability('lead', { at: 3.5, upTo: 4 }),
-    payM: 14_000_00, post: { kind: 'cLevel', companyName: 'Delta' },
+    payM: 14_000_00, post: { kind: 'cLevel', companyId: 50, companyName: 'Delta' },
   },
   {
     person: { id: 502, name: 'Tito Serra', fameStars: 1 }, age: 33, ability: ability('lead', { at: 2.5, upTo: 4.5 }),

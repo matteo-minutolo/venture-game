@@ -126,6 +126,10 @@ function carryOut(w: World, cmd: Command): CommandResult {
       if (typeof cmd.on !== 'boolean') return refuse('notAllowed');
       w.settings.autoPauseOnDecision = cmd.on;
       return OK;
+    case 'setOfferPause':
+      if (typeof cmd.on !== 'boolean') return refuse('notAllowed');
+      w.settings.pauseOnOffers = cmd.on;
+      return OK;
     case 'setPauseThreshold':
       if (!isPart(cmd.stake)) return refuse('invalidAmount');
       w.settings.pauseThreshold = cmd.stake;

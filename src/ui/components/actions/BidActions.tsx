@@ -9,7 +9,7 @@ import { AmountInput } from '../AmountInput';
 import { DealBoardPreview } from '../BoardPreview';
 import { Dialog, ProposalButton } from '../ConfirmDialog';
 import type { Proposal } from '../ConfirmDialog';
-import { costFacts, dividendFact, gainFacts, taxText } from '../SaleFacts';
+import { costFacts, dividendFact, gainFacts, lockedText, taxText } from '../SaleFacts';
 import { rateText } from './ActionForm';
 
 const t = it.deals.bid;
@@ -30,6 +30,17 @@ function refusal(b: BidView): Proposal {
   };
 }
 
+/** How many shares of those asked for can be sold, where not all can, and why not the others. */
+function limitText({ free, held, locked, buyerName, companyName }: BidView): string {
+  const words = { name: buyerName, company: companyName, free: fmtNumber(free) };
+  const why = lockedText(locked);
+  if (why === null) return fill(free > 0 ? t.onlyFree : t.noneFree, words);
+  const forSale = held - locked!.shares - free;
+  return [
+    fill(free > 0 ? t.canSell : t.canSellNone, words), forSale > 0 && fill(t.forSale, { ...words, shares: fmtShares(forSale) }), why,
+  ].filter(Boolean).join(' ');
+}
+
 /** Asks how many shares to sell, all those that can go by default, and says what the sale brings. */
 function AcceptDialog({ bid, rules, onClose }: { bid: BidView; rules: RulesView; onClose(): void }) {
   const run = useStore((s) => s.run);
@@ -37,7 +48,7 @@ function AcceptDialog({ bid, rules, onClose }: { bid: BidView; rules: RulesView;
   const [shares, setShares] = useState<number | null>(bid.free > 0 ? bid.free : null);
   const words = {
     name: bid.buyerName, company: bid.companyName, shares: fmtShares(bid.shares),
-    price: fmtExactMoney(bid.pricePerShare), free: fmtNumber(bid.free),
+    price: fmtExactMoney(bid.pricePerShare),
   };
   // Nothing is sold of nothing: the shares may have gone while the list was open.
   const sold = Math.min(shares ?? 0, bid.held);
@@ -79,14 +90,14 @@ function AcceptDialog({ bid, rules, onClose }: { bid: BidView; rules: RulesView;
           unit="shares"
           available={bid.free}
           initial={bid.free}
-          tooMuch={fill(bid.free < bid.shares ? t.onlyFree : t.tooMany, words)}
+          tooMuch={bid.free < bid.shares ? limitText(bid) : fill(t.tooMany, words)}
           fillAll={t.all}
           echo={(n) => fmtShares(n)}
           onValid={setShares}
         />
       )}
       {bid.free < bid.shares && (
-        <p className="action-note">{fill(bid.free > 0 ? t.onlyFree : t.noneFree, words)}</p>
+        <p className="action-note">{limitText(bid)}</p>
       )}
       <DealBoardPreview
         companyId={bid.companyId}

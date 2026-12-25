@@ -17,7 +17,7 @@ import { fameOf, fameStars } from './fame';
 import { openMotion, pendingMotions } from './governance';
 import { abilityStars } from './knowledge';
 import { EXEC_AREAS, operativePayM, salaryFor } from './pay';
-import { giveBackShares, playerOf, postData, reportPostLost, taxOn, tellOfWork } from './playerBooks';
+import { giveBackShares, playerOf, postData, reportPostLost, taxOn, tellOfWork, unvested } from './playerBooks';
 import { hash01 } from './rng';
 import { attentionCost, attentionOf, focusOf, holdsPost, rolesOf, seatOf } from './roles';
 import {
@@ -26,7 +26,7 @@ import {
 import { WORLD } from './types';
 import { newWorkId } from './workIds';
 import type {
-  Application, Cents, CommandResult, Company, ErrorCode, ExecArea, Id, JobCommand, JobOffer, LeaveHow, PlayerState, PostRef,
+  Application, Cents, CommandResult, Company, Day, ErrorCode, ExecArea, Id, JobCommand, JobOffer, LeaveHow, PlayerState, PostRef,
   RefusalWhy, World,
 } from './types';
 
@@ -54,7 +54,7 @@ const COMPANIES_A_MONTH = 20;
 const TO_LEAD = 0.5, HEADS_GOING_Y = 0.04;
 /** What each star of fame above two adds to the stars of whoever is judged for a post. */
 const PER_FAME_STAR = 0.25, FAME_STARS_FROM = 2;
-/** For so long a company does not think of somebody it said no to, who said no to it, or who has left a post there. */
+/** For so long a company does not think of somebody it said no to, who said no to it or took back what they had asked for, or who has left a post there. */
 export const REST_DAYS = 365;
 /** Days for which whoever wants to lead a company waits for its head to go. */
 const WAIT_TO_LEAD_DAYS = 365;
@@ -568,13 +568,18 @@ export interface ResignPreview {
   sharesBack: number;
 }
 
-/** Of the shares the company has lately given the player with a post, those they still have and must give back if they leave today. */
-function sharesToReturn(w: World, c: Company, playerId: Id): number {
-  const given = c.grants
-    .filter(({ day, to }) => to === playerId && w.day - day < w.pack.params.jobs.earlyLeaveDays)
-    .reduce((sum, { shares }) => sum + shares, 0);
-  return Math.min(given, c.shares[playerId] ?? 0);
+/**
+ * What the company has lately given the player with a post and they must give back if they leave today. Not what
+ * they had been given before the company itself sent them away from a post there: that they keep.
+ */
+function grantsToReturn(w: World, c: Company): Company['grants'] {
+  const isKept = (since: Day) => w.news.some(({ kind, day, companyId, data }) =>
+    kind === 'postLost' && companyId === c.id && day >= since && data.how !== 'resigned' && isOperative(data.kind));
+  return unvested(w, c).filter(({ day }) => !isKept(day));
 }
+
+const sharesOf = (c: Company, playerId: Id, grants: Company['grants']): number =>
+  Math.min(grants.reduce((sum, { shares }) => sum + shares, 0), c.shares[playerId] ?? 0);
 
 /** Null if they do not have that post. */
 export function resignPreview(w: World, playerId: Id, post: PostRef): ResignPreview | null {
@@ -586,14 +591,15 @@ export function resignPreview(w: World, playerId: Id, post: PostRef): ResignPrev
   return {
     leftEarly: isChosen && w.day - role.sinceDay < w.pack.params.jobs.earlyLeaveDays,
     inCrisis: operative && inCrisis(w, c),
-    sharesBack: operative ? sharesToReturn(w, c, playerId) : 0,
+    sharesBack: operative ? sharesOf(c, playerId, grantsToReturn(w, c)) : 0,
   };
 }
 
 /** Whoever leaves so soon by choice gives back what they were given to come. */
 function returnGrants(w: World, c: Company, playerId: Id): void {
-  const shares = sharesToReturn(w, c, playerId);
-  c.grants = c.grants.filter(({ to }) => to !== playerId);
+  const grants = grantsToReturn(w, c);
+  const shares = sharesOf(c, playerId, grants);
+  c.grants = c.grants.filter((grant) => !grants.includes(grant));
   if (shares === 0) return;
   giveBackShares(w, c.id, shares);
   syncBoard(w, c);
@@ -636,7 +642,8 @@ export function carryOutJob(w: World, playerId: Id, cmd: JobCommand): CommandRes
       if (application === undefined) return refuse('notFound');
       // A no is remembered for a year, whatever the player would rather forget.
       if (!isWaiting(application)) return refuse('notAllowed');
-      delete player.state.applications[application.id];
+      // Who takes back what they asked for just before the answer is not to ask again at once.
+      application.refused = { day: w.day, why: 'withdrawn' };
       return OK;
     }
     case 'resign':

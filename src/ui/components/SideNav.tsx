@@ -16,7 +16,9 @@ export function SideNav() {
   const screen = useStore((s) => s.screen);
   const gameName = useStore((s) => s.gameName);
   const hasPlayer = useStore((s) => s.hasPlayer);
-  const pending = useStore((s) => s.header?.pendingDecisions ?? 0);
+  const offers = useStore((s) => s.header?.pendingOfferIds.length ?? 0);
+  // The count of all that waits has the offers too: they are answered in the career.
+  const pending = useStore((s) => s.header?.pendingDecisions ?? 0) - offers;
   const bids = useStore((s) => s.header?.pendingBidIds.length ?? 0);
   return (
     <nav className="side" aria-label={it.nav.label}>
@@ -42,6 +44,11 @@ export function SideNav() {
               {entry === 'deals' && bids > 0 && (
                 <span className="badge num" title={it.nav.bids}>
                   {fmtNumber(bids)}
+                </span>
+              )}
+              {entry === 'career' && offers > 0 && (
+                <span className="badge num" title={it.career.jobs.badge}>
+                  {fmtNumber(offers)}
                 </span>
               )}
             </Link>

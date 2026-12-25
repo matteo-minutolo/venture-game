@@ -126,7 +126,7 @@ test('time stops when a decision arrives, unless the player says not to', async 
   await notice.getByRole('link', { name: 'Apri Decisioni' }).click();
   await expect(cards(page)).not.toHaveCount(0);
 
-  const box = page.getByLabel('Metti in pausa quando c’è una decisione o un aumento di capitale in una tua azienda');
+  const box = page.getByLabel('Metti in pausa per decisioni, aumenti di capitale e imprevisti');
   await box.click();
   await expect(box).not.toBeChecked();
   // The box just ticked does not keep the keys to itself.

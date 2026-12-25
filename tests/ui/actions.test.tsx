@@ -346,6 +346,19 @@ describe('private shares', () => {
     await confirm();
     expect(commands).toEqual([{ c: 'listForSale', companyId: 20, shares: 600, pricePerShare: 12_00 }]);
   });
+
+  test('shares that came with a post are not offered for sale before their day, which is said', async () => {
+    const locked = { shares: 300, untilIso: '2028-01-01' };
+    const line = '300 azioni ricevute con l’incarico: si possono vendere dal 1 gen 2028. Se te ne vai prima, tornano all’azienda.';
+    await openPage({ openRound: null, position: position({ shares: 1_000, forSale: 400, locked }) });
+    expect(screen.getByTestId('action-panel').textContent).toContain(line);
+    write('Numero di azioni', '301');
+    expect(screen.getByRole('alert').textContent).toBe('Puoi mettere in vendita ancora 300 azioni.');
+    cleanup();
+    await openPage({ openRound: null, position: position({ shares: 300, locked }) });
+    expect(screen.getByTestId('action-panel').textContent).toContain(line);
+    expect(screen.queryByRole('button', { name: 'Metti in vendita' })).toBeNull();
+  });
 });
 
 test('pressing twice sends one command, and after a refusal the keyboard still works', async () => {

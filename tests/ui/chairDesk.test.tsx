@@ -66,9 +66,10 @@ describe('the desk of the Chair', () => {
     clean();
   });
 
-  test('is not there for who only has somebody sitting in their right', async () => {
+  test('is not there for who only has somebody sitting in their right: only the seat they may take back', async () => {
     await page(alfa({ isMe: false }));
     expect(screen.queryByTestId('chair-desk')).toBeNull();
+    expect(screen.getByTestId('seat-delegated')).toBeTruthy();
   });
 
   test('comes after a vote that is open now, and before the items that wait for their meeting', async () => {
@@ -83,7 +84,7 @@ describe('the desk of the Chair', () => {
     await answerAll(asked, {
       company: alfa({ isChair: true }, { openMotions: [ITEM_FOR_CHAIR] }), portfolio: [], rules: RULES,
       decisions: {
-        open: [], board: [], asked: [], rounds: [], recent: [{ ...sale, status: 'rejected' }], autoPauseOnDecision: true, pauseThreshold: 0,
+        open: [], board: [], asked: [], rounds: [], recent: [{ ...sale, status: 'rejected' }], setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0, pauseOnOffers: true,
       },
     });
     expect(screen.queryByRole('button', { name: 'Contrario' })).toBeNull();
@@ -215,7 +216,7 @@ describe('the desk of the Chair', () => {
     await page(alfa({}));
     expect(desk().queryByRole('button', { name: 'Lascia la presidenza' })).toBeNull();
     fireEvent.click(desk().getByRole('button', { name: 'Lascia il consiglio' }));
-    expect(screen.getByRole('dialog').textContent).toContain('che vota per te. Per ora non potrai riprenderlo di persona.');
+    expect(screen.getByRole('dialog').textContent).toContain('che vota per te. Potrai riprenderlo di persona finché avrai le azioni che ti danno il posto, ma non prima dei voti della prossima riunione.');
   });
 
   test.each([
@@ -230,6 +231,25 @@ describe('the desk of the Chair', () => {
     fireEvent.click(desk().getByRole('button', { name: 'Lascia il consiglio' }));
     expect(screen.getByRole('dialog').textContent).toMatch(typeof said === 'string' ? new RegExp(said) : said);
     clean();
+  });
+
+  test('does not ask who leads it who should', async () => {
+    await page(alfa({}));
+    expect(screen.getByTestId('chair-desk').textContent).toContain('Chi deve guidarla');
+    cleanup();
+    await page(alfa({}, { delegation: { hiring: true, funding: true } }));
+    expect(screen.getByTestId('chair-desk').textContent).not.toMatch(/chi deve guidar/i);
+  });
+
+  test('tells who works there too that they go on seeing it from inside', async () => {
+    const leaving = () => screen.getByRole('dialog').textContent;
+    await page(alfa({}));
+    fireEvent.click(desk().getByRole('button', { name: 'Lascia il consiglio' }));
+    expect(leaving()).toContain('non vedrai più l’azienda da dentro');
+    cleanup();
+    await page(alfa({}, { delegation: { hiring: true, funding: true } }));
+    fireEvent.click(desk().getByRole('button', { name: 'Lascia il consiglio' }));
+    expect(leaving()).not.toContain('non vedrai più l’azienda da dentro');
   });
 
   test('keeps the keyboard at the desk once something has been done: on what is said of it', async () => {
@@ -256,7 +276,7 @@ describe('the desk of the Chair', () => {
     render(<Decisions />);
     const view: DecisionsView = {
       open: [], board: [ITEM_FOR_CHAIR, PAY, { ...PAY, id: 40, companyId: 30, companyName: 'Beta', deferral: null }], asked: [], agenda: [], recent: [], rounds: [], setbacks: [], challenges: [],
-      autoPauseOnDecision: true, pauseThreshold: 0,
+      autoPauseOnDecision: true, pauseThreshold: 0, pauseOnOffers: true,
     };
     await answerAll(asked, { decisions: view, portfolio: [] });
     const agendas = screen.getAllByTestId('agenda');
@@ -329,7 +349,7 @@ describe('the block on trades of who has a post', () => {
 
   test('gives the reason of an open decision for what it is, and says what must happen first', async () => {
     await page(listed(COMPANY_BLOCKED_BY_ITEM));
-    expectBlocked('Compra', 'C’è una decisione aperta di cui sei al corrente');
+    expectBlocked('Compra', 'Il consiglio ha una decisione aperta');
     expect(screen.getByTestId('trading-block').textContent).toContain('Potrai farlo quando sarà chiusa');
     expect(screen.getByTestId('trading-block').textContent).not.toMatch(/superata|\d{4}/);
   });
@@ -391,7 +411,7 @@ describe('the block on trades of who has a post', () => {
     const { asked } = fakeClient();
     render(<Decisions />);
     const rounds = [round({ myPreemption: 2_000_00, most: 2_000_00 })];
-    await answerAll(asked, { decisions: { open: [], board: [], asked: [], recent: [], rounds, autoPauseOnDecision: true, pauseThreshold: 0 }, portfolio: [] });
+    await answerAll(asked, { decisions: { open: [], board: [], asked: [], recent: [], rounds, setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0, pauseOnOffers: true }, portfolio: [] });
     expect(screen.getByTestId('open-rounds').textContent).toContain('Per il tuo incarico ora non puoi sottoscrivere di più.');
     cleanup();
     const deals = fakeClient();

@@ -284,8 +284,9 @@ function maybeGrant(w: World, c: Company, personId: Id): void {
 /** Gives the person that part of the company with their post, or what it may still give; nothing if it may give nothing by now. */
 export function giveShares(w: World, c: Company, personId: Id, part: number): void {
   if (part <= 0 || !mayGiveShares(c)) return;
-  // What was given longer ago counts no more, and is forgotten.
-  if (!c.grants.every((grant) => isRecent(w, grant))) c.grants = c.grants.filter((grant) => isRecent(w, grant));
+  // What was given longer ago counts no more, and is forgotten; not what the player still has, which cost them nothing.
+  const counts = (grant: Company['grants'][number]) => isRecent(w, grant) || grant.to !== undefined;
+  if (!c.grants.every(counts)) c.grants = c.grants.filter(counts);
   const shares = sharesFor(w, c, part);
   if (shares < 1) return;
   c.grants.push({ day: w.day, shares, ...(personId === w.playerId && { to: personId }) });

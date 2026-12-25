@@ -200,7 +200,7 @@ describe('what a choice does', () => {
     expect(felt).toEqual([
       { growthM: 0, costs: 1 }, { growthM: 0.02, costs: 1.05 }, { growthM: 0.02, costs: 1.05 }, { growthM: 0, costs: 1.05 }, { growthM: 0, costs: 1 },
     ]);
-    expect(c).not.toHaveProperty('effects');
+    expect(c.effects).toEqual([]);
   });
 
   it('growth stays within the usual band of a month', () => {

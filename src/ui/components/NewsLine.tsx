@@ -5,6 +5,7 @@ import type { SectorPhase } from '../../engine/types';
 import type { NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNames, fmtNumber, fmtShares } from '../../i18n/format';
 import { it } from '../../i18n/it';
+import { setbackText } from '../../i18n/setbacks';
 import { NewsMark } from './CompanyMark';
 import { Link } from './Link';
 import { PersonLink } from './PersonLink';
@@ -44,6 +45,10 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
   return undefined;
 }
 
+/** What a setback is called; null for one without words, and for any other news. */
+const setbackOf = ({ def }: NewsView['data'], company = ''): string | null =>
+  (def === undefined ? null : (setbackText(String(def), { company })?.title ?? null));
+
 /** The sentence for somebody who comes to a post or leaves one, or for a new course, if its details are there. */
 function teamTemplateOf({ kind, data, personName }: NewsView): string | undefined {
   const named = personName !== null || data.name !== undefined;
@@ -59,6 +64,10 @@ function teamTemplateOf({ kind, data, personName }: NewsView): string | undefine
     return it.news.courseChanged;
   }
   if (kind === 'chairElected' && named) return it.news.chairElected;
+  if (setbackOf(data) !== null) {
+    if (kind === 'setbackOpened') return it.news.setbackOpened;
+    if (kind === 'setbackSettled') return (it.news.setbackEnded as Record<string, string>)[data.result as string];
+  }
   return undefined;
 }
 
@@ -105,6 +114,8 @@ function wordOf(n: NewsView, key: string): ReactNode {
       // Whoever is still known by id has a card to go to.
       return n.personId === null ? name : <PersonLink id={n.personId} name={String(name)} />;
     }
+    case 'setback':
+      return setbackOf(n.data, n.companyName ?? it.common.none);
     case 'proposed':
       return n.data.proposed ?? it.common.none;
     case 'founders':

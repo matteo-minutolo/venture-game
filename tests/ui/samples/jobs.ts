@@ -5,25 +5,25 @@ import { CAREER } from './career';
 
 /** The head of finance of Delta, for who already has 15 points of attention taken. */
 export const PREVIEW: JobPreviewView = { attention: 40, after: 55, limit: 100, focus: 1, focusAfter: 1, salaryLost: 3_000_00 };
-/** One post too many: what they already do would be worth less. */
+/** One post too many for who already has 55 points taken: what they do would be worth less. */
 export const PREVIEW_TOO_MUCH: JobPreviewView = { attention: 70, after: 125, limit: 100, focus: 1, focusAfter: 0.8, salaryLost: 0 };
 
 /** The same post looked at by itself, before asking for it. */
 export const POST_PREVIEW: PostPreviewView = { ...PREVIEW, payM: 6_000_00, netM: 4_440_00, block: null, limits: null, rivals: null };
 
 export const OFFER: JobOfferView = {
-  id: 900, companyId: 50, companyName: 'Delta', kind: 'cLevel', area: 'finance', payM: 6_000_00, netM: 4_440_00, sharesPart: 0.005,
+  id: 900, companyId: 50, companyName: 'Delta', kind: 'cLevel', area: 'finance', payM: 6_000_00, netM: 4_440_00, sharesPart: 0.005, sharesLockedUntilIso: '2031-02-03',
   why: 'vacant', expiresIso: '2030-02-15', daysLeft: 12, preview: PREVIEW,
   sectorId: 'software', stage: 'growth', listed: false, limits: null, rivals: null,
 };
-/** Whoever leads Omega has been voted out, and stays until the player has answered. */
+/** Whoever leads Omega has been voted out, and stays until the player has answered. For who has 15 points taken, as all of these. */
 export const OFFER_TO_LEAD: JobOfferView = {
-  ...OFFER, id: 901, companyId: 60, companyName: 'Omega', kind: 'ceo', area: null, payM: 14_000_00, netM: 10_360_00, sharesPart: 0,
-  why: 'dismissed', expiresIso: '2030-02-05', daysLeft: 2, preview: PREVIEW_TOO_MUCH,
+  ...OFFER, id: 901, companyId: 60, companyName: 'Omega', kind: 'ceo', area: null, payM: 14_000_00, netM: 10_360_00, sharesPart: 0, sharesLockedUntilIso: null,
+  why: 'dismissed', expiresIso: '2030-02-05', daysLeft: 2, preview: { attention: 70, after: 85, limit: 100, focus: 1, focusAfter: 1, salaryLost: 3_000_00 },
   stage: 'mature', listed: true, limits: 'window', rivals: 3,
 };
 export const OFFER_OF_SEAT: JobOfferView = {
-  ...OFFER, id: 902, companyId: 70, companyName: 'Sigma', kind: 'director', area: null, payM: 400_00, netM: 296_00, sharesPart: 0,
+  ...OFFER, id: 902, companyId: 70, companyName: 'Sigma', kind: 'director', area: null, payM: 400_00, netM: 296_00, sharesPart: 0, sharesLockedUntilIso: null,
   preview: { attention: 5, after: 20, limit: 100, focus: 1, focusAfter: 1, salaryLost: 0 },
 };
 
@@ -50,11 +50,14 @@ export const CAREER_PAID: CareerView = {
   posts: [
     {
       companyId: 50, companyName: 'Delta', kind: 'ceo', area: null, sinceIso: '2029-01-01', attention: 80, payM: 14_000_00,
-      resign: { fameLost: 0.2, leftEarly: false, inCrisis: true, sharesBack: 0 },
+      resign: {
+        fameLost: 0.2, leftEarly: false, inCrisis: true, sharesBack: 0,
+        trades: { block: { why: 'quarter', left: true, dayIso: '2030-04-01', dayIs: 'exact' }, open: null },
+      },
     },
     {
       companyId: 20, companyName: 'Alfa', kind: 'cLevel', area: 'finance', sinceIso: '2028-04-01', attention: 40, payM: 6_000_00,
-      resign: { fameLost: 0, leftEarly: false, inCrisis: false, sharesBack: 0 },
+      resign: { fameLost: 0, leftEarly: false, inCrisis: false, sharesBack: 0, trades: { block: null, open: null } },
     },
   ],
   attention: 120, focus: 0.83, salaryM: { gross: 20_000_00, net: 14_800_00, generic: null }, warnings: ['overloaded'],

@@ -36,6 +36,18 @@
   font-size: 13px;
 }
 
+.career-leave {
+  order: 6;
+  grid-column: 2;
+  justify-self: end;
+  font-size: 13px;
+}
+
+.career-seats {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
 .career-posts li + li {
   border-top: 1px solid var(--line);
 }

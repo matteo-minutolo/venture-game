@@ -11,9 +11,9 @@ import { age } from '../people';
 import { hash01 } from '../rng';
 import { governanceView } from '../teamViews';
 import { PUBLIC } from '../types';
-import type { Company, Id, TradingBlock, World } from '../types';
-import type { CompanyView, PositionView, TradingBlockView } from '../viewTypes';
-import { acquirerOf, heldFor, holderOf, listingView, offerView, roundView, rowOf, stateOf } from './common';
+import type { Company, Id, World } from '../types';
+import type { CompanyView, PositionView } from '../viewTypes';
+import { acquirerOf, blockView, heldFor, holderOf, listingView, offerView, roundView, rowOf, stateOf, tradesLeftView } from './common';
 import { mandateView, NO_MANDATE } from './mandate';
 import { agendaViews, asCarriedOut, askedViews, motionView, proposalsView } from './motions';
 import { companyNews, foundersOf } from './news';
@@ -92,19 +92,6 @@ function tradingBlockOf(w: World, obs: Id, c: Company): CompanyView['tradingBloc
   return answer.ok ? null : blockView(answer);
 }
 
-const blockView = ({ why, left, day, dayIs }: TradingBlock): TradingBlockView =>
-  ({ why, left, dayIso: day === null ? null : isoFromDay(day), dayIs });
-
-function ifSeatLeftView(w: World, obs: Id, c: Company): CompanyView['ifSeatLeft'] {
-  const then = obs === w.playerId ? ifSeatLeft(w, obs, c) : null;
-  if (then === null) return null;
-  const { block, open } = then;
-  return {
-    block: block === null ? null : blockView(block),
-    open: open === null ? null : { untilIso: isoFromDay(open.until), againIso: isoFromDay(open.again) },
-  };
-}
-
 function liveView(w: World, obs: Id, c: Company): CompanyView {
   const ceo = w.persons[c.ceoId];
   const access = accessOf(w, obs, c);
@@ -161,7 +148,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
     governance: governanceView(w, obs, c),
     inside: insidePicture(w, obs, c),
     tradingBlock: tradingBlockOf(w, obs, c),
-    ifSeatLeft: ifSeatLeftView(w, obs, c),
+    ifSeatLeft: tradesLeftView(obs === w.playerId ? ifSeatLeft(w, obs, c) : null),
     asked: askedViews(w, obs, [c.id]),
     ...mandateView(w, obs, c),
   };

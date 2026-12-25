@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { syncBoard } from '../../src/engine/board';
 import { dayFromIso, isoFromDay } from '../../src/engine/calendar';
-import { issueShares } from '../../src/engine/captable';
+import { issueShares, transferShares } from '../../src/engine/captable';
 import { seatBackFrom } from '../../src/engine/careers';
 import { applyCommand } from '../../src/engine/commands';
 import type { SetbackDef } from '../../src/engine/datapack';
@@ -19,7 +19,7 @@ import { shownOrder, subjectOf } from '../../src/engine/setbacks';
 import { appointCeo, candidatesFor, hireExec, vacate } from '../../src/engine/team';
 import { POWERS, WORLD } from '../../src/engine/types';
 import type { Command, Company, ExecArea, Id, JobOffer, Power, PostRef, World } from '../../src/engine/types';
-import { companyView, decisionsView, headerView, newsView, personView } from '../../src/engine/views';
+import { characterView, companyView, decisionsView, headerView, newsView, personView } from '../../src/engine/views';
 import { candidatesView, careerView, jobPreviewView, openPostsView } from '../../src/engine/views/career';
 import { newWorkId } from '../../src/engine/workIds';
 import { FERMO, mkBoard, mkCompany, mkPerson, mkTeam, withPlayer } from './helpers';
@@ -85,7 +85,7 @@ describe('what the player is offered', () => {
     expect(career.offers.map(({ id }) => id)).toEqual([soon.id, late.id]);
     expect(career.offers[1]).toEqual({
       id: late.id, companyId: c.id, companyName: c.name, kind: 'cLevel', area: 'finance', payM: 6_000_00, netM: 6_000_00 - taxOn(w, 6_000_00),
-      sharesPart: 0.005, why: 'vacant', expiresIso: isoFromDay(late.expiresDay), daysLeft: 14,
+      sharesPart: 0.005, sharesLockedUntilIso: isoFromDay(w.day + 365), why: 'vacant', expiresIso: isoFromDay(late.expiresDay), daysLeft: 14,
       preview: { ...jobPreview(w, player, late), limit: w.pack.params.team.attentionLimit },
       sectorId: c.sectorId, stage: 'growth', listed: true, limits: 'window', rivals: null,
     });
@@ -216,9 +216,12 @@ describe('what the posts of the player pay, and what leaving them costs', () => 
     mkBoard(w, c, [c.ceoId, player], player);
     expect(careerView(w, player)!.posts[0]!.payM).toBe(Math.round(0.1 * c.ceoPayM));
     expect(careerView(w, player)!.salaryM).toEqual({ ...incomeM(w, player), generic: w.player!.salaryM });
+    expect(characterView(w, player)!.salaryM).toBe(incomeM(w, player).net + w.player!.salaryM);
     const first = company(w);
     appointCeo(w, first, player, 'founded');
     first.ceoPayM = 5_000_00;
+    // What the first page says of a month is what a month brings.
+    expect(characterView(w, player)!.salaryM).toBe(incomeM(w, player).net);
     const { posts, salaryM, warnings } = careerView(w, player)!;
     expect(salaryM.generic).toBeNull();
     expect(salaryM.gross).toBe(posts.reduce((sum, { payM }) => sum + payM, 0));
@@ -246,6 +249,39 @@ describe('what the posts of the player pay, and what leaving them costs', () => 
       expect(applyCommand(w, { c: 'resign', post: post(c, 'cLevel', 'finance') })).toEqual(OK);
       expect(resign!.fameLost).toBeCloseTo(4 * (before - fameOf(w, player)), 6);
     }
+  });
+
+  it('says what becomes of their trades by resigning today, and that is what does', () => {
+    let blocked = 0;
+    for (const iso of ['2027-02-10', '2027-04-10']) for (const listed of [true, false]) for (const leads of [true, false]) {
+      for (const sits of [true, false]) for (const [card, risk, item] of [
+        [false, false, false], [true, false, false], [false, true, false], [false, false, true], [true, false, true],
+      ] as const) {
+        const { w, c, player } = world({ listed });
+        w.day = dayFromIso(iso);
+        if (sits) {
+          transferShares(w, c.id, c.ceoId, player, 30_000);
+          syncBoard(w, c);
+          if (c.board === null) mkBoard(w, c, [c.ceoId, player]);
+        }
+        if (leads) appointCeo(w, c, player, 'founded');
+        else {
+          empty(w, c, 'finance');
+          hireExec(w, c, 'finance', player);
+        }
+        w.day += 100;
+        w.day = dayFromIso(iso);
+        if (card) deal(w, c, { ...FERMO, area: 'finance' });
+        if (risk) c.challenge = { sinceDay: w.day - 30, fallsOn: w.day + 300, keep: 0.5 } as never;
+        if (item && c.board !== null) openMotion(w, c.id, 'course', null, { course: 1 }, { atNextMeeting: true });
+        const { trades } = careerView(w, player)!.posts.find((one) => one.kind === 'ceo' || one.kind === 'cLevel')!.resign!;
+        expect(applyCommand(w, { c: 'resign', post: leads ? post(c, 'ceo') : post(c, 'cLevel', 'finance') })).toEqual(OK);
+        const what = JSON.stringify({ iso, listed, leads, sits, card, risk, item });
+        expect(trades!.block, what).toEqual(companyView(w, player, c.id).tradingBlock);
+        if (trades!.block !== null) blocked++;
+      }
+    }
+    expect(blocked).toBeGreaterThan(20);
   });
 });
 

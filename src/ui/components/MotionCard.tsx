@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useId, useRef } from 'react';
 import type { Cents, Course, Estimate } from '../../engine/types';
 import type { MotionView, PortfolioRow } from '../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtMoney, fmtNumber, fmtPct, fmtPctWithArticle, fmtStake } from '../../i18n/format';
+import { fmtDate, fmtMoney, fmtNumber, fmtPay, fmtPct, fmtPctWithArticle, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { saleFigures } from '../deals';
 import { useStore } from '../store';
@@ -67,7 +67,7 @@ function wordsOf({ kind, summary }: MotionView): Record<string, ReactNode> {
     case 'ceoPay':
       return {
         ceo: summary.ceoName ?? t.someCeo,
-        pay: <strong className="num">{fmtExactMoney(Number(summary.payM ?? 0))}</strong>,
+        pay: <strong className="num">{fmtPay(Number(summary.payM ?? 0))}</strong>,
       };
     case 'electChair':
     case 'appointIndependent':
@@ -172,7 +172,7 @@ function Terms({ motion, holding }: { motion: MotionView; holding: PortfolioRow 
       return summary.currentPayM === undefined ? null : (
         <dl className="pairs">
           <Fact label={t.currentPay}>
-            <span className="num">{fill(t.payM, { amount: fmtExactMoney(of('currentPayM')) })}</span>
+            <span className="num">{fill(t.payM, { amount: fmtPay(of('currentPayM')) })}</span>
           </Fact>
         </dl>
       );

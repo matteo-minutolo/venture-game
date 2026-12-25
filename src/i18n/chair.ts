@@ -4,6 +4,8 @@ export const chair = {
   seatTitle: 'Il tuo posto in consiglio',
   lead: 'Presiedi il consiglio: decidi in che ordine si discute, e puoi rinviare un punto alla riunione dopo.',
   seatLead: 'Siedi in questo consiglio: oltre a votare puoi proporre chi deve guidare l’azienda.',
+  /** For who leads it already. */
+  seatLeadHead: 'Guidi l’azienda e siedi nel suo consiglio: lì hai un voto come gli altri.',
   /** The items that nobody votes yet, on the page of the company. */
   waiting: 'In attesa della riunione',
   agenda: {
@@ -47,7 +49,7 @@ export const chair = {
     hide: 'Chiudi l’elenco',
     propose: 'Proponi',
     proposeName: 'Proponi: {name}',
-    now: 'oggi: {role}, {company}',
+    now: 'oggi {role} in',
     free: 'senza incarichi',
     pay: 'chiede {amount} al mese',
     asked: 'Compenso al mese',
@@ -71,7 +73,7 @@ export const chair = {
     leaveSeatConfirm: 'Lasci il consiglio?',
     leaveSeatText: 'Non siederai più nel consiglio di {company}.',
     /** What becomes of the seat of who holds it by their shares, and of an independent. */
-    delegate: 'Il posto resta tuo: ci andrà una persona di fiducia, che vota per te. Per ora non potrai riprenderlo di persona.',
+    delegate: 'Il posto resta tuo: ci andrà una persona di fiducia, che vota per te. Potrai riprenderlo di persona finché avrai le azioni che ti danno il posto, ma non prima dei voti della prossima riunione.',
     vacant: 'Il posto resta libero, per un altro indipendente.',
     alsoChair: 'Lasci anche la presidenza.',
     leaveSeatNote: 'Senza incarichi non vedrai più l’azienda da dentro.',
@@ -88,5 +90,22 @@ export const chair = {
       otherPost: 'Hai anche un altro incarico qui: per comprare e vendere le sue azioni restano i limiti che hai adesso.',
     },
     leaveSeatDone: 'Hai lasciato il consiglio.',
+  },
+  /** A seat of the player's where somebody else sits for them. */
+  back: {
+    one: '{name} siede qui per te e vota come te. Il posto è tuo, per le azioni che hai.',
+    many: '{names} siedono qui per te e votano come te. I posti sono tuoi, per le azioni che hai.',
+    button: 'Torna nel consiglio',
+    from: 'Hai lasciato il posto da poco: potrai riprenderlo dal {date}.',
+    confirm: 'Torni nel consiglio?',
+    limits: {
+      listed: 'Da oggi potrai comprare e vendere le sue azioni solo nei primi 30 giorni di ogni trimestre, e mai mentre il consiglio ha una decisione aperta o l’azienda rischia di essere superata da un’altra.',
+      private: 'Da oggi non potrai comprare o vendere le sue azioni mentre l’azienda rischia di essere superata da un’altra.',
+    },
+    text: 'Siedi di nuovo nel consiglio di {company}, al posto di chi siede per te. {limits}',
+    note: 'Da consigliere vedi l’azienda da dentro e puoi candidarti alla presidenza.',
+    tooSoon: 'Hai lasciato il posto da poco: potrai riprenderlo dopo i voti della prossima riunione.',
+    refused: 'Adesso non puoi riprenderlo: le tue azioni non ti danno più questo posto.',
+    done: 'Sei di nuovo in consiglio.',
   },
 } as const;

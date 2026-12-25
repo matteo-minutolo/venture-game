@@ -30,6 +30,10 @@ export function rolesOf(w: World, personId: Id): readonly Role[] {
   return w.roles[personId] ?? NONE;
 }
 
+/** Whether time stops for an offer of work: as the player has chosen, or else as long as they have no post at all. */
+export const pausesForOffers = (w: World): boolean =>
+  w.settings.pauseOnOffers ?? (w.playerId !== null && rolesOf(w, w.playerId).length === 0);
+
 /** Whether the person has a post in the company: CEO, executive, Chair, or a seat on the board where they sit themself. */
 export function holdsPost(w: World, personId: Id, companyId: Id): boolean {
   return rolesOf(w, personId).some((role) => role.companyId === companyId);

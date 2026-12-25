@@ -19,10 +19,10 @@ import { balance, newId, transfer } from './ledger';
 import { tradeListed } from './listed';
 import { addNews } from './news';
 import { wasPaidToday } from './pay';
-import { cancelListing, cancelOffer, sharesForSale } from './pending';
+import { cancelListing, cancelOffer } from './pending';
 import { createPerson } from './people';
 import {
-  onPlayerPurchase, playerEscrow, playerOf, playerShortfall, sellPrivate,
+  onPlayerPurchase, playerEscrow, playerOf, playerShortfall, saleBlock, sellPrivate,
 } from './playerBooks';
 import { hash01 } from './rng';
 import { askSeat, commit, withdraw } from './rounds';
@@ -211,8 +211,8 @@ export function listForSale(
   if (company === undefined) return refuse('notFound');
   if (company.listed || isDecidingExit(w, companyId) || knowsOfBidFor(w, companyId)) return refuse('notAllowed');
   if (isBound(w, player, companyId)) return refuse('insiderPeriod');
-  const free = (company.shares[player] ?? 0) - sharesForSale(w, companyId);
-  if (shares > free) return refuse('insufficientShares');
+  const block = saleBlock(w, company, shares);
+  if (block !== null) return refuse(block);
   const id = newId(w);
   state.listings[id] = { id, companyId, shares, pricePerShare, openedDay: w.day };
   return OK;

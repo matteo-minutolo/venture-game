@@ -84,8 +84,8 @@ export function hash01(...parts: number[]): number {
   return parts.reduce(absorb, mix32(parts.length)) / TWO_32;
 }
 
-/** Same as `hash01(a, b, last)` for many values of `last`, faster. */
-export function hashWithLast(a: number, b: number): (last: number) => number {
-  const h = absorb(absorb(mix32(3), a), b);
+/** Same as `hash01(...first, last)` for many values of `last`, faster. */
+export function hashWithLast(...first: number[]): (last: number) => number {
+  const h = first.reduce(absorb, mix32(first.length + 1));
   return (last) => absorb(h, last) / TWO_32;
 }

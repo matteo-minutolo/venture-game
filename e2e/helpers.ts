@@ -55,16 +55,37 @@ export async function confirmAtEverySize(page: Page, opener: Locator): Promise<v
 
 const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
 
-export async function dateOf(page: Page): Promise<string> {
-  const [d, m, y] = (await page.getByTestId('date').textContent())!.split(' ') as [string, string, string];
-  return `${y}-${String(MONTHS.indexOf(m) + 1).padStart(2, '0')}-${d.padStart(2, '0')}`;
+/** The first day written in a text, as the page writes days or as this does; so many days later, if asked. */
+export function dayOf(text: string, later = 0): string {
+  const [, d, m, y] = /(\d{1,2}) ([a-z]{3}) (\d{4})/.exec(text) ?? [];
+  const iso = d === undefined ? text : `${y}-${String(MONTHS.indexOf(m!) + 1).padStart(2, '0')}-${d.padStart(2, '0')}`;
+  return new Date(Date.parse(iso) + later * 86_400_000).toISOString().slice(0, 10);
+}
+
+export const dateOf = async (page: Page): Promise<string> => dayOf((await page.getByTestId('date').textContent())!);
+
+type Speed = '1' | '2' | '3' | '4';
+
+const isStill = async (page: Page) =>
+  (await page.getByRole('button', { name: 'Pausa', exact: true }).getAttribute('aria-pressed')) === 'true';
+
+/**
+ * Lets time run until that is so. Where something stops time on the way (a job offer, say), it goes on:
+ * which days those are is for the game to say.
+ */
+export async function runTill(page: Page, isOver: () => Promise<boolean>, key: Speed = '3', timeout = 60_000): Promise<void> {
+  await expect.poll(async () => {
+    if (await isOver()) return true;
+    if (await isStill(page)) await page.keyboard.press(key);
+    return false;
+  }, { timeout, intervals: [100] }).toBe(true);
 }
 
 /** Lets time run until the day, or a little after: at one month a second, or with another key at another speed. */
-export async function runUntil(page: Page, iso: string, key: '1' | '2' | '3' = '3'): Promise<void> {
-  await page.keyboard.press(key);
-  await expect.poll(async () => (await dateOf(page)) >= iso, { timeout: 60_000, intervals: [100] }).toBe(true);
-  await page.keyboard.press('Space');
+export async function runUntil(page: Page, iso: string, key: Speed = '3'): Promise<void> {
+  await runTill(page, async () => (await dateOf(page)) >= iso, key);
+  // It may have stopped by itself on that very day, and Space would start it again.
+  if (!(await isStill(page))) await page.keyboard.press('Space');
 }
 
 /** From now on the page is written in a font 15% wider than here: the one of the player's system may be. */

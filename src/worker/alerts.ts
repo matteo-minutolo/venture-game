@@ -3,7 +3,7 @@ import { isoFromDay } from '../engine/calendar';
 import { stake } from '../engine/captable';
 import { seatsOf } from '../engine/board';
 import { asksPlayer } from '../engine/governance';
-import { focusOf } from '../engine/roles';
+import { focusOf, pausesForOffers } from '../engine/roles';
 import type { Id, Round, World } from '../engine/types';
 import { companyOf } from '../engine/util';
 import { REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
@@ -54,8 +54,8 @@ export function seatsAfterCommand(w: World, before: SeatAlert[]): SeatAlert[] {
   return [...undone, ...fresh];
 }
 
-/** Of the notices on the working life of the player, those that stop time. */
-const STOPPING: readonly TickNotice['kind'][] = ['jobOffer', 'setback', 'postLost'];
+/** Of the notices on the working life of the player, those that stop time as decisions do; offers have a choice of their own. */
+const STOPPING: readonly TickNotice['kind'][] = ['setback', 'postLost'];
 
 /** What the operative posts of the player are worth for the time they have, 0..1: below 1, they have more to do than anybody can. */
 export const focusOfPlayer = (w: World): number => (w.playerId === null ? 1 : focusOf(w, w.playerId));
@@ -138,8 +138,8 @@ export function workAfterCommand(w: World, before: Work): TickNotice[] {
  * stopped by what a board decides. A round is told in any case, but stops time
  * only when it opens; a bid for the player's shares, on the day it comes and
  * however few they are, since it does not last long. A seat won or lost today is
- * told, and does not stop time. Of their working life, what waits for an answer and the loss of a
- * post stop time, and the rest does not. `focusBefore`: what `focusOfPlayer` said before the day.
+ * told, and does not stop time. Of their working life, a setback and the loss of a post stop time;
+ * an offer of work does by a choice of its own (`pausesForOffers`); the rest does not. `focusBefore`: what `focusOfPlayer` said before the day.
  */
 export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boolean; notices: TickNotice[] } {
   const player = w.playerId;
@@ -171,6 +171,7 @@ export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boo
   if (seats.length > 0) notices.push({ kind: 'seat', changes: seats });
   notices.push(...work);
   const asks = bids.length > 0 || work.some(({ kind }) => STOPPING.includes(kind));
-  const stops = hasDecision || opened.some((r) => counts(r.companyId)) || (autoPauseOnDecision && asks);
+  const stops = hasDecision || opened.some((r) => counts(r.companyId)) || (autoPauseOnDecision && asks)
+    || (pausesForOffers(w) && work.some(({ kind }) => kind === 'jobOffer'));
   return { stops, notices };
 }

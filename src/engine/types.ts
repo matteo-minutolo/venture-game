@@ -237,7 +237,8 @@ export interface Company {
   courseSinceDay: Day;
   /**
    * Shares given to executives with their posts in the last twelve months, oldest first (`team.grantYearlyCap`).
-   * `to` is there only for the player, who gives them back if they leave too soon by choice.
+   * `to` is there only for the player, who gives them back if they leave too soon by choice, and may not sell them
+   * before: theirs are kept as long as they have them, and are only those they still have.
    */
   grants: { day: Day; shares: number; to?: Id }[];
   /** Who holds each first-level post; null while it is empty and the CEO covers it. */
@@ -263,7 +264,7 @@ export interface Company {
   lastRoundId: Id | null;
   /** Something new is coming for its customers, or has overtaken it; absent otherwise (kept by longRun.ts). */
   challenge?: Challenge;
-  /** What setbacks have left behind and is still felt; absent if nothing (kept by setbacks.ts). */
+  /** What setbacks have left behind and is still felt; absent until the first of them, then empty if nothing (kept by setbacks.ts). */
   effects?: LastingEffect[];
   /** Last 120 months. */
   history: MonthPoint[];
@@ -337,8 +338,8 @@ export interface Application extends PostRef {
   sinceDay: Day;
   /** The day of the answer; for the head of a company that has one, the last on which it still waits for them to go. */
   answersDay: Day;
-  /** The company has said no, and when: it stays here until it may be asked again. Absent while it waits. */
-  refused?: { day: Day; why: RefusalWhy };
+  /** The company has said no, or the player has taken it back, and when: it stays here until it may be asked again. Absent while it waits. */
+  refused?: { day: Day; why: RefusalWhy | 'withdrawn' };
 }
 
 /** What a company led by the player goes on doing by itself. */
@@ -802,13 +803,15 @@ export interface Identities {
 
 /** What the player has chosen about how the game runs; the engine itself does not use it. */
 export interface Settings {
-  /** Whether time stops for a vote, or for a funding round, in a company of the player. */
+  /** Whether time stops for a vote, a funding round, a bid, a setback or a post lost. */
   autoPauseOnDecision: boolean;
   /**
    * The part of a company, 0..1, from which it does. What ends or transforms a
    * holding stops time whatever its size.
    */
   pauseThreshold: number;
+  /** The same for offers of work; as long as the player has not said, it is so while they have no post (see `pausesForOffers`). */
+  pauseOnOffers?: boolean;
 }
 
 /** The threshold of a new game. */
@@ -888,6 +891,7 @@ export type Command =
   | MandateCommand
   | SetbackCommand
   | { c: 'setAutoPause'; on: boolean }
+  | { c: 'setOfferPause'; on: boolean }
   | { c: 'setPauseThreshold'; stake: number };
 
 export type ErrorCode =
@@ -896,6 +900,8 @@ export type ErrorCode =
   | 'buyerShort' | 'insiderPeriod' | 'tooLate' | 'alreadyDeferred' | 'protected'
   /** The post asked for is somebody's, or kept for somebody. */
   | 'postTaken'
+  /** Shares that came with a post, and may not be sold yet. */
+  | 'sharesLocked'
   | PowerBlock;
 
 /**

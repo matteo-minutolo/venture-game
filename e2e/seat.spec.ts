@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { DEV_PORT, openWorld, runUntil, widenFont, widthOfFont } from './helpers';
+import { DEV_PORT, openWorld, runTill, runUntil, widenFont, widthOfFont } from './helpers';
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -66,11 +66,12 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   await expect(preview).not.toContainText('Se il consiglio sta votando');
   await dialog.getByRole('button', { name: 'Conferma' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByTestId('action-panel')).toContainText(/Risponde entro il \d+ gen 2027\./);
+  const waiting = page.getByTestId('action-panel').getByText(/Risponde entro il \d+ gen 2027\./);
+  const answerDay = /entro il (\d+) gen/.exec((await waiting.textContent())!)![1]!.padStart(2, '0');
 
   // The fund accepts: the board is the one that was shown, and a notice says so without stopping time.
-  await runUntil(page, '2027-01-09', '2');
-  await expect(page.getByTestId('seat-notice')).toContainText(`Hai un posto in più nel consiglio di ${company}: ora sono 3.`);
+  await runUntil(page, `2027-01-${answerDay}`, '2');
+  await expect(page.getByTestId('seat-notice')).toContainText(`Hai più posti nel consiglio di ${company}: ora sono 3.`);
   await expect(page.getByTestId('action-panel')).toContainText(/Possiedi [\d.]+ azioni \(57,\d%\)/);
   await expect(governo).toContainText('Hai 3 posti in questo consiglio.');
   await expect(governo).toContainText('Fondatori 0, investitori 3, indipendenti 2');
@@ -93,8 +94,7 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   await expect(item.getByRole('button', { name: 'Favorevole' })).toHaveCount(0);
 
   // Time stops by itself on the day the board meets to vote on it: the one first said.
-  await page.keyboard.press('3');
-  await expect(page.getByTestId('decision-notice')).toBeVisible({ timeout: 90_000 });
+  await runTill(page, () => page.getByTestId('decision-notice').isVisible(), '3', 90_000);
   await expect(button(page, 'Pausa')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('date')).toHaveText('1 apr 2027');
   await expect(item).not.toContainText('Rinviato');

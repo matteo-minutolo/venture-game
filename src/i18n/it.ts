@@ -382,6 +382,7 @@ const errors: Record<
   invalidShares: 'Scrivi un numero intero di azioni, per esempio 1.000.',
   insufficientCash: 'Non hai abbastanza soldi in cassa.',
   insufficientShares: 'Non ci sono abbastanza azioni per questa operazione.',
+  sharesLocked: 'Le azioni ricevute con un incarico non si possono vendere nel primo anno: puoi vendere solo le altre.',
   belowMinTicket: 'L’importo è più basso dell’ingresso minimo.',
   roundClosed: 'Questo aumento di capitale è già chiuso.',
   notListed: 'Questa azienda non è quotata in borsa.',
@@ -1114,6 +1115,8 @@ export const it = {
 
     askTotal: '{total} in tutto, per vendere una quota di {stake}.',
     alreadyForSale: 'Puoi mettere in vendita ancora {shares}.',
+    /** Shares that came with a post. */
+    locked: '{shares} ricevute con l’incarico: si possono vendere dal {date}. Se te ne vai prima, tornano all’azienda.',
     listNote:
       'Ogni settimana le guardano solo pochi investitori, che vogliono uno sconto. Può volerci molto tempo, e può darsi che nessuno compri mai.',
     list: 'Metti in vendita',
@@ -1170,7 +1173,7 @@ export const it = {
     netWorth: 'Patrimonio',
     netWorthHelp: 'Cassa, soldi messi da parte e valore stimato delle tue partecipazioni.',
     monthly: 'Bilancio del mese',
-    monthlyHelp: 'Stipendio meno spese personali. Dividendi e vendite non sono compresi.',
+    monthlyHelp: 'Quanto ti arriva ogni mese da stipendio e incarichi, meno le spese personali. Dividendi e vendite non sono compresi.',
     runway: 'La cassa basta per circa {n} mesi di spese.',
     runwayOne: 'La cassa basta per circa un mese di spese.',
     runwayNone: 'La cassa non copre le spese del prossimo mese.',
@@ -1292,6 +1295,10 @@ export const it = {
       all: 'Tutte',
       tooMany: '{name} ne compra al massimo {shares}.',
       onlyFree: 'Puoi venderne {free}: le altre che hai sono in vendita. Per darle a {name}, ritira prima la messa in vendita.',
+      /** Where some may not be sold yet: how many can, then why not the others. */
+      canSell: 'Puoi venderne {free}.',
+      canSellNone: 'Oggi non puoi venderne nessuna.',
+      forSale: '{shares} in vendita: per darle a {name}, ritira prima la messa in vendita.',
       noneFree: 'Tutte le tue azioni di {company} sono in vendita: per darle a {name}, ritira prima la messa in vendita.',
       proceeds: 'Incasso',
       left: 'Azioni che ti restano',
@@ -1316,13 +1323,15 @@ export const it = {
   },
   decisions: {
     title: 'Decisioni',
-    lead: 'Votazioni e aumenti di capitale nelle aziende di cui hai una quota.',
-    autoPause: 'Metti in pausa quando c’è una decisione o un aumento di capitale in una tua azienda',
+    lead: 'Imprevisti, votazioni e aumenti di capitale nelle aziende dove hai una quota o un incarico.',
+    autoPause: 'Metti in pausa per decisioni, aumenti di capitale e imprevisti',
+    pauseOnOffers: 'Metti in pausa per le offerte di lavoro',
+    pauseOnOffersHelp: 'Finché non scegli tu, è acceso solo quando non hai nessun incarico.',
     threshold: 'Fermati',
     /** By the least stake for which time stops. */
     thresholds: { '0': 'sempre', '0.01': 'con almeno l’1%', '0.1': 'con almeno il 10%' },
     thresholdHelp:
-      'È la tua quota nell’azienda. Vendita, liquidazione, quotazione e offerte per le tue azioni fermano sempre il gioco; quello che non lo ferma lo trovi comunque qui.',
+      'È la tua quota nell’azienda. Vendita, liquidazione, quotazione, offerte per le tue azioni, imprevisti e incarichi persi fermano sempre il gioco; quello che non lo ferma lo trovi comunque qui.',
     rounds: 'Aumenti di capitale nelle tue aziende',
     roundsLead: 'Se non sottoscrivi la tua parte, la tua quota diventa più piccola.',
     myPart: 'La tua parte: {amount}',
@@ -1360,11 +1369,21 @@ export const it = {
       failed: '{why} Voti registrati: {done} su {n}.',
     },
     paused: 'Il gioco è in pausa: c’è una decisione da prendere',
+    /** Where several things have stopped it together. */
+    pausedFor: 'Il gioco è in pausa: {reasons}.',
+    reasons: {
+      decision: 'una decisione da prendere',
+      round: { one: 'un aumento di capitale in {company}', many: '{n} aumenti di capitale' },
+      bid: { one: 'un’offerta per le tue azioni di {company}', many: '{n} offerte per le tue azioni' },
+      offer: { one: 'un’offerta di lavoro da {company}', many: '{n} offerte di lavoro' },
+      setback: { one: 'un imprevisto in {company}', many: '{n} imprevisti' },
+      lost: { one: 'un incarico perso in {company}', many: '{n} incarichi persi' },
+    },
     seatNotice: {
       gained: 'Hai ottenuto un posto nel consiglio di {company}.',
-      more: 'Hai un posto in più nel consiglio di {company}: ora sono {seats}.',
+      more: 'Hai più posti nel consiglio di {company}: ora sono {seats}.',
       lost: 'Hai perso il posto nel consiglio di {company}.',
-      fewer: 'Hai un posto in meno nel consiglio di {company}: ora ne hai {seats}.',
+      fewer: 'Hai meno posti nel consiglio di {company}: ora ne hai {seats}.',
       toCompany: 'Vai all’azienda',
     },
     open: 'Apri Decisioni',
@@ -1401,6 +1420,11 @@ export const it = {
     currentCourse: 'Rotta di oggi',
     currentPay: 'Compenso di oggi',
     payM: '{amount} al mese',
+    /** What the boards have on the table in the matters of a post of the player, who has no vote on it. */
+    agenda: 'Di che cosa discute il consiglio dove lavori',
+    agendaTerms: 'In agenda: {terms}.',
+    agendaOn: 'Il consiglio ne discute il {date}.',
+    agendaVoting: 'Il consiglio lo sta votando.',
     /** What the player has asked boards where they do not sit. */
     asked: 'Chiesto da te al consiglio',
     askedCourse: 'rotta «{course}»',
@@ -1773,6 +1797,8 @@ export const it = {
     /** In a sentence: what an executive looks after. */
     area: { finance: 'la finanza', operations: 'le operazioni', commercial: 'le vendite', product: 'il prodotto' },
     courseChanged: '{company} cambia rotta: ora punta {course}.',
+    setbackOpened: 'Un imprevisto in {company}: «{setback}».',
+    setbackEnded: { good: 'Si chiude bene l’imprevisto in {company}: «{setback}».', bad: 'Si chiude male l’imprevisto in {company}: «{setback}».' },
     /** In a sentence, after «ora punta». */
     course: { growth: 'a crescere in fretta', balance: 'a crescere senza forzare la cassa', profit: 'a fare utile' },
     chairElected: 'Il consiglio di {company} elegge Presidente {person}.',

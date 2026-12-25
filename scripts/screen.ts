@@ -27,6 +27,9 @@ import { careful, CAREFUL, median, playGame, STRATEGIES } from '../tests/soak/pl
 import type { StrategyName } from '../tests/soak/players';
 import { prelisting } from '../tests/soak/prelisting';
 import { gateWaiter } from '../tests/soak/stages';
+import {
+  absent, buyer, cardNews, cardSeller, cheapRound, giantSaver, jobHopper, oneJob, payAndFail, postCollector, seatSwitcher, selfDealer, together,
+} from '../tests/soak/work';
 
 /** Times the start after each of `YEARS` played, and at the end. */
 type Outcome = { times: number[]; bankrupt: boolean };
@@ -79,6 +82,26 @@ const PLAYS: Record<string, Play> = {
   // The same posts and the same rule, on what everybody sees: only the ratio of the two says something.
   insiderBlind: game(insiderBlind(), 'large'),
   insiderTrader: game(insiderTrader(), 'large', 150_000_000_00),
+  payAndFail: game(payAndFail({}), 'large'),
+  payAndLeave: game(payAndFail({ leaves: 366 }), 'large'),
+  postCollector: game(postCollector({}), 'large'),
+  cheapRound: game(cheapRound({ price: 'least' }), 'large'),
+  fairRound: game(cheapRound({ price: 'estimate' }), 'large'),
+  cheapResigner: game(cheapRound({ price: 'least', resigns: true }), 'large'),
+  selfDealer: game(selfDealer({}), 'large', 150_000_000_00),
+  cardSeller: game(cardSeller({}), 'large'),
+  cardResigner: game(cardSeller({ resigns: true }), 'large'),
+  cardListed: game(cardSeller({ listed: true }), 'large', 300_000_000_00),
+  cardNews: game(cardNews({})),
+  // Giants are old.
+  giantSaver: game(giantSaver({}), 'large', 1_500_000_000_00, 35),
+  jobHopper: game(jobHopper({ stay: 0 }), 'large'),
+  jobYear: game(jobHopper({ stay: 366 }), 'large'),
+  seatSwitcher: game(seatSwitcher({}), 'large', 150_000_000_00),
+  farmerAtWork: game(together(potentialFarmer(), jobHopper({ stay: 400 }), buyer({})), 'large', 150_000_000_00),
+  // No tricks: who works, and who does nothing at all. With the medium start a salary counts.
+  oneJob: game(oneJob({})),
+  absent: game(absent({})),
   valueWeekly: game(valueTrader(1)),
   valueQuarterly: game(valueTrader(13)),
   newsTrader: game(newsTrader),
@@ -107,7 +130,7 @@ const SETS: Record<string, string> = {
   old: 'signs40,signs62,growth38,growth62,young30,young38,young62,index38,index62',
   board: 'replaceCeo,dividend,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,famousPrivate,famousListed,saleFollower,courseControl,controlStrip,seatBuyer,seatToggler',
   listed: 'passageBefore,passageAfter,passageSettled,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,index',
-  career: 'chair180,chair730,farmer,insiderTrader,insider,insiderBlind,boardCeo',
+  career: 'chair180,chair730,farmer,insiderTrader,insider,insiderBlind,boardCeo,payAndFail,payAndLeave,postCollector,cheapRound,fairRound,cheapResigner,selfDealer,cardSeller,cardResigner,cardListed,cardNews,giantSaver,jobHopper,jobYear,seatSwitcher,farmerAtWork,oneJob,absent',
   choice: 'careful,outsider,momentum,sectorReader,contrarian,stars,random',
 };
 

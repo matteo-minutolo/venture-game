@@ -189,6 +189,12 @@ const jobs = {
     atRisk: 'L’azienda rischia di essere superata da un’altra: finché non si sa come va a finire non potrai comprarne o venderne le azioni.',
     private: 'Non è quotata: potrai comprarne e venderne le azioni, ma non mentre rischia di essere superata da un’altra azienda.',
   },
+  /** How the money of the company looks to them; `sound` is said by who offers its lead, and is certain. */
+  money: {
+    sound: 'Chi ti offre il posto lo garantisce: oggi l’azienda guadagna, o ha soldi per almeno un anno.',
+    underAYear: 'Attenzione: sembra avere soldi per meno di un anno. Se non ne trova altri chiude, e perdi l’incarico.',
+    underSixMonths: 'Attenzione: sembra avere soldi per meno di sei mesi. Se non ne trova altri chiude, e perdi l’incarico.',
+  },
   /** For who sits on that board, and so knows. */
   rivals: {
     none: 'Non c’è nessun altro in corsa.',

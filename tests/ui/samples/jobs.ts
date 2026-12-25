@@ -9,18 +9,18 @@ export const PREVIEW: JobPreviewView = { attention: 40, after: 55, limit: 100, f
 export const PREVIEW_TOO_MUCH: JobPreviewView = { attention: 70, after: 125, limit: 100, focus: 1, focusAfter: 0.8, salaryLost: 0 };
 
 /** The same post looked at by itself, before asking for it. */
-export const POST_PREVIEW: PostPreviewView = { ...PREVIEW, payM: 6_000_00, netM: 4_440_00, block: null, limits: null, rivals: null };
+export const POST_PREVIEW: PostPreviewView = { ...PREVIEW, payM: 6_000_00, netM: 4_440_00, block: null, limits: null, rivals: null, money: null };
 
 export const OFFER: JobOfferView = {
   id: 900, companyId: 50, companyName: 'Delta', kind: 'cLevel', area: 'finance', payM: 6_000_00, netM: 4_440_00, sharesPart: 0.005, sharesLockedUntilIso: '2031-02-03',
   why: 'vacant', expiresIso: '2030-02-15', daysLeft: 12, preview: PREVIEW,
-  sectorId: 'software', stage: 'growth', listed: false, limits: null, rivals: null,
+  sectorId: 'software', stage: 'growth', listed: false, limits: null, rivals: null, money: null,
 };
 /** Whoever leads Omega has been voted out, and stays until the player has answered. For who has 15 points taken, as all of these. */
 export const OFFER_TO_LEAD: JobOfferView = {
   ...OFFER, id: 901, companyId: 60, companyName: 'Omega', kind: 'ceo', area: null, payM: 14_000_00, netM: 10_360_00, sharesPart: 0, sharesLockedUntilIso: null,
   why: 'dismissed', expiresIso: '2030-02-05', daysLeft: 2, preview: { attention: 70, after: 85, limit: 100, focus: 1, focusAfter: 1, salaryLost: 3_000_00 },
-  stage: 'mature', listed: true, limits: 'window', rivals: 3,
+  stage: 'mature', listed: true, limits: 'window', rivals: 3, money: null,
 };
 export const OFFER_OF_SEAT: JobOfferView = {
   ...OFFER, id: 902, companyId: 70, companyName: 'Sigma', kind: 'director', area: null, payM: 400_00, netM: 296_00, sharesPart: 0, sharesLockedUntilIso: null,
@@ -30,12 +30,12 @@ export const OFFER_OF_SEAT: JobOfferView = {
 /** One that waits for its answer, one for whoever leads the company to go, one that was refused. */
 export const APPLICATIONS: ApplicationView[] = [
   {
-    id: 910, companyId: 50, companyName: 'Delta', kind: 'cLevel', area: 'product', sinceIso: '2030-02-01', answersIso: '2030-02-12', refused: null, rivals: 2,
+    id: 910, companyId: 50, companyName: 'Delta', kind: 'cLevel', area: 'product', sinceIso: '2030-02-01', answersIso: '2030-02-12', refused: null, rivals: 2, money: null,
   },
-  { id: 911, companyId: 80, companyName: 'Kappa', kind: 'ceo', area: null, sinceIso: '2030-01-10', answersIso: null, refused: null, rivals: null },
+  { id: 911, companyId: 80, companyName: 'Kappa', kind: 'ceo', area: null, sinceIso: '2030-01-10', answersIso: null, refused: null, rivals: null, money: null },
   {
     id: 912, companyId: 90, companyName: 'Lambda', kind: 'director', area: null, sinceIso: '2029-12-01', answersIso: '2029-12-15',
-    refused: { why: 'betterCandidate', againIso: '2030-12-15' }, rivals: null,
+    refused: { why: 'betterCandidate', againIso: '2030-12-15' }, rivals: null, money: null,
   },
 ];
 
@@ -66,11 +66,11 @@ export const CAREER_PAID: CareerView = {
 export const OPEN_POSTS: OpenPostView[] = [
   {
     companyId: 50, companyName: 'Delta', kind: 'cLevel', area: 'product', sectorId: 'software', stage: 'growth', listed: false, payM: 6_000_00,
-    netM: 4_440_00, block: 'pending', rivals: null,
+    netM: 4_440_00, block: 'pending', rivals: null, money: null,
   },
   {
     companyId: 95, companyName: 'Tau', kind: 'director', area: null, sectorId: 'software', stage: 'mature', listed: true, payM: 400_00,
-    netM: 296_00, block: null, rivals: null,
+    netM: 296_00, block: null, rivals: null, money: null,
   },
 ];
 

@@ -12,8 +12,9 @@ import { mayTrade } from '../../src/engine/inside';
 import { settleShortfall } from '../../src/engine/insolvency';
 import { checkInvariants } from '../../src/engine/invariants';
 import {
-  applicationBlock, checkJobs, heldForOffer, incomeM, jobPreview, offerSeats, resignPreview, seatFeeM, seatFeesM, stepJobsDay, stepJobsMonth, succession, tidyJobs,
+  applicationBlock, checkJobs, heldForOffer, incomeM, jobPreview, moneySeen, offerSeats, resignPreview, seatFeeM, seatFeesM, stepJobsDay, stepJobsMonth, succession, tidyJobs,
 } from '../../src/engine/jobs';
+import { estimate } from '../../src/engine/knowledge';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
 import { stepBoardsQuarter } from '../../src/engine/meetings';
@@ -304,6 +305,62 @@ describe('the head of a company', () => {
     hireExec(w, other, 'finance', player, false);
     vacate(w, other, 'finance', 'resigned');
     expect(succession(w, c, 'retired')).toBe(true);
+  });
+
+  it('is offered to somebody from outside only by a company that has begun, and earns or has money for a year', () => {
+    const offers = (change: Partial<Company>, months: number | null) => {
+      const { w, c, player } = world(change);
+      w.pack.params.jobs.offersPerYear = 1_000;
+      const other = company(w);
+      empty(w, other, 'finance');
+      hireExec(w, other, 'finance', player, false);
+      vacate(w, other, 'finance', 'resigned');
+      if (months !== null) {
+        for (const point of c.history) point.profit = -500_000_00;
+        transfer(w, c.id, WORLD, balance(w, c.id) - months * 500_000_00, 'costs');
+      }
+      return succession(w, c, 'retired');
+    };
+    expect(offers({}, null)).toBe(true);
+    expect(offers({}, 12)).toBe(true);
+    expect(offers({}, 11)).toBe(false);
+    expect(offers({ stage: 'idea' }, null)).toBe(false);
+  });
+
+  it('is asked for knowing of its money what its page lets them guess, in classes, and no more', () => {
+    const { w, c, player } = world();
+    const seen = (months: number, profit = -500_000_00) => {
+      for (const point of c.history) Object.assign(point, { profit });
+      transfer(w, c.id, WORLD, balance(w, c.id), 'costs');
+      transfer(w, WORLD, c.id, Math.round(months * 500_000_00), 'revenue');
+      return moneySeen(w, player, c);
+    };
+    expect(seen(1)).toBe('underSixMonths');
+    expect(seen(100)).toBeNull();
+    expect(seen(1, 100_00)).toBeNull();
+    // Two worlds that differ only in the exact cash, by as little as a guess from outside does not notice: they read the same.
+    const middles = [0, 1].map((extra) => {
+      const word = seen(8.2 + extra / 10);
+      const { low, high } = estimate(w, WORLD, c, 'cash');
+      return { word, middle: (low + high) / 2 };
+    });
+    expect(middles[0]!.word).not.toBeNull();
+    expect(middles[1]!.word).toBe(middles[0]!.word);
+    // The word follows the guess they are shown, right or wrong, and never the truth.
+    const { low, high } = estimate(w, WORLD, c, 'cash'), burned = estimate(w, WORLD, c, 'profitY');
+    const guess = (low + high) / (-(burned.low + burned.high) / 12);
+    expect(middles[1]!.word).toBe(guess < 6 ? 'underSixMonths' : 'underAYear');
+  });
+
+  it('is offered with the word of the company that it has money, whatever it looks like from outside', () => {
+    const { w, c, player } = world();
+    const offer = { companyId: c.id, kind: 'ceo', area: null, why: 'retired' } as JobOffer;
+    for (const point of c.history) point.profit = -500_000_00;
+    transfer(w, c.id, WORLD, balance(w, c.id) - 12 * 500_000_00, 'costs');
+    expect(moneySeen(w, player, c, offer)).toBe('sound');
+    // It is their word only while it is true.
+    transfer(w, c.id, WORLD, 9 * 500_000_00, 'costs');
+    expect(moneySeen(w, player, c, offer)).toBe('underSixMonths');
   });
 
   it('the player who works there never rises unasked', () => {

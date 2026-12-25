@@ -3,7 +3,7 @@ import { abilityFor } from '../abilities';
 import { isoFromDay } from '../calendar';
 import { fameOf, fameStars } from '../fame';
 import { ifWorkLeft, limitsOfPost } from '../inside';
-import { applicationBlock, incomeM, jobPreview, payFor, resignPreview, REST_DAYS, seatFeeM } from '../jobs';
+import { applicationBlock, incomeM, jobPreview, moneySeen, payFor, resignPreview, REST_DAYS, seatFeeM } from '../jobs';
 import { abilityView } from '../knowledge';
 import { EXEC_AREAS, salaryFor } from '../pay';
 import { age } from '../people';
@@ -66,6 +66,7 @@ function offerViews(w: World, obs: Id, state: PlayerState): JobOfferView[] {
         sharesLockedUntilIso: sharesPart === 0 ? null : isoFromDay(w.day + w.pack.params.jobs.earlyLeaveDays),
         expiresIso: isoFromDay(expiresDay), daysLeft: expiresDay - w.day, preview: previewOf(w, obs, offer),
         sectorId: c.sectorId, stage: c.stage, listed: c.listed, limits: limitsOfPost(c), rivals: rivalsFor(w, c, obs, offer),
+        money: moneySeen(w, obs, c, offer),
       }];
     });
 }
@@ -84,6 +85,7 @@ function applicationViews(w: World, obs: Id, state: PlayerState): ApplicationVie
         refused: refused === undefined ? null : { why: refused.why, againIso: isoFromDay(refused.day + REST_DAYS) },
         // Who leads the company has not gone: to count who would come would say that they are about to.
         rivals: refused !== undefined || kind === 'ceo' ? null : rivalsFor(w, c, obs, application),
+        money: refused !== undefined ? null : moneySeen(w, obs, c),
       }];
     });
 }
@@ -161,7 +163,7 @@ export function openPostsView(w: World, obs: Id, filter: OpenPostFilter): OpenPo
       const payM = payFor(w, c, obs, post);
       return [{
         companyId, companyName: c.name, sectorId: c.sectorId, stage: c.stage, listed: c.listed, kind: post.kind, area: post.area,
-        payM, netM: netOf(w, payM), block, rivals: rivalsFor(w, c, obs, post),
+        payM, netM: netOf(w, payM), block, rivals: rivalsFor(w, c, obs, post), money: moneySeen(w, obs, c),
       }];
     });
   });
@@ -186,6 +188,7 @@ export function jobPreviewView(w: World, obs: Id, post: PostRef): PostPreviewVie
     ...previewOf(w, obs, post), payM, netM: netOf(w, payM), block: blockSeen(w, c, obs, post), limits: limitsOfPost(c),
     // As for who waits to lead it: there is nothing to run for yet.
     rivals: post.kind === 'ceo' ? null : rivalsFor(w, c, obs, post),
+    money: moneySeen(w, obs, c),
   };
 }
 

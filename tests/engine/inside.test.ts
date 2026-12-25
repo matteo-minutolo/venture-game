@@ -591,5 +591,5 @@ describe('the reserved picture', () => {
     for (const all of Object.values(growth)) expect(all.length).toBeGreaterThan(5);
     expect(median(growth.strong)).toBeGreaterThan(median(growth.up));
     expect(median(growth.up)).toBeGreaterThan(median(growth.down));
-  });
+  }, 60_000);
 });

@@ -3,7 +3,7 @@
 **Il gioco si apre qui: <https://matteo-minutolo.github.io/venture-game/>**
 Serve un computer: non è fatto per telefoni e tablet. Usa Chrome o Edge. Non si installa nulla. Usa sempre lo stesso browser, perché le partite restano salvate lì dentro.
 
-> **[DA COMPLETARE DOPO LA TARATURA: l'equilibrio non è più provvisorio; che cosa è cambiato nei numeri dalla consegna di prima.]**
+L'equilibrio non è più provvisorio. Rispetto alla consegna di prima, in una partita nuova lavorare rende bene fin dai primi anni, investire a caso fa perdere, e più aziende giovani sopravvivono.
 
 Una partita cominciata prima tiene i numeri di allora.
 
@@ -14,13 +14,13 @@ Ora puoi **lavorare in un'azienda, guidarla e decidere che cosa fare quando succ
 Per le prove 1 e 2 comincia una **partita nuova**, a 35 anni. Per la 3 e la 4 scegli la partenza più ricca.
 
 1. **Candidati a un posto.** *Carriera* → **Cerca un incarico** → **Vedi chi cerca qualcuno**. Scegli un posto e premi **Candidati**. Prima di confermare leggi quale tua capacità conta. L'azienda risponde in una, due o tre settimane: il giorno è scritto in *Carriera*. Se dice di sì cominci subito. Se dice di no leggi perché, e da quando puoi riprovare: circa un anno. L'elenco mostra solo chi sta assumendo davvero: puoi restringerlo per grandezza e settore. All'inizio i no sono normali: comincia dalle «Piccole».
-2. **Rispondi a un'offerta.** Le offerte arrivano da sole, più spesso a chi è famoso. Se non hai incarichi, il tempo si ferma. In *Carriera* devi vedere quanto guadagni, quanta attenzione ti prende e che cosa non potrai più fare con le azioni di quell'azienda. Hai 14 giorni. **Se rifiuti o non rispondi, quell'azienda non ti cerca più per un anno.**
+2. **Rispondi a un'offerta.** Le offerte arrivano da sole, più spesso a chi è famoso. Se non hai incarichi, il tempo si ferma. In *Carriera* devi vedere quanto guadagni, quanta attenzione ti prende e che cosa non potrai più fare con le azioni di quell'azienda. Hai 14 giorni. Leggi anche se l'azienda sembra avere pochi soldi: se chiude, perdi il posto. Se invece ti offrono di guidarla, garantiscono loro che i soldi ci sono. **Se rifiuti o non rispondi, quell'azienda non ti cerca più per un anno.**
 3. **Guida una piccola azienda.** Un modo che di solito funziona:
    - compra più di metà di un'azienda non quotata da 1 a 1,5 milioni, con un consiglio e molta più cassa di quanto perde in un anno (come fare: «Persone e presidenza», punto 3);
    - nella sua scheda, in **Il tuo posto in consiglio**, premi **Proponi te**. Il consiglio vota alla riunione dopo, a inizio trimestre: hai la maggioranza dei posti, quindi con il tuo «Favorevole» passa e cominci subito;
    - c'è anche un'altra strada: **Candidati** per il posto di amministratore delegato e proponi il cambio. Lì però sceglie l'azienda, e può preferire un altro;
    - quando guidi l'azienda, la scheda si apre su **La tua guida**. Assumi qualcuno per un posto vuoto, poi chiedi una nuova rotta o nuovo capitale. Accanto a ogni pulsante leggi chi decide: tu, il consiglio o i soci. Se è spento, leggi perché.
-4. **Affronta un imprevisto.** Continua a guidarla: ne arrivano alcuni ogni anno. Il tempo si ferma e in *Decisioni* leggi che cosa è successo, entro quando rispondere, quanto costa ogni scelta e quanto è rischiosa. Scegli: sai subito com'è andata. Se non rispondi entro 14 giorni, si fa la scelta più prudente: è segnata.
+4. **Affronta un imprevisto.** Continua a guidarla: ne arrivano alcuni ogni anno. Il tempo si ferma e in *Decisioni* leggi che cosa è successo, entro quando rispondere, quanto costa ogni scelta e quanto è rischiosa. Scegli: sai subito com'è andata. Se non rispondi entro 14 giorni, si fa la scelta più prudente, che è segnata, e l'azienda perde un po' di vendite nei mesi dopo.
 
 Se hai ancora voglia:
 

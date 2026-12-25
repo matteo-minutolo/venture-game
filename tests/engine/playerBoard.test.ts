@@ -29,7 +29,7 @@ import type { Cents, Company, Id, Motion, Round, World } from '../../src/engine/
 import { trueValuation } from '../../src/engine/valuation';
 import { decisionsView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
-import { withoutWorldWork, ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, runDays, withPlayer } from './helpers';
+import { ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, runDays, withPlayer } from './helpers';
 
 const TOTAL = 100_000;
 const OK = { ok: true };
@@ -840,15 +840,14 @@ describe('what a shareholder without a seat asks a board', () => {
 describe('a world without a player', () => {
   const fingerprint = (w: World) => createHash('sha256').update(JSON.stringify(w)).digest('hex');
 
-  // PROVISIONAL: taken on 25 December 2026 with the provisional balance of delivery B1, since new people have five abilities
-  // and one draw less (docs/calibrazione-strato-2b.md). The full calibration at the end of delivery B2 takes them once more.
-  // With what version 9 does to companies without the player switched off, until the calibration of B2 (Task 21) takes them again with it.
+  // Taken on 25 December 2026 with the calibration of the whole of delivery 2B (docs/calibrazione-strato-2b.md): new people have
+  // five abilities, boards are paid, setbacks and whoever may overtake a company are answered in every world, player or not.
   it('is the one it was when it was last changed on purpose', () => {
-    const a = createWorld(withoutWorldWork(loadDataPack(rawFittizioIt)), { seed: 9, scale: 0.1 });
+    const a = createWorld(loadDataPack(rawFittizioIt), { seed: 9, scale: 0.1 });
     advanceDays(a, 400);
     // Pinned, where it used to be compared with a second run of the same code: taken at the end of delivery 2A and again
     // with version 7, with the fingerprints of sameWorld.test.ts and for the same reasons. The pack is left out: a parameter added later is no change of this world.
-    expect(fingerprint({ ...a, pack: null, version: 8, nextWorkId: undefined, setbacks: undefined } as unknown as World)).toBe('1acb042c49f0ce9af266cae216c699f8af9f61f1eb4b10c3d6cff812b7e81cc6');
+    expect(fingerprint({ ...a, pack: null, version: 8 } as unknown as World)).toBe('11fc30c66138ed0ad12824cdd870d7feba7d93a895237556a9af1ff8067c62fe');
   });
 
   it('has nothing in it that is only the player\'s', () => {

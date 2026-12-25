@@ -762,6 +762,13 @@ export interface JobParams {
   /** Offers a year to somebody of one star of fame, and how many more for each star above. */
   offersPerYear: number;
   perFameStar: number;
+  /** Companies that may think of the player in a month. */
+  companiesAMonth: number;
+  /**
+   * How readily a sound company whose head goes thinks of them: the chance is this, times their offers a year, over the
+   * companies there are. Few of the heads that go leave a sound company, so this is far more than the offers it brings.
+   */
+  leadsOffered: number;
   /** Offers open at the same time. */
   maxOpen: number;
   /** For how many days an offer stands. */
@@ -796,6 +803,8 @@ export interface SetbackParams {
   words: [number, number];
   /** Days to answer. */
   days: number;
+  /** What a company loses, added to the monthly growth of its sales, when whoever should have chosen let the days go by. */
+  silence: { growthM: number; months: number };
 }
 
 /** What it takes to found a company, and what its founder may not do yet (see founding.ts). */
@@ -1384,6 +1393,8 @@ const around1 = z.tuple([z.number().positive().max(1), z.number().min(1)]);
 const jobSchema: z.ZodType<JobParams> = z.strictObject({
   offersPerYear: nonNegative,
   perFameStar: nonNegative,
+  companiesAMonth: count,
+  leadsOffered: nonNegative,
   maxOpen: count,
   offerDays: positiveCount,
   answerDays: countRange,
@@ -1407,6 +1418,7 @@ const setbackParamsSchema: z.ZodType<SetbackParams> = z.strictObject({
   range,
   words: range,
   days: z.int().min(1).max(MOST_DAYS_TO_ANSWER),
+  silence: z.strictObject({ growthM: z.number().min(-0.03).max(0), months: z.int().min(1).max(12) }),
 });
 
 /** The bounds within which nothing that happens can shake a company, or make it. */

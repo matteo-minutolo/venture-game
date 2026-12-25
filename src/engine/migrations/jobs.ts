@@ -10,7 +10,9 @@
 /** What these numbers were when this step was written, but for the pay of who sits on a board. */
 export const JOBS_FOR_OLD_GAMES = {
   offersPerYear: 2,
-  perFameStar: 1,
+  perFameStar: 2,
+  companiesAMonth: 60,
+  leadsOffered: 100,
   maxOpen: 3,
   offerDays: 14,
   answerDays: [7, 21],
@@ -25,6 +27,7 @@ export const JOBS_FOR_OLD_GAMES = {
 /** The same, but for the companies where the player does not work. */
 export const SETBACK_RULES_FOR_OLD_GAMES = {
   perYear: 3, worldPerYear: 0, byAbility: 0.35, byArea: 0.25, range: [0.05, 0.95], words: [0.4, 0.65], days: 14,
+  silence: { growthM: -0.007, months: 6 },
 };
 export const ANSWER_FOR_OLD_GAMES = { costs: [0.03, 0.08], perMonth: [0.015, 0.035], gameEffort: 0, gameRunwayMonths: 12 };
 export const LEFT_EARLY_FOR_OLD_GAMES = -0.02;

@@ -2,7 +2,7 @@ import { rawFittizioIt, rawFittizioItFounder } from '../../src/datapacks/fittizi
 import { dayFromIso } from '../../src/engine/calendar';
 import { unpackColumns } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
-import type { DataPack, FounderParams, SetbackDef } from '../../src/engine/datapack';
+import type { FounderParams, SetbackDef } from '../../src/engine/datapack';
 import { stepMotionsDay } from '../../src/engine/governance';
 import { initialMarkets } from '../../src/engine/macro';
 import { salaryFor } from '../../src/engine/pay';
@@ -330,15 +330,6 @@ export function runDays(
     resolved.push(...stepMotionsDay(w, aiVote));
   }
   return resolved;
-}
-
-/** The pack with the rules of version 9 that act on companies without the player switched off: no pay for a board, no setbacks, nobody who defends a company. */
-export function withoutWorldWork(pack: DataPack): DataPack {
-  const quiet = structuredClone(pack);
-  quiet.params.jobs.fee = { chair: 0, independent: 0 };
-  quiet.params.setbacks.worldPerYear = 0;
-  quiet.params.model.long.overtaken.answer.gameEffort = 0;
-  return quiet;
 }
 
 /** A game in which the player can found companies, by the numbers of today: new games are not yet (see `rawFittizioItFounder`). */

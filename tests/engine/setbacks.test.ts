@@ -374,6 +374,20 @@ describe('who decides', () => {
     expect(serialize(again)).toBe(serialize(w));
   });
 
+  it('whoever lets the days go by costs the company more sales than who takes the prudent one in time', () => {
+    const { silence } = loadDataPack(rawFittizioIt).params.setbacks;
+    const left = (inTime: boolean) => {
+      const { w, c } = led({}, [ORDER]);
+      w.pack.params.setbacks.perYear = 0;
+      const card = deal(w, c, 'ordine');
+      if (inTime) answer(w, card, 1);
+      advanceDays(w, 14);
+      return (w.companies[c.id]!.effects ?? []).map(({ growthM }) => growthM ?? 0);
+    };
+    expect(silence.growthM).toBeLessThan(0);
+    expect(left(false)).toEqual([...left(true), silence.growthM]);
+  });
+
   it('a post lost while the card is open: whoever leads decides the same day', () => {
     const { w, c } = led();
     w.pack.params.setbacks.perYear = 0;
@@ -682,7 +696,7 @@ describe('what comes, and when', () => {
       // Not the offers of jobs, which have a test of their own.
       Object.assign(w.pack.params.jobs, { offersPerYear: 0, perFameStar: 0 });
       w.pack.setbacks = defs;
-      w.pack.params.setbacks.perYear = 12;
+      Object.assign(w.pack.params.setbacks, { perYear: 12, silence: { growthM: 0, months: 6 } });
       if (leads) for (const id of w.companyIds.slice(0, 5)) appointCeo(w, w.companies[id]!, w.playerId!, 'dismissed');
       advanceDays(w, 800);
       const { companies, rounds, motions, persons, funds, rng, nextId, cash } = w;
@@ -693,7 +707,7 @@ describe('what comes, and when', () => {
       expect(goesOn(CARDS, false)).toEqual(goesOn([], false));
     }, 60_000);
 
-    it('and so do those the player leads, but for what a choice does', () => {
+    it('and so do those the player leads, but for what a choice does, or making none', () => {
       const nothing = CARDS.map((def) => ({ ...def, options: def.options.map(({ base }) => ({ base, always: [], good: [], bad: [] })) }));
       const [some, none] = [goesOn(nothing, true), goesOn([], true)];
       expect(some.cards).toBeGreaterThan(2);

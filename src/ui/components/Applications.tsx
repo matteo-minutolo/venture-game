@@ -54,6 +54,7 @@ function ApplyDialog({ post, companyName, career, onDone, onCancel }: ApplyProps
   const block = change?.block ?? null;
   const rivals = rivalsText(change?.rivals ?? null);
   const salary = change === null ? null : salaryText(change.netM, change);
+  const short = change?.money ? t.money[change.money] : null;
   const how = takenBy(kind);
   const act = async () => {
     const why = await run({ c: 'applyFor', post: { companyId: post.companyId, kind, area } });
@@ -86,6 +87,7 @@ function ApplyDialog({ post, companyName, career, onDone, onCancel }: ApplyProps
     >
       {change !== null && <AttentionChange preview={change} now={career.attention} />}
       {salary !== null && <p className="dialog-line">{salary}</p>}
+      {short !== null && <p className="dialog-line">{short}</p>}
       {open === undefined && !isHead && !wanted.failed && <p className="dialog-line">{t.apply.notLooking}</p>}
       {block !== null && <p className="refusal">{blockText(block, post.companyId, career)}</p>}
     </Dialog>
@@ -159,6 +161,7 @@ export function Applications({ applications, onDone }: Pick<CareerView, 'applica
               <span className="quiet num">{fill(t.applications.since, { date: fmtDate(application.sinceIso) })}</span>
             </div>
             <p className={application.refused === null ? undefined : 'quiet'}>{stateOf(application)} {rivalsText(application.rivals)}</p>
+            {application.money !== null && <p className="quiet">{t.money[application.money]}</p>}
             {application.refused === null && (
               <ProposalButton
                 label={t.applications.withdraw} name={named(t.applications.withdraw, application)} className="plain"
@@ -212,6 +215,7 @@ function OpenPost({ post, career, onDone }: { post: OpenPostView; career: Career
   const id = useId();
   const { companyId, companyName, sectorId, stage, listed, payM, netM, block } = post;
   const rivals = rivalsText(post.rivals);
+  const short = post.money === null ? null : t.money[post.money];
   return (
     <li>
       <div className="open-post-what">
@@ -233,6 +237,7 @@ function OpenPost({ post, career, onDone }: { post: OpenPostView; career: Career
       />
       {block !== null && <p className="quiet" id={id}>{blockText(block, companyId, career)}</p>}
       {block === null && rivals !== null && <p className="quiet">{rivals}</p>}
+      {short !== null && <p className="quiet">{short}</p>}
     </li>
   );
 }

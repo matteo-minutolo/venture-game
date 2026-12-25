@@ -87,7 +87,7 @@ describe('what the player is offered', () => {
       id: late.id, companyId: c.id, companyName: c.name, kind: 'cLevel', area: 'finance', payM: 6_000_00, netM: 6_000_00 - taxOn(w, 6_000_00),
       sharesPart: 0.005, sharesLockedUntilIso: isoFromDay(w.day + 365), why: 'vacant', expiresIso: isoFromDay(late.expiresDay), daysLeft: 14,
       preview: { ...jobPreview(w, player, late), limit: w.pack.params.team.attentionLimit },
-      sectorId: c.sectorId, stage: 'growth', listed: true, limits: 'window', rivals: null,
+      sectorId: c.sectorId, stage: 'growth', listed: true, limits: 'window', rivals: null, money: null,
     });
     expect(career.offers[0]).toMatchObject({ why: 'retired', listed: false, limits: null, daysLeft: 3 });
     expect(career.warnings).toEqual(['offerExpiring']);
@@ -135,7 +135,7 @@ describe('what the player has asked for', () => {
     expect(views.map(({ companyId }) => companyId)).toEqual([third.id, other.id, c.id]);
     expect(views[2]).toEqual({
       id: asked!.id, companyId: c.id, companyName: c.name, kind: 'cLevel', area: 'finance', sinceIso: isoFromDay(w.day),
-      answersIso: isoFromDay(asked!.answersDay), refused: null, rivals: null,
+      answersIso: isoFromDay(asked!.answersDay), refused: null, rivals: null, money: null,
     });
     expect(views[1]).toMatchObject({ answersIso: null, refused: null });
     expect(views[0]).toMatchObject({ refused: { why: 'betterCandidate', againIso: isoFromDay(w.day + 365) }, rivals: null });

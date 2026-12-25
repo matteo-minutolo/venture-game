@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { dayFromIso, isoFromDay } from '../../engine/calendar';
 import type { CareerView, JobOfferView, JobPreviewView, PostView } from '../../engine/viewTypes';
-import { fmtDate, fmtNumber, fmtPay, fmtPctWithArticle, fmtStake,  } from '../../i18n/format';
+import { fmtDate, fmtNumber, fmtPay, fmtPctWithArticle, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
@@ -104,6 +104,7 @@ function OfferCard({ offer, career, isUrgent, onDone }: {
   const { companyId, companyName, kind, payM, netM, sharesPart, daysLeft, expiresIso, preview } = offer;
   const salary = salaryText(netM, preview);
   const rivals = rivalsText(offer.rivals);
+  const short = offer.money === null ? null : t.money[offer.money];
   const money = (amount: number) => <span className="num">{fmtPay(amount)}</span>;
   // On the day of `expiresIso` it is no longer there.
   const lastDay = fmtDate(isoFromDay(dayFromIso(expiresIso) - 1));
@@ -148,6 +149,7 @@ function OfferCard({ offer, career, isUrgent, onDone }: {
         </Part>
         <Part title={t.changes}>
           <p>{HOW[takenBy(kind)]}</p>
+          {short !== null && <p>{short}</p>}
           <p className="quiet">{limitsText(offer.limits, career.posts.some((post) => post.companyId === companyId))}</p>
         </Part>
       </div>

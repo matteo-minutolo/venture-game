@@ -8,13 +8,16 @@ import { textWidth } from './letters';
 import { boxOf, coloursOf, lettersOf, subjectOf } from './library';
 import { HOLE, type DrawingElement, type Element, type LayeredLogo, type TextElement } from './model';
 import { AS_ORNAMENT, COMPANIONS } from './subjects';
-import { bestOn, tinted, type Scheme } from './tint';
+import { bestOn, hexOf, isPlain, shadeOf, tinted, type Scheme } from './tint';
 
-export const LAYOUTS = ['mark', 'stack', 'side', 'badge', 'badgeName', 'label', 'seal', 'crest', 'supporters', 'banner', 'lozenge', 'word', 'monogram', 'initial', 'name'] as const;
+export const LAYOUTS = ['mark', 'stack', 'side', 'badge', 'badgeName', 'label', 'seal', 'crest', 'supporters', 'banner', 'lozenge', 'word', 'monogram', 'initial', 'name', 'wordmark', 'plate'] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
 /** Those with no figure of their own. */
-export const LETTERS_ONLY: readonly Layout[] = ['monogram', 'name'];
+export const LETTERS_ONLY: readonly Layout[] = ['monogram', 'name', 'wordmark', 'plate'];
+
+/** How a name is written: which case, how far apart. */
+export interface Hand { lower?: boolean; title?: boolean; spacing?: number }
 
 export interface Brief {
   style: StyleId;
@@ -30,6 +33,10 @@ export interface Brief {
   scheme: Scheme;
   /** A ground that was asked for. */
   shape?: string | undefined;
+  /** Typefaces, lettering and colour of the name, where they are not those of the style. */
+  faces?: readonly string[] | undefined;
+  hand?: Hand | undefined;
+  ink?: 'main' | 'light' | 'metal' | undefined;
   /** From 0 to 1: which of the equally good choices is taken. */
   at(i: number): number;
 }
@@ -49,13 +56,15 @@ const shape = (id: string, x: number, y: number, size: number, colours: string[]
 const ornament = (id: string, x: number, y: number, size: number, colours: string[], more: Partial<DrawingElement> = {}): DrawingElement => ({ kind: 'ornament', id, x, y, size, colours: fitted('ornament', id, colours), ...more });
 const fitted = (kind: 'shape' | 'ornament', id: string, colours: string[]) => Array.from({ length: Math.min(4, coloursOf({ kind, id })) }, (_, i) => colours[i] ?? colours.at(-1)!);
 
-/** How each style writes: which case, how far apart. */
-const HAND: Partial<Record<StyleId, { lower?: boolean; title?: boolean; spacing?: number }>> = {
+/** How each style writes. */
+const HAND: Partial<Record<StyleId, Hand>> = {
   geometrico: { lower: true }, sfumato: { title: true }, linea: { spacing: 24 }, deco: { spacing: 10 }, araldico: { spacing: 10 }, incisione: { spacing: 12 }, monogramma: { spacing: 16 }, vintage: { spacing: 6 },
 };
 
-function written(text: string, face: string, style: StyleId): string {
-  const hand = HAND[style] ?? {};
+const handOf = (b: Brief): Hand => b.hand ?? HAND[b.style] ?? {};
+const facesOf = (b: Brief, most: number): readonly string[] => (b.faces !== undefined && b.faces.length > 0 ? b.faces : kitOf(b.style).faces.slice(0, most));
+
+function written(text: string, face: string, hand: Hand): string {
   if (!hasSmallLetters(face) || (hand.lower !== true && hand.title !== true)) return upper(text);
   return hand.lower === true ? text.toLocaleLowerCase('it') : text;
 }
@@ -97,13 +106,13 @@ export function initialsOf(name: string): string {
 
 /** A name in one line, or in two where one would be small. `tall` is the height of its letters at most. */
 function nameBlock(b: Brief, cx: number, cy: number, room: number, tall: number, colour: string, more: Partial<TextElement> = {}, lines = 2): TextElement[] {
-  const face = pick(kitOf(b.style).faces.slice(0, 2), b.at(20));
-  const spacing = HAND[b.style]?.spacing ?? 0;
+  const face = pick(facesOf(b, 2), b.at(20));
+  const spacing = handOf(b).spacing ?? 0;
   const words = wordsOf(b.name);
-  const whole = written(words.join(' '), face, b.style);
+  const whole = written(words.join(' '), face, handOf(b));
   const one = Math.min(tall, room / textWidth(whole, face, 1, spacing));
   if (words.length < 2 || lines < 2 || one > tall * 0.62) return [line(whole, face, cx, cy, one, colour, spacing, more)];
-  const [a, c] = [written(words[0]!, face, b.style), written(words[1]!, face, b.style)];
+  const [a, c] = [written(words[0]!, face, handOf(b)), written(words[1]!, face, handOf(b))];
   const size = Math.min(tall * 0.66, room / textWidth(a, face, 1, spacing));
   const under = Math.min(size * (words[1]!.length > words[0]!.length * 1.5 ? 0.9 : 0.72), room / textWidth(c, face, 1, spacing));
   const gap = size * 0.34;
@@ -245,6 +254,8 @@ export function figuredWord(name: string, id: string, face: string, ink: string,
   return { style: 'scritta', width, elements };
 }
 
+const MONOGRAM_FACES = ['nastro', 'romano', 'didone'];
+
 type Maker = (b: Brief) => LayeredLogo | null;
 
 const MAKERS: Record<Layout, Maker> = {
@@ -294,7 +305,8 @@ const MAKERS: Record<Layout, Maker> = {
       const word = upper(text).slice(0, TEXT_MAX);
       return line(word, face, 50, y, Math.min(8.8, (r * 2.15) / textWidth(word, face, 1, 12)), k.light, 12, { arc: r * way });
     };
-    const isLight = b.at(13) < 0.45;
+    // An engraving is ink on paper.
+    const isLight = b.style === 'incisione' || b.at(13) < 0.45;
     const inner = isLight ? k.light : k.deep;
     return logo(b, [shape(id, 50, 50, 100, [k.light, k.field, inner]), ...figure(b, [50, 50, 42, 42], inner), arc(first, 50 - r, 1), ...(second === '' ? [] : [arc(second, 50 + r, -1)])]);
   },
@@ -334,7 +346,7 @@ const MAKERS: Record<Layout, Maker> = {
   monogram: (b) => {
     const { scheme: k } = b;
     const initials = initialsOf(b.name);
-    const face = pick(['nastro', 'romano', 'didone'], b.at(11));
+    const face = pick(b.faces !== undefined && b.faces.length > 0 ? b.faces.filter((f) => MONOGRAM_FACES.includes(f)) : MONOGRAM_FACES, b.at(11));
     const frame = b.shape !== undefined && canHold(b.shape) ? b.shape : pick(['anelli', 'rombo', 'ottagono', 'alloro', ''], b.at(12));
     const colours = [k.light, k.main];
     const cy = b.text === 'initials' ? 50 : 39;
@@ -358,19 +370,70 @@ const MAKERS: Record<Layout, Maker> = {
     return logo(b, [line(letter, 'massiccio', 44, 46, Math.min(84, 88 / textWidth(letter, 'massiccio', 1)), seen), { ...into(b.symbol, 60, 60, 74, 72, b.inks(b.symbol)), outline: { width: 2, colour: HOLE } }]);
   },
   name: (b) => {
-    const face = pick(kitOf(b.style).faces.slice(0, 3), b.at(11));
+    const face = pick(facesOf(b, 3), b.at(11));
     const { scheme: k } = b;
-    const spacing = HAND[b.style]?.spacing ?? 0;
+    const spacing = handOf(b).spacing ?? 0;
     const [first, second] = [wordsOf(b.name)[0]!, wordsOf(b.name).slice(1).join(' ')];
-    const text = b.text === 'initials' ? initialsOf(b.name) : written(first, face, b.style);
+    const text = b.text === 'initials' ? initialsOf(b.name) : written(first, face, handOf(b));
     const size = Math.min(b.text === 'initials' ? 70 : 40, (b.text === 'initials' ? 84 : 190) / textWidth(text, face, 1, spacing));
     const wide = textWidth(text, face, size, spacing);
     const width = Math.max(100, Math.ceil(wide + 16));
     const under = kitOf(b.style).ornaments.find((id) => ['filetto', 'puntini', 'svolazzo', 'baffo', 'filettoDeco', 'pennellata', 'sfumatura', 'raggi'].includes(id)) ?? 'filetto';
     const below = second === '' || b.text === 'initials'
       ? [ornament(under, width / 2, 50 + size * 0.62 + 8, Math.min(wide, 90), [k.main, k.accent])]
-      : [line(written(second, face, b.style), face, width / 2, 50 + size * 0.62 + 9, Math.min(size * 0.42, (wide * 0.94) / textWidth(second, face, 1, 24)), k.main, 24)];
+      : [line(written(second, face, handOf(b)), face, width / 2, 50 + size * 0.62 + 9, Math.min(size * 0.42, (wide * 0.94) / textWidth(second, face, 1, 24)), k.main, 24)];
     return logo(b, [{ ...line(text, face, width / 2, 50 - size * 0.12, size, k.light, spacing), ...nameLook(b) }, ...below], width);
+  },
+  // The name alone, in the colour of the company.
+  wordmark: (b) => {
+    const { scheme: k } = b;
+    const face = pick(facesOf(b, 2), b.at(11));
+    const spacing = handOf(b).spacing ?? 0;
+    const parts = wordsOf(b.name).map((w) => written(w, face, handOf(b)));
+    const [first, second] = [parts[0]!, parts[1]];
+    const ink = b.ink === undefined ? k.main : k[b.ink];
+    const isTwo = second !== undefined && first.length + second.length > 9;
+    // One of the two words is often enough; or the second goes under, small and wide or as large as the first.
+    const how = second === undefined || b.at(13) < 0.3 ? 'one' : !isTwo ? 'both' : b.at(13) < 0.66 ? 'under' : 'even';
+    const top = how === 'both' ? `${first} ${second}` : first;
+    const size = Math.min(how === 'even' ? 34 : 40, 226 / textWidth(top, face, 1, spacing), ...(how === 'even' ? [226 / textWidth(second!, face, 1, spacing)] : []));
+    const wide = Math.max(textWidth(top, face, size, spacing), how === 'even' ? textWidth(second!, face, size, spacing) : 0);
+    const width = Math.max(100, Math.ceil(wide + 14));
+    if (how === 'one' || how === 'both') return logo(b, [line(top, face, width / 2, 50, size, ink, spacing)], width);
+    if (how === 'even') {
+      // Both start at the same place.
+      const from = (width - wide) / 2;
+      const at = (text: string) => from + textWidth(text, face, size, spacing) / 2;
+      return logo(b, [line(first, face, at(first), 50 - size * 0.62, size, ink, spacing), line(second!, face, at(second!), 50 + size * 0.62, size, b.at(14) < 0.5 ? ink : k.light, spacing)], width);
+    }
+    const small = Math.min(size * 0.36, (wide * 0.96) / textWidth(second!, face, 1, 28));
+    return logo(b, [line(first, face, width / 2, 50 - small * 0.9, size, ink, spacing), line(second!, face, width / 2, 50 + size * 0.62 + small * 0.35, small, ink === k.light ? k.main : k.light, 28)], width);
+  },
+  // The name on a plate of one strong colour, like a sign over a door.
+  plate: (b) => {
+    const { scheme: k } = b;
+    const id = b.shape ?? 'barra';
+    const face = pick(facesOf(b, 2), b.at(11));
+    const spacing = Math.min(8, handOf(b).spacing ?? 0);
+    const parts = wordsOf(b.name).map((w) => written(w, face, handOf(b)));
+    const strong = shadeOf(k.main);
+    const plate = b.at(12) < 0.14 ? k.light : isPlain(strong) ? k.main : hexOf({ ...strong, s: Math.min(strong.h > 80 && strong.h < 195 ? 0.62 : 0.9, strong.s * 1.08), l: strong.h > 38 && strong.h < 190 ? 0.5 : 0.52 });
+    const ink = plate === k.light ? bestOn(plate, k.field, k.deep) : contrast('#ffffff', plate) >= 2.9 ? '#ffffff' : k.deep;
+    if (id === 'barra' || id === 'pillola') {
+      const text = parts.length > 1 && parts.join(' ').length <= 11 ? parts.join(' ') : parts[0]!;
+      const size = Math.min(34, (id === 'barra' ? 172 : 152) / textWidth(text, face, 1, spacing));
+      const wide = textWidth(text, face, size, spacing);
+      const across = Math.max(wide + size * (id === 'barra' ? 0.8 : 1.3), size * 3);
+      // The drawing is 44 high for 100 of width.
+      const stretch = Math.max(0.4, Math.min(1.2, (size * (id === 'barra' ? 1.9 : 2.2)) / (across * 0.44)));
+      const width = Math.max(100, Math.min(260, Math.ceil(across + 4)));
+      return logo(b, [{ ...shape(id, width / 2, 50, round(across), [plate]), stretch: Math.round(stretch * 100) / 100 }, line(text, face, width / 2, 50, size, ink, spacing)], width);
+    }
+    const [, , w] = INSIDE[id] ?? [50, 50, 70, 70];
+    const room = Math.min(86, w * 1.14);
+    const lines = parts.length > 1 && b.at(13) < 0.6 ? parts : [parts[0]!];
+    const size = Math.min(lines.length > 1 ? 26 : 34, ...lines.map((t) => room / textWidth(t, face, 1, spacing)));
+    return logo(b, [shape(id, 50, 50, 98, [plate, ink]), ...lines.map((t, i) => line(t, face, 50, 50 + (i - (lines.length - 1) / 2) * size * 1.32, size, ink, spacing))]);
   },
 };
 
@@ -390,7 +453,7 @@ export const HABITS: Record<StyleId, Partial<Record<Layout, number>>> = {
   isometrico: { stack: 5, mark: 4, side: 0.6, badge: 4 },
   deco: { stack: 5, badge: 4, badgeName: 2, mark: 2, name: 0.6 },
 };
-const WITH_NAME: readonly Layout[] = ['stack', 'side', 'badgeName', 'label', 'seal', 'crest', 'supporters', 'banner', 'lozenge', 'word', 'name'];
+const WITH_NAME: readonly Layout[] = ['stack', 'side', 'badgeName', 'label', 'seal', 'crest', 'supporters', 'banner', 'lozenge', 'word', 'name', 'wordmark', 'plate'];
 /** Whether a layout suits what may be written. */
 export const suits = (layout: Layout, text: Brief['text']): boolean => (text === 'name' || (text === 'none' ? !WITH_NAME.includes(layout) && layout !== 'monogram' && layout !== 'initial' : layout === 'monogram' || layout === 'initial' || layout === 'name'));
 

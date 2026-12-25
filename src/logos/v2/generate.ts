@@ -11,7 +11,9 @@ import { canBeWritten } from './latin';
 import { likeness } from './likeness';
 import { inksOf, isDrawing } from './library';
 import { HOLE, type LayeredLogo } from './model';
+import type { Manner } from './manners';
 import { tasteOf } from './sectors';
+import { legibility } from './under';
 import { hexOf, reinked, schemeOf, shadeOf, tinted, varied, type Scheme } from './tint';
 
 export type Entry<T> = readonly [item: T, weight: number];
@@ -67,11 +69,71 @@ export function isSeen(logo: LayeredLogo): boolean {
   return first === undefined || Math.max(...first.colours.slice(0, 3).filter((c) => c !== HOLE).map((c) => contrast(c, DARK))) >= 2.2;
 }
 
+/** Whether the figure can be told from the ground it lies on. */
+const isClear = (logo: LayeredLogo) => logo.elements.every((e, i) => e.kind !== 'symbol' || legibility(logo, i) >= 1.7);
+
 export const seedOf = (text: string) => hash01(...[...text].map((c) => c.codePointAt(0)!));
 
 const ATTEMPTS = 24;
+/** How many companies of a sector follow one of its manners; the others choose freely, so that lists keep their variety. */
+const FOLLOWING = 0.7;
+/** Where a manner does not suit a name, the company chooses like the others after this many attempts. */
+const MANNER_ATTEMPTS = 14;
 /** With fewer fitting figures than this a style is chosen less, or the same ones would come back too often. */
 const ENOUGH = 40;
+
+/** The manner a company follows, or nothing where it goes its own way. */
+export function mannerOf(seed: number, companyId: number, name: string, sector: string, version = LOGO_GENERATOR): Manner | undefined {
+  const words = seedOf(`${name}/${sector}`);
+  return hash01(seed, companyId, words, 9001) < FOLLOWING ? choose(tasteOf(sector, version).manners, hash01(seed, companyId, words, 9002)) : undefined;
+}
+
+/** What a manner draws in a style, the same for every company. */
+const offers = new Map<string, Entry<string>[]>();
+function offersIn(manner: Manner, style: StyleId, sector: string, version: number): Entry<string>[] {
+  const key = `${version}/${sector}/${manner.id}/${style}`;
+  let made = offers.get(key);
+  // The first ones say the most, and come a little more often.
+  if (made === undefined) {
+    const own = manner.subjects ?? [];
+    const usual = own.length === 0 || manner.strict === true ? [] : Object.entries(tasteOf(sector, version).subjects).filter(([id, weight]) => weight >= 1 && !own.includes(id)).map(([id]): Entry<string> => [id, 0.9]);
+    made = [...own.map((id, i): Entry<string> => [id, i < 6 ? 1.15 : 1]), ...usual].filter(([id]) => isDrawing('symbol', `${id}.${style}`) && isBornBy(`${id}.${style}`, version));
+    offers.set(key, made);
+  }
+  return made;
+}
+
+interface MannerRequest {
+  name: string;
+  sector: string;
+  text: Brief['text'];
+  version: number;
+  /** Asked for, instead of what the manner draws. */
+  subjects?: readonly Entry<string>[] | undefined;
+  scheme?: Scheme | undefined;
+  /** Whether a colour outside the manner may be taken. */
+  isFree: boolean;
+}
+
+/** A logo in one of the usual ways of a trade, or null where the name or the figure does not suit it. */
+export function inManner(manner: Manner, { name, sector, text, version, subjects, scheme: asked, isFree }: MannerRequest, draw: (i: number) => number): LayeredLogo | null {
+  const style = choose(manner.styles, draw(0))!;
+  const known = subjects?.filter(([id]) => isDrawing('symbol', `${id}.${style}`)) ?? offersIn(manner, style, sector, version);
+  const subject = choose(style === 'scritta' ? known.filter(([id]) => standsIn(name, `${id}.scritta`)) : known, draw(1)) ?? null;
+  const layouts = manner.layouts.filter(([id]) => suits(id, text) && (id === 'monogram' ? style === 'monogramma' : LETTERS_ONLY.includes(id) || (subject !== null && (id !== 'crest' || style === 'araldico'))));
+  const layout = choose(layouts, draw(2));
+  if (layout === undefined) return null;
+  // Now and then a colour of the sector that others of this manner would not take.
+  const colours = isFree && draw(7) < 0.36 ? tasteOf(sector, version).others : manner.colours;
+  const scheme = asked ?? schemeOf(varied(colours[Math.floor(draw(3) * colours.length)]!, (i) => draw(30 + i)), draw(4));
+  const isBare = LETTERS_ONLY.includes(layout);
+  const own = !isBare && asked === undefined && draw(5) < (subject !== null && TRUE_COLOURS.has(subject) ? 0.8 : (OWN_COLOURS[style] ?? 0) * 0.35);
+  const inks = inksIn(style, scheme, own);
+  return compose(layout, {
+    style, symbol: isBare || subject === null ? null : `${subject}.${style}`, name, trade: '', text, inks: own ? (id) => reinked(inks(id), (i) => draw(35 + i)) : inks, scheme, at: (i) => draw(10 + i),
+    shape: manner.shapes[Math.floor(draw(6) * manner.shapes.length)], faces: manner.faces, hand: manner.hand, ink: manner.ink,
+  });
+}
 
 interface Choices { drawings: Record<string, Entry<string>[]>; colours: Entry<string>[] }
 const choices = new Map<string, Choices>();
@@ -103,6 +165,7 @@ export function generateLogo(seed: number, companyId: number, name: string, sect
   // A name in letters nobody here can draw is not written in others' stead: the figure stands alone.
   const text = canBeWritten(name) ? 'name' : 'none';
   const words = seedOf(`${name}/${sector}`);
+  const manner = mannerOf(seed, companyId, name, sector, version);
   const { drawings, colours } = choicesOf(sector, version);
   const styles = (Object.entries(taste.styles) as [StyleId, number][]).map(([id, w]) => {
     const drawn = id === 'monogramma' || (id === 'scritta' && text === 'none') ? [] : id === 'scritta' ? drawings[id]!.filter(([subject]) => standsIn(name, `${subject}.scritta`)) : drawings[id]!;
@@ -113,6 +176,12 @@ export function generateLogo(seed: number, companyId: number, name: string, sect
   let last: LayeredLogo | null = null;
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const draw = (i: number) => hash01(seed, companyId, words, attempt * 50 + i);
+    if (manner !== undefined && attempt < MANNER_ATTEMPTS) {
+      const logo = inManner(manner, { name, sector, text, version, isFree: true }, draw);
+      if (logo !== null) last = logo;
+      if (logo !== null && likeness(logo) === null && isSeen(logo) && isClear(logo)) return logo;
+      continue;
+    }
     const chosen = choose(styles.map((s): Entry<typeof s> => [s, s.weight]), draw(0));
     if (chosen === undefined) break;
     const style = chosen.id;
@@ -129,7 +198,7 @@ export function generateLogo(seed: number, companyId: number, name: string, sect
     });
     if (logo === null) continue;
     last = logo;
-    if (likeness(logo) === null && isSeen(logo)) return logo;
+    if (likeness(logo) === null && isSeen(logo) && isClear(logo)) return logo;
   }
   return last ?? compose('monogram', { style: 'monogramma', symbol: null, name, trade: '', text: 'name', inks: () => [], scheme: schemeOf(taste.colours[0]!, 0.3), at: () => 0.3 })!;
 }

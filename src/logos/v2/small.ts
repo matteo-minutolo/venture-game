@@ -1,8 +1,24 @@
 /** The simple form of a logo, for sizes of a line of text. */
 import { boundsOf } from './bounds';
-import type { Element, LayeredLogo } from './model';
+import { textParts } from './letters';
+import type { Element, LayeredLogo, TextElement } from './model';
+import { flatten } from './pen';
 
 type Box = [number, number, number, number];
+
+/** Grounds much wider than high, and what stands for them in a small square. */
+const SHORT: Record<string, string> = { barra: 'quadrato', pillola: 'disco' };
+
+/** Where the ink of a lone letter is: the room a face keeps around it, or its lean, would push it off the middle. */
+function inkOf(e: TextElement): Box {
+  const s = e.size / 100;
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const { part, x, y } of textParts(e)) {
+    const half = (part.line ?? 0) / 2;
+    for (const [px, py] of flatten(part.d, 6).flat()) [x0, y0, x1, y1] = [Math.min(x0, x + px - half), Math.min(y0, y + py - half), Math.max(x1, x + px + half), Math.max(y1, y + py + half)];
+  }
+  return x0 === Infinity || (e.turn ?? 0) !== 0 ? boundsOf(e) : [e.x + x0 * s, e.y + y0 * s, (x1 - x0) * s, (y1 - y0) * s];
+}
 
 /** The shape that an element lies on, even where it sticks out a little. */
 function groundOf(logo: LayeredLogo, e: Element): Element | undefined {
@@ -29,16 +45,20 @@ export function smallForm(whole: LayeredLogo): { logo: LayeredLogo; box: Box } {
   let stands: Element | null = null;
   let main: Element | null = largest(symbols.filter((e) => groundOf(logo, e) !== undefined)) ?? largest(symbols);
   if (main === null) {
-    const text = largest(texts);
+    // Of two lines as large as one another, the first one starts the name.
+    const tall = Math.max(...texts.map((e) => e.size)) * 0.95;
+    const text = texts.find((e) => e.size >= tall) ?? null;
     if (text !== null) {
       stands = text;
       main = { ...text, arc: undefined };
-      if (text.laced !== true) main = { ...main, text: [...text.text][0] ?? '' };
+      if (text.laced !== true) main = { ...main, text: ([...text.text][0] ?? '').toLocaleUpperCase('it') };
     }
   }
   if (main === null) return { logo, box: [0, 0, logo.width, 100] };
-  const [x, y, w, h] = boundsOf(main);
-  const ground = groundOf(logo, stands ?? main);
+  const [x, y, w, h] = main.kind === 'text' && main.laced !== true ? inkOf(main) : boundsOf(main);
+  const under = groundOf(logo, stands ?? main);
+  // A long plate would be a strip: what is left of it is a square, or a disc.
+  const ground = under !== undefined && stands !== null && under.kind === 'shape' && SHORT[under.id] !== undefined ? { ...under, id: SHORT[under.id]!, stretch: undefined } : under;
   const [mx, my] = [x + w / 2, y + h / 2];
   if (ground === undefined) {
     const side = Math.max(w, h) * 1.04;
@@ -46,7 +66,7 @@ export function smallForm(whole: LayeredLogo): { logo: LayeredLogo; box: Box } {
   }
   // The main element is made to nearly fill the ground.
   const [gx, gy, gw, gh] = boundsOf(ground);
-  const grow = (0.82 * Math.min(gw, gh)) / Math.max(w, h);
+  const grow = ((stands === null ? 0.82 : 0.7) * Math.min(gw, gh)) / Math.max(w, h);
   const [cx, cy] = [gx + gw / 2, gy + gh / 2];
   const moved = { ...main, size: main.size * grow, x: cx + (main.x - mx) * grow, y: cy + (main.y - my) * grow };
   const side = Math.max(gw, gh) * 1.02;

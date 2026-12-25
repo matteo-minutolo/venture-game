@@ -28,6 +28,21 @@ describe('understand', () => {
     expect(labels('una farfala e una tartarguga')).toEqual(['farfalla', 'tartaruga']);
   });
 
+  it('takes the signs of a trade as a model, and not as a thing to draw', () => {
+    const manners = (text: string) => understand(text, '').wishes.flatMap((w) => (w.refused ? w.manners.map((m) => `non ${m}`) : w.manners));
+    expect(manners('da auto sportiva')).toContain('scudo');
+    expect(manners('elegante come una casa di moda')).toContain('intreccio');
+    expect(manners('da supermercato')).toContain('insegna');
+    expect(manners('stile banca')).toContain('sobrio');
+    expect(manners('come quello di un supermercato')).toContain('insegna');
+    expect(labels('elegante come una casa di moda')).toEqual(['elegante', 'come: casa di moda']);
+    expect(understand('elegante come una casa di moda', '').unused).toEqual([]);
+    expect(manners('non da supermercato')).toContain('non insegna');
+    expect(manners('non da supermercato')).not.toContain('insegna');
+    // A trade without "da" or "come" is what the company does; and these are no trades.
+    for (const text of ['un supermercato', 'scarpe da corsa', 'canna da pesca', 'come un leone', 'viene da lontano, auto sportiva']) expect(manners(text), text).toEqual([]);
+  });
+
   it('knows a colour from a thing of the same name', () => {
     expect(understand('un cuore rosa', '').wishes.at(-1)!.colours).not.toEqual([]);
     expect(understand('una rosa', '').wishes[0]!.symbols).toHaveProperty('rose');
@@ -210,5 +225,29 @@ describe('varyLogo', () => {
       expect(logos.flatMap(coloursIn).map(hueOf)).not.toContain('yellow');
       expect(varyLogo(base, from, page).logos).toEqual(logos);
     }
+  });
+});
+
+describe('the signs of a trade in words', () => {
+  const kinds = (logos: LayeredLogo[]) => logos.map((l) => l.style);
+  it('gives most of a page to the manner that was named', () => {
+    for (let page = 0; page < 3; page++) {
+      const shop = logosFor('da supermercato', page, 'Alvella', 'automotive');
+      expect(shop).toHaveLength(PER_PAGE);
+      expect(shop.filter((l) => l.elements.some((e) => e.kind === 'text' && e.text.length > 3) && subjectsIn(l).length === 0).length, `page ${page}`).toBeGreaterThanOrEqual(3);
+      expect(kinds(logosFor('elegante come una casa di moda', page, 'Alvella', 'industria')).filter((s) => s === 'monogramma').length, `page ${page}`).toBeGreaterThanOrEqual(3);
+      const cars = logosFor('da auto sportiva', page, 'Alvella', 'moda');
+      expect(cars.filter((l) => l.elements.some((e) => e.kind === 'shape' && e.id.startsWith('scudo'))).length, `page ${page}`).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('keeps the thing and the colour that were asked for with it', () => {
+    const logos = logosFor('da supermercato, con un limone', 0, 'Alvella', 'moda');
+    expect(logos.filter((l) => subjectsIn(l).includes('lemon')).length).toBeGreaterThanOrEqual(5);
+    for (const logo of logosFor('da supermercato, rosso', 0, 'Alvella', 'moda').slice(0, 6)) expect(coloursIn(logo).map(hueOf)).toContain('red');
+  });
+
+  it('can save every one of them', () => {
+    for (const text of ['da auto sportiva', 'come una casa di moda', 'da supermercato', 'stile banca']) expect(logosFor(text).every(canBeSaved), text).toBe(true);
   });
 });

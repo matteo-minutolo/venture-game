@@ -7,12 +7,14 @@ import { hueOf, SWATCHES, type Hue, type SwatchId } from '../colours';
 import { wantsLettersAlone, type Wish } from '../understand';
 import type { StyleId as TasteWord } from '../vocabulary';
 import { STYLES_ON, type StyleId } from './catalogue';
-import { choose, inksIn, isSeen, layoutsFor, OWN_COLOURS, seedOf, standsIn, TRUE_COLOURS, type Entry } from './generate';
+import { choose, inksIn, inManner, isSeen, layoutsFor, OWN_COLOURS, seedOf, standsIn, TRUE_COLOURS, type Entry } from './generate';
+import { LOGO_GENERATOR } from './born';
 import { asOrnament, canHold, compose, GROUNDS, suits, type Brief, type Layout } from './layouts';
 import { canBeWritten } from './latin';
 import { glance, likeness } from './likeness';
 import { boxOf, isDrawing, subjectOf } from './library';
 import { HOLE, type DrawingElement, type LayeredLogo } from './model';
+import { MANNERS, type Manner } from './manners';
 import { NAMES } from './names';
 import { tasteOf } from './sectors';
 import { TASTE_STYLES } from './styleWords';
@@ -71,7 +73,7 @@ export interface Proposals {
   avoided: string[];
 }
 
-const emptyWish = (id: string, label: string): Wish => ({ id, label, refused: false, symbols: {}, colours: [], shapes: [], styles: [], moods: [], showing: null, drawn: [], figures: [], joined: false });
+const emptyWish = (id: string, label: string): Wish => ({ id, label, refused: false, symbols: {}, colours: [], shapes: [], styles: [], moods: [], showing: null, drawn: [], figures: [], manners: [], joined: false });
 /** The wish that one of the quick choices of taste stands for. */
 export const styleWish = (style: TasteWord, label: string): Wish => ({ ...emptyWish(`stile ${style}`, label), styles: [style] });
 /** The same for a way of drawing. */
@@ -104,6 +106,10 @@ interface Plan {
   isAlone: boolean;
   shapes: string[];
   isShapeAsked: boolean;
+  /** Colours were said, or shown in a picture. */
+  isColourSaid: boolean;
+  /** Something to draw was named, not only a taste that recalls some figures. */
+  isThingSaid: boolean;
   noShape: boolean;
   colours: string[];
   asked: string[];
@@ -114,6 +120,8 @@ interface Plan {
   first: string[];
   /** What the sector would choose, when all else has been shown. */
   spare: Entry<string>[];
+  /** Signs of a trade that the answers should look like. */
+  manners: Manner[];
   key: number;
 }
 
@@ -167,10 +175,11 @@ function planOf({ name, sector, wishes, avoid, pictureColours }: Request): Plan 
   const fromPicture = pictureColours.filter((c) => shadeOf(c).l > 0.1);
   const usual = moods.length > 0 ? moods.flatMap((m) => MOOD_COLOURS[m] ?? []) : taste.colours;
   return {
-    subjects, pair, isPairSaid: said > 0, styles: weights, named, text, isAlone, shapes, isShapeAsked: shapes.length > 0, noShape: wanted.some((w) => w.shapes.includes('none')) || refused.some((w) => w.shapes.length > 0),
+    subjects, pair, isPairSaid: said > 0, styles: weights, named, text, isAlone, shapes, isShapeAsked: shapes.length > 0, isColourSaid: asked.length + fromPicture.length > 0, isThingSaid: things.length > 0, noShape: wanted.some((w) => w.shapes.includes('none')) || refused.some((w) => w.shapes.length > 0),
     asked: [...asked, ...(asked.length === 0 ? fromPicture : [])],
     colours: [...asked, ...asked, ...others, ...fromPicture, ...(asked.length + fromPicture.length === 0 ? usual : [])].filter((c) => !banned.has(hueOf(c))),
     banned, first: subjects.filter(([, w]) => scores.size > 0 && w >= (subjects[0]?.[1] ?? 0) * 0.55).map(([id]) => id), spare: Object.entries(taste.subjects).filter(([id]) => !without.has(id)),
+    manners: [...new Set(wanted.flatMap((w) => w.manners))].flatMap((id) => (MANNERS[id] === undefined ? [] : [MANNERS[id]])),
     kept: (id) => !hidden.some((w) => nameIn(id).includes(w)), key: seedOf(`${name}|${sector}|${wishes.map((w) => w.id).join()}`),
   };
 }
@@ -210,7 +219,26 @@ export function mainFigure(logo: LayeredLogo): string | null {
 /** What a logo is made of, whatever its colours in detail. */
 const form = (logo: LayeredLogo) => JSON.stringify([logo.style, glance(logo), logo.elements.map((e) => (e.kind === 'text' ? e.face : e.id))]);
 
+/** What sets a logo apart on a page: where all of them write the same name, letters and colours do. */
+function look(logo: LayeredLogo): string {
+  const text = logo.elements.find((e) => e.kind === 'text');
+  if (text?.kind !== 'text' || figuresIn(logo).length > 0) return glance(logo);
+  const ground = logo.elements.find((e) => e.kind === 'shape' && e.colours[0] !== HOLE);
+  return `${glance(logo)}/${text.face}/${hueOf(ground?.colours[0] ?? text.colours.at(-1)!)}`;
+}
+
 const TRIES = 60;
+/** How many of a page look like the trade that was named; the first of its manners more than the others. */
+const LIKE_THE_TRADE = [0, 1, 0, 2, 1, 0];
+
+/** The manner of one place of the page; none where what was asked for in other words does not go with it. */
+function mannerFor(plan: Plan, place: number): Manner | undefined {
+  if (plan.manners.length === 0 || plan.pair !== null || plan.isShapeAsked || plan.isAlone || plan.named.length > 0) return undefined;
+  // A figure that was asked for has to be there.
+  const able = plan.isThingSaid ? plan.manners.filter((m) => m.subjects !== null) : plan.manners;
+  const at = LIKE_THE_TRADE[place];
+  return at === undefined || able.length === 0 ? undefined : able[at % able.length];
+}
 
 function drawPage(request: Request, plan: Plan, page: number, before: Set<string>, avoided: Set<string>): LayeredLogo[] {
   const { name, trade = '' } = request;
@@ -218,10 +246,41 @@ function drawPage(request: Request, plan: Plan, page: number, before: Set<string
   const usedStyles = new Map<string, number>();
   const usedSubjects = new Map<string, number>();
   const usedHues = new Map<string, number>();
+  /** Whether it answers what was asked and is unlike those already there; if so, it is one of the page. */
+  const accept = (logo: LayeredLogo, attempt: number, style: StyleId, subject: string | null): boolean => {
+    const isLate = attempt > TRIES;
+    if (showsBanned(logo, plan.banned) || !isSeen(logo)) return false;
+    // What was asked for has to be seen: metals and papers can cover all there is on some signs.
+    if (plan.asked.length > 0 && !isLate && !logo.elements.some((e) => e.colours.some((c) => c !== HOLE && plan.asked.some((a) => hueOf(a) === hueOf(c))))) return false;
+    const recalled = likeness(logo);
+    if (recalled !== null) { avoided.add(recalled); return false; }
+    const seen = look(logo);
+    const isLast = attempt > TRIES * 2;
+    if (logos.some((l) => (isLast ? form(l) === form(logo) : look(l) === seen)) || (!isLate && before.has(JSON.stringify([logo.style, seen])))) return false;
+    // Without a colour in the words, colours are part of the choice.
+    const hue = seen.split('/').at(-1)!;
+    if (plan.asked.length === 0 && !isLate && (usedHues.get(hue) ?? 0) >= 2) return false;
+    logos.push(logo);
+    usedStyles.set(style, (usedStyles.get(style) ?? 0) + 1);
+    if (subject !== null) usedSubjects.set(subject, (usedSubjects.get(subject) ?? 0) + 1);
+    usedHues.set(hue, (usedHues.get(hue) ?? 0) + 1);
+    return true;
+  };
   for (let place = 0; place < PER_PAGE; place++) {
     for (let attempt = 0; attempt < TRIES * 3; attempt++) {
       const draw = (i: number) => hash01(plan.key, page, place, attempt, i);
       const isLate = attempt > TRIES;
+      const manner = isLate ? undefined : mannerFor(plan, place);
+      if (manner !== undefined) {
+        const logo = inManner(manner, {
+          name, sector: request.sector, text: plan.text, version: LOGO_GENERATOR, subjects: plan.isThingSaid ? plan.subjects.filter(([id]) => plan.first.includes(id)) : undefined,
+          scheme: plan.isColourSaid ? schemeFor(plan, (i) => draw(5 + i)) : undefined, isFree: false,
+        }, (i) => draw(20 + i));
+        if (logo === null) continue;
+        const figure = mainFigure(logo);
+        if (accept(logo, attempt, logo.style as StyleId, figure === null ? null : subjectOf(figure))) break;
+        continue;
+      }
       const wantsPair = plan.pair !== null && place % 8 < (plan.isPairSaid ? 5 : 3) && attempt < TRIES * 2;
       // The things asked for first, each less the more it has been shown.
       const list = attempt > TRIES * 2.4 ? [...plan.subjects, ...plan.spare] : plan.subjects;
@@ -261,22 +320,7 @@ function drawPage(request: Request, plan: Plan, page: number, before: Set<string
       const logo = compose(layout, {
         style, symbol: subject === null || style === 'monogramma' ? null : `${subject}.${style}`, second: pairIn, name, trade, text, inks: inksIn(style, scheme, own), scheme, shape, at: (i) => draw(12 + i),
       });
-      if (logo === null || showsBanned(logo, plan.banned) || !isSeen(logo)) continue;
-      // What was asked for has to be seen: metals and papers can cover all there is on some signs.
-      if (plan.asked.length > 0 && !isLate && !logo.elements.some((e) => e.colours.some((c) => c !== HOLE && plan.asked.some((a) => hueOf(a) === hueOf(c))))) continue;
-      const recalled = likeness(logo);
-      if (recalled !== null) { avoided.add(recalled); continue; }
-      const seen = glance(logo);
-      const isLast = attempt > TRIES * 2;
-      if (logos.some((l) => (isLast ? form(l) === form(logo) : glance(l) === seen)) || (!isLate && before.has(JSON.stringify([logo.style, seen])))) continue;
-      // Without a colour in the words, colours are part of the choice.
-      const hue = seen.split('/').at(-1)!;
-      if (plan.asked.length === 0 && !isLate && (usedHues.get(hue) ?? 0) >= 2) continue;
-      logos.push(logo);
-      usedStyles.set(style, (usedStyles.get(style) ?? 0) + 1);
-      if (subject !== null) usedSubjects.set(subject, (usedSubjects.get(subject) ?? 0) + 1);
-      usedHues.set(hue, (usedHues.get(hue) ?? 0) + 1);
-      break;
+      if (logo !== null && accept(logo, attempt, style, subject)) break;
     }
   }
   return logos;
@@ -289,7 +333,7 @@ export function proposeLogos(request: Request, page: number): Proposals {
   let avoided = new Set<string>();
   let logos: LayeredLogo[] = [];
   for (let p = 0; p <= page; p++) {
-    for (const l of logos) before.add(JSON.stringify([l.style, glance(l)]));
+    for (const l of logos) before.add(JSON.stringify([l.style, look(l)]));
     avoided = new Set();
     logos = drawPage(request, plan, p, before, avoided);
   }

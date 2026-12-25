@@ -9,6 +9,7 @@ import {
 } from './vocabulary';
 import type { ColourWord, Showing, StyleId } from './vocabulary';
 import { DIRECT_WORDS, KIND_MEMBERS, leadOf, subjectsFor } from './v2/subjects';
+import { MANNERS_SAID } from './v2/manners';
 import { STYLES_SAID } from './v2/styleWords';
 import type { StyleId as DrawingStyle } from './v2/catalogue';
 
@@ -30,6 +31,8 @@ export interface Wish {
   drawn: DrawingStyle[];
   /** What it names, where there is a drawing of it; empty where it only leads to one. */
   figures: string[];
+  /** Signs of a trade it should look like, as "da supermercato": see `v2/manners.ts`. */
+  manners: readonly string[];
   /** Said together with the thing before: "un leone con la corona". */
   joined: boolean;
 }
@@ -227,7 +230,7 @@ function wishOf(found: Found, refused: boolean, strength: number, isThing: boole
   return {
     id: `${refused ? 'non ' : ''}${plain(label)}`, label, refused, symbols,
     colours: isColour ? meaning.colours : [], shapes: meaning.shapes, styles: meaning.styles, moods: meaning.moods, showing: meaning.showing,
-    drawn: meaning.drawn, figures: refused || isColour ? [] : meaning.direct, joined: false,
+    drawn: meaning.drawn, figures: refused || isColour ? [] : meaning.direct, manners: [], joined: false,
   };
 }
 
@@ -235,8 +238,27 @@ function wishOf(found: Found, refused: boolean, strength: number, isThing: boole
 const JOINTS = new Set('con e ed sopra sotto su sulla sul sulle sui dentro accanto insieme davanti dietro tiene regge porta'.split(' '));
 
 const saysSomething = (w: Wish) => (
-  Object.keys(w.symbols).length > 0 || w.colours.length > 0 || w.shapes.length > 0 || w.styles.length > 0 || w.moods.length > 0 || w.showing !== null || w.drawn.length > 0
+  Object.keys(w.symbols).length > 0 || w.colours.length > 0 || w.shapes.length > 0 || w.styles.length > 0 || w.moods.length > 0 || w.showing !== null || w.drawn.length > 0 || w.manners.length > 0
 );
+
+/** "Da supermercato", "come una casa di moda", "stile banca", "tipo quello di una birra": what follows is a model, not a thing to draw. */
+const LIKE = new Set(['da', 'come', 'stile', 'tipo']);
+const BETWEEN = new Set('quello quella quelli quelle di del dello della dei degli delle da per'.split(' '));
+/** The most words in the name of a trade. */
+const TRADE_MAX = 4;
+
+function mannerAt(words: Word[], at: number): { manners: readonly string[]; label: string; length: number } | null {
+  if (!LIKE.has(words[at]!.text)) return null;
+  let from = at + 1;
+  while (from < words.length && words[from]!.after === '' && BETWEEN.has(words[from]!.text)) from++;
+  for (let count = TRADE_MAX; count > 0; count--) {
+    const run = words.slice(from, from + count);
+    if (run.length < count || run.some((w) => w.after !== '')) continue;
+    const manners = MANNERS_SAID.get(run.map((w) => w.text).join(' '));
+    if (manners !== undefined) return { manners, label: `come: ${run.map((w) => w.written).join(' ').toLowerCase()}`, length: from + count - at };
+  }
+  return null;
+}
 
 /** Generic words of company names, which are no hint of what to draw. */
 const NAME_FILLERS = new Set('studio studi centro casa service services lab group italia officina officine digital punto stella-spa hotel bar'.split(' '));
@@ -261,6 +283,14 @@ export function understand(text: string, name: string): Understood {
     if (word.after !== '' && refusing?.found !== null) refusing = null;
     if (word.after === '.') refusing = null;
     if (CUES.has(word.text)) isAsked = true;
+
+    const like = refusing === null || refusing.found === null ? mannerAt(words, i) : null;
+    if (like !== null) {
+      add({ id: `${refusing === null ? '' : 'non '}${plain(like.label)}`, label: like.label, refused: refusing !== null, symbols: {}, colours: [], shapes: [], styles: [], moods: [], showing: null, drawn: [], figures: [], manners: like.manners, joined: false });
+      refusing = null;
+      i += like.length;
+      continue;
+    }
 
     const found = lookUp(words, i, true);
     // "senza scritte" is a wish in itself, not the refusal of one.

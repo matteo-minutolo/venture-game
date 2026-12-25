@@ -585,6 +585,18 @@ describe('what is told while the days pass', () => {
     expect(told()[0]).toContain('cercherà capitale da sola');
   });
 
+  test.each([
+    [{ delegated: true, founder: true }, 'cercherà capitale da sola.'],
+    [{ delegated: false, founder: true }, 'nessuno sta cercando capitale.'],
+    [{ delegated: true, founder: true, yourVote: true }, 'il tuo voto decide.'],
+    [{ delegated: true, yourVote: true, nobody: true }, 'oggi nessun investitore ne metterebbe altri.'],
+  ] as const)('of a company they founded it says what is being done, and that they may put in their own: %o', async (what, words) => {
+    const w = await play();
+    await tick(w, false, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa', ...what }] }], HEADER);
+    expect(told()[0]).toContain(`${words} Se hai più di metà delle azioni puoi metterne altri tu, dalla sua pagina.`);
+    expect(told()[0]).not.toContain('hai deciso tu');
+  });
+
   test('a yes and a company short of cash stop time too, and are named together', async () => {
     const w = await play();
     const cash: TickNotice = { kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa', delegated: false }] };

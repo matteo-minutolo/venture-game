@@ -1,11 +1,12 @@
-/** What the player may do in a company because they have founded it: change its logo, see the shares kept for executives, close it. */
+/** What the player may do in a company because they have founded it: change its logo, put more money in it, see the shares kept for executives, close it. */
 import { useState } from 'react';
-import type { CompanyRow, FoundedView } from '../../engine/viewTypes';
+import type { CompanyRow, CompanyView, FoundedView } from '../../engine/viewTypes';
 import { fmtShares, fmtStake } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { fill } from '../../i18n/it';
 import type { LayeredLogo } from '../../logos/v2/model';
 import { useStore } from '../store';
+import { AddMoney } from './AddMoney';
 import { ProposalButton } from './ConfirmDialog';
 import { useLogoKit } from './founding/useLogoKit';
 import { LogoDialog } from './LogoDialog';
@@ -47,16 +48,17 @@ export function ChangeLogo({ row }: { row: CompanyRow }) {
   );
 }
 
-/** Nothing where there is nothing to say: no shares are kept, and it is not theirs to close. */
-export function FounderDesk({ row, founded: { close, pool } }: { row: CompanyRow; founded: FoundedView }) {
+/** Nothing where there is nothing to say: no shares are kept, no money may be added, and it is not theirs to close. */
+export function FounderDesk({ row, view, founded: { addMoney, close, pool } }: { row: CompanyRow; view: CompanyView; founded: FoundedView }) {
   const tellDone = useStore((s) => s.tellDone);
-  if (pool.shares === 0 && close === null) return null;
+  if (pool.shares === 0 && close === null && addMoney === undefined) return null;
   const words = { company: row.name };
   return (
     <Panel title={t.title} testId="founder-desk">
       {pool.shares > 0 && (
         <p className="quiet num">{fill(t.pool, { shares: fmtShares(pool.shares), part: fmtStake(pool.stake) })}</p>
       )}
+      {addMoney !== undefined && <AddMoney view={view} terms={addMoney} />}
       {close === 'vote' && <p className="quiet">{t.closeVote} {founding.closing}</p>}
       {close === 'now' && (
         <div className="founder-close">

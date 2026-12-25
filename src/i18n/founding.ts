@@ -56,6 +56,41 @@ export const founding = {
     closeDone: '{company} ha chiuso.',
   },
 
+  addMoney: {
+    open: 'Metti altri soldi tuoi',
+    instead: 'Intanto puoi mettere altri soldi tuoi: il pulsante è in «La tua azienda».',
+    sellerPaid: '{name} ha pagato {amount} ad azione: finché l’azienda è piccola non te le vende a meno.',
+    lead: 'Se i soldi stanno per finire puoi metterne altri di tasca tua, in cambio di azioni nuove.',
+    amount: 'Quanto ci metti ancora',
+    echo: '{amount}: ai ritmi di oggi bastano per {time}.',
+    tooLittle: 'Servono almeno {amount}, il prezzo di un’azione.',
+    submit: 'Mettili',
+    confirm: 'Vuoi mettere altri soldi?',
+    text: '{amount} passano dalle tue tasche alla cassa di {company}, e tu ricevi azioni nuove.',
+    newShares: 'Azioni nuove',
+    part: 'La tua parte',
+    partChange: 'da {now} a {after}',
+    lasts: 'Ai ritmi di oggi bastano per',
+    cashAfter: 'Ti restano',
+    risk: 'Se l’azienda chiude senza soldi, li perdi.',
+    done: 'Fatto: {amount} sono nella cassa di {company}.',
+    block: {
+      notMajority: 'Puoi mettere altri soldi tuoi solo quando hai più di metà dell’azienda.',
+      hasGrown: 'L’azienda è cresciuta: ora i soldi si raccolgono con un aumento di capitale.',
+      voteOpen: 'I soci stanno votando: potrai mettere altri soldi quando hanno finito.',
+    },
+  },
+
+  /** Said to who founded a company with money for less than six months, whoever leads it. */
+  shortOfCash: {
+    alone: '{company} ha soldi per meno di sei mesi: cercherà capitale da sola.',
+    notAlone: '{company} ha soldi per meno di sei mesi, e nessuno sta cercando capitale.',
+    yourVote: '{company} ha soldi per meno di sei mesi: chiederà soldi agli investitori, e il tuo voto decide.',
+    nobody: '{company} ha soldi per meno di sei mesi, e oggi nessun investitore ne metterebbe altri.',
+    /** After any of them. */
+    ownMoney: 'Se hai più di metà delle azioni puoi metterne altri tu, dalla sua pagina.',
+  },
+
   steps: {
     label: 'I quattro passi',
     /** For who cannot see the number. */
@@ -141,7 +176,7 @@ export const founding = {
     picks: 'Importi pronti',
     arrives: 'In cassa arrivano {net}, tolti {cost} di spese.',
     lasts: 'All’inizio spenderà circa {costs} al mese: i soldi bastano per {time}, anche se non incassa niente.',
-    lastsLittle: 'All’inizio spenderà circa {costs} al mese: i soldi bastano per {time}. Sono pochi: presto ne serviranno altri, e non è detto che qualcuno voglia investire.',
+    lastsLittle: 'All’inizio spenderà circa {costs} al mese: i soldi bastano per {time}. Sono pochi: presto ne serviranno altri, e non è detto che qualcuno voglia investire. Finché hai più di metà dell’azienda puoi metterne altri tu.',
     lastsUnknown: 'All’inizio spenderà circa {costs} al mese. Per quanto bastano i soldi, ora non riesco a dirlo.',
     working: 'Sto calcolando per quanto bastano…',
     about: 'circa {time}',

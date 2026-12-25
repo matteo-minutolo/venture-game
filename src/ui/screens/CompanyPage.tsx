@@ -302,7 +302,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           {position !== null && <ActionPanel view={view} row={row} position={position} />}
           {/* The panel above has the terms of the round too. */}
           {position === null && view.openRound !== null && <OpenRound round={view.openRound} />}
-          {view.founded !== null && <FounderDesk row={row} founded={view.founded} />}
+          {view.founded !== null && <FounderDesk row={row} view={view} founded={view.founded} />}
           {position !== null && position.shares > 0 && <ProposeVote row={row} view={view} />}
           {!isPrivate && <Holders holders={view.holders} founders={view.founders} />}
         </div>

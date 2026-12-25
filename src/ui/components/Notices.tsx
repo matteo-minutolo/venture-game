@@ -7,7 +7,7 @@ import { CompanyMark } from './CompanyMark';
 import { takenBy } from './JobOffers';
 import { Link } from './Link';
 import { roleInText, roleText } from './RoleList';
-import { lostText, purchaseText, purchaseWhy } from '../workWords';
+import { cashText, lostText, purchaseText, purchaseWhy } from '../workWords';
 
 const t = it.decisions;
 const { jobs } = it.career;
@@ -248,7 +248,7 @@ function workText(news: WorkNews): string {
   const { answered, overload, shortOfCash, shortOfCashAlone } = jobs.notice;
   if (news.kind === 'overload') return fill(overload, { part: fmtPctWithArticle(news.focus) });
   const company = news.companyName;
-  if (news.kind === 'shortOfCash') return fill(news.delegated ? shortOfCashAlone : shortOfCash, { company });
+  if (news.kind === 'shortOfCash') return fill(cashText(news, { alone: shortOfCashAlone, notAlone: shortOfCash }), { company });
   if (news.kind === 'purchase') return fill(purchaseText(news.outcome), { company, target: news.targetName, why: purchaseWhy(news.why) });
   const role = roleInText({ kind: news.post, area: news.area });
   if (news.kind === 'postLost') return fill(lostText(news.how, news.why), { company, role });

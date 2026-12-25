@@ -9,7 +9,7 @@ import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
 import type {
-  AnswerAlert, BidAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
+  AnswerAlert, BidAlert, CashAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
 } from '../worker/protocol';
 import { Autosave } from './autosave';
 import type { SaveReport } from './autosave';
@@ -95,7 +95,7 @@ export type WorkNews = {
   | ({ kind: 'postLost'; how: LeaveHow; why: LostWhy | null } & PostAlert)
   | ({ kind: 'answer' } & AnswerAlert)
   | { kind: 'overload'; focus: number }
-  | { kind: 'shortOfCash'; companyId: Id; companyName: string; delegated: boolean }
+  | ({ kind: 'shortOfCash' } & CashAlert)
   | ({ kind: 'purchase' } & PurchaseAlert)
 );
 

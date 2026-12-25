@@ -191,6 +191,55 @@ describe('what a founder reads on the page', () => {
     expect(state().done).toMatchObject({ text: 'Alfa ha chiuso.' });
   });
 
+  const own = { ...COMPANY_FOUNDED, position: { ...COMPANY_FOUNDED.position!, cash: 90_000_00 } };
+
+  test('they put more of their own money in it, knowing how long it lasts and what part they then have', async () => {
+    const { commands } = await open({ ...own, sharesOutstanding: 125_000 });
+    const desk = screen.getByTestId('founder-desk');
+    fireEvent.click(within(desk).getByRole('button', { name: 'Metti altri soldi tuoi' }));
+    const field = within(desk).getByLabelText('Quanto ci metti ancora');
+    const submit = within(desk).getByRole<HTMLButtonElement>('button', { name: 'Mettili' });
+    fireEvent.change(field, { target: { value: '0,1' } });
+    expect(desk.textContent).toContain('il prezzo di un’azione');
+    fireEvent.change(field, { target: { value: '100.000' } });
+    expect(desk.textContent).toContain('Non hai abbastanza soldi in cassa.');
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(field, { target: { value: '30.000,20' } });
+    expect(text()).toContain('€ 30.000,20: ai ritmi di oggi bastano per circa 5 mesi.');
+    fireEvent.click(submit);
+    const dialog = screen.getByRole('dialog', { name: 'Vuoi mettere altri soldi?' });
+    const said = dialog.textContent!.replaceAll('\u00a0', ' ');
+    // The cents that do not make a share stay where they are.
+    for (const part of ['€ 30.000 passano dalle tue tasche alla cassa di Alfa', '100.000', 'da 80% a 88,9%', 'circa 5 mesi', '€ 60.000', 'li perdi']) expect(said).toContain(part);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Conferma' }));
+    await settle();
+    expect(commands).toEqual([{ c: 'addOwnMoney', companyId: 20, amount: 30_000_20 }]);
+    expect(within(desk).getByRole('status').textContent!.replaceAll('\u00a0', ' ')).toBe('Fatto: € 30.000 sono nella cassa di Alfa.');
+    expect(within(desk).queryByLabelText('Quanto ci metti ancora')).toBeNull();
+  });
+
+  test.each([['notMajority', 'solo quando hai più di metà'], ['voteOpen', 'I soci stanno votando']] as const)('or why they cannot: %s', async (block, words) => {
+    await open({ ...own, founded: { ...own.founded!, addMoney: { pricePerShare: 30, burnM: 0, block } } });
+    expect(screen.getByTestId('founder-desk').textContent).toContain(words);
+    expect(screen.queryByRole('button', { name: 'Metti altri soldi tuoi' })).toBeNull();
+  });
+
+  test('where nobody else would put money in it, it points to their own', async () => {
+    await open({ ...own, mandate: { ...own.mandate!, round: 'notReady' } });
+    expect(screen.getByTestId('mandate').textContent).toContain('Intanto puoi mettere altri soldi tuoi: il pulsante è in «La tua azienda».');
+  });
+
+  test('whoever paid for their shares does not sell them for less, and it is said before asking', async () => {
+    const seller = { holderId: 88, name: 'Fondo Aurora', shares: 25_000 };
+    await open({ ...own, sharesOutstanding: 125_000, position: { ...own.position, sellers: [seller] }, founded: { ...own.founded!, paidBy: [{ holderId: seller.holderId, pricePerShare: 5_00 }] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Offri a un socio' }));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: String(seller.holderId) } });
+    fireEvent.change(screen.getByLabelText('Prezzo per azione'), { target: { value: '4' } });
+    expect(text()).toContain(`${seller.name} ha pagato € 5 ad azione: finché l’azienda è piccola non te le vende a meno.`);
+    fireEvent.change(screen.getByLabelText('Prezzo per azione'), { target: { value: '5' } });
+    expect(text()).not.toContain('non te le vende a meno');
+  });
+
   test('with others, it takes a vote, and theirs is not enough', async () => {
     await open(COMPANY_FOUNDED_WITH_OTHERS);
     const desk = screen.getByTestId('founder-desk');

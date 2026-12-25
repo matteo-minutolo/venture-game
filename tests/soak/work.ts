@@ -259,8 +259,11 @@ const SEATS_BOUGHT = 3, SEAT_TRIES = 12, SEAT_COST = 0.15;
 function buySeats(w: World, me: Id, tries: Record<Id, number>): void {
   const seat = rulesView(w).stakePerSeat + 0.005;
   const isOpen = (id: Id) => {
+    // Never looked at again once done with: a closed company is forgotten in time.
+    if (tries[id]! >= SEAT_TRIES) return false;
     const view = companyView(w, me, id);
-    return view.status === 'live' && !sitsThere(view) && tries[id]! < SEAT_TRIES;
+    if (view.status !== 'live' || sitsThere(view)) tries[id] = SEAT_TRIES;
+    return tries[id]! < SEAT_TRIES;
   };
   const open = Object.keys(tries).map(Number).filter(isOpen);
   const worth = middle(headerView(w, me).netWorth);

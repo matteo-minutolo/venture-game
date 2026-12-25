@@ -84,7 +84,7 @@ describe('the first decades', () => {
 });
 
 describe('room in a sector', () => {
-  it('a crowded one holds everybody back, one with room helps nobody', () => {
+  it('a crowded one holds everybody back, one with room helps those already grown and leaves start-ups alone', () => {
     const w = aged(100);
     const giant = selling(w, 0.6);
     const small = selling(w, 0, { stage: 'early' });
@@ -93,7 +93,8 @@ describe('room in a sector', () => {
     expect(roomPush(w, small)).toBe(-0.012);
     giant.marketShare = 0.2;
     noteSectorShares(w);
-    for (const c of [giant, small]) expect([roomPush(w, c), roomOnPrice(w, c)]).toEqual([0, 1]);
+    expect(roomPush(w, giant)).toBeCloseTo(0.004, 6);
+    expect(roomPush(w, small)).toBeCloseTo(0, 12);
   });
 
   it('one that is nearly empty is easier for everybody, and more companies are born there', () => {
@@ -103,7 +104,7 @@ describe('room in a sector', () => {
     noteSectorShares(w);
     const empty = 1 - 0.03 / room.thinBelow;
     expect(roomPush(w, small)).toBeCloseTo(room.thinPush * empty, 9);
-    expect(roomPush(w, last)).toBe(roomPush(w, small));
+    expect(roomPush(w, last)).toBeGreaterThan(roomPush(w, small));
     expect(birthsFactor(w, last.sectorId)).toBeCloseTo(1 + room.thinBirths * empty, 9);
     expect(birthsFactor(aged(20, w), last.sectorId)).toBe(1);
 

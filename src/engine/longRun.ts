@@ -61,10 +61,9 @@ export function emptiness(w: World, sectorId: string): number {
 
 /**
  * What the room left in the sector adds to the monthly growth of a company, or takes from
- * it. In a crowded one everybody loses customers to the others. Free room alone helps
- * nobody: when it did, whoever held the largest young companies rode a rise that all could
- * foresee. Only where there is hardly anybody left does everyone who sells grow, and the
- * sector comes back to life.
+ * it. In a crowded one everybody loses customers to the others; room is taken by those
+ * already on their way, and a start-up finds it neither easier nor harder, unless there
+ * is hardly anybody left: then everyone who sells grows, and the sector comes back to life.
  */
 export function roomPush(w: World, c: Company): number {
   const on = ramp(w);
@@ -72,8 +71,9 @@ export function roomPush(w: World, c: Company): number {
   if (on === 0 || sold === undefined) return 0;
   const { from, push, max, thinPush } = paramsOf(w).room;
   const beyond = sold - from;
-  const crowd = beyond > 0 ? -Math.min(max, push * beyond) : 0;
-  return on * (crowd + thinPush * emptiness(w, c.sectorId));
+  const grown = c.stage === 'growth' || c.stage === 'mature' || c.stage === 'decline';
+  const room = beyond > 0 || grown ? -Math.min(max, Math.max(-max, push * beyond)) : 0;
+  return on * (room + thinPush * emptiness(w, c.sectorId));
 }
 
 /**

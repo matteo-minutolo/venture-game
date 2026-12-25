@@ -14,8 +14,11 @@ import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import { advanceDays, createWorld, loadDataPack } from '../src/engine';
 import { fameSalesM, leadFame } from '../src/engine/fame';
 import { growthParts } from '../src/engine/financials';
+import { averageAbility } from '../src/engine/abilities';
 import { areaSkill, leadSkill } from '../src/engine/atWork';
+import { EXEC_AREAS } from '../src/engine/pay';
 import type { Company, World } from '../src/engine';
+import type { ExecArea } from '../src/engine/types';
 
 const { values } = parseArgs({
   options: {
@@ -47,12 +50,17 @@ const productBuilt = ({ productDriftM: added, productFadeM: fades }: { productDr
 const samples: Record<string, number[]> = {
   idea: [], ceo: [], commercial: [], fame: [], operations: [], finance: [], product: [], fameLevel: [], commercialSkill: [],
 };
+/** How well companies are led, and what they get in each area from an executive or, with the post empty, from the CEO. */
+const lead: number[] = [];
+const atWork = Object.fromEntries(EXEC_AREAS.map((area) => [area, { filled: [], empty: [] }])) as unknown as
+  Record<ExecArea, Record<'filled' | 'empty', number[]>>;
 let world!: World;
 for (const seed of values.seeds.split(',').map(Number)) {
   const w = createWorld(loadDataPack(rawFittizioIt), { seed });
   advanceDays(w, Math.round(365.25 * Number(values.years)));
   world = w;
   const { model, team: { effects } } = w.pack.params;
+  const average = averageAbility(w);
   const built = productBuilt(effects, 24);
   for (const id of w.companyIds) {
     const c = w.companies[id]!;
@@ -64,12 +72,13 @@ for (const seed of values.seeds.split(',').map(Number)) {
     samples.commercial!.push(weight * parts.commercial);
     samples.fame!.push(weight * parts.fame);
     // On all the costs, on the overhead, and on quality, which then moves growth as the idea does.
-    samples.operations!.push(effects.operationsCosts * (areaSkill(w, c, 'operations') - 0.5));
-    samples.finance!.push(effects.financeOverhead * (areaSkill(w, c, 'finance') - 0.5));
-    samples.product!.push(built * (areaSkill(w, c, 'product') - 0.5) * model.qualityGrowth * weight);
+    samples.operations!.push(effects.operationsCosts * (areaSkill(w, c, 'operations') - average));
+    samples.finance!.push(effects.financeOverhead * (areaSkill(w, c, 'finance') - average));
+    samples.product!.push(built * (areaSkill(w, c, 'product') - average) * model.qualityGrowth * weight);
     samples.fameLevel!.push(leadFame(w, c));
     samples.commercialSkill!.push(areaSkill(w, c, 'commercial'));
-    void leadSkill;
+    lead.push(leadSkill(w, c));
+    for (const area of EXEC_AREAS) atWork[area][c.execs[area] === null ? 'empty' : 'filled'].push(areaSkill(w, c, area));
   }
 }
 const { model, team: { effects }, fame } = world.pack.params;
@@ -90,3 +99,9 @@ console.log(`  finance     ${pct(gap(samples.finance!))} of the overhead | ${pct
 console.log(`  product     ${pct(gap(samples.product!))} a month more growth after two years in the post | ${pct(productBuilt(effects, 24) * 0.8 * model.qualityGrowth)}`);
 console.log(`  lead fame of young companies: 10th ${quantile(samples.fameLevel!, 0.1).toFixed(2)}, median ${quantile(samples.fameLevel!, 0.5).toFixed(2)}, 90th ${quantile(samples.fameLevel!, 0.9).toFixed(2)} (centre ${fame.centre})`);
 console.log(`  commercial skill at work: 10th ${quantile(samples.commercialSkill!, 0.1).toFixed(2)}, median ${quantile(samples.commercialSkill!, 0.5).toFixed(2)}, 90th ${quantile(samples.commercialSkill!, 0.9).toFixed(2)}`);
+const mean = (xs: number[]) => (xs.length === 0 ? 'nobody' : (xs.reduce((sum, x) => sum + x, 0) / xs.length).toFixed(3));
+console.log(`  average ability at work, against ${averageAbility(world)} that changes nothing: who leads ${mean(lead)}`);
+for (const area of EXEC_AREAS) {
+  const { filled, empty } = atWork[area];
+  console.log(`    ${area.padEnd(11)} ${mean(filled)} with an executive (${filled.length}) | ${mean(empty)} with the post empty (${empty.length})`);
+}

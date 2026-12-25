@@ -3,7 +3,8 @@
  * and dismisses them, because the month of a company (financials.ts) pays them among
  * its costs and must not depend on how they come and go.
  */
-import { AVERAGE_STARS, skillStars } from './knowledge';
+import { abilityFor } from './abilities';
+import { abilityStars, AVERAGE_STARS } from './knowledge';
 import { transfer } from './ledger';
 import { WORLD } from './types';
 import type { Cents, Company, ExecArea, Id, World } from './types';
@@ -15,14 +16,14 @@ export const EXEC_AREAS: readonly ExecArea[] = ['finance', 'operations', 'commer
 
 /**
  * What the post pays a month: the figure of the stage, more or less by the stars
- * everybody gives the person. Never by the truth, which pay would otherwise give
- * away; nothing for a post held by nobody.
+ * everybody gives the person in the ability it asks for. Never by the truth, which pay
+ * would otherwise give away; nothing for a post held by nobody.
  */
 export function salaryFor(w: World, c: Company, personId: Id, post: ExecArea | 'ceo'): Cents {
   if (w.persons[personId] === undefined) return 0;
   const { execSalaryM, ceoPayM, salaryPerStar } = w.pack.params.team;
   const base = (post === 'ceo' ? ceoPayM : execSalaryM)[c.stage];
-  const { low, high } = skillStars(w, WORLD, personId);
+  const { low, high } = abilityStars(w, WORLD, personId, abilityFor(post));
   return Math.max(0, Math.round(base * (1 + salaryPerStar * ((low + high) / 2 - AVERAGE_STARS))));
 }
 

@@ -18,12 +18,15 @@ import { addRole, attentionOf } from '../../src/engine/roles';
 import { openRound } from '../../src/engine/rounds';
 import { EXEC_AREAS, hireExec, setCourse, vacate, wantedCourse } from '../../src/engine/team';
 import { advanceDay } from '../../src/engine/tick';
-import { WORLD } from '../../src/engine/types';
-import type { Board, Company, Course, ExecArea, Id, World } from '../../src/engine/types';
-import { annualRevenue, staffFromOutside, staffIn, trueValuation } from '../../src/engine/valuation';
+import { ABILITIES, WORLD } from '../../src/engine/types';
+import type { Ability, Board, Company, Course, ExecArea, Id, Person, World } from '../../src/engine/types';
+import { annualRevenue, costFactors, staffFromOutside, staffIn, trueValuation } from '../../src/engine/valuation';
 import { ignoreReputation, mkBoard, mkCompany, mkFund, mkInvestor, mkPerson, mkTeam, mkWorld, payTeam, setSkill } from './helpers';
 
-const AVERAGE = 0.5;
+/** The ability that neither helps nor holds back a company. */
+const AVERAGE = loadDataPack(rawFittizioIt).params.abilities.centre;
+/** The quality that does neither. */
+const PLAIN = 0.5;
 const REVENUE = 1_000_000_00;
 
 /** A world without cycles, noise or prices of names, where a seed company grows by its traits alone. */
@@ -42,12 +45,19 @@ function world(): World {
 function company(w: World, over: Partial<Company> = {}, team = true) {
   const ceo = mkPerson(w, { skill: AVERAGE, repIndustry: w.pack.params.fame.centre });
   const c = mkCompany(w, { ceoId: ceo.id, revenueM: REVENUE, ...over });
-  const execs = team ? mkTeam(w, c) : [];
+  const execs = team ? mkTeam(w, c, AVERAGE) : [];
   return { c, ceo, execs };
 }
 
 /** The person in that post. */
 const inPost = (w: World, c: Company, area: ExecArea) => w.persons[c.execs[area]!.personId]!;
+
+/** Makes somebody as good as that at one thing, and leaves the rest as it is. */
+function setAbility(person: Person, ability: Ability, value: number): void {
+  const index = ABILITIES.indexOf(ability);
+  person.abilities![index] = value;
+  person.abilities![ABILITIES.length + index] = value;
+}
 
 /** The growth of revenue in the month that follows. */
 function monthOf(w: World, c: Company): number {
@@ -75,9 +85,9 @@ describe('growth', () => {
     const seen = { quality: 0.8, lead: 0.7, commercial: 0.2, fame: 0.6 };
     const { qualityGrowth, ceoGrowth } = w.pack.params.model;
     const parts = growthPartsFrom(w, c, seen);
-    expect(parts.quality).toBeCloseTo(qualityGrowth * 0.3, 12);
-    expect(parts.ceo).toBeCloseTo(ceoGrowth * 0.2, 12);
-    expect(parts.commercial).toBeCloseTo(w.pack.params.team.effects.commercialGrowth * -0.3, 12);
+    expect(parts.quality).toBeCloseTo(qualityGrowth * (0.8 - PLAIN), 12);
+    expect(parts.ceo).toBeCloseTo(ceoGrowth * (0.7 - AVERAGE), 12);
+    expect(parts.commercial).toBeCloseTo(w.pack.params.team.effects.commercialGrowth * (0.2 - AVERAGE), 12);
     expect(parts.fame).toBeCloseTo(fameSalesM(w, 0.6) - fameSalesM(w, w.pack.params.fame.centre), 12);
     expect(parts.course).toBe(growthParts(w, c).course);
   });
@@ -183,7 +193,7 @@ describe('growth', () => {
     const boom = added((w, c) => { w.markets[c.sectorId]!.heat = 1; });
     const giant = added((w, c) => { w.pack.params.model.edgeHalvedAtRevenueY = annualRevenue(c); });
 
-    expect(quiet.people).toBeCloseTo(pack.params.team.effects.commercialGrowth * 0.4, 7);
+    expect(quiet.people).toBeCloseTo(pack.params.team.effects.commercialGrowth * (0.9 - AVERAGE), 7);
     expect(edgeInBoom).toBeGreaterThan(0);
     expect(boom.people / quiet.people).toBeCloseTo(1 + edgeInBoom, 5);
     expect(giant.people / quiet.people).toBeCloseTo(0.5, 5);
@@ -232,9 +242,9 @@ describe('costs and quality', () => {
     const base = costs(null);
     expect(effects.operationsCosts).toBeGreaterThan(0);
     expect(effects.financeOverhead).toBeGreaterThan(0);
-    expect(Math.abs(costs('operations') - base * (1 - effects.operationsCosts * 0.4))).toBeLessThanOrEqual(1);
+    expect(Math.abs(costs('operations') - base * (1 - effects.operationsCosts * (0.9 - AVERAGE)))).toBeLessThanOrEqual(1);
     // Finance saves on the overhead alone: staff and what varies with revenue cost the same.
-    expect(Math.abs(base - costs('finance') - overhead * effects.financeOverhead * 0.4)).toBeLessThanOrEqual(1);
+    expect(Math.abs(base - costs('finance') - overhead * effects.financeOverhead * (0.9 - AVERAGE))).toBeLessThanOrEqual(1);
     expect(costs('commercial')).toBe(base);
     expect(costs('product')).toBe(base);
   });
@@ -295,11 +305,11 @@ describe('costs and quality', () => {
     };
     // With nothing to tell it from the ordinary company of its stage, the count is the true one.
     expect(world().pack.params.team.courseByStage.growth).toBe('balance');
-    const plain = count('balance', 0.5, 'ordinary');
+    const plain = count('balance', AVERAGE, 'ordinary');
     expect(Math.abs(staffFromOutside(plain.w, plain.c, plain.point) - plain.employees)).toBeLessThanOrEqual(1);
     // Executives who cost nothing are read as fewer staff: the pay of the ordinary ones is taken off all the same.
     // (Without a board the CEO sets their own pay each month, close to that of the stage.)
-    const unpaid = count('balance', 0.5, 'none');
+    const unpaid = count('balance', AVERAGE, 'none');
     const { execSalaryM, postsByStage } = unpaid.w.pack.params.team;
     const taken = (postsByStage.growth * execSalaryM.growth) / unpaid.w.pack.params.model.employeeCostM;
     expect(taken).toBeGreaterThan(5);
@@ -333,15 +343,15 @@ describe('costs and quality', () => {
     for (let i = 0; i < 12; i++) stepCompanyMonth(w, c);
     expect(productDriftM).toBeGreaterThan(0);
     // What is added each month, less what fades of what was added before.
-    const work = (months: number) => (productDriftM / productFadeM) * 0.5 * (1 - (1 - productFadeM) ** months);
-    expect(c.quality).toBeCloseTo(AVERAGE + work(12), 12);
+    const work = (months: number) => (productDriftM / productFadeM) * (1 - AVERAGE) * (1 - (1 - productFadeM) ** months);
+    expect(c.quality).toBeCloseTo(PLAIN + work(12), 12);
     expect(c.polish).toBeCloseTo(work(12), 12);
     // It comes to a limit, and goes back to the idea once somebody average is there.
     for (let i = 0; i < 240; i++) stepCompanyMonth(w, c);
-    expect(c.quality).toBeCloseTo(AVERAGE + 0.5 * productDriftM / productFadeM, 6);
+    expect(c.quality).toBeCloseTo(Math.min(0.98, PLAIN + (1 - AVERAGE) * productDriftM / productFadeM), 6);
     setSkill(inPost(w, c, 'product'), AVERAGE);
     for (let i = 0; i < 240; i++) stepCompanyMonth(w, c);
-    expect(c.quality).toBeCloseTo(AVERAGE, 6);
+    expect(c.quality).toBeCloseTo(PLAIN, 6);
 
     const top = company(w, { quality: 0.979 });
     setSkill(inPost(w, top.c, 'product'), 1);
@@ -379,6 +389,86 @@ describe('a good head of the product against a poor one', () => {
   });
 });
 
+describe('each ability counts in its own post alone', () => {
+  /** Every figure of the company that the ability of somebody moves. */
+  function figures(w: World, c: Company) {
+    const { ceo, commercial, quality, fame, course } = growthParts(w, c);
+    const { onOverhead, onAll } = costFactors(w, c);
+    const roundPrice = openRound(w, c.id, 500_000_00).pricePerShare;
+    stepCompanyMonth(w, c);
+    return { ceo, commercial, onOverhead, onAll, roundPrice, product: c.polish, others: [quality, fame, course] };
+  }
+  type Figure = keyof ReturnType<typeof figures>;
+
+  const FIGURES: Record<ExecArea, Figure[]> = {
+    finance: ['onOverhead', 'roundPrice'], operations: ['onAll'], commercial: ['commercial'], product: ['product'],
+  };
+
+  /** The figures of a company where one person, the CEO or an executive, is good or poor at one thing. */
+  function seen(post: ExecArea | 'ceo', team: boolean, ability: Ability, value: number) {
+    const w = world();
+    const history = Array.from({ length: 12 }, () => ({ day: w.day, revenue: REVENUE, profit: 0, cash: 0, valuation: 0 }));
+    const { c, ceo } = company(w, { history }, team);
+    issueShares(w, c.id, ceo.id, 1_000_000);
+    setAbility(post === 'ceo' ? ceo : inPost(w, c, post), ability, value);
+    return figures(w, c);
+  }
+
+  const cases: [string, ExecArea | 'ceo', boolean, Ability, Figure[]][] = ABILITIES.flatMap((ability) => [
+    // The CEO of a company with every post filled counts for how they lead, and for nothing else.
+    [`the CEO, ${ability}`, 'ceo', true, ability, ability === 'lead' ? ['ceo'] : []] as [string, 'ceo', true, Ability, Figure[]],
+    // With every post empty, for what each of them asks.
+    [`the CEO alone, ${ability}`, 'ceo', false, ability, ability === 'lead' ? ['ceo'] : FIGURES[ability]] as [string, 'ceo', false, Ability, Figure[]],
+    ...EXEC_AREAS.map((area): [string, ExecArea, true, Ability, Figure[]] =>
+      [`who looks after ${area}, ${ability}`, area, true, ability, ability === area ? FIGURES[area] : []]),
+  ]);
+
+  it.each(cases)('%s', (_name, post, team, ability, moved) => {
+    const [good, poor] = [seen(post, team, ability, 0.9), seen(post, team, ability, 0.1)];
+    const changed = (Object.keys(good) as Figure[]).filter((key) => JSON.stringify(good[key]) !== JSON.stringify(poor[key]));
+    expect(changed.sort()).toEqual([...moved].sort());
+  });
+
+  it('a great head of finance may be a poor CEO', () => {
+    const w = world();
+    const { effects } = w.pack.params.team;
+    const { c, ceo } = company(w);
+    const plain = { overhead: costFactors(w, c).onOverhead, ceo: growthParts(w, c).ceo };
+    expect(plain).toEqual({ overhead: 1, ceo: 0 });
+    for (const person of [ceo, inPost(w, c, 'finance')]) {
+      setAbility(person, 'finance', 0.9);
+      setAbility(person, 'lead', 0.3);
+    }
+    expect(costFactors(w, c).onOverhead).toBeCloseTo(1 - effects.financeOverhead * (0.9 - AVERAGE), 12);
+    expect(growthParts(w, c).ceo).toBeCloseTo(w.pack.params.model.ceoGrowth * (0.3 - AVERAGE), 12);
+    expect(growthParts(w, c).ceo).toBeLessThan(0);
+  });
+
+  it('an empty post is worth what the CEO can do in that area', () => {
+    const [good, poor] = [0.9, 0.1].map((operations) => {
+      const w = world();
+      const { c, ceo } = company(w, {}, false);
+      setAbility(ceo, 'operations', operations);
+      return { all: costFactors(w, c).onAll, ceo: growthParts(w, c).ceo, vacant: w.pack.params.team.vacantEffect, effects: w.pack.params.team.effects };
+    });
+    expect(poor!.all - good!.all).toBeCloseTo(good!.effects.operationsCosts * good!.vacant * 0.8, 12);
+    expect(good!.ceo).toBe(poor!.ceo);
+  });
+
+  it('the figure around which abilities count is that of the pack, and it is not the one of a product', () => {
+    const w = world();
+    const { c } = company(w);
+    const parts = growthParts(w, c);
+    expect([parts.ceo, parts.commercial, parts.quality]).toEqual([0, 0, 0]);
+    w.pack.params.abilities.centre = 0.5;
+    const { model, team: { effects } } = w.pack.params;
+    const moved = growthParts(w, c);
+    expect(moved.ceo).toBeCloseTo(model.ceoGrowth * (AVERAGE - 0.5), 12);
+    expect(moved.commercial).toBeCloseTo(effects.commercialGrowth * (AVERAGE - 0.5), 12);
+    expect(moved.quality).toBe(0);
+  });
+});
+
 describe('rounds', () => {
   /** A company with shares and a year of accounts, whose finance executive has that skill. */
   function raising(finance: number) {
@@ -399,7 +489,7 @@ describe('rounds', () => {
     expect(trueValuation(good.w, good.c)).toBe(trueValuation(plain.w, plain.c));
     const [high, low] = [openRound(good.w, good.c.id, 500_000_00), openRound(plain.w, plain.c.id, 500_000_00)];
     expect(low.pricePerShare).toBeGreaterThan(100);
-    expect(Math.abs(high.pricePerShare - low.pricePerShare * (1 + financeRoundPrice * 0.4))).toBeLessThanOrEqual(1);
+    expect(Math.abs(high.pricePerShare - low.pricePerShare * (1 + financeRoundPrice * (0.9 - AVERAGE)))).toBeLessThanOrEqual(1);
     expect(trueValuation(good.w, good.c)).toBe(trueValuation(plain.w, plain.c));
   });
 

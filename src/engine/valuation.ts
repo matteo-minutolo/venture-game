@@ -3,7 +3,8 @@ import { cycleOnPrice } from './cycles';
 import { sectorById } from './datapack';
 import { balance } from './ledger';
 import { challengeOnPrice, roomOnPrice } from './longRun';
-import { areaSkill, AVERAGE_SKILL } from './atWork';
+import { averageAbility } from './abilities';
+import { areaSkill } from './atWork';
 import type { Cents, Company, MonthPoint, World } from './types';
 
 /** Sum over `months` months of history, the last of which is `skipped` months ago. */
@@ -91,9 +92,10 @@ export function teamPayM(c: Company): Cents {
  */
 export function costFactors(w: World, c: Company): { onOverhead: number; onAll: number } {
   const { effects, course } = w.pack.params.team;
+  const average = averageAbility(w);
   return {
-    onOverhead: 1 - effects.financeOverhead * (areaSkill(w, c, 'finance') - AVERAGE_SKILL),
-    onAll: course[c.course].costs * (1 - effects.operationsCosts * (areaSkill(w, c, 'operations') - AVERAGE_SKILL)),
+    onOverhead: 1 - effects.financeOverhead * (areaSkill(w, c, 'finance') - average),
+    onAll: course[c.course].costs * (1 - effects.operationsCosts * (areaSkill(w, c, 'operations') - average)),
   };
 }
 

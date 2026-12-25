@@ -168,7 +168,7 @@ test('found: goes on after a reload, takes on an executive, gets more of the pla
 
 /** `isPoor`: its player has less than nothing, and is told so. */
 for (const [file, isPoor] of [
-  ['v1-eaf46b6', true], ['v2-7c29552', false], ['v4-5237c85', false], ['v5-f7bf1d2', false],
+  ['v1-eaf46b6', true], ['v2-7c29552', true], ['v4-5237c85', false], ['v5-f7bf1d2', false],
   ['v6-f0413f1', false], ['v7-9e248bf', false], ['v8-f96b31a', false], ['v9-77d8abf', false],
 ] as const) {
   test(`found: in a game saved by a version published before, ${file}`, async ({ page }) => {

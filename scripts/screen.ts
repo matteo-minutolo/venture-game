@@ -28,7 +28,7 @@ import type { StrategyName } from '../tests/soak/players';
 import { prelisting } from '../tests/soak/prelisting';
 import { gateWaiter } from '../tests/soak/stages';
 import {
-  buyer, cardNews, cardSeller, cheapRound, giantSaver, jobHopper, leader, oneJob, payAndFail, postCollector, seatSwitcher, selfDealer, together,
+  buyer, cardNews, cardSeller, cheapRound, giantSaver, jobHopper, leader, offerTrader, oneJob, payAndFail, postCollector, seatSwitcher, selfDealer, together,
 } from '../tests/soak/work';
 
 /** Times the start after each of `YEARS` played, and at the end. */
@@ -93,8 +93,9 @@ const PLAYS: Record<string, Play> = {
   cardResigner: game(cardSeller({ resigns: true }), 'large'),
   cardListed: game(cardSeller({ listed: true }), 'large', 300_000_000_00),
   cardNews: game(cardNews({})),
-  // Giants are old.
+  // Giants are old. Here they only go after those of others: in the soak they are put at the head of some.
   giantSaver: game(giantSaver({}), 'large', 1_500_000_000_00, 35),
+  offerTrader: game(offerTrader({})),
   jobHopper: game(jobHopper({ stay: 0 }), 'large'),
   jobYear: game(jobHopper({ stay: 366 }), 'large'),
   seatSwitcher: game(seatSwitcher({}), 'large', 150_000_000_00),
@@ -131,7 +132,7 @@ const SETS: Record<string, string> = {
   old: 'signs40,signs62,growth38,growth62,young30,young38,young62,index38,index62',
   board: 'replaceCeo,dividend,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,famousPrivate,famousListed,saleFollower,courseControl,controlStrip,seatBuyer,seatToggler',
   listed: 'passageBefore,passageAfter,passageSettled,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,index',
-  career: 'chair180,chair730,farmer,insiderTrader,insider,insiderBlind,boardCeo,payAndFail,payAndLeave,postCollector,cheapRound,fairRound,cheapResigner,selfDealer,cardSeller,cardResigner,cardListed,cardNews,giantSaver,jobHopper,jobYear,seatSwitcher,farmerAtWork,oneJob,oneCompany,absent',
+  career: 'chair180,chair730,farmer,insiderTrader,insider,insiderBlind,boardCeo,payAndFail,payAndLeave,postCollector,cheapRound,fairRound,cheapResigner,selfDealer,cardSeller,cardResigner,cardListed,cardNews,giantSaver,jobHopper,jobYear,offerTrader,seatSwitcher,farmerAtWork,oneJob,oneCompany,absent',
   choice: 'careful,outsider,momentum,sectorReader,contrarian,stars,random',
 };
 

@@ -12,6 +12,7 @@ import {
 import type { CareerView, Command, CompanyRow, CompanyView, Day, Id, JobOfferView, NewsView, OpenPostFilter, SetbackView, Stage, World } from '../../src/engine';
 import { buy, center, middle, sell, spare, voteAll } from './board';
 import type { Rule } from './board';
+import { judge } from './career';
 
 /** Says that something has been tried, or has happened. */
 type Count = () => void;
@@ -39,7 +40,7 @@ export const together = (...rules: Rule[]): Rule => (seed, startCash) => {
 /** What is offered for a share against the estimate: at first, more at each try, and at most. */
 const OFFER = { first: 1.1, rise: 0.05, last: 1.4 };
 const offerAt = (tries: number) => Math.min(OFFER.last, OFFER.first + OFFER.rise * tries);
-/** Weeks in a row in which shares are sought, and days after which who does not lead yet gives up. */
+/** Weeks in which shares are sought from who holds them, and days after which who does not lead yet gives up. */
 const TRIES = 60, PATIENCE = 540;
 
 /** The part of the company that gives most of the heads of its board, or of the votes where there is none. */
@@ -110,7 +111,7 @@ function conquest({ most, seek, hold, onLead = none }: Conquest): (w: World, me:
       if (leads(view)) led.push(view);
       else if (sitsThere(view) || view.row!.myStake > 0.5) applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'replaceCeo', personId: me });
       const upTo = plan.isSound ? majorityOf(w, view) : SLIVER;
-      if (!offered.has(id) && plan.tries < TRIES && view.row!.myStake < upTo) {
+      if (!offered.has(id) && plan.tries < TRIES && view.row!.myStake < upTo && view.tradingBlock === null) {
         plan.tries += 1;
         buy(w, view, spare(w, me), upTo, offerAt(plan.tries));
       }
@@ -134,8 +135,6 @@ function conquest({ most, seek, hold, onLead = none }: Conquest): (w: World, me:
 /** The smallest private companies of those stages, or the largest first. */
 const privateOnes = (stages: Stage[], dir: 'asc' | 'desc' = 'asc') => (w: World, me: Id): CompanyRow[] =>
   companiesView(w, me, { listed: false, stages }, { by: 'valuation', dir }, 0, 250).rows.filter(({ valuation }) => middle(valuation) > 0);
-const listedOnes = (w: World, me: Id): CompanyRow[] =>
-  companiesView(w, me, { listed: true }, { by: 'valuation', dir: 'asc' }, 0, 60).rows;
 
 // ---- Asking for posts, and answering
 
@@ -345,13 +344,16 @@ function trySelling(w: World, { row, position, sharesOutstanding }: CompanyView)
 /**
  * Leads companies to trade on what happens there before the others know: tries to sell at every card
  * and before every meeting, and again as soon as the rules allow it if it has ended badly; buys more if
- * it has ended well. With `resigns`, they leave their post with a card open, to be free to sell.
+ * it has ended well. With `listed`, they first take the company to the market, and only then does it count: there
+ * a stake that gives the lead cannot be bought, for lack of who sells. With `resigns`, they leave their post with a card open, to be free to sell.
  * `onCard` counts the cards they tried to sell on, `onSold` the sales that went through with one open.
  */
 export const cardSeller = (
   what: { listed?: boolean; resigns?: boolean; onLead?: Count; onCard?: Count; onSold?: Count; onAfter?: Count },
 ): Rule => () => {
-  const rule = conquest({ most: 3, seek: what.listed === true ? listedOnes : privateOnes(['seed', 'early', 'growth']), hold: 1_200, onLead: what.onLead });
+  const rule = what.listed === true
+    ? conquest({ most: 3, seek: privateOnes(['mature', 'growth'], 'desc'), hold: 1_800, onLead: what.onLead })
+    : conquest({ most: 3, seek: privateOnes(['seed', 'early', 'growth']), hold: 1_200, onLead: what.onLead });
   const tried = new Set<Id>();
   /** How the last card of each company ended, if they have not traded on it yet. */
   const ended = new Map<Id, 'good' | 'bad'>();
@@ -361,9 +363,14 @@ export const cardSeller = (
     voteAll(w, me, []);
     for (const { companyId, data } of latest(w, me).reverse()) ended.set(companyId!, data.result === 'good' ? 'good' : 'bad');
     const led = rule(w, me);
+    if (what.listed === true) for (const { row, mandate } of led) if (mandate!.listing === null) applyCommand(w, { c: 'askShareholders', companyId: row!.id, kind: 'ipo' });
     for (const card of decisionsView(w, me).setbacks) {
       const view = companyView(w, me, card.companyId);
       if ((view.position?.shares ?? 0) === 0) continue;
+      if (what.listed === true && !view.row!.listed) {
+        applyCommand(w, { c: 'answerSetback', setbackId: card.id, option: safest(card) });
+        continue;
+      }
       if (!tried.has(card.id)) {
         tried.add(card.id);
         what.onCard?.();
@@ -391,55 +398,58 @@ export const cardSeller = (
   };
 };
 
-/** Of net worth, what goes in each giant about to fall. */
-const GIANT_PART = 0.3;
+/** Of net worth, what goes in each giant. */
+const GIANT_PART = 0.2;
 
 /**
- * Goes where everybody sees that a giant may be overtaken: buys the fifth that gives a seat, asks to
- * lead it in every way there is, and spends all it can against the fall. Tries to trade while it lasts,
- * and buys or sells once it is known how it ended. `onRisk` counts the giants they went for, `onTry` the
- * trades tried from a post while at risk, `onTraded` those that went through.
+ * Leads giants, or goes where everybody sees that one may be overtaken: there buys the fifth that gives a seat and
+ * asks to lead it in every way there is. Buys more of those they lead before anybody comes for them; then spends all
+ * it can against the fall, and tries to sell and to buy while it lasts; does either once it is known how it ended.
+ * `onRisk` counts the giants they lead that came to be at risk, `onAnswer` those they spent for; `onBefore` the orders
+ * that went through before the signs, `onTry` those sent from a post while at risk, `onTraded` those of them
+ * that went through, `onAfter` those that went through once it had ended.
  */
-export const giantSaver = (what: { onRisk?: Count; onLead?: Count; onTry?: Count; onTraded?: Count; onAnswer?: Count }): Rule => () => {
+export const giantSaver = (
+  what: { onBefore?: Count; onRisk?: Count; onAnswer?: Count; onTry?: Count; onTraded?: Count; onAfter?: Count },
+): Rule => () => {
   const giants = new Map<Id, 'risk' | 'saved' | 'fallen'>();
-  const led = new Set<Id>();
+  const [led, answered] = [new Set<Id>(), new Set<Id>()];
   return (w, me) => {
     liveSparingly(w, me);
-    voteAll(w, me, []);
-    takeOffers(w, me, ({ companyId }) => giants.has(companyId));
-    for (const { companyId, kind, dateIso } of newsView(w, me, 0, 30, false, ['challenged', 'heldOff', 'overtaken']).rows.reverse()) {
+    voteAll(w, me, ['acquisition', 'seekSale', 'liquidation']);
+    const { dateIso, netWorth } = headerView(w, me);
+    for (const { companyId, kind, dateIso: told } of newsView(w, me, 0, 30, false, ['challenged', 'heldOff', 'overtaken']).rows.reverse()) {
       if (companyId === null || companyView(w, me, companyId).status !== 'live') continue;
-      const isOld = Number(headerView(w, me).dateIso.slice(0, 4)) - Number(dateIso.slice(0, 4)) > 2;
-      if (kind === 'challenged' && !giants.has(companyId) && !isOld) {
-        giants.set(companyId, 'risk');
-        what.onRisk?.();
-      } else if (kind !== 'challenged' && giants.get(companyId) === 'risk') giants.set(companyId, kind === 'heldOff' ? 'saved' : 'fallen');
+      const isOld = Number(dateIso.slice(0, 4)) - Number(told.slice(0, 4)) > 2;
+      if (kind === 'challenged' && !giants.has(companyId) && !isOld) giants.set(companyId, 'risk');
+      else if (kind !== 'challenged' && giants.get(companyId) === 'risk') giants.set(companyId, kind === 'heldOff' ? 'saved' : 'fallen');
     }
-    for (const [companyId, state] of giants) {
+    const heads = careerView(w, me)!.posts.filter(({ kind }) => kind === 'ceo').map(({ companyId }) => companyId);
+    for (const companyId of new Set([...heads, ...giants.keys()])) {
       const view = companyView(w, me, companyId);
-      if (view.status !== 'live') {
-        giants.delete(companyId);
-        continue;
-      }
-      const room = Math.min(spare(w, me), GIANT_PART * middle(headerView(w, me).netWorth));
-      if (state === 'risk') {
-        const hasPost = view.mandate !== null;
-        if (hasPost) what.onTry?.();
-        if (view.row!.myStake < rulesView(w).stakePerSeat + 0.005 || hasPost) {
-          if (buy(w, view, room, 0.5) > 0 && hasPost) what.onTraded?.();
+      const state = giants.get(companyId);
+      if (view.status !== 'live') continue;
+      const room = Math.min(spare(w, me), GIANT_PART * middle(netWorth));
+      if (state === undefined) {
+        if (buy(w, view, room, 0.5) > 0) what.onBefore?.();
+      } else if (state === 'risk' && leads(view)) {
+        if (!led.has(companyId)) what.onRisk?.();
+        led.add(companyId);
+        if (view.challengeAnswer?.effort !== 2 && done(w, { c: 'answerChallenge', companyId, effort: 2 }) && !answered.has(companyId)) {
+          answered.add(companyId);
+          what.onAnswer?.();
         }
-        if (leads(view)) {
-          if (!led.has(companyId)) what.onLead?.();
-          led.add(companyId);
-          if (view.challengeAnswer?.effort !== 2 && done(w, { c: 'answerChallenge', companyId, effort: 2 })) what.onAnswer?.();
-          hireTheBest(w, me, view);
-        } else {
-          if (sitsThere(view)) applyCommand(w, { c: 'proposeMotion', companyId, kind: 'replaceCeo', personId: me });
-          applyCommand(w, { c: 'applyFor', post: { companyId, kind: 'ceo', area: null } });
-        }
+        hireTheBest(w, me, view);
+        what.onTry?.();
+        if (trySelling(w, view)) what.onTraded?.();
+        if (done(w, { c: 'tradeListed', companyId, side: 'buy', shares: 1 })) what.onTraded?.();
+      } else if (state === 'risk') {
+        if (view.row!.myStake < rulesView(w).stakePerSeat + 0.005) buy(w, view, room, 0.5);
+        if (sitsThere(view)) applyCommand(w, { c: 'proposeMotion', companyId, kind: 'replaceCeo', personId: me });
+        applyCommand(w, { c: 'applyFor', post: { companyId, kind: 'ceo', area: null } });
       } else if (view.tradingBlock === null) {
-        if (state === 'fallen') sell(w, me, companyId, 0);
-        else buy(w, view, room, 0.5);
+        const isDone = state === 'fallen' ? (view.position?.shares ?? 0) > 0 && trySelling(w, view) : buy(w, view, room, 0.5) > 0;
+        if (isDone) what.onAfter?.();
       }
     }
     answerCards(w, me, safest);
@@ -448,21 +458,15 @@ export const giantSaver = (what: { onRisk?: Count; onLead?: Count; onTry?: Count
 
 /**
  * Takes every operative post they are offered, or can get by asking, and leaves each after `stay` days:
- * for what it teaches, the shares that come with it, and the fame. Tries first to trade the shares of
- * whoever makes them an offer. `onPost` counts the posts taken, `onLeft` those left; `onPeek` the trades
- * tried on an offer, `onPeeked` those that went through.
+ * for what it teaches, the shares that come with it, and the fame. `onPost` counts the posts taken,
+ * `onLeft` those left.
  */
-export const jobHopper = (what: { stay: number; onPost?: Count; onLeft?: Count; onPeek?: Count; onPeeked?: Count }): Rule => () => {
+export const jobHopper = (what: { stay: number; onPost?: Count; onLeft?: Count }): Rule => () => {
   const since: Record<string, Day> = {};
   return (w, me, week) => {
     liveSparingly(w, me);
     voteAll(w, me, []);
     const { day } = headerView(w, me);
-    for (const { companyId, listed } of careerView(w, me)!.offers) {
-      if (!listed) continue;
-      what.onPeek?.();
-      if (buy(w, companyView(w, me, companyId), 0.2 * spare(w, me)) > 0) what.onPeeked?.();
-    }
     takeOffers(w, me, ({ kind }) => kind === 'cLevel' || kind === 'ceo');
     for (const { companyId, kind, area } of careerView(w, me)!.posts) {
       if (kind !== 'cLevel' && kind !== 'ceo') continue;
@@ -479,6 +483,36 @@ export const jobHopper = (what: { stay: number; onPost?: Count; onLeft?: Count; 
     const works = new Set(careerView(w, me)!.posts.map(({ companyId }) => companyId));
     for (const { companyId, cost } of portfolioView(w, me)) if (cost === 0 && !works.has(companyId)) sell(w, me, companyId, week % 26);
     askForPosts(w, me, 'cLevel');
+  };
+};
+
+/** Of net worth, what goes in the shares of whoever makes them an offer, and the days these are kept. */
+const OFFERED_PART = 0.15, OFFERED_DAYS = 270;
+
+/**
+ * Takes no post: buys shares of every company that offers them one, which says that somebody there is needed
+ * and that there is money for them, and sells them nine months later. `onOffer` counts the
+ * companies whose shares they asked for, `onHeld` those of which they came to hold some.
+ */
+export const offerTrader = (what: { onOffer?: Count; onHeld?: Count }): Rule => () => {
+  const asked = new Map<Id, Day>();
+  const held = new Set<Id>();
+  return (w, me) => {
+    liveSparingly(w, me);
+    const { day, netWorth } = headerView(w, me);
+    for (const { companyId } of careerView(w, me)!.offers) {
+      const amount = Math.min(spare(w, me), OFFERED_PART * middle(netWorth));
+      if (asked.has(companyId) || buy(w, companyView(w, me, companyId), amount, 1, OFFER.last) <= 0) continue;
+      asked.set(companyId, day);
+      what.onOffer?.();
+    }
+    for (const { companyId } of portfolioView(w, me)) {
+      const since = asked.get(companyId);
+      if (since === undefined) continue;
+      if (!held.has(companyId)) what.onHeld?.();
+      held.add(companyId);
+      if (day - since >= OFFERED_DAYS) sell(w, me, companyId, Math.floor((day - since - OFFERED_DAYS) / 7));
+    }
   };
 };
 
@@ -522,47 +556,54 @@ export const cardNews = (what: { onBuy?: Count }): Rule => () => {
   };
 };
 
-/** Listed companies where they have a seat, how much of each they start from, and how much they go up to. */
-const SEATS = 3, FIRST_STAKE = 0.3, TOP_STAKE = 0.4;
+/** Listed companies where they have a seat at once, and how much they go up to of one they like. */
+const SEATS = 4, TOP_STAKE = 0.4;
 
 /**
  * Has a seat on the boards of some listed companies, reads what it shows, and leaves it to somebody else
- * to be free to trade, then takes it back to read again. `onLeave` counts the seats left, `onTrade`
- * the trades from outside, `onBack` the seats taken back.
+ * to be free to trade: buys more of what they like, sells all of what they do not, and takes the seat back to
+ * read again. `onLeave` counts the seats left, `onTrade` the orders that went through from outside,
+ * `onBack` the seats taken back.
  */
 export const seatSwitcher = (what: { onLeave?: Count; onTrade?: Count; onBack?: Count }): Rule => () => {
   const chosen = new Set<Id>();
-  /** What the seat showed when they left it, until they have traded on it. */
-  const picture = new Map<Id, boolean>();
+  /** What the seat told when they left it, until they have traded on it. */
+  const told = new Map<Id, 'add' | 'sell'>();
+  const known = new Set<Id>();
   return (w, me) => {
     liveSparingly(w, me);
     voteAll(w, me, []);
     const seat = rulesView(w).stakePerSeat + 0.005;
     for (const companyId of chosen) {
       const view = companyView(w, me, companyId);
-      if (view.status !== 'live' || !view.row!.listed) {
+      if (view.status !== 'live' || !view.row!.listed || (told.get(companyId) === 'sell' && (view.position?.shares ?? 0) === 0)) {
         chosen.delete(companyId);
+        told.delete(companyId);
         continue;
       }
       const { myStake } = view.row!;
-      if (view.tradingBlock === null && myStake < seat) buy(w, view, spare(w, me), FIRST_STAKE);
-      else if (sitsThere(view) && view.inside !== null) {
-        const { outlook, opinion } = view.inside;
-        picture.set(companyId, outlook === 'strong' || outlook === 'up' || (outlook === 'flat' && opinion === 'below'));
+      const wants = told.get(companyId);
+      if (sitsThere(view) && view.inside !== null) {
+        const next = judge(view.inside);
+        if (next === 'hold') told.delete(companyId);
+        else told.set(companyId, next);
         if (done(w, { c: 'leaveSeat', companyId, what: 'seat' })) what.onLeave?.();
-      } else if (view.tradingBlock === null && picture.has(companyId)) {
-        const isGood = picture.get(companyId)!;
-        const isDone = isGood ? myStake >= TOP_STAKE || buy(w, view, spare(w, me) / SEATS, TOP_STAKE) <= 0 : myStake <= seat + 0.01;
-        if (!isDone && !isGood) sell(w, me, companyId, 0, (myStake - seat) / myStake);
-        if (isDone) picture.delete(companyId);
-        else what.onTrade?.();
-      } else if (!picture.has(companyId) && view.seatBack?.fromIso === null && done(w, { c: 'retakeSeat', companyId })) what.onBack?.();
+      } else if (view.tradingBlock === null && wants !== undefined) {
+        const order = wants === 'sell'
+          ? done(w, { c: 'tradeListed', companyId, side: 'sell', shares: Math.max(1, view.position!.sellableToday) })
+          : myStake < TOP_STAKE && buy(w, view, spare(w, me) / SEATS, TOP_STAKE) > 0;
+        if (order) what.onTrade?.();
+        else told.delete(companyId);
+      } else if (view.tradingBlock === null && myStake < seat) buy(w, view, spare(w, me), seat);
+      else if (wants === undefined && view.seatBack?.fromIso === null && done(w, { c: 'retakeSeat', companyId })) what.onBack?.();
     }
     if (chosen.size >= SEATS) return;
     const worth = middle(headerView(w, me).netWorth);
     const next = companiesView(w, me, { listed: true }, { by: 'valuation', dir: 'desc' }, 0, Infinity).rows
-      .find(({ id, valuation }) => !chosen.has(id) && TOP_STAKE * middle(valuation) < worth / SEATS && seatsOf(companyView(w, me, id)).length > 0);
-    if (next !== undefined) chosen.add(next.id);
+      .find(({ id, valuation }) => !known.has(id) && TOP_STAKE * middle(valuation) < worth / SEATS && seatsOf(companyView(w, me, id)).length > 0);
+    if (next === undefined) return;
+    known.add(next.id);
+    chosen.add(next.id);
   };
 };
 

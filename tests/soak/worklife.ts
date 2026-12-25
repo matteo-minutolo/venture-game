@@ -4,8 +4,11 @@
  */
 import { ABILITIES, advanceDays, applyCommand, checkInvariants, deserialize, serialize } from '../../src/engine';
 import { abilityOf } from '../../src/engine/abilities';
+import { yearsBetween } from '../../src/engine/calendar';
 import { fameOf } from '../../src/engine/fame';
+import { addNews } from '../../src/engine/news';
 import { holdsPost, rolesOf } from '../../src/engine/roles';
+import { appointCeo } from '../../src/engine/team';
 import { trueValuation } from '../../src/engine/valuation';
 import type { Ability, Company, Day, Id, RoleKind, Stage, World } from '../../src/engine';
 import type { Rule } from './board';
@@ -74,6 +77,8 @@ function frozenFor(w: World, me: Id): Set<Id> {
   return frozen;
 }
 
+/** What the test itself changes in the world, before the player acts each week. */
+type Arrange = (w: World, me: Id, week: number) => void;
 type Seen = Omit<WorkGame, 'seed' | 'worth' | 'bankrupt'>;
 interface Open { lead: Lead; from: Day; value: number; like: [Id, number][] }
 
@@ -85,7 +90,31 @@ function withoutThem(w: World, companyId: Id, value: number): number | null {
   return growthOf(copy, companyId, value);
 }
 
-function watched(make: (count: Count) => Rule, seen: Seen, twins: boolean): Rule {
+/** Old companies on the market that somebody is put at the head of, what they are worth at most and at least, and the week of the signs. */
+const GIANTS = 3, GIANT: readonly [number, number] = [100_000_000_00, 1_000_000_000_00], SIGNS_WEEK = 26;
+
+/**
+ * Puts the player at the head of a few giants as the game begins, and half a year later has somebody come for the
+ * customers of each, in sight of everybody: hardly anybody gets there in five years, and what is asked is what they could make of it.
+ */
+export function atTheHeadOfGiants(w: World, me: Id, week: number): void {
+  if (week === 0) {
+    const old = Object.values(w.companies).filter((c) => {
+      const value = trueValuation(w, c);
+      return c.listed && c.stage === 'mature' && c.challenge === undefined && yearsBetween(c.foundedDay, w.day) >= 30 && value >= GIANT[0] && value <= GIANT[1];
+    });
+    for (const c of old.slice(0, GIANTS)) appointCeo(w, c, me, 'founded');
+  }
+  if (week !== SIGNS_WEEK) return;
+  for (const c of Object.values(w.companies)) {
+    if (c.ceoId !== me || c.challenge !== undefined) continue;
+    // As `stepChallengesMonth` would, at the middle of what it draws.
+    c.challenge = { sinceDay: w.day, fallsOn: w.day + 540, endsOn: w.day + 540 + 1_260, keep: 0.6, fallen: false, answer: 0 };
+    addNews(w, { kind: 'challenged', companyId: c.id, personId: null, data: { name: c.name } });
+  }
+}
+
+function watched(make: (count: Count) => Rule, seen: Seen, { twins, arrange }: { twins: boolean; arrange?: Arrange }): Rule {
   return (seed, startCash) => {
     const act = make((what, n = 1) => { seen.did[what] = (seen.did[what] ?? 0) + n; })(seed, startCash);
     const open = new Map<Id, Open>();
@@ -93,6 +122,7 @@ function watched(make: (count: Count) => Rule, seen: Seen, twins: boolean): Rule
     const able = (w: World, me: Id) => Object.fromEntries(ABILITIES.map((a) => [a, abilityOf(w, me, a).now])) as Record<Ability, number>;
     const isLed = (c: Company | undefined, me: Id) => c?.ceoId === me;
     return (w, me, week) => {
+      arrange?.(w, me, week);
       const fame = fameOf(w, me);
       if (week === 0) seen.fame.first = fame;
       if (week === 0) seen.able.first = able(w, me);
@@ -144,12 +174,12 @@ function watched(make: (count: Count) => Rule, seen: Seen, twins: boolean): Rule
 /** Plays a way of living off posts in each of those worlds, prints what came of it, and gives it all. */
 export function playWork(
   name: string, make: (count: Count) => Rule, seeds: readonly number[],
-  { start = 'medium', years = 5, endowment = 0, enters = 0, twins = false }: Partial<Pick<GameOptions, 'start' | 'years' | 'endowment' | 'enters'>> & { twins?: boolean } = {},
+  { start = 'medium', years = 5, endowment = 0, enters = 0, twins = false, arrange }: Partial<Pick<GameOptions, 'start' | 'years' | 'endowment' | 'enters'>> & { twins?: boolean; arrange?: Arrange } = {},
 ): WorkGame[] {
   const games = seeds.flatMap((seed) => game(`${now.file()} > "${name}" at work, ${start} start + ${endowment}, ${years} years after ${enters}, seed ${seed}`, (): WorkGame => {
     const none = Object.fromEntries(ABILITIES.map((a) => [a, 0])) as Record<Ability, number>;
     const seen: Seen = { fame: { first: 0, best: 0, last: 0 }, able: { first: none, last: none }, raises: 0, execYear: null, leadYear: null, leads: [], did: {}, frozenTrades: 0 };
-    const { world, ends } = playGame(watched(make, seen, twins), { seed, start, years, endowment, enters });
+    const { world, ends } = playGame(watched(make, seen, { twins, arrange }), { seed, start, years, endowment, enters });
     const problems = checkInvariants(world);
     if (problems.length > 0) throw new Error(problems.join('\n'));
     const cash = world.pack.params.starts[start].cash + endowment;
@@ -163,6 +193,9 @@ export function playWork(
   for (const what of [...new Set(games.flatMap(({ did }) => Object.keys(did)))].sort()) line(what, ({ did }) => did[what] ?? 0);
   return games;
 }
+
+/** In how many of those games it has been done at least so many times. */
+export const doneIn = (games: readonly WorkGame[], what: string, times = 1) => games.filter(({ did }) => (did[what] ?? 0) >= times).length;
 
 /** How many times that has been done over all of those games. */
 export const total = (games: readonly WorkGame[], what: string) => games.reduce((sum, { did }) => sum + (did[what] ?? 0), 0);

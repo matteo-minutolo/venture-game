@@ -574,6 +574,17 @@ export interface SetbackDef {
   prudent: number;
 }
 
+/**
+ * The words of the setbacks, by id: apart from the world, which is saved without them. `{azienda}` and
+ * `{dirigente}` stand for the company and for the executive it is about.
+ */
+export type SetbackTexts = Record<string, {
+  title: string;
+  situation: string;
+  /** In the order of `SetbackDef.options`: the choice, and how it ends, well or badly. */
+  options: { label: string; good: string; bad: string }[];
+}>;
+
 /** Who works in a company and who sits on its board (see roles.ts, team.ts, board.ts). */
 export interface TeamParams {
   /** Points of attention a post takes from whoever holds it. */
@@ -1447,6 +1458,32 @@ export function loadProfileContent(raw: unknown, pack: DataPack): ProfileContent
     for (const { id } of pack.sectors) {
       if (result.data.lines[id] === undefined) problems.push(`profiles.lines: nothing for sector "${id}"`);
     }
+  }
+  if (!result.success || problems.length > 0) throw new DataPackError(problems);
+  return result.data;
+}
+
+/** Something to read, where nothing else is to be filled in. */
+const setbackLine = text.refine((line) => (line.match(/\{\w*\}/g) ?? []).every((word) => word === '{azienda}' || word === '{dirigente}'), {
+  error: ({ input }) => `nobody knows what to fill in here: ${String(input)}`,
+});
+const setbackTextsSchema: z.ZodType<SetbackTexts> = z.record(text, z.strictObject({
+  title: setbackLine,
+  situation: setbackLine,
+  options: z.array(z.strictObject({ label: setbackLine, good: setbackLine, bad: setbackLine })),
+}));
+
+/** Validates the words of the setbacks of a pack; throws `DataPackError` listing every problem. */
+export function loadSetbackTexts(raw: unknown, pack: Pick<DataPack, 'setbacks'>): SetbackTexts {
+  const result = setbackTextsSchema.safeParse(raw);
+  const problems = (result.error?.issues ?? []).map((issue) => `setbackTexts.${issue.path.join('.') || '(root)'}: ${issue.message}`);
+  if (result.success) {
+    for (const { id, options } of pack.setbacks) {
+      const words = result.data[id];
+      if (words === undefined) problems.push(`setbackTexts: nothing for setback "${id}"`);
+      else if (words.options.length !== options.length) problems.push(`setbackTexts.${id}.options: ${words.options.length}, and there are ${options.length}`);
+    }
+    for (const id in result.data) if (!pack.setbacks.some((def) => def.id === id)) problems.push(`setbackTexts.${id}: no such setback`);
   }
   if (!result.success || problems.length > 0) throw new DataPackError(problems);
   return result.data;

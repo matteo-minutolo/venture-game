@@ -150,6 +150,9 @@ export function ActionPanel({ view, row, position }: Props) {
           {holdingText(position, view.sharesOutstanding, kind === 'sell' || kind === 'list')}
         </p>
       )}
+      {position.shares > 0 && view.founded?.atCost && (
+        <p className="quiet">{fill(it.portfolio.atCost, { names: row.name })}</p>
+      )}
       {kinds.length > 1 && kind !== undefined && (
         <Segmented<Kind>
           label={t.label}

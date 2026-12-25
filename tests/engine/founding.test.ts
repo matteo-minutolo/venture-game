@@ -4,14 +4,19 @@ import { abilityOf } from '../../src/engine/abilities';
 import { addMonths, dayFromIso } from '../../src/engine/calendar';
 import { stepCompanyMonth } from '../../src/engine/financials';
 import {
-  MONTHS_TOLD_MOST, founderLock, founderRules, ideaCostsM, ideaQuality, leadPreview, leadersFor, minCapital, monthsOfMoney,
-  nameProblem, sectorYears,
+  MONTHS_TOLD_MOST, foundedWorth, founderLock, founderRules, ideaCostsM, ideaQuality, leadPreview, leadProblem, leadersFor, minCapital,
+  monthsOfMoney, nameProblem, sectorYears,
 } from '../../src/engine/founding';
+import { issueShares } from '../../src/engine/captable';
+import { publicNetWorth } from '../../src/engine/knowledge';
 import { balance, transfer } from '../../src/engine/ledger';
+import { stepPlayerMonth } from '../../src/engine/player';
+import { onPlayerPurchase } from '../../src/engine/playerBooks';
 import { addRole } from '../../src/engine/roles';
 import { serialize } from '../../src/engine/save';
 import { WORLD } from '../../src/engine/types';
 import type { Company, Id, PastPost, World } from '../../src/engine/types';
+import { characterView, headerView, portfolioView } from '../../src/engine/views';
 import { mkCompany, mkPerson, smallWorld, withFounding, withPlayer } from './helpers';
 
 const game = (world?: World) => withFounding(withPlayer('medium', world === undefined ? {} : { world }));
@@ -64,15 +69,16 @@ describe('how long the money lasts', () => {
     const w = game();
     for (const id of sectors(w)) {
       const capital = times * minCapital(w, id);
-      expect(Math.abs(monthsOfMoney(w, id, capital) - lived(w, id, capital)), id).toBeLessThanOrEqual(1);
+      expect(Math.abs(monthsOfMoney(w, id, capital).months - lived(w, id, capital)), id).toBeLessThanOrEqual(1);
     }
   });
 
   it('is less with somebody to pay, and never a promise beyond two years', () => {
     const w = game();
-    expect(monthsOfMoney(w, 'software', 100_000_00, 3_500_00)).toBeLessThan(monthsOfMoney(w, 'software', 100_000_00));
-    expect(monthsOfMoney(w, 'software', 50_000_000_00)).toBe(MONTHS_TOLD_MOST);
-    for (const nothing of [0, -1, NaN]) expect(monthsOfMoney(w, 'software', nothing)).toBe(0);
+    expect(monthsOfMoney(w, 'software', 100_000_00, 3_500_00).months).toBeLessThan(monthsOfMoney(w, 'software', 100_000_00).months);
+    expect(monthsOfMoney(w, 'software', 100_000_00).orMore).toBe(false);
+    expect(monthsOfMoney(w, 'software', 50_000_000_00)).toEqual({ months: MONTHS_TOLD_MOST, orMore: true });
+    for (const nothing of [0, -1, NaN]) expect(monthsOfMoney(w, 'software', nothing)).toEqual({ months: 0, orMore: false });
   });
 });
 
@@ -155,7 +161,7 @@ describe('how good the idea is', () => {
     expect(ideaQuality(w, me(w), 'moda')).toBe(plain);
   });
 
-  it('is worse for each company of theirs that is still young, and closing it brings back the same idea', () => {
+  it('is worse for each company of theirs that is still young, or was founded as lately and is no more', () => {
     const w = game();
     const plain = ideaQuality(w, me(w), 'software');
     const [one, two] = [founded(w), founded(w, { stage: 'seed' })];
@@ -166,7 +172,16 @@ describe('how good the idea is', () => {
       delete w.companies[id];
       w.companyIds.splice(w.companyIds.indexOf(id), 1);
     }
-    expect(ideaQuality(w, me(w), 'software')).toBe(plain);
+    // Closing them makes the next idea no better, until the years of one luck are over.
+    const { perYoung, luck, luckYears } = rules(w).quality;
+    expect(plain - ideaQuality(w, me(w), 'software')).toBeCloseTo(2 * perYoung, 10);
+    rules(w).quality.luck = 0;
+    const from = w.day;
+    w.day = addMonths(from, 12 * luckYears) - 1;
+    const last = ideaQuality(w, me(w), 'software');
+    w.day++;
+    expect(ideaQuality(w, me(w), 'software') - last).toBeCloseTo(2 * perYoung, 10);
+    rules(w).quality.luck = luck;
   });
 
   it('fourteen ideas of a year have one luck', () => {
@@ -207,11 +222,11 @@ describe('how good the idea is', () => {
 });
 
 describe('the name', () => {
-  it.each(['', '   ', 'A', ' A ', '--', '!?…', 'x'.repeat(33), 'Al\u202Efa', 'Al\u200Bfa', 'Alfa\nBeta', 7 as unknown as string])(
+  it.each(['', '   ', 'A', ' A ', '--', '!?…', 'x'.repeat(33), 'Al\u202Efa', 'Al\u200Bfa', 'Alfa\nBeta', '\u3164\u3164', '\u115F\u1160', '\uFFA0\uFFA0', 'Al\u034Ffa', `A${'\u0301'.repeat(3)}lfa`, 7 as unknown as string])(
     'may not be %j', (name) => expect(nameProblem(game(), name)).toBe('invalidName'),
   );
 
-  it.each(['Io', ' Prova ', '42', 'x'.repeat(32), `${' '.repeat(9)}${'x'.repeat(32)}`, 'Caffè & Figli', '東京'])(
+  it.each(['Io', ' Prova ', '42', 'x'.repeat(32), `${' '.repeat(9)}${'x'.repeat(32)}`, 'Caffè & Figli', '東京', 'Việt Nam', 'Vie\u0323\u0302t'])(
     'may be %j', (name) => expect(nameProblem(game(), name)).toBeNull(),
   );
 
@@ -295,6 +310,19 @@ describe('who would lead it', () => {
     expect(forShares).toBeGreaterThan(5);
   });
 
+  it('come on the terms that were shown, or are refused with the reason', () => {
+    const w = structuredClone(real);
+    const offer = sectors(w).flatMap((id) => leadersFor(w, me(w), id).map((lead) => ({ id, lead })))[0]!;
+    const ask = (change: object) => leadProblem(w, me(w), offer.id, { ...offer.lead, ...change });
+    expect(ask({})).toBeNull();
+    expect(leadProblem(w, me(w), offer.id, null)).toBeNull();
+    expect(ask({ payM: offer.lead.payM - 1 })).toBe('termsChanged');
+    expect(ask({ sharesPermille: offer.lead.sharesPermille + 1 })).toBe('termsChanged');
+    expect(ask({ personId: me(w) })).toBe('candidateGone');
+    w.persons[offer.lead.personId]!.deathDay = w.day;
+    expect(ask({})).toBe('candidateGone');
+  });
+
   /** An empty world where only these may be asked. */
   const alone = (skill: number) => {
     const w = game();
@@ -352,6 +380,43 @@ describe('until when a founder does not sell', () => {
   });
 });
 
+describe('what it counts for', () => {
+  /** A company all the player's, for which they have paid € 30,000 and which the game thinks worth far more. */
+  const paidFor = () => {
+    const w = game();
+    const c = founded(w, { ceoId: mkPerson(w).id });
+    issueShares(w, c.id, me(w), 1000);
+    onPlayerPurchase(w, me(w), c.id, 30_000_00);
+    return { w, c };
+  };
+
+  it('is what they have put in, the same in the total, the portfolio, the history and the league table', () => {
+    const { w, c } = paidFor();
+    const cash = balance(w, me(w));
+    const atCost = { low: 30_000_00, high: 30_000_00, exact: true };
+    expect(foundedWorth(w, me(w), c)).toBe(30_000_00);
+    expect(portfolioView(w, me(w))).toMatchObject([{ value: atCost, atCost: true, gainPct: { low: 0, high: 0, exact: true } }]);
+    const total = { low: cash + 30_000_00, high: cash + 30_000_00, exact: true };
+    expect(headerView(w, me(w)).netWorth).toEqual(total);
+    expect(characterView(w, me(w))!.netWorth).toEqual(total);
+    expect(publicNetWorth(w, me(w), () => ({ low: 1e8, high: 1e8, exact: true })).rank).toBe(cash + 30_000_00);
+    w.day = addMonths(w.day, 1);
+    stepPlayerMonth(w);
+    expect(w.player!.netWorthHistory.at(-1)!.value).toBe(balance(w, me(w)) + 30_000_00);
+  });
+
+  it('is the usual estimate once somebody else has paid, for a company not theirs, and for anybody else', () => {
+    const { w, c } = paidFor();
+    expect(foundedWorth(w, c.ceoId, c)).toBeNull();
+    expect(foundedWorth(w, me(w), mkCompany(w))).toBeNull();
+    w.player!.founded![c.id]!.priced = true;
+    expect(foundedWorth(w, me(w), c)).toBeNull();
+    const [row] = portfolioView(w, me(w));
+    expect(row!.value.low).toBeGreaterThan(30_000_00);
+    expect(row).not.toHaveProperty('atCost');
+  });
+});
+
 function askAll(w: World): unknown[] {
   const c = Object.values(w.companies)[0]!;
   return sectors(w).concat('nowhere').map((id) => [
@@ -372,5 +437,5 @@ it('nothing here touches the generator of the world', () => {
 it('where nobody can found there is nothing to choose, and nothing fails', () => {
   const w = withPlayer('medium', { world: smallWorld(5, 0.05) });
   const [least, , months, quality, , leaders, , , lock] = askAll(w)[0] as unknown[];
-  expect([least, months, quality, leaders, lock]).toEqual([0, 0, 0, [], null]);
+  expect([least, months, quality, leaders, lock]).toEqual([0, { months: 0, orMore: false }, 0, [], null]);
 });

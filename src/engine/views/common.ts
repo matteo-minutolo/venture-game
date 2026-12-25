@@ -1,6 +1,7 @@
 /** What several answers to the interface share: who a holder is, what a stake looks worth, the round a company has open. */
 import { isoFromDay, yearsBetween } from '../calendar';
 import { companiesOf, stake } from '../captable';
+import { foundedWorth } from '../founding';
 import { mostToSubscribe } from '../inside';
 import type { TradesOnceLeft } from '../inside';
 import { estimate, eyesOn, growthTrend, middle } from '../knowledge';
@@ -36,8 +37,13 @@ export function acquirerOf(w: World, id: unknown): AcquirerView | null {
   return fund === undefined ? null : { id, name: fund.name, isCompany: false };
 }
 
-/** What the observer thinks their shares of a company would go for, rounded outwards. */
+/**
+ * What the shares of a company count for in what the observer owns: what they think those would go for, rounded
+ * outwards; or what they have put in, if they founded it and nobody else has paid for a share yet.
+ */
 export function holdingValue(w: World, obs: Id, c: Company): Estimate {
+  const paid = foundedWorth(w, obs, c);
+  if (paid !== null) return { low: paid, high: paid, exact: true };
   const { low, high, exact } = estimate(w, obs, c, 'valuation');
   const part = (total: number) => mulDiv(total, c.shares[obs] ?? 0, c.sharesOutstanding);
   const top = part(high);

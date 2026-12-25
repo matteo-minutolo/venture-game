@@ -106,6 +106,7 @@ export function Portfolio() {
   const { answer, failed } = useSimQuery<PortfolioRow[]>('portfolio');
   const middle = ({ value }: PortfolioRow) => value.low + value.high;
   const rows = answer && [...answer.value].sort((a, b) => middle(b) - middle(a));
+  const atCost = rows?.filter((r) => r.atCost) ?? [];
   return (
     <section className="screen">
       <header className="screen-head">
@@ -128,6 +129,7 @@ export function Portfolio() {
             <>
               <Totals rows={rows} />
               <p className="quiet table-note">{t.note}</p>
+              {atCost.length > 0 && <p className="quiet table-note">{fill(t.atCost, { names: atCost.map((r) => r.name).join(', ') })}</p>}
               <DataTable
                 label={t.title}
                 columns={hasMarks ? MARKED_COLUMNS : COLUMNS}

@@ -413,6 +413,7 @@ const errors: Record<
   invalidName: 'Scrivi un nome da 2 a 32 caratteri, con almeno una lettera o un numero.',
   nameTaken: 'C’è già un’azienda con questo nome, o con uno troppo simile: scegline un altro.',
   belowMinCapital: 'È meno di quanto serve per fondare un’azienda in questo settore.',
+  termsChanged: 'Nel frattempo questa persona ha cambiato quello che chiede: guarda le nuove condizioni, poi scegli.',
   candidateGone: 'Questa persona non è più disponibile: scegli chi altro può guidare l’azienda.',
   invalidLogo: 'Questo logo non si può salvare: riprova a disegnarlo.',
   purchaseKnown: 'Sai che un’altra azienda sta per fare un’offerta per comprarla: finché non si sa come va a finire non puoi comprarne o venderne le azioni.',
@@ -1243,6 +1244,8 @@ export const it = {
     emptyHelp: 'Quando un aumento di capitale si chiude, o compri azioni in borsa o da un socio, le trovi qui.',
     toDeals: 'Guarda gli aumenti di capitale aperti',
     note: 'Il valore delle aziende non quotate è una stima. Per incassarlo devi trovare chi compra.',
+    /** Of the companies the player has founded: why they do not count for an estimate. */
+    atCost: '{names}: quello che ci hai messo, perché nessun altro ha ancora pagato per una quota.',
   },
   deals: {
     title: 'Operazioni',

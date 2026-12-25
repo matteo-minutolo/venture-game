@@ -19,7 +19,7 @@ vi.mock('../../src/engine/views/founding', { spy: true });
 beforeEach(() => void vi.resetAllMocks());
 
 const COMMANDS: FoundingCommand[] = [
-  { c: 'foundCompany', sectorId: 'software', name: 'Prova', capital: 30_000_00, leadId: null, poolPermille: 100, logo: null },
+  { c: 'foundCompany', sectorId: 'software', name: 'Prova', capital: 30_000_00, lead: { personId: 501, payM: 2_000_00, sharesPermille: 60 }, poolPermille: 100, logo: null },
   { c: 'closeCompany', companyId: 20 },
   { c: 'setLogo', companyId: 20, logo: null },
 ];

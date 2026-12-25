@@ -906,13 +906,22 @@ export type SetbackCommand =
   /** How much a company that may be overtaken spends against it: nothing, something, or all it can. */
   | { c: 'answerChallenge'; companyId: Id; effort: 0 | 1 | 2 };
 
+/** Somebody who would lead a company to be founded, and what they ask for it. */
+export interface LeadOffer {
+  personId: Id;
+  /** Monthly, before tax. */
+  payM: Cents;
+  sharesPermille: number;
+}
+
 /** What the player does as the founder of a company (answered by founding.ts). */
 export type FoundingCommand =
   /**
-   * `capital`: all that they put in, the cost of founding included. `leadId`: who leads it, null for the player.
+   * `capital`: all that they put in, the cost of founding included. `lead`: who leads it, on the terms the player was
+   * shown (`termsChanged` if they are others by now); null for the player.
    * `poolPermille`: thousandths of the company kept for its executives. `logo`: null for the automatic one.
    */
-  | { c: 'foundCompany'; sectorId: string; name: string; capital: Cents; leadId: Id | null; poolPermille: number; logo: SavedShape | null }
+  | { c: 'foundCompany'; sectorId: string; name: string; capital: Cents; lead: LeadOffer | null; poolPermille: number; logo: SavedShape | null }
   /** Of a company that is all theirs; where others hold shares it takes a vote (`proposeMotion`, `liquidation`). */
   | { c: 'closeCompany'; companyId: Id }
   | { c: 'setLogo'; companyId: Id; logo: SavedShape | null };
@@ -958,8 +967,8 @@ export type ErrorCode =
   | 'sharesLocked'
   /** A company that they know somebody is about to offer to buy: nobody trades its shares on that. */
   | 'purchaseKnown'
-  /** Of founding: the name cannot be one, or is somebody's; too little money put in; who was to lead it would no longer come. */
-  | 'invalidName' | 'nameTaken' | 'belowMinCapital' | 'candidateGone'
+  /** Of founding: the name cannot be one, or is somebody's; too little money put in; who was to lead it would no longer come, or asks for something else. */
+  | 'invalidName' | 'nameTaken' | 'belowMinCapital' | 'candidateGone' | 'termsChanged'
   | 'invalidLogo'
   | PowerBlock;
 

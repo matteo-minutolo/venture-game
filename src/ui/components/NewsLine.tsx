@@ -4,13 +4,14 @@ import type { JobOffer, LeaveHow, LostWhy, MotionKind, PurchaseEnd, PurchaseWhy,
 import type { SectorPhase } from '../../engine/types';
 import type { NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNames, fmtNumber, fmtShares } from '../../i18n/format';
+import { founding } from '../../i18n/founding';
 import { it, withAd } from '../../i18n/it';
 import { setbackText } from '../../i18n/setbacks';
 import { NewsMark } from './CompanyMark';
 import { Link } from './Link';
 import { PersonLink } from './PersonLink';
 import { roleInText } from './RoleList';
-import { cashText, lostText, purchaseText, purchaseWhy } from '../workWords';
+import { cashText, failedText, lostText, purchaseText, purchaseWhy } from '../workWords';
 
 /** The amount that sums up the event, if it is known. */
 function amountOf({ kind, data }: NewsView): string | null {
@@ -39,6 +40,8 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
     const told = (['net', 'bought', 'sold', 'forced'] as const).filter((part) => Number(data[part] ?? 0) > 0).map((part) => parts[part]);
     return `${start} ${told.join(', ')}.`;
   }
+  if (kind === 'bankrupt' && data.mine !== undefined) return failedText({ founded: data.mine === 'founded', lost: Number(data.lost ?? 0) });
+  if (kind === 'shortOfCash' && data.belowZero === 1) return founding.shortOfCash.red;
   if (kind === 'shortOfCash') {
     const [founder, yourVote, nobody] = [data.founder, data.yourVote, data.nobody].map((is) => (is === 1 ? true as const : undefined));
     return cashText({ delegated: data.delegated === 1, founder, yourVote, nobody }, { alone: it.news.shortOfCashAlone, notAlone: it.news.text.shortOfCash.plain });

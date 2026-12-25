@@ -9,7 +9,7 @@ import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
 import type {
-  AnswerAlert, BidAlert, CashAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
+  AnswerAlert, BidAlert, CashAlert, FailedAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
 } from '../worker/protocol';
 import { Autosave } from './autosave';
 import type { SaveReport } from './autosave';
@@ -96,6 +96,7 @@ export type WorkNews = {
   | ({ kind: 'answer' } & AnswerAlert)
   | { kind: 'overload'; focus: number }
   | ({ kind: 'shortOfCash' } & CashAlert)
+  | ({ kind: 'failed' } & FailedAlert)
   | ({ kind: 'purchase' } & PurchaseAlert)
 );
 
@@ -339,10 +340,10 @@ export const useStore = create<State>()((set, get) => ({
       // The list of the bids says more than the notice.
       ...(screen === 'deals' && { bidNews: [] }),
       // So do the career for the offers, and the decisions for the setbacks.
-      ...(screen === 'career' && { offerNews: [], workNews: get().workNews.filter((n) => n.kind === 'shortOfCash') }),
+      ...(screen === 'career' && { offerNews: [], workNews: get().workNews.filter((n) => n.kind === 'shortOfCash' || n.kind === 'failed') }),
       ...(screen === 'decisions' && { setbackNews: [] }),
       ...(screen === 'company' && {
-        workNews: get().workNews.filter((n) => !(n.kind === 'shortOfCash' && n.companyId === params.companyId)),
+        workNews: get().workNews.filter((n) => !((n.kind === 'shortOfCash' || n.kind === 'failed') && n.companyId === params.companyId)),
       }),
     });
   },
@@ -924,7 +925,7 @@ function stillOpen<T>(before: readonly T[], fresh: T[], idOf: (item: T) => Id, o
   return [...before.filter((b) => !fresh.some((f) => idOf(f) === idOf(b))), ...fresh].filter((item) => open.includes(idOf(item)));
 }
 
-const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'purchaseEnded'];
+const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'purchaseEnded'];
 /** At most so many are told at once: the rest is in the news. */
 const MAX_WORK_NEWS = 4;
 
@@ -941,6 +942,8 @@ function toldOf(notice: TickNotice): (WorkNews extends infer N ? N extends WorkN
       return [{ kind: 'overload', focus: notice.focus, key: 'overload' }];
     case 'shortOfCash':
       return notice.companies.map((company) => ({ ...company, kind: 'shortOfCash', key: `cash ${company.companyId}` }));
+    case 'failed':
+      return notice.companies.map((company) => ({ ...company, kind: 'failed', key: `failed ${company.companyId}` }));
     case 'purchaseEnded':
       return notice.purchases.map((purchase) => ({ ...purchase, kind: 'purchase', key: `purchase ${purchase.companyId} ${purchase.targetId}` }));
     default:
@@ -950,7 +953,7 @@ function toldOf(notice: TickNotice): (WorkNews extends infer N ? N extends WorkN
 
 /** What of it is worth stopping for: the game stops for the same (`alertsOf`). */
 const stopsForWork = (news: ReturnType<typeof toldOf>[number]): boolean =>
-  news.kind === 'postLost' || news.kind === 'shortOfCash' || (news.kind === 'answer' && news.outcome === 'accepted');
+  news.kind === 'postLost' || news.kind === 'shortOfCash' || news.kind === 'failed' || (news.kind === 'answer' && news.outcome === 'accepted');
 
 /** The same for the news of their work as for the seats; what stopped time stays until the player goes on. */
 function workNewsOf(before: readonly WorkNews[], notices: TickNotice[], autoPaused = false): readonly WorkNews[] {

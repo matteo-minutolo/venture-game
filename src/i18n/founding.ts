@@ -61,7 +61,9 @@ export const founding = {
     closeNow: 'È tutta tua: puoi chiuderla quando vuoi.',
     closeVote: 'Per chiuderla devi chiederlo ai soci: proponi la liquidazione.',
     closeTitle: 'Vuoi chiudere {company}?',
-    closeText: '{company} smette di esistere e non si torna indietro. I soldi che restano in cassa tornano a te.',
+    closeText: '{company} smette di esistere e non si torna indietro.',
+    closeBack: 'Tornano a te, prima delle tasse',
+    closeNothing: 'In cassa non resta niente: non ti torna nulla.',
     closeNote: 'Chi ci lavora perde il posto.',
     closeDone: '{company} ha chiuso.',
   },
@@ -72,7 +74,7 @@ export const founding = {
     sellerPaid: '{name} ha pagato {amount} ad azione: finché l’azienda è piccola non te le vende a meno.',
     lead: 'Se i soldi stanno per finire puoi metterne altri di tasca tua, in cambio di azioni nuove.',
     amount: 'Quanto ci metti ancora',
-    echo: '{amount}: ai ritmi di oggi, {time} in più.',
+    echo: '{amount}: senza vendite, {time} in più.',
     tooLittle: 'Servono almeno {amount}, il prezzo di un’azione.',
     submit: 'Mettili',
     confirm: 'Vuoi mettere altri soldi?',
@@ -80,13 +82,13 @@ export const founding = {
     newShares: 'Azioni nuove',
     part: 'La tua parte',
     partChange: 'da {now} a {after}',
-    lasts: 'Tempo in più, ai ritmi di oggi',
+    lasts: 'Tempo in più, senza vendite',
     cashAfter: 'Ti restano',
     risk: 'Se l’azienda chiude senza soldi, li perdi.',
     /** Of new capital that would leave them half of it, or less. */
     losesHalf: 'Dopo questo aumento non avresti più la metà delle azioni: gli altri soci potrebbero mettere un altro alla guida, e non potresti più mettere soldi tuoi quando vuoi.',
     /** While its money lasts too long for investors to listen; the last word is a number. */
-    lastsStill: 'Hai ancora soldi per {time}: gli investitori ti ascolteranno quando ne resteranno per meno di {below}.',
+    lastsStill: 'I soldi bastano ancora per almeno {time}: gli investitori ti ascolteranno quando basteranno per meno di {below}.',
     lastsAlways: 'L’azienda per ora non perde soldi: gli investitori ti ascolteranno se la cassa basterà per meno di {below}.',
     /** While it has not closed its first month. */
     firstMonth: 'L’azienda è appena nata: per chiedere soldi agli investitori aspetta che passi il primo mese.',
@@ -98,8 +100,34 @@ export const founding = {
     },
   },
 
+  /** While its cash is below zero. */
+  red: {
+    now: 'La cassa è sotto zero.',
+    back: 'Per tornare sopra zero servono {amount}.',
+    backUnknown: 'Servono soldi per tornare sopra zero.',
+    fails: 'Se nessuno li mette, il {date} fallisce.',
+    notEnough: '{amount}: non bastano. Per tornare sopra zero servono {missing}.',
+    justBack: '{amount}: la cassa torna sopra zero, ma basta per {time}.',
+    stillFails: 'Con questi soldi la cassa resta sotto zero, e l’azienda può fallire lo stesso il {date}.',
+  },
+  /** The day it fails, and in the news. */
+  failed: {
+    founded: '{company}, che hai fondato tu, ha finito i soldi ed è fallita.',
+    most: '{company}, che era in gran parte tua, ha finito i soldi ed è fallita.',
+    lost: 'Hai perso i {amount} che ci avevi messo.',
+  },
+  /** On the page of one that is no more. */
+  ended: {
+    byYou: 'L’avevi fondata tu.',
+    lost: 'Ci hai perso',
+    paid: 'Quello che ti erano costate le tue azioni',
+    back: 'Quello che ti è tornato, prima delle tasse',
+    liquidatedAlone: 'Hai deciso di chiuderla, e quello che restava in cassa è tornato a te.',
+  },
+
   /** Said to who founded a company with money for less than six months, whoever leads it. */
   shortOfCash: {
+    red: 'La cassa di {company} è sotto zero.',
     alone: '{company} ha soldi per meno di sei mesi: cercherà capitale da sola.',
     notAlone: '{company} ha soldi per meno di sei mesi, e nessuno sta cercando capitale.',
     yourVote: '{company} ha soldi per meno di sei mesi: chiederà soldi agli investitori, e il tuo voto decide.',
@@ -132,6 +160,7 @@ export const founding = {
   sector: {
     name: 'Come si chiama?',
     free: 'Il nome è libero.',
+    tooLong: 'È troppo lungo: al massimo {most} caratteri, ora sono {now}.',
     legend: 'Di che cosa si occupa?',
     help: 'La cifra è il minimo per partire. Dove hai già lavorato parti in vantaggio.',
     from: 'da {amount}',
@@ -201,9 +230,9 @@ export const founding = {
     atLeast: 'Per questo settore servono almeno {amount}.',
     picks: 'Importi pronti',
     arrives: 'In cassa arrivano {net}, tolti {cost} di spese.',
-    lasts: 'All’inizio spenderà circa {costs} al mese: i soldi bastano per {time}, anche se non incassa niente.',
-    lastsLittle: 'All’inizio spenderà circa {costs} al mese: i soldi bastano per {time}. Sono pochi: presto ne serviranno altri, e non è detto che qualcuno voglia investire. Finché hai più di metà dell’azienda puoi metterne altri tu.',
-    lastsUnknown: 'All’inizio spenderà circa {costs} al mese. Per quanto bastano i soldi, ora non riesco a dirlo.',
+    lasts: 'All’inizio spende circa {costs} al mese, poi di più: senza vendite i soldi bastano per {time}.',
+    lastsLittle: 'All’inizio spende circa {costs} al mese, poi di più: senza vendite i soldi bastano per {time}. Sono pochi: presto ne serviranno altri, e non è detto che qualcuno voglia investire. Finché hai più di metà dell’azienda puoi metterne altri tu.',
+    lastsUnknown: 'All’inizio spende circa {costs} al mese. Per quanto bastano i soldi, ora non riesco a dirlo.',
     /** Only where the player leads it. */
     lean: 'All’inizio, finché la guidi tu, spende meno: le spese salgono quando altri ci mettono soldi, quando l’azienda comincia a vendere o se passi la guida.',
     working: 'Sto calcolando per quanto bastano…',

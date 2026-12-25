@@ -1245,7 +1245,7 @@ export const it = {
       gain: 'Rendimento', status: 'Situazione', each: 'Per azione',
     },
     eachHelp: 'Quanto hai pagato in media ogni azione, commissioni di borsa comprese.',
-    empty: 'Non possiedi ancora partecipazioni.',
+    empty: 'Adesso non hai partecipazioni.',
     emptyHelp: 'Quando un aumento di capitale si chiude, o compri azioni in borsa o da un socio, le trovi qui. Se fondi un’azienda, trovi qui anche quella.',
     toDeals: 'Guarda gli aumenti di capitale aperti',
     note: 'Il valore delle aziende non quotate è una stima. Per incassarlo devi trovare chi compra.',
@@ -1396,6 +1396,7 @@ export const it = {
       setback: { one: 'un imprevisto in {company}', many: '{n} imprevisti' },
       lost: { one: 'un incarico perso in {company}', many: '{n} incarichi persi' },
       hired: { one: 'un sì da {company}', many: '{n} sì alle tue candidature' },
+      failed: { one: '{company} è fallita', many: '{n} tue aziende fallite' },
       cash: { one: '{company} con pochi soldi', many: '{n} aziende con pochi soldi' },
     },
     /** To the companies they hold: where one short of cash is found. */

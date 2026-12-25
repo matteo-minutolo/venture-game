@@ -51,6 +51,7 @@ export function whyNot(view: CompanyView, power: Power): string | null {
   const block = view.mandate?.[power] ?? null;
   if (power === 'listing' && block === 'notReady' && view.row?.listed === true) return t.alreadyListed;
   if (block === 'pending' && onTheTable(view, power).length > 0) return t.onTable;
+  if (power === 'round' && block === 'pending' && view.openMotions.some(({ kind, status }) => kind === 'capitalIncrease' && status === 'open')) return t.round.toVote;
   if (power === 'round' && block === 'notReady' && view.founded?.byIdea && view.history?.length === 0) return founding.addMoney.firstMonth;
   const lasting = power === 'round' && block === 'moneyLasts' ? view.roundTerms?.moneyLasts : undefined;
   if (lasting !== undefined) {

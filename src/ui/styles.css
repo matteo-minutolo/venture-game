@@ -2476,11 +2476,13 @@ a.bell {
   flex: none;
 }
 
+/* Under the bar at the top: what asks to be closed is at the bottom. It goes by itself, and lets the pointer through. */
 .done-place {
   position: fixed;
   z-index: 12;
+  top: 66px;
   right: var(--gutter);
-  bottom: 18px;
+  pointer-events: none;
 }
 
 .done-place .notice {

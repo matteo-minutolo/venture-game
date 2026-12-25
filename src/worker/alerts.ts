@@ -3,11 +3,12 @@ import { isoFromDay } from '../engine/calendar';
 import { stake } from '../engine/captable';
 import { seatsOf } from '../engine/board';
 import { asksPlayer } from '../engine/governance';
+import { redOf } from '../engine/red';
 import { focusOf, pausesForOffers } from '../engine/roles';
 import type { Id, Round, World } from '../engine/types';
 import { companyOf } from '../engine/util';
 import { REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
-import type { AnswerAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
+import type { AnswerAlert, FailedAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
 
 
 type PostLostAlert = Extract<TickNotice, { kind: 'postLost' }>['posts'][number];
@@ -55,7 +56,7 @@ export function seatsAfterCommand(w: World, before: SeatAlert[]): SeatAlert[] {
 }
 
 /** Of the notices on the working life of the player, those that stop time as decisions do; offers have a choice of their own. */
-const STOPPING: readonly TickNotice['kind'][] = ['setback', 'postLost', 'shortOfCash'];
+const STOPPING: readonly TickNotice['kind'][] = ['setback', 'postLost', 'shortOfCash', 'failed'];
 
 /** An answer does only if it is a yes: the player has a post, or is being voted for one, from today. */
 const stopsTime = (notice: TickNotice): boolean =>
@@ -73,9 +74,17 @@ interface Work {
   posts: PostLostAlert[];
   answers: AnswerAlert[];
   companies: CompanyAlert[];
+  failed: FailedAlert[];
   purchases: PurchaseAlert[];
   /** See `focusOfPlayer`. */
   focus: number;
+}
+
+/** How far below zero its cash is, and when it fails; nothing if it is back above, or no more. */
+function inRed(w: World, companyId: Id): Pick<CompanyAlert, 'red'> {
+  const c = w.companies[companyId];
+  const red = c === undefined ? null : redOf(w, w.playerId!, c);
+  return red === null ? {} : { red };
 }
 
 /**
@@ -83,7 +92,7 @@ interface Work {
  * left by choice, which is no news to them.
  */
 export function workToday(w: World): Work {
-  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], purchases: [], focus: focusOfPlayer(w) };
+  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], failed: [], purchases: [], focus: focusOfPlayer(w) };
   const { player, day } = w;
   if (!player) return work;
   for (const { id, companyId, kind, area, openedDay } of Object.values(player.jobOffers)) {
@@ -98,11 +107,12 @@ export function workToday(w: World): Work {
     const company = { companyId, companyName: nameOf(w, companyId) };
     const post = { ...company, post: data.kind as PostAlert['post'], area: (data.area ?? null) as PostAlert['area'] };
     if (kind === 'postLost' && data.how !== 'resigned') work.posts.unshift({ ...post, how: data.how as PostLostAlert['how'], why: (data.why ?? null) as PostLostAlert['why'] });
-    if (kind === 'shortOfCash') work.companies.unshift({ 
-      ...company, delegated: data.delegated === 1,
+    if (kind === 'shortOfCash') work.companies.unshift({
+      ...company, ...(data.belowZero === 1 && inRed(w, companyId)), delegated: data.delegated === 1,
       ...(data.founder === 1 && { founder: true as const }), ...(data.yourVote === 1 && { yourVote: true as const }),
       ...(data.nobody === 1 && { nobody: true as const }),
     });
+    if (kind === 'bankrupt' && data.mine !== undefined) work.failed.unshift({ ...company, founded: data.mine === 'founded', lost: Number(data.lost ?? 0) });
     if (kind === 'purchaseEnded') {
       work.purchases.unshift({
         ...company, targetId: Number(data.targetId), targetName: String(data.target),
@@ -116,12 +126,14 @@ export function workToday(w: World): Work {
       work.answers.unshift({ ...post, outcome, why });
     }
   }
+  // That their company has failed says that the post is gone too.
+  work.posts = work.posts.filter(({ companyId }) => !work.failed.some((failed) => failed.companyId === companyId));
   return work;
 }
 
 /** The overload is told once, on the day they come to have too much to do, and not each time it gets worse. */
 function workNotices(
-  w: World, { offers, setbacks, posts, answers, companies, purchases, focus }: Work, focusBefore: number,
+  w: World, { offers, setbacks, posts, answers, companies, failed, purchases, focus }: Work, focusBefore: number,
 ): TickNotice[] {
   const notices: TickNotice[] = [];
   if (offers.length > 0) notices.push({ kind: 'jobOffer', offers, stops: pausesForOffers(w) });
@@ -129,6 +141,7 @@ function workNotices(
   if (posts.length > 0) notices.push({ kind: 'postLost', posts });
   if (answers.length > 0) notices.push({ kind: 'applicationAnswered', answers });
   if (companies.length > 0) notices.push({ kind: 'shortOfCash', companies });
+  if (failed.length > 0) notices.push({ kind: 'failed', companies: failed });
   if (purchases.length > 0) notices.push({ kind: 'purchaseEnded', purchases });
   if (focusBefore === 1 && focus < 1) notices.push({ kind: 'overload', focus });
   return notices;
@@ -144,7 +157,7 @@ export function workAfterCommand(w: World, before: Work): TickNotice[] {
   return workNotices(w, {
     offers: fresh(now.offers, before.offers), setbacks: fresh(now.setbacks, before.setbacks), posts: fresh(now.posts, before.posts),
     answers: fresh(now.answers, before.answers), companies: fresh(now.companies, before.companies),
-    purchases: fresh(now.purchases, before.purchases), focus: now.focus,
+    failed: fresh(now.failed, before.failed), purchases: fresh(now.purchases, before.purchases), focus: now.focus,
   }, before.focus);
 }
 
@@ -157,7 +170,7 @@ export function workAfterCommand(w: World, before: Work): TickNotice[] {
  * stopped by what a board decides. A round is told in any case, but stops time
  * only when it opens; a bid for the player's shares, on the day it comes and
  * however few they are, since it does not last long. A seat won or lost today is
- * told, and does not stop time. Of their working life, a setback, the loss of a post, a yes to an application and a company short of cash stop time;
+ * told, and does not stop time. Of their working life, a setback, the loss of a post, a yes to an application, a company short of cash and one of theirs that has failed stop time;
  * an offer of work does by a choice of its own (`pausesForOffers`); the rest does not. `focusBefore`: what `focusOfPlayer` said before the day.
  */
 export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boolean; notices: TickNotice[] } {

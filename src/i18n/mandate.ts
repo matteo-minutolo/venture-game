@@ -116,6 +116,9 @@ export const mandate = {
     text: '{name} comincia oggi a {company}, area {area}. Il compenso lo paga l’azienda ogni mese.',
     /** In a private company that is not yet mature. */
     mayGiveShares: 'Un’azienda ancora giovane a volte dà anche qualche azione nuova a chi arriva: in quel caso la quota di tutti scende un po’.',
+    /** In one they founded, with shares kept for this. */
+    fromYours: 'Riceve anche una parte delle quote che hai messo da parte. Sono tue: scende solo la tua quota, non quella degli altri.',
+    startsBoard: 'Se riceve azioni non sei più l’unico socio, e nasce un consiglio: da quel giorno rotta e capitale li decide il consiglio, non valgono più da subito.',
     gone: 'Adesso non si può: forse quella persona non è più disponibile, o il posto è stato preso.',
     done: '{name} lavora ora per l’azienda.',
   },
@@ -128,6 +131,8 @@ export const mandate = {
     askConfirm: 'Chiedi la rotta «{course}»?',
   },
   round: {
+    /** In place of the reason, where the shareholders are voting on it already. */
+    toVote: 'I soci stanno già votando un aumento di capitale: trovi il voto in questa pagina e in Decisioni.',
     title: 'Nuovo capitale',
     open: 'Chiedi capitale',
     lead: 'L’azienda crea nuove azioni e le vende a chi vuole investire. I soldi vanno in cassa, e la parte di chi non compra diventa più piccola.',
@@ -151,6 +156,14 @@ export const mandate = {
     from: 'Per comprare più della tua parte chiedi almeno {price}.',
     /** What is asked for must stay between two figures. */
     between: 'Deve stare tra {min} e {max}.',
+    fromTo: 'da {min} a {max}',
+    guess: 'La tua stima di oggi: {range}.',
+    /** Of a company valued for its idea, the limits of the price depend on how much is asked. */
+    amountFirst: 'Scrivi prima quanto raccogliere: il prezzo possibile dipende da quello.',
+    onePrice: 'Il prezzo è {price} per azione.',
+    whyOnePrice: 'Per questa cifra è l’unico possibile: a meno, chi investe avrebbe più del {part} dell’azienda, e di più non pagherebbe.',
+    whyAbove: 'È più della tua stima di oggi ({range}) perché chi investe paga anche quello che l’idea può diventare.',
+    noPrice: 'Per questa cifra nessun prezzo va bene: chiedi di meno.',
     tooSmall: 'Deve bastare per almeno un’azione.',
     submit: 'Continua',
     confirm: 'Chiedi questo capitale?',

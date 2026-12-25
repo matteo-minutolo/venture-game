@@ -82,6 +82,13 @@ const invest = async (game: Game, amount: string) => {
 };
 
 describe('founding a company', () => {
+  test('a name that is too long is said to be, and not cut in silence', async () => {
+    const game = await open();
+    await game.write('Officine Meccaniche Riunite di Verde Oro');
+    expect(nameField().value).toBe('Officine Meccaniche Riunite di Verde Oro');
+    expect(text()).toContain('È troppo lungo: al massimo 32 caratteri, ora sono 40.');
+  });
+
   test('nothing is asked where nobody can found', async () => {
     await open({ view: null });
     expect(text()).toContain('In questa partita non si possono fondare aziende.');

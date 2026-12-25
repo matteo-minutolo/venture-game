@@ -2,7 +2,7 @@
 import { Fragment, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ExecArea } from '../../engine/types';
-import type { CandidateView, CompanyRow, CompanyView, ExecView } from '../../engine/viewTypes';
+import type { CandidateView, CompanyRow, CompanyView, ExecView, FoundedView } from '../../engine/viewTypes';
 import { fmtNumber, fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { areaInText, mandate } from '../../i18n/mandate';
@@ -21,13 +21,21 @@ const AREAS: ExecArea[] = ['finance', 'operations', 'commercial', 'product'];
 /** As many as can be compared at a glance. */
 const MOST = 5;
 
-function hiring(company: CompanyRow, area: ExecArea, { person, payM }: CandidateView): Proposal {
+/** Whose shares whoever comes may have, and that a board is born with the first other shareholder: of a company they founded it is known. */
+function sharesNote({ listed, stage }: CompanyRow, hire: FoundedView['hire'] | undefined): string | null {
+  if (hire === undefined) return !listed && stage !== 'mature' && stage !== 'decline' ? tc.mayGiveShares : null;
+  const shares = { pool: tc.fromYours, maybe: tc.mayGiveShares, nothing: null }[hire.gives];
+  return [shares, hire.startsBoard && tc.startsBoard].filter(Boolean).join(' ') || null;
+}
+
+function hiring(company: CompanyRow, area: ExecArea, { person, payM }: CandidateView, hire: FoundedView['hire'] | undefined): Proposal {
+  const note = sharesNote(company, hire);
   const words = { name: person.name, company: company.name, area: areaInText[area] };
   return {
     title: fill(tc.confirm, words),
     text: fill(tc.text, words),
     facts: payM > 0 ? [{ label: tc.pay, value: fmtPay(payM) }] : [],
-    ...(!company.listed && company.stage !== 'mature' && company.stage !== 'decline' && { note: tc.mayGiveShares }),
+    ...(note !== null && { note }),
     command: { c: 'hireExec', companyId: company.id, area, personId: person.id },
     quiet: true,
     refusals: { ...mandate.block, noCash: mandate.blockOf.hire!.noCash, notAllowed: tc.gone, notFound: tc.gone, postTaken: tc.gone },
@@ -49,7 +57,7 @@ function dismissal(company: CompanyRow, area: ExecArea, { person }: ExecView, is
   };
 }
 
-function Candidates({ company, area, onDone }: { company: CompanyRow; area: ExecArea; onDone(done: string): void }) {
+function Candidates({ company, area, hire, onDone }: { company: CompanyRow; area: ExecArea; hire: FoundedView['hire'] | undefined; onDone(done: string): void }) {
   const { answer, failed } = useSimQuery<CandidateView[]>('candidates', company.id, area);
   if (answer === null) return failed ? <p className="quiet">{it.common.failed}</p> : null;
   if (answer.value.length === 0) return <p className="quiet">{tc.none}</p>;
@@ -81,7 +89,7 @@ function Candidates({ company, area, onDone }: { company: CompanyRow; area: Exec
                 </td>
                 <td className="num">{payM > 0 ? fmtPay(payM) : it.common.none}</td>
                 <td>
-                  <ProposalButton label={tc.hire} name={fill(tc.hireName, { name: person.name })} proposal={hiring(company, area, candidate)} onDone={onDone} />
+                  <ProposalButton label={tc.hire} name={fill(tc.hireName, { name: person.name })} proposal={hiring(company, area, candidate, hire)} onDone={onDone} />
                 </td>
               </tr>
             );
@@ -161,7 +169,7 @@ export function Team({ view, row, hireBlock, dismissBlock, onDone, children }: P
               </li>
               {shown && (
                 <li className="mandate-candidates">
-                  <Candidates company={row} area={area} onDone={say} />
+                  <Candidates hire={view.founded?.hire} company={row} area={area} onDone={say} />
                 </li>
               )}
             </Fragment>

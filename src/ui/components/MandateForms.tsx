@@ -2,6 +2,7 @@
 import { useId, useState } from 'react';
 import { COURSES } from '../../engine/types';
 import type { Cents, Course, ErrorCode, Estimate, Id } from '../../engine/types';
+import { priceLimits } from '../../engine/roundPrice';
 import type { CompanyRow, CompanyView, PurchaseTarget } from '../../engine/viewTypes';
 import { fmtEstimate, fmtExactMoney, fmtNumber, fmtPay, fmtPct } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
@@ -76,10 +77,16 @@ const inEuros = (min: Cents, max: Cents): [Cents, Cents] => {
 export function RoundForm({ view, row, done, onDone }: FormProps) {
   const t = mandate.round;
   const [target, setTarget] = useState<Cents | null>(null);
-  const [price, setPrice] = useState<Cents | null>(null);
+  const [written, setWritten] = useState<Cents | null>(null);
   const each = valuePerShare(view);
   const terms = view.roundTerms;
   const middle = terms?.estimate ?? Math.round((each.low + each.high) / 2);
+  const byAmount = terms?.byAmount;
+  // Those of a company valued for its idea are of the amount that is written, and of no other.
+  const limits = terms === null || (byAmount !== undefined && target === null) ? null : priceLimits(terms, target ?? terms.maxTarget);
+  const isNone = limits !== null && limits[0] > limits[1];
+  const only = limits !== null && limits[0] === limits[1] ? limits[0] : null;
+  const price = isNone ? null : only ?? written;
   const verdict = price === null ? null : verdictOf(price, each, middle);
   const isCheap = verdict === 'below' || verdict === 'lower';
   const isTooSmall = target !== null && price !== null && target < price;
@@ -87,6 +94,7 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
   const part = shares === null ? null : shares / (view.sharesOutstanding + shares);
   const mine = view.position?.shares ?? 0;
   const losesHalf = view.founded != null && shares !== null && 2 * mine > view.sharesOutstanding && 2 * mine <= view.sharesOutstanding + shares;
+  const guess = fmtEstimate(each, 'money');
   const words = { company: row.name, amount: fmtExactMoney(target ?? 0), price: fmtExactMoney(price ?? 0) };
   const facts = shares === null ? [] : [{ label: t.newShares, value: fmtNumber(shares) }, { label: t.newPart, value: fmtPct(part!) }];
   const proposal: Proposal | null = shares === null ? null : {
@@ -98,6 +106,8 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
     refusals: { ...mandate.block, ...mandate.blockOf.round, outOfRange: t.range },
     done,
   };
+  const between = ([min, max]: [Cents, Cents]) => fill(t.fromTo, { min: fmtExactMoney(min), max: fmtExactMoney(max) });
+  const targets = terms === null ? null : inEuros(terms.minTarget, terms.maxTarget);
   return (
     <ActionForm submit={t.submit} proposal={proposal} onDone={onDone}>
       <p className="quiet">{t.lead}</p>
@@ -105,25 +115,36 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
         <AmountInput
           label={t.target}
           available={ANY}
-          check={terms === null ? undefined : within(t.between, ...inEuros(terms.minTarget, terms.maxTarget))}
+          check={targets === null ? undefined : within(t.between, ...targets)}
+          hint={targets === null ? undefined : <span className="quiet num">{between(targets)}</span>}
           onValid={setTarget}
         />
-        <AmountInput
-          label={t.price}
-          available={ANY}
-          check={terms === null ? undefined : within(t.between, terms.minPrice, terms.maxPrice)}
-          hint={(
-            <span className="quiet" title={it.action.perShareGuess}>
-              <EstimateText value={each} />
-            </span>
-          )}
-          echo={(value) => fill(t.verdict[verdictOf(value, each, middle)], { price: fmtExactMoney(value) })}
-          onValid={setPrice}
-        />
+        {byAmount !== undefined && limits === null ? <p className="quiet round-price">{t.amountFirst}</p>
+          : isNone ? <p className="refusal round-price" role="alert">{t.noPrice}</p>
+            : only !== null ? (
+              <div className="round-price" data-testid="only-price">
+                <p><strong className="num">{fill(t.onePrice, { price: fmtExactMoney(only) })}</strong></p>
+                <p className="quiet">
+                  {byAmount !== undefined && fill(t.whyOnePrice, { part: fmtPct(byAmount.partMost) })}{' '}
+                  {verdict === 'above' ? fill(t.whyAbove, { range: guess }) : fill(t.guess, { range: guess })}
+                </p>
+              </div>
+            ) : (
+              <AmountInput
+                label={t.price}
+                available={ANY}
+                check={limits === null ? undefined : within(t.between, ...limits)}
+                hint={limits === null ? undefined : <span className="quiet num">{between(limits)}</span>}
+                echo={(value) => fill(t.verdict[verdictOf(value, each, middle)], { price: fmtExactMoney(value) })}
+                onValid={setWritten}
+              />
+            )}
       </div>
-      {verdict !== null && (
+      {only === null && limits !== null && !isNone && <p className="quiet num">{fill(t.guess, { range: guess })}</p>}
+      {verdict !== null && only === null && (
         <p className="mandate-effect">
-          {t.effect[verdict]} {isCheap && fill(t.from, { price: fmtExactMoney(middle) })}
+          {/* Whoever pays for an idea does not mind the most it may cost: it is among the prices they would pay. */}
+          {byAmount !== undefined && verdict === 'above' ? fill(t.whyAbove, { range: guess }) : t.effect[verdict]} {isCheap && fill(t.from, { price: fmtExactMoney(middle) })}
         </p>
       )}
       {isTooSmall && (
@@ -140,6 +161,7 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
           ))}
         </dl>
       )}
+      {losesHalf && <p className="majority-lost">{founding.addMoney.losesHalf}</p>}
     </ActionForm>
   );
 }

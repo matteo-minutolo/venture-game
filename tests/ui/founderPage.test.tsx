@@ -258,9 +258,22 @@ describe('what a founder reads on the page', () => {
     expect(screen.getByRole('dialog').textContent).not.toContain('non avresti più la metà');
   });
 
-  test.each([[14, 'Hai ancora soldi per 14 mesi: gli investitori ti ascolteranno quando ne resteranno per meno di 6 mesi.'], [null, 'per ora non perde soldi']])('while its money lasts, investors do not listen: %s', async (months, words) => {
+  test.each([[14, 'I soldi bastano ancora per almeno 14 mesi: gli investitori ti ascolteranno quando basteranno per meno di 6 mesi.'], [null, 'per ora non perde soldi']])('while its money lasts, investors do not listen: %s', async (months, words) => {
     await open({ ...own, mandate: { ...own.mandate!, round: 'moneyLasts' }, roundTerms: { ...own.roundTerms!, moneyLasts: { months, below: 6 } } });
     expect(screen.getByTestId('mandate').textContent!.replaceAll('\u00a0', ' ')).toContain(words);
+  });
+
+  test('in the red: how much takes it back above zero, when it fails, and that less than that buys no time', async () => {
+    const red = { missing: 10_963_00, failsIso: '2028-01-01' };
+    await open({ ...own, red, founded: { ...own.founded!, addMoney: { ...own.founded!.addMoney!, burnM: 5_000_00, block: null } } });
+    const said = () => screen.getByTestId('founder-desk').textContent!.replaceAll('\u00a0', ' ');
+    expect(said()).toContain('La cassa è sotto zero. Per tornare sopra zero servono € 10.963. Se nessuno li mette, il 1 gen 2028 fallisce.');
+    fireEvent.click(screen.getByRole('button', { name: 'Metti altri soldi tuoi' }));
+    const field = screen.getByLabelText('Quanto ci metti ancora');
+    fireEvent.change(field, { target: { value: '10.000' } });
+    expect(said()).toContain('non bastano. Per tornare sopra zero servono € 10.963');
+    fireEvent.change(field, { target: { value: '22.000' } });
+    expect(said()).toContain('la cassa torna sopra zero, ma basta per circa 2 mesi');
   });
 
   test('in its first month it says to wait, not that nobody would', async () => {

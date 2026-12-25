@@ -7,7 +7,7 @@ import { CompanyMark } from './CompanyMark';
 import { takenBy } from './JobOffers';
 import { Link } from './Link';
 import { roleInText, roleText } from './RoleList';
-import { cashText, lostText, purchaseText, purchaseWhy } from '../workWords';
+import { cashText, failedText, lostText, purchaseText, purchaseWhy } from '../workWords';
 
 const t = it.decisions;
 const { jobs } = it.career;
@@ -143,6 +143,7 @@ function useReasons(opened: RoundNews[]): Reason[] {
   };
   const lost = workNews.flatMap((n) => (n.kind === 'postLost' && n.stopped ? [n] : []));
   const hired = workNews.flatMap((n) => (n.kind === 'answer' && n.stopped ? [n] : []));
+  const failed = workNews.flatMap((n) => (n.kind === 'failed' && n.stopped ? [n] : []));
   const cash = workNews.flatMap((n) => (n.kind === 'shortOfCash' && n.stopped ? [n] : []));
   return [
     ...(stoppedToDecide ? [{ text: reasons.decision, notices: 1, to: 'decisions' as const }] : []),
@@ -150,6 +151,7 @@ function useReasons(opened: RoundNews[]): Reason[] {
     ...(stoppedForRound ? about(reasons.round, opened, 'decisions') : []),
     ...(stoppedForWork ? about(reasons.lost, lost, 'career', lost.length) : []),
     ...(stoppedForWork ? about(reasons.hired, hired, 'career', hired.length) : []),
+    ...(stoppedForWork ? about(reasons.failed, failed, 'portfolio', failed.length) : []),
     ...(stoppedForWork ? about(reasons.cash, cash, 'portfolio', cash.length) : []),
     ...(stoppedForWork ? about(reasons.offer, offerNews.filter((offer) => offer.stopped), 'career') : []),
     ...(stoppedForBid ? about(reasons.bid, bidNews, 'deals') : []),
@@ -249,6 +251,7 @@ function workText(news: WorkNews): string {
   if (news.kind === 'overload') return fill(overload, { part: fmtPctWithArticle(news.focus) });
   const company = news.companyName;
   if (news.kind === 'shortOfCash') return fill(cashText(news, { alone: shortOfCashAlone, notAlone: shortOfCash }), { company });
+  if (news.kind === 'failed') return fill(failedText(news), { company });
   if (news.kind === 'purchase') return fill(purchaseText(news.outcome), { company, target: news.targetName, why: purchaseWhy(news.why) });
   const role = roleInText({ kind: news.post, area: news.area });
   if (news.kind === 'postLost') return fill(lostText(news.how, news.why), { company, role });
@@ -269,7 +272,7 @@ function WorkNotices({ isTogether }: { isTogether: boolean }) {
         {workText(one)}
         {one.stopped && <Stopped />}
       </p>
-      {one.kind === 'shortOfCash' || one.kind === 'purchase' || (one.kind === 'answer' && one.outcome === 'accepted') ? (
+      {one.kind === 'shortOfCash' || one.kind === 'failed' || one.kind === 'purchase' || (one.kind === 'answer' && one.outcome === 'accepted') ? (
         <Link to="company" params={{ companyId: one.companyId }} className="control">
           {t.seatNotice.toCompany}
         </Link>

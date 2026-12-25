@@ -1,11 +1,12 @@
 /** What the player may do in a company because they have founded it: change its logo, put more money in it, see the shares kept for executives, close it. */
 import { useState } from 'react';
 import type { CompanyRow, CompanyView, FoundedView } from '../../engine/viewTypes';
-import { fmtShares, fmtStake } from '../../i18n/format';
+import { fmtEstimate, fmtShares, fmtStake } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { fill } from '../../i18n/it';
 import type { LayeredLogo } from '../../logos/v2/model';
 import { useStore } from '../store';
+import { redText } from '../workWords';
 import { AddMoney } from './AddMoney';
 import { ProposalButton } from './ConfirmDialog';
 import { useLogoKit } from './founding/useLogoKit';
@@ -51,11 +52,16 @@ export function ChangeLogo({ row }: { row: CompanyRow }) {
 /** Nothing where there is nothing to say: no shares are kept, no money may be added, and it is not theirs to close. */
 export function FounderDesk({ row, view, founded: { addMoney, close, closeAsks, pool } }: { row: CompanyRow; view: CompanyView; founded: FoundedView }) {
   const tellDone = useStore((s) => s.tellDone);
-  if (pool.shares === 0 && close === null && addMoney === undefined) return null;
+  const { red, cash } = view;
+  if (pool.shares === 0 && close === null && addMoney === undefined && red === undefined) return null;
   const words = { company: row.name };
+  // All theirs: what is in the cash comes back to them, and to nobody else.
+  const isEmpty = cash !== null && cash.high <= 0;
+  const back = cash === null || isEmpty ? [] : [{ label: t.closeBack, value: fmtEstimate({ ...cash, low: Math.max(0, cash.low) }, 'money') }];
   return (
     <Panel title={t.title} testId="founder-desk">
       <div className="founder-desk">
+        {red !== undefined && <p className="loss" data-testid="in-red">{founding.red.now} {redText(red)}</p>}
         {pool.shares > 0 && (
           <p className="quiet num">{fill(t.pool, { shares: fmtShares(pool.shares), part: fmtStake(pool.stake) })}</p>
         )}
@@ -67,7 +73,7 @@ export function FounderDesk({ row, view, founded: { addMoney, close, closeAsks, 
             <ProposalButton
               label={t.close}
               proposal={{
-                title: fill(t.closeTitle, words), text: fill(t.closeText, words), facts: [], note: t.closeNote,
+                title: fill(t.closeTitle, words), text: [fill(t.closeText, words), isEmpty && t.closeNothing].filter(Boolean).join(' '), facts: back, note: t.closeNote,
                 command: { c: 'closeCompany', companyId: row.id }, done: fill(t.closeDone, words),
               }}
               // The page is then of a company that is no more: it is said outside of it.

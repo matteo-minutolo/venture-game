@@ -635,6 +635,8 @@ export interface RoundView {
    * raise up to it, and neither lower nor take back. Null if nothing limits them.
    */
   most: Cents | null;
+  /** They founded the company, and a share costs less than they think it is worth: `most` is their own part, which they can lower or take back. Only if so, and if no post keeps them from trading. */
+  cheapForFounder?: true;
   myShares: number;
   /** Before the round. */
   sharesOutstanding: number;

@@ -5,19 +5,21 @@ import { addMoneyTerms, splitGrown, valueOf } from '../../src/engine/founding';
 import { aiVote, openMotion } from '../../src/engine/governance';
 import { mostToTake, noteGrown } from '../../src/engine/ideaWorth';
 import { settleShortfall } from '../../src/engine/insolvency';
+import { aiEstimateValue } from '../../src/engine/investors';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
 import { applyCommand } from '../../src/engine/player';
 import { warnOfCash } from '../../src/engine/mandate';
-import { commit, openDecidedRound } from '../../src/engine/rounds';
+import { commit, openDecidedRound, openRound, proRataOf, stepRoundsDay } from '../../src/engine/rounds';
 import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
 import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Company, FoundedCompany, Id, World } from '../../src/engine/types';
 import { foundedView } from '../../src/engine/views/founding';
+import { roundView } from '../../src/engine/views/common';
 import { workToday } from '../../src/worker/alerts';
-import { addFounded, closeNow, mkInvestor, mkPerson, withPlayer } from './helpers';
+import { addFounded, closeNow, mkCompany, mkFund, mkInvestor, mkPerson, withPlayer } from './helpers';
 
 const me = (w: World) => w.playerId!;
 const kept = (w: World, c: Company): FoundedCompany => w.player!.founded![c.id]!;
@@ -241,4 +243,57 @@ it('a share left for sale does not put off the split for ever', () => {
   splitGrown(w, c);
   expect(c.sharesOutstanding).toBe(1_000_000);
   expect(w.player!.listings).toEqual({});
+});
+
+describe('a round of a company they founded, at less than a share is worth to them', () => {
+  /** A grown company of the player's, of which somebody else has a quarter, with a round open at that part of the estimate that nobody asked for. */
+  function cheap(times: number) {
+    const w = withPlayer('large');
+    const c = addFounded(w);
+    delete kept(w, c).pool;
+    delete kept(w, c).lead!.sharesDue;
+    Object.assign(c, { stage: 'growth', quality: 0.6, costsM: 10_000_00, revenueM: 60_000_00 });
+    noteGrown(w, c.id);
+    transferShares(w, c.id, me(w), mkPerson(w).id, 2_500);
+    transfer(w, WORLD, me(w), 1e11, 'seed');
+    const worth = aiEstimateValue(w, me(w), c.id) / c.sharesOutstanding;
+    const round = openRound(w, c.id, 100_000_00, Math.ceil(worth * times));
+    return { w, c, round, part: proRataOf(w, round, me(w)) };
+  }
+
+  it('is theirs only for their own part, and as much as they like at what it is worth', () => {
+    const { w, c, round, part } = cheap(0.8);
+    expect(part).toBeLessThan(round.targetAmount);
+    const put = (amount: number) => applyCommand(w, { c: 'subscribeRound', roundId: round.id, amount });
+    expect(put(part + 1)).toEqual({ ok: false, error: 'cheapForFounder' });
+    expect(put(round.targetAmount)).toEqual({ ok: false, error: 'cheapForFounder' });
+    expect(put(part)).toEqual({ ok: true });
+    expect(put(part - 100)).toEqual({ ok: true });
+    expect(roundView(w, me(w), c)).toMatchObject({ most: part, cheapForFounder: true });
+    const fair = cheap(1);
+    expect(roundView(fair.w, me(fair.w), fair.c)).toMatchObject({ most: null });
+    expect(applyCommand(fair.w, { c: 'subscribeRound', roundId: fair.round.id, amount: fair.round.targetAmount })).toEqual({ ok: true });
+  });
+
+  it('nor is it for a relative, a company or a fund of theirs; it is for anybody else, and in a company they did not found', () => {
+    const { w, c, round } = cheap(0.8);
+    const kin = mkPerson(w, { familyId: w.persons[me(w)]!.familyId }).id;
+    const firm = mkCompany(w, { ceoId: me(w) }).id;
+    const other = mkPerson(w).id;
+    for (const id of [kin, firm, other]) transfer(w, WORLD, id, 1_000_000_00, 'seed');
+    expect([kin, firm, other].map((id) => commit(w, round.id, id, 50_000_00))).toEqual(['cheapForFounder', 'cheapForFounder', 'ok']);
+    delete w.player!.founded![c.id];
+    expect([kin, firm].map((id) => commit(w, round.id, id, 50_000_00))).toEqual(['ok', 'ok']);
+  });
+
+  it('the fund of their family takes its part by itself, and no more', () => {
+    const { w, c, round } = cheap(0.5);
+    const { id: fund } = mkFund(w, { familyId: w.persons[me(w)]!.familyId });
+    transfer(w, WORLD, fund, 1e9, 'seed');
+    mkInvestor(w, fund, { ticketMin: 5_000_00, ticketMax: 1e9 });
+    transferShares(w, c.id, me(w), fund, 100);
+    for (let i = 0; i < 60 && round.commitments[fund] === undefined && w.day < round.closesDay; i++) stepRoundsDay((w.day += 1, w));
+    expect(round.commitments[fund]).toBe(proRataOf(w, round, fund));
+    expect(checkInvariants(w)).toEqual([]);
+  });
 });

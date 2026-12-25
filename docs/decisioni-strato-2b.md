@@ -50,13 +50,15 @@ Che cosa provare è in `docs/come-provare.md`.
 
 ### Che cosa hanno detto le prove finora
 
-Misure fatte **prima** degli ultimi ritocchi all'equilibrio, su pochi mondi. Quelle aggiornate sono in `docs/calibrazione-strato-2b.md`.
+Misure provvisorie, su pochi mondi. Tutte sono in `docs/calibrazione-strato-2b.md`. La prova lunga passa 82 controlli su 89; nessun limite è stato allargato.
 
-- **Sapere le cose da dentro non fa ancora guadagnare.** Un giocatore di prova che usa il quadro riservato ha reso 0,8 volte uno uguale che non lo guarda; volevamo almeno 1,25.
-- **Nemmeno studiare le aziende da vicino**: 0,7 volte chi si fida delle stelle pubbliche; volevamo almeno 1,1.
-- **I giovani hanno troppo poco spazio per crescere**: l'8% ha davanti almeno una stella e mezza; volevamo il 20%.
-- **Le cinque stelle sono un po' più rare del voluto**: ci può arrivare una persona su 188 (volevamo tra 70 e 150), ci è arrivata una su 1.035 (volevamo tra 350 e 1.000).
-- **I trucchi non rendono**: nessuno dei giocatori che provano ad arricchirsi in fretta con presidenze e incarichi ha superato i limiti.
+- **Sapere le cose da dentro ora sembra servire, ma non è ancora provato.** Dopo dieci anni, su 51 mondi, chi usa il quadro riservato ha in media 1,6 volte quanto uno uguale che non lo guarda, e fa meglio in 31. Sui soli 20 mondi della prova lunga la partita di mezzo è pari: 0,96, volevamo 1,25.
+- **Studiare le aziende da vicino paga, ma tardi**: in media 1,4 volte chi si fida delle stelle pubbliche dopo vent'anni, niente dopo cinque.
+- **Investire a caso non è più una perdita sicura**: dopo vent'anni metà delle partite finisce sopra la pari. Volevamo di meno; lo correggiamo nella taratura completa.
+- **I giovani hanno più spazio per crescere**: il 20% ha davanti almeno una stella e mezza, come volevamo.
+- **Le cinque stelle sono rare quanto volevi, per un soffio**: ci può arrivare una persona su 146 (tra 70 e 150), ci è arrivata una su 999 (tra 350 e 1.000).
+- **I salvataggi delle partite lunghissime pesano di più**: fino a 31 MB in 200 anni, contro un limite di 30.
+- **I trucchi non rendono**: nessuno dei giocatori che provano ad arricchirsi in fretta con presidenze e incarichi ha superato i limiti. In borsa, chi compra ogni settimana i titoli «a buon prezzo» è arrivato a 1,52 volte in due anni in un mondo, contro un limite di 1,5.
 
 ## Decisioni prese al posto tuo
 

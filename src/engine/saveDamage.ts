@@ -212,7 +212,9 @@ function foundingDamage(w: World, problems: string[]): void {
   if (earlyBuyers === undefined) return;
   const { year, ids } = isRecord(earlyBuyers) ? earlyBuyers : {};
   if (!Number.isSafeInteger(year) || (year as number) > ymd(w.day).y) problems.push('player.earlyBuyers.year: not a year up to this one');
-  if (!Array.isArray(ids) || !ids.every(Number.isSafeInteger)) problems.push('player.earlyBuyers.ids: not a list of holders');
+  // Each takes one of those still to come off the year. They may be no more, but there have been.
+  const isHolder = (id: unknown) => Number.isSafeInteger(id) && (id as number) > 0 && (id as number) < w.nextId;
+  if (!Array.isArray(ids) || !ids.every(isHolder) || new Set(ids).size < ids.length) problems.push('player.earlyBuyers.ids: not a list of holders');
 }
 
 /** Whether a round offers a seat on the board, and who asks for it. */

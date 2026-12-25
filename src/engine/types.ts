@@ -12,6 +12,9 @@ export type Day = number;
 /** Integer amount of money, in cents. */
 export type Cents = number;
 
+/** The version of a saved world: raised when its shape changes, with a step for the saves of before (see save.ts). */
+export const SAVE_VERSION = 10;
+
 /** Special accounts; the first free id is 10. */
 export const WORLD = 0, PUBLIC = 1, ESCROW = 2;
 

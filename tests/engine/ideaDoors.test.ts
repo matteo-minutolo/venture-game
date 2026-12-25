@@ -20,6 +20,7 @@ import { largestCompanies, netWorth } from '../../src/engine/rankings';
 import { commit, maybeProposeRound, openDecidedRound, openRound, stepRoundsDay } from '../../src/engine/rounds';
 import { addRole } from '../../src/engine/roles';
 import { hireExec } from '../../src/engine/team';
+import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Company, FoundedCompany, Id, InvestorProfile, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
@@ -400,6 +401,16 @@ describe('the shares of one that has grown', () => {
     expect(c.shares).toEqual({ [me(w)]: 1_000_000 });
     expect(kept(w, c).pool).toBe(50_000);
     expect(aiEstimateValue(w, WORLD, c.id)).toBe(worth);
+  });
+
+  it('do so by themselves, at the start of a month', () => {
+    const w = game();
+    const c = founded(w);
+    c.stage = 'early';
+    noteGrown(w, c.id);
+    for (let i = 0; i < 32; i++) advanceDay(w);
+    expect(c.sharesOutstanding).toBeGreaterThanOrEqual(1_000_000);
+    expect(checkInvariants(w)).toEqual([]);
   });
 });
 

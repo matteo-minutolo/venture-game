@@ -839,13 +839,14 @@ describe('what a shareholder without a seat asks a board', () => {
 describe('a world without a player', () => {
   const fingerprint = (w: World) => createHash('sha256').update(JSON.stringify(w)).digest('hex');
 
-  // Suspended until the provisional balance of B1 (Task 10b): new people have five abilities, and one draw less.
-  it.skip('is the one it was when it was last changed on purpose', () => {
+  // PROVISIONAL: taken on 25 December 2026 with the provisional balance of delivery B1, since new people have five abilities
+  // and one draw less (docs/calibrazione-strato-2b.md). The full calibration at the end of delivery B2 takes them once more.
+  it('is the one it was when it was last changed on purpose', () => {
     const a = createWorld(loadDataPack(rawFittizioIt), { seed: 9, scale: 0.1 });
     advanceDays(a, 400);
     // Pinned, where it used to be compared with a second run of the same code: taken at the end of delivery 2A and again
     // with version 7, with the fingerprints of sameWorld.test.ts and for the same reasons. The pack is left out: a parameter added later is no change of this world.
-    expect(fingerprint({ ...a, pack: null } as unknown as World)).toBe('246fb7f4aac1cfdd43de234440c673ec9bb97600c5775f540344a619bdbe75f8');
+    expect(fingerprint({ ...a, pack: null } as unknown as World)).toBe('1acb042c49f0ce9af266cae216c699f8af9f61f1eb4b10c3d6cff812b7e81cc6');
   });
 
   it('has nothing in it that is only the player\'s', () => {

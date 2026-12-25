@@ -47,6 +47,11 @@ export function doublings(): (w: World, me: Id) => void {
     }
     const offered = new Set(dealsView(w, me).myOffers.map((o) => o.companyId));
     for (const id of wanted) {
+      // Wanted for years for want of money, it may have ended and been forgotten by the world.
+      if (w.companies[id] === undefined) {
+        wanted.delete(id);
+        continue;
+      }
       const ticket = Math.min(headerView(w, me).cash - KEPT, PART * middle(headerView(w, me).netWorth));
       if (ticket < LEAST) return;
       if (offered.has(id)) continue;

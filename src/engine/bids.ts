@@ -8,7 +8,7 @@ import { knowsOfBidFor, syncBoard } from './board';
 import { companiesOf } from './captable';
 import { isDecidingExit } from './governance';
 import { aiEstimateValue, matchingInvestors } from './investors';
-import { AVERAGE_STARS, stars } from './knowledge';
+import { starsAbove } from './knowledge';
 import { balance, newId } from './ledger';
 import { addNews } from './news';
 import { cancelBid, sharesForSale } from './pending';
@@ -18,10 +18,9 @@ import { WORLD } from './types';
 import type { Bid, Company, ErrorCode, Id, InvestorProfile, PlayerState, World } from './types';
 import { companyOf } from './util';
 
-/** What everybody sees of the company and of its CEO, in stars above the middle of the scale. */
+/** What everybody sees of the company and of its CEO, in stars above the average. */
 function publicStarsAbove(w: World, c: Company): number {
-  const seen = [stars(w, WORLD, c, 'quality'), stars(w, WORLD, c, 'ceo')];
-  return seen.reduce((sum, { low, high }) => sum + (low + high) / 2, 0) / seen.length - AVERAGE_STARS;
+  return (starsAbove(w, WORLD, c, 'quality') + starsAbove(w, WORLD, c, 'ceo')) / 2;
 }
 
 /** The chance that somebody bids this month for shares of the company. */

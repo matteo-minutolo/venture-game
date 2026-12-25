@@ -145,8 +145,8 @@ Comincia una **partita nuova**, con la partenza più ricca: nelle vecchie partit
 
 ### Che cosa giudicare
 
-- **Persone, fama e gestione pesano abbastanza?** Confronta aziende giovani con un buon commerciale e una guida conosciuta con altre senza. In un anno di vendite, tra una «buona» e una «scarsa»: idea +46%, amministratore +32%, commerciale +24%, fama +8%, responsabile di prodotto +15% (dal secondo anno). Per la fama guarda la tabella sulla scheda di una persona: contano le stelle alte, che sono rare.
-- **I licenziamenti sono credibili?** Un amministratore viene cacciato solo se ha poche stelle e l'azienda è in difficoltà: meno di uno su cento ogni anno. In *Notizie* lascia il filtro su «Tutte» e cerca le righe con l'etichetta «Vertici»: non c'è ancora un filtro apposito.
+- **Persone, fama e gestione pesano abbastanza?** Confronta aziende giovani con un buon commerciale e una guida conosciuta con altre senza. In un anno di vendite, tra una «buona» e una «scarsa»: idea +44%, amministratore +31%, commerciale +27%, fama +7%, responsabile di prodotto +15% (dal secondo anno). Per la fama guarda la tabella sulla scheda di una persona: contano le stelle alte, che sono rare.
+- **I licenziamenti sono credibili?** Un amministratore viene cacciato solo se ha poche stelle e l'azienda è in difficoltà: circa uno su cento ogni anno. In *Notizie* lascia il filtro su «Tutte» e cerca le righe con l'etichetta «Vertici»: non c'è ancora un filtro apposito.
 - **Il consiglio si capisce?** Chi siede, perché, chi ha la maggioranza, che cosa succede quando compri o vendi.
 
 ### Che cosa devi sapere

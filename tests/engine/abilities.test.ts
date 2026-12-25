@@ -197,7 +197,7 @@ describe('people without a career', () => {
     const born = bornPotential(w, p.id)[ABILITIES.indexOf('commercial')]!;
     for (const [younger, older] of [[18, 22], [22, 30], [30, 45], [45, 60]] as const) expect(at(older).now).toBeGreaterThan(at(younger).now);
     expect(at(44).max).toBe(born);
-    expect(at(55).max).toBeCloseTo(at(55).now + (born - at(55).now) * 0.95 ** 10, 12);
+    expect(at(55).max).toBeCloseTo(at(55).now + (born - at(55).now) * (1 - w.pack.params.abilities.narrowY) ** 10, 12);
     // Beyond the last age of the table it is the potential times the last part there, less a part of itself a year.
     expect(at(80).now).toBeCloseTo(born * w.pack.params.abilities.byAge.at(-1)![1] * 0.992 ** 10, 12);
     expect(at(80).max).toBeGreaterThan(at(80).now);

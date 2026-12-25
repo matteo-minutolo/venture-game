@@ -4,7 +4,7 @@
  * its costs and must not depend on how they come and go.
  */
 import { abilityFor } from './abilities';
-import { abilityStars, AVERAGE_STARS } from './knowledge';
+import { abilityStars, averagePersonStars } from './knowledge';
 import { transfer } from './ledger';
 import { WORLD } from './types';
 import type { Cents, Company, ExecArea, Id, World } from './types';
@@ -24,7 +24,7 @@ export function salaryFor(w: World, c: Company, personId: Id, post: ExecArea | '
   const { execSalaryM, ceoPayM, salaryPerStar } = w.pack.params.team;
   const base = (post === 'ceo' ? ceoPayM : execSalaryM)[c.stage];
   const { low, high } = abilityStars(w, WORLD, personId, abilityFor(post));
-  return Math.max(0, Math.round(base * (1 + salaryPerStar * ((low + high) / 2 - AVERAGE_STARS))));
+  return Math.max(0, Math.round(base * (1 + salaryPerStar * ((low + high) / 2 - averagePersonStars(w)))));
 }
 
 /** Pays one of them, who spends part of it at once. */

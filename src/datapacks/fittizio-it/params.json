@@ -419,7 +419,7 @@
       "fundsAskSeat": true,
       "fundSeatMinStake": 0.25,
       "independentMinFame": 0.35,
-      "poorCeoStars": 2.25,
+      "poorCeoStars": 2,
       "betterCeoStars": 1,
       "askCooldownDays": 360,
       "fundExitYears": 10
@@ -451,7 +451,7 @@
     "grows": true,
     "centre": 0.44,
     "birth": {
-      "mean": 0.47,
+      "mean": 0.475,
       "sdFamily": 0.065,
       "sdEach": 0.12,
       "range": [0.05, 0.98],
@@ -462,8 +462,8 @@
       "inclination": 0.07,
       "sameAsField": 0.5
     },
-    "byAge": [[18, 0.22], [25, 0.4], [35, 0.74], [45, 0.91], [60, 0.97], [70, 0.975]],
-    "schoolAhead": { "basic": 0, "diploma": 0.08, "degree": 0.18, "top": 0.45 },
+    "byAge": [[18, 0.22], [25, 0.34], [30, 0.44], [35, 0.7], [40, 0.87], [45, 0.93], [60, 0.965], [70, 0.97]],
+    "schoolAhead": { "basic": 0, "diploma": 0.08, "degree": 0.18, "top": 0.4 },
     "schoolAheadUntil": [25, 40],
     "fieldAhead": 0.12,
     "player": { "level": "degree", "field": "lead", "talent": 0.12 },
@@ -473,7 +473,7 @@
       "ceo": 0.1, "ceoVacantArea": 0.05, "cLevel": 0.12, "cLevelLead": 0.02, "chair": 0.05, "director": 0.02, "hard": 1.5
     },
     "narrowFromAge": 45,
-    "narrowY": 0.05,
+    "narrowY": 0.025,
     "fallFromAge": 70,
     "fallY": 0.008,
     "success": {

@@ -3,7 +3,7 @@
  * for shareholders and for who has a post there and, a quarter late, for everyone once it is listed. Looking
  * changes nothing: the errors come from `hash01`, never from `world.rng`.
  */
-import { abilityOf } from './abilities';
+import { abilityOf, averageAbility } from './abilities';
 import { quarterStart, yearsBetween, ymd } from './calendar';
 import { companiesOf, stake } from './captable';
 import { balance } from './ledger';
@@ -230,8 +230,21 @@ function sightOf(w: World, observerId: Id, companyId: Id, sinceDay?: Day, byPost
 const toHalfStars = (x: number) => Math.round(x * 2) / 2;
 const onScale = (x: number) => Math.min(5, Math.max(1, x));
 
-/** The middle of the scale of stars. */
+/** The stars of an average business: the middle of the scale. */
 export const AVERAGE_STARS = 3;
+
+/**
+ * The stars of somebody average in any ability: those of `averageAbility`, so that what counts as
+ * average is one number, for how a company grows and for what others make of who leads it.
+ * The middle of the scale in a game where abilities do not grow.
+ */
+export const averagePersonStars = (w: World): number => 1 + 4 * averageAbility(w);
+
+/** How many stars above the average, or below, the observer gives the business or who leads it. */
+export function starsAbove(w: World, observerId: Id, c: Company, what: 'quality' | 'ceo'): number {
+  const { low, high } = stars(w, observerId, c, what);
+  return (low + high) / 2 - (what === 'ceo' ? averagePersonStars(w) : AVERAGE_STARS);
+}
 
 /**
  * How much the reputation still counts, from 1 for a small company to 0 for one
@@ -259,11 +272,7 @@ export function nameTarget(w: World, c: Company): number {
   const weight = reputationWeight(w, c);
   if (weight === 0) return 1;
   const { perQualityStar, perCeoStar, band: [min, max] } = w.pack.params.model.reputation;
-  const above = (what: 'quality' | 'ceo') => {
-    const { low, high } = stars(w, WORLD, c, what);
-    return (low + high) / 2 - AVERAGE_STARS;
-  };
-  const factor = 1 + perQualityStar * above('quality') + perCeoStar * above('ceo');
+  const factor = 1 + perQualityStar * starsAbove(w, WORLD, c, 'quality') + perCeoStar * starsAbove(w, WORLD, c, 'ceo');
   return 1 + weight * (Math.min(max, Math.max(min, factor)) - 1);
 }
 
@@ -286,11 +295,7 @@ export function stepNameFactor(w: World, c: Company): void {
  */
 export function marketViewTarget(w: World, c: Company): number {
   const { perStar } = w.pack.params.model.stockMarket.view;
-  const above = (what: 'quality' | 'ceo') => {
-    const { low, high } = stars(w, WORLD, c, what);
-    return (low + high) / 2 - AVERAGE_STARS;
-  };
-  return perStar === 0 ? 1 : Math.exp(perStar * (above('quality') + above('ceo')));
+  return perStar === 0 ? 1 : Math.exp(perStar * (starsAbove(w, WORLD, c, 'quality') + starsAbove(w, WORLD, c, 'ceo')));
 }
 
 /** A month of that opinion; that of a private company is always 1. */

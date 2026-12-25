@@ -55,20 +55,21 @@ const fingerprint = (w: World) => createHash('sha256')
 const BEFORE = [
   {
     seed: 7, scale: 0.3, days: 1200,
-    created: '907f90a118ea89b4752813b6824b482097c181ec78c957339f4dcc1f4fff2691',
-    later: '998d03dc34b1467ab30e747053b882fa235cde52350f9539f9430510effea4a0',
+    created: 'ca27d59a335b5c373cdce975617ebd3f239ca8aceeb208d72c562ea37fe244ce',
+    later: 'c9059db8e73efecdff6eb1a97c246317d2fe8e9ac05897eecd8fcf2ed13368d0',
   },
   {
     seed: 1, scale: 1, days: 400,
-    created: '9de646f7f92463c8961a430e1e3c56673bf3c8c909e46ef1cba779fcae66b305',
-    later: '977f544be3858d4d0a74febfb4c09fb9c2da9e87d3675391b1e66e4cee65f7cd',
+    created: 'ba3bed20cd7d8c19c64f68916ae7ded18b8659061aa3f84f733f65a38caae899',
+    later: 'fafadae59deb31ba060fe4ef30914ccfacf5f5f89b69782f02c70e71db8a9448',
   },
 ];
 
 describe('a world without a player', () => {
   for (const { seed, scale, days, created, later } of BEFORE) {
-    // Suspended until the provisional balance of B1 (Task 10b): new people have five abilities, and one draw less.
-    it.skip(`is the one it has always been (seed ${seed}, scale ${scale}, ${days} days)`, () => {
+    // PROVISIONAL: taken on 25 December 2026 with the provisional balance of delivery B1, since new people have five abilities
+    // and one draw less (docs/calibrazione-strato-2b.md). The full calibration at the end of delivery B2 takes them once more.
+    it(`is the one it has always been (seed ${seed}, scale ${scale}, ${days} days)`, () => {
       const w = createWorld(pack(), { seed, scale });
       expect(fingerprint(w)).toBe(created);
       advanceDays(w, days);

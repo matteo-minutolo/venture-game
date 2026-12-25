@@ -279,9 +279,9 @@ describe('the years', () => {
       return [nowOf(w, first(w)), maxOf(w, first(w))];
     };
     expect(at('1982-06-01')).toEqual([0.4, 0.8]);
-    expect(at('1981-06-01')).toEqual([0.4, 0.78]);
-    expect(at('1957-06-01')).toEqual([0.4, 0.78]);
-    expect(at('1956-06-01')).toEqual([0.3968, 0.78]);
+    expect(at('1981-06-01')).toEqual([0.4, 0.79]);
+    expect(at('1957-06-01')).toEqual([0.4, 0.79]);
+    expect(at('1956-06-01')).toEqual([0.3968, 0.79]);
   });
 });
 

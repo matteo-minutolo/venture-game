@@ -1407,6 +1407,18 @@ kbd {
 }
 
 /* Of one line with what it says. */
+.founder-desk,
+.add-money {
+  display: grid;
+  gap: 14px;
+}
+
+.add-money .founder-close {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
 .founder-close {
   display: flex;
   align-items: center;

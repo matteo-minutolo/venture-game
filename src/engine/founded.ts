@@ -62,6 +62,15 @@ export function dearestPaid(w: World, companyId: Id): Cents {
   return payers.reduce((most, { shares, paid }) => Math.max(most, Math.ceil(paid / shares)), 0);
 }
 
+/** The part of its usual costs that a company spends, but for the pay of those at the top: less while its founder does much of the work themself; 1 for any other. */
+export const leanPart = (w: World, c: Company): number => (foundedOf(w, c.id)?.lean === true ? w.pack.params.founder.leanCosts : 1);
+
+/** To be told when somebody else leads the company or has put money in it, or it is an idea no more: from then on it spends as any other, whatever comes after. */
+export function endLean(w: World, companyId: Id): void {
+  const founded = foundedOf(w, companyId);
+  if (founded !== null) delete founded.lean;
+}
+
 /** The company is no more: nothing of it is left to give. */
 export function keepNothing(w: World, companyId: Id): void {
   const founded = foundedOf(w, companyId);
@@ -69,6 +78,7 @@ export function keepNothing(w: World, companyId: Id): void {
   delete founded.pool;
   delete founded.payers;
   delete founded.toldOfCash;
+  delete founded.lean;
   if (founded.lead !== undefined) delete founded.lead.sharesDue;
 }
 

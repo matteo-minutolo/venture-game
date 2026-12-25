@@ -196,10 +196,11 @@ function foundingDamage(w: World, problems: string[]): void {
   if (w.player === null) return;
   const { founded, earlyBuyers }: { founded?: unknown; earlyBuyers?: unknown } = w.player;
   if (founded !== undefined) {
-    for (const [what, { day, sectorId, pool, lead, grown, roundPrice, payers, toldOfCash, ...money }] of entriesById('player.founded', founded, problems)) {
+    for (const [what, { day, sectorId, pool, lead, grown, roundPrice, payers, toldOfCash, lean, ...money }] of entriesById('player.founded', founded, problems)) {
       if (!isPastDay(day, w.day)) problems.push(`${what}.day: not a day up to today`);
       if (!w.pack.sectors.some(({ id }) => id === sectorId)) problems.push(`${what}.sectorId: no such sector`);
       if (pool !== undefined && !isAmount(pool)) problems.push(`${what}.pool: not a number of shares`);
+      if (lean !== undefined && lean !== true) problems.push(`${what}.lean: not true`);
       if (toldOfCash !== undefined && toldOfCash !== true) problems.push(`${what}.toldOfCash: not true`);
       if (payers !== undefined && !isRecord(payers)) problems.push(`${what}.payers: not a record`);
       for (const [holderId, had] of Object.entries(isRecord(payers) ? payers : {})) {

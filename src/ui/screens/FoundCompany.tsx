@@ -80,7 +80,7 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
 
   // Of the least, until there is an amount to ask about.
   const least = sector ?? view.sectors[0]!;
-  const monthsOf = useMoneyMonths(least.id, capital ?? least.minCapital, leader?.payM ?? 0);
+  const monthsOf = useMoneyMonths(least.id, capital ?? least.minCapital, leader?.payM ?? null);
   const months = sector === null || capital === null ? null : monthsOf;
 
   const settled = useSettled(name);

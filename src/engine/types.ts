@@ -722,6 +722,11 @@ export interface FoundedCompany {
   payers?: Record<Id, { shares: number; paid: Cents }>;
   /** The player, who does not lead it, has been told that its money is about to end, and it still is. */
   toldOfCash?: true;
+  /**
+   * The player has led it since they founded it, it is still an idea, and nobody else has put money in it: it spends less (`leanPart`).
+   * Once gone it never comes back.
+   */
+  lean?: true;
   /** What a share cost in the last round it closed; absent if none, and once it has grown. */
   roundPrice?: Cents;
   /** It has been more than a seed: whatever became of it then, it was not left small. */

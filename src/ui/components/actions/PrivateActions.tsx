@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Cents, Id } from '../../../engine/types';
 import type { CompanyView, ListingView, OfferView } from '../../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtShares, fmtStake } from '../../../i18n/format';
+import { founding } from '../../../i18n/founding';
 import { fill, it } from '../../../i18n/it';
 import { saleFigures, valuePerShare } from '../../deals';
 import { AmountInput } from '../AmountInput';
@@ -74,6 +75,8 @@ export function OfferAction({ view, row, position, rules, fresh, onDone }: Actio
   } else if (current !== null && current.shares !== seller?.shares) {
     setSeller(current);
   }
+  // Whoever paid for their shares of a small company would only refuse less.
+  const paid = current === null ? undefined : view.founded?.paidBy?.find(({ holderId }) => holderId === current.holderId);
   const stakeOf = (n: number) => fmtStake(n / view.sharesOutstanding);
 
   let proposal: Proposal | null = null;
@@ -169,6 +172,8 @@ export function OfferAction({ view, row, position, rules, fresh, onDone }: Actio
             label={t.price}
             hint={<ShareValue view={view} />}
             available={shares === null ? cash : Math.floor(cash / shares)}
+            check={(value) => (paid !== undefined && value < paid.pricePerShare
+              ? fill(founding.addMoney.sellerPaid, { name: current!.name, amount: fmtExactMoney(paid.pricePerShare) }) : null)}
             echo={(value) =>
               shares === null
                 ? fmtExactMoney(value)

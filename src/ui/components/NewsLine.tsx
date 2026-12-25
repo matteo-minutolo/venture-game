@@ -10,7 +10,7 @@ import { NewsMark } from './CompanyMark';
 import { Link } from './Link';
 import { PersonLink } from './PersonLink';
 import { roleInText } from './RoleList';
-import { lostText, purchaseText, purchaseWhy } from '../workWords';
+import { cashText, lostText, purchaseText, purchaseWhy } from '../workWords';
 
 /** The amount that sums up the event, if it is known. */
 function amountOf({ kind, data }: NewsView): string | null {
@@ -39,7 +39,10 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
     const told = (['net', 'bought', 'sold', 'forced'] as const).filter((part) => Number(data[part] ?? 0) > 0).map((part) => parts[part]);
     return `${start} ${told.join(', ')}.`;
   }
-  if (kind === 'shortOfCash' && data.delegated === 1) return it.news.shortOfCashAlone;
+  if (kind === 'shortOfCash') {
+    const [founder, yourVote, nobody] = [data.founder, data.yourVote, data.nobody].map((is) => (is === 1 ? true as const : undefined));
+    return cashText({ delegated: data.delegated === 1, founder, yourVote, nobody }, { alone: it.news.shortOfCashAlone, notAlone: it.news.text.shortOfCash.plain });
+  }
   if (kind === 'purchaseEnded' && data.outcome !== undefined) return purchaseText(data.outcome as PurchaseEnd);
   if (data.kind !== undefined) {
     if (kind === 'jobOffered') return it.news.jobOffered;

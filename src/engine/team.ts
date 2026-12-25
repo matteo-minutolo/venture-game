@@ -11,7 +11,7 @@ import { chairCandidate, leaveSeat, noteTable, syncBoard, wouldSit } from './boa
 import { holdersOf, issueShares } from './captable';
 import { bumpFame, fameOf, leadFame } from './fame';
 import { runwayMonths } from './financials';
-import { foundedOf } from './founded';
+import { endLean, foundedOf } from './founded';
 import { voidFormerCeoMotions } from './governance';
 import { heldForOffer, succession } from './jobs';
 import { abilityStars } from './knowledge';
@@ -460,6 +460,7 @@ export function appointCeo(
   if (w.persons[outgoing] !== undefined) removeRole(w, outgoing, c.id, 'ceo');
   addRole(w, { personId: ceo.id, companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day });
   c.ceoId = ceo.id;
+  endLean(w, c.id);
   c.ceoSinceDay = w.day;
   // A board that was voting on whoever led had kept its seats as they were: it follows the shares again.
   if (voidFormerCeoMotions(w, c)) syncBoard(w, c);

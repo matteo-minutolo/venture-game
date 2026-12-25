@@ -30,6 +30,12 @@ export const founding = {
     chance: 'Quest’anno però non si è fatto avanti nessuno.',
   },
   closing: 'Per chiudere serve anche il sì della maggioranza degli altri soci.',
+  /** The same of a company the player founded. */
+  closingAsks: {
+    nobody: 'Gli altri soci hanno ricevuto le azioni senza pagarle: votano, ma non possono impedirti di chiudere.',
+    payers: 'Serve anche il sì di chi ha comprato azioni. Lo dà se riprende almeno quanto ha pagato, o se i soldi in cassa bastano per meno di tre mesi, purché tu non riprenda più di quanto ci hai messo.',
+    bought: 'Serve anche il sì di chi ha più di metà delle azioni comprate dagli altri soci.',
+  },
   /** On the shares of a company the player has founded, where they would sell them. */
   locked: '{shares} non si possono ancora vendere: l’azienda l’hai fondata tu ed è appena nata. Potrai farlo quando sarà cresciuta, al più tardi dal {date}.',
   title: 'Fonda un’azienda',
@@ -51,9 +57,60 @@ export const founding = {
     closeNow: 'È tutta tua: puoi chiuderla quando vuoi.',
     closeVote: 'Per chiuderla devi chiederlo ai soci: proponi la liquidazione.',
     closeTitle: 'Vuoi chiudere {company}?',
-    closeText: '{company} smette di esistere e non si torna indietro. Se ha debiti, li paga; i soldi che restano in cassa tornano a te.',
+    closeText: '{company} smette di esistere e non si torna indietro. I soldi che restano in cassa tornano a te.',
     closeNote: 'Chi ci lavora perde il posto.',
     closeDone: '{company} ha chiuso.',
+  },
+
+  addMoney: {
+    open: 'Metti altri soldi tuoi',
+    instead: 'Intanto puoi mettere altri soldi tuoi: il pulsante è in «La tua azienda».',
+    sellerPaid: '{name} ha pagato {amount} ad azione: finché l’azienda è piccola non te le vende a meno.',
+    lead: 'Se i soldi stanno per finire puoi metterne altri di tasca tua, in cambio di azioni nuove.',
+    amount: 'Quanto ci metti ancora',
+    echo: '{amount}: ai ritmi di oggi, {time} in più.',
+    tooLittle: 'Servono almeno {amount}, il prezzo di un’azione.',
+    submit: 'Mettili',
+    confirm: 'Vuoi mettere altri soldi?',
+    text: '{amount} passano dalle tue tasche alla cassa di {company}, e tu ricevi azioni nuove.',
+    newShares: 'Azioni nuove',
+    part: 'La tua parte',
+    partChange: 'da {now} a {after}',
+    lasts: 'Tempo in più, ai ritmi di oggi',
+    cashAfter: 'Ti restano',
+    risk: 'Se l’azienda chiude senza soldi, li perdi.',
+    /** Of new capital that would leave them half of it, or less. */
+    losesHalf: 'Dopo questo aumento non avresti più la metà delle azioni: gli altri soci potrebbero mettere un altro alla guida, e non potresti più mettere soldi tuoi quando vuoi.',
+    /** While its money lasts too long for investors to listen; the last word is a number. */
+    lastsStill: 'Hai ancora soldi per {time}: gli investitori ti ascolteranno quando ne resteranno per meno di {below}.',
+    lastsAlways: 'L’azienda per ora non perde soldi: gli investitori ti ascolteranno se la cassa basterà per meno di {below}.',
+    /** While it has not closed its first month. */
+    firstMonth: 'L’azienda è appena nata: per chiedere soldi agli investitori aspetta che passi il primo mese.',
+    done: 'Fatto: {amount} sono nella cassa di {company}.',
+    block: {
+      notMajority: 'Puoi mettere altri soldi tuoi solo quando hai più di metà dell’azienda.',
+      hasGrown: 'L’azienda è cresciuta: ora i soldi si raccolgono con un aumento di capitale.',
+      voteOpen: 'I soci stanno votando: potrai mettere altri soldi quando hanno finito.',
+    },
+  },
+
+  /** Said to who founded a company with money for less than six months, whoever leads it. */
+  shortOfCash: {
+    alone: '{company} ha soldi per meno di sei mesi: cercherà capitale da sola.',
+    notAlone: '{company} ha soldi per meno di sei mesi, e nessuno sta cercando capitale.',
+    yourVote: '{company} ha soldi per meno di sei mesi: chiederà soldi agli investitori, e il tuo voto decide.',
+    nobody: '{company} ha soldi per meno di sei mesi, e oggi nessun investitore ne metterebbe altri.',
+    /** After any of them. */
+    ownMoney: 'Finché è piccola, e hai più di metà delle azioni, puoi metterne altri tu dalla sua pagina.',
+  },
+
+  /** As `cheapRound` (mandate.ts), where the price is not theirs. */
+  cheapRound: {
+    only: 'Queste azioni costano meno di quanto valgono secondo la tua stima, e l’azienda l’hai fondata tu: puoi sottoscrivere solo la tua parte, fino a {amount}. Così la tua quota non scende.',
+    above: 'L’azienda l’hai fondata tu e il prezzo è sotto la tua stima: puoi sottoscrivere al massimo {amount}, cioè la tua parte.',
+    none: 'L’azienda l’hai fondata tu e il prezzo è sotto la tua stima: puoi sottoscrivere solo la tua parte, e adesso non ti spetta nemmeno un’azione.',
+    done: 'L’azienda l’hai fondata tu e il prezzo è sotto la tua stima: hai già sottoscritto tutta la tua parte, e di più non puoi.',
+    short: 'L’hai fondata tu e il prezzo è sotto la tua stima: puoi sottoscrivere solo la tua parte.',
   },
 
   steps: {
@@ -141,8 +198,10 @@ export const founding = {
     picks: 'Importi pronti',
     arrives: 'In cassa arrivano {net}, tolti {cost} di spese.',
     lasts: 'All’inizio spenderà circa {costs} al mese: i soldi bastano per {time}, anche se non incassa niente.',
-    lastsLittle: 'All’inizio spenderà circa {costs} al mese: i soldi bastano per {time}. Sono pochi: presto ne serviranno altri, e non è detto che qualcuno voglia investire.',
+    lastsLittle: 'All’inizio spenderà circa {costs} al mese: i soldi bastano per {time}. Sono pochi: presto ne serviranno altri, e non è detto che qualcuno voglia investire. Finché hai più di metà dell’azienda puoi metterne altri tu.',
     lastsUnknown: 'All’inizio spenderà circa {costs} al mese. Per quanto bastano i soldi, ora non riesco a dirlo.',
+    /** Only where the player leads it. */
+    lean: 'All’inizio, finché la guidi tu, spende meno: le spese salgono quando altri ci mettono soldi, quando l’azienda comincia a vendere o se passi la guida.',
     working: 'Sto calcolando per quanto bastano…',
     about: 'circa {time}',
     orMore: 'almeno {time}',

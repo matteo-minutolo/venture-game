@@ -70,7 +70,7 @@ describe('how long the money lasts', () => {
     const w = game();
     for (const id of sectors(w)) {
       const capital = times * minCapital(w, id);
-      expect(Math.abs(monthsOfMoney(w, id, capital).months - lived(w, id, capital)), id).toBeLessThanOrEqual(1);
+      expect(Math.abs(monthsOfMoney(w, id, capital, 0).months - lived(w, id, capital)), id).toBeLessThanOrEqual(1);
     }
   });
 

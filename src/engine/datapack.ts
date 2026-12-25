@@ -813,6 +813,8 @@ export interface FounderParams {
   minCapital: { base: Cents; perIntensity: number; roundTo: Cents };
   /** The part of what they put in that founding costs: it is lost, and the company gets the rest. */
   cost: number;
+  /** What an idea spends while its founder leads it and nobody else has put money in it, of what it usually would: see `leanPart`. */
+  leanCosts: number;
   /** The shares a founded company is born with: few, so that one of an idea is worth more than some cents. */
   shares: number;
   /** How good the idea is, 0..1. */
@@ -1460,6 +1462,7 @@ const founderSchema: z.ZodType<FounderParams> = z
   .strictObject({
     minCapital: z.strictObject({ base: money, perIntensity: nonNegative, roundTo: positiveCount }),
     cost: fraction,
+    leanCosts: z.number().gt(0).max(1),
     shares: positiveCount,
     quality: z.strictObject({
       mean: fraction, byAbility: nonNegative, perSectorYear: nonNegative, sectorYearsMost: count,

@@ -195,7 +195,7 @@
       },
       "boomPerGrowth": 3,
       "crisisPerCyclicality": 0.8,
-      "edgeInBoom": 0.5,
+      "edgeInBoom": 0.4,
       "marketSwing": 0.004,
       "multiple": 0.35,
       "listedMultiple": 0.12,
@@ -212,7 +212,7 @@
       "view": { "perStar": 0.1, "reversion": 0.019, "sd": 0.04 }
     },
     "investing": {
-      "margin": 0.28,
+      "margin": 0.25,
       "roundsPerInvestor": 1.2,
       "choosiness": [0.4, 2],
       "perStar": 0.3,
@@ -495,7 +495,7 @@
   },
   "jobs": {
     "offersPerYear": 2,
-    "perFameStar": 1,
+    "perFameStar": 2,
     "maxOpen": 3,
     "offerDays": 14,
     "answerDays": [7, 21],

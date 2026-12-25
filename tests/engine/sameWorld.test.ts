@@ -56,13 +56,13 @@ const fingerprint = (w: World) => createHash('sha256')
 const BEFORE = [
   {
     seed: 7, scale: 0.3, days: 1200,
-    created: 'ca27d59a335b5c373cdce975617ebd3f239ca8aceeb208d72c562ea37fe244ce',
-    later: 'c9059db8e73efecdff6eb1a97c246317d2fe8e9ac05897eecd8fcf2ed13368d0',
+    created: '2b4628c0f331d123429d28dcf91be88dde847c3e9760f2abfce09a2146dfc91c',
+    later: '6e4c57d46476ca5e9b8f741322766a73b0018acdb0c05cb1d99cde2ce467fc94',
   },
   {
     seed: 1, scale: 1, days: 400,
-    created: 'ba3bed20cd7d8c19c64f68916ae7ded18b8659061aa3f84f733f65a38caae899',
-    later: 'fafadae59deb31ba060fe4ef30914ccfacf5f5f89b69782f02c70e71db8a9448',
+    created: '4594d404ca43cd7e35ddbc08369f232c9ce27c3e6941a2ed034ede31cb0ba873',
+    later: '298f47855f36e13e51174137f33ed219be3407a53cb30d2d2077625f1efa914c',
   },
 ];
 

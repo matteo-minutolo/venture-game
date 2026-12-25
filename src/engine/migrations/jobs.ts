@@ -10,7 +10,7 @@
 /** What these numbers were when this step was written, but for the pay of who sits on a board. */
 export const JOBS_FOR_OLD_GAMES = {
   offersPerYear: 2,
-  perFameStar: 1,
+  perFameStar: 2,
   maxOpen: 3,
   offerDays: 14,
   answerDays: [7, 21],

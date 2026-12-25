@@ -84,8 +84,8 @@ describe('a world without a player', () => {
   // and one draw less (docs/calibrazione-strato-2b.md). The full calibration at the end of delivery B2 takes them once more.
   // With what version 9 does to companies without the player switched off, until the calibration of B2 (Task 21) takes them again with it.
   it.each([
-    [1, 400, 'c28f05873bc64f908c39d2ef7b0a75a0ab7367cf121c4e54ea41509bb145db64'],
-    [7, 1200, '0e5acea35b017dd3d3fab65f9098b1ab68ac84f73efa5c63f3aa83dc760d450f'],
+    [1, 400, 'f501eeacf1d51cb228e0376450d8224b3969d5cc77707156c77d31cc76cc8495'],
+    [7, 1200, 'e26cdbdd489df64055071d091c60dba886d083ec3d595e003258b5276192c169'],
   ])('lives the same life until its rules change on purpose (seed %i)', (seed, days, hash) => {
     // The hashes are taken again only when the rules or numbers of the world are meant to
     // change: last at the end of delivery 2A, when every company got a team and a board and

@@ -109,7 +109,7 @@ const ROUNDS = ([
     width: 'minmax(114px, 1fr)',
     numeric: true,
     // The title says already that it is an estimate.
-    cell: (r) => <span className="num" title={it.common.estimateHelp}>{fmtEstimateOfOffer(r.offer.estimate, r.offer)}</span>,
+    cell: (r) => <span className="num range" title={it.common.estimateHelp}>{fmtEstimateOfOffer(r.offer.estimate, r.offer)}</span>,
   },
   { id: 'offer', title: column.offer, width: 'minmax(134px, 0.8fr)', cell: (r) => <VerdictTag verdict={r.offer.verdict} /> },
   { ...amount('minTicket', column.minTicket, (r) => r.minTicket), width: 'minmax(64px, 0.6fr)' },

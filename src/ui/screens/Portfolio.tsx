@@ -76,7 +76,7 @@ const COLUMNS: Column<PortfolioRow, never>[] = [
       r.cost === 0 ? (
         it.common.none
       ) : (
-        <span className={`num ${toneOf(r.gainPct) ?? ''}`}>{fmtGain(r.gainPct)}</span>
+        <span className={`num range ${toneOf(r.gainPct) ?? ''}`}>{fmtGain(r.gainPct)}</span>
       ),
   },
 ];

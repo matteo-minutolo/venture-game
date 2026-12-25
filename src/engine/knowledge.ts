@@ -216,10 +216,10 @@ function starsHalfWidth(w: World, level: number): number {
 /**
  * How closely the observer sees the company. Who has a post there sees it at once as
  * closely as it can be; a token holding is not enough to see it from within. Whoever has for years gets sharper, about those who have been there as
- * long (`sinceDay`: the company itself, unless it is a person in a post).
+ * long (`sinceDay`: the company itself, unless it is a person in a post). `byPost`: whether a post counts.
  */
-function sightOf(w: World, observerId: Id, companyId: Id, sinceDay?: Day): number {
-  if (seesByPost(w, observerId, companyId)) return LEVEL.post;
+function sightOf(w: World, observerId: Id, companyId: Id, sinceDay?: Day, byPost = true): number {
+  if (byPost && seesByPost(w, observerId, companyId)) return LEVEL.post;
   if (!seesFromWithin(w, observerId, companyId)) return LEVEL.outsider;
   const since = insiderSince(w, observerId, companyId);
   const longHere = since !== undefined && yearsBetween(since, w.day) >= SENIORITY_YEARS;
@@ -327,13 +327,13 @@ function starRange(value: number, u: number, half: number): StarRange {
 }
 
 /** How closely the observer sees the person, and through whose eyes: those of everybody for the player outside. */
-function lookAt(w: World, observerId: Id, personId: Id): { level: number; eyes: Id } {
+function lookAt(w: World, observerId: Id, personId: Id, byPost = true): { level: number; eyes: Id } {
   // They see themself as anybody who has long been beside them would, wherever they work.
   let level: number = observerId === personId ? LEVEL.seniorHolder : LEVEL.outsider;
   if (observerId !== personId) {
     for (const role of rolesOf(w, personId)) {
       if (role.kind !== 'ceo' && role.kind !== 'cLevel') continue;
-      level = Math.max(level, sightOf(w, observerId, role.companyId, role.sinceDay));
+      level = Math.max(level, sightOf(w, observerId, role.companyId, role.sinceDay, byPost));
     }
   }
   // What the player sees from outside is what everybody sees: a second draw would sharpen it.
@@ -352,9 +352,10 @@ const isPlayerThemself = (w: World, observerId: Id, personId: Id) =>
  * else sees themself as closely as an insider of many years, and no closer. The opinion is of
  * the person, not of the post: one draw for each observer, each way of seeing and each
  * ability, wherever the person works, so that somebody who changes company or holds two posts
- * is never drawn twice the same way.
+ * is never drawn twice the same way. Without `byPost`, as closely as their shares alone let them
+ * see: what companies of a game begun before posts let one see still choose by.
  */
-export function abilityStars(w: World, observerId: Id, personId: Id, ability: Ability): StarRange {
+export function abilityStars(w: World, observerId: Id, personId: Id, ability: Ability, byPost = true): StarRange {
   const { now } = abilityOf(w, personId, ability);
   // The player is told their own. Nobody else knows theirs: what they do with it (a
   // vote on their own removal, for one) would give the truth away to who watches.
@@ -362,7 +363,7 @@ export function abilityStars(w: World, observerId: Id, personId: Id, ability: Ab
     const own = onScale(toHalfStars(1 + 4 * now));
     return { low: own, high: own };
   }
-  const { level, eyes } = lookAt(w, observerId, personId);
+  const { level, eyes } = lookAt(w, observerId, personId, byPost);
   // Five opinions of the one value somebody has would tell what it is.
   const index = PERSON_INDEX[isFlat(w, personId) ? 'lead' : ability];
   // An opinion lasts: drawn again from time to time, it would give the truth away

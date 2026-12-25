@@ -7,7 +7,7 @@
  */
 import { abilityFor, abilityOf } from './abilities';
 import { isYearStart, monthsBetween, quarterStart, ymd } from './calendar';
-import { leaveSeat, syncBoard, wouldSit } from './board';
+import { chairCandidate, leaveSeat, syncBoard, wouldSit } from './board';
 import { holdersOf, issueShares } from './captable';
 import { bumpFame, fameOf, leadFame } from './fame';
 import { runwayMonths } from './financials';
@@ -218,12 +218,15 @@ export function candidatesFor(w: World, c: Company, post: ExecArea | 'ceo' | 'di
     .map(({ id }) => id);
 }
 
-/** The candidate who looks best at the post to the observer; the lowest id among equals; null if there is none. */
+/**
+ * The candidate who looks best at the post to the observer; the lowest id among equals; null if
+ * there is none. In a game begun before abilities were five, by what was seen when it began.
+ */
 function bestOf(w: World, observerId: Id, candidates: Id[], post: ExecArea | 'ceo'): Id | null {
   let best: Id | null = null;
   let seen = -Infinity;
   for (const id of candidates) {
-    const looks = mid(abilityStars(w, observerId, id, abilityFor(post)));
+    const looks = mid(abilityStars(w, observerId, id, abilityFor(post), w.pack.params.abilities.grows));
     if (looks > seen) [best, seen] = [id, looks];
   }
   return best;
@@ -347,11 +350,20 @@ export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow): voi
   shedOverload(w, c.ceoId);
 }
 
-/** Through whose eyes a new CEO is chosen: the Chair's, or those of the largest shareholder who is a person, or everybody's. */
+/**
+ * Through whose eyes a new CEO is chosen: the Chair's; without one, or if it is the player,
+ * those of the director run by the game who would chair the board; or else of the largest
+ * shareholder who is a person run by the game, or everybody's. Never the player's: what they
+ * happen to know must not change whom the company takes. In a game begun before abilities were
+ * five, a company without a Chair chooses as it did then, whoever its largest shareholder is.
+ */
 function chooserOf(w: World, c: Company): Id {
   const chairId = c.board?.chairId ?? null;
-  if (chairId !== null) return chairId;
-  return holdersOf(w, c.id).find(({ holderId }) => w.persons[holderId] !== undefined)?.holderId ?? WORLD;
+  if (chairId !== null && chairId !== w.playerId) return chairId;
+  const asThen = chairId === null && !w.pack.params.abilities.grows;
+  const largest = () => holdersOf(w, c.id).find(({ holderId }) =>
+    w.persons[holderId] !== undefined && (asThen || holderId !== w.playerId))?.holderId;
+  return (asThen ? null : chairCandidate(w, c)) ?? largest() ?? WORLD;
 }
 
 /**

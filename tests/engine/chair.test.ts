@@ -425,6 +425,43 @@ describe('who would come', () => {
   });
 });
 
+describe('through whose eyes a company chooses its CEO', () => {
+  it('never the player\'s: what they know of its executives changes nothing', () => {
+    let differs = 0;
+    for (let i = 0; i < 30; i++) {
+      const { w, player } = world();
+      w.seed = 1 + i;
+      const { c } = boarded(w, 2, i % 2 === 0 ? 0 : undefined);
+      transferShares(w, c.id, PUBLIC, player, 0.15 * TOTAL);
+      for (const area of ['finance', 'operations', 'commercial', 'product'] as const) hireExec(w, c, area, free(w, 0.56), false);
+      const looks = (eyes: Id) => {
+        const execs = Object.values(c.execs).map((exec) => exec!.personId);
+        const mid = (id: Id) => abilityStars(w, eyes, id, 'lead').low + abilityStars(w, eyes, id, 'lead').high;
+        return execs.reduce((best, id) => (mid(id) > mid(best) || (mid(id) === mid(best) && id < best) ? id : best));
+      };
+      const directors = c.board!.seats.map((seat) => seat.personId).filter((id) => id !== player);
+      const chosen = looks(directors[0]!);
+      if (looks(player) !== chosen) differs += 1;
+      expect(appointCeo(w, c, null, 'resigned').id, `seed ${w.seed}`).toBe(chosen);
+    }
+    // The player would have chosen otherwise more than once.
+    expect(differs).toBeGreaterThan(5);
+  });
+
+  it('those of its largest shareholder run by the game, where nobody else sits on the board', () => {
+    const { w, player } = world();
+    const { c, founder } = boarded(w, 0, 0);
+    transferShares(w, c.id, PUBLIC, player, 0.15 * TOTAL);
+    const other = mkPerson(w).id;
+    const [a, b] = [free(w, 0.56), free(w, 0.56)];
+    hireExec(w, c, 'finance', a, false);
+    hireExec(w, c, 'product', b, false);
+    transferShares(w, c.id, founder, other, 0.09 * TOTAL);
+    const look = (id: Id) => abilityStars(w, other, id, 'lead').low;
+    expect(appointCeo(w, c, null, 'resigned').id).toBe(look(b) > look(a) ? b : a);
+  });
+});
+
 describe('naming who should lead', () => {
   /** A board of three with the player, who holds no share, and a brilliant candidate for a poor CEO. */
   function named(over: Partial<Company> = {}) {
@@ -552,9 +589,9 @@ describe('what the chair teaches', () => {
     w.day = start + 365;
     stepExperienceYear(w);
     const learnt = (id: Id) => abilityOf(w, id, 'lead').now - 0.4;
-    expect(learnt(never)).toBeCloseTo(0.4 * 0.02, 9);
-    expect(learnt(late)).toBeCloseTo(0.4 * (0.02 + 0.03 * 7 / 365), 4);
-    expect(learnt(late)).toBeGreaterThan(learnt(never));
+    expect(learnt(never)).toBeCloseTo(0.0033, 9);
+    expect(learnt(late)).toBeCloseTo(0.04 * (5 + 5 * 7 / 365) / 60, 3);
+    expect(learnt(late)).toBeLessThan(0.0035);
     // The year of a seat is counted once, when it ends or the year does: by then the first is a plain director.
     expect(learnt(first)).toBeCloseTo(learnt(never), 9);
   });
@@ -565,7 +602,7 @@ describe('what the chair teaches', () => {
     w.persons[player]!.abilities = [...ABILITIES.map(() => 0.4), ...ABILITIES.map(() => 0.8)];
     w.day += 73;
     does(w, { c: 'leaveSeat', companyId: c.id, what: 'seat' });
-    expect(abilityOf(w, player, 'lead').now - 0.4).toBeCloseTo(0.4 * 0.05 / 5, 9);
+    expect(abilityOf(w, player, 'lead').now - 0.4).toBeCloseTo(Math.floor(0.04 * 10_000 / 6 / 5) / 10_000, 9);
   });
 
   it('a success is not of who came to the chair at the last minute', () => {

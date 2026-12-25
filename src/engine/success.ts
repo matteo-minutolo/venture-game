@@ -62,11 +62,14 @@ function grewIt(w: World, c: Company): AtTheTop[] {
   return atTheTop(c).filter(({ sinceDay }) => sinceDay <= since);
 }
 
-/** Each 1 January: growth that lasted. */
+/** Each 1 January: growth that lasted. It teaches once, however many companies of theirs have grown. */
 export function stepSuccessYear(w: World): void {
+  const taught = new Set<string>();
   for (const id of w.companyIds) {
     for (const { personId, ability, share } of grewIt(w, w.companies[id]!)) {
       raisePotential(w, personId, ability, share);
+      if (taught.has(`${personId}:${ability}`)) continue;
+      taught.add(`${personId}:${ability}`);
       learn(w, personId, ability, w.pack.params.abilities.success.learn);
     }
   }

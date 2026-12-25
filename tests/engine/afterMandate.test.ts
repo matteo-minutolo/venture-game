@@ -2,12 +2,16 @@
 import { describe, expect, it } from 'vitest';
 import { addMonths, dayFromIso } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
+import { boundUntil } from '../../src/engine/careers';
 import { applyCommand } from '../../src/engine/commands';
 import { stepCompanyMonth } from '../../src/engine/financials';
 import { openMotion } from '../../src/engine/governance';
 import { mayTrade } from '../../src/engine/inside';
 import { payTerms } from '../../src/engine/mandate';
+import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo, hireExec, vacate } from '../../src/engine/team';
+import type { JobOffer } from '../../src/engine/types';
+import { newWorkId } from '../../src/engine/workIds';
 import { mkCompany, mkPerson, mkTeam, withPlayer } from './helpers';
 
 function world(listed: boolean) {
@@ -63,5 +67,54 @@ describe('who works in a listed company without a seat', () => {
     expect(mayTrade(w, player, c)).toMatchObject({ ok: false, why: 'item', left: true });
     c.pendingMotionIds = c.pendingMotionIds.filter((id) => id !== m.id);
     expect(mayTrade(w, player, c)).toEqual({ ok: true });
+  });
+});
+
+describe('who is offered to lead or to manage a listed company', () => {
+  const offered = (listed: boolean, kind: JobOffer['kind']) => {
+    const all = world(listed);
+    const { w, c } = all;
+    const offer = {
+      id: newWorkId(w), companyId: c.id, kind, area: kind === 'cLevel' ? 'finance' : null, payM: 1_000_00, sharesPart: 0,
+      openedDay: w.day, expiresDay: w.day + 14, why: 'retired',
+    } as JobOffer;
+    issueShares(w, c.id, all.player, 100);
+    w.player!.jobOffers[offer.id] = offer;
+    return { ...all, offer };
+  };
+
+  it.each(['ceo', 'cLevel'] as const)('knows what the others do not, and may not trade until they have answered (%s)', (kind) => {
+    const { w, c, player, offer } = offered(true, kind);
+    expect(mayTrade(w, player, c)).toEqual({ ok: false, why: 'jobOffer', left: false, day: offer.expiresDay, dayIs: 'latest' });
+    expect(applyCommand(w, { c: 'tradeListed', companyId: c.id, side: 'sell', shares: 1 })).toMatchObject({ ok: false, error: 'insiderPeriod' });
+    const again = deserialize(serialize(w));
+    expect(mayTrade(again, player, again.companies[c.id]!)).toEqual(mayTrade(w, player, c));
+    expect(mayTrade(w, mkPerson(w).id, c)).toEqual({ ok: true });
+    // Answered or expired, whoever was to go goes that same day, and it is in the news.
+    w.player!.jobOffers = {};
+    expect(mayTrade(w, player, c)).toEqual({ ok: true });
+  });
+
+  it('not for a private company, nor for a seat on the board', () => {
+    for (const [listed, kind] of [[false, 'ceo'], [false, 'cLevel'], [true, 'director'], [true, 'chair']] as const) {
+      const { w, c, player } = offered(listed, kind);
+      expect(mayTrade(w, player, c), `${kind}, listed ${listed}`).toEqual({ ok: true });
+    }
+  });
+
+  it('with a post there already, or just left, is told what is sure of the day', () => {
+    const { w, c, player, offer } = offered(true, 'ceo');
+    vacate(w, c, 'finance', 'resigned');
+    hireExec(w, c, 'finance', player, false);
+    expect(mayTrade(w, player, c)).toEqual({ ok: false, why: 'jobOffer', left: false, day: null, dayIs: null });
+    vacate(w, c, 'finance', 'resigned');
+    // The rule on who has left holds on after the answer, and may bind them longer.
+    const free = boundUntil(w, w.day);
+    expect(free).toBeGreaterThan(offer.expiresDay);
+    expect(mayTrade(w, player, c)).toEqual({ ok: false, why: 'jobOffer', left: true, day: free, dayIs: 'latest' });
+    // Out of the first days of the quarter the rule on them says more than the offer.
+    w.day = dayFromIso('2031-05-20');
+    offer.expiresDay = w.day + 14;
+    expect(mayTrade(w, player, c)).toMatchObject({ why: 'quarter', left: true, day: dayFromIso('2031-07-01') });
   });
 });

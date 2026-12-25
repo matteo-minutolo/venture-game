@@ -23,7 +23,7 @@ import { hash01 } from '../../src/engine/rng';
 import { attentionOf } from '../../src/engine/roles';
 import { openRound } from '../../src/engine/rounds';
 import { deserialize, serialize } from '../../src/engine/save';
-import { chanceOf, lasting, openCardOf, riskWord, stepSetbacksDay, stepSetbacksMonth, subjectOf } from '../../src/engine/setbacks';
+import { chanceOf, lasting, openCardOf, riskWord, stepSetbacksDay, shownOrder, stepSetbacksMonth, subjectOf, tidySetbacks } from '../../src/engine/setbacks';
 import { appointCeo, hireExec, vacate } from '../../src/engine/team';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
@@ -269,6 +269,28 @@ describe('what a choice does', () => {
     expect(subjectOf(w, c, HEAD, w.day)).toBeNull();
   });
 
+  it('of who leads: any executive but the player, the same for what is said and for all that is done', () => {
+    const both: SetbackDef = { ...sure({ k: 'execPay', factor: 1.5 }, { k: 'execLeaves' }), area: 'lead', needs: ['exec'] };
+    const named = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      const { w, c, player } = led({}, [both]);
+      w.day += i;
+      vacate(w, c, 'product', 'resigned');
+      appointCeo(w, c, mkPerson(w).id, 'dismissed');
+      hireExec(w, c, 'product', player, false);
+      const pays = Object.fromEntries(Object.entries(c.execs).map(([area, exec]) => [area, exec?.salaryM]));
+      const { area, personId } = subjectOf(w, c, both, w.day)!;
+      named.add(area);
+      expect(personId).not.toBe(player);
+      deal(w, c, 'certo');
+      tidySetbacks(w);
+      expect(lastSettled(w).by).toBe('ceo');
+      const after = Object.fromEntries(Object.entries(c.execs).map(([one, exec]) => [one, exec?.salaryM]));
+      expect(after).toEqual({ ...pays, [area]: undefined });
+    }
+    expect(named).toEqual(new Set(['finance', 'operations', 'commercial']));
+  });
+
   it('the shareholders are asked for a buyer, once, and not of a listed company', () => {
     const { w, c } = led();
     w.pack.params.setbacks.perYear = 0;
@@ -301,6 +323,27 @@ describe('who decides', () => {
     expect(lastSettled(w).by).toBe('player');
     expect(answer(w, deal(w, c, 'ordine'), 0)).toEqual({ ok: false, error: 'notAllowed' });
   });
+
+  it('sees the options in an order of that card, which says nothing of which is prudent and stays the same', () => {
+    const { w, c } = led({}, [ORDER]);
+    const first = [0, 0, 0];
+    const orders = new Set<string>();
+    for (let i = 0; i < 600; i++) {
+      w.day += 1;
+      const card = { ...deal(w, c, 'ordine') };
+      const order = shownOrder(w, card);
+      expect([...order].sort()).toEqual([0, 1, 2]);
+      first[order[0]!]! += 1;
+      orders.add(order.join());
+      // Later, after a reload, or with another id.
+      const again = deserialize(serialize(w));
+      again.day += 5;
+      expect(shownOrder(again, { ...card, id: card.id + 9 })).toEqual(order);
+      w.setbacks = {};
+    }
+    expect(orders.size).toBe(6);
+    for (const n of first) expect(Math.abs(n - 200)).toBeLessThan(50);
+  }, 60_000);
 
   it('refuses choices there are not, and cards that are no more', () => {
     const { w, c } = led();

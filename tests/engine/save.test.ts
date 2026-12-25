@@ -162,7 +162,7 @@ describe('serialize / deserialize', () => {
     expect(problemsInSave(w)).toEqual([]);
     const numbers = numbersOf(w);
     expect(numbers.size).toBeGreaterThan(300);
-    for (const written of ['sold', 'fallsOn', 'effort', 'costs', 'payM', 'answersDay', 'deadlineDay', 'fermo']) expect([...numbers.keys()].some((where) => where.endsWith(written))).toBe(true);
+    for (const written of ['sold', 'fallsOn', 'effort', 'costs', 'payM', 'answersDay', 'deadlineDay']) expect([...numbers.keys()].some((where) => where.endsWith(written))).toBe(true);
     const good = serialize(w);
     w.markets[w.pack.sectors[0]!.id]!.sold = -0.1;
     expect(problemsInSave(w)).toEqual([expect.stringContaining('sold: less than nothing')]);

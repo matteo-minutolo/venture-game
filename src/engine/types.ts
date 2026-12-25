@@ -894,9 +894,10 @@ export type ErrorCode =
  * Why whoever has a post in a company may not trade its shares now: a listed company in the days of
  * the quarter in which they know what the others do not, an item that waits for their decision, a
  * company that may be overtaken, listed or not, a setback there that waits for their choice, or one
- * of a listed company that is settled and not yet in the accounts everybody reads.
+ * of a listed company that is settled and not yet in the accounts everybody reads; or the offer to lead
+ * a listed company, or to work there, which tells them alone what is about to change.
  */
-export type TradeBlock = 'quarter' | 'item' | 'atRisk' | 'setback' | 'setbackSettled';
+export type TradeBlock = 'quarter' | 'item' | 'atRisk' | 'setback' | 'setbackSettled' | 'jobOffer';
 
 /**
  * That somebody may not trade the shares of a company now, and why. `left`: they have no post

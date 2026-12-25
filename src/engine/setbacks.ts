@@ -45,7 +45,7 @@ const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
 
 /** What tells these draws from the others that start from the seed and a company, and then each from the others. */
 const SETBACK_DRAW = 13;
-const PHASE = 0, SHIFT = 1, COMES = 2, OUTCOME = 3, SUBJECT = 4;
+const PHASE = 0, SHIFT = 1, COMES = 2, OUTCOME = 3, SUBJECT = 4, SHOWN = 5;
 
 // ---- Who decides
 
@@ -330,6 +330,16 @@ const defOf = (w: World, { def }: Setback): SetbackDef | undefined => w.pack.set
 export function openCardOf(w: World, personId: Id, c: Company): Setback | null {
   if (personId !== w.playerId) return null;
   return Object.values(w.setbacks).find(({ companyId }) => companyId === c.id) ?? null;
+}
+
+/**
+ * The order in which the player is shown the options of the card, by their index in the definition: one
+ * of its own for each card, the same as long as it is there, so that where an option stands says
+ * nothing of it. Answers go by the index, not by the place.
+ */
+export function shownOrder(w: World, card: Setback): number[] {
+  const draw = (option: number) => hash01(w.seed, card.companyId, SETBACK_DRAW, SHOWN, card.openedDay, option);
+  return defOf(w, card)!.options.map((_, option) => option).sort((a, b) => draw(a) - draw(b));
 }
 
 /**

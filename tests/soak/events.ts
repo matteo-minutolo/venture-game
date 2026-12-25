@@ -4,7 +4,7 @@
  * passed. Uses the views and the commands alone, as everyone in this folder.
  */
 import {
-  applyCommand, characterView, companiesView, companyView, dealsView, decisionsView, headerView, newsView, portfolioView,
+  applyCommand, candidatesView, characterView, companiesView, companyView, dealsView, decisionsView, headerView, newsView, portfolioView,
   rulesView,
 } from '../../src/engine';
 import type { Cents, CompanyRow, CompanyView, Estimate, Id, World } from '../../src/engine';
@@ -73,6 +73,12 @@ function holdsOn({ ceo, holders, governance }: CompanyView): boolean {
   if (board === null) return (holders.find(({ holderId }) => holderId === ceo.id)?.stake ?? 0) >= 0.4;
   const theirs = board.seats.filter(({ person, principal }) => person.id === ceo.id || principal?.id === ceo.id).length;
   return theirs >= board.seats.length / 2;
+}
+
+/** Whoever looks best to lead the company, among those who would come; undefined for who has no say there, or if nobody would. */
+export function bestSuccessor(w: World, me: Id, companyId: Id): Id | undefined {
+  return candidatesView(w, me, companyId, 'ceo')
+    .sort((a, b) => center(b.ability.range) - center(a.ability.range) || a.person.id - b.person.id)[0]?.person.id;
 }
 
 /** Whether the event would be worth causing in that company, by what an outsider sees. */
@@ -187,8 +193,11 @@ export const eventRaider = ({ kinds, patience, onDone = () => {}, board }: Raid)
         // Asked too early, with less than what decides alone, it would be rejected and rest for a year: first they buy.
         const { sharesOutstanding } = companyView(w, me, companyId);
         if (ALONE.includes(plan.kind) && shares < ENOUGH * sharesOutstanding && plan.tries < TRIES && day - plan.since <= BUYING_DAYS) continue;
-        if (plan.kind !== 'course') applyCommand(w, { c: 'proposeMotion', companyId, kind: plan.kind });
-        else {
+        if (plan.kind !== 'course') {
+          // Who sits on the board also says whom they want in their place.
+          const personId = plan.kind === 'replaceCeo' ? bestSuccessor(w, me, companyId) : undefined;
+          applyCommand(w, { c: 'proposeMotion', companyId, kind: plan.kind, ...(personId !== undefined && { personId }) });
+        } else {
           // Away from the course it holds: towards profit if it spends to grow, towards growth otherwise.
           const now = companyView(w, me, companyId).governance?.course;
           applyCommand(w, { c: 'proposeCourse', companyId, course: now === 'growth' ? 'profit' : 'growth' });

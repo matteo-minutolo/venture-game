@@ -1,7 +1,7 @@
 /** What the player has: the top bar, holdings, their own page and the first page. */
 import { isoFromDay } from '../calendar';
 import { companiesOf, stake } from '../captable';
-import { foundedWorth } from '../founding';
+import { foundedWorth } from '../founded';
 import { FORCED_SALE_MONTHS } from '../insolvency';
 import { incomeM } from '../jobs';
 import { balance } from '../ledger';

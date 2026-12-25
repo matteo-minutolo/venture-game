@@ -10,7 +10,7 @@ import { isYearStart } from './calendar';
 import { companiesOf, isFounder, transferShares } from './captable';
 import { meet } from './careers';
 import type { Start } from './datapack';
-import { foundedWorth } from './founding';
+import { foundedWorth } from './founded';
 import { isDecidingExit } from './governance';
 import { mayTrade, mostToSubscribe } from './inside';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';

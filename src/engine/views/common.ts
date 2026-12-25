@@ -1,7 +1,7 @@
 /** What several answers to the interface share: who a holder is, what a stake looks worth, the round a company has open. */
 import { isoFromDay, yearsBetween } from '../calendar';
 import { companiesOf, stake } from '../captable';
-import { foundedWorth } from '../founding';
+import { foundedWorth } from '../founded';
 import { mostToSubscribe } from '../inside';
 import type { TradesOnceLeft } from '../inside';
 import { estimate, eyesOn, growthTrend, middle } from '../knowledge';

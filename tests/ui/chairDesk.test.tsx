@@ -8,7 +8,8 @@ import { Deals } from '../../src/ui/screens/Deals';
 import { Decisions } from '../../src/ui/screens/Decisions';
 import { useStore } from '../../src/ui/store';
 import { RULES, answerAll, companyView, fakeClient, giveSize, governance, motion, position, round, seat, settle } from './helpers';
-import { CANDIDATES } from './samples/career';
+import { CANDIDATES, CAREER } from './samples/career';
+import { POST_PREVIEW } from './samples/jobs';
 import { COMPANY_BLOCKED, COMPANY_BLOCKED_AT_RISK, COMPANY_BLOCKED_BY_ITEM, COMPANY_FROM_INSIDE } from './samples/company';
 import { ITEM_FOR_CHAIR, PROTECTED_ITEM } from './samples/motion';
 
@@ -143,6 +144,19 @@ describe('the desk of the Chair', () => {
     expect(screen.getByRole('dialog').textContent).toContain('Nora Galli');
     await confirm();
     expect(commands).toEqual([{ c: 'proposeMotion', companyId: 20, kind: 'replaceCeo', personId: 501 }]);
+    clean();
+  });
+
+  test('lets them put themself forward to lead it, saying what it takes', async () => {
+    const { commands, asked } = await page(alfa({}));
+    fireEvent.click(desk().getByRole('button', { name: 'Proponi te' }));
+    await answerAll(asked, { jobPreview: POST_PREVIEW, career: CAREER });
+    const said = screen.getByRole('dialog').textContent!;
+    expect(said).toContain('il consiglio di Alfa voterà se affidarti la guida');
+    expect(said).toContain('Attenzione che prende');
+    await confirm();
+    expect(commands).toEqual([{ c: 'proposeMotion', companyId: 20, kind: 'replaceCeo', personId: 1 }]);
+    expect(desk().getByRole('status').textContent).toContain('Hai proposto te');
     clean();
   });
 

@@ -1,7 +1,8 @@
 /** What the player can do from their own seat on a board: a little as a director, more as its Chair. */
 import { useId, useState } from 'react';
-import type { CareerView, CompanyRow, CompanyView, GovernanceView, JobPreviewView, SeatView } from '../../engine/viewTypes';
-import { fmtDate, fmtNames } from '../../i18n/format';
+import type { Id } from '../../engine/types';
+import type { CareerView, CompanyRow, CompanyView, GovernanceView, JobPreviewView, PostPreviewView, SeatView } from '../../engine/viewTypes';
+import { fmtDate, fmtNames, fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useStore } from '../store';
 import { tradesOnceLeft } from '../tradesOnceLeft';
@@ -93,6 +94,49 @@ function BackDialog({ row, onDone, onCancel }: { row: CompanyRow; onDone(done: s
   );
 }
 
+/** They put themself forward to lead it: says first what it takes, as for any post. */
+function MyselfButton({ row, playerId, onDone }: { row: CompanyRow; playerId: Id; onDone(done: string): void }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <button type="button" className="control" onClick={() => setAsking(true)}>
+        {t.ceo.me.button}
+      </button>
+      {asking && (
+        <MyselfDialog
+          row={row}
+          playerId={playerId}
+          onCancel={() => setAsking(false)}
+          onDone={() => {
+            setAsking(false);
+            onDone(t.ceo.me.done);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function MyselfDialog({ row, playerId, onDone, onCancel }: { row: CompanyRow; playerId: Id; onDone(): void; onCancel(): void }) {
+  const run = useStore((s) => s.run);
+  const preview = useSimQuery<PostPreviewView | null>('jobPreview', { companyId: row.id, kind: 'ceo', area: null });
+  const career = useSimQuery<CareerView | null>('career');
+  if ((preview.answer === null && !preview.failed) || (career.answer === null && !career.failed)) return null;
+  const change = preview.answer?.value ?? null;
+  const now = career.answer?.value?.attention;
+  const { confirm, text, pay, refused } = t.ceo.me;
+  const act = async () => {
+    const why = await run({ c: 'proposeMotion', companyId: row.id, kind: 'replaceCeo', personId: playerId }, { quiet: true });
+    return why && (why === 'alreadyOpen' ? t.candidate.waiting : why === 'notAllowed' ? refused : it.errors[why]);
+  };
+  return (
+    <Dialog title={confirm} text={fill(text, { company: row.name })} note={pay} act={act} onDone={onDone} onCancel={onCancel}>
+      {change !== null && now !== undefined && <AttentionChange preview={change} now={now} />}
+      {change !== null && change.salaryLost > 0 && <p className="dialog-line">{fill(t.ceo.me.salary, { amount: fmtPay(change.salaryLost) })}</p>}
+    </Dialog>
+  );
+}
+
 /** A seat of theirs where somebody else sits: they may have it back. */
 function DelegatedSeat({ row, seats, back, onDone }: { row: CompanyRow; seats: SeatView[]; back: CompanyView['seatBack']; onDone(done: string): void }) {
   const [asking, setAsking] = useState(false);
@@ -130,7 +174,7 @@ interface Props {
   board: NonNullable<GovernanceView['board']>;
 }
 
-/** For who does not sit there in person, only the seat they may take back, if there is one: it votes as they do. */
+/** For who does not sit there in person, only the seat they may take back, if there is one. */
 export function ChairDesk({ view, row, board }: Props) {
   const [done, setDone] = useSaidToday();
   const id = useId();
@@ -159,7 +203,11 @@ export function ChairDesk({ view, row, board }: Props) {
         </section>
       )}
       {/* Who leads it does not look for somebody in their own place: to go, they resign. */}
-      {!isLeader(view) && <Candidates company={row} opening="ceo" block={successorBlock(view)} onDone={setDone} />}
+      {!isLeader(view) && (
+        <Candidates company={row} opening="ceo" block={successorBlock(view)} onDone={setDone}>
+          <MyselfButton row={row} playerId={me.person.id} onDone={setDone} />
+        </Candidates>
+      )}
       {isChair && board.blocs.vacant > 0 && <Candidates company={row} opening="director" block={null} onDone={setDone} />}
       <section className="desk-row">
         <div>

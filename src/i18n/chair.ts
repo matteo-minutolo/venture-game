@@ -29,12 +29,23 @@ export const chair = {
   },
   ceo: {
     title: 'Chi deve guidarla',
-    lead: 'Proponi un nuovo amministratore delegato per nome: decide il consiglio.',
+    lead: 'Proponi un nuovo amministratore delegato per nome, o proponi te: decide il consiglio.',
     show: 'Vedi chi verrebbe a guidarla',
     none: 'Questo mese nessuno è disposto a venire. Riprova il mese prossimo.',
     confirm: 'Proponi {name} per guidare l’azienda?',
     text: 'Il consiglio di {company} voterà, alla prossima riunione, se sostituire l’amministratore delegato con {name}. Se nel frattempo non sarà più disponibile, sceglierà l’azienda.',
     done: 'Hai proposto {name}: il consiglio ne discuterà alla prossima riunione.',
+    /** The player for themself. */
+    me: {
+      button: 'Proponi te',
+      confirm: 'Ti proponi per guidare l’azienda?',
+      text: 'Alla prossima riunione il consiglio di {company} voterà se affidarti la guida, al posto dell’amministratore delegato di oggi. Se passa cominci subito.',
+      pay: 'Prendi il compenso che ha oggi chi la guida: poi puoi chiederne un altro al consiglio.',
+      /** Before the pay of a post there was the salary of the game. */
+      salary: 'Il tuo stipendio base di {amount} al mese si ferma.',
+      done: 'Hai proposto te: il consiglio ne discuterà alla prossima riunione.',
+      refused: 'Adesso non puoi proporti: forse hai già troppi incarichi.',
+    },
   },
   director: {
     title: 'Un posto libero da indipendente',

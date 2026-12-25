@@ -1,5 +1,6 @@
 /** Who would come to a post this month, side by side, for who may propose one of them by name. */
 import { useId, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { CandidateView, CompanyRow } from '../../engine/viewTypes';
 import { fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
@@ -93,10 +94,12 @@ interface Props {
   /** Why nobody can be proposed now, in words; null if they can. */
   block: string | null;
   onDone(done: string): void;
+  /** Another way to fill it, next to the button. */
+  children?: ReactNode;
 }
 
 /** Asked for only when the player wants to see them. */
-export function Candidates({ company, opening, block, onDone }: Props) {
+export function Candidates({ company, opening, block, onDone, children }: Props) {
   const [isOpen, setOpen] = useState(false);
   const id = useId();
   const shown = isOpen && block === null;
@@ -109,16 +112,19 @@ export function Candidates({ company, opening, block, onDone }: Props) {
             {block ?? t[opening].lead}
           </p>
         </div>
-        <button
-          type="button"
-          className="control"
-          aria-expanded={shown}
-          aria-describedby={id}
-          disabled={block !== null}
-          onClick={() => setOpen(!isOpen)}
-        >
-          {shown ? t.candidate.hide : t[opening].show}
-        </button>
+        <div className="desk-buttons">
+          <button
+            type="button"
+            className="control"
+            aria-expanded={shown}
+            aria-describedby={id}
+            disabled={block !== null}
+            onClick={() => setOpen(!isOpen)}
+          >
+            {shown ? t.candidate.hide : t[opening].show}
+          </button>
+          {block === null && children}
+        </div>
       </div>
       {shown && (
         <List

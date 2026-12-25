@@ -195,9 +195,16 @@ const SIZES = ['any', 'small', 'medium', 'large'] as const;
 type Size = (typeof SIZES)[number];
 const SECTORS = Object.entries(it.sector).map(([value, label]) => ({ value, label }));
 
-/** One of each size in turn, as long as there are any: the small ones are not left at the end of a long list. */
+/** One of each size in turn, and not one company after itself, as long as there are any: the small ones are not left at the end of a long list. */
 function inTurn(posts: OpenPostView[]): OpenPostView[] {
-  const bySize = (['small', 'medium', 'large'] as const).map((size) => posts.filter(({ stage }) => SIZE_OF[stage] === size));
+  const seen = new Map<Id, number>();
+  // Of a company with several posts, the second comes after the first of all the others.
+  const ranked = posts.map((post) => {
+    const rank = seen.get(post.companyId) ?? 0;
+    seen.set(post.companyId, rank + 1);
+    return { post, rank };
+  }).sort((a, b) => a.rank - b.rank).map(({ post }) => post);
+  const bySize = (['small', 'medium', 'large'] as const).map((size) => ranked.filter(({ stage }) => SIZE_OF[stage] === size));
   return posts.flatMap((_, i) => bySize.flatMap((some) => some[i] ?? []));
 }
 

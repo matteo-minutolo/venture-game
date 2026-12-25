@@ -12,13 +12,17 @@ import { openMotion } from '../../src/engine/governance';
 import { appointCeo } from '../../src/engine/team';
 import { advanceDay } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
-import type { CandidateView, CareerView, CompanyView, DecisionsView, OpenPostView, PersonView } from '../../src/engine/viewTypes';
+import type {
+  CandidateView, CareerView, CompanyView, DecisionsView, FoundingView, LeaderView, MarksView, MoneyMonthsView, OpenPostView, PersonView,
+} from '../../src/engine/viewTypes';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
 import { createSimHandler } from '../../src/worker/handler';
-import { withPlayer } from '../engine/helpers';
+import { addFounded, smallWorld, withPlayer } from '../engine/helpers';
 import { CANDIDATES, CAREER } from './samples/career';
 import { COMPANY_BLOCKED, COMPANY_FROM_INSIDE } from './samples/company';
+import { COMPANY_FOUNDED, MARKS_WITH_LOGOS } from './samples/founded';
+import { FOUNDING, LEADERS, moneyMonths } from './samples/founding';
 import { CAREER_WITH_OFFERS, OPEN_POSTS, POST_PREVIEW } from './samples/jobs';
 import { COMPANY_ANSWERING } from './samples/mandate';
 import { ITEM_FOR_CHAIR } from './samples/motion';
@@ -177,5 +181,30 @@ describe('the samples of the interface are like the answers of the game', () => 
     expect([setbacks.length, challenges.length]).toEqual([1, 1]);
     expect(differences([SETBACK_LATE], setbacks)).toEqual([]);
     expect(differences([CHALLENGE], challenges)).toEqual([]);
+  });
+
+  it('what it takes to found a company, who would lead it and how long the money lasts', () => {
+    const w = withPlayer('medium', { world: smallWorld(5, 0.2) });
+    const { ask } = asking(w);
+    expect(differences(FOUNDING, ask<FoundingView>('founding'))).toEqual([]);
+    const leaders = w.pack.sectors.flatMap(({ id }) => ask<LeaderView[]>('leaders', id));
+    expect(leaders.length).toBeGreaterThan(0);
+    expect(differences(LEADERS, leaders)).toEqual([]);
+    const months = ask<MoneyMonthsView>('moneyMonths', w.pack.sectors[0]!.id, 100_000_00, 2_000_00);
+    expect(differences(moneyMonths(['software', 100_000_00, 2_000_00]), months)).toEqual([]);
+  });
+
+  it('a company the player has founded and leads, and its logo', () => {
+    const w = withPlayer('medium', { world: smallWorld(5, 0.2) });
+    const c = addFounded(w);
+    appointCeo(w, c, w.playerId!, 'founded');
+    const { ask } = asking(w);
+    const { founded, position, mandate } = ask<CompanyView>('company', c.id);
+    expect(mandate).not.toBeNull();
+    expect(differences(COMPANY_FOUNDED.founded, founded)).toEqual([]);
+    expect(differences(COMPANY_FOUNDED.position, position)).toEqual([]);
+    const { companies } = ask<MarksView>('marks', c.id - 1);
+    const lengths = MARKS_WITH_LOGOS.companies.map((mark) => mark.length);
+    expect(companies.find(([id]) => id === c.id)).toHaveLength(Math.max(...lengths));
   });
 });

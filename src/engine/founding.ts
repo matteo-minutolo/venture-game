@@ -1,14 +1,26 @@
-// STUB Task 4a (what is asked), Task 5 (what is done)
-/* eslint-disable @typescript-eslint/no-unused-vars -- a stub answers without looking */
 /**
  * Founding a company: what it costs, how good the idea is, who would lead it, how long the founder may not
  * sell, what the company counts for, and its end. All that is a founder's own is here; for the rest a founded
  * company lives by the rules of the others. Nothing here takes a number from the generator of the world.
  * In a game without `params.founder` nobody can found, and what is asked is answered as if there were nothing to choose.
  */
-import type { FounderParams } from './datapack';
+import { abilityOf, averageAbility } from './abilities';
+import { addMonths, ymd } from './calendar';
+import type { FounderParams, Sector } from './datapack';
+import { monthlyCosts, wantedStaff } from './financials';
+import { nameKey, shownNames } from './identities';
 import type { JobPreview } from './jobs';
-import type { Cents, CommandResult, Company, Day, FoundedCompany, FoundingCommand, Id, World } from './types';
+import { abilityStars } from './knowledge';
+import { EXEC_AREAS } from './pay';
+import { hash01 } from './rng';
+import { attentionOf, focusOf, rolesOf } from './roles';
+import { isOpenToPosts, standingFor, withinReach } from './team';
+import { WORLD } from './types';
+import type { Cents, CommandResult, Company, Day, FoundedCompany, FoundingCommand, Id, LeadOffer, Stage, World } from './types';
+
+/** Keep what is drawn here apart from the other draws about the same person: the luck of the years, who is asked, what they lean to. */
+const LUCK_DRAW = 26, LEADER_DRAW = 27, LEANING_DRAW = 28;
+const DAYS_PER_YEAR = 365.25;
 
 /** The numbers of who founds; null in a game in which nobody can. */
 export const founderRules = (w: World): FounderParams | null => w.pack.params.founder ?? null;
@@ -16,47 +28,197 @@ export const founderRules = (w: World): FounderParams | null => w.pack.params.fo
 /** What is kept of a company for having been founded by the player; null if it was not. */
 export const foundedOf = (w: World, companyId: Id): FoundedCompany | null => w.player?.founded?.[companyId] ?? null;
 
+const sectorOf = (w: World, sectorId: string): Sector | undefined => w.pack.sectors.find(({ id }) => id === sectorId);
+
 /** The least that may be put in to found a company of the sector. */
-export function minCapital(_w: World, _sectorId: string): Cents {
-  return 0;
+export function minCapital(w: World, sectorId: string): Cents {
+  const [rules, sector] = [founderRules(w), sectorOf(w, sectorId)];
+  if (rules === null || sector === undefined) return 0;
+  const { base, perIntensity, roundTo } = rules.minCapital;
+  return Math.round((base * (1 + perIntensity * sector.capitalIntensity)) / roundTo) * roundTo;
 }
+
+const [NAME_SHORTEST, NAME_LONGEST] = [2, 32];
 
 /** Why a company may not be called that; null if it may. The name is taken without the spaces around it. */
-export function nameProblem(_w: World, _name: string): 'invalidName' | 'nameTaken' | null {
-  return null;
+export function nameProblem(w: World, name: string): 'invalidName' | 'nameTaken' | null {
+  if (typeof name !== 'string') return 'invalidName';
+  const shown = name.trim();
+  const { length } = [...shown];
+  if (length < NAME_SHORTEST || length > NAME_LONGEST || !/[\p{L}\p{N}]/u.test(shown)) return 'invalidName';
+  // What nobody sees would make two names out of one, or write a name backwards; accents without end would cover the lines around it.
+  if (/\p{C}|\p{Default_Ignorable_Code_Point}|\p{M}{3}/u.test(shown)) return 'invalidName';
+  const key = nameKey(shown);
+  const taken = [...shownNames(w), ...(w.identities?.taken.companies ?? [])];
+  return taken.some((other) => nameKey(other) === key) ? 'nameTaken' : null;
 }
 
-/** Years, with their fractions, of the posts the player has and had in companies of the sector that the world still knows. */
-export function sectorYears(_w: World, _playerId: Id, _sectorId: string): number {
-  return 0;
+/**
+ * Years, with their fractions, of the posts the player has and had in companies of the sector that the world still knows.
+ * A day counts once, however many posts it was spent at: seats collected side by side teach a sector no sooner.
+ */
+export function sectorYears(w: World, playerId: Id, sectorId: string): number {
+  const isThere = (companyId: Id) => (w.companies[companyId] ?? w.tombstones[companyId])?.sectorId === sectorId;
+  const spans = [
+    ...rolesOf(w, playerId).map(({ companyId, sinceDay }) => ({ companyId, from: sinceDay, to: w.day })),
+    ...(w.careers[playerId] ?? []),
+  ].filter(({ companyId }) => isThere(companyId)).sort((a, b) => a.from - b.from);
+  let [days, counted] = [0, -Infinity];
+  for (const { from, to } of spans) {
+    days += Math.max(0, to - Math.max(from, counted));
+    counted = Math.max(counted, to);
+  }
+  return days / DAYS_PER_YEAR;
 }
 
-/** How good the idea of a company founded today would be, 0..1. Hidden: it reaches no view before the company is there. */
-export function ideaQuality(_w: World, _playerId: Id, _sectorId: string): number {
-  return 0;
+/** The stages at which a company still takes from its founder what the next idea would need; not `lock.stages`, which say when they may sell and may be tuned apart. */
+const YOUNG: readonly Stage[] = ['idea', 'seed'];
+
+/**
+ * How good the idea of a company founded today would be, 0..1. Hidden: it reaches no view before the company is there.
+ * Nothing in it is worth trying twice: the luck is that of the years, not of the day, of the sector or of the company, and a
+ * company founded within the same span weighs as a young one even if it is no more: closing it makes the next no better.
+ */
+export function ideaQuality(w: World, playerId: Id, sectorId: string): number {
+  const rules = founderRules(w);
+  if (rules === null) return 0;
+  const { mean, byAbility, perSectorYear, sectorYearsMost, luck, luckYears, perYoung, range: [least, most] } = rules.quality;
+  const can = (abilityOf(w, playerId, 'lead').now + abilityOf(w, playerId, 'product').now) / 2;
+  const years = Math.min(sectorYearsMost, sectorYears(w, playerId, sectorId));
+  const period = Math.floor(ymd(w.day).y / luckYears);
+  const young = Object.values(w.player?.founded ?? {}).filter(({ id, day }) => {
+    const c = w.companies[id];
+    return c === undefined ? w.day < addMonths(day, 12 * luckYears) : YOUNG.includes(c.stage);
+  }).length;
+  const quality = mean
+    + byAbility * (can * focusOf(w, playerId) - averageAbility(w))
+    + perSectorYear * years
+    + luck * (2 * hash01(w.seed, playerId, LUCK_DRAW, period) - 1)
+    - perYoung * young;
+  return Math.min(most, Math.max(least, quality));
 }
 
-/** What a company of the sector would spend in its first month, without the pay of who leads it. */
-export function ideaCostsM(_w: World, _sectorId: string): Cents {
-  return 0;
+/** A company of the sector as it would be on its first day, led by somebody average: only to ask the rules about it, never put in the world. */
+function newborn(w: World, sector: Sector): Company {
+  return {
+    id: WORLD, name: '', sectorId: sector.id, country: w.pack.country, currency: w.pack.currency,
+    stage: 'idea', foundedDay: w.day, employees: 1, revenueM: 0, costsM: 0, debt: 0,
+    quality: 0, polish: 0, nameFactor: 1, marketView: 1, maturity: 0, marketShare: 0,
+    ceoId: WORLD, ceoSinceDay: w.day, ceoPayM: 0, course: w.pack.params.team.courseByStage.idea, courseSinceDay: w.day,
+    grants: [], execs: { finance: null, operations: null, commercial: null, product: null }, board: null,
+    shares: {}, sharesOutstanding: 0, listed: false, price: null, distressMonths: 0, badYears: 0,
+    roundsClosed: 0, lastFailedRoundDay: null, seekingSaleUntil: null, pendingMotionIds: [], lastRoundId: null, history: [],
+  };
+}
+
+/** Lets the made-up company take on this month's people, as `financials.ts` does, and says what the month then costs. */
+function monthOf(w: World, c: Company, sector: Sector): Cents {
+  const missing = wantedStaff(w, c, sector) - c.employees;
+  c.employees += Math.max(0, Math.ceil(missing * w.pack.params.model.hireRate));
+  return monthlyCosts(w, c, sector);
+}
+
+/** What a company of the sector would spend in its first month, without the pay of who leads it: it takes on people at once. */
+export function ideaCostsM(w: World, sectorId: string): Cents {
+  const sector = sectorOf(w, sectorId);
+  return sector === undefined ? 0 : monthOf(w, newborn(w, sector), sector);
+}
+
+/** The most months of money anybody is told: beyond them too much depends on how the company does. */
+export const MONTHS_TOLD_MOST = 24;
+
+/** Whole months that money pays for; with `orMore`, at least so many. */
+export interface MoneyMonths {
+  months: number;
+  orMore: boolean;
+}
+
+/**
+ * For about how many whole months what is put in would pay for the company, if nobody else put money in: 0 to
+ * `MONTHS_TOLD_MOST`. `capital` is all that is put in, what founding costs included; `payM` is that of who leads it.
+ * It costs more once it begins to sell, and then its first sales come in too: they are not made to grow, and no executive
+ * is hired. Said to the player before they found; it promises nothing.
+ */
+export function monthsOfMoney(w: World, sectorId: string, capital: Cents, payM: Cents = 0): MoneyMonths {
+  const [rules, sector] = [founderRules(w), sectorOf(w, sectorId)];
+  if (rules === null || sector === undefined || !(capital > 0)) return { months: 0, orMore: false };
+  const { model: { firstRevenueM, stageGates }, team: { ceoPayM } } = w.pack.params;
+  const c = newborn(w, sector);
+  let cash = capital - Math.round(capital * rules.cost);
+  for (let paid = 0; paid < MONTHS_TOLD_MOST; paid++) {
+    if (paid === stageGates.seed.minAgeMonths) [c.stage, c.revenueM] = ['seed', firstRevenueM];
+    cash += c.revenueM - monthOf(w, c, sector) - Math.max(payM, ceoPayM[c.stage]);
+    if (cash < 0) return { months: paid, orMore: false };
+  }
+  return { months: MONTHS_TOLD_MOST, orMore: true };
 }
 
 /** What leading a company founded today would change for the player, as `jobPreview` says it of a company there is: all its posts are empty. */
-export function leadPreview(_w: World, _playerId: Id): JobPreview {
-  return { attention: 0, after: 0, focus: 1, focusAfter: 1, salaryLost: 0 };
+export function leadPreview(w: World, playerId: Id): JobPreview {
+  const attention = attentionToLead(w);
+  const after = attentionOf(w, playerId) + attention;
+  // An idea pays its CEO nothing: whoever is paid a salary today keeps it.
+  return { attention, after, focus: focusOf(w, playerId), focusAfter: Math.min(1, w.pack.params.team.attentionLimit / after), salaryLost: 0 };
 }
 
-/** Somebody who would lead the company, and what they ask for it. */
-export interface LeadOffer {
-  personId: Id;
-  /** Monthly, before tax. */
-  payM: Cents;
-  sharesPermille: number;
+/** The points of attention that leading a company with nobody else in it takes. */
+function attentionToLead(w: World): number {
+  const { attention, attentionPerVacantPost } = w.pack.params.team;
+  return attention.ceo + attentionPerVacantPost * EXEC_AREAS.length;
 }
 
-/** Who would come to lead a company of the sector founded this month, at most five, best looking first: the same all month. */
-export function leadersFor(_w: World, _playerId: Id, _sectorId: string): LeadOffer[] {
-  return [];
+const PAY_STEP = 50_00;
+
+/**
+ * What somebody who looks that good, 0..1, asks: the better they look, the more in all, and their own leaning, always
+ * the same, says how much of it in pay and how much in shares. Made of nothing the player does not see.
+ */
+function asks(w: World, rules: FounderParams, personId: Id, looks: number): LeadOffer {
+  const { payM: [payLeast, payMost], sharesPermille: [sharesLeast, sharesMost] } = rules.leaders;
+  // Pay and shares, 0..1 each within what the pack allows, come to twice that.
+  const [least, most] = [Math.max(0, 2 * looks - 1), Math.min(1, 2 * looks)];
+  const pay = least + (most - least) * hash01(w.seed, personId, LEANING_DRAW);
+  const payM = Math.round((payLeast + pay * (payMost - payLeast)) / PAY_STEP) * PAY_STEP;
+  return {
+    personId,
+    payM: Math.min(payMost, Math.max(payLeast, payM)),
+    sharesPermille: Math.round(sharesLeast + (2 * looks - pay) * (sharesMost - sharesLeast)),
+  };
+}
+
+/**
+ * Who would come to lead a company of the sector founded this month, at most five, best looking first: the same all month.
+ * As `candidatesFor` (team.ts) does for a company there is: each month and sector has its own order of the people of the
+ * pool who have the attention for it, only the first few are asked, and who is too good for a new idea says no. Whoever dies
+ * or takes a post in the meantime leaves their place to the next.
+ */
+export function leadersFor(w: World, playerId: Id, sectorId: string): LeadOffer[] {
+  const [rules, sector] = [founderRules(w), sectorOf(w, sectorId)];
+  if (rules === null || sector === undefined) return [];
+  const { candidatesPerSearch, attentionLimit } = w.pack.params.team;
+  const { y, m } = ymd(w.day);
+  const [index, room] = [w.pack.sectors.indexOf(sector), attentionLimit - attentionToLead(w)];
+  const reach = withinReach(w, newborn(w, sector));
+  return w.talent
+    .filter((id) => isOpenToPosts(w, id) && attentionOf(w, id) <= room)
+    .map((id) => ({ id, at: hash01(w.seed, LEADER_DRAW, index, 12 * y + m, id) }))
+    .sort((a, b) => a.at - b.at || a.id - b.id)
+    .slice(0, candidatesPerSearch)
+    .filter(({ id }) => standingFor(w, id, 'ceo') <= reach)
+    .map(({ id }) => {
+      const { low, high } = abilityStars(w, playerId, id, 'lead');
+      return { id, looks: ((low + high) / 2 - 1) / 4 };
+    })
+    .sort((a, b) => b.looks - a.looks || a.id - b.id)
+    .map(({ id, looks }) => asks(w, rules, id, looks));
+}
+
+/** Why a company of the sector may not be founded today with that person at its head on those terms; null if it may, or if the player leads it. */
+export function leadProblem(w: World, playerId: Id, sectorId: string, lead: LeadOffer | null): 'candidateGone' | 'termsChanged' | null {
+  if (lead === null) return null;
+  const today = leadersFor(w, playerId, sectorId).find(({ personId }) => personId === lead.personId);
+  if (today === undefined) return 'candidateGone';
+  return today.payM === lead.payM && today.sharesPermille === lead.sharesPermille ? null : 'termsChanged';
 }
 
 /**
@@ -64,14 +226,24 @@ export function leadersFor(_w: World, _playerId: Id, _sectorId: string): LeadOff
  * sooner if the company leaves the stages of `founder.lock`. Null if they may already. `lockedShares` (playerBooks.ts)
  * is to ask it (Task 5): from there it reaches sales, bids and every view.
  */
-export function founderLock(_w: World, _c: Company): { until: Day } | null {
-  return null;
+export function founderLock(w: World, c: Company): { until: Day } | null {
+  const [rules, founded] = [founderRules(w), foundedOf(w, c.id)];
+  if (rules === null || founded === null || c.listed || !rules.lock.stages.includes(c.stage)) return null;
+  const until = addMonths(founded.day, rules.lock.monthsMost);
+  return w.day < until ? { until } : null;
 }
 
-/** What the player's shares of a company they founded count for in what they own, or null for the usual estimate. */
-export function foundedWorth(_w: World, _playerId: Id, _c: Company): Cents | null {
-  return null;
+/**
+ * What the player's shares of a company they founded count for in all they own: what they have put in, until somebody
+ * else has paid for a share (`priced`). Null for the usual estimate. Every total, list and history asks here.
+ */
+export function foundedWorth(w: World, playerId: Id, c: Company): Cents | null {
+  const founded = playerId === w.playerId ? foundedOf(w, c.id) : null;
+  return founded === null || founded.priced ? null : (w.player?.costBasis[c.id] ?? 0);
 }
+
+// STUB Task 5: what follows
+/* eslint-disable @typescript-eslint/no-unused-vars -- a stub answers without looking */
 
 /** How the player may end a company they founded: at once if it is all theirs, by a vote if they may ask for one; null otherwise. */
 export function closingOf(_w: World, _playerId: Id, _c: Company): 'now' | 'vote' | null {

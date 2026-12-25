@@ -6,6 +6,7 @@
 import { abilityOf, averageAbility } from './abilities';
 import { quarterStart, yearsBetween, ymd } from './calendar';
 import { companiesOf, stake } from './captable';
+import { foundedWorth } from './founding';
 import { balance } from './ledger';
 import { hash01, randNormal } from './rng';
 import { holdsPost, rolesOf } from './roles';
@@ -450,9 +451,9 @@ export function stars(
 export const middle = ({ low, high }: Estimate) => Math.sqrt(low * high);
 
 /**
- * What everybody can tell a person is worth: their cash plus their stakes at the public
- * values that `valueOf` gives; `rank` takes the middle of each. The league tables show it,
- * and it is what is remembered of the dead.
+ * What everybody can tell a person is worth: their cash plus their stakes at the public values that
+ * `valueOf` gives, but for a company the player has founded and nobody else has paid for (`foundedWorth`);
+ * `rank` takes the middle of each. The league tables show it, and it is what is remembered of the dead.
  */
 export function publicNetWorth(
   w: World,
@@ -462,6 +463,11 @@ export function publicNetWorth(
   const cash = balance(w, personId);
   let [low, high, rank] = [cash, cash, cash];
   for (const companyId of companiesOf(w, personId)) {
+    const paid = foundedWorth(w, personId, w.companies[companyId]!);
+    if (paid !== null) {
+      [low, high, rank] = [low + paid, high + paid, rank + paid];
+      continue;
+    }
     const value = valueOf(companyId);
     const part = stake(w, companyId, personId);
     low += part * value.low;

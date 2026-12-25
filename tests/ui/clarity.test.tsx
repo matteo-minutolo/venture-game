@@ -278,6 +278,32 @@ describe('without holdings', () => {
   });
 });
 
+describe('a company the player has founded, for which nobody else has paid', () => {
+  const why = 'nessun altro ha ancora pagato per una quota';
+
+  test('the portfolio says why it counts for what was put in, as long as it does', async () => {
+    const cost = { low: 100_000_00, high: 100_000_00, exact: true };
+    FakeWorker.answers.portfolio = [{ ...HOLDING, value: cost, gainPct: { low: 0, high: 0, exact: true }, atCost: true }];
+    await play('portfolio');
+    expect(document.querySelector('.portfolio')!.textContent).toContain(`Alfa: quello che ci hai messo, perché ${why}.`);
+    cleanup();
+    FakeWorker.answers.portfolio = [HOLDING];
+    await play('portfolio');
+    expect(document.querySelector('.portfolio')!.textContent).not.toContain(why);
+  });
+
+  test('its page says so too', async () => {
+    const founded = { close: 'now', mayChangeLogo: true, pool: { shares: 0, stake: 0 } } as const;
+    FakeWorker.answers.company = companyView({ position: position({ shares: 1_000 }), founded: { ...founded, atCost: true } });
+    await play('company', { companyId: 20 });
+    expect(screen.getByTestId('action-panel').textContent).toContain(why);
+    cleanup();
+    FakeWorker.answers.company = companyView({ position: position({ shares: 1_000 }), founded });
+    await play('company', { companyId: 20 });
+    expect(screen.getByTestId('action-panel').textContent).not.toContain(why);
+  });
+});
+
 describe('open rounds', () => {
   const offer = (agreed: number, verdict: RoundOffer['verdict'], dearness: number): RoundOffer => ({
     agreed, verdict, dearness, estimate: { low: 900_000_00, high: 1_100_000_00, exact: false },

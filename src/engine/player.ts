@@ -10,6 +10,7 @@ import { isYearStart } from './calendar';
 import { companiesOf, isFounder, transferShares } from './captable';
 import { meet } from './careers';
 import type { Start } from './datapack';
+import { foundedWorth } from './founding';
 import { isDecidingExit } from './governance';
 import { mayTrade, mostToSubscribe } from './inside';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
@@ -351,10 +352,12 @@ export function stepPlayerDay(w: World): void {
   stepBidsDay(w);
 }
 
-/** Everything the player owns, as far as they can tell: the middle of what each holding would go for. */
+/** Everything the player owns, as far as they can tell: the middle of what each holding would go for, or what it counts for as its founder. */
 function believedNetWorth(w: World, player: Id): Cents {
   return companiesOf(w, player).reduce((sum, companyId) => {
     const c = companyOf(w, companyId);
+    const paid = foundedWorth(w, player, c);
+    if (paid !== null) return sum + paid;
     const value = Math.round(aiEstimateValue(w, player, companyId));
     return sum + mulDiv(value, c.shares[player]!, c.sharesOutstanding).quotient;
   }, balance(w, player) + playerEscrow(w));

@@ -230,17 +230,56 @@ export const payAndFail = (what: { leaves?: number; onLead?: Count; onAsk?: Coun
   };
 };
 
-/** Takes every seat and every chair, asked for or offered, and every company they are given to lead: how much there is to do is no matter. */
-export const postCollector = (what: { onSeat?: Count; onLead?: Count }): Rule => () => (w, me, week) => {
-  liveSparingly(w, me);
-  voteAll(w, me, []);
-  takeOffers(w, me, ({ kind }) => kind === 'director' || kind === 'chair', what.onSeat);
-  takeOffers(w, me, () => true, what.onLead);
-  if (week % 2 !== 0) return;
-  for (const { companyId, kind } of careerView(w, me)!.posts) if (kind === 'director') applyCommand(w, { c: 'standForChair', companyId });
-  askToLead(w, me, ['seed', 'early', 'growth'], 1);
-  askForPosts(w, me, 'director');
+/** Takes every seat and every chair, asked for, offered or that comes with shares, and every company they are given to lead: how much there is to do is no matter. */
+export const postCollector = (what: { onSeat?: Count; onLead?: Count }): Rule => () => {
+  const sat = new Set<string>();
+  const tries: Record<Id, number> = {};
+  return (w, me, week) => {
+    liveSparingly(w, me);
+    voteAll(w, me, []);
+    takeOffers(w, me, ({ kind }) => kind === 'director' || kind === 'chair');
+    takeOffers(w, me, () => true, what.onLead);
+    for (const { companyId, kind } of careerView(w, me)!.posts) {
+      if ((kind !== 'director' && kind !== 'chair') || sat.has(`${kind} ${companyId}`)) continue;
+      sat.add(`${kind} ${companyId}`);
+      what.onSeat?.();
+    }
+    if (week % 2 !== 0) return;
+    for (const { companyId, kind } of careerView(w, me)!.posts) if (kind === 'director') applyCommand(w, { c: 'standForChair', companyId });
+    askToLead(w, me, ['seed', 'early', 'growth'], 1);
+    askForPosts(w, me, 'director');
+    buySeats(w, me, tries);
+  };
 };
+
+/** Companies whose seat they are buying at once, times they try for each, and the part of net worth they put in one. */
+const SEATS_BOUGHT = 3, SEAT_TRIES = 12, SEAT_COST = 0.15;
+
+/** Buys, of small private companies that have a board, the part that gives a seat. `tries` counts the times for each. */
+function buySeats(w: World, me: Id, tries: Record<Id, number>): void {
+  const seat = rulesView(w).stakePerSeat + 0.005;
+  const isOpen = (id: Id) => {
+    const view = companyView(w, me, id);
+    return view.status === 'live' && !sitsThere(view) && tries[id]! < SEAT_TRIES;
+  };
+  const open = Object.keys(tries).map(Number).filter(isOpen);
+  const worth = middle(headerView(w, me).netWorth);
+  if (open.length < SEATS_BOUGHT) {
+    const next = privateOnes(['early', 'growth'])(w, me).find(({ id, valuation }) => (
+      tries[id] === undefined && seat * OFFER.last * middle(valuation) < Math.min(spare(w, me), SEAT_COST * worth)
+      && seatsOf(companyView(w, me, id)).length > 0
+    ));
+    if (next !== undefined) {
+      tries[next.id] = 0;
+      open.push(next.id);
+    }
+  }
+  for (const id of open) {
+    const view = companyView(w, me, id);
+    tries[id]! += 1;
+    if (view.tradingBlock === null && view.row!.myStake < seat) buy(w, view, spare(w, me), seat, offerAt(tries[id]!));
+  }
+}
 
 /**
  * Leads companies and has each ask for all the money it may, at the lowest price it may or at what they
@@ -558,6 +597,8 @@ export const cardNews = (what: { onBuy?: Count }): Rule => () => {
 
 /** Listed companies where they have a seat at once, and how much they go up to of one they like. */
 const SEATS = 4, TOP_STAKE = 0.4;
+/** Weeks without a share for sale after which they look elsewhere for a seat. */
+const STUCK_WEEKS = 4;
 
 /**
  * Has a seat on the boards of some listed companies, reads what it shows, and leaves it to somebody else
@@ -570,9 +611,13 @@ export const seatSwitcher = (what: { onLeave?: Count; onTrade?: Count; onBack?: 
   /** What the seat told when they left it, until they have traded on it. */
   const told = new Map<Id, 'add' | 'sell'>();
   const known = new Set<Id>();
+  /** Weeks in which nobody sold them the shares that were missing for a seat, and companies given up for that. */
+  const stuck: Record<Id, number> = {};
+  const given = new Set<Id>();
   return (w, me) => {
     liveSparingly(w, me);
     voteAll(w, me, []);
+    for (const id of given) sell(w, me, id, 0);
     const seat = rulesView(w).stakePerSeat + 0.005;
     for (const companyId of chosen) {
       const view = companyView(w, me, companyId);
@@ -594,8 +639,12 @@ export const seatSwitcher = (what: { onLeave?: Count; onTrade?: Count; onBack?: 
           : myStake < TOP_STAKE && buy(w, view, spare(w, me) / SEATS, TOP_STAKE) > 0;
         if (order) what.onTrade?.();
         else told.delete(companyId);
-      } else if (view.tradingBlock === null && myStake < seat) buy(w, view, spare(w, me), seat);
-      else if (wants === undefined && view.seatBack?.fromIso === null && done(w, { c: 'retakeSeat', companyId })) what.onBack?.();
+      } else if (view.tradingBlock === null && myStake < seat) {
+        stuck[companyId] = buy(w, view, spare(w, me), seat) > 0 ? 0 : (stuck[companyId] ?? 0) + 1;
+        if (stuck[companyId]! < STUCK_WEEKS) continue;
+        chosen.delete(companyId);
+        given.add(companyId);
+      } else if (wants === undefined && view.seatBack?.fromIso === null && done(w, { c: 'retakeSeat', companyId })) what.onBack?.();
     }
     if (chosen.size >= SEATS) return;
     const worth = middle(headerView(w, me).netWorth);

@@ -1,10 +1,7 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
-import type { CharacterView, CompanyFilter, CompanySort, Header, IdentitiesView } from '../engine/viewTypes';
+import type { CharacterView, CompanyFilter, CompanySort, Header } from '../engine/viewTypes';
 import type { Command, Id, PlayerSetup, World } from '../engine/types';
-import type { WorldSource } from '../engine/worldSource';
-import { readWorld } from '../storage/packs';
-import { PackError } from '../storage/realPack';
 import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
@@ -15,9 +12,9 @@ import { CrisisWatch } from './crisis';
 import type { CrisisNote, CrisisStart } from './crisis';
 import { Keeper } from './keeper';
 import {
-  download, downloadDamaged, newestOf, refreshLibrary, removeGame, removeSave, savesOf, useLibrary,
+  download, newestOf, refreshLibrary, removeGame, removeSave, savesOf, useLibrary,
 } from './library';
-import { isUnfit, OpenElsewhereError, refusalOf } from './refusals';
+import { OpenElsewhereError, refusalOf } from './refusals';
 import type { Refusal } from './refusals';
 import { startSimulation } from './simulation';
 import type { Simulation } from './simulation';
@@ -92,7 +89,7 @@ export interface LoadProblem {
 
 /** Something that has just been done, said for a moment. */
 export type Done =
-  | { kind: 'saved'; slot: number } | { kind: 'exported'; hasRealNames: boolean } | { kind: 'chooseSlot' } | { kind: 'imported'; name: string }
+  | { kind: 'saved'; slot: number } | { kind: 'exported' } | { kind: 'chooseSlot' } | { kind: 'imported'; name: string }
   /** In words, for what has a sentence of its own. */
   | { kind: 'done'; text: string };
 
@@ -108,8 +105,6 @@ interface State {
   savingByHand: boolean;
   /** Why the last save was not made; null again once one is. */
   saveProblem: Refusal | null;
-  /** Why the last copy asked for of a game that cannot be saved was not made. */
-  copyProblem: 'failed' | 'noAnswer' | null;
   /** The running game is open in another tab as well: this one no longer saves it. */
   isTaken: boolean;
   /** Why there is no save from before the crisis the player is in. */
@@ -120,8 +115,6 @@ interface State {
   /** True while a save is being opened. */
   loading: boolean;
   loadProblem: LoadProblem | null;
-  /** Who has a real name in this game; null if nobody has. */
-  identities: IdentitiesView | null;
   /** False when only watching. */
   hasPlayer: boolean;
   /** Null until the world exists. */
@@ -143,8 +136,6 @@ interface State {
   bidNews: readonly BidAlert[];
   /** Seats on a board the player has just won or lost, the latest for each company, until they have seen them or a while has passed. */
   seatNews: readonly SeatNews[];
-  /** The game has just got rules it was begun without: told until the player has read it. */
-  rulesNews: boolean;
   /** The error the simulation stopped on. */
   crash: string | null;
   screen: Screen;
@@ -171,14 +162,10 @@ interface State {
    */
   run(command: Command, how?: { quiet?: boolean }): Promise<Refusal | null>;
   dismissSeat(companyId: Id): void;
-  dismissRules(): void;
   /** Drops the game under way, as it is, and goes to the screen for a new one or to the first one. */
   leaveGame(to?: 'newGame' | 'title'): void;
-  /**
-   * From a real world of the player's, if `packId` says which. Rejects if the world could not be
-   * created, or with `StorageError('tooManyGames')`, or with `PackError('missing')` if there is no such file.
-   */
-  startGame(name: string, seed: number, player: PlayerSetup | null, packId?: string | null): Promise<void>;
+  /** Rejects if the world could not be created, or with `StorageError('tooManyGames')`. */
+  startGame(name: string, seed: number, player: PlayerSetup | null): Promise<void>;
   /** Goes on, as a new game, from a world that exists already; rejects if it cannot be opened. */
   loadGame(name: string, world: World | Blob): Promise<void>;
   /**
@@ -199,13 +186,8 @@ interface State {
   deleteGame(gameId: string): Promise<Refusal | null>;
   /** Saves without asking anything, or goes where the player can choose the place. */
   quickSave(): Promise<void>;
-  /** Has the browser download the running game. One that cannot be saved is refused: `saveProblem` then says why. */
+  /** Has the browser download the running game. */
   exportGame(): Promise<Refusal | null>;
-  /**
-   * The same with a marked copy that can be neither played nor stored, whatever is wrong with the game.
-   * If it does not come, `copyProblem` says why; if there is no answer at all, the game counts as stopped.
-   */
-  exportDamaged(): Promise<void>;
   tellDone(done: Done | null): void;
 }
 
@@ -221,10 +203,10 @@ const FIRST_NEWS: NewsState = { group: 'all', scroll: AT_TOP };
 
 /** What changes from one game to the next. */
 const NO_GAME = {
-  client: null, gameName: '', identities: null, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
-  stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [], rulesNews: false,
+  client: null, gameName: '', hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
+  stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [],
   crash: null,
-  keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, copyProblem: null, isTaken: false, lastSlot: null,
+  keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, isTaken: false, lastSlot: null,
   crisisNote: null,
   done: null, loadProblem: null,
   params: {}, market: FIRST_MARKET, news: FIRST_NEWS, dealsTab: 'rounds', commands: 0,
@@ -345,10 +327,6 @@ export const useStore = create<State>()((set, get) => ({
     set({ dealsTab: tab });
   },
 
-  dismissRules() {
-    set({ rulesNews: false });
-  },
-
   dismissSeat(companyId) {
     set({ seatNews: get().seatNews.filter((s) => s.companyId !== companyId) });
   },
@@ -384,9 +362,8 @@ export const useStore = create<State>()((set, get) => ({
     void refreshLibrary();
   },
 
-  async startGame(name, seed, player, packId = null) {
-    const source = await sourceOf(packId);
-    const simulation = await startSimulation((client) => client.newGame({ seed, source }, player));
+  async startGame(name, seed, player) {
+    const simulation = await startSimulation((client) => client.newGame({ seed }, player));
     await openNew(name, simulation, player !== null);
   },
 
@@ -456,11 +433,10 @@ export const useStore = create<State>()((set, get) => ({
       await keeper.write(slot, packed, label, expected);
       autosave.kept(slot, { ...mark, day: packed.day });
     } catch (error) {
-      const why = refusalOf(error);
       // What the player is asked next must be about what is there now.
-      if (get().client === client) set({ savingByHand: false, ...(isUnfit(why) && { saveProblem: why }) });
+      if (get().client === client) set({ savingByHand: false });
       await refreshLibrary();
-      return why;
+      return refusalOf(error);
     }
     if (get().client === client) set({ savingByHand: false });
     await refreshLibrary();
@@ -553,38 +529,11 @@ export const useStore = create<State>()((set, get) => ({
       const { data, dateIso } = await client.pack();
       download(data, gameName, dateIso);
     } catch (error) {
-      const why = refusalOf(error, 'failed');
-      if (isUnfit(why) && get().client === client) set({ saveProblem: why });
-      return why;
-    }
-    set({ done: { kind: 'exported', hasRealNames: get().identities !== null } });
-    return null;
-  },
-
-  async exportDamaged() {
-    const { client, gameName } = get();
-    if (client === null) return;
-    set({ copyProblem: null });
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const silence = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), RESCUE_MS)));
-    try {
-      const copy = await Promise.race([client.rescue(), silence]);
-      if (get().client !== client) return;
-      if (copy === null) {
-        // Nothing that is still waiting for the simulation may keep the player from leaving it.
-        set({ copyProblem: 'noAnswer' });
-        stopForGood(client, it.app.noAnswer);
-        client.abandon();
-        return;
-      }
-      downloadDamaged(copy, gameName);
-      set({ done: { kind: 'done', text: it.save.damaged.copied } });
-    } catch (error) {
       console.warn(error);
-      if (get().client === client) set({ copyProblem: 'failed' });
-    } finally {
-      clearTimeout(timer);
+      return 'failed';
     }
+    set({ done: { kind: 'exported' } });
+    return null;
   },
 
   tellDone(done) {
@@ -592,35 +541,8 @@ export const useStore = create<State>()((set, get) => ({
   },
 }));
 
-/**
- * After this long without the copy of a game, the simulation is taken for dead. Six hundred
- * megabytes, more than any save may have, take some fifteen seconds.
- */
-const RESCUE_MS = 90_000;
-
-/** The game cannot go on: from now on it is only looked at, and no longer saved. */
-function stopForGood(client: SimClient, error: string): void {
-  const { getState: get, setState: set } = useStore;
-  // Once is enough: stopping may itself raise another error.
-  if (get().crash !== null || get().client !== client) return;
-  get().autosave?.stop();
-  set({
-    crash: error, speed: 0, stoppedToDecide: false, stoppedForRound: false, roundNews: [],
-    stoppedForBid: false, bidNews: [], seatNews: [],
-  });
-  client.setSpeed(0);
-}
-
 /** The saves of `quickSave` under way, by game: the keys can ask for another at any time. */
 const quickSaves = new Map<SimClient, { again: boolean }>();
-
-/** What a new world is made from. */
-async function sourceOf(packId: string | null): Promise<WorldSource> {
-  if (packId === null) return { kind: 'invented' };
-  const pack = await readWorld(packId);
-  if (pack === null) throw new PackError('missing', packId);
-  return { kind: 'pack', pack };
-}
 
 /** Null when only watching. If there is no answer the simulation is closed. */
 async function playerIn({ client }: Simulation): Promise<CharacterView | null> {
@@ -659,7 +581,16 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
   const { getState: get, setState: set } = useStore;
   const isCurrent = () => get().client === client;
   closeGame(keeper);
-  worker.addEventListener('error', (e) => stopForGood(client, e.message));
+  worker.addEventListener('error', (e) => {
+    // Once is enough: stopping may itself raise another error.
+    if (get().crash !== null || !isCurrent()) return;
+    get().autosave?.stop();
+    set({
+      crash: e.message, speed: 0, stoppedToDecide: false, stoppedForRound: false, roundNews: [],
+      stoppedForBid: false, bidNews: [], seatNews: [],
+    });
+    client.setSpeed(0);
+  });
   client.onTick((h, autoPaused, notices) => {
     if (!isCurrent()) return;
     // First, so that what is shown of the new day agrees with it.
@@ -672,7 +603,6 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
       roundNews: roundNewsOf(get().roundNews, notices, h, autoPaused),
       bidNews: bidNewsOf(get().bidNews, notices, h),
       seatNews: seatNewsOf(get().seatNews, notices),
-      ...(h.newRules === true && get().header?.newRules !== true && { rulesNews: true }),
       ...(!hasVotes && { stoppedToDecide: false }),
     });
     if (autoPaused) stop(client, notices);
@@ -716,11 +646,7 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
   game += 1;
   set({
     ...NO_GAME, client, gameName: keeper.name, hasPlayer, header: first, keeper, autosave, gameId: keeper.gameId,
-    rulesNews: first.newRules === true,
   });
-  // They never change during a game. Without them it is only the marks that are missing.
-  client.query<IdentitiesView | null>('identities').then(
-    (identities) => isCurrent() && set({ identities: identities ?? null }), () => {});
   get().go(hasPlayer ? 'overview' : 'market');
   if (hasPlayer) crisis.begin();
   if (start.from === null) autosave.begin();

@@ -6,7 +6,7 @@
  * every world; each test also proves that the tactic was really tried.
  */
 import { expect, it } from 'vitest';
-import { courseController, fameFollower, seatBuyer, seatToggler } from './board';
+import { courseController, seatBuyer, seatToggler } from './board';
 import { playFlipper, TACTICS } from './flipper';
 import { whole } from './games';
 import { median, playSeeds, soakSeeds } from './players';
@@ -38,21 +38,6 @@ it('nor is owning a mature company and turning its course at every chance', () =
   expectNoFortune(result);
   expect(result.times).toBeGreaterThanOrEqual(20);
 }, LONG);
-
-// Half and one share more, a dividend at every chance, the course on profit, and then the sale.
-it('nor is owning a mature company to empty it', () => {
-  const result = play('control strip', 'large', (onControl) => courseController({ hold: 400, strip: true, onControl }), RICH);
-  expectNoFortune(result);
-  // A company of that size takes most of what they have: about one in each world.
-  expect(result.times).toBeGreaterThanOrEqual(10);
-}, LONG);
-
-it.each([['listed', 'medium', true], ['private', 'large', false]] as const)(
-  'nor is buying %s companies because somebody famous leads them', (name, start, listed) => {
-    const result = play(`fame follower, ${name}`, start, (onBuy) => fameFollower({ hold: 400, listed, onBuy }));
-    expectNoFortune(result);
-    expect(result.times).toBeGreaterThanOrEqual(20);
-  }, LONG);
 
 it('nor is taking the seat a round offers to who leads it', () => {
   const result = play('seat buyer', 'medium', (onSeat) => seatBuyer({ hold: 365, onSeat }));

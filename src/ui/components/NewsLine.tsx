@@ -5,7 +5,6 @@ import type { SectorPhase } from '../../engine/types';
 import type { NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNames, fmtNumber, fmtShares } from '../../i18n/format';
 import { it } from '../../i18n/it';
-import { NewsMark } from './CompanyMark';
 import { Link } from './Link';
 import { PersonLink } from './PersonLink';
 
@@ -30,11 +29,6 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
     // A game saved before this was noted does not say.
     const end = covers[data.covers as string];
     return end === undefined ? it.news.forcedSale : `${it.news.forcedSale} ${end}`;
-  }
-  if (kind === 'playerYear' && data.year !== undefined) {
-    const { start, ...parts } = it.news.year;
-    const told = (['net', 'bought', 'sold', 'forced'] as const).filter((part) => Number(data[part] ?? 0) > 0).map((part) => parts[part]);
-    return `${start} ${told.join(', ')}.`;
   }
   if (kind === 'bidReceived' && data.shares !== undefined) return it.news.bidReceived;
   if (kind === 'pendingCancelled') {
@@ -115,15 +109,7 @@ function wordOf(n: NewsView, key: string): ReactNode {
     case 'paid':
     case 'refunded':
     case 'net':
-    case 'tax':
-    case 'bought':
-    case 'sold':
-    case 'forced':
       return <span className="num">{fmtMoney(Number(n.data[key]))}</span>;
-    case 'ratio':
-      return <span className="num">{fmtNumber(Number(n.data.ratio))}</span>;
-    case 'year':
-      return <span className="num">{n.data.year}</span>;
     case 'seats':
       return <span className="num">{fmtNumber(Number(n.data.seats))}</span>;
     case 'round':
@@ -149,7 +135,6 @@ export function NewsLine({ news }: { news: NewsView }) {
   const parts = templateOf(news).split(/\{(\w+)\}/);
   return (
     <span className="news-line">
-      <NewsMark id={news.companyId} name={news.companyName} />
       {parts.map((part, i) => (
         <Fragment key={i}>{i % 2 === 1 ? wordOf(news, part) : part}</Fragment>
       ))}

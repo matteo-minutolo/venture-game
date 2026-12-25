@@ -71,7 +71,7 @@ function Slots({ game, saves, ask, open }: {
   const onExport = async (save: SaveMeta) => {
     const why = await exportSave(game, save);
     setRefusal(why);
-    if (why === null) tellDone({ kind: 'exported', hasRealNames: game.hasRealNames === true });
+    if (why === null) tellDone({ kind: 'exported' });
   };
   return (
     <>

@@ -398,13 +398,11 @@ export function addBacker(w: World, motionId: Id, directorId: Id): void {
 /**
  * Whether most of the directors who sit have asked for the item: those noted
  * (`Motion.backers`), and whoever sits in the right of who put it on the table, a
- * shareholder with their delegates or the player whose request is this item: not one
- * whose request for another course has only joined it.
+ * shareholder with their delegates or the player whose request is this item.
  */
 export function isAskedByMost(w: World, m: Motion): boolean {
   const seats = companyOf(w, m.companyId).board?.seats ?? [];
-  const isPlayers = m.asked !== undefined && (m.asked.course === undefined || m.asked.course === m.payload.course);
-  const askers = [m.proposerId, isPlayers ? w.playerId : null].filter((id) => id !== null);
+  const askers = [m.proposerId, m.asked === undefined ? null : w.playerId].filter((id) => id !== null);
   const asking = seats.filter(({ personId, holderId }) =>
     m.backers.includes(personId) || askers.some((id) => id === personId || id === holderId)).length;
   return 2 * asking > seats.length;

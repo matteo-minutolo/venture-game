@@ -7,7 +7,6 @@ import type {
   Course, ErrorCode, ExecArea, MotionKind, NewsKind, PlayerSetup, ProposableKind, ProposalBlock, RoleKind, Round,
   SeatKind, Stage, Tombstone, SectorPhase, Trend,
 } from '../engine/types';
-import { career } from './career';
 
 const stage: Record<Stage, string> = {
   idea: 'Idea',
@@ -120,11 +119,6 @@ const newsTag: Record<NewsKind, string> = {
   courseChanged: 'Rotta',
   chairElected: 'Consiglio',
   seatChanged: 'Consiglio',
-  playerYear: 'Riepilogo',
-  split: 'Azioni',
-  challenged: 'Concorrenza',
-  overtaken: 'Concorrenza',
-  heldOff: 'Concorrenza',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -173,11 +167,6 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   courseChanged: { plain: '{company} cambia rotta.' },
   chairElected: { plain: 'Il consiglio di {company} elegge un nuovo Presidente.' },
   seatChanged: { plain: 'Cambiano i tuoi posti nel consiglio di {company}.' },
-  challenged: { plain: 'Qualcosa di nuovo attira i clienti di {company}: entro un paio d’anni rischia di essere superata. Il suo valore ne tiene già conto.' },
-  overtaken: { plain: '{company} è stata superata: il suo prodotto non è più il migliore e per qualche anno perderà clienti.' },
-  heldOff: { plain: '{company} ha tenuto testa ai concorrenti nuovi: resta dov’era.' },
-  split: { plain: '{company} divide le sue azioni: ognuna di quelle che avevi ora sono {ratio}, e ognuna vale in proporzione di meno. Quello che possiedi non cambia.' },
-  playerYear: { plain: 'Il tuo {year} in {company}.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -340,9 +329,6 @@ const profile = {
     ceo: '{name} diventa amministratore delegato.',
     ceoUnknown: 'Cambia amministratore delegato.',
     ipo: 'Si quota in borsa.',
-    challenged: 'Qualcosa di nuovo comincia ad attirare i suoi clienti.',
-    overtaken: 'È superata da concorrenti più nuovi e perde clienti.',
-    heldOff: 'Tiene testa ai concorrenti nuovi.',
     takenOver: '{name} ne compra tutte le azioni.',
     takenOverUnknown: 'Un fondo ne compra tutte le azioni.',
     bought: 'Acquisisce {name}.',
@@ -357,7 +343,7 @@ const profile = {
 
 /** Why the game says no, one for each refusal of the engine and a few of the interface's own. */
 const errors: Record<
-  ErrorCode | 'invalidShares' | 'failed' | 'saveCorrupt' | 'saveDamaged' | 'gameDamaged' | 'gameTooLarge' | 'gameUnsavable' | 'saveTooNew' | 'saveInvalid' | 'saveNotFound' | 'saveFailed' | 'loadFailed'
+  ErrorCode | 'invalidShares' | 'failed' | 'saveCorrupt' | 'saveTooNew' | 'saveInvalid' | 'saveNotFound' | 'saveFailed' | 'loadFailed'
   | 'loading' | 'listFailed' | 'slotsUnreadable' | 'slotChanged'
   | 'storageFull' | 'storageUnavailable' | 'tooManyGames' | 'openElsewhere',
   string
@@ -374,24 +360,12 @@ const errors: Record<
   notFound: 'L’azienda o l’operazione non esiste più.',
   notAllowed: 'Questa operazione non è possibile.',
   buyerShort: 'Chi compra non ha abbastanza soldi per tutte queste azioni.',
-  insiderPeriod: 'Hai un incarico in questa azienda: in questo momento non puoi comprarne o venderne le azioni.',
-  tooLate: 'È tardi per rinviare questo punto: il consiglio lo sta già votando.',
-  alreadyDeferred: 'Questo punto è già stato rinviato una volta: non si può rinviare ancora.',
-  protected:
-    'Questo punto non si può rinviare: lo chiede la maggior parte dei consiglieri, oppure riguarda chi guida l’azienda, il Presidente o i soldi di cui l’azienda ha bisogno.',
   alreadyOpen: 'Hai già un’offerta in corso con questo socio. Ritirala prima di farne un’altra.',
   failed: 'Qualcosa è andato storto e l’operazione non è stata fatta. Riprova.',
   saveCorrupt: 'Questo non è un salvataggio del gioco, oppure è danneggiato: non si può aprire.',
   saveTooNew:
     'Questo salvataggio viene da una versione più nuova del gioco. Ricarica la pagina per aggiornare il gioco, poi riprova.',
   saveInvalid: 'Questo salvataggio contiene dati sbagliati e non si può giocare.',
-  saveDamaged:
-    'È la copia di una partita danneggiata, o che non si poteva più salvare: serve per farla esaminare, non si può giocare. I tuoi salvataggi buoni sono al loro posto.',
-  gameDamaged:
-    'Un errore del gioco ha danneggiato questa partita. Per questo non la salvo più: prenderebbe il posto di un salvataggio buono.',
-  gameTooLarge:
-    'Questa partita è diventata troppo grande per essere salvata. Puoi ancora giocarla, ma quello che fai da qui in poi non resta.',
-  gameUnsavable: 'Per un errore del gioco non riesco a salvare questa partita. Riprovo da solo ogni tanto.',
   saveNotFound: 'Questa partita o questo salvataggio non c’è più: forse è stato eliminato in un’altra scheda.',
   saveFailed:
     'Qualcosa è andato storto e la partita non è stata salvata. I salvataggi precedenti sono intatti. Se continua a succedere, ricarica la pagina: la partita riparte dall’ultimo salvataggio, e quello che hai fatto dopo va perso.',
@@ -583,7 +557,7 @@ const governance = {
   emptyPostsOne: 'Copre anche 1 posto vuoto: gli costa attenzione.',
   /** What fame is worth to the company. */
   fameCounts:
-    'Conta anche la fama dell’amministratore e di chi presiede il consiglio: più è alta, più porta clienti (quanti, lo dice la scheda di ogni persona), convince gli investitori e attira dirigenti migliori.',
+    'Conta anche la fama dell’amministratore e di chi presiede il consiglio: porta clienti (fino a circa tre stelle e mezzo: oltre non ne porta altri), convince gli investitori e attira dirigenti migliori.',
   /** Asking the board for another course, for who holds enough of the company. */
   askCourse: 'Chiedi al consiglio un’altra rotta',
   askCourseLead: 'Con la tua quota puoi chiedere al consiglio di cambiare rotta: decide il consiglio, alla prossima riunione.',
@@ -602,7 +576,7 @@ const governance = {
   courseAsked: 'Già chiesto, in attesa della riunione del {date}.',
   board: 'Consiglio di amministrazione',
   noBoard: 'Non c’è un consiglio: l’azienda è ancora tutta dei fondatori.',
-  boardLead: 'Ogni consigliere ha un voto. {size} posti in tutto. Chi possiede più della metà delle quote ha la maggioranza dei posti.',
+  boardLead: 'Ogni consigliere ha un voto. {size} posti in tutto.',
   blocs: 'Fondatori {f}, investitori {i}, indipendenti {n}',
   majority: 'Maggioranza: {who}',
   majorityWho: { founders: 'fondatori', investors: 'investitori', none: 'nessuno' },
@@ -625,7 +599,7 @@ const boardPreview = {
   atOnce: 'Il consiglio subito',
   afterVoteHead: 'Il consiglio dopo la votazione in corso',
   conditional: 'Se la tua richiesta viene accolta per intero e nessuno sottoscrive più di te.',
-  perSeat: 'Un posto ogni {part} di quote; con più della metà delle quote, la maggioranza dei posti.',
+  perSeat: 'Un posto ogni {part} di quote.',
   /** Said to a director: their board is voting now. */
   afterVote: 'Il consiglio sta votando: cambia solo dopo la votazione in corso.',
   atOnceLost: 'Il posto che perdi vendendo se ne va subito, anche se il consiglio sta votando.',
@@ -638,20 +612,15 @@ const boardPreview = {
 
 /** The card of a person. */
 const person = {
-  unknown: 'Di questa persona non resta traccia: non aveva più parte in nessuna azienda e nessuno ne ha tenuto memoria.',
+  unknown: 'Questa persona non esiste.',
   me: 'Tu',
   age: '{n} anni',
   dead: 'Non è più in vita',
-  life: '{born} – {died}, {n} anni',
   fame: 'Fama',
   fameHelp:
     'La fama è pubblica e uguale per tutti. Nasce dai risultati: la alzano le aziende portate a crescere, vendute bene o quotate; la abbassano fallimenti e rimozioni.',
   fameCounts:
-    'A un’azienda guidata o presieduta da una persona famosa la fama porta clienti, investitori meglio disposti e dirigenti migliori.',
-  /** The owner's table: sales in a year against a leader of one star. */
-  fameSales:
-    'Quanto vende in più in un anno un’azienda giovane, rispetto a una guidata da chi ha 1 stella: con 2 stelle {two}, con 3 stelle {three}, con 4 stelle {four}, con 5 stelle {five}. Tra una stella e l’altra si sale poco alla volta. Conta soprattutto chi è amministratore, in parte chi presiede il consiglio. Nelle aziende mature pesa meno.',
-  fameTop: 'Più si è famosi, più è difficile salire ancora: a 5 stelle arriva quasi nessuno.',
+    'A un’azienda guidata o presieduta da una persona famosa la fama porta clienti (fino a circa tre stelle e mezzo: oltre non ne porta altri), investitori meglio disposti e dirigenti migliori.',
   skill: 'Capacità',
   skillHelp:
     'È una stima: il valore vero sta fra le stelle piene e quelle tratteggiate. La vedi meglio se hai una quota abbastanza grande di un’azienda che questa persona guida o dove è dirigente, e meglio ancora dopo tre anni.',
@@ -663,11 +632,6 @@ const person = {
   since: 'dal {date}',
   overLimit: 'Oltre il limite: rende meno in ogni incarico operativo.',
   overLimitRule: 'Oltre il limite una persona rende meno in ogni incarico operativo.',
-  wealth: 'Patrimonio alla morte',
-  wealthHelp: 'Quello che diceva la classifica delle persone più ricche nel giorno della sua morte. Di chi non era tra le prime cento non è noto.',
-  wealthUnknown: 'Non è noto',
-  pastRoles: 'Incarichi passati',
-  fromTo: 'dal {from} al {to}',
   roles: 'Incarichi',
   noRoles: 'Oggi non ha incarichi in nessuna azienda.',
   noRolesMine: 'Oggi non hai incarichi in nessuna azienda. Con un posto in consiglio lo trovi qui.',
@@ -687,7 +651,6 @@ export const it = {
     title: 'Venture',
     crashed:
       'Il gioco si è fermato per un errore interno e questa partita non può andare avanti. Puoi ancora guardarti intorno.',
-    noAnswer: 'nessuna risposta',
     crashDetail: 'Errore: {error}',
     loadLast: 'Carica l’ultimo salvataggio',
   },
@@ -721,9 +684,6 @@ export const it = {
   },
   newGame: {
     title: 'Nuova partita',
-    steps: { world: 'Passo 1 di 2: il mondo', character: 'Passo 2 di 2: il personaggio' },
-    world: 'Mondo:',
-    changeWorld: 'Cambia mondo',
     name: 'Nome della partita',
     defaultName: 'La mia partita',
     seed: 'Numero del mondo',
@@ -753,66 +713,6 @@ export const it = {
     creating: 'Creo il mondo…',
     failed: 'Non è stato possibile creare il mondo. Riprova, oppure ricarica la pagina.',
     autosave: 'Il gioco si salva da solo a ogni trimestre e quando metti in pausa.',
-  },
-  /** What is real, on the pages of a game begun from a real world. */
-  realNames: {
-    truth: 'Nomi e loghi sono reali; conti, prezzi e storia sono inventati dal gioco.',
-    /** On the page of a company. */
-    company: {
-      name: 'Il nome è reale; settore, dirigenti, soci, conti, prezzi e storia sono inventati dal gioco.',
-      nameAndLogo: 'Nome e logo sono reali; settore, dirigenti, soci, conti, prezzi e storia sono inventati dal gioco.',
-    },
-    /** On every other screen with names. */
-    notice: 'Nomi reali, fatti inventati: quello che leggi qui succede solo nel gioco.',
-    person: {
-      whole: 'Il nome è di una persona reale; età, capacità, ricchezza e tutto quello che fa nel gioco sono inventati.',
-      surname: 'È una persona inventata: nel gioco fa parte della famiglia di una persona reale e ne porta il cognome.',
-    },
-    packMissing: 'I loghi non si vedono perché in questo browser manca il file «{title}»: puoi ricaricarlo dalla schermata «Partite».',
-  },
-  /** Where the world of a new game comes from: invented, or a file of the player's. */
-  worlds: {
-    choose: 'Scegli il mondo',
-    invented: 'Mondo inventato',
-    inventedHelp: 'Aziende e persone nascono dalla fantasia del gioco. Non serve nessun file.',
-    next: 'Avanti',
-    manage: 'Mondi reali',
-    shelf: 'Mondi reali in questo browser',
-    none: 'Non c’è ancora nessun mondo reale in questo browser.',
-    load: 'Carica un mondo reale…',
-    reading: 'Leggo e controllo il file…',
-    readingLogos: 'Leggo e controllo il file… Loghi preparati finora: {n}',
-    loadHelp: 'È un tuo file ZIP: resta in questo browser e non viene inviato a nessuno.',
-    replace: 'Sostituisci…',
-    replaceThis: 'Sostituisci {title}',
-    remove: 'Rimuovi',
-    removeThis: 'Rimuovi {title}',
-    removeHelp: 'Se togli un mondo, le partite già iniziate tengono i nomi ma perdono i loghi, finché non ricarichi il file.',
-    counts: 'Aziende: {companies} · persone: {people} · loghi: {logos} · file del {date}',
-    countsWithoutOne: 'Aziende: {companies} · persone: {people} · loghi: {logos} (1 scartato) · file del {date}',
-    countsWithoutSome: 'Aziende: {companies} · persone: {people} · loghi: {logos} ({out} scartati) · file del {date}',
-    values: 'Valori reali nel file:',
-    value: {
-      marketCapUsd: 'valore di borsa', revenueUsd: 'ricavi', profitUsd: 'utili', employees: 'dipendenti',
-      foundedYear: 'anno di fondazione', wealthUsd: 'patrimonio', birthYear: 'anno di nascita',
-    },
-    ofCompanies: { none: '{value} per nessuna azienda', one: '{value} per 1 azienda su {all}', many: '{value} per {n} aziende su {all}' },
-    ofPeople: { none: '{value} per nessuna persona', one: '{value} per 1 persona su {all}', many: '{value} per {n} persone su {all}' },
-    notYet: 'Per ora il gioco usa solo nomi, loghi e persone. I valori reali arriveranno più avanti.',
-    howMany: 'In ogni settore i nomi vanno prima alle aziende in borsa, poi alle più grandi, finché c’è posto; tutte le altre e quelle che nascono dopo restano inventate.',
-    gone: 'Il mondo scelto non è più in questo browser. Premi «Cambia mondo» per caricarlo di nuovo o sceglierne un altro.',
-    problems: {
-      notZip: 'Questo non è un file ZIP, o non è completo. Scegli il file dei nomi così come ti è stato dato, senza aprirlo.',
-      damaged: 'Il file è rovinato e non si riesce a leggere. Prova con un’altra copia.',
-      unsafe: 'Il file contiene nomi di cartelle non ammessi e per sicurezza non è stato aperto.',
-      tooLarge: 'Il file è troppo grande, chiuso o una volta aperto, e per sicurezza non è stato caricato.',
-      tooMany: 'Il file contiene troppe aziende, persone o immagini per il gioco.',
-      missing: 'In questo ZIP mancano gli elenchi dei nomi. Se lo hai aperto e richiuso tu, usa l’originale.',
-      wrongFormat: 'Il file è fatto per un’altra versione del gioco.',
-      invalid: 'Il file ha un errore e non è stato caricato. Il punto da correggere: {where}.',
-      storageFull: 'Nel browser non c’è abbastanza spazio per questo file.',
-      unavailable: 'Il browser non permette di conservare il file: succede per esempio in una finestra anonima.',
-    },
   },
   topBar: {
     speed: 'Velocità del tempo',
@@ -1292,8 +1192,6 @@ export const it = {
     myPart: 'La tua parte: {amount}',
     closesOn: 'si chiude il {date}, {left}',
     toRound: 'Vedi e sottoscrivi',
-    newRules:
-      'In questa partita entrano a poco a poco, in trent’anni di gioco, regole nuove per l’economia: i mercati non crescono più senza fine, le aziende più grandi possono essere superate, le tue comprese, e il denaro fermo torna a girare. I valori di tutti cambieranno piano.',
     roundNotice: {
       opened: {
         one: '{company} ha aperto un aumento di capitale: puoi sottoscrivere la tua parte entro il {date}.',
@@ -1333,7 +1231,7 @@ export const it = {
     close: 'Chiudi',
     toDecide: 'Da decidere',
     boardMeetings: 'Riunioni del consiglio',
-    boardLead: 'Nei consigli dove hai un posto ogni consigliere ha un voto. Chi possiede più della metà delle quote ha la maggioranza dei posti, e chi siede per suo conto vota come lui.',
+    boardLead: 'Nei consigli dove hai un posto ogni consigliere ha un voto, qualunque sia la sua quota.',
     tag: { board: 'Consiglio', assembly: 'Assemblea' },
     tagHelp: {
       board: 'Decide il consiglio di amministrazione: un voto per consigliere.',
@@ -1560,8 +1458,6 @@ export const it = {
     tryAnother: 'Prova con un altro salvataggio di «{name}»: li trovi qui sotto.',
     imported: 'Ho aggiunto «{name}» alle tue partite.',
     exported: 'Ho preparato il file: lo trovi fra i download del browser.',
-    /** After it, for a game with names from a file. */
-    exportedPrivate: 'Contiene nomi reali: tienilo per te.',
     chooseSlot: 'I cinque posti sono tutti occupati: scegli quale sostituire.',
     saveDialog: {
       title: 'Salva nel posto {n}',
@@ -1631,23 +1527,6 @@ export const it = {
     noEarlier: 'Il gioco non ha conservato una copia automatica precedente alla crisi',
     toGames: 'Vai a Partite',
     export: 'Esporta la partita',
-    /** Of a game that can no longer be saved, or that has stopped. */
-    damaged: {
-      lastGood: 'L’ultimo salvataggio buono è al sicuro: arriva al {date} di gioco (salvato {when}).',
-      noneGood: 'Non c’è un salvataggio buono a cui tornare.',
-      goBack: 'Torna all’ultimo salvataggio buono',
-      elsewhere: 'La partita è aperta anche in un’altra scheda: per tornare all’ultimo salvataggio buono usa quella.',
-      copy: 'Scarica la copia danneggiata',
-      /** Of a game that is sound and only cannot be saved. */
-      copySound: 'Scarica una copia',
-      copying: 'Preparo la copia…',
-      copyWhy: 'La copia danneggiata serve per far esaminare il problema: non si può giocare.',
-      copySoundWhy: 'La copia serve per far esaminare il problema: non si può giocare.',
-      copyPrivate: 'Contiene nomi reali: tienila per te, e dalla solo a chi deve esaminarla.',
-      copied: 'Ho preparato la copia: la trovi fra i download del browser.',
-      copyFailed: 'Non sono riuscito a preparare la copia. I salvataggi sono rimasti com’erano.',
-      noAnswer: 'Il gioco non risponde più: questa partita non può andare avanti, e non è stato possibile farne una copia.',
-    },
     alsoElsewhere:
       'Questa partita è stata aperta anche in un’altra scheda, e qui non viene più salvata. Per non perdere nulla esportala in un file, poi chiudi una delle due schede.',
   },
@@ -1684,14 +1563,6 @@ export const it = {
     allotted: 'Ricevi {shares} di {company} per {paid}.',
     allottedInPart: 'Ricevi {shares} di {company} per {paid}: ti tornano {refunded}.',
     notAllotted: 'Non ricevi azioni di {company}: ti tornano {refunded}.',
-    /** Many entries of long ago in one: what each part says, if there was any of it. */
-    year: {
-      start: 'Il tuo {year} in {company}:',
-      net: 'dividendi {net}, tolte le imposte ({tax})',
-      bought: 'acquisti per {bought}',
-      sold: 'vendite per {sold}',
-      forced: 'vendite forzate per {forced}',
-    },
     dividendReceived: 'Ricevi da {company} {net} di dividendi, tolte le imposte.',
     bidReceived: 'Un investitore offre {price} per azione per {shares} di {company} che possiedi.',
     cancelled: {
@@ -1795,7 +1666,6 @@ export const it = {
     copyLabel: 'Copia il numero del mondo',
     copied: 'Copiato',
   },
-  career,
   profile,
   governance,
   boardPreview,

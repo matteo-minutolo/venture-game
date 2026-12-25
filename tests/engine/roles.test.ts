@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { foundCompany } from '../../src/engine/lifecycle';
 import { transfer } from '../../src/engine/ledger';
 import {
-  addRole, attentionOf, canTake, clearCompanyRoles, focusOf, holdsPost, removeRole, rolesOf,
+  addRole, attentionOf, canTake, clearCompanyRoles, focusOf, removeRole, rolesOf,
 } from '../../src/engine/roles';
 import { WORLD } from '../../src/engine/types';
 import type { Company, ExecArea, Id, RoleKind, World } from '../../src/engine/types';
@@ -153,25 +153,6 @@ describe('attention', () => {
     expect(attentionOf(w, player)).toBe(200);
     expect(focusOf(w, player)).toBe(0.5);
     expect(canTake(w, player, 'ceo', other.id)).toBe(true);
-  });
-});
-
-describe('who has a post in a company', () => {
-  it('is whoever leads it, is one of its executives, chairs its board or sits there themself, and nobody else', () => {
-    const w = mkWorld(1);
-    const { ceo, c } = soloCeo(w);
-    const other = mkCompany(w);
-    const [exec, chair, director, stranger] = [mkPerson(w), mkPerson(w), mkPerson(w), mkPerson(w)];
-    post(w, exec.id, c, 'cLevel', 'finance');
-    post(w, chair.id, c, 'chair');
-    post(w, director.id, c, 'director');
-    post(w, stranger.id, other, 'director');
-    expect([ceo, exec, chair, director, stranger].map(({ id }) => holdsPost(w, id, c.id))).toEqual([true, true, true, true, false]);
-    // Shares are not a post.
-    c.shares[stranger.id] = 100;
-    expect(holdsPost(w, stranger.id, c.id)).toBe(false);
-    removeRole(w, director.id, c.id, 'director');
-    expect(holdsPost(w, director.id, c.id)).toBe(false);
   });
 });
 

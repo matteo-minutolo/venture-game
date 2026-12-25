@@ -5,8 +5,6 @@ import { fmtDate } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useStore } from '../store';
 import type { Done, Refusal } from '../store';
-import { isUnfit } from '../refusals';
-import { DamagedGame } from './DamagedGame';
 
 const t = it.save;
 
@@ -59,13 +57,7 @@ export function SaveTrouble() {
   const exportGame = useStore((s) => s.exportGame);
   const [exportRefusal, setExportRefusal] = useState<Refusal | null>(null);
   if (isBroken || (problem === null && !isTaken)) return null;
-  if (isUnfit(problem)) return <DamagedGame />;
   const hasRoomToMake = problem === 'storageFull' || problem === 'tooManyGames';
-  const onExport = async () => {
-    const why = await exportGame();
-    // The notice of a game that cannot be saved takes the place of this one.
-    setExportRefusal(isUnfit(why) ? null : why);
-  };
   return (
     <div className="crash" role={problem === 'storageUnavailable' ? 'status' : 'alert'} data-testid="save-trouble">
       <p>
@@ -78,7 +70,7 @@ export function SaveTrouble() {
             {t.toGames}
           </button>
         )}
-        <button type="button" className="control" onClick={() => void onExport()}>
+        <button type="button" className="control" onClick={() => void exportGame().then(setExportRefusal)}>
           {t.export}
         </button>
       </div>
@@ -93,7 +85,7 @@ function textOf(done: Done): string {
     case 'saved':
       return fill(t.done, { n: String(done.slot) });
     case 'exported':
-      return done.hasRealNames ? `${it.games.exported} ${it.games.exportedPrivate}` : it.games.exported;
+      return it.games.exported;
     case 'chooseSlot':
       return it.games.chooseSlot;
     case 'imported':

@@ -38,16 +38,14 @@ const lineOf = (w: World, c: Company | Tombstone, content: ProfileContent): Busi
 
 /** What is the same for a company alive or not. */
 function lasting(w: World, c: Company | Tombstone, content: ProfileContent, upTo: Day) {
-  // What the game would make up for the name does not hold for a company that exists.
-  const real = w.identities?.companies[c.id];
-  const line = real === undefined ? lineOf(w, c, content) : null;
+  const line = lineOf(w, c, content);
   return {
     id: c.id,
     name: c.name,
     sectorId: c.sectorId,
     foundedYear: yearOf(c.foundedDay),
     // Among the towns where such a business can be, if it cannot be anywhere.
-    town: real === undefined ? drawn(w, c.id, TOWN_SALT, line?.towns ?? content.towns) ?? '' : real.city ?? '',
+    town: drawn(w, c.id, TOWN_SALT, line?.towns ?? content.towns) ?? '',
     line: line === null ? null : { does: line.does, did: line.did, clients: line.clients, from: line.from },
     ageYears: yearsBetween(c.foundedDay, upTo),
     variant: Math.floor(hash01(w.seed, c.id, VARIANT_SALT) * VARIANTS),

@@ -28,7 +28,7 @@ import {
   companyView, dealsView, decisionsView, headerView, newsView, overviewView, rulesView,
 } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
-import { mkBoard, mkCompany, mkFund, mkPerson, mkTeam, payTeam, PLAYER, runDays, withPlayer, setSkill } from './helpers';
+import { mkBoard, mkCompany, mkFund, mkPerson, mkTeam, payTeam, PLAYER, runDays, withPlayer } from './helpers';
 
 const TOTAL = 100_000;
 const give = (w: World, id: Id, cash: Cents) => transfer(w, WORLD, id, cash, 'seed');
@@ -57,7 +57,7 @@ function company(w: World, founderPart: number, holders: [Id, number][] = [], ov
 }
 
 /** Everything a view may never carry: what is hidden of a person, of a company, of a board. */
-const HIDDEN_KEYS = ['"flat":', '"raises":', '"inclination":', '"repIndustry":', '"repPublic":', '"quality":', '"marketView":', '"nameFactor":', '"maturity":', '"votes":', '"backers":'];
+const HIDDEN_KEYS = ['"skill":', '"repIndustry":', '"repPublic":', '"quality":', '"marketView":', '"nameFactor":', '"maturity":', '"votes":', '"backers":'];
 function expectNothingHidden(view: unknown, what: string): void {
   const text = JSON.stringify(view);
   for (const key of HIDDEN_KEYS) expect(text.includes(key), `${what} carries ${key}`).toBe(false);
@@ -137,7 +137,7 @@ describe('who governs a company', () => {
     for (const obs of [player, WORLD]) {
       for (const id of Object.keys(w.persons).slice(0, 300).map(Number)) {
         const card = personView(w, obs, id)!;
-        if (id !== obs) expect(card.skillStars!.high - card.skillStars!.low).toBeGreaterThanOrEqual(1);
+        if (id !== obs) expect(card.skillStars.high - card.skillStars.low).toBeGreaterThanOrEqual(1);
         expectNothingHidden(card, `person ${id} for ${obs}`);
       }
       expectNothingHidden(fameRankingView(w, obs, 100), 'the fame ranking');
@@ -245,9 +245,9 @@ describe('the card of a person', () => {
 
   it('tells only the player their own skill exactly', () => {
     const { w, player } = world();
-    setSkill(w.persons[player]!, 0.6);
+    w.persons[player]!.skill = 0.6;
     expect(personView(w, player, player)!.skillStars).toEqual({ low: 3.5, high: 3.5 });
-    const seen = personView(w, WORLD, player)!.skillStars!;
+    const seen = personView(w, WORLD, player)!.skillStars;
     expect(seen.high - seen.low).toBeGreaterThanOrEqual(1);
     const dead = mkPerson(w, { deathDay: w.day - 10 });
     expect(personView(w, player, dead.id)).toMatchObject({ alive: false, roles: [] });

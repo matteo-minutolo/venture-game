@@ -1,21 +1,12 @@
-import { gunzipSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
-import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { syncBoard } from '../../src/engine/board';
 import { issueShares } from '../../src/engine/captable';
-import { loadDataPack } from '../../src/engine/datapack';
 import { openMotion } from '../../src/engine/governance';
 import { transfer } from '../../src/engine/ledger';
-import { overlayIdentities } from '../../src/engine/overlay';
 import { SaveError, serialize } from '../../src/engine/save';
 import { WORLD } from '../../src/engine/types';
-import type { Identities } from '../../src/engine/types';
-import { createWorld } from '../../src/engine/worldgen';
 import { SimClient } from '../../src/worker/client';
 import { createSimHandler } from '../../src/worker/handler';
-import { importFromFile } from '../../src/storage/file';
-import type { RescueCopy } from '../../src/storage/file';
-import { writePacked } from '../../src/storage/saves';
 import type { PackedWorld } from '../../src/storage/saves';
 import type { FromWorker, ToWorker } from '../../src/worker/protocol';
 import { PLAYER } from './helpers';
@@ -264,203 +255,7 @@ describe('sim handler', () => {
     const { handler, sent } = started();
     handler.world!.cash[handler.world!.companyIds[0]!]! += 1;
     handler.handle({ t: 'pack', rid: 1 });
-    expect(sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false, unfit: 'damaged', problems: [expect.stringContaining('cash')] });
-  });
-
-  /** A small world with a player and some history, so that there is something of every kind in it. */
-  function grown() {
-    const s = setup();
-    s.handler.handle({ t: 'new', options: { seed: 1, scale: 0.02 }, player: PLAYER });
-    s.handler.handle({ t: 'speed', speed: 'max' });
-    s.handler.runSlice(400, clock(1));
-    s.handler.handle({ t: 'speed', speed: 0 });
-    s.sent.length = 0;
-    return s;
-  }
-
-  it('refuses to pack what loading would refuse', () => {
-    const { handler, sent } = grown();
-    const w = handler.world!;
-    const person = Object.values(w.persons).find((p) => p.deathDay === null)!;
-    const spoil: [string, () => () => void][] = [];
-    const at = <T, K extends keyof T>(name: string, record: T, key: K) =>
-      spoil.push([name, () => {
-        const before = record[key];
-        record[key] = NaN as T[K];
-        return () => void (record[key] = before);
-      }]);
-    for (const key of ['a', 'b', 'c', 'd'] as const) at(`rng.${key}`, w.rng, key);
-    for (const key of ['nextId', 'seed', 'startDay'] as const) at(key, w, key);
-    at('companies.polish', w.companies[w.companyIds[0]!]!, 'polish');
-    at('persons.id', person, 'id');
-    // In a save it would be null.
-    at('persons.deathDay', person, 'deathDay');
-    for (const [i, [name, set]] of spoil.entries()) {
-      const restore = set();
-      handler.handle({ t: 'pack', rid: i });
-      expect(sent.at(-1), name).toMatchObject({ t: 'reply', rid: i, ok: false, unfit: 'damaged' });
-      restore();
-    }
-  });
-
-  it('calls too large, and not damaged, a world whose save would be too long to open', async () => {
-    const sent: FromWorker[] = [];
-    const handler = createSimHandler((m) => sent.push(m), undefined, 100_000);
-    handler.handle({ t: 'new', options: OPTIONS, player: null });
-    handler.handle({ t: 'pack', rid: 1 });
-    await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false, unfit: 'tooLarge' }));
-    const { copy, written } = await rescued({ handler, sent, ticks: () => [] });
-    expect(copy).toMatchObject({ isDamaged: false, problems: [expect.stringContaining('100000')] });
-    expect(Object.keys(written)[0]).toBe('damaged');
-  });
-
-  it('says that it could not, and not that the world is damaged, when the save cannot be compressed', async () => {
-    const sent: FromWorker[] = [];
-    const handler = createSimHandler((m) => sent.push(m), () => Promise.reject(new Error('no memory')));
-    handler.handle({ t: 'new', options: OPTIONS, player: null });
-    handler.handle({ t: 'pack', rid: 1 });
-    await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ ok: false, unfit: 'failed', problems: ['Error: no memory'] }));
-  });
-
-  it('leaves in the copy a word for what cannot be written', async () => {
-    const s = started();
-    const world = s.handler.world!;
-    const [a, b] = world.companyIds as [number, number];
-    Object.assign(world.companies[a]!, { itself: world.companies[a] });
-    Object.assign(world.companies[b]!, { ceoId: undefined });
-    const { written } = await rescued(s);
-    expect(written).toMatchObject({ companies: { [a]: expect.stringContaining('TypeError'), [b]: { ceoId: 'undefined' } } });
-  });
-
-  /** The marked copy of the game under way, and what is written in it. */
-  async function rescued({ handler, sent }: ReturnType<typeof setup>) {
-    handler.handle({ t: 'rescue', rid: 90 });
-    const answer = () => sent.find((m) => m.t === 'reply' && m.rid === 90);
-    await vi.waitFor(() => expect(answer()).toMatchObject({ ok: true }));
-    const copy = (answer() as { value: RescueCopy }).value;
-    const file = new Blob([copy.data]);
-    return { copy, file, written: JSON.parse(gunzipSync(new Uint8Array(copy.data)).toString()) as Record<string, unknown> };
-  }
-
-  it('gives a marked copy of a world it refuses to pack, which says what is wrong and holds all the rest', async () => {
-    const s = started();
-    const world = s.handler.world!;
-    world.cash[world.companyIds[0]!]! += 1;
-    const { copy, file, written } = await rescued(s);
-    expect(copy).toMatchObject({ isDamaged: true, dateIso: '2027-01-01', problems: [expect.stringContaining('cash')] });
-    const { damaged, ...rest } = written;
-    expect(Object.keys(written)[0]).toBe('damaged');
-    expect(damaged).toEqual({ problems: copy.problems, day: world.day, broken: null, app: expect.any(String), realNames: false });
-    expect(rest).toEqual(JSON.parse(JSON.stringify(world)));
-    await expect(importFromFile(file)).rejects.toMatchObject({ name: 'SaveError', code: 'damaged' });
-    // It is only looked at: the game goes on.
-    s.handler.handle({ t: 'speed', speed: 'max' });
-    expect(s.handler.running).toBe(true);
-  });
-
-  it('gives a marked copy of a world that has stopped half way through a day, with the reason', async () => {
-    const s = started();
-    s.handler.handle({ t: 'speed', speed: 'max' });
-    Object.assign(s.handler.world!, { macro: null });
-    expect(() => s.handler.runSlice(2000, clock(1))).toThrow();
-    s.handler.handle({ t: 'pack', rid: 1 });
-    // The game says so in another way: it is not a world found damaged while saving.
-    expect(s.sent.at(-1)).not.toHaveProperty('unfit');
-    const { written } = await rescued(s);
-    expect(written).toMatchObject({ macro: null, damaged: { broken: expect.stringContaining('TypeError') } });
-  });
-
-  it('keeps in the copy the numbers that JSON does not know, even when the day itself is one', async () => {
-    const s = started();
-    const world = s.handler.world!;
-    const [a, b] = world.companyIds as [number, number];
-    world.companies[a]!.revenueM = NaN;
-    world.companies[b]!.revenueM = -Infinity;
-    world.day = NaN;
-    const { copy, written } = await rescued(s);
-    expect(copy.dateIso).toBe('');
-    expect(written).toMatchObject({
-      day: 'NaN', companies: { [a]: { revenueM: 'NaN' }, [b]: { revenueM: '-Infinity' } },
-    });
-  });
-
-  it('calls damaged a world that cannot even be checked', () => {
-    const { handler, sent } = started();
-    Object.assign(handler.world!, { rounds: null });
-    handler.handle({ t: 'pack', rid: 1 });
-    expect(sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false, unfit: 'damaged', problems: [expect.any(String)] });
-  });
-
-  it('gives a copy of a world whose text is too long for a save', async () => {
-    const s = started();
-    // As the browser does with a text longer than it can hold: a save is one text, the copy is made in pieces.
-    const stringify = vi.spyOn(JSON, 'stringify').mockImplementation(() => {
-      throw new RangeError('Invalid string length');
-    });
-    s.handler.handle({ t: 'pack', rid: 1 });
-    stringify.mockRestore();
-    const why = ['RangeError: Invalid string length'];
-    expect(s.sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false, unfit: 'tooLarge', problems: why });
-    expect((await rescued(s)).copy.problems).toEqual(why);
-  });
-
-  describe('with real names', () => {
-    function named() {
-      const s = setup();
-      const w = createWorld(loadDataPack(rawFittizioIt), OPTIONS);
-      const at = (n: number) => ({
-        id: `z${n}`, name: `Zorblax ${n}`, shortName: `Zorblax ${n}`, sectorId: null, city: null, logo: n % 2 === 0 ? null : `logos/z${n}.svg`,
-      });
-      overlayIdentities(w, {
-        packId: 'prova', title: 'Prova', companies: [0, 1, 2, 3].map(at),
-        people: [{ id: 'q', firstName: 'Quixo', lastName: 'Brambazza', sex: null, roles: [{ companyId: 'z0', kind: 'ceo' }] }],
-      });
-      s.handler.handle({ t: 'load', world: w });
-      return s;
-    }
-
-    it('packs a world and gives it back with them', async () => {
-      const { handler, sent } = named();
-      const { identities } = handler.world!;
-      expect(Object.keys(identities!.companies).length).toBeGreaterThan(0);
-      handler.handle({ t: 'pack', rid: 1 });
-      await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: true }));
-      const other = setup();
-      other.handler.handle({ t: 'load', world: new Blob([(sent.at(-1) as { value: PackedWorld }).value.data]) });
-      await vi.waitFor(() => expect(other.handler.world).not.toBeNull());
-      expect(other.handler.world!.identities).toEqual(identities);
-    });
-
-    it.each([
-      ['of nobody', (x: Identities) => void x.personIds.push(NaN)],
-      ['without the name drawn', (x: Identities) => void delete x.drawnNames[Number(Object.keys(x.companies)[0])]],
-      ['of no shape', (x: Identities) => void Object.assign(x, { taken: null })],
-    ])('refuses to pack a world with identities %s, whose save would not open', (_, spoil) => {
-      const { handler, sent } = named();
-      spoil(handler.world!.identities!);
-      handler.handle({ t: 'pack', rid: 1 });
-      expect(sent.at(-1)).toMatchObject({ rid: 1, ok: false, unfit: 'damaged', problems: [expect.stringContaining('identities')] });
-    });
-
-    it('says in the copy of a damaged world that there are real names in it', async () => {
-      const s = named();
-      expect((await rescued(s)).written).toMatchObject({
-        damaged: { realNames: true }, identities: JSON.parse(JSON.stringify(s.handler.world!.identities)),
-      });
-      expect((await rescued(started())).written).toMatchObject({ damaged: { realNames: false } });
-    });
-  });
-
-  it('has nothing to rescue without a game', () => {
-    const { handler, sent } = setup();
-    handler.handle({ t: 'rescue', rid: 1 });
-    expect(sent).toMatchObject([{ t: 'reply', rid: 1, ok: false }]);
-  });
-
-  it('has a copy that the compiler does not let into the saves', () => {
-    // @ts-expect-error -- a copy of a damaged game is not a world ready to be stored
-    const store = (copy: RescueCopy) => writePacked('id', 'auto', copy, '');
-    expect(store).toBeTypeOf('function');
+    expect(sent.at(-1)).toMatchObject({ t: 'reply', rid: 1, ok: false });
   });
 
   it('refuses a file that is not a save, leaving the game as it was', async () => {
@@ -477,15 +272,13 @@ describe('sim handler', () => {
     handler.handle({ t: 'speed', speed: 'max' });
     handler.handle({ t: 'load', world: json });
     expect(handler.speed).toBe(0);
-    expect(serialize(handler.world!)).toBe(json);
+    expect(JSON.stringify(handler.world)).toBe(json);
   });
 
   it.each([
     ['corrupt', 'not json'],
     ['tooNew', { version: 99 }],
     ['invalid', {}],
-    // Whatever else is in it: it is not even brought up to the current shape.
-    ['damaged', { damaged: {}, version: 1 }],
   ])('refuses a %s save with its code, keeping the game under way', (code, save) => {
     const { handler, sent } = started();
     const { world } = handler;

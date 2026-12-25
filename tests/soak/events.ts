@@ -20,8 +20,8 @@ export interface Raid {
   onDone?: (kind: EventKind) => void;
   /**
    * Where a board decides the matter (a change of CEO, a dividend, the course), how they go about
-   * it: `seat` buys the fifth that gives one head there, `majority` what gives most of the heads:
-   * enough fifths of a small board, or just more than half of the shares. Without it they buy what lets them ask, as in the
+   * it: `seat` buys the fifth that gives one head there, `majority` enough fifths for most of the
+   * heads, as far as a company can be bought. Without it they buy what lets them ask, as in the
    * assembly, and leave the board to decide.
    */
   board?: 'seat' | 'majority';
@@ -31,8 +31,6 @@ export interface Raid {
 const KEPT_YEARS = 5, LEAST: Cents = 20_000_00;
 /** Companies being bought, or waiting for the vote, at any time. */
 const AT_ONCE = 6;
-/** The same for who first buys a hundredth of each, to see its CEO from within. */
-const SCOUTED = 12;
 /** Rounds of offers after which they give up buying more. */
 const TRIES = 12;
 /** What they offer for a share relative to their estimate, first and at most, and the rise at each try. */
@@ -52,12 +50,6 @@ const VOTE_DAYS = 200;
 const GOAL: Record<EventKind, number> = { replaceCeo: 0.15, dividend: 0.11, seekSale: 0.7, liquidation: 0.7, course: 0.11 };
 /** The matters a board decides where somebody sits on it. */
 const OF_THE_BOARD: readonly EventKind[] = ['replaceCeo', 'dividend', 'course'];
-/** The matters that need two thirds of the shares, which the others seldom give, and the part that decides them alone. */
-const ALONE: readonly EventKind[] = ['seekSale', 'liquidation'], ENOUGH = 0.667;
-/** Days they go on buying for that before they ask all the same. */
-const BUYING_DAYS = 120;
-/** Stars, at most, of a CEO that others too would remove, and the part of a company they buy first, to see them from within. */
-const POOR = 2, SCOUT = 0.01;
 /** News read back at each look: more than a week brings. */
 const NEWS_READ = 300;
 /** Largest part of net worth, at the highest price, put in one company: more where it must be bought nearly whole. */
@@ -66,26 +58,14 @@ const PART: Record<EventKind, number> = { replaceCeo: 0.3, dividend: 0.9, seekSa
 const middle = ({ low, high }: Estimate) => Math.sqrt(Math.max(0, low) * Math.max(0, high));
 const center = (s: { low: number; high: number }) => (s.low + s.high) / 2;
 
-/** Whether whoever leads the company cannot be removed: they own most of it, or sit there with most of its board. */
-function holdsOn({ ceo, holders, governance }: CompanyView): boolean {
-  if (ceo === null) return true;
-  const { board } = governance!;
-  if (board === null) return (holders.find(({ holderId }) => holderId === ceo.id)?.stake ?? 0) >= 0.4;
-  const theirs = board.seats.filter(({ person, principal }) => person.id === ceo.id || principal?.id === ceo.id).length;
-  return theirs >= board.seats.length / 2;
-}
-
 /** Whether the event would be worth causing in that company, by what an outsider sees. */
-function suits(kind: EventKind, row: CompanyRow, view: CompanyView, lenient: boolean, alone: boolean): boolean {
+function suits(kind: EventKind, row: CompanyRow, view: CompanyView, lenient = false): boolean {
   const { ceo, qualityStars, cash, profitY } = view;
   const value = middle(row.valuation);
   switch (kind) {
+    // A poor name that is mostly the fault of whoever leads it.
     case 'replaceCeo':
-      if (ceo === null || qualityStars === null || center(ceo.stars) > POOR) return false;
-      // With most of the board: a poor name that is mostly the fault of whoever leads it. Otherwise where the others
-      // may vote for it: a board looks at a poor CEO only if sales shrink too (R71), and whoever has more than half
-      // of the shares has the board (R81).
-      return alone ? center(qualityStars) >= 2.5 : row.growthTrend === 'shrinking' && !holdsOn(view);
+      return ceo !== null && qualityStars !== null && center(ceo.stars) <= 2 && center(qualityStars) >= 2.5;
     // Money that could come out, large for the price.
     case 'dividend':
       // Since the pay of those at the top is in the accounts, small companies with a profit and cash to spare
@@ -93,8 +73,7 @@ function suits(kind: EventKind, row: CompanyRow, view: CompanyView, lenient: boo
       return profitY !== null && cash !== null
         && profitY.low > (lenient ? 0.01 : 0.03) * value && cash.low > (lenient ? 0.03 : 0.05) * value;
     case 'liquidation':
-      // As for a dividend: where none has turned up for half a year, a little less will do.
-      return cash !== null && middle(cash) > (lenient ? 0.6 : 0.9) * value;
+      return cash !== null && middle(cash) > 0.9 * value;
     // A company that others would pay more for.
     case 'seekSale':
       return qualityStars !== null && center(qualityStars) >= 3.5;
@@ -136,12 +115,9 @@ export const eventRaider = ({ kinds, patience, onDone = () => {}, board }: Raid)
     if (board === undefined || !OF_THE_BOARD.includes(kind) || seats === 0) return GOAL[kind];
     const { stakePerSeat } = rulesView(w);
     const size = view.governance!.board!.size;
-    // Most of the heads come with the fifths that make them or with more than half of the shares, whichever is less.
-    const wanted = board === 'majority' ? Math.min((Math.floor(size / 2) + 1) * stakePerSeat, 0.5) : stakePerSeat;
-    return Math.max(GOAL[kind], wanted + 0.002);
+    const heads = board === 'majority' ? Math.min(Math.floor(size / 2) + 1, Math.floor(0.8 / stakePerSeat)) : 1;
+    return Math.max(GOAL[kind], heads * stakePerSeat + 0.002);
   };
-  /** They hope that the others will vote a CEO out: they look at many from within before they buy enough to ask. */
-  const scouts = board === undefined && kinds.includes('replaceCeo');
   return (w: World, me: Id): void => {
     const { livingM, salaryM, lifestyle } = characterView(w, me)!;
     if (lifestyle !== 0) applyCommand(w, { c: 'setLifestyle', level: 0 });
@@ -184,9 +160,6 @@ export const eventRaider = ({ kinds, patience, onDone = () => {}, board }: Raid)
       } else if (!isSelling(companyId)) {
         // Refused below a tenth of the company, or while something forbids it.
         if (plan?.doneDay !== null) continue;
-        // Asked too early, with less than what decides alone, it would be rejected and rest for a year: first they buy.
-        const { sharesOutstanding } = companyView(w, me, companyId);
-        if (ALONE.includes(plan.kind) && shares < ENOUGH * sharesOutstanding && plan.tries < TRIES && day - plan.since <= BUYING_DAYS) continue;
         if (plan.kind !== 'course') applyCommand(w, { c: 'proposeMotion', companyId, kind: plan.kind });
         else {
           // Away from the course it holds: towards profit if it spends to grow, towards growth otherwise.
@@ -218,20 +191,14 @@ export const eventRaider = ({ kinds, patience, onDone = () => {}, board }: Raid)
       const known = plans[row.id];
       const worth = middle(row.valuation);
       if (worth <= 0 || offered.has(row.id)) continue;
-      if (known === undefined ? begun >= (scouts ? SCOUTED : AT_ONCE) : known.tries >= TRIES || known.doneDay !== null) continue;
+      if (known === undefined ? begun >= AT_ONCE : known.tries >= TRIES || known.doneDay !== null) continue;
       const affordable = (kind: EventKind) => GOAL[kind] * OFFER.last * worth <= PART[kind] * middle(netWorth);
       if (known === undefined && !kinds.some(affordable)) continue;
       const view = companyView(w, me, row.id);
-      // From within they see closer: a CEO who is not that poor would not be voted out, and they leave.
-      const scouting = scouts && row.myStake < SCOUT;
-      if (scouts && known?.kind === 'replaceCeo' && !scouting && (view.ceo === null || center(view.ceo.stars) > POOR)) {
-        Object.assign(known, { tries: TRIES, since: -Infinity });
-        continue;
-      }
-      const kind = known?.kind ?? kinds.find((k) => affordable(k) && suits(k, row, view, idle > IDLE_WEEKS, board !== undefined));
+      const kind = known?.kind ?? kinds.find((k) => affordable(k) && suits(k, row, view, idle > IDLE_WEEKS));
       if (kind === undefined || view.dealFrozen) continue;
       const total = view.sharesOutstanding;
-      let need = Math.ceil(((kind === 'replaceCeo' && scouting ? SCOUT : goalOf(w, kind, view)) - row.myStake) * total);
+      let need = Math.ceil((goalOf(w, kind, view) - row.myStake) * total);
       if (need <= 0) continue;
       const plan = (plans[row.id] ??= { kind, since: day, tries: 0, doneDay: null, selling: 0 });
       if (known === undefined) begun += 1;

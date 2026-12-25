@@ -3,14 +3,13 @@
  * for shareholders and, a quarter late, for everyone once it is listed. Looking
  * changes nothing: the errors come from `hash01`, never from `world.rng`.
  */
-import { abilityOf } from './abilities';
 import { quarterStart, yearsBetween, ymd } from './calendar';
-import { companiesOf, stake } from './captable';
+import { stake } from './captable';
 import { balance } from './ledger';
 import { hash01, randNormal } from './rng';
 import { rolesOf } from './roles';
 import { WORLD } from './types';
-import type { Ability, Access, Cents, Company, Day, Estimate, Field, Id, Trend, World } from './types';
+import type { Access, Cents, Company, Day, Estimate, Field, Id, Trend, World } from './types';
 import { annualProfit, annualRevenue, revenueByYear, staffFromOutside, trueValuation } from './valuation';
 
 /** Position of each field in the hash behind its error. */
@@ -329,7 +328,7 @@ export function skillStars(w: World, observerId: Id, personId: Id): { low: numbe
   // The player is told their own skill. Nobody else knows theirs: what they do with
   // it (a vote on their own removal, for one) would give the truth away to who watches.
   if (person !== undefined && self && personId === w.playerId) {
-    const own = onScale(toHalfStars(1 + 4 * abilityOf(w, personId, 'lead').now));
+    const own = onScale(toHalfStars(1 + 4 * person.skill));
     return { low: own, high: own };
   }
   // They see themself as anybody who has long been beside them would.
@@ -343,35 +342,7 @@ export function skillStars(w: World, observerId: Id, personId: Id): { low: numbe
   // An opinion lasts: drawn again from time to time, it would give the truth away
   // to whoever remembers, and prices that follow it would jump for no reason.
   const u = 2 * hash01(w.seed, eyes, personId, PERSON_INDEX, level) - 1;
-  return starRange(person === undefined ? AVERAGE_SKILL : abilityOf(w, personId, 'lead').now, u, starsHalfWidth(w, level));
-}
-
-export interface StarRange {
-  low: number;
-  high: number;
-}
-
-/** A person's ability as a range of stars, as far as the observer can tell. */
-// STUB Task 3
-export const abilityStars: (w: World, observerId: Id, personId: Id, ability: Ability) => StarRange = skillStars;
-
-/** How sure an opinion of a person is: it tells how close the observer looks, never anything of the figures. */
-export type Sureness = 'uncertain' | 'good' | 'well' | 'exact';
-
-/** `at`: the middle of the range; `upTo`: that of the potential, never less than `at`. Both by half stars. */
-export interface AbilityView {
-  ability: Ability;
-  at: number;
-  upTo: number;
-  sureness: Sureness;
-}
-
-// STUB Task 3
-export function abilityView(w: World, observerId: Id, personId: Id, ability: Ability): AbilityView {
-  const { low, high } = abilityStars(w, observerId, personId, ability);
-  const at = toHalfStars((low + high) / 2);
-  const isOwn = observerId === personId && personId === w.playerId;
-  return { ability, at, upTo: at, sureness: isOwn ? 'exact' : 'uncertain' };
+  return starRange(person?.skill ?? AVERAGE_SKILL, u, starsHalfWidth(w, level));
 }
 
 /** The company's quality or its CEO's skill as a range of 1 to 5 stars, at least one star wide. */
@@ -387,31 +358,4 @@ export function stars(
   const eyes = level === LEVEL.outsider && observerId === w.playerId ? WORLD : observerId;
   const u = 2 * hash01(w.seed, eyes, c.id, QUALITY_INDEX, c.id, level) - 1;
   return starRange(c.quality, u, starsHalfWidth(w, level));
-}
-
-/** The single figure a range is ranked by: its geometric middle. */
-export const middle = ({ low, high }: Estimate) => Math.sqrt(low * high);
-
-/**
- * What everybody can tell a person is worth: their cash plus their stakes at the public
- * values that `valueOf` gives; `rank` takes the middle of each. The league tables show it,
- * and it is what is remembered of the dead.
- */
-export function publicNetWorth(
-  w: World,
-  personId: Id,
-  valueOf: (companyId: Id) => Estimate,
-): { value: Estimate; rank: number } {
-  const cash = balance(w, personId);
-  let [low, high, rank] = [cash, cash, cash];
-  for (const companyId of companiesOf(w, personId)) {
-    const value = valueOf(companyId);
-    const part = stake(w, companyId, personId);
-    low += part * value.low;
-    high += part * value.high;
-    rank += part * middle(value);
-  }
-  // Rounded, or the ends would give away the exact cash.
-  const rough = (x: number) => Number(x.toPrecision(2));
-  return { value: { low: rough(low), high: rough(high), exact: false }, rank };
 }

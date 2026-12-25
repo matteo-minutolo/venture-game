@@ -1,6 +1,6 @@
 /**
- * A world as text and back. A saved world is its JSON and nothing else, with the parts
- * that repeat themselves written shorter (see columns.ts); what is read is brought up to the current shape and checked before anyone plays it.
+ * A world as text and back. A saved world is its JSON and nothing else; what is
+ * read is brought up to the current shape and checked before anyone plays it.
  *
  * When the shape of `World` changes after saves are in players' hands:
  * 1. raise `SAVE_VERSION` by one;
@@ -10,17 +10,14 @@
  * A change of the data pack's schema needs a migration of `raw.pack` as well.
  * Migrations are never edited nor removed once released.
  */
-import { packColumns, unpackColumns } from './columns';
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
-import { toFiveAbilities } from './migrations/abilities';
-import { toLongShape } from './migrations/long';
 import { toTeamShape } from './migrations/team';
-import { damageIn, isRecord } from './saveDamage';
-import type { World } from './types';
+import { THRESHOLDS } from './governance';
+import type { Motion, VoidWhy, World } from './types';
 import { upgradeLoaded } from './upgrade';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 7;
 
 /** From version n to n + 1. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- old shapes have no type
@@ -181,42 +178,22 @@ export const migrations: Record<number, (raw: any) => any> = {
    * it is opened, once, as the engine decides (see `upgrade.ts`). And the work on a product
    * is kept apart from the idea, for it to fade: not in a game begun before, which keeps
    * its numbers and whose products are taken as they are.
-   *
-   * What fame brings in sales is a table by stars, where it was so much a month for each
-   * point of fame up to a level: such a game gets the table that says the same as its own
-   * numbers. Its gains of fame do not shrink towards the top.
-   *
-   * And a world is fit to last for centuries: see `migrations/long.ts`.
    */
   6: (raw) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
     const companies = Object.entries<any>(raw.companies).map(([id, c]) => [id, { polish: 0, ...c }]);
-    const { team, fame } = raw.pack.params;
-    const { fameGrowth, fameGrowthUpTo, ...others } = team.effects;
-    const effects = { productFadeM: 0, ...others };
-    // Absent in a game from before version 6, which the step above has just given a table of nothing.
-    if (fameGrowth !== undefined) {
-      effects.fameSalesY = [0, 0.25, 0.5, 0.75, 1].map((level) => (1 + fameGrowth * Math.min(level, fameGrowthUpTo)) ** 12 - 1);
-    }
-    return toLongShape({
+    const { team } = raw.pack.params;
+    const effects = { productFadeM: 0, ...team.effects };
+    return {
       ...raw,
       companies: Object.fromEntries(companies),
-      pack: { ...raw.pack, params: { ...raw.pack.params, team: { ...team, effects }, fame: { gainsShrinkAbove: 0.6, gainAtTop: 1, ...fame } } },
-    });
+      pack: { ...raw.pack, params: { ...raw.pack.params, team: { ...team, effects } } },
+    };
   },
-  /**
-   * 8: people have five abilities, and a potential for each, that come from who they are and grow
-   * with what they do. Everybody in a game begun before keeps for ever the one they had, which
-   * counts for every post: its companies go on as they would have (see `migrations/abilities.ts`).
-   */
-  7: toFiveAbilities,
 };
 
-/**
- * `corrupt`: not a save at all; `tooNew`: from a later game; `invalid`: a save that cannot be
- * played; `damaged`: the marked copy of a game that went wrong (see `serializeDamaged`).
- */
-export type SaveErrorCode = 'corrupt' | 'tooNew' | 'invalid' | 'damaged';
+/** `corrupt`: not a save at all; `tooNew`: from a later game; `invalid`: a save that cannot be played. */
+export type SaveErrorCode = 'corrupt' | 'tooNew' | 'invalid';
 
 export class SaveError extends Error {
   constructor(
@@ -232,81 +209,14 @@ export class SaveError extends Error {
 const MAX_DETAILS = 10;
 
 export function serialize(w: World): string {
-  return JSON.stringify({ ...packColumns(w), version: SAVE_VERSION });
+  return JSON.stringify({ ...w, version: SAVE_VERSION });
 }
 
-/** What a copy of a damaged game says of itself, before the world. */
-export interface DamageReport {
-  problems: string[];
-  day: number;
-  /** The error the simulation stopped on, half way through a day; null if it did not. */
-  broken: string | null;
-  /** Which build of the game made it. */
-  app: string;
-  /** It holds names from a file of the player's: to be kept private. */
-  realNames: boolean;
-}
+type Kind = 'integer' | 'record' | 'array' | 'integerOrNull' | 'recordOrNull';
 
-/** How the text of such a copy begins, for it to be known without reading it all. */
-export const DAMAGED_MARK = '{"damaged":';
-
-/** About how many characters are put together at a time. */
-const PIECE = 1_000_000;
-
-/**
- * The JSON of a world that is not fit for a save, marked so that `deserialize` refuses it: it is
- * only for whoever looks into what went wrong. Nothing goes unsaid: what JSON does not know, as NaN,
- * is written as text, and in place of an entry that cannot be written there is the reason. It is made
- * in pieces, since the text of a whole world may be longer than the browser can hold.
- */
-export function serializeDamaged(w: World, report: DamageReport): Blob {
-  const pieces: Blob[] = [];
-  let piece = '';
-  const write = (text: string) => {
-    piece += text;
-    if (piece.length < PIECE) return;
-    pieces.push(new Blob([piece]));
-    piece = '';
-  };
-  const json = (value: unknown): string => {
-    try {
-      return JSON.stringify(value, (_, x: unknown) =>
-        x === undefined || (typeof x === 'number' && !Number.isFinite(x)) ? String(x) : x);
-    } catch (error) {
-      return JSON.stringify(`not written: ${String(error)}`);
-    }
-  };
-
-  write(`${DAMAGED_MARK}${json(report)}`);
-  for (const [field, value] of Object.entries({ ...w, version: SAVE_VERSION })) {
-    write(`,${JSON.stringify(field)}:`);
-    if (Array.isArray(value)) {
-      write('[');
-      value.forEach((item, i) => write(`${i > 0 ? ',' : ''}${json(item)}`));
-      write(']');
-    } else if (isRecord(value)) {
-      let separator = '';
-      write('{');
-      for (const [key, item] of Object.entries(value)) {
-        write(`${separator}${JSON.stringify(key)}:${json(item)}`);
-        separator = ',';
-      }
-      write('}');
-    } else {
-      write(json(value));
-    }
-  }
-  write('}');
-  return new Blob([...pieces, piece]);
-}
-
-type Kind = 'integer' | 'positive' | 'record' | 'array' | 'integerOrNull' | 'recordOrNull';
-
-/** All but what a world may do without: `identities` has a check of its own. */
-const SHAPE: Record<Exclude<keyof World, 'identities'>, Kind> = {
+const SHAPE: Record<keyof World, Kind> = {
   version: 'integer',
   seed: 'integer',
-  scale: 'positive',
   pack: 'record',
   day: 'integer',
   startDay: 'integer',
@@ -315,8 +225,6 @@ const SHAPE: Record<Exclude<keyof World, 'identities'>, Kind> = {
   cash: 'record',
   persons: 'record',
   families: 'record',
-  past: 'record',
-  careers: 'record',
   roles: 'record',
   talent: 'array',
   companies: 'record',
@@ -342,9 +250,11 @@ const SHAPE: Record<Exclude<keyof World, 'identities'>, Kind> = {
   attention: 'record',
 };
 
+const isRecord = (x: unknown): x is Record<string, unknown> =>
+  typeof x === 'object' && x !== null && !Array.isArray(x);
+
 const IS: Record<Kind, (x: unknown) => boolean> = {
   integer: Number.isSafeInteger,
-  positive: (x) => Number.isFinite(x) && (x as number) > 0,
   record: isRecord,
   array: Array.isArray,
   integerOrNull: (x) => x === null || Number.isSafeInteger(x),
@@ -386,6 +296,160 @@ function migrate(save: Record<string, unknown>): Record<string, unknown> {
   return raw;
 }
 
+const isFiniteField = (record: unknown, field: string) =>
+  isRecord(record) && Number.isFinite(record[field]);
+
+const AREAS = ['finance', 'operations', 'commercial', 'product'];
+const SEAT_KINDS = ['stake', 'investor', 'independent'];
+
+/** The same for who works in a company and who sits on its board, which the checks of the posts walk through. */
+function teamDamage(
+  what: string,
+  company: Record<string, unknown>,
+  problems: string[],
+  numbers: (what: string, record: unknown, fields: string[]) => void,
+): void {
+  numbers(what, company, ['ceoSinceDay', 'ceoPayM', 'courseSinceDay']);
+  const { execs, board, grants } = company;
+  if (!Array.isArray(grants)) problems.push(`${what}.grants: not a list`);
+  else grants.forEach((grant: unknown, i) => numbers(`${what}.grants.${i}`, grant, ['day', 'shares']));
+  if (!isRecord(execs)) problems.push(`${what}.execs: not a record`);
+  else {
+    for (const area of AREAS) {
+      const exec = execs[area];
+      if (exec === null) continue;
+      if (!isRecord(exec)) problems.push(`${what}.execs.${area}: neither empty nor held`);
+      else numbers(`${what}.execs.${area}`, exec, ['personId', 'sinceDay', 'salaryM']);
+    }
+  }
+  if (board === null) return;
+  if (!isRecord(board)) {
+    problems.push(`${what}.board: neither null nor a board`);
+    return;
+  }
+  numbers(`${what}.board`, board, ['size']);
+  if (board.chairId !== null && !Number.isFinite(board.chairId)) problems.push(`${what}.board.chairId: neither null nor a person`);
+  const lists = { seats: ['personId', 'sinceDay'], investorRights: ['holderId', 'roundId', 'shares', 'sinceDay'] };
+  for (const [list, fields] of Object.entries(lists)) {
+    const entries = board[list];
+    if (!Array.isArray(entries)) problems.push(`${what}.board.${list}: not a list`);
+    else entries.forEach((entry: unknown, i) => numbers(`${what}.board.${list}.${i}`, entry, fields));
+  }
+  if (!Array.isArray(board.seats)) return;
+  board.seats.forEach((seat: unknown, i) => {
+    if (!isRecord(seat)) return;
+    if (!SEAT_KINDS.includes(seat.kind as string)) problems.push(`${what}.board.seats.${i}.kind: no such kind of seat`);
+    if (seat.holderId !== null && !Number.isFinite(seat.holderId)) {
+      problems.push(`${what}.board.seats.${i}.holderId: neither null nor a holder`);
+    }
+  });
+}
+
+/** Whether a round offers a seat on the board, and who asks for it. */
+function roundDamage(what: string, round: Record<string, unknown>, problems: string[]): void {
+  const { seatOffered, seatRequests } = round;
+  if (typeof seatOffered !== 'boolean') problems.push(`${what}.seatOffered: neither true nor false`);
+  if (!Array.isArray(seatRequests)) problems.push(`${what}.seatRequests: not a list`);
+  else {
+    seatRequests.forEach((holderId: unknown, i) => {
+      if (!Number.isFinite(holderId)) problems.push(`${what}.seatRequests.${i}: not a holder`);
+    });
+  }
+}
+
+const MOTION_STATES: readonly Motion['status'][] = ['open', 'passed', 'rejected', 'void'];
+const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty'];
+
+/** Which body votes a motion, from when, and what a Chair and the directors may have done to it. */
+function motionDamage(
+  what: string,
+  motion: Record<string, unknown>,
+  problems: string[],
+  numbers: (what: string, record: unknown, fields: string[]) => void,
+): void {
+  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows } = motion;
+  if (playerKnows !== undefined && playerKnows !== true) problems.push(`${what}.playerKnows: not true`);
+  if (asked !== undefined) {
+    if (!isRecord(asked)) problems.push(`${what}.asked: not a record`);
+    else numbers(`${what}.asked`, asked, Object.keys(asked).length === 1 ? ['day'] : ['day', 'course']);
+  }
+  if (body !== 'assembly' && body !== 'board') problems.push(`${what}.body: neither the assembly nor the board`);
+  if (typeof kind !== 'string' || !Object.hasOwn(THRESHOLDS, kind)) problems.push(`${what}.kind: not a kind of motion`);
+  if (!MOTION_STATES.includes(status as Motion['status'])) problems.push(`${what}.status: not a state of a motion`);
+  if (!isRecord(votes)) problems.push(`${what}.votes: not a record`);
+  else {
+    for (const [voter, vote] of Object.entries(votes)) {
+      if (vote !== 'yes' && vote !== 'no') problems.push(`${what}.votes.${voter}: neither yes nor no`);
+    }
+  }
+  if (!isRecord(payload)) problems.push(`${what}.payload: not a record`);
+  else numbers(`${what}.payload`, payload, Object.keys(payload));
+  if (voidWhy !== undefined && !VOID_REASONS.includes(voidWhy as VoidWhy)) problems.push(`${what}.voidWhy: not a reason`);
+  numbers(what, motion, ['votingFromDay', 'order']);
+  if (typeof deferredOnce !== 'boolean') problems.push(`${what}.deferredOnce: neither true nor false`);
+  if (!Array.isArray(backers)) problems.push(`${what}.backers: not a list`);
+  else {
+    backers.forEach((personId: unknown, i) => {
+      if (!Number.isFinite(personId)) problems.push(`${what}.backers.${i}: not a person`);
+    });
+  }
+}
+
+/**
+ * Damage inside the fields that `checkInvariants` does not look for, and that
+ * would otherwise show only while playing, or not at all. `raw` has the shape of
+ * `SHAPE` and a valid pack.
+ */
+function damageIn(w: World): string[] {
+  const problems: string[] = [];
+  const numbers = (what: string, record: unknown, fields: string[]) => {
+    for (const field of fields) {
+      if (!isFiniteField(record, field)) problems.push(`${what}.${field}: not a number`);
+    }
+  };
+  numbers('rng', w.rng, ['a', 'b', 'c', 'd']);
+  for (const field of ['a', 'b', 'c', 'd'] as const) {
+    if (Number.isFinite(w.rng[field]) && !Number.isInteger(w.rng[field])) {
+      problems.push(`rng.${field}: not an integer`);
+    }
+  }
+  numbers('macro', w.macro, ['sentiment', 'growth', 'rate']);
+  for (const { id } of w.pack.sectors) numbers(`markets.${id}`, w.markets[id], ['size', 'growth', 'heat', 'mood']);
+  for (const [key, posts] of Object.entries<unknown>(w.roles)) {
+    if (!Array.isArray(posts)) problems.push(`roles.${key}: not a list`);
+    else posts.forEach((role: unknown, i) => numbers(`roles.${key}.${i}`, role, ['personId', 'companyId', 'sinceDay']));
+  }
+  for (const [key, company] of Object.entries<unknown>(w.companies)) {
+    if (isRecord(company)) teamDamage(`companies.${key}`, company, problems, numbers);
+  }
+  for (const [key, round] of Object.entries<unknown>(w.rounds)) {
+    if (isRecord(round)) roundDamage(`rounds.${key}`, round, problems);
+  }
+  for (const [key, motion] of Object.entries<unknown>(w.motions)) {
+    if (isRecord(motion)) motionDamage(`motions.${key}`, motion, problems, numbers);
+  }
+  // Written to every 1 January (see `stepFameYear`).
+  const career: unknown = w.player?.careerHistory;
+  if (w.player !== null && !Array.isArray(career)) problems.push('player.careerHistory: not a list');
+  else if (Array.isArray(career)) {
+    career.forEach((year: unknown, i) => numbers(`player.careerHistory.${i}`, year, ['day', 'fame', 'skill']));
+  }
+  for (const name of ['persons', 'companies', 'funds'] as const) {
+    for (const [key, entry] of Object.entries<unknown>(w[name])) {
+      if (!isRecord(entry) || entry.id !== Number(key)) {
+        problems.push(`${name}.${key}: not an entry with that id`);
+      }
+    }
+  }
+  const sectors = new Set(w.pack.sectors.map((s) => s.id));
+  for (const [key, company] of Object.entries<unknown>(w.companies)) {
+    if (isRecord(company) && !sectors.has(company.sectorId as string)) {
+      problems.push(`companies.${key}.sectorId: no such sector`);
+    }
+  }
+  return problems;
+}
+
 /**
  * Problems of the parsed world, the cheapest checks first; each step relies on those
  * before. A world brought up from `fromVersion` is completed by today's engine before
@@ -410,25 +474,9 @@ function problemsOf(raw: Record<string, unknown>, fromVersion: number): string[]
   }
 }
 
-/**
- * What would keep the save of a world from opening: to be asked before it takes the place of one
- * that opens. They are the checks that `deserialize` makes, on the world itself, which costs much
- * less than reading its text back. A test spoils every number there is to see that they agree.
- */
-export function problemsInSave(w: World): string[] {
-  return problemsOf(w as unknown as Record<string, unknown>, SAVE_VERSION);
-}
-
 /** The world of a save; throws `SaveError`. */
 export function deserialize(json: string): World {
   const save = parse(json);
-  // Before anything else: a migration could make it pass for a good one.
-  if (Object.hasOwn(save, 'damaged')) throw new SaveError('damaged');
-  try {
-    unpackColumns(save);
-  } catch (error) {
-    throw invalid([String(error)]);
-  }
   const fromVersion = save.version;
   const raw = migrate(save);
   // `migrate` has checked that it is a number.

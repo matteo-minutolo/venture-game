@@ -119,10 +119,7 @@ export function OfferAction({ view, row, position, rules, fresh, onDone }: Actio
       )}
       {view.dealFrozen && <Frozen />}
       {!view.dealFrozen && (free.length > 0 || lost !== null) && (
-        <ActionForm
-          submit={t.offer} proposal={proposal} onDone={(done) => onDone(done, true)}
-          note={latest === undefined && t.offerNote}
-        >
+        <ActionForm submit={t.offer} proposal={proposal} onDone={(done) => onDone(done, true)}>
           <label className="choice">
             {t.seller}
             <select
@@ -173,6 +170,7 @@ export function OfferAction({ view, row, position, rules, fresh, onDone }: Actio
             }
             onValid={setPrice}
           />
+          {latest === undefined && <p className="action-note">{t.offerNote}</p>}
         </ActionForm>
       )}
     </>
@@ -236,10 +234,7 @@ export function ListingAction({ view, row, position, rules, fresh, onDone }: Act
       )}
       {view.dealFrozen && <Frozen />}
       {!view.dealFrozen && free > 0 && (
-        <ActionForm
-          submit={t.list} proposal={proposal} onDone={(done) => onDone(done, true)}
-          note={latest === undefined && t.listNote}
-        >
+        <ActionForm submit={t.list} proposal={proposal} onDone={(done) => onDone(done, true)}>
           <AmountInput
             label={t.shares}
             unit="shares"
@@ -262,6 +257,7 @@ export function ListingAction({ view, row, position, rules, fresh, onDone }: Act
             }
             onValid={setPrice}
           />
+          {latest === undefined && <p className="action-note">{t.listNote}</p>}
         </ActionForm>
       )}
     </>

@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { DEV_PORT, openWorld, runUntil, widenFont, widthOfFont } from './helpers';
+import { DEV_PORT, openWorld, runUntil } from './helpers';
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -52,7 +52,7 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   // The offer to the fund that holds a sixth: the confirmation shows the board it would leave.
   await button(page, 'Offri a un socio').click();
   await page.getByLabel('A chi').selectOption({ index: 1 });
-  await page.getByLabel('Numero di azioni').fill('225.000');
+  await page.getByLabel('Numero di azioni').fill('250.000');
   await page.getByLabel('Prezzo per azione').fill('180');
   await button(page, 'Fai l’offerta').click();
   const dialog = await expectWholeInWindow(page);
@@ -64,12 +64,12 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   await expect(preview).not.toContainText('Se il consiglio sta votando');
   await dialog.getByRole('button', { name: 'Conferma' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByTestId('action-panel')).toContainText(/Risponde entro il \d+ gen 2027\./);
+  await expect(page.getByTestId('action-panel')).toContainText('Risponde entro il 5 gen 2027.');
 
   // The fund accepts: the board is the one that was shown, and a notice says so without stopping time.
-  await runUntil(page, '2027-01-09', '2');
+  await runUntil(page, '2027-01-06', '2');
   await expect(page.getByTestId('seat-notice')).toContainText(`Hai un posto in più nel consiglio di ${company}: ora sono 3.`);
-  await expect(page.getByTestId('action-panel')).toContainText(/Possiedi [\d.]+ azioni \(57,\d%\)/);
+  await expect(page.getByTestId('action-panel')).toContainText('(60,3%)');
   await expect(governo).toContainText('Hai 3 posti in questo consiglio.');
   await expect(governo).toContainText('Fondatori 0, investitori 3, indipendenti 2');
   await expect(governo).toContainText('Maggioranza: investitori');
@@ -104,7 +104,7 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   const recent = page.getByTestId('recent-motion').filter({ hasText: company });
   await expect(recent).toContainText('Approvata');
   await expect(recent).toContainText('Chiusa il 1 apr 2027. Sì 3, no 0 su 5 consiglieri. Hai votato a favore.');
-  await expect(item).toHaveCount(0);
+  await expect(page.getByTestId('board-meetings')).toHaveCount(0);
 
   // Saved on the spot, with the vote just closed, and again once the new course is in force.
   await page.keyboard.press('Control+s');
@@ -136,8 +136,8 @@ test('a round subscribed with a seat asked for ends in a protected seat on the b
   const company = (await page.getByTestId('company-name').textContent())!;
   await expect(governo.getByText('Il tuo posto')).toHaveCount(0);
   const panel = page.getByTestId('action-panel');
-  // Seven tenths of what the company seeks: more than anybody else puts in.
-  await panel.getByLabel('Importo').fill('1.400.000');
+  // Six tenths of what the company seeks: nobody can end with more new shares.
+  await panel.getByLabel('Importo').fill('1.200.000');
   await panel.getByLabel('Chiedi un posto in consiglio').check();
   // The board before and after is shown in the confirmation: the button that leads there and the
   // confirmation itself are whole inside the smallest window.
@@ -180,35 +180,6 @@ test('a round subscribed with a seat asked for ends in a protected seat on the b
   const again = await openMine(page);
   await expect(again.getByTestId('board-seats').locator('li').filter({ hasText: 'Il tuo posto' })).toContainText('da investitore');
   expect(errors).toEqual([]);
-});
-
-test('with a wider font too, all that a round asks for can be pressed in the smallest window', async ({ page }) => {
-  await widenFont(page);
-  await openWorld(page, 'seatRound');
-  await openMine(page);
-  expect(await widthOfFont(page)).toBeCloseTo(1.15, 2);
-  expect(page.viewportSize()).toEqual({ width: 1280, height: 720 });
-  const panel = page.getByTestId('action-panel');
-  const subscribe = panel.getByRole('button', { name: 'Sottoscrivi' });
-  await panel.getByLabel('Chiedi un posto in consiglio').check();
-  // Too little for the seat, which is said; then enough.
-  await panel.getByLabel('Importo').fill('100.000');
-  await expect(panel.locator('.seat-warning')).toBeVisible();
-  await expect(subscribe).toBeInViewport({ ratio: 1 });
-  await panel.getByLabel('Importo').fill('1.200.000');
-  await expect(panel.locator('.seat-warning')).toHaveCount(0);
-  await expect(subscribe).toBeInViewport({ ratio: 1 });
-  // Without covering anything; and if there is more above it, as with real names, it stays in view all the same.
-  const bottom = async () => {
-    const { y, height } = (await subscribe.boundingBox())!;
-    return y + height;
-  };
-  expect(await bottom()).toBeLessThanOrEqual(690);
-  await page.setViewportSize({ width: 1280, height: 660 });
-  await expect(subscribe).toBeInViewport({ ratio: 1 });
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await subscribe.click();
-  await expectWholeInWindow(page);
 });
 
 test('in the stock market a small sale costs the seat and buying back wins it again; both confirmations fit the smallest window', async ({ page }) => {

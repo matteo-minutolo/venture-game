@@ -136,12 +136,6 @@ export function RoundAction({ round, position, rules, fresh, onDone }: ActionPro
         submit={t.subscribe}
         proposal={amount === null ? null : subscription(round, position.cash, amount, asksSeat, rules.stakePerSeat)}
         onDone={(done) => onDone(done, true)}
-        // The warning takes the place of the other: the confirmation says both.
-        note={isTooLittle ? (
-          <p className="seat-warning" role="status">
-            {fill(t.seatTooLittle, { part })}
-          </p>
-        ) : round.myCommitment === 0 && fill(t.roundShortNote, { part: partText(rules.roundMinFill) })}
       >
         <AmountInput
           label={t.amount}
@@ -157,6 +151,13 @@ export function RoundAction({ round, position, rules, fresh, onDone }: ActionPro
             </label>
           )}
         />
+        {isTooLittle && (
+          <p className="seat-warning" role="status">
+            {fill(t.seatTooLittle, { part })}
+          </p>
+        )}
+        {/* The warning takes its place, so that the button stays in the smallest window: the confirmation says both. */}
+        {round.myCommitment === 0 && !isTooLittle && <p className="action-note">{fill(t.roundShortNote, { part: partText(rules.roundMinFill) })}</p>}
       </ActionForm>
     </>
   );

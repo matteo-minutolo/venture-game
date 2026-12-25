@@ -65,19 +65,6 @@ describe('the summary of a company', () => {
     }
   });
 
-  it('says nothing of the town of a real company when it is not known', () => {
-    const cases = [{}, { founders: [] }, { status: 'ended' as const, stage: null, size: null, founders: [], fate: 'bankrupt' as const, endedYear: 2030 }];
-    for (const change of cases) {
-      for (const sentences of everyWay({ town: '', line: null, ...change })) {
-        expect(sentences.join(' ')).not.toMatch(/ {2}| [.,;]|[{}]|ha sede| a nel| ad? nel/);
-        expect(sentences[0]).toContain('2011');
-      }
-    }
-    const p = profile({ town: '' });
-    const born: StoryItem = { dateIso: '2011-01-01', kind: 'founded', label: null, ordinal: null, name: null, companyId: null };
-    expect(storyParts(born, p).before).toBe('Nasce, fondata da Maria Rossi.');
-  });
-
   it('puts «ad» before a town or customers that begin with an a', () => {
     const all = everyWay({ town: 'Ancona', line: { ...LINE, clients: 'aziende con molti dipendenti' } }).flat().join(' ');
     expect(all).toContain('ad Ancona');
@@ -159,7 +146,7 @@ describe('the summary of a company', () => {
   it('is worded in many ways among the companies of one sector of a world', () => {
     const pack = loadDataPack(rawFittizioIt);
     const content = loadProfileContent(rawFittizioItProfiles, pack);
-    const w = createWorld(pack, { seed: 21, scale: 0.25 });
+    const w = createWorld(pack, { seed: 21, scale: 0.15 });
     advanceDays(w, 30);
     const profiles = w.companyIds.map((id) => profileView(w, WORLD, id, content));
     /** The sentences with what is the company's own taken out: what is left is how they are built. */

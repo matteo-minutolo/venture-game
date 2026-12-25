@@ -3,21 +3,12 @@ import { SaveError } from '../engine/save';
 import type { Command, CommandResult, PlayerSetup, World } from '../engine/types';
 import type { Header } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
-import type { RescueCopy } from '../storage/file';
 import type { PackedWorld } from '../storage/saves';
-import type { FromWorker, Speed, TickNotice, ToWorker, Unfit } from './protocol';
+import type { FromWorker, Speed, TickNotice, ToWorker } from './protocol';
 
 interface Pending {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
-}
-
-/** The world is not fit for a save, for the reason in `why`. Its message says more, for a report. */
-export class UnfitWorldError extends Error {
-  constructor(readonly why: Unfit, problems: string[]) {
-    super(problems.slice(0, 10).join('; '));
-    this.name = 'UnfitWorldError';
-  }
 }
 
 type TickListener = (h: Header, autoPaused: boolean, notices: TickNotice[]) => void;
@@ -56,19 +47,9 @@ export class SimClient {
     return this.request<CommandResult>((rid) => ({ t: 'command', rid, cmd }));
   }
 
-  /** The world ready to be stored; rejects if the simulation broke, or with `UnfitWorldError` if the world cannot go into a save that opens. */
+  /** The world ready to be stored; rejects if the simulation broke or the world could not be loaded again. */
   pack(): Promise<PackedWorld> {
     return this.request<PackedWorld>((rid) => ({ t: 'pack', rid }));
-  }
-
-  /** A marked copy of the world as it is, even if it is damaged or the simulation broke. */
-  rescue(): Promise<RescueCopy> {
-    return this.request<RescueCopy>((rid) => ({ t: 'rescue', rid }));
-  }
-
-  /** Rejects what has been asked and not answered: the worker is not going to. */
-  abandon(): void {
-    this.fail(new Error('no answer'));
   }
 
   /** Ends the worker, and its game with it. What was asked and not answered yet is rejected. */
@@ -114,7 +95,7 @@ export class SimClient {
       const pending = this.requests.get(m.rid);
       this.requests.delete(m.rid);
       if (m.ok) pending?.resolve(m.value);
-      else pending?.reject('unfit' in m ? new UnfitWorldError(m.unfit, m.problems) : new Error(m.error));
+      else pending?.reject(new Error(m.error));
     }
   }
 

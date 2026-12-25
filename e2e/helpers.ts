@@ -10,7 +10,6 @@ export const PLAYER = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35 
 export async function newGame(page: Page, { start }: { start: 'modest' | 'medium' | 'large' }): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: 'Nuova partita' }).click();
-  await page.getByRole('button', { name: 'Avanti' }).click();
   await page.getByLabel('Nome', { exact: true }).fill(PLAYER.firstName);
   await page.getByLabel('Cognome').fill(PLAYER.lastName);
   await page.getByRole('button', { name: 'Donna' }).click();
@@ -18,8 +17,7 @@ export async function newGame(page: Page, { start }: { start: 'modest' | 'medium
   await page.getByTestId(`start-${start}`).click();
   await page.getByLabel('Numero del mondo').fill(String(SEED));
   await page.getByRole('button', { name: 'Inizia' }).click();
-  // On a busy machine a whole world takes longer to make than what is usually waited for.
-  await expect(page.getByTestId('date')).toHaveText('1 gen 2027', { timeout: 30_000 });
+  await expect(page.getByTestId('date')).toHaveText('1 gen 2027');
 }
 
 /** Opens one of the worlds of worlds.ts, on the overview. */
@@ -41,44 +39,3 @@ export async function runUntil(page: Page, iso: string, key: '1' | '2' | '3' = '
   await expect.poll(async () => (await dateOf(page)) >= iso, { timeout: 60_000, intervals: [100] }).toBe(true);
   await page.keyboard.press('Space');
 }
-
-/** From now on the page is written in a font 15% wider than here: the one of the player's system may be. */
-export async function widenFont(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    // The first the page asks for: drawn from the one these tests are always run with.
-    const face = "@font-face { font-family: 'Segoe UI'; src: local('Inter Regular'), local('Inter-Regular'); size-adjust: 115%; }";
-    addEventListener('DOMContentLoaded', () => {
-      document.head.append(Object.assign(document.createElement('style'), { textContent: face }));
-    });
-  });
-}
-
-/** The estimates and ranges on the page that lose a piece outside their row, their box or the window: all must be read whole, unit included. */
-export const cutFigures = (page: Page): Promise<string[]> => page.evaluate(() => {
-  const cut: string[] = [];
-  for (const figure of document.querySelectorAll('.estimate, .range')) {
-    const ink = document.createRange();
-    ink.selectNodeContents(figure);
-    const box = (figure.closest('[role=cell], .fact, .top') ?? document.body).getBoundingClientRect();
-    // The box of a line is a little taller than its figures.
-    const row = figure.closest('[role=row]')?.getBoundingClientRect() ?? box;
-    for (const line of ink.getClientRects()) {
-      if (line.left < box.left - 1 || line.right > box.right + 1 || line.top < row.top - 3 || line.bottom > row.bottom + 3) {
-        cut.push(`${figure.textContent} (${Math.round(line.width)} px in ${Math.round(box.width)})`);
-        break;
-      }
-    }
-  }
-  return cut;
-});
-
-/** How much wider a line is than in the font of the system. */
-export const widthOfFont = (page: Page): Promise<number> => page.evaluate(async () => {
-  await document.fonts.ready;
-  const brush = document.createElement('canvas').getContext('2d')!;
-  const width = (font: string) => {
-    brush.font = `100px ${font}`;
-    return brush.measureText('Chiedi un posto in consiglio').width;
-  };
-  return width("'Segoe UI'") / width('system-ui');
-});

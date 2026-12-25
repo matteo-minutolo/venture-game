@@ -160,8 +160,6 @@ Non c'è limite al numero di aziende fondate: il limite è l'attenzione e il cap
 
 - **Ogni azienda ha un logo.** Per le aziende inventate il gioco lo genera da solo, in modo riproducibile, a partire da nome e settore: forma, colori, iniziali o simbolo, con uno stile che prende spunto dai marchi veri del settore senza copiarne nessuno.
 - **Strumento di creazione** per le aziende fondate dal giocatore: sceglie forma di fondo, simbolo da un catalogo, iniziali o testo, carattere, due colori e disposizione, con anteprima; può anche partire da una proposta casuale e modificarla. Il logo si può cambiare in seguito dalla scheda dell'azienda.
-- **Proposte da una descrizione.** **[Deciso, 24 dicembre 2026]** Il giocatore descrive il logo che vuole (settore, attività, nome, immagini, colori, stile) e il gioco gli propone più opzioni diverse, da scegliere, rifare o modificare con lo strumento. Funziona nel browser, senza servizi esterni: compone dal catalogo di simboli e dice quali parole non ha saputo usare. Da un'immagine caricata può prendere i colori.
-- **Rifacimento chiesto dal committente. [Deciso, 24 dicembre 2026]** I primi loghi non piacciono: troppo uguali. Servono stili di disegno davvero diversi, più forme secondo lo stile, più elementi nello stesso logo e il colore di ogni singolo elemento modificabile. Prima si approvano gli stili su una tavola di esempi, poi si costruisce lo strumento.
 - I loghi compaiono in elenco, scheda, portafoglio, notizie e classifiche.
 - I loghi sono descritti da pochi dati (forma, simbolo, colori, testo), non da immagini: entrano nel salvataggio senza appesantirlo.
 - I marchi reali arrivano con lo strato 6 e restano fuori da questo.
@@ -173,7 +171,7 @@ Non c'è limite al numero di aziende fondate: il limite è l'attenzione e il cap
   - per quota: diritto a un posto ogni 15–20% posseduto;
   - come condizione di un investimento: chi guida un aumento di capitale può chiederlo, e anche il giocatore può chiederlo quando investe;
   - su nomina dei soci, come consigliere indipendente.
-- **Posti protetti.** **[Deciso]** Il posto ottenuto come condizione di un investimento è legato a quell'investitore: gli altri soci non possono toglierglielo finché tiene almeno metà delle quote comprate in quell'aumento. Lo stesso vale per i posti di diritto per quota. Solo i posti rimanenti (indipendenti) sono nominati e revocati dall'assemblea a maggioranza. Se i diritti superano i posti, il consiglio si allarga fino a 7; oltre, hanno precedenza le quote maggiori. ~~Conseguenza voluta: dopo più aumenti di capitale gli investitori possono avere la maggioranza del consiglio anche se il fondatore ha ancora la maggioranza delle quote.~~ **Sostituita dal committente il 24 dicembre 2026: chi possiede più della metà delle quote deve poter controllare il consiglio.** Ha quindi diritto alla maggioranza dei posti (2 su 3, 3 su 4 o 5, 4 su 6 o 7); i posti protetti degli investitori restano, nella parte che avanza, con precedenza alle quote maggiori. Un fondatore con più della metà delle quote non può quindi essere sostituito contro la sua volontà. Può esserlo quando scende alla metà o sotto: per decisione degli investitori, se nessuno supera la metà, o di chi la supera al posto suo.
+- **Posti protetti.** **[Deciso]** Il posto ottenuto come condizione di un investimento è legato a quell'investitore: gli altri soci non possono toglierglielo finché tiene almeno metà delle quote comprate in quell'aumento. Lo stesso vale per i posti di diritto per quota. Solo i posti rimanenti (indipendenti) sono nominati e revocati dall'assemblea a maggioranza. Se i diritti superano i posti, il consiglio si allarga fino a 7; oltre, hanno precedenza le quote maggiori. ~~Conseguenza voluta: dopo più aumenti di capitale gli investitori possono avere la maggioranza del consiglio anche se il fondatore ha ancora la maggioranza delle quote.~~ **Sostituita dal committente il 24 dicembre 2026: chi possiede più della metà delle quote deve poter controllare il consiglio.** Ha quindi diritto alla maggioranza dei posti (2 su 3, 3 su 4 o 5, 4 su 6 o 7); i posti protetti degli investitori restano, nella parte che avanza, con precedenza alle quote maggiori. Gli investitori possono avere la maggioranza del consiglio solo quando nessuno supera la metà delle quote, e solo allora un fondatore può essere sostituito contro la sua volontà.
 - **Prima di accettare un investimento** con richiesta di posto, il gioco mostra come cambierebbe il consiglio e chi ne avrebbe la maggioranza.
 - **Come vota:** una testa, un voto.
 - **Il Presidente** **[Deciso]** è eletto dal consiglio. Sceglie l'ordine dei punti, può rinviare un punto una sola volta, di una riunione (tre mesi), e in caso di parità il suo voto vale doppio. Non può rinviare un punto chiesto dalla maggioranza dei consiglieri, né la revoca dell'amministratore, né la propria.
@@ -208,17 +206,6 @@ Non c'è limite al numero di aziende fondate: il limite è l'attenzione e il cap
 - **Informazione imperfetta.** Stelle dei candidati, qualità della propria azienda ed esiti degli imprevisti passano dallo stesso filtro dello strato 1. L'abilità altrui resta nascosta.
 - **Mondo riproducibile.** Stesso numero del mondo, stesse scelte, stesso risultato.
 - **Statistiche del mondo.** Mortalità delle aziende giovani, concentrazione dei guadagni e rendimenti degli investimenti a caso restano nei limiti dello strato 1.
-
-### Le partite lunghissime **[Deciso dal committente, 24 dicembre 2026]**
-
-Le regole entrano poco alla volta tra il trentesimo e il sessantesimo anno di gioco; prima non cambia nulla.
-
-- **Limiti alla crescita.** La crescita di fondo dei mercati si spegne tra l'anno 50 e l'anno 100. Le aziende di un settore si dividono il posto che c'è, e i prodotti maturi invecchiano.
-- **I giganti cadono.** Un'azienda matura con almeno 30 anni può essere superata, il giocatore compreso: segni pubblici, poi la caduta dopo 12–24 mesi. Chi la guiderà potrà reagire (consegna successiva).
-- **Il denaro gira.** I molto ricchi spendono il 4% l'anno del denaro fermo oltre il milione, mai il giocatore. Le aziende mature con troppa cassa la distribuiscono.
-- **Vecchie partite.** Sotto i trent'anni valgono come nuove; oltre, le regole entrano in trent'anni dal giorno dell'apertura.
-- **Azioni divise.** Ogni 1° gennaio un'azione quotata sopra i 1.000 € si divide in dieci, quante volte serve; nessuno guadagna né perde.
-- **Memoria.** Persone e aziende finite che non hanno contato vengono dimenticate; delle altre resta una scheda breve.
 
 ## 15. Schermate
 

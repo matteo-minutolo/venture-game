@@ -3,7 +3,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { dayFromIso, isoFromDay } from '../../src/engine/calendar';
 import { Autosave } from '../../src/ui/autosave';
-import { SaveStatus, SaveTrouble } from '../../src/ui/components/SaveStatus';
+import { SaveStatus } from '../../src/ui/components/SaveStatus';
 import { useStore } from '../../src/ui/store';
 import { HEADER } from './helpers';
 
@@ -87,13 +87,4 @@ test('claims nothing for a game that has no save yet', () => {
 test('says that nothing is kept from before the crisis', () => {
   set({ crisisNote: 'none' });
   expect(word()).toContain('non ha conservato una copia automatica precedente alla crisi');
-});
-
-test('says of a copy with real names in it that it is to be kept private, and of the others nothing', () => {
-  render(<SaveTrouble />);
-  set({ saveProblem: 'gameDamaged' });
-  const trouble = () => screen.getByTestId('save-trouble').textContent;
-  expect(trouble()).not.toContain('nomi reali');
-  set({ identities: { packId: 'x', title: 'X', logos: {} } });
-  expect(trouble()).toContain('Contiene nomi reali: tienila per te');
 });

@@ -7,12 +7,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
-import { addMonths, yearsBetween } from '../../src/engine/calendar';
+import { yearsBetween } from '../../src/engine/calendar';
 import { loadDataPack } from '../../src/engine/datapack';
 import { isFounder } from '../../src/engine/captable';
 import { checkInvariants } from '../../src/engine/invariants';
 import { totalCash } from '../../src/engine/ledger';
-import { ABILITIES_FOR_OLD_GAMES, BOARD_FOR_OLD_GAMES, KNOWLEDGE_FOR_OLD_GAMES } from '../../src/engine/migrations/abilities';
 import {
   FAME_FOR_OLD_GAMES, MODEL_FOR_OLD_GAMES, TEAM_FOR_OLD_GAMES, toTeamShape,
 } from '../../src/engine/migrations/team';
@@ -25,7 +24,7 @@ import { teamPayM } from '../../src/engine/valuation';
 import { TEAM_VERSION } from '../../src/engine/upgrade';
 
 const folder = new URL('../fixtures/', import.meta.url);
-const published = readdirSync(folder).filter((name) => /^v\d+-[0-9a-f]{7}\.vgsave$/.test(name)).sort();
+const published = readdirSync(folder).filter((name) => name.endsWith('.vgsave')).sort();
 const read = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 /** Those from before companies had a team; a save of a later version is in publishedSaves.test.ts. */
 const fixtures = published.filter((name) => JSON.parse(read(name)).version < TEAM_VERSION);
@@ -39,8 +38,8 @@ function beforeTeams(name: string): any {
 }
 
 it('has a real save of every published version', () => {
-  expect(published.map((name) => JSON.parse(read(name)).version)).toEqual([1, 2, 4, 5, 6, 7]);
-  expect(SAVE_VERSION).toBe(8);
+  expect(published.map((name) => JSON.parse(read(name)).version)).toEqual([1, 2, 4, 5, 6]);
+  expect(SAVE_VERSION).toBe(7);
 });
 
 /** Companies of each real save whose CEO is not the one it was founded with. */
@@ -187,14 +186,8 @@ const A_YEAR_ON: Record<string, string> = {
   // 0.07 too. A game of the usual size saved by the code of version 4 or 5 counts about 0.01, like a
   // new one; by that of version 1, 0.026 in the third year and then about 0.012
   // (docs/calibrazione-strato-2a.md, "Le partite già iniziate").
-  // Then the rules for games that last for centuries, four of them and no number: an estate with nothing in it finds no heir (no
-  // person made, so no draw and no id), people with no part in anything beyond what new companies may need leave the
-  // scene, on opening and each 1 January (who founds a company is drawn from a shorter list), a new company never takes
-  // the name of an ended one still remembered, and listed shares beyond € 1,000 are split. With the four switched off
-  // and everything else in place, all four games came to what the engine of before gave, to the last digit.
-  // Before it: b293e9f4416293ec8c555fe87c3ad1180610629932433e6efcd398266e3b4eaa
-  'v1-eaf46b6.vgsave': '3cf7caee01b7ae4f614d8693dccd233b7a78f93f8410004268b6a28c69b7d94f',
-  'v2-7c29552.vgsave': '3cf7caee01b7ae4f614d8693dccd233b7a78f93f8410004268b6a28c69b7d94f',
+  'v1-eaf46b6.vgsave': 'b293e9f4416293ec8c555fe87c3ad1180610629932433e6efcd398266e3b4eaa',
+  'v2-7c29552.vgsave': 'b293e9f4416293ec8c555fe87c3ad1180610629932433e6efcd398266e3b4eaa',
   // Fame (Task 3) moved neither. The stars of a person (Task 4) moved both, as planned
   // ("Scelte da confermare" 3): the opinion of every CEO was drawn again, once, so in games
   // where a name has a price the beliefs of the market head elsewhere month by month, and
@@ -219,16 +212,7 @@ const A_YEAR_ON: Record<string, string> = {
   // Then the seats frozen during a vote (ruling R70, see above):
   // c9d8a5882b39237e87ec042825b62fb0254567127e58aa1293a91775c5a2d147. Then two quiet years (ruling R71, see above):
   // 6cee9c4d3742d8e1e46d2d14b64cd747662ef20c407f62b12198fee08a6f7106. Then the calibration of delivery 2A (see above).
-  // After it: bebb7545eb76e95627afa4a4d37c587b618da55c18572028772c27fc3768042c.
-  // Then, on purpose (the owner's ruling R81), a rule about who sits and not a number: whoever has more
-  // than half of the shares has the majority of the board, from the day the game is opened. Other people
-  // sit and are drawn, here and in the next game; the first two games have the same year as before, for
-  // nobody new is drawn in them. With that rule alone switched off all four values above came back
-  // (checked before re-pinning): the head of the product and the table of fame, which came with it, move
-  // nothing in these games, where both are worth nothing.
-  // Then the rules for games that last for centuries (see above). Before them:
-  // bff3e076eae4e1b6fbce9ebeb2ae08a2be938072e88b62134734a24668dffaad
-  'v4-5237c85.vgsave': '7c5d4a48d50929adfd7fba3277dc3a521d0dcf90bf3ace18f77846353f297a26',
+  'v4-5237c85.vgsave': 'bebb7545eb76e95627afa4a4d37c587b618da55c18572028772c27fc3768042c',
   // At 9b3d60a and after Task 3: 00f5d53c6de07f3a9325e91c6c5628fa5aa7f7be60db2b1d43a615388c4ce494
   // After Task 4: f6d6cc0eb38f679b6cfd6407657bab8665a0e03bef27609a59b1cbe8c182acdb
   // After Task 5, unmoved by Task 6: 239e661e495303b53fb1f45903958f95f644c658b932b15d0c27b078d7ad53ac
@@ -237,10 +221,7 @@ const A_YEAR_ON: Record<string, string> = {
   // Then who decides what (Task 9, see above): 7f5c92c14c045a8cd17eaa5eba47b17df00e01e2d09717c5f6403f46c06476e1.
   // Then two quiet years (ruling R71, see above): 523ed28c12165765abab459e910bb91a45d22825c94c5aab53a5ee4726a6b881.
   // Then the calibration of delivery 2A (see above).
-  // After it: 5dbaeaa7d05d3b207e7e37bec90a91abfff9aa7fe370e92459f3fbf0a1704537. Then the majority of the boards (R81, see above).
-  // Then the rules for games that last for centuries (see above). Before them:
-  // eaa4ef3e6b4ca19195839038c2b993b5307e90d82dbc18958ebf02d08e966ac2
-  'v5-f7bf1d2.vgsave': '59f696bdbdde1d0a4a82bd173e5ac53e5108f51821ceeb399e4c1a493c7288d2',
+  'v5-f7bf1d2.vgsave': '5dbaeaa7d05d3b207e7e37bec90a91abfff9aa7fe370e92459f3fbf0a1704537',
 };
 
 function economyOf(w: World): string {
@@ -278,20 +259,14 @@ describe.each(fixtures)('%s', (name) => {
     const w = deserialize(read(name));
     expect(w.version).toBe(SAVE_VERSION);
     expect(checkInvariants(w)).toEqual([]);
-    const { team, fame, abilities, ...before } = w.pack.params;
-    expect(abilities).toEqual(ABILITIES_FOR_OLD_GAMES);
+    const { team, fame, ...before } = w.pack.params;
     // The day of opening is noted, for those already past the age of retirement (see below).
-    expect(team).toEqual({
-      ...TEAM_FOR_OLD_GAMES, retireSpreadFromDay: w.day, board: { ...TEAM_FOR_OLD_GAMES.board, ...BOARD_FOR_OLD_GAMES },
-    });
+    expect(team).toEqual({ ...TEAM_FOR_OLD_GAMES, retireSpreadFromDay: w.day });
     expect(fame).toEqual(FAME_FOR_OLD_GAMES);
     // Model, knowledge and every other number it had: none has moved. One is written down
     // that was a rule of the engine until now: the reserve a dividend leaves (tested below).
     const had = beforeTeams(name).pack.params;
-    // What keeps a world within bounds leaves a young game alone until its thirtieth year, like a new one.
-    const { long } = before.model;
-    expect(long).toMatchObject({ fromDay: addMonths(w.startDay, 360), ramp: [0, 30], marketsFade: [20, 70] });
-    expect(before).toEqual({ ...had, knowledge: { ...had.knowledge, ...KNOWLEDGE_FOR_OLD_GAMES }, model: { ...had.model, ...MODEL_FOR_OLD_GAMES, long } });
+    expect(before).toEqual({ ...had, model: { ...had.model, ...MODEL_FOR_OLD_GAMES } });
   });
 
   it('keeps the player\'s money and shares', () => {
@@ -571,8 +546,7 @@ describe('a small save made by hand', () => {
 
 it('the neutral defaults have the shape of the pack of today', () => {
   const raw = structuredClone(rawFittizioIt);
-  const board = { ...TEAM_FOR_OLD_GAMES.board, ...BOARD_FOR_OLD_GAMES };
-  Object.assign(raw.params, { team: { ...TEAM_FOR_OLD_GAMES, board }, fame: FAME_FOR_OLD_GAMES, abilities: ABILITIES_FOR_OLD_GAMES });
+  Object.assign(raw.params, { team: TEAM_FOR_OLD_GAMES, fame: FAME_FOR_OLD_GAMES });
   expect(() => loadDataPack(raw)).not.toThrow();
 
   const still = { idea: 0, seed: 0, early: 0, growth: 0, mature: 0, decline: 0 };
@@ -584,7 +558,7 @@ it('the neutral defaults have the shape of the pack of today', () => {
     grantProbability: 0,
     vacantEffect: 1,
     effects: {
-      commercialGrowth: 0, fameSalesY: [0, 0, 0, 0, 0], operationsCosts: 0, financeOverhead: 0, financeRoundPrice: 0,
+      commercialGrowth: 0, fameGrowth: 0, operationsCosts: 0, financeOverhead: 0, financeRoundPrice: 0,
       productDriftM: 0, productFadeM: 0, fameConviction: 0, chairFameWeight: 0.3,
     },
     course: { growth: plain, balance: plain, profit: plain },

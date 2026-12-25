@@ -96,9 +96,7 @@ const WORLDS: Record<string, () => World> = {
   seatRound() {
     const { w, player, privates } = firstDay();
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
-    // The first of them: few others subscribe there, so the player ends with most of the new shares.
-    const c = privates.filter((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5)[0]!;
-    give(w, player, c, 0.03);
+    const c = privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.03))!;
     openRound(w, c.id, 2_000_000_00);
     return w;
   },
@@ -225,7 +223,7 @@ const WORLDS: Record<string, () => World> = {
   },
 
   /**
-   * Three fifths of a company, and with them the majority of the seats on its board, which
+   * Three fifths of a company, and with them three of the five seats on its board, which
    * votes on a dividend: the player's one vote, followed by who sits for them, settles it.
    */
   control() {
@@ -243,15 +241,10 @@ const WORLDS: Record<string, () => World> = {
   majority() {
     const { w, player, privates } = firstDay();
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
-    const fundOf = (x: Company) => holdersOf(w, x.id).slice(1).find(({ holderId }) => w.funds[holderId] !== undefined);
-    const c = privates.find((x) => isSolid(w, x) && fundOf(x) !== undefined && give(w, player, x, 0.45))!;
-    // The fund has exactly 16%, from or for whoever else has most.
-    const { holderId: fund, shares } = holdersOf(w, c.id).find(({ holderId }) => w.funds[holderId] !== undefined)!;
-    const missing = Math.ceil(c.sharesOutstanding * 0.16) - shares;
-    const other = holdersOf(w, c.id).find(({ holderId }) => holderId !== fund && holderId !== player)!.holderId;
-    if (missing > 0) transferShares(w, c.id, other, fund, missing);
-    else if (missing < 0) transferShares(w, c.id, fund, other, -missing);
-    syncBoard(w, c);
+    const sells = (x: Company) => holdersOf(w, x.id).slice(1).some(
+      ({ holderId, shares }) => w.funds[holderId] !== undefined && shares >= x.sharesOutstanding * 0.155,
+    );
+    privates.find((x) => isSolid(w, x) && sells(x) && give(w, player, x, 0.45));
     transfer(w, WORLD, player, 100_000_000_00, 'seed');
     return w;
   },

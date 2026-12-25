@@ -65,7 +65,7 @@ describe('views', () => {
     const v = companyView(w, outsider, priv.id);
     const json = JSON.stringify(v);
     expect(json).not.toContain('"quality":');
-    for (const hidden of ['"flat":', '"abilities":[0', '"inclination":']) expect(json).not.toContain(hidden);
+    expect(json).not.toContain('"skill":');
     expect(json).not.toContain(String(trueValuation(w, priv)));
     expect(v.history).toBeNull();
     expect(v.price).toBeNull();
@@ -129,7 +129,7 @@ describe('views', () => {
       yesShare: 0, noShare: 0,
       summary: { total: 5_000_00, perShare: 0, myGross: 0 }, status: 'open', voidWhy: null,
       body: 'assembly', votingFromIso: '2027-05-15', waitsForMeeting: false, deferred: false, askedByMost: false, seats: null, heads: null,
-      myVotes: 0, boardVotes: null, heldForBoardVote: false, deferral: null,
+      myVotes: 0, boardVotes: null, heldForBoardVote: false,
     }]);
     expect(companyView(w, outsider, priv.id).openRound!.myPreemption).toBe(0);
   });
@@ -428,11 +428,6 @@ describe('views', () => {
       death: ['name'],
       playerTrade: ['side', 'shares', 'pricePerShare'],
       playerForcedSale: ['shares', 'amount', 'covers'],
-      split: ['name', 'ratio'],
-      challenged: ['name'],
-      overtaken: ['name'],
-      heldOff: ['name'],
-      playerYear: ['year', 'net', 'tax', 'bought', 'sold', 'forced'],
       pendingCancelled: ['what', 'reason', 'amount', 'shares'],
       playerAllotment: ['roundId', 'label', 'outcome', 'shares', 'paid', 'refunded'],
       playerDividend: ['gross', 'tax', 'net'],
@@ -450,7 +445,7 @@ describe('views', () => {
       'pricePerShare', 'shares', 'acquirerId', 'motionId', 'motion', 'outcome', 'secret',
       'quality', 'constructor', 'side', 'amount', 'what', 'reason',
       'paid', 'refunded', 'gross', 'tax', 'net', 'bidId', 'buyerId', 'covers', 'sectorId', 'phase', 'how',
-      'change', 'seats', 'from', 'area', 'course', 'year', 'bought', 'sold', 'forced', 'ratio',
+      'change', 'seats', 'from', 'area', 'course',
     ];
     const data = Object.fromEntries(KEYS.map((k) => [k, 1]));
     const { w, outsider, priv } = setup();

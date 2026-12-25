@@ -3,25 +3,23 @@
  * to their money. They trade through the same functions, at the same prices and
  * within the same limits as the investors run by the game.
  */
-import { averageAbility, playerOrigin, startCareer } from './abilities';
-import { stepBidsDay, stepBidsMonth } from './bids';
+import { acceptBid, refuseBid, stepBidsDay, stepBidsMonth } from './bids';
 import { knowsOfBidFor, syncBoard } from './board';
-import { isYearStart } from './calendar';
 import { companiesOf, isFounder, transferShares } from './captable';
-import { meet } from './careers';
 import type { Start } from './datapack';
-import { isDecidingExit } from './governance';
+import { companiesWithAVote, isBoardVoting, isDecidingExit, refreshAttention } from './governance';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
 import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
 import { seesFromWithin } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { tradeListed } from './listed';
 import { addNews } from './news';
-import { cancelListing, cancelOffer, sharesForSale } from './pending';
+import { cancelListing, cancelOffer, refundOffer, sharesForSale } from './pending';
 import { createPerson } from './people';
 import {
   onPlayerPurchase, playerEscrow, playerOf, playerShortfall, sellPrivate,
 } from './playerBooks';
+import { proposeCourse, proposeMotion, voteOnMotion } from './proposals';
 import { hash01 } from './rng';
 import { askSeat, commit, withdraw } from './rounds';
 import { ESCROW, WORLD } from './types';
@@ -31,11 +29,11 @@ import type {
 } from './types';
 import { companyOf, mulDiv } from './util';
 
-export { applyCommand } from './commands';
 export { cancelPendingOn } from './pending';
 export { onPlayerProceeds, realise } from './playerBooks';
 
 const AGE = { min: 18, max: 70 };
+const PLAYER_SKILL = 0.5;
 const DAYS_PER_YEAR = 365.2425;
 /** Days a seller takes to answer an offer. */
 const DECISION_DAYS = { min: 3, max: 10 };
@@ -51,6 +49,7 @@ const PREMIUM_SALT = 4, DECISION_SALT = 5, BIRTHDAY_SALT = 6;
 
 const OK: CommandResult = { ok: true };
 const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
+const isPart = (x: number) => Number.isFinite(x) && x >= 0 && x <= 1;
 const isPositiveInteger = (n: number) => Number.isSafeInteger(n) && n > 0;
 
 function checkSetup(w: World, s: PlayerSetup): Start {
@@ -75,13 +74,9 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     lastName: s.lastName.trim(),
     sex: s.sex,
     birthDay: w.day - Math.ceil(s.age * DAYS_PER_YEAR) - 2 - sinceBirthday,
-    flat: averageAbility(w),
+    skill: PLAYER_SKILL,
   });
   person.isPlayer = true;
-  if (w.pack.params.abilities.grows) {
-    person.schooling = playerOrigin(w);
-    startCareer(w, person.id);
-  }
   // Nobody has heard of them yet.
   person.repIndustry = w.pack.params.fame.initial[0];
   transfer(w, WORLD, person.id, cash, 'seed');
@@ -99,17 +94,13 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     offers: {},
     bids: {},
     insiderSince: {},
-    met: {},
-    everHeld: {},
-    received: {},
     netWorthHistory: [],
-    longWorth: [],
     careerHistory: [],
   };
   return person.id;
 }
 
-export function subscribeRound(w: World, player: Id, roundId: Id, amount: Cents, wantsSeat: boolean): CommandResult {
+function subscribeRound(w: World, player: Id, roundId: Id, amount: Cents, wantsSeat: boolean): CommandResult {
   if (!isPositiveInteger(amount)) return refuse('invalidAmount');
   const round = w.rounds[roundId];
   if (round === undefined) return refuse('notFound');
@@ -127,7 +118,7 @@ export function subscribeRound(w: World, player: Id, roundId: Id, amount: Cents,
   return OK;
 }
 
-export function cancelSubscriptionTo(w: World, player: Id, roundId: Id): CommandResult {
+function cancelSubscriptionTo(w: World, player: Id, roundId: Id): CommandResult {
   const round = w.rounds[roundId];
   if (round === undefined) return refuse('notFound');
   if (round.status !== 'open') return refuse('roundClosed');
@@ -136,7 +127,7 @@ export function cancelSubscriptionTo(w: World, player: Id, roundId: Id): Command
   return OK;
 }
 
-export function tradeOnMarket(
+function tradeOnMarket(
   w: World,
   player: Id,
   companyId: Id,
@@ -151,7 +142,7 @@ export function tradeOnMarket(
   return result === 'ok' ? OK : refuse(result);
 }
 
-export function offerBuyPrivate(
+function offerBuyPrivate(
   w: World,
   { id: player, state }: { id: Id; state: PlayerState },
   { companyId, sellerId, shares, pricePerShare }: Extract<Command, { c: 'offerBuyPrivate' }>,
@@ -181,7 +172,7 @@ export function offerBuyPrivate(
   return OK;
 }
 
-export function listForSale(
+function listForSale(
   w: World,
   { id: player, state }: { id: Id; state: PlayerState },
   { companyId, shares, pricePerShare }: Extract<Command, { c: 'listForSale' }>,
@@ -197,6 +188,90 @@ export function listForSale(
   const id = newId(w);
   state.listings[id] = { id, companyId, shares, pricePerShare, openedDay: w.day };
   return OK;
+}
+
+/** The boards that are voting on an item now, among those of the companies the player holds or sits in; ascending. */
+function boardsVotingNear(w: World, player: Id): Id[] {
+  return companiesWithAVote(w, player).filter((id) => isBoardVoting(w, w.companies[id]!));
+}
+
+/**
+ * Does what the player asks, or says why not and changes nothing. A board that was
+ * voting had kept its seats as they were; if what the player did ended the vote (their
+ * own vote settled it, or their sale took away what it was about), the board follows
+ * the shares again here, and not only when the next day comes: the world is whole
+ * after every command, and can be saved.
+ */
+export function applyCommand(w: World, cmd: Command): CommandResult {
+  const player = playerOf(w);
+  const voting = player === null ? [] : boardsVotingNear(w, player.id);
+  const result = carryOut(w, cmd);
+  if (!result.ok) return result;
+  for (const id of voting) {
+    const company = w.companies[id];
+    if (company !== undefined && !isBoardVoting(w, company)) syncBoard(w, company);
+  }
+  // A vote, or a sale of all the shares, leaves nothing to decide.
+  refreshAttention(w);
+  return result;
+}
+
+function carryOut(w: World, cmd: Command): CommandResult {
+  const player = playerOf(w);
+  if (player === null) return refuse('notAllowed');
+  const { id, state } = player;
+  if (state.gameOver) return refuse('gameOver');
+  switch (cmd.c) {
+    case 'subscribeRound':
+      return subscribeRound(w, id, cmd.roundId, cmd.amount, cmd.wantsSeat === true);
+    case 'cancelSubscription':
+      return cancelSubscriptionTo(w, id, cmd.roundId);
+    case 'tradeListed':
+      return tradeOnMarket(w, id, cmd.companyId, cmd.side, cmd.shares);
+    case 'offerBuyPrivate':
+      return offerBuyPrivate(w, player, cmd);
+    case 'cancelOffer': {
+      const offer = state.offers[cmd.offerId];
+      if (offer === undefined) return refuse('notFound');
+      refundOffer(w, offer);
+      return OK;
+    }
+    case 'listForSale':
+      return listForSale(w, player, cmd);
+    case 'cancelListing':
+      if (state.listings[cmd.listingId] === undefined) return refuse('notFound');
+      delete state.listings[cmd.listingId];
+      return OK;
+    case 'acceptBid': {
+      const error = acceptBid(w, cmd.bidId, cmd.shares);
+      return error === null ? OK : refuse(error);
+    }
+    case 'refuseBid': {
+      const error = refuseBid(w, cmd.bidId);
+      return error === null ? OK : refuse(error);
+    }
+    case 'setLifestyle':
+      if (![0, 1, 2].includes(cmd.level)) return refuse('invalidAmount');
+      state.lifestyle = cmd.level;
+      return OK;
+    case 'castVote':
+      return voteOnMotion(w, id, cmd.motionId, cmd.vote);
+    case 'proposeMotion':
+      return proposeMotion(w, id, cmd.companyId, cmd.kind, cmd.personId);
+    case 'proposeCourse':
+      return proposeCourse(w, id, cmd.companyId, cmd.course);
+    case 'setAutoPause':
+      if (typeof cmd.on !== 'boolean') return refuse('notAllowed');
+      w.settings.autoPauseOnDecision = cmd.on;
+      return OK;
+    case 'setPauseThreshold':
+      if (!isPart(cmd.stake)) return refuse('invalidAmount');
+      w.settings.pauseThreshold = cmd.stake;
+      return OK;
+    default:
+      // A message the types do not allow.
+      return refuse('notAllowed');
+  }
 }
 
 function sellerAccepts(w: World, offer: BuyOffer): boolean {
@@ -230,7 +305,6 @@ function resolveOffer(
   const { id, companyId, sellerId, shares, pricePerShare } = offer;
   const amount = shares * pricePerShare;
   delete state.offers[id];
-  meet(w, sellerId);
   transfer(w, ESCROW, sellerId, amount, 'purchase');
   if (w.funds[sellerId] !== undefined) distributeExit(w, sellerId, amount);
   onPlayerPurchase(w, player, companyId, amount);
@@ -339,9 +413,7 @@ function believedNetWorth(w: World, player: Id): Cents {
 }
 
 function recordNetWorth(w: World, player: Id, state: PlayerState, day: Day): void {
-  const value = believedNetWorth(w, player);
-  if (isYearStart(day)) state.longWorth.push({ day, value });
-  state.netWorthHistory.push({ day, value });
+  state.netWorthHistory.push({ day, value: believedNetWorth(w, player) });
   if (state.netWorthHistory.length > MAX_NET_WORTH_POINTS) state.netWorthHistory.shift();
 }
 

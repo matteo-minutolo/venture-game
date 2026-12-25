@@ -15,7 +15,7 @@ import { ESCROW, PUBLIC, WORLD } from '../../src/engine/types';
 import type { Cents, Company, Id, MotionKind, Stage, World } from '../../src/engine/types';
 import { annualProfit, annualRevenue, trueValuation } from '../../src/engine/valuation';
 import { createWorld } from '../../src/engine/worldgen';
-import { mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, setSkill } from './helpers';
+import { mkCompany, mkFund, mkInvestor, mkPerson, mkWorld } from './helpers';
 
 const pack = loadDataPack(rawFittizioIt);
 const small = JSON.stringify(createWorld(pack, { seed: 1, scale: 0.1 }));
@@ -185,8 +185,7 @@ describe('advanceDay', () => {
     for (const kind of ['founded', 'bankrupt', 'acquired', 'ipo', 'dividend']) {
       expect(seen, kind).toContain(kind);
     }
-    expect(Object.values(w.past).some((p) => p.why.length > 0)).toBe(true);
-    expect(Object.values(w.persons).every((p) => p.deathDay === null)).toBe(true);
+    expect(Object.values(w.persons).some((p) => p.deathDay !== null)).toBe(true);
   }, 60_000);
 
   it('runs a year at full scale in seconds', () => {
@@ -209,7 +208,7 @@ describe('advanceDay', () => {
     w.persons[holders[0]!]!.birthDay = addMonths(w.day, -110 * 12); // certain to die
     w.day = addMonths(w.day, 12) - 1;
     advanceDay(w);
-    expect(w.persons[holders[0]!]).toBeUndefined();
+    expect(w.persons[holders[0]!]!.deathDay).toBe(w.day);
     expect(c.shares[holders[0]!]).toBeUndefined();
     expect(checkInvariants(w)).toEqual([]);
   });
@@ -474,11 +473,11 @@ describe('aiVote', () => {
   it('sends away a CEO who looks poor', () => {
     const { w, c, holders, vote } = votes('replaceCeo');
     // Only where the company is in trouble too (R71): a poor CEO of a company that does well stays.
-    setSkill(w.persons[c.ceoId]!, 0);
+    w.persons[c.ceoId]!.skill = 0;
     expect(vote(holders[1]!)).toBe('no');
     c.distressMonths = 1;
     for (const [skill, expected] of [[0, 'yes'], [1, 'no']] as const) {
-      setSkill(w.persons[c.ceoId]!, skill);
+      w.persons[c.ceoId]!.skill = skill;
       expect(vote(holders[1]!)).toBe(expected);
     }
   });

@@ -2,9 +2,7 @@
 import { cycleOnPrice } from './cycles';
 import { sectorById } from './datapack';
 import { balance } from './ledger';
-import { challengeOnPrice, roomOnPrice } from './longRun';
-import { averageAbility } from './abilities';
-import { areaSkill } from './atWork';
+import { areaSkill, AVERAGE_SKILL } from './roles';
 import type { Cents, Company, MonthPoint, World } from './types';
 
 /** Sum over `months` months of history, the last of which is `skipped` months ago. */
@@ -29,45 +27,10 @@ export function revenueByYear(history: Company['history']): { last: Cents; befor
 }
 
 /** Sum of the last 12 months; a shorter history is scaled to a year. */
-function yearOf(c: Company, field: 'revenue' | 'profit'): Cents {
+function annual(c: Company, field: 'revenue' | 'profit'): Cents {
   const months = Math.min(12, c.history.length);
   if (months === 0) return 0;
   return Math.round((sumOf(c, field, 0, months) * 12) / months);
-}
-
-/** The year of a company, and the first and last month it was added up from, as they were. */
-interface YearlyAccounts {
-  revenue: Cents;
-  profit: Cents;
-  months: number;
-  ends: [MonthPoint, MonthPoint];
-  figures: [Cents, Cents, Cents, Cents];
-}
-
-/** Kept beside the world and never saved: the figures of a year are asked for every day, and written once a month. */
-const yearly = new WeakMap<Company, YearlyAccounts>();
-
-const endsOf = ({ history }: Company): [MonthPoint, MonthPoint] => [history[Math.max(0, history.length - 12)]!, history[history.length - 1]!];
-
-/** To be called by whoever writes a month in the accounts of the company: adds up its year once for all. */
-export function noteYear(c: Company): void {
-  const ends = endsOf(c);
-  const [first, last] = ends;
-  yearly.set(c, {
-    revenue: yearOf(c, 'revenue'), profit: yearOf(c, 'profit'), months: c.history.length, ends,
-    figures: [first.revenue, first.profit, last.revenue, last.profit],
-  });
-}
-
-function annual(c: Company, field: 'revenue' | 'profit'): Cents {
-  const known = yearly.get(c);
-  // Added up anew if the accounts are not those it was made from.
-  if (known === undefined || known.months !== c.history.length) return yearOf(c, field);
-  const [first, last] = endsOf(c);
-  const { ends, figures } = known;
-  const same = ends[0] === first && ends[1] === last && figures[0] === first.revenue && figures[1] === first.profit
-    && figures[2] === last.revenue && figures[3] === last.profit;
-  return same ? known[field] : yearOf(c, field);
 }
 
 export function annualRevenue(c: Company): Cents {
@@ -92,10 +55,9 @@ export function teamPayM(c: Company): Cents {
  */
 export function costFactors(w: World, c: Company): { onOverhead: number; onAll: number } {
   const { effects, course } = w.pack.params.team;
-  const average = averageAbility(w);
   return {
-    onOverhead: 1 - effects.financeOverhead * (areaSkill(w, c, 'finance') - average),
-    onAll: course[c.course].costs * (1 - effects.operationsCosts * (areaSkill(w, c, 'operations') - average)),
+    onOverhead: 1 - effects.financeOverhead * (areaSkill(w, c, 'finance') - AVERAGE_SKILL),
+    onAll: course[c.course].costs * (1 - effects.operationsCosts * (areaSkill(w, c, 'operations') - AVERAGE_SKILL)),
   };
 }
 
@@ -193,7 +155,7 @@ function businessValue(w: World, c: Company): number {
   const value =
     (maturity < 1 ? (1 - maturity) * valueForSales(w, c) : 0) +
     (maturity > 0 ? maturity * valueForProfits(w, c) : 0);
-  return value * cycleOnPrice(w, c) * challengeOnPrice(w, c) * roomOnPrice(w, c);
+  return value * cycleOnPrice(w, c);
 }
 
 /**

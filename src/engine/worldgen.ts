@@ -19,19 +19,16 @@ import { initialMarkets } from './macro';
 import { createPerson, randomBirthDay } from './people';
 import { chance, pick, rand, randInt, randNormal, seedRng } from './rng';
 import { roundLabel } from './rounds';
-import { overlayIdentities } from './overlay';
 import { recordStory } from './story';
 import { hireBest, refillTalent, salaryFor, setCourse, wantedCourse } from './team';
 import { advanceDays } from './tick';
-import { DEFAULT_PAUSE_THRESHOLD, MAX_SCALE, PUBLIC, WORLD } from './types';
+import { DEFAULT_PAUSE_THRESHOLD, PUBLIC, WORLD } from './types';
 import type {
   Cents, Company, Day, Fund, Id, InvestorProfile, MonthPoint, Person, Stage, World,
 } from './types';
 import { annualRevenue, trueValuation, trueValuePerShare } from './valuation';
-import { identitiesOf } from './worldSource';
-import type { WorldSource } from './worldSource';
 
-const WORLD_VERSION = 8;
+const WORLD_VERSION = 7;
 const DEFAULT_START = '2027-01-01';
 /** The youngest age at which a person can have invested. */
 const INVESTOR_MIN_AGE_DAYS = 22 * 366;
@@ -44,15 +41,12 @@ export interface NewGameOptions {
   startIso?: string;
   /** Size of the world relative to the one in the data pack; 1 if missing. */
   scale?: number;
-  /** Invented if missing. */
-  source?: WorldSource;
 }
 
-function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, startDay: Day): World {
+function emptyWorld(pack: DataPack, seed: number, day: Day, startDay: Day): World {
   return {
     version: WORLD_VERSION,
     seed,
-    scale,
     pack,
     day,
     startDay,
@@ -61,8 +55,6 @@ function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, start
     cash: {},
     persons: {},
     families: {},
-    past: {},
-    careers: {},
     roles: {},
     talent: [],
     companies: {},
@@ -407,15 +399,15 @@ function fillPopulation(w: World, total: number): void {
   }
 }
 
-/** A world with companies, people and a past all made by the game, on its start date after `warmupMonths` of life. */
-function inventWorld(pack: DataPack, o: NewGameOptions): World {
+/** A new world on its start date, after `warmupMonths` of life. */
+export function createWorld(pack: DataPack, o: NewGameOptions): World {
   const scale = o.scale ?? 1;
-  if (!(scale > 0 && scale <= MAX_SCALE)) throw new RangeError(`invalid scale ${scale}`);
+  if (!Number.isFinite(scale) || scale <= 0) throw new RangeError(`invalid scale ${scale}`);
   const { initialCompanies, initialPersons, initialInvestors, warmupMonths } = pack.params;
   const sized = (n: number) => Math.max(1, Math.round(n * scale));
 
   const startDay = dayFromIso(o.startIso ?? DEFAULT_START);
-  const w = emptyWorld(pack, o.seed, scale, addMonths(startDay, -warmupMonths), startDay);
+  const w = emptyWorld(pack, o.seed, addMonths(startDay, -warmupMonths), startDay);
   const pastHeat = liveThroughCycles(w, INDEX_MONTHS);
   createInvestors(w, sized(initialInvestors));
   createCompanies(w, sized(initialCompanies), pastHeat);
@@ -429,16 +421,5 @@ function inventWorld(pack: DataPack, o: NewGameOptions): World {
   advanceDays(w, startDay - w.day);
   // Seats that fell vacant meanwhile are filled as at the beginning: the game starts with whole boards.
   syncBoards(w, { direct: true });
-  return w;
-}
-
-/**
- * A new world, still without a player. The one place where its source shapes it: for
- * now a file only says who the companies and people of an invented world are. Whatever
- * is to be made from the values of the file is made here, in place of `inventWorld`.
- */
-export function createWorld(pack: DataPack, o: NewGameOptions): World {
-  const w = inventWorld(pack, o);
-  if (o.source?.kind === 'pack') overlayIdentities(w, identitiesOf(o.source.pack));
   return w;
 }

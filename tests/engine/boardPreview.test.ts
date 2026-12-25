@@ -120,8 +120,6 @@ function compare(w: World, player: Id, companies: number): { compared: number; v
   for (const id of w.companyIds.slice(0, companies)) {
     const c = w.companies[id]!;
     if (c.sharesOutstanding === 0) continue;
-    // Whoever buys on the day of the foundation counts as a founder, which no preview says: a day that lasts one day.
-    if (c.foundedDay === w.day) continue;
     const voting = isBoardVoting(w, c);
     for (const deal of dealsOn(w, c, player)) {
       const what = `company ${id}${voting ? ' (voting)' : ''}: ${deal.what}`;
@@ -130,8 +128,6 @@ function compare(w: World, player: Id, companies: number): { compared: number; v
       const copy: World = JSON.parse(frozen);
       const company = copy.companies[id]!;
       deal.carryOut(copy, company);
-      // Whoever sells everything may be chosen by chance as the delegate of somebody else: a draw no preview can tell.
-      copy.talent = copy.talent.filter((personId) => personId !== holderId);
       syncBoard(copy, company);
       expectSame(seen.before, boardNow(w, c, holderId), `${what}, before`);
       if (!voting) {

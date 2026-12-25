@@ -100,11 +100,9 @@ function StandingOf({ id, rank, total, teamCounts }: { id: number; rank: number;
         <Fact label={t.fame} help={it.person.fameHelp}>
           <Fame stars={person.fameStars} />
         </Fact>
-        {person.skillStars !== null && (
-          <Fact label={t.skill} help={it.person.skillMine}>
-            <Stars {...person.skillStars} />
-          </Fact>
-        )}
+        <Fact label={t.skill} help={it.person.skillMine}>
+          <Stars {...person.skillStars} />
+        </Fact>
         <Fact label={t.fameRank}>
           <span className="num">{fill(t.rankOf, { rank: fmtNumber(rank), total: fmtNumber(total) })}</span>
         </Fact>

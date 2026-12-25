@@ -1,7 +1,6 @@
 import type { PortfolioRow } from '../../engine/viewTypes';
 import { fmtExactMoney, fmtGain, fmtNumber, fmtStake } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { CompanyMark } from '../components/CompanyMark';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { EstimateText } from '../components/EstimateText';
@@ -27,12 +26,9 @@ const COLUMNS: Column<PortfolioRow, never>[] = [
     title: t.column.name,
     width: 'minmax(150px, 1.5fr)',
     cell: (r) => (
-      <span title={r.name}>
-        <CompanyMark id={r.companyId} name={r.name} size="row" />
-        <Link to="company" params={{ companyId: r.companyId }} className="company-link">
-          {r.name}
-        </Link>
-      </span>
+      <Link to="company" params={{ companyId: r.companyId }} className="company-link">
+        {r.name}
+      </Link>
     ),
   },
   { id: 'stage', title: t.column.stage, width: 'minmax(134px, 1fr)', cell: (r) => <StageTag stage={r.stage} /> },
@@ -76,14 +72,10 @@ const COLUMNS: Column<PortfolioRow, never>[] = [
       r.cost === 0 ? (
         it.common.none
       ) : (
-        <span className={`num range ${toneOf(r.gainPct) ?? ''}`}>{fmtGain(r.gainPct)}</span>
+        <span className={`num ${toneOf(r.gainPct) ?? ''}`}>{fmtGain(r.gainPct)}</span>
       ),
   },
 ];
-
-/** In a game with marks the names need more room, and the stage gives it. */
-const MARKED_COLUMNS = COLUMNS.map((c) =>
-  ({ ...c, width: c.id === 'name' ? 'minmax(176px, 1.6fr)' : c.id === 'stage' ? 'minmax(108px, 0.9fr)' : c.width }));
 
 function Totals({ rows }: { rows: PortfolioRow[] }) {
   const cost = rows.reduce((sum, r) => sum + r.cost, 0);
@@ -109,7 +101,6 @@ function Totals({ rows }: { rows: PortfolioRow[] }) {
 /** What the player owns, the most valuable first. */
 export function Portfolio() {
   const go = useStore((s) => s.go);
-  const hasMarks = useStore((s) => s.identities !== null);
   const { answer, failed } = useSimQuery<PortfolioRow[]>('portfolio');
   const middle = ({ value }: PortfolioRow) => value.low + value.high;
   const rows = answer && [...answer.value].sort((a, b) => middle(b) - middle(a));
@@ -137,7 +128,7 @@ export function Portfolio() {
               <p className="quiet table-note">{t.note}</p>
               <DataTable
                 label={t.title}
-                columns={hasMarks ? MARKED_COLUMNS : COLUMNS}
+                columns={COLUMNS}
                 total={rows.length}
                 rowAt={(i) => rows[i]}
                 onOpen={(r) => go('company', { companyId: r.companyId })}

@@ -1,10 +1,8 @@
 /**
  * Who holds which post: the index by person of what companies say (`ceoId`,
  * `execs`, `board`), and what the posts cost in attention. This is the only
- * module that writes `World.roles`. A post that ends is noted in the career of who held it.
+ * module that writes `World.roles`.
  */
-import { startCareer } from './abilities';
-import { meet, meetThoseOf, noteCareer } from './careers';
 import type { Company, ExecArea, Id, Role, RoleKind, Seat, World } from './types';
 
 /** The order of the posts of a person within one company. */
@@ -25,11 +23,6 @@ const isPost = (r: Role, companyId: Id, kind: RoleKind, area: ExecArea | null) =
 /** The posts of a person, by ascending company, then kind, then area. */
 export function rolesOf(w: World, personId: Id): readonly Role[] {
   return w.roles[personId] ?? NONE;
-}
-
-/** Whether the person has a post in the company: CEO, executive, Chair, or a seat on the board where they sit themself. */
-export function holdsPost(w: World, personId: Id, companyId: Id): boolean {
-  return rolesOf(w, personId).some((role) => role.companyId === companyId);
 }
 
 /** Who sits on the board of the company, in the order of the seats; nobody without a board. */
@@ -61,13 +54,6 @@ export function addRole(w: World, role: Role): void {
   }
   const at = posts.findIndex((r) => compareRoles(r, role) > 0);
   posts.splice(at === -1 ? posts.length : at, 0, { ...role });
-  startCareer(w, personId);
-  const { playerId } = w;
-  const company = w.companies[companyId];
-  if (playerId === null || company === undefined) return;
-  // The player meets those they sit with, and those who come to a company they hold.
-  if (personId === playerId) meetThoseOf(w, company);
-  else if ((company.shares[playerId] ?? 0) > 0 || rolesOf(w, playerId).some((r) => r.companyId === companyId)) meet(w, personId);
 }
 
 export function removeRole(
@@ -78,8 +64,6 @@ export function removeRole(
   if (posts === undefined || at === -1) {
     throw new Error(`person ${personId} holds no ${kind} post in company ${companyId}`);
   }
-  const company = w.companies[companyId];
-  if (company !== undefined) noteCareer(w, posts[at]!, company);
   if (posts.length === 1) delete w.roles[personId];
   else posts.splice(at, 1);
 }
@@ -92,16 +76,11 @@ export function clearCompanyRoles(w: World, c: Company): void {
   for (const personId of people) {
     const posts = w.roles[personId];
     if (posts === undefined) continue;
-    for (const role of posts) if (role.companyId === c.id) noteCareer(w, role, c);
     const kept = posts.filter((r) => r.companyId !== c.id);
     if (kept.length === 0) delete w.roles[personId];
     else w.roles[personId] = kept;
   }
 }
-
-/** Experience of a post since the later of its first day and the last 1 January: called there, and whenever a post ends. */
-// STUB Task 5
-export const creditExperience: (w: World, role: Role) => void = () => {};
 
 /**
  * Points a post costs that person: what the table says, more for a CEO for each
@@ -137,4 +116,25 @@ export function canTake(w: World, personId: Id, kind: RoleKind, companyId: Id): 
   const seat = kind === 'ceo' && rolesOf(w, personId).some((r) => isPost(r, companyId, 'director', null));
   const saved = seat && w.companies[companyId]?.ceoId !== personId ? attention.director : 0;
   return attentionOf(w, personId) + more - saved <= attentionLimit;
+}
+
+/** Skill of somebody average, and of a company that nobody leads. */
+export const AVERAGE_SKILL = 0.5;
+
+/** Skill of whoever leads the company, as far as their attention reaches; that of somebody average if nobody does. */
+export function leadSkill(w: World, c: Company): number {
+  const ceo = w.persons[c.ceoId];
+  return ceo === undefined ? AVERAGE_SKILL : ceo.skill * focusOf(w, c.ceoId);
+}
+
+/**
+ * Skill a company gets in an area, 0..1: its executive's, as far as their attention
+ * reaches, or, with the post empty, a part of the CEO's, who covers it. Here, with
+ * attention, and not in team.ts: the month of a company reads it, and must not
+ * depend on how people come and go.
+ */
+export function areaSkill(w: World, c: Company, area: ExecArea): number {
+  const exec = c.execs[area];
+  if (exec === null) return w.pack.params.team.vacantEffect * leadSkill(w, c);
+  return (w.persons[exec.personId]?.skill ?? AVERAGE_SKILL) * focusOf(w, exec.personId);
 }

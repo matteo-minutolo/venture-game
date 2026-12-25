@@ -5,15 +5,9 @@
  */
 import type { ProfileView, StoryItem } from '../engine/viewTypes';
 import { fmtNames } from './format';
-import { fill as fillWords, it } from './it';
+import { fill, it } from './it';
 
 const t = it.profile;
-
-/** Fills in the words in {braces}; without a town, the sentence does without the words around it too. */
-function fill(template: string, words: Record<string, string>): string {
-  const placeless = words.inTown === '' ? template.replace('ha sede {inTown} ed ', '').replace(' {inTown}', '') : template;
-  return fillWords(placeless, words);
-}
 
 /** «a» before a place or a kind of customer, «ad» if it begins with an a. */
 const toward = (what: string) => `${/^a/i.test(what) ? 'ad' : 'a'} ${what}`;
@@ -42,7 +36,7 @@ function wordsOf(p: ProfileView): Record<string, string> {
   return {
     name: p.name,
     year: String(p.foundedYear),
-    inTown: p.town === '' ? '' : toward(p.town),
+    inTown: toward(p.town),
     founders: fmtNames(p.founders),
     ...(line !== null && {
       does: line.does, Does: capitalised(line.does), did: line.did, clients: line.clients,
@@ -123,10 +117,6 @@ export function storyParts(item: StoryItem, p: ProfileView): { before: string; n
       return whole(item.ordinal === null ? story.roundFailedUnknown : fill(story.roundFailed, n));
     case 'ceo':
       return named(story.ceo, story.ceoUnknown);
-    case 'challenged':
-    case 'overtaken':
-    case 'heldOff':
-      return whole(story[kind]);
     case 'takenOver':
       return named(story.takenOver, story.takenOverUnknown);
     case 'bought':

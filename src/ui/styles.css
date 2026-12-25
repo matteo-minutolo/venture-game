@@ -339,10 +339,7 @@ button:disabled {
   border-top: 2px solid var(--brass);
 }
 
-/* With everything there may be to say, it is taller than a small screen. */
 .opening-panel.wide {
-  max-height: 100%;
-  overflow-y: auto;
   width: 800px;
   padding: 26px 34px 24px;
 }
@@ -658,26 +655,6 @@ input[aria-invalid='true'] {
   line-height: 1.25;
 }
 
-/* In the red there is a warning more, and on a small screen no room for this too: the lit button and the keys on the left say it. */
-@media (max-width: 1400px) {
-  .top:has(.red-flag) .top-hint {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .top:has(.red-flag) .purse {
-    gap: 14px;
-  }
-
-  .top:has(.red-flag) .purse dl {
-    gap: 16px;
-  }
-}
-
 .judgement-note {
   margin: 12px 0 0;
 }
@@ -828,13 +805,6 @@ kbd {
   display: flex;
   flex: none;
   gap: 10px;
-}
-
-/* Where the page is a narrow column the text needs all of it. */
-.opening .crash {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
 }
 
 .crash + .crash {
@@ -1113,20 +1083,7 @@ kbd {
   white-space: nowrap;
 }
 
-/* In a row a range that does not fit goes on two lines, between its ends or after its tag, and never loses its unit. */
-.table-row .estimate,
-.table-row .range {
-  display: block;
-  line-height: 15px;
-  white-space: normal;
-}
-
-.table-row .estimate-figure {
-  display: inline-block;
-}
-
 .estimate-tag {
-  display: inline-block;
   margin-right: 7px;
   color: var(--ink-soft);
   font-size: 11px;
@@ -1659,13 +1616,13 @@ kbd {
   min-height: 30px;
 }
 
-.pairs dt {
-  line-height: 1.25;
+.pairs dt,
+.pairs dd {
+  white-space: nowrap;
 }
 
 .pairs dd {
   text-align: right;
-  white-space: nowrap;
 }
 
 .holders li {
@@ -1844,16 +1801,8 @@ kbd {
   margin: 0 0 8px;
 }
 
-/* After the button: nearer to it than to what follows. */
-.action-form .primary + .action-note {
-  margin: 8px 0 0;
-}
-
 .action-form .primary {
   width: 100%;
-  /* If all the rest is taller than the window even so, it stays at the bottom of it. */
-  position: sticky;
-  bottom: 6px;
 }
 
 .action-note {
@@ -1991,8 +1940,7 @@ kbd {
 }
 
 .bid-figures dd {
-  line-height: 1.25;
-  white-space: normal;
+  white-space: nowrap;
 }
 
 .bid-card footer {
@@ -2673,11 +2621,6 @@ a.bell {
   color: var(--ink-soft);
 }
 
-.person-fame-sales {
-  display: block;
-  margin-top: 4px;
-}
-
 .person-counts strong {
   color: var(--ink);
 }
@@ -2954,196 +2897,4 @@ a.bell {
 
 .dialog .board-preview + .dialog-note {
   margin-top: 12px;
-}
-
-/* Marks of the companies, and real names */
-
-/* A place as wide for all, so that the names beside the marks stay in line. */
-.mark {
-  --tile: 22px;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 58px;
-  height: var(--tile);
-  margin-right: 8px;
-  vertical-align: middle;
-  font-size: 10px;
-}
-
-/* As wide as the logo asks for: a long name written small could not be read in a square. */
-.mark-tile {
-  width: auto;
-  min-width: var(--tile);
-  max-width: 100%;
-  height: var(--tile);
-  padding: 3px;
-  object-fit: contain;
-  background: #f7f7f4;
-  border-radius: 3px;
-}
-
-.mark-tile.dark {
-  background: #1b2226;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-
-.mark-initials {
-  width: var(--tile);
-  height: var(--tile);
-  overflow: hidden;
-  border-radius: 3px;
-  color: var(--ink);
-  font-family: var(--sans);
-  font-weight: 600;
-  letter-spacing: 0;
-  line-height: var(--tile);
-  text-align: center;
-}
-
-.mark-text {
-  --tile: 20px;
-  width: 52px;
-  margin: -2px 9px 0 0;
-  font-size: 9px;
-}
-
-.mark-page {
-  --tile: 44px;
-  width: auto;
-  max-width: 180px;
-  margin: -4px 14px 0 0;
-  font-size: 18px;
-}
-
-.mark-page > * {
-  border-radius: 5px;
-}
-
-.mark-page .mark-tile {
-  padding: 6px;
-}
-
-.real-note {
-  margin-top: 8px;
-  max-width: 100ch;
-}
-
-.world-chosen {
-  margin: -8px 0 18px;
-  color: var(--ink-soft);
-}
-
-.world-chosen strong {
-  margin: 0 14px 0 4px;
-  color: var(--ink);
-}
-
-.worlds {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.worlds legend {
-  margin-bottom: 8px;
-  padding: 0;
-}
-
-.world-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 16px;
-  padding: 12px 14px;
-  background: var(--panel);
-  border: 1px solid var(--line-strong);
-  border-radius: 2px;
-}
-
-.world-card.chosen {
-  background: var(--brass-dim);
-  border-color: var(--brass);
-}
-
-.world-card:has(input:focus-visible) {
-  outline: 2px solid var(--brass);
-  outline-offset: 2px;
-}
-
-.world-card label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.world-card input {
-  flex: none;
-  margin: 0;
-  accent-color: var(--brass);
-}
-
-.world-card > p {
-  grid-column: 1 / -1;
-  color: var(--ink-soft);
-}
-
-.world-card.chosen > p {
-  color: var(--ink);
-}
-
-.world-buttons {
-  display: flex;
-  gap: 16px;
-}
-
-/* However many there are, what goes on stays in view. */
-.world-list {
-  display: grid;
-  gap: 10px;
-  max-height: max(200px, calc(100vh - 330px));
-  padding: 3px;
-  margin: -3px;
-  overflow-y: auto;
-}
-
-.world-load {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-top: 14px;
-}
-
-.world-load p {
-  color: var(--ink-soft);
-}
-
-.worlds-problem.error {
-  margin: 10px 0 0;
-}
-
-.world-shelf {
-  max-width: 800px;
-  margin-top: 18px;
-}
-
-.world-shelf h2 {
-  margin-bottom: 10px;
-}
-
-.world-shelf > .quiet {
-  margin-top: 10px;
-}
-
-.invented-notice {
-  flex: none;
-  padding: 4px var(--gutter);
-  color: var(--ink-soft);
-  font-size: 13px;
-  border-bottom: 1px solid var(--line);
 }

@@ -3,7 +3,6 @@ import type { SectorPhase, Stage, Trend } from '../../engine/types';
 import type { CompanyFilter, CompanyRow, CompanySort } from '../../engine/viewTypes';
 import { fmtEstimate, fmtEstimateOfOffer, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { CompanyMark } from '../components/CompanyMark';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { EstimateText } from '../components/EstimateText';
@@ -38,12 +37,9 @@ const COLUMNS: MarketColumn[] = [
     width: 'minmax(144px, 1.6fr)',
     sortBy: 'name',
     cell: (c) => (
-      <span title={c.name}>
-        <CompanyMark id={c.id} name={c.name} size="row" />
-        <Link to="company" params={{ companyId: c.id }} className="company-link">
-          {c.name}
-        </Link>
-      </span>
+      <Link to="company" params={{ companyId: c.id }} className="company-link">
+        {c.name}
+      </Link>
     ),
   },
   {
@@ -121,7 +117,7 @@ const ROUND_COLUMNS: MarketColumn[] = [
     sortBy: 'valuation',
     numeric: true,
     cell: (c) => (
-      <span className="num range" title={it.common.estimateHelp}>
+      <span className="num" title={it.common.estimateHelp}>
         {c.offer === null ? fmtEstimate(c.valuation, 'money') : fmtEstimateOfOffer(c.valuation, c.offer)}
       </span>
     ),
@@ -207,17 +203,7 @@ function Filters({ filter, onChange }: { filter: CompanyFilter; onChange(f: Comp
   );
 }
 
-/** In a game with marks the names need more room: the space between the columns gives it. */
-const WITH_MARKS: Record<string, string> = {
-  name: 'minmax(178px, 1.8fr)', stage: 'minmax(143px, 0.9fr)', revenueY: 'minmax(146px, 1fr)', valuation: 'minmax(146px, 1fr)',
-  trend: 'minmax(120px, 0.8fr)', status: 'minmax(108px, 0.8fr)', agreed: 'minmax(104px, 0.8fr)', offer: 'minmax(133px, 0.9fr)',
-};
-const withMarks = (columns: MarketColumn[]) => columns.map((c) => ({ ...c, width: WITH_MARKS[c.id] ?? c.width }));
-const MARKED_COLUMNS = withMarks(COLUMNS), MARKED_ROUND_COLUMNS = withMarks(ROUND_COLUMNS);
-
 export function Market() {
-  const hasMarks = useStore((s) => s.identities !== null);
-  const [columns, roundColumns] = hasMarks ? [MARKED_COLUMNS, MARKED_ROUND_COLUMNS] : [COLUMNS, ROUND_COLUMNS];
   const { filter, sort, scroll } = useStore((s) => s.market);
   const setMarket = useStore((s) => s.setMarket);
   const go = useStore((s) => s.go);
@@ -252,7 +238,7 @@ export function Market() {
       {rows.total !== null && rows.total > 0 && (
         <DataTable
           label={it.market.title}
-          columns={filter.openRound ? roundColumns : columns}
+          columns={filter.openRound ? ROUND_COLUMNS : COLUMNS}
           total={rows.total}
           rowAt={rows.at}
           sort={sort}
@@ -261,7 +247,6 @@ export function Market() {
           onScrollTo={setFirst}
           rowsKey={JSON.stringify([filter, sort])}
           scroll={scroll}
-          layout={hasMarks ? 'dense' : undefined}
           onLeave={(left) => setMarket({ scroll: left })}
         />
       )}

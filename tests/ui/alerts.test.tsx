@@ -244,19 +244,6 @@ describe('a seat on a board', () => {
     ]);
   });
 
-  test('tells of the rules that come into a game begun without them until it is read, once, and of nothing in any other', async () => {
-    const w = await play('overview');
-    expect(screen.queryByTestId('rules-notice')).toBeNull();
-    await tick(w, false, [], { ...PENDING, newRules: true });
-    const notice = screen.getByTestId('rules-notice');
-    expect(notice.textContent).toContain('in trent’anni di gioco');
-    act(() => fireEvent.click(within(notice).getByRole('button', { name: 'Chiudi' })));
-    expect(screen.queryByTestId('rules-notice')).toBeNull();
-    // The same month goes on: it has been read.
-    await tick(w, false, [], { ...PENDING, newRules: true });
-    expect(screen.queryByTestId('rules-notice')).toBeNull();
-  });
-
   test('the latest about a company takes the place of what was said of it before', async () => {
     const w = await play('overview');
     await tick(w, false, [{ kind: 'seat', changes: [{ companyId: 20, companyName: 'Alfa', change: 'gained', seats: 1 }] }]);

@@ -12,7 +12,7 @@ import { runwayMonths } from './financials';
 import {
   addBacker, aiVote, deferItem, holderFavours, isDecidingExit, isInTrouble, openMotion, pendingMotions, poorIsEnough,
 } from './governance';
-import { abilityStars } from './knowledge';
+import { skillStars } from './knowledge';
 import { canStillOffer } from './mna';
 import { salaryFor } from './pay';
 import { openProposal, proposalBlock, recentRejections } from './proposals';
@@ -81,7 +81,7 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
     case 'replaceCeo':
       if (directorId === c.ceoId || seat.holderId === c.ceoId) return 'no';
       if (seat.holderId !== null) return answer(holderFavours(w, c, m, seat.holderId));
-      return answer(mid(abilityStars(w, directorId, c.ceoId, 'lead')) < board.poorCeoStars && poorIsEnough(w, c));
+      return answer(mid(skillStars(w, directorId, c.ceoId)) < board.poorCeoStars && poorIsEnough(w, c));
     case 'capitalIncrease':
       if (seat.holderId !== null) return answer(holderFavours(w, c, m, seat.holderId));
       return answer(runwayMonths(w, c) < w.pack.params.roundRunwayTriggerMonths);
@@ -114,7 +114,7 @@ function kindsPending(w: World, c: Company): Set<MotionKind> {
 function ceoIsFailing(w: World, c: Company): boolean {
   if (w.persons[c.ceoId] === undefined || w.day - c.ceoSinceDay < CEO_TRIAL_DAYS) return false;
   const eyes = c.board?.chairId ?? WORLD;
-  if (mid(abilityStars(w, eyes, c.ceoId, 'lead')) >= w.pack.params.team.board.poorCeoStars) return false;
+  if (mid(skillStars(w, eyes, c.ceoId)) >= w.pack.params.team.board.poorCeoStars) return false;
   return isInTrouble(w, c);
 }
 

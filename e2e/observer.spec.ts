@@ -4,7 +4,6 @@ import type { Page } from '@playwright/test';
 async function startGame(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Nuova partita' }).click();
-  await page.getByRole('button', { name: 'Avanti' }).click();
   await page.getByRole('button', { name: 'Osserva soltanto' }).click();
   await page.getByRole('button', { name: 'Inizia' }).click();
   await expect(page.getByTestId('date')).toHaveText('1 gen 2027');
@@ -162,7 +161,6 @@ test('when the simulation breaks, time stops for good and the player can start a
   await page.screenshot({ path: test.info().outputPath('errore.png') });
 
   await notice.getByRole('button', { name: 'Nuova partita' }).click();
-  await page.getByRole('button', { name: 'Avanti' }).click();
   await page.getByRole('button', { name: 'Osserva soltanto' }).click();
   await page.getByRole('button', { name: 'Inizia' }).click();
   await expect(page.getByTestId('date')).toHaveText('1 gen 2027');

@@ -1,7 +1,6 @@
 /** The games kept in the browser, and what can be done with them without playing. */
 import { create } from 'zustand';
-import { damagedFile, packedFile } from '../storage/file';
-import type { RescueCopy } from '../storage/file';
+import { packedFile } from '../storage/file';
 import {
   createGame, deleteGame, deleteSave, listGames, listSaves, readPacked, storageEstimate, writePacked,
 } from '../storage/saves';
@@ -103,15 +102,7 @@ export function addGame(name: string, packed: PackedWorld): Promise<Refusal | nu
 
 /** Has the browser download the file. */
 export function download(data: BlobPart, gameName: string, dateIso: string): void {
-  downloadFile(packedFile(data, `${gameName} ${dateIso}`));
-}
-
-/** The same for a copy of a damaged game, whose file says what it is. */
-export function downloadDamaged(copy: RescueCopy, gameName: string): void {
-  downloadFile(damagedFile(copy, gameName));
-}
-
-function downloadFile(file: File): void {
+  const file = packedFile(data, `${gameName} ${dateIso}`);
   const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;

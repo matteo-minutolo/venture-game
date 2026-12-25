@@ -5,10 +5,9 @@ import { MAX_GAMES } from '../../storage/saves';
 import type { PackedWorld } from '../../storage/saves';
 import { it } from '../../i18n/it';
 import { readFile, refreshLibrary, useLibrary } from '../library';
-import { isUnfit, refusalOf } from '../refusals';
+import { refusalOf } from '../refusals';
 import type { Refusal } from '../refusals';
 import { useStore } from '../store';
-import { WorldShelf } from './RealWorlds';
 import { ImportDialog, isUnderWay, MAX_NAME, NewGameDialog } from './GameDialogs';
 
 const t = it.games;
@@ -33,7 +32,6 @@ export function GameActions({ prominent = false }: { prominent?: boolean }) {
   const [reading, setReading] = useState(false);
   const [found, setFound] = useState<{ packed: PackedWorld; suggested: string } | null>(null);
   const [starting, setStarting] = useState(false);
-  const [worlds, setWorlds] = useState(false);
 
   /** Says so at once, rather than after the player has done all the rest. */
   const hasRoom = async () => {
@@ -66,12 +64,6 @@ export function GameActions({ prominent = false }: { prominent?: boolean }) {
     }
   };
 
-  const onExport = async () => {
-    const why = await exportGame();
-    // Of a game that cannot be saved the notice above says more, and offers a way out.
-    setRefusal(isUnfit(why) ? null : why);
-  };
-
   return (
     <div className="game-actions">
       <div className="game-buttons">
@@ -91,18 +83,11 @@ export function GameActions({ prominent = false }: { prominent?: boolean }) {
           onChange={(e) => void onFile(e)}
         />
         {isPlaying && !isBroken && (
-          <button type="button" className="control" onClick={() => void onExport()}>
+          <button type="button" className="control" onClick={() => void exportGame().then(setRefusal)}>
             {t.exportRunning}
           </button>
         )}
-        {/* On the first visit there is only a game to begin, and its first step is about them. */}
-        {!prominent && (
-          <button type="button" className="control" aria-expanded={worlds} onClick={() => setWorlds(!worlds)}>
-            {it.worlds.manage}
-          </button>
-        )}
       </div>
-      {worlds && <WorldShelf />}
       {refusal !== null && (
         <p className="help error" role="alert">
           {it.errors[refusal]}

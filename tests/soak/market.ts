@@ -3,7 +3,7 @@
  * company: one buys what is cheap for its accounts next to the others of its
  * sector, one runs after the news of the sectors. Neither may be a money machine.
  */
-import { applyCommand, companiesView, companyView, headerView, newsView, sectorsView } from '../../src/engine';
+import { applyCommand, companiesView, companyView, headerView, sectorsView } from '../../src/engine';
 import type { Cents, CompanyView, Estimate, Id, SectorPhase, Stage, World } from '../../src/engine';
 import { median } from './players';
 
@@ -19,7 +19,6 @@ interface Share {
   id: Id;
   stage: Stage;
   sectorId: string;
-  foundedIso: string;
   price: Cents;
   /** How far the price is from what the accounts call for, as a logarithm; null if it cannot be told. */
   gap: number | null;
@@ -43,10 +42,10 @@ function sharesOnSale(w: World, me: Id): Share[] {
     return known.length < 4 ? null : median(known);
   };
   const going = new Map(w.pack.sectors.map(({ id }) => [id, usual(id)]));
-  return seen.map(({ row: { id, sectorId, stage, foundedIso }, price, position, multiple }) => {
+  return seen.map(({ row: { id, sectorId, stage }, price, position, multiple }) => {
     const other = going.get(sectorId) ?? null;
     return {
-      id, stage, sectorId, foundedIso, price, gap: multiple === null || other === null ? null : Math.log(multiple / other),
+      id, stage, sectorId, price, gap: multiple === null || other === null ? null : Math.log(multiple / other),
       held: position.shares, buyable: position.buyableToday, sellable: position.sellableToday,
     };
   });
@@ -57,10 +56,10 @@ const sell = (w: World, { id, held, sellable }: Share) => {
   if (shares > 0) applyCommand(w, { c: 'tradeListed', companyId: id, side: 'sell', shares });
 };
 
-/** Buys up to a tenth of net worth in the company, or another part of it, as far as the cash goes. */
-function buy(w: World, me: Id, { id, held, price, buyable }: Share, part = 1 / TEN): void {
+/** Buys up to a tenth of net worth in the company, as far as the cash goes. */
+function buy(w: World, me: Id, { id, held, price, buyable }: Share): void {
   const { cash, netWorth } = headerView(w, me);
-  const room = Math.min(cash - KEPT, part * middle(netWorth) - held * price);
+  const room = Math.min(cash - KEPT, middle(netWorth) / TEN - held * price);
   // Something is left for the cost of the trade.
   const shares = Math.min(buyable, Math.floor((0.98 * room) / price));
   if (shares > 0 && shares * price > LEAST) applyCommand(w, { c: 'tradeListed', companyId: id, side: 'buy', shares });
@@ -187,60 +186,4 @@ export const passageTrader = (when: 'before' | 'after' | 'settled') => (): Week 
     for (const s of shares) if (s.held > 0 && !wanted(s)) sell(w, s);
     for (const s of shares) if (wanted(s)) buy(w, me, s);
   };
-};
-
-/** How many shares are held at once by who follows the signs of a fall, or the fastest sales. */
-const HELD = 12;
-/** News looked back at each week: far more than a week brings. */
-const NEWS_READ = 400;
-
-/**
- * Lives off the news of who is about to be overtaken: buys the listed ones as soon as it is
- * told and holds them for so many weeks; between one and the next, the largest of the market.
- */
-export const signsBuyer = (hold: number) => (): Week => {
-  const told: Record<Id, number> = {};
-  return (w, me, week) => {
-    const { rows } = newsView(w, me, 0, NEWS_READ, false, ['challenged']);
-    for (const { companyId, dateIso } of rows) {
-      // Seen this week for the first time, and not an old story of before the player came.
-      if (companyId !== null && told[companyId] === undefined) told[companyId] = dayOf(headerView(w, me).dateIso) - dayOf(dateIso) <= 7 ? week : -Infinity;
-    }
-    const shares = sharesOnSale(w, me);
-    const wanted = ({ id }: Share) => week - (told[id] ?? -Infinity) < hold;
-    const signs = shares.filter(wanted);
-    // Sold only to make room for them: what is large is held otherwise.
-    const index = shares.filter((s) => !wanted(s)).slice(0, TEN);
-    for (const s of shares) if (s.held > 0 && !wanted(s) && (signs.some((x) => x.held === 0) || !index.includes(s))) sell(w, s);
-    for (const s of signs) buy(w, me, s);
-    for (const s of index) buy(w, me, s);
-  };
-};
-
-/** Twice a year, by the published accounts alone, holds the mature listed companies whose sales grew the most: those of a sector filling up. */
-export const growthFollower = (): Week => (w, me, week) => {
-  if (week % 26 !== 0) return;
-  const shares = sharesOnSale(w, me).filter((s) => s.stage === 'mature' || s.held > 0);
-  const grew = ({ id, stage }: Share) => {
-    const history = companyView(w, me, id).history ?? [];
-    const sales = (from: number, to: number) => history.slice(from, to).reduce((sum, p) => sum + p.revenue, 0);
-    const before = sales(-24, -12);
-    return stage !== 'mature' || history.length < 24 || before <= 0 ? -Infinity : sales(-12, history.length) / before;
-  };
-  const best = shares.map((s) => ({ s, g: grew(s) })).filter(({ g }) => g > 1).sort((a, b) => b.g - a.g).slice(0, HELD).map(({ s }) => s);
-  for (const s of shares) if (s.held > 0 && !best.includes(s)) sell(w, s);
-  for (const s of best) buy(w, me, s);
-};
-
-/** How many of the large young companies are held at once, and how old they may be. */
-const YOUNG_HELD = 20, YOUNG_YEARS = 29;
-
-/** Each quarter holds, in equal parts, the largest listed companies founded less than 29 years ago: age, size and listing are public. */
-export const youngGiants = (): Week => (w, me, week) => {
-  if (week % 13 !== 0) return;
-  const today = dayOf(headerView(w, me).dateIso);
-  const shares = sharesOnSale(w, me);
-  const largest = shares.filter(({ foundedIso }) => today - dayOf(foundedIso) < YOUNG_YEARS * 365.2425).slice(0, YOUNG_HELD);
-  for (const s of shares) if (s.held > 0 && !largest.includes(s)) sell(w, s);
-  for (const s of largest) buy(w, me, s, 1 / YOUNG_HELD);
 };

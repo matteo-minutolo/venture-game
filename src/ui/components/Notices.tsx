@@ -103,21 +103,6 @@ function SeatNotices() {
   ));
 }
 
-/** Tells whoever opens a game begun before them of the rules that come into it, once. */
-function RulesNotice() {
-  const isNews = useStore((s) => s.rulesNews);
-  const dismiss = useStore((s) => s.dismissRules);
-  if (!isNews) return null;
-  return (
-    <div className="notice" data-testid="rules-notice">
-      <p>{t.newRules}</p>
-      <button type="button" className="plain" onClick={dismiss}>
-        {t.close}
-      </button>
-    </div>
-  );
-}
-
 export function Notices() {
   const hasDecision = useStore((s) => s.stoppedToDecide);
   const news = useStore((s) => s.roundNews);
@@ -126,7 +111,6 @@ export function Notices() {
   const stageOf = (r: RoundNews): Stage => (r.closesIso <= today ? 'closed' : r.stage);
   return (
     <div className={`notice-place on-${screen}`} role="status">
-      <RulesNotice />
       {hasDecision && <DecisionNotice />}
       <BidNotice />
       <SeatNotices />

@@ -19,18 +19,6 @@ export type Stage = 'idea' | 'seed' | 'early' | 'growth' | 'mature' | 'decline';
 export type RoleKind = 'shareholder' | 'director' | 'chair' | 'cLevel' | 'ceo';
 /** What a first-level executive looks after. */
 export type ExecArea = 'finance' | 'operations' | 'commercial' | 'product';
-/** What a person can be good at: leading, and each of the areas of an executive. */
-export type Ability = 'lead' | ExecArea;
-/** In this order wherever the five are listed. */
-export const ABILITIES: readonly Ability[] = ['lead', 'finance', 'operations', 'commercial', 'product'];
-export type SchoolLevel = 'basic' | 'diploma' | 'degree' | 'top';
-/** From the shortest studies to the longest. */
-export const SCHOOL_LEVELS: readonly SchoolLevel[] = ['basic', 'diploma', 'degree', 'top'];
-export interface Schooling {
-  level: SchoolLevel;
-  /** What they studied for; also what they know best. */
-  field: Ability;
-}
 /** What a company is steered for: growing, or making money, or something of both. */
 export type Course = 'growth' | 'balance' | 'profit';
 /** Payloads carry the index. */
@@ -50,62 +38,13 @@ export interface Person {
   familyId: Id;
   country: string;
   currency: string;
+  /** 0..1, hidden. */
+  skill: number;
   /** 0..1: fame in the business world, public (see fame.ts). */
   repIndustry: number;
   /** 0..1, stored, unused in this layer. */
   repPublic: number;
   isPlayer: boolean;
-  // What follows is there only for who has it, and hidden but for the schooling. Without it
-  // the abilities of a person are worked out from their id (see abilities.ts).
-  /** Schooling that was chosen and not drawn: the player's. */
-  schooling?: Schooling;
-  /** In a game begun before abilities were five: the one value they all have, for ever. */
-  flat?: number;
-  /** Ten numbers 0..1 with four decimals: the five abilities of today, then how far each may go. From their first post on. */
-  abilities?: number[];
-  /** Results that raised how far they may go: how many, and the day of the last. */
-  raises?: { n: number; day: Day };
-}
-
-/** A post somebody held; the name of the company is copied, for the company may be forgotten. */
-export interface PastPost {
-  companyId: Id;
-  companyName: string;
-  kind: RoleKind;
-  /** Of an executive; null otherwise. */
-  area: ExecArea | null;
-  from: Day;
-  to: Day;
-  /** Whether the company was then listed or established. */
-  major: boolean;
-}
-
-/** What stays of somebody who has died and mattered, or is still named somewhere (kept by memory.ts). */
-export interface Past {
-  id: Id;
-  firstName: string;
-  lastName: string;
-  sex: 'm' | 'f';
-  birthDay: Day;
-  deathDay: Day;
-  familyId: Id;
-  /** Ids that may be of nobody the world remembers: whoever reads them shows what there is. */
-  parentIds: Id[];
-  spouseIds: Id[];
-  childIds: Id[];
-  /** The most important first (see careers.ts). */
-  posts: PastPost[];
-  /** What everybody could tell they were worth when they died; null if they were not in the league table, or nobody wrote it down. */
-  wealth: { low: Cents; high: Cents } | null;
-  /** 0..1, to the hundredth: public, like that of the living. */
-  fame: number;
-  /**
-   * Why they are remembered: they were the player, of the player's family, had to do with
-   * the player, led a listed or established company, owned a tenth or more of a listed one,
-   * were famous, or among the richest who died that year. With no reason, the record
-   * stays only while something in the world names them.
-   */
-  why: ('player' | 'kin' | 'met' | 'leader' | 'owner' | 'famous' | 'rich')[];
 }
 
 export interface Family {
@@ -249,24 +188,8 @@ export interface Company {
   pendingMotionIds: Id[];
   /** Its latest funding round, as long as `world.rounds` remembers it (kept by rounds.ts). */
   lastRoundId: Id | null;
-  /** Something new is coming for its customers, or has overtaken it; absent otherwise (kept by longRun.ts). */
-  challenge?: Challenge;
   /** Last 120 months. */
   history: MonthPoint[];
-}
-
-/** How a long established company is overtaken: signs that everybody sees, then the fall. */
-export interface Challenge {
-  /** Since when everybody can see it coming. */
-  sinceDay: Day;
-  /** From when its product is worth less and customers leave: hidden until then, like all that follows; then the day it was told. */
-  fallsOn: Day;
-  endsOn: Day;
-  /** What is left of the idea it was founded on, 0..1. */
-  keep: number;
-  fallen: boolean;
-  /** How well the company has answered, 0..1: 0 it does nothing, 1 the fall never comes. */
-  answer: number;
 }
 
 export interface MonthPoint {
@@ -421,8 +344,6 @@ export interface Tombstone {
   endedDay: Day;
   fate: 'bankrupt' | 'acquired' | 'liquidated';
   acquirerId?: Id;
-  /** It was listed or established when it ended, or may have been in a game that did not write it down: remembered for ever, like one the player has held. */
-  major?: true;
 }
 
 export type NewsKind =
@@ -430,8 +351,7 @@ export type NewsKind =
   | 'bankrupt' | 'liquidated' | 'ceoChanged' | 'motionOpened' | 'motionResolved' | 'death'
   | 'playerTrade' | 'playerForcedSale' | 'pendingCancelled' | 'playerAllotment' | 'playerDividend'
   | 'bidReceived' | 'doubled' | 'sectorPhase'
-  | 'execHired' | 'execLeft' | 'courseChanged' | 'chairElected' | 'seatChanged'
-  | 'playerYear' | 'split' | 'challenged' | 'overtaken' | 'heldOff';
+  | 'execHired' | 'execLeft' | 'courseChanged' | 'chairElected' | 'seatChanged';
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -442,16 +362,12 @@ export interface News {
   personId: Id | null;
   /** Details by kind; the text itself is written by the UI. */
   data: Record<string, number | string>;
-  /**
-   * About the player or a company they held then: kept whole for ten years; after that what
-   * marked their life stays, and the rest becomes one entry a year for each company.
-   */
+  /** About the player or a company they held then; such entries are never dropped. */
   concernsPlayer: boolean;
 }
 
 /** What a company's story tells of. */
-export type StoryKind =
-  | 'round' | 'roundFailed' | 'ceo' | 'ipo' | 'takenOver' | 'bought' | 'doubled' | 'challenged' | 'overtaken' | 'heldOff';
+export type StoryKind = 'round' | 'roundFailed' | 'ceo' | 'ipo' | 'takenOver' | 'bought' | 'doubled';
 
 /** Something everybody could see happen to a company (kept by story.ts): never an amount. */
 export interface StoryEvent {
@@ -475,8 +391,8 @@ export type Field = 'revenueY' | 'profitY' | 'cash' | 'valuation';
 /** How the revenue of a company is going, year on year, as far as an observer can tell. */
 export type Trend = 'boom' | 'growing' | 'flat' | 'shrinking';
 
-/** How close the observer is to a company; `insider` is who has a post there, with or without shares. */
-export type Access = 'holder' | 'insider' | 'listed' | 'outsider';
+/** How close the observer is to a company. */
+export type Access = 'holder' | 'listed' | 'outsider';
 
 /** State of the sfc32 generator: four unsigned 32-bit integers. */
 export interface Rng {
@@ -511,8 +427,6 @@ export interface SectorMarket {
   heat: number;
   /** How keen investors are, -1..1: follows the heat late. */
   mood: number;
-  /** The part of it that the companies of the sector sell for, all together, noted each month; absent in the first decades (see longRun.ts). */
-  sold?: number;
   /** How business and the mood of investors have gone, month by month, from 100: a sign of the trend, not the value of anything. */
   index: number[];
 }
@@ -577,28 +491,15 @@ export interface PlayerState {
   bids: Record<Id, Bid>;
   /** By company, the day from which the stake has been enough to see it from within. */
   insiderSince: Record<Id, Day>;
-  /** Whoever the player has had to do with and is alive, and since when (kept by careers.ts). */
-  met: Record<Id, Day>;
-  /** Every company the player has ever held shares of, gone or not, and the day they first did. */
-  everHeld: Record<Id, Day>;
-  /** By company held: what its dividends have brought since the holding began, after tax, and the tax. */
-  received: Record<Id, { net: Cents; tax: Cents }>;
   /** Monthly, as far as the player can tell what they own is worth; the last 600. */
   netWorthHistory: { day: Day; value: Cents }[];
-  /** The same each 1 January, for ever. */
-  longWorth: { day: Day; value: Cents }[];
-  /** One point each 1 January, for ever, and whom it is about: a dynasty is played by several people. `abilities`: the five of that day. */
-  careerHistory: { day: Day; personId: Id; fame: number; abilities: number[] }[];
+  /** One point each 1 January, the last 100: for the career screen. */
+  careerHistory: { day: Day; fame: number; skill: number }[];
 }
-
-/** A larger world would take minutes for a day; those of the game are of 1, and the tests go up to 25. */
-export const MAX_SCALE = 100;
 
 export interface World {
   version: number;
   seed: number;
-  /** Size of the world relative to that of the data pack, up to `MAX_SCALE`: as many companies are born each year in proportion. */
-  scale: number;
   /** World content and tunable parameters, fixed at creation. */
   pack: DataPack;
   day: Day;
@@ -608,10 +509,6 @@ export interface World {
   cash: Record<Id, Cents>;
   persons: Record<Id, Person>;
   families: Record<Id, Family>;
-  /** The dead who are remembered; none of them is in `persons` (kept by memory.ts). */
-  past: Record<Id, Past>;
-  /** By living person, the posts that ended and are worth telling (kept by careers.ts). */
-  careers: Record<Id, PastPost[]>;
   /**
    * By person, the posts they hold (kept by roles.ts): each list by ascending company,
    * then kind, then area; nobody without a post is listed.
@@ -655,25 +552,6 @@ export interface World {
   markets: Record<string, SectorMarket>;
   settings: Settings;
   attention: Attention;
-  /** Who is real, in a world begun with a file of real names; absent in all the others. */
-  identities?: Identities;
-}
-
-/** What a world keeps of the file its real names come from: neither the file nor its logos (see identities.ts). */
-export interface Identities {
-  packId: string;
-  /** Of the file, to name it to the player. */
-  title: string;
-  /** Companies with a real name, those that are no more included; `logo` is a key into the file. */
-  companies: Record<Id, { city: string | null; logo: string | null }>;
-  /** Characters with the name of a real person, ascending. */
-  personIds: Id[];
-  /** The families with their surname, relatives made up by the game included. */
-  familyIds: Id[];
-  /** By company called otherwise, ended ones included, the name the game drew for it. */
-  drawnNames: Record<Id, string>;
-  /** Names the game might draw, of companies or their first words and of people, that are somebody's. */
-  taken: { companies: string[]; people: string[] };
 }
 
 /** What the player has chosen about how the game runs; the engine itself does not use it. */
@@ -710,7 +588,7 @@ export interface PlayerSetup {
   start: 'modest' | 'medium' | 'large';
 }
 
-/** What the player asks the engine to do (see commands.ts). */
+/** What the player asks the engine to do (see player.ts). */
 export type Command =
   | { c: 'subscribeRound'; roundId: Id; amount: Cents; wantsSeat?: boolean }
   | { c: 'cancelSubscription'; roundId: Id }
@@ -723,20 +601,14 @@ export type Command =
   | { c: 'refuseBid'; bidId: Id }
   | { c: 'setLifestyle'; level: 0 | 1 | 2 }
   | { c: 'castVote'; motionId: Id; vote: 'yes' | 'no' }
-  /** `personId`: the independent to remove; whom to appoint as CEO; and, from a Chair, whom to appoint as independent. */
   | { c: 'proposeMotion'; companyId: Id; kind: ProposableKind; personId?: Id }
   | { c: 'proposeCourse'; companyId: Id; course: Course }
-  | { c: 'standForChair'; companyId: Id }
-  | { c: 'leaveSeat'; companyId: Id; what: 'chair' | 'seat' }
-  | { c: 'deferItem'; motionId: Id }
-  /** All the open items of the board, in the order in which the Chair wants them carried out. */
-  | { c: 'orderItems'; companyId: Id; motionIds: Id[] }
   | { c: 'setAutoPause'; on: boolean }
   | { c: 'setPauseThreshold'; stake: number };
 
 export type ErrorCode =
   | 'gameOver' | 'invalidAmount' | 'insufficientCash' | 'insufficientShares' | 'belowMinTicket'
   | 'roundClosed' | 'notListed' | 'volumeCap' | 'notFound' | 'notAllowed' | 'alreadyOpen'
-  | 'buyerShort' | 'insiderPeriod' | 'tooLate' | 'alreadyDeferred' | 'protected';
+  | 'buyerShort';
 
 export type CommandResult = { ok: true } | { ok: false; error: ErrorCode };

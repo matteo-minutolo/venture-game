@@ -13,8 +13,7 @@ import { addNews, concernsPlayer } from './news';
 import { onPlayerPurchase, openOffersTotal } from './playerBooks';
 import { recordStory } from './story';
 import { hash01 } from './rng';
-import { averageAbility } from './abilities';
-import { areaSkill } from './atWork';
+import { areaSkill, AVERAGE_SKILL } from './roles';
 import { ESCROW } from './types';
 import type { Cents, Company, Id, Motion, Round, World } from './types';
 import { companyOf, insertAscending, mulDiv } from './util';
@@ -117,7 +116,7 @@ function negotiatedValuation(w: World, company: Company, roundId: Id): number {
   const mood = 1 + roundPriceSentiment * w.macro.sentiment;
   // Who looks after finance bargains for the company: on the price of the new shares alone.
   const { financeRoundPrice } = w.pack.params.team.effects;
-  const bargain = 1 + financeRoundPrice * (areaSkill(w, company, 'finance') - averageAbility(w));
+  const bargain = 1 + financeRoundPrice * (areaSkill(w, company, 'finance') - AVERAGE_SKILL);
   return trueValuation(w, company) * (1 + roundPriceNoise) ** u * mood * bargain;
 }
 

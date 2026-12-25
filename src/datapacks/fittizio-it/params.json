@@ -52,16 +52,13 @@
     "outsiderStarsHalfWidth": 1.5,
     "holderStarsHalfWidth": 0.75,
     "holderStarsMinStake": 0.0025,
-    "postsSeeWithin": "all",
-    "postStarsHalfWidth": 0.5,
-    "potentialExtraHalfWidth": 0.5,
     "trend": { "boom": 1, "growing": 0.15, "shrinking": -0.1, "outsiderError": 0.5 }
   },
   "model": {
     "baseGrowth": {
       "idea": 0,
-      "seed": 0.004,
-      "early": -0.0215,
+      "seed": 0,
+      "early": -0.022,
       "growth": -0.0185,
       "mature": -0.0028,
       "decline": -0.015
@@ -112,8 +109,8 @@
     "declineYoYThreshold": 0.08,
     "overheadM": {
       "idea": 300000,
-      "seed": 570000,
-      "early": 1450000,
+      "seed": 600000,
+      "early": 1500000,
       "growth": 4000000,
       "mature": 8000000,
       "decline": 1000000
@@ -249,18 +246,6 @@
     "listingBuyerDiscount": 0.8,
     "bids": { "perYear": 0.6, "perStar": 0.4, "price": [0.8, 0.95], "days": 14 },
     "growthNews": { "minRevenueY": 60000000, "sizeSpread": 1.5 },
-    "long": {
-      "fromDay": null,
-      "ramp": [30, 60],
-      "marketsFade": [50, 100],
-      "room": { "from": 0.3, "push": 0.04, "max": 0.012, "thinBelow": 0.2, "thinPush": 0.01, "thinBirths": 2, "foreseen": 36 },
-      "ageingM": 0.001,
-      "overtaken": {
-        "afterYears": 30, "hazardY": 0.02, "perShare": 0.5, "hazardMax": 0.12,
-        "warningMonths": [12, 24], "keep": [0.4, 0.8], "months": [24, 60], "lossM": 0.03, "foreseen": 0.5
-      },
-      "money": { "cashMonths": 12, "cashPart": 0.33, "spendFrom": 100000000, "spendY": 0.04, "fundYears": 10, "fundReturnY": 0.3 }
-    },
     "dividendPayout": 0.4,
     "dividendReserveMonths": 2,
     "mna": {
@@ -374,7 +359,7 @@
       "perFame": 0.5,
       "slack": 0.25
     },
-    "execSalaryM": { "idea": 300000, "seed": 250000, "early": 500000, "growth": 1000000, "mature": 1800000, "decline": 800000 },
+    "execSalaryM": { "idea": 300000, "seed": 300000, "early": 500000, "growth": 1000000, "mature": 1800000, "decline": 800000 },
     "ceoPayM": { "idea": 0, "seed": 200000, "early": 450000, "growth": 1200000, "mature": 2500000, "decline": 1000000 },
     "salaryPerStar": 0.15,
     "livingShare": 0.7,
@@ -393,7 +378,8 @@
     "worldgenFilled": 0.7,
     "effects": {
       "commercialGrowth": 0.05,
-      "fameSalesY": [0, 0.1, 0.2, 0.3, 0.5],
+      "fameGrowth": 0.05,
+      "fameGrowthUpTo": 0.6,
       "operationsCosts": 0.1,
       "financeOverhead": 0.2,
       "financeRoundPrice": 0.1,
@@ -420,7 +406,6 @@
       "fundSeatMinStake": 0.25,
       "independentMinFame": 0.35,
       "poorCeoStars": 2.25,
-      "betterCeoStars": 1,
       "askCooldownDays": 360,
       "fundExitYears": 10
     }
@@ -441,54 +426,8 @@
       "resignedInCrisis": -0.05
     },
     "yearly": { "healthyCeo": 0.02, "doubled": 0.04, "richList": 0.02 },
-    "gainsShrinkAbove": 0.75,
-    "gainAtTop": 0.7,
     "richListPerCompany": 0.05,
     "chairShare": 0.5,
     "execShare": 0.25
-  },
-  "abilities": {
-    "grows": true,
-    "centre": 0.44,
-    "birth": {
-      "mean": 0.47,
-      "sdFamily": 0.075,
-      "sdEach": 0.115,
-      "range": [0.05, 0.98],
-      "levels": { "basic": 0.25, "diploma": 0.3, "degree": 0.3, "top": 0.15 },
-      "familyOnLevel": 0.4,
-      "general": { "basic": -0.08, "diploma": 0, "degree": 0.03, "top": 0.09 },
-      "field": { "basic": 0.03, "diploma": 0.07, "degree": 0.11, "top": 0.17 },
-      "inclination": 0.07,
-      "sameAsField": 0.5
-    },
-    "byAge": [[18, 0.22], [25, 0.4], [35, 0.74], [45, 0.9], [60, 0.95], [70, 0.96]],
-    "schoolAhead": { "basic": 0, "diploma": 0.08, "degree": 0.18, "top": 0.45 },
-    "schoolAheadUntil": [25, 40],
-    "fieldAhead": 0.12,
-    "player": { "level": "degree", "field": "lead", "talent": 0.12 },
-    "elsewhereY": [[45, 0.08]],
-    "playerYoungY": [[30, 0.05]],
-    "experienceY": {
-      "ceo": 0.1, "ceoVacantArea": 0.05, "cLevel": 0.12, "cLevelLead": 0.02, "chair": 0.05, "director": 0.02, "hard": 1.5
-    },
-    "narrowFromAge": 45,
-    "narrowY": 0.05,
-    "fallFromAge": 70,
-    "fallY": 0.008,
-    "success": {
-      "raise": 0.125,
-      "most": 3,
-      "restYears": 5,
-      "learn": 0.2,
-      "failureLearn": 0.1,
-      "growthTimes": 3,
-      "minRevenueY": 200000000,
-      "minTenureMonths": 36,
-      "gainTimes": 3,
-      "minHeldDays": 730,
-      "minGain": 25000000,
-      "minGainOfWorth": 0.25
-    }
   }
 }

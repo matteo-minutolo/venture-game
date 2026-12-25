@@ -10,7 +10,7 @@ import { loadDataPack } from '../../src/engine/datapack';
 import {
   byTaste, chooseTicket, considersToday, lookersToday, matchingInvestors,
 } from '../../src/engine/investors';
-import { dropTombstone, endCompany, foundCompany } from '../../src/engine/lifecycle';
+import { endCompany, foundCompany } from '../../src/engine/lifecycle';
 import { advanceDays } from '../../src/engine/tick';
 import type { InvestorProfile, Round, Stage, World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
@@ -26,49 +26,32 @@ const pack = () => loadDataPack(rawFittizioIt);
  * like the log, the fingerprints are the same as before, so nothing else has moved.
  */
 const fingerprint = (w: World) => createHash('sha256')
-  .update(JSON.stringify({ ...w, pack: null, version: 0, scale: undefined, attention: null, news: null, stories: undefined }))
+  .update(JSON.stringify({ ...w, pack: null, version: 0, attention: null, news: null, stories: undefined }))
   .digest('hex');
 
 /**
  * First taken at commit b4a22bf, before investors were sorted by day and names
  * counted, and found the same after. Taken again since, only when prices and the
- * numbers of the economy were changed on purpose: at the end of delivery 2A,
+ * numbers of the economy were changed on purpose: last at the end of delivery 2A,
  * when every company of the world got a team and a board and the economy was
- * calibrated again with them (docs/calibrazione-strato-2a.md). And again after delivery
- * 2A, for four changes on purpose: more than half of the shares gives the majority of the
- * board (R81: other people sit, from the day a world is made); directors ask for what a
- * Chair would put off; the work on a product is kept apart and fades (R82: `Company.polish`,
- * other sales and qualities); fame sells by a table and grows less towards the top (R84);
- * with the numbers of young companies calibrated after them. And last with the rules for
- * games that last for centuries, which change who is there and no number of a company: no heir for an empty estate,
- * idle people leave the scene, names of ended companies are not given again, dear shares
- * are split; a small world, besides, has the births of its size, and all of them keep the
- * dead and the careers elsewhere. With those four rules switched off three full worlds
- * came out the same as before for thirty years, every account and price of every company
- * and the generator; with them, 24 worlds were compared with 24 of before.
- * Taken once for all of it, after the two were put together: with those four rules switched
- * off, the worlds of seeds 1 (400 days) and 7 (ten years), at full size, are the ones the
- * calibrated engine gave without them, every account, share, board and post of every
- * company, the markets, the ids and the generator. Real names change nothing here: these
- * worlds have none.
+ * calibrated again with them (docs/calibrazione-strato-2a.md).
  */
 const BEFORE = [
   {
     seed: 7, scale: 0.3, days: 1200,
-    created: '907f90a118ea89b4752813b6824b482097c181ec78c957339f4dcc1f4fff2691',
-    later: '998d03dc34b1467ab30e747053b882fa235cde52350f9539f9430510effea4a0',
+    created: 'e7e5bba619aaa32fea8cd96fe97531f9196a0bd152731151113ae92c368a5e57',
+    later: '1c6e610a50e115a99f1bdefa2cc5aecdd01cbb8fdddef5a913705d24e50680e0',
   },
   {
     seed: 1, scale: 1, days: 400,
-    created: '9de646f7f92463c8961a430e1e3c56673bf3c8c909e46ef1cba779fcae66b305',
-    later: '977f544be3858d4d0a74febfb4c09fb9c2da9e87d3675391b1e66e4cee65f7cd',
+    created: 'ec37b46897048cd16298729edfff18f976a190b0901d22c5cef58a7d5abdccc0',
+    later: 'e413e7272cf827fec8f30259c009d962f15dc40864a7bd98d9a6c62834c338a2',
   },
 ];
 
 describe('a world without a player', () => {
   for (const { seed, scale, days, created, later } of BEFORE) {
-    // Suspended until the provisional balance of B1 (Task 10b): new people have five abilities, and one draw less.
-    it.skip(`is the one it has always been (seed ${seed}, scale ${scale}, ${days} days)`, () => {
+    it(`is the one it has always been (seed ${seed}, scale ${scale}, ${days} days)`, () => {
       const w = createWorld(pack(), { seed, scale });
       expect(fingerprint(w)).toBe(created);
       advanceDays(w, days);
@@ -125,7 +108,7 @@ describe('lookersToday', () => {
   };
 
   it('finds whom the rule finds, every day of every round', () => {
-    const w = createWorld(pack(), { seed: 3, scale: 0.4 });
+    const w = createWorld(pack(), { seed: 3, scale: 0.2 });
     const seen = { lookers: 0, holdersOnly: 0, everyone: 0 };
     for (let day = 0; day < 120; day++) {
       advanceDays(w, 1);
@@ -150,7 +133,7 @@ describe('lookersToday', () => {
   }, 60_000);
 
   it('leaves out only those for whom chooseTicket says no', () => {
-    const w = createWorld(pack(), { seed: 3, scale: 0.4 });
+    const w = createWorld(pack(), { seed: 3, scale: 0.2 });
     let left = 0;
     for (let day = 0; day < 60; day++) {
       advanceDays(w, 1);
@@ -217,7 +200,7 @@ describe('byTaste', () => {
 });
 
 describe('company names', () => {
-  it('are never those of a company alive or remembered, and are free again once it is forgotten', () => {
+  it('are never those of a living company, and are free again once it ends', () => {
     const w = createWorld(pack(), { seed: 6, scale: 0.05 });
     // Two words only, so that names soon run out.
     w.pack.names.companyPrefix = ['Alfa', 'Beta'];
@@ -231,9 +214,6 @@ describe('company names', () => {
     const living = () => w.companyIds.map((id) => w.companies[id]!.name);
     const gone = w.companyIds.find((id) => w.companies[id]!.name === 'Alfa Uno')!;
     endCompany(w, gone, 'liquidated');
-    for (let i = 0; i < 6; i++) found();
-    expect(living()).not.toContain('Alfa Uno');
-    dropTombstone(w, gone);
     for (let i = 0; i < 6; i++) found();
     expect(living()).toContain('Alfa Uno');
     expect(new Set(living()).size).toBe(living().length);

@@ -146,7 +146,7 @@ describe('a purchase or a sale that moves a seat', () => {
     await settle();
     const preview = within(screen.getByRole('dialog')).getByTestId('board-preview');
     expect(preview.textContent).toContain('Il consiglio oggi');
-    expect(preview.textContent).toContain('Un posto ogni 20% di quote; con più della metà delle quote, la maggioranza dei posti.');
+    expect(preview.textContent).toContain('Un posto ogni 20% di quote.');
     // An offer is not a round: nothing is said of other subscribers.
     expect(preview.textContent).not.toContain('nessuno sottoscrive');
   });

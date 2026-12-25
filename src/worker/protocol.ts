@@ -14,10 +14,9 @@ export type ToWorker =
   | { t: 'speed'; speed: Speed }
   | { t: 'query'; rid: number; q: string; args: unknown[] }
   | { t: 'command'; rid: number; cmd: Command }
+  /** Returns the full World. */
   /** Returns a `PackedWorld`, for saving: made here, so that the page never stops for it. */
-  | { t: 'pack'; rid: number }
-  /** Returns a `RescueCopy`, whatever is wrong with the world: to be examined, never saved nor played. */
-  | { t: 'rescue'; rid: number };
+  | { t: 'pack'; rid: number };
 
 /** A funding round in a company of the player, for a notice. */
 export interface RoundAlert {
@@ -54,12 +53,6 @@ export type TickNotice =
   | { kind: 'bid'; bids: BidAlert[] }
   | { kind: 'seat'; changes: SeatAlert[] };
 
-/**
- * Why a world is not fit for a save: it would not open as the same world, its save would be too
- * long to be opened, or the save could not be made though nothing is wrong with the world.
- */
-export type Unfit = 'damaged' | 'tooLarge' | 'failed';
-
 export type FromWorker =
   | { t: 'ready' }
   /** The save was refused, or `failed` for a reason of the browser's; the game under way, if any, is as it was. */
@@ -67,6 +60,4 @@ export type FromWorker =
   /** `autoPaused` if time has stopped by itself; `notices`, if there are any, say why or what else is new. */
   | { t: 'tick'; header: Header; autoPaused: boolean; notices?: TickNotice[] }
   | { t: 'reply'; rid: number; ok: true; value: unknown }
-  | { t: 'reply'; rid: number; ok: false; error: string }
-  /** To `pack` only; `problems` are for a report. */
-  | { t: 'reply'; rid: number; ok: false; error: string; unfit: Unfit; problems: string[] };
+  | { t: 'reply'; rid: number; ok: false; error: string };

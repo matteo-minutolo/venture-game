@@ -8,18 +8,14 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { controllerOf, seatsOf } from '../../src/engine/board';
-import { loadDataPack } from '../../src/engine/datapack';
-import { fameSalesM } from '../../src/engine/fame';
 import { isBoardVoting } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
 import { applyCommand } from '../../src/engine/player';
 import { deserialize, SAVE_VERSION, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
-import { identitiesView, portfolioView, rulesView } from '../../src/engine/views';
-import { createWorld } from '../../src/engine/worldgen';
+import { portfolioView } from '../../src/engine/views';
 
 const textOf = (name: string) =>
   gunzipSync(readFileSync(new URL(`../fixtures/${name}.vgsave`, import.meta.url))).toString('utf8');
@@ -32,38 +28,6 @@ function keeps(old: unknown, now: unknown): boolean {
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
-/**
- * Takes from the save of before whoever the game lets go on opening it, having checked that
- * it may: the dead, unless they mattered, and people with no part in anything. Of the dead
- * who are still named their name and dates stay.
- */
-function withoutTheForgotten(raw: any, w: World): any {
-  // The one ability of each has another name, and counts for all five.
-  for (const [id, { skill, ...p }] of Object.entries<any>(raw.persons)) raw.persons[id] = { ...p, flat: skill };
-  for (const point of raw.player.careerHistory ?? []) {
-    point.abilities = Array(5).fill(point.skill);
-    delete point.skill;
-  }
-  for (const [id, p] of Object.entries<any>(raw.persons)) {
-    if (w.persons[Number(id)] !== undefined) continue;
-    expect([raw.holdings[id], raw.investorProfiles[id], raw.talent?.includes(p.id) ?? false, p.isPlayer]).toEqual([undefined, undefined, false, false]);
-    const past = w.past[Number(id)];
-    if (past === undefined) expect(raw.news.some((n: any) => n.personId === p.id)).toBe(false);
-    else expect(p).toMatchObject({ firstName: past.firstName, lastName: past.lastName, birthDay: past.birthDay, deathDay: past.deathDay });
-    if (p.deathDay !== null) expect(raw.cash[id] ?? 0).toBe(0);
-    else raw.cash[0] += raw.cash[id] ?? 0;
-    raw.families[p.familyId].memberIds = raw.families[p.familyId].memberIds.filter((other: number) => other !== p.id);
-    delete raw.cash[id];
-    delete raw.persons[id];
-  }
-  for (const [id, family] of Object.entries<any>(raw.families)) {
-    if (w.families[Number(id)] !== undefined) continue;
-    expect(family.memberIds).toEqual([]);
-    delete raw.families[id];
-  }
-  return raw;
-}
-
 /** The posts of a save of before, as they are kept now: by person, each with no area. */
 const postsOf = (roles: any[]) => roles
   .map((r) => ({ ...r, area: null }))
@@ -123,8 +87,7 @@ describe.each([
     delete raw.playerNewsCount;
     delete raw.rng;
     delete raw.nextId;
-    expect(Object.keys(w.persons).length).toBeLessThan(Object.keys(raw.persons).length);
-    expect(keeps(withoutTheForgotten(raw, w), w)).toBe(true);
+    expect(keeps(raw, w)).toBe(true);
     expect(portfolioView(w, w.playerId!)).toHaveLength(held);
     expect(w.settings.pauseThreshold).toBe(0.01);
     expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
@@ -169,21 +132,9 @@ describe('a save of v6-f0413f1, whose boards did not follow the majority of the 
     // Who sits where, who is new to the world to sit there, and what the player is told of it: nothing else has moved.
     for (const key of ['version', 'roles', 'rng', 'nextId', 'playerNewsCount']) delete raw[key];
     for (const c of Object.values<any>(raw.companies)) delete c.board;
-    // What fame brings is a table by stars now: the one that says what its numbers said, by month and against
-    // somebody of average fame, within a third of a per cent.
-    const { fameGrowth, fameGrowthUpTo } = raw.pack.params.team.effects;
-    expect([fameGrowth, fameGrowthUpTo]).toEqual([0.05, 0.6]);
-    for (let fame = 0; fame <= 1; fame += 0.05) {
-      const before = fameGrowth * (Math.min(fame, fameGrowthUpTo) - 0.3);
-      expect(Math.abs(fameSalesM(w, fame) - fameSalesM(w, 0.3) - before), `fame ${fame}`).toBeLessThan(0.0035);
-    }
-    expect(w.pack.params.fame.gainAtTop).toBe(1);
-    delete raw.pack.params.team.effects.fameGrowth;
-    delete raw.pack.params.team.effects.fameGrowthUpTo;
     // Whoever left a seat has withdrawn their vote.
     for (const m of Object.values<any>(raw.motions)) if (m.body === 'board' && m.status === 'open') delete m.votes;
-    expect(Object.keys(w.persons).length).toBeLessThan(Object.keys(raw.persons).length);
-    expect(keeps(withoutTheForgotten(raw, w), w)).toBe(true);
+    expect(keeps(raw, w)).toBe(true);
     expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
   });
 
@@ -197,28 +148,3 @@ describe('a save of v6-f0413f1, whose boards did not follow the majority of the 
   }, 60_000);
 });
 /* eslint-enable @typescript-eslint/no-explicit-any */
-
-it('a game of the first version with teams says that fame does not get harder near the top, and a new one that it does', () => {
-  expect(rulesView(deserialize(textOf('v6-f0413f1'))).fameGetsHarder).toBe(false);
-  expect(rulesView(createWorld(loadDataPack(rawFittizioIt), { seed: 1, scale: 0.02 })).fameGetsHarder).toBe(true);
-});
-
-/**
- * Not of a published version: made on 24 December 2026 by the first engine with names from a file (all made up).
- * Until version 7 is published it may be made again, with `scripts/make-old-save.ts`.
- */
-describe('a save with names from a file', () => {
-  const text = textOf('v7-nomi');
-
-  it('opens with them, goes on, and is the same once saved again', () => {
-    const { identities } = JSON.parse(text) as World;
-    const w = deserialize(text);
-    expect(w.identities).toEqual(identities);
-    const [id] = Object.keys(identities!.companies).map(Number);
-    expect(w.companies[id!]!.name).toMatch(/^Zorblax \d+$/);
-    expect(identitiesView(w)).toMatchObject({ packId: 'mondo-di-prova' });
-    advanceDays(w, 60);
-    expect(checkInvariants(w)).toEqual([]);
-    expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
-  });
-});

@@ -4,7 +4,7 @@ import { issueShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { addPlayer, applyCommand } from '../../src/engine/player';
-import { deserialize, migrations, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
+import { deserialize, migrations, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { syncBoard } from '../../src/engine/board';
 import { openRound } from '../../src/engine/rounds';
 import { openMotion } from '../../src/engine/governance';
@@ -53,135 +53,7 @@ function errorOf(json: string): SaveError {
   throw new Error('it loaded');
 }
 
-/** One number of every kind there is in the world, by its path with the ids left out. */
-function numbersOf(w: World): Map<string, { record: Record<string, unknown>; key: string }> {
-  const found = new Map<string, { record: Record<string, unknown>; key: string }>();
-  const visit = (record: Record<string, unknown>, path: string) => {
-    for (const [key, value] of Object.entries(record)) {
-      const where = `${path}.${/^[\d:]+$/.test(key) ? '*' : key}`;
-      if (typeof value === 'number' && !found.has(where)) found.set(where, { record, key });
-      else if (typeof value === 'object' && value !== null) visit(value as Record<string, unknown>, where);
-    }
-  };
-  visit(w as unknown as Record<string, unknown>, '');
-  return found;
-}
-
 describe('serialize / deserialize', () => {
-  it('refuses a company whose product owes more than there is to the work on it', () => {
-    const w = createWorld(pack, { seed: 3, scale: 0.05 });
-    const c = w.companies[w.companyIds[0]!]!;
-    for (const polish of [1000, -5, 1.01]) {
-      c.polish = polish;
-      expect(errorOf(serialize(w))).toMatchObject({ code: 'invalid', details: [expect.stringContaining('work on its product')] });
-    }
-    // From one end of the scale of quality to the other.
-    for (const polish of [-0.96, 0.96]) {
-      c.polish = polish;
-      expect(problemsInSave(w)).toEqual([]);
-    }
-  });
-
-  it('refuses a company being overtaken of which it is not known when or by how much, and a past without days', () => {
-    const w = busyWorld();
-    const c = w.companies[w.companyIds[0]!]!;
-    const challenge = { sinceDay: w.day, fallsOn: w.day + 400, endsOn: w.day + 900, keep: 0.5, fallen: false, answer: 0 };
-    c.challenge = challenge;
-    expect(problemsInSave(w)).toEqual([]);
-    for (const key of ['sinceDay', 'fallsOn', 'endsOn', 'keep', 'answer'] as const) {
-      c.challenge = { ...challenge, [key]: NaN };
-      expect(problemsInSave(w), key).toEqual([expect.stringContaining(`challenge.${key}`)]);
-    }
-    c.challenge = { ...challenge, fallen: 1 } as never;
-    expect(problemsInSave(w)).toEqual([expect.stringContaining('challenge.fallen')]);
-    delete c.challenge;
-    w.player!.longWorth = [{ day: NaN, value: 0 }];
-    expect(problemsInSave(w)).toEqual([expect.stringContaining('longWorth')]);
-  });
-
-  it('refuses one of the dead with a fame, or an estimate of wealth, that cannot be', () => {
-    const w = busyWorld();
-    const past = {
-      id: 999_999, name: 'Ada Prova', sex: 'f', birthDay: -9000, deathDay: 10, familyId: 1,
-      parentIds: [], spouseIds: [], childIds: [], posts: [], wealth: { low: -5, high: 10 }, fame: 0.4, why: [],
-    };
-    w.past[past.id] = past as never;
-    expect(problemsInSave(w).filter((what) => what.startsWith('past'))).toEqual([]);
-    for (const [spoiled, what] of [
-      [{ fame: -0.1 }, 'fame'], [{ fame: 1.1 }, 'fame'], [{ wealth: { low: 10, high: 5 } }, 'wealth'],
-    ] as const) {
-      w.past[past.id] = { ...past, ...spoiled } as never;
-      expect(problemsInSave(w)).toContainEqual(expect.stringContaining(`past.${past.id}.${what}`));
-    }
-  });
-
-  describe('refuses a number no game can come to, on opening and before saving', () => {
-    const world = busyWorld();
-    const good = serialize(world);
-    const sector = pack.sectors[0]!.id;
-    const listed = Object.values(world.companies).find((c) => c.listed)!.id;
-    const lastId = Math.max(...Object.keys(world.motions).map(Number));
-    it.each<[string, (w: World, value: number) => void, number[], number[]]>([
-      ['price', (w, x) => (w.companies[listed]!.price = x), [-1, 0], [1]],
-      ['employees', (w, x) => (w.companies[listed]!.employees = x), [-1, -1_000_000], [0]],
-      ['quality', (w, x) => (w.companies[listed]!.quality = x), [-0.01, 1.01, 1e9], [0.02, 0.98]],
-      ['salary', (w, x) => (w.player!.salaryM = x), [-1], [0]],
-      ['lifestyle', (w, x) => (w.player!.lifestyle = x as 0), [-1, 0.5, 3], [0, 1, 2]],
-      ['sentiment', (w, x) => (w.macro.sentiment = x), [-1.01, 1.01, 1e9], [-1, 1]],
-      ['growth', (w, x) => (w.markets[sector]!.growth = x), [-1.01, 1.01, 1e9], [-1, 1]],
-      ['size', (w, x) => (w.markets[sector]!.size = x), [-1, -1_000_000], [1]],
-      ['scale', (w, x) => (w.scale = x), [101, 1e12], [0.02, 25, 100]],
-      ['next id', (w, x) => (w.nextId = x), [0, 10, lastId], [world.nextId, world.nextId + 5]],
-    ])('%s', (named, spoil, impossible, possible) => {
-      for (const value of impossible) {
-        const w = JSON.parse(JSON.stringify(world)) as World;
-        spoil(w, value);
-        expect(problemsInSave(w), `${value}`).toEqual([expect.stringContaining(named)]);
-        const error = errorOf(serialize(w));
-        expect(error).toMatchObject({ code: 'invalid', details: [expect.stringContaining(named)] });
-      }
-      for (const value of possible) {
-        const w = deserialize(good);
-        spoil(w, value);
-        expect(problemsInSave(w), `${value}`).toEqual([]);
-        expect(() => deserialize(serialize(w))).not.toThrow();
-      }
-    });
-
-    it('and does not make a world of a size it would not open', () => {
-      expect(() => createWorld(pack, { seed: 1, scale: 101 })).toThrow(RangeError);
-    });
-  });
-
-  it('refuses to save whatever would not open, for every number in a world, an old one included', () => {
-    const w = busyWorld();
-    // What only the later decades write.
-    for (const { id } of w.pack.sectors) w.markets[id]!.sold = 0.3;
-    w.companies[w.companyIds[0]!]!.challenge = { sinceDay: w.day, fallsOn: w.day + 400, endsOn: w.day + 900, keep: 0.5, fallen: false, answer: 0 };
-    expect(problemsInSave(w)).toEqual([]);
-    const numbers = numbersOf(w);
-    expect(numbers.size).toBeGreaterThan(300);
-    for (const written of ['sold', 'fallsOn']) expect([...numbers.keys()].some((where) => where.endsWith(written))).toBe(true);
-    const good = serialize(w);
-    w.markets[w.pack.sectors[0]!.id]!.sold = -0.1;
-    expect(problemsInSave(w)).toEqual([expect.stringContaining('sold: less than nothing')]);
-    expect(errorOf(serialize(w))).toMatchObject({ code: 'invalid' });
-    const text = JSON.parse(good) as World;
-    text.markets[text.pack.sectors[0]!.id]!.sold = -1_000_000;
-    expect(errorOf(JSON.stringify(text))).toMatchObject({ code: 'invalid' });
-    w.markets[w.pack.sectors[0]!.id]!.sold = 0.3;
-    for (const [where, { record, key }] of numbers) {
-      const before = record[key];
-      for (const spoiled of [NaN, null, undefined]) {
-        record[key] = spoiled;
-        if (problemsInSave(w).length > 0) continue;
-        const json = serialize(w);
-        expect(() => deserialize(json), `${where}: ${spoiled}`).not.toThrow();
-      }
-      record[key] = before;
-    }
-  }, 120_000);
-
   it('round-trips exactly and resumes identically', () => {
     const a = createWorld(pack, { seed: 3, scale: 0.1 });
     advanceDays(a, 100);
@@ -354,14 +226,12 @@ describe('serialize / deserialize', () => {
     /* eslint-disable @typescript-eslint/no-explicit-any -- damaged saves have no type */
     const world = createWorld(pack, { seed: 2, scale: 0.02 });
     addPlayer(world, PLAYER);
-    const FIVE = [0.5, 0.4, 0.3, 0.2, 0.1];
     it.each<[string, (player: any) => void, string]>([
       ['no career at all', (player) => delete player.careerHistory, 'player.careerHistory'],
       ['a career that is not a list', (player) => (player.careerHistory = {}), 'player.careerHistory'],
       ['a year that is not one', (player) => (player.careerHistory = [null]), 'player.careerHistory.0'],
-      ['a year without its fame', (player) => (player.careerHistory = [{ day: 1, abilities: FIVE }]), 'player.careerHistory.0.fame'],
-      ['a year on a day that is not one', (player) => (player.careerHistory = [{ day: 'ieri', fame: 0.3, abilities: FIVE }]), 'player.careerHistory.0.day'],
-      ['a year with four abilities', (player) => (player.careerHistory = [{ day: 1, personId: 1, fame: 0.3, abilities: FIVE.slice(1) }]), 'player.careerHistory.0.abilities'],
+      ['a year without its fame', (player) => (player.careerHistory = [{ day: 1, skill: 0.5 }]), 'player.careerHistory.0.fame'],
+      ['a year on a day that is not one', (player) => (player.careerHistory = [{ day: 'ieri', fame: 0.3, skill: 0.5 }]), 'player.careerHistory.0.day'],
     ])('%s', (_, damage, named) => {
       const raw = JSON.parse(serialize(world));
       damage(raw.player);
@@ -372,7 +242,7 @@ describe('serialize / deserialize', () => {
 
     it('and opens one that is whole', () => {
       const raw = JSON.parse(serialize(world));
-      raw.player.careerHistory = [{ day: world.day, personId: world.playerId, fame: 0.3, abilities: FIVE }];
+      raw.player.careerHistory = [{ day: world.day, fame: 0.3, skill: 0.5 }];
       expect(deserialize(JSON.stringify(raw)).player!.careerHistory).toHaveLength(1);
     });
     /* eslint-enable @typescript-eslint/no-explicit-any */

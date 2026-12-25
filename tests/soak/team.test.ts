@@ -75,7 +75,5 @@ it('few are famous, and those who lead companies are better known than the other
     expect(t.fame.leadersP90).toBeGreaterThanOrEqual(0.42);
     expect(t.fame.leadersP90).toBeGreaterThan(t.fame.p90);
     within(t.fame.shareAbove4Stars, 0.001, 0.05);
-    // The owner asked for five stars to be very hard to reach: after 30 years 1 to 6 of over 30,000 people, in twelve worlds.
-    expect(t.famous.five).toBeLessThanOrEqual(10);
   }
 });

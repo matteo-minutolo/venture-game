@@ -52,9 +52,8 @@ describe('createPerson', () => {
       });
       expect(age(w, p)).toBeGreaterThanOrEqual(22);
       expect(age(w, p)).toBeLessThanOrEqual(70);
-      // Their abilities are worked out from who they are until they have a career (see abilities.test.ts).
-      expect(p).not.toHaveProperty('abilities');
-      expect(p).not.toHaveProperty('flat');
+      expect(p.skill).toBeGreaterThanOrEqual(0.02);
+      expect(p.skill).toBeLessThanOrEqual(0.98);
       expect(p).toMatchObject({
         deathDay: null, repIndustry: initialFame(w, p.id), repPublic: 0, isPlayer: false,
         country: 'IT', currency: 'EUR',
@@ -73,8 +72,8 @@ describe('createPerson', () => {
   it('uses what it is given', () => {
     const w = mkWorld(1);
     const birthDay = dayFromIso('1990-05-05');
-    const p = createPerson(w, { sex: 'm', birthDay, lastName: 'Agnelli' });
-    expect(p).toMatchObject({ sex: 'm', birthDay, lastName: 'Agnelli' });
+    const p = createPerson(w, { sex: 'm', birthDay, skill: 0.9, lastName: 'Agnelli' });
+    expect(p).toMatchObject({ sex: 'm', birthDay, skill: 0.9, lastName: 'Agnelli' });
     expect(w.families[p.familyId]!.name).toBe('Agnelli');
   });
 

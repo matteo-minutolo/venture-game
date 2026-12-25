@@ -9,9 +9,9 @@ import { playSeeds, soakSeeds } from './players';
 import type { Results } from './players';
 
 /** Plays five years of it, and says how many times the vote passed. */
-function raid(name: string, start: 'medium' | 'large', what: Omit<Raid, 'onDone'>, worlds = 10): Results & { voted: number } {
+function raid(name: string, start: 'medium' | 'large', what: Omit<Raid, 'onDone'>): Results & { voted: number } {
   const tally = { n: 0 };
-  const results = playSeeds(name, eventRaider({ ...what, onDone: () => (tally.n += 1) }), soakSeeds(worlds), { start, years: 5, tally });
+  const results = playSeeds(name, eventRaider({ ...what, onDone: () => (tally.n += 1) }), soakSeeds(10), { start, years: 5, tally });
   console.log(`${name}: ${tally.n} votes passed`);
   return { ...results, voted: tally.n };
 }
@@ -22,14 +22,13 @@ function expectNoFortune({ after }: Results): void {
 }
 
 it.each([0, 730])('replacing poor CEOs is no quick fortune, selling after %i days', (patience) => {
-  const result = raid(`replacing CEOs, selling after ${patience} days`, 'medium', { kinds: ['replaceCeo'], patience }, 20);
+  const result = raid(`replacing CEOs, selling after ${patience} days`, 'medium', { kinds: ['replaceCeo'], patience });
   expectNoFortune(result);
   // The tactics must really have been tried. Since boards decide who leads, and a poor CEO goes only where the
-  // company is in trouble too (R71), a tenth of a company seldom gets the vote through: once in two worlds, though
-  // they look for the right companies (shrinking, and not in the hands of their CEO) and see each CEO from within
-  // before buying the rest. Who buys the heads of the board is in board.test.ts.
+  // company is in trouble too (R71), a tenth of a company no longer gets the vote through: it did more than 20
+  // times in ten worlds, it now does a few. Who buys the heads of the board is in board.test.ts.
   expect(Math.min(...result.bought)).toBeGreaterThan(0);
-  expect(result.voted).toBeGreaterThanOrEqual(3);
+  expect(result.voted).toBeGreaterThanOrEqual(1);
 }, 1_200_000);
 
 // With the means to buy a tenth of a sound company, or the whole of a small one.

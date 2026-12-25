@@ -59,24 +59,12 @@ describe('the card of a person', () => {
     const { unmount } = render(<PersonPage id={301} />);
     await answerAll(asked, { person: personView(), rules: RULES });
     expect(screen.getByTestId('person-page').textContent).toContain('la fama porta clienti');
-    // The table of the game being played, in words.
-    expect(screen.getByTestId('fame-sales').textContent)
-      .toContain('con 2 stelle +10%, con 3 stelle +20%, con 4 stelle +30%, con 5 stelle +50%');
-    expect(screen.getByTestId('person-page').textContent).not.toMatch(/[{}]|undefined|NaN|tre stelle e mezzo/);
     expect(screen.getByTestId('person-page').textContent).toContain('spostano crescita, costi e qualità');
-    expect(screen.getByTestId('fame-sales').textContent).toContain('più è difficile salire ancora');
     unmount();
-    // In a game of the first version with teams it is as easy near the top as below.
-    const second = render(<PersonPage id={301} />);
-    await answerAll(asked, { person: personView(), rules: { ...RULES, fameGetsHarder: false } });
-    expect(screen.getByTestId('fame-sales').textContent).toContain('con 5 stelle +50%');
-    expect(screen.getByTestId('person-page').textContent).not.toContain('più è difficile salire ancora');
-    second.unmount();
     render(<PersonPage id={301} />);
     await answerAll(asked, { person: personView(), rules: { ...RULES, teamCounts: false } });
     const old = screen.getByTestId('person-page').textContent!;
     expect(old).not.toContain('la fama porta clienti');
-    expect(screen.queryByTestId('fame-sales')).toBeNull();
     expect(old).not.toContain('spostano crescita');
     expect(old).toContain('In questa partita, iniziata prima che esistessero le squadre');
   });
@@ -100,33 +88,15 @@ describe('the card of a person', () => {
     expect(screen.getByText('Tu')).toBeTruthy();
   });
 
-  test('says of an id that is nobody’s that nothing is left of them, and of the dead when they lived and what they did', async () => {
+  test('says of an id that is nobody’s that there is no such person, and of the dead that they are', async () => {
     const { asked } = fakeClient();
     const { unmount } = render(<PersonPage id={999} />);
     await answerAll(asked, { person: null });
-    expect(screen.getByText(/^Di questa persona non resta traccia/)).toBeTruthy();
+    expect(screen.getByText('Questa persona non esiste.')).toBeTruthy();
     unmount();
     render(<PersonPage id={301} />);
-    const dead = personView({
-      alive: false, diedIso: '2041-01-01', age: 57, roles: [], attention: 0, skillStars: null,
-      wealthAtDeath: { low: 12_000_000_00, high: 19_000_000_00, exact: false },
-      pastRoles: [
-        { companyId: 20, companyName: 'Alfa', kind: 'ceo', area: null, fromIso: '2030-03-01', toIso: '2041-01-01' },
-        { companyId: null, companyName: 'Gamma', kind: 'cLevel', area: 'finance', fromIso: '2021-03-01', toIso: '2025-05-01' },
-      ],
-    });
-    await answerAll(asked, { person: dead });
+    await answerAll(asked, { person: personView({ alive: false, roles: [], attention: 0 }) });
     expect(screen.getByText('Non è più in vita')).toBeTruthy();
-    expect(screen.getByTestId('person-life').textContent).toBe('11 feb 1983 – 1 gen 2041, 57 anni');
-    expect(screen.getByTestId('person-wealth').textContent).toContain('12');
-    // Nobody ever knew how good they were, and nobody comes to know it now.
-    expect(screen.queryByTestId('person-skill')).toBeNull();
-    expect(screen.queryByTestId('person-roles')).toBeNull();
-    const past = within(screen.getByTestId('person-past-roles')).getAllByRole('listitem');
-    expect(past.map((r) => r.textContent)).toEqual(['Amministratore delegatoAlfadal 2030 al 2041', 'Dirigente, FinanzaGammadal 2021 al 2025']);
-    // A company of which only the name is left has no page to go to.
-    expect(past.map((r) => within(r).queryAllByRole('link').length)).toEqual([1, 0]);
-    expect(screen.getByTestId('person-page').textContent).not.toMatch(/[{}]|undefined|NaN/);
   });
 
   test('opens from a name', () => {

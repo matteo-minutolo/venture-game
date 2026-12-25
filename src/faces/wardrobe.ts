@@ -1,7 +1,7 @@
 /** Clothes, for the styles that model volumes. Points are in heads' units; `P` puts them on the drawing. */
 import type { Anatomy } from './anatomy';
-import { SCALE } from './features';
-import type { Point } from './head';
+import { SCALE } from './bust';
+import type { Point } from './light';
 import { clothOf, hex, mix, ramp, rgb, times } from './palette';
 import type { Rgb } from './palette';
 import { blob, brush, closed, cornered, disc, line, polygon } from './shapes';
@@ -18,7 +18,7 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
   const front = worn();
   return { behind, front };
 
-  function worn(): Shape[] {
+  function worn(): Drawing {
   const f = a.sex === 'f';
   const { main, shirt, accent } = clothOf(a, dress !== 'relaxed');
   const at = (points: readonly (readonly [number, number])[]) => points.map(([x, y]) => P(x, y));
@@ -27,11 +27,12 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
   const w = a.shoulders;
   const lit = (tone: (t: number) => Rgb): Paint => ({ line: [P(-w, 0)[0], 90, P(w, 0)[0], 100], stops: [[0, hex(tone(0.12))], [0.4, hex(tone(0.42))], [0.74, hex(tone(0.68))], [1, hex(tone(0.45))]] });
   /** The shadow under the arms and the chin, and the light on the far shoulder. */
-  const volume: Shape[] = [
-    { d: closed(at([[-w + 0.3, 2.05], [-w + 0.45, 2.7], [-w + 0.34, 3.5], [-w + 0.6, 3.5], [-w + 0.62, 2.7]])), fill: hex(cloth(0)), opacity: 0.13 },
-    { d: closed(at([[w - 0.3, 2.1], [w - 0.42, 2.7], [w - 0.28, 3.5], [w - 0.55, 3.5], [w - 0.6, 2.7]])), fill: hex(cloth(0)), opacity: 0.12 },
-    { d: brush(at([[0.95, 1.72], [w - 0.25, 1.95], [w - 0.02, 2.3]]), (t) => 2.4 * Math.sin(Math.PI * t)), fill: hex(cloth(1)), opacity: 0.16 },
-  ];
+  const volume: Drawing = [{ clip: closed(body), shapes: [{ blur: 1.6, shapes: [
+    { d: closed(at([[-w - 0.3, 1.9], [-w + 0.3, 2.05], [-w + 0.5, 2.7], [-w + 0.42, 3.6], [-w - 0.4, 3.6]])), fill: hex(cloth(0)), opacity: 0.42 },
+    { d: brush(at([[-w + 0.42, 2.1], [-w + 0.6, 2.6], [-w + 0.5, 3.5]]), (t) => 3.5 * Math.sin(Math.PI * (0.1 + 0.8 * t))), fill: hex(cloth(0)), opacity: 0.4 },
+    { d: brush(at([[w - 0.4, 2.15], [w - 0.52, 2.7], [w - 0.4, 3.5]]), (t) => 3.5 * Math.sin(Math.PI * (0.1 + 0.8 * t))), fill: hex(cloth(0)), opacity: 0.36 },
+    { d: brush(at([[0.95, 1.8], [w - 0.35, 2.0], [w - 0.12, 2.4]]), (t) => 5 * Math.sin(Math.PI * (0.05 + 0.9 * t))), fill: hex(cloth(1)), opacity: 0.22 },
+  ] }] }];
 
   const round = (from: Rgb, wide: number, deep: number): { front: Shape; edge: Point[] } => {
     const tone = shades(from);
@@ -47,7 +48,7 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
     const tone = shades(from);
     const across: Paint = { line: [P(l, 0)[0], 0, P(r, 0)[0], 0], stops: [[0, hex(tone(0.1))], [0.62, hex(tone(0.8))], [1, hex(tone(0.4))]] };
     return [
-      { d: blob(at([[l - 0.01, 1.2], [MID - 0.1, 1.42], [r + 0.01, 1.2], [r + 0.12, 1.66], [MID, 1.86], [l - 0.1, 1.66]])), fill: across },
+      { d: cornered(at([[l + 0.06, 1.16], [MID - 0.05, 1.34], [r - 0.06, 1.16]]), at([[r - 0.01, 1.38], [r + 0.1, 1.64], [(r + MID) / 2, 1.82], [MID, 1.86], [(l + MID) / 2, 1.82], [l - 0.09, 1.64], [l, 1.38]])), fill: across },
       { d: brush(at([[l + 0.02, 1.46], [MID, 1.64], [r - 0.02, 1.46]]), (t: number) => 1.1 * Math.sin(Math.PI * t)), fill: hex(tone(0.05)), opacity: 0.35 },
     ];
   };
@@ -59,7 +60,7 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
 
   const rich = means === 'rich', modest = means === 'modest';
   /** A garment that opens in a point, with a border of its own: pullovers and dresses. */
-  const pointed = (tone: (t: number) => Rgb, low: number, border: string | null, wide = 1.5): Shape[] => {
+  const pointed = (tone: (t: number) => Rgb, low: number, border: string | null, wide = 1.5): Drawing => {
     const vee = at([[l - 0.02, 1.36], [l + 0.1, 1.7], [MID, low], [r - 0.1, 1.7], [r + 0.02, 1.36]]);
     return [
       { d: cornered([vee[0]!, ...body.slice(1, -1), vee[4]!], [vee[3]!], [vee[2]!], [vee[1]!]), fill: lit(tone) }, ...volume,
@@ -67,7 +68,7 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
     ];
   };
   /** A jacket without a collar, or a cardigan: the border runs round the neck and down. */
-  const collarless = (tone: (t: number) => Rgb, border: Rgb, low: number, wide: number): Shape[] => {
+  const collarless = (tone: (t: number) => Rgb, border: Rgb, low: number, wide: number): Drawing => {
     const side = (s: 1 | -1) => at([[(s < 0 ? l : r) + s * 0.05, 1.34], [(s < 0 ? l : r) + s * 0.02, 1.66], [MID + s * 0.2, low], [MID + s * 0.05, low + 0.45], [MID + s * 0.05, 3.5]]);
     const [near, far] = [side(-1), side(1)];
     return [
@@ -161,7 +162,7 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
     return [chest(linen, vest.edge), vest.front, ...necklace(0.75), ...collarless(cloth, rich ? mix(rgb('#e8dcc4'), main, 0.15) : cloth(0.85), 2.15, rich ? 2.2 : 1.4), ...(rich ? buttons(ramp([[0, rgb('#d9b264')], [1, rgb('#d9b264')]]), [2.75, 3.15], MID + 0.18) : [])];
   }
 
-  const all: Shape[] = [];
+  const all: Drawing[number][] = [];
   // For men: two rows of buttons, or a waistcoat; more often for those who can afford a tailor.
   const cutBy = a.draw(48), rows = !f && cutBy < (rich ? 0.36 : modest ? 0 : 0.13), waistcoat = !f && dress === 'formal' && !rows && cutBy > (rich ? 0.68 : 0.88);
   const deep = f ? 2.62 : rows ? 2.4 : waistcoat ? 2.8 : 2.55;

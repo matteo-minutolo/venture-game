@@ -1,5 +1,5 @@
 /** Pieces of a drawing, and how to write their outlines: 0.1 of a unit is all that is ever seen. */
-import type { Point, Relief } from './head';
+import type { Point } from './light';
 
 /** A colour, or colours that fade along a line or around a point. */
 export type Paint = string | {
@@ -9,11 +9,21 @@ export type Paint = string | {
 };
 export interface Shape { d: string; fill?: Paint; stroke?: string; width?: number; opacity?: number }
 /** Shapes cut by an outline, or turned around a point. */
-export interface Group { shapes: Drawing; clip?: string; /** Left for right, around the middle of the page. */ mirror?: true; /** Melts its shapes into one another, by so much. */ blur?: number; fade?: number; turn?: readonly [degrees: number, x: number, y: number] }
-export type Drawing = readonly (Shape | Group)[];
+export interface Group { shapes: Drawing; clip?: string; /** Left for right, around the middle of the page. */ mirror?: true; /** Drawn by `coarsely`. */ coarse?: true; /** Melts its shapes into one another, by so much. */ blur?: number; fade?: number; turn?: readonly [degrees: number, x: number, y: number] }
+/** A small picture stretched over a place: only for what is soft, such as the light on the skin. */
+export interface Picture { image: string; x: number; y: number; width: number; height: number }
+export type Drawing = readonly (Shape | Group | Picture)[];
 
 /** Outlines are written in whole numbers, this many to a unit of the drawing: short, and fine enough for the eyes. */
 export const GRAIN = 20;
+/** In a list a face is so small that a fifth of that is enough, and shorter still to write. */
+export const COARSE = 5;
+let grain = GRAIN;
+/** Draws with the coarse grain. What comes out must stand in a group marked `coarse`. */
+export function coarsely<T>(draw: () => T): T {
+  grain = GRAIN / COARSE;
+  try { return draw(); } finally { grain = GRAIN; }
+}
 
 const signed = (x: number) => (x < 0 ? `${x}` : ` ${x}`);
 
@@ -26,14 +36,14 @@ class Pen {
   /** Up to three points, each as the way from where the pen was: the numbers of one step. */
   private put(command: string, ax: number, ay: number, bx?: number, by?: number, cx?: number, cy?: number): this {
     const { x, y } = this;
-    let nx = Math.round(ax * GRAIN), ny = Math.round(ay * GRAIN);
+    let nx = Math.round(ax * grain), ny = Math.round(ay * grain);
     let numbers = signed(nx - x) + signed(ny - y);
     if (bx !== undefined) {
-      [nx, ny] = [Math.round(bx * GRAIN), Math.round(by! * GRAIN)];
+      [nx, ny] = [Math.round(bx * grain), Math.round(by! * grain)];
       numbers += signed(nx - x) + signed(ny - y);
     }
     if (cx !== undefined) {
-      [nx, ny] = [Math.round(cx * GRAIN), Math.round(cy! * GRAIN)];
+      [nx, ny] = [Math.round(cx * grain), Math.round(cy! * grain)];
       numbers += signed(nx - x) + signed(ny - y);
     }
     this.x = nx;
@@ -80,6 +90,7 @@ export function line(points: readonly Point[]): string {
 /** The same, rounding its corners: shorter to write, for what is seen small. */
 export function loose(points: readonly Point[]): string {
   const pen = from(points[0]!);
+  if (points.length === 2) return pen.to(points[1]!).d;
   for (let i = 1; i < points.length - 1; i++) pen.bend(points[i]!, i === points.length - 2 ? points[i + 1]! : middle(points[i]!, points[i + 1]!));
   return pen.d;
 }
@@ -101,7 +112,7 @@ export function cornered(...lines: readonly (readonly Point[])[]): string {
   return pen.close();
 }
 export const disc = (cx: number, cy: number, r: number, ry = r): string => {
-  const [a, b, x, y] = [r, ry, cx - r, cy].map((v) => Math.round(v * GRAIN));
+  const [a, b, x, y] = [r, ry, cx - r, cy].map((v) => Math.round(v * grain));
   return `M${x} ${y}a${a} ${b} 0 1 0 ${2 * a!} 0a${a} ${b} 0 1 0 ${-2 * a!} 0z`;
 };
 export const box = (x0: number, y0: number, x1: number, y1: number): string => polygon([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
@@ -130,74 +141,3 @@ export function brush(points: readonly Point[], widths: (t: number) => number): 
   return pen.close();
 }
 
-/** The outline of where the picture is at least that bright. */
-export function brighter({ x0, y0, step, cols, rows, tone }: Relief, level: number, place: (p: Point) => Point): string {
-  const value = (c: number, r: number) => (c < 0 || r < 0 || c >= cols || r >= rows ? -1 : tone[r * cols + c]!);
-  // Each cell links two of its sides; walked from side to side they make closed lines.
-  const next = new Map<number, number>();
-  const W = cols + 2;
-  const side = (c: number, r: number, down: 0 | 1) => 2 * ((r + 1) * W + c + 1) + down;
-  for (let r = -1; r < rows; r++) {
-    for (let c = -1; c < cols; c++) {
-      const [tl, tr, br, bl] = [value(c, r) >= level, value(c + 1, r) >= level, value(c + 1, r + 1) >= level, value(c, r + 1) >= level];
-      const kind = (tl ? 8 : 0) | (tr ? 4 : 0) | (br ? 2 : 0) | (bl ? 1 : 0);
-      if (kind === 0 || kind === 15) continue;
-      const [T, R, B, L] = [side(c, r, 0), side(c + 1, r, 1), side(c, r + 1, 0), side(c, r, 1)];
-      const link = (a: number, b: number) => next.set(a, b);
-      switch (kind) {
-        case 1: link(B, L); break;
-        case 2: link(R, B); break;
-        case 3: link(R, L); break;
-        case 4: link(T, R); break;
-        case 5: link(T, L); link(B, R); break;
-        case 6: link(T, B); break;
-        case 7: link(T, L); break;
-        case 8: link(L, T); break;
-        case 9: link(B, T); break;
-        case 10: link(L, B); link(R, T); break;
-        case 11: link(R, T); break;
-        case 12: link(L, R); break;
-        case 13: link(B, R); break;
-        case 14: link(L, B); break;
-      }
-    }
-  }
-  const pointOf = (key: number): Point => {
-    const down = key % 2, cell = (key - down) / 2;
-    const [c, r] = [(cell % W) - 1, Math.floor(cell / W) - 1];
-    const [a, b] = [value(c, r), down ? value(c, r + 1) : value(c + 1, r)];
-    const t = Math.min(1, Math.max(0, (level - a) / (b - a)));
-    return place([x0 + (c + (down ? 0 : t)) * step, y0 + (r + (down ? t : 0)) * step]);
-  };
-  let d = '';
-  while (next.size > 0) {
-    const [start] = next.keys();
-    const points: Point[] = [];
-    let key = start;
-    while (key !== undefined && next.has(key)) {
-      points.push(pointOf(key));
-      const to: number = next.get(key)!;
-      next.delete(key);
-      key = to;
-    }
-    d += blob(simpler(points));
-  }
-  return d;
-}
-
-/** Leaves out the points that a straight line would pass by anyway, and marks too small to see. */
-function simpler(points: Point[]): Point[] {
-  const kept: Point[] = [];
-  for (let i = 0; i < points.length; i++) {
-    const [a, p, b] = [kept.at(-1) ?? points.at(-1)!, points[i]!, points[(i + 1) % points.length]!];
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    const off = Math.abs((b[0] - a[0]) * (a[1] - p[1]) - (a[0] - p[0]) * (b[1] - a[1])) / len;
-    if (off > 0.05 || Math.hypot(p[0] - a[0], p[1] - a[1]) > 3) kept.push(p);
-  }
-  let area = 0;
-  kept.forEach(([x, y], i) => {
-    const [x2, y2] = kept[(i + 1) % kept.length]!;
-    area += x * y2 - x2 * y;
-  });
-  return Math.abs(area) < 0.6 ? [] : kept;
-}

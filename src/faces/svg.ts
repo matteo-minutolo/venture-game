@@ -1,5 +1,5 @@
 /** Writes a drawing as SVG. Only numbers and colours of ours go in it: no text from outside. */
-import { GRAIN } from './shapes';
+import { COARSE, GRAIN } from './shapes';
 import type { Drawing, Paint } from './shapes';
 
 /** Where the page is folded to look the other way: half way across every frame. */
@@ -13,7 +13,7 @@ function nameOf(text: string): string {
 
 /** What goes inside the <svg>. Names inside come from what they stand for: the same twice on a page is the same thing. */
 export function markup(drawing: Drawing): string {
-  let defs = '';
+  let defs = '', grain = GRAIN;
   const made = new Set<string>();
   const define = (body: string, wrap: (id: string) => string): string => {
     const id = `f${nameOf(body)}`;
@@ -26,7 +26,7 @@ export function markup(drawing: Drawing): string {
   const paint = (p: Paint): string => {
     if (typeof p === 'string') return p;
     const stops = p.stops.map(([at, colour, opacity]) => `<stop offset="${at}" stop-color="${colour}"${opacity === undefined ? '' : ` stop-opacity="${opacity}"`}/>`).join('');
-    const r = (x: number) => Math.round(x * GRAIN);
+    const r = (x: number) => Math.round(x * grain);
     if (p.round !== undefined) {
       const [cx, cy, rx, ry] = p.round;
       const where = `gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(${r(cx)} ${r(cy)}) scale(${r(rx)} ${r(ry)})"`;
@@ -38,17 +38,27 @@ export function markup(drawing: Drawing): string {
   };
   const write = (all: Drawing): string => all.map((item) => {
     if ('shapes' in item) {
+      if (item.coarse) {
+        grain = GRAIN / COARSE;
+        const inside = write(item.shapes);
+        grain = GRAIN;
+        return `<g transform="scale(${COARSE})">${inside}</g>`;
+      }
       const inside = write(item.shapes);
       if (inside === '') return '';
       const cut = item.clip === undefined ? '' : ` clip-path="${define(item.clip, (id) => `<clipPath id="${id}"><path d="${item.clip}"/></clipPath>`)}"`;
-      const turn = item.mirror ? ` transform="matrix(-1 0 0 1 ${2 * MIDDLE} 0)"` : item.turn === undefined ? '' : ` transform="rotate(${[item.turn[0].toFixed(2), ...item.turn.slice(1).map((x) => Math.round(x * GRAIN))].join(' ')})"`;
-      const soft = item.blur === undefined ? '' : ` filter="${define(`b${item.blur}`, (id) => `<filter id="${id}" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${Math.round(item.blur! * GRAIN)}"/></filter>`)}"`;
+      const turn = item.mirror ? ` transform="matrix(-1 0 0 1 ${2 * MIDDLE * (grain / GRAIN)} 0)"` : item.turn === undefined ? '' : ` transform="rotate(${[item.turn[0].toFixed(2), ...item.turn.slice(1).map((x) => Math.round(x * grain))].join(' ')})"`;
+      const soft = item.blur === undefined ? '' : ` filter="${define(`b${item.blur}`, (id) => `<filter id="${id}" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${Math.round(item.blur! * grain)}"/></filter>`)}"`;
       return `<g${cut}${turn}${soft}${item.fade === undefined ? '' : ` opacity="${item.fade}"`}>${inside}</g>`;
+    }
+    if ('image' in item) {
+      const [x, y, width, height] = [item.x, item.y, item.width, item.height].map((v) => Math.round(v * grain));
+      return `<image x="${x}" y="${y}" width="${width}" height="${height}" preserveAspectRatio="none" href="${item.image}"/>`;
     }
     if (item.d === '') return '';
     const { d, fill, stroke, width, opacity } = item;
-    return `<path d="${d}" fill="${fill === undefined ? 'none' : paint(fill)}"${stroke === undefined ? '' : ` stroke="${stroke}" stroke-width="${Math.round((width ?? 1) * GRAIN)}" stroke-linecap="round" stroke-linejoin="round"`}${opacity === undefined ? '' : ` opacity="${Math.round(opacity * 100) / 100}"`}/>`;
+    return `<path d="${d}"${fill === undefined ? '' : ` fill="${paint(fill)}"`}${stroke === undefined ? '' : ` stroke="${stroke}" stroke-width="${Math.round((width ?? 1) * grain)}"`}${opacity === undefined ? '' : ` opacity="${Math.round(opacity * 100) / 100}"`}/>`;
   }).join('');
   const body = write(drawing);
-  return `${defs === '' ? '' : `<defs>${defs}</defs>`}${body}`;
+  return `${defs === '' ? '' : `<defs>${defs}</defs>`}<g fill="none" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
 }

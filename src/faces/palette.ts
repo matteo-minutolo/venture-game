@@ -28,7 +28,7 @@ export function hairColour({ gene, grey: usual }: Anatomy, more = 0): Rgb {
   const grey = Math.min(1, usual + more * Math.min(1, usual * 4));
   // Light hair goes with light skin.
   const step = gene.skin <= 3 ? gene.hairColour : Math.min(gene.hairColour, Math.max(0, 7 - gene.skin));
-  const white = mix(rgb('#8f8a82'), rgb('#cfcac1'), Math.max(0, (grey - 0.35) / 0.65));
+  const white = mix(rgb('#8e8c87'), rgb('#d2cfc8'), Math.max(0, (grey - 0.35) / 0.65));
   return mix(HAIRS[step]!, white, Math.min(1, grey * 1.25));
 }
 

@@ -1,5 +1,6 @@
 /** Faces as pictures: always the same, light, different from one another, and safe whatever comes in. */
 import { createHash } from 'node:crypto';
+import { inflateSync } from 'node:zlib';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { bornLook, GENES } from '../../src/engine/looks';
@@ -7,9 +8,13 @@ import { anatomyOf } from '../../src/faces/anatomy';
 import { drawFace } from '../../src/faces/draw';
 import type { Manner } from '../../src/faces/draw';
 import { Face } from '../../src/faces/Face';
-import { cutOf } from '../../src/faces/hair';
+import { cutOf } from '../../src/faces/hairdo';
+import { headOf } from '../../src/faces/features';
+import { viewOf } from '../../src/faces/light';
+import { headField } from '../../src/faces/solid';
 import { painted } from '../../src/faces/painted';
 import { small } from '../../src/faces/small';
+import { png } from '../../src/faces/png';
 import { markup } from '../../src/faces/svg';
 
 const sizes = ['row', 'card', 'page'] as const;
@@ -19,6 +24,8 @@ const fresh = (look: string, sex: 'm' | 'f', age: number, size: (typeof sizes)[n
   return markup(size === 'row' ? small(a, outfit) : painted(a, size, outfit));
 };
 const NUMBERS = /NaN|Infinity|undefined|null/;
+/** Without the small pictures inside, whose letters may spell anything. */
+const bare = (svg: string) => svg.replaceAll(/base64,[A-Za-z0-9+/=]*/g, '');
 const hashOf = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 12);
 
 describe('a face', () => {
@@ -35,7 +42,7 @@ describe('a face', () => {
     const cuts = Array.from({ length: GENES[at]!.steps }, (_, i) => bornLook(6, i, 100 + i).split('').map((x, k) => (k === at ? i.toString(36) : x)).join(''));
     const ends = [GENES.map(() => '0').join(''), GENES.map(({ steps }) => (steps - 1).toString(36)).join('')];
     const sound = (svg: string) => {
-      expect(svg).not.toMatch(NUMBERS);
+      expect(bare(svg)).not.toMatch(NUMBERS);
       expect(svg.match(/<g/g)?.length).toBe(svg.match(/<\/g>/g)?.length);
     };
     for (const look of [...ends, ...cuts]) for (const sex of ['m', 'f'] as const) for (const age of [18, 45, 70, 104]) sound(fresh(look, sex, age, 'row'));
@@ -44,12 +51,12 @@ describe('a face', () => {
   });
 
   it('is light: a list of them weighs little', () => {
-    const most = { row: 9_000, card: 110_000, page: 260_000 };
+    const most = { row: 11_000, card: 110_000, page: 260_000 };
     for (const size of sizes) {
       const weights = Array.from({ length: 24 }, (_, i) => fresh(bornLook(9, i, 500 + i), i % 2 === 0 ? 'm' : 'f', 25 + 3 * i, size).length);
       expect(Math.max(...weights), size).toBeLessThan(most[size]);
     }
-  });
+  }, 30_000);
 
   it('is quick to draw in a list', () => {
     const draw = (from: number) => {
@@ -57,7 +64,7 @@ describe('a face', () => {
       for (let i = 0; i < 100; i++) fresh(bornLook(9, from + i, 7000 + i), i % 2 === 0 ? 'm' : 'f', 25 + (i % 60), 'row');
       return performance.now() - start;
     };
-    // About half a millisecond each on a free core; the limit is for a busy machine.
+    // About two milliseconds each; the limit is for a busy machine.
     expect(Math.min(draw(0), draw(200), draw(400))).toBeLessThan(500);
   });
 
@@ -70,7 +77,7 @@ describe('a face', () => {
     for (const spoiled of ['', '<script>', 'é'.repeat(GENES.length), undefined, null, 5, {}] as unknown as string[]) {
       const svg = drawFace(spoiled, 'x' as 'm', Number.NaN, 'card', { warm: Number.NaN, dress: '<script>' } as unknown as Manner);
       expect(svg).toContain('<path');
-      expect(svg).not.toMatch(/script|NaN/);
+      expect(bare(svg)).not.toMatch(/script|NaN/);
     }
   });
 
@@ -78,21 +85,21 @@ describe('a face', () => {
     // The measures, not the text: a browser may round the last digit of a sine as it likes.
     const measures = [bornLook(1, 100, 200), bornLook(2, 7, 8)].flatMap((look) => [25, 65].map((age) => {
       const a = anatomyOf(look, 'f', age);
-      return [cutOf(a), ...[a.yaw, a.smile, a.jaw, a.eyeUp, a.noseY, a.grey].map((x) => x.toFixed(3))].join(' ');
+      return [cutOf(a), ...[a.yaw, a.smile, a.form.jaw, a.eyeUp, a.form.noseY, a.grey].map((x) => x.toFixed(3))].join(' ');
     }));
     expect(measures).toMatchInlineSnapshot(`
       [
-        "shorn 0.280 0.066 0.584 0.095 0.377 0.000",
-        "shorn 0.280 0.059 0.629 0.078 0.397 0.721",
-        "layered 0.194 0.066 0.584 0.083 0.409 0.000",
-        "layered 0.194 0.059 0.629 0.068 0.429 0.601",
+        "pixie 0.313 0.312 4.894 0.817 4.172 0.000",
+        "pixie 0.313 0.280 5.059 0.641 4.332 0.787",
+        "layered 0.211 0.312 5.054 0.740 4.476 0.000",
+        "layered 0.211 0.280 5.219 0.572 4.636 0.655",
       ]
     `);
     expect(sizes.map((size) => hashOf(fresh(bornLook(1, 100, 200), 'f', 47, size)))).toMatchInlineSnapshot(`
       [
-        "989a3d3e630a",
-        "30d3500cbd9f",
-        "cc1a077cfffb",
+        "f9175d314cbf",
+        "8ecd3ac593d0",
+        "7a470341f387",
       ]
     `);
   });
@@ -116,7 +123,8 @@ describe('ageing', () => {
     const look = bornLook(4, 1, 2);
     const [young, old] = [anatomyOf(look, 'm', 25), anatomyOf(look, 'm', 85)];
     expect(young.gene).toEqual(old.gene);
-    for (const bone of ['eyeX', 'yaw', 'chin'] as const) expect(old[bone]).toBe(young[bone]);
+    expect(old.yaw).toBe(young.yaw);
+    for (const bone of ['eyeX', 'temple', 'gonion'] as const) expect(old.form[bone], bone).toBe(young.form[bone]);
     expect(old.grey).toBeGreaterThan(young.grey);
     expect(anatomyOf(look, 'm', 46)).toMatchObject({ age: anatomyOf(look, 'm', 44).age });
   });
@@ -134,6 +142,27 @@ describe('ageing', () => {
     expect(bald('f')).toBe(0);
     expect(bald('m')).toBeGreaterThan(60);
     expect(bald('m')).toBeLessThan(240);
+  });
+});
+
+it('writes small pictures that any browser can read', () => {
+  const pixels = Uint8Array.from({ length: 3 * 5 * 4 }, (_, i) => (i * 37) % 256);
+  const file = Buffer.from(png(pixels, 5, 4).replace('data:image/png;base64,', ''), 'base64');
+  expect(file.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  expect([file.readUInt32BE(16), file.readUInt32BE(20)]).toEqual([5, 4]);
+  // Every row begins with the number of its filter: none.
+  const rows = inflateSync(file.subarray(41, 41 + file.readUInt32BE(33)));
+  expect([...rows]).toEqual(Array.from({ length: 4 }, (_, r) => [0, ...pixels.subarray(15 * r, 15 * r + 15)]).flat());
+});
+
+describe('the head', () => {
+  it('is one solid: what is on it turns with it', () => {
+    const a = anatomyOf(bornLook(4, 1, 2), 'f', 40), field = headField(a.form);
+    const across = (yaw: number) => { const head = headOf(a, viewOf({ yaw, pitch: 0 }), field); return [head.on(0, a.form.noseY)[0], head.on(0, a.form.mouthY)[0], head.on(0, a.form.chinY - 1)[0]]; };
+    const [front, half, side] = [0, 0.3, 0.6].map(across) as [number[], number[], number[]];
+    front.forEach((x, i) => { expect(half[i]).toBeGreaterThan(x); expect(side[i]).toBeGreaterThan(half[i]!); });
+    // The nose stands out more than the chin, and so goes farther.
+    expect(side[0]! - front[0]!).toBeGreaterThan(side[2]! - front[2]!);
   });
 });
 

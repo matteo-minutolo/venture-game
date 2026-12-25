@@ -1,53 +1,62 @@
-/** A face on a card or on a page, painted: the light models a true volume, tone upon tone. */
-import { smoothstep } from './anatomy';
+/** A person on a card or on a page, painted: a solid head in a warm light, its features drawn over it. */
 import type { Anatomy } from './anatomy';
-import { bustOf, soft, wrinkles } from './bust';
-import { earrings, eyeglasses } from './jewels';
-import { beardAt, beardOf } from './beard';
-import { hairdoOf } from './hairdo';
-import { browOf, earOf, edgeOf, eyeOf, mouthOf, nostrilsOf, ORIGIN, place, SCALE, wingOf } from './features';
-import { headOf } from './head';
-import type { Head, Point } from './head';
-import { hex, irisColour, LIPS, mix, rgb, times } from './palette';
+import { bustOf } from './bust';
+import { browOf, eyeOf, earOf, headOf, mouthAt, ORIGIN, place, along, UNIT } from './features';
+import type { Head, Side } from './features';
+import { irisColour, hex, mix, rgb, times } from './palette';
 import type { Rgb } from './palette';
-import { skinTone, wallOf } from './skin';
-import { blob, box, brighter, brush, closed, cornered, disc, line, polygon } from './shapes';
+import { viewOf } from './light';
+import type { Point } from './light';
+import { outlineOf, paintSkin, skinTone, wallOf } from './skin';
+import { blob, box, brush, closed, cornered, disc, line } from './shapes';
 import type { Drawing, Group, Shape } from './shapes';
-import type { Outfit, Large } from './sizes';
+import { earrings, eyeglasses } from './jewels';
+import { hairdoOf } from './hairdo';
+import { beardAt, beardHair, beardOf } from './beard';
+import { rootsOf } from './hair';
+import { headField, neckField } from './solid';
+import type { Large, Outfit } from './sizes';
 
-/** How fine the drawing is at each size: cells of light, tones of skin. */
-const FINE = {
-  page: { cell: 0.035, tones: 13 },
-  card: { cell: 0.06, tones: 8 },
-} as const;
-
+type Tone = (t: number) => Rgb;
+/** How fine the light is worked out, in centimetres. */
+const FINE = { page: { head: 0.16, neck: 0.34, edge: 90 }, card: { head: 0.34, neck: 0.6, edge: 56 } } as const;
 
 export function painted(a: Anatomy, size: Large, outfit: Outfit): Drawing {
   const fine = FINE[size];
-  const head = headOf(a);
-  const tone = skinTone(a, false), skin = tone(0.68);
-  const rel = head.relief(fine.cell);
-  const edge = edgeOf(rel);
-  const skinTones: Shape[] = Array.from({ length: fine.tones }, (_, i) => {
-    return { d: i === 0 ? polygon(edge) : brighter(rel, 0.1 + 0.88 * (i / fine.tones), place), fill: hex(tone((i + 0.5) / fine.tones)) };
-  });
-  const hairdo = hairdoOf(a, head, size), hair = hairdo.tone;
-  const { back, neck, front } = bustOf(a, tone, outfit);
-  const lean: Pick<Group, 'turn'> = { turn: [a.roll, ORIGIN[0], ORIGIN[1] + 30] };
+  const view = viewOf(a), field = headField(a.form), head = headOf(a, view, field);
+  const tone = skinTone(a);
+  const edge = outlineOf(field, view, [view.turn(0, 0, 2)[0], 0], fine.edge);
+  const grid = (step: number, x0: number, x1: number, y0: number, y1: number) => ({ step, x0, y0, cols: Math.ceil((x1 - x0) / step), rows: Math.ceil((y1 - y0) / step) });
+  const xs = edge.map((p) => (p[0] - ORIGIN[0]) / UNIT), ys = edge.map((p) => (p[1] - ORIGIN[1]) / UNIT);
+  const hairdo = hairdoOf(head, size === 'page' ? 1 : 0.42), hair = hairdo.tone;
+  const roots = rootsOf(a), beard = beardOf(a), growth = beardAt(a, beard.zone), full = beard.zone === 'shadow' ? 0.26 : 0.72, veiled = hairdo.cut === 'veil';
+  const cover = (x: number, y: number, z: number) => Math.max(veiled ? 0 : 0.94 * roots(x, y, z), full * growth(x, y, z));
+  const locks = beardHair(head, beard, hair, size === 'page' ? 1 : 0.35);
+  const skin = paintSkin(a, field, view, grid(fine.head, Math.min(...xs), Math.max(...xs) + fine.head, Math.min(...ys), Math.max(...ys) + fine.head), { face: true, soft: size === 'page' ? 0.07 : 0.14, steps: size === 'page' ? 7 : 4, cover, hair: hair(0.3) });
+  // The neck follows the head a little less than half the way.
+  const nview = viewOf({ yaw: a.yaw * 0.4, pitch: 0 }), nfield = neckField(a.form);
+  const shade = (x: number, y: number, z: number) => field(...view.back(...nview.turn(x, y, z)));
+  const neck = paintSkin(a, nfield, nview, grid(fine.neck, -11, 12, 3, 24), { face: false, soft: 0.25, steps: 6, shade });
+  const nedge = neckEdge(nfield, nview);
+  const { behind, front } = bustOf(a, outfit);
+  const lean: Pick<Group, 'turn'> = { turn: [a.roll, ORIGIN[0], ORIGIN[1] + 25] };
   const picture: Drawing = [
     ...background(a),
     { ...lean, shapes: hairdo.behind },
-    ...back, ...neck, ...front,
+    ...behind,
+    { clip: closed(nedge), shapes: [neck] },
+    ...front,
     { ...lean, shapes: [
-      ...(hairdo.cut === 'scarf' ? [] : [...ear(a, head, 1, tone), ...ear(a, head, -1, tone)]),
-      { clip: polygon(edge), shapes: [
-        skinTones[0]!, { blur: size === 'page' ? 0.7 : 0.9, shapes: skinTones }, ...blush(a, head, skin), ...beard(a, head, hair, size),
-        // The hair darkens the skin below it.
-        ...(hairdo.edge === '' || hairdo.cut === 'scarf' ? [] : [{ blur: 1.3, shapes: [{ d: hairdo.edge, fill: hex(tone(0.04)), stroke: hex(tone(0.04)), width: 2.6, opacity: 0.5 }] }]),
+      ...(veiled ? [] : ear(head, 1, tone)),
+      { clip: closed(edge), shapes: [
+        skin,
+        ...(hairdo.mass === '' ? [] : [{ blur: 1.1, shapes: [{ d: hairdo.mass, stroke: hex(tone(0.02)), width: hairdo.massWide + 1.5, opacity: 0.5 }] }]),
       ] },
-      ...face(a, head, tone, hair, size),
-      ...earrings(a, head, hairdo.cut, size, outfit.means),
-      ...(a.glasses ? eyeglasses(a, head) : []),
+      ...(veiled ? [] : ear(head, -1, tone)),
+      ...locks.front,
+      ...face(head, tone, hair, size),
+      ...(veiled ? [] : earrings(head, hairdo.cut, outfit.means)),
+      ...(a.glasses ? eyeglasses(head, size === 'page') : []),
       ...hairdo.front,
     ] },
   ];
@@ -55,109 +64,139 @@ export function painted(a: Anatomy, size: Large, outfit: Outfit): Drawing {
   return a.mirrored ? [{ mirror: true, shapes: picture }] : picture;
 }
 
+function neckEdge(field: ReturnType<typeof neckField>, view: ReturnType<typeof viewOf>): Point[] {
+  const { m } = view;
+  const hits = (sx: number, sy: number) => {
+    const [ox, oy, oz] = view.back(sx, sy, 0);
+    for (let k = 0, z = 9; k < 30 && z > -12; k++) {
+      const d = field(ox + m[6]! * z, oy + m[7]! * z, oz + m[8]! * z);
+      if (d < 0.04) return true;
+      z -= Math.max(0.15, d * 0.95);
+    }
+    return false;
+  };
+  const side = (s: Side) => along(9, (t): Point => {
+    const y = 2 + 18 * t;
+    let [lo, hi] = [0, 9.5];
+    for (let k = 0; k < 9; k++) { const mid = (lo + hi) / 2; if (hits(s * mid, y)) lo = mid; else hi = mid; }
+    return place([s * lo, y]);
+  });
+  return [...side(-1), ...side(1).reverse()];
+}
+
 function background(a: Anatomy): Shape[] {
   const [near, far] = wallOf(a, false);
   return [{ d: box(0, 0, 120, 150), fill: { round: [78, 58, 86, 100], stops: [[0, near], [1, far]] } }];
 }
 
-function blush(a: Anatomy, head: Head, skin: Rgb): Shape[] {
-  const red = times(skin, rgb('#d8685c'));
-  const strength = (a.sex === 'f' ? 0.13 : 0.1) * (1.25 - 0.7 * Math.min(1, 2 * a.old));
-  const [near, far, nose, chin, brow] = [[-0.47, 0.33], [0.47, 0.33], [0, a.noseY - 0.03], [0, a.chin - 0.1], [0, -0.55]].map(([x, y]) => place(head.at(x!, y!)));
-  return [
-    soft(near![0], near![1], 8.5, 7, red, strength), soft(far![0], far![1], 5.5, 7, red, strength), soft(nose![0], nose![1], 5, 4.5, red, strength * 0.9),
-    soft(chin![0], chin![1], 6, 3.5, red, 0.12), soft(brow![0], brow![1], 14, 7, rgb('#e8c078'), 0.07),
-  ];
+function ear(head: Head, side: Side, tone: Tone): Drawing {
+  const { outline, helix, bowl, fold, near } = earOf(head, side);
+  const xs = outline.map((p) => p[0]), ys = outline.map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const [lo, hi] = near ? [0.3, 0.52] : [0.42, 0.62];
+  const red = (t: number) => hex(times(tone(t), rgb('#fff0ea')));
+  return [{ clip: closed(outline), shapes: [
+    { d: closed(outline), fill: { line: [x0, y1, x1, y0], stops: [[0, red(hi)], [0.5, red((lo + hi) / 2)], [1, red(lo + 0.1)]] } },
+    { d: closed(bowl), fill: red(lo - 0.16), opacity: 0.55 },
+    { d: brush(fold, (t) => 1.5 * Math.sin(Math.PI * (0.1 + 0.8 * t))), fill: red(hi + 0.08), opacity: 0.6 },
+    { d: brush(helix.map(([x, y]): Point => [x + (near ? 0.55 : -0.4), y + 0.5]), (t) => 1.1 * Math.sin(Math.PI * (0.1 + 0.85 * t))), fill: red(lo - 0.16), opacity: 0.6 },
+    { d: brush(helix, (t) => 1.3 * Math.sin(Math.PI * (0.05 + 0.9 * t))), fill: red(hi + 0.12), opacity: 0.7 },
+  ] }];
 }
 
-function beard(a: Anatomy, head: Head, hair: (t: number) => Rgb, size: Large): Drawing {
-  const { zone, length } = beardOf(a);
-  if (zone === 'none') return [];
-  const strokes: { points: Point[]; light: number }[] = [];
-  const n = size === 'page' ? 2300 : 700;
-  const shadow = zone === 'shadow';
-  for (let i = 0; i < n; i++) {
-    const [u, v, w] = [a.draw(100000 + 5 * i), a.draw(100001 + 5 * i), a.draw(100002 + 5 * i)];
-    const y = -0.2 + v * (a.chin + 0.22), width = head.width(y), x = (2 * u - 1) * width * 0.985;
-    if (w > beardAt(a, shadow ? 'short' : zone, x, y, width)) continue;
-    const long = shadow ? 0.02 : length * (0.6 + 0.8 * a.draw(100003 + 5 * i));
-    const drift = Math.sign(x) * (y < a.mouthY ? 0.5 : 0.12);
-    strokes.push({
-      points: [place(head.at(x, y, 0.01)), place(head.at(x + drift * long * 0.5, y + long * 0.55, 0.03)), place(head.at(x + drift * long * 0.7, Math.min(a.chin + 0.02, y + long), 0.03))],
-      light: 0.12 + 0.45 * Math.max(0, x / width * 0.5 + 0.35) + 0.4 * (a.draw(100004 + 5 * i) - 0.4),
-    });
+function face(head: Head, tone: Tone, hair: Tone, size: Large): Drawing {
+  const { a, put, on, skin } = head, page = size === 'page', { old, form } = a, f = a.sex === 'f';
+  const all: Drawing[number][] = [];
+  const dark = hex(times(tone(0.02), rgb('#b08078')));
+  // The nostrils, and the crease around the near wing.
+  for (const side of [-1, 1] as const) {
+    const z = form.noseOut - form.tipR - 1.0, x = side * (form.noseW * 0.48);
+    if (side > 0 && a.yaw > 0.42) continue;
+    const y = form.noseY + 0.02;
+    all.push({ d: blob([put(x - side * 0.3, y + 0.05, z + 0.25), put(x - side * 0.12, y - 0.17, z + 0.4), put(x + side * 0.26, y - 0.2, z + 0.1), put(x + side * 0.4, y + 0.02, z - 0.2), put(x + side * 0.05, y + 0.1, z - 0.1)]), fill: dark, opacity: 0.62 });
   }
-  const width = size === 'page' ? 0.6 : 1.2;
-  const under: Drawing = [{ blur: 0.9, shapes: [{ d: strokes.filter((_, i) => i % 3 === 0).map((s) => line(s.points)).join(''), stroke: hex(hair(shadow ? 0.15 : 0.26)), width: shadow ? 2 : 3.4, opacity: shadow ? 0.26 : 0.75 }] }];
-  return [...under, ...[0, 1, 2].map((k) => ({
-    d: strokes.filter((s) => Math.min(2, Math.max(0, Math.floor(s.light * 4))) === k).map((s) => line(s.points)).join(''),
-    stroke: hex(shadow ? hair(0.1 * k) : hair(0.1 + 0.3 * k)), width: shadow ? width * 0.8 : width, opacity: shadow ? 0.14 : 0.8,
-  }))];
-}
-
-function ear(a: Anatomy, head: Head, side: 1 | -1, tone: (t: number) => Rgb): Shape[] {
-  const { outline, inner, fold } = earOf(a, head, side);
-  const [x, y] = [side < 0 ? place([0, 0.1])[0] : outline[0]![0] + 27, place([0, 0.1])[1]];
-  const all: Shape[] = [{ d: blob(outline), fill: { line: [x - 24, y - 8, x - 15, y + 8], stops: [[0, hex(tone(0.5))], [1, hex(tone(0.3))]] } }];
-  all.push({ d: blob(inner), fill: hex(tone(0.14)), opacity: 0.75 }, { d: line(fold), stroke: hex(tone(0.62)), width: 0.8, opacity: 0.7 });
+  // The line between the lips.
+  const between = along(12, (t) => { const u = (2 * t - 1) * 1.03, x = u * form.mouthW, y = mouthAt(a, u); return put(x, y, skin(x, y) + 0.05); });
+  all.push({ d: brush(between, (t) => 0.25 + 0.55 * Math.sin(Math.PI * t) ** 0.6), fill: hex(times(tone(0.06), rgb('#c87f78'))), opacity: 0.85 });
+  const [lx, ly] = on(0.25, form.mouthY + form.lipDown * 0.55);
+  all.push(glow(lx, ly, 3.2, 0.95, rgb('#fff0e6'), (f ? 0.38 : 0.2) * (1 - 0.6 * old)));
+  if (page && old > 0.12) all.push({ d: wrinkles(head), fill: hex(tone(0.14)), opacity: 0.1 + 0.42 * old });
+  for (const side of [1, -1] as const) all.push(...eyePainted(head, side, tone, hair, page));
   return all;
 }
-
-function face(a: Anatomy, head: Head, tone: (t: number) => Rgb, hair: (t: number) => Rgb, size: Large): Drawing {
-  const page = size === 'page';
-  const lip = LIPS[a.gene.skin]!;
-  const { old } = a;
-  const worn = a.sex === 'f' ? 0.82 - 0.15 * old : 0.42;
-  const mouth = mouthOf(a, head);
-  const all: (Shape | Drawing[number])[] = [
-    { d: closed(mouth.upper), fill: hex(times(lip, rgb('#c08a88'))), opacity: worn },
-    { d: closed(mouth.lower), fill: hex(lip), opacity: worn },
-    { d: brush(mouth.between, (t) => 0.35 + 0.75 * Math.sin(Math.PI * t)), fill: hex(times(tone(0.08), rgb('#c07870'))), opacity: 0.9 },
-  ];
-  const [lx, ly] = place(head.at(0.06, a.mouthY + a.lipDown * 0.55));
-  all.push(soft(lx, ly, 3.6, 0.9, rgb('#ffeadd'), 0.4 * (1 - 0.5 * old)));
-  all.push(...nostrilsOf(a, head).map((p) => ({ d: blob(p), fill: hex(tone(0.02)), opacity: 0.8 })));
-  all.push({ d: brush(wingOf(a, head, -1), (t) => 0.7 * Math.sin(Math.PI * (0.15 + 0.85 * t))), fill: hex(tone(0.1)), opacity: 0.45 });
-  const iris = irisColour(a);
-  for (const side of [1, -1] as const) {
-    const eye = eyeOf(a, head, side);
-    const [ix, iy] = eye.iris, r = eye.radius;
-    const white = mix(rgb('#efe4da'), tone(0.6), 0.16 + 0.12 * old);
-    const lid = eye.upper.map(([x, y]): Point => [x, y + 0.95]);
-    all.push({ clip: closed(eye.outline), shapes: [
-      { d: closed(eye.outline.map(([x, y]): Point => [x, y])), fill: hex(white) },
-      { d: disc(ix, iy, r), fill: { round: [ix, iy + r * 0.35, r, r], stops: [[0, hex(mix(iris, rgb('#ffe9c0'), 0.32))], [0.7, hex(iris)], [1, hex(times(iris, rgb('#5a5050')))]] } },
-      { d: disc(ix, iy, r * 0.42), fill: '#0f0b0a' },
-      { d: cornered(eye.upper, [...lid].reverse()), fill: '#2a1512', opacity: 0.5 },
-      { d: disc(ix + r * 0.38, iy - r * 0.42, r * 0.2), fill: '#fffaf2' },
-    ] });
-    const lash = a.sex === 'f' ? 1.15 - 0.35 * old : 0.75 - 0.2 * old;
-    all.push(
-      { d: brush(eye.upper, (t) => 0.45 + lash * Math.sin(Math.PI * (0.12 + 0.72 * t)) * (0.6 + 0.6 * t)), fill: hex(mix(rgb('#1c1110'), hair(0.1), 0.25)), opacity: 0.92 },
-    );
-    all.push(
-      { d: line(eye.lower), stroke: hex(tone(0.2)), width: 0.45, opacity: 0.6 },
-      { d: brush(eye.crease, (t) => 0.3 + 0.85 * Math.sin(Math.PI * (0.1 + 0.8 * t))), fill: hex(tone(0.13)), opacity: 0.55 },
-    );
-    if (old > 0.12) all.push({ d: brush(eye.bag, (t) => 0.2 + 0.7 * Math.sin(Math.PI * t)), fill: hex(tone(0.2)), opacity: 0.16 + 0.4 * Math.sqrt(old) });
-    // The brow: its mass, then its hairs.
-    const mid = browOf(a, head, side);
-    const thick = a.browThick * SCALE * 2;
-    const shade = mix(hair(0.22), hair(0.6), 0.35 * a.grey);
-    const profile = (t: number) => thick * (0.62 + 0.5 * Math.sin(Math.PI * Math.min(1, t * 1.25 + 0.12))) * (1 - 0.88 * smoothstep(0.55, 1, t));
-    all.push({ d: brush(mid, (t) => profile(t) * (page ? 0.72 : 1)), fill: hex(shade), opacity: page ? 0.6 : 0.85 });
-    if (page) {
-      const hairs = Array.from({ length: 46 }, (_, i): Point[] => {
-        const t = ((i + 0.5) / 46) * 0.97, at = t * (mid.length - 1), k = Math.min(mid.length - 2, Math.floor(at));
-        const [p, q] = [mid[k]!, mid[k + 1]!];
-        const off = (a.draw(700 + i) - 0.5) * profile(t) * 0.8;
-        const [x, y] = [p[0] + (q[0] - p[0]) * (at - k), p[1] + (q[1] - p[1]) * (at - k) + off];
-        const long = 1.5 * (1.05 - 0.4 * t);
-        return [[x - side * long * 0.35, y + long * (0.55 - 0.7 * t)], [x + side * long * 0.75, y - long * (0.5 - 0.62 * t)]];
-      });
-      all.push({ d: hairs.map((h) => line(h)).join(''), stroke: hex(mix(shade, hair(0.05), 0.4)), width: 0.42, opacity: 0.8 });
+/** The finest lines that the years write, beside the eyes and on the lips: the light alone does not show them. */
+function wrinkles({ a, on }: Head): string {
+  const { old, eyeW } = a, { eyeX, mouthW, mouthY, lipUp } = a.form, all: Point[][] = [];
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 2 + Math.round(2 * old); k++) {
+      const x = eyeX + eyeW + 0.35, y = -0.25 + 0.42 * (k - 0.4), long = (0.5 + 0.9 * old) * (0.8 + 0.4 * a.draw(840 + k));
+      all.push([on(side * x, y), on(side * (x + long * 0.5), y + 0.14 * (k - 1.2)), on(side * (x + long), y + 0.42 * (k - 1.1))]);
+    }
+    if (old > 0.55) for (let k = 0; k < 3; k++) {
+      const x = side * mouthW * (0.2 + 0.24 * k), y = mouthY - lipUp - 0.12;
+      all.push([on(x, y), on(x * 1.03, y - 0.28), on(x * 1.08, y - 0.5)]);
     }
   }
-  all.push({ d: wrinkles(a, head), fill: hex(tone(0.16)), opacity: 0.12 + 0.46 * Math.sqrt(old) });
+  if (old > 0.25) for (let k = 0; k < 1 + Math.round(2.2 * old); k++) {
+    const y = -4.1 - 1.05 * k, w = 3.4 - 0.5 * k;
+    all.push([-1, -0.5, 0, 0.5, 1].map((u) => on(u * w + 0.3 * (a.draw(850 + k) - 0.5), y + 0.12 * Math.sin(5 * u + 9 * a.draw(860 + k)) + 0.2 * u * u)));
+  }
+  return all.map((p) => brush(p, (t) => 0.34 * Math.sin(Math.PI * (0.06 + 0.88 * t)))).join('');
+}
+/** A patch of light that fades at its edge. */
+const glow = (cx: number, cy: number, rx: number, ry: number, colour: Rgb, opacity: number): Shape => ({
+  d: box(cx - rx, cy - ry, cx + rx, cy + ry), fill: { round: [cx, cy, rx, ry], stops: [[0, hex(colour), opacity], [0.5, hex(colour), opacity * 0.55], [1, hex(colour), 0]] },
+});
+
+function eyePainted(head: Head, side: Side, tone: Tone, hair: Tone, page: boolean): Drawing {
+  const { a } = head, { old } = a, f = a.sex === 'f', skinDark = a.gene.skin / 9;
+  const eye = eyeOf(head, side), iris = irisColour(a);
+  const [ix, iy] = eye.iris, r = eye.radius;
+  const white = mix(mix(rgb('#f1e9e0'), rgb('#e2cfae'), 0.3 * old), tone(0.5), 0.1 + 0.12 * skinDark);
+  const lash = mix(rgb('#150c0a'), hair(0.1), 0.2 + 0.3 * old);
+  const top = Math.min(...eye.upper.map((p) => p[1])), low = Math.max(...eye.lower.map((p) => p[1]));
+  const shadow = eye.upper.map(([x, y], i): Point => [x, y + 0.75 * Math.sin((Math.PI * i) / 10) + 0.05]);
+  const corner = eye.spot(0.07, 0.03);
+  const all: Drawing[number][] = [
+    { clip: closed(eye.outline), shapes: [
+      { d: closed(eye.outline), fill: { line: [0, top, 0, low], stops: [[0, hex(times(white, rgb('#a08d86')))], [0.45, hex(white)], [1, hex(times(white, rgb('#eadcd4')))]] } },
+      { d: disc(corner[0], corner[1], 0.75, 0.6), fill: hex(mix(rgb('#c4796c'), tone(0.4), 0.4)), opacity: 0.75 },
+      { d: disc(ix, iy, r), fill: { round: [ix - r * 0.15, iy + r * 0.45, r * 1.25, r * 1.25], stops: [[0, hex(mix(iris, rgb('#ffe2ae'), 0.34))], [0.55, hex(iris)], [0.95, hex(times(iris, rgb('#55494a')))]] } },
+      { d: disc(ix, iy, r - 0.09), stroke: hex(times(iris, rgb('#3a3032'))), width: 0.24, opacity: 0.75 },
+      { d: disc(ix, iy, r * 0.42), fill: '#0b0807' },
+      { d: cornered(eye.upper, [...shadow].reverse()), fill: '#1c100d', opacity: 0.42 },
+      { d: disc(ix + r * 0.36, iy - r * 0.4, r * 0.21), fill: '#fffaf0', opacity: 0.95 },
+      { d: disc(ix - r * 0.4, iy + r * 0.42, r * 0.14), fill: '#fff4e2', opacity: 0.28 },
+    ] },
+  ];
+  const beyond = (u: number, up: number) => eye.spot(u, a.slant * (0.35 - u) - up);
+  const upper = [...eye.upper.slice(1, -1), ...(f ? [beyond(1.0, 0.03), beyond(1.09, 0.13)] : [beyond(1.01, -0.02)])];
+  const heavy = f ? 1.0 - 0.4 * old : 0.72 - 0.15 * old;
+  all.push(
+    { d: brush(eye.crease, (t) => 0.2 + 0.75 * Math.sin(Math.PI * (0.08 + 0.8 * t))), fill: hex(tone(0.14)), opacity: 0.5 },
+    { d: line(eye.lower.slice(1).map(([x, y]): Point => [x, y + 0.16])), stroke: hex(mix(tone(0.8), rgb('#e8a89a'), 0.35)), width: 0.34, opacity: 0.5 },
+    { d: brush(eye.lower.slice(3).map(([x, y]): Point => [x, y + 0.3]), (t) => 0.1 + 0.36 * t), fill: hex(mix(lash, tone(0.2), 0.45)), opacity: 0.5 },
+    { d: brush(upper, (t) => 0.22 + heavy * Math.min(1, 0.35 + 0.95 * t) * Math.min(1, 5 * (1.02 - t))), fill: hex(lash), opacity: 0.94 },
+  );
+  if (f && page) all.push({ d: along(5, (t) => {
+    const u = 0.62 + 0.42 * t;
+    const [x0, y0] = eye.spot(u, lidEdge(a, u)), long = (0.45 + 0.6 * t) * (1 - 0.4 * old);
+    return line([[x0, y0], [x0 + side * long * (0.25 + 0.5 * t), y0 - long * 0.45], [x0 + side * long * (0.45 + 0.75 * t), y0 - long * 0.95]]);
+  }).join(''), stroke: hex(lash), width: 0.26, opacity: 0.75 });
+  // The brow: its mass, then its hairs.
+  const mid = browOf(head, side), thick = a.browThick * UNIT;
+  const shade = hair(0.25);
+  const profile = (t: number) => thick * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.12))) * (1 - 0.85 * Math.max(0, (t - 0.5) / 0.5) ** 1.3);
+  all.push({ d: brush(mid, (t) => profile(t) * (page ? 0.8 : 1)), fill: { line: [mid[0]![0], 0, mid.at(-1)![0], 0], stops: [[0, hex(shade), 0.25], [0.25, hex(shade), 0.75], [1, hex(shade), 0.8]] } });
+  if (page) {
+    const n = 40;
+    all.push({ d: along(n, (q) => {
+      const t = q * 0.97, at = t * (mid.length - 1), k = Math.min(mid.length - 2, Math.floor(at)), i = Math.round(q * n);
+      const [p, w] = [mid[k]!, mid[k + 1]!], off = (a.draw(700 + i) - 0.5) * profile(t) * 0.75;
+      const x = p[0] + (w[0] - p[0]) * (at - k), y = p[1] + (w[1] - p[1]) * (at - k) + off, long = 1.35 * (1.05 - 0.4 * t);
+      return line([[x - side * long * 0.35, y + long * (0.5 - 0.75 * t)], [x + side * long * 0.7, y - long * (0.45 - 0.65 * t)]]);
+    }).join(''), stroke: hex(hair(0.12)), width: 0.3, opacity: 0.6 });
+  }
   return all;
 }
+const lidEdge = (a: Anatomy, u: number) => a.slant * (0.35 - u) - (u < 1 ? a.eyeUp * Math.sin(Math.PI * u ** 0.88) ** 0.72 : 0);

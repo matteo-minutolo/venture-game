@@ -1,7 +1,8 @@
 /**
  * The sheets for the owner: `npx tsx scripts/faces/sheet.ts <folder>` makes the pictures of
- * twenty-four people, of six people at four ages and of a list, in the colours of the game.
- * They are the first ones that the generator gives: nobody is chosen or left out.
+ * twenty-four people, of six people at four ages, of a family and of a list, in the colours of the game.
+ * They are the first ones that the generator gives: nobody is chosen or left out. With a second
+ * folder, that of another copy of the project, six of them are drawn by both, side by side.
  */
 import { bornLook } from '../../src/engine/looks';
 import type { Look } from '../../src/engine/looks';
@@ -23,9 +24,9 @@ const someone = (i: number, age = 30 + ((i * 17) % 41)): Someone => {
   return { role: sex === 'f' ? f : m, sex, dress, means, age, look: bornLook(SEED, 100 + i, 200 + i) };
 };
 
-const face = (who: Someone, size: Size, width: number, age = who.age) => {
+const face = (who: Someone, size: Size, width: number, age = who.age, draw = drawFace) => {
   const { box, width: w, height: h } = FRAMES[size];
-  return `<svg class="f" width="${width}" height="${(width * h) / w}" viewBox="${box.join(' ')}">${drawFace(who.look, who.sex, age, size, who)}</svg>`;
+  return `<svg class="f" width="${width}" height="${(width * h) / w}" viewBox="${box.join(' ')}">${draw(who.look, who.sex, age, size, who)}</svg>`;
 };
 
 const CSS = `*{box-sizing:border-box}body{margin:0;background:#0f1c22;color:#ece6d6;font:17px/1.35 'Segoe UI',system-ui,Inter,sans-serif;padding:26px}
@@ -35,13 +36,31 @@ const sheet = (title: string, body: string) => `<!doctype html><html lang="it"><
 const grid = (columns: number, items: string[]) => `<div class="grid" style="grid-template-columns:repeat(${columns},1fr)">${items.join('')}</div>`;
 const people = Array.from({ length: 24 }, (_, i) => someone(i));
 
-const folder = process.argv[2];
+const [, , folder, other] = process.argv;
 if (folder === undefined) throw new Error('say in which folder');
-await shoot(sheet('Ventiquattro persone', grid(3, people.map((who) => `<div>${face(who, 'page', 234)}<div class="tag"><b>${who.role}</b>, ${who.age}</div></div>`))), `${folder}/a2-persone.png`, 780);
+/** Only some of the sheets: their names after a comma. */
+const only = process.env['ONLY']?.split(',');
+const make = async (name: string, title: string, body: () => string, width = 780) => {
+  if (only === undefined || only.includes(name)) await shoot(sheet(title, body()), `${folder}/${name}.png`, width);
+};
+const named = (who: Someone, drawing: string, said = who.role) => `<div>${drawing}<div class="tag"><b>${said}</b>, ${who.age}</div></div>`;
+await make('persone', 'Ventiquattro persone', () => grid(3, people.map((who) => named(who, face(who, 'page', 234)))));
 const AGES = [25, 45, 65, 85];
-await shoot(sheet('Sei persone, quattro età', grid(4, [
+await make('eta', 'Sei persone, quattro età', () => grid(4, [
   ...AGES.map((age) => `<div class="head">${age} anni</div>`), ...[24, 25, 26, 27, 28, 29].flatMap((i) => AGES.map((age) => `<div>${face(someone(i), 'page', 173, age)}</div>`)),
-])), `${folder}/a2-eta.png`, 780);
+]));
+const FAMILY = [['Il nonno', 'm', 78], ['La nonna', 'f', 74], ['Il padre', 'm', 52], ['La zia', 'f', 47], ['Il fratello', 'm', 29], ['La sorella', 'f', 24]] as const;
+await make('famiglia', 'Una famiglia', () => grid(3, FAMILY.map(([said, sex, age], i) => {
+  const who: Someone = { ...someone(i), sex, age, look: bornLook(SEED, 31, 900 + i) };
+  return named(who, face(who, 'page', 234), said);
+})));
 const listed = Array.from({ length: 40 }, (_, i) => someone(30 + i, 24 + ((i * 23) % 63)));
 const half = (from: number) => `<div class="list">${listed.slice(from, from + 20).map((who) => `<div class="row">${face(who, 'row', 24)}<div>${who.role}</div><span>${who.age}</span></div>`).join('')}</div>`;
-await shoot(sheet('In un elenco, a grandezza vera', `${grid(2, [half(0), half(20)])}<div class="head" style="margin:22px 0 10px;text-align:left">Su una scheda piccola</div><div style="display:flex;gap:10px;flex-wrap:wrap">${listed.slice(0, 22).map((who) => face(who, 'card', 56)).join('')}</div>`), `${folder}/a2-elenco.png`, 780);
+await make('elenco', 'In un elenco, a grandezza vera', () => `${grid(2, [half(0), half(20)])}<div class="head" style="margin:22px 0 10px;text-align:left">Su una scheda piccola</div><div style="display:flex;gap:10px;flex-wrap:wrap">${listed.slice(0, 22).map((who) => face(who, 'card', 56)).join('')}</div>`);
+if (other !== undefined) {
+  const before = (await import(`${other}/src/faces/draw.ts`) as { drawFace: typeof drawFace }).drawFace;
+  await make('prima-dopo', 'Prima e dopo', () => grid(4, [...['prima', 'dopo', 'prima', 'dopo'].map((x) => `<div class="head">${x}</div>`), ...[0, 3, 5, 7, 16, 20].flatMap((i) => {
+    const who = people[i]!;
+    return [named(who, face(who, 'page', 173, who.age, before)), named(who, face(who, 'page', 173))];
+  })]));
+}

@@ -13,6 +13,7 @@ import { Panel } from '../components/Panel';
 import { daysLeft } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
 import { Sentence } from '../components/Sentence';
+import { Setbacks } from '../components/SetbackCard';
 import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
 
@@ -205,6 +206,8 @@ export function Decisions() {
         </div>
         <PauseSettings on={autoPauseOnDecision} threshold={pauseThreshold} />
       </header>
+      {/* First, for nobody else answers them, and they do not wait long. */}
+      <Setbacks cards={answer.value.setbacks ?? []} />
       {rounds.length > 0 && <OpenRounds rounds={rounds} />}
       <DividendVotes motions={votable} />
       {/* First the boards where the player sits: there they are one head among a few. Nothing for who sits nowhere. */}

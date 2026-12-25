@@ -1,0 +1,269 @@
+/** What whoever leads a company fills in to do something with it: each asks for what is needed, says what comes of it, and has it confirmed. */
+import { useId, useState } from 'react';
+import { COURSES } from '../../engine/types';
+import type { Cents, Course, Estimate, Id } from '../../engine/types';
+import type { CompanyFilter, CompanyRow, CompanySort, CompanyView } from '../../engine/viewTypes';
+import { fmtEstimate, fmtExactMoney, fmtNumber, fmtPct } from '../../i18n/format';
+import { fill, it } from '../../i18n/it';
+import { mandate } from '../../i18n/mandate';
+import { valuePerShare } from '../deals';
+import { useSimQuery } from '../useSimQuery';
+import { ActionForm } from './actions/ActionForm';
+import { AmountInput } from './AmountInput';
+import { ProposalButton } from './ConfirmDialog';
+import type { Proposal } from './ConfirmDialog';
+import { EstimateText } from './EstimateText';
+import { Fact } from './Panel';
+import { Segmented } from './Segmented';
+
+export interface FormProps {
+  view: CompanyView;
+  row: CompanyRow;
+  /** What to say once it is done, or asked for. */
+  done: string;
+  onDone(done: string): void;
+}
+
+/** No limit of its own: what is too much depends on the company, and is said when it is asked. */
+const ANY = Number.MAX_SAFE_INTEGER;
+const times = ({ low, high, exact }: Estimate, by: number): Estimate => ({ low: Math.round(low * by), high: Math.round(high * by), exact });
+
+export function CourseForm({ view, row, done, onDone }: FormProps) {
+  const now = view.governance?.course;
+  const isAsked = (view.governance?.board?.seats.length ?? 0) > 0;
+  const proposal = (course: Course): Proposal => ({
+    title: fill(isAsked ? mandate.course.askConfirm : mandate.course.confirm, { course: it.course[course] }),
+    text: it.courseHelp[course],
+    facts: [],
+    command: { c: 'setCourse', companyId: row.id, course },
+    quiet: true,
+    refusals: { ...mandate.block, ...mandate.blockOf.course, notAllowed: mandate.block.notReady },
+    done,
+  });
+  return (
+    <ul className="course-choices">
+      {COURSES.filter((course) => course !== now).map((course) => (
+        <li key={course}>
+          <ProposalButton label={fill(mandate.course.to, { course: it.course[course] })} proposal={proposal(course)} onDone={onDone} />
+          <p className="quiet">{it.courseHelp[course]}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A price next to what the player thinks a share is worth. */
+function verdictOf(price: Cents, { low, high }: Estimate): 'below' | 'within' | 'above' {
+  return price < low ? 'below' : price > high ? 'above' : 'within';
+}
+
+/**
+ * Whether a price is below their estimate, as the rules have it: one figure, between the two ends of
+ * the range. From there on who asks for it may subscribe no more than their part.
+ */
+const isCheap = (price: Cents, { low, high }: Estimate) => price < Math.floor(Math.sqrt(low * high));
+
+export function RoundForm({ view, row, done, onDone }: FormProps) {
+  const t = mandate.round;
+  const [target, setTarget] = useState<Cents | null>(null);
+  const [price, setPrice] = useState<Cents | null>(null);
+  const each = valuePerShare(view);
+  const verdict = price === null ? null : verdictOf(price, each);
+  const isTooSmall = target !== null && price !== null && target < price;
+  const shares = target === null || price === null || isTooSmall ? null : Math.floor(target / price);
+  const part = shares === null ? null : shares / (view.sharesOutstanding + shares);
+  const words = { company: row.name, amount: fmtExactMoney(target ?? 0), price: fmtExactMoney(price ?? 0) };
+  const facts = shares === null ? [] : [{ label: t.newShares, value: fmtNumber(shares) }, { label: t.newPart, value: fmtPct(part!) }];
+  const proposal: Proposal | null = shares === null ? null : {
+    title: t.confirm,
+    text: fill(t.text, words),
+    facts,
+    ...(isCheap(price!, each) && { note: t.cheap }),
+    command: { c: 'askRound', companyId: row.id, targetAmount: target!, pricePerShare: price! },
+    refusals: { ...mandate.block, ...mandate.blockOf.round, outOfRange: t.range },
+    done,
+  };
+  return (
+    <ActionForm submit={t.submit} proposal={proposal} onDone={onDone}>
+      <p className="quiet">{t.lead}</p>
+      <div className="mandate-fields">
+        <AmountInput label={t.target} available={ANY} onValid={setTarget} />
+        <AmountInput
+          label={t.price}
+          available={ANY}
+          hint={(
+            <span className="quiet" title={it.action.perShareGuess}>
+              <EstimateText value={each} />
+            </span>
+          )}
+          echo={(value) => fill(t.verdict[verdictOf(value, each)], { price: fmtExactMoney(value) })}
+          onValid={setPrice}
+        />
+      </div>
+      {verdict !== null && (
+        <p className="mandate-effect">
+          {t.effect[verdict]} {isCheap(price!, each) && t.cheap}
+        </p>
+      )}
+      {isTooSmall && (
+        <p className="refusal" role="alert">
+          {t.tooSmall}
+        </p>
+      )}
+      {facts.length > 0 && (
+        <dl className="pairs">
+          {facts.map(({ label, value }) => (
+            <Fact key={label} label={label}>
+              <span className="num">{value}</span>
+            </Fact>
+          ))}
+        </dl>
+      )}
+    </ActionForm>
+  );
+}
+
+type Payout = keyof typeof mandate.dividend.parts;
+const PAYOUTS = (['0.25', '0.5', '0.75', '1'] as const).map((value) => ({ value, label: mandate.dividend.parts[value] }));
+
+export function DividendForm({ view, row, done, onDone }: FormProps) {
+  const t = mandate.dividend;
+  const [payout, setPayout] = useState<Payout>('0.5');
+  const total = view.profitY === null ? null : times(view.profitY, Number(payout));
+  const facts = total === null ? [] : [
+    { label: t.total, value: <EstimateText value={total} /> },
+    ...(row.myStake > 0 ? [{ label: t.mine, value: <EstimateText value={times(total, row.myStake)} /> }] : []),
+  ];
+  return (
+    <ActionForm
+      submit={t.submit}
+      onDone={onDone}
+      note={t.note}
+      proposal={{
+        title: t.confirm,
+        text: fill(payout === '1' ? t.textAll : t.text, { company: row.name, part: t.partInText[payout] }),
+        facts,
+        note: t.note,
+        command: { c: 'askDividend', companyId: row.id, payout: Number(payout) },
+        refusals: { ...mandate.block, ...mandate.blockOf.dividend, outOfRange: t.range },
+        done,
+      }}
+    >
+      <p className="quiet">{t.lead}</p>
+      <p>{t.part}</p>
+      <Segmented<Payout> label={t.part} options={PAYOUTS} value={payout} onChange={setPayout} />
+      {facts.length > 0 && (
+        <dl className="pairs">
+          {facts.map(({ label, value }) => (
+            <Fact key={label} label={label}>
+              {value}
+            </Fact>
+          ))}
+        </dl>
+      )}
+    </ActionForm>
+  );
+}
+
+type Premium = keyof typeof mandate.purchase.premium;
+const PREMIUMS = (['0', '100', '200', '300', '500'] as const).map((value) => ({ value, label: mandate.purchase.premium[value] }));
+/** Companies shown at a time: the search finds the others. */
+const SHOWN = 6;
+const BY_VALUE: CompanySort = { by: 'valuation', dir: 'desc' };
+
+export function PurchaseForm({ view, row, done, onDone }: FormProps) {
+  const t = mandate.purchase;
+  const id = useId();
+  const [text, setText] = useState('');
+  const [chosen, setChosen] = useState<CompanyRow | null>(null);
+  const [premium, setPremium] = useState<Premium>('200');
+  const filter: CompanyFilter = { text, sectorIds: [row.sectorId], listed: false };
+  // One more than is shown for itself, and some for those that are still an idea and cannot be bought.
+  const { answer, failed } = useSimQuery<{ rows: CompanyRow[] }>('companies', filter, BY_VALUE, 0, SHOWN * 3);
+  const targets = (answer?.value.rows ?? []).filter(({ id: other, stage }) => other !== row.id && stage !== 'idea').slice(0, SHOWN);
+  // As it is now, if it is still among those on show: its estimate moves with time.
+  const target = targets.find((c) => c.id === chosen?.id) ?? chosen;
+  const cost = target === null ? null : times(target.valuation, 1 + Number(premium) / 1000);
+  const facts = cost === null ? [] : [
+    { label: t.cost, value: <EstimateText value={{ ...cost, exact: false }} /> },
+    ...(view.cash === null ? [] : [{ label: t.cash, value: <EstimateText value={view.cash} /> }]),
+  ];
+  const proposal: Proposal | null = target === null ? null : {
+    title: fill(t.confirm, { target: target.name }),
+    text: fill(t.text, { company: row.name, target: target.name }),
+    facts,
+    note: t.premiumNote,
+    command: { c: 'askPurchase', companyId: row.id, targetId: target.id, premiumPermille: Number(premium) },
+    refusals: {
+      ...mandate.block, notAllowed: t.refused, notFound: t.refused, noCash: t.noCash, conflict: t.conflict, cooldown: t.cooldown, outOfRange: t.range,
+    },
+    done,
+  };
+  const choice = (company: CompanyRow, i: number) => {
+    const isMine = company.myStake > 0;
+    return (
+      <li key={company.id}>
+        <label className="target">
+          <input
+            type="radio"
+            name={id}
+            checked={target?.id === company.id}
+            disabled={isMine}
+            aria-describedby={`${id}-${i}`}
+            onChange={() => setChosen(company)}
+          />
+          <span>{company.name}</span>
+          <span className="quiet num" id={`${id}-${i}`}>
+            {isMine ? t.mine : fmtEstimate(company.valuation, 'money')}
+          </span>
+        </label>
+      </li>
+    );
+  };
+  return (
+    <ActionForm submit={t.submit} proposal={proposal} onDone={onDone}>
+      <p className="quiet">{t.lead}</p>
+      <input type="search" className="target-search" value={text} placeholder={t.search} aria-label={t.search} onChange={(e) => setText(e.target.value)} />
+      {answer === null && failed && <p className="quiet">{it.common.failed}</p>}
+      {answer !== null && targets.length === 0 && <p className="quiet">{t.none}</p>}
+      <ul className="targets" role="radiogroup" aria-label={t.which}>
+        {targets.map(choice)}
+      </ul>
+      <p>{t.more}</p>
+      <Segmented<Premium> label={t.more} options={PREMIUMS} value={premium} onChange={setPremium} />
+      <dl className="pairs">
+        {facts.map(({ label, value }) => (
+          <Fact key={label} label={label}>
+            {value}
+          </Fact>
+        ))}
+      </dl>
+    </ActionForm>
+  );
+}
+
+export function PayForm({ row, done, onDone }: FormProps & { row: { id: Id; name: string } }) {
+  const t = mandate.ownPay;
+  const [payM, setPay] = useState<Cents | null>(null);
+  return (
+    <ActionForm
+      submit={t.submit}
+      onDone={onDone}
+      proposal={payM === null ? null : {
+        title: t.confirm,
+        text: fill(t.text, { company: row.name, amount: fmtExactMoney(payM) }),
+        facts: [],
+        ...(done === mandate.asked.board && { note: t.note }),
+        command: { c: 'askOwnPay', companyId: row.id, payM },
+        quiet: true,
+        refusals: { ...mandate.block, outOfRange: t.range },
+        done,
+      }}
+    >
+      <p className="quiet">{t.lead}</p>
+      <div className="mandate-fields">
+        <AmountInput label={t.field} available={ANY} onValid={setPay} />
+      </div>
+    </ActionForm>
+  );
+}

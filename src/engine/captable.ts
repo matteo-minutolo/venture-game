@@ -70,6 +70,19 @@ export function multiplyShares(w: World, companyId: Id, ratio: number): void {
   for (const right of company.board?.investorRights ?? []) right.shares *= ratio;
 }
 
+/** The holder gives those shares back to the company, which has as many fewer: everybody else owns a little more of it. */
+export function returnShares(w: World, companyId: Id, holderId: Id, n: number): void {
+  const company = companyOf(w, companyId);
+  assertShareCount(n);
+  const held = company.shares[holderId] ?? 0;
+  if (n > held) throw new Error(`holder ${holderId} has ${held} shares, cannot give back ${n}`);
+  if (n === held) {
+    delete company.shares[holderId];
+    removeFromIndex(w, holderId, companyId);
+  } else company.shares[holderId] = held - n;
+  company.sharesOutstanding -= n;
+}
+
 /** Voids every share of a company (bankruptcy or absorption). */
 export function cancelAllShares(w: World, companyId: Id): void {
   const company = companyOf(w, companyId);

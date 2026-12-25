@@ -235,8 +235,11 @@ export interface Company {
   course: Course;
   /** The day it took that course: it may not take another too soon (`team.courseCooldownQuarters`). */
   courseSinceDay: Day;
-  /** Shares given to executives with their posts in the last twelve months, oldest first (`team.grantYearlyCap`). */
-  grants: { day: Day; shares: number }[];
+  /**
+   * Shares given to executives with their posts in the last twelve months, oldest first (`team.grantYearlyCap`).
+   * `to` is there only for the player, who gives them back if they leave too soon by choice.
+   */
+  grants: { day: Day; shares: number; to?: Id }[];
   /** Who holds each first-level post; null while it is empty and the CEO covers it. */
   execs: Record<ExecArea, Exec | null>;
   /** Null until the company has a shareholder who is not a founder; then for life. */

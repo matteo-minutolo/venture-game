@@ -9,16 +9,17 @@ import { fameOf } from '../../src/engine/fame';
 import { stepCompanyMonth } from '../../src/engine/financials';
 import { castVote, openMotion } from '../../src/engine/governance';
 import { mayTrade } from '../../src/engine/inside';
+import { settleShortfall } from '../../src/engine/insolvency';
 import { checkInvariants } from '../../src/engine/invariants';
 import {
-  applicationBlock, checkJobs, heldForOffer, jobPreview, offerSeats, seatFeeM, seatFeesM, stepJobsDay, stepJobsMonth, succession, tidyJobs,
+  applicationBlock, checkJobs, heldForOffer, incomeM, jobPreview, offerSeats, resignPreview, seatFeeM, seatFeesM, stepJobsDay, stepJobsMonth, succession, tidyJobs,
 } from '../../src/engine/jobs';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
 import { stepBoardsQuarter } from '../../src/engine/meetings';
 import { payTeamMonth } from '../../src/engine/pay';
 import { stepPlayerMonth } from '../../src/engine/player';
-import { attentionOf, holdsPost } from '../../src/engine/roles';
+import { attentionOf, holdsPost, rolesOf } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo, hireExec, stepCoursesQuarter, stepTeamMonth, vacate, wantedCourse } from '../../src/engine/team';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
@@ -548,6 +549,32 @@ describe('pay', () => {
     expect(seatFeesM(w, c)).toBe(0);
   });
 
+  it('what comes in each month is what the posts pay after tax, or the salary of the game; and it is what who is in the red counts on', () => {
+    expect(incomeM(w, player)).toEqual({ gross: 0, net: 0, generic: 3_000_00 });
+    mkBoard(w, c, [player]);
+    const fee = seatFeeM(w, c, player);
+    const net = (pay: number) => pay - Math.round(pay * w.pack.params.taxRate);
+    expect(incomeM(w, player)).toEqual({ gross: fee, net: net(fee), generic: 3_000_00 });
+    const second = company(w);
+    empty(w, second, 'finance');
+    hireExec(w, second, 'finance', player, false).salaryM = 7_000_03;
+    expect(incomeM(w, player)).toEqual({ gross: fee + 7_000_03, net: net(fee) + net(7_000_03), generic: null });
+    expect(month()).toBe(incomeM(w, player).net);
+    // In the red, and living on more than they earn: they sell for the hole and for what the next months will lack.
+    const spare = 100_000_00;
+    w.pack.params.lifestyles = [incomeM(w, player).net + spare, 0, 0];
+    w.player!.lifestyle = 0;
+    const listed = company(w, { listed: true, price: 1_00, stage: 'mature' });
+    issueShares(w, listed.id, player, 50_000_000);
+    issueShares(w, listed.id, PUBLIC, 500_000_000);
+    w.pack.params.listedDailyVolumeCap = 1;
+    transfer(w, player, WORLD, balance(w, player) + 1_00, 'living');
+    settleShortfall(w);
+    const wanted = w.pack.params.forcedSaleBufferMonths * spare;
+    expect(balance(w, player)).toBeGreaterThanOrEqual(wanted);
+    expect(balance(w, player)).toBeLessThan(wanted * 1.01);
+  });
+
   it('the sixth paid seat pays nothing and still costs attention', () => {
     const where = Array.from({ length: 6 }, () => company(w));
     const fees: number[] = [];
@@ -600,6 +627,62 @@ describe('leaving', () => {
     vacate(w, c, 'finance', 'dismissed');
     expect(c.shares[player]).toBe(1_000);
     expect(newsOf(w, 'postLost').at(-1)!.data.how).toBe('dismissed');
+  });
+
+  /** The player has come to the company with shares of it, and bought as many besides. */
+  function withShares() {
+    const { w, c, player } = world();
+    empty(w, c, 'finance');
+    w.pack.params.team.grantProbability = 1;
+    untilOffered(w);
+    accept(w);
+    const given = c.shares[player]!;
+    issueShares(w, c.id, player, given);
+    w.player!.costBasis[c.id] = 5_000_00;
+    return { w, c, player, given, leave: () => applyCommand(w, { c: 'resign', post: rolesOf(w, player).find((r) => r.kind !== 'shareholder') as PostRef }) };
+  }
+
+  it('gives back the shares that came with the post if it is soon, and the preview says so', () => {
+    const { w, c, player, given, leave } = withShares();
+    const outstanding = c.sharesOutstanding;
+    w.player!.listings[900] = { id: 900, companyId: c.id, shares: 2 * given, pricePerShare: 1_00, openedDay: w.day };
+    const before = JSON.stringify(w);
+    expect(resignPreview(w, player, exec(c, 'finance'))).toEqual({ leftEarly: true, inCrisis: false, sharesBack: given });
+    expect(JSON.stringify(w)).toBe(before);
+    expect(leave()).toEqual(OK);
+    expect(c.shares[player]).toBe(given);
+    expect(c.sharesOutstanding).toBe(outstanding - given);
+    // What was bought keeps all its cost, and nothing is for sale that is not theirs.
+    expect(w.player!.costBasis[c.id]).toBe(5_000_00);
+    expect(w.player!.lossCarry).toBe(0);
+    expect(w.player!.listings).toEqual({});
+    expect(checkInvariants(w)).toEqual([]);
+    expect(deserialize(serialize(w)).companies[c.id]!.shares).toEqual(c.shares);
+  });
+
+  it('also from the head of the company, if it has made them rise; and what is left, if they have sold some', () => {
+    const risen = withShares();
+    appointCeo(risen.w, risen.c, risen.player, 'retired');
+    expect(resignPreview(risen.w, risen.player, ceo(risen.c))!.sharesBack).toBe(risen.given);
+    risen.leave();
+    expect(risen.c.shares[risen.player]).toBe(risen.given);
+    const sold = withShares();
+    transferShares(sold.w, sold.c.id, sold.player, sold.c.ceoId, 2 * sold.given - 1);
+    expect(sold.leave()).toEqual(OK);
+    expect(sold.c.shares[sold.player]).toBeUndefined();
+    expect(sold.w.player!.costBasis).toEqual({});
+    expect(checkInvariants(sold.w)).toEqual([]);
+  });
+
+  it('keeps them after a year, or if it is the company that sends them away', () => {
+    const late = withShares();
+    late.w.day += 365;
+    expect(resignPreview(late.w, late.player, exec(late.c, 'finance'))).toEqual({ leftEarly: false, inCrisis: false, sharesBack: 0 });
+    late.leave();
+    expect(late.c.shares[late.player]).toBe(2 * late.given);
+    const sent = withShares();
+    vacate(sent.w, sent.c, 'finance', 'dismissed');
+    expect(sent.c.shares[sent.player]).toBe(2 * sent.given);
   });
 
   it('a company that ends takes the post with it, and says so', () => {

@@ -103,7 +103,7 @@ export function refillTalent(w: World): void {
 }
 
 /** Whether the company is in such trouble that leaving it is held against who leaves. */
-function inCrisis(w: World, c: Company): boolean {
+export function inCrisis(w: World, c: Company): boolean {
   return c.distressMonths > 0 || runwayMonths(w, c) < CRISIS_RUNWAY_MONTHS;
 }
 
@@ -288,7 +288,7 @@ export function giveShares(w: World, c: Company, personId: Id, part: number): vo
   if (!c.grants.every((grant) => isRecent(w, grant))) c.grants = c.grants.filter((grant) => isRecent(w, grant));
   const shares = sharesFor(w, c, part);
   if (shares < 1) return;
-  c.grants.push({ day: w.day, shares });
+  c.grants.push({ day: w.day, shares, ...(personId === w.playerId && { to: personId }) });
   issueShares(w, c.id, personId, shares);
   onPlayerGrant(w, personId, c.id);
   // Whoever is paid with shares is a shareholder who founded nothing, and everybody else has a little less.

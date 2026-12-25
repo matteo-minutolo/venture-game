@@ -27,7 +27,10 @@ function teamDamage(
   numbers(what, company, ['ceoSinceDay', 'ceoPayM', 'courseSinceDay']);
   const { execs, board, grants } = company;
   if (!Array.isArray(grants)) problems.push(`${what}.grants: not a list`);
-  else grants.forEach((grant: unknown, i) => numbers(`${what}.grants.${i}`, grant, ['day', 'shares']));
+  else grants.forEach((grant: unknown, i) => {
+    const isOfSomebody = (grant as { to?: unknown } | null)?.to !== undefined;
+    numbers(`${what}.grants.${i}`, grant, isOfSomebody ? ['day', 'shares', 'to'] : ['day', 'shares']);
+  });
   if (!isRecord(execs)) problems.push(`${what}.execs: not a record`);
   else {
     for (const area of AREAS) {

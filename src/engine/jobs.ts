@@ -9,7 +9,7 @@
  * would otherwise measure the truth.
  */
 import { abilityFor } from './abilities';
-import { chairCandidate, takeBackSeat } from './board';
+import { chairCandidate, syncBoard, takeBackSeat } from './board';
 import { isQuarterStart, ymd } from './calendar';
 import { seatBackFrom } from './careers';
 import { leftSoon, stepDown } from './chair';
@@ -17,11 +17,11 @@ import { fameOf, fameStars } from './fame';
 import { openMotion, pendingMotions } from './governance';
 import { abilityStars } from './knowledge';
 import { EXEC_AREAS, operativePayM, salaryFor } from './pay';
-import { playerOf, postData, reportPostLost, tellOfWork } from './playerBooks';
+import { giveBackShares, playerOf, postData, reportPostLost, taxOn, tellOfWork } from './playerBooks';
 import { hash01 } from './rng';
 import { attentionCost, attentionOf, focusOf, holdsPost, rolesOf, seatOf } from './roles';
 import {
-  appointCeo, candidatesFor, chooserOf, giveShares, hireExec, partOffered, postsToFill, standingFor, vacate, withinReach,
+  appointCeo, candidatesFor, chooserOf, giveShares, hireExec, inCrisis, partOffered, postsToFill, standingFor, vacate, withinReach,
 } from './team';
 import { WORLD } from './types';
 import { newWorkId } from './workIds';
@@ -189,6 +189,24 @@ export function payFor(w: World, c: Company, playerId: Id, { kind, area }: PostR
   if (worksIn(w, playerId, c)) return 0;
   const paid = rolesOf(w, playerId).filter((role) => role.companyId !== c.id && feeDue(w, role.companyId, playerId) > 0).length;
   return paid < w.pack.params.jobs.paidSeats ? feeFor(w, c, kind) : 0;
+}
+
+/**
+ * What the posts of the player bring in a month, before and after tax, and the salary of the game they
+ * have besides: null while an operative post pays them.
+ */
+export function incomeM(w: World, playerId: Id): { gross: Cents; net: Cents; generic: Cents | null } {
+  let [gross, net] = [0, 0];
+  let isPaid = false;
+  for (const { companyId, kind, area } of rolesOf(w, playerId)) {
+    const c = w.companies[companyId];
+    if (c === undefined || kind === 'shareholder') continue;
+    const pay = kind === 'ceo' ? c.ceoPayM : kind === 'cLevel' ? (c.execs[area!]?.salaryM ?? 0) : seatFeeM(w, c, playerId);
+    gross += pay;
+    net += pay - taxOn(w, pay);
+    isPaid ||= isOperative(kind) && pay > 0;
+  }
+  return { gross, net, generic: isPaid ? null : (playerOf(w)?.state.salaryM ?? 0) };
 }
 
 function openOffer(w: World, c: Company, { id: playerId, state }: Player, ref: PostRef, why: JobOffer['why']): void {
@@ -541,6 +559,46 @@ function answerOffer(w: World, { id: playerId, state }: Player, offerId: Id, acc
   return OK;
 }
 
+/** What leaving that post by choice would cost the player today. */
+export interface ResignPreview {
+  /** Whether it costs fame: they have just come, or the company is in trouble. */
+  leftEarly: boolean;
+  inCrisis: boolean;
+  /** Of the shares given to them with a post there, how many they would give back. */
+  sharesBack: number;
+}
+
+/** Of the shares the company has lately given the player with a post, those they still have and must give back if they leave today. */
+function sharesToReturn(w: World, c: Company, playerId: Id): number {
+  const given = c.grants
+    .filter(({ day, to }) => to === playerId && w.day - day < w.pack.params.jobs.earlyLeaveDays)
+    .reduce((sum, { shares }) => sum + shares, 0);
+  return Math.min(given, c.shares[playerId] ?? 0);
+}
+
+/** Null if they do not have that post. */
+export function resignPreview(w: World, playerId: Id, post: PostRef): ResignPreview | null {
+  const c = w.companies[post.companyId];
+  const role = rolesOf(w, playerId).find((r) => r.companyId === post.companyId && r.kind === post.kind && r.area === post.area);
+  if (c === undefined || role === undefined) return null;
+  const operative = isOperative(role.kind);
+  const isChosen = operative || (role.kind === 'director' && seatOf(c, playerId)?.holderId === null);
+  return {
+    leftEarly: isChosen && w.day - role.sinceDay < w.pack.params.jobs.earlyLeaveDays,
+    inCrisis: operative && inCrisis(w, c),
+    sharesBack: operative ? sharesToReturn(w, c, playerId) : 0,
+  };
+}
+
+/** Whoever leaves so soon by choice gives back what they were given to come. */
+function returnGrants(w: World, c: Company, playerId: Id): void {
+  const shares = sharesToReturn(w, c, playerId);
+  c.grants = c.grants.filter(({ to }) => to !== playerId);
+  if (shares === 0) return;
+  giveBackShares(w, c.id, shares);
+  syncBoard(w, c);
+}
+
 /** The player leaves a post by choice: at any time, and at a cost in fame if the company is in trouble or they have just come. */
 function resign(w: World, playerId: Id, post: PostRef): CommandResult {
   const c = w.companies[post?.companyId];
@@ -550,12 +608,14 @@ function resign(w: World, playerId: Id, post: PostRef): CommandResult {
     const { ceoSinceDay } = c;
     appointCeo(w, c, null, 'resigned');
     leftSoon(w, playerId, ceoSinceDay);
+    returnGrants(w, c, playerId);
     return OK;
   }
   const exec = kind === 'cLevel' && area !== null ? c.execs[area] : null;
   if (exec?.personId === playerId) {
     vacate(w, c, area!, 'resigned');
     leftSoon(w, playerId, exec.sinceDay);
+    returnGrants(w, c, playerId);
     return OK;
   }
   if (kind === 'chair' && c.board?.chairId === playerId) return stepDown(w, playerId, c.id, 'chair');

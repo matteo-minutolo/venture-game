@@ -3,7 +3,7 @@
  * modules that sell shares to the player or pay them call in here, so that
  * player.ts can build on those modules without a cycle.
  */
-import { transferShares } from './captable';
+import { returnShares, transferShares } from './captable';
 import { meet, meetThoseOf } from './careers';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
@@ -11,6 +11,7 @@ import { onRealisedGain } from './success';
 import { WORLD } from './types';
 import { addWorkNews } from './workIds';
 import type { Cents, Company, ExecArea, Id, LeaveHow, News, NewsKind, PlayerState, PostRef, World } from './types';
+import { cancelListing, sharesForSale } from './pending';
 import { companyOf, mulDiv } from './util';
 
 /** The state and id of the player, or null in a world without one. */
@@ -18,12 +19,17 @@ export function playerOf(w: World): { id: Id; state: PlayerState } | null {
   return w.playerId === null || w.player === null ? null : { id: w.playerId, state: w.player };
 }
 
-/** Takes the tax on an amount the player has just earned, rounded to the nearest cent, and returns it. */
-export function payTax(w: World, taxable: Cents): Cents {
-  const player = playerOf(w)!;
+/** The tax on that amount, rounded to the nearest cent. */
+export function taxOn(w: World, taxable: Cents): Cents {
   const millionths = Math.round(w.pack.params.taxRate * 1_000_000);
   const { quotient, remainder } = mulDiv(taxable, millionths, 1_000_000);
-  const tax = quotient + (remainder >= 500_000 ? 1 : 0);
+  return quotient + (remainder >= 500_000 ? 1 : 0);
+}
+
+/** Takes the tax on an amount the player has just earned, and returns it. */
+export function payTax(w: World, taxable: Cents): Cents {
+  const player = playerOf(w)!;
+  const tax = taxOn(w, taxable);
   transfer(w, player.id, WORLD, tax, 'tax');
   player.state.taxPaidTotal += tax;
   return tax;
@@ -48,6 +54,21 @@ export function onPlayerPurchase(w: World, holderId: Id, companyId: Id, paid: Ce
 export function onPlayerGrant(w: World, holderId: Id, companyId: Id): void {
   const player = playerOf(w);
   if (player?.id === holderId) player.state.everHeld[companyId] ??= w.day;
+}
+
+/**
+ * The player gives back shares they had been given with a post. They had cost nothing: what was paid for
+ * the others stays their cost, and is lost only if none are left.
+ */
+export function giveBackShares(w: World, companyId: Id, shares: number): void {
+  const { id, state } = playerOf(w)!;
+  const held = companyOf(w, companyId).shares[id] ?? 0;
+  if (shares === held) realise(w, companyId, shares, 0);
+  returnShares(w, companyId, id, shares);
+  for (const listing of Object.values(state.listings).reverse()) {
+    if (sharesForSale(w, companyId) <= held - shares) return;
+    if (listing.companyId === companyId) cancelListing(w, listing, 'withdrawn');
+  }
 }
 
 /** Which post some news is about; the area only for an executive. */

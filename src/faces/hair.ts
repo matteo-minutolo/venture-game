@@ -52,16 +52,25 @@ const over = (p: V, q: V, t: number): V => {
 const mid = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** How high the hair begins, for each direction around the head: 0 in front, pi behind. */
-function hairline(a: Anatomy, around: number, bald = a.bald): number {
-  const m = a.sex === 'm', s = Math.abs(around);
+function hairlineOf(a: Anatomy, bald: number): (around: number) => number {
+  const m = a.sex === 'm', own = 0.05 * (a.draw(11) - 0.5) - (m ? 0 : 0.03 * a.old);
   const knots: readonly (readonly [number, number])[] = m
     ? [[0, -0.76], [0.35, -0.79], [0.6, -0.78], [0.82, -0.66], [1.0, -0.56], [1.2, -0.42], [1.33, -0.14], [1.4, 0.03], [1.46, 0], [1.52, -0.24], [1.85, -0.2], [2.1, 0.26], [3.2, 0.42]]
     : [[0, -0.73], [0.4, -0.73], [0.7, -0.65], [0.95, -0.48], [1.15, -0.26], [1.35, 0.0], [1.48, -0.1], [1.56, -0.26], [1.85, -0.16], [2.1, 0.25], [3.2, 0.36]];
-  const i = Math.max(1, knots.findIndex(([at]) => at >= s));
-  const [[x0, y0], [x1, y1]] = [knots[i - 1]!, knots[i]!];
-  // With the years it draws back at the corners, then everywhere.
-  const gone = bald * (0.95 * Math.exp(-(((s - 0.62) / 0.3) ** 2)) + 0.35 * smoothstep(1.1, 0.2, s));
-  return y0 + ((y1 - y0) * (s - x0)) / (x1 - x0) + 0.05 * (a.draw(11) - 0.5) - gone * 0.55 - (m ? 0 : 0.03 * a.old);
+  // Asked for at every point of every sheet: it is worked out once, close enough.
+  const STEPS = 64, table = new Float32Array(STEPS + 2);
+  for (let k = 0; k <= STEPS + 1; k++) table[k] = height((k * PI) / STEPS);
+  return (around) => {
+    const x = Math.min(STEPS, (Math.abs(around) * STEPS) / PI), k = Math.floor(x);
+    return table[k]! + (table[k + 1]! - table[k]!) * (x - k);
+  };
+  function height(s: number): number {
+    const i = Math.max(1, knots.findIndex(([at]) => at >= s));
+    const [[x0, y0], [x1, y1]] = [knots[i - 1]!, knots[i]!];
+    // With the years it draws back at the corners, then everywhere.
+    const gone = bald * (0.95 * Math.exp(-(((s - 0.62) / 0.3) ** 2)) + 0.35 * smoothstep(1.1, 0.2, s));
+    return y0 + ((y1 - y0) * (s - x0)) / (x1 - x0) + own - gone * 0.55;
+  }
 }
 const rise = (y: number) => Math.asin(Math.min(0.985, Math.max(-0.95, (CENTRE[1] - y) / 0.835)));
 
@@ -75,7 +84,7 @@ export function sheetsOf(a: Anatomy, head: Head, name: CutName): Sheet[] {
   const wave = [0, 0.022, 0.045, 0.06, 0.06][kind]!;
   const curl = [undefined, undefined, 0.016, 0.034, 0.04][kind];
   const partSide = a.draw(17) < 0.6 ? -1 : 1;
-  const edge = (around: number, inwards = 0) => rise(hairline(a, around) - inwards);
+  const hairline = hairlineOf(a, a.bald), edge = (around: number) => rise(hairline(around));
   const ripple = (u: number, y: number, phase: number) => Math.sin(6.6 * y + 2.6 * u + phase) + 0.4 * Math.sin(11 * y - 5 * u + phase);
   const phase = 6.28 * a.draw(18);
 
@@ -235,12 +244,12 @@ export function sheetsOf(a: Anatomy, head: Head, name: CutName): Sheet[] {
 
   /** What is left around a bald top: over the ears and behind. */
   function wreath(): Sheet[] {
-    const high = 0.42 - 0.3 * smoothstep(0.55, 1, a.bald), thick = 0.05 - 0.02 * old;
+    const line = hairlineOf(a, 0), high = 0.42 - 0.3 * smoothstep(0.55, 1, a.bald), thick = 0.05 - 0.02 * old;
     return ([-1, 1] as const).map((x): Sheet => ({
       rough: 1, detail: 0.8, root: 0.12, grey: 0.15,
       at: (u, t) => {
         const around = mid(1.12, PI, u) + 0.1 * t * (1 - u);
-        const low = rise(hairline(a, around, 0));
+        const low = rise(line(around));
         return shell(dir(x * around, mid(Math.max(low + 0.1, high + 0.25 * u - 0.12 * smoothstep(0.2, 0, u)), low, t)), 0.008 + thick * Math.sin(PI * Math.min(1, 0.1 + 0.8 * t)));
       },
     }));

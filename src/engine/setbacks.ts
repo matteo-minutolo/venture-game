@@ -309,7 +309,7 @@ function settle(w: World, c: Company, def: SetbackDef, openedDay: Day, option: n
   const { always, good, bad } = def.options[option]!;
   const subject = subjectOf(w, c, def, openedDay);
   // Before what it does, which may take who hears of it out of the company.
-  tell(w, c, 'setbackSettled', { def: def.id, option, result: endsWell ? 'good' : 'bad', by });
+  tell(w, c, 'setbackSettled', { def: def.id, option, result: endsWell ? 'good' : 'bad', by, ...(by !== 'ceo' && { decider: deciderId }) });
   for (const effect of [...always, ...(endsWell ? good : bad)]) takeEffect(w, c, effect, deciderId, subject);
 }
 
@@ -330,6 +330,18 @@ const defOf = (w: World, { def }: Setback): SetbackDef | undefined => w.pack.set
 export function openCardOf(w: World, personId: Id, c: Company): Setback | null {
   if (personId !== w.playerId) return null;
   return Object.values(w.setbacks).find(({ companyId }) => companyId === c.id) ?? null;
+}
+
+/**
+ * Whether that person was to choose about something there that has been settled since that day, by
+ * their answer or by their silence. The log keeps for years what is about the player.
+ */
+export function hasSettledSince(w: World, personId: Id, c: Company, since: Day): boolean {
+  for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day >= since; i--) {
+    const { kind, companyId, data } = w.news[i]!;
+    if (kind === 'setbackSettled' && companyId === c.id && data.decider === personId) return true;
+  }
+  return false;
 }
 
 /** Each day: cards that nobody has answered in time. */

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
-import { addMonths, isMonthStart } from '../../src/engine/calendar';
+import { addMonths, dayFromIso, isMonthStart } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { applyCommand } from '../../src/engine/commands';
 import { loadDataPack } from '../../src/engine/datapack';
@@ -17,6 +17,7 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { abilityStars } from '../../src/engine/knowledge';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
+import { addNews } from '../../src/engine/news';
 import { addPlayer } from '../../src/engine/player';
 import { hash01 } from '../../src/engine/rng';
 import { attentionOf } from '../../src/engine/roles';
@@ -375,7 +376,7 @@ describe('who decides', () => {
 });
 
 describe('while the card is open', () => {
-  it.each([false, true])('its shares are not traded by who must choose (listed: %s), and are once they have chosen', (listed) => {
+  it.each([false, true])('its shares are not traded by who must choose (listed: %s), and in a private one are once they have chosen', (listed) => {
     const { w, c, player } = led(listed ? { listed, price: 1_00 } : {});
     expect(mayTrade(w, player, c)).toEqual({ ok: true });
     const card = deal(w, c, 'sciopero');
@@ -385,44 +386,40 @@ describe('while the card is open', () => {
       : { c: 'listForSale', companyId: c.id, shares: 1, pricePerShare: 1_00 } as const;
     expect(applyCommand(w, cmd)).toMatchObject({ ok: false, error: 'insiderPeriod' });
     answer(w, card, 0);
-    expect(mayTrade(w, player, c)).toEqual({ ok: true });
+    expect(mayTrade(w, player, c).ok).toBe(!listed);
   });
 
   it('nor by who has left with it open, for as long as if they had stayed and not a day longer', () => {
-    for (const listed of [false, true]) {
-      const { w, c, player } = led(listed ? { listed, price: 1_00 } : {});
-      w.pack.params.setbacks.perYear = 0;
-      w.player!.everHeld[c.id] = w.day;
-      const { deadlineDay } = deal(w, c, 'sciopero');
-      w.day += 3;
-      appointCeo(w, c, mkPerson(w).id, 'resigned');
-      advanceDay(w);
-      expect(w.setbacks).toEqual({});
-      expect(mayTrade(w, player, c)).toMatchObject({ ok: false, why: 'setback', left: true, ...(!listed && { day: deadlineDay, dayIs: 'exact' }) });
-      const again = deserialize(serialize(w));
-      expect(mayTrade(again, player, again.companies[c.id]!)).toEqual(mayTrade(w, player, c));
-      w.day = deadlineDay - 1;
-      expect(mayTrade(w, player, c)).toMatchObject({ ok: false, why: 'setback' });
-      w.day = deadlineDay;
-      expect(mayTrade(w, player, c)).toEqual({ ok: true });
-    }
+    const { w, c, player } = led();
+    w.pack.params.setbacks.perYear = 0;
+    w.player!.everHeld[c.id] = w.day;
+    const { deadlineDay } = deal(w, c, 'sciopero');
+    w.day += 3;
+    appointCeo(w, c, mkPerson(w).id, 'resigned');
+    advanceDay(w);
+    expect(w.setbacks).toEqual({});
+    expect(mayTrade(w, player, c)).toMatchObject({ ok: false, why: 'setback', left: true, day: deadlineDay, dayIs: 'exact' });
+    const again = deserialize(serialize(w));
+    expect(mayTrade(again, player, again.companies[c.id]!)).toEqual(mayTrade(w, player, c));
+    w.day = deadlineDay - 1;
+    expect(mayTrade(w, player, c)).toMatchObject({ ok: false, why: 'setback' });
+    w.day = deadlineDay;
+    expect(mayTrade(w, player, c)).toEqual({ ok: true });
   });
 
   it('also by who has left the post that had to choose and keeps another there', () => {
-    for (const listed of [false, true]) {
-      const { w, c, player } = led(listed ? { listed, price: 1_00 } : {});
-      w.pack.params.setbacks.perYear = 0;
-      w.player!.everHeld[c.id] = w.day;
-      vacate(w, c, 'finance', 'resigned');
-      const { deadlineDay } = deal(w, c, 'sciopero');
-      appointCeo(w, c, mkPerson(w).id, 'resigned');
-      hireExec(w, c, 'finance', player, false);
-      advanceDay(w);
-      expect(w.setbacks).toEqual({});
-      expect(mayTrade(w, player, c)).toEqual({ ok: false, why: 'setback', left: true, day: deadlineDay, dayIs: listed ? 'earliest' : 'exact' });
-      w.day = deadlineDay;
-      expect(mayTrade(w, player, c)).toEqual({ ok: true });
-    }
+    const { w, c, player } = led();
+    w.pack.params.setbacks.perYear = 0;
+    w.player!.everHeld[c.id] = w.day;
+    vacate(w, c, 'finance', 'resigned');
+    const { deadlineDay } = deal(w, c, 'sciopero');
+    appointCeo(w, c, mkPerson(w).id, 'resigned');
+    hireExec(w, c, 'finance', player, false);
+    advanceDay(w);
+    expect(w.setbacks).toEqual({});
+    expect(mayTrade(w, player, c)).toEqual({ ok: false, why: 'setback', left: true, day: deadlineDay, dayIs: 'exact' });
+    w.day = deadlineDay;
+    expect(mayTrade(w, player, c)).toEqual({ ok: true });
   });
 
   it('nor longer by who has answered before leaving, whatever they had left before', () => {
@@ -449,6 +446,82 @@ describe('while the card is open', () => {
     expect([player, theirs.id, other.id].map((id) => mostToSubscribe(w, round, id))).toEqual([50_000_00, 50_000_00, null]);
     delete theirs.shares[player];
     expect(mostToSubscribe(w, round, theirs.id)).toBeNull();
+  });
+
+  describe('of a listed company, once it is settled', () => {
+    /** One led by the player with a card on its table, on that day. */
+    const on = (iso: string) => {
+      const all = led({ listed: true, price: 1_00 }, [sure({ k: 'growth', monthly: 0.02, months: 3 })]);
+      all.w.pack.params.setbacks.perYear = 0;
+      all.w.day = dayFromIso(iso);
+      all.w.player!.everHeld[all.c.id] = all.w.day;
+      return { ...all, card: deal(all.w, all.c, 'certo') };
+    };
+    const boundTo = (w: World, player: Id, c: Company, iso: string) => {
+      const again = deserialize(serialize(w));
+      for (const world of [w, again]) {
+        const company = world.companies[c.id]!;
+        const today = world.day;
+        world.day = dayFromIso(iso) - 1;
+        expect(mayTrade(world, player, company).ok, 'the day before').toBe(false);
+        world.day = dayFromIso(iso);
+        expect(mayTrade(world, player, company), 'that day').toEqual({ ok: true });
+        world.day = today;
+      }
+    };
+
+    it('who has answered waits for the next accounts, also in the days in which they could trade', () => {
+      const { w, c, player, card } = on('2031-04-05');
+      answer(w, card, 0);
+      expect(mayTrade(w, player, c)).toMatchObject({ ok: false, day: dayFromIso('2031-07-01'), dayIs: 'earliest' });
+      expect(applyCommand(w, { c: 'tradeListed', companyId: c.id, side: 'sell', shares: 1 })).toMatchObject({ ok: false, error: 'insiderPeriod' });
+      boundTo(w, player, c, '2031-07-01');
+    });
+
+    it('of the day of the accounts themselves, for the next ones', () => {
+      const { w, c, player, card } = on('2031-04-01');
+      answer(w, card, 0);
+      boundTo(w, player, c, '2031-07-01');
+    });
+
+    it('and so who has let the days go by', () => {
+      const { w, c, player } = on('2031-04-02');
+      advanceDays(w, 14);
+      expect(lastSettled(w).by).toBe('silence');
+      expect(mayTrade(w, player, c).ok).toBe(false);
+      boundTo(w, player, c, '2031-07-01');
+    });
+
+    it('and who leaves, before the answer or after it, with another post there or none', () => {
+      for (const answers of [true, false]) {
+        for (const stays of [true, false]) {
+          const { w, c, player, card } = on('2031-04-05');
+          if (answers) answer(w, card, 0);
+          appointCeo(w, c, mkPerson(w).id, 'resigned');
+          if (stays) {
+            vacate(w, c, 'finance', 'resigned');
+            hireExec(w, c, 'finance', player, false);
+          }
+          advanceDay(w);
+          expect(w.setbacks).toEqual({});
+          expect(mayTrade(w, player, c).ok, `answers ${answers}, stays ${stays}`).toBe(false);
+          boundTo(w, player, c, '2031-07-01');
+        }
+      }
+    });
+
+    it('nobody else, nor by what a CEO of the game has settled before their eyes', () => {
+      const { w, c, player } = on('2031-04-05');
+      w.setbacks = {};
+      appointCeo(w, c, mkPerson(w).id, 'dismissed');
+      w.careers[player] = [];
+      vacate(w, c, 'finance', 'resigned');
+      hireExec(w, c, 'finance', player, false);
+      deal(w, c, 'certo');
+      advanceDay(w);
+      expect(lastSettled(w).by).toBe('ceo');
+      expect(mayTrade(w, player, c)).toEqual({ ok: true });
+    });
   });
 
   it('no price moves, neither when it comes nor when it is settled', () => {
@@ -641,6 +714,51 @@ describe('what comes, and when', () => {
     });
     expect(comesWithin([1, 2])).toBe(false);
     expect(comesWithin([3, 4, 5])).toBe(true);
+  });
+
+  it('of a listed company is told to all once, when it ends; to who holds shares or works there, also when it comes', () => {
+    for (const [holds, works] of [[true, true], [false, true]] as const) {
+      const { w, c, player } = led({ listed: true, price: 1_00 }, many);
+      w.pack.params.setbacks.perYear = 12;
+      const boss = mkPerson(w);
+      if (!holds) {
+        issueShares(w, c.id, boss.id, 1_000);
+        delete c.shares[player];
+      }
+      expect(c.ceoId === player).toBe(works);
+      while (Object.keys(w.setbacks).length === 0) {
+        w.day = addMonths(w.day, 1);
+        stepSetbacksMonth(w);
+      }
+      const [card] = Object.values(w.setbacks);
+      const told = () => w.news.filter(({ kind }) => kind.startsWith('setback')).map(({ kind, concernsPlayer }) => [kind, concernsPlayer]);
+      expect(told()).toEqual([['setbackOpened', true]]);
+      answer(w, card!, 0);
+      expect(told()).toEqual([['setbackOpened', true], ['setbackSettled', true]]);
+    }
+    // Of a company of others, that is all there is.
+    const { w, c, player } = led({ listed: true, price: 1_00 }, many);
+    const boss = mkPerson(w);
+    issueShares(w, c.id, boss.id, 1_000);
+    delete c.shares[player];
+    appointCeo(w, c, boss.id, 'dismissed');
+    w.news = [];
+    come(w, c, 36);
+    expect(new Set(w.news.map(({ kind }) => kind))).toEqual(new Set(['setbackSettled']));
+  });
+
+  it('the log keeps within its bound, whatever comes to the listed companies', () => {
+    const { w, c, player } = led({ listed: true, price: 1_00 }, many);
+    const boss = mkPerson(w);
+    issueShares(w, c.id, boss.id, 1_000);
+    delete c.shares[player];
+    appointCeo(w, c, boss.id, 'dismissed');
+    for (let i = 0; i < 5_000; i++) addNews(w, { kind: 'founded', companyId: c.id, personId: null, data: {} }, false, -1 - i);
+    const others = () => w.news.length - w.playerNewsCount;
+    expect(others()).toBe(5_000);
+    come(w, c, 36);
+    expect(others()).toBe(5_000);
+    expect(settled(w).length).toBeGreaterThan(2);
   });
 
   it('of others is told who holds shares or works there, and everybody only if it is listed', () => {

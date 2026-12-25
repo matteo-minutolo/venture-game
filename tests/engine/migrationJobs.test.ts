@@ -51,7 +51,8 @@ describe.each(names)('%s', (name) => {
     expect(w.version).toBe(SAVE_VERSION);
     expect(checkInvariants(w)).toEqual([]);
     expect(w.setbacks).toEqual({});
-    expect(w.player).toMatchObject({ jobOffers: {}, applications: {}, delegated: {}, seenSetbacks: {} });
+    expect(w.player).toMatchObject({ jobOffers: {}, applications: {}, delegated: {} });
+    expect(w.player ?? {}).not.toHaveProperty('seenSetbacks');
     for (const c of Object.values(w.companies)) {
       expect(c).not.toHaveProperty('effects');
       expect(c.challenge ?? {}).not.toHaveProperty('effort');
@@ -182,9 +183,6 @@ describe('what a save may hold of the working life of the player', () => {
     ['no delegations', (w) => delete (w.player as any).delegated, 'delegated: not a record'],
     ['a delegation of half', (w) => delete (w.player!.delegated[led] as any).funding, 'funding'],
     ['a delegation that is a number', (w) => (w.player!.delegated[led]!.hiring = 1 as any), 'hiring'],
-    ['no memory of setbacks', (w) => (w.player!.seenSetbacks = null as any), 'seenSetbacks: not a record'],
-    ['a setback seen on no day', (w) => (w.player!.seenSetbacks[led]!.fermo = NaN), 'seenSetbacks'],
-    ['setbacks that are no record of days', (w) => (w.player!.seenSetbacks[led] = 3 as any), 'seenSetbacks'],
     ['a setback under another id', (w) => (cardOf(w).id += 1), 'setbacks'],
     ['a setback nobody has written', (w) => (cardOf(w).def = 'altro'), 'no such setback'],
     ['a setback without a deadline', (w) => delete cardOf(w).deadlineDay, 'deadlineDay'],

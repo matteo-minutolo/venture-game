@@ -83,6 +83,7 @@ export const chair = {
       item: 'Il consiglio ha una decisione aperta: finché non è chiusa non potrai comprare o vendere le sue azioni, e dopo solo nei primi 30 giorni di un trimestre. Al più tardi potrai farlo dal {date}.',
       atRisk: 'L’azienda potrebbe essere superata da un’altra: finché non si sa come va a finire non potrai comprare o vendere le sue azioni. Al più tardi potrai farlo dal {date}.',
       setback: 'C’è un imprevisto che aspetta la tua decisione: finché non è chiuso non potrai comprare o vendere le sue azioni. Al più tardi potrai farlo dal {date}.',
+      setbackSettled: 'Hai saputo di un imprevisto prima degli altri: non potrai comprare o vendere le sue azioni fino ai prossimi conti trimestrali. Al più tardi potrai farlo dal {date}.',
       otherPost: 'Hai anche un altro incarico qui: per comprare e vendere le sue azioni restano i limiti che hai adesso.',
     },
     leaveSeatDone: 'Hai lasciato il consiglio.',

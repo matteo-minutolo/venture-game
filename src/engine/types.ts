@@ -701,11 +701,6 @@ export interface PlayerState {
   applications: Record<Id, Application>;
   /** By company led: what it still does by itself. With no entry, everything (kept by mandate.ts). */
   delegated: Record<Id, Delegation>;
-  /**
-   * By company, the last day on which each kind of setback has come up for the player, for it not to come
-   * again too soon; forgotten once it may (kept by setbacks.ts).
-   */
-  seenSetbacks: Record<Id, Record<string, Day>>;
 }
 
 /** A larger world would take minutes for a day; those of the game are of 1, and the tests go up to 25. */
@@ -898,9 +893,10 @@ export type ErrorCode =
 /**
  * Why whoever has a post in a company may not trade its shares now: a listed company in the days of
  * the quarter in which they know what the others do not, an item that waits for their decision, a
- * company that may be overtaken, listed or not, or a setback there that waits for their choice.
+ * company that may be overtaken, listed or not, a setback there that waits for their choice, or one
+ * of a listed company that is settled and not yet in the accounts everybody reads.
  */
-export type TradeBlock = 'quarter' | 'item' | 'atRisk' | 'setback';
+export type TradeBlock = 'quarter' | 'item' | 'atRisk' | 'setback' | 'setbackSettled';
 
 /**
  * That somebody may not trade the shares of a company now, and why. `left`: they have no post

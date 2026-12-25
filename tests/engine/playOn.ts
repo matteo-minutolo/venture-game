@@ -15,7 +15,7 @@ export interface AnyEngine {
 
 /** What versions after 8 have added to a world: left out, for it to be compared with one of version 8. */
 const ADDED_TO_WORLD = ['nextWorkId', 'setbacks'];
-const ADDED_TO_PLAYER = ['jobOffers', 'applications', 'delegated', 'seenSetbacks'];
+const ADDED_TO_PLAYER = ['jobOffers', 'applications', 'delegated'];
 
 /** Everything there is in the world but its data pack and the number of its version. */
 export function fingerprintOf8(w: World): string {

@@ -2,6 +2,7 @@
  * The plain data the interface reads: answers of the queries in views.ts.
  * Types only, so that the interface can import them without any engine code.
  */
+import type { MoneyMonths } from './founding';
 import type { Interest } from './ideaWorth';
 import type { InsidePicture } from './inside';
 import type { JobPreview, MoneySeen } from './jobs';
@@ -240,6 +241,9 @@ export interface FoundingSector {
   /** Years of the player's posts in companies of the sector, with their fractions. */
   experienceYears: number;
 }
+
+/** For how many whole months the money put in would last (`moneyMonths` [sectorId, capital, payM]); `orMore`: at least, for the game looks no further ahead. */
+export type MoneyMonthsView = MoneyMonths;
 
 /** Somebody who would lead the company to be founded; `payM` is what they ask for, like the shares. */
 export interface LeaderView extends CandidateView {

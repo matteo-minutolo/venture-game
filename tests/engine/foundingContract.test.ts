@@ -37,6 +37,7 @@ it('the questions of who founds reach whoever answers them', () => {
   const handler = createSimHandler((message) => void sent.push(message));
   const w = withPlayer('medium');
   handler.handle({ t: 'load', world: w });
+  vi.mocked(views.foundingView).mockReturnValue(null);
   vi.mocked(views.leadersView).mockReturnValue([]);
   vi.mocked(founding.nameProblem).mockReturnValue('nameTaken');
   const ask = (q: string, ...args: unknown[]) => {
@@ -49,6 +50,9 @@ it('the questions of who founds reach whoever answers them', () => {
   expect(views.leadersView).toHaveBeenCalledWith(handler.world, w.playerId, 'software');
   expect(ask('nameProblem', 'Prova')).toMatchObject({ ok: true, value: 'nameTaken' });
   expect(founding.nameProblem).toHaveBeenCalledWith(handler.world, 'Prova');
+  vi.mocked(founding.monthsOfMoney).mockReturnValue({ months: 7, orMore: false });
+  expect(ask('moneyMonths', 'software', 90_000_00, 2_000_00)).toMatchObject({ ok: true, value: { months: 7, orMore: false } });
+  expect(founding.monthsOfMoney).toHaveBeenCalledWith(handler.world, 'software', 90_000_00, 2_000_00);
 });
 
 describe('the numbers of who founds', () => {

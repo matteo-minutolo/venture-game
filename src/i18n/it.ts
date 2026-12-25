@@ -384,7 +384,7 @@ const errors: Record<
   invalidShares: 'Scrivi un numero intero di azioni, per esempio 1.000.',
   insufficientCash: 'Non hai abbastanza soldi in cassa.',
   insufficientShares: 'Non ci sono abbastanza azioni per questa operazione.',
-  sharesLocked: 'Le azioni ricevute con un incarico non si possono vendere nel primo anno: puoi vendere solo le altre.',
+  sharesLocked: 'Alcune delle tue azioni non si possono ancora vendere: puoi vendere solo le altre.',
   belowMinTicket: 'L’importo è più basso dell’ingresso minimo.',
   roundClosed: 'Questo aumento di capitale è già chiuso.',
   notListed: 'Questa azienda non è quotata in borsa.',

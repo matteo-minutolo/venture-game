@@ -142,15 +142,11 @@ function workDamage(w: World, problems: string[], numbers: Numbers): void {
     numbers(`${what}.refused`, refused, ['day']);
     if (isRecord(refused) && !REFUSALS.includes(refused.why as RefusalWhy)) problems.push(`${what}.refused.why: not a reason`);
   }
-  for (const list of ['delegated', 'seenSetbacks'] as const) if (!isRecord(w.player[list])) problems.push(`player.${list}: not a record`);
+  if (!isRecord(w.player.delegated)) problems.push('player.delegated: not a record');
   for (const [key, left] of Object.entries<unknown>(w.player.delegated ?? {})) {
     for (const what of ['hiring', 'funding']) {
       if (!isRecord(left) || typeof left[what] !== 'boolean') problems.push(`player.delegated.${key}.${what}: neither true nor false`);
     }
-  }
-  for (const [key, days] of Object.entries<unknown>(w.player.seenSetbacks ?? {})) {
-    if (!isRecord(days)) problems.push(`player.seenSetbacks.${key}: not a record`);
-    else numbers(`player.seenSetbacks.${key}`, days, Object.keys(days));
   }
 }
 

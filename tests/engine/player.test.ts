@@ -141,7 +141,7 @@ describe('addPlayer', () => {
       lifestyle: 0, salaryM: 2_500_00, costBasis: {}, costDay: {}, lossCarry: 0, taxPaidTotal: 0,
       negativeMonths: 0, gameOver: false, listings: {}, offers: {}, bids: {}, insiderSince: {}, met: {}, everHeld: {}, received: {},
       netWorthHistory: [], longWorth: [], careerHistory: [],
-      jobOffers: {}, applications: {}, delegated: {}, seenSetbacks: {},
+      jobOffers: {}, applications: {}, delegated: {},
     });
     // The story of the world does not depend on who is playing.
     expect(w.rng).toEqual(rng);

@@ -220,7 +220,7 @@ export function toJobs(raw: any): any {
     ...raw,
     nextWorkId: 1,
     setbacks: {},
-    player: raw.player === null ? null : { ...raw.player, jobOffers: {}, applications: {}, delegated: {}, seenSetbacks: {} },
+    player: raw.player === null ? null : { ...raw.player, jobOffers: {}, applications: {}, delegated: {} },
     pack: {
       ...raw.pack,
       params: {

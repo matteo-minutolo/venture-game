@@ -329,14 +329,14 @@ describe('the block on trades of who has a post', () => {
 
   test('gives the reason of an open decision for what it is, and says what must happen first', async () => {
     await page(listed(COMPANY_BLOCKED_BY_ITEM));
-    expectBlocked('Compra', 'mentre c’è una decisione aperta');
+    expectBlocked('Compra', 'C’è una decisione aperta di cui sei al corrente');
     expect(screen.getByTestId('trading-block').textContent).toContain('Potrai farlo quando sarà chiusa');
     expect(screen.getByTestId('trading-block').textContent).not.toMatch(/superata|\d{4}/);
   });
 
   test.each([
     ['quarter', '2027-04-01', 'exact', /Hai lasciato da poco.*Potrai farlo dal 1 apr 2027\./],
-    ['item', '2027-04-15', 'latest', /Quando hai lasciato il consiglio.*Potrai farlo al più tardi dal 15 apr 2027\./],
+    ['item', '2027-04-15', 'latest', /Quando hai lasciato il tuo incarico.*Potrai farlo al più tardi dal 15 apr 2027\./],
     ['atRisk', '2027-04-15', 'latest', /Quando hai lasciato.*superata.*Potrai farlo al più tardi dal 15 apr 2027\./],
   ] as const)('tells who has left what is true of them: %s', async (why, dayIso, dayIs, said) => {
     await page(listed({ ...COMPANY_BLOCKED, tradingBlock: { why, left: true, dayIso, dayIs } }));

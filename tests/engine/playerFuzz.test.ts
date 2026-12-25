@@ -75,7 +75,7 @@ describe('invariants hold after every command', () => {
 
   it('on the boards where the player sits: standing, naming, putting off, ordering, leaving', () => {
     // An item that may be put off is rare: in one world alone there may be none.
-    const games = [play(701, 500).done, play(705, 500).done];
+    const games = [play(703, 500).done, play(710, 500).done];
     for (const c of ['standForChair', 'proposeMotion', 'deferItem', 'orderItems', 'leaveSeat'] as const) {
       expect(games.reduce((sum, done) => sum + (done[c] ?? 0), 0), c).toBeGreaterThan(0);
     }

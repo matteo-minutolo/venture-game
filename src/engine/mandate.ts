@@ -1,29 +1,353 @@
-// STUB Task 14
-/* eslint-disable @typescript-eslint/no-unused-vars -- a stub answers without looking */
 /**
  * What the player may do in a company for the post they have there, and what the company goes on
  * doing by itself. Every power is asked of `powerBlock`, by the commands and by the screens alike.
+ * Whoever leads a company with no board decides alone; where a board sits, it votes on what they
+ * ask for, and never the player on a deal with themself (`isConflicted`).
  */
-import type { CommandResult, Company, ExecArea, Id, MandateCommand, Power, PowerBlock, World } from './types';
+import { hasInterestIn, isDecidingExit, noteDecision, openMotion, pendingMotions } from './governance';
+import { runwayMonths } from './financials';
+import { aiEstimateValue } from './investors';
+import { heldForOffer } from './jobs';
+import { balance } from './ledger';
+import { dividendOf, dividendPerShare, dividendReserve, payDividend } from './lifecycle';
+import { isReadyToList } from './listed';
+import { askedPerShare, canPayAsked, isBuyer, isPossibleTarget, openAcquisitionVote } from './mna';
+import { EXEC_AREAS, salaryFor } from './pay';
+import { cancelPendingOn } from './pending';
+import { askCourse, courseRefusal, hadDividendLately, rejectedLately } from './proposals';
+import { hasDirectors, seatOf } from './roles';
+import { failedLately, hasOpenRound, isRaising, leastTarget, openRound } from './rounds';
+import { candidatesFor, hireExec, mayChangeCourse, setCourse, vacate } from './team';
+import { COURSES } from './types';
+import type {
+  Cents, CommandResult, Company, Course, Delegation, ErrorCode, ExecArea, Id, MandateCommand, MotionKind, Power, PowerBlock, World,
+} from './types';
+import { annualProfit } from './valuation';
+import { addWorkNews } from './workIds';
 
-/** Null if they may, or why not. `area`: the post of an executive that the power is about, for those that are about one. */
-export function powerBlock(_w: World, _personId: Id, _companyId: Id, _power: Power, _area?: ExecArea): PowerBlock | null {
-  return 'noPost';
+const OK: CommandResult = { ok: true };
+const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
+const isPositiveInteger = (n: number) => Number.isSafeInteger(n) && n > 0;
+
+/** With fewer months of cash, a company is about to run out: its board votes on new capital at once, without waiting for the next meeting. */
+const URGENT_RUNWAY_MONTHS = 6;
+
+/** What the head of finance may ask for besides the CEO. */
+const OF_FINANCE: readonly Power[] = ['round', 'dividend'];
+/** What the board decides, where one sits. */
+const OF_THE_BOARD: readonly Power[] = ['course', 'round', 'dividend', 'purchase', 'ownPay'];
+
+/** Why the post the person has there, if any, does not give them that power. */
+function blockOfRole(c: Company, personId: Id, power: Power): PowerBlock | null {
+  if (c.ceoId === personId) return null;
+  const area = EXEC_AREAS.find((one) => c.execs[one]?.personId === personId);
+  if (area !== undefined) return area === 'finance' && OF_FINANCE.includes(power) ? null : 'otherArea';
+  return seatOf(c, personId) !== null && OF_THE_BOARD.includes(power) ? 'boardDecides' : 'noPost';
 }
 
+/** Whether a motion of that kind awaits its outcome in the company. */
+const isPending = (w: World, c: Company, kind: MotionKind) =>
+  pendingMotions(w, c.id).some((m) => m.kind === kind && m.status !== 'rejected');
+
+/** Whether the person has asked for that in the company, and was answered, as far back as motions are remembered. */
+const wasAnswered = (w: World, c: Company, kind: MotionKind, personId: Id) =>
+  w.motionIds.some((id) => {
+    const m = w.motions[id]!;
+    return m.companyId === c.id && m.kind === kind && m.proposerId === personId && (m.status === 'passed' || m.status === 'rejected');
+  });
+
+/** Whether the company has made an offer to the shareholders of that company, or of any, that stands in that state. */
+const hasOffered = (w: World, c: Company, isSo: (status: 'waits' | 'refused') => boolean, targetId?: Id) =>
+  w.motionIds.some((id) => {
+    const m = w.motions[id]!;
+    if (m.kind !== 'acquisition' || m.payload.acquirerId !== c.id || (targetId !== undefined && m.companyId !== targetId)) return false;
+    return m.status === 'rejected' ? isSo('refused') : !m.reported && m.status !== 'void' && isSo('waits');
+  });
+
+/** Null if they may, or why not. `area`: the post of an executive that the power is about, for those that are about one. */
+export function powerBlock(w: World, personId: Id, companyId: Id, power: Power, area?: ExecArea): PowerBlock | null {
+  const c = w.companies[companyId];
+  if (c === undefined) return 'noPost';
+  return blockOfRole(c, personId, power) ?? blockOfDay(w, c, personId, power, area);
+}
+
+/** Why who has the power may not use it today. */
+function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: ExecArea): PowerBlock | null {
+  const areas = area === undefined ? EXEC_AREAS : [area];
+  switch (power) {
+    case 'delegate':
+      return null;
+    case 'hire': {
+      const empty = areas.filter((one) => c.execs[one] === null);
+      if (empty.length === 0) return 'notReady';
+      if (empty.every((one) => heldForOffer(w, c, one))) return 'pending';
+      return annualProfit(c) > 0 || runwayMonths(w, c) >= w.pack.params.team.hireMinRunwayMonths ? null : 'noCash';
+    }
+    case 'dismiss':
+      return areas.some((one) => c.execs[one] !== null) ? null : 'notReady';
+    case 'course': {
+      if (!hasDirectors(c)) return mayChangeCourse(w, c) ? null : 'cooldown';
+      const refusals = COURSES.filter((course) => course !== c.course).map((course) => courseBlockFor(w, c, personId, course));
+      return refusals.includes(null) ? null : refusals[0]!;
+    }
+    case 'round':
+      if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
+      if (failedLately(w, c)) return 'cooldown';
+      return c.sharesOutstanding > 0 ? null : 'notReady';
+    case 'dividend':
+      if (isPending(w, c, 'dividend') || isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
+      if (hadDividendLately(w, c.id) || rejectedLately(w, c.id, 'dividend')) return 'cooldown';
+      if (c.sharesOutstanding === 0 || annualProfit(c) < c.sharesOutstanding) return 'noProfit';
+      return dividendPerShare(w, c, dividendOf(w, c, 1)) > 0 ? null : 'noCash';
+    case 'purchase':
+      if (!isBuyer(c)) return 'notReady';
+      if (!hasDirectors(c) && c.board !== null) return 'boardDecides';
+      if (isPending(w, c, 'acquire') || hasOffered(w, c, (status) => status === 'waits')) return 'pending';
+      if (rejectedLately(w, c.id, 'acquire')) return 'cooldown';
+      return balance(w, c.id) > dividendReserve(w, c) ? null : 'noCash';
+    case 'seekSale':
+      if (c.listed || c.sharesOutstanding === 0) return 'notReady';
+      if (isPending(w, c, 'seekSale') || isDecidingExit(w, c.id) || (c.seekingSaleUntil !== null && c.seekingSaleUntil > w.day)) return 'pending';
+      return rejectedLately(w, c.id, 'seekSale') ? 'cooldown' : null;
+    case 'listing':
+      if (!isReadyToList(w, c) || c.sharesOutstanding === 0) return 'notReady';
+      if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
+      return rejectedLately(w, c.id, 'ipo') ? 'cooldown' : null;
+    case 'ownPay':
+      if (!hasDirectors(c) && c.board !== null) return 'boardDecides';
+      // With nobody else in the room, nobody could say yes.
+      if (hasDirectors(c) && c.board!.seats.every((seat) => seat.personId === personId || seat.holderId === personId)) return 'conflict';
+      if (isPending(w, c, 'ceoPay')) return 'pending';
+      return wasAnswered(w, c, 'ceoPay', personId) ? 'cooldown' : null;
+  }
+}
+
+/** Why the board of the company may not be asked for that course by who leads it. An item they cannot see says nothing. */
+function courseBlockFor(w: World, c: Company, personId: Id, course: Course): PowerBlock | null {
+  const refusal = courseRefusal(w, c, personId, course);
+  if (refusal === null) return null;
+  return refusal === 'cooldown' ? 'cooldown' : refusal === 'current' ? 'notReady' : 'pending';
+}
+
+/**
+ * The figures within which somebody may ask for new capital: a price for each share around what they
+ * think it goes for, which gives nothing away, and an amount that is worth asking for and is not more
+ * than the company is worth to them, or than what it spends in the months a round is to last.
+ */
+export function roundTerms(w: World, personId: Id, c: Company): { estimate: number; price: [Cents, Cents]; target: [Cents, Cents] } {
+  const { jobs: { roundPrice: [low, high] }, roundTargetMonths } = w.pack.params;
+  const worth = aiEstimateValue(w, personId, c.id);
+  const estimate = Math.max(1, worth / c.sharesOutstanding);
+  const least = leastTarget(w);
+  return {
+    estimate,
+    price: [Math.ceil(low * estimate), Math.floor(high * estimate)],
+    target: [least, Math.max(least, worth, Math.round(roundTargetMonths * c.costsM))],
+  };
+}
+
+/** What whoever leads the company may ask to be paid a month: around what the post pays them. */
+export function payTerms(w: World, personId: Id, c: Company): { usual: Cents; band: [Cents, Cents] } {
+  const [low, high] = w.pack.params.jobs.payBand;
+  const usual = salaryFor(w, c, personId, 'ceo');
+  return { usual, band: [Math.ceil(low * usual), Math.floor(high * usual)] };
+}
+
+const isWithin = (n: number, [low, high]: [number, number]) => n >= low && n <= high;
+
+/** Whether the player leads the company, and is still in the game. */
+const isLedByPlayer = (w: World, c: Company) => c.ceoId === w.playerId && w.player?.gameOver === false;
+
 /** Whether the company hires, dismisses and lets executives go by itself: always, unless the player leads it and has it otherwise. */
-export function hiresAlone(_w: World, _c: Company): boolean {
-  return true;
+export function hiresAlone(w: World, c: Company): boolean {
+  return !isLedByPlayer(w, c) || w.player!.delegated[c.id]?.hiring !== false;
 }
 
 /** Whether the company asks for new capital by itself when it runs short: the same. */
-export function raisesAlone(_w: World, _c: Company): boolean {
+export function raisesAlone(w: World, c: Company): boolean {
+  return !isLedByPlayer(w, c) || w.player!.delegated[c.id]?.funding !== false;
+}
+
+/** How often who keeps the raising of capital for themself is told that the cash is about to end. */
+const REMINDER_DAYS = 85;
+
+/** Tells the player, once a quarter while it lasts, that a company they lead and that asks for no capital by itself is about to run out of cash. */
+export function warnOfCash(w: World, c: Company): void {
+  if (raisesAlone(w, c) || runwayMonths(w, c) >= URGENT_RUNWAY_MONTHS || isRaising(w, c.id) || isDecidingExit(w, c.id)) return;
+  const isTold = w.news.some((n) => n.kind === 'shortOfCash' && n.companyId === c.id && w.day - n.day < REMINDER_DAYS);
+  if (!isTold) addWorkNews(w, { kind: 'shortOfCash', companyId: c.id, personId: w.playerId, data: {} }, true);
+}
+
+/** Whether what the player, who leads the company, has asked for since they came was granted, as far back as motions are remembered: about a year. */
+const wasGranted = (w: World, c: Company, kind: MotionKind) =>
+  isLedByPlayer(w, c) && w.motionIds.some((id) => {
+    const m = w.motions[id]!;
+    return m.companyId === c.id && m.kind === kind && m.status === 'passed' && m.proposerId === c.ceoId && m.openedDay >= c.ceoSinceDay;
+  });
+
+/** Whether the company stays on its course because the player who leads it has chosen it lately: nobody takes another by habit. */
+export const keepsCourse = (w: World, c: Company): boolean => wasGranted(w, c, 'course');
+
+/** Whether the player who leads the company goes on being paid what they were lately granted, as long as it is within what they may ask for. */
+export const keepsPay = (w: World, c: Company): boolean =>
+  wasGranted(w, c, 'ceoPay') && isWithin(c.ceoPayM, payTerms(w, c.ceoId, c).band);
+
+/**
+ * Puts what the person asks for to who decides it: the board, at its next meeting unless it is urgent;
+ * or, where nobody sits, the shareholders. False if there is no board and the person leads the company:
+ * it is theirs to decide, it is noted that they have, and whoever calls carries it out.
+ */
+function isPutToOthers(
+  w: World, c: Company, personId: Id, kind: MotionKind, payload: Record<string, number>, isUrgent = false,
+): boolean {
+  if (c.board === null && c.ceoId === personId) {
+    noteDecision(w, c, kind, personId, payload);
+    return false;
+  }
+  const motion = openMotion(w, c.id, kind, personId, payload, { atNextMeeting: !isUrgent });
+  if (kind === 'acquire') {
+    // Whoever has asked for it knows of it, even with no seat in that room.
+    motion.playerKnows = true;
+  }
   return true;
 }
 
-export function carryOutMandate(_w: World, _playerId: Id, _cmd: MandateCommand): CommandResult {
-  return { ok: false, error: 'noPost' };
+function hire(w: World, player: Id, c: Company, area: ExecArea, personId: Id): CommandResult {
+  if (!EXEC_AREAS.includes(area)) return refuse('notAllowed');
+  if (c.ceoId === player && (c.execs[area] !== null || heldForOffer(w, c, area))) return refuse('postTaken');
+  const block = powerBlock(w, player, c.id, 'hire', area);
+  if (block !== null) return refuse(block);
+  // Among those who would come this month: the others have not said why they would not.
+  if (!candidatesFor(w, c, area, player).includes(personId)) return refuse('notAllowed');
+  hireExec(w, c, area, personId);
+  return OK;
+}
+
+function dismiss(w: World, player: Id, c: Company, area: ExecArea): CommandResult {
+  if (!EXEC_AREAS.includes(area)) return refuse('notAllowed');
+  const block = powerBlock(w, player, c.id, 'dismiss', area);
+  if (block !== null) return refuse(block);
+  vacate(w, c, area, 'dismissed');
+  return OK;
+}
+
+function chooseCourse(w: World, player: Id, c: Company, course: Course): CommandResult {
+  if (!COURSES.includes(course)) return refuse('notAllowed');
+  const role = blockOfRole(c, player, 'course');
+  if (role !== null) return refuse(role);
+  if (course === c.course) return refuse('notAllowed');
+  if (hasDirectors(c)) {
+    const block = courseBlockFor(w, c, player, course);
+    if (block !== null) return refuse(block);
+    askCourse(w, player, c.id, course);
+    return OK;
+  }
+  if (!mayChangeCourse(w, c)) return refuse('cooldown');
+  // Where nobody sits on the board, whoever leads the company sets its course alone.
+  noteDecision(w, c, 'course', player, { course: COURSES.indexOf(course) });
+  setCourse(w, c, course);
+  return OK;
+}
+
+function askForRound(w: World, player: Id, c: Company, targetAmount: Cents, pricePerShare: Cents): CommandResult {
+  const block = powerBlock(w, player, c.id, 'round');
+  if (block !== null) return refuse(block);
+  if (!isPositiveInteger(targetAmount) || !isPositiveInteger(pricePerShare)) return refuse('invalidAmount');
+  const { estimate, price, target } = roundTerms(w, player, c);
+  if (!isWithin(pricePerShare, price) || !isWithin(targetAmount, target) || targetAmount < pricePerShare) return refuse('outOfRange');
+  const askedBelow = pricePerShare < Math.floor(estimate) ? player : undefined;
+  const payload = { targetAmount, pricePerShare, ...(askedBelow !== undefined && { askedBelow }) };
+  if (!isPutToOthers(w, c, player, 'capitalIncrease', payload, runwayMonths(w, c) < URGENT_RUNWAY_MONTHS)) {
+    const round = openRound(w, c.id, targetAmount, pricePerShare);
+    if (askedBelow !== undefined) round.askedBelow = askedBelow;
+  }
+  return OK;
+}
+
+function askForDividend(w: World, player: Id, c: Company, payout: number): CommandResult {
+  const block = powerBlock(w, player, c.id, 'dividend');
+  if (block !== null) return refuse(block);
+  if (!(payout > 0 && payout <= 1) || Math.floor(payout * annualProfit(c)) < c.sharesOutstanding) return refuse('outOfRange');
+  const total = dividendOf(w, c, payout);
+  if (!isPutToOthers(w, c, player, 'dividend', { total })) payDividend(w, c.id, total);
+  return OK;
+}
+
+/**
+ * The company offers to buy another at a premium on what the player thinks it goes for. What is going on
+ * there and nobody can see from outside is not said: then the offer comes to nothing.
+ */
+function askForPurchase(w: World, player: Id, c: Company, targetId: Id, premiumPermille: number): CommandResult {
+  const block = powerBlock(w, player, c.id, 'purchase');
+  if (block !== null) return refuse(block);
+  const target = w.companies[targetId];
+  if (target === undefined) return refuse('notFound');
+  if (hasInterestIn(w, player, targetId)) return refuse('conflict');
+  if (!isPossibleTarget(w, c, target) || hasOpenRound(w, targetId)) return refuse('notAllowed');
+  if (!Number.isSafeInteger(premiumPermille) || !isWithin(premiumPermille, [0, Math.round(1000 * w.pack.params.acquisitionPremium[1])])) {
+    return refuse('outOfRange');
+  }
+  if (hasOffered(w, c, (status) => status === 'refused', targetId)) return refuse('cooldown');
+  if (askedPerShare(w, target, premiumPermille) < 1) return refuse('notAllowed');
+  if (!canPayAsked(w, c, target, premiumPermille)) return refuse('noCash');
+  // What they had asked its shareholders for was asked before they knew what is about to be offered.
+  cancelPendingOn(w, targetId);
+  if (!isPutToOthers(w, c, player, 'acquire', { targetId, premiumPermille })) openAcquisitionVote(w, c.id, targetId, premiumPermille);
+  return OK;
+}
+
+function askTheShareholders(w: World, player: Id, c: Company, kind: 'seekSale' | 'ipo'): CommandResult {
+  if (kind !== 'seekSale' && kind !== 'ipo') return refuse('notAllowed');
+  const block = powerBlock(w, player, c.id, kind === 'ipo' ? 'listing' : 'seekSale');
+  if (block !== null) return refuse(block);
+  openMotion(w, c.id, kind, player);
+  if (kind === 'ipo') cancelPendingOn(w, c.id);
+  return OK;
+}
+
+function askForPay(w: World, player: Id, c: Company, payM: Cents): CommandResult {
+  const block = powerBlock(w, player, c.id, 'ownPay');
+  if (block !== null) return refuse(block);
+  if (!Number.isSafeInteger(payM) || payM < 0) return refuse('invalidAmount');
+  if (!isWithin(payM, payTerms(w, player, c).band)) return refuse('outOfRange');
+  if (!isPutToOthers(w, c, player, 'ceoPay', { payM })) c.ceoPayM = payM;
+  return OK;
+}
+
+function delegate(w: World, player: Id, c: Company, what: keyof Delegation, on: boolean): CommandResult {
+  if ((what !== 'hiring' && what !== 'funding') || typeof on !== 'boolean') return refuse('notAllowed');
+  const block = powerBlock(w, player, c.id, 'delegate');
+  if (block !== null) return refuse(block);
+  const { delegated } = w.player!;
+  const next = { ...(delegated[c.id] ?? { hiring: true, funding: true }), [what]: on };
+  // With no entry, everything is.
+  if (next.hiring && next.funding) delete delegated[c.id];
+  else delegated[c.id] = next;
+  return OK;
+}
+
+export function carryOutMandate(w: World, player: Id, cmd: MandateCommand): CommandResult {
+  const c = w.companies[cmd.companyId];
+  if (c === undefined) return refuse('notFound');
+  switch (cmd.c) {
+    case 'hireExec': return hire(w, player, c, cmd.area, cmd.personId);
+    case 'dismissExec': return dismiss(w, player, c, cmd.area);
+    case 'setCourse': return chooseCourse(w, player, c, cmd.course);
+    case 'askRound': return askForRound(w, player, c, cmd.targetAmount, cmd.pricePerShare);
+    case 'askDividend': return askForDividend(w, player, c, cmd.payout);
+    case 'askPurchase': return askForPurchase(w, player, c, cmd.targetId, cmd.premiumPermille);
+    case 'askShareholders': return askTheShareholders(w, player, c, cmd.kind);
+    case 'askOwnPay': return askForPay(w, player, c, cmd.payM);
+    case 'setDelegation': return delegate(w, player, c, cmd.what, cmd.on);
+  }
 }
 
 /** After each command and each day: forgets what was left to a company the player no longer leads. */
-export function tidyMandates(_w: World): void {}
+export function tidyMandates(w: World): void {
+  if (!w.player) return;
+  const { delegated } = w.player;
+  for (const key in delegated) {
+    const c = w.companies[Number(key)];
+    if (c === undefined || !isLedByPlayer(w, c)) delete delegated[key];
+  }
+}

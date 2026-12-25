@@ -17,12 +17,17 @@ import type { Cents, Company, Id, Motion, World } from './types';
 import { companyOf, mulDiv } from './util';
 import { annualRevenue, trueValuePerShare } from './valuation';
 
+/** Whether a private company is large enough to be listed. */
+export function isReadyToList(w: World, c: Company): boolean {
+  return !c.listed && (c.stage === 'growth' || c.stage === 'mature') && annualRevenue(c) >= w.pack.params.ipoMinRevenueY;
+}
+
 /** The quarterly check of a private company: may open a motion to be listed. */
 export function maybeProposeIpo(w: World, c: Company): Motion | null {
-  const { ipoMinRevenueY, model } = w.pack.params;
-  if (c.listed || (c.stage !== 'growth' && c.stage !== 'mature')) return null;
+  const { model } = w.pack.params;
+  if (!isReadyToList(w, c)) return null;
   const { mood } = w.markets[c.sectorId]!;
-  if (w.macro.sentiment + model.cycle.listings * mood <= 0 || annualRevenue(c) < ipoMinRevenueY) return null;
+  if (w.macro.sentiment + model.cycle.listings * mood <= 0) return null;
   if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return null;
   if (!chance(w, model.mna.ipoQuarterlyProbability)) return null;
   const motion = openMotion(w, c.id, 'ipo', null);

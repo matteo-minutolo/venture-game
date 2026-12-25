@@ -181,32 +181,38 @@ const fromOutside: Read = (w, { row }) => {
 
 /**
  * More of it, less of it, or as it is: the same rule for whoever reads, and whatever they read.
- * A sound business is kept through a bad year: selling the few that become giants costs more
- * than all the others lose.
+ * It follows what became, in three years of the companies of three worlds, each looked at every year, by what could be
+ * read of them (docs/calibrazione-strato-2b.md): those about to shrink lose half of their worth
+ * and more, sound ideas too.
  */
 function judge({ quality, outlook, opinion }: Reading): 'add' | 'sell' | 'hold' {
-  const isSound = center(quality) >= 3.5;
-  if (!isSound) return outlook === 'down' || (outlook === 'flat' && opinion === 'above') ? 'sell' : 'hold';
-  if (opinion === 'above' || outlook === 'down') return 'hold';
-  return outlook === 'flat' && opinion !== 'below' ? 'hold' : 'add';
+  const stars = center(quality);
+  if (outlook === 'down' || (outlook === 'flat' && stars < 4 && opinion !== 'below')) return 'sell';
+  if (opinion === 'above' || outlook === 'flat') return 'hold';
+  return stars >= (outlook === 'strong' ? 3.5 : 4) ? 'add' : 'hold';
 }
 
 /** Part of net worth added each time to a company they like, the most in one, and weeks between two looks. */
 const ADDED = 0.05, MOST = 0.3, LOOK_WEEKS = 4;
-/** The most they pay to reach the fifth that gives a seat, as a part of net worth. */
-const SEAT_PART = 0.2;
+/** The most they pay to reach the fifth that gives a seat, and what they then keep in cash for what the seat will tell, as parts of net worth. */
+const SEAT_PART = 0.2, KEPT_PART = 0.25;
 
 /**
  * Enters as `careful` does, asking for the seat of every round it can lead and buying up to the
- * fifth that gives one where it can pay for it, and from then on goes by what the post tells: puts more in what is about to grow, sells what is about to
- * shrink. `onPost` counts the companies where they came to sit, `onMove` what they bought or
+ * fifth that gives one where it can pay for it. For as long as it sits there it goes by what the
+ * post tells: puts more in what is about to grow, and does not let it be sold; sells what is about
+ * to shrink. A seat lost to the shares of others is bought back, or the company is once more
+ * a matter for `careful`. `onPost` counts the companies where they came to sit, `onMove` what they bought or
  * sold for what they read.
  */
 const byThePost = (read: Read) => (what: { onPost?: () => void; onMove?: () => void } = {}): Rule => () => {
-  /** Companies where they have had a post: from then on `careful` keeps out of them, for good. */
+  /** Companies where they have had a post, and those where they have one: `careful` keeps out of these. */
   const posts = new Set<Id>();
+  const sits = new Set<Id>();
+  /** Companies being sold, and for how many weeks; and those where they tried for the fifth, and how often. */
   const selling: Record<Id, number> = {};
-  const early = careful({ ...CAREFUL, seats: true, leaveAlone: (companyId) => posts.has(companyId) });
+  const tries: Record<Id, number> = {};
+  const early = careful({ ...CAREFUL, seats: true, leaveAlone: (companyId) => sits.has(companyId) || selling[companyId] !== undefined });
   const act = (w: World, me: Id, row: PortfolioRow, look: boolean) => {
     const id = row.companyId;
     const view = companyView(w, me, id);
@@ -233,29 +239,37 @@ const byThePost = (read: Read) => (what: { onPost?: () => void; onMove?: () => v
   };
   return (w, me, week) => {
     liveSparingly(w, me);
-    for (const row of portfolioView(w, me)) {
-      if (posts.has(row.companyId) || !sitsThere(companyView(w, me, row.companyId))) continue;
-      posts.add(row.companyId);
+    sits.clear();
+    for (const { companyId } of portfolioView(w, me)) {
+      if (!sitsThere(companyView(w, me, companyId))) continue;
+      sits.add(companyId);
+      if (posts.has(companyId)) continue;
+      posts.add(companyId);
       what.onPost?.();
     }
     for (const m of [...decisionsView(w, me).open, ...decisionsView(w, me).board]) {
-      if (m.myVote !== null || m.waitsForMeeting || !posts.has(m.companyId)) continue;
-      // The same votes for both twins: they are to differ only in what they buy and sell.
-      applyCommand(w, { c: 'castVote', motionId: m.id, vote: m.kind === 'liquidation' || m.kind === 'seekSale' ? 'no' : 'yes' });
+      if (m.myVote !== null || m.waitsForMeeting || !sits.has(m.companyId)) continue;
+      // Whoever would buy more of it does not let it go for what a buyer offers today.
+      const reading = m.kind === 'acquisition' ? read(w, companyView(w, me, m.companyId)) : null;
+      const isAgainst = m.kind === 'liquidation' || m.kind === 'seekSale' || (reading !== null && judge(reading) === 'add');
+      applyCommand(w, { c: 'castVote', motionId: m.id, vote: isAgainst ? 'no' : 'yes' });
     }
     const mine = portfolioView(w, me);
     if (week % LOOK_WEEKS === 0) {
       const fifth = rulesView(w).stakePerSeat + 0.005;
       for (const { companyId, stake, listed } of mine) {
-        if (listed || posts.has(companyId) || stake >= fifth) continue;
+        if (listed || sits.has(companyId) || selling[companyId] !== undefined || stake >= fifth) continue;
         const view = companyView(w, me, companyId);
-        const price = (fifth - stake) * OFFER.last * middle(view.row!.valuation);
+        const offer = offerAt(tries[companyId] ?? 0);
+        const price = (fifth - stake) * offer * middle(view.row!.valuation);
+        const worth = middle(headerView(w, me).netWorth);
         const isAsked = dealsView(w, me).myOffers.some((o) => o.companyId === companyId);
-        if (isAsked || seatsOf(view).length === 0 || price > Math.min(spare(w, me), SEAT_PART * middle(headerView(w, me).netWorth))) continue;
-        buy(w, view, spare(w, me), fifth, OFFER.last);
+        if (isAsked || seatsOf(view).length === 0 || price > Math.min(spare(w, me) - KEPT_PART * worth, SEAT_PART * worth)) continue;
+        tries[companyId] = (tries[companyId] ?? 0) + 1;
+        buy(w, view, spare(w, me), fifth, offer);
       }
     }
-    for (const row of mine) if (posts.has(row.companyId)) act(w, me, row, week % LOOK_WEEKS === 0);
+    for (const row of mine) if (sits.has(row.companyId) || selling[row.companyId] !== undefined) act(w, me, row, week % LOOK_WEEKS === 0);
     early(w, me, week);
   };
 };

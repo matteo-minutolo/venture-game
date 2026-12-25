@@ -673,6 +673,7 @@ export interface CharacterView {
   cash: Cents;
   netWorth: Estimate;
   lifestyle: 0 | 1 | 2;
+  /** What comes in each month, after tax: from their posts, or the salary they have without one that pays. */
   salaryM: Cents;
   livingM: Cents;
   lossCarry: Cents;

@@ -2,6 +2,7 @@
 import { isoFromDay } from '../calendar';
 import { companiesOf, stake } from '../captable';
 import { FORCED_SALE_MONTHS } from '../insolvency';
+import { incomeM } from '../jobs';
 import { balance } from '../ledger';
 import { age } from '../people';
 import { playerEscrow } from '../playerBooks';
@@ -88,7 +89,8 @@ export function characterView(w: World, obs: Id): CharacterView | null {
   const state = stateOf(w, obs);
   const person = w.persons[obs];
   if (state === null || person === undefined) return null;
-  const { lifestyle, salaryM, lossCarry, taxPaidTotal, negativeMonths } = state;
+  const { net, generic } = incomeM(w, obs);
+  const { lifestyle, lossCarry, taxPaidTotal, negativeMonths } = state;
   return {
     name: `${person.firstName} ${person.lastName}`,
     age: age(w, person),
@@ -96,7 +98,7 @@ export function characterView(w: World, obs: Id): CharacterView | null {
     cash: balance(w, obs),
     netWorth: knownNetWorth(w, obs),
     lifestyle,
-    salaryM,
+    salaryM: net + (generic ?? 0),
     livingM: w.pack.params.lifestyles[lifestyle],
     lossCarry,
     taxPaidTotal,

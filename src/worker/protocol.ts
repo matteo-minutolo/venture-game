@@ -75,8 +75,9 @@ export interface AnswerAlert extends PostAlert {
  * their shares, just received, or seats on a board won or lost; posts they are offered,
  * have lost, or had asked for; setbacks to decide; and that they have come to have more to
  * do than anybody can, with what their operative posts are worth from now on, 0..1; companies they
- * lead, which ask for no capital by themselves and have cash for less than six months. Offers,
- * setbacks and posts lost stop time as decisions do (`Settings.autoPauseOnDecision`).
+ * lead, which ask for no capital by themselves and have cash for less than six months.
+ * Setbacks and posts lost stop time as decisions do (`Settings.autoPauseOnDecision`); offers have
+ * a choice of their own (`pausesForOffers`).
  */
 export type TickNotice =
   | { kind: 'decision' }

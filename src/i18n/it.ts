@@ -1173,7 +1173,7 @@ export const it = {
     netWorth: 'Patrimonio',
     netWorthHelp: 'Cassa, soldi messi da parte e valore stimato delle tue partecipazioni.',
     monthly: 'Bilancio del mese',
-    monthlyHelp: 'Stipendio meno spese personali. Dividendi e vendite non sono compresi.',
+    monthlyHelp: 'Quanto ti arriva ogni mese da stipendio e incarichi, meno le spese personali. Dividendi e vendite non sono compresi.',
     runway: 'La cassa basta per circa {n} mesi di spese.',
     runwayOne: 'La cassa basta per circa un mese di spese.',
     runwayNone: 'La cassa non copre le spese del prossimo mese.',

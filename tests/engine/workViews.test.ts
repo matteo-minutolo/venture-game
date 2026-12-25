@@ -19,7 +19,7 @@ import { shownOrder, subjectOf } from '../../src/engine/setbacks';
 import { appointCeo, candidatesFor, hireExec, vacate } from '../../src/engine/team';
 import { POWERS, WORLD } from '../../src/engine/types';
 import type { Command, Company, ExecArea, Id, JobOffer, Power, PostRef, World } from '../../src/engine/types';
-import { companyView, decisionsView, headerView, newsView, personView } from '../../src/engine/views';
+import { characterView, companyView, decisionsView, headerView, newsView, personView } from '../../src/engine/views';
 import { candidatesView, careerView, jobPreviewView, openPostsView } from '../../src/engine/views/career';
 import { newWorkId } from '../../src/engine/workIds';
 import { FERMO, mkBoard, mkCompany, mkPerson, mkTeam, withPlayer } from './helpers';
@@ -216,9 +216,12 @@ describe('what the posts of the player pay, and what leaving them costs', () => 
     mkBoard(w, c, [c.ceoId, player], player);
     expect(careerView(w, player)!.posts[0]!.payM).toBe(Math.round(0.1 * c.ceoPayM));
     expect(careerView(w, player)!.salaryM).toEqual({ ...incomeM(w, player), generic: w.player!.salaryM });
+    expect(characterView(w, player)!.salaryM).toBe(incomeM(w, player).net + w.player!.salaryM);
     const first = company(w);
     appointCeo(w, first, player, 'founded');
     first.ceoPayM = 5_000_00;
+    // What the first page says of a month is what a month brings.
+    expect(characterView(w, player)!.salaryM).toBe(incomeM(w, player).net);
     const { posts, salaryM, warnings } = careerView(w, player)!;
     expect(salaryM.generic).toBeNull();
     expect(salaryM.gross).toBe(posts.reduce((sum, { payM }) => sum + payM, 0));

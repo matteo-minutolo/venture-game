@@ -6,9 +6,10 @@
 import { founderLock, foundedOf, trimPool } from './founded';
 import { returnShares, transferShares } from './captable';
 import { meet, meetThoseOf } from './careers';
+import { isByIdea, noteBuyer } from './ideaWorth';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
-import { onRealisedGain } from './success';
+import { isInOwnHands, onRealisedGain } from './success';
 import { WORLD } from './types';
 import { addWorkNews } from './workIds';
 import type { Cents, Company, Day, ExecArea, Id, LeaveHow, LostWhy, News, NewsKind, PlayerState, PostRef, World } from './types';
@@ -233,7 +234,14 @@ function reportDividend(w: World, companyId: Id, gross: Cents, tax: Cents): void
   addNews(w, { kind: 'playerDividend', companyId, personId: null, data }, true);
 }
 
-/** Moves private shares of the player to a buyer who has the cash. */
+/**
+ * Whether the player may sell that holder shares of the company: not of one valued for its idea to who is in their own hands, a
+ * relative or a company of theirs, or the money that others have put in the one would be paid for the other.
+ */
+export const maySellTo = (w: World, c: Company, buyerId: Id): boolean =>
+  !isByIdea(w, c) || !isInOwnHands(w, w.playerId!, buyerId);
+
+/** Moves private shares of the player to a buyer who has the cash, and to whom they may sell (`maySellTo`). */
 export function sellPrivate(
   w: World,
   companyId: Id,
@@ -242,7 +250,10 @@ export function sellPrivate(
   pricePerShare: Cents,
 ): void {
   const player = playerOf(w)!;
+  const c = companyOf(w, companyId);
+  if (!maySellTo(w, c, buyerId)) throw new Error(`the player may not sell shares of company ${companyId} to ${buyerId}`);
   const amount = shares * pricePerShare;
+  noteBuyer(w, c, buyerId, amount);
   meet(w, buyerId);
   transfer(w, buyerId, player.id, amount, 'purchase');
   onPlayerProceeds(w, companyId, 'sale', amount, shares, buyerId);

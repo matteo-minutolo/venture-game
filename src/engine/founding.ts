@@ -6,14 +6,17 @@
 import { abilityOf, averageAbility } from './abilities';
 import { syncBoard } from './board';
 import { addMonths, ymd } from './calendar';
-import { issueShares } from './captable';
+import { issueShares, multiplyShares } from './captable';
 import type { FounderParams, Sector } from './datapack';
 import { monthlyCosts, wantedStaff } from './financials';
 import { foundedOf } from './founded';
+import { pendingMotions } from './governance';
 import { nameKey, shownNames } from './identities';
+import { askersOf } from './ideaWorth';
+import type { Asker } from './ideaWorth';
 import { matchingInvestors } from './investors';
 import type { JobPreview } from './jobs';
-import { abilityStars, nameTarget } from './knowledge';
+import { abilityStars, middle, nameTarget, usualEstimate } from './knowledge';
 import { balance, transfer } from './ledger';
 import { bornCompany, endCompany } from './lifecycle';
 import { isLogoShape } from './logoShape';
@@ -22,6 +25,7 @@ import { EXEC_AREAS } from './pay';
 import { giveAway, onPlayerPurchase } from './playerBooks';
 import { proposalBlock } from './proposals';
 import { hash01 } from './rng';
+import { hasOpenRound } from './rounds';
 import { attentionOf, focusOf, rolesOf } from './roles';
 import { isInOwnHands } from './success';
 import { giveFromPool, isOpenToPosts, leaveTalent, standingFor, withinReach } from './team';
@@ -31,7 +35,7 @@ import type {
 } from './types';
 
 export { foundedOf, founderLock } from './founded';
-export { askersOf, firstMoney, foundedValue, interestIn, noteBuyer, noteGrown, noteWork, offeredValue, putIn } from './ideaWorth';
+export { askersOf, firstMoney, foundedValue, interestIn, noteBuyer, noteGrown, noteWork, offeredValue, putIn, valueOf } from './ideaWorth';
 
 /** Keep what is drawn here apart from the other draws about the same person: the luck of the years, who is asked, what they lean to. */
 const LUCK_DRAW = 26, LEADER_DRAW = 27, LEANING_DRAW = 28;
@@ -265,6 +269,14 @@ export function outsideInvestors(w: World, c: Company): InvestorProfile[] {
   return matchingInvestors(w, c).filter(({ holderId }) => player === null || !isInOwnHands(w, player, holderId));
 }
 
+/**
+ * Who asks this year for shares of the player's in a company valued for its idea (`askersOf`), when what they usually would give is so
+ * much of what they think it goes for. The one list for those who bid and for those who look at what is for sale.
+ */
+export function buyersOfIdea(w: World, c: Company, partOfUsual: number): Asker[] {
+  return askersOf(w, c, outsideInvestors(w, c), (holderId) => partOfUsual * middle(usualEstimate(w, holderId, c, 'valuation')));
+}
+
 const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
 
 type Founding = Extract<FoundingCommand, { c: 'foundCompany' }>;
@@ -353,4 +365,22 @@ export function stepFoundingDay(w: World): void {
     for (const exec of Object.values(c.execs)) if (exec !== null) giveFromPool(w, c, exec.personId);
     syncBoard(w, c);
   }
+}
+
+/** Each share of a founded company becomes so many once it is no longer a seed: it was born with few, so that one was worth more than some cents. */
+const SPLIT_INTO = 100;
+
+/** Whether something waits at a price for each share: a round, a vote on one or on a sale, or what the player offers or is offered. */
+function hasAPrice(w: World, c: Company): boolean {
+  const { listings, offers, bids } = w.player!;
+  return hasOpenRound(w, c.id) || pendingMotions(w, c.id).some(({ payload }) => payload.pricePerShare !== undefined)
+    || [listings, offers, bids].some((waiting) => Object.values(waiting).some(({ companyId }) => companyId === c.id));
+}
+
+/** Splits the shares of a founded company that has grown, in the first month in which nothing waits at the price of one. */
+export function splitGrown(w: World, c: Company): void {
+  if (foundedOf(w, c.id)?.grown !== true || c.listed || c.sharesOutstanding === 0) return;
+  // Before, not even many rounds make it have as many; afterwards it never has fewer.
+  if (c.sharesOutstanding >= SPLIT_INTO * founderRules(w).shares || hasAPrice(w, c)) return;
+  multiplyShares(w, c.id, SPLIT_INTO);
 }

@@ -7,6 +7,7 @@ import { issueShares } from './captable';
 import { monthlyBurn, runwayMonths } from './financials';
 import { isDecidingExit, openMotion, pendingMotions } from './governance';
 import { leadFame } from './fame';
+import { firstMoney, isByIdea, putIn } from './ideaWorth';
 import { chooseTicket, investorChoosiness, lookersToday } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
@@ -16,6 +17,7 @@ import { hash01 } from './rng';
 import { averageAbility } from './abilities';
 import { areaSkill } from './atWork';
 import { raisesAlone, warnOfCash } from './mandate';
+import { isInOwnHands } from './success';
 import { ESCROW } from './types';
 import type { Cents, Company, Id, Motion, Round, World } from './types';
 import { companyOf, insertAscending, mulDiv } from './util';
@@ -116,6 +118,11 @@ export function maybeProposeRound(w: World, c: Company): Motion | null {
 
   const wanted = Math.max(burn * roundTargetMonths, leastTarget(w));
   const targetAmount = Math.round(wanted / CENTS_PER_EURO) * CENTS_PER_EURO;
+  if (isByIdea(w, c)) {
+    // Nobody is asked to vote on money that nobody would put in.
+    const round = ideaRound(w, c, targetAmount);
+    return round === null ? null : openMotion(w, c.id, 'capitalIncrease', null, { targetAmount: round.target });
+  }
   return openMotion(w, c.id, 'capitalIncrease', null, { targetAmount });
 }
 
@@ -131,6 +138,42 @@ function negotiatedValuation(w: World, company: Company, roundId: Id): number {
   const { financeRoundPrice } = w.pack.params.team.effects;
   const bargain = 1 + financeRoundPrice * (areaSkill(w, company, 'finance') - averageAbility(w));
   return trueValuation(w, company) * (1 + roundPriceNoise) ** u * mood * bargain;
+}
+
+/** What a company valued for its idea can ask of investors today: the most money, and between which prices of a share. */
+export interface IdeaRound {
+  target: Cents;
+  price: [Cents, Cents];
+}
+
+/**
+ * The round of a company valued for its idea, which would like that much; null if nobody would put money in it, or if it is valued as any
+ * other (`isByIdea`). At the lowest price, and at the most money, the new shares are still no more than `rounds.partMost` of the company
+ * (`firstMoney`); the highest is what the company counts for before the money comes in.
+ */
+export function ideaRound(w: World, c: Company, wanted: Cents): IdeaRound | null {
+  const money = firstMoney(w, c, wanted, trueValuation(w, c));
+  if (money === null) return null;
+  const { partMost } = w.pack.params.founder.idea.rounds;
+  const newMost = Math.floor((c.sharesOutstanding * partMost) / (1 - partMost));
+  const most = Math.max(1, Math.floor(money.before / c.sharesOutstanding));
+  const target = Math.min(money.target, most * newMost);
+  return target < leastTarget(w) ? null : { target, price: [Math.ceil(target / newMost), most] };
+}
+
+/**
+ * Opens the round that the company has decided on. One valued for its idea asks for what investors would put in today, at a price they would
+ * pay, and for nothing if they would not come: null then, and they are not asked again for a while.
+ */
+export function openDecidedRound(w: World, c: Company, targetAmount: Cents, asked?: Cents): Round | null {
+  if (!isByIdea(w, c)) return openRound(w, c.id, targetAmount, asked);
+  const round = ideaRound(w, c, targetAmount);
+  if (round === null) {
+    c.lastFailedRoundDay = w.day;
+    return null;
+  }
+  const { target, price: [low, high] } = round;
+  return openRound(w, c.id, target, Math.min(high, Math.max(low, asked ?? high)));
 }
 
 /**
@@ -222,10 +265,12 @@ export function commit(
   roundId: Id,
   holderId: Id,
   amount: Cents,
-): 'ok' | 'belowMinTicket' | 'insufficientCash' | 'roundClosed' {
+): 'ok' | 'belowMinTicket' | 'insufficientCash' | 'roundClosed' | 'notAllowed' {
   const round = roundOf(w, roundId);
   if (!Number.isSafeInteger(amount)) throw new RangeError(`commit: invalid amount ${amount}`);
   if (round.status !== 'open') return 'roundClosed';
+  // Their relatives and their companies do not pay the player's idea more than it is worth; the player may, with money of their own.
+  if (holderId !== w.playerId && isByIdea(w, companyOf(w, round.companyId)) && isInOwnHands(w, w.playerId!, holderId)) return 'notAllowed';
   if (amount < round.minTicket && !withinProRata(w, round, holderId, amount)) {
     return 'belowMinTicket';
   }
@@ -338,6 +383,7 @@ function closeRound(w: World, round: Round): SeatWon | null {
     transfer(w, ESCROW, company.id, paid, 'investment');
     transfer(w, ESCROW, holderId, amount - paid, 'refund');
     onPlayerPurchase(w, holderId, company.id, paid);
+    putIn(w, company.id, holderId, paid);
     if (won > 0) issueShares(w, company.id, holderId, won);
     round.raised += paid;
   }

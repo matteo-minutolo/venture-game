@@ -8,7 +8,9 @@ import { sectorById } from './datapack';
 import type { Sector } from './datapack';
 import { fameSalesM, leadFame } from './fame';
 import { promisedPayM } from './founded';
+import { isByIdea, noteGrown, noteWork, valueOf } from './ideaWorth';
 import { stepMarketView, stepNameFactor } from './knowledge';
+import { seatFeeM } from './jobs';
 import { balance, transfer } from './ledger';
 import { customersLost, productAgeing, roomPush } from './longRun';
 import { keepsPay } from './mandate';
@@ -18,9 +20,10 @@ import { lasting } from './setbacks';
 import { recordStory } from './story';
 import { hash01, randNormal } from './rng';
 import { hasDirectors } from './roles';
+import { isInOwnHands } from './success';
 import { WORLD } from './types';
-import type { Cents, Company, MonthPoint, World } from './types';
-import { annualRevenue, costFactors, noteYear, revenueByYear, teamPayM, trueValuation } from './valuation';
+import type { Cents, Company, Id, MonthPoint, World } from './types';
+import { annualRevenue, costFactors, noteYear, revenueByYear, teamPayM } from './valuation';
 
 const HISTORY_MONTHS = 120;
 const BURN_MONTHS = 3;
@@ -174,7 +177,9 @@ function updateStage(w: World, c: Company): void {
   const gate = w.pack.params.model.stageGates[next];
   const ready =
     annualRevenue(c) >= gate.minRevenueY && monthsBetween(c.foundedDay, w.day) >= gate.minAgeMonths;
-  if (ready) c.stage = next;
+  if (!ready) return;
+  if (c.stage === 'seed') noteGrown(w, c.id);
+  c.stage = next;
 }
 
 /**
@@ -198,6 +203,16 @@ function improveProduct(w: World, c: Company): void {
   c.quality = quality;
 }
 
+/** Of the pay of those at the top, what goes to the player or to theirs. */
+function payOfTheirs(w: World, c: Company): Cents {
+  const player = w.playerId!;
+  const own = (personId: Id) => isInOwnHands(w, player, personId);
+  let pay = own(c.ceoId) ? c.ceoPayM : 0;
+  for (const exec of Object.values(c.execs)) if (exec !== null && own(exec.personId)) pay += exec.salaryM;
+  for (const { personId } of c.board?.seats ?? []) if (own(personId)) pay += seatFeeM(w, c, personId);
+  return pay;
+}
+
 /** Advances a company by one month; cash may go negative. */
 export function stepCompanyMonth(w: World, c: Company): void {
   const sector = sectorById(w.pack, c.sectorId);
@@ -214,6 +229,7 @@ export function stepCompanyMonth(w: World, c: Company): void {
   c.costsM = monthlyCosts(w, c, sector) + pay;
   transfer(w, WORLD, c.id, c.revenueM, 'revenue');
   transfer(w, c.id, WORLD, c.costsM - pay, 'costs');
+  if (isByIdea(w, c)) noteWork(w, c.id, c.costsM - payOfTheirs(w, c) - c.revenueM);
   payTeamMonth(w, c);
   improveProduct(w, c);
 
@@ -239,7 +255,7 @@ export function stepCompanyMonth(w: World, c: Company): void {
   updateStage(w, c);
   stepNameFactor(w, c);
   stepMarketView(w, c);
-  point.valuation = c.listed ? c.price! * c.sharesOutstanding : trueValuation(w, c);
+  point.valuation = c.listed ? c.price! * c.sharesOutstanding : valueOf(w, c);
   reportDoubling(w, c);
 }
 

@@ -14,13 +14,27 @@ export const FOUNDING: FoundingView = {
   cost: 0.05,
   lead: { attention: 100, after: 100, limit: 100, focus: 1, focusAfter: 1, salaryLost: 0 },
   sectors: [
-    sector('software', 25_000_00, 7_500_00, { phase: 'boom', experienceYears: 3.2 }),
-    sector('alimentare', 40_000_00, 8_000_00),
-    sector('immobiliare', 55_000_00, 8_700_00, { phase: 'crisis' }),
+    sector('software', 25_000_00, 12_000_00, { phase: 'boom', experienceYears: 3.2 }),
+    sector('alimentare', 40_000_00, 12_600_00),
+    sector('immobiliare', 55_000_00, 13_500_00, { phase: 'crisis' }),
   ],
   lockMonths: 36,
   poolMostPermille: 200,
 };
+
+/**
+ * Whole months that the money lasts, as the game answers `moneyMonths` [sectorId, capital, payM]: 24 stands for 24 or more.
+ * About what it does: the least lasts two months or so, € 200,000 twelve, for the costs grow with the company.
+ */
+export function moneyMonths([sectorId, capital, payM]: unknown[]): number {
+  const { costsM } = FOUNDING.sectors.find(({ id }) => id === sectorId)!;
+  let left = Number(capital) * (1 - FOUNDING.cost);
+  for (let month = 0; month < 24; month++) {
+    left -= costsM * 1.04 ** month + Number(payM);
+    if (left < 0) return month;
+  }
+  return 24;
+}
 
 /** With € 30,000: only one sector is within reach. */
 export const FOUNDING_POOR: FoundingView = { ...FOUNDING, cash: 30_000_00 };

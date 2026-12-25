@@ -1,0 +1,110 @@
+/** The company as it is being put together: what has been chosen so far, and what follows from it. */
+import { useState } from 'react';
+import type { Cents, Id } from '../../../engine/types';
+import type { FoundingSector, FoundingView, LeaderView } from '../../../engine/viewTypes';
+import { fmtHeld, fmtMonths, fmtStars } from '../../../i18n/format';
+import { founding } from '../../../i18n/founding';
+import { fill } from '../../../i18n/it';
+import type { LayeredLogo } from '../../../logos/v2/model';
+import type { SimClient } from '../../../worker/client';
+import { useStore } from '../../store';
+import { useSimQuery } from '../../useSimQuery';
+
+const t = founding.money;
+
+/** As many proposals of a logo as are seen together. */
+export const PROPOSALS = 8;
+
+/** From 0, in the order of the page. */
+export type Step = 0 | 1 | 2 | 3;
+
+export interface Draft {
+  step: Step;
+  /** The last one that has been seen. */
+  reached: Step;
+  name: string;
+  sectorId: string | null;
+  /** Which proposals are on show. */
+  page: number;
+  /** The logo the player has chosen or drawn, and for which name; null while it is the first of the proposals. */
+  chosen: { logo: LayeredLogo; name: string } | null;
+  /** The name is kept to say who is gone. */
+  lead: 'me' | { id: Id; name: string } | null;
+  capital: Cents | null;
+  /** Null until the player says otherwise. */
+  poolPermille: number | null;
+}
+
+const NOTHING: Draft = {
+  step: 0, reached: 0, name: '', sectorId: null, page: 0, chosen: null, lead: null, capital: null, poolPermille: null,
+};
+
+/** One for each game: to look at a person or a sector, the player leaves the page and comes back. */
+const kept = new WeakMap<SimClient, Draft>();
+
+export function useDraft() {
+  const client = useStore((s) => s.client);
+  const [draft, setDraft] = useState(() => (client === null ? undefined : kept.get(client)) ?? NOTHING);
+  return {
+    draft,
+    change(part: Partial<Draft>) {
+      setDraft((before) => {
+        const after = { ...before, ...part };
+        if (client !== null) kept.set(client, after);
+        return after;
+      });
+    },
+    forget() {
+      if (client !== null) kept.delete(client);
+    },
+  };
+}
+
+/** What is usually kept for executives, unless the game allows less. */
+const USUAL_POOL = 100;
+const POOL_STEP = 50;
+
+export const poolOf = (draft: Draft, { poolMostPermille }: FoundingView) => Math.min(draft.poolPermille ?? USUAL_POOL, poolMostPermille);
+
+export const poolChoices = ({ poolMostPermille }: FoundingView): number[] =>
+  Array.from({ length: Math.floor(poolMostPermille / POOL_STEP) + 1 }, (_, i) => i * POOL_STEP);
+
+/** Thousandths as a percentage: 6%, 2,5%. */
+export const fmtPermille = (permille: number) => `${fmtStars(permille / 10)}%`;
+
+/** What the company spends in its first month. */
+export const spendM = (sector: FoundingSector, leader: LeaderView | null): Cents => sector.costsM + (leader?.payM ?? 0);
+
+/** What reaches the company of what is put in. */
+export const netOf = (capital: Cents, { cost }: FoundingView): Cents => capital - Math.round(capital * cost);
+
+const DAYS_A_MONTH = 30.44;
+/** Months in words, as years where they are: 3 anni. The day more is for the rounding. */
+export const monthsText = (months: number) => fmtHeld(months * DAYS_A_MONTH + 1);
+
+/** The game looks no further ahead: so many months stand for as many or more. */
+const MONTHS_MOST = 24;
+
+/** How long the money lasts: circa 7 mesi. */
+export function lastsText(months: number): string {
+  if (months === 0) return t.underMonth;
+  return fill(months >= MONTHS_MOST ? t.orMore : t.about, { time: fmtMonths(months) });
+}
+
+/** Whole months; null while they are being worked out. */
+export type MoneyMonths = number | 'unknown' | null;
+
+/**
+ * For how many whole months the money put in lasts, as the game works it out: the costs grow with the company. An
+ * answer about other figures does not count.
+ */
+export function useMoneyMonths(sectorId: string, capital: Cents, payM: Cents): MoneyMonths {
+  const { answer, failed } = useSimQuery<number>('moneyMonths', sectorId, capital, payM);
+  const isOfThese = answer?.args[0] === sectorId && answer.args[1] === capital && answer.args[2] === payM;
+  if (isOfThese) return answer.value;
+  return failed ? 'unknown' : null;
+}
+
+/** The least, and so many times as much: amounts ready to be chosen. */
+const TIMES = [1, 2, 4, 8];
+export const readyAmounts = ({ minCapital }: FoundingSector): Cents[] => TIMES.map((times) => minCapital * times);

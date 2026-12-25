@@ -1,0 +1,463 @@
+// @vitest-environment jsdom
+import { readdirSync, readFileSync } from 'node:fs';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { FoundingView, LeaderView } from '../../src/engine/viewTypes';
+import '../../src/logos/v2/styles';
+import { generateLogo } from '../../src/logos/v2/generate';
+import { readSavedLogo, saveLogo } from '../../src/logos/v2/save';
+import { FoundCompany } from '../../src/ui/screens/FoundCompany';
+import type { Founded } from '../../src/ui/screens/FoundCompany';
+import { useStore } from '../../src/ui/store';
+import { answerAll, fakeClient, settle } from './helpers';
+import { FOUNDING, FOUNDING_BUSY, FOUNDING_POOR, FOUNDING_UNLOCKED, LEADERS, moneyMonths } from './samples/founding';
+
+vi.setConfig({ testTimeout: 30_000 });
+const initial = useStore.getState();
+beforeEach(() => useStore.setState({ marks: { seed: 2027, sectors: [], byId: new Map(), upTo: 1_000 } }));
+afterEach(() => {
+  cleanup();
+  useStore.setState(initial, true);
+});
+
+const text = () => document.body.textContent!.replaceAll('\u00a0', ' ');
+const said = (element: HTMLElement) => element.textContent!.replaceAll('\u00a0', ' ');
+const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
+const radio = (name: string | RegExp) => screen.getByRole<HTMLInputElement>('radio', { name });
+const nameField = () => screen.getByLabelText<HTMLInputElement>('Come si chiama?');
+const amountField = () => screen.getByLabelText<HTMLInputElement>('Quanto ci metti di tasca tua');
+const card = () => screen.getByRole('complementary', { name: 'La tua azienda, come sta venendo' });
+const cardText = () => card().textContent!.replaceAll('\u00a0', ' ');
+const problem = () => screen.getByTestId('found-problem').textContent!.replaceAll('\u00a0', ' ');
+const title = () => screen.getByRole('heading', { level: 2 }).textContent;
+
+const TAKEN = 'Beta';
+async function open({ view = FOUNDING as FoundingView | null, leaders = LEADERS, answer = { companyId: 77 } as Founded } = {}) {
+  const client = fakeClient();
+  const known = {
+    founding: view, leaders, moneyMonths: moneyMonths as (args: unknown[]) => unknown,
+    nameProblem: ([name]: unknown[]) => (name === TAKEN ? 'nameTaken' : String(name).length < 2 ? 'invalidName' : null),
+  };
+  const found = vi.fn(() => Promise.resolve(answer));
+  const show = () => render(<FoundCompany found={found} />);
+  const page = show();
+  const reply = () => answerAll(client.asked, known);
+  await reply();
+  const press = async (name: string | RegExp) => {
+    fireEvent.click(button(name));
+    await reply();
+  };
+  return {
+    ...client, known, found, page, show, reply, press,
+    write: async (name: string) => {
+      fireEvent.change(nameField(), { target: { value: name } });
+      await reply();
+    },
+    pick: async (name: string | RegExp) => {
+      fireEvent.click(radio(name));
+      await reply();
+    },
+  };
+}
+type Game = Awaited<ReturnType<typeof open>>;
+
+async function toLogo(game: Game, name = 'Alfa', sector = /Software/) {
+  await game.write(name);
+  await game.pick(sector);
+  await game.press('Avanti: il logo');
+  await screen.findByRole('radio', { name: 'Proposta 1' });
+}
+async function toLeader(game: Game) {
+  await toLogo(game);
+  await game.press('Avanti: chi la guida');
+}
+async function toMoney(game: Game, leader = 'Tu') {
+  await toLeader(game);
+  await game.pick(leader);
+  await game.press('Avanti: i soldi');
+}
+const invest = async (game: Game, amount: string) => {
+  fireEvent.change(amountField(), { target: { value: amount } });
+  await game.reply();
+};
+
+describe('founding a company', () => {
+  test('nothing is asked where nobody can found', async () => {
+    await open({ view: null });
+    expect(text()).toContain('In questa partita non si possono fondare aziende.');
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  test('sends everything that was chosen, and opens the new company', async () => {
+    const game = await open();
+    await toMoney(game, 'Nora Galli');
+    await invest(game, '100.000');
+    await game.press('15%');
+    await game.press('Fonda Alfa');
+    expect(game.found).toHaveBeenCalledExactlyOnceWith({
+      c: 'foundCompany', sectorId: 'software', name: 'Alfa', capital: 100_000_00, leadId: 501, poolPermille: 150,
+      logo: saveLogo(generateLogo(2027, 0, 'Alfa', 'software')),
+    });
+    expect(useStore.getState()).toMatchObject({ screen: 'company', params: { companyId: 77 }, done: { text: expect.stringContaining('Alfa') as string } });
+  });
+
+  test('a second press while it is being founded does nothing', async () => {
+    const game = await open();
+    game.found.mockReturnValue(new Promise(() => {}));
+    await toMoney(game);
+    await invest(game, '100.000');
+    await game.press('Fonda Alfa');
+    fireEvent.click(button('Un momento…'));
+    expect(game.found).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('each step says in words why it does not go on', () => {
+  test('without a name and a sector', async () => {
+    const game = await open();
+    await game.press('Avanti: il logo');
+    expect(problem()).toBe('Scrivi il nome dell’azienda. Scegli il settore.');
+    await game.write(TAKEN);
+    await game.pick(/Software/);
+    expect(text()).toContain('C’è già un’azienda con questo nome');
+    await game.press('Avanti: il logo');
+    expect(title()).toBe('Che azienda vuoi creare?');
+    await game.write('Alfa');
+    expect(text()).toContain('Il nome è libero.');
+    await game.press('Avanti: il logo');
+    expect(title()).toBe('Dalle una faccia');
+  });
+
+  test('waits for the name to be checked, and then goes on by itself', async () => {
+    const game = await open();
+    await game.pick(/Software/);
+    fireEvent.change(nameField(), { target: { value: ' Alfa ' } });
+    fireEvent.keyDown(nameField(), { key: 'Enter' });
+    await settle();
+    expect(title()).toBe('Che azienda vuoi creare?');
+    expect(game.asked.filter(({ q }) => q === 'nameProblem').at(-1)!.args).toEqual(['Alfa']);
+    await game.reply();
+    expect(title()).toBe('Dalle una faccia');
+  });
+
+  test('a sector that costs too much says how much is missing, and cannot be chosen', async () => {
+    await open({ view: FOUNDING_POOR });
+    expect(radio(/Software/).disabled).toBe(false);
+    expect(radio(/Alimentare/).disabled).toBe(true);
+    expect(text()).toContain('Ti mancano € 10.000');
+    cleanup();
+    await open({ view: { ...FOUNDING, cash: 10_000_00 } });
+    expect(text()).toContain('Con i soldi che hai non puoi ancora fondare un’azienda: servono almeno € 25.000.');
+  });
+
+  test('without somebody to lead it, or if they are no longer there', async () => {
+    const game = await open();
+    await toLeader(game);
+    await game.press('Avanti: i soldi');
+    expect(problem()).toBe('Scegli chi guida l’azienda.');
+    await game.pick('Nora Galli');
+    game.known.leaders = LEADERS.slice(1);
+    game.tick();
+    await new Promise((r) => setTimeout(r, 600));
+    await game.reply();
+    await game.press('Avanti: i soldi');
+    expect(problem()).toBe('Nora Galli non è più disponibile: scegli di nuovo.');
+  });
+
+  test('without enough money', async () => {
+    const game = await open();
+    await toMoney(game);
+    await game.press('Fonda Alfa');
+    expect(problem()).toBe('Scrivi quanti soldi ci metti.');
+    await invest(game, '20.000');
+    expect(text()).toContain('Per questo settore servono almeno € 25.000.');
+    await invest(game, '300.000');
+    expect(text()).toContain('Non hai abbastanza soldi in cassa.');
+    await game.press('Fonda Alfa');
+    expect(game.found).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['nameTaken', 'Che azienda vuoi creare?', 'C’è già un’azienda con questo nome'],
+    ['invalidLogo', 'Dalle una faccia', 'Questo logo non si può salvare'],
+    ['candidateGone', 'Chi la guida ogni giorno?', 'Questa persona non è più disponibile'],
+    ['belowMinCapital', 'Quanti soldi le dai?', 'È meno di quanto serve'],
+    ['failed', 'Quanti soldi le dai?', ''],
+  ] as const)('refused by the game for %s: goes back to where it can be put right', async (refusal, where, why) => {
+    const game = await open({ answer: { refusal } });
+    await toMoney(game);
+    await invest(game, '100.000');
+    await game.press('Fonda Alfa');
+    expect(title()).toBe(where);
+    expect(problem()).toContain(why);
+    expect(problem()).not.toBe('');
+    expect(useStore.getState().screen).not.toBe('company');
+  });
+});
+
+describe('nothing is lost', () => {
+  test('going back and forth, and to another screen', async () => {
+    const game = await open();
+    await toMoney(game, 'Tito Serra');
+    await invest(game, '80.000');
+    await game.press('20%');
+    for (let i = 0; i < 3; i++) await game.press('Indietro');
+    expect(nameField().value).toBe('Alfa');
+    expect(radio(/Software/).checked).toBe(true);
+    game.page.unmount();
+    game.show();
+    await game.reply();
+    expect(nameField().value).toBe('Alfa');
+    await game.press(/Passo 3 di 4/);
+    expect(radio('Tito Serra').checked).toBe(true);
+    await game.press(/Passo 4 di 4/);
+    expect(amountField().value).toBe('80.000');
+    expect(button('20%').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  test('an amount that no longer fits stays written, and counts again when it does', async () => {
+    const game = await open();
+    await toMoney(game);
+    await invest(game, '30.000');
+    await game.press(/Passo 1 di 4/);
+    await game.pick(/Alimentare/);
+    await game.press(/Passo 3 di 4/);
+    await game.press('Avanti: i soldi');
+    expect(amountField().value).toBe('30.000');
+    expect(text()).toContain('servono almeno € 40.000');
+    await game.press(/Passo 1 di 4/);
+    await game.pick(/Software/);
+    await game.press(/Passo 4 di 4/);
+    await game.press('Fonda Alfa');
+    expect(game.found).toHaveBeenCalledWith(expect.objectContaining({ capital: 30_000_00 }));
+  });
+
+  test('another game starts from nothing', async () => {
+    const game = await open();
+    await game.write('Alfa');
+    cleanup();
+    await open();
+    expect(nameField().value).toBe('');
+  });
+});
+
+describe('the logo', () => {
+  test('is one of the proposals made for the name, until another is chosen', async () => {
+    const game = await open();
+    await toLogo(game);
+    expect(radio('Proposta 1').checked).toBe(true);
+    await game.pick('Proposta 3');
+    await game.press('Altre proposte');
+    expect(radio('Il tuo logo').checked).toBe(true);
+    await game.press('Avanti: chi la guida');
+    await game.pick('Tu');
+    await game.press('Avanti: i soldi');
+    await invest(game, '100.000');
+    await game.press('Fonda Alfa');
+    expect(game.found).toHaveBeenCalledWith(expect.objectContaining({ logo: saveLogo(generateLogo(2027, 2, 'Alfa', 'software')) }));
+  });
+
+  test('after the name changes: one never chosen is made again, of one chosen the player is asked', async () => {
+    const game = await open();
+    await toLogo(game);
+    await game.press('Indietro');
+    await game.write('Gamma');
+    await game.press('Avanti: il logo');
+    expect(screen.queryByRole('button', { name: 'Tieni questo logo' })).toBeNull();
+    await game.pick('Proposta 2');
+    await game.press('Indietro');
+    await game.write('Delta');
+    await game.press('Avanti: il logo');
+    expect(text()).toContain('Ora l’azienda si chiama Delta, ma questo logo l’hai scelto per Gamma');
+    await game.press('Avanti: chi la guida');
+    expect(problem()).toBe('Decidi se tenere il logo o farne uno nuovo.');
+    await game.press('Tieni questo logo');
+    expect(screen.queryByRole('button', { name: 'Fanne uno nuovo' })).toBeNull();
+    expect(radio('Il tuo logo').checked).toBe(true);
+    await game.press('Avanti: chi la guida');
+    expect(title()).toBe('Chi la guida ogni giorno?');
+  });
+
+  test('drawn by hand becomes the one of the company, and the focus comes back', async () => {
+    const game = await open();
+    await toLogo(game);
+    const opener = button(/Disegnalo tu/);
+    opener.focus();
+    await game.press(/Disegnalo tu/);
+    const save = await screen.findByRole<HTMLButtonElement>('button', { name: 'Usa questo logo' });
+    await waitFor(() => expect(save.disabled).toBe(false));
+    fireEvent.click(save);
+    await settle();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(opener);
+    // Taken as it was, it is still the first of the proposals.
+    expect(radio('Proposta 1').checked).toBe(true);
+  });
+
+  test('can be described in words', async () => {
+    const game = await open();
+    await toLogo(game);
+    await game.press(/Descrivilo a parole/);
+    expect(await screen.findByLabelText('Che cosa fa l’azienda e che logo immagini')).toBeTruthy();
+  });
+
+  test('is always one that can be read again', async () => {
+    const game = await open();
+    await toMoney(game);
+    await invest(game, '100.000');
+    await game.press('Fonda Alfa');
+    const { logo } = (game.found.mock.lastCall as unknown as [{ logo: unknown }])[0];
+    expect(readSavedLogo(logo)).not.toBeNull();
+  });
+});
+
+describe('what it says', () => {
+  test('the card takes shape with each choice', async () => {
+    const game = await open();
+    expect(cardText()).toContain('Senza nome');
+    await game.write('Alfa');
+    await game.pick(/Software/);
+    expect(cardText()).toContain('Alfa');
+    expect(cardText()).toContain('Software');
+    await game.press('Avanti: il logo');
+    await game.press('Avanti: chi la guida');
+    await game.pick('Nora Galli');
+    expect(cardText()).toContain('Nora Galli');
+    await game.press('Avanti: i soldi');
+    await invest(game, '100.000');
+    expect(cardText()).toContain('€ 95.000');
+    expect(cardText()).toContain('circa 5 mesi');
+    expect(cardText()).toContain('Tua84%');
+    expect(cardText()).toContain('Nora Galli6%');
+    expect(cardText()).toContain('Per i dirigenti10%');
+  });
+
+  test('to lead it: attention before and after, and what too much of it costs', async () => {
+    const game = await open({ view: FOUNDING_BUSY });
+    await toLeader(game);
+    expect(text()).toContain('Oggi ne usi60 su 100');
+    expect(text()).toContain('Dopo ne useresti160 su 100');
+    await game.pick('Tu');
+    await game.press('Avanti: i soldi');
+    await invest(game, '100.000');
+    expect(text()).toContain('Hai troppi incarichi');
+  });
+
+  test('there may be nobody who would lead it', async () => {
+    const game = await open({ leaders: [] as LeaderView[] });
+    await toLeader(game);
+    expect(text()).toContain('Questo mese nessuno è disposto a guidarla.');
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+  });
+
+  test('ready amounts say how long each lasts, and write themselves', async () => {
+    const game = await open();
+    await toMoney(game);
+    expect(said(button(/€\s25\.000/))).toBe('€ 25.000 circa 1 mese');
+    await game.press(/€\s200\.000/);
+    expect(amountField().value).toBe('200.000');
+    expect(said(screen.getByTestId('money-lasts'))).toBe('All’inizio spenderà circa € 12.000 al mese: i soldi bastano per circa 12 mesi, anche se non incassa niente.');
+    game.known.moneyMonths = () => 24;
+    await invest(game, '210.000');
+    expect(said(screen.getByTestId('money-lasts'))).toContain('per 24 mesi o più');
+    expect(cardText()).toContain('24 mesi o più');
+  });
+
+  test('money for less than six months: other money will be needed soon', async () => {
+    const game = await open();
+    await toMoney(game, 'Nora Galli');
+    await invest(game, '60.000');
+    expect(said(screen.getByTestId('money-lasts'))).toBe(
+      'All’inizio spenderà circa € 15.200 al mese: i soldi bastano per circa 3 mesi. Sono pochi: presto serviranno altri soldi, tuoi o di chi vorrà investire.',
+    );
+    expect(game.known.moneyMonths(['software', 60_000_00, 3_200_00])).toBe(3);
+    await invest(game, '25.000');
+    game.known.moneyMonths = () => 0;
+    await invest(game, '26.000');
+    expect(said(screen.getByTestId('money-lasts'))).toContain('meno di un mese');
+  });
+
+  test('if how long it lasts cannot be known, it says so and what it spends', async () => {
+    const game = await open();
+    game.known.moneyMonths = () => Promise.reject(new Error('no'));
+    await toMoney(game);
+    await invest(game, '200.000');
+    expect(said(screen.getByTestId('money-lasts'))).toBe('All’inizio spenderà circa € 12.000 al mese. Per quanto bastano i soldi, ora non riesco a dirlo.');
+    expect(cardText()).toContain('non si sa');
+  });
+
+  test('while how long it lasts is being worked out, the answer of before is not shown', async () => {
+    const game = await open();
+    await toMoney(game);
+    await invest(game, '200.000');
+    fireEvent.change(amountField(), { target: { value: '30.000' } });
+    await settle();
+    expect(said(screen.getByTestId('money-lasts'))).toBe('Sto calcolando per quanto bastano…');
+    expect(cardText()).not.toContain('12 mesi');
+    expect(game.asked.map(({ q, args }) => [q, args])).toContainEqual(['moneyMonths', ['software', 30_000_00, 0]]);
+    await game.reply();
+    expect(said(screen.getByTestId('money-lasts'))).toContain('circa 2 mesi');
+  });
+
+  test('at the end, what they will own, what they keep and what they risk', async () => {
+    const game = await open();
+    await toMoney(game);
+    await invest(game, '100.000');
+    const all = text();
+    expect(all).toContain('Tutte le quote di Alfa.');
+    expect(all).toContain('€ 150.000 ancora in tasca.');
+    expect(all).toContain('perdi tutti i € 100.000 che ci metti');
+    expect(all).toContain('€ 5.000 di spese non tornano comunque.');
+    expect(all).toContain('al massimo per 3 anni.');
+    expect(all).toContain('Fino al primo investitore vale quanto ci hai messo.');
+    expect(all).not.toMatch(/[{}]|undefined|NaN/);
+  });
+
+  test('says nothing of waiting where a founder may sell at once', async () => {
+    const game = await open({ view: FOUNDING_UNLOCKED });
+    await toMoney(game);
+    await invest(game, '100.000');
+    expect(text()).not.toContain('Chi fonda non vende');
+  });
+});
+
+describe('by keyboard and by ear', () => {
+  test('each step takes the focus to its title, and says which it is', async () => {
+    const game = await open();
+    await toLogo(game);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2 }));
+    expect(button(/Passo 2 di 4: Logo/).getAttribute('aria-current')).toBe('step');
+    expect(button(/Passo 3 di 4/).disabled).toBe(true);
+    expect(button(/Passo 1 di 4/).disabled).toBe(false);
+  });
+
+  test('time waits, and then goes on as before', async () => {
+    const release = vi.fn();
+    useStore.setState({ holdTime: () => release });
+    const game = await open();
+    expect(release).not.toHaveBeenCalled();
+    game.page.unmount();
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  test('if the player starts time again themself, leaving changes nothing', async () => {
+    const release = vi.fn();
+    useStore.setState({ holdTime: () => release });
+    const game = await open();
+    useStore.setState({ speed: 30 });
+    game.page.unmount();
+    expect(release).not.toHaveBeenCalled();
+  });
+
+  test('every word is in the dictionary', () => {
+    const folder = 'src/ui/components/founding';
+    const files = [
+      ...readdirSync(folder).filter((name) => name.endsWith('.tsx')).map((name) => `${folder}/${name}`),
+      'src/ui/screens/FoundCompany.tsx', 'src/ui/components/LogoDialog.tsx',
+    ];
+    for (const file of files) {
+      const written = readFileSync(file, 'utf8').replaceAll(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+      expect(written, file).not.toMatch(/(?:aria-label|title|placeholder)="|<(?:p|h\d|span|strong|button|dt|dd|legend)(?:\s+[\w-]+(?:="[^"]*"|=\{[^{}]*\})?)*\s*>\s*[A-Za-zÀ-ù]/);
+    }
+  });
+});

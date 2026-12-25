@@ -172,12 +172,13 @@ type Read = (w: World, view: CompanyView) => Reading | null;
 const fromInside: Read = (_, { inside }) => inside;
 
 /** What the public makes of the same company: its stars, and how its sales have been going. */
-const fromOutside: Read = (w, { row }) => {
-  const view = companyView(w, WORLD, row!.id);
+export function readFromOutside(w: World, companyId: Id): Reading | null {
+  const view = companyView(w, WORLD, companyId);
   if (view.qualityStars === null) return null;
   const outlooks: Record<Trend, InsidePicture['outlook']> = { boom: 'strong', growing: 'up', flat: 'flat', shrinking: 'down' };
   return { quality: view.qualityStars, outlook: view.growthTrend === null ? 'flat' : outlooks[view.growthTrend], opinion: null };
-};
+}
+const fromOutside: Read = (w, { row }) => readFromOutside(w, row!.id);
 
 /**
  * More of it, less of it, or as it is: the same rule for whoever reads, and whatever they read.

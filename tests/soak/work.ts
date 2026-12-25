@@ -158,19 +158,29 @@ function askForPosts(w: World, me: Id, kind: OpenPostFilter, onAsk: Count = none
   }
 }
 
-/** Waits for the head of a company to go: the smallest take who has least behind them. */
-function askToLead(w: World, me: Id, stages: Stage[], most: number, onAsk: Count = none): void {
+/**
+ * Waits for the head of a company to go: the smallest take who has least behind them. With `isCareful`, only
+ * where the page does not say that money is short, as somebody sensible would.
+ */
+function askToLead(w: World, me: Id, stages: Stage[], most: number, isCareful = false, onAsk: Count = none): void {
   let open = waiting(careerView(w, me)!).filter(({ kind }) => kind === 'ceo').length;
   if (open >= most) return;
   const { rows } = companiesView(w, me, { stages }, { by: 'valuation', dir: 'asc' }, 0, 400);
   for (const { id } of rows) {
     if (open >= most) return;
     const post = { companyId: id, kind: 'ceo', area: null } as const;
-    if (jobPreviewView(w, me, post)?.block !== null) continue;
+    const preview = jobPreviewView(w, me, post);
+    if (preview === null || preview.block !== null || (isCareful && preview.money !== null)) continue;
     if (!done(w, { c: 'applyFor', post })) return;
     open += 1;
     onAsk();
   }
+}
+
+/** The likeliest of the options that dare something, if it is not risky; or else the prudent one. */
+export function daring({ options, prudent }: SetbackView): number {
+  const some = options.filter(({ option, risk }) => option !== prudent && risk !== 'risky');
+  return (some.find(({ risk }) => risk === 'likely') ?? some[0])?.option ?? prudent;
 }
 
 /** The safest option of a card, and the prudent one among equals. */
@@ -179,12 +189,12 @@ export function safest({ options, prudent }: SetbackView): number {
   return [...options].sort((a, b) => order[a.risk] - order[b.risk] || Number(b.option === prudent) - Number(a.option === prudent))[0]!.option;
 }
 
-function answerCards(w: World, me: Id, choose: (card: SetbackView) => number): void {
+export function answerCards(w: World, me: Id, choose: (card: SetbackView) => number): void {
   for (const card of decisionsView(w, me).setbacks) applyCommand(w, { c: 'answerSetback', setbackId: card.id, option: choose(card) });
 }
 
 /** Fills the empty posts of the company with who looks best at each. */
-function hireTheBest(w: World, me: Id, { row, mandate }: CompanyView): void {
+export function hireTheBest(w: World, me: Id, { row, mandate }: CompanyView): void {
   if (mandate?.hire !== null) return;
   for (const area of EXEC_AREAS) {
     const best = candidatesView(w, me, row!.id, area).sort((a, b) => center(b.ability.range) - center(a.ability.range))[0];
@@ -678,10 +688,10 @@ export const oneJob = (what: { onExec?: Count; onLead?: Count }): Rule => () => 
     [worked, led] = [worked || isExec, led || isHead];
     // One job at a time: the old one is left once there is a better one.
     if (isHead) for (const { companyId, kind, area } of posts) if (kind === 'cLevel') applyCommand(w, { c: 'resign', post: { companyId, kind, area } });
-    takeOffers(w, me, ({ kind }) => !isHead && (kind === 'ceo' || (kind === 'cLevel' && !isExec)));
+    takeOffers(w, me, ({ kind, money }) => !isHead && ((kind === 'ceo' && money === null) || (kind === 'cLevel' && !isExec)));
     doTheJob(w, me);
     if (isHead || week % 2 !== 0) return;
-    if (worked) askToLead(w, me, ['seed', 'early', 'growth'], isExec ? 3 : 1);
+    if (worked) askToLead(w, me, ['early', 'growth', 'mature'], isExec ? 3 : 1, true);
     if (!isExec) askForPosts(w, me, 'cLevel');
   };
 };
@@ -696,24 +706,3 @@ function doTheJob(w: World, me: Id): void {
     if (view.challengeAnswer !== null && view.challengeAnswer.effort !== 2) applyCommand(w, { c: 'answerChallenge', companyId, effort: 2 });
   }
 }
-
-/**
- * Takes the lead of one sound company and keeps it, as a way to compare what a head is worth where there is
- * something to lead. `does`: `job` as `oneJob` does; `everything` the same, with every other post
- * they can get, so that there is too much to do; `nothing` at all, once they lead.
- */
-export const leader = (what: { does: 'job' | 'everything' | 'nothing'; onLead?: Count; onPost?: Count }): Rule => () => {
-  let led = false;
-  const rule = conquest({ most: 1, seek: privateOnes(['mature', 'growth'], 'desc'), hold: Infinity, onLead: () => { led = true; what.onLead?.(); } });
-  return (w, me, week) => {
-    if (led && what.does === 'nothing') return;
-    liveSparingly(w, me);
-    voteAll(w, me, ['acquisition', 'seekSale', 'liquidation']);
-    rule(w, me);
-    if (!led) return;
-    doTheJob(w, me);
-    if (what.does !== 'everything') return;
-    takeOffers(w, me, () => true, what.onPost);
-    if (week % 2 === 0) for (const kind of ['cLevel', 'director'] as const) askForPosts(w, me, kind, what.onPost);
-  };
-};

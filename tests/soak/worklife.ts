@@ -2,7 +2,7 @@
  * What becomes of somebody who lives off posts (see work.ts), and of the companies they lead. Those
  * who play only read views; what is measured here is the truth, which they never see.
  */
-import { ABILITIES, advanceDays, applyCommand, checkInvariants, deserialize, serialize } from '../../src/engine';
+import { ABILITIES, checkInvariants } from '../../src/engine';
 import { abilityOf } from '../../src/engine/abilities';
 import { yearsBetween } from '../../src/engine/calendar';
 import { fameOf } from '../../src/engine/fame';
@@ -29,11 +29,6 @@ export interface Lead {
   grew: number | null;
   /** The same for the companies of its stage that somebody else leads, over the same days. */
   others: number[];
-  /**
-   * What it would have grown in the same time had the player left on the first day, in a copy of the world:
-   * who goes looking for a head is not a company like the others. Null if not asked for.
-   */
-  instead: number | null;
 }
 
 export interface WorkGame {
@@ -82,14 +77,6 @@ type Arrange = (w: World, me: Id, week: number) => void;
 type Seen = Omit<WorkGame, 'seed' | 'worth' | 'bankrupt'>;
 interface Open { lead: Lead; from: Day; value: number; like: [Id, number][] }
 
-/** What the company grows in the days of the comparison in a copy of the world where the player gives the post up at once. */
-function withoutThem(w: World, companyId: Id, value: number): number | null {
-  const copy = deserialize(serialize(w));
-  if (!applyCommand(copy, { c: 'resign', post: { companyId, kind: 'ceo', area: null } }).ok) throw new Error('cannot resign');
-  advanceDays(copy, COMPARED);
-  return growthOf(copy, companyId, value);
-}
-
 /** Old companies on the market that somebody is put at the head of, what they are worth at most and at least, and the week of the signs. */
 const GIANTS = 3, GIANT: readonly [number, number] = [100_000_000_00, 1_000_000_000_00], SIGNS_WEEK = 26;
 
@@ -114,7 +101,7 @@ export function atTheHeadOfGiants(w: World, me: Id, week: number): void {
   }
 }
 
-function watched(make: (count: Count) => Rule, seen: Seen, { twins, arrange }: { twins: boolean; arrange?: Arrange }): Rule {
+function watched(make: (count: Count) => Rule, seen: Seen, arrange?: Arrange): Rule {
   return (seed, startCash) => {
     const act = make((what, n = 1) => { seen.did[what] = (seen.did[what] ?? 0) + n; })(seed, startCash);
     const open = new Map<Id, Open>();
@@ -158,7 +145,7 @@ function watched(make: (count: Count) => Rule, seen: Seen, { twins, arrange }: {
         const like = Object.values(w.companies)
           .filter((o) => o.stage === c.stage && !isLed(o, me))
           .map((o): [Id, number] => [o.id, trueValuation(w, o)]).filter(([, then]) => then > 0);
-        const lead: Lead = { companyId: c.id, stage: c.stage, days: 0, grew: null, others: [], instead: twins ? withoutThem(w, c.id, value) : null };
+        const lead: Lead = { companyId: c.id, stage: c.stage, days: 0, grew: null, others: [] };
         seen.leads.push(lead);
         open.set(c.id, { lead, from: w.day, value, like });
       }
@@ -174,12 +161,12 @@ function watched(make: (count: Count) => Rule, seen: Seen, { twins, arrange }: {
 /** Plays a way of living off posts in each of those worlds, prints what came of it, and gives it all. */
 export function playWork(
   name: string, make: (count: Count) => Rule, seeds: readonly number[],
-  { start = 'medium', years = 5, endowment = 0, enters = 0, twins = false, arrange }: Partial<Pick<GameOptions, 'start' | 'years' | 'endowment' | 'enters'>> & { twins?: boolean; arrange?: Arrange } = {},
+  { start = 'medium', years = 5, endowment = 0, enters = 0, arrange }: Partial<Pick<GameOptions, 'start' | 'years' | 'endowment' | 'enters'>> & { arrange?: Arrange } = {},
 ): WorkGame[] {
   const games = seeds.flatMap((seed) => game(`${now.file()} > "${name}" at work, ${start} start + ${endowment}, ${years} years after ${enters}, seed ${seed}`, (): WorkGame => {
     const none = Object.fromEntries(ABILITIES.map((a) => [a, 0])) as Record<Ability, number>;
     const seen: Seen = { fame: { first: 0, best: 0, last: 0 }, able: { first: none, last: none }, raises: 0, execYear: null, leadYear: null, leads: [], did: {}, frozenTrades: 0 };
-    const { world, ends } = playGame(watched(make, seen, { twins, arrange }), { seed, start, years, endowment, enters });
+    const { world, ends } = playGame(watched(make, seen, arrange), { seed, start, years, endowment, enters });
     const problems = checkInvariants(world);
     if (problems.length > 0) throw new Error(problems.join('\n'));
     const cash = world.pack.params.starts[start].cash + endowment;
@@ -212,18 +199,5 @@ export function ledAgainstOthers(name: string, games: readonly WorkGame[]): { le
     alive: alive(mine), othersAlive: leads.reduce((sum, { others }) => sum + alive(others), 0) / leads.length,
   };
   console.log(`${name}, companies led against their like, after two years or at the end of the post:`, JSON.stringify(result));
-  return result;
-}
-
-/** Growth counted for a company at most: one that takes off must not speak for all the others. */
-const TOP_GROWTH = 3;
-
-/** How companies the player led for all that time grew on average, and how they would have without them. */
-export function ledAgainstTwins(name: string, games: readonly WorkGame[]): { led: number; mine: number; instead: number } {
-  const leads = games.flatMap((g) => g.leads).filter(({ grew, instead }) => grew !== null && instead !== null);
-  const mean = (xs: number[]) => xs.reduce((sum, x) => sum + Math.min(TOP_GROWTH, x), 0) / Math.max(1, xs.length);
-  const result = { led: leads.length, mine: mean(leads.map(({ grew }) => grew!)), instead: mean(leads.map(({ instead }) => instead!)) };
-  console.log(`${name}, companies led, and the same without them, after two years:`, JSON.stringify(result),
-    leads.map(({ stage, grew, instead }) => `${stage} ${grew!.toFixed(2)}/${instead!.toFixed(2)}`).join(' '));
   return result;
 }

@@ -352,7 +352,10 @@ function settle(
   const subject = subjectOf(w, c, def, openedDay);
   // Before what it does, which may take who hears of it out of the company.
   tell(w, c, 'setbackSettled', { def: def.id, option, result: endsWell ? 'good' : 'bad', by, ...(by !== 'ceo' && { decider: deciderId }) });
-  for (const effect of [...always, ...(endsWell ? good : bad)]) takeEffect(w, c, effect, deciderId, subject, rejections);
+  const { growthM: monthly, months } = w.pack.params.setbacks.silence;
+  // A company whose head decides nothing loses customers in the wait, whatever is done in the end.
+  const waited: SetbackEffect[] = by === 'silence' && monthly !== 0 ? [{ k: 'growth', monthly, months }] : [];
+  for (const effect of [...always, ...(endsWell ? good : bad), ...waited]) takeEffect(w, c, effect, deciderId, subject, rejections);
 }
 
 const settledByCeo = (w: World, c: Company, def: SetbackDef, openedDay: Day, rejections?: () => RecentRejections): void =>

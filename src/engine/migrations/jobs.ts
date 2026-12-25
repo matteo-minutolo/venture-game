@@ -25,6 +25,7 @@ export const JOBS_FOR_OLD_GAMES = {
 /** The same, but for the companies where the player does not work. */
 export const SETBACK_RULES_FOR_OLD_GAMES = {
   perYear: 3, worldPerYear: 0, byAbility: 0.35, byArea: 0.25, range: [0.05, 0.95], words: [0.4, 0.65], days: 14,
+  silence: { growthM: -0.007, months: 6 },
 };
 export const ANSWER_FOR_OLD_GAMES = { costs: [0.03, 0.08], perMonth: [0.015, 0.035], gameEffort: 0, gameRunwayMonths: 12 };
 export const LEFT_EARLY_FOR_OLD_GAMES = -0.02;

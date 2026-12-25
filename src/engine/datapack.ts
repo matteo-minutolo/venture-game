@@ -796,6 +796,8 @@ export interface SetbackParams {
   words: [number, number];
   /** Days to answer. */
   days: number;
+  /** What a company loses, added to the monthly growth of its sales, when whoever should have chosen let the days go by. */
+  silence: { growthM: number; months: number };
 }
 
 export interface Params {
@@ -1341,6 +1343,7 @@ const setbackParamsSchema: z.ZodType<SetbackParams> = z.strictObject({
   range,
   words: range,
   days: z.int().min(1).max(MOST_DAYS_TO_ANSWER),
+  silence: z.strictObject({ growthM: z.number().min(-0.03).max(0), months: z.int().min(1).max(12) }),
 });
 
 /** The bounds within which nothing that happens can shake a company, or make it. */

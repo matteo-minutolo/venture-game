@@ -1,7 +1,7 @@
 /** The posts of the player: offered, asked for, paid, left, and a seat taken back in person. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { seatOf, syncBoard } from '../../src/engine/board';
-import { addMonths, dayFromIso, isoFromDay, quarterStart } from '../../src/engine/calendar';
+import { addMonths, dayFromIso, isoFromDay, monthsBetween, quarterStart } from '../../src/engine/calendar';
 import { boundUntil } from '../../src/engine/careers';
 import { issueShares, multiplyShares, transferShares } from '../../src/engine/captable';
 import { applyCommand } from '../../src/engine/commands';
@@ -12,7 +12,7 @@ import { mayTrade } from '../../src/engine/inside';
 import { settleShortfall } from '../../src/engine/insolvency';
 import { checkInvariants } from '../../src/engine/invariants';
 import {
-  applicationBlock, checkJobs, heldForOffer, incomeM, jobPreview, offerSeats, resignPreview, seatFeeM, seatFeesM, stepJobsDay, stepJobsMonth, succession, tidyJobs,
+  applicationBlock, checkJobs, heldForOffer, incomeM, jobPreview, moneyWarning, offerSeats, publicAccountsDay, resignPreview, seatFeeM, seatFeesM, stepJobsDay, stepJobsMonth, succession, tidyJobs,
 } from '../../src/engine/jobs';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
@@ -304,6 +304,43 @@ describe('the head of a company', () => {
     hireExec(w, other, 'finance', player, false);
     vacate(w, other, 'finance', 'resigned');
     expect(succession(w, c, 'retired')).toBe(true);
+  });
+
+  it('is offered to somebody from outside only by a company that has begun, and earns or has money for a year', () => {
+    const offers = (change: Partial<Company>, months: number | null) => {
+      const { w, c, player } = world(change);
+      w.pack.params.jobs.offersPerYear = 1_000;
+      const other = company(w);
+      empty(w, other, 'finance');
+      hireExec(w, other, 'finance', player, false);
+      vacate(w, other, 'finance', 'resigned');
+      if (months !== null) {
+        for (const point of c.history) point.profit = -500_000_00;
+        transfer(w, c.id, WORLD, balance(w, c.id) - months * 500_000_00, 'costs');
+      }
+      return succession(w, c, 'retired');
+    };
+    expect(offers({}, null)).toBe(true);
+    expect(offers({}, 12)).toBe(true);
+    expect(offers({}, 11)).toBe(false);
+    expect(offers({ stage: 'idea' }, null)).toBe(false);
+  });
+
+  it('is asked for knowing what the last public accounts say of the money, and nothing newer', () => {
+    const { w, c } = world();
+    const year = publicAccountsDay(w, c);
+    expect(isoFromDay(year)).toMatch(/-01-01$/);
+    expect(moneyWarning(w, c)).toBeNull();
+    c.history = [0, 1, 2].map((i) => ({ day: addMonths(year, i - 2), revenue: 1, profit: -100, cash: 900, valuation: 0 }));
+    const since = monthsBetween(year, w.day);
+    expect(moneyWarning(w, c)).toEqual({ months: 9 - since, day: year });
+    // What has happened since is not public yet: only a listed company tells it each quarter.
+    c.history.push({ day: year + 1, revenue: 1, profit: -100, cash: 100_000, valuation: 0 });
+    expect(moneyWarning(w, c)).toEqual({ months: 9 - since, day: year });
+    c.listed = true;
+    expect(publicAccountsDay(w, c)).toBe(quarterStart(w.day));
+    c.history = [];
+    expect(moneyWarning(w, c)).toMatchObject({ months: null });
   });
 
   it('the player who works there never rises unasked', () => {

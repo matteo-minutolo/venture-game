@@ -123,6 +123,20 @@ describe('a job offered', () => {
     expect(said(offers()[0]!)).toContain('Hai già un incarico qui: per le sue azioni valgono i limiti di adesso.');
   });
 
+  test('says when the money of the company is short, and for about how long', async () => {
+    const says = async (months: number | null) => {
+      cleanup();
+      await career(offering({ ...OFFER, money: { months, accountsIso: '2030-01-01' } }));
+      return said(offers()[0]!);
+    };
+    await career(offering(OFFER));
+    expect(said(offers()[0]!)).not.toContain('conti pubblici');
+    expect(await says(5)).toContain('ha soldi per circa 5 mesi. Se non ne trova altri chiude, e perdi l’incarico.');
+    expect(await says(1)).toContain('ha soldi per circa un mese.');
+    expect(await says(0)).toContain('i soldi dovrebbero essere finiti.');
+    expect(await says(null)).toContain('Non ha ancora conti pubblici');
+  });
+
   test('says that a seat and a chair are voted, and by whom', async () => {
     await career(offering(OFFER_OF_SEAT));
     expect(said(offers()[0]!)).toContain('Se accetti, l’azienda ti propone ai soci: entri in consiglio solo se votano sì.');

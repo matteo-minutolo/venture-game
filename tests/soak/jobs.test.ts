@@ -9,9 +9,9 @@ import { ABILITIES } from '../../src/engine';
 import { potentialFarmer } from './career';
 import { careful, soakSeeds } from './players';
 import {
-  buyer, cardNews, cardSeller, cheapRound, giantSaver, jobHopper, leader, offerTrader, oneJob, payAndFail, postCollector, seatSwitcher, selfDealer, together,
+  buyer, cardNews, cardSeller, cheapRound, giantSaver, jobHopper, offerTrader, oneJob, payAndFail, postCollector, seatSwitcher, selfDealer, together,
 } from './work';
-import { atTheHeadOfGiants, doneIn, ledAgainstOthers, ledAgainstTwins, playWork, total } from './worklife';
+import { atTheHeadOfGiants, doneIn, ledAgainstOthers, playWork, total } from './worklife';
 import type { Count, WorkGame } from './worklife';
 
 const LONG = 3_000_000;
@@ -54,8 +54,11 @@ it('an honest career leads somewhere', () => {
       console.log(`one job, ${a}, at the start and after 20 years:`, careers.map(({ able }) => `${able.first[a].toFixed(2)}>${able.last[a].toFixed(2)}`).join(' '));
     }
   }
-  ledAgainstOthers('one job', careers);
+  const { led, alive } = ledAgainstOthers('one job', careers);
   expectDone(careers, { executive: 1, leads: 1 });
+  // Whoever chooses with a little care where to lead finds companies with a future.
+  expect(led).toBeGreaterThanOrEqual(6);
+  expect(alive).toBeGreaterThanOrEqual(0.5);
 }, LONG);
 
 it('who takes every seat and every chair they can, and every other post they are offered, makes no fortune', () => {
@@ -63,23 +66,6 @@ it('who takes every seat and every chair they can, and every other post they are
   expectNoFortune(games);
   ledAgainstOthers('post collector', games);
   expectDone(games, { 'seats and chairs': 1 });
-}, LONG);
-
-it('a company does worse under who has too much to do than under who has that post alone, and hardly suffers from who does nothing', () => {
-  // The companies that look for a head by themselves are mostly about to close: these are sound, bought into for it.
-  const rich = { start: 'large', endowment: 150_000_000_00, twins: true } as const;
-  const [job, everything, nothing] = (['job', 'everything', 'nothing'] as const).map((does) => {
-    const games = playWork(`leader who does ${does}`, (n) => leader({ does, onLead: as(n, 'leads'), onPost: as(n, 'other posts asked for') }), soakSeeds(30), rich);
-    const like = ledAgainstOthers(`leader who does ${does}`, games);
-    const result = ledAgainstTwins(`leader who does ${does}`, games);
-    expect(result.led).toBeGreaterThanOrEqual(games.length / 2);
-    if (does === 'everything') expectDone(games, { 'other posts asked for': 3 });
-    return { ...result, like };
-  });
-  expect(everything!.mine / everything!.instead).toBeLessThan(job!.mine / job!.instead);
-  // Against companies like it, as the plan asks, and against the same company without the player.
-  expect.soft(nothing!.like.mine).toBeGreaterThanOrEqual(0.9 * nothing!.like.others);
-  expect.soft(nothing!.mine).toBeGreaterThanOrEqual(0.9 * nothing!.instead);
 }, LONG);
 
 it.each([

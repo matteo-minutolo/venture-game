@@ -189,6 +189,13 @@ const jobs = {
     atRisk: 'L’azienda rischia di essere superata da un’altra: finché non si sa come va a finire non potrai comprarne o venderne le azioni.',
     private: 'Non è quotata: potrai comprarne e venderne le azioni, ma non mentre rischia di essere superata da un’altra azienda.',
   },
+  /** That the company may close for want of money, as far as its last public accounts tell. */
+  money: {
+    many: 'Attenzione: dagli ultimi conti pubblici ({date}) ha soldi per circa {n} mesi. Se non ne trova altri chiude, e perdi l’incarico.',
+    one: 'Attenzione: dagli ultimi conti pubblici ({date}) ha soldi per circa un mese. Se non ne trova altri chiude, e perdi l’incarico.',
+    none: 'Attenzione: dagli ultimi conti pubblici ({date}) i soldi dovrebbero essere finiti. Se non ne trova altri chiude, e perdi l’incarico.',
+    unknown: 'Non ha ancora conti pubblici: non si sa per quanto le bastano i soldi.',
+  },
   /** For who sits on that board, and so knows. */
   rivals: {
     none: 'Non c’è nessun altro in corsa.',

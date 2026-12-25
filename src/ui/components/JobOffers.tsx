@@ -1,7 +1,7 @@
 /** The posts the player is offered: what each gives, what it asks for, and until when they can answer. */
 import type { ReactNode } from 'react';
 import { dayFromIso, isoFromDay } from '../../engine/calendar';
-import type { CareerView, JobOfferView, JobPreviewView, PostView } from '../../engine/viewTypes';
+import type { CareerView, JobOfferView, JobPreviewView, MoneyView, PostView } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber, fmtPay, fmtPctWithArticle, fmtStake,  } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { ProposalButton } from './ConfirmDialog';
@@ -64,6 +64,14 @@ export function rivalsText(rivals: number | null): string | null {
   return rivals === 0 ? t.rivals.none : rivals === 1 ? t.rivals.one : fill(t.rivals.many, { n: fmtNumber(rivals) });
 }
 
+/** That the money of the company is short, or that nobody can tell; null if it is enough. */
+export function moneyText(money: MoneyView | null): string | null {
+  if (money === null) return null;
+  const { months, accountsIso } = money;
+  if (months === null) return t.money.unknown;
+  return fill(months === 0 ? t.money.none : months === 1 ? t.money.one : t.money.many, { n: fmtNumber(months), date: fmtDate(accountsIso) });
+}
+
 /** What becomes of the salary that comes without a post, and of what they are paid in all. */
 export function salaryText(netM: number, { salaryLost }: JobPreviewView): string | null {
   if (salaryLost === 0) return null;
@@ -104,6 +112,7 @@ function OfferCard({ offer, career, isUrgent, onDone }: {
   const { companyId, companyName, kind, payM, netM, sharesPart, daysLeft, expiresIso, preview } = offer;
   const salary = salaryText(netM, preview);
   const rivals = rivalsText(offer.rivals);
+  const short = moneyText(offer.money);
   const money = (amount: number) => <span className="num">{fmtPay(amount)}</span>;
   // On the day of `expiresIso` it is no longer there.
   const lastDay = fmtDate(isoFromDay(dayFromIso(expiresIso) - 1));
@@ -148,6 +157,7 @@ function OfferCard({ offer, career, isUrgent, onDone }: {
         </Part>
         <Part title={t.changes}>
           <p>{HOW[takenBy(kind)]}</p>
+          {short !== null && <p>{short}</p>}
           <p className="quiet">{limitsText(offer.limits, career.posts.some((post) => post.companyId === companyId))}</p>
         </Part>
       </div>

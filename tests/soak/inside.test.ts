@@ -5,7 +5,11 @@
  * what it is about was really tried.
  */
 import { expect, it } from 'vitest';
-import { chairPlayer, insider, insiderBlind, insiderTrader } from './career';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { advanceDays, createWorld, deserialize, loadDataPack, serialize, trueValuation } from '../../src/engine';
+import { insidePicture } from '../../src/engine/inside';
+import { chairPlayer, insider, insiderBlind, insiderTrader, judge, readFromOutside } from './career';
+import { game } from './games';
 import { median, playSeeds, soakSeeds } from './players';
 import type { Results } from './players';
 
@@ -47,6 +51,51 @@ it('who reads what their posts show does better than who has the same posts and 
   expect(Math.min(posts.n, others.n)).toBeGreaterThanOrEqual(TWINS.length);
   expect(median(ratios)).toBeGreaterThanOrEqual(1.25);
   expect(ratios.filter((x) => x > 1).length / ratios.length).toBeGreaterThanOrEqual(0.6);
+}, 2 * LONG);
+
+/** Part of a full world, years between two looks and after which each company is weighed, and looks in each world. */
+const SCALE = 0.4, YEARS = 2, LOOKS = 3;
+/** Growth counted for a company at most: one that takes off must not speak for all the others. */
+const TOP_GROWTH = 4;
+
+/**
+ * A game of ten years is decided by one or two companies that take off, and says little of what a post tells. Here
+ * each company is read twice on the same day by the same rule, once as from a post there and once as everybody can,
+ * and only those on which the two disagree count: which of the two was right is seen two years later.
+ */
+function whereTheyDisagree(seed: number): { liked: number[]; disliked: number[] } {
+  const w = createWorld(loadDataPack(rawFittizioIt), { seed, scale: SCALE });
+  const [liked, disliked]: [number[], number[]] = [[], []];
+  for (let look = 0; look < LOOKS; look++) {
+    advanceDays(w, 365);
+    const read = w.companyIds.flatMap((id) => {
+      const c = w.companies[id]!;
+      if (c.listed || c.revenueM <= 0 || (c.stage !== 'early' && c.stage !== 'growth' && c.stage !== 'mature')) return [];
+      // Through the eyes of who leads it, who sees what any post there shows.
+      const inside = insidePicture(w, c.ceoId, c);
+      const outside = readFromOutside(w, id);
+      if (inside === null || outside === null) return [];
+      const [mine, theirs] = [judge(inside), judge(outside)];
+      return mine === theirs || mine === 'hold' ? [] : [{ id, likes: mine === 'add', value: trueValuation(w, c) }];
+    });
+    const copy = deserialize(serialize(w));
+    advanceDays(copy, YEARS * 365);
+    for (const { id, likes, value } of read) {
+      const c = copy.companies[id];
+      if (c === undefined && copy.tombstones[id]?.fate === 'acquired') continue;
+      (likes ? liked : disliked).push(c === undefined ? 0 : Math.min(TOP_GROWTH, trueValuation(copy, c) / value));
+    }
+  }
+  return { liked, disliked };
+}
+
+it('where a post and the public disagree on a company, the post is right', () => {
+  const worlds = soakSeeds(8).flatMap((seed) => game(`inside and public readings, seed ${seed}`, () => whereTheyDisagree(seed)) ?? []);
+  const mean = (xs: number[]) => xs.reduce((sum, x) => sum + x, 0) / Math.max(1, xs.length);
+  const [liked, disliked] = [worlds.flatMap((one) => one.liked), worlds.flatMap((one) => one.disliked)];
+  console.log(`inside against public readings: ${liked.length} liked only from inside grew ${mean(liked).toFixed(2)} times in ${YEARS} years, ${disliked.length} disliked only from inside ${mean(disliked).toFixed(2)}`);
+  expect(Math.min(liked.length, disliked.length)).toBeGreaterThanOrEqual(100);
+  expect(mean(liked) / mean(disliked)).toBeGreaterThanOrEqual(1.25);
 }, 2 * LONG);
 
 it('looking closely pays: who buys a small stake to see from within does better than who does not', () => {

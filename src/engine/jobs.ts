@@ -10,10 +10,11 @@
  */
 import { abilityFor } from './abilities';
 import { chairCandidate, syncBoard, takeBackSeat } from './board';
-import { isQuarterStart, ymd } from './calendar';
+import { addMonths, isQuarterStart, monthsBetween, quarterStart, ymd } from './calendar';
 import { seatBackFrom } from './careers';
 import { leftSoon, stepDown } from './chair';
 import { fameOf, fameStars } from './fame';
+import { monthlyBurn, runwayMonths } from './financials';
 import { openMotion, pendingMotions } from './governance';
 import { abilityStars } from './knowledge';
 import { EXEC_AREAS, operativePayM, salaryFor } from './pay';
@@ -24,6 +25,7 @@ import {
   appointCeo, candidatesFor, chooserOf, giveShares, hireExec, inCrisis, partOffered, postsToFill, standingFor, vacate, withinReach,
 } from './team';
 import { WORLD } from './types';
+import { annualProfit } from './valuation';
 import { newWorkId } from './workIds';
 import type {
   Application, Cents, CommandResult, Company, Day, ErrorCode, ExecArea, Id, JobCommand, JobOffer, LeaveHow, PlayerState, PostRef,
@@ -49,9 +51,11 @@ export type Gone = { companyId: Id; fate?: Tombstone['fate'] } | { personId: Id 
 export type OfferEnd = 'refused' | 'expired' | 'postTaken' | 'seatLost' | 'companyEnded' | 'gameOver';
 
 /** Companies that may think of the player in a month. */
-const COMPANIES_A_MONTH = 20;
+const COMPANIES_A_MONTH = 60;
 /** Of the offers a year, how many are to lead a company whose head is going; and how many heads go in a year, for each company. */
-const TO_LEAD = 0.5, HEADS_GOING_Y = 0.04;
+const TO_LEAD = 1.5, HEADS_GOING_Y = 0.015;
+/** Months of money below which a company is short of it for whoever is to lead it: such a one is not offered to anybody outside, and its page says so. */
+const SOUND_MONTHS = 12;
 /** What each star of fame above two adds to the stars of whoever is judged for a post. */
 const PER_FAME_STAR = 0.25, FAME_STARS_FROM = 2;
 /** For so long a company does not think of somebody it said no to, who said no to it or took back what they had asked for, or who has left a post there. */
@@ -388,15 +392,40 @@ export function heldForOffer(w: World, c: Company, area: ExecArea): boolean {
   return false;
 }
 
+/** Whether the company may go looking outside for who is to lead it: it has begun to work, and has money for a year or earns some. */
+const isSound = (w: World, c: Company) => c.stage !== 'idea' && (annualProfit(c) > 0 || runwayMonths(w, c) >= SOUND_MONTHS);
+
+/** The last accounts that everybody can read: those of the quarter for a listed company, those of the year for the others. */
+export function publicAccountsDay(w: World, c: Company): Day {
+  const quarter = quarterStart(w.day);
+  return c.listed ? quarter : addMonths(quarter, 1 - ymd(quarter).m);
+}
+
+/**
+ * What the last public accounts of the company say of its money to who may work there: null if it is enough
+ * for a year; otherwise about how many months are left today, or null for those too if there are no accounts yet.
+ */
+export function moneyWarning(w: World, c: Company): { months: number | null; day: Day } | null {
+  const day = publicAccountsDay(w, c);
+  const history = c.history.filter((point) => point.day <= day);
+  const last = history.at(-1);
+  if (last === undefined) return { months: null, day };
+  const burn = monthlyBurn({ ...c, history });
+  if (burn === 0) return last.cash < 0 ? { months: 0, day } : null;
+  const months = Math.max(0, Math.floor(last.cash / burn) - monthsBetween(day, w.day));
+  return months < SOUND_MONTHS ? { months, day } : null;
+}
+
 /**
  * Whether the company thinks of the player now that its head is going: always, if they work there;
- * otherwise, if they have worked at the top of a company, only of now and then, so that a large
- * world does not offer them a company a week.
+ * otherwise, if they have worked at the top of a company, only a sound one, and only now and then, so
+ * that a large world does not offer them a company a week.
  */
 function thinksOfPlayer(w: World, c: Company, player: Player): boolean {
   const aYear = offersAYear(w, player.id);
   if (aYear <= 0) return false;
   if (worksIn(w, player.id, c)) return true;
+  if (!isSound(w, c)) return false;
   if (hash01(w.seed, c.id, DRAW.head, w.day) >= (TO_LEAD * aYear) / (HEADS_GOING_Y * w.companyIds.length)) return false;
   return hasWorked(w, player.id) && standingFor(w, player.id, 'ceo') <= withinReach(w, c);
 }

@@ -881,6 +881,17 @@ export interface PostPreviewView extends JobPreviewView {
   /** As in `JobOfferView`. */
   limits: 'window' | 'atRisk' | null;
   rivals: number | null;
+  money: MoneyView | null;
+}
+
+/**
+ * That the company may not have money for a year, from the last accounts that everybody can read: about how many
+ * months it has left today, null if there are no accounts yet. The whole is null if it has enough.
+ */
+export interface MoneyView {
+  months: number | null;
+  /** The day of those accounts. */
+  accountsIso: string;
 }
 
 export interface JobOfferView extends PostView {
@@ -903,6 +914,7 @@ export interface JobOfferView extends PostView {
   limits: 'window' | 'atRisk' | null;
   /** How many others would come to it: only for who sits on that board, and so would hear of them; null for the others. */
   rivals: number | null;
+  money: MoneyView | null;
 }
 
 export interface ApplicationView extends PostView {
@@ -928,6 +940,7 @@ export interface OpenPostView extends PostView {
   block: ErrorCode | null;
   /** As in `JobOfferView`. */
   rivals: number | null;
+  money: MoneyView | null;
 }
 
 /** Which posts to list; all of them without it. */

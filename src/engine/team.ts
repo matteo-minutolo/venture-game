@@ -18,6 +18,7 @@ import { hiresAlone } from './mandate';
 import { addNews, concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { age, createPerson, personName } from './people';
+import { onPlayerGrant, reportPostLost } from './playerBooks';
 import { chance, drawDistinct, hash01, rand, randInt } from './rng';
 import { addRole, attentionCost, attentionOf, canTake, hasDirectors, removeRole, rolesOf } from './roles';
 import { isRaising } from './rounds';
@@ -145,14 +146,14 @@ function mustBeAbleToTake(w: World, c: Company, personId: Id, post: ExecArea | '
  * makes of them: who may hire watches the refusals, which would otherwise measure the
  * truth. In a game begun before abilities were five, by the truth, as when it began.
  */
-function standingFor(w: World, personId: Id, post: ExecArea | 'ceo'): number {
+export function standingFor(w: World, personId: Id, post: ExecArea | 'ceo'): number {
   const ability = abilityFor(post);
   if (!w.pack.params.abilities.grows) return abilityOf(w, personId, ability).now;
   return (mid(abilityStars(w, WORLD, personId, ability)) - 1) / 4;
 }
 
 /** The most that somebody may be held to be worth, 0..1, and still come to the company: the best refuse one that is not attractive enough. */
-const withinReach = (w: World, c: Company) => appeal(w, c) + w.pack.params.team.appeal.slack;
+export const withinReach = (w: World, c: Company) => appeal(w, c) + w.pack.params.team.appeal.slack;
 
 /** Whether somebody from outside would take the post: free, not too good for the company (`reach`), and with the attention for it. */
 function wouldJoin(w: World, c: Company, post: ExecArea | 'ceo', personId: Id, reach: number): boolean {
@@ -166,7 +167,8 @@ function whoCouldRise(w: World, c: Company): Id[] {
   return EXEC_AREAS.flatMap((area) => {
     const id = c.execs[area]?.personId;
     const person = id === undefined ? undefined : w.persons[id];
-    if (id === undefined || person === undefined || person.deathDay !== null || id === c.ceoId) return [];
+    // The player is asked, or asks: nobody makes them rise unasked (see jobs.ts).
+    if (id === undefined || person === undefined || person.deathDay !== null || id === c.ceoId || id === w.playerId) return [];
     return age(w, person) < w.pack.params.team.retireAge && canLeadFromWithin(w, c, id) ? [id] : [];
   });
 }
@@ -203,7 +205,7 @@ const CANDIDATE_DRAW = 12;
  * the observer come first (for a seat, the most famous), the lowest id among equals.
  */
 export function candidatesFor(w: World, c: Company, post: ExecArea | 'ceo' | 'director', observerId: Id): Id[] {
-  const own = post === 'ceo' ? whoCouldRise(w, c).filter((id) => id !== w.playerId) : [];
+  const own = post === 'ceo' ? whoCouldRise(w, c) : [];
   const { y, m } = ymd(w.day);
   const postIndex = post === 'director' ? ABILITIES.length : ABILITIES.indexOf(abilityFor(post));
   const asked = w.talent
@@ -237,35 +239,58 @@ function bestOf(w: World, observerId: Id, candidates: Id[], post: ExecArea | 'ce
 /** Days over which what a company gives its executives in shares is counted. */
 const GRANT_WINDOW_DAYS = 365;
 
+const isRecent = (w: World, { day }: { day: Day }) => w.day - day < GRANT_WINDOW_DAYS;
+
 /**
  * The shares the company may still give its executives today: with those given in
  * the last twelve months they are at most `grantYearlyCap` of the company once
  * issued. Hires and dismissals, one after the other, must not water down the other
- * shareholders without end. Forgets what was given longer ago.
+ * shareholders without end.
  */
 function grantRoom(w: World, c: Company): number {
   const cap = w.pack.params.team.grantYearlyCap;
-  if (c.grants.some((grant) => w.day - grant.day >= GRANT_WINDOW_DAYS)) {
-    c.grants = c.grants.filter((grant) => w.day - grant.day < GRANT_WINDOW_DAYS);
-  }
   if (cap >= 1) return Infinity;
-  const given = c.grants.reduce((sum, grant) => sum + grant.shares, 0);
+  const given = c.grants.reduce((sum, grant) => sum + (isRecent(w, grant) ? grant.shares : 0), 0);
   // given + x <= cap * (outstanding + x)
   return Math.max(0, Math.floor((cap * c.sharesOutstanding - given) / (1 - cap)));
+}
+
+/** Whether the company may pay part of a post with shares: private, and still growing up. */
+const mayGiveShares = (c: Company) => !c.listed && GRANT_STAGES.includes(c.stage) && c.sharesOutstanding > 0;
+
+/** The shares that come with a post for that part of the company once issued, as many as it may still give. */
+function sharesFor(w: World, c: Company, part: number): number {
+  const wanted = Math.max(1, Math.round((part * c.sharesOutstanding) / (1 - part)));
+  return Math.min(wanted, grantRoom(w, c));
+}
+
+/**
+ * The part of the company it would give with a post, 0 for none: `luck` and `size`, 0..1, are the draws of
+ * whether and how much, as `maybeGrant` makes them.
+ */
+export function partOffered(w: World, c: Company, luck: number, size: number): number {
+  const { grantProbability, grantPart: [min, max] } = w.pack.params.team;
+  if (!mayGiveShares(c) || luck >= grantProbability) return 0;
+  const shares = sharesFor(w, c, min + size * (max - min));
+  return shares < 1 ? 0 : shares / (c.sharesOutstanding + shares);
 }
 
 /** Sometimes a private company that is still growing up pays part of the post with shares. */
 function maybeGrant(w: World, c: Company, personId: Id): void {
   const { grantProbability, grantPart: [min, max] } = w.pack.params.team;
-  if (c.listed || !GRANT_STAGES.includes(c.stage) || c.sharesOutstanding === 0) return;
-  if (!chance(w, grantProbability)) return;
-  const part = min + rand(w) * (max - min);
-  const wanted = Math.max(1, Math.round((part * c.sharesOutstanding) / (1 - part)));
-  // Drawn first, so that a company at its limit takes the same draws as any other.
-  const shares = Math.min(wanted, grantRoom(w, c));
+  if (mayGiveShares(c) && chance(w, grantProbability)) giveShares(w, c, personId, min + rand(w) * (max - min));
+}
+
+/** Gives the person that part of the company with their post, or what it may still give; nothing if it may give nothing by now. */
+export function giveShares(w: World, c: Company, personId: Id, part: number): void {
+  if (part <= 0 || !mayGiveShares(c)) return;
+  // What was given longer ago counts no more, and is forgotten.
+  if (!c.grants.every((grant) => isRecent(w, grant))) c.grants = c.grants.filter((grant) => isRecent(w, grant));
+  const shares = sharesFor(w, c, part);
   if (shares < 1) return;
   c.grants.push({ day: w.day, shares });
   issueShares(w, c.id, personId, shares);
+  onPlayerGrant(w, personId, c.id);
   // Whoever is paid with shares is a shareholder who founded nothing, and everybody else has a little less.
   syncBoard(w, c);
 }
@@ -348,6 +373,7 @@ export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow): voi
   if (how === 'dismissed') bumpFame(w, personId, events.dismissedExec);
   else if (how === 'resigned' && inCrisis(w, c)) bumpFame(w, personId, events.resignedInCrisis);
   tellHolders(w, c, 'execLeft', personId, { area, how });
+  if (personId === w.playerId && how !== 'died') reportPostLost(w, c, { kind: 'cLevel', area }, how);
   rejoinTalent(w, personId);
   shedOverload(w, c.ceoId);
 }
@@ -359,7 +385,7 @@ export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow): voi
  * happen to know must not change whom the company takes. In a game begun before abilities were
  * five, a company without a Chair chooses as it did then, whoever its largest shareholder is.
  */
-function chooserOf(w: World, c: Company): Id {
+export function chooserOf(w: World, c: Company): Id {
   const chairId = c.board?.chairId ?? null;
   if (chairId !== null && chairId !== w.playerId) return chairId;
   const asThen = chairId === null && !w.pack.params.abilities.grows;
@@ -411,6 +437,7 @@ export function appointCeo(
     const proposed = insteadOf === null ? null : personName(w, insteadOf);
     const data = { name: fullName(ceo), how, ...(proposed !== null && { proposed }) };
     addNews(w, { kind: 'ceoChanged', companyId: c.id, personId: ceo.id, data });
+    if (outgoing === w.playerId && how !== 'died') reportPostLost(w, c, { kind: 'ceo', area: null }, how);
   }
   shedOverload(w, ceo.id);
   return ceo;
@@ -481,14 +508,27 @@ export function stepCoursesQuarter(w: World, c: Company): void {
   if (!hasDirectors(c) && mayChangeCourse(w, c)) setCourse(w, c, wantedCourse(w, c));
 }
 
-const filledPosts = (c: Company) => EXEC_AREAS.filter((area) => c.execs[area] !== null).length;
-
 /** Whether the company may look for somebody for that post by itself: it is empty, and kept for nobody. */
 const isFree = (w: World, c: Company, area: ExecArea) => c.execs[area] === null && !heldForOffer(w, c, area);
 
+/** Whether it wants one executive more than it has, and than it is waiting for: a post kept for somebody counts as filled. */
+const hasRoom = (w: World, c: Company) =>
+  EXEC_AREAS.filter((area) => c.execs[area] !== null || heldForOffer(w, c, area)).length < w.pack.params.team.postsByStage[c.stage];
+
 /** Whether the company would take somebody for that post today. */
 function wants(w: World, c: Company, area: ExecArea): boolean {
-  return hiresAlone(w, c) && isFree(w, c, area) && filledPosts(c) < w.pack.params.team.postsByStage[c.stage];
+  return hiresAlone(w, c) && isFree(w, c, area) && hasRoom(w, c);
+}
+
+/** Whether the company can pay one executive more: with enough months of cash, or making money. */
+function canHire(w: World, c: Company, runway = runwayMonths(w, c)): boolean {
+  const { layoffRunwayMonths, hireMinRunwayMonths } = w.pack.params.team;
+  return runway >= layoffRunwayMonths && (runway >= hireMinRunwayMonths || annualProfit(c) > 0);
+}
+
+/** The posts for which the company would take an executive today, and can pay one. */
+export function postsToFill(w: World, c: Company): ExecArea[] {
+  return canHire(w, c) ? EXEC_AREAS.filter((area) => wants(w, c, area)) : [];
 }
 
 /** An executive leaves of their own will: for a more attractive company that has heard of it, or for nowhere. */
@@ -578,8 +618,7 @@ export function stepTeamMonth(w: World, c: Company): void {
     if (dearest !== null) vacate(w, c, dearest, 'laidOff');
     return;
   }
-  if (left || filledPosts(c) >= t.postsByStage[c.stage]) return;
-  if (runway < t.hireMinRunwayMonths && annualProfit(c) <= 0) return;
+  if (left || !hasRoom(w, c) || !canHire(w, c, runway)) return;
   const area = t.fillOrder.find((a) => isFree(w, c, a));
   if (area !== undefined) hireBest(w, c, area);
 }

@@ -269,6 +269,25 @@ export function resignSeat(w: World, c: Company, personId: Id): boolean {
   return true;
 }
 
+/**
+ * The holder of a right sits in person where somebody they have sent does, in a seat that is theirs
+ * today: whoever does not chair the board makes way before who does. The seat stays the same and in
+ * the same right; what had been voted from it on the open items stands. False if nobody sits there
+ * in their right, if they sit there already, or if their shares no longer give them a seat.
+ */
+export function takeBackSeat(w: World, c: Company, holderId: Id): boolean {
+  if (!isLiving(w, holderId) || seatOf(c, holderId) !== null) return false;
+  if (rightsOnFrozen(c, seatClaims(w, c), holderId) === 0) return false;
+  const sent = (c.board?.seats ?? []).filter((seat) => seat.holderId === holderId);
+  const seat = sent.find(({ personId }) => personId !== c.board!.chairId) ?? sent[0];
+  if (seat === undefined) return false;
+  const said = saidBy(w, c, seat.personId);
+  takeSeat(w, c, seat.personId);
+  sit(w, c, holderId, seat.kind, holderId);
+  for (const [m, vote] of said) if (m.status === 'open') m.votes[holderId] = vote;
+  return true;
+}
+
 /** The Chair goes back to a plain seat, and the board has no Chair until it elects one. False if they do not chair it. */
 export function resignChair(w: World, c: Company, personId: Id): boolean {
   const { board } = c;

@@ -9,7 +9,8 @@ import { balance, transfer } from './ledger';
 import { addNews } from './news';
 import { onRealisedGain } from './success';
 import { WORLD } from './types';
-import type { Cents, Id, PlayerState, World } from './types';
+import { addWorkNews } from './workIds';
+import type { Cents, Company, ExecArea, Id, LeaveHow, News, NewsKind, PlayerState, PostRef, World } from './types';
 import { companyOf, mulDiv } from './util';
 
 /** The state and id of the player, or null in a world without one. */
@@ -17,8 +18,8 @@ export function playerOf(w: World): { id: Id; state: PlayerState } | null {
   return w.playerId === null || w.player === null ? null : { id: w.playerId, state: w.player };
 }
 
-/** Takes the tax on an amount just earned, rounded to the nearest cent, and returns it. */
-function payTax(w: World, taxable: Cents): Cents {
+/** Takes the tax on an amount the player has just earned, rounded to the nearest cent, and returns it. */
+export function payTax(w: World, taxable: Cents): Cents {
   const player = playerOf(w)!;
   const millionths = Math.round(w.pack.params.taxRate * 1_000_000);
   const { quotient, remainder } = mulDiv(taxable, millionths, 1_000_000);
@@ -41,6 +42,29 @@ export function onPlayerPurchase(w: World, holderId: Id, companyId: Id, paid: Ce
   if (before === 0) costDay[companyId] = w.day;
   else if (since !== undefined) costDay[companyId] = since + Math.round(((w.day - since) * paid) / (before + paid));
   costBasis[companyId] = before + paid;
+}
+
+/** Notes that the company has given the player shares with a post: they have cost nothing, and are taxed whole once sold. */
+export function onPlayerGrant(w: World, holderId: Id, companyId: Id): void {
+  const player = playerOf(w);
+  if (player?.id === holderId) player.state.everHeld[companyId] ??= w.day;
+}
+
+/** Which post some news is about; the area only for an executive. */
+export const postData = ({ kind, area }: { kind: PostRef['kind']; area: ExecArea | null }): News['data'] =>
+  (area === null ? { kind } : { kind, area });
+
+/** Tells the player something of their working life: it takes nothing from the world (see workIds.ts). */
+export function tellOfWork(w: World, kind: NewsKind, companyId: Id, data: News['data']): void {
+  addWorkNews(w, { kind, companyId, personId: w.playerId, data }, true);
+}
+
+/**
+ * Notes in the log that the player has a post no more. Also when it is they who leave it (`how` is then
+ * `resigned`): the log is what tells for how long the company will not have them back (see jobs.ts).
+ */
+export function reportPostLost(w: World, c: Company, post: { kind: PostRef['kind']; area: ExecArea | null }, how: LeaveHow): void {
+  tellOfWork(w, 'postLost', c.id, { ...postData(post), how });
 }
 
 /**

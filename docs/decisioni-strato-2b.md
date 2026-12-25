@@ -11,6 +11,8 @@ Che cosa provare è in `docs/come-provare.md`.
 ### Offerte e candidature
 
 - **Un'offerta vale 14 giorni.** Intanto il posto è tenuto per te.
+- **L'elenco di chi cerca qualcuno mostra solo aziende che stanno assumendo davvero.** Le piccole, le medie e le grandi si alternano, e puoi filtrarle.
+- **Se siedi in un consiglio puoi proporre te per guidare l'azienda**, con «Proponi te». Decide il consiglio: se hai la maggioranza dei posti, decidi tu.
 - **Se rifiuti, o lasci scadere l'offerta, quell'azienda non ti cerca più per un anno**, e per un anno non puoi chiederle un posto. Vale anche dopo un no a una tua candidatura.
 - **Le offerte di lavoro hanno la loro casella per fermare il tempo**, in *Decisioni*. Finché non la tocchi, è accesa solo quando non hai nessun incarico, nemmeno un posto in consiglio. [R124]
 - **Nessuna azienda annuncia che cambierà chi la guida.** Puoi chiederlo dalla sua scheda: risponde quando il posto si libera, un anno al massimo.
@@ -25,6 +27,7 @@ Che cosa provare è in `docs/come-provare.md`.
 
 ### Gli imprevisti
 
+- **Un acquisto proposto da te finisce sempre con una notizia**: comprata, rifiutata dai suoi soci, o non più possibile e perché.
 - **Ogni scelta dice quanto costa di sicuro e quanto è rischiosa**, in tre parole: «Buon esito probabile», «Esito incerto», «Rischioso». È una stima: conta quanto sei capace, chi lavora con te e quanti impegni hai. L'esito non è mai sicuro.
 - **Se non rispondi, si fa la scelta più prudente.** È segnata prima che tu decida.
 - **Ricaricare la partita e dare la stessa risposta porta allo stesso esito.** Non serve riprovare.

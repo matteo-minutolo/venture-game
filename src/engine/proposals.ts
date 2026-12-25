@@ -9,7 +9,7 @@ import { dividendOf, dividendPerShare, dividendReserve } from './lifecycle';
 import { balance } from './ledger';
 import { isRaising } from './rounds';
 import { hasDirectors, seatOf } from './roles';
-import { mayChangeCourse } from './team';
+import { candidatesFor, mayChangeCourse } from './team';
 import { COURSES } from './types';
 import type {
   Cents, CommandResult, Company, Course, CourseBlock, Id, Motion, MotionKind, ProposableKind, ProposalBlock, World,
@@ -154,6 +154,24 @@ export function proposalBlock(
   const company = w.companies[companyId];
   if (company === undefined) return 'ended';
   if (!canPropose(w, companyId, holderId)) return 'belowThreshold';
+  return blockOfKind(w, company, holderId, kind, rejections);
+}
+
+/**
+ * Why somebody may not name now, for the board, who should lead the company, or null if
+ * they may. Whoever sits there in person may, however little of the company they hold.
+ */
+export function successorBlock(w: World, companyId: Id, personId: Id): ProposalBlock | null {
+  const company = w.companies[companyId];
+  if (company === undefined) return 'ended';
+  return seatOf(company, personId) === null ? 'belowThreshold' : blockOfKind(w, company, personId, 'replaceCeo');
+}
+
+/** Why nobody in that place may propose that kind of motion now, whatever they hold; null if they may. */
+function blockOfKind(
+  w: World, company: Company, holderId: Id, kind: ProposableKind, rejections?: RecentRejections,
+): ProposalBlock | null {
+  const companyId = company.id;
   // One that has passed but is not carried out yet counts too, or it could be passed twice. Not an
   // item of a board the holder does not sit on: what a board is discussing is not theirs to know,
   // and their request then joins the item that is there (`openProposal`).
@@ -218,9 +236,41 @@ function namedDirector(c: Company, player: Id, kind: ProposableKind, personId: I
   return personId !== undefined && seatOf(c, personId)?.kind === 'independent' ? personId : null;
 }
 
+/** What the player is answered when a proposal is blocked. */
+function refusalOf(block: ProposalBlock): CommandResult {
+  if (block === 'ended') return { ok: false, error: 'notFound' };
+  return { ok: false, error: block === 'alreadyOpen' || block === 'alreadyAsked' ? 'alreadyOpen' : 'notAllowed' };
+}
+
+/** A director asks the board to change the CEO for somebody they name, one of those who would come this month. */
+function proposeSuccessor(w: World, player: Id, companyId: Id, successorId: Id): CommandResult {
+  const block = successorBlock(w, companyId, player);
+  if (block !== null) return refusalOf(block);
+  if (!candidatesFor(w, w.companies[companyId]!, 'ceo', player).includes(successorId)) return { ok: false, error: 'notAllowed' };
+  openProposal(w, companyId, player, 'replaceCeo', { successorId });
+  return { ok: true };
+}
+
+/**
+ * The Chair names who should have a vacant seat that is nobody's by right, among those who
+ * would come this month. It is the company that puts them forward, as at each meeting when
+ * the Chair names nobody: the shareholders vote on it as they do then.
+ */
+function nameIndependent(w: World, c: Company, chair: Id, personId: Id): CommandResult {
+  const { board } = c;
+  if (board === null || board.seats.length >= board.size) return { ok: false, error: 'notAllowed' };
+  if (pendingMotions(w, c.id).some((m) => m.kind === 'appointIndependent' && m.status !== 'rejected')) {
+    return { ok: false, error: 'alreadyOpen' };
+  }
+  if (!candidatesFor(w, c, 'director', chair).includes(personId)) return { ok: false, error: 'notAllowed' };
+  openMotion(w, c.id, 'appointIndependent', null, { personId });
+  return { ok: true };
+}
+
 /**
  * Puts the player's motion on the agenda; proposing it is not voting for it.
- * `personId` is for the two kinds about an independent director.
+ * `personId`: for the two kinds about an independent director, that director; for a
+ * change of CEO, who should come instead, if the player sits on the board.
  */
 export function proposeMotion(
   w: World,
@@ -230,10 +280,13 @@ export function proposeMotion(
   personId?: Id,
 ): CommandResult {
   if (!PROPOSABLE_KINDS.includes(kind)) return { ok: false, error: 'notAllowed' };
+  if (kind === 'replaceCeo' && personId !== undefined) return proposeSuccessor(w, player, companyId, personId);
+  const chaired = w.companies[companyId];
+  if (kind === 'appointIndependent' && personId !== undefined && chaired?.board?.chairId === player) {
+    return nameIndependent(w, chaired, player, personId);
+  }
   const block = proposalBlock(w, companyId, player, kind);
-  if (block === 'ended') return { ok: false, error: 'notFound' };
-  if (block === 'alreadyOpen' || block === 'alreadyAsked') return { ok: false, error: 'alreadyOpen' };
-  if (block !== null) return { ok: false, error: 'notAllowed' };
+  if (block !== null) return refusalOf(block);
   const company = w.companies[companyId]!;
   let payload: Record<string, number> = {};
   if (kind === 'dividend') payload = { total: proposedDividend(w, company) };

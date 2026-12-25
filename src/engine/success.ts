@@ -10,7 +10,7 @@ import { holdersOf } from './captable';
 import { isKin } from './people';
 import { playerEscrow } from './playerBooks';
 import { netWorth } from './rankings';
-import { directorsOf, seatOf } from './roles';
+import { directorsOf } from './roles';
 import { ABILITIES } from './types';
 import type { Ability, Cents, Company, Day, Id, World } from './types';
 
@@ -30,7 +30,7 @@ interface AtTheTop {
 function atTheTop(c: Company): AtTheTop[] {
   const found: AtTheTop[] = [{ personId: c.ceoId, ability: 'lead', share: 1, sinceDay: c.ceoSinceDay }];
   const chairId = c.board?.chairId ?? null;
-  if (chairId !== null) found.push({ personId: chairId, ability: 'lead', share: CHAIR_SHARE, sinceDay: seatOf(c, chairId)!.sinceDay });
+  if (chairId !== null) found.push({ personId: chairId, ability: 'lead', share: CHAIR_SHARE, sinceDay: c.board!.chairSinceDay! });
   for (const ability of ABILITIES) {
     const exec = ability === 'lead' ? null : c.execs[ability];
     if (exec !== null) found.push({ personId: exec.personId, ability, share: 1, sinceDay: exec.sinceDay });

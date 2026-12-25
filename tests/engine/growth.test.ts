@@ -137,7 +137,8 @@ describe('experience', () => {
     for (let i = 0; i < 100; i++) setChair(w, c, i % 2 === 0 ? other : one);
     expect(nowOf(w, one)).toBe(0.4);
     yearAtWork(w);
-    expect(nowOf(w, one)).toBeCloseTo(0.42, 9);
+    // A year of a seat, and the last month of it as the Chair they are again: never more.
+    expect(nowOf(w, one)).toBeCloseTo(0.4 + 0.4 * (0.02 + 0.03 * 31 / 365), 4);
     expect(nowOf(w, other)).toBeCloseTo(0.408, 9);
   });
 
@@ -262,6 +263,7 @@ describe('a company that grew', () => {
     const [chair, director] = [rising(w, 0.4, 0.5).id, rising(w, 0.4, 0.5).id];
     mkBoard(w, c, [chair, director], chair);
     for (const seat of c.board!.seats) seat.sinceDay = c.ceoSinceDay;
+    c.board!.chairSinceDay = c.ceoSinceDay;
     stepSuccessYear(w);
     AREAS.forEach((area, i) => {
       expect(maxOf(w, execs[i]!, area), area).toBeCloseTo(0.85, 9);

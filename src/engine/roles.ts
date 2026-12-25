@@ -129,6 +129,10 @@ function creditFrom(w: World, { personId, companyId, kind, area, sinceDay }: Rol
   if (kind === 'cLevel') {
     learn(w, personId, area!, part * experienceY.cLevel);
     learn(w, personId, 'lead', part * experienceY.cLevelLead);
+  } else if (kind === 'chair') {
+    // They may have sat there long before they chaired: until then it taught what a seat does.
+    const chaired = Math.min(days, w.day - (c?.board?.chairSinceDay ?? sinceDay)) / days;
+    learn(w, personId, 'lead', part * (chaired * experienceY.chair + (1 - chaired) * experienceY.director));
   } else if (kind !== 'shareholder') learn(w, personId, 'lead', part * experienceY[kind]);
   if (kind !== 'ceo' || c === undefined) return;
   for (const covered of ABILITIES) {

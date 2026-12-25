@@ -14,13 +14,14 @@ import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Command, World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
+import { moves as chair } from './fuzz/chair';
 import { moves as proposals } from './fuzz/proposals';
 import { moves as trades } from './fuzz/trades';
 import { moves as votes } from './fuzz/votes';
 import { PLAYER } from './helpers';
 
 /** What the player does each day, in this order: a new kind of command joins with a file of its own in `fuzz/`. */
-const TOPICS = [votes, trades, proposals];
+const TOPICS = [votes, trades, proposals, chair];
 
 /** Plays `days` days; returns how many commands of each kind were carried out, and what the player ended with. */
 function play(seed: number, days: number) {
@@ -66,6 +67,13 @@ describe('invariants hold after every command', () => {
     }
     expect(boardVotes).toBeGreaterThan(10);
     expect(withDelegates).toBeGreaterThan(0);
+  }, 300_000);
+
+  it('on the boards where the player sits: standing, naming, putting off, ordering, leaving', () => {
+    const { done } = play(701, 500);
+    for (const c of ['standForChair', 'proposeMotion', 'deferItem', 'orderItems', 'leaveSeat'] as const) {
+      expect(done[c] ?? 0, c).toBeGreaterThan(0);
+    }
   }, 300_000);
 
   it('and the same commands give the same world', () => {

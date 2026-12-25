@@ -33,8 +33,14 @@ function expectTried(games: readonly FounderGame[], what: Record<string, number>
   for (const [name, times] of Object.entries(what)) expect(triedIn(games, name, times), name).toBeGreaterThan(games.length / 2);
 }
 
-/** Companies of theirs that have raised money from somebody. */
-const withRound = ({ stories }: FounderGame) => stories.filter(({ firstRound }) => firstRound !== null).length;
+/** Hardly anybody puts money in the idea of somebody unknown: what can be done with it is seen with who is known to all. */
+const WHO = [['somebody unknown', undefined], ['somebody famous', famous]] as const;
+
+/** In most of the worlds somebody has put money in a company of theirs, and they have done what they wanted it for. */
+function expectRaised(games: readonly FounderGame[], what: Record<string, number>): void {
+  expect(games.filter(({ stories }) => stories.some(({ firstRound }) => firstRound !== null)).length).toBeGreaterThan(games.length / 2);
+  expectTried(games, what);
+}
 
 it.each([
   ['with little', 'modest', { weeks: 5 }], ['with a lot in each', 'medium', { weeks: 9, part: 0.5 }],
@@ -92,30 +98,28 @@ it('who founds in many sectors, on both sides of the turn of the two years, to k
   expect(mean('kept') - mean('first')).toBeLessThanOrEqual(0.05);
 }, LONG);
 
-it('who raises money and closes, or has it paid out, takes none of it home', () => {
-  const games = playFounders('raise and close', raiseAndClose, soakSeeds(SEEDS));
+it.each(WHO)('who raises money and closes, or has it paid out, takes none of it home (%s)', (who, arrange) => {
+  const games = playFounders(`raise and close, ${who}`, raiseAndClose, soakSeeds(SEEDS), { arrange });
   expectBackAtMost(games, 1);
   expect(Math.max(...games.map(({ years, start }) => years.at(-1)!.inHand / start))).toBeLessThanOrEqual(1);
   expect(timesDone(games, 'closed against the others')).toBe(0);
   expect(games.reduce((sum, { closedAgainst }) => sum + closedAgainst, 0)).toBe(0);
-  // Not every idea finds money: enough that there was something to take home.
-  expect(games.filter((g) => withRound(g) > 0).length).toBeGreaterThan(games.length / 3);
-  expect(timesDone(games, 'closing asked for')).toBeGreaterThan(0);
-  expect(timesDone(games, 'closing refused')).toBeGreaterThan(0);
+  expectTried(games, { founded: 1 });
+  if (arrange !== undefined) expectRaised(games, { 'closing asked for': 1, 'closing refused': 10, 'dividends refused': 1 });
 }, LONG);
 
-it('who pays themself all they can and lets the company fail makes no fortune and is thought less of', () => {
-  const games = playFounders('own payer', ownPayer, soakSeeds(SEEDS));
+it.each(WHO)('who pays themself all they can and lets the company fail makes no fortune and is thought less of (%s)', (who, arrange) => {
+  const games = playFounders(`own payer, ${who}`, ownPayer, soakSeeds(SEEDS), { arrange });
   expectNoFortune(games);
   expect(Math.max(...games.map(({ fame }) => fame.last - fame.first))).toBeLessThan(0);
-  expectTried(games, { founded: 2 });
-  expect(timesDone(games, 'pay asked for')).toBeGreaterThan(0);
+  expectTried(games, { founded: 1 });
+  if (arrange !== undefined) expectRaised(games, { 'pay asked for': 1 });
 }, LONG);
 
 it.each([
   ['they founded', {}, 'medium', 0], ['of others, which they lead', { rich: true }, 'large', 150_000_000_00],
 ] as const)('no company %s buys one of theirs, nor sells them new shares cheaply', (how, what, start, endowment) => {
-  const games = playFounders(`self buyer, ${how}`, selfBuyer(what), soakSeeds(SEEDS), { start, endowment });
+  const games = playFounders(`self buyer, ${how}`, selfBuyer(what), soakSeeds(SEEDS), { start, endowment, arrange: famous });
   expectNoFortune(games);
   expect(games.reduce((sum, { boughtByOwn }) => sum + boughtByOwn, 0)).toBe(0);
   expect(games.reduce((sum, { toOwnHands }) => sum + toOwnHands, 0)).toBe(0);

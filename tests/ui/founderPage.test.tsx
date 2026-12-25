@@ -155,6 +155,18 @@ describe('the logo of a founded company', () => {
   });
 });
 
+test('who has led only companies just born reads why nobody offers them another', async () => {
+  const words = 'Hai guidato solo aziende appena nate';
+  for (const ledOnlyNewborn of [true, false]) {
+    const { asked } = game();
+    useStore.setState({ screen: 'career' });
+    render(<App />);
+    await answerAll(asked, { rules: RULES, career: { ...CAREER, ledOnlyNewborn } });
+    expect(screen.getByTestId('job-search').textContent!.includes(words)).toBe(ledOnlyNewborn);
+    cleanup();
+  }
+});
+
 describe('what a founder reads on the page', () => {
   const open = async (company: CompanyView) => {
     const client = game([], company);

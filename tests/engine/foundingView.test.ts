@@ -8,7 +8,7 @@ import { serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
 import type { Command, Company, SavedShape, World } from '../../src/engine/types';
 import { companyView, foundingView, leadersView, marksView, portfolioView } from '../../src/engine/views';
-import type { CompanyView, FoundingView, LeaderView, MarksView, MoneyMonthsView } from '../../src/engine/viewTypes';
+import type { CareerView, CompanyView, FoundingView, LeaderView, MarksView, MoneyMonthsView } from '../../src/engine/viewTypes';
 import { createSimHandler } from '../../src/worker/handler';
 import { addFounded, smallWorld, withPlayer } from './helpers';
 
@@ -266,6 +266,13 @@ describe('what the founder then does, as the interface asks it', () => {
     expect(ask<CompanyView>('company', companyId)).toMatchObject({ status: 'ended', founded: null });
     expect(ask<MarksView>('marks', companyId - 1).companies.find(([id]) => id === companyId)![3]).toEqual(other);
     expect(command({ c: 'setLogo', companyId, logo: null })).toEqual({ ok: false, error: 'notFound' });
+  });
+
+  it('who has led nothing but what they founded is told so, and not who has led nothing', () => {
+    const { ask, found } = founded();
+    expect(ask<CareerView>('career').ledOnlyNewborn).toBe(false);
+    found({ lead: null });
+    expect(ask<CareerView>('career').ledOnlyNewborn).toBe(true);
   });
 
   it('they are told at once that leading it too is more than they can follow', () => {

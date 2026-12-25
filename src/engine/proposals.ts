@@ -4,7 +4,7 @@
  * is an item the board discusses at its next meeting.
  */
 import { nextQuarterStart } from './calendar';
-import { castVote, canPropose, isDecidingExit, openMotion, pendingMotions, weightOf } from './governance';
+import { castVote, canPropose, isConflicted, isDecidingExit, openMotion, pendingMotions, weightOf } from './governance';
 import { dividendOf, dividendPerShare, dividendReserve } from './lifecycle';
 import { balance } from './ledger';
 import { isRaising } from './rounds';
@@ -63,7 +63,7 @@ function wasRefusedACourse(w: World, companyId: Id, holderId: Id): boolean {
 }
 
 /** `course`: for a change of course, the one asked for (an index): another course was not rejected. */
-function rejectedLately(w: World, companyId: Id, kind: MotionKind, course?: number): boolean {
+export function rejectedLately(w: World, companyId: Id, kind: MotionKind, course?: number): boolean {
   return w.motionIds.some((id) => {
     const m = w.motions[id]!;
     return m.companyId === companyId && m.kind === kind && isFreshRejection(w, m)
@@ -87,7 +87,7 @@ export function recentRejections(w: World): RecentRejections {
 }
 
 /** Whether a dividend was approved in the last year, by the board or the shareholders, whoever proposed it. */
-function hadDividendLately(w: World, companyId: Id): boolean {
+export function hadDividendLately(w: World, companyId: Id): boolean {
   return w.motionIds.some((id) => {
     const m = w.motions[id]!;
     return m.companyId === companyId && m.kind === 'dividend' && m.status === 'passed'
@@ -241,11 +241,13 @@ function refusalOf(block: ProposalBlock): CommandResult {
   return { ok: false, error: block === 'alreadyOpen' || block === 'alreadyAsked' ? 'alreadyOpen' : 'notAllowed' };
 }
 
-/** A director asks the board to change the CEO for somebody they name, one of those who would come this month. */
+/** A director asks the board to change the CEO for somebody they name: one of those who would come this month, or themself. */
 function proposeSuccessor(w: World, player: Id, companyId: Id, successorId: Id): CommandResult {
   const block = successorBlock(w, companyId, player);
   if (block !== null) return refusalOf(block);
-  if (!candidatesFor(w, w.companies[companyId]!, 'ceo', player).includes(successorId)) return { ok: false, error: 'notAllowed' };
+  const company = w.companies[companyId]!;
+  const comes = successorId === player || candidatesFor(w, company, 'ceo', player).includes(successorId);
+  if (successorId === company.ceoId || !comes) return { ok: false, error: 'notAllowed' };
   openProposal(w, companyId, player, 'replaceCeo', { successorId });
   return { ok: true };
 }
@@ -314,12 +316,17 @@ export function proposeCourse(w: World, player: Id, companyId: Id, course: Cours
   const block = courseBlock(w, companyId, player, course);
   if (block === 'alreadyOpen' || block === 'alreadyAsked') return { ok: false, error: 'alreadyOpen' };
   if (block !== null) return { ok: false, error: 'notAllowed' };
+  askCourse(w, player, companyId, course);
+  return { ok: true };
+}
+
+/** Puts to the next meeting of the board another course, having checked that they may ask for it. */
+export function askCourse(w: World, player: Id, companyId: Id, course: Course): void {
   const index = COURSES.indexOf(course);
   // An item the board has opened itself is theirs to see only if they sit there: otherwise theirs joins it, unseen.
   const there = pendingMotions(w, companyId).find((m) => m.kind === 'course' && m.status !== 'rejected');
   const motion = there ?? openMotion(w, companyId, 'course', player, { course: index }, { atNextMeeting: true });
   noteAsked(w, motion, player, index);
-  return { ok: true };
 }
 
 /**
@@ -334,6 +341,12 @@ export function courseBlock(w: World, companyId: Id, holderId: Id, course: Cours
   const company = w.companies[companyId];
   if (company === undefined || !canPropose(w, companyId, holderId)) return 'belowThreshold';
   if (!hasDirectors(company)) return 'noBoard';
+  return courseRefusal(w, company, holderId, course);
+}
+
+/** The same for who may ask for it whatever they hold, where a board decides. */
+export function courseRefusal(w: World, company: Company, holderId: Id, course: Course): Exclude<CourseBlock, 'belowThreshold' | 'noBoard'> | null {
+  const companyId = company.id;
   if (course === company.course) return 'current';
   const pending = pendingMotions(w, companyId).find((m) => m.kind === 'course' && m.status !== 'rejected');
   if (pending !== undefined && !isHiddenFrom(company, pending, holderId)) return 'alreadyOpen';
@@ -356,6 +369,7 @@ export function voteOnMotion(
 ): CommandResult {
   const motion = w.motions[motionId];
   if (motion?.status !== 'open') return { ok: false, error: 'notFound' };
+  if (isConflicted(w, motion, player)) return { ok: false, error: 'conflict' };
   const hasVote = weightOf(w, motion, player) > 0 && w.day >= motion.votingFromDay;
   if (!hasVote || (vote !== 'yes' && vote !== 'no')) return { ok: false, error: 'notAllowed' };
   castVote(w, motionId, player, vote);

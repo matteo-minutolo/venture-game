@@ -15,7 +15,7 @@ import { recordStory } from './story';
 import { hash01 } from './rng';
 import { averageAbility } from './abilities';
 import { areaSkill } from './atWork';
-import { raisesAlone } from './mandate';
+import { raisesAlone, warnOfCash } from './mandate';
 import { ESCROW } from './types';
 import type { Cents, Company, Id, Motion, Round, World } from './types';
 import { companyOf, insertAscending, mulDiv } from './util';
@@ -87,6 +87,14 @@ export function isRaising(w: World, companyId: Id): boolean {
   );
 }
 
+/** Whether investors have turned the company down too lately for it to ask them again. */
+export function failedLately(w: World, c: Company): boolean {
+  return c.lastFailedRoundDay !== null && w.day - c.lastFailedRoundDay < RETRY_DAYS;
+}
+
+/** The least a company may ask investors for. */
+export const leastTarget = (w: World): Cents => MIN_TARGET_TICKETS * w.pack.params.minTicketFloor;
+
 /**
  * Opens a motion for a capital increase if the company is running out of cash,
  * unless its shareholders are deciding on a sale or a listing, or investors have
@@ -94,9 +102,12 @@ export function isRaising(w: World, companyId: Id): boolean {
  * player leads it and has kept the matter to themself.
  */
 export function maybeProposeRound(w: World, c: Company): Motion | null {
-  if (!raisesAlone(w, c)) return null;
-  if (c.lastFailedRoundDay !== null && w.day - c.lastFailedRoundDay < RETRY_DAYS) return null;
-  const { roundRunwayTriggerMonths, roundTargetMonths, minTicketFloor } = w.pack.params;
+  if (!raisesAlone(w, c)) {
+    warnOfCash(w, c);
+    return null;
+  }
+  if (failedLately(w, c)) return null;
+  const { roundRunwayTriggerMonths, roundTargetMonths } = w.pack.params;
   // Before its first month a new idea has no history: its costs are its burn.
   const isNewIdea = c.stage === 'idea' && c.history.length === 0 && c.costsM > 0;
   const burn = isNewIdea ? c.costsM : monthlyBurn(c);
@@ -105,7 +116,7 @@ export function maybeProposeRound(w: World, c: Company): Motion | null {
   if (c.listed && annualProfit(c) > 0) return null;
   if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return null;
 
-  const wanted = Math.max(burn * roundTargetMonths, minTicketFloor * MIN_TARGET_TICKETS);
+  const wanted = Math.max(burn * roundTargetMonths, leastTarget(w));
   const targetAmount = Math.round(wanted / CENTS_PER_EURO) * CENTS_PER_EURO;
   return openMotion(w, c.id, 'capitalIncrease', null, { targetAmount });
 }

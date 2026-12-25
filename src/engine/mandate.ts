@@ -14,7 +14,7 @@ import { isReadyToList } from './listed';
 import { askedPerShare, canPayAsked, isBuyer, isPossibleTarget, openAcquisitionVote } from './mna';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { cancelPendingOn } from './pending';
-import { askCourse, courseRefusal, hadDividendLately, rejectedLately } from './proposals';
+import { askCourse, courseRefusal, hadDividendLately, hasUnseen, putToOthers, rejectedLately } from './proposals';
 import { hasDirectors, seatOf } from './roles';
 import { failedLately, hasOpenRound, isRaising, leastTarget, openRound } from './rounds';
 import { candidatesFor, hireExec, mayChangeCourse, setCourse, vacate } from './team';
@@ -32,6 +32,9 @@ const isPositiveInteger = (n: number) => Number.isSafeInteger(n) && n > 0;
 /** With fewer months of cash, a company is about to run out: its board votes on new capital at once, without waiting for the next meeting. */
 const URGENT_RUNWAY_MONTHS = 6;
 
+/** Whether a request for new capital is voted at once. */
+export const isUrgent = (w: World, c: Company): boolean => runwayMonths(w, c) < URGENT_RUNWAY_MONTHS;
+
 /** What the head of finance may ask for besides the CEO. */
 const OF_FINANCE: readonly Power[] = ['round', 'dividend'];
 /** What the board decides, where one sits. */
@@ -48,6 +51,9 @@ function blockOfRole(c: Company, personId: Id, power: Power): PowerBlock | null 
 /** Whether a motion of that kind awaits its outcome in the company. */
 const isPending = (w: World, c: Company, kind: MotionKind) =>
   pendingMotions(w, c.id).some((m) => m.kind === kind && m.status !== 'rejected');
+
+/** Whether the company is asking for new capital, as far as that person can see: not what a board where they do not sit is discussing. */
+const isSeenRaising = (w: World, c: Company, personId: Id) => isRaising(w, c.id) && !hasUnseen(w, c, 'capitalIncrease', personId);
 
 /** Whether the person has asked for that in the company, and was answered, as far back as motions are remembered. */
 const wasAnswered = (w: World, c: Company, kind: MotionKind, personId: Id) =>
@@ -91,11 +97,12 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
       return refusals.includes(null) ? null : refusals[0]!;
     }
     case 'round':
-      if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
+      if (isSeenRaising(w, c, personId) || isDecidingExit(w, c.id)) return 'pending';
       if (failedLately(w, c)) return 'cooldown';
       return c.sharesOutstanding > 0 ? null : 'notReady';
     case 'dividend':
-      if (isPending(w, c, 'dividend') || isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
+      if (isPending(w, c, 'dividend') && !hasUnseen(w, c, 'dividend', personId)) return 'pending';
+      if (isSeenRaising(w, c, personId) || isDecidingExit(w, c.id)) return 'pending';
       if (hadDividendLately(w, c.id) || rejectedLately(w, c.id, 'dividend')) return 'cooldown';
       if (c.sharesOutstanding === 0 || annualProfit(c) < c.sharesOutstanding) return 'noProfit';
       return dividendPerShare(w, c, dividendOf(w, c, 1)) > 0 ? null : 'noCash';
@@ -198,13 +205,17 @@ export const keepsPay = (w: World, c: Company): boolean =>
  * it is theirs to decide, it is noted that they have, and whoever calls carries it out.
  */
 function isPutToOthers(
-  w: World, c: Company, personId: Id, kind: MotionKind, payload: Record<string, number>, isUrgent = false,
+  w: World, c: Company, personId: Id, kind: MotionKind, payload: Record<string, number>, atOnce = false,
 ): boolean {
   if (c.board === null && c.ceoId === personId) {
     noteDecision(w, c, kind, personId, payload);
     return false;
   }
-  const motion = openMotion(w, c.id, kind, personId, payload, { atNextMeeting: !isUrgent });
+  if (kind === 'capitalIncrease' || kind === 'dividend') {
+    putToOthers(w, c.id, personId, kind, payload, { atNextMeeting: !atOnce });
+    return true;
+  }
+  const motion = openMotion(w, c.id, kind, personId, payload, { atNextMeeting: !atOnce });
   if (kind === 'acquire') {
     // Whoever has asked for it knows of it, even with no seat in that room.
     motion.playerKnows = true;
@@ -278,7 +289,7 @@ function askForRound(w: World, player: Id, c: Company, targetAmount: Cents, pric
   if (!isWithin(pricePerShare, price) || !isWithin(targetAmount, target) || targetAmount < pricePerShare) return refuse('outOfRange');
   const wasBelow = isBelow(w, player, c, pricePerShare);
   const payload = { targetAmount, pricePerShare, askedBy: player, ...(wasBelow && { wasBelow: 1 }) };
-  if (!isPutToOthers(w, c, player, 'capitalIncrease', payload, runwayMonths(w, c) < URGENT_RUNWAY_MONTHS)) {
+  if (!isPutToOthers(w, c, player, 'capitalIncrease', payload, isUrgent(w, c))) {
     noteAsked(w, c, openRound(w, c.id, targetAmount, pricePerShare), player, w.day, wasBelow);
   }
   return OK;

@@ -124,6 +124,15 @@ function isHiddenFrom(c: Company, m: Motion, holderId: Id): boolean {
   return m.body === 'board' && seatOf(c, holderId) === null;
 }
 
+/**
+ * Whether an item of that kind is on the table of the board that this person cannot see, and has not
+ * asked for: they are answered as if it were not there, and what they ask for joins it (`putToOthers`).
+ */
+export function hasUnseen(w: World, c: Company, kind: MotionKind, personId: Id): boolean {
+  return pendingMotions(w, c.id).some((m) => m.kind === kind && m.status === 'open' && isHiddenFrom(c, m, personId)
+    && m.proposerId !== personId && !hasAsked(w, m, personId));
+}
+
 /** Whether the motion is one the holder has asked a board for: only the player's requests are noted. */
 function hasAsked(w: World, m: Motion, holderId: Id): boolean {
   return m.asked !== undefined && holderId === w.playerId;
@@ -211,7 +220,21 @@ export function openProposal(
 }
 
 /**
- * Notes on an item of a board that the player has asked for it as a shareholder, so
+ * Puts to who decides it what somebody asks for with the post they have in the company, having checked
+ * that they may. As for a shareholder, it joins an item of that kind that the board already has, and
+ * they are told the same as if it were their own.
+ */
+export function putToOthers(
+  w: World, companyId: Id, personId: Id, kind: MotionKind, payload: Record<string, number>, o: { atNextMeeting: boolean },
+): Motion {
+  const there = pendingMotions(w, companyId).find((m) => m.kind === kind && m.status !== 'rejected');
+  const motion = there ?? openMotion(w, companyId, kind, personId, payload, o);
+  noteAsked(w, motion, personId);
+  return motion;
+}
+
+/**
+ * Notes on an item of a board that the player has asked for it, as a shareholder or for their post, so
  * that they are shown their request while it waits and are not let ask again: whether
  * the item is theirs or one the board already had, which they are not told.
  */

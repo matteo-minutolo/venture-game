@@ -1,6 +1,7 @@
 /** The votes: what each item says to the observer, which wait for them, and what they may propose. */
 import { isoFromDay, nextQuarterStart } from '../calendar';
 import { companiesOf, stake } from '../captable';
+import { deferralOf } from '../chair';
 import {
   asksPlayer, awaitsPlayer, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, namesFormerCeo,
   outcomeWithout, pendingMotions, THRESHOLDS, weightOf,
@@ -73,6 +74,12 @@ function termsOf(w: World, m: Motion, myShares: number): MotionView['summary'] {
     }
     case 'ceoPay':
       return { payM: m.payload.payM! };
+    case 'replaceCeo': {
+      // Whom they would appoint, if the item names somebody.
+      const { successorId } = m.payload;
+      const successorName = successorId === undefined ? null : personName(w, successorId);
+      return successorId === undefined || successorName === null ? {} : { successorId, successorName };
+    }
     case 'electChair':
     case 'appointIndependent':
     case 'revokeIndependent': {
@@ -219,8 +226,8 @@ export function motionView(w: World, obs: Id, m: Motion): MotionView {
       : null,
     // That it is held says that the board is voting: for who sits there.
     heldForBoardVote: seats.some(({ personId, holderId }) => personId === obs || holderId === obs) && isHeldForBoardVote(w, m),
-    // STUB Task 8
-    deferral: null,
+    // The Chair's alone: nobody else is told whether it could be put off.
+    deferral: isOpen && isBoard && company?.board?.chairId === obs ? deferralOf(w, m, obs) : null,
   };
 }
 

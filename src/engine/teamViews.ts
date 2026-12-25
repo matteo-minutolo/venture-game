@@ -188,6 +188,13 @@ export function personView(w: World, obs: Id, personId: Id): PersonView | null {
   };
 }
 
+/** The post somebody is known for: the first in which they work for a company, or else their first seat; null without any. */
+export function mainPostOf(w: World, id: Id): FameRow['post'] {
+  const roles = rolesOf(w, id).filter(({ companyId }) => w.companies[companyId] !== undefined);
+  const post = roles.find(({ kind }) => OPERATIVE.includes(kind)) ?? roles[0];
+  return post === undefined ? null : { kind: post.kind, companyId: post.companyId, companyName: w.companies[post.companyId]!.name };
+}
+
 /**
  * The living by fame, most famous first. By the stars everybody sees, and by ascending
  * id among those with as many: an order by the figure behind the stars would tell more
@@ -200,14 +207,12 @@ export function fameRankingView(w: World, obs: Id, n: number): FameRankingView {
     .sort((a, b) => b.stars - a.stars || a.id - b.id);
   const rowAt = (i: number): FameRow => {
     const { id, stars } = all[i]!;
-    const roles = rolesOf(w, id).filter(({ companyId }) => w.companies[companyId] !== undefined);
-    const post = roles.find(({ kind }) => OPERATIVE.includes(kind)) ?? roles[0];
     return {
       rank: i + 1,
       id,
       name: personName(w, id)!,
       fameStars: stars,
-      post: post === undefined ? null : { kind: post.kind, companyId: post.companyId, companyName: w.companies[post.companyId]!.name },
+      post: mainPostOf(w, id),
       isPlayer: id === w.playerId,
     };
   };

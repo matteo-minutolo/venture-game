@@ -113,6 +113,23 @@ test('a file is loaded, told with its values and what the game makes of them, an
   expect(await listPacks()).toEqual([]);
 });
 
+test('says how many logos were left out, one or more, and which companies take the names', async () => {
+  /** Trusts one picture and no other. */
+  const drawOne = () => {
+    let drawn = 0;
+    return async () => (drawn++ === 0 ? draw() : null);
+  };
+  await importPack(fileOf({ id: 'uno', title: 'Uno', companies: [company(0), company(1)], people: [] }), drawOne());
+  await importPack(fileOf({ id: 'due', title: 'Due', companies: [company(0), company(1), company(2)], people: [] }), drawOne());
+  await openNewGame();
+  fireEvent.click(radio('Uno'));
+  const cards = screen.getAllByTestId('world').map((card) => card.textContent!);
+  expect(cards.find((card) => card.startsWith('Uno'))).toContain('loghi: 1 (1 scartato) ·');
+  expect(cards.find((card) => card.startsWith('Due'))).toContain('loghi: 1 (2 scartati) ·');
+  // As they are given: see `gives the largest names of a sector to its largest companies, listed ones first`.
+  expect(cards.find((card) => card.startsWith('Uno'))).toContain('In ogni settore i nomi vanno prima alle aziende in borsa, poi alle più grandi');
+});
+
 test('a world takes the place of another, even with an id of its own', async () => {
   await importPack(fileOf(), draw);
   await importPack(fileOf({ id: 'altro', title: 'Altro mondo' }), draw);

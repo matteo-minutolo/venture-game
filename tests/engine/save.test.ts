@@ -115,6 +115,44 @@ describe('serialize / deserialize', () => {
     }
   });
 
+  describe('refuses a number no game can come to, on opening and before saving', () => {
+    const world = busyWorld();
+    const good = serialize(world);
+    const sector = pack.sectors[0]!.id;
+    const listed = Object.values(world.companies).find((c) => c.listed)!.id;
+    const lastId = Math.max(...Object.keys(world.motions).map(Number));
+    it.each<[string, (w: World, value: number) => void, number[], number[]]>([
+      ['price', (w, x) => (w.companies[listed]!.price = x), [-1, 0], [1]],
+      ['employees', (w, x) => (w.companies[listed]!.employees = x), [-1, -1_000_000], [0]],
+      ['quality', (w, x) => (w.companies[listed]!.quality = x), [-0.01, 1.01, 1e9], [0.02, 0.98]],
+      ['salary', (w, x) => (w.player!.salaryM = x), [-1], [0]],
+      ['lifestyle', (w, x) => (w.player!.lifestyle = x as 0), [-1, 0.5, 3], [0, 1, 2]],
+      ['sentiment', (w, x) => (w.macro.sentiment = x), [-1.01, 1.01, 1e9], [-1, 1]],
+      ['growth', (w, x) => (w.markets[sector]!.growth = x), [-1.01, 1.01, 1e9], [-1, 1]],
+      ['size', (w, x) => (w.markets[sector]!.size = x), [-1, -1_000_000], [1]],
+      ['scale', (w, x) => (w.scale = x), [101, 1e12], [0.02, 25, 100]],
+      ['next id', (w, x) => (w.nextId = x), [0, 10, lastId], [world.nextId, world.nextId + 5]],
+    ])('%s', (named, spoil, impossible, possible) => {
+      for (const value of impossible) {
+        const w = JSON.parse(JSON.stringify(world)) as World;
+        spoil(w, value);
+        expect(problemsInSave(w), `${value}`).toEqual([expect.stringContaining(named)]);
+        const error = errorOf(serialize(w));
+        expect(error).toMatchObject({ code: 'invalid', details: [expect.stringContaining(named)] });
+      }
+      for (const value of possible) {
+        const w = deserialize(good);
+        spoil(w, value);
+        expect(problemsInSave(w), `${value}`).toEqual([]);
+        expect(() => deserialize(serialize(w))).not.toThrow();
+      }
+    });
+
+    it('and does not make a world of a size it would not open', () => {
+      expect(() => createWorld(pack, { seed: 1, scale: 101 })).toThrow(RangeError);
+    });
+  });
+
   it('refuses to save whatever would not open, for every number in a world, an old one included', () => {
     const w = busyWorld();
     // What only the later decades write.

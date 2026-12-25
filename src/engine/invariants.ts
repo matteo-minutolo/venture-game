@@ -10,7 +10,7 @@ import { MAX_NET_WORTH_POINTS } from './player';
 import { MAX_STORY } from './story';
 import { attentionOf, compareRoles, rolesOf } from './roles';
 import { escrowExpected } from './rounds';
-import { COURSES, ESCROW, PUBLIC } from './types';
+import { COURSES, ESCROW, MAX_SCALE, PUBLIC } from './types';
 import type { Board, Company, ExecArea, Id, Motion, Role, RoleKind, SeatKind, World } from './types';
 
 /** The smallest board the game knows. */
@@ -52,6 +52,15 @@ function checkIds(report: Report, what: string, ids: Id[], record: Record<Id, un
   if (!isAscending(ids)) report(`${what} is not ascending`);
   for (const id of ids) if (record[id] === undefined) report(`${what} lists missing ${id}`);
   if (ids.length !== Object.keys(record).length) report(`${what} does not list everything`);
+}
+
+/** The next id is above every one there is, or two things would come to have the same. */
+function checkIdsLeft(w: World, report: Report): void {
+  let last = 0;
+  const records = [w.persons, w.past, w.families, w.companies, w.tombstones, w.funds, w.rounds, w.motions, w.player?.listings, w.player?.offers, w.player?.bids];
+  for (const record of records) for (const id in record) last = Math.max(last, Number(id));
+  for (const { id } of w.news) last = Math.max(last, id);
+  if (!(w.nextId > last)) report(`the next id is ${w.nextId}, and ${last} is taken`);
 }
 
 function checkCash(w: World, report: Report): void {
@@ -131,6 +140,9 @@ function checkCompany(w: World, c: Company, report: Report): void {
   const { revenueM, costsM, debt, price, sharesOutstanding, employees } = c;
   checkIntegers(report, what, { revenueM, costsM, debt, price, sharesOutstanding, employees });
   checkFinite(report, what, { quality: c.quality, polish: c.polish, marketShare: c.marketShare });
+  if (price !== null && price < 1) report(`${what}: its price is ${price}`);
+  if (employees < 0) report(`${what}: it has ${employees} employees`);
+  if (!(c.quality >= 0 && c.quality <= 1)) report(`${what}: its quality is ${c.quality}`);
   // It is part of the quality, which goes from 0 to 1.
   if (Math.abs(c.polish) > 1) report(`${what}: the work on its product counts ${c.polish}`);
   const { band: [least, most] } = w.pack.params.model.reputation;
@@ -299,6 +311,8 @@ function checkPlayer(w: World, report: Report): void {
   const held = (companyId: Id) => w.companies[companyId]?.shares[playerId] ?? 0;
   const isPrivate = (companyId: Id) => w.companies[companyId]?.listed === false;
   checkIntegers(report, 'player', { salaryM, lossCarry, taxPaidTotal, negativeMonths });
+  if (salaryM < 0) report(`player: the salary is ${salaryM}`);
+  if (![0, 1, 2].includes(player.lifestyle)) report(`player: the lifestyle is ${player.lifestyle}`);
   if (lossCarry < 0) report(`player: lossCarry is ${lossCarry}`);
 
   for (const [id, cost] of Object.entries(costBasis)) {
@@ -352,9 +366,13 @@ function checkInvestors(w: World, report: Report): void {
 }
 
 function checkMarkets(w: World, report: Report): void {
+  if (!(Math.abs(w.macro.sentiment) <= 1)) report(`the sentiment is ${w.macro.sentiment}`);
   for (const [id, { size, growth, heat, mood, index }] of Object.entries(w.markets)) {
     checkIntegers(report, `market of ${id}`, { size });
     checkFinite(report, `market of ${id}`, { growth, heat, mood, index: index.reduce((sum, x) => sum + x, 0) });
+    if (size < 0) report(`market of ${id}: its size is ${size}`);
+    // As much as the pack may say, and it only goes from there towards less.
+    if (Math.abs(growth) > 1) report(`market of ${id}: its growth is ${growth}`);
     if (Math.abs(heat) > 1 || Math.abs(mood) > 1) report(`market of ${id}: heat ${heat}, mood ${mood}`);
   }
 }
@@ -507,6 +525,8 @@ export function checkInvariants(w: World): string[] {
   const problems: string[] = [];
   const report: Report = (problem) => problems.push(problem);
 
+  if (!(w.scale > 0 && w.scale <= MAX_SCALE)) report(`the scale of the world is ${w.scale}`);
+  checkIdsLeft(w, report);
   checkFinite(report, 'macro', { ...w.macro });
   checkMarkets(w, report);
   checkInvestors(w, report);

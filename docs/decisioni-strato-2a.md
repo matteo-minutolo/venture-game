@@ -93,7 +93,15 @@ Sui 30 mondi di lavoro passano 76 controlli su 78. I due mancati riguardano solo
 
 Dopo cinque anni sono entrambi dentro il limite di 3: al massimo 2,10 e 2,14 volte. Il secondo giocatore, se entra all'anno 38, arriva a 2,41. In un'altra serie di sei mondi, il controllo indipendente lo ha visto arrivare a 3,05.
 
-Altri valori passano, ma con poco margine:
+**La prova finale, su 30 mondi mai visti prima (dal 531 al 560):** 74 controlli su 78 nei limiti, nessun blocco, i conti tornano sempre. I quattro fuori superano il limite dal 2 all'8%, meno del 20% che hai deciso di accettare. Sono i risultati del mondo più fortunato, non quelli tipici:
+
+| Giocatore di prova | Risultato migliore | Limite |
+|---|---|---|
+| Compra ogni settimana ciò che costa poco rispetto ai conti | 1,55 volte dopo 2 anni | 1,5 |
+| Compra le aziende le cui vendite crescono di più, in un mondo vecchio (due prove) | 1,57 e 1,62 volte dopo 2 anni | 1,5 |
+| Investe a caso nelle aziende appena nate | 1,53 volte dopo 20 anni | 1,5 |
+
+Sui mondi di lavoro, altri valori passano ma con poco margine:
 
 - **Aziende nuove vive dopo cinque anni**: dal 25,1% al 30%, secondo il mondo; il minimo è 25%.
 - **Investire a caso nelle aziende appena nate**: 1,45 volte dopo 20 anni nel mondo più generoso; il limite è 1,5.

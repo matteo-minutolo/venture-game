@@ -53,11 +53,11 @@ Che cosa provare è in `docs/come-provare.md`.
 ### Che cosa hanno detto le prove
 
 - **Lavorare rende subito, investire bene rende di più dopo.** Con la partenza media, chi lavora e non investe ha circa 3 volte i soldi dopo cinque anni; chi investe con cura 1,2. Dopo vent'anni 8 volte contro 25.
-- **Un posto da dirigente si trova in poche settimane. Guidare un'azienda è più difficile**: ci riescono circa tre giocatori su quattro in vent'anni. Otto di quelle aziende su dieci sono vive due anni dopo.
+- **Un posto da dirigente si trova in poche settimane. Guidare un'azienda è più difficile**: in vent'anni ci riesce tra la metà e i tre quarti dei giocatori di prova. Otto di quelle aziende su dieci sono vive due anni dopo.
 - **Offerte da sole**: una o due l'anno se sei sconosciuto, da quattro a sei con tre stelle di fama.
 - **Imprevisti**: circa tre l'anno nell'azienda che guidi. Nel resto del mondo non spostano quasi niente.
 - **Un gigante che rischia di essere superato cade quasi sempre**, anche se si difende: più di due volte su tre.
-- **I trucchi non rendono.** Due soli superano il limite di guadagno in un mondo, per meno del 10%. Sono scritti nella pagina delle misure, con altri due controlli di poco fuori.
+- **I trucchi non rendono.** Pochi superano il limite di guadagno, in un mondo e per meno del 10%. Sono scritti nella pagina delle misure, con gli altri controlli fuori.
 
 ## Incarichi: decisioni prese al posto tuo
 

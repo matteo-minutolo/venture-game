@@ -121,7 +121,7 @@ test('found: from the portfolio, with who is hired to lead it, and closed by a v
   expect(errors).toEqual([]);
 });
 
-test('found: goes on after a reload, takes on an executive, gets more of the player’s own money, and is closed at once by who has it all', async ({ page }) => {
+test('found: goes on after a reload, gets more of the player’s own money and takes on an executive', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
   await newGame(page, { start: 'medium' });
@@ -151,18 +151,24 @@ test('found: goes on after a reload, takes on an executive, gets more of the pla
   await runUntil(page, '2027-02-15');
   await isSound(page);
 
-  await page.locator('.company-link').first().or(page.getByTestId('company-name')).first().waitFor();
-  const close = button(page, 'Chiudi l’azienda');
-  // An executive may have been given shares: then it takes a vote.
-  if ((await close.count()) === 0) {
-    await expect(page.getByTestId('founder-desk')).toContainText('proponi la liquidazione');
-  } else {
-    const before = inEuros((await page.getByTestId('cash').textContent())!);
-    await confirmAtEverySize(page, close);
-    await expect(page.getByTestId('company-ended')).toBeVisible();
-    expect(inEuros((await page.getByTestId('cash').textContent())!)).toBeGreaterThan(before);
-    expect(await logoOnPage(page)).toBe(logo);
-  }
+  // The executive had a part of the shares kept aside: it is no longer all theirs, and closing takes a vote.
+  await expect(theirs).toContainText('proponi la liquidazione');
+  await expect(button(page, 'Chiudi l’azienda')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('found: who has it all closes it at once, and gets back what is left', async ({ page }) => {
+  const errors = watchErrors(page);
+  await newGame(page, { start: 'medium' });
+  await beginCompany(page, 'Carriera', 'Verde Oro');
+  await finishCompany(page, 'Verde Oro', { euros: 200_000 });
+  const cash = async () => inEuros((await page.getByTestId('cash').textContent())!);
+  const [logo, before] = [await logoOnPage(page), await cash()];
+  await confirmAtEverySize(page, button(page, 'Chiudi l’azienda'));
+  await expect(page.getByTestId('company-ended')).toBeVisible();
+  // Founding cost a twentieth, which does not come back.
+  await expect.poll(cash).toBe(before + 190_000);
+  expect(await logoOnPage(page)).toBe(logo);
   await isSound(page);
   expect(errors).toEqual([]);
 });

@@ -85,7 +85,7 @@ describe('what the player is offered', () => {
     expect(career.offers.map(({ id }) => id)).toEqual([soon.id, late.id]);
     expect(career.offers[1]).toEqual({
       id: late.id, companyId: c.id, companyName: c.name, kind: 'cLevel', area: 'finance', payM: 6_000_00, netM: 6_000_00 - taxOn(w, 6_000_00),
-      sharesPart: 0.005, why: 'vacant', expiresIso: isoFromDay(late.expiresDay), daysLeft: 14,
+      sharesPart: 0.005, sharesLockedUntilIso: isoFromDay(w.day + 365), why: 'vacant', expiresIso: isoFromDay(late.expiresDay), daysLeft: 14,
       preview: { ...jobPreview(w, player, late), limit: w.pack.params.team.attentionLimit },
       sectorId: c.sectorId, stage: 'growth', listed: true, limits: 'window', rivals: null,
     });

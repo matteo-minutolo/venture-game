@@ -237,7 +237,8 @@ export interface Company {
   courseSinceDay: Day;
   /**
    * Shares given to executives with their posts in the last twelve months, oldest first (`team.grantYearlyCap`).
-   * `to` is there only for the player, who gives them back if they leave too soon by choice.
+   * `to` is there only for the player, who gives them back if they leave too soon by choice, and may not sell them
+   * before: theirs are kept as long as they have them, and are only those they still have.
    */
   grants: { day: Day; shares: number; to?: Id }[];
   /** Who holds each first-level post; null while it is empty and the CEO covers it. */
@@ -337,8 +338,8 @@ export interface Application extends PostRef {
   sinceDay: Day;
   /** The day of the answer; for the head of a company that has one, the last on which it still waits for them to go. */
   answersDay: Day;
-  /** The company has said no, and when: it stays here until it may be asked again. Absent while it waits. */
-  refused?: { day: Day; why: RefusalWhy };
+  /** The company has said no, or the player has taken it back, and when: it stays here until it may be asked again. Absent while it waits. */
+  refused?: { day: Day; why: RefusalWhy | 'withdrawn' };
 }
 
 /** What a company led by the player goes on doing by itself. */
@@ -896,6 +897,8 @@ export type ErrorCode =
   | 'buyerShort' | 'insiderPeriod' | 'tooLate' | 'alreadyDeferred' | 'protected'
   /** The post asked for is somebody's, or kept for somebody. */
   | 'postTaken'
+  /** Shares that came with a post, and may not be sold yet. */
+  | 'sharesLocked'
   | PowerBlock;
 
 /**

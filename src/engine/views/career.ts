@@ -58,6 +58,7 @@ function offerViews(w: World, obs: Id, state: PlayerState): JobOfferView[] {
       const { id, kind, area, payM, sharesPart, why, expiresDay } = offer;
       return c === undefined ? [] : [{
         id, companyId: c.id, companyName: c.name, kind, area, payM, netM: netOf(w, payM), sharesPart, why,
+        sharesLockedUntilIso: sharesPart === 0 ? null : isoFromDay(w.day + w.pack.params.jobs.earlyLeaveDays),
         expiresIso: isoFromDay(expiresDay), daysLeft: expiresDay - w.day, preview: previewOf(w, obs, offer),
         sectorId: c.sectorId, stage: c.stage, listed: c.listed, limits: limitsOfPost(c), rivals: rivalsFor(w, c, obs, offer),
       }];

@@ -37,7 +37,7 @@ export function round(change: Partial<RoundView> = {}): RoundView {
 
 export function position(change: Partial<PositionView> = {}): PositionView {
   return {
-    cash: 100_000_00, shares: 0, cost: 0, heldSinceIso: null, heldDays: null, dividends: 0, costDays: null, lossCarry: 0, forSale: 0,
+    cash: 100_000_00, shares: 0, cost: 0, heldSinceIso: null, heldDays: null, dividends: 0, costDays: null, locked: null, lossCarry: 0, forSale: 0,
     buyableToday: 0, sellableToday: 0,
     sellers: [], offers: [], listings: [], ...change,
   };

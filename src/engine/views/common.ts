@@ -4,7 +4,7 @@ import { companiesOf, stake } from '../captable';
 import { mostToSubscribe } from '../inside';
 import { estimate, eyesOn, growthTrend, middle } from '../knowledge';
 import { personName } from '../people';
-import { playerOf } from '../playerBooks';
+import { lockedShares, playerOf } from '../playerBooks';
 import { proRataOf } from '../rounds';
 import { PUBLIC, WORLD } from '../types';
 import type { BuyOffer, Company, Estimate, Id, Listing, PlayerState, Round, SectorPhase, Setback, World } from '../types';
@@ -158,14 +158,16 @@ export function offerView(w: World, o: BuyOffer): OfferView {
 /** Since when the observer has held shares of the company, what they have paid, and how long ago the player paid for them. */
 export function heldFor(
   w: World, obs: Id, state: PlayerState, companyId: Id,
-): Pick<PositionView, 'heldSinceIso' | 'heldDays' | 'dividends' | 'costDays'> {
+): Pick<PositionView, 'heldSinceIso' | 'heldDays' | 'dividends' | 'costDays' | 'locked'> {
   const since = w.heldSince[`${obs}:${companyId}`];
   const paidOn = state.costDay[companyId];
+  const locked = lockedShares(w, companyOf(w, companyId));
   return {
     heldSinceIso: since === undefined ? null : isoFromDay(since),
     heldDays: since === undefined ? null : w.day - since,
     dividends: since === undefined ? 0 : (state.received[companyId]?.net ?? 0),
     costDays: paidOn === undefined ? null : w.day - paidOn,
+    locked: locked === null ? null : { shares: locked.shares, untilIso: isoFromDay(locked.until) },
   };
 }
 

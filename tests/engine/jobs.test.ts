@@ -1,9 +1,9 @@
 /** The posts of the player: offered, asked for, paid, left, and a seat taken back in person. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { seatOf, syncBoard } from '../../src/engine/board';
-import { addMonths, dayFromIso, quarterStart } from '../../src/engine/calendar';
+import { addMonths, dayFromIso, isoFromDay, quarterStart } from '../../src/engine/calendar';
 import { boundUntil } from '../../src/engine/careers';
-import { issueShares, transferShares } from '../../src/engine/captable';
+import { issueShares, multiplyShares, transferShares } from '../../src/engine/captable';
 import { applyCommand } from '../../src/engine/commands';
 import { fameOf } from '../../src/engine/fame';
 import { stepCompanyMonth } from '../../src/engine/financials';
@@ -18,7 +18,8 @@ import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
 import { stepBoardsQuarter } from '../../src/engine/meetings';
 import { payTeamMonth } from '../../src/engine/pay';
-import { stepPlayerMonth } from '../../src/engine/player';
+import { stepPlayerDay, stepPlayerMonth } from '../../src/engine/player';
+import { lockedShares, sellPrivate } from '../../src/engine/playerBooks';
 import { attentionOf, holdsPost, rolesOf } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo, hireExec, stepCoursesQuarter, stepTeamMonth, vacate, wantedCourse } from '../../src/engine/team';
@@ -26,6 +27,8 @@ import { advanceDay, advanceDays } from '../../src/engine/tick';
 import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Command, Company, ExecArea, Id, JobOffer, PostRef, World } from '../../src/engine/types';
 import { teamPayM } from '../../src/engine/valuation';
+import { careerView } from '../../src/engine/views/career';
+import { companyView, dealsView, portfolioView } from '../../src/engine/views';
 import { mkBoard, mkCompany, mkPerson, mkTeam, setSkill, smallWorld, withPlayer } from './helpers';
 
 const OK = { ok: true };
@@ -491,6 +494,19 @@ describe('applications', () => {
     expect(applyCommand(w, { c: 'applyFor', post: ceo(others[2]!) })).toEqual(no('pending'));
     expect(applyCommand(w, { c: 'withdrawApplication', applicationId: applications(w)[0]!.id })).toEqual(OK);
     expect(applyCommand(w, { c: 'withdrawApplication', applicationId: 77_777 })).toEqual(no('notFound'));
+    // It leaves room for another, but that company is not to be asked again for a year.
+    expect(applyCommand(w, { c: 'applyFor', post: ceo(c) })).toEqual(no('cooldown'));
+    expect(applyCommand(w, { c: 'withdrawApplication', applicationId: applications(w)[0]!.id })).toEqual(no('notAllowed'));
+    expect(newsOf(w, 'applicationAnswered')).toEqual([]);
+    expect(careerView(w, player)!.applications.find(({ companyId }) => companyId === c.id)).toMatchObject({
+      answersIso: null, refused: { why: 'withdrawn', againIso: isoFromDay(w.day + 365) },
+    });
+    const later = deserialize(serialize(w));
+    later.day += 365;
+    stepJobsDay(later);
+    expect(applyCommand(later, { c: 'applyFor', post: ceo(later.companies[c.id]!) })).toEqual(OK);
+    expect(applyCommand(w, { c: 'applyFor', post: ceo(others[2]!) })).toEqual(OK);
+    w.player!.applications = {};
     expect(applyCommand(w, { c: 'applyFor', post: exec(c, 'finance') })).toEqual(no('postTaken'));
     expect(applyCommand(w, { c: 'applyFor', post: chair(c) })).toEqual(no('notAllowed'));
     expect(applyCommand(w, { c: 'applyFor', post: seat(c) })).toEqual(no('notAllowed'));
@@ -666,12 +682,115 @@ describe('leaving', () => {
     expect(resignPreview(risen.w, risen.player, ceo(risen.c))!.sharesBack).toBe(risen.given);
     risen.leave();
     expect(risen.c.shares[risen.player]).toBe(risen.given);
+    // Only to keep the game going may they have been sold before: what is left goes back.
     const sold = withShares();
-    transferShares(sold.w, sold.c.id, sold.player, sold.c.ceoId, 2 * sold.given - 1);
+    transfer(sold.w, WORLD, sold.c.ceoId, 1_000_000_000_00, 'seed');
+    sellPrivate(sold.w, sold.c.id, sold.c.ceoId, 2 * sold.given - 1, 1);
     expect(sold.leave()).toEqual(OK);
     expect(sold.c.shares[sold.player]).toBeUndefined();
     expect(sold.w.player!.costBasis).toEqual({});
     expect(checkInvariants(sold.w)).toEqual([]);
+  });
+
+  describe('the shares that came with the post', () => {
+    const list = (c: Company, shares: number): Command => ({ c: 'listForSale', companyId: c.id, shares, pricePerShare: 1 });
+
+    it('are not sold nor offered for a year; the others are free', () => {
+      const { w, c, player, given } = withShares();
+      const until = w.day + 365;
+      expect(lockedShares(w, c)).toEqual({ shares: given, until });
+      expect(applyCommand(w, list(c, given + 1))).toEqual(no('sharesLocked'));
+      expect(applyCommand(w, list(c, 2 * given + 1))).toEqual(no('insufficientShares'));
+      const buyer = mkPerson(w).id;
+      transfer(w, WORLD, buyer, 1_000_000_00, 'seed');
+      const bid = { companyId: c.id, buyerId: buyer, shares: 2 * given, pricePerShare: 1, openedDay: w.day, expiresDay: w.day + 30 };
+      w.player!.bids[800] = { id: 800, ...bid };
+      expect(applyCommand(w, { c: 'acceptBid', bidId: 800, shares: given + 1 })).toEqual(no('sharesLocked'));
+      expect(dealsView(w, player).bids[0]).toMatchObject({ free: given, held: 2 * given, locked: { shares: given, untilIso: isoFromDay(until) } });
+      expect(applyCommand(w, list(c, 1))).toEqual(OK);
+      expect(applyCommand(w, { c: 'acceptBid', bidId: 800, shares: given })).toEqual(no('sharesLocked'));
+      expect(applyCommand(w, { c: 'acceptBid', bidId: 800, shares: given - 1 })).toEqual(OK);
+      expect(lockedShares(w, c)!.shares).toBe(given);
+      // With nothing left that may be sold, a bid has no object.
+      w.player!.listings = {};
+      sellPrivate(w, c.id, buyer, 1, 1);
+      w.player!.bids[801] = { id: 801, ...bid };
+      stepPlayerDay(w);
+      expect(w.player!.bids).toEqual({});
+      expect(deserialize(serialize(w)).companies[c.id]!.grants).toEqual(c.grants);
+      w.day = until - 1;
+      expect(applyCommand(w, list(c, 1))).toEqual(no('sharesLocked'));
+      w.day = until;
+      expect(lockedShares(w, c)).toBeNull();
+      expect(applyCommand(w, list(c, given))).toEqual(OK);
+    });
+
+    it('are said to be locked wherever the player reads of them', () => {
+      const { w, c, player, given } = withShares();
+      const locked = { shares: given, untilIso: isoFromDay(w.day + 365) };
+      expect(portfolioView(w, player).find(({ companyId }) => companyId === c.id)!.locked).toEqual(locked);
+      expect(companyView(w, player, c.id)!.position!.locked).toEqual(locked);
+      const offered = world();
+      empty(offered.w, offered.c, 'finance');
+      offered.w.pack.params.team.grantProbability = 1;
+      untilOffered(offered.w);
+      const view = () => careerView(offered.w, offered.player)!.offers[0]!;
+      expect(view().sharesLockedUntilIso).toBe(isoFromDay(offered.w.day + 365));
+      offers(offered.w)[0]!.sharesPart = 0;
+      expect(view().sharesLockedUntilIso).toBeNull();
+    });
+
+    it('stay locked for who is dismissed, who keeps them even if they come back and then resign', () => {
+      const { w, c, player, given, leave } = withShares();
+      vacate(w, c, 'finance', 'dismissed');
+      expect(lockedShares(w, c)!.shares).toBe(given);
+      expect(applyCommand(w, list(c, given + 1))).toEqual(no('sharesLocked'));
+      w.day += 10;
+      appointCeo(w, c, player, 'dismissed');
+      expect(resignPreview(w, player, ceo(c))!.sharesBack).toBe(0);
+      leave();
+      expect(c.shares[player]).toBe(2 * given);
+      expect(lockedShares(w, c)!.shares).toBe(given);
+    });
+
+    it('are as many more after a split, and follow all the others once the company is listed or sold', () => {
+      const { w, c, player, given } = withShares();
+      multiplyShares(w, c.id, 10);
+      expect(lockedShares(w, c)!.shares).toBe(10 * given);
+      const listed = structuredClone(w);
+      listed.companies[c.id]!.listed = true;
+      expect(lockedShares(listed, listed.companies[c.id]!)).toBeNull();
+      expect(resignPreview(listed, player, exec(c, 'finance'))!.sharesBack).toBe(0);
+      // Sold with all the others to a fund: those they buy after are theirs.
+      const buyer = mkPerson(w).id;
+      transfer(w, WORLD, buyer, 1_000_000_00, 'seed');
+      sellPrivate(w, c.id, buyer, c.shares[player]!, 1);
+      issueShares(w, c.id, player, 50);
+      expect(lockedShares(w, c)).toBeNull();
+    });
+
+    it('never count as the success of who invests, however much they are sold for', () => {
+      const raised = (isGrant: boolean) => {
+        const { w, c, player, given } = withShares();
+        w.pack.params.abilities.grows = true;
+        w.day += 1_000;
+        if (!isGrant) c.grants = [];
+        // One share alone was bought, long ago, and for next to nothing.
+        transferShares(w, c.id, player, c.ceoId, given - 1);
+        w.player!.costBasis[c.id] = 1_00;
+        w.player!.costDay[c.id] = w.day - 1_000;
+        const buyer = mkPerson(w).id;
+        transfer(w, WORLD, buyer, 1_000_000_000_00, 'seed');
+        transfer(w, player, WORLD, balance(w, player), 'living');
+        const sell = (shares: number) => sellPrivate(w, c.id, buyer, shares, Math.ceil(100_000_000_00 / given));
+        sell(given);
+        sell(1);
+        expect(checkInvariants(w)).toEqual([]);
+        return w.persons[player]!.raises !== undefined;
+      };
+      expect(raised(false)).toBe(true);
+      expect(raised(true)).toBe(false);
+    });
   });
 
   it('keeps them after a year, or if it is the company that sends them away', () => {

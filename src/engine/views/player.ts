@@ -1,0 +1,128 @@
+/** What the player has: the top bar, holdings, their own page and the first page. */
+import { isoFromDay } from '../calendar';
+import { companiesOf, stake } from '../captable';
+import { FORCED_SALE_MONTHS } from '../insolvency';
+import { balance } from '../ledger';
+import { age } from '../people';
+import { playerEscrow } from '../playerBooks';
+import type { Estimate, Id, PlayerState, World } from '../types';
+import type { CharacterView, Header, OverviewView, PlayerWarning, PortfolioRow } from '../viewTypes';
+import { heldFor, holdingValue, roundsAwaiting, roundViewsAwaiting, stateOf } from './common';
+import { motionsAwaiting, motionView } from './motions';
+import { newsView } from './news';
+
+/** Days for which the player may be told of rules that have come into their game: several may pass between two looks. */
+const NEW_RULES_DAYS = 30;
+/** News shown on the player's first page. */
+const OVERVIEW_NEWS = 10;
+/** Cash, in escrow too, plus what the observer thinks their holdings are worth. */
+function knownNetWorth(w: World, obs: Id): Estimate {
+  const cash = balance(w, obs) + (obs === w.playerId ? playerEscrow(w) : 0);
+  const total: Estimate = { low: cash, high: cash, exact: true };
+  for (const companyId of companiesOf(w, obs)) {
+    const value = holdingValue(w, obs, w.companies[companyId]!);
+    total.low += value.low;
+    total.high += value.high;
+    total.exact &&= value.exact;
+  }
+  return total;
+}
+
+/** Whether the rules that keep the economy within bounds have begun to come in this month, in a game begun without them. */
+function hasNewRules(w: World): boolean {
+  const { fromDay } = w.pack.params.model.long;
+  return fromDay !== null && w.day >= fromDay && w.day - fromDay <= NEW_RULES_DAYS;
+}
+
+export function headerView(w: World, obs: Id): Header {
+  const pendingRoundIds = roundsAwaiting(w, obs).map((r) => r.id);
+  const today = {
+    dateIso: isoFromDay(w.day),
+    day: w.day,
+    pendingDecisions: motionsAwaiting(w, obs).length + pendingRoundIds.length,
+    pendingRoundIds,
+    pendingBidIds: obs === w.playerId ? [...w.attention.bidIds] : [],
+    gameOver: w.player?.gameOver ?? false,
+    ...(hasNewRules(w) && { newRules: true as const }),
+  };
+  // The observer of a world without a player owns nothing.
+  if (w.persons[obs] === undefined) {
+    const nothing = { low: 0, high: 0, exact: true };
+    return { ...today, cash: 0, netWorth: nothing };
+  }
+  return { ...today, cash: balance(w, obs), netWorth: knownNetWorth(w, obs) };
+}
+
+/** What the observer holds, by ascending company id. */
+export function portfolioView(w: World, obs: Id): PortfolioRow[] {
+  const state = stateOf(w, obs);
+  if (state === null) return [];
+  return companiesOf(w, obs).map((companyId) => {
+    const c = w.companies[companyId]!;
+    const cost = state.costBasis[companyId] ?? 0;
+    const value = holdingValue(w, obs, c);
+    // Shares that cost nothing have no gain in proportion.
+    const gain = (worth: number) => (cost === 0 ? 0 : (worth - cost) / cost);
+    return {
+      companyId,
+      name: c.name,
+      sectorId: c.sectorId,
+      stage: c.stage,
+      listed: c.listed,
+      stake: stake(w, companyId, obs),
+      shares: c.shares[obs]!,
+      cost,
+      ...heldFor(w, obs, state, companyId),
+      value,
+      gainPct: { low: gain(value.low), high: gain(value.high), exact: value.exact },
+    };
+  });
+}
+
+/** Null in a world without a player. */
+export function characterView(w: World, obs: Id): CharacterView | null {
+  const state = stateOf(w, obs);
+  const person = w.persons[obs];
+  if (state === null || person === undefined) return null;
+  const { lifestyle, salaryM, lossCarry, taxPaidTotal, negativeMonths } = state;
+  return {
+    name: `${person.firstName} ${person.lastName}`,
+    age: age(w, person),
+    sex: person.sex,
+    cash: balance(w, obs),
+    netWorth: knownNetWorth(w, obs),
+    lifestyle,
+    salaryM,
+    livingM: w.pack.params.lifestyles[lifestyle],
+    lossCarry,
+    taxPaidTotal,
+    negativeMonths,
+  };
+}
+
+/** Month by month as long as every month is kept; then a point a year, from the beginning, and that of today. */
+function worthSeries({ netWorthHistory, longWorth }: PlayerState): PlayerState['netWorthHistory'] {
+  const oldest = netWorthHistory[0];
+  if (oldest === undefined || longWorth[0] === undefined || longWorth[0].day >= oldest.day) return netWorthHistory;
+  const latest = netWorthHistory.at(-1)!;
+  return latest.day === longWorth.at(-1)!.day ? longWorth : [...longWorth, latest];
+}
+
+export function overviewView(w: World, obs: Id): OverviewView {
+  const state = stateOf(w, obs);
+  if (state === null) return { netWorthSeries: [], pending: [], pendingRounds: [], news: [], warnings: [] };
+  const warnings: PlayerWarning[] = [];
+  if (balance(w, obs) < 0) {
+    warnings.push('negativeCash');
+    if (state.negativeMonths >= FORCED_SALE_MONTHS - 1) warnings.push('forcedSaleNext');
+  }
+  return {
+    netWorthSeries: worthSeries(state).map(({ day, value }) => ({
+      dateIso: isoFromDay(day), value,
+    })),
+    pending: motionsAwaiting(w, obs).map((m) => motionView(w, obs, m)),
+    pendingRounds: roundViewsAwaiting(w, obs),
+    news: newsView(w, obs, 0, OVERVIEW_NEWS, true).rows,
+    warnings,
+  };
+}

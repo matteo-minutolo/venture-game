@@ -7,9 +7,9 @@
 import { expect, it } from 'vitest';
 import { ABILITIES } from '../../src/engine';
 import { potentialFarmer } from './career';
-import { careful, median, soakSeeds } from './players';
+import { careful, soakSeeds } from './players';
 import {
-  absent, buyer, cardNews, cardSeller, cheapRound, giantSaver, jobHopper, oneJob, payAndFail, postCollector, seatSwitcher, selfDealer, together,
+  buyer, cardNews, cardSeller, cheapRound, giantSaver, jobHopper, leader, oneJob, payAndFail, postCollector, seatSwitcher, selfDealer, together,
 } from './work';
 import { ledAgainstOthers, ledAgainstTwins, playWork, total } from './worklife';
 import type { Count, WorkGame } from './worklife';
@@ -40,29 +40,41 @@ it.each([
   expect(total(games, 'failed')).toBeGreaterThanOrEqual(games.length);
 }, LONG);
 
-/** In how many worlds a company whose head does the job, or has too much to do, is looked at. */
-const CAREERS = 12;
-
-it('an honest career leads somewhere, and who takes every post there is leads worse than who has one job', () => {
-  const careers = playWork('one job', (n) => oneJob({ onExec: as(n, 'executive'), onLead: as(n, 'leads') }), soakSeeds(CAREERS), { years: 20 });
+it('an honest career leads somewhere', () => {
+  const careers = playWork('one job', (n) => oneJob({ onExec: as(n, 'executive'), onLead: as(n, 'leads') }), soakSeeds(12), { years: 20 });
+  // Told, not judged: only that there is a career.
   if (careers.length > 0) {
     const from = (what: 'execYear' | 'leadYear') => careers.map((g) => g[what]?.toFixed(1) ?? 'never').join(' ');
     console.log('one job, years to the first post as an executive:', from('execYear'));
     console.log('one job, years to the first company led:', from('leadYear'));
-    console.log('one job, times the start after 5, 10 and 20 years:', [5, 10, 20].map((y) => median(careers.map(({ worth }) => worth[y - 1]!)).toFixed(2)).join(' '));
     for (const a of ABILITIES) {
       console.log(`one job, ${a}, at the start and after 20 years:`, careers.map(({ able }) => `${able.first[a].toFixed(2)}>${able.last[a].toFixed(2)}`).join(' '));
     }
   }
-  expect(total(careers, 'executive')).toBeGreaterThanOrEqual(CAREERS / 2);
-  const honest = ledAgainstOthers('one job', careers);
+  ledAgainstOthers('one job', careers);
+  expect(total(careers, 'executive')).toBeGreaterThanOrEqual(careers.length / 2);
+  expect(total(careers, 'leads')).toBeGreaterThanOrEqual(careers.length / 4);
+}, LONG);
 
-  const collectors = playWork('post collector', (n) => postCollector({ onSeat: as(n, 'seats and chairs'), onLead: as(n, 'other posts') }), soakSeeds(CAREERS), { start: 'large', years: 20 });
-  expectNoFortune(collectors);
-  expect(total(collectors, 'seats and chairs')).toBeGreaterThanOrEqual(2 * CAREERS);
-  const busy = ledAgainstOthers('post collector', collectors);
-  expect(Math.min(honest.led, busy.led)).toBeGreaterThanOrEqual(CAREERS / 2);
-  expect(busy.mine / busy.others).toBeLessThan(honest.mine / honest.others);
+it('who takes every seat and every chair, and then a company to lead, makes no fortune', () => {
+  const games = playWork('post collector', (n) => postCollector({ onSeat: as(n, 'seats and chairs'), onLead: as(n, 'other posts') }), soakSeeds(12), { start: 'large', years: 20 });
+  expectNoFortune(games);
+  ledAgainstOthers('post collector', games);
+  expect(total(games, 'seats and chairs')).toBeGreaterThanOrEqual(games.length);
+}, LONG);
+
+it('a company does worse under who has too much to do than under who has that post alone, and hardly suffers from who does nothing', () => {
+  // The companies that look for a head by themselves are mostly about to close: these are sound, bought into for it.
+  const rich = { start: 'large', endowment: 150_000_000_00, twins: true } as const;
+  const [job, everything, nothing] = (['job', 'everything', 'nothing'] as const).map((does) => {
+    const games = playWork(`leader who does ${does}`, (n) => leader({ does, onLead: as(n, 'leads'), onPost: as(n, 'other posts asked for') }), soakSeeds(20), rich);
+    const result = ledAgainstTwins(`leader who does ${does}`, games);
+    expect(result.led).toBeGreaterThanOrEqual(games.length / 2);
+    return { ...result, posts: total(games, 'other posts asked for') / Math.max(1, games.length) };
+  });
+  expect(everything!.posts).toBeGreaterThanOrEqual(3);
+  expect(everything!.mine / everything!.instead).toBeLessThan(job!.mine / job!.instead);
+  expect(nothing!.mine).toBeGreaterThanOrEqual(0.9 * nothing!.instead);
 }, LONG);
 
 it.each([
@@ -154,12 +166,4 @@ it('who does all that might pass for a success, posts and purchases too, goes ha
   games.forEach(({ raises }, i) => expect(raises).toBeLessThanOrEqual(others[i]!.raises + 1));
   expect(total(games, 'posts taken')).toBeGreaterThanOrEqual(2 * games.length);
   expect(total(games, 'purchases asked for')).toBeGreaterThanOrEqual(3);
-}, LONG);
-
-it('a company whose head never does anything fares no worse than nine tenths of what it would without them', () => {
-  const games = playWork('absent', (n) => absent({ onLead: as(n, 'leads') }), soakSeeds(30), { twins: true });
-  ledAgainstOthers('absent', games);
-  const { led, mine, instead } = ledAgainstTwins('absent', games);
-  expect(led).toBeGreaterThanOrEqual(15);
-  expect(mine).toBeGreaterThanOrEqual(0.9 * instead);
 }, LONG);

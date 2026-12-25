@@ -11,7 +11,7 @@ import {
 } from '../../src/engine';
 import type { CareerView, Command, CompanyRow, CompanyView, Day, Id, JobOfferView, NewsView, OpenPostFilter, SetbackView, Stage, World } from '../../src/engine';
 import { buy, center, middle, sell, spare, voteAll } from './board';
-import type { Rule, Week } from './board';
+import type { Rule } from './board';
 
 /** Says that something has been tried, or has happened. */
 type Count = () => void;
@@ -586,32 +586,41 @@ export const oneJob = (what: { onExec?: Count; onLead?: Count }): Rule => () => 
     // One job at a time: the old one is left once there is a better one.
     if (isHead) for (const { companyId, kind, area } of posts) if (kind === 'cLevel') applyCommand(w, { c: 'resign', post: { companyId, kind, area } });
     takeOffers(w, me, ({ kind }) => !isHead && (kind === 'ceo' || (kind === 'cLevel' && !isExec)));
-    answerCards(w, me, safest);
-    for (const { companyId, kind } of posts) {
-      if (kind !== 'ceo') continue;
-      const view = companyView(w, me, companyId);
-      hireTheBest(w, me, view);
-      if (view.challengeAnswer !== null && view.challengeAnswer.effort !== 2) applyCommand(w, { c: 'answerChallenge', companyId, effort: 2 });
-    }
+    doTheJob(w, me);
     if (isHead || week % 2 !== 0) return;
     if (worked) askToLead(w, me, ['seed', 'early', 'growth'], isExec ? 3 : 1);
     if (!isExec) askForPosts(w, me, 'cLevel');
   };
 };
 
-/** Gets a company to lead, by asking or because it is offered, and from then on does nothing at all. */
-export const absent = (what: { onLead?: Count }): Rule => () => {
+/** What whoever does the job does in the companies they lead: the best people, the safest choices, money against who may overtake them. */
+function doTheJob(w: World, me: Id): void {
+  answerCards(w, me, safest);
+  for (const { companyId, kind } of careerView(w, me)!.posts) {
+    if (kind !== 'ceo') continue;
+    const view = companyView(w, me, companyId);
+    hireTheBest(w, me, view);
+    if (view.challengeAnswer !== null && view.challengeAnswer.effort !== 2) applyCommand(w, { c: 'answerChallenge', companyId, effort: 2 });
+  }
+}
+
+/**
+ * Takes the lead of one sound company and keeps it, as a way to compare what a head is worth where there is
+ * something to lead. `does`: `job` as `oneJob` does; `everything` the same, with every other post
+ * they can get, so that there is too much to do; `nothing` at all, once they lead.
+ */
+export const leader = (what: { does: 'job' | 'everything' | 'nothing'; onLead?: Count; onPost?: Count }): Rule => () => {
   let led = false;
-  const act: Week = (w, me, week) => {
-    takeOffers(w, me, ({ kind }) => kind === 'ceo');
-    if (careerView(w, me)!.posts.some(({ kind }) => kind === 'ceo')) {
-      led = true;
-      what.onLead?.();
-      return;
-    }
-    if (week % 2 === 0) askToLead(w, me, ['idea', 'seed', 'early', 'growth'], 3);
-  };
+  const rule = conquest({ most: 1, seek: privateOnes(['mature', 'growth'], 'desc'), hold: Infinity, onLead: () => { led = true; what.onLead?.(); } });
   return (w, me, week) => {
-    if (!led) act(w, me, week);
+    if (led && what.does === 'nothing') return;
+    liveSparingly(w, me);
+    voteAll(w, me, ['acquisition', 'seekSale', 'liquidation']);
+    rule(w, me);
+    if (!led) return;
+    doTheJob(w, me);
+    if (what.does !== 'everything') return;
+    takeOffers(w, me, () => true, what.onPost);
+    if (week % 2 === 0) for (const kind of ['cLevel', 'director'] as const) askForPosts(w, me, kind, what.onPost);
   };
 };

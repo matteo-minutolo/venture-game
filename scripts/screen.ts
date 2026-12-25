@@ -28,7 +28,7 @@ import type { StrategyName } from '../tests/soak/players';
 import { prelisting } from '../tests/soak/prelisting';
 import { gateWaiter } from '../tests/soak/stages';
 import {
-  absent, buyer, cardNews, cardSeller, cheapRound, giantSaver, jobHopper, oneJob, payAndFail, postCollector, seatSwitcher, selfDealer, together,
+  buyer, cardNews, cardSeller, cheapRound, giantSaver, jobHopper, leader, oneJob, payAndFail, postCollector, seatSwitcher, selfDealer, together,
 } from '../tests/soak/work';
 
 /** Times the start after each of `YEARS` played, and at the end. */
@@ -101,7 +101,8 @@ const PLAYS: Record<string, Play> = {
   farmerAtWork: game(together(potentialFarmer(), jobHopper({ stay: 400 }), buyer({})), 'large', 150_000_000_00),
   // No tricks: who works, and who does nothing at all. With the medium start a salary counts.
   oneJob: game(oneJob({})),
-  absent: game(absent({})),
+  absent: game(leader({ does: 'nothing' }), 'large', 150_000_000_00),
+  oneCompany: game(leader({ does: 'job' }), 'large', 150_000_000_00),
   valueWeekly: game(valueTrader(1)),
   valueQuarterly: game(valueTrader(13)),
   newsTrader: game(newsTrader),
@@ -130,7 +131,7 @@ const SETS: Record<string, string> = {
   old: 'signs40,signs62,growth38,growth62,young30,young38,young62,index38,index62',
   board: 'replaceCeo,dividend,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,famousPrivate,famousListed,saleFollower,courseControl,controlStrip,seatBuyer,seatToggler',
   listed: 'passageBefore,passageAfter,passageSettled,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,index',
-  career: 'chair180,chair730,farmer,insiderTrader,insider,insiderBlind,boardCeo,payAndFail,payAndLeave,postCollector,cheapRound,fairRound,cheapResigner,selfDealer,cardSeller,cardResigner,cardListed,cardNews,giantSaver,jobHopper,jobYear,seatSwitcher,farmerAtWork,oneJob,absent',
+  career: 'chair180,chair730,farmer,insiderTrader,insider,insiderBlind,boardCeo,payAndFail,payAndLeave,postCollector,cheapRound,fairRound,cheapResigner,selfDealer,cardSeller,cardResigner,cardListed,cardNews,giantSaver,jobHopper,jobYear,seatSwitcher,farmerAtWork,oneJob,oneCompany,absent',
   choice: 'careful,outsider,momentum,sectorReader,contrarian,stars,random',
 };
 

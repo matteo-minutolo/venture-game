@@ -21,7 +21,7 @@ export interface Lead {
   days: number;
   /**
    * Its value two years after they came, or when they left if sooner, against that of the day it
-   * became theirs to lead: 0 if it is gone. Null when that time had not passed at the end of the game.
+   * became theirs to lead: 0 if it has closed. Null if it was bought, or if that time had not passed at the end of the game.
    */
   grew: number | null;
   /** The same for the companies of its stage that somebody else leads, over the same days. */
@@ -58,10 +58,12 @@ export type Count = (what: string, n?: number) => void;
 /** Days after which a company led by the player is compared with the others. */
 const COMPARED = 730;
 
-const valueOf = (w: World, id: Id) => {
+/** What it has grown to since it was worth `then`: 0 if it has closed; null if somebody has bought it, which is no failure and leaves nothing to weigh. */
+function growthOf(w: World, id: Id, then: number): number | null {
   const c = w.companies[id];
-  return c === undefined ? 0 : trueValuation(w, c);
-};
+  if (c !== undefined) return trueValuation(w, c) / then;
+  return w.tombstones[id]?.fate === 'acquired' ? null : 0;
+}
 
 /** Companies in which the player may not trade today, because of a card or of a fall in sight. */
 function frozenFor(w: World, me: Id): Set<Id> {
@@ -76,18 +78,18 @@ type Seen = Omit<WorkGame, 'seed' | 'worth' | 'bankrupt'>;
 interface Open { lead: Lead; from: Day; value: number; like: [Id, number][] }
 
 /** What the company grows in the days of the comparison in a copy of the world where the player gives the post up at once. */
-function withoutThem(w: World, companyId: Id, value: number): number {
+function withoutThem(w: World, companyId: Id, value: number): number | null {
   const copy = deserialize(serialize(w));
   if (!applyCommand(copy, { c: 'resign', post: { companyId, kind: 'ceo', area: null } }).ok) throw new Error('cannot resign');
   advanceDays(copy, COMPARED);
-  return valueOf(copy, companyId) / value;
+  return growthOf(copy, companyId, value);
 }
 
 function watched(make: (count: Count) => Rule, seen: Seen, twins: boolean): Rule {
   return (seed, startCash) => {
     const act = make((what, n = 1) => { seen.did[what] = (seen.did[what] ?? 0) + n; })(seed, startCash);
     const open = new Map<Id, Open>();
-    let [frozen, since, read] = [new Set<Id>(), 0, 0];
+    let [frozen, read] = [new Set<Id>(), 0];
     const able = (w: World, me: Id) => Object.fromEntries(ABILITIES.map((a) => [a, abilityOf(w, me, a).now])) as Record<Ability, number>;
     const isLed = (c: Company | undefined, me: Id) => c?.ceoId === me;
     return (w, me, week) => {
@@ -104,18 +106,18 @@ function watched(make: (count: Count) => Rule, seen: Seen, twins: boolean): Rule
       if (seen.leadYear === null && has('ceo')) seen.leadYear = week / 52.18;
 
       const still = frozenFor(w, me);
-      for (const { id, kind, companyId, day } of w.news) {
-        if (id >= read && kind === 'playerTrade' && day >= since && frozen.has(companyId!) && still.has(companyId!)) seen.frozenTrades += 1;
-      }
-      read = (w.news.at(-1)?.id ?? -1) + 1;
-      since = w.day;
+      // Trades are numbered as everything else is; news of a setback have ids of their own.
+      const since = (from: number, before: Set<Id>, after: Set<Id>) => w.news.filter(({ id, kind, companyId }) =>
+        id >= from && kind === 'playerTrade' && before.has(companyId!) && after.has(companyId!)).length;
+      seen.frozenTrades += since(read, frozen, still);
+      read = w.nextId;
 
       for (const [id, { lead, from, value, like }] of open) {
         const led = isLed(w.companies[id], me);
         if (led) lead.days = w.day - from;
         if (lead.grew === null && (!led || w.day - from >= COMPARED)) {
-          lead.grew = valueOf(w, id) / value;
-          lead.others = like.map(([other, then]) => valueOf(w, other) / then);
+          lead.grew = growthOf(w, id, value);
+          lead.others = like.flatMap(([other, then]) => growthOf(w, other, then) ?? []);
         }
         if (!led) open.delete(id);
       }
@@ -131,7 +133,10 @@ function watched(make: (count: Count) => Rule, seen: Seen, twins: boolean): Rule
         open.set(c.id, { lead, from: w.day, value, like });
       }
       act(w, me, week);
+      // What they did today, and from here on what goes through while they wait.
       frozen = frozenFor(w, me);
+      seen.frozenTrades += since(read, still, frozen);
+      read = w.nextId;
     };
   };
 }

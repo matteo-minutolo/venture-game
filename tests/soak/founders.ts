@@ -5,7 +5,7 @@
  * it. Like everyone in this folder they read views and send commands, nothing else.
  */
 import {
-  applyCommand, careerView, characterView, companiesView, companyView, dealsView, decisionsView, EXEC_AREAS, foundingView, headerView, jobPreviewView,
+  applyCommand, candidatesView, careerView, characterView, companiesView, companyView, dealsView, decisionsView, EXEC_AREAS, foundingView, headerView, jobPreviewView,
   leadersView, nameProblem, portfolioView,
 } from '../../src/engine';
 import type { Cents, CompanyView, FoundingSector, Id, SectorPhase, World } from '../../src/engine';
@@ -578,12 +578,12 @@ function monthsOf(view: CompanyView): number {
  * One company in a life, led with sense: nobody is hired while money is short, a round is asked for well before it ends, they
  * put in more of their own if it does not come and somebody still likes the idea, and hold back when nothing helps.
  */
-export const founder = (what: { capital: 'least' | 'most' }): FounderRule => (tell) => () => {
+export const founder = (what: { capital: 'least' | 'most'; sectorId?: string }): FounderRule => (tell) => () => {
   const mine = new Founded(tell);
   let begun = false;
   return (w, me, week) => {
     liveSparingly(w, me);
-    if (!begun) begun = mine.begin(w, me, week, { lead: 'me', ...(what.capital === 'most' && { capital: () => 0.6 * characterView(w, me)!.cash }) }) !== null;
+    if (!begun) begun = mine.begin(w, me, week, { lead: 'me', sectorId: what.sectorId, ...(what.capital === 'most' && { capital: () => 0.6 * characterView(w, me)!.cash }) }) !== null;
     voteAsFounder(w, me, mine.has);
     answerCards(w, me, safest);
     for (const view of mine.live(w, me)) {
@@ -602,6 +602,11 @@ export const founder = (what: { capital: 'least' | 'most' }): FounderRule => (te
       const course = months < SHORT.round ? 'profit' : months > EASY ? 'growth' : null;
       if (course !== null && view.governance!.course !== course && done(w, { c: 'setCourse', companyId, course })) tell.done('courses changed');
       if (months > EASY && !isYoung(view)) hireTheBest(w, me, view);
+      // Of an idea, only who looks after the product, which would get worse with nobody on it.
+      else if (months > EASY && view.governance!.execs.product === null && view.mandate!.hire === null) {
+        const best = candidatesView(w, me, companyId, 'product').sort((a, b) => center(b.ability.range) - center(a.ability.range))[0];
+        if (best !== undefined && done(w, { c: 'hireExec', companyId, area: 'product', personId: best.person.id })) tell.done('hired');
+      }
       const effort = months > EASY ? 2 : 1;
       if (view.challengeAnswer !== null && view.challengeAnswer.effort !== effort) applyCommand(w, { c: 'answerChallenge', companyId, effort });
     }

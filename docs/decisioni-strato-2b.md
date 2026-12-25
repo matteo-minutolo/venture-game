@@ -1,18 +1,74 @@
-# Decisioni dello strato 2, seconda consegna: «Persone e presidenza»
+# Decisioni dello strato 2, seconda consegna: «Persone e presidenza» e «Incarichi»
 
-**L'equilibrio di questa consegna è provvisorio.** L'abbiamo controllato con prove veloci su pochi mondi: guadagni, stipendi delle aziende e velocità di crescita possono ancora cambiare. La taratura completa arriva alla fine della prossima consegna. Una partita cominciata adesso terrà i numeri di adesso.
+> **[DA COMPLETARE DOPO LA TARATURA: l'equilibrio non è più provvisorio; che cosa è cambiato nei numeri da «Persone e presidenza».]**
 
-Questa è la prima metà della consegna B. La seconda, «Incarichi», porterà offerte di lavoro, tu come dirigente o amministratore, e gli imprevisti.
+La consegna ha due metà. «Incarichi» è la più recente: offerte di lavoro, tu come dirigente o amministratore delegato, e gli imprevisti. «Persone e presidenza» viene dopo, più in basso.
 Qui trovi che cosa è bene sapere prima di provare, le scelte fatte al posto tuo e i difetti rimasti. Ogni scelta si può cambiare: basta chiederlo. I numeri tra parentesi quadre servono solo a ritrovarla.
 Che cosa provare è in `docs/come-provare.md`.
 
-## Cose che devi sapere
+## Incarichi: cose che devi sapere
+
+### Offerte e candidature
+
+- **Un'offerta vale 14 giorni.** Intanto il posto è tenuto per te.
+- **Se rifiuti, o lasci scadere l'offerta, quell'azienda non ti cerca più per un anno**, e per un anno non puoi chiederle un posto. Vale anche dopo un no a una tua candidatura.
+- **Le offerte di lavoro hanno la loro casella per fermare il tempo**, in *Decisioni*. Finché non la tocchi, è accesa solo quando non hai nessun incarico, nemmeno un posto in consiglio. [R124]
+- **Nessuna azienda annuncia che cambierà chi la guida.** Puoi chiederlo dalla sua scheda: risponde quando il posto si libera, un anno al massimo.
+- **Il consiglio e la presidenza non si danno da soli**: se accetti un posto in consiglio votano i soci, se accetti una presidenza vota il consiglio.
+
+### Che cosa puoi fare
+
+- **Se guidi l'azienda**, persone e imprevisti li decidi tu. Rotta, capitale, dividendo, acquisti e il tuo compenso passano dal consiglio, se c'è. Vendita e borsa passano dai soci.
+- **Se sei dirigente**, decidi gli imprevisti della tua area. Solo chi segue la finanza può chiedere anche capitale o un dividendo.
+- **Il consiglio può toglierti l'incarico.** Perdi anche un po' di fama. Se hai più di metà delle azioni non può farlo contro di te.
+- **Il compenso di un incarico prende il posto dello stipendio base**, che torna quando non ti paga più nessuno. Le tasse sono già tolte dove leggi «in tasca».
+
+### Gli imprevisti
+
+- **Ogni scelta dice quanto costa di sicuro e quanto è rischiosa**, in tre parole: «Buon esito probabile», «Esito incerto», «Rischioso». È una stima: conta quanto sei capace, chi lavora con te e quanti impegni hai. L'esito non è mai sicuro.
+- **Se non rispondi, si fa la scelta più prudente.** È segnata prima che tu decida.
+- **Ricaricare la partita e dare la stessa risposta porta allo stesso esito.** Non serve riprovare.
+
+### Azioni e incarichi
+
+- **Le azioni ricevute con un incarico non si vendono per un anno.** Se ti dimetti prima, tornano all'azienda. Se l'azienda viene venduta, te le pagano. [R117, R123]
+- **Dopo un imprevisto non compri e non vendi le azioni di quell'azienda** fino ai conti trimestrali seguenti: sai una cosa che gli altri non sanno. Vale anche se non è in borsa. [R116, R119]
+- **Un'offerta di lavoro aperta di un'azienda in borsa blocca le sue azioni** finché non rispondi. [R117]
+- **Se chiedi capitale a un prezzo sotto la tua stima, puoi comprare solo la tua parte.** Così nessuno si vende azioni a poco. Conta il prezzo il giorno in cui l'aumento si apre, e vale anche se intanto hai lasciato l'incarico. [R119, R120]
+
+### Il posto lasciato a una persona di fiducia
+
+- **Ora puoi riprenderlo**, dalla scheda dell'azienda, finché hai le azioni che ti danno quel posto. Non prima dei voti della riunione seguente a quando lo hai lasciato. [R113, R114]
+
+### Le tue vecchie partite
+
+- **Offerte, incarichi e imprevisti ci sono anche lì.** Se accetti un posto, o lo fai aspettare, il mondo va avanti in modo un po' diverso da come sarebbe andato: è l'effetto della tua scelta. [R115]
+
+### Che cosa hanno detto le prove
+
+> **[DA COMPLETARE DOPO LA TARATURA: risultati della prova lunga; quanto rende lavorare rispetto a investire; quante offerte arrivano e quanti no; quanto pesano gli imprevisti; quanto spesso resiste un'azienda che rischia di essere superata.]**
+
+## Incarichi: decisioni prese al posto tuo
+
+- **Offerte e imprevisti non cambiano il caso del resto del mondo.** Due partite uguali restano uguali finché non fai qualcosa di diverso. Se è sbagliata: nessun costo per chi gioca. [R114]
+- **Le notizie sugli imprevisti escono solo quando si sa com'è finita.** Le vede chi ha azioni; se l'azienda è in borsa, tutti. Se è sbagliata: il mondo sembra più tranquillo di quanto è. [R114, R116]
+- **Se lasci un incarico con un imprevisto aperto, per le azioni valgono gli stessi limiti di chi resta.** Se è sbagliata: chi se ne va aspetta un po' di più. [R114]
+- **Le scelte di un imprevisto sono in ordine sparso.** Altrimenti la prudente sarebbe sempre la prima. Se è sbagliata: si legge un po' meno in fretta. [R117]
+- **Chi guida l'azienda trova dividendo e vendita solo in «La tua guida»**, non una seconda volta tra le votazioni da proporre. Se è sbagliata: qualcuno li cerca nel posto vecchio. [R118]
+- **Chi guida l'azienda non vede «Chi deve guidarla» su sé stesso.** Per andartene c'è *Dimettiti*. Se è sbagliata: scegliere il tuo successore richiede un passaggio in più.
+- **Se guidi l'azienda senza sedere in consiglio, sai lo stesso che cosa c'è all'ordine del giorno** nelle cose che puoi chiedere tu. Restano nascosti i punti sulle persone, per esempio il cambio di chi guida. Se è sbagliata: potresti voler sapere che si discute di te. [R122]
+- **Se l'azienda rischia di essere superata, chi ha un incarico non ne tratta le azioni** finché non si sa come finisce. Se è sbagliata: le tue azioni restano ferme mentre il prezzo scende. [C10]
+- **Anche le aziende guidate dal gioco si difendono da chi può superarle**, ma poco. Nelle vecchie partite no. Se è sbagliata: i giganti cadono troppo o troppo poco. [C11]
+- **Se finisci in rosso, il gioco conta quanto guadagni davvero**, incarichi compresi, prima di vendere le tue azioni. Se è sbagliata: vende troppo o troppo poco. [R117]
+- **Più motivi di pausa insieme diventano una riga sola**, con un pulsante per ogni schermata dove andare. Se è sbagliata: si legge meno di ciascuno.
+
+## Persone e presidenza: cose che devi sapere
 
 ### Le nuove partite
 
 - **Non cominci più con tre stelle in tutto.** Conta l'età: a 35 anni parti con circa tre stelle e di solito puoi arrivare a tre e mezzo o quattro; a 22 parti più in basso e hai più spazio davanti. Per ora hai sempre una laurea in gestione d'impresa: studi, famiglia e carattere li sceglierai nello strato 3.
 - **Le capacità sono cinque**: Guida, Finanza, Operazioni, Commerciale, Prodotto. Stelle piene: quello che uno sa fare oggi. Stelle trasparenti: fin dove può arrivare. Una parola dice quanto fidarti: «stima incerta», «stima buona», «stima molto buona».
-- **La tua fama ora conta**: se presiedi un'azienda, la fama di chi la guida è per il 70% quella dell'amministratore e per il 30% la tua. Le tue capacità, invece, non spostano ancora un'azienda: succederà quando potrai guidarla.
+- **La tua fama ora conta**: se presiedi un'azienda, la fama di chi la guida è per il 70% quella dell'amministratore e per il 30% la tua. Le tue capacità contano dove lavori: Guida se sei l'amministratore delegato, quella della tua area se sei dirigente.
 
 ### Le tue vecchie partite
 
@@ -38,7 +94,7 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Che cosa può fare**: mettere in ordine i punti, rinviarne uno alla riunione dopo (una volta sola), proporre un indipendente per un posto libero. A parità di voti il suo decide.
 - **Che cosa non può rinviare**: il cambio dell'amministratore, la propria elezione, l'aumento di capitale chiesto dall'azienda, ciò che chiede la maggioranza dei consiglieri. Quindi, se hai la maggioranza dei posti, non puoi rinviare ciò che hai chiesto tu.
 - **Chi deve guidare l'azienda lo propone per nome qualunque consigliere**, anche con pochissime azioni. Decide il consiglio.
-- **Se lasci un posto che hai grazie alle azioni, ci va una persona di fiducia che vota per te. Per ora non puoi riprenderlo di persona quando vuoi.** Lascialo solo se ne sei sicuro.
+- **Se lasci un posto che hai grazie alle azioni, ci va una persona di fiducia che vota per te.** Puoi riprenderlo più avanti: vedi «Il posto lasciato a una persona di fiducia».
 
 ### Come si impara
 
@@ -48,9 +104,11 @@ Che cosa provare è in `docs/come-provare.md`.
 - **I grandi successi alzano anche il massimo**, ma di rado: un'azienda che triplica le vendite in due anni mentre la presiedi, o una grande vendita di azioni tenute a lungo.
 - Dai 45 anni lo spazio che resta si accorcia; dopo i 70 le capacità calano.
 
-### Che cosa hanno detto le prove finora
+### Che cosa avevano detto le prove di «Persone e presidenza»
 
-Misure provvisorie, su pochi mondi. Tutte sono in `docs/calibrazione-strato-2b.md`. La prova lunga passa 82 controlli su 89; nessun limite è stato allargato.
+> **[DA COMPLETARE DOPO LA TARATURA: aggiornare o togliere queste misure.]**
+
+Misure provvisorie di allora, su pochi mondi. Tutte sono in `docs/calibrazione-strato-2b.md`. La prova lunga passa 82 controlli su 89; nessun limite è stato allargato.
 
 - **Sapere le cose da dentro ora sembra servire, ma non è ancora provato.** Dopo dieci anni, su 51 mondi, chi usa il quadro riservato ha in media 1,6 volte quanto uno uguale che non lo guarda, e fa meglio in 31. Sui soli 20 mondi della prova lunga la partita di mezzo è pari: 0,96, volevamo 1,25.
 - **Studiare le aziende da vicino paga, ma tardi**: in media 1,4 volte chi si fida delle stelle pubbliche dopo vent'anni, niente dopo cinque.
@@ -60,7 +118,7 @@ Misure provvisorie, su pochi mondi. Tutte sono in `docs/calibrazione-strato-2b.m
 - **I salvataggi delle partite lunghissime pesano di più**: fino a 31 MB in 200 anni, contro un limite di 30.
 - **I trucchi non rendono**: nessuno dei giocatori che provano ad arricchirsi in fretta con presidenze e incarichi ha superato i limiti. In borsa, chi compra ogni settimana i titoli «a buon prezzo» è arrivato a 1,52 volte in due anni in un mondo, contro un limite di 1,5.
 
-## Decisioni prese al posto tuo
+## Persone e presidenza: decisioni prese al posto tuo
 
 - **Le capacità di tutti nascono da età, studi, inclinazione, famiglia e lavoro fatto.** L'inclinazione non viene mostrata: la si intuisce dalle stelle. Se è sbagliata: si può mostrare. [C1, C5]
 - **«Famiglia» per ora è una parte in comune tra persone della stessa famiglia**, non i genitori uno per uno: arrivano nello strato 4. Se è sbagliata: nessun costo. [C2]
@@ -84,6 +142,5 @@ Misure provvisorie, su pochi mondi. Tutte sono in `docs/calibrazione-strato-2b.m
 
 ## Rimandato
 
-- **Prossima consegna, «Incarichi»**: offerte e candidature, tu come dirigente o amministratore, stipendi, dimissioni e cacciate, 24 imprevisti, reagire quando un'azienda rischia di essere superata; poi la taratura completa.
 - **Consegna C**: fondare un'azienda, i loghi.
 - **Strato 3**: scegliere studi, famiglia e carattere; corsi da adulto.

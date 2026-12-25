@@ -15,7 +15,7 @@ import type { Company, Id, TradingBlock, World } from '../types';
 import type { CompanyView, PositionView, TradingBlockView } from '../viewTypes';
 import { acquirerOf, heldFor, holderOf, listingView, offerView, roundView, rowOf, stateOf } from './common';
 import { mandateView, NO_MANDATE } from './mandate';
-import { asCarriedOut, askedViews, motionView, proposalsView } from './motions';
+import { agendaViews, asCarriedOut, askedViews, motionView, proposalsView } from './motions';
 import { companyNews, foundersOf } from './news';
 
 /** A holder's valuation of a private company is about this much off, either way. */
@@ -151,6 +151,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
             .filter((m) => m.status === 'open' && (m.body === 'assembly' || weightOf(w, m, obs) > 0))
             .sort(asCarriedOut)
             .map((m) => motionView(w, obs, m)),
+    agenda: agendaViews(w, obs, [c.id]),
     dealFrozen: isDecidingExit(w, c.id),
     canPropose: obs === w.playerId && canPropose(w, c.id, obs),
     proposals: proposalsView(w, obs, c.id),
@@ -193,6 +194,7 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     founders: [],
     openRound: null,
     openMotions: [],
+    agenda: [],
     dealFrozen: false,
     canPropose: false,
     proposals: proposalsView(w, obs, id),

@@ -137,6 +137,8 @@ export interface CompanyView {
   founders: string[];
   openRound: RoundView | null;
   openMotions: MotionView[];
+  /** What its board has on the agenda in the matters of the observer's post, where they have no vote; none of `asked`. */
+  agenda: AgendaView[];
   /**
    * True while the shareholders decide on a sale or a listing, or have approved one
    * not carried out yet: the player's private purchases and sales are suspended.
@@ -286,6 +288,22 @@ export interface AskedView {
    * the matter on its table, sooner or later than that: they are not told). Null once
    * that day has come and the request is with the board.
    */
+  meetingIso: string | null;
+}
+
+/**
+ * An item of a board that the observer is told of for the post they have in the company, and has no vote
+ * on: they do not sit there, or it is a deal of theirs. What it is and when it comes up, nothing of the
+ * room: no heads, no names, not who asked for it.
+ */
+export interface AgendaView {
+  motionId: Id;
+  companyId: Id;
+  companyName: string;
+  kind: MotionKind;
+  /** The terms, by kind, as in `MotionView`. */
+  summary: Record<string, number | string>;
+  /** The meeting it waits for; null while the board votes on it. */
   meetingIso: string | null;
 }
 
@@ -932,6 +950,8 @@ export interface DecisionsView {
   board: MotionView[];
   /** What the player has asked boards they do not sit on to discuss, still waiting; soonest meeting first. */
   asked: AskedView[];
+  /** What the boards of the companies where they have a post have on the agenda and they have no vote on, soonest first; none of `asked`. */
+  agenda: AgendaView[];
   /** Closed in the last 90 days, of both bodies, newest first. */
   recent: MotionView[];
   /** Open rounds in the player's companies to which they have not subscribed, soonest to close first. */

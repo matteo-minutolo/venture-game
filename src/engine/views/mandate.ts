@@ -1,7 +1,7 @@
 /** What the player may do in a company for the post they have there: which powers, who has the last word, within which figures. */
 import { isoFromDay } from '../calendar';
 import { seatBackFrom } from '../careers';
-import { bodyOf, pendingMotions } from '../governance';
+import { bodyOf } from '../governance';
 import { payTerms, powerBlock, roundTerms } from '../mandate';
 import { hasDirectors, holdsPost, seatOf } from '../roles';
 import { challengeOutlook } from '../setbacks';
@@ -61,17 +61,6 @@ function seatBackOf(w: World, obs: Id, c: Company): CompanyView['seatBack'] {
   return { fromIso: from === null || from <= w.day ? null : isoFromDay(from) };
 }
 
-/**
- * The world without what the board of the company has on its table and the observer cannot know of: a
- * board is a room, for who leads the company from outside it too. The same one if there is nothing.
- */
-function asSeen(w: World, obs: Id, c: Company): World {
-  if (seatOf(c, obs) !== null) return w;
-  const seen = pendingMotions(w, c.id).filter((m) => m.body === 'assembly' || m.proposerId === obs || m.playerKnows === true);
-  if (seen.length === c.pendingMotionIds.length) return w;
-  return { ...w, companies: { ...w.companies, [c.id]: { ...c, pendingMotionIds: seen.map(({ id }) => id) } } };
-}
-
 export function mandateView(w: World, obs: Id, c: Company): MandateView {
   const state = stateOf(w, obs);
   if (state === null || state.gameOver) return NO_MANDATE;
@@ -79,10 +68,9 @@ export function mandateView(w: World, obs: Id, c: Company): MandateView {
   if (!holdsPost(w, obs, c.id)) return { ...NO_MANDATE, seatBack };
   const leads = c.ceoId === obs;
   const round = (leads || c.execs.finance?.personId === obs) && c.sharesOutstanding > 0 ? roundTerms(w, obs, c) : null;
-  const seen = asSeen(w, obs, c);
   const pay = leads ? payTerms(w, obs, c) : null;
   return {
-    mandate: forEachPower((power) => powerBlock(seen, obs, c.id, power)),
+    mandate: forEachPower((power) => powerBlock(w, obs, c.id, power)),
     deciders: forEachPower((power) => deciderOf(w, c, obs, power)),
     roundTerms: round && {
       // Shares have whole prices: this is the lowest that is not below what they think.

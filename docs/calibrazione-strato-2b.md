@@ -121,7 +121,9 @@ Il momento peggiore è l'anno 150, quando ci sono quasi 3.000 aziende vive; all'
 
 ## La velocità
 
-Rispetto alla versione pubblicata, dieci anni di gioco richiedono circa un quarto di tempo in più: ci sono incarichi, imprevisti e più aziende vive. È accettato. La misura ha anche trovato un difetto, ora corretto: nei mondi molto grandi un controllo sui presidenti raddoppiava i tempi. Il mondo che ne esce è identico.
+Rispetto alla versione pubblicata, sulla stessa macchina: dieci anni di gioco 1,02 volte il tempo di prima; un mondo 25 volte più grande 1,03 per crearlo e 1,12 per un anno. **Creare un mondo nuovo resta più lento**: 1,23 volte, 3,9 secondi invece di 3,2, oltre l'1,15 che ci eravamo dati.
+
+La misura ha anche trovato un difetto, ora corretto: nei mondi molto grandi un controllo sui presidenti raddoppiava i tempi. Il mondo che ne esce è identico.
 
 ## I mondi usati
 

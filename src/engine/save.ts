@@ -561,6 +561,8 @@ function damageIn(w: World): string[] {
     if (!isRecord(past)) continue;
     for (const list of ['why', 'parentIds', 'spouseIds', 'childIds']) if (!Array.isArray(past[list])) problems.push(`past.${key}.${list}: not a list`);
     if (past.wealth !== null) numbers(`past.${key}.wealth`, past.wealth, ['low', 'high']);
+    if (isRecord(past.wealth) && (past.wealth.low as number) > (past.wealth.high as number)) problems.push(`past.${key}.wealth: the least above the most`);
+    if ((past.fame as number) < 0 || (past.fame as number) > 1) problems.push(`past.${key}.fame: not a part of 1`);
     postsDamage(`past.${key}.posts`, past.posts, problems, numbers);
   }
   for (const [key, posts] of Object.entries<unknown>(w.careers)) postsDamage(`careers.${key}`, posts, problems, numbers);

@@ -99,6 +99,22 @@ describe('serialize / deserialize', () => {
     expect(problemsInSave(w)).toEqual([expect.stringContaining('longWorth')]);
   });
 
+  it('refuses one of the dead with a fame, or an estimate of wealth, that cannot be', () => {
+    const w = busyWorld();
+    const past = {
+      id: 999_999, name: 'Ada Prova', sex: 'f', birthDay: -9000, deathDay: 10, familyId: 1,
+      parentIds: [], spouseIds: [], childIds: [], posts: [], wealth: { low: -5, high: 10 }, fame: 0.4, why: [],
+    };
+    w.past[past.id] = past as never;
+    expect(problemsInSave(w).filter((what) => what.startsWith('past'))).toEqual([]);
+    for (const [spoiled, what] of [
+      [{ fame: -0.1 }, 'fame'], [{ fame: 1.1 }, 'fame'], [{ wealth: { low: 10, high: 5 } }, 'wealth'],
+    ] as const) {
+      w.past[past.id] = { ...past, ...spoiled } as never;
+      expect(problemsInSave(w)).toContainEqual(expect.stringContaining(`past.${past.id}.${what}`));
+    }
+  });
+
   it('refuses to save whatever would not open, for every number in a world, an old one included', () => {
     const w = busyWorld();
     // What only the later decades write.
@@ -108,8 +124,13 @@ describe('serialize / deserialize', () => {
     const numbers = numbersOf(w);
     expect(numbers.size).toBeGreaterThan(300);
     for (const written of ['sold', 'fallsOn']) expect([...numbers.keys()].some((where) => where.endsWith(written))).toBe(true);
+    const good = serialize(w);
     w.markets[w.pack.sectors[0]!.id]!.sold = -0.1;
     expect(problemsInSave(w)).toEqual([expect.stringContaining('sold: less than nothing')]);
+    expect(errorOf(serialize(w))).toMatchObject({ code: 'invalid' });
+    const text = JSON.parse(good) as World;
+    text.markets[text.pack.sectors[0]!.id]!.sold = -1_000_000;
+    expect(errorOf(JSON.stringify(text))).toMatchObject({ code: 'invalid' });
     w.markets[w.pack.sectors[0]!.id]!.sold = 0.3;
     for (const [where, { record, key }] of numbers) {
       const before = record[key];

@@ -5,18 +5,19 @@
  * The skill of a person goes through knowledge.ts and is only ever a range of stars;
  * fame, posts, seats and the course are public; pay is the shareholders' business.
  */
+import { abilityFor } from './abilities';
 import { boardBlocs, seatsOf } from './board';
 import { previewBoard } from './boardPreview';
 import type { BoardChange } from './boardPreview';
 import { isoFromDay } from './calendar';
 import { isFounder } from './captable';
 import { fameOf, fameStars } from './fame';
-import { accessOf, eyesOn, skillStars } from './knowledge';
+import { abilityView, accessOf, eyesOn, skillStars } from './knowledge';
 import { EXEC_AREAS } from './pay';
 import { age, personName, whoIs } from './people';
 import { courseBlock } from './proposals';
 import { attentionOf, rolesOf } from './roles';
-import { COURSES } from './types';
+import { ABILITIES, COURSES } from './types';
 import type { Bloc, Company, Course, ExecArea, Id, Person, Role, Seat, World } from './types';
 import type {
   BoardPreviewChange, BoardPreviewView, CourseAsk, ExecView, FameRankingView, FameRow, GovernanceView, PersonRef,
@@ -62,22 +63,23 @@ export function teamCounts(w: World): boolean {
 export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
   const eyes = eyesOn(w, obs, c);
   const seesPay = accessOf(w, obs, c) !== 'outsider' && teamCounts(w);
-  const execOf = (personId: Id, sinceDay: number, salaryM: number): ExecView | null => {
+  const execOf = (post: ExecArea | 'ceo', personId: Id, sinceDay: number, salaryM: number): ExecView | null => {
     const person = w.persons[personId];
     if (person === undefined) return null;
     return {
       person: personRef(w, personId),
       age: age(w, person),
       stars: skillStars(w, eyes, personId),
+      ability: abilityView(w, eyes, personId, abilityFor(post)),
       sinceIso: isoFromDay(sinceDay),
       salaryM: seesPay ? salaryM : null,
     };
   };
   const execs = Object.fromEntries(EXEC_AREAS.map((area) => {
     const exec = c.execs[area];
-    return [area, exec === null ? null : execOf(exec.personId, exec.sinceDay, exec.salaryM)];
+    return [area, exec === null ? null : execOf(area, exec.personId, exec.sinceDay, exec.salaryM)];
   })) as Record<ExecArea, ExecView | null>;
-  const ceo = execOf(c.ceoId, c.ceoSinceDay, c.ceoPayM);
+  const ceo = execOf('ceo', c.ceoId, c.ceoSinceDay, c.ceoPayM);
   const courseAsk = Object.fromEntries(COURSES.map((course) => {
     const block = courseBlock(w, c.id, obs, course);
     const ask: CourseAsk = block === null ? { available: true, reason: null } : { available: false, reason: block };
@@ -149,6 +151,9 @@ export function personView(w: World, obs: Id, personId: Id): PersonView | null {
     realName: realNameOf(w, person),
     fameStars: fameStars(past?.fame ?? fameOf(w, personId)),
     skillStars: past === null ? skillStars(w, obs, personId) : null,
+    abilities: past === null ? ABILITIES.map((ability) => abilityView(w, obs, personId, ability)) : [],
+    // STUB Task 3
+    schooling: null,
     wealthAtDeath: past === null || past.wealth === null ? null : { ...past.wealth, exact: false },
     attention: attentionOf(w, personId),
     attentionLimit: w.pack.params.team.attentionLimit,

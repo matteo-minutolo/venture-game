@@ -7,6 +7,7 @@ import type {
   Course, ErrorCode, ExecArea, MotionKind, NewsKind, PlayerSetup, ProposableKind, ProposalBlock, RoleKind, Round,
   SeatKind, Stage, Tombstone, SectorPhase, Trend,
 } from '../engine/types';
+import { career } from './career';
 
 const stage: Record<Stage, string> = {
   idea: 'Idea',
@@ -373,6 +374,11 @@ const errors: Record<
   notFound: 'L’azienda o l’operazione non esiste più.',
   notAllowed: 'Questa operazione non è possibile.',
   buyerShort: 'Chi compra non ha abbastanza soldi per tutte queste azioni.',
+  insiderPeriod: 'Hai un incarico in questa azienda: in questo momento non puoi comprarne o venderne le azioni.',
+  tooLate: 'È tardi per rinviare questo punto: il consiglio lo sta già votando.',
+  alreadyDeferred: 'Questo punto è già stato rinviato una volta: non si può rinviare ancora.',
+  protected:
+    'Questo punto non si può rinviare: lo chiede la maggior parte dei consiglieri, oppure riguarda chi guida l’azienda, il Presidente o i soldi di cui l’azienda ha bisogno.',
   alreadyOpen: 'Hai già un’offerta in corso con questo socio. Ritirala prima di farne un’altra.',
   failed: 'Qualcosa è andato storto e l’operazione non è stata fatta. Riprova.',
   saveCorrupt: 'Questo non è un salvataggio del gioco, oppure è danneggiato: non si può aprire.',
@@ -1788,6 +1794,7 @@ export const it = {
     copyLabel: 'Copia il numero del mondo',
     copied: 'Copiato',
   },
+  career,
   profile,
   governance,
   boardPreview,

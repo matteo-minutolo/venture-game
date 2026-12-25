@@ -2,11 +2,16 @@
  * The plain data the interface reads: answers of the queries in views.ts.
  * Types only, so that the interface can import them without any engine code.
  */
+import type { InsidePicture } from './inside';
+import type { AbilityView } from './knowledge';
 import type {
-  Access, Bloc, BoardBlocs, BoardSketch, Cents, Course, CourseBlock, Day, Estimate, ExecArea, Id, Motion, MotionBody,
-  MotionKind, NewsKind, ProposableKind, ProposalBlock, RoleKind, Round, SeatKind, SectorPhase, Stage, StoryKind,
+  Access, Bloc, BoardBlocs, BoardSketch, Cents, Course, CourseBlock, Day, ErrorCode, Estimate, ExecArea, Id, Motion, MotionBody,
+  MotionKind, NewsKind, ProposableKind, ProposalBlock, RoleKind, Round, Schooling, SeatKind, SectorPhase, Stage, StoryKind,
   Tombstone, Trend, VoidWhy,
 } from './types';
+
+export type { InsidePicture } from './inside';
+export type { AbilityView, StarRange, Sureness } from './knowledge';
 
 export interface Header {
   dateIso: string;
@@ -141,6 +146,13 @@ export interface CompanyView {
   position: PositionView | null;
   /** Who runs it and who sits on its board; null for an ended company. */
   governance: GovernanceView | null;
+  /** What the observer knows of it for having a post there; null without one. */
+  inside: InsidePicture | null;
+  /**
+   * That the observer, for the post they have there, may not trade its shares now, and until
+   * when; that day is null if nobody can say. Null if they may.
+   */
+  tradingBlock: { untilIso: string | null } | null;
   /**
    * What the observer has asked its board to discuss, as a shareholder who does not
    * sit there, and that still waits: "already asked". Soonest meeting first.
@@ -162,6 +174,8 @@ export interface ExecView {
   age: number;
   /** Their skill as far as the observer can tell: a range at least one star wide, never the truth. */
   stars: { low: number; high: number };
+  /** The one their post asks for, as far as the observer can tell. */
+  ability: AbilityView;
   sinceIso: string;
   /** What the company pays them a month: for shareholders and listed companies; null otherwise, and in a game that pays nobody. */
   salaryM: Cents | null;
@@ -235,6 +249,10 @@ export interface PersonView {
    * for the dead: what nobody knew while they lived is not told after.
    */
   skillStars: { low: number; high: number } | null;
+  /** The five, in the order of `ABILITIES`, as far as the observer can tell; empty for the dead. */
+  abilities: AbilityView[];
+  /** Null in a game begun before studies, for the dead, and for whoever has the name of a real person. */
+  schooling: Schooling | null;
   /** What everybody could tell they were worth when they died; null for the living, or if nobody wrote it down. */
   wealthAtDeath: Estimate | null;
   /** Points of attention their posts take, and the limit beyond which their operative posts are worth less. */
@@ -667,6 +685,42 @@ export interface MotionView {
    * observer with a seat on that board: to anybody else it would say that the board votes.
    */
   heldForBoardVote: boolean;
+  /** Whether the observer may put the item off now and, if not, why; null unless they chair that board. */
+  deferral: { available: boolean; reason: ErrorCode | null } | null;
+}
+
+/** The working life of the player, as the player reads it. */
+export interface CareerView {
+  posts: {
+    companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null; sinceIso: string; attention: number; payM: Cents;
+  }[];
+  attention: number;
+  attentionLimit: number;
+  /** 1 within the limit; what the player's operative posts are worth beyond it. */
+  focus: number;
+  /** The five, in the order of `ABILITIES`. */
+  abilities: AbilityView[];
+  /** False in a game begun before abilities could change. */
+  grows: boolean;
+  fameStars: number;
+  fameRank: number;
+  fameTotal: number;
+  /** In half stars, year by year; only of the person who is the player now. `abilities` holds the five of that day. */
+  history: { dateIso: string; fameStars: number; abilities: number[] }[];
+  schooling: Schooling | null;
+  /** Posts that ended and are worth telling, the latest first. */
+  pastPosts: PersonView['pastRoles'];
+}
+
+/** Somebody who would come to a post, for who has a say in filling it. */
+export interface CandidateView {
+  person: PersonRef;
+  age: number;
+  /** The one that post asks for. */
+  ability: AbilityView;
+  payM: Cents;
+  /** Where they work now, if anywhere. */
+  post: { kind: RoleKind; companyName: string } | null;
 }
 
 export interface DecisionsView {

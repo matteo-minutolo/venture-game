@@ -13,7 +13,7 @@ import { addNews, concernsPlayer } from './news';
 import { onPlayerPurchase, openOffersTotal } from './playerBooks';
 import { recordStory } from './story';
 import { hash01 } from './rng';
-import { areaSkill, AVERAGE_SKILL } from './roles';
+import { areaSkill, AVERAGE_SKILL } from './atWork';
 import { ESCROW } from './types';
 import type { Cents, Company, Id, Motion, Round, World } from './types';
 import { companyOf, insertAscending, mulDiv } from './util';

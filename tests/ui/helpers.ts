@@ -1,8 +1,9 @@
 import { vi } from 'vitest';
+import { ABILITIES } from '../../src/engine/types';
 import { act } from '@testing-library/react';
-import type { BoardSketch, Command, CommandResult, ErrorCode, NewsKind } from '../../src/engine/types';
+import type { Ability, BoardSketch, Command, CommandResult, ErrorCode, NewsKind } from '../../src/engine/types';
 import type {
-  BoardPreviewView, CharacterView, CompanyView, ExecView, FameRow, GovernanceView, Header, MotionView, NewsView, PersonView, PositionView,
+  AbilityView, BoardPreviewView, CharacterView, CompanyView, ExecView, FameRow, GovernanceView, Header, MotionView, NewsView, PersonView, PositionView,
   RoundView, RulesView, SeatView,
 } from '../../src/engine/viewTypes';
 import { useStore } from '../../src/ui/store';
@@ -51,7 +52,7 @@ export function motion(change: Partial<MotionView> = {}): MotionView {
     yesShare: 0, noShare: 0, summary: { ceoName: 'Ugo Riva', ceoStarsLow: 2, ceoStarsHigh: 4 }, status: 'open',
     voidWhy: null,
     body: 'assembly', votingFromIso: '2027-01-01', waitsForMeeting: false, deferred: false, askedByMost: false, seats: null, heads: null,
-    myVotes: 0, boardVotes: null, heldForBoardVote: false,
+    myVotes: 0, boardVotes: null, heldForBoardVote: false, deferral: null,
     ...change,
   };
 }
@@ -70,7 +71,7 @@ export function companyView(change: Partial<CompanyView> = {}): CompanyView {
     },
     tombstone: null, acquirer: null, ceo: null, qualityStars: null, growthTrend: null, nameCounts: true, insiderStake: 0.01, access: 'outsider', profitY: null,
     cash: null, employees: 5, employeesExact: true, price: null, history: null, holders: [], founders: [], openRound: null, openMotions: [],
-    news: [], sharesOutstanding: 100_000, position: null, dealFrozen: false, canPropose: false, governance: null, asked: [],
+    news: [], sharesOutstanding: 100_000, position: null, dealFrozen: false, canPropose: false, governance: null, inside: null, tradingBlock: null, asked: [],
     proposals: {
       replaceCeo: cannot, dividend: cannot, seekSale: cannot, liquidation: cannot,
       appointIndependent: cannot, revokeIndependent: cannot,
@@ -78,10 +79,15 @@ export function companyView(change: Partial<CompanyView> = {}): CompanyView {
   };
 }
 
+/** Three stars today, up to four, seen from outside. */
+export function ability(which: Ability, change: Partial<AbilityView> = {}): AbilityView {
+  return { ability: which, at: 3, upTo: 4, sureness: 'uncertain', ...change };
+}
+
 /** Lia Sala, 44, seen from outside. */
 export function exec(change: Partial<ExecView> = {}): ExecView {
   return {
-    person: { id: 301, name: 'Lia Sala', fameStars: 2.5 }, age: 44, stars: { low: 2, high: 3.5 },
+    person: { id: 301, name: 'Lia Sala', fameStars: 2.5 }, age: 44, stars: { low: 2, high: 3.5 }, ability: ability('finance'),
     sinceIso: '2026-03-01', salaryM: 9_000_00, ...change,
   };
 }
@@ -104,10 +110,10 @@ export function governance(change: Partial<GovernanceView> = {}): GovernanceView
   return {
     course: 'balance', courseSinceIso: '2026-01-01',
     courseAsk: { growth: MAY_ASK, balance: { available: false, reason: 'current' }, profit: MAY_ASK },
-    ceo: { ...exec({ person: { id: 300, name: 'Ugo Riva', fameStars: 3.5 }, age: 51, salaryM: 15_000_00 }), emptyPosts: 2 },
+    ceo: { ...exec({ person: { id: 300, name: 'Ugo Riva', fameStars: 3.5 }, age: 51, salaryM: 15_000_00, ability: ability('lead') }), emptyPosts: 2 },
     execs: {
       finance: exec(), operations: null,
-      commercial: exec({ person: { id: 302, name: 'Elio Neri', fameStars: 1.5 }, age: 38 }), product: null,
+      commercial: exec({ person: { id: 302, name: 'Elio Neri', fameStars: 1.5 }, age: 38, ability: ability('commercial') }), product: null,
     },
     board: {
       size: 5,
@@ -129,6 +135,7 @@ export function governance(change: Partial<GovernanceView> = {}): GovernanceView
 export function personView(change: Partial<PersonView> = {}): PersonView {
   return {
     id: 301, name: 'Lia Sala', age: 44, bornIso: '1983-02-11', alive: true, diedIso: null, wealthAtDeath: null, pastRoles: [], isPlayer: false, fameStars: 2.5, skillStars: { low: 2, high: 3.5 },
+    abilities: ABILITIES.map((which) => ability(which)), schooling: null,
     realName: null, attention: 55, attentionLimit: 100,
     roles: [
       { companyId: 20, companyName: 'Alfa', kind: 'cLevel', area: 'finance', sinceIso: '2026-03-01' },

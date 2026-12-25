@@ -10,7 +10,7 @@ import { parseArgs } from 'node:util';
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import { advanceDays, createWorld, loadDataPack } from '../src/engine';
 import { fameOf } from '../src/engine/fame';
-import { areaSkill } from '../src/engine/roles';
+import { areaSkill } from '../src/engine/atWork';
 
 const { values } = parseArgs({
   options: {

@@ -25,7 +25,7 @@ import { insertAscending } from './util';
 import { annualProfit } from './valuation';
 
 export { EXEC_AREAS, payTeamMonth, salaryFor, teamPayM } from './pay';
-export { areaSkill, leadSkill } from './roles';
+export { areaSkill, leadSkill } from './atWork';
 
 export type LeaveHow = 'dismissed' | 'laidOff' | 'resigned' | 'poached' | 'retired' | 'died';
 
@@ -160,6 +160,13 @@ export function findCandidates(w: World, c: Company, post: ExecArea | 'ceo'): Id
   }
   return found.sort((a, b) => a - b);
 }
+
+/**
+ * At most `candidatesPerSearch` people who would come to that post, or to a seat as an
+ * independent: the same all month, whoever asks again, and without a draw from the generator.
+ */
+// STUB Task 7
+export const candidatesFor: (w: World, c: Company, post: ExecArea | 'ceo' | 'director', observerId: Id) => Id[] = () => [];
 
 /** The candidate who looks best to the observer; the lowest id among equals; null if there is none. */
 function bestOf(w: World, observerId: Id, candidates: Id[]): Id | null {

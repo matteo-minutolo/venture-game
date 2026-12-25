@@ -1,4 +1,5 @@
 /** Monthly life of a company: revenue, staff, costs, cash, stage and history. */
+import { areaSkill, leadSkill } from './atWork';
 import { monthsBetween } from './calendar';
 import { stepChallengeMonth } from './challenges';
 import { sectorPush } from './cycles';
@@ -12,7 +13,7 @@ import { addNews } from './news';
 import { payTeamMonth, salaryFor } from './pay';
 import { recordStory } from './story';
 import { hash01, randNormal } from './rng';
-import { areaSkill, hasDirectors, leadSkill } from './roles';
+import { hasDirectors } from './roles';
 import { WORLD } from './types';
 import type { Cents, Company, MonthPoint, World } from './types';
 import { annualRevenue, costFactors, noteYear, revenueByYear, teamPayM, trueValuation } from './valuation';
@@ -31,25 +32,44 @@ const NEXT_STAGE = {
   growth: 'mature',
 } as const;
 
+/** Of the expected growth of a month. */
+export interface GrowthParts {
+  quality: number;
+  ceo: number;
+  commercial: number;
+  fame: number;
+  course: number;
+}
+
 /**
  * The parts of this month's expected growth that come from the company and its
  * people: the product, who leads it, who sells, how well known its leaders are, and
  * the course it holds. As they are before the halving for giants, the boom edge, the
  * weight of the stage, the sector, the cycle and the damping.
  */
-export function growthParts(
-  w: World, c: Company,
-): { quality: number; ceo: number; commercial: number; fame: number; course: number } {
+export function growthParts(w: World, c: Company): GrowthParts {
+  return growthPartsFrom(w, c, {
+    quality: c.quality,
+    lead: leadSkill(w, c),
+    commercial: areaSkill(w, c, 'commercial'),
+    fame: leadFame(w, c),
+  });
+}
+
+/** The same from what somebody makes of the company and its people, who may not know the truth. */
+export function growthPartsFrom(
+  w: World, c: Company, seen: { quality: number; lead: number; commercial: number; fame: number },
+): GrowthParts {
   const p = w.pack.params.model;
   const { effects, course } = w.pack.params.team;
   // A course pushes sales, or holds them back: where there are none, or people do not count, it has nothing to act on.
   const steers = p.traitWeight[c.stage] > 0 && c.revenueM > 0;
   return {
-    quality: p.qualityGrowth * (c.quality - AVERAGE),
-    ceo: p.ceoGrowth * (leadSkill(w, c) - AVERAGE),
-    commercial: effects.commercialGrowth * (areaSkill(w, c, 'commercial') - AVERAGE),
+    quality: p.qualityGrowth * (seen.quality - AVERAGE),
+    ceo: p.ceoGrowth * (seen.lead - AVERAGE),
+    commercial: effects.commercialGrowth * (seen.commercial - AVERAGE),
     // Being known brings customers: more or less than somebody of average fame would.
-    fame: fameSalesM(w, leadFame(w, c)) - fameSalesM(w, w.pack.params.fame.centre),
+    fame: fameSalesM(w, seen.fame) - fameSalesM(w, w.pack.params.fame.centre),
     course: steers ? course[c.course].growthM : 0,
   };
 }

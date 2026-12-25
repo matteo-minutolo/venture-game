@@ -125,6 +125,7 @@ test('every refusal of the engine is explained in the dialog, which stays open',
   const codes: ErrorCode[] = [
     'gameOver', 'invalidAmount', 'insufficientCash', 'insufficientShares', 'belowMinTicket', 'roundClosed',
     'notListed', 'volumeCap', 'notFound', 'notAllowed', 'alreadyOpen',
+    'insiderPeriod', 'tooLate', 'alreadyDeferred', 'protected',
   ];
   const answers = codes.map((error) => ({ ok: false as const, error }));
   const { settle } = await openPage({ openRound: round(), position: position() }, answers);

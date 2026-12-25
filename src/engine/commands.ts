@@ -1,0 +1,106 @@
+/** What the player asks for, and which function answers each command. */
+import { acceptBid, refuseBid } from './bids';
+import { syncBoard } from './board';
+import { putInOrder, putItemOff, runForChair, stepDown } from './chair';
+import { companiesWithAVote, isBoardVoting, refreshAttention } from './governance';
+import { refundOffer } from './pending';
+import { cancelSubscriptionTo, listForSale, offerBuyPrivate, subscribeRound, tradeOnMarket } from './player';
+import { playerOf } from './playerBooks';
+import { proposeCourse, proposeMotion, voteOnMotion } from './proposals';
+import type { Command, CommandResult, ErrorCode, Id, World } from './types';
+
+const OK: CommandResult = { ok: true };
+const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
+const isPart = (x: number) => Number.isFinite(x) && x >= 0 && x <= 1;
+
+/** The boards that are voting on an item now, among those of the companies the player holds or sits in; ascending. */
+function boardsVotingNear(w: World, player: Id): Id[] {
+  return companiesWithAVote(w, player).filter((id) => isBoardVoting(w, w.companies[id]!));
+}
+
+/**
+ * Does what the player asks, or says why not and changes nothing. A board that was
+ * voting had kept its seats as they were; if what the player did ended the vote (their
+ * own vote settled it, or their sale took away what it was about), the board follows
+ * the shares again here, and not only when the next day comes: the world is whole
+ * after every command, and can be saved.
+ */
+export function applyCommand(w: World, cmd: Command): CommandResult {
+  const player = playerOf(w);
+  const voting = player === null ? [] : boardsVotingNear(w, player.id);
+  const result = carryOut(w, cmd);
+  if (!result.ok) return result;
+  for (const id of voting) {
+    const company = w.companies[id];
+    if (company !== undefined && !isBoardVoting(w, company)) syncBoard(w, company);
+  }
+  // A vote, or a sale of all the shares, leaves nothing to decide.
+  refreshAttention(w);
+  return result;
+}
+
+function carryOut(w: World, cmd: Command): CommandResult {
+  const player = playerOf(w);
+  if (player === null) return refuse('notAllowed');
+  const { id, state } = player;
+  if (state.gameOver) return refuse('gameOver');
+  switch (cmd.c) {
+    case 'subscribeRound':
+      return subscribeRound(w, id, cmd.roundId, cmd.amount, cmd.wantsSeat === true);
+    case 'cancelSubscription':
+      return cancelSubscriptionTo(w, id, cmd.roundId);
+    case 'tradeListed':
+      return tradeOnMarket(w, id, cmd.companyId, cmd.side, cmd.shares);
+    case 'offerBuyPrivate':
+      return offerBuyPrivate(w, player, cmd);
+    case 'cancelOffer': {
+      const offer = state.offers[cmd.offerId];
+      if (offer === undefined) return refuse('notFound');
+      refundOffer(w, offer);
+      return OK;
+    }
+    case 'listForSale':
+      return listForSale(w, player, cmd);
+    case 'cancelListing':
+      if (state.listings[cmd.listingId] === undefined) return refuse('notFound');
+      delete state.listings[cmd.listingId];
+      return OK;
+    case 'acceptBid': {
+      const error = acceptBid(w, cmd.bidId, cmd.shares);
+      return error === null ? OK : refuse(error);
+    }
+    case 'refuseBid': {
+      const error = refuseBid(w, cmd.bidId);
+      return error === null ? OK : refuse(error);
+    }
+    case 'setLifestyle':
+      if (![0, 1, 2].includes(cmd.level)) return refuse('invalidAmount');
+      state.lifestyle = cmd.level;
+      return OK;
+    case 'castVote':
+      return voteOnMotion(w, id, cmd.motionId, cmd.vote);
+    case 'proposeMotion':
+      return proposeMotion(w, id, cmd.companyId, cmd.kind, cmd.personId);
+    case 'proposeCourse':
+      return proposeCourse(w, id, cmd.companyId, cmd.course);
+    case 'standForChair':
+      return runForChair(w, id, cmd.companyId);
+    case 'leaveSeat':
+      return stepDown(w, id, cmd.companyId, cmd.what);
+    case 'deferItem':
+      return putItemOff(w, id, cmd.motionId);
+    case 'orderItems':
+      return putInOrder(w, id, cmd.companyId, cmd.motionIds);
+    case 'setAutoPause':
+      if (typeof cmd.on !== 'boolean') return refuse('notAllowed');
+      w.settings.autoPauseOnDecision = cmd.on;
+      return OK;
+    case 'setPauseThreshold':
+      if (!isPart(cmd.stake)) return refuse('invalidAmount');
+      w.settings.pauseThreshold = cmd.stake;
+      return OK;
+    default:
+      // A message the types do not allow.
+      return refuse('notAllowed');
+  }
+}

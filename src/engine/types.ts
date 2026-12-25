@@ -19,6 +19,16 @@ export type Stage = 'idea' | 'seed' | 'early' | 'growth' | 'mature' | 'decline';
 export type RoleKind = 'shareholder' | 'director' | 'chair' | 'cLevel' | 'ceo';
 /** What a first-level executive looks after. */
 export type ExecArea = 'finance' | 'operations' | 'commercial' | 'product';
+/** What a person can be good at: leading, and each of the areas of an executive. */
+export type Ability = 'lead' | ExecArea;
+/** In this order wherever the five are listed. */
+export const ABILITIES: readonly Ability[] = ['lead', 'finance', 'operations', 'commercial', 'product'];
+export type SchoolLevel = 'basic' | 'diploma' | 'degree' | 'top';
+export interface Schooling {
+  level: SchoolLevel;
+  /** What they studied for; also what they know best. */
+  field: Ability;
+}
 /** What a company is steered for: growing, or making money, or something of both. */
 export type Course = 'growth' | 'balance' | 'profit';
 /** Payloads carry the index. */
@@ -455,8 +465,8 @@ export type Field = 'revenueY' | 'profitY' | 'cash' | 'valuation';
 /** How the revenue of a company is going, year on year, as far as an observer can tell. */
 export type Trend = 'boom' | 'growing' | 'flat' | 'shrinking';
 
-/** How close the observer is to a company. */
-export type Access = 'holder' | 'listed' | 'outsider';
+/** How close the observer is to a company; `insider` is who has a post there, with or without shares. */
+export type Access = 'holder' | 'insider' | 'listed' | 'outsider';
 
 /** State of the sfc32 generator: four unsigned 32-bit integers. */
 export interface Rng {
@@ -687,7 +697,7 @@ export interface PlayerSetup {
   start: 'modest' | 'medium' | 'large';
 }
 
-/** What the player asks the engine to do (see player.ts). */
+/** What the player asks the engine to do (see commands.ts). */
 export type Command =
   | { c: 'subscribeRound'; roundId: Id; amount: Cents; wantsSeat?: boolean }
   | { c: 'cancelSubscription'; roundId: Id }
@@ -700,14 +710,20 @@ export type Command =
   | { c: 'refuseBid'; bidId: Id }
   | { c: 'setLifestyle'; level: 0 | 1 | 2 }
   | { c: 'castVote'; motionId: Id; vote: 'yes' | 'no' }
+  /** `personId`: the independent to remove; whom to appoint as CEO; and, from a Chair, whom to appoint as independent. */
   | { c: 'proposeMotion'; companyId: Id; kind: ProposableKind; personId?: Id }
   | { c: 'proposeCourse'; companyId: Id; course: Course }
+  | { c: 'standForChair'; companyId: Id }
+  | { c: 'leaveSeat'; companyId: Id; what: 'chair' | 'seat' }
+  | { c: 'deferItem'; motionId: Id }
+  /** All the open items of the board, in the order in which the Chair wants them carried out. */
+  | { c: 'orderItems'; companyId: Id; motionIds: Id[] }
   | { c: 'setAutoPause'; on: boolean }
   | { c: 'setPauseThreshold'; stake: number };
 
 export type ErrorCode =
   | 'gameOver' | 'invalidAmount' | 'insufficientCash' | 'insufficientShares' | 'belowMinTicket'
   | 'roundClosed' | 'notListed' | 'volumeCap' | 'notFound' | 'notAllowed' | 'alreadyOpen'
-  | 'buyerShort';
+  | 'buyerShort' | 'insiderPeriod' | 'tooLate' | 'alreadyDeferred' | 'protected';
 
 export type CommandResult = { ok: true } | { ok: false; error: ErrorCode };

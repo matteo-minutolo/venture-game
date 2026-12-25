@@ -9,7 +9,7 @@ import { balance } from './ledger';
 import { hash01, randNormal } from './rng';
 import { rolesOf } from './roles';
 import { WORLD } from './types';
-import type { Access, Cents, Company, Day, Estimate, Field, Id, Trend, World } from './types';
+import type { Ability, Access, Cents, Company, Day, Estimate, Field, Id, Trend, World } from './types';
 import { annualProfit, annualRevenue, revenueByYear, staffFromOutside, trueValuation } from './valuation';
 
 /** Position of each field in the hash behind its error. */
@@ -343,6 +343,34 @@ export function skillStars(w: World, observerId: Id, personId: Id): { low: numbe
   // to whoever remembers, and prices that follow it would jump for no reason.
   const u = 2 * hash01(w.seed, eyes, personId, PERSON_INDEX, level) - 1;
   return starRange(person?.skill ?? AVERAGE_SKILL, u, starsHalfWidth(w, level));
+}
+
+export interface StarRange {
+  low: number;
+  high: number;
+}
+
+/** A person's ability as a range of stars, as far as the observer can tell. */
+// STUB Task 3
+export const abilityStars: (w: World, observerId: Id, personId: Id, ability: Ability) => StarRange = skillStars;
+
+/** How sure an opinion of a person is: it tells how close the observer looks, never anything of the figures. */
+export type Sureness = 'uncertain' | 'good' | 'well' | 'exact';
+
+/** `at`: the middle of the range; `upTo`: that of the potential, never less than `at`. Both by half stars. */
+export interface AbilityView {
+  ability: Ability;
+  at: number;
+  upTo: number;
+  sureness: Sureness;
+}
+
+// STUB Task 3
+export function abilityView(w: World, observerId: Id, personId: Id, ability: Ability): AbilityView {
+  const { low, high } = abilityStars(w, observerId, personId, ability);
+  const at = toHalfStars((low + high) / 2);
+  const isOwn = observerId === personId && personId === w.playerId;
+  return { ability, at, upTo: at, sureness: isOwn ? 'exact' : 'uncertain' };
 }
 
 /** The company's quality or its CEO's skill as a range of 1 to 5 stars, at least one star wide. */

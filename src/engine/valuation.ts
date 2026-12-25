@@ -3,7 +3,7 @@ import { cycleOnPrice } from './cycles';
 import { sectorById } from './datapack';
 import { balance } from './ledger';
 import { challengeOnPrice, roomOnPrice } from './longRun';
-import { areaSkill, AVERAGE_SKILL } from './roles';
+import { areaSkill, AVERAGE_SKILL } from './atWork';
 import type { Cents, Company, MonthPoint, World } from './types';
 
 /** Sum over `months` months of history, the last of which is `skipped` months ago. */

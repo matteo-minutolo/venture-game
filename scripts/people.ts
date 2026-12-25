@@ -14,7 +14,7 @@ import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import { advanceDays, createWorld, loadDataPack } from '../src/engine';
 import { fameSalesM, leadFame } from '../src/engine/fame';
 import { growthParts } from '../src/engine/financials';
-import { areaSkill, leadSkill } from '../src/engine/roles';
+import { areaSkill, leadSkill } from '../src/engine/atWork';
 import type { Company, World } from '../src/engine';
 
 const { values } = parseArgs({

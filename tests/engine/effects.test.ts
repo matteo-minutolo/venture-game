@@ -9,7 +9,7 @@ import { dayFromIso, quarterStart } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { loadDataPack, sectorById } from '../../src/engine/datapack';
 import { fameSalesM } from '../../src/engine/fame';
-import { growthParts, monthlyCosts, stepCompanyMonth } from '../../src/engine/financials';
+import { growthParts, growthPartsFrom, monthlyCosts, stepCompanyMonth } from '../../src/engine/financials';
 import { aiEstimateValue, chooseTicket } from '../../src/engine/investors';
 import { AVERAGE_STARS, employeesSeen, stars } from '../../src/engine/knowledge';
 import { balance, transfer } from '../../src/engine/ledger';
@@ -69,6 +69,19 @@ function chair(w: World, c: Company, fame: number): Id {
 }
 
 describe('growth', () => {
+  it('is worked out alike from the truth and from what somebody makes of it', () => {
+    const w = world();
+    const { c } = company(w);
+    const seen = { quality: 0.8, lead: 0.7, commercial: 0.2, fame: 0.6 };
+    const { qualityGrowth, ceoGrowth } = w.pack.params.model;
+    const parts = growthPartsFrom(w, c, seen);
+    expect(parts.quality).toBeCloseTo(qualityGrowth * 0.3, 12);
+    expect(parts.ceo).toBeCloseTo(ceoGrowth * 0.2, 12);
+    expect(parts.commercial).toBeCloseTo(w.pack.params.team.effects.commercialGrowth * -0.3, 12);
+    expect(parts.fame).toBeCloseTo(fameSalesM(w, 0.6) - fameSalesM(w, w.pack.params.fame.centre), 12);
+    expect(parts.course).toBe(growthParts(w, c).course);
+  });
+
   it('a better commercial executive sells more', () => {
     const { commercialGrowth } = world().pack.params.team.effects;
     const [good, poor] = [0.9, 0.1].map((skill) => {

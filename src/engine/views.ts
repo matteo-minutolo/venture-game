@@ -646,6 +646,8 @@ function motionView(w: World, obs: Id, m: Motion): MotionView {
       : null,
     // That it is held says that the board is voting: for who sits there.
     heldForBoardVote: seats.some(({ personId, holderId }) => personId === obs || holderId === obs) && isHeldForBoardVote(w, m),
+    // STUB Task 8
+    deferral: null,
   };
 }
 
@@ -916,6 +918,9 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
     sharesOutstanding: c.sharesOutstanding,
     position: positionView(w, obs, c),
     governance: governanceView(w, obs, c),
+    // STUB Task 8
+    inside: null,
+    tradingBlock: null,
     asked: askedViews(w, obs, [c.id]),
   };
 }
@@ -954,6 +959,8 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     sharesOutstanding: 0,
     position: null,
     governance: null,
+    inside: null,
+    tradingBlock: null,
     asked: [],
   };
 }

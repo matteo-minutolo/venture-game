@@ -26,6 +26,11 @@ export function rolesOf(w: World, personId: Id): readonly Role[] {
   return w.roles[personId] ?? NONE;
 }
 
+/** Whether the person has a post in the company: CEO, executive, Chair, or a seat on the board where they sit themself. */
+export function holdsPost(w: World, personId: Id, companyId: Id): boolean {
+  return rolesOf(w, personId).some((role) => role.companyId === companyId);
+}
+
 /** Who sits on the board of the company, in the order of the seats; nobody without a board. */
 export function directorsOf(c: Company): Id[] {
   return c.board === null ? [] : c.board.seats.map((seat) => seat.personId);
@@ -92,6 +97,10 @@ export function clearCompanyRoles(w: World, c: Company): void {
   }
 }
 
+/** Experience of a post since the later of its first day and the last 1 January: called there, and whenever a post ends. */
+// STUB Task 5
+export const creditExperience: (w: World, role: Role) => void = () => {};
+
 /**
  * Points a post costs that person: what the table says, more for a CEO for each
  * empty first-level post of the company, and nothing for a plain director's seat
@@ -126,25 +135,4 @@ export function canTake(w: World, personId: Id, kind: RoleKind, companyId: Id): 
   const seat = kind === 'ceo' && rolesOf(w, personId).some((r) => isPost(r, companyId, 'director', null));
   const saved = seat && w.companies[companyId]?.ceoId !== personId ? attention.director : 0;
   return attentionOf(w, personId) + more - saved <= attentionLimit;
-}
-
-/** Skill of somebody average, and of a company that nobody leads. */
-export const AVERAGE_SKILL = 0.5;
-
-/** Skill of whoever leads the company, as far as their attention reaches; that of somebody average if nobody does. */
-export function leadSkill(w: World, c: Company): number {
-  const ceo = w.persons[c.ceoId];
-  return ceo === undefined ? AVERAGE_SKILL : ceo.skill * focusOf(w, c.ceoId);
-}
-
-/**
- * Skill a company gets in an area, 0..1: its executive's, as far as their attention
- * reaches, or, with the post empty, a part of the CEO's, who covers it. Here, with
- * attention, and not in team.ts: the month of a company reads it, and must not
- * depend on how people come and go.
- */
-export function areaSkill(w: World, c: Company, area: ExecArea): number {
-  const exec = c.execs[area];
-  if (exec === null) return w.pack.params.team.vacantEffect * leadSkill(w, c);
-  return (w.persons[exec.personId]?.skill ?? AVERAGE_SKILL) * focusOf(w, exec.personId);
 }

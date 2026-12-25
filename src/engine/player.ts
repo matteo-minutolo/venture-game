@@ -122,7 +122,7 @@ export function subscribeRound(w: World, player: Id, roundId: Id, amount: Cents,
   const round = w.rounds[roundId];
   if (round === undefined) return refuse('notFound');
   // Whoever sits where a bid for the company is being decided knows what its new shares will be paid.
-  if (round.status === 'open' && knowsOfBidFor(w, round.companyId)) return refuse('notAllowed');
+  if (round.status === 'open' && knowsOfBidFor(w, round.companyId)) return refuse('purchaseKnown');
   if (round.status === 'open') {
     // What was put in before stands, as it does for who would take it back.
     const most = mostToSubscribe(w, round, player);
@@ -179,7 +179,8 @@ export function offerBuyPrivate(
   const canSell = w.persons[sellerId] !== undefined || w.funds[sellerId] !== undefined;
   if (company.listed || !canSell || sellerId === player) return refuse('notAllowed');
   // Whoever knows what is about to be paid for the company would trade without risk.
-  if (isDecidingExit(w, companyId) || knowsOfBidFor(w, companyId)) return refuse('notAllowed');
+  if (isDecidingExit(w, companyId)) return refuse('notAllowed');
+  if (knowsOfBidFor(w, companyId)) return refuse('purchaseKnown');
   if (isBound(w, player, companyId)) return refuse('insiderPeriod');
   const isOpen = Object.values(state.offers).some(
     (o) => o.companyId === companyId && o.sellerId === sellerId,
@@ -209,7 +210,8 @@ export function listForSale(
   if (!Number.isSafeInteger(shares * pricePerShare)) return refuse('invalidAmount');
   const company = w.companies[companyId];
   if (company === undefined) return refuse('notFound');
-  if (company.listed || isDecidingExit(w, companyId) || knowsOfBidFor(w, companyId)) return refuse('notAllowed');
+  if (company.listed || isDecidingExit(w, companyId)) return refuse('notAllowed');
+  if (knowsOfBidFor(w, companyId)) return refuse('purchaseKnown');
   if (isBound(w, player, companyId)) return refuse('insiderPeriod');
   const block = saleBlock(w, company, shares);
   if (block !== null) return refuse(block);

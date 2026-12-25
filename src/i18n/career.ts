@@ -69,6 +69,7 @@ const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate
     setback: 'In questa azienda c’è un imprevisto che aspetta la tua decisione: finché non hai scelto non puoi comprarne o venderne le azioni.',
     setbackSettled: 'Di un imprevisto di questa azienda hai saputo prima degli altri, e gli effetti non sono ancora nei conti: puoi comprare e vendere queste azioni solo dopo i prossimi conti trimestrali e, se l’azienda è quotata, nei soliti 30 giorni.',
     jobOffer: 'Questa azienda ti ha offerto un lavoro, e gli altri ancora non lo sanno: finché l’offerta è aperta non puoi comprare o vendere le sue azioni.',
+    purchase: 'Sai che un’altra azienda sta per fare un’offerta per comprarla, e gli altri ancora non lo sanno: per ora non puoi comprarne o venderne le azioni.',
   },
   left: {
     quarter: 'Hai lasciato da poco un incarico qui: per ora vale ancora la regola di chi ce l’ha, e queste azioni si comprano e si vendono solo nei primi 30 giorni di ogni trimestre.',
@@ -78,6 +79,7 @@ const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate
     setback: 'Quando hai lasciato il tuo incarico c’era un imprevisto da decidere: per ora non puoi comprare o vendere queste azioni.',
     setbackSettled: 'Quando avevi un incarico qui hai saputo di un imprevisto prima degli altri, e gli effetti non sono ancora nei conti: per comprare o vendere queste azioni aspetta i prossimi conti trimestrali.',
     jobOffer: 'Questa azienda ti ha offerto un lavoro, e gli altri ancora non lo sanno: finché l’offerta è aperta non puoi comprare o vendere le sue azioni.',
+    purchase: 'Sai che un’altra azienda sta per fare un’offerta per comprarla, e gli altri ancora non lo sanno: per ora non puoi comprarne o venderne le azioni.',
   },
 };
 
@@ -92,6 +94,7 @@ const tradingWhen = {
   setback: 'Potrai farlo dopo avere deciso, se non ci sono altri limiti.',
   setbackSettled: 'Potrai farlo dopo i prossimi conti trimestrali.',
   jobOffer: 'Potrai farlo dopo avere risposto, se non ci sono altri limiti.',
+  purchase: 'Potrai farlo quando si saprà com’è finita.',
 } as const;
 
 const standing: Record<StandingBlock, string> = {

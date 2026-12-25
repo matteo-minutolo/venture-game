@@ -524,7 +524,7 @@ describe('what is told while the days pass', () => {
 
   test('a company they lead that is short of cash is told, and leads there', async () => {
     const w = await play();
-    await tick(w, false, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa' }] }], HEADER);
+    await tick(w, false, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa', delegated: false }] }], HEADER);
     expect(told()[0]).toContain('Alfa ha cassa per meno di sei mesi');
     fireEvent.click(screen.getByRole('link', { name: 'Vai all’azienda' }));
     expect(useStore.getState()).toMatchObject({ screen: 'company', params: { companyId: 20 } });

@@ -174,14 +174,14 @@ describe('the posts to ask for', () => {
     expect(openPostsView(w, player, 'cLevel')).toMatchObject([{ block: 'pending' }]);
   });
 
-  it('do not say whether the company has the money to hire: from outside nobody could tell', () => {
+  it('are only of companies that hire: one without the money to puts up no advert', () => {
     const { w, c, player } = world();
     empty(w, c, 'product');
     const before = openPostsView(w, player, null);
     transfer(w, c.id, WORLD, 10_000_000_00, 'costs');
     for (const month of c.history) month.profit = -50_000_00;
     expect(before).toHaveLength(1);
-    expect(openPostsView(w, player, null)).toEqual(before);
+    expect(openPostsView(w, player, null)).toEqual([]);
   });
 
   it('leave out those where the player works already, and are none once the game is over', () => {

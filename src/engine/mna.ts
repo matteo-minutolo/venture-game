@@ -13,12 +13,13 @@ import { dividendReserve, endCompany } from './lifecycle';
 import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
 import { onPlayerProceeds } from './playerBooks';
+import { lastPurchase, tellPurchase } from './purchases';
 import { chance, rand } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
 import { recordStory } from './story';
 import { hasDirectors } from './roles';
 import { onSaleOrListing } from './success';
-import type { Cents, Company, Id, Motion, World } from './types';
+import type { Cents, Company, Id, Motion, PurchaseWhy, World } from './types';
 import { companiesById, companyOf } from './util';
 import { trueValuation, trueValuePerShare } from './valuation';
 
@@ -223,13 +224,8 @@ export function canStillAsk(w: World, acquirerId: Id, targetId: Id, premiumPermi
 
 /** Whether the last purchase that the company has decided on is that one, and it was the player who asked for it. */
 function wasAskedFor(w: World, acquirerId: Id, targetId: Id): boolean {
-  if (w.playerId === null) return false;
-  for (let i = w.motionIds.length - 1; i >= 0; i--) {
-    const m = w.motions[w.motionIds[i]!]!;
-    if (m.companyId !== acquirerId || m.kind !== 'acquire' || m.status !== 'passed') continue;
-    return m.payload.targetId === targetId && m.proposerId === w.playerId;
-  }
-  return false;
+  const last = w.playerId === null ? null : lastPurchase(w, acquirerId);
+  return last !== null && last.payload.targetId === targetId && last.proposerId === w.playerId;
 }
 
 /**
@@ -247,6 +243,49 @@ export function openAcquisitionVote(w: World, acquirerId: Id, targetId: Id, prem
   if (!canStillOffer(w, acquirerId, targetId, premiumPermille)) return null;
   const pricePerShare = offeredPerShare(w, w.companies[targetId]!, premiumPermille);
   return openMotion(w, targetId, 'acquisition', null, { acquirerId, pricePerShare });
+}
+
+/** Why the offer that the company has decided on cannot be put to the shareholders of the target today. */
+function whyNotPut(w: World, acquirer: Company, targetId: Id): PurchaseWhy {
+  const target = w.companies[targetId];
+  if (target === undefined) return 'targetGone';
+  if (!isPossibleTarget(w, acquirer, target)) return 'notForSale';
+  if (isRaising(w, targetId) || isDecidingExit(w, targetId)) return 'targetBusy';
+  return wasAskedFor(w, acquirer.id, targetId) && hasInterestIn(w, w.playerId!, targetId) ? 'conflict' : 'noCash';
+}
+
+/**
+ * Puts the offer that the company has decided on to the shareholders of the target (`openAcquisitionVote`), or tells the
+ * player, if they are to know, why it was not. `isBusy`: something the target has decided today is still to be done.
+ */
+export function putOffer(w: World, acquirerId: Id, targetId: Id, premiumPermille: number, isBusy = false): Motion | null {
+  const acquirer = w.companies[acquirerId];
+  const vote = isBusy ? null : openAcquisitionVote(w, acquirerId, targetId, premiumPermille);
+  if (vote === null && acquirer !== undefined) {
+    tellPurchase(w, acquirerId, targetId, 'notPut', isBusy ? 'targetBusy' : whyNotPut(w, acquirer, targetId));
+  }
+  return vote;
+}
+
+/**
+ * Carries out an offer that the shareholders of the target have answered, and tells the player how it ended, if they are to
+ * know. True if the target has changed hands or is no more.
+ */
+export function settleOffer(w: World, m: Motion): boolean {
+  const { acquirerId, pricePerShare } = m.payload as { acquirerId: Id; pricePerShare: Cents };
+  const target = w.companies[m.companyId];
+  if (m.status !== 'passed' || target === undefined) {
+    if (m.status === 'rejected') tellPurchase(w, acquirerId, m.companyId, 'refused');
+    else tellPurchase(w, acquirerId, m.companyId, 'fellThrough', 'targetGone');
+    return false;
+  }
+  if (executeAcquisition(w, target.id, acquirerId, pricePerShare)) {
+    tellPurchase(w, acquirerId, target.id, 'bought');
+    return true;
+  }
+  const isForSale = !target.listed && canBeAcquiredBy(w, target, acquirerId);
+  tellPurchase(w, acquirerId, target.id, 'fellThrough', isForSale ? 'noCash' : 'notForSale');
+  return false;
 }
 
 /** Moves everything the target has into the acquirer and ends it. */

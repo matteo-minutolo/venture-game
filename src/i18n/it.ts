@@ -131,6 +131,7 @@ const newsTag: Record<NewsKind, string> = {
   applicationAnswered: 'Lavoro',
   postLost: 'Lavoro',
   shortOfCash: 'Cassa',
+  purchaseEnded: 'Acquisizione',
   setbackOpened: 'Imprevisto',
   setbackSettled: 'Imprevisto',
 };
@@ -191,6 +192,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   applicationAnswered: { plain: '{company} risponde alla tua candidatura.' },
   postLost: { plain: 'Non hai più il tuo incarico in {company}.' },
   shortOfCash: { plain: '{company} ha soldi per meno di sei mesi, e la raccolta di capitale è affidata a te.' },
+  purchaseEnded: { plain: '{company} ha chiuso la trattativa per comprare {target}.' },
   setbackOpened: { plain: 'Un imprevisto in {company}.' },
   setbackSettled: { plain: 'Si chiude un imprevisto in {company}.' },
 };
@@ -407,6 +409,8 @@ const errors: Record<
   conflict: 'Non puoi decidere per l’azienda un affare che riguarda te.',
   notReady: 'L’azienda non ha ancora quello che serve per farlo.',
   outOfRange: 'Questa cifra è fuori dai limiti permessi.',
+  inDecline: 'L’azienda è in declino: per ora non può farlo.',
+  purchaseKnown: 'Sai che un’altra azienda sta per fare un’offerta per comprarla: finché non si sa come va a finire non puoi comprarne o venderne le azioni.',
   failed: 'Qualcosa è andato storto e l’operazione non è stata fatta. Riprova.',
   saveCorrupt: 'Questo non è un salvataggio del gioco, oppure è danneggiato: non si può aprire.',
   saveTooNew:

@@ -487,6 +487,7 @@ describe('the board before and after', () => {
 });
 
 describe('who knows of a bid', () => {
+  const KNOWN = { ok: false, error: 'purchaseKnown' };
   /** The player sits on the board of a company that is deciding to buy another, of which they hold a tenth. */
   function insider(playerPart = 0.21) {
     const { w, player } = world();
@@ -510,11 +511,11 @@ describe('who knows of a bid', () => {
     // What they had pending there is called off, and they are told.
     expect(w.player!.listings).toEqual({});
     expect(w.news.at(-1)).toMatchObject({ kind: 'pendingCancelled', companyId: target.id, data: { what: 'listing', reason: 'company' } });
-    expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: target.id, sellerId: seller, shares: 10, pricePerShare: 1_00 })).toEqual(REFUSED);
-    expect(applyCommand(w, listing(target))).toEqual(REFUSED);
+    expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: target.id, sellerId: seller, shares: 10, pricePerShare: 1_00 })).toEqual(KNOWN);
+    expect(applyCommand(w, listing(target))).toEqual(KNOWN);
     const round = openRound(w, target.id, 1_000_000_00);
-    expect(applyCommand(w, { c: 'subscribeRound', roundId: round.id, amount: round.minTicket })).toEqual(REFUSED);
-    expect(sellTo(w, target, 10)).toEqual(REFUSED);
+    expect(applyCommand(w, { c: 'subscribeRound', roundId: round.id, amount: round.minTicket })).toEqual(KNOWN);
+    expect(sellTo(w, target, 10)).toEqual(KNOWN);
     // Their own company is another matter.
     expect(applyCommand(w, listing(acquirer))).toEqual(OK);
     // Once the board has said no, they are free again.
@@ -534,16 +535,16 @@ describe('who knows of a bid', () => {
     expect(sellTo(w, acquirer, 1)).toEqual(OK);
     expect(seatOf(acquirer, player)).toBeNull();
     expect(knowsOfBidFor(w, target.id)).toBe(true);
-    expect(applyCommand(w, listing(target))).toEqual(REFUSED);
+    expect(applyCommand(w, listing(target))).toEqual(KNOWN);
     // Not even with no share of the buyer left.
     expect(sellTo(w, acquirer, acquirer.shares[player]!)).toEqual(OK);
-    expect(applyCommand(w, listing(target))).toEqual(REFUSED);
+    expect(applyCommand(w, listing(target))).toEqual(KNOWN);
     // Put off by a quarter, the item is still on the table.
     m.votingFromDay += 90;
     m.deadlineDay += 90;
     runDays(w, 30);
     expect(m.status).toBe('open');
-    expect(applyCommand(w, listing(target))).toEqual(REFUSED);
+    expect(applyCommand(w, listing(target))).toEqual(KNOWN);
     for (const seat of acquirer.board!.seats) m.votes[seat.personId] = 'no';
     runDays(w, 75);
     expect(m.status).toBe('rejected');
@@ -564,7 +565,7 @@ describe('who knows of a bid', () => {
     expect(m.playerKnows).toBe(true);
     expect(sellTo(w, acquirer, 5_000)).toEqual(OK);
     expect(seatOf(acquirer, player)).toBeNull();
-    expect(applyCommand(w, listing(target))).toEqual(REFUSED);
+    expect(applyCommand(w, listing(target))).toEqual(KNOWN);
   });
 
   it('loses what they had pending on the target the moment they take a seat while the item is on the table', () => {

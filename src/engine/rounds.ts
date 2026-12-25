@@ -102,11 +102,9 @@ export const leastTarget = (w: World): Cents => MIN_TARGET_TICKETS * w.pack.para
  * player leads it and has kept the matter to themself.
  */
 export function maybeProposeRound(w: World, c: Company): Motion | null {
-  if (!raisesAlone(w, c)) {
-    warnOfCash(w, c);
-    return null;
-  }
-  if (failedLately(w, c)) return null;
+  // Before it asks for any: what it has is what the player is told of.
+  warnOfCash(w, c);
+  if (!raisesAlone(w, c) || failedLately(w, c)) return null;
   const { roundRunwayTriggerMonths, roundTargetMonths } = w.pack.params;
   // Before its first month a new idea has no history: its costs are its burn.
   const isNewIdea = c.stage === 'idea' && c.history.length === 0 && c.costsM > 0;

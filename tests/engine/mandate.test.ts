@@ -395,9 +395,9 @@ describe('buying another company', () => {
     expect(m).toMatchObject({ playerKnows: true, proposerId: s.player });
     // They know what is about to be offered: they do not buy its shares meanwhile, in or out of the post.
     const offer: Command = { c: 'offerBuyPrivate', companyId: t.id, sellerId: t.ceoId, shares: 10, pricePerShare: 1 };
-    expect(ask(s.w, offer)).toEqual(no('notAllowed'));
+    expect(ask(s.w, offer)).toEqual(no('purchaseKnown'));
     appointCeo(s.w, s.c, s.founder, 'dismissed');
-    expect(ask(s.w, offer)).toEqual(no('notAllowed'));
+    expect(ask(s.w, offer)).toEqual(no('purchaseKnown'));
     m.votingFromDay = s.w.day;
     advanceDays(s.w, 3);
     expect(m.status).toBe('passed');
@@ -712,7 +712,7 @@ describe('what the board has on its table, for who does not sit there', () => {
       }
       expect(knowsOfBidFor(w, t.id)).toBe(true);
       expect(w.player!.offers).toEqual({});
-      expect(ask(w, offer)).toEqual(no('notAllowed'));
+      expect(ask(w, offer)).toEqual(no('purchaseKnown'));
       // Leaving does not make them forget.
       appointCeo(w, c, founder, 'resigned');
       expect(knowsOfBidFor(w, t.id)).toBe(true);

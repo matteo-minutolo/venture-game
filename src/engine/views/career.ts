@@ -3,13 +3,13 @@ import { abilityFor } from '../abilities';
 import { isoFromDay } from '../calendar';
 import { fameOf, fameStars } from '../fame';
 import { ifWorkLeft, limitsOfPost } from '../inside';
-import { applicationBlock, heldForOffer, incomeM, jobPreview, payFor, resignPreview, REST_DAYS, seatFeeM } from '../jobs';
+import { applicationBlock, incomeM, jobPreview, payFor, resignPreview, REST_DAYS, seatFeeM } from '../jobs';
 import { abilityView } from '../knowledge';
 import { EXEC_AREAS, salaryFor } from '../pay';
 import { age } from '../people';
 import { taxOn } from '../playerBooks';
 import { attentionCost, focusOf, rolesOf, seatOf } from '../roles';
-import { candidatesFor } from '../team';
+import { candidatesFor, postsToFill } from '../team';
 import { fameRankingView, heldSince, mainPostOf, personRef, personView } from '../teamViews';
 import type { Cents, Company, ErrorCode, ExecArea, Id, PlayerState, PostRef, Role, World } from '../types';
 import type {
@@ -143,16 +143,9 @@ function blockSeen(w: World, c: Company, obs: Id, post: PostRef): ErrorCode | nu
 
 const hasEmptySeat = ({ board }: Company) => board !== null && board.seats.length < board.size;
 
-/** The executives a company of that size has and this one lacks, but for a post it keeps for the player: anybody can see it. */
-function emptyPosts(w: World, c: Company): ExecArea[] {
-  const isTaken = (area: ExecArea) => c.execs[area] !== null || heldForOffer(w, c, area);
-  const taken = EXEC_AREAS.filter(isTaken).length;
-  return taken < w.pack.params.team.postsByStage[c.stage] ? EXEC_AREAS.filter((area) => !isTaken(area)) : [];
-}
-
 /**
- * The posts that anybody can see are empty, and that the player could ask for, by ascending id of the
- * company: not whether it has the money to hire, which it does not say. Never the head of a company:
+ * The posts that a company looks for somebody for, and that the player could ask for, by ascending id of the company:
+ * whoever hires says so to everybody. And the seats that anybody can see are free. Never the head of a company:
  * it has one. None in the companies where the player works.
  */
 export function openPostsView(w: World, obs: Id, filter: OpenPostFilter): OpenPostView[] {
@@ -160,7 +153,7 @@ export function openPostsView(w: World, obs: Id, filter: OpenPostFilter): OpenPo
   return w.companyIds.flatMap((companyId) => {
     const c = w.companies[companyId]!;
     const posts: PostRef[] = [];
-    if (filter === null || filter === 'cLevel') posts.push(...emptyPosts(w, c).map((area) => ({ companyId, kind: 'cLevel' as const, area })));
+    if (filter === null || filter === 'cLevel') posts.push(...postsToFill(w, c).map((area) => ({ companyId, kind: 'cLevel' as const, area })));
     if ((filter === null || filter === 'director') && hasEmptySeat(c)) posts.push({ companyId, kind: 'director', area: null });
     return posts.flatMap((post) => {
       const block = blockSeen(w, c, obs, post);

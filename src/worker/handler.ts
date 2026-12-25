@@ -15,7 +15,7 @@ import type { ExecArea, Id, NewsKind, PostRef, World } from '../engine/types';
 import type { BoardPreviewChange, CompanyFilter, CompanySort, OpenPostFilter } from '../engine/viewTypes';
 import {
   boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, fameRankingView, headerView, identitiesView,
-  marksView, newsView, overviewView, personView, portfolioView, rankingsView, rulesView, sectorsView,
+  marksView, newsView, overviewView, personView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView,
 } from '../engine/views';
 import { candidatesView, careerView, jobPreviewView, openPostsView } from '../engine/views/career';
 import { createWorld } from '../engine/worldgen';
@@ -52,6 +52,8 @@ const QUERIES: Record<string, Query> = {
     companiesView(
       w, obs, filter as CompanyFilter, sort as CompanySort, offset as number, limit as number,
     ),
+  purchaseTargets: (w, obs, [companyId, text, premiumPermille, offset, limit]) =>
+    purchaseTargetsView(w, obs, companyId as Id, text as string, premiumPermille as number, offset as number, limit as number),
   company: (w, obs, [id]) => companyView(w, obs, id as Id),
   profile: (w, obs, [id]) => profileView(w, obs, id as Id, profileContent(w.pack)),
   news: (w, obs, [offset, limit, onlyMine, kinds]) =>

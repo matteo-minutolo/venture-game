@@ -111,7 +111,8 @@ export function acceptBid(w: World, bidId: Id, shares: number): ErrorCode | null
   if (!Number.isSafeInteger(shares) || shares < 1 || shares > bid.shares) return 'invalidAmount';
   const c = w.companies[bid.companyId];
   if (c === undefined) return 'notFound';
-  if (c.listed || isDecidingExit(w, c.id) || knowsOfBidFor(w, c.id)) return 'notAllowed';
+  if (c.listed || isDecidingExit(w, c.id)) return 'notAllowed';
+  if (knowsOfBidFor(w, c.id)) return 'purchaseKnown';
   const block = saleBlock(w, c, shares);
   if (block !== null) return block;
   // The buyer has spent the money since: what they can still pay for stays on offer.

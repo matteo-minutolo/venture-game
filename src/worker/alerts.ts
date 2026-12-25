@@ -7,7 +7,7 @@ import { focusOf, pausesForOffers } from '../engine/roles';
 import type { Id, Round, World } from '../engine/types';
 import { companyOf } from '../engine/util';
 import { REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
-import type { AnswerAlert, OfferAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
+import type { AnswerAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
 
 
 type PostLostAlert = Extract<TickNotice, { kind: 'postLost' }>['posts'][number];
@@ -55,7 +55,11 @@ export function seatsAfterCommand(w: World, before: SeatAlert[]): SeatAlert[] {
 }
 
 /** Of the notices on the working life of the player, those that stop time as decisions do; offers have a choice of their own. */
-const STOPPING: readonly TickNotice['kind'][] = ['setback', 'postLost'];
+const STOPPING: readonly TickNotice['kind'][] = ['setback', 'postLost', 'shortOfCash'];
+
+/** An answer does only if it is a yes: the player has a post, or is being voted for one, from today. */
+const stopsTime = (notice: TickNotice): boolean =>
+  STOPPING.includes(notice.kind) || (notice.kind === 'applicationAnswered' && notice.answers.some(({ outcome }) => outcome === 'accepted'));
 
 /** What the operative posts of the player are worth for the time they have, 0..1: below 1, they have more to do than anybody can. */
 export const focusOfPlayer = (w: World): number => (w.playerId === null ? 1 : focusOf(w, w.playerId));
@@ -69,6 +73,7 @@ interface Work {
   posts: PostLostAlert[];
   answers: AnswerAlert[];
   companies: CompanyAlert[];
+  purchases: PurchaseAlert[];
   /** See `focusOfPlayer`. */
   focus: number;
 }
@@ -78,7 +83,7 @@ interface Work {
  * left by choice, which is no news to them.
  */
 export function workToday(w: World): Work {
-  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], focus: focusOfPlayer(w) };
+  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], purchases: [], focus: focusOfPlayer(w) };
   const { player, day } = w;
   if (!player) return work;
   for (const { id, companyId, kind, area, openedDay } of Object.values(player.jobOffers)) {
@@ -92,8 +97,14 @@ export function workToday(w: World): Work {
     if (companyId === null) continue;
     const company = { companyId, companyName: nameOf(w, companyId) };
     const post = { ...company, post: data.kind as PostAlert['post'], area: (data.area ?? null) as PostAlert['area'] };
-    if (kind === 'postLost' && data.how !== 'resigned') work.posts.unshift({ ...post, how: data.how as PostLostAlert['how'] });
-    if (kind === 'shortOfCash') work.companies.unshift(company);
+    if (kind === 'postLost' && data.how !== 'resigned') work.posts.unshift({ ...post, how: data.how as PostLostAlert['how'], why: (data.why ?? null) as PostLostAlert['why'] });
+    if (kind === 'shortOfCash') work.companies.unshift({ ...company, delegated: data.delegated === 1 });
+    if (kind === 'purchaseEnded') {
+      work.purchases.unshift({
+        ...company, targetId: Number(data.targetId), targetName: String(data.target),
+        outcome: data.outcome as PurchaseAlert['outcome'], why: (data.reason ?? null) as PurchaseAlert['why'],
+      });
+    }
     if (kind === 'applicationAnswered') {
       const outcome = data.outcome === 'accepted' ? 'accepted' : 'refused';
       // A company that is no more has said nothing.
@@ -105,13 +116,14 @@ export function workToday(w: World): Work {
 }
 
 /** The overload is told once, on the day they come to have too much to do, and not each time it gets worse. */
-function workNotices({ offers, setbacks, posts, answers, companies, focus }: Work, focusBefore: number): TickNotice[] {
+function workNotices({ offers, setbacks, posts, answers, companies, purchases, focus }: Work, focusBefore: number): TickNotice[] {
   const notices: TickNotice[] = [];
   if (offers.length > 0) notices.push({ kind: 'jobOffer', offers });
   if (setbacks.length > 0) notices.push({ kind: 'setback', setbacks });
   if (posts.length > 0) notices.push({ kind: 'postLost', posts });
   if (answers.length > 0) notices.push({ kind: 'applicationAnswered', answers });
   if (companies.length > 0) notices.push({ kind: 'shortOfCash', companies });
+  if (purchases.length > 0) notices.push({ kind: 'purchaseEnded', purchases });
   if (focusBefore === 1 && focus < 1) notices.push({ kind: 'overload', focus });
   return notices;
 }
@@ -125,7 +137,8 @@ export function workAfterCommand(w: World, before: Work): TickNotice[] {
   };
   return workNotices({
     offers: fresh(now.offers, before.offers), setbacks: fresh(now.setbacks, before.setbacks), posts: fresh(now.posts, before.posts),
-    answers: fresh(now.answers, before.answers), companies: fresh(now.companies, before.companies), focus: now.focus,
+    answers: fresh(now.answers, before.answers), companies: fresh(now.companies, before.companies),
+    purchases: fresh(now.purchases, before.purchases), focus: now.focus,
   }, before.focus);
 }
 
@@ -138,7 +151,7 @@ export function workAfterCommand(w: World, before: Work): TickNotice[] {
  * stopped by what a board decides. A round is told in any case, but stops time
  * only when it opens; a bid for the player's shares, on the day it comes and
  * however few they are, since it does not last long. A seat won or lost today is
- * told, and does not stop time. Of their working life, a setback and the loss of a post stop time;
+ * told, and does not stop time. Of their working life, a setback, the loss of a post, a yes to an application and a company short of cash stop time;
  * an offer of work does by a choice of its own (`pausesForOffers`); the rest does not. `focusBefore`: what `focusOfPlayer` said before the day.
  */
 export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boolean; notices: TickNotice[] } {
@@ -170,7 +183,7 @@ export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boo
   const seats = seatsToday(w);
   if (seats.length > 0) notices.push({ kind: 'seat', changes: seats });
   notices.push(...work);
-  const asks = bids.length > 0 || work.some(({ kind }) => STOPPING.includes(kind));
+  const asks = bids.length > 0 || work.some(stopsTime);
   const stops = hasDecision || opened.some((r) => counts(r.companyId)) || (autoPauseOnDecision && asks)
     || (pausesForOffers(w) && work.some(({ kind }) => kind === 'jobOffer'));
   return { stops, notices };

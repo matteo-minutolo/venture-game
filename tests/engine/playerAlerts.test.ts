@@ -455,24 +455,25 @@ describe('the working life of the player', () => {
     const gone = structuredClone(w);
     appointCeo(gone, gone.companies[c.id]!, null, 'dismissed');
     expect(alertsOf(gone)).toEqual({
-      stops: true, notices: [{ kind: 'postLost', posts: [{ companyId: c.id, companyName: c.name, post: 'ceo', area: null, how: 'dismissed' }] }],
+      stops: true, notices: [{ kind: 'postLost', posts: [{ companyId: c.id, companyName: c.name, post: 'ceo', area: null, how: 'dismissed', why: null }] }],
     });
     expect(applyCommand(w, { c: 'resign', post: { companyId: c.id, kind: 'ceo', area: null } })).toEqual(OK);
     expect(w.news.some(({ kind }) => kind === 'postLost')).toBe(true);
     expect(alertsOf(w)).toEqual({ stops: false, notices: [] });
   });
 
-  it('an answer, a company short of cash and too much to do are told, and time goes on', () => {
+  it('a no, and too much to do, are told and time goes on; a yes and a company short of cash stop it', () => {
     const { w, c, other, player } = working();
     const about = (kind: 'applicationAnswered' | 'shortOfCash', companyId: number, data: Record<string, string>) =>
       addWorkNews(w, { kind, companyId, personId: player, data }, true);
     about('applicationAnswered', other.id, { kind: 'cLevel', area: 'product', outcome: 'refused', reason: 'betterCandidate' });
+    expect(alertsOf(w)).toMatchObject({ stops: false, notices: [{ kind: 'applicationAnswered' }] });
     about('applicationAnswered', other.id, { kind: 'ceo', outcome: 'accepted' });
     about('applicationAnswered', other.id, { kind: 'director', outcome: 'refused', reason: 'companyEnded' });
     about('shortOfCash', c.id, {});
     const company = { companyId: other.id, companyName: other.name };
     expect(alertsOf(w)).toEqual({
-      stops: false,
+      stops: true,
       notices: [
         {
           kind: 'applicationAnswered',
@@ -482,7 +483,7 @@ describe('the working life of the player', () => {
             { ...company, post: 'director', area: null, outcome: 'refused', why: null },
           ],
         },
-        { kind: 'shortOfCash', companies: [{ companyId: c.id, companyName: c.name }] },
+        { kind: 'shortOfCash', companies: [{ companyId: c.id, companyName: c.name, delegated: false }] },
       ],
     });
     // The first company they lead leaves them time; the second does not.

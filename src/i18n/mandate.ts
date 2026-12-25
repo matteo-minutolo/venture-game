@@ -14,6 +14,7 @@ const block: Record<PowerBlock, string> = {
   conflict: 'Riguarda i tuoi interessi, quindi non puoi deciderlo tu.',
   notReady: 'L’azienda non ha ancora quello che serve.',
   outOfRange: 'Questa cifra è troppo lontana da quella che ci si aspetta.',
+  inDecline: 'L’azienda è in declino: non compra altre aziende.',
 };
 
 /** ...and a clearer one where what is missing depends on what they want to do. */

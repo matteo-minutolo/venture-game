@@ -402,6 +402,43 @@ describe('a company the player leads', () => {
   });
 });
 
+describe('what a board has on its agenda', () => {
+  it('is told once: what they have asked for as a shareholder stays with what they asked', () => {
+    const { w, c, player } = world();
+    const others = mkPerson(w).id;
+    appointCeo(w, c, player, 'founded');
+    mkBoard(w, c, [others], others);
+    c.courseSinceDay = w.day - 400;
+    expect(applyCommand(w, { c: 'setCourse', companyId: c.id, course: 'growth' }).ok).toBe(true);
+    const { agenda, asked } = decisionsView(w, player);
+    // Without shares there is nowhere else to read of it.
+    expect([agenda.map(({ kind, summary }) => [kind, summary]), asked]).toEqual([[['course', { course: 'growth' }]], []]);
+
+    issueShares(w, c.id, player, 1_000);
+    expect(decisionsView(w, player)).toMatchObject({ agenda: [], asked: [{ kind: 'course' }] });
+    expect(companyView(w, player, c.id)).toMatchObject({ agenda: [], asked: [{ kind: 'course' }] });
+  });
+
+  it('is told to a director who may not vote on it, as a deal of theirs', () => {
+    const { w, c, player } = world();
+    const other = mkPerson(w).id;
+    appointCeo(w, c, player, 'founded');
+    mkBoard(w, c, [player, other], other);
+    expect(applyCommand(w, { c: 'askOwnPay', companyId: c.id, payM: 11_000_00 })).toEqual(OK);
+    expect(decisionsView(w, player)).toMatchObject({ board: [], agenda: [{ companyId: c.id, kind: 'ceoPay', summary: { payM: 11_000_00 } }] });
+  });
+
+  it('is nothing to who has no post there', () => {
+    const { w, c, player } = world();
+    const other = mkPerson(w).id;
+    mkBoard(w, c, [other], other);
+    issueShares(w, c.id, player, 1_000);
+    openMotion(w, c.id, 'dividend', null, { total: 1_000_00 }, { atNextMeeting: true });
+    expect(decisionsView(w, player).agenda).toEqual([]);
+    expect(companyView(w, player, c.id).agenda).toEqual([]);
+  });
+});
+
 describe('a seat left to somebody else', () => {
   it('says from which day it can be taken back, and that day it can', () => {
     const { w, c, player } = world();

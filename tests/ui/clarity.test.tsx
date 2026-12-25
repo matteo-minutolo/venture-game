@@ -382,7 +382,7 @@ test('an offer for the whole company says what the shares were paid and what wou
   const show = async (cost: number) => {
     FakeWorker.answers.portfolio = [{ ...HOLDING, cost }];
     FakeWorker.answers.decisions = {
-      open: [motion({ kind: 'acquisition', summary })], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], autoPauseOnDecision: true, pauseThreshold: 0.01,
+      open: [motion({ kind: 'acquisition', summary })], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0.01,
     };
     await play('decisions');
     const said = screen.getByTestId('motion-card').textContent!;

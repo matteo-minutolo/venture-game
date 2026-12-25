@@ -3,7 +3,7 @@ import { isoFromDay, nextQuarterStart } from '../calendar';
 import { companiesOf, stake } from '../captable';
 import { deferralOf } from '../chair';
 import {
-  asksPlayer, awaitsPlayer, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, namesFormerCeo,
+  asksPlayer, awaitsPlayer, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, knowsItem, namesFormerCeo,
   outcomeWithout, pendingMotions, THRESHOLDS, weightOf,
 } from '../governance';
 import { accessOf, estimate, isInside, stars } from '../knowledge';
@@ -15,7 +15,7 @@ import { defOf, riskWord, shownOrder, subjectOf, sureCostOf } from '../setbacks'
 import { personRef } from '../teamViews';
 import { COURSES } from '../types';
 import type { Company, Id, Motion, ProposableKind, World } from '../types';
-import type { AskedView, ChallengeView, CompanyView, DecisionsView, MotionView, ProposalOption, SetbackView } from '../viewTypes';
+import type { AgendaView, AskedView, ChallengeView, CompanyView, DecisionsView, MotionView, ProposalOption, SetbackView } from '../viewTypes';
 import { acquirerOf, holderOf, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
 import { challengeAnswerOf } from './mandate';
 
@@ -271,6 +271,25 @@ export function askedViews(w: World, obs: Id, companyIds: Id[]): AskedView[] {
     .map((m) => askedView(w, w.companies[m.companyId]!, m));
 }
 
+/**
+ * What the boards of those companies have on the agenda that the observer is told of for their post
+ * (`knowsItem`) and has no vote on, in the order in which it will be decided. What they have asked for
+ * themself as a shareholder is left to `askedViews`.
+ */
+export function agendaViews(w: World, obs: Id, companyIds: Id[]): AgendaView[] {
+  return companyIds.flatMap((id) => {
+    const c = w.companies[id];
+    if (c === undefined) return [];
+    const asked = askedOf(w, c, obs);
+    return pendingMotions(w, id).filter((m) =>
+      m.status === 'open' && m.body === 'board' && knowsItem(w, obs, m) && weightOf(w, m, obs) === 0 && !asked.includes(m));
+  }).sort(asCarriedOut).map((m) => ({
+    motionId: m.id, companyId: m.companyId, companyName: w.companies[m.companyId]!.name, kind: m.kind,
+    summary: termsOf(w, m, 0),
+    meetingIso: w.day < m.votingFromDay ? isoFromDay(m.votingFromDay) : null,
+  }));
+}
+
 export function proposalsView(w: World, obs: Id, companyId: Id): CompanyView['proposals'] {
   const optionFor = (kind: ProposableKind): ProposalOption => {
     const reason = proposalBlock(w, companyId, obs, kind);
@@ -322,12 +341,12 @@ function challengeViews(w: World, obs: Id): ChallengeView[] {
 
 /**
  * The votes in the player's companies and on the boards where they sit, open now or
- * closed lately, what they have asked other boards for, and the rounds, the setbacks and the
+ * closed lately, what they have asked other boards for, what their posts tell them of, and the rounds, the setbacks and the
  * companies about to be overtaken that wait for them.
  */
 export function decisionsView(w: World, obs: Id): DecisionsView {
   const settings = { ...w.settings };
-  if (stateOf(w, obs) === null) return { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], ...settings };
+  if (stateOf(w, obs) === null) return { open: [], board: [], asked: [], agenda: [], recent: [], rounds: [], setbacks: [], challenges: [], ...settings };
   const mine = openMotionsOf(w, obs);
   const open = mine.filter((m) => m.body === 'assembly')
     .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id);
@@ -347,6 +366,7 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
   const view = (m: Motion) => motionView(w, obs, m);
   return {
     open: open.map(view), board: board.map(view), asked: askedViews(w, obs, companiesOf(w, obs)),
+    agenda: agendaViews(w, obs, [...new Set(rolesOf(w, obs).map(({ companyId }) => companyId))]),
     recent: recent.map(view), rounds: roundViewsAwaiting(w, obs),
     setbacks: setbackViews(w, obs), challenges: challengeViews(w, obs), ...settings,
   };

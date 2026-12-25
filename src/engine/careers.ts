@@ -41,16 +41,17 @@ export function eachOnce(posts: readonly PastPost[]): PastPost[] {
     && other.companyId === post.companyId && other.kind === post.kind && other.area === post.area && other.from === post.from));
 }
 
-/** Whether a post there is noted when somebody leaves it, and so goes on binding them. */
+/** Whether a post there is noted when somebody leaves it, and so goes on binding them, even if no setback waited for them. */
 export const isNoted = (w: World, c: Company): boolean => isMajor(c) || w.player?.everHeld[c.id] !== undefined;
 
 /** Notes a post that ends today. Of whoever has died everything was written down on their day (see memory.ts). */
 export function noteCareer(w: World, role: Role, c: Company): void {
   if (w.persons[role.personId]?.deathDay !== null) return;
-  if (!isNoted(w, c)) return;
   const post = postOf(role, c, w.day);
   // Setbacks wait for the player alone; the card is closed only after this (see `tidySetbacks`).
   const card = role.personId === w.playerId ? Object.values(w.setbacks).find(({ companyId }) => companyId === c.id) : undefined;
+  // What keeps the player from trading is remembered of any company.
+  if (card === undefined && !isNoted(w, c)) return;
   if (card !== undefined) post.card = { id: card.id, until: card.deadlineDay };
   const posts = [...(w.careers[role.personId] ?? []), post];
   const kept = mostImportant(posts);

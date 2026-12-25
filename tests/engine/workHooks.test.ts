@@ -147,7 +147,7 @@ it('voting for who already leads the company stops nothing', () => {
 
 it('a round remembers who asked for its price below what they think', () => {
   const { w, c, player } = world();
-  const m = openMotion(w, c.id, 'capitalIncrease', null, { targetAmount: 100_000_00, pricePerShare: 77, askedBelow: player });
+  const m = openMotion(w, c.id, 'capitalIncrease', null, { targetAmount: 100_000_00, pricePerShare: 1, askedBy: player });
   castVote(w, m.id, player, 'yes');
   advanceDay(w);
   expect(w.rounds[c.lastRoundId!]!.askedBelow).toBe(player);

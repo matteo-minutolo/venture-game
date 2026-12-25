@@ -280,7 +280,7 @@ describe('where it was missing', () => {
       portfolio: [],
       decisions: {
         open: [motion()], board: [], asked: [{ companyId: 30, companyName: 'Beta', kind: 'dividend', course: null, meetingIso: null }],
-        recent: [motion({ id: 10, status: 'passed', resolvedIso: '2027-01-02' })], rounds: [round()], setbacks: [], challenges: [], autoPauseOnDecision: true, pauseThreshold: 0,
+        recent: [motion({ id: 10, status: 'passed', resolvedIso: '2027-01-02' })], rounds: [round()], setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0,
       },
     });
     marked('Alfa');

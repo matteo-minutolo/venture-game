@@ -7,9 +7,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { resignSeat, seatsOf, setChair, syncBoard } from '../../src/engine/board';
-import { dayFromIso } from '../../src/engine/calendar';
+import { dayFromIso, isoFromDay } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
-import { deferItem, isBoardVoting, openMotion } from '../../src/engine/governance';
+import { deferItem, isBoardVoting, openMotion, pendingMotions } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
 import { abilityView, accessOf, stars } from '../../src/engine/knowledge';
 import { transfer } from '../../src/engine/ledger';
@@ -19,6 +19,7 @@ import { riskWord } from '../../src/engine/setbacks';
 import { appointCeo } from '../../src/engine/team';
 import { ABILITIES, WORLD } from '../../src/engine/types';
 import type { Command, Company, Id, MotionKind, World } from '../../src/engine/types';
+import { companyView, decisionsView } from '../../src/engine/views';
 import { newWorkId } from '../../src/engine/workIds';
 import { createSimHandler } from '../../src/worker/handler';
 import type { FromWorker } from '../../src/worker/protocol';
@@ -164,6 +165,10 @@ function attempts({ c, founder, fund, target }: ReturnType<typeof world>): Comma
     { c: 'proposeMotion', companyId: c.id, kind: 'revokeIndependent', personId: founder },
     { c: 'proposeMotion', companyId: c.id, kind: 'replaceCeo' },
     { c: 'proposeCourse', companyId: c.id, course: 'growth' },
+    { c: 'askOwnPay', companyId: c.id, payM: 9_000_00 },
+    { c: 'askDividend', companyId: c.id, payout: 0.5 },
+    { c: 'askPurchase', companyId: c.id, targetId: target.id, premiumPermille: 300 },
+    { c: 'askRound', companyId: c.id, targetAmount: 1_000_000_00, pricePerShare: 40_00 },
     // Last, for they freeze dealings: the answers above must not depend on them.
     { c: 'proposeMotion', companyId: c.id, kind: 'seekSale' },
     { c: 'proposeMotion', companyId: c.id, kind: 'liquidation' },
@@ -226,10 +231,10 @@ describe('a board that has something on its table, seen by a shareholder who doe
     });
   }
 
-  /** In every state an item can be in, whoever asks as those options say hears what they would without it. */
-  function hearsNothing(part: number, options: Parameters<typeof world>[2]): FromWorker[] {
+  /** In every state an item of those kinds can be in, whoever asks as those options say hears what they would without it. */
+  function hearsNothing(part: number, options: Parameters<typeof world>[2], kinds: readonly Kind[] = KINDS): FromWorker[] {
     const plain = heard(world(part, null, options));
-    for (const kind of KINDS) {
+    for (const kind of kinds) {
       for (const state of STATES.filter((x) => canBe(kind, x))) {
         const other = heard(world(part, { kind, state }, options));
         expect(other.length, `${kind}, ${state}`).toBe(plain.length);
@@ -239,20 +244,47 @@ describe('a board that has something on its table, seen by a shareholder who doe
     return plain.map((m) => JSON.parse(m) as FromWorker);
   }
 
-  it('stays in the room for who works there without a seat: a post opens the accounts, not the board', { timeout: 120_000 }, () => {
-    for (const part of [0, 0.02]) hearsNothing(part, { works: true });
+  /** What each post is told of without a seat (ruling R122): spelled out here, not asked of the engine. */
+  const TOLD = { works: ['capitalIncrease', 'dividend'], leads: ['acquire', 'capitalIncrease', 'dividend', 'course', 'ceoPay'] } as const;
+  const notTold = (post: keyof typeof TOLD) => KINDS.filter((kind) => !(TOLD[post] as readonly Kind[]).includes(kind));
+
+  it('stays in the room for who runs its finance without a seat, but for rounds and dividends', { timeout: 120_000 }, () => {
+    for (const part of [0, 0.02]) hearsNothing(part, { works: true }, notTold('works'));
   });
 
-  it('stays in the room for who leads the company without a seat, though what they may ask of the board is told', { timeout: 120_000 }, () => {
+  it('tells who works there without a seat of what is in the matters of their post: what and when, nothing of the room', { timeout: 120_000 }, () => {
+    for (const post of ['works', 'leads'] as const) {
+      for (const kind of TOLD[post]) {
+        for (const state of STATES.filter((x) => canBe(kind, x))) {
+          for (const part of [0, 0.02]) {
+            const { w, c, player, target } = world(part, { kind, state }, { [post]: true });
+            const [item] = pendingMotions(w, c.id);
+            const terms: Record<(typeof TOLD)['leads'][number], object> = {
+              acquire: { targetId: target.id, targetName: target.name, premium: 0.3 }, capitalIncrease: { targetAmount: 1_000_000_00 },
+              dividend: { total: 1_000_00 }, course: { course: 'balance' }, ceoPay: { payM: 1_000_00 },
+            };
+            const told = {
+              motionId: item!.id, companyId: c.id, companyName: c.name, kind, summary: terms[kind],
+              meetingIso: state === 'voting' ? null : isoFromDay(item!.votingFromDay),
+            };
+            expect(companyView(w, player, c.id), `${post}, ${kind}, ${state}`).toMatchObject({ agenda: [told], openMotions: [] });
+            expect(decisionsView(w, player)).toMatchObject({ agenda: [told], board: [], asked: [] });
+          }
+        }
+      }
+    }
+  });
+
+  it('says about people nothing to who leads the company without a seat, though what they may ask of the board is told', { timeout: 120_000 }, () => {
     for (const part of [0, 0.02]) {
-      const answers = JSON.stringify(hearsNothing(part, { leads: true }));
+      const answers = JSON.stringify(hearsNothing(part, { leads: true }, notTold('leads')));
       expect(answers).toMatch(/"mandate":\{"hire":"?[a-zA-Z]+"?,"dismiss":"notReady","course":null,"round":null,"dividend":null/);
     }
   });
 
   it('is not told by why shares of a listed company may not be traded, to who works there or has just left the board', { timeout: 120_000 }, () => {
     for (const options of [{ works: true }, { left: true }]) {
-      const answers = hearsNothing(0.02, { ...options, listed: true });
+      const answers = hearsNothing(0.02, { ...options, listed: true }, 'works' in options ? notTold('works') : KINDS);
       // In February the block is there, and is told: always for the same reason.
       const [left, dayIs] = 'left' in options ? [true, 'exact'] : [false, 'earliest'];
       const block = { why: 'quarter', left, dayIso: '2027-04-01', dayIs };
@@ -332,9 +364,7 @@ describe('what is hidden of people and of a company', () => {
       shift((by) => (one.quality = quality + by), () => eyes.map((id) => stars(w, id, one, 'quality')));
       one.polish += 0.01;
     }
-    // What a company led by the player has done against it goes into the word for how it looks (see `challengeOutlook`).
-    const answer = c.ceoId === player ? 0 : 0.6;
-    Object.assign(c.challenge ?? {}, { fallsOn: w.day + 700, endsOn: w.day + 1_900, keep: 0.75, answer });
+    Object.assign(c.challenge ?? {}, { fallsOn: w.day + 700, endsOn: w.day + 1_900, keep: 0.75, answer: 0.6 });
     return moved;
   }
 

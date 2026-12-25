@@ -71,7 +71,7 @@ export function companyView(change: Partial<CompanyView> = {}): CompanyView {
     },
     tombstone: null, acquirer: null, ceo: null, qualityStars: null, growthTrend: null, nameCounts: true, insiderStake: 0.01, access: 'outsider', profitY: null,
     cash: null, employees: 5, employeesExact: true, price: null, history: null, holders: [], founders: [], openRound: null, openMotions: [],
-    news: [], sharesOutstanding: 100_000, position: null, dealFrozen: false, canPropose: false, governance: null, inside: null, tradingBlock: null, ifSeatLeft: null, asked: [],
+    news: [], sharesOutstanding: 100_000, position: null, dealFrozen: false, canPropose: false, governance: null, inside: null, tradingBlock: null, ifSeatLeft: null, asked: [], agenda: [],
     mandate: null, deciders: null, roundTerms: null, payTerms: null, delegation: null, challengeAnswer: null, seatBack: null,
     proposals: {
       replaceCeo: cannot, dividend: cannot, seekSale: cannot, liquidation: cannot,

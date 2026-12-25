@@ -183,7 +183,9 @@ describe('those long at the top', () => {
   function challenged(overrides: Partial<Company> = {}, give?: (w: World, c: Company) => void) {
     const w = aged(100, withPlayer('medium'));
     const { long } = w.pack.params.model;
-    w.pack.params.model.long = { ...long, overtaken: { ...long.overtaken, hazardY: 1, hazardMax: 1 } };
+    // Nobody does anything about it by themselves: what an answer does is told apart below, and in challengeAnswer.test.ts.
+    const answer = { ...long.overtaken.answer, gameEffort: 0 } as const;
+    w.pack.params.model.long = { ...long, overtaken: { ...long.overtaken, hazardY: 1, hazardMax: 1, answer } };
     const c = selling(w, 0.2, { quality: 0.9, listed: true, price: 100_00, ...overrides });
     issueShares(w, c.id, c.ceoId, 900);
     issueShares(w, c.id, PUBLIC, 100);

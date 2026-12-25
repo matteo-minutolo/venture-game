@@ -77,6 +77,8 @@ export function stepChallengeMonth(w: World, c: Company): void {
   }
   if (!challenge.fallen) {
     challenge.fallen = true;
+    // Too late to do anything more about it.
+    delete challenge.effort;
     // Prices count from the day it is told, never from a day that nobody could know.
     challenge.fallsOn = w.day;
     // The idea has had its day; the work done on it stays, for whoever looks after the product to build on.

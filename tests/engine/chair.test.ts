@@ -484,7 +484,8 @@ describe('naming who should lead', () => {
     expect(successorBlock(w, c.id, player)).toBeNull();
     // Without a name it is the request of a shareholder, who needs a tenth.
     expect(does(w, { c: 'proposeMotion', companyId: c.id, kind: 'replaceCeo' })).toEqual(refused('notAllowed'));
-    expect(does(w, { c: 'proposeMotion', companyId: c.id, kind: 'replaceCeo', personId: player })).toEqual(refused('notAllowed'));
+    // Nor somebody who leads it already.
+    expect(does(w, { c: 'proposeMotion', companyId: c.id, kind: 'replaceCeo', personId: c.ceoId })).toEqual(refused('notAllowed'));
     expect(propose()).toEqual(OK);
     expect(only(w, c, 'replaceCeo')).toMatchObject({ body: 'board', payload: { successorId: successor } });
     expect(propose()).toEqual(refused('alreadyOpen'));

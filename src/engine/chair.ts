@@ -1,10 +1,12 @@
 /** What a director who wants to chair a board, and its Chair, may do there. */
 import { resignChair, resignSeat } from './board';
+import { bumpFame } from './fame';
 import { addBacker, castVote, deferItem, deferralBlock, isCandidacy, openMotion, pendingMotions } from './governance';
 import type { DeferralBlock } from './governance';
 import { aiBoardVote, wouldBack } from './meetings';
+import { reportPostLost } from './playerBooks';
 import { seatOf } from './roles';
-import type { CommandResult, Company, ErrorCode, Id, Motion, StandingBlock, World } from './types';
+import type { CommandResult, Company, Day, ErrorCode, Id, Motion, StandingBlock, World } from './types';
 import type { MotionView } from './viewTypes';
 
 const OK: CommandResult = { ok: true };
@@ -46,9 +48,21 @@ export function stepDown(w: World, personId: Id, companyId: Id, what: 'chair' | 
   const c = w.companies[companyId];
   if (c === undefined) return refuse('notFound');
   if (what === 'chair') return resignChair(w, c, personId) ? OK : refuse('notAllowed');
+  const seat = seatOf(c, personId);
   if (what !== 'seat' || !resignSeat(w, c, personId)) return refuse('notAllowed');
+  // Who sits by nobody's right was chosen by the shareholders, and lets them down by leaving so soon.
+  if (seat!.holderId === null) {
+    leftSoon(w, personId, seat!.sinceDay);
+    if (personId === w.playerId) reportPostLost(w, c, { kind: 'director', area: null }, 'resigned');
+  }
   voteInTheirPlace(w, c, personId);
   return OK;
+}
+
+/** What it costs in fame to have left by choice a post taken on that day, if it is not long ago. */
+export function leftSoon(w: World, personId: Id, sinceDay: Day): void {
+  const { fame, jobs } = w.pack.params;
+  if (w.day - sinceDay < jobs.earlyLeaveDays) bumpFame(w, personId, fame.events.leftEarly);
 }
 
 /**

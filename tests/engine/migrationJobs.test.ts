@@ -51,7 +51,8 @@ describe.each(names)('%s', (name) => {
     expect(w.version).toBe(SAVE_VERSION);
     expect(checkInvariants(w)).toEqual([]);
     expect(w.setbacks).toEqual({});
-    expect(w.player).toMatchObject({ jobOffers: {}, applications: {}, delegated: {}, seenSetbacks: {} });
+    expect(w.player).toMatchObject({ jobOffers: {}, applications: {}, delegated: {} });
+    expect(w.player ?? {}).not.toHaveProperty('seenSetbacks');
     for (const c of Object.values(w.companies)) {
       expect(c).not.toHaveProperty('effects');
       expect(c.challenge ?? {}).not.toHaveProperty('effort');
@@ -121,13 +122,35 @@ describe.each(V8_800_DAYS_ON)('%s goes on for 800 days as with its own engine', 
 /** What the companies are and do, and whatever draws them. */
 const economyOf = ({ companies, rounds, motions, rng, nextId, cash, day }: World) => JSON.stringify({ companies, rounds, motions, rng, nextId, cash, day });
 
-// Offers and cards are on here: what comes to a player who does nothing must take neither a number nor an id of the world
-// (see workIds.ts). Without rules yet, it holds by itself.
-it.each([V8, V8_CHAIR])('%s: whatever is offered to a player who does nothing, the companies go on the same', (name) => {
+/**
+ * Offers and cards are on here. What comes to a player who does nothing takes neither a number nor an id of the
+ * world (see workIds.ts); but a post is kept for them while they decide, and from then on the world is another.
+ */
+it.each(names)('%s: until a post is kept for a player who does nothing, the companies go on the same', (name) => {
   const [w, quiet] = [deserialize(textOf(name)), deserialize(textOf(name))];
   withNothingNew(quiet);
-  for (const world of [w, quiet]) advanceDays(world, 800);
-  expect(economyOf(w)).toBe(economyOf(quiet));
+  let days = 0;
+  for (; days < 800; days++) {
+    for (const world of [w, quiet]) advanceDays(world, 1);
+    if (Object.keys(w.player!.jobOffers).length > 0) break;
+    if (economyOf(w) !== economyOf(quiet)) throw new Error(`the companies differ after ${days + 1} days, and no post is kept`);
+  }
+  expect(Object.keys(quiet.player!.jobOffers)).toEqual([]);
+  expect(days).toBeGreaterThan(0);
+}, 120_000);
+
+it.each(names)('%s: with what comes to a player who does nothing, it is one life, opened again or not', (name) => {
+  const lives = [null, null, 97].map((reloadEvery) => {
+    let w = deserialize(textOf(name));
+    for (let day = 1; day <= 800; day++) {
+      advanceDays(w, 1);
+      if (reloadEvery !== null && day % reloadEvery === 0) w = deserialize(serialize(w));
+      if (day % 50 === 0) expect(checkInvariants(w)).toEqual([]);
+    }
+    return serialize(w);
+  });
+  expect(lives[1]).toBe(lives[0]);
+  expect(lives[2]).toBe(lives[0]);
 }, 120_000);
 
 it('gives old games the numbers of the pack as they were, but for what is of the others', () => {
@@ -182,9 +205,6 @@ describe('what a save may hold of the working life of the player', () => {
     ['no delegations', (w) => delete (w.player as any).delegated, 'delegated: not a record'],
     ['a delegation of half', (w) => delete (w.player!.delegated[led] as any).funding, 'funding'],
     ['a delegation that is a number', (w) => (w.player!.delegated[led]!.hiring = 1 as any), 'hiring'],
-    ['no memory of setbacks', (w) => (w.player!.seenSetbacks = null as any), 'seenSetbacks: not a record'],
-    ['a setback seen on no day', (w) => (w.player!.seenSetbacks[led]!.fermo = NaN), 'seenSetbacks'],
-    ['setbacks that are no record of days', (w) => (w.player!.seenSetbacks[led] = 3 as any), 'seenSetbacks'],
     ['a setback under another id', (w) => (cardOf(w).id += 1), 'setbacks'],
     ['a setback nobody has written', (w) => (cardOf(w).def = 'altro'), 'no such setback'],
     ['a setback without a deadline', (w) => delete cardOf(w).deadlineDay, 'deadlineDay'],

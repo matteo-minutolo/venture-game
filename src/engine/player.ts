@@ -18,6 +18,7 @@ import { seesFromWithin } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { tradeListed } from './listed';
 import { addNews } from './news';
+import { wasPaidToday } from './pay';
 import { cancelListing, cancelOffer, sharesForSale } from './pending';
 import { createPerson } from './people';
 import {
@@ -109,7 +110,6 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     jobOffers: {},
     applications: {},
     delegated: {},
-    seenSetbacks: {},
   };
   return person.id;
 }
@@ -365,12 +365,12 @@ function recordNetWorth(w: World, player: Id, state: PlayerState, day: Day): voi
   if (state.netWorthHistory.length > MAX_NET_WORTH_POINTS) state.netWorthHistory.shift();
 }
 
-/** Salary and living costs, what happens to who has been out of cash for too long, then new bids. */
+/** The salary of the game, if no post of theirs has paid them, and living costs; what happens to who has been out of cash for too long, then new bids. */
 export function stepPlayerMonth(w: World): void {
   const player = playerOf(w);
   if (player === null || player.state.gameOver) return;
   const { id, state } = player;
-  transfer(w, WORLD, id, state.salaryM, 'salary');
+  if (!wasPaidToday(w)) transfer(w, WORLD, id, state.salaryM, 'salary');
   transfer(w, id, WORLD, w.pack.params.lifestyles[state.lifestyle], 'living');
   state.negativeMonths = playerShortfall(w) > 0 ? state.negativeMonths + 1 : 0;
   if (state.negativeMonths >= FORCED_SALE_MONTHS) settleShortfall(w);

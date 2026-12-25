@@ -12,9 +12,9 @@ import { aiEstimateValue } from './investors';
 import { growthTrend, stars } from './knowledge';
 import { newId } from './ledger';
 import { playerOf } from './playerBooks';
-import { directorsOf, hasDirectors, rolesOf, seatOf } from './roles';
+import { directorsOf, hasDirectors, holdsPost, rolesOf, seatOf } from './roles';
 import { PUBLIC, WORLD } from './types';
-import type { Company, Id, Motion, MotionBody, MotionKind, MotionResult, VoidWhy, World } from './types';
+import type { Company, ExecArea, Id, Motion, MotionBody, MotionKind, MotionResult, RoleKind, VoidWhy, World } from './types';
 import { companyOf, insertAscending } from './util';
 import { annualProfit } from './valuation';
 
@@ -51,7 +51,44 @@ const ORDER: Partial<Record<MotionKind, number>> = {
 /** The kinds that are about whoever leads the company when they are opened. */
 const ABOUT_CEO: readonly MotionKind[] = ['replaceCeo', 'ceoPay'];
 
+/** The kinds about people: who leads the company, who chairs its board, who sits there by nobody's right. */
+const ABOUT_PEOPLE: readonly MotionKind[] = ['replaceCeo', 'electChair', 'appointIndependent', 'revokeIndependent'];
+/** The kinds the head of finance answers for besides the CEO. */
+const OF_FINANCE: readonly MotionKind[] = ['capitalIncrease', 'dividend'];
+
 type Outcome = 'passed' | 'rejected';
+
+/** Whether they hold shares of the company, or of others through which they have a part of it, however many there are between. */
+export function isInvestedIn(w: World, personId: Id, companyId: Id, seen = new Set<Id>()): boolean {
+  const c = w.companies[companyId];
+  if (c === undefined || seen.has(companyId)) return false;
+  if ((c.shares[personId] ?? 0) > 0) return true;
+  // Companies may hold one another in a circle.
+  seen.add(companyId);
+  return Object.keys(c.shares).some((holderId) => isInvestedIn(w, personId, Number(holderId), seen));
+}
+
+/**
+ * Whether somebody would gain by what is paid for the company, whoever pays it: they have a part of
+ * it, directly or through other companies, or a post there.
+ */
+export function hasInterestIn(w: World, personId: Id, companyId: Id): boolean {
+  return w.companies[companyId] !== undefined && (holdsPost(w, personId, companyId) || isInvestedIn(w, personId, companyId));
+}
+
+/**
+ * Whether that director may not vote on the item, because it is a deal of the player with
+ * themself: to buy a company in which they have an interest, or their own pay as CEO, where they
+ * have asked for it or would keep it from being cut. The same for whoever sits in their right.
+ */
+export function isConflicted(w: World, m: Motion, directorId: Id): boolean {
+  const player = w.playerId;
+  if (player === null || m.body !== 'board' || (m.kind !== 'acquire' && m.kind !== 'ceoPay')) return false;
+  const c = w.companies[m.companyId];
+  if (c === undefined || (directorId !== player && seatOf(c, directorId)?.holderId !== player)) return false;
+  if (m.kind === 'acquire') return hasInterestIn(w, player, m.payload.targetId!);
+  return c.ceoId === player && (m.proposerId === player || m.payload.payM! < c.ceoPayM);
+}
 
 /**
  * Who decides that kind of motion in the company: its board, if the matter is a
@@ -67,21 +104,44 @@ export function bodyOf(w: World, companyId: Id, kind: MotionKind): MotionBody {
  * first, for the shareholders; one for each director, in the order of the seats, for the board.
  */
 export function votersOf(w: World, m: Motion): { voterId: Id; weight: number }[] {
-  if (m.body === 'board') return directorsOf(companyOf(w, m.companyId)).map((voterId) => ({ voterId, weight: 1 }));
+  if (m.body === 'board') {
+    return directorsOf(companyOf(w, m.companyId)).filter((id) => !isConflicted(w, m, id)).map((voterId) => ({ voterId, weight: 1 }));
+  }
   return holdersOf(w, m.companyId).map(({ holderId, shares }) => ({ voterId: holderId, weight: shares }));
 }
 
-/** What the vote of that voter weighs now: their shares, or one if they sit on the board; 0 if they have no vote. */
+/** What the vote of that voter weighs now: their shares, or one if they sit on the board; 0 if they have no vote, or may not use it. */
 export function weightOf(w: World, m: Motion, voterId: Id): number {
   const company = w.companies[m.companyId];
   if (company === undefined) return 0;
-  if (m.body === 'board') return seatOf(company, voterId) === null ? 0 : 1;
+  if (m.body === 'board') return seatOf(company, voterId) === null || isConflicted(w, m, voterId) ? 0 : 1;
   return company.shares[voterId] ?? 0;
 }
 
 /** The company's motions that are open, or closed by a vote but not yet returned by `stepMotionsDay`. */
 export function pendingMotions(w: World, companyId: Id): Motion[] {
   return companyOf(w, companyId).pendingMotionIds.map((id) => w.motions[id]!);
+}
+
+/**
+ * Whether who has that post in a company is told when an item of that kind is on the agenda, with no seat on
+ * the board: who leads it, of everything but what is about people; the head of finance, of rounds and dividends.
+ */
+export function isToldOf(post: RoleKind, area: ExecArea | null, kind: MotionKind): boolean {
+  if (post === 'ceo') return !ABOUT_PEOPLE.includes(kind);
+  return post === 'cLevel' && area === 'finance' && OF_FINANCE.includes(kind);
+}
+
+/**
+ * Whether the person knows today that the item is on the agenda: they sit on the board, they are to vote on
+ * it as a shareholder, or they are told for the post they have (`isToldOf`). What their own requests
+ * and the posts they have left taught them is another matter (`mayTrade`).
+ */
+export function knowsItem(w: World, personId: Id, m: Motion): boolean {
+  const c = w.companies[m.companyId];
+  if (c === undefined) return false;
+  if (seatOf(c, personId) !== null || (m.body === 'assembly' && (c.shares[personId] ?? 0) > 0)) return true;
+  return rolesOf(w, personId).some(({ companyId, kind, area }) => companyId === c.id && isToldOf(kind, area, m.kind));
 }
 
 /**
@@ -120,7 +180,8 @@ function tally(w: World, m: Motion): { yes: number; no: number } {
 /** How the Chair voted, if there is one and they did: it decides a board that is split in two. */
 function chairVote(w: World, m: Motion): 'yes' | 'no' | null {
   const chair = companyOf(w, m.companyId).board?.chairId ?? null;
-  return chair === null ? null : (m.votes[chair] ?? null);
+  // Not one they may no longer use.
+  return chair === null || weightOf(w, m, chair) === 0 ? null : (m.votes[chair] ?? null);
 }
 
 /** The outcome no further vote can change, or null. Integer arithmetic only. */
@@ -128,7 +189,7 @@ function earlyOutcome(w: World, m: Motion): Outcome | null {
   const company = companyOf(w, m.companyId);
   const { yes, no } = tally(w, m);
   if (m.body === 'board') {
-    const seats = company.board?.seats.length ?? 0;
+    const seats = votersOf(w, m).length;
     if (2 * yes > seats) return 'passed';
     if (2 * no > seats) return 'rejected';
     // Everybody has voted and they are split: the Chair's vote counts twice.
@@ -320,9 +381,21 @@ export function openMotion(
     (m) => m.status === 'open' && m.kind === kind,
   );
   if (duplicate) throw new Error(`a ${kind} motion is already open for company ${companyId}`);
+  const motion = addMotion(w, company, { kind, proposerId, body, payload, votingFromDay });
+  company.pendingMotionIds.push(motion.id);
+  if (awaitsPlayer(w, motion)) w.attention.motionIds.push(motion.id);
+  return motion;
+}
+
+/** Writes down a new motion, open. */
+function addMotion(
+  w: World,
+  company: Company,
+  { kind, proposerId, body, payload, votingFromDay }: Pick<Motion, 'kind' | 'proposerId' | 'body' | 'payload' | 'votingFromDay'>,
+): Motion {
   const motion: Motion = {
     id: newId(w),
-    companyId,
+    companyId: company.id,
     kind,
     proposerId,
     body,
@@ -342,8 +415,19 @@ export function openMotion(
   };
   w.motions[motion.id] = motion;
   w.motionIds.push(motion.id);
-  company.pendingMotionIds.push(motion.id);
-  if (awaitsPlayer(w, motion)) w.attention.motionIds.push(motion.id);
+  return motion;
+}
+
+/**
+ * Notes what whoever leads a company with no board has decided alone, today: a motion that passed
+ * with nobody voting, which no screen lists among the votes (it has no result). The rules that
+ * look back, as on the last dividend, find it like any other. Whoever calls it carries the
+ * decision out.
+ */
+export function noteDecision(w: World, c: Company, kind: MotionKind, deciderId: Id, payload: Record<string, number>): Motion {
+  const motion = addMotion(w, c, { kind, proposerId: deciderId, body: 'assembly', payload, votingFromDay: w.day });
+  motion.status = 'passed';
+  motion.reported = true;
   return motion;
 }
 
@@ -435,8 +519,10 @@ export function deferralBlock(w: World, motion: Motion, byPersonId: Id, backers?
   if (board === null || board.chairId !== byPersonId) return 'notChair';
   if (w.day > motion.votingFromDay) return 'tooLate';
   if (motion.deferredOnce) return 'alreadyDeferred';
-  // A company that asks for money is short of it: it cannot wait a quarter.
-  const urgent = motion.kind === 'capitalIncrease' && motion.proposerId === null;
+  // Nobody puts off a vote they may not take part in: a cut of their own pay, say.
+  if (isConflicted(w, motion, byPersonId)) return 'protected';
+  // A company that asks for money at once is short of it: it cannot wait a quarter.
+  const urgent = motion.kind === 'capitalIncrease' && (motion.proposerId === null || motion.votingFromDay === motion.openedDay);
   if (motion.kind === 'replaceCeo' || motion.kind === 'electChair' || urgent || isAskedByMost(w, motion, backers)) return 'protected';
   return null;
 }
@@ -496,6 +582,16 @@ export function poorIsEnough(w: World, c: Company): boolean {
 }
 
 /**
+ * Whether the price asked for the new shares, if whoever leads the company has asked for one, is not
+ * too low for that holder, or director: not below the least that could be asked if a share were worth
+ * what they think it is.
+ */
+export function isFairPrice(w: World, c: Company, { payload: { pricePerShare } }: Pick<Motion, 'payload'>, observerId: Id): boolean {
+  if (pricePerShare === undefined) return true;
+  return pricePerShare * c.sharesOutstanding >= w.pack.params.jobs.roundPrice[0] * aiEstimateValue(w, observerId, c.id);
+}
+
+/**
  * How a holder run by the game judges a motion, out of its own interest: as a
  * shareholder, and as the principal of whoever sits on the board in its right.
  * Only the kind and the payload of the motion are read.
@@ -512,7 +608,7 @@ export function holderFavours(w: World, c: Company, m: Pick<Motion, 'kind' | 'pa
     }
     case 'capitalIncrease': {
       const needsMoney = runwayMonths(w, c) < w.pack.params.roundRunwayTriggerMonths;
-      return needsMoney && !(stake(w, c.id, holderId) > 0.5 && annualProfit(c) > 0);
+      return needsMoney && isFairPrice(w, c, m, holderId) && !(stake(w, c.id, holderId) > 0.5 && annualProfit(c) > 0);
     }
     case 'ipo':
     case 'dividend':

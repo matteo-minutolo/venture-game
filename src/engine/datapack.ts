@@ -574,6 +574,17 @@ export interface SetbackDef {
   prudent: number;
 }
 
+/**
+ * The words of the setbacks, by id: apart from the world, which is saved without them. `{azienda}` and
+ * `{dirigente}` stand for the company and for the executive it is about.
+ */
+export type SetbackTexts = Record<string, {
+  title: string;
+  situation: string;
+  /** In the order of `SetbackDef.options`: the choice, and how it ends, well or badly. */
+  options: { label: string; good: string; bad: string }[];
+}>;
+
 /** Who works in a company and who sits on its board (see roles.ts, team.ts, board.ts). */
 export interface TeamParams {
   /** Points of attention a post takes from whoever holds it. */
@@ -1136,7 +1147,7 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
       warningMonths: countRange, keep: range, months: countRange,
       lossM: z.number().min(0).max(0.5), foreseen: fraction,
       answer: z.strictObject({
-        costs: range, perMonth: range, gameEffort: z.union([z.literal(0), z.literal(1), z.literal(2)]), gameRunwayMonths: nonNegative,
+        costs: range.refine(([, most]) => most <= 0.5, { error: 'costs may not grow by more than half' }), perMonth: range, gameEffort: z.union([z.literal(0), z.literal(1), z.literal(2)]), gameRunwayMonths: nonNegative,
       }),
     }),
     money: z.strictObject({
@@ -1318,6 +1329,9 @@ const jobSchema: z.ZodType<JobParams> = z.strictObject({
   roundPrice: around1,
 });
 
+/** No more than a quarter: what waits any longer nobody remembers. */
+const MOST_DAYS_TO_ANSWER = 90;
+
 const setbackParamsSchema: z.ZodType<SetbackParams> = z.strictObject({
   // More than one a month there cannot be.
   perYear: z.number().min(0).max(12),
@@ -1326,14 +1340,16 @@ const setbackParamsSchema: z.ZodType<SetbackParams> = z.strictObject({
   byArea: fraction,
   range,
   words: range,
-  days: positiveCount,
+  days: z.int().min(1).max(MOST_DAYS_TO_ANSWER),
 });
 
 /** The bounds within which nothing that happens can shake a company, or make it. */
 const upToAYear = z.int().min(1).max(12);
+/** For the checks of a save too: what is left behind in a company is the same figure. */
+export const EFFECT_BOUNDS = { growthM: [-0.03, 0.03], costs: [0.95, 1.1], months: 12 } as const;
 const setbackEffect: z.ZodType<SetbackEffect> = z.discriminatedUnion('k', [
-  z.strictObject({ k: z.literal('growth'), monthly: z.number().min(-0.03).max(0.03), months: upToAYear }),
-  z.strictObject({ k: z.literal('costs'), factor: z.number().min(0.95).max(1.1), months: upToAYear }),
+  z.strictObject({ k: z.literal('growth'), monthly: z.number().min(EFFECT_BOUNDS.growthM[0]).max(EFFECT_BOUNDS.growthM[1]), months: upToAYear }),
+  z.strictObject({ k: z.literal('costs'), factor: z.number().min(EFFECT_BOUNDS.costs[0]).max(EFFECT_BOUNDS.costs[1]), months: upToAYear }),
   z.strictObject({ k: z.literal('cash'), monthsOfCosts: z.number().min(-3).max(1) }),
   z.strictObject({ k: z.literal('quality'), delta: z.number().min(-0.05).max(0.05) }),
   z.strictObject({ k: z.literal('fame'), delta: z.number().min(-0.03).max(0.03) }),
@@ -1447,6 +1463,32 @@ export function loadProfileContent(raw: unknown, pack: DataPack): ProfileContent
     for (const { id } of pack.sectors) {
       if (result.data.lines[id] === undefined) problems.push(`profiles.lines: nothing for sector "${id}"`);
     }
+  }
+  if (!result.success || problems.length > 0) throw new DataPackError(problems);
+  return result.data;
+}
+
+/** Something to read, where nothing else is to be filled in. */
+const setbackLine = text.refine((line) => (line.match(/\{\w*\}/g) ?? []).every((word) => word === '{azienda}' || word === '{dirigente}'), {
+  error: ({ input }) => `nobody knows what to fill in here: ${String(input)}`,
+});
+const setbackTextsSchema: z.ZodType<SetbackTexts> = z.record(text, z.strictObject({
+  title: setbackLine,
+  situation: setbackLine,
+  options: z.array(z.strictObject({ label: setbackLine, good: setbackLine, bad: setbackLine })),
+}));
+
+/** Validates the words of the setbacks of a pack; throws `DataPackError` listing every problem. */
+export function loadSetbackTexts(raw: unknown, pack: Pick<DataPack, 'setbacks'>): SetbackTexts {
+  const result = setbackTextsSchema.safeParse(raw);
+  const problems = (result.error?.issues ?? []).map((issue) => `setbackTexts.${issue.path.join('.') || '(root)'}: ${issue.message}`);
+  if (result.success) {
+    for (const { id, options } of pack.setbacks) {
+      const words = result.data[id];
+      if (words === undefined) problems.push(`setbackTexts: nothing for setback "${id}"`);
+      else if (words.options.length !== options.length) problems.push(`setbackTexts.${id}.options: ${words.options.length}, and there are ${options.length}`);
+    }
+    for (const id in result.data) if (!pack.setbacks.some((def) => def.id === id)) problems.push(`setbackTexts.${id}: no such setback`);
   }
   if (!result.success || problems.length > 0) throw new DataPackError(problems);
   return result.data;

@@ -3,13 +3,15 @@
  * modules that sell shares to the player or pay them call in here, so that
  * player.ts can build on those modules without a cycle.
  */
-import { transferShares } from './captable';
+import { returnShares, transferShares } from './captable';
 import { meet, meetThoseOf } from './careers';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
 import { onRealisedGain } from './success';
 import { WORLD } from './types';
-import type { Cents, Id, PlayerState, World } from './types';
+import { addWorkNews } from './workIds';
+import type { Cents, Company, ExecArea, Id, LeaveHow, News, NewsKind, PlayerState, PostRef, World } from './types';
+import { cancelListing, sharesForSale } from './pending';
 import { companyOf, mulDiv } from './util';
 
 /** The state and id of the player, or null in a world without one. */
@@ -17,12 +19,17 @@ export function playerOf(w: World): { id: Id; state: PlayerState } | null {
   return w.playerId === null || w.player === null ? null : { id: w.playerId, state: w.player };
 }
 
-/** Takes the tax on an amount just earned, rounded to the nearest cent, and returns it. */
-function payTax(w: World, taxable: Cents): Cents {
-  const player = playerOf(w)!;
+/** The tax on that amount, rounded to the nearest cent. */
+export function taxOn(w: World, taxable: Cents): Cents {
   const millionths = Math.round(w.pack.params.taxRate * 1_000_000);
   const { quotient, remainder } = mulDiv(taxable, millionths, 1_000_000);
-  const tax = quotient + (remainder >= 500_000 ? 1 : 0);
+  return quotient + (remainder >= 500_000 ? 1 : 0);
+}
+
+/** Takes the tax on an amount the player has just earned, and returns it. */
+export function payTax(w: World, taxable: Cents): Cents {
+  const player = playerOf(w)!;
+  const tax = taxOn(w, taxable);
   transfer(w, player.id, WORLD, tax, 'tax');
   player.state.taxPaidTotal += tax;
   return tax;
@@ -41,6 +48,44 @@ export function onPlayerPurchase(w: World, holderId: Id, companyId: Id, paid: Ce
   if (before === 0) costDay[companyId] = w.day;
   else if (since !== undefined) costDay[companyId] = since + Math.round(((w.day - since) * paid) / (before + paid));
   costBasis[companyId] = before + paid;
+}
+
+/** Notes that the company has given the player shares with a post: they have cost nothing, and are taxed whole once sold. */
+export function onPlayerGrant(w: World, holderId: Id, companyId: Id): void {
+  const player = playerOf(w);
+  if (player?.id === holderId) player.state.everHeld[companyId] ??= w.day;
+}
+
+/**
+ * The player gives back shares they had been given with a post. They had cost nothing: what was paid for
+ * the others stays their cost, and is lost only if none are left.
+ */
+export function giveBackShares(w: World, companyId: Id, shares: number): void {
+  const { id, state } = playerOf(w)!;
+  const held = companyOf(w, companyId).shares[id] ?? 0;
+  if (shares === held) realise(w, companyId, shares, 0);
+  returnShares(w, companyId, id, shares);
+  for (const listing of Object.values(state.listings).reverse()) {
+    if (sharesForSale(w, companyId) <= held - shares) return;
+    if (listing.companyId === companyId) cancelListing(w, listing, 'withdrawn');
+  }
+}
+
+/** Which post some news is about; the area only for an executive. */
+export const postData = ({ kind, area }: { kind: PostRef['kind']; area: ExecArea | null }): News['data'] =>
+  (area === null ? { kind } : { kind, area });
+
+/** Tells the player something of their working life: it takes nothing from the world (see workIds.ts). */
+export function tellOfWork(w: World, kind: NewsKind, companyId: Id, data: News['data']): void {
+  addWorkNews(w, { kind, companyId, personId: w.playerId, data }, true);
+}
+
+/**
+ * Notes in the log that the player has a post no more. Also when it is they who leave it (`how` is then
+ * `resigned`): the log is what tells for how long the company will not have them back (see jobs.ts).
+ */
+export function reportPostLost(w: World, c: Company, post: { kind: PostRef['kind']; area: ExecArea | null }, how: LeaveHow): void {
+  tellOfWork(w, 'postLost', c.id, { ...postData(post), how });
 }
 
 /**

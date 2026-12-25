@@ -63,17 +63,21 @@ const opinion: Record<NonNullable<InsidePicture['opinion']>, string> = {
 const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate', string>> = {
   inPost: {
     quarter: 'Chi ha un incarico qui può comprare e vendere queste azioni solo nei primi 30 giorni di ogni trimestre, e non mentre il consiglio ha una decisione aperta.',
-    item: 'Chi siede in questo consiglio non può comprare o vendere queste azioni mentre c’è una decisione aperta.',
+    item: 'Il consiglio ha una decisione aperta: finché non è chiusa, chi ha un incarico qui non può comprare o vendere queste azioni.',
     atRisk: 'Questa azienda potrebbe essere superata da un’altra. Finché non si sa come va a finire, chi ha un incarico qui non può comprarne né venderne le azioni.',
     atRiskPrivate: 'Questa azienda potrebbe essere superata da un’altra. Finché non si sa come va a finire, chi ha un incarico qui non può offrirsi di comprarne le azioni né mettere in vendita le sue. Puoi accettare un’offerta che ti arriva.',
     setback: 'In questa azienda c’è un imprevisto che aspetta la tua decisione: finché non hai scelto non puoi comprarne o venderne le azioni.',
+    setbackSettled: 'Di un imprevisto di questa azienda hai saputo prima degli altri, e gli effetti non sono ancora nei conti: puoi comprare e vendere queste azioni solo dopo i prossimi conti trimestrali e, se l’azienda è quotata, nei soliti 30 giorni.',
+    jobOffer: 'Questa azienda ti ha offerto un lavoro, e gli altri ancora non lo sanno: finché l’offerta è aperta non puoi comprare o vendere le sue azioni.',
   },
   left: {
     quarter: 'Hai lasciato da poco un incarico qui: per ora vale ancora la regola di chi ce l’ha, e queste azioni si comprano e si vendono solo nei primi 30 giorni di ogni trimestre.',
-    item: 'Quando hai lasciato il consiglio c’era una decisione aperta, e non è ancora chiusa. Fino ad allora non puoi comprare o vendere queste azioni; dopo, solo nei primi 30 giorni di un trimestre.',
+    item: 'Quando hai lasciato il tuo incarico il consiglio aveva una decisione aperta, e non l’ha ancora chiusa. Fino ad allora non puoi comprare o vendere queste azioni; dopo, solo nei primi 30 giorni di un trimestre.',
     atRisk: 'Quando hai lasciato il tuo incarico questa azienda rischiava di essere superata da un’altra, e non si sa ancora come va a finire: per ora non puoi comprarne né venderne le azioni.',
     atRiskPrivate: 'Quando hai lasciato il tuo incarico questa azienda rischiava di essere superata da un’altra, e non si sa ancora come va a finire: per ora non puoi offrirti di comprarne le azioni né mettere in vendita le tue. Puoi accettare un’offerta che ti arriva.',
     setback: 'Quando hai lasciato il tuo incarico c’era un imprevisto da decidere: per ora non puoi comprare o vendere queste azioni.',
+    setbackSettled: 'Quando avevi un incarico qui hai saputo di un imprevisto prima degli altri, e gli effetti non sono ancora nei conti: per comprare o vendere queste azioni aspetta i prossimi conti trimestrali.',
+    jobOffer: 'Questa azienda ti ha offerto un lavoro, e gli altri ancora non lo sanno: finché l’offerta è aperta non puoi comprare o vendere le sue azioni.',
   },
 };
 
@@ -86,6 +90,8 @@ const tradingWhen = {
   atRisk: 'Potrai farlo quando si saprà com’è finita, nei primi 30 giorni di un trimestre.',
   atRiskPrivate: 'Potrai farlo quando si saprà com’è finita.',
   setback: 'Potrai farlo dopo avere deciso, se non ci sono altri limiti.',
+  setbackSettled: 'Potrai farlo dopo i prossimi conti trimestrali.',
+  jobOffer: 'Potrai farlo dopo avere risposto, se non ci sono altri limiti.',
 } as const;
 
 const standing: Record<StandingBlock, string> = {

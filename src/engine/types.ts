@@ -81,8 +81,8 @@ export interface PastPost {
   /** Whether the company was then listed or established. */
   major: boolean;
   /**
-   * Of the player: a setback waited for their choice there when they left, and until when at most it would have
-   * kept them from trading had they stayed (its deadline). Until that day it still does. Absent otherwise.
+   * Of the player: a setback waited for their choice there when they left, and its deadline. They know of it before
+   * the others, and do not trade until the next quarterly accounts (`mayTrade`). Absent otherwise.
    */
   card?: { id: Id; until: Day };
 }
@@ -235,8 +235,11 @@ export interface Company {
   course: Course;
   /** The day it took that course: it may not take another too soon (`team.courseCooldownQuarters`). */
   courseSinceDay: Day;
-  /** Shares given to executives with their posts in the last twelve months, oldest first (`team.grantYearlyCap`). */
-  grants: { day: Day; shares: number }[];
+  /**
+   * Shares given to executives with their posts in the last twelve months, oldest first (`team.grantYearlyCap`).
+   * `to` is there only for the player, who gives them back if they leave too soon by choice.
+   */
+  grants: { day: Day; shares: number; to?: Id }[];
   /** Who holds each first-level post; null while it is empty and the CEO covers it. */
   execs: Record<ExecArea, Exec | null>;
   /** Null until the company has a shareholder who is not a founder; then for life. */
@@ -278,6 +281,11 @@ export interface Challenge {
   fallen: boolean;
   /** How well the company has answered, 0..1: 0 it does nothing, 1 the fall never comes. */
   answer: number;
+  /**
+   * The same as far as the player can tell, or everybody in a world without one: month by month, from the stars
+   * of who was at the head of the product. Absent if nothing was done (kept by setbacks.ts).
+   */
+  seen?: number;
   /** How much it spends on answering, of the two that are possible; absent if nothing (kept by setbacks.ts). */
   effort?: 1 | 2;
 }
@@ -421,8 +429,8 @@ export interface Motion {
    */
   asked?: { day: Day; course?: number };
   /**
-   * On an item about buying another company: the player has sat on the board while it
-   * was on the table, in person, and so knows of it until
+   * On an item about buying another company: the player has sat on the board, in person, or led
+   * the company while it was on the table, and so knows of it until
    * it is carried out, whatever they have sold since. Absent otherwise.
    */
   playerKnows?: true;
@@ -509,9 +517,9 @@ export interface Round {
   /** Subscribers who ask for a board seat if they lead the round, ascending. */
   seatRequests: Id[];
   /**
-   * Who, leading the company, asked for a price below their own estimate of a share: neither they nor a company
-   * in which they hold shares may put in more than their part. Absent otherwise. It comes from
-   * `payload.askedBelow` of the motion, if the board had to vote.
+   * Who asked for that price, if it was below their own estimate of a share on the day they asked or on the day the
+   * round opened, or if by then they had left the post they asked with (see `noteAsked`): neither they nor a company in which they hold shares, directly or through others, may put in more than their part.
+   * Absent otherwise. Who asked is in `payload.askedBy` of the motion, if others had to vote.
    */
   askedBelow?: Id;
 }
@@ -701,11 +709,6 @@ export interface PlayerState {
   applications: Record<Id, Application>;
   /** By company led: what it still does by itself. With no entry, everything (kept by mandate.ts). */
   delegated: Record<Id, Delegation>;
-  /**
-   * By company, the last day on which each kind of setback has come up for the player, for it not to come
-   * again too soon; forgotten once it may (kept by setbacks.ts).
-   */
-  seenSetbacks: Record<Id, Record<string, Day>>;
 }
 
 /** A larger world would take minutes for a day; those of the game are of 1, and the tests go up to 25. */
@@ -898,9 +901,11 @@ export type ErrorCode =
 /**
  * Why whoever has a post in a company may not trade its shares now: a listed company in the days of
  * the quarter in which they know what the others do not, an item that waits for their decision, a
- * company that may be overtaken, listed or not, or a setback there that waits for their choice.
+ * company that may be overtaken, listed or not, a setback there that waits for their choice, or one
+ * of a listed company that is settled and not yet in the accounts everybody reads; or the offer to lead
+ * a listed company, or to work there, which tells them alone what is about to change.
  */
-export type TradeBlock = 'quarter' | 'item' | 'atRisk' | 'setback';
+export type TradeBlock = 'quarter' | 'item' | 'atRisk' | 'setback' | 'setbackSettled' | 'jobOffer';
 
 /**
  * That somebody may not trade the shares of a company now, and why. `left`: they have no post

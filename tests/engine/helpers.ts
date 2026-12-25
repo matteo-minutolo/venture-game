@@ -370,6 +370,5 @@ export function addWork(w: World): Company {
   const refused = { ...asked, id: newWorkId(w), companyId: other!.id, answersDay: day, refused: { day, why: 'notHiring' } } as const;
   for (const application of [asked, refused]) player.applications[application.id] = application;
   player.delegated[led!.id] = { hiring: false, funding: true };
-  player.seenSetbacks[led!.id] = { [FERMO.id]: day };
   return led!;
 }

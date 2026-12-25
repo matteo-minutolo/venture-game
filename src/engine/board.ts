@@ -10,7 +10,7 @@ import { addNews } from './news';
 import { cancelPendingOn } from './pending';
 import { createPerson } from './people';
 import { drawDistinct } from './rng';
-import { companiesWithAVote, isBoardVoting, pendingMotions, unseat } from './governance';
+import { isBoardVoting, knowsItem, pendingMotions, unseat } from './governance';
 import { addRole, attentionCost, attentionOf, canTake, removeRole, rolesOf, seatOf } from './roles';
 import { PUBLIC } from './types';
 import type {
@@ -184,21 +184,25 @@ function sit(w: World, c: Company, personId: Id, kind: SeatKind, holderId: Id | 
   tellSeat(w, c, w.playerId, 1);
   // Nobody tells the player what a room they have sent somebody to is discussing.
   if (personId !== w.playerId) return;
-  // Whoever comes into the room sees what is on the table.
-  for (const m of pendingMotions(w, c.id)) noteInsider(w, c, m);
+  noteTable(w, c);
+}
+
+/** Whoever comes into the room sees what is on the table, and whoever comes to lead the company is told most of it. */
+export function noteTable(w: World, c: Company): void {
+  for (const m of pendingMotions(w, c.id)) noteInsider(w, m);
 }
 
 /**
  * Notes on an item about buying another company that the player knows of it: they
- * sit on the board that decides it, in person. They know it
+ * sit on the board that decides it, in person, or lead the company (`knowsItem`). They know it
  * until the item is closed and carried out, whatever they sell meanwhile. What they
  * had pending on the company to be bought is called off the moment they come to know:
  * an offer made before they took the seat would otherwise go through with what they
  * have heard since.
  */
-export function noteInsider(w: World, c: Company, m: Motion): void {
+export function noteInsider(w: World, m: Motion): void {
   if (m.kind !== 'acquire' || m.playerKnows === true || w.playerId === null) return;
-  if (m.status === 'rejected' || seatOf(c, w.playerId) === null) return;
+  if (m.status === 'rejected' || !knowsItem(w, w.playerId, m)) return;
   m.playerKnows = true;
   if (m.payload.targetId !== undefined) cancelPendingOn(w, m.payload.targetId);
 }
@@ -266,6 +270,25 @@ export function resignSeat(w: World, c: Company, personId: Id): boolean {
   const said = saidBy(w, c, personId);
   takeSeat(w, c, personId);
   if (seat.holderId !== null) replace(w, c, seat, said);
+  return true;
+}
+
+/**
+ * The holder of a right sits in person where somebody they have sent does, in a seat that is theirs
+ * today: whoever does not chair the board makes way before who does. The seat stays the same and in
+ * the same right; what had been voted from it on the open items stands. False if nobody sits there
+ * in their right, if they sit there already, or if their shares no longer give them a seat.
+ */
+export function takeBackSeat(w: World, c: Company, holderId: Id): boolean {
+  if (!isLiving(w, holderId) || seatOf(c, holderId) !== null) return false;
+  if (rightsOnFrozen(c, seatClaims(w, c), holderId) === 0) return false;
+  const sent = (c.board?.seats ?? []).filter((seat) => seat.holderId === holderId);
+  const seat = sent.find(({ personId }) => personId !== c.board!.chairId) ?? sent[0];
+  if (seat === undefined) return false;
+  const said = saidBy(w, c, seat.personId);
+  takeSeat(w, c, seat.personId);
+  sit(w, c, holderId, seat.kind, holderId);
+  for (const [m, vote] of said) if (m.status === 'open') m.votes[holderId] = vote;
   return true;
 }
 
@@ -601,7 +624,7 @@ export function followRound(w: World, c: Company, round: Round, lead: RoundLead 
 
 /**
  * Whether the player knows of a purchase of this company that a board is deciding, or
- * has decided and the offer is not made yet: they sit on that board, or did while the
+ * has decided and the offer is not made yet: they sit on that board or lead that company, or did while the
  * item was on the table (`Motion.playerKnows`); a delegate of theirs tells them nothing. What
  * they have sold since changes nothing: whoever knows what is about to be offered for
  * a company would trade its shares without risk.
@@ -611,10 +634,8 @@ export function knowsOfBidFor(w: World, companyId: Id): boolean {
   if (player === null) return false;
   const isOnTheTable = (m: Motion) =>
     m.kind === 'acquire' && m.payload.targetId === companyId && !m.reported && (m.status === 'open' || m.status === 'passed');
-  for (const id of companiesWithAVote(w, player)) {
-    const c = w.companies[id]!;
-    if (c.pendingMotionIds.length === 0 || seatOf(c, player) === null) continue;
-    if (pendingMotions(w, id).some(isOnTheTable)) return true;
+  for (const { companyId: id } of rolesOf(w, player)) {
+    if (pendingMotions(w, id).some((m) => isOnTheTable(m) && knowsItem(w, player, m))) return true;
   }
   // What they came to know in a room they have left since: such items are few, and each remembers it.
   for (const id of w.motionIds) {

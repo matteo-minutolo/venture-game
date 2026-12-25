@@ -2,6 +2,7 @@
 import { syncBoard } from './board';
 import { companiesOf, holdersOf } from './captable';
 import { aiEstimateValue, matchingInvestors } from './investors';
+import { incomeM } from './jobs';
 import { balance } from './ledger';
 import { tradableToday, tradeListed } from './listed';
 import { addNews } from './news';
@@ -23,13 +24,14 @@ const PRIVATE_PRICE = 0.5;
 
 /**
  * What is still to be found for a player in the red: the hole, and what the next
- * `forcedSaleBufferMonths` will cost them beyond their salary, or they would be in
+ * `forcedSaleBufferMonths` will cost them beyond what their posts pay, or they would be in
  * the red again a month later. Nothing beyond the hole for who earns enough.
  */
 function stillNeeded(w: World): Cents {
   const { id, state } = playerOf(w)!;
   const { lifestyles, forcedSaleBufferMonths } = w.pack.params;
-  const spentM = Math.max(0, lifestyles[state.lifestyle] - state.salaryM);
+  const { net, generic } = incomeM(w, id);
+  const spentM = Math.max(0, lifestyles[state.lifestyle] - net - (generic ?? 0));
   return Math.max(0, Math.round(forcedSaleBufferMonths * spentM) - balance(w, id));
 }
 

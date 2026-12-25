@@ -49,10 +49,12 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   await expect(governo).toContainText('Maggioranza: nessuno');
   await expect(governo.locator('.course-control')).toBeVisible();
 
-  // The offer to the fund that holds a sixth: the confirmation shows the board it would leave.
+  // The offer to the fund that holds a sixth, first of the list, for an eighth of the company: the confirmation shows the board it would leave.
+  const holding = (await page.getByTestId('action-panel').getByText(/Possiedi [\d.]+ azioni \(45,0%\)/).textContent())!;
+  const mine = Number(/Possiedi ([\d.]+) azioni/.exec(holding)![1]!.replaceAll('.', ''));
   await button(page, 'Offri a un socio').click();
   await page.getByLabel('A chi').selectOption({ index: 1 });
-  await page.getByLabel('Numero di azioni').fill('225.000');
+  await page.getByLabel('Numero di azioni').fill(String(Math.round(mine / 0.45 / 8)));
   await page.getByLabel('Prezzo per azione').fill('180');
   await button(page, 'Fai l’offerta').click();
   const dialog = await expectWholeInWindow(page);

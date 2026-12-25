@@ -91,8 +91,7 @@ describe('the samples of the interface are like the answers of the game', () => 
     expect(differences(ITEM_FOR_CHAIR, item)).toEqual([]);
   });
 
-  // Suspended until the merge of wave 1 (Task 3).
-  it.skip('the studies of a person', () => {
+  it('the studies of a person', () => {
     const { ask, c } = chairing();
     const { schooling } = ask<PersonView>('person', c.ceoId);
     expect(schooling).not.toBeNull();

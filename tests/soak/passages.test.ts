@@ -13,8 +13,8 @@ import { balance } from '../../src/engine/ledger';
 import { whole } from './games';
 import { soakSeeds } from './players';
 
-/** How many times more or less each may be worth; `business` is printed, without a limit. */
-const MOST = { alone: 1.05, whole: 1.35, business: Infinity };
+/** How many times more or less each may be worth; null for what is only printed. */
+const MOST = { alone: 1.05, whole: 1.35, business: null };
 
 it.each(soakSeeds(3))('to pass to another stage moves by itself hardly anything of what a business is worth, and on that day no whole company by more than a third (seed %i)', (seed) => whole(() => {
   const w = createWorld(loadDataPack(rawFittizioIt), { seed });
@@ -40,8 +40,10 @@ it.each(soakSeeds(3))('to pass to another stage moves by itself hardly anything 
     for (const what of ['alone', 'whole', 'business'] as const) {
       const [least, most] = [Math.min(...all.map((move) => move[what])), Math.max(...all.map((move) => move[what]))];
       console.log(`seed ${seed}, ${passage}, ${what}: ${all.length} times, from ${least.toFixed(2)} to ${most.toFixed(2)}`);
-      expect(least, `${passage}, ${what}`).toBeGreaterThan(1 / MOST[what]);
-      expect(most, `${passage}, ${what}`).toBeLessThan(MOST[what]);
+      const limit = MOST[what];
+      if (limit === null) continue;
+      expect(least, `${passage}, ${what}`).toBeGreaterThan(1 / limit);
+      expect(most, `${passage}, ${what}`).toBeLessThan(limit);
     }
   }
   expect(moves['growth to mature']!.length).toBeGreaterThan(5);

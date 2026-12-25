@@ -205,7 +205,7 @@ describe('what a founder reads on the page', () => {
     expect(desk.textContent).toContain('Non hai abbastanza soldi in cassa.');
     expect(submit.disabled).toBe(true);
     fireEvent.change(field, { target: { value: '30.000,20' } });
-    expect(text()).toContain('€ 30.000,20: ai ritmi di oggi, circa 5 mesi in più.');
+    expect(text()).toContain('€ 30.000,20: senza vendite, circa 5 mesi in più.');
     fireEvent.click(submit);
     const dialog = screen.getByRole('dialog', { name: 'Vuoi mettere altri soldi?' });
     const said = dialog.textContent!.replaceAll('\u00a0', ' ');

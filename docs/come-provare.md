@@ -19,7 +19,7 @@ Comincia una **partita nuova**, a 35 anni, con la partenza **media**.
 2. **Settore e nome.** Scrivi un nome: ti dice subito se è libero. Scegli il settore: su ogni riquadro leggi quanto serve almeno. Premi **Avanti: il logo**.
 3. **Logo.** Vedi otto proposte. Scegline una, chiedi **Altre proposte**, oppure fallo tu (prova 2). Premi **Avanti: chi la guida**.
 4. **Chi la guida.** Scegli **Tu**. Leggi quanta attenzione prende: all'inizio tutta, perché copri anche i posti vuoti. Finché è solo un'idea, l'azienda non ti paga. Premi **Avanti: i soldi**.
-5. **Soldi e quote.** Scrivi quanto ci metti. Sotto leggi per quanto tempo bastano. Metti almeno **€ 100.000**: con il minimo si resta presto senza. Tieni da parte un po' di quote per i dirigenti.
+5. **Soldi e quote.** Scrivi quanto ci metti. Sotto leggi per quanto tempo bastano senza vendite. Metti almeno **€ 100.000**: con il minimo si resta presto senza. Tieni da parte un po' di quote per i dirigenti.
 6. A destra vedi la scheda della tua azienda che si riempie. Premi **Fonda**, con il nome accanto.
 
 Sei sulla pagina della tua azienda. Solo ora scopri quanto è buona l'idea, in stelle. In alto trovi **La tua guida**, più sotto **La tua azienda**.

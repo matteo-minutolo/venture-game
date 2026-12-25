@@ -1,14 +1,21 @@
 /** Who governs a company: the course it keeps, who leads it, its first-level posts and its board. */
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import type { ExecArea } from '../../engine/types';
-import type { ExecView, GovernanceView, SeatView } from '../../engine/viewTypes';
-import { fmtExactMoney, fmtMonth, fmtNumber } from '../../i18n/format';
+import type { ExecArea, Id, PostRef } from '../../engine/types';
+import type { CareerView, ExecView, GovernanceView, SeatView } from '../../engine/viewTypes';
+import { fmtDate, fmtExactMoney, fmtMonth, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { useStore } from '../store';
 import { useRememberedFlag } from '../useRemembered';
+import { useSaidToday } from '../useSaidToday';
+import { useSimQuery } from '../useSimQuery';
 import { canGrow } from './Abilities';
+import { ApplyButton } from './Applications';
+import { Link } from './Link';
 import { Fact, Panel } from './Panel';
 import { PersonLink } from './PersonLink';
+import { roleText } from './RoleList';
+import { Said } from './Said';
 import { Stars } from './Stars';
 
 const t = it.governance;
@@ -50,12 +57,74 @@ function Holder({ exec }: { exec: ExecView }) {
   );
 }
 
+/** The button to ask for a post of the company, or nothing where it cannot be asked for. */
+type Ask = (kind: PostRef['kind'], area?: ExecArea) => ReactNode;
+
+const NOBODY: Ask = () => null;
+
+/** What is open already between the player and the company, in place of the buttons: one thing at a time. */
+function Contact({ career, companyId }: { career: CareerView; companyId: Id }) {
+  const { jobs } = it.career;
+  const offer = career.offers.find((other) => other.companyId === companyId);
+  const application = career.applications.find((other) => other.companyId === companyId);
+  if (offer !== undefined) {
+    return (
+      <p className="gov-contact">
+        {fill(jobs.apply.offered, { role: roleText(offer) })} <Link to="career">{jobs.toOffer}</Link>
+      </p>
+    );
+  }
+  if (application === undefined) return null;
+  const { refused, answersIso } = application;
+  return (
+    <p className="gov-contact">
+      {refused !== null
+        ? fill(jobs.apply.saidNo, { why: jobs.refusedWhy[refused.why], date: fmtDate(refused.againIso) })
+        : answersIso === null ? jobs.apply.askedHead
+          : fill(jobs.apply.asked, { role: roleText(application), date: fmtDate(answersIso) })}
+    </p>
+  );
+}
+
+/** What the player may ask for in the company whose page is open; nothing for who only watches or whose game is over. */
+function useOpenings(view: GovernanceView): { ask: Ask; contact: ReactNode; said: ReactNode } {
+  const companyId = useStore((s) => s.params.companyId);
+  const companyName = useStore((s) => (companyId === undefined ? undefined : s.marks?.byId.get(companyId)?.[1]));
+  const isOver = useStore((s) => s.header?.gameOver ?? false);
+  const career = useSimQuery<CareerView | null>('career').answer?.value ?? null;
+  const [done, setDone] = useSaidToday();
+  if (career === null || companyId === undefined || isOver) return { ask: NOBODY, contact: null, said: null };
+  const isHere = (other: { companyId: Id }) => other.companyId === companyId;
+  const isOpen = career.offers.some(isHere) || career.applications.some(isHere);
+  const posts = career.posts.filter(isHere).map((post) => post.kind);
+  const works = posts.includes('ceo') || posts.includes('cLevel');
+  const sits = view.board?.seats.some((seat) => seat.isMe) || posts.includes('director') || posts.includes('chair');
+  const ask: Ask = (kind, area) => {
+    const hasIt = kind === 'ceo' ? posts.includes('ceo') : kind === 'cLevel' ? works : sits;
+    if (isOpen || hasIt) return null;
+    const post = { companyId, kind, area: area ?? null };
+    return (
+      <ApplyButton
+        name={fill(it.career.jobs.apply.named, { role: roleText(post) })}
+        post={post} companyName={companyName ?? null} career={career} onDone={setDone}
+      />
+    );
+  };
+  return {
+    ask,
+    contact: isOpen ? <Contact career={career} companyId={companyId} /> : null,
+    said: done === null ? null : <Said text={done} />,
+  };
+}
+
 /** A post and who holds it; `help` says what it moves, in a game where it moves something. */
-function Post({ title, help, empty, exec, children }: {
+function Post({ title, help, empty, exec, ask, children }: {
   title: string;
   help: string | null;
   empty: string;
   exec: ExecView | null;
+  /** To ask for it. */
+  ask: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -64,11 +133,12 @@ function Post({ title, help, empty, exec, children }: {
       {exec === null ? <p className="quiet">{empty}</p> : <Holder exec={exec} />}
       {children}
       {help !== null && <p className="quiet gov-help">{help}</p>}
+      {ask}
     </li>
   );
 }
 
-function Team({ view, teamCounts }: { view: GovernanceView; teamCounts: boolean }) {
+function Team({ view, teamCounts, ask, contact }: { view: GovernanceView; teamCounts: boolean; ask: Ask; contact: ReactNode }) {
   const { ceo, execs } = view;
   const covers = ceo === null || ceo.emptyPosts === 0
     ? null
@@ -82,8 +152,9 @@ function Team({ view, teamCounts }: { view: GovernanceView; teamCounts: boolean 
           {teamCounts && t.teamLead} {grows && it.career.starsHelp}
         </p>
       )}
+      {contact}
       <ul className="gov-posts">
-        <Post title={t.ceo} help={teamCounts ? t.ceoHelp : null} empty={t.noCeo} exec={ceo}>
+        <Post title={t.ceo} help={teamCounts ? t.ceoHelp : null} empty={t.noCeo} exec={ceo} ask={ask('ceo')}>
           {teamCounts && covers !== null && <p className="quiet gov-help">{covers}</p>}
         </Post>
         {AREAS.map((area) => (
@@ -93,6 +164,7 @@ function Team({ view, teamCounts }: { view: GovernanceView; teamCounts: boolean 
             help={teamCounts ? t.areaHelp[area] : null}
             empty={teamCounts ? t.emptyPost : t.emptyPostPlain}
             exec={execs[area]}
+            ask={execs[area] === null ? ask('cLevel', area) : null}
           />
         ))}
       </ul>
@@ -124,7 +196,7 @@ function Seat({ seat }: { seat: SeatView }) {
   );
 }
 
-function Board({ board }: { board: NonNullable<GovernanceView['board']> }) {
+function Board({ board, ask }: { board: NonNullable<GovernanceView['board']>; ask: Ask }) {
   const { seats, blocs, size, mine } = board;
   const words = { f: fmtNumber(blocs.founders), i: fmtNumber(blocs.investors), n: fmtNumber(blocs.independent) };
   return (
@@ -134,6 +206,7 @@ function Board({ board }: { board: NonNullable<GovernanceView['board']> }) {
         {blocs.vacant > 0 && (
           <span>{blocs.vacant === 1 ? t.vacantOne : fill(t.vacant, { n: fmtNumber(blocs.vacant) })}</span>
         )}
+        {blocs.vacant > 0 && ask('director')}
         <strong>{fill(t.majority, { who: t.majorityWho[blocs.majority] })}</strong>
       </p>
       <p className="quiet gov-lead">
@@ -169,6 +242,7 @@ interface Props {
 export function Governance({ view, teamCounts, courseControl }: Props) {
   const [open, setOpen] = useRememberedFlag('governanceOpen', true);
   const bodyId = useId();
+  const { ask, contact, said } = useOpenings(view);
   const toggle = (
     <button
       type="button"
@@ -200,10 +274,11 @@ export function Governance({ view, teamCounts, courseControl }: Props) {
               {/* Where the course changes nothing there is nothing to ask for. */}
               {teamCounts && courseControl}
             </section>
-            <Team view={view} teamCounts={teamCounts} />
+            {said}
+            <Team view={view} teamCounts={teamCounts} ask={ask} contact={contact} />
             <section className="gov-part">
               <h3>{t.board}</h3>
-              {view.board === null ? <p className="quiet">{t.noBoard}</p> : <Board board={view.board} />}
+              {view.board === null ? <p className="quiet">{t.noBoard}</p> : <Board board={view.board} ask={ask} />}
             </section>
           </>
         )}

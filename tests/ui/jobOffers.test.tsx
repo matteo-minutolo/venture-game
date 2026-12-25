@@ -1,0 +1,488 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { CommandResult } from '../../src/engine/types';
+import type { CareerView, CompanyView, GovernanceView, Header, JobOfferView, JobPreviewView, OpenPostView } from '../../src/engine/viewTypes';
+import { App } from '../../src/ui/App';
+import { SideNav } from '../../src/ui/components/SideNav';
+import { Career } from '../../src/ui/screens/Career';
+import { CompanyPage } from '../../src/ui/screens/CompanyPage';
+import { useStore } from '../../src/ui/store';
+import type { TickNotice } from '../../src/worker/protocol';
+import {
+  FakeWorker, HEADER, RULES, answerAll, character, companyView, fakeClient, giveSize, governance, position, seat, settle,
+} from './helpers';
+import { CAREER } from './samples/career';
+import {
+  APPLICATIONS, CAREER_PAID, CAREER_WITH_OFFERS, JOB_NOTICES, OFFER, OFFER_OF_SEAT, OFFER_TO_LEAD, OPEN_POSTS, PREVIEW, PREVIEW_TOO_MUCH,
+} from './samples/jobs';
+
+const initial = useStore.getState();
+beforeEach(() => giveSize(400));
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  useStore.setState(initial, true);
+});
+
+const NBSP = '\u00a0';
+/** Money as it is written, without its fixed space. */
+const said = (element: Element) => element.textContent!.replaceAll(NBSP, ' ');
+const dialog = () => screen.getByRole('dialog');
+const press = async (name: string | RegExp, within_: HTMLElement = document.body) => {
+  fireEvent.click(within(within_).getByRole('button', { name }));
+  await settle();
+};
+const confirm = () => press('Conferma', dialog());
+const clean = () => expect(document.body.textContent).not.toMatch(/[{}]|undefined|NaN/);
+
+async function career(view: CareerView, { posts = OPEN_POSTS, preview = PREVIEW, answers = [] }: {
+  posts?: OpenPostView[]; preview?: JobPreviewView | null; answers?: CommandResult[];
+} = {}) {
+  const client = fakeClient(answers);
+  render(<Career />);
+  const known = { career: view, rules: RULES, openPosts: posts, jobPreview: preview };
+  await answerAll(client.asked, known);
+  return { ...client, reply: () => answerAll(client.asked, known) };
+}
+const offers = () => screen.getAllByTestId('job-offer');
+const offering = (offer: JobOfferView): CareerView => ({ ...CAREER, offers: [offer] });
+
+describe('a job offered', () => {
+  test('says the post, who offers it, what it pays before and after tax, and the shares', async () => {
+    await career(offering(OFFER));
+    const text = said(offers()[0]!);
+    expect(screen.getByRole('article', { name: 'Dirigente, Finanza, Delta' })).toBe(offers()[0]);
+    expect(within(offers()[0]!).getByRole('heading', { level: 3 }).textContent).toBe('Dirigente, Finanza');
+    expect(within(offers()[0]!).getByRole('link', { name: 'Delta' }).getAttribute('href')).toBe('#/azienda/50');
+    expect(text).toContain('Al mese, prima delle tasse€ 6.000');
+    expect(text).toContain('Al mese, in tasca€ 4.440');
+    expect(text).toContain('Azioni in regalo0,50% dell’azienda');
+    clean();
+  });
+
+  test('says that the salary of today stops, and what is left of the change', async () => {
+    await career(offering(OFFER));
+    expect(said(offers()[0]!)).toContain('Il tuo stipendio base di € 3.000 al mese si ferma: in tutto prendi € 1.440 al mese in più.');
+    cleanup();
+    await career(offering({ ...OFFER, netM: 2_000_00 }));
+    expect(said(offers()[0]!)).toContain('in tutto prendi € 1.000 al mese in meno.');
+    cleanup();
+    await career(offering({ ...OFFER, netM: 3_000_00 }));
+    expect(said(offers()[0]!)).toContain('in tutto prendi quanto oggi.');
+    cleanup();
+    await career(offering(OFFER_OF_SEAT));
+    expect(said(offers()[0]!)).not.toContain('si ferma');
+  });
+
+  test('says the attention it takes, today, after and the limit; and beyond it what it costs', async () => {
+    await career(offering(OFFER));
+    expect(said(offers()[0]!)).toContain('Attenzione che prende40');
+    expect(said(offers()[0]!)).toContain('Oggi ne usi15 su 100');
+    expect(said(offers()[0]!)).toContain('Dopo ne useresti55 su 100');
+    expect(said(offers()[0]!)).not.toContain('renderanno');
+    cleanup();
+    await career(offering(OFFER_TO_LEAD));
+    expect(said(offers()[0]!)).toContain('Dopo ne useresti125 su 100');
+    expect(said(offers()[0]!)).toContain('Oltre il limite: i tuoi incarichi operativi renderanno circa l’80% di ora.');
+  });
+
+  test('says until when the player can answer, and that the post is kept for them', async () => {
+    await career(CAREER_WITH_OFFERS);
+    expect(offers()).toHaveLength(3);
+    expect(said(offers()[0]!)).toContain('Hai 2 giorni: rispondi entro il 4 feb 2030');
+    expect(said(offers()[1]!)).toContain('Hai 12 giorni: rispondi entro il 14 feb 2030');
+    expect(said(offers()[1]!)).toContain('Fino al 14 feb 2030 il posto è tenuto per te');
+    // Only the one about to expire is marked.
+    expect(offers().map((offer) => offer.querySelector('.offer-until')!.classList.contains('loss'))).toEqual([true, false, false]);
+    cleanup();
+    await career(offering({ ...OFFER, daysLeft: 1, expiresIso: '2030-02-04' }));
+    expect(said(offers()[0]!)).toContain('Rispondi oggi: da domani non vale più');
+  });
+
+  test('says why the post is free, and who still has it', async () => {
+    await career(CAREER_WITH_OFFERS);
+    expect(said(offers()[0]!)).toContain('Il consiglio sostituisce chi la guida oggi, che resta finché non rispondi.');
+    expect(said(offers()[1]!)).toContain('Il posto è vuoto.');
+  });
+
+  test('says what they could no longer do with the shares, and that nothing changes where they already have a post', async () => {
+    await career(offering(OFFER));
+    expect(said(offers()[0]!)).toContain('Se l’azienda è quotata, potrai comprarne e venderne le azioni solo nei primi 30 giorni di ogni trimestre');
+    cleanup();
+    await career({ ...CAREER, offers: [{ ...OFFER_OF_SEAT, kind: 'chair', companyId: 30, companyName: 'Beta' }] });
+    expect(said(offers()[0]!)).toContain('Hai già un incarico qui: per le sue azioni valgono i limiti di adesso.');
+  });
+
+  test('says that a seat and a chair are voted, and by whom', async () => {
+    await career(offering(OFFER_OF_SEAT));
+    expect(said(offers()[0]!)).toContain('Se accetti, l’azienda ti propone ai soci: entri in consiglio solo se votano sì.');
+    cleanup();
+    await career(offering({ ...OFFER_OF_SEAT, kind: 'chair' }));
+    expect(said(offers()[0]!)).toContain('Se accetti, vota il consiglio: presiedi solo se dice sì.');
+  });
+
+  test('is accepted or refused after asking, and the keyboard goes to what is said of it', async () => {
+    const { commands } = await career(offering(OFFER));
+    await press('Accetta: Dirigente, Finanza, Delta');
+    expect(said(dialog())).toContain('Cominci oggi');
+    await confirm();
+    expect(commands).toEqual([{ c: 'answerJobOffer', offerId: 900, accept: true }]);
+    expect(document.activeElement!.textContent).toBe('Hai accettato: da oggi lavori in Delta.');
+    await press('Rifiuta: Dirigente, Finanza, Delta');
+    expect(said(dialog())).toContain('sceglierà qualcun altro');
+    await confirm();
+    expect(commands[1]).toEqual({ c: 'answerJobOffer', offerId: 900, accept: false });
+    clean();
+  });
+
+  test('says before the yes that the effort goes beyond the limit', async () => {
+    await career(offering(OFFER_TO_LEAD));
+    await press(/^Accetta/);
+    expect(said(dialog())).toContain('renderanno circa l’80% di ora');
+  });
+
+  test('that is gone meanwhile says so', async () => {
+    await career(offering(OFFER), { answers: [{ ok: false, error: 'notFound' }] });
+    await press(/^Accetta/);
+    await confirm();
+    expect(within(dialog()).getByRole('alert').textContent).toBe('Questa offerta non c’è più: è scaduta, o l’azienda ha cambiato idea.');
+  });
+});
+
+describe('pay and posts', () => {
+  test('tells what the posts pay, before and after tax, and that the salary of before is still', async () => {
+    await career(CAREER_PAID);
+    const pay = said(screen.getByTestId('career-pay'));
+    expect(pay).toContain('Dai tuoi incarichi, in tasca€ 14.800');
+    expect(pay).toContain('Prima delle tasse€ 20.000');
+    expect(pay).toContain('Lo stipendio base non arriva finché ti paga un incarico da dirigente o da amministratore delegato.');
+    cleanup();
+    await career(CAREER);
+    expect(said(screen.getByTestId('career-pay'))).toContain('Stipendio base€ 3.000');
+    expect(said(screen.getByTestId('career-pay'))).not.toContain('Dai tuoi incarichi');
+    expect(said(screen.getByTestId('career-pay'))).toContain('Si ferma quando prendi un incarico pagato da dirigente o da amministratore delegato.');
+  });
+
+  test('lets them resign from the posts where they work, saying what it costs in money and in fame', async () => {
+    const { commands } = await career(CAREER_PAID);
+    await press('Dimettiti: Amministratore delegato, Delta');
+    const text = said(dialog());
+    expect(text).toContain('Non prenderai più € 14.000 al mese.');
+    expect(text).toContain('Chi se ne va entro un anno perde un po’ di fama; chi lascia un’azienda in difficoltà ne perde di più.');
+    await confirm();
+    expect(commands).toEqual([{ c: 'resign', post: { companyId: 50, kind: 'ceo', area: null } }]);
+    // From a board they leave on the page of the company, which knows what follows for their trades.
+    cleanup();
+    await career(CAREER);
+    expect(screen.queryByRole('button', { name: /^Dimettiti/ })).toBeNull();
+    expect(said(screen.getByTestId('career-posts'))).toContain('si lasciano dalla scheda dell’azienda');
+  });
+
+  test('says that the salary of before comes back with the last paid post, only then', async () => {
+    await career(CAREER_PAID);
+    await press('Dimettiti: Amministratore delegato, Delta');
+    expect(said(dialog())).not.toContain('stipendio base');
+    cleanup();
+    await career({ ...CAREER_PAID, posts: CAREER_PAID.posts.slice(0, 1) });
+    await press(/^Dimettiti/);
+    expect(said(dialog())).toContain('Dal mese prossimo torna lo stipendio base, se ne avevi uno.');
+  });
+});
+
+describe('an application', () => {
+  const list = () => within(screen.getByTestId('applications')).getAllByRole('listitem').map((item) => said(item));
+
+  test('says when the answer comes, what it waits for, and after a no why and from when to try again', async () => {
+    await career(CAREER_WITH_OFFERS);
+    const [waiting, forTheHead, refused] = list();
+    expect(waiting).toContain('Dirigente, Prodotto');
+    expect(waiting).toContain('Risponde il 12 feb 2030');
+    expect(forTheHead).toContain('Aspetta che chi la guida se ne vada');
+    expect(refused).toContain('Ha detto di no: un’altra persona le è sembrata più adatta. Potrai riprovare dal 15 dic 2030.');
+    clean();
+  });
+
+  test('can be withdrawn while it waits', async () => {
+    const { commands } = await career({ ...CAREER, applications: APPLICATIONS });
+    expect(screen.getAllByRole('button', { name: /^Ritira/ })).toHaveLength(2);
+    await press('Ritira: Dirigente, Prodotto, Delta');
+    await confirm();
+    expect(commands).toEqual([{ c: 'withdrawApplication', applicationId: 910 }]);
+  });
+
+  test('starts from the list of who looks for somebody, asked for only when it is opened', async () => {
+    const { asked, reply, commands } = await career(CAREER);
+    expect(screen.queryByTestId('open-posts')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Vedi chi cerca qualcuno' }));
+    await settle();
+    expect(asked.map(({ q }) => q)).toContain('openPosts');
+    await reply();
+    const rows = within(screen.getByTestId('open-posts')).getAllByRole('listitem');
+    // Those they may ask for come first.
+    expect(said(rows[0]!)).toMatch(/Consigliere.*Tau.*In borsa.*€ 400 al mese/);
+    expect(said(rows[1]!)).toContain('Hai già una richiesta o un’offerta aperta con questa azienda');
+    expect(within(rows[1]!).getByRole<HTMLButtonElement>('button').disabled).toBe(true);
+
+    fireEvent.click(within(rows[0]!).getByRole('button', { name: 'Candidati: Consigliere, Tau' }));
+    await reply();
+    const text = said(dialog());
+    expect(text).toContain('Al mese, prima delle tasse€ 400');
+    expect(text).toContain('Attenzione che prende40');
+    expect(text).toContain('Dopo ne useresti55 su 100');
+    expect(text).toContain('La tua capacità: Guida3 su 5');
+    expect(text).toContain('sceglie te solo se le sembri la persona più adatta');
+    expect(text).toContain('Potrai comprare e vendere le sue azioni solo nei primi 30 giorni di ogni trimestre');
+    await confirm();
+    expect(commands).toEqual([{ c: 'applyFor', post: { companyId: 95, kind: 'director', area: null } }]);
+    clean();
+  });
+
+  test('says before asking what one post too many costs', async () => {
+    const { reply } = await career(CAREER, { preview: PREVIEW_TOO_MUCH });
+    fireEvent.click(screen.getByRole('button', { name: 'Vedi chi cerca qualcuno' }));
+    await reply();
+    fireEvent.click(screen.getByRole('button', { name: 'Candidati: Consigliere, Tau' }));
+    await reply();
+    expect(said(dialog())).toContain('renderanno circa l’80% di ora');
+  });
+
+  test('says that nobody looks for anybody', async () => {
+    const { reply } = await career(CAREER, { posts: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Vedi chi cerca qualcuno' }));
+    await reply();
+    expect(said(screen.getByTestId('job-search'))).toContain('Oggi nessuna azienda cerca qualcuno per questi posti.');
+  });
+});
+
+describe('the page of a company', () => {
+  async function page(view: Partial<GovernanceView>, mine: CareerView | null = CAREER, change: Partial<CompanyView> = {}, posts = OPEN_POSTS, answers: CommandResult[] = []) {
+    const client = fakeClient(answers);
+    useStore.setState({ params: { companyId: 20 } });
+    render(<CompanyPage id={20} />);
+    const known = {
+      company: companyView({ governance: governance(view), ...change }), rules: RULES, career: mine, openPosts: posts, jobPreview: PREVIEW, portfolio: [],
+    };
+    await answerAll(client.asked, known);
+    return { ...client, reply: () => answerAll(client.asked, known) };
+  }
+  const FREE: CareerView = { ...CAREER, posts: [] };
+  const names = () => within(screen.getByTestId('governance')).queryAllByRole('button', { name: /^Candidati/ }).map((b) => b.getAttribute('aria-label'));
+
+  test('lets the player ask for the empty posts, the head and a free seat, and nobody else', async () => {
+    const board = governance().board!;
+    const vacant = { ...board, blocs: { ...board.blocs, vacant: 1 } };
+    await page({ board: vacant }, FREE);
+    expect(names()).toEqual([
+      'Candidati: Amministratore delegato', 'Candidati: Dirigente, Operazioni', 'Candidati: Dirigente, Prodotto', 'Candidati: Consigliere',
+    ]);
+    cleanup();
+    await page({ board: vacant }, null);
+    expect(names()).toEqual([]);
+    cleanup();
+    // Who works there does not ask for another area, and who sits there not for a seat.
+    await page({ board: vacant }, { ...CAREER, posts: [
+      { ...CAREER.posts[0]!, kind: 'cLevel', area: 'finance' }, { ...CAREER.posts[0]!, kind: 'director' },
+    ] });
+    expect(names()).toEqual(['Candidati: Amministratore delegato']);
+  });
+
+  test('says what it would pay if the company is known to look for somebody, or that it is not', async () => {
+    const looking = { ...OPEN_POSTS[0]!, companyId: 20, companyName: 'Alfa', area: 'operations' as const, block: null };
+    const { reply, commands } = await page({}, FREE, {}, [looking]);
+    await press('Candidati: Dirigente, Operazioni');
+    await reply();
+    expect(said(dialog())).toContain('Al mese, prima delle tasse€ 6.000');
+    await confirm();
+    expect(commands).toEqual([{ c: 'applyFor', post: { companyId: 20, kind: 'cLevel', area: 'operations' } }]);
+    await press('Candidati: Dirigente, Prodotto');
+    await reply();
+    expect(said(dialog())).toContain('Non risulta che l’azienda stia cercando qualcuno per questo posto');
+  });
+
+  test('of the head says that the answer waits for who has it to go', async () => {
+    const { reply } = await page({}, FREE);
+    await press('Candidati: Amministratore delegato');
+    await reply();
+    expect(said(dialog())).toContain('Ti risponde solo quando chi la guida se ne va, e aspetta un anno al massimo.');
+  });
+
+  test('says what is already open with that company in place of the buttons', async () => {
+    await page({}, { ...FREE, applications: [{ ...APPLICATIONS[0]!, companyId: 20 }] });
+    expect(names()).toEqual([]);
+    expect(said(screen.getByTestId('governance'))).toContain('Hai chiesto il posto di Dirigente, Prodotto: risponde il 12 feb 2030.');
+    cleanup();
+    await page({}, { ...FREE, offers: [{ ...OFFER, companyId: 20 }] });
+    expect(names()).toEqual([]);
+    expect(within(screen.getByTestId('governance')).getByRole('link', { name: 'Vedi l’offerta' }).getAttribute('href')).toBe('#/carriera');
+  });
+
+  describe('where somebody sits in the player’s right', () => {
+    const board = governance().board!;
+    const seats = [seat(300, 'Ugo Riva'), seat(314, 'Tina Vero', { mine: true, principal: { id: 1, name: 'Anna Bruni' } })];
+    const TAKEN: JobPreviewView = { attention: 5, after: 20, limit: 100, focus: 1, focusAfter: 1, salaryLost: 0 };
+
+    test('lets them come back, saying first the limits on trades and the attention', async () => {
+      const client = fakeClient();
+      render(<CompanyPage id={20} />);
+      const listed = companyView().row!;
+      const known = {
+        company: companyView({ row: { ...listed, listed: true }, governance: governance({ board: { ...board, seats, mine: 1 } }), position: position({ shares: 20_000 }) }),
+        rules: RULES, career: CAREER, jobPreview: TAKEN,
+      };
+      await answerAll(client.asked, known);
+      expect(said(screen.getByTestId('seat-delegated'))).toContain('Tina Vero siede qui per te e vota come te.');
+      await press('Torna nel consiglio');
+      await answerAll(client.asked, known);
+      expect(client.asked).toEqual([]);
+      const text = said(dialog());
+      expect(text).toContain('Da oggi potrai comprare e vendere le sue azioni solo nei primi 30 giorni di ogni trimestre');
+      expect(text).toContain('Dopo ne useresti20 su 100');
+      await confirm();
+      expect(client.commands).toEqual([{ c: 'retakeSeat', companyId: 20 }]);
+      expect(document.activeElement!.textContent).toBe('Sei di nuovo in consiglio.');
+    });
+
+    test('says why not yet, soon after leaving it', async () => {
+      const { reply } = await page({ board: { ...board, seats, mine: 1 } }, CAREER, { position: position({ shares: 20_000 }) }, [], [{ ok: false, error: 'cooldown' }]);
+      await press('Torna nel consiglio');
+      await reply();
+      await confirm();
+      expect(within(dialog()).getByRole('alert').textContent).toBe('Hai lasciato il posto da poco: potrai riprenderlo dopo i voti della prossima riunione.');
+    });
+  });
+});
+
+describe('what is told while the days pass', () => {
+  const ANNA = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
+  const WITH_OFFER: Header = { ...HEADER, day: 1, pendingDecisions: 1, pendingOfferIds: [900] };
+  async function play() {
+    FakeWorker.made = [];
+    FakeWorker.header = HEADER;
+    FakeWorker.answers = {
+      companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rules: RULES, character: character(), career: CAREER, portfolio: [],
+      overview: { netWorthSeries: [], pending: [], pendingRounds: [], news: [], warnings: [] },
+      deals: { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [], bids: [] },
+      decisions: { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], autoPauseOnDecision: true, pauseThreshold: 0.01 },
+      company: companyView(),
+    };
+    vi.stubGlobal('Worker', FakeWorker);
+    render(<App />);
+    await act(() => useStore.getState().startGame('Prova', 7, ANNA));
+    await act(async () => {
+      useStore.getState().go('market');
+      useStore.getState().setSpeed(30);
+    });
+    await settle();
+    return FakeWorker.made.at(-1)!;
+  }
+  const tick = (w: FakeWorker, autoPaused: boolean, notices: TickNotice[] = [], header = WITH_OFFER) => act(async () => {
+    FakeWorker.header = header;
+    w.onmessage?.({ data: { t: 'tick', header, autoPaused, notices } });
+  });
+  const [offered, lost, refused, overload] = JOB_NOTICES as [TickNotice, TickNotice, TickNotice, TickNotice];
+  const told = () => screen.queryAllByTestId('work-notice').map((notice) => said(notice.querySelector('p')!));
+
+  test('an offer stops time, leads to the career, and is told until it is answered', async () => {
+    const w = await play();
+    await tick(w, true, [offered]);
+    expect(useStore.getState().speed).toBe(0);
+    const notice = screen.getByTestId('offer-notice');
+    expect(said(notice)).toContain('Delta ti offre un incarico: Dirigente, Finanza.');
+    await act(async () => useStore.getState().togglePause());
+    expect(screen.getByTestId('offer-notice')).toBeTruthy();
+    fireEvent.click(within(notice).getByRole('link', { name: 'Vedi l’offerta' }));
+    expect(useStore.getState().screen).toBe('career');
+    expect(screen.queryByTestId('offer-notice')).toBeNull();
+  });
+
+  test('an offer no longer open is not told of any more', async () => {
+    const w = await play();
+    await tick(w, true, [offered]);
+    await tick(w, false, [], { ...HEADER, day: 2 });
+    expect(screen.queryByTestId('offer-notice')).toBeNull();
+  });
+
+  test('a dialog closed lets time go on, but not over an offer that came meanwhile', async () => {
+    const w = await play();
+    let release = () => {};
+    await act(async () => { release = useStore.getState().holdTime(); });
+    await tick(w, true, [offered]);
+    await act(async () => release());
+    expect(useStore.getState().speed).toBe(0);
+  });
+
+  test('a setback stops time and leads to the decisions', async () => {
+    const w = await play();
+    await tick(w, true, [{ kind: 'setback', setbacks: [{ setbackId: 7, companyId: 20, companyName: 'Alfa' }] }],
+      { ...HEADER, day: 1, pendingDecisions: 1, pendingSetbackIds: [7] });
+    expect(useStore.getState().speed).toBe(0);
+    const notice = screen.getByTestId('setback-notice');
+    expect(said(notice)).toContain('Un imprevisto in Alfa aspetta la tua decisione.');
+    // It is neither a vote nor an offer.
+    expect(screen.queryByTestId('decision-notice')).toBeNull();
+    fireEvent.click(within(notice).getByRole('link', { name: 'Apri Decisioni' }));
+    expect(useStore.getState().screen).toBe('decisions');
+    expect(screen.queryByTestId('setback-notice')).toBeNull();
+  });
+
+  test('a post lost stops time and stays until they go on; one they left themself does neither', async () => {
+    const w = await play();
+    vi.useFakeTimers();
+    await tick(w, true, [lost], HEADER);
+    expect(useStore.getState().speed).toBe(0);
+    expect(told()).toEqual(['Alfa ti ha tolto l’incarico: Amministratore delegato. Anche la tua fama ne risente.']);
+    await act(async () => vi.advanceTimersByTime(60_000));
+    expect(told()).toHaveLength(1);
+    await act(async () => useStore.getState().togglePause());
+    expect(told()).toEqual([]);
+    const { posts } = lost as Extract<TickNotice, { kind: 'postLost' }>;
+    await tick(w, false, [{ kind: 'postLost', posts: posts.map((post) => ({ ...post, how: 'resigned' as const })) }], HEADER);
+    expect(told()).toEqual([]);
+  });
+
+  test('an answer and too much to do are news: time runs on, and they go by themselves', async () => {
+    const w = await play();
+    vi.useFakeTimers();
+    await tick(w, false, [refused, overload], HEADER);
+    expect(useStore.getState().speed).toBe(30);
+    expect(told()).toEqual([
+      'Lambda ha detto di no alla tua candidatura: un’altra persona le è sembrata più adatta.',
+      'Hai troppi impegni: nei tuoi incarichi operativi ora rendi circa l’83% di quanto potresti.',
+    ]);
+    await act(async () => vi.advanceTimersByTime(12_100));
+    expect(told()).toEqual([]);
+  });
+
+  test('a yes says whether they begin at once or others must vote', async () => {
+    const w = await play();
+    const yes = { companyId: 50, companyName: 'Delta', outcome: 'accepted', why: null } as const;
+    await tick(w, false, [{ kind: 'applicationAnswered', answers: [
+      { ...yes, post: 'cLevel', area: 'finance' }, { ...yes, companyId: 70, companyName: 'Sigma', post: 'director', area: null },
+    ] }], HEADER);
+    expect(told()).toEqual([
+      'Delta ha detto sì: da oggi è tuo il posto di Dirigente, Finanza.', 'Sigma ha detto sì: ora i soci votano se farti entrare in consiglio.',
+    ]);
+    fireEvent.click(within(screen.getAllByTestId('work-notice')[0]!).getByRole('button', { name: 'Chiudi' }));
+    expect(told()).toHaveLength(1);
+  });
+
+  test('a company they lead that is short of cash is told, and leads there', async () => {
+    const w = await play();
+    await tick(w, false, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa' }] }], HEADER);
+    expect(told()[0]).toContain('Alfa ha cassa per meno di sei mesi');
+    fireEvent.click(screen.getByRole('link', { name: 'Vai all’azienda' }));
+    expect(useStore.getState()).toMatchObject({ screen: 'company', params: { companyId: 20 } });
+    expect(told()).toEqual([]);
+  });
+});
+
+test('the menu counts the offers next to Carriera, and not among the decisions', () => {
+  fakeClient();
+  useStore.setState({ hasPlayer: true, header: { ...HEADER, pendingDecisions: 3, pendingOfferIds: [900, 901] } });
+  render(<SideNav />);
+  expect(screen.getByRole('link', { name: /^Carriera/ }).textContent).toBe('Carriera2');
+  expect(screen.getByRole('link', { name: /^Decisioni/ }).textContent).toBe('Decisioni1');
+});

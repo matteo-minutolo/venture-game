@@ -1,12 +1,15 @@
 /** What the player is told while they look at something else: it covers nothing they need and asks for no answer. */
-import { fmtDate, fmtNumber } from '../../i18n/format';
+import { fmtDate, fmtNumber, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useStore } from '../store';
-import type { RoundNews } from '../store';
+import type { RoundNews, WorkNews } from '../store';
 import { CompanyMark } from './CompanyMark';
+import { takenBy } from './JobOffers';
 import { Link } from './Link';
+import { roleText } from './RoleList';
 
 const t = it.decisions;
+const { jobs } = it.career;
 
 /** Says why time has stopped by itself. */
 function DecisionNotice() {
@@ -113,6 +116,99 @@ function SeatNotices() {
   ));
 }
 
+/** Tells of the posts just offered. */
+function OfferNotice() {
+  const offers = useStore((s) => s.offerNews);
+  const dismiss = useStore((s) => s.dismissOffers);
+  const isThere = useStore((s) => s.screen === 'career');
+  const [first] = offers;
+  if (first === undefined) return null;
+  const isOne = offers.length === 1;
+  return (
+    <div className="notice" data-testid="offer-notice">
+      <p>
+        {isOne && <CompanyMark id={first.companyId} name={first.companyName} size="text" />}
+        {isOne
+          ? fill(jobs.notice.offer, { company: first.companyName, role: roleText({ kind: first.post, area: first.area }) })
+          : fill(jobs.notice.offers, { n: fmtNumber(offers.length) })}
+      </p>
+      {/* Going there takes the notice away. */}
+      {!isThere && (
+        <Link to="career" className="control">
+          {isOne ? jobs.toOffer : jobs.toOffers}
+        </Link>
+      )}
+      <button type="button" className="plain" onClick={dismiss}>
+        {t.close}
+      </button>
+    </div>
+  );
+}
+
+/** Tells of what has just happened in a company where the player decides. */
+function SetbackNotice() {
+  const setbacks = useStore((s) => s.setbackNews);
+  const dismiss = useStore((s) => s.dismissSetbacks);
+  const isThere = useStore((s) => s.screen === 'decisions');
+  const [first] = setbacks;
+  if (first === undefined) return null;
+  const isOne = setbacks.length === 1;
+  return (
+    <div className="notice" data-testid="setback-notice">
+      <p>
+        {isOne && <CompanyMark id={first.companyId} name={first.companyName} size="text" />}
+        {isOne ? fill(jobs.notice.setback, { company: first.companyName }) : fill(jobs.notice.setbacks, { n: fmtNumber(setbacks.length) })}
+      </p>
+      {!isThere && (
+        <Link to="decisions" className="control">
+          {t.open}
+        </Link>
+      )}
+      <button type="button" className="plain" onClick={dismiss}>
+        {t.close}
+      </button>
+    </div>
+  );
+}
+
+function workText(news: WorkNews): string {
+  const { lost, answered, overload, shortOfCash } = jobs.notice;
+  if (news.kind === 'overload') return fill(overload, { part: fmtPctWithArticle(news.focus) });
+  const company = news.companyName;
+  if (news.kind === 'shortOfCash') return fill(shortOfCash, { company });
+  const role = roleText({ kind: news.post, area: news.area });
+  if (news.kind === 'postLost') return fill(lost[news.how] ?? lost.other, { company, role });
+  if (news.outcome === 'accepted') return fill(answered[takenBy(news.post)], { company, role });
+  return news.why === null ? fill(answered.refusedPlain, { company }) : fill(answered.refused, { company, why: jobs.refusedWhy[news.why] });
+}
+
+/** Tells of posts lost, of what companies have answered, and of what they do too much or too little of: nothing to answer. */
+function WorkNotices() {
+  const news = useStore((s) => s.workNews);
+  const dismiss = useStore((s) => s.dismissWork);
+  const isThere = useStore((s) => s.screen === 'career');
+  return news.map((one) => (
+    <div className="notice" data-testid="work-notice" key={one.key}>
+      <p>
+        {one.kind !== 'overload' && <CompanyMark id={one.companyId} name={one.companyName} size="text" />}
+        {workText(one)}
+      </p>
+      {one.kind === 'shortOfCash' ? (
+        <Link to="company" params={{ companyId: one.companyId }} className="control">
+          {t.seatNotice.toCompany}
+        </Link>
+      ) : !isThere && (
+        <Link to="career" className="control">
+          {jobs.toCareer}
+        </Link>
+      )}
+      <button type="button" className="plain" onClick={() => dismiss(one.key)}>
+        {t.close}
+      </button>
+    </div>
+  ));
+}
+
 /** Tells whoever opens a game begun before them of the rules that come into it, once. */
 function RulesNotice() {
   const isNews = useStore((s) => s.rulesNews);
@@ -139,6 +235,9 @@ export function Notices() {
       <RulesNotice />
       {hasDecision && <DecisionNotice />}
       <BidNotice />
+      <OfferNotice />
+      <SetbackNotice />
+      <WorkNotices />
       <SeatNotices />
       {(['opened', 'closing', 'closed'] as const).map((stage) => (
         <RoundNotice key={stage} stage={stage} rounds={news.filter((r) => stageOf(r) === stage)} />

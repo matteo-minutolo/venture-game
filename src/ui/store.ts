@@ -1,14 +1,16 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
 import type { CharacterView, CompanyFilter, CompanySort, Header, IdentitiesView, MarksView } from '../engine/viewTypes';
-import type { Command, Id, PlayerSetup, World } from '../engine/types';
+import type { Command, Id, LeaveHow, PlayerSetup, World } from '../engine/types';
 import type { WorldSource } from '../engine/worldSource';
 import { readWorld } from '../storage/packs';
 import { PackError } from '../storage/realPack';
 import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
-import type { BidAlert, RoundAlert, SeatAlert, Speed, TickNotice } from '../worker/protocol';
+import type {
+  AnswerAlert, BidAlert, OfferAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
+} from '../worker/protocol';
 import { Autosave } from './autosave';
 import type { SaveReport } from './autosave';
 import { CrisisWatch } from './crisis';
@@ -77,6 +79,21 @@ export interface SeatNews extends SeatAlert {
   /** When it was told, on the player's own clock. */
   at: number;
 }
+
+/** What the player is told about their work, for a while: a post lost, an answer, too much to do, a company they lead that is short of cash. */
+export type WorkNews = {
+  /** Tells one from another. */
+  key: string;
+  /** When it was told, on the player's own clock. */
+  at: number;
+  /** True if time stopped to say it: it then waits for the player. */
+  stopped: boolean;
+} & (
+  | ({ kind: 'postLost'; how: LeaveHow } & PostAlert)
+  | ({ kind: 'answer' } & AnswerAlert)
+  | { kind: 'overload'; focus: number }
+  | { kind: 'shortOfCash'; companyId: Id; companyName: string }
+);
 
 /** For how long what is told of a round can be read at least, however fast it closes. */
 const READING_MS = 6000;
@@ -155,6 +172,12 @@ interface State {
   bidNews: readonly BidAlert[];
   /** Seats on a board the player has just won or lost, the latest for each company, until they have seen them or a while has passed. */
   seatNews: readonly SeatNews[];
+  /** The same as for a decision, because of an offer of work, a setback or a post lost. */
+  stoppedForWork: boolean;
+  /** The posts offered, and the setbacks, that the player has been told of and has not looked at yet. */
+  offerNews: readonly OfferAlert[];
+  setbackNews: readonly SetbackAlert[];
+  workNews: readonly WorkNews[];
   /** The game has just got rules it was begun without: told until the player has read it. */
   rulesNews: boolean;
   /** The error the simulation stopped on. */
@@ -183,6 +206,9 @@ interface State {
    */
   run(command: Command, how?: { quiet?: boolean }): Promise<Refusal | null>;
   dismissSeat(companyId: Id): void;
+  dismissOffers(): void;
+  dismissSetbacks(): void;
+  dismissWork(key: string): void;
   dismissRules(): void;
   /** Drops the game under way, as it is, and goes to the screen for a new one or to the first one. */
   leaveGame(to?: 'newGame' | 'title'): void;
@@ -236,7 +262,8 @@ const FIRST_NEWS: NewsState = { group: 'all', scroll: AT_TOP };
 /** What changes from one game to the next. */
 const NO_GAME = {
   client: null, gameName: '', identities: null, marks: null, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
-  stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [], rulesNews: false,
+  stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [],
+  stoppedForWork: false, offerNews: [], setbackNews: [], workNews: [], rulesNews: false,
   crash: null,
   keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, copyProblem: null, isTaken: false, lastSlot: null,
   crisisNote: null,
@@ -297,6 +324,12 @@ export const useStore = create<State>()((set, get) => ({
       seatNews: get().seatNews.filter((s) => !(screen === 'company' && s.companyId === params.companyId)),
       // The list of the bids says more than the notice.
       ...(screen === 'deals' && { bidNews: [] }),
+      // So do the career for the offers, and the decisions for the setbacks.
+      ...(screen === 'career' && { offerNews: [], workNews: get().workNews.filter((n) => n.kind === 'shortOfCash') }),
+      ...(screen === 'decisions' && { setbackNews: [] }),
+      ...(screen === 'company' && {
+        workNews: get().workNews.filter((n) => !(n.kind === 'shortOfCash' && n.companyId === params.companyId)),
+      }),
     });
   },
 
@@ -311,6 +344,7 @@ export const useStore = create<State>()((set, get) => ({
       return;
     }
     set({ speed, lastSpeed: speed, hasRun: true, stoppedToDecide: false, stoppedForBid: false });
+    if (get().stoppedForWork) set({ stoppedForWork: false, workNews: get().workNews.filter((n) => !n.stopped) });
     // Going on is an answer to what stopped time, not to what was said while it ran.
     // A reminder is not said again, so it stays.
     if (get().stoppedForRound) {
@@ -331,8 +365,9 @@ export const useStore = create<State>()((set, get) => ({
     set({ speed: 0 });
     return () => {
       // What arrived meanwhile keeps time stopped.
-      const { stoppedToDecide, stoppedForRound, stoppedForBid } = get();
-      if (get().client === client && !stoppedToDecide && !stoppedForRound && !stoppedForBid) get().setSpeed(speed);
+      const { stoppedToDecide, stoppedForRound, stoppedForBid, stoppedForWork } = get();
+      const isStopped = stoppedToDecide || stoppedForRound || stoppedForBid || stoppedForWork;
+      if (get().client === client && !isStopped) get().setSpeed(speed);
     };
   },
 
@@ -366,6 +401,18 @@ export const useStore = create<State>()((set, get) => ({
 
   dismissSeat(companyId) {
     set({ seatNews: get().seatNews.filter((s) => s.companyId !== companyId) });
+  },
+
+  dismissOffers() {
+    set({ offerNews: [] });
+  },
+
+  dismissSetbacks() {
+    set({ setbackNews: [] });
+  },
+
+  dismissWork(key) {
+    set({ workNews: get().workNews.filter((n) => n.key !== key) });
   },
 
   async run(command, how = {}) {
@@ -704,12 +751,15 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
     autosave.tick(h);
     // The end takes the place of any screen but that of the games, where the player goes after it.
     if (h.gameOver && get().header?.gameOver !== true && get().screen === 'games') get().go('overview');
-    const hasVotes = h.pendingDecisions > h.pendingRoundIds.length;
+    const hasVotes = h.pendingDecisions > h.pendingRoundIds.length + h.pendingOfferIds.length + h.pendingSetbackIds.length;
     set({
       header: h,
       roundNews: roundNewsOf(get().roundNews, notices, h, autoPaused),
       bidNews: bidNewsOf(get().bidNews, notices, h),
       seatNews: seatNewsOf(get().seatNews, notices),
+      offerNews: stillOpen(get().offerNews, notices.flatMap((n) => (n.kind === 'jobOffer' ? n.offers : [])), (o) => o.offerId, h.pendingOfferIds),
+      setbackNews: stillOpen(get().setbackNews, notices.flatMap((n) => (n.kind === 'setback' ? n.setbacks : [])), (s) => s.setbackId, h.pendingSetbackIds),
+      workNews: workNewsOf(get().workNews, notices, autoPaused),
       ...(h.newRules === true && get().header?.newRules !== true && { rulesNews: true }),
       ...(!hasVotes && { stoppedToDecide: false }),
     });
@@ -726,6 +776,9 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
     if (notices.some((n) => n.kind === 'seat')) {
       // News, not a question: it goes by itself, even if no more days pass. The news list still tells of it.
       setTimeout(() => isCurrent() && set({ seatNews: seatNewsOf(get().seatNews, []) }), LASTING_MS);
+    }
+    if (notices.some((n) => WORK_NEWS.includes(n.kind))) {
+      setTimeout(() => isCurrent() && set({ workNews: workNewsOf(get().workNews, []) }), LASTING_MS);
     }
     if (hasPlayer) crisis.tick(h);
   });
@@ -816,6 +869,48 @@ function stop(client: SimClient, notices: TickNotice[]): void {
     client.setSpeed(0);
     useStore.setState({ speed: 0, stoppedForBid: true });
   }
+  if (notices.some((n) => n.kind === 'jobOffer' || n.kind === 'setback' || (n.kind === 'postLost' && n.posts.some(isNews)))) {
+    client.setSpeed(0);
+    useStore.setState({ speed: 0, stoppedForWork: true });
+  }
+}
+
+/** What is still to be told of what waits for an answer, with what the day has brought. */
+function stillOpen<T>(before: readonly T[], fresh: T[], idOf: (item: T) => Id, open: Id[]): readonly T[] {
+  if (before.length + fresh.length === 0) return before;
+  return [...before.filter((b) => !fresh.some((f) => idOf(f) === idOf(b))), ...fresh].filter((item) => open.includes(idOf(item)));
+}
+
+const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash'];
+/** At most so many are told at once: the rest is in the news. */
+const MAX_WORK_NEWS = 4;
+
+/** Whoever has resigned knows it. */
+const isNews = ({ how }: { how: LeaveHow }) => how !== 'resigned';
+
+function toldOf(notice: TickNotice): (WorkNews extends infer N ? N extends WorkNews ? Omit<N, 'at' | 'stopped'> : never : never)[] {
+  switch (notice.kind) {
+    case 'postLost':
+      return notice.posts.filter(isNews).map((post) => ({ ...post, kind: 'postLost', key: `lost ${post.companyId} ${post.post} ${post.area}` }));
+    case 'applicationAnswered':
+      return notice.answers.map((answer) => ({ ...answer, kind: 'answer', key: `answer ${answer.companyId} ${answer.post} ${answer.area}` }));
+    case 'overload':
+      return [{ kind: 'overload', focus: notice.focus, key: 'overload' }];
+    case 'shortOfCash':
+      return notice.companies.map((company) => ({ ...company, kind: 'shortOfCash', key: `cash ${company.companyId}` }));
+    default:
+      return [];
+  }
+}
+
+/** The same for the news of their work as for the seats; what stopped time stays until the player goes on. */
+function workNewsOf(before: readonly WorkNews[], notices: TickNotice[], autoPaused = false): readonly WorkNews[] {
+  const now = Date.now();
+  const fresh = notices.flatMap(toldOf)
+    .map((news) => ({ ...news, at: now, stopped: autoPaused && news.kind === 'postLost' }) as WorkNews);
+  const kept = before.filter((n) => !fresh.some((f) => f.key === n.key) && (n.stopped || now - n.at < LASTING_MS));
+  if (fresh.length === 0 && kept.length === before.length) return before;
+  return [...kept, ...fresh].slice(-MAX_WORK_NEWS);
 }
 
 /** The bids still to be told of, with those of the day: only as long as they await an answer. */

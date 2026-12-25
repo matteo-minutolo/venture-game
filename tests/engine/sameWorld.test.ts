@@ -14,7 +14,6 @@ import { dropTombstone, endCompany, foundCompany } from '../../src/engine/lifecy
 import { advanceDays } from '../../src/engine/tick';
 import type { InvestorProfile, Round, Stage, World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
-import { withoutWorldWork } from './helpers';
 
 const pack = () => loadDataPack(rawFittizioIt);
 
@@ -56,23 +55,22 @@ const fingerprint = (w: World) => createHash('sha256')
 const BEFORE = [
   {
     seed: 7, scale: 0.3, days: 1200,
-    created: '2b4628c0f331d123429d28dcf91be88dde847c3e9760f2abfce09a2146dfc91c',
-    later: '6e4c57d46476ca5e9b8f741322766a73b0018acdb0c05cb1d99cde2ce467fc94',
+    created: '20e4d727f27068db87e3aaff63dffc292313795b92c76cfd0f1e8a38f090218e',
+    later: '81e60f2685aff9259e0cff844ee80bea4161758f879366e38382b95767a6dfae',
   },
   {
     seed: 1, scale: 1, days: 400,
-    created: '4594d404ca43cd7e35ddbc08369f232c9ce27c3e6941a2ed034ede31cb0ba873',
-    later: '298f47855f36e13e51174137f33ed219be3407a53cb30d2d2077625f1efa914c',
+    created: 'fd2c732468757a287c053378b472fc03a167cc4d7ab379c216b2ed0a8aaf66ed',
+    later: 'e222d357889d2fd23b134aba744de3313a9dac3631d4170c96405d6447bfab4c',
   },
 ];
 
 describe('a world without a player', () => {
   for (const { seed, scale, days, created, later } of BEFORE) {
-    // PROVISIONAL: taken on 25 December 2026 with the provisional balance of delivery B1, since new people have five abilities
-    // and one draw less (docs/calibrazione-strato-2b.md). The full calibration at the end of delivery B2 takes them once more.
-    // With what version 9 does to companies without the player switched off, until the calibration of B2 (Task 21) takes them again with it.
+    // Taken on 25 December 2026 with the calibration of the whole of delivery 2B (docs/calibrazione-strato-2b.md): new people have
+    // five abilities, boards are paid, setbacks and whoever may overtake a company are answered in every world, player or not.
     it(`is the one it has always been (seed ${seed}, scale ${scale}, ${days} days)`, () => {
-      const w = createWorld(withoutWorldWork(pack()), { seed, scale });
+      const w = createWorld(pack(), { seed, scale });
       expect(fingerprint(w)).toBe(created);
       advanceDays(w, days);
       expect(fingerprint(w)).toBe(later);

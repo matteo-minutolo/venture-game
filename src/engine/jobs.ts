@@ -52,7 +52,7 @@ export type OfferEnd = 'refused' | 'expired' | 'postTaken' | 'seatLost' | 'compa
 
 /** Companies that may think of the player in a month. */
 const COMPANIES_A_MONTH = 60;
-/** Of the offers a year, how many are to lead a company whose head is going; and how many heads go in a year, for each company. */
+/** Of the offers a year, how many are to lead a company whose head is going; and how many heads of sound companies go in a year, for each company there is. */
 const TO_LEAD = 1.5, HEADS_GOING_Y = 0.015;
 /** Months of money below which a company is short of it for whoever is to lead it: such a one is not offered to anybody outside, and its page says so. */
 const SOUND_MONTHS = 12;

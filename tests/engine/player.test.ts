@@ -21,7 +21,7 @@ import type {
   Command, Company, Id, MotionKind, PlayerSetup, World,
 } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
-import { withoutWorldWork,
+import {
   closeNow, ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, PLAYER, withPlayer,
 } from './helpers';
 
@@ -80,25 +80,24 @@ const reservation = (w: World, seller: Id, c: Company) =>
 const newsOf = (w: World, kind: string) => w.news.filter((n) => n.kind === kind);
 
 describe('a world without a player', () => {
-  // PROVISIONAL: taken on 25 December 2026 with the provisional balance of delivery B1, since new people have five abilities
-  // and one draw less (docs/calibrazione-strato-2b.md). The full calibration at the end of delivery B2 takes them once more.
-  // With what version 9 does to companies without the player switched off, until the calibration of B2 (Task 21) takes them again with it.
+  // Taken on 25 December 2026 with the calibration of the whole of delivery 2B (docs/calibrazione-strato-2b.md): new people have
+  // five abilities, boards are paid, setbacks and whoever may overtake a company are answered in every world, player or not.
   it.each([
-    [1, 400, 'f501eeacf1d51cb228e0376450d8224b3969d5cc77707156c77d31cc76cc8495'],
-    [7, 1200, 'e26cdbdd489df64055071d091c60dba886d083ec3d595e003258b5276192c169'],
+    [1, 400, 'ecbd0969a35d3b1619f94449da2386533535b04e670a96b62e303c67df9cf2dd'],
+    [7, 1200, 'b14a33249766045967d88f8f00202810f6e9e8fd374529295449217662ffd31e'],
   ])('lives the same life until its rules change on purpose (seed %i)', (seed, days, hash) => {
     // The hashes are taken again only when the rules or numbers of the world are meant to
     // change: last at the end of delivery 2A, when every company got a team and a board and
     // the economy was calibrated again with them; then for all that came with version 7, for the
     // reasons given in sameWorld.test.ts. What the player adds is left out.
     // The news of who doubles its revenue came later, and takes nothing from the world: without it, all is as it was.
-    const before = withoutWorldWork(pack);
+    const before = structuredClone(pack);
     before.params.model.growthNews.minRevenueY = Number.MAX_SAFE_INTEGER;
-    const { player, settings, attention, setbacks, nextWorkId, ...w } = createWorld(before, { seed, scale: 0.1 });
+    const { player, settings, attention, ...w } = createWorld(before, { seed, scale: 0.1 });
     expect(player).toBeNull();
     expect(settings).toEqual({ autoPauseOnDecision: true, pauseThreshold: 0.01 });
     expect(attention).toEqual({ motionIds: [], bidIds: [] });
-    expect([setbacks, nextWorkId]).toEqual([{}, 1]);
+    expect(w.setbacks).toEqual({});
     advanceDays(w as World, days);
     // The number of the shape of a save, which says nothing of how the world goes.
     w.version = 1;

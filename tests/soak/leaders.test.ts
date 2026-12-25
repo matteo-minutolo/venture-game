@@ -12,6 +12,7 @@ import {
 import { abilityOf } from '../../src/engine/abilities';
 import { syncBoard } from '../../src/engine/board';
 import { transferShares } from '../../src/engine/captable';
+import { tidyWork } from '../../src/engine/commands';
 import { onPlayerPurchase } from '../../src/engine/playerBooks';
 import { attentionOf } from '../../src/engine/roles';
 import { appointCeo } from '../../src/engine/team';
@@ -60,6 +61,8 @@ function sideBySide(seed: number): Row[] {
     syncBoard(w, c);
     onPlayerPurchase(w, me, c.id, 1);
   }
+  // As after any command: a seat that was offered may have gone with the shares.
+  tidyWork(w);
   const ids = companies.map(({ id }) => id);
   const worth = new Map(ids.map((id) => [id, trueValuation(w, w.companies[id]!)]));
   const led = companies.reduce((sum, { ceoId }) => sum + abilityOf(w, ceoId, 'lead').now, 0) / companies.length;
@@ -111,7 +114,8 @@ it('a company goes as well as who leads it: like before with who is as able, bet
   }
   expect(rows.length).toBeGreaterThan(500);
   expect(all.alike / all.stays).toBeGreaterThanOrEqual(0.95);
-  expect(all.begins / all.stays).toBeGreaterThanOrEqual(0.85);
+  expect(all.begins / all.stays).toBeGreaterThanOrEqual(0.95);
+  expect(all.young / all.stays).toBeGreaterThanOrEqual(0.85);
   expect(all.strong / all.stays).toBeGreaterThan(1);
   expect(all.tired).toBeLessThan(all.begins);
   expect((all.begins - all.absent) / all.stays).toBeGreaterThanOrEqual(0.1);

@@ -1,0 +1,10 @@
+{ "variants": {
+   "A centro 0.44": ["abilities.centre=0.44"],
+   "B centro 0.455": ["abilities.centre=0.455"],
+   "C centro 0.47": ["abilities.centre=0.47"],
+   "D 0.44, soglie 1.75": ["team.board.poorCeoStars=1.75","team.fireBelowStars=1.75"] },
+  "screens": [
+   { "plays": ["prices"], "seeds": [1,2,3,4], "years": 5 },
+   { "plays": ["growth38","young38","young62","young30"], "seeds": [1,2,3,4], "years": 5 },
+   { "plays": ["careful","outsider","random"], "seeds": [1,2,3,4,5,6,7,8], "years": 10 } ],
+  "worlds": { "seeds": [1,2,3,4,5,6], "years": 50 } }

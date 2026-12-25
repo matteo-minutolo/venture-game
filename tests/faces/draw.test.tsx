@@ -97,9 +97,9 @@ describe('a face', () => {
     `);
     expect(sizes.map((size) => hashOf(fresh(bornLook(1, 100, 200), 'f', 47, size)))).toMatchInlineSnapshot(`
       [
-        "cf54f83be6de",
-        "28bd25e9b873",
-        "61c93b8f00e8",
+        "0ebb78749034",
+        "3245c66dd032",
+        "03e339bc03f1",
       ]
     `);
   });

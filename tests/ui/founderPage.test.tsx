@@ -1,0 +1,207 @@
+// @vitest-environment jsdom
+/** Founding a company from the game itself, and what its founder then does on its page. */
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { CommandResult, SavedShape } from '../../src/engine/types';
+import type { CompanyView } from '../../src/engine/viewTypes';
+import '../../src/logos/v2/styles';
+import { companyLogo, generateLogo } from '../../src/logos/v2/generate';
+import { readSavedLogo, saveLogo } from '../../src/logos/v2/save';
+import { App } from '../../src/ui/App';
+import { CompanyMark } from '../../src/ui/components/CompanyMark';
+import { LayeredMark } from '../../src/ui/components/logos/LayeredMark';
+import { CompanyPage } from '../../src/ui/screens/CompanyPage';
+import { useStore } from '../../src/ui/store';
+import { answerAll, fakeClient, RULES, settle } from './helpers';
+import { CAREER } from './samples/career';
+import { COMPANY_FOUNDED, COMPANY_FOUNDED_LONG_AGO, COMPANY_FOUNDED_WITH_OTHERS, MARKS_WITH_LOGOS, PLAYER_LOGO, UNREADABLE_LOGO } from './samples/founded';
+import { FOUNDING, LEADERS, moneyMonths } from './samples/founding';
+
+vi.setConfig({ testTimeout: 30_000 });
+// The editor and the drawings are loaded when they are needed.
+configure({ asyncUtilTimeout: 10_000 });
+const initial = useStore.getState();
+afterEach(() => {
+  cleanup();
+  useStore.setState(initial, true);
+});
+const state = () => useStore.getState();
+const text = () => document.body.textContent!.replaceAll('\u00a0', ' ');
+const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
+
+function game(answers: CommandResult[] = [], company: CompanyView = COMPANY_FOUNDED) {
+  const client = fakeClient(answers);
+  useStore.setState({
+    hasPlayer: true, marks: { seed: 2027, sectors: MARKS_WITH_LOGOS.sectors, byId: new Map(MARKS_WITH_LOGOS.companies.map(([id, ...rest]) => [id, rest])), upTo: 76 },
+  });
+  const known = {
+    career: CAREER, portfolio: [], founding: FOUNDING, leaders: LEADERS, moneyMonths: moneyMonths as (args: unknown[]) => unknown, nameProblem: null,
+    rules: RULES, company, marks: { ...MARKS_WITH_LOGOS, companies: [[77, 0, 'Lumenova', PLAYER_LOGO]] },
+  };
+  return { ...client, reply: () => answerAll(client.asked, known) };
+}
+
+describe('the way to a new company', () => {
+  test.each(['career', 'portfolio'] as const)('begins from the screen %s', async (from) => {
+    const { reply } = game();
+    useStore.setState({ screen: from });
+    render(<App />);
+    await reply();
+    fireEvent.click(screen.getByRole('link', { name: 'Fonda un’azienda' }));
+    expect(state().screen).toBe('found');
+    await reply();
+    expect(screen.getByTestId('found-company')).toBeTruthy();
+    expect(text()).toContain('Come si chiama?');
+  });
+
+  const COMMAND = { c: 'foundCompany', sectorId: 'software', name: 'Lumenova', capital: 50_000_00, lead: null, poolPermille: 0, logo: null } as const;
+
+  test('tells which company was born, or why none was', async () => {
+    game([{ ok: true, companyId: 77 }, { ok: false, error: 'termsChanged' }, { ok: true }]);
+    expect(await act(() => state().found(COMMAND))).toEqual({ companyId: 77 });
+    expect(await act(() => state().found(COMMAND))).toEqual({ refusal: 'termsChanged' });
+    // It should never happen; the player is told that something went wrong, and is not sent to a page that is not there.
+    expect(await act(() => state().found(COMMAND))).toEqual({ refusal: 'failed' });
+    // After a refusal too everything on show is asked for again: who would lead it has changed.
+    expect(state().commands).toBe(3);
+  });
+
+  test('ends on its page, and going back does not open four empty steps', async () => {
+    const { reply } = game([{ ok: true, companyId: 77 }]);
+    render(<App />);
+    act(() => state().go('career'));
+    act(() => state().go('found'));
+    const before = history.length;
+    act(() => state().go('company', { companyId: 77 }, { instead: true }));
+    await reply();
+    expect(history.length).toBe(before);
+    expect(location.hash).toBe('#/azienda/77');
+  });
+
+  test('draws the logo of the player on a company born after the marks were told', async () => {
+    const { reply } = game();
+    render(<CompanyMark id={77} name="Lumenova" size="page" />);
+    await reply();
+    await waitFor(() => expect(document.querySelector('.mark img')).not.toBeNull());
+    expect(state().marks!.byId.get(77)![2]).toEqual(PLAYER_LOGO);
+  });
+});
+
+/** The picture of a logo as large as beside a title. */
+async function picture(logo: ReturnType<typeof readSavedLogo>): Promise<string> {
+  const { container, unmount } = render(<LayeredMark logo={logo!} size={56} />);
+  await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
+  const { src } = container.querySelector('img')!;
+  unmount();
+  return src;
+}
+
+describe('the logo of a founded company', () => {
+  const shown = async (id: number, name: string) => {
+    const { container, unmount } = render(<CompanyMark id={id} name={name} size="page" />);
+    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
+    const { src } = container.querySelector('img')!;
+    unmount();
+    return src;
+  };
+
+  test('is the one the player gave it; the automatic one if that cannot be read', async () => {
+    game();
+    expect(await shown(20, 'Alfa')).toBe(await picture(readSavedLogo(PLAYER_LOGO)));
+    expect(await shown(30, 'Beta')).toBe(await picture(companyLogo(2027, 30, 'Beta', 'software', 1)));
+    expect(await shown(40, 'Gamma')).toBe(await picture(companyLogo(2027, 40, 'Gamma', 'software', 1)));
+  });
+
+  test('never becomes markup of the page', async () => {
+    game();
+    const nasty: SavedShape = [2, 'linea', 100, 'ff0000', [['t', '"><img src=x onerror=alert(1)>', 50, 50, 20, '0', 0, 0, 0, 'x']]];
+    act(() => useStore.setState({ marks: { ...state().marks!, byId: new Map([[20, [0, 'Alfa', nasty] as const]]) } }));
+    expect(await shown(20, 'Alfa')).toBe(await picture(companyLogo(2027, 20, 'Alfa', 'software', 1)));
+  });
+
+  test('changes everywhere as soon as another is chosen, and not if the game says no', async () => {
+    const { reply, commands } = game([{ ok: true }, { ok: false, error: 'notAllowed' }]);
+    render(<CompanyPage id={20} />);
+    await reply();
+    await waitFor(() => expect(button('Cambia logo').disabled).toBe(false));
+    const choose = async () => {
+      fireEvent.click(button('Cambia logo'));
+      const dialog = screen.getByRole('dialog', { name: 'Il logo di Alfa' });
+      fireEvent.click(await within(dialog).findByRole('button', { name: 'Usa questo logo' }));
+      await settle();
+    };
+    await choose();
+    expect(commands).toEqual([{ c: 'setLogo', companyId: 20, logo: PLAYER_LOGO }]);
+    expect(state().done).toMatchObject({ text: 'Il logo nuovo è al suo posto.' });
+    const other = saveLogo(generateLogo(2027, 9, 'Alfa', 'software'));
+    await act(() => state().run({ c: 'setLogo', companyId: 20, logo: other }));
+    expect(state().marks!.byId.get(20)![2]).toEqual(PLAYER_LOGO);
+    await act(() => state().run({ c: 'setLogo', companyId: 20, logo: other }));
+    expect(state().marks!.byId.get(20)![2]).toEqual(other);
+    await act(() => state().run({ c: 'setLogo', companyId: 20, logo: null }));
+    expect(state().marks!.byId.get(20)).toHaveLength(2);
+  });
+
+  test('is opened from the automatic one if the one kept cannot be read', async () => {
+    const { reply, commands } = game([], { ...COMPANY_FOUNDED, row: { ...COMPANY_FOUNDED.row!, id: 30, name: 'Beta' } });
+    expect(state().marks!.byId.get(30)![2]).toBe(UNREADABLE_LOGO);
+    render(<CompanyPage id={30} />);
+    await reply();
+    await waitFor(() => expect(button('Cambia logo').disabled).toBe(false));
+    fireEvent.click(button('Cambia logo'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Usa questo logo' }));
+    await settle();
+    expect(commands).toEqual([{ c: 'setLogo', companyId: 30, logo: saveLogo(companyLogo(2027, 30, 'Beta', 'software', 1)) }]);
+  });
+});
+
+test('who has led only companies just born reads why nobody offers them another', async () => {
+  const words = 'Hai guidato solo aziende appena nate';
+  for (const ledOnlyNewborn of [true, false]) {
+    const { asked } = game();
+    useStore.setState({ screen: 'career' });
+    render(<App />);
+    await answerAll(asked, { rules: RULES, career: { ...CAREER, ledOnlyNewborn } });
+    expect(screen.getByTestId('job-search').textContent!.includes(words)).toBe(ledOnlyNewborn);
+    cleanup();
+  }
+});
+
+describe('what a founder reads on the page', () => {
+  const open = async (company: CompanyView) => {
+    const client = game([], company);
+    render(<CompanyPage id={20} />);
+    await client.reply();
+    return client;
+  };
+
+  test('alone, they may close it at once, after being told what it means', async () => {
+    const { commands } = await open({ ...COMPANY_FOUNDED, canPropose: true, governance: { ...COMPANY_FOUNDED.governance!, board: null } });
+    const desk = screen.getByTestId('founder-desk');
+    expect(desk.textContent).toContain('per i dirigenti');
+    // Not also by a vote with nobody to vote, and nobody is asked for anything.
+    expect(screen.getByTestId('propose-vote').textContent).toContain('lo decidi tu');
+    expect(screen.getByTestId('propose-vote').textContent).not.toContain('Liquidazione');
+    fireEvent.click(within(desk).getByRole('button', { name: 'Chiudi l’azienda' }));
+    const dialog = screen.getByRole('dialog', { name: 'Vuoi chiudere Alfa?' });
+    expect(dialog.textContent).toContain('non si torna indietro');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Conferma' }));
+    await settle();
+    expect(commands).toEqual([{ c: 'closeCompany', companyId: 20 }]);
+    expect(state().done).toMatchObject({ text: 'Alfa ha chiuso.' });
+  });
+
+  test('with others, it takes a vote, and theirs is not enough', async () => {
+    await open(COMPANY_FOUNDED_WITH_OTHERS);
+    const desk = screen.getByTestId('founder-desk');
+    expect(within(desk).queryByRole('button')).toBeNull();
+    expect(desk.textContent).toContain('Per chiudere serve anche il sì della maggioranza degli altri soci.');
+    expect(screen.getByTestId('propose-vote').textContent).toContain('Liquidazione');
+  });
+
+  test('of a company that has gone its own way there is nothing left of all this', async () => {
+    await open(COMPANY_FOUNDED_LONG_AGO);
+    expect(screen.queryByTestId('founder-desk')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cambia logo' })).toBeNull();
+  });
+});

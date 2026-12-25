@@ -1,9 +1,9 @@
-/** What draws the automatic logos: a part of the game of its own, loaded the first time one is to be shown. */
+/** What draws the logos of the game, automatic or made by the player: a part of the game of its own, loaded the first time one is to be shown. */
 import { useEffect, useSyncExternalStore } from 'react';
 import { loadUntilHere } from './again';
-import type { GeneratedMark } from './logos/GeneratedMark';
+import type { CompanyDrawing } from './logos/CompanyDrawing';
 
-type Drawer = typeof GeneratedMark;
+type Drawer = typeof CompanyDrawing;
 
 let drawer: Drawer | null = null;
 let stop: (() => void) | null = null;
@@ -18,7 +18,7 @@ const watch = (tell: () => void) => {
     stop = null;
   };
 };
-const load = async () => { drawer = (await import('./logos/GeneratedMark')).GeneratedMark; };
+const load = async () => { drawer = (await import('./logos/CompanyDrawing')).CompanyDrawing; };
 
 /** Null until it is here. Without a network the names are there all the same. */
 export function useGeneratedMark(): Drawer | null {

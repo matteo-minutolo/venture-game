@@ -8,6 +8,7 @@ import { CareerHistory } from '../components/CareerHistory';
 import { MarkedLink } from '../components/CompanyMark';
 import { ProposalButton } from '../components/ConfirmDialog';
 import type { Proposal } from '../components/ConfirmDialog';
+import { FoundLink } from '../components/founding/FoundLink';
 import { Fame } from '../components/Governance';
 import { JobOffers, named } from '../components/JobOffers';
 import { Fact, Panel } from '../components/Panel';
@@ -146,6 +147,7 @@ export function Career() {
   return (
     <section className="screen page">
       <header className="company-head" data-testid="career-head">
+        {career && <FoundLink />}
         <h1>{t.title}</h1>
         <p className="quiet">{t.lead}</p>
         {career && (

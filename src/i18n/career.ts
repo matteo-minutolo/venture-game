@@ -268,6 +268,7 @@ const jobs = {
   search: {
     title: 'Cerca un incarico',
     lead: 'Le offerte arrivano da sole, più spesso a chi è famoso. Se non vuoi aspettare, candidati tu: qui trovi solo aziende che stanno assumendo.',
+    onlyNewborn: 'Hai guidato solo aziende appena nate: finché è così, nessuno viene a offrirti di guidare la sua. Puoi sempre candidarti tu.',
     show: 'Vedi chi cerca qualcuno',
     hide: 'Chiudi l’elenco',
     filter: 'Quale incarico',

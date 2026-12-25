@@ -5,6 +5,7 @@ import { MarkedLink } from '../components/CompanyMark';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { EstimateText } from '../components/EstimateText';
+import { FoundLink } from '../components/founding/FoundLink';
 import { Link } from '../components/Link';
 import { Money } from '../components/Money';
 import { Fact } from '../components/Panel';
@@ -116,6 +117,7 @@ export function Portfolio() {
             {rows.length === 1 ? t.countOne : fill(t.count, { n: fmtNumber(rows.length) })}
           </p>
         )}
+        {rows !== null && <FoundLink />}
       </header>
       {rows !== null && (
         <div className="portfolio" data-testid="portfolio-table">

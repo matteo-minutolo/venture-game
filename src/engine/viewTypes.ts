@@ -882,6 +882,8 @@ export interface CareerView {
   pastPosts: PersonView['pastRoles'];
   /** What the player is offered, soonest to expire first. */
   offers: JobOfferView[];
+  /** All they have ever led are companies of their own that have not grown: why nobody offers them the lead of another. */
+  ledOnlyNewborn: boolean;
   /** What they have asked for and what they were told, the latest first. */
   applications: ApplicationView[];
   /**

@@ -6,9 +6,9 @@ import { endCompany } from '../../src/engine/lifecycle';
 import { addRole } from '../../src/engine/roles';
 import { serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
-import type { Company, SavedShape, World } from '../../src/engine/types';
+import type { Command, Company, SavedShape, World } from '../../src/engine/types';
 import { companyView, foundingView, leadersView, marksView, portfolioView } from '../../src/engine/views';
-import type { FoundingView, LeaderView, MoneyMonthsView } from '../../src/engine/viewTypes';
+import type { CareerView, CompanyView, FoundingView, LeaderView, MarksView, MoneyMonthsView } from '../../src/engine/viewTypes';
 import { createSimHandler } from '../../src/worker/handler';
 import { addFounded, smallWorld, withPlayer } from './helpers';
 
@@ -209,6 +209,80 @@ describe('a company the player has founded', () => {
     leadersView(w, me, c.sectorId);
     marksView(w, 0);
     expect(serialize(w)).toBe(kept);
+  });
+});
+
+describe('what the founder then does, as the interface asks it', () => {
+  /** Founds in the first sector for which somebody would lead it, on the terms that are shown. */
+  function founded() {
+    const w = fresh();
+    const sent: { t: string; value?: unknown; notices?: { kind: string }[] }[] = [];
+    const handler = createSimHandler((m) => void sent.push(m as never));
+    handler.handle({ t: 'load', world: w });
+    const ask = <T>(q: string, ...args: unknown[]): T => {
+      handler.handle({ t: 'query', rid: 1, q, args });
+      return sent.at(-1)!.value as T;
+    };
+    const command = (cmd: Command) => {
+      handler.handle({ t: 'command', rid: 2, cmd });
+      return sent.filter(({ t }) => t === 'reply').at(-1)!.value as { ok: boolean; companyId?: number; error?: string };
+    };
+    const { sectors } = ask<FoundingView>('founding');
+    const { id: sectorId, minCapital: capital } = sectors.find(({ id }) => ask<LeaderView[]>('leaders', id).length > 0)!;
+    const [first] = ask<LeaderView[]>('leaders', sectorId);
+    const lead = { personId: first!.person.id, payM: first!.payM, sharesPermille: first!.sharesPermille };
+    const logo: SavedShape = [2, 'linea', 100, 'ff0000', [['s', 'cerchio', 50, 50, 60, '0']]];
+    const found = (change: object = {}) =>
+      command({ c: 'foundCompany', sectorId, name: 'Officine Prova', capital, lead, poolPermille: 100, logo, ...change });
+    return { ask, command, found, lead, logo, sectorId, handler, sent };
+  }
+
+  it('what was shown is accepted, and the page of the company and its mark agree with it', () => {
+    const { ask, found, lead, logo } = founded();
+    const { ok, companyId } = found();
+    expect(ok).toBe(true);
+    const page = ask<CompanyView>('company', companyId);
+    expect(page.row).toMatchObject({ name: 'Officine Prova', stage: 'idea', myStake: 1 });
+    expect(page.ceo!.id).toBe(lead.personId);
+    expect(page.founded).toMatchObject({ close: 'now', mayChangeLogo: true, byIdea: true, pool: { shares: 1_000, stake: 0.1 } });
+    expect(ask<MarksView>('marks', companyId! - 1).companies.find(([id]) => id === companyId)![3]).toEqual(logo);
+  });
+
+  it('is refused with its reason on other terms, or with what is no logo, and nothing changes', () => {
+    const { ask, found, lead } = founded();
+    const kept = JSON.stringify([ask('portfolio'), ask('header')]);
+    expect(found({ lead: { ...lead, payM: lead.payM - 1 } })).toEqual({ ok: false, error: 'termsChanged' });
+    expect(found({ logo: [2, 'linea', 100, 'ff0000', { x: 1 }] })).toEqual({ ok: false, error: 'invalidLogo' });
+    expect(JSON.stringify([ask('portfolio'), ask('header')])).toBe(kept);
+  });
+
+  it('they change its logo, and close it: the mark stays', () => {
+    const { ask, command, found } = founded();
+    const companyId = found().companyId!;
+    const other: SavedShape = [2, 'linea', 100, '00ff00', [['s', 'cerchio', 50, 50, 40, '0']]];
+    expect(command({ c: 'setLogo', companyId, logo: other })).toMatchObject({ ok: true });
+    expect(command({ c: 'setLogo', companyId, logo: ['x'] as never })).toEqual({ ok: false, error: 'invalidLogo' });
+    expect(command({ c: 'closeCompany', companyId })).toMatchObject({ ok: true });
+    expect(ask<CompanyView>('company', companyId)).toMatchObject({ status: 'ended', founded: null });
+    expect(ask<MarksView>('marks', companyId - 1).companies.find(([id]) => id === companyId)![3]).toEqual(other);
+    expect(command({ c: 'setLogo', companyId, logo: null })).toEqual({ ok: false, error: 'notFound' });
+  });
+
+  it('who has led nothing but what they founded is told so, and not who has led nothing', () => {
+    const { ask, found } = founded();
+    expect(ask<CareerView>('career').ledOnlyNewborn).toBe(false);
+    found({ lead: null });
+    expect(ask<CareerView>('career').ledOnlyNewborn).toBe(true);
+  });
+
+  it('they are told at once that leading it too is more than they can follow', () => {
+    const { handler, found, sent } = founded();
+    const w = handler.world!;
+    const c = Object.values(w.companies)[0]!;
+    c.execs.finance = { personId: w.playerId!, sinceDay: w.day, salaryM: 0 };
+    addRole(w, { personId: w.playerId!, companyId: c.id, kind: 'cLevel', area: 'finance', sinceDay: w.day });
+    expect(found({ lead: null }).ok).toBe(true);
+    expect(sent.at(-1)!.notices?.map(({ kind }) => kind)).toEqual(['overload']);
   });
 });
 

@@ -12,11 +12,6 @@ import './chairDesk.css';
 
 const t = it.chair;
 
-/** Why the player cannot stand for Chair now, in words; null if they can. The game has the last word. */
-function standingBlock({ openMotions }: CompanyView): string | null {
-  return openMotions.some((m) => m.kind === 'electChair' && m.status === 'open') ? t.post.standPending : null;
-}
-
 /** Why no successor can be named now, in words. A director needs no part of the shares for it. */
 function successorBlock({ proposals }: CompanyView): string | null {
   const option = proposals.replaceCeo;
@@ -31,7 +26,7 @@ function standing(company: CompanyRow): Proposal {
     note: t.post.standNote,
     command: { c: 'standForChair', companyId: company.id },
     quiet: true,
-    refusals: { alreadyOpen: t.post.standPending, notAllowed: t.post.standRefused },
+    refusals: { alreadyOpen: it.career.standing.alreadyOpen, notAllowed: t.post.standRefused },
     done: t.post.standDone,
   };
 }
@@ -83,7 +78,8 @@ export function ChairDesk({ view, row, board }: Props) {
     );
   }
   const { isChair } = me;
-  const block = isChair ? null : standingBlock(view);
+  const reason = view.governance?.standing?.reason ?? null;
+  const block = reason === null ? null : it.career.standing[reason];
   return (
     <Panel title={isChair ? t.title : t.seatTitle} className="chair-desk" testId="chair-desk">
       <p className="quiet">{isChair ? t.lead : t.seatLead}</p>

@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { CommandResult } from '../../src/engine/types';
-import type { CompanyView, DecisionsView, MotionView, SeatView } from '../../src/engine/viewTypes';
+import type { ChairStanding, CompanyView, DecisionsView, MotionView, SeatView } from '../../src/engine/viewTypes';
 import { CompanyPage } from '../../src/ui/screens/CompanyPage';
 import { Decisions } from '../../src/ui/screens/Decisions';
 import { useStore } from '../../src/ui/store';
@@ -28,11 +28,11 @@ const LATER: MotionView = { ...ITEM_FOR_CHAIR, id: 14, kind: 'ceoPay', votingFro
 const yes = { available: true, reason: null, threshold: 'simple' } as const;
 
 /** Alfa as Anna Bruni sees it from her own seat there; `me` null for who has none. */
-function alfa(me: Partial<SeatView> | null, change: Partial<CompanyView> = {}, vacant = 0): CompanyView {
+function alfa(me: Partial<SeatView> | null, change: Partial<CompanyView> = {}, vacant = 0, standing: ChairStanding = { available: true, reason: null }): CompanyView {
   const seats = [seat(300, 'Ugo Riva'), ...(me === null ? [] : [seat(1, 'Anna Bruni', { isMe: true, mine: true, ...me })])];
   const board = { size: 3, seats, blocs: { size: 3, founders: 1, investors: 1, independent: 1 - vacant, vacant, majority: 'none' as const }, mine: 1 };
   return companyView({
-    ...(me !== null && { access: 'insider' as const }), governance: governance({ board }), position: position({ shares: 20_000 }),
+    ...(me !== null && { access: 'insider' as const }), governance: governance({ board, standing: me?.isMe === false || me === null || me.isChair ? null : standing }), position: position({ shares: 20_000 }),
     proposals: { ...companyView().proposals, replaceCeo: yes }, ...change,
   });
 }
@@ -170,20 +170,25 @@ describe('the desk of the Chair', () => {
     expect(desk().queryByRole('button', { name: 'Vedi chi entrerebbe in consiglio' })).toBeNull();
   });
 
-  test('lets a director stand for Chair, unless an election is on its way', async () => {
-    const { commands } = await page(alfa({}), [{ ok: false, error: 'notAllowed' }, { ok: true }]);
+  test('lets a director stand for Chair', async () => {
+    const { commands } = await page(alfa({}), [{ ok: false, error: 'alreadyOpen' }, { ok: true }]);
     fireEvent.click(desk().getByRole('button', { name: 'Candidati alla presidenza' }));
     await confirm();
-    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toContain('detto no da poco');
+    // An election begun while the dialog was open.
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toContain('deve già votare chi lo presiede');
     await confirm();
     expect(commands).toEqual([{ c: 'standForChair', companyId: 20 }, { c: 'standForChair', companyId: 20 }]);
     expect(desk().getByRole('status').textContent).toContain('candidatura');
-    cleanup();
-    const election = motion({ ...ITEM_FOR_CHAIR, kind: 'electChair', summary: { personId: 300, personName: 'Ugo Riva' }, deferral: null });
-    await page(alfa({}, { openMotions: [election] }));
+  });
+
+  test.each([
+    ['alreadyOpen', 'deve già votare chi lo presiede'],
+    ['cooldown', 'ti ha detto di no da poco'],
+  ] as const)('says why a director cannot stand for Chair now: %s', async (reason, said) => {
+    await page(alfa({}, {}, 0, { available: false, reason }));
     const button = desk().getByRole('button', { name: 'Candidati alla presidenza' }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect(document.getElementById(button.getAttribute('aria-describedby')!)!.textContent).toContain('già un’elezione');
+    expect(document.getElementById(button.getAttribute('aria-describedby')!)!.textContent).toContain(said);
   });
 
   test('lets them leave the chair or the seat, saying what follows', async () => {

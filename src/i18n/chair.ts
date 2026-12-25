@@ -58,7 +58,6 @@ export const chair = {
     title: 'Il tuo incarico',
     stand: 'Candidati alla presidenza',
     standHelp: 'Il consiglio vota alla prossima riunione. Conta soprattutto la fama.',
-    standPending: 'C’è già un’elezione del Presidente in attesa: prima deve chiudersi.',
     standConfirm: 'Ti candidi alla presidenza?',
     standText: 'Alla prossima riunione il consiglio di {company} voterà se eleggerti Presidente. Gli altri consiglieri guardano soprattutto la fama.',
     standNote: 'Chi presiede decide l’ordine dei punti, può rinviarne uno e, a parità di voti, il suo voto decide. La sua fama aiuta l’azienda.',

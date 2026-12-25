@@ -10,6 +10,8 @@ import { Rankings } from '../../src/ui/screens/Rankings';
 import { hrefOf, useStore } from '../../src/ui/store';
 import { forgetRemembered } from '../../src/ui/useRemembered';
 import { RULES, ability, fakeClient, fameRow, giveSize, news, personView } from './helpers';
+import { CAREER, CAREER_OF_OLD } from './samples/career';
+import { PERSON_OF_OLD } from './samples/person';
 
 const initial = useStore.getState();
 beforeEach(() => giveSize(400));
@@ -99,6 +101,17 @@ describe('the card of a person', () => {
     expect(screen.getByTestId('abilities').textContent).not.toMatch(/stima incerta|oggi tra/);
     expect(screen.getByTestId('person-page').textContent).toContain('Oggi non hai incarichi');
     expect(screen.getByText('Tu')).toBeTruthy();
+  });
+
+  test('of an old game says that abilities stand still, of anybody', async () => {
+    const { asked } = fakeClient();
+    const { unmount } = render(<PersonPage id={301} />);
+    await answerAll(asked, { person: PERSON_OF_OLD, career: CAREER_OF_OLD });
+    expect(screen.getByTestId('abilities').textContent).toContain('le capacità non cambiano nel tempo');
+    unmount();
+    render(<PersonPage id={301} />);
+    await answerAll(asked, { person: personView(), career: CAREER });
+    expect(screen.getByTestId('abilities').textContent).not.toContain('non cambiano');
   });
 
   test('says of an id that is nobody’s that nothing is left of them, and of the dead when they lived and what they did', async () => {

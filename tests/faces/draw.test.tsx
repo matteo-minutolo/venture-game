@@ -89,17 +89,17 @@ describe('a face', () => {
     }));
     expect(measures).toMatchInlineSnapshot(`
       [
-        "pixie 0.313 0.312 4.894 0.817 4.172 0.000",
-        "pixie 0.313 0.280 5.059 0.641 4.332 0.787",
-        "layered 0.211 0.312 5.054 0.740 4.476 0.000",
-        "layered 0.211 0.280 5.219 0.572 4.636 0.655",
+        "pixie 0.313 0.179 4.864 0.817 4.172 0.000",
+        "pixie 0.313 0.153 5.059 0.641 4.332 0.878",
+        "layered 0.211 0.179 5.024 0.740 4.476 0.000",
+        "layered 0.211 0.153 5.219 0.572 4.636 0.764",
       ]
     `);
     expect(sizes.map((size) => hashOf(fresh(bornLook(1, 100, 200), 'f', 47, size)))).toMatchInlineSnapshot(`
       [
-        "f9175d314cbf",
-        "8ecd3ac593d0",
-        "7a470341f387",
+        "cf54f83be6de",
+        "28bd25e9b873",
+        "61c93b8f00e8",
       ]
     `);
   });

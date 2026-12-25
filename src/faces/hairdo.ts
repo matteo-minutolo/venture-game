@@ -91,7 +91,7 @@ function groomsOf(a: Anatomy, cut: CutName): Groom[] {
   const tied = (knot: Vec): Groom => ({ locks: 270, where: (r) => Math.abs(r.around) < 1.2 || Math.abs(r.around) > 1.75 || r.p[1] < -2.6, long: (r) => Math.min(17, Math.hypot(...toward(r.p, knot)) * 1.12), comb: (p) => toward(p, knot), lift: () => 0.32 * thick, weight: 0, wide: 1.12, stray: 0.05, stand: 0.1, ...(kind >= 2 && kind < 4 ? { wave: [0.1, 4] as const } : {}) });
   switch (cut) {
     case 'shorn': return [{ locks: 860, flat: true, long: () => 0.5, comb: down, lift: () => 0.06, weight: 0, wide: 0.18, stray: 0.5, stand: 0.1, dense: 0 }];
-    case 'crop': return [{ locks: 760, long: (r) => 1.1 + 1.0 * high(r), comb: (p, r) => (high(r) > 0.5 ? [p[0] * 0.05, 0.25, 0.7] : down(p)), lift: (r) => 0.2 + 0.35 * high(r) * thick, weight: 0.1, wide: 0.54, stray: 0.6, stand: 0.45, dense: 1.6, flat: true }];
+    case 'crop': return [{ ...(kind >= 2 ? { wave: [0.13, 1.5] as const } : {}), locks: kind >= 2 ? 640 : 860, long: (r) => (1.1 + 1.0 * high(r)) * (kind >= 2 ? 1.25 : 1), comb: (p, r) => (high(r) > 0.5 ? [p[0] * 0.05, 0.25, 0.7] : down(p)), lift: (r) => 0.2 + 0.35 * high(r) * thick, weight: 0.1, wide: kind >= 2 ? 0.46 : 0.4, stray: 0.6, stand: 0.35, dense: 2.4, flat: true }];
     case 'textured': return [sides(2.6), top(4, (_, r) => [(r.v - 0.5) * 1.2, 0.3, 1], 0.9, { stray: 0.9, stand: 0.8 })];
     case 'side': return [sides(3), top(8.5, parted(part, 0.05), 0.75, { stand: 0.5 })];
     case 'back': return [sides(3.4), top(11, back, 0.75, { stand: 0.6 })];

@@ -1,5 +1,6 @@
 /** Colours of skin, hair, eyes and clothes, and how light changes them. */
 import type { Anatomy } from './anatomy';
+import type { Means } from './sizes';
 
 export type Rgb = readonly [number, number, number];
 export const rgb = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as unknown as Rgb;
@@ -40,7 +41,10 @@ const JACKETS = ['#2b3340', '#33363c', '#26344c', '#443b37', '#3a4a45', '#54414a
 const SOFT = ['#4d5a66', '#39424c', '#7b6a58', '#5d6b57', '#8a5a4a', '#a08a6c', '#456a78', '#94505a'].map(rgb);
 const SHIRTS = ['#eef0f2', '#e9edf3', '#dbe6f0', '#f2ece2', '#eef0f2', '#e4dcea', '#cfdcea', '#f0e4dc'].map(rgb);
 const TIES = ['#6d2a33', '#2c4468', '#3d5a4d', '#7b5a2c', '#51406b', '#8a3f34', '#2b6070', '#b0863c'].map(rgb);
-export function clothOf({ gene, draw }: Anatomy, formal: boolean): Cloth {
+export function clothOf({ gene, draw, age }: Anatomy, formal: boolean, means: Means): Cloth {
   const pick = <T>(from: readonly T[], i: number) => from[(gene.dress + Math.floor(draw(i) * 3)) % from.length]!;
-  return { main: pick(formal ? JACKETS : SOFT, 21), shirt: pick(SHIRTS, 22), accent: pick(TIES, 23) };
+  // Deep and clean for the rich, washed out for those who count their money; quieter with the years.
+  const quiet = (c: Rgb) => mix(c, rgb('#6f6a66'), 0.28 * Math.max(0, Math.min(1, (age - 55) / 25)));
+  const worn = (c: Rgb): Rgb => (means === 'rich' ? times(c, rgb('#e2e0e6')) : means === 'modest' ? mix(c, rgb('#8d877e'), 0.24) : c);
+  return { main: worn(quiet(pick(formal ? JACKETS : SOFT, 21))), shirt: means === 'modest' ? mix(pick(SHIRTS, 22), rgb('#c9c2b4'), 0.3) : pick(SHIRTS, 22), accent: worn(pick(TIES, 23)) };
 }

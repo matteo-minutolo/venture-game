@@ -20,14 +20,21 @@ let kept = 0;
 /** What is not in the numbers of the face: the clothes for a role and a purse, and a mood that is not the usual one. */
 export interface Manner extends Expression, Partial<Outfit> {}
 
-/** What goes inside the <svg> of a face. */
-export function drawFace(look: Look, sex: Sex, age: number, size: Size, { dress = 'smart', means = 'comfortable', warm = 0, keen = 0 }: Manner = {}): string {
+function asked(look: Look, sex: Sex, age: number, size: Size, { dress = 'smart', means = 'comfortable', warm = 0, keen = 0 }: Manner) {
   const sound = isLook(look) ? look : PLAIN;
   const anatomy = anatomyOf(sound, sex === 'm' ? 'm' : 'f', age, { warm, keen });
-  const key = [sound, anatomy.sex, anatomy.age, size, dress, means, warm, keen].join();
+  return { anatomy, outfit: { dress, means }, key: [sound, anatomy.sex, anatomy.age, size, dress, means, warm, keen].join() };
+}
+
+/** The picture of a face if it is already made: asking costs nothing. */
+export const knownFace = (look: Look, sex: Sex, age: number, size: Size, manner: Manner = {}): string | null => made.get(asked(look, sex, age, size, manner).key) ?? null;
+
+/** What goes inside the <svg> of a face. */
+export function drawFace(look: Look, sex: Sex, age: number, size: Size, manner: Manner = {}): string {
+  const { anatomy, outfit, key } = asked(look, sex, age, size, manner);
   const known = made.get(key);
   if (known !== undefined) return known;
-  const picture = markup(size === 'row' ? small(anatomy, { dress, means }) : painted(anatomy, size, { dress, means }));
+  const picture = markup(size === 'row' ? small(anatomy, outfit) : painted(anatomy, size, outfit));
   made.set(key, picture);
   kept += picture.length;
   for (const [oldest, { length }] of made) {

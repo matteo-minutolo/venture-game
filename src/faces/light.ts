@@ -38,14 +38,13 @@ export interface Seen { x0: number; y0: number; step: number; cols: number; rows
 const FAR = -99;
 
 /** Looks at a solid along a grid of lines of sight. */
-export function look(field: Field, view: View, x0: number, y0: number, step: number, cols: number, rows: number, within?: (sx: number, sy: number) => boolean, from = 13.5, to = -5.5): Seen {
+export function look(field: Field, view: View, x0: number, y0: number, step: number, cols: number, rows: number, from = 13.5, to = -5.5): Seen {
   const depth = new Float32Array(cols * rows).fill(FAR);
   const { m } = view;
   const [dx, dy, dz] = [m[6]!, m[7]!, m[8]!], near = Math.max(0.02, 0.07 * step), least = 0.1 * step;
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const j = r * cols + c, sx = x0 + c * step, sy = y0 + r * step;
     const ox = m[0]! * sx + m[3]! * sy, oy = m[1]! * sx + m[4]! * sy, oz = m[2]! * sx + m[5]! * sy;
-    if (within !== undefined && !within(sx, sy)) continue;
     let z = from;
     // Most of the way is known from the points beside it.
     if (r > 0 && c > 0 && c + 1 < cols) {
@@ -70,6 +69,59 @@ export function lightOn(vx: number, vy: number, vz: number, clear: number, open:
     tone: 0.07 + 0.66 * key + (0.24 * fill + 0.07 * (0.5 - 0.5 * vy)) * open * open,
     shine: half ** 22 * clear, rim: vx < 0 ? Math.max(0, 1 - vz) ** 3 * -vx * open : 0, open,
   };
+}
+
+/**
+ * The same for a small picture, on a coarse grid, and the outline with it: each line of sight that
+ * passes beside the head knows by how much, so that no other needs to be looked along.
+ */
+export function glimpse(field: Field, view: View, step: number, n: number): { seen: Seen; outline: Point[] } {
+  const [x0, y0, cols, rows] = [-9.4, -12.6, Math.ceil(18.8 / step), Math.ceil(26 / step)];
+  const depth = new Float32Array(cols * rows).fill(FAR), beside = new Float32Array(cols * rows);
+  const { m } = view, [dx, dy, dz] = [m[6]!, m[7]!, m[8]!];
+  let [left, right, top, foot] = [cols, 0, rows, 0];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const j = r * cols + c, sx = x0 + c * step, sy = y0 + r * step;
+    // Far from the head, the point before already says that there is nothing here.
+    const known = Math.max(c > 0 ? beside[j - 1]! : 0, r > 0 ? beside[j - cols]! : 0) - step;
+    if (known > 1.5 * step) { beside[j] = known; continue; }
+    const ox = m[0]! * sx + m[3]! * sy, oy = m[1]! * sx + m[4]! * sy, oz = m[2]! * sx + m[5]! * sy;
+    let z = 12;
+    if (r > 0 && c > 0 && depth[j - 1]! > FAR && depth[j - cols]! > FAR) z = Math.min(12, Math.max(depth[j - 1]!, depth[j - cols]!) + 1.5);
+    let least = 99;
+    for (let k = 0; k < 24 && z > -6; k++) {
+      const d = field(ox + dx * z, oy + dy * z, oz + dz * z);
+      if (d < 0.09) { depth[j] = z; least = 0; break; }
+      if (d < least) least = d;
+      // Once it moves away from the head it will not come back.
+      else if (d > least + 1.2) break;
+      z -= Math.max(0.15, d);
+    }
+    beside[j] = least;
+    if (least === 0) { left = Math.min(left, c); right = Math.max(right, c); top = Math.min(top, r); foot = Math.max(foot, r); }
+  }
+  // The edge is as far from each of those lines, towards the middle, as they said.
+  const cx = x0 + (step * (left + right)) / 2, cy = y0 + (step * (top + foot)) / 2, turn = 2 * Math.PI;
+  const edge: [way: number, far: number][] = [];
+  for (let r = Math.max(0, top - 1); r <= Math.min(rows - 1, foot + 1); r++) for (let c = Math.max(0, left - 1); c <= Math.min(cols - 1, right + 1); c++) {
+    const j = r * cols + c;
+    if (beside[j] === 0) continue;
+    if (!((c > 0 && beside[j - 1] === 0) || (c + 1 < cols && beside[j + 1] === 0) || (r > 0 && beside[j - cols] === 0) || (r + 1 < rows && beside[j + cols] === 0))) continue;
+    const x = x0 + c * step - cx, y = y0 + r * step - cy;
+    edge.push([(Math.atan2(y, x) + turn) % turn, Math.sqrt(x * x + y * y) - beside[j]!]);
+  }
+  edge.sort((p, q) => p[0] - q[0]);
+  const outline = Array.from({ length: n }, (_, i): Point => {
+    // The mean of what is near that direction, the nearer the more.
+    const w = (turn * i) / n;
+    let sum = 0, all = 0;
+    for (const [way, far] of edge) { const e = Math.abs(way - w), off = Math.min(e, turn - e) / 0.16, by = Math.exp(-off * off); sum += by * far; all += by; }
+    const l = all > 0 ? sum / all : 8;
+    return [cx + l * Math.cos(w), cy + l * Math.sin(w)];
+  });
+  const [w, h] = [right - left + 1, foot - top + 1], own = new Float32Array(w * h);
+  for (let r = 0; r < h; r++) own.set(depth.subarray((r + top) * cols + left, (r + top) * cols + left + w), r * w);
+  return { seen: { x0: x0 + left * step, y0: y0 + top * step, step, cols: w, rows: h, depth: own }, outline };
 }
 
 /** Lights a point of a solid. `shade` adds what else stands before the light. */

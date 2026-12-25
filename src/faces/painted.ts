@@ -1,7 +1,7 @@
 /** A person on a card or on a page, painted: a solid head in a warm light, its features drawn over it. */
 import type { Anatomy } from './anatomy';
 import { bustOf } from './bust';
-import { browOf, eyeOf, earOf, headOf, mouthAt, ORIGIN, place, along, UNIT } from './features';
+import { browOf, eyeOf, earOf, headOf, mouthAt, ORIGIN, partedAt, place, along, UNIT } from './features';
 import type { Head, Side } from './features';
 import { irisColour, hex, mix, rgb, times } from './palette';
 import type { Rgb } from './palette';
@@ -32,7 +32,7 @@ export function painted(a: Anatomy, size: Large, outfit: Outfit): Drawing {
   const roots = rootsOf(a), beard = beardOf(a), growth = beardAt(a, beard.zone), full = beard.zone === 'shadow' ? 0.26 : 0.72, veiled = hairdo.cut === 'veil';
   const cover = (x: number, y: number, z: number) => Math.max(veiled ? 0 : 0.94 * roots(x, y, z), full * growth(x, y, z));
   const locks = beardHair(head, beard, hair, size === 'page' ? 1 : 0.35);
-  const skin = paintSkin(a, field, view, grid(fine.head, Math.min(...xs), Math.max(...xs) + fine.head, Math.min(...ys), Math.max(...ys) + fine.head), { face: true, soft: size === 'page' ? 0.07 : 0.14, steps: size === 'page' ? 7 : 4, cover, hair: hair(0.3) });
+  const skin = paintSkin(a, field, view, grid(fine.head, Math.min(...xs), Math.max(...xs) + fine.head, Math.min(...ys), Math.max(...ys) + fine.head), { face: true, soft: (size === 'page' ? 0.07 : 0.14) + 0.07 * a.old, steps: size === 'page' ? 7 : 4, cover, hair: hair(0.3) });
   // The neck follows the head a little less than half the way.
   const nview = viewOf({ yaw: a.yaw * 0.4, pitch: 0 }), nfield = neckField(a.form);
   const shade = (x: number, y: number, z: number) => field(...view.back(...nview.turn(x, y, z)));
@@ -117,10 +117,19 @@ function face(head: Head, tone: Tone, hair: Tone, size: Large): Drawing {
   }
   // The line between the lips.
   const between = along(12, (t) => { const u = (2 * t - 1) * 1.03, x = u * form.mouthW, y = mouthAt(a, u); return put(x, y, skin(x, y) + 0.05); });
-  all.push({ d: brush(between, (t) => 0.25 + 0.55 * Math.sin(Math.PI * t) ** 0.6), fill: hex(times(tone(0.06), rgb('#c87f78'))), opacity: 0.85 });
-  const [lx, ly] = on(0.25, form.mouthY + form.lipDown * 0.55);
-  all.push(glow(lx, ly, 3.2, 0.95, rgb('#fff0e6'), (f ? 0.38 : 0.2) * (1 - 0.6 * old)));
-  if (page && old > 0.12) all.push({ d: wrinkles(head), fill: hex(tone(0.14)), opacity: 0.1 + 0.42 * old });
+  if (form.gap > 0.04) {
+    const inner = (k: 0 | 1, by = 1) => along(12, (t) => { const u = (2 * t - 1) * 0.98, x = u * form.mouthW, y = mouthAt(a, u); return put(x, y + (k === 0 ? -1 : 1) * partedAt(a, u)[k] * by, skin(x, y) - 0.1); });
+    const [over, under] = [inner(0), inner(1)], hole = cornered(over, [...under].reverse());
+    const teeth = mix(rgb('#f3ebdf'), rgb('#d9c49c'), 0.55 * old), [x0, x1] = [over[0]![0], over.at(-1)![0]];
+    all.push({ clip: hole, shapes: [
+      { d: hole, fill: hex(times(tone(0.05), rgb('#a8605c'))) },
+      { d: cornered(over, [...inner(1, 0.55)].reverse()), fill: { line: [x0, 0, x1, 0], stops: [[0.06, hex(times(teeth, rgb('#6b5552')))], [0.3, hex(times(teeth, rgb('#d5cac4')))], [0.6, hex(teeth)], [0.94, hex(times(teeth, rgb('#7d6662')))]] } },
+      { d: line(over), stroke: hex(tone(0.04)), width: 0.55, opacity: 0.5 },
+    ] });
+  } else all.push({ d: brush(between, (t) => 0.25 + 0.55 * Math.sin(Math.PI * t) ** 0.6), fill: hex(times(tone(0.06), rgb('#c87f78'))), opacity: 0.85 });
+  const [lx, ly] = on(0.25, form.mouthY + 0.6 * form.gap + form.lipDown * 0.55);
+  all.push(glow(lx, ly, 3.2, 0.95, rgb('#fff0e6'), (f ? 0.26 : 0.1) * (1 - 0.6 * old)));
+  if (page && old > 0.12) all.push({ d: wrinkles(head), fill: hex(tone(0.14)), opacity: 0.3 + 0.2 * old });
   for (const side of [1, -1] as const) all.push(...eyePainted(head, side, tone, hair, page));
   return all;
 }

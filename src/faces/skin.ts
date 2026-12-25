@@ -1,11 +1,11 @@
 /** The skin as a small painting: the light on the solid, and the colour of each part of the face. */
 import type { Anatomy } from './anatomy';
 import { smoothstep } from './anatomy';
-import { lipsAt, mouthAt, ORIGIN, place, UNIT } from './features';
+import { lipsAt, mouthAt, place, UNIT } from './features';
 import { hex, LIPS, mix, ramp, rgb, SKINS, times } from './palette';
 import type { Rgb } from './palette';
 import { lightAt, lightOn, look } from './light';
-import type { Point, View } from './light';
+import type { Point, Seen, View } from './light';
 import { png } from './png';
 import type { Picture } from './shapes';
 import type { Field } from './solid';
@@ -16,7 +16,7 @@ export function skinTone(a: Anatomy): (t: number) => Rgb {
   const dark = a.gene.skin / 9;
   return ramp([
     [0, times(skin, rgb(dark > 0.6 ? '#3c2624' : '#4c2c28'))], [0.2, times(skin, rgb('#8c5e52'))], [0.42, times(skin, rgb('#cda292'))], [0.64, times(skin, rgb('#fbeee6'))],
-    [0.84, mix(skin, rgb('#fff0da'), 0.36)], [1, mix(skin, rgb('#fff8ec'), 0.72 - 0.16 * dark)],
+    [0.84, mix(skin, rgb('#fff0da'), 0.3 - 0.06 * dark)], [1, mix(skin, rgb('#fff8ec'), 0.54 - 0.2 * dark)],
   ]);
 }
 
@@ -25,8 +25,8 @@ export type Cover = (x: number, y: number, z: number) => number;
 
 export interface Layer { step: number; x0: number; y0: number; cols: number; rows: number }
 
-export function paintSkin(a: Anatomy, field: Field, view: View, { step, x0, y0, cols, rows }: Layer, options: { shade?: Field | undefined; cover?: Cover | undefined; hair?: Rgb; face: boolean; soft: number; steps: number; /** The outline, when it is known: nothing is looked for outside it. */ edge?: readonly Point[] }): Picture {
-  const seen = look(field, view, x0, y0, step, cols, rows, options.edge && insideOf(options.edge, 0.6 * step));
+export function paintSkin(a: Anatomy, field: Field, view: View, { step, x0, y0, cols, rows }: Layer, options: { shade?: Field | undefined; cover?: Cover | undefined; hair?: Rgb; face: boolean; soft: number; steps: number; /** When it has been looked at already. */ seen?: Seen }): Picture {
+  const seen = options.seen ?? look(field, view, x0, y0, step, cols, rows);
   const tone = skinTone(a);
   const LEVELS = options.steps === 0 ? 24 : 160, table = new Float32Array(3 * (LEVELS + 1));
   for (let i = 0; i <= LEVELS; i++) table.set(tone(i / LEVELS), 3 * i);
@@ -55,7 +55,9 @@ export function paintSkin(a: Anatomy, field: Field, view: View, { step, x0, y0, 
     const lit = options.steps === 0 ? rough(c, r) : lightAt(field, view, sx, sy, z, options.soft, options.steps, options.shade);
     // Young skin takes the light softly.
     let t = lit.tone + smooth * (0.62 - lit.tone);
-    t += lit.shine * (0.11 + 0.08 * dark);
+    t += lit.shine * (0.05 + 0.03 * dark) * (1 - 0.3 * a.old);
+    // Skin is never quite even: a little uneven in colour, and with a grain that only a large picture shows.
+    if (options.steps > 5 && options.face) t += 0.026 * (grainOf(c, r) - 0.5) + 0.012 * Math.sin(sx * 2.1 + 3 * Math.sin(sy * 1.3)) * Math.sin(sy * 2.7 + 2 * Math.sin(sx * 1.7));
     const [x, y, d] = view.back(sx, sy, z), s = Math.abs(x);
     let [kr, kg, kb] = [1, 1, 1];
     const tint = (by: number) => { kr *= 1 + (red[0] - 1) * by; kg *= 1 + (red[1] - 1) * by; kb *= 1 + (red[2] - 1) * by; };
@@ -64,14 +66,14 @@ export function paintSkin(a: Anatomy, field: Field, view: View, { step, x0, y0, 
       const u = x / mouthW, line = mouthAt(a, u), [up, down] = lipsAt(a, u);
       if (Math.abs(u) < 1.02) lipHere = smoothstep(up + 0.09, up - 0.09, line - y) * smoothstep(down + 0.12, down - 0.1, y - line);
       const g = (cx: number, cy: number, rx: number, ry: number) => Math.exp(-((s - cx) ** 2) / (rx * rx) - ((y - cy) ** 2) / (ry * ry));
-      tint(blood * (0.95 * g(4.4, 3.3 + 0.6 * a.old, 2.5, 2.1) + 0.75 * g(0, noseY - 0.7, 1.5, 1.1) + 0.4 * g(0, chinY - 1.2, 1.5, 0.9) + 0.35 * g(cheek, 1.5, 1.2, 3)));
+      tint(blood * ((0.95 - 0.3 * a.old) * g(4.4, 3.3 + 0.6 * a.old, 2.5, 2.1) + 0.75 * g(0, noseY - 0.7, 1.5, 1.1) + 0.4 * g(0, chinY - 1.2, 1.5, 0.9) + 0.35 * g(cheek, 1.5, 1.2, 3)));
       // Around the eyes the skin is thin; the forehead is a little golden.
       tint((0.2 + 0.4 * a.old) * g(eyeX, 0.2, 2.1, 1.25));
       t -= (0.02 + 0.05 * a.old) * g(eyeX - 0.4, 1.0, 1.7, 0.7);
       kb *= 1 - 0.05 * g(0, -5, 4.5, 2.6);
       for (const [px, py, size] of spots) {
         const e = ((x - px) ** 2 + (y - py) ** 2 * 1.4) / size;
-        if (e < 3) { const w = 0.2 * Math.exp(-e * e); kr *= 1 - w; kg *= 1 - 1.3 * w; kb *= 1 - 1.4 * w; }
+        if (e < 3) { const w = 0.1 * Math.exp(-e); kr *= 1 - w; kg *= 1 - 1.3 * w; kb *= 1 - 1.4 * w; }
       }
     }
     if (d < noseOut) tint(0.35 * (1 - lit.open));
@@ -121,22 +123,12 @@ function spread(pixels: Uint8Array, known: Uint8Array, cols: number, rows: numbe
   }
 }
 
-/** Whether a point is inside an outline that goes around its middle in equal angles, or beyond it by no more than `slack`. */
-function insideOf(edge: readonly Point[], slack: number): (sx: number, sy: number) => boolean {
-  const n = edge.length, cx = edge.reduce((sum, p) => sum + p[0], 0) / n, cy = edge.reduce((sum, p) => sum + p[1], 0) / n;
-  const long = edge.map(([x, y]) => Math.hypot(x - cx, y - cy)), ex = edge.map((p, i) => (p[0] - cx) / long[i]!), ey = edge.map((p, i) => (p[1] - cy) / long[i]!), least = Math.min(...long);
-  return (sx, sy) => {
-    const x = ORIGIN[0] + UNIT * sx - cx, y = ORIGIN[1] + UNIT * sy - cy, far = Math.sqrt(x * x + y * y) - slack * UNIT;
-    if (far <= least) return true;
-    // Of the two corners in that direction the farther one decides.
-    let best = -1e9, next = -1e9, one = 0, other = 0;
-    for (let i = 0; i < n; i++) {
-      const c = ex[i]! * x + ey[i]! * y;
-      if (c > best) { next = best; other = one; best = c; one = long[i]!; } else if (c > next) { next = c; other = long[i]!; }
-    }
-    return far <= Math.max(one, other);
-  };
-}
+/** The same unevenness for everybody: from 0 to 1. */
+const grainOf = (c: number, r: number): number => {
+  let h = Math.imul(c + 1, 0x9e3779b1) ^ Math.imul(r + 1, 0x85ebca77);
+  h = Math.imul(h ^ (h >>> 15), 0xc2b2ae3d);
+  return ((h ^ (h >>> 13)) >>> 0) / 2 ** 32;
+};
 
 /** Melts each point with those around it. */
 function soften(pixels: Uint8Array, cols: number, rows: number): void {

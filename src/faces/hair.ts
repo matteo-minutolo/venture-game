@@ -3,6 +3,7 @@
  * under its own weight and never enters the head; it is then painted as a ribbon that takes the light
  * along its length. Locks from up the stream lie over the others.
  */
+import { smoothstep } from './anatomy';
 import type { Anatomy } from './anatomy';
 import { place, UNIT } from './features';
 import type { Head } from './features';
@@ -75,7 +76,7 @@ export function hairlineOf(a: Anatomy): (around: number) => number {
     const i = Math.max(1, knots.findIndex(([at]) => at >= s)), [[x0, y0], [x1, y1]] = [knots[i - 1]!, knots[i]!];
     const front = s < 1.2 ? 1 : 0;
     // With the years it draws back at the corners, then from the top down to a crown of hair.
-    const gone = a.bald * (3.4 * Math.exp(-(((s - 0.6) / 0.33) ** 2)) + 2.2 * front);
+    const gone = (m ? 1.25 * smoothstep(28, 58, a.age) * Math.exp(-(((s - 0.55) / 0.4) ** 2)) : 0) + a.bald * (3.4 * Math.exp(-(((s - 0.6) / 0.33) ** 2)) + 2.2 * front);
     return y0 + ((y1 - y0) * (s - x0)) / (x1 - x0) + front * own + peak * Math.exp(-((s / 0.14) ** 2)) - gone;
   };
 }
@@ -97,7 +98,9 @@ export function baldTop(a: Anatomy): (x: number, y: number, z: number) => number
   const r = 9 * Math.min(1, (bald - 0.3) / 0.4), back = 3.5 - 5 * Math.min(1, Math.max(0, (bald - 0.35) / 0.25));
   return (x, y, z) => {
     const d = Math.sqrt((x * 1.1) ** 2 + (Math.min(0, y + 6) * 0.3) ** 2 + (z + back) ** 2 * 0.7);
-    return Math.min(1, Math.max(0, (r - d) / 2.2)) * Math.min(1, Math.max(0, (-2.6 - y) / 2.4));
+    const top = Math.min(1, Math.max(0, (r - d) / 2.2)) * Math.min(1, Math.max(0, (-2.6 - y) / 2.4));
+    // At last no wisps are left alone above the forehead.
+    return Math.max(top, Math.min(1, Math.max(0, (bald - 0.42) / 0.12)) * Math.min(1, Math.max(0, (-4 - y) / 1.5)) * Math.min(1, Math.max(0, (z + 3) / 2.5)));
   };
 }
 
@@ -106,7 +109,7 @@ interface Lock { points: Point[]; lights: number[]; width: number; rank: number;
 /** Grows the locks of a groom and says where they are seen. */
 function grow(head: Head, groom: Groom, count: number, steps: number, salt: number): Lock[] {
   const { a, view } = head, [rx, ry, rz] = skull(a);
-  const hairline = hairlineOf(a), bare = baldTop(a);
+  const hairline = hairlineOf(a), bare = baldTop(a), tuck = 0.4 + 3.6 * a.draw(63) ** 2;
   const locks: Lock[] = [];
   const draw = (i: number, k: number) => a.draw(salt + 8 * i + k);
   // Points spread evenly over the skull, a little out of place.
@@ -118,7 +121,7 @@ function grow(head: Head, groom: Groom, count: number, steps: number, salt: numb
     if (inside < 0.02 || bare(...p) > 0.25 + 0.4 * draw(i, 2)) continue;
     // None from under the ear, nor short ones where the far temple turns away.
     if (Math.abs(around) > 1.38 && Math.abs(around) < 1.85 && p[1] > -2.6) continue;
-    if (groom.weight < 0.3 && p[1] > -7.5 && view.turn(p[0], p[1] - CX, (p[2] - CZ) * 0.6)[2] < (a.bald > 0.3 ? 3 : 0.9) + 0.3 * Math.max(0, -5 - p[1]) && p[0] > 0 && p[2] > -2) continue;
+    if (groom.weight < 0.3 && p[1] > -7.5 && view.turn(p[0], p[1] - CX, (p[2] - CZ) * 0.6)[2] < (a.bald > 0.3 ? 3 : 0.9) + 0.3 * Math.max(0, -5 - p[1]) && view.turn(p[0], 0, 0)[2] < 0 && p[2] > -2) continue;
     const r: Root = { around, p, inside: Math.min(1, inside), u: draw(i, 3), v: draw(i, 4) };
     if (groom.where !== undefined && !groom.where(r)) continue;
     locks.push(...follow(r, i));
@@ -165,6 +168,8 @@ function grow(head: Head, groom: Groom, count: number, steps: number, salt: numb
       const hold = q < 1 ? 1 : (groom.cling ?? 0.55) * Math.min(1, Math.max(0, (2 - y) / 3));
       const by = 1 + (1 / q - 1) * hold;
       x *= by; y = CX + (y - CX) * by; z = CZ + (z - CZ) * by;
+      // Beside the face it is held back, behind the cheek or at its edge: it frames the face and does not hide it.
+      if (groom.weight > 0.6 && y > -4.5 && z > tuck) z += (tuck - z) * Math.min(0.5, 0.13 * (y + 4.5));
       if (y > -1) {
         const wide = (y < 11 ? a.form.cheek + 0.35 - 0.16 * Math.max(0, y - 4) : a.form.neckR + 0.6) + room * 0.5;
         const e = Math.sqrt((x / wide) ** 2 + ((z - 0.6) / (y < 11 ? 8.6 : 6)) ** 2);
@@ -202,7 +207,7 @@ function grow(head: Head, groom: Groom, count: number, steps: number, salt: numb
 /** Paints a groom: a dark mass, then every lock over it. `fine` is 1 on a page, less when smaller. */
 export function hairOf(head: Head, groom: Groom, tone: HairTone, fine: number, salt: number): Laid {
   const { a } = head, page = fine > 0.8;
-  const steps = groom.wave !== undefined || groom.rope === true ? (page ? 13 : fine > 0.2 ? 9 : 4) : page ? 8 : fine > 0.2 ? 6 : 3;
+  const steps = groom.wave !== undefined || groom.rope === true ? (groom.flat === true ? (page ? 7 : 5) : page ? 13 : fine > 0.2 ? 9 : 4) : page ? 8 : fine > 0.2 ? 6 : 3;
   const locks = grow(head, groom, Math.round(groom.locks * fine * (fine >= 0.2 ? 1 : groom.rope === true ? 2 : groom.weight >= 0.3 ? 1.1 : groom.flat === true ? 0.42 : 1.3)), steps, salt).sort((p, q) => p.rank - q.rank);
   const scale = page ? 1 : 0.95 / Math.sqrt(fine);
   const laid: Laid = { behind: [], front: [], mass: '' };
@@ -233,7 +238,7 @@ export function hairOf(head: Head, groom: Groom, tone: HairTone, fine: number, s
       const bands = 8, levels = 7, cells = Array.from({ length: bands * levels }, () => '');
       own.forEach((l, i) => {
         const w = l.width * UNIT * scale, light = l.lights[l.lights.length >> 1]! * (front ? 1 : 0.45) + l.tint * 1.4;
-        cells[Math.floor((i / own.length) * bands) * levels + Math.min(levels - 1, Math.max(0, Math.floor(light * levels)))] += brush(l.points, (t) => w * (t < 0.3 ? 0.35 + 2.1 * t : Math.max(0.05, 1.4 * (1 - t))));
+        cells[Math.floor((i / own.length) * bands) * levels + Math.min(levels - 1, Math.max(0, Math.floor(light * levels)))] += brush(l.points, (t) => w * (t < 0.15 ? 0.5 + 3 * t : Math.max(0.05, 0.95 * (1 - ((t - 0.15) / 0.85) ** 2.5))));
       });
       cells.forEach((d, k) => { if (d !== '') into.push({ d, fill: hex(tone(((k % levels) + 0.5) / levels, own[0]!.grey)) }); });
       continue;

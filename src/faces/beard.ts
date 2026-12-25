@@ -91,7 +91,7 @@ export function beardHair(head: Head, { zone, long }: Beard, tone: HairTone, fin
     laid.mass = '';
     return laid;
   }
-  laid.front.push({ blur: 0.35, shapes: [{ d: laid.mass, stroke: hex(tone(fine < 0.2 ? 0.3 : 0.14, 0.2)), width: wide * UNIT * 1.3, opacity: 0.8 }] });
+  laid.front.push({ blur: 0.35, shapes: [{ d: laid.mass, stroke: hex(tone(fine < 0.2 ? 0.3 : 0.14, 0.2)), width: wide * UNIT * (fine < 0.2 ? 2.1 : 1.3), opacity: 0.8 }] });
   if (fine < 0.2) return laid;
   for (let b = BANDS - 1; b >= 0; b--) cells[b]!.forEach((d, j) => { if (d !== '') laid.front.push({ d, fill: hex(tone(0.04 + (0.86 * j) / (LEVELS - 1), 0.2)) }); });
   return laid;

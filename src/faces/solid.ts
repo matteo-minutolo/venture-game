@@ -41,75 +41,138 @@ const cut = (x: number, y: number, ax: number, ay: number, bx: number, by: numbe
 /** The ball under the lids, larger than the eye itself: as the lids are, wide and rather flat. */
 export const LID = 1.85;
 
+/** What the measures of a head are made into: a list of simple forms, one after the other, each melted into those before it. */
+const EGG = 0, ROD = 1, HOLLOW = 2, ZONE = 3, FRONT = 4, NOSE = 5, STEP = 12;
+class Forms {
+  readonly list: number[] = [];
+  egg(x: number, y: number, z: number, rx: number, ry: number, rz: number, k: number, kind = EGG): this {
+    this.list.push(kind, k, x, y, z, 1 / rx, 1 / ry, 1 / rz, 0, 0, 0, 0);
+    return this;
+  }
+  rod(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number, t: number, k: number): this {
+    const dx = bx - ax, dy = by - ay, dz = bz - az;
+    this.list.push(ROD, k, ax, ay, az, dx, dy, dz, 1 / (dx * dx + dy * dy + dz * dz + 1e-9), r, t - r, 0);
+    return this;
+  }
+  /** Of what is small, only what is near is worked out: outside this box the rest says that it is at least so far. */
+  zone(top: number, foot: number, side: number, inside: () => void): this {
+    const at = this.list.length;
+    this.list.push(ZONE, 0, top, foot, side, 0, 0, 0, 0, 0, 0, 0);
+    inside();
+    this.list[at + 1] = this.list.length;
+    return this;
+  }
+  op(kind: number, k = 0): this {
+    this.list.push(kind, k, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    return this;
+  }
+}
+
 /** `rough` leaves out folds and hollows, for pictures too small to show them. */
 export function headField(f: Form, rough = false): Field {
-  const { temple, cheek, jaw, chinY, chinW, chinOut, fat, gaunt, brow, eyeX, eyeZ, noseY, noseOut, noseW, bridge, hump, tipR, mouthY, mouthW, lipUp, lipDown, lipOut, old, sag, smile } = f;
+  const { temple, cheek, jaw, chinY, chinW, chinOut, fat, gaunt, brow, eyeX, eyeZ, noseY, noseOut, noseW, bridge, hump, tipR, mouthY, mouthW, lipUp, lipDown, lipOut, old, sag, smile, wry, gap } = f;
   const gonY = f.gonion, chinR = 1.35;
-  const boneX = cheek - 2.45;
-  const lidY = 0.05;
   const fold = f.fold, bags = f.bags, wings = noseW - 0.62;
   const lidSoft = 0.5 + 0.5 * f.young, shallow = 0.3 * f.young + 0.12 * (1 - f.male);
-  const lipTop = mouthY - lipUp * 0.5 - 0.02, lipLow = mouthY + lipDown * 0.5 + 0.03, lipEnd = mouthW - 0.35;
+  const lipTop = mouthY - lipUp * 0.5 - 0.02 - 0.4 * gap, lipLow = mouthY + lipDown * 0.5 + 0.03 + 0.6 * gap, lipEnd = mouthW - 0.35;
+  const forms = new Forms();
+  // The forehead, over the skull.
+  forms.egg(0, -4.6, 3.6, temple - 1.05, 4.7, 5.35, 1.5);
+  // The face below the eyes, and the jaw from under the ear to the chin.
+  forms.egg(0, 2.6, 2.6, cheek - 1.15, 7.4, 6.35, 1.6);
+  forms.rod(jaw - 1.3, gonY, 0.9, chinW, chinY - chinR, 7.25, 1.35, chinR, 2.6);
+  forms.rod(cheek - 1.35, 1.2, 0.2, jaw - 1.35, gonY - 0.4, 0.8, 1.25, 1.25, 3);
+  forms.egg(0, chinY - 1.35, 7.35 + chinOut, chinW + 0.7, 1.35, 1.65, 1.3);
+  forms.op(FRONT);
+  // Cheekbones, and what covers them; the round of the teeth.
+  forms.egg(cheek - 2.45, 2.5, 5.0, 1.9, 1.5, 2.3, 1.7);
+  forms.egg(3.05, 4.5 + sag, 5.8, 1.9 + 0.65 * fat, 2.3, 1.95 + 0.5 * fat, 1.8);
+  if (!rough) forms.egg(0, mouthY - 0.2, 6.7, 2.9, 2.5, 2.75, 1.5);
+  forms.zone(-4.9, 3.4, 7.4, () => {
+    // The brow, then the hollow where the eye lies, then the ball under its lids.
+    forms.rod(1.0, -1.75, 8.35, 4.3, -1.9, 6.65, 0.55 + brow, 0.55 + 0.7 * brow, 1.3);
+    forms.egg(eyeX - 0.2, 0, eyeZ + 2.2 + shallow, 1.95, 1.0 + 0.2 * brow, 1.35, 1, HOLLOW);
+    forms.rod(eyeX, 0.05, eyeZ, eyeX, 0.05, eyeZ, LID, LID, lidSoft);
+  });
+  forms.zone(-3.1, noseY + 1.9, noseW + 1.9, () => {
+    // The nose, by itself first: bridge, side walls, tip, wings, and what parts the nostrils.
+    forms.op(NOSE);
+    forms.rod(0, -0.9, 8.55, 0, noseY - 0.75, noseOut - tipR + hump * 0.2, bridge, tipR * 0.86, 0.6);
+    if (!rough) forms.rod(0, 0.7, 8.35 + hump, 0, 1.9, 8.95 + hump, bridge, bridge, 0.6);
+    forms.rod(0.35, 0.6, 7.2, 0.7, noseY - 0.6, 8.6, 0.75, 0.95, 0.9);
+    forms.rod(0, noseY - 0.7, noseOut - tipR, 0, noseY - 0.7, noseOut - tipR, tipR, tipR, 0.5);
+    forms.egg(wings, noseY - 0.42, 9.0, 0.62, 0.64, 1.0, 0.28);
+    if (!rough) forms.rod(0, noseY - 0.35, noseOut - 0.75, 0, noseY + 0.05, 9.0, 0.36, 0.4, 0.35);
+    forms.op(NOSE, 0.62);
+  });
+  forms.zone(mouthY - 2.6, mouthY + 3, mouthW + 1.9, () => {
+    // The lips, each a soft roll that thins towards the corners.
+    forms.rod(0.25, lipTop, 9.05 + lipOut, lipEnd, mouthY - smile, 8.0, 0.3 + lipUp * 0.36, 0.2, 0.36);
+    forms.rod(0, lipLow, 8.95 + lipOut, lipEnd - 0.25, mouthY + 0.14 - smile, 8.05, 0.3 + lipDown * 0.38, 0.2, 0.36);
+  });
+  const P = Float64Array.from(forms.list), n = P.length, tx = 1 / temple, slant = (wry * smile) / mouthW;
+  // All in one loop, without a call: it is asked some thousand times for the smallest picture.
   return (x, y, z) => {
     const s = Math.sqrt(x * x + 0.02);
-    // The skull, a little flat at its sides; the forehead.
-    let d = egg(s, y + 2.95, z + 0.3, temple, 8.5, 9.6);
-    const far = Math.min(d - 1.5, Math.sqrt(s * s + (y - 4) ** 2 + (z - 4) ** 2) - 9);
+    // The skull, a little flat at its sides.
+    let a = s * tx, b = (y + 2.95) / 8.5, c = (z + 0.3) / 9.6, q = Math.sqrt(a * a + b * b + c * c);
+    a *= tx; b /= 8.5; c /= 9.6;
+    let d = (q * (q - 1)) / (Math.sqrt(a * a + b * b + c * c) + 1e-6);
+    const far = Math.min(d - 1.5, Math.sqrt(s * s + (y - 4) * (y - 4) + (z - 4) * (z - 4)) - 9);
     if (far > 1.2) return far;
-    d = join(d, egg(s, y + 4.6, z - 3.6, temple - 1.05, 4.7, 5.35), 1.5);
-    // The face below the eyes, and the jaw from under the ear to the chin.
-    d = join(d, egg(s, y - 2.6, z - 2.6, cheek - 1.15, 7.4, 6.35), 1.6);
-    d = join(d, rod(s, y, z, jaw - 1.3, gonY, 0.9, chinW, chinY - chinR, 7.25, 1.35, chinR), 2.6);
-    d = join(d, rod(s, y, z, cheek - 1.35, 1.2, 0.2, jaw - 1.35, gonY - 0.4, 0.8, 1.25, 1.25), 3);
-    d = join(d, egg(s, y - chinY + 1.35, z - 7.35 - chinOut, chinW + 0.7, 1.35, 1.65), 1.3);
-    if (z > 1.5) {
-      // Cheekbones, and what covers them.
-      d = join(d, egg(s - boneX, y - 2.5, z - 5.0, 1.9, 1.5, 2.3), 1.7);
-      d = join(d, egg(s - 3.05, y - 4.5 - sag, z - 5.8, 1.9 + 0.65 * fat, 2.3, 1.95 + 0.5 * fat), 1.8);
-      // The round of the teeth.
-      if (!rough) d = join(d, egg(s, y - mouthY + 0.2, z - 6.7, 2.9, 2.5, 2.75), 1.5);
-      // Of what is small, only what is near is worked out; the rest says that it is at least so far.
-      const eyes = Math.max(-4.9 - y, y - 3.4, s - 7.4);
-      if (eyes > 0) d = Math.min(d, eyes + 1.6);
-      else {
-        // The brow, then the hollow where the eye lies, then the ball under its lids.
-        d = join(d, rod(s, y, z, 1.0, -1.75, 8.35, 4.3, -1.9, 6.65, 0.55 + brow, 0.55 + 0.7 * brow), 1.3);
-        d = -join(-d, egg(s - eyeX + 0.2, y - 0.0, z - eyeZ - 2.2 - shallow, 1.95, 1.0 + 0.2 * brow, 1.35), 1);
-        d = join(d, Math.sqrt((s - eyeX) ** 2 + (y - lidY) ** 2 + (z - eyeZ) ** 2) - LID, lidSoft);
+    // One corner of a wry mouth is higher than the other.
+    const leant = y + slant * x * (s < mouthW ? s / mouthW : 1);
+    let kept = 0, i = 0, Y = y;
+    while (i < n) {
+      const kind = P[i]!, k = P[i + 1]!;
+      let e: number;
+      if (kind === EGG || kind === HOLLOW) {
+        const u = P[i + 5]!, v = P[i + 6]!, w = P[i + 7]!;
+        a = (s - P[i + 2]!) * u; b = (Y - P[i + 3]!) * v; c = (z - P[i + 4]!) * w;
+        q = Math.sqrt(a * a + b * b + c * c);
+        a *= u; b *= v; c *= w;
+        e = (q * (q - 1)) / (Math.sqrt(a * a + b * b + c * c) + 1e-6);
+      } else if (kind === ROD) {
+        a = s - P[i + 2]!; b = Y - P[i + 3]!; c = z - P[i + 4]!;
+        const u = P[i + 5]!, v = P[i + 6]!, w = P[i + 7]!;
+        let h = (a * u + b * v + c * w) * P[i + 8]!;
+        h = h < 0 ? 0 : h > 1 ? 1 : h;
+        a -= h * u; b -= h * v; c -= h * w;
+        e = Math.sqrt(a * a + b * b + c * c) - P[i + 9]! - P[i + 10]! * h;
+      } else if (kind === ZONE) {
+        const top = P[i + 2]! - y, foot = y - P[i + 3]!, side = s - P[i + 4]!;
+        const out = top > foot ? (top > side ? top : side) : foot > side ? foot : side;
+        if (out > 0) { if (out + 1.6 < d) d = out + 1.6; i = k; } else { i += STEP; if (i > n - 3 * STEP) Y = leant; }
+        continue;
+      } else if (kind === FRONT) {
+        if (z <= 1.5) break;
+        i += STEP;
+        continue;
+      } else if (k === 0) {
+        // From here the nose is alone.
+        kept = d; d = 1e3;
+        i += STEP;
+        continue;
+      } else {
+        e = d; d = kept;
       }
-      const nose = Math.max(-3.1 - y, y - noseY - 1.9, s - noseW - 1.9);
-      if (nose > 0) d = Math.min(d, nose + 1.6);
-      else {
-        // The nose: bridge, side walls, tip, wings, and what parts the nostrils.
-        let n = rod(s, y, z, 0, -0.9, 8.55, 0, noseY - 0.75, noseOut - tipR + hump * 0.2, bridge, tipR * 0.86);
-        if (!rough) n = join(n, rod(s, y, z, 0, 0.7, 8.35 + hump, 0, 1.9, 8.95 + hump, bridge, bridge), 0.6);
-        n = join(n, rod(s, y, z, 0.35, 0.6, 7.2, 0.7, noseY - 0.6, 8.6, 0.75, 0.95), 0.9);
-        n = join(n, Math.sqrt(s * s + (y - noseY + 0.7) ** 2 + (z - noseOut + tipR) ** 2) - tipR, 0.5);
-        n = join(n, egg(s - wings, y - noseY + 0.42, z - 9.0, 0.62, 0.64, 1.0), 0.28);
-        if (!rough) n = join(n, rod(s, y, z, 0, noseY - 0.35, noseOut - 0.75, 0, noseY + 0.05, 9.0, 0.36, 0.4), 0.35);
-        d = join(d, n, 0.62);
-      }
-      const lips = Math.max(mouthY - 2.6 - y, y - mouthY - 3, s - mouthW - 1.9);
-      if (lips > 0) d = Math.min(d, lips + 1.6);
-      else {
-        // The lips, each a soft roll that thins towards the corners.
-        d = join(d, rod(s, y, z, 0.25, lipTop, 9.05 + lipOut, lipEnd, mouthY - smile, 8.0, 0.3 + lipUp * 0.36, 0.2), 0.36);
-        d = join(d, rod(s, y, z, 0, lipLow, 8.95 + lipOut, lipEnd - 0.25, mouthY + 0.14 - smile, 8.05, 0.3 + lipDown * 0.38, 0.2), 0.36);
-      }
+      if (kind === HOLLOW) { const h = k - Math.abs(d + e); d = (d > -e ? d : -e) + (h > 0 ? (h * h) / (4 * k) : 0); }
+      else { const h = k - Math.abs(d - e); d = (d < e ? d : e) - (h > 0 ? (h * h) / (4 * k) : 0); }
+      i += STEP;
     }
-    if (d < 0.9 && z > 0 && !rough) {
+    if (!rough && d < 0.9 && z > 0) {
       // What lies on the surface: folds, hollows, bags. The deeper ones come with the years.
       let e = 0;
-      const smiled = y - mouthY + smile * Math.min(1.5, (s / mouthW) ** 2);
+      const smiled = leant - mouthY + smile * Math.min(1.5, (s / mouthW) ** 2);
       if (y > noseY - 2.5) {
-        e -= 0.13 * Math.exp(-((smiled / 0.13) ** 2)) * Math.exp(-((s / mouthW) ** 6));
-        e -= (0.1 + 0.12 * old) * hill(s - mouthW - 0.05, smiled - 0.02, 0.35, 0.4);
+        e -= 0.13 * Math.exp(-((smiled / (0.13 + 0.5 * gap)) ** 2)) * Math.exp(-((s / mouthW) ** 6));
+        e -= (0.1 + 0.08 * old + f.tight) * hill(s - mouthW - 0.05, smiled - 0.02, 0.35, 0.4);
         e -= 0.09 * hill(x, y - (noseY + mouthY - lipUp) / 2, 0.26, 0.55);
-        e -= 0.3 * hill(s, y - mouthY - lipDown - 0.65, 1.7, 0.45);
+        e -= 0.3 * hill(s, y - mouthY - lipDown - 0.65 - 0.6 * gap, 1.7, 0.45);
         e -= fold * cut(s, y, noseW + 0.15, noseY - 0.9, mouthW + 0.75, mouthY + 0.5, 0.5);
         e += fold * 0.6 * cut(s, y, noseW + 1.2, noseY - 0.9, mouthW + 1.7, mouthY + 0.5, 0.9);
-        e -= f.marionette * cut(s, y, mouthW + 0.1, mouthY + 0.4, mouthW + 0.5, chinY - 1.8, 0.65);
-        e += f.jowl * hill(s - mouthW - 1.5, y - chinY + 2.0, 1.1, 1.2);
+        e -= f.marionette * cut(s, y, mouthW + 0.1, mouthY + 0.4, mouthW + 0.5, chinY - 1.8, 0.8);
+        e += f.jowl * hill(s - mouthW - 1.5, y - chinY + 2.0, 1.4, 1.5);
         e -= (0.3 + 0.25 * f.male) * gaunt * hill(s - 4.6, y - 5.4, 1.2, 1.9);
       }
       if (y < 4) {

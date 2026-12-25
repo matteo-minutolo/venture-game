@@ -78,13 +78,18 @@ export function browOf({ a, on }: Head, side: Side): Point[] {
 
 /** Where the lips meet, at `u` from -1 to 1. */
 export const mouthAt = (a: Anatomy, u: number): number => {
-  const { mouthY, smile } = a.form;
-  return mouthY - smile * Math.min(1.5, u * u) + 0.06 * Math.cos(u * 6.6) * (1 - u * u);
+  const { mouthY, smile, wry } = a.form;
+  return mouthY - smile * Math.min(1.5, u * u) - wry * smile * u * Math.min(1, Math.abs(u)) + 0.06 * Math.cos(u * 6.6) * (1 - u * u);
+};
+/** How far the lips are from where they would meet, above and below: a smile with open lips. */
+export const partedAt = (a: Anatomy, u: number): [up: number, down: number] => {
+  const by = a.form.gap * Math.max(0, 1 - Math.abs(u) ** 2.4);
+  return [0.4 * by, 0.6 * by];
 };
 /** The outer edges of the lips, as heights above and below where they meet. */
 export const lipsAt = (a: Anatomy, u: number): [up: number, down: number] => {
-  const s = Math.min(1, Math.abs(u));
-  return [a.form.lipUp * (1 - s ** 1.55) ** 0.95 * (1 - 0.24 * Math.exp(-((u / 0.13) ** 2)) + 0.08 * Math.exp(-(((s - 0.3) / 0.15) ** 2))), a.form.lipDown * (1 - s ** 2.3) ** 0.9];
+  const s = Math.min(1, Math.abs(u)), [over, under] = partedAt(a, u);
+  return [over + a.form.lipUp * (1 - s ** 1.55) ** 0.95 * (1 - 0.24 * Math.exp(-((u / 0.13) ** 2)) + 0.08 * Math.exp(-(((s - 0.3) / 0.15) ** 2))), under + a.form.lipDown * (1 - s ** 2.3) ** 0.9];
 };
 
 export interface Ear { outline: Point[]; helix: Point[]; bowl: Point[]; fold: Point[]; lobe: Point; near: boolean }

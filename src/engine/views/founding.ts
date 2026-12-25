@@ -2,10 +2,9 @@
  * What the interface reads to found a company, and of a company the player has founded. How good an idea would be is
  * said nowhere; once the company is there it is seen in stars, as that of any other, and what outsiders make of it is told in words.
  */
-import { closingOf, founderRules, ideaCostsM, interestIn, leadersFor, leadPreview, mayChangeLogo, minCapital, sectorYears } from '../founding';
+import { closingOf, founderRules, ideaCostsM, interestIn, leadersFor, leadPreview, mayChangeLogo, minCapital, outsideInvestors, sectorYears } from '../founding';
 import { foundedOf } from '../founded';
 import { isByIdea } from '../ideaWorth';
-import { matchingInvestors } from '../investors';
 import { abilityView } from '../knowledge';
 import { balance } from '../ledger';
 import { age } from '../people';
@@ -47,7 +46,7 @@ export function foundedView(w: World, obs: Id, c: Company): FoundedView | null {
   const founded = obs === w.playerId ? foundedOf(w, c.id) : null;
   if (founded === null) return null;
   const { pool = 0 } = founded;
-  const interest = interestIn(w, c, matchingInvestors(w, c));
+  const interest = interestIn(w, c, outsideInvestors(w, c));
   return {
     close: closingOf(w, obs, c),
     mayChangeLogo: mayChangeLogo(w, obs, c),

@@ -1,0 +1,191 @@
+/* What waits for the player alone: warm, so that it is not taken for a vote. */
+.setbacks {
+  border-left: 3px solid var(--weak);
+}
+
+.tag-setback {
+  color: var(--weak);
+}
+
+.setback-list {
+  container-type: inline-size;
+}
+
+.setback {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0 12px;
+}
+
+.setback + .setback {
+  border-top: 1px solid var(--line);
+}
+
+.setback-title {
+  font: 20px/1.3 var(--serif);
+}
+
+.setback-what {
+  max-width: 74ch;
+  font-size: 15px;
+}
+
+.setback-options {
+  display: grid;
+  max-width: 1100px;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setback-options > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 16px;
+  padding: 8px 12px;
+  background: var(--raised);
+}
+
+.setback-options .control {
+  grid-area: 1 / 2 / span 2;
+}
+
+.setback-signs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+
+@container (min-width: 760px) {
+  .setback-options > li {
+    grid-template-columns: minmax(0, 1fr) 290px auto;
+  }
+
+  .setback-options .control {
+    grid-area: auto;
+  }
+}
+
+.setback-risk::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border: 1px solid currentcolor;
+  transform: rotate(45deg);
+}
+
+.risk-likely {
+  color: var(--good);
+}
+
+.risk-open {
+  color: var(--brass);
+}
+
+.risk-risky {
+  color: var(--bad);
+}
+
+.risk-risky::before {
+  background: currentcolor;
+}
+
+.risk-open::before {
+  background: linear-gradient(90deg, currentcolor 50%, transparent 50%);
+}
+
+.setback-prudent {
+  color: var(--ink-soft);
+}
+
+.setback-deadline .quiet {
+  font-size: 13px;
+}
+
+.efforts {
+  display: grid;
+  max-width: 1100px;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.efforts legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.effort {
+  display: grid;
+  grid-template-columns: 16px 130px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: var(--raised);
+  cursor: pointer;
+}
+
+.effort:has(input:checked) {
+  background: var(--brass-dim);
+}
+
+.effort input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--brass);
+}
+
+.effort .quiet {
+  font-size: 13px;
+}
+
+.effort:has(input:checked) .quiet {
+  color: var(--ink);
+}
+
+.outlook-poor {
+  color: var(--bad);
+}
+
+.outlook-good {
+  color: var(--brass);
+}
+
+.outlook-nearSure {
+  color: var(--good);
+}
+
+.setback-list + .setback-ends {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.setback-ends h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.setback-outcome {
+  margin-top: 8px;
+}
+
+.setback-outcome > div {
+  padding: 6px 10px;
+  border-left: 3px solid var(--line-strong);
+}
+
+.outcome-good > div {
+  border-left-color: var(--good);
+}
+
+.outcome-bad > div {
+  border-left-color: var(--bad);
+}

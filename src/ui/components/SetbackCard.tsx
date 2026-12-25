@@ -1,0 +1,266 @@
+/** What has happened in a company and waits for the player alone: a choice, not a vote; and how the last ones went. */
+import { useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import type { Id } from '../../engine/types';
+import type { CompanyView, DecisionsView, NewsView, SetbackView } from '../../engine/viewTypes';
+import { fmtDate, fmtNumber } from '../../i18n/format';
+import { fill, it } from '../../i18n/it';
+import { areaInText, challenge as c, setback as t } from '../../i18n/mandate';
+import { setbackText } from '../../i18n/setbacks';
+import { useStore } from '../store';
+import { useSimQuery } from '../useSimQuery';
+import { MarkedLink } from './CompanyMark';
+import { ProposalButton } from './ConfirmDialog';
+import type { Proposal } from './ConfirmDialog';
+import { Panel } from './Panel';
+import { daysLeft } from './RoundTerms';
+import './setbackCard.css';
+
+/** For how long how one went is still told here; the news keep it. */
+const TOLD_DAYS = 60;
+const DAY_MS = 86_400_000;
+
+/** What a card says; plain words for a kind that has none of its own, which can still be answered. */
+function wordsOf(def: string, company: string, options: number) {
+  const known = setbackText(def, { company });
+  if (known !== null) return known;
+  const { title, situation, option } = t.unknown;
+  return {
+    title,
+    situation: fill(situation, { company }),
+    options: Array.from({ length: options }, (_, i) => ({ label: fill(option, { n: fmtNumber(i + 1) }), good: '', bad: '' })),
+  };
+}
+
+/** The one that waits least first. */
+export const bySetbackDeadline = (a: SetbackView, b: SetbackView): number => Date.parse(a.deadlineIso) - Date.parse(b.deadlineIso);
+
+export const setbackTitle = (card: SetbackView): string => wordsOf(card.def, card.companyName, card.options.length).title;
+
+/** The head of a card: that it is no vote, where it has happened if that is not clear, and what. */
+function Head({ tag, help, title, company }: { tag: string; help?: string; title: string; company: { id: Id; name: string } | null }) {
+  return (
+    <h3 className="motion-title">
+      <span className="tag tag-setback" title={help}>
+        {tag}
+      </span>
+      {company !== null && (
+        <>
+          <MarkedLink id={company.id} name={company.name} className="company-link" />{' '}
+        </>
+      )}
+      <span className="setback-title">{title}</span>
+    </h3>
+  );
+}
+
+interface CardProps {
+  card: SetbackView;
+  showCompany: boolean;
+  onAnswered(): void;
+}
+
+function SetbackCard({ card, showCompany, onAnswered }: CardProps) {
+  const id = useId();
+  const { companyId, companyName, options, prudent, area } = card;
+  const words = wordsOf(card.def, companyName, options.length);
+  const labelOf = (i: number) => words.options[i]?.label ?? fill(t.unknown.option, { n: fmtNumber(i + 1) });
+  const proposalOf = (i: number): Proposal => ({
+    title: t.confirm,
+    text: `${labelOf(i)}.`,
+    facts: [],
+    note: `${t.risk[options[i]!.risk]}. ${t.confirmNote}`,
+    command: { c: 'answerSetback', setbackId: card.id, option: i },
+    quiet: true,
+    refusals: { notFound: t.gone, notAllowed: t.gone },
+    done: t.done,
+  });
+  return (
+    <li className="setback" data-testid="setback-card">
+      <Head tag={t.tag} help={t.tagHelp} title={words.title} company={showCompany ? { id: companyId, name: companyName } : null} />
+      <p className="setback-what">{words.situation}</p>
+      <ol className="setback-options" aria-label={t.options}>
+        {options.map(({ risk }, i) => (
+          <li key={i}>
+            <span className="setback-option" id={`${id}-${i}`}>
+              {labelOf(i)}
+            </span>
+            <span className="setback-signs" id={`${id}-${i}-signs`}>
+              <span className={`setback-risk risk-${risk} helped`} title={fill(t.riskHelp, { area: areaInText[area] })}>
+                {t.risk[risk]}
+              </span>
+              {i === prudent && <span className="tag setback-prudent">{t.prudent}</span>}
+            </span>
+            <ProposalButton
+              label={t.choose}
+              name={fill(t.chooseName, { option: labelOf(i) })}
+              describedBy={`${id}-${i}-signs`}
+              proposal={proposalOf(i)}
+              onDone={onAnswered}
+            />
+          </li>
+        ))}
+      </ol>
+      <p className="setback-deadline num">
+        <strong>{fill(t.deadline, { date: fmtDate(card.deadlineIso), left: daysLeft(card.daysLeft) })}</strong>{' '}
+        <span className="quiet">{fill(t.silence, { option: labelOf(prudent) })}</span>
+      </p>
+    </li>
+  );
+}
+
+type Effort = 0 | 1 | 2;
+const EFFORTS: Effort[] = [0, 1, 2];
+
+/** How much a company that everybody can see may be overtaken spends against it. It can be changed at any time: nothing to confirm. */
+function ChallengeCard({ company, answer, noProduct }: {
+  company: { id: Id; name: string };
+  answer: NonNullable<CompanyView['challengeAnswer']>;
+  /** Nobody heads the product. */
+  noProduct: boolean;
+}) {
+  const run = useStore((s) => s.run);
+  const id = useId();
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const choose = async (effort: Effort) => {
+    const why = await run({ c: 'answerChallenge', companyId: company.id, effort });
+    setRefusal(why === null ? null : it.errors[why]);
+  };
+  return (
+    <li className="setback" data-testid="challenge-card">
+      <Head tag={c.tag} title={c.title} company={null} />
+      <p className="setback-what">{fill(c.situation, { company: company.name })}</p>
+      <fieldset className="efforts">
+        <legend>{c.effort}</legend>
+        {EFFORTS.map((effort) => (
+          <label key={effort} className="effort">
+            <input
+              type="radio"
+              name={`${id}-effort`}
+              checked={answer.effort === effort}
+              aria-describedby={`${id}-${effort}`}
+              onChange={() => void choose(effort)}
+              // As for the other boxes: after a click of the mouse Space starts time again.
+              onClick={(e) => e.detail > 0 && e.currentTarget.blur()}
+            />
+            <span>{c.efforts[effort]}</span>
+            <span className="quiet" id={`${id}-${effort}`}>
+              {c.costs[effort]}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="setback-deadline" aria-live="polite">
+        <span className="helped" title={c.outlookHelp}>
+          {c.outlook}
+        </span>
+        : <strong className={`outlook-${answer.outlook}`}>{c.outlooks[answer.outlook]}</strong>.{' '}
+        <span className="quiet">
+          {noProduct && `${c.noProduct} `}
+          {c.change}
+        </span>
+      </p>
+      {refusal !== null && (
+        <p className="refusal" role="alert">
+          {refusal}
+        </p>
+      )}
+    </li>
+  );
+}
+
+/** How one ended, by whose choice. */
+function Outcome({ news, showCompany, isNew }: { news: NewsView; showCompany: boolean; isNew: boolean }) {
+  const line = useRef<HTMLDivElement>(null);
+  // The button that made the choice is gone with its card: the keyboard goes to what came of it.
+  useEffect(() => {
+    if (isNew) line.current?.focus();
+  }, [isNew]);
+  const option = Number(news.data.option);
+  const result = news.data.result === 'good' ? 'good' : 'bad';
+  const words = wordsOf(String(news.data.def), news.companyName ?? it.common.none, option + 1);
+  const chosen = words.options[option];
+  const by = news.data.by === 'silence' ? 'silence' : 'player';
+  return (
+    <li className={`setback-outcome outcome-${result}`}>
+      <div ref={line} role={isNew ? 'status' : undefined} tabIndex={-1}>
+        <p>
+          <strong>{t.result[result]}</strong>
+          {`: ${words.title}. `}
+          {showCompany && news.companyId !== null && news.companyName !== null && <MarkedLink id={news.companyId} name={news.companyName} />}{' '}
+          <span className="quiet num">{fmtDate(news.dateIso)}</span>
+        </p>
+        {chosen !== undefined && (
+          <p>
+            <span className="quiet">{fill(t.by[by], { option: chosen.label })}</span> {chosen.good !== '' && chosen[result]}
+          </p>
+        )}
+      </div>
+    </li>
+  );
+}
+
+interface Props {
+  cards: SetbackView[];
+  /** The page of one company: its cards alone, and nothing of the others. */
+  companyId?: Id;
+  /** Its answer to who may overtake it. */
+  children?: ReactNode;
+}
+
+/** The cards that wait, soonest first, and how the latest ended: no box at all with neither. */
+export function Setbacks({ cards, companyId, children }: Props) {
+  const { answer } = useSimQuery<{ rows: NewsView[] }>('news', 0, 20, true, ['setbackSettled']);
+  const today = useStore((s) => s.header?.dateIso);
+  /** The card just answered: how it ended is told as soon as it is known. */
+  const [answered, setAnswered] = useState<{ companyId: Id; def: string; since: Id } | null>(null);
+  const ended = (answer?.value?.rows ?? []).filter((n) =>
+    (companyId === undefined || n.companyId === companyId) && (n.data.by === 'player' || n.data.by === 'silence')
+      && today !== undefined && Date.parse(today) - Date.parse(n.dateIso) <= TOLD_DAYS * DAY_MS);
+  const isNew = (n: NewsView) => answered !== null && n.companyId === answered.companyId && n.data.def === answered.def && n.id > answered.since;
+  const mine = cards.filter((card) => companyId === undefined || card.companyId === companyId).sort(bySetbackDeadline);
+  const waits = mine.length > 0 || Boolean(children);
+  if (!waits && ended.length === 0) return null;
+  const latest = Math.max(0, ...ended.map((n) => n.id));
+  return (
+    <Panel title={t.title} className="setbacks" testId="setbacks">
+      {mine.length > 0 && <p className="quiet motions-lead">{t.lead}</p>}
+      {waits && (
+        <ul className="setback-list">
+          {mine.map((card) => (
+            <SetbackCard
+              key={card.id}
+              card={card}
+              showCompany={companyId === undefined}
+              onAnswered={() => setAnswered({ companyId: card.companyId, def: card.def, since: latest })}
+            />
+          ))}
+          {children}
+        </ul>
+      )}
+      {ended.length > 0 && (
+        <section className="setback-ends" data-testid="setback-outcomes">
+          <h3>{t.outcomes}</h3>
+          <ul>
+            {ended.slice(0, companyId === undefined ? 5 : 2).map((n) => (
+              <Outcome key={n.id} news={n} showCompany={companyId === undefined} isNew={isNew(n)} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </Panel>
+  );
+}
+
+/** On the page of a company where the player decides about them. */
+export function CompanySetbacks({ view, company }: { view: CompanyView; company: { id: Id; name: string } }) {
+  const { answer } = useSimQuery<DecisionsView>('decisions');
+  const { challengeAnswer, governance } = view;
+  return (
+    <Setbacks cards={answer?.value?.setbacks ?? []} companyId={company.id}>
+      {challengeAnswer !== null && (
+        <ChallengeCard company={company} answer={challengeAnswer} noProduct={governance !== null && governance.execs.product === null} />
+      )}
+    </Setbacks>
+  );
+}

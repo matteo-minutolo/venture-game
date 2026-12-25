@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { Cents } from '../../../engine/types';
 import type { RoundView } from '../../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNumber, fmtShares, fmtStake } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
+import { cheapRound } from '../../../i18n/mandate';
 import { fullAllotment } from '../../deals';
 import { AmountInput } from '../AmountInput';
 import { partOf } from '../BoardPreview';
@@ -33,9 +34,9 @@ export function withdrawSubscription(round: RoundView, cash: Cents): Proposal {
 }
 
 /** Why the round would not take the amount, beyond what the player can afford. */
-function refusalOf(round: RoundView, amount: number): string | null {
+function refusalOf(round: RoundView, amount: number, isTheirPrice: boolean): string | null {
   const { minTicket, myPreemption, targetAmount, pricePerShare, most, myCommitment } = round;
-  if (most !== null && amount > most) return fill(t.abovePart, { amount: fmtExactMoney(most) });
+  if (most !== null && amount > most) return fill(isTheirPrice ? cheapRound.above : t.abovePart, { amount: fmtExactMoney(most) });
   if (most !== null && amount < myCommitment) return fill(t.belowCommitted, { amount: fmtExactMoney(myCommitment) });
   if (amount > targetAmount) return fill(t.aboveTarget, { target: fmtExactMoney(targetAmount) });
   if (amount < minTicket && amount > myPreemption) {
@@ -112,8 +113,11 @@ export function RoundAction({ view, row, round, position, rules, fresh, onDone }
   const isTooLittle = asksSeat && amount !== null && !isEnoughForSeat(round, amount);
   const block = view.tradingBlock;
   const { most } = round;
+  const whyId = useId();
   // Kept from trading, they may still take their part: unless it is not even a share, or is all in already.
   const isClosed = most !== null && (most < round.pricePerShare || round.myCommitment >= most);
+  // Not for their post, then: they lead the company, and have asked for a price below what they think it is worth.
+  const isTheirPrice = most !== null && block === null;
   // An earlier subscription comes back when a new one takes its place.
   const available = position.cash + round.myCommitment;
   const echo = (value: number) => {
@@ -149,8 +153,18 @@ export function RoundAction({ view, row, round, position, rules, fresh, onDone }
           <p>{fill(t.partOnly, { amount: fmtExactMoney(most) })}</p>
         </TradingReason>
       )}
+      {isTheirPrice && !isClosed && <p className="action-note">{fill(cheapRound.only, { amount: fmtExactMoney(most) })}</p>}
       {block !== null && isClosed ? (
         <TradingBlock block={block} isListed={row.listed} submit={t.subscribe} />
+      ) : isTheirPrice && isClosed ? (
+        <>
+          <p className="action-note" id={whyId}>
+            {most > 0 && round.myCommitment >= most ? cheapRound.done : cheapRound.none}
+          </p>
+          <button type="button" className="primary" disabled aria-describedby={whyId}>
+            {t.subscribe}
+          </button>
+        </>
       ) : (
         <ActionForm
           submit={t.subscribe}
@@ -166,7 +180,7 @@ export function RoundAction({ view, row, round, position, rules, fresh, onDone }
           <AmountInput
             label={t.amount}
             available={available}
-            check={(value) => refusalOf(round, value)}
+            check={(value) => refusalOf(round, value, isTheirPrice)}
             echo={echo}
             onValid={setAmount}
             // Beside the label, where it takes no room: what it means is said once it is ticked.

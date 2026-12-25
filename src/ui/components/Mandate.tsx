@@ -1,0 +1,250 @@
+/**
+ * What the player can do in a company for the post they have there: everything a company does if they
+ * lead it, capital and dividends for its head of finance. What the board or the shareholders
+ * decide is asked for from here too, and says so; what cannot be done now stays, off, with the reason.
+ */
+import { useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import type { Delegation, Power } from '../../engine/types';
+import type { CareerView, CompanyRow, CompanyView } from '../../engine/viewTypes';
+import { fmtExactMoney } from '../../i18n/format';
+import { fill, it } from '../../i18n/it';
+import { mandate as t } from '../../i18n/mandate';
+import { useStore } from '../store';
+import { useSaidToday } from '../useSaidToday';
+import { useSimQuery } from '../useSimQuery';
+import { ProposalButton } from './ConfirmDialog';
+import type { Proposal } from './ConfirmDialog';
+import { CourseForm, DividendForm, PayForm, PurchaseForm, RoundForm } from './MandateForms';
+import type { FormProps } from './MandateForms';
+import { Panel } from './Panel';
+import { Team } from './Team';
+import './mandate.css';
+
+/** Whether the player leads the company. */
+export const isLeader = (view: CompanyView): boolean => view.delegation !== null;
+
+/** Whether they lead it or head one of its areas: who only sits on its board has the powers of a director, which are elsewhere. */
+export const hasOperativePost = (view: CompanyView): boolean =>
+  isLeader(view) || (view.mandate !== null && Object.values(view.mandate).some((block) => block === null || block === 'otherArea'));
+
+/** Who has the last word on something. */
+export type Decider = 'me' | 'board' | 'shareholders';
+
+/** What is asked for from here, in the order shown. */
+type Command = Exclude<Power, 'hire' | 'dismiss' | 'delegate'>;
+const COMMANDS: Command[] = ['course', 'round', 'dividend', 'purchase', 'ownPay', 'seekSale', 'listing'];
+
+function deciderOf(view: CompanyView, power: Command): Decider {
+  if (power === 'seekSale' || power === 'listing') return 'shareholders';
+  const board = view.governance?.board ?? null;
+  if (board !== null && board.seats.length > 0) return 'board';
+  // With a board where nobody sits, money is for the shareholders; and only who leads ever decides alone.
+  const isMoney = power === 'round' || power === 'dividend';
+  return isMoney && (board !== null || !isLeader(view)) ? 'shareholders' : 'me';
+}
+
+/** Why something cannot be done now, in words; null if it can. */
+export function whyNot(view: CompanyView, power: Power): string | null {
+  const block = view.mandate?.[power] ?? null;
+  return block === null ? null : (t.blockOf[power]?.[block] ?? t.block[block]);
+}
+
+/** One thing to leave to the company, or to take back. */
+function Alone({ view, companyId, what }: { view: CompanyView; companyId: number; what: keyof Delegation }) {
+  const run = useStore((s) => s.run);
+  const id = useId();
+  const [refusal, setRefusal] = useState<string | null>(null);
+  if (view.delegation === null) return null;
+  const { alone, aloneHelp } = what === 'hiring' ? t.team : t.round;
+  const choose = async (on: boolean) => {
+    const why = await run({ c: 'setDelegation', companyId, what, on });
+    setRefusal(why === null ? null : it.errors[why]);
+  };
+  return (
+    <div className="alone">
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={view.delegation[what]}
+          aria-describedby={id}
+          onChange={(e) => void choose(e.target.checked)}
+          // After a click of the mouse Space must start time again, not untick the box unseen.
+          onClick={(e) => e.detail > 0 && e.currentTarget.blur()}
+        />
+        {alone}
+      </label>
+      <p className="quiet" id={id}>
+        {aloneHelp}
+      </p>
+      {refusal !== null && (
+        <p className="refusal" role="alert">
+          {refusal}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** What was just done: the keyboard goes there, for the button that did it may be gone. */
+function Said({ text }: { text: string }) {
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => line.current?.focus(), [text]);
+  return (
+    <p ref={line} className="done" role="status" tabIndex={-1}>
+      {text}
+    </p>
+  );
+}
+
+/** Asks the shareholders for something that has no figures to choose. */
+function toShareholders(company: CompanyRow, power: 'seekSale' | 'listing'): Proposal {
+  const { confirm, text, note } = t[power];
+  return {
+    title: confirm,
+    text: fill(text, { company: company.name }),
+    facts: [],
+    note,
+    command: { c: 'askShareholders', companyId: company.id, kind: power === 'listing' ? 'ipo' : 'seekSale' },
+    refusals: t.block,
+    done: t.asked.shareholders,
+  };
+}
+
+const FORMS = {
+  course: CourseForm, round: RoundForm, dividend: DividendForm, purchase: PurchaseForm, ownPay: PayForm,
+} satisfies Record<Exclude<Command, 'seekSale' | 'listing'>, (props: FormProps) => ReactNode>;
+
+interface RowProps extends Omit<FormProps, 'done'> {
+  power: Command;
+  isOpen: boolean;
+  onToggle(): void;
+}
+
+/** A thing they can do: what it is, who decides or why not now, and the button that opens it. */
+function CommandRow({ power, isOpen, onToggle, onDone, view, row }: RowProps) {
+  const id = useId();
+  const why = whyNot(view, power);
+  const decider = deciderOf(view, power);
+  const shown = isOpen && why === null;
+  const who = power === 'round' && decider === 'board' ? t.roundBoard : t.who[decider];
+  const pay = view.governance?.ceo?.salaryM ?? null;
+  const now = power === 'course' && view.governance !== null ? fill(t.course.now, { course: it.course[view.governance.course] })
+    : power === 'ownPay' && pay !== null ? fill(t.ownPay.now, { amount: fmtExactMoney(Math.round(pay / 100) * 100) })
+      : null;
+  const Form = power === 'seekSale' || power === 'listing' ? null : FORMS[power];
+  return (
+    <li className={why === null ? undefined : 'off'}>
+      <div className="desk-row">
+        <div>
+          <h3>{t[power].title}</h3>
+          <p className="quiet" id={id}>
+            {[now, why ?? who].filter(Boolean).join(' ')}
+          </p>
+        </div>
+        {power === 'seekSale' || power === 'listing' ? (
+          <ProposalButton label={t[power].open} describedBy={id} disabled={why !== null} proposal={toShareholders(row, power)} onDone={onDone} />
+        ) : (
+          <button
+            type="button"
+            className="control"
+            aria-expanded={shown}
+            aria-describedby={id}
+            disabled={why !== null}
+            onClick={onToggle}
+          >
+            {shown ? t.close : power === 'course' ? t.course.choose : t[power].open}
+          </button>
+        )}
+      </div>
+      {shown && Form !== null && (
+        <div className="mandate-form">
+          <Form view={view} row={row} done={t.asked[decider]} onDone={onDone} />
+        </div>
+      )}
+      {power === 'round' && <Alone view={view} companyId={row.id} what="funding" />}
+    </li>
+  );
+}
+
+interface Props {
+  view: CompanyView;
+  row: CompanyRow;
+  /** False in a game begun before teams, where the course changes nothing: nothing is then said of it. */
+  teamCounts: boolean;
+}
+
+/** `commands`: those that are theirs, for their post. */
+function Desk({ view, row, title, lead, commands, children }: Omit<Props, 'teamCounts'> & {
+  title: string;
+  lead: string;
+  commands: Command[];
+  children?: (say: (done: string) => void) => ReactNode;
+}) {
+  const [done, setDone] = useSaidToday();
+  const [open, setOpen] = useState<Command | null>(null);
+  const say = (text: string) => {
+    setOpen(null);
+    setDone(text);
+  };
+  return (
+    <Panel title={title} className="mandate" testId="mandate">
+      <p className="quiet">{lead}</p>
+      {done !== null && <Said text={done} />}
+      {children?.(say)}
+      {commands.length > 0 && (
+        <ul className="mandate-commands">
+          {commands.map((power) => (
+            <CommandRow
+              key={power}
+              power={power}
+              view={view}
+              row={row}
+              isOpen={open === power}
+              onToggle={() => setOpen(open === power ? null : power)}
+              onDone={say}
+            />
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+function LeaderDesk({ view, row, teamCounts }: Props) {
+  const board = view.governance?.board ?? null;
+  const lead = board === null ? t.leadAlone : board.seats.length > 0 ? t.leadWithBoard : t.leadEmptyBoard;
+  return (
+    <Desk view={view} row={row} title={t.title} lead={lead} commands={COMMANDS.filter((power) => teamCounts || power !== 'course')}>
+      {(say) => (
+        <Team view={view} row={row} hireBlock={whyNot(view, 'hire')} dismissBlock={whyNot(view, 'dismiss')} onDone={say}>
+          <Alone view={view} companyId={row.id} what="hiring" />
+        </Team>
+      )}
+    </Desk>
+  );
+}
+
+/** For who heads an area: what is not theirs is told once, in a sentence, and not as a list of buttons that never work. */
+function ExecDesk({ view, row }: Props) {
+  const { answer } = useSimQuery<CareerView | null>('career');
+  const area = answer?.value?.posts.find((post) => post.companyId === row.id && post.kind === 'cLevel')?.area ?? null;
+  const { mandate } = view;
+  const isTheirs = (power: Command) => mandate![power] !== 'noPost' && mandate![power] !== 'otherArea' && mandate![power] !== 'boardDecides';
+  const commands = COMMANDS.filter(isTheirs);
+  return (
+    <Desk
+      view={view}
+      row={row}
+      title={area === null ? t.execTitlePlain : fill(t.execTitle, { area: it.execArea[area] })}
+      lead={`${commands.length > 0 ? t.financeLead : t.execLead} ${t.execRest}`}
+      commands={commands}
+    />
+  );
+}
+
+/** Nothing for who has no operative post there. */
+export function Mandate(props: Props) {
+  if (!hasOperativePost(props.view)) return null;
+  return isLeader(props.view) ? <LeaderDesk {...props} /> : <ExecDesk {...props} />;
+}

@@ -4,7 +4,7 @@ import { abilityOf } from '../../src/engine/abilities';
 import { addMonths, dayFromIso } from '../../src/engine/calendar';
 import { stepCompanyMonth } from '../../src/engine/financials';
 import {
-  MONTHS_TOLD_MOST, foundedWorth, founderLock, founderRules, ideaCostsM, ideaQuality, leadPreview, leadProblem, leadersFor, minCapital,
+  MONTHS_TOLD_MOST, foundedValue, foundedWorth, founderLock, founderRules, ideaCostsM, ideaQuality, leadPreview, leadProblem, leadersFor, minCapital,
   monthsOfMoney, nameProblem, sectorYears,
 } from '../../src/engine/founding';
 import { issueShares } from '../../src/engine/captable';
@@ -16,6 +16,7 @@ import { addRole } from '../../src/engine/roles';
 import { serialize } from '../../src/engine/save';
 import { WORLD } from '../../src/engine/types';
 import type { Company, Id, PastPost, World } from '../../src/engine/types';
+import { trueValuation } from '../../src/engine/valuation';
 import { characterView, headerView, portfolioView } from '../../src/engine/views';
 import { mkCompany, mkPerson, smallWorld, withFounding, withPlayer } from './helpers';
 
@@ -26,9 +27,9 @@ const sectors = (w: World) => w.pack.sectors.map(({ id }) => id);
 const at = (w: World, iso: string) => { w.day = dayFromIso(iso); };
 /** Makes the player that good at everything. */
 const gifted = (w: World, now: number) => { w.persons[me(w)]!.abilities = Array.from({ length: 10 }, () => now); };
-const founded = (w: World, overrides: Partial<Company> = {}) => {
+const founded = (w: World, overrides: Partial<Company> = {}, paidIn = 0) => {
   const c = mkCompany(w, { stage: 'idea', ceoId: WORLD, ...overrides });
-  (w.player!.founded ??= {})[c.id] = { id: c.id, day: c.foundedDay, sectorId: c.sectorId };
+  (w.player!.founded ??= {})[c.id] = { id: c.id, day: c.foundedDay, sectorId: c.sectorId, paidIn };
   return c;
 };
 const past = (companyId: Id, from: string, to: string, kind: PastPost['kind'] = 'director'): PastPost =>
@@ -356,8 +357,15 @@ describe('who would lead it', () => {
 });
 
 describe('until when a founder does not sell', () => {
-  it('is while the company is young, for so many months at most', () => {
+  it('is at once, by the numbers of today', () => {
     const w = game();
+    expect(rules(w).lock.monthsMost).toBe(0);
+    expect(founderLock(w, founded(w))).toBeNull();
+  });
+
+  it('would be while the company is young, for so many months at most, if the numbers said so', () => {
+    const w = game();
+    rules(w).lock.monthsMost = 36;
     at(w, '2030-01-31');
     const c = founded(w);
     const until = addMonths(w.day, rules(w).lock.monthsMost);
@@ -371,6 +379,7 @@ describe('until when a founder does not sell', () => {
 
   it('holds back nobody else, nor who has grown, is listed, or by the numbers may sell at once', () => {
     const w = game();
+    rules(w).lock.monthsMost = 36;
     expect(founderLock(w, mkCompany(w, { stage: 'idea' }))).toBeNull();
     expect(founderLock(w, founded(w, { stage: 'early' }))).toBeNull();
     expect(founderLock(w, founded(w, { listed: true }))).toBeNull();
@@ -381,39 +390,36 @@ describe('until when a founder does not sell', () => {
 });
 
 describe('what it counts for', () => {
-  /** A company all the player's, for which they have paid € 30,000 and which the game thinks worth far more. */
-  const paidFor = () => {
+  it('is the same in the total, the portfolio, the history and the league table, and says that it is by the idea', () => {
     const w = game();
-    const c = founded(w, { ceoId: mkPerson(w).id });
+    const c = founded(w, { ceoId: mkPerson(w).id, quality: 0.9 }, 47_500_00);
     issueShares(w, c.id, me(w), 1000);
-    onPlayerPurchase(w, me(w), c.id, 30_000_00);
-    return { w, c };
-  };
-
-  it('is what they have put in, the same in the total, the portfolio, the history and the league table', () => {
-    const { w, c } = paidFor();
+    onPlayerPurchase(w, me(w), c.id, 50_000_00);
+    transfer(w, WORLD, c.id, 20_000_00, 'investment');
+    const paid = foundedWorth(w, me(w), c)!;
+    expect(paid).toBe(foundedValue(w, c, trueValuation(w, c)));
     const cash = balance(w, me(w));
-    const atCost = { low: 30_000_00, high: 30_000_00, exact: true };
-    expect(foundedWorth(w, me(w), c)).toBe(30_000_00);
-    expect(portfolioView(w, me(w))).toMatchObject([{ value: atCost, atCost: true, gainPct: { low: 0, high: 0, exact: true } }]);
-    const total = { low: cash + 30_000_00, high: cash + 30_000_00, exact: true };
+    const byIdea = { low: paid, high: paid, exact: true };
+    expect(portfolioView(w, me(w))).toMatchObject([{ value: byIdea, byIdea: true, cost: 50_000_00 }]);
+    const total = { low: cash + paid, high: cash + paid, exact: true };
     expect(headerView(w, me(w)).netWorth).toEqual(total);
     expect(characterView(w, me(w))!.netWorth).toEqual(total);
-    expect(publicNetWorth(w, me(w), () => ({ low: 1e8, high: 1e8, exact: true })).rank).toBe(cash + 30_000_00);
+    expect(publicNetWorth(w, me(w), () => ({ low: 1e8, high: 1e8, exact: true })).rank).toBe(cash + paid);
     w.day = addMonths(w.day, 1);
     stepPlayerMonth(w);
-    expect(w.player!.netWorthHistory.at(-1)!.value).toBe(balance(w, me(w)) + 30_000_00);
+    expect(w.player!.netWorthHistory.at(-1)!.value).toBe(balance(w, me(w)) + foundedWorth(w, me(w), c)!);
   });
 
-  it('is the usual estimate once somebody else has paid, for a company not theirs, and for anybody else', () => {
-    const { w, c } = paidFor();
+  it('is the usual estimate for one that has grown, for a company not theirs, and for anybody else', () => {
+    const w = game();
+    const c = founded(w, { ceoId: mkPerson(w).id, stage: 'early' });
+    issueShares(w, c.id, me(w), 1000);
+    expect(foundedWorth(w, me(w), c)).toBeNull();
+    c.stage = 'idea';
     expect(foundedWorth(w, c.ceoId, c)).toBeNull();
     expect(foundedWorth(w, me(w), mkCompany(w))).toBeNull();
-    w.player!.founded![c.id]!.priced = true;
-    expect(foundedWorth(w, me(w), c)).toBeNull();
-    const [row] = portfolioView(w, me(w));
-    expect(row!.value.low).toBeGreaterThan(30_000_00);
-    expect(row).not.toHaveProperty('atCost');
+    c.stage = 'early';
+    expect(portfolioView(w, me(w))[0]).not.toHaveProperty('byIdea');
   });
 });
 

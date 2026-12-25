@@ -3,7 +3,22 @@ export const founding = {
   born: 'Un’idea nasce tutta tua. Quanto è buona lo capirai lavorandoci.',
   /** Only where `lockMonths` is not 0. */
   noSelling: 'Chi fonda non vende le sue quote finché l’azienda è un’idea o muove i primi passi, al massimo per {time}.',
-  worth: 'Fino al primo investitore l’azienda vale quanto ci hai messo.',
+  /** In its place where `lockMonths` is 0. */
+  selling: 'Puoi vendere le tue quote quando vuoi, ma all’inizio chi compra guarda soprattutto all’idea: se non convince, può non farsi avanti nessuno.',
+  worth: 'All’inizio l’azienda vale i soldi che ha in cassa e quello che gli altri pensano dell’idea.',
+  /** How many are likely to ask for the shares of a young company of the player's, and why nobody does now. */
+  expected: {
+    nobody: 'Per ora è difficile che qualcuno voglia comprare le tue quote.',
+    few: 'Ogni tanto qualcuno potrebbe voler comprare le tue quote.',
+    many: 'Più di un investitore guarda con interesse alle tue quote.',
+  },
+  whyNobody: {
+    idea: 'L’idea non convince.',
+    founder: 'Gli investitori non si fidano ancora di te.',
+    moment: 'È un brutto momento per il settore.',
+    served: 'Chi era interessato quest’anno ha già comprato.',
+    chance: 'Quest’anno però non si è fatto avanti nessuno.',
+  },
   closing: 'Per chiudere serve anche il sì della maggioranza degli altri soci.',
   /** On the shares of a company the player has founded, where they would sell them. */
   locked: '{shares} non si possono ancora vendere: l’azienda l’hai fondata tu ed è appena nata. Potrai farlo quando sarà cresciuta, al più tardi dal {date}.',

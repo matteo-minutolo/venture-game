@@ -6,7 +6,7 @@
 import { abilityOf, averageAbility } from './abilities';
 import { quarterStart, yearsBetween, ymd } from './calendar';
 import { companiesOf, stake } from './captable';
-import { foundedWorth } from './founded';
+import { foundedWorth } from './ideaWorth';
 import { balance } from './ledger';
 import { hash01, randNormal } from './rng';
 import { holdsPost, rolesOf } from './roles';
@@ -452,7 +452,7 @@ export const middle = ({ low, high }: Estimate) => Math.sqrt(low * high);
 
 /**
  * What everybody can tell a person is worth: their cash plus their stakes at the public values that
- * `valueOf` gives, but for a company the player has founded and nobody else has paid for (`foundedWorth`);
+ * `valueOf` gives, but for a company the player has founded and that is still judged for its idea (`foundedWorth`);
  * `rank` takes the middle of each. The league tables show it, and it is what is remembered of the dead.
  */
 export function publicNetWorth(

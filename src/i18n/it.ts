@@ -1245,7 +1245,7 @@ export const it = {
     toDeals: 'Guarda gli aumenti di capitale aperti',
     note: 'Il valore delle aziende non quotate è una stima. Per incassarlo devi trovare chi compra.',
     /** Of the companies the player has founded: why they do not count for an estimate. */
-    atCost: '{names}: quello che ci hai messo, perché nessun altro ha ancora pagato per una quota.',
+    byIdea: '{names}: i soldi in cassa e quello che gli altri pensano dell’idea, perché siamo ancora agli inizi.',
   },
   deals: {
     title: 'Operazioni',

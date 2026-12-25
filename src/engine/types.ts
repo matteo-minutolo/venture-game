@@ -705,8 +705,8 @@ export interface FoundedCompany {
    * person leads the company; `sharesDue` are theirs from the day after the founding, and gone from here once given.
    */
   lead?: { personId: Id; payM: Cents; sharesDue?: number };
-  /** Somebody else has paid for shares of it: from then on it counts for what it is worth, and no more for what was put in. */
-  priced?: true;
+  /** What shareholders have paid into it, less the costs of founding it and what it has paid out to them: see `putIn` in ideaWorth.ts. */
+  paidIn: Cents;
 }
 
 /** What only the player has; their cash and shares are kept like everyone's. */

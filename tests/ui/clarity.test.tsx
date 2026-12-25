@@ -278,23 +278,30 @@ describe('without holdings', () => {
   });
 });
 
-describe('a company the player has founded, for which nobody else has paid', () => {
-  const why = 'nessun altro ha ancora pagato per una quota';
+describe('a company the player has founded, still judged for its idea', () => {
+  const why = 'quello che gli altri pensano dell’idea';
 
-  test('the portfolio says why it counts for what was put in, as long as it does', async () => {
+  test('the portfolio says what it counts for, as long as it is so', async () => {
     const cost = { low: 100_000_00, high: 100_000_00, exact: true };
-    FakeWorker.answers.portfolio = [{ ...HOLDING, value: cost, gainPct: { low: 0, high: 0, exact: true }, atCost: true }];
+    FakeWorker.answers.portfolio = [{ ...HOLDING, value: cost, gainPct: { low: 0, high: 0, exact: true }, byIdea: true }];
     await play('portfolio');
-    expect(document.querySelector('.portfolio')!.textContent).toContain(`Alfa: quello che ci hai messo, perché ${why}.`);
+    expect(document.querySelector('.portfolio')!.textContent).toContain(`Alfa: i soldi in cassa e ${why}`);
     cleanup();
     FakeWorker.answers.portfolio = [HOLDING];
     await play('portfolio');
     expect(document.querySelector('.portfolio')!.textContent).not.toContain(why);
   });
 
+  test('its page says how many might ask for its shares, and why nobody does', async () => {
+    const founded = { close: 'now', mayChangeLogo: true, pool: { shares: 0, stake: 0 } } as const;
+    FakeWorker.answers.company = companyView({ position: position({ shares: 1_000 }), founded: { ...founded, interest: { expected: 'nobody', why: 'idea' } } });
+    await play('company', { companyId: 20 });
+    expect(screen.getByTestId('action-panel').textContent).toContain('Per ora è difficile che qualcuno voglia comprare le tue quote. L’idea non convince.');
+  });
+
   test('its page says so too', async () => {
     const founded = { close: 'now', mayChangeLogo: true, pool: { shares: 0, stake: 0 } } as const;
-    FakeWorker.answers.company = companyView({ position: position({ shares: 1_000 }), founded: { ...founded, atCost: true } });
+    FakeWorker.answers.company = companyView({ position: position({ shares: 1_000 }), founded: { ...founded, byIdea: true } });
     await play('company', { companyId: 20 });
     expect(screen.getByTestId('action-panel').textContent).toContain(why);
     cleanup();

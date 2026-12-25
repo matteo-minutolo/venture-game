@@ -10,7 +10,7 @@ import { FoundCompany } from '../../src/ui/screens/FoundCompany';
 import type { Founded } from '../../src/ui/screens/FoundCompany';
 import { useStore } from '../../src/ui/store';
 import { answerAll, fakeClient, settle } from './helpers';
-import { FOUNDING, FOUNDING_BUSY, FOUNDING_POOR, FOUNDING_UNLOCKED, LEADERS, moneyMonths } from './samples/founding';
+import { FOUNDING, FOUNDING_BUSY, FOUNDING_POOR, FOUNDING_LOCKED, LEADERS, moneyMonths } from './samples/founding';
 
 vi.setConfig({ testTimeout: 30_000 });
 const initial = useStore.getState();
@@ -544,8 +544,8 @@ describe('what it says', () => {
     expect(all).toContain('€ 150.000 ancora in tasca.');
     expect(all).toContain('perdi tutti i € 100.000 che ci metti');
     expect(all).toContain('€ 5.000 di spese non tornano comunque.');
-    expect(all).toContain('al massimo per 3 anni.');
-    expect(all).toContain('Fino al primo investitore l’azienda vale quanto ci hai messo.');
+    expect(all).toContain('se non convince, può non farsi avanti nessuno.');
+    expect(all).toContain('All’inizio l’azienda vale i soldi che ha in cassa e quello che gli altri pensano dell’idea.');
     expect(all).not.toMatch(/[{}]|undefined|NaN/);
   });
 
@@ -573,11 +573,20 @@ describe('what it says', () => {
     expect(cardText()).not.toContain('Soldi in cassada scegliere');
   });
 
-  test('says nothing of waiting where a founder may sell at once', async () => {
-    const game = await open({ view: FOUNDING_UNLOCKED });
+  test('says that they may sell, and that at the beginning nobody may turn up', async () => {
+    const game = await open();
     await toMoney(game);
     await invest(game, '100.000');
+    expect(text()).toContain('Puoi vendere le tue quote quando vuoi, ma all’inizio chi compra guarda soprattutto all’idea');
     expect(text()).not.toContain('Chi fonda non vende');
+  });
+
+  test('says that a founder must wait to sell, where the numbers want it', async () => {
+    const game = await open({ view: FOUNDING_LOCKED });
+    await toMoney(game);
+    await invest(game, '100.000');
+    expect(text()).toContain('al massimo per 3 anni');
+    expect(text()).not.toContain('Puoi vendere le tue quote');
   });
 });
 

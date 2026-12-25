@@ -825,7 +825,34 @@ export interface FounderParams {
   poolMostPermille: number;
   /** A founder does not sell while the company is at one of these stages, for so many months at most; 0: they may at once. */
   lock: { stages: Stage[]; monthsMost: number };
+  /** What others make of the company while it is an idea or a seed (see ideaWorth.ts). Stars go from 1 to 5; 3 is the middle. */
+  idea: {
+    /** The most by which others take the idea for better or worse than it is, in stars. */
+    opinionError: number;
+    /** Stars more for each star the founder is seen to be abler than the middle, for a whole point of fame, and of the mood of the sector. */
+    byAbility: number;
+    byFame: number;
+    byMood: number;
+    /** Stars less for each company they founded in the `leftYears` years before that has not grown: still young, sold or not, or no more. */
+    perLeft: number;
+    leftYears: number;
+    /** What each euro spent is worth to them, at 1, 2, 3, 4 and 5 stars. */
+    worth: FiveStars;
+    /** Above cost only so much of what has been spent counts: beyond it a euro is worth a euro. */
+    premiumOn: Cents;
+    /** How many ask for shares in a year, at 1, 2, 3, 4 and 5 stars; of all the player has founded together. */
+    askersPerYear: FiveStars;
+    /** The most that each of them puts in. */
+    askerMost: Cents;
+    /** [min, max] of the part by which each stays below what the company is worth. */
+    offerBelow: [number, number];
+    /** How late its sales make it be valued as any other company: the higher, the later. Above 1. */
+    fadeCurve: number;
+  };
 }
+
+/** A figure for each number of stars, 1 to 5. */
+export type FiveStars = [number, number, number, number, number];
 
 export interface Params {
   initialCompanies: number;
@@ -1406,6 +1433,10 @@ const setbackSchema: z.ZodType<SetbackDef> = z
 
 const permille = z.int().min(0).max(1_000);
 
+const fiveStars = z
+  .tuple([nonNegative, nonNegative, nonNegative, nonNegative, nonNegative])
+  .refine((table) => table.every((x, i) => i === 0 || x >= table[i - 1]!), { error: 'more stars must not bring less' });
+
 const founderSchema: z.ZodType<FounderParams> = z
   .strictObject({
     minCapital: z.strictObject({ base: money, perIntensity: nonNegative, roundTo: positiveCount }),
@@ -1420,6 +1451,12 @@ const founderSchema: z.ZodType<FounderParams> = z
     }),
     poolMostPermille: permille,
     lock: z.strictObject({ stages: z.array(stage), monthsMost: count }),
+    idea: z.strictObject({
+      opinionError: nonNegative, byAbility: nonNegative, byFame: nonNegative, byMood: nonNegative,
+      perLeft: nonNegative, leftYears: count,
+      worth: fiveStars, premiumOn: money, askersPerYear: fiveStars, askerMost: money, offerBelow: range,
+      fadeCurve: z.number().gt(1),
+    }),
   })
   .refine(({ leaders, poolMostPermille }) => leaders.sharesPermille[1] + poolMostPermille < 1_000, {
     error: 'who leads it and the executives may be given all of the company',

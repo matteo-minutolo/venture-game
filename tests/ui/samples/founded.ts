@@ -8,12 +8,12 @@ import { COMPANY_LED } from './mandate';
 
 const ALONE = COMPANY_LED.row!;
 
-/** Alfa, an idea of the player's, who leads it and has all of it: none of its shares may be sold yet. */
+/** Alfa, an idea of the player's, who leads it and has all of it: this year nobody asks for its shares. */
 export const COMPANY_FOUNDED: CompanyView = {
   ...COMPANY_LED,
   row: { ...ALONE, stage: 'idea', myStake: 1 },
-  position: position({ shares: 100_000, cost: 30_000_00, locked: { why: 'founder', shares: 100_000, untilIso: '2030-01-01' } }),
-  founded: { close: 'now', mayChangeLogo: true, atCost: true, pool: { shares: 10_000, stake: 0.1 } },
+  position: position({ shares: 100_000, cost: 30_000_00 }),
+  founded: { close: 'now', mayChangeLogo: true, byIdea: true, interest: { expected: 'few', why: 'chance' }, pool: { shares: 10_000, stake: 0.1 } },
 };
 
 /** After a round, still a seed: a fifth is of investors, and closing it takes their vote. */

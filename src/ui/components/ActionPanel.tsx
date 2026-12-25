@@ -1,8 +1,10 @@
 /** Everything the player can do with a company, and nothing they cannot. */
 import { useEffect, useState } from 'react';
 import type { Id } from '../../engine/types';
+import type { Interest } from '../../engine/ideaWorth';
 import type { CompanyRow, CompanyView, PositionView, RulesView } from '../../engine/viewTypes';
 import { fmtExactMoney, fmtHeld, fmtMoney, fmtShares, fmtStake } from '../../i18n/format';
+import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import { useSimQuery } from '../useSimQuery';
 import type { ActionProps } from './actions/ActionForm';
@@ -17,6 +19,10 @@ type Kind = keyof typeof t.kinds;
 
 /** For how long an operation under way is said to have just started, on the player's own clock. */
 const FRESH_MS = 6000;
+
+/** How many might ask for the shares of a young company of the player's, and why nobody does now. */
+const interestText = ({ expected, why }: Interest): string =>
+  why === null ? founding.expected[expected] : `${founding.expected[expected]} ${founding.whyNobody[why]}`;
 
 /** What makes sense now, the most pressing first. */
 function possible(view: CompanyView, { shares, sellers }: PositionView): Kind[] {
@@ -150,8 +156,11 @@ export function ActionPanel({ view, row, position }: Props) {
           {holdingText(position, view.sharesOutstanding, kind === 'sell' || kind === 'list')}
         </p>
       )}
-      {position.shares > 0 && view.founded?.atCost && (
-        <p className="quiet">{fill(it.portfolio.atCost, { names: row.name })}</p>
+      {position.shares > 0 && view.founded?.byIdea && (
+        <p className="quiet">{fill(it.portfolio.byIdea, { names: row.name })}</p>
+      )}
+      {position.shares > 0 && view.founded?.interest && (
+        <p className="quiet">{interestText(view.founded.interest)}</p>
       )}
       {kinds.length > 1 && kind !== undefined && (
         <Segmented<Kind>

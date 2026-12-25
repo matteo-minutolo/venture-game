@@ -19,7 +19,8 @@ import { isOpenToPosts, standingFor, withinReach } from './team';
 import { WORLD } from './types';
 import type { Cents, CommandResult, Company, Day, FoundingCommand, Id, LeadOffer, Stage, World } from './types';
 
-export { foundedOf, foundedWorth } from './founded';
+export { foundedOf } from './founded';
+export { askersOf, foundedValue, foundedWorth, interestIn, offeredValue, putIn } from './ideaWorth';
 
 /** Keep what is drawn here apart from the other draws about the same person: the luck of the years, who is asked, what they lean to. */
 const LUCK_DRAW = 26, LEADER_DRAW = 27, LEANING_DRAW = 28;

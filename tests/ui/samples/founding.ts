@@ -18,7 +18,7 @@ export const FOUNDING: FoundingView = {
     sector('alimentare', 40_000_00, 12_080_00),
     sector('immobiliare', 55_000_00, 12_740_00, { phase: 'crisis' }),
   ],
-  lockMonths: 36,
+  lockMonths: 0,
   poolMostPermille: 200,
 };
 
@@ -44,8 +44,8 @@ export const FOUNDING_BUSY: FoundingView = {
   ...FOUNDING, lead: { attention: 100, after: 160, limit: 100, focus: 1, focusAfter: 0.625, salaryLost: 0 },
 };
 
-/** Where a founder may sell at once: nothing is to be said of waiting. */
-export const FOUNDING_UNLOCKED: FoundingView = { ...FOUNDING, lockMonths: 0 };
+/** By numbers that make a founder wait before selling. */
+export const FOUNDING_LOCKED: FoundingView = { ...FOUNDING, lockMonths: 36 };
 
 /** The better they look, the more they ask, in pay or in shares. There may be none. */
 export const LEADERS: LeaderView[] = [

@@ -99,7 +99,7 @@ function Summary({ view, leader, draft }: Props & { draft: Draft & { capital: nu
   ];
   const risks = [
     `${fill(t.loseAll, { amount: fmtMoney(capital) })} ${fill(t.fees, { amount: fmtMoney(capital - netOf(capital, view)) })}`,
-    lockMonths > 0 && fill(founding.noSelling, { time: monthsText(lockMonths) }),
+    lockMonths > 0 ? fill(founding.noSelling, { time: monthsText(lockMonths) }) : founding.selling,
     leader !== null && fill(t.pays, { amount: fmtPay(leader.payM), leader: leader.person.name }),
     leader === null && lead.salaryLost > 0 && fill(t.salary, { amount: fmtPay(lead.salaryLost) }),
     isTired && fill(t.tired, { part: fmtPctWithArticle(lead.focusAfter / lead.focus) }),

@@ -72,8 +72,9 @@ describe('the numbers of who founds', () => {
     expect(founding.founderRules(withFounding(withPlayer('medium')))).toEqual(rawFittizioItFounder);
   });
 
-  it('take one figure to let a founder sell at once', () => {
-    expect(packWith(({ lock }) => { lock.monthsMost = 0; })().params.founder!.lock.monthsMost).toBe(0);
+  it('let a founder sell at once, and take one figure to make them wait', () => {
+    expect(packWith()().params.founder!.lock.monthsMost).toBe(0);
+    expect(packWith(({ lock }) => { lock.monthsMost = 36; })().params.founder!.lock.monthsMost).toBe(36);
   });
 
   it.each<[string, (founder: FounderParams) => void]>([
@@ -81,6 +82,7 @@ describe('the numbers of who founds', () => {
     ['a stage that does not exist', ({ lock }) => { lock.stages = ['born' as 'idea']; }],
     ['a company given away whole', (founder) => { founder.poolMostPermille = 900; }],
     ['more lost than put in', (founder) => { founder.cost = 1.1; }],
+    ['a better idea worth less', ({ idea }) => { idea.worth = [1, 2, 3, 2, 5]; }],
     ['pay from more to less', ({ leaders }) => { leaders.payM = [2, 1]; }],
   ])('are refused with %s', (_, change) => {
     expect(packWith(change)).toThrow('params.founder');

@@ -2,6 +2,7 @@
  * The plain data the interface reads: answers of the queries in views.ts.
  * Types only, so that the interface can import them without any engine code.
  */
+import type { Interest } from './ideaWorth';
 import type { InsidePicture } from './inside';
 import type { JobPreview } from './jobs';
 import type { AbilityView } from './knowledge';
@@ -207,8 +208,10 @@ export interface FoundedView {
   /** How they may close it: `now` with `closeCompany`, `vote` by asking the shareholders for `liquidation`; null if they may not. */
   close: 'now' | 'vote' | null;
   mayChangeLogo: boolean;
-  /** Nobody else has paid for a share yet: in all the player owns it counts for what they have put in, and the page says why. Absent otherwise. */
-  atCost?: true;
+  /** While it is judged for its idea: in all the player owns it counts for what that makes it worth, and the page says so. Absent otherwise. */
+  byIdea?: true;
+  /** How many are likely to ask for its shares, and why nobody does now; absent where the usual rules hold. */
+  interest?: Interest;
   /** Shares still kept for executives, and the part of the company they are. */
   pool: { shares: number; stake: number };
 }
@@ -719,8 +722,8 @@ export interface PortfolioRow {
   costDays: number | null;
   locked: LockedSharesView | null;
   value: Estimate;
-  /** `value` is what they have put in: they founded the company and nobody else has paid for a share yet. Absent otherwise. */
-  atCost?: true;
+  /** `value` comes from what others make of its idea: they founded the company and it is still at the beginning. Absent otherwise. */
+  byIdea?: true;
   /** Gain on the cost, as a fraction: 0.25 is 25% more. */
   gainPct: Estimate;
 }

@@ -1147,7 +1147,7 @@ const modelSchema: z.ZodType<ModelParams> = z.strictObject({
       warningMonths: countRange, keep: range, months: countRange,
       lossM: z.number().min(0).max(0.5), foreseen: fraction,
       answer: z.strictObject({
-        costs: range, perMonth: range, gameEffort: z.union([z.literal(0), z.literal(1), z.literal(2)]), gameRunwayMonths: nonNegative,
+        costs: range.refine(([, most]) => most <= 0.5, { error: 'costs may not grow by more than half' }), perMonth: range, gameEffort: z.union([z.literal(0), z.literal(1), z.literal(2)]), gameRunwayMonths: nonNegative,
       }),
     }),
     money: z.strictObject({
@@ -1329,6 +1329,9 @@ const jobSchema: z.ZodType<JobParams> = z.strictObject({
   roundPrice: around1,
 });
 
+/** No more than a quarter: what waits any longer nobody remembers. */
+const MOST_DAYS_TO_ANSWER = 90;
+
 const setbackParamsSchema: z.ZodType<SetbackParams> = z.strictObject({
   // More than one a month there cannot be.
   perYear: z.number().min(0).max(12),
@@ -1337,14 +1340,16 @@ const setbackParamsSchema: z.ZodType<SetbackParams> = z.strictObject({
   byArea: fraction,
   range,
   words: range,
-  days: positiveCount,
+  days: z.int().min(1).max(MOST_DAYS_TO_ANSWER),
 });
 
 /** The bounds within which nothing that happens can shake a company, or make it. */
 const upToAYear = z.int().min(1).max(12);
+/** For the checks of a save too: what is left behind in a company is the same figure. */
+export const EFFECT_BOUNDS = { growthM: [-0.03, 0.03], costs: [0.95, 1.1], months: 12 } as const;
 const setbackEffect: z.ZodType<SetbackEffect> = z.discriminatedUnion('k', [
-  z.strictObject({ k: z.literal('growth'), monthly: z.number().min(-0.03).max(0.03), months: upToAYear }),
-  z.strictObject({ k: z.literal('costs'), factor: z.number().min(0.95).max(1.1), months: upToAYear }),
+  z.strictObject({ k: z.literal('growth'), monthly: z.number().min(EFFECT_BOUNDS.growthM[0]).max(EFFECT_BOUNDS.growthM[1]), months: upToAYear }),
+  z.strictObject({ k: z.literal('costs'), factor: z.number().min(EFFECT_BOUNDS.costs[0]).max(EFFECT_BOUNDS.costs[1]), months: upToAYear }),
   z.strictObject({ k: z.literal('cash'), monthsOfCosts: z.number().min(-3).max(1) }),
   z.strictObject({ k: z.literal('quality'), delta: z.number().min(-0.05).max(0.05) }),
   z.strictObject({ k: z.literal('fame'), delta: z.number().min(-0.03).max(0.03) }),

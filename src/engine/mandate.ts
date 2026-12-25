@@ -20,7 +20,7 @@ import { failedLately, hasOpenRound, isRaising, leastTarget, openRound } from '.
 import { candidatesFor, hireExec, mayChangeCourse, setCourse, vacate } from './team';
 import { COURSES } from './types';
 import type {
-  Cents, CommandResult, Company, Course, Delegation, ErrorCode, ExecArea, Id, MandateCommand, MotionKind, Power, PowerBlock, World,
+  Cents, CommandResult, Company, Course, Delegation, ErrorCode, ExecArea, Id, MandateCommand, MotionKind, Power, PowerBlock, Round, World,
 } from './types';
 import { annualProfit } from './valuation';
 import { addWorkNews } from './workIds';
@@ -249,17 +249,24 @@ function chooseCourse(w: World, player: Id, c: Company, course: Course): Command
   return OK;
 }
 
+/**
+ * Notes on a round just opened who asked for its price, if they think that a share is worth more today:
+ * what they thought when they asked says nothing of what the price gives away now.
+ */
+export function noteAsked(w: World, c: Company, round: Round, personId: Id): void {
+  if (w.persons[personId] === undefined) return;
+  if (round.pricePerShare < Math.floor(roundTerms(w, personId, c).estimate)) round.askedBelow = personId;
+}
+
 function askForRound(w: World, player: Id, c: Company, targetAmount: Cents, pricePerShare: Cents): CommandResult {
   const block = powerBlock(w, player, c.id, 'round');
   if (block !== null) return refuse(block);
   if (!isPositiveInteger(targetAmount) || !isPositiveInteger(pricePerShare)) return refuse('invalidAmount');
-  const { estimate, price, target } = roundTerms(w, player, c);
+  const { price, target } = roundTerms(w, player, c);
   if (!isWithin(pricePerShare, price) || !isWithin(targetAmount, target) || targetAmount < pricePerShare) return refuse('outOfRange');
-  const askedBelow = pricePerShare < Math.floor(estimate) ? player : undefined;
-  const payload = { targetAmount, pricePerShare, ...(askedBelow !== undefined && { askedBelow }) };
+  const payload = { targetAmount, pricePerShare, askedBy: player };
   if (!isPutToOthers(w, c, player, 'capitalIncrease', payload, runwayMonths(w, c) < URGENT_RUNWAY_MONTHS)) {
-    const round = openRound(w, c.id, targetAmount, pricePerShare);
-    if (askedBelow !== undefined) round.askedBelow = askedBelow;
+    noteAsked(w, c, openRound(w, c.id, targetAmount, pricePerShare), player);
   }
   return OK;
 }

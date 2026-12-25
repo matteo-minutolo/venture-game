@@ -8,10 +8,12 @@ import { monthlyCosts, stepCompanyMonth } from '../../src/engine/financials';
 import { transfer } from '../../src/engine/ledger';
 import { challengeOnPrice } from '../../src/engine/longRun';
 import { answerMonth, challengeOutlook } from '../../src/engine/setbacks';
-import { appointCeo } from '../../src/engine/team';
+import { deserialize, serialize } from '../../src/engine/save';
+import { appointCeo, hireExec, vacate } from '../../src/engine/team';
 import { WORLD } from '../../src/engine/types';
 import type { Company, Id, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
+import { companyView } from '../../src/engine/views';
 import { mkCompany, mkPerson, mkTeam, setSkill, withPlayer } from './helpers';
 
 /** A listed company just seen to be at risk, led by the player; it falls after so many months. */
@@ -177,6 +179,40 @@ describe('how it looks to who leads', () => {
     const other = structuredClone(w);
     setSkill(other.persons[c.execs.product!.personId]!, 0.602);
     expect(said(other)).toEqual(words);
+  });
+
+  it('says nothing of how far it really is, also after a change of head', () => {
+    const { w, c, player } = atRisk(24, 0.2);
+    spend(w, c, 2);
+    months(w, c, 8);
+    vacate(w, c, 'product', 'resigned');
+    hireExec(w, c, 'product', mkPerson(w, { skill: 0.8 }).id, false);
+    months(w, c, 2);
+    const word = challengeOutlook(w, player, c);
+    for (const answer of [0, 0.3, 0.6, 0.99]) {
+      c.challenge!.answer = answer;
+      expect(challengeOutlook(w, player, c), `${answer}`).toBe(word);
+    }
+  });
+
+  it('counts what was done with what they could tell of who did it, month by month', () => {
+    // Nobody any good for ten months, then somebody excellent: what is behind stays little.
+    const { w, c, player } = atRisk(24, 0.02);
+    const before = () => c.challenge!.seen ?? 0;
+    months(w, c, 5);
+    expect(before()).toBe(0);
+    spend(w, c, 2);
+    months(w, c, 5);
+    const poor = before();
+    expect(poor).toBeGreaterThan(0);
+    expect(poor).toBeLessThan(5 * 0.035 * 0.8);
+    vacate(w, c, 'product', 'resigned');
+    hireExec(w, c, 'product', mkPerson(w, { skill: 0.95 }).id, false);
+    expect(before()).toBe(poor);
+    expect(challengeOutlook(w, player, c)).not.toBe('nearSure');
+    const again = deserialize(serialize(w));
+    expect(challengeOutlook(again, player, again.companies[c.id]!)).toBe(challengeOutlook(w, player, c));
+    expect(JSON.stringify(companyView(w, player, c.id))).not.toContain('"seen"');
   });
 
   it('is nothing to look at with nothing coming, or once it has come', () => {

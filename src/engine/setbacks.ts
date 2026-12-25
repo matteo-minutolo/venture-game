@@ -243,6 +243,33 @@ function choiceOfCeo(w: World, c: Company, def: SetbackDef): number {
 /** No executive is raised here beyond so many times what the post pays. */
 const MOST_PAID = 2;
 
+/** What the executive would be paid a month after such a raise. */
+function raisedPay(w: World, c: Company, { area, personId }: NonNullable<ReturnType<typeof subjectOf>>, factor: number): Cents {
+  const { salaryM } = c.execs[area]!;
+  const most = MOST_PAID * salaryFor(w, c, personId, area);
+  return Math.max(salaryM, Math.round(Math.min(most, salaryM * factor)));
+}
+
+/**
+ * The money that option of the card takes from the company however it ends, at the costs of today: at
+ * once, never more than there is, and a month for so many months (null: as long as the executive
+ * stays). Of what depends on how it ends, nothing.
+ */
+export function sureCostOf(w: World, c: Company, card: Setback, option: number): { once: Cents; monthly: { amount: Cents; months: number | null }[] } {
+  const def = defOf(w, card)!;
+  const subject = subjectOf(w, c, def, card.openedDay);
+  const monthly: { amount: Cents; months: number | null }[] = [];
+  let once = 0;
+  for (const effect of def.options[option]!.always) {
+    if (effect.k === 'cash') once += Math.max(0, Math.round(-effect.monthsOfCosts * c.costsM));
+    if (effect.k === 'costs' && effect.factor > 1) monthly.push({ amount: Math.round((effect.factor - 1) * c.costsM), months: effect.months });
+    if (effect.k === 'execPay' && subject !== null) {
+      monthly.push({ amount: raisedPay(w, c, subject, effect.factor) - c.execs[subject.area]!.salaryM, months: null });
+    }
+  }
+  return { once: Math.min(once, Math.max(0, balance(w, c.id))), monthly: monthly.filter(({ amount }) => amount > 0) };
+}
+
 /** Puts to the shareholders whether to look for a buyer, unless they are already on it or have just said no. */
 function askForBuyer(w: World, c: Company): void {
   if (c.listed || c.sharesOutstanding === 0 || isDecidingExit(w, c.id)) return;
@@ -283,9 +310,7 @@ function takeEffect(w: World, c: Company, effect: SetbackEffect, deciderId: Id, 
       return;
     case 'execPay': {
       if (subject === null) return;
-      const exec = c.execs[subject.area]!;
-      const most = MOST_PAID * salaryFor(w, c, subject.personId, subject.area);
-      exec.salaryM = Math.max(exec.salaryM, Math.round(Math.min(most, exec.salaryM * effect.factor)));
+      c.execs[subject.area]!.salaryM = raisedPay(w, c, subject, effect.factor);
       return;
     }
     case 'seekSale':
@@ -321,7 +346,7 @@ const settledByCeo = (w: World, c: Company, def: SetbackDef, openedDay: Day): vo
 /** The open cards, by ascending id: none in a world without a player, for whom alone they wait. */
 const openCards = (w: World): Setback[] => (w.playerId === null ? [] : Object.values(w.setbacks));
 
-const defOf = (w: World, { def }: Setback): SetbackDef | undefined => w.pack.setbacks.find(({ id }) => id === def);
+export const defOf = (w: World, { def }: Setback): SetbackDef | undefined => w.pack.setbacks.find(({ id }) => id === def);
 
 /**
  * The card of that company that waits for the choice of that person, if any. One that is there waits
@@ -447,7 +472,10 @@ export function answerMonth(w: World, c: Company): void {
     if (gameEffort !== 0 && runwayMonths(w, c) >= gameRunwayMonths) challenge.effort = gameEffort;
     else delete challenge.effort;
   }
+  if (challenge.effort === undefined) return;
   challenge.answer = Math.min(1, challenge.answer + progressM(w, challenge.effort, areaSkill(w, c, 'product')));
+  const seen = skillSeen(w, w.playerId ?? WORLD, c, 'product');
+  challenge.seen = Math.min(1, (challenge.seen ?? 0) + progressM(w, challenge.effort, seen));
 }
 
 /** From how well it would have answered by then, in the middle of the usual range, it looks good. */
@@ -456,19 +484,16 @@ const GOOD_ANSWER = 0.5;
 /**
  * How the answer looks to that person, who leads the company: whether it is about to hold off the
  * fall whenever it comes, or to spare it half of it at the usual time. From how long it usually takes,
- * never from the day it will; and from the stars they give the head of product: what has been done
- * so far is counted as if those were the truth, or the word would tell what it is. Null with
- * nothing to answer.
+ * never from the day it will; and from the stars of who has been at the head of the product, for what
+ * has been done and for what will be, never from what it really came to. Null with nothing to answer.
  */
 export function challengeOutlook(w: World, observerId: Id, c: Company): AnswerOutlook | null {
   const { challenge } = c;
   if (challenge === undefined || challenge.fallen) return null;
-  const [seen, real] = [skillSeen(w, observerId, c, 'product'), areaSkill(w, c, 'product')];
-  const done = real === 0 ? challenge.answer : (challenge.answer * seen) / real;
-  const monthly = progressM(w, challenge.effort, seen);
+  const monthly = progressM(w, challenge.effort, skillSeen(w, observerId, c, 'product'));
   const [least, most] = w.pack.params.model.long.overtaken.warningMonths;
   const past = (w.day - challenge.sinceDay) / DAYS_PER_MONTH;
-  const after = (months: number) => done + monthly * Math.max(0, months - past);
+  const after = (months: number) => (challenge.seen ?? 0) + monthly * Math.max(0, months - past);
   if (after(least) >= 1) return 'nearSure';
   return after((least + most) / 2) >= GOOD_ANSWER ? 'good' : 'poor';
 }

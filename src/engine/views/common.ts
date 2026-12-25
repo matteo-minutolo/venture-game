@@ -7,10 +7,12 @@ import { personName } from '../people';
 import { playerOf } from '../playerBooks';
 import { proRataOf } from '../rounds';
 import { PUBLIC, WORLD } from '../types';
-import type { BuyOffer, Company, Estimate, Id, Listing, PlayerState, Round, SectorPhase, World } from '../types';
+import type { BuyOffer, Company, Estimate, Id, Listing, PlayerState, Round, SectorPhase, Setback, World } from '../types';
 import { companyOf, mulDiv } from '../util';
 import type { AcquirerView, CompanyRow, ListingView, OfferView, PositionView, RoundOffer, RoundView } from '../viewTypes';
 
+/** Days before something that waits for the player ends when they are told of it again. */
+export const REMINDER_DAYS = 5;
 /** The name of the public, for the interface to translate. */
 const PUBLIC_NAME = 'public';
 export const byItalian = new Intl.Collator('it').compare;
@@ -66,6 +68,11 @@ export function roundsAwaiting(w: World, obs: Id): Round[] {
 
 export const roundViewsAwaiting = (w: World, obs: Id) =>
   roundsAwaiting(w, obs).map((r) => roundView(w, obs, companyOf(w, r.companyId))!);
+
+/** The setbacks that wait for a choice of the player's, by ascending id; none for any other observer. */
+export function setbacksAwaiting(w: World, obs: Id): Setback[] {
+  return (stateOf(w, obs)?.gameOver ?? true) ? [] : Object.values(w.setbacks);
+}
 
 const VERDICTS: RoundOffer['verdict'][] = ['below', 'within', 'above'];
 

@@ -1,7 +1,6 @@
 /**
  * The samples on which screens are built say what the game really answers: the same keys,
- * with values of the same kind. A part that the engine cannot answer yet is suspended
- * here, and enabled by the merge that brings it.
+ * with values of the same kind.
  */
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
@@ -10,15 +9,21 @@ import { dayFromIso } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import { openMotion } from '../../src/engine/governance';
+import { appointCeo } from '../../src/engine/team';
 import { advanceDay } from '../../src/engine/tick';
-import type { CandidateView, CareerView, CompanyView, PersonView } from '../../src/engine/viewTypes';
+import type { World } from '../../src/engine/types';
+import type { CandidateView, CareerView, CompanyView, DecisionsView, OpenPostView, PersonView } from '../../src/engine/viewTypes';
+import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
 import { createSimHandler } from '../../src/worker/handler';
 import { withPlayer } from '../engine/helpers';
 import { CANDIDATES, CAREER } from './samples/career';
 import { COMPANY_BLOCKED, COMPANY_FROM_INSIDE } from './samples/company';
+import { CAREER_WITH_OFFERS, OPEN_POSTS, POST_PREVIEW } from './samples/jobs';
+import { COMPANY_ANSWERING } from './samples/mandate';
 import { ITEM_FOR_CHAIR } from './samples/motion';
 import { PERSON } from './samples/person';
+import { CHALLENGE, SETBACK_LATE } from './samples/setbacks';
 
 /** Whose keys depend on what they tell of, by their type. */
 const FREE = ['summary', 'data', 'reserve'];
@@ -53,6 +58,11 @@ function chairing() {
   expect(setChair(w, c, player)).toBe(true);
   const course = c.course === 'growth' ? 1 : 0;
   const m = openMotion(w, c.id, 'course', null, { course }, { atNextMeeting: true });
+  return { ...asking(w), w, c, m, player };
+}
+
+/** Asks that world what the interface asks. */
+function asking(w: World) {
   let value: unknown;
   const handler = createSimHandler((message) => {
     if (message.t !== 'reply') return;
@@ -64,7 +74,7 @@ function chairing() {
     handler.handle({ t: 'query', rid: 1, q, args });
     return value as T;
   };
-  return { ask, w, c, m, player };
+  return { ask };
 }
 
 describe('the samples of the interface are like the answers of the game', () => {
@@ -122,8 +132,50 @@ describe('the samples of the interface are like the answers of the game', () => 
     expect(differences(CANDIDATES, candidates)).toEqual([]);
   });
 
-  // Enabled by the merge that brings the answers: Tasks 13, 14 and 15 of delivery B2, with the views of Task 17.
-  it.todo('offers, applications and pay in the career, the posts to ask for and what one would change (samples/jobs.ts)');
-  it.todo('what the player may do in a company they lead, or work in (samples/mandate.ts)');
-  it.todo('a setback among the decisions (samples/setbacks.ts)');
+  /** The player leads the listed company they chaired, which may be overtaken; something has happened there, and others offer them a post, or are asked for one. */
+  function leading() {
+    const s = chairing();
+    const { w, c, player } = s;
+    appointCeo(w, c, player, 'dismissed');
+    c.challenge = { sinceDay: w.day - 30, fallsOn: w.day + 400, endsOn: w.day + 900, keep: 0.5, fallen: false, answer: 0 };
+    const def = w.pack.setbacks.find(({ needs }) => needs.length === 0)!;
+    const [cardId, offerId, applicationId] = [newWorkId(w), newWorkId(w), newWorkId(w)];
+    w.setbacks[cardId] = { id: cardId, companyId: c.id, def: def.id, openedDay: w.day, deadlineDay: w.day + 14 };
+    const [first, second] = Object.values(w.companies).filter((other) => other.id !== c.id && other.ceoId !== player);
+    w.player!.jobOffers[offerId] = {
+      id: offerId, companyId: first!.id, kind: 'ceo', area: null, payM: 5_000_00, sharesPart: 0, openedDay: w.day, expiresDay: w.day + 14, why: 'retired',
+    };
+    w.player!.applications[applicationId] = {
+      id: applicationId, companyId: second!.id, kind: 'ceo', area: null, sinceDay: w.day - 20, answersDay: w.day, refused: { day: w.day - 1, why: 'notHiring' },
+    };
+    return { ...s, ...asking(w) };
+  }
+
+  it('offers, applications and pay in the career, the posts to ask for and what one would change', () => {
+    const { ask, c } = leading();
+    const career = ask<CareerView>('career');
+    for (const list of [career.offers, career.applications, career.posts]) expect(list.length).toBeGreaterThan(0);
+    expect(differences(CAREER_WITH_OFFERS, career)).toEqual([]);
+    expect(career.posts.some(({ resign }) => resign !== null)).toBe(true);
+    const posts = ask<OpenPostView[]>('openPosts', null);
+    expect(posts.length).toBeGreaterThan(0);
+    expect(differences(OPEN_POSTS, posts)).toEqual([]);
+    expect(differences(POST_PREVIEW, ask('jobPreview', { companyId: posts[0]!.companyId, kind: 'ceo', area: null }))).toEqual([]);
+    expect(career.offers.some(({ companyId }) => companyId === c.id)).toBe(false);
+  });
+
+  it('what the player may do in a company they lead', () => {
+    const { ask, c } = leading();
+    const company = ask<CompanyView>('company', c.id);
+    const { mandate, deciders, roundTerms, payTerms, delegation, challengeAnswer } = company;
+    for (const part of [mandate, deciders, roundTerms, payTerms, delegation, challengeAnswer]) expect(part).not.toBeNull();
+    expect(differences(COMPANY_ANSWERING, company)).toEqual([]);
+  });
+
+  it('a setback and a company about to be overtaken among the decisions', () => {
+    const { setbacks, challenges } = leading().ask<DecisionsView>('decisions');
+    expect([setbacks.length, challenges.length]).toEqual([1, 1]);
+    expect(differences([SETBACK_LATE], setbacks)).toEqual([]);
+    expect(differences([CHALLENGE], challenges)).toEqual([]);
+  });
 });

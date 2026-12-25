@@ -2,11 +2,14 @@
 import type { CandidateView, CareerView } from '../../../src/engine/viewTypes';
 import { ability } from '../helpers';
 
+/** A post that costs nothing to leave. */
+const FREE = { fameLost: 0, leftEarly: false, inCrisis: false, sharesBack: 0 };
+
 /** Anna Bruni after three years: chairs Alfa, sits on the board of Beta, once sat on that of Gamma. */
 export const CAREER: CareerView = {
   posts: [
-    { companyId: 20, companyName: 'Alfa', kind: 'chair', area: null, sinceIso: '2028-04-01', attention: 10, payM: 0 },
-    { companyId: 30, companyName: 'Beta', kind: 'director', area: null, sinceIso: '2027-10-01', attention: 5, payM: 0 },
+    { companyId: 20, companyName: 'Alfa', kind: 'chair', area: null, sinceIso: '2028-04-01', attention: 10, payM: 0, resign: FREE },
+    { companyId: 30, companyName: 'Beta', kind: 'director', area: null, sinceIso: '2027-10-01', attention: 5, payM: 0, resign: FREE },
   ],
   attention: 15,
   attentionLimit: 100,

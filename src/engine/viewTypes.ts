@@ -21,7 +21,7 @@ export interface Header {
   day: Day;
   cash: Cents;
   netWorth: Estimate;
-  /** Votes and funding rounds in the player's companies that wait for them. */
+  /** All that waits for an answer of the player's: votes and funding rounds in their companies, posts offered, setbacks. Not bids. */
   pendingDecisions: number;
   /** Those that are rounds, soonest to close first. */
   pendingRoundIds: Id[];
@@ -172,13 +172,41 @@ export interface CompanyView {
   asked: AskedView[];
   /** What the player may do there for the post they have, and why not the rest; null without a post there. */
   mandate: Record<Power, PowerBlock | null> | null;
+  /** Who has the last word on each, if the player asks for it; null where `mandate` is. */
+  deciders: Record<Power, PowerDecider> | null;
+  /** The figures within which they may ask for new capital; null for who may never ask for it there. */
+  roundTerms: RoundTermsView | null;
+  /** The same for their own pay a month, with or without a board: null unless they lead the company. */
+  payTerms: { usual: Cents; min: Cents; max: Cents } | null;
   /** What it does by itself while the player leads it; null if they do not. */
   delegation: Delegation | null;
   /**
    * If everybody can see that it may be overtaken, and the player leads it: how much it spends against
    * that, and how it looks as far as they can tell. Null otherwise.
    */
-  challengeAnswer: { effort: 0 | 1 | 2; outlook: 'poor' | 'good' | 'nearSure' } | null;
+  challengeAnswer: ChallengeAnswer | null;
+  /**
+   * For who has somebody sitting on its board in their right and does not sit there: the first day on
+   * which they may take that seat back in person, null if they may today. Null for anybody else.
+   */
+  seatBack: { fromIso: string | null } | null;
+}
+
+/** Who decides something in a company: whoever leads it, alone; its board; or its shareholders. */
+export type PowerDecider = 'leader' | 'board' | 'shareholders';
+
+/** What a round may ask for, as the command has it. A price below `estimate`, what they think a share goes for, binds them to their part. */
+export interface RoundTermsView {
+  estimate: Cents;
+  minPrice: Cents;
+  maxPrice: Cents;
+  minTarget: Cents;
+  maxTarget: Cents;
+}
+
+export interface ChallengeAnswer {
+  effort: 0 | 1 | 2;
+  outlook: 'poor' | 'good' | 'nearSure';
 }
 
 /** A person as a name to show and to follow, with their fame, which is public. */
@@ -732,6 +760,8 @@ export interface MotionView {
 export interface CareerView {
   posts: {
     companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null; sinceIso: string; attention: number; payM: Cents;
+    /** What leaving it today would cost them; null for shares, which are not a post. */
+    resign: ResignView | null;
   }[];
   attention: number;
   attentionLimit: number;
@@ -759,6 +789,17 @@ export interface CareerView {
   warnings: CareerWarning[];
 }
 
+/** What leaving a post by choice costs. */
+export interface ResignView {
+  /** Stars of fame, a fraction of one; 0 if nothing. */
+  fameLost: number;
+  /** Why: they have just come; the company is in trouble. */
+  leftEarly: boolean;
+  inCrisis: boolean;
+  /** Of the shares that came with the post, those they give back. */
+  sharesBack: number;
+}
+
 /** That the player has more to do than anybody can, or an offer about to expire. */
 export type CareerWarning = 'overloaded' | 'offerExpiring';
 
@@ -775,6 +816,17 @@ export interface JobPreviewView extends JobPreview {
   limit: number;
 }
 
+/** The answer to `jobPreview`: also what the post would pay, whether it may be asked for, and what is known of the race. */
+export interface PostPreviewView extends JobPreviewView {
+  payM: Cents;
+  netM: Cents;
+  /** Why they may not ask for it now; null if they may. */
+  block: ErrorCode | null;
+  /** As in `JobOfferView`. */
+  limits: 'window' | 'atRisk' | null;
+  rivals: number | null;
+}
+
 export interface JobOfferView extends PostView {
   id: Id;
   /** A month, before and after tax. */
@@ -786,6 +838,13 @@ export interface JobOfferView extends PostView {
   expiresIso: string;
   daysLeft: number;
   preview: JobPreviewView;
+  sectorId: string;
+  stage: Stage;
+  listed: boolean;
+  /** What a post there keeps them from (see `BoardPreviewView`). */
+  limits: 'window' | 'atRisk' | null;
+  /** How many others would come to it: only for who sits on that board, and so would hear of them; null for the others. */
+  rivals: number | null;
 }
 
 export interface ApplicationView extends PostView {
@@ -795,6 +854,8 @@ export interface ApplicationView extends PostView {
   answersIso: string | null;
   /** If the company has said no: why, and from when it may be asked again. */
   refused: { why: RefusalWhy; againIso: string } | null;
+  /** As in `JobOfferView`; null too for a post that is not free yet, and once refused. */
+  rivals: number | null;
 }
 
 /** A post a company is known to be looking for somebody for. */
@@ -802,10 +863,13 @@ export interface OpenPostView extends PostView {
   sectorId: string;
   stage: Stage;
   listed: boolean;
-  /** What it would pay the player a month, before tax. */
+  /** What it would pay the player a month, before and after tax. */
   payM: Cents;
+  netM: Cents;
   /** Why they may not ask for it now; null if they may. */
   block: ErrorCode | null;
+  /** As in `JobOfferView`. */
+  rivals: number | null;
 }
 
 /** Which posts to list; all of them without it. */
@@ -821,9 +885,33 @@ export interface SetbackView {
   openedIso: string;
   deadlineIso: string;
   daysLeft: number;
-  /** In the order of the definition, and which is taken for who does not answer. */
-  options: { risk: RiskWord }[];
+  /** Whom it is about, if it is about one of the executives. */
+  executive: PersonRef | null;
+  /** In the order in which they are shown, which says nothing of them: `option` is the number to answer with, and that of its words. */
+  options: SetbackOptionView[];
+  /** The `option` taken for who does not answer. */
   prudent: number;
+}
+
+export interface SetbackOptionView {
+  option: number;
+  risk: RiskWord;
+  cost: SureCost;
+}
+
+/**
+ * The money an option takes however it ends, at the costs of today: at once, and a month for so many
+ * months (null: as long as that executive stays). Of what depends on how it ends nothing is said here.
+ */
+export interface SureCost {
+  once: Cents;
+  monthly: { amount: Cents; months: number | null }[];
+}
+
+/** A company the player leads, and that everybody can see may be overtaken. */
+export interface ChallengeView extends ChallengeAnswer {
+  companyId: Id;
+  companyName: string;
 }
 
 /** Somebody who would come to a post, for who has a say in filling it. */
@@ -850,6 +938,8 @@ export interface DecisionsView {
   rounds: RoundView[];
   /** What has happened in the companies they lead or work in and waits for their choice, soonest deadline first. */
   setbacks: SetbackView[];
+  /** The companies they lead that may be overtaken, by ascending id: how much to spend against it. */
+  challenges: ChallengeView[];
   /** Whether time stops when a decision reaches the player, and from which stake. */
   autoPauseOnDecision: boolean;
   pauseThreshold: number;

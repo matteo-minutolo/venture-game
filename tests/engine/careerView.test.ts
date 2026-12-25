@@ -103,7 +103,8 @@ describe('the career of the player', () => {
     const { attention, attentionPerVacantPost, attentionLimit } = w.pack.params.team;
     const career = careerView(w, me)!;
     const sinceIso = isoFromDay(w.day);
-    expect(career.posts).toEqual([
+    // What leaving would cost has a test of its own (workViews.test.ts).
+    expect(career.posts.map(({ resign, ...post }) => (resign === null ? null : post))).toEqual([
       { companyId: c.id, companyName: c.name, kind: 'chair', area: null, sinceIso, attention: attention.chair, payM: 0 },
       { companyId: c.id, companyName: c.name, kind: 'cLevel', area: 'finance', sinceIso, attention: attention.cLevel, payM: 9_000_00 },
       { companyId: small.id, companyName: small.name, kind: 'ceo', area: null, sinceIso, attention: attention.ceo + 4 * attentionPerVacantPost, payM: 4_000_00 },

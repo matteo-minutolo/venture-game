@@ -14,6 +14,7 @@ import { PUBLIC } from '../types';
 import type { Company, Id, TradingBlock, World } from '../types';
 import type { CompanyView, PositionView, TradingBlockView } from '../viewTypes';
 import { acquirerOf, heldFor, holderOf, listingView, offerView, roundView, rowOf, stateOf } from './common';
+import { mandateView, NO_MANDATE } from './mandate';
 import { asCarriedOut, askedViews, motionView, proposalsView } from './motions';
 import { companyNews, foundersOf } from './news';
 
@@ -161,10 +162,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
     tradingBlock: tradingBlockOf(w, obs, c),
     ifSeatLeft: ifSeatLeftView(w, obs, c),
     asked: askedViews(w, obs, [c.id]),
-    // STUB Task 17
-    mandate: null,
-    delegation: null,
-    challengeAnswer: null,
+    ...mandateView(w, obs, c),
   };
 }
 
@@ -206,8 +204,6 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     tradingBlock: null,
     ifSeatLeft: null,
     asked: [],
-    mandate: null,
-    delegation: null,
-    challengeAnswer: null,
+    ...NO_MANDATE,
   };
 }

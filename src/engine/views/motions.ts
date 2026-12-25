@@ -10,11 +10,14 @@ import { accessOf, estimate, isInside, stars } from '../knowledge';
 import { dividendDue, dividendPerShare } from '../lifecycle';
 import { personName } from '../people';
 import { askedOf, dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from '../proposals';
+import { rolesOf } from '../roles';
+import { defOf, riskWord, shownOrder, subjectOf, sureCostOf } from '../setbacks';
 import { personRef } from '../teamViews';
 import { COURSES } from '../types';
 import type { Company, Id, Motion, ProposableKind, World } from '../types';
-import type { AskedView, CompanyView, DecisionsView, MotionView, ProposalOption } from '../viewTypes';
-import { acquirerOf, holderOf, roundViewsAwaiting, stateOf } from './common';
+import type { AskedView, ChallengeView, CompanyView, DecisionsView, MotionView, ProposalOption, SetbackView } from '../viewTypes';
+import { acquirerOf, holderOf, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
+import { challengeAnswerOf } from './mandate';
 
 /** Days for which a closed vote is still listed among the player's. */
 const RECENT_DAYS = 90;
@@ -284,13 +287,47 @@ export function proposalsView(w: World, obs: Id, companyId: Id): CompanyView['pr
   ) as CompanyView['proposals'];
 }
 
+/** What the player has to choose about, soonest to end first: words and money that are sure, never a chance or what may come of it. */
+function setbackViews(w: World, obs: Id): SetbackView[] {
+  return setbacksAwaiting(w, obs)
+    .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id)
+    .flatMap((card) => {
+      const [c, def] = [w.companies[card.companyId], defOf(w, card)];
+      if (c === undefined || def === undefined) return [];
+      const subject = subjectOf(w, c, def, card.openedDay);
+      return [{
+        id: card.id, companyId: c.id, companyName: c.name, def: def.id, area: def.area,
+        openedIso: isoFromDay(card.openedDay), deadlineIso: isoFromDay(card.deadlineDay), daysLeft: card.deadlineDay - w.day,
+        executive: subject === null ? null : personRef(w, subject.personId),
+        options: shownOrder(w, card).map((option) => ({
+          option, risk: riskWord(w, obs, c, def, option), cost: sureCostOf(w, c, card, option),
+        })),
+        prudent: def.prudent,
+      }];
+    });
+}
+
+/** The companies the player leads that may be overtaken, and what each does against it. */
+function challengeViews(w: World, obs: Id): ChallengeView[] {
+  return rolesOf(w, obs)
+    .filter(({ kind }) => kind === 'ceo')
+    .map(({ companyId }) => companyId)
+    .sort((a, b) => a - b)
+    .flatMap((companyId) => {
+      const c = w.companies[companyId];
+      const answer = c === undefined ? null : challengeAnswerOf(w, obs, c);
+      return answer === null ? [] : [{ companyId, companyName: c!.name, ...answer }];
+    });
+}
+
 /**
  * The votes in the player's companies and on the boards where they sit, open now or
- * closed lately, what they have asked other boards for, and the rounds that wait for them.
+ * closed lately, what they have asked other boards for, and the rounds, the setbacks and the
+ * companies about to be overtaken that wait for them.
  */
 export function decisionsView(w: World, obs: Id): DecisionsView {
   const settings = { ...w.settings };
-  if (stateOf(w, obs) === null) return { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], ...settings };
+  if (stateOf(w, obs) === null) return { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], ...settings };
   const mine = openMotionsOf(w, obs);
   const open = mine.filter((m) => m.body === 'assembly')
     .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id);
@@ -311,7 +348,6 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
   return {
     open: open.map(view), board: board.map(view), asked: askedViews(w, obs, companiesOf(w, obs)),
     recent: recent.map(view), rounds: roundViewsAwaiting(w, obs),
-    // STUB Task 17
-    setbacks: [], ...settings,
+    setbacks: setbackViews(w, obs), challenges: challengeViews(w, obs), ...settings,
   };
 }

@@ -44,10 +44,11 @@ export function eachOnce(posts: readonly PastPost[]): PastPost[] {
 /** Notes a post that ends today. Of whoever has died everything was written down on their day (see memory.ts). */
 export function noteCareer(w: World, role: Role, c: Company): void {
   if (w.persons[role.personId]?.deathDay !== null) return;
-  if (!isMajor(c) && w.player?.everHeld[c.id] === undefined) return;
   const post = postOf(role, c, w.day);
   // Setbacks wait for the player alone; the card is closed only after this (see `tidySetbacks`).
   const card = role.personId === w.playerId ? Object.values(w.setbacks).find(({ companyId }) => companyId === c.id) : undefined;
+  // What keeps the player from trading is remembered of any company.
+  if (card === undefined && !isMajor(c) && w.player?.everHeld[c.id] === undefined) return;
   if (card !== undefined) post.card = { id: card.id, until: card.deadlineDay };
   const posts = [...(w.careers[role.personId] ?? []), post];
   const kept = mostImportant(posts);

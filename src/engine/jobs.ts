@@ -55,7 +55,7 @@ const TO_LEAD = 0.5, HEADS_GOING_Y = 0.04;
 /** What each star of fame above two adds to the stars of whoever is judged for a post. */
 const PER_FAME_STAR = 0.25, FAME_STARS_FROM = 2;
 /** For so long a company does not think of somebody it said no to, who said no to it, or who has left a post there. */
-const REST_DAYS = 365;
+export const REST_DAYS = 365;
 /** Days for which whoever wants to lead a company waits for its head to go. */
 const WAIT_TO_LEAD_DAYS = 365;
 /** What tells these draws from the others made after an id. */

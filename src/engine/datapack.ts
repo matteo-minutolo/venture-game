@@ -804,6 +804,8 @@ export interface FounderParams {
   minCapital: { base: Cents; perIntensity: number; roundTo: Cents };
   /** The part of what they put in that founding costs: it is lost, and the company gets the rest. */
   cost: number;
+  /** The shares a founded company is born with: few, so that one of an idea is worth more than some cents. */
+  shares: number;
   /** How good the idea is, 0..1. */
   quality: {
     mean: number;
@@ -838,16 +840,22 @@ export interface FounderParams {
     leftYears: number;
     /** What each euro spent is worth to them, at 1, 2, 3, 4 and 5 stars. */
     worth: FiveStars;
-    /** Above cost only so much of what has been spent counts: beyond it a euro is worth a euro. */
+    /** Above cost only so much of what has been spent counts, in all that the founder has not made grow together: beyond it a euro is worth a euro. */
     premiumOn: Cents;
     /** How many ask for shares in a year, at 1, 2, 3, 4 and 5 stars; of all the player has founded together. */
     askersPerYear: FiveStars;
-    /** The most that each of them puts in. */
+    /** As many as they are when it is about to be valued as any other. */
+    askersGrown: number;
+    /** The most that each of them puts in while it is only an idea. */
     askerMost: Cents;
+    /** Buyers want the founder to stay in: from all that they have not made grow, they give back what the founder put in and a gain, counted once: up to so many times what was put in one. At least 1. */
+    takeMost: number;
     /** [min, max] of the part by which each stays below what the company is worth. */
     offerBelow: [number, number];
     /** How late its sales make it be valued as any other company: the higher, the later. Above 1. */
     fadeCurve: number;
+    /** New capital: how likely investors are to be found in half a year, for how many months of costs, at 1 to 5 stars; and the largest part of the company it may take. */
+    rounds: { chance: FiveStars; months: FiveStars; partMost: number };
   };
 }
 
@@ -1441,6 +1449,7 @@ const founderSchema: z.ZodType<FounderParams> = z
   .strictObject({
     minCapital: z.strictObject({ base: money, perIntensity: nonNegative, roundTo: positiveCount }),
     cost: fraction,
+    shares: positiveCount,
     quality: z.strictObject({
       mean: fraction, byAbility: nonNegative, perSectorYear: nonNegative, sectorYearsMost: count,
       luck: fraction, luckYears: positiveCount, perYoung: nonNegative, range,
@@ -1454,8 +1463,9 @@ const founderSchema: z.ZodType<FounderParams> = z
     idea: z.strictObject({
       opinionError: nonNegative, byAbility: nonNegative, byFame: nonNegative, byMood: nonNegative,
       perLeft: nonNegative, leftYears: count,
-      worth: fiveStars, premiumOn: money, askersPerYear: fiveStars, askerMost: money, offerBelow: range,
+      worth: fiveStars, premiumOn: money, askersPerYear: fiveStars, askersGrown: nonNegative, askerMost: positiveCount, takeMost: z.number().min(1), offerBelow: range,
       fadeCurve: z.number().gt(1),
+      rounds: z.strictObject({ chance: fiveStars, months: fiveStars, partMost: z.number().gt(0).lt(1) }),
     }),
   })
   .refine(({ leaders, poolMostPermille }) => leaders.sharesPermille[1] + poolMostPermille < 1_000, {

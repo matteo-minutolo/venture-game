@@ -705,8 +705,15 @@ export interface FoundedCompany {
    * person leads the company; `sharesDue` are theirs from the day after the founding, and gone from here once given.
    */
   lead?: { personId: Id; payM: Cents; sharesDue?: number };
-  /** What shareholders have paid into it, less the costs of founding it and what it has paid out to them: see `putIn` in ideaWorth.ts. */
+  /** What shareholders have paid into it, less the costs of founding it: see `putIn` in ideaWorth.ts. */
   paidIn: Cents;
+  /** How much of that was the player's, and what they have had from who bought their shares while it was valued for its idea. */
+  own: Cents;
+  taken: Cents;
+  /** How much of what was paid in has been spent on the work: see `noteWork` there. */
+  worked: Cents;
+  /** It has been more than a seed: whatever became of it then, it was not left small. */
+  grown?: true;
 }
 
 /** What only the player has; their cash and shares are kept like everyone's. */
@@ -752,6 +759,8 @@ export interface PlayerState {
   delegated: Record<Id, Delegation>;
   /** The companies they have founded, by id; absent until the first (kept by founding.ts). */
   founded?: Record<Id, FoundedCompany>;
+  /** Who has bought, in that year, shares of a company of theirs still valued for its idea; see ideaWorth.ts. */
+  earlyBuyers?: { year: number; ids: Id[] };
 }
 
 /** A larger world would take minutes for a day; those of the game are of 1, and the tests go up to 25. */

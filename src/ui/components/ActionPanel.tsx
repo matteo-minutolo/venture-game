@@ -20,9 +20,10 @@ type Kind = keyof typeof t.kinds;
 /** For how long an operation under way is said to have just started, on the player's own clock. */
 const FRESH_MS = 6000;
 
-/** How many might ask for the shares of a young company of the player's, and why nobody does now. */
-const interestText = ({ expected, why }: Interest): string =>
-  why === null ? founding.expected[expected] : `${founding.expected[expected]} ${founding.whyNobody[why]}`;
+/** What investors make of a young company of the player's, how many might ask for its shares, and why nobody does now. */
+const interestText = ({ idea, expected, why }: Interest): string =>
+  [founding.idea[idea], founding.expected[expected], why !== null && founding.whyNobody[why], idea !== 'grown' && founding.price]
+    .filter(Boolean).join(' ');
 
 /** What makes sense now, the most pressing first. */
 function possible(view: CompanyView, { shares, sellers }: PositionView): Kind[] {

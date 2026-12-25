@@ -6,16 +6,26 @@ export const founding = {
   /** In its place where `lockMonths` is 0. */
   selling: 'Puoi vendere le tue quote quando vuoi, ma all’inizio chi compra guarda soprattutto all’idea: se non convince, può non farsi avanti nessuno.',
   worth: 'All’inizio l’azienda vale i soldi che ha in cassa e quello che gli altri pensano dell’idea.',
-  /** How many are likely to ask for the shares of a young company of the player's, and why nobody does now. */
+  /** What investors make of a young company of the player's, how many are likely to ask for its shares, and why nobody does now. */
+  idea: {
+    strong: 'L’idea piace.',
+    ordinary: 'L’idea è una come tante.',
+    weak: 'L’idea non convince.',
+    grown: 'Ormai contano soprattutto le vendite.',
+  },
+  price: 'Il prezzo cresce quando i soldi diventano lavoro, se l’idea piace.',
   expected: {
     nobody: 'Per ora è difficile che qualcuno voglia comprare le tue quote.',
     few: 'Ogni tanto qualcuno potrebbe voler comprare le tue quote.',
     many: 'Più di un investitore guarda con interesse alle tue quote.',
   },
   whyNobody: {
-    idea: 'L’idea non convince.',
+    idea: 'Chi compra così presto cerca un’idea più forte.',
+    left: 'Hai già lasciato piccole altre aziende: gli investitori ci pensano due volte.',
     founder: 'Gli investitori non si fidano ancora di te.',
+    sector: 'In questo settore nessuno cerca aziende così giovani.',
     moment: 'È un brutto momento per il settore.',
+    taken: 'Chi compra vuole che chi ha fondato resti dentro: dalle tue quote hai già ripreso abbastanza.',
     served: 'Chi era interessato quest’anno ha già comprato.',
     chance: 'Quest’anno però non si è fatto avanti nessuno.',
   },

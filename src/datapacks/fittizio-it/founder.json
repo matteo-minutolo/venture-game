@@ -1,6 +1,7 @@
 {
   "minCapital": { "base": 2000000, "perIntensity": 2, "roundTo": 500000 },
   "cost": 0.05,
+  "shares": 10000,
   "quality": {
     "mean": 0.45, "byAbility": 0.35, "perSectorYear": 0.01, "sectorYearsMost": 10,
     "luck": 0.12, "luckYears": 2, "perYoung": 0.05, "range": [0.02, 0.98]
@@ -10,8 +11,9 @@
   "lock": { "stages": ["idea", "seed"], "monthsMost": 0 },
   "idea": {
     "opinionError": 0.5, "byAbility": 0.5, "byFame": 2, "byMood": 1.5, "perLeft": 0.75, "leftYears": 5,
-    "worth": [0.15, 0.4, 0.8, 1.6, 3], "premiumOn": 10000000,
-    "askersPerYear": [0, 0, 0.8, 3, 6], "askerMost": 3000000, "offerBelow": [0.02, 0.15],
-    "fadeCurve": 40
+    "worth": [0.15, 0.4, 0.8, 1.6, 3], "premiumOn": 5000000,
+    "askersPerYear": [0, 0, 0.8, 3, 6], "askersGrown": 20, "askerMost": 1500000, "takeMost": 1.5, "offerBelow": [0.02, 0.15],
+    "fadeCurve": 40,
+    "rounds": { "chance": [0, 0, 0.3, 0.8, 1], "months": [0, 0, 2, 6, 12], "partMost": 0.3 }
   }
 }

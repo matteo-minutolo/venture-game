@@ -4,11 +4,11 @@ import { abilityOf } from '../../src/engine/abilities';
 import { addMonths, dayFromIso } from '../../src/engine/calendar';
 import { stepCompanyMonth } from '../../src/engine/financials';
 import {
-  MONTHS_TOLD_MOST, foundedValue, foundedWorth, founderLock, founderRules, ideaCostsM, ideaQuality, leadPreview, leadProblem, leadersFor, minCapital,
-  monthsOfMoney, nameProblem, sectorYears,
+  MONTHS_TOLD_MOST, foundedValue, founderLock, founderRules, ideaCostsM, ideaQuality, leadPreview, leadProblem, leadersFor, minCapital,
+  monthsOfMoney, noteWork, nameProblem, sectorYears,
 } from '../../src/engine/founding';
 import { issueShares } from '../../src/engine/captable';
-import { publicNetWorth } from '../../src/engine/knowledge';
+import { estimate, publicNetWorth, usualEstimate } from '../../src/engine/knowledge';
 import { balance, transfer } from '../../src/engine/ledger';
 import { stepPlayerMonth } from '../../src/engine/player';
 import { onPlayerPurchase } from '../../src/engine/playerBooks';
@@ -29,7 +29,7 @@ const at = (w: World, iso: string) => { w.day = dayFromIso(iso); };
 const gifted = (w: World, now: number) => { w.persons[me(w)]!.abilities = Array.from({ length: 10 }, () => now); };
 const founded = (w: World, overrides: Partial<Company> = {}, paidIn = 0) => {
   const c = mkCompany(w, { stage: 'idea', ceoId: WORLD, ...overrides });
-  (w.player!.founded ??= {})[c.id] = { id: c.id, day: c.foundedDay, sectorId: c.sectorId, paidIn };
+  (w.player!.founded ??= {})[c.id] = { id: c.id, day: c.foundedDay, sectorId: c.sectorId, paidIn, own: paidIn, taken: 0, worked: 0 };
   return c;
 };
 const past = (companyId: Id, from: string, to: string, kind: PastPost['kind'] = 'director'): PastPost =>
@@ -392,34 +392,38 @@ describe('until when a founder does not sell', () => {
 describe('what it counts for', () => {
   it('is the same in the total, the portfolio, the history and the league table, and says that it is by the idea', () => {
     const w = game();
-    const c = founded(w, { ceoId: mkPerson(w).id, quality: 0.9 }, 47_500_00);
+    const c = founded(w, { ceoId: mkPerson(w).id, quality: 0.5 }, 47_500_00);
     issueShares(w, c.id, me(w), 1000);
     onPlayerPurchase(w, me(w), c.id, 50_000_00);
-    transfer(w, WORLD, c.id, 20_000_00, 'investment');
-    const paid = foundedWorth(w, me(w), c)!;
-    expect(paid).toBe(foundedValue(w, c, trueValuation(w, c)));
+    transfer(w, WORLD, c.id, 47_500_00, 'investment');
     const cash = balance(w, me(w));
-    const byIdea = { low: paid, high: paid, exact: true };
-    expect(portfolioView(w, me(w))).toMatchObject([{ value: byIdea, byIdea: true, cost: 50_000_00 }]);
-    const total = { low: cash + paid, high: cash + paid, exact: true };
+    // On the first day it is what is in the till, and everybody can tell.
+    const till = { low: 47_500_00, high: 47_500_00, exact: true };
+    expect(portfolioView(w, me(w))).toMatchObject([{ value: till, byIdea: true, cost: 50_000_00 }]);
+    const total = { low: cash + 47_500_00, high: cash + 47_500_00, exact: true };
     expect(headerView(w, me(w)).netWorth).toEqual(total);
     expect(characterView(w, me(w))!.netWorth).toEqual(total);
-    expect(publicNetWorth(w, me(w), () => ({ low: 1e8, high: 1e8, exact: true })).rank).toBe(cash + paid);
+    expect(publicNetWorth(w, me(w), (id) => estimate(w, WORLD, w.companies[id]!, 'valuation')).rank).toBeCloseTo(cash + 47_500_00, 0);
     w.day = addMonths(w.day, 1);
     stepPlayerMonth(w);
-    expect(w.player!.netWorthHistory.at(-1)!.value).toBe(balance(w, me(w)) + foundedWorth(w, me(w), c)!);
+    expect(w.player!.netWorthHistory.at(-1)!.value).toBeCloseTo(balance(w, me(w)) + 47_500_00, -1);
+    // Then it is a range, as for any other company.
+    transfer(w, c.id, WORLD, 20_000_00, 'costs');
+    noteWork(w, c.id, 20_000_00);
+    const [{ value }] = portfolioView(w, me(w)) as [ReturnType<typeof portfolioView>[number]];
+    expect(value.exact).toBe(false);
+    expect(value.low).toBeLessThan(foundedValue(w, c, trueValuation(w, c)));
+    expect(value.high).toBeGreaterThan(foundedValue(w, c, trueValuation(w, c)));
   });
 
-  it('is the usual estimate for one that has grown, for a company not theirs, and for anybody else', () => {
+  it('is the usual estimate for one that has grown, and for a company not theirs', () => {
     const w = game();
     const c = founded(w, { ceoId: mkPerson(w).id, stage: 'early' });
     issueShares(w, c.id, me(w), 1000);
-    expect(foundedWorth(w, me(w), c)).toBeNull();
-    c.stage = 'idea';
-    expect(foundedWorth(w, c.ceoId, c)).toBeNull();
-    expect(foundedWorth(w, me(w), mkCompany(w))).toBeNull();
-    c.stage = 'early';
     expect(portfolioView(w, me(w))[0]).not.toHaveProperty('byIdea');
+    expect(estimate(w, me(w), c, 'valuation')).toEqual(usualEstimate(w, me(w), c, 'valuation'));
+    const other = mkCompany(w, { stage: 'idea' });
+    expect(estimate(w, me(w), other, 'valuation')).toEqual(usualEstimate(w, me(w), other, 'valuation'));
   });
 });
 

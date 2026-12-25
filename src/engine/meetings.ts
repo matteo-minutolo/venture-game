@@ -9,6 +9,7 @@ import { chairCandidate, recruitDirector } from './board';
 import { addMonths } from './calendar';
 import { fameOf } from './fame';
 import { runwayMonths } from './financials';
+import { promisedPayM } from './founded';
 import {
   addBacker, aiVote, deferItem, holderFavours, isCandidacy, isConflicted, isDecidingExit, isFairPrice, isInTrouble, openMotion, pendingMotions,
   poorIsEnough,
@@ -210,7 +211,7 @@ function openItems(
     if (wanted !== c.course) openMotion(w, c.id, 'course', null, { course: COURSES.indexOf(wanted) });
   }
   if (!pending.has('ceoPay') && !keepsPay(w, c)) {
-    const payM = salaryFor(w, c, c.ceoId, 'ceo');
+    const payM = Math.max(salaryFor(w, c, c.ceoId, 'ceo'), promisedPayM(w, c));
     if (payM !== c.ceoPayM) openMotion(w, c.id, 'ceoPay', null, { payM });
   }
   // A board that has said no does not ask itself again every quarter: the rest holds for it as for a shareholder.

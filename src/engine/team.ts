@@ -11,6 +11,7 @@ import { chairCandidate, leaveSeat, noteTable, syncBoard, wouldSit } from './boa
 import { holdersOf, issueShares } from './captable';
 import { bumpFame, fameOf, leadFame } from './fame';
 import { runwayMonths } from './financials';
+import { foundedOf } from './founded';
 import { voidFormerCeoMotions } from './governance';
 import { heldForOffer, succession } from './jobs';
 import { abilityStars } from './knowledge';
@@ -18,7 +19,7 @@ import { hiresAlone, keepsCourse } from './mandate';
 import { addNews, concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { age, createPerson, personName } from './people';
-import { onPlayerGrant, reportPostLost } from './playerBooks';
+import { giveAway, onPlayerGrant, reportPostLost } from './playerBooks';
 import { chance, drawDistinct, hash01, rand, randInt } from './rng';
 import { addRole, attentionCost, attentionOf, canTake, hasDirectors, removeRole, rolesOf } from './roles';
 import { isRaising } from './rounds';
@@ -108,12 +109,14 @@ export function inCrisis(w: World, c: Company): boolean {
   return c.distressMonths > 0 || runwayMonths(w, c) < CRISIS_RUNWAY_MONTHS;
 }
 
-/** How attractive the company is to a candidate, 0..1: stage, up to two years of runway, lead fame above the centre. */
+/** How attractive the company is to a candidate, 0..1: stage, up to two years of runway, lead fame above the centre, shares kept for its executives. */
 export function appeal(w: World, c: Company): number {
   const { byStage, perRunwayYear, perFame } = w.pack.params.team.appeal;
   const years = Math.min(APPEAL_RUNWAY_YEARS, runwayMonths(w, c) / 12);
   const fame = Math.max(0, leadFame(w, c) - w.pack.params.fame.centre);
-  return Math.min(1, Math.max(0, byStage[c.stage] + perRunwayYear * years + perFame * fame));
+  // The part of the company that its founder keeps for who comes.
+  const kept = c.sharesOutstanding > 0 ? (foundedOf(w, c.id)?.pool ?? 0) / c.sharesOutstanding : 0;
+  return Math.min(1, Math.max(0, byStage[c.stage] + perRunwayYear * years + perFame * fame + kept));
 }
 
 /**
@@ -282,12 +285,39 @@ function maybeGrant(w: World, c: Company, personId: Id): void {
   if (mayGiveShares(c) && chance(w, grantProbability)) giveShares(w, c, personId, min + rand(w) * (max - min));
 }
 
+/** What was given longer ago counts no more, and is forgotten; not what the player still has, which cost them nothing. */
+function forgetOldGrants(w: World, c: Company): void {
+  const counts = (grant: Company['grants'][number]) => isRecent(w, grant) || grant.to !== undefined;
+  if (!c.grants.every(counts)) c.grants = c.grants.filter(counts);
+}
+
+/** Keeps the draw of how much of what the founder keeps goes to each executive apart from the others with `hash01`. */
+const POOL_DRAW = 34;
+
+/**
+ * Whoever comes to work at the top of a company whose founder keeps shares for its executives has some of the founder's, always,
+ * and nobody else has less of it. Not the founder themself. True if there are such shares: then the company gives none of its own.
+ * Whoever comes on the day of the founding has theirs the day after (`stepFoundingDay`).
+ */
+export function giveFromPool(w: World, c: Company, personId: Id): boolean {
+  const pool = foundedOf(w, c.id)?.pool;
+  if (pool === undefined || c.listed || personId === w.playerId) return false;
+  if (w.day === c.foundedDay) return true;
+  const { grantPart: [min, max] } = w.pack.params.team;
+  const part = min + hash01(w.seed, c.id, POOL_DRAW, personId) * (max - min);
+  const shares = Math.min(pool, Math.max(1, Math.round(part * c.sharesOutstanding)));
+  foundedOf(w, c.id)!.pool = pool - shares;
+  giveAway(w, c.id, personId, shares);
+  forgetOldGrants(w, c);
+  c.grants.push({ day: w.day, shares });
+  syncBoard(w, c);
+  return true;
+}
+
 /** Gives the person that part of the company with their post, or what it may still give; nothing if it may give nothing by now. */
 export function giveShares(w: World, c: Company, personId: Id, part: number): void {
   if (part <= 0 || !mayGiveShares(c)) return;
-  // What was given longer ago counts no more, and is forgotten; not what the player still has, which cost them nothing.
-  const counts = (grant: Company['grants'][number]) => isRecent(w, grant) || grant.to !== undefined;
-  if (!c.grants.every(counts)) c.grants = c.grants.filter(counts);
+  forgetOldGrants(w, c);
   const shares = sharesFor(w, c, part);
   if (shares < 1) return;
   c.grants.push({ day: w.day, shares, ...(personId === w.playerId && { to: personId }) });
@@ -318,7 +348,7 @@ export function hireExec(w: World, c: Company, area: ExecArea, personId: Id, gra
   c.execs[area] = exec;
   addRole(w, { personId, companyId: c.id, kind: 'cLevel', area, sinceDay: w.day });
   leaveTalent(w, personId);
-  if (grant) maybeGrant(w, c, personId);
+  if (grant && !giveFromPool(w, c, personId)) maybeGrant(w, c, personId);
   tellHolders(w, c, 'execHired', personId, { area });
   return exec;
 }

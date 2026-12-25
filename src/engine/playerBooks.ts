@@ -92,15 +92,37 @@ export function saleBlock(w: World, c: Company, shares: number): 'insufficientSh
  * the others stays their cost, and is lost only if none are left.
  */
 export function giveBackShares(w: World, companyId: Id, shares: number): void {
-  const { id, state } = playerOf(w)!;
+  const { id } = playerOf(w)!;
   const held = companyOf(w, companyId).shares[id] ?? 0;
   if (shares === held) realise(w, companyId, shares, 0);
   returnShares(w, companyId, id, shares);
   trimPool(w, companyId, held - shares);
-  for (const listing of Object.values(state.listings).reverse()) {
-    if (sharesForSale(w, companyId) <= held - shares) return;
+  withdrawListings(w, companyId, held - shares);
+}
+
+/** Withdraws the latest listings of shares of the company that the player no longer has. */
+function withdrawListings(w: World, companyId: Id, held: number): void {
+  for (const listing of Object.values(playerOf(w)!.state.listings).reverse()) {
+    if (sharesForSale(w, companyId) <= held) return;
     if (listing.companyId === companyId) cancelListing(w, listing, 'withdrawn');
   }
+}
+
+/**
+ * The player gives shares of a company they founded to who works there. It is no sale and no loss: what they had cost
+ * stays the cost of those the player keeps.
+ */
+export function giveAway(w: World, companyId: Id, to: Id, shares: number): void {
+  const { id, state } = playerOf(w)!;
+  const left = companyOf(w, companyId).shares[id]! - shares;
+  transferShares(w, companyId, id, to, shares);
+  if (left === 0) {
+    delete state.costBasis[companyId];
+    delete state.costDay[companyId];
+    delete state.received[companyId];
+  }
+  trimPool(w, companyId, left);
+  withdrawListings(w, companyId, left);
 }
 
 /** Which post some news is about; the area only for an executive. */

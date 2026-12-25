@@ -715,6 +715,15 @@ export interface FoundedCompany {
   taken: Cents;
   /** How much of what was paid in has been spent on the work: see `noteWork` there. */
   worked: Cents;
+  /**
+   * Who else has paid for shares of it, in a round or to the player, and still has them: how many and what for. What they were given, or
+   * have from who was given it, is not here. Absent if nobody.
+   */
+  payers?: Record<Id, { shares: number; paid: Cents }>;
+  /** The player, who does not lead it, has been told that its money is about to end, and it still is. */
+  toldOfCash?: true;
+  /** What a share cost in the last round it closed; absent if none, and once it has grown. */
+  roundPrice?: Cents;
   /** It has been more than a seed: whatever became of it then, it was not left small. */
   grown?: true;
 }
@@ -936,7 +945,9 @@ export type FoundingCommand =
   | { c: 'foundCompany'; sectorId: string; name: string; capital: Cents; lead: LeadOffer | null; poolPermille: number; logo: SavedShape | null }
   /** Of a company that is all theirs; where others hold shares it takes a vote (`proposeMotion`, `liquidation`). */
   | { c: 'closeCompany'; companyId: Id }
-  | { c: 'setLogo'; companyId: Id; logo: SavedShape | null };
+  | { c: 'setLogo'; companyId: Id; logo: SavedShape | null }
+  /** More money of their own in an idea or a seed of which they have more than half, for new shares at `addMoneyTerms`; the cents that do not make a share are not taken. */
+  | { c: 'addOwnMoney'; companyId: Id; amount: Cents };
 
 /** What the player asks the engine to do (see commands.ts). */
 export type Command =
@@ -969,6 +980,9 @@ export type Command =
   | { c: 'setOfferPause'; on: boolean }
   | { c: 'setPauseThreshold'; stake: number };
 
+/** Why a founder may not put more money of their own in a company: they do not have more than half of it, it is a seed no more, or its other shareholders are voting. */
+export type AddMoneyBlock = 'notMajority' | 'hasGrown' | 'voteOpen';
+
 export type ErrorCode =
   | 'gameOver' | 'invalidAmount' | 'insufficientCash' | 'insufficientShares' | 'belowMinTicket'
   | 'roundClosed' | 'notListed' | 'volumeCap' | 'notFound' | 'notAllowed' | 'alreadyOpen'
@@ -982,6 +996,7 @@ export type ErrorCode =
   /** Of founding: the name cannot be one, or is somebody's; too little money put in; who was to lead it would no longer come, or asks for something else. */
   | 'invalidName' | 'nameTaken' | 'belowMinCapital' | 'candidateGone' | 'termsChanged'
   | 'invalidLogo'
+  | AddMoneyBlock
   | PowerBlock;
 
 /**

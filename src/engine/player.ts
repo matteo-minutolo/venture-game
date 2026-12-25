@@ -10,7 +10,7 @@ import { isYearStart } from './calendar';
 import { companiesOf, isFounder, transferShares } from './captable';
 import { meet } from './careers';
 import type { Start } from './datapack';
-import { holdsLockedGift } from './founded';
+import { holdsLockedGift, paidBy } from './founded';
 import { buyersOfIdea } from './founding';
 import { isDecidingExit } from './governance';
 import { isByIdea } from './ideaWorth';
@@ -233,6 +233,9 @@ function sellerAccepts(w: World, offer: BuyOffer): boolean {
   if (isFounder(w, company, sellerId) && left * FOUNDER_PART < company.sharesOutstanding) {
     return false;
   }
+  // Whoever has paid for shares of an idea does not give them back to its founder for less: the money they brought is still there.
+  const had = isByIdea(w, company) ? paidBy(w, companyId, sellerId) : null;
+  if (had !== null && pricePerShare * had.shares < had.paid) return false;
   const { min, max } = SELLER_PREMIUM;
   const premium = min + (max - min) * hash01(w.seed, sellerId, PREMIUM_SALT);
   const estimated = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;

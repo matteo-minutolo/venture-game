@@ -6,7 +6,7 @@
  */
 import { hasInterestIn, isDecidingExit, noteDecision, openMotion, pendingMotions } from './governance';
 import { runwayMonths } from './financials';
-import { founderLock } from './founded';
+import { foundedOf, founderLock } from './founded';
 import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
 import { heldForOffer } from './jobs';
@@ -22,7 +22,7 @@ import { failedLately, hasOpenRound, ideaRound, isRaising, leastTarget, openDeci
 import { candidatesFor, hireExec, mayChangeCourse, setCourse, vacate } from './team';
 import { COURSES } from './types';
 import type {
-  Cents, CommandResult, Company, Course, Day, Delegation, ErrorCode, ExecArea, Id, MandateCommand, MotionKind, Power, PowerBlock, Round, World,
+  News, Cents, CommandResult, Company, Course, Day, Delegation, ErrorCode, ExecArea, Id, MandateCommand, MotionKind, Power, PowerBlock, Round, World,
 } from './types';
 import { annualProfit } from './valuation';
 import { addWorkNews } from './workIds';
@@ -186,14 +186,40 @@ export function raisesAlone(w: World, c: Company): boolean {
 /** How often who keeps the raising of capital for themself is told that the cash is about to end. */
 const REMINDER_DAYS = 85;
 
+/** Whether the player founded that company, does not lead it, and is to know how its money goes: they have more than half of it, or a seat. */
+function isFollowedByFounder(w: World, c: Company): boolean {
+  const player = w.playerId;
+  if (player === null || foundedOf(w, c.id) === null || c.ceoId === player || w.player!.gameOver) return false;
+  return seatOf(c, player) !== null || (!c.listed && 2 * (c.shares[player] ?? 0) > c.sharesOutstanding);
+}
+
+/** What the founder is told besides, each only if so: that they do not lead it, that the new capital it asks for by itself takes their vote, that nobody would put any in it today. */
+function toldToFounder(w: World, c: Company): News['data'] {
+  if (foundedOf(w, c.id) === null) return {};
+  return {
+    ...(c.ceoId !== w.playerId && { founder: 1 }),
+    ...(raisesAlone(w, c) && 2 * (c.shares[w.playerId!] ?? 0) > c.sharesOutstanding && { yourVote: 1 }),
+    ...(isByIdea(w, c) && ideaRound(w, c, mostToAsk(w, c)) === null && { nobody: 1 }),
+  };
+}
+
 /**
- * Tells the player, once a quarter while it lasts, that a company they lead is about to run out of cash, and whether it
- * looks for capital by itself (`delegated`): not while it is raising some, or its end is being decided.
+ * Tells the player that a company is about to run out of cash, and whether it looks for capital by itself (`delegated`): one they lead,
+ * once a quarter while it lasts; one they founded and others lead, once each time it comes to that. Not while it is raising some, or its end
+ * is being decided.
  */
 export function warnOfCash(w: World, c: Company): void {
-  if (!isLedByPlayer(w, c) || runwayMonths(w, c) >= URGENT_RUNWAY_MONTHS || isRaising(w, c.id) || isDecidingExit(w, c.id)) return;
-  const isTold = w.news.some((n) => n.kind === 'shortOfCash' && n.companyId === c.id && w.day - n.day < REMINDER_DAYS);
-  if (!isTold) addWorkNews(w, { kind: 'shortOfCash', companyId: c.id, personId: w.playerId, data: { delegated: raisesAlone(w, c) ? 1 : 0 } }, true);
+  const isShort = runwayMonths(w, c) < URGENT_RUNWAY_MONTHS;
+  const founded = foundedOf(w, c.id);
+  if (founded !== null && !isShort) delete founded.toldOfCash;
+  const asFounder = isFollowedByFounder(w, c);
+  if (!isShort || !(asFounder || isLedByPlayer(w, c)) || isRaising(w, c.id) || isDecidingExit(w, c.id)) return;
+  const isTold = asFounder ? founded!.toldOfCash === true
+    : w.news.some((n) => n.kind === 'shortOfCash' && n.companyId === c.id && w.day - n.day < REMINDER_DAYS);
+  if (isTold) return;
+  if (asFounder) founded!.toldOfCash = true;
+  const data = { delegated: raisesAlone(w, c) ? 1 : 0, ...toldToFounder(w, c) };
+  addWorkNews(w, { kind: 'shortOfCash', companyId: c.id, personId: w.playerId, data }, true);
 }
 
 /** Whether what the player, who leads the company, has asked for since they came was granted, as far back as motions are remembered: about a year. */

@@ -25,6 +25,7 @@ export function moves(w: World, run: (cmd: Command) => void, u: (...key: number[
     const c = w.companies[id];
     if (c === undefined) continue;
     if (u(id, 811) < 0.02) run({ c: 'setLogo', companyId: id, logo: mayChangeLogo(w, player, c) && u(id, 812) < 0.5 ? null : [2, 'linea', 90, '00ff00', []] });
+    if (u(id, 814) < 0.03) run({ c: 'addOwnMoney', companyId: id, amount: Math.floor(u(id, 815) * 100_000_00) });
     const closing = closingOf(w, player, c);
     // All theirs only until somebody is hired or comes in: more often then, or it would hardly happen.
     if (u(id, 813) >= (closing === 'now' ? 0.05 : 0.006)) continue;

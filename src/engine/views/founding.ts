@@ -2,14 +2,14 @@
  * What the interface reads to found a company, and of a company the player has founded. How good an idea would be is
  * said nowhere; once the company is there it is seen in stars, as that of any other, and what outsiders make of it is told in words.
  */
-import { closingOf, founderRules, ideaCostsM, interestIn, leadersFor, leadPreview, mayChangeLogo, minCapital, outsideInvestors, sectorYears } from '../founding';
+import { addMoneyTerms, closingOf, founderRules, ideaCostsM, interestIn, leadersFor, leadPreview, mayChangeLogo, minCapital, outsideInvestors, sectorYears } from '../founding';
 import { foundedOf } from '../founded';
 import { isByIdea } from '../ideaWorth';
-import { abilityView } from '../knowledge';
+import { abilityView, estimate, eyesOn } from '../knowledge';
 import { balance } from '../ledger';
 import { age } from '../people';
 import { mainPostOf, personRef } from '../teamViews';
-import type { Company, Id, World } from '../types';
+import type { Cents, Company, Id, World } from '../types';
 import type { FoundedView, FoundingView, LeaderView } from '../viewTypes';
 import { phaseOf, stateOf } from './common';
 
@@ -41,17 +41,28 @@ export function leadersView(w: World, obs: Id, sectorId: string): LeaderView[] {
   }));
 }
 
+/** What the company loses a month, by what its page tells the observer of its accounts. */
+function burnSeen(w: World, obs: Id, c: Company): Cents {
+  const { low, high } = estimate(w, eyesOn(w, obs, c), c, 'profitY');
+  return Math.max(0, Math.round(-(low + high) / 2 / 12));
+}
+
 /** What only its founder reads on the page of a company; null for all the others. */
 export function foundedView(w: World, obs: Id, c: Company): FoundedView | null {
   const founded = obs === w.playerId ? foundedOf(w, c.id) : null;
   if (founded === null) return null;
   const { pool = 0 } = founded;
+  const addMoney = isByIdea(w, c) ? addMoneyTerms(w, obs, c) : null;
   const interest = interestIn(w, c, outsideInvestors(w, c));
   return {
     close: closingOf(w, obs, c),
     mayChangeLogo: mayChangeLogo(w, obs, c),
     ...(isByIdea(w, c) && { byIdea: true as const }),
     ...(interest !== null && { interest }),
+    ...(addMoney !== null && { addMoney: { ...addMoney, burnM: burnSeen(w, obs, c) } }),
+    ...(isByIdea(w, c) && founded.payers !== undefined && {
+      paidBy: Object.entries(founded.payers).map(([id, { shares, paid }]) => ({ holderId: Number(id), pricePerShare: Math.ceil(paid / shares) })),
+    }),
     pool: { shares: pool, stake: pool / c.sharesOutstanding },
   };
 }

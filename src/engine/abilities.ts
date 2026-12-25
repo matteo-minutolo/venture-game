@@ -163,14 +163,73 @@ export function averageAbility(w: World): number {
   return w.pack.params.abilities.centre;
 }
 
-/** Closes that part of the distance between what they can do and how far they may go. */
-// STUB Task 5
-export const learn: (w: World, personId: Id, ability: Ability, part: number) => void = () => {};
+/** Rounded down, so that a post cut into many short ones teaches no more than a whole one. */
+const downToTenThousandths = (x: number) => Math.floor(x * 10_000 + 1e-6) / 10_000;
 
-/** Whether the potential was raised. */
-// STUB Task 5
-export const raisePotential: (w: World, personId: Id, ability: Ability) => boolean = () => false;
+/** The ten numbers of somebody alive, written down if they were not yet; null in a game where abilities do not grow. */
+function growing(w: World, personId: Id): { person: Person; abilities: number[] } | null {
+  const person = w.persons[personId];
+  if (!w.pack.params.abilities.grows || person === undefined || person.deathDay !== null) return null;
+  startCareer(w, personId);
+  return person.abilities === undefined ? null : { person, abilities: person.abilities };
+}
 
-/** Each 1 January, before the year of fame: growing elsewhere, narrowing, fading. */
-// STUB Task 5
-export const stepAbilitiesYear: (w: World) => void = () => {};
+/** Closes that part, 0..1, of the distance between what they can do and how far they may go. */
+export function learn(w: World, personId: Id, ability: Ability, part: number): void {
+  const abilities = growing(w, personId)?.abilities;
+  if (abilities === undefined) return;
+  const index = ABILITIES.indexOf(ability);
+  const [now, max] = [abilities[index]!, abilities[ABILITIES.length + index]!];
+  abilities[index] = Math.min(max, downToTenThousandths(now + (max - now) * Math.min(1, part)));
+}
+
+/**
+ * A result that shows they may go further than anybody thought: by `raise`, less in the upper
+ * half and hardly at all near the top. So many times in a life, some years apart, whatever the
+ * ability. `share` is how much of the result is theirs. Whether the potential was raised.
+ */
+export function raisePotential(w: World, personId: Id, ability: Ability, share = 1): boolean {
+  const { raise, most, restYears } = w.pack.params.abilities.success;
+  const one = growing(w, personId);
+  if (one === null) return false;
+  const { person, abilities } = one;
+  const { n, day } = person.raises ?? { n: 0, day: null };
+  if (n >= most || (day !== null && yearsBetween(day, w.day) < restYears)) return false;
+  const index = ABILITIES.length + ABILITIES.indexOf(ability);
+  const max = abilities[index]!;
+  const raised = inTenThousandths(max + share * raise * Math.min(1, (1 - max) / 0.5));
+  if (raised <= max) return false;
+  abilities[index] = raised;
+  person.raises = { n: n + 1, day: w.day };
+  return true;
+}
+
+/** The value of the first age not reached yet, or 0 beyond them all. */
+const untilAge = (table: ByAge, age: number) => table.find(([until]) => age < until)?.[1] ?? 0;
+
+/**
+ * Each 1 January, before the year of fame, for whoever has had a post. Those without one now
+ * go on growing while young: people of the game because they work elsewhere, the player less
+ * and not for as long. Then the distance left narrows and, later in life, ability falls. It
+ * draws nothing at random.
+ */
+export function stepAbilitiesYear(w: World): void {
+  const { grows, elsewhereY, playerYoungY, narrowFromAge, narrowY, fallFromAge, fallY } = w.pack.params.abilities;
+  if (!grows) return;
+  // Each on their own: the order does not matter.
+  for (const key in w.persons) {
+    const { id, abilities, birthDay, deathDay, isPlayer } = w.persons[key]!;
+    if (abilities === undefined || deathDay !== null) continue;
+    const age = yearsBetween(birthDay, w.day);
+    if (w.roles[id] === undefined) {
+      const part = untilAge(isPlayer ? playerYoungY : elsewhereY, age);
+      if (part > 0) for (const ability of ABILITIES) learn(w, id, ability, part);
+    }
+    if (age <= narrowFromAge) continue;
+    for (let i = 0; i < ABILITIES.length; i++) {
+      const [now, max] = [abilities[i]!, abilities[ABILITIES.length + i]!];
+      abilities[ABILITIES.length + i] = inTenThousandths(now + (max - now) * (1 - narrowY));
+      if (age > fallFromAge) abilities[i] = inTenThousandths(now * (1 - fallY));
+    }
+  }
+}

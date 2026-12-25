@@ -11,6 +11,7 @@ import { onPlayerProceeds, onPlayerPurchase } from './playerBooks';
 import { chance, rand, randNormal } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
 import { recordStory } from './story';
+import { onSaleOrListing } from './success';
 import { PUBLIC, WORLD } from './types';
 import type { Cents, Company, Id, Motion, World } from './types';
 import { companyOf, mulDiv } from './util';
@@ -57,6 +58,7 @@ export function executeIpo(w: World, companyId: Id): void {
   for (const p of company.history) p.valuation = 0;
   recordStory(w, companyId, 'ipo');
   onCompanyEvent(w, company, 'ipo');
+  onSaleOrListing(w, company, null);
   addNews(w, { kind: 'ipo', companyId, personId: null, data: { price, shares, raised } });
 }
 
@@ -148,7 +150,7 @@ export function tradeListed(
   transfer(w, buyer, seller, amount, 'purchase');
   if (cost > 0) transfer(w, holderId, WORLD, cost, 'costs');
   if (side === 'buy') onPlayerPurchase(w, holderId, companyId, amount + cost);
-  else if (holderId === w.playerId) onPlayerProceeds(w, companyId, 'sale', amount - cost, shares);
+  else if (holderId === w.playerId) onPlayerProceeds(w, companyId, 'sale', amount - cost, shares, PUBLIC);
   transferShares(w, companyId, seller, buyer, shares);
   // A seat follows the stake at once.
   syncBoard(w, company);

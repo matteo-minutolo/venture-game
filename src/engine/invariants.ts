@@ -10,7 +10,7 @@ import { MAX_NET_WORTH_POINTS } from './player';
 import { MAX_STORY } from './story';
 import { attentionOf, compareRoles, rolesOf } from './roles';
 import { escrowExpected } from './rounds';
-import { COURSES, ESCROW, MAX_SCALE, PUBLIC } from './types';
+import { ABILITIES, COURSES, ESCROW, MAX_SCALE, PUBLIC } from './types';
 import type { Board, Company, ExecArea, Id, Motion, Role, RoleKind, SeatKind, World } from './types';
 
 /** The smallest board the game knows. */
@@ -124,10 +124,15 @@ function checkFame(w: World, report: Report): void {
  * written down for whoever has had a post, and for the player, and for the others worked out.
  */
 function checkAbilities(w: World, report: Report): void {
-  const { grows } = w.pack.params.abilities;
-  for (const { id, abilities, flat } of Object.values(w.persons)) {
+  const { grows, success: { most } } = w.pack.params.abilities;
+  const n = ABILITIES.length;
+  for (const { id, abilities, flat, raises } of Object.values(w.persons)) {
     if (abilities !== undefined && flat !== undefined) report(`person ${id}: both one ability for all and five`);
     if (!grows && flat === undefined) report(`person ${id}: no ability in a game where they do not grow`);
+    if (abilities?.some((x, i) => !(x >= 0 && x <= 1) || (i < n && x > abilities[n + i]!))) report(`person ${id}: abilities are ${abilities.join(' ')}`);
+    if (raises !== undefined && (abilities === undefined || !(raises.n >= 1 && raises.n <= most) || raises.day > w.day)) {
+      report(`person ${id}: raised ${raises.n} times, the last on day ${raises.day}`);
+    }
     if (abilities !== undefined || flat !== undefined) continue;
     if (id === w.playerId) report(`person ${id}: the player's abilities are not written`);
     else if (w.roles[id] !== undefined) report(`person ${id}: has a post, and abilities that are not written`);

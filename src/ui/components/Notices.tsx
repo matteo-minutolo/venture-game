@@ -1,8 +1,8 @@
 /** What the player is told while they look at something else: it covers nothing they need and asks for no answer. */
-import { fmtDate, fmtNumber, fmtPctWithArticle } from '../../i18n/format';
+import { fmtDate, fmtNames, fmtNumber, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useStore } from '../store';
-import type { RoundNews, WorkNews } from '../store';
+import type { RoundNews, Screen, WorkNews } from '../store';
 import { CompanyMark } from './CompanyMark';
 import { takenBy } from './JobOffers';
 import { Link } from './Link';
@@ -122,6 +122,64 @@ function Stopped() {
   return isStopped && ` ${jobs.notice.stopped}`;
 }
 
+/** One thing that time has stopped for, in a few words, how many notices it would take, and where it is dealt with. */
+interface Reason {
+  text: string;
+  notices: number;
+  to: Screen;
+}
+
+/** All that time has stopped for and that the player has not looked at yet. */
+function useReasons(opened: RoundNews[]): Reason[] {
+  const { speed, stoppedToDecide, stoppedForRound, stoppedForBid, stoppedForWork, bidNews, offerNews, setbackNews, workNews } = useStore();
+  if (speed !== 0) return [];
+  const { reasons } = t;
+  const about = (words: { one: string; many: string }, list: readonly { companyName: string }[], to: Screen, notices = 1): Reason[] => {
+    const [first] = list;
+    if (first === undefined) return [];
+    const text = list.length === 1 ? fill(words.one, { company: first.companyName }) : fill(words.many, { n: fmtNumber(list.length) });
+    return [{ text, notices, to }];
+  };
+  const lost = workNews.flatMap((n) => (n.kind === 'postLost' && n.stopped ? [n] : []));
+  return [
+    ...(stoppedToDecide ? [{ text: reasons.decision, notices: 1, to: 'decisions' as const }] : []),
+    ...(stoppedForWork ? about(reasons.setback, setbackNews, 'decisions') : []),
+    ...(stoppedForRound ? about(reasons.round, opened, 'decisions') : []),
+    ...(stoppedForWork ? about(reasons.lost, lost, 'career', lost.length) : []),
+    ...(stoppedForWork ? about(reasons.offer, offerNews, 'career') : []),
+    ...(stoppedForBid ? about(reasons.bid, bidNews, 'deals') : []),
+  ];
+}
+
+/** One line for all of them, in place of a notice each that says that time is still. */
+function PauseNotice({ reasons, opened }: { reasons: Reason[]; opened: RoundNews[] }) {
+  const screen = useStore((s) => s.screen);
+  const { dismissNotice, dismissRounds, dismissBids, dismissOffers, dismissSetbacks, dismissWork, setDealsTab } = useStore.getState();
+  const names: Partial<Record<Screen, string>> = { decisions: t.open, career: jobs.toCareer, deals: it.deals.bid.notice.openMany };
+  const follow: Partial<Record<Screen, () => void>> = { decisions: dismissNotice, deals: () => setDealsTab('received') };
+  const dismissAll = () => {
+    dismissNotice();
+    dismissRounds(opened.map((r) => r.roundId));
+    dismissBids();
+    dismissOffers();
+    dismissSetbacks();
+    for (const news of useStore.getState().workNews) if (news.stopped) dismissWork(news.key);
+  };
+  return (
+    <div className="notice" data-testid="pause-notice">
+      <p>{fill(t.pausedFor, { reasons: fmtNames(reasons.map((r) => r.text)) })}</p>
+      {[...new Set(reasons.map((r) => r.to))].filter((to) => to !== screen).map((to) => (
+        <Link key={to} to={to} className="control" onFollow={follow[to]}>
+          {names[to]}
+        </Link>
+      ))}
+      <button type="button" className="plain" onClick={dismissAll}>
+        {t.close}
+      </button>
+    </div>
+  );
+}
+
 /** Tells of the posts just offered. */
 function OfferNotice() {
   const offers = useStore((s) => s.offerNews);
@@ -191,8 +249,9 @@ function workText(news: WorkNews): string {
 }
 
 /** Tells of posts lost, of what companies have answered, and of what they do too much or too little of: nothing to answer. */
-function WorkNotices() {
-  const news = useStore((s) => s.workNews);
+function WorkNotices({ isTogether }: { isTogether: boolean }) {
+  const all = useStore((s) => s.workNews);
+  const news = isTogether ? all.filter((n) => !n.stopped) : all;
   const dismiss = useStore((s) => s.dismissWork);
   const isThere = useStore((s) => s.screen === 'career');
   return news.map((one) => (
@@ -239,17 +298,25 @@ export function Notices() {
   const today = useStore((s) => s.header?.dateIso ?? '');
   const screen = useStore((s) => s.screen);
   const stageOf = (r: RoundNews): Stage => (r.closesIso <= today ? 'closed' : r.stage);
+  // What was told before and has not stopped time now keeps its own notice.
+  const forBid = useStore((s) => s.stoppedForBid);
+  const forWork = useStore((s) => s.stoppedForWork);
+  const opened = news.filter((r) => r.stopped && stageOf(r) === 'opened');
+  const reasons = useReasons(opened);
+  // Each has its own notice unless there would be two or more that say that time is still.
+  const isTogether = reasons.reduce((sum, r) => sum + r.notices, 0) > 1;
   return (
     <div className={`notice-place on-${screen}`} role="status">
       <RulesNotice />
-      {hasDecision && <DecisionNotice />}
-      <BidNotice />
-      <OfferNotice />
-      <SetbackNotice />
-      <WorkNotices />
+      {isTogether && <PauseNotice reasons={reasons} opened={opened} />}
+      {!isTogether && hasDecision && <DecisionNotice />}
+      {!(isTogether && forBid) && <BidNotice />}
+      {!(isTogether && forWork) && <OfferNotice />}
+      {!(isTogether && forWork) && <SetbackNotice />}
+      <WorkNotices isTogether={isTogether} />
       <SeatNotices />
       {(['opened', 'closing', 'closed'] as const).map((stage) => (
-        <RoundNotice key={stage} stage={stage} rounds={news.filter((r) => stageOf(r) === stage)} />
+        <RoundNotice key={stage} stage={stage} rounds={news.filter((r) => stageOf(r) === stage && !(isTogether && opened.includes(r)))} />
       ))}
     </div>
   );

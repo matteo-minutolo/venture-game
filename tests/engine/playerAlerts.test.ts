@@ -427,6 +427,29 @@ describe('the working life of the player', () => {
     expect(alertsOf(w)).toEqual({ stops: false, notices: [] });
   });
 
+  it('offers have a choice of their own: unless the player says otherwise, they stop only who has no post', () => {
+    const { w, c, player } = setup(0);
+    offer(w, mkCompany(w, { ceoId: mkPerson(w).id }));
+    const shown = () => [alertsOf(w).stops, decisionsView(w, player).pauseOnOffers];
+    const choose = (cmd: 'setAutoPause' | 'setOfferPause', on: boolean) => expect(applyCommand(w, { c: cmd, on })).toEqual(OK);
+    expect(shown()).toEqual([true, true]);
+    // The other choice does not count for them.
+    choose('setAutoPause', false);
+    expect(shown()).toEqual([true, true]);
+    choose('setAutoPause', true);
+    choose('setOfferPause', false);
+    expect(shown()).toEqual([false, false]);
+    delete w.settings.pauseOnOffers;
+    appointCeo(w, c, player, 'founded');
+    expect(shown()).toEqual([false, false]);
+    choose('setOfferPause', true);
+    expect(shown()).toEqual([true, true]);
+    expect(deserialize(serialize(w)).settings.pauseOnOffers).toBe(true);
+    expect(applyCommand(w, { c: 'setOfferPause', on: 'yes' as unknown as boolean })).toMatchObject({ ok: false });
+    w.settings.pauseOnOffers = 1 as unknown as boolean;
+    expect(checkInvariants(w).join()).toContain('pauseOnOffers');
+  });
+
   it('a post taken from them stops time and says how; one they leave says nothing', () => {
     const { w, c } = working();
     const gone = structuredClone(w);

@@ -12,7 +12,7 @@ import { Candidates } from './Candidates';
 import { Dialog, ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
 import { AttentionChange } from './JobOffers';
-import { hasOperativePost } from './Mandate';
+import { hasOperativePost, isLeader } from './Mandate';
 import { Panel } from './Panel';
 import { Said } from './Said';
 import './chairDesk.css';
@@ -150,7 +150,7 @@ export function ChairDesk({ view, row, board }: Props) {
   const block = reason === null ? null : it.career.standing[reason];
   return (
     <Panel title={isChair ? t.title : t.seatTitle} className="chair-desk" testId="chair-desk">
-      <p className="quiet">{isChair ? t.lead : t.seatLead}</p>
+      <p className="quiet">{isChair ? t.lead : isLeader(view) ? t.seatLeadHead : t.seatLead}</p>
       {done !== null && <Said text={done} />}
       {isChair && (
         <section>
@@ -158,7 +158,8 @@ export function ChairDesk({ view, row, board }: Props) {
           <Agenda companyId={row.id} items={boardItems(view.openMotions, row.id)} />
         </section>
       )}
-      <Candidates company={row} opening="ceo" block={successorBlock(view)} onDone={setDone} />
+      {/* Who leads it does not look for somebody in their own place: to go, they resign. */}
+      {!isLeader(view) && <Candidates company={row} opening="ceo" block={successorBlock(view)} onDone={setDone} />}
       {isChair && board.blocs.vacant > 0 && <Candidates company={row} opening="director" block={null} onDone={setDone} />}
       <section className="desk-row">
         <div>

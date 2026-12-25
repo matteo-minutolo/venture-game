@@ -136,7 +136,7 @@ const jobs = {
   days: 'Hai {n} giorni: rispondi entro il {date}',
   lastDay: 'Rispondi oggi: da domani non vale più',
   /** After why the post is free: the last day on which they can answer. */
-  kept: 'Fino al {date} il posto è tenuto per te: se non rispondi, l’azienda sceglie qualcun altro.',
+  kept: 'Fino al {date} il posto è tenuto per te: se non rispondi, l’azienda sceglie qualcun altro e per un anno non ti cerca più.',
   whyFree,
   gives: 'Che cosa ti dà',
   gross: 'Al mese, prima delle tasse',
@@ -189,7 +189,7 @@ const jobs = {
     chair: 'Hai accettato: ora il consiglio di {company} vota se farti presiedere.',
   },
   refuseConfirm: 'Rifiuti l’offerta?',
-  refuseText: '{role} in {company}: l’azienda sceglierà qualcun altro.',
+  refuseText: '{role} in {company}: l’azienda sceglierà qualcun altro. Per un anno non ti cercherà più, e tu non potrai chiederle un posto.',
   refused: 'Hai detto di no a {company}.',
   gone: 'Questa offerta non c’è più: è scaduta, o l’azienda ha cambiato idea.',
   pay: {

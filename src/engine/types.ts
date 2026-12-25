@@ -803,13 +803,15 @@ export interface Identities {
 
 /** What the player has chosen about how the game runs; the engine itself does not use it. */
 export interface Settings {
-  /** Whether time stops for a vote, or for a funding round, in a company of the player. */
+  /** Whether time stops for a vote, a funding round, a bid, a setback or a post lost. */
   autoPauseOnDecision: boolean;
   /**
    * The part of a company, 0..1, from which it does. What ends or transforms a
    * holding stops time whatever its size.
    */
   pauseThreshold: number;
+  /** The same for offers of work; as long as the player has not said, it is so while they have no post (see `pausesForOffers`). */
+  pauseOnOffers?: boolean;
 }
 
 /** The threshold of a new game. */
@@ -889,6 +891,7 @@ export type Command =
   | MandateCommand
   | SetbackCommand
   | { c: 'setAutoPause'; on: boolean }
+  | { c: 'setOfferPause'; on: boolean }
   | { c: 'setPauseThreshold'; stake: number };
 
 export type ErrorCode =

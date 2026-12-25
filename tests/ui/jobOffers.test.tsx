@@ -393,7 +393,7 @@ describe('what is told while the days pass', () => {
       companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rules: RULES, character: character(), career: CAREER, portfolio: [],
       overview: { netWorthSeries: [], pending: [], pendingRounds: [], news: [], warnings: [] },
       deals: { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [], bids: [] },
-      decisions: { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0.01 },
+      decisions: { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0.01, pauseOnOffers: true },
       company: companyView(),
     };
     vi.stubGlobal('Worker', FakeWorker);
@@ -454,6 +454,31 @@ describe('what is told while the days pass', () => {
     fireEvent.click(within(notice).getByRole('link', { name: 'Apri Decisioni' }));
     expect(useStore.getState().screen).toBe('decisions');
     expect(screen.queryByTestId('setback-notice')).toBeNull();
+  });
+
+  test('several things that have stopped time are one line, which leads to each', async () => {
+    const w = await play();
+    const setback: TickNotice = { kind: 'setback', setbacks: [{ setbackId: 7, companyId: 20, companyName: 'Alfa' }] };
+    await tick(w, true, [{ kind: 'decision' }, setback, offered],
+      { ...HEADER, day: 1, pendingDecisions: 3, pendingSetbackIds: [7], pendingOfferIds: [900] });
+    const notice = screen.getByTestId('pause-notice');
+    expect(said(notice)).toContain('Il gioco è in pausa: una decisione da prendere, un imprevisto in Alfa e un’offerta di lavoro da Delta.');
+    for (const id of ['decision-notice', 'setback-notice', 'offer-notice']) expect(screen.queryByTestId(id)).toBeNull();
+    await act(async () => fireEvent.click(within(notice).getByRole('link', { name: 'Apri Decisioni' })));
+    // What is dealt with elsewhere is still told.
+    expect(said(screen.getByTestId('offer-notice'))).toContain('Delta ti offre un incarico');
+    expect(screen.queryByTestId('pause-notice')).toBeNull();
+  });
+
+  test('the one line is closed at once, and time goes on', async () => {
+    const w = await play();
+    await tick(w, true, [lost, offered]);
+    const notice = screen.getByTestId('pause-notice');
+    expect(said(notice)).toContain('un incarico perso in Alfa e un’offerta di lavoro da Delta');
+    await act(async () => fireEvent.click(within(notice).getByRole('button', { name: 'Chiudi' })));
+    expect(screen.queryAllByTestId(/^(pause|work|offer)-notice$/)).toEqual([]);
+    await act(async () => useStore.getState().togglePause());
+    expect(useStore.getState().speed).toBe(30);
   });
 
   test('a post lost stops time and stays until they go on; one they left themself does neither', async () => {

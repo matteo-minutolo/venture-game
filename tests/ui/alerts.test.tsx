@@ -18,7 +18,7 @@ const BETA: RoundAlert = { roundId: 6, companyId: 21, companyName: 'Beta', close
 
 function decisions(change: Partial<DecisionsView>): void {
   FakeWorker.answers.decisions = {
-    open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0.01, ...change,
+    open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0.01, pauseOnOffers: true, ...change,
   };
 }
 
@@ -79,11 +79,13 @@ describe('when a company of the player opens a round', () => {
     expect(notice()).toBeNull();
   });
 
-  test('a vote of the same day has its own notice', async () => {
+  test('with a vote of the same day there is one line for both, until one of them is over', async () => {
     const worker = await play('market');
     await tick(worker, true, [{ kind: 'decision' }, opened(ALFA)], { ...PENDING, pendingDecisions: 2 });
-    expect(screen.getByTestId('decision-notice')).toBeTruthy();
-    expect(notice()).toBeTruthy();
+    expect(screen.getByTestId('pause-notice').querySelector('p')!.textContent)
+      .toBe('Il gioco è in pausa: una decisione da prendere e un aumento di capitale in Alfa.');
+    expect(screen.getAllByRole('link', { name: 'Apri Decisioni' })).toHaveLength(1);
+    expect([screen.queryByTestId('decision-notice'), notice()]).toEqual([null, null]);
     // The vote is over, the round is not.
     await tick(worker, false);
     expect(screen.queryByTestId('decision-notice')).toBeNull();
@@ -285,7 +287,7 @@ describe('the choice of when to stop', () => {
   test('covers decisions and rounds, from a stake the player chooses', async () => {
     const worker = await play('decisions');
     const box = screen.getByLabelText<HTMLInputElement>(
-      'Metti in pausa per decisioni, aumenti di capitale, imprevisti e offerte di lavoro');
+      'Metti in pausa per decisioni, aumenti di capitale e imprevisti');
     expect(box.checked).toBe(true);
     const choice = within(screen.getByRole('group', { name: 'Fermati' }));
     expect(choice.getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')]))

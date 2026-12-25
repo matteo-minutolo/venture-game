@@ -182,7 +182,7 @@ function chairedAgendas(board: MotionView[]): [Id, MotionView[]][] {
 const THRESHOLDS = Object.entries(t.thresholds).map(([value, label]) => ({ value, label }));
 
 /** When time stops by itself. */
-function PauseSettings({ on, threshold }: { on: boolean; threshold: number }) {
+function PauseSettings({ on, threshold, onOffers }: { on: boolean; threshold: number; onOffers: boolean }) {
   const run = useStore((s) => s.run);
   return (
     <div className="pause-settings">
@@ -207,6 +207,15 @@ function PauseSettings({ on, threshold }: { on: boolean; threshold: number }) {
           />
         </div>
       )}
+      <label className="check" title={t.pauseOnOffersHelp}>
+        <input
+          type="checkbox"
+          checked={onOffers}
+          onChange={(e) => void run({ c: 'setOfferPause', on: e.target.checked })}
+          onClick={(e) => e.detail > 0 && e.currentTarget.blur()}
+        />
+        {t.pauseOnOffers}
+      </label>
     </div>
   );
 }
@@ -217,7 +226,7 @@ export function Decisions() {
   if (answer === null) {
     return <section className="screen page">{failed && <p className="empty">{it.common.failed}</p>}</section>;
   }
-  const { open, board, asked, agenda, rounds, setbacks, challenges, autoPauseOnDecision, pauseThreshold } = answer.value;
+  const { open, board, asked, agenda, rounds, setbacks, challenges, autoPauseOnDecision, pauseThreshold, pauseOnOffers } = answer.value;
   const recent = grouped(answer.value.recent);
   // A dividend the board has not met about yet cannot be voted: it is not among those voted together.
   const votable = [...board, ...open].filter((m) => !m.waitsForMeeting);
@@ -228,7 +237,7 @@ export function Decisions() {
           <h1>{t.title}</h1>
           <p className="quiet">{t.lead}</p>
         </div>
-        <PauseSettings on={autoPauseOnDecision} threshold={pauseThreshold} />
+        <PauseSettings on={autoPauseOnDecision} threshold={pauseThreshold} onOffers={pauseOnOffers} />
       </header>
       {/* First, for nobody else answers them, and they do not wait long. */}
       <Setbacks cards={setbacks}>{challenges.length > 0 && <Challenges challenges={challenges} />}</Setbacks>

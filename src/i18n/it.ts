@@ -1324,12 +1324,14 @@ export const it = {
   decisions: {
     title: 'Decisioni',
     lead: 'Imprevisti, votazioni e aumenti di capitale nelle aziende dove hai una quota o un incarico.',
-    autoPause: 'Metti in pausa per decisioni, aumenti di capitale, imprevisti e offerte di lavoro',
+    autoPause: 'Metti in pausa per decisioni, aumenti di capitale e imprevisti',
+    pauseOnOffers: 'Metti in pausa per le offerte di lavoro',
+    pauseOnOffersHelp: 'Finché non scegli tu, è acceso solo quando non hai nessun incarico.',
     threshold: 'Fermati',
     /** By the least stake for which time stops. */
     thresholds: { '0': 'sempre', '0.01': 'con almeno l’1%', '0.1': 'con almeno il 10%' },
     thresholdHelp:
-      'È la tua quota nell’azienda. Vendita, liquidazione, quotazione, offerte per le tue azioni, imprevisti, offerte di lavoro e incarichi persi fermano sempre il gioco; quello che non lo ferma lo trovi comunque qui.',
+      'È la tua quota nell’azienda. Vendita, liquidazione, quotazione, offerte per le tue azioni, imprevisti e incarichi persi fermano sempre il gioco; quello che non lo ferma lo trovi comunque qui.',
     rounds: 'Aumenti di capitale nelle tue aziende',
     roundsLead: 'Se non sottoscrivi la tua parte, la tua quota diventa più piccola.',
     myPart: 'La tua parte: {amount}',
@@ -1367,6 +1369,16 @@ export const it = {
       failed: '{why} Voti registrati: {done} su {n}.',
     },
     paused: 'Il gioco è in pausa: c’è una decisione da prendere',
+    /** Where several things have stopped it together. */
+    pausedFor: 'Il gioco è in pausa: {reasons}.',
+    reasons: {
+      decision: 'una decisione da prendere',
+      round: { one: 'un aumento di capitale in {company}', many: '{n} aumenti di capitale' },
+      bid: { one: 'un’offerta per le tue azioni di {company}', many: '{n} offerte per le tue azioni' },
+      offer: { one: 'un’offerta di lavoro da {company}', many: '{n} offerte di lavoro' },
+      setback: { one: 'un imprevisto in {company}', many: '{n} imprevisti' },
+      lost: { one: 'un incarico perso in {company}', many: '{n} incarichi persi' },
+    },
     seatNotice: {
       gained: 'Hai ottenuto un posto nel consiglio di {company}.',
       more: 'Hai più posti nel consiglio di {company}: ora sono {seats}.',

@@ -10,7 +10,7 @@ import { accessOf, estimate, isInside, stars } from '../knowledge';
 import { dividendDue, dividendPerShare } from '../lifecycle';
 import { personName } from '../people';
 import { askedOf, dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from '../proposals';
-import { rolesOf } from '../roles';
+import { pausesForOffers, rolesOf } from '../roles';
 import { defOf, riskWord, shownOrder, subjectOf, sureCostOf } from '../setbacks';
 import { personRef } from '../teamViews';
 import { COURSES } from '../types';
@@ -345,7 +345,7 @@ function challengeViews(w: World, obs: Id): ChallengeView[] {
  * companies about to be overtaken that wait for them.
  */
 export function decisionsView(w: World, obs: Id): DecisionsView {
-  const settings = { ...w.settings };
+  const settings = { ...w.settings, pauseOnOffers: pausesForOffers(w) };
   if (stateOf(w, obs) === null) return { open: [], board: [], asked: [], agenda: [], recent: [], rounds: [], setbacks: [], challenges: [], ...settings };
   const mine = openMotionsOf(w, obs);
   const open = mine.filter((m) => m.body === 'assembly')

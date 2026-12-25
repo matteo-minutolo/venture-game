@@ -980,6 +980,8 @@ export interface DecisionsView {
   challenges: ChallengeView[];
   /** Whether time stops when a decision reaches the player, and from which stake. */
   autoPauseOnDecision: boolean;
+  /** Whether it does for an offer of work. */
+  pauseOnOffers: boolean;
   pauseThreshold: number;
 }
 

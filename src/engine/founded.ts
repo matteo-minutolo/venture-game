@@ -4,6 +4,7 @@
  */
 import { addMonths } from './calendar';
 import type { Cents, Company, Day, FoundedCompany, Id, World } from './types';
+import { mulDiv } from './util';
 
 /** What is kept of a company for having been founded by the player; null if it was not. */
 export const foundedOf = (w: World, companyId: Id): FoundedCompany | null => w.player?.founded?.[companyId] ?? null;
@@ -31,11 +32,43 @@ export function trimPool(w: World, companyId: Id, held: number): void {
   if (founded.pool <= 0) delete founded.pool;
 }
 
+/** What that holder has paid for shares of a company the player founded, and how many; null if they paid for none they still have. */
+export const paidBy = (w: World, companyId: Id, holderId: Id): { shares: number; paid: Cents } | null =>
+  foundedOf(w, companyId)?.payers?.[holderId] ?? null;
+
+/** To be told of shares that somebody other than the player has just paid for. */
+export function notePaid(w: World, companyId: Id, holderId: Id, shares: number, paid: Cents): void {
+  const founded = foundedOf(w, companyId);
+  if (founded === null || holderId === w.playerId || shares === 0) return;
+  const before = paidBy(w, companyId, holderId) ?? { shares: 0, paid: 0 };
+  (founded.payers ??= {})[holderId] = { shares: before.shares + shares, paid: before.paid + paid };
+}
+
+/** To be told by `captable.ts` that so many shares have left a holder, for another or for nobody: those they paid for go first, with what they cost. */
+export function movePaid(w: World, companyId: Id, from: Id, to: Id | null, shares: number): void {
+  const [founded, had] = [foundedOf(w, companyId), paidBy(w, companyId, from)];
+  if (founded === null || had === null) return;
+  const moved = Math.min(shares, had.shares);
+  const cost = mulDiv(had.paid, moved, had.shares).quotient;
+  if (moved === had.shares) delete founded.payers![from];
+  else founded.payers![from] = { shares: had.shares - moved, paid: had.paid - cost };
+  if (to !== null) notePaid(w, companyId, to, moved, cost);
+  if (Object.keys(founded.payers!).length === 0) delete founded.payers;
+}
+
+/** The most that anybody else has paid on average for a share they still have; 0 if nobody has paid. */
+export function dearestPaid(w: World, companyId: Id): Cents {
+  const payers = Object.values(foundedOf(w, companyId)?.payers ?? {});
+  return payers.reduce((most, { shares, paid }) => Math.max(most, Math.ceil(paid / shares)), 0);
+}
+
 /** The company is no more: nothing of it is left to give. */
 export function keepNothing(w: World, companyId: Id): void {
   const founded = foundedOf(w, companyId);
   if (founded === null) return;
   delete founded.pool;
+  delete founded.payers;
+  delete founded.toldOfCash;
   if (founded.lead !== undefined) delete founded.lead.sharesDue;
 }
 

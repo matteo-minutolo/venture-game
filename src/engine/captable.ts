@@ -4,7 +4,7 @@
  * started) are only ever changed here, together.
  * Holders with no shares and holders with no companies have no entry at all.
  */
-import { foundedOf, keepNothing, trimPool } from './founded';
+import { foundedOf, keepNothing, movePaid, trimPool } from './founded';
 import type { Company, Id, World } from './types';
 import { companyOf, insertAscending } from './util';
 
@@ -53,6 +53,7 @@ export function transferShares(w: World, companyId: Id, from: Id, to: Id, n: num
   const heldByTo = company.shares[to] ?? 0;
   if (heldByTo === 0) addToIndex(w, to, companyId);
   company.shares[to] = heldByTo + n;
+  movePaid(w, companyId, from, to, n);
   if (from === w.playerId) trimPool(w, companyId, held - n);
 }
 
@@ -72,6 +73,7 @@ export function multiplyShares(w: World, companyId: Id, ratio: number): void {
   for (const right of company.board?.investorRights ?? []) right.shares *= ratio;
   const founded = foundedOf(w, companyId);
   if (founded?.pool !== undefined) founded.pool *= ratio;
+  for (const payer of Object.values(founded?.payers ?? {})) payer.shares *= ratio;
   if (founded?.lead?.sharesDue !== undefined) founded.lead.sharesDue *= ratio;
 }
 
@@ -86,6 +88,7 @@ export function returnShares(w: World, companyId: Id, holderId: Id, n: number): 
     removeFromIndex(w, holderId, companyId);
   } else company.shares[holderId] = held - n;
   company.sharesOutstanding -= n;
+  movePaid(w, companyId, holderId, null, n);
   if (holderId === w.playerId) trimPool(w, companyId, held - n);
 }
 

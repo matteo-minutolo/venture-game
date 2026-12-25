@@ -1,5 +1,6 @@
 /** What protects the game from who founds: pay, shares given, votes, offers, rounds. */
 import { describe, expect, it } from 'vitest';
+import { notePaid } from '../../src/engine/founded';
 import { issueShares, multiplyShares } from '../../src/engine/captable';
 import { stepCompanyMonth } from '../../src/engine/financials';
 import { stepFoundingDay } from '../../src/engine/founding';
@@ -154,12 +155,16 @@ it('the founder who leads pays themself nothing while it is an idea, and afterwa
 });
 
 /** Company led by nobody in particular, whose shares are these; the player proposes to close it and says yes. */
-function closing(shares: (w: World) => [Id, number][], changes: (w: World, c: Company) => void = () => {}) {
+function closing(shares: (w: World) => [Id, number, number?][], changes: (w: World, c: Company) => void = () => {}) {
   const { w, c } = game();
   const held = c.shares[me(w)]!;
   delete kept(w, c).pool;
   const gone = c.shares[c.ceoId]!;
-  for (const [id, n] of shares(w)) issueShares(w, c.id, id, n);
+  // In a round, unless said otherwise, at more than what is left will ever give them back.
+  for (const [id, n, paid = 1_000_00] of shares(w)) {
+    issueShares(w, c.id, id, n);
+    notePaid(w, c.id, id, n, n * paid);
+  }
   // Sold and lost a lot: not worth its cash to anybody.
   kept(w, c).worked = 0;
   changes(w, c);
@@ -184,10 +189,10 @@ describe('closing a company where others have a part', () => {
     expect(w.companies[c.id]).toBeDefined();
   });
 
-  it('it is closed if most of the others agree, or are paid what they think their shares are worth', () => {
-    const { w, c, motion } = closing((x) => [[person(x), 1_000]], (x, y) => { y.quality = 0.02; kept(x, y).worked = 0; });
+  it('it is closed if the others have back what they paid', () => {
+    const { w, c, motion } = closing((x) => [[person(x), 1_000, 1]]);
     applyCommand(w, { c: 'castVote', motionId: motion.id, vote: 'yes' });
-    for (let i = 0; i < 40 && motion.status === 'open'; i++) advanceDay(w);
+    for (let i = 0; i < 40 && w.companies[c.id] !== undefined; i++) advanceDay(w);
     expect(motion.status).toBe('passed');
     expect(w.companies[c.id]).toBeUndefined();
   });
@@ -213,6 +218,7 @@ describe('closing a company where others have a part', () => {
     runDays(w, w.pack.params.motionDays);
     expect(theirs.status).toBe('passed');
     const mine = game();
+    delete mine.w.player!.founded![mine.c.id];
     issueShares(mine.w, mine.c.id, PUBLIC, 5_000);
     const asked = openMotion(mine.w, mine.c.id, 'liquidation', me(mine.w));
     for (const id of [mine.c.ceoId, me(mine.w)]) asked.votes[id] = 'yes';

@@ -113,6 +113,10 @@ La prova lunga guarda la partita di mezzo dei primi 20 mondi: 0,96, contro un ob
 
 Ci eravamo dati al massimo il 3% in più, in un mondo di 160 anni. **Non ci siamo.** Nel mondo della prova lunga sono 25,3 MB contro 21,0: il 20% in più. In tre mondi ridotti il 9% in più, quasi tutto perché ci sono il 12% di aziende in più; il resto sono le capacità scritte per ogni persona (da 117 a 165 caratteri a testa). Si può scriverle in modo più corto: da fare prima della taratura completa.
 
+## La velocità
+
+Rispetto alla versione pubblicata, sulla stessa macchina: dieci anni di gioco 1,06 volte il tempo di prima, un anno di un mondo 25 volte più grande 1,09. Creare un mondo nuovo 1,12 volte (2,4 secondi invece di 2,1): poco oltre l'1,10 che ci eravamo dati. È una misura sola, e due giri uguali differiscono fino all'11%.
+
 ## Per la taratura completa
 
 1. Investire a caso: ripartire dal margine degli investitori e dalla spinta delle espansioni.

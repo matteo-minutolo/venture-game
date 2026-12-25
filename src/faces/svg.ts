@@ -1,0 +1,50 @@
+/** Writes a drawing as SVG. Only numbers and colours of ours go in it: no text from outside. */
+import { GRAIN } from './shapes';
+import type { Drawing, Paint } from './shapes';
+
+function nameOf(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = (Math.imul(h, 33) ^ text.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
+/** What goes inside the <svg>. Names inside come from what they stand for: the same twice on a page is the same thing. */
+export function markup(drawing: Drawing): string {
+  let defs = '';
+  const made = new Set<string>();
+  const define = (body: string, wrap: (id: string) => string): string => {
+    const id = `f${nameOf(body)}`;
+    if (!made.has(id)) {
+      made.add(id);
+      defs += wrap(id);
+    }
+    return `url(#${id})`;
+  };
+  const paint = (p: Paint): string => {
+    if (typeof p === 'string') return p;
+    const stops = p.stops.map(([at, colour, opacity]) => `<stop offset="${at}" stop-color="${colour}"${opacity === undefined ? '' : ` stop-opacity="${opacity}"`}/>`).join('');
+    const r = (x: number) => Math.round(x * GRAIN);
+    if (p.round !== undefined) {
+      const [cx, cy, rx, ry] = p.round;
+      const where = `gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(${r(cx)} ${r(cy)}) scale(${r(rx)} ${r(ry)})"`;
+      return define(stops + where, (id) => `<radialGradient id="${id}" ${where}>${stops}</radialGradient>`);
+    }
+    const [x1, y1, x2, y2] = p.line ?? [0, 0, 0, 1];
+    const where = `gradientUnits="userSpaceOnUse" x1="${r(x1)}" y1="${r(y1)}" x2="${r(x2)}" y2="${r(y2)}"`;
+    return define(stops + where, (id) => `<linearGradient id="${id}" ${where}>${stops}</linearGradient>`);
+  };
+  const write = (all: Drawing): string => all.map((item) => {
+    if ('shapes' in item) {
+      const inside = write(item.shapes);
+      if (inside === '') return '';
+      const cut = item.clip === undefined ? '' : ` clip-path="${define(item.clip, (id) => `<clipPath id="${id}"><path d="${item.clip}"/></clipPath>`)}"`;
+      const turn = item.turn === undefined ? '' : ` transform="rotate(${[item.turn[0].toFixed(2), ...item.turn.slice(1).map((x) => Math.round(x * GRAIN))].join(' ')})"`;
+      return `<g${cut}${turn}>${inside}</g>`;
+    }
+    if (item.d === '') return '';
+    const { d, fill, stroke, width, opacity } = item;
+    return `<path d="${d}" fill="${fill === undefined ? 'none' : paint(fill)}"${stroke === undefined ? '' : ` stroke="${stroke}" stroke-width="${Math.round((width ?? 1) * GRAIN)}" stroke-linecap="round" stroke-linejoin="round"`}${opacity === undefined ? '' : ` opacity="${Math.round(opacity * 100) / 100}"`}/>`;
+  }).join('');
+  const body = write(drawing);
+  return `${defs === '' ? '' : `<defs>${defs}</defs>`}${body}`;
+}

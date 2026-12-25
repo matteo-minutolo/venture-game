@@ -264,7 +264,7 @@ export interface Company {
   lastRoundId: Id | null;
   /** Something new is coming for its customers, or has overtaken it; absent otherwise (kept by longRun.ts). */
   challenge?: Challenge;
-  /** What setbacks have left behind and is still felt; absent if nothing (kept by setbacks.ts). */
+  /** What setbacks have left behind and is still felt; absent until the first of them, then empty if nothing (kept by setbacks.ts). */
   effects?: LastingEffect[];
   /** Last 120 months. */
   history: MonthPoint[];

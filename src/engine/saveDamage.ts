@@ -89,7 +89,7 @@ const MOST_EFFECT_DAYS = 31 * (EFFECT_BOUNDS.months + 1);
 
 /** What setbacks have left behind in a company: the month reads it all. */
 function effectsDamage(what: string, effects: unknown, today: number, problems: string[], numbers: Numbers): void {
-  if (!Array.isArray(effects) || effects.length === 0) {
+  if (!Array.isArray(effects)) {
     problems.push(`${what}: not a list of something`);
     return;
   }

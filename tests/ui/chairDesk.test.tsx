@@ -349,7 +349,7 @@ describe('the block on trades of who has a post', () => {
 
   test('gives the reason of an open decision for what it is, and says what must happen first', async () => {
     await page(listed(COMPANY_BLOCKED_BY_ITEM));
-    expectBlocked('Compra', 'C’è una decisione aperta di cui sei al corrente');
+    expectBlocked('Compra', 'Il consiglio ha una decisione aperta');
     expect(screen.getByTestId('trading-block').textContent).toContain('Potrai farlo quando sarà chiusa');
     expect(screen.getByTestId('trading-block').textContent).not.toMatch(/superata|\d{4}/);
   });

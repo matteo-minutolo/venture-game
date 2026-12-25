@@ -109,7 +109,15 @@ export function clearCompanyRoles(w: World, c: Company): void {
 
 const HARD_STAGES: readonly Stage[] = ['idea', 'seed', 'early'];
 
-const yearStart = (day: Day): Day => dayFromIso(`${ymd(day).y}-01-01`);
+/** The first of January of each year asked about so far: a few, asked for thousands of times. */
+const yearStarts = new Map<number, Day>();
+
+function yearStart(day: Day): Day {
+  const { y } = ymd(day);
+  let start = yearStarts.get(y);
+  if (start === undefined) yearStarts.set(y, start = dayFromIso(`${y}-01-01`));
+  return start;
+}
 
 /** What a post teaches in one ability in a year at it: a part of the distance left, since a day. */
 interface Lesson {
@@ -176,6 +184,7 @@ function taughtBy(lessons: readonly Lesson[], w: World, ability: Ability, from: 
   const { ceo, cLevel, hard } = w.pack.params.abilities.experienceY;
   const most = ability === 'lead' ? ceo : cLevel;
   const about = lessons.filter((one) => one.ability === ability && one.since < w.day);
+  if (about.length === 0) return 0;
   const starts = [...new Set(about.map(({ since }) => Math.max(from, since)))].sort((a, b) => a - b);
   let sum = 0;
   starts.forEach((start, i) => {

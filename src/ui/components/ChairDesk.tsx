@@ -1,6 +1,7 @@
 /** What the player can do from their own seat on a board: a little as a director, more as its Chair. */
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { CompanyRow, CompanyView, GovernanceView, SeatView } from '../../engine/viewTypes';
+import { fmtDate } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useSaidToday } from '../useSaidToday';
 import { Agenda, boardItems } from './Agenda';
@@ -43,7 +44,18 @@ function leavingChair(company: CompanyRow): Proposal {
   };
 }
 
-function leavingSeat(company: CompanyRow, { kind, isChair }: SeatView): Proposal {
+/** Whether they will be able to trade its shares once they have left the seat, and if not until when. */
+function tradesOnceLeft(then: CompanyView['ifSeatLeft']): string {
+  const { trades } = t.post;
+  if (then === null) return '';
+  const { block, open } = then;
+  if (block === null) {
+    return open === null ? trades.free : fill(trades.open, { until: fmtDate(open.untilIso), again: fmtDate(open.againIso) });
+  }
+  return !block.left || block.dayIso === null ? trades.otherPost : fill(trades[block.why], { date: fmtDate(block.dayIso) });
+}
+
+function leavingSeat(company: CompanyRow, { kind, isChair }: SeatView, then: CompanyView['ifSeatLeft']): Proposal {
   return {
     title: t.post.leaveSeatConfirm,
     text: [
@@ -52,11 +64,25 @@ function leavingSeat(company: CompanyRow, { kind, isChair }: SeatView): Proposal
       kind === 'independent' ? t.post.vacant : t.post.delegate,
     ].filter(Boolean).join(' '),
     facts: [],
-    note: t.post.leaveSeatNote,
+    note: `${t.post.leaveSeatNote} ${tradesOnceLeft(then)}`.trim(),
     command: { c: 'leaveSeat', companyId: company.id, what: 'seat' },
     quiet: true,
     done: t.post.leaveSeatDone,
   };
+}
+
+/**
+ * What was just done. The keyboard goes there: the button that did it may be gone, or no longer
+ * be one that can be pressed.
+ */
+function Said({ text }: { text: string }) {
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => line.current?.focus(), [text]);
+  return (
+    <p ref={line} className="done" role="status" tabIndex={-1}>
+      {text}
+    </p>
+  );
 }
 
 interface Props {
@@ -72,11 +98,7 @@ export function ChairDesk({ view, row, board }: Props) {
   const me = board.seats.find((seat) => seat.isMe);
   // What was just done may be to leave: that is still said where the desk was.
   if (me === undefined) {
-    return done === null ? null : (
-      <p className="done" role="status">
-        {done}
-      </p>
-    );
+    return done === null ? null : <Said text={done} />;
   }
   const { isChair } = me;
   const reason = view.governance?.standing?.reason ?? null;
@@ -84,11 +106,7 @@ export function ChairDesk({ view, row, board }: Props) {
   return (
     <Panel title={isChair ? t.title : t.seatTitle} className="chair-desk" testId="chair-desk">
       <p className="quiet">{isChair ? t.lead : t.seatLead}</p>
-      {done !== null && (
-        <p className="done" role="status">
-          {done}
-        </p>
-      )}
+      {done !== null && <Said text={done} />}
       {isChair && (
         <section>
           <h3>{t.agenda.title}</h3>
@@ -112,7 +130,7 @@ export function ChairDesk({ view, row, board }: Props) {
           ) : (
             <ProposalButton label={t.post.stand} describedBy={id} disabled={block !== null} proposal={standing(row)} onDone={setDone} />
           )}
-          <ProposalButton label={t.post.leaveSeat} proposal={leavingSeat(row, me)} onDone={setDone} />
+          <ProposalButton label={t.post.leaveSeat} proposal={leavingSeat(row, me, view.ifSeatLeft)} onDone={setDone} />
         </div>
       </section>
     </Panel>

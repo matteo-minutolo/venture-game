@@ -375,7 +375,7 @@ const errors: Record<
   notFound: 'L’azienda o l’operazione non esiste più.',
   notAllowed: 'Questa operazione non è possibile.',
   buyerShort: 'Chi compra non ha abbastanza soldi per tutte queste azioni.',
-  insiderPeriod: 'Hai, o hai appena lasciato, un incarico in questa azienda: in questo momento non puoi comprarne o venderne le azioni, né cambiare quello che hai già sottoscritto.',
+  insiderPeriod: 'Hai, o hai appena lasciato, un incarico in questa azienda: in questo momento non puoi comprarne o venderne le azioni. In un aumento di capitale puoi sottoscrivere al massimo la tua parte, e non puoi ridurre o ritirare quello che hai già messo.',
   tooLate: 'È tardi per rinviare questo punto: il consiglio lo sta già votando.',
   alreadyDeferred: 'Questo punto è già stato rinviato una volta: non si può rinviare ancora.',
   protected:
@@ -633,6 +633,11 @@ const boardPreview = {
   /** Said to who has no seat there: whether it is voting is not theirs to know. */
   ifVoting: 'Se il consiglio sta votando, il cambiamento arriva a votazione chiusa.',
   none: 'Nessun consiglio',
+  /** What a seat would keep them from, said before they buy up to it. */
+  limits: {
+    window: 'Se entri in consiglio, potrai comprare e vendere queste azioni solo nei primi 30 giorni di ogni trimestre, e mai mentre il consiglio ha una decisione aperta. Può valere da subito.',
+    atRisk: 'Questa azienda potrebbe essere superata da un’altra. Se entri in consiglio, non potrai comprarne le azioni né metterle in vendita finché non si sa se sarà superata.',
+  },
   mine: 'Tuoi: {n}',
   seat: { founders: 'fondatori', investors: 'investitori', independent: 'indipendente', vacant: 'da assegnare', mine: 'tuo' },
 } as const;
@@ -1005,6 +1010,11 @@ export const it = {
       'Se le richieste superano l’offerta, ricevi solo una parte; se l’aumento non raggiunge {part} dell’obiettivo, fallisce e riprendi i soldi.',
     roundNote:
       'I soldi vengono messi da parte subito. Se le richieste sono troppe ricevi meno azioni e il resto torna in cassa; se l’aumento fallisce torna tutto.',
+    /** For who has, or has just left, a post there that keeps them from trading. */
+    partOnly: 'Puoi però sottoscrivere la tua parte, fino a {amount}: così la tua quota non scende. Finché dura questo limite non potrai ridurla né ritirarla.',
+    abovePart: 'Per il tuo incarico ora puoi sottoscrivere al massimo la tua parte: {amount}.',
+    belowCommitted: 'Per il tuo incarico ora non puoi ridurre quello che hai già sottoscritto: {amount}.',
+    partNote: 'Finché dura il limite del tuo incarico non potrai ritirare i soldi.',
     aboveTarget: 'L’azienda cerca soltanto {target}.',
     belowTicket: 'L’ingresso minimo è {min}.',
     belowTicketHolder: 'L’ingresso minimo è {min}, oppure fino a {preemption} come socio.',
@@ -1202,6 +1212,8 @@ export const it = {
     tabs: 'Tipo di operazione',
     rounds: 'Aumenti aperti ({n})',
     subscriptions: 'Tue sottoscrizioni ({n})',
+    /** Said where one cannot be taken back. */
+    held: 'Per un incarico che hai, o hai appena lasciato, alcune sottoscrizioni ora non si possono ritirare: la scheda dell’azienda dice perché.',
     offers: 'Tue offerte ({n})',
     received: 'Offerte ricevute ({n})',
     listings: 'Tue vendite ({n})',
@@ -1289,6 +1301,8 @@ export const it = {
     rounds: 'Aumenti di capitale nelle tue aziende',
     roundsLead: 'Se non sottoscrivi la tua parte, la tua quota diventa più piccola.',
     myPart: 'La tua parte: {amount}',
+    /** Where a post keeps them from trading. */
+    onlyMyPart: 'Per il tuo incarico ora non puoi sottoscrivere di più.',
     closesOn: 'si chiude il {date}, {left}',
     toRound: 'Vedi e sottoscrivi',
     newRules:

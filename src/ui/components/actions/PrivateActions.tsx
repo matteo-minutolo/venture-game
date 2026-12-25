@@ -119,7 +119,7 @@ export function OfferAction({ view, row, position, rules, fresh, onDone }: Actio
           onDone={onDone}
         />
       )}
-      {block !== null && <TradingBlock block={block} submit={t.offer} />}
+      {block !== null && <TradingBlock block={block} isListed={false} submit={t.offer} />}
       {block === null && view.dealFrozen && <Frozen />}
       {block === null && !view.dealFrozen && (free.length > 0 || lost !== null) && (
         <ActionForm
@@ -238,7 +238,7 @@ export function ListingAction({ view, row, position, rules, fresh, onDone }: Act
           onDone={onDone}
         />
       )}
-      {block !== null && <TradingBlock block={block} submit={t.list} />}
+      {block !== null && <TradingBlock block={block} isListed={false} submit={t.list} />}
       {block === null && view.dealFrozen && <Frozen />}
       {block === null && !view.dealFrozen && free > 0 && (
         <ActionForm

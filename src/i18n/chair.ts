@@ -71,10 +71,19 @@ export const chair = {
     leaveSeatConfirm: 'Lasci il consiglio?',
     leaveSeatText: 'Non siederai più nel consiglio di {company}.',
     /** What becomes of the seat of who holds it by their shares, and of an independent. */
-    delegate: 'Il posto resta tuo: ci andrà una persona di fiducia, che vota per te.',
+    delegate: 'Il posto resta tuo: ci andrà una persona di fiducia, che vota per te. Per ora non potrai riprenderlo di persona.',
     vacant: 'Il posto resta libero, per un altro indipendente.',
     alsoChair: 'Lasci anche la presidenza.',
     leaveSeatNote: 'Senza incarichi non vedrai più l’azienda da dentro.',
+    /** What becomes of their trades, by what would keep them from trading; `open` and `free` if nothing would. */
+    trades: {
+      free: 'Potrai comprare e vendere le sue azioni quando vuoi.',
+      open: 'Potrai comprare e vendere le sue azioni fino al {until}, poi di nuovo dal {again}.',
+      quarter: 'Non potrai comprare o vendere le sue azioni fino al {date}: da quel giorno sì.',
+      item: 'Il consiglio ha una decisione aperta: finché non è chiusa non potrai comprare o vendere le sue azioni, e dopo solo nei primi 30 giorni di un trimestre. Al più tardi potrai farlo dal {date}.',
+      atRisk: 'L’azienda potrebbe essere superata da un’altra: finché non si sa come va a finire non potrai comprare o vendere le sue azioni. Al più tardi potrai farlo dal {date}.',
+      otherPost: 'Hai anche un altro incarico qui: per comprare e vendere le sue azioni restano i limiti che hai adesso.',
+    },
     leaveSeatDone: 'Hai lasciato il consiglio.',
   },
 } as const;

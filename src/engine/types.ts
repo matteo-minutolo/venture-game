@@ -331,11 +331,16 @@ export interface Motion {
    */
   asked?: { day: Day; course?: number };
   /**
-   * On an item about buying another company: the player has had a seat on the board
-   * while it was on the table, their own or held for them, and so knows of it until
+   * On an item about buying another company: the player has sat on the board while it
+   * was on the table, in person, and so knows of it until
    * it is carried out, whatever they have sold since. Absent otherwise.
    */
   playerKnows?: true;
+  /**
+   * On an item of a board: it was on the table when the player left their seat there. While it is
+   * pending it still keeps them from trading, as it does who has stayed. Absent otherwise.
+   */
+  playerSaw?: true;
 }
 
 /** The count on the day a motion closed, which later trades do not change; in shares. */
@@ -747,6 +752,18 @@ export type ErrorCode =
  * a company that may be overtaken, listed or not.
  */
 export type TradeBlock = 'quarter' | 'item' | 'atRisk';
+
+/**
+ * That somebody may not trade the shares of a company now, and why. `left`: they have no post
+ * there any more. `day` is only what can be said for sure of when they may: `exact`, that very
+ * day; `earliest`, not before it; `latest`, by then in any case and maybe sooner. Both null if nothing can.
+ */
+export interface TradingBlock {
+  why: TradeBlock;
+  left: boolean;
+  day: Day | null;
+  dayIs: 'exact' | 'earliest' | 'latest' | null;
+}
 
 /** Why a director may not stand for Chair now: an election already waits for the board, or it refused them lately. */
 export type StandingBlock = 'alreadyOpen' | 'cooldown';

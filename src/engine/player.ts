@@ -11,7 +11,7 @@ import { companiesOf, isFounder, transferShares } from './captable';
 import { meet } from './careers';
 import type { Start } from './datapack';
 import { isDecidingExit } from './governance';
-import { mayTrade } from './inside';
+import { mayTrade, mostToSubscribe } from './inside';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
 import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
 import { seesFromWithin } from './knowledge';
@@ -119,7 +119,11 @@ export function subscribeRound(w: World, player: Id, roundId: Id, amount: Cents,
   if (round === undefined) return refuse('notFound');
   // Whoever sits where a bid for the company is being decided knows what its new shares will be paid.
   if (round.status === 'open' && knowsOfBidFor(w, round.companyId)) return refuse('notAllowed');
-  if (round.status === 'open' && isBound(w, player, round.companyId)) return refuse('insiderPeriod');
+  if (round.status === 'open') {
+    // What was put in before stands, as it does for who would take it back.
+    const most = mostToSubscribe(w, round, player);
+    if (most !== null && (amount > most || amount < (round.commitments[player] ?? 0))) return refuse('insiderPeriod');
+  }
   const available = balance(w, player) + (round.commitments[player] ?? 0);
   // Asking for more than is offered would crowd out the others; no investor does it.
   if (round.status === 'open' && amount <= available && amount > round.targetAmount) {

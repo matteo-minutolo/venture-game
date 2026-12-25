@@ -17,7 +17,7 @@ import { abilityStars } from '../../src/engine/knowledge';
 import { transfer } from '../../src/engine/ledger';
 import { addNews } from '../../src/engine/news';
 import { addPlayer, applyCommand } from '../../src/engine/player';
-import { addRole } from '../../src/engine/roles';
+import { addRole, seatOf } from '../../src/engine/roles';
 import { commit, openRound } from '../../src/engine/rounds';
 import { deserialize } from '../../src/engine/save';
 import { boardPreviewView, fameRankingView, governanceView, personView } from '../../src/engine/teamViews';
@@ -577,9 +577,33 @@ describe('funding rounds and seats', () => {
     const sold = boardPreviewView(w, player, c.id, less)!;
     expect(sold.before!.mine).toBe(1);
     expect(sold.atOnce!.mine).toBe(0);
-    // The fund, which sits there too, is told the same of its own deals; a stranger is not.
-    expect(boardPreviewView(w, fund, c.id, { ...more, otherId: founder })!.afterVote).toBe(true);
+    // Neither a fund, which has somebody sit there for it, nor a stranger is told.
+    expect(boardPreviewView(w, fund, c.id, { ...more, otherId: founder })!.afterVote).toBeNull();
     expect(boardPreviewView(w, WORLD, c.id, { ...more, otherId: founder })).toMatchObject({ afterVote: null, atOnce: null });
+  });
+
+  it('says what a seat would keep them from, before they buy up to it', () => {
+    const { w, player } = world();
+    w.day = dayFromIso('2027-02-05');
+    const fund = mkFund(w).id;
+    const { c } = company(w, 0.5, [[player, 0.19], [fund, 0.31]], { stage: 'mature', listed: true, price: 1_00 });
+    const deal = (sharesDelta: number) => ({ sharesDelta, viaRoundId: null, amount: 0, wantsSeat: false, otherId: fund });
+    const limits = (n: number) => boardPreviewView(w, player, c.id, deal(n))!.limits;
+    expect(limits(500)).toBeNull();
+    expect(limits(5_000)).toBe('window');
+    // In a private company only if it may be overtaken; and then in a listed one too.
+    c.challenge = { sinceDay: w.day, fallsOn: w.day + 500, endsOn: w.day + 900, keep: 0.5, fallen: false, answer: 0 };
+    expect(limits(5_000)).toBe('atRisk');
+    Object.assign(c, { listed: false, price: 0 });
+    expect(limits(5_000)).toBe('atRisk');
+    delete c.challenge;
+    expect(limits(5_000)).toBeNull();
+    // Who sits there already lives by those rules.
+    Object.assign(c, { listed: true, price: 1_00 });
+    transferShares(w, c.id, fund, player, 5_000);
+    syncBoard(w, c);
+    expect(seatOf(c, player)).not.toBeNull();
+    expect(limits(20_000)).toBeNull();
   });
 
   it('gives away nothing of a board that votes in secret to who has no seat on it', () => {

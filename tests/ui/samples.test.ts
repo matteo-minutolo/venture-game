@@ -100,11 +100,12 @@ describe('the samples of the interface are like the answers of the game', () => 
 
   it('what is known from inside, the block of trades and the deferral of an item', () => {
     const { ask, c, m } = chairing();
-    const { inside, tradingBlock, openMotions } = ask<CompanyView>('company', c.id);
+    const { inside, tradingBlock, ifSeatLeft, openMotions } = ask<CompanyView>('company', c.id);
     const deferral = openMotions.find(({ id }) => id === m.id)!.deferral;
-    for (const part of [inside, tradingBlock, deferral]) expect(part).not.toBeNull();
+    for (const part of [inside, tradingBlock, ifSeatLeft, deferral]) expect(part).not.toBeNull();
     expect(differences(COMPANY_BLOCKED.inside, inside)).toEqual([]);
     expect(differences(COMPANY_BLOCKED.tradingBlock, tradingBlock)).toEqual([]);
+    expect(differences(COMPANY_BLOCKED.ifSeatLeft, ifSeatLeft)).toEqual([]);
     expect(differences(ITEM_FOR_CHAIR.deferral, deferral)).toEqual([]);
   });
 

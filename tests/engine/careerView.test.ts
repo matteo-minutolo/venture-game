@@ -215,14 +215,14 @@ describe('a company and its items, for who has a post there', () => {
     const view = companyView(w, me, c.id);
     expect(view.inside).toEqual(insidePicture(w, me, c));
     expect(view.inside).not.toBeNull();
-    expect(view.tradingBlock).toEqual({ why: 'quarter', untilIso: '2027-04-01' });
+    expect(view.tradingBlock).toEqual({ why: 'quarter', left: false, dayIso: '2027-04-01', dayIs: 'earliest' });
     c.challenge = { sinceDay: w.day, fallsOn: w.day + 9, endsOn: w.day + 99, keep: 0.5, fallen: false, answer: 0 };
-    expect(companyView(w, me, c.id).tradingBlock).toEqual({ why: 'atRisk', untilIso: null });
+    expect(companyView(w, me, c.id).tradingBlock).toEqual({ why: 'atRisk', left: false, dayIso: null, dayIs: null });
     delete c.challenge;
     w.day = dayFromIso('2027-04-02');
     expect(companyView(w, me, c.id).tradingBlock).toBeNull();
-    const m = openMotion(w, c.id, 'course', null, { course: 0 });
-    expect(companyView(w, me, c.id).tradingBlock).toEqual({ why: 'item', untilIso: isoFromDay(m.deadlineDay) });
+    openMotion(w, c.id, 'course', null, { course: 0 });
+    expect(companyView(w, me, c.id).tradingBlock).toEqual({ why: 'item', left: false, dayIso: null, dayIs: null });
     w.player!.gameOver = true;
     expect(companyView(w, me, c.id).tradingBlock).toBeNull();
     const nobody = mkCompany(w, { ceoId: mkPerson(w).id });

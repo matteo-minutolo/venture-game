@@ -144,6 +144,7 @@ function OpenRounds({ rounds }: { rounds: RoundView[] }) {
             <p className="quiet num">
               {fill(t.myPart, { amount: fmtMoney(r.myPreemption) })},{' '}
               {fill(t.closesOn, { date: fmtDate(r.closesIso), left: daysLeft(r.daysLeft) })}
+              {r.most !== null && `. ${t.onlyMyPart}`}
             </p>
           </li>
         ))}

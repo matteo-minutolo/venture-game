@@ -136,7 +136,7 @@ test.describe('what a post lets one know, and keeps one from doing', () => {
 
     await runUntil(page, '2027-02-02', '2');
     await expect(block).toContainText('solo nei primi 30 giorni di ogni trimestre');
-    await expect(block).toContainText('Potrai farlo dal 1 apr 2027.');
+    await expect(block).toContainText('Non prima del 1 apr 2027');
     await expect(panel.getByRole('button', { name: 'Compra', exact: true })).toBeDisabled();
     await page.getByRole('button', { name: 'Vendi azioni', exact: true }).click();
     await expect(panel.getByRole('button', { name: 'Vendi', exact: true })).toBeDisabled();

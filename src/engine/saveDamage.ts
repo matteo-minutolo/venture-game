@@ -115,8 +115,9 @@ function motionDamage(
   problems: string[],
   numbers: (what: string, record: unknown, fields: string[]) => void,
 ): void {
-  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows } = motion;
+  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows, playerSaw } = motion;
   if (playerKnows !== undefined && playerKnows !== true) problems.push(`${what}.playerKnows: not true`);
+  if (playerSaw !== undefined && playerSaw !== true) problems.push(`${what}.playerSaw: not true`);
   if (asked !== undefined) {
     if (!isRecord(asked)) problems.push(`${what}.asked: not a record`);
     else numbers(`${what}.asked`, asked, Object.keys(asked).length === 1 ? ['day'] : ['day', 'course']);

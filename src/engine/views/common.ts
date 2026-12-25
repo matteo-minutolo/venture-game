@@ -1,9 +1,11 @@
 /** What several answers to the interface share: who a holder is, what a stake looks worth, the round a company has open. */
 import { isoFromDay, yearsBetween } from '../calendar';
 import { companiesOf, stake } from '../captable';
+import { mostToSubscribe } from '../inside';
 import { estimate, eyesOn, growthTrend, middle } from '../knowledge';
 import { personName } from '../people';
 import { playerOf } from '../playerBooks';
+import { proRataOf } from '../rounds';
 import { PUBLIC, WORLD } from '../types';
 import type { BuyOffer, Company, Estimate, Id, Listing, PlayerState, Round, SectorPhase, World } from '../types';
 import { companyOf, mulDiv } from '../util';
@@ -45,8 +47,8 @@ function openRoundOf(w: World, c: Company): Round | null {
 }
 
 /**
- * Open rounds of the companies the player holds, to which they have not subscribed,
- * soonest to close first; none for any other observer.
+ * Open rounds of the companies the player holds, to which they have not subscribed and
+ * may subscribe, soonest to close first; none for any other observer.
  */
 export function roundsAwaiting(w: World, obs: Id): Round[] {
   const state = stateOf(w, obs);
@@ -54,7 +56,10 @@ export function roundsAwaiting(w: World, obs: Id): Round[] {
   return companiesOf(w, obs)
     .flatMap((id) => {
       const round = openRoundOf(w, companyOf(w, id));
-      return round !== null && round.commitments[obs] === undefined ? [round] : [];
+      if (round === null || round.commitments[obs] !== undefined) return [];
+      const most = mostToSubscribe(w, round, obs);
+      // Kept from trading by a post, and with too few shares for the part that is theirs to buy one more.
+      return most === null || most >= round.pricePerShare ? [round] : [];
     })
     .sort((a, b) => a.closesDay - b.closesDay || a.id - b.id);
 }
@@ -117,8 +122,8 @@ export function roundView(w: World, obs: Id, c: Company): RoundView | null {
     daysLeft: round.closesDay - w.day,
     status: round.status,
     myCommitment: round.commitments[obs] ?? 0,
-    myPreemption:
-      held === 0 ? 0 : mulDiv(round.targetAmount, held, c.sharesOutstanding).quotient,
+    myPreemption: proRataOf(w, round, obs),
+    most: obs === w.playerId ? mostToSubscribe(w, round, obs) : null,
     myShares: held,
     sharesOutstanding: c.sharesOutstanding,
     offer: offerOf(w, obs, c)!,

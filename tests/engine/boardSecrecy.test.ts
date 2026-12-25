@@ -6,7 +6,7 @@
  * in both, before and after the player has tried all they can do there.
  */
 import { describe, expect, it } from 'vitest';
-import { seatsOf, setChair, syncBoard } from '../../src/engine/board';
+import { resignSeat, seatsOf, setChair, syncBoard } from '../../src/engine/board';
 import { dayFromIso } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { deferItem, isBoardVoting, openMotion } from '../../src/engine/governance';
@@ -46,9 +46,10 @@ function company(w: World, founderPart: number, holders: [Id, number][] = [], ov
  * smaller one its board may want to buy, of which the player holds a tenth. With
  * `hidden`, the board of the first has an item of that kind in that state; with `works`,
  * the player runs its finance; with `listed` it is on the market; with `left` the player sat on
- * its board until two days ago, before the item.
+ * its board until two days ago, before the item; with `sentBefore` they left to somebody they trust, long
+ * before it, the seat their shares give them.
  */
-function world(part: number, hidden: { kind: Kind; state: State } | null, { works = false, listed = false, left = false } = {}) {
+function world(part: number, hidden: { kind: Kind; state: State } | null, { works = false, listed = false, left = false, sentBefore = false } = {}) {
   const w = withPlayer('large');
   w.pack.params.lifestyles = [0, 0, 0];
   w.day = dayFromIso('2027-02-10');
@@ -78,6 +79,13 @@ function world(part: number, hidden: { kind: Kind; state: State } | null, { work
   if (left) {
     const post = { companyId: c.id, companyName: c.name, kind: 'director', area: null, from: w.day - 90, to: w.day - 2, major: true } as const;
     w.careers[player] = [post];
+  }
+  if (sentBefore) {
+    expect(resignSeat(w, c, player)).toBe(true);
+    w.careers[player] = w.careers[player]!.map((post) => ({ ...post, from: w.day - 900, to: w.day - 800 }));
+    w.news = [];
+    w.playerNewsCount = 0;
+    expect(accessOf(w, player, c)).not.toBe('insider');
   }
   // A fifth of the company is a seat: below it the player is outside the room.
   expect(seatsOf(c, player)).toBe((c.shares[player] ?? 0) >= c.sharesOutstanding / 5 ? 1 : 0);
@@ -229,8 +237,18 @@ describe('a board that has something on its table, seen by a shareholder who doe
     for (const options of [{ works: true }, { left: true }]) {
       const answers = hearsNothing(0.02, { ...options, listed: true });
       // In February the block is there, and is told: always for the same reason.
-      expect(JSON.stringify(answers)).toContain('"tradingBlock":{"why":"quarter","untilIso":"2027-04-01"}');
+      const [left, dayIs] = 'left' in options ? [true, 'exact'] : [false, 'earliest'];
+      const block = { why: 'quarter', left, dayIso: '2027-04-01', dayIs };
+      expect(JSON.stringify(answers)).toContain(`"tradingBlock":${JSON.stringify(block)}`);
       expect(JSON.stringify(answers)).toContain('"insiderPeriod"');
+    }
+  });
+
+  it('stays in the room for who has sent somebody else to their seat: they trade freely, and nothing tells them why they should not', { timeout: 120_000 }, () => {
+    for (const listed of [false, true]) {
+      const answers = JSON.stringify(hearsNothing(0.4, { listed, sentBefore: true }));
+      expect(answers).not.toContain('insiderPeriod');
+      expect(answers).not.toMatch(/"tradingBlock":\{/);
     }
   });
 

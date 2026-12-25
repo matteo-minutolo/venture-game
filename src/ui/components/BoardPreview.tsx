@@ -67,7 +67,7 @@ interface Props {
  * whether that board votes, that the change may have to wait for one.
  */
 export function BoardPreview({ preview, conditional, stakePerSeat }: Props) {
-  const { before, after, afterVote, atOnce } = preview;
+  const { before, after, afterVote, atOnce, limits } = preview;
   // What goes at once may be all that changes: it is then shown once.
   const isAllAtOnce = atOnce !== null && JSON.stringify(atOnce) === JSON.stringify(after);
   return (
@@ -78,6 +78,7 @@ export function BoardPreview({ preview, conditional, stakePerSeat }: Props) {
         {!isAllAtOnce && <Sketch title={afterVote === true ? t.afterVoteHead : t.after} board={after} />}
       </div>
       {conditional && <p>{t.conditional}</p>}
+      {limits !== null && <p className="board-limits">{t.limits[limits]}</p>}
       {atOnce !== null && <p>{t.atOnceLost}</p>}
       {afterVote === true && !isAllAtOnce && <p>{t.afterVote}</p>}
       {afterVote === null && <p>{t.ifVoting}</p>}

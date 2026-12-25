@@ -100,7 +100,7 @@ export function MarketAction({ side, price, onDone, ...rest }: ActionProps & { s
         </Fact>
       </dl>
       {tradingBlock !== null ? (
-        <TradingBlock block={tradingBlock} submit={isBuying ? t.buy : t.sell} />
+        <TradingBlock block={tradingBlock} isListed submit={isBuying ? t.buy : t.sell} />
       ) : (
         <ActionForm
           submit={isBuying ? t.buy : t.sell}

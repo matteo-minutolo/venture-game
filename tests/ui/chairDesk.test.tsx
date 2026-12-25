@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { CommandResult } from '../../src/engine/types';
 import type { ChairStanding, CompanyView, DecisionsView, MotionView, SeatView } from '../../src/engine/viewTypes';
 import { CompanyPage } from '../../src/ui/screens/CompanyPage';
+import { Deals } from '../../src/ui/screens/Deals';
 import { Decisions } from '../../src/ui/screens/Decisions';
 import { useStore } from '../../src/ui/store';
 import { RULES, answerAll, companyView, fakeClient, giveSize, governance, motion, position, round, seat, settle } from './helpers';
@@ -214,7 +215,40 @@ describe('the desk of the Chair', () => {
     await page(alfa({}));
     expect(desk().queryByRole('button', { name: 'Lascia la presidenza' })).toBeNull();
     fireEvent.click(desk().getByRole('button', { name: 'Lascia il consiglio' }));
-    expect(screen.getByRole('dialog').textContent).toContain('che vota per te');
+    expect(screen.getByRole('dialog').textContent).toContain('che vota per te. Per ora non potrai riprenderlo di persona.');
+  });
+
+  test.each([
+    ['private and safe', { block: null, open: null }, 'Potrai comprare e vendere le sue azioni quando vuoi.'],
+    ['in the window', { block: null, open: { untilIso: '2027-01-30', againIso: '2027-04-01' } }, 'fino al 30 gen 2027, poi di nuovo dal 1 apr 2027'],
+    ['out of it', { block: { why: 'quarter', left: true, dayIso: '2027-04-01', dayIs: 'exact' }, open: null }, 'Non potrai comprare o vendere le sue azioni fino al 1 apr 2027'],
+    ['with an open item', { block: { why: 'item', left: true, dayIso: '2027-04-15', dayIs: 'latest' }, open: null }, /decisione aperta.*Al più tardi potrai farlo dal 15 apr 2027/],
+    ['with a company at risk', { block: { why: 'atRisk', left: true, dayIso: '2027-04-15', dayIs: 'latest' }, open: null }, /superata da un’altra.*Al più tardi potrai farlo dal 15 apr 2027/],
+    ['with another post there', { block: { why: 'quarter', left: false, dayIso: '2027-04-01', dayIs: 'earliest' }, open: null }, 'Hai anche un altro incarico qui'],
+  ] as const)('says before they leave whether they will be able to trade, and when: %s', async (_, ifSeatLeft, said) => {
+    await page(alfa({}, { ifSeatLeft }));
+    fireEvent.click(desk().getByRole('button', { name: 'Lascia il consiglio' }));
+    expect(screen.getByRole('dialog').textContent).toMatch(typeof said === 'string' ? new RegExp(said) : said);
+    clean();
+  });
+
+  test('keeps the keyboard at the desk once something has been done: on what is said of it', async () => {
+    const { asked } = await page(alfa({}));
+    fireEvent.click(desk().getByRole('button', { name: 'Vedi chi verrebbe a guidarla' }));
+    await answerAll(asked, { candidates: CANDIDATES });
+    const propose = desk().getByRole('button', { name: 'Proponi: Nora Galli' });
+    propose.focus();
+    fireEvent.click(propose);
+    await confirm();
+    expect(propose.isConnected).toBe(false);
+    expect(document.activeElement).toBe(desk().getByRole('status'));
+    cleanup();
+    await page(alfa({}));
+    // Coming to the page moves nothing.
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(desk().getByRole('button', { name: 'Lascia il consiglio' }));
+    await confirm();
+    expect(document.activeElement!.textContent).toBe('Hai lasciato il consiglio.');
   });
 
   test('orders the items from the decisions too, where the player chairs', async () => {
@@ -279,10 +313,10 @@ describe('the block on trades of who has a post', () => {
     expect(panel().queryByRole('textbox')).toBeNull();
   };
 
-  test('stops purchases and sales on the market, with the reason and the day it ends', async () => {
+  test('stops purchases and sales on the market, with the reason and the day before which it cannot end', async () => {
     await page(listed(COMPANY_BLOCKED));
     expectBlocked('Compra', RULE);
-    expect(screen.getByTestId('trading-block').textContent).toContain('1 apr 2027');
+    expect(screen.getByTestId('trading-block').textContent).toMatch(/Non prima del 1 apr 2027.*decisioni aperte/);
     fireEvent.click(panel().getByRole('button', { name: 'Vendi azioni' }));
     expectBlocked('Vendi', RULE);
   });
@@ -293,13 +327,22 @@ describe('the block on trades of who has a post', () => {
     expect(screen.getByTestId('trading-block').textContent).not.toContain(RULE);
   });
 
-  test('gives the reason of an open decision for what it is, with a day only if there is one', async () => {
+  test('gives the reason of an open decision for what it is, and says what must happen first', async () => {
     await page(listed(COMPANY_BLOCKED_BY_ITEM));
     expectBlocked('Compra', 'mentre c’è una decisione aperta');
-    expect(screen.getByTestId('trading-block').textContent).not.toMatch(/30 giorni|superata|Potrai farlo/);
-    cleanup();
-    await page(listed({ ...COMPANY_BLOCKED_BY_ITEM, tradingBlock: { why: 'item', untilIso: '2027-04-15' } }));
-    expectBlocked('Compra', 'Potrai farlo dal 15 apr 2027.');
+    expect(screen.getByTestId('trading-block').textContent).toContain('Potrai farlo quando sarà chiusa');
+    expect(screen.getByTestId('trading-block').textContent).not.toMatch(/superata|\d{4}/);
+  });
+
+  test.each([
+    ['quarter', '2027-04-01', 'exact', /Hai lasciato da poco.*Potrai farlo dal 1 apr 2027\./],
+    ['item', '2027-04-15', 'latest', /Quando hai lasciato il consiglio.*Potrai farlo al più tardi dal 15 apr 2027\./],
+    ['atRisk', '2027-04-15', 'latest', /Quando hai lasciato.*superata.*Potrai farlo al più tardi dal 15 apr 2027\./],
+  ] as const)('tells who has left what is true of them: %s', async (why, dayIso, dayIs, said) => {
+    await page(listed({ ...COMPANY_BLOCKED, tradingBlock: { why, left: true, dayIso, dayIs } }));
+    expectBlocked('Compra', '');
+    expect(screen.getByTestId('trading-block').textContent).toMatch(said);
+    expect(screen.getByTestId('trading-block').textContent).not.toContain('Chi siede');
   });
 
   test('stops private deals and the rounds of a listed company, not what is already under way', async () => {
@@ -310,13 +353,59 @@ describe('the block on trades of who has a post', () => {
     expect(panel().getByRole('button', { name: 'Ritira' })).toBeDefined();
     fireEvent.click(panel().getByRole('button', { name: 'Offri a un socio' }));
     expectBlocked('Fai l’offerta', 'potrebbe essere superata');
+    // What they may still do is said: an offer that comes to them can be taken.
+    expect(screen.getByTestId('trading-block').textContent).toContain('Puoi accettare un’offerta che ti arriva.');
+    expect(screen.getByTestId('trading-block').textContent).not.toContain('né venderne');
     cleanup();
-    await page({ ...listed(COMPANY_BLOCKED), openRound: round() });
+    await page({ ...listed(COMPANY_BLOCKED), openRound: round({ most: 0 }) });
     expectBlocked('Sottoscrivi', RULE);
   });
 
+  test('lets them take their part of a round and no more, and says so', async () => {
+    const part = { myPreemption: 2_000_00, most: 2_000_00 };
+    const { commands } = await page({ ...listed(COMPANY_BLOCKED), openRound: round(part) });
+    const button = panel().getByRole('button', { name: 'Sottoscrivi' }) as HTMLButtonElement;
+    const note = screen.getByTestId('trading-block').textContent!;
+    expect(note).toContain(RULE);
+    expect(note).toMatch(/Puoi però sottoscrivere la tua parte, fino a [^:]*2\.000/);
+    const write = (value: string) => fireEvent.change(panel().getByLabelText('Importo'), { target: { value } });
+    write('2.001');
+    expect(panel().getByRole('alert').textContent).toContain('al massimo la tua parte');
+    expect(button.disabled).toBe(true);
+    write('2.000');
+    fireEvent.click(button);
+    expect(screen.getByRole('dialog').textContent).toContain('non potrai ritirare i soldi');
+    await confirm();
+    expect(commands).toEqual([{ c: 'subscribeRound', roundId: 5, amount: 2_000_00 }]);
+    cleanup();
+    // What is in already can be raised, not lowered; once it is all in, there is nothing to do.
+    await page({ ...listed(COMPANY_BLOCKED), openRound: round({ ...part, myCommitment: 1_500_00 }) });
+    write('1.000');
+    expect(panel().getByRole('alert').textContent).toContain('non puoi ridurre');
+    cleanup();
+    await page({ ...listed(COMPANY_BLOCKED), openRound: round({ ...part, myCommitment: 2_000_00 }) });
+    expectBlocked('Sottoscrivi', RULE);
+  });
+
+  test('says it among the decisions and in the list of what they have subscribed', async () => {
+    const { asked } = fakeClient();
+    render(<Decisions />);
+    const rounds = [round({ myPreemption: 2_000_00, most: 2_000_00 })];
+    await answerAll(asked, { decisions: { open: [], board: [], asked: [], recent: [], rounds, autoPauseOnDecision: true, pauseThreshold: 0 }, portfolio: [] });
+    expect(screen.getByTestId('open-rounds').textContent).toContain('Per il tuo incarico ora non puoi sottoscrivere di più.');
+    cleanup();
+    const deals = fakeClient();
+    act(() => useStore.setState({ dealsTab: 'subscriptions' }));
+    render(<Deals />);
+    const mySubscriptions = [round({ myCommitment: 1_000_00, most: 2_000_00 }), round({ id: 6, companyName: 'Beta', myCommitment: 1_000_00 })];
+    await answerAll(deals.asked, { deals: { openRounds: [], mySubscriptions, myOffers: [], myListings: [], bids: [] }, rules: RULES });
+    const [held, free] = screen.getAllByRole('button', { name: 'Ritira' }) as HTMLButtonElement[];
+    expect([held!.disabled, free!.disabled]).toEqual([true, false]);
+    expect(document.getElementById(held!.getAttribute('aria-describedby')!)!.textContent).toContain('Per un incarico');
+  });
+
   test('keeps what was subscribed where it is, in the round of a private company too', async () => {
-    const at = { ...COMPANY_BLOCKED_AT_RISK, price: null, position: position({}), openRound: round({ myCommitment: 50_000_00 }) };
+    const at = { ...COMPANY_BLOCKED_AT_RISK, price: null, position: position({}), openRound: round({ myCommitment: 50_000_00, most: 0 }) };
     await page(at);
     expectBlocked('Sottoscrivi', 'potrebbe essere superata');
     expect((panel().getByRole('button', { name: 'Ritira' }) as HTMLButtonElement).disabled).toBe(true);

@@ -224,6 +224,30 @@ describe('the board before and after', () => {
     expect(preview.textContent).not.toMatch(/controll|comandi|decidi tu/i);
   });
 
+  test('says what sitting there would keep them from, only where it would', () => {
+    const shown = (limits: BoardPreviewView['limits']) => {
+      const { container, unmount } = render(<BoardPreview preview={boardPreview({ limits })} conditional={false} stakePerSeat={0.2} />);
+      const text = container.textContent!;
+      unmount();
+      return text;
+    };
+    expect(shown('window')).toContain('solo nei primi 30 giorni di ogni trimestre, e mai mentre il consiglio ha una decisione aperta');
+    expect(shown('atRisk')).toContain('finché non si sa se sarà superata');
+    expect(shown(null)).not.toContain('Se entri in consiglio');
+  });
+
+  test('is shown for a round too, when the subscription alone would give a seat', async () => {
+    const big = round({ targetAmount: 1_000_000_00, seat: { offered: false, asked: false, minPart: 0.25 } });
+    const { previews } = await openPage({ openRound: big, position: position({ cash: 900_000_00 }) });
+    write('Importo', '200.000');
+    fireEvent.click(button('Sottoscrivi'));
+    expect(previews()).toEqual([]);
+    fireEvent.click(button('Annulla'));
+    write('Importo', '600.000');
+    fireEvent.click(button('Sottoscrivi'));
+    expect(previews().at(-1)!.args).toEqual([20, { sharesDelta: 0, viaRoundId: 5, amount: 600_000_00, wantsSeat: false, otherId: null }]);
+  });
+
   test('copes with a company that has no board yet, or would have none', () => {
     render(<BoardPreview preview={boardPreview({ before: null, after: sketch(3, 2, 0, 1) })} conditional stakePerSeat={0.2} />);
     expect(screen.getByTestId('board-preview').textContent).toContain('Nessun consiglio');

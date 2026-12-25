@@ -624,6 +624,17 @@ describe('who knows of a bid', () => {
     expect(checkInvariants(w)).toEqual([]);
   });
 
+  it('is not who has sent somebody else to their seat: nothing they are refused, or lose, tells them of it', () => {
+    const { w, player, acquirer, target, seller } = insider();
+    expect(applyCommand(w, { c: 'leaveSeat', companyId: acquirer.id, what: 'seat' })).toEqual(OK);
+    expect(acquirer.board!.seats.some((seat) => seat.holderId === player)).toBe(true);
+    expect(applyCommand(w, listing(target))).toEqual(OK);
+    const m = askAcquirerBoard(w, acquirer.id, target.id, 300)!;
+    expect(m.playerKnows).toBeUndefined();
+    expect(Object.keys(w.player!.listings)).toHaveLength(1);
+    expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: target.id, sellerId: seller, shares: 10, pricePerShare: 1_00 })).toEqual(OK);
+  });
+
   it('is not who merely holds shares of the buyer', () => {
     const { w, acquirer, target } = insider(0.1);
     expect(applyCommand(w, listing(target))).toEqual(OK);

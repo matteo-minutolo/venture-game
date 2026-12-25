@@ -119,10 +119,9 @@ function proposedDividend(w: World, c: Company): Cents {
   return dividendPerShare(w, c, total) === 0 ? 0 : total;
 }
 
-/** Whether the motion is an item of the board that the holder cannot see: they do not sit there, nor does anybody for them. */
+/** Whether the motion is an item of the board that the holder cannot see: they do not sit there. Who sits in their right tells them nothing. */
 function isHiddenFrom(c: Company, m: Motion, holderId: Id): boolean {
-  if (m.body !== 'board') return false;
-  return !(c.board?.seats ?? []).some((seat) => seat.personId === holderId || seat.holderId === holderId);
+  return m.body === 'board' && seatOf(c, holderId) === null;
 }
 
 /** Whether the motion is one the holder has asked a board for: only the player's requests are noted. */

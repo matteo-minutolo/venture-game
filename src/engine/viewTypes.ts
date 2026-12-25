@@ -831,6 +831,8 @@ export interface MotionView {
   threshold: Motion['threshold'];
   /** Of an open vote to close a company they founded. */
   closeAsks?: ClosingAsks;
+  /** With `closeAsks` at `payers`: who has paid for their shares, how much, and what would come back to them, as far as the player can tell. */
+  payers?: { holderId: Id; name: string; kind: string; paid: Cents; back: { low: Cents; high: Cents } }[];
   /** The observer's part of the shares: now, or when a vote of the shareholders closed. */
   myStake: number;
   myVote: 'yes' | 'no' | null;

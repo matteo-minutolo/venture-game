@@ -80,7 +80,7 @@ it.each([V8, V8_CHAIR])('%s: everything there was is still there', (name) => {
   expect(w).toMatchObject(others);
   expect(w.player).toMatchObject(player);
   expect(w.pack).toMatchObject(pack);
-  expect(Object.keys(w)).toEqual([...Object.keys(before), 'setbacks']);
+  expect(Object.keys(w)).toEqual([...Object.keys(before), 'nextWorkId', 'setbacks']);
 });
 
 it('keeps the player in the chair they had, unable to trade until its board has decided', () => {
@@ -118,6 +118,18 @@ describe.each(V8_800_DAYS_ON)('%s goes on for 800 days as with its own engine', 
   }, 120_000);
 });
 
+/** What the companies are and do, and whatever draws them. */
+const economyOf = ({ companies, rounds, motions, rng, nextId, cash, day }: World) => JSON.stringify({ companies, rounds, motions, rng, nextId, cash, day });
+
+// Offers and cards are on here: what comes to a player who does nothing must take neither a number nor an id of the world
+// (see workIds.ts). Without rules yet, it holds by itself.
+it.each([V8, V8_CHAIR])('%s: whatever is offered to a player who does nothing, the companies go on the same', (name) => {
+  const [w, quiet] = [deserialize(textOf(name)), deserialize(textOf(name))];
+  withNothingNew(quiet);
+  for (const world of [w, quiet]) advanceDays(world, 800);
+  expect(economyOf(w)).toBe(economyOf(quiet));
+}, 120_000);
+
 it('gives old games the numbers of the pack as they were, but for what is of the others', () => {
   const { params, setbacks } = loadDataPack(rawFittizioIt);
   // While the balance of B2 is not published, the two go together.
@@ -132,6 +144,11 @@ describe('what a save may hold of the working life of the player', () => {
   const good = smallWorld(716, 0.02);
   addPlayer(good, PLAYER);
   const led = addWork(good).id;
+  advanceDays(good, 1);
+  Object.values(good.rounds)[0]!.askedBelow = good.playerId!;
+  good.careers[good.playerId!] = [
+    { companyId: led, companyName: 'Alfa', kind: 'ceo', area: null, from: 0, to: good.day, major: true, card: { id: 1, until: good.day + 9 } },
+  ];
   const only = <T>(record: Record<number, T>) => Object.values(record)[0]!;
   const offerOf = (w: World) => only(w.player!.jobOffers) as JobOffer & Record<string, any>;
   const askedOf = (w: World) => only(w.player!.applications) as Application & Record<string, any>;
@@ -152,6 +169,7 @@ describe('what a save may hold of the working life of the player', () => {
     ['an offer of no company', (w) => delete (offerOf(w) as any).companyId, 'companyId'],
     ['an offer without its pay', (w) => (offerOf(w).payM = NaN), 'payM'],
     ['an offer of more than there is', (w) => (offerOf(w).sharesPart = 1.1), 'sharesPart'],
+    ['an offer of the whole company', (w) => (offerOf(w).sharesPart = 1), 'sharesPart'],
     ['an offer that never expires', (w) => (offerOf(w).expiresDay = null as any), 'expiresDay'],
     ['an offer for no reason', (w) => (offerOf(w).why = 'boh' as any), 'why'],
     ['an application with no answer', (w) => delete (askedOf(w) as any).answersDay, 'answersDay'],
@@ -176,7 +194,10 @@ describe('what a save may hold of the working life of the player', () => {
     ['costs that are nothing', (w) => (companyOf(w).effects[1].costs = 0), 'costs'],
     ['an effort there is not', (w) => (companyOf(w).challenge.effort = 3), 'effort'],
     ['no effort, written', (w) => (companyOf(w).challenge.effort = 0), 'effort'],
-    ['an id already taken', (w) => (w.nextId = offerOf(w).id), 'next id'],
+    ['an id already taken', (w) => (w.nextWorkId = offerOf(w).id), 'next work id'],
+    ['a price asked by nobody', (w) => ((Object.values(w.rounds)[0] as any).askedBelow = 'lei'), 'askedBelow'],
+    ['a card with no last day', (w) => ((w.careers[w.playerId!]![0]!.card as any).until = null), 'card.until'],
+    ['a card that is not one', (w) => (w.careers[w.playerId!]![0]!.card = 3 as any), 'card'],
   ])('refuses %s', (_, damage, named) => {
     const w = structuredClone(good);
     damage(w);

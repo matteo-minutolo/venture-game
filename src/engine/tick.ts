@@ -62,7 +62,11 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
   if (m.status !== 'passed' || company === undefined) return false;
   switch (m.kind) {
     case 'capitalIncrease':
-      if (!hasOpenRound(w, company.id)) openRound(w, company.id, m.payload.targetAmount!, m.payload.pricePerShare);
+      if (!hasOpenRound(w, company.id)) {
+        const { targetAmount, pricePerShare, askedBelow } = m.payload;
+        const round = openRound(w, company.id, targetAmount!, pricePerShare);
+        if (askedBelow !== undefined) round.askedBelow = askedBelow;
+      }
       break;
     case 'acquisition':
       return executeAcquisition(w, company.id, m.payload.acquirerId!, m.payload.pricePerShare!);
@@ -83,7 +87,8 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       else {
         // Whoever was named may have died, or found another post, since: then the company chooses as it always does.
         const named = m.payload.successorId ?? null;
-        const comes = named !== null && (named === w.playerId ? isInGame(w) : wouldLead(w, company, named));
+        const comes = named !== null && named !== company.ceoId
+          && (named === w.playerId ? isInGame(w) : wouldLead(w, company, named));
         // With nobody named, the player may be asked first: until they answer, whoever leads the company stays.
         if (named === null && succession(w, company, 'dismissed')) break;
         appointCeo(w, company, comes ? named : null, 'dismissed', comes ? null : named);

@@ -86,6 +86,7 @@ function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, start
     markets: initialMarkets(pack, day),
     settings: { autoPauseOnDecision: true, pauseThreshold: DEFAULT_PAUSE_THRESHOLD },
     attention: { motionIds: [], bidIds: [] },
+    nextWorkId: 1,
     setbacks: {},
   };
 }

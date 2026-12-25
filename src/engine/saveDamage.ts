@@ -117,6 +117,8 @@ function entriesById(what: string, record: unknown, problems: string[]): [string
 
 /** What waits for the player, or was decided by them, about their work: read each day, and by the pages of their career. */
 function workDamage(w: World, problems: string[], numbers: Numbers): void {
+  const taken = [w.setbacks, w.player?.jobOffers, w.player?.applications].flatMap((record) => Object.keys(record ?? {}).map(Number));
+  if (w.nextWorkId <= Math.max(0, ...taken)) problems.push(`the next work id is ${w.nextWorkId}, and one is taken from there on`);
   for (const [what, setback] of entriesById('setbacks', w.setbacks, problems)) {
     numbers(what, setback, ['companyId', 'openedDay', 'deadlineDay']);
     if (!w.pack.setbacks.some(({ id }) => id === setback.def)) problems.push(`${what}.def: no such setback`);
@@ -125,7 +127,8 @@ function workDamage(w: World, problems: string[], numbers: Numbers): void {
   for (const [what, offer] of entriesById('player.jobOffers', w.player.jobOffers, problems)) {
     postRefDamage(what, offer, problems, numbers);
     numbers(what, offer, ['payM', 'sharesPart', 'openedDay', 'expiresDay']);
-    if (!isPart(offer.sharesPart)) problems.push(`${what}.sharesPart: not a part of 1`);
+    // After the issue: the whole of it would be an issue without end.
+    if (!isPart(offer.sharesPart) || offer.sharesPart === 1) problems.push(`${what}.sharesPart: not a part of 1`);
     if (offer.why !== 'vacant' && !LEFT_HOW.includes(offer.why as LeaveHow)) problems.push(`${what}.why: not a reason`);
   }
   for (const [what, application] of entriesById('player.applications', w.player.applications, problems)) {
@@ -150,7 +153,8 @@ function workDamage(w: World, problems: string[], numbers: Numbers): void {
 
 /** Whether a round offers a seat on the board, and who asks for it. */
 function roundDamage(what: string, round: Record<string, unknown>, problems: string[]): void {
-  const { seatOffered, seatRequests } = round;
+  const { seatOffered, seatRequests, askedBelow } = round;
+  if (askedBelow !== undefined && !Number.isSafeInteger(askedBelow)) problems.push(`${what}.askedBelow: not a person`);
   if (typeof seatOffered !== 'boolean') problems.push(`${what}.seatOffered: neither true nor false`);
   if (!Array.isArray(seatRequests)) problems.push(`${what}.seatRequests: not a list`);
   else {
@@ -176,6 +180,7 @@ function postsDamage(
     if (typeof post.companyName !== 'string') problems.push(`${what}.${i}.companyName: not a name`);
     if (!POSTS.includes(post.kind as RoleKind)) problems.push(`${what}.${i}.kind: not a post`);
     if (post.area !== null && !AREAS.includes(post.area as string)) problems.push(`${what}.${i}.area: neither null nor an area`);
+    if (post.card !== undefined) numbers(`${what}.${i}.card`, post.card, ['id', 'until']);
   });
 }
 

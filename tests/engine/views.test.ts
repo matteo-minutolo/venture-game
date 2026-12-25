@@ -446,6 +446,7 @@ describe('views', () => {
       jobOfferClosed: ['kind', 'area', 'reason'],
       applicationAnswered: ['kind', 'area', 'outcome', 'reason'],
       postLost: ['kind', 'area'],
+      shortOfCash: [],
       setbackOpened: ['def'],
       setbackSettled: ['def', 'option', 'result', 'by'],
       chairElected: ['name'],

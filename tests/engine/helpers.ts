@@ -2,7 +2,7 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { dayFromIso } from '../../src/engine/calendar';
 import { unpackColumns } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
-import type { SetbackDef } from '../../src/engine/datapack';
+import type { DataPack, SetbackDef } from '../../src/engine/datapack';
 import { stepMotionsDay } from '../../src/engine/governance';
 import { initialMarkets } from '../../src/engine/macro';
 import { salaryFor } from '../../src/engine/pay';
@@ -13,6 +13,7 @@ import { stepRoundsDay } from '../../src/engine/rounds';
 import { addPlayer } from '../../src/engine/player';
 import { appointCeo } from '../../src/engine/team';
 import { insertAscending } from '../../src/engine/util';
+import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
 import { ABILITIES } from '../../src/engine/types';
 import type {
@@ -63,6 +64,7 @@ export function mkWorld(seed: number): World {
     markets: initialMarkets(pack, start),
     settings: { autoPauseOnDecision: true, pauseThreshold: 0.01 },
     attention: { motionIds: [], bidIds: [] },
+    nextWorkId: 1,
     setbacks: {},
   };
 }
@@ -330,6 +332,15 @@ export function runDays(
   return resolved;
 }
 
+/** The pack with the rules of version 9 that act on companies without the player switched off: no pay for a board, no setbacks, nobody who defends a company. */
+export function withoutWorldWork(pack: DataPack): DataPack {
+  const quiet = structuredClone(pack);
+  quiet.params.jobs.fee = { chair: 0, independent: 0 };
+  quiet.params.setbacks.worldPerYear = 0;
+  quiet.params.model.long.overtaken.answer.gameEffort = 0;
+  return quiet;
+}
+
 /** Something that may happen, for the tests of those who only keep it. */
 export const FERMO: SetbackDef = {
   id: 'fermo', area: 'operations', stages: ['growth', 'mature'], needs: [], weight: 1, prudent: 0,
@@ -350,13 +361,13 @@ export function addWork(w: World): Company {
   appointCeo(w, led!, w.playerId!, 'dismissed');
   led!.challenge = { sinceDay: day, fallsOn: day + 400, endsOn: day + 900, keep: 0.5, fallen: false, answer: 0.1, effort: 1 };
   led!.effects = [{ from: day, until: day + 60, growthM: -0.01 }, { from: day, until: day + 90, costs: 1.05 }];
-  const setback = { id: w.nextId++, companyId: led!.id, def: FERMO.id, openedDay: day, deadlineDay: day + 14 };
+  const setback = { id: newWorkId(w), companyId: led!.id, def: FERMO.id, openedDay: day, deadlineDay: day + 14 };
   w.setbacks[setback.id] = setback;
   const player = w.player!;
-  const offer = { id: w.nextId++, companyId: other!.id, kind: 'ceo', area: null, payM: 5_000_00, sharesPart: 0.01, openedDay: day, expiresDay: day + 14, why: 'retired' } as const;
+  const offer = { id: newWorkId(w), companyId: other!.id, kind: 'ceo', area: null, payM: 5_000_00, sharesPart: 0.01, openedDay: day, expiresDay: day + 14, why: 'retired' } as const;
   player.jobOffers[offer.id] = offer;
-  const asked = { id: w.nextId++, companyId: third!.id, kind: 'ceo', area: null, sinceDay: day, answersDay: day + 365 } as const;
-  const refused = { ...asked, id: w.nextId++, companyId: other!.id, answersDay: day, refused: { day, why: 'notHiring' } } as const;
+  const asked = { id: newWorkId(w), companyId: third!.id, kind: 'ceo', area: null, sinceDay: day, answersDay: day + 365 } as const;
+  const refused = { ...asked, id: newWorkId(w), companyId: other!.id, answersDay: day, refused: { day, why: 'notHiring' } } as const;
   for (const application of [asked, refused]) player.applications[application.id] = application;
   player.delegated[led!.id] = { hiring: false, funding: true };
   player.seenSetbacks[led!.id] = { [FERMO.id]: day };

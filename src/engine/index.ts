@@ -49,6 +49,7 @@ export * from './chair';
 export * from './jobs';
 export * from './mandate';
 export * from './setbacks';
+export * from './workIds';
 export * from './inside';
 export * from './viewTypes';
 export * from './teamViews';

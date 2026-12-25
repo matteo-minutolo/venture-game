@@ -21,7 +21,7 @@ import type {
   Command, Company, Id, MotionKind, PlayerSetup, World,
 } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
-import {
+import { withoutWorldWork,
   closeNow, ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, PLAYER, withPlayer,
 } from './helpers';
 
@@ -82,8 +82,8 @@ const newsOf = (w: World, kind: string) => w.news.filter((n) => n.kind === kind)
 describe('a world without a player', () => {
   // PROVISIONAL: taken on 25 December 2026 with the provisional balance of delivery B1, since new people have five abilities
   // and one draw less (docs/calibrazione-strato-2b.md). The full calibration at the end of delivery B2 takes them once more.
-  // Suspended until the calibration of B2 (Task 21): each of its rules moves these worlds, which are taken again once at the end.
-  it.skip.each([
+  // With what version 9 does to companies without the player switched off, until the calibration of B2 (Task 21) takes them again with it.
+  it.each([
     [1, 400, 'c28f05873bc64f908c39d2ef7b0a75a0ab7367cf121c4e54ea41509bb145db64'],
     [7, 1200, '0e5acea35b017dd3d3fab65f9098b1ab68ac84f73efa5c63f3aa83dc760d450f'],
   ])('lives the same life until its rules change on purpose (seed %i)', (seed, days, hash) => {
@@ -92,13 +92,13 @@ describe('a world without a player', () => {
     // the economy was calibrated again with them; then for all that came with version 7, for the
     // reasons given in sameWorld.test.ts. What the player adds is left out.
     // The news of who doubles its revenue came later, and takes nothing from the world: without it, all is as it was.
-    const before = structuredClone(pack);
+    const before = withoutWorldWork(pack);
     before.params.model.growthNews.minRevenueY = Number.MAX_SAFE_INTEGER;
-    const { player, settings, attention, setbacks, ...w } = createWorld(before, { seed, scale: 0.1 });
+    const { player, settings, attention, setbacks, nextWorkId, ...w } = createWorld(before, { seed, scale: 0.1 });
     expect(player).toBeNull();
     expect(settings).toEqual({ autoPauseOnDecision: true, pauseThreshold: 0.01 });
     expect(attention).toEqual({ motionIds: [], bidIds: [] });
-    expect(setbacks).toEqual({});
+    expect([setbacks, nextWorkId]).toEqual([{}, 1]);
     advanceDays(w as World, days);
     // The number of the shape of a save, which says nothing of how the world goes.
     w.version = 1;

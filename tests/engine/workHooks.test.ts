@@ -9,6 +9,7 @@ import { issueShares } from '../../src/engine/captable';
 import { stepChallengeMonth } from '../../src/engine/challenges';
 import { applyCommand } from '../../src/engine/commands';
 import { monthlyCosts, stepCompanyMonth } from '../../src/engine/financials';
+import { seatBackFrom } from '../../src/engine/careers';
 import { castVote, openMotion } from '../../src/engine/governance';
 import { mayTrade } from '../../src/engine/inside';
 import * as jobs from '../../src/engine/jobs';
@@ -21,6 +22,7 @@ import { appointCeo, stepTeamMonth } from '../../src/engine/team';
 import { advanceDay, buryDead } from '../../src/engine/tick';
 import type { Command, Company, World } from '../../src/engine/types';
 import { teamPayM } from '../../src/engine/valuation';
+import { addWorkNews, newWorkId } from '../../src/engine/workIds';
 import { mkBoard, mkCompany, mkPerson, mkTeam, withPlayer } from './helpers';
 
 vi.mock('../../src/engine/jobs', { spy: true });
@@ -133,6 +135,52 @@ describe('a company led by a player who keeps its decisions', () => {
     advanceDay(w);
     expect(w.rounds[voted.lastRoundId!]!.pricePerShare).toBe(77);
   });
+});
+
+it('voting for who already leads the company stops nothing', () => {
+  const { w, c, player } = world();
+  appointCeo(w, c, player, 'dismissed');
+  const m = openMotion(w, c.id, 'replaceCeo', player, { successorId: player });
+  castVote(w, m.id, player, 'yes');
+  expect(() => advanceDay(w)).not.toThrow();
+});
+
+it('a round remembers who asked for its price below what they think', () => {
+  const { w, c, player } = world();
+  const m = openMotion(w, c.id, 'capitalIncrease', null, { targetAmount: 100_000_00, pricePerShare: 77, askedBelow: player });
+  castVote(w, m.id, player, 'yes');
+  advanceDay(w);
+  expect(w.rounds[c.lastRoundId!]!.askedBelow).toBe(player);
+});
+
+it('a post left with a card open says so, and until when', () => {
+  const { w, c, player } = world();
+  w.player!.everHeld[c.id] = w.day;
+  appointCeo(w, c, player, 'dismissed');
+  const id = newWorkId(w);
+  w.setbacks[id] = { id, companyId: c.id, def: 'x', openedDay: w.day, deadlineDay: w.day + 14 };
+  appointCeo(w, c, null, 'resigned');
+  expect(w.careers[player]!.map(({ card }) => card)).toEqual([{ id, until: w.day + 14 }]);
+});
+
+it('a seat left may be taken back after the votes of the next meeting', () => {
+  const { w, c, player } = world();
+  expect(seatBackFrom(w, player, c.id)).toBeNull();
+  const post = { companyId: c.id, companyName: c.name, area: null, from: 0, major: true } as const;
+  w.careers[player] = [
+    { ...post, kind: 'director', to: dayFromIso('2027-02-10') }, { ...post, kind: 'ceo', to: dayFromIso('2027-05-10') },
+  ];
+  expect(seatBackFrom(w, player, c.id)).toBe(dayFromIso('2027-04-01') + w.pack.params.motionDays);
+});
+
+it('news of the work of the player takes no id of the world', () => {
+  const { w, c, player } = world();
+  const { nextId } = w;
+  for (let i = 0; i < 2; i++) addWorkNews(w, { kind: 'jobOffered', companyId: c.id, personId: player, data: {} });
+  const ids = w.news.slice(-2).map((n) => n.id);
+  expect(ids.every((id) => Number.isSafeInteger(id) && id < 0)).toBe(true);
+  expect(new Set(ids).size).toBe(2);
+  expect([w.nextId, w.nextWorkId]).toEqual([nextId, 3]);
 });
 
 describe('what has happened to a company', () => {

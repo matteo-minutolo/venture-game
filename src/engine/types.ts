@@ -80,6 +80,11 @@ export interface PastPost {
   to: Day;
   /** Whether the company was then listed or established. */
   major: boolean;
+  /**
+   * Of the player: a setback waited for their choice there when they left, and until when at most it would have
+   * kept them from trading had they stayed (its deadline). Until that day it still does. Absent otherwise.
+   */
+  card?: { id: Id; until: Day };
 }
 
 /** What stays of somebody who has died and mattered, or is still named somewhere (kept by memory.ts). */
@@ -503,6 +508,12 @@ export interface Round {
   seatOffered: boolean;
   /** Subscribers who ask for a board seat if they lead the round, ascending. */
   seatRequests: Id[];
+  /**
+   * Who, leading the company, asked for a price below their own estimate of a share: neither they nor a company
+   * in which they hold shares may put in more than their part. Absent otherwise. It comes from
+   * `payload.askedBelow` of the motion, if the board had to vote.
+   */
+  askedBelow?: Id;
 }
 
 export interface Tombstone {
@@ -524,8 +535,9 @@ export type NewsKind =
   | 'bidReceived' | 'doubled' | 'sectorPhase'
   | 'execHired' | 'execLeft' | 'courseChanged' | 'chairElected' | 'seatChanged'
   | 'playerYear' | 'split' | 'challenged' | 'overtaken' | 'heldOff'
-  /** About the working life of the player, and of nobody else. */
-  | 'jobOffered' | 'jobOfferClosed' | 'applicationAnswered' | 'postLost'
+  /** About the working life of the player, and of nobody else; the last is of a company they lead that asks for no capital by itself. */
+  | 'jobOffered' | 'jobOfferClosed' | 'applicationAnswered' | 'postLost' | 'shortOfCash'
+  /** Of any company: told to whoever holds shares or a post there, and to everybody if it is listed. */
   | 'setbackOpened' | 'setbackSettled';
 
 /** An entry of the event log (kept by news.ts). */
@@ -684,7 +696,7 @@ export interface PlayerState {
   longWorth: { day: Day; value: Cents }[];
   /** One point each 1 January, for ever, and whom it is about: a dynasty is played by several people. `abilities`: the five of that day. */
   careerHistory: { day: Day; personId: Id; fame: number; abilities: number[] }[];
-  /** What the player has been offered and what they have asked for, by the id of each (kept by jobs.ts). */
+  /** What the player has been offered and what they have asked for, by the id of each (kept by jobs.ts); ids of `World.nextWorkId`. */
   jobOffers: Record<Id, JobOffer>;
   applications: Record<Id, Application>;
   /** By company led: what it still does by itself. With no entry, everything (kept by mandate.ts). */
@@ -760,7 +772,9 @@ export interface World {
   markets: Record<string, SectorMarket>;
   settings: Settings;
   attention: Attention;
-  /** The setbacks that wait for the player: those of the others are settled the day they come (kept by setbacks.ts). */
+  /** Next id for what comes to the player for their work, which takes none of the world's (see workIds.ts). */
+  nextWorkId: Id;
+  /** The setbacks that wait for the player, with ids of `nextWorkId`: those of the others are settled the day they come (kept by setbacks.ts). */
   setbacks: Record<Id, Setback>;
   /** Who is real, in a world begun with a file of real names; absent in all the others. */
   identities?: Identities;

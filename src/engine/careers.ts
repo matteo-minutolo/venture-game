@@ -1,9 +1,10 @@
 /**
  * What is worth telling of the posts people have held: `World.careers` for the living,
  * `Past.posts` for the dead. A post is noted when it ends, if the company was listed or
- * established, or one the player has held. Noting draws nothing at random, and only one
- * rule reads it: whoever has just left a post is still bound by it (see `mayTrade`).
+ * established, or one the player has held. Noting draws nothing at random, and only the
+ * rules on who has just left a post read it: they are still bound by it (`mayTrade`, `seatBackFrom`).
  */
+import { nextQuarterStart } from './calendar';
 import type { Company, Day, Id, PastPost, Role, World } from './types';
 
 /** Posts kept for each person: beyond them, the least important goes first. */
@@ -44,7 +45,11 @@ export function eachOnce(posts: readonly PastPost[]): PastPost[] {
 export function noteCareer(w: World, role: Role, c: Company): void {
   if (w.persons[role.personId]?.deathDay !== null) return;
   if (!isMajor(c) && w.player?.everHeld[c.id] === undefined) return;
-  const posts = [...(w.careers[role.personId] ?? []), postOf(role, c, w.day)];
+  const post = postOf(role, c, w.day);
+  // Setbacks wait for the player alone; the card is closed only after this (see `tidySetbacks`).
+  const card = role.personId === w.playerId ? Object.values(w.setbacks).find(({ companyId }) => companyId === c.id) : undefined;
+  if (card !== undefined) post.card = { id: card.id, until: card.deadlineDay };
+  const posts = [...(w.careers[role.personId] ?? []), post];
   const kept = mostImportant(posts);
   if (role.personId === w.playerId) {
     // Only the player is asked whether they may trade: of the others nothing more has to be remembered.
@@ -52,6 +57,21 @@ export function noteCareer(w: World, role: Role, c: Company): void {
     kept.push(...posts.filter((post) => !kept.includes(post) && stillBinds(post)).sort((a, b) => b.to - a.to));
   }
   w.careers[role.personId] = kept.slice(0, MAX_PLAYER_POSTS);
+}
+
+/** Whoever left a post on that day is bound by it no more from this one on: the votes of the next meeting are over. */
+export const boundUntil = (w: World, left: Day): Day => nextQuarterStart(left) + w.pack.params.motionDays;
+
+/**
+ * The first day on which somebody who has left their place on the board of the company may take a seat
+ * there back from who sits in their right: after the votes of the next meeting, and so at most once a
+ * quarter. Null if nothing is remembered: they may at once.
+ */
+export function seatBackFrom(w: World, personId: Id, companyId: Id): Day | null {
+  const left = (w.careers[personId] ?? [])
+    .filter((post) => post.companyId === companyId && (post.kind === 'director' || post.kind === 'chair'))
+    .map((post) => post.to);
+  return left.length === 0 ? null : boundUntil(w, Math.max(...left));
 }
 
 /** Notes that the player and somebody have had to do with each other; the first day counts. */

@@ -17,7 +17,7 @@ interface HistoryColumns {
   valuation: number[];
 }
 
-type PostRow = [companyId: number, companyName: string, kind: PastPost['kind'], area: PastPost['area'], from: Day, to: Day, major: 0 | 1];
+type PostRow = [companyId: number, companyName: string, kind: PastPost['kind'], area: PastPost['area'], from: Day, to: Day, major: 0 | 1, card?: [id: Id, until: Day]];
 
 /** The first of the month after each first of the month asked about so far: the same few hundred for every company. */
 const followers = new Map<Day, Day>();
@@ -58,10 +58,16 @@ function fromColumns({ from, revenue, profit, cash, valuation }: HistoryColumns)
   });
 }
 
-const toRow = ({ companyId, companyName, kind, area, from, to, major }: PastPost): PostRow =>
-  [companyId, companyName, kind, area, from, to, major ? 1 : 0];
-const fromRow = ([companyId, companyName, kind, area, from, to, major]: PostRow): PastPost =>
-  ({ companyId, companyName, kind, area, from, to, major: major === 1 });
+function toRow({ companyId, companyName, kind, area, from, to, major, card }: PastPost): PostRow {
+  const row: PostRow = [companyId, companyName, kind, area, from, to, major ? 1 : 0];
+  if (card !== undefined) row.push([card.id, card.until]);
+  return row;
+}
+const fromRow = ([companyId, companyName, kind, area, from, to, major, card]: PostRow): PastPost => ({
+  companyId, companyName, kind, area, from, to, major: major === 1,
+  // What is there and is no pair is left for the checks to refuse.
+  ...(card !== undefined && { card: Array.isArray(card) ? { id: card[0], until: card[1] } : card }),
+});
 
 const mapped = <T, U>(record: Record<string, T>, f: (value: T) => U): Record<string, U> => {
   const out: Record<string, U> = {};

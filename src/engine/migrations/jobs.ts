@@ -43,6 +43,7 @@ export function toJobs(raw: any): any {
   const { long } = model;
   return {
     ...raw,
+    nextWorkId: 1,
     setbacks: {},
     player: raw.player === null ? null : { ...raw.player, jobOffers: {}, applications: {}, delegated: {}, seenSetbacks: {} },
     pack: {

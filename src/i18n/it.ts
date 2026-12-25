@@ -130,6 +130,7 @@ const newsTag: Record<NewsKind, string> = {
   jobOfferClosed: 'Lavoro',
   applicationAnswered: 'Lavoro',
   postLost: 'Lavoro',
+  shortOfCash: 'Cassa',
   setbackOpened: 'Imprevisto',
   setbackSettled: 'Imprevisto',
 };
@@ -189,7 +190,8 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   jobOfferClosed: { plain: 'L’offerta di lavoro di {company} non è più valida.' },
   applicationAnswered: { plain: '{company} risponde alla tua candidatura.' },
   postLost: { plain: 'Non hai più il tuo incarico in {company}.' },
-  setbackOpened: { plain: 'Un imprevisto in {company}: tocca a te decidere.' },
+  shortOfCash: { plain: '{company} ha soldi per meno di sei mesi, e la raccolta di capitale è affidata a te.' },
+  setbackOpened: { plain: 'Un imprevisto in {company}.' },
   setbackSettled: { plain: 'Si chiude un imprevisto in {company}.' },
 };
 

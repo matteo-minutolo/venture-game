@@ -14,6 +14,7 @@ import { dropTombstone, endCompany, foundCompany } from '../../src/engine/lifecy
 import { advanceDays } from '../../src/engine/tick';
 import type { InvestorProfile, Round, Stage, World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
+import { withoutWorldWork } from './helpers';
 
 const pack = () => loadDataPack(rawFittizioIt);
 
@@ -26,7 +27,7 @@ const pack = () => loadDataPack(rawFittizioIt);
  * like the log, the fingerprints are the same as before, so nothing else has moved.
  */
 const fingerprint = (w: World) => createHash('sha256')
-  .update(JSON.stringify({ ...w, pack: null, version: 0, scale: undefined, attention: null, news: null, stories: undefined, setbacks: undefined }))
+  .update(JSON.stringify({ ...w, pack: null, version: 0, scale: undefined, attention: null, news: null, stories: undefined, nextWorkId: undefined, setbacks: undefined }))
   .digest('hex');
 
 /**
@@ -69,9 +70,9 @@ describe('a world without a player', () => {
   for (const { seed, scale, days, created, later } of BEFORE) {
     // PROVISIONAL: taken on 25 December 2026 with the provisional balance of delivery B1, since new people have five abilities
     // and one draw less (docs/calibrazione-strato-2b.md). The full calibration at the end of delivery B2 takes them once more.
-    // Suspended until the calibration of B2 (Task 21): each of its rules moves these worlds, which are taken again once at the end.
-    it.skip(`is the one it has always been (seed ${seed}, scale ${scale}, ${days} days)`, () => {
-      const w = createWorld(pack(), { seed, scale });
+    // With what version 9 does to companies without the player switched off, until the calibration of B2 (Task 21) takes them again with it.
+    it(`is the one it has always been (seed ${seed}, scale ${scale}, ${days} days)`, () => {
+      const w = createWorld(withoutWorldWork(pack()), { seed, scale });
       expect(fingerprint(w)).toBe(created);
       advanceDays(w, days);
       expect(fingerprint(w)).toBe(later);

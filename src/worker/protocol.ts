@@ -74,7 +74,8 @@ export interface AnswerAlert extends PostAlert {
  * rounds to which they may subscribe, just opened or about to close, bids for
  * their shares, just received, or seats on a board won or lost; posts they are offered,
  * have lost, or had asked for; setbacks to decide; and that they have come to have more to
- * do than anybody can, with what their operative posts are worth from now on, 0..1. Offers,
+ * do than anybody can, with what their operative posts are worth from now on, 0..1; companies they
+ * lead, which ask for no capital by themselves and have cash for less than six months. Offers,
  * setbacks and posts lost stop time as decisions do (`Settings.autoPauseOnDecision`).
  */
 export type TickNotice =
@@ -86,7 +87,8 @@ export type TickNotice =
   | { kind: 'setback'; setbacks: SetbackAlert[] }
   | { kind: 'postLost'; posts: (PostAlert & { how: LeaveHow })[] }
   | { kind: 'applicationAnswered'; answers: AnswerAlert[] }
-  | { kind: 'overload'; focus: number };
+  | { kind: 'overload'; focus: number }
+  | { kind: 'shortOfCash'; companies: { companyId: Id; companyName: string }[] };
 
 /**
  * Why a world is not fit for a save: it would not open as the same world, its save would be too

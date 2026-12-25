@@ -347,6 +347,7 @@ const SHAPE: Record<Exclude<keyof World, 'identities'>, Kind> = {
   markets: 'record',
   settings: 'record',
   attention: 'record',
+  nextWorkId: 'integer',
   setbacks: 'record',
 };
 

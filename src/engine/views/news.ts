@@ -52,6 +52,8 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   jobOfferClosed: { open: ['kind', 'area', 'reason'], money: [] },
   applicationAnswered: { open: ['kind', 'area', 'outcome', 'reason'], money: [] },
   postLost: { open: ['kind', 'area', 'how'], money: [] },
+  shortOfCash: { open: [], money: [] },
+  // Of any company, told as widely as the comment on `NewsKind` says.
   setbackOpened: { open: ['def'], money: [] },
   setbackSettled: { open: ['def', 'option', 'result', 'by'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },

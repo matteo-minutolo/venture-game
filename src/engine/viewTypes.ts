@@ -149,8 +149,8 @@ export interface CompanyView {
   /** What the observer knows of it for having a post there; null without one. */
   inside: InsidePicture | null;
   /**
-   * That the observer, for the post they have there, may not trade its shares now, why, and
-   * until when; that day is null if nobody can say. Null if they may.
+   * That the observer, for the post they have there or have just left, may not trade its shares
+   * now, why, and from which day they may; that day is null if nobody can say. Null if they may.
    */
   tradingBlock: { why: TradeBlock; untilIso: string | null } | null;
   /**
@@ -443,6 +443,8 @@ export interface RulesView {
   attentionLimit: number;
   /** False in a game begun before teams, where executives, pay and course do not move the accounts. */
   teamCounts: boolean;
+  /** Only in a game begun before abilities could change: there each person has one figure for all five, for ever. */
+  stillAbilities?: true;
   /** False in a game begun when gains of fame did not shrink towards the top. */
   fameGetsHarder: boolean;
   /** Sales a young company makes more in a year for being led by somebody of 1 to 5 stars of fame, against one star. */

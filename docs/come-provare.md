@@ -44,7 +44,7 @@ Fonda una seconda azienda e al terzo passo scegli una persona invece di «Tu». 
 ### 5. Chiudila
 
 - **Se è tutta tua**, in **La tua azienda** premi **Chiudi l'azienda**. I soldi rimasti tornano a te.
-- **Se ci sono altri soci**, sotto **Proponi** scegli **Liquidazione** e poi vota «Favorevole». [CHIUSURA]
+- **Se ci sono altri soci**, sotto **Proponi** scegli **Liquidazione** e poi vota «Favorevole». Chi ha ricevuto le azioni in regalo non può impedirtelo. Chi le ha comprate dice di sì se riprende quanto ha pagato, o se i soldi stanno per finire.
 
 Dimmi soprattutto:
 
@@ -154,7 +154,7 @@ Le decisioni di un'azienda si dividono tra i soci e il consiglio di amministrazi
 - **Il consiglio** decide amministratore e suo compenso, rotta, dividendi, aumenti di capitale, acquisti di altre aziende. Lì ogni consigliere ha un voto, qualunque sia la sua quota. Se non hai un posto non vedi la discussione: sai solo com'è finita.
 - Un'azienda che è ancora tutta dei fondatori non ha un consiglio: lì decidono tutto i soci, come prima.
 
-**Per chiudere un'azienda** non basta il voto dei soci: deve dire di sì anche la maggioranza degli altri, cioè di chi non la propone. Così nessuno si riprende i soldi appena messi dagli altri.
+**Per chiudere un'azienda** non basta il voto dei soci: deve dire di sì anche la maggioranza degli altri, cioè di chi non la propone. Così nessuno si riprende i soldi appena messi dagli altri. Nelle aziende che hai fondato conta solo chi ha comprato le sue azioni.
 
 Hai 14 giorni per votare. La votazione ti aspetta se il gioco si ferma per chiedertelo (vedi «Il tempo»); altrimenti può chiudersi prima, appena gli altri hanno deciso. Se non voti, risulti astenuto.
 

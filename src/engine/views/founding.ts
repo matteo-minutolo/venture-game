@@ -10,7 +10,7 @@ import { balance } from '../ledger';
 import { age } from '../people';
 import { mainPostOf, personRef } from '../teamViews';
 import type { Cents, Company, Id, World } from '../types';
-import type { FoundedView, FoundingView, LeaderView } from '../viewTypes';
+import type { ClosingAsks, FoundedView, FoundingView, LeaderView } from '../viewTypes';
 import { phaseOf, stateOf } from './common';
 
 /** Whether the observer is somebody who could found a company. */
@@ -47,12 +47,21 @@ function burnSeen(w: World, obs: Id, c: Company): Cents {
   return Math.max(0, Math.round(-(low + high) / 2 / 12));
 }
 
+/** Whose yes it takes to close it: see `sharesPaidFor` (governance.ts). Null where the rule is that of every company. */
+export function closingAsks(w: World, obs: Id, c: Company): ClosingAsks | null {
+  const founded = obs === w.playerId ? foundedOf(w, c.id) : null;
+  if (founded === null || c.listed) return null;
+  if (founded.payers === undefined) return 'nobody';
+  return isByIdea(w, c) ? 'payers' : 'bought';
+}
+
 /** What only its founder reads on the page of a company; null for all the others. */
 export function foundedView(w: World, obs: Id, c: Company): FoundedView | null {
   const founded = obs === w.playerId ? foundedOf(w, c.id) : null;
   if (founded === null) return null;
   const { pool = 0 } = founded;
   const addMoney = isByIdea(w, c) ? addMoneyTerms(w, obs, c) : null;
+  const asks = closingAsks(w, obs, c);
   const interest = interestIn(w, c, outsideInvestors(w, c));
   return {
     close: closingOf(w, obs, c),
@@ -63,6 +72,7 @@ export function foundedView(w: World, obs: Id, c: Company): FoundedView | null {
     ...(isByIdea(w, c) && founded.payers !== undefined && {
       paidBy: Object.entries(founded.payers).map(([id, { shares, paid }]) => ({ holderId: Number(id), pricePerShare: Math.ceil(paid / shares) })),
     }),
+    ...(asks !== null && { closeAsks: asks }),
     pool: { shares: pool, stake: pool / c.sharesOutstanding },
   };
 }

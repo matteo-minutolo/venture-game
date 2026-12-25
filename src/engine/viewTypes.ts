@@ -223,6 +223,8 @@ export interface FoundedView {
   };
   /** Who else has paid for their shares, and the least each would take for one: they may want more. Absent if nobody, or once it is a seed no more. */
   paidBy?: { holderId: Id; pricePerShare: Cents }[];
+  /** Who else would have to agree to close it; absent once it is listed. */
+  closeAsks?: ClosingAsks;
   /** Shares still kept for executives, and the part of the company they are. */
   pool: { shares: number; stake: number };
 }
@@ -802,6 +804,12 @@ export interface RankingView {
   total: number;
 }
 
+/**
+ * Whose yes it takes to close a company the player founded, besides two thirds of the votes: `nobody`, all the others were given
+ * their shares; `payers`, those who have paid for theirs, who look at what they get back; `bought`, the same once it is a seed no more.
+ */
+export type ClosingAsks = 'nobody' | 'payers' | 'bought';
+
 export interface MotionView {
   id: Id;
   companyId: Id;
@@ -815,6 +823,8 @@ export interface MotionView {
   /** When it closed; null while open. */
   resolvedIso: string | null;
   threshold: Motion['threshold'];
+  /** Of an open vote to close a company they founded. */
+  closeAsks?: ClosingAsks;
   /** The observer's part of the shares: now, or when a vote of the shareholders closed. */
   myStake: number;
   myVote: 'yes' | 'no' | null;

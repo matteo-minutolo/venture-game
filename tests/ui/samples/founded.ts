@@ -20,7 +20,7 @@ export const COMPANY_FOUNDED: CompanyView = {
 export const COMPANY_FOUNDED_WITH_OTHERS: CompanyView = {
   ...COMPANY_FOUNDED,
   row: { ...ALONE, stage: 'seed', myStake: 0.8 }, sharesOutstanding: 125_000,
-  founded: { close: 'vote', mayChangeLogo: true, pool: { shares: 6_000, stake: 0.048 } },
+  founded: { close: 'vote', closeAsks: 'payers', mayChangeLogo: true, pool: { shares: 6_000, stake: 0.048 } },
 };
 
 /** Grown up, led by somebody else, with little left to the player: they may sell, and neither close it nor touch its logo. */

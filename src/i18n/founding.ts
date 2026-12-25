@@ -30,6 +30,12 @@ export const founding = {
     chance: 'Quest’anno però non si è fatto avanti nessuno.',
   },
   closing: 'Per chiudere serve anche il sì della maggioranza degli altri soci.',
+  /** The same of a company the player founded. */
+  closingAsks: {
+    nobody: 'Gli altri soci hanno ricevuto le azioni senza pagarle: votano, ma non possono impedirti di chiudere.',
+    payers: 'Per chiudere serve anche il sì di chi ha comprato azioni. Lo dà se riprende almeno quanto ha pagato, o se i soldi in cassa bastano per meno di tre mesi, purché tu non riprenda più di quanto ci hai messo.',
+    bought: 'Per chiudere serve anche il sì di chi ha più di metà delle azioni comprate dagli altri soci.',
+  },
   /** On the shares of a company the player has founded, where they would sell them. */
   locked: '{shares} non si possono ancora vendere: l’azienda l’hai fondata tu ed è appena nata. Potrai farlo quando sarà cresciuta, al più tardi dal {date}.',
   title: 'Fonda un’azienda',

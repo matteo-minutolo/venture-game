@@ -49,7 +49,7 @@ export function ChangeLogo({ row }: { row: CompanyRow }) {
 }
 
 /** Nothing where there is nothing to say: no shares are kept, no money may be added, and it is not theirs to close. */
-export function FounderDesk({ row, view, founded: { addMoney, close, pool } }: { row: CompanyRow; view: CompanyView; founded: FoundedView }) {
+export function FounderDesk({ row, view, founded: { addMoney, close, closeAsks, pool } }: { row: CompanyRow; view: CompanyView; founded: FoundedView }) {
   const tellDone = useStore((s) => s.tellDone);
   if (pool.shares === 0 && close === null && addMoney === undefined) return null;
   const words = { company: row.name };
@@ -59,7 +59,7 @@ export function FounderDesk({ row, view, founded: { addMoney, close, pool } }: {
         <p className="quiet num">{fill(t.pool, { shares: fmtShares(pool.shares), part: fmtStake(pool.stake) })}</p>
       )}
       {addMoney !== undefined && <AddMoney view={view} terms={addMoney} />}
-      {close === 'vote' && <p className="quiet">{t.closeVote} {founding.closing}</p>}
+      {close === 'vote' && <p className="quiet">{t.closeVote} {closeAsks === undefined ? founding.closing : founding.closingAsks[closeAsks]}</p>}
       {close === 'now' && (
         <div className="founder-close">
           <p className="quiet">{t.closeNow}</p>

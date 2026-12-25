@@ -210,7 +210,7 @@ describe('what a founder reads on the page', () => {
     const dialog = screen.getByRole('dialog', { name: 'Vuoi mettere altri soldi?' });
     const said = dialog.textContent!.replaceAll('\u00a0', ' ');
     // The cents that do not make a share stay where they are.
-    for (const part of ['€ 30.000 passano dalle tue tasche alla cassa di Alfa', '100.000', 'da 80% a 88,9%', 'circa 5 mesi', '€ 60.000', 'li perdi']) expect(said).toContain(part);
+    for (const part of ['€ 30.000 passano dalle tue tasche alla cassa di Alfa', '100.000', 'da 80,0% a 88,9%', 'circa 5 mesi', '€ 60.000', 'li perdi']) expect(said).toContain(part);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Conferma' }));
     await settle();
     expect(commands).toEqual([{ c: 'addOwnMoney', companyId: 20, amount: 30_000_20 }]);
@@ -244,7 +244,7 @@ describe('what a founder reads on the page', () => {
     await open(COMPANY_FOUNDED_WITH_OTHERS);
     const desk = screen.getByTestId('founder-desk');
     expect(within(desk).queryByRole('button')).toBeNull();
-    expect(desk.textContent).toContain('Per chiudere serve anche il sì della maggioranza degli altri soci.');
+    expect(desk.textContent).toContain('serve anche il sì di chi ha comprato azioni. Lo dà se riprende almeno quanto ha pagato');
     expect(screen.getByTestId('propose-vote').textContent).toContain('Liquidazione');
   });
 

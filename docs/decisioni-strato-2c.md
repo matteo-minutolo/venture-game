@@ -37,7 +37,7 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Se è tutta tua, la chiudi subito** e i soldi rimasti tornano a te.
 - **Se ci sono altri soci serve un voto.** Vale per tutte le aziende, anche per quelle che non hai fondato: oltre ai due terzi dei voti serve il sì di chi ha più di metà delle azioni degli altri. I tuoi parenti e le tue altre aziende non contano come «altri». [D5]
 - **Nelle aziende che hai fondato conta solo chi ha pagato le sue azioni.** Le quote regalate a chi guida o ai dirigenti votano, ma non ti bloccano. [R144]
-- **Gli investitori dicono di sì in due casi**: se riprendono almeno quanto hanno pagato, o se i soldi rimasti bastano per meno di tre mesi. [R144]
+- **Gli investitori dicono di sì in due casi**: se riprendono almeno quanto hanno pagato, o se i soldi rimasti bastano per meno di tre mesi. In ogni caso dicono di no se tu ti riprendi più di quanto ci hai messo. [R144]
 - **Chi ha pagato in un aumento non ti rivende le azioni a meno**, finché l'azienda è piccola. La finestra di acquisto te lo dice prima. [R144]
 
 ### I loghi

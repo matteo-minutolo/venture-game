@@ -10,6 +10,7 @@ import { fameSalesM, leadFame } from './fame';
 import { stepMarketView, stepNameFactor } from './knowledge';
 import { balance, transfer } from './ledger';
 import { customersLost, productAgeing, roomPush } from './longRun';
+import { keepsPay } from './mandate';
 import { addNews } from './news';
 import { payTeamMonth, salaryFor } from './pay';
 import { lasting } from './setbacks';
@@ -200,8 +201,9 @@ function improveProduct(w: World, c: Company): void {
 export function stepCompanyMonth(w: World, c: Company): void {
   const sector = sectorById(w.pack, c.sectorId);
 
-  // Without directors the CEO sets their own pay; where a board sits, only the board changes it.
-  if (!hasDirectors(c)) c.ceoPayM = salaryFor(w, c, c.ceoId, 'ceo');
+  // Without directors the CEO sets their own pay, which is the usual one unless the player has chosen
+  // another; where a board sits, only the board changes it.
+  if (!hasDirectors(c) && !keepsPay(w, c)) c.ceoPayM = salaryFor(w, c, c.ceoId, 'ceo');
   stepChallengeMonth(w, c);
   c.revenueM = nextRevenue(w, c, sector);
   c.employees = nextEmployees(w, c, sector);

@@ -215,10 +215,13 @@ const hasItems = (w: World, c: Company) => pendingMotions(w, c.id).some((m) => m
 /**
  * Whether the board has on its table something that the person knows of: anything, for who sits
  * there; for who has left lately, only what stood there when they did (`Motion.playerSaw`).
- * Who works there and never sat is not told that the board has anything to decide.
+ * Who works there and never sat is not told that the board has anything to decide, but for what
+ * they have asked for themselves.
  */
 function knowsOfItems(w: World, personId: Id, c: Company): boolean {
   if (seatOf(c, personId) !== null) return hasItems(w, c);
+  const lastDay = holdsPost(w, personId, c.id) ? w.day : lastLeft(w, personId, c);
+  if (lastDay !== null && pendingMotions(w, c.id).some((m) => m.proposerId === personId && m.openedDay <= lastDay)) return true;
   const left = lastLeft(w, personId, c, ON_THE_BOARD);
   return left !== null && w.day < boundUntil(w, left) && personId === w.playerId
     && pendingMotions(w, c.id).some((m) => m.playerSaw === true);

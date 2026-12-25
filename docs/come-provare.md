@@ -124,6 +124,18 @@ Comincia una **partita nuova**, con la partenza più ricca: nelle vecchie partit
 - **Quattro soglie dei controlli su squadre e fama aspettano la tua conferma**: sono in `docs/decisioni-strato-2a.md`.
 - **Prova finale su 30 mondi mai visti: 65 controlli su 67.** I due mancati rientrano nella tua tolleranza del 20%: un giocatore di prova che compra in borsa i titoli «a buon prezzo» è arrivato a 1,54 e 1,52 volte in due anni, in un solo mondo, contro un limite di 1,5.
 
+### Le partite lunghe
+
+Nei primi trent'anni di gioco non cambia nulla. Poi, poco alla volta:
+
+- **I mercati smettono di crescere** tra il cinquantesimo e il centesimo anno, e in un settore affollato si cresce meno.
+- **Anche un gigante può cadere, il tuo compreso.** Prima lo dice una notizia: «rischia di essere superata». Il prezzo scende subito di una parte, e la caduta arriva dopo uno o due anni. Per ora non puoi evitarla.
+- **I molto ricchi spendono ogni anno il 4% del denaro fermo oltre il milione.** Tu mai.
+- **Le azioni che costano più di 1.000 € si dividono in dieci** ogni 1° gennaio: ne hai di più, ma valgono in tutto lo stesso.
+- **In una partita che ha già più di trent'anni** queste regole entrano in trent'anni, dal giorno in cui la apri.
+- **Due casi rari.** Una vendita già ai voti tiene il suo prezzo anche se intanto si scopre che l'azienda rischia di essere superata. Se chi ha più della metà delle quote muore mentre il consiglio vota, l'erede ottiene la maggioranza dei posti quando il voto si chiude.
+- **Due trucchi di borsa rendono appena più del voluto** nei mondi molto vecchi: 1,52 e 1,53 volte in due anni, contro un limite di 1,5. Li hai accettati.
+
 ### Le vecchie partite
 
 - Le partite salvate prima di questa versione ricevono consiglio, dirigenti, rotta e fama, ma **squadre e fama non cambiano i risultati delle loro aziende**, e per i dividendi resta la riserva di sei mesi.
@@ -147,7 +159,7 @@ Non puoi ancora guidare un'azienda, fare il dirigente o il Presidente, ricevere 
 - Alcune aziende piccole raccolgono soldi per anni senza mai crescere.
 - Un posto guadagnato mentre quel consiglio sta votando arriva a votazione chiusa. Se non siedi lì, non ti viene detto che sta votando.
 - Ogni tanto un consiglio resta qualche settimana senza Presidente: la scheda lo dice.
-- **Partite lunghissime.** Il salvataggio che si bloccava nell'anno 2155 è corretto. Restano due limiti: intorno all'anno 300 gli importi diventano troppo grandi; le persone morte non vengono mai tolte, e dopo più di cent'anni il gioco rallenta. Se una partita si danneggia, un riquadro rosso lo dice: puoi tornare all’ultimo salvataggio buono, o scaricare una copia da mandare a chi deve esaminarla.
+- **Partite lunghissime.** Il salvataggio che si bloccava nell'anno 2155 è corretto, e una partita ora arriva all'anno 300 senza problemi: circa 29 MB di salvataggio, da 3 a 4 secondi di calcolo per ogni anno di gioco. Dal trentesimo anno entrano poco alla volta alcune regole nuove, spiegate qui sopra. Se una partita si danneggia, un riquadro rosso lo dice: puoi tornare all’ultimo salvataggio buono, o scaricare una copia da mandare a chi deve esaminarla.
 - Nelle partite cominciate prima che esistessero il Profilo e i conti sulle offerte, la Storia di un'azienda riporta solo ciò che il gioco ricordava ancora (non gli aumenti di capitale di molti anni fa), e per le azioni che avevi già il rendimento annuo è «non disponibile»: il gioco non sapeva quando le avevi comprate, e non inventa una data. Per quelle che compri da ora in poi c'è.
 
 L'elenco completo delle scelte fatte e dei difetti minori è in `docs/decisioni-strato-2a.md`.

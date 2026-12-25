@@ -374,3 +374,14 @@ La fama è misurata rispetto a una guida di fama media, che lascia la crescita d
 ### Le partite già iniziate
 
 Le partite salvate con la versione pubblicata (versione 6) prendono le regole su chi siede e su che cosa il Presidente può rinviare, dal giorno in cui si aprono, e tengono i loro numeri: per la fama una tabella che dice le stesse cose di prima (rispetto a chi ha 1 stella: +16%, +34%, +43%, +43%), il lavoro sul prodotto come prima. In queste partite, quindi, la qualità può ancora accumularsi verso il massimo: in una piccola partita di prova l’azienda di mezzo, tra quelle con più di 15 anni, era a 0,69 dopo 30 anni e a 0,98 dopo 60. Quelle più vecchie prendono le stesse regole, e fama e dirigenti continuano a non spostare i loro conti.
+
+## Taratura congiunta (25 dicembre 2026)
+
+Dopo l'unione con il lavoro sulle partite lunghe. **Nessun numero del gioco è cambiato**: il committente ha deciso che i valori vanno bene così. Qui resta che cosa si è provato, sui mondi 1 – 30.
+
+- **Sopravvivenza a cinque anni.** I costi delle aziende nuove la spostano pochissimo. Conta trovare il primo investitore: con `model.investing.margin` a 0,26 invece di 0,28 sale in media di 2 punti, ma nel peggiore di dodici mondi investire a caso arriva a 2,1 volte (limite 1,5). Resta 25,1 – 30,0% (minimo 25%).
+- **Una variante promettente, non portata avanti**: `model.investing.margin` 0,25 insieme a `model.cycle.edgeInBoom` 0,4. Su sedici mondi di 50 anni: sopravvivenza 27,6 – 32,2%, investire a caso al massimo 0,99 volte, comprare tutto al massimo 8,7% l'anno, giganti a 30 anni in 10 mondi su 16. Mancano la prova completa e i mondi molto vecchi.
+- **Mondi molto vecchi.** Togliere la spinta che il posto libero dà alle aziende già cresciute abbassava i risultati di chi segue le vendite. Ma nella prova completa la sopravvivenza scendeva a 24,6% e chi tiene le più grandi tra le giovani arrivava a 1,514 volte. Rimessa com'era.
+- **Prova completa: 76 controlli su 78.** I due mancati, accettati dal committente, sono 1,521 e 1,530 volte in due anni contro 1,5 (vedi `docs/decisioni-strato-2a.md`). `tests/soak/market.test.ts` tiene il limite e segnala l'eccezione; su mondi diversi da quelli di lavoro il limite vale per intero.
+- **Un giocatore di prova nuovo**: tiene le 20 aziende quotate più grandi con meno di 29 anni, ed entra agli anni 30, 38 e 62, su dieci mondi.
+- **Giocatori più accorti**: chi vuole cambiare un amministratore, vendere o chiudere un'azienda ora riesce a far votare. Nessun minimo è stato abbassato, uno è salito.

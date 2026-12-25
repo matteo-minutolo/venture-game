@@ -53,19 +53,52 @@ Il numero tra parentesi quadre serve solo a ritrovare la decisione. Le decisioni
 ### La prova finale
 
 - **30 mondi mai visti: 65 controlli superati su 67.** I due mancati sono lo stesso caso: un giocatore di prova che compra in borsa i titoli «a buon prezzo» è arrivato a 1,54 e 1,52 volte in due anni, in un solo mondo, contro un limite di 1,5. Sono meno del 3% oltre il limite: rientrano nella tua regola «se sfora di meno del 20% accettala». Nessun numero è stato cambiato dopo la prova.
-- I giganti a 30 anni ci sono, ma senza margine: in 3 mondi su 6, il minimo richiesto. Il controllo indipendente, su altri 11 mondi, li ha trovati in 9.
+- I giganti a 30 anni c'erano, ma senza margine: in 3 mondi su 6, il minimo richiesto. Il controllo indipendente, su altri 11 mondi, li ha trovati in 9. Con la versione di oggi, sui mondi di lavoro, sono in 5 su 6. Con sei soli mondi il risultato dipende molto dal caso.
 - **Circa un mondo su dieci esce un po' troppo ricco**: lì chi compra tutto il mercato arriva a 1,01 volte dopo dieci anni, contro un limite di 1.
-- Sopravvive a cinque anni il 29–33% delle aziende nuove (nello strato 1 era il 33–39%).
-- Chi gioca con cura: 1,5 volte dopo 5 anni, 5,9 dopo 10, 29 dopo 20. Chi studia le aziende da vicino ora rende quanto chi si fida delle stelle pubbliche (29 contro 27), non di più.
+- Sopravviveva a cinque anni il 29–33% delle aziende nuove (nello strato 1 era il 33–39%). Con la versione di oggi è il 25–30%.
+- Chi gioca con cura: 1,5 volte dopo 5 anni, 5,9 dopo 10, 29 dopo 20. Con la versione di oggi, sui mondi di lavoro: 1,3, 3,5 e 24. Chi studia le aziende da vicino ora rende quanto chi si fida delle stelle pubbliche (29 contro 27), non di più.
 - Sono serviti quattro pacchetti di taratura invece di tre: il terzo non era passato per intero.
 
 ### Le partite lunghissime
 
 - **Il difetto del salvataggio nell'anno 2155 è stato corretto** ed era già stato pubblicato come correzione urgente. È compreso anche qui.
 - **Una partita danneggiata ora si può portare fuori dal gioco**: un riquadro rosso dice che cosa è successo e fino a quando arriva l’ultimo salvataggio buono, e lascia tornarci o scaricare una copia da far esaminare. La copia non si può giocare né prende il posto di un salvataggio.
-- Restano due limiti, non corretti:
-  - intorno all'anno 300 gli importi diventano troppo grandi per essere contati al centesimo; serve una tua decisione (per esempio togliere degli zeri alla moneta, o far crescere meno i prezzi);
-  - le persone morte non vengono mai tolte: dopo 130 anni sono 250.000, il gioco rallenta e il salvataggio pesa 100 MB.
+- **I due limiti di prima sono risolti.** Intorno all'anno 300 gli importi diventavano troppo grandi, e le persone morte non venivano mai tolte. Provato fino all'anno 300: il salvataggio pesa circa 29 MB (prima oltre 300), le persone vive sono circa 20.000, l'importo più grande è circa il 4% del massimo che il gioco sa contare. In un mondo così vecchio un anno di gioco richiede da 3 a 4 secondi di calcolo.
+- **Chi non c'è più viene dimenticato, ma non chi ha contato.** Di chi ha guidato un'azienda importante, è stato famoso o ha avuto a che fare con te resta una scheda breve. Degli altri, dopo un po', non resta nulla. Lo stesso vale per le aziende finite.
+
+**Le quattro regole che hai approvato il 24 dicembre 2026.** Nei primi trent'anni di una partita non cambia nulla. Dal trentesimo anno entrano poco alla volta, e sono piene dal sessantesimo.
+
+1. **Niente crescita senza fine.** Tra il cinquantesimo e il centesimo anno la crescita di fondo dei mercati si spegne. In un settore affollato tutti crescono meno; in uno con posto libero le aziende già cresciute crescono un po' di più; dove non vende quasi nessuno nascono più aziende e tutte crescono più in fretta. I prodotti delle aziende mature, col tempo, invecchiano.
+2. **Anche i giganti possono cadere, il tuo compreso.** Un'azienda matura con almeno 30 anni può essere superata: circa il 2% di probabilità l'anno, di più se ha una grossa parte del mercato, mai oltre il 12%. Lo sanno tutti prima: la notizia dice che «rischia di essere superata», e il prezzo scende subito di una parte. La caduta arriva dopo uno o due anni. Il prodotto perde valore e per due–cinque anni i clienti se ne vanno, circa il 3% al mese. Per ora nessuno può evitarlo: potrai reagire quando guiderai tu un'azienda.
+3. **I soldi fermi tornano in giro.** Le persone molto ricche guidate dal gioco spendono ogni anno il 4% del denaro fermo oltre il milione. **Tu mai**: per te conta solo il tuo tenore di vita. Le aziende mature con più di un anno di spese in cassa propongono di distribuire ai soci circa un terzo di ciò che avanza, ogni anno, oltre al solito dividendo.
+4. **Le vecchie partite ci arrivano piano.** Se la tua partita ha meno di trent'anni, vale come per una nuova. Se ne ha di più, le regole entrano in trent'anni a partire dal giorno in cui la apri: i valori scendono piano, senza un crollo.
+
+**Le azioni troppo care si dividono.** Ogni 1° gennaio, se un'azione in borsa costa più di 1.000 €, ognuna diventa dieci azioni da un decimo del prezzo (o cento, se serve). Nessuno diventa più ricco o più povero, e la tua parte dell'azienda non cambia. Se in quel momento i soci stanno votando o c'è un aumento di capitale, si aspetta l'anno dopo. Se l'azienda ti riguarda, te lo dice una notizia.
+
+**Due casi rari da conoscere:**
+
+- **Una vendita già ai voti tiene il suo prezzo** anche se nel frattempo arriva la notizia che l'azienda rischia di essere superata. Chi vende ci guadagna, chi compra paga troppo. In 68 casi nati da soli non è mai successo.
+- **Se chi ha più della metà delle quote muore mentre il consiglio vota**, l'erede ottiene la maggioranza dei posti solo quando quel voto si chiude.
+
+### La taratura del 25 dicembre 2026
+
+**Hai deciso che i valori di prima vanno bene.** Abbiamo provato una trentina di varianti e non ne abbiamo tenuta nessuna: i numeri del gioco sono rimasti quelli. Una sembrava promettente per far sopravvivere più aziende nuove, ma non è passata dalla prova completa. È annotata in `docs/calibrazione-strato-2a.md`, se un giorno servisse.
+
+Sui 30 mondi di lavoro passano 76 controlli su 78. I due mancati riguardano solo mondi molto vecchi, e li hai accettati. Il limite resta scritto, e il controllo segnala la cosa ogni volta:
+
+| Giocatore di prova | Entra | Risultato migliore dopo 2 anni | Limite |
+|---|---|---|---|
+| Compra le aziende le cui vendite crescono di più | anno 62 | 1,52 volte, in un mondo su 6 | 1,5 |
+| Tiene le 20 aziende giovani più grandi in borsa | anno 30 | 1,53 volte, in un mondo su 10 | 1,5 |
+
+Dopo cinque anni sono entrambi dentro il limite di 3: al massimo 2,10 e 2,14 volte. Il secondo giocatore, se entra all'anno 38, arriva a 2,41. In un'altra serie di sei mondi, il controllo indipendente lo ha visto arrivare a 3,05.
+
+Altri valori passano, ma con poco margine:
+
+- **Aziende nuove vive dopo cinque anni**: dal 25,1% al 30%, secondo il mondo; il minimo è 25%.
+- **Investire a caso nelle aziende appena nate**: 1,45 volte dopo 20 anni nel mondo più generoso; il limite è 1,5.
+- **Aziende mature con tutti i dirigenti**: fino al 95,5% dopo trent'anni; il massimo è 97%.
+- **Passaggio di un'azienda da una fase all'altra**: il valore si sposta al massimo di 1,32 volte; il limite è 1,35. Anche in un mese qualsiasi il valore può muoversi altrettanto.
 
 ## Decisioni prese al posto tuo
 
@@ -124,9 +157,9 @@ Il numero tra parentesi quadre serve solo a ritrovare la decisione. Le decisioni
 Sono i controlli nuovi su squadre e fama. Erano stati proposti con un valore, la misura ha dato altro, e il valore è stato cambiato. Dicci se ti stanno bene.
 
 - **Aziende con un consiglio.** Proposta: tra il 60% e il 98% delle aziende oltre la fase dell'idea. Ora: almeno il 60%. Misurato: tutte, perché un'azienda tiene il consiglio per sempre dal primo socio non fondatore.
-- **Quanto sono famosi i più famosi.** Proposta: il decimo più famoso di tutte le persone vive ha almeno due stelle e tre quarti (0,45). Ora: il decimo più famoso **tra chi guida un'azienda** ha almeno due stelle e mezzo abbondanti (0,42). Misurato: 0,45–0,52. Nove persone su dieci non hanno mai guidato nulla e restano sconosciute. È un cambio di misura, non solo di numero.
-- **Aziende mature e in crescita con tutti i dirigenti.** Proposta: al massimo il 95%. Ora: al massimo il 97%. Misurato: 86–95%.
-- **Persone con almeno quattro stelle di fama.** Proposta: almeno 1 su 500. Ora: almeno 1 su 1.000. Misurato: tra 1 su 240 e 1 su 520.
+- **Quanto sono famosi i più famosi.** Proposta: il decimo più famoso di tutte le persone vive ha almeno due stelle e tre quarti (0,45). Ora: il decimo più famoso **tra chi guida un'azienda** ha almeno due stelle e mezzo abbondanti (0,42). Misurato: 0,43–0,52. Nove persone su dieci non hanno mai guidato nulla e restano sconosciute. È un cambio di misura, non solo di numero.
+- **Aziende mature e in crescita con tutti i dirigenti.** Proposta: al massimo il 95%. Ora: al massimo il 97%. Misurato: 75–97%, secondo il mondo e gli anni.
+- **Persone con almeno quattro stelle di fama.** Proposta: almeno 1 su 500. Ora: almeno 1 su 1.000. Misurato: tra 1 su 175 e 1 su 320.
 
 Se preferisci i valori di prima: più dirigenti che cambiano azienda (più posti liberi) e fama che sale più in fretta (più persone famose, ma giganti più grossi).
 
@@ -139,6 +172,8 @@ Se preferisci i valori di prima: più dirigenti che cambiano azienda (più posti
 - **Posti protetti degli investitori** (la tua scelta sul progetto dello strato 2): costruiti come approvati, con i numeri detti sopra.
 - **Taratura a pacchetti**, con una sola prova finale su mondi mai visti: seguita.
 - **Il salvataggio che non funzionava più nel 2155**: corretto e pubblicato subito.
+- **Le quattro regole per le partite lunghissime**: approvate il 24 dicembre 2026 e costruite. [R96]
+- **I valori della taratura vanno bene così**: deciso il 25 dicembre 2026. I controlli mancati sono scritti sopra, con i loro numeri. [R98]
 
 ## Che cosa ha trovato la verifica di chiusura
 
@@ -177,11 +212,11 @@ La prima correzione delle prove di accettazione (il pulsante «Dividendo») tocc
 
 - Con un programma modificato, non con gli schermi del gioco, si può capire dalla numerazione interna che qualcosa è stato aperto in qualche consiglio, non in quale azienda né su che cosa.
 - Lo studio da vicino non rende ancora più delle stelle pubbliche (29 volte contro 27).
-- Due giocatori di prova che cercano di guadagnare cambiando un amministratore sono controlli poco sensibili: uno si rovina sempre da solo, l'altro quasi non riesce a far votare. Il trucco è chiuso (provato a mano dal controllo indipendente: al massimo 0,57 volte in due anni), ma i due controlli vanno affinati.
+- Dei due giocatori di prova che cercano di guadagnare cambiando un amministratore, uno si rovina sempre da solo. L'altro ora sceglie meglio le aziende e riesce a far votare; lo stesso vale per chi compra per far vendere o chiudere un'azienda. Nessuno di loro ci guadagna oltre i limiti.
 - Nel codice una regola («poche stelle bastano?») è ormai solo un altro nome di «l'azienda è in difficoltà»: da togliere o tenere sapendolo.
 - Il gruppo delle aziende in fase di crescita non è stato rimisurato a parte dopo la taratura.
 - Un giocatore di prova che controlla la rotta di un'azienda matura non si può giocare con nessuna delle tre partenze: gli sono stati dati 150 milioni.
-- Un anno in un mondo 25 volte più grande richiede circa 60 secondi, erano circa 37 prima di questa consegna (il limite è 90).
+- **Il mondo 25 volte più grande è troppo lento.** Un anno richiede circa 130 secondi, e crearlo circa 205. Ora contiene anche molte più aziende: circa 63.000 dopo un anno, prima 41.000. Il limite si misura quindi per azienda: 2,1 millesimi di secondo per un anno (il limite è 1,8) e 3,6 per la creazione (il limite è 2,26, cioè il tempo della versione pubblicata). Oggi nessuno gioca in un mondo così grande: se ne occuperà lo strato 6. Il mondo normale non è più lento di prima, e dieci anni di gioco sono più veloci.
 - Tre file del programma sono diventati molto lunghi (viste, testi, stile): da dividere.
 - Una prova che fa «un po' di tutto» richiede due minuti.
 - Il controllo «un mondo senza giocatore resta uguale» confronta il programma con sé stesso; lo coprono le impronte fissate.
@@ -194,4 +229,4 @@ La prima correzione delle prove di accettazione (il pulsante «Dividendo») tocc
 - Le tue capacità e la tua fama che pesano sulle aziende che guidi.
 - Scegliere tu l'ordine dei punti e i candidati, da Presidente.
 - Fondare un'azienda, imprevisti, loghi.
-- La decisione sulle partite lunghissime (importi oltre l'anno 300, persone morte).
+- Reagire quando un'azienda che guidi rischia di essere superata.

@@ -209,6 +209,17 @@ Non c'è limite al numero di aziende fondate: il limite è l'attenzione e il cap
 - **Mondo riproducibile.** Stesso numero del mondo, stesse scelte, stesso risultato.
 - **Statistiche del mondo.** Mortalità delle aziende giovani, concentrazione dei guadagni e rendimenti degli investimenti a caso restano nei limiti dello strato 1.
 
+### Le partite lunghissime **[Deciso dal committente, 24 dicembre 2026]**
+
+Le regole entrano poco alla volta tra il trentesimo e il sessantesimo anno di gioco; prima non cambia nulla.
+
+- **Limiti alla crescita.** La crescita di fondo dei mercati si spegne tra l'anno 50 e l'anno 100. Le aziende di un settore si dividono il posto che c'è, e i prodotti maturi invecchiano.
+- **I giganti cadono.** Un'azienda matura con almeno 30 anni può essere superata, il giocatore compreso: segni pubblici, poi la caduta dopo 12–24 mesi. Chi la guiderà potrà reagire (consegna successiva).
+- **Il denaro gira.** I molto ricchi spendono il 4% l'anno del denaro fermo oltre il milione, mai il giocatore. Le aziende mature con troppa cassa la distribuiscono.
+- **Vecchie partite.** Sotto i trent'anni valgono come nuove; oltre, le regole entrano in trent'anni dal giorno dell'apertura.
+- **Azioni divise.** Ogni 1° gennaio un'azione quotata sopra i 1.000 € si divide in dieci, quante volte serve; nessuno guadagna né perde.
+- **Memoria.** Persone e aziende finite che non hanno contato vengono dimenticate; delle altre resta una scheda breve.
+
 ## 15. Schermate
 
 - **Nuova: «Carriera».** Gli incarichi del giocatore, l'attenzione usata e libera, lo stipendio totale, abilità e fama con la loro storia, le offerte di incarico ricevute.

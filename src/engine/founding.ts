@@ -128,17 +128,17 @@ function newborn(w: World, sector: Sector): Company {
   };
 }
 
-/** Lets the made-up company take on this month's people, as `financials.ts` does, and says what the month then costs. */
-function monthOf(w: World, c: Company, sector: Sector): Cents {
+/** Lets the made-up company take on this month's people, as `financials.ts` does, and says what the month then costs; `byFounder`: led by who founded it. */
+function monthOf(w: World, c: Company, sector: Sector, byFounder: boolean): Cents {
   const missing = wantedStaff(w, c, sector) - c.employees;
   c.employees += Math.max(0, Math.ceil(missing * w.pack.params.model.hireRate));
-  return monthlyCosts(w, c, sector);
+  return monthlyCosts(w, c, sector, byFounder && c.stage === 'idea' ? founderRules(w).leanCosts : 1);
 }
 
-/** What a company of the sector would spend in its first month, without the pay of who leads it: it takes on people at once. */
-export function ideaCostsM(w: World, sectorId: string): Cents {
+/** What a company of the sector would spend in its first month, without the pay of who leads it: it takes on people at once. `byFounder`: if the player leads it (`leanPart`). */
+export function ideaCostsM(w: World, sectorId: string, byFounder = false): Cents {
   const sector = sectorOf(w, sectorId);
-  return sector === undefined ? 0 : monthOf(w, newborn(w, sector), sector);
+  return sector === undefined ? 0 : monthOf(w, newborn(w, sector), sector, byFounder);
 }
 
 /** The most months of money anybody is told: beyond them too much depends on how the company does. */
@@ -152,11 +152,12 @@ export interface MoneyMonths {
 
 /**
  * For about how many whole months what is put in would pay for the company, if nobody else put money in: 0 to
- * `MONTHS_TOLD_MOST`. `capital` is all that is put in, what founding costs included; `payM` is that of who leads it.
+ * `MONTHS_TOLD_MOST`. `capital` is all that is put in, what founding costs included; `payM` is that of who leads it, null if
+ * the player does: the company then spends less while it is an idea (`leanPart`).
  * It costs more once it begins to sell, and then its first sales come in too: they are not made to grow, and no executive
  * is hired. Said to the player before they found; it promises nothing.
  */
-export function monthsOfMoney(w: World, sectorId: string, capital: Cents, payM: Cents = 0): MoneyMonths {
+export function monthsOfMoney(w: World, sectorId: string, capital: Cents, payM: Cents | null = null): MoneyMonths {
   const [rules, sector] = [founderRules(w), sectorOf(w, sectorId)];
   if (sector === undefined || !(capital > 0)) return { months: 0, orMore: false };
   const { model: { firstRevenueM, stageGates }, team: { ceoPayM } } = w.pack.params;
@@ -164,7 +165,7 @@ export function monthsOfMoney(w: World, sectorId: string, capital: Cents, payM: 
   let cash = capital - Math.round(capital * rules.cost);
   for (let paid = 0; paid < MONTHS_TOLD_MOST; paid++) {
     if (paid === stageGates.seed.minAgeMonths) [c.stage, c.revenueM] = ['seed', firstRevenueM];
-    cash += c.revenueM - monthOf(w, c, sector) - Math.max(payM, ceoPayM[c.stage]);
+    cash += c.revenueM - monthOf(w, c, sector, payM === null) - Math.max(payM ?? 0, ceoPayM[c.stage]);
     if (cash < 0) return { months: paid, orMore: false };
   }
   return { months: MONTHS_TOLD_MOST, orMore: true };
@@ -240,7 +241,7 @@ export function leadProblem(w: World, playerId: Id, sectorId: string, lead: Lead
 
 /** What must hold of the companies the player has founded: each is there or remembered, and what is to be given of it is theirs to give. */
 export function checkFounded(w: World, report: (problem: string) => void): void {
-  for (const { id, day, sectorId, grown, pool = 0, payers = {}, lead, paidIn, own, worked } of Object.values(w.player?.founded ?? {})) {
+  for (const { id, day, sectorId, grown, pool = 0, payers = {}, lead, lean, paidIn, own, worked } of Object.values(w.player?.founded ?? {})) {
     const c = w.companies[id];
     if (c === undefined && w.tombstones[id] === undefined) report(`founded company ${id}: neither there nor remembered`);
     // Without it, it would be forgotten some years after its end, and this record would speak of nothing.
@@ -248,6 +249,7 @@ export function checkFounded(w: World, report: (problem: string) => void): void 
     const born = c ?? w.tombstones[id];
     if (born !== undefined && born.sectorId !== sectorId) report(`founded company ${id}: sectorId is ${sectorId}, and its own ${born.sectorId}`);
     if (born !== undefined && born.foundedDay !== day) report(`founded company ${id}: day is ${day}, and it was born on ${born.foundedDay}`);
+    if (lean === true && (c?.stage !== 'idea' || c.ceoId !== w.playerId)) report(`founded company ${id}: lean, and no idea that the player leads`);
     if (grown === true && (c?.stage === 'idea' || c?.stage === 'seed')) report(`founded company ${id}: grown, and still ${c.stage}`);
     // Later they may have died, and been forgotten.
     if (lead?.sharesDue !== undefined && w.persons[lead.personId] === undefined) report(`founded company ${id}: shares are promised to a lead who is nobody`);
@@ -334,6 +336,7 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
     id: c.id, day: w.day, sectorId, paidIn: net, own: net, taken: 0, worked: 0,
     ...(logo !== null && { logo: structuredClone(logo) }),
     ...(pool > 0 && { pool }),
+    ...(lead === null && { lean: true as const }),
     ...(lead !== null && { lead: { personId: ceoId, payM: lead.payM, ...(sharesDue > 0 && { sharesDue }) } }),
   };
   addNews(w, { kind: 'founded', companyId: c.id, personId: null, data: { name: c.name } });

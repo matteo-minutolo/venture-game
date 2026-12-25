@@ -4,6 +4,7 @@ import { useEffect, useId, useRef } from 'react';
 import type { Cents, Course, Estimate } from '../../engine/types';
 import type { MotionView, PortfolioRow } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtMoney, fmtNumber, fmtPay, fmtPct, fmtPctWithArticle, fmtStake } from '../../i18n/format';
+import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import { saleFigures } from '../deals';
 import { useStore } from '../store';
@@ -360,7 +361,7 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
           {kind === 'dividend' && holding?.listed && t.dividendListed}
         </p>
         <p className="quiet motion-rules">
-          {proposer === null ? t.byCompany : fill(t.by, { name: proposer })}. {t[motion.threshold]}{kind === 'liquidation' && proposer !== null && ` ${t.othersToo}`}
+          {proposer === null ? t.byCompany : fill(t.by, { name: proposer })}. {t[motion.threshold]}{kind === 'liquidation' && proposer !== null && ` ${motion.closeAsks === undefined ? t.othersToo : founding.closingAsks[motion.closeAsks]}`}
         </p>
       </div>
       <div className="ballot">

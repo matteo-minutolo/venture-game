@@ -13,14 +13,14 @@ export const COMPANY_FOUNDED: CompanyView = {
   ...COMPANY_LED,
   row: { ...ALONE, stage: 'idea', myStake: 1 },
   position: position({ shares: 100_000, cost: 30_000_00 }),
-  founded: { close: 'now', mayChangeLogo: true, byIdea: true, interest: { idea: 'ordinary', expected: 'few', why: 'chance' }, addMoney: { pricePerShare: 30, burnM: 6_000_00, block: null }, pool: { shares: 10_000, stake: 0.1 } },
+  founded: { close: 'now', mayChangeLogo: true, byIdea: true, interest: { idea: 'ordinary', expected: 'few', why: 'chance' }, addMoney: { pricePerShare: 30, burnM: 6_000_00, block: null }, closeAsks: 'nobody', pool: { shares: 10_000, stake: 0.1 } },
 };
 
 /** After a round, still a seed: a fifth is of investors, and closing it takes their vote. */
 export const COMPANY_FOUNDED_WITH_OTHERS: CompanyView = {
   ...COMPANY_FOUNDED,
   row: { ...ALONE, stage: 'seed', myStake: 0.8 }, sharesOutstanding: 125_000,
-  founded: { close: 'vote', mayChangeLogo: true, pool: { shares: 6_000, stake: 0.048 } },
+  founded: { close: 'vote', closeAsks: 'payers', mayChangeLogo: true, pool: { shares: 6_000, stake: 0.048 } },
 };
 
 /** Grown up, led by somebody else, with little left to the player: they may sell, and neither close it nor touch its logo. */

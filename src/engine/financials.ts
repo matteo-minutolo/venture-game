@@ -7,7 +7,7 @@ import { sectorPush } from './cycles';
 import { sectorById } from './datapack';
 import type { Sector } from './datapack';
 import { fameSalesM, leadFame } from './fame';
-import { promisedPayM } from './founded';
+import { endLean, promisedPayM } from './founded';
 import { isByIdea, noteGrown, noteWork, valueOf } from './ideaWorth';
 import { stepMarketView, stepNameFactor } from './knowledge';
 import { seatFeeM } from './jobs';
@@ -137,15 +137,15 @@ function nextEmployees(w: World, c: Company, sector: Sector): number {
 /**
  * Overhead, staff and what varies with revenue; not the pay of those at the top, which
  * `stepCompanyMonth` adds. Good finance saves on the overhead, good operations and a
- * course for profit on everything (`costFactors`).
+ * course for profit on everything (`costFactors`). `part`: of all that, for who asks about a company that is not there.
  */
-export function monthlyCosts(w: World, c: Company, sector: Sector): Cents {
+export function monthlyCosts(w: World, c: Company, sector: Sector, part = 1): Cents {
   const p = w.pack.params.model;
   const { onOverhead, onAll } = costFactors(w, c);
   const overhead = p.overheadM[c.stage] * (1 + p.capitalOverhead * sector.capitalIntensity);
   const staff = c.employees * p.employeeCostM;
   const variable = c.revenueM * (1 - sector.margin) * (1 - p.payrollShare);
-  return Math.round((overhead * onOverhead + staff + variable) * onAll);
+  return Math.round((overhead * onOverhead + staff + variable) * onAll * part);
 }
 
 /**
@@ -178,6 +178,7 @@ function updateStage(w: World, c: Company): void {
   const ready =
     annualRevenue(c) >= gate.minRevenueY && monthsBetween(c.foundedDay, w.day) >= gate.minAgeMonths;
   if (!ready) return;
+  if (c.stage === 'idea') endLean(w, c.id);
   if (c.stage === 'seed') noteGrown(w, c.id);
   c.stage = next;
 }

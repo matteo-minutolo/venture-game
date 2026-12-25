@@ -17,6 +17,7 @@ import { COURSES } from '../types';
 import type { Company, Id, Motion, ProposableKind, World } from '../types';
 import type { AgendaView, AskedView, ChallengeView, CompanyView, DecisionsView, MotionView, ProposalOption, SetbackView } from '../viewTypes';
 import { acquirerOf, holderOf, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
+import { closingAsks } from './founding';
 import { challengeAnswerOf } from './mandate';
 
 /** Days for which a closed vote is still listed among the player's. */
@@ -193,6 +194,7 @@ export function motionView(w: World, obs: Id, m: Motion): MotionView {
   const seats = company?.board?.seats ?? [];
   // When the room began to vote, and until when, is the room's too: outside it only the day it ended is told.
   const closedDay = m.result?.day ?? w.day;
+  const closeAsks = m.kind === 'liquidation' && isOpen && company !== undefined ? closingAsks(w, obs, company) : null;
   const [fromDay, untilDay] = counted ? [m.votingFromDay, m.deadlineDay] : [closedDay, closedDay];
   return {
     id: m.id,
@@ -204,6 +206,7 @@ export function motionView(w: World, obs: Id, m: Motion): MotionView {
     daysLeft: isOpen ? untilDay - w.day : 0,
     resolvedIso: m.result === undefined ? null : isoFromDay(m.result.day),
     threshold: m.threshold,
+    ...(closeAsks !== null && { closeAsks }),
     myStake: isBoard ? (company === undefined ? 0 : stake(w, company.id, obs)) : part(myPart),
     myVote: m.votes[obs] ?? null,
     myVoteDecides: isOpen ? decisiveVote(w, m, obs) : null,

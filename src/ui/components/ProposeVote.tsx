@@ -1,7 +1,7 @@
 /** Lets a shareholder with enough of a company ask the others to vote on something. */
 import { useId, useState } from 'react';
 import type { Id, ProposableKind } from '../../engine/types';
-import type { CompanyRow, CompanyView, MotionView, ProposalOption } from '../../engine/viewTypes';
+import type { ClosingAsks, CompanyRow, CompanyView, MotionView, ProposalOption } from '../../engine/viewTypes';
 import { fmtMoney, fmtMonths, fmtStake } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
@@ -49,9 +49,11 @@ interface Asking {
   toBoard: boolean;
   /** Whom it names, for the removal of an independent director. */
   person: { id: Id; name: string } | null;
+  /** Of a company they founded: who else must agree to close it. */
+  closeAsks: ClosingAsks | undefined;
 }
 
-function proposalOf({ row, kind, threshold, toBoard, person }: Asking): Proposal {
+function proposalOf({ row, kind, threshold, toBoard, person, closeAsks }: Asking): Proposal {
   const { what, toBoard: whatToBoard } = t.proposal[kind];
   const words = { company: row.name, person: person?.name ?? '' };
   const command = { c: 'proposeMotion', companyId: row.id, kind, ...(person !== null && { personId: person.id }) } as const;
@@ -71,7 +73,7 @@ function proposalOf({ row, kind, threshold, toBoard, person }: Asking): Proposal
   const effect = kind === 'dividend' && row.listed && t.dividendListed;
   return {
     title: t.confirm,
-    text: [fill(what, words), effect, t.confirmRules[threshold], kind === 'liquidation' && founding.closing].filter(Boolean).join(' '),
+    text: [fill(what, words), effect, t.confirmRules[threshold], kind === 'liquidation' && (closeAsks === undefined ? founding.closing : founding.closingAsks[closeAsks])].filter(Boolean).join(' '),
     facts: [],
     note: t.confirmNote,
     command,
@@ -145,7 +147,7 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
                 name={fill(t.proposeLabel, { name })}
                 describedBy={isTooSmall ? `${id}-lead` : why !== null || toBoard ? `${id}-${kind}` : undefined}
                 disabled={disabled}
-                proposal={proposalOf({ row, kind, threshold, toBoard, person: kind === 'revokeIndependent' ? named : null })}
+                proposal={proposalOf({ row, kind, threshold, toBoard, person: kind === 'revokeIndependent' ? named : null, closeAsks: view.founded?.closeAsks })}
                 onDone={(text) => {
                   setAsked(toBoard ? text : null);
                   setDone(toBoard ? null : { text, kind, id: null });

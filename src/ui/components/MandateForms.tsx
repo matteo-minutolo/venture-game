@@ -4,6 +4,7 @@ import { COURSES } from '../../engine/types';
 import type { Cents, Course, ErrorCode, Estimate, Id } from '../../engine/types';
 import type { CompanyRow, CompanyView, PurchaseTarget } from '../../engine/viewTypes';
 import { fmtEstimate, fmtExactMoney, fmtNumber, fmtPay, fmtPct } from '../../i18n/format';
+import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import { mandate } from '../../i18n/mandate';
 import { valuePerShare } from '../deals';
@@ -84,13 +85,15 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
   const isTooSmall = target !== null && price !== null && target < price;
   const shares = target === null || price === null || isTooSmall ? null : Math.floor(target / price);
   const part = shares === null ? null : shares / (view.sharesOutstanding + shares);
+  const mine = view.position?.shares ?? 0;
+  const losesHalf = view.founded != null && shares !== null && 2 * mine > view.sharesOutstanding && 2 * mine <= view.sharesOutstanding + shares;
   const words = { company: row.name, amount: fmtExactMoney(target ?? 0), price: fmtExactMoney(price ?? 0) };
   const facts = shares === null ? [] : [{ label: t.newShares, value: fmtNumber(shares) }, { label: t.newPart, value: fmtPct(part!) }];
   const proposal: Proposal | null = shares === null ? null : {
     title: t.confirm,
     text: fill(t.text, words),
     facts,
-    ...(isCheap && { note: t.cheap }),
+    ...((isCheap || losesHalf) && { note: [isCheap && t.cheap, losesHalf && founding.addMoney.losesHalf].filter(Boolean).join(' ') }),
     command: { c: 'askRound', companyId: row.id, targetAmount: target!, pricePerShare: price! },
     refusals: { ...mandate.block, ...mandate.blockOf.round, outOfRange: t.range },
     done,

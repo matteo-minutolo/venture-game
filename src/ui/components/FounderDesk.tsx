@@ -1,11 +1,12 @@
-/** What the player may do in a company because they have founded it: change its logo, see the shares kept for executives, close it. */
+/** What the player may do in a company because they have founded it: change its logo, put more money in it, see the shares kept for executives, close it. */
 import { useState } from 'react';
-import type { CompanyRow, FoundedView } from '../../engine/viewTypes';
+import type { CompanyRow, CompanyView, FoundedView } from '../../engine/viewTypes';
 import { fmtShares, fmtStake } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { fill } from '../../i18n/it';
 import type { LayeredLogo } from '../../logos/v2/model';
 import { useStore } from '../store';
+import { AddMoney } from './AddMoney';
 import { ProposalButton } from './ConfirmDialog';
 import { useLogoKit } from './founding/useLogoKit';
 import { LogoDialog } from './LogoDialog';
@@ -47,31 +48,34 @@ export function ChangeLogo({ row }: { row: CompanyRow }) {
   );
 }
 
-/** Nothing where there is nothing to say: no shares are kept, and it is not theirs to close. */
-export function FounderDesk({ row, founded: { close, pool } }: { row: CompanyRow; founded: FoundedView }) {
+/** Nothing where there is nothing to say: no shares are kept, no money may be added, and it is not theirs to close. */
+export function FounderDesk({ row, view, founded: { addMoney, close, closeAsks, pool } }: { row: CompanyRow; view: CompanyView; founded: FoundedView }) {
   const tellDone = useStore((s) => s.tellDone);
-  if (pool.shares === 0 && close === null) return null;
+  if (pool.shares === 0 && close === null && addMoney === undefined) return null;
   const words = { company: row.name };
   return (
     <Panel title={t.title} testId="founder-desk">
-      {pool.shares > 0 && (
-        <p className="quiet num">{fill(t.pool, { shares: fmtShares(pool.shares), part: fmtStake(pool.stake) })}</p>
-      )}
-      {close === 'vote' && <p className="quiet">{t.closeVote} {founding.closing}</p>}
-      {close === 'now' && (
-        <div className="founder-close">
-          <p className="quiet">{t.closeNow}</p>
-          <ProposalButton
-            label={t.close}
-            proposal={{
-              title: fill(t.closeTitle, words), text: fill(t.closeText, words), facts: [], note: t.closeNote,
-              command: { c: 'closeCompany', companyId: row.id }, done: fill(t.closeDone, words),
-            }}
-            // The page is then of a company that is no more: it is said outside of it.
-            onDone={(text) => tellDone({ kind: 'done', text })}
-          />
-        </div>
-      )}
+      <div className="founder-desk">
+        {pool.shares > 0 && (
+          <p className="quiet num">{fill(t.pool, { shares: fmtShares(pool.shares), part: fmtStake(pool.stake) })}</p>
+        )}
+        {addMoney !== undefined && <AddMoney view={view} terms={addMoney} />}
+        {close === 'vote' && <p className="quiet">{t.closeVote} {closeAsks === undefined ? founding.closing : founding.closingAsks[closeAsks]}</p>}
+        {close === 'now' && (
+          <div className="founder-close">
+            <p className="quiet">{t.closeNow}</p>
+            <ProposalButton
+              label={t.close}
+              proposal={{
+                title: fill(t.closeTitle, words), text: fill(t.closeText, words), facts: [], note: t.closeNote,
+                command: { c: 'closeCompany', companyId: row.id }, done: fill(t.closeDone, words),
+              }}
+              // The page is then of a company that is no more: it is said outside of it.
+              onDone={(text) => tellDone({ kind: 'done', text })}
+            />
+          </div>
+        )}
+      </div>
     </Panel>
   );
 }

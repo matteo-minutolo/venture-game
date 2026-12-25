@@ -1,6 +1,9 @@
 /** What the player is told about founding a company, and about one they have founded; and what they are never told. */
 import { describe, expect, it } from 'vitest';
+import { transferShares } from '../../src/engine/captable';
+import { notePaid } from '../../src/engine/founded';
 import { ideaQuality, leadersFor, minCapital, monthsOfMoney, sectorYears } from '../../src/engine/founding';
+import { openMotion } from '../../src/engine/governance';
 import { stars } from '../../src/engine/knowledge';
 import { endCompany } from '../../src/engine/lifecycle';
 import { addRole } from '../../src/engine/roles';
@@ -8,6 +11,7 @@ import { serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
 import type { Command, Company, SavedShape, World } from '../../src/engine/types';
 import { companyView, foundingView, leadersView, marksView, portfolioView } from '../../src/engine/views';
+import { motionView } from '../../src/engine/views/motions';
 import type { CareerView, CompanyView, FoundingView, LeaderView, MarksView, MoneyMonthsView } from '../../src/engine/viewTypes';
 import { createSimHandler } from '../../src/worker/handler';
 import { addFounded, smallWorld, withPlayer } from './helpers';
@@ -283,6 +287,25 @@ describe('what the founder then does, as the interface asks it', () => {
     addRole(w, { personId: w.playerId!, companyId: c.id, kind: 'cLevel', area: 'finance', sinceDay: w.day });
     expect(found({ lead: null }).ok).toBe(true);
     expect(sent.at(-1)!.notices?.map(({ kind }) => kind)).toEqual(['overload']);
+  });
+});
+
+describe('who must agree to close it', () => {
+  it('nobody while the others were given their shares, then whoever has paid; not the rules of every company, unless it is listed', () => {
+    const { w, c } = founder();
+    const other = Object.values(w.persons).find(({ id }) => id !== w.playerId)!.id;
+    const asks = () => companyView(w, w.playerId!, c.id).founded!.closeAsks;
+    expect(asks()).toBe('nobody');
+    transferShares(w, c.id, w.playerId!, other, 100);
+    expect(asks()).toBe('nobody');
+    notePaid(w, c.id, other, 50, 10_000_00);
+    expect(asks()).toBe('payers');
+    const m = openMotion(w, c.id, 'liquidation', w.playerId!);
+    expect(motionView(w, w.playerId!, m).closeAsks).toBe('payers');
+    c.stage = 'early';
+    expect(asks()).toBe('bought');
+    c.listed = true;
+    expect(asks()).toBeUndefined();
   });
 });
 

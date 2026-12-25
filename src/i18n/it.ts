@@ -639,7 +639,7 @@ const governance = {
     alreadyOpen: 'Il consiglio sta già discutendo un cambio di rotta.',
     alreadyAsked: 'Già chiesto: il consiglio ne sta discutendo.',
     cooldown:
-      'È troppo presto: la rotta è cambiata da poco, il consiglio ha respinto questa rotta da meno di 90 giorni, oppure ha respinto una tua richiesta di rotta da meno di un anno.',
+      'È troppo presto: la rotta è stata scelta da poco, il consiglio ha respinto questa rotta da meno di 90 giorni, oppure ha respinto una tua richiesta di rotta da meno di un anno.',
   },
   courseAsked: 'Già chiesto, in attesa della riunione del {date}.',
   board: 'Consiglio di amministrazione',

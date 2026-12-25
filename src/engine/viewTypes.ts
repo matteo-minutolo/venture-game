@@ -218,11 +218,13 @@ export interface FoundedView {
    * the price of a share buys nothing, and the cents left over are not taken.
    */
   addMoney?: AddMoneyTerms & {
-    /** What it seems to lose a month, as far as the player can tell; 0 if nothing. */
+    /** What it seems to lose a month, as far as the player can tell, or is about to before its first month; 0 if nothing. */
     burnM: Cents;
   };
   /** Who else has paid for their shares, and the least each would take for one: they may want more. Absent if nobody, or once it is a seed no more. */
   paidBy?: { holderId: Id; pricePerShare: Cents }[];
+  /** Who else would have to agree to close it; absent once it is listed. */
+  closeAsks?: ClosingAsks;
   /** Shares still kept for executives, and the part of the company they are. */
   pool: { shares: number; stake: number };
 }
@@ -247,12 +249,14 @@ export interface FoundingSector {
   minCapital: Cents;
   /** What the company would spend a month at first, without the pay of who leads it: to say how long the money lasts. */
   costsM: Cents;
+  /** The same if the player leads it: less, while it is an idea and nobody else has put money in it. */
+  leanCostsM: Cents;
   phase: SectorPhase | null;
   /** Years of the player's posts in companies of the sector, with their fractions. */
   experienceYears: number;
 }
 
-/** For how many whole months the money put in would last (`moneyMonths` [sectorId, capital, payM]); `orMore`: at least, for the game looks no further ahead. */
+/** For how many whole months the money put in would last (`moneyMonths` [sectorId, capital, payM], where `payM` is null if the player leads it); `orMore`: at least, for the game looks no further ahead. */
 export type MoneyMonthsView = MoneyMonths;
 
 /** Somebody who would lead the company to be founded; `payM` is what they ask for, like the shares. */
@@ -806,6 +810,12 @@ export interface RankingView {
   total: number;
 }
 
+/**
+ * Whose yes it takes to close a company the player founded, besides two thirds of the votes: `nobody`, all the others were given
+ * their shares; `payers`, those who have paid for theirs, who look at what they get back; `bought`, the same once it is a seed no more.
+ */
+export type ClosingAsks = 'nobody' | 'payers' | 'bought';
+
 export interface MotionView {
   id: Id;
   companyId: Id;
@@ -819,6 +829,8 @@ export interface MotionView {
   /** When it closed; null while open. */
   resolvedIso: string | null;
   threshold: Motion['threshold'];
+  /** Of an open vote to close a company they founded. */
+  closeAsks?: ClosingAsks;
   /** The observer's part of the shares: now, or when a vote of the shareholders closed. */
   myStake: number;
   myVote: 'yes' | 'no' | null;

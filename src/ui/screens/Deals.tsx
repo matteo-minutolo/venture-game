@@ -65,7 +65,7 @@ function Withdraw<T extends Deal>({ deal, proposalOf, heldBy }: {
 
 const HELD_NOTE = 'subscriptions-held';
 /** A post there keeps the player from taking back what they have put in: the company page says until when. */
-const heldBy = (r: RoundView) => (r.most === null ? undefined : HELD_NOTE);
+const heldBy = (r: RoundView) => (r.most === null || r.cheapForFounder ? undefined : HELD_NOTE);
 
 const withdrawal = <T extends Deal>(
   proposalOf: (d: T, cash: Cents) => Proposal, heldByOf?: (d: T) => string | undefined,

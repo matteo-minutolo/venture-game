@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isoFromDay, yearsBetween } from '../../engine/calendar';
 import type { Estimate, Id, Tombstone } from '../../engine/types';
 import type {
@@ -30,6 +30,7 @@ import { Segmented } from '../components/Segmented';
 import { CompanySetbacks } from '../components/SetbackCard';
 import { middleOf, Stars } from '../components/Stars';
 import { ListedTag, PhaseTag, SectorTag, StageTag, TrendTag } from '../components/Tags';
+import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
 
 const t = it.company;
@@ -224,6 +225,12 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
   // Without a chart there is room for the holders in the wide column.
   const isPrivate = view.history === null;
   const { position, governance } = view;
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (useStore.getState().justFounded !== row.id) return;
+    title.current?.focus();
+    useStore.setState({ justFounded: null });
+  }, [row.id]);
   const board = governance?.board ?? null;
   const canWait = view.openMotions.filter((m) => m.waitsForMeeting);
   const leads = isLeader(view);
@@ -240,7 +247,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
       <header className="company-head">
         <Back />
         <div className="company-title">
-          <h1 data-testid="company-name">
+          <h1 data-testid="company-name" ref={title} tabIndex={-1}>
             <CompanyMark id={row.id} name={row.name} size="page" />
             {row.name}
           </h1>
@@ -302,7 +309,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           {position !== null && <ActionPanel view={view} row={row} position={position} />}
           {/* The panel above has the terms of the round too. */}
           {position === null && view.openRound !== null && <OpenRound round={view.openRound} />}
-          {view.founded !== null && <FounderDesk row={row} founded={view.founded} />}
+          {view.founded !== null && <FounderDesk row={row} view={view} founded={view.founded} />}
           {position !== null && position.shares > 0 && <ProposeVote row={row} view={view} />}
           {!isPrivate && <Holders holders={view.holders} founders={view.founders} />}
         </div>

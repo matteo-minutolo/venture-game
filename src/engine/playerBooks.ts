@@ -3,6 +3,7 @@
  * modules that sell shares to the player or pay them call in here, so that
  * player.ts can build on those modules without a cycle.
  */
+import { foundedOf, trimPool } from './founded';
 import { returnShares, transferShares } from './captable';
 import { meet, meetThoseOf } from './careers';
 import { balance, transfer } from './ledger';
@@ -80,7 +81,8 @@ export function lockedShares(w: World, c: Company): { why: 'post' | 'founder'; s
 /** Why the player may not sell or offer that many shares of a private company today, whatever its price; null if they may. */
 export function saleBlock(w: World, c: Company, shares: number): 'insufficientShares' | 'sharesLocked' | null {
   // Shares up for sale are promised to whoever takes them at that price.
-  const theirs = (c.shares[w.playerId!] ?? 0) - sharesForSale(w, c.id);
+  // Nor are those of a company of theirs that they have promised to who leads it.
+  const theirs = (c.shares[w.playerId!] ?? 0) - sharesForSale(w, c.id) - (foundedOf(w, c.id)?.lead?.sharesDue ?? 0);
   if (shares > theirs) return 'insufficientShares';
   return shares > theirs - (lockedShares(w, c)?.shares ?? 0) ? 'sharesLocked' : null;
 }
@@ -94,6 +96,7 @@ export function giveBackShares(w: World, companyId: Id, shares: number): void {
   const held = companyOf(w, companyId).shares[id] ?? 0;
   if (shares === held) realise(w, companyId, shares, 0);
   returnShares(w, companyId, id, shares);
+  trimPool(w, companyId, held - shares);
   for (const listing of Object.values(state.listings).reverse()) {
     if (sharesForSale(w, companyId) <= held - shares) return;
     if (listing.companyId === companyId) cancelListing(w, listing, 'withdrawn');
@@ -161,6 +164,7 @@ export function realise(w: World, companyId: Id, sharesSold: number, proceeds: C
     });
   }
   forgetGiven(w, company, sharesSold - boughtSold);
+  trimPool(w, companyId, held - sharesSold);
   if (sharesSold === held) {
     delete state.costBasis[companyId];
     delete state.costDay[companyId];

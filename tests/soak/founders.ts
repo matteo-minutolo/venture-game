@@ -324,6 +324,52 @@ export const raiseAndClose: FounderRule = (tell) => () => {
   };
 };
 
+/** What is offered for a share relative to what they think it goes for, how much more each week, and for how many weeks. */
+const BACK = { first: 1.05, weekly: 0.1, weeks: 26 };
+
+/**
+ * Raises a first round, buys back at once all that investors have had for it, a little above the estimate and never above what a
+ * share has in the till, and closes the company, which is theirs alone again with the money of the others inside; then begins again.
+ */
+export const buyBackAndClose: FounderRule = (tell) => () => {
+  const mine = new Founded(tell);
+  /** The week in which others came in, by company. */
+  const shared = new Map<Id, number>();
+  return (w, me, week) => {
+    liveSparingly(w, me);
+    voteAll(w, me, []);
+    const live = mine.live(w, me);
+    for (const view of live) {
+      const { row, position, cash } = view;
+      const companyId = row!.id;
+      if (isAlone(view)) {
+        if (shared.has(companyId)) close(w, view, tell);
+        else raise(w, view, tell);
+        continue;
+      }
+      if (!shared.has(companyId)) {
+        shared.set(companyId, week);
+        tell.done('companies shared');
+      }
+      const weeks = week - shared.get(companyId)!;
+      if (weeks > BACK.weeks) {
+        sellToWhoeverAsks(w, me, companyId, weeks - BACK.weeks, tell);
+        continue;
+      }
+      for (const { id, companyId: of } of dealsView(w, me).myOffers) if (of === companyId) applyCommand(w, { c: 'cancelOffer', offerId: id });
+      const total = position!.shares / row!.myStake;
+      const inTill = cash === null ? 0 : middle(cash) / total;
+      const value = middle(row!.valuation) / total;
+      const pricePerShare = Math.max(1, Math.floor(Math.min(inTill, (BACK.first + BACK.weekly * weeks) * value)));
+      for (const { holderId, shares } of position!.sellers) {
+        if (done(w, { c: 'offerBuyPrivate', companyId, sellerId: holderId, shares, pricePerShare })) tell.done('shares asked back');
+        else tell.done('shares not to be asked back');
+      }
+    }
+    if (live.length === 0) mine.begin(w, me, week, { lead: 'me' });
+  };
+};
+
 /** Raises money, pays themself the most they may, hires nobody, lets the company fail, and begins again. */
 export const ownPayer: FounderRule = (tell) => () => {
   const mine = new Founded(tell);

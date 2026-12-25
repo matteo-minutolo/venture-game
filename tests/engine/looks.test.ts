@@ -66,9 +66,9 @@ describe('the look of a person', () => {
   it('is what it was when faces were published', () => {
     expect([bornLook(1, 100, 200), bornLook(1, 100, 201), bornLook(2, 7, 8)]).toMatchInlineSnapshot(`
       [
-        "323042321251203444",
-        "115042331144103244",
-        "155113013123014247",
+        "32304232125120344433",
+        "11504233114411324421",
+        "15511301312302424732",
       ]
     `);
   });

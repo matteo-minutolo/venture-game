@@ -9,7 +9,7 @@ export type Paint = string | {
 };
 export interface Shape { d: string; fill?: Paint; stroke?: string; width?: number; opacity?: number }
 /** Shapes cut by an outline, or turned around a point. */
-export interface Group { shapes: Drawing; clip?: string; turn?: readonly [degrees: number, x: number, y: number] }
+export interface Group { shapes: Drawing; clip?: string; /** Left for right, around the middle of the page. */ mirror?: true; /** Melts its shapes into one another, by so much. */ blur?: number; fade?: number; turn?: readonly [degrees: number, x: number, y: number] }
 export type Drawing = readonly (Shape | Group)[];
 
 /** Outlines are written in whole numbers, this many to a unit of the drawing: short, and fine enough for the eyes. */

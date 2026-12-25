@@ -19,15 +19,16 @@ export function ramp(stops: readonly (readonly [at: number, colour: Rgb])[]): (t
 }
 
 /** The skin in full light, lightest first: rosy and golden ones in turn. */
-export const SKINS = ['#f3cdb6', '#edc3a4', '#e6b591', '#dba680', '#cd946b', '#b97d55', '#a06846', '#83523a', '#68402e', '#523226'].map(rgb);
+export const SKINS = ['#f3cdb6', '#edc3a4', '#e6b591', '#dba680', '#cd946b', '#b97d55', '#a06846', '#8a573e', '#734733', '#5f3b2c'].map(rgb);
 export const LIPS = ['#c56f68', '#bd6660', '#b45f58', '#a95650', '#9c4d47', '#8c4440', '#7a3b38', '#683331', '#562b2a', '#482423'].map(rgb);
 
 /** From black to blond; the last is red. */
 const HAIRS = ['#1d1917', '#2c211c', '#42301f', '#5c4128', '#7d5a35', '#a67e4a', '#cda768', '#9a4a26'].map(rgb);
-export function hairColour({ gene, grey }: Anatomy): Rgb {
+export function hairColour({ gene, grey: usual }: Anatomy, more = 0): Rgb {
+  const grey = Math.min(1, usual + more * Math.min(1, usual * 4));
   // Light hair goes with light skin.
   const step = gene.skin <= 3 ? gene.hairColour : Math.min(gene.hairColour, Math.max(0, 7 - gene.skin));
-  const white = mix(rgb('#98938a'), rgb('#e4e0d8'), Math.max(0, (grey - 0.35) / 0.65));
+  const white = mix(rgb('#8f8a82'), rgb('#cfcac1'), Math.max(0, (grey - 0.35) / 0.65));
   return mix(HAIRS[step]!, white, Math.min(1, grey * 1.25));
 }
 

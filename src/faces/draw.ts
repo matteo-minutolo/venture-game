@@ -2,33 +2,38 @@
 import { GENES, isLook } from '../engine/looks';
 import type { Look } from '../engine/looks';
 import { anatomyOf } from './anatomy';
-import type { Anatomy, Sex } from './anatomy';
-import { engraved } from './engraved';
-import { flat } from './flat';
+import type { Expression, Sex } from './anatomy';
 import { painted } from './painted';
-import type { Drawing } from './shapes';
-import type { Dress, Size } from './sizes';
+import { small } from './small';
+import type { Outfit, Size } from './sizes';
 import { markup } from './svg';
-
-/** The three ways shown to the owner: the two that are not chosen go away. */
-export const STYLES = { painted, flat, engraved } satisfies Record<string, (a: Anatomy, size: Size, dress: Dress) => Drawing>;
-export type Style = keyof typeof STYLES;
 
 /** For numbers that are not a face: one in the middle of every scale, never an error. */
 const PLAIN: Look = GENES.map(({ steps }) => Math.floor(steps / 2).toString(36)).join('');
 
 /** Pictures already made: a list that scrolls or is sorted again draws none twice. */
 const made = new Map<string, string>();
-const MOST_MADE = 600;
+/** How many characters are kept: about two thousand faces of a list, or a hundred large ones. */
+const MOST_KEPT = 12_000_000;
+let kept = 0;
+
+/** What is not in the numbers of the face: the clothes for a role and a purse, and a mood that is not the usual one. */
+export interface Manner extends Expression, Partial<Outfit> {}
 
 /** What goes inside the <svg> of a face. */
-export function drawFace(look: Look, sex: Sex, age: number, size: Size, dress: Dress = 'smart', style: Style = 'painted'): string {
-  const anatomy = anatomyOf(isLook(look) ? look : PLAIN, sex === 'm' ? 'm' : 'f', age);
-  const key = [isLook(look) ? look : PLAIN, anatomy.sex, anatomy.age, size, dress, style].join();
+export function drawFace(look: Look, sex: Sex, age: number, size: Size, { dress = 'smart', means = 'comfortable', warm = 0, keen = 0 }: Manner = {}): string {
+  const sound = isLook(look) ? look : PLAIN;
+  const anatomy = anatomyOf(sound, sex === 'm' ? 'm' : 'f', age, { warm, keen });
+  const key = [sound, anatomy.sex, anatomy.age, size, dress, means, warm, keen].join();
   const known = made.get(key);
   if (known !== undefined) return known;
-  const picture = markup(STYLES[style](anatomy, size, dress));
-  if (made.size >= MOST_MADE) made.delete(made.keys().next().value!);
+  const picture = markup(size === 'row' ? small(anatomy, { dress, means }) : painted(anatomy, size, { dress, means }));
   made.set(key, picture);
+  kept += picture.length;
+  for (const [oldest, { length }] of made) {
+    if (kept <= MOST_KEPT) break;
+    made.delete(oldest);
+    kept -= length;
+  }
   return picture;
 }

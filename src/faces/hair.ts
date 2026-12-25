@@ -1,246 +1,258 @@
 /**
- * Hair as it grows: locks that start from the skull, follow it in the direction they are combed,
- * and fall when they leave it. They turn with the head, so every cut has its true outline.
+ * The cuts: each is a few combed surfaces over the skull and beside the face. They turn with the
+ * head, so every cut has its true outline; age thins them, greys them and shortens them.
  */
 import { smoothstep } from './anatomy';
 import type { Anatomy } from './anatomy';
-import type { Head, Point } from './head';
+import type { Head } from './head';
+import type { Sheet, V } from './sheets';
 
-type V = [x: number, y: number, z: number];
-/** A piece of a lock: `light` from 0 to 1, `front` if it lies before the face and the neck. */
-interface Piece { points: Point[]; light: number; front: boolean; /** 1 where the skull faces who looks, 0 at its edge. */ facing: number }
-export type Lock = Piece[];
+/** The shape of the cut; `scarf` covers the hair. */
+export type CutName =
+  | 'shorn' | 'crop' | 'textured' | 'side' | 'sideFull' | 'back' | 'backFull' | 'quiff' | 'wavy' | 'sideLong' | 'curtain' | 'nape' | 'long' | 'topknot'
+  | 'pixie' | 'layered' | 'bob' | 'sideBob' | 'lob' | 'chignon' | 'highBun' | 'shoulder' | 'longFront' | 'longBack' | 'tail' | 'crown' | 'scarf'
+  | 'bald' | 'afro' | 'puff' | 'braids';
+const MEN: readonly CutName[] = ['shorn', 'crop', 'textured', 'side', 'sideFull', 'back', 'backFull', 'quiff', 'wavy', 'sideLong', 'curtain', 'nape', 'long', 'topknot'];
+const WOMEN: readonly CutName[] = ['shorn', 'pixie', 'layered', 'bob', 'sideBob', 'lob', 'chignon', 'highBun', 'shoulder', 'longFront', 'longBack', 'tail', 'crown', 'scarf'];
+/** The same places of the scale, for hair that coils. */
+const MEN_COILED: readonly CutName[] = ['shorn', 'shorn', 'crop', 'crop', 'crop', 'crop', 'afro', 'crop', 'crop', 'afro', 'afro', 'afro', 'afro', 'crop'];
+const WOMEN_COILED: readonly CutName[] = ['shorn', 'crop', 'afro', 'afro', 'afro', 'braids', 'chignon', 'puff', 'braids', 'braids', 'braids', 'puff', 'crown', 'scarf'];
 
-export interface Cut {
-  /** Where the parting is, or null for hair without one. */
-  part: number | null;
-  /** How the hair is combed on the skull. */
-  comb: 'down' | 'back' | 'side' | 'forward' | 'up';
-  /** Thickness on the top and on the sides, of the skull's own size. */
-  top: number; sides: number;
-  /** How long the locks are, and how low they may fall. */
-  length: number; low: number;
-  /** Width of the waves and of the curls. */
-  wave: number;
-  /** Gathered behind, in a knot or in a tail. */
-  tied: 'knot' | 'tail' | null;
-  fringe: boolean; coils: boolean;
+export function cutOf(a: Anatomy): CutName {
+  const { gene, sex, bald, age } = a;
+  const coiled = gene.hairKind === 4;
+  if (sex === 'm') {
+    if (bald > 0.55) return 'bald';
+    const cut = (coiled ? MEN_COILED : MEN)[gene.style]!;
+    if (bald > 0.24) return coiled ? 'shorn' : (['shorn', 'crop', 'back'] as const)[gene.style % 3]!;
+    // Few men keep long hair for the whole of their life.
+    if (age >= 60 && (cut === 'long' || cut === 'topknot')) return 'nape';
+    if (age >= 60 && (cut === 'curtain' || cut === 'textured')) return 'side';
+    return cut;
+  }
+  const cut = (coiled ? WOMEN_COILED : WOMEN)[gene.style]!;
+  if (age >= 65) return ({ longFront: 'bob', longBack: 'chignon', highBun: 'chignon', lob: 'bob', tail: 'chignon' } as Partial<Record<CutName, CutName>>)[cut] ?? cut;
+  return age >= 50 && cut === 'longFront' ? 'shoulder' : cut;
 }
 
 const CENTRE: V = [0, -0.33, -0.1];
-const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const unit = (a: V): V => {
-  const n = Math.hypot(...a) || 1;
-  return [a[0] / n, a[1] / n, a[2] / n];
+const PI = Math.PI;
+/** A direction from the middle of the skull: around, 0 in front; and up. */
+const dir = (around: number, up: number): V => [Math.sin(around) * Math.cos(up), -Math.sin(up), Math.cos(around) * Math.cos(up)];
+const unit = (p: V): V => {
+  const n = Math.hypot(p[0], p[1], p[2]) || 1;
+  return [p[0] / n, p[1] / n, p[2] / n];
 };
-const LIGHT = unit([0.42, -0.72, 0.55]);
+/** The way over the skull from one direction to another. */
+const over = (p: V, q: V, t: number): V => {
+  const c = Math.min(0.9999, Math.max(-0.9999, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]));
+  const w = Math.acos(c), s = Math.sin(w), [f, g] = [Math.sin((1 - t) * w) / s, Math.sin(t * w) / s];
+  return [p[0] * f + q[0] * g, p[1] * f + q[1] * g, p[2] * f + q[2] * g];
+};
+const mid = (a: number, b: number, t: number) => a + (b - a) * t;
 
-const MEN: readonly Cut[] = ([
-  ['forward', 0.035, 0.02, 0.14, null], ['forward', 0.09, 0.03, 0.3, null], ['side', 0.13, 0.035, 0.62, -0.3], ['side', 0.2, 0.05, 0.8, -0.34],
-  ['back', 0.16, 0.05, 0.75, null], ['up', 0.2, 0.05, 0.4, null], ['back', 0.21, 0.1, 1.0, null], ['side', 0.2, 0.13, 1.1, -0.22],
-] as const).map(([comb, top, sides, length, part], i) => ({ comb, top, sides, length, part, low: i >= 6 ? 0.75 : 0.5, wave: 0, tied: null, fringe: false, coils: false }));
-const WOMEN: readonly Cut[] = ([
-  ['side', 0.13, 0.07, 0.62, -0.28, 0.5, null], ['side', 0.2, 0.13, 0.95, -0.3, 0.55, null], ['down', 0.13, 0.13, 1.9, -0.1, 0.8, null],
-  ['down', 0.17, 0.17, 2.1, -0.3, 1.0, null], ['back', 0.13, 0.07, 1.0, null, 0.4, 'knot'], ['down', 0.15, 0.17, 2.5, -0.25, 1.45, null],
-  ['down', 0.15, 0.18, 3.1, 0.02, 2.05, null], ['back', 0.11, 0.06, 1.1, null, 0.5, 'tail'],
-] as const).map(([comb, top, sides, length, part, low, tied]) => ({ comb, top, sides, length, part, low, wave: 0, tied, fringe: false, coils: false }));
-
-export function cutOf(a: Anatomy): Cut {
-  const { gene, sex, bald, old } = a;
-  const style = sex === 'm' ? Math.min(gene.style, bald > 0.45 ? 1 : bald > 0.15 ? 4 : 7) : gene.style;
-  const cut = { ...(sex === 'm' ? MEN : WOMEN)[style]! };
-  const thin = 1 - 0.35 * old - 0.3 * bald;
-  cut.top *= thin; cut.sides *= 1 - 0.3 * old;
-  // Long hair is worn shorter with the years.
-  if (cut.low > 1) cut.low -= (cut.low - 0.95) * smoothstep(30, 80, a.age);
-  cut.wave = [0, 0.022, 0.05, 0.075, 0.03][gene.hairKind]! * (cut.tied ? 0.3 : 1);
-  cut.fringe = sex === 'f' && gene.hairKind < 3 && style !== 4 && a.draw(15) < 0.36;
-  if (gene.hairKind >= 3 && cut.length > 0.2) { cut.top *= 1.25; cut.sides *= 1.4; }
-  if (gene.hairKind === 4) {
-    cut.coils = cut.tied === null;
-    if (cut.coils) {
-      const full = sex === 'm' ? 0.03 + 0.022 * gene.style : 0.07 + 0.05 * gene.style;
-      Object.assign(cut, { comb: 'up', part: null, top: full * thin, sides: full * (sex === 'm' ? 0.45 : 0.9), length: 0.1, low: 0.6 });
-    }
-  }
-  return cut;
-}
-
-/** How far up the hair begins, for each direction around the head: 0 in front, pi behind. */
-function hairline(a: Anatomy, side: number, around: number): number {
-  const m = a.sex === 'm';
-  const knots: [number, number][] = m
-    ? [[0, -0.81], [0.35, -0.84], [0.7, -0.77], [0.95, -0.55], [1.18, -0.3], [1.3, side > 0 ? -0.15 : 0.06], [1.42, 0.06], [1.5, -0.3], [1.75, -0.12], [2.1, 0.5], [3.2, 0.62]]
-    : [[0, -0.79], [0.4, -0.78], [0.8, -0.66], [1.05, -0.42], [1.25, side > 0 ? -0.3 : -0.16], [1.45, -0.05], [1.6, -0.25], [1.8, -0.02], [2.1, 0.45], [3.2, 0.6]];
-  const i = Math.max(1, knots.findIndex(([at]) => at >= around));
+/** How high the hair begins, for each direction around the head: 0 in front, pi behind. */
+function hairline(a: Anatomy, around: number, bald = a.bald): number {
+  const m = a.sex === 'm', s = Math.abs(around);
+  const knots: readonly (readonly [number, number])[] = m
+    ? [[0, -0.76], [0.35, -0.79], [0.6, -0.78], [0.82, -0.66], [1.0, -0.56], [1.2, -0.42], [1.33, -0.14], [1.4, 0.03], [1.46, 0], [1.52, -0.24], [1.85, -0.2], [2.1, 0.26], [3.2, 0.42]]
+    : [[0, -0.73], [0.4, -0.73], [0.7, -0.65], [0.95, -0.48], [1.15, -0.26], [1.35, 0.0], [1.48, -0.1], [1.56, -0.26], [1.85, -0.16], [2.1, 0.25], [3.2, 0.36]];
+  const i = Math.max(1, knots.findIndex(([at]) => at >= s));
   const [[x0, y0], [x1, y1]] = [knots[i - 1]!, knots[i]!];
-  return y0 + ((y1 - y0) * (around - x0)) / (x1 - x0) + 0.05 * (a.draw(11) - 0.5);
+  // With the years it draws back at the corners, then everywhere.
+  const gone = bald * (0.95 * Math.exp(-(((s - 0.62) / 0.3) ** 2)) + 0.35 * smoothstep(1.1, 0.2, s));
+  return y0 + ((y1 - y0) * (s - x0)) / (x1 - x0) + 0.05 * (a.draw(11) - 0.5) - gone * 0.55 - (m ? 0 : 0.03 * a.old);
 }
+const rise = (y: number) => Math.asin(Math.min(0.985, Math.max(-0.95, (CENTRE[1] - y) / 0.835)));
 
-/** `count` roots over the whole skull, those of the face left out, `inside` away from where the hair begins. */
-export function growHair(a: Anatomy, head: Head, cut: Cut, count: number, salt: number, inside: number): Lock[] {
-  const radii: V = [a.temple + 0.035, 0.835, 0.95];
-  const locks: Lock[] = [];
-  const onShell = (q: V, thick: number): V => {
-    const n = Math.hypot(...q) || 1;
-    return [0, 1, 2].map((i) => CENTRE[i]! + (q[i]! / n) * radii[i]! * (1 + thick)) as V;
+export function sheetsOf(a: Anatomy, head: Head, name: CutName): Sheet[] {
+  const { gene, sex, old } = a;
+  const man = sex === 'm';
+  const radii: V = [a.temple + 0.03, 0.835, 0.95];
+  const shell = (q: V, out: number): V => [CENTRE[0] + q[0] * radii[0] * (1 + out), CENTRE[1] + q[1] * radii[1] * (1 + out), CENTRE[2] + q[2] * radii[2] * (1 + out)];
+  const kind = gene.hairKind;
+  const full = (1 - 0.32 * old - 0.35 * a.bald) * (0.88 + 0.24 * a.draw(16));
+  const wave = [0, 0.022, 0.045, 0.06, 0.06][kind]!;
+  const curl = [undefined, undefined, 0.016, 0.034, 0.04][kind];
+  const partSide = a.draw(17) < 0.6 ? -1 : 1;
+  const edge = (around: number, inwards = 0) => rise(hairline(a, around) - inwards);
+  const ripple = (u: number, y: number, phase: number) => Math.sin(6.6 * y + 2.6 * u + phase) + 0.4 * Math.sin(11 * y - 5 * u + phase);
+  const phase = 6.28 * a.draw(18);
+
+  /** Short hair over the ears and on the nape, following the skull. */
+  const sides = (thick: number, thin?: number, top = 0.62, parted = 0): Sheet[] => ([-1, 1] as const).map((s): Sheet => ({
+    rough: 0.7, grey: 0.22 * Math.min(1, 3 * a.grey), detail: 0.8, ...(thin === undefined ? {} : { thin }), root: 0,
+    at: (u, t) => {
+      const around = mid(s === parted ? 0.42 + 0.5 * t : 0.86, PI, u) + 0.12 * t * (1 - u);
+      const low = edge(around), high = Math.max(low + 0.05, s === parted ? 1.12 : top - 0.2 * smoothstep(0.35, 0, u));
+      return shell(dir(s * around, mid(high, low, t)), thick * (1 - 0.72 * t));
+    },
+  }));
+
+  /** From a parting, or from the middle, over one side; lower than the ears it falls freely. */
+  const fall = (s: 1 | -1, o: { part: number; low: number; lowBack?: number; vol: number; sweep: number; turnIn?: number; over?: boolean; tucked?: number; rough?: number; wave?: number }): Sheet => {
+    const lowBack = o.lowBack ?? o.low;
+    const w = (o.wave ?? 1) * wave;
+    return {
+      rough: o.rough ?? 0.8, grey: 0.1 * a.grey, root: 0.05, ...(curl === undefined ? {} : { curl }), ...(s > 0 ? { far: true } : {}), ...(o.over ? { over: true } : { behindFrom: 1.42 }),
+      at: (u, t) => {
+        const e = mid(edge(Math.asin(Math.min(0.9, Math.abs(o.part)))) - 0.02, 2.05, u);
+        const px = o.part, c = Math.sqrt(1 - px * px);
+        const root: V = [px, -Math.sin(e) * c, Math.cos(e) * c];
+        const exitAround = mid(o.sweep, 3.05, u ** 0.9);
+        const exit = dir(s * exitAround, -0.02);
+        const T = 0.46;
+        if (t <= T) {
+          const k = t / T;
+          const q = over(root, exit, k);
+          // The lock in front bows over the forehead before it goes down.
+          return shell(q, o.vol * full * (0.35 + 0.65 * Math.sin((PI / 2) * Math.min(1, 0.2 + 1.25 * k))));
+        }
+        const k = (t - T) / (1 - T);
+        const low = mid(o.low, lowBack, smoothstep(0.1, 0.7, u)) + 0.05 * (o.rough ?? 0.8) * (Math.sin(31 * u + phase) + Math.sin(53 * u));
+        const y = mid(CENTRE[1] + 0.017, low, k);
+        const turnIn = (o.turnIn ?? 0) * smoothstep(low - 0.42, low, y);
+        const lay = o.vol * full;
+        const beside = Math.max(radii[0] * (1 + lay) * Math.sin(exitAround), u < 0.45 ? head.width(Math.min(0.5, y)) * mid(1.0, 0.9, u) + lay * 0.35 : 0);
+        const tucked = (o.tucked ?? 0) * smoothstep(-0.2, 0.25, y);
+        const draped = o.over ? smoothstep(0.95, 1.7, y) : 0;
+        const wide = beside * (1 + 0.05 * Math.sin(PI * Math.min(1, k * 1.4)) - (o.over ? 0.04 : 0.16) * smoothstep(0.75, 1.35, y)) - turnIn * 0.16 + (o.over ? 0.13 * smoothstep(0.2, 0.95, y) : 0);
+        const z = CENTRE[2] + radii[2] * (1 + lay) * Math.cos(exitAround) * (1 - 0.25 * smoothstep(0, 1, y)) - tucked * 0.45 * (1 - u) + draped * 0.2 * (1 - u) - turnIn * 0.05;
+        const r = w * ripple(u, y, phase + s) * smoothstep(0, 0.35, k);
+        return [s * (wide + r + tucked * 0.05), y, z + 0.6 * r];
+      },
+    };
   };
-  const inShell = (p: V): V => [0, 1, 2].map((i) => (p[i]! - CENTRE[i]!) / radii[i]!) as V;
-  for (let i = 0; i < count; i++) {
-    const jitter = (k: number) => a.draw(1000000 * salt + 40 * i + k);
-    // Evenly over the sphere, along a spiral.
-    const qy = 1 - (2 * (i + 0.5)) / count;
-    const turnAround = i * 2.399963 + 0.5 * jitter(0);
-    const ring = Math.sqrt(1 - qy * qy);
-    const q: V = [ring * Math.sin(turnAround), qy, ring * Math.cos(turnAround)];
-    const y = CENTRE[1] + qy * radii[1];
-    if (y > hairline(a, q[0], Math.abs(Math.atan2(q[0], q[2]))) + 0.03 * (jitter(1) - 0.5) - inside) continue;
-    if (a.bald > 0) {
-      const crown = Math.acos(dot(q, [0, -0.9, 0.436]));
-      const corner = Math.acos(Math.min(1, dot([Math.abs(q[0]), q[1], q[2]], [0.46, -0.62, 0.635])));
-      if (crown < a.bald * 1.42 - 0.18 + 0.12 * jitter(2) + inside * 1.2 || corner < 0.62 * Math.min(1, a.bald * 1.6) + 0.06 * jitter(2) + inside) continue;
-    }
-    follow(q, jitter);
+
+  /** From the hairline back over the skull, to a point behind. */
+  const swept = (o: { to: V; lift: number; quiff?: number; spread?: number; reach?: number; from?: number; aside?: number; rough?: number; close?: number }): Sheet => ({
+    rough: o.rough ?? 0.7, grey: 0.12 * a.grey, root: 0.06, detail: 1.3, ...(curl !== undefined && o.lift > 0.09 ? { curl: curl * 0.7 } : {}),
+    at: (u, t) => {
+      const around = (2 * u - 1) * (o.from ?? 1.42);
+      const root = dir(around, edge(around));
+      const spread = o.spread ?? 0;
+      const to = unit([o.to[0] + spread * Math.sin(around), o.to[1], o.to[2]]);
+      const crown = dir((o.aside ?? 0) + around * 0.55, 1.45);
+      const k = t * (o.reach ?? 1);
+      // Over the top, not straight through: the middle goes by the crown.
+      const [p, q] = [over(root, crown, k), over(crown, to, k)];
+      const middle = smoothstep(1.3, 0.5, Math.abs(around));
+      const direct = over(root, to, k), high = over(p, q, k);
+      const way = unit([mid(direct[0], high[0], middle), mid(direct[1], high[1], middle), mid(direct[2], high[2], middle)]);
+      const front = Math.exp(-((t - 0.16) ** 2) / 0.022) * middle;
+      return shell(way, (o.close ?? 0.012) + (o.lift * full * Math.sin(PI * Math.min(1, 0.08 + 1.15 * t)) ** 0.6 * (0.35 + 0.65 * middle)) + (o.quiff ?? 0) * full * front
+        + 0.5 * wave * Math.sin(16 * t + 5 * u + phase) * smoothstep(0, 0.3, t) * Math.min(1, o.lift * 9));
+    },
+  });
+
+  /** From a parting on one side, over the top, to the other side. */
+  const across = (o: { part: number; vol: number; end: number; ahead?: number; rough?: number }): Sheet => {
+    const s = Math.sign(o.part) || 1;
+    return {
+      rough: o.rough ?? 0.9, grey: 0, root: 0.05, detail: 1.1, ...(curl === undefined ? {} : { curl }),
+      at: (u, t) => {
+        const c = Math.sqrt(1 - o.part ** 2), front = edge(Math.asin(Math.abs(o.part)));
+        const e = mid(front, 2.3, u);
+        const root: V = [o.part, -Math.sin(e) * c, Math.cos(e) * c];
+        const around = mid(1.0 - (o.ahead ?? 0), 2.7, u);
+        const to = dir(-s * around, mid(o.end, 0.2, u));
+        let q = over(root, to, t);
+        // In front it keeps to the hairline.
+        const here = Math.atan2(q[0], q[2]), least = edge(here) - (o.ahead ?? 0) * 0.5;
+        const up = Math.asin(Math.min(1, -q[1]));
+        if (u < 0.35 && up < least + 0.4 * u) q = dir(here, mid(least + 0.4 * u, up, 0.1));
+        return shell(q, o.vol * full * (0.45 + 0.75 * Math.sin(PI * Math.min(1, 0.22 + 0.62 * t)) * (1 - 0.25 * u)) * (1 - 0.7 * smoothstep(0.75, 1, t))
+          + 0.5 * wave * Math.sin(13 * t + 4 * u + phase) * smoothstep(0, 0.3, t));
+      },
+    };
+  };
+
+  /** From the crown forwards; `fringe` is how far it comes over the forehead. */
+  const forward = (o: { vol: number; fringe: number; wide?: number; aside?: number; rough?: number; thin?: number }): Sheet => ({
+    rough: o.rough ?? 1, grey: 0, root: 0, detail: 1.2, tucked: true, ...(curl === undefined ? {} : { curl }), ...(o.thin === undefined ? {} : { thin: o.thin }),
+    at: (u, t) => {
+      const around = (2 * u - 1) * (o.wide ?? 1.12);
+      const e = edge(around) - o.fringe * smoothstep(1.2, 0.5, Math.abs(around)) * (1 + 0.12 * Math.sin(17 * u + phase));
+      const q = over(o.fringe > 0.3 ? dir(around * 0.75, 1.12) : dir(around * 0.4 + 0.5, 1.5), dir(around + (o.aside ?? 0) * t, e), t);
+      return shell(unit(q), 0.012 + o.vol * full * Math.sin(PI * Math.min(1, 0.4 + 0.56 * t)) ** 0.7 + 0.4 * wave * Math.sin(12 * t + 7 * u + phase));
+    },
+  });
+  /** What is behind the crown, when the sheets begin at it. */
+  const backOf = (vol: number, low = -0.62, thin?: number): Sheet => ({
+    rough: 0.7, detail: 0.9, ...(thin === undefined ? {} : { thin }),
+    at: (u, t) => {
+      const around = mid(1.55, 2 * PI - 1.55, u);
+      return shell(dir(around, mid(1.52, low, t)), 0.012 + vol * full * (1 - 0.6 * t));
+    },
+  });
+  /** The whole skull at once, for hair that stands on it. */
+  const cap = (vol: number, thin?: number, high = 0): Sheet => ({
+    rough: 0.4, detail: 1.5, grey: 0, root: 0, ...(thin === undefined ? {} : { thin }),
+    at: (u, t) => {
+      const around = mid(-PI, PI, u);
+      const bump = vol > 0.03 ? 0.022 * Math.sin(23 * around) * Math.sin(11 * t + 1) : 0;
+      return shell(dir(around, mid(1.55, edge(around), t)), vol * (1 - 0.55 * smoothstep(0.55, 1, t) * (vol > 0.2 ? 0.75 : 1)) + bump + high * (1 - t));
+    },
+  });
+
+  const P = partSide * (0.3 + 0.1 * a.draw(19));
+  const s = partSide as 1 | -1, o = -s as 1 | -1;
+  const fringed = !man && kind < 3 && a.draw(15) < 0.34;
+  const long = 1 - 0.25 * smoothstep(30, 60, a.age);
+  switch (name) {
+    case 'shorn': return [cap(0.012, kind === 4 ? 0.8 : 0.62)];
+    case 'bald': return wreath();
+    case 'crop': return kind === 4 ? [cap(man ? 0.06 : 0.1)] : [backOf(0.06), ...sides(0.045, undefined, 1.3), forward({ vol: 0.1, fringe: 0.05, aside: 0.12 * s })];
+    case 'textured': return [backOf(0.1), ...sides(0.05, undefined, 1.3), forward({ vol: 0.17, fringe: 0.13, rough: 1.8, aside: 0.2 * s })];
+    case 'side': return [backOf(0.08), ...sides(0.05, undefined, 0.62, s), across({ part: P, vol: 0.13, end: 0.52 })];
+    case 'sideFull': return [backOf(0.12), ...sides(0.075, undefined, 0.62, s), across({ part: P, vol: 0.2, end: 0.48, ahead: 0.1 })];
+    case 'back': return [...sides(0.05), swept({ to: dir(PI, -0.1), lift: 0.08, spread: 0.7, from: 1.15 })];
+    case 'backFull': return [...sides(0.075), swept({ to: dir(PI, -0.1), lift: 0.13, quiff: 0.09, spread: 0.7, from: 1.15 })];
+    case 'quiff': return [...sides(0.035), swept({ to: dir(PI, 0.1), lift: 0.12, quiff: 0.17, spread: 0.8, from: 0.98, aside: 0.9 * s, rough: 1.4 })];
+    case 'wavy': return [backOf(0.16), ...sides(0.1, undefined, 0.62, s), across({ part: P * 0.8, vol: 0.23, end: 0.42, ahead: 0.14, rough: 1.7 })];
+    case 'sideLong': return [fall(s, { part: P, low: 0.1, lowBack: 0.6, vol: 0.1, sweep: 1.55, tucked: 0.8, rough: 1.1 }), fall(o, { part: P, low: 0.1, lowBack: 0.6, vol: 0.18, sweep: 1.4, tucked: 0.8, rough: 1.1 })];
+    case 'curtain': return [fall(-1, { part: 0.03, low: 0.12, lowBack: 0.55, vol: 0.19, sweep: 1.2, rough: 1.8 }), fall(1, { part: 0.03, low: 0.12, lowBack: 0.55, vol: 0.19, sweep: 1.2, rough: 1.8 })];
+    case 'nape': return [...([-1, 1] as const).map((x) => fall(x, { part: 0.02, low: 0.35, lowBack: 0.8, vol: 0.07, sweep: 1.62, tucked: 1 })), swept({ to: dir(PI, -0.1), lift: 0.12, quiff: 0.05, spread: 0.8, from: 1.3 })];
+    case 'long': return [fall(-1, { part: 0.05, low: 1.25, lowBack: 1.4, vol: 0.09, sweep: 1.5, tucked: 0.8 }), fall(1, { part: 0.05, low: 1.25, lowBack: 1.4, vol: 0.09, sweep: 1.4, tucked: 0.6 })];
+    case 'topknot': return [...sides(0.03), swept({ to: dir(PI, 0.75), lift: 0.05, from: 1.2 })];
+    case 'pixie': return [backOf(0.13, -0.5), ...sides(0.075, undefined, 0.62, s), across({ part: P, vol: 0.18, end: 0.3, ahead: 0.24, rough: 1.5 })];
+    case 'layered': return [fall(s, { part: P, low: 0.42, lowBack: 0.62, vol: 0.18, sweep: 1.3, turnIn: 0.8, rough: 1.6 }), fall(o, { part: P, low: 0.42, lowBack: 0.62, vol: 0.23, sweep: 1.15, turnIn: 0.8, rough: 1.6 })];
+    case 'bob': return [...pair({ low: 0.86, lowBack: 0.8, vol: 0.16, sweep: 1.24, turnIn: 1 }), ...bangs(fringed)];
+    case 'sideBob': return [fall(s, { part: P, low: 0.6, lowBack: 0.72, vol: 0.1, sweep: 1.46, tucked: 0.7 }), fall(o, { part: P, low: 0.82, lowBack: 0.72, vol: 0.18, sweep: 1.12, turnIn: 1 })];
+    case 'lob': return [...pair({ low: 1.3, lowBack: 1.3, vol: 0.17, sweep: 1.2, turnIn: 0.5, wave: 1.5 }), ...bangs(fringed)];
+    case 'chignon': return [...napes(), swept({ to: dir(PI, -0.35), lift: 0.075, quiff: 0.02, aside: 0.4 * s })];
+    case 'highBun': return [...napes(), swept({ to: dir(PI, 1.05), lift: 0.05 })];
+    case 'puff': return [...napes(), swept({ to: dir(PI, 1.05), lift: 0.03 })];
+    case 'tail': return [...napes(), swept({ to: dir(PI, 0.15), lift: 0.07 }), ...bangs(fringed)];
+    case 'crown': return [...napes(), swept({ to: dir(PI, -0.3), lift: 0.05, aside: 0.4 * s })];
+    case 'shoulder': return pair({ low: 1.75, vol: 0.16, sweep: 1.3, tucked: 0.35 });
+    case 'longFront': return pair({ low: 1.35 + 0.75 * long, lowBack: 2, vol: 0.16, sweep: 1.2, over: true, wave: 1.3 });
+    case 'longBack': return pair({ low: 2.2, vol: 0.13, sweep: 1.5, tucked: 1 });
+    case 'braids': return ([-1, 1] as const).map((x) => ({ ...fall(x, { part: 0.02, low: 1.95, lowBack: 2, vol: 0.09, sweep: 1.34, over: true }), ropes: 15 }));
+    case 'afro': return [cap(man ? 0.2 : 0.3 + 0.12 * a.draw(20))];
+    case 'scarf': return [];
   }
-  if (cut.tied !== null) for (let i = 0; i < count * 0.16; i++) gather(i);
-  return locks;
 
-  /** The knot, or the tail, behind the head: on the side that is seen. */
-  function gather(i: number): void {
-    const u = a.draw(3000000 + 1000 * salt + 3 * i), v = a.draw(3000001 + 1000 * salt + 3 * i);
-    let track: V[];
-    if (cut.tied === 'knot') {
-      const turnAround = 6.28 * u, r = 0.24 * Math.sqrt(0.15 + 0.85 * v);
-      track = [0, 0.5, 1, 1.5, 2].map((k): V => [-0.42 + r * Math.cos(turnAround + k), 0.16 + r * 0.95 * Math.sin(turnAround + k), -0.86]);
-    } else {
-      const across = 0.3 * (u - 0.5);
-      track = [0, 1, 2, 3, 4].map((k): V => [-0.3 - 0.1 * Math.sin(k * 0.9) + across * (0.7 + 0.5 * Math.sin(k * 0.75)), -0.15 + k * (0.42 + 0.06 * v), -0.95 + 0.06 * k]);
-    }
-    const points = track.map((p): Point => {
-      const [x, y] = head.turn(...p);
-      return [x, y];
-    });
-    const light = 0.35 + 0.3 * (cut.tied === 'knot' ? 0.6 - v * u : v - 0.4) + 0.25 * u;
-    locks.push([{ points: points.slice(0, 3), light, front: false, facing: 0 }, { points: points.slice(2), light, front: false, facing: 0 }]);
+  /** What is left around a bald top: over the ears and behind. */
+  function wreath(): Sheet[] {
+    const high = 0.42 - 0.3 * smoothstep(0.55, 1, a.bald), thick = 0.05 - 0.02 * old;
+    return ([-1, 1] as const).map((x): Sheet => ({
+      rough: 1, detail: 0.8, root: 0.12, grey: 0.15,
+      at: (u, t) => {
+        const around = mid(1.12, PI, u) + 0.1 * t * (1 - u);
+        const low = rise(hairline(a, around, 0));
+        return shell(dir(x * around, mid(Math.max(low + 0.1, high + 0.25 * u - 0.12 * smoothstep(0.2, 0, u)), low, t)), 0.008 + thick * Math.sin(PI * Math.min(1, 0.1 + 0.8 * t)));
+      },
+    }));
   }
-
-  function follow(root: V, jitter: (k: number) => number): void {
-    const up = smoothstep(-0.1, 0.62, -root[1]);
-    const thick = cut.sides + (cut.top - cut.sides) * up;
-    const side = cut.part === null ? Math.sign(root[0]) || 1 : root[0] > cut.part ? 1 : -1;
-    const fringe = cut.fringe && root[2] > 0.42 && Math.abs(root[0]) < 0.62 && up > 0.6;
-    const comb = fringe ? 'forward' : cut.comb;
-    const length = fringe ? 0.42 + 0.3 * (root[2] < 0.7 ? 1 - root[2] : 0) + 0.1 * jitter(3) : cut.length * (0.82 + 0.36 * jitter(3)) * (cut.comb === 'down' ? 1 : 0.35 + 0.65 * up) * (1 - 0.6 * a.bald);
-    const steps = cut.length < 0.25 ? 2 : Math.max(4, Math.ceil(length / 0.16));
-    const phase = 6.28 * jitter(4), far = 0.55 + 0.45 * jitter(5);
-    let p = onShell(root, comb === 'forward' ? thick * 0.6 : 0.01);
-    let v: V = [0, 0, 0];
-    const track: V[] = [p];
-    if (cut.coils) {
-      // Out from the skull, then a curl.
-      const out = thick * (0.5 + 0.5 * far), turnAround = 6.28 * jitter(6);
-      const [side1, side2] = [unit([root[2], 0.2, -root[0]]), unit([0.1, root[2], -root[1]])];
-      p = onShell(root, out);
-      track.splice(0, 1, onShell(root, out * 0.75), p);
-      for (let k = 1; k <= 3; k++) {
-        const [c, s] = [0.05 * Math.cos(turnAround + 1.5 * k), 0.05 * Math.sin(turnAround + 1.5 * k)];
-        track.push([p[0] + c * side1[0] + s * side2[0], p[1] + c * side1[1] + s * side2[1], p[2] + c * side1[2] + s * side2[2]]);
-      }
-    }
-    for (let k = 1; k <= steps && !cut.coils; k++) {
-      const q = inShell(p);
-      let d: V;
-      switch (comb) {
-        case 'back': d = [0.25 * q[0] + 0.1 * Math.sign(q[0]), -0.55 * smoothstep(0, 0.6, q[2]) + 0.4 * smoothstep(0.1, -0.5, q[2]), -1]; break;
-        case 'side': d = up > 0.35 ? [side * 1.0, 0.25 * Math.abs(q[0]) - 0.25, -0.42] : [0.1 * side, 0.75, -0.65]; break;
-        case 'forward': d = up > 0.3 ? [0.25 * side + 0.15, q[2] > 0.75 ? 0.6 : 0, 1] : [0, 0.9, 0.1]; break;
-        case 'up': d = up > 0.45 ? [0.25 + 0.5 * (jitter(6) - 0.5), -0.8, 0.35 - 0.6 * jitter(7)] : [0.1 * side, 0.6, -0.7]; break;
-        case 'down': d = [side * (Math.abs(q[0]) < 0.8 ? 1 : 0.12), Math.abs(q[0]) < 0.45 ? 0.35 : 1.3, -0.18 * (1 - Math.abs(q[2]))]; break;
-      }
-      const wanted = unit(d);
-      v = k === 1 ? wanted : unit([v[0] * 0.45 + wanted[0], v[1] * 0.45 + wanted[1], v[2] * 0.45 + wanted[2]]);
-      const h = length / steps;
-      p = [p[0] + v[0] * h, p[1] + v[1] * h, p[2] + v[2] * h];
-      const t = k / steps;
-      const now = inShell(p), r = Math.hypot(...now);
-      const lift = thick * far * Math.min(1, 0.45 + 2.2 * t);
-      if (p[1] < 0.05 || comb !== 'down') {
-        p = onShell(now, comb === 'up' && up > 0.45 ? Math.min(thick * (0.3 + t), Math.max(0.02, r - 1)) : lift);
-      } else {
-        // Free of the skull: it falls beside the face and the neck, and turns in at the end.
-        const away = head.width(Math.min(p[1], 0.75)) * 0.98 + thick * 0.75 * far;
-        const inwards = cut.low < 1.2 ? 0.16 * smoothstep(cut.low - 0.35, cut.low, p[1]) : 0.12 * smoothstep(0.7, 1.3, p[1]);
-        const wanted = side * (away - inwards + (0.13 + 0.26 * smoothstep(0.5, 1.4, p[1])) * (jitter(8) - 0.35));
-        p = [p[0] + 0.4 * (wanted - p[0]), p[1], p[2] + 0.22 * (-0.05 - p[2])];
-      }
-      if (cut.wave > 0) {
-        const swing = cut.wave * Math.sin(phase * 0.3 + p[1] * 9 + p[2] * 5 + (cut.wave > 0.06 ? k * 1.1 + phase : 0)) * Math.min(1, 1.6 * t) * Math.min(1, length / 0.8);
-        p = [p[0] + swing * (Math.abs(root[0]) > 0.5 ? 0.8 : 0.4), p[1] + swing * 0.6, p[2] + swing * 0.4];
-      }
-      track.push(p);
-      if (p[1] > cut.low - (cut.low > 1.2 ? 0.35 : 0.12) * jitter(9)) break;
-    }
-    const turned = track.map((at) => head.turn(...at));
-    const pieces: Lock = [];
-    // In pieces of three points, each with its own light: the shine runs across the locks.
-    for (let k = 0; k + 1 < turned.length; k += 2) {
-      const piece = turned.slice(k, k + 3);
-      const [first, last] = [piece[0]!, piece.at(-1)!];
-      const mid = track[Math.min(track.length - 1, k + 1)]!;
-      const q = inShell(mid);
-      const n = unit([q[0] / radii[0], mid[1] > 0.2 ? 0 : q[1] / radii[1], q[2] / radii[2]]);
-      const turnedN = head.turn(...n);
-      const along = unit([last[0] - first[0], last[1] - first[1], last[2] - first[2]]);
-      const shine = (1 - Math.min(1, dot(along, unit([LIGHT[0], LIGHT[1], LIGHT[2] + 1]))) ** 2) ** 14;
-      const light = (mid[1] > 0.2 ? 0.24 : 0.14) + 0.5 * Math.max(0, dot(turnedN, LIGHT)) + 0.34 * shine * Math.max(0, turnedN[2]) + 0.2 * (jitter(20 + k) - 0.5);
-      pieces.push({
-        points: piece.map(([x, y]) => [x, y]), light: Math.min(1, Math.max(0, light)),
-        front: mid[1] > 0.25 ? mid[2] > -0.35 && first[2] > -0.12 && mid[0] < 0 : turnedN[2] > -0.12, facing: turnedN[2],
-      });
-    }
-    locks.push(pieces);
+  function pair(q: Omit<Parameters<typeof fall>[1], 'part'>): Sheet[] {
+    const part = a.draw(20) < 0.45 ? 0.03 : P * 0.75;
+    return [fall(-1, { ...q, part }), fall(1, { ...q, part })];
   }
-}
-
-/** The parts of a lock that lie on one side, each as one line. */
-export function strands(locks: readonly Lock[], front: boolean): { points: Point[]; light: number }[] {
-  const all: { points: Point[]; light: number; n: number }[] = [];
-  for (const lock of locks) {
-    let open: (typeof all)[number] | null = null;
-    for (const piece of lock) {
-      if (piece.front !== front) open = null;
-      else if (open === null) all.push(open = { points: [...piece.points], light: piece.light, n: 1 });
-      else {
-        open.points.push(...piece.points.slice(1));
-        open.light = (open.light * open.n + piece.light) / ++open.n;
-      }
-    }
+  function napes(): Sheet[] {
+    return ([-1, 1] as const).map((x): Sheet => ({ rough: 0.4, detail: 0.6, at: (u, t) => shell(dir(x * mid(1.5, PI, u), mid(0.3, edge(mid(1.5, PI, u)), t)), 0.012 + 0.03 * (1 - t)) }));
   }
-  return all;
-}
-
-/** Hair of the face: short strokes that follow the jaw. */
-export interface Beard { zone: 'none' | 'shadow' | 'moustache' | 'chin' | 'short' | 'full'; length: number }
-export function beardOf(a: Anatomy): Beard {
-  if (a.sex === 'f' || a.age < 30) return { zone: a.sex === 'm' && a.gene.beard > 2 ? 'shadow' : 'none', length: 0 };
-  return ([
-    { zone: 'none', length: 0 }, { zone: 'none', length: 0 }, { zone: 'none', length: 0 }, { zone: 'shadow', length: 0 },
-    { zone: a.age >= 45 ? 'moustache' : 'shadow', length: 0.09 }, { zone: 'chin', length: 0.1 }, { zone: 'short', length: 0.07 }, { zone: 'full', length: 0.14 },
-  ] as const)[a.gene.beard]!;
-}
-
-/** How thick the beard is at a point of the face: 0 where there is none. */
-export function beardAt(a: Anatomy, zone: Beard['zone'], x: number, y: number, width: number): number {
-  const s = Math.abs(x);
-  const { mouthY, mouthW, noseY, chin } = a;
-  if (zone === 'none') return 0;
-  const upper = smoothstep(noseY + 0.09, noseY + 0.15, y) * smoothstep(mouthY + 0.02, mouthY - 0.045, y) * smoothstep(mouthW + 0.09, mouthW - 0.02, s);
-  if (zone === 'moustache') return upper;
-  const lipsFree = 1 - smoothstep(1.25, 1.0, Math.hypot(s / (mouthW * 0.95), (y - mouthY - 0.02) / (a.lipDown + 0.035)));
-  const chinPart = smoothstep(mouthY + 0.05, mouthY + 0.16, y) * smoothstep(0.32, 0.2, s) * lipsFree;
-  const beside = smoothstep(mouthW - 0.02, mouthW + 0.03, s) * smoothstep(mouthW + 0.12, mouthW + 0.05, s) * smoothstep(mouthY - 0.08, mouthY, y);
-  if (zone === 'chin') return Math.min(1, upper + chinPart + beside) * smoothstep(chin + 0.06, chin, y);
-  // The line on the cheek goes from the ear to the corner of the mouth.
-  const edge = mouthY - 0.09 - 0.72 * smoothstep(mouthW, width * 0.99, s) ** 1.5;
-  return Math.min(1, upper + smoothstep(edge - 0.03, edge + 0.07, y) * lipsFree * smoothstep(mouthW - 0.12, mouthW + 0.05, s + 0.9 * Math.max(0, y - mouthY)));
+  function bangs(worn: boolean): Sheet[] {
+    return worn ? [forward({ vol: 0.12, fringe: 0.42, wide: 0.95, rough: 0.9, aside: 0.12 * s })] : [];
+  }
 }

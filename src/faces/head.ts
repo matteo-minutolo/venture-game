@@ -48,9 +48,12 @@ export interface Head {
   width: (y: number) => number;
   /** Depth of the skin at a point of the front, before the head is turned. */
   depth: (x: number, y: number) => number;
+  /** The same without the features. */
+  oval: (x: number, y: number) => number;
   /** Where a point of the face goes once the head is turned; `out` lifts it from the skin. */
   at: (x: number, y: number, out?: number) => Point;
   turn: (x: number, y: number, z: number) => [x: number, y: number, z: number];
+  cos: number; sin: number;
   /** `fine` is the side of a cell; the light is worked out for each. */
   relief: (fine: number) => Relief;
 }
@@ -65,14 +68,14 @@ export function headOf(a: Anatomy): Head {
     [0.72, a.jaw], [0.9, a.jaw * 0.6 + a.chinWidth * 0.52], [a.chin - 0.11, a.chinWidth], [a.chin - 0.03, a.chinWidth * 0.7], [low, 0.03],
   ]);
   const fronts = through([[ROUND, 0.8], [0, 0.775], [0.45, 0.77], [0.8, 0.77], [a.chin - 0.14, 0.76], [a.chin - 0.03, 0.66], [low, 0.4]]);
-  const dome = (y: number) => Math.sqrt(Math.max(0, 1 - ((ROUND - y) / (ROUND - TOP)) ** 2.35));
+  const dome = (y: number) => Math.sqrt(Math.max(0, 1 - ((ROUND - y) / (ROUND - TOP)) ** 2.08));
   const width = (y: number) => (y < ROUND ? a.temple * dome(y) : widths(y));
   const front = (y: number) => (y < ROUND ? 0.8 * dome(y) : fronts(y));
 
   const { noseY, noseOut, noseWide, mouthY, mouthW, eyeX, browY } = a;
   const root = -0.13;
   const bridge = 0.068 + 0.12 * (noseWide - 0.1);
-  const lips = mouthW * 0.95;
+  const lips = mouthW * 0.95, warmth = Math.max(0, a.smile) / 0.07;
   const sag = 0.02 + 0.05 * old;
   /** What the features add to the oval of the head. */
   const features = (x: number, y: number): number => {
@@ -97,18 +100,21 @@ export function headOf(a: Anatomy): Head {
     // Cheeks: the bone, the hollow, the fold that runs from the nose to the mouth.
     z += (0.05 + 0.018 * a.part.cheekbones) * mound(s - 0.47, y - 0.24 - sag, 0.2, 0.13) + 0.05 * fat * mound(s - 0.4, y - 0.45 - sag, 0.2, 0.18);
     z -= (0.035 + 0.035 * m) * gaunt * mound(s - 0.47, y - 0.58, 0.13, 0.19);
-    const fold = 0.004 + 0.036 * old + 0.007 * fat;
+    const fold = 0.004 + 0.034 * Math.min(old ** 0.75, 0.35 + 0.5 * old) + 0.007 * fat + 0.007 * warmth;
     z -= fold * groove(s, y, noseWide + 0.035, noseY - 0.03, mouthW + 0.07, mouthY + 0.03, 0.033);
     z += fold * 0.8 * groove(s, y, noseWide + 0.11, noseY, mouthW + 0.13, mouthY, 0.055);
-    z -= 0.032 * old * groove(s, y, mouthW + 0.01, mouthY + 0.03, mouthW + 0.05, mouthY + 0.22, 0.03);
+    z += 0.022 * warmth * mound(s - 0.4, y - 0.3 - sag, 0.19, 0.12);
+    z -= 0.024 * old * (1 - 0.5 * warmth) * groove(s, y, mouthW + 0.01, mouthY + 0.03, mouthW + 0.05, mouthY + 0.22, 0.03);
     z += 0.05 * smoothstep(0.35, 1, old) * (0.4 + fat) * mound(s - 0.4, y - 0.93, 0.1, 0.11);
     // The mouth: the round of the teeth, the lips, the line between them.
     if (y > noseY && y < a.chin) {
+      // The mouth curves with the expression.
+      const lined = y - mouthY + a.smile * Math.min(1.4, (s / mouthW) ** 2);
       z += 0.05 * (1 - 0.5 * old) * mound(x, y - mouthY, 0.3, 0.17);
-      z += 0.036 * mound(x, y - mouthY + a.lipUp * 0.55, lips * 0.75, a.lipUp * 0.8) * (0.4 + 9 * a.lipUp);
-      z += 0.05 * mound(x, y - mouthY - a.lipDown * 0.6, lips * 0.62, a.lipDown * 0.75) * (0.4 + 6 * a.lipDown);
-      z -= 0.045 * bell(y - mouthY, 0.017) * Math.exp(-((s / mouthW) ** 6));
-      z -= (0.007 + 0.02 * old) * mound(s - mouthW - 0.015, y - mouthY, 0.045, 0.05);
+      z += 0.036 * mound(x, lined + a.lipUp * 0.55, lips * 0.75, a.lipUp * 0.8) * (0.4 + 9 * a.lipUp);
+      z += 0.05 * mound(x, lined - a.lipDown * 0.6, lips * 0.62, a.lipDown * 0.75) * (0.4 + 6 * a.lipDown);
+      z -= 0.045 * bell(lined, 0.017) * Math.exp(-((s / mouthW) ** 6));
+      z -= (0.007 + 0.02 * old) * mound(s - mouthW - 0.015, lined, 0.045, 0.05);
       z -= 0.014 * mound(x, y - (noseY + mouthY) / 2 - 0.03, 0.035, 0.06);
       z -= 0.045 * mound(x, y - mouthY - a.lipDown - 0.075, 0.18, 0.05);
       z += (0.05 + 0.02 * m) * mound(x, y - a.chin + 0.12, 0.17, 0.1);
@@ -122,7 +128,7 @@ export function headOf(a: Anatomy): Head {
   const FLAT = 2.35;
   // The edge of the jaw rises from the chin to the ear: lower down, only the front is left.
   const behind = (y: number) => 0.52 * smoothstep(0.5, 1.12, y);
-  const back = (y: number) => 0.9 - 0.82 * smoothstep(0.12, 0.62, y);
+  const back = (y: number) => (y < ROUND ? 0.9 * dome(y) : 0.9 - 0.82 * smoothstep(0.12, 0.62, y));
   const oval = (x: number, y: number) => {
     const w = width(y);
     const r = w <= 0 ? 1 : Math.min(1, Math.abs(x) / w);
@@ -194,7 +200,7 @@ export function headOf(a: Anatomy): Head {
     }
     castShadows(far, tone, cols, rows, step);
     // A young face, and a woman's more, takes the light softly.
-    const softer = 0.24 * Math.max(0, 1 - 1.6 * old) * (1.3 - 0.6 * m);
+    const softer = 0.27 * Math.max(0, 1 - 1.35 * old) * (1.25 - 0.5 * m);
     for (let j = 0; j < tone.length; j++) tone[j] = tone[j]! + softer * (0.68 - tone[j]!);
     // Outside the head goes on what is at its edge: whoever draws cuts it there.
     for (let r = 0; r < rows; r++) {
@@ -207,7 +213,7 @@ export function headOf(a: Anatomy): Head {
     for (let r = Math.floor(rows / 2); r >= 0; r--) if (left[r]! > right[r]!) for (let c = 0; c < cols; c++) tone[r * cols + c] = tone[(r + 1) * cols + c]!;
     return { x0, y0, step, cols, rows, tone, left, right };
   };
-  return { width, depth, at, turn, relief };
+  return { width, depth, oval, at, turn, cos, sin, relief };
 }
 
 /** What stands between a point and the light darkens it: the nose on the cheek, the brow on the eye. */

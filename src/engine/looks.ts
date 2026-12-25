@@ -33,8 +33,8 @@ export const GENES = [
   { id: 'hairColour', steps: 8, usual: [6, 8, 8, 6, 4, 3, 2, 2] },
   /** From straight to coiled. */
   { id: 'hairKind', steps: 5, usual: [6, 6, 4, 2, 1] },
-  /** From the shortest cut to the longest. */
-  { id: 'style', steps: 8 },
+  /** Which cut: from shorn to long, then the rarer ones. */
+  { id: 'style', steps: 14, usual: [2, 3, 5, 5, 5, 4, 4, 3, 4, 3, 3, 3, 2, 1] },
   /** From shaven to a full beard; it shows on men only. */
   { id: 'beard', steps: 8 },
   /** How early hair turns grey and thins out: from late to early. */
@@ -43,6 +43,10 @@ export const GENES = [
   { id: 'build', steps: 6, usual: [2, 4, 4, 3, 2, 1] },
   /** From sober clothes to bright ones. */
   { id: 'dress', steps: 8 },
+  /** The expression at rest: from grave to warm. */
+  { id: 'mood', steps: 6, usual: [1, 2, 4, 5, 5, 4] },
+  /** The look in the eyes: from open to shrewd. */
+  { id: 'gaze', steps: 5, usual: [3, 4, 4, 3, 2] },
 ] as const satisfies readonly { id: string; steps: number; usual?: readonly number[] }[];
 export type GeneId = (typeof GENES)[number]['id'];
 

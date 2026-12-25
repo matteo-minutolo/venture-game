@@ -2,6 +2,9 @@
 import { GRAIN } from './shapes';
 import type { Drawing, Paint } from './shapes';
 
+/** Where the page is folded to look the other way: half way across every frame. */
+const MIDDLE = 1150;
+
 function nameOf(text: string): string {
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = (Math.imul(h, 33) ^ text.charCodeAt(i)) >>> 0;
@@ -38,8 +41,9 @@ export function markup(drawing: Drawing): string {
       const inside = write(item.shapes);
       if (inside === '') return '';
       const cut = item.clip === undefined ? '' : ` clip-path="${define(item.clip, (id) => `<clipPath id="${id}"><path d="${item.clip}"/></clipPath>`)}"`;
-      const turn = item.turn === undefined ? '' : ` transform="rotate(${[item.turn[0].toFixed(2), ...item.turn.slice(1).map((x) => Math.round(x * GRAIN))].join(' ')})"`;
-      return `<g${cut}${turn}>${inside}</g>`;
+      const turn = item.mirror ? ` transform="matrix(-1 0 0 1 ${2 * MIDDLE} 0)"` : item.turn === undefined ? '' : ` transform="rotate(${[item.turn[0].toFixed(2), ...item.turn.slice(1).map((x) => Math.round(x * GRAIN))].join(' ')})"`;
+      const soft = item.blur === undefined ? '' : ` filter="${define(`b${item.blur}`, (id) => `<filter id="${id}" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${Math.round(item.blur! * GRAIN)}"/></filter>`)}"`;
+      return `<g${cut}${turn}${soft}${item.fade === undefined ? '' : ` opacity="${item.fade}"`}>${inside}</g>`;
     }
     if (item.d === '') return '';
     const { d, fill, stroke, width, opacity } = item;

@@ -36,16 +36,15 @@ export function eyeOf(a: Anatomy, head: Head, side: 1 | -1): Eye {
 export function browOf(a: Anatomy, head: Head, side: 1 | -1): Point[] {
   return along(7, (u) => {
     const x = side * (a.eyeX - a.eyeW * 1.12 + u * a.eyeW * 2.42);
-    return place(head.at(x, a.browY + 0.008 - a.browArch * Math.sin(Math.PI * Math.min(1, u * 0.86) ** 1.25) + (0.03 + 0.03 * a.old) * u * u - a.slant * u * 0.5, 0.012));
+    return place(head.at(x, a.browY + 0.008 - a.browArch * Math.sin(Math.PI * Math.min(1, u * 0.86) ** 1.25) + (0.02 + 0.02 * a.old) * u * u - a.slant * u * 0.5
+      - 0.006 * (1 - u) ** 2 - (side < 0 ? 0.028 * a.keen * Math.sin(Math.PI * (0.15 + 0.75 * u)) : 0), 0.012));
   });
 }
 
 export interface Mouth { upper: Point[]; lower: Point[]; between: Point[]; under: Point[] }
 export function mouthOf(a: Anatomy, head: Head): Mouth {
   const { mouthW, mouthY, lipUp, lipDown } = a;
-  // A hint of a smile, or of the opposite, that belongs to the person.
-  const mood = 0.008 + 0.026 * a.draw(12) - 0.024 * a.old;
-  const at = (u: number, y: number) => place(head.at(u * mouthW, mouthY + y - mood * u * u, 0.004));
+  const at = (u: number, y: number) => place(head.at(u * mouthW, mouthY + y - a.smile * u * u, 0.004));
   const lineY = (u: number) => 0.012 * Math.cos(u * Math.PI * 2.2) * (1 - u * u) - 0.004;
   const between = along(12, (t) => at(2 * t - 1, lineY(2 * t - 1)));
   const top = along(12, (t) => {
@@ -78,10 +77,10 @@ export const wingOf = (a: Anatomy, head: Head, side: 1 | -1): Point[] => along(5
 ));
 
 export interface Ear { outline: Point[]; inner: Point[]; fold: Point[] }
-/** The near ear; the other one is behind the cheek. */
-export function earOf(a: Anatomy, head: Head): Ear {
-  const [cx] = head.turn(-a.cheek * 0.985, 0, -0.16);
-  const long = 0.29 + 0.03 * a.old + 0.015 * (a.draw(13) - 0.5), out = 0.15 + 0.05 * a.draw(14);
+/** An ear: the near one, or what the cheek leaves to be seen of the other. */
+export function earOf(a: Anatomy, head: Head, side: 1 | -1): Ear {
+  const [cx] = head.turn(side * a.cheek * 0.985, 0, -0.16);
+  const long = 0.29 + 0.03 * a.old + 0.015 * (a.draw(13) - 0.5), out = -side * (0.15 + 0.05 * a.draw(14)) * (side > 0 ? 0.6 : 1.15 - 0.45 * a.yaw);
   const at = (x: number, y: number) => place([cx - x * out, 0.1 + y * long]);
   return {
     outline: ([[-0.45, -0.62], [0.1, -0.98], [0.75, -0.92], [1.02, -0.5], [0.92, 0], [0.55, 0.45], [0.35, 0.86], [-0.1, 0.98], [-0.5, 0.72]] as const).map(([x, y]) => at(x, y)),

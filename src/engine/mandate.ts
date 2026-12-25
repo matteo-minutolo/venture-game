@@ -6,6 +6,8 @@
  */
 import { hasInterestIn, isDecidingExit, noteDecision, openMotion, pendingMotions } from './governance';
 import { runwayMonths } from './financials';
+import { foundedOf, founderLock } from './founded';
+import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
 import { heldForOffer } from './jobs';
 import { balance } from './ledger';
@@ -16,11 +18,11 @@ import { EXEC_AREAS, salaryFor } from './pay';
 import { cancelPendingOn } from './pending';
 import { askCourse, courseRefusal, hadDividendLately, rejectedLately } from './proposals';
 import { hasDirectors, seatOf } from './roles';
-import { failedLately, hasOpenRound, isRaising, leastTarget, openRound } from './rounds';
+import { failedLately, hasOpenRound, ideaRound, isRaising, leastTarget, openDecidedRound } from './rounds';
 import { candidatesFor, hireExec, mayChangeCourse, setCourse, vacate } from './team';
 import { COURSES } from './types';
 import type {
-  Cents, CommandResult, Company, Course, Day, Delegation, ErrorCode, ExecArea, Id, MandateCommand, MotionKind, Power, PowerBlock, Round, World,
+  News, Cents, CommandResult, Company, Course, Day, Delegation, ErrorCode, ExecArea, Id, MandateCommand, MotionKind, Power, PowerBlock, Round, World,
 } from './types';
 import { annualProfit } from './valuation';
 import { addWorkNews } from './workIds';
@@ -93,7 +95,9 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
     case 'round':
       if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
       if (failedLately(w, c)) return 'cooldown';
-      return c.sharesOutstanding > 0 ? null : 'notReady';
+      if (c.sharesOutstanding === 0) return 'notReady';
+      // Investors would put nothing in it today: `interestIn` says why.
+      return isByIdea(w, c) && ideaRound(w, c, mostToAsk(w, c)) === null ? 'notReady' : null;
     case 'dividend':
       if (isPending(w, c, 'dividend') || isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
       if (hadDividendLately(w, c.id) || rejectedLately(w, c.id, 'dividend')) return 'cooldown';
@@ -106,6 +110,7 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
       if (rejectedLately(w, c.id, 'acquire')) return 'cooldown';
       return balance(w, c.id) > dividendReserve(w, c) ? null : 'noCash';
     case 'seekSale':
+      if (founderLock(w, c) !== null && personId === w.playerId) return 'cooldown';
       if (c.listed || c.sharesOutstanding === 0) return 'notReady';
       if (isPending(w, c, 'seekSale') || isDecidingExit(w, c.id) || (c.seekingSaleUntil !== null && c.seekingSaleUntil > w.day)) return 'pending';
       return rejectedLately(w, c.id, 'seekSale') ? 'cooldown' : null;
@@ -129,16 +134,26 @@ function courseBlockFor(w: World, c: Company, personId: Id, course: Course): Pow
   return refusal === 'cooldown' ? 'cooldown' : refusal === 'current' ? 'notReady' : 'pending';
 }
 
+/** What the company spends in the months a round is to last, or the least that may be asked for. */
+const mostToAsk = (w: World, c: Company): Cents => Math.max(leastTarget(w), Math.round(w.pack.params.roundTargetMonths * c.costsM));
+
 /**
  * The figures within which somebody may ask for new capital: a price for each share around what they
  * think it goes for, which gives nothing away, and an amount that is worth asking for and is not more
- * than the company is worth to them, or than what it spends in the months a round is to last.
+ * than the company is worth to them, or than what it spends in the months a round is to last. For a company
+ * valued for its idea, what investors would put in, and pay (`ideaRound`).
  */
 export function roundTerms(w: World, personId: Id, c: Company): { estimate: number; price: [Cents, Cents]; target: [Cents, Cents] } {
   const { jobs: { roundPrice: [low, high] }, roundTargetMonths } = w.pack.params;
   const worth = aiEstimateValue(w, personId, c.id);
   const estimate = Math.max(1, worth / c.sharesOutstanding);
   const least = leastTarget(w);
+  if (isByIdea(w, c)) {
+    const round = ideaRound(w, c, mostToAsk(w, c));
+    // Nobody would come: `powerBlock` refuses whatever is asked.
+    const { target, price: [lowest, highest] } = round ?? { target: least, price: [Math.ceil(estimate), Math.ceil(estimate)] };
+    return { estimate, price: [Math.min(highest, Math.max(lowest, Math.ceil(low * estimate))), highest], target: [least, target] };
+  }
   return {
     estimate,
     price: [Math.ceil(low * estimate), Math.floor(high * estimate)],
@@ -171,14 +186,40 @@ export function raisesAlone(w: World, c: Company): boolean {
 /** How often who keeps the raising of capital for themself is told that the cash is about to end. */
 const REMINDER_DAYS = 85;
 
+/** Whether the player founded that company, does not lead it, and is to know how its money goes: they have more than half of it, or a seat. */
+function isFollowedByFounder(w: World, c: Company): boolean {
+  const player = w.playerId;
+  if (player === null || foundedOf(w, c.id) === null || c.ceoId === player || w.player!.gameOver) return false;
+  return seatOf(c, player) !== null || (!c.listed && 2 * (c.shares[player] ?? 0) > c.sharesOutstanding);
+}
+
+/** What the founder is told besides, each only if so: that they do not lead it, that the new capital it asks for by itself takes their vote, that nobody would put any in it today. */
+function toldToFounder(w: World, c: Company): News['data'] {
+  if (foundedOf(w, c.id) === null) return {};
+  return {
+    ...(c.ceoId !== w.playerId && { founder: 1 }),
+    ...(raisesAlone(w, c) && 2 * (c.shares[w.playerId!] ?? 0) > c.sharesOutstanding && { yourVote: 1 }),
+    ...(isByIdea(w, c) && ideaRound(w, c, mostToAsk(w, c)) === null && { nobody: 1 }),
+  };
+}
+
 /**
- * Tells the player, once a quarter while it lasts, that a company they lead is about to run out of cash, and whether it
- * looks for capital by itself (`delegated`): not while it is raising some, or its end is being decided.
+ * Tells the player that a company is about to run out of cash, and whether it looks for capital by itself (`delegated`): one they lead,
+ * once a quarter while it lasts; one they founded and others lead, once each time it comes to that. Not while it is raising some, or its end
+ * is being decided.
  */
 export function warnOfCash(w: World, c: Company): void {
-  if (!isLedByPlayer(w, c) || runwayMonths(w, c) >= URGENT_RUNWAY_MONTHS || isRaising(w, c.id) || isDecidingExit(w, c.id)) return;
-  const isTold = w.news.some((n) => n.kind === 'shortOfCash' && n.companyId === c.id && w.day - n.day < REMINDER_DAYS);
-  if (!isTold) addWorkNews(w, { kind: 'shortOfCash', companyId: c.id, personId: w.playerId, data: { delegated: raisesAlone(w, c) ? 1 : 0 } }, true);
+  const isShort = runwayMonths(w, c) < URGENT_RUNWAY_MONTHS;
+  const founded = foundedOf(w, c.id);
+  if (founded !== null && !isShort) delete founded.toldOfCash;
+  const asFounder = isFollowedByFounder(w, c);
+  if (!isShort || !(asFounder || isLedByPlayer(w, c)) || isRaising(w, c.id) || isDecidingExit(w, c.id)) return;
+  const isTold = asFounder ? founded!.toldOfCash === true
+    : w.news.some((n) => n.kind === 'shortOfCash' && n.companyId === c.id && w.day - n.day < REMINDER_DAYS);
+  if (isTold) return;
+  if (asFounder) founded!.toldOfCash = true;
+  const data = { delegated: raisesAlone(w, c) ? 1 : 0, ...toldToFounder(w, c) };
+  addWorkNews(w, { kind: 'shortOfCash', companyId: c.id, personId: w.playerId, data }, true);
 }
 
 /** Whether what the player, who leads the company, has asked for since they came was granted, as far back as motions are remembered: about a year. */
@@ -282,7 +323,8 @@ function askForRound(w: World, player: Id, c: Company, targetAmount: Cents, pric
   const wasBelow = isBelow(w, player, c, pricePerShare);
   const payload = { targetAmount, pricePerShare, askedBy: player, ...(wasBelow && { wasBelow: 1 }) };
   if (!isPutToOthers(w, c, player, 'capitalIncrease', payload, runwayMonths(w, c) < URGENT_RUNWAY_MONTHS)) {
-    noteAsked(w, c, openRound(w, c.id, targetAmount, pricePerShare), player, w.day, wasBelow);
+    const round = openDecidedRound(w, c, targetAmount, pricePerShare);
+    if (round !== null) noteAsked(w, c, round, player, w.day, wasBelow);
   }
   return OK;
 }

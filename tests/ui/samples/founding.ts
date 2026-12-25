@@ -1,7 +1,4 @@
-/**
- * Samples of founding a company: what the four steps read. Not in ../samples.test.ts yet: the game answers
- * nothing until Task 6, which is to add them there.
- */
+/** Samples of founding a company: what the four steps read. ../samples.test.ts compares them with what the game answers. */
 import type { FoundingSector, FoundingView, LeaderView } from '../../../src/engine/viewTypes';
 import { ability } from '../helpers';
 

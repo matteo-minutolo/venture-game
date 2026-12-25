@@ -1,7 +1,7 @@
 /** The company as it is being put together: what has been chosen so far, and what follows from it. */
 import { useState } from 'react';
 import type { Cents, Id } from '../../../engine/types';
-import type { FoundingSector, FoundingView, LeaderView } from '../../../engine/viewTypes';
+import type { FoundingSector, FoundingView, LeaderView, MoneyMonthsView } from '../../../engine/viewTypes';
 import { fmtHeld, fmtMonths, fmtStars } from '../../../i18n/format';
 import { founding } from '../../../i18n/founding';
 import { fill } from '../../../i18n/it';
@@ -112,16 +112,11 @@ const DAYS_A_MONTH = 30.44;
 /** Months in words, as years where they are: 3 anni. The day more is for the rounding. */
 export const monthsText = (months: number) => fmtHeld(months * DAYS_A_MONTH + 1);
 
-/** How long money lasts: whole months; `orMore`: at least, for the game looks no further ahead. */
-export interface Lasting {
-  months: number;
-  orMore: boolean;
-}
 /** Null while it is being worked out. */
-export type MoneyMonths = Lasting | 'unknown' | null;
+export type MoneyMonths = MoneyMonthsView | 'unknown' | null;
 
 /** In words: circa 7 mesi. */
-export function lastsText({ months, orMore }: Lasting): string {
+export function lastsText({ months, orMore }: MoneyMonthsView): string {
   if (months === 0) return t.underMonth;
   return fill(orMore ? t.orMore : t.about, { time: fmtMonths(months) });
 }
@@ -131,7 +126,7 @@ export function lastsText({ months, orMore }: Lasting): string {
  * answer about other figures does not count.
  */
 export function useMoneyMonths(sectorId: string, capital: Cents, payM: Cents): MoneyMonths {
-  const { answer, failed } = useSimQuery<Lasting>('moneyMonths', sectorId, capital, payM);
+  const { answer, failed } = useSimQuery<MoneyMonthsView>('moneyMonths', sectorId, capital, payM);
   const isOfThese = answer?.args[0] === sectorId && answer.args[1] === capital && answer.args[2] === payM;
   if (isOfThese) return answer.value;
   return failed ? 'unknown' : null;

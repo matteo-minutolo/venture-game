@@ -15,7 +15,7 @@ import { foundedOf } from './founded';
 import { balance } from './ledger';
 import { hash01 } from './rng';
 import type { Cents, Company, Estimate, FoundedCompany, Id, InvestorProfile, World } from './types';
-import { annualRevenue } from './valuation';
+import { annualRevenue, trueValuation } from './valuation';
 
 type IdeaParams = FounderParams['idea'];
 
@@ -115,6 +115,15 @@ export function foundedValue(w: World, c: Company, usual: number): number {
   return rules === null ? usual : valueAt(w, c, rules, starsOf(w, c, rules), usual);
 }
 
+/**
+ * What the company goes for, the idea of a founder's counted for what others make of it: wherever the true figure is asked
+ * and not an estimate. Never to be handed to `estimate` as the truth: the idea would count twice.
+ */
+export const valueOf = (w: World, c: Company): Cents => foundedValue(w, c, trueValuation(w, c));
+
+/** The same for one share, rounded down, at least 1 cent. */
+export const valuePerShare = (w: World, c: Company): Cents => Math.max(1, Math.floor(valueOf(w, c) / c.sharesOutstanding));
+
 /** The same as somebody can tell it, where `usual` is what they would by the rules of all: half a star less, and more. */
 export function foundedEstimate(w: World, c: Company, usual: Estimate): Estimate {
   const rules = rulesFor(w, c);
@@ -145,7 +154,15 @@ export function noteWork(w: World, companyId: Id, lost: Cents): void {
 /** To be told when the company is no longer a seed: whatever becomes of it, its founder has made it grow. */
 export function noteGrown(w: World, companyId: Id): void {
   const founded = foundedOf(w, companyId);
-  if (founded !== null) founded.grown = true;
+  if (founded === null) return;
+  founded.grown = true;
+  // It counts for nothing from now on, and the shares are about to become more.
+  delete founded.roundPrice;
+}
+
+/** To be told what a share cost in a round that has closed. */
+export function noteRoundPrice(w: World, c: Company, pricePerShare: Cents): void {
+  if (isByIdea(w, c)) foundedOf(w, c.id)!.roundPrice = pricePerShare;
 }
 
 /** To be told who has bought shares of the player's, and for how much: if of a company valued for its idea, they do not come back this year. */
@@ -182,6 +199,12 @@ function leftToTake(w: World, c: Company, rules: IdeaParams): number {
   const left = small.reduce((sum, { own, taken }) => sum + own - taken, 0) + (rules.takeMost - 1) * Math.max(...small.map(({ own }) => own));
   const fade = fadeOf(w, c);
   return fade >= 1 ? Infinity : Math.max(0, left) / (1 - fade);
+}
+
+/** The most that anybody would still give the founder today for shares of the company, whoever buys and why ever they sell; no limit if it is not valued for its idea. */
+export function mostToTake(w: World, c: Company): number {
+  const rules = rulesFor(w, c);
+  return rules === null ? Infinity : leftToTake(w, c, rules);
 }
 
 /** How many are likely to ask in a year: more and more as it grows into a company like any other. */

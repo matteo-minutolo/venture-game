@@ -132,6 +132,7 @@ function questions({ c, founder, fund, target, player }: ReturnType<typeof world
     ['rankings', ['persons', 50]], ['rankings', ['companies', 50]],
     ['portfolio', []], ['deals', []], ['decisions', []], ['character', []], ['overview', []], ['rules', []],
     ['person', [founder]], ['person', [player]], ['person', [c.board!.seats[0]!.personId]],
+    ['marks', [0]], ['founding', []], ['leaders', [c.sectorId]], ['nameProblem', [c.name]], ['moneyMonths', [c.sectorId, 100_000_00, 0]],
     ['fameRanking', [50]], ['career', []], ['openPosts', []], ['openPosts', ['director']],
     ...([['ceo', null], ['director', null], ['chair', null], ['cLevel', 'finance'], ['cLevel', 'product']] as const)
       .map(([kind, area]) => ['jobPreview', [{ companyId: c.id, kind, area }]] as [string, unknown[]]),
@@ -169,6 +170,9 @@ function attempts({ c, founder, fund, target }: ReturnType<typeof world>): Comma
     { c: 'askDividend', companyId: c.id, payout: 0.5 },
     { c: 'askPurchase', companyId: c.id, targetId: target.id, premiumPermille: 300 },
     { c: 'askRound', companyId: c.id, targetAmount: 1_000_000_00, pricePerShare: 40_00 },
+    { c: 'closeCompany', companyId: c.id },
+    { c: 'setLogo', companyId: c.id, logo: null },
+    { c: 'addOwnMoney', companyId: c.id, amount: 10_000_00 },
     // Last, for they freeze dealings: the answers above must not depend on them.
     { c: 'proposeMotion', companyId: c.id, kind: 'seekSale' },
     { c: 'proposeMotion', companyId: c.id, kind: 'liquidation' },

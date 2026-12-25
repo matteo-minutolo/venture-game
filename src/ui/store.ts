@@ -30,7 +30,7 @@ export type { Refusal } from './refusals';
 
 export type Screen =
   | 'title' | 'newGame' | 'overview' | 'portfolio' | 'market' | 'company' | 'deals' | 'decisions'
-  | 'news' | 'sectors' | 'rankings' | 'character' | 'career' | 'games' | 'person';
+  | 'news' | 'sectors' | 'rankings' | 'character' | 'career' | 'found' | 'games' | 'person';
 
 /** What the list of operations can show. */
 export type DealsTab = 'rounds' | 'subscriptions' | 'offers' | 'received' | 'listings';
@@ -117,6 +117,10 @@ export type Done =
   /** In words, for what has a sentence of its own. */
   | { kind: 'done'; text: string };
 
+/** What founds a company, and how that went. */
+export type FoundCommand = Extract<Command, { c: 'foundCompany' }>;
+export type Founded = { companyId: Id } | { refusal: Refusal };
+
 /** What draws the marks of the companies of the running game. */
 export interface Marks {
   seed: number;
@@ -193,7 +197,8 @@ interface State {
   dealsTab: DealsTab;
   /** Grows with each command, so that what is on show is asked for again at once. */
   commands: number;
-  go(screen: Screen, params?: Params): void;
+  /** `instead`: the screen being left is not one to come back to. */
+  go(screen: Screen, params?: Params, how?: { instead?: boolean }): void;
   setSpeed(speed: Speed): void;
   /** Stops time while something is being decided; returns the function that lets it go on as before. */
   holdTime(): () => void;
@@ -209,6 +214,8 @@ interface State {
    * was proposed goes to a board and leaves nothing for the player to vote on now, so time does not stop.
    */
   run(command: Command, how?: { quiet?: boolean }): Promise<Refusal | null>;
+  /** The same for the founding of a company, which says which one was born. */
+  found(command: FoundCommand): Promise<Founded>;
   dismissSeat(companyId: Id): void;
   dismissOffers(): void;
   dismissSetbacks(): void;
@@ -292,6 +299,7 @@ const PATHS: Record<Screen, string> = {
   decisions: 'decisioni',
   character: 'personaggio',
   career: 'carriera',
+  found: 'fonda',
   market: 'mercato',
   company: 'azienda',
   news: 'notizie',
@@ -313,10 +321,10 @@ export const useStore = create<State>()((set, get) => ({
   loading: false,
   screen: 'title',
 
-  go(screen, params = {}) {
+  go(screen, params = {}, { instead = false } = {}) {
     // The screens before the game are not places to go back to.
     if (get().client !== null) {
-      visit(screen, params);
+      visit(screen, params, instead);
     }
     set({
       screen,
@@ -424,29 +432,15 @@ export const useStore = create<State>()((set, get) => ({
     set({ workNews: get().workNews.filter((n) => n.key !== key) });
   },
 
-  async run(command, how = {}) {
-    const { client } = get();
-    if (client === null) return 'failed';
-    let refusal: Refusal | null;
-    try {
-      const result = await client.command(command);
-      refusal = result.ok ? null : result.error;
-    } catch {
-      refusal = 'failed';
-    }
-    // After a refusal too: what is on show was out of date.
-    if (get().client === client) {
-      // Before anything is shown, so that it is not called saved.
-      if (refusal === null) get().autosave?.acted();
-      set({ commands: get().commands + 1 });
-      if (refusal === null) {
-        // What is done while time is stopped would otherwise wait for the next quarter.
-        if (get().speed === 0) get().autosave?.paused();
-      }
-      // The others vote the day after: time waits for the player, who has not voted by proposing.
-      if (command.c === 'proposeMotion' && refusal === null && how.quiet !== true) stopToDecide(client);
-    }
-    return refusal;
+  async run(command, how) {
+    const result = await carryOut(command, how);
+    return result.ok ? null : result.error;
+  },
+
+  async found(command) {
+    const result = await carryOut(command);
+    if (!result.ok) return { refusal: result.error };
+    return result.companyId === undefined ? { refusal: 'failed' } : { companyId: result.companyId };
   },
 
   leaveGame(to = 'newGame') {
@@ -669,7 +663,8 @@ export const useStore = create<State>()((set, get) => ({
     askingMarks.add(client);
     client.query<MarksView>('marks', marks.upTo).then((more) => {
       askingMarks.delete(client);
-      if (get().client === client) set({ marks: withMore(marks, more, id) });
+      // Those of now: a logo may have changed while it answered.
+      if (get().client === client) set({ marks: withMore(get().marks!, more, id) });
     }, () => void askingMarks.delete(client));
   },
 }));
@@ -691,6 +686,41 @@ function stopForGood(client: SimClient, error: string): void {
     stoppedForBid: false, bidNews: [], seatNews: [],
   });
   client.setSpeed(0);
+}
+
+/** Has the simulation do something, and brings everything on show up to date. */
+async function carryOut(command: Command, { quiet = false }: { quiet?: boolean } = {}): Promise<{ ok: true; companyId?: Id } | { ok: false; error: Refusal }> {
+  const { getState: get, setState: set } = useStore;
+  const { client } = get();
+  if (client === null) return { ok: false, error: 'failed' };
+  let result: { ok: true; companyId?: Id } | { ok: false; error: Refusal };
+  try {
+    result = await client.command(command);
+  } catch {
+    result = { ok: false, error: 'failed' };
+  }
+  // After a refusal too: what is on show was out of date.
+  if (get().client === client) {
+    // Before anything is shown, so that it is not called saved.
+    if (result.ok) get().autosave?.acted();
+    const { marks } = get();
+    // The marks already known are not asked for again.
+    if (result.ok && command.c === 'setLogo' && marks !== null) set({ marks: withLogo(marks, command.companyId, command.logo) });
+    set({ commands: get().commands + 1 });
+    // What is done while time is stopped would otherwise wait for the next quarter.
+    if (result.ok && get().speed === 0) get().autosave?.paused();
+    // The others vote the day after: time waits for the player, who has not voted by proposing.
+    if (command.c === 'proposeMotion' && result.ok && !quiet) stopToDecide(client);
+  }
+  return result;
+}
+
+/** With another logo for that company; null gives it back the automatic one. */
+function withLogo(marks: Marks, id: Id, logo: SavedShape | null): Marks {
+  const known = marks.byId.get(id);
+  if (known === undefined) return marks;
+  const [sector, name] = known;
+  return { ...marks, byId: new Map(marks.byId).set(id, logo === null ? [sector, name] : [sector, name, logo]) };
 }
 
 /** The games that have been asked for more marks and have not answered yet. */
@@ -978,9 +1008,10 @@ function roundNewsOf(
     || (today.dateIso >= r.closesIso && now - r.at < READING_MS));
 }
 
-function visit(screen: Screen, params: Params): void {
+function visit(screen: Screen, params: Params, instead = false): void {
   const state: Visit = { game, screen, params };
-  history.pushState(state, '', hrefOf(screen, params));
+  if (instead) history.replaceState(state, '', hrefOf(screen, params));
+  else history.pushState(state, '', hrefOf(screen, params));
 }
 
 /**

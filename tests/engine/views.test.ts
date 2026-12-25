@@ -446,7 +446,7 @@ describe('views', () => {
       jobOfferClosed: ['kind', 'area', 'reason'],
       applicationAnswered: ['kind', 'area', 'outcome', 'reason'],
       postLost: ['kind', 'area'],
-      shortOfCash: ['delegated'],
+      shortOfCash: ['delegated', 'founder', 'yourVote', 'nobody'],
       purchaseEnded: ['targetId', 'target', 'outcome', 'reason'],
       setbackOpened: ['def'],
       setbackSettled: ['def', 'option', 'result', 'by'],
@@ -459,7 +459,7 @@ describe('views', () => {
       'quality', 'constructor', 'side', 'amount', 'what', 'reason',
       'paid', 'refunded', 'gross', 'tax', 'net', 'bidId', 'buyerId', 'covers', 'sectorId', 'phase', 'how',
       'change', 'seats', 'from', 'area', 'course', 'year', 'bought', 'sold', 'forced', 'ratio',
-      'kind', 'payM', 'offerId', 'def', 'option', 'result', 'by', 'why', 'delegated', 'targetId', 'target',
+      'kind', 'payM', 'offerId', 'def', 'option', 'result', 'by', 'why', 'delegated', 'founder', 'yourVote', 'nobody', 'targetId', 'target',
     ];
     const data = Object.fromEntries(KEYS.map((k) => [k, 1]));
     const { w, outsider, priv } = setup();

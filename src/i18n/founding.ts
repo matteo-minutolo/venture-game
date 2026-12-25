@@ -24,7 +24,7 @@ export const founding = {
     left: 'Hai già lasciato piccole altre aziende: gli investitori ci pensano due volte.',
     founder: 'Gli investitori non si fidano ancora di te.',
     sector: 'In questo settore nessuno cerca aziende così giovani.',
-    moment: 'È un brutto momento per il settore.',
+    moment: 'Adesso il settore non aiuta.',
     taken: 'Chi compra vuole che chi ha fondato resti dentro: dalle tue quote hai già ripreso abbastanza.',
     served: 'Chi era interessato quest’anno ha già comprato.',
     chance: 'Quest’anno però non si è fatto avanti nessuno.',
@@ -39,6 +39,22 @@ export const founding = {
   tooPoor: 'Con i soldi che hai non puoi ancora fondare un’azienda: servono almeno {amount}.',
   /** Said once it is there. */
   done: 'Hai fondato {name}: in bocca al lupo!',
+
+  /** On its page: only its founder reads it. */
+  desk: {
+    title: 'La tua azienda',
+    logo: 'Cambia logo',
+    logoDone: 'Il logo nuovo è al suo posto.',
+    logoRefused: 'Il logo non è cambiato: riprova.',
+    pool: 'Hai messo da parte {shares} ({part}) per i dirigenti. Quando ne assumi uno, una parte va a chi arriva.',
+    close: 'Chiudi l’azienda',
+    closeNow: 'È tutta tua: puoi chiuderla quando vuoi.',
+    closeVote: 'Per chiuderla devi chiederlo ai soci: proponi la liquidazione.',
+    closeTitle: 'Vuoi chiudere {company}?',
+    closeText: '{company} smette di esistere e non si torna indietro. Se ha debiti, li paga; i soldi che restano in cassa tornano a te.',
+    closeNote: 'Chi ci lavora perde il posto.',
+    closeDone: '{company} ha chiuso.',
+  },
 
   steps: {
     label: 'I quattro passi',
@@ -125,7 +141,7 @@ export const founding = {
     picks: 'Importi pronti',
     arrives: 'In cassa arrivano {net}, tolti {cost} di spese.',
     lasts: 'All’inizio spenderà circa {costs} al mese: i soldi bastano per {time}, anche se non incassa niente.',
-    lastsLittle: 'All’inizio spenderà circa {costs} al mese: i soldi bastano per {time}. Sono pochi: presto serviranno altri soldi, tuoi o di chi vorrà investire.',
+    lastsLittle: 'All’inizio spenderà circa {costs} al mese: i soldi bastano per {time}. Sono pochi: presto ne serviranno altri, e non è detto che qualcuno voglia investire.',
     lastsUnknown: 'All’inizio spenderà circa {costs} al mese. Per quanto bastano i soldi, ora non riesco a dirlo.',
     working: 'Sto calcolando per quanto bastano…',
     about: 'circa {time}',
@@ -140,7 +156,7 @@ export const founding = {
     ownsPart: 'Quote tue: {part}.',
     ownsPool: 'Quote per i dirigenti: {part}. Finché non le dai, contano come tue.',
     ownsLeader: 'Quote di {leader}: {part}, dal giorno dopo.',
-    quality: 'Quanto è buona l’idea lo capirai strada facendo.',
+    quality: 'Quanto è buona l’idea lo capirai solo dopo la fondazione.',
     left: '{amount} ancora in tasca.',
     leftNone: 'Niente più in tasca: ci hai messo tutto.',
     risks: 'Che cosa rischi',

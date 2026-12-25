@@ -98,7 +98,11 @@ export function workToday(w: World): Work {
     const company = { companyId, companyName: nameOf(w, companyId) };
     const post = { ...company, post: data.kind as PostAlert['post'], area: (data.area ?? null) as PostAlert['area'] };
     if (kind === 'postLost' && data.how !== 'resigned') work.posts.unshift({ ...post, how: data.how as PostLostAlert['how'], why: (data.why ?? null) as PostLostAlert['why'] });
-    if (kind === 'shortOfCash') work.companies.unshift({ ...company, delegated: data.delegated === 1 });
+    if (kind === 'shortOfCash') work.companies.unshift({ 
+      ...company, delegated: data.delegated === 1,
+      ...(data.founder === 1 && { founder: true as const }), ...(data.yourVote === 1 && { yourVote: true as const }),
+      ...(data.nobody === 1 && { nobody: true as const }),
+    });
     if (kind === 'purchaseEnded') {
       work.purchases.unshift({
         ...company, targetId: Number(data.targetId), targetName: String(data.target),

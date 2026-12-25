@@ -3,6 +3,7 @@ import { isMajor } from './careers';
 import { cancelAllShares, holdersOf, issueShares } from './captable';
 import { sectorById } from './datapack';
 import { onCompanyEvent } from './fame';
+import { keepNothing } from './founded';
 import { drawnNameOf, forgetIdentity, freeCompanyName, shownNames } from './identities';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { closeJobsOf } from './jobs';
@@ -116,35 +117,25 @@ function splitShares(w: World, total: number, parts: number): number[] {
   return split;
 }
 
-/** A new company of 1 to 3 living founders; the first one runs it. */
-export function foundCompany(w: World, sectorId: string, founders: Id[]): Company {
-  const sector = sectorById(w.pack, sectorId);
-  if (founders.length < 1 || founders.length > MAX_FOUNDERS) {
-    throw new Error(`a company has 1 to ${MAX_FOUNDERS} founders, not ${founders.length}`);
-  }
-  if (new Set(founders).size !== founders.length) throw new Error('repeated founder');
-  for (const id of founders) {
-    if (w.persons[id]?.deathDay !== null) throw new Error(`founder ${id} is not a living person`);
-  }
-
+/** The company as it is on its first day, with a name of its own and somebody at its head; nobody has shares of it yet. */
+export function bornCompany(
+  w: World, { sectorId, name, drawn = name, quality, ceoId, employees = 1 }:
+  { sectorId: string; name: string; drawn?: string; quality: number; ceoId: Id; employees?: number },
+): Company {
   const { country, currency, params } = w.pack;
-  const drawn = companyName(w);
-  const name = w.identities === undefined ? drawn : freeCompanyName(w, drawn, shownNames(w));
-  const quality = randNormal(w, QUALITY.mean, QUALITY.sd);
-  const ceoId = founders[0]!;
   const company: Company = {
     id: newId(w),
     name,
-    sectorId: sector.id,
+    sectorId,
     country,
     currency,
     stage: 'idea',
     foundedDay: w.day,
-    employees: founders.length,
+    employees,
     revenueM: 0,
     costsM: 0,
     debt: 0,
-    quality: Math.min(QUALITY.max, Math.max(QUALITY.min, quality)),
+    quality,
     polish: 0,
     nameFactor: 1,
     marketView: 1,
@@ -178,6 +169,25 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
   addRole(w, { personId: ceoId, companyId: company.id, kind: 'ceo', area: null, sinceDay: w.day });
   // Leading a company alone takes all the attention there is: seats held elsewhere go.
   shedOverload(w, ceoId);
+  return company;
+}
+
+/** A new company of 1 to 3 living founders; the first one runs it. */
+export function foundCompany(w: World, sectorId: string, founders: Id[]): Company {
+  const sector = sectorById(w.pack, sectorId);
+  if (founders.length < 1 || founders.length > MAX_FOUNDERS) {
+    throw new Error(`a company has 1 to ${MAX_FOUNDERS} founders, not ${founders.length}`);
+  }
+  if (new Set(founders).size !== founders.length) throw new Error('repeated founder');
+  for (const id of founders) {
+    if (w.persons[id]?.deathDay !== null) throw new Error(`founder ${id} is not a living person`);
+  }
+
+  const { params } = w.pack;
+  const drawn = companyName(w);
+  const name = w.identities === undefined ? drawn : freeCompanyName(w, drawn, shownNames(w));
+  const quality = Math.min(QUALITY.max, Math.max(QUALITY.min, randNormal(w, QUALITY.mean, QUALITY.sd)));
+  const company = bornCompany(w, { sectorId: sector.id, name, drawn, quality, ceoId: founders[0]!, employees: founders.length });
 
   const total = params.founderShares;
   const seedCapital = randInt(w, ...params.model.founding.seedCapital);
@@ -352,6 +362,7 @@ export function endCompany(
   voidRoundsOf(w, companyId);
   settleCash(w, companyId);
   cancelAllShares(w, companyId);
+  keepNothing(w, companyId);
   clearCompanyRoles(w, company);
   // Those who worked at its top are open to a post elsewhere.
   rejoinTalent(w, company.ceoId);

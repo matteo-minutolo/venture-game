@@ -384,7 +384,7 @@ const errors: Record<
   invalidShares: 'Scrivi un numero intero di azioni, per esempio 1.000.',
   insufficientCash: 'Non hai abbastanza soldi in cassa.',
   insufficientShares: 'Non ci sono abbastanza azioni per questa operazione.',
-  sharesLocked: 'Le azioni ricevute con un incarico non si possono vendere nel primo anno: puoi vendere solo le altre.',
+  sharesLocked: 'Alcune delle tue azioni non si possono ancora vendere: puoi vendere solo le altre.',
   belowMinTicket: 'L’importo è più basso dell’ingresso minimo.',
   roundClosed: 'Questo aumento di capitale è già chiuso.',
   notListed: 'Questa azienda non è quotata in borsa.',
@@ -416,6 +416,9 @@ const errors: Record<
   termsChanged: 'Nel frattempo questa persona ha cambiato quello che chiede: guarda le nuove condizioni, poi scegli.',
   candidateGone: 'Questa persona non è più disponibile: scegli chi altro può guidare l’azienda.',
   invalidLogo: 'Questo logo non si può salvare: riprova a disegnarlo.',
+  notMajority: 'Puoi farlo solo se hai più di metà dell’azienda.',
+  hasGrown: 'L’azienda è ormai cresciuta: i nuovi soldi si raccolgono con un aumento di capitale.',
+  voteOpen: 'I soci stanno votando: aspetta che finiscano.',
   purchaseKnown: 'Sai che un’altra azienda sta per fare un’offerta per comprarla: finché non si sa come va a finire non puoi comprarne o venderne le azioni.',
   failed: 'Qualcosa è andato storto e l’operazione non è stata fatta. Riprova.',
   saveCorrupt: 'Questo non è un salvataggio del gioco, oppure è danneggiato: non si può aprire.',
@@ -1241,7 +1244,7 @@ export const it = {
     },
     eachHelp: 'Quanto hai pagato in media ogni azione, commissioni di borsa comprese.',
     empty: 'Non possiedi ancora partecipazioni.',
-    emptyHelp: 'Quando un aumento di capitale si chiude, o compri azioni in borsa o da un socio, le trovi qui.',
+    emptyHelp: 'Quando un aumento di capitale si chiude, o compri azioni in borsa o da un socio, le trovi qui. Se fondi un’azienda, trovi qui anche quella.',
     toDeals: 'Guarda gli aumenti di capitale aperti',
     note: 'Il valore delle aziende non quotate è una stima. Per incassarlo devi trovare chi compra.',
     /** Of the companies the player has founded: why they do not count for an estimate. */
@@ -1478,6 +1481,8 @@ export const it = {
 
     simple: 'Serve la maggioranza semplice: più voti a favore che contro.',
     twoThirds: 'Servono i due terzi dei voti espressi.',
+    /** To close a company. */
+    othersToo: 'Serve anche il sì di chi ha più della metà delle azioni degli altri soci, cioè di chi non ha fatto la proposta.',
     deadline: 'Si chiude il {date}, {left}, o prima se i voti bastano già a decidere.',
     waits: 'Puoi votare fino al {date}, {left}: la votazione ti aspetta.',
     /** With too small a stake to be waited for. */
@@ -1526,6 +1531,7 @@ export const it = {
 
     propose: 'Proponi una votazione',
     proposeLead: 'La tua quota è {stake}: puoi chiedere ai soci di votare su queste proposte.',
+    proposeLeadAlone: 'Hai tutte le quote: quello che proponi lo decidi tu, con il tuo voto.',
     belowThreshold: 'Per proporre una votazione serve almeno il 10% delle quote. La tua quota è {stake}.',
     proposal: proposalText,
     proposeButton: 'Proponi',

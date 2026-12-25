@@ -10,6 +10,7 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { transfer } from '../../src/engine/ledger';
 import { addPlayer, applyCommand } from '../../src/engine/player';
 import { hash01 } from '../../src/engine/rng';
+import { deserialize, serialize } from '../../src/engine/save';
 import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Command, World } from '../../src/engine/types';
@@ -38,11 +39,14 @@ function play(seed: number, days: number, offersPerYear?: number) {
   let boardVotes = 0;
   let withDelegates = 0;
   const u = (...key: number[]) => hash01(w.seed, w.day, ...key, 991);
+  const FOUNDER: readonly Command['c'][] = ['foundCompany', 'setLogo', 'addOwnMoney', 'closeCompany'];
   const run = (cmd: Command) => {
     const motion = cmd.c === 'castVote' ? w.motions[cmd.motionId] : undefined;
     const before = Object.keys(motion?.votes ?? {}).length;
     const result = applyCommand(w, cmd);
     expect(checkInvariants(w), `day ${w.day}, after ${JSON.stringify(cmd)}`).toEqual([]);
+    // What a founder leaves behind must be able to be saved there and then, and come back the same.
+    if (FOUNDER.includes(cmd.c)) expect(JSON.stringify(deserialize(serialize(w))), cmd.c).toBe(JSON.stringify(w));
     if (!result.ok) return;
     done[cmd.c] = (done[cmd.c] ?? 0) + 1;
     if (motion?.body !== 'board') return;
@@ -86,6 +90,13 @@ describe('invariants hold after every command', () => {
     // Few offers come to who is not well known: here somebody thinks of them each month.
     const games = [play(705, 500, 12).done, play(707, 500, 12).done];
     for (const c of ['answerJobOffer', 'applyFor', 'withdrawApplication', 'resign', 'retakeSeat'] as const) {
+      expect(games.reduce((sum, done) => sum + (done[c] ?? 0), 0), c).toBeGreaterThan(0);
+    }
+  }, 300_000);
+
+  it('as a founder, of companies that they lead or have led, and close', () => {
+    const games = [play(711, 500).done, play(712, 500).done];
+    for (const c of ['foundCompany', 'setLogo', 'addOwnMoney', 'closeCompany'] as const) {
       expect(games.reduce((sum, done) => sum + (done[c] ?? 0), 0), c).toBeGreaterThan(0);
     }
   }, 300_000);

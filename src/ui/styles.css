@@ -1385,6 +1385,39 @@ kbd {
   color: var(--brass);
 }
 
+/* The way to found a company, at the end of the head of a screen. */
+.found-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.screen-head .found-link {
+  margin-left: auto;
+}
+
+.company-head .found-link {
+  float: right;
+}
+
+.change-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Of one line with what it says. */
+.founder-close {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.founder-close .control {
+  flex: none;
+}
+
 /* A page: a company, or something about the player */
 
 .page {

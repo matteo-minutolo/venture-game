@@ -8,6 +8,7 @@ import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
+import { splitGrown, stepFoundingDay } from './founding';
 import { isBoardVoting, namesFormerCeo, refreshAttention, stepMotionsDay, voidMotion } from './governance';
 import { stepFundsYear } from './investors';
 import {
@@ -29,7 +30,7 @@ import { stepPlayerDay, stepPlayerMonth } from './player';
 import { tidyWork } from './commands';
 import { closeJobsOf, stepJobsDay, stepJobsMonth, succession } from './jobs';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
-import { hasOpenRound, maybeProposeRound, openRound, stepRoundsDay } from './rounds';
+import { hasOpenRound, maybeProposeRound, openDecidedRound, stepRoundsDay } from './rounds';
 import {
   appointCeo, leaveAllPosts, mayChangeCourse, refillTalent, setCourse, stepCoursesQuarter, stepTeamMonth, wouldLead,
 } from './team';
@@ -67,8 +68,8 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
     case 'capitalIncrease':
       if (!hasOpenRound(w, company.id)) {
         const { targetAmount, pricePerShare, askedBy, wasBelow } = m.payload;
-        const round = openRound(w, company.id, targetAmount!, pricePerShare);
-        if (askedBy !== undefined) noteAsked(w, company, round, askedBy, m.openedDay, wasBelow === 1);
+        const round = openDecidedRound(w, company, targetAmount!, pricePerShare);
+        if (round !== null && askedBy !== undefined) noteAsked(w, company, round, askedBy, m.openedDay, wasBelow === 1);
       }
       break;
     case 'ipo':
@@ -230,6 +231,8 @@ function amendReports(w: World, told: [Motion, News][]): void {
 
 function stepDay(w: World, boards: Set<Id>): void {
   resetDailyTrading(w);
+  // Before anything can take the shares away: they were promised.
+  stepFoundingDay(w);
   stepPricesDay(w);
   // Before anybody leaves a post today, and after the prices: what people learn moves none.
   if (isYearStart(w.day)) stepExperienceYear(w);
@@ -258,6 +261,7 @@ function stepMonth(w: World): void {
     stepCompanyMonth(w, c);
     stepDistressMonth(w, c);
     if (w.companies[c.id] === undefined) return;
+    splitGrown(w, c);
     maybeProposeRound(w, c);
     stepTeamMonth(w, c);
     // Last: the stage, the shareholders and the people at the top are those of this month.

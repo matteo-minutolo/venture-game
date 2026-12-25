@@ -4,22 +4,40 @@
  * company lives by the rules of the others. Nothing here takes a number from the generator of the world.
  */
 import { abilityOf, averageAbility } from './abilities';
+import { syncBoard } from './board';
 import { addMonths, ymd } from './calendar';
+import { issueShares, multiplyShares } from './captable';
 import type { FounderParams, Sector } from './datapack';
 import { monthlyCosts, wantedStaff } from './financials';
-import { foundedOf } from './founded';
+import { dearestPaid, foundedOf } from './founded';
+import { pendingMotions } from './governance';
 import { nameKey, shownNames } from './identities';
+import { askersOf, isByIdea, putIn, valueOf } from './ideaWorth';
+import type { Asker } from './ideaWorth';
+import { matchingInvestors } from './investors';
 import type { JobPreview } from './jobs';
-import { abilityStars } from './knowledge';
+import { abilityStars, middle, nameTarget, usualEstimate } from './knowledge';
+import { balance, transfer } from './ledger';
+import { bornCompany, endCompany } from './lifecycle';
+import { isLogoShape } from './logoShape';
+import { addNews } from './news';
 import { EXEC_AREAS } from './pay';
+import { cancelPendingOn } from './pending';
+import { giveAway, onPlayerPurchase } from './playerBooks';
+import { proposalBlock } from './proposals';
 import { hash01 } from './rng';
+import { hasOpenRound, openRoundPrice } from './rounds';
 import { attentionOf, focusOf, rolesOf } from './roles';
-import { isOpenToPosts, standingFor, withinReach } from './team';
+import { isInOwnHands } from './success';
+import { giveFromPool, isOpenToPosts, leaveTalent, standingFor, withinReach } from './team';
 import { WORLD } from './types';
-import type { Cents, CommandResult, Company, Day, FoundingCommand, Id, LeadOffer, Stage, World } from './types';
+import type {
+  AddMoneyBlock,
+  Cents, CommandResult, Company, ErrorCode, FoundingCommand, Id, InvestorProfile, LeadOffer, SavedShape, Stage, World,
+} from './types';
 
-export { foundedOf } from './founded';
-export { askersOf, firstMoney, foundedValue, interestIn, noteBuyer, noteGrown, noteWork, offeredValue, putIn } from './ideaWorth';
+export { foundedOf, founderLock } from './founded';
+export { askersOf, firstMoney, foundedValue, interestIn, noteBuyer, noteGrown, noteWork, offeredValue, putIn, valueOf } from './ideaWorth';
 
 /** Keep what is drawn here apart from the other draws about the same person: the luck of the years, who is asked, what they lean to. */
 const LUCK_DRAW = 26, LEADER_DRAW = 27, LEANING_DRAW = 28;
@@ -220,43 +238,213 @@ export function leadProblem(w: World, playerId: Id, sectorId: string, lead: Lead
   return today.payM === lead.payM && today.sharesPermille === lead.sharesPermille ? null : 'termsChanged';
 }
 
-/**
- * Until when at the latest the player may not sell the shares of a company they founded: the first day on which they may,
- * sooner if the company leaves the stages of `founder.lock`. Null if they may already. `lockedShares` (playerBooks.ts)
- * is to ask it (Task 5): from there it reaches sales, bids and every view.
- */
-export function founderLock(w: World, c: Company): { until: Day } | null {
-  const [rules, founded] = [founderRules(w), foundedOf(w, c.id)];
-  if (founded === null || c.listed || !rules.lock.stages.includes(c.stage)) return null;
-  const until = addMonths(founded.day, rules.lock.monthsMost);
-  return w.day < until ? { until } : null;
-}
-
 /** What must hold of the companies the player has founded: each is there or remembered, and what is to be given of it is theirs to give. */
 export function checkFounded(w: World, report: (problem: string) => void): void {
-  for (const { id, pool = 0, lead, paidIn, own, worked } of Object.values(w.player?.founded ?? {})) {
+  for (const { id, day, sectorId, grown, pool = 0, payers = {}, lead, paidIn, own, worked } of Object.values(w.player?.founded ?? {})) {
     const c = w.companies[id];
     if (c === undefined && w.tombstones[id] === undefined) report(`founded company ${id}: neither there nor remembered`);
+    // Without it, it would be forgotten some years after its end, and this record would speak of nothing.
+    if (w.player!.everHeld[id] === undefined) report(`founded company ${id}: not among those the player has held`);
+    const born = c ?? w.tombstones[id];
+    if (born !== undefined && born.sectorId !== sectorId) report(`founded company ${id}: sectorId is ${sectorId}, and its own ${born.sectorId}`);
+    if (born !== undefined && born.foundedDay !== day) report(`founded company ${id}: day is ${day}, and it was born on ${born.foundedDay}`);
+    if (grown === true && (c?.stage === 'idea' || c?.stage === 'seed')) report(`founded company ${id}: grown, and still ${c.stage}`);
+    // Later they may have died, and been forgotten.
+    if (lead?.sharesDue !== undefined && w.persons[lead.personId] === undefined) report(`founded company ${id}: shares are promised to a lead who is nobody`);
     const [toGive, held] = [pool + (lead?.sharesDue ?? 0), c?.shares[w.playerId!] ?? 0];
     if (toGive > held) report(`founded company ${id}: ${toGive} shares are kept or promised, and the player has ${held}`);
+    for (const [holderId, { shares }] of Object.entries(payers)) {
+      const has = c?.shares[Number(holderId)] ?? 0;
+      if (shares > has || Number(holderId) === w.playerId) report(`founded company ${id}: payers.${holderId} paid for ${shares} shares, and has ${has}`);
+    }
     if (own > paidIn || worked > paidIn) report(`founded company ${id}: ${own} of the player's and ${worked} spent, more than was paid in (${paidIn})`);
   }
 }
 
-// STUB Task 5: what follows
-/* eslint-disable @typescript-eslint/no-unused-vars -- a stub answers without looking */
-
 /** How the player may end a company they founded: at once if it is all theirs, by a vote if they may ask for one; null otherwise. */
-export function closingOf(_w: World, _playerId: Id, _c: Company): 'now' | 'vote' | null {
-  return null;
+export function closingOf(w: World, playerId: Id, c: Company): 'now' | 'vote' | null {
+  const held = c.shares[playerId] ?? 0;
+  if (foundedOf(w, c.id) === null || held === 0) return null;
+  if (held === c.sharesOutstanding) return 'now';
+  return proposalBlock(w, c.id, playerId, 'liquidation') === null ? 'vote' : null;
 }
 
 /** Whether the player may change the logo of the company: they founded it, and lead it or hold more than half. */
-export function mayChangeLogo(_w: World, _playerId: Id, _c: Company): boolean {
-  return false;
+export function mayChangeLogo(w: World, playerId: Id, c: Company): boolean {
+  return foundedOf(w, c.id) !== null && (c.ceoId === playerId || 2 * (c.shares[playerId] ?? 0) > c.sharesOutstanding);
+}
+
+/**
+ * The investors who look for companies like this one, without the player and whoever is in their hands: relatives, the
+ * fund of the family, companies where one of them has a post or a share. Those who may buy, or pay into, what is valued for its idea.
+ */
+export function outsideInvestors(w: World, c: Company): InvestorProfile[] {
+  const player = w.playerId;
+  return matchingInvestors(w, c).filter(({ holderId }) => player === null || !isInOwnHands(w, player, holderId));
+}
+
+/**
+ * Who asks this year for shares of the player's in a company valued for its idea (`askersOf`), when what they usually would give is so
+ * much of what they think it goes for. The one list for those who bid and for those who look at what is for sale.
+ */
+export function buyersOfIdea(w: World, c: Company, partOfUsual: number): Asker[] {
+  return askersOf(w, c, outsideInvestors(w, c), (holderId) => partOfUsual * middle(usualEstimate(w, holderId, c, 'valuation')));
+}
+
+const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
+
+type Founding = Extract<FoundingCommand, { c: 'foundCompany' }>;
+
+/** Why the player may not found that company today; null if they may. */
+function foundingBlock(w: World, playerId: Id, { sectorId, name, capital, lead, poolPermille, logo }: Founding): ErrorCode | null {
+  if (sectorOf(w, sectorId) === undefined) return 'notFound';
+  const named = nameProblem(w, name);
+  if (named !== null) return named;
+  if (!Number.isSafeInteger(capital)) return 'invalidAmount';
+  if (capital < minCapital(w, sectorId)) return 'belowMinCapital';
+  if (capital > balance(w, playerId)) return 'insufficientCash';
+  if (!Number.isInteger(poolPermille) || poolPermille < 0 || poolPermille > founderRules(w).poolMostPermille) return 'invalidAmount';
+  if (logo !== null && !isLogoShape(logo)) return 'invalidLogo';
+  return leadProblem(w, playerId, sectorId, lead);
+}
+
+/** The player puts the money in and has all the shares; a part of the money is what founding costs. */
+function found(w: World, playerId: Id, cmd: Founding): CommandResult {
+  const block = foundingBlock(w, playerId, cmd);
+  if (block !== null) return refuse(block);
+  const { sectorId, capital, lead, poolPermille, logo } = cmd;
+  const rules = founderRules(w);
+  const ceoId = lead?.personId ?? playerId;
+  // Before it is there: a company is not judged as one more of those its founder has to follow.
+  const quality = ideaQuality(w, playerId, sectorId);
+  leaveTalent(w, ceoId);
+  const c = bornCompany(w, { sectorId, name: cmd.name.trim(), quality, ceoId });
+  if (lead !== null) c.ceoPayM = lead.payM;
+
+  const spent = Math.round(capital * rules.cost);
+  const net = capital - spent;
+  transfer(w, playerId, WORLD, spent, 'costs');
+  transfer(w, playerId, c.id, net, 'investment');
+  // What founding costs is lost, and is no part of what the shares were paid.
+  onPlayerPurchase(w, playerId, c.id, net);
+  issueShares(w, c.id, playerId, rules.shares);
+  c.nameFactor = nameTarget(w, c);
+  const [pool, sharesDue] = [poolPermille, lead?.sharesPermille ?? 0].map((part) => Math.floor((part * rules.shares) / 1000)) as [number, number];
+  (w.player!.founded ??= {})[c.id] = {
+    id: c.id, day: w.day, sectorId, paidIn: net, own: net, taken: 0, worked: 0,
+    ...(logo !== null && { logo: structuredClone(logo) }),
+    ...(pool > 0 && { pool }),
+    ...(lead !== null && { lead: { personId: ceoId, payM: lead.payM, ...(sharesDue > 0 && { sharesDue }) } }),
+  };
+  addNews(w, { kind: 'founded', companyId: c.id, personId: null, data: { name: c.name } });
+  return { ok: true, companyId: c.id };
+}
+
+function close(w: World, playerId: Id, c: Company): CommandResult {
+  if (closingOf(w, playerId, c) !== 'now') return refuse('notAllowed');
+  endCompany(w, c.id, 'liquidated');
+  return { ok: true };
+}
+
+function changeLogo(w: World, playerId: Id, c: Company, logo: SavedShape | null): CommandResult {
+  if (!mayChangeLogo(w, playerId, c)) return refuse('notAllowed');
+  if (logo !== null && !isLogoShape(logo)) return refuse('invalidLogo');
+  const founded = foundedOf(w, c.id)!;
+  if (logo === null) delete founded.logo;
+  else founded.logo = structuredClone(logo);
+  return { ok: true };
+}
+
+/** On what terms a founder puts more money of their own in what they founded. */
+export interface AddMoneyTerms {
+  pricePerShare: Cents;
+  /** Why they may not now; null if they may. */
+  block: AddMoneyBlock | null;
+}
+
+/**
+ * On what terms the player may put more money in a company they founded, in exchange for new shares, at once and whatever investors
+ * think of it; null if they did not found it. A share costs what the company is worth, and never less than its part of the till, than
+ * what was paid on average for each, than in a round that is open, nor, while others have some, than in the last round and than any of them paid: nobody has their part made smaller cheaply.
+ */
+export function addMoneyTerms(w: World, playerId: Id, c: Company): AddMoneyTerms | null {
+  const founded = foundedOf(w, c.id);
+  if (founded === null) return null;
+  const held = c.shares[playerId] ?? 0;
+  const isShared = held < c.sharesOutstanding;
+  const perShare = Math.max(
+    Math.ceil(Math.max(1, valueOf(w, c), balance(w, c.id), founded.paidIn) / Math.max(1, c.sharesOutstanding)),
+    // Whoever is putting money in a round is to have the part they were told of, or as good.
+    openRoundPrice(w, c.id) ?? 0,
+  );
+  const pricePerShare = isShared ? Math.max(perShare, founded.roundPrice ?? 0, dearestPaid(w, c.id)) : perShare;
+  // New shares would weigh in a vote that has begun.
+  const isVoting = isShared && pendingMotions(w, c.id).some(({ body }) => body === 'assembly');
+  const block = !isByIdea(w, c) ? 'hasGrown' : 2 * held <= c.sharesOutstanding ? 'notMajority' : isVoting ? 'voteOpen' : null;
+  return { pricePerShare, block };
+}
+
+function addMoney(w: World, playerId: Id, c: Company, amount: Cents): CommandResult {
+  if (!Number.isSafeInteger(amount) || amount <= 0) return refuse('invalidAmount');
+  const terms = addMoneyTerms(w, playerId, c);
+  if (terms === null) return refuse('notAllowed');
+  if (terms.block !== null) return refuse(terms.block);
+  if (amount > balance(w, playerId)) return refuse('insufficientCash');
+  const { pricePerShare } = terms;
+  const shares = Math.floor(amount / pricePerShare);
+  if (shares === 0) return refuse('belowMinTicket');
+  const paid = shares * pricePerShare;
+  transfer(w, playerId, c.id, paid, 'investment');
+  onPlayerPurchase(w, playerId, c.id, paid);
+  putIn(w, c.id, playerId, paid);
+  issueShares(w, c.id, playerId, shares);
+  syncBoard(w, c);
+  addNews(w, { kind: 'playerTrade', companyId: c.id, personId: null, data: { side: 'buy', shares, pricePerShare } }, true);
+  return { ok: true };
 }
 
 /** Does what the player asks as a founder, or says why not and changes nothing. */
-export function carryOutFounding(_w: World, _playerId: Id, _cmd: FoundingCommand): CommandResult {
-  return { ok: false, error: 'notAllowed' };
+export function carryOutFounding(w: World, playerId: Id, cmd: FoundingCommand): CommandResult {
+  if (cmd.c === 'foundCompany') return found(w, playerId, cmd);
+  const c = w.companies[cmd.companyId];
+  if (c === undefined) return refuse('notFound');
+  if (cmd.c === 'addOwnMoney') return addMoney(w, playerId, c, cmd.amount);
+  return cmd.c === 'closeCompany' ? close(w, playerId, c) : changeLogo(w, playerId, c, cmd.logo);
+}
+
+/**
+ * Gives who leads a company founded yesterday the shares they were promised, and whoever was hired that day theirs: not on the first
+ * day, or they would count as its founders. If who was to lead it no longer does, the shares stay where they are.
+ */
+export function stepFoundingDay(w: World): void {
+  for (const { id, day, lead } of Object.values(w.player?.founded ?? {})) {
+    const c = w.companies[id];
+    if (c === undefined || w.day !== day + 1) continue;
+    if (lead?.sharesDue !== undefined) {
+      const shares = lead.sharesDue;
+      delete lead.sharesDue;
+      if (c.ceoId === lead.personId && w.persons[lead.personId]?.deathDay === null) giveAway(w, id, lead.personId, shares);
+    }
+    for (const exec of Object.values(c.execs)) if (exec !== null) giveFromPool(w, c, exec.personId);
+    syncBoard(w, c);
+  }
+}
+
+/** Each share of a founded company becomes so many once it is no longer a seed: it was born with few, so that one was worth more than some cents. */
+const SPLIT_INTO = 100;
+
+/** Whether others are deciding on a price for each share: a round, or a vote on one or on a sale. */
+const hasAPrice = (w: World, c: Company): boolean =>
+  hasOpenRound(w, c.id) || pendingMotions(w, c.id).some(({ payload }) => payload.pricePerShare !== undefined);
+
+/**
+ * Splits the shares of a founded company that has grown, in the first month in which nobody decides on the price of one. What the player
+ * offers, sells or is offered at the old price is called off: it must not put this off for as long as they like.
+ */
+export function splitGrown(w: World, c: Company): void {
+  if (foundedOf(w, c.id)?.grown !== true || c.listed || c.sharesOutstanding === 0) return;
+  // Before, not even many rounds make it have as many; afterwards it never has fewer.
+  if (c.sharesOutstanding >= SPLIT_INTO * founderRules(w).shares || hasAPrice(w, c)) return;
+  cancelPendingOn(w, c.id);
+  multiplyShares(w, c.id, SPLIT_INTO);
 }

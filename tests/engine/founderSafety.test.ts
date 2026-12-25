@@ -1,0 +1,244 @@
+/** What investors who paid for shares of an idea can count on, when a founder may close it, and when they are told that the money ends (R144, R145). */
+import { describe, expect, it } from 'vitest';
+import { issueShares, multiplyShares, returnShares, transferShares } from '../../src/engine/captable';
+import { addMoneyTerms, splitGrown, valueOf } from '../../src/engine/founding';
+import { aiVote, openMotion } from '../../src/engine/governance';
+import { mostToTake, noteGrown } from '../../src/engine/ideaWorth';
+import { settleShortfall } from '../../src/engine/insolvency';
+import { checkInvariants } from '../../src/engine/invariants';
+import { balance, transfer } from '../../src/engine/ledger';
+import { applyCommand } from '../../src/engine/player';
+import { warnOfCash } from '../../src/engine/mandate';
+import { commit, openDecidedRound } from '../../src/engine/rounds';
+import { deserialize, serialize } from '../../src/engine/save';
+import { appointCeo } from '../../src/engine/team';
+import { advanceDay } from '../../src/engine/tick';
+import { WORLD } from '../../src/engine/types';
+import type { Company, FoundedCompany, Id, World } from '../../src/engine/types';
+import { foundedView } from '../../src/engine/views/founding';
+import { workToday } from '../../src/worker/alerts';
+import { addFounded, closeNow, mkInvestor, mkPerson, withPlayer } from './helpers';
+
+const me = (w: World) => w.playerId!;
+const kept = (w: World, c: Company): FoundedCompany => w.player!.founded![c.id]!;
+const setCash = (w: World, id: Id, cash: number) => {
+  const now = balance(w, id);
+  if (now > cash) transfer(w, id, WORLD, now - cash, 'costs');
+  if (now < cash) transfer(w, WORLD, id, cash - now, 'investment');
+};
+/** Its last months, each losing that much. */
+const losing = (w: World, c: Company, burn: number) => {
+  c.history = [1, 2, 3].map((i) => ({ day: w.day - 30 * (4 - i), revenue: 0, profit: -burn, cash: 0, valuation: 0 }));
+};
+
+/** A good idea led by somebody hired, in which an investor has just paid for shares. */
+function funded(): { w: World; c: Company; investor: Id; price: number } {
+  const w = withPlayer('large');
+  w.pack.params.founder.idea.rounds.chance = [1, 1, 1, 1, 1];
+  const c = addFounded(w);
+  delete kept(w, c).pool;
+  delete kept(w, c).lead!.sharesDue;
+  Object.assign(c, { quality: 1, costsM: 12_000_00 });
+  setCash(w, c.id, 20_000_00);
+  kept(w, c).worked = 27_500_00;
+  const investor = mkPerson(w).id;
+  transfer(w, WORLD, investor, 1_000_000_00, 'seed');
+  const round = openDecidedRound(w, c, 100_000_00)!;
+  commit(w, round.id, investor, round.targetAmount);
+  closeNow(w, round);
+  expect(round.raised).toBeGreaterThan(0);
+  return { w, c, investor, price: round.pricePerShare };
+}
+
+describe('who has paid for shares of an idea', () => {
+  it('does not sell them to the founder for less than they paid, and may for more', () => {
+    const answer = (times: number, spoil: (w: World, c: Company) => void = () => {}) => {
+      const { w, c, investor, price } = funded();
+      // Worth little by now: by their usual measure they would sell for much less.
+      c.quality = 0;
+      setCash(w, c.id, 1_000_00);
+      spoil(w, c);
+      const had = c.shares[investor]!;
+      const pricePerShare = Math.ceil(price * times);
+      expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: c.id, sellerId: investor, shares: had, pricePerShare })).toEqual({ ok: true });
+      for (let i = 0; i < 15; i++) advanceDay(w);
+      expect(checkInvariants(w)).toEqual([]);
+      return (c.shares[investor] ?? 0) === 0;
+    };
+    expect([answer(0.9), answer(1), answer(0.9, (w, c) => { c.stage = 'early'; noteGrown(w, c.id); })]).toEqual([false, true, false]);
+  });
+
+  it('is known by what they paid, through splits, gifts and an inheritance, and the page says it', () => {
+    const { w, c, investor, price } = funded();
+    const had = c.shares[investor]!;
+    expect(kept(w, c).payers).toEqual({ [investor]: { shares: had, paid: had * price } });
+    expect(foundedView(w, me(w), c)!.paidBy).toEqual([{ holderId: investor, pricePerShare: price }]);
+    // Shares they were given cost nothing, and do not count.
+    issueShares(w, c.id, investor, 100);
+    const heir = mkPerson(w).id;
+    transferShares(w, c.id, investor, heir, 1_000);
+    expect(kept(w, c).payers![heir]).toEqual({ shares: 1_000, paid: 1_000 * price });
+    returnShares(w, c.id, heir, 400);
+    expect(kept(w, c).payers![heir]).toEqual({ shares: 600, paid: 600 * price });
+    transferShares(w, c.id, heir, me(w), 600);
+    expect(Object.keys(kept(w, c).payers!)).toEqual([String(investor)]);
+    multiplyShares(w, c.id, 100);
+    expect(kept(w, c).payers![investor]).toEqual({ shares: (had - 1_000) * 100, paid: (had - 1_000) * price });
+    expect(checkInvariants(w)).toEqual([]);
+    expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+    kept(w, c).payers![investor]!.shares = 1e9;
+    expect(checkInvariants(w).join()).toContain('payers');
+  });
+
+  it('is not made smaller cheaply by the founder\'s own money either', () => {
+    const { w, c, price } = funded();
+    delete kept(w, c).roundPrice;
+    c.quality = 0;
+    setCash(w, c.id, 1_000_00);
+    expect(valueOf(w, c) / c.sharesOutstanding).toBeLessThan(price);
+    expect(addMoneyTerms(w, me(w), c)!.pricePerShare).toBe(price);
+  });
+});
+
+describe('closing', () => {
+  const vote = ({ w, c, investor }: ReturnType<typeof funded>) => 
+    aiVote(w, w.motions[c.pendingMotionIds[0] ?? 0] ?? openMotion(w, c.id, 'liquidation', me(w)), investor);
+
+  it('an investor agrees if their part of the cash is what they paid', () => {
+    const s = funded();
+    const { paid, shares } = kept(s.w, s.c).payers![s.investor]!;
+    losing(s.w, s.c, 1);
+    kept(s.w, s.c).own = 1e12;
+    setCash(s.w, s.c.id, Math.ceil((paid * s.c.sharesOutstanding) / shares) - 100);
+    expect(vote(s)).toBe('no');
+    setCash(s.w, s.c.id, Math.ceil((paid * s.c.sharesOutstanding) / shares));
+    expect(vote(s)).toBe('yes');
+  });
+
+  it('or if the money lasts less than three months, unless the founder would take home more than they put in', () => {
+    const s = funded();
+    setCash(s.w, s.c.id, 30_000_00);
+    losing(s.w, s.c, 9_000_00);
+    expect(vote(s)).toBe('no');
+    losing(s.w, s.c, 11_000_00);
+    expect(vote(s)).toBe('yes');
+    kept(s.w, s.c).taken = kept(s.w, s.c).own;
+    expect(vote(s)).toBe('no');
+  });
+
+  it('a founder with 98% and a leader with 2% can close, whatever the leader thinks', () => {
+    const w = withPlayer('large');
+    const c = addFounded(w);
+    delete kept(w, c).pool;
+    delete kept(w, c).lead!.sharesDue;
+    w.day += 1;
+    transferShares(w, c.id, me(w), c.ceoId, 200);
+    Object.assign(c, { quality: 1 });
+    setCash(w, c.id, 30_000_00);
+    kept(w, c).worked = 17_500_00;
+    expect(applyCommand(w, { c: 'proposeMotion', companyId: c.id, kind: 'liquidation' })).toEqual({ ok: true });
+    const m = Object.values(w.motions).at(-1)!;
+    expect(aiVote(w, m, c.ceoId)).toBe('no');
+    applyCommand(w, { c: 'castVote', motionId: m.id, vote: 'yes' });
+    for (let i = 0; i < 20 && w.companies[c.id] !== undefined; i++) advanceDay(w);
+    expect(w.tombstones[c.id]).toMatchObject({ fate: 'liquidated' });
+  });
+});
+
+describe('the money of a company that somebody else leads for its founder', () => {
+  function led(months: number) {
+    const w = withPlayer('large');
+    const c = addFounded(w);
+    c.quality = 0;
+    const run = (left: number) => { setCash(w, c.id, 10_000_00 * left); losing(w, c, 10_000_00); };
+    run(months);
+    const told = () => w.news.filter(({ kind }) => kind === 'shortOfCash');
+    return { w, c, run, told };
+  }
+
+  it('is told of once each time it falls below six months, not each month', () => {
+    const { w, c, run, told } = led(8);
+    for (const [months, times] of [[8, 0], [5, 1], [4, 1], [3, 1], [7, 1], [5, 2], [4, 2]] as const) {
+      w.day += 100;
+      run(months);
+      warnOfCash(w, c);
+      expect(told()).toHaveLength(times);
+      expect(checkInvariants(w)).toEqual([]);
+    }
+  });
+
+  it('with what they need to know, and the notice carries it', () => {
+    const { w, c, told } = led(5);
+    warnOfCash(w, c);
+    expect(told()[0]!.data).toEqual({ delegated: 1, founder: 1, yourVote: 1, nobody: 1 });
+    expect(workToday(w).companies).toEqual([{ companyId: c.id, companyName: c.name, delegated: true, founder: true, yourVote: true, nobody: true }]);
+  });
+
+  it('is told to who has more than half or a seat, and to nobody else', () => {
+    const { w, c, told } = led(5);
+    issueShares(w, c.id, mkPerson(w).id, 10_000);
+    warnOfCash(w, c);
+    expect(told()).toEqual([]);
+    c.board = { size: 3, chairId: null, chairSinceDay: null, investorRights: [], seats: [{ personId: me(w), holderId: me(w), kind: 'holder', sinceDay: w.day }] } as unknown as Company['board'];
+    warnOfCash(w, c);
+    expect(told()).toHaveLength(1);
+    expect(told()[0]!.data.yourVote).toBeUndefined();
+  });
+
+  it('who leads it is told as before, once a quarter, and that the vote is theirs', () => {
+    const { w, c, told } = led(5);
+    appointCeo(w, c, me(w), 'dismissed');
+    warnOfCash(w, c);
+    w.day += 30;
+    warnOfCash(w, c);
+    expect(told()).toHaveLength(1);
+    w.day += 60;
+    warnOfCash(w, c);
+    expect(told()).toHaveLength(2);
+    expect(told()[0]!.data).toEqual({ delegated: 1, yourVote: 1, nobody: 1 });
+  });
+});
+
+it('a sale forced by debts gives no more for an idea than those who buy by choice', () => {
+  const w = withPlayer('large');
+  const c = addFounded(w);
+  delete kept(w, c).pool;
+  delete kept(w, c).lead!.sharesDue;
+  c.stage = 'seed';
+  c.quality = 1;
+  setCash(w, c.id, 500_000_00);
+  for (let i = 0; i < 20; i++) {
+    const { id } = mkPerson(w);
+    transfer(w, WORLD, id, 1_000_000_00, 'seed');
+    mkInvestor(w, id, { ticketMin: 1_000_00 });
+  }
+  const most = mostToTake(w, c);
+  expect(most).toBe(1.5 * kept(w, c).own);
+  setCash(w, me(w), 0);
+  transfer(w, me(w), WORLD, 300_000_00, 'living');
+  settleShortfall(w);
+  expect(kept(w, c).taken).toBeGreaterThan(0.9 * most);
+  expect(kept(w, c).taken).toBeLessThanOrEqual(most);
+  expect(c.shares[me(w)]).toBeGreaterThan(0);
+  expect(checkInvariants(w)).toEqual([]);
+});
+
+it('a round decided when nobody would come any more is told', () => {
+  const w = withPlayer('large');
+  const c = addFounded(w);
+  c.quality = 0;
+  expect(openDecidedRound(w, c, 100_000_00)).toBeNull();
+  expect(w.news.at(-1)).toMatchObject({ kind: 'roundFailed', companyId: c.id, data: { name: c.name, targetAmount: 100_000_00 } });
+});
+
+it('a share left for sale does not put off the split for ever', () => {
+  const w = withPlayer('large');
+  const c = addFounded(w);
+  delete kept(w, c).lead;
+  c.stage = 'early';
+  noteGrown(w, c.id);
+  expect(applyCommand(w, { c: 'listForSale', companyId: c.id, shares: 1, pricePerShare: 1_000_000_00 })).toEqual({ ok: true });
+  splitGrown(w, c);
+  expect(c.sharesOutstanding).toBe(1_000_000);
+  expect(w.player!.listings).toEqual({});
+});

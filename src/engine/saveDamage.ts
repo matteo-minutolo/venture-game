@@ -196,10 +196,16 @@ function foundingDamage(w: World, problems: string[]): void {
   if (w.player === null) return;
   const { founded, earlyBuyers }: { founded?: unknown; earlyBuyers?: unknown } = w.player;
   if (founded !== undefined) {
-    for (const [what, { day, sectorId, pool, lead, grown, ...money }] of entriesById('player.founded', founded, problems)) {
+    for (const [what, { day, sectorId, pool, lead, grown, roundPrice, payers, toldOfCash, ...money }] of entriesById('player.founded', founded, problems)) {
       if (!isPastDay(day, w.day)) problems.push(`${what}.day: not a day up to today`);
       if (!w.pack.sectors.some(({ id }) => id === sectorId)) problems.push(`${what}.sectorId: no such sector`);
       if (pool !== undefined && !isAmount(pool)) problems.push(`${what}.pool: not a number of shares`);
+      if (toldOfCash !== undefined && toldOfCash !== true) problems.push(`${what}.toldOfCash: not true`);
+      if (payers !== undefined && !isRecord(payers)) problems.push(`${what}.payers: not a record`);
+      for (const [holderId, had] of Object.entries(isRecord(payers) ? payers : {})) {
+        if (!isRecord(had) || !isAmount(had.shares) || had.shares === 0 || !isAmount(had.paid)) problems.push(`${what}.payers.${holderId}: not shares and what they cost`);
+      }
+      if (roundPrice !== undefined && !isAmount(roundPrice)) problems.push(`${what}.roundPrice: not a sum of money`);
       if (grown !== undefined && grown !== true) problems.push(`${what}.grown: not true`);
       for (const field of ['paidIn', 'own', 'taken', 'worked']) if (!isAmount(money[field])) problems.push(`${what}.${field}: not a sum of money`);
       if (lead === undefined) continue;
@@ -212,7 +218,9 @@ function foundingDamage(w: World, problems: string[]): void {
   if (earlyBuyers === undefined) return;
   const { year, ids } = isRecord(earlyBuyers) ? earlyBuyers : {};
   if (!Number.isSafeInteger(year) || (year as number) > ymd(w.day).y) problems.push('player.earlyBuyers.year: not a year up to this one');
-  if (!Array.isArray(ids) || !ids.every(Number.isSafeInteger)) problems.push('player.earlyBuyers.ids: not a list of holders');
+  // Each takes one of those still to come off the year. They may be no more, but there have been.
+  const isHolder = (id: unknown) => Number.isSafeInteger(id) && (id as number) > 0 && (id as number) < w.nextId;
+  if (!Array.isArray(ids) || !ids.every(isHolder) || new Set(ids).size < ids.length) problems.push('player.earlyBuyers.ids: not a list of holders');
 }
 
 /** Whether a round offers a seat on the board, and who asks for it. */

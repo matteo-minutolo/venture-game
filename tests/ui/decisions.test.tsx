@@ -85,6 +85,18 @@ describe('an open vote', () => {
     expect(said).not.toMatch(/[{}]|undefined|NaN/);
   });
 
+  test('to close a company the others must agree too, if one of the shareholders asks for it', async () => {
+    const summary = { cashPerShareLow: 1_23, cashPerShareHigh: 1_23 };
+    const closing = (proposer: string | null) => decisions({ open: [motion({ kind: 'liquidation', summary, threshold: 'twoThirds', proposer })] });
+    closing('Ugo Riva');
+    await play('decisions');
+    expect(card().textContent).toContain('più della metà delle azioni degli altri soci');
+    cleanup();
+    closing(null);
+    await play('decisions');
+    expect(card().textContent).not.toContain('degli altri soci, cioè');
+  });
+
   test('a dividend of a listed company comes off the price of its shares', async () => {
     const summary = { total: 50_000_00, perShare: 50, myGross: 10_000_00 };
     decisions({ open: [motion({ kind: 'dividend', summary })] });
@@ -410,6 +422,7 @@ describe('on the page of a company', () => {
       expect(said).toContain('ai soci di Alfa');
       expect(said).toContain(i < 2 ? 'maggioranza semplice' : 'due terzi dei voti espressi');
       expect(said).toContain('dovrai votare anche tu');
+      expect(said.includes('il sì della maggioranza degli altri soci')).toBe(kind === 'liquidation');
       expect(said).toContain('entro 14 giorni');
       expect(said.includes('il 50% dell’utile dell’ultimo anno, nei limiti della riserva di cassa')).toBe(kind === 'dividend');
       expect(said).not.toContain('il prezzo di ogni azione scende');

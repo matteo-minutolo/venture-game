@@ -32,7 +32,7 @@ export function SideNav() {
             <Link
               to={entry}
               current={screen === entry}
-              className={entry === 'market' && screen === 'company' ? 'within' : undefined}
+              className={(entry === 'market' && screen === 'company') || (entry === 'career' && screen === 'found') ? 'within' : undefined}
             >
               {it.nav[entry]}
               {/* The top bar says the same in words. */}

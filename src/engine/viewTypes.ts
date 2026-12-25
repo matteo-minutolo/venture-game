@@ -2,6 +2,7 @@
  * The plain data the interface reads: answers of the queries in views.ts.
  * Types only, so that the interface can import them without any engine code.
  */
+import type { AddMoneyTerms, MoneyMonths } from './founding';
 import type { Interest } from './ideaWorth';
 import type { InsidePicture } from './inside';
 import type { JobPreview, MoneySeen } from './jobs';
@@ -212,6 +213,16 @@ export interface FoundedView {
   byIdea?: true;
   /** How many are likely to ask for its shares, and why nobody does now; absent where the usual rules hold. */
   interest?: Interest;
+  /**
+   * On what terms they may put more money of their own in it (`addOwnMoney`), and why not now; absent once it is a seed no more. Less than
+   * the price of a share buys nothing, and the cents left over are not taken.
+   */
+  addMoney?: AddMoneyTerms & {
+    /** What it seems to lose a month, as far as the player can tell; 0 if nothing. */
+    burnM: Cents;
+  };
+  /** Who else has paid for their shares, and the least each would take for one: they may want more. Absent if nobody, or once it is a seed no more. */
+  paidBy?: { holderId: Id; pricePerShare: Cents }[];
   /** Shares still kept for executives, and the part of the company they are. */
   pool: { shares: number; stake: number };
 }
@@ -240,6 +251,9 @@ export interface FoundingSector {
   /** Years of the player's posts in companies of the sector, with their fractions. */
   experienceYears: number;
 }
+
+/** For how many whole months the money put in would last (`moneyMonths` [sectorId, capital, payM]); `orMore`: at least, for the game looks no further ahead. */
+export type MoneyMonthsView = MoneyMonths;
 
 /** Somebody who would lead the company to be founded; `payM` is what they ask for, like the shares. */
 export interface LeaderView extends CandidateView {
@@ -878,6 +892,8 @@ export interface CareerView {
   pastPosts: PersonView['pastRoles'];
   /** What the player is offered, soonest to expire first. */
   offers: JobOfferView[];
+  /** All they have ever led are companies of their own that have not grown: why nobody offers them the lead of another. */
+  ledOnlyNewborn: boolean;
   /** What they have asked for and what they were told, the latest first. */
   applications: ApplicationView[];
   /**

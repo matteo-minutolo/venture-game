@@ -81,6 +81,20 @@ export interface PurchaseAlert {
 }
 
 /**
+ * A company of the player's with money for less than six months. `delegated`: it looks for capital by itself. The others only if so:
+ * `founder`, they founded it and somebody else leads it; `yourVote`, the capital it asks for takes their yes; `nobody`, today no investor
+ * would put any in.
+ */
+export interface CashAlert {
+  companyId: Id;
+  companyName: string;
+  delegated: boolean;
+  founder?: true;
+  yourVote?: true;
+  nobody?: true;
+}
+
+/**
  * What a day has brought that the player is told at once: a decision to take,
  * rounds to which they may subscribe, just opened or about to close, bids for
  * their shares, just received, or seats on a board won or lost; posts they are offered,
@@ -101,7 +115,7 @@ export type TickNotice =
   | { kind: 'postLost'; posts: (PostAlert & { how: LeaveHow; why: LostWhy | null })[] }
   | { kind: 'applicationAnswered'; answers: AnswerAlert[] }
   | { kind: 'overload'; focus: number }
-  | { kind: 'shortOfCash'; companies: { companyId: Id; companyName: string; delegated: boolean }[] }
+  | { kind: 'shortOfCash'; companies: CashAlert[] }
   | { kind: 'purchaseEnded'; purchases: PurchaseAlert[] };
 
 /**

@@ -10,7 +10,10 @@ import { isYearStart } from './calendar';
 import { companiesOf, isFounder, transferShares } from './captable';
 import { meet } from './careers';
 import type { Start } from './datapack';
+import { holdsLockedGift, paidBy } from './founded';
+import { buyersOfIdea } from './founding';
 import { isDecidingExit } from './governance';
+import { isByIdea } from './ideaWorth';
 import { mayTrade, mostToSubscribe } from './inside';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
 import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
@@ -182,6 +185,7 @@ export function offerBuyPrivate(
   if (isDecidingExit(w, companyId)) return refuse('notAllowed');
   if (knowsOfBidFor(w, companyId)) return refuse('purchaseKnown');
   if (isBound(w, player, companyId)) return refuse('insiderPeriod');
+  if (holdsLockedGift(w, company, sellerId)) return refuse('sharesLocked');
   const isOpen = Object.values(state.offers).some(
     (o) => o.companyId === companyId && o.sellerId === sellerId,
   );
@@ -224,11 +228,14 @@ function sellerAccepts(w: World, offer: BuyOffer): boolean {
   const { companyId, sellerId, shares, pricePerShare } = offer;
   const company = companyOf(w, companyId);
   const held = company.shares[sellerId] ?? 0;
-  if (held < shares) return false;
+  if (held < shares || holdsLockedGift(w, company, sellerId)) return false;
   const left = held - shares;
   if (isFounder(w, company, sellerId) && left * FOUNDER_PART < company.sharesOutstanding) {
     return false;
   }
+  // Whoever has paid for shares of an idea does not give them back to its founder for less: the money they brought is still there.
+  const had = isByIdea(w, company) ? paidBy(w, companyId, sellerId) : null;
+  if (had !== null && pricePerShare * had.shares < had.paid) return false;
   const { min, max } = SELLER_PREMIUM;
   const premium = min + (max - min) * hash01(w.seed, sellerId, PREMIUM_SALT);
   const estimated = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;
@@ -291,7 +298,8 @@ function viewersOf(w: World, company: Company): InvestorProfile[] {
 /**
  * The week's sales of what the player has listed: each lot goes whole to the
  * first of those who look at it and find it cheap enough. Nobody spends more
- * than their largest ticket on a company in a week, however small the lots.
+ * than their largest ticket on a company in a week, however small the lots. For shares of a company valued
+ * for its idea come only those who ask for them that year, once each (`buyersOfIdea`).
  */
 function sellListings(w: World, { id: player, state }: { id: Id; state: PlayerState }): void {
   const spent: Record<string, Cents> = {};
@@ -306,7 +314,8 @@ function sellListings(w: World, { id: player, state }: { id: Id; state: PlayerSt
     }
     const company = companyOf(w, companyId);
     const amount = shares * pricePerShare;
-    const buyer = viewersOf(w, company).find(({ holderId, ticketMax }) => {
+    const buyer = isByIdea(w, company) ? buyersOfIdea(w, company, listingBuyerDiscount).find(({ amountMost, value }) =>
+      amount <= amountMost && pricePerShare * company.sharesOutstanding <= value) : viewersOf(w, company).find(({ holderId, ticketMax }) => {
       const alreadySpent = spent[`${holderId}:${companyId}`] ?? 0;
       if (amount > Math.min(balance(w, holderId), ticketMax - alreadySpent)) return false;
       const estimated = aiEstimateValue(w, holderId, companyId) / company.sharesOutstanding;

@@ -105,7 +105,7 @@ export function onBankruptcy(w: World, c: Company): void {
  * the player, or a fund of the family, or a company where one of those has a post or a share,
  * directly or through other companies.
  */
-function isInOwnHands(w: World, personId: Id, holderId: Id, asked = new Set<Id>()): boolean {
+export function isInOwnHands(w: World, personId: Id, holderId: Id, asked = new Set<Id>()): boolean {
   if (asked.has(holderId)) return false;
   asked.add(holderId);
   if (holderId === personId) return true;

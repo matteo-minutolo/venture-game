@@ -8,6 +8,7 @@ import { nextQuarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, isFounder, stake } from './captable';
 import { runwayMonths } from './financials';
 import { fameOf } from './fame';
+import { foundedOf } from './founded';
 import { aiEstimateValue } from './investors';
 import { growthTrend, stars } from './knowledge';
 import { balance, newId } from './ledger';
@@ -588,8 +589,10 @@ export function aiVote(w: World, m: Motion, holderId: Id): 'yes' | 'no' | null {
   // The director the company itself puts forward is wanted by everybody.
   if (m.kind === 'appointIndependent' && m.proposerId === null) return 'yes';
   const c = companyOf(w, m.companyId);
-  // Closing pays each their part of the cash: enough for who thinks their shares worth no more.
-  if (m.kind === 'liquidation' && balance(w, c.id) >= aiEstimateValue(w, holderId, c.id)) return 'yes';
+  // Closing pays each their part of the cash: enough for who thinks their shares worth no more. Asked only where a player has
+  // founded the company or proposes it: the companies of the game close as they always have.
+  const isPlayers = foundedOf(w, c.id) !== null || (m.proposerId !== null && m.proposerId === w.playerId);
+  if (m.kind === 'liquidation' && isPlayers && balance(w, c.id) >= aiEstimateValue(w, holderId, c.id)) return 'yes';
   return holderFavours(w, c, m, holderId) ? 'yes' : 'no';
 }
 

@@ -5,14 +5,14 @@ const read = (request: object, branch = 'prove/x') => readRequest(JSON.stringify
 const screen = (...seeds: number[]) => ({ screens: [{ plays: ['prices'], seeds }] });
 
 it('refuses the seeds kept for a final run, wherever they are asked for', () => {
-  for (const seed of [531, 560, 561, 590, 661, 690, 801, 830]) {
+  for (const seed of [531, 560, 561, 590, 661, 690, 801, 830, 1001, 1030, 1031, 1060]) {
     expect(() => read(screen(1, seed))).toThrow('kept for a final run');
     expect(() => read({ worlds: { seeds: [seed] } })).toThrow('kept for a final run');
     expect(() => read({ soak: { firstSeed: seed } })).toThrow('kept for a final run');
   }
   // The suite goes on for thirty seeds from the first.
   expect(() => read({ soak: { firstSeed: 502 } })).toThrow('531-560');
-  for (const seed of [1, 530, 591, 660, 691, 800, 831]) expect(() => read(screen(seed))).not.toThrow();
+  for (const seed of [1, 530, 591, 660, 691, 800, 831, 1000, 1061]) expect(() => read(screen(seed))).not.toThrow();
   expect(() => read({ soak: { firstSeed: 501 } })).not.toThrow();
 });
 

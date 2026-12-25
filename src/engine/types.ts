@@ -685,6 +685,30 @@ export interface Bid {
   expiresDay: Day;
 }
 
+/**
+ * A logo as a save holds it: short lists (see `src/logos/v2/save.ts`, which writes them and reads them back).
+ * The engine knows no drawing: it only keeps what has this shape (see logoShape.ts).
+ */
+export type SavedShape = [version: number, style: string, width: number, colours: string, elements: unknown[][]];
+
+/** A company founded by the player, alive or not, and all that is kept of it for that reason (see founding.ts). */
+export interface FoundedCompany {
+  id: Id;
+  day: Day;
+  sectorId: string;
+  /** The logo they have given it; absent for the automatic one. It outlives the company, as its mark does. */
+  logo?: SavedShape;
+  /** Shares of theirs that they keep for the executives still to come; absent if none. */
+  pool?: number;
+  /**
+   * Whom they chose to lead it and what they promised, absent if they led it themself. The pay holds as long as that
+   * person leads the company; `sharesDue` are theirs from the day after the founding, and gone from here once given.
+   */
+  lead?: { personId: Id; payM: Cents; sharesDue?: number };
+  /** Somebody else has paid for shares of it: from then on it counts for what it is worth, and no more for what was put in. */
+  priced?: true;
+}
+
 /** What only the player has; their cash and shares are kept like everyone's. */
 export interface PlayerState {
   /** Index into `Params.lifestyles`. */
@@ -726,6 +750,8 @@ export interface PlayerState {
   applications: Record<Id, Application>;
   /** By company led: what it still does by itself. With no entry, everything (kept by mandate.ts). */
   delegated: Record<Id, Delegation>;
+  /** The companies they have founded, by id; absent until the first (kept by founding.ts). */
+  founded?: Record<Id, FoundedCompany>;
 }
 
 /** A larger world would take minutes for a day; those of the game are of 1, and the tests go up to 25. */
@@ -880,6 +906,17 @@ export type SetbackCommand =
   /** How much a company that may be overtaken spends against it: nothing, something, or all it can. */
   | { c: 'answerChallenge'; companyId: Id; effort: 0 | 1 | 2 };
 
+/** What the player does as the founder of a company (answered by founding.ts). */
+export type FoundingCommand =
+  /**
+   * `capital`: all that they put in, the cost of founding included. `leadId`: who leads it, null for the player.
+   * `poolPermille`: thousandths of the company kept for its executives. `logo`: null for the automatic one.
+   */
+  | { c: 'foundCompany'; sectorId: string; name: string; capital: Cents; leadId: Id | null; poolPermille: number; logo: SavedShape | null }
+  /** Of a company that is all theirs; where others hold shares it takes a vote (`proposeMotion`, `liquidation`). */
+  | { c: 'closeCompany'; companyId: Id }
+  | { c: 'setLogo'; companyId: Id; logo: SavedShape | null };
+
 /** What the player asks the engine to do (see commands.ts). */
 export type Command =
   | { c: 'subscribeRound'; roundId: Id; amount: Cents; wantsSeat?: boolean }
@@ -906,6 +943,7 @@ export type Command =
   | JobCommand
   | MandateCommand
   | SetbackCommand
+  | FoundingCommand
   | { c: 'setAutoPause'; on: boolean }
   | { c: 'setOfferPause'; on: boolean }
   | { c: 'setPauseThreshold'; stake: number };
@@ -916,10 +954,13 @@ export type ErrorCode =
   | 'buyerShort' | 'insiderPeriod' | 'tooLate' | 'alreadyDeferred' | 'protected'
   /** The post asked for is somebody's, or kept for somebody. */
   | 'postTaken'
-  /** Shares that came with a post, and may not be sold yet. */
+  /** Shares that may not be sold yet: they came with a post, or are of a company just founded. */
   | 'sharesLocked'
   /** A company that they know somebody is about to offer to buy: nobody trades its shares on that. */
   | 'purchaseKnown'
+  /** Of founding: the name cannot be one, or is somebody's; too little money put in; who was to lead it would no longer come. */
+  | 'invalidName' | 'nameTaken' | 'belowMinCapital' | 'candidateGone'
+  | 'invalidLogo'
   | PowerBlock;
 
 /**
@@ -947,4 +988,5 @@ export interface TradingBlock {
 /** Why a director may not stand for Chair now: an election already waits for the board, or it refused them lately. */
 export type StandingBlock = 'alreadyOpen' | 'cooldown';
 
-export type CommandResult = { ok: true } | { ok: false; error: ErrorCode };
+/** `companyId`: the company just born, of `foundCompany` alone. */
+export type CommandResult = { ok: true; companyId?: Id } | { ok: false; error: ErrorCode };

@@ -798,6 +798,35 @@ export interface SetbackParams {
   days: number;
 }
 
+/** What it takes to found a company, and what its founder may not do yet (see founding.ts). */
+export interface FounderParams {
+  /** The least a founder puts in: `base` × (1 + `perIntensity` × the capital intensity of the sector), to the nearest `roundTo`. */
+  minCapital: { base: Cents; perIntensity: number; roundTo: Cents };
+  /** The part of what they put in that founding costs: it is lost, and the company gets the rest. */
+  cost: number;
+  /** How good the idea is, 0..1. */
+  quality: {
+    mean: number;
+    /** For each point of what the founder can do, leading and with a product, above the centre of abilities. */
+    byAbility: number;
+    /** For each year of posts in companies of the sector, and the most years that count. */
+    perSectorYear: number;
+    sectorYearsMost: number;
+    /** The most that luck adds or takes; it is one for all that is founded within so many calendar years. */
+    luck: number;
+    luckYears: number;
+    /** Less for each company they have founded that is still an idea or a seed. */
+    perYoung: number;
+    range: [number, number];
+  };
+  /** [min, max] of what somebody asks to lead it: monthly pay, and thousandths of the company. */
+  leaders: { payM: [Cents, Cents]; sharesPermille: [number, number] };
+  /** The most that may be kept for executives, in thousandths of the company. */
+  poolMostPermille: number;
+  /** A founder does not sell while the company is at one of these stages, for so many months at most; 0: they may at once. */
+  lock: { stages: Stage[]; monthsMost: number };
+}
+
 export interface Params {
   initialCompanies: number;
   initialPersons: number;
@@ -864,6 +893,8 @@ export interface Params {
   abilities: AbilityParams;
   jobs: JobParams;
   setbacks: SetbackParams;
+  /** Absent in games in which nobody can found: all of them, until saves can hold what founding writes. */
+  founder?: FounderParams;
 }
 
 export interface DataPack {
@@ -1373,6 +1404,27 @@ const setbackSchema: z.ZodType<SetbackDef> = z
   })
   .refine(({ options, prudent }) => prudent < options.length, { error: 'the prudent option is none of its options' });
 
+const permille = z.int().min(0).max(1_000);
+
+const founderSchema: z.ZodType<FounderParams> = z
+  .strictObject({
+    minCapital: z.strictObject({ base: money, perIntensity: nonNegative, roundTo: positiveCount }),
+    cost: fraction,
+    quality: z.strictObject({
+      mean: fraction, byAbility: nonNegative, perSectorYear: nonNegative, sectorYearsMost: count,
+      luck: fraction, luckYears: positiveCount, perYoung: nonNegative, range,
+    }),
+    leaders: z.strictObject({
+      payM: moneyRange,
+      sharesPermille: z.tuple([permille, permille]).refine(([min, max]) => min <= max, { error: 'range minimum is above its maximum' }),
+    }),
+    poolMostPermille: permille,
+    lock: z.strictObject({ stages: z.array(stage), monthsMost: count }),
+  })
+  .refine(({ leaders, poolMostPermille }) => leaders.sharesPermille[1] + poolMostPermille < 1_000, {
+    error: 'who leads it and the executives may be given all of the company',
+  });
+
 const paramsSchema: z.ZodType<Params> = z.strictObject({
   initialCompanies: positiveCount,
   initialPersons: positiveCount,
@@ -1419,6 +1471,7 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   abilities: abilitySchema,
   jobs: jobSchema,
   setbacks: setbackParamsSchema,
+  founder: founderSchema.optional(),
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({

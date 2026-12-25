@@ -71,10 +71,10 @@ export function unvested(w: World, c: Company): Company['grants'] {
  * if they have lost it since, and the first day on which all of them are free; null if there are none. They
  * follow those of everybody when the whole company is sold, or listed.
  */
-export function lockedShares(w: World, c: Company): { shares: number; until: Day } | null {
+export function lockedShares(w: World, c: Company): { why: 'post' | 'founder'; shares: number; until: Day } | null {
   const grants = unvested(w, c);
   const shares = Math.min(inAll(grants), c.shares[w.playerId!] ?? 0);
-  return shares === 0 ? null : { shares, until: Math.max(...grants.map(({ day }) => day)) + w.pack.params.jobs.earlyLeaveDays };
+  return shares === 0 ? null : { why: 'post', shares, until: Math.max(...grants.map(({ day }) => day)) + w.pack.params.jobs.earlyLeaveDays };
 }
 
 /** Why the player may not sell or offer that many shares of a private company today, whatever its price; null if they may. */

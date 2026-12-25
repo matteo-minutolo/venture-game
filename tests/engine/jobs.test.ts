@@ -705,7 +705,7 @@ describe('leaving', () => {
     it('are not sold nor offered for a year; the others are free', () => {
       const { w, c, player, given } = withShares();
       const until = w.day + 365;
-      expect(lockedShares(w, c)).toEqual({ shares: given, until });
+      expect(lockedShares(w, c)).toEqual({ why: 'post', shares: given, until });
       expect(applyCommand(w, list(c, given + 1))).toEqual(no('sharesLocked'));
       expect(applyCommand(w, list(c, 2 * given + 1))).toEqual(no('insufficientShares'));
       const buyer = mkPerson(w).id;
@@ -734,7 +734,7 @@ describe('leaving', () => {
 
     it('are said to be locked wherever the player reads of them', () => {
       const { w, c, player, given } = withShares();
-      const locked = { shares: given, untilIso: isoFromDay(w.day + 365) };
+      const locked = { why: 'post', shares: given, untilIso: isoFromDay(w.day + 365) };
       expect(portfolioView(w, player).find(({ companyId }) => companyId === c.id)!.locked).toEqual(locked);
       expect(companyView(w, player, c.id)!.position!.locked).toEqual(locked);
       const offered = world();

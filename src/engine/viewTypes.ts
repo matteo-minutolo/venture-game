@@ -8,7 +8,7 @@ import type { AbilityView } from './knowledge';
 import type { RiskWord } from './setbacks';
 import type {
   Ability, Access, Bloc, BoardBlocs, BoardSketch, Cents, Course, CourseBlock, Day, Delegation, ErrorCode, Estimate, ExecArea, Id,
-  JobOffer, Motion, MotionBody, MotionKind, NewsKind, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy, RoleKind, Round, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind,
+  JobOffer, Motion, MotionBody, MotionKind, NewsKind, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy, RoleKind, Round, SavedShape, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind,
   Tombstone, TradingBlock, Trend, VoidWhy,
 } from './types';
 
@@ -199,6 +199,46 @@ export interface CompanyView {
    * which they may take that seat back in person, null if they may today. Null for anybody else.
    */
   seatBack: { fromIso: string | null } | null;
+  /** What only its founder reads; null for a company the player has not founded, and for an ended one. Until when they may not sell is in `position.locked`. */
+  founded: FoundedView | null;
+}
+
+export interface FoundedView {
+  /** How they may close it: `now` with `closeCompany`, `vote` by asking the shareholders for `liquidation`; null if they may not. */
+  close: 'now' | 'vote' | null;
+  mayChangeLogo: boolean;
+  /** Shares still kept for executives, and the part of the company they are. */
+  pool: { shares: number; stake: number };
+}
+
+/** What it takes to found a company today. Of how good the idea would be nothing is said. */
+export interface FoundingView {
+  cash: Cents;
+  /** The part of what is put in that founding costs, 0..1: the company gets the rest. */
+  cost: number;
+  /** What leading it themself would change. */
+  lead: JobPreviewView;
+  /** In the order of the data pack. */
+  sectors: FoundingSector[];
+  /** For how many months at most they could not sell; 0 if they may at once. */
+  lockMonths: number;
+  /** The most that may be kept for executives, in thousandths of the company. */
+  poolMostPermille: number;
+}
+
+export interface FoundingSector {
+  id: string;
+  minCapital: Cents;
+  /** What the company would spend a month at first, without the pay of who leads it: to say how long the money lasts. */
+  costsM: Cents;
+  phase: SectorPhase | null;
+  /** Years of the player's posts in companies of the sector, with their fractions. */
+  experienceYears: number;
+}
+
+/** Somebody who would lead the company to be founded; `payM` is what they ask for, like the shares. */
+export interface LeaderView extends CandidateView {
+  sharesPermille: number;
 }
 
 /** Who decides something in a company: whoever leads it, alone; its board; or its shareholders. */
@@ -475,13 +515,17 @@ export type ProposalOption = { threshold: Motion['threshold'] } & (
   | { available: false; reason: 'cashBelowReserve'; reserve: { months: number; missing: Cents | null } }
 );
 
-/** What the player has in a company, and how far they can go in trading its shares now. */
-/** Shares that came with a post and may not be sold or offered yet: how many, and from which day all of them may. */
+/**
+ * Shares that may not be sold or offered yet: how many, and from which day all of them may. `why`: they came with a
+ * post; or the player has founded the company, and then that day is the latest, for it comes sooner if the company grows.
+ */
 export interface LockedSharesView {
+  why: 'post' | 'founder';
   shares: number;
   untilIso: string;
 }
 
+/** What the player has in a company, and how far they can go in trading its shares now. */
 export interface PositionView {
   /** The player's cash; money set aside is not in it. */
   cash: Cents;
@@ -1020,5 +1064,6 @@ export interface MarksView {
   seed: number;
   /** The ids of the sectors: `sector` below is a place in this list. */
   sectors: string[];
-  companies: [id: Id, sector: number, name: string][];
+  /** `logo` only where the player has given it one. */
+  companies: [id: Id, sector: number, name: string, logo?: SavedShape][];
 }

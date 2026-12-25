@@ -14,6 +14,7 @@ export { companiesView, purchaseTargetsView } from './views/companies';
 export { acquirerOf, REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from './views/common';
 export { companyView } from './views/company';
 export { dealsView } from './views/deals';
+export { foundedView, foundingView, leadersView } from './views/founding';
 export { marksView } from './views/marks';
 export { decisionsView } from './views/motions';
 export { foundersOf, newsView } from './views/news';

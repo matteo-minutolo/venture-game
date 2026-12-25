@@ -83,7 +83,7 @@ test('the bids received are listed with their terms, next to what the player thi
 });
 
 test('shares that cannot be sold yet are not said to be up for sale', async () => {
-  const locked = { shares: 3_500, untilIso: '2027-09-01' };
+  const locked = { why: 'post' as const, shares: 3_500, untilIso: '2027-09-01' };
   FakeWorker.answers.deals = { ...NOTHING, bids: [bid({ free: 500, locked })] };
   await play('deals');
   await press('Offerte ricevute (1)');
@@ -94,7 +94,7 @@ test('shares that cannot be sold yet are not said to be up for sale', async () =
 });
 
 test('of shares partly up for sale and partly not to be sold yet, both are said', async () => {
-  FakeWorker.answers.deals = { ...NOTHING, bids: [bid({ free: 0, locked: { shares: 3_000, untilIso: '2027-09-01' } })] };
+  FakeWorker.answers.deals = { ...NOTHING, bids: [bid({ free: 0, locked: { why: 'post', shares: 3_000, untilIso: '2027-09-01' } })] };
   await play('deals');
   await press('Offerte ricevute (1)');
   await press('Accetta l’offerta di Fondo Uno per Alfa');

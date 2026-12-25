@@ -348,7 +348,7 @@ describe('private shares', () => {
   });
 
   test('shares that came with a post are not offered for sale before their day, which is said', async () => {
-    const locked = { shares: 300, untilIso: '2028-01-01' };
+    const locked = { why: 'post' as const, shares: 300, untilIso: '2028-01-01' };
     const line = '300 azioni ricevute con l’incarico: si possono vendere dal 1 gen 2028. Se te ne vai prima, tornano all’azienda.';
     await openPage({ openRound: null, position: position({ shares: 1_000, forSale: 400, locked }) });
     expect(screen.getByTestId('action-panel').textContent).toContain(line);
@@ -358,6 +358,14 @@ describe('private shares', () => {
     await openPage({ openRound: null, position: position({ shares: 300, locked }) });
     expect(screen.getByTestId('action-panel').textContent).toContain(line);
     expect(screen.queryByRole('button', { name: 'Metti in vendita' })).toBeNull();
+  });
+
+  test('nor those of a company the player has just founded, for a reason of its own', async () => {
+    await openPage({ openRound: null, position: position({ shares: 300, locked: { why: 'founder', shares: 300, untilIso: '2030-01-01' } }) });
+    const text = screen.getByTestId('action-panel').textContent;
+    expect(text).toContain('300 azioni non si possono ancora vendere: l’azienda l’hai fondata tu');
+    expect(text).toContain('al più tardi dal 1 gen 2030');
+    expect(text).not.toContain('incarico');
   });
 });
 

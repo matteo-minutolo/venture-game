@@ -1,8 +1,8 @@
-import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { rawFittizioIt, rawFittizioItFounder } from '../../src/datapacks/fittizio-it';
 import { dayFromIso } from '../../src/engine/calendar';
 import { unpackColumns } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
-import type { DataPack, SetbackDef } from '../../src/engine/datapack';
+import type { DataPack, FounderParams, SetbackDef } from '../../src/engine/datapack';
 import { stepMotionsDay } from '../../src/engine/governance';
 import { initialMarkets } from '../../src/engine/macro';
 import { salaryFor } from '../../src/engine/pay';
@@ -339,6 +339,12 @@ export function withoutWorldWork(pack: DataPack): DataPack {
   quiet.params.setbacks.worldPerYear = 0;
   quiet.params.model.long.overtaken.answer.gameEffort = 0;
   return quiet;
+}
+
+/** A game in which the player can found companies, by the numbers of today: new games are not yet (see `rawFittizioItFounder`). */
+export function withFounding(w: World): World {
+  w.pack.params.founder = structuredClone(rawFittizioItFounder) as FounderParams;
+  return w;
 }
 
 /** Something that may happen, for the tests of those who only keep it. */

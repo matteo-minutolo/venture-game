@@ -1,7 +1,7 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
 import type { CharacterView, CompanyFilter, CompanySort, Header, IdentitiesView, MarksView } from '../engine/viewTypes';
-import type { Command, Id, LeaveHow, LostWhy, PlayerSetup, World } from '../engine/types';
+import type { Command, Id, LeaveHow, LostWhy, PlayerSetup, SavedShape, World } from '../engine/types';
 import type { WorldSource } from '../engine/worldSource';
 import { readWorld } from '../storage/packs';
 import { PackError } from '../storage/realPack';
@@ -121,8 +121,8 @@ export type Done =
 export interface Marks {
   seed: number;
   sectors: readonly string[];
-  /** The sector, as a place in `sectors`, and the name. */
-  byId: ReadonlyMap<Id, readonly [sector: number, name: string]>;
+  /** The sector, as a place in `sectors`, the name, and the logo the player has given it, if any. */
+  byId: ReadonlyMap<Id, readonly [sector: number, name: string, logo?: SavedShape]>;
   /** All the companies up to this id have been told: whoever is not there is no longer known to the world. */
   upTo: Id;
 }

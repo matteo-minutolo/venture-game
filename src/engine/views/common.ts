@@ -168,7 +168,7 @@ export function heldFor(
     heldDays: since === undefined ? null : w.day - since,
     dividends: since === undefined ? 0 : (state.received[companyId]?.net ?? 0),
     costDays: paidOn === undefined ? null : w.day - paidOn,
-    locked: locked === null ? null : { shares: locked.shares, untilIso: isoFromDay(locked.until) },
+    locked: locked === null ? null : { why: locked.why, shares: locked.shares, untilIso: isoFromDay(locked.until) },
   };
 }
 

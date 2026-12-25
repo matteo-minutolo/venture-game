@@ -53,7 +53,7 @@ function hasOperativePost(w: World, personId: Id): boolean {
 }
 
 /** Whether the person could be offered a post: alive, run by the game, young enough and holding no operative post. */
-function isOpenToPosts(w: World, personId: Id): boolean {
+export function isOpenToPosts(w: World, personId: Id): boolean {
   const person = w.persons[personId];
   if (person === undefined || person.deathDay !== null || personId === w.playerId) return false;
   return age(w, person) < w.pack.params.team.retireAge && !hasOperativePost(w, personId);

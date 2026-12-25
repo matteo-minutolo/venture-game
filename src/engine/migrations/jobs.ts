@@ -73,7 +73,7 @@ export const SETBACKS_FOR_OLD_GAMES: unknown[] = [
     id: 'magazzinoSconto', area: 'finance', stages: ['early', 'growth', 'mature'], needs: ['richCash'], weight: 1.5, prudent: 0,
     options: [
       { base: 0.85, always: [{ k: 'cash', monthsOfCosts: -0.1 }], good: [{ k: 'costs', factor: 0.98, months: 6 }], bad: [{ k: 'costs', factor: 1.01, months: 4 }] },
-      { base: 0.5, always: [{ k: 'cash', monthsOfCosts: -1 }], good: [{ k: 'costs', factor: 0.95, months: 12 }, { k: 'growth', monthly: 0.012, months: 8 }, { k: 'cash', monthsOfCosts: 0.5 }], bad: [{ k: 'costs', factor: 1.04, months: 8 }, { k: 'cash', monthsOfCosts: -0.5 }] },
+      { base: 0.5, always: [{ k: 'cash', monthsOfCosts: -1 }], good: [{ k: 'costs', factor: 0.96, months: 10 }, { k: 'growth', monthly: 0.006, months: 8 }, { k: 'cash', monthsOfCosts: 1 }], bad: [{ k: 'costs', factor: 1.04, months: 8 }, { k: 'cash', monthsOfCosts: -0.5 }] },
     ],
   },
   {
@@ -117,7 +117,7 @@ export const SETBACKS_FOR_OLD_GAMES: unknown[] = [
     id: 'ideaDalBasso', area: 'product', stages: ['idea', 'seed', 'early', 'growth', 'mature'], needs: [], weight: 1, prudent: 0,
     options: [
       { base: 0.7, always: [{ k: 'costs', factor: 1.01, months: 6 }], good: [{ k: 'quality', delta: 0.003 }], bad: [{ k: 'costs', factor: 1.01, months: 4 }] },
-      { base: 0.4, always: [{ k: 'cash', monthsOfCosts: -0.8 }, { k: 'costs', factor: 1.03, months: 6 }], good: [{ k: 'growth', monthly: 0.02, months: 8 }, { k: 'quality', delta: 0.03 }], bad: [{ k: 'growth', monthly: -0.008, months: 4 }, { k: 'quality', delta: -0.01 }] },
+      { base: 0.4, always: [{ k: 'cash', monthsOfCosts: -0.8 }, { k: 'costs', factor: 1.03, months: 6 }], good: [{ k: 'growth', monthly: 0.018, months: 8 }, { k: 'quality', delta: 0.03 }], bad: [{ k: 'growth', monthly: -0.01, months: 6 }, { k: 'quality', delta: -0.01 }] },
     ],
   },
   {

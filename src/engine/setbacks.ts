@@ -24,7 +24,8 @@ import { DAYS_PER_MONTH } from './longRun';
 import { concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { recentRejections } from './proposals';
-import { hash01 } from './rng';
+import type { RecentRejections } from './proposals';
+import { hash01, hashWithLast } from './rng';
 import { focusOf, holdsPost } from './roles';
 import { vacate } from './team';
 import { WORLD } from './types';
@@ -131,17 +132,27 @@ function hasNeed(w: World, c: Company, def: SetbackDef, need: SetbackNeed): bool
   }
 }
 
-const fits = (w: World, c: Company, def: SetbackDef): boolean =>
-  def.stages.includes(c.stage) && def.needs.every((need) => hasNeed(w, c, def, need));
+/** Which kinds may come to the company as it is today. What many of them ask is looked at once: this is asked of every company, every month. */
+function fitting(w: World, c: Company): (def: SetbackDef) => boolean {
+  const known = new Map<SetbackNeed, boolean>();
+  const has = (def: SetbackDef, need: SetbackNeed): boolean => {
+    // Whose executive it is about depends on the kind.
+    if (need === 'exec') return hasNeed(w, c, def, need);
+    let answer = known.get(need);
+    if (answer === undefined) known.set(need, answer = hasNeed(w, c, def, need));
+    return answer;
+  };
+  return (def) => def.stages.includes(c.stage) && def.needs.every((need) => has(def, need));
+}
 
 /** Every so many months each kind has one in which it may come to a company, earlier or later by up to `MOST_SHIFT`... */
 const TURN_MONTHS = 30;
 /** ...so that from one time to the next there are never fewer than twenty-four, and nobody can tell which it will be. */
 const MOST_SHIFT = 6;
 
-/** Which turn of that kind this is in the company, if this is its month; or null. */
-function turnOf(w: World, companyId: Id, kind: number, month: number): number | null {
-  const at = month + Math.floor(TURN_MONTHS * hash01(w.seed, companyId, SETBACK_DRAW, PHASE, kind));
+/** Which turn of that kind this is in the company, if this is its month; or null. `phase`: where in the turns the company is, from the draw of the kind. */
+function turnOf(w: World, companyId: Id, kind: number, month: number, phase: number): number | null {
+  const at = month + Math.floor(TURN_MONTHS * phase);
   const turn = Math.floor(at / TURN_MONTHS);
   const into = at - turn * TURN_MONTHS;
   if (into > MOST_SHIFT) return null;
@@ -154,22 +165,24 @@ function turnOf(w: World, companyId: Id, kind: number, month: number): number | 
  * that: each kind has its own months in each company (`turnOf`), and the chance of coming, then, that
  * makes up for all the months it has not.
  */
-function whatHappens(w: World, c: Company, perYear: number): SetbackDef | null {
+function whatHappens(w: World, c: Company, perYear: number, month: number): SetbackDef | null {
   if (perYear <= 0) return null;
   const { setbacks: defs } = w.pack;
-  const { y, m } = ymd(w.day);
-  const due = defs.flatMap((def, kind) => {
-    const turn = turnOf(w, c.id, kind, 12 * y + m);
-    return turn === null ? [] : [{ def, u: hash01(w.seed, c.id, SETBACK_DRAW, COMES, kind, turn) }];
+  const phaseOf = hashWithLast(w.seed, c.id, SETBACK_DRAW, PHASE);
+  const fits = fitting(w, c);
+  const mayCome: { def: SetbackDef; u: number }[] = [];
+  defs.forEach((def, kind) => {
+    if (!def.stages.includes(c.stage)) return;
+    const turn = turnOf(w, c.id, kind, month, phaseOf(kind));
+    if (turn !== null && fits(def)) mayCome.push({ def, u: hash01(w.seed, c.id, SETBACK_DRAW, COMES, kind, turn) });
   });
-  if (due.length === 0) return null;
-  const fitting = defs.filter((def) => fits(w, c, def));
-  const weights = fitting.reduce((sum, { weight }) => sum + weight, 0);
+  // Most months end here, without a look at all the other kinds.
+  if (mayCome.length === 0) return null;
+  const weights = defs.reduce((sum, def) => (fits(def) ? sum + def.weight : sum), 0);
   // The rate at which something comes in a month with that chance, whichever of them it is.
   const rate = -Math.log(1 - Math.min(1, perYear / 12));
   let first: { def: SetbackDef; at: number } | null = null;
-  for (const { def, u } of due) {
-    if (!fitting.includes(def)) continue;
+  for (const { def, u } of mayCome) {
     const at = u / ((rate * TURN_MONTHS * def.weight) / weights);
     // Of two in the same month, that which was the more likely to come.
     if (at < 1 && (first === null || at < first.at)) first = { def, at };
@@ -244,14 +257,16 @@ function choiceOfCeo(w: World, c: Company, def: SetbackDef): number {
 const MOST_PAID = 2;
 
 /** Puts to the shareholders whether to look for a buyer, unless they are already on it or have just said no. */
-function askForBuyer(w: World, c: Company): void {
+function askForBuyer(w: World, c: Company, rejections: () => RecentRejections): void {
   if (c.listed || c.sharesOutstanding === 0 || isDecidingExit(w, c.id)) return;
   if (c.seekingSaleUntil !== null && c.seekingSaleUntil > w.day) return;
-  if (pendingMotions(w, c.id).some(({ kind }) => kind === 'seekSale') || recentRejections(w).has(c.id, 'seekSale')) return;
+  if (pendingMotions(w, c.id).some(({ kind }) => kind === 'seekSale') || rejections().has(c.id, 'seekSale')) return;
   openMotion(w, c.id, 'seekSale', null);
 }
 
-function takeEffect(w: World, c: Company, effect: SetbackEffect, deciderId: Id, subject: ReturnType<typeof subjectOf>): void {
+function takeEffect(
+  w: World, c: Company, effect: SetbackEffect, deciderId: Id, subject: ReturnType<typeof subjectOf>, rejections: () => RecentRejections,
+): void {
   // From the next month on: the accounts of this one are written.
   const lasts = (months: number, what: Pick<LastingEffect, 'growthM' | 'costs'>) => {
     const from = addMonths(w.day - ymd(w.day).d + 1, 1);
@@ -289,7 +304,7 @@ function takeEffect(w: World, c: Company, effect: SetbackEffect, deciderId: Id, 
       return;
     }
     case 'seekSale':
-      return askForBuyer(w, c);
+      return askForBuyer(w, c, rejections);
   }
 }
 
@@ -304,17 +319,19 @@ function tell(w: World, c: Company, kind: 'setbackOpened' | 'setbackSettled', da
  * Carries out the choice, and tells how it ended. The draw is that of the company, the day the card
  * came and the option: neither what was done since, nor when it is answered, makes another of it.
  */
-function settle(w: World, c: Company, def: SetbackDef, openedDay: Day, option: number, deciderId: Id, by: SettledBy): void {
+function settle(
+  w: World, c: Company, def: SetbackDef, openedDay: Day, option: number, deciderId: Id, by: SettledBy, rejections = () => recentRejections(w),
+): void {
   const endsWell = hash01(w.seed, c.id, SETBACK_DRAW, OUTCOME, openedDay, option) < chanceOf(w, c, def, option, deciderId);
   const { always, good, bad } = def.options[option]!;
   const subject = subjectOf(w, c, def, openedDay);
   // Before what it does, which may take who hears of it out of the company.
   tell(w, c, 'setbackSettled', { def: def.id, option, result: endsWell ? 'good' : 'bad', by, ...(by !== 'ceo' && { decider: deciderId }) });
-  for (const effect of [...always, ...(endsWell ? good : bad)]) takeEffect(w, c, effect, deciderId, subject);
+  for (const effect of [...always, ...(endsWell ? good : bad)]) takeEffect(w, c, effect, deciderId, subject, rejections);
 }
 
-const settledByCeo = (w: World, c: Company, def: SetbackDef, openedDay: Day): void =>
-  settle(w, c, def, openedDay, choiceOfCeo(w, c, def), c.ceoId, 'ceo');
+const settledByCeo = (w: World, c: Company, def: SetbackDef, openedDay: Day, rejections?: () => RecentRejections): void =>
+  settle(w, c, def, openedDay, choiceOfCeo(w, c, def), c.ceoId, 'ceo', rejections);
 
 // ---- The cards that wait for the player
 
@@ -369,13 +386,17 @@ export function stepSetbacksDay(w: World): void {
 /** Each month, once the companies have had theirs: what happens to whom. */
 export function stepSetbacksMonth(w: World): void {
   const { perYear, worldPerYear, days } = w.pack.params.setbacks;
+  const { y, m } = ymd(w.day);
+  // Every motion of the world is read once at most, not for each company: none is rejected while this goes on.
+  let read: RecentRejections | null = null;
+  const rejections = () => (read ??= recentRejections(w));
   for (const companyId of [...w.companyIds]) {
     const c = w.companies[companyId]!;
     forgetEffects(w, c);
-    const def = whatHappens(w, c, playerWorksIn(w, c) ? perYear : worldPerYear);
+    const def = whatHappens(w, c, playerWorksIn(w, c) ? perYear : worldPerYear, 12 * y + m);
     if (def === null) continue;
     if (!playerDecides(w, c, def)) {
-      settledByCeo(w, c, def, w.day);
+      settledByCeo(w, c, def, w.day, rejections);
     } else if (openCardOf(w, w.playerId!, c) === null) {
       const id = newWorkId(w);
       w.setbacks[id] = { id, companyId: c.id, def: def.id, openedDay: w.day, deadlineDay: w.day + days };
@@ -429,8 +450,9 @@ export function lasting(w: World, c: Company): { growthM: number; costs: number 
 
 function forgetEffects(w: World, c: Company): void {
   if (c.effects === undefined) return;
-  c.effects = c.effects.filter(({ until }) => until > w.day);
-  if (c.effects.length === 0) delete c.effects;
+  const left = c.effects.filter(({ until }) => until > w.day);
+  // Not `delete`: a company that has lost a field is slower to read from then on, for everything that asks about it.
+  c.effects = left.length === 0 ? undefined : left;
 }
 
 /** What a month of that effort adds to the answer with so good a head of product: with an average one, what the pack says. */

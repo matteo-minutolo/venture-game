@@ -43,7 +43,8 @@
 /* Where there is little room the word for the estimate goes under the figure. */
 .pairs .stars-text,
 .gov-post .stars-text,
-.candidates .stars-text {
+.candidates .stars-text,
+.found-leaders .stars-text {
   display: grid;
   line-height: 1.35;
 }

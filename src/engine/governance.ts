@@ -53,15 +53,22 @@ const ABOUT_CEO: readonly MotionKind[] = ['replaceCeo', 'ceoPay'];
 
 type Outcome = 'passed' | 'rejected';
 
+/** Whether they hold shares of the company, or of others through which they have a part of it, however many there are between. */
+export function isInvestedIn(w: World, personId: Id, companyId: Id, seen = new Set<Id>()): boolean {
+  const c = w.companies[companyId];
+  if (c === undefined || seen.has(companyId)) return false;
+  if ((c.shares[personId] ?? 0) > 0) return true;
+  // Companies may hold one another in a circle.
+  seen.add(companyId);
+  return Object.keys(c.shares).some((holderId) => isInvestedIn(w, personId, Number(holderId), seen));
+}
+
 /**
- * Whether somebody would gain by what is paid for the company, whoever pays it: they hold shares of
- * it, have a post there, or hold shares of a company that holds some.
+ * Whether somebody would gain by what is paid for the company, whoever pays it: they have a part of
+ * it, directly or through other companies, or a post there.
  */
 export function hasInterestIn(w: World, personId: Id, companyId: Id): boolean {
-  const c = w.companies[companyId];
-  if (c === undefined) return false;
-  if ((c.shares[personId] ?? 0) > 0 || holdsPost(w, personId, companyId)) return true;
-  return holdersOf(w, companyId).some(({ holderId }) => (w.companies[holderId]?.shares[personId] ?? 0) > 0);
+  return w.companies[companyId] !== undefined && (holdsPost(w, personId, companyId) || isInvestedIn(w, personId, companyId));
 }
 
 /**

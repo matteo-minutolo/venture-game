@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { addMonths, dayFromIso, isMonthStart } from '../../src/engine/calendar';
-import { issueShares } from '../../src/engine/captable';
+import { issueShares, transferShares } from '../../src/engine/captable';
 import { applyCommand } from '../../src/engine/commands';
 import { loadDataPack } from '../../src/engine/datapack';
 import type { SetbackDef, SetbackEffect, SetbackNeed } from '../../src/engine/datapack';
@@ -22,7 +22,7 @@ import { addPlayer } from '../../src/engine/player';
 import { hash01 } from '../../src/engine/rng';
 import { attentionOf } from '../../src/engine/roles';
 import { openRound } from '../../src/engine/rounds';
-import { deserialize, serialize } from '../../src/engine/save';
+import { deserialize, problemsInSave, serialize } from '../../src/engine/save';
 import { chanceOf, lasting, openCardOf, riskWord, stepSetbacksDay, shownOrder, stepSetbacksMonth, subjectOf, tidySetbacks } from '../../src/engine/setbacks';
 import { appointCeo, hireExec, vacate } from '../../src/engine/team';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
@@ -419,7 +419,7 @@ describe('who decides', () => {
 });
 
 describe('while the card is open', () => {
-  it.each([false, true])('its shares are not traded by who must choose (listed: %s), and in a private one are once they have chosen', (listed) => {
+  it.each([false, true])('its shares are not traded by who must choose (listed: %s), nor once they have chosen', (listed) => {
     const { w, c, player } = led(listed ? { listed, price: 1_00 } : {});
     expect(mayTrade(w, player, c)).toEqual({ ok: true });
     const card = deal(w, c, 'sciopero');
@@ -429,53 +429,8 @@ describe('while the card is open', () => {
       : { c: 'listForSale', companyId: c.id, shares: 1, pricePerShare: 1_00 } as const;
     expect(applyCommand(w, cmd)).toMatchObject({ ok: false, error: 'insiderPeriod' });
     answer(w, card, 0);
-    expect(mayTrade(w, player, c).ok).toBe(!listed);
-  });
-
-  it('nor by who has left with it open, for as long as if they had stayed and not a day longer', () => {
-    const { w, c, player } = led();
-    w.pack.params.setbacks.perYear = 0;
-    w.player!.everHeld[c.id] = w.day;
-    const { deadlineDay } = deal(w, c, 'sciopero');
-    w.day += 3;
-    appointCeo(w, c, mkPerson(w).id, 'resigned');
-    advanceDay(w);
-    expect(w.setbacks).toEqual({});
-    expect(mayTrade(w, player, c)).toMatchObject({ ok: false, why: 'setback', left: true, day: deadlineDay, dayIs: 'exact' });
-    const again = deserialize(serialize(w));
-    expect(mayTrade(again, player, again.companies[c.id]!)).toEqual(mayTrade(w, player, c));
-    w.day = deadlineDay - 1;
-    expect(mayTrade(w, player, c)).toMatchObject({ ok: false, why: 'setback' });
-    w.day = deadlineDay;
-    expect(mayTrade(w, player, c)).toEqual({ ok: true });
-  });
-
-  it('also by who has left the post that had to choose and keeps another there', () => {
-    const { w, c, player } = led();
-    w.pack.params.setbacks.perYear = 0;
-    w.player!.everHeld[c.id] = w.day;
-    vacate(w, c, 'finance', 'resigned');
-    const { deadlineDay } = deal(w, c, 'sciopero');
-    appointCeo(w, c, mkPerson(w).id, 'resigned');
-    hireExec(w, c, 'finance', player, false);
-    advanceDay(w);
-    expect(w.setbacks).toEqual({});
-    expect(mayTrade(w, player, c)).toEqual({ ok: false, why: 'setback', left: true, day: deadlineDay, dayIs: 'exact' });
-    w.day = deadlineDay;
-    expect(mayTrade(w, player, c)).toEqual({ ok: true });
-  });
-
-  it('nor longer by who has answered before leaving, whatever they had left before', () => {
-    const { w, c, player } = led();
-    w.player!.everHeld[c.id] = w.day;
-    const card = deal(w, c, 'sciopero');
-    // They leave one post and keep another, answer, and then leave that too.
-    const seat = { companyId: c.id, companyName: c.name, kind: 'director', area: null, from: 0, to: w.day, major: true } as const;
-    w.careers[player] = [{ ...seat, card: { id: card.id, until: card.deadlineDay } }];
-    w.day += 1;
-    answer(w, card, 0);
-    appointCeo(w, c, mkPerson(w).id, 'resigned');
-    expect(mayTrade(w, player, c)).toEqual({ ok: true });
+    expect(mayTrade(w, player, c)).toMatchObject({ ok: false, why: 'setbackSettled' });
+    expect(applyCommand(w, cmd)).toMatchObject({ ok: false, error: 'insiderPeriod' });
   });
 
   it('a round at a price below what they think: no more than their part, for them and for a company of theirs', () => {
@@ -487,14 +442,21 @@ describe('while the card is open', () => {
     expect([player, theirs.id, other.id].map((id) => mostToSubscribe(w, round, id))).toEqual([null, null, null]);
     round.askedBelow = player;
     expect([player, theirs.id, other.id].map((id) => mostToSubscribe(w, round, id))).toEqual([50_000_00, 50_000_00, null]);
+    // Through another company, or through any number of them, one of which holds the first.
+    const [above, top] = [mkCompany(w), mkCompany(w)];
+    issueShares(w, theirs.id, above.id, 10);
+    issueShares(w, above.id, top.id, 10);
+    issueShares(w, top.id, theirs.id, 10);
     delete theirs.shares[player];
     expect(mostToSubscribe(w, round, theirs.id)).toBeNull();
+    issueShares(w, top.id, player, 10);
+    expect(mostToSubscribe(w, round, theirs.id)).toBe(50_000_00);
   });
 
-  describe('of a listed company, once it is settled', () => {
+  describe.each([true, false])('once it is settled (listed: %s)', (listed) => {
     /** One led by the player with a card on its table, on that day. */
     const on = (iso: string) => {
-      const all = led({ listed: true, price: 1_00 }, [sure({ k: 'growth', monthly: 0.02, months: 3 })]);
+      const all = led(listed ? { listed, price: 1_00 } : {}, [sure({ k: 'growth', monthly: 0.02, months: 3 })]);
       all.w.pack.params.setbacks.perYear = 0;
       all.w.day = dayFromIso(iso);
       all.w.player!.everHeld[all.c.id] = all.w.day;
@@ -516,8 +478,7 @@ describe('while the card is open', () => {
     it('who has answered waits for the next accounts, also in the days in which they could trade', () => {
       const { w, c, player, card } = on('2031-04-05');
       answer(w, card, 0);
-      expect(mayTrade(w, player, c)).toMatchObject({ ok: false, day: dayFromIso('2031-07-01'), dayIs: 'earliest' });
-      expect(applyCommand(w, { c: 'tradeListed', companyId: c.id, side: 'sell', shares: 1 })).toMatchObject({ ok: false, error: 'insiderPeriod' });
+      expect(mayTrade(w, player, c)).toMatchObject({ ok: false, day: dayFromIso('2031-07-01'), dayIs: listed ? 'earliest' : 'exact' });
       boundTo(w, player, c, '2031-07-01');
     });
 
@@ -553,6 +514,17 @@ describe('while the card is open', () => {
       }
     });
 
+    it('and who leaves a small company of which they hold nothing, and would buy', () => {
+      const { w, c, player } = on('2031-04-05');
+      w.player!.everHeld = {};
+      transferShares(w, c.id, player, mkPerson(w).id, 1_000);
+      c.stage = 'seed';
+      appointCeo(w, c, mkPerson(w).id, 'resigned');
+      advanceDay(w);
+      expect(mayTrade(w, player, c).ok).toBe(false);
+      boundTo(w, player, c, '2031-07-01');
+    });
+
     it('nobody else, nor by what a CEO of the game has settled before their eyes', () => {
       const { w, c, player } = on('2031-04-05');
       w.setbacks = {};
@@ -574,6 +546,27 @@ describe('while the card is open', () => {
     answer(w, card, 1);
     expect(priced(c)).toEqual(before);
     expect(trueValuation(w, c)).toBe(value);
+  });
+
+  it('a save with numbers that no card could have left does not open', () => {
+    const { w, c } = led();
+    deal(w, c, 'sciopero');
+    c.effects = [{ from: w.day, until: w.day + 90, growthM: 0.03 }, { from: w.day, until: addMonths(w.day, 12), costs: 1.1 }];
+    expect(problemsInSave(w)).toEqual([]);
+    const spoiled: [string, (w: World, c: Company) => void][] = [
+      ['growthM', (_, x) => (x.effects![0]!.growthM = 1e300)], ['growthM', (_, x) => (x.effects![0]!.growthM = -0.04)],
+      ['costs', (_, x) => (x.effects![1]!.costs = 1e300)], ['costs', (_, x) => (x.effects![1]!.costs = 0.5)],
+      ['until', (_, x) => (x.effects![0]!.until = 1e15)], ['from', (_, x) => (x.effects![0]!.from = -1e15)],
+      ['from', (_, x) => Object.assign(x.effects![0]!, { from: 1e15, until: 1e15 + 30 })],
+      ['deadlineDay', (x) => (Object.values(x.setbacks)[0]!.deadlineDay = 1e15)],
+      ['days', (x) => (x.pack.params.setbacks.days = 1e15)],
+      ['costs', (x) => (x.pack.params.model.long.overtaken.answer.costs = [0, 1])],
+    ];
+    for (const [named, spoil] of spoiled) {
+      const other = structuredClone(w);
+      spoil(other, other.companies[c.id]!);
+      expect(problemsInSave(other).join(), named).toContain(named);
+    }
   });
 
   it('a save with a card that makes no sense is found out', () => {

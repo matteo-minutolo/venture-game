@@ -20,7 +20,7 @@ import { failedLately, hasOpenRound, isRaising, leastTarget, openRound } from '.
 import { candidatesFor, hireExec, mayChangeCourse, setCourse, vacate } from './team';
 import { COURSES } from './types';
 import type {
-  Cents, CommandResult, Company, Course, Delegation, ErrorCode, ExecArea, Id, MandateCommand, MotionKind, Power, PowerBlock, World,
+  Cents, CommandResult, Company, Course, Day, Delegation, ErrorCode, ExecArea, Id, MandateCommand, MotionKind, Power, PowerBlock, Round, World,
 } from './types';
 import { annualProfit } from './valuation';
 import { addWorkNews } from './workIds';
@@ -249,17 +249,37 @@ function chooseCourse(w: World, player: Id, c: Company, course: Course): Command
   return OK;
 }
 
+/** Whether that person thinks today that a share of the company is worth more than that. */
+const isBelow = (w: World, personId: Id, c: Company, pricePerShare: Cents) =>
+  pricePerShare < Math.floor(roundTerms(w, personId, c).estimate);
+
+/** Whether the person has gone on leading the company, or its finance, since that day. */
+function hasStayedSince(c: Company, personId: Id, day: Day): boolean {
+  if (c.ceoId === personId) return c.ceoSinceDay <= day;
+  const { finance } = c.execs;
+  return finance?.personId === personId && finance.sinceDay <= day;
+}
+
+/**
+ * Notes on a round just opened who asked for its price (`payload.askedBy`), on that day, if it gives
+ * something away: it was below what they thought a share was worth when they asked (`payload.wasBelow`),
+ * it is today, or they have left the post they asked with, and nobody can say what they know.
+ */
+export function noteAsked(w: World, c: Company, round: Round, personId: Id, askedDay: Day, wasBelow: boolean): void {
+  if (w.persons[personId] === undefined) return;
+  if (wasBelow || !hasStayedSince(c, personId, askedDay) || isBelow(w, personId, c, round.pricePerShare)) round.askedBelow = personId;
+}
+
 function askForRound(w: World, player: Id, c: Company, targetAmount: Cents, pricePerShare: Cents): CommandResult {
   const block = powerBlock(w, player, c.id, 'round');
   if (block !== null) return refuse(block);
   if (!isPositiveInteger(targetAmount) || !isPositiveInteger(pricePerShare)) return refuse('invalidAmount');
-  const { estimate, price, target } = roundTerms(w, player, c);
+  const { price, target } = roundTerms(w, player, c);
   if (!isWithin(pricePerShare, price) || !isWithin(targetAmount, target) || targetAmount < pricePerShare) return refuse('outOfRange');
-  const askedBelow = pricePerShare < Math.floor(estimate) ? player : undefined;
-  const payload = { targetAmount, pricePerShare, ...(askedBelow !== undefined && { askedBelow }) };
+  const wasBelow = isBelow(w, player, c, pricePerShare);
+  const payload = { targetAmount, pricePerShare, askedBy: player, ...(wasBelow && { wasBelow: 1 }) };
   if (!isPutToOthers(w, c, player, 'capitalIncrease', payload, runwayMonths(w, c) < URGENT_RUNWAY_MONTHS)) {
-    const round = openRound(w, c.id, targetAmount, pricePerShare);
-    if (askedBelow !== undefined) round.askedBelow = askedBelow;
+    noteAsked(w, c, openRound(w, c.id, targetAmount, pricePerShare), player, w.day, wasBelow);
   }
   return OK;
 }

@@ -1060,6 +1060,11 @@ kbd {
   column-gap: 10px;
 }
 
+.packed .table-head,
+.packed .table-row {
+  column-gap: 8px;
+}
+
 /* Text in the cells takes the lines it needs. */
 .tall .table-row > div:has(.listing-notes) {
   white-space: normal;
@@ -3019,9 +3024,12 @@ a.bell {
 }
 
 /* Between many columns there is less room for a wide logo, or the names could not be read. */
+.marked.narrow .mark {
+  margin-right: 5px;
+}
+
 .marked.narrow .mark:not(.mark-square) {
-  width: 30px;
-  margin-right: 6px;
+  width: 28px;
 }
 
 /* The automatic logos, where no real one asks for more room beside them. */

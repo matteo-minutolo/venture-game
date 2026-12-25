@@ -34,7 +34,7 @@ function columnsOf(kind: 'persons' | 'companies'): Column<RankRow, never>[] {
       width: 'minmax(150px, 1fr)',
       cell: (r) =>
         ofCompanies ? (
-          <MarkedLink id={r.id} name={r.name} className="company-link" />
+          <MarkedLink id={r.id} name={r.name} className="company-link" narrow />
         ) : (
           <>
             <PersonLink id={r.id} name={r.name} />

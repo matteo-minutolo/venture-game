@@ -2,7 +2,7 @@
  * The mark of a company next to its name: its logo from the player's file, if it bears a real
  * name, or its initials; the automatic logo if it is the game's own. The one place where marks are drawn.
  */
-import { useEffect } from 'react';
+import { memo, useEffect } from 'react';
 import type { Id } from '../../engine/types';
 import { useLogo } from '../packs';
 import { useStore } from '../store';
@@ -59,7 +59,7 @@ function RealMark({ packId, logo: key, id, name, size }: Props & { packId: strin
   );
 }
 
-/** The automatic logo. Its room is empty until it can be drawn, and stays so if it cannot. */
+/** The automatic logo. Its room is empty until it can be drawn; one the world has forgotten has neither. */
 function InventedMark({ id, size }: Pick<Props, 'id' | 'size'>) {
   const marks = useStore((s) => s.marks);
   const askMark = useStore((s) => s.askMark);
@@ -70,6 +70,7 @@ function InventedMark({ id, size }: Pick<Props, 'id' | 'size'>) {
   }, [known, marks, askMark, id]);
   const Generated = useGeneratedMark();
   const className = useRoom(size);
+  if (marks !== null && known === undefined && id <= marks.upTo) return null;
   return (
     <span className={className} aria-hidden="true">
       {marks !== null && known !== undefined && Generated !== null && (
@@ -87,21 +88,22 @@ interface Props {
   size: Size;
 }
 
-export function CompanyMark({ id, name, size }: Props) {
+export const CompanyMark = memo(function CompanyMark({ id, name, size }: Props) {
   const identities = useStore((s) => s.identities);
   return identities !== null && Object.hasOwn(identities.logos, id)
     ? <RealMark id={id} name={name} size={size} packId={identities.packId} logo={identities.logos[id]!} />
     : <InventedMark id={id} size={size} />;
+});
+
+/** As much room as the mark of a sentence takes. */
+function NoMark() {
+  return <span className={useRoom('text')} aria-hidden="true" />;
 }
 
-/** As much room as a mark takes, so that names and sentences without one stay in line with the others. */
-export function NoMark({ size }: { size: Size }) {
-  return <span className={useRoom(size)} aria-hidden="true" />;
-}
-
-/** Before a piece of news: the mark of its company, or as much room. */
+/** Before a piece of news: the mark of its company, or as much room if it is of none. A company the world has forgotten has neither. */
 export function NewsMark({ id, name }: { id: Id | null; name: string | null }) {
-  return id === null || name === null ? <NoMark size="text" /> : <CompanyMark id={id} name={name} size="text" />;
+  if (id === null) return <NoMark />;
+  return name === null ? null : <CompanyMark id={id} name={name} size="text" />;
 }
 
 /** The name of a company with its mark, as lists show it: it opens its page. */

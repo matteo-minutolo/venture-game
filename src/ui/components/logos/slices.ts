@@ -1,8 +1,12 @@
 /**
  * Work that many parts of a page ask for at once, done a little at a time so that the page never stands still:
- * the first pieces at once, as long as they are quick, and the others in turns of a few milliseconds.
+ * the first pieces at once, as long as they are quick, and the others in turns of a few milliseconds. Never while a list moves.
  */
+import { isMoving, whenStill } from './stillness';
+
 const TURN_MS = 10;
+/** Between two turns, for the page to be drawn. */
+const REST_MS = 16;
 
 interface Job { work(): void; done(): void }
 const waiting = new Set<Job>();
@@ -12,7 +16,7 @@ let isRunning = false;
 
 /** Whether there is still time to do it now, before the page is drawn. */
 export function hasTime(): boolean {
-  return waiting.size === 0 && spent < TURN_MS;
+  return waiting.size === 0 && spent < TURN_MS && !isMoving();
 }
 
 /** Does it now, and counts how long it took. */
@@ -33,12 +37,16 @@ export function soon(work: () => void, done: () => void): () => void {
   waiting.add(job);
   if (!isRunning) {
     isRunning = true;
-    setTimeout(turn);
+    whenStill(turn);
   }
   return () => { waiting.delete(job); };
 }
 
 function turn(): void {
+  if (isMoving()) {
+    whenStill(turn);
+    return;
+  }
   const from = performance.now();
   const made: Job[] = [];
   for (const job of waiting) {
@@ -47,7 +55,7 @@ function turn(): void {
     made.push(job);
     if (performance.now() - from >= TURN_MS) break;
   }
-  if (waiting.size > 0) setTimeout(turn);
+  if (waiting.size > 0) setTimeout(turn, REST_MS);
   else isRunning = false;
   for (const job of made) job.done();
 }

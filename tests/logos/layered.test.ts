@@ -177,6 +177,18 @@ describe('what the editor puts together', () => {
     }
   }, 60_000);
 
+  it('never changes the small form of them, which lists show', () => {
+    // The whole logo may be the same and what is seen of it at the size of a line another: see `small.ts` and `render.ts`.
+    // If this fails, the logos in the lists of games under way have changed.
+    const print = createHash('sha256');
+    for (const sector of [...Object.keys(TASTES), 'nessuno']) for (let i = 0; i < 40; i++) {
+      const logo = generateLogo(11, i, `Alvella${i} Officine`, sector, 1);
+      const { logo: simple, box } = smallForm(logo);
+      print.update(JSON.stringify([simple.elements, box, renderLogo(logo, { size: 20 })]));
+    }
+    expect(print.digest('hex').slice(0, 16)).toBe('e49392d224852555');
+  }, 60_000);
+
   it('keeps drawings that came later out of older games', () => {
     // Choices are kept for each sector: under another name, a sector nobody knows is worked out again.
     const shown = (sector: string) => new Set(Array.from({ length: 300 }, (_, i) => generateLogo(11, i, `Alvella${i} Officine`, sector)).flatMap((l) => l.elements.map((e) => (e.kind === 'symbol' ? e.id : ''))));

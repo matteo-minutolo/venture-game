@@ -122,6 +122,55 @@ test('logos: the whole market scrolls to its end without standing still, and no 
   await drawn(page);
 });
 
+/** The names in view that lose a piece at the edge of their column. */
+const cutNames = (page: Page) => page.evaluate(() => [...document.querySelectorAll('[role=row][data-index] .company-link')].filter((link) => {
+  const ink = document.createRange();
+  ink.selectNodeContents(link);
+  return ink.getBoundingClientRect().right > link.closest('[role=cell]')!.getBoundingClientRect().right + 0.5;
+}).map((link) => link.textContent));
+
+test('logos: at 1280x720 they take no room from the names', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await page.getByTestId('import-file').setInputFiles('tests/fixtures/v2-7c29552.vgsave');
+  await page.getByRole('dialog').getByRole('button', { name: 'Importa' }).click();
+  await page.getByTestId('game').filter({ hasText: 'v2-7c29552' }).getByRole('button', { name: 'v2-7c29552' }).first().click();
+  await expect(page.getByTestId('date')).toBeVisible({ timeout: 60_000 });
+  for (const screen of ['Mercato', 'Operazioni', 'Portafoglio', 'Classifiche']) {
+    await go(page, screen);
+    await drawn(page);
+    // As many as before there were logos.
+    expect(await cutNames(page), screen).toEqual([]);
+  }
+});
+
+test('logos: while the list moves they wait, and come when it rests', async ({ page }) => {
+  test.setTimeout(120_000);
+  await newGame(page, { start: 'large' });
+  await go(page, 'Mercato');
+  await drawn(page);
+  /** Down for a second, a few rows at each frame; then how many of the rows in view have their logo. */
+  const seen = await page.evaluate(async () => {
+    const list = document.querySelector('.table-scroll')!;
+    const from = performance.now();
+    while (performance.now() - from < 1000) {
+      list.scrollTop += 340;
+      await new Promise(requestAnimationFrame);
+    }
+    return document.querySelectorAll('.table-row .mark img').length;
+  });
+  expect(seen).toBe(0);
+  await drawn(page);
+  // Those already drawn are there at once.
+  const again = await page.evaluate(async () => {
+    const list = document.querySelector('.table-scroll')!;
+    list.scrollTop = 0;
+    for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame);
+    return document.querySelectorAll('.table-row .mark img').length;
+  });
+  expect(again).toBeGreaterThan(15);
+});
+
 test('logos: games of every version published before have them', async ({ page }) => {
   test.setTimeout(180_000);
   for (const file of ['v1-eaf46b6', 'v2-7c29552', 'v4-5237c85', 'v5-f7bf1d2', 'v6-f0413f1', 'v7-9e248bf']) {

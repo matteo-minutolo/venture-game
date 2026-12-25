@@ -16,7 +16,21 @@ const TALL_FROM = 30;
 
 export const isWhole = (logo: LayeredLogo, size: number) => size >= WHOLE_FROM && (size * 100) / logo.width >= TALL_FROM;
 
-const keyOf = (logo: LayeredLogo, whole: boolean) => `${whole ? 'w' : 's'}${JSON.stringify(logo)}`;
+const texts = new WeakMap<LayeredLogo, string>();
+function keyOf(logo: LayeredLogo, whole: boolean): string {
+  let text = texts.get(logo);
+  if (text === undefined) texts.set(logo, text = JSON.stringify(logo));
+  return `${whole ? 'w' : 's'}${text}`;
+}
+const dotsOf = (size: number) => Math.round(size * devicePixelRatio);
+const isPainted = (size: number) => canPaint && size < WHOLE_FROM;
+
+/** The picture of a logo if it is already there, at no cost. */
+export function pictureOf(logo: LayeredLogo, size: number): string | null {
+  const key = keyOf(logo, isWhole(logo, size));
+  return (isPainted(size) ? paintedOf(`${dotsOf(size)} ${key}`) : made.get(key)) ?? null;
+}
+
 function draw(key: string, logo: LayeredLogo, whole: boolean): string {
   const { body, box } = renderLogo(logo, { size: whole ? 100 : 20 });
   const side = Math.max(box[2], box[3]);
@@ -50,7 +64,7 @@ interface Props {
 
 /** A layered logo, for lists, tiles and headings. */
 export const LayeredMark = memo(function LayeredMark({ logo, size, label = '', whole }: Props) {
-  const Mark = canPaint && size < WHOLE_FROM ? PaintedMark : PictureMark;
+  const Mark = isPainted(size) ? PaintedMark : PictureMark;
   return <Mark logo={logo} size={size} label={label} whole={whole ?? isWhole(logo, size)} />;
 });
 
@@ -58,7 +72,7 @@ export const LayeredMark = memo(function LayeredMark({ logo, size, label = '', w
 function PaintedMark({ logo, size, label, whole }: Required<Props>) {
   const place = useRef<HTMLSpanElement>(null);
   const [, again] = useReducer((n: number) => n + 1, 0);
-  const dots = Math.round(size * devicePixelRatio);
+  const dots = dotsOf(size);
   const id = useMemo(() => `${dots} ${keyOf(logo, whole)}`, [dots, logo, whole]);
   const painted = paintedOf(id) ?? null;
   const picture = usePicture(logo, whole, place, painted === null);
@@ -71,7 +85,7 @@ function PictureMark({ logo, size, label, whole }: Required<Props>) {
   return <Picture place={place} picture={usePicture(logo, whole, place)} size={size} label={label} />;
 }
 
-function Picture({ place, picture, size, label }: { place: RefObject<HTMLSpanElement | null>; picture: string | null; size: number; label: string }) {
+export function Picture({ place, picture, size, label }: { place?: RefObject<HTMLSpanElement | null>; picture: string | null; size: number; label: string }) {
   // An empty square of the same size meanwhile, so that nothing moves when the drawing comes.
   if (picture === null) return <span ref={place as RefObject<HTMLSpanElement>} className="layered-mark waiting" style={{ width: size, height: size }} role={label === '' ? undefined : 'img'} aria-label={label === '' ? undefined : label} />;
   return (

@@ -4,6 +4,8 @@
  * the screen, dot by dot, which costs a browser next to nothing to show again.
  */
 
+import { isMoving, whenStill } from './stillness';
+
 /** Not in the pages the tests build without a browser, where the pictures are shown as they are. */
 export const canPaint = typeof CanvasRenderingContext2D !== 'undefined';
 
@@ -15,7 +17,7 @@ interface Job { picture: string; dots: number; tell: Set<() => void> }
 /** Those not yet begun and those under way, in order. */
 const jobs = new Map<string, Job>();
 const begun = new Set<string>();
-/** Pictures open at the same moment, and how long each leaves the page alone afterwards: a row that goes by faster is gone before its turn. */
+/** Pictures open at the same moment, and how long each leaves the page alone afterwards. */
 const AT_ONCE = 2;
 const REST_MS = 16;
 
@@ -34,7 +36,15 @@ export function paint(id: string, picture: string, dots: number, done: () => voi
   };
 }
 
+let isPaused = false;
+
 function next(): void {
+  if (isPaused) return;
+  if (isMoving()) {
+    isPaused = true;
+    whenStill(() => { isPaused = false; next(); });
+    return;
+  }
   for (const [id, job] of jobs) {
     if (begun.size >= AT_ONCE) return;
     if (begun.has(id)) continue;

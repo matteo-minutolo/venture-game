@@ -135,7 +135,7 @@ export function Portfolio() {
                 rowAt={(i) => rows[i]}
                 onOpen={(r) => go('company', { companyId: r.companyId })}
                 // One column more than fits at the usual distance on a small screen.
-                layout="dense"
+                layout="packed"
               />
             </>
           )}

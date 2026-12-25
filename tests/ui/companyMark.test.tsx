@@ -185,7 +185,14 @@ describe('a company born while playing', () => {
     rerender(<><CompanyMark id={25} name="Scordata" size="row" /><CompanyMark id={50} name="Chissà" size="text" /></>);
     await settle();
     expect(asked).toEqual([]);
-    expect(container.querySelector('img')).toBeNull();
+    // Neither has a mark, nor an empty place for it.
+    expect(container.childNodes).toHaveLength(0);
+  });
+
+  test('news of one the world has forgotten has no place for a mark; news of no company stays in line', () => {
+    game();
+    const { container } = render(<><NewsMark id={25} name={null} /><NewsMark id={null} name={null} /></>);
+    expect(container.querySelectorAll('.mark')).toHaveLength(1);
   });
 
   test('one shown while the answer for others is on its way is asked for after it', async () => {
@@ -223,6 +230,7 @@ test('a drawing that does not load leaves the name readable, and is asked for ag
     vi.resetModules();
     await act(() => vi.advanceTimersByTimeAsync(20_000));
     expect(container.textContent).toBe('Alfa');
+    expect(container.querySelector('img')).not.toBeNull();
   } finally {
     vi.useRealTimers();
     vi.doUnmock('../../src/ui/components/logos/GeneratedMark');
@@ -303,8 +311,8 @@ describe('where it was missing', () => {
     const past = { kind: 'ceo', area: null, fromIso: '2020-01-01', toIso: '2021-01-01' } as const;
     render(<PastRoles testId="past" roles={[{ ...past, companyId: 20, companyName: 'Alfa' }, { ...past, companyId: null, companyName: 'Sparita' }]} />);
     marked('Alfa');
-    // One the world has forgotten: its name stays in line with the others.
-    expect(within(screen.getByTestId('past')).getByText('Sparita').querySelector('.mark') ?? screen.getByText('Sparita').previousElementSibling).not.toBeNull();
+    // One the world has forgotten has no mark, nor an empty place for it.
+    expect(within(screen.getByTestId('past')).getAllByRole('listitem')[1]!.querySelector('.mark')).toBeNull();
   });
 
   test('what is told of one company in passing', () => {

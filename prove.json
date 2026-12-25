@@ -1,0 +1,9 @@
+{
+  "check": {
+    "parts": [
+      "e2e"
+    ],
+    "path": "e2e/board.spec.ts:147",
+    "repeat": 20
+  }
+}

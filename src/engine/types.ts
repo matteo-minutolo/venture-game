@@ -81,8 +81,8 @@ export interface PastPost {
   /** Whether the company was then listed or established. */
   major: boolean;
   /**
-   * Of the player: a setback waited for their choice there when they left, and until when at most it would have
-   * kept them from trading had they stayed (its deadline). Until that day it still does. Absent otherwise.
+   * Of the player: a setback waited for their choice there when they left, and its deadline. They know of it before
+   * the others, and do not trade until the next quarterly accounts (`mayTrade`). Absent otherwise.
    */
   card?: { id: Id; until: Day };
 }
@@ -281,6 +281,11 @@ export interface Challenge {
   fallen: boolean;
   /** How well the company has answered, 0..1: 0 it does nothing, 1 the fall never comes. */
   answer: number;
+  /**
+   * The same as far as the player can tell, or everybody in a world without one: month by month, from the stars
+   * of who was at the head of the product. Absent if nothing was done (kept by setbacks.ts).
+   */
+  seen?: number;
   /** How much it spends on answering, of the two that are possible; absent if nothing (kept by setbacks.ts). */
   effort?: 1 | 2;
 }
@@ -424,8 +429,8 @@ export interface Motion {
    */
   asked?: { day: Day; course?: number };
   /**
-   * On an item about buying another company: the player has sat on the board while it
-   * was on the table, in person, and so knows of it until
+   * On an item about buying another company: the player has sat on the board, in person, or led
+   * the company while it was on the table, and so knows of it until
    * it is carried out, whatever they have sold since. Absent otherwise.
    */
   playerKnows?: true;
@@ -512,9 +517,9 @@ export interface Round {
   /** Subscribers who ask for a board seat if they lead the round, ascending. */
   seatRequests: Id[];
   /**
-   * Who, leading the company, asked for a price below their own estimate of a share: neither they nor a company
-   * in which they hold shares may put in more than their part. Absent otherwise. It comes from
-   * `payload.askedBelow` of the motion, if the board had to vote.
+   * Who asked for that price, if it was below their own estimate of a share on the day they asked or on the day the
+   * round opened, or if by then they had left the post they asked with (see `noteAsked`): neither they nor a company in which they hold shares, directly or through others, may put in more than their part.
+   * Absent otherwise. Who asked is in `payload.askedBy` of the motion, if others had to vote.
    */
   askedBelow?: Id;
 }

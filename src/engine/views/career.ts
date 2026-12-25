@@ -1,24 +1,85 @@
 /** What the interface reads about the working life of the player, and about whom a post could go to. */
 import { abilityFor } from '../abilities';
 import { isoFromDay } from '../calendar';
-import { fameStars } from '../fame';
-import { jobPreview } from '../jobs';
+import { fameOf, fameStars } from '../fame';
+import { limitsOfPost } from '../inside';
+import { applicationBlock, heldForOffer, incomeM, jobPreview, payFor, resignPreview, REST_DAYS, seatFeeM } from '../jobs';
 import { abilityView } from '../knowledge';
-import { salaryFor } from '../pay';
+import { EXEC_AREAS, salaryFor } from '../pay';
 import { age } from '../people';
+import { taxOn } from '../playerBooks';
 import { attentionCost, focusOf, rolesOf, seatOf } from '../roles';
 import { candidatesFor } from '../team';
 import { fameRankingView, heldSince, mainPostOf, personRef, personView } from '../teamViews';
-import type { Cents, Company, ExecArea, Id, PostRef, Role, World } from '../types';
-import type { CandidateView, CareerView, JobPreviewView, OpenPostFilter, OpenPostView } from '../viewTypes';
-import { stateOf } from './common';
+import type { Cents, Company, ErrorCode, ExecArea, Id, PlayerState, PostRef, Role, World } from '../types';
+import type {
+  ApplicationView, CandidateView, CareerView, JobOfferView, JobPreviewView, OpenPostFilter, OpenPostView, PostPreviewView, ResignView,
+} from '../viewTypes';
+import { REMINDER_DAYS, stateOf } from './common';
+
+/** Fame goes from one star to five. */
+const STARS_OF_FAME = 4;
 
 type Post = ExecArea | 'ceo' | 'director';
 
-/** What the company pays that post a month: nothing for a seat on its board. */
-function payOf(c: Company, { kind, area }: Role): Cents {
+/** What the company pays the player for that post a month: nothing for shares. */
+function payOf(w: World, c: Company, { personId, kind, area }: Role): Cents {
   if (kind === 'ceo') return c.ceoPayM;
-  return kind === 'cLevel' ? (c.execs[area!]?.salaryM ?? 0) : 0;
+  if (kind === 'cLevel') return c.execs[area!]?.salaryM ?? 0;
+  return kind === 'shareholder' ? 0 : seatFeeM(w, c, personId);
+}
+
+const netOf = (w: World, payM: Cents): Cents => payM - taxOn(w, payM);
+
+/** What leaving that post today would cost, in stars of fame that are not rounded: less than half of one is common. */
+function resignView(w: World, obs: Id, { companyId, kind, area }: Role): ResignView | null {
+  const cost = kind === 'shareholder' ? null : resignPreview(w, obs, { companyId, kind, area });
+  if (cost === null) return null;
+  const { leftEarly, resignedInCrisis } = w.pack.params.fame.events;
+  const change = (cost.leftEarly ? leftEarly : 0) + (cost.inCrisis ? resignedInCrisis : 0);
+  return { ...cost, fameLost: STARS_OF_FAME * Math.min(fameOf(w, obs), Math.max(0, -change)) };
+}
+
+/**
+ * How many others would come to that post this month. It takes a seat in that room to hear of them,
+ * and nobody is told who they are. Null for anybody else, and for a chair, which goes to who sits there.
+ */
+function rivalsFor(w: World, c: Company, obs: Id, { kind, area }: PostRef): number | null {
+  if (seatOf(c, obs) === null || (kind !== 'ceo' && kind !== 'cLevel' && kind !== 'director')) return null;
+  return candidatesFor(w, c, kind === 'cLevel' ? area! : kind, obs).filter((id) => id !== obs).length;
+}
+
+/** The offers that wait for an answer, soonest to expire first. */
+function offerViews(w: World, obs: Id, state: PlayerState): JobOfferView[] {
+  return Object.values(state.jobOffers)
+    .sort((a, b) => a.expiresDay - b.expiresDay || a.id - b.id)
+    .flatMap((offer) => {
+      const c = w.companies[offer.companyId];
+      const { id, kind, area, payM, sharesPart, why, expiresDay } = offer;
+      return c === undefined ? [] : [{
+        id, companyId: c.id, companyName: c.name, kind, area, payM, netM: netOf(w, payM), sharesPart, why,
+        expiresIso: isoFromDay(expiresDay), daysLeft: expiresDay - w.day, preview: previewOf(w, obs, offer),
+        sectorId: c.sectorId, stage: c.stage, listed: c.listed, limits: limitsOfPost(c), rivals: rivalsFor(w, c, obs, offer),
+      }];
+    });
+}
+
+/** What the player has asked for, the latest first: with no day for an answer that waits for somebody to go. */
+function applicationViews(w: World, obs: Id, state: PlayerState): ApplicationView[] {
+  return Object.values(state.applications)
+    .sort((a, b) => b.sinceDay - a.sinceDay || b.id - a.id)
+    .flatMap((application) => {
+      const c = w.companies[application.companyId];
+      if (c === undefined) return [];
+      const { id, kind, area, sinceDay, answersDay, refused } = application;
+      return [{
+        id, companyId: c.id, companyName: c.name, kind, area, sinceIso: isoFromDay(sinceDay),
+        answersIso: refused !== undefined || kind === 'ceo' ? null : isoFromDay(answersDay),
+        refused: refused === undefined ? null : { why: refused.why, againIso: isoFromDay(refused.day + REST_DAYS) },
+        // Who leads the company has not gone: to count who would come would say that they are about to.
+        rivals: refused !== undefined || kind === 'ceo' ? null : rivalsFor(w, c, obs, application),
+      }];
+    });
 }
 
 /**
@@ -31,12 +92,13 @@ export function careerView(w: World, obs: Id): CareerView | null {
   const me = state === null ? null : personView(w, obs, obs);
   if (state === null || me === null) return null;
   const ranking = fameRankingView(w, obs, 0);
+  const offers = offerViews(w, obs, state);
   return {
     posts: rolesOf(w, obs).flatMap((role) => {
       const company = w.companies[role.companyId];
       return company === undefined ? [] : [{
         companyId: company.id, companyName: company.name, kind: role.kind, area: role.area, sinceIso: isoFromDay(heldSince(w, role)),
-        attention: attentionCost(w, role), payM: payOf(company, role),
+        attention: attentionCost(w, role), payM: payOf(w, company, role), resign: resignView(w, obs, role),
       }];
     }),
     attention: me.attention,
@@ -52,31 +114,86 @@ export function careerView(w: World, obs: Id): CareerView | null {
       .map(({ day, fame, abilities }) => ({ dateIso: isoFromDay(day), fameStars: fameStars(fame), abilities: abilities.map(fameStars) })),
     schooling: me.schooling,
     pastPosts: me.pastRoles,
-    // STUB Task 17
-    offers: [],
-    applications: [],
-    salaryM: { gross: 0, net: 0, generic: state.salaryM },
-    warnings: [],
+    offers,
+    applications: applicationViews(w, obs, state),
+    salaryM: incomeM(w, obs),
+    warnings: [
+      ...(me.attention > me.attentionLimit ? ['overloaded' as const] : []),
+      ...(offers.some(({ daysLeft }) => daysLeft <= REMINDER_DAYS) ? ['offerExpiring' as const] : []),
+    ],
   };
 }
 
-/** The posts that companies are known to look for somebody for, and that the player could ask for. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- a stub answers without looking
-export function openPostsView(_w: World, _obs: Id, _filter: OpenPostFilter): OpenPostView[] {
-  // STUB Task 17
-  return [];
+/**
+ * Why the player may not ask for that post, as far as they can know: that a free seat is
+ * about to go to somebody is told to the shareholders and to the board, and the others hear of it only by asking.
+ */
+function blockSeen(w: World, c: Company, obs: Id, post: PostRef): ErrorCode | null {
+  const block = applicationBlock(w, obs, post);
+  const isSecret = block === 'postTaken' && post.kind === 'director' && hasEmptySeat(c)
+    && seatOf(c, obs) === null && (c.shares[obs] ?? 0) === 0;
+  return isSecret ? null : block;
 }
 
-/** What a post would change for the player; null for who only watches, and for a company that is no more. */
-export function jobPreviewView(w: World, obs: Id, post: PostRef): JobPreviewView | null {
-  if (stateOf(w, obs) === null || w.companies[post.companyId] === undefined) return null;
-  return { ...jobPreview(w, obs, post), limit: w.pack.params.team.attentionLimit };
+const hasEmptySeat = ({ board }: Company) => board !== null && board.seats.length < board.size;
+
+/** The executives a company of that size has and this one lacks, but for a post it keeps for the player: anybody can see it. */
+function emptyPosts(w: World, c: Company): ExecArea[] {
+  const isTaken = (area: ExecArea) => c.execs[area] !== null || heldForOffer(w, c, area);
+  const taken = EXEC_AREAS.filter(isTaken).length;
+  return taken < w.pack.params.team.postsByStage[c.stage] ? EXEC_AREAS.filter((area) => !isTaken(area)) : [];
 }
 
-/** Whether the observer may name somebody for that post: a director a new CEO, a Chair an independent. */
+/**
+ * The posts that anybody can see are empty, and that the player could ask for, by ascending id of the
+ * company: not whether it has the money to hire, which it does not say. Never the head of a company:
+ * it has one. None in the companies where the player works.
+ */
+export function openPostsView(w: World, obs: Id, filter: OpenPostFilter): OpenPostView[] {
+  if (stateOf(w, obs)?.gameOver ?? true) return [];
+  return w.companyIds.flatMap((companyId) => {
+    const c = w.companies[companyId]!;
+    const posts: PostRef[] = [];
+    if (filter === null || filter === 'cLevel') posts.push(...emptyPosts(w, c).map((area) => ({ companyId, kind: 'cLevel' as const, area })));
+    if ((filter === null || filter === 'director') && hasEmptySeat(c)) posts.push({ companyId, kind: 'director', area: null });
+    return posts.flatMap((post) => {
+      const block = blockSeen(w, c, obs, post);
+      if (block === 'notAllowed') return [];
+      const payM = payFor(w, c, obs, post);
+      return [{
+        companyId, companyName: c.name, sectorId: c.sectorId, stage: c.stage, listed: c.listed, kind: post.kind, area: post.area,
+        payM, netM: netOf(w, payM), block, rivals: rivalsFor(w, c, obs, post),
+      }];
+    });
+  });
+}
+
+const previewOf = (w: World, obs: Id, post: PostRef): JobPreviewView =>
+  ({ ...jobPreview(w, obs, post), limit: w.pack.params.team.attentionLimit });
+
+/** Whether what came from outside is a post at all. */
+const isPost = (post: PostRef | null | undefined): post is PostRef => {
+  if (post == null) return false;
+  if (post.kind === 'cLevel') return EXEC_AREAS.includes(post.area!);
+  return post.area === null && (post.kind === 'ceo' || post.kind === 'chair' || post.kind === 'director');
+};
+
+/** What a post would change for the player, and pay; null for who only watches, and for a company that is no more. */
+export function jobPreviewView(w: World, obs: Id, post: PostRef): PostPreviewView | null {
+  const c = isPost(post) ? w.companies[post.companyId] : undefined;
+  if (stateOf(w, obs) === null || c === undefined) return null;
+  const payM = payFor(w, c, obs, post);
+  return {
+    ...previewOf(w, obs, post), payM, netM: netOf(w, payM), block: blockSeen(w, c, obs, post), limits: limitsOfPost(c),
+    // As for who waits to lead it: there is nothing to run for yet.
+    rivals: post.kind === 'ceo' ? null : rivalsFor(w, c, obs, post),
+  };
+}
+
+/** Whether the observer may name somebody for that post: a director a new CEO, a Chair an independent, whoever leads the company an executive. */
 function hasSay(c: Company, obs: Id, post: Post): boolean {
   if (post === 'ceo') return seatOf(c, obs) !== null;
-  return post === 'director' && c.board?.chairId === obs;
+  return post === 'director' ? c.board?.chairId === obs : c.ceoId === obs;
 }
 
 /**

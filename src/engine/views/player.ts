@@ -7,7 +7,7 @@ import { age } from '../people';
 import { playerEscrow } from '../playerBooks';
 import type { Estimate, Id, PlayerState, World } from '../types';
 import type { CharacterView, Header, OverviewView, PlayerWarning, PortfolioRow } from '../viewTypes';
-import { heldFor, holdingValue, roundsAwaiting, roundViewsAwaiting, stateOf } from './common';
+import { heldFor, holdingValue, roundsAwaiting, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
 import { motionsAwaiting, motionView } from './motions';
 import { newsView } from './news';
 
@@ -36,15 +36,16 @@ function hasNewRules(w: World): boolean {
 
 export function headerView(w: World, obs: Id): Header {
   const pendingRoundIds = roundsAwaiting(w, obs).map((r) => r.id);
+  const pendingOfferIds = Object.values(stateOf(w, obs)?.jobOffers ?? {}).map(({ id }) => id);
+  const pendingSetbackIds = setbacksAwaiting(w, obs).map(({ id }) => id);
   const today = {
     dateIso: isoFromDay(w.day),
     day: w.day,
-    pendingDecisions: motionsAwaiting(w, obs).length + pendingRoundIds.length,
+    pendingDecisions: motionsAwaiting(w, obs).length + pendingRoundIds.length + pendingOfferIds.length + pendingSetbackIds.length,
     pendingRoundIds,
     pendingBidIds: obs === w.playerId ? [...w.attention.bidIds] : [],
-    // STUB Task 17
-    pendingOfferIds: [],
-    pendingSetbackIds: [],
+    pendingOfferIds,
+    pendingSetbackIds,
     gameOver: w.player?.gameOver ?? false,
     ...(hasNewRules(w) && { newRules: true as const }),
   };

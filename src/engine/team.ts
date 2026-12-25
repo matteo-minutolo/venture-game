@@ -7,7 +7,7 @@
  */
 import { abilityFor, abilityOf } from './abilities';
 import { isYearStart, monthsBetween, quarterStart, ymd } from './calendar';
-import { chairCandidate, leaveSeat, syncBoard, wouldSit } from './board';
+import { chairCandidate, leaveSeat, noteTable, syncBoard, wouldSit } from './board';
 import { holdersOf, issueShares } from './captable';
 import { bumpFame, fameOf, leadFame } from './fame';
 import { runwayMonths } from './financials';
@@ -428,6 +428,7 @@ export function appointCeo(
   c.ceoSinceDay = w.day;
   // A board that was voting on whoever led had kept its seats as they were: it follows the shares again.
   if (voidFormerCeoMotions(w, c)) syncBoard(w, c);
+  if (ceo.id === w.playerId) noteTable(w, c);
 
   if (how === 'dismissed') bumpFame(w, outgoing, events.dismissedCeo);
   else if (troubled) bumpFame(w, outgoing, events.resignedInCrisis);

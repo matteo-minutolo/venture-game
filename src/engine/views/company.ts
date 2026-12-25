@@ -13,7 +13,7 @@ import { PUBLIC } from '../types';
 import type { Company, Id, World } from '../types';
 import type { CompanyView, PositionView } from '../viewTypes';
 import { acquirerOf, heldFor, holderOf, listingView, offerView, roundView, rowOf, stateOf } from './common';
-import { askedViews, motionView, proposalsView } from './motions';
+import { asCarriedOut, askedViews, motionView, proposalsView } from './motions';
 import { companyNews, foundersOf } from './news';
 
 /** A holder's valuation of a private company is about this much off, either way. */
@@ -128,6 +128,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
         : pendingMotions(w, c.id)
             // A board is a room: its open items are for who sits there.
             .filter((m) => m.status === 'open' && (m.body === 'assembly' || weightOf(w, m, obs) > 0))
+            .sort(asCarriedOut)
             .map((m) => motionView(w, obs, m)),
     dealFrozen: isDecidingExit(w, c.id),
     canPropose: obs === w.playerId && canPropose(w, c.id, obs),

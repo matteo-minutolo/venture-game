@@ -24,6 +24,13 @@ function openMotionsOf(w: World, obs: Id): Motion[] {
     .filter((m) => m.status === 'open' && weightOf(w, m, obs) > 0);
 }
 
+/**
+ * Soonest voting first; those decided on the same day in the order in which they are then
+ * carried out, which is that of the Chair (`Motion.order`, see `tick.ts`).
+ */
+export const asCarriedOut = (a: Motion, b: Motion) =>
+  a.votingFromDay - b.votingFromDay || a.deadlineDay - b.deadlineDay || a.order - b.order || a.id - b.id;
+
 /** Open votes in which the player has a say and has not said it; none for any other observer. */
 export function motionsAwaiting(w: World, obs: Id): Motion[] {
   return obs === w.playerId ? openMotionsOf(w, obs).filter((m) => awaitsPlayer(w, m)) : [];
@@ -281,7 +288,7 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
   const open = mine.filter((m) => m.body === 'assembly')
     .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id);
   const board = mine.filter((m) => m.body === 'board')
-    .sort((a, b) => a.votingFromDay - b.votingFromDay || a.deadlineDay - b.deadlineDay || a.id - b.id);
+    .sort(asCarriedOut);
   // What a board decided is told to the shareholders too, once it is decided: how it ended, not how it
   // went. To who was a shareholder by then and has been since: a share bought today opens no past.
   const holdsStill = (m: Motion) =>

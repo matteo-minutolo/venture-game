@@ -408,11 +408,12 @@ function surenessAt(level: number): Sureness {
 }
 
 /**
- * `at`: the middle of the range; `upTo`: that of the potential, never less than `at`. Both by
- * half stars. The word is about `at`: how far the player may go is only estimated, for them too.
+ * `range`: the estimate of what they can do today, with equal ends when it is exact; `at`: its
+ * middle; `upTo`: that of the potential, never less than `at`. All by half stars. The word is about `at`: how far the player may go is only estimated, for them too.
  */
 export interface AbilityView {
   ability: Ability;
+  range: StarRange;
   at: number;
   upTo: number;
   sureness: Sureness;
@@ -420,10 +421,11 @@ export interface AbilityView {
 
 export function abilityView(w: World, observerId: Id, personId: Id, ability: Ability): AbilityView {
   const halfway = ({ low, high }: StarRange) => toHalfStars((low + high) / 2);
-  const at = halfway(abilityStars(w, observerId, personId, ability));
+  const range = abilityStars(w, observerId, personId, ability);
+  const at = halfway(range);
   const upTo = Math.max(at, halfway(potentialStars(w, observerId, personId, ability)));
   const sureness = isPlayerThemself(w, observerId, personId) ? 'exact' : surenessAt(lookAt(w, observerId, personId).level);
-  return { ability, at, upTo, sureness };
+  return { ability, range, at, upTo, sureness };
 }
 
 /** The company's quality or how well its CEO leads, as a range of 1 to 5 stars, at least one star wide. */

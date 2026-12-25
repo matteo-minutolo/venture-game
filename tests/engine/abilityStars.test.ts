@@ -18,7 +18,7 @@ import { deserialize } from '../../src/engine/save';
 import { governanceView, personView } from '../../src/engine/teamViews';
 import { ABILITIES, WORLD } from '../../src/engine/types';
 import type { Company, Id, Person, World } from '../../src/engine/types';
-import { companyView } from '../../src/engine/views';
+import { companyView, decisionsView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 import { mkBoard, mkCompany, mkFund, mkPerson, mkTeam, mkWorld, PLAYER, withPlayer } from './helpers';
 
@@ -172,6 +172,31 @@ describe('the five abilities, as others see them', () => {
   });
 });
 
+describe('the range that a view gives', () => {
+  it('is the estimate of the ability of today, and its middle is what is shown', () => {
+    const w = withPlayer('medium');
+    for (let i = 0; i < 100; i++) {
+      const { id } = mkVaried(w, i);
+      const c = ledBy(w, id);
+      if (i % 2 === 1) seat(w, c, w.playerId!);
+      for (const observer of [WORLD, w.playerId!, id]) {
+        for (const ability of ABILITIES) {
+          const { range, at } = abilityView(w, observer, id, ability);
+          expect(range).toEqual(abilityStars(w, observer, id, ability));
+          expect(range.high - range.low).toBeGreaterThanOrEqual(1);
+          expect(at).toBe(Math.round(middle(range) * 2) / 2);
+        }
+      }
+    }
+  });
+
+  it('has equal ends only for what the player can do themself', () => {
+    const w = withPlayer('medium');
+    for (const { range, at } of personView(w, w.playerId!, w.playerId!)!.abilities) expect(range).toEqual({ low: at, high: at });
+    for (const { range } of personView(w, WORLD, w.playerId!)!.abilities) expect(range.high - range.low).toBeGreaterThanOrEqual(1);
+  });
+});
+
 describe('what a post lets one see', () => {
   const YEAR_OF_ACCOUNTS = (w: World) => Array.from({ length: 24 }, (_, i) => ({
     day: w.day - (24 - i) * 30, revenue: 1_000_00 * (i + 1), profit: 10_00 * (i + 1), cash: 0, valuation: 5_000_00,
@@ -228,6 +253,23 @@ describe('what a post lets one see', () => {
     expect(kinds()).toEqual([]);
     addRole(w, { personId: player, companyId: c.id, kind: 'cLevel', area: 'finance', sinceDay: w.day });
     expect(kinds()).toEqual(['liquidation']);
+  });
+
+  it('reads the items of a board in the order in which they are carried out', () => {
+    const w = withPlayer('medium');
+    const player = w.playerId!;
+    const c = ledBy(w, mkPerson(w).id, { stage: 'mature' });
+    mkBoard(w, c, [player, mkPerson(w).id, mkPerson(w).id], player);
+    const [dividend, course, pay] = [
+      openMotion(w, c.id, 'dividend', null, { total: 1_000_00 }, { atNextMeeting: true }),
+      openMotion(w, c.id, 'course', null, { course: 0 }, { atNextMeeting: true }),
+      openMotion(w, c.id, 'ceoPay', null, { payM: 1_000_00 }, { atNextMeeting: true }),
+    ];
+    const ids = () => [companyView(w, player, c.id).openMotions, decisionsView(w, player).board].map((all) => all.map(({ id }) => id));
+    [dividend.order, course.order, pay.order] = [3, 1, 2];
+    expect(ids()).toEqual([[course.id, pay.id, dividend.id], [course.id, pay.id, dividend.id]]);
+    [dividend.order, course.order, pay.order] = [1, 2, 2];
+    expect(ids()).toEqual([[dividend.id, course.id, pay.id], [dividend.id, course.id, pay.id]]);
   });
 
   it('sees the stars of the company and of who works there closely at once, with draws of its own', () => {

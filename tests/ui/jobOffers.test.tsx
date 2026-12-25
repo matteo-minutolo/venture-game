@@ -60,6 +60,7 @@ describe('a job offered', () => {
     expect(text).toContain('Al mese, prima delle tasse€ 6.000');
     expect(text).toContain('Al mese, in tasca€ 4.440');
     expect(text).toContain('Azioni in regalo0,50% dell’azienda');
+    expect(text).toContain('Le azioni si possono vendere dal 3 feb 2031; se te ne vai prima, tornano all’azienda.');
     clean();
   });
 
@@ -212,6 +213,14 @@ describe('an application', () => {
     expect(waiting).toContain('Risponde il 12 feb 2030');
     expect(forTheHead).toContain('Aspetta che chi la guida se ne vada');
     expect(refused).toContain('Ha detto di no: un’altra persona le è sembrata più adatta. Potrai riprovare dal 15 dic 2030.');
+    clean();
+  });
+
+  test('taken back says so, and not that the company said no', async () => {
+    const refused = { why: 'withdrawn', againIso: '2031-02-01' } as const;
+    await career({ ...CAREER, applications: [{ ...APPLICATIONS[0]!, answersIso: null, refused, rivals: null }] });
+    expect(list()[0]).toContain('Hai ritirato la candidatura. Potrai riprovare dal 1 feb 2031.');
+    expect(list()[0]).not.toContain('Ha detto di no');
     clean();
   });
 

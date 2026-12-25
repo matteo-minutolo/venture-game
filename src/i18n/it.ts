@@ -382,6 +382,7 @@ const errors: Record<
   invalidShares: 'Scrivi un numero intero di azioni, per esempio 1.000.',
   insufficientCash: 'Non hai abbastanza soldi in cassa.',
   insufficientShares: 'Non ci sono abbastanza azioni per questa operazione.',
+  sharesLocked: 'Le azioni ricevute con un incarico non si possono vendere nel primo anno: puoi vendere solo le altre.',
   belowMinTicket: 'L’importo è più basso dell’ingresso minimo.',
   roundClosed: 'Questo aumento di capitale è già chiuso.',
   notListed: 'Questa azienda non è quotata in borsa.',
@@ -1114,6 +1115,8 @@ export const it = {
 
     askTotal: '{total} in tutto, per vendere una quota di {stake}.',
     alreadyForSale: 'Puoi mettere in vendita ancora {shares}.',
+    /** Shares that came with a post. */
+    locked: '{shares} ricevute con l’incarico: si possono vendere dal {date}. Se te ne vai prima, tornano all’azienda.',
     listNote:
       'Ogni settimana le guardano solo pochi investitori, che vogliono uno sconto. Può volerci molto tempo, e può darsi che nessuno compri mai.',
     list: 'Metti in vendita',
@@ -1292,6 +1295,10 @@ export const it = {
       all: 'Tutte',
       tooMany: '{name} ne compra al massimo {shares}.',
       onlyFree: 'Puoi venderne {free}: le altre che hai sono in vendita. Per darle a {name}, ritira prima la messa in vendita.',
+      /** Where some may not be sold yet: how many can, then why not the others. */
+      canSell: 'Puoi venderne {free}.',
+      canSellNone: 'Oggi non puoi venderne nessuna.',
+      forSale: '{shares} in vendita: per darle a {name}, ritira prima la messa in vendita.',
       noneFree: 'Tutte le tue azioni di {company} sono in vendita: per darle a {name}, ritira prima la messa in vendita.',
       proceeds: 'Incasso',
       left: 'Azioni che ti restano',

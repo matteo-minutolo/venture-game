@@ -24,7 +24,7 @@ const WAITING = { ...HEADER, day: 1, pendingBidIds: [7, 8] };
 function bid(change: Partial<BidView> = {}): BidView {
   return {
     id: 7, companyId: 20, companyName: 'Alfa', buyerId: 30, buyerName: 'Fondo Uno', shares: 1_000, free: 1_000,
-    held: 4_000, cost: 40_000_00, lossCarry: 0, heldSinceIso: '2025-01-01', heldDays: 730, dividends: 0, costDays: 730,
+    held: 4_000, cost: 40_000_00, lossCarry: 0, heldSinceIso: '2025-01-01', heldDays: 730, dividends: 0, costDays: 730, locked: null,
     sharesOutstanding: 40_000, pricePerShare: 12_00,
     estimate: { low: 9_00, high: 11_00, exact: false }, verdict: 'above', expiresIso: '2027-01-15', daysLeft: 14,
     ...change,
@@ -80,6 +80,27 @@ test('the bids received are listed with their terms, next to what the player thi
   }
   expect(within(row).getByRole('button', { name: 'Accetta l’offerta di Fondo Uno per Alfa' }).textContent).toBe('Accetta');
   expect(within(row).getByRole('button', { name: 'Rifiuta l’offerta di Fondo Uno per Alfa' }).textContent).toBe('Rifiuta');
+});
+
+test('shares that cannot be sold yet are not said to be up for sale', async () => {
+  const locked = { shares: 3_500, untilIso: '2027-09-01' };
+  FakeWorker.answers.deals = { ...NOTHING, bids: [bid({ free: 500, locked })] };
+  await play('deals');
+  await press('Offerte ricevute (1)');
+  await press('Accetta l’offerta di Fondo Uno per Alfa');
+  const text = screen.getByRole('dialog').textContent;
+  expect(text).toContain('Puoi venderne 500. 3.500 azioni ricevute con l’incarico: si possono vendere dal 1 set 2027.');
+  expect(text).not.toContain('in vendita');
+});
+
+test('of shares partly up for sale and partly not to be sold yet, both are said', async () => {
+  FakeWorker.answers.deals = { ...NOTHING, bids: [bid({ free: 0, locked: { shares: 3_000, untilIso: '2027-09-01' } })] };
+  await play('deals');
+  await press('Offerte ricevute (1)');
+  await press('Accetta l’offerta di Fondo Uno per Alfa');
+  expect(screen.getByRole('dialog').textContent).toContain(
+    'Oggi non puoi venderne nessuna. 1.000 azioni in vendita: per darle a Fondo Uno, ritira prima la messa in vendita. 3.000 azioni ricevute',
+  );
 });
 
 /** The figures of a card, by their names. */
@@ -153,7 +174,7 @@ test('dividends received are shown apart, and a gain that past losses cover says
 });
 
 test('no yearly return is made up for shares bought before the game kept the day, or too lately', async () => {
-  FakeWorker.answers.deals = { ...NOTHING, bids: [bid({ costDays: null }), bid({ id: 8, costDays: 40, heldDays: 40 })] };
+  FakeWorker.answers.deals = { ...NOTHING, bids: [bid({ costDays: null }), bid({ id: 8, costDays: 40, locked: null, heldDays: 40 })] };
   await play('deals');
   await press('Offerte ricevute (2)');
   const [old, late] = screen.getAllByTestId('bid-row');

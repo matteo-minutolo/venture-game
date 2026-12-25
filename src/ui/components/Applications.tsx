@@ -112,8 +112,14 @@ export function ApplyButton({ name, describedBy, disabled, onDone, ...asked }: A
   );
 }
 
+/** Why nothing more can be asked of a company, and until when; the page of the company says who it is that said no. */
+export function refusedText({ why, againIso }: NonNullable<ApplicationView['refused']>, saidNo: string): string {
+  const date = fmtDate(againIso);
+  return why === 'withdrawn' ? fill(t.applications.takenBack, { date }) : fill(saidNo, { why: t.refusedWhy[why], date });
+}
+
 function stateOf({ answersIso, refused }: ApplicationView): string {
-  if (refused !== null) return fill(t.applications.refused, { why: t.refusedWhy[refused.why], date: fmtDate(refused.againIso) });
+  if (refused !== null) return refusedText(refused, t.applications.refused);
   return answersIso === null ? t.applications.waits : fill(t.applications.answers, { date: fmtDate(answersIso) });
 }
 

@@ -72,9 +72,9 @@
         "bad": "La voce continua a girare, e qualche cliente rimanda gli ordini per prudenza."
       },
       {
-        "label": "Chiedi ai soci di cercare un compratore",
-        "good": "I soci cominciano a cercare. L’interesse fa buona pubblicità, e i clienti aumentano.",
-        "bad": "I soci cominciano a cercare, ma l’incertezza pesa: chi lavora si distrae e i clienti aspettano."
+        "label": "Chiedi ai soci se vogliono vendere",
+        "good": "Vendere o no spetta ai soci. Intanto l’interesse fa buona pubblicità, e i clienti aumentano.",
+        "bad": "Vendere o no spetta ai soci. Intanto l’incertezza pesa: chi lavora si distrae e i clienti aspettano."
       }
     ]
   },

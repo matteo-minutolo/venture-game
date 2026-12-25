@@ -10,7 +10,7 @@ import { useRememberedFlag } from '../useRemembered';
 import { useSaidToday } from '../useSaidToday';
 import { useSimQuery } from '../useSimQuery';
 import { canGrow } from './Abilities';
-import { ApplyButton } from './Applications';
+import { ApplyButton, refusedText } from './Applications';
 import { Link } from './Link';
 import { Fact, Panel } from './Panel';
 import { PersonLink } from './PersonLink';
@@ -79,7 +79,7 @@ function Contact({ career, companyId }: { career: CareerView; companyId: Id }) {
   return (
     <p className="gov-contact">
       {refused !== null
-        ? fill(jobs.apply.saidNo, { why: jobs.refusedWhy[refused.why], date: fmtDate(refused.againIso) })
+        ? refusedText(refused, jobs.apply.saidNo)
         : answersIso === null ? jobs.apply.askedHead
           : fill(jobs.apply.asked, { role: roleText(application), date: fmtDate(answersIso) })}
     </p>

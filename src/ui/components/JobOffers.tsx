@@ -138,6 +138,9 @@ function OfferCard({ offer, career, isUrgent, onDone }: {
               </Fact>
             )}
           </dl>
+          {offer.sharesLockedUntilIso !== null && (
+            <p className="quiet">{fill(t.sharesLocked, { date: fmtDate(offer.sharesLockedUntilIso) })}</p>
+          )}
           {salary !== null && <p className="quiet">{salary}</p>}
         </Part>
         <Part title={t.attention}>

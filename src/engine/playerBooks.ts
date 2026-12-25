@@ -10,7 +10,7 @@ import { addNews } from './news';
 import { onRealisedGain } from './success';
 import { WORLD } from './types';
 import { addWorkNews } from './workIds';
-import type { Cents, Company, ExecArea, Id, LeaveHow, News, NewsKind, PlayerState, PostRef, World } from './types';
+import type { Cents, Company, Day, ExecArea, Id, LeaveHow, News, NewsKind, PlayerState, PostRef, World } from './types';
 import { cancelListing, sharesForSale } from './pending';
 import { companyOf, mulDiv } from './util';
 
@@ -56,6 +56,35 @@ export function onPlayerGrant(w: World, holderId: Id, companyId: Id): void {
   if (player?.id === holderId) player.state.everHeld[companyId] ??= w.day;
 }
 
+/** The shares the company has given the player with a post and they still have, oldest first; empty in a world without a player. */
+const givenTo = (w: World, c: Company): Company['grants'] => (w.playerId === null ? [] : c.grants.filter(({ to }) => to === w.playerId));
+
+const inAll = (grants: Company['grants']) => grants.reduce((sum, { shares }) => sum + shares, 0);
+
+/** Of those shares, the ones that are not wholly theirs yet: given less than `jobs.earlyLeaveDays` ago, by a company that is still private. */
+export function unvested(w: World, c: Company): Company['grants'] {
+  return c.listed ? [] : givenTo(w, c).filter(({ day }) => w.day - day < w.pack.params.jobs.earlyLeaveDays);
+}
+
+/**
+ * The shares of the company that the player may not sell or offer yet, because they came with a post, also
+ * if they have lost it since, and the first day on which all of them are free; null if there are none. They
+ * follow those of everybody when the whole company is sold, or listed.
+ */
+export function lockedShares(w: World, c: Company): { shares: number; until: Day } | null {
+  const grants = unvested(w, c);
+  const shares = Math.min(inAll(grants), c.shares[w.playerId!] ?? 0);
+  return shares === 0 ? null : { shares, until: Math.max(...grants.map(({ day }) => day)) + w.pack.params.jobs.earlyLeaveDays };
+}
+
+/** Why the player may not sell or offer that many shares of a private company today, whatever its price; null if they may. */
+export function saleBlock(w: World, c: Company, shares: number): 'insufficientShares' | 'sharesLocked' | null {
+  // Shares up for sale are promised to whoever takes them at that price.
+  const theirs = (c.shares[w.playerId!] ?? 0) - sharesForSale(w, c.id);
+  if (shares > theirs) return 'insufficientShares';
+  return shares > theirs - (lockedShares(w, c)?.shares ?? 0) ? 'sharesLocked' : null;
+}
+
 /**
  * The player gives back shares they had been given with a post. They had cost nothing: what was paid for
  * the others stays their cost, and is lost only if none are left.
@@ -88,6 +117,18 @@ export function reportPostLost(w: World, c: Company, post: { kind: PostRef['kind
   tellOfWork(w, 'postLost', c.id, { ...postData(post), how });
 }
 
+/** That many of the shares that came with a post are the player's no more. */
+function forgetGiven(w: World, c: Company, shares: number): void {
+  if (shares === 0) return;
+  let left = shares;
+  c.grants = c.grants.flatMap((grant) => {
+    if (grant.to !== w.playerId || left === 0) return [grant];
+    const gone = Math.min(left, grant.shares);
+    left -= gone;
+    return gone === grant.shares ? [] : [{ ...grant, shares: grant.shares - gone }];
+  });
+}
+
 /**
  * Settles shares of the player that are about to leave them, already paid for:
  * their part of the cost goes, a loss is carried forward, and a gain is taxed
@@ -105,9 +146,19 @@ export function realise(w: World, companyId: Id, sharesSold: number, proceeds: C
   const basis = state.costBasis[companyId] ?? 0;
   const cost = mulDiv(basis, sharesSold, held).quotient;
   const since = state.costDay[companyId];
-  if (buyerId !== null) {
-    onRealisedGain(w, { personId: player.id, companyId, buyerId, cost, proceeds, heldDays: since === undefined ? null : w.day - since });
+  // Those they have bought go first, and those that came with a post after them, oldest first.
+  const company = companyOf(w, companyId);
+  const bought = Math.max(0, held - inAll(givenTo(w, company)));
+  const boughtSold = Math.min(sharesSold, bought);
+  if (buyerId !== null && boughtSold > 0) {
+    // It takes money put in to succeed as an investor: what was given counts for nothing.
+    onRealisedGain(w, {
+      personId: player.id, companyId, buyerId,
+      cost: mulDiv(basis, boughtSold, bought).quotient, proceeds: mulDiv(proceeds, boughtSold, sharesSold).quotient,
+      heldDays: since === undefined ? null : w.day - since,
+    });
   }
+  forgetGiven(w, company, sharesSold - boughtSold);
   if (sharesSold === held) {
     delete state.costBasis[companyId];
     delete state.costDay[companyId];

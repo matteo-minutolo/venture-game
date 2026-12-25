@@ -121,6 +121,19 @@ describe('the words', () => {
     expect(new Set(everyLine).size).toBe(everyLine.length);
   });
 
+  it('say of a sale only what is sure: that it is for the shareholders to say', () => {
+    const asks = setbacks.flatMap(({ id, options }) => options.flatMap((option, i) =>
+      ([...option.always, ...option.good, ...option.bad].some(({ k }) => k === 'seekSale') ? [texts[id]!.options[i]!] : [])));
+    expect(asks.length).toBeGreaterThan(0);
+    for (const { label, good, bad } of asks) {
+      expect(label).toMatch(/^Chiedi ai soci se/);
+      for (const line of [good, bad]) {
+        expect(line).toMatch(/spetta ai soci/);
+        expect(line).not.toMatch(/cerca/);
+      }
+    }
+  });
+
   it('name the company and the executive where asked, and leave nothing in braces', () => {
     for (const { id } of setbacks) {
       const text = JSON.stringify(setbackText(id, { company: 'Fonderie Alba', executive: 'Rosa Neri' }));

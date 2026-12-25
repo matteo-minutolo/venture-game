@@ -11,10 +11,11 @@ import { dayFromIso } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { deferItem, isBoardVoting, openMotion } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
-import { accessOf } from '../../src/engine/knowledge';
+import { abilityView, accessOf, stars } from '../../src/engine/knowledge';
 import { transfer } from '../../src/engine/ledger';
+import { hash01 } from '../../src/engine/rng';
 import { addRole } from '../../src/engine/roles';
-import { WORLD } from '../../src/engine/types';
+import { ABILITIES, WORLD } from '../../src/engine/types';
 import type { Command, Company, Id, MotionKind, World } from '../../src/engine/types';
 import { createSimHandler } from '../../src/worker/handler';
 import type { FromWorker } from '../../src/worker/protocol';
@@ -44,9 +45,10 @@ function company(w: World, founderPart: number, holders: [Id, number][] = [], ov
  * A mature company with a profit, of which the player holds `part` and no seat, and a
  * smaller one its board may want to buy, of which the player holds a tenth. With
  * `hidden`, the board of the first has an item of that kind in that state; with `works`,
- * the player runs its finance.
+ * the player runs its finance; with `listed` it is on the market; with `left` the player sat on
+ * its board until two days ago, before the item.
  */
-function world(part: number, hidden: { kind: Kind; state: State } | null, works = false) {
+function world(part: number, hidden: { kind: Kind; state: State } | null, { works = false, listed = false, left = false } = {}) {
   const w = withPlayer('large');
   w.pack.params.lifestyles = [0, 0, 0];
   w.day = dayFromIso('2027-02-10');
@@ -59,6 +61,7 @@ function world(part: number, hidden: { kind: Kind; state: State } | null, works 
   }));
   const { c, founder } = company(w, 0.6, holders, {
     stage: 'mature', course: 'profit', costsM: 50_000_00, revenueM: 100_000_00, history,
+    ...(listed && { listed: true, price: 40_00 }),
   });
   c.courseSinceDay = w.day - 400;
   transfer(w, WORLD, c.id, 10_000_000_00, 'seed');
@@ -71,6 +74,10 @@ function world(part: number, hidden: { kind: Kind; state: State } | null, works 
     c.execs.finance = { personId: player, sinceDay: w.day, salaryM: 0 };
     addRole(w, { personId: player, companyId: c.id, kind: 'cLevel', area: 'finance', sinceDay: w.day });
     expect(accessOf(w, player, c)).toBe('insider');
+  }
+  if (left) {
+    const post = { companyId: c.id, companyName: c.name, kind: 'director', area: null, from: w.day - 90, to: w.day - 2, major: true } as const;
+    w.careers[player] = [post];
   }
   // A fifth of the company is a seat: below it the player is outside the room.
   expect(seatsOf(c, player)).toBe((c.shares[player] ?? 0) >= c.sharesOutstanding / 5 ? 1 : 0);
@@ -108,7 +115,8 @@ function questions({ c, founder, fund, target, player }: ReturnType<typeof world
     ['rankings', ['persons', 50]], ['rankings', ['companies', 50]],
     ['portfolio', []], ['deals', []], ['decisions', []], ['character', []], ['overview', []], ['rules', []],
     ['person', [founder]], ['person', [player]], ['person', [c.board!.seats[0]!.personId]],
-    ['fameRanking', [50]],
+    ['fameRanking', [50]], ['career', []],
+    ...(['ceo', 'director', 'finance', 'operations', 'commercial', 'product'] as const).map((post) => ['candidates', [c.id, post]] as [string, unknown[]]),
     // Invented deals: a fifth more, all the founder has, most of the fund's, a sale of everything.
     deal(20_000, founder), deal(c.shares[founder]!, founder), deal(20_000, fund),
     ...(held > 0 ? [deal(-held, fund), deal(-held, null)] : []),
@@ -123,6 +131,12 @@ function attempts({ c, founder, fund, target }: ReturnType<typeof world>): Comma
     { c: 'offerBuyPrivate', companyId: target.id, sellerId: target.ceoId, shares: 1_000, pricePerShare: 1_00 },
     { c: 'listForSale', companyId: c.id, shares: 100, pricePerShare: 1_000_00 },
     { c: 'listForSale', companyId: target.id, shares: 100, pricePerShare: 1_000_00 },
+    { c: 'tradeListed', companyId: c.id, side: 'buy', shares: 10 },
+    { c: 'tradeListed', companyId: c.id, side: 'sell', shares: 10 },
+    { c: 'standForChair', companyId: c.id },
+    { c: 'leaveSeat', companyId: c.id, what: 'seat' },
+    { c: 'leaveSeat', companyId: c.id, what: 'chair' },
+    { c: 'orderItems', companyId: c.id, motionIds: [] },
     { c: 'proposeCourse', companyId: c.id, course: 'growth' },
     { c: 'proposeCourse', companyId: c.id, course: 'balance' },
     { c: 'proposeCourse', companyId: c.id, course: 'profit' },
@@ -194,17 +208,37 @@ describe('a board that has something on its table, seen by a shareholder who doe
     });
   }
 
-  it('stays in the room for who works there without a seat: a post opens the accounts, not the board', { timeout: 120_000 }, () => {
-    for (const part of [0, 0.02]) {
-      const plain = heard(world(part, null, true));
-      for (const kind of KINDS) {
-        for (const state of STATES.filter((x) => canBe(kind, x))) {
-          const other = heard(world(part, { kind, state }, true));
-          expect(other.length, `${kind}, ${state}`).toBe(plain.length);
-          other.forEach((m, i) => expect(m, `${kind}, ${state}: message ${i}`).toBe(plain[i]));
-        }
+  /** In every state an item can be in, whoever asks as those options say hears what they would without it. */
+  function hearsNothing(part: number, options: Parameters<typeof world>[2]): FromWorker[] {
+    const plain = heard(world(part, null, options));
+    for (const kind of KINDS) {
+      for (const state of STATES.filter((x) => canBe(kind, x))) {
+        const other = heard(world(part, { kind, state }, options));
+        expect(other.length, `${kind}, ${state}`).toBe(plain.length);
+        other.forEach((m, i) => expect(m, `${kind}, ${state}: message ${i}`).toBe(plain[i]));
       }
     }
+    return plain.map((m) => JSON.parse(m) as FromWorker);
+  }
+
+  it('stays in the room for who works there without a seat: a post opens the accounts, not the board', { timeout: 120_000 }, () => {
+    for (const part of [0, 0.02]) hearsNothing(part, { works: true });
+  });
+
+  it('is not told by why shares of a listed company may not be traded, to who works there or has just left the board', { timeout: 120_000 }, () => {
+    for (const options of [{ works: true }, { left: true }]) {
+      const answers = hearsNothing(0.02, { ...options, listed: true });
+      // In February the block is there, and is told: always for the same reason.
+      expect(JSON.stringify(answers)).toContain('"tradingBlock":{"why":"quarter","untilIso":"2027-04-01"}');
+      expect(JSON.stringify(answers)).toContain('"insiderPeriod"');
+    }
+  });
+
+  it('is no reason for a shareholder to be told of a block: they have none', { timeout: 120_000 }, () => {
+    const answers = JSON.stringify(hearsNothing(0.02, { listed: true }));
+    expect(answers).not.toContain('insiderPeriod');
+    expect(answers).not.toMatch(/"tradingBlock":\{/);
+    expect(answers).not.toMatch(/"inside":\{/);
   });
 
   it('is seen by who sits there: the same comparison tells the two worlds apart', () => {
@@ -217,4 +251,78 @@ describe('a board that has something on its table, seen by a shareholder who doe
     expect(seen![first]).toContain('"pendingDecisions":1');
     expect(plain![first]).toContain('"pendingDecisions":0');
   });
+});
+
+describe('what is hidden of people and of a company', () => {
+  /** Everything the player can ask of a world where they sit on the board, chair it or only hold shares. */
+  const asked = (setup: ReturnType<typeof world>): string[] => {
+    const sent: FromWorker[] = [];
+    const handler = createSimHandler((m) => sent.push(m));
+    handler.handle({ t: 'load', world: setup.w });
+    expect(sent.find((m) => m.t === 'loadError')).toBeUndefined();
+    const everybody = Object.keys(setup.w.persons).map((id) => ['person', [Number(id)]] as [string, unknown[]]);
+    [...questions(setup), ...everybody].forEach(([q, args], rid) => handler.handle({ t: 'query', rid, q, args }));
+    expect(sent.filter((m) => m.t === 'reply' && !m.ok)).toEqual([]);
+    return sent.map((m) => JSON.stringify(m));
+  };
+
+  /** Moves each of those truths as far as it goes, up to a tenth, without changing what the player or the public makes of it. */
+  function moveTruths({ w, c, target, player }: ReturnType<typeof world>): number {
+    let moved = 0;
+    const shift = (set: (by: number) => void, estimates: () => unknown) => {
+      const before = JSON.stringify(estimates());
+      for (const by of [0.1, -0.1, 0.05, -0.05, 0.02, -0.02, 0]) {
+        set(by);
+        if (JSON.stringify(estimates()) !== before) continue;
+        moved += Math.abs(by);
+        return;
+      }
+    };
+    const eyes = [player, WORLD];
+    for (const person of Object.values(w.persons)) {
+      // The player knows their own.
+      if (person.id === player || person.abilities === undefined) continue;
+      const { abilities } = person;
+      ABILITIES.forEach((ability, i) => {
+        const [now, max] = [abilities[i]!, abilities[ABILITIES.length + i]!];
+        const seen = () => eyes.map((id) => abilityView(w, id, person.id, ability));
+        const ten = (x: number) => Math.round(x * 10_000) / 10_000;
+        shift((by) => (abilities[ABILITIES.length + i] = ten(Math.min(1, Math.max(now, max + by)))), seen);
+        const top = abilities[ABILITIES.length + i]!;
+        shift((by) => (abilities[i] = ten(Math.min(top, Math.max(0, now + by)))), seen);
+      });
+    }
+    for (const one of [c, target]) {
+      const { quality } = one;
+      shift((by) => (one.quality = quality + by), () => eyes.map((id) => stars(w, id, one, 'quality')));
+      one.polish += 0.01;
+    }
+    Object.assign(c.challenge ?? {}, { fallsOn: w.day + 700, endsOn: w.day + 1_900, keep: 0.75, answer: 0.6 });
+    return moved;
+  }
+
+  // 0.4 of the shares issued after the founder's are a third of the company, and a seat.
+  for (const [who, part, options] of [
+    ['holds shares', 0.02, {}], ['sits on the board', 0.4, {}], ['sits on the board of a listed company', 0.4, { listed: true }],
+    ['works there', 0.02, { works: true }],
+  ] as const) {
+    it(`is in no answer to who ${who}: the same estimates, the same answers`, { timeout: 120_000 }, () => {
+      const [before, after] = [world(part, null, options), world(part, null, options)];
+      for (const { w, c } of [before, after]) {
+        // People differ, and one of the companies may be overtaken.
+        for (const person of Object.values(w.persons)) {
+          if (person.id === w.playerId) continue;
+          const at = (k: number) => Math.round(10_000 * (0.1 + 0.6 * hash01(77, person.id, k))) / 10_000;
+          person.abilities = [...ABILITIES.map((_, i) => at(i)), ...ABILITIES.map((_, i) => at(i) + 0.2)];
+          person.abilities = person.abilities.map((x) => Math.round(10_000 * x) / 10_000);
+        }
+        c.challenge = { sinceDay: w.day - 100, fallsOn: w.day + 400, endsOn: w.day + 1_300, keep: 0.5, fallen: false, answer: 0 };
+      }
+      const moved = moveTruths(after);
+      expect(moved).toBeGreaterThan(1);
+      const [plain, other] = [asked(before), asked(after)];
+      expect(plain.join()).toContain(part === 0.02 && !('works' in options) ? '"inside":null' : '"inside":{"quality"');
+      other.forEach((m, i) => expect(m, `message ${i}`).toBe(plain[i]));
+    });
+  }
 });

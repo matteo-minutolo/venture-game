@@ -6,6 +6,7 @@
  */
 import { hasInterestIn, isDecidingExit, noteDecision, openMotion, pendingMotions } from './governance';
 import { runwayMonths } from './financials';
+import { founderLock } from './founded';
 import { aiEstimateValue } from './investors';
 import { heldForOffer } from './jobs';
 import { balance } from './ledger';
@@ -106,6 +107,7 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
       if (rejectedLately(w, c.id, 'acquire')) return 'cooldown';
       return balance(w, c.id) > dividendReserve(w, c) ? null : 'noCash';
     case 'seekSale':
+      if (founderLock(w, c) !== null && personId === w.playerId) return 'cooldown';
       if (c.listed || c.sharesOutstanding === 0) return 'notReady';
       if (isPending(w, c, 'seekSale') || isDecidingExit(w, c.id) || (c.seekingSaleUntil !== null && c.seekingSaleUntil > w.day)) return 'pending';
       return rejectedLately(w, c.id, 'seekSale') ? 'cooldown' : null;

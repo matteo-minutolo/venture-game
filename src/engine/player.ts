@@ -10,6 +10,7 @@ import { isYearStart } from './calendar';
 import { companiesOf, isFounder, transferShares } from './captable';
 import { meet } from './careers';
 import type { Start } from './datapack';
+import { holdsLockedGift } from './founded';
 import { isDecidingExit } from './governance';
 import { mayTrade, mostToSubscribe } from './inside';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
@@ -182,6 +183,7 @@ export function offerBuyPrivate(
   if (isDecidingExit(w, companyId)) return refuse('notAllowed');
   if (knowsOfBidFor(w, companyId)) return refuse('purchaseKnown');
   if (isBound(w, player, companyId)) return refuse('insiderPeriod');
+  if (holdsLockedGift(w, company, sellerId)) return refuse('sharesLocked');
   const isOpen = Object.values(state.offers).some(
     (o) => o.companyId === companyId && o.sellerId === sellerId,
   );
@@ -224,7 +226,7 @@ function sellerAccepts(w: World, offer: BuyOffer): boolean {
   const { companyId, sellerId, shares, pricePerShare } = offer;
   const company = companyOf(w, companyId);
   const held = company.shares[sellerId] ?? 0;
-  if (held < shares) return false;
+  if (held < shares || holdsLockedGift(w, company, sellerId)) return false;
   const left = held - shares;
   if (isFounder(w, company, sellerId) && left * FOUNDER_PART < company.sharesOutstanding) {
     return false;

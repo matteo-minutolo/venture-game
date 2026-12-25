@@ -3,7 +3,7 @@
  * modules that sell shares to the player or pay them call in here, so that
  * player.ts can build on those modules without a cycle.
  */
-import { foundedOf, trimPool } from './founded';
+import { founderLock, foundedOf, trimPool } from './founded';
 import { returnShares, transferShares } from './captable';
 import { meet, meetThoseOf } from './careers';
 import { balance, transfer } from './ledger';
@@ -68,14 +68,18 @@ export function unvested(w: World, c: Company): Company['grants'] {
 }
 
 /**
- * The shares of the company that the player may not sell or offer yet, because they came with a post, also
- * if they have lost it since, and the first day on which all of them are free; null if there are none. They
+ * The shares of the company that the player may not sell or offer yet, because they founded it, which holds for all
+ * of theirs, or because they came with a post, also if they have lost it since; and the first day on which all of them are free; null if there are none. They
  * follow those of everybody when the whole company is sold, or listed.
  */
 export function lockedShares(w: World, c: Company): { why: 'post' | 'founder'; shares: number; until: Day } | null {
   const grants = unvested(w, c);
-  const shares = Math.min(inAll(grants), c.shares[w.playerId!] ?? 0);
-  return shares === 0 ? null : { why: 'post', shares, until: Math.max(...grants.map(({ day }) => day)) + w.pack.params.jobs.earlyLeaveDays };
+  const held = c.shares[w.playerId!] ?? 0;
+  const given = Math.min(inAll(grants), held);
+  const until = Math.max(...grants.map(({ day }) => day)) + w.pack.params.jobs.earlyLeaveDays;
+  const lock = founderLock(w, c);
+  if (lock !== null && held > 0) return { why: 'founder', shares: held, until: Math.max(lock.until, until) };
+  return given === 0 ? null : { why: 'post', shares: given, until };
 }
 
 /** Why the player may not sell or offer that many shares of a private company today, whatever its price; null if they may. */
@@ -92,15 +96,37 @@ export function saleBlock(w: World, c: Company, shares: number): 'insufficientSh
  * the others stays their cost, and is lost only if none are left.
  */
 export function giveBackShares(w: World, companyId: Id, shares: number): void {
-  const { id, state } = playerOf(w)!;
+  const { id } = playerOf(w)!;
   const held = companyOf(w, companyId).shares[id] ?? 0;
   if (shares === held) realise(w, companyId, shares, 0);
   returnShares(w, companyId, id, shares);
   trimPool(w, companyId, held - shares);
-  for (const listing of Object.values(state.listings).reverse()) {
-    if (sharesForSale(w, companyId) <= held - shares) return;
+  withdrawListings(w, companyId, held - shares);
+}
+
+/** Withdraws the latest listings of shares of the company that the player no longer has. */
+function withdrawListings(w: World, companyId: Id, held: number): void {
+  for (const listing of Object.values(playerOf(w)!.state.listings).reverse()) {
+    if (sharesForSale(w, companyId) <= held) return;
     if (listing.companyId === companyId) cancelListing(w, listing, 'withdrawn');
   }
+}
+
+/**
+ * The player gives shares of a company they founded to who works there. It is no sale and no loss: what they had cost
+ * stays the cost of those the player keeps.
+ */
+export function giveAway(w: World, companyId: Id, to: Id, shares: number): void {
+  const { id, state } = playerOf(w)!;
+  const left = companyOf(w, companyId).shares[id]! - shares;
+  transferShares(w, companyId, id, to, shares);
+  if (left === 0) {
+    delete state.costBasis[companyId];
+    delete state.costDay[companyId];
+    delete state.received[companyId];
+  }
+  trimPool(w, companyId, left);
+  withdrawListings(w, companyId, left);
 }
 
 /** Which post some news is about; the area only for an executive. */

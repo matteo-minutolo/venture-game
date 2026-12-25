@@ -7,6 +7,7 @@ import { sectorPush } from './cycles';
 import { sectorById } from './datapack';
 import type { Sector } from './datapack';
 import { fameSalesM, leadFame } from './fame';
+import { promisedPayM } from './founded';
 import { stepMarketView, stepNameFactor } from './knowledge';
 import { balance, transfer } from './ledger';
 import { customersLost, productAgeing, roomPush } from './longRun';
@@ -203,7 +204,7 @@ export function stepCompanyMonth(w: World, c: Company): void {
 
   // Without directors the CEO sets their own pay, which is the usual one unless the player has chosen
   // another; where a board sits, only the board changes it.
-  if (!hasDirectors(c) && !keepsPay(w, c)) c.ceoPayM = salaryFor(w, c, c.ceoId, 'ceo');
+  if (!hasDirectors(c) && !keepsPay(w, c)) c.ceoPayM = Math.max(salaryFor(w, c, c.ceoId, 'ceo'), promisedPayM(w, c));
   stepChallengeMonth(w, c);
   c.revenueM = nextRevenue(w, c, sector);
   c.employees = nextEmployees(w, c, sector);

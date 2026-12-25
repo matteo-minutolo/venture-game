@@ -6,7 +6,7 @@
 import { abilityOf, averageAbility } from './abilities';
 import { syncBoard } from './board';
 import { addMonths, ymd } from './calendar';
-import { issueShares, transferShares } from './captable';
+import { issueShares } from './captable';
 import type { FounderParams, Sector } from './datapack';
 import { monthlyCosts, wantedStaff } from './financials';
 import { foundedOf } from './founded';
@@ -19,18 +19,18 @@ import { bornCompany, endCompany } from './lifecycle';
 import { isLogoShape } from './logoShape';
 import { addNews } from './news';
 import { EXEC_AREAS } from './pay';
-import { onPlayerPurchase } from './playerBooks';
+import { giveAway, onPlayerPurchase } from './playerBooks';
 import { proposalBlock } from './proposals';
 import { hash01 } from './rng';
 import { attentionOf, focusOf, rolesOf } from './roles';
 import { isInOwnHands } from './success';
-import { isOpenToPosts, leaveTalent, standingFor, withinReach } from './team';
+import { giveFromPool, isOpenToPosts, leaveTalent, standingFor, withinReach } from './team';
 import { WORLD } from './types';
 import type {
-  Cents, CommandResult, Company, Day, ErrorCode, FoundingCommand, Id, InvestorProfile, LeadOffer, SavedShape, Stage, World,
+  Cents, CommandResult, Company, ErrorCode, FoundingCommand, Id, InvestorProfile, LeadOffer, SavedShape, Stage, World,
 } from './types';
 
-export { foundedOf } from './founded';
+export { foundedOf, founderLock } from './founded';
 export { askersOf, firstMoney, foundedValue, interestIn, noteBuyer, noteGrown, noteWork, offeredValue, putIn } from './ideaWorth';
 
 /** Keep what is drawn here apart from the other draws about the same person: the luck of the years, who is asked, what they lean to. */
@@ -232,18 +232,6 @@ export function leadProblem(w: World, playerId: Id, sectorId: string, lead: Lead
   return today.payM === lead.payM && today.sharesPermille === lead.sharesPermille ? null : 'termsChanged';
 }
 
-/**
- * Until when at the latest the player may not sell the shares of a company they founded: the first day on which they may,
- * sooner if the company leaves the stages of `founder.lock`. Null if they may already. `lockedShares` (playerBooks.ts)
- * is to ask it (Task 5): from there it reaches sales, bids and every view.
- */
-export function founderLock(w: World, c: Company): { until: Day } | null {
-  const [rules, founded] = [founderRules(w), foundedOf(w, c.id)];
-  if (founded === null || c.listed || !rules.lock.stages.includes(c.stage)) return null;
-  const until = addMonths(founded.day, rules.lock.monthsMost);
-  return w.day < until ? { until } : null;
-}
-
 /** What must hold of the companies the player has founded: each is there or remembered, and what is to be given of it is theirs to give. */
 export function checkFounded(w: World, report: (problem: string) => void): void {
   for (const { id, pool = 0, lead, paidIn, own, worked } of Object.values(w.player?.founded ?? {})) {
@@ -350,16 +338,19 @@ export function carryOutFounding(w: World, playerId: Id, cmd: FoundingCommand): 
 }
 
 /**
- * Gives who leads a company founded yesterday the shares they were promised: not on the first day, or they would count as one of its
- * founders. What those had cost stays the cost of the ones the player keeps. If they no longer lead it, the shares stay where they are.
+ * Gives who leads a company founded yesterday the shares they were promised, and whoever was hired that day theirs: not on the first
+ * day, or they would count as its founders. If who was to lead it no longer does, the shares stay where they are.
  */
 export function stepFoundingDay(w: World): void {
   for (const { id, day, lead } of Object.values(w.player?.founded ?? {})) {
-    if (lead?.sharesDue === undefined || w.day <= day) continue;
-    const [c, shares] = [w.companies[id]!, lead.sharesDue];
-    delete lead.sharesDue;
-    if (c.ceoId !== lead.personId || w.persons[lead.personId]?.deathDay !== null) continue;
-    transferShares(w, id, w.playerId!, lead.personId, shares);
+    const c = w.companies[id];
+    if (c === undefined || w.day !== day + 1) continue;
+    if (lead?.sharesDue !== undefined) {
+      const shares = lead.sharesDue;
+      delete lead.sharesDue;
+      if (c.ceoId === lead.personId && w.persons[lead.personId]?.deathDay === null) giveAway(w, id, lead.personId, shares);
+    }
+    for (const exec of Object.values(c.execs)) if (exec !== null) giveFromPool(w, c, exec.personId);
     syncBoard(w, c);
   }
 }

@@ -103,16 +103,16 @@ describe('people without a career', () => {
     const w = mkWorld(703);
     const top = 0.9375;
     const n = 100_000;
-    let [potential, two, reached] = [0, 0, 0];
+    let [potential, reached] = [0, 0];
     for (let i = 0; i < n; i++) {
       const all = five(w, somebody(w, 25 + (i % 46)).id);
-      const could = all.filter((a) => a.max >= top).length;
-      potential += could;
-      if (could >= 2) two += 1;
+      potential += all.filter((a) => a.max >= top).length;
       reached += all.filter((a) => a.now >= top).length;
     }
     // Of the potential they were born with: from 45 what is shown of it narrows towards what they do.
-    const born = Array.from({ length: n }, () => bornPotential(w, somebody(w, 20).id)).flat().filter((x) => x >= top).length;
+    const atTheTop = Array.from({ length: 2 * n }, () => bornPotential(w, somebody(w, 20).id).filter((x) => x >= top).length);
+    const born = atTheTop.reduce((sum, x) => sum + x, 0) / 2;
+    const two = atTheTop.filter((x) => x >= 2).length / 2;
     expect(5 * n / born).toBeGreaterThan(80);
     expect(5 * n / born).toBeLessThan(140);
     expect(potential).toBeLessThan(born);
@@ -198,8 +198,8 @@ describe('people without a career', () => {
     for (const [younger, older] of [[18, 22], [22, 30], [30, 45], [45, 60]] as const) expect(at(older).now).toBeGreaterThan(at(younger).now);
     expect(at(44).max).toBe(born);
     expect(at(55).max).toBeCloseTo(at(55).now + (born - at(55).now) * 0.95 ** 10, 12);
-    // Beyond the last age of the table it is the potential times 0.96, less a part of itself a year.
-    expect(at(80).now).toBeCloseTo(born * 0.96 * 0.992 ** 10, 12);
+    // Beyond the last age of the table it is the potential times the last part there, less a part of itself a year.
+    expect(at(80).now).toBeCloseTo(born * w.pack.params.abilities.byAge.at(-1)![1] * 0.992 ** 10, 12);
     expect(at(80).max).toBeGreaterThan(at(80).now);
   });
 

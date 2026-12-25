@@ -2,6 +2,7 @@
  * The passage of time: calls the steps of every module in a fixed order.
  * Changing the order changes the history of every seed.
  */
+import { stepAbilitiesYear } from './abilities';
 import { followRound, removeIndependent, seatIndependent, setChair, syncBoard } from './board';
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
@@ -28,7 +29,8 @@ import { hasOpenRound, maybeProposeRound, openRound, stepRoundsDay } from './rou
 import {
   appointCeo, leaveAllPosts, mayChangeCourse, refillTalent, setCourse, stepCoursesQuarter, stepTeamMonth,
 } from './team';
-import { rolesOf } from './roles';
+import { rolesOf, stepExperienceYear } from './roles';
+import { stepSuccessYear } from './success';
 import { COURSES } from './types';
 import type { Company, Id, Motion, News, World } from './types';
 import { insertAscending } from './util';
@@ -210,6 +212,8 @@ function amendReports(w: World, told: [Motion, News][]): void {
 function stepDay(w: World, boards: Set<Id>): void {
   resetDailyTrading(w);
   stepPricesDay(w);
+  // Before anybody leaves a post today, and after the prices: what people learn moves none.
+  if (isYearStart(w.day)) stepExperienceYear(w);
   const resolved = stepMotionsDay(w, (m, voterId) => voteOfAnyone(w, m, voterId), boards);
   // Before any outcome, which may leave the player without shares.
   const told: [Motion, News][] = [];
@@ -268,6 +272,8 @@ function stepYear(w: World): void {
   for (const personId of died) buryDead(w, personId);
   tidyMemory(w);
   stepSpendingYear(w);
+  stepSuccessYear(w);
+  stepAbilitiesYear(w);
   stepFameYear(w);
   stepFundsYear(w);
   forEachCompany(w, (c) => maybeProposeDividend(w, c));

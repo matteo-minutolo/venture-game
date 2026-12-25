@@ -31,6 +31,10 @@ export const founding = {
   },
   closing: 'Per chiudere serve anche il sì della maggioranza degli altri soci.',
   /** The same of a company the player founded. */
+  /** Of an investor in a company the player would close. */
+  payerBack: 'ha pagato {paid}, riavrebbe {back}',
+  /** In a vote on new capital: they founded it and have more than half. */
+  loseMajority: 'Attenzione: se passa e non compri azioni nuove, non avrai più la maggioranza. Gli altri soci insieme potranno mettere un altro alla guida, e tu non potrai più mettere soldi tuoi quando vuoi.',
   closingAsks: {
     nobody: 'Gli altri soci hanno ricevuto le azioni senza pagarle: votano, ma non possono impedirti di chiudere.',
     payers: 'Serve anche il sì di chi ha comprato azioni. Lo dà se riprende almeno quanto ha pagato, o se i soldi in cassa bastano per meno di tre mesi, purché tu non riprenda più di quanto ci hai messo.',

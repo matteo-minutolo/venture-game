@@ -1446,7 +1446,13 @@ export const it = {
     agendaTerms: 'In agenda: {terms}.',
     /** After an amount asked for. */
     agendaPrice: '{amount}, a {price} per azione',
-    wantedPrice: 'Prezzo chiesto per azione',
+    sharePrice: 'Prezzo per azione',
+    /** Of new capital: what is sold, and what is left of theirs if they buy none. */
+    newPart: 'Parte che va a chi investe',
+    myPartAfter: 'La tua parte, se non compri',
+    fromTo: 'da {now} a {after}',
+    partBetween: 'tra {low} e {high}',
+    loseMajority: 'Attenzione: se passa e non compri azioni nuove, non avrai più la maggioranza. Gli altri soci insieme potranno decidere senza di te, anche chi guida l’azienda.',
     onlyMyPartHere: 'Il prezzo lo hai chiesto tu, sotto la tua stima: di questo aumento potrai comprare solo la tua parte.',
     agendaOn: 'Il consiglio ne discute il {date}.',
     agendaVoting: 'Il consiglio lo sta votando.',
@@ -1493,6 +1499,8 @@ export const it = {
     votes: 'Voti finora',
     yes: 'A favore {share}',
     no: 'Contro {share}',
+    /** For who has all the shares. */
+    noVotesAlone: 'Non hai ancora votato: sei l’unico socio, decidi tu.',
     noVotes: 'Nessuno ha ancora votato. Gli altri soci votano il giorno dopo l’apertura.',
     abstentions: 'Chi non vota non viene contato.',
     vote: 'Il tuo voto',

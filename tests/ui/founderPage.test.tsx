@@ -164,10 +164,11 @@ describe('what a founder reads on the page', () => {
   };
 
   test('alone, they may close it at once, after being told what it means', async () => {
-    const { commands } = await open(COMPANY_FOUNDED);
+    const { commands } = await open({ ...COMPANY_FOUNDED, canPropose: true, governance: { ...COMPANY_FOUNDED.governance!, board: null } });
     const desk = screen.getByTestId('founder-desk');
     expect(desk.textContent).toContain('per i dirigenti');
-    // Not also by a vote with nobody to vote.
+    // Not also by a vote with nobody to vote, and nobody is asked for anything.
+    expect(screen.getByTestId('propose-vote').textContent).toContain('lo decidi tu');
     expect(screen.getByTestId('propose-vote').textContent).not.toContain('Liquidazione');
     fireEvent.click(within(desk).getByRole('button', { name: 'Chiudi l’azienda' }));
     const dialog = screen.getByRole('dialog', { name: 'Vuoi chiudere Alfa?' });

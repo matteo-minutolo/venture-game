@@ -147,9 +147,9 @@ export function Career() {
   return (
     <section className="screen page">
       <header className="company-head" data-testid="career-head">
+        {career && <FoundLink />}
         <h1>{t.title}</h1>
         <p className="quiet">{t.lead}</p>
-        {career && <FoundLink />}
         {career && (
           <>
             {career.schooling !== null && <p className="career-studies">{schoolingText(career.schooling)}</p>}

@@ -114,7 +114,7 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
     (view.delegation === null || !ON_THE_DESK.includes(kind)) && !(kind === 'liquidation' && view.founded?.close === 'now');
   const said = asked ?? done?.text ?? null;
   const stake = fmtStake(row.myStake);
-  const lead = !view.canPropose ? t.belowThreshold : hasDirectors ? t.proposeLeadBoard : t.proposeLead;
+  const lead = !view.canPropose ? t.belowThreshold : hasDirectors ? t.proposeLeadBoard : row.myStake === 1 ? t.proposeLeadAlone : t.proposeLead;
   return (
     <Panel title={t.propose} testId="propose-vote">
       <p className="quiet" id={`${id}-lead`}>

@@ -1241,7 +1241,7 @@ export const it = {
     },
     eachHelp: 'Quanto hai pagato in media ogni azione, commissioni di borsa comprese.',
     empty: 'Non possiedi ancora partecipazioni.',
-    emptyHelp: 'Quando un aumento di capitale si chiude, o compri azioni in borsa o da un socio, le trovi qui.',
+    emptyHelp: 'Quando un aumento di capitale si chiude, o compri azioni in borsa o da un socio, le trovi qui. Se fondi un’azienda, trovi qui anche quella.',
     toDeals: 'Guarda gli aumenti di capitale aperti',
     note: 'Il valore delle aziende non quotate è una stima. Per incassarlo devi trovare chi compra.',
     /** Of the companies the player has founded: why they do not count for an estimate. */
@@ -1478,6 +1478,8 @@ export const it = {
 
     simple: 'Serve la maggioranza semplice: più voti a favore che contro.',
     twoThirds: 'Servono i due terzi dei voti espressi.',
+    /** To close a company. */
+    othersToo: 'Serve anche il sì di chi ha più della metà delle azioni degli altri soci, cioè di chi non ha fatto la proposta.',
     deadline: 'Si chiude il {date}, {left}, o prima se i voti bastano già a decidere.',
     waits: 'Puoi votare fino al {date}, {left}: la votazione ti aspetta.',
     /** With too small a stake to be waited for. */
@@ -1526,6 +1528,7 @@ export const it = {
 
     propose: 'Proponi una votazione',
     proposeLead: 'La tua quota è {stake}: puoi chiedere ai soci di votare su queste proposte.',
+    proposeLeadAlone: 'Hai tutte le quote: quello che proponi lo decidi tu, con il tuo voto.',
     belowThreshold: 'Per proporre una votazione serve almeno il 10% delle quote. La tua quota è {stake}.',
     proposal: proposalText,
     proposeButton: 'Proponi',

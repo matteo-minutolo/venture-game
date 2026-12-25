@@ -74,6 +74,7 @@
 }
 
 .pairs .stars-dot,
-.gov-post .stars-dot {
+.gov-post .stars-dot,
+.found-leaders .stars-dot {
   display: none;
 }

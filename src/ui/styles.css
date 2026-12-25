@@ -1404,9 +1404,9 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  margin-top: 8px;
 }
 
+/* Of one line with what it says. */
 .founder-close {
   display: flex;
   align-items: center;

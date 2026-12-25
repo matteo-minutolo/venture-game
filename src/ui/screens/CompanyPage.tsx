@@ -253,9 +253,9 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
             <span className="quiet num">
               {employeesText(view)}
             </span>
+            {view.founded?.mayChangeLogo && <ChangeLogo row={row} />}
           </p>
         </div>
-        {view.founded?.mayChangeLogo && <ChangeLogo row={row} />}
         <RealCompanyNote id={row.id} />
       </header>
       <Figures row={row} view={view} />

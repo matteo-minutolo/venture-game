@@ -996,6 +996,8 @@ export type ErrorCode =
   /** Of founding: the name cannot be one, or is somebody's; too little money put in; who was to lead it would no longer come, or asks for something else. */
   | 'invalidName' | 'nameTaken' | 'belowMinCapital' | 'candidateGone' | 'termsChanged'
   | 'invalidLogo'
+  /** New shares of a company they founded, for less than they think a share is worth: they may take their own part, and no more. */
+  | 'cheapForFounder'
   | AddMoneyBlock
   | PowerBlock;
 

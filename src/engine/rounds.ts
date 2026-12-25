@@ -7,9 +7,9 @@ import { issueShares } from './captable';
 import { monthlyBurn, runwayMonths } from './financials';
 import { isDecidingExit, openMotion, pendingMotions } from './governance';
 import { leadFame } from './fame';
-import { notePaid } from './founded';
+import { foundedOf, notePaid } from './founded';
 import { firstMoney, isByIdea, noteRoundPrice, putIn } from './ideaWorth';
-import { chooseTicket, investorChoosiness, lookersToday } from './investors';
+import { aiEstimateValue, chooseTicket, investorChoosiness, lookersToday } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
 import { onPlayerPurchase, openOffersTotal } from './playerBooks';
@@ -267,6 +267,16 @@ const withinProRata = (w: World, round: Round, holderId: Id, amount: Cents): boo
   amount > 0 && amount <= proRataOf(w, round, holderId);
 
 /**
+ * Whether the round, of a company the player founded, sells a share for less than they think it goes for, and `holderId` is the player or
+ * somebody in their hands: beyond their own part they would take from the others what the price leaves out.
+ */
+export function isCheapForFounder(w: World, round: Round, holderId: Id): boolean {
+  const { playerId } = w;
+  if (playerId === null || foundedOf(w, round.companyId) === null || !isInOwnHands(w, playerId, holderId)) return false;
+  return round.pricePerShare * companyOf(w, round.companyId).sharesOutstanding < aiEstimateValue(w, playerId, round.companyId);
+}
+
+/**
  * Puts cash in escrow for the round, in place of any earlier commitment by the same holder.
  * Shareholders may go below the minimum ticket as long as they stay within their pro-rata.
  */
@@ -275,12 +285,13 @@ export function commit(
   roundId: Id,
   holderId: Id,
   amount: Cents,
-): 'ok' | 'belowMinTicket' | 'insufficientCash' | 'roundClosed' | 'notAllowed' {
+): 'ok' | 'belowMinTicket' | 'insufficientCash' | 'roundClosed' | 'notAllowed' | 'cheapForFounder' {
   const round = roundOf(w, roundId);
   if (!Number.isSafeInteger(amount)) throw new RangeError(`commit: invalid amount ${amount}`);
   if (round.status !== 'open') return 'roundClosed';
   // Their relatives and their companies do not pay the player's idea more than it is worth; the player may, with money of their own.
   if (holderId !== w.playerId && isByIdea(w, companyOf(w, round.companyId)) && isInOwnHands(w, w.playerId!, holderId)) return 'notAllowed';
+  if (amount > proRataOf(w, round, holderId) && isCheapForFounder(w, round, holderId)) return 'cheapForFounder';
   if (amount < round.minTicket && !withinProRata(w, round, holderId, amount)) {
     return 'belowMinTicket';
   }
@@ -525,8 +536,10 @@ export function stepRoundsDay(
       }
       known ??= trueValuation(w, company);
       fame ??= leadFame(w, company);
-      const ticket = chooseTicket(w, profile, round, choosiness, known, fame);
-      if (ticket === null || commit(w, round.id, profile.holderId, ticket) !== 'ok') continue;
+      const wanted = chooseTicket(w, profile, round, choosiness, known, fame);
+      if (wanted === null) continue;
+      const ticket = isCheapForFounder(w, round, profile.holderId) ? Math.min(wanted, proRataOf(w, round, profile.holderId)) : wanted;
+      if (ticket === 0 || commit(w, round.id, profile.holderId, ticket) !== 'ok') continue;
       full = null;
       // A fund that puts money in wants a say, if it turns out to lead the round; an angel does not
       // ask, nor does a fund for a stake too small to be worth a seat.

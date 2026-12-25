@@ -386,6 +386,7 @@ const errors: Record<
   insufficientShares: 'Non ci sono abbastanza azioni per questa operazione.',
   sharesLocked: 'Alcune delle tue azioni non si possono ancora vendere: puoi vendere solo le altre.',
   belowMinTicket: 'L’importo è più basso dell’ingresso minimo.',
+  cheapForFounder: 'Queste azioni costano meno di quanto valgono secondo la tua stima, e l’azienda l’hai fondata tu: puoi comprarne solo la tua parte.',
   roundClosed: 'Questo aumento di capitale è già chiuso.',
   notListed: 'Questa azienda non è quotata in borsa.',
   volumeCap: 'Oggi non si possono scambiare così tante azioni. Prova con meno, o aspetta domani.',

@@ -6,7 +6,7 @@ import type { TradesOnceLeft } from '../inside';
 import { estimate, eyesOn, growthTrend, middle } from '../knowledge';
 import { personName } from '../people';
 import { lockedShares, playerOf } from '../playerBooks';
-import { proRataOf } from '../rounds';
+import { isCheapForFounder, proRataOf } from '../rounds';
 import { PUBLIC, WORLD } from '../types';
 import type { BuyOffer, Company, Estimate, Id, Listing, PlayerState, Round, SectorPhase, Setback, TradingBlock, World } from '../types';
 import { companyOf, mulDiv } from '../util';
@@ -60,7 +60,7 @@ export function roundsAwaiting(w: World, obs: Id): Round[] {
     .flatMap((id) => {
       const round = openRoundOf(w, companyOf(w, id));
       if (round === null || round.commitments[obs] !== undefined) return [];
-      const most = mostToSubscribe(w, round, obs);
+      const most = mostToSubscribe(w, round, obs) ?? (isCheapForFounder(w, round, obs) ? proRataOf(w, round, obs) : null);
       // Kept from trading by a post, and with too few shares for the part that is theirs to buy one more.
       return most === null || most >= round.pricePerShare ? [round] : [];
     })
@@ -116,6 +116,8 @@ export function roundView(w: World, obs: Id, c: Company): RoundView | null {
   const round = openRoundOf(w, c);
   if (round === null) return null;
   const held = c.shares[obs] ?? 0;
+  const most = obs === w.playerId ? mostToSubscribe(w, round, obs) : null;
+  const isCheap = obs === w.playerId && most === null && isCheapForFounder(w, round, obs) && proRataOf(w, round, obs) < round.targetAmount;
   return {
     id: round.id,
     companyId: c.id,
@@ -131,7 +133,8 @@ export function roundView(w: World, obs: Id, c: Company): RoundView | null {
     status: round.status,
     myCommitment: round.commitments[obs] ?? 0,
     myPreemption: proRataOf(w, round, obs),
-    most: obs === w.playerId ? mostToSubscribe(w, round, obs) : null,
+    most: isCheap ? proRataOf(w, round, obs) : most,
+    ...(isCheap && { cheapForFounder: true as const }),
     myShares: held,
     sharesOutstanding: c.sharesOutstanding,
     offer: offerOf(w, obs, c)!,

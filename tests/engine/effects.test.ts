@@ -21,7 +21,7 @@ import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Board, Company, Course, ExecArea, Id, World } from '../../src/engine/types';
 import { annualRevenue, staffFromOutside, staffIn, trueValuation } from '../../src/engine/valuation';
-import { ignoreReputation, mkBoard, mkCompany, mkFund, mkInvestor, mkPerson, mkTeam, mkWorld, payTeam } from './helpers';
+import { ignoreReputation, mkBoard, mkCompany, mkFund, mkInvestor, mkPerson, mkTeam, mkWorld, payTeam, setSkill } from './helpers';
 
 const AVERAGE = 0.5;
 const REVENUE = 1_000_000_00;
@@ -87,7 +87,7 @@ describe('growth', () => {
     const [good, poor] = [0.9, 0.1].map((skill) => {
       const w = world();
       const { c } = company(w);
-      inPost(w, c, 'commercial').skill = skill;
+      setSkill(inPost(w, c, 'commercial'), skill);
       return { w, c, part: growthParts(w, c).commercial };
     });
     expect(good!.part - poor!.part).toBeCloseTo(commercialGrowth * 0.8, 12);
@@ -170,7 +170,7 @@ describe('growth', () => {
           day: w.day, revenue: REVENUE, profit: 0, cash: 0, valuation: 0,
         }));
         const { c } = company(w, { course, history });
-        inPost(w, c, 'commercial').skill = skill;
+        setSkill(inPost(w, c, 'commercial'), skill);
         change(w, c);
         return monthOf(w, c);
       };
@@ -194,7 +194,7 @@ describe('growth', () => {
   it('attention above 100 weakens the CEO', () => {
     const w = world();
     const { c, ceo } = company(w, {}, false);
-    ceo.skill = 0.8;
+    setSkill(ceo, 0.8);
     const { ceoGrowth } = w.pack.params.model;
     expect(attentionOf(w, ceo.id)).toBe(100);
     expect(growthParts(w, c).ceo).toBeCloseTo(ceoGrowth * (0.8 - AVERAGE), 12);
@@ -221,7 +221,7 @@ describe('costs and quality', () => {
     const costs = (area: ExecArea | null, skill = 0.9) => {
       const w = world();
       const { c } = company(w, { employees: 20 });
-      if (area !== null) inPost(w, c, area).skill = skill;
+      if (area !== null) setSkill(inPost(w, c, area), skill);
       return monthlyCosts(w, c, sectorOf(w, c));
     };
     const w = world();
@@ -245,7 +245,7 @@ describe('costs and quality', () => {
     issueShares(w, c.id, c.ceoId, 1_000);
     const holder = c.ceoId;
     const outsider = mkPerson(w).id;
-    for (const person of execs) person.skill = 0.8;
+    for (const person of execs) setSkill(person, 0.8);
     // Each paid by what everybody thinks of them, as in a world.
     payTeam(w, c);
     // A year of months, so that there are accounts of before the quarter.
@@ -260,9 +260,9 @@ describe('costs and quality', () => {
     const past = c.history.filter((point) => point.day <= quarterStart(w.day)).at(-1)!;
     const truth = staffIn(w, c, past);
     // The operations executive turns out poor; the finance one too; one leaves; the course changes; the CEO is paid more.
-    inPost(w, c, 'operations').skill = 0.2;
+    setSkill(inPost(w, c, 'operations'), 0.2);
     expect(seen()).toEqual(before);
-    inPost(w, c, 'finance').skill = 0.2;
+    setSkill(inPost(w, c, 'finance'), 0.2);
     expect(seen()).toEqual(before);
     vacate(w, c, 'commercial', 'dismissed');
     expect(seen()).toEqual(before);
@@ -283,7 +283,7 @@ describe('costs and quality', () => {
     const count = (course: Course, skill: number, pay: 'ordinary' | 'none') => {
       const w = world();
       const { c, execs } = company(w, { course, employees: 370, stage: 'growth' });
-      for (const person of execs) person.skill = skill;
+      for (const person of execs) setSkill(person, skill);
       if (pay === 'ordinary') {
         const { ceoPayM, execSalaryM } = w.pack.params.team;
         c.ceoPayM = ceoPayM.growth;
@@ -318,7 +318,7 @@ describe('costs and quality', () => {
     for (const [course, skill] of [['growth', 0.9], ['profit', 0.1], ['balance', 0.5]] as const) {
       const w = world();
       const { c, execs } = company(w, { course, employees: 37 });
-      for (const person of execs) person.skill = skill;
+      for (const person of execs) setSkill(person, skill);
       stepCompanyMonth(w, c);
       expect(c.employees).toBeGreaterThan(1);
       expect(Math.abs(staffIn(w, c, c.history.at(-1)!) - c.employees)).toBeLessThanOrEqual(1);
@@ -329,7 +329,7 @@ describe('costs and quality', () => {
     const w = world();
     const { productDriftM, productFadeM } = w.pack.params.team.effects;
     const { c } = company(w);
-    inPost(w, c, 'product').skill = 1;
+    setSkill(inPost(w, c, 'product'), 1);
     for (let i = 0; i < 12; i++) stepCompanyMonth(w, c);
     expect(productDriftM).toBeGreaterThan(0);
     // What is added each month, less what fades of what was added before.
@@ -339,16 +339,16 @@ describe('costs and quality', () => {
     // It comes to a limit, and goes back to the idea once somebody average is there.
     for (let i = 0; i < 240; i++) stepCompanyMonth(w, c);
     expect(c.quality).toBeCloseTo(AVERAGE + 0.5 * productDriftM / productFadeM, 6);
-    inPost(w, c, 'product').skill = AVERAGE;
+    setSkill(inPost(w, c, 'product'), AVERAGE);
     for (let i = 0; i < 240; i++) stepCompanyMonth(w, c);
     expect(c.quality).toBeCloseTo(AVERAGE, 6);
 
     const top = company(w, { quality: 0.979 });
-    inPost(w, top.c, 'product').skill = 1;
+    setSkill(inPost(w, top.c, 'product'), 1);
     for (let i = 0; i < 12; i++) stepCompanyMonth(w, top.c);
     expect(top.c.quality).toBe(0.98);
     const bottom = company(w, { quality: 0.021 });
-    inPost(w, bottom.c, 'product').skill = 0;
+    setSkill(inPost(w, bottom.c, 'product'), 0);
     for (let i = 0; i < 12; i++) stepCompanyMonth(w, bottom.c);
     expect(bottom.c.quality).toBe(0.02);
   });
@@ -359,7 +359,7 @@ describe('a good head of the product against a poor one', () => {
   const years = (w0 = world) => [0.66, 0.29].map((skill) => {
     const w = w0();
     const { c } = company(w);
-    inPost(w, c, 'product').skill = skill;
+    setSkill(inPost(w, c, 'product'), skill);
     const sales = [c.revenueM];
     for (let month = 1; month <= 36; month++) {
       stepCompanyMonth(w, c);
@@ -388,7 +388,7 @@ describe('rounds', () => {
     }));
     const { c, ceo } = company(w, { history });
     issueShares(w, c.id, ceo.id, 1_000_000);
-    inPost(w, c, 'finance').skill = finance;
+    setSkill(inPost(w, c, 'finance'), finance);
     return { w, c, ceo };
   }
 
@@ -551,7 +551,7 @@ describe('an old game', () => {
     /** The same company in the same world; `withTeam` gives it the best of everything. */
     const twin = (withTeam: boolean) => {
       const w = world();
-      w.pack.params.team = structuredClone(TEAM_FOR_OLD_GAMES);
+      w.pack.params.team = { ...structuredClone(TEAM_FOR_OLD_GAMES), board: w.pack.params.team.board };
       // The noise of a month is there, and the same for both.
       w.pack.params.model.noiseSd.seed = rawNoise;
       const history = Array.from({ length: 12 }, () => ({

@@ -1,15 +1,18 @@
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { dayFromIso } from '../../src/engine/calendar';
+import { unpackColumns } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { stepMotionsDay } from '../../src/engine/governance';
 import { initialMarkets } from '../../src/engine/macro';
 import { salaryFor } from '../../src/engine/pay';
 import { seedRng } from '../../src/engine/rng';
 import { addRole } from '../../src/engine/roles';
+import { SAVE_VERSION } from '../../src/engine/save';
 import { stepRoundsDay } from '../../src/engine/rounds';
 import { addPlayer } from '../../src/engine/player';
 import { insertAscending } from '../../src/engine/util';
 import { createWorld } from '../../src/engine/worldgen';
+import { ABILITIES } from '../../src/engine/types';
 import type {
   Company, ExecArea, Fund, Id, InvestorProfile, Motion, Person, PlayerSetup, Round, World,
 } from '../../src/engine/types';
@@ -22,7 +25,7 @@ export function mkWorld(seed: number): World {
   Object.assign(pack.params.model, { matureFloor: 0, floorsMeet: false });
   pack.params.model.stockMarket = { halfLifeDays: 60, dealingCost: 0, view: { perStar: 0, reversion: 0, sd: 0 } };
   return {
-    version: 7,
+    version: SAVE_VERSION,
     seed,
     scale: 1,
     pack,
@@ -137,8 +140,17 @@ export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
   return company;
 }
 
-/** Inserts a minimal valid person, with a family if theirs is missing, and returns it. */
-export function mkPerson(w: World, overrides: Partial<Person> = {}): Person {
+/** Makes somebody as good as that at everything, 0..1, with nothing more to come. */
+export function setSkill(person: Person, skill: number): void {
+  if (person.flat !== undefined) person.flat = skill;
+  else person.abilities = ABILITIES.flatMap(() => [skill, skill]);
+}
+
+/**
+ * Inserts a minimal valid person, with a family if theirs is missing, and returns it: as good at
+ * everything as `skill` says, and average without.
+ */
+export function mkPerson(w: World, { skill = 0.5, ...overrides }: Partial<Person> & { skill?: number } = {}): Person {
   const id = overrides.id ?? w.nextId;
   w.nextId = Math.max(w.nextId, id + 1);
   const person: Person = {
@@ -151,12 +163,13 @@ export function mkPerson(w: World, overrides: Partial<Person> = {}): Person {
     familyId: 0,
     country: 'IT',
     currency: 'EUR',
-    skill: 0.5,
     repIndustry: 0.5,
     repPublic: 0.5,
     isPlayer: false,
+    ...(w.pack.params.abilities.grows ? {} : { flat: skill }),
     ...overrides,
   };
+  if (person.abilities === undefined) setSkill(person, skill);
   w.persons[id] = person;
   w.families[person.familyId] ??= { id: person.familyId, name: person.lastName, memberIds: [] };
   if (person.deathDay === null) insertAscending(w.families[person.familyId]!.memberIds, id);
@@ -232,11 +245,36 @@ export function mkInvestor(
 }
 
 /**
+ * Gives the people in the parsed JSON of a world of today the one ability they had before version 8, and
+ * takes from it all that came with the five: a hand-made save of version 7 or before starts from here.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- an old shape has no type
+export function withOneAbility(raw: any): any {
+  unpackColumns(raw);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
+  for (const person of Object.values<any>(raw.persons)) {
+    person.skill = person.flat ?? person.abilities?.[0] ?? 0.5;
+    for (const field of ['schooling', 'flat', 'abilities', 'raises']) delete person[field];
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
+  for (const point of (raw.player?.careerHistory ?? []) as any[]) {
+    point.skill = point.abilities[0];
+    delete point.abilities;
+  }
+  const { params } = raw.pack;
+  delete params.abilities;
+  delete params.team.board.betterCeoStars;
+  for (const field of ['postsSeeWithin', 'postStarsHalfWidth', 'potentialExtraHalfWidth']) delete params.knowledge[field];
+  return raw;
+}
+
+/**
  * Takes from the parsed JSON of a world of today everything that teams added to its
  * shape, as in a save made just before them: a hand-made old save starts from here.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- an old shape has no type
 export function withoutTeams(raw: any): any {
+  withOneAbility(raw);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
   raw.roles = Object.values<any[]>(raw.roles).flat()
     // Nobody was an executive then, and no company had a board.

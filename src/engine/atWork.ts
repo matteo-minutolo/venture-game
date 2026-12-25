@@ -1,4 +1,5 @@
 /** What the ability of people is worth to the company they work for: the only place where one becomes the other. */
+import { abilityOf } from './abilities';
 import { focusOf } from './roles';
 import type { Company, ExecArea, World } from './types';
 
@@ -7,8 +8,7 @@ export const AVERAGE_SKILL = 0.5;
 
 /** Skill of whoever leads the company, as far as their attention reaches; that of somebody average if nobody does. */
 export function leadSkill(w: World, c: Company): number {
-  const ceo = w.persons[c.ceoId];
-  return ceo === undefined ? AVERAGE_SKILL : ceo.skill * focusOf(w, c.ceoId);
+  return w.persons[c.ceoId] === undefined ? AVERAGE_SKILL : abilityOf(w, c.ceoId, 'lead').now * focusOf(w, c.ceoId);
 }
 
 /**
@@ -20,5 +20,5 @@ export function leadSkill(w: World, c: Company): number {
 export function areaSkill(w: World, c: Company, area: ExecArea): number {
   const exec = c.execs[area];
   if (exec === null) return w.pack.params.team.vacantEffect * leadSkill(w, c);
-  return (w.persons[exec.personId]?.skill ?? AVERAGE_SKILL) * focusOf(w, exec.personId);
+  return (w.persons[exec.personId] === undefined ? AVERAGE_SKILL : abilityOf(w, exec.personId, 'lead').now) * focusOf(w, exec.personId);
 }

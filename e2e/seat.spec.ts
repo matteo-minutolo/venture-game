@@ -69,7 +69,7 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   // The fund accepts: the board is the one that was shown, and a notice says so without stopping time.
   await runUntil(page, '2027-01-09', '2');
   await expect(page.getByTestId('seat-notice')).toContainText(`Hai un posto in più nel consiglio di ${company}: ora sono 3.`);
-  await expect(page.getByTestId('action-panel')).toContainText('(57,9%)');
+  await expect(page.getByTestId('action-panel')).toContainText(/Possiedi [\d.]+ azioni \(57,\d%\)/);
   await expect(governo).toContainText('Hai 3 posti in questo consiglio.');
   await expect(governo).toContainText('Fondatori 0, investitori 3, indipendenti 2');
   await expect(governo).toContainText('Maggioranza: investitori');
@@ -136,8 +136,8 @@ test('a round subscribed with a seat asked for ends in a protected seat on the b
   const company = (await page.getByTestId('company-name').textContent())!;
   await expect(governo.getByText('Il tuo posto')).toHaveCount(0);
   const panel = page.getByTestId('action-panel');
-  // Six tenths of what the company seeks: nobody can end with more new shares.
-  await panel.getByLabel('Importo').fill('1.200.000');
+  // Seven tenths of what the company seeks: more than anybody else puts in.
+  await panel.getByLabel('Importo').fill('1.400.000');
   await panel.getByLabel('Chiedi un posto in consiglio').check();
   // The board before and after is shown in the confirmation: the button that leads there and the
   // confirmation itself are whole inside the smallest window.

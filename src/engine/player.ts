@@ -3,6 +3,7 @@
  * to their money. They trade through the same functions, at the same prices and
  * within the same limits as the investors run by the game.
  */
+import { averageAbility, playerOrigin, startCareer } from './abilities';
 import { stepBidsDay, stepBidsMonth } from './bids';
 import { knowsOfBidFor, syncBoard } from './board';
 import { isYearStart } from './calendar';
@@ -35,7 +36,6 @@ export { cancelPendingOn } from './pending';
 export { onPlayerProceeds, realise } from './playerBooks';
 
 const AGE = { min: 18, max: 70 };
-const PLAYER_SKILL = 0.5;
 const DAYS_PER_YEAR = 365.2425;
 /** Days a seller takes to answer an offer. */
 const DECISION_DAYS = { min: 3, max: 10 };
@@ -75,9 +75,13 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     lastName: s.lastName.trim(),
     sex: s.sex,
     birthDay: w.day - Math.ceil(s.age * DAYS_PER_YEAR) - 2 - sinceBirthday,
-    skill: PLAYER_SKILL,
+    flat: averageAbility(w),
   });
   person.isPlayer = true;
+  if (w.pack.params.abilities.grows) {
+    person.schooling = playerOrigin(w);
+    startCareer(w, person.id);
+  }
   // Nobody has heard of them yet.
   person.repIndustry = w.pack.params.fame.initial[0];
   transfer(w, WORLD, person.id, cash, 'seed');

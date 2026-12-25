@@ -21,7 +21,7 @@ import type { Company, Id, World } from '../../src/engine/types';
 import type { NewsKind } from '../../src/engine/types';
 import { newsView, rankingsView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
-import { mkCompany, mkInvestor, mkPerson, mkWorld, smallWorld, withPlayer } from './helpers';
+import { mkCompany, mkInvestor, mkPerson, mkWorld, smallWorld, withPlayer, setSkill, withOneAbility } from './helpers';
 
 const give = (w: World, id: Id, amount: number) => transfer(w, WORLD, id, amount, 'seed');
 
@@ -80,7 +80,7 @@ describe('who is remembered', () => {
     issueShares(w, c.id, ceo, 100);
     give(w, ceo, 1_234_567_89);
     w.day += 400;
-    const skill = w.persons[ceo]!.skill;
+    setSkill(w.persons[ceo]!, 0.4321);
     die(w, ceo);
     const past = w.past[ceo]!;
     expect(past).toMatchObject({
@@ -90,7 +90,7 @@ describe('who is remembered', () => {
     expect(whoIs(w, ceo)).toBe(past);
     // Two figures, like the league tables: not the cash to the cent, and nothing of their skill.
     expect(past.wealth!.low).toBe(Number(past.wealth!.low.toPrecision(2)));
-    expect(JSON.stringify(past)).not.toContain(String(skill));
+    expect(JSON.stringify(past)).not.toContain('4321');
     const view = personView(w, w.playerId!, ceo)!;
     expect(view).toMatchObject({ alive: false, skillStars: null, roles: [], attention: 0, wealthAtDeath: { ...past.wealth, exact: false } });
     expect(view.pastRoles).toMatchObject([{ companyId: c.id, companyName: c.name, kind: 'ceo' }]);
@@ -281,7 +281,7 @@ describe('a world that lives on', () => {
 
   /** What the version before saved: nobody met, no career, no company held that is not told by the log. */
   function asBefore(w: World): string {
-    const raw = JSON.parse(serialize(w));
+    const raw = withOneAbility(JSON.parse(serialize(w)));
     raw.version = 6;
     for (const field of ['past', 'careers', 'scale']) delete raw[field];
     for (const field of ['met', 'everHeld', 'received', 'longWorth']) delete raw.player[field];
@@ -360,7 +360,7 @@ describe('a world that lives on', () => {
     w.stories[id] = [
       { day: w.day - 4000, kind: 'ceo', ref: old.id, label: null }, { day: w.day - 900, kind: 'ceo', ref: ceoId, label: null },
     ];
-    const raw = JSON.parse(serialize(w));
+    const raw = withOneAbility(JSON.parse(serialize(w)));
     raw.version = 6;
     for (const field of ['past', 'careers', 'scale']) delete raw[field];
     const text = JSON.stringify(raw);

@@ -46,7 +46,7 @@ function createFamily(w: World, name: string): Family {
 /** Adds an adult to the world; without `familyId`, the first of a new family. */
 export function createPerson(
   w: World,
-  opts: Partial<Pick<Person, 'firstName' | 'sex' | 'birthDay' | 'familyId' | 'skill' | 'lastName'>> = {},
+  opts: Partial<Pick<Person, 'firstName' | 'sex' | 'birthDay' | 'familyId' | 'flat' | 'lastName'>> = {},
 ): Person {
   const relatives = opts.familyId === undefined ? undefined : w.families[opts.familyId];
   if (opts.familyId !== undefined && relatives === undefined) {
@@ -58,7 +58,8 @@ export function createPerson(
   const lastName = opts.lastName ?? relatives?.name ?? pick(w, names.last);
   const firstName = opts.firstName ?? freeFirstName(w, sex, drawn, lastName);
   const birthDay = opts.birthDay ?? randomBirthDay(w, NEW_ADULT_AGE);
-  const skill = opts.skill ?? Math.min(0.98, Math.max(0.02, randNormal(w, 0.5, 0.18)));
+  // Where abilities do not grow each person has one, drawn. Elsewhere they come from who the person is (see abilities.ts).
+  const flat = w.pack.params.abilities.grows ? undefined : opts.flat ?? Math.min(0.98, Math.max(0.02, randNormal(w, 0.5, 0.18)));
   const id = newId(w);
   const person: Person = {
     id,
@@ -70,10 +71,10 @@ export function createPerson(
     familyId: (relatives ?? createFamily(w, lastName)).id,
     country,
     currency,
-    skill,
     repIndustry: initialFame(w, id),
     repPublic: 0,
     isPlayer: false,
+    ...(flat !== undefined && { flat }),
   };
   w.persons[person.id] = person;
   w.families[person.familyId]!.memberIds.push(person.id);

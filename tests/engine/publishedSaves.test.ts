@@ -38,6 +38,12 @@ function keeps(old: unknown, now: unknown): boolean {
  * who are still named their name and dates stay.
  */
 function withoutTheForgotten(raw: any, w: World): any {
+  // The one ability of each has another name, and counts for all five.
+  for (const [id, { skill, ...p }] of Object.entries<any>(raw.persons)) raw.persons[id] = { ...p, flat: skill };
+  for (const point of raw.player.careerHistory ?? []) {
+    point.abilities = Array(5).fill(point.skill);
+    delete point.skill;
+  }
   for (const [id, p] of Object.entries<any>(raw.persons)) {
     if (w.persons[Number(id)] !== undefined) continue;
     expect([raw.holdings[id], raw.investorProfiles[id], raw.talent?.includes(p.id) ?? false, p.isPlayer]).toEqual([undefined, undefined, false, false]);

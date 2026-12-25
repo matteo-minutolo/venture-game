@@ -1,5 +1,6 @@
 /** Those at the top of a company: who is open to a post, who is hired, paid, dismissed and taken away. */
 import { describe, expect, it } from 'vitest';
+import { abilityOf } from '../../src/engine/abilities';
 import { setChair } from '../../src/engine/board';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { addMonths, dayFromIso } from '../../src/engine/calendar';
@@ -428,7 +429,7 @@ describe('what the people at the top are worth', () => {
   it('an overloaded person is worth less in every operative post', () => {
     const w = withPlayer('medium', { world: quiet() });
     const me = w.playerId!;
-    const { skill } = w.persons[me]!;
+    const skill = abilityOf(w, me, 'lead').now;
     const first = mkCompany(w, { ceoId: me });
     const second = mkCompany(w, { ceoId: me });
     fullTeam(w, first);

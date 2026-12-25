@@ -14,7 +14,7 @@ import { deserialize, serialize } from '../../src/engine/save';
 import { WORLD } from '../../src/engine/types';
 import type { Company, NewsKind, World } from '../../src/engine/types';
 import { companyView, newsView, overviewView, portfolioView } from '../../src/engine/views';
-import { mkCompany, mkWorld, withPlayer } from './helpers';
+import { mkCompany, mkWorld, withPlayer, withOneAbility } from './helpers';
 
 /** A company led by somebody, in which the player buys a tenth on that day. */
 function held(w: World, overrides: Partial<Company> = {}): Company {
@@ -101,7 +101,7 @@ describe('the log of the player', () => {
     expect(portfolioView(folded.w, folded.w.playerId!)[0]).toMatchObject({ dividends: paid });
     expect(portfolioView(whole.w, whole.w.playerId!)[0]).toMatchObject({ dividends: paid });
     // As the version before saved it: only the log says it.
-    const raw = JSON.parse(serialize(whole.w));
+    const raw = withOneAbility(JSON.parse(serialize(whole.w)));
     raw.version = 6;
     for (const field of ['past', 'careers', 'scale']) delete raw[field];
     for (const field of ['met', 'everHeld', 'received', 'longWorth']) delete raw.player[field];

@@ -24,6 +24,8 @@ export type Ability = 'lead' | ExecArea;
 /** In this order wherever the five are listed. */
 export const ABILITIES: readonly Ability[] = ['lead', 'finance', 'operations', 'commercial', 'product'];
 export type SchoolLevel = 'basic' | 'diploma' | 'degree' | 'top';
+/** From the shortest studies to the longest. */
+export const SCHOOL_LEVELS: readonly SchoolLevel[] = ['basic', 'diploma', 'degree', 'top'];
 export interface Schooling {
   level: SchoolLevel;
   /** What they studied for; also what they know best. */
@@ -48,13 +50,21 @@ export interface Person {
   familyId: Id;
   country: string;
   currency: string;
-  /** 0..1, hidden. */
-  skill: number;
   /** 0..1: fame in the business world, public (see fame.ts). */
   repIndustry: number;
   /** 0..1, stored, unused in this layer. */
   repPublic: number;
   isPlayer: boolean;
+  // What follows is there only for who has it, and hidden but for the schooling. Without it
+  // the abilities of a person are worked out from their id (see abilities.ts).
+  /** Schooling that was chosen and not drawn: the player's. */
+  schooling?: Schooling;
+  /** In a game begun before abilities were five: the one value they all have, for ever. */
+  flat?: number;
+  /** Ten numbers 0..1 with four decimals: the five abilities of today, then how far each may go. From their first post on. */
+  abilities?: number[];
+  /** Results that raised how far they may go: how many, and the day of the last. */
+  raises?: { n: number; day: Day };
 }
 
 /** A post somebody held; the name of the company is copied, for the company may be forgotten. */
@@ -577,8 +587,8 @@ export interface PlayerState {
   netWorthHistory: { day: Day; value: Cents }[];
   /** The same each 1 January, for ever. */
   longWorth: { day: Day; value: Cents }[];
-  /** One point each 1 January, for ever, and whom it is about: a dynasty is played by several people. */
-  careerHistory: { day: Day; personId: Id; fame: number; skill: number }[];
+  /** One point each 1 January, for ever, and whom it is about: a dynasty is played by several people. `abilities`: the five of that day. */
+  careerHistory: { day: Day; personId: Id; fame: number; abilities: number[] }[];
 }
 
 export interface World {

@@ -65,7 +65,7 @@ describe('views', () => {
     const v = companyView(w, outsider, priv.id);
     const json = JSON.stringify(v);
     expect(json).not.toContain('"quality":');
-    expect(json).not.toContain('"skill":');
+    for (const hidden of ['"flat":', '"abilities":[0', '"inclination":']) expect(json).not.toContain(hidden);
     expect(json).not.toContain(String(trueValuation(w, priv)));
     expect(v.history).toBeNull();
     expect(v.price).toBeNull();

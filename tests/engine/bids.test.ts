@@ -15,7 +15,7 @@ import { WORLD } from '../../src/engine/types';
 import type { Bid, Company, World } from '../../src/engine/types';
 import { dealsView, headerView } from '../../src/engine/views';
 import { alertsOf } from '../../src/worker/alerts';
-import { ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, withoutTeams, withPlayer } from './helpers';
+import { ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, withoutTeams, withPlayer, setSkill } from './helpers';
 
 const TOTAL = 1_000_000;
 const OK = { ok: true };
@@ -127,7 +127,7 @@ describe('a bid for shares of the player', () => {
   it('comes about as often as the data pack says, more often to companies that look good', () => {
     const count = (quality: number) => {
       const { w, c, boss } = setup({ quality });
-      w.persons[boss]!.skill = quality;
+      setSkill(w.persons[boss]!, quality);
       w.pack.params.model.bids = { perYear: 0.6, perStar: 0.4, price: [0.8, 0.95], days: 14 };
       let bids = 0;
       for (let month = 0; month < 12 * 400; month++) {

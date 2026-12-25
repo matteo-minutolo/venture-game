@@ -3,6 +3,7 @@
  * `execs`, `board`), and what the posts cost in attention. This is the only
  * module that writes `World.roles`. A post that ends is noted in the career of who held it.
  */
+import { startCareer } from './abilities';
 import { meet, meetThoseOf, noteCareer } from './careers';
 import type { Company, ExecArea, Id, Role, RoleKind, Seat, World } from './types';
 
@@ -60,6 +61,7 @@ export function addRole(w: World, role: Role): void {
   }
   const at = posts.findIndex((r) => compareRoles(r, role) > 0);
   posts.splice(at === -1 ? posts.length : at, 0, { ...role });
+  startCareer(w, personId);
   const { playerId } = w;
   const company = w.companies[companyId];
   if (playerId === null || company === undefined) return;

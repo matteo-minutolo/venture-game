@@ -15,7 +15,7 @@ import { ESCROW, PUBLIC, WORLD } from '../../src/engine/types';
 import type { Cents, Company, Id, MotionKind, Stage, World } from '../../src/engine/types';
 import { annualProfit, annualRevenue, trueValuation } from '../../src/engine/valuation';
 import { createWorld } from '../../src/engine/worldgen';
-import { mkCompany, mkFund, mkInvestor, mkPerson, mkWorld } from './helpers';
+import { mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, setSkill } from './helpers';
 
 const pack = loadDataPack(rawFittizioIt);
 const small = JSON.stringify(createWorld(pack, { seed: 1, scale: 0.1 }));
@@ -474,11 +474,11 @@ describe('aiVote', () => {
   it('sends away a CEO who looks poor', () => {
     const { w, c, holders, vote } = votes('replaceCeo');
     // Only where the company is in trouble too (R71): a poor CEO of a company that does well stays.
-    w.persons[c.ceoId]!.skill = 0;
+    setSkill(w.persons[c.ceoId]!, 0);
     expect(vote(holders[1]!)).toBe('no');
     c.distressMonths = 1;
     for (const [skill, expected] of [[0, 'yes'], [1, 'no']] as const) {
-      w.persons[c.ceoId]!.skill = skill;
+      setSkill(w.persons[c.ceoId]!, skill);
       expect(vote(holders[1]!)).toBe(expected);
     }
   });

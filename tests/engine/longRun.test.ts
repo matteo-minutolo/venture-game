@@ -22,7 +22,7 @@ import { trueValuation } from '../../src/engine/valuation';
 import { companyView, headerView, newsView, profileView } from '../../src/engine';
 import { loadProfileContent } from '../../src/engine/datapack';
 import { rawFittizioItProfiles } from '../../src/datapacks/fittizio-it';
-import { mkCompany, mkWorld, smallWorld, withPlayer } from './helpers';
+import { mkCompany, mkWorld, smallWorld, withPlayer, withOneAbility } from './helpers';
 
 /** The same world so many years after its start. */
 function aged(years: number, w = mkWorld(5)): World {
@@ -49,7 +49,7 @@ describe('the first decades', () => {
   it('a game begun without these rules is like a new one if it is younger than thirty years, and otherwise takes them from its opening', () => {
     const openedAt = (years: number) => {
       const w = aged(years, withPlayer('medium'));
-      const raw = JSON.parse(serialize(w));
+      const raw = withOneAbility(JSON.parse(serialize(w)));
       raw.version = 6;
       for (const field of ['past', 'careers', 'scale']) delete raw[field];
       delete raw.pack.params.model.long;

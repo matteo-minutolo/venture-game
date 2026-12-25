@@ -52,6 +52,9 @@
     "outsiderStarsHalfWidth": 1.5,
     "holderStarsHalfWidth": 0.75,
     "holderStarsMinStake": 0.0025,
+    "postsSeeWithin": "all",
+    "postStarsHalfWidth": 0.5,
+    "potentialExtraHalfWidth": 0.5,
     "trend": { "boom": 1, "growing": 0.15, "shrinking": -0.1, "outsiderError": 0.5 }
   },
   "model": {
@@ -417,6 +420,7 @@
       "fundSeatMinStake": 0.25,
       "independentMinFame": 0.35,
       "poorCeoStars": 2.25,
+      "betterCeoStars": 1,
       "askCooldownDays": 360,
       "fundExitYears": 10
     }
@@ -442,5 +446,49 @@
     "richListPerCompany": 0.05,
     "chairShare": 0.5,
     "execShare": 0.25
+  },
+  "abilities": {
+    "grows": true,
+    "centre": 0.44,
+    "birth": {
+      "mean": 0.47,
+      "sdFamily": 0.075,
+      "sdEach": 0.115,
+      "range": [0.05, 0.98],
+      "levels": { "basic": 0.25, "diploma": 0.3, "degree": 0.3, "top": 0.15 },
+      "familyOnLevel": 0.4,
+      "general": { "basic": -0.08, "diploma": 0, "degree": 0.03, "top": 0.09 },
+      "field": { "basic": 0.03, "diploma": 0.07, "degree": 0.11, "top": 0.17 },
+      "inclination": 0.07,
+      "sameAsField": 0.5
+    },
+    "byAge": [[18, 0.22], [25, 0.4], [35, 0.74], [45, 0.9], [60, 0.95], [70, 0.96]],
+    "schoolAhead": { "basic": 0, "diploma": 0.08, "degree": 0.18, "top": 0.45 },
+    "schoolAheadUntil": [25, 40],
+    "fieldAhead": 0.12,
+    "player": { "level": "degree", "field": "lead", "talent": 0.12 },
+    "elsewhereY": [[45, 0.08]],
+    "playerYoungY": [[30, 0.05]],
+    "experienceY": {
+      "ceo": 0.1, "ceoVacantArea": 0.05, "cLevel": 0.12, "cLevelLead": 0.02, "chair": 0.05, "director": 0.02, "hard": 1.5
+    },
+    "narrowFromAge": 45,
+    "narrowY": 0.05,
+    "fallFromAge": 70,
+    "fallY": 0.008,
+    "success": {
+      "raise": 0.125,
+      "most": 3,
+      "restYears": 5,
+      "learn": 0.2,
+      "failureLearn": 0.1,
+      "growthTimes": 3,
+      "minRevenueY": 200000000,
+      "minTenureMonths": 36,
+      "gainTimes": 3,
+      "minHeldDays": 730,
+      "minGain": 25000000,
+      "minGainOfWorth": 0.25
+    }
   }
 }

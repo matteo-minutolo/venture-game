@@ -5,6 +5,7 @@
  * of the market (`nameFactor`, `marketView`, `maturity`, `price`): a change at the top
  * reaches prices only through the accounts and the slow opinions that follow.
  */
+import { abilityOf } from './abilities';
 import { isYearStart, monthsBetween, quarterStart } from './calendar';
 import { leaveSeat, syncBoard } from './board';
 import { holdersOf, issueShares } from './captable';
@@ -149,7 +150,7 @@ export function findCandidates(w: World, c: Company, post: ExecArea | 'ceo'): Id
   const kind = post === 'ceo' ? 'ceo' : 'cLevel';
   const found = drawDistinct(w, w.talent, candidatesPerSearch).filter((id) =>
     // Whoever died today may still be in the pool, and whoever founded this month still has no post there.
-    isOpenToPosts(w, id) && w.persons[id]!.skill <= within && canTake(w, id, kind, c.id));
+    isOpenToPosts(w, id) && abilityOf(w, id, 'lead').now <= within && canTake(w, id, kind, c.id));
   if (post === 'ceo') {
     for (const area of EXEC_AREAS) {
       const id = c.execs[area]?.personId;

@@ -31,7 +31,7 @@ import { annualRevenue, trueValuation, trueValuePerShare } from './valuation';
 import { identitiesOf } from './worldSource';
 import type { WorldSource } from './worldSource';
 
-const WORLD_VERSION = 7;
+const WORLD_VERSION = 8;
 const DEFAULT_START = '2027-01-01';
 /** The youngest age at which a person can have invested. */
 const INVESTOR_MIN_AGE_DAYS = 22 * 366;

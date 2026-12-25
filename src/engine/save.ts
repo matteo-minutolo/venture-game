@@ -12,15 +12,15 @@
  */
 import { packColumns, unpackColumns } from './columns';
 import { loadDataPack, DataPackError } from './datapack';
-import { identityProblems } from './identities';
 import { checkInvariants } from './invariants';
+import { toFiveAbilities } from './migrations/abilities';
 import { toLongShape } from './migrations/long';
 import { toTeamShape } from './migrations/team';
-import { THRESHOLDS } from './governance';
-import type { Motion, RoleKind, VoidWhy, World } from './types';
+import { damageIn, isRecord } from './saveDamage';
+import type { World } from './types';
 import { upgradeLoaded } from './upgrade';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 /** From version n to n + 1. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- old shapes have no type
@@ -204,6 +204,12 @@ export const migrations: Record<number, (raw: any) => any> = {
       pack: { ...raw.pack, params: { ...raw.pack.params, team: { ...team, effects }, fame: { gainsShrinkAbove: 0.6, gainAtTop: 1, ...fame } } },
     });
   },
+  /**
+   * 8: people have five abilities, and a potential for each, that come from who they are and grow
+   * with what they do. Everybody in a game begun before keeps for ever the one they had, which
+   * counts for every post: its companies go on as they would have (see `migrations/abilities.ts`).
+   */
+  7: toFiveAbilities,
 };
 
 /**
@@ -336,9 +342,6 @@ const SHAPE: Record<Exclude<keyof World, 'identities'>, Kind> = {
   attention: 'record',
 };
 
-const isRecord = (x: unknown): x is Record<string, unknown> =>
-  typeof x === 'object' && x !== null && !Array.isArray(x);
-
 const IS: Record<Kind, (x: unknown) => boolean> = {
   integer: Number.isSafeInteger,
   positive: (x) => Number.isFinite(x) && (x as number) > 0,
@@ -381,220 +384,6 @@ function migrate(save: Record<string, unknown>): Record<string, unknown> {
     }
   }
   return raw;
-}
-
-const isFiniteField = (record: unknown, field: string) =>
-  isRecord(record) && Number.isFinite(record[field]);
-
-const AREAS = ['finance', 'operations', 'commercial', 'product'];
-const SEAT_KINDS = ['stake', 'investor', 'independent'];
-
-/** The same for who works in a company and who sits on its board, which the checks of the posts walk through. */
-function teamDamage(
-  what: string,
-  company: Record<string, unknown>,
-  problems: string[],
-  numbers: (what: string, record: unknown, fields: string[]) => void,
-): void {
-  numbers(what, company, ['ceoSinceDay', 'ceoPayM', 'courseSinceDay']);
-  const { execs, board, grants } = company;
-  if (!Array.isArray(grants)) problems.push(`${what}.grants: not a list`);
-  else grants.forEach((grant: unknown, i) => numbers(`${what}.grants.${i}`, grant, ['day', 'shares']));
-  if (!isRecord(execs)) problems.push(`${what}.execs: not a record`);
-  else {
-    for (const area of AREAS) {
-      const exec = execs[area];
-      if (exec === null) continue;
-      if (!isRecord(exec)) problems.push(`${what}.execs.${area}: neither empty nor held`);
-      else numbers(`${what}.execs.${area}`, exec, ['personId', 'sinceDay', 'salaryM']);
-    }
-  }
-  if (board === null) return;
-  if (!isRecord(board)) {
-    problems.push(`${what}.board: neither null nor a board`);
-    return;
-  }
-  numbers(`${what}.board`, board, ['size']);
-  if (board.chairId !== null && !Number.isFinite(board.chairId)) problems.push(`${what}.board.chairId: neither null nor a person`);
-  const lists = { seats: ['personId', 'sinceDay'], investorRights: ['holderId', 'roundId', 'shares', 'sinceDay'] };
-  for (const [list, fields] of Object.entries(lists)) {
-    const entries = board[list];
-    if (!Array.isArray(entries)) problems.push(`${what}.board.${list}: not a list`);
-    else entries.forEach((entry: unknown, i) => numbers(`${what}.board.${list}.${i}`, entry, fields));
-  }
-  if (!Array.isArray(board.seats)) return;
-  board.seats.forEach((seat: unknown, i) => {
-    if (!isRecord(seat)) return;
-    if (!SEAT_KINDS.includes(seat.kind as string)) problems.push(`${what}.board.seats.${i}.kind: no such kind of seat`);
-    if (seat.holderId !== null && !Number.isFinite(seat.holderId)) {
-      problems.push(`${what}.board.seats.${i}.holderId: neither null nor a holder`);
-    }
-  });
-}
-
-/** What is coming for the customers of a company, if anything is: the month of the company reads it all. */
-function challengeDamage(
-  what: string, challenge: unknown, problems: string[], numbers: (what: string, record: unknown, fields: string[]) => void,
-): void {
-  numbers(what, challenge, ['sinceDay', 'fallsOn', 'endsOn', 'keep', 'answer']);
-  if (!isRecord(challenge)) return;
-  if (typeof challenge.fallen !== 'boolean') problems.push(`${what}.fallen: neither true nor false`);
-  for (const field of ['keep', 'answer']) {
-    const part = challenge[field];
-    if (typeof part === 'number' && (part < 0 || part > 1)) problems.push(`${what}.${field}: not a part of 1`);
-  }
-}
-
-/** Whether a round offers a seat on the board, and who asks for it. */
-function roundDamage(what: string, round: Record<string, unknown>, problems: string[]): void {
-  const { seatOffered, seatRequests } = round;
-  if (typeof seatOffered !== 'boolean') problems.push(`${what}.seatOffered: neither true nor false`);
-  if (!Array.isArray(seatRequests)) problems.push(`${what}.seatRequests: not a list`);
-  else {
-    seatRequests.forEach((holderId: unknown, i) => {
-      if (!Number.isFinite(holderId)) problems.push(`${what}.seatRequests.${i}: not a holder`);
-    });
-  }
-}
-
-const POSTS: readonly RoleKind[] = ['director', 'chair', 'cLevel', 'ceo'];
-
-/** The posts of a career, which the page of a person reads one by one. */
-function postsDamage(
-  what: string, posts: unknown, problems: string[], numbers: (what: string, record: unknown, fields: string[]) => void,
-): void {
-  if (!Array.isArray(posts)) {
-    problems.push(`${what}: not a list`);
-    return;
-  }
-  posts.forEach((post: unknown, i) => {
-    numbers(`${what}.${i}`, post, ['companyId', 'from', 'to']);
-    if (!isRecord(post)) return;
-    if (typeof post.companyName !== 'string') problems.push(`${what}.${i}.companyName: not a name`);
-    if (!POSTS.includes(post.kind as RoleKind)) problems.push(`${what}.${i}.kind: not a post`);
-    if (post.area !== null && !AREAS.includes(post.area as string)) problems.push(`${what}.${i}.area: neither null nor an area`);
-  });
-}
-
-const MOTION_STATES: readonly Motion['status'][] = ['open', 'passed', 'rejected', 'void'];
-const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty'];
-
-/** Which body votes a motion, from when, and what a Chair and the directors may have done to it. */
-function motionDamage(
-  what: string,
-  motion: Record<string, unknown>,
-  problems: string[],
-  numbers: (what: string, record: unknown, fields: string[]) => void,
-): void {
-  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows } = motion;
-  if (playerKnows !== undefined && playerKnows !== true) problems.push(`${what}.playerKnows: not true`);
-  if (asked !== undefined) {
-    if (!isRecord(asked)) problems.push(`${what}.asked: not a record`);
-    else numbers(`${what}.asked`, asked, Object.keys(asked).length === 1 ? ['day'] : ['day', 'course']);
-  }
-  if (body !== 'assembly' && body !== 'board') problems.push(`${what}.body: neither the assembly nor the board`);
-  if (typeof kind !== 'string' || !Object.hasOwn(THRESHOLDS, kind)) problems.push(`${what}.kind: not a kind of motion`);
-  if (!MOTION_STATES.includes(status as Motion['status'])) problems.push(`${what}.status: not a state of a motion`);
-  if (!isRecord(votes)) problems.push(`${what}.votes: not a record`);
-  else {
-    for (const [voter, vote] of Object.entries(votes)) {
-      if (vote !== 'yes' && vote !== 'no') problems.push(`${what}.votes.${voter}: neither yes nor no`);
-    }
-  }
-  if (!isRecord(payload)) problems.push(`${what}.payload: not a record`);
-  else numbers(`${what}.payload`, payload, Object.keys(payload));
-  if (voidWhy !== undefined && !VOID_REASONS.includes(voidWhy as VoidWhy)) problems.push(`${what}.voidWhy: not a reason`);
-  numbers(what, motion, ['votingFromDay', 'deadlineDay', 'order']);
-  if (typeof deferredOnce !== 'boolean') problems.push(`${what}.deferredOnce: neither true nor false`);
-  if (!Array.isArray(backers)) problems.push(`${what}.backers: not a list`);
-  else {
-    backers.forEach((personId: unknown, i) => {
-      if (!Number.isFinite(personId)) problems.push(`${what}.backers.${i}: not a person`);
-    });
-  }
-}
-
-/**
- * Damage inside the fields that `checkInvariants` does not look for, and that
- * would otherwise show only while playing, or not at all. `raw` has the shape of
- * `SHAPE` and a valid pack.
- */
-function damageIn(w: World): string[] {
-  const problems = identityProblems(w);
-  const numbers = (what: string, record: unknown, fields: string[]) => {
-    for (const field of fields) {
-      if (!isFiniteField(record, field)) problems.push(`${what}.${field}: not a number`);
-    }
-  };
-  numbers('rng', w.rng, ['a', 'b', 'c', 'd']);
-  for (const field of ['a', 'b', 'c', 'd'] as const) {
-    if (Number.isFinite(w.rng[field]) && !Number.isInteger(w.rng[field])) {
-      problems.push(`rng.${field}: not an integer`);
-    }
-  }
-  numbers('macro', w.macro, ['sentiment', 'growth', 'rate']);
-  for (const { id } of w.pack.sectors) {
-    numbers(`markets.${id}`, w.markets[id], ['size', 'growth', 'heat', 'mood']);
-    if (isRecord(w.markets[id]) && w.markets[id].sold !== undefined) {
-      numbers(`markets.${id}`, w.markets[id], ['sold']);
-      if (w.markets[id].sold < 0) problems.push(`markets.${id}.sold: less than nothing`);
-    }
-  }
-  for (const [key, posts] of Object.entries<unknown>(w.roles)) {
-    if (!Array.isArray(posts)) problems.push(`roles.${key}: not a list`);
-    else posts.forEach((role: unknown, i) => numbers(`roles.${key}.${i}`, role, ['personId', 'companyId', 'sinceDay']));
-  }
-  for (const [key, company] of Object.entries<unknown>(w.companies)) {
-    if (!isRecord(company)) continue;
-    teamDamage(`companies.${key}`, company, problems, numbers);
-    if (company.challenge !== undefined) challengeDamage(`companies.${key}.challenge`, company.challenge, problems, numbers);
-  }
-  for (const [key, round] of Object.entries<unknown>(w.rounds)) {
-    if (isRecord(round)) roundDamage(`rounds.${key}`, round, problems);
-  }
-  for (const [key, motion] of Object.entries<unknown>(w.motions)) {
-    if (isRecord(motion)) motionDamage(`motions.${key}`, motion, problems, numbers);
-  }
-  // Read by the page of a person, and each 1 January by who is remembered.
-  for (const [key, past] of Object.entries<unknown>(w.past)) {
-    numbers(`past.${key}`, past, ['birthDay', 'deathDay', 'familyId', 'fame']);
-    if (!isRecord(past)) continue;
-    for (const list of ['why', 'parentIds', 'spouseIds', 'childIds']) if (!Array.isArray(past[list])) problems.push(`past.${key}.${list}: not a list`);
-    if (past.wealth !== null) numbers(`past.${key}.wealth`, past.wealth, ['low', 'high']);
-    if (isRecord(past.wealth) && (past.wealth.low as number) > (past.wealth.high as number)) problems.push(`past.${key}.wealth: the least above the most`);
-    if ((past.fame as number) < 0 || (past.fame as number) > 1) problems.push(`past.${key}.fame: not a part of 1`);
-    postsDamage(`past.${key}.posts`, past.posts, problems, numbers);
-  }
-  for (const [key, posts] of Object.entries<unknown>(w.careers)) postsDamage(`careers.${key}`, posts, problems, numbers);
-  for (const list of ['met', 'everHeld', 'received'] as const) {
-    if (w.player !== null && !isRecord(w.player[list])) problems.push(`player.${list}: not a record`);
-  }
-  if (w.player !== null && !Array.isArray(w.player.longWorth)) problems.push('player.longWorth: not a list');
-  else w.player?.longWorth.forEach((point: unknown, i) => numbers(`player.longWorth.${i}`, point, ['day', 'value']));
-  // Written to every 1 January (see `stepFameYear`).
-  const career: unknown = w.player?.careerHistory;
-  if (w.player !== null && !Array.isArray(career)) problems.push('player.careerHistory: not a list');
-  else if (Array.isArray(career)) {
-    career.forEach((year: unknown, i) => numbers(`player.careerHistory.${i}`, year, ['day', 'personId', 'fame', 'skill']));
-  }
-  for (const name of ['persons', 'past', 'companies', 'funds'] as const) {
-    for (const [key, entry] of Object.entries<unknown>(w[name])) {
-      if (!isRecord(entry) || entry.id !== Number(key)) {
-        problems.push(`${name}.${key}: not an entry with that id`);
-      }
-    }
-  }
-  for (const [key, { deathDay }] of Object.entries(w.persons)) {
-    // Not in what has been read, where it would be null: the dead would be alive again.
-    if (typeof deathDay === 'number' && !Number.isFinite(deathDay)) problems.push(`persons.${key}.deathDay: not a day`);
-  }
-  const sectors = new Set(w.pack.sectors.map((s) => s.id));
-  for (const [key, company] of Object.entries<unknown>(w.companies)) {
-    if (isRecord(company) && !sectors.has(company.sectorId as string)) {
-      problems.push(`companies.${key}.sectorId: no such sector`);
-    }
-  }
-  return problems;
 }
 
 /**

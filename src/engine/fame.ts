@@ -4,8 +4,10 @@
  * comes from results and drifts back to the centre. Nothing here writes a price or
  * a belief of the market: fame reaches a company through what later tasks read.
  */
+import { abilityOf } from './abilities';
 import { hash01 } from './rng';
 import { richestPersons } from './rankings';
+import { ABILITIES } from './types';
 import type { Company, Id, World } from './types';
 import { annualProfit, revenueByYear } from './valuation';
 
@@ -126,6 +128,6 @@ export function stepFameYear(w: World): void {
   }
   if (w.playerId !== null && w.player !== null) {
     const { playerId: personId } = w;
-    w.player.careerHistory.push({ day: w.day, personId, fame: fameOf(w, personId), skill: w.persons[personId]!.skill });
+    w.player.careerHistory.push({ day: w.day, personId, fame: fameOf(w, personId), abilities: ABILITIES.map((ability) => abilityOf(w, personId, ability).now) });
   }
 }

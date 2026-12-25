@@ -316,12 +316,14 @@ describe('serialize / deserialize', () => {
     /* eslint-disable @typescript-eslint/no-explicit-any -- damaged saves have no type */
     const world = createWorld(pack, { seed: 2, scale: 0.02 });
     addPlayer(world, PLAYER);
+    const FIVE = [0.5, 0.4, 0.3, 0.2, 0.1];
     it.each<[string, (player: any) => void, string]>([
       ['no career at all', (player) => delete player.careerHistory, 'player.careerHistory'],
       ['a career that is not a list', (player) => (player.careerHistory = {}), 'player.careerHistory'],
       ['a year that is not one', (player) => (player.careerHistory = [null]), 'player.careerHistory.0'],
-      ['a year without its fame', (player) => (player.careerHistory = [{ day: 1, skill: 0.5 }]), 'player.careerHistory.0.fame'],
-      ['a year on a day that is not one', (player) => (player.careerHistory = [{ day: 'ieri', fame: 0.3, skill: 0.5 }]), 'player.careerHistory.0.day'],
+      ['a year without its fame', (player) => (player.careerHistory = [{ day: 1, abilities: FIVE }]), 'player.careerHistory.0.fame'],
+      ['a year on a day that is not one', (player) => (player.careerHistory = [{ day: 'ieri', fame: 0.3, abilities: FIVE }]), 'player.careerHistory.0.day'],
+      ['a year with four abilities', (player) => (player.careerHistory = [{ day: 1, personId: 1, fame: 0.3, abilities: FIVE.slice(1) }]), 'player.careerHistory.0.abilities'],
     ])('%s', (_, damage, named) => {
       const raw = JSON.parse(serialize(world));
       damage(raw.player);
@@ -332,7 +334,7 @@ describe('serialize / deserialize', () => {
 
     it('and opens one that is whole', () => {
       const raw = JSON.parse(serialize(world));
-      raw.player.careerHistory = [{ day: world.day, personId: world.playerId, fame: 0.3, skill: 0.5 }];
+      raw.player.careerHistory = [{ day: world.day, personId: world.playerId, fame: 0.3, abilities: FIVE }];
       expect(deserialize(JSON.stringify(raw)).player!.careerHistory).toHaveLength(1);
     });
     /* eslint-enable @typescript-eslint/no-explicit-any */

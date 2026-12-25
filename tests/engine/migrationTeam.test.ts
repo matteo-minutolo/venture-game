@@ -12,6 +12,7 @@ import { loadDataPack } from '../../src/engine/datapack';
 import { isFounder } from '../../src/engine/captable';
 import { checkInvariants } from '../../src/engine/invariants';
 import { totalCash } from '../../src/engine/ledger';
+import { ABILITIES_FOR_OLD_GAMES, BOARD_FOR_OLD_GAMES, KNOWLEDGE_FOR_OLD_GAMES } from '../../src/engine/migrations/abilities';
 import {
   FAME_FOR_OLD_GAMES, MODEL_FOR_OLD_GAMES, TEAM_FOR_OLD_GAMES, toTeamShape,
 } from '../../src/engine/migrations/team';
@@ -38,8 +39,8 @@ function beforeTeams(name: string): any {
 }
 
 it('has a real save of every published version', () => {
-  expect(published.map((name) => JSON.parse(read(name)).version)).toEqual([1, 2, 4, 5, 6]);
-  expect(SAVE_VERSION).toBe(7);
+  expect(published.map((name) => JSON.parse(read(name)).version)).toEqual([1, 2, 4, 5, 6, 7]);
+  expect(SAVE_VERSION).toBe(8);
 });
 
 /** Companies of each real save whose CEO is not the one it was founded with. */
@@ -277,9 +278,12 @@ describe.each(fixtures)('%s', (name) => {
     const w = deserialize(read(name));
     expect(w.version).toBe(SAVE_VERSION);
     expect(checkInvariants(w)).toEqual([]);
-    const { team, fame, ...before } = w.pack.params;
+    const { team, fame, abilities, ...before } = w.pack.params;
+    expect(abilities).toEqual(ABILITIES_FOR_OLD_GAMES);
     // The day of opening is noted, for those already past the age of retirement (see below).
-    expect(team).toEqual({ ...TEAM_FOR_OLD_GAMES, retireSpreadFromDay: w.day });
+    expect(team).toEqual({
+      ...TEAM_FOR_OLD_GAMES, retireSpreadFromDay: w.day, board: { ...TEAM_FOR_OLD_GAMES.board, ...BOARD_FOR_OLD_GAMES },
+    });
     expect(fame).toEqual(FAME_FOR_OLD_GAMES);
     // Model, knowledge and every other number it had: none has moved. One is written down
     // that was a rule of the engine until now: the reserve a dividend leaves (tested below).
@@ -287,7 +291,7 @@ describe.each(fixtures)('%s', (name) => {
     // What keeps a world within bounds leaves a young game alone until its thirtieth year, like a new one.
     const { long } = before.model;
     expect(long).toMatchObject({ fromDay: addMonths(w.startDay, 360), ramp: [0, 30], marketsFade: [20, 70] });
-    expect(before).toEqual({ ...had, model: { ...had.model, ...MODEL_FOR_OLD_GAMES, long } });
+    expect(before).toEqual({ ...had, knowledge: { ...had.knowledge, ...KNOWLEDGE_FOR_OLD_GAMES }, model: { ...had.model, ...MODEL_FOR_OLD_GAMES, long } });
   });
 
   it('keeps the player\'s money and shares', () => {
@@ -567,7 +571,8 @@ describe('a small save made by hand', () => {
 
 it('the neutral defaults have the shape of the pack of today', () => {
   const raw = structuredClone(rawFittizioIt);
-  Object.assign(raw.params, { team: TEAM_FOR_OLD_GAMES, fame: FAME_FOR_OLD_GAMES });
+  const board = { ...TEAM_FOR_OLD_GAMES.board, ...BOARD_FOR_OLD_GAMES };
+  Object.assign(raw.params, { team: { ...TEAM_FOR_OLD_GAMES, board }, fame: FAME_FOR_OLD_GAMES, abilities: ABILITIES_FOR_OLD_GAMES });
   expect(() => loadDataPack(raw)).not.toThrow();
 
   const still = { idea: 0, seed: 0, early: 0, growth: 0, mature: 0, decline: 0 };

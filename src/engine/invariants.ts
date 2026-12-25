@@ -110,6 +110,21 @@ function checkFame(w: World, report: Report): void {
   }
 }
 
+/**
+ * How the abilities of people are kept: one value for all in a game where they do not grow; elsewhere
+ * written down for whoever has had a post, and for the player, and for the others worked out.
+ */
+function checkAbilities(w: World, report: Report): void {
+  const { grows } = w.pack.params.abilities;
+  for (const { id, abilities, flat } of Object.values(w.persons)) {
+    if (abilities !== undefined && flat !== undefined) report(`person ${id}: both one ability for all and five`);
+    if (!grows && flat === undefined) report(`person ${id}: no ability in a game where they do not grow`);
+    if (abilities !== undefined || flat !== undefined) continue;
+    if (id === w.playerId) report(`person ${id}: the player's abilities are not written`);
+    else if (w.roles[id] !== undefined) report(`person ${id}: has a post, and abilities that are not written`);
+  }
+}
+
 function checkCompany(w: World, c: Company, report: Report): void {
   const what = `company ${c.id}`;
   if (!isAlive(w, c.ceoId)) report(`${what}: CEO ${c.ceoId} is dead or missing`);
@@ -499,6 +514,7 @@ export function checkInvariants(w: World): string[] {
   checkFamilies(w, report);
   checkMemory(w, report);
   checkFame(w, report);
+  checkAbilities(w, report);
   for (const c of Object.values(w.companies)) checkCompany(w, c, report);
   checkCapTables(w, report);
   checkMotions(w, report);

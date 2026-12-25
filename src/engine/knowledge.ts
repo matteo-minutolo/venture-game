@@ -3,6 +3,7 @@
  * for shareholders and, a quarter late, for everyone once it is listed. Looking
  * changes nothing: the errors come from `hash01`, never from `world.rng`.
  */
+import { abilityOf } from './abilities';
 import { quarterStart, yearsBetween, ymd } from './calendar';
 import { companiesOf, stake } from './captable';
 import { balance } from './ledger';
@@ -328,7 +329,7 @@ export function skillStars(w: World, observerId: Id, personId: Id): { low: numbe
   // The player is told their own skill. Nobody else knows theirs: what they do with
   // it (a vote on their own removal, for one) would give the truth away to who watches.
   if (person !== undefined && self && personId === w.playerId) {
-    const own = onScale(toHalfStars(1 + 4 * person.skill));
+    const own = onScale(toHalfStars(1 + 4 * abilityOf(w, personId, 'lead').now));
     return { low: own, high: own };
   }
   // They see themself as anybody who has long been beside them would.
@@ -342,7 +343,7 @@ export function skillStars(w: World, observerId: Id, personId: Id): { low: numbe
   // An opinion lasts: drawn again from time to time, it would give the truth away
   // to whoever remembers, and prices that follow it would jump for no reason.
   const u = 2 * hash01(w.seed, eyes, personId, PERSON_INDEX, level) - 1;
-  return starRange(person?.skill ?? AVERAGE_SKILL, u, starsHalfWidth(w, level));
+  return starRange(person === undefined ? AVERAGE_SKILL : abilityOf(w, personId, 'lead').now, u, starsHalfWidth(w, level));
 }
 
 export interface StarRange {

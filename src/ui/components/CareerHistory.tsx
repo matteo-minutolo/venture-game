@@ -80,6 +80,7 @@ export function CareerHistory({ history, grows }: Pick<CareerView, 'history' | '
   return (
     <Panel
       title={t.history.title}
+      className="career-history"
       testId="career-history"
       side={<span className="quiet num">{fill(t.history.year, { year: years[picked]! })}</span>}
     >

@@ -138,6 +138,11 @@
   font-size: 13px;
 }
 
+/* Holds the table below, which would else make the window itself scroll. */
+.career-history {
+  position: relative;
+}
+
 /* For who has the page read to them. */
 .unseen {
   position: absolute;

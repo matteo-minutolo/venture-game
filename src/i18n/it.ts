@@ -408,6 +408,7 @@ const errors: Record<
   noCash: 'L’azienda non ha abbastanza soldi per farlo.',
   noProfit: 'L’azienda non ha un utile da distribuire.',
   conflict: 'Non puoi decidere per l’azienda un affare che riguarda te.',
+  moneyLasts: 'L’azienda ha ancora soldi per almeno sei mesi: gli investitori ti ascolteranno quando ne resteranno meno di sei.',
   notReady: 'L’azienda non ha ancora quello che serve per farlo.',
   outOfRange: 'Questa cifra è fuori dai limiti permessi.',
   inDecline: 'L’azienda è in calo: per ora non può farlo.',

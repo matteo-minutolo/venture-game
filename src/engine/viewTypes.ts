@@ -274,6 +274,8 @@ export interface RoundTermsView {
   maxPrice: Cents;
   minTarget: Cents;
   maxTarget: Cents;
+  /** Only if they may not ask because the money still lasts (`moneyLasts`): for how many whole months, null if it loses nothing, and below how many investors listen. */
+  moneyLasts?: { months: number | null; below: number };
 }
 
 export interface ChallengeAnswer {

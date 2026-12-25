@@ -863,8 +863,8 @@ export interface FounderParams {
     offerBelow: [number, number];
     /** How late its sales make it be valued as any other company: the higher, the later. Above 1. */
     fadeCurve: number;
-    /** New capital: how likely investors are to be found in half a year, for how many months of costs, at 1 to 5 stars; and the largest part of the company it may take. */
-    rounds: { chance: FiveStars; months: FiveStars; partMost: number };
+    /** New capital: how likely investors are to be found in half a year, for how many months of costs, at 1 to 5 stars; the largest part of the company it may take; and for how many months its money must last less, or nobody is asked. */
+    rounds: { chance: FiveStars; months: FiveStars; partMost: number; askBelowMonths: number };
   };
 }
 
@@ -1476,7 +1476,7 @@ const founderSchema: z.ZodType<FounderParams> = z
       perLeft: nonNegative, leftYears: count,
       worth: fiveStars, premiumOn: money, askersPerYear: fiveStars, askersGrown: nonNegative, askerMost: positiveCount, takeMost: z.number().min(1), offerBelow: range,
       fadeCurve: z.number().gt(1),
-      rounds: z.strictObject({ chance: fiveStars, months: fiveStars, partMost: z.number().gt(0).lt(1) }),
+      rounds: z.strictObject({ chance: fiveStars, months: fiveStars, partMost: z.number().gt(0).lt(1), askBelowMonths: z.number().positive() }),
     }),
   })
   .refine(({ leaders, poolMostPermille }) => leaders.sharesPermille[1] + poolMostPermille < 1_000, {

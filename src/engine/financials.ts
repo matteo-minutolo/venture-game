@@ -26,7 +26,7 @@ import type { Cents, Company, Id, MonthPoint, World } from './types';
 import { annualRevenue, costFactors, noteYear, revenueByYear, teamPayM } from './valuation';
 
 const HISTORY_MONTHS = 120;
-const BURN_MONTHS = 3;
+export const BURN_MONTHS = 3;
 /** Quality of an average company; the ability of average people is `averageAbility`. */
 const AVERAGE_QUALITY = 0.5;
 /** Quality never leaves these, as when a company is founded. */

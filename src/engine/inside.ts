@@ -20,7 +20,7 @@ import { focusOf, holdsPost, rolesOf, seatOf } from './roles';
 import { proRataOf } from './rounds';
 import { hasSettledSince, openCardOf } from './setbacks';
 import { WORLD } from './types';
-import type { Ability, Cents, Company, Day, ExecArea, Id, RoleKind, Round, TradingBlock, World } from './types';
+import type { Ability, Cents, Company, Day, ExecArea, Id, Motion, RoleKind, Round, TradingBlock, World } from './types';
 import { companyOf } from './util';
 import { annualRevenue, teamPayM } from './valuation';
 
@@ -213,6 +213,10 @@ const ON_THE_BOARD: readonly RoleKind[] = ['director', 'chair'];
 
 const hasItems = (w: World, c: Company) => pendingMotions(w, c.id).some((m) => m.body === 'board');
 
+/** Whether the person had asked for it by that day: it is their item, or one the board already had, and they cannot tell which. */
+const isRequestOf = (w: World, m: Motion, personId: Id, day: Day) =>
+  (m.proposerId === personId && m.openedDay <= day) || (personId === w.playerId && m.asked !== undefined && m.asked.day <= day);
+
 /**
  * Whether the board has on its table something that the person knows of: anything, for who sits
  * there; for who has left lately, only what stood there when they did (`Motion.playerSaw`).
@@ -222,7 +226,7 @@ const hasItems = (w: World, c: Company) => pendingMotions(w, c.id).some((m) => m
 function knowsOfItems(w: World, personId: Id, c: Company): boolean {
   if (seatOf(c, personId) !== null) return hasItems(w, c);
   const lastDay = holdsPost(w, personId, c.id) ? w.day : lastLeft(w, personId, c);
-  if (lastDay !== null && pendingMotions(w, c.id).some((m) => m.proposerId === personId && m.openedDay <= lastDay)) return true;
+  if (lastDay !== null && pendingMotions(w, c.id).some((m) => isRequestOf(w, m, personId, lastDay))) return true;
   const left = lastLeft(w, personId, c, ON_THE_BOARD);
   return left !== null && w.day < boundUntil(w, left) && personId === w.playerId
     && pendingMotions(w, c.id).some((m) => m.playerSaw === true);

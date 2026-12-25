@@ -2,11 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { addMonths, nextQuarterStart } from '../../src/engine/calendar';
-import { issueShares } from '../../src/engine/captable';
+import { issueShares, transferShares } from '../../src/engine/captable';
 import { applyCommand } from '../../src/engine/commands';
 import { loadDataPack } from '../../src/engine/datapack';
 import { hasInterestIn, isConflicted, openMotion, votersOf } from '../../src/engine/governance';
-import { mostToSubscribe } from '../../src/engine/inside';
+import { mayTrade, mostToSubscribe } from '../../src/engine/inside';
 import { checkInvariants } from '../../src/engine/invariants';
 import { aiEstimateValue } from '../../src/engine/investors';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
@@ -23,6 +23,7 @@ import { advanceDay, advanceDays } from '../../src/engine/tick';
 import { POWERS, WORLD } from '../../src/engine/types';
 import type { Command, CommandResult, Company, Id, Motion, Power, PowerBlock, World } from '../../src/engine/types';
 import { trueValuePerShare } from '../../src/engine/valuation';
+import { companyView, decisionsView, newsView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 import { moves } from './fuzz/mandate';
 import { dropMotions, mkBoard, mkCompany, mkInvestor, mkPerson, PLAYER, withPlayer } from './helpers';
@@ -289,6 +290,52 @@ describe('a round', () => {
       const left = opened(1.25, 0.9, then);
       expect(left.by, then.name).toBe(left.player);
     }
+  });
+
+  describe.each(['ceo', 'finance'] as const)('without a seat, the %s', (post) => {
+    /** What they are answered and shown, with those items already on the table of the board, which they cannot see, or with none. */
+    const told = (hidden: { kind: 'capitalIncrease' | 'dividend'; now?: boolean }[], what: 'round' | 'dividend', short = false) => {
+      const s = withBoard(post === 'ceo' ? led() : scene());
+      const { w, c, player, founder } = s;
+      if (post === 'finance') hireExec(w, c, 'finance', player, false);
+      transferShares(w, c.id, founder, player, 500);
+      if (short) shortOfCash(s);
+      for (const { kind, now } of hidden) {
+        const payload: Record<string, number> = kind === 'dividend' ? { total: M } : { targetAmount: 7 * M };
+        openMotion(w, c.id, kind, null, payload, { atNextMeeting: now !== true });
+      }
+      const seen = () => JSON.stringify([
+        powerBlock(w, player, c.id, 'round'), powerBlock(w, player, c.id, 'dividend'), mayTrade(w, player, c),
+        companyView(w, player, c.id), decisionsView(w, player), newsView(w, player, 0, 50, false),
+      ]);
+      const cmd: Command = what === 'round' ? round(s, 1.1) : { c: 'askDividend', companyId: c.id, payout: 0.4 };
+      const all: unknown[] = [seen(), ask(w, cmd), seen(), ask(w, cmd)];
+      expect(all[1]).toEqual(OK);
+      expect(all[3]).toEqual(no('pending'));
+      const again = deserialize(serialize(w));
+      expect(JSON.stringify(companyView(again, player, c.id))).toBe(JSON.stringify(companyView(w, player, c.id)));
+      w.day += 10;
+      all.push(seen());
+      expect(items(w, c).filter(({ kind }) => kind === (what === 'round' ? 'capitalIncrease' : 'dividend'))).toHaveLength(1);
+      return all;
+    };
+
+    it('does not learn by asking what the board has on its table', () => {
+      for (const what of ['round', 'dividend'] as const) {
+        const nothing = told([], what);
+        for (const now of [false, true]) {
+          expect(told([{ kind: 'capitalIncrease', now }], what), `round there, asks ${what}`).toEqual(nothing);
+          expect(told([{ kind: 'dividend', now }], what), `dividend there, asks ${what}`).toEqual(nothing);
+        }
+        expect(told([{ kind: 'capitalIncrease' }, { kind: 'dividend' }], what)).toEqual(nothing);
+      }
+    });
+
+    it('nor when the cash is about to end, and the board votes at once', () => {
+      expect(told([{ kind: 'capitalIncrease', now: true }], 'round', true)).toEqual(told([], 'round', true));
+      const last = JSON.stringify(told([], 'round', true)[2]);
+      expect(last).toContain('meetingIso\\":null');
+    });
   });
 
   it('sees an interest through any number of companies, and does not go round in circles', () => {

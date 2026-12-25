@@ -9,6 +9,7 @@ import {
 import { accessOf, estimate, isInside, stars } from '../knowledge';
 import { dividendDue, dividendPerShare } from '../lifecycle';
 import { personName } from '../people';
+import { isUrgent } from '../mandate';
 import { askedOf, dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from '../proposals';
 import { personRef } from '../teamViews';
 import { COURSES } from '../types';
@@ -244,7 +245,8 @@ function meetingOf(m: Motion): number {
 /** A request of the observer to a board they do not sit on: that they asked, what, and when it comes up. */
 function askedView(w: World, c: Company, m: Motion): AskedView {
   const asked = m.asked!;
-  const meeting = meetingOf(m);
+  // New capital for who is about to run out of cash is not made to wait, whichever item it is.
+  const meeting = m.kind === 'capitalIncrease' && isUrgent(w, c) ? asked.day : meetingOf(m);
   return {
     companyId: c.id,
     companyName: c.name,

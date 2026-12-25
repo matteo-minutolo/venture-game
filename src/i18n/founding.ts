@@ -141,7 +141,7 @@ export const founding = {
     picks: 'Importi pronti',
     arrives: 'In cassa arrivano {net}, tolti {cost} di spese.',
     lasts: 'All’inizio spenderà circa {costs} al mese: i soldi bastano per {time}, anche se non incassa niente.',
-    lastsLittle: 'All’inizio spenderà circa {costs} al mese: i soldi bastano per {time}. Sono pochi: presto serviranno altri soldi, tuoi o di chi vorrà investire.',
+    lastsLittle: 'All’inizio spenderà circa {costs} al mese: i soldi bastano per {time}. Sono pochi: presto ne serviranno altri, e non è detto che qualcuno voglia investire.',
     lastsUnknown: 'All’inizio spenderà circa {costs} al mese. Per quanto bastano i soldi, ora non riesco a dirlo.',
     working: 'Sto calcolando per quanto bastano…',
     about: 'circa {time}',

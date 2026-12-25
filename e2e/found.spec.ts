@@ -144,7 +144,7 @@ test('found: goes on after a reload, gets more of the player’s own money and t
   const had = inEuros((await page.getByTestId('cash').textContent())!);
   await theirs.getByRole('button', { name: 'Metti altri soldi tuoi' }).click();
   await theirs.getByLabel('Quanto ci metti ancora').fill('50000');
-  await expect(theirs).toContainText(/€\s50\.000: ai ritmi di oggi, circa \d+ mesi in più\./);
+  await expect(theirs).toContainText(/€\s50\.000: senza vendite, circa \d+ mesi in più\./);
   await confirmAtEverySize(page, theirs.getByRole('button', { name: 'Mettili' }));
   await expect(theirs.getByRole('status')).toContainText('sono nella cassa di Verde Oro');
   await expect.poll(async () => had - inEuros((await page.getByTestId('cash').textContent())!)).toBeGreaterThan(49_000);

@@ -381,9 +381,6 @@ describe('the logo', () => {
     await game.press(/Disegnalo tu/);
     const layer = await screen.findAllByRole('button', { name: /^(Togli|Elimina)/ });
     fireEvent.click(layer[0]!);
-    // The editor gives back the drawing as it was 90 ms before.
-    await new Promise((r) => setTimeout(r, 150));
-    await settle();
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Usa questo logo' });
     await waitFor(() => expect(save.disabled).toBe(false));
     fireEvent.click(save);

@@ -38,6 +38,13 @@ interface Props {
   onCancel(): void;
 }
 
+/** Nothing to see is no logo: spaces and signs that are not drawn count for nothing. */
+const showsSomething = (logo: LayeredLogo) =>
+  logo.elements.some((e) => e.hidden !== true && (e.kind !== 'text' || textParts(e).some(({ part }) => part.d !== '')));
+
+/** As a saved game will give it back; null if it is not one to save. */
+const asSaved = (logo: LayeredLogo) => (showsSomething(logo) ? readSavedLogo(JSON.parse(JSON.stringify(saveLogo(logo)))) : null);
+
 export function LayerEditor({ company, trade, sector, history, onSave, onCancel }: Props) {
   const { value: logo, change, undo, redo, canUndo, canRedo } = history;
   const [picked, setPicked] = useState<number | null>(null);
@@ -148,9 +155,13 @@ export function LayerEditor({ company, trade, sector, history, onSave, onCancel 
   const drawings = useDrawingsState(settled);
   const isReady = drawings === 'ready';
   const remarks = useMemo(() => (isReady ? remarksOn(settled) : []), [settled, isReady]);
-  // Nothing to see is no logo: spaces and signs that are not drawn count for nothing.
-  const isSeen = settled.elements.some((e) => e.hidden !== true && (e.kind !== 'text' || textParts(e).some(({ part }) => part.d !== '')));
-  const ready = useMemo(() => (isReady && isSeen ? readSavedLogo(JSON.parse(JSON.stringify(saveLogo(settled)))) : null), [settled, isReady, isSeen]);
+  const isSeen = showsSomething(settled);
+  const ready = useMemo(() => (isReady ? asSaved(settled) : null), [settled, isReady]);
+  const save = () => {
+    // What was done a moment ago counts too.
+    const last = logo === settled ? ready : asSaved(logo);
+    if (last !== null) onSave(last);
+  };
   const trouble = drawings === 'failed' ? t.remark.notLoaded : logo.elements.length > 0 && !isSeen ? t.remark.nothingSeen : null;
   const isCustom = !WIDTHS.some(([w]) => w === logo.width);
 
@@ -226,7 +237,7 @@ export function LayerEditor({ company, trade, sector, history, onSave, onCancel 
         <Remarks logo={settled} remarks={remarks} trouble={trouble} isReady={isReady} />
         <footer className="logo-buttons">
           <button type="button" className="control" onClick={onCancel}>{logosIt.cancel}</button>
-          <button type="button" className="primary" disabled={ready === null} onClick={() => ready !== null && onSave(ready)}>{logosIt.save}</button>
+          <button type="button" className="primary" disabled={ready === null} onClick={save}>{logosIt.save}</button>
         </footer>
       </div>
     </div>

@@ -69,6 +69,30 @@ describe('LogoEditor', () => {
     expect((await saved()).elements.map((x) => x.kind)).toEqual(['shape', 'text']);
   });
 
+  test('saves what was done a moment before, without waiting for the small sizes to follow', async () => {
+    const { layer, canvas, press, saved, onSave } = open();
+    await saved();
+    layer('Leone');
+    fireEvent.pointerDown(canvas().querySelector('[data-index="1"]')!, { button: 0, clientX: 50, clientY: 45 });
+    fireEvent.pointerMove(canvas(), { clientX: 70, clientY: 45, altKey: true });
+    fireEvent.pointerUp(canvas());
+    press(t.save);
+    expect(onSave.mock.lastCall![0].elements[1]).toMatchObject({ id: 'lion.geometrico', x: 70 });
+    fireEvent.keyDown(canvas(), { key: 'Delete' });
+    press(t.save);
+    expect(onSave.mock.lastCall![0].elements.map((x) => x.kind)).toEqual(['shape', 'text']);
+  });
+
+  test('gives back neither an empty logo nor the one before it, if everything was deleted a moment before', async () => {
+    const { layer, canvas, press, saved, onSave } = open({ ...LOGO, elements: [LOGO.elements[1]!] });
+    await saved();
+    onSave.mockClear();
+    layer('Leone');
+    fireEvent.keyDown(canvas(), { key: 'Delete' });
+    press(t.save);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   test('undoes a run of small steps at once, and redoes it', async () => {
     const { layer, canvas, press, saved } = open();
     layer('Leone');

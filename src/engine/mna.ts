@@ -6,10 +6,10 @@
 import { knowsOfBidFor, noteInsider, syncBoard } from './board';
 import { companiesOf, holdersOf, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
-import { isDecidingExit, openMotion, pendingMotions, voidMotionsOf } from './governance';
-import { distributeExit } from './investors';
+import { hasInterestIn, isDecidingExit, openMotion, pendingMotions, voidMotionsOf } from './governance';
+import { aiEstimateValue, distributeExit } from './investors';
 import { balance, transfer } from './ledger';
-import { endCompany } from './lifecycle';
+import { dividendReserve, endCompany } from './lifecycle';
 import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
 import { onPlayerProceeds } from './playerBooks';
@@ -79,7 +79,7 @@ function buyersBySector(w: World): Buyers {
     let buyers = found.get(sectorId);
     if (buyers === undefined) {
       buyers = companiesById(w)
-        .filter((c) => c.sectorId === sectorId && (c.stage === 'growth' || c.stage === 'mature'))
+        .filter((c) => c.sectorId === sectorId && isBuyer(c))
         .map((company) => ({ company, value: null }));
       found.set(sectorId, buyers);
     }
@@ -96,6 +96,8 @@ function eligibleAcquirers(w: World, buyers: Buyers, target: Company, pricePerSh
   const companies = buyers(target.sectorId)
     .filter((buyer) => {
       const { id } = buyer.company;
+      // Where the player decides alone, nobody buys companies in their place.
+      if (buyer.company.ceoId === w.playerId && !hasDirectors(buyer.company)) return false;
       if (!canBeAcquiredBy(w, target, id) || !affordable(id)) return false;
       buyer.value ??= trueValuation(w, buyer.company);
       return buyer.value >= leastValue;
@@ -184,6 +186,52 @@ export function canStillOffer(w: World, acquirerId: Id, targetId: Id, premiumPer
   return pricePerShare > 0 && canAfford(w, target, acquirerId, pricePerShare);
 }
 
+/** Whether the company is of those that buy others. */
+export const isBuyer = (c: Company): boolean => c.stage === 'growth' || c.stage === 'mature';
+
+/** Whether a company could ever be bought by that one, as far as everybody can see. */
+export function isPossibleTarget(w: World, acquirer: Company, target: Company): boolean {
+  return !target.listed && target.stage !== 'idea' && target.sharesOutstanding > 0 && target.sectorId === acquirer.sectorId
+    && canBeAcquiredBy(w, target, acquirer.id) && sharesToBuy(target, acquirer.id) > 0;
+}
+
+/**
+ * The offer that the player, who leads the acquirer, has asked for: on what they think a share of
+ * the target goes for, not on the truth, which its price would tell them.
+ */
+export function askedPerShare(w: World, target: Company, premiumPermille: number): Cents {
+  return Math.round(aiEstimateValue(w, w.playerId!, target.id) * (1 + premiumPermille / 1000) / target.sharesOutstanding);
+}
+
+/** Whether the acquirer has the cash for that offer and keeps the reserve that a dividend would leave. An overdraft of the target is not for them to know. */
+export function canPayAsked(w: World, acquirer: Company, target: Company, premiumPermille: number): boolean {
+  const pricePerShare = askedPerShare(w, target, premiumPermille);
+  const cost = w.pack.params.model.mna.cashCoverage * sharesToBuy(target, acquirer.id) * pricePerShare;
+  return pricePerShare > 0 && Number.isSafeInteger(Math.ceil(cost)) && balance(w, acquirer.id) >= cost + dividendReserve(w, acquirer);
+}
+
+/**
+ * Whether the shareholders of the target can be asked today for the offer that the player has asked
+ * for: as for any other, and not if the player has come to have an interest in the target since.
+ */
+export function canStillAsk(w: World, acquirerId: Id, targetId: Id, premiumPermille: number): boolean {
+  const [acquirer, target] = [w.companies[acquirerId], w.companies[targetId]];
+  if (acquirer === undefined || target === undefined || !isPossibleTarget(w, acquirer, target)) return false;
+  if (isRaising(w, targetId) || isDecidingExit(w, targetId) || hasInterestIn(w, w.playerId!, targetId)) return false;
+  return canPayAsked(w, acquirer, target, premiumPermille);
+}
+
+/** Whether the last purchase that the company has decided on is that one, and it was the player who asked for it. */
+function wasAskedFor(w: World, acquirerId: Id, targetId: Id): boolean {
+  if (w.playerId === null) return false;
+  for (let i = w.motionIds.length - 1; i >= 0; i--) {
+    const m = w.motions[w.motionIds[i]!]!;
+    if (m.companyId !== acquirerId || m.kind !== 'acquire' || m.status !== 'passed') continue;
+    return m.payload.targetId === targetId && m.proposerId === w.playerId;
+  }
+  return false;
+}
+
 /**
  * Asks the shareholders of the target, once the acquirer has decided to make the
  * offer: at the price of today, worked out as `stepAcquisitionsMonth` does. Null,
@@ -191,6 +239,11 @@ export function canStillOffer(w: World, acquirerId: Id, targetId: Id, premiumPer
  * an exit, or the acquirer is gone or can no longer pay.
  */
 export function openAcquisitionVote(w: World, acquirerId: Id, targetId: Id, premiumPermille: number): Motion | null {
+  if (wasAskedFor(w, acquirerId, targetId)) {
+    if (!canStillAsk(w, acquirerId, targetId, premiumPermille)) return null;
+    const asked = askedPerShare(w, w.companies[targetId]!, premiumPermille);
+    return openMotion(w, targetId, 'acquisition', null, { acquirerId, pricePerShare: asked });
+  }
   if (!canStillOffer(w, acquirerId, targetId, premiumPermille)) return null;
   const pricePerShare = offeredPerShare(w, w.companies[targetId]!, premiumPermille);
   return openMotion(w, targetId, 'acquisition', null, { acquirerId, pricePerShare });

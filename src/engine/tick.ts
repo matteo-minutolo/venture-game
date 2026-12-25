@@ -30,6 +30,7 @@ import { stepPlayerDay, stepPlayerMonth } from './player';
 import { tidyWork } from './commands';
 import { closeJobsOf, stepJobsDay, stepJobsMonth, succession } from './jobs';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
+import { stepRedDay } from './red';
 import { hasOpenRound, maybeProposeRound, openDecidedRound, stepRoundsDay } from './rounds';
 import {
   appointCeo, leaveAllPosts, mayChangeCourse, refillTalent, setCourse, stepCoursesQuarter, stepTeamMonth, wouldLead,
@@ -67,8 +68,8 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
   switch (m.kind) {
     case 'capitalIncrease':
       if (!hasOpenRound(w, company.id)) {
-        const { targetAmount, pricePerShare, askedBy, wasBelow } = m.payload;
-        const round = openDecidedRound(w, company, targetAmount!, pricePerShare);
+        const { targetAmount, pricePerShare, askedBy, wasBelow, ofShares } = m.payload;
+        const round = openDecidedRound(w, company, targetAmount!, pricePerShare, ofShares);
         if (round !== null && askedBy !== undefined) noteAsked(w, company, round, askedBy, m.openedDay, wasBelow === 1);
       }
       break;
@@ -347,6 +348,7 @@ export function advanceDay(w: World): void {
   if (isYearStart(w.day)) stepYear(w);
   thawBoards(w, voting);
   tidyWork(w);
+  stepRedDay(w);
   refreshAttention(w);
 }
 

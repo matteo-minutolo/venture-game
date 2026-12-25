@@ -15,6 +15,7 @@ import { COURSES } from './types';
 import type {
   Cents, CommandResult, Company, Course, CourseBlock, Id, Motion, MotionKind, ProposableKind, ProposalBlock, World,
 } from './types';
+import { isByIdea } from './ideaWorth';
 import { annualProfit } from './valuation';
 
 export const PROPOSABLE_KINDS: ProposableKind[] = [
@@ -180,6 +181,8 @@ function blockOfKind(
   if (pending !== undefined && hasAsked(w, pending, holderId)) return 'alreadyAsked';
   if (rejections?.has(companyId, kind) ?? rejectedLately(w, companyId, kind)) return 'cooldown';
   if (kind === 'replaceCeo' && hasNewCeo(w, company)) return 'cooldown';
+  // By the rules nobody buys one whole.
+  if (kind === 'seekSale' && holderId === w.playerId && isByIdea(w, company)) return 'idea';
   // Whoever may not sell their shares yet may not look for who buys them all either.
   if (kind === 'seekSale' && holderId === w.playerId && founderLock(w, company) !== null) return 'cooldown';
   if (kind === 'dividend') {

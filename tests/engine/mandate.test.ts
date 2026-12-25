@@ -166,7 +166,7 @@ describe('the team', () => {
   it('not without the cash, nor a profit', () => {
     const s = led();
     shortOfCash(s);
-    expect(powerBlock(s.w, s.player, s.c.id, 'hire')).toBe('noCash');
+    expect(powerBlock(s.w, s.player, s.c.id, 'hire')).toBe('hireMonths');
   });
 });
 

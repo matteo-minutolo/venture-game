@@ -293,14 +293,14 @@ describe('a company the player has founded, still judged for its idea', () => {
   });
 
   test('its page says how many might ask for its shares, and why nobody does', async () => {
-    const founded = { close: 'now', mayChangeLogo: true, pool: { shares: 0, stake: 0 } } as const;
+    const founded = { close: 'now', mayChangeLogo: true, hire: { gives: 'maybe', startsBoard: true }, pool: { shares: 0, stake: 0 } } as const;
     FakeWorker.answers.company = companyView({ position: position({ shares: 1_000 }), founded: { ...founded, interest: { idea: 'weak', expected: 'nobody', why: 'idea' } } });
     await play('company', { companyId: 20 });
     expect(screen.getByTestId('action-panel').textContent).toContain('L’idea non convince. Per ora è difficile che qualcuno voglia comprare le tue quote. Chi compra così presto cerca un’idea più forte. Il prezzo cresce');
   });
 
   test('its page says so too', async () => {
-    const founded = { close: 'now', mayChangeLogo: true, pool: { shares: 0, stake: 0 } } as const;
+    const founded = { close: 'now', mayChangeLogo: true, hire: { gives: 'maybe', startsBoard: true }, pool: { shares: 0, stake: 0 } } as const;
     FakeWorker.answers.company = companyView({ position: position({ shares: 1_000 }), founded: { ...founded, byIdea: true } });
     await play('company', { companyId: 20 });
     expect(screen.getByTestId('action-panel').textContent).toContain(why);

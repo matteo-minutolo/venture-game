@@ -92,9 +92,12 @@ test('the actions stay in view while something is pending', async ({ page }) => 
   await page.keyboard.press('Space');
   await button('Offri a un socio').click();
   await offer(2);
+  // The panel must know of the second before the third is made, or it takes the second for the new one.
+  await expect(page.getByTestId('action-panel').locator('.pending-item.fresh')).toBeVisible();
   await offer(3);
-  await expect(page.getByRole('link', { name: '+1 altra' })).toBeVisible();
-  // That link was there after the second offer already: wait for the box of the third, which takes the place of the notice.
+  // The first may have been answered meanwhile, or not: with the third there is another in any case.
+  await expect(page.getByRole('link', { name: /^\+[12] altr[ae]$/ })).toBeVisible();
+  // The box of the third takes the place of the notice.
   await expect(page.getByTestId('action-panel').locator('.pending-item.fresh')).toBeVisible();
   await inView('Fai l’offerta');
 

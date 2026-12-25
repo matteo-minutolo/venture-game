@@ -5,7 +5,7 @@
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import {
   addPlayer, advanceDays, applyCommand, balance, castVote, checkInvariants, companyView, createWorld, holdersOf, loadDataPack,
-  openMotion, openRound, setChair, syncBoard, transfer, transferShares, votersOf, WORLD,
+  openMotion, openRound, setChair, syncBoard, transfer, transferShares, voidMotionsOf, votersOf, WORLD,
 } from '../src/engine';
 import { dayFromIso } from '../src/engine/calendar';
 import { ABILITIES, COURSES } from '../src/engine/types';
@@ -372,7 +372,9 @@ const WORLDS: Record<string, () => World> = {
    */
   listedSeat() {
     const { w, player } = firstDay();
-    const c = w.companyIds.map((id) => w.companies[id]!).find((x) => x.listed && x.pendingMotionIds.length === 0)!;
+    const c = w.companyIds.map((id) => w.companies[id]!).find((x) => x.listed)!;
+    // On the first day the boards of nearly all of them vote on a dividend.
+    voidMotionsOf(w, c.id);
     // From as many holders as it takes: not every world has a listed company with one so large.
     collect(w, c, player, Math.ceil(c.sharesOutstanding / 5) + 100);
     syncBoard(w, c);

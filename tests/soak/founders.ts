@@ -588,7 +588,8 @@ export const founder = (what: { capital: 'least' | 'most'; sectorId?: string }):
     answerCards(w, me, safest);
     for (const view of mine.live(w, me)) {
       const companyId = view.row!.id;
-      putIn(w, me, view, 1, tell, true);
+      // A round of an idea is for the money of others: their own, which could take it whole, is kept for when nobody comes.
+      if (!isYoung(view)) putIn(w, me, view, 1, tell, true);
       if (!leads(view)) continue;
       const months = monthsOf(view);
       if (view.delegation!.hiring) applyCommand(w, { c: 'setDelegation', companyId, what: 'hiring', on: false });

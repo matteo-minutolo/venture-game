@@ -6,11 +6,14 @@ import {
   asksPlayer, awaitsPlayer, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, knowsItem, namesFormerCeo,
   outcomeWithout, pendingMotions, THRESHOLDS, weightOf,
 } from '../governance';
+import { foundedOf } from '../founded';
+import { isByIdea } from '../ideaWorth';
 import { accessOf, estimate, isInside, stars } from '../knowledge';
 import { dividendDue, dividendPerShare } from '../lifecycle';
 import { personName } from '../people';
 import { askedOf, dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from '../proposals';
 import { pausesForOffers, rolesOf } from '../roles';
+import { ideaRound } from '../rounds';
 import { defOf, riskWord, shownOrder, subjectOf, sureCostOf } from '../setbacks';
 import { personRef } from '../teamViews';
 import { COURSES } from '../types';
@@ -108,11 +111,55 @@ function termsOf(w: World, m: Motion, myShares: number): MotionView['summary'] {
   }
 }
 
+/**
+ * What new capital would do to the shares there are, if all of it is found and the observer buys none: at what price, if it is settled
+ * already, the part of the company that is sold, and what is left of theirs. Where the price is still to be agreed, by what they think
+ * the company would go for.
+ */
+function dilutionOf(w: World, obs: Id, c: Company, m: Motion): MotionView['summary'] {
+  const { sharesOutstanding: all } = c;
+  const mine = c.shares[obs] ?? 0;
+  const asked = m.payload.pricePerShare;
+  const round = isByIdea(w, c) ? ideaRound(w, c, m.payload.targetAmount!) : null;
+  if (all === 0 || (isByIdea(w, c) && round === null)) return {};
+  const targetAmount = round?.target ?? m.payload.targetAmount!;
+  const settled = asked ?? round?.price[1];
+  const { low, high } = estimate(w, obs, c, 'valuation');
+  const [least, most] = settled === undefined ? [low / all, high / all] : [settled, settled];
+  if (least <= 0) return {};
+  const [fewest, newMost] = [Math.floor(targetAmount / most), Math.floor(targetAmount / least)];
+  const range = (name: string, low: number, high: number) => (low === high ? { [name]: low } : { [`${name}Low`]: low, [`${name}High`]: high });
+  const isHalfLost = 2 * mine > all && 2 * mine <= all + newMost;
+  return {
+    targetAmount,
+    ...(settled !== undefined && { pricePerShare: settled }),
+    ...range('newPart', fewest / (all + fewest), newMost / (all + newMost)),
+    ...(mine > 0 && range('stakeAfter', mine / (all + newMost), mine / (all + fewest))),
+    ...(isHalfLost && { losesHalf: 1, ...(foundedOf(w, c.id) !== null && obs === w.playerId && { founder: 1 }) }),
+  };
+}
+
+/** What each who has paid for shares of a company its founder would close has put in, and would have back today as far as the player can tell. */
+function payersOf(w: World, obs: Id, c: Company): MotionView['payers'] {
+  const { payers } = (obs === w.playerId ? foundedOf(w, c.id) : null) ?? {};
+  if (payers === undefined || !isByIdea(w, c)) return undefined;
+  const { low, high } = estimate(w, obs, c, 'cash');
+  const backOf = (cash: number, shares: number) => Math.floor((Math.max(0, cash) * shares) / c.sharesOutstanding);
+  return Object.entries(payers).map(([id, { shares, paid }]) => {
+    const holderId = Number(id);
+    // All of theirs are paid back, those they were given too.
+    const held = c.shares[holderId] ?? shares;
+    return { holderId, ...holderOf(w, holderId), paid, back: { low: backOf(low, held), high: backOf(high, held) } };
+  });
+}
+
 /** What an open motion means today to a holder, as far as they can tell. */
 function prospectsOf(w: World, obs: Id, c: Company, m: Motion): MotionView['summary'] {
   switch (m.kind) {
     case 'acquisition':
       return premiumOf(w, obs, c, m.payload.pricePerShare!);
+    case 'capitalIncrease':
+      return dilutionOf(w, obs, c, m);
     case 'dividend': {
       const perShare = dividendPerShare(w, c, dividendDue(w, c, m));
       return { perShare, myGross: perShare * (c.shares[obs] ?? 0) };
@@ -195,6 +242,7 @@ export function motionView(w: World, obs: Id, m: Motion): MotionView {
   // When the room began to vote, and until when, is the room's too: outside it only the day it ended is told.
   const closedDay = m.result?.day ?? w.day;
   const closeAsks = m.kind === 'liquidation' && isOpen && company !== undefined ? closingAsks(w, obs, company) : null;
+  const payers = closeAsks === 'payers' ? payersOf(w, obs, company!) : undefined;
   const [fromDay, untilDay] = counted ? [m.votingFromDay, m.deadlineDay] : [closedDay, closedDay];
   return {
     id: m.id,
@@ -207,6 +255,7 @@ export function motionView(w: World, obs: Id, m: Motion): MotionView {
     resolvedIso: m.result === undefined ? null : isoFromDay(m.result.day),
     threshold: m.threshold,
     ...(closeAsks !== null && { closeAsks }),
+    ...(payers !== undefined && { payers }),
     myStake: isBoard ? (company === undefined ? 0 : stake(w, company.id, obs)) : part(myPart),
     myVote: m.votes[obs] ?? null,
     myVoteDecides: isOpen ? decisiveVote(w, m, obs) : null,

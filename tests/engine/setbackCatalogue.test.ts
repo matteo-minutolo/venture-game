@@ -54,6 +54,13 @@ describe('the catalogue', () => {
     }
   });
 
+  it('is wide enough that a career in one company seldom sees the same thing twice, with some for the giants alone and some for the tiny alone', () => {
+    expect(setbacks.length).toBeGreaterThanOrEqual(36);
+    const onlyFor = (stages: Stage[]) => setbacks.filter((def) => def.stages.every((stage) => stages.includes(stage))).length;
+    expect(onlyFor(['mature', 'decline'])).toBeGreaterThanOrEqual(3);
+    expect(onlyFor(['idea', 'seed', 'early'])).toBeGreaterThanOrEqual(3);
+  });
+
   it('has at least four kinds for any company a player may lead, in whatever sector and however young', () => {
     // No setback asks for a sector, so that what fits a stage fits it in all of them.
     for (const stage of STAGES) expect(fitting(stage).length, stage).toBeGreaterThanOrEqual(4);

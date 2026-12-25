@@ -21,7 +21,9 @@ function busyWorld(): World {
   const player = addPlayer(w, { ...PLAYER, start: 'large' });
   advanceDays(w, 75);
 
-  const unlisted = Object.values(w.companies).filter((c) => !c.listed);
+  // Not those already asked whether to look for a buyer: they may not be asked again so soon.
+  const asked = new Set(w.motionIds.map((id) => w.motions[id]!).filter(({ kind }) => kind === 'seekSale').map(({ companyId }) => companyId));
+  const unlisted = Object.values(w.companies).filter((c) => !c.listed && !asked.has(c.id));
   const [owned, wanted] = [unlisted[0]!, unlisted[1]!];
   issueShares(w, owned.id, player, owned.sharesOutstanding);
   // Shares given by hand: the board follows, as after any trade.

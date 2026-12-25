@@ -771,7 +771,9 @@ describe('delegating', () => {
   it.each([true, false])('over two years untouched, the company hires and asks for money by itself only if left to it (%s)', (on) => {
     const w = createWorld(loadDataPack(rawFittizioIt), { seed: 703, scale: 0.05 });
     const player = addPlayer(w, PLAYER);
-    const mine = w.companyIds.map((id) => w.companies[id]!).filter((c) => !c.listed && ['seed', 'early', 'growth'].includes(c.stage)).slice(0, 8);
+    // What was asked for before they came to lead is not theirs to stop.
+    const mine = w.companyIds.map((id) => w.companies[id]!)
+      .filter((c) => !c.listed && ['seed', 'early', 'growth'].includes(c.stage) && c.pendingMotionIds.length === 0).slice(0, 8);
     for (const c of mine) {
       appointCeo(w, c, player, 'retired');
       for (const area of ['finance', 'operations', 'commercial', 'product'] as const) if (c.execs[area] !== null) vacate(w, c, area, 'resigned');

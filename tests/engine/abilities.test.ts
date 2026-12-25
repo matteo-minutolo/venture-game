@@ -82,7 +82,8 @@ describe('people without a career', () => {
 
   it('are on average, in a world that has lived, what neither helps nor holds back a company', () => {
     // By the ages of its people alone, as if none had a career. A world just made is younger: see the report of Task 2.
-    const present = [701, 705].flatMap((seed) => {
+    // One world alone is up to a hundredth off, either way.
+    const present = [701, 702, 703, 704, 705, 706, 707, 708].flatMap((seed) => {
       const w = smallWorld(seed, 0.1);
       expect(averageAbility(w)).toBe(0.44);
       return [30, 15, 15].flatMap((years) => {
@@ -97,7 +98,7 @@ describe('people without a career', () => {
     });
     expect(present.length).toBeGreaterThan(10_000);
     expect(Math.abs(mean(present) - 0.44)).toBeLessThan(0.01);
-  }, 120_000);
+  }, 300_000);
 
   it('five stars are rare', () => {
     const w = mkWorld(703);

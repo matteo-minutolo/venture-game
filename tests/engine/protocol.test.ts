@@ -513,7 +513,7 @@ describe('sim handler', () => {
     const { handler, sent, ticks } = setup();
     handler.handle({ t: 'new', options: OPTIONS, player: { ...PLAYER, start: 'large' } });
     const w = handler.world!;
-    const company = Object.values(w.companies).find((c) => !c.listed)!;
+    const company = Object.values(w.companies).find((c) => !c.listed && c.pendingMotionIds.length === 0)!;
     issueShares(w, company.id, w.playerId!, company.sharesOutstanding);
     // Shares given by hand: the board follows, as after any trade.
     syncBoard(w, company);

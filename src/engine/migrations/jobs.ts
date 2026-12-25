@@ -209,6 +209,100 @@ export const SETBACKS_FOR_OLD_GAMES: unknown[] = [
       { base: 0.38, always: [{ k: 'costs', factor: 1.02, months: 6 }], good: [{ k: 'quality', delta: 0.04 }, { k: 'growth', monthly: 0.014, months: 7 }], bad: [{ k: 'quality', delta: -0.02 }, { k: 'growth', monthly: -0.012, months: 7 }] },
     ],
   },
+  {
+    id: 'premioInatteso', area: 'commercial', stages: ['seed', 'early', 'growth', 'mature', 'decline'], needs: [], weight: 1, prudent: 0,
+    options: [
+      { base: 0.8, always: [{ k: 'costs', factor: 1.01, months: 3 }], good: [{ k: 'fame', delta: 0.002 }], bad: [{ k: 'quality', delta: -0.003 }] },
+      { base: 0.45, always: [{ k: 'cash', monthsOfCosts: -0.4 }], good: [{ k: 'growth', monthly: 0.014, months: 7 }, { k: 'fame', delta: 0.02 }], bad: [{ k: 'growth', monthly: -0.011, months: 6 }, { k: 'fame', delta: -0.01 }] },
+    ],
+  },
+  {
+    id: 'bandoPubblico', area: 'finance', stages: ['idea', 'seed', 'early', 'growth'], needs: [], weight: 1, prudent: 0,
+    options: [
+      { base: 0.8, always: [{ k: 'costs', factor: 1.02, months: 5 }], good: [{ k: 'cash', monthsOfCosts: 0.1 }], bad: [] },
+      { base: 0.45, always: [{ k: 'costs', factor: 1.05, months: 6 }], good: [{ k: 'cash', monthsOfCosts: 0.8 }, { k: 'quality', delta: 0.03 }, { k: 'growth', monthly: 0.006, months: 6 }], bad: [{ k: 'cash', monthsOfCosts: -0.4 }, { k: 'growth', monthly: -0.009, months: 6 }] },
+    ],
+  },
+  {
+    id: 'rivaleChiude', area: 'commercial', stages: ['early', 'growth', 'mature', 'decline'], needs: [], weight: 1, prudent: 0,
+    options: [
+      { base: 0.8, always: [{ k: 'costs', factor: 1.02, months: 4 }], good: [{ k: 'growth', monthly: 0.001, months: 5 }], bad: [{ k: 'growth', monthly: -0.002, months: 3 }] },
+      { base: 0.5, always: [{ k: 'costs', factor: 1.05, months: 6 }], good: [{ k: 'growth', monthly: 0.015, months: 7 }], bad: [{ k: 'growth', monthly: -0.013, months: 6 }, { k: 'quality', delta: -0.015 }] },
+      { base: 0.45, always: [{ k: 'cash', monthsOfCosts: -0.3 }, { k: 'costs', factor: 1.03, months: 6 }], good: [{ k: 'quality', delta: 0.05 }, { k: 'growth', monthly: 0.008, months: 6 }, { k: 'costs', factor: 0.97, months: 6 }], bad: [{ k: 'quality', delta: -0.02 }, { k: 'growth', monthly: -0.008, months: 6 }] },
+    ],
+  },
+  {
+    id: 'personaFamosa', area: 'operations', stages: ['seed', 'early'], needs: [], weight: 1, prudent: 0,
+    options: [
+      { base: 0.8, always: [{ k: 'costs', factor: 1.01, months: 4 }], good: [{ k: 'growth', monthly: 0.001, months: 4 }], bad: [{ k: 'growth', monthly: -0.004, months: 3 }] },
+      { base: 0.45, always: [{ k: 'costs', factor: 1.06, months: 3 }], good: [{ k: 'growth', monthly: 0.018, months: 7 }, { k: 'fame', delta: 0.01 }], bad: [{ k: 'growth', monthly: -0.014, months: 6 }, { k: 'quality', delta: -0.02 }] },
+      { base: 0.5, always: [{ k: 'fame', delta: -0.005 }], good: [{ k: 'cash', monthsOfCosts: 0.9 }, { k: 'costs', factor: 0.97, months: 6 }, { k: 'growth', monthly: 0.003, months: 6 }], bad: [{ k: 'growth', monthly: -0.015, months: 6 }, { k: 'fame', delta: -0.025 }] },
+    ],
+  },
+  {
+    id: 'giganteAlleato', area: 'lead', stages: ['seed', 'early', 'growth'], needs: [], weight: 1, prudent: 0,
+    options: [
+      { base: 0.8, always: [{ k: 'costs', factor: 1.01, months: 4 }], good: [{ k: 'growth', monthly: 0.001, months: 4 }], bad: [{ k: 'growth', monthly: -0.002, months: 3 }] },
+      { base: 0.45, always: [{ k: 'costs', factor: 1.04, months: 6 }], good: [{ k: 'growth', monthly: 0.02, months: 6 }, { k: 'fame', delta: 0.01 }], bad: [{ k: 'growth', monthly: -0.016, months: 6 }, { k: 'costs', factor: 1.03, months: 6 }] },
+      { base: 0.4, always: [{ k: 'cash', monthsOfCosts: -0.1 }], good: [{ k: 'growth', monthly: 0.01, months: 7 }, { k: 'costs', factor: 0.97, months: 8 }, { k: 'quality', delta: 0.02 }], bad: [{ k: 'growth', monthly: -0.012, months: 6 }, { k: 'fame', delta: -0.01 }] },
+    ],
+  },
+  {
+    id: 'repartiDoppi', area: 'lead', stages: ['mature', 'decline'], needs: [], weight: 1, prudent: 0,
+    options: [
+      { base: 0.8, always: [{ k: 'costs', factor: 1.01, months: 5 }], good: [{ k: 'quality', delta: 0.002 }], bad: [{ k: 'quality', delta: -0.004 }] },
+      { base: 0.45, always: [{ k: 'cash', monthsOfCosts: -0.3 }], good: [{ k: 'costs', factor: 0.95, months: 12 }, { k: 'quality', delta: 0.03 }, { k: 'growth', monthly: 0.004, months: 6 }], bad: [{ k: 'growth', monthly: -0.01, months: 6 }, { k: 'quality', delta: -0.02 }] },
+      { base: 0.45, always: [{ k: 'costs', factor: 1.03, months: 6 }], good: [{ k: 'growth', monthly: 0.012, months: 7 }, { k: 'quality', delta: 0.02 }], bad: [{ k: 'growth', monthly: -0.01, months: 6 }, { k: 'quality', delta: -0.03 }] },
+    ],
+  },
+  {
+    id: 'impiantiVecchi', area: 'operations', stages: ['mature', 'decline'], needs: [], weight: 1, prudent: 0,
+    options: [
+      { base: 0.85, always: [{ k: 'costs', factor: 1.01, months: 6 }], good: [], bad: [{ k: 'costs', factor: 1.02, months: 4 }] },
+      { base: 0.45, always: [{ k: 'cash', monthsOfCosts: -0.8 }], good: [{ k: 'costs', factor: 0.95, months: 12 }, { k: 'quality', delta: 0.04 }, { k: 'growth', monthly: 0.01, months: 7 }], bad: [{ k: 'growth', monthly: -0.013, months: 6 }, { k: 'costs', factor: 1.04, months: 6 }] },
+      { base: 0.5, always: [{ k: 'cash', monthsOfCosts: -0.4 }, { k: 'costs', factor: 1.02, months: 6 }], good: [{ k: 'quality', delta: 0.03 }, { k: 'costs', factor: 0.96, months: 10 }, { k: 'growth', monthly: 0.003, months: 6 }], bad: [{ k: 'quality', delta: -0.01 }, { k: 'growth', monthly: -0.006, months: 6 }] },
+    ],
+  },
+  {
+    id: 'leggeNuova', area: 'product', stages: ['early', 'growth', 'mature', 'decline'], needs: [], weight: 1, prudent: 0,
+    options: [
+      { base: 0.85, always: [{ k: 'costs', factor: 1.02, months: 6 }], good: [{ k: 'quality', delta: 0.002 }], bad: [{ k: 'costs', factor: 1.01, months: 6 }] },
+      { base: 0.5, always: [{ k: 'costs', factor: 1.05, months: 6 }], good: [{ k: 'growth', monthly: 0.012, months: 6 }, { k: 'quality', delta: 0.03 }, { k: 'fame', delta: 0.01 }], bad: [{ k: 'growth', monthly: -0.011, months: 6 }, { k: 'cash', monthsOfCosts: -0.3 }, { k: 'quality', delta: -0.01 }] },
+      { base: 0.42, always: [], good: [{ k: 'costs', factor: 0.95, months: 12 }, { k: 'growth', monthly: 0.006, months: 6 }], bad: [{ k: 'cash', monthsOfCosts: -0.5 }, { k: 'growth', monthly: -0.008, months: 6 }, { k: 'fame', delta: -0.02 }] },
+    ],
+  },
+  {
+    id: 'prodottoDiSempre', area: 'product', stages: ['mature', 'decline'], needs: [], weight: 1, prudent: 0,
+    options: [
+      { base: 0.8, always: [{ k: 'costs', factor: 1.01, months: 6 }], good: [{ k: 'quality', delta: 0.002 }], bad: [{ k: 'growth', monthly: -0.002, months: 4 }] },
+      { base: 0.42, always: [{ k: 'cash', monthsOfCosts: -0.5 }], good: [{ k: 'growth', monthly: 0.016, months: 7 }, { k: 'quality', delta: 0.03 }], bad: [{ k: 'growth', monthly: -0.014, months: 7 }, { k: 'quality', delta: -0.01 }] },
+      { base: 0.48, always: [{ k: 'costs', factor: 1.04, months: 5 }], good: [{ k: 'growth', monthly: 0.008, months: 6 }, { k: 'fame', delta: 0.02 }, { k: 'costs', factor: 0.97, months: 6 }], bad: [{ k: 'growth', monthly: -0.008, months: 6 }, { k: 'fame', delta: -0.01 }] },
+    ],
+  },
+  {
+    id: 'suMisura', area: 'product', stages: ['idea', 'seed', 'early'], needs: [], weight: 1, prudent: 0,
+    options: [
+      { base: 0.8, always: [{ k: 'costs', factor: 1.01, months: 5 }], good: [{ k: 'quality', delta: 0.002 }], bad: [{ k: 'growth', monthly: -0.003, months: 3 }] },
+      { base: 0.45, always: [{ k: 'costs', factor: 1.05, months: 6 }], good: [{ k: 'cash', monthsOfCosts: 0.8 }, { k: 'growth', monthly: 0.012, months: 6 }], bad: [{ k: 'growth', monthly: -0.012, months: 6 }, { k: 'quality', delta: -0.03 }] },
+      { base: 0.42, always: [], good: [{ k: 'quality', delta: 0.04 }, { k: 'fame', delta: 0.01 }, { k: 'growth', monthly: 0.003, months: 6 }], bad: [{ k: 'growth', monthly: -0.012, months: 6 }, { k: 'fame', delta: -0.01 }] },
+    ],
+  },
+  {
+    id: 'pagamentoAnticipato', area: 'finance', stages: ['seed', 'early', 'growth', 'mature'], needs: [], weight: 1, prudent: 0,
+    options: [
+      { base: 0.85, always: [], good: [], bad: [{ k: 'growth', monthly: -0.003, months: 4 }] },
+      { base: 0.45, always: [{ k: 'cash', monthsOfCosts: 0.4 }, { k: 'costs', factor: 1.05, months: 8 }], good: [{ k: 'growth', monthly: 0.013, months: 7 }, { k: 'quality', delta: 0.02 }], bad: [{ k: 'growth', monthly: -0.012, months: 6 }, { k: 'cash', monthsOfCosts: -0.5 }] },
+      { base: 0.42, always: [], good: [{ k: 'cash', monthsOfCosts: 0.9 }, { k: 'costs', factor: 0.97, months: 8 }], bad: [{ k: 'growth', monthly: -0.014, months: 6 }] },
+    ],
+  },
+  {
+    id: 'squadraStanca', area: 'operations', stages: ['idea', 'seed', 'early'], needs: [], weight: 1, prudent: 0,
+    options: [
+      { base: 0.85, always: [{ k: 'growth', monthly: -0.002, months: 3 }], good: [{ k: 'quality', delta: 0.003 }], bad: [{ k: 'growth', monthly: -0.003, months: 3 }] },
+      { base: 0.42, always: [], good: [{ k: 'growth', monthly: 0.012, months: 7 }, { k: 'costs', factor: 0.97, months: 6 }], bad: [{ k: 'quality', delta: -0.03 }, { k: 'growth', monthly: -0.012, months: 6 }] },
+      { base: 0.5, always: [{ k: 'costs', factor: 1.06, months: 6 }], good: [{ k: 'quality', delta: 0.04 }, { k: 'growth', monthly: 0.006, months: 7 }], bad: [{ k: 'costs', factor: 1.03, months: 6 }, { k: 'quality', delta: -0.02 }, { k: 'growth', monthly: -0.005, months: 6 }] },
+    ],
+  },
 ];
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old shapes have no type */

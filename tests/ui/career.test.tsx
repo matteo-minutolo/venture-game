@@ -95,6 +95,10 @@ describe('the career', () => {
     expect(part('career-head').textContent).not.toContain('Studi');
     // Only fame moves: nothing is drawn of what stands still.
     expect(within(part('career-history')).getAllByRole('img')).toHaveLength(1);
+    cleanup();
+    await career({ ...CAREER_OF_OLD, history: [] }, { stillAbilities: true });
+    expect(part('career-history').textContent).toContain('La fama si segna qui');
+    expect(part('career-history').textContent).not.toContain('capacità');
   });
 
   test('is reached from the menu and from the page of the character, which no longer tells it itself', async () => {

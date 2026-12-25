@@ -144,6 +144,15 @@ describe('the desk of the Chair', () => {
     clean();
   });
 
+  test('says what was just done that day, not once the meeting has been held', async () => {
+    await page(alfa({}));
+    fireEvent.click(desk().getByRole('button', { name: 'Candidati alla presidenza' }));
+    await confirm();
+    expect(desk().getByRole('status').textContent).toContain('andrà al voto alla prossima riunione');
+    act(() => useStore.setState(({ header }) => ({ header: { ...header!, day: header!.day + 1 } })));
+    expect(desk().queryByRole('status')).toBeNull();
+  });
+
   test('says when nobody would come, and why no successor can be proposed now', async () => {
     const { asked } = await page(alfa({}));
     fireEvent.click(desk().getByRole('button', { name: 'Vedi chi verrebbe a guidarla' }));

@@ -31,6 +31,15 @@ export function mostImportant(posts: readonly PastPost[]): PastPost[] {
   return [...posts].sort((a, b) => weightOf(b) - weightOf(a) || b.to - a.to || a.companyId - b.companyId).slice(0, MAX_POSTS);
 }
 
+/**
+ * Each post once, to its last day. Who is made Chair and goes back to a plain seat has
+ * been a director since the same day twice: a single stretch, for who reads it.
+ */
+export function eachOnce(posts: readonly PastPost[]): PastPost[] {
+  return posts.filter((post) => !posts.some((other) => other.to > post.to
+    && other.companyId === post.companyId && other.kind === post.kind && other.area === post.area && other.from === post.from));
+}
+
 /** Notes a post that ends today. Of whoever has died everything was written down on their day (see memory.ts). */
 export function noteCareer(w: World, role: Role, c: Company): void {
   if (w.persons[role.personId]?.deathDay !== null) return;

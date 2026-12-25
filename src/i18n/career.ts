@@ -111,6 +111,8 @@ export const career = {
   history: {
     title: 'La tua crescita',
     none: 'Fama e capacità si segnano qui ogni anno: dal secondo anno vedrai come cambiano.',
+    /** Of a game where abilities stand still: nothing is promised of them. */
+    noneOfFame: 'La fama si segna qui ogni anno: dal secondo anno vedrai come cambia.',
     year: 'Nel {year}',
     scale: 'Dal {first} al {last}. Ogni riquadro va da 1 a 5 stelle.',
     column: 'Anno',

@@ -11,7 +11,7 @@ import { previewBoard } from './boardPreview';
 import type { BoardChange } from './boardPreview';
 import { isoFromDay } from './calendar';
 import { isFounder } from './captable';
-import { mostImportant } from './careers';
+import { eachOnce, mostImportant } from './careers';
 import { standingBlock } from './chair';
 import { fameOf, fameStars } from './fame';
 import { abilityView, accessOf } from './knowledge';
@@ -187,7 +187,7 @@ export function personView(w: World, obs: Id, personId: Id): PersonView | null {
       const company = w.companies[companyId];
       return company === undefined ? [] : [{ companyId, companyName: company.name, kind, area, sinceIso: isoFromDay(sinceDay) }];
     }),
-    pastRoles: mostImportant(past?.posts ?? w.careers[personId] ?? [])
+    pastRoles: mostImportant(eachOnce(past?.posts ?? w.careers[personId] ?? []))
       .sort((a, b) => b.to - a.to || b.from - a.from || a.companyId - b.companyId)
       .map(({ companyId, companyName, kind, area, from, to }) => ({
         companyId: w.companies[companyId] === undefined && w.tombstones[companyId] === undefined ? null : companyId,

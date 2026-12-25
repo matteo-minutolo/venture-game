@@ -1,7 +1,7 @@
 /** The career of the player, candidates for a post, and what the views of a company and of an item add for who has a post there. */
 import { describe, expect, it, vi } from 'vitest';
 import { averageAbility } from '../../src/engine/abilities';
-import { leaveSeat } from '../../src/engine/board';
+import { leaveSeat, setChair } from '../../src/engine/board';
 import { dayFromIso, isoFromDay } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { openMotion } from '../../src/engine/governance';
@@ -46,6 +46,22 @@ const giveFinance = (w: World, c: Company, personId: Id, salaryM: number) => {
   c.execs.finance = { personId, sinceDay: w.day, salaryM };
   addRole(w, { personId, companyId: c.id, kind: 'cLevel', area: 'finance', sinceDay: w.day });
 };
+
+describe('the posts of the past', () => {
+  it('tell once a seat held before and after the chair', () => {
+    const { w, me, c, other } = boardroom();
+    const seated = isoFromDay(w.day);
+    w.day += 100;
+    expect(setChair(w, c, me)).toBe(true);
+    w.day += 100;
+    expect(setChair(w, c, other)).toBe(true);
+    w.day += 100;
+    leaveSeat(w, c, me);
+    expect(careerView(w, me)!.pastPosts.map(({ kind, fromIso, toIso }) => [kind, fromIso, toIso])).toEqual([
+      ['director', seated, isoFromDay(w.day)], ['chair', seated, isoFromDay(w.day - 100)],
+    ]);
+  });
+});
 
 describe('naming who should lead the company', () => {
   it('is open to who sits on the board, however little they hold, and says why when it is not', () => {

@@ -138,6 +138,8 @@ describe('who comes to a post and who leaves it', () => {
   test('is told with the reason, where it is known', () => {
     expect(told('ceoChanged', { how: 'dismissed' }))
       .toBe('Alfa cambia amministratore delegato: chi c’era è stato rimosso con un voto. Arriva Lia Sala.');
+    expect(told('ceoChanged', { how: 'dismissed', proposed: 'Ugo Riva' }))
+      .toContain('Era stato scelto il nome di Ugo Riva, che non è più disponibile: arriva Lia Sala.');
     expect(told('ceoChanged', { how: 'retired' })).toContain('chi c’era va in pensione');
     // Not known to who looks from outside: said without a reason.
     expect(told('ceoChanged', {})).toBe('Alfa cambia amministratore delegato: arriva Lia Sala.');

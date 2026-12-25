@@ -2,6 +2,7 @@
 import { useId, useState } from 'react';
 import type { CompanyRow, CompanyView, GovernanceView, SeatView } from '../../engine/viewTypes';
 import { fill, it } from '../../i18n/it';
+import { useStore } from '../store';
 import { Agenda, boardItems } from './Agenda';
 import { Candidates } from './Candidates';
 import { ProposalButton } from './ConfirmDialog';
@@ -66,7 +67,11 @@ interface Props {
 
 /** Nothing for who does not sit there in person: a seat in their right only votes as they do. */
 export function ChairDesk({ view, row, board }: Props) {
-  const [done, setDone] = useState<string | null>(null);
+  const day = useStore((s) => s.header?.day);
+  const [said, setSaid] = useState<{ text: string; day: typeof day } | null>(null);
+  const setDone = (text: string) => setSaid({ text, day });
+  // Of that day: "at the next meeting" is no longer true once it has been held.
+  const done = said !== null && said.day === day ? said.text : null;
   const id = useId();
   const me = board.seats.find((seat) => seat.isMe);
   // What was just done may be to leave: that is still said where the desk was.

@@ -66,7 +66,7 @@ export function CareerHistory({ history, grows }: Pick<CareerView, 'history'> & 
   if (history.length < 2) {
     return (
       <Panel title={t.history.title} testId="career-history">
-        <p className="quiet">{t.history.none}</p>
+        <p className="quiet">{grows ? t.history.none : t.history.noneOfFame}</p>
       </Panel>
     );
   }

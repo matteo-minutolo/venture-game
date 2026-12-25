@@ -38,7 +38,7 @@ it('nor is trading a listed company, from its board, whenever the rules allow it
   const result = playSeeds('insider trader', insiderTrader({ onTrade: () => (trades.n += 1) }), TWINS, { start: 'large', years: 5, endowment: RICH, tally: trades });
   console.log(`insider trader: ${trades.n} trades`);
   expectNoFortune(result);
-  expect(trades.n).toBeGreaterThanOrEqual(30);
+  expect(trades.n).toBeGreaterThanOrEqual(60);
 }, LONG);
 
 // The same player in the same worlds, once reading what the post shows and once what everybody sees. Only measured: one

@@ -29,7 +29,7 @@ it.each([0, 730])('replacing poor CEOs is no quick fortune, selling after %i day
   // they look for the right companies (shrinking, and not in the hands of their CEO) and see each CEO from within
   // before buying the rest. Who buys the heads of the board is in board.test.ts.
   expect(Math.min(...result.bought)).toBeGreaterThan(0);
-  expect(result.voted).toBeGreaterThanOrEqual(3);
+  expect(result.voted).toBeGreaterThanOrEqual(5);
 }, 1_200_000);
 
 // With the means to buy a tenth of a sound company, or the whole of a small one.

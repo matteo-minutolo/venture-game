@@ -3,6 +3,7 @@ import { isoFromDay } from '../calendar';
 import { seatBackFrom } from '../careers';
 import { runwayMonths } from '../financials';
 import { bodyOf } from '../governance';
+import { moneyLasts } from '../rounds';
 import { payTerms, powerBlock, roundTerms, URGENT_RUNWAY_MONTHS } from '../mandate';
 import { hasDirectors, holdsPost, seatOf } from '../roles';
 import { challengeOutlook } from '../setbacks';
@@ -62,6 +63,12 @@ function seatBackOf(w: World, obs: Id, c: Company): CompanyView['seatBack'] {
   return { fromIso: from === null || from <= w.day ? null : isoFromDay(from) };
 }
 
+/** For how long the money of an idea still lasts, for who may not ask for more because of it. */
+function lastingView(w: World, c: Company): { months: number | null; below: number } {
+  const months = moneyLasts(w, c)!;
+  return { months: Number.isFinite(months) ? Math.floor(months) : null, below: w.pack.params.founder.idea.rounds.askBelowMonths };
+}
+
 export function mandateView(w: World, obs: Id, c: Company): MandateView {
   const state = stateOf(w, obs);
   if (state === null || state.gameOver) return NO_MANDATE;
@@ -78,6 +85,7 @@ export function mandateView(w: World, obs: Id, c: Company): MandateView {
       estimate: Math.floor(round.estimate),
       isUrgent: runwayMonths(w, c) < URGENT_RUNWAY_MONTHS,
       minPrice: round.price[0], maxPrice: round.price[1], minTarget: round.target[0], maxTarget: round.target[1],
+      ...(powerBlock(w, obs, c.id, 'round') === 'moneyLasts' && { moneyLasts: lastingView(w, c) }),
     },
     payTerms: pay && { usual: pay.usual, min: pay.band[0], max: pay.band[1] },
     delegation: leads ? { ...(state.delegated[c.id] ?? { hiring: true, funding: true }) } : null,

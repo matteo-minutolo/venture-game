@@ -18,6 +18,7 @@ import { stepCycles } from './cycles';
 import { stepChallengesMonth } from './challenges';
 import { noteSectorShares } from './longRun';
 import { stepMacro, stepMarkets } from './macro';
+import { noteAsked } from './mandate';
 import { stepBoardsQuarter, voteOfAnyone } from './meetings';
 import { tidyMemory, rememberThoseWhoDied } from './memory';
 import { executeAcquisition, openAcquisitionVote, stepAcquisitionsMonth } from './mna';
@@ -63,9 +64,9 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
   switch (m.kind) {
     case 'capitalIncrease':
       if (!hasOpenRound(w, company.id)) {
-        const { targetAmount, pricePerShare, askedBelow } = m.payload;
+        const { targetAmount, pricePerShare, askedBy } = m.payload;
         const round = openRound(w, company.id, targetAmount!, pricePerShare);
-        if (askedBelow !== undefined) round.askedBelow = askedBelow;
+        if (askedBy !== undefined) noteAsked(w, company, round, askedBy);
       }
       break;
     case 'acquisition':

@@ -2,6 +2,7 @@
  * What a save may hold that would show only while playing, or not at all: numbers that are not, words
  * nobody knows, lists that are none. `checkInvariants` then judges a world of the right shape.
  */
+import { EFFECT_BOUNDS } from './datapack';
 import type { AbilityParams } from './datapack';
 import { THRESHOLDS } from './governance';
 import { identityProblems } from './identities';
@@ -71,7 +72,8 @@ function challengeDamage(
   numbers(what, challenge, ['sinceDay', 'fallsOn', 'endsOn', 'keep', 'answer']);
   if (!isRecord(challenge)) return;
   if (typeof challenge.fallen !== 'boolean') problems.push(`${what}.fallen: neither true nor false`);
-  for (const field of ['keep', 'answer']) {
+  if (challenge.seen !== undefined) numbers(what, challenge, ['seen']);
+  for (const field of ['keep', 'answer', 'seen']) {
     const part = challenge[field];
     if (typeof part === 'number' && (part < 0 || part > 1)) problems.push(`${what}.${field}: not a part of 1`);
   }
@@ -81,8 +83,11 @@ function challengeDamage(
 
 type Numbers = (what: string, record: unknown, fields: string[]) => void;
 
+/** A month to begin, and the longest that anything lasts. */
+const MOST_EFFECT_DAYS = 31 * (EFFECT_BOUNDS.months + 1);
+
 /** What setbacks have left behind in a company: the month reads it all. */
-function effectsDamage(what: string, effects: unknown, problems: string[], numbers: Numbers): void {
+function effectsDamage(what: string, effects: unknown, today: number, problems: string[], numbers: Numbers): void {
   if (!Array.isArray(effects) || effects.length === 0) {
     problems.push(`${what}: not a list of something`);
     return;
@@ -90,8 +95,18 @@ function effectsDamage(what: string, effects: unknown, problems: string[], numbe
   effects.forEach((effect: unknown, i) => {
     numbers(`${what}.${i}`, effect, ['from', 'until']);
     if (!isRecord(effect)) return;
-    for (const field of ['growthM', 'costs']) if (effect[field] !== undefined) numbers(`${what}.${i}`, effect, [field]);
-    if ((effect.costs as number) <= 0) problems.push(`${what}.${i}.costs: nothing, or less`);
+    for (const field of ['growthM', 'costs'] as const) {
+      if (effect[field] === undefined) continue;
+      numbers(`${what}.${i}`, effect, [field]);
+      const [least, most] = EFFECT_BOUNDS[field];
+      const figure = effect[field] as number;
+      if (figure < least || figure > most) problems.push(`${what}.${i}.${field}: ${figure} is more than anything that happens does`);
+    }
+    // From the month after the choice, for a year at most; and forgotten in the month it ends.
+    for (const field of ['from', 'until']) {
+      const day = effect[field] as number;
+      if (Math.abs(day - today) > MOST_EFFECT_DAYS) problems.push(`${what}.${i}.${field}: ${day} is too far from day ${today}`);
+    }
   });
 }
 
@@ -124,6 +139,7 @@ function workDamage(w: World, problems: string[], numbers: Numbers): void {
   if (w.nextWorkId <= Math.max(0, ...taken)) problems.push(`the next work id is ${w.nextWorkId}, and one is taken from there on`);
   for (const [what, setback] of entriesById('setbacks', w.setbacks, problems)) {
     numbers(what, setback, ['companyId', 'openedDay', 'deadlineDay']);
+    if ((setback.deadlineDay as number) - (setback.openedDay as number) > w.pack.params.setbacks.days) problems.push(`${what}.deadlineDay: later than it could be`);
     if (!w.pack.setbacks.some(({ id }) => id === setback.def)) problems.push(`${what}.def: no such setback`);
   }
   if (w.player === null) return;
@@ -284,7 +300,7 @@ export function damageIn(w: World): string[] {
     if (!isRecord(company)) continue;
     teamDamage(`companies.${key}`, company, problems, numbers);
     if (company.challenge !== undefined) challengeDamage(`companies.${key}.challenge`, company.challenge, problems, numbers);
-    if (company.effects !== undefined) effectsDamage(`companies.${key}.effects`, company.effects, problems, numbers);
+    if (company.effects !== undefined) effectsDamage(`companies.${key}.effects`, company.effects, w.day, problems, numbers);
   }
   for (const [key, round] of Object.entries<unknown>(w.rounds)) {
     if (isRecord(round)) roundDamage(`rounds.${key}`, round, problems);

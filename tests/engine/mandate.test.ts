@@ -5,7 +5,8 @@ import { addMonths, nextQuarterStart } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { applyCommand } from '../../src/engine/commands';
 import { loadDataPack } from '../../src/engine/datapack';
-import { isConflicted, openMotion, votersOf } from '../../src/engine/governance';
+import { hasInterestIn, isConflicted, openMotion, votersOf } from '../../src/engine/governance';
+import { mostToSubscribe } from '../../src/engine/inside';
 import { checkInvariants } from '../../src/engine/invariants';
 import { aiEstimateValue } from '../../src/engine/investors';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
@@ -238,14 +239,47 @@ describe('a round', () => {
     ask(dear.w, round(dear, 1.1));
     expect(below(dear)).toBeUndefined();
     const voted = withBoard(led());
-    ask(voted.w, round(voted, 0.9));
+    ask(voted.w, round(voted, 0.801));
     const m = only(voted.w, voted.c, 'capitalIncrease');
     m.votingFromDay = voted.w.day;
     for (const id of voted.others) m.votes[id] = 'yes';
-    // Leaving the post before the vote changes nothing.
+    // Who has left the post before the vote is noted all the same, by what they think by then.
     appointCeo(voted.w, voted.c, voted.founder, 'resigned');
     advanceDays(voted.w, 2);
     expect(below(voted)).toBe(voted.player);
+  });
+
+  it('judges on the day it opens: a price that was fair a quarter before may give something away by then, or no more', () => {
+    const opened = (part: number, times: number) => {
+      const s = withBoard(led());
+      s.w.pack.params.setbacks.perYear = 0;
+      expect(ask(s.w, round(s, part))).toEqual(OK);
+      const m = only(s.w, s.c, 'capitalIncrease');
+      for (const id of s.others) m.votes[id] = 'yes';
+      s.w.day = m.votingFromDay - 1;
+      s.c.revenueM = Math.round(times * s.c.revenueM);
+      s.c.costsM = Math.round(times * s.c.costsM);
+      for (const point of s.c.history) for (const key of ['revenue', 'profit'] as const) point[key] = Math.round(times * point[key]);
+      for (let day = 0; day < 40 && s.c.lastRoundId === null; day++) advanceDay(s.w);
+      const opens = s.w.rounds[s.c.lastRoundId!]!;
+      return { by: opens.askedBelow, player: s.player, most: mostToSubscribe(s.w, opens, s.player) };
+    };
+    const risen = opened(1.05, 2);
+    expect(risen.by).toBe(risen.player);
+    expect(risen.most).not.toBeNull();
+    expect(opened(0.9, 0.3).by).toBeUndefined();
+  });
+
+  it('sees an interest through any number of companies, and does not go round in circles', () => {
+    const s = led();
+    const [target, x, y, z] = Array.from({ length: 4 }, () => mkTarget(s)) as [Company, Company, Company, Company];
+    issueShares(s.w, target.id, x.id, 10);
+    issueShares(s.w, x.id, y.id, 10);
+    issueShares(s.w, y.id, z.id, 10);
+    issueShares(s.w, z.id, x.id, 10);
+    expect(hasInterestIn(s.w, s.player, target.id)).toBe(false);
+    issueShares(s.w, z.id, s.player, 10);
+    expect(hasInterestIn(s.w, s.player, target.id)).toBe(true);
   });
 
   it('too dear, it fails; cheap, it fills and waters down more', () => {

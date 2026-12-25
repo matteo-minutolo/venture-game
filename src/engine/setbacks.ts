@@ -450,9 +450,8 @@ export function lasting(w: World, c: Company): { growthM: number; costs: number 
 
 function forgetEffects(w: World, c: Company): void {
   if (c.effects === undefined) return;
-  const left = c.effects.filter(({ until }) => until > w.day);
-  // Not `delete`: a company that has lost a field is slower to read from then on, for everything that asks about it.
-  c.effects = left.length === 0 ? undefined : left;
+  // Once empty the list stays: a company that has lost a field is slower to read from then on, for everything that asks about it.
+  if (c.effects.some(({ until }) => until <= w.day)) c.effects = c.effects.filter(({ until }) => until > w.day);
 }
 
 /** What a month of that effort adds to the answer with so good a head of product: with an average one, what the pack says. */

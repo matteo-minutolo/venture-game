@@ -208,7 +208,7 @@ describe('what a save may hold of the working life of the player', () => {
     ['a setback under another id', (w) => (cardOf(w).id += 1), 'setbacks'],
     ['a setback nobody has written', (w) => (cardOf(w).def = 'altro'), 'no such setback'],
     ['a setback without a deadline', (w) => delete cardOf(w).deadlineDay, 'deadlineDay'],
-    ['effects that are none', (w) => (companyOf(w).effects = []), 'effects'],
+    ['effects that are not a list', (w) => (companyOf(w).effects = {} as never), 'effects'],
     ['an effect without an end', (w) => delete companyOf(w).effects[0].until, 'until'],
     ['an effect that is not a number', (w) => (companyOf(w).effects[0].growthM = 'tanto'), 'growthM'],
     ['costs that are nothing', (w) => (companyOf(w).effects[1].costs = 0), 'costs'],

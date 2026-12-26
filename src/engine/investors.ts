@@ -244,10 +244,13 @@ function suits(w: World, { stages, sectors }: InvestorProfile, company: Company)
   );
 }
 
-/** The sectors of the companies that work under a holding, some more than once. */
-const sectorsUnder = (w: World, holdingId: Id): string[] => companiesOf(w, holdingId).flatMap((id) => {
+/** The sectors of the companies that work under a holding, some more than once; each holding is gone into once, however many ways there are to it. */
+const sectorsUnder = (w: World, holdingId: Id, seen = new Set<Id>()): string[] => companiesOf(w, holdingId).flatMap((id) => {
   const c = companyOf(w, id);
-  return isHolding(c) ? sectorsUnder(w, id) : [c.sectorId];
+  if (!isHolding(c)) return [c.sectorId];
+  if (seen.has(id)) return [];
+  seen.add(id);
+  return sectorsUnder(w, id, seen);
 });
 
 /** The investors who look for companies like this one, by ascending holder id. */

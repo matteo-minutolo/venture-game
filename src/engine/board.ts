@@ -374,10 +374,17 @@ const FOR_SEAT = 1;
 /** The same for a holding, of which nothing draws from the generator of the world: the first who would come, in an order of its own for each day and seat. */
 function recruitForHolding(w: World, c: Company, butNot: Id | null): Id {
   const seat = c.board?.seats.length ?? 0;
-  const first = (ids: readonly Id[]) => ids.filter((id) => id !== butNot && wouldSit(w, c, id))
-    .map((id) => ({ id, at: hash01(w.seed, c.id, GROUP_DRAW, FOR_SEAT, w.day, seat, id) }))
-    .reduce<{ id: Id; at: number } | null>((best, one) => (best === null || one.at < best.at ? one : best), null)?.id;
-  return first(w.talent) ?? first(Object.keys(w.persons).map(Number).filter((id) => !isMinor(w, id) && !isInHand(w, id))) ?? createPerson(w).id;
+  // Only who comes before the best so far is asked: of thousands, a handful.
+  const first = (ids: readonly Id[], would: (id: Id) => boolean): Id | null => {
+    let best: Id | null = null, least = Infinity;
+    for (const id of ids) {
+      const at = hash01(w.seed, c.id, GROUP_DRAW, FOR_SEAT, w.day, seat, id);
+      if (at < least && id !== butNot && would(id)) [best, least] = [id, at];
+    }
+    return best;
+  };
+  const would = (id: Id) => wouldSit(w, c, id);
+  return first(w.talent, would) ?? first(Object.keys(w.persons).map(Number), (id) => !isMinor(w, id) && !isInHand(w, id) && would(id)) ?? createPerson(w).id;
 }
 
 /** Gives a living person who may be sent to one more board a vacant seat that is nobody's by right. */

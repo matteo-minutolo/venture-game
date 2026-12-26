@@ -38,7 +38,7 @@ export const mostToPayOut = (w: World, c: Company): Cents =>
  */
 export function payOutBlock(w: World, c: Company): 'paidLately' | 'noCash' | null {
   const last = c.holding?.lastReceived ?? null;
-  if (hadDividendLately(w, c.id) || (last !== null && last >= quarterStart(w.day))) return 'paidLately';
+  if ((last !== null && last >= quarterStart(w.day)) || hadDividendLately(w, c.id)) return 'paidLately';
   return mostToPayOut(w, c) < Math.max(1, c.sharesOutstanding) ? 'noCash' : null;
 }
 
@@ -75,9 +75,10 @@ export function stepHoldingDividends(w: World): void {
   const { dividendPayout } = w.pack.params.model;
   for (const c of holdingsById(w)) {
     const voice = voiceOf(w, c.id);
-    if (voice === null || voice === w.playerId || payOutBlock(w, c) !== null) continue;
+    if (voice === null || voice === w.playerId) continue;
+    // Whether there is anything to pay is known at once; whether it was paid lately takes reading every motion.
     const total = Math.min(mostToPayOut(w, c), Math.floor(dividendPayout * keptOf(w, c)));
-    if (total < c.sharesOutstanding || pendingMotions(w, c.id).some(({ kind, status }) => kind === 'dividend' && status === 'open')) continue;
+    if (total < c.sharesOutstanding || payOutBlock(w, c) !== null || pendingMotions(w, c.id).some(({ kind, status }) => kind === 'dividend' && status === 'open')) continue;
     openMotion(w, c.id, 'dividend', null, { total });
   }
 }

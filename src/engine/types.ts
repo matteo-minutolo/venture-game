@@ -401,14 +401,14 @@ export const POWERS: readonly Power[] = [
  */
 export type PowerBlock =
   | 'noPost' | 'otherArea' | 'boardDecides' | 'pending' | 'cooldown' | 'noCash' | 'noProfit' | 'conflict' | 'notReady' | 'outOfRange'
-  | 'inDecline' | 'moneyLasts' | 'hireMonths' | 'idea';
+  | 'inDecline' | 'moneyLasts' | 'hireMonths' | 'idea' | 'closing';
 
 /**
  * Why a motion came to nothing: the company was sold or ended, or changed hands; the
  * CEO it was about had gone; whoever it named for a seat or for the chair could not
  * take it; nobody sat on the board any more.
  */
-export type VoidWhy = 'companyEnded' | 'ceoChanged' | 'candidateGone' | 'boardEmpty' | 'notNeeded';
+export type VoidWhy = 'companyEnded' | 'ceoChanged' | 'candidateGone' | 'boardEmpty' | 'notNeeded' | 'raising' | 'cashChanged';
 
 /** A vote of the shareholders or of the board (kept by governance.ts). */
 export interface Motion {
@@ -1005,6 +1005,8 @@ export type ErrorCode =
   /** Of founding: the name cannot be one, or is somebody's; too little money put in; who was to lead it would no longer come, or asks for something else. */
   | 'invalidName' | 'nameTaken' | 'belowMinCapital' | 'candidateGone' | 'termsChanged'
   | 'invalidLogo'
+  /** A company that raises capital, or decides on it, is not to be closed before that is over. */
+  | 'raising'
   /** New shares of a company they founded, for less than they think a share is worth: they may take their own part, and no more. */
   | 'cheapForFounder'
   | AddMoneyBlock

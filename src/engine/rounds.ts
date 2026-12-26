@@ -5,7 +5,7 @@
  */
 import { issueShares } from './captable';
 import { BURN_MONTHS, monthlyBurn, runwayMonths, wantedStaff } from './financials';
-import { isDecidingExit, openMotion, pendingMotions, voidLapsed } from './governance';
+import { isClosing, isDecidingExit, openMotion, pendingMotions, voidLapsed } from './governance';
 import { sectorById } from './datapack';
 import { leadFame } from './fame';
 import { endLean, foundedOf, leanPart, notePaid } from './founded';
@@ -124,7 +124,7 @@ export function maybeProposeRound(w: World, c: Company): Motion | null {
   const runway = isNewIdea ? Math.max(0, balance(w, c.id)) / burn : runwayMonths(w, c);
   if (runway >= roundRunwayTriggerMonths) return null;
   if (c.listed && annualProfit(c) > 0) return null;
-  if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return null;
+  if (isRaising(w, c.id) || isDecidingExit(w, c.id) || isClosing(w, c.id)) return null;
 
   const wanted = Math.max((leanPart(w, c) < 1 ? askCostsM(w, c) : burn) * roundTargetMonths, leastTarget(w));
   const targetAmount = Math.round(wanted / CENTS_PER_EURO) * CENTS_PER_EURO;
@@ -222,8 +222,8 @@ export function ideaRound(w: World, c: Company, wanted: Cents): IdeaRound | null
   return { target, price: priceLimits({ minPrice: 1, maxPrice: most, byAmount }, target), byAmount };
 }
 
-/** Why a round that was decided does not open: nobody would come, they would put in less, they would not pay that price, or the shares are no longer as many. */
-type NotOpened = 'nobody' | 'less' | 'price' | 'shares';
+/** Why a round that was decided does not open: nobody would come, they would put in less, they would not pay that price, the shares are no longer as many, or closing the company is being voted on. */
+type NotOpened = 'nobody' | 'less' | 'price' | 'shares' | 'closing';
 
 /** Why the round of a company valued for its idea cannot open today as it was confirmed; null if it can. */
 function notAsConfirmed(w: World, c: Company, targetAmount: Cents, pricePerShare: Cents): NotOpened | null {
@@ -253,6 +253,7 @@ function tellNotNeeded(w: World, c: Company, targetAmount: Cents): null {
  * asks for what investors would put in today at the most they would pay.
  */
 export function openDecidedRound(w: World, c: Company, targetAmount: Cents, asked?: Cents, ofShares?: number): Round | null {
+  if (isClosing(w, c.id)) return tellNotOpened(w, c, targetAmount, 'closing');
   if (ofShares !== undefined && ofShares !== c.sharesOutstanding) return tellNotOpened(w, c, targetAmount, 'shares');
   if (!isByIdea(w, c)) return openRound(w, c.id, targetAmount, asked);
   if (moneyLasts(w, c) !== null && isBelievedIn(w, c)) return tellNotNeeded(w, c, targetAmount);

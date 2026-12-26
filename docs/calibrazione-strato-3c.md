@@ -68,7 +68,7 @@ Sedici vite di dieci anni: dieci di chi lavora e investe, sei di chi guida tre a
 
 Prima dei 24 eventi nuovi, in quarant'anni circa un evento su tre era già stato visto.
 
-**I prestiti.** In quattro vite di quarant'anni ciascuna delle due richieste arriva una o due volte. Con una prima regola, più severa, non arrivavano mai. Resta una stranezza: chi ha appena perso il posto può chiedere anche se ha molti soldi. In 8 casi su 10 la somma è meno di un decimo di quello che ha da parte.
+**I prestiti.** In quattro vite di quarant'anni ciascuna delle due richieste arriva una o due volte. Con una prima regola, più severa, non arrivavano mai. Chi ha appena perso il posto può chiedere anche se ha dei risparmi, perché sta attento a quello che gli resta: è una scelta. Per questo in 8 casi su 10 la somma è meno di un decimo di quello che ha da parte.
 
 ## Trucchi provati
 

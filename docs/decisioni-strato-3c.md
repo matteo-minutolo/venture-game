@@ -80,6 +80,7 @@ I numeri sono quelli definitivi. Le misure sono in `docs/calibrazione-strato-3c.
 - **Gli altri non hanno opinioni fra loro**, solo su di te. Se è sbagliata: il mondo sembra girare intorno a te.
 - **Si ricordano di te al massimo 300 persone.** Se è sbagliata: in una partita lunghissima qualcuno si dimentica di te troppo presto.
 - **Se non rispondi a un evento, si fa la scelta più tranquilla**, e lo leggi prima. Se è sbagliata: ti ritrovi con scelte che non avresti fatto.
+- **Un prestito te lo chiede chi ha poco da parte, ha appena perso il posto o guida un'azienda che non riesce a pagare.** Succede da due a quattro volte in quarant'anni. Chi ha appena perso il posto può chiedere anche se ha dei risparmi: sta attento a quello che gli resta. Se è sbagliata: ti chiede soldi chi ne ha già tanti.
 - **Il gioco si ferma quando ti succede qualcosa.** Si può spegnere. Se è sbagliata: ti interrompe troppo.
 - **Le amicizie nuove e quelle finite sono solo una riga nelle notizie**, senza fermare il tempo. Se è sbagliata: te le perdi.
 - **Prima di confermare leggi chi se la prenderà**, quando mandi via qualcuno o chiedi di sostituirlo. Se offri un prezzo molto sotto la tua stima leggi solo che potrebbe succedere, perché quanto vale per l'altro non lo sai. Se è sbagliata: è un avviso di troppo.
@@ -87,7 +88,6 @@ I numeri sono quelli definitivi. Le misure sono in `docs/calibrazione-strato-3c.
 ## Domande per te
 
 - **I volti devono cambiare con il momento?** Oggi una persona ha sempre la stessa espressione, e può sorridere anche il giorno di un lutto. C'è un foglio di prova: dieci persone, ognuna con il volto di sempre e cinque espressioni.
-- **Un prestito te lo chiede chi ha poco da parte, ha appena perso il posto o guida un'azienda che non riesce a pagare.** Succede da due a quattro volte in quarant'anni. Chi ha appena perso il posto spesso ha molti più soldi di quelli che chiede: ti sembra strano?
 
 ## Difetti minori lasciati aperti
 

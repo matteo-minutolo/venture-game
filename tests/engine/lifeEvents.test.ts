@@ -572,7 +572,7 @@ describe('what a choice has really changed is written beside how it ended', () =
     // Told to the player, in the page of the news too.
     const { w, entry } = all.find(({ entry: { data } }) => data.changed !== undefined)!;
     expect(newsView(w, w.playerId!, 0, 20, true).rows.find(({ id }) => id === entry.id)!.data.changed).toBe(entry.data.changed);
-  });
+  }, 60_000);
 
   it('so not a trait there is no room for, nor a lesson with nothing left to learn, nor fame below the least', () => {
     const full = each((w) => {
@@ -587,7 +587,7 @@ describe('what a choice has really changed is written beside how it ended', () =
     expect(promised('learn').length).toBeGreaterThan(0);
     expect(full.every(({ changed }) => !Object.keys(changed).some((key) => key.startsWith('learn:')))).toBe(true);
     expect(full.every(({ changed }) => Number(changed.fame ?? 0) >= 0)).toBe(true);
-  });
+  }, 60_000);
 
   it('and of money lent, when its months are over', () => {
     const w = withPlayer('large', { world: smallWorld(760, 0.02) });

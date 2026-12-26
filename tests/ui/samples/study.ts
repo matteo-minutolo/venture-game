@@ -23,6 +23,11 @@ export const COURSES: CourseOffer[] = [
 export const CAREER_STUDYING: CareerView = {
   ...CAREER, attention: 30,
   study: { courseId: 'specializzazione', ability: 'finance', sectorId: null, fromIso: '2030-01-10', untilIso: '2030-10-10', attention: 15, cost: 15_000_00 },
+  raised: { times: 1, lastIso: '2028-01-01' },
+  studied: [
+    { courseId: 'settore', ability: null, sectorId: 'software', dateIso: '2029-11-20' },
+    { courseId: 'breve', ability: 'finance', sectorId: null, dateIso: '2028-06-02' },
+  ],
 };
 
 export const COURSE_FINISHED: CourseEnd = { courseId: 'master', ability: 'finance', outcome: 'finished', before: 2.5, after: 3, upTo: 4 };

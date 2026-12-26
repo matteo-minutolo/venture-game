@@ -19,7 +19,7 @@ export const HEADER: Header = {
 export const RULES: RulesView = {
   seed: 2027, taxRate: 0.26, lifestyles: [2_000_00, 4_000_00, 10_000_00], forcedSaleMonths: 3, lastMonth: 12, roundMinFill: 0.5, dealingCost: 0,
   stakePerSeat: 0.2, seatRoundMinPart: 0.25, agendaThreshold: 0.1, attentionLimit: 100, teamCounts: true, fameGetsHarder: true, fameSalesY: [0, 0.1, 0.2, 0.3, 0.5], hireMonths: 9,
-  traits: 'world',
+  traits: 'world', raises: { most: 3, restYears: 5 },
 };
 
 /** Seeks € 10,000 at € 10 a share, with 100,000 shares out. */
@@ -167,7 +167,7 @@ export function character(change: Partial<CharacterView> = {}): CharacterView {
   return {
     id: 1, name: 'Anna Bruni', age: 35, sex: 'f', cash: 100_000_00,
     netWorth: { low: 100_000_00, high: 100_000_00, exact: true }, lifestyle: 1, salaryM: 0,
-    livingM: 4_000_00, lossCarry: 0, taxPaidTotal: 0, negativeMonths: 0, choose: null, ...change,
+    livingM: 4_000_00, lossCarry: 0, taxPaidTotal: 0, negativeMonths: 0, choose: null, contacts: [], ...change,
   };
 }
 

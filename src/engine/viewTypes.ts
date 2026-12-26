@@ -337,6 +337,8 @@ export interface ExecView {
   sinceIso: string | null;
   /** What the company pays them a month: for shareholders and listed companies; null otherwise, and in a game that pays nobody. */
   salaryM: Cents | null;
+  /** As in `CandidateView`. */
+  traits?: TraitId[];
 }
 
 /** A seat on a board and who sits there: all of it is public. */
@@ -476,6 +478,8 @@ export interface PersonView {
   moreTraits: boolean;
   /** Where the player comes from, by the name of the place; null for the others, and for a player who has never chosen. */
   origin: { family: FamilyKind; trade: Ability | null; place: string } | null;
+  /** They have known the family of the player for years, who is the one looking: see `CharacterView.contacts`. */
+  familyFriend?: true;
 }
 
 /** What somebody is to the person of the card; `relative`: of the same family, and nobody has said more. */
@@ -702,6 +706,8 @@ export interface RulesView {
    * said of what they do to abilities or to the rest of the world.
    */
   traits: 'world' | 'player';
+  /** How many times in a life how far somebody may go can be raised, by a success or a course; and the years after each in which nothing raises it. */
+  raises: { most: number; restYears: number };
   /** Months of expenses a company must have in its cash to hire an executive. */
   hireMonths: number;
 }
@@ -872,6 +878,8 @@ export interface CharacterView {
   negativeMonths: number;
   /** Only in a game begun before characters, until they choose (`chooseCharacter`): the traits, two by two, and how many at least and at most. */
   choose: { pairs: [TraitId, TraitId][]; howMany: [number, number] } | null;
+  /** Who has known their family for years, by name; nothing of what they think. Whoever dies is no longer among them. */
+  contacts: Pick<CandidateView, 'person' | 'post' | 'traits'>[];
 }
 
 /**
@@ -1011,6 +1019,10 @@ export interface CareerView {
   schooling: Schooling | null;
   /** The course they are following: what they may start instead is the query `courses`. */
   study: StudyView | null;
+  /** The courses they have finished, the latest first; never those they left. */
+  studied: { courseId: string; ability: Ability | null; sectorId: string | null; dateIso: string }[];
+  /** How many times a success or a course has raised how far they may go, out of `RulesView.raises`, and when the last did; null for never. */
+  raised: { times: number; lastIso: string } | null;
   /** Posts that ended and are worth telling, the latest first. */
   pastPosts: PersonView['pastRoles'];
   /** What the player is offered, soonest to expire first. */

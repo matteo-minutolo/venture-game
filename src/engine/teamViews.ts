@@ -82,6 +82,7 @@ export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
       ability: abilityView(w, obs, personId, abilityFor(post)),
       sinceIso: isoFor(w, person, sinceDay),
       salaryM: seesPay ? salaryM : null,
+      ...traitsKnown(w, obs, personId),
     };
   };
   const execs = Object.fromEntries(EXEC_AREAS.map((area) => {

@@ -97,6 +97,7 @@ export function rulesView(w: World): RulesView {
     fameGetsHarder: fame.gainAtTop < 1,
     fameSalesY: [...team.effects.fameSalesY],
     traits: traits.reach,
+    raises: { most: abilities.success.most, restYears: abilities.success.restYears },
     hireMonths: team.hireMinRunwayMonths,
   };
 }

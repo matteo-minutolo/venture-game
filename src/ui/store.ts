@@ -175,6 +175,8 @@ interface State {
   faces: ReadonlyMap<Id, KnownFace>;
   /** Where traits count in this game: see reach.ts. Null until it is asked. */
   traitsReach: RulesView['traits'] | null;
+  /** Of the player; null until somebody asks (`useMySex`). */
+  mySex: 'm' | 'f' | null;
   /** False when only watching. */
   hasPlayer: boolean;
   /** Null until the world exists. */
@@ -293,7 +295,7 @@ const FIRST_RANKINGS: RankingsState = { persons: AT_TOP, companies: AT_TOP, fame
 
 /** What changes from one game to the next. */
 const NO_GAME = {
-  client: null, gameName: '', identities: null, marks: null, faces: new Map() as ReadonlyMap<Id, KnownFace>, traitsReach: null as RulesView['traits'] | null, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
+  client: null, gameName: '', identities: null, marks: null, faces: new Map() as ReadonlyMap<Id, KnownFace>, traitsReach: null as RulesView['traits'] | null, mySex: null as 'm' | 'f' | null, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
   stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [],
   stoppedForWork: false, offerNews: [], setbackNews: [], workNews: [], rulesNews: false,
   crash: null,

@@ -9,6 +9,7 @@ import { useStore } from '../../src/ui/store';
 import { hueOf, initialsOf } from '../../src/ui/components/person/familyLook';
 import { outfitOf } from '../../src/ui/components/person/view';
 import { FACES, FOUNDER_REMEMBERED, MY_WHOLE_LIFE, MYSELF, NAMES_AT_THE_LIMIT, REAL_NAME, TYCOON, UNKNOWN, WHOLE_LIFE } from './samples/person';
+import { personView } from './helpers';
 
 const initial = useStore.getState();
 beforeAll(useFaceDrawer.load);
@@ -46,6 +47,25 @@ describe('the card of a person', () => {
     expect(story.textContent).toContain('Vede fallire un’azienda di cui non resta il nome');
     expect(within(story).queryByRole('link', { name: 'Filatura Ollona' })).toBeNull();
     expect(within(story).getByRole('link', { name: 'Lanificio Brenta' }).getAttribute('href')).toBe('#/azienda/30');
+  });
+
+  test('tells the player what they have studied, what they have become, and that they lead what they founded; and of a post left, which it was', () => {
+    show(personView({ isPlayer: true, life: [
+      { year: 2027, kind: 'foundedLed', companyId: 20, name: 'Alfa' }, { year: 2028, kind: 'studied', companyId: null, name: null, course: { courseId: 'serale', ability: 'finance', sectorId: null } },
+      { year: 2029, kind: 'trait', companyId: null, name: null, trait: 'temprato' }, { year: 2029, kind: 'left', companyId: 20, name: 'Alfa', post: 'ceo' },
+    ] }));
+    const mine = part('person-story').textContent!;
+    for (const line of ['Fondi Alfa, e la guidi tu', 'Finisci un corso: Laurea serale, Finanza', 'Il tuo carattere cambia: ora sei anche Tempra', 'Lasci la guida di Alfa']) expect(mine).toContain(line);
+    cleanup();
+    show(personView({ life: [{ year: 2029, kind: 'left', companyId: 20, name: 'Alfa', post: 'cLevel' }] }));
+    expect(part('person-story').textContent).toContain('Lascia il posto di dirigente in Alfa');
+  });
+
+  test('says of each relative what they are, by who they are', () => {
+    show(personView({ family: { id: 7, name: 'Sala', relatives: [
+      { id: 1, name: 'Ada Sala', sex: 'f', tie: 'parent' }, { id: 2, name: 'Bruno Sala', sex: 'm', tie: 'parent' }, { id: 3, name: 'Ciro Sala', sex: 'm', tie: 'child' },
+    ] } }));
+    for (const word of ['madre', 'padre', 'figlio']) expect(document.body.textContent).toContain(word);
   });
 
   test('has a sentence for each thing that a life may tell, of others and of the player', () => {

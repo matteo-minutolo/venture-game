@@ -1,6 +1,6 @@
 /** Where traits count in the game being played (`RulesView.traits`), for the small marks beside many names: asked for once in each game. */
 import { useEffect } from 'react';
-import type { RulesView } from '../engine/viewTypes';
+import type { CharacterView, RulesView } from '../engine/viewTypes';
 import type { SimClient } from '../worker/client';
 import { useStore } from './store';
 
@@ -23,4 +23,24 @@ export function useTraitsReach(): RulesView['traits'] | null {
     if (client !== null && reach === null) void ask(client);
   }, [client, reach]);
   return reach;
+}
+
+const askedWho = new WeakSet<SimClient>();
+
+async function askWho(client: SimClient): Promise<void> {
+  if (askedWho.has(client)) return;
+  askedWho.add(client);
+  const me = await client.query<CharacterView | null | undefined>('character').catch(() => null);
+  if (me && useStore.getState().client === client) useStore.setState({ mySex: me.sex });
+  else askedWho.delete(client);
+}
+
+/** Of the player, for the words that change with it: asked for once in each game, by the first that says any. Null until it is known. */
+export function useMySex(): 'm' | 'f' | null {
+  const client = useStore((s) => s.client);
+  const sex = useStore((s) => s.mySex);
+  useEffect(() => {
+    if (client !== null && sex === null) void askWho(client);
+  }, [client, sex]);
+  return sex;
 }

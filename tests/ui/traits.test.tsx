@@ -124,7 +124,7 @@ describe('on the card of a person', () => {
   test('to the player it is said as «tu», with no «per te», and where they come from', () => {
     const panel = shown(MYSELF_WITH_ORIGIN);
     expect(panel.getByRole('heading').textContent).toBe('Il tuo carattere');
-    expect(plain(screen.getByTestId('person-traits'))).toContain('Sei più forte in Finanza.');
+    expect(plain(screen.getByTestId('person-traits'))).toContain('sei più forte in Finanza.');
     expect(panel.queryByText('Per te', { exact: false })).toBeNull();
     expect(screen.getByTestId('person-origin').textContent).toBe('Vieni da: Emilia-Romagna. Famiglia: imprenditori locali. Mestiere imparato in casa: Finanza.');
   });

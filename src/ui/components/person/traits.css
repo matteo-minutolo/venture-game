@@ -173,3 +173,59 @@
 .panel.to-choose {
   margin-bottom: 16px;
 }
+
+/* Where the character of the player has counted. */
+.trait-said {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 3px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-style: italic;
+}
+
+.trait-said .trait-mark {
+  flex: none;
+  margin-top: 1px;
+  color: var(--brass);
+}
+
+.trait-said.much {
+  color: var(--ink);
+}
+
+.trait-year {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.trait-year li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.trait-year strong {
+  display: block;
+}
+
+.trait-year .trait-mark {
+  flex: none;
+  color: var(--good);
+}
+
+.trait-year .hurt .trait-mark {
+  color: var(--bad);
+}
+
+.trait-hint {
+  color: var(--brass);
+  vertical-align: -3px;
+}
+
+.study-learner .trait-mark {
+  color: var(--brass);
+  vertical-align: -3px;
+}

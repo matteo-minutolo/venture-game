@@ -12,6 +12,7 @@ import { useSimQuery } from '../useSimQuery';
 import { MarkedLink } from './CompanyMark';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
+import { TraitSaid } from './person/TraitSaid';
 import { Panel } from './Panel';
 import { daysLeft } from './RoundTerms';
 import './setbackCard.css';
@@ -211,6 +212,7 @@ function Outcome({ news, showCompany, isNew }: { news: NewsView; showCompany: bo
             <span className="quiet">{fill(t.by[by], { option: chosen.label })}</span> {chosen.good !== '' && chosen[result]}
           </p>
         )}
+        <TraitSaid marks={news.marks} which={news.id} />
       </div>
     </li>
   );

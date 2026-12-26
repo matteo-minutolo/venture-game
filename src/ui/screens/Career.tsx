@@ -14,6 +14,7 @@ import { JobOffers, named } from '../components/JobOffers';
 import { Fact, Panel } from '../components/Panel';
 import { FacedLink } from '../components/PersonLink';
 import { PastRoles, roleText } from '../components/RoleList';
+import { TraitYear } from '../components/person/TraitSaid';
 import { Said } from '../components/Said';
 import { Studies } from '../components/Studies';
 import { schoolingText } from '../schooling';
@@ -185,6 +186,7 @@ export function Career() {
           </div>
           <div>
             <Posts career={career} onDone={setDone} />
+            <TraitYear year={career.traitYear} />
             <Applications applications={career.applications} onDone={setDone} />
             <PastRoles roles={career.pastPosts} testId="career-past" />
           </div>

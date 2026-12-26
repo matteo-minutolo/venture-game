@@ -15,6 +15,7 @@ import { NewsFace, NewsMark } from './CompanyMark';
 import { Link } from './Link';
 import { PersonLink, PersonNames } from './PersonLink';
 import { roleInText } from './RoleList';
+import { TraitSaid } from './person/TraitSaid';
 import { cashText, failedText, lostText, purchaseText, purchaseWhy } from '../workWords';
 
 /** The amount that sums up the event, if it is known. */
@@ -219,6 +220,8 @@ export function NewsLine({ news }: { news: NewsView }) {
       {parts.map((part, i) => (
         <Fragment key={i}>{i % 2 === 1 ? wordOf(news, part) : part}</Fragment>
       ))}
+      {/* What was asked for, and did not come: the other side said no. */}
+      <TraitSaid marks={news.marks} which={news.id} isRefusal={news.kind === 'pendingCancelled'} />
     </span>
   );
 }

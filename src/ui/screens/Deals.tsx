@@ -12,6 +12,7 @@ import type { Proposal } from '../components/ConfirmDialog';
 import { DataTable } from '../components/DataTable';
 import type { Column, Sort } from '../components/DataTable';
 import { Money } from '../components/Money';
+import { TraitHint } from '../components/person/TraitSaid';
 import { HolderName } from '../components/PersonLink';
 import { daysLeft } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
@@ -156,7 +157,10 @@ const OFFERS: Columns<OfferView> = [
   { id: 'shares', title: column.shares, width: '90px', numeric: true, cell: sharesOf },
   amount('price', column.price, (o) => o.pricePerShare),
   amount('amount', column.amount, totalOf),
-  date('decides', column.decides, (o) => o.decidesIso),
+  {
+    ...date<OfferView>('decides', column.decides, (o) => o.decidesIso),
+    cell: (o) => <span className="num">{fmtDate(o.decidesIso)} <TraitHint marks={o.marks} which={o.id} /></span>,
+  },
   withdrawal(withdrawOffer),
 ];
 

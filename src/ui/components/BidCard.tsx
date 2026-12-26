@@ -11,6 +11,7 @@ import { saleFigures } from '../deals';
 import { BidActions } from './actions/BidActions';
 import { MarkedLink } from './CompanyMark';
 import { Fact } from './Panel';
+import { TraitSaid } from './person/TraitSaid';
 import { HolderName } from './PersonLink';
 import { daysLeft } from './RoundTerms';
 import { costFacts, dividendFact, gainFacts, heldFact, taxText } from './SaleFacts';
@@ -64,6 +65,7 @@ export function BidCard({ bid, rules }: { bid: BidView; rules: RulesView | undef
           {fill(t.expires, { days: daysLeft(bid.daysLeft) })}
         </span>
       </header>
+      <TraitSaid marks={bid.marks} which={bid.id} />
       <div className="bid-figures">
         <Facts title={t.paid} facts={[...costFacts(figures), ...heldFact(bid.heldDays, bid.heldSinceIso)]} />
         <Facts

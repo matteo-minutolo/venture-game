@@ -8,6 +8,7 @@ import { fill, it } from '../../../i18n/it';
 import type { Refusal } from '../../store';
 import { useSimQuery } from '../../useSimQuery';
 import { Fact } from '../Panel';
+import { dealDayText } from './dealDay';
 import { joinGroups } from './groupLayout';
 import { aboutMoney, partText, ruleOf, ruleText, stuckIn } from './knots';
 import { Ways } from './KnotDetail';
@@ -52,9 +53,13 @@ export function ChangePreview({ preview, aboutId, mineOutside, names, ends = nul
   /** What is said of it afterwards, if it ends. */
   ends?: string | null;
 }) {
-  const { refusal, before, after, fees, tax, taxPutOff, cash, topUp, asks, worthBefore, worthAfter, newShares } = preview;
+  const { refusal, before, after, fees, tax, taxPutOff, cash, topUp, asks, dealDay, worthBefore, worthAfter, newShares } = preview;
   if (refusal !== null || after === null) {
-    return <p className="change-refused" role="alert" data-testid="change-refused"><strong>{t.cannot}</strong> {refusal === null ? it.common.failed : refusalText(refusal, names)}</p>;
+    return (
+      <p className="change-refused" role="alert" data-testid="change-refused">
+        <strong>{t.cannot}</strong> {refusal === null ? it.common.failed : refusalText(refusal, names)}{dealDay !== undefined && ` ${dealDayText(dealDay, false)}`}
+      </p>
+    );
   }
   const nodeIn = (groups: readonly GroupView[]) => joinGroups(groups).nodes.find(({ id }) => id === aboutId);
   const [was, will] = [nodeIn(before), nodeIn(after)], [stuckWas, stuckWill] = [stuckIn(joinGroups(before)), stuckIn(joinGroups(after))];
@@ -93,6 +98,7 @@ export function ChangePreview({ preview, aboutId, mineOutside, names, ends = nul
       <div className="change-asks">
         {asks.length === 0 ? <p className="gain">{t.asksNobody}</p> : asks.map(({ holdingId, name, rule }) => <p key={holdingId}>{fill(t.asks[rule], { name })}</p>)}
         {asks.length > 0 && <p className="quiet">{t.asksThen}</p>}
+        {asks.length > 0 && dealDay !== undefined && <p>{dealDayText(dealDay, true)}</p>}
       </div>
     </div>
   );

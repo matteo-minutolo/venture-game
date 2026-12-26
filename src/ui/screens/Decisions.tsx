@@ -8,6 +8,7 @@ import { fill, it } from '../../i18n/it';
 import { Agenda, boardItems, canOrder } from '../components/Agenda';
 import { CompanyMark, MarkedLink } from '../components/CompanyMark';
 import { DividendVotes } from '../components/DividendVotes';
+import { dealDayText } from '../components/group/dealDay';
 import { FamilyWaits } from '../components/family/FamilyWaits';
 import { LifeCards } from '../components/LifeCard';
 import { Link } from '../components/Link';
@@ -103,6 +104,7 @@ function RecentMotion({ motion: m, times }: Recent) {
         )}
       </p>
       <LeansSaid leans={m.leans} which={m.id} />
+      {m.dealDay !== undefined && <p className="quiet">{dealDayText(m.dealDay, true)}</p>}
       {m.heldForBoardVote && <p className="quiet">{t.heldForBoardVote}</p>}
       {m.voidWhy !== null && <p className="motion-void">{t.voidWhy[m.voidWhy]}</p>}
     </li>

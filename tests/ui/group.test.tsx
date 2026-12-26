@@ -9,6 +9,7 @@ import { groupPage } from '../../src/i18n/groupPage';
 import { it as words } from '../../src/i18n/it';
 import { App } from '../../src/ui/App';
 import { refusalText } from '../../src/ui/components/group/ChangePreview';
+import { dealDayText } from '../../src/ui/components/group/dealDay';
 import { figureOf, partText } from '../../src/ui/components/group/knots';
 import { useStore } from '../../src/ui/store';
 import type { Params, Screen } from '../../src/ui/store';
@@ -335,6 +336,16 @@ describe('what the others vote on', () => {
     await play();
     expect(plain(document.querySelector('.group-screen')!)).toContain('Oggi non comanda nessuno.');
   });
+});
+
+test('a deal that has to wait for its day says so before it is asked, while it is voted and once it waits', () => {
+  const days = { fromIso: '2027-04-01', fromIs: 'earliest', lastIso: '2027-01-30', untilIso: null } as const;
+  expect(dealDayText(days, true)).toBe('Le azioni di cui si tratta non si possono scambiare tutti i giorni: ora sì, fino al 30 gen 2027, e poi di nuovo dal 1 apr 2027, se niente cambia. Se il sì arriva nel mezzo, l’affare aspetta.');
+  expect(dealDayText({ ...days, lastIso: null, fromIs: 'exact' }, false)).toBe('Le azioni di cui si tratta oggi non si possono scambiare: si potrà dal 1 apr 2027.');
+  expect(dealDayText({ ...days, lastIso: null, untilIso: '2027-05-10' }, true)).toContain('Se non succede entro il 10 mag 2027, la votazione non conta più.');
+  for (const fromIso of [null, '2027-04-01']) for (const lastIso of [null, '2027-01-30']) for (const untilIso of [null, '2027-05-10']) for (const fromIs of ['exact', 'earliest', 'latest', null] as const) {
+    expect(dealDayText({ fromIso, fromIs, lastIso, untilIso }, true)).toMatch(/^[A-Z][^{}]*\.$/);
+  }
 });
 
 test('the words of the group have nothing left to fill in, and promise nothing', () => {

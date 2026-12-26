@@ -61,6 +61,18 @@ export const reshapes: Record<ReshapeWhat, string> = {
   branch: 'lasciare a un socio {target} in cambio delle sue quote',
 };
 
+/** On which days a deal can be carried out, where the shares it is about may not be traded on all. `{from}` is one of the three. */
+export const dealDays = {
+  from: { exact: 'dal {date}', earliest: 'dal {date}, se niente cambia', latest: 'entro il {date}' },
+  someDays: 'Le azioni di cui si tratta non si possono scambiare tutti i giorni: ora sì, fino al {last}, e poi di nuovo {from}. Se il sì arriva nel mezzo, l’affare aspetta.',
+  lastOnly: 'Le azioni di cui si tratta si possono scambiare fino al {last}. Se il sì arriva dopo, l’affare aspetta che si possa di nuovo.',
+  notToday: 'Le azioni di cui si tratta oggi non si possono scambiare: si potrà {from}.',
+  unknown: 'Le azioni di cui si tratta oggi non si possono scambiare, e ancora non si sa da quando si potrà.',
+  thenWaits: 'Se il sì arriva prima, l’affare aspetta quel giorno.',
+  waits: 'Approvata, ma l’affare aspetta: si fa appena queste azioni si possono scambiare, {from}. Se non succede entro il {until}, la votazione non conta più.',
+  waitsUnknown: 'Approvata, ma l’affare aspetta il giorno in cui queste azioni si potranno scambiare. Se non arriva entro il {until}, la votazione non conta più.',
+};
+
 /** The votes on what a holding does with who decides for it, or with much of what it has. */
 export const holdingMotions = {
   reshape: 'I soci decidono se {change}.',

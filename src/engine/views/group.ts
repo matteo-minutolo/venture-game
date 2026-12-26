@@ -19,13 +19,14 @@ import { sharesForSale } from '../pending';
 import { chargeBlock, giveBlock, isAllTheirs, leastCapital } from '../reshape';
 import { asksFrom } from '../through';
 import { HOLDING_DEEDS } from '../types';
-import type { Cents, Command, Company, ErrorCode, Estimate, Holding, HoldingDeed, Id, World } from '../types';
+import type { Cents, Command, Company, Day, ErrorCode, Estimate, Holding, HoldingDeed, Id, World } from '../types';
 import { companyOf } from '../util';
 import type { DecisionsView, GroupLink, GroupNode, GroupPreview, GroupView, HolderRef, HoldingTermsView, HoldingView, JoinerView, OwnerPath, ViaOption } from '../viewTypes';
 import { holderOf, stateOf } from './common';
 
 const refOf = (w: World, id: Id): HolderRef => ({ id, ...holderOf(w, id) });
 const DAYS_A_YEAR = 365;
+const isoOf = (day: Day | null) => (day === null ? null : isoFromDay(day));
 
 /** What a holding costs a year, for itself and for what is directly under it. */
 const costOf = (w: World, id: Id): Cents => leastCapital(w, companiesOf(w, id).length);
@@ -162,7 +163,6 @@ export function holdingView(w: World, obs: Id, c: Company): HoldingView | null {
   const { books, paidIn, taxPaid, lastPaidOut, blockedSince, buyout } = c.holding, isIn = isInside(accessOf(w, obs, c));
   const { base, levels, minority, noDividend, total } = discountParts(w, c);
   const isParty = buyout !== null && (isIn || buyout.byId === obs || buyout.toId === obs);
-  const iso = (day: number | null) => (day === null ? null : isoFromDay(day));
   return {
     isMine: voiceOf(w, c.id) === obs, isHeadless: isHeadless(w, c), isAlone: isAllTheirs(w, obs, c.id), through: throughEstimate(w, obs, c), worthToMe: (c.shares[obs] ?? 0) > 0 ? worthEstimate(w, obs, obs, c) : null,
     discount: { base, levels, minority, noDividend, total },
@@ -172,7 +172,7 @@ export function holdingView(w: World, obs: Id, c: Company): HoldingView | null {
         companyId, name: one.name, isHolding: isHolding(one), shares: one.shares[c.id]!, part, value: { low: Math.floor(part * low), high: Math.ceil(part * high), exact }, cost: isIn ? books.costBasis[companyId] ?? 0 : null,
       };
     }).sort((a, b) => Number(b.isHolding) - Number(a.isHolding) || b.value.low + b.value.high - a.value.low - a.value.high || a.companyId - b.companyId),
-    costY: isIn ? costOf(w, c.id) : null, paidIn: isIn ? paidIn : null, taxPaid: isIn ? taxPaid : null, lastPaidOutIso: isIn ? iso(lastPaidOut) : null, blockedSinceIso: iso(blockedSince),
+    costY: isIn ? costOf(w, c.id) : null, paidIn: isIn ? paidIn : null, taxPaid: isIn ? taxPaid : null, lastPaidOutIso: isIn ? isoOf(lastPaidOut) : null, blockedSinceIso: isoOf(blockedSince),
     buyout: !isParty ? null : {
       by: refOf(w, buyout.byId), to: refOf(w, buyout.toId), pricePerShare: buyout.pricePerShare, untilIso: isoFromDay(buyout.until), mine: buyout.byId === obs ? 'asked' : buyout.toId === obs ? 'answers' : null,
       sharesBy: c.shares[buyout.byId] ?? 0, sharesTo: c.shares[buyout.toId] ?? 0,
@@ -268,10 +268,11 @@ const CHANGES: readonly Command['c'][] = ['foundHolding', 'contribute', 'handUp'
 export function groupPreviewView(w: World, obs: Id, cmd: Command): GroupPreview | null {
   const state = stateOf(w, obs);
   if (state === null || state.gameOver || !CHANGES.includes(cmd.c)) return null;
-  const { block, newShares, cash, fees, topUp, tax, taxPutOff, asks, after } = previewOf(w, obs, cmd as GroupChange);
+  const { block, newShares, cash, fees, topUp, tax, taxPutOff, asks, dealDay, after } = previewOf(w, obs, cmd as GroupChange);
   const worthBefore = worthOfAll(w, obs);
   return {
     refusal: block, before: groupsView(w, obs), after: after === null ? null : groupsView(after, obs), newShares: after === null ? null : newShares, cash, fees, topUp: topUp && { ...topUp, name: companyOf(w, topUp.holdingId).name }, tax, taxPutOff,
+    ...(dealDay !== null && { dealDay: { fromIso: isoOf(dealDay.day), fromIs: dealDay.dayIs, lastIso: isoOf(dealDay.lastDay), untilIso: null } }),
     worthBefore, worthAfter: after === null ? worthBefore : worthOfAll(after, obs), asks: asks.map(({ holdingId, rule }) => ({ holdingId, name: companyOf(w, holdingId).name, rule })),
   };
 }

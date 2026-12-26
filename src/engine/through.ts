@@ -58,6 +58,9 @@ export function carryOutThrough(w: World, playerId: Id, cmd: ThroughCommand & { 
   }
 }
 
+/** Beyond how much, bought or sold at once, the others in the holding must agree. */
+export const asksFrom = (w: World, c: Company): Cents => Math.floor(w.pack.params.holding.boardPart * publicWorth(w, c));
+
 /** Buys or sells, or asks the others first where they must agree: only for what could be done today. */
 function trade(w: World, actor: Actor, cmd: Trade): CommandResult {
   const { id: playerId, holder } = actor;
@@ -70,8 +73,7 @@ function trade(w: World, actor: Actor, cmd: Trade): CommandResult {
   if (!could.ok) return could;
   const deal = dealOf(w, holder, cmd);
   const other = deal.fromId === holder ? deal.toId : deal.fromId;
-  const isLarge = deal.shares * deal.pricePerShare > w.pack.params.holding.boardPart * publicWorth(w, companyOf(w, holder));
-  if (!isLarge && !isTheirSide(w, playerId, other)) return perform(w, actor, cmd);
+  if (deal.shares * deal.pricePerShare <= asksFrom(w, companyOf(w, holder)) && !isTheirSide(w, playerId, other)) return perform(w, actor, cmd);
   if (isAsking(w, holder)) return refuse('alreadyOpen');
   openMotion(w, holder, 'related', playerId, { ...deal });
   return OK;

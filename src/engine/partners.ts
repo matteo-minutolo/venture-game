@@ -21,7 +21,7 @@ import { balance, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
 import { cancelListing } from './pending';
 import { rejectedLately } from './proposals';
-import { chargeBlock, newContribution, proposeChange, publicWorth } from './reshape';
+import { chargeBlock, newContribution, proposeChange, publicWorth, termsToday } from './reshape';
 import { hash01 } from './rng';
 import { PUBLIC } from './types';
 import type { Cents, CommandResult, Company, Day, ErrorCode, Holding, Id, ListBlock, PartnerCommand, Reshape, World } from './types';
@@ -62,19 +62,38 @@ export function wouldBringIn(w: World, personId: Id, holding: Company, companyId
   return newShares * (price + trust * Math.max(0, through - price)) >= gives * (1 - FAVOUR * tilt);
 }
 
-function askToJoin(w: World, playerId: Id, { holdingId, personId, companyId, shares, newShares }: Extract<PartnerCommand, { c: 'askToJoin' }>): CommandResult {
+type Join = Extract<PartnerCommand, { c: 'askToJoin' }>;
+
+/** Why the player may not ask that of them, whatever they would say; null if they may. */
+function askingBlock(w: World, playerId: Id, { holdingId, personId, companyId }: Join): ErrorCode | null {
   const block = chargeBlock(w, playerId, holdingId);
-  if (block !== null) return refuse(block);
-  const [holding, c] = [companyOf(w, holdingId), w.companies[companyId]];
-  if (w.persons[personId] === undefined || c === undefined) return refuse('notFound');
+  if (block !== null) return block;
+  const c = w.companies[companyId];
+  if (w.persons[personId] === undefined || c === undefined) return 'notFound';
   // A relative, or whoever has with them a part of what is in the group: nobody asks a stranger for what is theirs.
-  if (personId === playerId || !(isInHand(w, personId) || ownsPartOf(w, holdingId, companyId))) return refuse('notAllowed');
-  if (isMinor(w, personId)) return refuse('underAge');
-  if (holdsLockedGift(w, c, personId)) return refuse('sharesLocked');
+  if (personId === playerId || !(isInHand(w, personId) || ownsPartOf(w, holdingId, companyId))) return 'notAllowed';
+  if (isMinor(w, personId)) return 'underAge';
+  if (holdsLockedGift(w, c, personId)) return 'sharesLocked';
   // They would be dealing with somebody by what this one does not know.
-  if (!mayTrade(w, playerId, c).ok) return refuse('insiderPeriod');
-  const d: Reshape = newContribution({ companyId, holdingId, shares, newShares, fromId: personId });
-  const result = proposeChange(w, playerId, d, (today) => (today !== newShares ? 'termsChanged' : wouldBringIn(w, personId, holding, companyId, shares, newShares) ? null : 'wontJoin'));
+  return mayTrade(w, playerId, c).ok ? null : 'insiderPeriod';
+}
+
+const changeOfJoin = ({ personId, ...cmd }: Join): Reshape => newContribution({ ...cmd, fromId: personId });
+
+/** What it would come to if they said yes, which it does not tell (groupPreview.ts). */
+export function joinTerms(w: World, playerId: Id, cmd: Join): { block: ErrorCode } | { block: null; change: Reshape; newShares: number } {
+  const block = askingBlock(w, playerId, cmd);
+  if (block !== null) return { block };
+  const change = changeOfJoin(cmd), terms = termsToday(w, change);
+  return terms.ok ? { block: null, change, newShares: terms.newShares } : { block: terms.error };
+}
+
+function askToJoin(w: World, playerId: Id, cmd: Join): CommandResult {
+  const block = askingBlock(w, playerId, cmd);
+  if (block !== null) return refuse(block);
+  const { holdingId, personId, companyId, shares, newShares } = cmd;
+  const holding = companyOf(w, holdingId);
+  const result = proposeChange(w, playerId, changeOfJoin(cmd), (today) => (today !== newShares ? 'termsChanged' : wouldBringIn(w, personId, holding, companyId, shares, newShares) ? null : 'wontJoin'));
   return result === null ? OK : refuse(result);
 }
 

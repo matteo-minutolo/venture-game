@@ -53,6 +53,7 @@ export * from './books';
 export * from './blocs';
 export * from './through';
 export * from './reshape';
+export * from './groupPreview';
 export * from './partners';
 export * from './groups';
 export * from './careers';

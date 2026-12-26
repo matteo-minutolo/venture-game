@@ -103,7 +103,7 @@ const isShort = (w: World, holdingId: Id) => balance(w, holdingId) < 0;
 export const spareOf = (w: World, c: Company): Cents => Math.max(0, balance(w, c.id) - reserveOf(w, c));
 
 /** What a change comes to today: what is to be written in the motion, if there is one, or why it cannot be done. */
-type Terms = { ok: true; newShares: number } | { ok: false; error: ErrorCode };
+export type Terms = { ok: true; newShares: number } | { ok: false; error: ErrorCode };
 const no = (error: ErrorCode): Terms => ({ ok: false, error });
 
 /** Each of the changes: whether it can be done today and on what terms, who must agree besides who asks for it, and how it is done. */
@@ -312,13 +312,18 @@ function advance(w: World, personId: Id, d: Reshape, newShares: number): ErrorCo
     openMotion(w, next.id, 'reshape', personId, { ...d, newShares });
     return null;
   }
+  doIt(w, d, newShares);
+  return null;
+}
+
+/** Carries it out, with the boards that follow and what is told of it. */
+function doIt(w: World, d: Reshape, newShares: number): void {
   const what = RESHAPES[d.what]!;
   const touched = touchedBy(w, d);
   const { name } = companyOf(w, subjectOf(d));
   WAYS[what].does(w, d, newShares);
   for (const id of touched) if (w.companies[id] !== undefined) syncBoard(w, companyOf(w, id));
   tell(w, d, what, name);
-  return null;
 }
 
 /** Whether they have said no to that very change too lately to be asked again. */
@@ -382,10 +387,34 @@ function changeOf(playerId: Id, cmd: Exclude<ReshapeCommand, { c: 'foundHolding'
 export const newContribution = ({ companyId, holdingId, shares, newShares, fromId }: { companyId: Id; holdingId: Id; shares: number; newShares: number; fromId: Id }): Reshape =>
   ({ what: RESHAPES.indexOf('contribute'), companyId, otherId: holdingId, shares, newShares, fromId });
 
+/** What that change comes to today, or why it cannot be done. */
+export const termsToday = (w: World, d: Reshape): Terms => WAYS[RESHAPES[d.what]!].terms(w, d);
+
 /** Does the change, or puts it to the vote of the others where there are some; says why not otherwise. `mayBe`: what else is asked of its terms of today. */
 export function proposeChange(w: World, playerId: Id, d: Reshape, mayBe: (newShares: number) => ErrorCode | null = () => null): ErrorCode | null {
-  const terms = WAYS[RESHAPES[d.what]!].terms(w, d);
+  const terms = termsToday(w, d);
   return terms.ok ? mayBe(terms.newShares) ?? advance(w, playerId, d, terms.newShares) : terms.error;
+}
+
+/** What a command comes to today, whoever must agree besides (groupPreview.ts): the change as a motion would have it, null for founding; or why it cannot be done. */
+export function changeTerms(w: World, playerId: Id, cmd: ReshapeCommand): { block: ErrorCode } | { block: null; change: Reshape | null; newShares: number } {
+  if (cmd.c === 'foundHolding') {
+    const block = foundingBlock(w, playerId, cmd);
+    return block === null ? { block, change: null, newShares: FIRST_SHARES } : { block };
+  }
+  const block = askBlock(w, playerId, cmd);
+  if (block !== null) return { block };
+  const change = changeOf(playerId, cmd), terms = termsToday(w, change);
+  return terms.ok ? { block: null, change, newShares: terms.newShares } : { block: terms.error };
+}
+
+/** The holdings whose others would be asked for that change, in order. */
+export const holdingsAsked = (w: World, playerId: Id, d: Reshape): Id[] => stillToAsk(w, playerId, d).map(({ id }) => id);
+
+/** Does the change as if whoever must agree had: only on a copy of the world that is to be thrown away. */
+export function changeAtOnce(copy: World, playerId: Id, d: Reshape | Founding, newShares: number): void {
+  if ('c' in d) found(copy, playerId, d);
+  else doIt(copy, d, newShares);
 }
 
 /** Founds a holding, or changes a group; where a holding has others in it, puts it to their vote. */

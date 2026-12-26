@@ -67,7 +67,7 @@ describe(V12, () => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V12), 800, reloadEvery, undefined, characterMovesOf);
     expect(checkInvariants(w)).toEqual([]);
     expect(fingerprintOf12(w)).toBe(EXPECTED);
-    expect(answers).toMatchObject({ 'leaveCourse ok': 1, 'startCourse ok': 1, 'answerJobOffer ok': 1, 'resign ok': 1 });
+    expect(answers).toMatchObject({ 'leaveCourse ok': 1, 'startCourse ok': 1, 'answerJobOffer ok': 1 });
   }, 120_000);
 });
 

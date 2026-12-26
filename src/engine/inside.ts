@@ -10,7 +10,8 @@ import { boundUntil, isNoted } from './careers';
 import { sectorPush } from './cycles';
 import { sectorById } from './datapack';
 import { fameOf, fameStars } from './fame';
-import { growthPartsFrom, runwayMonths } from './financials';
+import { growthPartsFrom } from './financials';
+import { monthsOfCash } from './founding';
 import { isInvestedIn, isToldOf, knowsItem, pendingMotions } from './governance';
 import { abilityStars, accessOf, nameCounts, stars, starsAbove } from './knowledge';
 import type { StarRange } from './knowledge';
@@ -122,7 +123,7 @@ function outlookOf(w: World, c: Company, seen: Seen): Outlook {
  * after a year of it: sales that do not come, or costs that a better hand would spare.
  */
 function brakeOf(w: World, c: Company, seen: Seen): Brake | null {
-  if (runwayMonths(w, c) < SHORT_OF_CASH_MONTHS) return 'cash';
+  if (monthsOfCash(w, c) < SHORT_OF_CASH_MONTHS) return 'cash';
   const { model, team: { effects } } = w.pack.params;
   const sector = sectorById(w.pack, c.sectorId);
   const average = averageAbility(w);

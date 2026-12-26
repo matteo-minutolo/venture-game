@@ -6,8 +6,6 @@
  */
 import { meet } from './careers';
 import { fameOf, fameStars } from './fame';
-import { abilityStars } from './knowledge';
-import type { StarRange } from './knowledge';
 import { countIn, leverAmong, leverOf, matchOf, traitsOf, traitsSeen } from './traits';
 import type { Ability, Bond, Day, Id, Note, NoteKind, Tie, TraitId, World } from './types';
 import { addWorkNews } from './workIds';
@@ -296,22 +294,6 @@ export function setTie(w: World, personId: Id, tie: Tie | null, why: TieWhy, tea
   meet(w, personId);
   tellTie(w, personId, tie, 'made', why);
   return true;
-}
-
-const mid = ({ low, high }: StarRange) => (low + high) / 2;
-/** How many stars that person is above the player in that ability, as far as the player can see: never by what is not to be told. */
-export const starsOverPlayer = (w: World, personId: Id, ability: Ability): number =>
-  mid(abilityStars(w, w.playerId!, personId, ability)) - mid(abilityStars(w, w.playerId!, w.playerId!, ability));
-
-/** On the first of each month: who no longer thinks well of the player is a friend no more, nor teaches them, nor learns from them; and lessons end once there is nothing left to teach. */
-export function stepTies(w: World): void {
-  if (w.playerId === null || w.player === null || w.player.gameOver || !countIn(w)) return;
-  for (const { personId, tie } of tiesOf(w, w.playerId)) {
-    if (tie === 'rival') continue;
-    const teaches = tieWith(w, personId)!.teaches;
-    if (opinionOf(w, personId, w.playerId) < 0) setTie(w, personId, null, 'cooled');
-    else if (teaches !== undefined && (tie === 'mentor' ? 1 : -1) * starsOverPlayer(w, personId, teaches) <= 0) setTie(w, personId, null, 'learnt');
-  }
 }
 
 /** What is added to what somebody learns in that ability by having somebody who teaches it, as a part of it: `learn` (abilities.ts) asks. Of the player their mentor, of a pupil the player. */

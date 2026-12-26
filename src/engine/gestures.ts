@@ -1,7 +1,9 @@
-/** What the player may ask of somebody they know, or of somebody who knows whom they want to meet; what it takes; and what they answer. */
-import { hasMentor, note, opinionOf, seenOpinion, setTie, starsOverPlayer, tieWith } from './bonds';
+/** What the player may ask of somebody they know, or of somebody who knows whom they want to meet; what it takes; and what they answer. And when what came of it ends. */
+import { hasMentor, note, opinionOf, seenOpinion, setTie, tiesOf, tieWith } from './bonds';
 import { addMonths, isoFromDay, monthsBetween, yearsBetween } from './calendar';
 import { meet } from './careers';
+import { abilityStars } from './knowledge';
+import type { StarRange } from './knowledge';
 import { balance, transfer } from './ledger';
 import { personName } from './people';
 import { hash01 } from './rng';
@@ -83,6 +85,11 @@ function gesture(w: World, how: GestureKind, asked: Id | null, ability: Ability 
   return { how, ability, via: how === 'introduction' ? asked : null, cost, attention, months, likely: chance >= LIKELY ? 'likely' : chance >= OPEN ? 'open' : 'risky', block };
 }
 
+const mid = ({ low, high }: StarRange) => (low + high) / 2;
+/** How many stars that person is above the player in that ability, as far as the player can see: never by what is not to be told. */
+const starsOverPlayer = (w: World, personId: Id, ability: Ability): number =>
+  mid(abilityStars(w, w.playerId!, personId, ability)) - mid(abilityStars(w, w.playerId!, w.playerId!, ability));
+
 function lessons(w: World, personId: Id): Gesture[] {
   const { mentorStars } = w.pack.params.bonds.ties;
   const able = w.pack.params.abilities.grows ? ABILITIES.filter((ability) => starsOverPlayer(w, personId, ability) >= mentorStars) : [];
@@ -156,4 +163,15 @@ export function carryOutGesture(w: World, playerId: Id, cmd: GestureCommand): Co
     if (tieWith(w, personId)?.tie !== 'rival' && becomesFriend(w, personId)) setTie(w, personId, 'friend', 'gesture');
   }
   return { ok: true };
+}
+
+/** On the first of each month: who no longer thinks well of the player is a friend no more, nor teaches them, nor learns from them; and lessons end once there is nothing left to teach. */
+export function stepTies(w: World): void {
+  if (w.playerId === null || w.player === null || w.player.gameOver || !countIn(w)) return;
+  for (const { personId, tie } of tiesOf(w, w.playerId)) {
+    if (tie === 'rival') continue;
+    const teaches = tieWith(w, personId)!.teaches;
+    if (opinionOf(w, personId, w.playerId) < 0) setTie(w, personId, null, 'cooled');
+    else if (teaches !== undefined && (tie === 'mentor' ? 1 : -1) * starsOverPlayer(w, personId, teaches) <= 0) setTie(w, personId, null, 'learnt');
+  }
 }

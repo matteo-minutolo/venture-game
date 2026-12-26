@@ -7,15 +7,17 @@ import { adoptable, adoptionBlock, childBlock } from '../children';
 import { familyAsks, familyGoesOn, livingCosts } from '../household';
 import { householdOf, kinOf, relationOf, relativesOf, spouseOf } from '../kin';
 import { balance } from '../ledger';
+import { abilityView } from '../knowledge';
 import { closenessOf, partnersFor, separationTerms, weddingTerms } from '../marriage';
 import { age, whoIs } from '../people';
 import { placesFor, placingBlock } from '../placing';
-import { mentorOffers, schoolOffers, studiesOffers } from '../schooling';
+import { canBeTold, mentorOffers, schoolOffers, studiesOffers, wishOf } from '../schooling';
 import { realNameOf } from '../teamViews';
-import type { CourtGesture, Id, Ill, MeetingPlace, World } from '../types';
-import { COURT_GESTURES } from '../types';
+import { traitsSeen } from '../traits';
+import type { Ability, CourtGesture, Id, Ill, MeetingPlace, World } from '../types';
+import { ABILITIES, COURT_GESTURES } from '../types';
 import type {
-  AdoptionView, ChildView, ConditionView, CourtGestureView, CourtshipView, CoupleView, FamilyAskView, FamilyView, PartnersView, PlacesView, SpouseView, TreeNode, TreeView,
+  AdoptionView, ChildView, ChildWord, ConditionView, CourtGestureView, CourtshipView, CoupleView, FamilyAskView, FamilyView, PartnersView, PlacesView, SpouseView, TreeNode, TreeView,
 } from '../viewTypes';
 import { stateOf } from './common';
 import { lifePerson } from './news';
@@ -55,13 +57,18 @@ function spouseView(w: World, me: Id): SpouseView | null {
   };
 }
 
-/** STUB of Task 8: no words yet of what a child is like, nor stars once they can be told. */
+/** From this age it can be seen what a child likes. */
+const LIKES_FROM = 4;
+const LIKES: Record<Ability, ChildWord> = { lead: 'leader', finance: 'careful', operations: 'handy', commercial: 'sociable', product: 'curious' };
+
+/** What they like comes of nothing that is hidden (`wishOf`); what they are good at is told as anybody's, once it can be. */
 function childView(w: World, me: Id, id: Id): ChildView {
   const { upbringing } = w.persons[id]!;
   const other = kinOf(w, id).parents.find((parent) => parent !== me);
   const isOfAge = w.day >= (upbringing?.since ?? 0);
   return {
-    person: lifePerson(w, id)!, age: age(w, w.persons[id]!), otherParent: other === undefined ? null : lifePerson(w, other), words: [], abilities: null,
+    person: lifePerson(w, id)!, age: age(w, w.persons[id]!), otherParent: other === undefined ? null : lifePerson(w, other), words: age(w, w.persons[id]!) < LIKES_FROM ? [] : [LIKES[wishOf(w, id).field]], traits: traitsSeen(w, me, id).known,
+    abilities: canBeTold(w, me, id) ? ABILITIES.map((ability) => abilityView(w, me, id, ability)) : null,
     upbringing: upbringing === undefined ? null : {
       school: upbringing.school, sinceIso: isOfAge ? isoFromDay(upbringing.since) : null, mentor: upbringing.mentorId === null ? null : lifePerson(w, upbringing.mentorId),
       studies: upbringing.studies === undefined ? null : { level: upbringing.studies.level, field: upbringing.studies.field, untilIso: isoFromDay(upbringing.studies.until) },
@@ -136,28 +143,65 @@ export function placesView(w: World, obs: Id, personId: Id): PlacesView | null {
 /** The most generations that are given at once, up and down together. */
 export const MOST_GENERATIONS = 4;
 
+/** The most people that are given at once: whoever is further away comes with a branch of their own. */
+const MOST_IN_TREE = 60;
+
 /**
- * The tree around somebody, as far as so many generations: theirs, their parents' and children's, and so on; with whom each had children or was married to. STUB of Task 8:
- * who is one step away, whatever is asked.
+ * The tree around somebody: as many generations as asked, up and down together, and there who they come from with their brothers and sisters, whoever comes from all these, and who each has
+ * had children with or married. The nearest first, up to `MOST_IN_TREE`; `hasMore` says of whom there are others. Of who has married into it the own family is left for later.
  */
 export function treeView(w: World, obs: Id, rootId: Id, generations: number): TreeView | null {
-  const root = whoIs(w, rootId);
-  if (root === null) return null;
+  if (whoIs(w, rootId) === null) return null;
   // Of who has the name of a real person nothing is told of any kin, and they are told as nobody's.
   const isReal = (id: Id) => { const one = whoIs(w, id); return one === null || realNameOf(w, one) === 'whole'; };
-  const { parents, partners, children } = isReal(rootId) || Math.min(MOST_GENERATIONS, Math.trunc(generations)) < 1 ? { parents: [], partners: [], children: [] } : kinOf(w, rootId);
-  const known = (ids: readonly Id[]) => ids.filter((id) => !isReal(id));
-  const node = (id: Id, generation: number): TreeNode[] => {
-    const one = whoIs(w, id);
-    if (one === null) return [];
-    const kin = isReal(id) ? { parents: [], partners: [], children: [] } : kinOf(w, id);
-    const near = known([...kin.parents, ...kin.partners, ...kin.children]);
-    return [{
-      id, name: `${one.firstName} ${one.lastName}`, sex: one.sex, bornYear: isReal(id) ? null : ymd(one.birthDay).y, diedYear: one.deathDay === null ? null : ymd(one.deathDay).y,
-      relation: id === obs ? 'self' : stateOf(w, obs) === null ? null : relationOf(w, obs, id), generation, parents: known(kin.parents), partners: known(kin.partners),
-      hasMore: near.some((other) => !shown.has(other)),
-    }];
+  const known = new Map<Id, { parents: Id[]; partners: Id[]; children: Id[] }>();
+  const near = (id: Id) => {
+    let own = known.get(id);
+    if (own === undefined) {
+      const { parents, partners, children } = isReal(id) ? { parents: [], partners: [], children: [] } : kinOf(w, id);
+      const told = (ids: readonly Id[]) => ids.filter((one) => !isReal(one));
+      known.set(id, own = { parents: told(parents), partners: told(partners), children: told(children) });
+    }
+    return own;
   };
-  const shown = new Set([rootId, ...known(parents), ...known(partners), ...known(children)]);
-  return { rootId, nodes: [...known(parents).flatMap((id) => node(id, 1)), ...node(rootId, 0), ...known(partners).flatMap((id) => node(id, 0)), ...known(children).flatMap((id) => node(id, -1))] };
+  const [least, most] = rowsAround(rootId, Math.max(1, Math.min(MOST_GENERATIONS, Math.trunc(generations) || 1)), near);
+  /** In which generation each is, in the order in which they are found. Who has married into the family leads no further. */
+  const shown = new Map<Id, number>([[rootId, 0]]);
+  const line: { id: Id; isAbove: boolean }[] = [{ id: rootId, isAbove: true }];
+  const add = (id: Id, generation: number, next: { isAbove: boolean } | null) => {
+    if (shown.has(id) || generation < least || generation > most || shown.size >= MOST_IN_TREE) return;
+    shown.set(id, generation);
+    if (next !== null) line.push({ id, ...next });
+  };
+  for (const { id, isAbove } of line) {
+    const generation = shown.get(id)!, { parents, partners, children } = near(id);
+    for (const one of partners) add(one, generation, null);
+    if (isAbove) for (const one of parents) add(one, generation + 1, { isAbove: true });
+    for (const one of children) add(one, generation - 1, { isAbove: false });
+  }
+  const isPlayer = stateOf(w, obs) !== null;
+  const nodes = [...shown].map(([id, generation]): TreeNode => {
+    const one = whoIs(w, id)!, { parents, partners, children } = near(id);
+    return {
+      id, name: `${one.firstName} ${one.lastName}`, sex: one.sex, bornYear: isReal(id) ? null : ymd(one.birthDay).y, diedYear: one.deathDay === null ? null : ymd(one.deathDay).y,
+      relation: id === obs ? 'self' : isPlayer ? relationOf(w, obs, id) : null, generation, parents, partners, hasMore: [...parents, ...partners, ...children].some((other) => !shown.has(other)),
+    };
+  });
+  return { rootId, nodes };
+}
+
+/** The lowest generation to show and the highest, so many in all: one up and one down in turn, as long as there is somebody there. */
+function rowsAround(rootId: Id, count: number, near: (id: Id) => { parents: Id[]; children: Id[] }): [least: number, most: number] {
+  let above = [rootId], below = [rootId], [least, most] = [0, 0], isUp = true;
+  for (let left = count - 1, idle = 0; left > 0 && idle < 2; isUp = !isUp) {
+    const next: Id[] = isUp ? above.flatMap((id) => near(id).parents) : below.flatMap((id) => near(id).children);
+    if (isUp) above = next;
+    else below = next;
+    if (next.length === 0) { idle++; continue; }
+    idle = 0;
+    left--;
+    if (isUp) most++;
+    else least--;
+  }
+  return [least, most];
 }

@@ -6,6 +6,7 @@ import type { PersonView } from '../../../engine/viewTypes';
 import { fmtDate, fmtNumber, fmtStake } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { creation } from '../../../i18n/creation';
+import { relationWord } from '../../../i18n/family';
 import { familyPage } from '../../../i18n/familyPage';
 import { personCard as t } from '../../../i18n/person';
 import { schoolingText } from '../../schooling';
@@ -167,7 +168,7 @@ function Relatives({ person: { id, family, isPlayer } }: { person: PersonView })
               <PersonFace id={id} name={name} size="card" dead={isDead} />
               <span className="person-relative">
                 <PersonLink id={id} name={name} />
-                <span className="quiet">{t.tie[sex][tie]}{isDead && `, ${t.dead}`}</span>
+                <span className="quiet">{relationWord(tie, sex)}{isDead && `, ${t.dead}`}</span>
               </span>
             </li>
           ))}

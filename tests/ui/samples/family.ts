@@ -31,7 +31,7 @@ export const FAMILY: FamilyView = {
   },
   children: [
     {
-      person: LEO, age: 18, otherParent: UGO, words: ['careful', 'handy'],
+      person: LEO, age: 18, otherParent: UGO, words: ['handy'], traits: ['leale', 'metodico'],
       abilities: (['lead', 'finance', 'operations', 'commercial', 'product'] as const).map((ability) => ({ ability, range: { low: 1.5, high: 3.5 }, at: 2.5, upTo: 3.5, sureness: 'uncertain' })),
       upbringing: {
         school: 'state', sinceIso: '2037-09-01', mentor: LIA, studies: null, schools: [],
@@ -40,10 +40,10 @@ export const FAMILY: FamilyView = {
       },
     },
     {
-      person: NINA, age: 11, otherParent: BRUNO, words: ['quick', 'sociable'], abilities: null,
+      person: NINA, age: 11, otherParent: BRUNO, words: ['sociable'], traits: ['generoso'], abilities: null,
       upbringing: { school: 'private', sinceIso: '2036-09-01', mentor: null, studies: null, schools: [{ school: 'state', costY: 0 }, { school: 'private', costY: 12_000_00 }, { school: 'abroad', costY: 45_000_00 }], studiesOffers: [], mentors: [] },
     },
-    { person: ZOE, age: 0, otherParent: null, words: [], abilities: null, upbringing: { school: 'state', sinceIso: null, mentor: null, studies: null, schools: [], studiesOffers: [], mentors: [] } },
+    { person: ZOE, age: 0, otherParent: null, words: [], traits: [], abilities: null, upbringing: { school: 'state', sinceIso: null, mentor: null, studies: null, schools: [], studiesOffers: [], mentors: [] } },
   ],
   child: { wants: true, block: null },
   health: [

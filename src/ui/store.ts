@@ -1006,7 +1006,9 @@ const ABOUT_COMPANY: WorkNews['kind'][] = ['shortOfCash', 'failed', 'execLet'];
 const MAX_WORK_NEWS = 4;
 
 /** What comes of a choice of theirs, or of what they ask of somebody, is said where they have just made it. */
-const isTold = ({ kind, data }: NewsView) => kind !== 'approached' && data.by !== 'player';
+const isTold = ({ kind, data }: NewsView) => kind !== 'approached' && data.by !== 'player' && !(kind === 'courtshipEnded' && data.why === 'player')
+  // Of these it is asked what to do.
+  && kind !== 'proposalReceived' && kind !== 'marriageCold';
 
 /** Whoever has resigned knows it. */
 const isNews = ({ how }: { how: LeaveHow }) => how !== 'resigned';

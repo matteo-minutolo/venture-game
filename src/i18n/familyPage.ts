@@ -129,9 +129,8 @@ export const familyPage = {
     title: 'Com’è',
     none: 'È ancora presto per dire com’è.',
     words: {
-      quick: { m: 'Sveglio', f: 'Sveglia' }, careful: { m: 'Attento', f: 'Attenta' }, sociable: { m: 'Cerca sempre compagnia', f: 'Cerca sempre compagnia' },
-      curious: { m: 'Curioso', f: 'Curiosa' }, handy: { m: 'Gli piace fare le cose con le mani', f: 'Le piace fare le cose con le mani' }, leader: { m: 'Gli piace guidare i giochi', f: 'Le piace guidare i giochi' },
-      quiet: { m: 'Tranquillo', f: 'Tranquilla' },
+      careful: { m: 'Gli piace contare e mettere in ordine', f: 'Le piace contare e mettere in ordine' }, sociable: { m: 'Cerca sempre compagnia', f: 'Cerca sempre compagnia' },
+      curious: { m: 'Vuole sapere come funzionano le cose', f: 'Vuole sapere come funzionano le cose' }, handy: { m: 'Gli piace fare le cose con le mani', f: 'Le piace fare le cose con le mani' }, leader: { m: 'Gli piace guidare i giochi', f: 'Le piace guidare i giochi' },
     } satisfies Record<ChildWord, BySex>,
     stars: 'Le stelle sono una stima larga: si preciserà crescendo.',
   },

@@ -8,6 +8,7 @@ import { isFamilyFriend } from '../bonds';
 import { companiesOf, isFounder, stake } from '../captable';
 import { eachOnce, isNoted } from '../careers';
 import { fameStars } from '../fame';
+import { kinOf, relationOf, relativesOf } from '../kin';
 import { publicStakes } from '../knowledge';
 import { lifeDefOf } from '../lifeEvents';
 import { lookOf } from '../looks';
@@ -15,8 +16,8 @@ import { age, personName, whoIs } from '../people';
 import { rolesOf } from '../roles';
 import { traitsSeen } from '../traits';
 import { beganFor, personFacts, realNameOf } from '../teamViews';
-import type { Day, Id, LostWhy, Past, PastPost, Person, Tie, World } from '../types';
-import type { FacesView, KinTie, LifeKind, LifeLine, PersonView } from '../viewTypes';
+import type { Day, Id, LostWhy, Past, PastPost, Person, Relation, Tie, World } from '../types';
+import type { FacesView, LifeKind, LifeLine, PersonView } from '../viewTypes';
 import { byItalian, publicValue } from './common';
 import { gestureViews, loanViews, opinionView } from './life';
 import { knownNetWorth } from './player';
@@ -54,21 +55,52 @@ function originOf(w: World, person: Person | Past): PersonView['origin'] {
   return { family, trade, place: w.pack.params.creation.places[place]! };
 }
 
-/** The living first, then those who are remembered; by name. */
+/** The nearest first, and of the others who has the same family. */
+const NEAREST: readonly Relation[] = ['spouse', 'child', 'parent', 'sibling', 'grandchild', 'grandparent', 'stepChild', 'childInLaw', 'nephew', 'uncle', 'cousin', 'parentInLaw', 'siblingInLaw', 'stepParent', 'descendant', 'ancestor', 'former', 'relative'];
+/** So many steps from somebody, by blood or by a wedding, whoever is there is a relative worth telling. */
+const TOLD_STEPS = 2;
+
+/** The living first, then those who are remembered; the nearest, then by name. */
 function familyOf(w: World, person: Person | Past): PersonView['family'] {
+  const { id } = person;
   const { id: familyId, name } = w.families[person.familyId] ?? { id: person.familyId, name: person.lastName };
   if (realNameOf(w, person) === 'whole') return { id: familyId, name, relatives: [] };
-  const living = (w.families[familyId]?.memberIds ?? []).flatMap((id) => w.persons[id] ?? []);
-  const { parents, partners, children } = 'posts' in person
-    ? { parents: person.parentIds, partners: person.spouseIds, children: person.childIds } : person.kin ?? { parents: [], partners: [], children: [] };
-  const tieTo = (id: Id): KinTie => (parents.includes(id) ? 'parent' : partners.includes(id) ? 'partner' : children.includes(id) ? 'child' : 'relative');
-  const relatives = [...living.filter((other) => other.deathDay === null), ...Object.values(w.past).filter((other) => other.familyId === familyId)]
-    .filter((other) => other.id !== person.id && realNameOf(w, other) !== 'whole')
-    .map((other) => ({
-      id: other.id, name: `${other.firstName} ${other.lastName}`, sex: other.sex, tie: tieTo(other.id), ...(other.deathDay !== null && { isDead: true as const }),
-    }));
-  relatives.sort((a, b) => Number('isDead' in a) - Number('isDead' in b) || byItalian(a.name, b.name) || a.id - b.id);
+  const ofName = [...(w.families[familyId]?.memberIds ?? []), ...Object.values(w.past).filter((other) => other.familyId === familyId).map((other) => other.id)];
+  const relatives = [...new Set([...ofName, ...relativesOf(w, id, TOLD_STEPS), ...kinOf(w, id).partners])].flatMap((otherId) => {
+    const other = whoIs(w, otherId);
+    if (otherId === id || other === null || realNameOf(w, other) === 'whole') return [];
+    return [{ id: otherId, name: `${other.firstName} ${other.lastName}`, sex: other.sex, tie: relationOf(w, id, otherId) ?? 'relative' as const, ...(other.deathDay !== null && { isDead: true as const }) }];
+  });
+  relatives.sort((a, b) => Number('isDead' in a) - Number('isDead' in b) || NEAREST.indexOf(a.tie) - NEAREST.indexOf(b.tie) || byItalian(a.name, b.name) || a.id - b.id);
   return { id: familyId, name, relatives };
+}
+
+/**
+ * What happened in their family, of whom it is written: children born, or adopted, on the day they came; and from what the player was told, weddings and separations, and an illness of the
+ * player's own that was serious. Those of the others pass after some years, and a line would go with them.
+ */
+function ofFamily(w: World, person: Person | Past): Fact[] {
+  const { id } = person;
+  const named = (day: Day, kind: LifeKind, personId: Id, name = personName(w, personId)): Fact => ({ day, kind, personId, name: name ?? undefined });
+  const adopted = new Map<Id, Day>();
+  const facts: Fact[] = [];
+  const isPlayer = id === w.playerId;
+  for (const { kind, day, personId, data } of w.news) {
+    if (personId === null) continue;
+    if (kind === 'childCame' && data.how === 'adopted') adopted.set(personId, day);
+    if (kind === 'healthChanged' && isPlayer && data.mine === 1 && data.how === 'began' && data.condition === 'serious') facts.push({ day, kind: 'ill' });
+    if (kind !== 'married' && kind !== 'parted') continue;
+    const told: LifeKind = kind === 'married' ? 'wed' : 'parted';
+    // Of a relative with whom it was is in the line; of the player it is who the line is about.
+    const [one, other] = data.by === 'relative' ? [personId, Number(data.otherId)] : [w.playerId!, personId];
+    if (id === one) facts.push(named(day, told, other, data.by === 'relative' && typeof data.other === 'string' ? data.other : undefined));
+    else if (id === other) facts.push(named(day, told, one));
+  }
+  for (const childId of kinOf(w, id).children) {
+    const child = whoIs(w, childId);
+    if (child !== null) facts.push(named(adopted.get(childId) ?? child.birthDay, 'child', childId));
+  }
+  return facts;
 }
 
 /** Whoever has died leaves everything to others on that day. */
@@ -264,6 +296,7 @@ function lifeOf(w: World, obs: Id, person: Person | Past): LifeLine[] {
   const facts: Fact[] = [
     { day: birthDay, kind: 'born' },
     ...(id === w.playerId && id === obs ? ofThePlayer(w, person) : [...ofWork(w, person), ...ofChairs(w, person), ...ofDeeds(w, person)]),
+    ...ofFamily(w, person),
     ...(deathDay === null ? [] : [{ day: deathDay, kind: 'died' as const, n: age(w, person) }]),
   ];
   const seen = new Set<string>();

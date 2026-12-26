@@ -8,6 +8,7 @@ import { fill, it } from '../../../i18n/it';
 import { degreeText } from '../../studyWords';
 import { useSimQuery } from '../../useSimQuery';
 import { ProposalButton } from '../ConfirmDialog';
+import { TraitBadges } from '../person/Traits';
 import { Stars } from '../Stars';
 import { nameOf } from './words';
 
@@ -35,12 +36,13 @@ function Naming({ child: { person }, ask, say }: Props & { ask: FamilyAskView })
   );
 }
 
-function Likeness({ child: { person: { sex }, words, abilities } }: { child: ChildView }) {
+function Likeness({ child: { person: { id, sex }, words, traits, abilities } }: { child: ChildView }) {
   const l = t.like;
   return (
     <section className="family-part" data-testid="family-like">
       <h3>{l.title}</h3>
-      {words.length > 0 ? <p className="family-words">{words.map((word, i) => (i === 0 ? l.words[word][sex] : lower(l.words[word][sex]))).join(', ')}.</p> : abilities === null && <p className="quiet">{l.none}</p>}
+      <TraitBadges id={id} traits={traits} />
+      {words.length > 0 ? <p className="family-words">{words.map((word, i) => (i === 0 ? l.words[word][sex] : lower(l.words[word][sex]))).join(', ')}.</p> : abilities === null && traits.length === 0 && <p className="quiet">{l.none}</p>}
       {abilities !== null && (
         <>
           <ul className="family-stars">

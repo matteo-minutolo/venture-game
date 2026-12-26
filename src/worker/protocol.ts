@@ -1,7 +1,7 @@
 /** Messages between the interface and the worker that runs the simulation. */
 import type { SaveErrorCode } from '../engine/save';
 import type { Cents, Command, ExecArea, Id, LeaveHow, LostWhy, PlayerSetup, PostRef, PurchaseEnd, PurchaseWhy, RefusalWhy, World } from '../engine/types';
-import type { Header } from '../engine/viewTypes';
+import type { Header, RedView } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
 
 /** Game days per real second; 'max' is as many as the machine can. */
@@ -83,7 +83,7 @@ export interface PurchaseAlert {
 /**
  * A company of the player's with money for less than six months. `delegated`: it looks for capital by itself. The others only if so:
  * `founder`, they founded it and somebody else leads it; `yourVote`, the capital it asks for takes their yes; `nobody`, today no investor
- * would put any in; `red`, its cash is below zero: how much it takes to be back above, null if not known, and when it fails otherwise.
+ * would put any in; `red`, its cash is below zero: what it takes to save it, and when it fails otherwise.
  */
 export interface CashAlert {
   companyId: Id;
@@ -92,7 +92,7 @@ export interface CashAlert {
   founder?: true;
   yourVote?: true;
   nobody?: true;
-  red?: { missing: Cents | null; failsIso: string };
+  red?: RedView;
 }
 
 /** A company the player founded, or has more than half of, that has failed today, and what their shares had cost them. */

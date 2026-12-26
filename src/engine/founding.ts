@@ -175,6 +175,13 @@ export function monthsOfMoney(w: World, sectorId: string, capital: Cents, payM: 
   return monthsPaid(summed(costsFromBirth(w, sector, payM, MONTHS_TOLD_MOST)), capital - Math.round(capital * rules.cost));
 }
 
+/** What the company loses a month, by what its page tells the observer of its accounts; before its first month, what one like it spends in that. */
+export function burnSeen(w: World, obs: Id, c: Company): Cents {
+  const { low, high } = estimate(w, eyesOn(w, obs, c), c, 'profitY');
+  if (low === 0 && high === 0 && c.revenueM === 0) return ideaCostsM(w, c.sectorId, foundedOf(w, c.id)?.lean) + c.ceoPayM;
+  return Math.max(0, Math.round(-(low + high) / 2 / 12));
+}
+
 /**
  * What a founded company will have spent in all at the end of each of the next months (`monthsPaid`), if it loses `burnM` a month today:
  * that, and for an idea the costs of when it begins to sell, by the same count as before founding. Empty if it loses nothing.

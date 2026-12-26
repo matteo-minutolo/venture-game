@@ -2,7 +2,7 @@
  * What the interface reads to found a company, and of a company the player has founded. How good an idea would be is
  * said nowhere; once the company is there it is seen in stars, as that of any other, and what outsiders make of it is told in words.
  */
-import { addMoneyTerms, closingOf, costsAhead, founderRules, ideaCostsM, interestIn, leadersFor, leadPreview, mayChangeLogo, minCapital, outsideInvestors, sectorYears } from '../founding';
+import { addMoneyTerms, burnSeen, closingOf, costsAhead, founderRules, ideaCostsM, interestIn, leadersFor, leadPreview, mayChangeLogo, minCapital, outsideInvestors, sectorYears } from '../founding';
 import { foundedOf } from '../founded';
 import { isByIdea } from '../ideaWorth';
 import { abilityView, estimate, eyesOn } from '../knowledge';
@@ -41,13 +41,6 @@ export function leadersView(w: World, obs: Id, sectorId: string): LeaderView[] {
     person: personRef(w, personId), age: age(w, w.persons[personId]!), ability: abilityView(w, obs, personId, 'lead'),
     payM, sharesPermille, post: mainPostOf(w, personId),
   }));
-}
-
-/** What the company loses a month, by what its page tells the observer of its accounts; before its first month, what one like it spends in that. */
-function burnSeen(w: World, obs: Id, c: Company): Cents {
-  const { low, high } = estimate(w, eyesOn(w, obs, c), c, 'profitY');
-  if (low === 0 && high === 0 && c.revenueM === 0) return ideaCostsM(w, c.sectorId, foundedOf(w, c.id)?.lean) + c.ceoPayM;
-  return Math.max(0, Math.round(-(low + high) / 2 / 12));
 }
 
 /** What it has in the till, as far as the observer can tell. */

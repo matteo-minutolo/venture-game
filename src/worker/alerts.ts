@@ -3,7 +3,7 @@ import { isoFromDay } from '../engine/calendar';
 import { stake } from '../engine/captable';
 import { seatsOf } from '../engine/board';
 import { asksPlayer } from '../engine/governance';
-import { redOf } from '../engine/red';
+import { redView } from '../engine/views/red';
 import { focusOf, pausesForOffers } from '../engine/roles';
 import type { Id, Round, World } from '../engine/types';
 import { companyOf } from '../engine/util';
@@ -83,8 +83,8 @@ interface Work {
 /** How far below zero its cash is, and when it fails; nothing if it is back above, or no more. */
 function inRed(w: World, companyId: Id): Pick<CompanyAlert, 'red'> {
   const c = w.companies[companyId];
-  const red = c === undefined ? null : redOf(w, w.playerId!, c);
-  return red === null ? {} : { red: { missing: red.missing, failsIso: isoFromDay(red.failsDay) } };
+  const red = c === undefined ? null : redView(w, w.playerId!, c);
+  return red === null ? {} : { red };
 }
 
 /**

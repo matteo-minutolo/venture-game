@@ -28,7 +28,8 @@ export function AddMoney({ view, terms }: { view: CompanyView; terms: Terms }) {
   /** The vote on new capital that was open when they put money in: with enough of it, it is withdrawn. */
   const [asked, setAsked] = useState<Id | null>(null);
   const { row, position, sharesOutstanding, red } = view;
-  const missing = red?.missing ?? 0;
+  /** Less than that leaves it below zero when the month closes, and it fails all the same. */
+  const missing = red?.needs?.total ?? 0;
   const capitalVote = view.openMotions.find(({ kind }) => kind === 'capitalIncrease');
   const isWithdrawn = asked !== null && capitalVote?.id !== asked;
   if (row === null || position === null) return null;
@@ -39,7 +40,7 @@ export function AddMoney({ view, terms }: { view: CompanyView; terms: Terms }) {
     // The cents that do not make a share are not taken.
     const taken = shares * pricePerShare;
     const [now, after] = [position.shares / sharesOutstanding, (position.shares + shares) / (sharesOutstanding + shares)];
-    const time = taken <= missing ? null : timeOf(terms, taken);
+    const time = taken < missing ? null : timeOf(terms, taken);
     const words = { company: row.name, amount: fmtExactMoney(taken) };
     return {
       title: t.confirm,
@@ -91,9 +92,9 @@ export function AddMoney({ view, terms }: { view: CompanyView; terms: Terms }) {
             echo={(value) => {
               const time = timeOf(terms, value);
               const words = { amount: fmtExactMoney(value), missing: fmtExactMoney(missing) };
-              if (value < missing) return fill(founding.red.notEnough, words);
+              if (red !== undefined && value < missing) return fill(founding.red.notEnough, { ...words, fails: fmtDate(red.failsIso), date: fmtDate(red.dueIso) });
               if (time === null) return words.amount;
-              return fill(missing > 0 ? founding.red.justBack : t.echo, { ...words, time });
+              return fill((red?.needs?.owed ?? 0) > 0 ? founding.red.justBack : t.echo, { ...words, time });
             }}
             onValid={setAmount}
           />

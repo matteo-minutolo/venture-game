@@ -214,6 +214,18 @@ function payOfTheirs(w: World, c: Company): Cents {
   return pay;
 }
 
+/**
+ * What the company would lose this month if its sales fell by that part, by the count of `stepCompanyMonth` with nothing drawn: the people
+ * it is about to hire and what its stage spends are in it, as they are not in the months behind it. 0 if nothing.
+ */
+export function lossAhead(w: World, c: Company, fall: number): Cents {
+  const sector = sectorById(w.pack, c.sectorId);
+  const next = { ...c, revenueM: Math.round(c.revenueM * (1 - fall)) };
+  next.employees = nextEmployees(w, next, sector);
+  if (!hasDirectors(c) && !keepsPay(w, c)) next.ceoPayM = Math.max(salaryFor(w, c, c.ceoId, 'ceo'), promisedPayM(w, c));
+  return Math.max(0, monthlyCosts(w, next, sector) + teamPayM(w, next) - next.revenueM);
+}
+
 /** Advances a company by one month; cash may go negative. */
 export function stepCompanyMonth(w: World, c: Company): void {
   const sector = sectorById(w.pack, c.sectorId);

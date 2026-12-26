@@ -8,6 +8,7 @@ import type { InsidePicture } from './inside';
 import type { JobPreview, MoneySeen } from './jobs';
 import type { AbilityView } from './knowledge';
 import type { MoneyMonths } from './moneyAhead';
+import type { RedNeeds } from './red';
 import type { PriceByAmount } from './roundPrice';
 import type { RiskWord } from './setbacks';
 import type {
@@ -206,10 +207,16 @@ export interface CompanyView {
   /** What only its founder reads; null for a company the player has not founded, and for an ended one. Until when they may not sell is in `position.locked`. */
   founded: FoundedView | null;
   /**
-   * Only if its cash is below zero, and the player leads it, founded it or has more than half of it: what it takes to get back to zero, null
-   * if they cannot tell, and the day on which it fails otherwise.
+   * Only if its cash is below zero, or will be again when the month closes, and the player leads it, founded it or has more than half of it.
    */
-  red?: { missing: Cents | null; failsIso: string };
+  red?: RedView;
+}
+
+/** What it takes to save a company below zero (`Red`), before which day, and the day on which it fails otherwise. */
+export interface RedView {
+  needs: RedNeeds | null;
+  dueIso: string;
+  failsIso: string;
 }
 
 export interface FoundedView {

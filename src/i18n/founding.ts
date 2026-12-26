@@ -103,14 +103,18 @@ export const founding = {
   /** While its cash is below zero. */
   red: {
     now: 'La cassa è sotto zero.',
-    back: 'Per tornare sopra zero servono {amount}.',
-    backUnknown: 'Servono soldi per tornare sopra zero.',
+    /** It is above, after a month closed below, and would be below again when this one closes. */
+    soon: 'La cassa è sopra zero, ma non basta per le spese del mese.',
+    needs: 'Servono almeno {amount} prima del {date}: {owed} di debito e circa {costs} di spese del mese.',
+    needsBack: 'Servono almeno {amount} prima del {date}, per tornare sopra zero.',
+    needsMore: 'Servono almeno altri {amount} prima del {date}.',
+    needsUnknown: 'Servono soldi prima del {date}, per tornare sopra zero e pagare le spese del mese.',
     fails: 'Se nessuno li mette, il {date} fallisce.',
     /** What may put that day off, and for how long. */
     grace: 'Un voto su un aumento di capitale può rimandare quel giorno, ma una volta sola: dopo sei mesi sotto zero fallisce comunque.',
-    notEnough: '{amount}: non bastano. Per tornare sopra zero servono {missing}.',
+    notEnough: '{amount}: non bastano, e senza altri soldi il {fails} l’azienda fallisce lo stesso. Servono almeno {missing} prima del {date}.',
     justBack: '{amount}: la cassa torna sopra zero, ma basta per {time}.',
-    stillFails: 'Con questi soldi la cassa resta sotto zero, e l’azienda può fallire lo stesso il {date}.',
+    stillFails: 'Con questi soldi la cassa a fine mese è ancora sotto zero: se non ne arrivano altri, l’azienda fallisce lo stesso il {date}.',
   },
   /** The day it fails, and in the news. */
   failed: {

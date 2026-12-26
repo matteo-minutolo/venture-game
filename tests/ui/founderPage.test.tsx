@@ -284,17 +284,29 @@ describe('what a founder reads on the page', () => {
     expect(screen.getByTestId('mandate').textContent!.replaceAll('\u00a0', ' ')).toContain(words);
   });
 
-  test('in the red: how much takes it back above zero, when it fails, and that less than that buys no time', async () => {
-    const red = { missing: 10_963_00, failsIso: '2028-01-01' };
+  test('in the red: what it takes to get past the end of the month, by when, when it fails, and that less than that does not save it', async () => {
+    const red = { needs: { total: 16_000_00, owed: 10_963_00, costs: 5_037_00 }, dueIso: '2028-01-01', failsIso: '2028-01-01' };
     await open({ ...own, red, founded: { ...own.founded!, addMoney: { ...own.founded!.addMoney!, burnM: 5_000_00, cash: -10_963_00, costsAhead: [5_000_00, 10_000_00, 16_000_00, 23_000_00], block: null } } });
     const said = () => screen.getByTestId('founder-desk').textContent!.replaceAll('\u00a0', ' ');
-    expect(said()).toContain('La cassa è sotto zero. Per tornare sopra zero servono € 10.963. Se nessuno li mette, il 1 gen 2028 fallisce.');
+    expect(said()).toContain('La cassa è sotto zero. Servono almeno € 16.000 prima del 1 gen 2028: € 10.963 di debito e circa € 5.037 di spese del mese. Se nessuno li mette, il 1 gen 2028 fallisce.');
     fireEvent.click(screen.getByRole('button', { name: 'Metti altri soldi tuoi' }));
     const field = screen.getByLabelText('Quanto ci metti ancora');
-    fireEvent.change(field, { target: { value: '10.000' } });
-    expect(said()).toContain('non bastano. Per tornare sopra zero servono € 10.963');
+    fireEvent.change(field, { target: { value: '11.000' } });
+    expect(said()).toContain('€ 11.000: non bastano, e senza altri soldi il 1 gen 2028 l’azienda fallisce lo stesso. Servono almeno € 16.000 prima del 1 gen 2028.');
+    fireEvent.click(screen.getByRole('button', { name: 'Mettili' }));
+    expect(screen.getByRole('dialog').textContent!.replaceAll('\u00a0', ' ')).toContain('se non ne arrivano altri, l’azienda fallisce lo stesso il 1 gen 2028.');
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
     fireEvent.change(field, { target: { value: '22.000' } });
     expect(said()).toContain('la cassa torna sopra zero, ma basta per circa 2 mesi');
+  });
+
+  test.each([
+    [{ total: 4_000_00, owed: 0, costs: 5_000_00 }, 'La cassa è sopra zero, ma non basta per le spese del mese. Servono almeno altri € 4.000 prima del 1 dic 2027. Se nessuno li mette, il 1 gen 2028 fallisce.'],
+    [{ total: 300_00, owed: 300_00, costs: 0 }, 'La cassa è sotto zero. Servono almeno € 300 prima del 1 dic 2027, per tornare sopra zero.'],
+    [null, 'Servono soldi prima del 1 dic 2027, per tornare sopra zero e pagare le spese del mese.'],
+  ])('and once the debt is paid, where it loses nothing, or where it cannot be told', async (needs, words) => {
+    await open({ ...own, red: { needs, dueIso: '2027-12-01', failsIso: '2028-01-01' } });
+    expect(screen.getByTestId('in-red').textContent!.replaceAll('\u00a0', ' ')).toContain(words);
   });
 
   test('in its first month it says to wait, not that nobody would', async () => {

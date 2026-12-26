@@ -1,7 +1,7 @@
 /** What the founder of a company is told of its money, of who works there and of what comes (R154: I5-I8, Minor 1, 2, 3, 5). */
 import { describe, expect, it } from 'vitest';
 import { issueShares, transferShares } from '../../src/engine/captable';
-import { addMonths, isoFromDay } from '../../src/engine/calendar';
+import { addMonths, isoFromDay, ymd } from '../../src/engine/calendar';
 import { founderRules, ideaCostsM, MONTHS_TOLD_MOST, monthsOfMoney } from '../../src/engine/founding';
 import { interestIn } from '../../src/engine/ideaWorth';
 import { checkInvariants } from '../../src/engine/invariants';
@@ -71,13 +71,14 @@ describe('below zero', () => {
     }
   });
 
-  it('says what is missing and when it fails: exactly to who leads it', () => {
+  it('says what it owes and when it fails: exactly to who leads it', () => {
     const { w, c } = game();
     expect(redOf(w, me(w), c)).toBeNull();
     expect(companyView(w, me(w), c.id).red).toBeUndefined();
     setCash(w, c, -1_234_56);
-    const { failsIso, missing } = companyView(w, me(w), c.id).red!;
-    expect(missing).toBe(1_234_56);
+    const { failsIso, needs } = companyView(w, me(w), c.id).red!;
+    expect(needs!.owed).toBe(1_234_56);
+    expect(needs!.total).toBe(needs!.owed + needs!.costs);
     let failed: string | null = null;
     for (let day = 0; day < 130 && failed === null; day++) {
       advanceDay(w);
@@ -90,9 +91,54 @@ describe('below zero', () => {
   it('to who only follows it, by estimate', () => {
     const { w, c } = game(false);
     setCash(w, c, -50_000_00);
-    const { missing } = redOf(w, me(w), c)!;
-    expect(missing === null || missing > 0).toBe(true);
+    const { needs } = redOf(w, me(w), c)!;
+    expect(needs === null || needs.total > needs.owed).toBe(true);
     expect(redOf(w, mkPerson(w).id, c)).toBeNull();
+  });
+
+  /** Two months closed below zero, and the third closes tomorrow: with what the page says today. */
+  function eve() {
+    const { w, c } = game();
+    w.cash[me(w)] = 1_000_000_00;
+    w.day = addMonths(w.day - ymd(w.day).d + 1, 1);
+    c.distressMonths = 2;
+    w.day = addMonths(w.day, 1) - 1;
+    setCash(w, c, -5_000_00);
+    return { w, c, red: companyView(w, me(w), c.id).red! };
+  }
+  const put = (w: World, c: Company, amount: number) => applyCommand(w, { c: 'addOwnMoney', companyId: c.id, amount });
+
+  it('what it says is enough, put in on the eve, takes it past the end of the month', () => {
+    const { w, c, red } = eve();
+    expect([red.dueIso, red.failsIso]).toEqual([isoFromDay(w.day + 1), isoFromDay(w.day + 1)]);
+    expect(red.needs!.costs).toBeGreaterThan(1_000_00);
+    const cash = balance(w, me(w));
+    expect(put(w, c, red.needs!.total)).toEqual({ ok: true });
+    // It is a sum that buys whole shares, or some of it would not be taken.
+    expect(cash - balance(w, me(w))).toBe(red.needs!.total);
+    expect(companyView(w, me(w), c.id).red).toBeUndefined();
+    advanceDay(w);
+    expect(w.companies[c.id]).toMatchObject({ distressMonths: 0 });
+    expect(balance(w, c.id)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('what only pays the debt is not, and it goes on saying so, with the same day', () => {
+    const { w, c, red } = eve();
+    setCash(w, c, 1_000_00);
+    const after = companyView(w, me(w), c.id).red!;
+    expect(after.failsIso).toBe(red.failsIso);
+    expect(after.needs!.owed).toBe(0);
+    expect(after.needs!.total).toBeGreaterThan(0);
+    expect(after.needs!.total).toBeLessThan(red.needs!.total);
+    advanceDay(w);
+    expect(w.tombstones[c.id]).toMatchObject({ fate: 'bankrupt' });
+  });
+
+  it('nothing of the sort of one above zero that has closed no month below', () => {
+    const { w, c } = eve();
+    c.distressMonths = 0;
+    setCash(w, c, 1_000_00);
+    expect(redOf(w, me(w), c)).toBeNull();
   });
 });
 

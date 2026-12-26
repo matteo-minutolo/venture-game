@@ -61,7 +61,7 @@ export function FounderDesk({ row, view, founded: { addMoney, close, closeAsks, 
   return (
     <Panel title={t.title} testId="founder-desk">
       <div className="founder-desk">
-        {red !== undefined && <p className="loss" data-testid="in-red">{founding.red.now} {redText(red)}</p>}
+        {red !== undefined && <p className="loss" data-testid="in-red">{redText(red)}</p>}
         {pool.shares > 0 && (
           <p className="quiet num">{fill(t.pool, { shares: fmtShares(pool.shares), part: fmtStake(pool.stake) })}</p>
         )}

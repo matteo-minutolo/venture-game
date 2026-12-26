@@ -114,10 +114,13 @@ export function ActionPanel(props: Props) {
   // Who has shares only through a holding begins from there.
   const holdingId = chosen === undefined ? (position.shares > 0 ? null : via.find((one) => view.holders.some(({ holderId }) => holderId === one.holdingId))?.holdingId ?? null) : chosen;
   const current = via.some((one) => one.holdingId === holdingId) ? holdingId : null;
-  const { answer } = useSimQuery<ActingView | null>('acting', row.id, current ?? 0);
-  const acting = current !== null && answer?.args[1] === current ? answer.value : null;
   const choice = via.length > 0 && <Whose options={via} value={current} onChange={setChosen} />;
-  if (current === null) return <Panels key="own" {...props} choice={choice} />;
+  return current === null ? <Panels key="own" {...props} choice={choice} /> : <WithHolding key={current} {...props} holdingId={current} choice={choice} />;
+}
+
+/** The same with the money of a holding: its cash, its shares, and what they cost it. */
+function WithHolding({ view, row, holdingId, choice }: Props & { holdingId: Id; choice: ReactNode }) {
+  const acting = useSimQuery<ActingView | null>('acting', row.id, holdingId).answer?.value ?? null;
   if (acting === null) return <Panel title={t.title} className="actions" testId="action-panel">{choice}</Panel>;
   const words = { name: acting.via.name, amount: fmtMoney(acting.via.boardFrom ?? 0), cash: fmtMoney(acting.via.cash) };
   const note = <p className="quiet num">{fill(v.has, words)}{acting.via.boardFrom !== null && `. ${fill(v.board, words)}`}</p>;
@@ -126,7 +129,7 @@ export function ActionPanel(props: Props) {
   }
   return (
     <Through.Provider value={{ via: acting.via, price: view.price, near: acting.position.sellers.filter(({ isNear }) => isNear).map(({ holderId }) => holderId) }}>
-      <Panels key={current} view={{ ...view, position: acting.position, openRound: acting.openRound, founded: null }} row={row} position={acting.position} acting={acting} choice={<>{choice}{note}</>} />
+      <Panels view={{ ...view, position: acting.position, openRound: acting.openRound, founded: null }} row={row} position={acting.position} acting={acting} choice={<>{choice}{note}</>} />
     </Through.Provider>
   );
 }

@@ -77,9 +77,11 @@ export type LifeNeed =
   | 'group' | 'groupUnpaid' | 'namedPrice' | 'otherLeader';
 /** Those of them that the family alone answers. */
 export const FAMILY_NEEDS: readonly LifeNeed[] = ['wed', 'courts', 'otherKin', 'theyLiveHere', 'twoAtHome', 'theyAreNotWed', 'theyWorkForMe'];
+/** And those that the group of the player does. */
+export const GROUP_NEEDS: readonly LifeNeed[] = ['group', 'groupUnpaid', 'namedPrice', 'otherLeader'];
 export const LIFE_NEEDS: readonly LifeNeed[] = [
   'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'holds', 'works', 'holdsOthers', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'neverTalked', 'theyCouldNeed', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner', 'hasCustomers',
-  ...FAMILY_NEEDS, 'group', 'groupUnpaid', 'namedPrice', 'otherLeader',
+  ...FAMILY_NEEDS, ...GROUP_NEEDS,
 ];
 
 /** A sum by how much it weighs on the player: a present; a holiday; what one thinks over for a week. */
@@ -300,6 +302,9 @@ function problemsOf(def: LifeCardDef): string[] {
 /** Whether it asks for what only the family can answer, or does something to it. */
 export const isOfFamily = ({ who, needs, myCondition, options }: LifeCardDef): boolean => who.some((one) => FAMILY_WHO.includes(one))
   || needs.some((need) => FAMILY_NEEDS.includes(need)) || myCondition !== undefined || options.some((option) => effectsOf(option).some(({ k }) => k === 'warmth' || k === 'childTrait'));
+
+/** Whether it comes only to who has a holding. */
+export const isOfGroup = ({ who, needs }: Pick<LifeCardDef, 'who' | 'needs'>): boolean => who.some((one) => GROUP_WHO.includes(one)) || needs.some((need) => GROUP_NEEDS.includes(need));
 
 /** Whether `{azienda}` stands for a company. */
 export const hasCompany = (def: Pick<LifeCardDef, 'who' | 'needs'>): boolean => isOnly(def, ...WITH_COMPANY) || def.needs.includes('leads');

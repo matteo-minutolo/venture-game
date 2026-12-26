@@ -7,15 +7,16 @@ import {
   addPlayer, advanceDays, applyCommand, balance, castVote, checkInvariants, companyView, createWorld, holdersOf, loadDataPack,
   openMotion, openRound, setChair, syncBoard, transfer, transferShares, voidMotionsOf, votersOf, WORLD,
 } from '../src/engine';
-import { dayFromIso } from '../src/engine/calendar';
+import { addMonths, dayFromIso } from '../src/engine/calendar';
 import { setExtra } from '../src/engine/columns';
 import { ABILITIES, COURSES } from '../src/engine/types';
 import { EXEC_AREAS } from '../src/engine/pay';
 import { note, setTie, tieWith } from '../src/engine/bonds';
 import { gesturesFor } from '../src/engine/gestures';
 import { isFounder } from '../src/engine/captable';
-import { beginWedding } from '../src/engine/household';
+import { beginWedding, tellFamily } from '../src/engine/household';
 import { kinOf } from '../src/engine/kin';
+import { weddingTerms } from '../src/engine/marriage';
 import { bringKin } from '../src/engine/people';
 import { broughtUpFrom } from '../src/engine/schooling';
 import { meet } from '../src/engine/careers';
@@ -203,7 +204,7 @@ function atHome(): World {
   neverStop(w);
   const me = w.persons[player]!, { familyId, lastName } = me;
   const daysAgo = (years: number) => w.day - Math.round(years * 365.2425);
-  const spouse = bringKin(w, { firstName: 'Elio', lastName: 'Neri', sex: 'm', birthDay: daysAgo(38), familyId: null }).id;
+  const spouse = bringKin(w, { firstName: 'Elio', lastName: 'Neri', sex: 'm', birthDay: daysAgo(38.9), familyId: null }).id;
   beginWedding(w, player, spouse, { jointWorth: 0, warmth: 55 });
   me.wed!.day = daysAgo(9);
   w.persons[spouse]!.wed!.day = daysAgo(9);
@@ -212,15 +213,29 @@ function atHome(): World {
     for (const parent of parents) setExtra(w.persons[parent]!, 'kin', { ...kinOf(w, parent), children: [...kinOf(w, parent).children, id] });
     return id;
   };
-  for (const [name, sex, years] of [['Leo', 'm', 16], ['Nina', 'f', 11], ['Zoe', 'f', 0.05]] as const) {
+  for (const [name, sex, years] of [['Leo', 'm', 16.4], ['Nina', 'f', 11.85], ['Zoe', 'f', 0.05]] as const) {
     const id = born(name, sex, years, [player, spouse]);
     const upbringing = broughtUpFrom(w, w.persons[id]!.birthDay);
     delete upbringing.asks;
     setExtra(w.persons[id]!, 'upbringing', { ...upbringing, ...(years !== 0.05 && { named: true }), ...(name === 'Nina' && { asks: w.day }) });
   }
-  const brother = born('Aldo', 'm', 39, kinOf(w, player).parents);
-  born('Ada', 'f', 6, [brother]);
+  const brother = born('Aldo', 'm', 39.5, kinOf(w, player).parents);
+  born('Ada', 'f', 6.3, [brother]);
   setExtra(w.persons[spouse]!, 'ills', [{ id: 'serious', since: w.day, until: w.day + 400, care: 0 }]);
+  tellFamily(w, 'childCame', kinOf(w, player).children.at(-1)!, { how: 'born' }, spouse);
+  tellFamily(w, 'healthChanged', spouse, { condition: 'serious', how: 'began' });
+  return w;
+}
+
+/** They have been seeing each other for a year and a half, and the other would say yes. */
+function courting(): World {
+  const { w, player } = firstDay();
+  neverStop(w);
+  const born = (years: number) => w.day - Math.round(years * 365.2425);
+  const withId = bringKin(w, { firstName: 'Elio', lastName: 'Neri', sex: 'm', birthDay: born(37.6), familyId: null }).id;
+  meet(w, withId);
+  w.player!.courtship = { withId, since: born(1.5), warmth: 85, lately: [] };
+  if (weddingTerms(w)!.block !== null || w.persons[player]!.wed !== undefined) throw new Error('they would not marry');
   return w;
 }
 
@@ -573,6 +588,20 @@ export const WORLDS: Record<string, () => World> = {
   },
   /** With a family of their own, where some things wait for a choice. */
   family: atHome,
+  /** The same with nothing that waits today: in some weeks the girl turns fourteen, and her school is asked about. Time stops for what happens in their life. */
+  lifeSchool() {
+    const w = atHome();
+    const { children } = kinOf(w, w.playerId!), [, nina, zoe] = children as [Id, Id, Id];
+    w.persons[nina]!.birthDay = addMonths(w.day, -14 * 12) + 45;
+    const upbringing = { ...w.persons[nina]!.upbringing! };
+    delete upbringing.asks;
+    setExtra(w.persons[nina]!, 'upbringing', upbringing);
+    setExtra(w.persons[zoe]!, 'upbringing', { ...w.persons[zoe]!.upbringing!, named: true });
+    for (const id of Object.keys(w.persons)) setExtra(w.persons[Number(id)]!, 'ills', undefined);
+    w.pack.params.lifeEvents.perYear = 0;
+    return w;
+  },
+  courting,
   /** The same with something about nobody else, and with something about who cannot stand them. */
   lifeAlone() {
     return withLife('compagniDiScuola', null);

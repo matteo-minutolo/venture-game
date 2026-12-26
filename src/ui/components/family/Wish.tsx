@@ -1,6 +1,6 @@
 /** A child: born to the two who are married, or adopted; the player says which, and nobody says whether. */
 import type { AdoptionView, FamilyView } from '../../../engine/viewTypes';
-import { familyBlocks, familyPage } from '../../../i18n/familyPage';
+import { familyPage } from '../../../i18n/familyPage';
 import { fmtExactMoney } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { useSimQuery } from '../../useSimQuery';
@@ -15,7 +15,7 @@ function Born({ family: { child: { wants, block }, spouse }, say }: { family: Fa
   return (
     <section className="family-part" data-testid="family-wish">
       <h3>{t.born}</h3>
-      <p>{block !== null ? familyBlocks[block] ?? it.errors[block] : fill(wants ? t.on : t.off, { name })}</p>
+      <p>{block !== null ? it.errors[block] : fill(wants ? t.on : t.off, { name })}</p>
       {(wants || block === null) && (
         <ProposalButton
           label={wants ? t.stop : t.start} onDone={say}
@@ -57,11 +57,12 @@ function Adoption({ say }: { say(text: string): void }) {
 }
 
 export function Wish({ family, say }: { family: FamilyView; say(text: string): void }) {
+  const isWed = family.spouse !== null;
   return (
     <section className="family-told" data-testid="family-children">
-      <h2>{t.title}</h2>
-      <p className="quiet">{t.lead}</p>
-      <Born family={family} say={say} />
+      <h2>{isWed ? t.title : t.alone.title}</h2>
+      <p className="quiet">{isWed ? t.lead : t.alone.lead}</p>
+      {isWed && <Born family={family} say={say} />}
       <Adoption say={say} />
     </section>
   );

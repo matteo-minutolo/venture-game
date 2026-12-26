@@ -1,5 +1,5 @@
 /** The words of the page of the family: the home, with who lives in it, and the tree. Sober about illness and death, and without a word on how anybody should live. */
-import type { SchoolId, Care, ConditionId, CourtGesture, FamilyBlock, MeetingPlace } from '../engine/types';
+import type { SchoolId, Care, ConditionId, CourtGesture, MeetingPlace } from '../engine/types';
 import type { FamilyAskKind } from '../engine/household';
 import type { ChildWord, Closeness, WeddingAnswer } from '../engine/viewTypes';
 
@@ -103,6 +103,8 @@ export const familyPage = {
   wish: {
     tab: 'Avere un figlio',
     title: 'Avere un figlio',
+    /** Of who is not married: a child comes by adoption alone. */
+    alone: { tab: 'Adottare un bambino', title: 'Adottare un bambino', lead: 'Chi arriva con un’adozione porta talenti tutti suoi. Per avere un figlio insieme a qualcuno bisogna essere sposati.' },
     lead: 'Un figlio può nascere, se siete sposati, o arrivare con un’adozione. Somiglierà a chi lo mette al mondo; chi arriva con l’adozione porta talenti tutti suoi.',
     born: 'Aspettare un figlio',
     on: 'Tu e {name} vorreste un figlio. Può nascere non prima di nove mesi da quando lo avete deciso, e può volerci di più.',
@@ -175,6 +177,14 @@ export const familyPage = {
   },
   /** On the card of a relative. */
   toYou: 'Per te: {relation}',
+  /** What the family is up to, when there is nothing to decide. */
+  days: {
+    title: 'I giorni della famiglia', doing: 'Che cosa fa ognuno', birthdays: 'Compleanni', happened: 'Che cosa è successo',
+    school: { state: 'Va alla scuola pubblica.', private: 'Va alla scuola privata.', abroad: 'Va a scuola all’estero.' } satisfies Record<SchoolId, string>,
+    studies: 'Studia {field}: finisce il {date}.', mentor: 'Impara anche da {name}.',
+    post: '{role}, {company}.', noPost: 'Oggi non ha incarichi in nessuna azienda.',
+    turns: 'compie {n} anni', turnsOne: 'compie un anno', turnMine: 'compi {n} anni', today: 'oggi', tomorrow: 'domani', inDays: 'fra {n} giorni',
+  },
   card: 'Apri la scheda',
   pick: 'Scegli',
 
@@ -211,9 +221,4 @@ export const familyPage = {
     born: 'nel {year}', bornIn: { m: 'Nato nel {year}', f: 'Nata nel {year}' } satisfies BySex, lived: '{born}–{died}', only: 'Qui la famiglia comincia da te.', failed: 'Di questa persona non si conoscono parenti.',
     dead: { m: 'Morto nel {year}', f: 'Morta nel {year}' } satisfies BySex, unknown: 'Un parente',
   },
-};
-
-/** Where the usual words of a refusal would not be enough. */
-export const familyBlocks: Partial<Record<FamilyBlock, string>> = {
-  notWed: 'Per avere un figlio insieme bisogna essere sposati. Puoi adottare.',
 };

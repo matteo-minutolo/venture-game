@@ -1,7 +1,7 @@
 /** The family of the player: what waits at home is answered there, somebody is met, and the tree is walked with the arrows alone. */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { newGame, openWorld, watchErrors } from './helpers';
+import { newGame, openWorld, runTill, watchErrors } from './helpers';
 
 const go = (page: Page, name: RegExp) => page.getByRole('navigation').getByRole('link', { name }).click();
 const tab = (page: Page, name: RegExp) => page.getByRole('tab', { name });
@@ -62,6 +62,7 @@ test('from the first day one may meet somebody, and spend time together', async 
   const errors = watchErrors(page);
   await newGame(page, { start: 'large' });
   await go(page, /^Famiglia/);
+  await expect(tab(page, /^Adottare un bambino/)).toBeVisible();
   await tab(page, /^Conoscere qualcuno/).click();
   await page.getByRole('button', { name: 'In città' }).click();
   const first = page.getByTestId('partner').first();
@@ -76,3 +77,65 @@ test('from the first day one may meet somebody, and spend time together', async 
   await expect(page.getByTestId('family-wedding')).toContainText(/direbbe di no|ancora presto/);
   expect(errors).toEqual([]);
 });
+
+test('two who love each other marry, and part: before each it is said what it takes', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'courting');
+  await go(page, /^Famiglia/);
+  await expect(page.getByTestId('family-wedding')).toContainText('direbbe di sì');
+  await page.getByRole('button', { name: 'Chiedi a Elio di sposarvi' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Costo della festa');
+  await confirm(page);
+  await expect(tab(page, /^Elio/)).toContainText('Tuo marito');
+  await expect(page.getByTestId('family-happened')).toContainText('Tu e Elio Neri vi siete sposati.');
+  // Now a child may be born to the two.
+  await tab(page, /^Avere un figlio/).click();
+  await page.getByRole('button', { name: 'Provate ad avere un figlio' }).click();
+  await confirm(page);
+  await expect(page.getByTestId('family-wish')).toContainText('vorreste un figlio');
+  await tab(page, /^Elio/).click();
+  await page.getByRole('button', { name: 'Separarsi' }).click();
+  await expect(page.getByRole('dialog')).toContainText('mai più della metà di quello che hai');
+  await page.getByRole('dialog').getByRole('button', { name: 'Separarsi' }).click();
+  await expect(tab(page, /^Conoscere qualcuno/)).toBeVisible();
+  await expect(tab(page, /^Elio/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Albero' }).click();
+  await expect(page.locator('.tree-card').filter({ hasText: 'Elio Neri' })).toContainText('ex marito');
+  expect(errors).toEqual([]);
+});
+
+test('time stops for the choice of a school, and the notice leads home', async ({ page }) => {
+  await openWorld(page, 'lifeSchool');
+  await runTill(page, async () => (await page.getByTestId('family-notice').count()) > 0);
+  await expect(page.getByTestId('family-notice')).toContainText('C’è da scegliere la scuola per Nina Bruni.');
+  await expect(page.getByRole('button', { name: 'Pausa', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await go(page, /^Decisioni/);
+  await expect(page.getByTestId('family-waiting')).toContainText('In famiglia c’è una scelta da fare.');
+  await page.getByTestId('family-notice').getByRole('link', { name: 'Vai alla famiglia' }).click();
+  await expect(page.getByTestId('family-notice')).toHaveCount(0);
+  await expect(tab(page, /^Nina/)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('family-school')).toContainText('Se non scegli, resta alla scuola di oggi.');
+});
+
+/** Saves of before families, with and without a character. */
+for (const [file, hasCharacter] of [['v1-eaf46b6', false], ['v8-f96b31a', false], ['v10-3590ae1', false], ['v11-5f1c9a2', true], ['v12-6e023b1', true]] as const) {
+  test(`in a game begun before families (${file}) ${hasCharacter ? 'there is a home at once' : 'a family waits for a character'}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = watchErrors(page);
+    await page.goto('/');
+    await page.getByTestId('import-file').setInputFiles(`tests/fixtures/${file}.vgsave`);
+    await page.getByRole('dialog').getByRole('button', { name: 'Importa' }).click();
+    await page.getByTestId('resume').getByRole('button').first().click();
+    await expect(page.getByTestId('date')).toBeVisible({ timeout: 60_000 });
+    await go(page, /^Famiglia/);
+    if (hasCharacter) {
+      await expect(tab(page, /^Conoscere qualcuno/)).toBeVisible();
+      await page.getByRole('button', { name: 'Albero' }).click();
+      await expect(page.locator('.tree-card.me')).toBeVisible();
+    } else {
+      await expect(page.getByTestId('family-choose')).toContainText('scegli prima il tuo personaggio');
+      await expect(page.getByRole('tab')).toHaveCount(0);
+    }
+    expect(errors).toEqual([]);
+  });
+}

@@ -22,11 +22,8 @@ const folder = new URL('../fixtures/', import.meta.url);
 const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
-/**
- * Made with `scripts/make-old-save.ts … character` by the engine of version 12 (6e023b1), before it was published: to be made again, with its two fingerprints here and in
- * idleSaves.test.ts, from the code that is.
- */
-const V12 = 'v12-6e023b1.vgsave';
+/** Made with `scripts/make-old-save.ts … character` by the engine of version 12 as it was published (6465d7e). */
+const V12 = 'v12-6465d7e.vgsave';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
 describe.each(names)('%s', (name) => {
@@ -60,8 +57,8 @@ describe(V12, () => {
     expect(w.pack).toEqual({ ...pack, params: withFamilies(params), lifeEvents: [...pack.lifeEvents, ...FAMILY_CARDS_FOR_OLD_GAMES] });
   });
 
-  /** What the engine of version 12 (30ebb83, which has the whole of 3C and nothing of families) makes of its own save, with a player who works, founds and studies and to whom life brings what it does: with no reload and with one every 97 days. */
-  const EXPECTED = '972a5089e2100195aff2c3b94a24284c1231ff0014d091d53de8446e34059bc9';
+  /** What the engine of version 12 as it was published (6465d7e) makes of its own save, with a player who works, founds and studies and to whom life brings what it does: with no reload and with one every 97 days. */
+  const EXPECTED = '8262f88d73f92ab8c9554069d8536e8bef6bf5ba39846a4c9a23a85a2c487682';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V12), 800, reloadEvery, undefined, characterMovesOf);

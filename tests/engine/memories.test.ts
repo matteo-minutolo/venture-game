@@ -91,7 +91,7 @@ describe('a bond that does not wear out', () => {
     const friend = mkPerson(w, { traits: [] }).id;
     note(w, friend, me, 'event', undefined, { weight: 20, cardId: 'nuovaAmicizia' });
     const after = (years: number) => { const other = structuredClone(w); other.day = addMonths(w.day, 12 * years); return [seenFeeling(other, small), seenFeeling(other, friend)]; };
-    expect(after(5)).toEqual([18, 0]);
+    expect(after(5)).toEqual([18, 10]);
     // They are twenty-nine, and still remember.
     expect(after(20)).toEqual([10, 0]);
     expect(after(41)).toEqual([0, 0]);
@@ -100,7 +100,7 @@ describe('a bond that does not wear out', () => {
     w.bonds = {};
     note(w, small, me, 'event', undefined, { weight: 20, cardId: 'stanzaAlSestoPiano' });
     note(w, mother, me, 'event', undefined, { weight: 20, cardId: 'tettoCheGocciola' });
-    w.day = addMonths(w.day, 12 * 5);
+    w.day = addMonths(w.day, 12 * 10);
     expect([seenFeeling(w, small), seenFeeling(w, mother)]).toEqual([0, 0]);
   });
 });

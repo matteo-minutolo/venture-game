@@ -158,7 +158,7 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
 }
 
 /** Saves of before families, with and without a character. */
-for (const [file, hasCharacter] of [['v1-eaf46b6', false], ['v8-f96b31a', false], ['v10-3590ae1', false], ['v11-5f1c9a2', true], ['v12-6e023b1', true]] as const) {
+for (const [file, hasCharacter] of [['v1-eaf46b6', false], ['v8-f96b31a', false], ['v10-3590ae1', false], ['v11-5f1c9a2', true], ['v12-6465d7e', true]] as const) {
   test(`in a game begun before families (${file}) ${hasCharacter ? 'there is a home at once' : 'a family waits for a character'}`, async ({ page }) => {
     test.setTimeout(90_000);
     const errors = watchErrors(page);

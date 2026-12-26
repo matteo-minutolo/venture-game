@@ -350,6 +350,8 @@ export interface ExecView {
   salaryM: Cents | null;
   /** As in `CandidateView`. */
   traits?: TraitId[];
+  /** Said only to who leads the company, of its executives: they do their work well enough that sending them away would be without cause, and could make a rival of them: never of a parent of theirs, or of who they are married to. */
+  noCause?: true;
 }
 
 /** A seat on a board and who sits there: all of it is public. */

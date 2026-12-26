@@ -132,6 +132,9 @@ export const isParent = (w: World, personId: Id): boolean => (w.playerId === nul
 /** Whether that person and the player are married: they may part, but are no rivals. */
 const isMarried = (w: World, personId: Id): boolean => w.playerId !== null && w.persons[w.playerId]?.wed?.to === personId;
 
+/** Whether they could ever become a rival of the player: whatever they hold against them, a parent, who they are married to and a child who is not of age are what they are. */
+export const mayTurn = (w: World, personId: Id): boolean => !isParent(w, personId) && !isMarried(w, personId) && !isMinor(w, personId);
+
 /** Whether what somebody holds against the player is enough for a quarrel: something so serious that it would do alone, or more than one thing. */
 function isQuarrel(w: World, { notes }: Bond, by: Minds): boolean {
   const against = notes.filter((one) => leftOf(w, one, by) < 0);
@@ -159,9 +162,7 @@ export function note(w: World, from: Id, to: Id, kind: NoteKind, companyId?: Id,
   if (weight === 0 || (event === undefined && Math.sign(weight) !== Math.sign(weights[kind]))) return;
   bond.notes.push([kind, w.day, weight, companyId ?? null, ...(event === undefined ? [] : [event.cardId])] as Note);
   tidyNotes(w, from, bond);
-  // Whatever they hold against the player, a parent, who they are married to and a child are what they are.
-  const isTheirOwn = isParent(w, from) || isMarried(w, from) || isMinor(w, from);
-  if (to === w.playerId && weight < 0 && bond.tie !== 'rival' && !isTheirOwn && isQuarrel(w, bond, plain) && opinionOf(w, from, to) <= ties.rivalAt) setTie(w, from, 'rival', 'affront');
+  if (to === w.playerId && weight < 0 && bond.tie !== 'rival' && mayTurn(w, from) && isQuarrel(w, bond, plain) && opinionOf(w, from, to) <= ties.rivalAt) setTie(w, from, 'rival', 'affront');
 }
 
 // ---- What comes of them

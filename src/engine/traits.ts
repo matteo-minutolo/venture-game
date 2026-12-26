@@ -202,10 +202,10 @@ export function movesAbility(w: World, personId: Id, lever: Lever, ability: Abil
 }
 
 /**
- * The levers that do something for a player. Not `risk` and `patience`, which tilt decisions, nor `greed`: the player takes theirs alone,
- * and asks for what they want. `fade` joins them when others keep in mind what is done to them (3C).
+ * The levers that both give a player something and cost them something. Not `greed`, for the player asks for what they want; nor `loyalty`
+ * and `warmth`, which alone are only good or only bad: a pair with nothing else is no choice. `fade` joins them when others keep in mind what is done to them (3C).
  */
-const FOR_PLAYER: readonly Lever[] = ['loyalty', 'bargain', 'learning', 'fameUp', 'fameDown', 'youngGrowth', 'costs', 'product', 'team', 'attention', 'warmth'];
+const FOR_PLAYER: readonly Lever[] = ['risk', 'patience', 'bargain', 'learning', 'fameUp', 'fameDown', 'youngGrowth', 'costs', 'product', 'team', 'attention'];
 
 /**
  * The pairs a player may choose from, in the order of the catalogue: in a game begun before traits, only those that would do something for

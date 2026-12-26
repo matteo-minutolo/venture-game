@@ -102,7 +102,20 @@ export interface Person {
   study?: Study;
   /** The courses they have finished, oldest first: never those they left. */
   studied?: StudyDone[];
+  /** What they have done that their posts do not tell, in the order it was written (kept by deeds.ts). */
+  deeds?: Deed[];
 }
+
+/**
+ * Founded a company whose posts are remembered (`isNoted`), written when their shares no longer say it; first led a small one, whose posts are
+ * not, having founded none; led one on the day it was listed.
+ * Of the player alone: became an executive, with or without shares; sold the last shares they had, the first time for each company.
+ */
+export type DeedKind = 'founded' | 'led' | 'listed' | 'hired' | 'soldOut';
+/** A save has the place of the kind here: a new one goes at the end. */
+export const DEED_KINDS: readonly DeedKind[] = ['founded', 'led', 'listed', 'hired', 'soldOut'];
+/** Of `led` nothing but the day: that company may be forgotten. Of `hired` the name too, for the same reason; that of the others is on the company or on its tombstone, for ever. */
+export type Deed = [kind: DeedKind, day: Day, companyId?: Id, companyName?: string];
 
 /** Ids that may be of nobody the world remembers: whoever reads them shows what there is. */
 export interface Kin {
@@ -156,6 +169,8 @@ export interface PastPost {
    * the others, and do not trade until the next quarterly accounts (`mayTrade`). Absent otherwise.
    */
   card?: { id: Id; until: Day };
+  /** Of a Chair, the day they were elected: `from` is since when they sat there. Absent where it was not written down. */
+  chairSince?: Day;
 }
 
 /** What stays of somebody who has died and mattered, or is still named somewhere (kept by memory.ts). */
@@ -186,6 +201,7 @@ export interface Past {
   why: ('player' | 'kin' | 'met' | 'leader' | 'owner' | 'famous' | 'rich')[];
   /** The face they had chosen or inherited; absent for the one they were born with. */
   look?: Look;
+  deeds?: Deed[];
 }
 
 export type Tie = 'friend' | 'rival' | 'mentor' | 'pupil';

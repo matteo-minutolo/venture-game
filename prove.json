@@ -1,0 +1,9 @@
+{
+  "check": {
+    "parts": [
+      "bench"
+    ],
+    "repeat": 1,
+    "reference": "cc8a423a475b8060f95f1fb7a312ba776cc5447f"
+  }
+}

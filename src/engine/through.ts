@@ -70,9 +70,7 @@ function trade(w: World, actor: Actor, cmd: Trade): CommandResult {
   if (!could.ok) return could;
   const deal = dealOf(w, holder, cmd);
   const other = deal.fromId === holder ? deal.toId : deal.fromId;
-  // To a relative it pays, and from one it takes, what everybody finds fair: anything else would be a way to take its money out without the tax there is on it.
-  const isPrivate = cmd.c === 'offerBuyPrivate' || cmd.c === 'acceptBid';
-  if (isPrivate && isTheirSide(w, playerId, other) && !isEvenPrice(w, companyOf(w, deal.companyId), deal.pricePerShare)) return refuse('unfairPrice');
+  if (!isEvenWith(w, playerId, other, deal)) return refuse('unfairPrice');
   if (isAllTheirs(w, playerId, holder)) return perform(w, actor, cmd);
   if (deal.shares * deal.pricePerShare <= asksFrom(w, companyOf(w, holder)) && !isTheirSide(w, playerId, other)) return perform(w, actor, cmd);
   if (isAsking(w, holder)) return refuse('alreadyOpen');
@@ -103,6 +101,15 @@ const isAsking = (w: World, holdingId: Id): boolean =>
 
 /** Whether whoever is on the other side of a deal is on the player's: a relative, a company or a fund in their hands. Nobody is, of the public, or of who is still to come. */
 const isTheirSide = (w: World, playerId: Id, otherId: Id): boolean => otherId !== WORLD && otherId !== PUBLIC && isInOwnHands(w, playerId, otherId);
+
+/**
+ * Whether the price is one for that side: to a relative it pays, and from one it takes, what everybody finds fair, or it would be a way to take its money out without the tax there
+ * is on it. Of a listed company the market makes the price, and of new shares the round.
+ */
+const isEvenWith = (w: World, playerId: Id, otherId: Id, { companyId, fromId, pricePerShare }: RelatedDeal): boolean => {
+  const c = w.companies[companyId];
+  return c === undefined || c.listed || fromId === companyId || !isTheirSide(w, playerId, otherId) || isEvenPrice(w, c, pricePerShare);
+};
 
 /** What a trade comes to, as those who vote on it are shown: `how` and what follows are for whoever carries it out. */
 function dealOf(w: World, holder: Id, cmd: Trade): RelatedDeal {
@@ -155,7 +162,9 @@ export function settleThrough(w: World, m: Motion): boolean {
   const deal = m.payload as unknown as RelatedDeal;
   if (player === null || player.state.gameOver || m.proposerId !== player.id) return false;
   if (isWithin(w, player.id, deal.fromId, deal.toId)) return dealWithin(w, player.id, { ...deal, agreed: (deal.agreed ?? 0) | bitOf(deal, m.companyId) }).ok;
-  if (!isTheirs(w, player.id, m.companyId)) return false;
+  const other = deal.fromId === m.companyId ? deal.toId : deal.fromId;
+  // The price is judged by what everybody can tell today.
+  if (!isTheirs(w, player.id, m.companyId) || !isEvenWith(w, player.id, other, deal)) return false;
   const cmd = tradeOf(w, m.companyId, deal);
   return cmd !== null && perform(w, { id: player.id, state: player.state, holder: m.companyId }, cmd).ok;
 }

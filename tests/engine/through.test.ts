@@ -315,6 +315,18 @@ it('its money does not go to a relative for more than what everybody finds fair,
   expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: works, sellerId: me, shares: 1, pricePerShare: fairPrice(w, works), via: h })).toEqual(refused('insufficientCash'));
 });
 
+it('with a relative the price is judged again on the day', () => {
+  const { w, me, h, works, outsider } = scene({ mine: 6_000, others: 4_000 });
+  const sister = mkPerson(w, { familyId: w.persons[me]!.familyId }).id;
+  transferShares(w, works, outsider, sister, 100);
+  expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: works, sellerId: sister, shares: 10, pricePerShare: fairPrice(w, works), via: h })).toEqual(OK);
+  const [m] = pendingMotions(w, h);
+  for (const point of w.companies[works]!.history) point.revenue = Math.round(point.revenue / 2);
+  settleReshape(w, passed(w, m!));
+  expect([m!.status, w.player!.offers]).toEqual(['void', {}]);
+  sound(w);
+});
+
 it('a loss made by selling to one’s own holding is no loss, or the same money would be saved twice', () => {
   const { w, me, h, works, outsider } = scene();
   transferShares(w, works, outsider, me, 1_000);

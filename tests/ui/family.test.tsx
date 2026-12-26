@@ -233,13 +233,15 @@ describe('the home', () => {
     const lived = (year: number, cardId: string, option: number, mine: boolean) => ({ year, dateIso: `${year}-03-01`, cardId, option, result: 'good', mine, companyName: null }) as const;
     const { value, tie, reasons } = { value: 15, tie: null, reasons: [] };
     FakeWorker.answers.family = quiet(FAMILY);
-    FakeWorker.answers.person = personView({ id: NINA.id, opinion: { value, tie, reasons } as never, moments: [lived(2034, 'disegnoSulMuro', 0, true), lived(2036, 'primaBicicletta', 1, false)] });
+    FakeWorker.answers.person = personView({ id: NINA.id, opinion: { value, tie, reasons } as never, moments: [lived(2034, 'disegnoSulMuro', 0, true), lived(2036, 'primaBicicletta', 1, false),
+      { year: 2039, dateIso: '2039-09-01', day: 'school', detail: 'next private', result: 'good', mine: true, other: null, companyName: null }] });
     await play();
     await click(tab(/^Nina/));
     expect(screen.getByTestId('family-feels').textContent).toContain('Ti vuole bene.');
     expect(screen.getByTestId('family-feels').textContent).toContain('+15');
     const moments = within(screen.getByTestId('moments')).getAllByRole('listitem').map((li) => li.textContent);
-    expect(moments).toHaveLength(2);
+    expect(moments).toHaveLength(3);
+    expect(moments[2]).toBe('2039Una scuola nuova In una scuola privata');
     expect(moments[0]).toMatch(/^2034\S.+/);
     expect(moments[1]).toContain('Quella volta non hai risposto.');
   });

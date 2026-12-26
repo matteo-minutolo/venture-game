@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { issueShares } from '../../src/engine/captable';
 import { castVote, openMotion } from '../../src/engine/governance';
+import { beginWedding } from '../../src/engine/household';
 import { balance, transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
 import { executeAcquisition } from '../../src/engine/mna';
@@ -100,6 +101,20 @@ describe('a post', () => {
       expect(said).toBe(w.bonds[id]![0]!.notes.find(([kind]) => kind === 'dismissed')![2] === w.pack.params.bonds.weights.dismissed);
       expect(said).toBe(skill === 0.9);
     }
+  });
+
+  it('taken without cause from who the player is married to makes no rival, and is not said to be past forgiving', () => {
+    const { w, me } = scene();
+    const c = mkCompany(w);
+    issueShares(w, c.id, me, 1_000);
+    appointCeo(w, c, me, 'retired');
+    const { id } = mkPerson(w, { skill: 0.9, traits: [] });
+    hireExec(w, c, 'finance', id, false);
+    expect(governanceView(w, me, c).execs.finance!.noCause).toBe(true);
+    beginWedding(w, me, id, { ownWorth: 0, warmth: 90 });
+    expect(governanceView(w, me, c).execs.finance).not.toHaveProperty('noCause');
+    vacate(w, c, 'finance', 'dismissed');
+    expect(w.bonds[id]!.find(({ to }) => to === me)!.tie).toBeUndefined();
   });
 
   it('at the top of a company goes to one and is taken from another by a vote that the player asked for', () => {

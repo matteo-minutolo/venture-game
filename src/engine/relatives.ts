@@ -11,6 +11,7 @@ import { balance } from './ledger';
 import { bornLook } from './looks';
 import { addMonths, yearsBetween, ymd } from './calendar';
 import { leaveScene } from './memory';
+import { keepDay } from './moments';
 import { bringKin, ESTATE_FOR_AN_HEIR } from './people';
 import { hash01 } from './rng';
 import type { ByAge } from './datapack';
@@ -94,6 +95,7 @@ function marry(w: World, id: Id): void {
   }).id;
   beginWedding(w, id, other);
   tell(w, w, 'married', id, { by: 'relative' }, other);
+  keepDay(w, id, 'wedding', { otherId: other });
 }
 
 /** The mother whose age counts, and whether they could have a child now; null if the two could have none. */
@@ -142,6 +144,7 @@ export function stepRelativesMonth(w: World): void {
     // On a day of the month just over.
     const child = bearChild(w, [id, spouse], w.day - 1 - Math.floor(28 * hash01(w.seed, id, BIRTH_DRAW, DAY, w.day)));
     tell(w, w, 'childCame', child, { how: 'relative' }, id);
+    if (kinOf(w, id).children.length === 1) keepDay(w, id, 'firstChild', { otherId: child, day: w.persons[child]!.birthDay });
   }
 }
 

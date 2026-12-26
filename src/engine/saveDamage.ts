@@ -12,8 +12,9 @@ import { REST_DAYS } from './jobs';
 import { MOST_OF_PLAYER, PARTS } from './deeds';
 import { isKinId, KIN_FROM, KIN_TO } from './kinIds';
 import { TRAIT_WHATS } from './marks';
-import { ABILITIES, CONDITIONS, DEED_KINDS, FAMILY_KINDS, HEAD_WHYS, NOTE_KINDS, SCHOOL_LEVELS, SCHOOLS, TIES } from './types';
-import type { DeedKind, LeaveHow, Motion, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
+import { EXEC_AREAS } from './pay';
+import { ABILITIES, CONDITIONS, DEED_KINDS, FAMILY_KINDS, HEAD_WHYS, MILESTONES, NOTE_KINDS, SCHOOL_LEVELS, SCHOOLS, TIES } from './types';
+import type { DeedKind, LeaveHow, MilestoneKind, Motion, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
 
 export const isRecord = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -616,7 +617,7 @@ function lifeDamage(w: World, problems: string[]): void {
   }
   const { moments }: { moments?: unknown } = w.player;
   const isMoment = (one: unknown, i: number, all: unknown[]) => Array.isArray(one) && one.length === 7 && isPastDay(one[0], w.day) && (i === 0 || (one[0] as number) >= (all[i - 1] as number[])[0]!)
-    && defOf(one[1])?.options[one[2] as number] !== undefined && [one[3], one[4]].every((x) => x === 0 || x === 1) && isAmount(one[5]) && isId(one[6]);
+    && (typeof one[2] === 'string' ? isDayDetail(one[1], one[2]) : defOf(one[1])?.options[one[2] as number] !== undefined) && [one[3], one[4]].every((x) => x === 0 || x === 1) && isAmount(one[5]) && isId(one[6]);
   if (moments !== undefined && !isRecord(moments)) problems.push('player.moments: not a record');
   for (const [key, all] of Object.entries(isRecord(moments) ? moments : {})) {
     if (!Number.isSafeInteger(Number(key)) || !Array.isArray(all) || all.length === 0 || all.length > MOST_MOMENTS || !all.every(isMoment)) problems.push(`player.moments.${key}: not what two people have lived`);
@@ -628,7 +629,21 @@ function lifeDamage(w: World, problems: string[]): void {
   if (!Array.isArray(lifeBusy) || lifeBusy.length > MOST_BUSY || !lifeBusy.every(isBusy)) problems.push('player.lifeBusy: not a list of what takes their time');
 }
 
-/** As many as are kept of what the player has lived with somebody (lifeEvents.ts). */
+const studies = (detail: string): boolean => {
+  const [level, field, ...more] = detail.split(' ');
+  return more.length === 0 && (SCHOOL_LEVELS as readonly string[]).includes(level!) && (ABILITIES as readonly string[]).includes(field ?? '');
+};
+/** What each of the days of a child may say of itself (`DayMoment`). */
+const DETAILS: Record<MilestoneKind, (detail: string) => boolean> = {
+  school: (detail) => ['first', 'next'].some((when) => SCHOOLS.some((school) => detail === `${when} ${school}`)),
+  studies, studiesOver: studies,
+  teacher: (detail) => (ABILITIES as readonly string[]).includes(detail),
+  firstJob: (detail) => detail === 'ceo' || (EXEC_AREAS as readonly string[]).includes(detail),
+  ownHome: (detail) => detail === '', wedding: (detail) => detail === '', firstChild: (detail) => detail === '',
+};
+const isDayDetail = (kind: unknown, detail: string): boolean => (MILESTONES as readonly unknown[]).includes(kind) && DETAILS[kind as MilestoneKind](detail);
+
+/** As many as are kept of what the player has lived with somebody (moments.ts). */
 const MOST_MOMENTS = 12;
 /** More than any player can have at once: points of one thing, how many of them, and for how long. */
 const MOST_POINTS = 100, MOST_BUSY = 60, MOST_BUSY_DAYS = 2 * 366;

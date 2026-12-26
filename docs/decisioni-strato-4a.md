@@ -48,6 +48,7 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 
 - **I giorni che si ricordano si vedono in grande**, con il volto: il tuo matrimonio e quello di un figlio, una nascita, un nipote, la morte di chi ti è vicino. Non c'è niente da scegliere.
 - **I momenti vissuti insieme restano**, con il loro anno, sulla scheda di ognuno: al massimo dodici, quelli che hanno contato di più.
+  - Di un figlio restano anche i giorni senza un evento: la scuola, un maestro, gli studi, il primo lavoro, una casa sua, il matrimonio, il primo figlio.
 - **Genitori, figli e chi hai sposato ti vogliono bene in partenza**, e questo non si consuma. Il resto lo fai tu.
 - **I figli grandi vanno a vivere per conto loro**, quando si sposano o verso i 28 anni*. Li trovi ancora in *Famiglia*, un po' in disparte.
 
@@ -115,6 +116,7 @@ Misure e trucchi provati sono in `docs/calibrazione-strato-4a.md`.
 - **Zii e nipoti non si sposano, i cugini sì.** È come la legge italiana, senza i permessi speciali. Se è sbagliata: qualcuno trova strano un matrimonio fra cugini.
 - **I figli grandi si sposano da soli.** Tu lo vieni a sapere. Se è sbagliata: vorresti dire la tua.
 - **Al massimo sei figli vivi, contando i grandi.** Altrimenti basterebbe adottarne sempre altri e tenere il più bravo come erede. Se è sbagliata: una famiglia numerosa si ferma presto.
+- **Chi hai sposato e i tuoi genitori non diventano mai tuoi rivali**, nemmeno se li mandi via dal lavoro. Un figlio adulto sì, se il torto è grave. Se è sbagliata: in famiglia si litiga troppo, o troppo poco.
 - **Un parente segue le stesse strade di un estraneo**: stesso stipendio, stesso voto del consiglio, stesso no se è troppo in gamba. Se è sbagliata: comandare in casa tua sembra non contare.
 - **Le cure danno sempre qualcosa di vero**, e la pagina dice che cosa. Se è sbagliata: chi ha soldi ha un vantaggio in più.
 - **Nella separazione conta solo quello che hai costruito tu.** Quello che ha guadagnato l'altra persona non entra nel conto. Se è sbagliata: chi ha sposato qualcuno più ricco paga lo stesso.

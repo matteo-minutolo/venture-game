@@ -13,6 +13,7 @@ import { isCloseKin, isMinor, isTold, kinOf, relationOf } from './kin';
 import { isKinId } from './kinIds';
 import { carryOutMarriage, spouseCostM, stepMarriageMonth } from './marriage';
 import { carryOutPlacing } from './placing';
+import { stepMomentsMonth } from './moments';
 import { letGoOfFar, stepRelativesMonth } from './relatives';
 import { asksStudies, carryOutSchooling, schoolingCostM, stepSchoolingMonth } from './schooling';
 import { countIn } from './traits';
@@ -60,6 +61,7 @@ export function stepFamilyMonth(w: World): Id[] {
   stepChildrenMonth(w);
   stepSchoolingMonth(w);
   stepRelativesMonth(w);
+  stepMomentsMonth(w);
   return stepHealthMonth(w);
 }
 

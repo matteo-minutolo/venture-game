@@ -10,7 +10,7 @@ import { balance } from '../ledger';
 import { lifeDefOf, lifeGoesOn, lifeRisk, moneyOf, openLifeCards, openOptions } from '../lifeEvents';
 import { age, personName } from '../people';
 import { mainPostOf, personRef } from '../teamViews';
-import type { Id, LifeCard, World } from '../types';
+import type { DayMoment, Id, LifeCard, World } from '../types';
 import type { BusyView, LifeCardView, LifeOptionView, LifeStake, LoanView, MomentView, OpinionView, PeopleGroup, PeopleSort, PeopleView, PersonView } from '../viewTypes';
 import { byItalian, stateOf } from './common';
 import { lifePerson } from './news';
@@ -85,9 +85,14 @@ export function loanViews(w: World, obs: Id, personId?: Id): LoanView[] {
 }
 
 /** What the player and that person have lived together, the oldest first; to nobody else is it told. */
-export const momentViews = (w: World, obs: Id, personId: Id): MomentView[] => (stateOf(w, obs)?.moments?.[personId] ?? []).map(([day, cardId, option, isGood, isMine, , companyId]) => ({
-  year: ymd(day).y, dateIso: isoFromDay(day), cardId, option, result: isGood === 1 ? 'good' : 'bad', mine: isMine === 1, companyName: nameOf(w, companyId),
-}));
+export const momentViews = (w: World, obs: Id, personId: Id): MomentView[] => (stateOf(w, obs)?.moments?.[personId] ?? []).map((moment): MomentView => {
+  const [day, , , isGood, isMine] = moment;
+  const all = { year: ymd(day).y, dateIso: isoFromDay(day), result: isGood === 1 ? 'good' : 'bad', mine: isMine === 1 } as const;
+  if (typeof moment[2] === 'number') return { ...all, cardId: moment[1], option: moment[2], companyName: nameOf(w, moment[6]) };
+  const [, kind, detail, , , , otherId] = moment as DayMoment;
+  const isJob = kind === 'firstJob';
+  return { ...all, day: kind, detail, other: isJob || otherId === null ? null : lifePerson(w, otherId), companyName: isJob ? nameOf(w, otherId) : null };
+});
 
 export const busyViews = (w: World, obs: Id): BusyView[] => (stateOf(w, obs)?.lifeBusy ?? [])
   .map(({ points, until, defId, personId }) => ({ points, untilIso: isoFromDay(until), defId, person: personId === null ? null : lifePerson(w, personId) }));

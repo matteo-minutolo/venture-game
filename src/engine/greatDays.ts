@@ -31,4 +31,4 @@ export function livesAtHome(w: World, childId: Id): boolean {
   return child.wed === undefined && w.day - child.birthDay < HOME_UNTIL * 365.2425 && !w.pack.lifeEvents.some(({ id, leavesHome }) => leavesHome === true && w.player!.lifeLast[`${id}:${childId}`] !== undefined);
 }
 /** At this age nobody lives with their parents any more, even if nothing was told of it. */
-const HOME_UNTIL = 28;
+export const HOME_UNTIL = 28;

@@ -9,8 +9,12 @@ import type { Ability, Company, ExecArea, Id, World } from './types';
  * better or worse than their page says, for that is by character.
  */
 function reachOf(w: World, personId: Id): number {
-  const more = personId === w.playerId ? 0 : leverOf(w, personId, 'attention', null);
-  return more === 0 ? focusOf(w, personId) : Math.min(1, w.pack.params.team.attentionLimit / (attentionOf(w, personId) * (1 + more)));
+  if (personId === w.playerId) return focusOf(w, personId);
+  const { team: { attentionLimit }, traits: { levers } } = w.pack.params;
+  const attention = attentionOf(w, personId);
+  // Most have so little to do that nothing about them could make it too much.
+  if (attention * (1 + levers.attention) <= attentionLimit) return 1;
+  return Math.min(1, attentionLimit / (attention * (1 + leverOf(w, personId, 'attention', null))));
 }
 
 /** What somebody can do in their post, as far as their attention reaches; as much as somebody average for nobody. */

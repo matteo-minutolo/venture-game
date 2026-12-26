@@ -640,12 +640,18 @@ function stepLeaving(w: World, c: Company): boolean {
   const newYear = isYearStart(w.day);
   // People run by the game decide for themselves when to go; the player does for their own posts.
   const decides = (personId: Id) => personId !== w.playerId;
+  const { loyalty, warmth } = w.pack.params.traits.levers;
+  /** Drawn first: only of the few who might go is it asked what they are like. */
+  const quits = (personId: Id, yearly: number) => {
+    const u = rand(w);
+    return u < (yearly / 12) * (1 + 2 * loyalty + warmth) && u < quitChanceM(w, c, personId, yearly);
+  };
   const tooOld = (personId: Id) => age(w, w.persons[personId]!) >= t.retireAge && retiresNow(w, personId, newYear);
   const alone = hiresAlone(w, c);
   let left = false;
 
   if (w.persons[c.ceoId] !== undefined && decides(c.ceoId)) {
-    const how = tooOld(c.ceoId) ? 'retired' : chance(w, quitChanceM(w, c, c.ceoId, t.ceoQuitYearly)) ? 'resigned' : null;
+    const how = tooOld(c.ceoId) ? 'retired' : quits(c.ceoId, t.ceoQuitYearly) ? 'resigned' : null;
     if (how !== null && !succession(w, c, how)) appointCeo(w, c, null, how);
   }
   for (const area of EXEC_AREAS) {
@@ -654,10 +660,10 @@ function stepLeaving(w: World, c: Company): boolean {
     const { personId } = exec;
     if (decides(personId) && tooOld(personId)) vacate(w, c, area, 'retired');
     else if (
-      alone && monthsBetween(exec.sinceDay, w.day) >= dismissesAfterMonths(w, c) &&
-      mid(abilityStars(w, c.ceoId, personId, area)) < t.fireBelowStars
+      alone && monthsBetween(exec.sinceDay, w.day) >= t.fireAfterMonths * (1 - loyalty) &&
+      mid(abilityStars(w, c.ceoId, personId, area)) < t.fireBelowStars && monthsBetween(exec.sinceDay, w.day) >= dismissesAfterMonths(w, c)
     ) vacate(w, c, area, 'dismissed', true);
-    else if (decides(personId) && chance(w, quitChanceM(w, c, personId, t.quitYearly))) quit(w, c, area);
+    else if (decides(personId) && quits(personId, t.quitYearly)) quit(w, c, area);
     else continue;
     left = true;
   }

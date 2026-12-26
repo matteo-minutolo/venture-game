@@ -42,15 +42,20 @@ interface Catalogue {
   variance: readonly number[];
 }
 
-const known = new WeakMap<readonly TraitDef[], { howMany: string; catalogue: Catalogue }>();
+const known = new WeakMap<readonly TraitDef[], { from: readonly number[]; howMany: string; catalogue: Catalogue }>();
 
 const pull = (def: TraitDef, index: number) => (def.ability[ABILITIES[index]!] ?? 0) / STARS;
 
 /** Worked out once for each pack: a catalogue never changes while a game goes on. */
 function catalogueOf(traits: readonly TraitDef[], howMany: readonly number[]): Catalogue {
-  const key = howMany.join();
   const before = known.get(traits);
-  if (before?.howMany === key) return before.catalogue;
+  // Asked by the hundred thousand a month: the same list is known at sight, another is read.
+  if (before?.from === howMany) return before.catalogue;
+  const key = howMany.join();
+  if (before?.howMany === key) {
+    before.from = howMany;
+    return before.catalogue;
+  }
   const byId = new Map(traits.map((def) => [def.id, def]));
   const pairs = traits.flatMap((def, i): Pair[] => {
     const other = def.opposite === null ? undefined : byId.get(def.opposite);
@@ -71,17 +76,15 @@ function catalogueOf(traits: readonly TraitDef[], howMany: readonly number[]): C
   });
   const hasLever = ({ levers }: TraitDef) => LEVERS.some((lever) => levers[lever] !== undefined);
   const catalogue = { pairs, withLevers: pairs.filter((pair) => pair.every(hasLever)), byId, mean, variance };
-  known.set(traits, { howMany: key, catalogue });
+  known.set(traits, { from: howMany, howMany: key, catalogue });
   return catalogue;
 }
 
-/** Which way the traits of each of these lists pull every lever: a month asks for them by the hundred thousand. */
-const pulls = new WeakMap<readonly TraitId[], { of: Catalogue; by: Partial<Record<Lever, number>> }>();
-
-function signOf(catalogue: Catalogue, traits: readonly TraitId[], lever: Lever): number {
-  let known = pulls.get(traits);
-  if (known?.of !== catalogue) pulls.set(traits, known = { of: catalogue, by: {} });
-  return known.by[lever] ??= Math.sign(traits.reduce((total, id) => total + (catalogue.byId.get(id)?.levers[lever] ?? 0), 0));
+/** Which way those traits pull the lever: 1, -1 or 0. */
+function signOf({ byId }: Catalogue, traits: readonly TraitId[], lever: Lever): number {
+  let total = 0;
+  for (const id of traits) total += byId.get(id)?.levers[lever] ?? 0;
+  return Math.sign(total);
 }
 
 const catalogueIn = (w: World) => catalogueOf(w.pack.traits, w.pack.params.traits.howMany);
@@ -106,20 +109,21 @@ export function pullOf(traits: readonly TraitDef[], ids: readonly TraitId[], ind
 }
 
 /** Those drawn, for as long as whom they are of is in memory: they are asked for at every estimate of an ability. */
-const born = new WeakMap<Person, { seed: number; familyId: Id; from: readonly Pair[]; traits: readonly TraitId[] }>();
+interface Born { seed: number; familyId: Id; from: readonly Pair[]; traits: readonly TraitId[]; signs: Partial<Record<Lever, number>> }
+const born = new WeakMap<Person, Born>();
 
 /** The traits somebody was born with, whoever they are: always the same, and nothing of the world is drawn. */
-function bornTraits(w: World, person: Person): readonly TraitId[] {
+function bornAs(w: World, person: Person): Born {
   const { pairs, withLevers } = catalogueIn(w);
   // Where abilities do not come from traits, one that has nothing else would be a word and no more.
   const from = countForAbilities(w) ? pairs : withLevers;
   const { seed } = w;
   const { familyId } = person;
   const before = born.get(person);
-  if (before?.seed === seed && before.familyId === familyId && before.from === from) return before.traits;
-  const traits = drawnTraits(w, person, from);
-  born.set(person, { seed, familyId, from, traits });
-  return traits;
+  if (before?.seed === seed && before.familyId === familyId && before.from === from) return before;
+  const now: Born = { seed, familyId, from, traits: drawnTraits(w, person, from), signs: {} };
+  born.set(person, now);
+  return now;
 }
 
 function drawnTraits(w: World, { id, familyId }: Person, from: readonly Pair[]): TraitId[] {
@@ -147,7 +151,7 @@ function drawnTraits(w: World, { id, familyId }: Person, from: readonly Pair[]):
 
 /** Whoever they are, dead or alive: what `traitsOf` hands out only of the living. */
 export function traitsOfPerson(w: World, person: Person): readonly TraitId[] {
-  return person.traits ?? (person.isPlayer ? [] : bornTraits(w, person));
+  return person.traits ?? (person.isPlayer ? [] : bornAs(w, person).traits);
 }
 
 /**
@@ -162,6 +166,14 @@ export function traitsOf(w: World, personId: Id): TraitId[] {
 /** Whether traits count at all: in a game begun before them, not until the player has chosen their own (R160). */
 export function countIn(w: World): boolean {
   return countForAbilities(w) || (w.playerId !== null && w.persons[w.playerId]?.traits !== undefined);
+}
+
+/** The same of all the traits of that person. Of those they were born with it is kept: a month asks for it by the hundred thousand. */
+function signFor(w: World, person: Person, lever: Lever): number {
+  if (person.traits !== undefined) return signOf(catalogueIn(w), person.traits, lever);
+  if (person.isPlayer) return 0;
+  const { signs, traits } = bornAs(w, person);
+  return signs[lever] ??= signOf(catalogueIn(w), traits, lever);
 }
 
 /** The same of one person and one decision: `companyId` is the company it is about, `withPlayer` says that it is about the player. */
@@ -179,7 +191,8 @@ function countHere(w: World, personId: Id, companyId: Id | null, withPlayer: boo
 export function leverOf(w: World, personId: Id, lever: Lever, companyId: Id | null, withPlayer = false): number {
   const person = w.persons[personId];
   if (person === undefined || person.deathDay !== null || !countHere(w, personId, companyId, withPlayer)) return 0;
-  return signOf(catalogueIn(w), traitsOfPerson(w, person), lever) * w.pack.params.traits.levers[lever];
+  const sign = signFor(w, person, lever);
+  return sign === 0 ? 0 : sign * w.pack.params.traits.levers[lever];
 }
 
 /**
@@ -187,7 +200,8 @@ export function leverOf(w: World, personId: Id, lever: Lever, companyId: Id | nu
  * discovered, nor change with what the player has. 0 for the player, who asks for what they want.
  */
 export function publicLever(w: World, personId: Id, lever: Lever, companyId: Id | null, withPlayer = false): number {
-  if (personId === w.playerId || !countHere(w, personId, companyId, withPlayer)) return 0;
+  // Of who is not famous nobody knows any: nearly everybody, and it is asked for every salary.
+  if (personId === w.playerId || fameStars(fameOf(w, personId)) < w.pack.params.traits.seen.fameStars || !countHere(w, personId, companyId, withPlayer)) return 0;
   const { known } = traitsSeen(w, WORLD, personId);
   return signOf(catalogueIn(w), known, lever) * w.pack.params.traits.levers[lever];
 }

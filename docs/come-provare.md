@@ -12,8 +12,6 @@ Con più soldi e scelte sensate se ne salvano circa quattro su dieci; a chi è g
 
 Ora scegli **chi sei**: volto, famiglia, studi e carattere. Anche gli altri hanno un carattere, che scopri frequentandoli, e da adulto puoi seguire dei corsi.
 
-I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
-
 ### 1. Crea il tuo personaggio
 
 1. Premi **Nuova partita**. Prima il mondo: tieni «Mondo inventato» o carica il tuo file di nomi reali. Premi **Avanti**.
@@ -43,7 +41,7 @@ La scheda a destra cambia a ogni scelta. Una freccia segna che cosa è cambiato 
 
 1. Apri *Carriera*, scendi a **Studi da adulto** e premi **Vedi i corsi**.
 2. Scegli un corso e una materia. Leggi quanto costa, quanto dura, quanta attenzione prende e quanto insegnerebbe a te, oggi. Se sei quasi al tuo limite, la pagina dice che impareresti pochissimo.
-3. Premi **Iscriviti**. Il corso breve dura tre mesi*: fallo passare e leggi l'avviso alla fine. Un corso breve spesso muove meno di mezza stella: è normale.
+3. Premi **Iscriviti**. Il corso breve dura tre mesi: fallo passare e leggi l'avviso alla fine. Un corso breve spesso muove meno di mezza stella: è normale.
 
 ### 5. In una partita già iniziata
 

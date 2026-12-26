@@ -5,7 +5,7 @@
 Qui trovi che cosa è bene sapere prima di provare, le scelte fatte al posto tuo e i difetti rimasti. Ogni scelta si può cambiare: basta chiederlo.
 Che cosa provare è in `docs/come-provare.md`.
 
-I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
+Le misure dietro questi numeri sono in `docs/calibrazione-strato-3b.md`.
 
 ## Quello che hai deciso tu
 
@@ -20,45 +20,46 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 - **Il resto del mondo non cambia.** Con lo stesso numero del mondo trovi le stesse aziende, qualunque personaggio scegli.
 - **Che cosa dà ogni famiglia:**
 
-| Famiglia | Soldi* | Fama* | Conoscenti* | Stipendio al mese* |
+| Famiglia | Soldi | Fama | Conoscenti | Stipendio al mese |
 |---|---|---|---|---|
 | Sconosciuta | € 50.000 | 1 stella | nessuno | € 2.500 |
 | Benestante | € 500.000 | 1 stella e mezza | 3 | € 4.000 |
 | Imprenditori locali | € 300.000 | 2 stelle | 6 | € 4.000 |
 | Famosa | € 5.000.000 | 3 stelle | 10 | nessuno |
 
-- **Gli imprenditori locali ti insegnano un mestiere**: un quarto di stella* in più in una capacità.
-- **Per la laurea servono 23 anni*, per la scuola d'eccellenza 25* e € 100.000*.** Se poi abbassi l'età, il gioco dice che cosa non è più possibile e come rimediare.
+- **Gli imprenditori locali ti insegnano un mestiere**: un quarto di stella in più in una capacità.
+- **Per la laurea servono 23 anni, per la scuola d'eccellenza 25 e € 150.000.** Se poi abbassi l'età, il gioco dice che cosa non è più possibile e come rimediare.
+- **Gli anni hanno un prezzo.** Più cominci tardi, più sai fare il primo giorno. Ma dopo i 35 anni hai sempre meno strada davanti; prima, un po' di più.
 - **I tuoi genitori esistono**, con un volto e una scheda. Non hanno soldi da darti: quelli di famiglia sono già il tuo capitale. Se a causa della tua età avrebbero 85 anni o più, sono già morti e il gioco li ricorda.
 - **I conoscenti di famiglia per ora non ti aiutano.** Sai chi sono, dove lavorano e un tratto del loro carattere. Conteranno con la prossima consegna.
 
 ### Il carattere
 
 - **Ognuno ha da due a quattro tratti**, mai due opposti. Ci sono 14 coppie, per esempio Prudente e Temerario.
-- **Un tratto può spostare le capacità**, al massimo di mezza stella*, **cambiare un comportamento, o fare tutte e due le cose.** Per esempio quanto cresce un'azienda giovane, quanto resta una squadra, quanto si ottiene trattando un prezzo.
-- **Il tuo carattere apre scelte che altri non avrebbero.** Quando in un'azienda succede un imprevisto, a volte trovi una scelta in più, perché hai un certo tratto. Ne vedi al massimo una alla volta. Non è migliore delle altre: ha il suo prezzo e il suo rischio. Con tre o quattro tratti ne incontri circa una all'anno*, se guidi un'azienda.
-- **Gli altri non ti dicono tutto.** Di chi lavora con te scopri subito un tratto, poi uno in più ogni anno*. Di chi verrebbe a lavorare nella tua azienda, uno. Di chi ha almeno tre stelle e mezza* di fama il primo lo conoscono tutti. Quello che hai scoperto resta.
+- **Un tratto può spostare le capacità**, al massimo di mezza stella, **cambiare un comportamento, o fare tutte e due le cose.** Per esempio quanto cresce un'azienda giovane, quanto resta una squadra, quanto si ottiene trattando un prezzo.
+- **Il tuo carattere apre scelte che altri non avrebbero.** Quando in un'azienda succede un imprevisto, a volte trovi una scelta in più, perché hai un certo tratto. Ne vedi al massimo una alla volta. Non è migliore delle altre: ha il suo prezzo e il suo rischio. Con tre o quattro tratti ne incontri circa una all'anno, se guidi un'azienda.
+- **Gli altri non ti dicono tutto.** Di chi lavora con te scopri subito un tratto, poi uno in più ogni anno. Di chi verrebbe a lavorare nella tua azienda, uno. Di chi ha almeno tre stelle e mezza di fama il primo lo conoscono tutti. Quello che hai scoperto resta.
 - **Il carattere non tocca direttamente il prezzo di un'azienda.** Può cambiare come va, e il prezzo segue. E nessuno vota contro un suo interesse evidente solo per carattere.
 - **Il gioco dice quando il tuo carattere ha contato**, e solo allora: se senza quel tratto sarebbe andata allo stesso modo, non leggi niente. Una riga sola per volta, con il disegno del tratto. In *Carriera* trovi il riassunto dell'anno, al massimo tre cose.
-- **Il carattere può cambiare, ma di rado**: al massimo due volte in una vita*. Per ora succede in un solo modo: guidare per almeno un anno un'azienda che fallisce, quando non è più un'idea o ai primi passi. Diventi Temprato.
+- **Il carattere può cambiare, ma di rado**: al massimo due volte in una vita. Per ora succede in un solo modo: guidare per almeno un anno un'azienda che fallisce, quando non è più un'idea o ai primi passi. Diventi Temprato.
 
 ### I corsi
 
-| Corso | Durata* | Costo* | Attenzione* |
+| Corso | Durata | Costo | Attenzione |
 |---|---|---|---|
-| Corso breve | 3 mesi | € 3.000 | 10 |
-| Specializzazione | 9 mesi | € 15.000 | 15 |
-| Master | 18 mesi | € 45.000 | 25 |
-| Laurea serale | 36 mesi | € 12.000 | 20 |
-| Coach personale (solo Guida) | 6 mesi | € 60.000 | 10 |
-| Scuola di settore | 4 mesi | € 8.000 | 15 |
+| Corso breve | 3 mesi | € 3.000 | 30 |
+| Specializzazione | 9 mesi | € 15.000 | 45 |
+| Master | 18 mesi | € 45.000 | 55 |
+| Laurea serale | 36 mesi | € 12.000 | 45 |
+| Coach personale (solo Guida) | 6 mesi | € 60.000 | 30 |
+| Scuola di settore | 4 mesi | € 8.000 | 30 |
 
 - **Prima di pagare leggi quanto insegnerebbe a te**: circa mezza stella o più, meno di mezza, o pochissimo. Più sei vicino al tuo limite, meno impari. Se il tuo carattere cambia la lezione, la pagina lo dice.
 - **Impari solo se finisci.** Se lasci prima, perdi soldi e lezione. Se ne segue uno alla volta.
-- **Lo stesso corso sulla stessa materia vale tutto la prima volta, metà la seconda, niente dopo.** Dai 60 anni* insegna la metà.
-- **Master e laurea serale possono spostare il tuo limite**, fino a 40 anni*. Usano uno dei tre miglioramenti* che si possono avere in una vita, e per cinque anni* non ne arrivano altri, nemmeno da un successo. La pagina lo dice prima.
+- **Lo stesso corso sulla stessa materia insegna una volta sola.** Dai 60 anni insegna la metà.
+- **Master e laurea serale possono spostare il tuo limite**, fino a 40 anni. Usano uno dei tre miglioramenti che si possono avere in una vita, e per cinque anni non ne arrivano altri, nemmeno da un successo. La pagina lo dice prima.
 - **La laurea serale cambia anche la materia dei tuoi studi.**
-- **La scuola di settore conta come un anno di esperienza*** se poi fondi un'azienda in quel settore.
+- **La scuola di settore conta come un anno di esperienza** se poi fondi un'azienda in quel settore.
 
 ### Le tue vecchie partite
 
@@ -73,13 +74,17 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 
 ### Che cosa hanno detto le prove
 
-[DA COMPLETARE DOPO LA TARATURA: quanto rende ogni partenza, quanto pesano famiglia, studi e carattere, quanto rendono i corsi, i controlli mancati.]
+- **Il carattere si sente, ma non decide.** Un tratto di chi guida sposta il valore di un'azienda al massimo di circa il 6% in cinque anni; quattro insieme, al massimo di circa un quinto.
+- **Cercare il personaggio perfetto non rende.** Il migliore di 200 con gli stessi punti, dopo dieci anni, ha quanto uno qualunque.
+- **Se lavori per altri, nessuna partenza è chiaramente migliore**, a parte i soldi di una famiglia famosa. Se guidi subito un'azienda, chi ha dai 35 anni in su o la scuola d'eccellenza ha circa il doppio.
+- **I corsi insegnano poco e costano davvero**: circa un quarto di stella in dieci anni, con meno soldi e meno attenzione per il lavoro.
+- **Nella prova finale passano 175 controlli su 187.** I mancati sono spiegati nella pagina della calibrazione.
 
 ## Decisioni prese al posto tuo
 
 - **La creazione è libera, senza punti da spendere.** Se è sbagliata: è troppo facile farsi un personaggio perfetto.
 - **«Inizia subito» dà un nome e un volto a caso.** Così basta premere un pulsante. Se è sbagliata: qualcuno comincia con un nome che non voleva.
-- **La fama di partenza non supera le tre stelle***, qualunque cosa scegli. Se è sbagliata: chi viene da una famiglia famosa parte troppo piano.
+- **La fama di partenza non supera le tre stelle**, qualunque cosa scegli. Se è sbagliata: chi viene da una famiglia famosa parte troppo piano.
 - **I genitori prendono qualcosa dal tuo volto**, non il contrario: il volto lo scegli prima. Se è sbagliata: a volte la somiglianza è poca.
 - **Il carattere può cambiare poche volte, e solo dopo qualcosa di grosso.** Se è sbagliata: le persone sembrano ferme.
 - **Lo stipendio cambia per il carattere solo quando quel tratto lo conoscono tutti.** Altrimenti la paga rivelerebbe un segreto. Se è sbagliata: un Avido poco noto costa come gli altri.
@@ -88,8 +93,8 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 
 ## Domande per te
 
-- **Partire più anziani deve costare qualcosa?** Oggi a 45 anni sai già fare molto di più, e l'unico prezzo è la parola sulla difficoltà. La morte del tuo personaggio arriva con lo strato 4. [DA COMPLETARE DOPO LA TARATURA]
-- **I corsi devono pesare di più sul lavoro?** Con un solo incarico e la squadra al completo oggi non tolgono niente ai tuoi risultati: il prezzo sono soldi e tempo. [DA COMPLETARE DOPO LA TARATURA]
+- **Va bene che trentacinque anni sia un'età forte?** Comincia bravo come nel gioco pubblicato, perché l'equilibrio del lavoro e delle aziende era misurato su di lui. Per chi guida subito un'azienda è un vantaggio; per chi lavora per altri no.
+- **I corsi vanno bene così leggeri?** In dieci anni di corsi, uno dopo l'altro, si impara circa un quarto di stella in più. Chi non lavora e studia soltanto arriva a circa un terzo.
 
 ## Difetti minori lasciati aperti
 

@@ -1,6 +1,7 @@
 /** Who is what to whom; the three questions; who inherits; how relatives live by themselves; and that none of it moves the rest of the world. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { companiesOf, issueShares } from '../../src/engine/captable';
+import { bearChild } from '../../src/engine/children';
 import { setExtra } from '../../src/engine/columns';
 import { beginWedding, endWedding, familyGoesOn, stepFamilyYear } from '../../src/engine/household';
 import { checkInvariants } from '../../src/engine/invariants';
@@ -280,6 +281,28 @@ describe('relatives live by themselves', () => {
       expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
     }
   });
+
+  it('a line with few young people left marries and has children more easily; one with enough of them as ever', () => {
+    const born = (few: { below: number; times: number; more: number }, children: number) => {
+      let n = 0;
+      for (let seed = 30; seed < 42; seed++) {
+        const w = withPlayer('medium', { world: quietWorld(seed) });
+        w.pack.params.dynasty.relatives.few = few;
+        const me = w.playerId!;
+        transfer(w, WORLD, me, 100_000_000_00, 'seed');
+        for (let i = 0; i < children; i++) bearChild(w, [me], w.day - 24 * 366 - i * 200);
+        const { nextKinId } = w.dynasty!;
+        advanceDays(w, 8 * 365);
+        n += w.dynasty!.nextKinId - nextKinId;
+      }
+      return n;
+    };
+    const { few } = withPlayer('medium', { world: quietWorld(1) }).pack.params.dynasty.relatives;
+    const none = { below: 0, times: 1, more: 0 };
+    expect(born(few, 1)).toBeGreaterThan(1.3 * born(none, 1));
+    // As long as they are enough: here nobody dies, or grows old.
+    expect(born({ ...few, below: 5 }, 8)).toBe(born(none, 8));
+  }, 60_000);
 
   it('the player hears of a few things a year', () => {
     for (const { w, told } of all) {

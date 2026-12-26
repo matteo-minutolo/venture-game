@@ -13,7 +13,7 @@ import { leaveScene } from './memory';
 import { bringKin, ESTATE_FOR_AN_HEIR } from './people';
 import { hash01 } from './rng';
 import type { ByAge } from './datapack';
-import type { FamilyNews, Id, World } from './types';
+import type { FamilyNews, Id, Relation, World } from './types';
 
 /** Which draw of a relative is which. */
 const WEDS = 1, PARTS = 2, BEARS = 3, WHEN = 4, SEX = 5, YOUNGER = 6, DAY = 7, FACE = 8;
@@ -49,6 +49,9 @@ export function firstNameFor(w: World, sex: 'm' | 'f', lastName: string, ...from
 export const lastNameFor = (w: World, ...from: number[]): string =>
   w.pack.names.last[Math.floor(hash01(w.seed, ...from, NAME_DRAW, 1) * w.pack.names.last.length)]!;
 
+/** Who carries on the family of the player: those who come from them, their brothers and sisters, and who comes from these. */
+const OF_LINE: readonly Relation[] = ['child', 'grandchild', 'descendant', 'sibling', 'nephew'];
+
 /** Those who marry and have children by themselves: grown, of the player's blood, and not of those who came before them. */
 function ofTheirOwn(w: World): Id[] {
   if (w.playerId === null || w.persons[w.playerId]?.kin === undefined) return [];
@@ -56,7 +59,7 @@ function ofTheirOwn(w: World): Id[] {
   return [...stepsFrom(w, w.playerId, Infinity).keys()].filter((id) => {
     if (w.persons[id]?.deathDay !== null || before.has(id) || isMinor(w, id) || !isTold(w, id)) return false;
     const relation = relationOf(w, w.playerId!, id);
-    return relation === 'child' || relation === 'grandchild' || relation === 'descendant' || relation === 'sibling' || relation === 'nephew';
+    return relation !== null && OF_LINE.includes(relation);
   }).sort((a, b) => a - b);
 }
 
@@ -96,20 +99,34 @@ function motherOf(w: World, id: Id, spouse: Id): Id | null {
   return women.length === 1 ? women[0]! : null;
 }
 
-function mayBear(w: World, id: Id, spouse: Id): boolean {
+/** Up to this age somebody may still have children in the years to come. */
+const YOUNG = 40;
+/** From 0, with as many young people of the player's blood as a line needs, or more, to 1, with none: how near it is to its end. */
+function endingOf(w: World): number {
+  const { below } = w.pack.params.dynasty.relatives.few;
+  if (below === 0) return 0;
+  const isOfLine = (id: Id) => { const relation = relationOf(w, w.playerId!, id); return relation !== null && OF_LINE.includes(relation); };
+  const young = [...stepsFrom(w, w.playerId!, Infinity).keys()].filter((id) => w.persons[id]?.deathDay === null && ageOf(w, id) < YOUNG && isOfLine(id)).length;
+  return Math.max(0, 1 - young / below);
+}
+
+function mayBear(w: World, id: Id, spouse: Id, most: number): boolean {
   const children = kinOf(w, id).children;
-  if (children.length >= w.pack.params.dynasty.relatives.most || addMonths(w.persons[id]!.wed!.day, FIRST_MONTHS) > w.day) return false;
+  if (children.length >= most || addMonths(w.persons[id]!.wed!.day, FIRST_MONTHS) > w.day) return false;
   const youngest = Math.max(-Infinity, ...[...children, ...kinOf(w, spouse).children].map((child) => (w.persons[child] ?? w.past[child])?.birthDay ?? -Infinity));
   return youngest === -Infinity || addMonths(youngest, NEXT_MONTHS) <= w.day;
 }
 
 /** Each first of the month: a wedding, the end of one, or a child, of each of them once in a year at most. */
 export function stepRelativesMonth(w: World): void {
-  const { marryY, childY, partY } = w.pack.params.dynasty.relatives;
+  const { marryY, childY, most, partY, few } = w.pack.params.dynasty.relatives;
+  if (w.playerId === null || w.persons[w.playerId]?.kin === undefined) return;
+  const ending = endingOf(w);
+  const times = 1 + (few.times - 1) * ending;
   for (const id of ofTheirOwn(w)) {
     const spouse = spouseOf(w, id);
     if (spouse === null) {
-      if (isTheMonth(w, id, WEDS, atAge(marryY, ageOf(w, id)))) marry(w, id);
+      if (isTheMonth(w, id, WEDS, Math.min(1, times * atAge(marryY, ageOf(w, id))))) marry(w, id);
       continue;
     }
     if (isTheMonth(w, id, PARTS, partY)) {
@@ -118,7 +135,7 @@ export function stepRelativesMonth(w: World): void {
       continue;
     }
     const mother = motherOf(w, id, spouse);
-    if (mother === null || !mayBear(w, id, spouse) || !isTheMonth(w, id, BEARS, atAge(childY, ageOf(w, mother)))) continue;
+    if (mother === null || !mayBear(w, id, spouse, most + Math.round(few.more * ending)) || !isTheMonth(w, id, BEARS, Math.min(1, times * atAge(childY, ageOf(w, mother))))) continue;
     // On a day of the month just over.
     const child = bearChild(w, [id, spouse], w.day - 1 - Math.floor(28 * hash01(w.seed, id, BIRTH_DRAW, DAY, w.day)));
     tell(w, w, 'childCame', child, { how: 'relative' }, id);

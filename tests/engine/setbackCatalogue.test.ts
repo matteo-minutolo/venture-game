@@ -39,7 +39,20 @@ function expected({ base, always, good, bad }: SetbackOption, ability: number, a
   return valueOf(always, taste) + p * valueOf(good, taste) + (1 - p) * valueOf(bad, taste);
 }
 const spread = ({ good, bad }: SetbackOption) => valueOf(good) - valueOf(bad);
-const worthOf = (def: SetbackDef, ability: number, area: number, taste = EVEN) => def.options.map((option) => expected(option, ability, area, taste));
+const worthOf = (options: SetbackOption[], ability: number, area: number, taste = EVEN) => options.map((option) => expected(option, ability, area, taste));
+/** Those for everybody, and those only for who has a certain trait. */
+const forAll = ({ options }: SetbackDef) => options.filter(({ trait }) => trait === undefined);
+const forFew = ({ options }: SetbackDef) => options.filter(({ trait }) => trait !== undefined);
+const ABLE = [0.2, 0.5, 0.7, 0.9], LED = [0.3, 0.5, 0.8];
+/** Which of them are the best for somebody. */
+function bestFor(options: SetbackOption[]): number[] {
+  const best = new Set<number>();
+  for (const taste of TASTES) for (const ability of ABLE) for (const area of LED) {
+    const worth = worthOf(options, ability, area, taste);
+    best.add(worth.indexOf(Math.max(...worth)));
+  }
+  return [...best].sort();
+}
 
 const STAGES: Stage[] = ['idea', 'seed', 'early', 'growth', 'mature', 'decline'];
 /** Those that fit any company of that stage, whatever it has. */
@@ -85,21 +98,88 @@ describe('the catalogue', () => {
   });
 
   it.each(setbacks.map((def) => [def.id, def] as const))('%s: no gift, no lottery, and no choice that is always right', (_, def) => {
-    const average = worthOf(def, 0.5, 0.5);
+    const options = forAll(def);
+    const average = worthOf(options, 0.5, 0.5);
     expect(Math.max(...average)).toBeLessThanOrEqual(0);
-    expect(Math.max(...worthOf(def, 0.9, 0.8))).toBeGreaterThan(0);
+    expect(Math.max(...worthOf(options, 0.9, 0.8))).toBeGreaterThan(0);
     // Whoever is no better than others does well to be prudent, and loses little by it.
     expect(average.indexOf(Math.max(...average))).toBe(def.prudent);
-    const spreads = def.options.map(spread);
+    const spreads = options.map(spread);
     expect(Math.min(...spreads)).toBe(spreads[def.prudent]);
     expect(spreads.filter((s) => s === spreads[def.prudent])).toHaveLength(1);
     // Each option is the best for somebody.
-    const best = new Set<number>();
-    for (const taste of TASTES) for (const ability of [0.2, 0.5, 0.7, 0.9]) for (const area of [0.3, 0.5, 0.8]) {
-      const worth = worthOf(def, ability, area, taste);
-      best.add(worth.indexOf(Math.max(...worth)));
+    expect(bestFor(options)).toEqual(options.map((_option, i) => i));
+  });
+});
+
+describe('the choices of a character', () => {
+  const withOne = setbacks.filter((def) => forFew(def).length > 0);
+  const opposite = new Map(pack.traits.map(({ id, opposite: other }) => [id, other]));
+
+  it('are in about half of the setbacks, and there is one for every trait', () => {
+    expect(withOne.length).toBeGreaterThanOrEqual(16);
+    expect(withOne.length).toBeLessThanOrEqual(20);
+    expect(new Set(withOne.flatMap(forFew).map(({ trait }) => trait))).toEqual(new Set(pack.traits.map(({ id }) => id)));
+  });
+
+  it('are some for who begins and some for who leads a large company, and most of them ask nothing of the company', () => {
+    const count = (stage: Stage) => withOne.filter(({ stages }) => stages.includes(stage)).length;
+    for (const stage of STAGES) expect(count(stage), stage).toBeGreaterThanOrEqual(6);
+    expect(withOne.filter(({ needs }) => needs.length > 0).length).toBeLessThanOrEqual(3);
+  });
+
+  it('are never two for the same person: of two in a setback each is for the opposite of the other', () => {
+    for (const def of withOne) {
+      const [one, other, ...more] = forFew(def).map(({ trait }) => trait!);
+      expect(more, def.id).toEqual([]);
+      if (other !== undefined) expect(opposite.get(one!), def.id).toBe(other);
     }
-    expect([...best].sort()).toEqual(def.options.map((_option, i) => i));
+  });
+
+  /** How far from what the others are worth it may be, in months of costs: hardly anything. */
+  const NEAR = 0.05;
+  const mean = (option: SetbackOption) =>
+    ABLE.flatMap((ability) => LED.map((area) => expected(option, ability, area))).reduce((sum, x) => sum + x, 0) / (ABLE.length * LED.length);
+
+  it.each(withOne.flatMap((def) => forFew(def).map((option) => [def.id, option.trait!, def, option] as const)))(
+    '%s, %s: another way, with its own price and risk, and no better than the others', (_id, _trait, def, option) => {
+      const others = forAll(def);
+      const within = (value: number, values: number[]) => {
+        expect(value).toBeGreaterThanOrEqual(Math.min(...values) - NEAR);
+        expect(value).toBeLessThanOrEqual(Math.max(...values) + NEAR);
+      };
+      // For somebody average, for all sorts of people together, and never beyond the best for who is very good.
+      within(expected(option, 0.5, 0.5), worthOf(others, 0.5, 0.5));
+      expect(expected(option, 0.5, 0.5)).toBeLessThanOrEqual(0);
+      within(mean(option), others.map(mean));
+      expect(expected(option, 0.9, 0.8)).toBeLessThanOrEqual(Math.max(...worthOf(others, 0.9, 0.8)) + NEAR);
+      // When it ends badly one is worse off than before, and it dares more than the prudent one.
+      expect(valueOf(option.always) + valueOf(option.bad)).toBeLessThan(0);
+      expect(spread(option)).toBeGreaterThan(spread(def.options[def.prudent]!));
+      // The best for somebody, and it leaves each of the others the best for somebody else.
+      expect(bestFor([...others, option])).toEqual([...others, option].map((_option, i) => i));
+    });
+
+  it('neither send anybody away nor look for a buyer', () => {
+    for (const { always, good, bad } of withOne.flatMap(forFew)) {
+      for (const { k } of [...always, ...good, ...bad]) expect(['execLeaves', 'execPay', 'seekSale']).not.toContain(k);
+    }
+  });
+});
+
+describe('a pack', () => {
+  it.each<[string, (def: SetbackDef) => void]>([
+    ['with a choice for a trait there is not', (def) => (def.options.at(-1)!.trait = 'pigro')],
+    ['whose prudent choice is only for some', (def) => (def.prudent = def.options.length - 1)],
+    ['with a choice for everybody after one for some', (def) => def.options.push(structuredClone(def.options[0]!))],
+    ['with fewer than two for everybody', (def) => def.options.splice(1, 2)],
+    ['with two choices for the same trait', (def) => def.options.push(structuredClone(def.options.at(-1)!))],
+  ])('is refused %s', (_, damage) => {
+    const raw = structuredClone(rawFittizioIt) as unknown as { setbacks: SetbackDef[] };
+    const def = raw.setbacks.find(({ id }) => id === 'clienteInFuga')!;
+    damage(def);
+    expect(() => loadDataPack(raw)).toThrow(DataPackError);
+    expect(() => loadDataPack(raw)).toThrow('setbacks.0');
   });
 });
 

@@ -1180,6 +1180,8 @@ export interface SetbackView {
 
 export interface SetbackOptionView {
   option: number;
+  /** The trait of the player that opens it to them; left out for a choice that everybody would have. */
+  trait?: TraitId;
   risk: RiskWord;
   cost: SureCost;
 }

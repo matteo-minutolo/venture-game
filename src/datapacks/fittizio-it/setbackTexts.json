@@ -17,6 +17,16 @@
         "label": "Lascialo andare e cerca clienti meno esigenti",
         "good": "Al suo posto arrivano tanti clienti più piccoli, che insieme comprano di più.",
         "bad": "I clienti nuovi arrivano piano, e il vuoto nelle vendite si sente a lungo."
+      },
+      {
+        "label": "Ricordagli quando siete stati voi ad aiutare lui",
+        "good": "Il cliente se ne ricorda bene. Resta, e per un po’ smette di guardarsi intorno.",
+        "bad": "Il cliente ringrazia per i bei tempi, poi firma con l’altro."
+      },
+      {
+        "label": "Fagli capire che senza di voi resterebbe a mani vuote",
+        "good": "Il cliente fa due conti e resta, a un prezzo più alto di prima.",
+        "bad": "Il cliente se ne va arrabbiato, e racconta a tutti come è stato trattato."
       }
     ]
   },
@@ -176,6 +186,16 @@
         "label": "Cambia fornitore in fretta",
         "good": "Il fornitore nuovo costa meno e lavora meglio. Il vecchio ora offre sconti.",
         "bad": "Il fornitore nuovo sbaglia le prime consegne, e a pagarne le spese sono i clienti."
+      },
+      {
+        "label": "Fagli credere che un’altra offerta è già sul tavolo",
+        "good": "Il fornitore ci casca, e il prezzo scende sotto quello di prima.",
+        "bad": "Il fornitore scopre che l’altra offerta non esiste, e si rifà sul prezzo e sui tempi."
+      },
+      {
+        "label": "Accetta il prezzo, e chiedi in cambio consegne migliori",
+        "good": "Il fornitore tiene da parte per {azienda} il materiale migliore, e il lavoro ci guadagna.",
+        "bad": "Il fornitore prende i soldi in più, e delle consegne migliori non si vede traccia."
       }
     ]
   },
@@ -197,6 +217,16 @@
         "label": "Togli metà delle funzioni ed esci in tempo",
         "good": "Il prodotto è semplice e si capisce al volo: ai clienti basta e avanza.",
         "bad": "Mancano proprio le funzioni che i clienti aspettavano di più."
+      },
+      {
+        "label": "Rifai da capo tutto quello che non ti convince",
+        "good": "Il prodotto esce molto tardi, ma non gli si trova un difetto neanche a cercarlo.",
+        "bad": "Ogni cosa rifatta ne chiede un’altra, e la data di uscita continua ad allontanarsi."
+      },
+      {
+        "label": "Intanto vendi a chi aspetta quello che c’è già",
+        "good": "Molti comprano il prodotto di oggi, e aspettano quello di domani con meno fretta.",
+        "bad": "I clienti volevano il prodotto nuovo, e quello di oggi lo lasciano dov’è."
       }
     ]
   },
@@ -213,6 +243,16 @@
         "label": "Puntaci forte, con soldi e persone",
         "good": "L’idea era giusta: la linea nuova porta clienti che prima non c’erano.",
         "bad": "La linea nuova non la compra quasi nessuno, e intanto il resto è rimasto indietro."
+      },
+      {
+        "label": "Fanne l’idea su cui rifondare tutta l’azienda",
+        "good": "Quello che sembrava un sogno diventa il motivo per cui i clienti scelgono {azienda}.",
+        "bad": "Tutti inseguono il sogno, e per mesi nessuno segue i clienti che ci sono già."
+      },
+      {
+        "label": "Scrivi con lei un piano, e vai avanti un passo alla volta",
+        "good": "Ogni passo insegna qualcosa. Alla fine la linea nuova è piccola, ma non spreca niente.",
+        "bad": "Quando il piano è finalmente pronto, qualcun altro è già uscito con la stessa idea."
       }
     ]
   },
@@ -255,6 +295,16 @@
         "label": "Rispondi a tono, con un po’ d’ironia",
         "good": "La risposta fa più ridere della recensione, e tanti scoprono {azienda} così.",
         "bad": "La battuta non piace. Ora sembra che {azienda} prenda in giro i suoi clienti."
+      },
+      {
+        "label": "Fai di quella recensione la tua nuova pubblicità",
+        "good": "Chi ha scritto la recensione ride per primo, e la pubblicità la vedono tutti.",
+        "bad": "Lo scherzo non si capisce, e la recensione adesso la conoscono proprio tutti."
+      },
+      {
+        "label": "Conta tutte le proteste, e pubblica i risultati",
+        "good": "I numeri dicono che il problema è uno solo, e una volta capito si risolve in fretta.",
+        "bad": "I numeri danno ragione alla recensione, e ora lo sa anche chi non l’aveva letta."
       }
     ]
   },
@@ -271,6 +321,16 @@
         "label": "Prenota lo spazio più bello che c’è",
         "good": "C’è la fila per tutta la fiera, e gli ordini continuano ad arrivare per mesi.",
         "bad": "Tanti curiosi, pochi clienti. E in azienda, intanto, il lavoro è rimasto fermo."
+      },
+      {
+        "label": "Chiedi di parlare dal palco, davanti a tutti",
+        "good": "La sala ascolta in silenzio, poi applaude. Per giorni si parla solo di te e di {azienda}.",
+        "bad": "Il discorso non piace, e a ricordarlo sono proprio quelli che contano."
+      },
+      {
+        "label": "Lascia stare la fiera, e scrivi tu ai clienti giusti",
+        "good": "Poche lettere, scelte bene: qualcuno risponde, e compra senza che nessuno lo sappia.",
+        "bad": "Le lettere restano senza risposta, e alla fiera tutti hanno visto soltanto gli altri."
       }
     ]
   },
@@ -308,6 +368,11 @@
         "label": "Portalo in tribunale",
         "good": "I soldi arrivano tutti. E adesso anche gli altri clienti pagano prima.",
         "bad": "La causa va per le lunghe, il cliente fallisce e restano da pagare gli avvocati."
+      },
+      {
+        "label": "Raccontagli di quando i soldi erano finiti anche a te",
+        "good": "Il cliente capisce che può dirti la verità, e insieme trovate il modo di pagare tutto.",
+        "bad": "Il cliente si commuove, promette, e poi smette anche di rispondere."
       }
     ]
   },
@@ -345,6 +410,16 @@
         "label": "Chiedi un sacrificio a tutti, a cominciare da te",
         "good": "Tutti stringono i denti insieme, e la squadra ne esce più unita.",
         "bad": "I più bravi non ci stanno e cercano altro. Chi resta lavora di malumore."
+      },
+      {
+        "label": "Non chiedere niente a nessuno, e aspetta i pagamenti",
+        "good": "I soldi arrivano appena in tempo, e nessuno si è accorto di niente.",
+        "bad": "I soldi arrivano tardi, gli stipendi pure, e qualcuno comincia a cercarsi un altro posto."
+      },
+      {
+        "label": "Incassa subito, con uno sconto a chi paga oggi",
+        "good": "Pagano quasi tutti in settimana, e qualcuno ne approfitta per ordinare ancora.",
+        "bad": "Pagano in pochi, e gli altri si chiedono se {azienda} stia per chiudere."
       }
     ]
   },
@@ -361,6 +436,16 @@
         "label": "Dai ragione a uno dei due, davanti a tutti",
         "good": "La decisione è netta e sembra giusta a tutti. In pochi giorni si torna a lavorare insieme.",
         "bad": "Chi si sente umiliato se ne va, e la sua area resta senza guida."
+      },
+      {
+        "label": "Invitali a cena tutti e due, e falli parlare",
+        "good": "Al dolce ridono della lite, e il giorno dopo le riunioni ricominciano puntuali.",
+        "bad": "A cena sono gentilissimi. Il giorno dopo, in ufficio, è tutto come prima."
+      },
+      {
+        "label": "Di’ a tutti e due, in faccia, che così non va",
+        "good": "Le parole sono dure, ma giuste. I due si danno la mano e tornano al lavoro.",
+        "bad": "Adesso i due sono d’accordo su una cosa sola: ce l’hanno con te."
       }
     ]
   },
@@ -414,6 +499,16 @@
         "label": "Ricostruisci in fretta, con sistemi nuovi",
         "good": "I sistemi nuovi sono più sicuri e più veloci: bisognava farlo da anni.",
         "bad": "Con la fretta si sbaglia. Per settimane ordini e consegne si confondono."
+      },
+      {
+        "label": "Spegni tutto, e fai controllare ogni computer",
+        "good": "Il controllo trova altre porte lasciate aperte, e le chiude prima che entri qualcuno.",
+        "bad": "Il controllo dura più del previsto, e i clienti non sanno a chi chiedere notizie."
+      },
+      {
+        "label": "Fingi di voler pagare, e tendi una trappola a chi ricatta",
+        "good": "La trappola funziona: i file tornano, e la storia finisce su tutti i giornali.",
+        "bad": "Chi ricatta se ne accorge, e per vendetta cancella una parte dei file."
       }
     ]
   },
@@ -446,6 +541,11 @@
         "label": "Costruisci una grande campagna intorno al premio",
         "good": "Il premio è dappertutto, e arrivano clienti che non avevano mai sentito questo nome.",
         "bad": "La campagna sembra una vanteria, e i clienti di sempre si sentono messi da parte."
+      },
+      {
+        "label": "Dedica il premio a chi ti ha insegnato il mestiere",
+        "good": "Il discorso commuove la sala, e qualcuno vuole conoscere un’azienda così.",
+        "bad": "In azienda ci restano male: sul palco li hai dimenticati tutti."
       }
     ]
   },
@@ -462,6 +562,16 @@
         "label": "Chiedi il massimo, per un progetto tutto nuovo",
         "good": "Il progetto vince, e {azienda} costruisce in pochi mesi quello che sognava da anni.",
         "bad": "Una scadenza salta, e i soldi vanno restituiti. Intanto il lavoro vero è rimasto indietro."
+      },
+      {
+        "label": "Studia ogni riga del bando prima di chiedere",
+        "good": "In una nota c’è una regola che nessuno aveva letto, e la somma è più alta del previsto.",
+        "bad": "A furia di studiare si arriva all’ultimo giorno, e la domanda parte incompleta."
+      },
+      {
+        "label": "Scrivi di getto l’idea che ti piace di più, e spediscila",
+        "good": "Tra tante domande tutte uguali la tua si fa notare, e i soldi arrivano.",
+        "bad": "L’idea piace, ma mancano metà delle carte, e la figura non è bella."
       }
     ]
   },
@@ -504,6 +614,16 @@
         "label": "Alza i prezzi finché dura",
         "good": "Chi vuole davvero il prodotto paga senza discutere, e la cassa si riempie.",
         "bad": "I nuovi arrivati si sentono presi in giro, e la storia gira più della pubblicità."
+      },
+      {
+        "label": "Rispondi tu a ogni richiesta, anche di notte",
+        "good": "A ogni messaggio rispondi di persona, e la gente resta a bocca aperta.",
+        "bad": "Tu reggi il ritmo, chi lavora con te no. Qualcuno si ammala, e le richieste restano lì."
+      },
+      {
+        "label": "Fai una festa, e invita chi ti ha scritto per primo",
+        "good": "Alla festa arriva anche la persona famosa, e chi c’era ne parla per mesi.",
+        "bad": "Alla festa ci si diverte, ma intanto il lavoro resta indietro, e gli ordini pure."
       }
     ]
   },
@@ -525,6 +645,16 @@
         "label": "Chiedi un contratto più giusto",
         "good": "Gli avvocati del gigante cedono su quasi tutto. Non succede spesso.",
         "bad": "Il gigante non è abituato a sentirsi dire di no, e firma con un rivale."
+      },
+      {
+        "label": "Firma, ma decidi che di ogni consegna ti occupi tu",
+        "good": "Ogni consegna passa dalle tue mani, e il gigante non trova niente da ridire.",
+        "bad": "Tutto aspetta un tuo sì. Le consegne si accumulano, e il gigante perde la pazienza."
+      },
+      {
+        "label": "Affida l’accordo a chi lavora con te, senza metterci mano",
+        "good": "Chi segue l’accordo lo prende come una cosa sua, e lavora meglio che mai.",
+        "bad": "Chi segue l’accordo promette troppo, e te ne accorgi quando è tardi."
       }
     ]
   },
@@ -630,6 +760,16 @@
         "label": "Digli di no, e spiegagli perché",
         "good": "Il cliente ci pensa un mese, poi torna e compra il prodotto di tutti.",
         "bad": "Il cliente racconta in giro che con {azienda} non si riesce a lavorare."
+      },
+      {
+        "label": "Accetta, e chiedi di lavorare per lui in tutti i paesi",
+        "good": "Il cliente dice di sì, e il nome di {azienda} comincia a girare anche all’estero.",
+        "bad": "Il cliente chiede sempre di più, e per stargli dietro si trascura tutto il resto."
+      },
+      {
+        "label": "Ringrazialo, e resta con i clienti che hai già",
+        "good": "Chi compra da sempre riceve più attenzioni, e si lavora senza affanni.",
+        "bad": "Il cliente va da un rivale, che con i suoi soldi cresce in fretta."
       }
     ]
   },
@@ -651,6 +791,11 @@
         "label": "Accetta, e proponi lo stesso a tutti i clienti",
         "good": "Accettano in molti, e in cassa c’è finalmente un po’ di respiro.",
         "bad": "Ai clienti la proposta sembra un segno di difficoltà, e qualcuno si allontana."
+      },
+      {
+        "label": "Accetta, ma con un contratto a prova di furbi",
+        "good": "Il cliente prova a cambiare i patti, ma il contratto regge e i soldi restano in cassa.",
+        "bad": "Il cliente si offende: dopo tanti anni si aspettava un po’ di fiducia."
       }
     ]
   },
@@ -672,6 +817,16 @@
         "label": "Fai entrare aiuti nuovi, anche se costa",
         "good": "Gli aiuti imparano in fretta, e portano idee che qui non aveva nessuno.",
         "bad": "Spiegare tutto ai nuovi ruba altro tempo, e il lavoro riesce peggio di prima."
+      },
+      {
+        "label": "Regala a tutti due settimane di riposo pagato",
+        "good": "Tornano tutti riposati e contenti, e il lavoro riesce meglio di prima.",
+        "bad": "Al ritorno il lavoro arretrato è una montagna, e il riposo si dimentica in un giorno."
+      },
+      {
+        "label": "Prometti un premio, ma solo a chi arriva in fondo",
+        "good": "Per il premio corrono tutti, e alla fine costa meno di una persona in più.",
+        "bad": "Ognuno pensa al suo premio, e nessuno si ferma più ad aiutare gli altri."
       }
     ]
   }

@@ -13,7 +13,7 @@ import { abilityOf } from './abilities';
 import { areaSkill, leadSkill } from './atWork';
 import { hasOutsideHolder } from './board';
 import { addMonths, quarterStart, ymd } from './calendar';
-import type { SetbackDef, SetbackEffect, SetbackNeed } from './datapack';
+import type { SetbackDef, SetbackEffect, SetbackNeed, SetbackOption } from './datapack';
 import { bumpFame } from './fame';
 import { monthlyBurn, QUALITY_RANGE, runwayMonths } from './financials';
 import { foundedOf } from './founded';
@@ -29,7 +29,7 @@ import type { RecentRejections } from './proposals';
 import { hash01, hashWithLast } from './rng';
 import { focusOf, holdsPost } from './roles';
 import { vacate } from './team';
-import { leverOf } from './traits';
+import { leverOf, traitsOf } from './traits';
 import { WORLD } from './types';
 import type {
   Ability, Cents, CommandResult, Company, Day, ErrorCode, ExecArea, Id, LastingEffect, Setback, SetbackCommand, World,
@@ -65,6 +65,10 @@ const playerWorksIn = (w: World, c: Company): boolean =>
 function playerDecides(w: World, c: Company, { area }: SetbackDef): boolean {
   return playerLeads(w, c) || (isPlaying(w) && area !== 'lead' && c.execs[area]?.personId === w.playerId);
 }
+
+/** Whether that person may take the option. Of those that ask for a trait none is for who the game decides for: the player alone is asked. */
+const isOpenTo = (w: World, personId: Id, { trait }: SetbackOption): boolean =>
+  trait === undefined || (personId === w.playerId && traitsOf(w, personId).includes(trait));
 
 const deciderOf = (w: World, c: Company, def: SetbackDef): Id => (playerDecides(w, c, def) ? w.playerId! : c.ceoId);
 
@@ -254,7 +258,9 @@ const worthOfAll = (effects: SetbackEffect[]) => effects.reduce((sum, effect) =>
 /** What a CEO run by the game takes: what they expect most of, by what they can tell; the prudent choice when cash is short, or if nothing looks better. */
 function choiceOfCeo(w: World, c: Company, def: SetbackDef): number {
   if (isShortOfCash(w, c)) return def.prudent;
-  const expected = def.options.map(({ always, good, bad }, i) => {
+  const expected = def.options.map((option, i) => {
+    if (!isOpenTo(w, c.ceoId, option)) return -Infinity;
+    const { always, good, bad } = option;
     const chance = chanceSeen(w, c.ceoId, c, def, i, c.ceoId);
     return worthOfAll(always) + chance * worthOfAll(good) + (1 - chance) * worthOfAll(bad);
   });
@@ -421,11 +427,11 @@ export function openCardOf(w: World, personId: Id, c: Company): Setback | null {
 /**
  * The order in which the player is shown the options of the card, by their index in the definition: one
  * of its own for each card, the same as long as it is there, so that where an option stands says
- * nothing of it. Answers go by the index, not by the place.
+ * nothing of it. Answers go by the index, not by the place. Those that ask for a trait the player has not are left out.
  */
 export function shownOrder(w: World, card: Setback): number[] {
   const draw = (option: number) => hash01(w.seed, card.companyId, SETBACK_DRAW, SHOWN, card.openedDay, option);
-  return defOf(w, card)!.options.map((_, option) => option).sort((a, b) => draw(a) - draw(b));
+  return defOf(w, card)!.options.flatMap((option, i) => (isOpenTo(w, w.playerId!, option) ? [i] : [])).sort((a, b) => draw(a) - draw(b));
 }
 
 /**
@@ -570,7 +576,8 @@ export function carryOutSetback(w: World, playerId: Id, cmd: SetbackCommand): Co
     const card = w.setbacks[cmd.setbackId];
     if (card === undefined) return refuse('notFound');
     const [c, def] = [w.companies[card.companyId]!, defOf(w, card)!];
-    if (!playerDecides(w, c, def) || !Number.isInteger(cmd.option) || def.options[cmd.option] === undefined) return refuse('notAllowed');
+    const option = Number.isInteger(cmd.option) ? def.options[cmd.option] : undefined;
+    if (!playerDecides(w, c, def) || option === undefined || !isOpenTo(w, playerId, option)) return refuse('notAllowed');
     delete w.setbacks[card.id];
     // Whoever left another post there meanwhile has chosen all the same: it binds them no more.
     for (const post of w.careers[playerId] ?? []) if (post.card?.id === card.id) delete post.card;

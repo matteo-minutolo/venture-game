@@ -147,13 +147,87 @@ export const CHARACTER_FOR_OLD_GAMES = {
   ],
 };
 
+/** The choices open only to who has a certain trait, by setback: a copy of those of `src/datapacks/fittizio-it/setbacks.json`, where they are the last. */
+export const TRAIT_CHOICES_FOR_OLD_GAMES: Record<string, unknown[]> = {
+  clienteInFuga: [
+    { trait: 'leale', base: 0.5, always: [{ k: 'costs', factor: 1.02, months: 6 }], good: [{ k: 'growth', monthly: 0.007, months: 7 }, { k: 'quality', delta: 0.005 }], bad: [{ k: 'growth', monthly: -0.011, months: 7 }] },
+    { trait: 'spregiudicato', base: 0.45, always: [], good: [{ k: 'growth', monthly: 0.013, months: 7 }, { k: 'costs', factor: 0.98, months: 6 }], bad: [{ k: 'growth', monthly: -0.014, months: 8 }, { k: 'fame', delta: -0.015 }] },
+  ],
+  fornitoreUnico: [
+    { trait: 'negoziatore', base: 0.45, always: [{ k: 'cash', monthsOfCosts: -0.1 }], good: [{ k: 'costs', factor: 0.96, months: 10 }], bad: [{ k: 'costs', factor: 1.04, months: 6 }, { k: 'growth', monthly: -0.007, months: 4 }] },
+    { trait: 'accomodante', base: 0.59, always: [{ k: 'costs', factor: 1.06, months: 8 }], good: [{ k: 'quality', delta: 0.025 }, { k: 'growth', monthly: 0.003, months: 6 }], bad: [{ k: 'costs', factor: 1.02, months: 6 }, { k: 'growth', monthly: -0.004, months: 4 }] },
+  ],
+  fuoriTempo: [
+    { trait: 'perfezionista', base: 0.5, always: [{ k: 'costs', factor: 1.05, months: 6 }, { k: 'growth', monthly: -0.004, months: 4 }], good: [{ k: 'quality', delta: 0.05 }, { k: 'growth', monthly: 0.008, months: 6 }], bad: [{ k: 'growth', monthly: -0.012, months: 6 }] },
+    { trait: 'pragmatico', base: 0.49, always: [{ k: 'costs', factor: 1.02, months: 3 }], good: [{ k: 'cash', monthsOfCosts: 0.4 }, { k: 'growth', monthly: 0.005, months: 6 }], bad: [{ k: 'growth', monthly: -0.011, months: 6 }] },
+  ],
+  ideaDalBasso: [
+    { trait: 'visionario', base: 0.4, always: [{ k: 'cash', monthsOfCosts: -1 }, { k: 'costs', factor: 1.04, months: 6 }], good: [{ k: 'growth', monthly: 0.021, months: 8 }, { k: 'quality', delta: 0.025 }, { k: 'fame', delta: 0.01 }], bad: [{ k: 'growth', monthly: -0.007, months: 6 }, { k: 'quality', delta: -0.01 }] },
+    { trait: 'metodico', base: 0.6, always: [{ k: 'costs', factor: 1.04, months: 8 }], good: [{ k: 'quality', delta: 0.02 }, { k: 'costs', factor: 0.98, months: 8 }], bad: [{ k: 'growth', monthly: -0.004, months: 5 }, { k: 'costs', factor: 1.01, months: 4 }] },
+  ],
+  recensioneFeroce: [
+    { trait: 'creativo', base: 0.42, always: [{ k: 'cash', monthsOfCosts: -0.4 }], good: [{ k: 'growth', monthly: 0.02, months: 7 }, { k: 'fame', delta: 0.02 }], bad: [{ k: 'growth', monthly: -0.014, months: 6 }, { k: 'fame', delta: -0.02 }] },
+    { trait: 'analitico', base: 0.6, always: [{ k: 'costs', factor: 1.02, months: 5 }], good: [{ k: 'quality', delta: 0.02 }, { k: 'costs', factor: 0.99, months: 8 }], bad: [{ k: 'growth', monthly: -0.01, months: 5 }] },
+  ],
+  vetrinaNazionale: [
+    { trait: 'carismatico', base: 0.45, always: [{ k: 'cash', monthsOfCosts: -0.3 }], good: [{ k: 'growth', monthly: 0.013, months: 7 }, { k: 'fame', delta: 0.03 }], bad: [{ k: 'growth', monthly: -0.008, months: 5 }, { k: 'fame', delta: -0.03 }] },
+    { trait: 'schivo', base: 0.6, always: [{ k: 'costs', factor: 1.03, months: 6 }, { k: 'fame', delta: -0.015 }], good: [{ k: 'growth', monthly: 0.006, months: 6 }, { k: 'quality', delta: 0.01 }], bad: [{ k: 'growth', monthly: -0.004, months: 6 }] },
+  ],
+  clienteNonPaga: [
+    { trait: 'temprato', base: 0.55, always: [{ k: 'cash', monthsOfCosts: -0.1 }], good: [{ k: 'cash', monthsOfCosts: 0.4 }, { k: 'growth', monthly: 0.004, months: 6 }], bad: [{ k: 'cash', monthsOfCosts: -0.8 }] },
+  ],
+  cassaCorta: [
+    { trait: 'paziente', base: 0.5, always: [], good: [{ k: 'quality', delta: 0.01 }, { k: 'costs', factor: 0.98, months: 6 }], bad: [{ k: 'growth', monthly: -0.007, months: 6 }, { k: 'quality', delta: -0.01 }] },
+    { trait: 'impaziente', base: 0.5, always: [{ k: 'cash', monthsOfCosts: 0.2 }, { k: 'costs', factor: 1.05, months: 6 }], good: [{ k: 'cash', monthsOfCosts: 0.6 }, { k: 'growth', monthly: 0.005, months: 6 }], bad: [{ k: 'growth', monthly: -0.014, months: 6 }] },
+  ],
+  lite: [
+    { trait: 'diplomatico', base: 0.6, always: [{ k: 'cash', monthsOfCosts: -0.1 }, { k: 'costs', factor: 1.02, months: 4 }], good: [{ k: 'quality', delta: 0.02 }, { k: 'growth', monthly: 0.004, months: 6 }], bad: [{ k: 'quality', delta: -0.03 }, { k: 'growth', monthly: -0.006, months: 5 }] },
+    { trait: 'schietto', base: 0.45, always: [], good: [{ k: 'quality', delta: 0.03 }, { k: 'costs', factor: 0.98, months: 6 }], bad: [{ k: 'quality', delta: -0.03 }, { k: 'growth', monthly: -0.006, months: 6 }] },
+  ],
+  attaccoInformatico: [
+    { trait: 'prudente', base: 0.7, always: [{ k: 'cash', monthsOfCosts: -0.3 }, { k: 'growth', monthly: -0.004, months: 4 }], good: [{ k: 'quality', delta: 0.015 }, { k: 'costs', factor: 0.99, months: 8 }], bad: [{ k: 'growth', monthly: -0.004, months: 4 }] },
+    { trait: 'temerario', base: 0.4, always: [{ k: 'cash', monthsOfCosts: -0.1 }], good: [{ k: 'growth', monthly: 0.012, months: 7 }, { k: 'fame', delta: 0.03 }], bad: [{ k: 'growth', monthly: -0.013, months: 7 }, { k: 'cash', monthsOfCosts: -0.3 }] },
+  ],
+  premioInatteso: [
+    { trait: 'ispirato', base: 0.55, always: [{ k: 'costs', factor: 1.02, months: 4 }], good: [{ k: 'growth', monthly: 0.003, months: 6 }, { k: 'fame', delta: 0.01 }], bad: [{ k: 'fame', delta: -0.01 }, { k: 'quality', delta: -0.006 }] },
+  ],
+  bandoPubblico: [
+    { trait: 'studioso', base: 0.6, always: [{ k: 'costs', factor: 1.06, months: 5 }], good: [{ k: 'cash', monthsOfCosts: 0.4 }, { k: 'quality', delta: 0.01 }], bad: [{ k: 'growth', monthly: -0.004, months: 5 }] },
+    { trait: 'istintivo', base: 0.41, always: [{ k: 'costs', factor: 1.01, months: 3 }], good: [{ k: 'cash', monthsOfCosts: 0.6 }, { k: 'growth', monthly: 0.005, months: 5 }], bad: [{ k: 'growth', monthly: -0.008, months: 5 }, { k: 'fame', delta: -0.01 }] },
+  ],
+  personaFamosa: [
+    { trait: 'instancabile', base: 0.45, always: [{ k: 'costs', factor: 1.02, months: 3 }], good: [{ k: 'growth', monthly: 0.014, months: 7 }, { k: 'fame', delta: 0.01 }], bad: [{ k: 'growth', monthly: -0.01, months: 6 }, { k: 'quality', delta: -0.015 }] },
+    { trait: 'conviviale', base: 0.5, always: [{ k: 'cash', monthsOfCosts: -0.4 }], good: [{ k: 'growth', monthly: 0.01, months: 7 }, { k: 'fame', delta: 0.02 }], bad: [{ k: 'growth', monthly: -0.005, months: 5 }, { k: 'fame', delta: -0.01 }] },
+  ],
+  giganteAlleato: [
+    { trait: 'accentratore', base: 0.45, always: [{ k: 'costs', factor: 1.03, months: 6 }], good: [{ k: 'growth', monthly: 0.013, months: 7 }, { k: 'quality', delta: 0.015 }], bad: [{ k: 'growth', monthly: -0.013, months: 6 }, { k: 'quality', delta: -0.01 }] },
+    { trait: 'delegante', base: 0.45, always: [{ k: 'costs', factor: 1.03, months: 6 }], good: [{ k: 'growth', monthly: 0.01, months: 7 }, { k: 'quality', delta: 0.03 }], bad: [{ k: 'growth', monthly: -0.012, months: 7 }] },
+  ],
+  suMisura: [
+    { trait: 'ambizioso', base: 0.4, always: [{ k: 'costs', factor: 1.06, months: 6 }, { k: 'cash', monthsOfCosts: -0.2 }], good: [{ k: 'growth', monthly: 0.022, months: 7 }, { k: 'fame', delta: 0.02 }], bad: [{ k: 'growth', monthly: -0.011, months: 6 }, { k: 'quality', delta: -0.015 }] },
+    { trait: 'appagato', base: 0.65, always: [{ k: 'growth', monthly: -0.003, months: 6 }], good: [{ k: 'quality', delta: 0.015 }, { k: 'costs', factor: 0.98, months: 6 }], bad: [{ k: 'growth', monthly: -0.004, months: 5 }] },
+  ],
+  pagamentoAnticipato: [
+    { trait: 'disilluso', base: 0.55, always: [{ k: 'cash', monthsOfCosts: 0.2 }, { k: 'costs', factor: 1.04, months: 6 }], good: [{ k: 'cash', monthsOfCosts: 0.3 }, { k: 'costs', factor: 0.98, months: 6 }], bad: [{ k: 'growth', monthly: -0.007, months: 6 }] },
+  ],
+  squadraStanca: [
+    { trait: 'generoso', base: 0.55, always: [{ k: 'cash', monthsOfCosts: -0.4 }, { k: 'growth', monthly: -0.002, months: 3 }], good: [{ k: 'quality', delta: 0.035 }, { k: 'growth', monthly: 0.005, months: 6 }], bad: [{ k: 'growth', monthly: -0.008, months: 5 }] },
+    { trait: 'avido', base: 0.45, always: [{ k: 'cash', monthsOfCosts: -0.1 }], good: [{ k: 'growth', monthly: 0.008, months: 6 }, { k: 'costs', factor: 0.98, months: 6 }], bad: [{ k: 'quality', delta: -0.01 }, { k: 'growth', monthly: -0.004, months: 6 }] },
+  ],
+};
+
 /* eslint-disable @typescript-eslint/no-explicit-any -- old shapes have no type */
 export function toCharacters(raw: any): any {
   const { catalogue, ...numbers } = structuredClone(CHARACTER_FOR_OLD_GAMES);
   return {
     ...raw,
     player: raw.player === null ? null : { ...raw.player, knownTraits: {} },
-    pack: { ...raw.pack, params: { ...raw.pack.params, ...numbers }, traits: catalogue },
+    pack: {
+      ...raw.pack,
+      params: { ...raw.pack.params, ...numbers },
+      setbacks: raw.pack.setbacks.map((def: any) => ({ ...def, options: [...def.options, ...structuredClone(TRAIT_CHOICES_FOR_OLD_GAMES[def.id] ?? [])] })),
+      traits: catalogue,
+    },
     bonds: {},
   };
 }

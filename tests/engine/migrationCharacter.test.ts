@@ -12,7 +12,7 @@ import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { bornLook, lookOf } from '../../src/engine/looks';
 import { prunePeople, rememberDeath } from '../../src/engine/memory';
-import { CHARACTER_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
+import { CHARACTER_FOR_OLD_GAMES, TRAIT_CHOICES_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
 import { addPlayer } from '../../src/engine/player';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays, buryDead } from '../../src/engine/tick';
@@ -60,6 +60,10 @@ describe.each(names)('%s', (name) => {
     expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
   });
 
+  it('has the same setbacks as a new game, words and all', () => {
+    expect(deserialize(textOf(name)).pack.setbacks).toEqual(loadDataPack(rawFittizioIt).setbacks);
+  });
+
   it('goes on with a character as any game, saved and opened again', () => {
     const w = deserialize(textOf(name));
     addCharacter(w);
@@ -80,7 +84,8 @@ describe(V10, () => {
     expect(JSON.parse(JSON.stringify({ ...w, pack: null, version: null, player: null }, withoutLives))).toEqual({ ...others, pack: null, version: null, player: null, bonds: {} });
     expect(w.player).toEqual({ ...player, knownTraits: {} });
     const { catalogue: traits, ...numbers } = CHARACTER_FOR_OLD_GAMES;
-    expect(w.pack).toEqual({ ...pack, params: { ...params, ...numbers }, traits });
+    const setbacks = pack.setbacks.map((def: any) => ({ ...def, options: [...def.options, ...(TRAIT_CHOICES_FOR_OLD_GAMES[def.id] ?? [])] }));
+    expect(w.pack).toEqual({ ...pack, params: { ...params, ...numbers }, setbacks, traits });
     expect(Object.values(w.player!.founded!).map(({ id }) => w.companies[id]?.ceoId === w.playerId)).toEqual([true, false, false]);
   });
 
@@ -97,8 +102,10 @@ describe(V10, () => {
 
 it('gives old games the numbers of the pack as they were, but for whom traits count', () => {
   // While 3B is not published, the two go together: whoever changes traits.json or creation.json changes the copy too.
-  const { traits, params } = loadDataPack(rawFittizioIt);
+  const { traits, params, setbacks } = loadDataPack(rawFittizioIt);
   expect(params.traits.reach).toBe('world');
+  const choices = setbacks.map(({ id, options }) => [id, options.filter(({ trait }) => trait !== undefined)] as const).filter(([, some]) => some.length > 0);
+  expect(TRAIT_CHOICES_FOR_OLD_GAMES).toEqual(Object.fromEntries(choices));
   expect(CHARACTER_FOR_OLD_GAMES).toEqual({ traits: { ...params.traits, reach: 'player' }, creation: params.creation, study: params.study, catalogue: traits });
 });
 

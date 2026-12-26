@@ -179,16 +179,20 @@ function askToLead(w: World, me: Id, stages: Stage[], most: number, isCareful = 
   }
 }
 
+/** The choices everybody would have: those of a trait are left out, or how a game ends would hang on the character it began with. */
+const forAll = ({ options }: SetbackView) => options.filter(({ trait }) => trait === undefined);
+
 /** The likeliest of the options that dare something, if it is not risky; or else the prudent one. */
-export function daring({ options, prudent }: SetbackView): number {
-  const some = options.filter(({ option, risk }) => option !== prudent && risk !== 'risky');
+export function daring(card: SetbackView): number {
+  const { prudent } = card;
+  const some = forAll(card).filter(({ option, risk }) => option !== prudent && risk !== 'risky');
   return (some.find(({ risk }) => risk === 'likely') ?? some[0])?.option ?? prudent;
 }
 
 /** The safest option of a card, and the prudent one among equals. */
-export function safest({ options, prudent }: SetbackView): number {
+export function safest(card: SetbackView): number {
   const order = { likely: 0, open: 1, risky: 2 };
-  return [...options].sort((a, b) => order[a.risk] - order[b.risk] || Number(b.option === prudent) - Number(a.option === prudent))[0]!.option;
+  return forAll(card).sort((a, b) => order[a.risk] - order[b.risk] || Number(b.option === card.prudent) - Number(a.option === card.prudent))[0]!.option;
 }
 
 export function answerCards(w: World, me: Id, choose: (card: SetbackView) => number): void {

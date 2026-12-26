@@ -1,11 +1,42 @@
 /** Commands of this repository, started without a shell. */
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import type { Request, Task } from './request';
 
-export const run = async (command: string, args: readonly string[], env: Record<string, string> = {}): Promise<string> => (
-  await promisify(execFile)(command, args, { env: { ...process.env, ...env }, maxBuffer: 2 ** 30 })
-).stdout;
+const going = new Set<ChildProcess>();
+
+/** What it prints; fails, with what it printed, if it does not end well. */
+export const run = (command: string, args: readonly string[], env: Record<string, string> = {}): Promise<string> => new Promise((done, fail) => {
+  // At the head of a group, so that those it starts can be stopped with it.
+  const child = spawn(command, args, { env: { ...process.env, ...env }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  going.add(child);
+  const printed = { stdout: '', stderr: '' };
+  for (const which of ['stdout', 'stderr'] as const) child[which].setEncoding('utf8').on('data', (text: string) => void (printed[which] += text));
+  const end = (error: Error | null) => {
+    going.delete(child);
+    if (error === null) done(printed.stdout);
+    else fail(Object.assign(error, printed));
+  };
+  child.on('error', end);
+  child.on('close', (code) => end(code === 0 ? null : new Error(`${command} ${args.join(' ')} ended with ${code}`)));
+});
+
+/** Stops at once all that is going on, and what that has started. */
+export function stopAll(): void {
+  for (const { pid } of going) {
+    try {
+      if (pid !== undefined) process.kill(-pid, 'SIGKILL');
+    } catch {
+      // It has just ended by itself.
+    }
+  }
+}
+
+/** Runs the soak suite in one process, in a step of tests/soak/games.ts; how its tests end means nothing here. */
+export const runSuite = (request: Request, env: Record<string, string>, files = request.soak!.files ?? ['']): Promise<string> => run('npx', [
+  'vitest', 'run', ...files.map((file) => `tests/soak/${file}${file === '' ? '' : '.test.ts'}`),
+  '--mode', 'soak', '--maxWorkers=1', '--silent', '--reporter=dot',
+], { SOAK_FIRST_SEED: String(request.soak!.firstSeed), ...env }).catch(() => '');
 
 const settings = (request: Request, variant: string) => request.variants[variant]!.flatMap((s) => ['--set', s]);
 

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { machinesFor, MOST_MACHINES, readRequest, shareOf, tasksOf } from '../../scripts/prove/request';
+import { machinesFor, MOST_MACHINES, overlapOf, readRequest, sharesOf, tasksOf } from '../../scripts/prove/request';
 
 const read = (request: object, branch = 'prove/x') => readRequest(JSON.stringify(request), branch);
 const screen = (...seeds: number[]) => ({ screens: [{ plays: ['prices'], seeds }] });
@@ -25,6 +25,21 @@ it('spends them only in a final run, on the branch that is named after them', ()
   expect(() => read({ ...finale, soak: { firstSeed: 540 } }, 'prove/finale-531')).toThrow('one reserved range');
 });
 
+it('a final run may go in parts, each with a name of its own, that never do the same twice on the same worlds', () => {
+  const part = (files: string[] | undefined, branch: string) => read({ finale: true, soak: { firstSeed: 1001, ...(files && { files }) } }, branch);
+  const [a, b] = [part(['founders', 'market'], 'prove/finale-1001-a'), part(['jobs'], 'prove/finale-1001-b2')];
+  expect(overlapOf(a, b)).toBeNull();
+  expect(overlapOf(a, part(['world', 'market'], 'prove/finale-1001-c'))).toBe('tests/soak/market, worlds 1001-1030');
+  // The whole suite has all the files in it.
+  expect(overlapOf(b, part(undefined, 'prove/finale-1001'))).toContain('tests/soak/jobs');
+  expect(overlapOf(a, read({ finale: true, soak: { firstSeed: 531 } }, 'prove/finale-531'))).toBeNull();
+  const played = (...seeds: number[]) => read({ finale: true, screens: [{ plays: ['prices'], seeds }] }, 'prove/finale-1001-d');
+  expect(overlapOf(played(1001, 1002), played(1002))).toBe('screens, worlds 1002-1002');
+  expect(overlapOf(played(1001), a)).toBeNull();
+  for (const name of ['finale-1001a', 'finale-10011', 'finale-1002-a', 'finale-1001-']) expect(() => part(['jobs'], `prove/${name}`)).toThrow('must be prove/finale-1001, or that and -a');
+  expect(() => read({ soak: { firstSeed: 1 } }, 'prove/finale-1001-a')).toThrow('kept for final runs');
+});
+
 it('refuses what it does not understand, and an empty request', () => {
   expect(() => read({})).toThrow('nothing to run');
   expect(() => read({ ...screen(1), seed: 3 })).toThrow();
@@ -35,12 +50,10 @@ it('hands out every game once, for every variant, and never to more machines tha
   const request = read({ ...screen(1, 2, 3), variants: { a: [], b: ['x.y=1'] }, worlds: { seeds: [1, 2] } });
   const tasks = tasksOf(request, [['flipper', 'stages']]);
   expect(tasks).toHaveLength(2 * 2 * 3 + 2 * 2);
-  const shares = [0, 1, 2].map((machine) => shareOf(tasks, machine, 3));
+  const shares = sharesOf(tasks, () => 1, 3);
   expect(new Set(shares.flat())).toEqual(new Set(tasks));
   expect(shares.flat()).toHaveLength(tasks.length);
-  expect(machinesFor(read(screen(1)), tasksOf(read(screen(1)), [['flipper']]))).toBe(1);
-  expect(machinesFor(read({ soak: { firstSeed: 1 } }), [])).toBe(MOST_MACHINES);
-  // A file with many more games than the others takes as many by itself.
-  expect(machinesFor(read({ soak: { firstSeed: 1, files: ['traits'] } }), [])).toBe(MOST_MACHINES);
-  expect(machinesFor(read({ soak: { firstSeed: 1, files: ['market'] } }), [])).toBe(2);
+  expect(machinesFor(20)).toBe(1);
+  expect(machinesFor(2000)).toBe(5);
+  expect(machinesFor(100_000)).toBe(MOST_MACHINES);
 });

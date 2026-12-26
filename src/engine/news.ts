@@ -48,6 +48,8 @@ const MILESTONES: readonly NewsKind[] = [
  * has thousands of answers. Not the posts lost, which are part of that life.
  */
 const PASSING: readonly NewsKind[] = ['jobOffered', 'jobOfferClosed', 'applicationAnswered', 'shortOfCash', 'purchaseEnded', 'courseEnded'];
+/** Of the ties made and ended so long ago, as many as are kept: the latest. */
+const MOST_TIES = 100;
 /** Keeps the ids of the yearly entries apart, by year and then company, and all of them from the other news that take none of the world's. */
 const YEAR_SPAN = 2 ** 31, YEAR_NEWS = 2 ** 52 + 2 ** 51;
 
@@ -60,7 +62,7 @@ function boughtWith({ kind, data }: News): number {
 /**
  * Each 1 January, of what is about the player and more than ten years old, only what
  * marked their life stays as it was: the first purchase of each company, seats, exits,
- * failures, posts lost. What they were offered or answered goes (`PASSING`); the rest becomes one entry a year for each company, dated the last day of the
+ * failures, posts lost, the latest ties. What they were offered or answered goes (`PASSING`); the rest becomes one entry a year for each company, dated the last day of the
  * year: dividends and their tax, what else was bought, what was sold and what the game sold
  * for them. Nothing is counted twice. It takes no id of
  * the world.
@@ -105,8 +107,10 @@ export function foldPlayerNews(w: World): void {
       if (amount > 0) entry.data[key] = Number(entry.data[key] ?? 0) + amount;
     }
   }
+  let ties = kept.filter(({ kind }) => kind === 'tieChanged').length;
+  const told = kept.filter(({ kind }) => kind !== 'tieChanged' || ties-- <= MOST_TIES);
   // Those of a day stay in the order they came in, the summaries of its year after them.
-  const folded = [...kept, ...years.values()].sort((a, b) => a.day - b.day);
+  const folded = [...told, ...years.values()].sort((a, b) => a.day - b.day);
   w.news.splice(0, end, ...folded);
   w.playerNewsCount = w.news.reduce((n, entry) => n + (entry.concernsPlayer ? 1 : 0), 0);
 }

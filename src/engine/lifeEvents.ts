@@ -11,8 +11,8 @@ import { meet } from './careers';
 import { bumpFame } from './fame';
 import type { Gone } from './jobs';
 import { balance, transfer } from './ledger';
-import type { LifeCardDef, LifeEffect, LifeSum } from './lifeCatalogue';
-import { bestOf, isStillTrue, lessonBetween, strangers, subjectsOf, thinksOf } from './lifeFits';
+import type { LifeCardDef, LifeEffect, LifeMoney } from './lifeCatalogue';
+import { bestOf, isStillTrue, lessonBetween, strangers, subjectsOf, theirMonth, thinksOf } from './lifeFits';
 import type { Subject } from './lifeFits';
 import { DAYS_PER_MONTH } from './longRun';
 import { personName } from './people';
@@ -35,7 +35,7 @@ const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
 
 const LIFE_DRAW = 33;
 /** Which draw is which. */
-const SHOWN = 0, WAIT = 1, DAY = 2, WHICH = 3, WHOM = 4, OUTCOME = 5, MET = 6, RETURN = 7, SPARED = 8;
+const SHOWN = 0, WAIT = 1, DAY = 2, WHICH = 3, WHOM = 4, OUTCOME = 5, MET = 6, RETURN = 7, PACE = 8;
 
 /** Whether life brings anything to the player, and what they do is kept in mind: not once the game is over, nor where characters do not count yet. */
 export const lifeGoesOn = (w: World): boolean => w.player != null && !w.player.gameOver && countIn(w);
@@ -47,10 +47,18 @@ export const lifeDefOf = (w: World, { defId }: Pick<LifeCard, 'defId'>): LifeCar
 /** The cards that wait for the player, by ascending id. */
 export const openLifeCards = (w: World): LifeCard[] => Object.values(w.player?.lifeCards ?? {});
 
-/** What a sum of that size is for that card: a part of what the player had at hand the day it came, as a round number. */
-export function sumOf(w: World, { cash }: Pick<LifeCard, 'cash'>, size: LifeSum): Cents {
-  const { part, least, most } = w.pack.params.lifeEvents.sums[size];
-  return Math.min(most, Math.max(least, 100 * Number((part * cash / 100).toPrecision(2))));
+/** In euros, and only the first two figures: nobody asks for, or pays, a sum to the cent. */
+const round = (amount: Cents): Cents => 100 * Number((amount / 100).toPrecision(2));
+
+/**
+ * How much money that is, for that card: a part of what the player had at hand the day it came, within what the thing may cost; or, if somebody asks for it, some months of what
+ * they earn or live on, as far as the player had it.
+ */
+export function amountOf(w: World, { cash, theirM }: Pick<LifeCard, 'cash' | 'theirM'>, { sum, price, asked }: LifeMoney): Cents {
+  const { sums, asked: asking } = w.pack.params.lifeEvents;
+  if (asked === true) return round(Math.min(asking[sum].months * (theirM ?? w.pack.params.lifestyles[1]), asking[sum].part * cash));
+  const [least, most] = price ?? [sums[sum].least, sums[sum].most];
+  return Math.min(most, Math.max(least, round(sums[sum].part * cash)));
 }
 
 /** The options open to the player, by their place in the pack, in the order in which they are shown: one of its own for each card, which says nothing of them. */
@@ -64,8 +72,8 @@ export function openOptions(w: World, card: LifeCard): number[] {
 /** The money that option takes however it ends, and whether it is to come back; null for none. */
 export function moneyOf(w: World, card: LifeCard, option: number): { how: 'spend' | 'lend'; amount: Cents; months: number | null } | null {
   for (const effect of lifeDefOf(w, card)?.options[option]?.always ?? []) {
-    if (effect.k === 'money') return { how: 'spend', amount: sumOf(w, card, effect.sum), months: null };
-    if (effect.k === 'loan') return { how: 'lend', amount: sumOf(w, card, effect.sum), months: effect.months };
+    if (effect.k === 'money') return { how: 'spend', amount: amountOf(w, card, effect), months: null };
+    if (effect.k === 'loan') return { how: 'lend', amount: amountOf(w, card, effect), months: effect.months };
   }
   return null;
 }
@@ -85,8 +93,10 @@ const DAYS_TO_DRAW = 28;
 const AGAIN = 0.2;
 /** A card may take up to this part longer than its years to come again: or all of them would, once each has come, in the order of the first time. */
 const SPREAD = 0.1;
-/** With fewer that fit than these it is not each time that one comes: sooner less often than all of them at once, and then nothing for years. */
-const ENOUGH = 4;
+/** How much sooner or later than evenly they come, as a part of the time between two, where those that fit a life are too few for a full pace. */
+const UNEVEN = 0.35;
+/** They come in this part of the time that would spread evenly those that fit today: as the years go by a life has room for others. */
+const SOONER = 0.85;
 
 const drawFor = (w: World, ...which: number[]): number => hash01(w.seed, w.playerId!, LIFE_DRAW, ...which);
 
@@ -122,22 +132,48 @@ function drawOne<T>(all: readonly T[], weightOf: (one: T) => number, u: (one: T)
   return first?.one;
 }
 
-/** The most money that any of its options may take. */
-const mostOf = (w: World, def: LifeCardDef, cash: Cents): Cents =>
-  Math.max(0, ...def.options.flatMap(({ always }) => always.flatMap((e) => (e.k === 'money' || e.k === 'loan' ? [sumOf(w, { cash }, e.sum)] : []))));
+/** The money its options take or lend, as the pack says it. */
+const moneyIn = (def: LifeCardDef): LifeMoney[] => def.options.flatMap(({ always }) => always.flatMap((e) => (e.k === 'money' || e.k === 'loan' ? [e] : [])));
 
-/** Whether the card may come again, and not be too dear, whoever it is about. */
-function mayCome(w: World, def: LifeCardDef, cash: Cents): boolean {
-  const { againYears, payTimes } = w.pack.params.lifeEvents;
+/** The most money that any of its options may take, but for what somebody asks: that is never much of what the player has. */
+const mostOf = (w: World, def: LifeCardDef, cash: Cents): Cents =>
+  Math.max(0, ...moneyIn(def).filter(({ asked }) => asked !== true).map((money) => amountOf(w, { cash }, money)));
+
+/** Whether what the player could give would be of some help to who asks. */
+const isWorthAsking = (w: World, def: LifeCardDef, cash: Cents, { personId }: Subject): boolean => {
+  const asked = moneyIn(def).filter((money) => money.asked === true);
+  if (asked.length === 0) return true;
+  const theirM = theirMonth(w, personId!);
+  return asked.every((money) => amountOf(w, { cash, theirM }, money) >= w.pack.params.lifeEvents.asked.leastMonths * theirM);
+};
+
+/** Whether it has been long enough since the card last came, whoever it was about. */
+function hasRested(w: World, def: LifeCardDef): boolean {
   const last = w.player!.lifeLast[def.id];
-  if (last !== undefined) {
-    if (def.once === true) return false;
-    const years = againYears * (1 + SPREAD * drawFor(w, RETURN, last, w.pack.lifeEvents.indexOf(def)));
-    if (w.day < addMonths(last, Math.ceil(12 * years))) return false;
-  }
+  if (last === undefined) return true;
+  const years = w.pack.params.lifeEvents.againYears * (1 + SPREAD * drawFor(w, RETURN, last, w.pack.lifeEvents.indexOf(def)));
+  return w.day >= addMonths(last, Math.ceil(12 * years));
+}
+
+/** Whether the card belongs to the life they lead today, now or once it has rested: not too dear, not one that comes once and has come, and bringing only who there is. */
+function mayCome(w: World, def: LifeCardDef, cash: Cents): boolean {
+  const { payTimes } = w.pack.params.lifeEvents;
+  if (def.once === true && w.player!.lifeLast[def.id] !== undefined) return false;
   const most = mostOf(w, def, cash);
   if (most > 0 && cash < payTimes * most) return false;
   return def.options.every(({ always, good, bad }) => [...always, ...good, ...bad].every((e) => e.k !== 'meets' || strangers(w, e.who).length > 0));
+}
+
+/**
+ * Whether it is too soon after the last one for a life that so many cards fit: each rests for years, and if they came as fast as they may they would soon all
+ * have come, and then nothing would for a long time. So the few are spread over those years; where there are enough it is never too soon.
+ */
+function isTooSoon(w: World, howMany: number): boolean {
+  const { againYears, perYear } = w.pack.params.lifeEvents;
+  const last = lastOf(w)?.day;
+  const apart = SOONER * 12 * DAYS_PER_MONTH * againYears * (1 + SPREAD / 2) / howMany;
+  if (last === undefined || apart <= 12 * DAYS_PER_MONTH / perYear) return false;
+  return w.day - last < apart * (1 + UNEVEN * (2 * drawFor(w, PACE, last) - 1)) - DAYS_PER_MONTH / 2;
 }
 
 /** Something happens to the player today, if there is anything that fits their life: never the same twice about the same person. */
@@ -148,20 +184,23 @@ function openCard(w: World): void {
   const isLast = (key: string) => last?.keys.includes(key) ?? false;
   const lastTheme = w.pack.lifeEvents.find(({ id }) => isLast(id))?.theme;
   const about = (personId: Id | null) => personId !== null && (last?.keys.some((key) => key.endsWith(`:${personId}`)) ?? false);
-  const fitting = w.pack.lifeEvents.flatMap((def, i) => {
+  const ofThisLife = w.pack.lifeEvents.flatMap((def, i) => {
     if (!mayCome(w, def, cash)) return [];
-    const subjects = subjectsOf(w, def).filter(({ personId }) => personId === null || player.lifeLast[`${def.id}:${personId}`] === undefined);
+    const subjects = subjectsOf(w, def)
+      .filter((one) => one.personId === null || (player.lifeLast[`${def.id}:${one.personId}`] === undefined && isWorthAsking(w, def, cash, one)));
     return subjects.length === 0 ? [] : [{ def, i, subjects }];
   });
-  if (drawFor(w, SPARED, w.day) >= fitting.length / ENOUGH) return;
+  if (isTooSoon(w, ofThisLife.length)) return;
+  const fitting = ofThisLife.filter(({ def }) => hasRested(w, def));
   const chosen = drawOne(fitting, ({ def }) => def.weight * (def.theme === lastTheme ? AGAIN : 1), ({ i }) => drawFor(w, WHICH, w.day, i));
   if (chosen === undefined) return;
   const { def, subjects } = chosen;
   // Those who feel more about the player, one way or the other, are more of their life than somebody they met once.
   const weigh = ({ personId }: Subject) => (personId === null ? 1 : (1 + Math.abs(thinksOf(w, personId)) / 10) ** 2 * (about(personId) ? AGAIN : 1));
   const { personId, companyId } = drawOne(subjects, weigh, (one) => drawFor(w, WHOM, w.day, one.personId ?? 0, one.companyId ?? 0))!;
+  const isAsked = moneyIn(def).some(({ asked }) => asked === true);
   const id = newWorkId(w);
-  player.lifeCards[id] = { id, defId: def.id, personId, companyId, openedDay: w.day, deadlineDay: w.day + w.pack.params.lifeEvents.answerDays, cash };
+  player.lifeCards[id] = { id, defId: def.id, personId, companyId, openedDay: w.day, deadlineDay: w.day + w.pack.params.lifeEvents.answerDays, cash, ...(isAsked && { theirM: theirMonth(w, personId!) }) };
   player.lifeLast[def.id] = w.day;
   if (personId !== null) player.lifeLast[`${def.id}:${personId}`] = w.day;
 }

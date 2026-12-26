@@ -36,28 +36,39 @@ export const LIFE_WHO: readonly LifeWho[] = [
 
 /** What must be true besides, so that the card says nothing false. */
 export type LifeNeed =
-  /** Of the player: they lead a company (`{azienda}` is that one), with at least two executives; they have a post, or none; they live on the least there is, and could not live better for long. */
-  | 'leads' | 'team' | 'post' | 'noPost' | 'livesSimply'
+  /** Of the player: they lead a company (`{azienda}` is that one), with at least two executives; they have a post, or none; they live on the least there is, and could not live better for long; they are not rich. */
+  | 'leads' | 'team' | 'post' | 'noPost' | 'livesSimply' | 'notRich'
   /** They have a rival; no mentor; no pupil; fewer than the traits a life can give; hardly any attention left. */
   | 'rival' | 'noMentor' | 'noPupil' | 'roomForTrait' | 'tired'
   /** Of the other: they have no post, and are of an age to want one; they are worth less than the player, by what everybody can tell; the player has known them for two years. */
   | 'theyAreIdle' | 'theyArePoorer' | 'knownForYears'
+  /**
+   * Of the other, by what everybody can tell: that they could be short of money (they lead no company but a young one or one in decline, are paid no more than a good
+   * way of life costs, and are worth little); that they are at the head of no grown company; that finance is not their trade.
+   */
+  | 'theyCouldNeed' | 'theyAreNoHead' | 'theyAreNewToFinance'
   /** Of the company in common: at least one more person has shares of it. */
   | 'thirdPartner';
 export const LIFE_NEEDS: readonly LifeNeed[] = [
-  'leads', 'team', 'post', 'noPost', 'livesSimply', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'thirdPartner',
+  'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'theyCouldNeed', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner',
 ];
 
 /** A sum by how much it weighs on the player: a present; a holiday; what one thinks over for a week. */
 export type LifeSum = 'small' | 'medium' | 'large';
 
+/**
+ * How much money, beyond how it weighs. `price`: what the thing may cost, the least and the most, for who has little and for who has much. `asked`: what
+ * who the card is about asks for themself, by some months of what they earn or live on, as far as the player has it (`LifeParams.asked`). With neither, what the pack says of the size.
+ */
+export interface LifeMoney { sum: LifeSum; price?: [Cents, Cents]; asked?: true }
+
 export type LifeEffect =
   /** Added to what they think of the player, as a note that fades like the others. */
   | { k: 'opinion'; delta: number }
   /** Spent, whatever comes of it. */
-  | { k: 'money'; sum: LifeSum }
+  | ({ k: 'money' } & LifeMoney)
   /** Given now, and back only as far as `back` says when the months are over: never more than was given. */
-  | { k: 'loan'; sum: LifeSum; months: number }
+  | ({ k: 'loan'; months: number } & LifeMoney)
   | { k: 'back'; part: number }
   | { k: 'fame'; delta: number }
   /** Points of attention taken for so many months. */
@@ -86,12 +97,14 @@ export interface LifeCardDef {
   theme: LifeTheme;
   /** Somebody of any of these kinds; empty for a card about nobody the world knows. With a company in common, all of them have one. */
   who: LifeWho[];
-  /** The player's age, both ends included. */
+  /** The player's age, both ends included; `OLDEST` at the end is for who is older still, too. */
   age: [number, number];
   /** Of who it is about, what they think of the player. */
   opinion?: [number, number];
   /** Of who it is about, how old they are, where what it tells asks for it; anybody of age without. */
   theirAge?: [number, number];
+  /** And how many stars of fame they have. */
+  theirFame?: [number, number];
   /** The fewest stars of fame of the player. */
   fame?: number;
   needs: LifeNeed[];
@@ -116,16 +129,24 @@ export type LifeCardTexts = Record<string, {
   options: { label: string; now?: string; good: string; bad?: string }[];
 }>;
 
+/** The oldest that a card tells apart: whoever has lived longer is as old as this for it, for nobody knows yet how long a player lives. */
+export const OLDEST = 120;
+
 /** No effect is larger than this. */
 export const LIFE_BOUNDS = { opinion: 25, fame: 0.015, points: 20, months: 6, loanMonths: 24, learn: 0.04 } as const;
 
 const text = z.string().min(1);
 const upTo = (most: number) => z.number().min(-most).max(most).refine((x) => x !== 0, { error: 'does nothing' });
-const sum = z.enum(['small', 'medium', 'large']);
+const ordered = ([least, most]: [number, number]) => least <= most;
+const money = {
+  sum: z.enum(['small', 'medium', 'large']),
+  price: z.tuple([z.int().positive(), z.int().positive()]).refine(ordered, { error: 'costs more at the least than at the most' }).optional(),
+  asked: z.literal(true).optional(),
+};
 const effect: z.ZodType<LifeEffect> = z.discriminatedUnion('k', [
   z.strictObject({ k: z.literal('opinion'), delta: z.int().min(-LIFE_BOUNDS.opinion).max(LIFE_BOUNDS.opinion).refine((x) => x !== 0, { error: 'does nothing' }) }),
-  z.strictObject({ k: z.literal('money'), sum }),
-  z.strictObject({ k: z.literal('loan'), sum, months: z.int().min(1).max(LIFE_BOUNDS.loanMonths) }),
+  z.strictObject({ k: z.literal('money'), ...money }),
+  z.strictObject({ k: z.literal('loan'), ...money, months: z.int().min(1).max(LIFE_BOUNDS.loanMonths) }),
   z.strictObject({ k: z.literal('back'), part: z.number().min(0).max(1) }),
   z.strictObject({ k: z.literal('fame'), delta: upTo(LIFE_BOUNDS.fame) }),
   z.strictObject({ k: z.literal('attention'), points: z.int().min(1).max(LIFE_BOUNDS.points), months: z.int().min(1).max(LIFE_BOUNDS.months) }),
@@ -134,14 +155,14 @@ const effect: z.ZodType<LifeEffect> = z.discriminatedUnion('k', [
   z.strictObject({ k: z.literal('meets'), who: z.enum(['leader', 'investor', 'executive']) }),
   z.strictObject({ k: z.literal('learn'), ability: z.enum([...ABILITIES, 'theirs']), part: z.number().positive().max(LIFE_BOUNDS.learn) }),
 ]);
-const ordered = ([least, most]: [number, number]) => least <= most;
 const cardSchema: z.ZodType<LifeCardDef> = z.strictObject({
   id: text,
   theme: z.enum(LIFE_THEMES),
   who: z.array(z.enum(LIFE_WHO)),
-  age: z.tuple([z.int().min(18), z.int().max(120)]).refine(ordered, { error: 'range minimum is above its maximum' }),
+  age: z.tuple([z.int().min(18), z.int().max(OLDEST)]).refine(ordered, { error: 'range minimum is above its maximum' }),
   opinion: z.tuple([z.int().min(-100), z.int().max(100)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
-  theirAge: z.tuple([z.int().min(18), z.int().max(120)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
+  theirAge: z.tuple([z.int().min(18), z.int().max(OLDEST)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
+  theirFame: z.tuple([z.number().min(1).max(5), z.number().min(1).max(5)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
   fame: z.number().min(1).max(5).optional(),
   needs: z.array(z.enum(LIFE_NEEDS)),
   once: z.literal(true).optional(),
@@ -182,6 +203,7 @@ function problemsOfOption(def: LifeCardDef, option: LifeOption, isPrudent: boole
   }
   if (def.who.length === 0 && all.some((e) => e.k === 'opinion' || e.k === 'tie' || (e.k === 'learn' && e.ability === 'theirs'))) problems.push('does something to nobody');
   for (const e of all) {
+    if ((e.k === 'money' || e.k === 'loan') && e.asked === true && (def.who.length === 0 || e.price !== undefined)) problems.push('gives what is asked to nobody, or at the price of a thing');
     if (e.k === 'trait' && !has(def, 'roomForTrait')) problems.push('gives a trait to who may have no more');
     if (e.k !== 'tie') continue;
     const [least, most] = def.opinion ?? [-100, 100];
@@ -201,7 +223,7 @@ function problemsOf(def: LifeCardDef): string[] {
   const problems = def.options.flatMap((option, i) => problemsOfOption(def, option, i === def.prudent).map((problem) => `options.${i}: ${problem}`));
   if (def.options[def.prudent] === undefined) problems.push('prudent: none of its options');
   if (def.options.filter(({ trait }) => trait === undefined).length < 2) problems.push('options: fewer than two for who has no trait');
-  if (def.who.length === 0 && (def.opinion !== undefined || def.theirAge !== undefined || def.needs.some((need) => need.startsWith('they') || need === 'knownForYears'))) problems.push('who: asks something of nobody');
+  if (def.who.length === 0 && (def.opinion !== undefined || def.theirAge !== undefined || def.theirFame !== undefined || def.needs.some((need) => need.startsWith('they') || need === 'knownForYears'))) problems.push('who: asks something of nobody');
   if (has(def, 'thirdPartner') && !isOnly(def, 'partner', 'heir')) problems.push('needs: a third partner where there are not two');
   if (def.who.some((one) => WITH_COMPANY.includes(one)) && !isOnly(def, ...WITH_COMPANY)) problems.push('who: a company in common with some of them only');
   return problems;
@@ -336,6 +358,11 @@ export interface LifeParams {
   payTimes: number;
   /** The part of the money the player had at hand when the card came, within limits. */
   sums: Record<LifeSum, { part: number; least: Cents; most: Cents }>;
+  /**
+   * What somebody asks for themself: so many months of what they earn, or of the usual way of life if that is more, and never more than this part of what the player
+   * has. With less than `leastMonths` of it to give nobody asks. Whoever is worth more than `worthMonths` of it is not short of money.
+   */
+  asked: Record<LifeSum, { months: number; part: number }> & { leastMonths: number; worthMonths: number };
 }
 
 const fraction = z.number().min(0).max(1);
@@ -363,9 +390,12 @@ export const bondParamsSchema: z.ZodType<BondParams> = z.strictObject({
 });
 
 const sumSchema = z.strictObject({ part: fraction, least: cents, most: cents }).refine(({ least, most }) => least <= most, { error: 'the least is above the most' });
+const askedSchema = z.strictObject({ months: positive, part: fraction });
 export const lifeParamsSchema: z.ZodType<LifeParams> = z.strictObject({
   perYear: z.number().min(0).max(12), restDays: whole, firstDays: cents, answerDays: whole, againYears: positive, payTimes: positive,
   sums: z.strictObject({ small: sumSchema, medium: sumSchema, large: sumSchema })
     .refine(({ small, medium, large }) => small.part <= medium.part && medium.part <= large.part && small.least <= medium.least && medium.least <= large.least
       && small.most <= medium.most && medium.most <= large.most, { error: 'a larger sum is smaller' }),
+  asked: z.strictObject({ small: askedSchema, medium: askedSchema, large: askedSchema, leastMonths: positive, worthMonths: positive })
+    .refine(({ small, medium, large }) => small.months <= medium.months && medium.months <= large.months && small.part <= medium.part && medium.part <= large.part, { error: 'a larger sum is smaller' }),
 });

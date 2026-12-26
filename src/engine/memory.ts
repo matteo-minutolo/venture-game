@@ -74,6 +74,13 @@ export function rememberDeath(w: World, personId: Id, wealth: Wealth, why: Why[]
   return past;
 }
 
+/** Somebody of the player's family who had died before the game began: a memory from the first day, and nothing more. */
+export function bornRemembered(w: World, personId: Id, deathDay: Day): void {
+  w.persons[personId]!.deathDay = deathDay;
+  rememberDeath(w, personId, null, ['kin'], []);
+  forget(w, personId);
+}
+
 /**
  * Remembers those who mattered among the people who have died today, before any of
  * their estates is settled. What they were worth is what everybody could read: the

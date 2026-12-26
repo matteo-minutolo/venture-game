@@ -16,6 +16,7 @@ import {
 } from '../../src/engine/player';
 import { commit, openRound } from '../../src/engine/rounds';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
+import { traitsOf } from '../../src/engine/traits';
 import { ESCROW, PUBLIC, WORLD } from '../../src/engine/types';
 import type {
   Command, Company, Id, MotionKind, PlayerSetup, World,
@@ -139,15 +140,16 @@ describe('addPlayer', () => {
     const p = w.persons[id]!;
     expect(p).toMatchObject({ firstName: 'Anna', lastName: 'Bruni', sex: 'f', isPlayer: true });
     expect(age(w, p)).toBe(35);
-    expect(w.families[p.familyId]).toMatchObject({ name: 'Bruni', memberIds: [id] });
-    expect(Object.keys(w.persons)).toHaveLength(people + 1);
+    // With their parents, who come from nowhere else (see family.test.ts).
+    expect(w.families[p.familyId]).toMatchObject({ name: 'Bruni', memberIds: [id, ...p.kin!.parents] });
+    expect(Object.keys(w.persons)).toHaveLength(people + 3);
     expect(w.playerId).toBe(id);
     expect(balance(w, id)).toBe(50_000_00);
     expect(w.player).toEqual({
       lifestyle: 0, salaryM: 2_500_00, costBasis: {}, costDay: {}, lossCarry: 0, taxPaidTotal: 0,
       negativeMonths: 0, gameOver: false, listings: {}, offers: {}, bids: {}, insiderSince: {}, met: {}, everHeld: {}, received: {},
       netWorthHistory: [], longWorth: [], careerHistory: [],
-      jobOffers: {}, applications: {}, delegated: {}, knownTraits: {},
+      jobOffers: {}, applications: {}, delegated: {}, knownTraits: Object.fromEntries(p.kin!.parents.map((parent) => [parent, traitsOf(w, parent).length])),
     });
     // The story of the world does not depend on who is playing.
     expect(w.rng).toEqual(rng);

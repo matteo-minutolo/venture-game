@@ -11,6 +11,7 @@ import { companiesOf, isFounder, transferShares } from './captable';
 import { meet } from './careers';
 import { setExtra } from './columns';
 import { characterOf, checkCharacter } from './creation';
+import { addContacts, addParents } from './family';
 import { holdsLockedGift, paidBy } from './founded';
 import { buyersOfIdea } from './founding';
 import { isDecidingExit } from './governance';
@@ -59,7 +60,7 @@ const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
 const isPositiveInteger = (n: number) => Number.isSafeInteger(n) && n > 0;
 
 /**
- * Puts the player in a world that has none, without any draw from `world.rng`.
+ * Puts the player in a world that has none, with their parents and whoever knows their family, without any draw from `world.rng`.
  * They are what `previewCharacter` has shown: of who they are nothing depends on the world, but for their birthday.
  */
 export function addPlayer(w: World, s: PlayerSetup): Id {
@@ -67,7 +68,7 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
   const { params, traits: catalogue } = w.pack;
   const problems = checkCharacter(params, catalogue, s);
   if (problems.length > 0) throw new RangeError(`there can be no such character: ${problems.map(({ why }) => why).join(', ')}`);
-  const { schooling, traits, origin, abilities, fameStars, cash, salaryM, lifestyle } = characterOf(params, catalogue, s);
+  const { schooling, traits, origin, abilities, fameStars, cash, salaryM, lifestyle, contacts } = characterOf(params, catalogue, s);
   // As in `randomBirthDay`, the margins absorb leap days.
   const sinceBirthday = Math.floor(hash01(w.seed, BIRTHDAY_SALT) * 361);
   const person = createPerson(w, {
@@ -113,6 +114,8 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     delegated: {},
     knownTraits: {},
   };
+  addParents(w, person);
+  addContacts(w, person.id, contacts);
   return person.id;
 }
 

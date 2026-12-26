@@ -132,11 +132,13 @@ export const wishing = (wish: Wish) => (w: World, card: LifeCardView): number =>
 
 /** Money and time that somebody sensible gives without a second thought: a part of what they have at hand, and points of attention. */
 const EASY_MONEY = 0.02, EASY_POINTS = 10;
-/** Goes by what the card says: what may well end badly is left alone, and so is what costs too much; of the rest, what is more than the least one can do. */
+/** What a card says is lost for sure, and nobody sensible gives away: what others think of them, their name, a tie; and what makes a rival. */
+const DEAR_STAKES: readonly LifeOptionView['stakes'][number][] = ['esteem', 'fame', 'ends', 'rival'];
+/** Goes by what the card says: what may well end badly is left alone, and so is what costs too much, or wrongs somebody; of the rest, what is more than the least one can do. */
 export const sensibly = (w: World, card: LifeCardView): number => {
   const cash = Math.max(1, spare(w, w.playerId!));
-  const easy = card.options.filter(({ option, risk, money, attention, block }) => (
-    option !== card.prudent && block === null && risk !== 'risky' && (money?.amount ?? 0) <= EASY_MONEY * cash && (attention?.points ?? 0) <= EASY_POINTS));
+  const easy = card.options.filter(({ option, risk, money, attention, block, stakes }) => (
+    option !== card.prudent && block === null && risk !== 'risky' && !stakes.some((stake) => DEAR_STAKES.includes(stake)) && (money?.amount ?? 0) <= EASY_MONEY * cash && (attention?.points ?? 0) <= EASY_POINTS));
   return (easy.find(({ risk }) => risk === 'sure') ?? easy.find(({ risk }) => risk === 'likely') ?? easy[0])?.option ?? card.prudent;
 };
 

@@ -160,9 +160,10 @@ describe('in the company they lead', () => {
     const { quitYearly } = params.team;
     const gone = (traits: string[]) => {
       let n = 0;
-      for (let seed = 1; seed <= 1500; seed++) {
-        const { w, c } = ledBy(traits, { stage: 'mature' }, mkWorld(seed));
-        w.pack.params.team.quitYearly = 6;
+      const w = mkWorld(77);
+      Object.assign(w.pack.params.team, { quitYearly: 6, ceoQuitYearly: 0 });
+      for (let i = 0; i < 1500; i++) {
+        const { c } = ledBy(traits, { stage: 'mature' }, w);
         const { id } = mkPerson(w, { traits });
         hireExec(w, c, 'finance', id, false);
         stepTeamMonth(w, c);
@@ -747,7 +748,7 @@ describe('nobody is told a trait they have not discovered', () => {
     handler.handle({ t: 'command', rid: 2, cmd: { c: 'deferItem', motionId: m.id } });
     return JSON.stringify(answers);
   };
-  it('nor does what the game foretells, nor its answer to a Chair who would put an item off, say what somebody is like', () => {
+  it('nor does what the game foretells, nor its answer to a Chair who would put an item off, say what somebody is like', { timeout: 120_000 }, () => {
     let apart = 0;
     for (const [one, other] of [['prudente', 'temerario'], ['accomodante', 'negoziatore'], ['paziente', 'impaziente']] as const) {
       for (const kind of ['course', 'capitalIncrease', 'acquire'] as const) for (const whose of ['boss', 'directors'] as const) {

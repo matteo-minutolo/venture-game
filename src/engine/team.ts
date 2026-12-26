@@ -16,6 +16,8 @@ import { voidFormerCeoMotions } from './governance';
 import { heldForOffer, succession } from './jobs';
 import { abilityStars } from './knowledge';
 import { hiresAlone, keepsCourse } from './mandate';
+import { attach, movedBy, noted } from './marks';
+import type { TraitMark } from './marks';
 import { addNews, concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { age, createPerson, personName } from './people';
@@ -407,13 +409,15 @@ export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow, byIt
   const { personId } = exec;
   c.execs[area] = null;
   removeRole(w, personId, c.id, 'cLevel', area);
-  if (how === 'dismissed') bumpFame(w, personId, events.dismissedExec);
-  else if (how === 'resigned' && inCrisis(w, c)) bumpFame(w, personId, events.resignedInCrisis);
+  let marks: TraitMark[] = [];
+  if (how === 'dismissed') marks = bumpFame(w, personId, events.dismissedExec);
+  else if (how === 'resigned' && inCrisis(w, c)) marks = bumpFame(w, personId, events.resignedInCrisis);
   const isYours = byItself && exec.chosen === true && c.ceoId === w.playerId;
   tellHolders(w, c, 'execLeft', personId, { area, how, ...(isYours && { yours: 1 }) });
   if (personId === w.playerId && how !== 'died') {
     // A company lets somebody go only for want of cash.
     reportPostLost(w, c, { kind: 'cLevel', area }, how, how === 'laidOff' ? 'noCash' : undefined);
+    attach(w, 'postLost', c.id, marks);
   }
   rejoinTalent(w, personId);
   shedOverload(w, c.ceoId);
@@ -475,8 +479,9 @@ export function appointCeo(
     if (how !== 'founded') keepPowers(w, c.id);
   }
 
-  if (how === 'dismissed') bumpFame(w, outgoing, events.dismissedCeo);
-  else if (troubled) bumpFame(w, outgoing, events.resignedInCrisis);
+  let marks: TraitMark[] = [];
+  if (how === 'dismissed') marks = bumpFame(w, outgoing, events.dismissedCeo);
+  else if (troubled) marks = bumpFame(w, outgoing, events.resignedInCrisis);
   rejoinTalent(w, outgoing);
   if (how !== 'founded') {
     if (!isNoted(w, c) && !companiesOf(w, ceo.id).some((id) => isFounder(w, w.companies[id]!, ceo.id))) noteDeed(w, ceo.id, 'led', c);
@@ -484,7 +489,10 @@ export function appointCeo(
     const proposed = insteadOf === null ? null : personName(w, insteadOf);
     const data = { name: fullName(ceo), how, ...(proposed !== null && { proposed }) };
     addNews(w, { kind: 'ceoChanged', companyId: c.id, personId: ceo.id, data });
-    if (outgoing === w.playerId && how !== 'died') reportPostLost(w, c, { kind: 'ceo', area: null }, how);
+    if (outgoing === w.playerId && how !== 'died') {
+      reportPostLost(w, c, { kind: 'ceo', area: null }, how);
+      attach(w, 'postLost', c.id, marks);
+    }
   }
   shedOverload(w, ceo.id);
   return ceo;
@@ -645,9 +653,14 @@ function stepLeaving(w: World, c: Company): boolean {
   // People run by the game decide for themselves when to go; the player does for their own posts.
   const decides = (personId: Id) => personId !== w.playerId;
   /** Drawn first: only of the few who might go is it asked what they are like. */
+  let swayed: TraitMark[] = [];
   const quits = (personId: Id, yearly: number) => {
     const u = rand(w);
-    return u < (yearly / 12) * MOST_TIMES && u < quitChanceM(w, c, personId, yearly);
+    if (u >= (yearly / 12) * MOST_TIMES) return false;
+    const goes = () => u < quitChanceM(w, c, personId, yearly);
+    // For how the player leads they go who would have stayed, or stay who would have gone.
+    if (c.ceoId === w.playerId) swayed = noted(w, 'team', movedBy(w, () => (goes() ? -1 : 0)));
+    return goes();
   };
   const tooOld = (personId: Id) => age(w, w.persons[personId]!) >= t.retireAge && retiresNow(w, personId, newYear);
   const alone = hiresAlone(w, c);
@@ -666,8 +679,10 @@ function stepLeaving(w: World, c: Company): boolean {
       alone && monthsBetween(exec.sinceDay, w.day) >= t.fireAfterMonths * LEAST_TIMES &&
       mid(abilityStars(w, c.ceoId, personId, area)) < t.fireBelowStars && monthsBetween(exec.sinceDay, w.day) >= dismissesAfterMonths(w, c)
     ) vacate(w, c, area, 'dismissed', true);
-    else if (decides(personId) && quits(personId, t.quitYearly)) quit(w, c, area);
-    else continue;
+    else if (decides(personId) && quits(personId, t.quitYearly)) {
+      quit(w, c, area);
+      attach(w, 'execLeft', c.id, swayed);
+    } else continue;
     left = true;
   }
   return left;

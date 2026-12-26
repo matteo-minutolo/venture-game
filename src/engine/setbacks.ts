@@ -22,6 +22,8 @@ import { skillSeen, workSeen } from './inside';
 import type { Gone } from './jobs';
 import { balance, transfer } from './ledger';
 import { DAYS_PER_MONTH } from './longRun';
+import { attach, count, isMuchMoney, isWorthTelling, movedBy } from './marks';
+import type { TraitMark } from './marks';
 import { concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { recentRejections } from './proposals';
@@ -32,7 +34,7 @@ import { vacate } from './team';
 import { leverOf } from './traits';
 import { WORLD } from './types';
 import type {
-  Ability, Cents, CommandResult, Company, Day, ErrorCode, ExecArea, Id, LastingEffect, Setback, SetbackCommand, World,
+  Ability, Cents, CommandResult, Company, Day, ErrorCode, ExecArea, Id, LastingEffect, Setback, SetbackCommand, TraitId, World,
 } from './types';
 import { annualProfit } from './valuation';
 import { addWorkNews, newWorkId } from './workIds';
@@ -300,7 +302,7 @@ function askForBuyer(w: World, c: Company, rejections: () => RecentRejections): 
 }
 
 function takeEffect(
-  w: World, c: Company, effect: SetbackEffect, deciderId: Id, subject: ReturnType<typeof subjectOf>, rejections: () => RecentRejections,
+  w: World, c: Company, effect: SetbackEffect, deciderId: Id, subject: ReturnType<typeof subjectOf>, rejections: () => RecentRejections, marks: TraitMark[],
 ): void {
   // From the next month on: the accounts of this one are written.
   const lasts = (months: number, what: Pick<LastingEffect, 'growthM' | 'costs'>) => {
@@ -327,7 +329,8 @@ function takeEffect(
       return;
     }
     case 'fame':
-      return bumpFame(w, deciderId, effect.delta);
+      marks.push(...bumpFame(w, deciderId, effect.delta));
+      return;
     case 'execLeaves':
       if (subject !== null) vacate(w, c, subject.area, 'resigned');
       return;
@@ -378,6 +381,47 @@ function oneSum(effects: SetbackEffect[]): SetbackEffect[] {
   return [...effects.filter(({ k }) => k !== 'cash'), ...(months === 0 ? [] : [{ k: 'cash' as const, monthsOfCosts: months }])];
 }
 
+/** What those effects do to the money of the company: it loses no more than it has. */
+function moneyOf(w: World, c: Company, effects: readonly SetbackEffect[]): Cents {
+  const had = balance(w, c.id);
+  let left = had;
+  for (const effect of effects) if (effect.k === 'cash') left += Math.max(Math.round(effect.monthsOfCosts * c.costsM), -Math.max(0, left));
+  return left - had;
+}
+
+/** How much of the rest those effects bring: how good they are for the company, with nothing of the money. Only to tell more from less. */
+const restOf = (effects: readonly SetbackEffect[]): number => effects.reduce((sum, effect) => {
+  if (effect.k === 'growth') return sum + effect.monthly * effect.months;
+  if (effect.k === 'costs') return sum + ((1 - effect.factor) * effect.months) / 12;
+  return effect.k === 'quality' || effect.k === 'fame' ? sum + effect.delta : sum;
+}, 0);
+
+/** The least of that rest worth telling. */
+const LEAST_REST = 0.001;
+
+/**
+ * Which traits of the player have told on how it ended. First the one that has opened the choice they took, if it was only for who has it
+ * (`opened`): that is for the better if it ended well, and is not said twice. Then those that have made more or less of it, asked of the
+ * effects themselves; what it has done to the money goes first.
+ */
+function spreadMarks(w: World, c: Company, always: readonly SetbackEffect[], endsAs: () => SetbackEffect[], opened: TraitId | undefined, endsWell: boolean): TraitMark[] {
+  const money = movedBy(w, () => moneyOf(w, c, [...always, ...endsAs()]));
+  const rest = movedBy(w, () => restOf(endsAs())).filter(({ by }) => Math.abs(by) >= LEAST_REST);
+  count(w, 'setbackCents', money);
+  const inMoney = money.filter(({ by }) => isWorthTelling('price', by));
+  const others = rest.filter(({ trait }) => !inMoney.some((one) => one.trait === trait));
+  const marks = [...inMoney.map(({ trait, by }) => ({ trait, by, cents: Math.abs(by) })), ...others.map((one) => ({ ...one, cents: 0 }))]
+    .map(({ trait, by, cents }): TraitMark => ({ trait, way: by > 0 ? 'helped' : 'hurt', what: 'setback', size: isMuchMoney(w, cents) ? 'much' : 'some', ...(cents > 0 && { cents }) }));
+  if (opened !== undefined) {
+    const way = endsWell ? 'helped' : 'hurt';
+    const same = marks.findIndex(({ trait }) => trait === opened);
+    const [before] = same === -1 ? [] : marks.splice(same, 1);
+    marks.unshift(before?.way === way ? before : { trait: opened, way, what: 'setback', size: 'some' });
+  }
+  count(w, 'setback', marks.map(({ trait, way }) => ({ trait, by: way === 'helped' ? 1 : -1 })));
+  return marks;
+}
+
 /** Tells who holds shares in the company or works there, and everybody of a listed one. */
 function tell(w: World, c: Company, kind: 'setbackOpened' | 'setbackSettled', data: Record<string, string | number>): void {
   const isTheirs = concernsPlayer(w, c.id, null) || (w.playerId !== null && holdsPost(w, w.playerId, c.id));
@@ -394,16 +438,18 @@ function settle(
 ): void {
   const likely = chanceOf(w, c, def, option, deciderId);
   const endsWell = hash01(w.seed, c.id, SETBACK_DRAW, OUTCOME, openedDay, option) < likely;
-  const { always, good, bad } = def.options[option]!;
-  const byCharacter = spreadOf(w, c, def.options[option]!, likely, endsWell, deciderId);
+  const { always, good, bad, trait: opened }: SetbackDef['options'][number] & { trait?: TraitId } = def.options[option]!;
+  const endsAs = () => oneSum([...(endsWell ? good : bad), ...spreadOf(w, c, def.options[option]!, likely, endsWell, deciderId)]);
+  const marks = deciderId === w.playerId ? spreadMarks(w, c, always, endsAs, opened, endsWell) : [];
+  const came = endsAs();
   const subject = subjectOf(w, c, def, openedDay);
   // Before what it does, which may take who hears of it out of the company.
   tell(w, c, 'setbackSettled', { def: def.id, option, result: endsWell ? 'good' : 'bad', by, ...(by !== 'ceo' && { decider: deciderId }) });
   const { growthM: monthly, months } = w.pack.params.setbacks.silence;
   // A company whose head decides nothing loses customers in the wait, whatever is done in the end.
   const waited: SetbackEffect[] = by === 'silence' && monthly !== 0 ? [{ k: 'growth', monthly, months }] : [];
-  const came = oneSum([...(endsWell ? good : bad), ...byCharacter]);
-  for (const effect of [...always, ...came, ...waited]) takeEffect(w, c, effect, deciderId, subject, rejections);
+  for (const effect of [...always, ...came, ...waited]) takeEffect(w, c, effect, deciderId, subject, rejections, marks);
+  attach(w, 'setbackSettled', c.id, marks);
 }
 
 const settledByCeo = (w: World, c: Company, def: SetbackDef, openedDay: Day, rejections?: () => RecentRejections): void =>

@@ -195,7 +195,7 @@ const PLAYS: Record<string, Play> = {
   strangerUser: founding(contactUser({ asStrangers: true }), playedBy({ ...PLAIN, family: 'famous' })),
   ...Object.fromEntries(Object.entries(LIVES).flatMap(([name, rule]) => [
     ...Object.entries(GALLERY).map(([who, choice]) => [`${name}_${who}`, life(rule, choice, name === 'leader' ? headOfThree : undefined)]),
-    ...['plain', 'age18', 'age40', 'age60'].map((who) => [`${name}_${who}_courses`, life(courseFarmer(rule), GALLERY[who]!)]),
+    ...['plain', 'age18', 'age40', 'age60'].map((who) => [`${name}_${who}_courses`, life(courseFarmer(rule), GALLERY[who]!, name === 'leader' ? headOfThree : undefined)]),
   ])),
 };
 const SETS: Record<string, string> = {

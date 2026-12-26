@@ -21,6 +21,20 @@ function besidePlayer(w: World, me: Id): Beside[] {
   });
 }
 
+/** One trait of each of those who would come to the empty posts of the companies the player leads: of all of them, or only of those they lead since today. */
+function discoverCandidates(w: World, me: Id, onlyNew: boolean): void {
+  for (const { kind, companyId, sinceDay } of rolesOf(w, me)) {
+    const c = w.companies[companyId];
+    if (kind !== 'ceo' || c === undefined || (onlyNew && sinceDay !== w.day)) continue;
+    for (const area of EXEC_AREAS) if (c.execs[area] === null) for (const id of candidatesFor(w, c, area, me)) discover(w, id, 1);
+  }
+}
+
+/** After what the player has done: whoever has come to lead a company, or has founded one, looks for people there and then, and not only the day after. */
+export function discoverAtOnce(w: World): void {
+  if (w.playerId !== null && w.player?.gameOver === false && countIn(w)) discoverCandidates(w, w.playerId, true);
+}
+
 /**
  * What the day has let the player discover of others, in a game where traits count. One trait of whoever they work or sit with, and one more
  * for each full year together; on the first of the month, and on the day they come to lead a company, one of those who would come to its empty
@@ -32,11 +46,7 @@ export function stepDiscovery(w: World): void {
   const { daysEach, fameStars: stars } = w.pack.params.traits.seen;
   for (const { id, since } of besidePlayer(w, me)) discover(w, id, 1 + Math.floor((w.day - since) / daysEach));
   const monthly = isMonthStart(w.day);
-  for (const { kind, companyId, sinceDay } of rolesOf(w, me)) {
-    const c = w.companies[companyId];
-    if (kind !== 'ceo' || c === undefined || (!monthly && sinceDay !== w.day)) continue;
-    for (const area of EXEC_AREAS) if (c.execs[area] === null) for (const id of candidatesFor(w, c, area, me)) discover(w, id, 1);
-  }
+  discoverCandidates(w, me, !monthly);
   if (monthly) for (const key in player.met) if (fameStars(fameOf(w, Number(key))) >= stars) discover(w, Number(key), 1);
 }
 

@@ -653,14 +653,14 @@ function resign(w: World, playerId: Id, post: PostRef): CommandResult {
   if (kind === 'ceo' && c.ceoId === playerId) {
     const { ceoSinceDay } = c;
     appointCeo(w, c, null, 'resigned');
-    leftSoon(w, playerId, ceoSinceDay);
+    leftSoon(w, playerId, c.id, ceoSinceDay);
     returnGrants(w, c, playerId);
     return OK;
   }
   const exec = kind === 'cLevel' && area !== null ? c.execs[area] : null;
   if (exec?.personId === playerId) {
     vacate(w, c, area!, 'resigned');
-    leftSoon(w, playerId, exec.sinceDay);
+    leftSoon(w, playerId, c.id, exec.sinceDay);
     returnGrants(w, c, playerId);
     return OK;
   }

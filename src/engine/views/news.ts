@@ -1,6 +1,7 @@
 /** What is told of the log: which details, and to whom. */
 import { isoFromDay } from '../calendar';
 import { holdersOf, isFounder } from '../captable';
+import { readMarks } from '../marks';
 import { personName, whoIs } from '../people';
 import { holdsPost } from '../roles';
 import { courseCounts } from '../teamViews';
@@ -140,6 +141,8 @@ export function foundersOf(w: World, c: Company): PersonName[] {
 function newsItem(w: World, obs: Id, n: News): NewsView {
   const id = n.companyId;
   const company = id === null ? undefined : (w.companies[id] ?? w.tombstones[id]);
+  // The player's own character: nobody else reads of it.
+  const marks = obs === w.playerId ? readMarks(n) : [];
   return {
     id: n.id,
     dateIso: isoFromDay(n.day),
@@ -154,6 +157,7 @@ function newsItem(w: World, obs: Id, n: News): NewsView {
     acquirer: n.kind === 'acquired' ? acquirerOf(w, n.data.acquirerId) : null,
     data: newsDetails(w, obs, n),
     concernsPlayer: n.concernsPlayer,
+    ...(marks.length > 0 && { marks }),
   };
 }
 

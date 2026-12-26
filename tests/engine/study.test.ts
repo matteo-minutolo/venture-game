@@ -75,7 +75,7 @@ describe('the courses on offer', () => {
     expect(offers.filter(({ courseId }) => courseId === 'coach').map(({ ability }) => ability)).toEqual(['lead']);
     expect(find(w, 'breve')).toEqual({
       courseId: 'breve', ability: 'finance', sectorId: null, cost: 3_000_00, months: 3, attention: numbersOf('breve').attention, after: numbersOf('breve').attention, focus: 1, focusAfter: 1,
-      part: 1, raises: false, level: null, block: null,
+      part: 1, gives: 'little', nearLimit: false, raises: false, level: null, block: null,
     });
   });
 

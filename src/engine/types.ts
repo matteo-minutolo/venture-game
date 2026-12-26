@@ -573,6 +573,8 @@ export interface Motion {
    * pending it still keeps them from trading, as it does who has stayed. Absent otherwise.
    */
   playerSaw?: true;
+  /** On what the player asked for: how many of the votes each of their traits has moved, for it above zero and against it below. Absent if none. */
+  swayed?: Record<TraitId, number>;
 }
 
 /** The count on the day a motion closed, which later trades do not change; in shares. */
@@ -914,6 +916,11 @@ export interface PlayerState {
   earlyBuyers?: { year: number; ids: Id[] };
   /** By living person, how many of their traits the player has discovered, in the order of `traitsOf`; nobody of whom they know none. Their own are not here. */
   knownTraits: Record<Id, number>;
+  /**
+   * What the traits of the player have moved this year and the last in which they did, by `trait.what.way` (see marks.ts, in its units). Absent
+   * until one has.
+   */
+  traitYears?: { year: number; personId: Id; sums: Record<string, number> }[];
 }
 
 /** A larger world would take minutes for a day; those of the game are of 1, and the tests go up to 25. */

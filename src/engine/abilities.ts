@@ -6,6 +6,7 @@
  * game begun before abilities were five each person has one value for all of them, for ever.
  */
 import { yearsBetween } from './calendar';
+import { mentorHelp } from './bonds';
 import { setExtra } from './columns';
 import type { TraitDef } from './characterPack';
 import type { ByAge, Params } from './datapack';
@@ -238,7 +239,7 @@ export function learn(w: World, personId: Id, ability: Ability, part: number): v
   if (abilities === undefined) return;
   const index = ABILITIES.indexOf(ability);
   const [now, max] = [abilities[index]!, abilities[ABILITIES.length + index]!];
-  const learned = Math.min(1, part * (1 + leverOf(w, personId, 'learning', null)));
+  const learned = Math.min(1, part * (1 + leverOf(w, personId, 'learning', null) + mentorHelp(w, personId, ability)));
   abilities[index] = Math.min(max, downToTenThousandths(now + (max - now) * learned));
 }
 

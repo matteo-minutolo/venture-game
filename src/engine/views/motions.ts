@@ -19,6 +19,7 @@ import { COURSES } from '../types';
 import type { Company, Id, Motion, ProposableKind, World } from '../types';
 import type { AgendaView, AskedView, ChallengeView, CompanyView, DecisionsView, MotionView, ProposalOption, SetbackView } from '../viewTypes';
 import { acquirerOf, holderOf, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
+import { lifeCardViews } from './life';
 import { closingAsks } from './founding';
 import { challengeAnswerOf } from './mandate';
 
@@ -401,8 +402,8 @@ function challengeViews(w: World, obs: Id): ChallengeView[] {
  * companies about to be overtaken that wait for them.
  */
 export function decisionsView(w: World, obs: Id): DecisionsView {
-  const settings = { ...w.settings, pauseOnOffers: pausesForOffers(w) };
-  if (stateOf(w, obs) === null) return { open: [], board: [], asked: [], agenda: [], recent: [], rounds: [], setbacks: [], challenges: [], ...settings };
+  const settings = { ...w.settings, pauseOnOffers: pausesForOffers(w), pauseOnLife: w.settings.pauseOnLife ?? true };
+  if (stateOf(w, obs) === null) return { open: [], board: [], asked: [], agenda: [], recent: [], rounds: [], setbacks: [], challenges: [], life: [], ...settings };
   const mine = openMotionsOf(w, obs);
   const open = mine.filter((m) => m.body === 'assembly')
     .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id);
@@ -424,6 +425,6 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
     open: open.map(view), board: board.map(view), asked: askedViews(w, obs, companiesOf(w, obs)),
     agenda: agendaViews(w, obs, [...new Set(rolesOf(w, obs).map(({ companyId }) => companyId))]),
     recent: recent.map(view), rounds: roundViewsAwaiting(w, obs),
-    setbacks: setbackViews(w, obs), challenges: challengeViews(w, obs), ...settings,
+    setbacks: setbackViews(w, obs), challenges: challengeViews(w, obs), life: lifeCardViews(w, obs), ...settings,
   };
 }

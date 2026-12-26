@@ -1,12 +1,13 @@
 /**
  * Makes a save with the engine of another checkout, for the fixtures of the published
- * versions: `npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | <older.vgsave>]`.
+ * versions: `npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | <older.vgsave>]`.
  * A year and a bit of a small world, with a player who holds listed shares; the file
  * has the format of `src/storage/file.ts`. With `names`, some of the world is called as in a file
  * of the player's: names made up here, for no real one may be in a fixture. With `work` (from version 9 on), it goes on
  * until something waits for the player's choice in the company where they work, after they have worked in another and left it. With `founder` (from version 10
  * on), the player has founded three companies: one they lead, with a logo and shares kept for its executives, one led by somebody else, and one
- * they have closed. With an older save, it is that game,
+ * they have closed. With `character` (from version 11 on), the player has made their own character, has finished a course and follows another, leads a
+ * company of theirs, has sold all they had of one, and has been changed by a failure. With an older save, it is that game,
  * opened by the engine of the checkout and played for a month more, whose player has come to chair a listed company
  * and may not trade its shares. Fixtures are made this way, never by hand.
  */
@@ -17,7 +18,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 
 const [checkout, out, more] = process.argv.slice(2);
 if (checkout === undefined || out === undefined) {
-  console.error('usage: npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | <older.vgsave>]');
+  console.error('usage: npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | <older.vgsave>]');
   process.exit(1);
 }
 
@@ -104,6 +105,44 @@ async function founder(): Promise<any> {
   return w;
 }
 
+/** Another game, whose player has made their own character and uses what comes with it. */
+async function character(): Promise<any> {
+  const { bornLook }: any = await from('src/engine/looks.ts');
+  const { minCapital }: any = await from('src/engine/founding.ts');
+  const w = engine.createWorld(engine.loadDataPack(rawFittizioIt), { seed: 78, scale: 0.05 });
+  const me = engine.addPlayer(w, {
+    firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 31, start: 'medium',
+    character: {
+      place: 4, look: bornLook(78, 1, 2), family: 'business', trade: 'finance', schooling: { level: 'degree', field: 'lead' }, traits: ['prudente', 'leale', 'diplomatico'],
+    },
+  });
+  const run = (command: any) => {
+    const result = engine.applyCommand(w, command);
+    if (!result.ok) throw new Error(`${command.c}: ${result.error}`);
+    return result;
+  };
+  const study = (courseId: string, about: string) => {
+    const offer = engine.courseOffers(w, me).find((one: any) => one.courseId === courseId && one.ability === about);
+    run({ c: 'startCourse', courseId, ability: about, sectorId: null, cost: offer.cost, part: offer.part, raises: offer.raises });
+  };
+  engine.advanceDays(w, 10);
+  study('breve', 'commercial');
+  const listed = w.companyIds.find((id: number) => w.companies[id].listed);
+  run({ c: 'tradeListed', companyId: listed, side: 'buy', shares: 20 });
+  engine.advanceDays(w, 100);
+  run({ c: 'tradeListed', companyId: listed, side: 'sell', shares: 20 });
+  study('master', 'finance');
+  const sectorId = w.pack.sectors[0].id;
+  const { companyId } = run({ c: 'foundCompany', sectorId, name: 'Bottega Prima', capital: 3 * minCapital(w, sectorId), lead: null, poolPermille: 0, logo: null });
+  if (!engine.gainTrait(w, me, 'temprato', 'failure')) throw new Error('no trait gained');
+  engine.advanceDays(w, 200);
+  const p = w.persons[me];
+  const isWhole = p.look && p.kin.parents.length === 2 && p.origin && p.study && p.studied.length === 1 && p.deeds.length > 0 && p.traits.length === 4
+    && Object.keys(w.bonds).length > 0 && Object.keys(w.player.knownTraits).length > 0 && w.companies[companyId]?.ceoId === me;
+  if (!isWhole) throw new Error(`not all that was to be there: ${JSON.stringify(p)}`);
+  return w;
+}
+
 /** That game, a month on, with its player in the chair of the first listed company with a board they can come to have. */
 async function chaired(older: string): Promise<any> {
   const { onPlayerPurchase }: any = await from('src/engine/playerBooks.ts');
@@ -125,7 +164,7 @@ async function chaired(older: string): Promise<any> {
   return w;
 }
 
-const w = more === undefined || more === 'names' ? newGame() : more === 'work' ? await atWork() : more === 'founder' ? await founder() : await chaired(more);
+const w = more === undefined || more === 'names' ? newGame() : more === 'work' ? await atWork() : more === 'founder' ? await founder() : more === 'character' ? await character() : await chaired(more);
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 const text: string = engine.serialize(w);

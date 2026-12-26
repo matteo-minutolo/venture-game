@@ -435,3 +435,25 @@ export function addCharacter(w: World): { parent: Id } {
   w.player!.knownTraits[parent] = 1;
   return { parent };
 }
+
+/** What a player has of all that before anything has happened. */
+export const NO_LIFE = { lifeCards: {}, lifeLast: {}, favours: {}, lifeLoans: {}, lifeBusy: [] };
+
+/**
+ * Something of each kind is open in the life of the player: a friend, of whom they asked something, a card about them, money lent to them, and
+ * time that it takes. Ids of what is open, and of the friend.
+ */
+export function addLife(w: World): { friend: Id; card: Id; loan: Id } {
+  const player = w.player!;
+  const { id: friend } = mkPerson(w);
+  note(w, friend, w.playerId!, 'hired', w.companyIds[0]);
+  note(w, friend, w.playerId!, 'event', undefined, { weight: 12, cardId: 'nuovaAmicizia' });
+  Object.assign(w.bonds[friend]![0]!, { tie: 'friend', tieSince: w.day });
+  const [card, loan] = [newWorkId(w), newWorkId(w)];
+  player.lifeCards[card] = { id: card, defId: 'prestitoAmico', personId: friend, companyId: null, openedDay: w.day, deadlineDay: w.day + 14, cash: 80_000_00 };
+  player.lifeLoans[loan] = { id: loan, defId: 'prestitoAmico', option: 1, personId: friend, companyId: null, sum: 1_000_00, openedDay: w.day, endDay: w.day + 300 };
+  player.lifeLast = { nuovaAmicizia: w.day, [`prestitoAmico:${friend}`]: w.day };
+  player.favours = { [friend]: w.day };
+  player.lifeBusy = [{ points: 5, until: w.day + 20, defId: null, personId: friend }];
+  return { friend, card, loan };
+}

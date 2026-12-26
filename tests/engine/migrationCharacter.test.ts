@@ -13,17 +13,18 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { bornLook, lookOf } from '../../src/engine/looks';
 import { prunePeople, rememberDeath } from '../../src/engine/memory';
 import { CHARACTER_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
+import { LIFE_EVENTS_FOR_OLD_GAMES, RELATIONS_FOR_OLD_GAMES } from '../../src/engine/migrations/relations';
 import { addPlayer } from '../../src/engine/player';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays, buryDead } from '../../src/engine/tick';
 import type { Person, World } from '../../src/engine/types';
 import { personView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
-import { addCharacter, LOOK, mkPerson, PLAYER, smallWorld, withPlayer } from './helpers';
+import { addCharacter, LOOK, mkPerson, NO_LIFE, PLAYER, smallWorld, withPlayer } from './helpers';
 import { fingerprintOf10, founderMovesOf, playOn, withoutLives } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
-const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
+const names = readdirSync(folder).filter((name) => /^v([1-9]|10)-/.test(name)).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
 /**
@@ -78,9 +79,9 @@ describe(V10, () => {
     expect(version).toBe(10);
     expect(Object.keys(w)).toEqual([...Object.keys(before), 'bonds']);
     expect(JSON.parse(JSON.stringify({ ...w, pack: null, version: null, player: null }, withoutLives))).toEqual({ ...others, pack: null, version: null, player: null, bonds: {} });
-    expect(w.player).toEqual({ ...player, knownTraits: {} });
+    expect(w.player).toEqual({ ...player, knownTraits: {}, ...NO_LIFE });
     const { catalogue: traits, ...numbers } = CHARACTER_FOR_OLD_GAMES;
-    expect(w.pack).toEqual({ ...pack, params: { ...params, ...numbers }, traits });
+    expect(w.pack).toEqual({ ...pack, params: { ...params, ...numbers, ...RELATIONS_FOR_OLD_GAMES }, traits, lifeEvents: LIFE_EVENTS_FOR_OLD_GAMES });
     expect(Object.values(w.player!.founded!).map(({ id }) => w.companies[id]?.ceoId === w.playerId)).toEqual([true, false, false]);
   });
 

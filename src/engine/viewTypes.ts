@@ -7,6 +7,7 @@ import type { Interest } from './ideaWorth';
 import type { InsidePicture } from './inside';
 import type { JobPreview, MoneySeen } from './jobs';
 import type { AbilityView } from './knowledge';
+import type { Gesture } from './bonds';
 import type { Look } from './looks';
 import type { MoneyMonths } from './moneyAhead';
 import type { RedNeeds } from './red';
@@ -14,9 +15,10 @@ import type { PriceByAmount } from './roundPrice';
 import type { RiskWord } from './setbacks';
 import type { CourseEnd, CourseOffer } from './study';
 import type {
-  Ability, Access, Bloc, BoardBlocs, BoardSketch, Cents, Course, CourseBlock, Day, Delegation, ErrorCode, Estimate, ExecArea, FamilyKind, Id,
-  JobOffer, Motion, MotionBody, MotionKind, NewsKind, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy, RoleKind, Round, SavedShape, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind,
-  Tombstone, TradingBlock, TraitId, Trend, VoidWhy,
+  Ability, Access, Bloc, BoardBlocs, BoardSketch, Cents, Course, CourseBlock, Day, Delegation, ErrorCode, Estimate, ExecArea, FamilyKind,
+  Id, JobOffer, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy,
+  RoleKind, Round, SavedShape, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind, Tie, Tombstone, TradingBlock, TraitId,
+  Trend, VoidWhy,
 } from './types';
 
 export type { InsidePicture } from './inside';
@@ -28,7 +30,7 @@ export interface Header {
   day: Day;
   cash: Cents;
   netWorth: Estimate;
-  /** All that waits for an answer of the player's: votes and funding rounds in their companies, posts offered, setbacks. Not bids. */
+  /** All that waits for an answer of the player's: votes and funding rounds in their companies, posts offered, setbacks, life cards. Not bids. */
   pendingDecisions: number;
   /** Those that are rounds, soonest to close first. */
   pendingRoundIds: Id[];
@@ -37,6 +39,8 @@ export interface Header {
   /** Posts offered to the player, and setbacks that wait for their choice, ascending. */
   pendingOfferIds: Id[];
   pendingSetbackIds: Id[];
+  /** What has happened in their life and waits for their choice. */
+  pendingLifeIds: Id[];
   gameOver: boolean;
   /**
    * In the month in which the rules that keep the economy within bounds begin to come into a
@@ -480,6 +484,12 @@ export interface PersonView {
   origin: { family: FamilyKind; trade: Ability | null; place: string } | null;
   /** They have known the family of the player for years, who is the one looking: see `CharacterView.contacts`. */
   familyFriend?: true;
+  /** What they think of the player, who is the one looking; null for who does not know them, for the dead, for the player, and where relations do not count yet. */
+  opinion: OpinionView | null;
+  /** What the player may ask of them, or why not; empty where `opinion` would never be told. */
+  gestures: GestureView[];
+  /** What they owe the player; absent if nothing. */
+  owes?: LoanView[];
 }
 
 /** What somebody is to the person of the card; `relative`: of the same family, and nobody has said more. */
@@ -768,8 +778,13 @@ export interface NewsView {
   /** Of an acquisition. */
   acquirer: AcquirerView | null;
   data: Record<string, number | string>;
+  /** Of what is about the life of the player, whom it is about, as its words need them (`lifeCardText`); null for nobody. Absent for the rest. */
+  about?: LifePerson | null;
   concernsPlayer: boolean;
 }
+
+/** Somebody as the words of a life card need them. */
+export interface LifePerson { id: Id; firstName: string; lastName: string; sex: 'm' | 'f' }
 
 export interface OfferView {
   id: Id;
@@ -1040,6 +1055,9 @@ export interface CareerView {
    * without a paid post; null while a post pays in its place.
    */
   salaryM: { gross: Cents; net: Cents; generic: Cents | null };
+  /** The money they have lent, the first to come back first; and what takes their attention besides posts and studies. */
+  loans: LoanView[];
+  busy: BusyView[];
   warnings: CareerWarning[];
 }
 
@@ -1229,11 +1247,77 @@ export interface DecisionsView {
   setbacks: SetbackView[];
   /** The companies they lead that may be overtaken, by ascending id: how much to spend against it. */
   challenges: ChallengeView[];
+  /** What has happened in their life and waits for their choice. */
+  life: LifeCardView[];
   /** Whether time stops when a decision reaches the player, and from which stake. */
   autoPauseOnDecision: boolean;
   /** Whether it does for an offer of work. */
   pauseOnOffers: boolean;
+  /** Whether it does for what happens in their life. */
+  pauseOnLife: boolean;
   pauseThreshold: number;
+}
+
+export interface LifeCardView {
+  id: Id;
+  /** `LifeCardDef.id`: its words are `lifeCardText(defId, { person, company: company?.name ?? null })`. */
+  defId: string;
+  person: LifePerson | null;
+  company: { id: Id; name: string } | null;
+  openedIso: string;
+  deadlineIso: string;
+  daysLeft: number;
+  /** In the order in which they are shown, which says nothing of them; only those open to the player. */
+  options: LifeOptionView[];
+}
+
+export interface LifeOptionView {
+  /** The number to answer with, and that of its words. */
+  option: number;
+  /** The trait of the player that opens it; null for one that is open to all. */
+  trait: TraitId | null;
+  risk: RiskWord | 'sure';
+  /** What it costs however it ends, or what is lent and for how many months: what is shown is what is paid. */
+  money: { how: 'spend' | 'lend'; amount: Cents; months: number | null } | null;
+  attention: { points: number; months: number } | null;
+  /** They have not that much. */
+  block: 'insufficientCash' | null;
+}
+
+/** Money the player has lent: not among what they are worth. `person` is null if the world does not know who has it. */
+export interface LoanView { defId: string; option: number; person: LifePerson | null; companyName: string | null; sum: Cents; sinceIso: string; endIso: string }
+
+/** What takes their attention besides posts and studies, and until when; `defId` is null for something they have asked of `person`. */
+export interface BusyView { points: number; untilIso: string; defId: string | null; person: LifePerson | null }
+
+/** What somebody thinks of the player; the reasons add up to `value`, the weightiest first. A reason without a date is no fact, but who the two are. */
+export interface OpinionView {
+  value: number;
+  tie: { tie: Tie; sinceIso: string; teaches: Ability | null } | null;
+  reasons: { kind: NoteKind | 'character' | 'fame'; value: number; dateIso: string | null; companyName: string | null; /** Of an `event`, whose title says what it was. */ cardId: string | null }[];
+}
+
+/** As in `Gesture` (bonds.ts), with the name of who would introduce the player. */
+export interface GestureView extends Omit<Gesture, 'via'> { via: PersonName | null }
+
+export type PeopleGroup = 'all' | 'friends' | 'rivals' | 'mentors' | 'colleagues' | 'contacts' | 'family';
+export type PeopleSort = 'opinion' | 'name' | 'known';
+
+/** Whom the player knows, living. */
+export interface PeopleView {
+  total: number;
+  /** How many of each group. */
+  counts: Record<PeopleGroup, number>;
+  rows: {
+    person: PersonRef; age: number; post: CandidateView['post'];
+    /** Null for who has no opinion of the player yet. */
+    opinion: number | null;
+    /** The first reason, as in `OpinionView`; null without any. */
+    reason: OpinionView['reasons'][number] | null;
+    tie: Tie | 'relative' | 'partnerInBusiness' | null;
+    /** The day they met. */
+    metIso: string;
+  }[];
 }
 
 /** Who bears a name from a file of the player's: it never changes during a game. */

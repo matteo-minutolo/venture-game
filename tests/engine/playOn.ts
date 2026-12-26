@@ -18,6 +18,7 @@ const ADDED: Record<number, { world: string[]; player: string[] }> = {
   9: { world: ['nextWorkId', 'setbacks'], player: ['jobOffers', 'applications', 'delegated'] },
   // `worked` came while version 10 was not published yet, after its first save was taken.
   11: { world: ['bonds'], player: ['knownTraits', 'worked'] },
+  12: { world: [], player: ['lifeCards', 'lifeLast', 'favours', 'lifeLoans', 'lifeBusy'] },
 };
 
 /**
@@ -45,6 +46,8 @@ export const fingerprintOf8 = (w: World): string => fingerprintOf(8, w);
 export const fingerprintOf9 = (w: World): string => fingerprintOf(9, w);
 /** What versions 9 and 10 have of the world is the same; of founded companies the player has a record only once there is one. */
 export const fingerprintOf10 = (w: World): string => fingerprintOf(10, w);
+
+export const fingerprintOf11 = (w: World): string => fingerprintOf(11, w);
 
 /** What the player does on the nth day; the answers are part of what is compared. */
 function movesOf(w: World, n: number): Command[] {
@@ -89,6 +92,15 @@ export function founderMovesOf(w: World, n: number): Command[] {
     if (n === 60) moves.push({ c: 'setLogo', companyId: id, logo: null });
     if (n === 600) moves.push({ c: 'closeCompany', companyId: id });
   }
+  return moves;
+}
+
+/** What a player with a character does on the nth day, besides all that: leaves a course and starts another. */
+export function characterMovesOf(w: World, n: number): Command[] {
+  const moves = founderMovesOf(w, n);
+  if (n === 150) moves.push({ c: 'leaveCourse' });
+  const [course] = w.pack.params.study.courses;
+  if (n === 200) moves.push({ c: 'startCourse', courseId: course!.id, ability: 'product', sectorId: null, cost: course!.cost, part: 1, raises: false });
   return moves;
 }
 

@@ -19,6 +19,7 @@ import { addRole, clearCompanyRoles, rolesOf } from './roles';
 import { tellOfferLost } from './purchases';
 import { mineIs } from './red';
 import { isSpared, noteSavingVote, voidRoundsOf } from './rounds';
+import { closeLifeOf } from './lifeEvents';
 import { closeSetbacksOf } from './setbacks';
 import { forgetStory, recordStory } from './story';
 import { onBankruptcy } from './success';
@@ -378,6 +379,7 @@ export function endCompany(
   }
   closeJobsOf(w, { companyId, fate });
   closeSetbacksOf(w, { companyId });
+  closeLifeOf(w, { companyId });
   cancelPendingOn(w, companyId);
   tellOfferLost(w, companyId);
   voidMotionsOf(w, companyId);

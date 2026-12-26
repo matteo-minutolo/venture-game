@@ -2,7 +2,9 @@
 import { acceptBid, refuseBid } from './bids';
 import { syncBoard } from './board';
 import { putInOrder, putItemOff, runForChair, stepDown } from './chair';
+import { carryOutGesture } from './bonds';
 import { chooseCharacter } from './creation';
+import { answerLife, tidyLife } from './lifeEvents';
 import { carryOutFounding } from './founding';
 import { companiesWithAVote, isBoardVoting, refreshAttention } from './governance';
 import { carryOutJob, retakeSeat, tidyJobs } from './jobs';
@@ -24,6 +26,7 @@ export function tidyWork(w: World): void {
   tidyJobs(w);
   tidyMandates(w);
   tidySetbacks(w);
+  tidyLife(w);
 }
 
 /** The boards that are voting on an item now, among those of the companies the player holds or sits in; ascending. */
@@ -131,6 +134,14 @@ function carryOut(w: World, cmd: Command): CommandResult {
       return carryOutStudy(w, id, cmd);
     case 'chooseCharacter':
       return chooseCharacter(w, id, cmd);
+    case 'answerLife':
+      return answerLife(w, id, cmd);
+    case 'approach':
+      return carryOutGesture(w, id, cmd);
+    case 'setLifePause':
+      if (typeof cmd.on !== 'boolean') return refuse('notAllowed');
+      w.settings.pauseOnLife = cmd.on;
+      return OK;
     case 'deferItem':
       return putItemOff(w, id, cmd.motionId);
     case 'orderItems':

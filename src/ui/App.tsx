@@ -11,6 +11,8 @@ import { Character } from './screens/Character';
 import { CompanyPage } from './screens/CompanyPage';
 import { Decisions } from './screens/Decisions';
 import { Deals } from './screens/Deals';
+import { Group } from './screens/Group';
+import { FoundHolding } from './screens/FoundHolding';
 import { GameOver } from './screens/GameOver';
 import { Market } from './screens/Market';
 import { FoundCompany } from './screens/FoundCompany';
@@ -64,6 +66,8 @@ function CrashNotice({ error }: { error: string }) {
 
 const Found = () => <FoundCompany found={useStore((s) => s.found)} />;
 
+const NewHolding = () => <FoundHolding found={useStore((s) => s.found)} />;
+
 function CurrentScreen() {
   const screen = useStore((s) => s.screen);
   const { companyId, personId } = useStore((s) => s.params);
@@ -88,6 +92,10 @@ function CurrentScreen() {
       return <People />;
     case 'family':
       return <Family key={personId} treeOf={personId} />;
+    case 'group':
+      return <Group key={companyId} at={companyId} />;
+    case 'foundHolding':
+      return <NewHolding />;
     case 'found':
       return <Found />;
     case 'news':

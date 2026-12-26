@@ -33,7 +33,7 @@ export type { Refusal } from './refusals';
 
 export type Screen =
   | 'title' | 'newGame' | 'overview' | 'portfolio' | 'market' | 'company' | 'deals' | 'decisions'
-  | 'news' | 'sectors' | 'rankings' | 'character' | 'career' | 'found' | 'games' | 'person' | 'people' | 'family';
+  | 'news' | 'sectors' | 'rankings' | 'character' | 'career' | 'found' | 'games' | 'person' | 'people' | 'family' | 'group' | 'foundHolding';
 
 /** What the list of operations can show. */
 export type DealsTab = 'rounds' | 'subscriptions' | 'offers' | 'received' | 'listings';
@@ -139,7 +139,7 @@ export type Done =
   | { kind: 'done'; text: string };
 
 /** What founds a company, and how that went. */
-export type FoundCommand = Extract<Command, { c: 'foundCompany' }>;
+export type FoundCommand = Extract<Command, { c: 'foundCompany' | 'foundHolding' }>;
 export type Founded = { companyId: Id } | { refusal: Refusal };
 
 /** What draws the marks of the companies of the running game. */
@@ -354,6 +354,8 @@ const PATHS: Record<Screen, string> = {
   person: 'persona',
   people: 'persone',
   family: 'famiglia',
+  group: 'gruppo',
+  foundHolding: 'fonda-holding',
 };
 
 /** The address of a screen. Only for show: after a reload the player starts from the list of games. */

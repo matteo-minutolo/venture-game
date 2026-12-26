@@ -974,6 +974,7 @@ export const it = {
   nav: {
     label: 'Sezioni',
     overview: 'Panoramica',
+    group: 'Gruppo',
     portfolio: 'Portafoglio',
     deals: 'Operazioni',
     /** What the number next to it counts. */

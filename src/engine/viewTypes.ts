@@ -1567,11 +1567,24 @@ export interface GroupNode {
   /** What part of its votes who is at the top decides on, and what part of its money comes to them, 0..1. */
   votes: number;
   money: number;
+  /** What part of its money comes to whoever asks, by all the ways there are to it, those outside the group too; 0 for whoever has none. */
+  mine: number;
+  /** Who decides for it, a person or a fund; null if nobody has more than half, or its holders disagree. `isMine`: it is whoever asks. */
+  decides: HolderRef | null;
+  isMine: boolean;
+  /** Who has a part of it from outside the group, largest first: who is at the top is among those of the first holding. */
+  others: (HolderRef & { part: number })[];
   /** Of all of it: for a holding what it goes for, and what there is under it. */
   value: Estimate;
   through: Estimate | null;
+  /** What is in its cash; null for who may not read its accounts. */
+  cash: Estimate | null;
   /** What it has paid all its holders in the last twelve months; null for who may not read its accounts. */
   dividendY: Cents | null;
+  /** Of a euro that it pays out, what is left to whoever asks once every level has paid its tax, and they theirs, 0..1. */
+  arrives: number;
+  /** What it costs a year for being a holding, by itself and for the companies under it; null for one that works. */
+  costY: Cents | null;
   listed: boolean;
   /** Since when nobody decides for it; null if somebody does. */
   blockedSinceIso: string | null;
@@ -1582,7 +1595,7 @@ export interface GroupLink { ownerId: Id; companyId: Id; shares: number; part: n
  * The group a company is of: from its highest holding down, whoever has it. `voice`: who decides for all of it; null if nobody does. Nodes by level and then id, with
  * `rootId` first; links by owner and then company.
  */
-export interface GroupView { voice: HolderRef | null; rootId: Id; nodes: GroupNode[]; links: GroupLink[] }
+export interface GroupView { voice: HolderRef | null; /** Who asks, if they play. */ meId: Id | null; rootId: Id; nodes: GroupNode[]; links: GroupLink[] }
 
 export interface HolderRef { id: Id; name: string; kind: string }
 /** One way in which somebody at the top, a person, a fund or the public, has a part of a company through holdings: from them down, the company left out. */
@@ -1616,25 +1629,37 @@ export interface HoldingTermsView {
   /** A year, with the companies chosen: for itself and for each. */
   costY: Cents;
   perCompanyY: Cents;
+  /** With no company in it: each that goes in asks for `perCompanyY` more. */
   leastCapital: Cents;
   attention: number;
-  /** What they have and may put in it, or why not; `perShare` is the middle of what anybody can tell. */
-  companies: { companyId: Id; name: string; shares: number; perShare: Cents; block: ErrorCode | null }[];
+  maxLevels: number;
+  /** The part that each level leaves in tax of the dividends that reach it. */
+  dividendTax: number;
+  /** What the player has in cash. */
+  cash: Cents;
+  /** What they have and may put in it, or why not; `perShare` is the middle of what anybody can tell, `part` how much of the company the shares are and `cost` what they were paid. */
+  companies: { companyId: Id; name: string; isHolding: boolean; shares: number; part: number; perShare: Cents; cost: Cents; block: ErrorCode | null }[];
+  /** By how much a holding goes for less than what there is in it: with one level and nothing against it, and at the most. */
+  discount: { least: number; most: number };
 }
 
 /** The group before and after what the player is about to do, and what it costs: nothing is done by asking. */
 export interface GroupPreview {
   refusal: ErrorCode | null;
+  /** All that the player has part of or decides for that the change touches, as one. */
   before: GroupView | null;
   after: GroupView | null;
-  /** The terms to be confirmed: `newShares` of `contribute`. */
+  /** The terms to be confirmed: `newShares` of `contribute` and of `askToJoin`. */
   newShares: number | null;
+  /** What comes to the player in cash, or goes if below zero, before tax and fees. */
+  cash: Cents;
   fees: Cents;
+  /** Due now, by the player and their holdings. */
   tax: Cents;
   /** Tax put off, which stays on the shares. */
   taxPutOff: Cents;
   worthBefore: Estimate;
   worthAfter: Estimate;
-  /** Who must say yes besides the player. */
-  asks: 'nobody' | 'board' | 'others' | 'twoThirds';
+  /** The holdings whose others must say yes besides the player, in the order in which they are asked. `both`: two thirds of all, and more than half of those that are not who decides. */
+  asks: { holdingId: Id; name: string; rule: 'twoThirds' | 'both' }[];
 }

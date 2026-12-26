@@ -8,6 +8,12 @@ export function groupView(w: World, obs: Id, companyId: Id): GroupView | null {
   return null;
 }
 
+/** Every group the player has a part of, or decides for: these first, and then by what is theirs. STUB of Task H8: none. */
+export function groupsView(w: World, obs: Id): GroupView[] {
+  void [w, obs];
+  return [];
+}
+
 /** What the page of a holding has besides; null for a company that works. STUB of Task H8: null, and the page is that of any company. */
 export function holdingView(w: World, obs: Id, c: Company): HoldingView | null {
   void [w, obs, c];

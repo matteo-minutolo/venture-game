@@ -120,7 +120,7 @@ describe('what the views say of a character', () => {
     const me = w.playerId!;
     expect(careerView(w, me)!.study).toBeNull();
     w.persons[me]!.study = { courseId: 'breve', ability: 'finance', sectorId: null, from: w.day, until: w.day + 90 };
-    expect(careerView(w, me)!.study).toMatchObject({ courseId: 'breve', ability: 'finance', sectorId: null, attention: 10 });
+    expect(careerView(w, me)!.study).toMatchObject({ courseId: 'breve', ability: 'finance', sectorId: null, attention: w.pack.params.study.courses[0]!.attention });
   });
 });
 

@@ -8,9 +8,33 @@ import { leader, pairs, PLAIN, playedBy, quietly } from './characters';
 import type { FounderRule } from './founders';
 import { against, headOfThree, playFounders } from './foundlife';
 import type { FounderGame } from './foundlife';
-import { careful, soakSeeds } from './players';
+import { game } from './games';
+import { lab, setsOf } from './leadership';
+import { careful, median, soakSeeds } from './players';
 
 const LONG = 3_000_000;
+
+it('whoever leads a company is worth to it, for their character alone, no more than a twelfth for one trait and a fifth for any four', () => {
+  const worlds = soakSeeds(6).map((seed) => game(`traits.test.ts of who leads, seed ${seed}`, () => {
+    const { of, pairs: all, companies } = lab(seed);
+    const alone = Object.fromEntries(all.flat().map((id) => [id, of([id]).total]));
+    return { all, alone, companies };
+  }) ?? []).flat();
+  if (worlds.length === 0) return;
+  const middle = (id: string) => median(worlds.map(({ alone }) => alone[id]!));
+  const alone = Object.fromEntries(worlds[0]!.all.flat().map((id) => [id, middle(id)]));
+  console.log('worth to a company in five years, each trait of who leads:', Object.entries(alone).map(([id, x]) => `${id} ${x.toFixed(3)}`).join(', '));
+  expect(Math.max(...Object.values(alone))).toBeLessThanOrEqual(1.08);
+  // The best and the worst that anybody could put together, tried as they are: what they are worth one by one does not say it all.
+  const sets = setsOf(4, worlds[0]!.all, alone);
+  for (const set of [...sets.slice(0, 5), ...sets.slice(-5)]) {
+    const played = soakSeeds(6).flatMap((seed) => game(`traits.test.ts of who leads with ${set.join('+')}, seed ${seed}`, () => lab(seed).of(set).total) ?? []);
+    if (played.length === 0) continue;
+    console.log(`worth to a company in five years, ${set.join('+')}:`, played.map((x) => x.toFixed(2)).join(' '));
+    expect(median(played)).toBeLessThanOrEqual(1.2);
+    expect(median(played)).toBeGreaterThanOrEqual(0.85);
+  }
+}, LONG);
 const SEEDS = 30, YEARS = 5;
 
 type Life = 'at the head of companies' | 'among investments';

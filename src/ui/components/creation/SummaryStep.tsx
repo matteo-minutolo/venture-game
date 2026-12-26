@@ -5,6 +5,7 @@ import { creation } from '../../../i18n/creation';
 import { fmtMoney, fmtNumber } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { myTraitText } from '../../../i18n/myTraits';
+import { parentsOf } from '../../../worker/starts';
 import { Stars } from '../Stars';
 import type { Choice, Step } from './draft';
 import { studiesText } from './problems';
@@ -83,7 +84,7 @@ export function SummaryStep({ choice, preview, onGo }: { choice: Choice; preview
           <h3>{t.people}</h3>
           <div className="summary-people">
             <Figures n={2} />
-            <p><strong>{t.parents}</strong><span className="quiet">{t.parentsHelp}</span></p>
+            <p><strong>{t.parents}</strong><span className="quiet">{{ alive: t.parentsHelp, maybe: t.parentsMaybe, gone: t.parentsGone }[parentsOf(age)]}</span></p>
           </div>
           {contacts === 0 ? <p className="quiet">{t.noContacts}</p> : (
             <div className="summary-people">

@@ -13,6 +13,7 @@ import { useSimQuery } from '../useSimQuery';
 import { MarkedLink } from './CompanyMark';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
+import { TraitSaid } from './person/TraitSaid';
 import { TraitMark } from './creation/marks';
 import { Panel } from './Panel';
 import { daysLeft } from './RoundTerms';
@@ -228,6 +229,7 @@ function Outcome({ news, showCompany, isNew }: { news: NewsView; showCompany: bo
             <span className="quiet">{fill(t.by[by], { option: chosen.label })}</span> {chosen.good !== '' && chosen[result]}
           </p>
         )}
+        <TraitSaid marks={news.marks} which={news.id} around={{ ended: result }} />
       </div>
     </li>
   );

@@ -4,7 +4,7 @@ import type { StudyBlock } from '../engine/types';
 const courses: Record<string, { name: string; what: string }> = {
   breve: { name: 'Corso breve', what: 'Tre mesi per imparare le basi di una materia.' },
   specializzazione: { name: 'Specializzazione', what: 'Nove mesi per approfondire una materia.' },
-  master: { name: 'Master', what: 'Un anno e mezzo impegnativo, in cui impari molto.' },
+  master: { name: 'Master', what: 'Un anno e mezzo impegnativo, per andare a fondo in una materia.' },
   serale: { name: 'Laurea serale', what: 'Tre anni di lezioni la sera: alla fine hai un titolo di studio più alto.' },
   coach: { name: 'Coach personale', what: 'Sei mesi con chi ti insegna a guidare le persone.' },
   settore: { name: 'Scuola di settore', what: 'Quattro mesi dentro un settore: contano come un anno di esperienza se ci fondi un’azienda.' },
@@ -47,11 +47,18 @@ export const study = {
   free: 'gratis',
   today: 'Oggi in {ability}',
   lesson: {
-    whole: 'Impari tutto quello che può insegnarti.',
+    /** What it would leave them today, about. */
+    half: 'Impareresti molto: circa mezza stella, o di più.',
+    less: 'Impareresti qualcosa: meno di mezza stella.',
+    little: 'Impareresti pochissimo.',
+    nearLimit: 'Sei già quasi al tuo limite: impareresti pochissimo.',
     /** Because it has been done before; because of the age; for both. */
-    again: 'L’hai già seguito: stavolta impari la metà.',
+    again: 'L’hai già seguito: stavolta insegna la metà.',
     late: 'Alla tua età un corso insegna la metà.',
-    both: 'L’hai già seguito, e alla tua età un corso insegna meno: impari un quarto.',
+    both: 'L’hai già seguito, e alla tua età un corso insegna meno: stavolta insegna un quarto.',
+    /** With the name of the trait, said only where it changes the lesson. It is in what comes before. */
+    quick: 'Da {name} impari più in fretta di altri: è già contato.',
+    slow: 'Da {name} impari più piano di altri: è già contato.',
   },
   raises: 'Può anche spostare un po’ più in là il limite a cui puoi arrivare. È uno dei {most} miglioramenti così che si possono avere in una vita, e per {years} anni non ne avrai altri: né da un corso, né da un successo.',
   raised: { one: 'Finora ne hai avuto uno.', many: 'Finora ne hai avuti {n}.' },

@@ -2,7 +2,9 @@
 /** The character of people on the screens: only what is known, in words that say what it is worth to the player, and nothing that is not so. */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import type { Lever } from '../../src/engine/characterPack';
 import { bornLook } from '../../src/engine/looks';
+import { pairsToChoose } from '../../src/engine/traits';
 import { ABILITIES } from '../../src/engine/types';
 import type { PersonView, RulesView } from '../../src/engine/viewTypes';
 import { it as text } from '../../src/i18n/it';
@@ -19,6 +21,7 @@ import { useStore } from '../../src/ui/store';
 import type { KnownFace, WorkNews } from '../../src/ui/store';
 import { forgetRemembered } from '../../src/ui/useRemembered';
 import { TRAITS } from '../../src/worker/starts';
+import { withPlayer } from '../engine/helpers';
 import { answerAll, character, fakeClient, news, RULES, settle } from './helpers';
 import { CHARACTER_TO_CHOOSE, CHARACTER_WITH_CONTACTS, MYSELF_WITH_ORIGIN, PERSON_WITH_TRAITS } from './samples/traits';
 
@@ -62,10 +65,42 @@ describe('the words', () => {
       const { good, bad } = traitText(id, 'm', 'player')!;
       expect(abilitiesIn(`${good} ${bad}`), id).toEqual([]);
     }
-    for (const [one, other] of CHARACTER_TO_CHOOSE.choose!.pairs) {
-      for (const id of [one, other].filter((id) => !['prudente', 'temerario', 'leale', 'spregiudicato'].includes(id))) {
-        const { good, bad } = myTraitText(id, 'm', 'player')!;
-        expect(abilitiesIn(`${good} ${bad}`), id).toEqual([]);
+    const old = withPlayer('medium');
+    old.pack.params.traits.reach = 'player';
+    const pairs = pairsToChoose(old);
+    expect(pairs.length).toBeGreaterThan(5);
+    for (const id of pairs.flat()) {
+      const { good, bad } = myTraitText(id, 'm', 'player')!;
+      expect(abilitiesIn(`${good} ${bad}`), id).toEqual([]);
+    }
+    // Nor is a choice shown here that the game would not offer.
+    for (const pair of CHARACTER_TO_CHOOSE.choose!.pairs) expect(pairs).toContainEqual(pair);
+  });
+
+  /** What the words name for each thing that a trait of the player moves. */
+  const NAMED: Partial<Record<Lever, RegExp>> = {
+    risk: /imprevisto/, patience: /risposte|prezzo/, bargain: /prezzo/, learning: /[Ii]mpari/, fameUp: /fama/, fameDown: /fama/, youngGrowth: /aziende giovani/,
+    costs: /spendono/, product: /prodotto/, team: /squadra|vuoti|manca/, attention: /incarichi/, loyalty: /squadra/, warmth: /soci|squadra/,
+  };
+
+  test('to the player tell everything that the trait moves, in new games and in those begun before traits', () => {
+    for (const { id, levers } of TRAITS) {
+      for (const reach of ['world', 'player'] as const) {
+        const { good, bad } = myTraitText(id, 'm', reach)!;
+        for (const lever of Object.keys(levers) as Lever[]) {
+          // How fast somebody learns is nothing where abilities stand still, as in most of those games.
+          if (NAMED[lever] === undefined || (reach === 'player' && lever === 'learning')) continue;
+          expect(`${good} ${bad}`, `${id} ${lever} ${reach}`).toMatch(NAMED[lever]);
+        }
+      }
+    }
+  });
+
+  test('of others never speak of the player, but where they say what it means for them', () => {
+    for (const { id } of TRAITS) {
+      for (const reach of ['world', 'player'] as const) {
+        const { good, bad } = traitText(id, 'm', reach)!;
+        expect(`${good} ${bad}`, id).not.toMatch(/\b(tu|sei|ti|te)\b/);
       }
     }
   });
@@ -89,7 +124,7 @@ describe('on the card of a person', () => {
   test('to the player it is said as «tu», with no «per te», and where they come from', () => {
     const panel = shown(MYSELF_WITH_ORIGIN);
     expect(panel.getByRole('heading').textContent).toBe('Il tuo carattere');
-    expect(plain(screen.getByTestId('person-traits'))).toContain('Sei più forte in Finanza.');
+    expect(plain(screen.getByTestId('person-traits'))).toContain('sei più forte in Finanza.');
     expect(panel.queryByText('Per te', { exact: false })).toBeNull();
     expect(screen.getByTestId('person-origin').textContent).toBe('Vieni da: Emilia-Romagna. Famiglia: imprenditori locali. Mestiere imparato in casa: Finanza.');
   });

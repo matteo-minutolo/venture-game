@@ -141,5 +141,5 @@ test('in a hurry: from the world to the game in one press, and the card seen bef
   const after = await stars('[data-testid=abilities]');
   expect([...after].sort()).toEqual(before.slice(0, 5).sort());
   // Two parents, with a face.
-  await expect(page.getByTestId('person-relatives').getByText('genitore')).toHaveCount(2);
+  for (const tie of ['madre', 'padre']) await expect(page.getByTestId('person-relatives').getByText(tie)).toHaveCount(1);
 });

@@ -35,6 +35,11 @@ export const PLACES: readonly string[] = creation.places;
 export const { schools: SCHOOLS, families: FAMILIES, traits: HOW_MANY_TRAITS } = creation;
 /** Of a player at the start; the engine refuses any other. */
 export const AGE = { min: creation.age[0], max: creation.age[1] };
+/** Whether the parents of somebody of that age are alive on the first day: how much older they are is drawn with the world. */
+export function parentsOf(age: number): 'alive' | 'maybe' | 'gone' {
+  const { olderBy: [least, most], rememberedFrom } = creation.parents;
+  return age + most < rememberedFrom ? 'alive' : age + least >= rememberedFrom ? 'gone' : 'maybe';
+}
 /** The most characters of a first name, and of a surname. */
 export { NAME_LENGTH };
 /** The character written for each ready start, grown up; the face is another each time. */

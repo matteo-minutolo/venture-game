@@ -93,7 +93,6 @@ export function Creation({ kept, world, isStarting, failure, onStart }: Props) {
             <h2 ref={heading} tabIndex={-1}>{t.titles[step]}</h2>
             <p className="quiet">{t.leads[step]}</p>
           </div>
-          <button type="button" className="control small" disabled={draft.past.length === 0 || isStarting} title={t.undoHelp} onClick={undo}>{t.undo}</button>
         </div>
         <div className="creation-scroll" ref={place}>
           {step === 0 && <WhoStep draft={draft} choose={choose} onPage={(page) => set({ page })} />}
@@ -113,6 +112,8 @@ export function Creation({ kept, world, isStarting, failure, onStart }: Props) {
             )}
           </div>
         )}
+        {/* Seen beside the title, but after the choices for who goes by keyboard: a hurried Enter must not take one back. */}
+        <button type="button" className="control small creation-undo" disabled={draft.past.length === 0 || isStarting} title={t.undoHelp} onClick={undo}>{t.undo}</button>
         <footer className="creation-foot">
           {step > 0 && <button type="button" className="control" disabled={isStarting} onClick={() => open((step - 1) as Step)}>{t.back}</button>}
           <span />

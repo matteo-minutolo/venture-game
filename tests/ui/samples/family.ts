@@ -27,7 +27,7 @@ export const FAMILY: FamilyView = {
   name: 'Bruni', courtship: null,
   spouse: {
     person: BRUNO, age: 41, sinceIso: '2031-06-14', closeness: 'cold', gestures: GESTURES, coldUntilIso: '2042-02-01',
-    separation: { grown: 400_000_00, settlement: 100_000_00, cash: 60_000_00, esteem: -30, shares: [{ companyId: 20, companyName: 'Alfa', shares: 400, value: 40_000_00 }] },
+    separation: { grown: 400_000_00, settlement: 100_000_00, cash: 60_000_00, esteem: -30, hasChildren: true, shares: [{ companyId: 20, companyName: 'Alfa', shares: 400, value: 40_000_00 }] },
   },
   children: [
     {
@@ -90,7 +90,7 @@ export const PLACES: PlacesView = {
     { post: { companyId: 20, kind: 'cLevel', area: 'finance' }, payM: 5_200_00, isEarly: false, isVoted: false, companyName: 'Alfa' },
     { post: { companyId: 20, kind: 'ceo', area: null }, payM: 8_000_00, isEarly: true, isVoted: true, companyName: 'Alfa' },
   ],
-  tooGoodFor: [{ companyId: 21, companyName: 'Beta' }],
+  tooGoodFor: [{ post: { companyId: 21, kind: 'cLevel', area: 'finance' }, companyName: 'Beta' }],
 };
 
 const node = (who: LifePerson, relation: TreeNode['relation'], generation: number, more: Partial<TreeNode> = {}): TreeNode => ({

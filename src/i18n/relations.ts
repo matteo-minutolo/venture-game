@@ -19,10 +19,10 @@ const reasons: Record<NoteKind | 'fame' | 'kin', string> = {
   savedCompany: 'Hai messo soldi nella sua azienda quando servivano', hired: 'Da te ha avuto un incarico', dismissed: 'Per causa tua ha perso un incarico',
   gaveShares: 'Da te ha avuto quote di un’azienda', fairDeal: 'Negli affari sei stato generoso sul prezzo', hardDeal: 'Negli affari hai tirato troppo sul prezzo', pushedOut: 'Per causa tua ha perso la sua azienda',
   madeRich: 'Con te ha guadagnato molto', lostMoney: 'Con te ha perso soldi', keptWord: 'Hai mantenuto la parola', brokeWord: 'Non hai mantenuto la parola', timeTogether: 'Avete passato del tempo insieme',
-  madePeace: 'Avete fatto pace', event: 'Qualcosa che vi è successo', marriedIn: 'Con un matrimonio siete diventati parenti', left: 'Vi siete separati',
+  madePeace: 'Avete fatto pace', event: 'Più cose che vi sono successe', marriedIn: 'Con un matrimonio siete diventati parenti', left: 'Vi siete separati',
   wishDenied: 'Hai deciso contro quello che voleva per sé', wishHelped: 'Hai favorito quello che voleva per sé', passedOver: 'Hai messo un tuo parente al posto che poteva essere suo', fame: 'La tua fama',
 };
-/** Of an `event` the title of its card says it, where there is one; of character no more than this is told. */
+/** Of an `event` the title of its card says it, where there is one: where there is none, the memory of more than one has become a single one (`folded`, bonds.ts); of character no more than this is told. */
 export const reasonText = ({ kind, value, cardId }: OpinionView['reasons'][number], titleOf: (cardId: string) => string | null): string =>
   (kind === 'character' ? (value < 0 ? 'Per carattere non vi prendete' : 'Per carattere vi prendete') : (cardId === null ? null : titleOf(cardId)) ?? reasons[kind]);
 
@@ -30,9 +30,11 @@ export const reasonText = ({ kind, value, cardId }: OpinionView['reasons'][numbe
 const near: readonly (readonly [from: number, words: string])[] = [
   [40, 'Ti vuole un gran bene'], [0, 'Ti vuole bene'], [-20, 'Ti vuole bene, ma fra voi c’è un po’ di distanza'], [-50, 'Ce l’ha con te'], [-Infinity, 'Con te non vuole più parlare'],
 ];
+/** Of who one is only courting: nobody loves on the first day. */
+const courting: typeof near = [[40, 'Ti vuole bene'], [0, 'Sta bene con te'], [-20, 'Ha ancora qualche dubbio su di te'], [-Infinity, 'Fra voi qualcosa non va']];
 const NEAR: readonly (Relation | undefined)[] = ['parent', 'child', 'spouse', 'sibling', 'grandparent', 'grandchild', 'stepChild', 'stepParent'];
-export const moodText = (value: number, mood: keyof typeof opinion.words, relation: Relation | undefined): string =>
-  (NEAR.includes(relation) ? near.find(([from]) => value >= from)![1] : opinion.words[mood]);
+export const moodText = (value: number, mood: keyof typeof opinion.words, relation: Relation | 'courted' | undefined): string =>
+  (relation === 'courted' ? courting.find(([from]) => value >= from)![1] : NEAR.includes(relation) ? near.find(([from]) => value >= from)![1] : opinion.words[mood]);
 
 /** What the two have lived together. */
 export const moments = { title: 'Momenti insieme', unanswered: 'Quella volta non hai risposto.' };

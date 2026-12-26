@@ -1,5 +1,5 @@
 /** Where the player may give a post to a relative who is grown, on what terms, and what it brings. */
-import type { Id } from '../../../engine/types';
+import type { Id, PostRef } from '../../../engine/types';
 import type { PlacesView } from '../../../engine/viewTypes';
 import { familyPage } from '../../../i18n/familyPage';
 import { fmtNames, fmtPay } from '../../../i18n/format';
@@ -13,6 +13,7 @@ import './family.css';
 
 const w = familyPage.work;
 const lower = (text: string) => text.toLocaleLowerCase('it');
+const roleOf = ({ kind, area }: PostRef) => (area === null ? it.roleKind[kind] : `${it.roleKind[kind]}, ${lower(it.career.ability[area])}`);
 
 /** `isAlone`: on a card of their own, where nothing is said if there is no post to give. */
 export function Work({ personId, say, isAlone = false }: { personId: Id; say(text: string): void; isAlone?: boolean }) {
@@ -24,10 +25,10 @@ export function Work({ personId, say, isAlone = false }: { personId: Id; say(tex
     <section className="family-part" data-testid="family-work">
       <h3>{w.title}</h3>
       {(offers.length > 0 || tooGoodFor.length === 0) && <p className="quiet">{offers.length === 0 ? w.none : w.lead}</p>}
-      {tooGoodFor.length > 0 && <p>{fill(w.tooGood, { name: person.firstName, companies: fmtNames(tooGoodFor.map(({ companyName }) => companyName)) })}</p>}
+      {tooGoodFor.length > 0 && <p>{fill(w.tooGood, { name: person.firstName, posts: fmtNames(tooGoodFor.map(({ post, companyName }) => fill(w.tooGoodPost, { role: post.area === null ? it.roleKind.ceo : it.execArea[post.area], company: companyName }))) })}</p>}
       <ul className="family-lines">
         {offers.map(({ post, payM, isEarly, isVoted, isUnwanted, companyName }) => {
-          const role = post.area === null ? it.roleKind[post.kind] : `${it.roleKind[post.kind]}, ${lower(it.career.ability[post.area])}`;
+          const role = roleOf(post);
           const notes = [...(isEarly ? [w.early] : []), ...(isUnwanted === true ? [w.unwanted] : []), ...(isVoted ? [w.voted] : [])].join(' ');
           return (
             <li key={`${post.companyId} ${post.kind} ${post.area}`}>

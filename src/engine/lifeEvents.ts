@@ -5,7 +5,7 @@
  * neither a random number nor an id of the world, and are the same after a reload. Who may be in a card is in lifeFits.ts. In a game begun before characters nothing comes until the player has chosen one.
  */
 import { learn } from './abilities';
-import { note, seenFeeling, setTie } from './bonds';
+import { MOST_WEIGHT, note, seenFeeling, setTie } from './bonds';
 import { addMonths, ymd } from './calendar';
 import { meet } from './careers';
 import { formTrait } from './children';
@@ -360,6 +360,9 @@ function takeAndTell(w: World, about: Pick<LifeCard, 'defId' | 'personId' | 'com
     ...ABILITIES.flatMap((ability, i) => (now.abilities[i] === before.abilities[i] ? [] : [`learn:${ability}:${now.abilities[i]! - before.abilities[i]!}`])),
     ...now.traits.filter((trait) => !before.traits.includes(trait)).map((trait) => `trait:${trait}`),
   ];
+  // They think as well of the player as anybody can: otherwise it would look as if nothing had come of it.
+  const gain = effects.reduce((sum, e) => (e.k === 'opinion' ? sum + e.delta : sum), 0);
+  if (about.personId !== null && gain > 0 && before.esteem >= MOST_WEIGHT && now.esteem >= MOST_WEIGHT) changed.unshift('full');
   if (changed.length > 0) entry.data.changed = changed.join(',');
 }
 

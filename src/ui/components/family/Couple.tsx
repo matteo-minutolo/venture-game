@@ -88,7 +88,7 @@ function PartDialog({ spouse: { person, separation }, mySex, onCancel, onDone }:
   const byId = new Map(separation.shares.map((one) => [one.companyId, one]));
   return (
     <Dialog
-      title={fill(p.title, { name })} text={fill(p.text, { name: nameOf(person) })} note={fill(p.note, { name })} action={p.open}
+      title={fill(p.title, { name })} text={fill(p.text, { name: nameOf(person) })} note={[fill(p.note, { name }), separation.hasChildren && p.noteChildren].filter(Boolean).join(' ')} action={p.open}
       facts={[
         { label: fill(p.esteem, { name }), value: fill(p.esteemBy, { n: fmtNumber(Math.abs(separation.esteem)) }) },
         { label: p.grown, value: fmtMoney(separation.grown) }, { label: fill(p.settlement, { name }), value: fmtMoney(separation.settlement) },

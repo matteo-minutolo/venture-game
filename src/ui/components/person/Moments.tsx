@@ -5,11 +5,13 @@ import { dayText, moments as t } from '../../../i18n/relations';
 
 type Who = Pick<LifePerson, 'firstName' | 'lastName' | 'sex'>;
 
-/** Its title, and what is said beside it; null for a card without words. */
+/** Its title, and how it ended; null for a card without words. */
 function wordsOf(moment: MomentView, person: Who): { title: string; said: string | undefined } | null {
   if ('day' in moment) return dayText(moment, person);
   const words = lifeCardText(moment.cardId, { person, company: moment.companyName });
-  return words === null ? null : { title: words.title, said: moment.mine ? words.options[moment.option]?.label : t.unanswered };
+  if (words === null) return null;
+  const ending = words.options[moment.option]?.[moment.result];
+  return { title: words.title, said: moment.mine ? ending : [t.unanswered, ending].filter(Boolean).join(' ') };
 }
 
 export function MomentList({ person, moments }: { person: Who; moments: readonly MomentView[] }) {

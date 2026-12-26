@@ -121,7 +121,7 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
         <>
           {courtship !== null && spouse === null && <Wedding courtship={courtship} mySex={me.sex} say={say} />}
           <Together couple={partner} mySex={me.sex} isWed={spouse !== null} say={say} />
-          <Feels person={partner.person} relation="spouse" />
+          <Feels person={partner.person} relation={spouse === null ? 'courted' : 'spouse'} />
           {spouse !== null && <Work personId={spouse.person.id} say={say} isAlone />}
           {spouse !== null && <Parting spouse={spouse} mySex={me.sex} say={say} />}
         </>,

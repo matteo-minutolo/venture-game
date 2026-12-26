@@ -1390,7 +1390,9 @@ export interface GestureView extends Omit<Gesture, 'via'> {
 /** `esteem`: they will think worse of the player; `talk`: it moves the fame of the player; `trait`: it changes their character for good; `ends`: what the two are to each other is over. */
 export type LifeStake = 'esteem' | 'fame' | 'talk' | 'trait' | 'ends' | 'rival' | 'mayRival';
 /** What something in their life has really changed: `by` above zero for more; `close`: between them and who they court or are married to. In points of opinion, and in hundredths of a star of fame or of an ability. */
-export type LifeChange = { what: 'esteem' | 'fame' | 'close'; by: number } | { what: 'learn'; ability: Ability; by: number } | { what: 'trait'; trait: TraitId };
+export type LifeChange = { what: 'esteem' | 'fame' | 'close'; by: number } | { what: 'learn'; ability: Ability; by: number } | { what: 'trait'; trait: TraitId }
+  /** They could not think better of the player than they did. */
+  | { what: 'full' };
 
 export type PeopleGroup = 'all' | 'friends' | 'rivals' | 'mentors' | 'colleagues' | 'contacts' | 'family';
 export type PeopleSort = 'opinion' | 'name' | 'known';
@@ -1481,7 +1483,7 @@ export interface SpouseView extends CoupleView {
   /** They have said that they think of leaving, and when they do if nothing changes. */
   coldUntilIso: string | null;
   /** `esteem`: what being left takes from what they think of the player. */
-  separation: Omit<SeparationTerms, 'shares'> & { esteem: number; shares: { companyId: Id; companyName: string; shares: number; value: Cents }[] };
+  separation: Omit<SeparationTerms, 'shares'> & { esteem: number; /** They have children together. */ hasChildren: boolean; shares: { companyId: Id; companyName: string; shares: number; value: Cents }[] };
 }
 
 export interface ChildOffer { index: number; firstName: string; sex: 'm' | 'f'; birthDay: Day; look: Look; cost: Cents }
@@ -1539,8 +1541,8 @@ export interface ConditionView {
 
 /** A post the player may put a grown relative in. `isEarly`: it is too high for them yet, with what that brings. */
 export interface PlaceOffer { post: PostRef; payM: Cents; isEarly: boolean; /** The decision is not theirs alone: the shareholders vote it. */ isVoted: boolean; /** They wished for another life, and will hold it against the player. */ isUnwanted?: true }
-/** `tooGoodFor`: the companies that have a post the player could name them for, and for which they are too good to come, as anybody would be: the page says so. */
-export interface PlacesView { person: LifePerson; block: FamilyBlock | null; offers: (PlaceOffer & { companyName: string })[]; tooGoodFor: { companyId: Id; companyName: string }[] }
+/** `tooGoodFor`: the posts the player could name them for, in companies that are not good enough for them to come, as for anybody: the page says so. */
+export interface PlacesView { person: LifePerson; block: FamilyBlock | null; offers: (PlaceOffer & { companyName: string })[]; tooGoodFor: { post: PostRef; companyName: string }[] }
 
 /** `mine`: it is about the player. */
 /** A day of the family that one remembers. */

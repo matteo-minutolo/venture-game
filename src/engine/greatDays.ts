@@ -23,12 +23,13 @@ export function greatDayOf({ kind, data }: Pick<News, 'kind' | 'data'>): GreatDa
   }
 }
 
-/** Whether a child of the player's lives with them: until they are of age, as long as they study, and then for some years unless they marry or go to live by themselves. */
+/** Whether a child of the player's lives with them: until they are of age, and then, unless they go to live by themselves, as long as they study and for some years unless they marry. */
 export function livesAtHome(w: World, childId: Id): boolean {
   const child = w.persons[childId];
   if (w.player == null || child === undefined || child.deathDay !== null || !kinOf(w, w.playerId!).children.includes(childId)) return false;
-  if (isMinor(w, childId) || child.upbringing !== undefined) return true;
-  return child.wed === undefined && w.day - child.birthDay < HOME_UNTIL * 365.2425 && !w.pack.lifeEvents.some(({ id, leavesHome }) => leavesHome === true && w.player!.lifeLast[`${id}:${childId}`] !== undefined);
+  if (isMinor(w, childId)) return true;
+  if (w.pack.lifeEvents.some(({ id, leavesHome }) => leavesHome === true && w.player!.lifeLast[`${id}:${childId}`] !== undefined)) return false;
+  return child.upbringing !== undefined || (child.wed === undefined && w.day - child.birthDay < HOME_UNTIL * 365.2425);
 }
 /** At this age nobody lives with their parents any more, even if nothing was told of it. */
 export const HOME_UNTIL = 28;

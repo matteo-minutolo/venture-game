@@ -41,7 +41,7 @@ function Naming({ child: { person }, ask, say }: Props & { ask: FamilyAskView })
   );
 }
 
-function Likeness({ child: { person: { id, sex }, words, traits, abilities } }: { child: ChildView }) {
+function Likeness({ child: { person: { id, sex }, words, traits, abilities, upbringing } }: { child: ChildView }) {
   const l = t.like;
   return (
     <section className="family-part" data-testid="family-like">
@@ -55,7 +55,7 @@ function Likeness({ child: { person: { id, sex }, words, traits, abilities } }: 
               <li key={ability}><span>{it.career.ability[ability]}</span> <Stars at={at} upTo={upTo} sureness={sureness} range={range} /></li>
             ))}
           </ul>
-          <p className="quiet">{l.stars}</p>
+          {upbringing !== null && <p className="quiet">{l.stars}</p>}
         </>
       )}
     </section>

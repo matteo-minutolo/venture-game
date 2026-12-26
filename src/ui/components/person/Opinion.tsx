@@ -47,7 +47,8 @@ function Reasons({ person: { id, name }, reasons }: { person: PersonView; reason
           <span>
             {textOf(reason)}
             {/* Since years before the game: the day it began would deny it. */}
-            {reason.kind !== 'familyFriend' && (reason.companyName !== null || reason.dateIso !== null) && (
+            {/* Nor has a memory made of more than one a day of its own. */}
+            {reason.kind !== 'familyFriend' && !(reason.kind === 'event' && reason.cardId === null) && (reason.companyName !== null || reason.dateIso !== null) && (
               <span className="quiet num"> {[reason.companyName, reason.dateIso === null ? null : fmtDate(reason.dateIso)].filter((x) => x !== null).join(', ')}</span>
             )}
           </span>

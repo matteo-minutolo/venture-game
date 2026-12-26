@@ -107,14 +107,14 @@ function roadToLead(w: World, c: Company): 'atOnce' | 'vote' | null {
   return null;
 }
 
-/** The posts the player may name that relative for, and on what terms: the company as they came to have it, its head first and then its executives. And the companies that would have one, and are not good enough for them. */
-export function lookForPlaces(w: World, personId: Id): { offers: PlaceOffer[]; tooGoodFor: Id[] } {
+/** The posts the player may name that relative for, and on what terms: the company as they came to have it, its head first and then its executives. And those they are too good for. */
+export function lookForPlaces(w: World, personId: Id): { offers: PlaceOffer[]; tooGoodFor: PostRef[] } {
   if (placingBlock(w, personId) !== null) return { offers: [], tooGoodFor: [] };
   const me = w.playerId!;
   const ids = [...new Set([...rolesOf(w, me).map(({ companyId }) => companyId), ...companiesOf(w, me)])].sort((a, b) => a - b);
   const isUnwanted = kinOf(w, me).children.includes(personId) && !wishOf(w, personId).inBusiness;
   const offers: PlaceOffer[] = [];
-  const tooGoodFor = new Set<Id>();
+  const tooGoodFor: PostRef[] = [];
   for (const id of ids) {
     const c = w.companies[id];
     if (c === undefined || offers.length >= MOST_OFFERS) continue;
@@ -124,16 +124,16 @@ export function lookForPlaces(w: World, personId: Id): { offers: PlaceOffer[]; t
     };
     const road = c.ceoId === personId ? null : roadToLead(w, c);
     if (road !== null && wouldLead(w, c, personId)) offer(null, road === 'vote');
-    else if (road !== null && isTooGood(w, c, personId, null)) tooGoodFor.add(id);
+    else if (road !== null && isTooGood(w, c, personId, null)) tooGoodFor.push({ companyId: id, kind: 'ceo', area: null });
     if (c.ceoId !== me) continue;
     const reach = withinReach(w, c);
     for (const area of EXEC_AREAS) {
       if (c.execs[area] !== null || powerBlock(w, me, id, 'hire', area) !== null) continue;
       if (wouldJoin(w, c, area, personId, reach)) offer(area, false);
-      else if (isTooGood(w, c, personId, area)) tooGoodFor.add(id);
+      else if (isTooGood(w, c, personId, area)) tooGoodFor.push({ companyId: id, kind: 'cLevel', area });
     }
   }
-  return { offers, tooGoodFor: [...tooGoodFor] };
+  return { offers, tooGoodFor };
 }
 export const placesFor = (w: World, personId: Id): PlaceOffer[] => lookForPlaces(w, personId).offers;
 
@@ -144,7 +144,7 @@ export function carryOutPlacing(w: World, playerId: Id, { personId, post, payM }
   if (c === undefined) return refuse('notFound');
   const { offers, tooGoodFor } = lookForPlaces(w, personId);
   const offer = offers.find((one) => one.post.companyId === c.id && one.post.kind === post.kind && one.post.area === post.area);
-  if (offer === undefined) return refuse(tooGoodFor.includes(c.id) ? 'tooGood' : 'notAllowed');
+  if (offer === undefined) return refuse(tooGoodFor.some((one) => one.companyId === c.id && one.kind === post.kind && one.area === post.area) ? 'tooGood' : 'notAllowed');
   if (payM !== offer.payM) return refuse('termsChanged');
   if (post.area !== null) hireExec(w, c, post.area, personId).chosen = true;
   else if (offer.isVoted) openProposal(w, c.id, playerId, 'replaceCeo', { successorId: personId });

@@ -274,10 +274,14 @@ describe('who is at home', () => {
     expect(familyView(wed, me)!.children.find(({ person }) => person.id === grown)).toMatchObject({ isHome: false, spouse: { id: inLaw } });
     old.day = addMonths(old.day, 12 * 6);
     expect(livesAtHome(old, grown)).toBe(false);
+    // Who studies is at home for as long as it takes, but not if they have taken a room.
+    const studies = structuredClone(old);
+    setExtra(studies.persons[grown]!, 'upbringing', { school: 'state', since: w.day - 900, named: true, mentorId: null, years: [13, 0, 0], studies: { level: 'top', field: 'lead', until: old.day + 300 } });
+    expect(livesAtHome(studies, grown)).toBe(true);
     live(w, 'stanzaAlSestoPiano', grown, 1);
     expect(livesAtHome(w, grown)).toBe(false);
     setExtra(w.persons[grown]!, 'upbringing', { school: 'state', since: w.day - 900, named: true, mentorId: null, years: [13, 0, 0], studies: { level: 'degree', field: 'lead', until: w.day + 300 } });
-    expect(livesAtHome(w, grown)).toBe(true);
+    expect(livesAtHome(w, grown)).toBe(false);
     expect(kinOf(w, me).children).toHaveLength(2);
   });
 

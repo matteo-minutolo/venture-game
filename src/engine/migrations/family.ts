@@ -621,7 +621,7 @@ export const FAMILY_CARDS_FOR_OLD_GAMES: readonly unknown[] = [
     who: ['grownChild'],
     age: [18, 120],
     theirAge: [18, 25],
-    needs: ['theyAreIdle'],
+    needs: ['theyAreIdle', 'theyStudyNoMore'],
     weight: 1,
     prudent: 0,
     options: [
@@ -668,7 +668,7 @@ export const FAMILY_CARDS_FOR_OLD_GAMES: readonly unknown[] = [
     who: ['grownChild'],
     age: [18, 120],
     theirAge: [20, 50],
-    needs: ['theyCouldNeed'],
+    needs: ['theyCouldNeed', 'theyStudyNoMore'],
     weight: 1,
     prudent: 0,
     options: [
@@ -692,7 +692,7 @@ export const FAMILY_CARDS_FOR_OLD_GAMES: readonly unknown[] = [
     theme: 'family',
     who: ['childInLaw'],
     age: [18, 120],
-    needs: [],
+    needs: ['theyAreWedLong'],
     weight: 1,
     prudent: 0,
     options: [

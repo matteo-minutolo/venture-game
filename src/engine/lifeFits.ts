@@ -387,6 +387,12 @@ function isTrueOf(w: World, need: LifeNeed, { personId, companyId }: Subject): b
       return minorsOf(w).some((id) => id !== personId && livesHere(w, id) && yearsOf(w, id) >= TALKS_FROM);
     case 'theyAreNotWed':
       return spouseOf(w, personId!) === null;
+    case 'theyStudyNoMore':
+      return w.persons[personId!]!.upbringing === undefined;
+    case 'theyAreWedLong': {
+      const { wed } = w.persons[personId!]!;
+      return wed !== undefined && yearsBetween(wed.day, w.day) >= 1;
+    }
     case 'theyWorkForMe':
       return c !== undefined && execsOf(c).includes(personId!);
     case 'hasCustomers':

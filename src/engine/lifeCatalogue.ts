@@ -66,9 +66,11 @@ export type LifeNeed =
   /** Of a child who is not of age: they live with the player, and are at no school abroad; so does another child of the player's, neither of them too small to talk. */
   | 'theyLiveHere' | 'twoAtHome'
   /** Of a relative of age: they are not married; they have a post in the company that the player leads, `{azienda}`. */
-  | 'theyAreNotWed' | 'theyWorkForMe';
+  | 'theyAreNotWed' | 'theyWorkForMe'
+  /** Of a relative: they have finished studying; they have been married for a year at least. */
+  | 'theyStudyNoMore' | 'theyAreWedLong';
 /** Those of them that the family alone answers. */
-export const FAMILY_NEEDS: readonly LifeNeed[] = ['wed', 'courts', 'otherKin', 'theyLiveHere', 'twoAtHome', 'theyAreNotWed', 'theyWorkForMe'];
+export const FAMILY_NEEDS: readonly LifeNeed[] = ['wed', 'courts', 'otherKin', 'theyLiveHere', 'twoAtHome', 'theyAreNotWed', 'theyWorkForMe', 'theyStudyNoMore', 'theyAreWedLong'];
 export const LIFE_NEEDS: readonly LifeNeed[] = [
   'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'holds', 'works', 'holdsOthers', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'neverTalked', 'theyCouldNeed', 'theyMayBorrow', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner', 'hasCustomers',
   ...FAMILY_NEEDS,

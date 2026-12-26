@@ -24,7 +24,7 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 ### 2. Fai crescere la casa
 
 1. Se siete sposati premi **Avere un figlio**, poi **Provate ad avere un figlio**. Servono almeno nove mesi. Quando nasce puoi scegliere il nome, per 60 giorni*.
-2. **Hai fretta?** Puoi adottare subito, anche se non sei sposato: premi **Adottare un bambino**. Da sposati lo trovi dentro **Avere un figlio**. Se scegli chi ha già 5 anni, la prima scuola arriva presto.
+2. **Hai fretta?** Puoi adottare subito, anche se non sei sposato: premi **Adottare un bambino**. Da sposati lo trovi dentro **Avere un figlio**. Se scegli chi ha 5 anni, se c'è, la prima scuola arriva presto.
 3. Prima dei 6, degli 11 e dei 14 anni* il gioco si ferma e ti chiede la scuola. Quella privata costa € 12.000 l'anno*, quella all'estero € 45.000*.
 4. Premi il suo ritratto ogni tanto. Il volto cresce con gli anni e, dai 14, cominci a vedere in che cosa è bravo. Trovi anche che cosa pensa di te e i **Momenti insieme**, anno per anno.
 5. **I giorni che si ricordano** hanno un riquadro grande, con il volto: un matrimonio, una nascita, la morte di chi ti è vicino. Il gioco si ferma e te li mostra in *Famiglia*.

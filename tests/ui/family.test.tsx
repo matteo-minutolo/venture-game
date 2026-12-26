@@ -269,6 +269,26 @@ describe('the home', () => {
     expect(screen.getByRole('tabpanel').textContent).not.toMatch(/Siete un po’ lontan|direbbe/);
   });
 
+  test('who one is only courting does not love them yet', async () => {
+    const courted = FAMILY_COURTING.courtship!.person;
+    FakeWorker.answers.family = { ...FAMILY_COURTING, asks: [] };
+    FakeWorker.answers.person = personView({ id: courted.id, opinion: { value: 15, tie: null, reasons: [] } as never });
+    await play();
+    expect(screen.getByTestId('family-feels').textContent).toContain('Sta bene con te.');
+    expect(screen.getByTestId('family-feels').textContent).not.toContain('Ti vuole bene');
+  });
+
+  test('of who is grown nobody waits to see what they can do', async () => {
+    const [leo] = FAMILY.children;
+    for (const upbringing of [leo!.upbringing, null]) {
+      cleanup();
+      FakeWorker.answers.family = { ...quiet(FAMILY), children: [{ ...leo!, upbringing }] };
+      await play();
+      await click(tab(/^Leo/));
+      expect(screen.getByTestId('family-like').textContent!.includes('Crescendo si capirà')).toBe(upbringing !== null);
+    }
+  });
+
   test('the first school, once chosen, is said, and is not undone by the only button there', async () => {
     const zoe = FAMILY.children[2]!, first = (upbringing: object) => ({ ...FAMILY, asks: [], children: [{ ...zoe, age: 5, upbringing: { ...zoe.upbringing!, ...upbringing } }] });
     const state = { school: 'state', costY: 0 } as const;
@@ -330,7 +350,7 @@ describe('the home', () => {
     const w = await play();
     await click(tab(/^Leo/));
     expect(screen.getByTestId('family-work').textContent).toContain('È presto per questo posto');
-    expect(screen.getByTestId('family-work').textContent).toContain('Leo è troppo in gamba per Beta: non accetterebbe, nemmeno da te.');
+    expect(screen.getByTestId('family-work').textContent).toContain('Leo è troppo in gamba per questi posti, e non accetterebbe nemmeno da te: Finanza (Beta).');
     await doIt(/^Dai questo incarico: Amministratore delegato/);
     expect(commands(w)).toEqual<Command[]>([{ c: 'putToWork', personId: LEO.id, post: { companyId: 20, kind: 'ceo', area: null }, payM: 8_000_00 }]);
   });

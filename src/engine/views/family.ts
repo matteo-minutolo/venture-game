@@ -57,7 +57,7 @@ function spouseView(w: World, me: Id): SpouseView | null {
   return {
     ...coupleView(w, wed.to, wed.day, wed.warmth ?? 0, wed.lately ?? []),
     coldUntilIso: wed.coldSince === undefined ? null : isoFromDay(addMonths(wed.coldSince, w.pack.params.marriage.cold.months)),
-    separation: { ...terms, esteem: w.pack.params.bonds.weights.left, shares: shares.map((one) => ({ ...one, companyName: w.companies[one.companyId]?.name ?? '' })) },
+    separation: { ...terms, esteem: w.pack.params.bonds.weights.left, hasChildren: kinOf(w, w.playerId!).children.some((id) => kinOf(w, wed.to).children.includes(id)), shares: shares.map((one) => ({ ...one, companyName: w.companies[one.companyId]?.name ?? '' })) },
   };
 }
 
@@ -180,7 +180,7 @@ export function placesView(w: World, obs: Id, personId: Id): PlacesView | null {
   const nameOf = (id: Id) => w.companies[id]?.name ?? '';
   const { offers, tooGoodFor } = lookForPlaces(w, personId);
   return {
-    person, block, offers: offers.map((offer) => ({ ...offer, companyName: nameOf(offer.post.companyId) })), tooGoodFor: tooGoodFor.map((companyId) => ({ companyId, companyName: nameOf(companyId) })),
+    person, block, offers: offers.map((offer) => ({ ...offer, companyName: nameOf(offer.post.companyId) })), tooGoodFor: tooGoodFor.map((post) => ({ post, companyName: nameOf(post.companyId) })),
   };
 }
 

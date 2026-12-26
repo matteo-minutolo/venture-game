@@ -8,7 +8,7 @@ import { Link } from '../Link';
 import { MomentList } from '../person/Moments';
 import { moodOf, OpinionBar, signed } from '../person/Opinion';
 
-export function Feels({ person, relation }: { person: LifePerson & { id: Id }; relation: Relation }) {
+export function Feels({ person, relation }: { person: LifePerson & { id: Id }; relation: Relation | 'courted' }) {
   const { answer } = useSimQuery<PersonView | null>('person', person.id);
   const view = answer?.value;
   if (view == null || view.id !== person.id) return null;

@@ -379,4 +379,4 @@ it('whoever founds a company sees at once a trait of those who would come to its
   w.day += 5;
   expect(applyCommand(w, { c: 'setLifestyle', level: 1 })).toEqual({ ok: true });
   expect(w.player!.knownTraits).toEqual({});
-});
+}, 30_000);

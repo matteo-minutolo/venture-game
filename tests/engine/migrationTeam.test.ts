@@ -14,6 +14,7 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { totalCash } from '../../src/engine/ledger';
 import { ABILITIES_FOR_OLD_GAMES, BOARD_FOR_OLD_GAMES, KNOWLEDGE_FOR_OLD_GAMES } from '../../src/engine/migrations/abilities';
 import { CHARACTER_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
+import { FAMILY_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/family';
 import { LIFE_EVENTS_FOR_OLD_GAMES, RELATIONS_FOR_OLD_GAMES } from '../../src/engine/migrations/relations';
 import { FOUNDER_FOR_OLD_GAMES } from '../../src/engine/migrations/founding';
 import { JOBS_FOR_OLD_GAMES, LEFT_EARLY_FOR_OLD_GAMES, SETBACK_RULES_FOR_OLD_GAMES } from '../../src/engine/migrations/jobs';
@@ -293,7 +294,7 @@ describe.each(fixtures)('%s', (name) => {
     expect([jobs, setbacks, founder]).toEqual([JOBS_FOR_OLD_GAMES, SETBACK_RULES_FOR_OLD_GAMES, FOUNDER_FOR_OLD_GAMES]);
     expect({ traits, creation, study, catalogue: w.pack.traits }).toEqual(CHARACTER_FOR_OLD_GAMES);
     expect({ bonds, lifeEvents, dynasty, marriage, children, upbringing, placing, health }).toEqual(withFamilies(RELATIONS_FOR_OLD_GAMES));
-    expect(w.pack.lifeEvents).toEqual(LIFE_EVENTS_FOR_OLD_GAMES);
+    expect(w.pack.lifeEvents).toEqual([...LIFE_EVENTS_FOR_OLD_GAMES, ...FAMILY_CARDS_FOR_OLD_GAMES]);
     // Model, knowledge and every other number it had: none has moved. One is written down
     // that was a rule of the engine until now: the reserve a dividend leaves (tested below).
     const had = beforeTeams(name).pack.params;

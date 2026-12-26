@@ -23,6 +23,7 @@ export function Met({ met: { id, name } }: { met: NonNullable<NewsView['met']> }
 /** On a square of 24, in one line of brass like the traits. */
 const MARKS: Record<Exclude<LifeChange['what'], 'trait'>, string> = {
   esteem: 'M12 20C6 15.500 3 12.500 3 8.800A4.600 4.600 0 0 1 12 7.300a4.600 4.600 0 0 1 9 1.500C21 12.500 18 15.500 12 20z',
+  close: 'M8.500 7.500a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM15.500 7.500a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 20c.5-3 2.500-4.500 5.500-4.500 1.500 0 2.700.4 3.500 1.200.8-.8 2-1.200 3.500-1.200 3 0 5 1.500 5.500 4.500',
   fame: 'M12 3.500l2.600 5.500 6 .8-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.8z',
   learn: 'M12 6.500C10 5 7 4.500 3.500 5v13.500c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zM12 6.500V20',
 };
@@ -43,7 +44,7 @@ export function Changes({ changed, name }: { changed: readonly LifeChange[]; nam
           return words !== null && <Line key={i} way="new" mark={<TraitMark id={change.trait} size={18} />}>{changeText(change, words.name)}</Line>;
         }
         // Whoever it was about may no longer be known.
-        if (change.what === 'esteem' && name === null) return null;
+        if ((change.what === 'esteem' || change.what === 'close') && name === null) return null;
         return (
           <Line key={i} way={change.by > 0 ? 'up' : 'down'} mark={<svg className="trait-mark" width={18} height={18} viewBox="0 0 24 24" aria-hidden="true"><path d={MARKS[change.what]} /></svg>}>
             {changeText(change, name ?? '')}

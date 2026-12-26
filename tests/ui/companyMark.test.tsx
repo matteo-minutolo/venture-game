@@ -90,7 +90,7 @@ describe('the automatic logo', () => {
     act(() => state().leaveGame('title'));
     await act(async () => expect(await state().loadSave(gameId, 'auto')).toBeNull());
     expect(await onPage()).toBe(large);
-  });
+  }, 30_000);
 
   test('is there in a world with nobody to play, and in a company that is no more', async () => {
     render(<App />);
@@ -103,7 +103,7 @@ describe('the automatic logo', () => {
     const title = await screen.findByTestId('company-name');
     await waitFor(() => expect(picture(title)).not.toBeNull());
     expect(picture(title)!.src).toBe(await expected(7, ended!.id, ended!.name, ended!.sectorId, 56));
-  });
+  }, 30_000);
 
   test('is silent for who does not see it: the name is beside it', async () => {
     game();

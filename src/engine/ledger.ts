@@ -24,6 +24,8 @@ export type Reason =
   | 'salary' | 'acquisition' | 'liquidation' | 'fundInflow' | 'fundDistribution' | 'inheritance'
   /** What a choice of the player's life costs, and money lent, both ways. */
   | 'life' | 'loan'
+  /** What goes to who the player separates from. */
+  | 'settlement'
   | 'seed';
 
 /** `_reason` documents the movement at the call site; it is not stored. */

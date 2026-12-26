@@ -28,7 +28,7 @@ import { boardRaider, courseController, fameFollower, managementFollower, saleFo
 import { chairPlayer, insider, insiderBlind, insiderTrader, potentialFarmer } from '../tests/soak/career';
 import { contactUser, courseFarmer, EASY_TO_FOLLOW, gallery, greedyBoard, leader, leaver, PLAIN, playedBy, quietly, traitReader, worker } from '../tests/soak/characters';
 import { eventRaider } from '../tests/soak/events';
-import { alone, besides, divorcer, dowry, headWithFamily, home, payrollFamily, playHome } from '../tests/soak/family';
+import { adopter, alone, besides, divorcer, dowry, headWithFamily, home, payrollFamily, playHome } from '../tests/soak/family';
 import type { HomeOptions, HomeRule } from '../tests/soak/family';
 import { playFlipper, TACTICS } from '../tests/soak/flipper';
 import {
@@ -198,6 +198,7 @@ const PLAYS: Record<string, Play> = {
   dynastWorks: homes(besides(oneJob({}), home())), worksAlone: homes(alone(oneJob({}))),
   divorcer: homes(besides(() => careful(), divorcer({ weeks: 1 }))),
   divorcerLate: homes(besides(() => careful(), divorcer({ weeks: 104 }))),
+  adopter: homes(besides(() => careful(), adopter)),
   dowry: homes(dowry, { start: 'large' }),
   payrollFamily: homes(payrollFamily(LEAD), WITH_FAMILY), leaderWithFamily: homes(alone(LEAD), WITH_FAMILY),
   courseFarmer: founding(courseFarmer(worker), playedBy(PLAIN)),
@@ -221,7 +222,7 @@ const SETS: Record<string, string> = {
   listed: 'passageBefore,passageAfter,passageSettled,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,index',
   career: 'chair180,chair730,farmer,insiderTrader,insider,insiderBlind,boardCeo,payAndFail,payAndLeave,postCollector,cheapRound,fairRound,cheapResigner,selfDealer,cardSeller,cardResigner,cardListed,cardNews,giantSaver,jobHopper,jobYear,offerTrader,seatSwitcher,farmerAtWork,oneJob',
   founder: 'flipFounder,flipFounderBig,serialFounder,serialChooses,serialRaises,serialFamous,ideaSeller,relatives,ideaShopper,raiseAndClose,buyBackAndClose,ownMoneyAdder,ownPayer,selfBuyer,poolPlayer,resumeDay,resumeStays,resumeNone,founderLeast,founderMost,handsOff,hastyFounder,founderInvestor',
-  family: 'careful,dynast,dynastWorks,worksAlone,divorcer,divorcerLate,dowry,payrollFamily,leaderWithFamily',
+  family: 'careful,dynast,dynastWorks,worksAlone,divorcer,divorcerLate,adopter,dowry,payrollFamily,leaderWithFamily',
   character: 'courseFarmer,courseLeaver,noCourses,traitReader,traitBlind,greedyBoard,greedyBlind,contactUser,strangerUser',
   creation: Object.keys(LIVES).flatMap((name) => Object.keys(GALLERY).filter((who) => !who.startsWith('trait_') && !who.startsWith('best')).map((who) => `${name}_${who}`)).join(),
   courses: Object.keys(LIVES).flatMap((name) => ['plain', 'age18', 'age40', 'age60'].map((who) => `${name}_${who}_courses`)).join(),

@@ -149,6 +149,8 @@ export interface HomeRules {
   pick: Choose;
   /** Children they would like to have. */
   children: number;
+  /** Whether they marry at all; who does not may still adopt, and does it at once. */
+  marries: boolean;
   /** Whether they put grown children to work where they decide. */
   givesWork: boolean;
 }
@@ -158,7 +160,7 @@ const likeMe: Choose = (w, me, offers) => {
   const mine = personView(w, me, me)!.age;
   return [...offers].sort((a, b) => Math.abs(a.age - mine) - Math.abs(b.age - mine))[0];
 };
-export const ORDINARY: HomeRules = { places: ['friends', 'town', 'work', 'charity'], sex: 'm', pick: likeMe, children: 3, givesWork: true };
+export const ORDINARY: HomeRules = { places: ['friends', 'town', 'work', 'charity'], sex: 'm', pick: likeMe, children: 3, marries: true, givesWork: true };
 
 /** The parts of their money that they spend for a wedding or an evening, for all the years of a school, and for studies or a month of care. */
 const FOR_LOVE = 0.1, FOR_SCHOOL = 0.05, FOR_STUDIES = 0.05, FOR_CARE = 0.01;
@@ -198,13 +200,13 @@ function goesOut(w: World, me: Id, gestures: readonly CourtGestureView[], count:
 }
 
 /** Sees to all that waits for a choice about the children, and to who is ill at home. */
-function seesTo(w: World, me: Id, view: FamilyView, { children: wanted, givesWork }: HomeRules, week: number, count: Count): void {
+function seesTo(w: World, me: Id, view: FamilyView, { children: wanted, marries, givesWork }: HomeRules, week: number, count: Count): void {
   const { netWorth, cash } = headerView(w, me);
   const worth = Math.max(0, middle(netWorth));
   if (view.children.length < wanted && !view.child.wants) {
     if (view.child.block === null) {
       if (done(w, { c: 'tryForChild', on: true })) count('children wished for');
-    } else if (view.child.block === 'onlyAdoption') {
+    } else if (view.child.block === 'onlyAdoption' || !marries) {
       const { year, offers, block } = adoptionView(w, me);
       const [one] = offers;
       if (block === null && one !== undefined && done(w, { c: 'adopt', year, index: one.index, cost: one.cost })) count('children adopted');
@@ -244,12 +246,15 @@ export const home = (rules: Partial<HomeRules> = {}): HomeRule => (count) => ():
   return (w, me, week) => {
     const view = familyView(w, me);
     if (view === null || headerView(w, me).gameOver) return;
-    if (courts(w, me, view, all, week, count) && view.spouse !== null && (view.spouse.closeness === 'cold' || view.spouse.closeness === 'distant')) goesOut(w, me, view.spouse.gestures, count);
+    if (all.marries && courts(w, me, view, all, week, count) && view.spouse !== null && (view.spouse.closeness === 'cold' || view.spouse.closeness === 'distant')) goesOut(w, me, view.spouse.gestures, count);
     seesTo(w, me, familyView(w, me)!, all, week, count);
   };
 };
 
 // ---- Tricks
+
+/** Adopts as many as may be, as soon as may be, brings them up and puts to work whoever can have a post. */
+export const adopter: HomeRule = home({ marries: false, children: 6 });
 
 /** Marries whoever says yes, parts from them after so many weeks, and begins again: to be rid of what is theirs, or to have some of what is the other's. */
 export const divorcer = (what: { weeks: number }): HomeRule => (count) => (seed, startCash) => {

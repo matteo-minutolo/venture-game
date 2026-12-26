@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { addPlayer, advanceDay, checkInvariants, createWorld, deserialize, loadDataPack, serialize, transfer, WORLD } from '../../src/engine';
 import { leader } from './characters';
-import { alone, besides, divorcer, dowry, headWithFamily, home, lineOf, payrollFamily, playHomes, timesAtHome, triedAtHome } from './family';
+import { adopter, alone, besides, divorcer, dowry, headWithFamily, home, lineOf, payrollFamily, playHomes, timesAtHome, triedAtHome } from './family';
 import type { HomeGame } from './family';
 import { game, whole } from './games';
 import { careful, median, soakSeeds } from './players';
@@ -57,6 +57,15 @@ describe('for gain', () => {
     for (const year of [10, 20]) console.log(`divorcer, ${how}, against careful after ${year} years, world by world: ${ratio(games, others, year).toFixed(2)}`);
     // In every world as long as the two lives have not drifted apart by themselves: later one lucky company weighs more than any wedding, and only all the worlds together say something.
     expect(games.filter(({ worth }, i) => worth[1]! >= others[i]!.worth[1]!).length).toBe(0);
+    for (const year of [10, 20]) expect(ratio(games, others, year)).toBeLessThan(1);
+  }, LONG);
+
+  it('who adopts as many children as may be, to put them to work, does no better than who has none', () => {
+    const games = playHomes('adopter', besides(() => careful(), adopter), soakSeeds(SEEDS), { years: YEARS });
+    const others = careless();
+    if (games.length === 0) return;
+    expectTried(games, { 'children adopted': 5 });
+    console.log(`adopter against careful after 10 and 20 years, world by world: ${[10, 20].map((year) => ratio(games, others, year).toFixed(2)).join(' ')}`);
     for (const year of [10, 20]) expect(ratio(games, others, year)).toBeLessThan(1);
   }, LONG);
 

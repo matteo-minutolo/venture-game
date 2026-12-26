@@ -262,6 +262,8 @@ export interface FirstMoney {
   target: Cents;
   /** What the company counts for in it before that money comes in, the same however much is asked for. It may be more than somebody pays for shares of the player's: this money stays in the company. */
   before: Cents;
+  /** The most of the company that the new shares may be, by how good the idea looks today. */
+  partMost: number;
 }
 
 /** Whether investors would come today, by how good the idea looks: the same answer for half a year, and for all that the player has founded, so that asking again does not change it. */
@@ -283,12 +285,13 @@ export function hasBackers(w: World, c: Company): boolean {
 export function firstMoney(w: World, c: Company, wanted: Cents, usual: number, costsM: Cents = c.costsM): FirstMoney | null {
   const rules = rulesFor(w, c);
   if (rules === null || !hasBackers(w, c)) return null;
-  const { months, partMost } = rules.rounds;
+  const { months } = rules.rounds;
   const [stars, fade] = [starsOf(w, c, rules), fadeOf(w, c)];
+  const partMost = atStars(rules.rounds.partMost, stars);
   const spends = between(atStars(months, stars), w.pack.params.roundTargetMonths, fade) * costsM;
   const target = Math.round(Math.min(wanted, spends - Math.max(0, balance(w, c.id))));
   if (target < 4 * w.pack.params.minTicketFloor) return null;
-  return { target, before: Math.max(foundedValue(w, c, usual), Math.ceil(spends * (1 - partMost) / partMost)) };
+  return { target, partMost, before: Math.max(foundedValue(w, c, usual), Math.ceil(spends * (1 - partMost) / partMost)) };
 }
 
 export interface Interest {

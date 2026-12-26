@@ -29,7 +29,7 @@ const blockOf: Partial<Record<Power, Partial<Record<PowerBlock, string>>>> = {
   },
   course: { cooldown: 'La rotta è stata scelta da poco, o ti hanno detto di no da poco: riprova più avanti.' },
   round: {
-    pending: 'C’è già un aumento di capitale in corso, oppure i soci stanno decidendo una vendita o la borsa.',
+    pending: 'C’è già un aumento di capitale in corso o su cui si deve votare, oppure i soci stanno decidendo una vendita o la borsa.',
     cooldown: 'L’ultimo aumento di capitale è stato respinto o non ha trovato abbastanza soldi: si può riprovare dopo tre mesi.',
     notReady: 'Per ora nessun investitore metterebbe soldi in questa azienda: riprova più avanti.',
   },
@@ -122,8 +122,8 @@ export const mandate = {
     mayGiveShares: 'Un’azienda ancora giovane a volte dà anche qualche azione nuova a chi arriva: in quel caso la quota di tutti scende un po’.',
     /** In one they founded, with shares kept for this. */
     fromYours: 'Riceve anche una parte delle quote che hai messo da parte. Sono tue: scende solo la tua quota, non quella degli altri.',
-    startsBoard: 'Non sarai più l’unico socio, e nasce un consiglio: da quel giorno rotta e capitale li decide il consiglio, non più tu da solo.',
-    mayStartBoard: 'Se riceve azioni non sarai più l’unico socio, e nasce un consiglio: da quel giorno rotta e capitale li decide il consiglio, non più tu da solo.',
+    startsBoard: 'Non sarai più l’unico socio, e nasce un consiglio: da quel giorno rotta e capitale li decide lui, non più tu da solo. Si riunisce ogni tre mesi: una richiesta di capitale può aspettare fino ad allora, se i soldi bastano ancora per almeno sei mesi.',
+    mayStartBoard: 'Se riceve azioni non sarai più l’unico socio, e nasce un consiglio: da quel giorno rotta e capitale li decide lui, non più tu da solo. Si riunisce ogni tre mesi: una richiesta di capitale può aspettare fino ad allora, se i soldi bastano ancora per almeno sei mesi.',
     gone: 'Adesso non si può: forse quella persona non è più disponibile, o il posto è stato preso.',
     done: '{name} lavora ora per l’azienda.',
   },

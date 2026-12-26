@@ -522,6 +522,25 @@ describe('what is told while the days pass', () => {
     expect(screen.queryByTestId('pause-notice')).toBeNull();
   });
 
+  test('in one line too it says what was lost, and which company is below zero', async () => {
+    const w = await play();
+    const cash = (companyId: number, companyName: string) => ({ companyId, companyName, delegated: false });
+    await tick(w, true, [
+      { kind: 'shortOfCash', companies: [cash(20, 'Alfa'), { ...cash(30, 'Beta'), red: { needs: null, dueIso: '2027-02-01', failsIso: '2027-04-01' } }] },
+      { kind: 'failed', companies: [{ companyId: 40, companyName: 'Gamma', founded: true, lost: 70_000_00 }] },
+    ]);
+    expect(said(screen.getByTestId('pause-notice')).replaceAll('\u00a0', ' '))
+      .toContain('Gamma è fallita (hai perso € 70.000), Beta con la cassa sotto zero e Alfa con pochi soldi.');
+  });
+
+  test('that a company was short of cash is no longer said once they have put their own money in it', async () => {
+    const w = await play();
+    await tick(w, true, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa', delegated: true, yourVote: true, founder: true }] }]);
+    expect(screen.getByTestId('work-notice')).toBeTruthy();
+    await act(() => useStore.getState().run({ c: 'addOwnMoney', companyId: 20, amount: 50_000_00 }));
+    expect(screen.queryByTestId('work-notice')).toBeNull();
+  });
+
   test('the one line is closed at once, and time goes on', async () => {
     const w = await play();
     await tick(w, true, [lost, offered]);

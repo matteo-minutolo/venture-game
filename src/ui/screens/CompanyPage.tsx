@@ -286,7 +286,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
               {works && <Mandate view={view} row={row} teamCounts={rules?.teamCounts ?? true} hireMonths={rules?.hireMonths} />}
               {board !== null && <ChairDesk view={view} row={row} board={board} />}
               <OpenMotions title={it.chair.waiting} testId="waiting-motions" motions={canWait} />
-              {view.inside !== null && <InsidePicture picture={view.inside} />}
+              {view.inside !== null && <InsidePicture picture={view.inside} view={view} row={row} hireMonths={rules?.hireMonths} teamCounts={rules?.teamCounts ?? true} />}
             </>
           )}
           {showsCompany && (
@@ -363,7 +363,7 @@ function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: Company
         </p>
         <RealCompanyNote id={tombstone.id} />
       </header>
-      <Profile id={tombstone.id} />
+      <Profile id={tombstone.id} mine={{ founded: end?.mine === 'founded', closedAlone: isAlone }} />
       <section className={`ended ended-${fate}`} data-testid="company-ended">
         {view.acquirer !== null && <Acquirer acquirer={view.acquirer} />}
         <p>{isAlone ? founding.ended.liquidatedAlone : t.fateText[fate]}{end?.mine === 'founded' && ` ${founding.ended.byYou}`}</p>

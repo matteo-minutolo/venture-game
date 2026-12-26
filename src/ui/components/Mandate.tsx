@@ -171,6 +171,7 @@ function CommandRow({ power, isOpen, onToggle, onDone, view, row }: RowProps) {
           <ProposalButton label={t[power].open} describedBy={id} disabled={why !== null} proposal={toShareholders(row, power)} onDone={onDone} />
         ) : (
           <button
+            id={`power-${power}`}
             type="button"
             className="control"
             aria-expanded={shown}

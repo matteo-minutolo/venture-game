@@ -132,12 +132,13 @@ export function Team({ view, row, hireBlock, dismissBlock, onDone, children }: P
           const shown = open === area && exec === null && hireBlock === null;
           return (
             <Fragment key={area}>
-              <li className={exec === null ? 'vacant' : undefined}>
+              <li id={`team-${area}`} className={exec === null ? 'vacant' : undefined}>
                 <span className="mandate-area">{name}</span>
                 {exec === null ? (
                   <>
                     <span className="quiet mandate-holder">{t.empty}</span>
                     <button
+                      id={`hire-${area}`}
                       type="button"
                       className="control small"
                       aria-label={shown ? undefined : fill(t.hireName, { area: name })}

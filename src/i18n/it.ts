@@ -343,6 +343,8 @@ const profile = {
       'Nel {end} i soci l’hanno messa in liquidazione, dopo {life}.',
       'È stata liquidata dai soci nel {end}, dopo {life}.',
     ],
+    /** By the player, with no other shareholder. */
+    closedAlone: ['Nel {end}, dopo {life}, hai deciso di chiuderla.', 'L’hai chiusa nel {end}, dopo {life}.'],
     acquired: [
       'Nel {end}, dopo {life}, è stata acquisita da {acquirer}.',
       'È stata acquisita da {acquirer} nel {end}: da allora non esiste più come azienda a sé.',
@@ -354,6 +356,7 @@ const profile = {
   story: {
     founded: 'Nasce {inTown}.',
     foundedBy: 'Nasce {inTown}, fondata da {founders}.',
+    foundedByYou: 'Nasce {inTown}, fondata da te.',
     /** `{n}` is which one it is among the rounds of the company. */
     round: 'Chiude il suo {n}° aumento di capitale.',
     roundUnknown: 'Chiude un aumento di capitale.',
@@ -372,6 +375,7 @@ const profile = {
     doubled: 'Raddoppia il fatturato in un anno.',
     bankrupt: 'Fallisce.',
     liquidated: 'I soci la mettono in liquidazione.',
+    closedAlone: 'La chiudi.',
     acquired: 'Viene acquisita da {name}.',
     acquiredUnknown: 'Viene acquisita.',
   },
@@ -1407,6 +1411,9 @@ export const it = {
       lost: { one: 'un incarico perso in {company}', many: '{n} incarichi persi' },
       hired: { one: 'un sì da {company}', many: '{n} sì alle tue candidature' },
       failed: { one: '{company} è fallita', many: '{n} tue aziende fallite' },
+      /** After either: what the player had put in them. */
+      sumLost: ' (hai perso {amount})',
+      red: { one: '{company} con la cassa sotto zero', many: '{n} aziende con la cassa sotto zero' },
       cash: { one: '{company} con pochi soldi', many: '{n} aziende con pochi soldi' },
     },
     /** To the companies they hold: where one short of cash is found. */

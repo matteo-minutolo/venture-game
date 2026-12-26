@@ -1063,6 +1063,11 @@ export interface MotionView {
    * observer with a seat on that board: to anybody else it would say that the board votes.
    */
   heldForBoardVote: boolean;
+  /**
+   * Of a deal of a holding, or a change of a group, that cannot be carried out on every day, since who makes it may not always trade those shares: from when, null if nobody can say;
+   * if it may now, until when; and, once it has passed and waits, on which day it lapses. Absent if there is nothing to say.
+   */
+  dealDay?: { fromIso: string | null; fromIs: 'exact' | 'earliest' | 'latest' | null; lastIso: string | null; untilIso: string | null };
   /** Whether the observer may put the item off now and, if not, why; null unless they chair that board. */
   deferral: { available: boolean; reason: ErrorCode | null } | null;
 }

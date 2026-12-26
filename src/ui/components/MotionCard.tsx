@@ -3,8 +3,9 @@ import type { ReactNode } from 'react';
 import { useEffect, useId, useRef } from 'react';
 import type { Cents, Course, Estimate } from '../../engine/types';
 import type { MotionView, PortfolioRow } from '../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtMoney, fmtNumber, fmtPay, fmtPct, fmtPctWithArticle, fmtStake } from '../../i18n/format';
+import { fmtDate, fmtExactMoney, fmtMoney, fmtNumber, fmtPay, fmtPct, fmtPctWithArticle, fmtShares, fmtStake } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
+import { holdingMotions, reshapes } from '../../i18n/group';
 import { fill, it } from '../../i18n/it';
 import { saleFigures } from '../deals';
 import { useStore } from '../store';
@@ -110,6 +111,25 @@ function wordsOf({ kind, summary }: MotionView): Record<string, ReactNode> {
     default:
       return {};
   }
+}
+
+/** What a holding is to do: a deal, with what and at what price, or a change of the group. */
+function HoldingWhat({ motion: { companyId, kind, summary } }: { motion: MotionView }) {
+  const link = (id: unknown, name: unknown) => (id === undefined ? <>{name === undefined ? it.common.none : String(name)}</> : <Link to="company" params={{ companyId: Number(id) }}>{String(name)}</Link>);
+  const target = link(summary.targetId, summary.targetName);
+  if (kind === 'reshape') {
+    const change = reshapes[summary.reshape as keyof typeof reshapes] ?? reshapes.dissolve;
+    return <Sentence template={fill(holdingMotions.reshape, { change })} words={{ target, to: link(summary.toId, summary.toName) }} />;
+  }
+  const isBuying = Number(summary.toId) === companyId, shares = Number(summary.shares), price = Number(summary.pricePerShare);
+  const other = isBuying ? summary.fromName : summary.toName;
+  return (
+    <>
+      <Sentence template={isBuying ? holdingMotions.buys : holdingMotions.sells} words={{ target, shares: <span className="num">{fmtShares(shares)}</span>, price: <strong className="num">{fmtExactMoney(price)}</strong> }} />{' '}
+      {other !== undefined && other !== 'public' && `${fill(isBuying ? holdingMotions.from : holdingMotions.to, { name: String(other) })} `}
+      <span className="num">{holdingMotions.total}: {fmtMoney(shares * price)}.</span>
+    </>
+  );
 }
 
 /** What the shares were paid, each and in all, and what selling them all at the price would leave. */
@@ -362,6 +382,9 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
   const toVote = motion.waitsForMe ? t.waits : t.mayClose;
   const deadline = myVote === null ? toVote : t.deadline;
   const text = t.motion[kind];
+  const ofHolding = kind === 'related' || kind === 'reshape' ? kind : null;
+  /** On a deal that is theirs too they do not vote: the others do. */
+  const isOutOfIt = ofHolding !== null && myVote === null && motion.myStake === 0;
   const card = useRef<HTMLLIElement>(null);
   const isSought = useStore((s) => s.params.motionId === id);
   useEffect(() => {
@@ -393,7 +416,7 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
           <span>{text.title}</span>
         </h3>
         <p className="motion-what">
-          <Sentence template={text.what} words={wordsOf(motion)} />
+          {ofHolding === null ? <Sentence template={text.what} words={wordsOf(motion)} /> : <HoldingWhat motion={motion} />}
         </p>
         <Terms motion={motion} holding={holding} />
         <p>
@@ -411,7 +434,7 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
         </p>
       </div>
       <div className="ballot">
-        {!isBoard && <p className="num">{fill(t.weight, { stake: fmtStake(motion.myStake) })}</p>}
+        {!isBoard && !isOutOfIt && <p className="num">{fill(t.weight, { stake: fmtStake(motion.myStake) })}</p>}
         {motion.deferred && <p className="decides">{fill(t.deferredTo, { date: fmtDate(motion.votingFromIso) })}</p>}
         {waitsForMeeting && !motion.deferred && <p className="decides">{fill(t.atMeeting, { date: fmtDate(motion.votingFromIso) })}</p>}
         {motion.askedByMost && !motion.deferred && <p className="quiet">{t.cannotPutOff}</p>}
@@ -419,6 +442,8 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
         {waitsForMeeting ? (
           // Nobody votes before the meeting.
           <p className="quiet">{t.notYetMeeting}</p>
+        ) : isOutOfIt ? (
+          <p className="quiet num">{holdingMotions.notYou} {fill(holdingMotions.wait, { date: fmtDate(motion.deadlineIso) })}</p>
         ) : (
           <>
             <div className="ballot-buttons" role="group" aria-label={t.vote}>

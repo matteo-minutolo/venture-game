@@ -1,1 +1,180 @@
-{}
+{
+ "socioVuoleIlDividendo": {
+  "title": "Un socio che aspetta da anni",
+  "situation": "{battesimo} ha quote di {azienda} da un pezzo, e non ha mai visto un dividendo. Te lo dice con un sorriso, e intanto ti mostra un foglio dove ha contato gli anni.",
+  "options": [
+   {
+    "label": "Digli che ci penserai",
+    "good": "{battesimo} piega il foglio e se lo rimette in tasca. Per ora.",
+    "bad": "{battesimo} lascia il foglio sul tuo tavolo, e se ne va senza salutare."
+   },
+   {
+    "label": "Mostragli dove vanno i soldi",
+    "good": "Dopo un’ora di conti {battesimo} annuisce. Il foglio, stavolta, lo riempite insieme.",
+    "bad": "{battesimo} capisce tutto, e resta della sua idea."
+   },
+   {
+    "label": "Portalo a vedere le aziende, una per una",
+    "good": "{battesimo} fa domande a tutti. In macchina, al ritorno, parla di quello che avete, e non di quello che manca.",
+    "bad": "Il giro è lungo e {battesimo} guarda spesso l’orologio. Però ringrazia."
+   },
+   {
+    "label": "Raccontagli come sarà fra dieci anni",
+    "good": "{battesimo} ti ascolta fino in fondo. Poi chiede se può raccontarlo anche a casa sua.",
+    "bad": "{battesimo} dice che fra dieci anni ne riparlerete, allora."
+   }
+  ]
+ },
+ "socioVuoleUscire": {
+  "title": "Una quota che cerca un’altra casa",
+  "situation": "{battesimo} vorrebbe uscire da {azienda}. Non è arrabbiat{o|a}, dice: ha solo voglia di altro. Ti chiede che cosa faresti al suo posto.",
+  "options": [
+   {
+    "label": "Ascolta, e non promettere niente",
+    "good": "Parlate a lungo, e alla fine la voglia di uscire è un po’ più piccola.",
+    "bad": "{battesimo} si aspettava un consiglio, e resta con la domanda."
+   },
+   {
+    "label": "Chiedi di restare, e spiega perché",
+    "good": "{battesimo} ci dorme sopra e ti scrive una parola sola: resto.",
+    "bad": "{battesimo} dice che hai parlato soltanto di te."
+   },
+   {
+    "label": "Cercate insieme chi potrebbe comprare",
+    "good": "Un nome dopo l’altro, trovate una persona curiosa. {battesimo} decide con calma, e tu hai un contatto in più.",
+    "bad": "Non si fa avanti nessuno. {battesimo} apprezza che tu ci abbia provato."
+   }
+  ]
+ },
+ "offertaPerUnRamo": {
+  "title": "Una domanda tra il dolce e il caffè",
+  "situation": "{nome} ti chiede, come per caso, se venderesti una parte del tuo gruppo. Dice che conosce chi la prenderebbe volentieri. Poi torna a parlare del dolce.",
+  "options": [
+   {
+    "label": "Cambia discorso anche tu",
+    "good": "Il dolce, in effetti, era molto buono.",
+    "bad": "{battesimo} capisce che la domanda ti ha dato fastidio, e si chiude."
+   },
+   {
+    "label": "Di’ che per ora non si vende",
+    "good": "{battesimo} alza il bicchiere e dice che al tuo posto farebbe lo stesso.",
+    "bad": "{battesimo} ripete che di occasioni così ne passano poche."
+   },
+   {
+    "label": "Fatti raccontare chi c’è dietro",
+    "good": "Dietro c’è una persona seria, che ha voglia di conoscerti. Dell’affare parlerete, se mai, un’altra volta.",
+    "bad": "Dietro non c’è nessuno: era solo una curiosità di {battesimo}, che ora è in imbarazzo."
+   }
+  ]
+ },
+ "capiCheLitigano": {
+  "title": "Due aziende, e un cliente solo",
+  "situation": "{battesimo} guida {azienda} e ce l’ha con chi guida un’altra azienda del gruppo: si sono presentati dallo stesso cliente, lo stesso giorno. Ora ognuno vuole che tu dica chi ha ragione.",
+  "options": [
+   {
+    "label": "Lascia che si mettano d’accordo da soli",
+    "good": "Dopo qualche telefonata un po’ secca, si dividono il lavoro.",
+    "bad": "Non si parlano più, e {battesimo} dice in giro che a te non importa."
+   },
+   {
+    "label": "Falli sedere allo stesso tavolo",
+    "good": "Al secondo caffè scoprono che il cliente aveva chiamato tutti e due.",
+    "bad": "Si siedono, ma parlano soltanto con te. È già qualcosa."
+   },
+   {
+    "label": "Decidi tu, subito",
+    "good": "Una frase chiara, e il giorno dopo tutti lavorano. Impari quanto pesa.",
+    "bad": "{battesimo} obbedisce, e da quel giorno ti scrive soltanto lo stretto necessario."
+   },
+   {
+    "label": "Chiama prima {battesimo}, e ascolta",
+    "good": "{battesimo} si sfoga, poi ride. Il cliente, alla fine, può anche andare all’altro.",
+    "bad": "{battesimo} si convince che gli dai ragione, e poi scopre di no."
+   }
+  ]
+ },
+ "prezzoDellAltraMeta": {
+  "title": "Una cifra scritta su un foglio",
+  "situation": "{battesimo} ha detto quanto vale per {lui|lei} {azienda}, e adesso tocca a te rispondere. Nei corridoi parlano tutti piano. Vi incrociate alla macchina del caffè.",
+  "options": [
+   {
+    "label": "Saluta, e rispondi solo per iscritto",
+    "good": "{battesimo} fa lo stesso. Almeno il tono resta gentile.",
+    "bad": "{battesimo} lo prende per un gesto freddo, e lo era."
+   },
+   {
+    "label": "Fermati a parlare, senza cifre",
+    "good": "Parlate di come avevate cominciato. Il prezzo resta quello, ma l’aria è un’altra.",
+    "bad": "Dopo due minuti siete di nuovo a contare le quote."
+   },
+   {
+    "label": "Fatti spiegare i conti da chi ne sa",
+    "good": "Una persona paziente ti insegna a leggere quella cifra. Non ti dice che cosa scegliere, e fa bene.",
+    "bad": "I conti sono più lunghi della spiegazione. Qualcosa, però, ti resta."
+   }
+  ]
+ },
+ "nomeSulCampanello": {
+  "title": "Che cosa scrivere sul campanello",
+  "situation": "La tua holding ha una porta, e accanto alla porta un campanello senza nome. Il postino suona a tutti i piani. Qualcuno dovrà pur decidere che cosa scriverci.",
+  "options": [
+   {
+    "label": "Lascia il campanello com’è",
+    "good": "Il postino impara a memoria il piano, e non ne parla più nessuno.",
+    "bad": "Chi viene a trovarti suona a uno studio dentistico. Lo racconta anche in giro."
+   },
+   {
+    "label": "Una targa piccola, d’ottone",
+    "good": "È sobria, e la gente la nota proprio per questo.",
+    "bad": "È così sobria che non la vede nessuno."
+   },
+   {
+    "label": "Un’insegna che si legge dalla strada",
+    "good": "In città cominciano a dire che quello è il tuo palazzo. Avete due stanze.",
+    "bad": "Il primo temporale si porta via metà delle lettere. La foto fa il giro del quartiere."
+   }
+  ]
+ },
+ "unUfficioPerLaFamiglia": {
+  "title": "Una scrivania in più",
+  "situation": "{battesimo} ha visto gli uffici della tua holding e ha contato le scrivanie: una è vuota. Non chiede niente. Dice soltanto che è un peccato.",
+  "options": [
+   {
+    "label": "Di’ che se ne parla con calma",
+    "good": "{battesimo} dice che non c’è fretta, e sembra vero.",
+    "bad": "La calma dura mesi. {battesimo} smette di passare a trovarti."
+   },
+   {
+    "label": "Di’ di no, e spiega bene il motivo",
+    "good": "{battesimo} ci pensa e ti dà ragione. Preferisce trovarsi un posto da {solo|sola}.",
+    "bad": "{battesimo} sente soltanto il no."
+   },
+   {
+    "label": "Fagli passare qualche giorno con te",
+    "good": "{battesimo} prende appunti su tutto. Alla fine non vuole più la scrivania: vuole capire.",
+    "bad": "Il secondo giorno {battesimo} si annoia, il terzo arriva tardi. Almeno ora lo sapete."
+   }
+  ]
+ },
+ "pranzoDeiCapi": {
+  "title": "Tutti i capi alla stessa tavola",
+  "situation": "{battesimo}, che guida {azienda}, ti fa notare una cosa: chi guida le aziende del tuo gruppo si conosce appena. Propone di vedersi tutti, una volta l’anno. Aspetta che tu dica dove.",
+  "options": [
+   {
+    "label": "Rimanda all’anno prossimo",
+    "good": "L’anno prossimo sembra lontano, e {battesimo} sorride.",
+    "bad": "{battesimo} lo aveva già detto agli altri."
+   },
+   {
+    "label": "Un pranzo semplice, vicino all’ufficio",
+    "good": "Si parla poco di lavoro. Al caffè si scambiano i numeri di telefono.",
+    "bad": "Il pranzo è breve, ma almeno adesso ognuno sa che faccia ha l’altro."
+   },
+   {
+    "label": "Due giorni insieme, fuori città",
+    "good": "La seconda sera cantano. Per mesi, al telefono, si sente che si conoscono.",
+    "bad": "Piove, e la sala ha una finestra sola. {battesimo} fa finta di divertirsi."
+   }
+  ]
+ }
+}

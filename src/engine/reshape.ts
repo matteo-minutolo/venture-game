@@ -76,7 +76,7 @@ export function chargeBlock(w: World, playerId: Id, holdingId: Id): ErrorCode | 
 const busyBlock = (w: World, companyId: Id): ErrorCode | null => (isRaising(w, companyId) ? 'raising' : isDecidingExit(w, companyId) ? 'notAllowed' : null);
 
 /** Why the holder may not give that many shares of the company today; null if they may. */
-function giveBlock(w: World, holderId: Id, companyId: Id, shares: number): ErrorCode | null {
+export function giveBlock(w: World, holderId: Id, companyId: Id, shares: number): ErrorCode | null {
   if (!isPositiveInteger(shares)) return 'invalidAmount';
   const c = w.companies[companyId];
   if (c === undefined) return 'notFound';

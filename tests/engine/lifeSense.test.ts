@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { note, seenOpinion, setTie } from '../../src/engine/bonds';
 import { loadDataPack } from '../../src/engine/datapack';
+import { isOfGroup } from '../../src/engine/lifeCatalogue';
 import { fameStars } from '../../src/engine/fame';
 import { estimate, publicNetWorth } from '../../src/engine/knowledge';
 import { balance, transfer } from '../../src/engine/ledger';
@@ -20,7 +21,7 @@ import type { Company, Id, World } from '../../src/engine/types';
 import { PLAYER, smallWorld, withPlayer } from './helpers';
 
 /** Those of a family have rules of their own (familyLife.test.ts): here nobody has one. */
-const cards = loadDataPack(rawFittizioIt).lifeEvents.filter(({ theme }) => theme !== 'family');
+const cards = loadDataPack(rawFittizioIt).lifeEvents.filter((def) => def.theme !== 'family' && !isOfGroup(def));
 
 /** What everybody can tell of somebody. */
 interface Seen { age: number; heads: Company[]; pay: number; worth: number; posts: number; finance: boolean; fame: number; opinion: number }
@@ -195,7 +196,7 @@ describe.each(WORLDS)('world %i, a %s start, after %i years, at %i', (seed, star
     const player = { age: age(w, w.persons[me]!), cash, pay: operativePayM(w, me), posts: rolesOf(w, me).length,
       works: rolesOf(w, me).some(({ kind }) => kind === 'ceo' || kind === 'cLevel'), ledIds: w.companyIds.filter((id) => w.companies[id]!.ceoId === me), heldIds: w.companyIds.filter((id) => (w.companies[id]!.shares[me] ?? 0) > 0) };
     let looked = 0;
-    for (const def of w.pack.lifeEvents.filter(({ theme }) => theme !== 'family')) {
+    for (const def of w.pack.lifeEvents.filter((def) => def.theme !== 'family' && !isOfGroup(def))) {
       for (const { personId, companyId } of subjectsOf(w, def)) {
         looked += 1;
         const them = personId === null ? null : seenOf(w, personId);

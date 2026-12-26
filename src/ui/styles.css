@@ -696,8 +696,8 @@ input[aria-invalid='true'] {
 /* On a low window all the entries fit, with the keys under them. */
 @media (max-height: 780px) {
   .side a {
-    padding-top: 7px;
-    padding-bottom: 7px;
+    padding-top: 6px;
+    padding-bottom: 6px;
   }
 }
 
@@ -1324,6 +1324,10 @@ kbd {
 
 .screen-head .found-link {
   margin-left: auto;
+}
+
+.screen-head .found-link + .found-link {
+  margin-left: 0;
 }
 
 .company-head .found-link {

@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import type { Id } from '../../engine/types';
 import type { AgendaView, AskedView, DecisionsView, MotionView, RoundView } from '../../engine/viewTypes';
-import { fmtDate, fmtMoney, fmtNumber, fmtPct } from '../../i18n/format';
+import { fmtDate, fmtExactMoney, fmtMoney, fmtNumber, fmtPct } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
+import { groupPage } from '../../i18n/groupPage';
 import { fill, it } from '../../i18n/it';
 import { Agenda, boardItems, canOrder } from '../components/Agenda';
 import { CompanyMark, MarkedLink } from '../components/CompanyMark';
@@ -153,6 +154,23 @@ function OnTheAgenda({ agenda }: { agenda: AgendaView[] }) {
   );
 }
 
+/** The prices that the other half of a holding has named: they answer on its page. */
+function Buyouts({ buyouts }: { buyouts: NonNullable<DecisionsView['buyouts']> }) {
+  return (
+    <Panel title={groupPage.waits.title} testId="buyouts">
+      <ul className="recent">
+        {buyouts.map(({ companyId, companyName, by, pricePerShare, untilIso, daysLeft: left }) => (
+          <li key={companyId}>
+            <div><MarkedLink id={companyId} name={companyName} className="company-link" /></div>
+            <Link to="company" params={{ companyId }}>{groupPage.waits.go}</Link>
+            <p>{fill(groupPage.waits.text, { name: by.name, price: fmtExactMoney(pricePerShare) })} <span className="quiet num">{fill(groupPage.waits.until, { date: fmtDate(untilIso), left: daysLeft(left) })}</span></p>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
 /** Open rounds of the player's companies that wait for them. */
 function OpenRounds({ rounds }: { rounds: RoundView[] }) {
   return (
@@ -163,6 +181,7 @@ function OpenRounds({ rounds }: { rounds: RoundView[] }) {
           <li key={r.id}>
             <div>
               <MarkedLink id={r.companyId} name={r.companyName} className="company-link" />
+              {r.via !== undefined && <span className="quiet"> {fill(groupPage.via.by, { name: r.via.name })}</span>}
             </div>
             <Link to="company" params={{ companyId: r.companyId }}>
               {t.toRound}
@@ -258,6 +277,7 @@ export function Decisions() {
       <LifeCards cards={life} />
       <FamilyWaits />
       <Setbacks cards={setbacks}>{challenges.length > 0 && <Challenges challenges={challenges} />}</Setbacks>
+      {answer.value.buyouts !== undefined && <Buyouts buyouts={answer.value.buyouts} />}
       {rounds.length > 0 && <OpenRounds rounds={rounds} />}
       <DividendVotes motions={votable} />
       {/* First the boards where the player sits: there they are one head among a few. Nothing for who sits nowhere. */}

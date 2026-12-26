@@ -7,6 +7,7 @@ import type { CourseEnd, NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNumber, fmtShares } from '../../i18n/format';
 import { familyNewsText } from '../../i18n/family';
 import { founding } from '../../i18n/founding';
+import { holdingTold } from '../../i18n/group';
 import { it, withAd } from '../../i18n/it';
 import { lifeCardText, lifeNewsText } from '../../i18n/lifeEvents';
 import { approachText, tieText } from '../../i18n/relations';
@@ -17,7 +18,7 @@ import { courseEndText } from '../studyWords';
 import { NewsFace, NewsMark } from './CompanyMark';
 import { Met } from './LifeEnds';
 import { Link } from './Link';
-import { PersonLink, PersonNames } from './PersonLink';
+import { HolderName, PersonLink, PersonNames } from './PersonLink';
 import { roleInText } from './RoleList';
 import { TraitHint, TraitSaid } from './person/TraitSaid';
 import { cashText, failedText, lostText, purchaseText, purchaseWhy } from '../workWords';
@@ -26,6 +27,22 @@ import { cashText, failedText, lostText, purchaseText, purchaseWhy } from '../wo
 function amountOf({ kind, data }: NewsView): string | null {
   const amount = kind === 'acquired' ? data.price : (data.raised ?? data.targetAmount ?? data.total ?? data.amount);
   return typeof amount === 'number' && amount > 0 ? fmtMoney(amount) : null;
+}
+
+/** What happens to a holding, where it is known. */
+function holdingTemplateOf({ kind, data }: NewsView): string | undefined {
+  const h = holdingTold;
+  switch (kind) {
+    case 'holdingEnded': return data.how === 'merge' && data.intoName !== undefined ? h.ended.merge : data.how === 'dissolve' ? h.ended.dissolve : undefined;
+    case 'groupChanged': {
+      const text = Object.hasOwn(h.changed, String(data.what)) ? h.changed[data.what as keyof typeof h.changed] : undefined;
+      return text === undefined || (text.includes('{to}') && data.toName === undefined) || (text.includes('{from}') && data.fromName === undefined) ? undefined : text;
+    }
+    case 'holdingBlocked': return data.on === 0 ? h.unblocked : h.blocked;
+    case 'buyoutNamed': return data.otherName === undefined || data.pricePerShare === undefined ? undefined : data.how === 'named' ? h.named : h.asked;
+    case 'holdingDividend': return data.net === undefined || data.fromName === undefined ? undefined : h.paid;
+    default: return undefined;
+  }
 }
 
 /** The sentence for something the player did or was waiting for, if its details are there. */
@@ -119,7 +136,7 @@ function templateOf(n: NewsView): string {
   const told = teamTemplateOf(n);
   if (told !== undefined) return told;
   if (n.kind === 'founded' && n.founders.length > 0) return it.news.bornOf;
-  const own = ownTemplateOf(n);
+  const own = holdingTemplateOf(n) ?? ownTemplateOf(n);
   if (own !== undefined) return own;
   const { plain, withAmount } = it.news.text[n.kind] as { plain: string; withAmount?: string };
   const text = withAmount !== undefined && amountOf(n) !== null ? withAmount : plain;
@@ -146,6 +163,13 @@ function wordOf(n: NewsView, key: string): ReactNode {
   switch (key) {
     case 'company':
       return companyLink(n.companyId, n.companyName);
+    case 'to':
+    case 'from':
+    case 'into':
+    case 'other': {
+      const [id, name] = [Number(n.data[`${key}Id`]), String(n.data[`${key}Name`] ?? it.common.none)];
+      return key === 'other' ? <HolderName id={id} name={name} kind={String(n.data.otherKind)} /> : companyLink(id, name);
+    }
     case 'acquirer':
       if (n.acquirer === null) return it.common.none;
       return companyLink(n.acquirer.isCompany ? n.acquirer.id : null, n.acquirer.name);

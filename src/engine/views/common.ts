@@ -1,6 +1,8 @@
 /** What several answers to the interface share: who a holder is, what a stake looks worth, the round a company has open. */
+import { companiesDecidedBy, waysOf } from '../blocs';
+import { booksOf } from '../books';
 import { isoFromDay, yearsBetween } from '../calendar';
-import { companiesOf, stake } from '../captable';
+import { stake } from '../captable';
 import { mostToSubscribe } from '../inside';
 import type { TradesOnceLeft } from '../inside';
 import { estimate, eyesOn, growthTrend, middle, worthEstimate } from '../knowledge';
@@ -11,7 +13,7 @@ import { isCheapForFounder, proRataOf } from '../rounds';
 import { PUBLIC, WORLD } from '../types';
 import type { BuyOffer, Cents, Company, Estimate, Id, Listing, PlayerState, Round, SectorPhase, Setback, TradingBlock, World } from '../types';
 import { companyOf, mulDiv } from '../util';
-import type { AcquirerView, CompanyRow, ListingView, OfferView, PositionView, RoundOffer, RoundView, TradesOnceLeftView, TradingBlockView } from '../viewTypes';
+import type { AcquirerView, CompanyRow, ListingView, OfferView, PositionView, RoundOffer, RoundView, ThroughView, TradesOnceLeftView, TradingBlockView } from '../viewTypes';
 
 /** Days before something that waits for the player ends when they are told of it again. */
 export const REMINDER_DAYS = 5;
@@ -50,18 +52,25 @@ function openRoundOf(w: World, c: Company): Round | null {
   return round?.status === 'open' ? round : null;
 }
 
+/** With whose shares the player is in the company: their own, or else those of the holding of theirs that has most. */
+function holderFor(w: World, obs: Id, companyId: Id): Id {
+  const ways = waysOf(w, companyOf(w, companyId), obs);
+  return ways.length === 0 || ways[0]!.holderId === obs ? obs : ways.reduce((best, way) => (way.shares > best.shares ? way : best)).holderId;
+}
+
 /**
- * Open rounds of the companies the player holds, to which they have not subscribed and
+ * Open rounds of the companies the player holds, by themself or through a holding, to which they have not subscribed and
  * may subscribe, soonest to close first; none for any other observer.
  */
 export function roundsAwaiting(w: World, obs: Id): Round[] {
   const state = stateOf(w, obs);
   if (state === null || state.gameOver) return [];
-  return companiesOf(w, obs)
+  return companiesDecidedBy(w, obs)
     .flatMap((id) => {
-      const round = openRoundOf(w, companyOf(w, id));
-      if (round === null || round.commitments[obs] !== undefined) return [];
-      const most = mostToSubscribe(w, round, obs) ?? (isCheapForFounder(w, round, obs) ? proRataOf(w, round, obs) : null);
+      const round = openRoundOf(w, companyOf(w, id)), ways = round === null ? [] : waysOf(w, companyOf(w, id), obs).map(({ holderId }) => holderId);
+      if (round === null || ways.some((one) => round.commitments[one] !== undefined)) return [];
+      const holder = holderFor(w, obs, id);
+      const most = mostToSubscribe(w, round, holder) ?? (isCheapForFounder(w, round, holder) ? proRataOf(w, round, holder) : null);
       // Kept from trading by a post, and with too few shares for the part that is theirs to buy one more.
       return most === null || most >= round.pricePerShare ? [round] : [];
     })
@@ -69,7 +78,7 @@ export function roundsAwaiting(w: World, obs: Id): Round[] {
 }
 
 export const roundViewsAwaiting = (w: World, obs: Id) =>
-  roundsAwaiting(w, obs).map((r) => roundView(w, obs, companyOf(w, r.companyId))!);
+  roundsAwaiting(w, obs).map((r) => roundView(w, obs, companyOf(w, r.companyId), holderFor(w, obs, r.companyId))!);
 
 /** The setbacks that wait for a choice of the player's, by ascending id; none for any other observer. */
 export function setbacksAwaiting(w: World, obs: Id): Setback[] {
@@ -113,12 +122,16 @@ export function phaseOf(w: World, sectorId: string): SectorPhase | null {
   return w.pack.params.model.cycle.on ? w.markets[sectorId]?.phase ?? null : null;
 }
 
-export function roundView(w: World, obs: Id, c: Company): RoundView | null {
+/** The holding through which something is done, if it is not the player themself. */
+export const throughOf = (w: World, via: Id | undefined): ThroughView => (via === undefined ? {} : { via: { id: via, name: w.companies[via]?.name ?? w.tombstones[via]?.name ?? '' } });
+
+/** `holder`: the observer, or a holding of theirs for which they ask. */
+export function roundView(w: World, obs: Id, c: Company, holder: Id = obs): RoundView | null {
   const round = openRoundOf(w, c);
   if (round === null) return null;
-  const held = c.shares[obs] ?? 0;
-  const most = obs === w.playerId ? mostToSubscribe(w, round, obs) : null;
-  const isCheap = obs === w.playerId && most === null && isCheapForFounder(w, round, obs) && proRataOf(w, round, obs) < round.targetAmount;
+  const held = c.shares[holder] ?? 0;
+  const most = obs === w.playerId ? mostToSubscribe(w, round, holder) : null;
+  const isCheap = obs === w.playerId && most === null && isCheapForFounder(w, round, holder) && proRataOf(w, round, holder) < round.targetAmount;
   return {
     id: round.id,
     companyId: c.id,
@@ -132,16 +145,17 @@ export function roundView(w: World, obs: Id, c: Company): RoundView | null {
     closesIso: isoFromDay(round.closesDay),
     daysLeft: round.closesDay - w.day,
     status: round.status,
-    myCommitment: round.commitments[obs] ?? 0,
-    myPreemption: proRataOf(w, round, obs),
-    most: isCheap ? proRataOf(w, round, obs) : most,
+    ...throughOf(w, holder === obs ? undefined : holder),
+    myCommitment: round.commitments[holder] ?? 0,
+    myPreemption: proRataOf(w, round, holder),
+    most: isCheap ? proRataOf(w, round, holder) : most,
     ...(isCheap && { cheapForFounder: true as const }),
     myShares: held,
     sharesOutstanding: c.sharesOutstanding,
     offer: offerOf(w, obs, c)!,
     seat: {
       offered: round.seatOffered,
-      asked: round.seatRequests.includes(obs),
+      asked: round.seatRequests.includes(holder),
       minPart: w.pack.params.team.board.seatRoundMinPart,
     },
   };
@@ -155,6 +169,7 @@ export function offerView(w: World, o: BuyOffer): OfferView {
     id: o.id,
     companyId: o.companyId,
     companyName: companyOf(w, o.companyId).name,
+    ...throughOf(w, o.via),
     sellerId: o.sellerId,
     sellerName: seller.name,
     sellerKind: seller.kind,
@@ -165,17 +180,17 @@ export function offerView(w: World, o: BuyOffer): OfferView {
   };
 }
 
-/** Since when the observer has held shares of the company, what they have paid, and how long ago the player paid for them. */
+/** Since when the observer has held shares of the company, what they have paid, and how long ago the player paid for them. `via`: the same of a holding of theirs. */
 export function heldFor(
-  w: World, obs: Id, state: PlayerState, companyId: Id,
+  w: World, obs: Id, state: PlayerState, companyId: Id, via?: Id,
 ): Pick<PositionView, 'heldSinceIso' | 'heldDays' | 'dividends' | 'costDays' | 'locked'> {
-  const since = w.heldSince[`${obs}:${companyId}`];
-  const paidOn = state.costDay[companyId];
-  const locked = lockedShares(w, companyOf(w, companyId));
+  const since = w.heldSince[`${via ?? obs}:${companyId}`];
+  const paidOn = (via === undefined ? state : booksOf(w, via)!).costDay[companyId];
+  const locked = via === undefined ? lockedShares(w, companyOf(w, companyId)) : null;
   return {
     heldSinceIso: since === undefined ? null : isoFromDay(since),
     heldDays: since === undefined ? null : w.day - since,
-    dividends: since === undefined ? 0 : (state.received[companyId]?.net ?? 0),
+    dividends: since === undefined || via !== undefined ? 0 : (state.received[companyId]?.net ?? 0),
     costDays: paidOn === undefined ? null : w.day - paidOn,
     locked: locked === null ? null : { why: locked.why, shares: locked.shares, untilIso: isoFromDay(locked.until) },
   };
@@ -187,6 +202,7 @@ export function listingView(w: World, obs: Id, l: Listing): ListingView {
     id: l.id,
     companyId: l.companyId,
     companyName: company.name,
+    ...throughOf(w, l.via),
     shares: l.shares,
     pricePerShare: l.pricePerShare,
     openedIso: isoFromDay(l.openedDay),

@@ -188,7 +188,8 @@ export function fakeClient(answers: CommandResult[] = []) {
       return Promise.resolve(answers[commands.length - 1] ?? { ok: true });
     },
     query: (q: string, ...args: unknown[]) =>
-      new Promise((resolve, reject) =>
+      // Who has no holding is not asked with whose money: no test of these is about one.
+      q === 'via' ? Promise.resolve([]) : new Promise((resolve, reject) =>
         asked.push({ q, args, answer: resolve, fail: () => reject(new Error('no')) }),
       ),
     onTick: (cb: () => void) => {

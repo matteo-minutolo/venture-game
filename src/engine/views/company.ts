@@ -1,8 +1,11 @@
 /** The page of a company, or what is left of it. */
 import { isoFromDay, quarterStart } from '../calendar';
+import { isTheirs } from '../blocs';
 import { knowsOfBidFor } from '../board';
+import { booksOf, saleRate } from '../books';
 import { holdersOf } from '../captable';
-import { canPropose, isDecidingExit, pendingMotions, weightOf } from '../governance';
+import { canPropose, isDecidingExit, isSideOf, pendingMotions, weightOf } from '../governance';
+import { mayOwn } from '../holdings';
 import { ifSeatLeft, insidePicture, mayTrade } from '../inside';
 import { accessOf, employeesSeen, estimate, eyesOn, isInside, nameCounts, stars } from '../knowledge';
 import { balance } from '../ledger';
@@ -14,10 +17,10 @@ import { hash01 } from '../rng';
 import { governanceView } from '../teamViews';
 import { PUBLIC } from '../types';
 import type { Company, Id, World } from '../types';
-import type { CompanyView, PositionView } from '../viewTypes';
+import type { ActingView, CompanyView, PositionView } from '../viewTypes';
 import { acquirerOf, blockView, heldFor, holderOf, listingView, offerView, roundView, rowOf, stateOf, tradesLeftView } from './common';
 import { foundedView } from './founding';
-import { holdingView, ownersOf } from './group';
+import { holdingView, ownersOf, viaOf } from './group';
 import { mandateView, NO_MANDATE } from './mandate';
 import { agendaViews, asCarriedOut, askedViews, motionView, proposalsView } from './motions';
 import { companyNews, foundersOf } from './news';
@@ -61,31 +64,40 @@ function historyView(w: World, obs: Id, c: Company): CompanyView['history'] {
   }));
 }
 
-/** What the player needs to know to trade shares of the company. */
-function positionView(w: World, obs: Id, c: Company): PositionView | null {
+/** What the player needs to know to trade shares of the company, by themself or through a holding of theirs (`via`). */
+function positionView(w: World, obs: Id, c: Company, via?: Id): PositionView | null {
   const state = stateOf(w, obs);
   if (state === null || state.gameOver) return null;
-  const shares = c.shares[obs] ?? 0;
-  const tradable = c.listed ? tradableToday(w, obs, c) : 0;
-  const isHere = ({ companyId }: { companyId: Id }) => companyId === c.id;
-  const canSell = (id: Id) => id !== obs && (w.persons[id] !== undefined || w.funds[id] !== undefined);
+  const holder = via ?? obs, books = booksOf(w, holder) ?? state;
+  const shares = c.shares[holder] ?? 0;
+  const tradable = c.listed ? tradableToday(w, holder, c) : 0;
+  const isHere = (one: { companyId: Id; via?: Id }) => one.companyId === c.id && one.via === via;
+  const canSell = (id: Id) => id !== obs && id !== holder && (w.persons[id] !== undefined || w.funds[id] !== undefined);
   return {
-    cash: balance(w, obs),
+    cash: balance(w, holder),
     shares,
-    cost: state.costBasis[c.id] ?? 0,
-    ...heldFor(w, obs, state, c.id),
-    lossCarry: state.lossCarry,
-    forSale: sharesForSale(w, c.id),
+    cost: books.costBasis[c.id] ?? 0,
+    ...heldFor(w, obs, state, c.id, via),
+    lossCarry: books.lossCarry,
+    forSale: sharesForSale(w, c.id, holder),
     buyableToday: Math.min(tradable, c.shares[PUBLIC] ?? 0),
     sellableToday: Math.min(tradable, shares),
     sellers: c.listed
       ? []
       : holdersOf(w, c.id)
           .filter(({ holderId }) => canSell(holderId))
-          .map((h) => ({ holderId: h.holderId, name: holderOf(w, h.holderId).name, shares: h.shares, ...(w.persons[h.holderId] !== undefined && { isPerson: true }) })),
+          .map((h) => ({ holderId: h.holderId, name: holderOf(w, h.holderId).name, shares: h.shares, ...(w.persons[h.holderId] !== undefined && { isPerson: true }), ...(via !== undefined && isSideOf(w, obs, h.holderId) && { isNear: true as const }) })),
     offers: Object.values(state.offers).filter(isHere).map((o) => offerView(w, o)),
     listings: Object.values(state.listings).filter(isHere).map((l) => listingView(w, obs, l)),
   };
+}
+
+/** What there is to know to trade shares of the company with the money of that holding; null if the player does not decide for it. */
+export function actingView(w: World, obs: Id, companyId: Id, holdingId: Id): ActingView | null {
+  const c = w.companies[companyId], holding = w.companies[holdingId];
+  if (c === undefined || holding === undefined || !isTheirs(w, obs, holdingId)) return null;
+  const position = positionView(w, obs, c, holdingId);
+  return position && { via: viaOf(w, obs, holding), position, openRound: roundView(w, obs, c, holdingId), taxRate: saleRate(w, holdingId, companyId), block: mayOwn(w, holdingId, companyId) };
 }
 
 /** What keeps the player from trading its shares now: the post they have or have just left there, or that they know who is about to offer for it. */

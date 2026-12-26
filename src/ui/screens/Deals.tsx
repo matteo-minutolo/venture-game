@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { isHoldingId } from '../../engine/holdingIds';
 import type { Cents, Stage } from '../../engine/types';
 import type { BidView, DealsView, ListingView, OfferView, RoundView, RulesView } from '../../engine/viewTypes';
 import { fmtDate, fmtEstimateOfOffer, fmtNumber, fmtStake } from '../../i18n/format';
+import { groupPage } from '../../i18n/groupPage';
 import { fill, it } from '../../i18n/it';
 import { withdrawListing, withdrawOffer } from '../components/actions/PrivateActions';
 import { withdrawSubscription } from '../components/actions/RoundAction';
@@ -30,6 +32,8 @@ interface Deal {
   id: number;
   companyId: number;
   companyName: string;
+  /** The holding through which it is done. */
+  via?: { id: number; name: string };
 }
 type Columns<T> = Column<T, never>[];
 /** What open rounds can be sorted by. */
@@ -39,7 +43,12 @@ const company = <T extends Deal>(): Column<T, never> => ({
   id: 'company',
   title: column.company,
   width: 'minmax(170px, 1.6fr)',
-  cell: (d) => <MarkedLink id={d.companyId} name={d.companyName} className="company-link" />,
+  cell: (d) => (
+    <span className="via-cell">
+      <MarkedLink id={d.companyId} name={d.companyName} className="company-link" />
+      {d.via !== undefined && <span className="quiet">{fill(groupPage.via.by, { name: d.via.name })}</span>}
+    </span>
+  ),
 });
 
 const amount = <T,>(id: string, title: string, of: (d: T) => number): Column<T, never> => ({
@@ -58,9 +67,14 @@ function Withdraw<T extends Deal>({ deal, proposalOf, heldBy }: {
   proposalOf(d: T, cash: Cents): Proposal;
 }) {
   const cash = useStore((s) => s.header?.cash ?? 0);
+  const proposal = proposalOf(deal, cash), { via } = deal;
+  // The money goes back to the holding: of the player's cash there is nothing to say.
+  const theirs = via === undefined ? proposal : {
+    ...proposal, facts: proposal.facts.filter(({ label }) => label !== it.action.cashAfter).map((one) => (one.label === it.action.backToCash ? { ...one, label: fill(groupPage.via.backTo, { name: via.name }) } : one)),
+  };
   return (
     <ProposalButton
-      label={it.common.withdraw} className="plain" describedBy={heldBy} disabled={heldBy !== undefined} proposal={proposalOf(deal, cash)}
+      label={it.common.withdraw} className="plain" describedBy={heldBy} disabled={heldBy !== undefined} proposal={theirs}
     />
   );
 }
@@ -114,7 +128,7 @@ const ROUNDS = ([
     cell: (r) => <MarkedLink id={r.companyId} name={r.companyName} className="company-link" narrow />,
   },
   { id: 'sector', title: column.sector, width: 'minmax(108px, 1fr)', cell: (r) => <SectorTag sectorId={r.sectorId} /> },
-  { id: 'stage', title: column.stage, width: 'minmax(131px, 1fr)', cell: (r) => <StageTag stage={r.stage} /> },
+  { id: 'stage', title: column.stage, width: 'minmax(131px, 1fr)', cell: (r) => (isHoldingId(r.companyId) ? null : <StageTag stage={r.stage} />) },
   { ...amount('target', column.target, (r) => r.targetAmount), width: 'minmax(86px, 0.7fr)' },
   { ...amount('agreed', column.agreed, (r) => r.offer.agreed), width: 'minmax(93px, 0.7fr)' },
   {

@@ -12,7 +12,7 @@ export { boardPreviewView, fameRankingView, governanceView } from './teamViews';
 
 export { companiesView, purchaseTargetsView } from './views/companies';
 export { acquirerOf, REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from './views/common';
-export { companyView } from './views/company';
+export { actingView, companyView } from './views/company';
 export { dealsView } from './views/deals';
 export { foundedView, foundingView, leadersView } from './views/founding';
 export { marksView } from './views/marks';
@@ -22,5 +22,5 @@ export { facesView, personView } from './views/person';
 export { characterView, headerView, overviewView, portfolioView } from './views/player';
 export { identitiesView, rankingsView, rulesView, sectorsView } from './views/rankings';
 export { lifeAwaiting, peopleView } from './views/life';
-export { groupPreviewView, groupView, holdingTermsView, viaView } from './views/group';
+export { buyoutsAwaiting, groupPreviewView, groupsView, groupView, holdingTermsView, joinersView, viaView } from './views/group';
 export { adoptionView, familyAskViews, familyView, partnersView, placesView, treeView } from './views/family';

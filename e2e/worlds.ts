@@ -10,6 +10,7 @@ import {
 import { dayFromIso } from '../src/engine/calendar';
 import { setExtra } from '../src/engine/columns';
 import { ABILITIES, COURSES } from '../src/engine/types';
+import { previewOf } from '../src/engine/groupPreview';
 import { EXEC_AREAS } from '../src/engine/pay';
 import { note, setTie, tieWith } from '../src/engine/bonds';
 import { gesturesFor } from '../src/engine/gestures';
@@ -234,7 +235,72 @@ function facing(trait?: string): World {
   return w;
 }
 
+/** With most of some companies that have grown, all private, and the money for more: what somebody has who thinks of a holding. */
+function manyOwned(count: number, part = 0.6) {
+  const { w, player, privates } = firstDay();
+  neverStop(w);
+  transfer(w, WORLD, player, 30_000_000_00, 'seed');
+  const owned = privates.filter((c) => c.stage !== 'idea' && c.stage !== 'seed' && c.pendingMotionIds.length === 0 && c.revenueM > 0
+    && (c.lastRoundId === null || w.rounds[c.lastRoundId]?.status !== 'open')).slice(0, count);
+  for (const c of owned) {
+    collect(w, c, player, Math.ceil(c.sharesOutstanding * part));
+    onPlayerPurchase(w, player, c.id, 400_000_00);
+  }
+  for (const c of owned) syncBoard(w, c);
+  return { w, player, owned };
+}
+
+/** Founds a holding of the player's with all they have of those companies. */
+function heldBy(w: World, player: Id, name: string, those: readonly Id[], capital = 600_000_00): Id {
+  const result = applyCommand(w, { c: 'foundHolding', name, capital, shares: those.map((id) => [id, w.companies[id]!.shares[player]!]), logo: null });
+  if (!result.ok) throw new Error(`${name}: ${result.error}`);
+  return w.holdingIds.at(-1)!;
+}
+
+/** Puts one holding under another, all of it but the part that somebody else has bought. */
+function under(w: World, player: Id, id: Id, overId: Id, sold: number, to: Id): void {
+  const c = w.companies[id]!, shares = c.shares[player]!;
+  const { newShares } = previewOf(w, player, { c: 'contribute', holdingId: overId, companyId: id, shares, newShares: 0 });
+  const result = applyCommand(w, { c: 'contribute', holdingId: overId, companyId: id, shares, newShares });
+  if (!result.ok) throw new Error(`${c.name}: ${result.error}`);
+  if (sold > 0) transferShares(w, id, overId, to, Math.round(shares * sold));
+  syncBoard(w, c);
+}
+
+/** Five levels of holdings, seven in all, over thirty companies; a friend has a part of most of them. */
+function largeGroup() {
+  const { w, player, owned } = manyOwned(30);
+  const ids = owned.map(({ id }) => id), friend = holdersOf(w, ids[0]!).map(({ holderId }) => holderId).find((id) => id !== player && w.persons[id] !== undefined) ?? w.companies[ids[0]!]!.ceoId;
+  const [top, moda, seta, lana, filati, energia, vento] = ([['Bruni Holding', 0, 3], ['Bruni Moda', 3, 7], ['Seta e Lana', 7, 11], ['Lana del Nord', 11, 16], ['Filati Riuniti', 16, 22], ['Bruni Energia', 22, 26], ['Vento e Sole', 26, 30]] as const)
+    .map(([name, from, to]) => heldBy(w, player, name, ids.slice(from, to))) as [Id, Id, Id, Id, Id, Id, Id];
+  for (const [id, over, sold] of [[filati, lana, 0.3], [lana, seta, 0.49], [seta, moda, 0.4], [moda, top, 0.49], [vento, energia, 0.45], [energia, top, 0]] as const) under(w, player, id, over, sold, friend);
+  return { w, player, friend, top, vento };
+}
+
 export const WORLDS: Record<string, () => World> = {
+  /** With most of five companies, and no holding yet. */
+  beforeGroup: () => manyOwned(5).w,
+  /** A holding over three companies: what most players have at first. */
+  group() {
+    const { w, player, owned } = manyOwned(5);
+    heldBy(w, player, 'Bruni Holding', owned.slice(0, 3).map(({ id }) => id));
+    return w;
+  },
+  groupLarge: () => largeGroup().w,
+  /** Half of it is somebody else's, who does not agree with the player, and has named a price. */
+  groupBlocked() {
+    const { w, player, owned } = manyOwned(4);
+    const id = heldBy(w, player, 'Bruni e Soci', owned.slice(0, 3).map((c) => c.id));
+    const c = w.companies[id]!, other = w.companies[owned[3]!.id]!.ceoId;
+    transferShares(w, id, player, other, c.sharesOutstanding / 2);
+    note(w, other, player, 'pushedOut', owned[3]!.id);
+    note(w, other, player, 'lostMoney', owned[3]!.id);
+    c.holding!.blockedSince = w.day;
+    c.holding!.buyout = { byId: other, toId: player, pricePerShare: 9_00, openedDay: w.day, until: w.day + 30 };
+    syncBoard(w, c);
+    return w;
+  },
+
   /** A tenth of the usual companies, for what depends on saving and not on the world. */
   small() {
     const w = createWorld(loadDataPack(rawFittizioIt), { seed: SEED, scale: 0.1 });

@@ -263,11 +263,12 @@ export function onPlayerProceeds(
   else realise(w, companyId, sharesSold, amount, buyerId);
 }
 
-function reportDividend(w: World, companyId: Id, gross: Cents, tax: Cents): void {
+/** Notes what the player has had from the company, and what was taken of it. `forced`: a holding of theirs has paid because they were short. */
+export function reportDividend(w: World, companyId: Id, gross: Cents, tax: Cents, more: { forced?: 1 } = {}): void {
   const { received } = playerOf(w)!.state;
   const before = received[companyId] ?? { net: 0, tax: 0 };
   received[companyId] = { net: before.net + gross - tax, tax: before.tax + tax };
-  const data = { gross, tax, net: gross - tax };
+  const data = { gross, tax, net: gross - tax, ...more };
   addNews(w, { kind: 'playerDividend', companyId, personId: null, data }, true);
 }
 

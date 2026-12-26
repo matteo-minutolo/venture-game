@@ -2,11 +2,14 @@
 import { syncBoard } from './board';
 import { companiesOf } from './captable';
 import { HISTORY_MONTHS } from './financials';
+import { sellToStay } from './holdingMoney';
 import { holdingCostsM, holdingsById, isHolding, isPaidBy, throughValue } from './holdings';
 import { balance, transfer } from './ledger';
+import { endCompany } from './lifecycle';
 import { keepsPay } from './mandate';
 import { payTeamMonth, salaryFor, teamPayM } from './pay';
 import { hasDirectors } from './roles';
+import { isSpared } from './rounds';
 import { WORLD } from './types';
 import type { Company, Holding, Stage, World } from './types';
 import { marketValue, noteYear } from './valuation';
@@ -28,18 +31,23 @@ function stepMonth(w: World, c: Company & { holding: Holding }): void {
   // As for any company, but that one holding alone pays them: also where a board had granted it before they came to another.
   if (!isPaidBy(w, c.ceoId, c.id)) c.ceoPayM = 0;
   else if (!hasDirectors(c) && !keepsPay(w, c)) c.ceoPayM = salaryFor(w, c, c.ceoId, 'ceo');
-  const pay = teamPayM(w, c);
-  const costs = holdingCostsM(w, companiesOf(w, c.id).length);
+  const costs = holdingCostsM(w, companiesOf(w, c.id).length), due = teamPayM(w, c);
+  // Nobody takes a pay out of one that would then be short of what it owes in the months ahead (R205).
+  const pay = balance(w, c.id) >= (w.pack.params.holding.reserveMonths + 1) * (costs + due) ? due : 0;
   c.costsM = costs + pay;
   transfer(w, c.id, WORLD, costs, 'costs');
-  payTeamMonth(w, c);
+  if (pay > 0) payTeamMonth(w, c);
+  sellToStay(w, c);
   const { earnedM } = c.holding;
   c.holding.earnedM = 0;
   const cash = balance(w, c.id);
   c.history.push({ day: w.day, revenue: earnedM, profit: earnedM - c.costsM, cash, valuation: marketValue(w, c) });
   if (c.history.length > HISTORY_MONTHS) c.history.splice(0, c.history.length - HISTORY_MONTHS);
   noteYear(c);
-  syncBoard(w, c);
+  c.distressMonths = cash < 0 ? c.distressMonths + 1 : 0;
+  // Only one with nothing left to sell is wound up: nobody is rid of what it owes and keeps what it has.
+  if (c.distressMonths >= w.pack.params.distressGraceMonths && companiesOf(w, c.id).length === 0 && !isSpared(w, c)) endCompany(w, c.id, 'bankrupt');
+  else syncBoard(w, c);
 }
 
 /** Each month, after the companies that work have had theirs. */

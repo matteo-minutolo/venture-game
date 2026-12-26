@@ -39,7 +39,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   playerAllotment: {
     open: ['roundId', 'label', 'outcome', 'shares', 'paid', 'refunded'], money: [],
   },
-  playerDividend: { open: ['gross', 'tax', 'net'], money: [] },
+  playerDividend: { open: ['gross', 'tax', 'net', 'forced'], money: [] },
   bidReceived: { open: ['bidId', 'buyerId', 'shares', 'pricePerShare'], money: [] },
   doubled: { open: ['name'], money: [] },
   sectorPhase: { open: ['sectorId', 'phase'], money: [] },

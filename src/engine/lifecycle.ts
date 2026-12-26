@@ -1,12 +1,13 @@
 /** Birth, yearly dividends, distress and death of companies. */
 import { isMajor } from './careers';
-import { handDown, onProceeds } from './books';
+import { handDown, onPayOut, onProceeds } from './books';
 import { cancelAllShares, holdersOf, issueShares } from './captable';
 import { sectorById } from './datapack';
 import { onCompanyEvent } from './fame';
 import { foundedOf, keepNothing } from './founded';
 import { isHoldingId, newHoldingId } from './holdingIds';
-import { everyCompany } from './holdings';
+import { keptOf, mostToPayOut, reserveOf } from './holdingMoney';
+import { everyCompany, isHolding, throughValue } from './holdings';
 import { drawnNameOf, forgetIdentity, freeCompanyName, shownNames } from './identities';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { closeJobsOf } from './jobs';
@@ -34,7 +35,7 @@ import { gainTrait } from './traits';
 import { HOLDING_SECTOR, WORLD } from './types';
 import type { Cents, Company, Holding, Id, Motion, SavedShape, Tombstone, World } from './types';
 import { companyOf, mulDiv } from './util';
-import { annualProfit } from './valuation';
+import { annualProfit, marketValue } from './valuation';
 
 export const MAX_FOUNDERS = 3;
 /** Smallest part of a new company a founder holds: 1 / this. */
@@ -286,6 +287,7 @@ export function stepFoundingMonth(w: World): void {
 
 /** The cash that a dividend must leave in the company: some months of its costs. */
 export function dividendReserve(w: World, c: Company): Cents {
+  if (isHolding(c)) return reserveOf(w, c);
   return Math.ceil(w.pack.params.model.dividendReserveMonths * c.costsM);
 }
 
@@ -294,8 +296,9 @@ function spareCash(w: World, c: Company): Cents {
   return balance(w, c.id) - dividendReserve(w, c);
 }
 
-/** That part of last year's profit, as long as the reserve stays in the company; or 0. */
+/** That part of last year's profit, as long as the reserve stays in the company; or 0. Of a holding, that part of all it may pay: what it has is there to be paid out, or not. */
 export function dividendOf(w: World, c: Company, payout: number): Cents {
+  if (isHolding(c)) return Math.floor(payout * mostToPayOut(w, c));
   return Math.max(0, Math.min(Math.floor(payout * annualProfit(c)), spareCash(w, c)));
 }
 
@@ -305,6 +308,7 @@ export function dividendOf(w: World, c: Company, payout: number): Cents {
  */
 export function dividendDue(w: World, c: Company, m: Motion): Cents {
   const total = m.payload.total!;
+  if (isHolding(c)) return Math.min(total, mostToPayOut(w, c));
   return m.proposerId === null ? total : Math.max(0, Math.min(total, spareCash(w, c)));
 }
 
@@ -342,14 +346,15 @@ export function maybeProposeDividend(w: World, c: Company): Motion | null {
  * Pays the same whole number of cents on every share; the remainder, and any
  * part of `total` the company no longer has, stays in it. Returns the amount per share.
  */
-export function payDividend(w: World, companyId: Id, total: Cents): Cents {
+export function payDividend(w: World, companyId: Id, total: Cents, o: { isForced?: true } = {}): Cents {
   const company = companyOf(w, companyId);
   if (!Number.isSafeInteger(total) || total < 0) {
     throw new RangeError(`invalid dividend ${total}`);
   }
   const perShare = dividendPerShare(w, company, total);
   if (perShare === 0) return 0;
-  for (const { holderId, shares } of holdersOf(w, companyId)) {
+  if (isHolding(company)) payFromHolding(w, company, perShare, o);
+  else for (const { holderId, shares } of holdersOf(w, companyId)) {
     transfer(w, companyId, holderId, shares * perShare, 'dividend');
     onProceeds(w, holderId, companyId, 'dividend', shares * perShare, 0);
   }
@@ -360,6 +365,24 @@ export function payDividend(w: World, companyId: Id, total: Cents): Cents {
     data: { total: perShare * company.sharesOutstanding, perShare },
   });
   return perShare;
+}
+
+/**
+ * A holding pays first of what it has earned, which is taxed, and then of what was put in it. It counts as a dividend for who judges it (`discount.noDividend`) only if it is a part
+ * of what it has that anybody would notice: a cent every few years is none.
+ */
+function payFromHolding(w: World, c: Company & { holding: Holding }, perShare: Cents, o: { isForced?: true }): void {
+  const total = perShare * c.sharesOutstanding, profit = Math.min(total, Math.max(0, keptOf(w, c)));
+  const { leastPaid } = w.pack.params.holding.discount;
+  if (total >= leastPaid * throughValue(w, c.id, (one) => marketValue(w, one))) c.holding.lastPaidOut = w.day;
+  let ofProfit = 0;
+  for (const { holderId, shares } of holdersOf(w, c.id)) {
+    const amount = shares * perShare, taxed = mulDiv(amount, profit, total).quotient;
+    transfer(w, c.id, holderId, amount, 'dividend');
+    ofProfit += taxed;
+    onPayOut(w, holderId, c.id, taxed, amount - taxed, o.isForced === true ? { forced: 1 } : {});
+  }
+  c.holding.paidIn = Math.max(0, c.holding.paidIn - (total - ofProfit));
 }
 
 /** Leaves the company's balance at exactly zero: to the holders, or written off. Says how much of it went to the player. */

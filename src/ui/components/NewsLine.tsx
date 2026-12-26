@@ -37,7 +37,7 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
     if (data.shares === 0) return it.news.notAllotted;
     return data.refunded === 0 ? it.news.allotted : it.news.allottedInPart;
   }
-  if (kind === 'playerDividend' && data.net !== undefined) return it.news.dividendReceived;
+  if (kind === 'playerDividend' && data.net !== undefined) return data.forced === 1 ? it.news.dividendForNeed : it.news.dividendReceived;
   if (kind === 'playerForcedSale' && data.shares !== undefined) {
     const covers: Record<string, string> = it.news.forcedSaleCovers;
     // A game saved before this was noted does not say.

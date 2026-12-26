@@ -18,7 +18,7 @@ import { chance, pick, randInt, randNormal } from './rng';
 import { addRole, clearCompanyRoles, rolesOf } from './roles';
 import { tellOfferLost } from './purchases';
 import { mineIs } from './red';
-import { isRaising, voidRoundsOf } from './rounds';
+import { isSpared, noteSavingVote, voidRoundsOf } from './rounds';
 import { closeSetbacksOf } from './setbacks';
 import { forgetStory, recordStory } from './story';
 import { onBankruptcy } from './success';
@@ -398,14 +398,16 @@ export function endCompany(
 
 /**
  * Counts the months in a row with negative cash; after the grace period the
- * company goes bankrupt, unless it is still raising capital.
+ * company goes bankrupt, unless new capital may still come (`isSpared`). The months are counted all the same.
  */
 export function stepDistressMonth(w: World, c: Company): void {
   if (balance(w, c.id) >= 0) {
     c.distressMonths = 0;
+    delete c.savedByVote;
     return;
   }
   c.distressMonths += 1;
-  if (c.distressMonths < w.pack.params.distressGraceMonths || isRaising(w, c.id)) return;
+  noteSavingVote(w, c);
+  if (c.distressMonths < w.pack.params.distressGraceMonths || isSpared(w, c)) return;
   endCompany(w, c.id, 'bankrupt');
 }

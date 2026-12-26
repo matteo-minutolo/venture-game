@@ -506,8 +506,9 @@ describe('while the shareholders decide on a sale or a listing', () => {
     for (const [who, part, choose, isSaid] of [[7, 0.5, null, true], [7, 0.9, null, false], [8, 0.5, null, false], [7, 0.5, { least: 2, most: 3 }, false]] as const) {
       const view = companyView({ position: { ...held, sellers } });
       const low = view.row!.valuation.low / view.sharesOutstanding / 100;
-      await openPage({ position: { ...held, sellers } }, [], RULES, character({ choose: choose as never }));
+      const page = await openPage({ position: { ...held, sellers } }, [], RULES, character({ choose: choose as never }));
       press('Offri a un socio');
+      await page.settle();
       fireEvent.change(screen.getByLabelText('A chi'), { target: { value: String(who) } });
       write('Numero di azioni', '100');
       write('Prezzo per azione', (low * part).toFixed(2).replace('.', ','));

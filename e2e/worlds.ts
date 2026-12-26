@@ -548,7 +548,7 @@ export const WORLDS: Record<string, () => World> = {
     const { w, player } = firstDay();
     neverStop(w);
     // Few votes are so close: it was found by trying them all. If the numbers of the world change, another is to be found (the test says so).
-    const c = w.companies[1059]!;
+    const c = w.companies[1749]!;
     let wanted = Math.ceil(c.sharesOutstanding * 0.35);
     for (const { holderId, shares } of holdersOf(w, c.id)) {
       const gives = Math.min(wanted, Math.floor(shares * 0.6));

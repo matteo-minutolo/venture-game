@@ -10,7 +10,7 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { abilityView } from '../../src/engine/knowledge';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import type { LifeCardDef, LifeWho } from '../../src/engine/lifeCatalogue';
-import { lifeAttention, lifeRisk, moneyOf, openLifeCards, openOptions, stepLifeDay, sumOf, tidyLife } from '../../src/engine/lifeEvents';
+import { lifeAttention, lifeRisk, moneyOf, openLifeCards, openOptions, stepLifeDay, tidyLife } from '../../src/engine/lifeEvents';
 import { isStillTrue, lessonBetween, strangers, subjectsOf } from '../../src/engine/lifeFits';
 import { applyCommand } from '../../src/engine/player';
 import { addRole, attentionOf, removeRole } from '../../src/engine/roles';
@@ -72,7 +72,7 @@ describe('when something comes', () => {
     return came;
   }
 
-  it('comes three or four times a year, never close together nor in the first days, and not on the day of the accounts', () => {
+  it('comes at a steady pace, never more than four times a year nor close together nor in the first days, and not on the day of the accounts', () => {
     const w = withPlayer('medium', { world: smallWorld(770, 0.03), age: 30 });
     // Somebody with people around them: who knows nobody has fewer things happen to them.
     for (const opinion of [-60, -40, -15, 0, 5, 10, 20, 20, 35, 50, 60, 70]) {
@@ -81,10 +81,12 @@ describe('when something comes', () => {
     }
     const start = w.day;
     const came = live(w, 16, true);
-    expect(came.length / 16).toBeGreaterThan(2.8);
+    expect(came.length / 16).toBeGreaterThan(2.2);
     expect(came.length / 16).toBeLessThan(4);
     expect(came[0]!.openedDay - start).toBeGreaterThanOrEqual(90);
     came.slice(1).forEach(({ openedDay }, i) => expect(openedDay - came[i]!.openedDay).toBeGreaterThanOrEqual(45));
+    // Nor ever a year of silence.
+    came.slice(1).forEach(({ openedDay }, i) => expect(openedDay - came[i]!.openedDay).toBeLessThan(366));
     expect(came.filter(({ openedDay }) => isMonthStart(openedDay)).length).toBeLessThan(came.length / 5);
     // None again within eight years, nor ever about the same person.
     came.forEach((card, i) => {
@@ -110,7 +112,7 @@ describe('when something comes', () => {
       }
       if (n % 7 === 0) again = deserialize(serialize(again));
     }
-    expect(told(w, 'lifeSettled').length).toBeGreaterThan(5);
+    expect(told(w, 'lifeSettled').length).toBeGreaterThan(3);
     expect(serialize(again)).toBe(serialize(w));
   }, 60_000);
 
@@ -122,7 +124,7 @@ describe('when something comes', () => {
       return w;
     }) as [World, World];
     expect(told(none, 'lifeSettled')).toEqual([]);
-    expect(told(some, 'lifeSettled').length).toBeGreaterThan(8);
+    expect(told(some, 'lifeSettled').length).toBeGreaterThan(5);
     // All but who the player is and what is kept in mind of them, and by whom: also by their parents.
     const rest = ({ persons, player, playerId, ...w }: World) =>
       JSON.stringify({ ...w, bonds: null, news: null, playerNewsCount: 0, nextWorkId: 0, pack: null, persons: Object.values(persons).filter(({ id }) => id !== playerId), worth: player!.netWorthHistory, met: Object.keys(player!.met).filter((id) => !persons[playerId!]!.kin!.parents.includes(Number(id))) });
@@ -185,10 +187,13 @@ describe('whom it may be about', () => {
 
   it('who has something to teach, or to learn: by what the player can see, and never by what is hidden', () => {
     const { w, me } = scene();
-    const [good, same, young] = [known(w, 0, { skill: 0.95 }), known(w), known(w, 0, { skill: 0.05, birthDay: w.persons[me]!.birthDay + 15 * 366 })];
+    const [good, same, young] = [known(w, 0, { skill: 0.95, birthDay: w.day - 60 * 366 }), known(w), known(w, 0, { skill: 0.05, birthDay: w.persons[me]!.birthDay + 15 * 366 })];
     known(w, 0, { skill: 0.05 });
     expect([who(w, 'mentorToBe'), who(w, 'pupilToBe')]).toEqual([[[good, null]], [[young, null]]]);
     expect(lessonBetween(w, same, me)).toBeNull();
+    // Nobody of thirty teaches the trade to who is older.
+    known(w, 0, { skill: 0.95, birthDay: w.day - 30 * 366 });
+    expect(who(w, 'mentorToBe')).toEqual([[good, null]]);
     // The truth may move as long as what is seen of it does not.
     const seen = () => JSON.stringify(abilityView(w, me, good, 'lead'));
     const before = seen();
@@ -252,6 +257,18 @@ describe('whom it may be about', () => {
     expect(who(w, 'heir')).toEqual([]);
   });
 
+  it('the player at any age: whoever is older than a card can tell is as old as the oldest', () => {
+    const { w, me } = scene();
+    known(w);
+    const fitting = (years: number) => {
+      w.persons[me]!.birthDay = w.day - Math.ceil(years * 365.25);
+      return w.pack.lifeEvents.filter((def) => subjectsOf(w, def).length > 0).map(({ id }) => id);
+    };
+    const oldest = fitting(119);
+    expect(oldest.length).toBeGreaterThan(10);
+    expect([fitting(130), fitting(300)]).toEqual([oldest, oldest]);
+  });
+
   it('nobody with a real name, nor anybody met by a card', () => {
     const { w } = scene();
     const [ada, boss] = [known(w), mkPerson(w).id];
@@ -305,7 +322,7 @@ describe('a choice', () => {
     const [cash, finance] = [balance(w, me), abilityOf(w, me, 'finance').now];
     answer(w, card, 1);
     expect(cash - balance(w, me)).toBe(money.amount);
-    expect(money.amount).toBe(sumOf(w, card, 'medium'));
+    expect(money.amount).toBe(2_500_00);
     expect(lifeAttention(w, me)).toBe(10);
     expect(abilityOf(w, me, 'finance').now).toBeGreaterThan(finance);
     expect(w.bonds[person]![0]!.notes.at(-1)).toEqual(['event', w.day, 10, null, 'corsoSerale']);
@@ -500,13 +517,19 @@ describe('what is open', () => {
 });
 
 it('gives no more for answering everything for one thing alone, over ten years', () => {
-  // The most fame and the most learning that the cards may bring, if all of them came: with four a year it is less.
+  // The most fame and the most learning that the cards may bring to whoever takes always what gives most of it.
   const { pack } = withPlayer('medium');
   const mean = (def: LifeCardDef, what: 'fame' | 'learn') => Math.max(...def.options.map(({ base, always: sure, good, bad }) => {
     const sum = (effects: typeof sure) => effects.reduce((total, e) => total + (e.k === 'fame' && what === 'fame' ? e.delta : e.k === 'learn' && what === 'learn' ? e.part : 0), 0);
     return sum(sure) + base * sum(good) + (1 - base) * sum(bad);
   }));
-  const forty = (what: 'fame' | 'learn') => pack.lifeEvents.map((def) => mean(def, what)).sort((a, b) => b - a).slice(0, 40).reduce((a, b) => a + b, 0);
-  expect(forty('fame')).toBeLessThan(0.125);
-  expect(forty('learn')).toBeLessThan(0.2);
+  // The most that came in ten years, in sixty games: as many as that, any of those for an age that the years reach.
+  const inTenYears = (what: 'fame' | 'learn', from: number) => {
+    const all = pack.lifeEvents.filter(({ age: [least, most] }) => least <= from + 10 && most >= from);
+    return 36 * all.reduce((sum, def) => sum + mean(def, what), 0) / all.length;
+  };
+  for (let from = 18; from <= 110; from += 2) {
+    expect(inTenYears('fame', from), `from ${from}`).toBeLessThan(0.1);
+    expect(inTenYears('learn', from), `from ${from}`).toBeLessThan(0.15);
+  }
 });

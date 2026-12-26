@@ -232,14 +232,24 @@ function growing(w: World, personId: Id): { person: Person; abilities: number[] 
   return person.abilities === undefined ? null : { person, abilities: person.abilities };
 }
 
-/** Closes that part, 0..1, of the distance between what they can do and how far they may go: a little more, or less, of it by character. */
+/** What somebody who can do `now` and may go as far as `max` can do after a lesson that closes that part of the distance: a little more, or less, of it by character. */
+export function taught(w: World, personId: Id, { now, max }: { now: number; max: number }, part: number): number {
+  const learned = Math.min(1, part * (1 + leverOf(w, personId, 'learning', null)));
+  return Math.min(max, downToTenThousandths(now + (max - now) * learned));
+}
+
+/** How far somebody who may go as far as `max` may go after a result that shows more; `share` as in `raisePotential`. */
+export function raisedTo(w: World, max: number, share: number): number {
+  return inTenThousandths(max + share * w.pack.params.abilities.success.raise * Math.min(1, (1 - max) / 0.5));
+}
+
+/** Closes that part, 0..1, of the distance between what they can do and how far they may go (`taught`). */
 export function learn(w: World, personId: Id, ability: Ability, part: number): void {
   const abilities = growing(w, personId)?.abilities;
   if (abilities === undefined) return;
   const index = ABILITIES.indexOf(ability);
   const [now, max] = [abilities[index]!, abilities[ABILITIES.length + index]!];
-  const learned = Math.min(1, part * (1 + leverOf(w, personId, 'learning', null)));
-  abilities[index] = Math.min(max, downToTenThousandths(now + (max - now) * learned));
+  abilities[index] = taught(w, personId, { now, max }, part);
 }
 
 /** Whether what they do that day may raise how far they may go: so many times in a life, some years apart, whatever the ability. */
@@ -253,14 +263,13 @@ export function hasRaiseLeft(w: World, { raises }: Person, day: Day): boolean {
  * half and hardly at all near the top; only while they have a raise left. `share` is how much of the result is theirs. Whether the potential was raised.
  */
 export function raisePotential(w: World, personId: Id, ability: Ability, share = 1): boolean {
-  const { raise } = w.pack.params.abilities.success;
   const one = growing(w, personId);
   if (one === null) return false;
   const { person, abilities } = one;
   if (!hasRaiseLeft(w, person, w.day)) return false;
   const index = ABILITIES.length + ABILITIES.indexOf(ability);
   const max = abilities[index]!;
-  const raised = inTenThousandths(max + share * raise * Math.min(1, (1 - max) / 0.5));
+  const raised = raisedTo(w, max, share);
   if (raised <= max) return false;
   abilities[index] = raised;
   setExtra(person, 'raises', { n: (person.raises?.n ?? 0) + 1, day: w.day });

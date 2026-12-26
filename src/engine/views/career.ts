@@ -5,6 +5,7 @@ import { fameChange, fameStars } from '../fame';
 import { ifWorkLeft, limitsOfPost } from '../inside';
 import { applicationBlock, hasLedOnlyNewborn, hasWorked, incomeM, jobPreview, moneySeen, payFor, resignPreview, REST_DAYS, seatFeeM } from '../jobs';
 import { abilityView } from '../knowledge';
+import { traitYearOf } from '../marks';
 import { EXEC_AREAS, salaryFor } from '../pay';
 import { age } from '../people';
 import { taxOn } from '../playerBooks';
@@ -137,6 +138,7 @@ export function careerView(w: World, obs: Id): CareerView | null {
       .map(({ courseId, ability, sectorId, day }) => ({ courseId, ability, sectorId, dateIso: isoFromDay(day) }))
       .reverse(),
     raised: raises === undefined ? null : { times: raises.n, lastIso: isoFromDay(raises.day) },
+    traitYear: traitYearOf(w, obs),
     pastPosts: me.pastRoles,
     offers,
     ledOnlyNewborn: hasLedOnlyNewborn(w, obs),

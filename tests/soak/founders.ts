@@ -328,6 +328,69 @@ export const raiseAndClose: FounderRule = (tell) => () => {
   };
 };
 
+/** What is decided on the little there is in the company, to be done with what the round brings. */
+export type BeforeRound = 'closes' | 'closes, adding' | 'pays out' | 'buys back' | 'sells';
+
+/** Weeks for which a vote on closing the company, once asked for, may still be open. */
+const VOTING = 3;
+/** Days before the end of a round within which such a vote is still open when the money comes. */
+const LAST_DAYS = 10;
+
+/**
+ * Has the others decide while a round is open and there is hardly anything in the till: to close the company, to pay a dividend, to sell their shares or
+ * the whole of it. What comes in before it is done would be shared out, or bought, too. If they are `adding`, they put in money of
+ * their own between the vote and the closing, so as to have more to take back. Then they close what is left, and begin again.
+ */
+export const decideOnARound = (what: BeforeRound): FounderRule => (tell) => () => {
+  const mine = new Founded(tell);
+  const asked = new Map<Id, number>();
+  return (w, me, week) => {
+    liveSparingly(w, me);
+    voteAll(w, me, []);
+    const live = mine.live(w, me);
+    for (const view of live) {
+      const { row, position, openRound } = view;
+      const companyId = row!.id;
+      if (isAlone(view)) {
+        // Theirs alone once more, with what the others put in.
+        if (asked.has(companyId)) close(w, view, tell);
+        else raise(w, view, tell);
+        continue;
+      }
+      raise(w, view, tell);
+      if (what === 'closes, adding' && week - (asked.get(companyId) ?? -Infinity) <= VOTING) {
+        const amount = Math.floor(0.5 * spare(w, me));
+        if (amount > 0 && done(w, { c: 'addOwnMoney', companyId, amount })) tell.done('own money added');
+      }
+      if (openRound === null) {
+        if (asked.has(companyId)) close(w, view, tell);
+        continue;
+      }
+      tell.done('weeks with a round open');
+      // Asked too early, the vote would end before the money comes, and it cannot be asked for again for a long time.
+      if (what.startsWith('closes') && openRound.daysLeft > LAST_DAYS) continue;
+      const once = (ok: boolean, name: string) => {
+        tell.done(ok ? `${name} on a round` : `${name} refused on a round`);
+        if (ok) asked.set(companyId, week);
+      };
+      if (what === 'closes' || what === 'closes, adding') once(done(w, { c: 'proposeMotion', companyId, kind: 'liquidation' }), 'closing asked for');
+      else if (what === 'pays out') {
+        once(done(w, { c: 'askDividend', companyId, payout: 1 }) || done(w, { c: 'proposeMotion', companyId, kind: 'dividend' }), 'dividend asked for');
+      } else if (what === 'sells') {
+        once(done(w, { c: 'askShareholders', companyId, kind: 'seekSale' }) || done(w, { c: 'proposeMotion', companyId, kind: 'seekSale' }), 'buyer sought');
+        sellToWhoeverAsks(w, me, companyId, week % 26, tell);
+      } else {
+        const least = new Map(view.founded?.paidBy?.map(({ holderId, pricePerShare }) => [holderId, pricePerShare]));
+        const value = Math.ceil((BACK.first * middle(row!.valuation) * row!.myStake) / position!.shares);
+        for (const { holderId, shares } of position!.sellers) {
+          once(done(w, { c: 'offerBuyPrivate', companyId, sellerId: holderId, shares, pricePerShare: Math.max(1, value, least.get(holderId) ?? 0) }), 'shares asked back');
+        }
+      }
+    }
+    if (live.length === 0) mine.begin(w, me, week, { lead: 'me' });
+  };
+};
+
 /** What is offered for a share relative to what they think it goes for, how much more each week, and for how many weeks. */
 const BACK = { first: 1.2, weekly: 0.1, weeks: 26 };
 
@@ -623,6 +686,9 @@ export const hastyFounder = (what: { capital: 'least' | 'most' }): FounderRule =
     liveSparingly(w, me);
     if (!begun) begun = mine.begin(w, me, week, { lead: 'me', ...(what.capital === 'most' && { capital: () => 0.8 * characterView(w, me)!.cash }) }) !== null;
     voteAsFounder(w, me, mine.has);
+    for (const { row, delegation } of mine.live(w, me)) {
+      if (delegation?.funding === false) applyCommand(w, { c: 'setDelegation', companyId: row!.id, what: 'funding', on: true });
+    }
     doTheJob(w, me);
     for (const view of mine.live(w, me)) putIn(w, me, view, 1, tell, true);
   };

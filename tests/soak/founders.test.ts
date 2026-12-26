@@ -7,9 +7,9 @@
  */
 import { expect, it } from 'vitest';
 import {
-  buyBackAndClose, flipFounder, founder, founderInvestor, hastyFounder, ideaSeller, ideaShopper, ownMoneyAdder, ownPayer, poolPlayer, raiseAndClose, relativesSeller, resumeFounder, selfBuyer, serialFounder,
+  buyBackAndClose, decideOnARound, flipFounder, founder, founderInvestor, hastyFounder, ideaSeller, ideaShopper, ownMoneyAdder, ownPayer, poolPlayer, raiseAndClose, relativesSeller, resumeFounder, selfBuyer, serialFounder,
 } from './founders';
-import type { FounderRule, Serial } from './founders';
+import type { BeforeRound, FounderRule, Serial } from './founders';
 import { famous, playFounders, tellOfHonest, timesDone, triedIn, wellConnected } from './foundlife';
 import type { FounderGame, Means } from './foundlife';
 import { soakSeeds } from './players';
@@ -118,6 +118,24 @@ it('who buys back what investors have had, to close the company alone with their
   expect(Math.max(0, ...over.map(({ back, putIn }) => back / putIn))).toBeLessThanOrEqual(1);
   // Whether anybody sells is what the rules decide.
   expectRaised(games, { founded: 1, 'shares asked back': 3 });
+}, LONG);
+
+const ON_A_ROUND: [BeforeRound, 'modest' | 'medium', Parameters<typeof playFounders>[3], number][] = [
+  ['closes', 'modest', {}, 1], ['closes', 'modest', { arrange: famous }, 1], ['closes, adding', 'medium', { arrange: famous }, 1],
+  ['pays out', 'modest', { arrange: famous }, 1], ['buys back', 'medium', { arrange: famous }, 1],
+  // Who sells an idea bit by bit may gain half of it: that is what the limits on the idea seller are for.
+  ['sells', 'modest', { arrange: famous }, 1.5],
+];
+
+it.each(ON_A_ROUND)('who has something decided on the little there is while a round is open, to be done with what it brings, gains nothing (%s, %s start, %o)', (what, start, options, times) => {
+  const games = playFounders(`decides on a round, ${what}, ${options!.arrange === undefined ? 'unknown' : 'famous'}`, decideOnARound(what), soakSeeds(SEEDS), { start, ...options });
+  const over = games.flatMap(({ stories }) => stories.filter(({ fate }) => fate === 'liquidated'));
+  console.log(`decides on a round, ${what}, had back from each company closed, times what was put in:`, over.map(({ back, putIn }) => (back / putIn).toFixed(2)).join(' '));
+  expect(Math.max(0, ...over.map(({ back, putIn }) => back / putIn))).toBeLessThanOrEqual(times);
+  expectBackAtMost(games, times);
+  expect(games.reduce((sum, { closedAgainst }) => sum + closedAgainst, 0)).toBe(0);
+  // Whether they are let is for the rules: here, that a round was open, and that they tried.
+  expect(triedIn(games, 'weeks with a round open')).toBeGreaterThan(games.length / 3);
 }, LONG);
 
 it('who puts more of their own money in before a round, a vote or a closing gains nothing by it', () => {

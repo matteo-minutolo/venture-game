@@ -1,0 +1,9 @@
+{
+  "check": {
+    "parts": [
+      "unit"
+    ],
+    "path": "tests/engine/trend.test.ts",
+    "repeat": 20
+  }
+}

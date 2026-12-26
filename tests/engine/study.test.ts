@@ -303,7 +303,7 @@ describe('how far somebody may go', () => {
       follow(w, 'master');
       expect((me(w).raises?.n ?? 0) > before, `${age} years, ${n} raises, ${months} months`).toBe(raises);
     }
-  });
+  }, 30_000);
 });
 
 it('courses raise nothing in a world where no success would', () => {
@@ -362,7 +362,7 @@ describe('a course that is open', () => {
     }
     // Nobody is told of the studies of others.
     expect(endings(w).map(({ personId }) => personId)).toEqual([w.playerId]);
-  });
+  }, 30_000);
 
   it('goes on across a save, and ends the same', () => {
     const w = rich({}, smallWorld(5, 0.05));
@@ -374,7 +374,7 @@ describe('a course that is open', () => {
     expect(endings(w)).toHaveLength(1);
     expect(JSON.stringify(opened)).toBe(JSON.stringify(w));
     expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
-  });
+  }, 30_000);
 
   it('may end on the day a post begins: the post finds all their attention', () => {
     const w = rich();

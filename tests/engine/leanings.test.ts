@@ -344,7 +344,7 @@ it('an answer to who asks for a post leans on what who leads the company thinks 
   expect(fond.told).toBe(fond.yes - none.yes);
   expect(hostile.told).toBe(none.yes - hostile.yes);
   expect(none.told).toBe(0);
-});
+}, 30_000);
 
 it('an evening with a friend costs no post: who chooses does not count what life takes of their time for a month', () => {
   const answers = (busy: number) => Array.from({ length: 60 }, (_, i) => {

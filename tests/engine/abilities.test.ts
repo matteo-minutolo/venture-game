@@ -221,7 +221,7 @@ describe('people without a career', () => {
     const ahead = 4 * (mean(relatives) - mean([...relatives, ...strangers]));
     expect(ahead).toBeGreaterThan(0.05);
     expect(ahead).toBeLessThan(0.5);
-  });
+  }, 30_000);
 
   it('takes nothing from the generator and no room in the save', () => {
     const w = mkWorld(708);

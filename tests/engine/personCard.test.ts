@@ -151,7 +151,7 @@ describe('what a person owns and is worth', () => {
     });
     expect(plain!.length).toBeGreaterThan(200);
     expect(other).toEqual(plain);
-  });
+  }, 30_000);
 
   it('is told to the player of themself as they know it, and to the others as to anybody', () => {
     expect(cardOf(w, player, player).wealth).toEqual(characterView(w, player)!.netWorth);

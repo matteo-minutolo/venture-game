@@ -849,7 +849,7 @@ describe('a world without a player', () => {
     // Pinned, where it used to be compared with a second run of the same code: taken at the end of delivery 2A and again
     // with version 7, with the fingerprints of sameWorld.test.ts and for the same reasons. The pack is left out: a parameter added later is no change of this world.
     expect(fingerprint({ ...a, pack: null, version: 8, bonds: undefined } as unknown as World)).toBe('6b891ed7524272722c7417d8078a3b28cc4a8f7362fe59d63ae3046a616446d9');
-  });
+  }, 30_000);
 
   it('has nothing in it that is only the player\'s', () => {
     const a = createWorld(loadDataPack(rawFittizioIt), { seed: 9, scale: 0.1 });

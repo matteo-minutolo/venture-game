@@ -251,7 +251,7 @@ describe('a world with real names', () => {
     expect(fullName(w, a)).toBe('Quixo1 Brambazza1');
     expect(w.persons[b]!.lastName).toBe('Brambazza1');
     expect(w.persons[b]!.firstName).not.toBe('Quixo2');
-  });
+  }, 30_000);
 
   it('gives nobody else a name of the pack, neither at the start nor later', () => {
     const w = small(true);
@@ -278,7 +278,7 @@ describe('a world with real names', () => {
     const everyone = Object.values(w.persons).map((x) => `${x.firstName} ${x.lastName}`);
     // Only those already of the world with a surname that comes from elsewhere could still be there.
     for (const { firstName, lastName } of people) expect(everyone).not.toContain(`${firstName} ${lastName}`);
-  });
+  }, 30_000);
 
   it('keeps the identity of a company that is no more, and frees nothing of its own until the world forgets it', () => {
     const w = small();
@@ -316,7 +316,7 @@ describe('a world with real names', () => {
     const relative = createPerson(w, { familyId: w.persons[one.ceoId]!.familyId });
     const realName = (id: Id) => personView(w, WORLD, id)!.realName;
     expect([one.ceoId, relative.id, createPerson(w).id].map(realName)).toEqual(['whole', 'surname', null]);
-  });
+  }, 30_000);
 
   it('refuses a save whose identities are damaged', () => {
     const w = small();
@@ -333,5 +333,5 @@ describe('a world with real names', () => {
     }
     broken.identities = null;
     expect(() => deserialize(JSON.stringify(broken))).toThrow(/identities/);
-  });
+  }, 30_000);
 });

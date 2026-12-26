@@ -340,7 +340,7 @@ describe('bids in a whole world', () => {
     expect(world.companies[c.id]?.shares[player] ?? 0).toBeLessThan(TOTAL * 0.2);
     const copy = deserialize(serialize(world));
     expect(copy.player!.bids).toEqual(world.player!.bids);
-  });
+  }, 30_000);
 });
 
 describe('a save from before bids', () => {

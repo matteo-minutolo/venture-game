@@ -10,6 +10,7 @@ import type { AbilityView } from './knowledge';
 import type { Gesture } from './gestures';
 import type { LifeTheme } from './lifeCatalogue';
 import type { Look } from './looks';
+import type { PersonMark, TraitLine, TraitMark } from './marks';
 import type { MoneyMonths } from './moneyAhead';
 import type { RedNeeds } from './red';
 import type { PriceByAmount } from './roundPrice';
@@ -23,6 +24,7 @@ import type {
 } from './types';
 
 export type { InsidePicture } from './inside';
+export type { TraitLine, TraitMark, TraitWhat } from './marks';
 export type { RiskWord } from './setbacks';
 export type { AbilityView, StarRange, Sureness } from './knowledge';
 
@@ -470,7 +472,7 @@ export interface PersonView {
    */
   pastRoles: { companyId: Id | null; companyName: string; kind: RoleKind; area: ExecArea | null; fromIso: string | null; toIso: string }[];
   /** Whom they come from. None of their relatives are told of who has the name of a real person, nor are they told as anybody's: the game invents no kin for them. */
-  family: { id: Id; name: string; relatives: { id: Id; name: string; tie: KinTie; isDead?: true }[] };
+  family: { id: Id; name: string; relatives: { id: Id; name: string; sex: 'm' | 'f'; tie: KinTie; isDead?: true }[] };
   /** Their parts of live companies, as the page of each company tells them; the largest first, none for the dead. */
   owns: { companyId: Id; companyName: string; stake: Estimate | number }[];
   /** Of who is in the league table, what it says; of the others only what their shares are worth (`wealthOf`), null if they have none; the player's own as they know it. Null for the dead. */
@@ -505,7 +507,9 @@ export type KinTie = 'parent' | 'partner' | 'child' | 'relative';
  */
 export type LifeKind =
   | 'born' | 'ceo' | 'led' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'leftSeat' | 'listed' | 'sold' | 'soldOut' | 'bought' | 'takenOver' | 'closed'
-  | 'bankrupt' | 'fame' | 'friend' | 'rival' | 'mentor' | 'pupil' | 'died';
+  | 'bankrupt' | 'fame' | 'friend' | 'rival' | 'mentor' | 'pupil' | 'died'
+  /** Of the player alone: they founded it and led it from the first day; a course finished; a trait that life has given. */
+  | 'foundedLed' | 'studied' | 'trait';
 
 /** A fact of a life. The oldest first; once told it stays as it is. */
 export interface LifeLine {
@@ -519,6 +523,10 @@ export interface LifeLine {
   personId?: Id;
   /** The age of who dies, or the stars of fame. */
   n?: number;
+  /** Of `left`: which post, where it is known. */
+  post?: 'ceo' | 'cLevel';
+  course?: { courseId: string; ability: Ability | null; sectorId: string | null };
+  trait?: TraitId;
 }
 
 /**
@@ -784,9 +792,17 @@ export interface NewsView {
   /** Of what is about the life of the player, whom it is about, as its words need them (`lifeCardText`); null for nobody. Absent for the rest. */
   about?: LifePerson | null;
   concernsPlayer: boolean;
+  /** What of it has gone so for a trait of the player, the strongest first, or for what somebody thinks of them (see marks.ts); only if any has. */
+  marks?: MarkView[];
 }
 
 /** Somebody as the words of a life card need them. */
+/** Somebody whose liking for the player, or awe of them, counts: a person, a fund or a company. `helped`: in favour of the player. */
+export interface LeanView { who: { id: Id; name: string; isPerson: boolean }; way: 'helped' | 'hurt'; why: 'opinion' | 'awe' }
+
+/** What has really counted, by a trait of the player or by what somebody thinks of them (see marks.ts): `'who' in mark` tells the two apart. */
+export type MarkView = TraitMark | (LeanView & Pick<PersonMark, 'what'>);
+
 export interface LifePerson { id: Id; firstName: string; lastName: string; sex: 'm' | 'f' }
 
 export interface OfferView {
@@ -800,6 +816,8 @@ export interface OfferView {
   shares: number;
   pricePerShare: Cents;
   decidesIso: string;
+  /** Of the player's traits, those for which the seller takes longer to answer, or less. */
+  marks?: TraitMark[];
 }
 
 export interface ListingView {
@@ -847,6 +865,8 @@ export interface BidView {
   verdict: RoundOffer['verdict'];
   expiresIso: string;
   daysLeft: number;
+  /** Of the player's traits, those that have made the price better or worse, or for which it has come at all. */
+  marks?: MarkView[];
 }
 
 /** One of the player's holdings; cost, shares and stake are exact. */
@@ -1002,6 +1022,13 @@ export interface MotionView {
   /** Seats that vote in the observer's right, their own and those of whoever sits for them; 0 in the assembly. */
   myVotes: number;
   /**
+   * Who is likely to be led by what they think of the player, or by how famous the player is, for or against them, as far as the player can tell: while it is open, of
+   * those who have not voted, the most inclined first. Only of what the player asks for or is about.
+   */
+  leanings?: LeanView[];
+  /** Who has voted otherwise than they would have, for the same reasons. Only if there is somebody. */
+  leans?: LeanView[];
+  /**
    * How each director has voted so far, in the order of the seats: only while the item
    * is open and only for an observer with a seat there; null otherwise.
    */
@@ -1043,6 +1070,8 @@ export interface CareerView {
   studied: { courseId: string; ability: Ability | null; sectorId: string | null; dateIso: string }[];
   /** How many times a success or a course has raised how far they may go, out of `RulesView.raises`, and when the last did; null for never. */
   raised: { times: number; lastIso: string } | null;
+  /** What their character has done in the last year, or in this one while there is nothing to say of the last: three things at most; null if nothing. */
+  traitYear: { year: number; isOver: boolean; lines: TraitLine[] } | null;
   /** Posts that ended and are worth telling, the latest first. */
   pastPosts: PersonView['pastRoles'];
   /** What the player is offered, soonest to expire first. */
@@ -1201,6 +1230,8 @@ export interface SetbackView {
 
 export interface SetbackOptionView {
   option: number;
+  /** The trait of the player that opens it to them; left out for a choice that everybody would have. */
+  trait?: TraitId;
   risk: RiskWord;
   cost: SureCost;
 }

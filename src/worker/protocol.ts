@@ -2,7 +2,7 @@
 import type { SaveErrorCode } from '../engine/save';
 import type { Cents, Command, ExecArea, Id, LeaveHow, LostWhy, PlayerSetup, PostRef, PurchaseEnd, PurchaseWhy, RefusalWhy, TraitId, World } from '../engine/types';
 import type { GainWhy } from '../engine/traits';
-import type { CourseEnd, Header, RedView, LifePerson, NewsView } from '../engine/viewTypes';
+import type { CourseEnd, Header, RedView, LifePerson, NewsView, TraitMark } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
 
 /** Game days per real second; 'max' is as many as the machine can. */
@@ -119,6 +119,8 @@ export interface FailedAlert {
   companyName: string;
   founded: boolean;
   lost: Cents;
+  /** What the character of the player had to do with what they lost of their fame. */
+  marks?: TraitMark[];
 }
 
 /**
@@ -131,6 +133,9 @@ export interface FailedAlert {
  * Setbacks, posts lost, a yes to what they had asked for, a company short of cash and one of theirs that has failed stop time as decisions do (`Settings.autoPauseOnDecision`); offers have
  * a choice of their own (`pausesForOffers`).
  */
+/** A course finished, with what the character of the player has made of the lesson. */
+export type CourseAlert = CourseEnd & { marks?: TraitMark[] };
+
 export type TickNotice =
   | { kind: 'decision' }
   | { kind: 'round'; stage: 'opened' | 'closing'; rounds: RoundAlert[] }
@@ -151,7 +156,7 @@ export type TickNotice =
   | { kind: 'execLet'; people: ExecLetAlert[] }
   | { kind: 'purchaseEnded'; purchases: PurchaseAlert[] }
   /** Never stops time: a course finished today, with what it has taught; and a trait that life has given the player. */
-  | { kind: 'courseEnded'; course: CourseEnd }
+  | { kind: 'courseEnded'; course: CourseAlert }
   | { kind: 'traitGained'; trait: TraitId; why: GainWhy };
 
 /**

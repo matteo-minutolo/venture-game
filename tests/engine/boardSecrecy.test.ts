@@ -334,6 +334,8 @@ describe('the traits of others', () => {
   /** Everybody but the player has those traits, of which the player knows so many. */
   const withTraits = (hidden: string[], known: 0 | 1, part: number, options: Parameters<typeof world>[2]) => {
     const setup = world(part, null, options);
+    // Who has come to lead a company today looks for people at once, and discovers a trait of theirs: here they came some days ago.
+    for (const role of setup.w.roles[setup.player] ?? []) if (role.kind === 'ceo') setup.w.companies[role.companyId]!.ceoSinceDay = role.sinceDay -= 5;
     for (const person of Object.values(setup.w.persons)) {
       // The player has none of those: their own are in the answers.
       setExtra(person, 'traits', person.id === setup.player ? ['schietto', 'pragmatico'] : ['leale', ...hidden]);

@@ -10,7 +10,7 @@ import { bondParamsSchema, lifeCardsSchema, lifeParamsSchema, lifeProblems } fro
 import type { BondParams, LifeCardDef, LifeParams } from './lifeCatalogue';
 import { DataPackError } from './packError';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
-import type { Ability, Cents, Course, ExecArea, Fund, InvestorProfile, RoleKind, SchoolLevel, Schooling, SectorPhase, Stage } from './types';
+import type { Ability, Cents, Course, ExecArea, Fund, InvestorProfile, RoleKind, SchoolLevel, Schooling, SectorPhase, Stage, TraitId } from './types';
 
 export { DataPackError };
 
@@ -559,6 +559,8 @@ export type SetbackEffect =
   | { k: 'seekSale' };
 
 export interface SetbackOption {
+  /** Open only to a player with this trait; for everybody without it. */
+  trait?: TraitId;
   /** The chance that it ends well for somebody average, 0..1. Hidden. */
   base: number;
   /** What it does in any case, and what else it does if it ends well, or badly. */
@@ -576,6 +578,10 @@ export interface SetbackDef {
   needs: SetbackNeed[];
   /** How often it comes, relative to the others that fit. */
   weight: number;
+  /**
+   * Those for everybody, then those only for who has a certain trait: at most one for each trait, from the one that says most of who takes it,
+   * for a player with more of these traits is shown the first alone.
+   */
   options: SetbackOption[];
   /** Which option is taken for who does not answer, from 0. */
   prudent: number;
@@ -1450,13 +1456,20 @@ const setbackSchema: z.ZodType<SetbackDef> = z
     stages: z.array(stage).min(1),
     needs: z.array(z.enum(SETBACK_NEEDS)),
     weight: z.number().positive(),
-    options: z
-      .array(z.strictObject({ base: fraction, always: z.array(setbackEffect), good: z.array(setbackEffect), bad: z.array(setbackEffect) }))
-      .min(2)
-      .max(3),
+    options: z.array(z.strictObject({
+      trait: text.optional(), base: fraction, always: z.array(setbackEffect), good: z.array(setbackEffect), bad: z.array(setbackEffect),
+    })),
     prudent: count,
   })
-  .refine(({ options, prudent }) => prudent < options.length, { error: 'the prudent option is none of its options' });
+  .superRefine(({ options, prudent }, context) => {
+    const report = (field: string, message: string) => context.addIssue({ code: 'custom', path: [field], message });
+    const some = options.flatMap(({ trait }) => (trait === undefined ? [] : [trait]));
+    const forAll = options.length - some.length;
+    if (forAll < 2 || forAll > 3) report('options', `${forAll} for everybody, and there must be two or three`);
+    if (options.slice(0, forAll).some(({ trait }) => trait !== undefined)) report('options', 'those only for who has a trait must be the last');
+    if (new Set(some).size !== some.length) report('options', 'two are for the same trait');
+    if (prudent >= forAll) report('prudent', 'the prudent option is none of those for everybody');
+  });
 
 const permille = z.int().min(0).max(1_000);
 
@@ -1651,6 +1664,10 @@ function duplicateSectorIds(raw: unknown): string[] {
   return problems;
 }
 
+/** The choices of the setbacks that ask for a trait of another catalogue: nobody could ever take them. */
+const strayChoices = ({ setbacks, traits }: DataPack): string[] => setbacks.flatMap(({ options }, i) =>
+  options.flatMap(({ trait }, j) => (trait === undefined || traits.some(({ id }) => id === trait) ? [] : [`setbacks.${i}.options.${j}: no such trait as "${trait}"`])));
+
 /** Validates raw pack data; throws `DataPackError` listing every problem. */
 export function loadDataPack(raw: unknown): DataPack {
   const result = packSchema.safeParse(raw);
@@ -1659,7 +1676,7 @@ export function loadDataPack(raw: unknown): DataPack {
       (issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`,
     ),
     ...duplicateSectorIds(raw),
-    ...(result.success ? [...readyProblems(result.data), ...lifeProblems(result.data)] : []),
+    ...(result.success ? [...readyProblems(result.data), ...strayChoices(result.data), ...lifeProblems(result.data)] : []),
   ];
   if (!result.success || problems.length > 0) throw new DataPackError(problems);
   return result.data;

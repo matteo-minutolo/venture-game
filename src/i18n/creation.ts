@@ -4,6 +4,8 @@ import type { GeneId } from '../engine/looks';
 import type { Ability, FamilyKind, SchoolLevel } from '../engine/types';
 
 const families: Record<FamilyKind, string> = { unknown: 'Sconosciuta', comfortable: 'Benestante', business: 'Imprenditori locali', famous: 'Famosa' };
+/** Under a name, where the word alone would seem to be said of the person. */
+const ofFamily: Record<FamilyKind, string> = { unknown: 'Famiglia sconosciuta', comfortable: 'Famiglia benestante', business: 'Famiglia di imprenditori', famous: 'Famiglia famosa' };
 const aboutFamilies: Record<FamilyKind, { what: string; story: string }> = {
   unknown: {
     what: 'Nessuno vi conosce, e i soldi sono pochi. Tutto quello che avrai sarà merito tuo.',
@@ -184,6 +186,9 @@ export const creation = {
     people: 'Chi conosci già',
     parents: 'I tuoi genitori',
     parentsHelp: 'Hanno qualcosa del tuo volto: li trovi nella tua scheda.',
+    /** Of who is old enough: at an age where they are gone for sure, or may be. */
+    parentsGone: 'Non ci sono più. Hanno qualcosa del tuo volto: li trovi nella tua scheda.',
+    parentsMaybe: 'Alla tua età potrebbero non esserci più. Hanno qualcosa del tuo volto: li trovi nella tua scheda.',
     contacts: '{n} conoscenti di famiglia',
     contactsHelp: 'Lavorano ai vertici di qualche azienda. Di ognuno conosci già un tratto del carattere.',
     noContacts: 'Nessun altro, per ora: le persone le incontrerai strada facendo.',
@@ -215,6 +220,7 @@ export const creation = {
     starsHelp: 'Le stelle piene dicono che cosa sai fare il primo giorno, quelle trasparenti fin dove puoi arrivare.',
   },
   families,
+  ofFamily,
   difficulty,
   aboutDifficulty,
   problems,

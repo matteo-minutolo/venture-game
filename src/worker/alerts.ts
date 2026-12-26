@@ -4,13 +4,14 @@ import { stake } from '../engine/captable';
 import { seatsOf } from '../engine/board';
 import { asksPlayer } from '../engine/governance';
 import { redView } from '../engine/views/red';
+import { isOfPerson, readMarks } from '../engine/marks';
 import { focusOf, pausesForOffers } from '../engine/roles';
-import type { Id, NewsKind, Round, World } from '../engine/types';
+import type { Id, News, NewsKind, Round, World } from '../engine/types';
 import { companyOf } from '../engine/util';
 import { lifeAwaiting, REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
 import { lifePerson, newsItem } from '../engine/views/news';
-import type { CourseEnd, NewsView } from '../engine/viewTypes';
-import type { AnswerAlert, ExecLetAlert, FailedAlert, LifeAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
+import type { CourseEnd, NewsView, TraitMark } from '../engine/viewTypes';
+import type { AnswerAlert, CourseAlert, ExecLetAlert, FailedAlert, LifeAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
 
 
 type PostLostAlert = Extract<TickNotice, { kind: 'postLost' }>['posts'][number];
@@ -83,12 +84,18 @@ interface Work {
   failed: FailedAlert[];
   people: ExecLetAlert[];
   purchases: PurchaseAlert[];
-  courses: CourseEnd[];
+  courses: CourseAlert[];
   traits: TraitGained[];
   cards: LifeAlert[];
   life: NewsView[];
   /** See `focusOfPlayer`. */
   focus: number;
+}
+
+/** What the character of the player had to do with it, if anything. */
+function marksOf(entry: News): { marks?: TraitMark[] } {
+  const marks = readMarks(entry).filter((mark): mark is TraitMark => !isOfPerson(mark));
+  return marks.length === 0 ? {} : { marks };
 }
 
 /** How far below zero its cash is, and when it fails; nothing if it is back above, or no more. */
@@ -123,7 +130,11 @@ export function workToday(w: World): Work {
       continue;
     }
     // One they have left is no news to them.
-    if (kind === 'courseEnded' && data.outcome === 'finished') work.courses.unshift({ ...data } as unknown as CourseEnd);
+    if (kind === 'courseEnded' && data.outcome === 'finished') {
+      const end = { ...data };
+      delete end.marks;
+      work.courses.unshift({ ...(end as unknown as CourseEnd), ...marksOf(w.news[i]!) });
+    }
     if (kind === 'traitGained') work.traits.unshift({ kind, trait: String(data.trait), why: data.why as TraitGained['why'] });
     if (companyId === null) continue;
     const company = { companyId, companyName: nameOf(w, companyId) };
@@ -137,7 +148,7 @@ export function workToday(w: World): Work {
     if (kind === 'execLeft' && data.yours === 1) {
       work.people.unshift({ ...company, personName: String(data.name), area: data.area as ExecLetAlert['area'], how: data.how as ExecLetAlert['how'] });
     }
-    if (kind === 'bankrupt' && data.mine !== undefined) work.failed.unshift({ ...company, founded: data.mine === 'founded', lost: Number(data.lost ?? 0) });
+    if (kind === 'bankrupt' && data.mine !== undefined) work.failed.unshift({ ...company, founded: data.mine === 'founded', lost: Number(data.lost ?? 0), ...marksOf(w.news[i]!) });
     if (kind === 'purchaseEnded') {
       work.purchases.unshift({
         ...company, targetId: Number(data.targetId), targetName: String(data.target),

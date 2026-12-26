@@ -91,6 +91,22 @@ describe('the card of a setback', () => {
     clean();
   });
 
+  test('shows beside a choice of theirs the trait that opens it, in the word for who has it, and says it to who cannot see', async () => {
+    const card: SetbackView = { ...SETBACK, options: [...SETBACK.options, { option: 4, trait: 'spregiudicato', risk: 'open', cost: { once: 0, monthly: [] } }] };
+    const client = fakeClient();
+    render(<Decisions />);
+    await answerAll(client.asked, { decisions: { ...NO_DECISIONS, setbacks: [card] }, news: told(), portfolio: [], character: character({ sex: 'f' }) });
+    const [mark, ...more] = screen.getAllByTestId('setback-trait');
+    expect(more).toEqual([]);
+    expect(mark!.textContent!.trim()).toBe('Puoi farlo perché sei Spregiudicata');
+    expect(mark!.querySelector('svg')).not.toBeNull();
+    const choice = mark!.closest('li')!;
+    expect(choice.textContent).toContain('Fagli capire che senza di voi resterebbe a mani vuote');
+    const described = within(choice).getByRole('button').getAttribute('aria-describedby')!.split(' ').map((id) => document.getElementById(id)!.textContent).join(' ');
+    expect(described).toMatch(/Spregiudicata.*Esito incerto/);
+    clean();
+  });
+
   test('is told apart from a vote, and comes before it', async () => {
     await decisions({ setbacks: [SETBACK], open: [motion()] });
     const [card] = cards();

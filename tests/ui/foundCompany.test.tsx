@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readdirSync, readFileSync } from 'node:fs';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { FoundingView, LeaderView } from '../../src/engine/viewTypes';
 import '../../src/logos/v2/styles';
@@ -13,6 +13,8 @@ import { answerAll, fakeClient, settle } from './helpers';
 import { FOUNDING, FOUNDING_BUSY, FOUNDING_POOR, FOUNDING_LOCKED, LEADERS, moneyMonths } from './samples/founding';
 
 vi.setConfig({ testTimeout: 30_000 });
+// The editor is loaded when it is needed.
+configure({ asyncUtilTimeout: 10_000 });
 const initial = useStore.getState();
 beforeEach(() => useStore.setState({ marks: { seed: 2027, sectors: [], byId: new Map(), upTo: 1_000 } }));
 afterEach(() => {

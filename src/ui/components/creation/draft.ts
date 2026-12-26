@@ -6,6 +6,7 @@ import { bornLook } from '../../../engine/looks';
 import type { Look } from '../../../engine/looks';
 import { ABILITIES, SCHOOL_LEVELS } from '../../../engine/types';
 import type { Ability, FamilyKind, PlayerSetup, Schooling, SchoolLevel, StartId, TraitId } from '../../../engine/types';
+import { characterKeeps } from '../../tabKeeps';
 import { FAMILIES, HOW_MANY_TRAITS, PLACES, problemsOf, readyFor, TRAITS } from '../../../worker/starts';
 
 export type Step = 0 | 1 | 2 | 3 | 4;
@@ -146,9 +147,25 @@ export function leaningOf({ traits, family, trade }: Choice, ability: Ability): 
 
 /** Kept by whoever shows the steps, so that going back to choose the world loses nothing. */
 export interface Kept { draft: Draft | null }
+
+/** What was kept through a reload of the page, if it is still a character: the game may have changed since. */
+function stored(): Draft | null {
+  const found = characterKeeps.get() as Draft | null;
+  if (found === null) return null;
+  try {
+    problemsIn(found.now);
+    return found;
+  } catch {
+    return null;
+  }
+}
 export function useDraft(kept: Kept) {
-  const [draft, setDraft] = useState(() => (kept.draft ??= newDraft()));
-  const move = (to: (draft: Draft) => Draft) => setDraft((from) => (kept.draft = to(from)));
+  const [draft, setDraft] = useState(() => (kept.draft ??= stored() ?? newDraft()));
+  const move = (to: (draft: Draft) => Draft) => setDraft((from) => {
+    kept.draft = to(from);
+    characterKeeps.put(kept.draft);
+    return kept.draft;
+  });
   return {
     draft,
     set: (part: Partial<Pick<Draft, 'step' | 'page'>>) => move((d) => ({ ...d, ...part })),

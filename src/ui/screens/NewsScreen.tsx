@@ -77,7 +77,7 @@ function NewsList({ total, at, group, onScrollTo }: ListProps) {
                   <div className="news-item" data-testid="news-item">
                     <span className="news-date num">{newDay && fmtDate(news.dateIso)}</span>
                     <NewsTag kind={news.kind} />
-                    <NewsLine news={news} />
+                    <NewsLine news={news} isBrief />
                   </div>
                 )}
               </li>

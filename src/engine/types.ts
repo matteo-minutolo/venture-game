@@ -588,6 +588,18 @@ export interface Motion {
    * pending it still keeps them from trading, as it does who has stayed. Absent otherwise.
    */
   playerSaw?: true;
+  /** On what the player asked for: how many of the votes each of their traits has moved, for it above zero and against it below. Absent if none. */
+  swayed?: Record<TraitId, number>;
+  /** On what the player asked for, or on the player: who has voted otherwise than they would have, for what they think of them. Absent if nobody. */
+  leans?: Lean[];
+}
+
+/** That somebody was inclined towards the player, or against them, enough to change something (see sways.ts); `who` may be a fund or a company. */
+export interface Lean {
+  who: Id;
+  way: 'helped' | 'hurt';
+  /** What they think of the player, or how much more famous the player is. */
+  why: 'opinion' | 'awe';
 }
 
 /** The count on the day a motion closed, which later trades do not change; in shares. */
@@ -946,6 +958,11 @@ export interface PlayerState {
   lifeLoans: Record<Id, LifeLoan>;
   /** What life takes of their attention, the oldest first. */
   lifeBusy: LifeBusy[];
+  /**
+   * What the traits of the player have moved this year and the last in which they did, by `trait.what.way` (see marks.ts, in its units). Absent
+   * until one has.
+   */
+  traitYears?: { year: number; personId: Id; sums: Record<string, number> }[];
 }
 
 /** A larger world would take minutes for a day; those of the game are of 1, and the tests go up to 25. */
@@ -1154,9 +1171,9 @@ export const GESTURE_KINDS: readonly GestureKind[] = ['time', 'peace', 'mentor',
 
 /**
  * Something that has happened in the life of the player and asks for a choice. `cash`: what they had at hand that day, of which the
- * sums of its options are parts (`sumOf`): what is shown is what is paid.
+ * sums of its options are parts (`amountOf`): what is shown is what is paid. `theirM`: of a card in which somebody asks for money, what they earned or lived on a month.
  */
-export interface LifeCard { id: Id; defId: string; personId: Id | null; companyId: Id | null; openedDay: Day; deadlineDay: Day; cash: Cents }
+export interface LifeCard { id: Id; defId: string; personId: Id | null; companyId: Id | null; openedDay: Day; deadlineDay: Day; cash: Cents; theirM?: Cents }
 
 /** Money the player has lent by a choice, until `endDay`: `option` is that of the card, by its place in the pack, which says how much comes back. Of nobody the world knows if `personId` is null. */
 export interface LifeLoan { id: Id; defId: string; option: number; personId: Id | null; companyId: Id | null; sum: Cents; openedDay: Day; endDay: Day }

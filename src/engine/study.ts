@@ -3,12 +3,14 @@
  * and who leaves before has nothing. Only the player follows any: the people of the game learn elsewhere (`elsewhereY`), and that is
  * all that is said of them. Nothing is drawn at random.
  */
-import { hasRaiseLeft, learn, raisePotential } from './abilities';
+import { abilityOf, hasRaiseLeft, learn, raisedTo, raisePotential, taught } from './abilities';
 import { addMonths, yearsBetween } from './calendar';
 import type { CourseDef } from './characterPack';
 import { setExtra } from './columns';
 import { abilityView } from './knowledge';
 import { balance, transfer } from './ledger';
+import { written } from './marks';
+import type { TraitMark } from './marks';
 import { attentionOf, focusOf } from './roles';
 import { ABILITIES, SCHOOL_LEVELS, WORLD } from './types';
 import type { Ability, Cents, CommandResult, Day, ErrorCode, Id, Person, SchoolLevel, Study, StudyBlock, StudyCommand, World } from './types';
@@ -29,6 +31,13 @@ export interface CourseOffer {
   focusAfter: number;
   /** How much of what it can teach it would teach them this time, 0..1: less the second time, and late in life; 0 when there is nothing left. */
   part: number;
+  /**
+   * About how much it would leave them today, with their age and their character in it: half a star or so, or more; less than that; hardly
+   * anything. Null for a course about a sector, and when there is nothing left to learn from it.
+   */
+  gives: 'half' | 'less' | 'little' | null;
+  /** They are so near to how far they may go that no course would leave them much. */
+  nearLimit: boolean;
   /**
    * Whether it may add to how far they may go: false for who will be too old by its end, or will still be in the years of rest after a
    * success or another course, or has had all the raises of a life. The level of studies it leads to, null for none.
@@ -65,6 +74,9 @@ export function studyOf(w: World, personId: Id): { courseId: string; ability: Ab
 
 /** The points of attention that studying takes: `attentionOf` (roles.ts) counts them with those of the posts. */
 export const studyAttention = (w: World, personId: Id): number => studyOf(w, personId)?.attention ?? 0;
+
+/** An ability of 0..1 is told on a scale from one star to five. */
+const STARS = 4;
 
 type About = Pick<Study, 'ability' | 'sectorId'>;
 
@@ -111,6 +123,23 @@ function levelAfter({ schooling }: Person, { raisesLevel }: CourseDef): SchoolLe
   return next < SCHOOL_LEVELS.length - 1 ? SCHOOL_LEVELS[next]! : null;
 }
 
+/** What that part of a course raises how far somebody may go by, as a part of a whole result (`raisePotential`). */
+const shareOf = (w: World, { potentialStars }: CourseDef, part: number): number => (part * potentialStars) / STARS / w.pack.params.abilities.success.raise;
+
+/** From how many stars a course is said to give about half a star, and up to how many hardly anything; and how near to their limit nobody has much left to learn. */
+const HALF = 0.35, LITTLE = 0.1, NEAR = 0.5;
+
+/** What the course would leave them today, in words, by the same rules that `finish` goes by; and whether it is their limit that leaves little to learn. */
+function leaves(w: World, personId: Id, course: CourseDef, ability: Ability | null, part: number, raises: boolean): Pick<CourseOffer, 'gives' | 'nearLimit'> {
+  if (ability === null) return { gives: null, nearLimit: false };
+  const { now, max } = abilityOf(w, personId, ability);
+  const nearLimit = (max - now) * STARS < NEAR;
+  if (part === 0) return { gives: null, nearLimit };
+  const further = raises ? raisedTo(w, max, shareOf(w, course, part)) : max;
+  const stars = (taught(w, personId, ability, { now, max: further }, part * course.lesson) - now) * STARS;
+  return { gives: stars >= HALF ? 'half' : stars < LITTLE ? 'little' : 'less', nearLimit };
+}
+
 /**
  * Every course the player might take today, in the order of the pack and then of `ABILITIES` and of the sectors, with why not. In a
  * game where abilities do not grow, only those about a sector: the others would teach nothing. What is said of its end is reckoned on
@@ -132,9 +161,10 @@ export function courseOffers(w: World, personId: Id): CourseOffer[] {
         : course.raisesLevel && level === null ? 'levelReached'
           : part === 0 ? 'nothingToLearn'
             : cash < cost ? 'insufficientCash' : null;
+      const raises = part > 0 && mayRaise(w, person, course, until);
       return {
         courseId: id, ...about, cost, months, attention, after, focus, focusAfter: Math.min(1, attentionLimit / after),
-        part, raises: part > 0 && mayRaise(w, person, course, until), level, block,
+        part, raises, ...leaves(w, personId, course, about.ability, part, raises), level, block,
       };
     });
   });
@@ -164,8 +194,8 @@ export function carryOutStudy(w: World, playerId: Id, cmd: StudyCommand): Comman
 }
 
 /** Tells the player how their course has ended; nobody hears of the studies of others. */
-function tell(w: World, personId: Id, end: CourseEnd): void {
-  if (personId === w.playerId) addWorkNews(w, { kind: 'courseEnded', companyId: null, personId, data: { ...end } }, true);
+function tell(w: World, personId: Id, end: CourseEnd, marks: readonly TraitMark[] = []): void {
+  if (personId === w.playerId) addWorkNews(w, { kind: 'courseEnded', companyId: null, personId, data: { ...end, ...written(marks) } }, true);
 }
 
 /** What a course is about, as the news has it: only the one of the two that it is. */
@@ -189,9 +219,10 @@ function finish(w: World, person: Person): void {
   const level = levelAfter(person, course);
   const inStars = () => (ability === null ? null : abilityView(w, id, id, ability));
   const before = inStars();
+  let marks: TraitMark[] = [];
   if (ability !== null) {
-    if (mayRaise(w, person, course, w.day)) raisePotential(w, id, ability, part * course.potentialStars / STARS / w.pack.params.abilities.success.raise);
-    learn(w, id, ability, part * course.lesson);
+    if (mayRaise(w, person, course, w.day)) raisePotential(w, id, ability, shareOf(w, course, part));
+    marks = learn(w, id, ability, part * course.lesson);
     if (level !== null) setExtra(person, 'schooling', { level, field: ability });
   }
   const after = inStars();
@@ -200,11 +231,8 @@ function finish(w: World, person: Person): void {
   tell(w, id, {
     courseId, ...aboutOf(study), outcome: 'finished',
     ...(before !== null && after !== null && { before: before.at, after: after.at, upTo: after.upTo }), ...(level !== null && { level }),
-  });
+  }, marks);
 }
-/** An ability of 0..1 is told on a scale from one star to five. */
-const STARS = 4;
-
 /** At the end of each day: the lesson of the player, if they finish today, and the news of it (`courseEnded`). */
 export function stepStudyDay(w: World): void {
   const person = w.playerId === null ? undefined : w.persons[w.playerId];

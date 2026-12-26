@@ -6,7 +6,7 @@
  * reaches prices only through the accounts and the slow opinions that follow.
  */
 import { abilityFor, abilityOf } from './abilities';
-import { leansTowards } from './bonds';
+import { isPlayersTeam, leansTowards, likingSeen } from './bonds';
 import { isYearStart, monthsBetween, quarterStart, ymd } from './calendar';
 import { chairCandidate, leaveSeat, noteTable, syncBoard, wouldSit } from './board';
 import { companiesOf, holdersOf, isFounder, issueShares } from './captable';
@@ -17,17 +17,20 @@ import { voidFormerCeoMotions } from './governance';
 import { heldForOffer, succession } from './jobs';
 import { abilityStars } from './knowledge';
 import { hiresAlone, keepsCourse } from './mandate';
+import { attach, movedBy, noted } from './marks';
+import type { Mark, TraitMark } from './marks';
 import { addNews, concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { age, createPerson, personName } from './people';
 import { giveAway, onPlayerGrant, reportPostLost } from './playerBooks';
-import { noteStaff } from './remembered';
+import { noteOusted, noteStaff } from './remembered';
 import { chance, drawDistinct, hash01, rand, randInt } from './rng';
 import { addRole, attentionCost, attentionOf, canTake, hasDirectors, removeRole, rolesOf } from './roles';
 import { isRaising } from './rounds';
 import { isNoted } from './careers';
 import { noteDeed } from './deeds';
 import { recordStory } from './story';
+import { swayOf } from './sways';
 import { leverOf } from './traits';
 import { ABILITIES, COURSES, WORLD } from './types';
 import type { Company, Course, Day, Exec, ExecArea, Id, LeaveHow, Person, Role, World } from './types';
@@ -164,10 +167,14 @@ export function standingFor(w: World, personId: Id, post: ExecArea | 'ceo'): num
 /** The most that somebody may be held to be worth, 0..1, and still come to the company: the best refuse one that is not attractive enough. */
 export const withinReach = (w: World, c: Company) => appeal(w, c) + w.pack.params.team.appeal.slack;
 
+/** Whether somebody is not too good for the company; for one of the player's, who thinks well of them comes from a little further, who does not from a little less far. */
+const isWithin = (w: World, c: Company, post: ExecArea | 'ceo', personId: Id, reach: number): boolean =>
+  standingFor(w, personId, post) <= reach + (isPlayersTeam(w, c) ? w.pack.params.bonds.moves.reach * likingSeen(w, personId) : 0);
+
 /** Whether somebody from outside would take the post: free, not too good for the company (`reach`), and with the attention for it. */
 function wouldJoin(w: World, c: Company, post: ExecArea | 'ceo', personId: Id, reach: number): boolean {
   // Whoever died today may still be in the pool, and whoever founded this month still has no post there.
-  return isOpenToPosts(w, personId) && standingFor(w, personId, post) <= reach
+  return isOpenToPosts(w, personId) && isWithin(w, c, post, personId, reach)
     && canTake(w, personId, post === 'ceo' ? 'ceo' : 'cLevel', c.id);
 }
 
@@ -350,6 +357,7 @@ function tellHolders(
 export function hireExec(w: World, c: Company, area: ExecArea, personId: Id, grant = true): Exec {
   if (c.execs[area] !== null) throw new Error(`company ${c.id} already has a ${area} executive`);
   mustBeAbleToTake(w, c, personId, area);
+  const sways = isPlayersTeam(w, c) ? swayOf(w, 'team', personId, () => (isWithin(w, c, area, personId, withinReach(w, c)) ? 1 : 0)) : [];
   const exec: Exec = { personId, sinceDay: w.day, salaryM: salaryFor(w, c, personId, area) };
   c.execs[area] = exec;
   addRole(w, { personId, companyId: c.id, kind: 'cLevel', area, sinceDay: w.day });
@@ -358,6 +366,7 @@ export function hireExec(w: World, c: Company, area: ExecArea, personId: Id, gra
   noteStaff(w, c, personId, 'hired');
   if (grant && !giveFromPool(w, c, personId)) maybeGrant(w, c, personId);
   tellHolders(w, c, 'execHired', personId, { area });
+  attach(w, 'execHired', c.id, sways);
   return exec;
 }
 
@@ -410,14 +419,16 @@ export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow, byIt
   const { personId } = exec;
   c.execs[area] = null;
   removeRole(w, personId, c.id, 'cLevel', area);
-  if (how === 'dismissed') bumpFame(w, personId, events.dismissedExec);
-  else if (how === 'resigned' && inCrisis(w, c)) bumpFame(w, personId, events.resignedInCrisis);
-  if (how === 'dismissed') noteStaff(w, c, personId, 'dismissed');
+  let marks: TraitMark[] = [];
+  if (how === 'dismissed') marks = bumpFame(w, personId, events.dismissedExec);
+  else if (how === 'resigned' && inCrisis(w, c)) marks = bumpFame(w, personId, events.resignedInCrisis);
+  if (how === 'dismissed') noteStaff(w, c, personId, 'dismissed', doesPoorly(w, c, personId, area));
   const isYours = byItself && exec.chosen === true && c.ceoId === w.playerId;
   tellHolders(w, c, 'execLeft', personId, { area, how, ...(isYours && { yours: 1 }) });
   if (personId === w.playerId && how !== 'died') {
     // A company lets somebody go only for want of cash.
     reportPostLost(w, c, { kind: 'cLevel', area }, how, how === 'laidOff' ? 'noCash' : undefined);
+    attach(w, 'postLost', c.id, marks);
   }
   rejoinTalent(w, personId);
   shedOverload(w, c.ceoId);
@@ -454,6 +465,7 @@ export function appointCeo(
   if (personId === outgoing) throw new Error(`person ${personId} already leads company ${c.id}`);
   if (personId !== null) mustBeAbleToTake(w, c, personId, 'ceo');
   const { events } = w.pack.params.fame;
+  if (how === 'dismissed') noteOusted(w, c);
   const troubled = how === 'resigned' && inCrisis(w, c);
   const chosen = personId ?? bestOf(w, chooserOf(w, c), findCandidates(w, c, 'ceo'), 'ceo');
   const ceo = chosen === null ? createPerson(w) : w.persons[chosen];
@@ -479,8 +491,9 @@ export function appointCeo(
     if (how !== 'founded') keepPowers(w, c.id);
   }
 
-  if (how === 'dismissed') bumpFame(w, outgoing, events.dismissedCeo);
-  else if (troubled) bumpFame(w, outgoing, events.resignedInCrisis);
+  let marks: TraitMark[] = [];
+  if (how === 'dismissed') marks = bumpFame(w, outgoing, events.dismissedCeo);
+  else if (troubled) marks = bumpFame(w, outgoing, events.resignedInCrisis);
   rejoinTalent(w, outgoing);
   if (how !== 'founded') {
     if (!isNoted(w, c) && !companiesOf(w, ceo.id).some((id) => isFounder(w, w.companies[id]!, ceo.id))) noteDeed(w, ceo.id, 'led', c);
@@ -488,7 +501,10 @@ export function appointCeo(
     const proposed = insteadOf === null ? null : personName(w, insteadOf);
     const data = { name: fullName(ceo), how, ...(proposed !== null && { proposed }) };
     addNews(w, { kind: 'ceoChanged', companyId: c.id, personId: ceo.id, data });
-    if (outgoing === w.playerId && how !== 'died') reportPostLost(w, c, { kind: 'ceo', area: null }, how);
+    if (outgoing === w.playerId && how !== 'died') {
+      reportPostLost(w, c, { kind: 'ceo', area: null }, how);
+      attach(w, 'postLost', c.id, marks);
+    }
   }
   shedOverload(w, ceo.id);
   return ceo;
@@ -622,6 +638,10 @@ function retiresNow(w: World, personId: Id, newYear: boolean): boolean {
   return months >= 1 + Math.floor(hash01(w.seed, personId, RETIRE_DRAW) * RETIRE_SPREAD_MONTHS);
 }
 
+/** However many traits push the same way, somebody goes now and then from anywhere, and nobody has twice the usual turnover. */
+const LEAST_TIMES = 0.25, MOST_TIMES = 2;
+export const timesUsual = (x: number): number => Math.min(MOST_TIMES, Math.max(LEAST_TIMES, x));
+
 /**
  * The chance that somebody at the top of the company goes this month of their own will, where `yearly` is the usual one in a year: by
  * character, and by that of who leads it, whose team stays with them or does not: with the loyal, and with who is easy to work with.
@@ -629,13 +649,17 @@ function retiresNow(w: World, personId: Id, newYear: boolean): boolean {
 export function quitChanceM(w: World, c: Company, personId: Id, yearly: number): number {
   const forLeader = personId === c.ceoId ? 0 : leverOf(w, c.ceoId, 'loyalty', c.id) + leansTowards(w, personId, c.ceoId, 'resign', c.id);
   const stays = leverOf(w, personId, 'loyalty', c.id) + forLeader;
-  return (yearly / 12) * (1 - stays);
+  return (yearly / 12) * timesUsual(1 - stays);
 }
 
 /** After how many months who leads the company sends away somebody who does poorly: some find it hard, some do not wait. */
 export function dismissesAfterMonths(w: World, c: Company): number {
-  return w.pack.params.team.fireAfterMonths * (1 + leverOf(w, c.ceoId, 'loyalty', c.id));
+  return w.pack.params.team.fireAfterMonths * timesUsual(1 + leverOf(w, c.ceoId, 'loyalty', c.id));
 }
+
+/** Whether somebody does their work so badly, in the eyes of who leads the company, that it would send them away for that. */
+const doesPoorly = (w: World, c: Company, personId: Id, area: ExecArea): boolean =>
+  mid(abilityStars(w, c.ceoId, personId, area)) < w.pack.params.team.fireBelowStars;
 
 /** Who goes this month, of those at the top. True if an executive's post was emptied. */
 function stepLeaving(w: World, c: Company): boolean {
@@ -643,11 +667,15 @@ function stepLeaving(w: World, c: Company): boolean {
   const newYear = isYearStart(w.day);
   // People run by the game decide for themselves when to go; the player does for their own posts.
   const decides = (personId: Id) => personId !== w.playerId;
-  const { bonds: { moves: { resign } }, traits: { levers: { loyalty, warmth } } } = w.pack.params;
   /** Drawn first: only of the few who might go is it asked what they are like. */
+  let swayed: Mark[] = [];
   const quits = (personId: Id, yearly: number) => {
     const u = rand(w);
-    return u < (yearly / 12) * (1 + 2 * loyalty + Math.max(warmth, resign)) && u < quitChanceM(w, c, personId, yearly);
+    if (u >= (yearly / 12) * MOST_TIMES) return false;
+    const goes = () => u < quitChanceM(w, c, personId, yearly);
+    // For how the player leads they go who would have stayed, or stay who would have gone.
+    if (c.ceoId === w.playerId) swayed = [...noted(w, 'team', movedBy(w, () => (goes() ? -1 : 0))), ...swayOf(w, 'team', personId, () => (goes() ? -1 : 0))];
+    return goes();
   };
   const tooOld = (personId: Id) => age(w, w.persons[personId]!) >= t.retireAge && retiresNow(w, personId, newYear);
   const alone = hiresAlone(w, c);
@@ -663,11 +691,13 @@ function stepLeaving(w: World, c: Company): boolean {
     const { personId } = exec;
     if (decides(personId) && tooOld(personId)) vacate(w, c, area, 'retired');
     else if (
-      alone && monthsBetween(exec.sinceDay, w.day) >= t.fireAfterMonths * (1 - loyalty) &&
-      mid(abilityStars(w, c.ceoId, personId, area)) < t.fireBelowStars && monthsBetween(exec.sinceDay, w.day) >= dismissesAfterMonths(w, c)
+      alone && monthsBetween(exec.sinceDay, w.day) >= t.fireAfterMonths * LEAST_TIMES &&
+      doesPoorly(w, c, personId, area) && monthsBetween(exec.sinceDay, w.day) >= dismissesAfterMonths(w, c)
     ) vacate(w, c, area, 'dismissed', true);
-    else if (decides(personId) && quits(personId, t.quitYearly)) quit(w, c, area);
-    else continue;
+    else if (decides(personId) && quits(personId, t.quitYearly)) {
+      quit(w, c, area);
+      attach(w, 'execLeft', c.id, swayed);
+    } else continue;
     left = true;
   }
   return left;

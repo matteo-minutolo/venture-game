@@ -47,7 +47,7 @@ export function majorityOf(size: number): number {
 export function controllerOf(shares: Record<Id, number>, outstanding: number): Id | null {
   for (const key in shares) {
     // Whole numbers of shares: exactly half is not more than half.
-    if (Number(key) !== PUBLIC && 2 * shares[Number(key)]! > outstanding) return Number(key);
+    if (2 * shares[key as unknown as Id]! > outstanding && Number(key) !== PUBLIC) return Number(key);
   }
   return null;
 }

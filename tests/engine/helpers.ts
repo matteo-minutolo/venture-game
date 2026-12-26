@@ -10,6 +10,7 @@ import { salaryFor } from '../../src/engine/pay';
 import { seedRng } from '../../src/engine/rng';
 import { note } from '../../src/engine/bonds';
 import { bornLook } from '../../src/engine/looks';
+import { TRAIT_CHOICES_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
 import { addRole } from '../../src/engine/roles';
 import { SAVE_VERSION } from '../../src/engine/save';
 import { stepRoundsDay } from '../../src/engine/rounds';
@@ -113,6 +114,10 @@ export function withPlayer(
   addPlayer(world, { ...PLAYER, ...setup, start });
   return world;
 }
+
+/** The setbacks of an old save as version 11 has them: with the choices of a character after the others. */
+export const withTraitChoices = (setbacks: SetbackDef[]): unknown[] =>
+  setbacks.map((def) => ({ ...def, options: [...def.options, ...(TRAIT_CHOICES_FOR_OLD_GAMES[def.id] ?? [])] }));
 
 /** Makes of a game with a player one begun before characters: theirs is not written anywhere, and traits count for them alone. */
 export function asBeforeCharacters(w: World): World {

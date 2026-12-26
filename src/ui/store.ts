@@ -1,7 +1,7 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
 import type { GainWhy } from '../engine/traits';
-import type { CharacterView, CompanyFilter, CompanySort, CourseEnd, Header, IdentitiesView, MarksView, NewsView, PeopleGroup, PeopleSort, RulesView } from '../engine/viewTypes';
+import type { CharacterView, CompanyFilter, CompanySort, Header, IdentitiesView, MarksView, NewsView, PeopleGroup, PeopleSort, RulesView } from '../engine/viewTypes';
 import type { Command, Day, Id, LeaveHow, LostWhy, PlayerSetup, SavedShape, TraitId, World } from '../engine/types';
 import type { Look } from '../engine/looks';
 import type { WorldSource } from '../engine/worldSource';
@@ -11,7 +11,7 @@ import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
 import type {
-  AnswerAlert, BidAlert, CashAlert, ExecLetAlert, FailedAlert, LifeAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
+  AnswerAlert, BidAlert, CashAlert, CourseAlert, ExecLetAlert, FailedAlert, LifeAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
 } from '../worker/protocol';
 import { Autosave } from './autosave';
 import type { SaveReport } from './autosave';
@@ -110,7 +110,7 @@ export type WorkNews = {
   | ({ kind: 'failed' } & FailedAlert)
   | ({ kind: 'execLet' } & ExecLetAlert)
   | ({ kind: 'purchase' } & PurchaseAlert)
-  | { kind: 'course'; end: CourseEnd }
+  | { kind: 'course'; end: CourseAlert }
   | { kind: 'trait'; trait: TraitId; why: GainWhy }
   /** What has come of something in their life, in the words of the news. */
   | { kind: 'told'; news: NewsView }
@@ -183,6 +183,8 @@ interface State {
   faces: ReadonlyMap<Id, KnownFace>;
   /** Where traits count in this game: see reach.ts. Null until it is asked. */
   traitsReach: RulesView['traits'] | null;
+  /** Of the player; null until somebody asks (`useMySex`). */
+  mySex: 'm' | 'f' | null;
   /** False when only watching. */
   hasPlayer: boolean;
   /** Null until the world exists. */
@@ -307,7 +309,7 @@ const FIRST_RANKINGS: RankingsState = { persons: AT_TOP, companies: AT_TOP, fame
 
 /** What changes from one game to the next. */
 const NO_GAME = {
-  client: null, gameName: '', identities: null, marks: null, faces: new Map() as ReadonlyMap<Id, KnownFace>, traitsReach: null as RulesView['traits'] | null, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
+  client: null, gameName: '', identities: null, marks: null, faces: new Map() as ReadonlyMap<Id, KnownFace>, traitsReach: null as RulesView['traits'] | null, mySex: null as 'm' | 'f' | null, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
   stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [],
   stoppedForWork: false, offerNews: [], setbackNews: [], cardNews: [], workNews: [], rulesNews: false,
   crash: null,

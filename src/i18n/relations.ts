@@ -15,7 +15,7 @@ export const tieWord = (tie: Tie | 'relative' | 'partnerInBusiness', sex: 'm' | 
 const reasons: Record<NoteKind | 'fame', string> = {
   familyFriend: 'Conosce la tua famiglia da anni', votedWith: 'Hai votato quello che voleva', votedAgainst: 'Hai votato contro quello che voleva',
   savedCompany: 'Hai messo soldi nella sua azienda quando servivano', hired: 'Da te ha avuto un incarico', dismissed: 'Per causa tua ha perso un incarico',
-  gaveShares: 'Da te ha avuto quote di un’azienda', fairDeal: 'Negli affari hai offerto un prezzo giusto', hardDeal: 'Negli affari hai tirato troppo sul prezzo', pushedOut: 'Per causa tua ha perso la sua azienda',
+  gaveShares: 'Da te ha avuto quote di un’azienda', fairDeal: 'Negli affari sei stato generoso sul prezzo', hardDeal: 'Negli affari hai tirato troppo sul prezzo', pushedOut: 'Per causa tua ha perso la sua azienda',
   madeRich: 'Con te ha guadagnato molto', lostMoney: 'Con te ha perso soldi', keptWord: 'Hai mantenuto la parola', brokeWord: 'Non hai mantenuto la parola', timeTogether: 'Avete passato del tempo insieme',
   madePeace: 'Avete fatto pace', event: 'Qualcosa che vi è successo', fame: 'La tua fama',
 };
@@ -81,7 +81,7 @@ export function approachText({ kind, about, data }: NewsView): string | null {
 export const opinion = {
   title: 'Che cosa pensa di te',
   /** From the best to the worst. */
-  words: { fond: 'Ti vuole bene', well: 'Pensa bene di te', neutral: 'Non ha un’idea precisa di te', badly: 'Pensa male di te', hostile: 'Non ti sopporta' },
+  words: { fond: 'Ti vuole bene', well: 'Pensa bene di te', neutral: 'Non pensa né bene né male di te', badly: 'Pensa male di te', hostile: 'Non ti sopporta' },
   scale: 'Da −100 a 100: più è alto, più ti vuole bene.',
   why: 'I motivi',
   noReason: 'Vi conoscete, ma fra voi non è ancora successo niente.',

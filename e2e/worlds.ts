@@ -8,6 +8,7 @@ import {
   openMotion, openRound, setChair, syncBoard, transfer, transferShares, voidMotionsOf, votersOf, WORLD,
 } from '../src/engine';
 import { dayFromIso } from '../src/engine/calendar';
+import { setExtra } from '../src/engine/columns';
 import { ABILITIES, COURSES } from '../src/engine/types';
 import { EXEC_AREAS } from '../src/engine/pay';
 import { note, setTie } from '../src/engine/bonds';
@@ -177,6 +178,16 @@ function withLife(defId: string, about: 'friend' | 'rival' | null): World {
   const loan = newWorkId(w);
   me.lifeLoans[loan] = { id: loan, defId: 'prestitoAmico', option: 1, personId: friend, companyId: null, sum: 3_200_00, openedDay: w.day, endDay: w.day + 300 };
   me.lifeBusy = [{ points: 5, until: w.day + 25, defId: null, personId: friend }];
+  return w;
+}
+
+/** The largest customer of the company the player leads is about to go. `trait`: one that they have. */
+function facing(trait?: string): World {
+  const { w, player, c } = leading();
+  if (trait !== undefined) setExtra(w.persons[player]!, 'traits', [trait, 'schivo']);
+  const def = w.pack.setbacks.find(({ area }) => area === 'commercial')!;
+  const id = newWorkId(w);
+  w.setbacks[id] = { id, companyId: c.id, def: def.id, openedDay: w.day, deadlineDay: w.day + w.pack.params.setbacks.days };
   return w;
 }
 
@@ -505,13 +516,10 @@ export const WORLDS: Record<string, () => World> = {
   },
 
   /** Leading a company where something has just happened, for them to choose what to do. */
-  setback() {
-    const { w, c } = leading();
-    const def = w.pack.setbacks.find(({ area }) => area === 'commercial')!;
-    const id = newWorkId(w);
-    w.setbacks[id] = { id, companyId: c.id, def: def.id, openedDay: w.day, deadlineDay: w.day + w.pack.params.setbacks.days };
-    return w;
-  },
+  setback: () => facing(),
+
+  /** The same, for somebody unscrupulous: they have a choice more. */
+  setbackByTrait: () => facing('spregiudicato'),
 
   /** With a life of their own: friends, a rival, a mentor and a pupil; something that waits for a choice, two that have ended, and money lent. */
   life() {

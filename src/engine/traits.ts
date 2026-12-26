@@ -47,9 +47,15 @@ let known: { traits: readonly TraitDef[]; howMany: readonly number[]; catalogue:
 
 const pull = (def: TraitDef, index: number) => (def.ability[ABILITIES[index]!] ?? 0) / STARS;
 
+/** Without a function for each part: it is asked for every lever. */
+function areSame(these: readonly number[], others: readonly number[]): boolean {
+  for (let i = 0; i < these.length; i++) if (these[i] !== others[i]) return false;
+  return true;
+}
+
 /** Worked out once for each pack: a catalogue never changes while a game goes on. */
 function catalogueOf(traits: readonly TraitDef[], howMany: readonly number[]): Catalogue {
-  if (known !== null && known.traits === traits && known.howMany.every((part, i) => part === howMany[i])) return known.catalogue;
+  if (known !== null && known.traits === traits && areSame(known.howMany, howMany)) return known.catalogue;
   const byId = new Map(traits.map((def) => [def.id, def]));
   const pairs = traits.flatMap((def, i): Pair[] => {
     const other = def.opposite === null ? undefined : byId.get(def.opposite);
@@ -74,18 +80,17 @@ function catalogueOf(traits: readonly TraitDef[], howMany: readonly number[]): C
   return catalogue;
 }
 
-/** Which way these traits pull each lever: -1, 0 or 1. */
+/** How far these traits pull each lever, and which way: each trait counts, for what it gives and for what it costs. */
 type Pulls = Record<Lever, number>;
 
 const NO_PULLS = Object.fromEntries(LEVERS.map((lever) => [lever, 0])) as Pulls;
 
-function pullsOf({ byId }: Catalogue, traits: readonly TraitId[]): Pulls {
+function pullsOf({ byId }: Pick<Catalogue, 'byId'>, traits: readonly TraitId[]): Pulls {
   const pulls = { ...NO_PULLS };
   for (const id of traits) {
     const levers = byId.get(id)?.levers;
     for (const lever in levers) pulls[lever as Lever] += levers[lever as Lever]!;
   }
-  for (const lever of LEVERS) pulls[lever] = Math.sign(pulls[lever]);
   return pulls;
 }
 
@@ -123,6 +128,9 @@ interface Character {
   adds: readonly number[];
 }
 
+/** Twice as many people as there are in the largest world. */
+const MOST_KEPT = 50_000;
+
 /** Those of the world asked about last, by id: a month asks for them by the hundred thousand. */
 let characters: { of: World; byId: Map<Id, Character> } | null = null;
 
@@ -138,6 +146,8 @@ function characterOf(w: World, person: Person): Character {
   const before = byId.get(id);
   if (before !== undefined && before.person === person && before.from === from && before.written === written && before.seed === seed && before.familyId === familyId) return before;
   const traits = written ?? (person.isPlayer ? [] : drawnTraits(w, person, from));
+  // Most of those forgotten are never asked about again: now and then all of it is worked out anew.
+  if (byId.size >= MOST_KEPT) byId.clear();
   const character = { person, seed, familyId, written, from, traits, pulls: pullsOf(catalogue, traits), adds: ABILITIES.map((_, k) => pullOf(w.pack.traits, traits, k)) };
   byId.set(id, character);
   return character;
@@ -191,14 +201,15 @@ function countHere(w: World, personId: Id, companyId: Id | null, withPlayer: boo
 
 /**
  * How far that lever of theirs moves what it is about, in the units of `TraitParams.levers`: above zero one way, below it the other,
- * the same for both ways, and never more than once however many traits pull there. 0 for whoever has no such trait, for nobody, for a
+ * the same for both ways, and once for each trait that pulls there. 0 for whoever has no such trait, for nobody, for a
  * fund or a company; and where traits do not count (`TraitParams.reach`), which is asked here and by no caller. `companyId` is the
  * company it is about, null for none; `withPlayer` says that it is a decision about the player: something the player proposed, sells, buys or asks for.
  */
 export function leverOf(w: World, personId: Id, lever: Lever, companyId: Id | null, withPlayer = false): number {
   const person = w.persons[personId];
   if (person === undefined || person.deathDay !== null || !countHere(w, personId, companyId, withPlayer)) return 0;
-  return characterOf(w, person).pulls[lever] * w.pack.params.traits.levers[lever];
+  const pulls = isWhole(w, personId) ? characterOf(w, person).pulls : pullsOf(catalogueIn(w), countedOf(w, personId));
+  return pulls[lever] * w.pack.params.traits.levers[lever];
 }
 
 /**
@@ -225,10 +236,68 @@ export function matchOf(w: World, some: readonly TraitId[], others: readonly Tra
   }, 0);
 }
 
+/** Whom something is being foretold to, if it is: see `foretelling`. */
+let foretoldTo: Id | null = null;
+
+/**
+ * Works something out as that person can expect it: of the others only the traits they know count. For whatever tells beforehand what
+ * somebody will do or what will come of it, and for a refusal by what others would say: worked out with what they are really like, it
+ * would tell what nobody has discovered. What then happens may be otherwise.
+ */
+export function foretelling<T>(observerId: Id, work: () => T): T {
+  const before = foretoldTo;
+  foretoldTo = observerId;
+  try {
+    return work();
+  } finally {
+    foretoldTo = before;
+  }
+}
+
+/** The trait of the player that does not count now, if any: see `settingAside`. */
+let aside: TraitId | null = null;
+
+/** Works something out as if the player did not have that trait: what it has moved is the difference (marks.ts). What they can do stays as it is. */
+export function settingAside<T>(trait: TraitId, work: () => T): T {
+  const before = aside;
+  aside = trait;
+  try {
+    return work();
+  } finally {
+    aside = before;
+  }
+}
+
+/** Whether the trait pulls any lever. */
+export function hasLevers(w: World, trait: TraitId): boolean {
+  const levers = catalogueIn(w).byId.get(trait)?.levers;
+  return levers !== undefined && LEVERS.some((lever) => levers[lever] !== undefined);
+}
+
+/** Whether all that somebody is like counts now: always, but while something is foretold to somebody else, or a trait is set aside. */
+const isWhole = (w: World, personId: Id): boolean =>
+  (foretoldTo === null || personId === foretoldTo) && (aside === null || personId !== w.playerId);
+
+/** Their traits that count now: see `foretelling` and `settingAside`. */
+export function countedOf(w: World, personId: Id): readonly TraitId[] {
+  if (isWhole(w, personId)) return traitsOf(w, personId);
+  const known = foretoldTo === null || personId === foretoldTo ? traitsOf(w, personId) : traitsSeen(w, foretoldTo, personId).known;
+  return aside !== null && personId === w.playerId ? known.filter((id) => id !== aside) : known;
+}
+
+/** What of that lever comes from traits that pull another one too: what somebody costs in the very thing they do. */
+export function leverWith(w: World, personId: Id, lever: Lever, other: Lever, companyId: Id | null): number {
+  if (leverOf(w, personId, other, companyId) === 0) return 0;
+  const { byId } = catalogueIn(w);
+  return pullsOf({ byId }, countedOf(w, personId).filter((id) => byId.get(id)?.levers[other] !== undefined))[lever] * w.pack.params.traits.levers[lever];
+}
+
 /** Whether the trait takes an ability of whoever has it further, or less far: there it must not count a second time as a lever. */
 export function movesAbility(w: World, personId: Id, lever: Lever, ability: Ability): boolean {
+  // Where abilities do not come from traits there is nothing to count twice.
+  if (!countForAbilities(w)) return false;
   const { byId } = catalogueIn(w);
-  return traitsOf(w, personId).some((id) => {
+  return countedOf(w, personId).some((id) => {
     const def = byId.get(id);
     return def?.levers[lever] !== undefined && def.ability[ability] !== undefined;
   });
@@ -261,6 +330,8 @@ export function pairsToChoose(w: World): [TraitId, TraitId][] {
 export function traitsSeen(w: World, observerId: Id, personId: Id): { known: TraitId[]; more: boolean } {
   const all = traitsOf(w, personId);
   if (observerId === personId) return { known: all, more: false };
+  // As long as they count for nothing there is nothing to tell.
+  if (!countIn(w)) return { known: [], more: false };
   const isFamous = all.length > 0 && fameStars(fameOf(w, personId)) >= w.pack.params.traits.seen.fameStars;
   const discovered = observerId === w.playerId ? w.player?.knownTraits[personId] ?? 0 : 0;
   const n = Math.max(isFamous ? 1 : 0, discovered);

@@ -1,9 +1,10 @@
 /** The votes: what each item says to the observer, which wait for them, and what they may propose. */
+import { seenTilt } from '../bonds';
 import { isoFromDay, nextQuarterStart } from '../calendar';
 import { companiesOf, stake } from '../captable';
 import { deferralOf } from '../chair';
 import {
-  asksPlayer, awaitsPlayer, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, knowsItem, namesFormerCeo,
+  sideOf, votersOf, asksPlayer, awaitsPlayer, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, knowsItem, namesFormerCeo,
   outcomeWithout, pendingMotions, THRESHOLDS, weightOf,
 } from '../governance';
 import { foundedOf } from '../founded';
@@ -12,14 +13,15 @@ import { accessOf, estimate, isInside, stars } from '../knowledge';
 import { dividendDue, dividendPerShare } from '../lifecycle';
 import { personName } from '../people';
 import { askedOf, dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from '../proposals';
-import { pausesForOffers, rolesOf } from '../roles';
+import { pausesForOffers, rolesOf, seatOf } from '../roles';
 import { defOf, riskWord, shownOrder, subjectOf, sureCostOf } from '../setbacks';
 import { personRef } from '../teamViews';
-import { COURSES } from '../types';
+import { COURSES, PUBLIC } from '../types';
 import type { Company, Id, Motion, ProposableKind, World } from '../types';
 import type { AgendaView, AskedView, ChallengeView, CompanyView, DecisionsView, MotionView, ProposalOption, SetbackView } from '../viewTypes';
 import { acquirerOf, holderOf, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
 import { lifeCardViews } from './life';
+import { leanViews } from './news';
 import { closingAsks } from './founding';
 import { challengeAnswerOf } from './mandate';
 
@@ -219,6 +221,28 @@ function isHeldForBoardVote(w: World, m: Motion): boolean {
     && company !== undefined && company.pendingMotionIds.includes(m.id) && isBoardVoting(w, company);
 }
 
+/** How inclined somebody has to be, as far as the player can tell, to be worth telling before they vote; and how many are told. */
+const LIKELY = 0.1, MOST_TOLD = 5;
+
+/** Of what the player asks for or is about: who is likely to be led by what they think of the player, and who has been. */
+function leaningViews(w: World, obs: Id, m: Motion, counted: boolean): Pick<MotionView, 'leanings' | 'leans'> {
+  const c = w.companies[m.companyId];
+  if (obs !== w.playerId || !counted) return {};
+  const leans = leanViews(w, m.leans ?? []);
+  const told = leans.length === 0 ? {} : { leans };
+  if (m.status !== 'open' || c === undefined || sideOf(w, c, m) === 0) return told;
+  const waiting = votersOf(w, m).filter(({ voterId }) => m.votes[voterId] === undefined)
+    .map(({ voterId }) => (m.body === 'board' ? seatOf(c, voterId)?.holderId ?? voterId : voterId));
+  const inclined = [...new Set(waiting)].filter((who) => who !== obs && who !== PUBLIC).flatMap((who) => {
+    const { opinion, awe } = seenTilt(w, who);
+    const by = opinion + awe;
+    if (Math.abs(by) < LIKELY) return [];
+    return [{ by, who, way: by > 0 ? 'helped' as const : 'hurt' as const, why: by < 0 || opinion >= awe ? 'opinion' as const : 'awe' as const }];
+  }).sort((a, b) => Math.abs(b.by) - Math.abs(a.by) || a.who - b.who).slice(0, MOST_TOLD);
+  const leanings = leanViews(w, inclined);
+  return { ...told, ...(leanings.length > 0 && { leanings }) };
+}
+
 /**
  * A vote as the observer may see it: one of the shareholders for holders, or former
  * ones; an item of a board in full only for who has a seat there, their own or held
@@ -276,6 +300,7 @@ export function motionView(w: World, obs: Id, m: Motion): MotionView {
     seats: inRoom ? outstanding : null,
     heads: inRoom ? { yes, no } : null,
     myVotes: isBoard ? myPart : 0,
+    ...leaningViews(w, obs, m, counted),
     boardVotes: inRoom && isOpen
       ? seats.map(({ personId, holderId }) => ({
           person: personRef(w, personId),
@@ -377,6 +402,7 @@ function setbackViews(w: World, obs: Id): SetbackView[] {
         executive: subject === null ? null : personRef(w, subject.personId),
         options: shownOrder(w, card).map((option) => ({
           option, risk: riskWord(w, obs, c, def, option), cost: sureCostOf(w, c, card, option),
+          ...(def.options[option]!.trait !== undefined && { trait: def.options[option]!.trait }),
         })),
         prudent: def.prudent,
       }];

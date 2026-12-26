@@ -4,6 +4,7 @@ import { syncBoard } from './board';
 import { putInOrder, putItemOff, runForChair, stepDown } from './chair';
 import { carryOutGesture } from './gestures';
 import { chooseCharacter } from './creation';
+import { discoverAtOnce } from './discovery';
 import { answerLife, tidyLife } from './lifeEvents';
 import { carryOutFounding } from './founding';
 import { companiesWithAVote, isBoardVoting, refreshAttention } from './governance';
@@ -53,6 +54,7 @@ export function applyCommand(w: World, cmd: Command): CommandResult {
   tidyWork(w);
   // A vote, or a sale of all the shares, leaves nothing to decide.
   refreshAttention(w);
+  discoverAtOnce(w);
   return result;
 }
 

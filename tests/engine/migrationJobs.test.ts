@@ -160,7 +160,8 @@ it('gives old games the numbers of the pack as they were, but for what is of the
   expect(SETBACK_RULES_FOR_OLD_GAMES).toEqual({ ...params.setbacks, worldPerYear: 0 });
   expect(ANSWER_FOR_OLD_GAMES).toEqual({ ...params.model.long.overtaken.answer, gameEffort: 0 });
   // Red as soon as the catalogue is there and its copy is not: see the step.
-  expect(SETBACKS_FOR_OLD_GAMES).toEqual(setbacks);
+  // Those for who has a certain trait came with the characters (see migrationCharacter.test.ts).
+  expect(SETBACKS_FOR_OLD_GAMES).toEqual(setbacks.map((def) => ({ ...def, options: def.options.filter(({ trait }) => trait === undefined) })));
 });
 
 describe('what a save may hold of the working life of the player', () => {

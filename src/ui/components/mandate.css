@@ -59,6 +59,19 @@
   gap: 2px 14px;
 }
 
+/* In a wide window what is said of each person begins at the same point in every row. */
+@media (min-width: 1600px) {
+  .mandate-holder:not(.quiet) {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) minmax(0, 1.2fr) 260px;
+  }
+
+  .mandate-holder:not(.quiet) > .stars {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
 .mandate-pay {
   width: 100%;
   font-size: 13px;

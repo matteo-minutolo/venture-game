@@ -45,7 +45,7 @@ const card = (change: Partial<PersonView>): PersonView => ({
 /** Eighty years, four companies, a family. */
 export const TYCOON = card({
   id: 401, name: 'Elvira Corsanti', age: 80, bornIso: '1956-03-14', fameStars: 4.5, attention: 85, schooling: { level: 'degree', field: 'lead' },
-  family: { id: 22, name: 'Corsanti', relatives: [{ id: 402, name: 'Fabrizio Corsanti', tie: 'relative' }, { id: 403, name: 'Marina Corsanti', tie: 'relative' }, { id: 404, name: 'Renato Corsanti', tie: 'relative', isDead: true }] },
+  family: { id: 22, name: 'Corsanti', relatives: [{ id: 402, name: 'Fabrizio Corsanti', sex: 'm', tie: 'relative' }, { id: 403, name: 'Marina Corsanti', sex: 'f', tie: 'relative' }, { id: 404, name: 'Renato Corsanti', sex: 'm', tie: 'relative', isDead: true }] },
   roles: [
     { companyId: 20, companyName: 'Corsanti Tessuti', kind: 'chair', area: null, sinceIso: '2026-04-02' },
     { companyId: 30, companyName: 'Lanificio Brenta', kind: 'director', area: null, sinceIso: '2028-06-01' },
@@ -73,7 +73,7 @@ export const UNKNOWN = card({
 /** Who founded a company that is still talked about. */
 export const FOUNDER_REMEMBERED = card({
   id: 601, name: 'Guido Sartelli', age: 77, bornIso: '1951-01-20', alive: false, diedIso: '2028-11-03', fameStars: 3.5, abilities: [], wealthAtDeath: about(60 * MLN, 80 * MLN),
-  family: { id: 90, name: 'Sartelli', relatives: [{ id: 602, name: 'Lucia Sartelli', tie: 'relative' }] },
+  family: { id: 90, name: 'Sartelli', relatives: [{ id: 602, name: 'Lucia Sartelli', sex: 'f', tie: 'relative' }] },
   pastRoles: [
     { companyId: 40, companyName: 'Officine Sartelli', kind: 'chair', area: null, fromIso: '2016-02-01', toIso: '2028-11-03' },
     { companyId: 40, companyName: 'Officine Sartelli', kind: 'ceo', area: null, fromIso: '1979-02-01', toIso: '2016-02-01' },
@@ -139,7 +139,7 @@ export const MY_WHOLE_LIFE = card({
 const LONG = 'Manifatture Riunite dell’Alto Adriatico e Figli';
 export const NAMES_AT_THE_LIMIT = card({
   id: 901, name: 'Massimiliano-Alessandro Della Quercia Montefiascone', age: 61, bornIso: '1974-12-01', fameStars: 3, attention: 130, schooling: { level: 'top', field: 'finance' },
-  family: { id: 48, name: 'Della Quercia Montefiascone', relatives: [{ id: 902, name: 'Maria Guglielmina Della Quercia Montefiascone', tie: 'relative' }] },
+  family: { id: 48, name: 'Della Quercia Montefiascone', relatives: [{ id: 902, name: 'Maria Guglielmina Della Quercia Montefiascone', sex: 'f', tie: 'relative' }] },
   roles: (['ceo', 'chair', 'director'] as const).map((kind, i) => ({ companyId: 70 + i, companyName: LONG, kind, area: null, sinceIso: '2030-10-10' })),
   owns: [{ companyId: 70, companyName: LONG, stake: about(0.00004, 0.125) }], wealth: about(9_500_000_00, 14 * MLN), wealthOf: 'shares',
   life: [{ year: 2030, kind: 'ceo', companyId: 70, name: LONG }],

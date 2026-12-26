@@ -29,8 +29,8 @@ const EXPECTED: readonly [name: string, fingerprint: string][] = [
   ['v8-presidente.vgsave', '59be31cb11de76dc1903a3120ba6ea2da7d5ca8239480f8ec229e696db435c76'],
   ['v9-77d8abf.vgsave', '4aeb26ceef89fba23d299eec87a9516329684a66cff2c1e57bb78e048517a0e2'],
 ];
-/** What the engine of version 11 (217d397) makes of its own, whose player has a character: relations and life count there, and still nothing is done by who does nothing. */
-const OF_11 = ['v11-217d397.vgsave', '806556808ccee704f6c51f5f453e9abfddc544cdf4848e854b6c55d19809a911'] as const;
+/** What the engine of version 11 (1163bc7) makes of its own, whose player has a character: relations and life count there, and still nothing is done by who does nothing. */
+const OF_11 = ['v11-1163bc7.vgsave', '07e712b3b8ee7c85cb16165b870ab4e3082a03bc2baa31ce7d353f624c7139b5'] as const;
 
 it('is held to every save there is', () => {
   const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name));

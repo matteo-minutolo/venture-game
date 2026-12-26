@@ -1,17 +1,23 @@
 /** A life, year by year: only what everybody could see. */
 import { useState } from 'react';
+import type { Id } from '../../../engine/types';
 import type { LifeLine } from '../../../engine/viewTypes';
 import { fmtNumber, fmtStars } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
 import { personCard as t } from '../../../i18n/person';
+import { traitText } from '../../../i18n/traits';
+import { useFace } from '../../faces';
+import { aboutText, courseName } from '../../studyWords';
 import { Link } from '../Link';
 import { Panel } from '../Panel';
 import { PersonLink } from '../PersonLink';
 
 const starsText = (n: number) => (n === 1 ? t.star : fill(t.stars, { n: fmtStars(n) }));
 
-function Fact({ line: { kind, companyId, name, n, personId }, isMine }: { line: LifeLine; isMine: boolean }) {
-  const words = (isMine ? t.myLife : t.life)[kind];
+function Fact({ line: { kind, companyId, name, n, personId, post, course, trait }, isMine, sex }: { line: LifeLine; isMine: boolean; sex: 'm' | 'f' }) {
+  const words = post !== undefined ? (isMine ? t.myLeftPost : t.leftPost)[post] : (isMine ? t.myLife : t.life)[kind];
+  if (course !== undefined) return <>{fill(words, { name: `${courseName(course.courseId)}, ${aboutText(course)}` })}</>;
+  if (trait !== undefined) return <>{fill(words, { name: traitText(trait, sex)?.name ?? '' })}</>;
   const [before, after] = words.split('{name}');
   if (after === undefined) return <>{fill(words, { n: n === undefined ? '' : kind === 'fame' ? starsText(n) : fmtNumber(n) })}</>;
   return (
@@ -26,7 +32,8 @@ function Fact({ line: { kind, companyId, name, n, personId }, isMine }: { line: 
 /** So many facts are shown at first, the latest: those before them when asked. */
 const LATEST = 40;
 
-export function Life({ lines: all, isMine, toldFrom }: { lines: readonly LifeLine[]; isMine: boolean; toldFrom: number | null }) {
+export function Life({ id, lines: all, isMine, toldFrom }: { id: Id; lines: readonly LifeLine[]; isMine: boolean; toldFrom: number | null }) {
+  const sex = useFace(id)?.sex ?? 'm';
   const [isOpen, setOpen] = useState(false);
   const lines = isOpen || all.length <= LATEST + 1 ? all : all.slice(-LATEST);
   const left = all.length - lines.length;
@@ -42,7 +49,7 @@ export function Life({ lines: all, isMine, toldFrom }: { lines: readonly LifeLin
             <li key={year}>
               <span className="life-year num">{year}</span>
               <ul>
-                {lines.filter((line) => line.year === year).map((line, i) => <li key={i}><Fact line={line} isMine={isMine} /></li>)}
+                {lines.filter((line) => line.year === year).map((line, i) => <li key={i}><Fact line={line} isMine={isMine} sex={sex} /></li>)}
               </ul>
             </li>
           ))}

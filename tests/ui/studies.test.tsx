@@ -2,14 +2,14 @@
 /** Courses for adults: what each asks and gives is said before, as it is, and a course that ends says what it has left. */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
-import type { CareerView, CourseEnd } from '../../src/engine/viewTypes';
+import type { CareerView, CourseEnd, PersonView } from '../../src/engine/viewTypes';
 import { App } from '../../src/ui/App';
 import { NewsLine } from '../../src/ui/components/NewsLine';
 import { Notices } from '../../src/ui/components/Notices';
 import { useStore } from '../../src/ui/store';
 import type { WorkNews } from '../../src/ui/store';
 import { courseEndText } from '../../src/ui/studyWords';
-import { answerAll, fakeClient, HEADER, news, RULES } from './helpers';
+import { answerAll, character, fakeClient, HEADER, news, personView, RULES } from './helpers';
 import { CAREER } from './samples/career';
 import { CAREER_STUDYING, COURSE_FINISHED, COURSE_LEFT, COURSES } from './samples/study';
 
@@ -19,11 +19,11 @@ afterEach(() => {
   useStore.setState(initial, true);
 });
 
-async function openCareer(career: CareerView = CAREER, refusal?: 'termsChanged') {
+async function openCareer(career: CareerView = CAREER, refusal?: 'termsChanged', courses = COURSES, person: PersonView | null = null) {
   const client = fakeClient(refusal === undefined ? [] : [{ ok: false, error: refusal }]);
   useStore.setState({ screen: 'career', hasPlayer: true });
   render(<App />);
-  const answers = { career, rules: RULES, courses: COURSES };
+  const answers = { career, rules: RULES, courses, person, character: character({ sex: 'f' }) };
   await answerAll(client.asked, answers);
   return { ...client, reply: () => answerAll(client.asked, answers) };
 }
@@ -52,10 +52,10 @@ test('says how much would be learned and why less, what it does to the posts, an
   const page = await openCareer({ ...CAREER, studied, raised: { times: 1, lastIso: '2028-01-01' } });
   await show(page);
   pick(/^Finanza/);
-  expect(said()).toContain('Impari tutto quello che può insegnarti.');
+  expect(said()).toContain('Impareresti qualcosa: meno di mezza stella.');
   expect(said()).toContain('I tuoi incarichi non ne risentono.');
   pick(/^Guida/);
-  expect(said()).toContain('L’hai già seguito: stavolta impari la metà.');
+  expect(said()).toContain('L’hai già seguito: stavolta insegna la metà.');
   pick(/^Master/);
   expect(said()).toContain('È uno dei 3 miglioramenti così che si possono avere in una vita, e per 5 anni non ne avrai altri');
   expect(said()).toContain('Finora ne hai avuto uno.');
@@ -64,6 +64,17 @@ test('says how much would be learned and why less, what it does to the posts, an
   pick(/^Laurea serale/);
   expect(said()).toContain('Alla fine hai un nuovo titolo di studio: laurea, gestione d’impresa.');
   expect(screen.getByTestId('studies').textContent).not.toMatch(/[{}]|undefined|NaN/);
+});
+
+test('before paying it says what it would teach this person: near their limit hardly anything, and what their character does to it', async () => {
+  const [first, ...others] = COURSES;
+  const page = await openCareer(CAREER, undefined, [{ ...first!, gives: 'little', nearLimit: true }, ...others], personView({ traits: ['prudente', 'istintivo'] }));
+  await show(page);
+  pick(/^Finanza/);
+  expect(said()).toContain('Sei già quasi al tuo limite: impareresti pochissimo.');
+  expect(said()).toContain('Da Istintiva impari più piano di altri: è già contato.');
+  fireEvent.click(enrol());
+  expect(screen.getByRole('dialog').textContent).toContain('impareresti pochissimo');
 });
 
 test('one that may not be started is there, closed, with the reason', async () => {

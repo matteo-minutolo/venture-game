@@ -10,6 +10,7 @@ import { THRESHOLDS } from './governance';
 import { identityProblems } from './identities';
 import { REST_DAYS } from './jobs';
 import { MOST_OF_PLAYER, PARTS } from './deeds';
+import { TRAIT_WHATS } from './marks';
 import { ABILITIES, DEED_KINDS, FAMILY_KINDS, NOTE_KINDS, SCHOOL_LEVELS, TIES } from './types';
 import type { DeedKind, LeaveHow, Motion, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
 
@@ -282,13 +283,18 @@ const MOTION_STATES: readonly Motion['status'][] = ['open', 'passed', 'rejected'
 const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty', 'notNeeded', 'raising', 'cashChanged'];
 
 /** Which body votes a motion, from when, and what a Chair and the directors may have done to it. */
+const isLean = (lean: unknown): boolean => isRecord(lean) && Number.isSafeInteger(lean.who)
+  && ((lean.way === 'helped' && (lean.why === 'opinion' || lean.why === 'awe')) || (lean.way === 'hurt' && lean.why === 'opinion'));
+
 function motionDamage(
   what: string,
   motion: Record<string, unknown>,
   problems: string[],
   numbers: (what: string, record: unknown, fields: string[]) => void,
 ): void {
-  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows, playerSaw } = motion;
+  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows, playerSaw, swayed, leans } = motion;
+  if (leans !== undefined && !(Array.isArray(leans) && leans.length > 0 && leans.every(isLean))) problems.push(`${what}.leans: not who was inclined, and which way`);
+  if (swayed !== undefined && !(isRecord(swayed) && Object.values(swayed).every((n) => Number.isSafeInteger(n)))) problems.push(`${what}.swayed: not votes by trait`);
   if (playerKnows !== undefined && playerKnows !== true) problems.push(`${what}.playerKnows: not true`);
   if (playerSaw !== undefined && playerSaw !== true) problems.push(`${what}.playerSaw: not true`);
   if (asked !== undefined) {
@@ -450,6 +456,24 @@ function bondDamage(w: World, problems: string[]): void {
   for (const [key, n] of Object.entries(isRecord(knownTraits) ? knownTraits : {})) {
     if (!Number.isSafeInteger(n) || (n as number) < 1 || (n as number) > most) problems.push(`player.knownTraits.${key}: not a number of traits`);
   }
+  const { traitYears }: { traitYears?: unknown } = w.player;
+  if (traitYears === undefined) return;
+  if (!Array.isArray(traitYears) || traitYears.length === 0 || traitYears.length > 2) problems.push('player.traitYears: not one or two years');
+  else traitYears.forEach((entry: unknown, i) => traitYearDamage(w, `player.traitYears.${i}`, entry, problems));
+}
+
+/** What the traits of the player have moved in a year: how much, above zero, by `trait.what.way`. */
+function traitYearDamage(w: World, what: string, entry: unknown, problems: string[]): void {
+  const { year, personId, sums } = isRecord(entry) ? entry : {};
+  if (!Number.isSafeInteger(year) || (year as number) > ymd(w.day).y) problems.push(`${what}.year: not a year up to this one`);
+  if (!Number.isSafeInteger(personId)) problems.push(`${what}.personId: not a person`);
+  if (!isRecord(sums)) problems.push(`${what}.sums: not a record`);
+  for (const [key, amount] of Object.entries(isRecord(sums) ? sums : {})) {
+    const [trait, moved, way, ...more] = key.split('.');
+    const isKnown = w.pack.traits.some(({ id }) => id === trait) && (TRAIT_WHATS as readonly unknown[]).concat('setbackCents').includes(moved)
+      && (way === 'helped' || way === 'hurt') && more.length === 0;
+    if (!isKnown || !Number.isSafeInteger(amount) || (amount as number) <= 0) problems.push(`${what}.sums.${key}: not what a trait has moved`);
+  }
 }
 
 /** What is open in the life of the player. That those it is about are there is for `checkLife`. */
@@ -464,9 +488,9 @@ function lifeDamage(w: World, problems: string[]): void {
     if (!isRecord(record)) problems.push(`player.${name}: not a record`);
     else for (const [key, one] of Object.entries(record)) if (!isRecord(one) || !isSound(key, one)) problems.push(`player.${name}.${key}: not whole`);
   };
-  each('lifeCards', lifeCards, (key, { id, defId, personId, companyId, openedDay, deadlineDay, cash }) => isOwn(key, id) && defOf(defId) !== undefined && isId(companyId)
+  each('lifeCards', lifeCards, (key, { id, defId, personId, companyId, openedDay, deadlineDay, cash, theirM }) => isOwn(key, id) && defOf(defId) !== undefined && isId(companyId)
     // With nobody to name, the words of one about somebody would have a gap.
-    && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isPastDay(openedDay, w.day) && Number.isSafeInteger(deadlineDay) && (deadlineDay as number) >= (openedDay as number) && (deadlineDay as number) <= (openedDay as number) + w.pack.params.lifeEvents.answerDays && isMoney(cash));
+    && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isPastDay(openedDay, w.day) && Number.isSafeInteger(deadlineDay) && (deadlineDay as number) >= (openedDay as number) && (deadlineDay as number) <= (openedDay as number) + w.pack.params.lifeEvents.answerDays && isMoney(cash) && (theirM === undefined || isMoney(theirM)));
   each('lifeLoans', lifeLoans, (key, { id, defId, option, personId, companyId, sum, openedDay, endDay }) => {
     const loan = defOf(defId)?.options[option as number]?.always.find((effect) => effect.k === 'loan');
     return isOwn(key, id) && loan !== undefined && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isId(companyId) && isMoney(sum) && isPastDay(openedDay, w.day)

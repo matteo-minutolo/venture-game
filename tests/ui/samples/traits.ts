@@ -10,9 +10,13 @@ export const PERSON_WITH_TRAITS: PersonView = personView({ traits: ['analitico']
 export const MYSELF_WITH_ORIGIN: PersonView = personView({
   id: 801, name: 'Dario Venturoli', isPlayer: true, traits: ['prudente', 'leale', 'temprato'], moreTraits: false,
   origin: { family: 'business', trade: 'finance', place: 'Emilia-Romagna' },
+  life: [
+    { year: 1995, kind: 'born', companyId: null, name: null }, { year: 2028, kind: 'studied', companyId: null, name: null, course: { courseId: 'breve', ability: 'finance', sectorId: null } },
+    { year: 2029, kind: 'trait', companyId: null, name: null, trait: 'temprato' },
+  ],
   family: {
     id: 33, name: 'Venturoli',
-    relatives: [{ id: 802, name: 'Ada Venturoli', tie: 'parent' }, { id: 803, name: 'Bruno Venturoli', tie: 'parent', isDead: true }],
+    relatives: [{ id: 802, name: 'Ada Venturoli', sex: 'f', tie: 'parent' }, { id: 803, name: 'Bruno Venturoli', sex: 'm', tie: 'parent', isDead: true }],
   },
 });
 
@@ -29,5 +33,5 @@ export const CHARACTER_WITH_CONTACTS: CharacterView = character({
 
 /** In a game begun before characters: the choice that waits, for as long as they like. */
 export const CHARACTER_TO_CHOOSE: CharacterView = character({
-  choose: { pairs: [['visionario', 'metodico'], ['prudente', 'temerario'], ['carismatico', 'schivo'], ['leale', 'spregiudicato']], howMany: [2, 4] },
+  choose: { pairs: [['visionario', 'metodico'], ['prudente', 'temerario'], ['carismatico', 'schivo'], ['paziente', 'impaziente']], howMany: [2, 4] },
 });

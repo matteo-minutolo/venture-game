@@ -3,7 +3,7 @@
  * modules that sell shares to the player or pay them call in here, so that
  * player.ts can build on those modules without a cycle.
  */
-import { note } from './bonds';
+import { note, tiltOf } from './bonds';
 import { founderLock, foundedOf, notePaid } from './founded';
 import { returnShares, transferShares } from './captable';
 import { meet, meetThoseOf } from './careers';
@@ -69,6 +69,13 @@ const inAll = (grants: Company['grants']) => grants.reduce((sum, { shares }) => 
 export function unvested(w: World, c: Company): Company['grants'] {
   return c.listed ? [] : givenTo(w, c).filter(({ day }) => w.day - day < w.pack.params.jobs.earlyLeaveDays);
 }
+
+/**
+ * The part of what somebody thinks shares go for that they pay the player, `usual` for anybody: what they keep for themself is as little as half for who
+ * thinks well of the player, and up to half as much again for who does not. Never more than they think the shares go for.
+ */
+export const buyersPart = (w: World, player: Id, buyerId: Id, usual: number): number =>
+  1 - Math.max(0, 1 - usual) * (1 - w.pack.params.bonds.moves.premium * tiltOf(w, buyerId, player));
 
 /**
  * The shares of the company that the player may not sell or offer yet, because they founded it, which holds for all
@@ -241,11 +248,11 @@ function reportDividend(w: World, companyId: Id, gross: Cents, tax: Cents): void
 export const maySellTo = (w: World, c: Company, buyerId: Id): boolean =>
   !isByIdea(w, c) || !isInOwnHands(w, w.playerId!, buyerId);
 
-/** Moves private shares of the player to a buyer who has the cash, and to whom they may sell (`maySellTo`). */
 /** The part of what is left to agree on in a deal that goes to the player: by how well they bargain, and by how long they are ready to wait. */
 export const dealsOf = (w: World, playerId: Id, companyId: Id): number =>
   leverOf(w, playerId, 'bargain', companyId, true) + leverOf(w, playerId, 'patience', companyId, true);
 
+/** Moves private shares of the player to a buyer who has the cash, and to whom they may sell (`maySellTo`). */
 export function sellPrivate(
   w: World,
   companyId: Id,

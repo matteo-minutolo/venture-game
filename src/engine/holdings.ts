@@ -113,13 +113,13 @@ export function mayOwn(w: World, ownerId: Id, companyId: Id): OwnBlock | null {
 }
 
 /**
- * What there is under a holding: its cash and its part of each company, down to those that work, valued as `valueOf` says; never below nothing at any level, for nobody
- * answers for the debts of what they own. Worth is counted here alone, and never the price of a holding on top of that of another. Not rounded.
+ * What there is under a holding: its cash, or what it owes if that is below zero, and its part of each company, down to those that work, valued as `valueOf` says; never below
+ * nothing at any level, for nobody answers for the debts of what they own. Worth is counted here alone, and never the price of a holding on top of that of another. Not rounded.
  */
 export function throughValue(w: World, holdingId: Id, valueOf: (c: Company) => number): number {
   return throughAll(holdingId, (id, of) => {
     const c = companyOf(w, id);
-    return isHolding(c) ? companiesOf(w, id).reduce((sum, under) => sum + stake(w, under, id) * of(under), Math.max(0, balance(w, id))) : valueOf(c);
+    return isHolding(c) ? Math.max(0, companiesOf(w, id).reduce((sum, under) => sum + stake(w, under, id) * of(under), balance(w, id))) : valueOf(c);
   });
 }
 

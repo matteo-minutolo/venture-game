@@ -34,7 +34,7 @@ export function moves(w: World, run: (cmd: Command) => void, u: (...key: number[
   if (under !== undefined && u(913) < 0.3) run({ c: 'handUp', holdingId, companyId: under, shares: some(w.companies[under]!.shares[holdingId]!, 914) });
   if (under !== undefined && u(915) < 0.2) run({ c: 'takeBranch', holdingId, subId: under, shares: some(c.sharesOutstanding / 3, 916) });
   if (u(917) < 0.1) run({ c: 'mergeHoldings', fromId: holdingId, intoId: pick(theirs.length > 1 ? theirs : w.holdingIds, 918)! });
-  if (u(919) < 0.03) run({ c: 'dissolveHolding', holdingId });
+  if (u(919) < 0.03) run({ c: 'dissolveHolding', holdingId, ...(u(960) < 0.5 && { topUp: 1_000_000_000_00 }) });
   if (u(920) < 0.3) run({ c: 'offerBuyout', holdingId, pricePerShare: some(200_00, 921) });
   if (given !== undefined && seller !== undefined && u(951) < 0.3) {
     const asked = pick(holdersOf(w, given).filter((one) => one.holderId !== me && one.holderId !== PUBLIC), 957);

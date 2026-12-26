@@ -18,9 +18,10 @@ import { askersOf, isByIdea, putIn } from './ideaWorth';
 import type { Asker } from './ideaWorth';
 import { matchingInvestors } from './investors';
 import type { JobPreview } from './jobs';
-import { abilityStars, estimate, eyesOn, middle, nameTarget, throughEstimate, usualEstimate } from './knowledge';
+import { abilityStars, estimate, eyesOn, middle, nameTarget, usualEstimate } from './knowledge';
 import { decidedBy } from './blocs';
 import { onMoneyIn, onPurchase } from './books';
+import { dearestEven } from './fairPrice';
 import { balance, transfer } from './ledger';
 import { bornCompany, endCompany } from './lifecycle';
 import { isLogoShape } from './logoShape';
@@ -413,12 +414,12 @@ export interface AddMoneyTerms {
 }
 
 /**
- * The same for a holding, whoever founded it: at any time, for who has more than half of it, by themself or through others (R209). A share costs the most that there may be under
- * it for each, as far as the player can tell, and never less than in a round that is open: nobody has their part made smaller cheaply.
+ * The same for a holding, whoever founded it: at any time, for who has more than half of it, by themself or through others (R209). A share costs the most that is still a fair
+ * price between them (R211), and never less than in a round that is open: nobody has their part made smaller cheaply.
  */
 function holdingMoneyTerms(w: World, playerId: Id, c: Company): AddMoneyTerms {
   const held = decidedBy(w, c, playerId);
-  const pricePerShare = Math.max(Math.ceil(Math.max(1, throughEstimate(w, playerId, c).high) / Math.max(1, c.sharesOutstanding)), openRoundPrice(w, c.id) ?? 0);
+  const pricePerShare = Math.max(dearestEven(w, c), openRoundPrice(w, c.id) ?? 0);
   const isVoting = held < c.sharesOutstanding && pendingMotions(w, c.id).some(({ body }) => body === 'assembly');
   return { pricePerShare, block: 2 * held <= c.sharesOutstanding ? 'notMajority' : isVoting ? 'voteOpen' : null };
 }
@@ -450,7 +451,8 @@ export function addMoneyTerms(w: World, playerId: Id, c: Company): AddMoneyTerms
   return { pricePerShare, block };
 }
 
-function addMoney(w: World, playerId: Id, c: Company, amount: Cents): CommandResult {
+/** Puts more money of the player's in the company, for new shares at `addMoneyTerms`; or says why not. */
+export function addMoney(w: World, playerId: Id, c: Company, amount: Cents): CommandResult {
   if (!Number.isSafeInteger(amount) || amount <= 0) return refuse('invalidAmount');
   const terms = addMoneyTerms(w, playerId, c);
   if (terms === null) return refuse('notAllowed');

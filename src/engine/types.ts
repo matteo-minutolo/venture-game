@@ -601,6 +601,8 @@ export const RESHAPES: readonly ReshapeWhat[] = ['contribute', 'handUp', 'merge'
  */
 export type Reshape = {
   what: number; companyId: Id; otherId: Id; shares: number; newShares: number;
+  /** The most that is paid in cash besides: to who leaves with a branch, or, to close one below zero, by who asks for it into the holding right above. */
+  cash?: Cents;
   /** Who gives: whoever brings a company in, the holding that hands up or loses a branch, the one that is merged. */
   fromId?: Id;
   /** Of the holdings that must agree, in the order in which they are asked, a bit for each that has. */
@@ -1491,7 +1493,8 @@ export type ReshapeCommand =
   /** The holding gives its holders those shares, to each their part. */
   | { c: 'handUp'; holdingId: Id; companyId: Id; shares: number }
   | { c: 'mergeHoldings'; fromId: Id; intoId: Id }
-  | { c: 'dissolveHolding'; holdingId: Id }
+  /** `topUp`: for one below zero, if the holding right above has not enough to pay what is missing, what the player puts in that one first, as they were shown (`previewOf`). */
+  | { c: 'dissolveHolding'; holdingId: Id; topUp?: Cents }
   /** They give back so many shares of the holding, and have what they are worth of one under it. */
   | { c: 'takeBranch'; holdingId: Id; subId: Id; shares: number };
 

@@ -174,16 +174,17 @@ export function throughEstimate(w: World, observerId: Id, c: Company): Estimate 
     const before = known.get(one.id);
     if (before !== undefined) return before;
     const cash = estimate(w, eyes(one), one, 'cash');
-    // Nobody answers for the debts of what they own.
-    let [low, high, exact] = [Math.max(0, cash.low), Math.max(0, cash.high), cash.exact];
+    let { low, high, exact } = cash;
     for (const id of companiesOf(w, one.id)) {
       const theirs = under(w.companies[id]!), part = stake(w, id, one.id);
       low += part * theirs.low;
       high += part * theirs.high;
       exact &&= theirs.exact;
     }
-    known.set(one.id, { low, high, exact });
-    return { low, high, exact };
+    // What it owes takes from what it has; and beyond that nobody answers for the debts of what they own.
+    const all = { low: Math.max(0, low), high: Math.max(0, high), exact };
+    known.set(one.id, all);
+    return all;
   };
   return rounded(under(c));
 }
@@ -553,12 +554,13 @@ function worthWith(w: World, personId: Id, valueOf: (companyId: Id) => Estimate,
     const before = known.get(holding.id);
     if (before !== undefined) return before;
     const { low: least, high: most } = estimate(w, WORLD, holding, 'cash');
-    const cash = { low: Math.max(0, least), high: Math.max(0, most), exact: false }, sum = { ...cash, rank: middle(cash) };
+    const sum = { low: least, high: most, exact: false, rank: most < 0 ? -middle({ low: -most, high: -least, exact: false }) : middle({ low: least, high: most, exact: false }) };
     for (const id of companiesOf(w, holding.id)) {
       const one = w.companies[id]!, theirs = stake(w, id, holding.id), all = isHolding(one) ? under(one) : valueOf(id);
       const value = { rank: middle(all), ...all };
       for (const key of ['low', 'high', 'rank'] as const) sum[key] += theirs * value[key];
     }
+    for (const key of ['low', 'high', 'rank'] as const) sum[key] = Math.max(0, sum[key]);
     known.set(holding.id, sum);
     return sum;
   };

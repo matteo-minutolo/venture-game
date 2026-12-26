@@ -15,7 +15,7 @@ import { foundedOf, paidBy } from './founded';
 import { isHoldingId } from './holdingIds';
 import { isHolding, throughValue } from './holdings';
 import { FAIR_WITHIN, isEvenPrice, publicWorth } from './fairPrice';
-import { isAgainstLeader } from './partners';
+import { isAgainstLeader, seesNoLoss } from './partners';
 import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
 import { averagePersonStars, estimate, growthTrend, stars } from './knowledge';
@@ -964,7 +964,7 @@ export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): bo
     case 'related':
       return isFairDeal(w, { ...m, companyId: c.id });
     case 'reshape':
-      return losesNothing(w, c, m);
+      return losesNothing(w, c, m) && (holderId === PUBLIC || seesNoLoss(w, c, m.payload as unknown as Reshape, holderId));
     // Matters of a board alone: its directors have rules of their own (meetings.ts).
     case 'course':
     case 'ceoPay':

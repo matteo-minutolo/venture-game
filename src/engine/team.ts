@@ -16,7 +16,7 @@ import { endLean, foundedOf, keepPowers } from './founded';
 import { voidFormerCeoMotions } from './governance';
 import { heldForOffer, succession } from './jobs';
 import { isMinor } from './kin';
-import { isStillEarly, isTooEarly, putEarly } from './placing';
+import { isTooEarly, putEarly, unrestIn } from './placing';
 import { isKinId } from './kinIds';
 import { abilityStars } from './knowledge';
 import { hiresAlone, keepsCourse } from './mandate';
@@ -653,14 +653,13 @@ export const timesUsual = (x: number): number => Math.min(MOST_TIMES, Math.max(L
 
 /**
  * The chance that somebody at the top of the company goes this month of their own will, where `yearly` is the usual one in a year: by
- * character, and by that of who leads it, whose team stays with them or does not: with the loyal, and with who is easy to work with. Under a relative of the player's put
- * there too early, also by what they think of the player, whose doing it is.
+ * character, and by that of who leads it, whose team stays with them or does not: with the loyal, and with who is easy to work with. Executives go more easily while
+ * somebody the player has put there too early is above them, or beside them (`unrestIn`).
  */
 export function quitChanceM(w: World, c: Company, personId: Id, yearly: number): number {
   const forLeader = personId === c.ceoId ? 0 : leverOf(w, c.ceoId, 'loyalty', c.id) + leansTowards(w, personId, c.ceoId, 'resign', c.id);
-  const forPlayer = w.playerId !== null && isStillEarly(w, c.ceoId, c.id) ? leansTowards(w, personId, w.playerId, 'resign', c.id) : 0;
-  const stays = leverOf(w, personId, 'loyalty', c.id) + forLeader + forPlayer;
-  return (yearly / 12) * timesUsual(1 - stays);
+  const stays = leverOf(w, personId, 'loyalty', c.id) + forLeader;
+  return (yearly / 12) * timesUsual((1 - stays) * unrestIn(w, c, personId));
 }
 
 /** After how many months who leads the company sends away somebody who does poorly: some find it hard, some do not wait. */

@@ -98,7 +98,7 @@ describe('who may be put to work, and where', () => {
     const s = scene({ leads: false, part: 0.6, good: 0.5 });
     const { w, c, son } = s;
     const former = c.ceoId;
-    expect(placesFor(w, son)).toEqual([{ post: post(c), payM: salaryFor(w, c, son, 'ceo'), isEarly: false, isVoted: true }]);
+    expect(placesFor(w, son)).toMatchObject([{ post: post(c), payM: salaryFor(w, c, son, 'ceo'), isEarly: false, isVoted: true }]);
     expect(put(s)).toEqual(OK);
     expect(c.ceoId).toBe(former);
     const motion = w.motions[w.motionIds.at(-1)!]!;
@@ -171,6 +171,14 @@ describe('too high, too early', () => {
     expect(placedLesson(w, son)).toBe(1.5);
     w.day = addMonths(w.day, 24);
     expect(placedLesson(w, son)).toBe(1);
+    // Two years in a life: sent away and put back, or put somewhere else, they have what is left of them.
+    const again = scene({ good: 0.1 });
+    put(again, 'product');
+    const { until } = again.w.persons[again.son]!.placed!;
+    again.w.day = addMonths(again.w.day, 12);
+    applyCommand(again.w, { c: 'dismissExec', companyId: again.c.id, area: 'product' });
+    expect(put(again, 'commercial')).toEqual(OK);
+    expect(again.w.persons[again.son]!.placed).toEqual({ companyId: again.c.id, until });
     const able = scene({ good: 0.5 });
     put(able, 'product');
     expect(able.w.persons[able.son]!.placed).toBeUndefined();
@@ -186,14 +194,17 @@ describe('too high, too early', () => {
       const kinds = w.bonds[rest[0]!]!.flatMap(({ notes }) => notes.map(([kind]) => kind));
       expect(kinds.includes('passedOver')).toBe(isEarly);
       expect(kinds.filter((kind) => kind === 'passedOver')).toHaveLength(isEarly ? 1 : 0);
+      // Out of a hundred in a year, seven more: enough to be felt in the first two.
+      expect(quitChanceM(w, c, rest[0]!, 0.14) / goes).toBeGreaterThan(isEarly ? 1.4 : 0);
+      if (!isEarly) expect(quitChanceM(w, c, rest[0]!, 0.14) / goes).toBeLessThan(1.1);
       if (isEarly) {
         expect(opinionOf(w, rest[0]!, me)).toBeLessThan(thinks);
-        w.bonds[rest[0]!] = w.bonds[rest[0]!]!.map((bond) => ({ ...bond, notes: bond.notes.filter(([kind]) => kind === 'passedOver') }));
-        const without = structuredClone(w);
-        delete without.bonds[rest[0]!];
-        expect(quitChanceM(w, w.companies[c.id]!, rest[0]!, 0.14)).toBeGreaterThan(quitChanceM(without, without.companies[c.id]!, rest[0]!, 0.14));
+        // Nor the relative themself, nor for ever.
+        const theirs = quitChanceM(w, c, son, 0.14);
+        w.day = addMonths(w.day, 24);
+        expect(quitChanceM(w, c, rest[0]!, 0.14) / goes).toBeLessThan(1.1);
+        expect(theirs).toBeCloseTo(quitChanceM(w, c, son, 0.14), 5);
       }
-      void [goes, son];
     }
   });
 

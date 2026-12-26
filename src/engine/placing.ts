@@ -57,9 +57,13 @@ export function isTooEarly(w: World, c: Company, personId: Id, post: ExecArea | 
   return found - middleOf(w, personId, post) > w.pack.params.placing.tooHighBy;
 }
 
-/** They have come to a post that is too high for them: for some years they learn faster there, and whoever works at the top of the company knows who had been passed over. */
+/**
+ * They have come to a post that is too high for them: for some years they learn faster there, and whoever works at the top of the company knows who had been passed over. Those
+ * years come once in a life: who is sent away and put back, or put somewhere else, has what is left of them.
+ */
 export function putEarly(w: World, c: Company, personId: Id): void {
-  setExtra(w.persons[personId]!, 'placed', { companyId: c.id, until: addMonths(w.day, 12 * w.pack.params.placing.years) });
+  const person = w.persons[personId]!;
+  setExtra(person, 'placed', { companyId: c.id, until: person.placed?.until ?? addMonths(w.day, 12 * w.pack.params.placing.years) });
   for (const area of EXEC_AREAS) {
     const id = c.execs[area]?.personId;
     if (id !== undefined && id !== personId && id !== w.playerId && relationOf(w, w.playerId!, id) === null) note(w, id, w.playerId!, 'passedOver', c.id);
@@ -70,6 +74,13 @@ export function putEarly(w: World, c: Company, personId: Id): void {
 export function isStillEarly(w: World, personId: Id, companyId: Id): boolean {
   const placed = w.persons[personId]?.placed;
   return placed !== undefined && placed.companyId === companyId && w.day < placed.until;
+}
+
+/** How many times as easily that executive leaves the company: more while a relative of the player's is in a post there that is too high for them, but for the relatives themselves. */
+export function unrestIn(w: World, c: Company, personId: Id): number {
+  if (w.playerId === null || personId === c.ceoId) return 1;
+  const isEarly = isStillEarly(w, c.ceoId, c.id) || EXEC_AREAS.some((area) => c.execs[area] !== null && isStillEarly(w, c.execs[area].personId, c.id));
+  return isEarly && relationOf(w, w.playerId, personId) === null ? w.pack.params.placing.leave : 1;
 }
 
 /** How many times as fast somebody learns from the post they have: more, for a while, for who was put too high too early (`Person.placed`). Read by `creditFrom` (roles.ts). */

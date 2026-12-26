@@ -88,8 +88,9 @@ export interface UpbringingParams {
   mentor: { fromAge: number; opinion: number; stars: number; adds: number };
 }
 
-/** A relative put in a post higher than what the company would have found: by so many stars, for so many years, they learn so many times as fast. */
-export interface PlacingParams { tooHighBy: number; years: number; lesson: number }
+/** A relative put in a post higher than what the company would have found: by so many stars, for so many years, they learn so many times as fast; and the executives of the company
+ * leave it so many times as easily. */
+export interface PlacingParams { tooHighBy: number; years: number; lesson: number; leave: number }
 
 export interface HealthParams {
   /** A sign comes at least so many days before the end; from that age on, so many. */
@@ -161,7 +162,7 @@ export const familyLifeSchemas = {
     schools: eachOf(SCHOOLS, z.strictObject({ costY: cents, ahead: fraction })),
     mentor: z.strictObject({ fromAge: count, opinion: z.int().min(-100).max(100), stars: z.number().min(1).max(5), adds: fraction }),
   }) satisfies z.ZodType<UpbringingParams>,
-  placing: z.strictObject({ tooHighBy: z.number().nonnegative(), years: whole, lesson: z.number().min(1).max(3) }) satisfies z.ZodType<PlacingParams>,
+  placing: z.strictObject({ tooHighBy: z.number().nonnegative(), years: whole, lesson: z.number().min(1).max(3), leave: z.number().min(1).max(2) }) satisfies z.ZodType<PlacingParams>,
   health: z.strictObject({
     signDays: whole, oldFrom: count, oldSignDays: whole,
     conditions: eachOf(CONDITIONS, z.strictObject({ attention: count, fromAge: count, perYear: z.number().min(0).max(12), months: range, most: whole })),

@@ -47,7 +47,7 @@ export const FAMILIES_FOR_OLD_GAMES = {
     schools: { state: { costY: 0, ahead: 0 }, private: { costY: 1200000, ahead: 0.06 }, abroad: { costY: 4500000, ahead: 0.1 } },
     mentor: { fromAge: 14, opinion: 20, stars: 3.5, adds: 0.04 },
   },
-  placing: { tooHighBy: 1, years: 2, lesson: 1.5 },
+  placing: { tooHighBy: 1, years: 2, lesson: 1.5, leave: 1.5 },
   health: {
     signDays: 180,
     oldFrom: 90,

@@ -45,7 +45,7 @@ const later = (w: World, months: number) => { w.day = addMonths(w.day, months); 
 /** The shares go in, as `contribute` has them go. */
 const bring = (w: World, companyId: Id, from: Id, to: H, worth: number) => {
   const shares = w.companies[companyId]!.shares[from]!;
-  carryIn(w, from, to.id, companyId, shares, worth);
+  carryIn(w, from, to.id, companyId, shares, worth, 1);
   transferShares(w, companyId, from, to.id, shares);
 };
 
@@ -79,12 +79,12 @@ describe('tax is put off, and never disappears', () => {
     // What it costs is put in at the top, and goes down.
     transfer(w, WORLD, lowest.id, 1_000_00, 'seed');
     for (const h of line) onMoneyIn(w, h.id, 1_000_00);
-    line.forEach((h, i) => { if (i > 0) onPurchase(w, h.id, line[i - 1]!.id, 1_000_00); });
+    line.forEach((h, i) => { if (i > 0) onPurchase(w, h.id, line[i - 1]!.id, 1_000_00, 0); });
     w.player!.costBasis[line[4]!.id] = 1_000_00;
     const seller = mkPerson(w).id, buyer = mkPerson(w).id;
     const c = works(w, [[seller, 1_000]], { listed: true, price: 1_00 });
     transfer(w, lowest.id, seller, 1_000_00, 'purchase');
-    onPurchase(w, lowest.id, c.id, 1_000_00);
+    onPurchase(w, lowest.id, c.id, 1_000_00, 0);
     transferShares(w, c.id, seller, lowest.id, 1_000);
     later(w, 13);
     transferShares(w, c.id, lowest.id, PUBLIC, 0 + 1);

@@ -123,7 +123,7 @@ describe('the hooks', () => {
     expect(tradeListed(w, top!, works, 'sell', 1)).toBe('ok');
     expect(books.onProceeds).toHaveBeenLastCalledWith(w, top, works, 'sale', 1_00, 1, PUBLIC);
     expect(tradeListed(w, top!, works, 'buy', 1)).toBe('ok');
-    expect(books.onPurchase).toHaveBeenLastCalledWith(w, top, works, 1_00);
+    expect(books.onPurchase).toHaveBeenLastCalledWith(w, top, works, 1_00, 1);
     endCompany(w, works, 'liquidated');
     expect(vi.mocked(books.onProceeds).mock.calls.filter(([, holder, , kind]) => holder === top && kind === 'liquidation')).toHaveLength(1);
   });

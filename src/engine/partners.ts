@@ -216,7 +216,7 @@ function carryOutBuyout(w: World, c: HoldingCompany, how: 'buy' | 'sell'): boole
   for (const listing of Object.values(w.player?.listings ?? {})) if (listing.companyId === c.id && (listing.via ?? w.playerId) === sellerId) cancelListing(w, listing, 'company');
   transfer(w, buyerId, sellerId, amount, 'purchase');
   if (w.funds[sellerId] !== undefined) distributeExit(w, sellerId, amount);
-  onPurchase(w, buyerId, c.id, amount);
+  onPurchase(w, buyerId, c.id, amount, shares);
   onProceeds(w, sellerId, c.id, 'sale', amount, shares, buyerId);
   transferShares(w, c.id, sellerId, buyerId, shares);
   syncBoard(w, c);

@@ -10,7 +10,7 @@ import { companiesOf, holdersOf, issueShares, returnShares, transferShares } fro
 import { FAIR_WITHIN, publicWorth } from './fairPrice';
 import { nameProblem } from './founding';
 import { isDecidingExit, openMotion, pendingMotions, voidMotion } from './governance';
-import { reserveOf } from './holdingMoney';
+import { fillHole, holeOf, payerOf, reserveOf } from './holdingMoney';
 import { isHolding, levelsUnder, mayOwn } from './holdings';
 import { isByIdea } from './ideaWorth';
 import { balance, transfer } from './ledger';
@@ -95,8 +95,6 @@ function takersBlock(w: World, takers: Id[], companyId: Id): ErrorCode | null {
 const isWithOthers = (w: World, holdingId: Id, dealerId: Id): boolean => !isAllTheirs(w, voiceOf(w, dealerId) ?? dealerId, holdingId);
 
 const holderIds = (w: World, companyId: Id): Id[] => holdersOf(w, companyId).map(({ holderId }) => holderId);
-/** What it lacks to owe nothing. */
-const holeOf = (w: World, holdingId: Id): Cents => Math.max(0, -balance(w, holdingId));
 const isShort = (w: World, holdingId: Id) => balance(w, holdingId) < 0;
 
 /** The cash that a holding may give to whoever leaves it, or to who decides for it: what it does not need for the months ahead (R205); also one on which nobody decides, for that is a way out of it. */
@@ -145,7 +143,7 @@ const contribute: Way = {
   },
   asks: (w, { otherId, fromId = 0 }) => (w.companies[fromId] === undefined ? [otherId] : [fromId, otherId]),
   does(w, { companyId, otherId, fromId = 0, shares }, newShares) {
-    carryIn(w, fromId, otherId, companyId, shares, worthOf(w, companyOf(w, companyId), shares));
+    carryIn(w, fromId, otherId, companyId, shares, worthOf(w, companyOf(w, companyId), shares), newShares);
     transferShares(w, companyId, fromId, otherId, shares);
     issueShares(w, otherId, fromId, newShares);
     noteDealt(w, otherId, companyId, 'in');
@@ -234,22 +232,19 @@ const merge: Way = {
   },
 };
 
-/** The holding ends, and its holders have what it had. Below zero only if who asks for it (`fromId`) pays what is missing: its debts are not left to nobody (R211). */
+/** The holding ends, and its holders have what it had. Below zero only if who asks for it (`fromId`), or what they have it through, pays what is missing: its debts are not left to nobody (R211, R213). */
 const dissolve: Way = {
   terms(w, { companyId, fromId = 0 }) {
+    const c = w.companies[companyId];
+    if (c === undefined) return no('notFound');
     const takers = holderIds(w, companyId);
-    const block = (balance(w, fromId) < holeOf(w, companyId) ? 'insufficientCash' : null) ?? busyBlock(w, companyId)
+    const block = (holeOf(w, c) > 0 && payerOf(w, fromId, c) === null ? 'insufficientCash' : null) ?? busyBlock(w, companyId)
       ?? companiesOf(w, companyId).map((id) => takersBlock(w, takers, id)).find((one) => one !== null) ?? null;
     return block === null ? { ok: true, newShares: 0 } : no(block);
   },
   asks: (_, { companyId }) => [companyId],
   does(w, { companyId, fromId = 0 }) {
-    const hole = holeOf(w, companyId);
-    if (hole > 0) {
-      transfer(w, fromId, companyId, hole, 'investment');
-      onPurchase(w, fromId, companyId, hole);
-      onMoneyIn(w, companyId, hole);
-    }
+    fillHole(w, fromId, companyOf(w, companyId));
     endCompany(w, companyId, 'liquidated');
   },
 };
@@ -511,10 +506,10 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
   transfer(w, playerId, c.id, cmd.capital, 'investment');
   onMoneyIn(w, c.id, cmd.capital);
   // What founding costs is lost, and is no part of what the shares were paid.
-  onPurchase(w, playerId, c.id, cmd.capital);
+  onPurchase(w, playerId, c.id, cmd.capital, FIRST_SHARES);
   issueShares(w, c.id, playerId, FIRST_SHARES);
   for (const [companyId, shares] of [...cmd.shares].sort(([a], [b]) => a - b)) {
-    carryIn(w, playerId, c.id, companyId, shares, worthOf(w, companyOf(w, companyId), shares));
+    carryIn(w, playerId, c.id, companyId, shares, worthOf(w, companyOf(w, companyId), shares), 0);
     transferShares(w, companyId, playerId, c.id, shares);
     forgetGone(w, playerId, companyId);
   }

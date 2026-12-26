@@ -394,7 +394,7 @@ export function executeAcquisition(
     const proceeds = shares * pricePerShare;
     transfer(w, acquirerId, holderId, proceeds, 'acquisition');
     // A holding has the shares from now on, and what they have cost it; whoever absorbs what it buys has none.
-    if (acquirer !== undefined && isHolding(acquirer)) onPurchase(w, acquirerId, targetId, proceeds);
+    if (acquirer !== undefined && isHolding(acquirer)) onPurchase(w, acquirerId, targetId, proceeds, shares);
     if (w.funds[holderId] !== undefined) distributeExit(w, holderId, proceeds);
     onProceeds(w, holderId, targetId, 'acquisition', proceeds, shares, acquirerId);
     if (holderId !== w.playerId) noteGain(w, target, holderId, proceeds);

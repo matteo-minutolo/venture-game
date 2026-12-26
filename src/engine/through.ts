@@ -210,7 +210,7 @@ export function dealWithin(w: World, playerId: Id, deal: RelatedDeal): CommandRe
   }
   const amount = shares * pricePerShare;
   transfer(w, toId, fromId, amount, 'purchase');
-  onPurchase(w, toId, companyId, amount);
+  onPurchase(w, toId, companyId, amount, shares);
   const books = booksOf(w, fromId), lossCarry = books?.lossCarry ?? 0;
   onProceeds(w, fromId, companyId, 'sale', amount, shares, toId);
   // A loss made with oneself is none: the shares are still theirs, and whoever has them now would pay less on what they gain.

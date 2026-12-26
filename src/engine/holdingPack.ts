@@ -30,6 +30,12 @@ export interface HoldingParams {
   listing: { years: number; companies: number; least: Cents; float: number; inLine: number; yearsApart: number };
   /** Of the price that one half names to the other: days to answer, and between one and the next. */
   buyout: { answerDays: number; everyDays: number };
+  /**
+   * Of the groups of the world, where `reach` is `world`: the most holdings there are at full scale; the chance that who has large companies has them through one when a game begins, and that it
+   * has a second level; what is put in it, as so many years of its costs, and at most that part of what its owner has; and, each year, the chance that one is founded, a branch put up
+   * for sale, one listed if it may be, or changed, and for each large company of two who have most of it together, that they put it in a holding of both (`pact`).
+   */
+  groups: { most: number; chance: number; second: number; years: number; partOfCash: number; found: number; branch: number; list: number; reshape: number; pact: number };
 }
 
 const whole = z.int().min(1);
@@ -49,4 +55,5 @@ export const holdingSchema = z.strictObject({
   boardPart: part,
   listing: z.strictObject({ years: whole, companies: whole, least: cents, float: z.number().gt(0).lt(1), inLine: whole, yearsApart: whole }),
   buyout: z.strictObject({ answerDays: whole, everyDays: whole }),
+  groups: z.strictObject({ most: z.int().nonnegative(), chance: part, second: part, years: whole, partOfCash: part, found: part, branch: part, list: part, reshape: part, pact: part }),
 }) satisfies z.ZodType<HoldingParams>;

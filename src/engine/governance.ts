@@ -750,6 +750,8 @@ export function aiVote(w: World, m: Motion, holderId: Id): 'yes' | 'no' | null {
   // The director the company itself puts forward is wanted by everybody.
   if (m.kind === 'appointIndependent' && m.proposerId === null) return 'yes';
   const c = companyOf(w, m.companyId);
+  // Whoever puts up for sale a company that they have through a holding has made up their mind: it is a branch they can do without, however it goes.
+  if (m.kind === 'seekSale' && m.proposerId === holderId && c.shares[holderId] === undefined) return 'yes';
   // Closing pays each their part of the cash: enough for who thinks their shares worth no more. Asked only where a player has
   // founded the company or proposes it: the companies of the game close as they always have.
   const isPlayers = foundedOf(w, c.id) !== null || (m.proposerId !== null && m.proposerId === w.playerId);

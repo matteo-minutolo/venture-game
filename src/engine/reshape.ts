@@ -19,7 +19,7 @@ import { isByIdea } from './ideaWorth';
 import { balance, transfer } from './ledger';
 import { bornHolding, endCompany } from './lifecycle';
 import { isLogoShape } from './logoShape';
-import { addNews } from './news';
+import { addNews, concernsPlayer } from './news';
 import { wouldBringIn } from './partners';
 import { cancelPendingOf } from './pending';
 import { saleBlock } from './playerBooks';
@@ -380,18 +380,20 @@ function advance(w: World, personId: Id, d: Reshape, newShares: number, cash = 0
     openMotion(w, next.id, 'reshape', personId, { ...d, newShares, ...(cash > 0 && { cash }) });
     return null;
   }
-  doIt(w, { ...d, cash }, newShares);
+  doIt(w, personId, { ...d, cash }, newShares);
   return null;
 }
 
 /** Carries it out, with the boards that follow and what is told of it. */
-function doIt(w: World, d: Reshape, newShares: number): void {
+function doIt(w: World, askerId: Id, d: Reshape, newShares: number): void {
   const what = RESHAPES[d.what]!;
   const touched = touchedBy(w, d);
   const { name } = companyOf(w, subjectOf(d));
+  // Asked before: a holding that ends has no more holders.
+  const isPlayers = askerId === w.playerId || touched.some((id) => concernsPlayer(w, id, null));
   WAYS[what].does(w, d, newShares);
   for (const id of touched) if (w.companies[id] !== undefined) syncBoard(w, companyOf(w, id));
-  tell(w, d, what, name);
+  tell(w, d, what, name, isPlayers);
 }
 
 /** Whether they have said no to that very change too lately to be asked again. */
@@ -404,14 +406,14 @@ const hasRefused = (w: World, holdingId: Id, d: Reshape): boolean => rejectedLat
 const touchedBy = (w: World, d: Reshape): Id[] =>
   [...new Set([d.fromId ?? 0, d.otherId, d.companyId])].filter((id) => w.companies[id] !== undefined).sort((a, b) => levelsUnder(w, b) - levelsUnder(w, a) || a - b);
 
-function tell(w: World, d: Reshape, what: ReshapeWhat, name: string): void {
+function tell(w: World, d: Reshape, what: ReshapeWhat, name: string, isPlayers: boolean): void {
   const intoId = what === 'merge' ? d.otherId : null;
   if (what === 'merge' || what === 'dissolve') {
-    addNews(w, { kind: 'holdingEnded', companyId: subjectOf(d), personId: null, data: { name, how: what, ...(intoId !== null && { intoId }) } }, true);
+    addNews(w, { kind: 'holdingEnded', companyId: subjectOf(d), personId: null, data: { name, how: what, ...(intoId !== null && { intoId }) } }, isPlayers);
     return;
   }
   const { companyId, shares, fromId = 0, otherId } = d;
-  addNews(w, { kind: 'groupChanged', companyId, personId: null, data: { name: companyOf(w, companyId).name, what, fromId, toId: what === 'handUp' ? 0 : otherId, shares } }, true);
+  addNews(w, { kind: 'groupChanged', companyId, personId: null, data: { name: companyOf(w, companyId).name, what, fromId, toId: what === 'handUp' ? 0 : otherId, shares } }, isPlayers);
 }
 
 /** Why the player may not ask for that change at all, whatever its terms; null if they may. */
@@ -498,7 +500,7 @@ export const holdingsAsked = (w: World, playerId: Id, d: Reshape): Id[] => still
 /** Does the change as if whoever must agree had: only on a copy of the world that is to be thrown away. */
 export function changeAtOnce(copy: World, playerId: Id, d: Reshape | Founding, newShares: number, cash: Cents): void {
   if ('c' in d) found(copy, playerId, d);
-  else doIt(copy, { ...d, cash }, newShares);
+  else doIt(copy, playerId, { ...d, cash }, newShares);
 }
 
 /** Founds a holding, or changes a group; where a holding has others in it, puts it to their vote. */
@@ -615,6 +617,6 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
   }
   syncBoard(w, c);
   for (const [companyId] of cmd.shares) syncBoard(w, companyOf(w, companyId));
-  addNews(w, { kind: 'holdingFounded', companyId: c.id, personId: null, data: { name: c.name } }, true);
+  addNews(w, { kind: 'holdingFounded', companyId: c.id, personId: null, data: { name: c.name } }, playerId === w.playerId);
   return { ok: true, companyId: c.id };
 }

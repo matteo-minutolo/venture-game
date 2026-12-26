@@ -1,0 +1,269 @@
+/** The groups of the world (Task H7): who has a holding from the first day, in new games alone, and what it does in the years after. */
+import { describe, expect, it } from 'vitest';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { blocOf, voiceOf } from '../../src/engine/blocs';
+import { controllerOf, syncBoard } from '../../src/engine/board';
+import { companiesOf, holdersOf, isFounder, issueShares, transferShares } from '../../src/engine/captable';
+import { loadDataPack } from '../../src/engine/datapack';
+import { foundGroups, layGroup, stepGroupsYear } from '../../src/engine/groups';
+import { isHolding, levelsUnder, topHoldings } from '../../src/engine/holdings';
+import { checkInvariants } from '../../src/engine/invariants';
+import { transfer } from '../../src/engine/ledger';
+import { executeAcquisition, stepAcquisitionsMonth } from '../../src/engine/mna';
+import { realNameOf } from '../../src/engine/teamViews';
+import { deserialize, serialize } from '../../src/engine/save';
+import { advanceDays } from '../../src/engine/tick';
+import { PUBLIC, WORLD } from '../../src/engine/types';
+import type { Id, World } from '../../src/engine/types';
+import { createWorld } from '../../src/engine/worldgen';
+import type { RealWorld } from '../../src/engine/worldSource';
+import { mkCompany, mkPerson, mkWorld, withPlayer } from './helpers';
+
+type Groups = World['pack']['params']['holding']['groups'];
+
+/** A new world, with groups or as a game begun before them; `say`: other numbers for them. */
+function born(seed: number, scale: number, reach: 'world' | 'player' = 'world', say: Partial<Groups> = {}, source?: RealWorld): World {
+  const raw = structuredClone(rawFittizioIt);
+  raw.params.holding.reach = reach;
+  Object.assign(raw.params.holding.groups, say);
+  for (const sector of raw.sectors as { marketSize: number }[]) sector.marketSize = Math.round(sector.marketSize * scale);
+  return createWorld(loadDataPack(raw), { seed, scale, ...(source !== undefined && { source: { kind: 'pack' as const, pack: source } }) });
+}
+/** Who decides on each company that works, and who sits on its board. */
+const hands = (w: World) => w.companyIds.map((id) => {
+  const c = w.companies[id]!;
+  return [c.name, c.ceoId, controllerOf(blocOf(w, c), c.sharesOutstanding), blocOf(w, c), c.board];
+});
+const sound = (w: World) => {
+  expect(checkInvariants(w)).toEqual([]);
+  expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
+};
+
+describe('on the first day', () => {
+  it('the same companies are in the same hands, with the same boards, and nothing was drawn for it', () => {
+    for (const seed of [3, 4]) {
+      const [w, plain] = [born(seed, 0.4), born(seed, 0.4, 'player')];
+      expect(plain.holdingIds).toEqual([]);
+      expect(w.holdingIds.length).toBeGreaterThan(2);
+      expect(hands(w)).toEqual(hands(plain));
+      expect([w.rng, w.nextId, w.companyIds, w.news]).toEqual([plain.rng, plain.nextId, plain.companyIds, plain.news]);
+      const founders = (one: World) => one.companyIds.map((id) => Object.keys(one.persons).map(Number).filter((personId) => isFounder(one, one.companies[id]!, personId)));
+      expect(founders(w)).toEqual(founders(plain));
+      sound(w);
+    }
+  }, 60_000);
+
+  it('they are few, one for each family, under who has a large company, named after them and led by them', () => {
+    const w = born(3, 0.4, 'world', { chance: 1 });
+    const { most } = w.pack.params.holding.groups;
+    expect(w.holdingIds.length).toBeLessThanOrEqual(Math.ceil(0.4 * most));
+    const families = topHoldings(w).map(({ ceoId }) => w.persons[ceoId]!.familyId);
+    expect(new Set(families).size).toBe(families.length);
+    const names = w.holdingIds.map((id) => w.companies[id]!.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const id of w.holdingIds) {
+      const c = w.companies[id]!;
+      expect(voiceOf(w, id)).toBe(c.ceoId);
+      expect(c.name).toContain(w.persons[c.ceoId]!.lastName);
+      expect(levelsUnder(w, id)).toBeLessThanOrEqual(3);
+      expect(companiesOf(w, id).length).toBeGreaterThan(0);
+      expect(c.foundedDay).toBeLessThan(w.day);
+    }
+  }, 60_000);
+
+  it('nobody with the name of a real person or family has one, nor does one have a company with a real name', () => {
+    const plain = born(3, 0.4, 'world', { chance: 1 });
+    const w = born(3, 0.4, 'player');
+    // The world is told who is real before anybody has a group.
+    w.pack.params.holding.reach = 'world';
+    w.pack.params.holding.groups.chance = 1;
+    const [first, second, third] = topHoldings(plain).map(({ ceoId }) => ceoId) as [Id, Id, Id];
+    const real = companiesOf(plain, topHoldings(plain).find(({ ceoId }) => ceoId === third)!.id).find((id) => !isHolding(plain.companies[id]!))!;
+    w.identities = {
+      packId: 'x', title: 'x', createdOn: '2026-12-24', companies: { [real]: {} as never }, personIds: [first], familyIds: [w.persons[second]!.familyId], drawnNames: {},
+      taken: { companies: [], people: [] },
+    } as unknown as NonNullable<World['identities']>;
+    foundGroups(w);
+    const heads = w.holdingIds.map((id) => w.persons[w.companies[id]!.ceoId]!);
+    expect(heads.length).toBeGreaterThan(0);
+    expect(heads.every((head) => realNameOf(w, head) === null)).toBe(true);
+    for (const id of w.holdingIds) expect(w.companies[real]!.shares[id]).toBeUndefined();
+  }, 60_000);
+
+  it('an old world has only the player\'s: nothing of this happens in it', () => {
+    const w = born(5, 0.1, 'player', { chance: 1, found: 1 });
+    const before = serialize(w);
+    foundGroups(w);
+    stepGroupsYear(w);
+    expect(serialize(w)).toBe(before);
+    advanceDays(w, 800);
+    expect(w.holdingIds).toEqual([]);
+  }, 60_000);
+});
+
+/** A world made by hand with somebody who has so many mature companies, each with 60% of it, in these sectors. */
+function estate(sectors: string[], say: Partial<Groups> = {}, listed = 0) {
+  const w = withPlayer('large', { world: mkWorld(41) });
+  w.pack.params.holding.reach = 'world';
+  Object.assign(w.pack.params.holding.groups, { most: 1_000, chance: 1, second: 0, found: 0, branch: 0, list: 0, reshape: 0, pact: 0, ...say });
+  w.startDay = w.day - 1;
+  w.nextId = 2_000;
+  const owner = mkPerson(w, { birthDay: w.day - 50 * 365, familyId: 901 }).id;
+  transfer(w, WORLD, owner, 500_000_000_00, 'seed');
+  const others = sectors.map((_, i) => mkPerson(w, { familyId: 910 + i }).id);
+  const works = sectors.map((sectorId, i) => {
+    const c = mkCompany(w, { stage: 'mature', sectorId, ceoId: mkPerson(w, { familyId: 920 + i }).id, foundedDay: w.day - 9_000, revenueM: 10_000_000_00, listed: i < listed, price: i < listed ? 100_00 : null });
+    issueShares(w, c.id, owner, 6_000);
+    issueShares(w, c.id, others[i]!, 3_000);
+    if (i < listed) issueShares(w, c.id, PUBLIC, 1_000);
+    transfer(w, WORLD, c.id, 200_000_000_00, 'seed');
+    syncBoard(w, c);
+    return c.id;
+  });
+  return { w, owner, others, works };
+}
+const lay = (w: World, owner: Id, ...levels: Id[][]) => layGroup(w, owner, levels, { cash: 1_000_000_00 });
+
+describe('in the years after', () => {
+  it('whoever has come to have a large company founds one, by the road of the player, and pays for it', () => {
+    const { w, owner, works } = estate(['software', 'moda'], { found: 1 });
+    const cash = w.cash[owner]!;
+    stepGroupsYear(w);
+    expect(w.holdingIds).toHaveLength(1);
+    const h = w.companies[w.holdingIds[0]!]!;
+    expect([h.ceoId, h.shares[owner] === h.sharesOutstanding, companiesOf(w, h.id)]).toEqual([owner, true, works]);
+    expect(cash - w.cash[owner]!).toBe(w.pack.params.holding.foundingCost + w.cash[h.id]!);
+    // It is no news of the player's.
+    expect(w.news.filter(({ kind, concernsPlayer }) => kind === 'holdingFounded' && !concernsPlayer)).toHaveLength(1);
+    // One for each family, and no more than there may be.
+    stepGroupsYear(w);
+    expect(w.holdingIds).toHaveLength(1);
+    sound(w);
+    const full = estate(['software', 'moda'], { found: 1, most: 0 });
+    stepGroupsYear(full.w);
+    expect(full.w.holdingIds).toEqual([]);
+  });
+
+  it('nobody of the player\'s does, nor the player', () => {
+    const { w, works } = estate(['software', 'moda'], { found: 1 });
+    for (const id of works) for (const { holderId, shares } of holdersOf(w, id)) transferShares(w, id, holderId, w.playerId!, shares);
+    transfer(w, WORLD, w.playerId!, 100_000_000_00, 'seed');
+    const mine = lay(w, w.playerId!, works)[0]!;
+    Object.assign(w.pack.params.holding.groups, { branch: 1, list: 1, reshape: 1, pact: 1 });
+    const before = serialize(w);
+    stepGroupsYear(w);
+    expect(serialize(w)).toBe(before);
+    expect(voiceOf(w, mine)).toBe(w.playerId);
+  });
+
+  it('one with companies in several sectors puts those of one under a holding of their own', () => {
+    const { w, owner, works } = estate(['software', 'moda', 'moda'], { reshape: 1 });
+    const [top] = lay(w, owner, works) as [Id];
+    stepGroupsYear(w);
+    expect(w.holdingIds).toHaveLength(2);
+    const sub = w.holdingIds[1]!;
+    expect(companiesOf(w, sub)).toEqual(works.slice(1));
+    expect(companiesOf(w, top)).toEqual([works[0], sub]);
+    expect(w.companies[sub]!.name).toContain('Moda');
+    for (const id of works) expect(blocOf(w, w.companies[id]!)[owner]).toBe(6_000);
+    sound(w);
+  });
+
+  it('two of one person become one', () => {
+    const { w, owner, works } = estate(['software', 'moda'], { reshape: 1 });
+    const [a, b] = works.map((id) => lay(w, owner, [id])[0]!) as [Id, Id];
+    stepGroupsYear(w);
+    expect(w.holdingIds).toEqual([a]);
+    expect(w.companies[b]).toBeUndefined();
+    expect(companiesOf(w, a)).toEqual(works);
+    sound(w);
+  });
+
+  it('goes to the market when it may, and puts a branch up for sale', () => {
+    const listed = estate(['software', 'moda'], { list: 1 });
+    const [top] = lay(listed.w, listed.owner, listed.works) as [Id];
+    listed.w.companies[top]!.foundedDay -= 10 * 365;
+    listed.w.macro.sentiment = 0.5;
+    stepGroupsYear(listed.w);
+    advanceDays(listed.w, 40);
+    expect(listed.w.companies[top]!.listed).toBe(true);
+    sound(listed.w);
+
+    const selling = estate(['software', 'moda', 'media'], { branch: 1 });
+    lay(selling.w, selling.owner, selling.works);
+    stepGroupsYear(selling.w);
+    advanceDays(selling.w, 40);
+    expect(selling.works.filter((id) => selling.w.companies[id]!.seekingSaleUntil !== null)).toHaveLength(1);
+  });
+
+  it('two who have most of a company only together put it in a holding of both, and it is theirs as long as they agree', () => {
+    const { w, owner, others: [other], works: [work] } = estate(['software'], { pact: 1 }, 1);
+    const c = w.companies[work!]!;
+    transferShares(w, c.id, owner, PUBLIC, 2_500);
+    syncBoard(w, c);
+    transfer(w, WORLD, other!, 1_000_000_00, 'seed');
+    expect(controllerOf(blocOf(w, c), c.sharesOutstanding)).toBeNull();
+    stepGroupsYear(w);
+    const h = w.companies[w.holdingIds[0]!]!;
+    expect(c.shares).toEqual({ [PUBLIC]: 3_500, [h.id]: 6_500 });
+    expect(Object.keys(h.shares).map(Number).sort((a, b) => a - b)).toEqual([owner, other].sort((a, b) => a! - b!));
+    expect([h.ceoId, controllerOf(blocOf(w, c), c.sharesOutstanding)]).toEqual([owner, owner]);
+    sound(w);
+    // Once they disagree nobody decides, there or beneath.
+    h.shares[owner] = h.shares[other!] = 1;
+    h.sharesOutstanding = 2;
+    h.holding!.blockedSince = w.day;
+    expect(voiceOf(w, h.id)).toBeNull();
+  });
+
+  it('one with nothing left under it is closed', () => {
+    const { w, owner, works } = estate(['software']);
+    const [h] = lay(w, owner, works) as [Id];
+    transferShares(w, works[0]!, h, owner, 6_000);
+    const cash = w.cash[owner]! + w.cash[h]!;
+    stepGroupsYear(w);
+    expect(w.holdingIds).toEqual([]);
+    expect(w.cash[owner]).toBe(cash);
+    sound(w);
+  });
+
+  it('buys companies of its sectors with its own cash when somebody would, and they live on under it', () => {
+    const { w, owner, works } = estate(['software', 'moda']);
+    const [h] = lay(w, owner, works) as [Id];
+    transfer(w, WORLD, h, 5_000_000_000_00, 'dividend');
+    const seller = mkPerson(w).id;
+    const target = mkCompany(w, { stage: 'growth', sectorId: 'moda', ceoId: seller, revenueM: 500_000_00, foundedDay: w.day - 3_000 });
+    issueShares(w, target.id, seller, 1_000);
+    const elsewhere = mkCompany(w, { stage: 'growth', sectorId: 'media', ceoId: seller, revenueM: 500_000_00, foundedDay: w.day - 3_000 });
+    issueShares(w, elsewhere.id, seller, 1_000);
+    w.pack.params.model.mna.offerProbabilityM.growth = 1;
+    stepAcquisitionsMonth(w);
+    const offers = w.motionIds.map((id) => w.motions[id]!).filter(({ kind }) => kind === 'acquisition' || kind === 'acquire');
+    expect(offers.map(({ companyId, payload }) => [companyId, payload.acquirerId ?? payload.targetId])).toEqual([[target.id, h]]);
+    expect(executeAcquisition(w, target.id, h, offers[0]!.payload.pricePerShare!)).toBe(true);
+    expect([w.companies[target.id]!.shares, voiceOf(w, h)]).toEqual([{ [h]: 1_000 }, owner]);
+    // The player's own buys nothing by itself.
+    transferShares(w, h, owner, w.playerId!, w.companies[h]!.shares[owner]!);
+    issueShares(w, elsewhere.id, owner, 1);
+    w.companies[elsewhere.id]!.sectorId = 'software';
+    const asked = w.motionIds.length;
+    stepAcquisitionsMonth(w);
+    expect(w.motionIds.slice(asked).map((id) => w.motions[id]!).filter(({ payload }) => payload.acquirerId === h)).toEqual([]);
+  });
+
+  it('a world lives on with them, with no word out of place, and the same twice over', () => {
+    const run = (every: number | null) => {
+      let w = born(6, 0.12, 'world', { chance: 1, found: 1, branch: 0.5, list: 1, reshape: 0.5, pact: 0.5 });
+      for (let i = 0; i < 24; i++) {
+        advanceDays(w, 91);
+        expect(checkInvariants(w)).toEqual([]);
+        if (every !== null && i % every === 0) w = deserialize(serialize(w));
+      }
+      return w;
+    };
+    const w = run(null);
+    expect(w.holdingIds.length).toBeGreaterThan(0);
+    expect(serialize(run(5))).toBe(serialize(w));
+  }, 120_000);
+});
+

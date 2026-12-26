@@ -47,8 +47,11 @@ export const FAMILY: FamilyView = {
   ],
   child: { wants: true, block: null },
   health: [
-    { person: BRUNO, conditions: [{ condition: 'serious', sinceIso: '2041-03-01', attention: 0, care: { level: 1, costsM: [0, 3_000_00, 15_000_00] } }] },
-    { person: person(900, 'Anna', 'Bruni', 'f'), conditions: [{ condition: 'tired', sinceIso: '2041-04-01', attention: 5, care: null }] },
+    { person: BRUNO, conditions: [{ condition: 'serious', sinceIso: '2041-03-01', attention: 0, care: { level: 1, costsM: [0, 3_000_00, 15_000_00], buys: 'odds', attention: null }, rest: null }] },
+    { person: person(900, 'Anna', 'Bruni', 'f'), conditions: [
+      { condition: 'tired', sinceIso: '2041-04-01', attention: 5, care: null, rest: null },
+      { condition: 'serious', sinceIso: '2041-05-01', attention: 15, care: { level: 1, costsM: [0, 3_000_00, 15_000_00], buys: 'time', attention: [20, 15, 10] }, rest: { upTo: 40, isResting: false } },
+    ] },
   ],
   costs: { own: 4_000_00, spouse: 1_600_00, children: 2_700_00, schools: 1_000_00, care: 3_000_00, total: 12_300_00 },
   asks: FAMILY_ASKS,

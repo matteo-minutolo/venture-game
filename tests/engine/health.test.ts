@@ -1,6 +1,6 @@
 /** What the player and who lives with them feel, how they are looked after, and how it ends: never without a sign, as often as for anybody, and with nothing that tells it before. */
 import { describe, expect, it } from 'vitest';
-import { addMonths, yearsBetween } from '../../src/engine/calendar';
+import { addMonths, monthsBetween, yearsBetween } from '../../src/engine/calendar';
 import { setExtra } from '../../src/engine/columns';
 import { careCostM, endIn, healthAttention, ownsDeath, stepHealthMonth, waitsForCare } from '../../src/engine/health';
 import { beginWedding, endWedding, familyAsks, livingCosts } from '../../src/engine/household';
@@ -116,6 +116,73 @@ describe('how it ends', () => {
     expect(best.every(({ died }, i) => died >= plain[i]!.died)).toBe(true);
   }, 60_000);
 
+  it('no illness is longer than the longest that heals: the months tell nobody how it ends', () => {
+    const w2 = quietWorld(37);
+    const me = w2.playerId!;
+    const start = w2.day;
+    const months = { healed: [] as number[], last: [] as number[] };
+    for (let n = 0; n < 120; n++) {
+      w2.day = start;
+      const id = born(w2, 72);
+      beginWedding(w2, me, id, { jointWorth: 0, warmth: 50 });
+      let since: Day | undefined;
+      for (let dead = false; !dead;) {
+        w2.day = addMonths(w2.day, 1);
+        dead = stepHealthMonth(w2).includes(id);
+        const ills = w2.persons[id]!.ills ?? [];
+        const now = ills.find((ill) => ill.id === 'serious')?.since;
+        if (since !== undefined && now !== since) (ills.some((ill) => ill.id === 'lastStretch') ? months.last : months.healed).push(monthsBetween(since, w2.day));
+        since = now;
+        w2.news = [];
+        w2.playerNewsCount = 0;
+      }
+      endWedding(w2, me, 'died');
+      setExtra(w2.persons[me]!, 'kin', { ...kinOf(w2, me), partners: [] });
+    }
+    expect([months.healed.length > 60, months.last.length > 110]).toEqual([true, true]);
+    expect(Math.max(...months.healed)).toBeLessThanOrEqual(18);
+    expect(Math.max(...months.last)).toBeLessThanOrEqual(18);
+  }, 60_000);
+
+  it('of who lives with the player every month of care counts: each more saves more, and never fewer', () => {
+    /** The first illness of each, with the best care in the months that `cares` says; who of them came to the last stretch. */
+    const taken = (cares: (month: number, isLast: boolean) => boolean) => {
+      const w2 = quietWorld(38);
+      // Many die, and care saves many: it is the way it counts that is looked at.
+      w2.pack.params.model.mortality = [{ fromAge: 0, probability: 0.7 }];
+      w2.pack.params.health.care[2].last = 0.2;
+      const me = w2.playerId!;
+      const start = w2.day;
+      const found = new Set<number>();
+      for (let n = 0; n < 400; n++) {
+        w2.day = start;
+        const id = born(w2, 78);
+        beginWedding(w2, me, id, { jointWorth: 0, warmth: 50 });
+        setExtra(w2.persons[id]!, 'ills', [{ id: 'serious', since: w2.day, until: addMonths(w2.day, 12), care: 0 }]);
+        // As if a month to come, four after that, had fallen on them.
+        for (let month = 1; month <= 12; month++) {
+          w2.persons[id]!.ills!.find((ill) => ill.id === 'serious')!.care = cares(month, month === 12) ? 2 : 0;
+          w2.day = addMonths(w2.day, 1);
+          stepHealthMonth(w2);
+          if (w2.persons[id]!.ills?.some((ill) => ill.id === 'serious') !== true) break;
+        }
+        if (w2.persons[id]!.ills?.some((ill) => ill.id === 'lastStretch') === true) found.add(n);
+        endWedding(w2, me, 'died');
+        setExtra(w2.persons[me]!, 'kin', { ...kinOf(w2, me), partners: [] });
+        w2.news = [];
+        w2.playerNewsCount = 0;
+      }
+      return found;
+    };
+    const [none, lastOnly, half, all] = [taken(() => false), taken((_, isLast) => isLast), taken((month) => month <= 6), taken(() => true)];
+    for (const [fewer, more] of [[none, lastOnly], [lastOnly, half], [half, all]] as const) for (const n of more) expect(fewer.has(n)).toBe(true);
+    expect(none.size).toBeGreaterThan(40);
+    // One month in twelve is worth a twelfth: hardly anything.
+    expect(lastOnly.size / none.size).toBeGreaterThan(0.8);
+    expect(half.size / none.size).toBeCloseTo(0.6, 0);
+    expect([half.size < lastOnly.size, all.size < half.size]).toEqual([true, true]);
+  }, 60_000);
+
   it('the player heals each time, however old, and is not ill all the time', () => {
     const w2 = quietWorld(33);
     const me = w2.playerId!;
@@ -186,6 +253,53 @@ describe('what is felt meanwhile', () => {
     expect(familyAsks(w)).toEqual([]);
     expect(checkInvariants(w)).toEqual([]);
     expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+  });
+
+  it('of the player care buys time: they heal sooner and have back part of their attention; and slowing down does it for nothing', () => {
+    const run = (care: Care, points: number) => {
+      const w = quietWorld(39);
+      const me = w.playerId!;
+      w.pack.params.health.conditions.mild.perYear = 0;
+      w.player!.lifeBusy = points === 0 ? [] : [{ points, until: w.day + 900, defId: null, personId: null }];
+      setExtra(w.persons[me]!, 'ills', [{ id: 'serious', since: w.day, until: addMonths(w.day, 12), care: 0 }]);
+      const from = w.day;
+      expect(applyCommand(w, { c: 'chooseCare', personId: me, care, costM: w.pack.params.health.care[care].costM })).toEqual({ ok: true });
+      const taken = healthAttention(w, me);
+      while (w.persons[me]!.ills !== undefined) {
+        w.day = addMonths(w.day, 1);
+        stepHealthMonth(w);
+      }
+      return { months: monthsBetween(from, w.day), taken };
+    };
+    expect([run(0, 60), run(1, 60), run(2, 60)]).toEqual([{ months: 12, taken: 20 }, { months: 9, taken: 15 }, { months: 7, taken: 10 }]);
+    expect(run(0, 40).months).toBe(10);
+    expect(run(2, 0).months).toBe(6);
+  });
+
+  it('for the last stretch nothing is sold: no choice, no cost, whatever was paid before', () => {
+    const { w, spouse, me } = withIllSpouse();
+    setExtra(w.persons[spouse]!, 'ills', [{ id: 'lastStretch', since: w.day, until: addMonths(w.day, 3), care: 0 }]);
+    expect(applyCommand(w, { c: 'chooseCare', personId: spouse, care: 2, costM: 15_000_00 })).toEqual({ ok: false, error: 'notFound' });
+    expect([familyAsks(w), careCostM(w)]).toEqual([[], 0]);
+    expect(familyView(w, me)!.health).toMatchObject([{ person: { id: spouse }, conditions: [{ condition: 'lastStretch', care: null, rest: null }] }]);
+  });
+
+  it('what care buys is said, to the player and of the others', () => {
+    const { w, me } = withIllSpouse();
+    setExtra(w.persons[me]!, 'ills', [{ id: 'serious', since: w.day, until: addMonths(w.day, 8), care: 0 }]);
+    const { health } = familyView(w, me)!;
+    expect(health.map(({ conditions: [one] }) => [one!.care!.buys, one!.care!.attention, one!.rest])).toEqual([['time', [20, 15, 10], { upTo: 40, isResting: true }], ['odds', null, null]]);
+  });
+
+  it('whoever leaves the player while so ill goes on being so, at their own expense, to the end', () => {
+    const { w, spouse, me } = withIllSpouse();
+    setExtra(w.persons[spouse]!, 'ills', [{ id: 'lastStretch', since: w.day, until: addMonths(w.day, 3), care: 0 }]);
+    endWedding(w, me, 'parted');
+    expect([w.persons[spouse]!.ills?.length, careCostM(w), ownsDeath(w, spouse)]).toEqual([1, 0, true]);
+    advanceDays(w, 100);
+    expect(w.persons[spouse]).toBeUndefined();
+    expect(w.past[spouse]).toBeDefined();
+    expect(checkInvariants(w)).toEqual([]);
   });
 
   it('nobody can tell from what is shown who will heal: two worlds, one of each, are the same until the day', () => {

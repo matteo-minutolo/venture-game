@@ -165,8 +165,10 @@ export interface Ill {
   since: Day;
   /** The day it is decided how it ends, hidden; null for what stays, or lasts as long as its cause. How it ends is written nowhere. */
   until: Day | null;
-  /** Ordinary care, specialists, the best there is. */
+  /** Of a serious illness: ordinary care, specialists, the best there is. Nothing is to be paid for the others, nor for the last stretch (R196). */
   care: Care;
+  /** For how many months, so far, it has been that of specialists and the best: each of them counts, and not only that of the last day. Absent until the first. */
+  cared?: [specialists: number, best: number];
   /** The player has chosen it, be it the ordinary one. */
   chosen?: true;
 }

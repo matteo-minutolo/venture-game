@@ -2,7 +2,7 @@
 import type { CharacterView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { asks as askWords } from '../../i18n/family';
+import { askText } from '../../i18n/family';
 import { familyPage } from '../../i18n/familyPage';
 import { lifeCard, lifeCardText } from '../../i18n/lifeEvents';
 import { personCard } from '../../i18n/person';
@@ -307,7 +307,7 @@ function FamilyNotice({ isTogether }: { isTogether: boolean }) {
     <div className="notice" data-testid="family-notice">
       <p>
         {asks.length === 1 && <span className="notice-face"><PersonFace id={first.person.id} name={name} size="row" /></span>}
-        {asks.length === 1 ? fill(askWords[first.kind], { name }) : fill(familyPage.notices, { n: fmtNumber(asks.length) })}
+        {asks.length === 1 ? askText(first, name) : fill(familyPage.notices, { n: fmtNumber(asks.length) })}
         <Stopped is={asks.some((ask) => ask.stopped)} />
       </p>
       {!isThere && <Link to="family" className="control">{familyPage.toFamily}</Link>}

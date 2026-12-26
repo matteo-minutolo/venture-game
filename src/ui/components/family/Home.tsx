@@ -3,7 +3,7 @@ import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { Id } from '../../../engine/types';
 import type { CharacterView, FamilyAskView, FamilyView } from '../../../engine/viewTypes';
-import { asks as askWords } from '../../../i18n/family';
+import { askText } from '../../../i18n/family';
 import { familyPage as t } from '../../../i18n/familyPage';
 import { fmtDate, fmtExactMoney } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
@@ -60,10 +60,10 @@ function Waiting({ asks, onSee }: { asks: FamilyAskView[]; onSee(id: Id): void }
   return (
     <section className="family-waits" aria-label={t.waits} data-testid="family-asks">
       <ul>
-        {asks.map(({ kind, person, untilIso }) => (
+        {asks.map(({ kind, person, untilIso, mine }) => (
           <li key={`${kind} ${person.id}`}>
             <span>
-              <strong>{fill(askWords[kind], { name: person.firstName })}</strong>{' '}
+              <strong>{askText({ kind, mine }, person.firstName)}</strong>{' '}
               <span className="quiet num">{fill(kind === 'cold' ? t.untilCold : t.until, { date: fmtDate(untilIso) })}</span>
             </span>
             <button type="button" className="control small" onClick={() => onSee(person.id)}>{fill(t.see[kind], { name: person.firstName })}</button>

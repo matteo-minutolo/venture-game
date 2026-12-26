@@ -1489,19 +1489,25 @@ export interface ChildView {
   } | null;
 }
 
-/** What is felt, never how it ends nor when. `care` only where there is a choice of it. */
+/**
+ * What is felt, never how it ends nor when. `care` only of a serious illness at home, the one thing care may be paid for; it says what it buys, which is always something true (R196):
+ * `time`, of the player, who heals sooner and has back part of the attention (`attention`, by level); `odds`, of anybody else, for whom every month of it counts in how it ends.
+ */
 export interface ConditionView {
   condition: ConditionId;
   sinceIso: string;
   attention: number;
-  care: { level: Care; costsM: [Cents, Cents, Cents] } | null;
+  care: { level: Care; costsM: [Cents, Cents, Cents]; buys: 'time' | 'odds'; attention: [number, number, number] | null } | null;
+  /** Of a serious illness of the player: that to have no more than so many points to do heals it sooner too, for nothing; and whether it is so today. */
+  rest: { upTo: number; isResting: boolean } | null;
 }
 
 /** A post the player may put a grown relative in. `isEarly`: it is too high for them yet, with what that brings. */
 export interface PlaceOffer { post: PostRef; payM: Cents; isEarly: boolean; /** The decision is not theirs alone: the shareholders vote it. */ isVoted: boolean; /** They wished for another life, and will hold it against the player. */ isUnwanted?: true }
 export interface PlacesView { person: LifePerson; block: FamilyBlock | null; offers: (PlaceOffer & { companyName: string })[] }
 
-export interface FamilyAskView { kind: FamilyAskKind; person: LifePerson; sinceIso: string; untilIso: string }
+/** `mine`: it is about the player. */
+export interface FamilyAskView { kind: FamilyAskKind; person: LifePerson; sinceIso: string; untilIso: string; mine?: true }
 
 /** The page of the family. Null fields are of what there is not; the whole is null where family does not count: in a game begun before characters, until the player has one. */
 export interface FamilyView {

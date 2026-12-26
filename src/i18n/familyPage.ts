@@ -182,7 +182,15 @@ export const familyPage = {
     since: 'dal {date}', attention: 'Ti toglie {points} di attenzione.',
     advice: { tired: 'Fai più di quanto si può: rallentare aiuta.', ailment: null, mild: null, serious: null, lastStretch: null } satisfies Record<ConditionId, string | null>,
     care: 'Cure', cares: { 0: 'Cure ordinarie', 1: 'Specialisti', 2: 'I migliori centri' } satisfies Record<Care, string>, free: 'Senza costi', month: '{sum} al mese',
-    careText: '{name}: {care}.', careTextMine: 'Per te: {care}.', careNote: 'Cure migliori aumentano le probabilità di guarire, ma non danno certezze.', careDone: 'Le cure sono cambiate.', now: 'Oggi',
+    careText: '{name}: {care}.', careTextMine: 'Per te: {care}.', /** What it buys: of the player to heal sooner, of anybody else more chances. */
+    buys: {
+      time: 'Con cure migliori guarisci prima e ti resta più attenzione.',
+      odds: 'Con cure migliori ha più probabilità di guarire, ma nessuna certezza. Conta ogni mese di cure, non solo l’ultimo.',
+    },
+    takes: 'Ti toglie {points}', takesNone: 'Non ti toglie attenzione',
+    rest: { on: 'Stai lavorando meno, e questo ti aiuta a guarire prima.', off: 'Guarisci prima anche se lavori meno: con non più di {points} di attenzione impegnati. Non costa niente.' },
+    /** Of the last stretch, at home and of the player. */
+    last: 'Non c’è più niente da comprare. Si può passare il tempo insieme.', lastMine: 'Non c’è più niente da comprare. È il momento di stare con chi ami.', careDone: 'Le cure sono cambiate.', now: 'Oggi',
     choose: 'Scegli: {care}', keeps: 'Se non scegli, restano le cure ordinarie.',
     apart: 'Chi vive per conto suo',
   },

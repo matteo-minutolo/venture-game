@@ -163,8 +163,10 @@ export function endWedding(w: World, id: Id, how: 'parted' | 'died'): void {
   if (person === undefined || other === undefined) return;
   for (const [one, was] of [[person, other.id], [other, person.id]] as const) {
     setExtra(one, 'wed', undefined);
-    // Of who leaves the house nobody of it follows the health any more.
-    if (how === 'parted' && one.id !== w.playerId && one.ills !== undefined) setExtra(one, 'ills', undefined);
+    // Whoever leaves the house is as ill as they were, and sees to it by themself (health.ts).
+    if (how === 'parted' && one.id !== w.playerId && one.ills !== undefined) {
+      setExtra(one, 'ills', one.ills.map(({ id: which, since, until, cared }) => ({ id: which, since, until, care: 0 as const, ...(cared !== undefined && { cared }) })));
+    }
     if (how === 'parted') setExtra(one, 'kin', { ...kinOf(w, one.id), former: [...(one.kin?.former ?? []), was] });
   }
   if (w.player != null && (id === w.playerId || other.id === w.playerId)) delete w.player.wantsChild;

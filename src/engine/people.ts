@@ -1,6 +1,6 @@
 /** People: generation, ageing, death and succession. */
 import { averageAbility } from './abilities';
-import { yearsBetween } from './calendar';
+import { addMonths, yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
 import { setExtra } from './columns';
 import { initialFame } from './fame';
@@ -24,6 +24,8 @@ const DAYS_PER_YEAR = 365.2425;
 /** Keep what is drawn of the player's relatives apart from the other draws that start from an id. */
 export const KIN_DRAW = 34;
 const DEATH = 0, HEIR = 8;
+/** How many months before the day of who will die the signs of it are felt, for who lives apart from the player (see health.ts). */
+export const SIGN_MONTHS = 6;
 /** As far as a nephew: beyond, nobody is an heir. */
 const HEIR_STEPS = 3;
 
@@ -139,7 +141,8 @@ export function yearlyMortality(w: World, years: number): number {
 
 /** Whether the draw that a relative of the player has for themself, and not of the world, falls on them on that 1 January: it can be asked before the day comes. */
 export const diesInYear = (w: World, id: Id, day: Day): boolean =>
-  hash01(w.seed, id, KIN_DRAW, DEATH, day) < yearlyMortality(w, yearsBetween(w.persons[id]!.birthDay, day));
+  // Of who has married into the family since the signs of that year were felt, nobody would have had any.
+  !(isKinId(id) && (w.persons[id]!.wed?.day ?? -Infinity) > addMonths(day, -SIGN_MONTHS)) && hash01(w.seed, id, KIN_DRAW, DEATH, day) < yearlyMortality(w, yearsBetween(w.persons[id]!.birthDay, day));
 
 /**
  * Decides who dies this year and returns their ids, ascending. The caller

@@ -91,6 +91,12 @@ export interface UpbringingParams {
 /** A relative put in a post higher than what the company would have found: by so many stars, for so many years, they learn so many times as fast. */
 export interface PlacingParams { tooHighBy: number; years: number; lesson: number }
 
+/**
+ * What a month costs, and what it buys. Of who lives with the player, `last`: how many times as likely an illness is to be the last if it has been so from the first month; each month
+ * counts for its part. Of the player, who heals: `quicker`, the part of a month more by which each brings healing nearer; and `eases`, the part of the attention it takes that is given back.
+ */
+export interface CareLevel { costM: Cents; last: number; quicker: number; eases: number }
+
 export interface HealthParams {
   /** From that age on a serious illness and the last stretch last so many months; before it, as `conditions` says. Together never less than half a year before that age, and than two months after: so it is promised to the player. */
   oldFrom: number;
@@ -103,8 +109,10 @@ export interface HealthParams {
     /** How many of it at once. */
     most: number;
   }>;
-  /** Ordinary care, specialists, the best: what a month costs, and how many times as likely a serious illness is to be the last. */
-  care: [{ costM: Cents; last: number }, { costM: Cents; last: number }, { costM: Cents; last: number }];
+  /** Of a serious illness: ordinary care, specialists, the best. */
+  care: [CareLevel, CareLevel, CareLevel];
+  /** Whoever has no more than so many points of attention taken by what they do is slowing down: of the player, each month brings healing nearer by this part of one more, and costs nothing. */
+  rest: { upTo: number; quicker: number };
   /** Months in a row above the limit of attention that tire; and how much a whole life of them makes illness come sooner. */
   strain: { months: number; most: number };
 }
@@ -127,7 +135,7 @@ const byLifestyle = z.tuple([cents, cents, cents]);
 const range = z.tuple([count, count]).refine(([least, most]) => least <= most, { error: 'range minimum is above its maximum' });
 const eachOf = <K extends string, T extends z.ZodType>(keys: readonly K[], of: T) => z.record(z.enum(keys), of);
 const ages = z.array(z.tuple([count, fraction])).min(1).refine((all) => all.every(([age], i) => i === 0 || age > all[i - 1]![0]), { error: 'ages are not ascending' });
-const care = z.strictObject({ costM: cents, last: fraction });
+const care = z.strictObject({ costM: cents, last: fraction, quicker: fraction, eases: fraction });
 
 export const familyLifeSchemas = {
   dynasty: z.strictObject({ reach: z.enum(['world', 'player']), living: whole, distantYears: whole, cardsAYear: count, mourningDays: count, noticesAYear: count,
@@ -164,7 +172,12 @@ export const familyLifeSchemas = {
   health: z.strictObject({
     oldFrom: count, old: z.strictObject({ serious: range, lastStretch: range }),
     conditions: eachOf(CONDITIONS, z.strictObject({ attention: count, fromAge: count, perYear: z.number().min(0).max(12), months: range, most: whole })),
-    care: z.tuple([care, care, care]),
+    // Whatever costs more buys more, of each of the three things.
+    care: z.tuple([care, care, care]).refine((all) => all.every((one, i) => {
+      const less = all[i - 1];
+      return less === undefined || (one.costM > less.costM && one.last < less.last && one.quicker > less.quicker && one.eases > less.eases);
+    }), { error: 'costs more and buys no more' }),
+    rest: z.strictObject({ upTo: count, quicker: fraction }),
     strain: z.strictObject({ months: whole, most: fraction }),
   }).refine(({ conditions: { serious, lastStretch }, old }) => serious.months[0] + lastStretch.months[0] >= 6 && old.serious[0] + old.lastStretch[0] >= 3, { error: 'an end without a sign long enough before' }) satisfies z.ZodType<HealthParams>,
 };

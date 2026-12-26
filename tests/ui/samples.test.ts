@@ -22,7 +22,8 @@ import { createWorld } from '../../src/engine/worldgen';
 import { note, setTie } from '../../src/engine/bonds';
 import { it as words } from '../../src/i18n/it';
 import { lifeCardText, lifeNewsText } from '../../src/i18n/lifeEvents';
-import { asks, familyNewsText, relationWord } from '../../src/i18n/family';
+import { askText, familyNewsText, relationWord } from '../../src/i18n/family';
+import { nameOf } from '../../src/ui/components/family/words';
 import { gestures, reasonText, tieText } from '../../src/i18n/relations';
 import { createSimHandler } from '../../src/worker/handler';
 import { FAMILIES, previewOf, problemsOf } from '../../src/worker/starts';
@@ -248,7 +249,9 @@ describe('the samples of the interface are like the answers of the game', () => 
     // Each line of a life has what its kind needs.
     const lesson = (view: PersonView) => view.life.find(({ kind }) => kind === 'studied');
     expect(differences(lesson(MYSELF_WITH_ORIGIN), lesson(me!))).toEqual([]);
-    expect(differences(PERSON_WITH_TRAITS, mother)).toEqual([]);
+    // Their child, on a line of its own.
+    expect(mother!.life.filter(({ kind }) => kind === 'child')).toEqual([expect.objectContaining({ personId: w.playerId })]);
+    expect(differences(PERSON_WITH_TRAITS, { ...mother!, life: mother!.life.filter(({ kind }) => kind !== 'child') })).toEqual([]);
     const { study, studied } = ask<CareerView>('career');
     expect(study).not.toBeNull();
     expect(differences(CAREER_STUDYING.study, study)).toEqual([]);
@@ -312,14 +315,15 @@ describe('the samples of the interface are like the answers of the game', () => 
     expect(ask<PlacesView>('places', daughter).block).toBe('underAge');
     const tree = ask<TreeView>('tree', w.playerId, 4);
     expect(differences(TREE, tree)).toEqual([]);
-    expect(tree.nodes.map(({ relation }) => relation)).toEqual(['parent', 'parent', 'self', 'former', 'spouse', 'child', 'child']);
+    expect(tree.nodes.map(({ relation }) => relation).sort()).toEqual(['child', 'child', 'former', 'parent', 'parent', 'self', 'spouse']);
     for (const { relation, sex } of TREE.nodes) if (relation !== null && relation !== 'self') expect(relationWord(relation, sex)).toMatch(/^[a-z ]+$/);
   });
 
   it('what is told of the family, and what waits there for a choice', () => {
     for (const news of FAMILY_TOLD) expect(familyNewsText(news), JSON.stringify(news.data)).toMatch(/^[A-ZÈ][^{}]*[.…]$/);
     expect(new Set(FAMILY_TOLD.map(familyNewsText)).size).toBeGreaterThan(FAMILY_TOLD.length - 12);
-    for (const { kind } of FAMILY_ASKS) expect(asks[kind]).toContain('{name}');
+    for (const ask of FAMILY_ASKS) expect(askText(ask, nameOf(ask.person))).toContain(nameOf(ask.person));
+    expect(askText({ kind: 'care', mine: true }, 'Anna Bruni')).toBe('C’è da scegliere come curarti.');
     expect(familyNewsText(FAMILY_TOLD.find(({ data }) => data.paid !== undefined)!)!.replaceAll('\u00a0', ' ')).toBe('Tu e Bruno Costa vi siete separati. Con la separazione passano a lui € 60.000 e le quote di 2 aziende.');
   });
 

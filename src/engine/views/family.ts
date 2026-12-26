@@ -4,6 +4,7 @@
  */
 import { addMonths, isoFromDay, nextQuarterStart, quarterStart, ymd } from '../calendar';
 import { adoptable, adoptionBlock, childBlock } from '../children';
+import { attentionTaken, isResting } from '../health';
 import { familyAsks, familyGoesOn, livingCosts } from '../household';
 import { householdOf, kinOf, relationOf, relativesOf, spouseOf } from '../kin';
 import { balance } from '../ledger';
@@ -14,7 +15,7 @@ import { placesFor, placingBlock } from '../placing';
 import { canBeTold, mentorOffers, schoolOffers, studiesOffers, wishOf } from '../schooling';
 import { realNameOf } from '../teamViews';
 import { traitsSeen } from '../traits';
-import type { Ability, CourtGesture, Id, Ill, MeetingPlace, World } from '../types';
+import type { Ability, Care, CourtGesture, Id, Ill, MeetingPlace, World } from '../types';
 import { ABILITIES, COURT_GESTURES } from '../types';
 import type {
   AdoptionView, ChildView, ChildWord, ConditionView, CourtGestureView, CourtshipView, CoupleView, FamilyAskView, FamilyView, PartnersView, PlacesView, SpouseView, TreeNode, TreeView,
@@ -82,18 +83,23 @@ function childView(w: World, me: Id, id: Id): ChildView {
 const ILL_STEPS = 2;
 
 function conditionView(w: World, { id: condition, since, care }: Ill, isMine: boolean, isHome: boolean): ConditionView {
-  const { conditions, care: levels } = w.pack.params.health;
+  const { care: levels, rest } = w.pack.params.health;
+  const isSerious = condition === 'serious';
+  const byLevel = <T>(of: (level: Care) => T): [T, T, T] => [of(0), of(1), of(2)];
   return {
-    condition, sinceIso: isoFromDay(since), attention: isMine ? conditions[condition].attention : 0,
+    condition, sinceIso: isoFromDay(since), attention: isMine ? attentionTaken(w, { id: condition, care }) : 0,
     // Who lives apart sees to it by themself.
-    care: isHome && (condition === 'serious' || condition === 'lastStretch') ? { level: care, costsM: [levels[0].costM, levels[1].costM, levels[2].costM] } : null,
+    care: isHome && isSerious ? {
+      level: care, costsM: byLevel((level) => levels[level].costM), buys: isMine ? 'time' : 'odds', attention: isMine ? byLevel((level) => attentionTaken(w, { id: condition, care: level })) : null,
+    } : null,
+    rest: isMine && isSerious ? { upTo: rest.upTo, isResting: isResting(w) } : null,
   };
 }
 
 /** What waits for a choice about the family; nothing for any other observer. */
 export const familyAskViews = (w: World, obs: Id): FamilyAskView[] => (!isPlaying(w, obs) ? [] : familyAsks(w).flatMap(({ kind, personId, since, until }) => {
   const person = lifePerson(w, personId);
-  return person === null ? [] : [{ kind, person, sinceIso: isoFromDay(since), untilIso: isoFromDay(until) }];
+  return person === null ? [] : [{ kind, person, sinceIso: isoFromDay(since), untilIso: isoFromDay(until), ...(personId === obs && { mine: true as const }) }];
 }));
 
 export function familyView(w: World, obs: Id): FamilyView | null {

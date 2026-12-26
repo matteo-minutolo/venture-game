@@ -188,6 +188,8 @@ describe('what a save may hold of a family', () => {
     ['an illness of tomorrow', (w) => (me(w).ills[0].since = w.day + 1), 'ills.0.since'],
     ['an illness that ends before it begins', (w) => (of(w, spouse).ills[0].until = 1), 'ills.0.until'],
     ['an illness decided in a hundred years', (w) => (of(w, spouse).ills[0].until = w.day + 36_500), 'ills.0.until'],
+    ['months of care that are none', (w) => (of(w, spouse).ills[0].cared = [1]), 'ills.0.cared'],
+    ['care of what nobody pays for', (w) => (me(w).ills[0].care = 1), 'ills.0.care'],
     ['a care that is half chosen', (w) => (of(w, spouse).ills[0].chosen = 1), 'ills.0.chosen'],
     ['a care there is not', (w) => (of(w, spouse).ills[0].care = 3), 'ills.0.care'],
     ['three times the same illness', (w) => (me(w).ills = [me(w).ills[0], me(w).ills[0], me(w).ills[0]]), 'more of ailment'],

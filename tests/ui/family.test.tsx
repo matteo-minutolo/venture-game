@@ -10,7 +10,7 @@ import { joinBranches } from '../../src/ui/components/family/Tree';
 import { useStore } from '../../src/ui/store';
 import type { Params, Screen } from '../../src/ui/store';
 import { FakeWorker, HEADER, RULES, character, giveSize } from './helpers';
-import { ADOPTION, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FOUR_BY_SIX, LEO, NINA, PARTNERS, PLACES, TREE, treeOf } from './samples/family';
+import { ADOPTION, BRUNO, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FOUR_BY_SIX, LEO, NINA, PARTNERS, PLACES, TREE, treeOf } from './samples/family';
 
 const initial = useStore.getState();
 const ANNA = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
@@ -104,6 +104,31 @@ describe('the home', () => {
     await doIt(/^Scegli: I migliori/);
     expect(screen.getAllByRole('status').some((el) => el.textContent === 'Le cure sono cambiate.')).toBe(true);
     expect(commands(w)).toEqual<Command[]>([{ c: 'court', gesture: 'evening', cost: 250_00 }, { c: 'chooseCare', personId: 3_000_000_002, care: 2, costM: 15_000_00 }]);
+  });
+
+  test('what care buys is said, of the player and of the others, and that it is chosen even to leave things as they are', async () => {
+    FakeWorker.answers.family = { ...FAMILY, asks: [{ kind: 'care', person: { id: TREE.rootId, firstName: 'Anna', lastName: 'Bruni', sex: 'f' }, sinceIso: '2041-05-01', untilIso: '2041-06-01', mine: true }] };
+    const w = await play();
+    expect(screen.getByTestId('family-asks').textContent).toContain('C’è da scegliere come curarti.');
+    const mine = screen.getByTestId('family-health').textContent!;
+    expect(mine).toContain('guarisci prima');
+    expect(mine).toContain('Guarisci prima anche se lavori meno');
+    expect(mine).toContain('Ti toglie 10 punti di attenzione');
+    // The one of today too, for it waits for an answer.
+    await doIt('Scegli: Specialisti');
+    expect(commands(w)).toEqual<Command[]>([{ c: 'chooseCare', personId: TREE.rootId, care: 1, costM: 3_000_00 }]);
+    await click(tab(/^Bruno/));
+    expect(screen.getByTestId('family-health').textContent).toContain('ma nessuna certezza');
+  });
+
+  test('of the last stretch nothing is sold, and who is ill elsewhere is told of', async () => {
+    const lia = { id: 77, firstName: 'Lia', lastName: 'Bruni', sex: 'f' } as const, one = { sinceIso: '2041-03-01', attention: 0, care: null, rest: null };
+    FakeWorker.answers.family = { ...quiet(FAMILY), health: [{ person: BRUNO, conditions: [{ ...one, condition: 'lastStretch' }] }, { person: lia, conditions: [{ ...one, condition: 'serious' }] }] };
+    await play();
+    expect(within(screen.getByTestId('family-health')).queryByRole('button')).toBeNull();
+    expect(screen.getByTestId('family-health').textContent).toContain('Non c’è più niente da comprare.');
+    await click(tab(/^Anna/));
+    expect(screen.getByTestId('family-apart').textContent).toContain('Lia Bruni: una malattia grave dal');
   });
 
   test('a refusal stays in the dialog, in words', async () => {

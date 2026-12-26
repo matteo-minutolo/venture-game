@@ -1,0 +1,12 @@
+{
+  "check": {
+    "parts": [
+      "lint",
+      "typecheck",
+      "unit",
+      "bench"
+    ],
+    "repeat": 1,
+    "reference": "4e53edfa0409561a7670e9878d8a48061f096dfc"
+  }
+}

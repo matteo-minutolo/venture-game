@@ -178,6 +178,11 @@ describe('a face', () => {
       }
     }, 60_000);
 
+    it('lies in a blanket for the first year only', () => {
+      const isLaid = (age: number) => drawFace(...kin[0]!, age, 'page').includes('matrix(0.');
+      expect([0, 0.9, 1, 3, 18].map(isLaid)).toEqual([true, true, false, false, false]);
+    });
+
     it('has no cut of the grown, and none that is bald', () => {
       const cuts = new Set(Array.from({ length: 400 }, (_, i) => cutOf(anatomyOf(bornLook(4, i, i), i % 2 === 0 ? 'm' : 'f', 2 + (i % 16)))));
       for (const cut of ['thin', 'veil', 'chignon', 'back', 'quiff']) expect([...cuts]).not.toContain(cut);

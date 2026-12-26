@@ -29,7 +29,7 @@ export function asChild(grown: Anatomy, years: number): Anatomy {
       fold: g.fold * (1 - c), marionette: 0, bags: g.bags * (1 - c), tear: 0, jowl: 0, frown: 0, neckR: g.neckR * (1 - 0.34 * c),
     },
     pitch: grown.pitch * (1 - baby), eyeW: grown.eyeW * (1 - 0.03 * c), eyeUp: grown.eyeUp + 0.2 * c, eyeDown: grown.eyeDown + 0.13 * c, slant: grown.slant * (1 - 0.4 * c),
-    lidShown: grown.lidShown * (1 - 0.35 * c), hood: grown.hood * (1 - 0.8 * c), browY: grown.browY - 0.18 * c, browThick: grown.browThick * (1 - 0.42 * c - 0.2 * baby),
+    lidShown: grown.lidShown * (1 - 0.35 * c), hood: grown.hood * (1 - 0.8 * c), browY: grown.browY - 0.18 * c, browThick: grown.browThick * (years < 1 ? 0.2 : 1 - 0.42 * c - 0.2 * baby),
     glasses: years >= 7 && grown.draw('glasses') < 0.16,
     neck: grown.neck * (1 - 0.18 * c), shoulders: grown.shoulders * (1 - 0.1 * c),
   };

@@ -129,6 +129,8 @@ function groomsOf(a: Anatomy, cut: CutName): Groom[] {
 export function hairdoOf(head: Head, fine: number): Hairdo {
   const { a, view, put } = head, cut = cutOf(a), tone = hairTone(a), page = fine === 1;
   const all: Hairdo = { cut, behind: [], front: [], mass: '', massWide: 3, tone };
+  // Of the first months only a shade of hair is seen.
+  if (a.child !== undefined && a.age < 1) return all;
   // Shorn hair, in a list, is only the shade on the skin.
   if (cut !== 'shorn' || fine > 0.2) groomsOf(a, cut).forEach((groom, i) => {
     const laid = hairOf(head, groom, tone, fine, `locks ${i}`);

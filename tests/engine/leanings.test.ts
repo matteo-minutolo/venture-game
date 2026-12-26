@@ -346,6 +346,29 @@ it('an answer to who asks for a post leans on what who leads the company thinks 
   expect(none.told).toBe(0);
 });
 
+it('an evening with a friend costs no post: who chooses does not count what life takes of their time for a month', () => {
+  const answers = (busy: number) => Array.from({ length: 60 }, (_, i) => {
+    const { w, me } = scene();
+    // One post that takes half of what anybody can do, and another like it asked for.
+    hireExec(w, mkCompany(w, { stage: 'growth', ceoId: plain(w) }), 'finance', me, false);
+    const c = mkCompany(w, { stage: 'growth', ceoId: plain(w) });
+    mkTeam(w, c);
+    c.execs.finance = null;
+    transfer(w, WORLD, c.id, 100_000_000_00, 'seed');
+    w.persons[me]!.abilities = Array(10).fill(0.3 + 0.6 * hash01(i));
+    w.seed = i;
+    w.talent = [plain(w), plain(w)];
+    if (busy > 0) w.player!.lifeBusy = [{ points: busy, until: w.day + 400, defId: null, personId: null }];
+    expect(applyCommand(w, { c: 'applyFor', post: { companyId: c.id, kind: 'cLevel', area: 'finance' } })).toEqual({ ok: true });
+    w.day = Object.values(w.player!.applications)[0]!.answersDay;
+    stepJobsDay(w);
+    return [...w.news].reverse().find(({ kind }) => kind === 'applicationAnswered')!.data.outcome;
+  });
+  const free = answers(0);
+  expect(new Set(free)).toEqual(new Set(['accepted', 'refused']));
+  expect(answers(20)).toEqual(free);
+});
+
 it('who puts money in a company of the player wants a little less on top, or a little more, and never less than nothing', () => {
   const most = (opinion: number, choosiness: number) => {
     const { w, me } = scene();

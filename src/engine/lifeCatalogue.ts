@@ -42,6 +42,8 @@ export type LifeNeed =
   | 'rival' | 'noMentor' | 'noPupil' | 'roomForTrait' | 'tired'
   /** Of the other: they have no post, and are of an age to want one; they are worth less than the player, by what everybody can tell; the player has known them for two years. */
   | 'theyAreIdle' | 'theyArePoorer' | 'knownForYears'
+  /** Of the other: no event of the player's life has been about them, and they have never spent time together. */
+  | 'neverTalked'
   /**
    * Of the other, by what everybody can tell: that they could be short of money (they lead no company but a young one or one in decline, are paid no more than a good
    * way of life costs, and are worth little); that they are at the head of no grown company; that finance is not their trade.
@@ -50,7 +52,7 @@ export type LifeNeed =
   /** Of the company in common: at least one more person has shares of it. */
   | 'thirdPartner';
 export const LIFE_NEEDS: readonly LifeNeed[] = [
-  'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'theyCouldNeed', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner',
+  'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'neverTalked', 'theyCouldNeed', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner',
 ];
 
 /** A sum by how much it weighs on the player: a present; a holiday; what one thinks over for a week. */
@@ -223,7 +225,7 @@ function problemsOf(def: LifeCardDef): string[] {
   const problems = def.options.flatMap((option, i) => problemsOfOption(def, option, i === def.prudent).map((problem) => `options.${i}: ${problem}`));
   if (def.options[def.prudent] === undefined) problems.push('prudent: none of its options');
   if (def.options.filter(({ trait }) => trait === undefined).length < 2) problems.push('options: fewer than two for who has no trait');
-  if (def.who.length === 0 && (def.opinion !== undefined || def.theirAge !== undefined || def.theirFame !== undefined || def.needs.some((need) => need.startsWith('they') || need === 'knownForYears'))) problems.push('who: asks something of nobody');
+  if (def.who.length === 0 && (def.opinion !== undefined || def.theirAge !== undefined || def.theirFame !== undefined || def.needs.some((need) => need.startsWith('they') || need === 'knownForYears' || need === 'neverTalked'))) problems.push('who: asks something of nobody');
   if (has(def, 'thirdPartner') && !isOnly(def, 'partner', 'heir')) problems.push('needs: a third partner where there are not two');
   if (def.who.some((one) => WITH_COMPANY.includes(one)) && !isOnly(def, ...WITH_COMPANY)) problems.push('who: a company in common with some of them only');
   return problems;
@@ -365,9 +367,10 @@ export interface LifeParams {
   sums: Record<LifeSum, { part: number; least: Cents; most: Cents }>;
   /**
    * What somebody asks for themself: so many months of what they earn, or of the usual way of life if that is more, and never more than this part of what the player
-   * has. With less than `leastMonths` of it to give nobody asks. Whoever is worth more than `worthMonths` of it is not short of money.
+   * has. With less than `leastMonths` of it to give nobody asks. Whoever is worth more than `worthMonths` of it is not short of money. A loan is asked only by who has at hand so little that it is at
+   * least `loanPart` of it: the others would not need it.
    */
-  asked: Record<LifeSum, { months: number; part: number }> & { leastMonths: number; worthMonths: number };
+  asked: Record<LifeSum, { months: number; part: number }> & { leastMonths: number; loanPart: number; worthMonths: number };
 }
 
 const fraction = z.number().min(0).max(1);
@@ -401,6 +404,6 @@ export const lifeParamsSchema: z.ZodType<LifeParams> = z.strictObject({
   sums: z.strictObject({ small: sumSchema, medium: sumSchema, large: sumSchema })
     .refine(({ small, medium, large }) => small.part <= medium.part && medium.part <= large.part && small.least <= medium.least && medium.least <= large.least
       && small.most <= medium.most && medium.most <= large.most, { error: 'a larger sum is smaller' }),
-  asked: z.strictObject({ small: askedSchema, medium: askedSchema, large: askedSchema, leastMonths: positive, worthMonths: positive })
+  asked: z.strictObject({ small: askedSchema, medium: askedSchema, large: askedSchema, leastMonths: positive, loanPart: z.number().nonnegative(), worthMonths: positive })
     .refine(({ small, medium, large }) => small.months <= medium.months && medium.months <= large.months && small.part <= medium.part && medium.part <= large.part, { error: 'a larger sum is smaller' }),
 });

@@ -33,7 +33,9 @@ function stakesOf(w: World, card: LifeCard, option: number): LifeStake[] {
     ['esteem', card.personId !== null && surely((e) => sum(e, 'opinion') < 0)],
     ['ends', tie !== undefined && tie !== 'rival' && surely((e) => e.some((one) => one.k === 'tie' && one.tie === null))],
     ['rival', tie !== 'rival' && surely((e) => e.some((one) => one.k === 'tie' && one.tie === 'rival'))],
-    ['talk', surely((e) => sum(e, 'fame') !== 0)],
+    // It may fall because one keeps quiet: then nobody talks of it.
+    ['fame', surely((e) => sum(e, 'fame') < 0)],
+    ['talk', surely((e) => sum(e, 'fame') !== 0) && !surely((e) => sum(e, 'fame') < 0)],
     ['trait', surely((e) => e.some(({ k }) => k === 'trait'))],
   ];
   return all.flatMap(([stake, isSure]) => (isSure ? [stake] : []));

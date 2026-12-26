@@ -340,6 +340,8 @@ describe('the traits of others', () => {
       // The player has none of those: their own are in the answers.
       setExtra(person, 'traits', person.id === setup.player ? ['schietto', 'pragmatico'] : ['leale', ...hidden]);
       discover(setup.w, person.id, known);
+      // Of their parents they know everything from the first day: there is nothing hidden to compare.
+      if (setup.w.persons[setup.player]!.kin!.parents.includes(person.id)) { setExtra(person, 'traits', []); delete setup.w.player!.knownTraits[person.id]; }
     }
     return setup;
   };

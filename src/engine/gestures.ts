@@ -1,5 +1,5 @@
 /** What the player may ask of somebody they know, or of somebody who knows whom they want to meet; what it takes; and what they answer. And when what came of it ends. */
-import { hasMentor, note, opinionOf, seenOpinion, setTie, tiesOf, tieWith } from './bonds';
+import { hasMentor, isParent, note, opinionOf, seenOpinion, setTie, tiesOf, tieWith } from './bonds';
 import { addMonths, isoFromDay, monthsBetween, yearsBetween } from './calendar';
 import { meet } from './careers';
 import { abilityStars } from './knowledge';
@@ -126,7 +126,7 @@ function saysYes(w: World, asked: Id, how: GestureKind): boolean {
 /** Whether they have known each other long enough, and think well enough of the player, to be friends. */
 function becomesFriend(w: World, personId: Id): boolean {
   const { friendFrom, friendYears } = w.pack.params.bonds.ties;
-  return opinionOf(w, personId, w.playerId!) >= friendFrom && yearsBetween(w.player!.met[personId]!, w.day) >= friendYears;
+  return !isParent(w, personId) && opinionOf(w, personId, w.playerId!) >= friendFrom && yearsBetween(w.player!.met[personId]!, w.day) >= friendYears;
 }
 
 /** Asks it, and tells the player what they answer (`approached`). A no costs neither money nor time, but they are not to be asked again for a while. */

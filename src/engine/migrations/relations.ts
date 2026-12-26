@@ -70,7 +70,7 @@ export const RELATIONS_FOR_OLD_GAMES = {
     payTimes: 3,
     sums: { small: { part: 0.002, least: 5000, most: 200000 }, medium: { part: 0.01, least: 20000, most: 2000000 }, large: { part: 0.04, least: 100000, most: 10000000 } },
     asked: {
-      small: { months: 1, part: 0.03 }, medium: { months: 2, part: 0.05 }, large: { months: 5, part: 0.1 }, leastMonths: 0.5, worthMonths: 24,
+      small: { months: 1, part: 0.03 }, medium: { months: 2, part: 0.05 }, large: { months: 5, part: 0.1 }, leastMonths: 0.5, loanPart: 0.5, worthMonths: 24,
     },
   },
 };
@@ -108,7 +108,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     weight: 1,
     prudent: 0,
     options: [
-      { base: 0.7, always: [{ k: 'opinion', delta: -5 }], good: [], bad: [{ k: 'opinion', delta: -7 }] },
+      { base: 0.7, always: [], good: [], bad: [{ k: 'opinion', delta: -12 }] },
       {
         base: 0.65,
         always: [{ k: 'money', sum: 'small', price: [5000, 50000] }, { k: 'opinion', delta: 2 }],
@@ -207,11 +207,11 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     age: [18, 120],
     opinion: [-29, 29],
     theirAge: [18, 85],
-    needs: [],
+    needs: ['neverTalked'],
     weight: 1,
     prudent: 0,
     options: [
-      { base: 0.75, always: [{ k: 'opinion', delta: -2 }], good: [], bad: [{ k: 'opinion', delta: -6 }] },
+      { base: 0.75, always: [], good: [], bad: [{ k: 'opinion', delta: -8 }] },
       { base: 0.65, always: [{ k: 'attention', points: 4, months: 1 }], good: [{ k: 'opinion', delta: 14 }], bad: [{ k: 'opinion', delta: 3 }] },
       {
         base: 0.5,
@@ -251,7 +251,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     weight: 1,
     prudent: 0,
     options: [
-      { base: 0.7, always: [{ k: 'opinion', delta: -4 }], good: [], bad: [{ k: 'opinion', delta: -7 }] },
+      { base: 0.7, always: [], good: [], bad: [{ k: 'opinion', delta: -11 }] },
       {
         base: 0.6,
         always: [{ k: 'attention', points: 3, months: 1 }, { k: 'opinion', delta: 6 }],
@@ -278,7 +278,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     weight: 1,
     prudent: 0,
     options: [
-      { base: 0.7, always: [{ k: 'opinion', delta: -6 }], good: [], bad: [{ k: 'opinion', delta: -7 }] },
+      { base: 0.7, always: [], good: [], bad: [{ k: 'opinion', delta: -13 }] },
       { base: 0.5, always: [{ k: 'opinion', delta: 14 }], good: [{ k: 'fame', delta: 0.007 }], bad: [{ k: 'fame', delta: -0.008 }] },
       {
         base: 0.7,
@@ -487,7 +487,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     weight: 1,
     prudent: 0,
     options: [
-      { base: 0.7, always: [{ k: 'opinion', delta: -3 }], good: [], bad: [{ k: 'opinion', delta: -6 }] },
+      { base: 0.7, always: [], good: [], bad: [{ k: 'opinion', delta: -9 }] },
       { base: 0.6, always: [], good: [{ k: 'opinion', delta: 12 }], bad: [{ k: 'opinion', delta: -4 }, { k: 'fame', delta: -0.005 }] },
       {
         base: 0.6,
@@ -734,7 +734,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     weight: 1.5,
     prudent: 0,
     options: [
-      { base: 0.75, always: [{ k: 'opinion', delta: -4 }], good: [], bad: [{ k: 'opinion', delta: -7 }] },
+      { base: 0.75, always: [], good: [], bad: [{ k: 'opinion', delta: -11 }] },
       { base: 1, always: [{ k: 'attention', points: 6, months: 6 }, { k: 'opinion', delta: 8 }, { k: 'tie', tie: 'mentor' }], good: [], bad: [] },
       {
         base: 0.6,
@@ -753,7 +753,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     weight: 0.7,
     prudent: 0,
     options: [
-      { base: 0.7, always: [{ k: 'opinion', delta: -3 }], good: [], bad: [{ k: 'opinion', delta: -9 }] },
+      { base: 0.7, always: [], good: [], bad: [{ k: 'opinion', delta: -12 }] },
       {
         base: 0.6,
         always: [{ k: 'attention', points: 9, months: 1 }, { k: 'opinion', delta: 14 }],
@@ -885,7 +885,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     weight: 0.8,
     prudent: 0,
     options: [
-      { base: 0.65, always: [{ k: 'opinion', delta: -4 }], good: [], bad: [{ k: 'opinion', delta: -9 }] },
+      { base: 0.65, always: [], good: [], bad: [{ k: 'opinion', delta: -13 }] },
       { base: 1, always: [{ k: 'attention', points: 16, months: 1 }, { k: 'opinion', delta: 18 }], good: [], bad: [] },
       {
         base: 0.65,
@@ -1036,7 +1036,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     weight: 1,
     prudent: 0,
     options: [
-      { base: 0.6, always: [{ k: 'opinion', delta: -2 }], good: [], bad: [{ k: 'opinion', delta: -7 }] },
+      { base: 0.6, always: [], good: [], bad: [{ k: 'opinion', delta: -9 }] },
       { base: 0.6, always: [], good: [{ k: 'opinion', delta: 14 }], bad: [{ k: 'opinion', delta: -4 }, { k: 'attention', points: 5, months: 1 }] },
       { base: 1, always: [{ k: 'attention', points: 9, months: 1 }, { k: 'opinion', delta: 14 }], good: [], bad: [] },
     ],
@@ -1142,7 +1142,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     weight: 1,
     prudent: 0,
     options: [
-      { base: 0.75, always: [{ k: 'opinion', delta: -2 }], good: [], bad: [{ k: 'opinion', delta: -6 }] },
+      { base: 0.75, always: [], good: [], bad: [{ k: 'opinion', delta: -8 }] },
       {
         base: 0.4,
         always: [{ k: 'loan', sum: 'small', months: 18, price: [20000, 500000] }, { k: 'opinion', delta: 9 }],
@@ -1222,7 +1222,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     weight: 1,
     prudent: 0,
     options: [
-      { base: 0.65, always: [{ k: 'opinion', delta: -3 }], good: [], bad: [{ k: 'opinion', delta: -6 }] },
+      { base: 0.65, always: [], good: [], bad: [{ k: 'opinion', delta: -9 }] },
       {
         base: 0.7,
         always: [{ k: 'money', sum: 'medium', price: [50000, 250000] }, { k: 'attention', points: 10, months: 3 }, { k: 'opinion', delta: 10 }],
@@ -1476,7 +1476,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     weight: 1,
     prudent: 0,
     options: [
-      { base: 0.65, always: [{ k: 'opinion', delta: -4 }], good: [], bad: [{ k: 'opinion', delta: -7 }] },
+      { base: 0.65, always: [], good: [], bad: [{ k: 'opinion', delta: -11 }] },
       { base: 1, always: [{ k: 'attention', points: 4, months: 1 }, { k: 'opinion', delta: 12 }], good: [], bad: [] },
       {
         base: 0.6,

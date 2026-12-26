@@ -149,7 +149,7 @@ describe('addPlayer', () => {
     expect(balance(w, id)).toBe(50_000_00);
     expect(w.player).toEqual({
       lifestyle: 0, salaryM: 2_500_00, costBasis: {}, costDay: {}, lossCarry: 0, taxPaidTotal: 0,
-      negativeMonths: 0, gameOver: false, listings: {}, offers: {}, bids: {}, insiderSince: {}, met: {}, everHeld: {}, received: {},
+      negativeMonths: 0, gameOver: false, listings: {}, offers: {}, bids: {}, insiderSince: {}, met: Object.fromEntries(p.kin!.parents.map((parent) => [parent, w.day])), everHeld: {}, received: {},
       netWorthHistory: [], longWorth: [], careerHistory: [],
       jobOffers: {}, applications: {}, ...NO_LIFE, delegated: {}, knownTraits: Object.fromEntries(p.kin!.parents.map((parent) => [parent, traitsOf(w, parent).length])),
     });

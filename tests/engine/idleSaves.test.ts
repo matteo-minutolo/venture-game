@@ -40,7 +40,11 @@ it('is held to every save there is', () => {
 it.each([...EXPECTED.map(([name, expected]) => [name, expected, fingerprintOf10] as const), [...OF_11, fingerprintOf11] as const])('%s goes on as it did', (name, expected, fingerprintOf) => {
   const w = deserialize(gunzipSync(readFileSync(new URL(name, folder))).toString('utf8'));
   // What life brings to a player with a character is new, and moves nothing but them (see lifeEvents.test.ts); to the others it brings nothing.
-  if (name === OF_11[0]) w.pack.params.lifeEvents.perYear = 0;
+  if (name === OF_11[0]) {
+    w.pack.params.lifeEvents.perYear = 0;
+    // Nor did they count their parents among those they had met.
+    for (const id of w.persons[w.playerId!]!.kin!.parents) delete w.player!.met[id];
+  }
   advanceDays(w, DAYS / 2);
   const again = deserialize(serialize(w));
   advanceDays(again, DAYS / 2);

@@ -69,7 +69,10 @@ describe('what a choice in the life of the player surely does', () => {
         const surely = (k: string) => ways.every((effects) => effects.some((e) => e.k === k));
         // A trait is for life: never without a word, and never promised where it only may be.
         expect(stakes.includes('trait'), `${def.id} ${option}`).toBe(surely('trait'));
-        expect(stakes.includes('talk') && !surely('fame'), `${def.id} ${option}`).toBe(false);
+        expect((stakes.includes('talk') || stakes.includes('fame')) && !surely('fame'), `${def.id} ${option}`).toBe(false);
+        // Where it can only fall it is said that it does, and not that people talk: at times it falls because one keeps quiet.
+        const falls = ways.every((effects) => effects.reduce((sum, e) => (e.k === 'fame' ? sum + e.delta : sum), 0) < 0);
+        expect([stakes.includes('fame'), stakes.includes('talk') && falls], `${def.id} ${option}`).toEqual([falls, false]);
         if (stakes.includes('esteem')) expect(ways.every((effects) => effects.some((e) => e.k === 'opinion' && e.delta < 0)), `${def.id} ${option}`).toBe(true);
         told += stakes.length;
       }

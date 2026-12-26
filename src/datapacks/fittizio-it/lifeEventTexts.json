@@ -166,7 +166,7 @@
     "options": [
       {
         "label": "Ringrazia, e rimanda a un altro momento",
-        "good": "{nome} non insiste. L’invito, dice, resta valido.",
+        "good": "{nome} non insiste. L’invito resta valido, dice, ma con meno entusiasmo.",
         "bad": "{nome} non insiste, e l’invito non lo ripete."
       },
       {

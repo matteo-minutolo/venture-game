@@ -106,6 +106,9 @@ function tidyNotes(w: World, bond: Bond): void {
   }
 }
 
+/** Whether that person is a parent of the player: whatever happens, that is what they are to each other. */
+export const isParent = (w: World, personId: Id): boolean => (w.playerId === null ? false : w.persons[w.playerId]?.kin?.parents.includes(personId) ?? false);
+
 /** Whether what somebody holds against the player is enough for a quarrel: something so serious that it would do alone, or more than one thing. */
 function isQuarrel(w: World, { notes }: Bond, by: Minds): boolean {
   const against = notes.filter((one) => leftOf(w, one, by) < 0);
@@ -133,7 +136,7 @@ export function note(w: World, from: Id, to: Id, kind: NoteKind, companyId?: Id,
   if (weight === 0 || (event === undefined && Math.sign(weight) !== Math.sign(weights[kind]))) return;
   bond.notes.push([kind, w.day, weight, companyId ?? null, ...(event === undefined ? [] : [event.cardId])] as Note);
   tidyNotes(w, bond);
-  if (to === w.playerId && weight < 0 && bond.tie !== 'rival' && isQuarrel(w, bond, plain) && opinionOf(w, from, to) <= ties.rivalAt) setTie(w, from, 'rival', 'affront');
+  if (to === w.playerId && weight < 0 && bond.tie !== 'rival' && !isParent(w, from) && isQuarrel(w, bond, plain) && opinionOf(w, from, to) <= ties.rivalAt) setTie(w, from, 'rival', 'affront');
 }
 
 // ---- What comes of them

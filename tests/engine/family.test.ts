@@ -1,4 +1,5 @@
 /** The family the player comes from: two parents who have nothing and take nothing from the world, and people in business who know them. */
+import { prunePeople } from '../../src/engine/memory';
 import { describe, expect, it } from 'vitest';
 import { isMajor } from '../../src/engine/careers';
 import { fameStars } from '../../src/engine/fame';
@@ -121,6 +122,8 @@ describe('the parents', () => {
       expect([balance(w, one.id), balance(w, me.id), totalCash(w)]).toEqual([0, cash, 0]);
       expect(lookOf(w, one.id)).toBe(look);
     }
+    // As at the end of the day on which people die.
+    prunePeople(w);
     expect(checkInvariants(w)).toEqual([]);
   });
 });
@@ -140,7 +143,8 @@ describe('who knows the family', () => {
       expect(rolesOf(w, id).some(({ kind, companyId }) => kind !== 'shareholder' && isMajor(w.companies[companyId]!))).toBe(true);
     }
     expect(w.bonds[me.id]).toBeUndefined();
-    expect(Object.keys(w.player!.met).map(Number)).toEqual(contacts);
+    // And their parents, who are of another kind.
+    expect(Object.keys(w.player!.met).map(Number).filter((id) => !me.kin!.parents.includes(id))).toEqual(contacts);
     expect(checkInvariants(w)).toEqual([]);
   });
 

@@ -4,7 +4,7 @@
  */
 import { averageAbility } from './abilities';
 import { note } from './bonds';
-import { isMajor } from './careers';
+import { isMajor, meet } from './careers';
 import { setExtra } from './columns';
 import { nameKey } from './identities';
 import { bornLook, GENES, lookOf, readLook, withGene } from './looks';
@@ -84,6 +84,12 @@ export function addParents(w: World, player: Person): void {
     const n = traitsOf(w, id).length;
     if (w.persons[id] !== undefined && n > 0) w.player!.knownTraits[id] = n;
   }
+}
+
+/** The player's living parents are among those they know: from the first day, or from that on which what others think of the player begins to count. */
+export function meetParents(w: World): void {
+  const parents = w.playerId === null ? [] : w.persons[w.playerId]?.kin?.parents ?? [];
+  for (const id of parents) if (w.persons[id]?.deathDay === null) meet(w, id);
 }
 
 /**

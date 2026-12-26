@@ -47,6 +47,7 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Nelle aziende che fondi e guidi nessuno viene assunto o mandato via senza di te**, finché non spunti la casella. [R164]
 - **Con più di metà delle azioni nessuno può toglierti la guida.** Se scendi sotto, gli altri soci possono mettere un altro al tuo posto. Un aumento vende al massimo il 20%: se non compri mai, può succedere al terzo o al quarto.
 - **Guidare un'azienda appena nata non ti fa ancora trovare lavoro altrove.** Conta quando l'azienda è cresciuta. *Carriera* lo dice. [R141]
+- **Nessuno ti offre la guida di un'azienda senza che la chieda**, finché non hai passato in tutto un anno a guidarne una o a farne il dirigente. *Carriera* lo dice. [R166]
 
 ### Chiudere
 

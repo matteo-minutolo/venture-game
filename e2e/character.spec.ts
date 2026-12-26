@@ -44,7 +44,7 @@ test('a course is begun on the terms that are read, weighs on the attention, and
   expect(errors).toEqual([]);
 });
 
-for (const file of ['v8-presidente', 'v10-9cf2829']) test(`in a game begun before characters (${file}) a face and some traits are given once`, async ({ page }) => {
+for (const file of ['v8-presidente', 'v10-3590ae1']) test(`in a game begun before characters (${file}) a face and some traits are given once`, async ({ page }) => {
   test.setTimeout(90_000);
   const errors = watchErrors(page);
   await page.goto('/');

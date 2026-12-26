@@ -8,6 +8,7 @@ import {
   openMotion, openRound, setChair, syncBoard, transfer, transferShares, voidMotionsOf, votersOf, WORLD,
 } from '../src/engine';
 import { dayFromIso } from '../src/engine/calendar';
+import { setExtra } from '../src/engine/columns';
 import { ABILITIES, COURSES } from '../src/engine/types';
 import { EXEC_AREAS } from '../src/engine/pay';
 import { discover } from '../src/engine/traits';
@@ -143,6 +144,16 @@ const highPrice = (w: World, player: Id, c: Company) =>
 
 function knowing(w: World): World {
   for (const id of Object.keys(w.persons)) discover(w, Number(id), 2);
+  return w;
+}
+
+/** The largest customer of the company the player leads is about to go. `trait`: one that they have. */
+function facing(trait?: string): World {
+  const { w, player, c } = leading();
+  if (trait !== undefined) setExtra(w.persons[player]!, 'traits', [trait, 'schivo']);
+  const def = w.pack.setbacks.find(({ area }) => area === 'commercial')!;
+  const id = newWorkId(w);
+  w.setbacks[id] = { id, companyId: c.id, def: def.id, openedDay: w.day, deadlineDay: w.day + w.pack.params.setbacks.days };
   return w;
 }
 
@@ -471,13 +482,10 @@ export const WORLDS: Record<string, () => World> = {
   },
 
   /** Leading a company where something has just happened, for them to choose what to do. */
-  setback() {
-    const { w, c } = leading();
-    const def = w.pack.setbacks.find(({ area }) => area === 'commercial')!;
-    const id = newWorkId(w);
-    w.setbacks[id] = { id, companyId: c.id, def: def.id, openedDay: w.day, deadlineDay: w.day + w.pack.params.setbacks.days };
-    return w;
-  },
+  setback: () => facing(),
+
+  /** The same, for somebody unscrupulous: they have a choice more. */
+  setbackByTrait: () => facing('spregiudicato'),
 
   /** Without a post, and offered to look after the finance of a company where nobody does. */
   offer() {

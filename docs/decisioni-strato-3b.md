@@ -36,6 +36,7 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 
 - **Ognuno ha da due a quattro tratti**, mai due opposti. Ci sono 14 coppie, per esempio Prudente e Temerario.
 - **Un tratto può spostare le capacità**, al massimo di mezza stella*, **cambiare un comportamento, o fare tutte e due le cose.** Per esempio quanto cresce un'azienda giovane, quanto resta una squadra, quanto si ottiene trattando un prezzo.
+- **Il tuo carattere apre scelte che altri non avrebbero.** Quando in un'azienda succede un imprevisto, a volte trovi una scelta in più, perché hai un certo tratto. Ne vedi al massimo una alla volta. Non è migliore delle altre: ha il suo prezzo e il suo rischio. Con tre o quattro tratti ne incontri circa una all'anno*, se guidi un'azienda.
 - **Gli altri non ti dicono tutto.** Di chi lavora con te scopri subito un tratto, poi uno in più ogni anno*. Di chi verrebbe a lavorare nella tua azienda, uno. Di chi ha almeno tre stelle e mezza* di fama il primo lo conoscono tutti. Quello che hai scoperto resta.
 - **Il carattere non tocca direttamente il prezzo di un'azienda.** Può cambiare come va, e il prezzo segue. E nessuno vota contro un suo interesse evidente solo per carattere.
 - **Il gioco dice quando il tuo carattere ha contato**, e solo allora: se senza quel tratto sarebbe andata allo stesso modo, non leggi niente. Una riga sola per volta, con il disegno del tratto. In *Carriera* trovi il riassunto dell'anno, al massimo tre cose.

@@ -1,6 +1,7 @@
 /** Where the character of the player has really counted: one line, with the mark of the trait. Nothing where it has not. */
 import type { CareerView, TraitMark as Moved } from '../../../engine/viewTypes';
 import { markText, traitYear as t, yearText } from '../../../i18n/traitMarks';
+import type { Around } from '../../../i18n/traitMarks';
 import { traitText } from '../../../i18n/traits';
 import { fill } from '../../../i18n/it';
 import { useMySex } from '../../reach';
@@ -8,30 +9,30 @@ import { TraitMark } from '../creation/marks';
 import { Panel } from '../Panel';
 
 /** The strongest alone: more than one would be a list, and nobody reads those. `which`: see `markText`. */
-export function TraitSaid({ marks, which, isRefusal }: { marks: readonly Moved[] | undefined; which: number; isRefusal?: boolean }) {
+export function TraitSaid({ marks, which, around }: { marks: readonly Moved[] | undefined; which: number; around?: Around }) {
   const [first] = marks ?? [];
-  return first === undefined ? null : <Line mark={first} which={which} isRefusal={isRefusal} />;
+  return first === undefined ? null : <Line mark={first} which={which} around={around} />;
 }
 
-function Line({ mark, which, isRefusal }: { mark: Moved; which: number; isRefusal: boolean | undefined }) {
+function Line({ mark, which, around }: { mark: Moved; which: number; around: Around | undefined }) {
   const sex = useMySex();
   return sex === null ? null : (
     <span className={`trait-said ${mark.way}${mark.size === 'much' ? ' much' : ''}`} data-testid="trait-said">
-      <TraitMark id={mark.trait} size={16} /> <span>{markText(mark, sex, which, isRefusal)}</span>
+      <TraitMark id={mark.trait} size={16} /> <span>{markText(mark, sex, which, around)}</span>
     </span>
   );
 }
 
 /** The same where there is room for the mark alone: the words come to who asks. */
-export function TraitHint({ marks, which, isRefusal }: { marks: readonly Moved[] | undefined; which: number; isRefusal?: boolean }) {
+export function TraitHint({ marks, which, around }: { marks: readonly Moved[] | undefined; which: number; around?: Around }) {
   const [first] = marks ?? [];
-  return first === undefined ? null : <Hint mark={first} which={which} isRefusal={isRefusal} />;
+  return first === undefined ? null : <Hint mark={first} which={which} around={around} />;
 }
 
-function Hint({ mark, which, isRefusal }: { mark: Moved; which: number; isRefusal: boolean | undefined }) {
+function Hint({ mark, which, around }: { mark: Moved; which: number; around: Around | undefined }) {
   const sex = useMySex();
   if (sex === null) return null;
-  const text = markText(mark, sex, which, isRefusal);
+  const text = markText(mark, sex, which, around);
   return <span className="trait-hint" data-testid="trait-hint" role="img" aria-label={text} title={text}><TraitMark id={mark.trait} size={15} /></span>;
 }
 

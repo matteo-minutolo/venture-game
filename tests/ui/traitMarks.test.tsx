@@ -55,6 +55,16 @@ describe('the words of what a trait has moved', () => {
     expect(plain(markText(mark, 'm', 1))).toContain('Ti eri coperto');
   });
 
+  test('of a choice that was theirs alone say so, by how it ended', () => {
+    const mark = (trait: string, way: TraitMark['way']): TraitMark => ({ trait, way, what: 'setback', size: 'some' });
+    expect(markText(mark('generoso', 'helped'), 'f', 0, { ended: 'good' })).toBe('Hai fatto a modo tuo, da Generosa, e ha funzionato.');
+    expect(markText(mark('generoso', 'hurt'), 'm', 0, { ended: 'bad' })).toContain('stavolta non è bastato');
+    // The careful: less lost, and less gained, are another thing.
+    expect(markText(mark('prudente', 'hurt'), 'm', 0, { ended: 'bad' })).toContain('a modo tuo');
+    expect(markText(mark('prudente', 'hurt'), 'm', 0, { ended: 'good' })).toContain('poteva rendere di più');
+    expect(markText(mark('prudente', 'helped'), 'm', 0, { ended: 'bad' })).toContain('piano di riserva');
+  });
+
   test('of a trait of a later game there is still something true to say', () => {
     expect(markText({ trait: 'domani', way: 'hurt', what: 'vote', size: 'some' }, 'm')).toBe('Il tuo carattere ti è costato qualcosa: domani.');
   });

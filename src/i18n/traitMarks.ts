@@ -83,6 +83,19 @@ const said: Partial<Record<TraitWhat, Record<TraitId, Lines>>> = {
   },
 };
 
+/** Of a choice that only who has that trait may take, by how it ended. */
+const ownWay: Record<Way, readonly string[]> = {
+  helped: ['Hai fatto a modo tuo, da {name}, e ha funzionato.', 'Una scelta da {name}: ti ha dato ragione.', 'Solo chi è {name} ci avrebbe provato, e hai fatto bene.'],
+  hurt: ['Hai fatto a modo tuo, da {name}: stavolta non è bastato.', 'Una scelta da {name}, e stavolta è andata storta.', 'Solo chi è {name} ci avrebbe provato: non è andata bene.'],
+};
+
+/** What the line has to know of the event beside the mark: that it is an offer turned down; how a setback ended. */
+export interface Around { isRefusal?: boolean; ended?: 'good' | 'bad' }
+
+/** The careful lose less when it goes badly and gain less when it goes well: the other way round, it was the choice that was theirs alone. */
+const isOwnWay = ({ trait, way, what }: TraitMark, ended: Around['ended']) =>
+  what === 'setback' && (trait === 'prudente' ? ended !== undefined && (way === 'helped') === (ended === 'good') : trait !== 'temerario');
+
 /** For what a trait of a later game has moved, or in a way that has no words here. */
 const any: Record<Way, string> = { helped: 'Il tuo carattere ti ha aiutato: {name}.', hurt: 'Il tuo carattere ti è costato qualcosa: {name}.' };
 
@@ -96,9 +109,10 @@ const worth: Record<Way, string> = { helped: 'Vale circa {amount}.', hurt: 'È c
 const about = (cents: number) => fmtMoney(Number(cents.toPrecision(2)));
 
 /** `which`: a number of what it is about, always the same for it, so that two of them side by side are seldom told in the same words. */
-export function markText({ trait, way, what, cents }: TraitMark, sex: 'm' | 'f', which = 0, isRefusal = false): string {
+export function markText(mark: TraitMark, sex: 'm' | 'f', which = 0, { isRefusal = false, ended }: Around = {}): string {
+  const { trait, way, what, cents } = mark;
   const name = traitText(trait, sex)?.name ?? trait;
-  const lines = said[what]?.[trait]?.[way];
+  const lines = isOwnWay(mark, ended) ? ownWay[way] : said[what]?.[trait]?.[way];
   const line = isRefusal && what === 'price' ? refused : lines === undefined ? any[way] : lines[Math.abs(which) % lines.length]!;
   return [fill(forSex(line, sex), { name }), cents !== undefined && fill(worth[way], { amount: about(cents) })].filter(Boolean).join(' ');
 }

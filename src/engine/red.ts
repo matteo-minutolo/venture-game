@@ -5,6 +5,7 @@ import { foundedOf } from './founded';
 import { estimate, eyesOn } from './knowledge';
 import { balance } from './ledger';
 import type { Cents, Company, Day, Id, World } from './types';
+import { MOST_MONTHS_BELOW, sparedUntil } from './rounds';
 import { addWorkNews } from './workIds';
 
 /** Why the end of the company matters to the player: they founded it, or have more than half of it; null if neither. */
@@ -14,10 +15,17 @@ export function mineIs(w: World, c: Company): 'founded' | 'most' | null {
   return 2 * (c.shares[w.playerId] ?? 0) > c.sharesOutstanding ? 'most' : null;
 }
 
+/**
+ * Whether the player leads the company, founded it, or has more than a third of it and can stop its increases alone: such a company is not
+ * kept alive by votes that come to nothing.
+ */
+export const isPlayersCare = (w: World, c: Company): boolean =>
+  w.playerId !== null && (c.ceoId === w.playerId || foundedOf(w, c.id) !== null || 3 * (c.shares[w.playerId] ?? 0) > c.sharesOutstanding);
+
 export interface Red {
   /** What it takes to get back to zero: exact for who sees its accounts, enough by the estimate for the others; null if that does not tell. */
   missing: Cents | null;
-  /** The day on which it fails if it is still below zero; later if it is raising capital then. */
+  /** The day on which it fails if it is still below zero and nobody puts money in: after the round that is open, or the vote on one, if that keeps it from failing. */
   failsDay: Day;
 }
 
@@ -25,9 +33,13 @@ export interface Red {
 export function redOf(w: World, obs: Id, c: Company): Red | null {
   if (obs !== w.playerId || balance(w, c.id) >= 0 || (c.ceoId !== obs && mineIs(w, c) === null)) return null;
   const { low } = estimate(w, eyesOn(w, obs, c), c, 'cash');
+  const thisMonth = w.day - ymd(w.day).d + 1;
   // Each month closed below zero counts, and the last of them ends it (`stepDistressMonth`).
-  const closings = Math.max(1, w.pack.params.distressGraceMonths - c.distressMonths);
-  return { missing: low < 0 ? Math.ceil(-low) : null, failsDay: addMonths(w.day - ymd(w.day).d + 1, closings) };
+  let closings = Math.max(1, w.pack.params.distressGraceMonths - c.distressMonths);
+  const last = Math.max(1, MOST_MONTHS_BELOW + 1 - c.distressMonths);
+  const until = sparedUntil(w, obs, c);
+  while (until !== null && closings < last && addMonths(thisMonth, closings) < until) closings += 1;
+  return { missing: low < 0 ? Math.ceil(-low) : null, failsDay: addMonths(thisMonth, closings) };
 }
 
 /** At the end of each day: tells of each company of theirs that is below zero and was not. */

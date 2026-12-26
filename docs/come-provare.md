@@ -55,7 +55,7 @@ Dimmi soprattutto:
 
 Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-3c.md`.
 
-## Crea chi sei
+## Già uscito prima: crea chi sei
 
 Scegli **chi sei**: volto, famiglia, studi e carattere. Anche gli altri hanno un carattere, che scopri frequentandoli, e da adulto puoi seguire dei corsi.
 
@@ -88,11 +88,11 @@ La scheda a destra cambia a ogni scelta. Una freccia segna che cosa è cambiato 
 
 1. Apri *Carriera*, scendi a **Studi da adulto** e premi **Vedi i corsi**.
 2. Scegli un corso e una materia. Leggi quanto costa, quanto dura, quanta attenzione prende e quanto insegnerebbe a te, oggi. Se sei quasi al tuo limite, la pagina dice che impareresti pochissimo.
-3. Premi **Iscriviti**. Il corso breve dura tre mesi*: fallo passare e leggi l'avviso alla fine. Un corso breve spesso muove meno di mezza stella: è normale.
+3. Premi **Iscriviti**. Il corso breve dura tre mesi: fallo passare e leggi l'avviso alla fine. Un corso breve spesso muove meno di mezza stella: è normale.
 
 ### 5. In una partita già iniziata
 
-Apri una tua partita di prima. In *Personaggio* trovi **Dai un volto e un carattere al tuo personaggio**. Si sceglie una volta sola, quando vuoi o mai.
+Apri una tua partita di prima. In *Personaggio* trovi **Dai un volto e un carattere al tuo personaggio**. Si sceglie una volta sola, quando vuoi o mai. Da quel giorno chi conosci si fa un'idea di te, e cominciano a succederti cose.
 
 Dimmi soprattutto:
 
@@ -350,7 +350,6 @@ Nei primi trent'anni di gioco non cambia nulla. Poi, poco alla volta:
 
 Non puoi ancora fare debiti. Il tuo personaggio invecchia ma non muore. Arrivano con gli strati seguenti:
 
-3. **Personaggi, ultima parte**: opinioni, amici, rivali, maestri ed eventi di vita.
 4. **Dinastia**: famiglia, eredi, successione.
 5. **Popolarità pubblica**: media, social, trattamento VIP.
 6. **Mondo reale**: aziende, marchi e persone vere, e cura grafica.
@@ -365,7 +364,7 @@ Non puoi ancora fare debiti. Il tuo personaggio invecchia ma non muore. Arrivano
 - **Partite lunghissime.** Il salvataggio che si bloccava nell'anno 2155 è corretto, e una partita ora arriva all'anno 300 senza problemi: circa 29 MB di salvataggio, da 3 a 4 secondi di calcolo per ogni anno di gioco. Dal trentesimo anno entrano poco alla volta alcune regole nuove, spiegate qui sopra. Se una partita si danneggia, un riquadro rosso lo dice: puoi tornare all’ultimo salvataggio buono, o scaricare una copia da mandare a chi deve esaminarla.
 - Nelle partite cominciate prima che esistessero il Profilo e i conti sulle offerte, la Storia di un'azienda riporta solo ciò che il gioco ricordava ancora (non gli aumenti di capitale di molti anni fa), e per le azioni che avevi già il rendimento annuo è «non disponibile»: il gioco non sapeva quando le avevi comprate, e non inventa una data. Per quelle che compri da ora in poi c'è.
 
-L'elenco completo delle scelte fatte e dei difetti minori è in `docs/decisioni-strato-3b.md`, `docs/decisioni-strato-3a.md`, `docs/decisioni-strato-2c.md`, `docs/decisioni-strato-2b.md` e `docs/decisioni-strato-2a.md`.
+L'elenco completo delle scelte fatte e dei difetti minori è in `docs/decisioni-strato-3c.md`, `docs/decisioni-strato-3b.md`, `docs/decisioni-strato-3a.md`, `docs/decisioni-strato-2c.md`, `docs/decisioni-strato-2b.md` e `docs/decisioni-strato-2a.md`.
 
 ## Segnalare un problema
 

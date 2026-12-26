@@ -57,10 +57,7 @@ it('every world stays credible for 50 years', () => {
 
 it('early-stage investing at random loses, though good picks can win big', () => {
   expect(Math.max(...all(({ s }) => s.randomSeedInvestorMedianAt10Years))).toBeLessThan(1);
-  // Giants carry whole portfolios in some worlds: not in the usual one, and never far.
-  const after20 = all(({ s }) => s.randomSeedInvestorMedianAt20Years);
-  expect(median(after20)).toBeLessThan(1);
-  expect(Math.max(...after20)).toBeLessThanOrEqual(1.5);
+  // After 20 years giants carry whole portfolios in some worlds: how many takes more worlds than these to say (early.test.ts).
   expect(median(all(({ s }) => s.randomSeedInvestorBestDecileMultiple))).toBeGreaterThan(3);
   expect(Math.min(...all(({ s }) => s.randomSeedInvestorBestDecileMultiple))).toBeGreaterThanOrEqual(2.3);
   expect(Math.max(...all(({ s }) => s.meanSeedTicketMultipleAt10Years))).toBeLessThan(1); // over 10 years, buying everything loses

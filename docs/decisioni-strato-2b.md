@@ -77,7 +77,7 @@ Che cosa provare è in `docs/come-provare.md`.
 
 ### Le nuove partite
 
-- **Non cominci più con tre stelle in tutto.** Conta l'età: a 35 anni parti con circa tre stelle e di solito puoi arrivare a tre e mezzo o quattro; a 22 parti più in basso e hai più spazio davanti. Per ora hai sempre una laurea in gestione d'impresa: studi, famiglia e carattere li sceglierai nello strato 3.
+- **Non cominci più con tre stelle in tutto.** Conta l'età: a 35 anni parti con circa tre stelle e di solito puoi arrivare a tre e mezzo o quattro; a 22 parti più in basso e hai più spazio davanti. Studi, famiglia e carattere li scegli quando crei il personaggio: vedi `docs/decisioni-strato-3b.md`. Nelle partite cominciate prima hai una laurea in gestione d'impresa.
 - **Le capacità sono cinque**: Guida, Finanza, Operazioni, Commerciale, Prodotto. Stelle piene: quello che uno sa fare oggi. Stelle trasparenti: fin dove può arrivare. Una parola dice quanto fidarti: «stima incerta», «stima buona», «stima molto buona».
 - **La tua fama ora conta**: se presiedi un'azienda, la fama di chi la guida è per il 70% quella dell'amministratore e per il 30% la tua. Le tue capacità contano dove lavori: Guida se sei l'amministratore delegato, quella della tua area se sei dirigente.
 
@@ -129,7 +129,7 @@ Le misure sono state rifatte per tutta la consegna. Tutte sono in `docs/calibraz
 ## Persone e presidenza: decisioni prese al posto tuo
 
 - **Le capacità di tutti nascono da età, studi, inclinazione, famiglia e lavoro fatto.** L'inclinazione non viene mostrata: la si intuisce dalle stelle. Se è sbagliata: si può mostrare. [C1, C5]
-- **«Famiglia» per ora è una parte in comune tra persone della stessa famiglia**, non i genitori uno per uno: arrivano nello strato 4. Se è sbagliata: nessun costo. [C2]
+- **«Famiglia» è una parte in comune tra persone della stessa famiglia**, non i genitori uno per uno. Oggi li hai solo tu; per gli altri arrivano nello strato 4. Se è sbagliata: nessun costo. [C2]
 - **Di chi ha il nome di una persona vera non si mostrano gli studi**: il gioco non deve inventarli. Se è sbagliata: quella riga resta vuota senza motivo. [C6]
 - **Tutti cominciano con lo stesso personaggio**, con un po' di talento in più della media. Così non serve provare tanti mondi per nascere fortunati. Se è sbagliata: partenze tutte simili fino allo strato 3. [C7]
 - **Dopo i 30 anni cresci solo con incarichi e successi.** Le persone guidate dal gioco senza incarico imparano fino ai 45, perché si suppone che lavorino altrove. Se è sbagliata: chi investe soltanto resta indietro. [C8]

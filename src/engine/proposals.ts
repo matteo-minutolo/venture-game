@@ -3,6 +3,7 @@
  * they may not. A matter of the shareholders is voted at once; a matter of the board
  * is an item the board discusses at its next meeting.
  */
+import { decidedBy } from './blocs';
 import { nextQuarterStart } from './calendar';
 import { castVote, canPropose, isConflicted, isDecidingExit, isDecidingListing, knowsItem, openMotion, pendingMotions, weightOf } from './governance';
 import { founderLock } from './founded';
@@ -152,7 +153,7 @@ function hasAsked(w: World, m: Motion, holderId: Id): boolean {
  * there. By ascending id.
  */
 export function askedOf(w: World, c: Company, holderId: Id): Motion[] {
-  if ((c.shares[holderId] ?? 0) === 0 || seatOf(c, holderId) !== null) return [];
+  if (decidedBy(w, c, holderId) === 0 || seatOf(c, holderId) !== null) return [];
   return pendingMotions(w, c.id).filter((m) => m.status === 'open' && m.body === 'board' && hasAsked(w, m, holderId));
 }
 
@@ -373,6 +374,10 @@ export function courseRefusal(w: World, company: Company, holderId: Id, course: 
   return mayChangeCourse(w, company, nextQuarterStart(w.day)) ? null : 'cooldown';
 }
 
+/** Whether they have shares of the holding, and do not vote with them because the deal is with them or somebody of theirs. */
+const isTheirOwnDeal = (w: World, m: Motion, player: Id): boolean =>
+  m.kind === 'related' && weightOf(w, m, player) === 0 && decidedBy(w, w.companies[m.companyId]!, player) > 0;
+
 /**
  * The player's vote, in place of any earlier one: it weighs their shares in the
  * assembly, one head on a board where they sit; refused where they have no vote, and
@@ -386,7 +391,7 @@ export function voteOnMotion(
 ): CommandResult {
   const motion = w.motions[motionId];
   if (motion?.status !== 'open') return { ok: false, error: 'notFound' };
-  if (isConflicted(w, motion, player)) return { ok: false, error: 'conflict' };
+  if (isConflicted(w, motion, player) || isTheirOwnDeal(w, motion, player)) return { ok: false, error: 'conflict' };
   const hasVote = weightOf(w, motion, player) > 0 && w.day >= motion.votingFromDay;
   if (!hasVote || (vote !== 'yes' && vote !== 'no')) return { ok: false, error: 'notAllowed' };
   castVote(w, motionId, player, vote);

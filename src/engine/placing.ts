@@ -3,6 +3,7 @@
  * anybody: who leads a company names its executives, more than half of the shares, or a seat, names who leads it; for the same pay, and with the same limits. The company pays
  * the price of who is not good enough by its own rules (atWork.ts); here is only what they learn from it, and what those who were passed over think.
  */
+import { decidedBy } from './blocs';
 import { abilityFor } from './abilities';
 import { note } from './bonds';
 import { addMonths } from './calendar';
@@ -27,7 +28,7 @@ const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
 /** Posts given at once: the player is at the head of a few companies at most, and may have more than half of many. */
 const MOST_OFFERS = 60;
 
-const hasMajority = (w: World, c: Company): boolean => 2 * (c.shares[w.playerId!] ?? 0) > c.sharesOutstanding;
+const hasMajority = (w: World, c: Company): boolean => 2 * decidedBy(w, c, w.playerId!) > c.sharesOutstanding;
 /** Whether who works at the top of the company is the player's doing, or partly so. */
 const hasSay = (w: World, c: Company): boolean => c.ceoId === w.playerId || hasMajority(w, c) || seatOf(c, w.playerId!) !== null;
 

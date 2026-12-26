@@ -282,11 +282,23 @@ describe('what they ask for', () => {
     clean();
   });
 
+  test('capital starts from what the company would ask for by itself, near their estimate, and says what more would cost', async () => {
+    const { commands } = await page(LED);
+    press('Chiedi capitale');
+    expect(['Quanto raccogliere', 'Prezzo per azione'].map((label) => (desk().getByLabelText(label) as HTMLInputElement).value)).toEqual(['400.000', '10']);
+    const text = screen.getByTestId('mandate').textContent!;
+    expect(text).toContain('Le aziende chiedono di solito quanto basta per circa 20 mesi, a un prezzo vicino alla stima. Più chiedi e più alto è il prezzo, più è facile che nessuno risponda: dopo un no passano 90 giorni.');
+    expect(text).toContain('in linea con la tua stima');
+    press('Continua');
+    await confirm();
+    expect(commands).toEqual([{ c: 'askRound', companyId: 20, targetAmount: 400_000_00, pricePerShare: 10_00 }]);
+  });
+
   const BY_AMOUNT = {
     ...LED, sharesOutstanding: 10_000, row: { ...LED.row!, valuation: { low: 52_300_00, high: 60_300_00, exact: false } },
     // At most 30% to whoever invests, and not more than what it counts for.
     roundTerms: {
-      ...LED.roundTerms!, estimate: 5_61, minPrice: 21_08, maxPrice: 21_08, minTarget: 20_000_00, maxTarget: 90_327_80,
+      ...LED.roundTerms!, usual: undefined, estimate: 5_61, minPrice: 21_08, maxPrice: 21_08, minTarget: 20_000_00, maxTarget: 90_327_80,
       byAmount: { least: 4_49, before: 21_08 * 10_000, shares: 10_000, newMost: 4_285, partMost: 0.3 },
     },
   };
@@ -296,6 +308,7 @@ describe('what they ask for', () => {
     press('Chiedi capitale');
     const form = () => screen.getByTestId('mandate').textContent!.replace(/\s/g, ' ');
     expect(form()).toContain('Scrivi prima quanto raccogliere');
+    expect(form()).not.toContain('Le aziende chiedono di solito');
     expect(desk().queryByLabelText('Prezzo per azione')).toBeNull();
     type('Quanto raccogliere', '90.327');
     expect(form()).toContain('Il prezzo è € 21,08 per azione.');

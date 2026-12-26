@@ -74,6 +74,9 @@ const inEuros = (min: Cents, max: Cents): [Cents, Cents] => {
   return from <= to ? [from, to] : [min, max];
 };
 
+/** An amount as it is written in a field. */
+const inField = (amount: Cents): string => fmtExactMoney(amount).replace(/[^\d.,]/g, '');
+
 export function RoundForm({ view, row, done, onDone }: FormProps) {
   const t = mandate.round;
   const [target, setTarget] = useState<Cents | null>(null);
@@ -107,12 +110,15 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
   };
   const between = ([min, max]: [Cents, Cents]) => fill(t.fromTo, { min: fmtExactMoney(min), max: fmtExactMoney(max) });
   const targets = terms === null ? null : inEuros(terms.minTarget, terms.maxTarget);
+  const usual = terms?.usual;
   return (
     <ActionForm submit={t.submit} proposal={proposal} onDone={onDone}>
       <p className="quiet">{t.lead}</p>
+      {usual !== undefined && <p>{fill(t.usual, { months: fmtNumber(usual.months), days: fmtNumber(usual.restDays) })}</p>}
       <div className="mandate-fields">
         <AmountInput
           label={t.target}
+          initialText={usual === undefined || targets === null ? undefined : inField(Math.min(targets[1], Math.max(targets[0], usual.target)))}
           available={ANY}
           check={targets === null ? undefined : within(t.between, ...targets)}
           hint={targets === null ? undefined : <span className="quiet num">{between(targets)}</span>}
@@ -130,6 +136,7 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
             ) : (
               <AmountInput
                 label={t.price}
+                initialText={usual === undefined ? undefined : inField(middle)}
                 available={ANY}
                 check={limits === null ? undefined : within(t.between, ...limits)}
                 hint={limits === null ? undefined : <span className="quiet num">{between(limits)}</span>}

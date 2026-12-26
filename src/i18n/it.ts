@@ -4,7 +4,7 @@
  */
 import type { CompanySort, SizeClass } from '../engine/viewTypes';
 import type {
-  Course, ErrorCode, ExecArea, MotionKind, NewsKind, NotOpened, PlayerSetup, ProposableKind, ProposalBlock, RoleKind, Round,
+  Course, ErrorCode, ExecArea, MotionKind, NewsKind, NotOpened, RoundOver, PlayerSetup, ProposableKind, ProposalBlock, RoleKind, Round,
   SeatKind, Stage, Tombstone, SectorPhase, Trend,
 } from '../engine/types';
 import { career } from './career';
@@ -1853,6 +1853,12 @@ export const it = {
     jobOffered: '{company} ti offre un incarico: {role}.',
     /** Of a company that was all theirs. */
     closedByYou: 'Hai chiuso {company}: quello che restava in cassa è tornato a te.',
+    /** After a round that found too little, of what the player had asked for. */
+    roundOver: {
+      amount: 'Può aver pesato la cifra: era più di quanto un’azienda così chiede di solito.',
+      price: 'Può aver pesato il prezzo: era sopra la tua stima.',
+      both: 'Possono aver pesato sia la cifra, più di quanto un’azienda così chiede di solito, sia il prezzo, sopra la tua stima.',
+    } satisfies Record<RoundOver, string>,
     /** New capital that was decided on and never opened, by why. */
     notOpened: {
       nobody: '{company} voleva raccogliere nuovo capitale, ma oggi nessun investitore ne metterebbe: potrà riprovare fra tre mesi.',

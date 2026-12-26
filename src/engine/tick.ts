@@ -19,7 +19,7 @@ import { stepCycles } from './cycles';
 import { stepChallengesMonth } from './challenges';
 import { noteSectorShares } from './longRun';
 import { stepMacro, stepMarkets } from './macro';
-import { noteAsked } from './mandate';
+import { noteAsked, noteOver } from './mandate';
 import { stepBoardsQuarter, voteOfAnyone } from './meetings';
 import { tidyMemory, rememberThoseWhoDied } from './memory';
 import { putOffer, settleOffer, stepAcquisitionsMonth } from './mna';
@@ -70,9 +70,10 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
   switch (m.kind) {
     case 'capitalIncrease':
       if (!hasOpenRound(w, company.id)) {
-        const { targetAmount, pricePerShare, askedBy, wasBelow, ofShares } = m.payload;
+        const { targetAmount, pricePerShare, askedBy, wasBelow, ofShares, over } = m.payload;
         const round = openDecidedRound(w, company, targetAmount!, pricePerShare, ofShares);
         if (round !== null && askedBy !== undefined) noteAsked(w, company, round, askedBy, m.openedDay, wasBelow === 1);
+        if (round !== null) noteOver(round, over);
       }
       break;
     case 'ipo':

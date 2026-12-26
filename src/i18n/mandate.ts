@@ -141,6 +141,8 @@ export const mandate = {
     title: 'Nuovo capitale',
     open: 'Chiedi capitale',
     lead: 'L’azienda crea nuove azioni e le vende a chi vuole investire. I soldi vanno in cassa, e la parte di chi non compra diventa più piccola.',
+    /** What the fields hold at first, by the rules of the game. */
+    usual: 'Le aziende chiedono di solito quanto basta per circa {months} mesi, a un prezzo vicino alla stima. Più chiedi e più alto è il prezzo, più è facile che nessuno risponda: dopo un no passano {days} giorni.',
     target: 'Quanto raccogliere',
     price: 'Prezzo per azione',
     /** `{price}` compared with the player's own estimate. */

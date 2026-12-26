@@ -9,7 +9,7 @@ import { THRESHOLDS } from './governance';
 import { identityProblems } from './identities';
 import { REST_DAYS } from './jobs';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
-import type { LeaveHow, Motion, RefusalWhy, RoleKind, VoidWhy, World } from './types';
+import type { LeaveHow, Motion, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
 
 export const isRecord = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -225,9 +225,12 @@ function foundingDamage(w: World, problems: string[]): void {
   if (!Array.isArray(ids) || !ids.every(isHolder) || new Set(ids).size < ids.length) problems.push('player.earlyBuyers.ids: not a list of holders');
 }
 
+const ROUND_OVERS: readonly RoundOver[] = ['amount', 'price', 'both'];
+
 /** Whether a round offers a seat on the board, and who asks for it. */
 function roundDamage(what: string, round: Record<string, unknown>, problems: string[]): void {
-  const { seatOffered, seatRequests, askedBelow } = round;
+  const { seatOffered, seatRequests, askedBelow, over } = round;
+  if (over !== undefined && !ROUND_OVERS.includes(over as RoundOver)) problems.push(`${what}.over: not what a round may ask too much of`);
   if (askedBelow !== undefined && !Number.isSafeInteger(askedBelow)) problems.push(`${what}.askedBelow: not a person`);
   if (typeof seatOffered !== 'boolean') problems.push(`${what}.seatOffered: neither true nor false`);
   if (!Array.isArray(seatRequests)) problems.push(`${what}.seatRequests: not a list`);

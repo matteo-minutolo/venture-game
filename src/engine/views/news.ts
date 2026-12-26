@@ -18,7 +18,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   founded: { open: ['name'], money: [] },
   roundOpened: { open: ['name', 'roundId', 'label'], money: ['targetAmount'] },
   roundClosed: { open: ['name', 'roundId', 'label'], money: ['raised'] },
-  roundFailed: { open: ['name', 'roundId', 'label', 'why'], money: ['targetAmount'] },
+  roundFailed: { open: ['name', 'roundId', 'label', 'why', 'over'], money: ['targetAmount'] },
   acquired: { open: ['name', 'acquirerId'], money: ['price', 'pricePerShare'] },
   ipo: { open: ['shares'], money: ['price', 'raised'] },
   dividend: { open: [], money: ['total', 'perShare'] },
@@ -98,6 +98,8 @@ function newsDetails(w: World, obs: Id, n: News): News['data'] {
   const allowed = maySeeMoney(w, obs, n) ? [...open, ...money] : open;
   const details = Object.fromEntries(Object.entries(n.data).filter(([key]) => allowed.includes(key)));
   if (obs !== w.playerId && (n.kind === 'bankrupt' || n.kind === 'liquidated')) for (const key of OF_THE_PLAYER) delete details[key];
+  // By what the player thought of the company when they asked.
+  if (obs !== w.playerId) delete details.over;
   if (details.how !== undefined && !mayKnowWhy(w, obs, n)) {
     delete details.how;
     delete details.why;

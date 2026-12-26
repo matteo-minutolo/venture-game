@@ -302,6 +302,8 @@ export interface RoundTermsView {
   byAmount?: PriceByAmount;
   minTarget: Cents;
   maxTarget: Cents;
+  /** What it would ask for by itself, at a price near `estimate`: money for about so many months; and for how many days it may not ask again after a no. Absent of an idea. */
+  usual?: { target: Cents; months: number; restDays: number };
   /** Only if they may not ask because the money still lasts (`moneyLasts`): for how many whole months, null if it loses nothing, and below how many investors listen. */
   moneyLasts?: { months: number | null; below: number };
 }

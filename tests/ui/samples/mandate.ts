@@ -15,6 +15,7 @@ const DECIDERS: NonNullable<CompanyView['deciders']> = {
 };
 const ROUND_TERMS: CompanyView['roundTerms'] = {
   estimate: 10_00, isUrgent: false, minPrice: 8_00, maxPrice: 16_00, minTarget: 50_000_00, maxTarget: 1_000_000_00,
+  usual: { target: 400_000_00, months: 20, restDays: 90 },
 };
 
 /** Leads Alfa, which hires by itself and has asked them to look after its rounds; no profit to share, and it is too young to be listed. */

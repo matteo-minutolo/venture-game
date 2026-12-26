@@ -3,7 +3,8 @@ import { isoFromDay } from '../calendar';
 import { seatBackFrom } from '../careers';
 import { runwayMonths } from '../financials';
 import { bodyOf } from '../governance';
-import { moneyLasts } from '../rounds';
+import { isByIdea } from '../ideaWorth';
+import { moneyLasts, RETRY_DAYS, usualTarget } from '../rounds';
 import { payTerms, powerBlock, roundTerms, URGENT_RUNWAY_MONTHS } from '../mandate';
 import { hasDirectors, holdsPost, seatOf } from '../roles';
 import { challengeOutlook } from '../setbacks';
@@ -86,6 +87,9 @@ export function mandateView(w: World, obs: Id, c: Company): MandateView {
       isUrgent: runwayMonths(w, c) < URGENT_RUNWAY_MONTHS,
       minPrice: round.price[0], maxPrice: round.price[1], minTarget: round.target[0], maxTarget: round.target[1],
       ...(round.byAmount && { byAmount: round.byAmount }),
+      ...(!isByIdea(w, c) && {
+        usual: { target: Math.min(round.target[1], Math.max(round.target[0], usualTarget(w, c))), months: w.pack.params.roundTargetMonths, restDays: RETRY_DAYS },
+      }),
       ...(powerBlock(w, obs, c.id, 'round') === 'moneyLasts' && { moneyLasts: lastingView(w, c) }),
     },
     payTerms: pay && { usual: pay.usual, min: pay.band[0], max: pay.band[1] },

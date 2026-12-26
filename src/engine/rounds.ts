@@ -35,7 +35,7 @@ const MIN_TICKET_SHARE = 0.005;
 const MIN_TARGET_TICKETS = 4;
 const RETENTION_DAYS = 365;
 /** After a failed round, days in which the company does not ask for money again. */
-const RETRY_DAYS = 90;
+export const RETRY_DAYS = 90;
 /** Months in a row that a company may close below zero, whatever it is waiting for. */
 export const MOST_MONTHS_BELOW = 6;
 const CENTS_PER_EURO = 100;
@@ -139,6 +139,16 @@ export function noteSavingVote(w: World, c: Company): void {
 /** The least a company may ask investors for. */
 export const leastTarget = (w: World): Cents => MIN_TARGET_TICKETS * w.pack.params.minTicketFloor;
 
+/** Before its first month a new idea has no history: its costs are its burn. */
+const isNewIdea = (c: Company): boolean => c.stage === 'idea' && c.history.length === 0 && c.costsM > 0;
+
+/** What a company asks for when it is left to itself: what it loses in the months a round is to last, to the euro, or the least there is. */
+export function usualTarget(w: World, c: Company): Cents {
+  const burn = isNewIdea(c) ? c.costsM : monthlyBurn(c);
+  const wanted = Math.max((leanPart(w, c) < 1 ? askCostsM(w, c) : burn) * w.pack.params.roundTargetMonths, leastTarget(w));
+  return Math.round(wanted / CENTS_PER_EURO) * CENTS_PER_EURO;
+}
+
 /**
  * Opens a motion for a capital increase if the company is running out of cash,
  * unless its shareholders are deciding on a sale or a listing, or investors have
@@ -149,17 +159,12 @@ export function maybeProposeRound(w: World, c: Company): Motion | null {
   // Before it asks for any: what it has is what the player is told of.
   warnOfCash(w, c);
   if (!raisesAlone(w, c) || failedLately(w, c)) return null;
-  const { roundRunwayTriggerMonths, roundTargetMonths } = w.pack.params;
-  // Before its first month a new idea has no history: its costs are its burn.
-  const isNewIdea = c.stage === 'idea' && c.history.length === 0 && c.costsM > 0;
-  const burn = isNewIdea ? c.costsM : monthlyBurn(c);
-  const runway = isNewIdea ? Math.max(0, balance(w, c.id)) / burn : runwayMonths(w, c);
-  if (runway >= roundRunwayTriggerMonths) return null;
+  const runway = isNewIdea(c) ? Math.max(0, balance(w, c.id)) / c.costsM : runwayMonths(w, c);
+  if (runway >= w.pack.params.roundRunwayTriggerMonths) return null;
   if (c.listed && annualProfit(c) > 0) return null;
   if (isRaising(w, c.id) || isDecidingExit(w, c.id) || isClosing(w, c.id)) return null;
 
-  const wanted = Math.max((leanPart(w, c) < 1 ? askCostsM(w, c) : burn) * roundTargetMonths, leastTarget(w));
-  const targetAmount = Math.round(wanted / CENTS_PER_EURO) * CENTS_PER_EURO;
+  const targetAmount = usualTarget(w, c);
   if (isByIdea(w, c)) {
     // Nobody is asked to vote on money that nobody would put in.
     const round = ideaRound(w, c, targetAmount);
@@ -352,9 +357,9 @@ function reportRound(
   round: Round,
   kind: 'roundOpened' | 'roundClosed' | 'roundFailed',
 ): void {
-  const { id: roundId, label, targetAmount, raised } = round;
+  const { id: roundId, label, targetAmount, raised, over } = round;
   const amount: Record<string, Cents> = kind === 'roundClosed' ? { raised } : { targetAmount };
-  const data = { name: company.name, roundId, label, ...amount };
+  const data = { name: company.name, roundId, label, ...amount, ...(kind === 'roundFailed' && over !== undefined && { over }) };
   // Whoever subscribed wants to know, even without a share.
   const subscribed = w.playerId !== null && round.commitments[w.playerId] !== undefined;
   const aboutPlayer = subscribed || concernsPlayer(w, company.id, null);

@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
-import type { JobOffer, LeaveHow, LostWhy, MotionKind, NotOpened, PurchaseEnd, PurchaseWhy, Round } from '../../engine/types';
+import type { JobOffer, LeaveHow, LostWhy, MotionKind, NotOpened, RoundOver, PurchaseEnd, PurchaseWhy, Round } from '../../engine/types';
 import type { SectorPhase } from '../../engine/types';
 import type { NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNames, fmtNumber, fmtShares } from '../../i18n/format';
@@ -111,7 +111,8 @@ function templateOf(n: NewsView): string {
   const own = ownTemplateOf(n);
   if (own !== undefined) return own;
   const { plain, withAmount } = it.news.text[n.kind] as { plain: string; withAmount?: string };
-  return withAmount !== undefined && amountOf(n) !== null ? withAmount : plain;
+  const text = withAmount !== undefined && amountOf(n) !== null ? withAmount : plain;
+  return n.kind === 'roundFailed' && n.data.over !== undefined ? `${text} ${it.news.roundOver[n.data.over as RoundOver]}` : text;
 }
 
 function companyLink(id: number | null, name: string | null): ReactNode {

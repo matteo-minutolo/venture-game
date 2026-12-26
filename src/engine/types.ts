@@ -546,7 +546,11 @@ export interface Round {
    * Absent otherwise. Who asked is in `payload.askedBy` of the motion, if others had to vote.
    */
   askedBelow?: Id;
+  /** Asked by the player for more money than such a company usually asks for, at a price above all their estimate, or both, by what they knew that day. Absent otherwise. */
+  over?: RoundOver;
 }
+
+export type RoundOver = 'amount' | 'price' | 'both';
 
 export interface Tombstone {
   id: Id;

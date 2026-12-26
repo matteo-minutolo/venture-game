@@ -7,7 +7,7 @@
 import { meet } from './careers';
 import { fameOf, fameStars } from './fame';
 import { countIn, leverAmong, leverOf, matchOf, traitsOf, traitsSeen } from './traits';
-import type { Ability, Bond, Day, Id, Note, NoteKind, Tie, TraitId, World } from './types';
+import type { Ability, Bond, Company, Day, Id, Note, NoteKind, Tie, TraitId, World } from './types';
 import { addWorkNews } from './workIds';
 
 /** How many people the player keeps in mind (how many keep the player is `BondParams.people`), and how much of each. */
@@ -106,13 +106,19 @@ function tidyNotes(w: World, bond: Bond): void {
   }
 }
 
+/** Whether what somebody holds against the player is enough for a quarrel: something so serious that it would do alone, or more than one thing. */
+function isQuarrel(w: World, { notes }: Bond, by: Minds): boolean {
+  const against = notes.filter((one) => leftOf(w, one, by) < 0);
+  return against.length > 1 || against.some(([, , weight]) => weight <= w.pack.params.bonds.ties.rivalAt);
+}
+
 /**
  * `from` keeps in mind something that `to` has done to them or for them today, in the company if there is one. Nothing if either is no
  * person of this world, or no longer alive. Whoever has it about the player, or of whom the player has it, has met them. The same thing done again
- * counts for less each time, for as long as they have the others in mind. An `event` weighs what the life card it comes from says, whole. Whoever thinks
- * very badly of the player after something against them becomes a rival.
+ * counts for less each time, for as long as they have the others in mind. An `event` weighs what the life card it comes from says, whole; `part` is how much of
+ * the usual weight it has, 1 if not said. Whoever thinks very badly of the player becomes a rival, if it is for something serious or for more than one thing.
  */
-export function note(w: World, from: Id, to: Id, kind: NoteKind, companyId?: Id, event?: { weight: number; cardId: string }): void {
+export function note(w: World, from: Id, to: Id, kind: NoteKind, companyId?: Id, event?: { weight: number; cardId: string }, part = 1): void {
   const { weights, again, ties } = w.pack.params.bonds;
   if ((event?.weight ?? weights[kind]) === 0 || from === to || !isThere(w, from) || !isThere(w, to) || !countIn(w)) return;
   if (from === w.playerId) meet(w, to);
@@ -123,11 +129,11 @@ export function note(w: World, from: Id, to: Id, kind: NoteKind, companyId?: Id,
   const plain = plainMinds(w, to);
   const had = bond.notes.reduce((sum, one) => sum + (one[0] === kind ? leftOf(w, one, plain) : 0), 0);
   // Each time a part of the one before: as much as is missing to what they would add up to for ever.
-  const weight = event?.weight ?? Math.round(weights[kind] - had * (1 - again));
+  const weight = event?.weight ?? Math.round(part * (weights[kind] - had * (1 - again)));
   if (weight === 0 || (event === undefined && Math.sign(weight) !== Math.sign(weights[kind]))) return;
   bond.notes.push([kind, w.day, weight, companyId ?? null, ...(event === undefined ? [] : [event.cardId])] as Note);
   tidyNotes(w, bond);
-  if (to === w.playerId && weight < 0 && bond.tie !== 'rival' && opinionOf(w, from, to) <= ties.rivalAt) setTie(w, from, 'rival', 'affront');
+  if (to === w.playerId && weight < 0 && bond.tie !== 'rival' && isQuarrel(w, bond, plain) && opinionOf(w, from, to) <= ties.rivalAt) setTie(w, from, 'rival', 'affront');
 }
 
 // ---- What comes of them
@@ -202,18 +208,55 @@ export function seenOpinion(w: World, personId: Id): Opinion | null {
   return opinionWith(w, personId, me, minds(w, traitsSeen(w, me, personId).known, traitsOf(w, me)));
 }
 
+/** How inclinations count now: all of them; as far as the player can tell (`foreseen`); or not at all (`unmoved`). */
+let counted: 'whole' | 'seen' | 'none' = 'whole';
+
+function counting<T>(how: typeof counted, work: () => T): T {
+  const before = counted;
+  counted = before === 'none' ? before : how;
+  try {
+    return work();
+  } finally {
+    counted = before;
+  }
+}
+
+/**
+ * Works something out as the player can expect it: whatever tells beforehand what others will do, who would come and for how much, counts of an opinion only what
+ * they can see of it (R178). What then happens may be otherwise.
+ */
+export const foreseen = <T>(work: () => T): T => counting('seen', work);
+/** Works something out as if nobody were inclined towards the player one way or the other: what that has moved is the difference (sways.ts). */
+export const unmoved = <T>(work: () => T): T => counting('none', work);
+
+/** The two parts of the inclination of somebody towards the player, already weighed one against the other. */
+function tiltWith(w: World, holderId: Id, thinks: number): { opinion: number; awe: number } {
+  const { opinion, awe, aweStars } = w.pack.params.bonds.tilt;
+  const who = w.companies[holderId]?.ceoId ?? holderId;
+  const above = who === w.playerId ? 0 : fameStars(fameOf(w, w.playerId)) - fameStars(fameOf(w, who));
+  return { opinion: opinion * thinks / MOST_WEIGHT, awe: awe * Math.max(0, Math.min(1, above / aweStars)) };
+}
+
+/** The same as far as the player can tell; nothing where relations count for nothing. */
+export const seenTilt = (w: World, holderId: Id): { opinion: number; awe: number } =>
+  (countIn(w) ? tiltWith(w, holderId, seenOpinion(w, holderId)?.value ?? 0) : { opinion: 0, awe: 0 });
+
 /**
  * How inclined somebody is towards the player, -1..1: what they think of them, and how much more famous the player is. For who has never met them, for a company (by who
  * leads it) and for a fund only the second. 0 towards anybody else, and where relations count for nothing. Never to be shown.
  */
 export function tiltOf(w: World, holderId: Id, towards: Id): number {
   const { playerId } = w;
-  if (playerId === null || towards !== playerId || holderId === playerId || !countIn(w)) return 0;
-  const { opinion, awe, aweStars } = w.pack.params.bonds.tilt;
-  const who = w.companies[holderId]?.ceoId ?? holderId;
-  const above = who === playerId ? 0 : fameStars(fameOf(w, playerId)) - fameStars(fameOf(w, who));
-  return opinion * opinionOf(w, holderId, playerId) / MOST_WEIGHT + awe * Math.max(0, Math.min(1, above / aweStars));
+  if (playerId === null || towards !== playerId || holderId === playerId || counted === 'none' || !countIn(w)) return 0;
+  const { opinion, awe } = counted === 'seen' ? seenTilt(w, holderId) : tiltWith(w, holderId, opinionOf(w, holderId, playerId));
+  return opinion + awe;
 }
+
+/** Whether who comes to work there comes to the player: they lead the company, or founded it. */
+export const isPlayersTeam = (w: World, c: Company): boolean => w.playerId !== null && (c.ceoId === w.playerId || w.player?.founded?.[c.id] !== undefined);
+
+/** How inclined somebody is to work for the player, -1..1, as far as the player can tell: who would come, and for how much, is told beforehand. */
+export const likingSeen = (w: World, personId: Id): number => (w.playerId === null ? 0 : foreseen(() => tiltOf(w, personId, w.playerId!)));
 
 /**
  * What that inclination adds to one of the things it moves (`BondParams.moves`), in the company. Towards anybody but the player nobody's opinion is kept: there who is

@@ -8,6 +8,7 @@ import type { InsidePicture } from './inside';
 import type { JobPreview, MoneySeen } from './jobs';
 import type { AbilityView } from './knowledge';
 import type { Gesture } from './gestures';
+import type { SwayWhat } from './sways';
 import type { LifeTheme } from './lifeCatalogue';
 import type { Look } from './looks';
 import type { MoneyMonths } from './moneyAhead';
@@ -784,9 +785,16 @@ export interface NewsView {
   /** Of what is about the life of the player, whom it is about, as its words need them (`lifeCardText`); null for nobody. Absent for the rest. */
   about?: LifePerson | null;
   concernsPlayer: boolean;
+  /** Whose liking for the player, or awe of them, has changed how it went, and what (see sways.ts). Only if it did. */
+  sways?: SwayView[];
 }
 
 /** Somebody as the words of a life card need them. */
+/** Somebody whose liking for the player, or awe of them, counts: a person, a fund or a company. `helped`: in favour of the player. */
+export interface LeanView { who: { id: Id; name: string; isPerson: boolean }; way: 'helped' | 'hurt'; why: 'opinion' | 'awe' }
+
+export interface SwayView extends LeanView { what: SwayWhat }
+
 export interface LifePerson { id: Id; firstName: string; lastName: string; sex: 'm' | 'f' }
 
 export interface OfferView {
@@ -1001,6 +1009,13 @@ export interface MotionView {
   heads: { yes: number; no: number } | null;
   /** Seats that vote in the observer's right, their own and those of whoever sits for them; 0 in the assembly. */
   myVotes: number;
+  /**
+   * Who is likely to be led by what they think of the player, or by how famous the player is, for or against them, as far as the player can tell: while it is open, of
+   * those who have not voted, the most inclined first. Only of what the player asks for or is about.
+   */
+  leanings?: LeanView[];
+  /** Who has voted otherwise than they would have, for the same reasons. Only if there is somebody. */
+  leans?: LeanView[];
   /**
    * How each director has voted so far, in the order of the seats: only while the item
    * is open and only for an observer with a seat there; null otherwise.

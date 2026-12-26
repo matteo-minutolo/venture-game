@@ -588,6 +588,16 @@ export interface Motion {
    * pending it still keeps them from trading, as it does who has stayed. Absent otherwise.
    */
   playerSaw?: true;
+  /** On what the player asked for, or on the player: who has voted otherwise than they would have, for what they think of them. Absent if nobody. */
+  leans?: Lean[];
+}
+
+/** That somebody was inclined towards the player, or against them, enough to change something (see sways.ts); `who` may be a fund or a company. */
+export interface Lean {
+  who: Id;
+  way: 'helped' | 'hurt';
+  /** What they think of the player, or how much more famous the player is. */
+  why: 'opinion' | 'awe';
 }
 
 /** The count on the day a motion closed, which later trades do not change; in shares. */

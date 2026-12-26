@@ -16,12 +16,16 @@ import { starsAbove } from './knowledge';
 import { balance, newId } from './ledger';
 import { addNews } from './news';
 import { cancelBid } from './pending';
-import { dealsOf, lockedShares, playerOf, saleBlock, sellPrivate } from './playerBooks';
+import { buyersPart, dealsOf, lockedShares, playerOf, saleBlock, sellPrivate } from './playerBooks';
 import { chance, hash01, pick, rand } from './rng';
+import { addSways, swayOf } from './sways';
 import { leverOf } from './traits';
 import { WORLD } from './types';
 import type { Bid, Cents, Company, ErrorCode, Id, InvestorProfile, PlayerState, World } from './types';
 import { companyOf } from './util';
+
+/** The least part of the price that is worth telling, if it comes from what the buyer thinks of the player. */
+const WORTH_TELLING = 0.02;
 
 /** What everybody sees of the company and of its CEO, in stars above the average. */
 function publicStarsAbove(w: World, c: Company): number {
@@ -60,15 +64,17 @@ function maybeBid(w: World, player: Id, state: PlayerState, c: Company): void {
   const { holderId: buyerId, ticketMin, ticketMax } = pick(w, bidders);
   // Whoever deals better gets a part of the band for themself; nobody pays more than they think the shares go for.
   const dealt = dealsOf(w, player, c.id) - leverOf(w, buyerId, 'bargain', c.id, true);
-  const part = Math.min(1, low + (rand(w) + dealt) * (high - low));
+  const usual = Math.min(1, low + (rand(w) + dealt) * (high - low));
+  const part = () => buyersPart(w, player, buyerId, usual);
   const size = rand(w);
   const going = aiEstimateValue(w, buyerId, c.id) / c.sharesOutstanding;
-  const pricePerShare = Math.floor(part * going);
+  const pricePerShare = Math.floor(part() * going);
   if (pricePerShare < 1) return;
   const most = Math.min(ticketMax, balance(w, buyerId));
   const ticket = ticketMin + Math.floor(size * (most - ticketMin + 1));
   const shares = Math.min(sellable(w, player, c), Math.floor(ticket / pricePerShare));
   putBid(w, state, c, buyerId, shares, pricePerShare);
+  if (shares >= 1) addSways(w, 'bidReceived', c.id, swayOf(w, 'price', buyerId, part, WORTH_TELLING));
 }
 
 /** Tells the player of a bid, if it is for any shares. */

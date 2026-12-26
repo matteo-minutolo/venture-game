@@ -3,6 +3,7 @@
  * sell, what the company counts for, and its end. All that is a founder's own is here; for the rest a founded
  * company lives by the rules of the others. Nothing here takes a number from the generator of the world.
  */
+import { likingSeen } from './bonds';
 import { abilityOf, averageAbility } from './abilities';
 import { syncBoard } from './board';
 import { addMonths, monthsBetween, ymd } from './calendar';
@@ -235,7 +236,7 @@ function asks(w: World, rules: FounderParams, personId: Id, looks: number): Lead
   // Pay and shares, 0..1 each within what the pack allows, come to twice that.
   const [least, most] = [Math.max(0, 2 * looks - 1), Math.min(1, 2 * looks)];
   const pay = least + (most - least) * hash01(w.seed, personId, LEANING_DRAW);
-  const wants = 1 + publicLever(w, personId, 'greed', null, true);
+  const wants = (1 + publicLever(w, personId, 'greed', null, true)) * (1 - w.pack.params.bonds.moves.pay * likingSeen(w, personId));
   const payM = Math.round((payLeast + pay * (payMost - payLeast)) * wants / PAY_STEP) * PAY_STEP;
   return {
     personId,
@@ -262,7 +263,7 @@ export function leadersFor(w: World, playerId: Id, sectorId: string): LeadOffer[
     .map((id) => ({ id, at: hash01(w.seed, LEADER_DRAW, index, 12 * y + m, id) }))
     .sort((a, b) => a.at - b.at || a.id - b.id)
     .slice(0, candidatesPerSearch)
-    .filter(({ id }) => standingFor(w, id, 'ceo') <= reach)
+    .filter(({ id }) => standingFor(w, id, 'ceo') <= reach + w.pack.params.bonds.moves.reach * likingSeen(w, id))
     .map(({ id }) => {
       const { low, high } = abilityStars(w, playerId, id, 'lead');
       return { id, looks: ((low + high) / 2 - 1) / 4 };

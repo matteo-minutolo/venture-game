@@ -266,7 +266,7 @@ function checkMotions(w: World, report: Report): void {
 
 /** What waits for the player must really be waiting (see `Attention`). */
 function checkAttention(w: World, report: Report): void {
-  const { autoPauseOnDecision, pauseThreshold, pauseOnOffers } = w.settings;
+  const { autoPauseOnDecision, pauseThreshold, pauseOnOffers, pauseOnLife } = w.settings;
   if (typeof autoPauseOnDecision !== 'boolean') {
     report(`settings: autoPauseOnDecision is ${String(autoPauseOnDecision)}`);
   }
@@ -275,6 +275,7 @@ function checkAttention(w: World, report: Report): void {
     report(`settings: pauseThreshold is ${String(pauseThreshold)}`);
   }
   if (pauseOnOffers !== undefined && typeof pauseOnOffers !== 'boolean') report(`settings: pauseOnOffers is ${String(pauseOnOffers)}`);
+  if (pauseOnLife !== undefined && typeof pauseOnLife !== 'boolean') report(`settings: pauseOnLife is ${String(pauseOnLife)}`);
   const { motionIds, bidIds } = w.attention;
   const bids = Object.keys(w.player?.bids ?? {}).map(Number);
   if (!Array.isArray(bidIds) || bidIds.length !== bids.length || bidIds.some((id, i) => id !== bids[i])) {

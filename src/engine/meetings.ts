@@ -12,7 +12,7 @@ import { fameOf } from './fame';
 import { runwayMonths } from './financials';
 import { promisedPayM } from './founded';
 import {
-  addBacker, aiVote, deferItem, holderFavours, isCandidacy, isConflicted, isDecidingExit, isFairPrice, isInTrouble, needsMoney, openMotion, readinessFor, pendingMotions,
+  addBacker, aiVote, deferItem, fameFavour, favourOf, holderFavours, isCandidacy, isConflicted, isDecidingExit, isFairPrice, isInTrouble, isPlayersWish, needsMoney, openMotion, readinessFor, pendingMotions,
   poorIsEnough,
 } from './governance';
 import { abilityStars, averagePersonStars } from './knowledge';
@@ -84,16 +84,21 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
   const { board } = w.pack.params.team;
   // What a CEO asks for, as the player does: those run by the game leave it to their board.
   const isAsked = m.proposerId !== null && m.proposerId === c.ceoId;
+  /** Whoever the seat is held for judges, and with what they think of the player. */
+  const voter = seat.holderId ?? directorId;
+  const { judgment, vote: aLittle } = w.pack.params.bonds.moves;
+  const favour = () => judgment * favourOf(w, c, m, voter);
   switch (m.kind) {
     case 'course':
-      return answer(COURSES[m.payload.course!] === wantedCourse(w, c) || (isAsked && trustsCeo(w, c, directorId)));
+      return answer(COURSES[m.payload.course!] === wantedCourse(w, c) || (isAsked && trustsCeo(w, c, directorId, favour())));
     case 'ceoPay':
-      return answer(!isAsked || m.payload.payM! <= salaryFor(w, c, c.ceoId, 'ceo') || canBeGenerous(w, c));
+      return answer(!isAsked || m.payload.payM! <= salaryFor(w, c, c.ceoId, 'ceo') * (1 + aLittle * Math.max(0, favourOf(w, c, m, voter))) || canBeGenerous(w, c));
     case 'electChair': {
       const candidate = m.payload.personId!;
       // Whoever stands for an empty chair is weighed against who the game would have put there.
       const chair = c.board?.chairId ?? (isCandidacy(m) ? chairCandidate(w, c) : null);
-      return answer(fameOf(w, candidate) >= fameOf(w, chair ?? candidate));
+      // With nobody else for the chair there is nothing to weigh.
+      return answer(chair === null || chair === candidate || fameOf(w, candidate) + fameFavour(w, c, m, voter) >= fameOf(w, chair));
     }
     case 'acquire':
       // Asked for by the player, whoever leads now: the offer is on what they think it is worth.
@@ -101,9 +106,9 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
       return answer(canStillOffer(w, c.id, m.payload.targetId!, m.payload.premiumPermille!));
     case 'replaceCeo':
       if (directorId === c.ceoId || seat.holderId === c.ceoId) return 'no';
-      if (isMuchBetter(w, c, m.payload.successorId, seat.holderId ?? directorId)) return 'yes';
+      if (isMuchBetter(w, c, m, voter)) return 'yes';
       if (seat.holderId !== null) return answer(holderFavours(w, c, m, seat.holderId));
-      return answer(mid(abilityStars(w, directorId, c.ceoId, 'lead')) < board.poorCeoStars && poorIsEnough(w, c));
+      return answer(mid(abilityStars(w, directorId, c.ceoId, 'lead')) - favour() < board.poorCeoStars && poorIsEnough(w, c));
     case 'capitalIncrease':
       if (seat.holderId !== null) return answer(holderFavours(w, c, m, seat.holderId));
       return answer(needsMoney(w, c, directorId, m.proposerId) && isFairPrice(w, c, m, directorId));
@@ -120,15 +125,10 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
   }
 }
 
-/** Whether the player has put the item on the table, or asked for it when it was there already: a change of course only if for the same. */
-function isPlayersWish({ proposerId, asked, payload }: Motion, player: Id): boolean {
-  return proposerId === player || (asked !== undefined && (asked.course === undefined || asked.course === payload.course));
-}
-
 /** Whether the director lets whoever leads the company choose its course: a CEO who looks no worse than most, of a company that is well. */
-function trustsCeo(w: World, c: Company, directorId: Id): boolean {
+function trustsCeo(w: World, c: Company, directorId: Id, favour: number): boolean {
   return !isInTrouble(w, c) && runwayMonths(w, c) >= w.pack.params.team.courseCashMonths
-    && mid(abilityStars(w, directorId, c.ceoId, 'lead')) >= averagePersonStars(w);
+    && mid(abilityStars(w, directorId, c.ceoId, 'lead')) + favour >= averagePersonStars(w);
 }
 
 /** Whether the company can pay its CEO more than the post does: it is well, and could afford one more at its top. */
@@ -150,10 +150,11 @@ function isGoodPurchase(w: World, m: Motion, directorId: Id): boolean {
  * than who leads the company that they would have the change even in good times. Who is
  * named themself looks as everybody does: what they think of themself would tell too much.
  */
-function isMuchBetter(w: World, c: Company, successorId: Id | undefined, eyes: Id): boolean {
+function isMuchBetter(w: World, c: Company, m: Motion, eyes: Id): boolean {
+  const { successorId } = m.payload;
   if (successorId === undefined || w.persons[successorId]?.deathDay !== null) return false;
   const looks = (personId: Id) => mid(abilityStars(w, eyes === successorId ? WORLD : eyes, personId, 'lead'));
-  return looks(successorId) >= looks(c.ceoId) + w.pack.params.team.board.betterCeoStars;
+  return looks(successorId) + w.pack.params.bonds.moves.judgment * favourOf(w, c, m, eyes) >= looks(c.ceoId) + w.pack.params.team.board.betterCeoStars;
 }
 
 /** The directors run by the game who would vote for the item: they ask for it, if its Chair would put it off. Ascending. */

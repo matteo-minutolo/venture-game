@@ -1,4 +1,5 @@
 /** Investors run by the game: how they value companies, what they commit, where their money comes from. */
+import { tiltOf } from './bonds';
 import { leadFame } from './fame';
 import { isByIdea } from './ideaWorth';
 import { estimate, starsAbove } from './knowledge';
@@ -270,7 +271,9 @@ export function chooseTicket(
   if (held === 0 && least > 0 && !suits(profile, company)) return null;
 
   const { margin } = w.pack.params.model.investing;
-  const hurdle = round.pricePerShare * (1 + margin * choosiness);
+  // What they want on top is a little less, or a little more, by how they are inclined towards a player who leads it; never less than nothing.
+  const liking = company.ceoId === w.playerId ? w.pack.params.bonds.moves.rounds * tiltOf(w, holderId, w.playerId) : 0;
+  const hurdle = round.pricePerShare * (1 + (liking === 0 ? margin * choosiness : Math.max(0, margin * choosiness - liking)));
   // The price of a company valued for its idea was set by what investors would pay (`firstMoney`), above what its shares go for.
   if (!isByIdea(w, company) && appraiseShare(w, holderId, company, known, fame) <= hurdle) return null;
 

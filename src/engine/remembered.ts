@@ -4,6 +4,7 @@
  */
 import { note } from './bonds';
 import { holdersOf, isFounder } from './captable';
+import { isInTrouble } from './governance';
 import { balance } from './ledger';
 import { mineIs } from './red';
 import type { Cents, Company, Id, Motion, World } from './types';
@@ -14,6 +15,8 @@ const FAR = 0.3;
 const DEAL_PART = 10;
 /** The least part of a company, 1 / this, for which losing it hurts. */
 const LOSS_PART = 100;
+/** What being sent away for a reason weighs, as a part of being sent away for none. */
+const WITH_CAUSE = 0.4;
 /** The least that somebody calls having made money. */
 const LEAST_GAIN = 100_000_00;
 
@@ -34,15 +37,29 @@ export function noteVote(w: World, m: Motion): void {
   note(w, m.proposerId, w.playerId!, vote === 'yes' ? 'votedWith' : 'votedAgainst', m.companyId);
 }
 
-/** A company has voted to change who leads it, or an independent director: who loses the place, and for its founder that is the company, and who has it. */
+/** A company has voted who is to lead it, or to have or remove an independent director: who has the place, or loses it, remembers. Nobody is removed for nothing by others who judge them: it is for how they did. */
 export function noteChange(w: World, m: Motion, c: Company, who: Id | null, how: 'comes' | 'goes'): void {
   if (who === null || !isPlayersDoing(w, m)) return;
-  note(w, who, w.playerId!, how === 'comes' ? 'hired' : isFounder(w, c, who) ? 'pushedOut' : 'dismissed', c.id);
+  note(w, who, w.playerId!, how === 'comes' ? 'hired' : 'dismissed', c.id);
 }
 
-/** Somebody comes to work at the top of a company, or is sent away: it is the doing of who leads it. */
-export function noteStaff(w: World, c: Company, who: Id, how: 'hired' | 'dismissed'): void {
-  if (w.playerId !== null && c.ceoId === w.playerId) note(w, who, w.playerId, how, c.id);
+/**
+ * Who leads the company is about to go, voted out: they remember it on the day they do, which may be some time after the vote, if it was the doing of the player. For its
+ * founder that is losing the company; for anybody else it is much less where the company is in trouble, which is a reason.
+ */
+export function noteOusted(w: World, c: Company): void {
+  const id = [...w.motionIds].reverse().find((one) => {
+    const { kind, companyId, status, payload } = w.motions[one]!;
+    return kind === 'replaceCeo' && companyId === c.id && status === 'passed' && payload.ceoId === c.ceoId;
+  });
+  if (id === undefined || !isPlayersDoing(w, w.motions[id]!)) return;
+  if (isFounder(w, c, c.ceoId)) note(w, c.ceoId, w.playerId!, 'pushedOut', c.id);
+  else note(w, c.ceoId, w.playerId!, 'dismissed', c.id, undefined, isInTrouble(w, c) ? WITH_CAUSE : 1);
+}
+
+/** Somebody comes to work at the top of a company, or is sent away: it is the doing of who leads it. Being sent away weighs much less on who did poorly, as anybody there could see (`withCause`). */
+export function noteStaff(w: World, c: Company, who: Id, how: 'hired' | 'dismissed', withCause = false): void {
+  if (w.playerId !== null && c.ceoId === w.playerId) note(w, who, w.playerId, how, c.id, undefined, withCause ? WITH_CAUSE : 1);
 }
 
 /**

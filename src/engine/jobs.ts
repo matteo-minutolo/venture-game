@@ -20,6 +20,9 @@ import { abilityStars, estimate, eyesOn } from './knowledge';
 import { EXEC_AREAS, operativePayM, salaryFor } from './pay';
 import { giveBackShares, playerOf, postData, reportPostLost, taxOn, tellOfWork, unvested } from './playerBooks';
 import { hash01 } from './rng';
+import { swayOf, swaysIn } from './sways';
+import type { Sway } from './sways';
+import { tiltOf } from './bonds';
 import { attentionCost, attentionOf, focusOf, holdsPost, rolesOf, seatOf, weighsOn } from './roles';
 import {
   appointCeo, candidatesFor, chooserOf, giveShares, hireExec, inCrisis, partOffered, postsToFill, standingFor, vacate, withinReach,
@@ -142,11 +145,19 @@ function worthOf(w: World, eyes: Id, personId: Id, post: ExecArea | 'ceo' | 'dir
  * than anybody can is worth less to whoever would hire them.
  */
 function isPreferred(w: World, c: Company, playerId: Id, ref: PostRef): boolean {
+  const liking = w.pack.params.bonds.moves.offers * tiltOf(w, whoTakes(w, c, ref), playerId);
   const post = nameOf(ref);
   const chooser = post === 'ceo' ? chooserOf(w, c) : post === 'director' ? WORLD : c.ceoId;
   const theirs = worthOf(w, holdsPost(w, playerId, c.id) ? chooser : WORLD, playerId, post, jobPreview(w, playerId, ref).focusAfter);
-  return candidatesFor(w, c, post, chooser).every((id) => theirs >= worthOf(w, chooser, id, post));
+  return candidatesFor(w, c, post, chooser).every((id) => theirs + liking >= worthOf(w, chooser, id, post));
 }
+
+/** Whose liking for the player counts for that post: who chooses who is to lead, who leads for their team, who chairs the board, or leads the company, for a seat. */
+const whoTakes = (w: World, c: Company, { kind }: PostRef): Id => (kind === 'ceo' ? chooserOf(w, c) : kind === 'cLevel' ? c.ceoId : c.board?.chairId ?? c.ceoId);
+
+/** Whether what they think of the player is why the company takes them, or does not. */
+const jobSways = (w: World, c: Company, playerId: Id, ref: PostRef, what: 'offer' | 'answer'): Sway[] =>
+  swayOf(w, what, whoTakes(w, c, ref), () => (isPreferred(w, c, playerId, ref) ? 1 : 0));
 
 /** How many offers a year reach the player, for how well known they are; 0 if this world makes none. */
 function offersAYear(w: World, playerId: Id): number {
@@ -221,7 +232,7 @@ export function incomeM(w: World, playerId: Id): { gross: Cents; net: Cents; gen
   return { gross, net, generic: isPaid ? null : (playerOf(w)?.state.salaryM ?? 0) };
 }
 
-function openOffer(w: World, c: Company, { id: playerId, state }: Player, ref: PostRef, why: JobOffer['why']): void {
+function openOffer(w: World, c: Company, { id: playerId, state }: Player, ref: PostRef, why: JobOffer['why'], sways: Sway[] = []): void {
   const { kind, area } = ref;
   const payM = payFor(w, c, playerId, ref);
   const id = newWorkId(w);
@@ -231,7 +242,7 @@ function openOffer(w: World, c: Company, { id: playerId, state }: Player, ref: P
     sharesPart: kind === 'cLevel' ? partOffered(w, c, luck(DRAW.grant), luck(DRAW.grantSize)) : 0,
     openedDay: w.day, expiresDay: w.day + w.pack.params.jobs.offerDays, why,
   };
-  tellOfWork(w, 'jobOffered', c.id, { ...postData(ref), payM, offerId: id });
+  tellOfWork(w, 'jobOffered', c.id, { ...postData(ref), payM, offerId: id, ...swaysIn(sways) });
 }
 
 /** Takes the offer away and tells the player why. Whoever was only waiting for their answer to leave the head of the company goes. */
@@ -291,6 +302,7 @@ function give(w: World, c: Company, playerId: Id, { kind, area }: PostRef, payM:
 function answer(w: World, c: Company, player: Player, application: Application, no: RefusalWhy | null, how: LeaveHow = 'resigned'): void {
   tellOfWork(w, 'applicationAnswered', c.id, {
     ...postData(application), outcome: no === null ? 'accepted' : 'refused', ...(no !== null && { reason: no }),
+    ...((no === null || no === 'betterCandidate') && swaysIn(jobSways(w, c, player.id, application, 'answer'))),
   });
   if (no !== null && no !== 'notHiring') {
     application.refused = { day: w.day, why: no };
@@ -384,7 +396,7 @@ export function stepJobsMonth(w: World): void {
     if (c.ceoId === player.id || !mayApproach(w, player, id)) continue;
     const post = openingFor(w, c, player.id);
     if (post === null) continue;
-    openOffer(w, c, player, post, 'vacant');
+    openOffer(w, c, player, post, 'vacant', jobSways(w, c, player.id, post, 'offer'));
     return;
   }
 }
@@ -458,7 +470,7 @@ export function succession(w: World, c: Company, how: LeaveHow): boolean {
   }
   if (!hasRoomForOffers(w, player) || !thinksOfPlayer(w, c, player)) return false;
   if (!mayApproach(w, player, c.id) || !isPreferred(w, c, player.id, post)) return false;
-  openOffer(w, c, player, post, how);
+  openOffer(w, c, player, post, how, jobSways(w, c, player.id, post, 'offer'));
   return true;
 }
 

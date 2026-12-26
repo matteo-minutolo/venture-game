@@ -282,13 +282,17 @@ const MOTION_STATES: readonly Motion['status'][] = ['open', 'passed', 'rejected'
 const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty', 'notNeeded', 'raising', 'cashChanged'];
 
 /** Which body votes a motion, from when, and what a Chair and the directors may have done to it. */
+const isLean = (lean: unknown): boolean => isRecord(lean) && Number.isSafeInteger(lean.who)
+  && ((lean.way === 'helped' && (lean.why === 'opinion' || lean.why === 'awe')) || (lean.way === 'hurt' && lean.why === 'opinion'));
+
 function motionDamage(
   what: string,
   motion: Record<string, unknown>,
   problems: string[],
   numbers: (what: string, record: unknown, fields: string[]) => void,
 ): void {
-  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows, playerSaw } = motion;
+  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows, playerSaw, leans } = motion;
+  if (leans !== undefined && !(Array.isArray(leans) && leans.length > 0 && leans.every(isLean))) problems.push(`${what}.leans: not who was inclined, and which way`);
   if (playerKnows !== undefined && playerKnows !== true) problems.push(`${what}.playerKnows: not true`);
   if (playerSaw !== undefined && playerSaw !== true) problems.push(`${what}.playerSaw: not true`);
   if (asked !== undefined) {

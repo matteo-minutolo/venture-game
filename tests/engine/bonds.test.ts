@@ -9,7 +9,7 @@ import { hash01 } from '../../src/engine/rng';
 import { deserialize, serialize } from '../../src/engine/save';
 import { buryDead } from '../../src/engine/tick';
 import { NOTE_KINDS } from '../../src/engine/types';
-import type { World } from '../../src/engine/types';
+import type { NoteKind, World } from '../../src/engine/types';
 import { personView } from '../../src/engine/views';
 import { mkPerson, smallWorld, withPlayer } from './helpers';
 
@@ -289,14 +289,18 @@ describe('how inclined they are', () => {
 describe('ties', () => {
   const told = (w: World) => w.news.filter(({ kind }) => kind === 'tieChanged').map(({ data }) => `${data.tie} ${data.how} ${data.why}`);
 
-  it('who is much offended becomes a rival, once', () => {
-    const { w, me, other } = scene();
-    w.persons[me]!.traits = ['avido'];
-    w.persons[other]!.traits = [];
-    note(w, other, me, 'dismissed');
-    expect(tieWith(w, other)?.tie).toBe('rival');
-    note(w, other, me, 'pushedOut');
-    expect(told(w)).toEqual(['rival made affront']);
+  it('who is much offended becomes a rival, once: by one serious thing, or by more than one', () => {
+    const after = (...kinds: NoteKind[]) => {
+      const { w, me, other } = scene();
+      w.persons[me]!.traits = ['avido'];
+      w.persons[other]!.traits = [];
+      for (const kind of kinds) note(w, other, me, kind);
+      return { opinion: opinionOf(w, other, me), told: told(w) };
+    };
+    // Sent away once, by somebody hard to get on with: they think very badly of them, and that is all.
+    expect(after('dismissed')).toEqual({ opinion: -55, told: [] });
+    expect(after('dismissed', 'votedAgainst').told).toEqual(['rival made affront']);
+    expect(after('pushedOut', 'dismissed').told).toEqual(['rival made affront']);
   });
 
   it('a friend who becomes a mentor is a friend all the while, and afterwards', () => {

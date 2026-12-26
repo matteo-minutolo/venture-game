@@ -49,7 +49,7 @@ export const RELATIONS_FOR_OLD_GAMES = {
     people: 300,
     ties: { friendFrom: 60, friendYears: 2, rivalAt: -50, mentorFrom: 30, mentorStars: 1, mentorHelp: 0.25, pupilYears: 10 },
     tilt: { opinion: 0.7, awe: 0.3, aweStars: 3 },
-    moves: { vote: 0.1, judgment: 0.5, premium: 0.5, reach: 0.08, pay: 0.08, offers: 0.5, rounds: 0.15, resign: 0.25 },
+    moves: { vote: 0.3, judgment: 1, premium: 0.5, reach: 0.08, pay: 0.08, offers: 0.5, rounds: 0.15, resign: 0.25 },
     gestures: {
       aMonth: 2,
       restMonths: 6,

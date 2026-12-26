@@ -27,8 +27,11 @@ import { tradeListed } from './listed';
 import { addNews } from './news';
 import { wasPaidToday } from './pay';
 import { cancelListing, cancelOffer } from './pending';
+import { addSways, swayOf } from './sways';
+import { tiltOf } from './bonds';
 import { createPerson } from './people';
 import {
+  buyersPart,
   dealsOf, onPlayerPurchase, playerEscrow, playerOf, playerShortfall, saleBlock, sellPrivate,
 } from './playerBooks';
 import { hash01 } from './rng';
@@ -251,7 +254,9 @@ function sellerAccepts(w: World, offer: BuyOffer): boolean {
   const { min, max } = SELLER_PREMIUM;
   // Whoever deals better gets a part of it for themself, the seller or the player, and so does the player who takes their time; never below what the seller thinks the shares are worth.
   const dealt = leverOf(w, sellerId, 'bargain', companyId, true) - (w.playerId === null ? 0 : dealsOf(w, w.playerId, companyId));
-  const premium = Math.max(0, min + (max - min) * (hash01(w.seed, sellerId, PREMIUM_SALT) + dealt));
+  const usual = Math.max(0, min + (max - min) * (hash01(w.seed, sellerId, PREMIUM_SALT) + dealt));
+  // For who thinks well of the player as little as half of it will do, who does not wants up to half as much again.
+  const premium = usual * (1 - (w.playerId === null ? 0 : w.pack.params.bonds.moves.premium * tiltOf(w, sellerId, w.playerId)));
   const estimated = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;
   return pricePerShare >= estimated * (1 + premium);
 }
@@ -268,11 +273,13 @@ function resolveOffer(
   }
   const { id, companyId, sellerId, shares, pricePerShare } = offer;
   const accepts = sellerAccepts(w, offer);
+  const sways = swayOf(w, 'price', sellerId, () => (sellerAccepts(w, offer) ? 1 : 0));
   const company = companyOf(w, companyId);
   const estimate = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;
   noteDeal(w, company, sellerId, { shares, had: company.shares[sellerId] ?? 0, pricePerShare, estimate }, 'buys', accepts);
   if (!accepts) {
     cancelOffer(w, offer, 'refused');
+    addSways(w, 'pendingCancelled', companyId, sways);
     return;
   }
   const amount = shares * pricePerShare;
@@ -283,6 +290,7 @@ function resolveOffer(
   onPlayerPurchase(w, player, companyId, amount);
   transferShares(w, companyId, sellerId, player, shares);
   reportTrade(w, companyId, 'buy', shares, pricePerShare);
+  addSways(w, 'playerTrade', companyId, sways);
   // A seat follows the stake at once.
   syncBoard(w, companyOf(w, companyId));
 }
@@ -332,12 +340,13 @@ function sellListings(w: World, { id: player, state }: { id: Id; state: PlayerSt
     }
     const company = companyOf(w, companyId);
     const amount = shares * pricePerShare;
+    const pays = (holderId: Id) =>
+      buyersPart(w, player, holderId, listingBuyerDiscount) * aiEstimateValue(w, holderId, companyId) / company.sharesOutstanding >= pricePerShare;
     const buyer = isByIdea(w, company) ? buyersOfIdea(w, company, listingBuyerDiscount).find(({ amountMost, value }) =>
       amount <= amountMost && pricePerShare * company.sharesOutstanding <= value) : viewersOf(w, company).find(({ holderId, ticketMax }) => {
       const alreadySpent = spent[`${holderId}:${companyId}`] ?? 0;
       if (amount > Math.min(balance(w, holderId), ticketMax - alreadySpent)) return false;
-      const estimated = aiEstimateValue(w, holderId, companyId) / company.sharesOutstanding;
-      return listingBuyerDiscount * estimated >= pricePerShare;
+      return pays(holderId);
     });
     if (buyer === undefined) continue;
     const key = `${buyer.holderId}:${companyId}`;
@@ -345,8 +354,11 @@ function sellListings(w: World, { id: player, state }: { id: Id; state: PlayerSt
     delete state.listings[id];
     const estimate = aiEstimateValue(w, buyer.holderId, companyId) / company.sharesOutstanding;
     noteDeal(w, company, buyer.holderId, { shares, had: (company.shares[buyer.holderId] ?? 0) + shares, pricePerShare, estimate }, 'sells', true);
+    // Before the shares are theirs, which would let them see more of the company.
+    const sways = swayOf(w, 'price', buyer.holderId, () => (pays(buyer.holderId) ? 1 : 0));
     sellPrivate(w, companyId, buyer.holderId, shares, pricePerShare);
     reportTrade(w, companyId, 'sell', shares, pricePerShare);
+    if (!isByIdea(w, company)) addSways(w, 'playerTrade', companyId, sways);
     syncBoard(w, company);
   }
 }

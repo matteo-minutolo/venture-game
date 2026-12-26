@@ -71,6 +71,20 @@ describe('a post', () => {
     expect(kept(w, ada).filter((kind) => kind !== 'gaveShares')).toEqual(['hired']);
   });
 
+  it('taken for how badly they did it weighs much less than for no reason', () => {
+    const weight = (skill: number) => {
+      const { w, me } = scene();
+      const c = mkCompany(w);
+      issueShares(w, c.id, me, 1_000);
+      appointCeo(w, c, me, 'retired');
+      const { id } = mkPerson(w, { skill });
+      hireExec(w, c, 'finance', id, false);
+      vacate(w, c, 'finance', 'dismissed');
+      return w.bonds[id]![0]!.notes.find(([kind]) => kind === 'dismissed')![2];
+    };
+    expect([weight(0.02), weight(0.9)]).toEqual([-14, -35]);
+  });
+
   it('at the top of a company goes to one and is taken from another by a vote that the player asked for', () => {
     for (const isFounder of [true, false]) {
       const { w, me } = scene(smallWorld(760, 0.02));

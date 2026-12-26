@@ -208,7 +208,9 @@ describe('in what they vote', () => {
         upTo(() => holderFavours(w, c, m, voter), () => { transfer(w, WORLD, c.id, 1_000_00, 'seed'); cash += 1_000_00; });
         return cash / 100_000_00;
       };
-      bothWays([months(100), months(-100), months(0)], params.roundRunwayTriggerMonths * vote * tilt.opinion, 1);
+      // Who does not think well of them asks for no less: a company is not left without money for that (R175).
+      expect(months(100) - months(0)).toBeCloseTo(params.roundRunwayTriggerMonths * vote * tilt.opinion, 1);
+      expect(months(-100)).toBe(months(0));
     });
 
     it('in buying another company', () => {

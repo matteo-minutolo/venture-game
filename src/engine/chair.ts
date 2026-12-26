@@ -1,4 +1,5 @@
 /** What a director who wants to chair a board, and its Chair, may do there. */
+import { foreseen } from './bonds';
 import { resignChair, resignSeat } from './board';
 import { bumpFame } from './fame';
 import { addBacker, castVote, deferItem, deferralBlock, isCandidacy, openMotion, pendingMotions } from './governance';
@@ -80,9 +81,12 @@ function voteInTheirPlace(w: World, c: Company, holderId: Id): void {
   }
 }
 
+/** Who would ask for the item if somebody tried to put it off, as far as can be told: they are told at once, and must not learn by it what somebody thinks of them. */
+const askingFor = (w: World, m: Motion): Id[] => foreseen(() => wouldBack(w, m));
+
 /** Why the person may not put the item off, counting those who would ask for it if they tried; null if they may. */
 function blockFor(w: World, m: Motion, personId: Id): DeferralBlock | null {
-  return deferralBlock(w, m, personId, [...m.backers, ...wouldBack(w, m)]);
+  return deferralBlock(w, m, personId, [...m.backers, ...askingFor(w, m)]);
 }
 
 const errorOf = (block: DeferralBlock): ErrorCode => (block === 'notChair' ? 'notAllowed' : block);
@@ -98,7 +102,7 @@ export function putItemOff(w: World, personId: Id, motionId: Id): CommandResult 
   if (m.body !== 'board') return refuse('notAllowed');
   const block = blockFor(w, m, personId);
   if (block !== null) return refuse(errorOf(block));
-  for (const id of wouldBack(w, m)) addBacker(w, m.id, id);
+  for (const id of askingFor(w, m)) addBacker(w, m.id, id);
   deferItem(w, m.id, personId);
   return OK;
 }

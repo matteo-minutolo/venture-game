@@ -25,7 +25,7 @@ export const OPINION_AGAINST: OpinionView = {
 /** What may be asked of them: one that may, and one for each reason why not. */
 export const GESTURES: GestureView[] = [
   { how: 'time', ability: null, via: null, cost: 300_00, attention: 5, months: 1, likely: 'likely', block: null },
-  { how: 'time', ability: null, via: null, cost: 300_00, attention: 5, months: 1, likely: 'likely', block: 'askedLately' },
+  { how: 'time', ability: null, via: null, cost: 300_00, attention: 5, months: 1, likely: 'likely', block: 'askedLately', againIso: '2030-09-04' },
   { how: 'time', ability: null, via: null, cost: 300_00, attention: 5, months: 1, likely: 'likely', block: 'enoughThisMonth' },
   { how: 'time', ability: null, via: null, cost: 300_00, attention: 5, months: 1, likely: 'open', block: 'insufficientCash' },
   { how: 'peace', ability: null, via: null, cost: 0, attention: 5, months: 1, likely: 'risky', block: 'noQuarrel' },

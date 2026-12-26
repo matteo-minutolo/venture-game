@@ -509,7 +509,9 @@ export type LifeKind =
   | 'born' | 'ceo' | 'led' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'leftSeat' | 'listed' | 'sold' | 'soldOut' | 'bought' | 'takenOver' | 'closed'
   | 'bankrupt' | 'fame' | 'friend' | 'rival' | 'mentor' | 'pupil' | 'died'
   /** Of the player alone: they founded it and led it from the first day; a course finished; a trait that life has given. */
-  | 'foundedLed' | 'studied' | 'trait';
+  | 'foundedLed' | 'studied' | 'trait'
+  /** The same: something that comes once in a life. */
+  | 'event';
 
 /** A fact of a life. The oldest first; once told it stays as it is. */
 export interface LifeLine {
@@ -521,6 +523,8 @@ export interface LifeLine {
   name: string | null;
   /** Of a tie of the player's: with whom, if their card can still be opened. */
   personId?: Id;
+  /** Of an `event`, one of those that come once in a life: the life card, whose title says what it was. */
+  cardId?: string;
   /** The age of who dies, or the stars of fame. */
   n?: number;
   /** Of `left`: which post, where it is known. */
@@ -689,7 +693,8 @@ export interface PositionView {
   buyableToday: number;
   sellableToday: number;
   /** Who can be made an offer for private shares, largest first; empty if listed. */
-  sellers: { holderId: Id; name: string; shares: number }[];
+  /** `isPerson`: who keeps in mind what is done to them. */
+  sellers: { holderId: Id; name: string; shares: number; isPerson?: boolean }[];
   offers: OfferView[];
   listings: ListingView[];
 }
@@ -791,6 +796,10 @@ export interface NewsView {
   data: Record<string, number | string>;
   /** Of what is about the life of the player, whom it is about, as its words need them (`lifeCardText`); null for nobody. Absent for the rest. */
   about?: LifePerson | null;
+  /** Whom it has brought into the life of the player; `id` null if they are no longer remembered. */
+  met?: { id: Id | null; name: string };
+  /** What a choice in their life has changed, if anything. */
+  changed?: LifeChange[];
   concernsPlayer: boolean;
   /** What of it has gone so for a trait of the player, the strongest first, or for what somebody thinks of them (see marks.ts); only if any has. */
   marks?: MarkView[];
@@ -1326,6 +1335,8 @@ export interface LifeOptionView {
   /** What it costs however it ends, or what is lent and for how many months: what is shown is what is paid. */
   money: { how: 'spend' | 'lend'; amount: Cents; months: number | null } | null;
   attention: { points: number; months: number } | null;
+  /** What else it surely does, however it ends, that has a price or cannot be taken back; how much is never told. */
+  stakes: LifeStake[];
   /** They have not that much. */
   block: 'insufficientCash' | null;
 }
@@ -1344,7 +1355,17 @@ export interface OpinionView {
 }
 
 /** As in `Gesture` (gestures.ts), with the name of who would introduce the player. */
-export interface GestureView extends Omit<Gesture, 'via'> { via: PersonName | null }
+export interface GestureView extends Omit<Gesture, 'via'> {
+  via: PersonName | null;
+  /** With `askedLately`: from which day on they may be asked again. */
+  againIso?: string;
+  /** Of lessons, what they have to think of the player at least, where they do not as far as the player can tell. */
+  needs?: number;
+}
+/** `esteem`: they will think worse of the player; `talk`: it moves the fame of the player; `trait`: it changes their character for good; `ends`: what the two are to each other is over. */
+export type LifeStake = 'esteem' | 'talk' | 'trait' | 'ends' | 'rival';
+/** What something in their life has really changed: `by` above zero for more. In points of opinion, and in hundredths of a star of fame or of an ability. */
+export type LifeChange = { what: 'esteem' | 'fame'; by: number } | { what: 'learn'; ability: Ability; by: number } | { what: 'trait'; trait: TraitId };
 
 export type PeopleGroup = 'all' | 'friends' | 'rivals' | 'mentors' | 'colleagues' | 'contacts' | 'family';
 export type PeopleSort = 'opinion' | 'name' | 'known';
@@ -1361,8 +1382,8 @@ export interface PeopleView {
     /** The first reason, as in `OpinionView`; null without any. */
     reason: OpinionView['reasons'][number] | null;
     tie: Tie | 'relative' | 'partnerInBusiness' | null;
-    /** The day they met. */
-    metIso: string;
+    /** The day they met; null for who had known their family since before the game began. */
+    metIso: string | null;
   }[];
 }
 

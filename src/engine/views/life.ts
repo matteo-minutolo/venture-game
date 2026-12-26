@@ -1,15 +1,16 @@
 /** What the interface reads about the life of the player: what waits for a choice, what others think of them and why, whom they know, what they have lent. */
 import { familyFriendsOf, seenOpinion, tieWith } from '../bonds';
-import { isoFromDay } from '../calendar';
+import { addMonths, isoFromDay } from '../calendar';
 import { companiesOf, holdersOf } from '../captable';
 import { besidePlayer } from '../discovery';
 import { gesturesFor } from '../gestures';
+import type { LifeEffect } from '../lifeCatalogue';
 import { balance } from '../ledger';
 import { lifeDefOf, lifeGoesOn, lifeRisk, moneyOf, openLifeCards, openOptions } from '../lifeEvents';
 import { age, personName } from '../people';
 import { mainPostOf, personRef } from '../teamViews';
 import type { Id, LifeCard, World } from '../types';
-import type { BusyView, LifeCardView, LifeOptionView, LoanView, OpinionView, PeopleGroup, PeopleSort, PeopleView, PersonView } from '../viewTypes';
+import type { BusyView, LifeCardView, LifeOptionView, LifeStake, LoanView, OpinionView, PeopleGroup, PeopleSort, PeopleView, PersonView } from '../viewTypes';
 import { byItalian, stateOf } from './common';
 import { lifePerson } from './news';
 
@@ -20,13 +21,31 @@ const nameOf = (w: World, companyId: Id | null): string | null =>
 /** The life cards that wait for a choice of the player's; none for any other observer. */
 export const lifeAwaiting = (w: World, obs: Id): LifeCard[] => (stateOf(w, obs)?.gameOver ?? true ? [] : openLifeCards(w));
 
+/** What that option does whichever way it ends, of what the player should know before: of money lent, what it does today. */
+function stakesOf(w: World, card: LifeCard, option: number): LifeStake[] {
+  const { always, good, bad, base } = lifeDefOf(w, card)!.options[option]!;
+  const isLoan = always.some(({ k }) => k === 'loan');
+  const ends: (readonly LifeEffect[])[] = isLoan ? [always] : [[...always, ...good], ...(base < 1 ? [[...always, ...bad]] : [])];
+  const surely = (holds: (effects: readonly LifeEffect[]) => boolean) => ends.every(holds);
+  const sum = (effects: readonly LifeEffect[], k: 'opinion' | 'fame') => effects.reduce((total, e) => (e.k === k ? total + e.delta : total), 0);
+  const tie = card.personId === null ? undefined : tieWith(w, card.personId)?.tie;
+  const all: [LifeStake, boolean][] = [
+    ['esteem', card.personId !== null && surely((e) => sum(e, 'opinion') < 0)],
+    ['ends', tie !== undefined && tie !== 'rival' && surely((e) => e.some((one) => one.k === 'tie' && one.tie === null))],
+    ['rival', tie !== 'rival' && surely((e) => e.some((one) => one.k === 'tie' && one.tie === 'rival'))],
+    ['talk', surely((e) => sum(e, 'fame') !== 0)],
+    ['trait', surely((e) => e.some(({ k }) => k === 'trait'))],
+  ];
+  return all.flatMap(([stake, isSure]) => (isSure ? [stake] : []));
+}
+
 function optionView(w: World, card: LifeCard, option: number): LifeOptionView {
   const { trait = null, always } = lifeDefOf(w, card)!.options[option]!;
   const money = moneyOf(w, card, option);
   const busy = always.find((effect) => effect.k === 'attention');
   return {
     option, trait, risk: lifeRisk(w, card, option), money,
-    attention: busy === undefined ? null : { points: busy.points, months: busy.months },
+    attention: busy === undefined ? null : { points: busy.points, months: busy.months }, stakes: stakesOf(w, card, option),
     block: money !== null && money.amount > balance(w, w.playerId!) ? 'insufficientCash' : null,
   };
 }
@@ -71,7 +90,16 @@ export function opinionView(w: World, obs: Id, personId: Id): OpinionView | null
 
 export function gestureViews(w: World, obs: Id, personId: Id): PersonView['gestures'] {
   if (!isPlaying(w, obs) || personId === obs) return [];
-  return gesturesFor(w, personId).map(({ via, ...gesture }) => ({ ...gesture, via: via === null ? null : { id: via, name: personName(w, via) ?? '' } }));
+  const { gestures: { restMonths }, ties: { mentorFrom } } = w.pack.params.bonds;
+  const thinks = seenOpinion(w, personId)?.value ?? 0;
+  return gesturesFor(w, personId).map(({ via, ...gesture }) => {
+    const last = w.player!.favours[via ?? personId];
+    return {
+      ...gesture, via: via === null ? null : { id: via, name: personName(w, via) ?? '' },
+      ...(gesture.block === 'askedLately' && last !== undefined && { againIso: isoFromDay(addMonths(last, restMonths)) }),
+      ...(gesture.how === 'mentor' && gesture.ability !== null && thinks < mentorFrom && { needs: mentorFrom }),
+    };
+  });
 }
 
 const NOBODY: Record<PeopleGroup, number> = { all: 0, friends: 0, rivals: 0, mentors: 0, colleagues: 0, contacts: 0, family: 0 };
@@ -93,7 +121,7 @@ type Row = PeopleView['rows'][number];
 const IN_ORDER: Record<PeopleSort, (a: Row, b: Row) => number> = {
   // Who has no opinion yet stands with who neither likes nor dislikes them.
   opinion: (a, b) => (b.opinion ?? 0) - (a.opinion ?? 0) || Number(a.opinion === null) - Number(b.opinion === null),
-  known: (a, b) => Date.parse(a.metIso) - Date.parse(b.metIso),
+  known: (a, b) => (a.metIso ?? '').localeCompare(b.metIso ?? ''),
   name: () => 0,
 };
 
@@ -112,7 +140,9 @@ export function peopleView(w: World, obs: Id, group: PeopleGroup, sort: PeopleSo
     return [
       'all',
       ...(tie === 'friend' ? ['friends' as const] : tie === 'rival' ? ['rivals' as const] : tie === undefined ? [] : ['mentors' as const]),
-      ...(colleagues.has(id) ? ['colleagues' as const] : []), ...(friends.has(id) ? ['contacts' as const] : []), ...(family.has(id) ? ['family' as const] : []),
+      ...(colleagues.has(id) ? ['colleagues' as const] : []), ...(family.has(id) ? ['family' as const] : []),
+      // All the others: whoever has just been met is to be found somewhere.
+      ...(friends.has(id) || (tie === undefined && !colleagues.has(id) && !family.has(id)) ? ['contacts' as const] : []),
     ];
   };
   const counts = { ...NOBODY };
@@ -128,7 +158,8 @@ export function peopleView(w: World, obs: Id, group: PeopleGroup, sort: PeopleSo
       person: personRef(w, id), age: age(w, w.persons[id]!), post: mainPostOf(w, id), opinion: opinion?.value ?? null, reason: opinion?.reasons[0] ?? null,
       tie: opinion?.tie?.tie ?? (family.has(id) ? 'relative' : partners.has(id) ? 'partnerInBusiness' : null),
       // Their kin they have known for as long as one of the two has lived.
-      metIso: isoFromDay(family.has(id) ? Math.max(w.persons[id]!.birthDay, w.persons[obs]!.birthDay) : state.met[id]!),
+      metIso: friends.has(id) && !family.has(id) && state.met[id]! <= w.startDay ? null
+        : isoFromDay(family.has(id) ? Math.max(w.persons[id]!.birthDay, w.persons[obs]!.birthDay) : state.met[id]!),
     };
   });
   const by = IN_ORDER[sort] ?? IN_ORDER.opinion;

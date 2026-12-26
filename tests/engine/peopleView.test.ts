@@ -2,13 +2,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as bonds from '../../src/engine/bonds';
 import { note, setTie } from '../../src/engine/bonds';
-import { isoFromDay } from '../../src/engine/calendar';
+import { dayFromIso, isoFromDay } from '../../src/engine/calendar';
 import { meet } from '../../src/engine/careers';
 import { gesturesFor } from '../../src/engine/gestures';
 import { applyCommand } from '../../src/engine/player';
 import { advanceDay } from '../../src/engine/tick';
 import type { Id, TraitId, World } from '../../src/engine/types';
 import { peopleView, personView } from '../../src/engine/views';
+import { lifeCardViews } from '../../src/engine/views/life';
 import { leanViews } from '../../src/engine/views/news';
 import type { PeopleGroup, PeopleSort } from '../../src/engine/viewTypes';
 import { asBeforeCharacters, mkPerson, smallWorld, withPlayer } from './helpers';
@@ -53,6 +54,49 @@ describe('why somebody was led by what they think of the player', () => {
   });
 });
 
+describe('what a choice in the life of the player surely does', () => {
+  it('is said beforehand of every card, and only what is sure; how much, never', () => {
+    const { w, me, people: [one] } = playing();
+    setTie(w, one!, 'friend', 'card');
+    let told = 0;
+    for (const def of w.pack.lifeEvents) {
+      const personId = def.who.length === 0 ? null : one!;
+      w.player!.lifeCards = { 1: { id: 1, defId: def.id, personId, companyId: null, openedDay: w.day, deadlineDay: w.day + 14, cash: 80_000_00 } };
+      for (const { option, stakes } of lifeCardViews(w, me)[0]!.options) {
+        const { always, good, bad, base } = def.options[option]!;
+        const isLoan = always.some(({ k }) => k === 'loan');
+        const ways = isLoan ? [always] : base < 1 ? [[...always, ...good], [...always, ...bad]] : [[...always, ...good]];
+        const surely = (k: string) => ways.every((effects) => effects.some((e) => e.k === k));
+        // A trait is for life: never without a word, and never promised where it only may be.
+        expect(stakes.includes('trait'), `${def.id} ${option}`).toBe(surely('trait'));
+        expect(stakes.includes('talk') && !surely('fame'), `${def.id} ${option}`).toBe(false);
+        if (stakes.includes('esteem')) expect(ways.every((effects) => effects.some((e) => e.k === 'opinion' && e.delta < 0)), `${def.id} ${option}`).toBe(true);
+        told += stakes.length;
+      }
+    }
+    expect(told).toBeGreaterThan(40);
+    const secret = w.pack.lifeEvents.find(({ id }) => id === 'segretoRaccontato')!;
+    w.player!.lifeCards = { 1: { id: 1, defId: secret.id, personId: one!, companyId: null, openedDay: w.day, deadlineDay: w.day + 14, cash: 80_000_00 } };
+    expect(lifeCardViews(w, me)[0]!.options.find(({ option }) => option === 2)!.stakes).toEqual(expect.arrayContaining(['ends', 'trait']));
+  });
+});
+
+describe('what may be asked', () => {
+  it('says from which day on they may be asked again, and what they have to think to teach', () => {
+    const { w, me, people: [one] } = playing();
+    const time = () => personView(w, me, one!)!.gestures.find(({ how }) => how === 'time')!;
+    applyCommand(w, { c: 'approach', personId: one!, how: 'time', ability: null, via: null, cost: time().cost });
+    const { againIso, block } = time();
+    expect(block).toBe('askedLately');
+    // On that very day, and not on the one before.
+    w.day = dayFromIso(againIso!) - 1;
+    expect(time().block).toBe('askedLately');
+    w.day += 1;
+    expect(time().block).toBeNull();
+    expect(time()).not.toHaveProperty('againIso');
+  });
+});
+
 describe('what the news tell of relations', () => {
   it('is at most three lines a month, and every tie made is in the story of the player', { timeout: 120_000 }, () => {
     const { w, me, people } = playing();
@@ -90,7 +134,8 @@ describe('whom the player knows', () => {
     expect(rows.find(({ person }) => person.id === friend)).toMatchObject({ tie: 'friend' });
     // The parents of the player, and those who have known the family for years, from the first day.
     expect(counts.family).toBe(2);
-    expect(counts.contacts).toBe(10);
+    // And whoever is nothing else to them is there too, or could not be found.
+    expect(counts.contacts).toBe(11);
     expect(known(w, 'family').rows.map(({ tie }) => tie)).toEqual(['relative', 'relative']);
     expect(counts.all).toBe(total);
     for (const group of Object.keys(counts) as PeopleGroup[]) expect(known(w, group).total, group).toBe(counts[group]);
@@ -140,7 +185,9 @@ describe('whom the player knows', () => {
     expect(names).toEqual([...names].sort(new Intl.Collator('it').compare));
     w.player!.met[third!] = w.day - 900;
     const days = known(w, 'contacts', 'known').rows.map(({ metIso }) => metIso);
-    expect(days).toEqual([...days].sort());
+    // First who had known the family for years: no day is told.
+    expect(days.filter((day) => day === null)).toHaveLength(10);
+    expect(days).toEqual([...days].sort((a, b) => (a ?? '').localeCompare(b ?? '')));
     expect(idsOf(w, 'all', 'known').indexOf(third!)).toBeLessThan(idsOf(w, 'all', 'known').indexOf(one!));
   });
 

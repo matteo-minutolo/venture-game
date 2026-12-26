@@ -2407,6 +2407,19 @@ a.bell {
   bottom: 60px;
 }
 
+/* Where there is something to read and to choose they stand under it, and cover nothing. */
+.notice-place.on-decisions {
+  position: static;
+  flex: none;
+  max-height: 40%;
+  margin: 0 var(--gutter);
+  overflow-y: auto;
+}
+
+.notice-place.on-decisions:not(:empty) {
+  padding: 10px 0;
+}
+
 /* Beside what the player can do there, not over it. */
 .notice-place.on-company {
   max-width: calc(100% - 372px - 16px - 2 * var(--gutter));

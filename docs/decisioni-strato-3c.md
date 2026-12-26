@@ -50,8 +50,9 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 ### Quello che ti succede
 
 - **Ci sono 80 eventi**: amici, famiglia, lavoro, rivali, soldi, tempo libero. Uno alla volta, mai due vicini.
-- **Ogni scelta dice il suo prezzo prima**: soldi, tempo, e quanto è rischiosa. Alcune le puoi fare solo se hai un certo tratto.
-- **Dietro una scelta non c'è un trucco.** Come va a finire è deciso il giorno in cui l'evento arriva: ricaricare la partita non lo cambia.
+- **Ogni scelta dice prima che cosa costa di sicuro**: soldi, tempo, e anche il resto, per esempio che qualcuno ci resterà male o che il tuo carattere cambierà per sempre. Quanto, lo scopri dopo. Alcune scelte le puoi fare solo se hai un certo tratto.
+- **Dopo, il gioco dice che cosa è cambiato davvero**: la stima di una persona, la tua fama, una capacità, il tuo carattere. E chi hai conosciuto.
+- **Come va a finire non dipende da quando rispondi.** L'esito è deciso il giorno in cui l'evento arriva: ricaricare la partita non lo cambia.
 - **I soldi che presti non sono contati nel tuo patrimonio**, perché potrebbero non tornare. In *Carriera* leggi a chi li hai prestati e fino a quando.
 
 ### Le tue vecchie partite
@@ -78,7 +79,7 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 - **Se non rispondi a un evento, si fa la scelta più tranquilla**, e lo leggi prima. Se è sbagliata: ti ritrovi con scelte che non avresti fatto.
 - **Il gioco si ferma quando ti succede qualcosa.** Si può spegnere. Se è sbagliata: ti interrompe troppo.
 - **Le amicizie nuove e quelle finite sono solo una riga nelle notizie**, senza fermare il tempo. Se è sbagliata: te le perdi.
-- **Chi stai per offendere lo leggi prima di confermare.** Se è sbagliata: è un avviso di troppo.
+- **Prima di confermare leggi chi se la prenderà**, quando mandi via qualcuno o chiedi di sostituirlo. Se offri un prezzo molto sotto la tua stima leggi solo che potrebbe succedere, perché quanto vale per l'altro non lo sai. Se è sbagliata: è un avviso di troppo.
 
 ## Domande per te
 

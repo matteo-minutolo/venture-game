@@ -2,7 +2,7 @@
 import type { CareerView, ResignView, RulesView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNumber, fmtPay, fmtPctWithArticle, fmtStars } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { lifeCardText } from '../../i18n/lifeEvents';
+import { lifeCardText, pointsText } from '../../i18n/lifeEvents';
 import { busy as busyWords, owes } from '../../i18n/relations';
 import { Abilities } from '../components/Abilities';
 import { Applications, JobSearch } from '../components/Applications';
@@ -62,7 +62,7 @@ function Attention({ posts, study, busy, attention, attentionLimit, focus }: Car
         <ul className="career-busy" data-testid="career-busy">
           {busy.map(({ points, untilIso, defId, person }, i) => {
             const title = defId === null ? null : lifeCardText(defId, { person, company: null })?.title ?? null;
-            const words = { points: fmtNumber(points), date: fmtDate(untilIso), title: title ?? '', name: person === null ? '' : `${person.firstName} ${person.lastName}` };
+            const words = { points: pointsText(points), date: fmtDate(untilIso), title: title ?? '', name: person === null ? '' : `${person.firstName} ${person.lastName}` };
             return <li key={i} className="num">{fill(title !== null ? busyWords.card : person !== null ? busyWords.person : busyWords.plain, words)}</li>;
           })}
         </ul>

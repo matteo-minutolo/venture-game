@@ -8,10 +8,10 @@ export const LIA: LifePerson = { id: 301, firstName: 'Lia', lastName: 'Sala', se
 export const LIFE_CARD: LifeCardView = {
   id: 5001, defId: 'prestitoAmico', theme: 'money', person: LIA, tie: 'friend', company: null, prudent: 0, openedIso: '2030-03-01', deadlineIso: '2030-03-15', daysLeft: 14,
   options: [
-    { option: 2, trait: null, risk: 'open', money: { how: 'lend', amount: 3_200_00, months: 18 }, attention: null, block: null },
-    { option: 0, trait: null, risk: 'open', money: null, attention: null, block: null },
-    { option: 3, trait: 'generoso', risk: 'sure', money: { how: 'spend', amount: 800_00, months: null }, attention: null, block: null },
-    { option: 1, trait: null, risk: 'risky', money: { how: 'lend', amount: 3_200_00, months: 12 }, attention: { points: 4, months: 1 }, block: 'insufficientCash' },
+    { option: 2, trait: null, risk: 'open', money: { how: 'lend', amount: 3_200_00, months: 18 }, attention: null, stakes: [], block: null },
+    { option: 0, trait: null, risk: 'open', money: null, attention: null, stakes: ['esteem', 'talk'], block: null },
+    { option: 3, trait: 'generoso', risk: 'sure', money: { how: 'spend', amount: 800_00, months: null }, attention: null, stakes: [], block: null },
+    { option: 1, trait: null, risk: 'risky', money: { how: 'lend', amount: 3_200_00, months: 12 }, attention: { points: 4, months: 1 }, stakes: [], block: 'insufficientCash' },
   ],
 };
 
@@ -19,9 +19,9 @@ export const LIFE_CARD: LifeCardView = {
 export const LIFE_CARD_LATE: LifeCardView = {
   id: 5002, defId: 'compagniDiScuola', theme: 'friends', person: null, tie: null, company: null, prudent: 0, openedIso: '2030-03-01', deadlineIso: '2030-03-15', daysLeft: 1,
   options: [
-    { option: 1, trait: null, risk: 'open', money: null, attention: { points: 4, months: 1 }, block: null },
-    { option: 0, trait: null, risk: 'likely', money: null, attention: null, block: null },
-    { option: 2, trait: null, risk: 'open', money: { how: 'spend', amount: 800_00, months: null }, attention: null, block: null },
+    { option: 1, trait: null, risk: 'open', money: null, attention: { points: 4, months: 1 }, stakes: [], block: null },
+    { option: 0, trait: null, risk: 'likely', money: null, attention: null, stakes: [], block: null },
+    { option: 2, trait: null, risk: 'open', money: { how: 'spend', amount: 800_00, months: null }, attention: null, stakes: [], block: null },
   ],
 };
 

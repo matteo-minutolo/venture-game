@@ -69,7 +69,8 @@ describe('a card of life', () => {
     const said = optionsOf(card()).map((one) => one.textContent);
     expect(said[0]).toContain('Presta la somma, ma con un foglio firmato');
     expect(said[0]).toContain('per 18 mesi');
-    expect(said[1]).toContain('Non costa niente.');
+    // Neither money nor time, and what it surely does besides.
+    expect(said[1]).toContain('Né soldi né tempo.Ci resterà male. Se ne parlerà in giro.');
     expect(said[2]).toContain('Puoi farlo per il tuo carattere: generosa.');
     expect(card().textContent).toContain('Se non rispondi: «Di’ che agli amici non presti soldi».');
   });
@@ -109,8 +110,42 @@ describe('a card of life', () => {
     expect(screen.getByTestId('life-ends').textContent).toContain('Non hai risposto');
   });
 
+  test('tells whom it has brought, with the way to their card, and what has really changed, each with its mark', async () => {
+    const changed: NewsView['changed'] = [{ what: 'esteem', by: 12 }, { what: 'fame', by: -2 }, { what: 'learn', ability: 'finance', by: 24 }, { what: 'trait', trait: 'ispirato' }];
+    FakeWorker.answers.news = news({ ...LIFE_NEWS[5]!, met: { id: 77, name: 'Mafalda Monteleone' }, changed });
+    await play('decisions');
+    const ends = screen.getByTestId('life-ends');
+    expect(within(ends).getByTestId('life-met').textContent).toBe('Hai conosciuto Mafalda Monteleone.');
+    expect(within(ends).getByRole('link', { name: 'Mafalda Monteleone' }).getAttribute('href')).toBe('#/persona/77');
+    const lines = within(within(ends).getByTestId('life-changes')).getAllByRole('listitem');
+    expect(lines.map((li) => li.textContent!.trim())).toEqual([
+      'Lia Sala pensa meglio di te.', 'La tua fama scende un po’.', 'Migliori molto in Finanza.', 'Il tuo carattere è cambiato: ora sei anche Ispirata.',
+    ]);
+    for (const li of lines) expect(li.querySelector('svg')).toBeTruthy();
+  });
+
+  test('what came of it is large for a week, unless something else waits', async () => {
+    for (const [dateIso, life, large] of [['2030-03-09', [], 1], ['2030-03-20', [], 0], ['2030-03-09', [LIFE_CARD], 0]] as const) {
+      FakeWorker.header = TODAY;
+      FakeWorker.answers.decisions = decisions([LIFE_CARD_LATE]);
+      FakeWorker.answers.news = news();
+      const w = await play('decisions');
+      await click(optionsOf(card())[0]!);
+      FakeWorker.answers.decisions = decisions([...life]);
+      FakeWorker.answers.news = news({ ...LIFE_NEWS[0]!, id: -50 });
+      await click(screen.getByRole('button', { name: 'Conferma' }));
+      FakeWorker.header = { ...TODAY, dateIso };
+      await act(async () => w.onmessage!({ data: { t: 'tick', header: FakeWorker.header, autoPaused: false } }));
+      await settle();
+      expect(document.querySelectorAll('.life-new'), dateIso).toHaveLength(large);
+      cleanup();
+      useStore.setState(initial, true);
+    }
+  });
+
   test('has a price in words for all that it may take', () => {
-    expect(priceText({ money: null, attention: null })).toBe('Non costa niente.');
+    expect(priceText({ money: null, attention: null })).toBe('Né soldi né tempo.');
+    expect(priceText({ money: null, attention: { points: 1, months: 1 } })).toBe('Ti prende un punto di attenzione per un mese.');
     expect(priceText({ money: { how: 'lend', amount: 500_00, months: 1 }, attention: { points: 3, months: 2 } })).toMatch(/^Presti €\s?500 per un mese\. Ti prende 3 punti di attenzione per 2 mesi\.$/);
   });
 
@@ -235,7 +270,7 @@ describe('the page of whom the player knows', () => {
     await play('people');
     expect(within(screen.getByTestId('people-choose')).getByRole('link').getAttribute('href')).toBe('#/personaggio');
     // Nothing that would be empty until then.
-    expect(screen.getAllByRole('columnheader').map((one) => one.textContent)).toEqual(['Persona', 'Vi conoscete dal']);
+    expect(screen.getAllByRole('columnheader').map((one) => one.textContent)).toEqual(['Persona', 'Vi conoscete']);
     expect(screen.queryByRole('button', { name: /^(Amici|Rivali|Mentore|Chi pensa)/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Nome' }).getAttribute('aria-pressed')).toBe('true');
   });

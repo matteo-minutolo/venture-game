@@ -732,7 +732,7 @@ const person = {
   life: '{born} – {died}, {n} anni',
   fame: 'Fama',
   fameHelp:
-    'La fama è pubblica e uguale per tutti. Nasce dai risultati: la alzano le aziende portate a crescere, vendute bene o quotate; la abbassano fallimenti e rimozioni.',
+    'La fama è pubblica e uguale per tutti. Nasce dai risultati: la alzano le aziende portate a crescere, vendute bene o quotate; la abbassano fallimenti e rimozioni. La tua la muovono, di poco, anche gli eventi della tua vita.',
   fameCounts:
     'A un’azienda guidata o presieduta da una persona famosa la fama porta clienti, investitori meglio disposti e dirigenti migliori.',
   /** The owner's table: sales in a year against a leader of one star. */
@@ -1155,6 +1155,8 @@ export const it = {
       'I soldi restano da parte finché il socio risponde, dopo qualche giorno. Può rifiutare.',
     offerHint:
       'Di solito un socio vende solo a un prezzo più alto di quanto pensa che valgano le sue azioni. Un fondatore tiene sempre almeno il 10% dell’azienda: oltre non vende, a nessun prezzo.',
+    /** Of a price far below what the player thinks the shares are worth: what the other thinks is not known. */
+    lowOffer: 'Offri molto meno di quanto stimi tu: {name} potrebbe prendersela.',
     offer: 'Fai l’offerta',
     confirmOffer: 'Confermi l’offerta?',
     confirmOfferText:

@@ -302,7 +302,7 @@ describe('the samples of the interface are like the answers of the game', () => 
     const person = ask<PersonView>('person', friend);
     expect(person.opinion).not.toBeNull();
     expect(person.owes).toHaveLength(1);
-    expect(differences({ ...PERSON_WHO_THINKS, family: null }, { ...person, family: null })).toEqual([]);
+    expect(differences({ ...PERSON_WHO_THINKS, gestures: GESTURES.slice(1), family: null }, { ...person, family: null })).toEqual([]);
     expect(differences(PEOPLE, ask<PeopleView>('people', 'all', 'opinion', 0, 20))).toEqual([]);
     for (const { value, reasons } of [OPINION, OPINION_AGAINST]) {
       expect(reasons.reduce((sum, reason) => sum + reason.value, 0)).toBe(value);

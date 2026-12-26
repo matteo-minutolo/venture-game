@@ -520,6 +520,7 @@ const errors: Record<
   underAge: 'Non ha ancora diciotto anni.',
   notYours: 'Questa scelta non spetta a te.',
   alreadySo: 'È già così.',
+  stillStudies: 'Prima deve finire gli studi.',
   tooManyGames: 'Hai già 10 partite, il massimo. Elimina una partita per fare posto a un’altra.',
   openElsewhere: 'Questa partita è già aperta in un’altra scheda. Continua da lì, oppure chiudi quella scheda e riprova.',
 };

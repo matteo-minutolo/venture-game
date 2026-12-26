@@ -16,6 +16,7 @@ import { endLean, foundedOf, keepPowers } from './founded';
 import { voidFormerCeoMotions } from './governance';
 import { heldForOffer, succession } from './jobs';
 import { isMinor } from './kin';
+import { isStillEarly, isTooEarly, putEarly } from './placing';
 import { isKinId } from './kinIds';
 import { abilityStars } from './knowledge';
 import { hiresAlone, keepsCourse } from './mandate';
@@ -175,7 +176,7 @@ const isWithin = (w: World, c: Company, post: ExecArea | 'ceo', personId: Id, re
   standingFor(w, personId, post) <= reach + (isPlayersTeam(w, c) ? w.pack.params.bonds.moves.reach * likingSeen(w, personId) : 0);
 
 /** Whether somebody from outside would take the post: free, not too good for the company (`reach`), and with the attention for it. */
-function wouldJoin(w: World, c: Company, post: ExecArea | 'ceo', personId: Id, reach: number): boolean {
+export function wouldJoin(w: World, c: Company, post: ExecArea | 'ceo', personId: Id, reach: number): boolean {
   // Whoever died today may still be in the pool, and whoever founded this month still has no post there.
   return isOpenToPosts(w, personId) && isWithin(w, c, post, personId, reach)
     && canTake(w, personId, post === 'ceo' ? 'ceo' : 'cLevel', c.id);
@@ -360,6 +361,7 @@ function tellHolders(
 export function hireExec(w: World, c: Company, area: ExecArea, personId: Id, grant = true): Exec {
   if (c.execs[area] !== null) throw new Error(`company ${c.id} already has a ${area} executive`);
   mustBeAbleToTake(w, c, personId, area);
+  const isEarly = isTooEarly(w, c, personId, area);
   const sways = isPlayersTeam(w, c) ? swayOf(w, 'team', personId, () => (isWithin(w, c, area, personId, withinReach(w, c)) ? 1 : 0)) : [];
   const exec: Exec = { personId, sinceDay: w.day, salaryM: salaryFor(w, c, personId, area) };
   c.execs[area] = exec;
@@ -367,6 +369,7 @@ export function hireExec(w: World, c: Company, area: ExecArea, personId: Id, gra
   leaveTalent(w, personId);
   noteDeed(w, personId, 'hired', c);
   noteStaff(w, c, personId, 'hired');
+  if (isEarly) putEarly(w, c, personId);
   if (grant && !giveFromPool(w, c, personId)) maybeGrant(w, c, personId);
   tellHolders(w, c, 'execHired', personId, { area });
   attach(w, 'execHired', c.id, sways);
@@ -467,6 +470,8 @@ export function appointCeo(
   const outgoing = c.ceoId;
   if (personId === outgoing) throw new Error(`person ${personId} already leads company ${c.id}`);
   if (personId !== null) mustBeAbleToTake(w, c, personId, 'ceo');
+  // Asked while who leads it is still there: it is their doing.
+  const isEarly = personId !== null && how !== 'founded' && isTooEarly(w, c, personId, 'ceo');
   const { events } = w.pack.params.fame;
   if (how === 'dismissed') noteOusted(w, c);
   const troubled = how === 'resigned' && inCrisis(w, c);
@@ -509,6 +514,7 @@ export function appointCeo(
       attach(w, 'postLost', c.id, marks);
     }
   }
+  if (isEarly) putEarly(w, c, ceo.id);
   shedOverload(w, ceo.id);
   return ceo;
 }
@@ -647,11 +653,13 @@ export const timesUsual = (x: number): number => Math.min(MOST_TIMES, Math.max(L
 
 /**
  * The chance that somebody at the top of the company goes this month of their own will, where `yearly` is the usual one in a year: by
- * character, and by that of who leads it, whose team stays with them or does not: with the loyal, and with who is easy to work with.
+ * character, and by that of who leads it, whose team stays with them or does not: with the loyal, and with who is easy to work with. Under a relative of the player's put
+ * there too early, also by what they think of the player, whose doing it is.
  */
 export function quitChanceM(w: World, c: Company, personId: Id, yearly: number): number {
   const forLeader = personId === c.ceoId ? 0 : leverOf(w, c.ceoId, 'loyalty', c.id) + leansTowards(w, personId, c.ceoId, 'resign', c.id);
-  const stays = leverOf(w, personId, 'loyalty', c.id) + forLeader;
+  const forPlayer = w.playerId !== null && isStillEarly(w, c.ceoId, c.id) ? leansTowards(w, personId, w.playerId, 'resign', c.id) : 0;
+  const stays = leverOf(w, personId, 'loyalty', c.id) + forLeader + forPlayer;
   return (yearly / 12) * timesUsual(1 - stays);
 }
 

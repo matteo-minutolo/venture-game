@@ -5,11 +5,11 @@
 import { addMonths, isoFromDay, nextQuarterStart, quarterStart, ymd } from '../calendar';
 import { adoptable, adoptionBlock, childBlock } from '../children';
 import { familyAsks, familyGoesOn, livingCosts } from '../household';
-import { householdOf, isMinor, kinOf, relationOf, spouseOf } from '../kin';
+import { householdOf, kinOf, relationOf, spouseOf } from '../kin';
 import { balance } from '../ledger';
 import { closenessOf, partnersFor, separationTerms, weddingTerms } from '../marriage';
 import { age, whoIs } from '../people';
-import { placesFor } from '../placing';
+import { placesFor, placingBlock } from '../placing';
 import { mentorOffers, schoolOffers, studiesOffers } from '../schooling';
 import { realNameOf } from '../teamViews';
 import type { CourtGesture, Id, Ill, MeetingPlace, World } from '../types';
@@ -124,7 +124,7 @@ export function adoptionView(w: World, obs: Id): AdoptionView {
 export function placesView(w: World, obs: Id, personId: Id): PlacesView | null {
   const person = lifePerson(w, personId);
   if (!isPlaying(w, obs) || person === null || w.persons[personId] === undefined || personId === obs) return null;
-  const block = relationOf(w, obs, personId) === null ? 'notYours' : isMinor(w, personId) ? 'underAge' : null;
+  const block = placingBlock(w, personId);
   return { person, block, offers: block !== null ? [] : placesFor(w, personId).map((offer) => ({ ...offer, companyName: w.companies[offer.post.companyId]?.name ?? '' })) };
 }
 

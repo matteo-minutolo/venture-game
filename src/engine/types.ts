@@ -1375,12 +1375,12 @@ export type FamilyCommand = MarriageCommand | ChildCommand | SchoolingCommand | 
 /**
  * Why the player may not do that now. Of a wedding, or before it: one of the two is married already; they are too close relatives; they are courting nobody, or somebody already; the other
  * does not feel like it yet; they separated too little ago. Of children: they are not married to somebody they could have them with; they have as many as there may be. Of a relative: they are
- * not of age; they are none, or not one the player decides for; they already have what is asked for them.
+ * not of age; they still study; they are none, or not one the player decides for; they already have what is asked for them.
  */
 export type FamilyBlock =
-  | 'alreadyWed' | 'closeKin' | 'courtsNobody' | 'courtsAlready' | 'notYet' | 'partedLately' | 'notWed' | 'onlyAdoption' | 'enoughChildren' | 'underAge' | 'notYours' | 'alreadySo';
+  | 'alreadyWed' | 'closeKin' | 'courtsNobody' | 'courtsAlready' | 'notYet' | 'partedLately' | 'notWed' | 'onlyAdoption' | 'enoughChildren' | 'underAge' | 'notYours' | 'alreadySo' | 'stillStudies';
 export const FAMILY_BLOCKS: readonly FamilyBlock[] = [
-  'alreadyWed', 'closeKin', 'courtsNobody', 'courtsAlready', 'notYet', 'partedLately', 'notWed', 'onlyAdoption', 'enoughChildren', 'underAge', 'notYours', 'alreadySo',
+  'alreadyWed', 'closeKin', 'courtsNobody', 'courtsAlready', 'notYet', 'partedLately', 'notWed', 'onlyAdoption', 'enoughChildren', 'underAge', 'notYours', 'alreadySo', 'stillStudies',
 ];
 
 /** Once, in a game begun before characters: a face and some traits, which change nothing of what they can do (answered by creation.ts). */

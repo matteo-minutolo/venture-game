@@ -5,6 +5,7 @@ import type {
   AcquirerView, CompanyRow, CompanyView, NewsView, RoundView, RulesView, Sureness,
 } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNumber, fmtPct, fmtPctWithArticle } from '../../i18n/format';
+import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import { mandate } from '../../i18n/mandate';
 import { ActionPanel } from '../components/ActionPanel';
@@ -277,10 +278,10 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           {showsCompany && <Profile id={row.id} />}
           {showsLead && (
             <>
-              {works && <Mandate view={view} row={row} teamCounts={rules?.teamCounts ?? true} />}
+              {works && <Mandate view={view} row={row} teamCounts={rules?.teamCounts ?? true} hireMonths={rules?.hireMonths} />}
               {board !== null && <ChairDesk view={view} row={row} board={board} />}
               <OpenMotions title={it.chair.waiting} testId="waiting-motions" motions={canWait} />
-              {view.inside !== null && <InsidePicture picture={view.inside} />}
+              {view.inside !== null && <InsidePicture picture={view.inside} view={view} row={row} hireMonths={rules?.hireMonths} teamCounts={rules?.teamCounts ?? true} />}
             </>
           )}
           {showsCompany && (
@@ -339,6 +340,10 @@ function lifeOf({ foundedDay, endedDay }: Tombstone): string {
 /** The final page of a company that is no more. */
 function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: CompanyView }) {
   const { fate } = tombstone;
+  // What it was to the player is in the news of its end.
+  const end = view.news.find(({ kind, data }) => kind === fate && data.mine !== undefined)?.data;
+  const costs = end === undefined ? [] : fate === 'bankrupt' ? [[founding.ended.lost, end.lost]] as const : [[founding.ended.paid, end.paid], [founding.ended.back, end.back]] as const;
+  const isAlone = fate === 'liquidated' && end?.alone === 1;
   return (
     <>
       <header className="company-head">
@@ -353,10 +358,10 @@ function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: Company
         </p>
         <RealCompanyNote id={tombstone.id} />
       </header>
-      <Profile id={tombstone.id} />
+      <Profile id={tombstone.id} mine={{ founded: end?.mine === 'founded', closedAlone: isAlone }} />
       <section className={`ended ended-${fate}`} data-testid="company-ended">
         {view.acquirer !== null && <Acquirer acquirer={view.acquirer} />}
-        <p>{t.fateText[fate]}</p>
+        <p>{isAlone ? founding.ended.liquidatedAlone : t.fateText[fate]}{end?.mine === 'founded' && ` ${founding.ended.byYou}`}</p>
         <dl className="figures">
           <Fact label={t.foundedLabel}>
             <span className="num">{fmtDate(isoFromDay(tombstone.foundedDay))}</span>
@@ -365,6 +370,11 @@ function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: Company
             <span className="num">{fmtDate(isoFromDay(tombstone.endedDay))}</span>
           </Fact>
           <Fact label={t.life}>{lifeOf(tombstone)}</Fact>
+          {costs.map(([label, value]) => (value === undefined ? null : (
+            <Fact key={label} label={label}>
+              <span className="num">{fmtExactMoney(Number(value))}</span>
+            </Fact>
+          )))}
         </dl>
       </section>
       <News news={view.news} />

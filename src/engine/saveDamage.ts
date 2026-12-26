@@ -9,7 +9,7 @@ import { THRESHOLDS } from './governance';
 import { identityProblems } from './identities';
 import { REST_DAYS } from './jobs';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
-import type { LeaveHow, Motion, RefusalWhy, RoleKind, VoidWhy, World } from './types';
+import type { LeaveHow, Motion, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
 
 export const isRecord = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -40,7 +40,10 @@ function teamDamage(
       const exec = execs[area];
       if (exec === null) continue;
       if (!isRecord(exec)) problems.push(`${what}.execs.${area}: neither empty nor held`);
-      else numbers(`${what}.execs.${area}`, exec, ['personId', 'sinceDay', 'salaryM']);
+      else {
+        numbers(`${what}.execs.${area}`, exec, ['personId', 'sinceDay', 'salaryM']);
+        if (exec.chosen !== undefined && exec.chosen !== true) problems.push(`${what}.execs.${area}.chosen: not true`);
+      }
     }
   }
   if (board === null) return;
@@ -194,10 +197,13 @@ const isAmount = (x: unknown) => Number.isSafeInteger(x) && (x as number) >= 0;
  */
 function foundingDamage(w: World, problems: string[]): void {
   if (w.player === null) return;
+  const { worked }: { worked?: unknown } = w.player;
+  const isStretch = (x: unknown) => Array.isArray(x) && x.length === 2 && x.every((day) => Number.isSafeInteger(day)) && x[0] <= x[1] && x[1] <= w.day;
+  if (worked !== undefined && !(Array.isArray(worked) && worked.every(isStretch))) problems.push('player.worked: not stretches of days up to today');
   const { founded, earlyBuyers, inRed }: { founded?: unknown; earlyBuyers?: unknown; inRed?: unknown } = w.player;
   if (inRed !== undefined && !(Array.isArray(inRed) && inRed.every((id) => Number.isSafeInteger(id)))) problems.push('player.inRed: not a list of companies');
   if (founded !== undefined) {
-    for (const [what, { day, sectorId, pool, lead, grown, roundPrice, payers, toldOfCash, lean, ...money }] of entriesById('player.founded', founded, problems)) {
+    for (const [what, { day, sectorId, pool, lead, grown, roundPrice, payers, toldOfCash, lean, cost, ...money }] of entriesById('player.founded', founded, problems)) {
       if (!isPastDay(day, w.day)) problems.push(`${what}.day: not a day up to today`);
       if (!w.pack.sectors.some(({ id }) => id === sectorId)) problems.push(`${what}.sectorId: no such sector`);
       if (pool !== undefined && !isAmount(pool)) problems.push(`${what}.pool: not a number of shares`);
@@ -208,6 +214,7 @@ function foundingDamage(w: World, problems: string[]): void {
         if (!isRecord(had) || !isAmount(had.shares) || had.shares === 0 || !isAmount(had.paid)) problems.push(`${what}.payers.${holderId}: not shares and what they cost`);
       }
       if (roundPrice !== undefined && !isAmount(roundPrice)) problems.push(`${what}.roundPrice: not a sum of money`);
+      if (cost !== undefined && !isAmount(cost)) problems.push(`${what}.cost: not a sum of money`);
       if (grown !== undefined && grown !== true) problems.push(`${what}.grown: not true`);
       for (const field of ['paidIn', 'own', 'taken', 'worked']) if (!isAmount(money[field])) problems.push(`${what}.${field}: not a sum of money`);
       if (lead === undefined) continue;
@@ -225,9 +232,12 @@ function foundingDamage(w: World, problems: string[]): void {
   if (!Array.isArray(ids) || !ids.every(isHolder) || new Set(ids).size < ids.length) problems.push('player.earlyBuyers.ids: not a list of holders');
 }
 
+const ROUND_OVERS: readonly RoundOver[] = ['amount', 'price', 'both'];
+
 /** Whether a round offers a seat on the board, and who asks for it. */
 function roundDamage(what: string, round: Record<string, unknown>, problems: string[]): void {
-  const { seatOffered, seatRequests, askedBelow } = round;
+  const { seatOffered, seatRequests, askedBelow, over } = round;
+  if (over !== undefined && !ROUND_OVERS.includes(over as RoundOver)) problems.push(`${what}.over: not what a round may ask too much of`);
   if (askedBelow !== undefined && !Number.isSafeInteger(askedBelow)) problems.push(`${what}.askedBelow: not a person`);
   if (typeof seatOffered !== 'boolean') problems.push(`${what}.seatOffered: neither true nor false`);
   if (!Array.isArray(seatRequests)) problems.push(`${what}.seatRequests: not a list`);

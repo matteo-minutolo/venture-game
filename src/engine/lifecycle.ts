@@ -3,7 +3,7 @@ import { isMajor } from './careers';
 import { cancelAllShares, holdersOf, issueShares } from './captable';
 import { sectorById } from './datapack';
 import { onCompanyEvent } from './fame';
-import { keepNothing } from './founded';
+import { foundedOf, keepNothing } from './founded';
 import { drawnNameOf, forgetIdentity, freeCompanyName, shownNames } from './identities';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { closeJobsOf } from './jobs';
@@ -356,7 +356,8 @@ export function endCompany(
   // Asked now: the shares are about to be cancelled.
   const mine = mineIs(w, company);
   const aboutPlayer = concernsPlayer(w, companyId, null) || mine !== null;
-  const paid = w.player?.costBasis[companyId] ?? 0;
+  // With what founding it cost, if they did: all they have put in and not had back by selling.
+  const paid = (w.player?.costBasis[companyId] ?? 0) + (foundedOf(w, companyId)?.cost ?? 0);
   const isAlone = w.playerId !== null && company.shares[w.playerId] === company.sharesOutstanding;
 
   // While the company still says who was at its top.

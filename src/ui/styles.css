@@ -1413,6 +1413,11 @@ kbd {
   gap: 14px;
 }
 
+/* Half way down a column that scrolls, it would cover the field above it. */
+.add-money .action-form .primary {
+  position: static;
+}
+
 .add-money .founder-close {
   flex-direction: column;
   align-items: flex-start;
@@ -1691,6 +1696,15 @@ kbd {
 
 .pairs dd {
   text-align: right;
+  white-space: nowrap;
+}
+
+/* A sentence, not a figure: it may take two lines, but never splits an amount. */
+.pairs .payer {
+  white-space: normal;
+}
+
+.pairs .payer > * {
   white-space: nowrap;
 }
 
@@ -2476,11 +2490,13 @@ a.bell {
   flex: none;
 }
 
+/* Under the bar at the top: what asks to be closed is at the bottom. It goes by itself, and lets the pointer through. */
 .done-place {
   position: fixed;
   z-index: 12;
+  top: 66px;
   right: var(--gutter);
-  bottom: 18px;
+  pointer-events: none;
 }
 
 .done-place .notice {

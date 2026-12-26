@@ -1,16 +1,17 @@
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
-import type { JobOffer, LeaveHow, LostWhy, MotionKind, PurchaseEnd, PurchaseWhy, Round } from '../../engine/types';
+import type { JobOffer, LeaveHow, LostWhy, MotionKind, NotOpened, RoundOver, PurchaseEnd, PurchaseWhy, Round } from '../../engine/types';
 import type { SectorPhase } from '../../engine/types';
 import type { NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNumber, fmtShares } from '../../i18n/format';
+import { founding } from '../../i18n/founding';
 import { it, withAd } from '../../i18n/it';
 import { setbackText } from '../../i18n/setbacks';
 import { NewsFace, NewsMark } from './CompanyMark';
 import { Link } from './Link';
 import { PersonLink, PersonNames } from './PersonLink';
 import { roleInText } from './RoleList';
-import { cashText, lostText, purchaseText, purchaseWhy } from '../workWords';
+import { cashText, failedText, lostText, purchaseText, purchaseWhy } from '../workWords';
 
 /** The amount that sums up the event, if it is known. */
 function amountOf({ kind, data }: NewsView): string | null {
@@ -39,6 +40,11 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
     const told = (['net', 'bought', 'sold', 'forced'] as const).filter((part) => Number(data[part] ?? 0) > 0).map((part) => parts[part]);
     return `${start} ${told.join(', ')}.`;
   }
+  if (kind === 'bankrupt' && data.mine !== undefined) return failedText({ founded: data.mine === 'founded', lost: Number(data.lost ?? 0) });
+  if (kind === 'liquidated' && data.alone === 1) return it.news.closedByYou;
+  // Not even opened, after it had been decided: nobody has been asked.
+  if (kind === 'roundFailed' && data.why !== undefined) return it.news.notOpened[data.why as NotOpened];
+  if (kind === 'shortOfCash' && data.belowZero === 1) return founding.shortOfCash.red;
   if (kind === 'shortOfCash') {
     const [founder, yourVote, nobody] = [data.founder, data.yourVote, data.nobody].map((is) => (is === 1 ? true as const : undefined));
     return cashText({ delegated: data.delegated === 1, founder, yourVote, nobody }, { alone: it.news.shortOfCashAlone, notAlone: it.news.text.shortOfCash.plain });
@@ -105,7 +111,8 @@ function templateOf(n: NewsView): string {
   const own = ownTemplateOf(n);
   if (own !== undefined) return own;
   const { plain, withAmount } = it.news.text[n.kind] as { plain: string; withAmount?: string };
-  return withAmount !== undefined && amountOf(n) !== null ? withAmount : plain;
+  const text = withAmount !== undefined && amountOf(n) !== null ? withAmount : plain;
+  return n.kind === 'roundFailed' && n.data.over !== undefined ? `${text} ${it.news.roundOver[n.data.over as RoundOver]}` : text;
 }
 
 function companyLink(id: number | null, name: string | null): ReactNode {

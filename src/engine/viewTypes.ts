@@ -9,6 +9,7 @@ import type { JobPreview, MoneySeen } from './jobs';
 import type { AbilityView } from './knowledge';
 import type { Look } from './looks';
 import type { MoneyMonths } from './moneyAhead';
+import type { RedNeeds } from './red';
 import type { PriceByAmount } from './roundPrice';
 import type { RiskWord } from './setbacks';
 import type {
@@ -207,16 +208,22 @@ export interface CompanyView {
   /** What only its founder reads; null for a company the player has not founded, and for an ended one. Until when they may not sell is in `position.locked`. */
   founded: FoundedView | null;
   /**
-   * Only if its cash is below zero, and the player leads it, founded it or has more than half of it: what it takes to get back to zero, null
-   * if they cannot tell, and the day on which it fails otherwise.
+   * Only if its cash is below zero, or will be again when the month closes, and the player leads it, founded it or has more than half of it.
    */
-  red?: { missing: Cents | null; failsIso: string };
+  red?: RedView;
+}
+
+/** What it takes to save a company below zero (`Red`), before which day, and the day on which it fails otherwise. */
+export interface RedView {
+  needs: RedNeeds | null;
+  dueIso: string;
+  failsIso: string;
 }
 
 export interface FoundedView {
   /** How they may close it: `now` with `closeCompany`, `vote` by asking the shareholders for `liquidation`; null if they may not. */
   close: 'now' | 'vote' | null;
-  /** Why not, if it is because new capital is being raised or decided on. */
+  /** Why not, if it is because a round is open: a vote on one is none. */
   closeBlock?: 'raising';
   mayChangeLogo: boolean;
   /** While it is judged for its idea: in all the player owns it counts for what that makes it worth, and the page says so. Absent otherwise. */
@@ -296,6 +303,8 @@ export interface RoundTermsView {
   byAmount?: PriceByAmount;
   minTarget: Cents;
   maxTarget: Cents;
+  /** What it would ask for by itself, at a price near `estimate`: money for about so many months; and for how many days it may not ask again after a no. Absent of an idea. */
+  usual?: { target: Cents; months: number; restDays: number };
   /** Only if they may not ask because the money still lasts (`moneyLasts`): for how many whole months, null if it loses nothing, and below how many investors listen. */
   moneyLasts?: { months: number | null; below: number };
 }
@@ -676,6 +685,8 @@ export interface RulesView {
   fameGetsHarder: boolean;
   /** Sales a young company makes more in a year for being led by somebody of 1 to 5 stars of fame, against one star. */
   fameSalesY: number[];
+  /** Months of expenses a company must have in its cash to hire an executive. */
+  hireMonths: number;
 }
 
 /** `TradingBlock` as the interface has it. */
@@ -985,6 +996,8 @@ export interface CareerView {
   offers: JobOfferView[];
   /** All they have ever led are companies of their own that have not grown: why nobody offers them the lead of another. */
   ledOnlyNewborn: boolean;
+  /** They have not led a company, or an area of one, for a year in all: nobody comes to offer them the lead of theirs. */
+  offeredNoLead: boolean;
   /** What they have asked for and what they were told, the latest first. */
   applications: ApplicationView[];
   /**

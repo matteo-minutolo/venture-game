@@ -108,6 +108,20 @@ describe('a round opens as it was confirmed', () => {
   });
 });
 
+describe('investors stand by what they were asked', () => {
+  it('though its costs have come down a little by the day the vote ends', () => {
+    const { w, c } = game({ hired: true });
+    const motion = maybeProposeRound(w, c)!;
+    c.history.forEach((month) => { month.profit *= 0.98; });
+    c.costsM *= 0.98;
+    // For less than it would ask for by now, so that the need is no reason.
+    const { pricePerShare, targetAmount, ofShares, counted } = motion.payload as Record<string, number>;
+    const amount = Math.floor(targetAmount! / 2);
+    expect(openDecidedRound(structuredClone(w), c, amount, pricePerShare, ofShares)).toBeNull();
+    expect(openDecidedRound(w, c, amount, pricePerShare, ofShares, counted)).toMatchObject({ pricePerShare, targetAmount: amount });
+  });
+});
+
 describe('a proposal for money that is needed no more', () => {
   it('is withdrawn when the founder puts in enough, and starts no days of waiting', () => {
     const { w, c } = game({ hired: true });
@@ -194,12 +208,14 @@ describe('a company whose founder leads it', () => {
     return { w, c: w.companies[w.companyIds.at(-1)!]! };
   };
 
-  it('asks for no capital by itself until they say so', () => {
+  it('hires nobody, sends nobody away and asks for no capital by itself until they say so', () => {
     const { w, c } = found(true);
-    expect(companyView(w, me(w), c.id).delegation).toEqual({ hiring: true, funding: false });
+    expect(companyView(w, me(w), c.id).delegation).toEqual({ hiring: false, funding: false });
     setCash(w, c, 1_000_00);
     expect(maybeProposeRound(w, c)).toBeNull();
     expect(applyCommand(w, { c: 'setDelegation', companyId: c.id, what: 'funding', on: true })).toEqual({ ok: true });
+    expect(companyView(w, me(w), c.id).delegation).toEqual({ hiring: false, funding: true });
+    expect(applyCommand(w, { c: 'setDelegation', companyId: c.id, what: 'hiring', on: true })).toEqual({ ok: true });
     expect(companyView(w, me(w), c.id).delegation).toEqual({ hiring: true, funding: true });
     expect(checkInvariants(w)).toEqual([]);
   });
@@ -208,7 +224,7 @@ describe('a company whose founder leads it', () => {
     const { w, c } = found(false);
     expect(w.player!.delegated).toEqual({});
     appointCeo(w, c, me(w), 'dismissed');
-    expect(companyView(w, me(w), c.id).delegation).toEqual({ hiring: true, funding: false });
+    expect(companyView(w, me(w), c.id).delegation).toEqual({ hiring: false, funding: false });
     const other = Object.values(w.companies).find(({ id, listed }) => id !== c.id && !listed)!;
     appointCeo(w, other, me(w), 'dismissed');
     expect(companyView(w, me(w), other.id).delegation).toEqual({ hiring: true, funding: true });

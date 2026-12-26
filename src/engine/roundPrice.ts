@@ -5,7 +5,7 @@ import type { Cents } from './types';
 export interface PriceByAmount {
   /** The least that whoever asks may ask for, however little the money. */
   least: Cents;
-  /** What investors take the company for before the money comes in, at the most, when they are asked for little. */
+  /** What investors take the company for before the money comes in, at the most. */
   before: Cents;
   shares: number;
   /** The most new shares, and the part of the company that they would be. */
@@ -22,13 +22,12 @@ export interface PriceTerms {
 
 /**
  * The lowest and the highest price of a share for that much money. In a company valued for its idea the new shares are never more than
- * `newMost`; and who asks for much is taken to be worth enough for that.
+ * `newMost`.
  */
 export function priceLimits({ minPrice, maxPrice, byAmount }: PriceTerms, target: Cents): [Cents, Cents] {
   if (byAmount === undefined) return [minPrice, maxPrice];
-  const { least, before, shares, newMost, partMost } = byAmount;
+  const { least, before, shares, newMost } = byAmount;
   const lowest = Math.max(1, Math.ceil(target / newMost));
-  const worth = Math.max(before, Math.ceil(target * (1 - partMost) / partMost));
-  const highest = Math.max(lowest, Math.floor(worth / shares));
+  const highest = Math.max(lowest, Math.floor(before / shares));
   return [Math.min(highest, Math.max(lowest, least)), highest];
 }

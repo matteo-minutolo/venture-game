@@ -140,7 +140,7 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
           const why = reason !== null && !isTooSmall ? whyNot(option, kind) : noRoom;
           const disabled = reason !== null || noRoom !== null || (choosing && named === null);
           return (
-            <li key={kind}>
+            <li key={kind} id={`propose-${kind}`}>
               <span>{name}</span>
               <ProposalButton
                 label={t.proposeButton}

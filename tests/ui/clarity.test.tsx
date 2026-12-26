@@ -444,6 +444,16 @@ describe('how grown a company is, and how many rounds it has raised', () => {
     expect(document.body.textContent).not.toMatch(/serie B/i);
   });
 
+  test.each([
+    ['roundFailed', { over: 'amount' }, 'Alfa non trova abbastanza investitori per un aumento di capitale. Può aver pesato la cifra: era più di quanto un’azienda così chiede di solito.'],
+    ['roundFailed', { over: 'price' }, 'Alfa non trova abbastanza investitori per un aumento di capitale. Può aver pesato il prezzo: era sopra la tua stima.'],
+    ['roundFailed', { why: 'closing' }, 'Alfa non apre l’aumento di capitale: i soci stanno votando se chiudere l’azienda.'],
+    ['liquidated', { alone: 1 }, 'Hai chiuso Alfa: quello che restava in cassa è tornato a te.'],
+  ] as const)('what became of a company of theirs is told in the news: %s', (kind, data, words) => {
+    const { container } = render(<NewsLine news={news(kind, { data })} />);
+    expect(container.textContent).toBe(words);
+  });
+
   test('is told by number in the news too', () => {
     const say = (label: Round['label'], data = {}) => {
       const { container, unmount } = render(<NewsLine news={news('roundOpened', { data: { label, ...data } })} />);

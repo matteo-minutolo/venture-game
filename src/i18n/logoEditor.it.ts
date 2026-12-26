@@ -36,6 +36,7 @@ const face: Record<string, string> = {
 
 export const logoEditorIt = {
   style, shape, ornament, face,
+  onlyLogo: 'Qui cambi solo il logo: il nome dell’azienda resta «{company}».',
   drawTab: 'Componi',
   add: {
     title: 'Aggiungi', style: 'Stile', kinds: 'Che cosa aggiungere', symbol: 'Simboli', shape: 'Forme', ornament: 'Ornamenti', text: 'Testo', examples: 'Esempi',

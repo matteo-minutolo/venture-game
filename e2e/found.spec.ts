@@ -5,7 +5,7 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import {
-  beginCompany, confirmAtEverySize, finishCompany, logoOnPage, newGame, runTill, runUntil, saveAndReload, watchErrors,
+  beginCompany, confirmAtEverySize, finishCompany, logoOnPage, newGame, openWorld, runTill, runUntil, saveAndReload, watchErrors,
 } from './helpers';
 
 const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true });
@@ -89,6 +89,12 @@ test('found: a name in use and too little money are said at once, and what was w
   await link(page, 'Carriera').click();
   await link(page, 'Fonda un’azienda').click();
   await expect(page.getByRole('complementary').or(page.getByTestId('found-company')).first()).toContainText('Verde Oro');
+  // Nor through a reload of the page, half way.
+  await saveAndReload(page);
+  await page.getByRole('link', { name: /^Carriera/ }).click();
+  await link(page, 'Fonda un’azienda').click();
+  await expect(page.getByLabel('Quanto ci metti di tasca tua')).toHaveValue('1000');
+  await expect(page.getByTestId('found-company')).toContainText('Verde Oro');
   expect(errors).toEqual([]);
 });
 
@@ -138,7 +144,7 @@ test('found: goes on after a reload, gets more of the player’s own money and t
   const had = inEuros((await page.getByTestId('cash').textContent())!);
   await theirs.getByRole('button', { name: 'Metti altri soldi tuoi' }).click();
   await theirs.getByLabel('Quanto ci metti ancora').fill('50000');
-  await expect(theirs).toContainText(/€\s50\.000: ai ritmi di oggi, circa \d+ mesi in più\./);
+  await expect(theirs).toContainText(/€\s50\.000: senza vendite, circa \d+ mesi in più\./);
   await confirmAtEverySize(page, theirs.getByRole('button', { name: 'Mettili' }));
   await expect(theirs.getByRole('status')).toContainText('sono nella cassa di Verde Oro');
   await expect.poll(async () => had - inEuros((await page.getByTestId('cash').textContent())!)).toBeGreaterThan(49_000);
@@ -166,6 +172,11 @@ test('found: who has it all closes it at once, and gets back what is left', asyn
   const [logo, before] = [await logoOnPage(page), await cash()];
   await confirmAtEverySize(page, button(page, 'Chiudi l’azienda'));
   await expect(page.getByTestId('company-ended')).toBeVisible();
+  // What was done and what follows from it are told together, and neither is over the other.
+  const [done, told] = [page.locator('.done-place .notice'), page.getByTestId('work-notice')];
+  await expect(told).toBeVisible();
+  const [a, b] = [(await done.boundingBox())!, (await told.boundingBox())!];
+  expect(a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
   // Founding cost a twentieth, which does not come back.
   await expect.poll(cash).toBe(before + 190_000);
   expect(await logoOnPage(page)).toBe(logo);
@@ -200,3 +211,36 @@ for (const [file, isPoor] of [
     expect(errors).toEqual([]);
   });
 }
+
+test('found: new capital opens at the price and for the part that were confirmed', async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors = watchErrors(page);
+  await openWorld(page, 'wantedIdea', /./);
+  await link(page, 'Portafoglio').click();
+  await page.locator('.company-link').first().click();
+  const desk = page.getByTestId('mandate');
+  const part = async (place: Locator) => /(\d+(?:,\d+)?)%/.exec((await place.locator('.pairs').filter({ hasText: 'Parte che va a chi investe' }).textContent())!)![1]!;
+  await desk.getByRole('button', { name: 'Chiedi capitale' }).click();
+  // Less than the most there is: at another price, once, than the one that was confirmed.
+  await desk.getByLabel('Quanto raccogliere').fill('40000');
+  const only = desk.getByTestId('only-price');
+  const field = desk.getByLabel('Prezzo per azione');
+  await expect(only.or(field)).toBeVisible();
+  if (await field.isVisible()) {
+    const [, least] = /da €\s([\d.,]+) a/.exec((await desk.locator('.amount', { has: page.getByLabel('Prezzo per azione') }).textContent())!)!;
+    await field.fill(least!);
+  }
+  const sold = await part(desk);
+  await desk.getByRole('button', { name: 'Continua' }).click();
+  const dialog = page.getByRole('dialog');
+  const [, price] = /a (€\s[\d.,]*\d) per azione/.exec((await dialog.textContent())!)!;
+  await expect(dialog).toContainText(`${sold}%`);
+  await dialog.getByRole('button', { name: 'Conferma', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  // The terms of the round, on the page of the company.
+  const opened = page.locator('dl.pairs').filter({ hasText: 'Ingresso minimo' });
+  await runTill(page, async () => (await opened.count()) > 0, '1');
+  await expect(opened).toContainText(price!);
+  await expect(opened).toContainText(/€\s40\.000/);
+  expect(errors).toEqual([]);
+});

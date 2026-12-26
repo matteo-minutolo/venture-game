@@ -211,6 +211,10 @@ describe('the story of a company, line by line', () => {
     expect(text({ kind: 'doubled' })).toBe('Raddoppia il fatturato in un anno.');
     expect(text({ kind: 'bankrupt' })).toBe('Fallisce.');
     expect(text({ kind: 'liquidated' })).toBe('I soci la mettono in liquidazione.');
+    const mine = { founded: true, closedAlone: true };
+    expect(storyParts(item({ kind: 'liquidated' }), profile(), mine).before).toBe('La chiudi.');
+    expect(storyParts(item({ kind: 'founded' }), profile({ founders: [] }), mine).before).toBe('Nasce a Brescia, fondata da te.');
+    expect(profileSummary(profile({ status: 'ended', founders: [], fate: 'liquidated', endedYear: 2030 }), mine).join(' ')).not.toMatch(/soci/);
     expect(text({ kind: 'acquired', name: 'Delta', companyId: 9 })).toBe('Viene acquisita da Delta.');
     expect(text({ kind: 'acquired' })).toBe('Viene acquisita.');
   });

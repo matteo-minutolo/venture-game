@@ -4,6 +4,8 @@
  * started) are only ever changed here, together.
  * Holders with no shares and holders with no companies have no entry at all.
  */
+import { isNoted } from './careers';
+import { noteDeed } from './deeds';
 import { foundedOf, keepNothing, movePaid, trimPool } from './founded';
 import type { Company, Id, World } from './types';
 import { companyOf, insertAscending } from './util';
@@ -21,6 +23,7 @@ function addToIndex(w: World, holderId: Id, companyId: Id): void {
 }
 
 function removeFromIndex(w: World, holderId: Id, companyId: Id): void {
+  rememberFounder(w, holderId, companyOf(w, companyId));
   const ids = (w.holdings[holderId] ?? []).filter((id) => id !== companyId);
   if (ids.length > 0) w.holdings[holderId] = ids;
   else delete w.holdings[holderId];
@@ -47,6 +50,7 @@ export function transferShares(w: World, companyId: Id, from: Id, to: Id, n: num
   if (held === n) {
     delete company.shares[from];
     removeFromIndex(w, from, companyId);
+    if (from === w.playerId) noteDeed(w, from, 'soldOut', company);
   } else {
     company.shares[from] = held - n;
   }
@@ -148,6 +152,11 @@ export function assertCapTableConsistent(w: World, companyId: Id): void {
       fail(`holder ${holderId} is indexed but has no shares`);
     }
   }
+}
+
+/** Their shares are about to go, and with them all that says they founded the company: it is written down, if it is one that is remembered. */
+export function rememberFounder(w: World, holderId: Id, c: Company): void {
+  if (isFounder(w, c, holderId) && isNoted(w, c)) noteDeed(w, holderId, 'founded', c, c.foundedDay);
 }
 
 /** Whether the holder has been there since the company was founded; only founders have. */

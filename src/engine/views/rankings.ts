@@ -87,7 +87,7 @@ export function rankingsView(
 }
 
 export function rulesView(w: World): RulesView {
-  const { taxRate, lifestyles, roundMinFill, agendaThreshold, team, fame, abilities, model: { stockMarket: { dealingCost } } } = w.pack.params;
+  const { taxRate, lifestyles, roundMinFill, agendaThreshold, team, fame, abilities, traits, model: { stockMarket: { dealingCost } } } = w.pack.params;
   return {
     seed: w.seed, taxRate, lifestyles: [...lifestyles], forcedSaleMonths: FORCED_SALE_MONTHS, lastMonth: LAST_MONTH,
     roundMinFill, dealingCost,
@@ -96,6 +96,8 @@ export function rulesView(w: World): RulesView {
     ...(!abilities.grows && { stillAbilities: true as const }),
     fameGetsHarder: fame.gainAtTop < 1,
     fameSalesY: [...team.effects.fameSalesY],
+    traits: traits.reach,
+    raises: { most: abilities.success.most, restYears: abilities.success.restYears },
     hireMonths: team.hireMinRunwayMonths,
   };
 }

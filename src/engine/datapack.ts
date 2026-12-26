@@ -4,8 +4,10 @@
  * caller passes the raw data to `loadDataPack`.
  */
 import { z } from 'zod';
+import { creationSchema, readyProblems, studySchema, traitParamsSchema, traitsSchema, traitTextsSchema } from './characterPack';
+import type { CreationParams, StudyParams, TraitDef, TraitParams, TraitTexts } from './characterPack';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
-import type { Ability, Cents, Course, ExecArea, Fund, InvestorProfile, RoleKind, SchoolLevel, Schooling, SectorPhase, Stage } from './types';
+import type { Ability, Cents, Course, ExecArea, Fund, InvestorProfile, RoleKind, SchoolLevel, Schooling, SectorPhase, Stage, TraitId } from './types';
 
 export interface Sector {
   id: string;
@@ -552,6 +554,8 @@ export type SetbackEffect =
   | { k: 'seekSale' };
 
 export interface SetbackOption {
+  /** Open only to a player with this trait; for everybody without it. */
+  trait?: TraitId;
   /** The chance that it ends well for somebody average, 0..1. Hidden. */
   base: number;
   /** What it does in any case, and what else it does if it ends well, or badly. */
@@ -569,6 +573,10 @@ export interface SetbackDef {
   needs: SetbackNeed[];
   /** How often it comes, relative to the others that fit. */
   weight: number;
+  /**
+   * Those for everybody, then those only for who has a certain trait: at most one for each trait, from the one that says most of who takes it,
+   * for a player with more of these traits is shown the first alone.
+   */
   options: SetbackOption[];
   /** Which option is taken for who does not answer, from 0. */
   prudent: number;
@@ -940,6 +948,9 @@ export interface Params {
   jobs: JobParams;
   setbacks: SetbackParams;
   founder: FounderParams;
+  traits: TraitParams;
+  creation: CreationParams;
+  study: StudyParams;
 }
 
 export interface DataPack {
@@ -959,6 +970,8 @@ export interface DataPack {
   params: Params;
   /** What may happen in a company and ask for a choice; none: nothing ever does. */
   setbacks: SetbackDef[];
+  /** The traits a character may have: what the save of a world means by the ids in it. */
+  traits: TraitDef[];
 }
 
 /**
@@ -1444,13 +1457,20 @@ const setbackSchema: z.ZodType<SetbackDef> = z
     stages: z.array(stage).min(1),
     needs: z.array(z.enum(SETBACK_NEEDS)),
     weight: z.number().positive(),
-    options: z
-      .array(z.strictObject({ base: fraction, always: z.array(setbackEffect), good: z.array(setbackEffect), bad: z.array(setbackEffect) }))
-      .min(2)
-      .max(3),
+    options: z.array(z.strictObject({
+      trait: text.optional(), base: fraction, always: z.array(setbackEffect), good: z.array(setbackEffect), bad: z.array(setbackEffect),
+    })),
     prudent: count,
   })
-  .refine(({ options, prudent }) => prudent < options.length, { error: 'the prudent option is none of its options' });
+  .superRefine(({ options, prudent }, context) => {
+    const report = (field: string, message: string) => context.addIssue({ code: 'custom', path: [field], message });
+    const some = options.flatMap(({ trait }) => (trait === undefined ? [] : [trait]));
+    const forAll = options.length - some.length;
+    if (forAll < 2 || forAll > 3) report('options', `${forAll} for everybody, and there must be two or three`);
+    if (options.slice(0, forAll).some(({ trait }) => trait !== undefined)) report('options', 'those only for who has a trait must be the last');
+    if (new Set(some).size !== some.length) report('options', 'two are for the same trait');
+    if (prudent >= forAll) report('prudent', 'the prudent option is none of those for everybody');
+  });
 
 const permille = z.int().min(0).max(1_000);
 
@@ -1533,6 +1553,9 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   jobs: jobSchema,
   setbacks: setbackParamsSchema,
   founder: founderSchema,
+  traits: traitParamsSchema,
+  creation: creationSchema,
+  study: studySchema,
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({
@@ -1550,6 +1573,7 @@ const packSchema: z.ZodType<DataPack> = z.strictObject({
   }),
   params: paramsSchema,
   setbacks: z.array(setbackSchema).refine((defs) => new Set(defs.map(({ id }) => id)).size === defs.length, { error: 'two setbacks have the same id' }),
+  traits: traitsSchema,
 });
 
 /** Begins in lower case and does not end the sentence: it goes inside one. */
@@ -1608,6 +1632,18 @@ export function loadSetbackTexts(raw: unknown, pack: Pick<DataPack, 'setbacks'>)
   return result.data;
 }
 
+/** Validates the words of the traits of a pack; throws `DataPackError` listing every problem. */
+export function loadTraitTexts(raw: unknown, pack: Pick<DataPack, 'traits'>): TraitTexts {
+  const result = traitTextsSchema.safeParse(raw);
+  const problems = (result.error?.issues ?? []).map((issue) => `traitTexts.${issue.path.join('.') || '(root)'}: ${issue.message}`);
+  if (result.success) {
+    for (const { id } of pack.traits) if (result.data[id] === undefined) problems.push(`traitTexts: nothing for trait "${id}"`);
+    for (const id in result.data) if (!pack.traits.some((def) => def.id === id)) problems.push(`traitTexts.${id}: no such trait`);
+  }
+  if (!result.success || problems.length > 0) throw new DataPackError(problems);
+  return result.data;
+}
+
 /**
  * Checked on the raw input, so that it is reported even when some sector is
  * malformed (zod would skip a refinement on the whole array).
@@ -1626,6 +1662,10 @@ function duplicateSectorIds(raw: unknown): string[] {
   return problems;
 }
 
+/** The choices of the setbacks that ask for a trait of another catalogue: nobody could ever take them. */
+const strayChoices = ({ setbacks, traits }: DataPack): string[] => setbacks.flatMap(({ options }, i) =>
+  options.flatMap(({ trait }, j) => (trait === undefined || traits.some(({ id }) => id === trait) ? [] : [`setbacks.${i}.options.${j}: no such trait as "${trait}"`])));
+
 /** Validates raw pack data; throws `DataPackError` listing every problem. */
 export function loadDataPack(raw: unknown): DataPack {
   const result = packSchema.safeParse(raw);
@@ -1634,6 +1674,7 @@ export function loadDataPack(raw: unknown): DataPack {
       (issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`,
     ),
     ...duplicateSectorIds(raw),
+    ...(result.success ? [...readyProblems(result.data), ...strayChoices(result.data)] : []),
   ];
   if (!result.success || problems.length > 0) throw new DataPackError(problems);
   return result.data;

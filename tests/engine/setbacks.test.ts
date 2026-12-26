@@ -236,6 +236,7 @@ describe('what a choice does', () => {
 
   it('fame is of who decides', () => {
     const { w, c, player } = led({}, [sure({ k: 'fame', delta: -0.03 })]);
+    w.persons[player]!.traits = [];
     const before = w.persons[player]!.repIndustry;
     answer(w, deal(w, c, 'certo'), 0);
     expect(w.persons[player]!.repIndustry).toBeCloseTo(before - 0.03, 12);

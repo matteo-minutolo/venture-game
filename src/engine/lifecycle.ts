@@ -10,6 +10,7 @@ import { closeJobsOf } from './jobs';
 import { nameTarget } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { birthsFactor, ramp } from './longRun';
+import { written } from './marks';
 import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
 import { createPerson } from './people';
@@ -23,6 +24,7 @@ import { closeSetbacksOf } from './setbacks';
 import { forgetStory, recordStory } from './story';
 import { onBankruptcy } from './success';
 import { rejoinTalent, shedOverload } from './team';
+import { gainTrait } from './traits';
 import { WORLD } from './types';
 import type { Cents, Company, Id, Motion, Tombstone, World } from './types';
 import { companyOf, mulDiv } from './util';
@@ -206,14 +208,15 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
   return company;
 }
 
-/** Living people who may found again: not the player, nobody who leads a company or works at the top of one. */
+/** Living people who may found again: not the player or their relatives, nobody who leads a company or works at the top of one. */
 function possibleFounders(w: World): Id[] {
   const works = (id: Id) => rolesOf(w, id).some((r) => r.kind === 'ceo' || r.kind === 'cLevel');
+  const own = w.playerId === null ? null : w.persons[w.playerId]?.familyId;
   const found: Id[] = [];
   // Keys that are ids are read in ascending order; everybody is asked about every month, so without a list for each question.
   for (const key in w.persons) {
-    const { id, deathDay, isPlayer } = w.persons[key]!;
-    if (deathDay === null && !isPlayer && id !== w.playerId && (w.roles[id] === undefined || !works(id))) found.push(id);
+    const { id, deathDay, isPlayer, familyId } = w.persons[key]!;
+    if (deathDay === null && !isPlayer && id !== w.playerId && familyId !== own && (w.roles[id] === undefined || !works(id))) found.push(id);
   }
   return found;
 }
@@ -344,6 +347,14 @@ function settleCash(w: World, companyId: Id): Cents {
   return back;
 }
 
+/** How long somebody has led a company for its failure to change them. */
+const LED_DAYS = 365;
+
+/** A failure that weighs changes whoever had led the company for a year at least: of one that had come beyond an idea and its first sales. */
+function markFailure(w: World, { ceoId, ceoSinceDay, stage }: Company): void {
+  if (stage !== 'idea' && stage !== 'seed' && w.day - ceoSinceDay >= LED_DAYS) gainTrait(w, ceoId, 'temprato', 'failure');
+}
+
 /** Removes a company for good, settling everything tied to it; only a tombstone stays. */
 export function endCompany(
   w: World,
@@ -361,8 +372,11 @@ export function endCompany(
   const isAlone = w.playerId !== null && company.shares[w.playerId] === company.sharesOutstanding;
 
   // While the company still says who was at its top.
-  if (fate === 'bankrupt' || fate === 'liquidated') onCompanyEvent(w, company, fate);
-  if (fate === 'bankrupt') onBankruptcy(w, company);
+  const marks = fate === 'bankrupt' || fate === 'liquidated' ? onCompanyEvent(w, company, fate) : [];
+  if (fate === 'bankrupt') {
+    onBankruptcy(w, company);
+    markFailure(w, company);
+  }
   closeJobsOf(w, { companyId, fate });
   closeSetbacksOf(w, { companyId });
   cancelPendingOn(w, companyId);
@@ -394,7 +408,7 @@ export function endCompany(
   if (acquirerId !== undefined) data.acquirerId = acquirerId;
   if (mine !== null && fate === 'bankrupt') Object.assign(data, { mine, lost: paid });
   if (mine !== null && fate === 'liquidated') Object.assign(data, { mine, paid, back, ...(isAlone && { alone: 1 }) });
-  addNews(w, { kind: fate, companyId, personId: null, data }, aboutPlayer);
+  addNews(w, { kind: fate, companyId, personId: null, data: { ...data, ...written(marks) } }, aboutPlayer);
 }
 
 /**

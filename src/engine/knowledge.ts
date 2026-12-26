@@ -391,10 +391,14 @@ const isFlat = (w: World, personId: Id) => w.persons[personId]?.flat !== undefin
  * How far that ability may go, as the observer can tell: a wider range, with a draw of its
  * own. Not even the player knows it of themself: they have a good estimate. Of somebody
  * whose abilities are still, the same opinion as of the ability: a wider look at the same
- * number would sharpen it.
+ * number would sharpen it. A player who has made their own character was shown it when they chose, and is told it by half stars.
  */
 export function potentialStars(w: World, observerId: Id, personId: Id, ability: Ability): StarRange {
   if (isFlat(w, personId)) return abilityStars(w, observerId, personId, ability);
+  if (isPlayerThemself(w, observerId, personId) && w.persons[personId]!.origin !== undefined) {
+    const own = onScale(toHalfStars(1 + 4 * abilityOf(w, personId, ability).max));
+    return { low: own, high: own };
+  }
   const { level, eyes } = isPlayerThemself(w, observerId, personId)
     ? { level: LEVEL.holder, eyes: observerId }
     : lookAt(w, observerId, personId);

@@ -8,8 +8,10 @@ import {
   openMotion, openRound, setChair, syncBoard, transfer, transferShares, voidMotionsOf, votersOf, WORLD,
 } from '../src/engine';
 import { dayFromIso } from '../src/engine/calendar';
+import { setExtra } from '../src/engine/columns';
 import { ABILITIES, COURSES } from '../src/engine/types';
 import { EXEC_AREAS } from '../src/engine/pay';
+import { discover } from '../src/engine/traits';
 import { newWorkId } from '../src/engine/workIds';
 import { onPlayerPurchase } from '../src/engine/playerBooks';
 import { appointCeo, vacate } from '../src/engine/team';
@@ -59,6 +61,11 @@ function collect(w: World, c: Company, to: Id, shares: number, spared: Id[] = []
 const isSolid = (w: World, c: Company) =>
   c.stage === 'growth' && c.pendingMotionIds.length === 0 && c.revenueM > c.costsM
   && balance(w, c.id) > 7 * c.costsM;
+
+/** Nobody offers the player a post: time stops, and news come, only for what the test is about. */
+function offerNothing(w: World): void {
+  Object.assign(w.pack.params.jobs, { offersPerYear: 0, perFameStar: 0 });
+}
 
 /** The same part of the first solid companies that can spare it. */
 function giveSome(w: World, player: Id, companies: Company[], count: number, part: number): Company[] {
@@ -135,11 +142,27 @@ function leading(): { w: World; player: Id; c: Company } {
 const highPrice = (w: World, player: Id, c: Company) =>
   Math.round(companyView(w, player, c.id).row!.valuation.high / c.sharesOutstanding);
 
+function knowing(w: World): World {
+  for (const id of Object.keys(w.persons)) discover(w, Number(id), 2);
+  return w;
+}
+
+/** The largest customer of the company the player leads is about to go. `trait`: one that they have. */
+function facing(trait?: string): World {
+  const { w, player, c } = leading();
+  if (trait !== undefined) setExtra(w.persons[player]!, 'traits', [trait, 'schivo']);
+  const def = w.pack.setbacks.find(({ area }) => area === 'commercial')!;
+  const id = newWorkId(w);
+  w.setbacks[id] = { id, companyId: c.id, def: def.id, openedDay: w.day, deadlineDay: w.day + w.pack.params.setbacks.days };
+  return w;
+}
+
 export const WORLDS: Record<string, () => World> = {
   /** A tenth of the usual companies, for what depends on saving and not on the world. */
   small() {
     const w = createWorld(loadDataPack(rawFittizioIt), { seed: SEED, scale: 0.1 });
     addPlayer(w, { ...PLAYER, start: 'medium' });
+    offerNothing(w);
     return w;
   },
 
@@ -189,8 +212,9 @@ export const WORLDS: Record<string, () => World> = {
   /** 20% of a company whose board, where the player sits, has just approved a capital increase: the round opens tomorrow. */
   approved() {
     const { w, player, privates } = firstDay();
-    // Nobody bids for the player's shares meanwhile: only the round stops time here.
+    // Nobody bids for the player's shares or offers them a post meanwhile: only the round stops time here.
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
+    w.pack.params.jobs.offersPerYear = 0;
     const c = privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.2))!;
     const { id } = openMotion(w, c.id, 'capitalIncrease', null, { targetAmount: 2_000_000_00 });
     for (const { voterId } of votersOf(w, w.motions[id]!)) {
@@ -217,6 +241,7 @@ export const WORLDS: Record<string, () => World> = {
   /** The same with a stake too small to stop time for anything else. */
   smallBid() {
     const { w, player, privates } = firstDay();
+    offerNothing(w);
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 12, perStar: 0 };
     privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.003));
     return w;
@@ -225,6 +250,7 @@ export const WORLDS: Record<string, () => World> = {
   /** 20% of a company for whose shares somebody is certain to bid at the next month start. */
   bid() {
     const { w, player, privates } = firstDay();
+    offerNothing(w);
     // Exactly a fifth, and the seat it gives: new shares given to an executive hired meanwhile would cost it before the bid comes.
     w.pack.params.team.grantProbability = 0;
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 12, perStar: 0 };
@@ -438,14 +464,29 @@ export const WORLDS: Record<string, () => World> = {
     return w;
   },
 
-  /** Leading a company where something has just happened, for them to choose what to do. */
-  setback() {
-    const { w, c } = leading();
-    const def = w.pack.setbacks.find(({ area }) => area === 'commercial')!;
-    const id = newWorkId(w);
-    w.setbacks[id] = { id, companyId: c.id, def: def.id, openedDay: w.day, deadlineDay: w.day + w.pack.params.setbacks.days };
+  /** The same, and the player has come to know two traits of everybody. */
+  acquainted() {
+    return knowing(WORLDS.leading!());
+  },
+  /** The same at the head of a board. */
+  acquaintedChair() {
+    return knowing(WORLDS.chair!());
+  },
+
+  /** At the head for more than a year of a company that has no money left: it fails in the months to come. */
+  sinking() {
+    const { w, player, c } = leading();
+    c.ceoSinceDay = w.day - 400;
+    for (const role of w.roles[player]!) if (role.kind === 'ceo') role.sinceDay = c.ceoSinceDay;
+    transfer(w, c.id, WORLD, balance(w, c.id) + 50_000_000_00, 'costs');
     return w;
   },
+
+  /** Leading a company where something has just happened, for them to choose what to do. */
+  setback: () => facing(),
+
+  /** The same, for somebody unscrupulous: they have a choice more. */
+  setbackByTrait: () => facing('spregiudicato'),
 
   /** Without a post, and offered to look after the finance of a company where nobody does. */
   offer() {

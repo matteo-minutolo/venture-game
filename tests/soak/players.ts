@@ -432,6 +432,8 @@ export interface YearEnd {
 export interface GameOptions {
   seed: number;
   start: PlayerSetup['start'];
+  /** Their age, and a character of their own in place of the one of the start. */
+  who?: Partial<Pick<PlayerSetup, 'age' | 'character'>>;
   years: number;
   /** Changes the world before the player enters it. */
   adjust?: (w: World) => void;
@@ -451,12 +453,12 @@ export interface GameOptions {
 /** Plays a whole game in a full-size world and tells how each year ended. */
 export function playGame(
   strategy: StrategyName | ((seed: number, startCash: Cents) => Week),
-  { seed, start, years, adjust = () => {}, enters = 0, resumeAfter, endowment = 0, watch }: GameOptions,
+  { seed, start, who, years, adjust = () => {}, enters = 0, resumeAfter, endowment = 0, watch }: GameOptions,
 ): { world: World; ends: YearEnd[] } {
   let w = createWorld(loadDataPack(rawFittizioIt), { seed });
   adjust(w);
   for (let ago = Math.round(enters * DAYS_PER_YEAR); ago > 0; ago--) advanceDay(w);
-  const me = addPlayer(w, { firstName: 'Paola', lastName: 'Attenti', sex: 'f', age: 30, start });
+  const me = addPlayer(w, { firstName: 'Paola', lastName: 'Attenti', sex: 'f', age: 30, start, ...who });
   if (endowment > 0) transfer(w, WORLD, me, endowment, 'seed');
   const startCash = headerView(w, me).cash;
   const act = (typeof strategy === 'string' ? STRATEGIES[strategy] : strategy)(seed, startCash);

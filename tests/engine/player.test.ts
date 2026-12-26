@@ -16,14 +16,16 @@ import {
 } from '../../src/engine/player';
 import { commit, openRound } from '../../src/engine/rounds';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
+import { traitsOf } from '../../src/engine/traits';
 import { ESCROW, PUBLIC, WORLD } from '../../src/engine/types';
 import type {
   Command, Company, Id, MotionKind, PlayerSetup, World,
 } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
 import {
-  closeNow, ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, PLAYER, withPlayer,
+  closeNow, ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, PLAYER, withPlayer, withoutTraits,
 } from './helpers';
+import { withoutLastPosts } from './playOn';
 
 const pack = loadDataPack(rawFittizioIt);
 const TOTAL = 1_000_000;
@@ -91,7 +93,7 @@ describe('a world without a player', () => {
     // the economy was calibrated again with them; then for all that came with version 7, for the
     // reasons given in sameWorld.test.ts. What the player adds is left out.
     // The news of who doubles its revenue came later, and takes nothing from the world: without it, all is as it was.
-    const before = structuredClone(pack);
+    const before = withoutTraits(pack);
     before.params.model.growthNews.minRevenueY = Number.MAX_SAFE_INTEGER;
     const { player, settings, attention, ...w } = createWorld(before, { seed, scale: 0.1 });
     expect(player).toBeNull();
@@ -122,7 +124,12 @@ describe('a world without a player', () => {
     delete (w as Partial<World>).stories;
     // The numbers of who founds came later still, and nothing in the world reads them unless the player founds.
     delete (w.pack.params as Partial<World['pack']['params']>).founder;
-    expect(createHash('sha256').update(JSON.stringify(w)).digest('hex')).toBe(hash);
+    // Nor does the world read yet what came with characters, and nobody in it has anything in mind of anybody.
+    expect(w.bonds).toEqual({});
+    delete (w as Partial<World>).bonds;
+    delete (w.pack as Partial<World['pack']>).traits;
+    for (const part of ['traits', 'creation', 'study'] as const) delete (w.pack.params as Partial<World['pack']['params']>)[part];
+    expect(createHash('sha256').update(JSON.stringify(w, withoutLastPosts)).digest('hex')).toBe(hash);
   });
 });
 
@@ -134,15 +141,16 @@ describe('addPlayer', () => {
     const p = w.persons[id]!;
     expect(p).toMatchObject({ firstName: 'Anna', lastName: 'Bruni', sex: 'f', isPlayer: true });
     expect(age(w, p)).toBe(35);
-    expect(w.families[p.familyId]).toMatchObject({ name: 'Bruni', memberIds: [id] });
-    expect(Object.keys(w.persons)).toHaveLength(people + 1);
+    // With their parents, who come from nowhere else (see family.test.ts).
+    expect(w.families[p.familyId]).toMatchObject({ name: 'Bruni', memberIds: [id, ...p.kin!.parents] });
+    expect(Object.keys(w.persons)).toHaveLength(people + 3);
     expect(w.playerId).toBe(id);
     expect(balance(w, id)).toBe(50_000_00);
     expect(w.player).toEqual({
       lifestyle: 0, salaryM: 2_500_00, costBasis: {}, costDay: {}, lossCarry: 0, taxPaidTotal: 0,
       negativeMonths: 0, gameOver: false, listings: {}, offers: {}, bids: {}, insiderSince: {}, met: {}, everHeld: {}, received: {},
       netWorthHistory: [], longWorth: [], careerHistory: [],
-      jobOffers: {}, applications: {}, delegated: {},
+      jobOffers: {}, applications: {}, delegated: {}, knownTraits: Object.fromEntries(p.kin!.parents.map((parent) => [parent, traitsOf(w, parent).length])),
     });
     // The story of the world does not depend on who is playing.
     expect(w.rng).toEqual(rng);

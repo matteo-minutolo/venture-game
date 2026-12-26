@@ -10,6 +10,7 @@ import { isByIdea, noteBuyer } from './ideaWorth';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
 import { isInOwnHands, onRealisedGain } from './success';
+import { leverOf } from './traits';
 import { WORLD } from './types';
 import { addWorkNews } from './workIds';
 import type { Cents, Company, Day, ExecArea, Id, LeaveHow, LostWhy, News, NewsKind, PlayerState, PostRef, World } from './types';
@@ -237,6 +238,10 @@ function reportDividend(w: World, companyId: Id, gross: Cents, tax: Cents): void
  */
 export const maySellTo = (w: World, c: Company, buyerId: Id): boolean =>
   !isByIdea(w, c) || !isInOwnHands(w, w.playerId!, buyerId);
+
+/** The part of what is left to agree on in a deal that goes to the player: by how well they bargain, and by how long they are ready to wait. */
+export const dealsOf = (w: World, playerId: Id, companyId: Id): number =>
+  leverOf(w, playerId, 'bargain', companyId, true) + leverOf(w, playerId, 'patience', companyId, true);
 
 /** Moves private shares of the player to a buyer who has the cash, and to whom they may sell (`maySellTo`). */
 export function sellPrivate(

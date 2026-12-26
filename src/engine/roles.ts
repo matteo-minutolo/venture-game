@@ -7,6 +7,8 @@
 import { learn, startCareer } from './abilities';
 import { dayFromIso, ymd } from './calendar';
 import { meet, meetThoseOf, noteCareer } from './careers';
+import { studyAttention, studyDays } from './study';
+import { leverOf } from './traits';
 import { ABILITIES } from './types';
 import type { Ability, Company, Day, ExecArea, Id, Role, RoleKind, Seat, Stage, World } from './types';
 
@@ -197,6 +199,16 @@ function taughtBy(lessons: readonly Lesson[], w: World, ability: Ability, from: 
   return sum / (yearStart(from + 366) - from);
 }
 
+/** What their posts have been worth to them on average since `from`, with those they hold today: less on the days they followed a course. */
+function focusSince(w: World, personId: Id, from: Day): number {
+  const spans = studyDays(w, personId, from);
+  if (spans.length === 0) return focusOf(w, personId);
+  const others = attentionOf(w, personId) - studyAttention(w, personId);
+  const { attentionLimit } = w.pack.params.team;
+  const lost = spans.reduce((sum, { days, attention }) => sum + days * (Math.min(1, attentionLimit / others) - Math.min(1, attentionLimit / (others + attention))), 0);
+  return Math.min(1, attentionLimit / others) - lost / (w.day - from);
+}
+
 /**
  * What the posts that end, all of the same person, have taught them since `from`: what all
  * their posts have together, less what those they keep have, which is counted when they end or
@@ -207,7 +219,7 @@ function creditFrom(w: World, personId: Id, ending: readonly Role[], from: Day):
   const all = rolesOf(w, personId);
   const before = all.flatMap((role) => lessonsOf(w, role));
   const after = all.filter((role) => !ending.includes(role)).flatMap((role) => lessonsOf(w, role));
-  const focus = focusOf(w, personId);
+  const focus = focusSince(w, personId, from);
   for (const ability of ABILITIES) {
     const part = taughtBy(before, w, ability, from) - taughtBy(after, w, ability, from);
     if (part > 0) learn(w, personId, ability, focus * part);
@@ -230,21 +242,31 @@ export function stepExperienceYear(w: World): void {
 /**
  * Points a post costs that person: what the table says, more for a CEO for each
  * empty first-level post of the company, and nothing for a plain director's seat
- * on the board of the company the person leads.
+ * on the board of the company the person leads. `moreVacant`: posts there that they would leave empty.
  */
 export function attentionCost(
-  w: World, role: Pick<Role, 'personId' | 'companyId' | 'kind'>,
+  w: World, role: Pick<Role, 'personId' | 'companyId' | 'kind'>, moreVacant = 0,
 ): number {
   const { attention, attentionPerVacantPost } = w.pack.params.team;
   const c = w.companies[role.companyId];
   if (role.kind === 'director' && c?.ceoId === role.personId) return 0;
-  if (role.kind !== 'ceo' || c === undefined) return attention[role.kind];
-  const vacant = Object.values(c.execs).filter((exec) => exec === null).length;
-  return attention.ceo + attentionPerVacantPost * vacant;
+  if (role.kind !== 'ceo' || c === undefined) return weighsOn(w, role.personId, attention[role.kind]);
+  let vacant = moreVacant;
+  for (const area in c.execs) if (c.execs[area as ExecArea] === null) vacant += 1;
+  return weighsOn(w, role.personId, attention.ceo + attentionPerVacantPost * vacant);
 }
 
+/**
+ * What so many points of a post are to that person, whole: more or less for the player, by character. For the others what the
+ * table says, for everybody reads it on their page: how well they stand it shows only in their work (`leadSkill`).
+ */
+export function weighsOn(w: World, personId: Id, points: number): number {
+  return personId === w.playerId ? Math.round(points * (1 + leverOf(w, personId, 'attention', null))) : points;
+}
+
+/** The points of all their posts, and of the course they follow. */
 export function attentionOf(w: World, personId: Id): number {
-  return rolesOf(w, personId).reduce((points, role) => points + attentionCost(w, role), 0);
+  return rolesOf(w, personId).reduce((points, role) => points + attentionCost(w, role), studyAttention(w, personId));
 }
 
 /** What the operative posts of the person are worth, 0..1: less beyond the limit, in proportion. */

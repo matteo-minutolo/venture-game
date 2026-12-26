@@ -45,7 +45,7 @@ const card = (change: Partial<PersonView>): PersonView => ({
 /** Eighty years, four companies, a family. */
 export const TYCOON = card({
   id: 401, name: 'Elvira Corsanti', age: 80, bornIso: '1956-03-14', fameStars: 4.5, attention: 85, schooling: { level: 'degree', field: 'lead' },
-  family: { id: 22, name: 'Corsanti', relatives: [{ id: 402, name: 'Fabrizio Corsanti', tie: 'relative' }, { id: 403, name: 'Marina Corsanti', tie: 'relative' }, { id: 404, name: 'Renato Corsanti', tie: 'relative', isDead: true }] },
+  family: { id: 22, name: 'Corsanti', relatives: [{ id: 402, name: 'Fabrizio Corsanti', sex: 'm', tie: 'relative' }, { id: 403, name: 'Marina Corsanti', sex: 'f', tie: 'relative' }, { id: 404, name: 'Renato Corsanti', sex: 'm', tie: 'relative', isDead: true }] },
   roles: [
     { companyId: 20, companyName: 'Corsanti Tessuti', kind: 'chair', area: null, sinceIso: '2026-04-02' },
     { companyId: 30, companyName: 'Lanificio Brenta', kind: 'director', area: null, sinceIso: '2028-06-01' },
@@ -73,7 +73,7 @@ export const UNKNOWN = card({
 /** Who founded a company that is still talked about. */
 export const FOUNDER_REMEMBERED = card({
   id: 601, name: 'Guido Sartelli', age: 77, bornIso: '1951-01-20', alive: false, diedIso: '2028-11-03', fameStars: 3.5, abilities: [], wealthAtDeath: about(60 * MLN, 80 * MLN),
-  family: { id: 90, name: 'Sartelli', relatives: [{ id: 602, name: 'Lucia Sartelli', tie: 'relative' }] },
+  family: { id: 90, name: 'Sartelli', relatives: [{ id: 602, name: 'Lucia Sartelli', sex: 'f', tie: 'relative' }] },
   pastRoles: [
     { companyId: 40, companyName: 'Officine Sartelli', kind: 'chair', area: null, fromIso: '2016-02-01', toIso: '2028-11-03' },
     { companyId: 40, companyName: 'Officine Sartelli', kind: 'ceo', area: null, fromIso: '1979-02-01', toIso: '2016-02-01' },
@@ -81,6 +81,23 @@ export const FOUNDER_REMEMBERED = card({
   life: [
     { year: 1951, kind: 'born', companyId: null, name: null }, { year: 1979, kind: 'ceo', companyId: 40, name: 'Officine Sartelli' },
     { year: 2016, kind: 'left', companyId: 40, name: 'Officine Sartelli' }, { year: 2028, kind: 'died', companyId: null, name: null, n: 77 },
+  ],
+});
+
+/** All that may be told of the life of somebody else: this one had led a small company before founding theirs. */
+export const WHOLE_LIFE = card({
+  id: 611, name: 'Ginevra Montaldi', age: 82, bornIso: '1949-05-06', alive: false, diedIso: '2031-09-12', fameStars: 4, abilities: [], wealthAtDeath: about(120 * MLN, 150 * MLN),
+  family: { id: 91, name: 'Montaldi', relatives: [] },
+  pastRoles: [
+    { companyId: 41, companyName: 'Montaldi Ottica', kind: 'chair', area: null, fromIso: '2012-04-01', toIso: '2031-09-12' },
+    { companyId: 41, companyName: 'Montaldi Ottica', kind: 'ceo', area: null, fromIso: '1983-10-03', toIso: '2012-04-01' },
+  ],
+  life: [
+    { year: 1949, kind: 'born', companyId: null, name: null }, { year: 1976, kind: 'led', companyId: null, name: null },
+    { year: 1983, kind: 'founded', companyId: 41, name: 'Montaldi Ottica' }, { year: 1983, kind: 'ceo', companyId: 41, name: 'Montaldi Ottica' },
+    { year: 1998, kind: 'listed', companyId: 41, name: 'Montaldi Ottica' }, { year: 2012, kind: 'chair', companyId: 41, name: 'Montaldi Ottica' },
+    { year: 2012, kind: 'left', companyId: 41, name: 'Montaldi Ottica' }, { year: 2019, kind: 'exec', companyId: null, name: 'Lenti del Garda' },
+    { year: 2024, kind: 'bankrupt', companyId: null, name: 'Lenti del Garda' }, { year: 2031, kind: 'died', companyId: null, name: null, n: 82 },
   ],
 });
 
@@ -103,11 +120,24 @@ export const MYSELF = card({
   life: [{ year: 2001, kind: 'born', companyId: null, name: null }, { year: 2033, kind: 'founded', companyId: 60, name: 'Quadrivio' }],
 });
 
+/** The same of the player, of whom more is told. */
+export const MY_WHOLE_LIFE = card({
+  ...MYSELF, id: 802, age: 61, bornIso: '2001-07-12',
+  life: [
+    { year: 2001, kind: 'born', companyId: null, name: null }, { year: 2028, kind: 'exec', companyId: null, name: 'Bottega Nivale' },
+    { year: 2029, kind: 'leftSeat', companyId: null, name: 'Bottega Nivale' }, { year: 2030, kind: 'bought', companyId: 20, name: 'Corsanti Tessuti' },
+    { year: 2031, kind: 'director', companyId: 20, name: 'Corsanti Tessuti' }, { year: 2033, kind: 'founded', companyId: 60, name: 'Quadrivio' },
+    { year: 2036, kind: 'sold', companyId: 20, name: 'Corsanti Tessuti' }, { year: 2037, kind: 'soldOut', companyId: 20, name: 'Corsanti Tessuti' },
+    { year: 2041, kind: 'listed', companyId: 60, name: 'Quadrivio' }, { year: 2044, kind: 'fame', companyId: null, name: null, n: 4 },
+    { year: 2050, kind: 'takenOver', companyId: 60, name: 'Quadrivio' }, { year: 2055, kind: 'closed', companyId: null, name: 'Seconda Bottega' },
+  ],
+});
+
 /** Names as long as they come, and too many posts. */
 const LONG = 'Manifatture Riunite dell’Alto Adriatico e Figli';
 export const NAMES_AT_THE_LIMIT = card({
   id: 901, name: 'Massimiliano-Alessandro Della Quercia Montefiascone', age: 61, bornIso: '1974-12-01', fameStars: 3, attention: 130, schooling: { level: 'top', field: 'finance' },
-  family: { id: 48, name: 'Della Quercia Montefiascone', relatives: [{ id: 902, name: 'Maria Guglielmina Della Quercia Montefiascone', tie: 'relative' }] },
+  family: { id: 48, name: 'Della Quercia Montefiascone', relatives: [{ id: 902, name: 'Maria Guglielmina Della Quercia Montefiascone', sex: 'f', tie: 'relative' }] },
   roles: (['ceo', 'chair', 'director'] as const).map((kind, i) => ({ companyId: 70 + i, companyName: LONG, kind, area: null, sinceIso: '2030-10-10' })),
   owns: [{ companyId: 70, companyName: LONG, stake: about(0.00004, 0.125) }], wealth: about(9_500_000_00, 14 * MLN), wealthOf: 'shares',
   life: [{ year: 2030, kind: 'ceo', companyId: 70, name: LONG }],

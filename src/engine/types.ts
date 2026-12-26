@@ -5,6 +5,7 @@
  * undefined-valued keys, NaN or Infinity.
  */
 import type { DataPack } from './datapack';
+import type { Look } from './looks';
 
 export type Id = number;
 /** Day index, 0 = 2000-01-01. */
@@ -13,7 +14,7 @@ export type Day = number;
 export type Cents = number;
 
 /** The version of a saved world: raised when its shape changes, with a step for the saves of before (see save.ts). */
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 /** Special accounts; the first free id is 10. */
 export const WORLD = 0, PUBLIC = 1, ESCROW = 2;
@@ -34,6 +35,13 @@ export interface Schooling {
   /** What they studied for; also what they know best. */
   field: Ability;
 }
+/** One of `World.pack.traits`: an id is never removed nor given another meaning. */
+export type TraitId = string;
+/** What the family the player was born in is like, from the least known. */
+export type FamilyKind = 'unknown' | 'comfortable' | 'business' | 'famous';
+export const FAMILY_KINDS: readonly FamilyKind[] = ['unknown', 'comfortable', 'business', 'famous'];
+/** The ready starts, poorest first. */
+export type StartId = 'modest' | 'medium' | 'large';
 /** What a company is steered for: growing, or making money, or something of both. */
 export type Course = 'growth' | 'balance' | 'profit';
 /** Payloads carry the index. */
@@ -82,6 +90,67 @@ export interface Person {
   abilities?: number[];
   /** Results that raised how far they may go: how many, and the day of the last. */
   raises?: { n: number; day: Day };
+  /** A face that was chosen, or comes from their parents'; without it, the one they were born with (`lookOf`). */
+  look?: Look;
+  /** Traits that were chosen, or that life has changed, in the order in which others discover them; without it, those they were born with (`traitsOf`). */
+  traits?: TraitId[];
+  /** Whom they come from and with whom they live, where the game knows it: the player and their parents. */
+  kin?: Kin;
+  /** What the player chose to come from; public, but for the points. */
+  origin?: CharacterOrigin;
+  /** The course they are following; one at a time (kept by study.ts). */
+  study?: Study;
+  /** The courses they have finished, oldest first: never those they left. */
+  studied?: StudyDone[];
+  /** What they have done that their posts do not tell, in the order it was written (kept by deeds.ts). */
+  deeds?: Deed[];
+}
+
+/**
+ * Founded a company whose posts are remembered (`isNoted`), written when their shares no longer say it; first led a small one, whose posts are
+ * not, having founded none; led one on the day it was listed.
+ * Of the player alone: became an executive, with or without shares; sold the last shares they had, the first time for each company.
+ */
+export type DeedKind = 'founded' | 'led' | 'listed' | 'hired' | 'soldOut';
+/** A save has the place of the kind here: a new one goes at the end. */
+export const DEED_KINDS: readonly DeedKind[] = ['founded', 'led', 'listed', 'hired', 'soldOut'];
+/** Of `led` nothing but the day: that company may be forgotten. Of `hired` the name too, for the same reason; that of the others is on the company or on its tombstone, for ever. */
+export type Deed = [kind: DeedKind, day: Day, companyId?: Id, companyName?: string];
+
+/** Ids that may be of nobody the world remembers: whoever reads them shows what there is. */
+export interface Kin {
+  parents: Id[];
+  /** Everybody they have ever been married to, in order; who they are married to today is not said here. */
+  partners: Id[];
+  children: Id[];
+}
+
+export interface CharacterOrigin {
+  family: FamilyKind;
+  /** The ability that the trade of their family has taught them; null for none. */
+  trade: Ability | null;
+  /** Index into `CreationParams.places`. */
+  place: number;
+  /** How easy the start was: never shown as a number. */
+  points: number;
+}
+
+/** A course teaches an ability, or a sector to who will found a company there: one of the two, the other is null. */
+export interface Study {
+  /** One of `StudyParams.courses`. */
+  courseId: string;
+  ability: Ability | null;
+  sectorId: string | null;
+  from: Day;
+  /** The day the lesson comes. */
+  until: Day;
+}
+
+export interface StudyDone {
+  courseId: string;
+  ability: Ability | null;
+  sectorId: string | null;
+  day: Day;
 }
 
 /** A post somebody held; the name of the company is copied, for the company may be forgotten. */
@@ -100,6 +169,8 @@ export interface PastPost {
    * the others, and do not trade until the next quarterly accounts (`mayTrade`). Absent otherwise.
    */
   card?: { id: Id; until: Day };
+  /** Of a Chair, the day they were elected: `from` is since when they sat there. Absent where it was not written down. */
+  chairSince?: Day;
 }
 
 /** What stays of somebody who has died and mattered, or is still named somewhere (kept by memory.ts). */
@@ -128,6 +199,43 @@ export interface Past {
    * stays only while something in the world names them.
    */
   why: ('player' | 'kin' | 'met' | 'leader' | 'owner' | 'famous' | 'rich')[];
+  /** The face they had chosen or inherited; absent for the one they were born with. */
+  look?: Look;
+  deeds?: Deed[];
+}
+
+export type Tie = 'friend' | 'rival' | 'mentor' | 'pupil';
+export const TIES: readonly Tie[] = ['friend', 'rival', 'mentor', 'pupil'];
+
+/** What somebody may keep in mind of somebody else. */
+export type NoteKind =
+  /** They have known the family of the other since before the game began. */
+  | 'familyFriend'
+  /** On something they cared about, the other voted as they did, or against. */
+  | 'votedWith' | 'votedAgainst'
+  /** The other put money in their company when it was short of it; gave them a post, or took it away; gave them shares. */
+  | 'savedCompany' | 'hired' | 'dismissed' | 'gaveShares'
+  /** The other dealt with them near what the shares were worth, or far from it; put them out of what was theirs. */
+  | 'fairDeal' | 'hardDeal' | 'pushedOut'
+  /** What the other did made them a lot of money, or lost it. */
+  | 'madeRich' | 'lostMoney'
+  | 'keptWord' | 'brokeWord' | 'timeTogether'
+  /** Something that happened in their lives. */
+  | 'event';
+
+/** `weight`: how much it counts on the day, from -100 to 100; `companyId`: where it happened, if anywhere, though it may be no more. */
+export type Note = [kind: NoteKind, day: Day, weight: number, companyId: Id | null];
+
+/** What somebody thinks of somebody else, as far as it comes from what has happened between them (kept by bonds.ts). */
+export interface Bond {
+  to: Id;
+  /** The day of the first note. */
+  since: Day;
+  tie?: Tie;
+  /** There with the tie, and only then. */
+  tieSince?: Day;
+  /** Oldest first, never more than `MOST_NOTES`. */
+  notes: Note[];
 }
 
 export interface Family {
@@ -465,6 +573,8 @@ export interface Motion {
    * pending it still keeps them from trading, as it does who has stayed. Absent otherwise.
    */
   playerSaw?: true;
+  /** On what the player asked for: how many of the votes each of their traits has moved, for it above zero and against it below. Absent if none. */
+  swayed?: Record<TraitId, number>;
 }
 
 /** The count on the day a motion closed, which later trades do not change; in shares. */
@@ -581,7 +691,9 @@ export type NewsKind =
    */
   | 'jobOffered' | 'jobOfferClosed' | 'applicationAnswered' | 'postLost' | 'shortOfCash' | 'purchaseEnded'
   /** Of any company: told to whoever holds shares or a post there, and to everybody if it is listed. */
-  | 'setbackOpened' | 'setbackSettled';
+  | 'setbackOpened' | 'setbackSettled'
+  /** Of the player alone: a course finished or left, which passes (`studied` keeps it); and a trait that life has given them, which marks it. */
+  | 'courseEnded' | 'traitGained';
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -802,6 +914,13 @@ export interface PlayerState {
   founded?: Record<Id, FoundedCompany>;
   /** Who has bought, in that year, shares of a company of theirs still valued for its idea; see ideaWorth.ts. */
   earlyBuyers?: { year: number; ids: Id[] };
+  /** By living person, how many of their traits the player has discovered, in the order of `traitsOf`; nobody of whom they know none. Their own are not here. */
+  knownTraits: Record<Id, number>;
+  /**
+   * What the traits of the player have moved this year and the last in which they did, by `trait.what.way` (see marks.ts, in its units). Absent
+   * until one has.
+   */
+  traitYears?: { year: number; personId: Id; sums: Record<string, number> }[];
 }
 
 /** A larger world would take minutes for a day; those of the game are of 1, and the tests go up to 25. */
@@ -872,6 +991,8 @@ export interface World {
   nextWorkId: Id;
   /** The setbacks that wait for the player, with ids of `nextWorkId`: those of the others are settled the day they come (kept by setbacks.ts). */
   setbacks: Record<Id, Setback>;
+  /** By living person, what they think of others who are alive: never more than `MOST_BONDS` each; nobody who thinks nothing (kept by bonds.ts). */
+  bonds: Record<Id, Bond[]>;
   /** Who is real, in a world begun with a file of real names; absent in all the others. */
   identities?: Identities;
 }
@@ -926,7 +1047,22 @@ export interface PlayerSetup {
   lastName: string;
   sex: 'm' | 'f';
   age: number;
-  start: 'modest' | 'medium' | 'large';
+  /** The ready start: the character written for it (`CreationParams.ready`). With a `character` of their own it counts for nothing. */
+  start: StartId;
+  /** Checked by `checkCharacter` (creation.ts). */
+  character?: CharacterChoice;
+}
+
+/** Everything about a character that is chosen in the five steps, but for name, sex and age. */
+export interface CharacterChoice {
+  /** Index into `CreationParams.places`. */
+  place: number;
+  look: Look;
+  family: FamilyKind;
+  /** Only of a family with a trade to teach (`FamilyParams.tradeStars`); null for the others. */
+  trade: Ability | null;
+  schooling: Schooling;
+  traits: TraitId[];
 }
 
 /** What the player asks about the posts they have or would have (answered by jobs.ts). */
@@ -978,6 +1114,16 @@ export type FoundingCommand =
   /** More money of their own in an idea or a seed of which they have more than half, for new shares at `addMoneyTerms`; the cents that do not make a share are not taken. */
   | { c: 'addOwnMoney'; companyId: Id; amount: Cents };
 
+/** What the player does to learn (answered by study.ts). */
+export type StudyCommand =
+  /** On the terms they were shown (`cost`, `part` and `raises` of the offer): `termsChanged` if they are others by now. One of `ability` and `sectorId` is null, as in `Study`. */
+  | { c: 'startCourse'; courseId: string; ability: Ability | null; sectorId: string | null; cost: Cents; part: number; raises: boolean }
+  /** They lose what it cost, and learn nothing. */
+  | { c: 'leaveCourse' };
+
+/** Once, in a game begun before characters: a face and some traits, which change nothing of what they can do (answered by creation.ts). */
+export type CharacterCommand = { c: 'chooseCharacter'; look: Look; traits: TraitId[] };
+
 /** What the player asks the engine to do (see commands.ts). */
 export type Command =
   | { c: 'subscribeRound'; roundId: Id; amount: Cents; wantsSeat?: boolean }
@@ -1005,12 +1151,20 @@ export type Command =
   | MandateCommand
   | SetbackCommand
   | FoundingCommand
+  | StudyCommand
+  | CharacterCommand
   | { c: 'setAutoPause'; on: boolean }
   | { c: 'setOfferPause'; on: boolean }
   | { c: 'setPauseThreshold'; stake: number };
 
 /** Why a founder may not put more money of their own in a company: they do not have more than half of it, it is a seed no more, or its other shareholders are voting. */
 export type AddMoneyBlock = 'notMajority' | 'hasGrown' | 'voteOpen';
+
+/**
+ * Why the player may not start a course now, besides the money: they are following one; they have done it about that as many
+ * times as it teaches something; it leads to a level of studies they have already.
+ */
+export type StudyBlock = 'alreadyStudying' | 'nothingToLearn' | 'levelReached';
 
 export type ErrorCode =
   | 'gameOver' | 'invalidAmount' | 'insufficientCash' | 'insufficientShares' | 'belowMinTicket'
@@ -1029,6 +1183,9 @@ export type ErrorCode =
   | 'raising'
   /** New shares of a company they founded, for less than they think a share is worth: they may take their own part, and no more. */
   | 'cheapForFounder'
+  /** A face that cannot be drawn, or traits that do not go together; and a character already chosen. */
+  | 'invalidCharacter' | 'alreadyChosen'
+  | StudyBlock
   | AddMoneyBlock
   | PowerBlock;
 

@@ -1,4 +1,5 @@
 /** How the face at the head of a card is dressed. */
+import type { Cents } from '../../../engine/types';
 import type { PersonView } from '../../../engine/viewTypes';
 import type { Dress, Means } from '../../../faces/sizes';
 
@@ -13,6 +14,10 @@ export function outfitOf({ roles, pastRoles, wealth, wealthOf, wealthAtDeath, di
   // Of who is known for their shares alone nobody can tell that they have little.
   const isPart = diedIso === null && wealthOf === 'shares';
   if (known === null) return { dress, means: 'comfortable' };
-  const about = (known.low + known.high) / 2;
-  return { dress, means: about >= RICH ? 'rich' : about < MODEST && !isPart ? 'modest' : 'comfortable' };
+  const means = meansFor((known.low + known.high) / 2);
+  return { dress, means: means === 'modest' && isPart ? 'comfortable' : means };
 }
+
+const meansFor = (worth: Cents): Means => (worth >= RICH ? 'rich' : worth < MODEST ? 'modest' : 'comfortable');
+/** The same for somebody with no post, who has so much. */
+export const outfitFor = (worth: Cents): { dress: Dress; means: Means } => ({ dress: 'relaxed', means: meansFor(worth) });

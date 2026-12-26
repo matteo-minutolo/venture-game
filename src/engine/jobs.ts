@@ -20,7 +20,7 @@ import { abilityStars, estimate, eyesOn } from './knowledge';
 import { EXEC_AREAS, operativePayM, salaryFor } from './pay';
 import { giveBackShares, playerOf, postData, reportPostLost, taxOn, tellOfWork, unvested } from './playerBooks';
 import { hash01 } from './rng';
-import { attentionCost, attentionOf, focusOf, holdsPost, rolesOf, seatOf } from './roles';
+import { attentionCost, attentionOf, focusOf, holdsPost, rolesOf, seatOf, weighsOn } from './roles';
 import {
   appointCeo, candidatesFor, chooserOf, giveShares, hireExec, inCrisis, partOffered, postsToFill, standingFor, vacate, withinReach,
 } from './team';
@@ -522,7 +522,7 @@ export function tidyJobs(w: World): void {
 
 /** What a post would change for the player: nothing is promised, and nothing is changed. */
 export function jobPreview(w: World, playerId: Id, post: PostRef): JobPreview {
-  const { attention: points, attentionPerVacantPost, attentionLimit } = w.pack.params.team;
+  const { attention: points, attentionLimit } = w.pack.params.team;
   const [before, focus] = [attentionOf(w, playerId), focusOf(w, playerId)];
   const c = w.companies[post.companyId];
   const { kind, area } = post;
@@ -530,14 +530,14 @@ export function jobPreview(w: World, playerId: Id, post: PostRef): JobPreview {
     role.companyId === post.companyId && role.kind === kind && role.area === area);
   if (has) return { attention: 0, after: before, focus, focusAfter: focus, salaryLost: 0 };
 
-  let attention = attentionCost(w, { personId: playerId, companyId: c.id, kind });
+  // Whoever rises to lead a company they work in leaves their own post there empty.
+  const wasExec = kind === 'ceo' && EXEC_AREAS.some((other) => c.execs[other]?.personId === playerId);
+  const attention = attentionCost(w, { personId: playerId, companyId: c.id, kind }, wasExec ? 1 : 0);
   // What the post takes the place of: another there, or a plain seat, which costs nothing to who leads the company.
   let saved = 0;
   const seat = seatOf(c, playerId);
   if (kind === 'ceo') {
-    const wasExec = EXEC_AREAS.some((other) => c.execs[other]?.personId === playerId);
-    if (wasExec) attention += attentionPerVacantPost;
-    saved = (wasExec ? points.cLevel : 0) + (seat !== null && c.board!.chairId !== playerId ? points.director : 0);
+    saved = (wasExec ? weighsOn(w, playerId, points.cLevel) : 0) + (seat !== null && c.board!.chairId !== playerId ? weighsOn(w, playerId, points.director) : 0);
   } else if (kind === 'chair' && seat !== null) saved = attentionCost(w, { personId: playerId, companyId: c.id, kind: 'director' });
   const after = before + attention - saved;
   const pays = isOperative(kind) && payFor(w, c, playerId, post) > 0;
@@ -653,14 +653,14 @@ function resign(w: World, playerId: Id, post: PostRef): CommandResult {
   if (kind === 'ceo' && c.ceoId === playerId) {
     const { ceoSinceDay } = c;
     appointCeo(w, c, null, 'resigned');
-    leftSoon(w, playerId, ceoSinceDay);
+    leftSoon(w, playerId, c.id, ceoSinceDay);
     returnGrants(w, c, playerId);
     return OK;
   }
   const exec = kind === 'cLevel' && area !== null ? c.execs[area] : null;
   if (exec?.personId === playerId) {
     vacate(w, c, area!, 'resigned');
-    leftSoon(w, playerId, exec.sinceDay);
+    leftSoon(w, playerId, c.id, exec.sinceDay);
     returnGrants(w, c, playerId);
     return OK;
   }

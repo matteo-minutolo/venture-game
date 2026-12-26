@@ -63,6 +63,13 @@
   padding-bottom: 5px;
 }
 
+/* The player's own have no word of doubt, and may still be too long for one line. */
+.gov-post .stars:not(:has(.stars-sureness)) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 1px 10px;
+}
+
 .gov-post .fact:has(.stars-sureness),
 .candidates .fact:has(.stars-sureness) {
   align-items: start;

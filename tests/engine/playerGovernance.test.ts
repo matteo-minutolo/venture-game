@@ -25,7 +25,7 @@ import { createWorld } from '../../src/engine/worldgen';
 import { createSimHandler } from '../../src/worker/handler';
 import type { FromWorker } from '../../src/worker/protocol';
 import {
-  closeNow, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, PLAYER, withPlayer,
+  asUnknown, closeNow, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, PLAYER, withPlayer,
 } from './helpers';
 
 const TOTAL = 1_000_000;
@@ -929,6 +929,8 @@ describe('the automatic pause', () => {
   /** A game in which, on 1 February, an offer reaches the player's company. */
   function game(on: boolean) {
     const { w, c } = setup(200_000);
+    // An offer of a post would stop time as well.
+    asUnknown(w);
     const buyer = mkFund(w, { kind: 'pe' }).id;
     transfer(w, WORLD, buyer, 1_000_000_000_00, 'seed');
     w.investorProfiles[buyer] = {

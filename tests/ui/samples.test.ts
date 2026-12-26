@@ -7,18 +7,20 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { setChair, syncBoard } from '../../src/engine/board';
 import { dayFromIso } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
+import { setExtra } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { openMotion } from '../../src/engine/governance';
 import { appointCeo } from '../../src/engine/team';
 import { advanceDay } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import type {
-  CandidateView, CareerView, CompanyView, DecisionsView, FacesView, FoundingView, LeaderView, MarksView, MoneyMonthsView, OpenPostView, PersonView,
+  CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FoundingView, LeaderView, MarksView, MoneyMonthsView, OpenPostView, PersonView,
 } from '../../src/engine/viewTypes';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
 import { createSimHandler } from '../../src/worker/handler';
-import { addFounded, smallWorld, withPlayer } from '../engine/helpers';
+import { FAMILIES, previewOf, problemsOf } from '../../src/worker/starts';
+import { addCharacter, addFounded, asBeforeCharacters, smallWorld, withPlayer } from '../engine/helpers';
 import { CANDIDATES, CAREER } from './samples/career';
 import { COMPANY_BLOCKED, COMPANY_FROM_INSIDE } from './samples/company';
 import { COMPANY_FOUNDED, MARKS_WITH_LOGOS } from './samples/founded';
@@ -27,7 +29,10 @@ import { CAREER_WITH_OFFERS, OPEN_POSTS, POST_PREVIEW } from './samples/jobs';
 import { COMPANY_ANSWERING } from './samples/mandate';
 import { ITEM_FOR_CHAIR } from './samples/motion';
 import { FACES, PERSON } from './samples/person';
+import { PREVIEW, PROBLEMS, SETUP } from './samples/creation';
 import { CHALLENGE, SETBACK_LATE } from './samples/setbacks';
+import { CAREER_STUDYING, COURSES } from './samples/study';
+import { CHARACTER_TO_CHOOSE, CHARACTER_WITH_CONTACTS, MYSELF_WITH_ORIGIN, PERSON_WITH_TRAITS } from './samples/traits';
 
 /** Whose keys depend on what they tell of, by their type. */
 const FREE = ['summary', 'data', 'reserve'];
@@ -52,6 +57,9 @@ function differences(sample: unknown, answer: unknown, at = ''): string[] {
 function chairing() {
   const world = createWorld(loadDataPack(rawFittizioIt), { seed: 5, scale: 0.05 });
   const w = withPlayer('large', { world });
+  // Traits, their own and those they know of others, have samples of their own.
+  w.player!.knownTraits = {};
+  setExtra(w.persons[w.playerId!]!, 'traits', undefined);
   const player = w.playerId!;
   // By then the boards have closed the votes of January, and seats follow the shares again.
   while (w.day < dayFromIso('2027-03-10')) advanceDay(w);
@@ -106,7 +114,8 @@ describe('the samples of the interface are like the answers of the game', () => 
   it('a company and an item of its board', () => {
     const { ask, c, m } = chairing();
     const company = ask<CompanyView>('company', c.id);
-    expect(differences(COMPANY_FROM_INSIDE, company)).toEqual([]);
+    // Whether anything is known of who sits there is for the world to say; the sample shows somebody of whom nothing is.
+    expect(differences(COMPANY_FROM_INSIDE, company).filter((one) => !one.endsWith('.traits: only in the answer'))).toEqual([]);
     const item = company.openMotions.find(({ id }) => id === m.id)!;
     expect(item.boardVotes).not.toBeNull();
     expect(differences(ITEM_FOR_CHAIR, item)).toEqual([]);
@@ -147,6 +156,8 @@ describe('the samples of the interface are like the answers of the game', () => 
   function leading() {
     const s = chairing();
     const { w, c, player } = s;
+    // Of its own accord the world may have offered them a post by now, that one included.
+    w.player!.jobOffers = {};
     appointCeo(w, c, player, 'dismissed');
     c.challenge = { sinceDay: w.day - 30, fallsOn: w.day + 400, endsOn: w.day + 900, keep: 0.5, fallen: false, answer: 0 };
     const def = w.pack.setbacks.find(({ needs }) => needs.length === 0)!;
@@ -213,5 +224,42 @@ describe('the samples of the interface are like the answers of the game', () => 
     const { companies } = ask<MarksView>('marks', c.id - 1);
     const lengths = MARKS_WITH_LOGOS.companies.map((mark) => mark.length);
     expect(companies.find(([id]) => id === c.id)).toHaveLength(Math.max(...lengths));
+  });
+
+  it('a character with all they may have, what they study and what is known of a parent', () => {
+    const w = withPlayer('medium', { world: smallWorld(5, 0.05) });
+    const { parent } = addCharacter(w);
+    const { ask } = asking(w);
+    const [me, mother] = [w.playerId!, parent].map((id) => ask<PersonView>('person', id));
+    expect(me!.origin).not.toBeNull();
+    expect(me!.traits.length).toBeGreaterThan(0);
+    expect(me!.family.relatives).toContainEqual(expect.objectContaining({ id: parent, tie: 'parent' }));
+    expect(mother!.family.relatives).toContainEqual(expect.objectContaining({ id: w.playerId, tie: 'child' }));
+    expect(differences({ ...MYSELF_WITH_ORIGIN, family: null, life: null }, { ...me, family: null })).toEqual([]);
+    // Each line of a life has what its kind needs.
+    const lesson = (view: PersonView) => view.life.find(({ kind }) => kind === 'studied');
+    expect(differences(lesson(MYSELF_WITH_ORIGIN), lesson(me!))).toEqual([]);
+    expect(differences(PERSON_WITH_TRAITS, mother)).toEqual([]);
+    const { study, studied } = ask<CareerView>('career');
+    expect(study).not.toBeNull();
+    expect(differences(CAREER_STUDYING.study, study)).toEqual([]);
+    expect(studied.length).toBeGreaterThan(0);
+    expect(differences(CAREER_STUDYING.studied, studied)).toEqual([]);
+    const { contacts } = ask<CharacterView>('character');
+    expect(contacts.length).toBeGreaterThan(0);
+    expect(contacts.every((one) => one.traits !== undefined)).toBe(true);
+    expect(differences(CHARACTER_WITH_CONTACTS.contacts, contacts)).toEqual([]);
+    expect(differences(COURSES, ask<CourseOffer[]>('courses'))).toEqual([]);
+  });
+
+  it('the choice that waits in an old game, and what a new character would be', () => {
+    const w = asBeforeCharacters(withPlayer('medium', { world: smallWorld(5, 0.05) }));
+    const character = asking(w).ask<CharacterView>('character');
+    expect(character.choose).not.toBeNull();
+    expect(differences(CHARACTER_TO_CHOOSE, character)).toEqual([]);
+    expect(differences(PREVIEW, previewOf(SETUP))).toEqual([]);
+    expect(PREVIEW).toMatchObject({ cash: FAMILIES.business.cash, fameStars: FAMILIES.business.fameStars, contacts: FAMILIES.business.contacts });
+    expect(problemsOf(SETUP)).toEqual([]);
+    expect(new Set(PROBLEMS.map(({ why }) => why)).size).toBe(PROBLEMS.length);
   });
 });

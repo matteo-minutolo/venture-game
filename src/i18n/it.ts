@@ -135,6 +135,8 @@ const newsTag: Record<NewsKind, string> = {
   purchaseEnded: 'Acquisizione',
   setbackOpened: 'Imprevisto',
   setbackSettled: 'Imprevisto',
+  courseEnded: 'Studi',
+  traitGained: 'Carattere',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -200,6 +202,8 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   purchaseEnded: { plain: '{company} ha chiuso la trattativa per comprare {target}.' },
   setbackOpened: { plain: 'Un imprevisto in {company}.' },
   setbackSettled: { plain: 'Si chiude un imprevisto in {company}.' },
+  courseEnded: { plain: 'Il tuo corso è finito.' },
+  traitGained: { plain: 'Quello che hai vissuto ti ha cambiato il carattere.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -461,6 +465,11 @@ const errors: Record<
     'Non c’è più spazio nel browser e la partita non è stata salvata. I salvataggi precedenti sono intatti. Elimina qualche vecchio salvataggio, oppure esporta la partita in un file.',
   storageUnavailable:
     'In questo browser i salvataggi non sono disponibili: succede, per esempio, nella navigazione privata. Puoi giocare, ma prima di chiudere la pagina esporta la partita in un file.',
+  invalidCharacter: 'Questo carattere non va bene: scegli da due a quattro tratti, mai due opposti.',
+  alreadyChosen: 'Hai già scelto il tuo carattere: non si cambia.',
+  alreadyStudying: 'Segui già un corso: finiscilo o lascialo, poi ne scegli un altro.',
+  nothingToLearn: 'Hai già seguito questo corso tutte le volte che serviva: non ti insegnerebbe più niente.',
+  levelReached: 'Hai già un titolo di studio così alto: questo corso non ti serve.',
   tooManyGames: 'Hai già 10 partite, il massimo. Elimina una partita per fare posto a un’altra.',
   openElsewhere: 'Questa partita è già aperta in un’altra scheda. Continua da lì, oppure chiudi quella scheda e riprova.',
 };
@@ -723,6 +732,7 @@ const person = {
   attentionHelp: 'Ogni incarico prende attenzione: guidare un’azienda ne prende molta, sedere in un consiglio poca.',
   since: 'dal {date}',
   overLimit: 'Oltre il limite: rende meno in ogni incarico operativo.',
+  overLimitMine: 'Oltre il limite: rendi meno in ogni incarico operativo.',
   overLimitRule: 'Oltre il limite una persona rende meno in ogni incarico operativo.',
   wealth: 'Patrimonio alla morte',
   wealthHelp: 'Quello che diceva la classifica delle persone più ricche nel giorno della sua morte. Di chi non era tra le prime cento non è noto.',
@@ -740,10 +750,10 @@ const person = {
   counts: 'Che cosa conta',
 } as const;
 
-const starts: Record<PlayerSetup['start'], { name: string; difficulty: string }> = {
-  modest: { name: 'Con lo stipendio', difficulty: 'Difficile' },
-  medium: { name: 'Con un’eredità', difficulty: 'Media' },
-  large: { name: 'Con un patrimonio', difficulty: 'Facile' },
+const starts: Record<PlayerSetup['start'], { name: string }> = {
+  modest: { name: 'Con lo stipendio' },
+  medium: { name: 'Con un’eredità' },
+  large: { name: 'Con un patrimonio' },
 };
 
 export const it = {
@@ -785,7 +795,7 @@ export const it = {
   },
   newGame: {
     title: 'Nuova partita',
-    steps: { world: 'Passo 1 di 2: il mondo', character: 'Passo 2 di 2: il personaggio' },
+    steps: { world: 'Prima il mondo, poi il personaggio' },
     world: 'Mondo:',
     changeWorld: 'Cambia mondo',
     name: 'Nome della partita',
@@ -797,26 +807,19 @@ export const it = {
     mode: 'Come vuoi giocare',
     play: 'Gioca',
     observe: 'Osserva soltanto',
+    playHelp: 'Crei un personaggio e vivi la sua vita: lavori, investi, fondi aziende.',
     observeHelp: 'Guardi il mondo che va avanti da solo, senza un personaggio e senza investire.',
     firstName: 'Nome',
     lastName: 'Cognome',
     sex: 'Sesso',
     sexes: { f: 'Donna', m: 'Uomo' },
     age: 'Età',
-    missingName: 'Scrivi nome e cognome.',
-    missingSex: 'Scegli il sesso.',
-    badAge: 'L’età va da {min} a {max} anni.',
-    startLabel: 'Da dove parti',
     starts,
-    startCash: 'In cassa',
-    startSalary: 'Stipendio',
-    startLiving: 'Spese',
     perMonth: '{amount} al mese',
     noSalary: 'nessuno',
     start: 'Inizia',
     creating: 'Creo il mondo…',
     failed: 'Non è stato possibile creare il mondo. Riprova, oppure ricarica la pagina.',
-    autosave: 'Il gioco si salva da solo a ogni trimestre e quando metti in pausa.',
   },
   /** What is real, on the pages of a game begun from a real world. */
   realNames: {
@@ -1809,6 +1812,11 @@ export const it = {
       forced: 'vendite forzate per {forced}',
     },
     dividendReceived: 'Ricevi da {company} {net} di dividendi, tolte le imposte.',
+    traitGained: {
+      plain: 'Quello che hai vissuto ti ha cambiato il carattere.',
+      told: 'Il tuo carattere è cambiato {why}: ora sei anche {name}. {good} {bad}',
+      inNews: 'Il tuo carattere è cambiato {traitWhy}: ora sei anche {trait}.',
+    },
     bidReceived: 'Un investitore offre {price} per azione per {shares} di {company} che possiedi.',
     cancelled: {
       offer: {

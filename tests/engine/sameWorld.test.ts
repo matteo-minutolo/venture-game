@@ -14,8 +14,10 @@ import { dropTombstone, endCompany, foundCompany } from '../../src/engine/lifecy
 import { advanceDays } from '../../src/engine/tick';
 import type { InvestorProfile, Round, Stage, World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
+import { withoutTraits } from './helpers';
+import { withoutLastPosts } from './playOn';
 
-const pack = () => loadDataPack(rawFittizioIt);
+const pack = () => withoutTraits(loadDataPack(rawFittizioIt));
 
 /**
  * Everything that happens in the world: all of it but the data pack and the number
@@ -26,7 +28,7 @@ const pack = () => loadDataPack(rawFittizioIt);
  * like the log, the fingerprints are the same as before, so nothing else has moved.
  */
 const fingerprint = (w: World) => createHash('sha256')
-  .update(JSON.stringify({ ...w, pack: null, version: 0, scale: undefined, attention: null, news: null, stories: undefined, nextWorkId: undefined, setbacks: undefined }))
+  .update(JSON.stringify({ ...w, pack: null, version: 0, scale: undefined, attention: null, news: null, stories: undefined, nextWorkId: undefined, setbacks: undefined, bonds: undefined }, withoutLastPosts))
   .digest('hex');
 
 /**
@@ -55,13 +57,13 @@ const fingerprint = (w: World) => createHash('sha256')
 const BEFORE = [
   {
     seed: 7, scale: 0.3, days: 1200,
-    created: '20e4d727f27068db87e3aaff63dffc292313795b92c76cfd0f1e8a38f090218e',
-    later: '81e60f2685aff9259e0cff844ee80bea4161758f879366e38382b95767a6dfae',
+    created: '17ff7322a4619325832086e00f17b9b635e07ce9b69dc7927b7b81e38fb8ee18',
+    later: '0681664097000d134cf071f7f9797e4f00375f138b21222a523252bc123f2ee3',
   },
   {
     seed: 1, scale: 1, days: 400,
-    created: 'fd2c732468757a287c053378b472fc03a167cc4d7ab379c216b2ed0a8aaf66ed',
-    later: 'e222d357889d2fd23b134aba744de3313a9dac3631d4170c96405d6447bfab4c',
+    created: '49246cf50058fbd52a7ac26a3d402a97ff6e627230aaf41254677890987849c5',
+    later: '9c3f1ff72b0586bd61021eb2582b59a0fe802458f263be6d176ee05b7f7342e7',
   },
 ];
 

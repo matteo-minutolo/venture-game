@@ -1,6 +1,6 @@
 /** Monthly life of a company: revenue, staff, costs, cash, stage and history. */
 import { averageAbility } from './abilities';
-import { areaSkill, leadSkill } from './atWork';
+import { areaSkill, growthPush, leadSkill, productPush } from './atWork';
 import { monthsBetween } from './calendar';
 import { stepChallengeMonth } from './challenges';
 import { sectorPush } from './cycles';
@@ -14,6 +14,7 @@ import { seatFeeM } from './jobs';
 import { balance, transfer } from './ledger';
 import { customersLost, productAgeing, roomPush } from './longRun';
 import { keepsPay } from './mandate';
+import { count, inStars, movedBy } from './marks';
 import { addNews } from './news';
 import { payTeamMonth, salaryFor } from './pay';
 import { lasting } from './setbacks';
@@ -57,7 +58,7 @@ export interface GrowthParts {
 export function growthParts(w: World, c: Company): GrowthParts {
   return growthPartsFrom(w, c, {
     quality: c.quality,
-    lead: leadSkill(w, c),
+    lead: leadSkill(w, c) + growthPush(w, c),
     commercial: areaSkill(w, c, 'commercial'),
     fame: leadFame(w, c),
   });
@@ -82,8 +83,12 @@ export function growthPartsFrom(
   };
 }
 
-/** Relative change of revenue this month, within the allowed band. */
-function revenueGrowth(w: World, c: Company, sector: Sector): number {
+/** Whether the player leads the company, or one of its areas: what they are like tells on its accounts. */
+const isRunByPlayer = (w: World, c: Company): boolean =>
+  w.playerId !== null && (c.ceoId === w.playerId || Object.values(c.execs).some((exec) => exec?.personId === w.playerId));
+
+/** The change of revenue to be expected this month, before what nobody can expect. */
+function expectedGrowth(w: World, c: Company, sector: Sector): number {
   const p = w.pack.params.model;
   const parts = growthParts(w, c);
   // Those at the top count like the product: most in a boom, less and less for a giant.
@@ -103,6 +108,13 @@ function revenueGrowth(w: World, c: Company, sector: Sector): number {
   if (expected > 0) expected *= (1 - c.marketShare) ** p.shareDamping;
   // Nothing at all in the first decades of a game.
   expected += roomPush(w, c) - customersLost(w, c) + lasting(w, c).growthM;
+  return expected;
+}
+
+/** Relative change of revenue this month, within the allowed band. */
+function revenueGrowth(w: World, c: Company, sector: Sector): number {
+  const p = w.pack.params.model;
+  const expected = expectedGrowth(w, c, sector);
   const [min, max] = p.monthlyGrowthBand;
   const sd = p.noiseSd[c.stage] * w.pack.params.team.course[c.course].noise;
   return Math.min(max, Math.max(min, expected + randNormal(w, 0, sd)));
@@ -111,6 +123,7 @@ function revenueGrowth(w: World, c: Company, sector: Sector): number {
 function nextRevenue(w: World, c: Company, sector: Sector): Cents {
   if (c.stage === 'idea') return 0;
   const from = c.revenueM > 0 ? c.revenueM : w.pack.params.model.firstRevenueM;
+  if (isRunByPlayer(w, c)) count(w, 'sales', movedBy(w, () => from * expectedGrowth(w, c, sector)));
   const revenue = Math.round(from * (1 + revenueGrowth(w, c, sector)));
   return Math.min(revenue, Math.floor(w.markets[sector.id]!.size / 12));
 }
@@ -192,7 +205,9 @@ function updateStage(w: World, c: Company): void {
  */
 function improveProduct(w: World, c: Company): void {
   const { productDriftM, productFadeM } = w.pack.params.team.effects;
-  const change = productDriftM * (areaSkill(w, c, 'product') - averageAbility(w)) - productFadeM * c.polish;
+  const changeOf = () => productDriftM * (areaSkill(w, c, 'product') + productPush(w, c) - averageAbility(w)) - productFadeM * c.polish;
+  if (isRunByPlayer(w, c)) count(w, 'product', movedBy(w, () => inStars(changeOf())));
+  const change = changeOf();
   // Age wears the idea itself, not the work done on it.
   const age = productAgeing(w, c);
   if (age > 0) c.quality -= age;
@@ -239,6 +254,7 @@ export function stepCompanyMonth(w: World, c: Company): void {
   // The pay of those at the top is a cost like the others: in the accounts, hence in
   // the burn, the runway, the yearly profit and the value of an established company.
   const pay = teamPayM(w, c);
+  if (isRunByPlayer(w, c)) count(w, 'costs', movedBy(w, () => -monthlyCosts(w, c, sector)));
   c.costsM = monthlyCosts(w, c, sector) + pay;
   transfer(w, WORLD, c.id, c.revenueM, 'revenue');
   transfer(w, c.id, WORLD, c.costsM - pay, 'costs');

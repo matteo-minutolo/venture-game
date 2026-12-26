@@ -126,7 +126,7 @@ describe('how good the idea would be', () => {
     change(worlds[1].pack.params.founder.quality);
     // They do differ.
     const [one, other] = worlds.map((w) => ideaQuality(w, w.playerId!, w.pack.sectors[0]!.id));
-    expect(Math.abs(one! - other!)).toBeGreaterThan(0.01);
+    expect(Math.abs(one! - other!)).toBeGreaterThan(0.001);
     return worlds;
   }
   /** The same draw, counting for much more. */

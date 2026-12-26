@@ -13,7 +13,7 @@ import { abilityOf } from './abilities';
 import { areaSkill, leadSkill } from './atWork';
 import { hasOutsideHolder } from './board';
 import { addMonths, quarterStart, ymd } from './calendar';
-import type { SetbackDef, SetbackEffect, SetbackNeed } from './datapack';
+import type { SetbackDef, SetbackEffect, SetbackNeed, SetbackOption } from './datapack';
 import { bumpFame } from './fame';
 import { monthlyBurn, QUALITY_RANGE, runwayMonths } from './financials';
 import { foundedOf } from './founded';
@@ -22,6 +22,8 @@ import { skillSeen, workSeen } from './inside';
 import type { Gone } from './jobs';
 import { balance, transfer } from './ledger';
 import { DAYS_PER_MONTH } from './longRun';
+import { attach, count, isMuchMoney, isWorthTelling, movedBy } from './marks';
+import type { TraitMark } from './marks';
 import { concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { recentRejections } from './proposals';
@@ -29,9 +31,10 @@ import type { RecentRejections } from './proposals';
 import { hash01, hashWithLast } from './rng';
 import { focusOf, holdsPost } from './roles';
 import { vacate } from './team';
+import { leverOf, traitsOf } from './traits';
 import { WORLD } from './types';
 import type {
-  Ability, Cents, CommandResult, Company, Day, ErrorCode, ExecArea, Id, LastingEffect, Setback, SetbackCommand, World,
+  Ability, Cents, CommandResult, Company, Day, ErrorCode, ExecArea, Id, LastingEffect, Setback, SetbackCommand, TraitId, World,
 } from './types';
 import { annualProfit } from './valuation';
 import { addWorkNews, newWorkId } from './workIds';
@@ -63,6 +66,17 @@ const playerWorksIn = (w: World, c: Company): boolean =>
 /** Whether the choice is the player's: whoever leads answers everything, an executive what is of their area. */
 function playerDecides(w: World, c: Company, { area }: SetbackDef): boolean {
   return playerLeads(w, c) || (isPlaying(w) && area !== 'lead' && c.execs[area]?.personId === w.playerId);
+}
+
+/**
+ * Whether that person may take the option. Of those that ask for a trait one at most: the first whose trait they have, for the definition
+ * goes from the one that says most of who takes it. And none for who the game decides for: the player alone is asked.
+ */
+function isOpenTo(w: World, personId: Id, { options }: SetbackDef, option: SetbackOption): boolean {
+  if (option.trait === undefined) return true;
+  if (personId !== w.playerId) return false;
+  const theirs = traitsOf(w, personId);
+  return options.find(({ trait }) => trait !== undefined && theirs.includes(trait)) === option;
 }
 
 const deciderOf = (w: World, c: Company, def: SetbackDef): Id => (playerDecides(w, c, def) ? w.playerId! : c.ceoId);
@@ -253,7 +267,9 @@ const worthOfAll = (effects: SetbackEffect[]) => effects.reduce((sum, effect) =>
 /** What a CEO run by the game takes: what they expect most of, by what they can tell; the prudent choice when cash is short, or if nothing looks better. */
 function choiceOfCeo(w: World, c: Company, def: SetbackDef): number {
   if (isShortOfCash(w, c)) return def.prudent;
-  const expected = def.options.map(({ always, good, bad }, i) => {
+  const expected = def.options.map((option, i) => {
+    if (!isOpenTo(w, c.ceoId, def, option)) return -Infinity;
+    const { always, good, bad } = option;
     const chance = chanceSeen(w, c.ceoId, c, def, i, c.ceoId);
     return worthOfAll(always) + chance * worthOfAll(good) + (1 - chance) * worthOfAll(bad);
   });
@@ -299,7 +315,7 @@ function askForBuyer(w: World, c: Company, rejections: () => RecentRejections): 
 }
 
 function takeEffect(
-  w: World, c: Company, effect: SetbackEffect, deciderId: Id, subject: ReturnType<typeof subjectOf>, rejections: () => RecentRejections,
+  w: World, c: Company, effect: SetbackEffect, deciderId: Id, subject: ReturnType<typeof subjectOf>, rejections: () => RecentRejections, marks: TraitMark[],
 ): void {
   // From the next month on: the accounts of this one are written.
   const lasts = (months: number, what: Pick<LastingEffect, 'growthM' | 'costs'>) => {
@@ -326,7 +342,8 @@ function takeEffect(
       return;
     }
     case 'fame':
-      return bumpFame(w, deciderId, effect.delta);
+      marks.push(...bumpFame(w, deciderId, effect.delta));
+      return;
     case 'execLeaves':
       if (subject !== null) vacate(w, c, subject.area, 'resigned');
       return;
@@ -338,6 +355,84 @@ function takeEffect(
     case 'seekSale':
       return askForBuyer(w, c, rejections);
   }
+}
+
+/** So many times that effect; null for one that is all or nothing. */
+function times(effect: SetbackEffect, x: number): SetbackEffect | null {
+  switch (effect.k) {
+    case 'growth':
+      return { ...effect, monthly: effect.monthly * x };
+    case 'costs':
+      return { ...effect, factor: 1 + (effect.factor - 1) * x };
+    case 'cash':
+      return { ...effect, monthsOfCosts: effect.monthsOfCosts * x };
+    case 'quality':
+    case 'fame':
+      return { ...effect, delta: effect.delta * x };
+    case 'execLeaves':
+    case 'execPay':
+    case 'seekSale':
+      return null;
+  }
+}
+
+/**
+ * What the character of who decides adds to how it ends: the bold gain more when it goes well and lose more when it does not, the careful
+ * less of both. By a part of the distance from what was to be expected, so that on average it comes to the same.
+ */
+function spreadOf(w: World, c: Company, { good, bad }: SetbackDef['options'][number], chance: number, endsWell: boolean, deciderId: Id): SetbackEffect[] {
+  const risk = leverOf(w, deciderId, 'risk', c.id);
+  if (risk === 0) return [];
+  const further = risk * (endsWell ? 1 - chance : chance);
+  const [came, other] = endsWell ? [good, bad] : [bad, good];
+  return [...came.map((effect) => times(effect, further)), ...other.map((effect) => times(effect, -further))].filter((effect) => effect !== null);
+}
+
+/** The same with all the money in one sum: a company loses no more than it has, and must not have back a part of what it could not lose. */
+function oneSum(effects: SetbackEffect[]): SetbackEffect[] {
+  const months = effects.reduce((sum, effect) => sum + (effect.k === 'cash' ? effect.monthsOfCosts : 0), 0);
+  return [...effects.filter(({ k }) => k !== 'cash'), ...(months === 0 ? [] : [{ k: 'cash' as const, monthsOfCosts: months }])];
+}
+
+/** What those effects do to the money of the company: it loses no more than it has. */
+function moneyOf(w: World, c: Company, effects: readonly SetbackEffect[]): Cents {
+  const had = balance(w, c.id);
+  let left = had;
+  for (const effect of effects) if (effect.k === 'cash') left += Math.max(Math.round(effect.monthsOfCosts * c.costsM), -Math.max(0, left));
+  return left - had;
+}
+
+/** How much of the rest those effects bring: how good they are for the company, with nothing of the money. Only to tell more from less. */
+const restOf = (effects: readonly SetbackEffect[]): number => effects.reduce((sum, effect) => {
+  if (effect.k === 'growth') return sum + effect.monthly * effect.months;
+  if (effect.k === 'costs') return sum + ((1 - effect.factor) * effect.months) / 12;
+  return effect.k === 'quality' || effect.k === 'fame' ? sum + effect.delta : sum;
+}, 0);
+
+/** The least of that rest worth telling. */
+const LEAST_REST = 0.001;
+
+/**
+ * Which traits of the player have told on how it ended. First the one that has opened the choice they took, if it was only for who has it
+ * (`opened`): that is for the better if it ended well, and is not said twice. Then those that have made more or less of it, asked of the
+ * effects themselves; what it has done to the money goes first.
+ */
+function spreadMarks(w: World, c: Company, always: readonly SetbackEffect[], endsAs: () => SetbackEffect[], opened: TraitId | undefined, endsWell: boolean): TraitMark[] {
+  const money = movedBy(w, () => moneyOf(w, c, [...always, ...endsAs()]));
+  const rest = movedBy(w, () => restOf(endsAs())).filter(({ by }) => Math.abs(by) >= LEAST_REST);
+  count(w, 'setbackCents', money);
+  const inMoney = money.filter(({ by }) => isWorthTelling('price', by));
+  const others = rest.filter(({ trait }) => !inMoney.some((one) => one.trait === trait));
+  const marks = [...inMoney.map(({ trait, by }) => ({ trait, by, cents: Math.abs(by) })), ...others.map((one) => ({ ...one, cents: 0 }))]
+    .map(({ trait, by, cents }): TraitMark => ({ trait, way: by > 0 ? 'helped' : 'hurt', what: 'setback', size: isMuchMoney(w, cents) ? 'much' : 'some', ...(cents > 0 && { cents }) }));
+  if (opened !== undefined) {
+    const way = endsWell ? 'helped' : 'hurt';
+    const same = marks.findIndex(({ trait }) => trait === opened);
+    const [before] = same === -1 ? [] : marks.splice(same, 1);
+    marks.unshift(before?.way === way ? before : { trait: opened, way, what: 'setback', size: 'some' });
+  }
+  count(w, 'setback', marks.map(({ trait, way }) => ({ trait, by: way === 'helped' ? 1 : -1 })));
+  return marks;
 }
 
 /** Tells who holds shares in the company or works there, and everybody of a listed one. */
@@ -354,15 +449,20 @@ function tell(w: World, c: Company, kind: 'setbackOpened' | 'setbackSettled', da
 function settle(
   w: World, c: Company, def: SetbackDef, openedDay: Day, option: number, deciderId: Id, by: SettledBy, rejections = () => recentRejections(w),
 ): void {
-  const endsWell = hash01(w.seed, c.id, SETBACK_DRAW, OUTCOME, openedDay, option) < chanceOf(w, c, def, option, deciderId);
-  const { always, good, bad } = def.options[option]!;
+  const likely = chanceOf(w, c, def, option, deciderId);
+  const endsWell = hash01(w.seed, c.id, SETBACK_DRAW, OUTCOME, openedDay, option) < likely;
+  const { always, good, bad, trait: opened }: SetbackDef['options'][number] & { trait?: TraitId } = def.options[option]!;
+  const endsAs = () => oneSum([...(endsWell ? good : bad), ...spreadOf(w, c, def.options[option]!, likely, endsWell, deciderId)]);
+  const marks = deciderId === w.playerId ? spreadMarks(w, c, always, endsAs, opened, endsWell) : [];
+  const came = endsAs();
   const subject = subjectOf(w, c, def, openedDay);
   // Before what it does, which may take who hears of it out of the company.
   tell(w, c, 'setbackSettled', { def: def.id, option, result: endsWell ? 'good' : 'bad', by, ...(by !== 'ceo' && { decider: deciderId }) });
   const { growthM: monthly, months } = w.pack.params.setbacks.silence;
   // A company whose head decides nothing loses customers in the wait, whatever is done in the end.
   const waited: SetbackEffect[] = by === 'silence' && monthly !== 0 ? [{ k: 'growth', monthly, months }] : [];
-  for (const effect of [...always, ...(endsWell ? good : bad), ...waited]) takeEffect(w, c, effect, deciderId, subject, rejections);
+  for (const effect of [...always, ...came, ...waited]) takeEffect(w, c, effect, deciderId, subject, rejections, marks);
+  attach(w, 'setbackSettled', c.id, marks);
 }
 
 const settledByCeo = (w: World, c: Company, def: SetbackDef, openedDay: Day, rejections?: () => RecentRejections): void =>
@@ -387,11 +487,12 @@ export function openCardOf(w: World, personId: Id, c: Company): Setback | null {
 /**
  * The order in which the player is shown the options of the card, by their index in the definition: one
  * of its own for each card, the same as long as it is there, so that where an option stands says
- * nothing of it. Answers go by the index, not by the place.
+ * nothing of it. Answers go by the index, not by the place. Those that ask for a trait the player has not are left out.
  */
 export function shownOrder(w: World, card: Setback): number[] {
   const draw = (option: number) => hash01(w.seed, card.companyId, SETBACK_DRAW, SHOWN, card.openedDay, option);
-  return defOf(w, card)!.options.map((_, option) => option).sort((a, b) => draw(a) - draw(b));
+  const def = defOf(w, card)!;
+  return def.options.flatMap((option, i) => (isOpenTo(w, w.playerId!, def, option) ? [i] : [])).sort((a, b) => draw(a) - draw(b));
 }
 
 /**
@@ -536,7 +637,8 @@ export function carryOutSetback(w: World, playerId: Id, cmd: SetbackCommand): Co
     const card = w.setbacks[cmd.setbackId];
     if (card === undefined) return refuse('notFound');
     const [c, def] = [w.companies[card.companyId]!, defOf(w, card)!];
-    if (!playerDecides(w, c, def) || !Number.isInteger(cmd.option) || def.options[cmd.option] === undefined) return refuse('notAllowed');
+    const option = Number.isInteger(cmd.option) ? def.options[cmd.option] : undefined;
+    if (!playerDecides(w, c, def) || option === undefined || !isOpenTo(w, playerId, def, option)) return refuse('notAllowed');
     delete w.setbacks[card.id];
     // Whoever left another post there meanwhile has chosen all the same: it binds them no more.
     for (const post of w.careers[playerId] ?? []) if (post.card?.id === card.id) delete post.card;

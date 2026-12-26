@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { loadDataPack } from '../../src/engine/datapack';
 import type { DealsView, OverviewView, PortfolioRow } from '../../src/engine/viewTypes';
@@ -8,6 +8,7 @@ import { fmtMoney } from '../../src/i18n/format';
 import { it as text } from '../../src/i18n/it';
 import { App } from '../../src/ui/App';
 import { NewsLine } from '../../src/ui/components/NewsLine';
+import { useCreation } from '../../src/ui/screens/NewGame';
 import { useStore } from '../../src/ui/store';
 import type { Screen } from '../../src/ui/store';
 import { FakeWorker, HEADER, RULES, character, giveSize, news, round } from './helpers';
@@ -27,6 +28,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   useStore.setState(initial, true);
@@ -45,45 +47,36 @@ async function play(at?: Screen) {
 }
 
 describe('a new game', () => {
-  const openForm = async () => {
+  beforeAll(useCreation.load);
+  const openWorlds = async () => {
     render(<App />);
     // Once the browser has been asked for the stored games.
     await screen.findByRole('button', { name: 'Nuova partita' });
     await press('Nuova partita');
-    await press('Avanti');
-    await screen.findByRole('button', { name: 'Inizia' });
   };
 
-  test('each start says what it gives and what it costs, from the parameters of the game', async () => {
-    await openForm();
-    expect(screen.getByTestId('start-modest').textContent)
-      .toBe('Con lo stipendioDifficile€\u00a050.000Stipendio €\u00a02.500 al meseSpese €\u00a02.000 al mese');
-    const { starts: { medium }, lifestyles } = loadDataPack(rawFittizioIt).params;
-    const [cash, salary, living] = [medium.cash, medium.salary, lifestyles[medium.lifestyle]].map(fmtMoney);
-    expect(screen.getByTestId('start-medium').textContent)
-      .toContain(`${cash}Stipendio ${salary} al meseSpese ${living} al mese`);
-    expect(screen.getByTestId('start-large').textContent).toContain('€\u00a05.000.000');
+  test('each start says what it gives, from the parameters of the game', async () => {
+    await openWorlds();
+    await press('Avanti');
+    const { creation: { families, ready } } = loadDataPack(rawFittizioIt).params;
+    for (const start of ['modest', 'medium', 'large'] as const) {
+      expect(screen.getByTestId(`start-${start}`).textContent).toContain(fmtMoney(families[ready[start].family].cash));
+    }
   });
 
-  test('says what is missing before it starts, then opens on the overview with the character', async () => {
-    await openForm();
-    await press('Inizia');
-    expect(screen.getByRole('alert').textContent).toBe('Scrivi nome e cognome. Scegli il sesso.');
+  test('begins with the character, then opens on the overview', async () => {
+    await openWorlds();
+    write('Numero del mondo', '77');
+    await press('Avanti');
     write('Nome', ' Anna ');
     write('Cognome', 'Bruni');
     await press('Donna');
-    for (const age of ['17', '71', 'xx']) {
-      write('Età', age);
-      expect(screen.getByRole('alert').textContent, age).toBe('L’età va da 18 a 70 anni.');
-      await press('Inizia');
-    }
-    expect(FakeWorker.made).toEqual([]);
-
     write('Età', '44');
     fireEvent.click(within(screen.getByTestId('start-large')).getByRole('radio'));
-    await press('Inizia');
+    expect(FakeWorker.made).toEqual([]);
+    await press('Inizia subito');
     expect(FakeWorker.made[0]!.posted[0]).toMatchObject({
-      t: 'new', player: { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 44, start: 'large' },
+      t: 'new', options: { seed: 77 }, player: { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 44, start: 'large', character: { family: 'famous' } },
     });
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Panoramica');
     const nav = within(screen.getByRole('navigation')).getAllByRole('link').map((a) => a.textContent);
@@ -93,8 +86,15 @@ describe('a new game', () => {
     ]);
   });
 
+  test('does not begin in a world whose number is no number', async () => {
+    await openWorlds();
+    write('Numero del mondo', 'otto');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Avanti' }).disabled).toBe(true);
+    expect(screen.getByText('Scrivi un numero intero, al massimo di 9 cifre.')).toBeTruthy();
+  });
+
   test('can still be only watched', async () => {
-    await openForm();
+    await openWorlds();
     await press('Osserva soltanto');
     await press('Inizia');
     expect(FakeWorker.made[0]!.posted[0]).toMatchObject({ t: 'new', player: null });

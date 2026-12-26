@@ -9,6 +9,7 @@ import { abilityStars, averagePersonStars } from './knowledge';
 import { transfer } from './ledger';
 import { payTax } from './playerBooks';
 import { rolesOf } from './roles';
+import { publicLever } from './traits';
 import { WORLD } from './types';
 import type { Cents, Company, Day, ExecArea, Id, World } from './types';
 
@@ -19,15 +20,16 @@ export const EXEC_AREAS: readonly ExecArea[] = ['finance', 'operations', 'commer
 
 /**
  * What the post pays a month: the figure of the stage, more or less by the stars
- * everybody gives the person in the ability it asks for. Never by the truth, which pay
- * would otherwise give away; nothing for a post held by nobody.
+ * everybody gives the person in the ability it asks for, and by how much for themself everybody knows them to want. Never by the truth,
+ * which pay would otherwise give away; nothing for a post held by nobody.
  */
 export function salaryFor(w: World, c: Company, personId: Id, post: ExecArea | 'ceo'): Cents {
   if (w.persons[personId] === undefined) return 0;
   const { execSalaryM, ceoPayM, salaryPerStar } = w.pack.params.team;
   const base = (post === 'ceo' ? ceoPayM : execSalaryM)[c.stage];
   const { low, high } = abilityStars(w, WORLD, personId, abilityFor(post));
-  return Math.max(0, Math.round(base * (1 + salaryPerStar * ((low + high) / 2 - averagePersonStars(w)))));
+  const usual = base * (1 + salaryPerStar * ((low + high) / 2 - averagePersonStars(w)));
+  return Math.max(0, Math.round(usual * (1 + publicLever(w, personId, 'greed', c.id))));
 }
 
 /** What the operative posts of the person pay a month, before tax, all together. */

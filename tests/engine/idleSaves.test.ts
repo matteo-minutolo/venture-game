@@ -1,0 +1,44 @@
+/**
+ * A game begun before characters, whose player does nothing, goes on exactly as it did with the engine before them, everything switched on: in
+ * it nothing counts until its player has chosen a character. Every save of a published version, for 800 days.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { expect, it } from 'vitest';
+import { deserialize, serialize } from '../../src/engine/save';
+import { advanceDays } from '../../src/engine/tick';
+import { fingerprintOf10 } from './playOn';
+
+const folder = new URL('../fixtures/', import.meta.url);
+const DAYS = 800;
+
+/**
+ * What the engine of version 10 as it was published (3590ae1) makes of them. They are taken again only with an engine that has no characters: a rule of
+ * the world changed on purpose there, never one of delivery 3B.
+ */
+const EXPECTED: readonly [name: string, fingerprint: string][] = [
+  ['v1-eaf46b6.vgsave', '7f508cfe6f7f5a02be3839e99f90945fe45db7c77fa956de463877f3ae8ce0c2'],
+  ['v10-3590ae1.vgsave', 'bc7da4d4fb676805acd41faf1f34103ad48dab3a9af23e98b39960c0657624b8'],
+  ['v2-7c29552.vgsave', '4c580cac7e43254aec48f491fb6270ae6e9b2904d4f21eeec794db94bd0687ef'],
+  ['v4-5237c85.vgsave', '976fbe541b3e004e8d89148645c883a2fc1bf65b05eae7709951b1efb510b278'],
+  ['v5-f7bf1d2.vgsave', '21cd95e30e77e25fc99928844c09509edc5d42898ba51de199996af7d11371fd'],
+  ['v6-f0413f1.vgsave', 'e4db72c500eb905a5ff11a6127068beff1fe5c61a629e8d69b0a72020ee79baf'],
+  ['v7-9e248bf.vgsave', '8c1829387546267be43e9253c4411952b8c0c5523f7863345cfaebf4ff07f806'],
+  ['v7-nomi.vgsave', '8c8cecd9a4e4a7053002057ace5f7c35338117e8fe4a56331fa8dea169946192'],
+  ['v8-f96b31a.vgsave', '3b5189b30fdb53118ec479df7dc7b2c50ea8babaaf6bdf08e7eb793d6b48d2ee'],
+  ['v8-presidente.vgsave', '59be31cb11de76dc1903a3120ba6ea2da7d5ca8239480f8ec229e696db435c76'],
+  ['v9-77d8abf.vgsave', '4aeb26ceef89fba23d299eec87a9516329684a66cff2c1e57bb78e048517a0e2'],
+];
+
+it('is held to every save there is', () => {
+  const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name));
+  expect(EXPECTED.map(([name]) => name).sort()).toEqual(names.sort());
+});
+
+it.each(EXPECTED)('%s goes on as it did', (name, expected) => {
+  const w = deserialize(gunzipSync(readFileSync(new URL(name, folder))).toString('utf8'));
+  advanceDays(w, DAYS / 2);
+  const again = deserialize(serialize(w));
+  advanceDays(again, DAYS / 2);
+  expect(fingerprintOf10(again)).toBe(expected);
+}, 60_000);

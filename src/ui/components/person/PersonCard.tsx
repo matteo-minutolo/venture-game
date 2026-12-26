@@ -5,6 +5,7 @@ import type { Ability, RoleKind } from '../../../engine/types';
 import type { PersonView } from '../../../engine/viewTypes';
 import { fmtDate, fmtNumber, fmtStake } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
+import { creation } from '../../../i18n/creation';
 import { personCard as t } from '../../../i18n/person';
 import { schoolingText } from '../../schooling';
 import { Abilities } from '../Abilities';
@@ -18,6 +19,7 @@ import { PastRoles, roleText } from '../RoleList';
 import { FamilyMark } from './FamilyMark';
 import { Life } from './Life';
 import { PersonFace } from './Portrait';
+import { TraitsPanel } from './Traits';
 import { outfitOf } from './view';
 import './person.css';
 
@@ -47,6 +49,7 @@ function Head({ person }: { person: PersonView }) {
         <h1>{name}</h1>
         <p className="person-tags">
           {isPlayer && <span className="tag tag-mine">{p.me}</span>}
+          {person.familyFriend === true && <span className="tag" title={t.familyFriendHelp}>{t.familyFriend}</span>}
           {!isDead ? (
             <span className="num">{fill(p.age, { n: fmtNumber(person.age) })}</span>
           ) : (
@@ -77,6 +80,13 @@ function Head({ person }: { person: PersonView }) {
             <span data-testid="person-wealth">{wealth === null ? t.wealthUnknown : <EstimateText value={wealth} />}</span>
           </Fact>
         </dl>
+        {person.origin !== null && (
+          <p className="person-origin" data-testid="person-origin">
+            {fill(person.origin.trade === null ? t.origin : t.originTrade, {
+              place: person.origin.place, family: creation.families[person.origin.family].toLocaleLowerCase('it'), trade: person.origin.trade === null ? '' : it.career.ability[person.origin.trade],
+            })}
+          </p>
+        )}
         <RealPersonNote realName={person.realName} />
       </div>
     </header>
@@ -92,7 +102,7 @@ function Posts({ person: { roles, isPlayer, attention, attentionLimit } }: { per
   );
   return (
     <Panel title={p.roles} side={side} testId="person-roles">
-      {isOver && <p className="person-over" role="note">{p.overLimit}</p>}
+      {isOver && <p className="person-over" role="note">{isPlayer ? p.overLimitMine : p.overLimit}</p>}
       {roles.length === 0 ? <p className="quiet">{isPlayer ? p.noRolesMine : p.noRoles}</p> : (
         <ul className="person-roles">
           {roles.map((role) => (
@@ -143,12 +153,12 @@ function Relatives({ person: { family, isPlayer } }: { person: PersonView }) {
     <Panel title={t.relatives} testId="person-relatives">
       {family.relatives.length === 0 ? <p className="quiet">{isPlayer ? t.noRelativesMine : t.noRelatives}</p> : (
         <ul className="person-relatives">
-          {shown.map(({ id, name, tie, isDead = false }) => (
+          {shown.map(({ id, name, sex, tie, isDead = false }) => (
             <li key={id}>
               <PersonFace id={id} name={name} size="card" dead={isDead} />
               <span className="person-relative">
                 <PersonLink id={id} name={name} />
-                <span className="quiet">{t.tie[tie]}{isDead && `, ${t.dead}`}</span>
+                <span className="quiet">{t.tie[sex][tie]}{isDead && `, ${t.dead}`}</span>
               </span>
             </li>
           ))}
@@ -161,13 +171,15 @@ function Relatives({ person: { family, isPlayer } }: { person: PersonView }) {
 
 interface Props {
   person: PersonView;
+  /** Where traits count in this game. */
+  reach?: 'world' | 'player';
   /** What else there is to say under the abilities. */
   note?: string;
   /** After all the rest. */
   children?: ReactNode;
 }
 
-export function PersonCard({ person, note, children }: Props) {
+export function PersonCard({ person, reach = 'world', note, children }: Props) {
   const { abilities, isPlayer, alive } = person;
   return (
     <div className="person-card" data-testid="person-page">
@@ -177,10 +189,11 @@ export function PersonCard({ person, note, children }: Props) {
           {alive && <Posts person={person} />}
           {alive && <Owned person={person} />}
           <PastRoles roles={person.pastRoles} testId="person-past-roles" />
-          <Life lines={person.life} isMine={isPlayer} toldFrom={person.toldFrom} />
+          <Life id={person.id} lines={person.life} isMine={isPlayer} toldFrom={person.toldFrom} />
         </div>
         <div>
           <Relatives person={person} />
+          {alive && (isPlayer || person.realName !== 'whole') && <TraitsPanel person={person} reach={reach} />}
           {abilities.length > 0 && (
             <Abilities
               views={abilities} first={askedFor(person)} mark={isPlayer ? it.career.forMyPost : it.career.forPost} isMine={isPlayer} note={note}

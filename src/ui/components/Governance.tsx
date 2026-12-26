@@ -14,6 +14,7 @@ import { ApplyButton, refusedText } from './Applications';
 import { Link } from './Link';
 import { Fact, Panel } from './Panel';
 import { PersonFace } from './person/Portrait';
+import { TraitBadges } from './person/Traits';
 import { PersonLink } from './PersonLink';
 import { roleInText, roleText } from './RoleList';
 import { Said } from './Said';
@@ -41,6 +42,7 @@ function Holder({ exec }: { exec: ExecView }) {
           {fill(t.age, { n: fmtNumber(age) })}{sinceIso !== null && `, ${fill(t.since, { date: fmtMonth(sinceIso) })}`}
         </span>
       </p>
+      <TraitBadges id={person.id} traits={exec.traits} />
       <dl className="pairs">
         <Fact label={ability.ability === 'lead' ? it.career.howTheyLead : t.skill}>
           <Stars {...ability} />
@@ -190,6 +192,7 @@ function Seat({ seat }: { seat: SeatView }) {
           {it.seatKind[kind]}
           {principal !== null && `, ${fill(t.delegate, { name: principal.name })}`}
         </span>
+        <TraitBadges id={person.id} traits={seat.traits} />
       </div>
       <span className="gov-seat-fame" title={t.fameHelp}>
         <span className="quiet">{t.fame}</span>

@@ -3,13 +3,16 @@
  * to their money. They trade through the same functions, at the same prices and
  * within the same limits as the investors run by the game.
  */
-import { averageAbility, playerOrigin, startCareer } from './abilities';
+import { averageAbility } from './abilities';
 import { stepBidsDay, stepBidsMonth } from './bids';
 import { knowsOfBidFor, syncBoard } from './board';
 import { isYearStart } from './calendar';
 import { companiesOf, isFounder, transferShares } from './captable';
 import { meet } from './careers';
-import type { Start } from './datapack';
+import { setExtra } from './columns';
+import { characterOf, checkCharacter } from './creation';
+import { leverOf } from './traits';
+import { addContacts, addParents } from './family';
 import { holdsLockedGift, paidBy } from './founded';
 import { buyersOfIdea } from './founding';
 import { isDecidingExit } from './governance';
@@ -20,12 +23,14 @@ import { aiEstimateValue, distributeExit, matchingInvestors } from './investors'
 import { seesFromWithin } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { tradeListed } from './listed';
+import { attach, count, isMuchMoney, marksOf, movedBy } from './marks';
+import type { TraitMark } from './marks';
 import { addNews } from './news';
 import { wasPaidToday } from './pay';
 import { cancelListing, cancelOffer } from './pending';
 import { createPerson } from './people';
 import {
-  onPlayerPurchase, playerEscrow, playerOf, playerShortfall, saleBlock, sellPrivate,
+  dealsOf, onPlayerPurchase, playerEscrow, playerOf, playerShortfall, saleBlock, sellPrivate,
 } from './playerBooks';
 import { hash01 } from './rng';
 import { askSeat, commit, withdraw } from './rounds';
@@ -40,7 +45,6 @@ export { applyCommand } from './commands';
 export { cancelPendingOn } from './pending';
 export { onPlayerProceeds, realise } from './playerBooks';
 
-const AGE = { min: 18, max: 70 };
 const DAYS_PER_YEAR = 365.2425;
 /** Days a seller takes to answer an offer. */
 const DECISION_DAYS = { min: 3, max: 10 };
@@ -58,21 +62,16 @@ const OK: CommandResult = { ok: true };
 const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
 const isPositiveInteger = (n: number) => Number.isSafeInteger(n) && n > 0;
 
-function checkSetup(w: World, s: PlayerSetup): Start {
-  const { starts } = w.pack.params;
-  if (s.firstName.trim() === '' || s.lastName.trim() === '') throw new RangeError('missing name');
-  if (s.sex !== 'm' && s.sex !== 'f') throw new RangeError(`invalid sex ${String(s.sex)}`);
-  if (!Number.isInteger(s.age) || s.age < AGE.min || s.age > AGE.max) {
-    throw new RangeError(`invalid age ${s.age}`);
-  }
-  if (!Object.hasOwn(starts, s.start)) throw new RangeError(`invalid start ${s.start}`);
-  return starts[s.start];
-}
-
-/** Puts the player in a world that has none, without any draw from `world.rng`. */
+/**
+ * Puts the player in a world that has none, with their parents and whoever knows their family, without any draw from `world.rng`.
+ * They are what `previewCharacter` has shown: of who they are nothing depends on the world, but for their birthday.
+ */
 export function addPlayer(w: World, s: PlayerSetup): Id {
   if (w.playerId !== null || w.player !== null) throw new Error('there is already a player');
-  const { cash, salary, lifestyle } = checkSetup(w, s);
+  const { params, traits: catalogue } = w.pack;
+  const problems = checkCharacter(params, catalogue, s);
+  if (problems.length > 0) throw new RangeError(`there can be no such character: ${problems.map(({ why }) => why).join(', ')}`);
+  const { schooling, traits, origin, abilities, fameStars, cash, salaryM, lifestyle, contacts } = characterOf(params, catalogue, s);
   // As in `randomBirthDay`, the margins absorb leap days.
   const sinceBirthday = Math.floor(hash01(w.seed, BIRTHDAY_SALT) * 361);
   const person = createPerson(w, {
@@ -83,17 +82,20 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     flat: averageAbility(w),
   });
   person.isPlayer = true;
-  if (w.pack.params.abilities.grows) {
-    person.schooling = playerOrigin(w);
-    startCareer(w, person.id);
+  if (params.abilities.grows) {
+    setExtra(person, 'schooling', schooling);
+    setExtra(person, 'abilities', [...abilities.map(({ now }) => now), ...abilities.map(({ max }) => max)]);
   }
-  // Nobody has heard of them yet.
-  person.repIndustry = w.pack.params.fame.initial[0];
+  if (s.character !== undefined) setExtra(person, 'look', s.character.look);
+  setExtra(person, 'traits', traits);
+  setExtra(person, 'origin', origin);
+  // What people make of the name: nobody has heard of them, or everybody has of their family.
+  person.repIndustry = (fameStars - 1) / 4;
   transfer(w, WORLD, person.id, cash, 'seed');
   w.playerId = person.id;
   w.player = {
     lifestyle,
-    salaryM: salary,
+    salaryM,
     costBasis: {},
     costDay: {},
     lossCarry: 0,
@@ -113,7 +115,10 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     jobOffers: {},
     applications: {},
     delegated: {},
+    knownTraits: {},
   };
+  addParents(w, person);
+  addContacts(w, person.id, contacts);
   return person.id;
 }
 
@@ -196,8 +201,8 @@ export function offerBuyPrivate(
 
   transfer(w, player, ESCROW, amount, 'purchase');
   const id = newId(w);
-  const { min, max } = DECISION_DAYS;
-  const wait = min + Math.floor(hash01(w.seed, id, DECISION_SALT) * (max - min + 1));
+  const wait = answersIn(w, player, id, companyId);
+  count(w, 'wait', waitMoved(w, player, id, companyId));
   state.offers[id] = {
     id, companyId, sellerId, shares, pricePerShare, openedDay: w.day, decidesDay: w.day + wait,
   };
@@ -224,6 +229,35 @@ export function listForSale(
   return OK;
 }
 
+/** After how many days the seller answers that offer. */
+function answersIn(w: World, player: Id, offerId: Id, companyId: Id): number {
+  const { min, max } = DECISION_DAYS;
+  // Whoever is in no hurry waits in the longer half of the time it may take, who cannot wait in the shorter.
+  const pace = Math.sign(leverOf(w, player, 'patience', companyId, true));
+  const u = hash01(w.seed, offerId, DECISION_SALT);
+  return min + Math.floor((pace === 0 ? u : (u + (pace > 0 ? 1 : 0)) / 2) * (max - min + 1));
+}
+
+/** By how many days each trait of the player has the answer come sooner, or later. */
+const waitMoved = (w: World, player: Id, offerId: Id, companyId: Id) => movedBy(w, () => -answersIn(w, player, offerId, companyId));
+
+/** What there is to say of how long the seller takes to answer. */
+export const waitMarks = (w: World, player: Id, { id, companyId }: BuyOffer): TraitMark[] => marksOf(w, 'wait', waitMoved(w, player, id, companyId));
+
+/**
+ * The traits of the player for which the seller says yes, or no, who without them would have said the other. If there is a deal, with about how
+ * much less they pay for it: by what they know themself, the price and how people bargain, and not by what the seller thinks the shares are worth.
+ */
+function dealMarks(w: World, player: Id, offer: BuyOffer): TraitMark[] {
+  const { companyId, shares, pricePerShare } = offer;
+  const { min, max } = SELLER_PREMIUM;
+  const saved = movedBy(w, () => ((dealsOf(w, player, companyId) * (max - min)) / (1 + (min + max) / 2)) * shares * pricePerShare);
+  return movedBy(w, () => (sellerAccepts(w, offer) ? 1 : 0)).map(({ trait, by }): TraitMark => {
+    const cents = by > 0 ? Math.round(Math.max(0, saved.find((one) => one.trait === trait)?.by ?? 0)) : 0;
+    return { trait, way: by > 0 ? 'helped' : 'hurt', what: 'price', size: isMuchMoney(w, cents) ? 'much' : 'some', ...(cents > 0 && { cents }) };
+  });
+}
+
 function sellerAccepts(w: World, offer: BuyOffer): boolean {
   const { companyId, sellerId, shares, pricePerShare } = offer;
   const company = companyOf(w, companyId);
@@ -237,7 +271,9 @@ function sellerAccepts(w: World, offer: BuyOffer): boolean {
   const had = isByIdea(w, company) ? paidBy(w, companyId, sellerId) : null;
   if (had !== null && pricePerShare * had.shares < had.paid) return false;
   const { min, max } = SELLER_PREMIUM;
-  const premium = min + (max - min) * hash01(w.seed, sellerId, PREMIUM_SALT);
+  // Whoever deals better gets a part of it for themself, the seller or the player, and so does the player who takes their time; never below what the seller thinks the shares are worth.
+  const dealt = leverOf(w, sellerId, 'bargain', companyId, true) - (w.playerId === null ? 0 : dealsOf(w, w.playerId, companyId));
+  const premium = Math.max(0, min + (max - min) * (hash01(w.seed, sellerId, PREMIUM_SALT) + dealt));
   const estimated = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;
   return pricePerShare >= estimated * (1 + premium);
 }
@@ -252,8 +288,10 @@ function resolveOffer(
     cancelOffer(w, offer, 'company');
     return;
   }
+  const marks = dealMarks(w, player, offer);
   if (!sellerAccepts(w, offer)) {
     cancelOffer(w, offer, 'refused');
+    attach(w, 'pendingCancelled', offer.companyId, marks);
     return;
   }
   const { id, companyId, sellerId, shares, pricePerShare } = offer;
@@ -265,6 +303,8 @@ function resolveOffer(
   onPlayerPurchase(w, player, companyId, amount);
   transferShares(w, companyId, sellerId, player, shares);
   reportTrade(w, companyId, 'buy', shares, pricePerShare);
+  attach(w, 'playerTrade', companyId, marks);
+  count(w, 'price', marks.map(({ trait, cents = 0 }) => ({ trait, by: cents })));
   // A seat follows the stake at once.
   syncBoard(w, companyOf(w, companyId));
 }

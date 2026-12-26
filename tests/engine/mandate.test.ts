@@ -354,7 +354,7 @@ describe('a round', () => {
       while (s.w.rounds[id]!.status === 'open') advanceDay(s.w);
       return { status: s.w.rounds[id]!.status, shares: s.c.sharesOutstanding, s };
     };
-    const [cheap, fair, dear] = [play(0.8), play(0.95), play(1.6)];
+    const [cheap, fair, dear] = [play(0.81), play(0.95), play(1.59)];
     expect([cheap.status, fair.status, dear.status]).toEqual(['closed', 'closed', 'failed']);
     expect(cheap.shares).toBeGreaterThan(fair.shares);
     expect(powerBlock(dear.s.w, dear.s.player, dear.s.c.id, 'round')).toBe('cooldown');

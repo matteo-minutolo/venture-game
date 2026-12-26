@@ -8,7 +8,8 @@ import { useFaceDrawer } from '../../src/ui/components/person/Portrait';
 import { useStore } from '../../src/ui/store';
 import { hueOf, initialsOf } from '../../src/ui/components/person/familyLook';
 import { outfitOf } from '../../src/ui/components/person/view';
-import { FACES, FOUNDER_REMEMBERED, MYSELF, NAMES_AT_THE_LIMIT, REAL_NAME, TYCOON, UNKNOWN } from './samples/person';
+import { FACES, FOUNDER_REMEMBERED, MY_WHOLE_LIFE, MYSELF, NAMES_AT_THE_LIMIT, REAL_NAME, TYCOON, UNKNOWN, WHOLE_LIFE } from './samples/person';
+import { personView } from './helpers';
 
 const initial = useStore.getState();
 beforeAll(useFaceDrawer.load);
@@ -42,10 +43,46 @@ describe('the card of a person', () => {
     expect(story.textContent).toContain('Diventa amministratore delegato di Corsanti Tessuti');
     expect(story.textContent).toContain('Lascia l’incarico in Corsanti Tessuti');
     // What is not told is said.
-    expect(story.textContent).toContain('Qui si leggono solo gli incarichi da amministratore delegato e da dirigente');
+    expect(story.textContent).toContain('Qui si leggono le aziende fondate, quelle portate in borsa e gli incarichi');
     expect(story.textContent).toContain('Vede fallire un’azienda di cui non resta il nome');
     expect(within(story).queryByRole('link', { name: 'Filatura Ollona' })).toBeNull();
     expect(within(story).getByRole('link', { name: 'Lanificio Brenta' }).getAttribute('href')).toBe('#/azienda/30');
+  });
+
+  test('tells the player what they have studied, what they have become, and that they lead what they founded; and of a post left, which it was', () => {
+    show(personView({ isPlayer: true, life: [
+      { year: 2027, kind: 'foundedLed', companyId: 20, name: 'Alfa' }, { year: 2028, kind: 'studied', companyId: null, name: null, course: { courseId: 'serale', ability: 'finance', sectorId: null } },
+      { year: 2029, kind: 'trait', companyId: null, name: null, trait: 'temprato' }, { year: 2029, kind: 'left', companyId: 20, name: 'Alfa', post: 'ceo' },
+    ] }));
+    const mine = part('person-story').textContent!;
+    for (const line of ['Fondi Alfa, e la guidi tu', 'Finisci un corso: Laurea serale, Finanza', 'Il tuo carattere cambia: ora sei anche Tempra', 'Lasci la guida di Alfa']) expect(mine).toContain(line);
+    cleanup();
+    show(personView({ life: [{ year: 2029, kind: 'left', companyId: 20, name: 'Alfa', post: 'cLevel' }] }));
+    expect(part('person-story').textContent).toContain('Lascia il posto di dirigente in Alfa');
+  });
+
+  test('says of each relative what they are, by who they are', () => {
+    show(personView({ family: { id: 7, name: 'Sala', relatives: [
+      { id: 1, name: 'Ada Sala', sex: 'f', tie: 'parent' }, { id: 2, name: 'Bruno Sala', sex: 'm', tie: 'parent' }, { id: 3, name: 'Ciro Sala', sex: 'm', tie: 'child' },
+    ] } }));
+    for (const word of ['madre', 'padre', 'figlio']) expect(document.body.textContent).toContain(word);
+  });
+
+  test('has a sentence for each thing that a life may tell, of others and of the player', () => {
+    const times = (text: string) => part('person-story').textContent!.split(text).length - 1;
+    show(WHOLE_LIFE);
+    for (const text of [
+      'Guida un’azienda per la prima volta', 'Fonda Montaldi Ottica', 'Porta in borsa Montaldi Ottica', 'Assume la presidenza di Montaldi Ottica',
+      'Vede fallire Lenti del Garda', 'Muore a 82 anni',
+    ]) expect(times(text), text).toBe(1);
+    cleanup();
+    show(MY_WHOLE_LIFE);
+    for (const text of [
+      'Entri fra i dirigenti di Bottega Nivale', 'Lasci il consiglio di Bottega Nivale', 'Compri le prime quote di Corsanti Tessuti', 'Vendi le ultime quote di Corsanti Tessuti',
+      'Quadrivio entra in borsa', 'La tua fama arriva a 4 stelle', 'Quadrivio viene venduta', 'Seconda Bottega chiude',
+    ]) expect(times(text), text).toBe(1);
+    const kinds = new Set([...WHOLE_LIFE.life, ...MY_WHOLE_LIFE.life].map(({ kind }) => kind));
+    expect(kinds.size).toBe(18);
   });
 
   test('counts one star as one', () => {
@@ -59,7 +96,7 @@ describe('the card of a person', () => {
     const said = () => within(part('person-relatives')).getAllByRole('listitem').map((li) => li.textContent);
     expect(said().map((x) => x!.includes('non è più in vita'))).toEqual([false, false, true]);
     cleanup();
-    const many = Array.from({ length: 30 }, (_, i) => ({ id: 2000 + i, name: `Zeno Corsanti ${i}`, tie: 'relative' as const }));
+    const many = Array.from({ length: 30 }, (_, i) => ({ id: 2000 + i, name: `Zeno Corsanti ${i}`, sex: 'm' as const, tie: 'relative' as const }));
     show({ ...TYCOON, family: { ...TYCOON.family, relatives: many } });
     expect(said()).toHaveLength(8);
     fireEvent.click(within(part('person-relatives')).getByRole('button', { name: 'Mostra gli altri 22' }));

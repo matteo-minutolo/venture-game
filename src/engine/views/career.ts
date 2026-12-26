@@ -1,19 +1,22 @@
 /** What the interface reads about the working life of the player, and about whom a post could go to. */
 import { abilityFor } from '../abilities';
 import { isoFromDay } from '../calendar';
-import { fameOf, fameStars } from '../fame';
+import { fameChange, fameStars } from '../fame';
 import { ifWorkLeft, limitsOfPost } from '../inside';
 import { applicationBlock, hasLedOnlyNewborn, hasWorked, incomeM, jobPreview, moneySeen, payFor, resignPreview, REST_DAYS, seatFeeM } from '../jobs';
 import { abilityView } from '../knowledge';
+import { traitYearOf } from '../marks';
 import { EXEC_AREAS, salaryFor } from '../pay';
 import { age } from '../people';
 import { taxOn } from '../playerBooks';
 import { attentionCost, focusOf, rolesOf, seatOf } from '../roles';
+import { studyOf } from '../study';
 import { candidatesFor, postsToFill } from '../team';
-import { fameRankingView, heldSince, mainPostOf, personRef, personFacts } from '../teamViews';
+import { fameRankingView, heldSince, mainPostOf, personRef, personFacts, traitsKnown } from '../teamViews';
 import type { Cents, Company, ErrorCode, ExecArea, Id, PlayerState, PostRef, Role, World } from '../types';
 import type {
   ApplicationView, CandidateView, CareerView, JobOfferView, JobPreviewView, OpenPostFilter, OpenPostView, PostPreviewView, ResignView,
+  StudyView,
 } from '../viewTypes';
 import { REMINDER_DAYS, stateOf, tradesLeftView } from './common';
 
@@ -40,7 +43,7 @@ function resignView(w: World, obs: Id, { companyId, kind, area }: Role): ResignV
   const { leftEarly, resignedInCrisis } = w.pack.params.fame.events;
   const change = (cost.leftEarly ? leftEarly : 0) + (cost.inCrisis ? resignedInCrisis : 0);
   return {
-    ...cost, fameLost: STARS_OF_FAME * Math.min(fameOf(w, obs), Math.max(0, -change)),
+    ...cost, fameLost: STARS_OF_FAME * Math.max(0, -fameChange(w, obs, change)),
     trades: works ? tradesLeftView(ifWorkLeft(w, obs, c)) : null,
   };
 }
@@ -90,6 +93,13 @@ function applicationViews(w: World, obs: Id, state: PlayerState): ApplicationVie
     });
 }
 
+function studyView(w: World, obs: Id): StudyView | null {
+  const study = studyOf(w, obs);
+  if (study === null) return null;
+  const { courseId, ability, sectorId, from, until, attention, cost } = study;
+  return { courseId, ability, sectorId, fromIso: isoFromDay(from), untilIso: isoFromDay(until), attention, cost };
+}
+
 /**
  * The posts of the player, what they take, what the player can do and how well known they are,
  * today and year by year. Their own abilities are theirs to know; how far they may go is an
@@ -101,6 +111,7 @@ export function careerView(w: World, obs: Id): CareerView | null {
   if (state === null || me === null) return null;
   const ranking = fameRankingView(w, obs, 0);
   const offers = offerViews(w, obs, state);
+  const { studied = [], raises } = w.persons[obs]!;
   return {
     me: { id: obs, name: me.name },
     posts: rolesOf(w, obs).flatMap((role) => {
@@ -122,6 +133,12 @@ export function careerView(w: World, obs: Id): CareerView | null {
       .filter(({ personId }) => personId === obs)
       .map(({ day, fame, abilities }) => ({ dateIso: isoFromDay(day), fameStars: fameStars(fame), abilities: abilities.map(fameStars) })),
     schooling: me.schooling,
+    study: studyView(w, obs),
+    studied: studied
+      .map(({ courseId, ability, sectorId, day }) => ({ courseId, ability, sectorId, dateIso: isoFromDay(day) }))
+      .reverse(),
+    raised: raises === undefined ? null : { times: raises.n, lastIso: isoFromDay(raises.day) },
+    traitYear: traitYearOf(w, obs),
     pastPosts: me.pastRoles,
     offers,
     ledOnlyNewborn: hasLedOnlyNewborn(w, obs),
@@ -219,6 +236,7 @@ export function candidatesView(w: World, obs: Id, companyId: Id, post: Post): Ca
       ability: abilityView(w, obs, id, post === 'director' ? 'lead' : abilityFor(post)),
       payM: post === 'director' ? 0 : salaryFor(w, c, id, post),
       post: now,
+      ...traitsKnown(w, obs, id),
     }];
   });
 }

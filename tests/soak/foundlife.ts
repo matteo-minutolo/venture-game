@@ -7,12 +7,18 @@
  * start and which nobody pays; and what those of companies that have really grown are worth.
  */
 import { characterView, checkInvariants, headerView, holdersOf, isKin, portfolioView } from '../../src/engine';
+import { abilityOf } from '../../src/engine/abilities';
+import { syncBoard } from '../../src/engine/board';
+import { issueShares } from '../../src/engine/captable';
 import { fameOf } from '../../src/engine/fame';
 import { fadeOf } from '../../src/engine/ideaWorth';
 import { newId, transfer } from '../../src/engine/ledger';
 import { createPerson } from '../../src/engine/people';
-import { playerEscrow } from '../../src/engine/playerBooks';
+import { onPlayerPurchase, playerEscrow } from '../../src/engine/playerBooks';
+import { hash01 } from '../../src/engine/rng';
+import { appointCeo } from '../../src/engine/team';
 import { ABILITIES, WORLD } from '../../src/engine/types';
+import { trueValuation } from '../../src/engine/valuation';
 import type { Cents, Id, Stage, Tombstone, World } from '../../src/engine';
 import type { FounderRule } from './founders';
 import { middle } from './board';
@@ -65,6 +71,10 @@ export interface FounderGame {
   years: Means[];
   bankrupt: boolean;
   fame: { first: number; last: number };
+  /** What they can really do, in stars and in the order of `ABILITIES`, on the first day and at the end of each year; and how far they may go. */
+  able: { now: number[]; upTo: number[] }[];
+  /** How many times that has been raised. */
+  raises: number;
   /**
    * Put in what they founded, and had back from it, before tax, until it had grown and afterwards: it has once more than half of what it
    * counts for comes from its sales, as its page tells them (`interestIn`). `backYoung`: all of it while it was an idea or a seed by name.
@@ -106,6 +116,11 @@ const BY_SALES = 0.5;
 
 type Seen = Omit<FounderGame, 'seed' | 'start' | 'bankrupt'>;
 
+function ableOf(w: World, me: Id): FounderGame['able'][number] {
+  const all = ABILITIES.map((ability) => abilityOf(w, me, ability));
+  return { now: all.map(({ now: x }) => 1 + 4 * x), upTo: all.map(({ max }) => 1 + 4 * max) };
+}
+
 /** Looks at the world every evening, and writes down what has become of the companies they have founded. */
 function watching(seen: Seen): (w: World, me: Id, day: number) => void {
   const before = new Map<Id, Before>();
@@ -126,6 +141,7 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
     }
     month = current;
     if (day === 1) seen.fame.first = fameOf(w, me);
+    if (day === 1) seen.able.push(ableOf(w, me));
     seen.fame.last = fameOf(w, me);
     const took = (from: Story, amount: Cents, was: Before) => {
       seen[was.bySales ? 'backGrown' : 'backEarly'] += amount;
@@ -216,6 +232,8 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
     }
     means.fromIdeas = means.inHand - grownLeft;
     seen.years.push(means);
+    seen.able.push(ableOf(w, me));
+    seen.raises = w.persons[me]!.raises?.n ?? 0;
     for (const story of seen.stories) {
       const c = w.companies[story.id];
       if (c !== undefined) story.years.push({ stage: c.stage, stake: (c.shares[me] ?? 0) / c.sharesOutstanding, leads: c.ceoId === me });
@@ -238,6 +256,26 @@ export const able: Arrange = (w, me) => {
   w.persons[me]!.abilities = [...ABILITIES.map(() => 0.68), ...ABILITIES.map(() => 0.75)];
 };
 
+/** How many companies they are put at the head of, their part of each, and what these are worth at least and at most. */
+const HEADED = 3, HEAD_PART = 0.3, HEADED_WORTH: readonly [number, number] = [1_000_000_00, 40_000_000_00];
+
+/**
+ * Puts them at the head of three growing companies of others, with a part of each: what they are like as a leader shows there from the first day,
+ * while hardly anybody comes to lead one by themself in ten years, and most of those who found one lose it. There is time for three.
+ */
+export const headOfThree: Arrange = (w, me) => {
+  w.pack.params.team.attentionLimit *= HEADED;
+  const all = Object.values(w.companies).filter((c) => !c.listed && c.stage === 'growth' && trueValuation(w, c) >= HEADED_WORTH[0] && trueValuation(w, c) <= HEADED_WORTH[1]);
+  const drawn = all.map((c) => ({ c, u: hash01(w.seed, c.id, 717) })).sort((a, b) => a.u - b.u).slice(0, HEADED);
+  for (const { c } of drawn) {
+    const worth = trueValuation(w, c);
+    issueShares(w, c.id, me, Math.round((c.sharesOutstanding * HEAD_PART) / (1 - HEAD_PART)));
+    onPlayerPurchase(w, me, c.id, Math.round(HEAD_PART * worth));
+    appointCeo(w, c, me, 'founded');
+    syncBoard(w, c);
+  }
+};
+
 const RELATIVES = 80, FAMILY_FUNDS = 5;
 
 /** Gives them a large family, with money and an eye for ideas, and funds of the family: if they were let buy, some would. */
@@ -258,26 +296,28 @@ export const wellConnected: Arrange = (w, me) => {
 
 /** Plays a founder in one world. */
 export function playFounder(
-  rule: FounderRule, { seed, start = 'modest', years = 5, endowment = 0, arrange }: Partial<Pick<GameOptions, 'start' | 'years' | 'endowment'>> & { seed: number; arrange?: Arrange },
+  rule: FounderRule, { seed, start = 'modest', who, years = 5, endowment = 0, adjust, arrange }: Partial<Pick<GameOptions, 'start' | 'who' | 'years' | 'endowment' | 'adjust'>> & { seed: number; arrange?: Arrange },
 ): FounderGame {
   const seen: Seen = {
-    years: [], fame: { first: 0, last: 0 }, putIn: 0, backEarly: 0, backGrown: 0, backYoung: 0, paid: 0, stories: [], did: {}, of: {},
+    years: [], fame: { first: 0, last: 0 }, able: [], raises: 0, putIn: 0, backEarly: 0, backGrown: 0, backYoung: 0, paid: 0, stories: [], did: {}, of: {},
     toOwnHands: 0, closedAgainst: 0, boughtYoung: 0, boughtByOwn: 0, inRed: 0,
   };
   const make = rule({
     done: (what) => { seen.did[what] = (seen.did[what] ?? 0) + 1; },
     of: (what, companyId) => { (seen.of[what] ??= []).push(companyId); },
   });
+  let had = 0;
   const { world, ends } = playGame((s, startCash) => {
+    had = startCash;
     const act = make(s, startCash);
     return (w, me, week) => {
       if (week === 0) arrange?.(w, me);
       act(w, me, week);
     };
-  }, { seed, start, years, endowment, watch: watching(seen) });
+  }, { seed, start, years, endowment, watch: watching(seen), ...(who !== undefined && { who }), ...(adjust !== undefined && { adjust }) });
   const problems = checkInvariants(world);
   if (problems.length > 0) throw new Error(problems.join('\n'));
-  return { seed, start: world.pack.params.starts[start].cash + endowment, bankrupt: ends.at(-1)!.bankrupt, ...seen };
+  return { seed, start: had, bankrupt: ends.at(-1)!.bankrupt, ...seen };
 }
 
 const share = (part: Cents, whole: Cents) => (whole === 0 ? '-' : (part / whole).toFixed(2));
@@ -353,3 +393,40 @@ export function tellOfHonest(name: string, games: readonly FounderGame[]): void 
 /** In how many of those games it has been done at least so many times, and how often in all. */
 export const triedIn = (games: readonly FounderGame[], what: string, times = 1) => games.filter(({ did }) => (did[what] ?? 0) >= times).length;
 export const timesDone = (games: readonly FounderGame[], what: string) => games.reduce((sum, { did }) => sum + (did[what] ?? 0), 0);
+
+const EUROS = 100;
+
+/** What they have for sure at the end of that year: money, shares of others, and those of their companies that have grown. */
+export const has = (year: number) => ({ years }: FounderGame) => years[year - 1]!.inHand + years[year - 1]!.grown;
+export const middleWorld = (games: readonly FounderGame[], of: (g: FounderGame) => number) => (games.length === 0 ? NaN : median(games.map(of)));
+
+/** What is left to who has lost everything, for a ratio to make sense: a hundredth of the start. */
+const LEAST_LEFT = 0.01;
+
+export interface Paired {
+  /** What they have against the others, in the middle world. */
+  middle: number;
+  /** The same world by world, on average (geometric), and how far that average may be from the truth: one standard error, as a part. */
+  mean: number;
+  error: number;
+  /** Worlds in which both came to the same cent: what tells them apart has made no difference there. */
+  same: number;
+}
+
+/** What the first have after that year against the second, in the same worlds. Told with the shares of ideas beside. */
+export function against(name: string, some: readonly FounderGame[], others: readonly FounderGame[], year: number): Paired {
+  if (some.length === 0) return { middle: NaN, mean: NaN, error: NaN, same: 0 };
+  const left = (g: FounderGame) => Math.max(LEAST_LEFT * g.start, has(year)(g));
+  const logs = some.map((g, i) => Math.log(left(g) / left(others[i]!)));
+  const average = logs.reduce((sum, x) => sum + x, 0) / logs.length;
+  const spread = Math.sqrt(logs.reduce((sum, x) => sum + (x - average) ** 2, 0) / Math.max(1, logs.length - 1));
+  const result = {
+    middle: middleWorld(some, has(year)) / middleWorld(others, has(year)), mean: Math.exp(average), error: spread / Math.sqrt(logs.length),
+    same: logs.filter((x) => Math.abs(x) < 1e-9).length,
+  };
+  const thousands = (games: readonly FounderGame[], of: (g: FounderGame) => number) => (middleWorld(games, of) / EUROS / 1_000).toFixed(0);
+  const paper = ({ years }: FounderGame) => years[year - 1]!.onPaper;
+  console.log(`${name}, after ${year} years, against the others: ${result.middle.toFixed(2)} times in the middle world, ${result.mean.toFixed(2)} world by world (give or take ${result.error.toFixed(2)}),`
+    + ` the same in ${result.same} of ${logs.length}; thousands of euros ${thousands(some, has(year))} against ${thousands(others, has(year))}, on paper besides ${thousands(some, paper)} against ${thousands(others, paper)}`);
+  return result;
+}

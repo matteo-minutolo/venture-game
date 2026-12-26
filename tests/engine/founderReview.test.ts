@@ -9,7 +9,7 @@ import { splitDearShares } from '../../src/engine/listed';
 import { endCompany } from '../../src/engine/lifecycle';
 import { richestPersons } from '../../src/engine/rankings';
 import { rolesOf } from '../../src/engine/roles';
-import { deserialize, serialize } from '../../src/engine/save';
+import { SAVE_VERSION, deserialize, serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
 import { balance, transfer } from '../../src/engine/ledger';
 import { ABILITIES, WORLD } from '../../src/engine/types';
@@ -177,11 +177,11 @@ describe('a save of a later game', () => {
     const w = withPlayer('large');
     addFounded(w);
     const later = JSON.parse(serialize(w));
-    later.version = 11;
+    later.version = SAVE_VERSION + 1;
     // One more value for each person.
     for (const row of Object.values<unknown[]>(later.persons)) row.push(1, 2, 3, 4, 5, 6);
     expect(() => deserialize(JSON.stringify(later))).toThrowError(expect.objectContaining({ code: 'tooNew' }));
-    later.version = 10;
+    later.version = SAVE_VERSION;
     expect(() => deserialize(JSON.stringify(later))).toThrowError(expect.objectContaining({ code: 'invalid' }));
   });
 });

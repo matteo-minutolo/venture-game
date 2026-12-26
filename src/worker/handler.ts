@@ -10,7 +10,9 @@ import { monthsOfMoney, nameProblem } from '../engine/founding';
 import { addPlayer, applyCommand } from '../engine/player';
 import { profileView } from '../engine/profile';
 import { deserialize, problemsInSave, SaveError, serialize, serializeDamaged } from '../engine/save';
+import { courseOffers } from '../engine/study';
 import { advanceDay } from '../engine/tick';
+import { foretelling } from '../engine/traits';
 import { WORLD } from '../engine/types';
 import type { Cents, ExecArea, Id, NewsKind, PostRef, World } from '../engine/types';
 import type { BoardPreviewChange, CompanyFilter, CompanySort, OpenPostFilter } from '../engine/viewTypes';
@@ -77,6 +79,7 @@ const QUERIES: Record<string, Query> = {
   fameRanking: (w, obs, [n]) => fameRankingView(w, obs, n as number),
   boardPreview: (w, obs, [companyId, change]) => boardPreviewView(w, obs, companyId as Id, change as BoardPreviewChange),
   career: (w, obs) => careerView(w, obs),
+  courses: (w, obs) => courseOffers(w, obs),
   openPosts: (w, obs, [filter]) => openPostsView(w, obs, (filter ?? null) as OpenPostFilter),
   jobPreview: (w, obs, [post]) => jobPreviewView(w, obs, post as PostRef),
   candidates: (w, obs, [companyId, post]) => candidatesView(w, obs, companyId as Id, post as ExecArea | 'ceo' | 'director'),
@@ -123,7 +126,7 @@ export function createSimHandler(
   function sendTick(w: World, autoPaused = false, notices: TickNotice[] = []): void {
     tickedDay = w.day;
     post({
-      t: 'tick', header: headerView(w, observerOf(w)), autoPaused, ...(notices.length > 0 && { notices }),
+      t: 'tick', header: foretelling(observerOf(w), () => headerView(w, observerOf(w))), autoPaused, ...(notices.length > 0 && { notices }),
     });
   }
 
@@ -275,18 +278,20 @@ export function createSimHandler(
         reply(msg.rid, (w) => {
           const query = Object.hasOwn(QUERIES, msg.q) ? QUERIES[msg.q] : undefined;
           if (query === undefined) throw new Error(`unknown query ${msg.q}`);
-          return query(w, observerOf(w), msg.args);
+          // Whatever is asked, nobody is told what they have not discovered of somebody: not even by what is foretold.
+          return foretelling(observerOf(w), () => query(w, observerOf(w), msg.args));
         });
         break;
       case 'command': {
         // What the player has just done brings about is told with the answer, as what a day brings is.
         const before = world === null ? [] : seatsToday(world);
-        const work = world === null ? null : workToday(world);
+        const told = <T>(work: (w: World) => T): T | null => (world === null ? null : foretelling(observerOf(world), () => work(world!)));
+        const work = told(workToday);
         reply(msg.rid, (w) => applyCommand(sound(w), msg.cmd));
         const changes = world === null ? [] : seatsAfterCommand(world, before);
         tickNow(false, [
           ...(changes.length > 0 ? [{ kind: 'seat' as const, changes }] : []),
-          ...(world === null || work === null ? [] : workAfterCommand(world, work)),
+          ...(work === null ? [] : told((w) => workAfterCommand(w, work)) ?? []),
         ]);
         break;
       }
@@ -318,7 +323,7 @@ export function createSimHandler(
   function runDay(w: World): boolean {
     const focus = focusOfPlayer(w);
     advanceDay(w);
-    const { stops, notices } = alertsOf(w, focus);
+    const { stops, notices } = foretelling(observerOf(w), () => alertsOf(w, focus));
     if (stops) setSpeed(0);
     if (notices.length > 0) tickNow(stops, notices);
     return stops;

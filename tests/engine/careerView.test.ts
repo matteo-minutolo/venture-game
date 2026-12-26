@@ -58,7 +58,7 @@ describe('the posts of the past', () => {
     w.day += 100;
     leaveSeat(w, c, me);
     expect(careerView(w, me)!.pastPosts.map(({ kind, fromIso, toIso }) => [kind, fromIso, toIso])).toEqual([
-      ['director', seated, isoFromDay(w.day)], ['chair', null, isoFromDay(w.day - 100)],
+      ['director', seated, isoFromDay(w.day)], ['chair', isoFromDay(w.day - 200), isoFromDay(w.day - 100)],
     ]);
   });
 });
@@ -114,7 +114,7 @@ describe('the career of the player', () => {
     expect(career.focus).toBeCloseTo(attentionLimit / career.attention);
     leaveSeat(w, c, me);
     expect(careerView(w, me)!.pastPosts).toEqual([
-      { companyId: c.id, companyName: c.name, kind: 'chair', area: null, fromIso: null, toIso: sinceIso },
+      { companyId: c.id, companyName: c.name, kind: 'chair', area: null, fromIso: isoFromDay(w.day), toIso: sinceIso },
     ]);
   });
 
@@ -126,8 +126,8 @@ describe('the career of the player', () => {
     expect(career.focus).toBe(1);
     expect(career.schooling).toEqual({ level: 'degree', field: 'lead' });
     expect(career.fameTotal).toBe(Object.keys(w.persons).length);
-    // Nobody has heard of them yet: everybody else here is known.
-    expect(career.fameRank).toBe(career.fameTotal);
+    // Hardly anybody has heard of them yet, nor of their parents: everybody else here is known.
+    expect(career.fameRank).toBe(career.fameTotal - 2);
   });
 
   it('goes year by year in half stars, for who the player is now', () => {

@@ -9,7 +9,7 @@ import {
   applyCommand, candidatesView, careerView, characterView, companiesView, companyView, dealsView, decisionsView, EXEC_AREAS, headerView,
   jobPreviewView, newsView, openPostsView, portfolioView, rulesView,
 } from '../../src/engine';
-import type { CareerView, Command, CompanyRow, CompanyView, Day, Id, JobOfferView, NewsView, OpenPostFilter, SetbackView, Stage, World } from '../../src/engine';
+import type { CandidateView, CareerView, Command, CompanyRow, CompanyView, Day, Id, JobOfferView, NewsView, OpenPostFilter, SetbackView, Stage, World } from '../../src/engine';
 import { buy, center, middle, sell, spare, voteAll } from './board';
 import type { Rule } from './board';
 import { judge } from './career';
@@ -179,27 +179,35 @@ function askToLead(w: World, me: Id, stages: Stage[], most: number, isCareful = 
   }
 }
 
+/** The choices everybody would have: those of a trait are left out, or how a game ends would hang on the character it began with. */
+const forAll = ({ options }: SetbackView) => options.filter(({ trait }) => trait === undefined);
+
 /** The likeliest of the options that dare something, if it is not risky; or else the prudent one. */
-export function daring({ options, prudent }: SetbackView): number {
-  const some = options.filter(({ option, risk }) => option !== prudent && risk !== 'risky');
+export function daring(card: SetbackView): number {
+  const { prudent } = card;
+  const some = forAll(card).filter(({ option, risk }) => option !== prudent && risk !== 'risky');
   return (some.find(({ risk }) => risk === 'likely') ?? some[0])?.option ?? prudent;
 }
 
 /** The safest option of a card, and the prudent one among equals. */
-export function safest({ options, prudent }: SetbackView): number {
+export function safest(card: SetbackView): number {
   const order = { likely: 0, open: 1, risky: 2 };
-  return [...options].sort((a, b) => order[a.risk] - order[b.risk] || Number(b.option === prudent) - Number(a.option === prudent))[0]!.option;
+  return forAll(card).sort((a, b) => order[a.risk] - order[b.risk] || Number(b.option === card.prudent) - Number(a.option === card.prudent))[0]!.option;
 }
 
 export function answerCards(w: World, me: Id, choose: (card: SetbackView) => number): void {
   for (const card of decisionsView(w, me).setbacks) applyCommand(w, { c: 'answerSetback', setbackId: card.id, option: choose(card) });
 }
 
-/** Fills the empty posts of the company with who looks best at each. */
-export function hireTheBest(w: World, me: Id, { row, mandate }: CompanyView): void {
+/** Whom somebody would have in a post, of those who would come. */
+export type Picks = (all: CandidateView[]) => CandidateView | undefined;
+export const bestLooking: Picks = (all) => [...all].sort((a, b) => center(b.ability.range) - center(a.ability.range))[0];
+
+/** Fills the empty posts of the company with who looks best at each, or with whom they pick. */
+export function hireTheBest(w: World, me: Id, { row, mandate }: CompanyView, pick: Picks = bestLooking): void {
   if (mandate?.hire !== null) return;
   for (const area of EXEC_AREAS) {
-    const best = candidatesView(w, me, row!.id, area).sort((a, b) => center(b.ability.range) - center(a.ability.range))[0];
+    const best = pick(candidatesView(w, me, row!.id, area));
     if (best !== undefined) applyCommand(w, { c: 'hireExec', companyId: row!.id, area, personId: best.person.id });
   }
 }

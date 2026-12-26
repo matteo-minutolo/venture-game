@@ -29,7 +29,8 @@ import type { Cents, Company, Id, Motion, Round, World } from '../../src/engine/
 import { trueValuation } from '../../src/engine/valuation';
 import { decisionsView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
-import { ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, runDays, withPlayer } from './helpers';
+import { ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, runDays, withoutTraits, withPlayer } from './helpers';
+import { withoutLastPosts } from './playOn';
 
 const TOTAL = 100_000;
 const OK = { ok: true };
@@ -838,16 +839,16 @@ describe('what a shareholder without a seat asks a board', () => {
 });
 
 describe('a world without a player', () => {
-  const fingerprint = (w: World) => createHash('sha256').update(JSON.stringify(w)).digest('hex');
+  const fingerprint = (w: World) => createHash('sha256').update(JSON.stringify(w, withoutLastPosts)).digest('hex');
 
   // Taken on 25 December 2026 with the calibration of the whole of delivery 2B (docs/calibrazione-strato-2b.md): new people have
   // five abilities, boards are paid, setbacks and whoever may overtake a company are answered in every world, player or not.
   it('is the one it was when it was last changed on purpose', () => {
-    const a = createWorld(loadDataPack(rawFittizioIt), { seed: 9, scale: 0.1 });
+    const a = createWorld(withoutTraits(loadDataPack(rawFittizioIt)), { seed: 9, scale: 0.1 });
     advanceDays(a, 400);
     // Pinned, where it used to be compared with a second run of the same code: taken at the end of delivery 2A and again
     // with version 7, with the fingerprints of sameWorld.test.ts and for the same reasons. The pack is left out: a parameter added later is no change of this world.
-    expect(fingerprint({ ...a, pack: null, version: 8 } as unknown as World)).toBe('11fc30c66138ed0ad12824cdd870d7feba7d93a895237556a9af1ff8067c62fe');
+    expect(fingerprint({ ...a, pack: null, version: 8, bonds: undefined } as unknown as World)).toBe('6b891ed7524272722c7417d8078a3b28cc4a8f7362fe59d63ae3046a616446d9');
   });
 
   it('has nothing in it that is only the player\'s', () => {

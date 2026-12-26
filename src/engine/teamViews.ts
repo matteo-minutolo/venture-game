@@ -20,8 +20,9 @@ import { EXEC_AREAS } from './pay';
 import { age, personName, whoIs } from './people';
 import { courseBlock, successorBlock } from './proposals';
 import { attentionOf, holdsPost, rolesOf, seatOf } from './roles';
+import { traitsSeen } from './traits';
 import { ABILITIES, COURSES } from './types';
-import type { Bloc, Company, Course, Day, ExecArea, Id, Person, ProposalBlock, Role, Seat, World } from './types';
+import type { Bloc, Company, Course, Day, ExecArea, Id, Person, ProposalBlock, Role, Seat, TraitId, World } from './types';
 import type {
   BoardPreviewChange, BoardPreviewView, ChairStanding, CourseAsk, ExecView, FameRankingView, FameRow, GovernanceView, IndependentAsk, PersonRef,
   PersonView, SeatView, SuccessorAsk,
@@ -33,6 +34,13 @@ const OPERATIVE: readonly Role['kind'][] = ['ceo', 'cLevel'];
 /** A person by name, with the fame everybody knows them to have; a nameless one for an id that is nobody's. */
 export function personRef(w: World, id: Id): PersonRef {
   return { id, name: personName(w, id) ?? '', fameStars: fameStars(w.past[id]?.fame ?? fameOf(w, id)) };
+}
+
+/** The traits the observer has discovered in somebody they might choose, or sit with; nothing where there is nothing to tell. */
+export function traitsKnown(w: World, obs: Id, id: Id): { traits?: TraitId[] } {
+  const person = w.persons[id];
+  const { known } = person === undefined || realNameOf(w, person) === 'whole' ? { known: [] } : traitsSeen(w, obs, id);
+  return known.length === 0 ? {} : { traits: known };
 }
 
 /** Whether the course a company takes changes anything in this game: not in one begun before courses. */
@@ -74,6 +82,7 @@ export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
       ability: abilityView(w, obs, personId, abilityFor(post)),
       sinceIso: isoFor(w, person, sinceDay),
       salaryM: seesPay ? salaryM : null,
+      ...traitsKnown(w, obs, personId),
     };
   };
   const execs = Object.fromEntries(EXEC_AREAS.map((area) => {
@@ -103,6 +112,7 @@ export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
       isMe: personId === obs,
       mine: isMine(seat),
       sinceIso: person === undefined ? isoFromDay(seat.sinceDay) : isoFor(w, person, seat.sinceDay),
+      ...traitsKnown(w, obs, personId),
     };
   };
   const { board } = c;
@@ -196,7 +206,7 @@ export function heldSince(w: World, { personId, companyId, kind, sinceDay }: Rol
  * attention they take are the same for everybody; abilities are estimates as far as
  * the observer can tell, exact only for the player looking at themself.
  */
-export function personFacts(w: World, obs: Id, personId: Id): Omit<PersonView, 'family' | 'owns' | 'wealth' | 'wealthOf' | 'life'> | null {
+export function personFacts(w: World, obs: Id, personId: Id): Omit<PersonView, 'family' | 'owns' | 'wealth' | 'wealthOf' | 'life' | 'traits' | 'moreTraits' | 'origin'> | null {
   const person = whoIs(w, personId);
   if (person === null) return null;
   const past = w.persons[personId] === undefined ? w.past[personId]! : null;
@@ -226,10 +236,11 @@ export function personFacts(w: World, obs: Id, personId: Id): Omit<PersonView, '
     pastRoles: mostImportant(eachOnce(past?.posts ?? w.careers[personId] ?? []))
       .filter(({ to }) => began === null || to >= began)
       .sort((a, b) => b.to - a.to || b.from - a.from || a.companyId - b.companyId)
-      .map(({ companyId, companyName, kind, area, from, to }) => ({
+      .map(({ companyId, companyName, kind, area, from, to, chairSince }) => ({
         companyId: w.companies[companyId] === undefined && w.tombstones[companyId] === undefined ? null : companyId,
-        companyName, kind, area, // Of a Chair the post says the day they took their seat, not that of their election.
-        fromIso: kind === 'chair' ? null : isoFor(w, person, from), toIso: isoFromDay(to),
+        companyName, kind, area,
+        // Of a Chair the post begins when they took their seat; the day of their election may not have been written down.
+        fromIso: kind !== 'chair' ? isoFor(w, person, from) : chairSince === undefined ? null : isoFor(w, person, chairSince), toIso: isoFromDay(to),
       })),
   };
 }

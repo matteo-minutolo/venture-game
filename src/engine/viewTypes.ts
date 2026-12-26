@@ -8,17 +8,20 @@ import type { InsidePicture } from './inside';
 import type { JobPreview, MoneySeen } from './jobs';
 import type { AbilityView } from './knowledge';
 import type { Look } from './looks';
+import type { TraitLine, TraitMark } from './marks';
 import type { MoneyMonths } from './moneyAhead';
 import type { RedNeeds } from './red';
 import type { PriceByAmount } from './roundPrice';
 import type { RiskWord } from './setbacks';
+import type { CourseEnd, CourseOffer } from './study';
 import type {
-  Ability, Access, Bloc, BoardBlocs, BoardSketch, Cents, Course, CourseBlock, Day, Delegation, ErrorCode, Estimate, ExecArea, Id,
+  Ability, Access, Bloc, BoardBlocs, BoardSketch, Cents, Course, CourseBlock, Day, Delegation, ErrorCode, Estimate, ExecArea, FamilyKind, Id,
   JobOffer, Motion, MotionBody, MotionKind, NewsKind, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy, RoleKind, Round, SavedShape, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind,
-  Tombstone, TradingBlock, Trend, VoidWhy,
+  Tombstone, TradingBlock, TraitId, Trend, VoidWhy,
 } from './types';
 
 export type { InsidePicture } from './inside';
+export type { TraitLine, TraitMark, TraitWhat } from './marks';
 export type { RiskWord } from './setbacks';
 export type { AbilityView, StarRange, Sureness } from './knowledge';
 
@@ -336,6 +339,8 @@ export interface ExecView {
   sinceIso: string | null;
   /** What the company pays them a month: for shareholders and listed companies; null otherwise, and in a game that pays nobody. */
   salaryM: Cents | null;
+  /** As in `CandidateView`. */
+  traits?: TraitId[];
 }
 
 /** A seat on a board and who sits there: all of it is public. */
@@ -352,6 +357,8 @@ export interface SeatView {
   mine: boolean;
   /** Null as in `ExecView`. */
   sinceIso: string | null;
+  /** As in `CandidateView`. */
+  traits?: TraitId[];
 }
 
 /** Whether the observer may ask the board for a course now and, if not, why. */
@@ -460,23 +467,38 @@ export interface PersonView {
    */
   pastRoles: { companyId: Id | null; companyName: string; kind: RoleKind; area: ExecArea | null; fromIso: string | null; toIso: string }[];
   /** Whom they come from. None of their relatives are told of who has the name of a real person, nor are they told as anybody's: the game invents no kin for them. */
-  family: { id: Id; name: string; relatives: { id: Id; name: string; tie: 'relative'; isDead?: true }[] };
+  family: { id: Id; name: string; relatives: { id: Id; name: string; sex: 'm' | 'f'; tie: KinTie; isDead?: true }[] };
   /** Their parts of live companies, as the page of each company tells them; the largest first, none for the dead. */
   owns: { companyId: Id; companyName: string; stake: Estimate | number }[];
   /** Of who is in the league table, what it says; of the others only what their shares are worth (`wealthOf`), null if they have none; the player's own as they know it. Null for the dead. */
   wealth: Estimate | null;
   wealthOf: 'all' | 'shares';
   life: LifeLine[];
+  /** The traits whoever looks has discovered, in the order they came to know them; all of them for the player's own. None for the dead and for who has the name of a real person. */
+  traits: TraitId[];
+  /** Whether there is more of their character to discover. */
+  moreTraits: boolean;
+  /** Where the player comes from, by the name of the place; null for the others, and for a player who has never chosen. */
+  origin: { family: FamilyKind; trade: Ability | null; place: string } | null;
+  /** They have known the family of the player for years, who is the one looking: see `CharacterView.contacts`. */
+  familyFriend?: true;
 }
+
+/** What somebody is to the person of the card; `relative`: of the same family, and nobody has said more. */
+export type KinTie = 'parent' | 'partner' | 'child' | 'relative';
 
 /**
  * What happened in a life. Of the others only what everybody could see and the world will remember for as long as it remembers them:
- * `born`, `ceo`, `exec`, `left`, `bankrupt`, `died`. The rest is of the player alone, and told to nobody else. `bought` and `sold` are
- * the first purchase and the first sale of a company, `takenOver` and `closed` how one that concerned them ended.
+ * `born`, `founded`, `ceo`, `led`, `chair`, `exec`, `listed`, `left`, `bankrupt`, `died`. The rest is of the player alone, and told to nobody else.
+ * `led` is the first company, a small one, that somebody led who had founded none: which it was is never told. `listed`: a company they led;
+ * of the player, any that concerned them. `bought` and `sold` are the first purchase and the first sale of a company, `soldOut` the first time they were left
+ * with none, `takenOver` and `closed` how one that concerned them ended.
  */
 export type LifeKind =
-  | 'born' | 'ceo' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'leftSeat' | 'listed' | 'sold' | 'bought' | 'takenOver' | 'closed'
-  | 'bankrupt' | 'fame' | 'died';
+  | 'born' | 'ceo' | 'led' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'leftSeat' | 'listed' | 'sold' | 'soldOut' | 'bought' | 'takenOver' | 'closed'
+  | 'bankrupt' | 'fame' | 'died'
+  /** Of the player alone: they founded it and led it from the first day; a course finished; a trait that life has given. */
+  | 'foundedLed' | 'studied' | 'trait';
 
 /** A fact of a life. The oldest first; once told it stays as it is. */
 export interface LifeLine {
@@ -488,6 +510,10 @@ export interface LifeLine {
   name: string | null;
   /** The age of who dies, or the stars of fame. */
   n?: number;
+  /** Of `left`: which post, where it is known. */
+  post?: 'ceo' | 'cLevel';
+  course?: { courseId: string; ability: Ability | null; sectorId: string | null };
+  trait?: TraitId;
 }
 
 /**
@@ -685,6 +711,13 @@ export interface RulesView {
   fameGetsHarder: boolean;
   /** Sales a young company makes more in a year for being led by somebody of 1 to 5 stars of fame, against one star. */
   fameSalesY: number[];
+  /**
+   * Where traits count: for everybody (`world`), or, in a game begun before them, only for the player and the companies they lead (`player`): there nothing may be
+   * said of what they do to abilities or to the rest of the world.
+   */
+  traits: 'world' | 'player';
+  /** How many times in a life how far somebody may go can be raised, by a success or a course; and the years after each in which nothing raises it. */
+  raises: { most: number; restYears: number };
   /** Months of expenses a company must have in its cash to hire an executive. */
   hireMonths: number;
 }
@@ -744,6 +777,8 @@ export interface NewsView {
   acquirer: AcquirerView | null;
   data: Record<string, number | string>;
   concernsPlayer: boolean;
+  /** The traits of the player that have moved it, the strongest first; only if any did. */
+  marks?: TraitMark[];
 }
 
 export interface OfferView {
@@ -757,6 +792,8 @@ export interface OfferView {
   shares: number;
   pricePerShare: Cents;
   decidesIso: string;
+  /** Of the player's traits, those for which the seller takes longer to answer, or less. */
+  marks?: TraitMark[];
 }
 
 export interface ListingView {
@@ -804,6 +841,8 @@ export interface BidView {
   verdict: RoundOffer['verdict'];
   expiresIso: string;
   daysLeft: number;
+  /** Of the player's traits, those that have made the price better or worse, or for which it has come at all. */
+  marks?: TraitMark[];
 }
 
 /** One of the player's holdings; cost, shares and stake are exact. */
@@ -853,6 +892,10 @@ export interface CharacterView {
   lossCarry: Cents;
   taxPaidTotal: Cents;
   negativeMonths: number;
+  /** Only in a game begun before characters, until they choose (`chooseCharacter`): the traits, two by two, and how many at least and at most. */
+  choose: { pairs: [TraitId, TraitId][]; howMany: [number, number] } | null;
+  /** Who has known their family for years, by name; nothing of what they think. Whoever dies is no longer among them. */
+  contacts: Pick<CandidateView, 'person' | 'post' | 'traits'>[];
 }
 
 /**
@@ -990,6 +1033,14 @@ export interface CareerView {
   /** In half stars, year by year; only of the person who is the player now. `abilities` holds the five of that day. */
   history: { dateIso: string; fameStars: number; abilities: number[] }[];
   schooling: Schooling | null;
+  /** The course they are following: what they may start instead is the query `courses`. */
+  study: StudyView | null;
+  /** The courses they have finished, the latest first; never those they left. */
+  studied: { courseId: string; ability: Ability | null; sectorId: string | null; dateIso: string }[];
+  /** How many times a success or a course has raised how far they may go, out of `RulesView.raises`, and when the last did; null for never. */
+  raised: { times: number; lastIso: string } | null;
+  /** What their character has done in the last year, or in this one while there is nothing to say of the last: three things at most; null if nothing. */
+  traitYear: { year: number; isOver: boolean; lines: TraitLine[] } | null;
   /** Posts that ended and are worth telling, the latest first. */
   pastPosts: PersonView['pastRoles'];
   /** What the player is offered, soonest to expire first. */
@@ -1007,6 +1058,19 @@ export interface CareerView {
   salaryM: { gross: Cents; net: Cents; generic: Cents | null };
   warnings: CareerWarning[];
 }
+
+/** A course being followed: leaving it loses `cost` and the lesson. One of `ability` and `sectorId` is null. */
+export interface StudyView {
+  courseId: string;
+  ability: Ability | null;
+  sectorId: string | null;
+  fromIso: string;
+  untilIso: string;
+  attention: number;
+  cost: Cents;
+}
+
+export type { CourseEnd, CourseOffer };
 
 /** With no `block`, `open` says until when they could go on trading and from when they could again; null if nothing would stop them. */
 export interface TradesOnceLeftView {
@@ -1132,6 +1196,8 @@ export interface SetbackView {
 
 export interface SetbackOptionView {
   option: number;
+  /** The trait of the player that opens it to them; left out for a choice that everybody would have. */
+  trait?: TraitId;
   risk: RiskWord;
   cost: SureCost;
 }
@@ -1160,6 +1226,8 @@ export interface CandidateView {
   payM: Cents;
   /** Where they work now, if anywhere. */
   post: { kind: RoleKind; companyId: Id; companyName: string } | null;
+  /** What the player knows of their character; left out if nothing. */
+  traits?: TraitId[];
 }
 
 export interface DecisionsView {

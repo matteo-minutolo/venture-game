@@ -2,15 +2,20 @@ import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import type { JobOffer, LeaveHow, LostWhy, MotionKind, NotOpened, RoundOver, PurchaseEnd, PurchaseWhy, Round } from '../../engine/types';
 import type { SectorPhase } from '../../engine/types';
-import type { NewsView } from '../../engine/viewTypes';
+import type { GainWhy } from '../../engine/traits';
+import type { CourseEnd, NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNumber, fmtShares } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { it, withAd } from '../../i18n/it';
 import { setbackText } from '../../i18n/setbacks';
+import { gainWhy, traitText } from '../../i18n/traits';
+import { useFace } from '../faces';
+import { courseEndText } from '../studyWords';
 import { NewsFace, NewsMark } from './CompanyMark';
 import { Link } from './Link';
 import { PersonLink, PersonNames } from './PersonLink';
 import { roleInText } from './RoleList';
+import { TraitHint, TraitSaid } from './person/TraitSaid';
 import { cashText, failedText, lostText, purchaseText, purchaseWhy } from '../workWords';
 
 /** The amount that sums up the event, if it is known. */
@@ -58,6 +63,8 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
       return data.outcome === 'accepted' ? accepted : data.reason === 'companyEnded' ? companyEnded : refused;
     }
   }
+  if (kind === 'courseEnded' && data.courseId !== undefined) return courseEndText(data as unknown as CourseEnd);
+  if (kind === 'traitGained' && Object.hasOwn(gainWhy, String(data.why)) && traitText(String(data.trait), 'm') !== null) return it.news.traitGained.inNews;
   if (kind === 'bidReceived' && data.shares !== undefined) return it.news.bidReceived;
   if (kind === 'pendingCancelled') {
     const byReason: Record<string, Record<string, string>> = it.news.cancelled;
@@ -124,6 +131,13 @@ function companyLink(id: number | null, name: string | null): ReactNode {
   );
 }
 
+/** What a trait is called changes with who has it. */
+function TraitWord({ id, trait }: { id: number | null; trait: string }) {
+  const sex = useFace(id ?? NOBODY)?.sex;
+  return <strong>{traitText(trait, sex ?? 'm')?.name}</strong>;
+}
+const NOBODY = 0;
+
 function wordOf(n: NewsView, key: string): ReactNode {
   switch (key) {
     case 'company':
@@ -178,6 +192,10 @@ function wordOf(n: NewsView, key: string): ReactNode {
       return roleInText({ kind: n.data.kind as JobOffer['kind'], area: (n.data.area ?? null) as JobOffer['area'] });
     case 'area':
       return (it.news.area as Record<string, string>)[n.data.area as string] ?? it.common.none;
+    case 'trait':
+      return <TraitWord id={n.personId} trait={String(n.data.trait)} />;
+    case 'traitWhy':
+      return gainWhy[n.data.why as GainWhy];
     case 'course':
       return (it.news.course as Record<string, string>)[n.data.course as string] ?? it.common.none;
     default:
@@ -191,17 +209,21 @@ function headOf({ personId, personName, kind, data }: NewsView, parts: readonly 
   return <NewsFace id={personId} name={personName} dead={kind === 'death' || data.how === 'died'} />;
 }
 
-/** An event told in a sentence, with links to the companies in it. */
-export function NewsLine({ news }: { news: NewsView }) {
+/** An event told in a sentence, with links to the companies in it. `isBrief`: on one line, where there is no room for what the character of the player had to do with it. */
+export function NewsLine({ news, isBrief = false }: { news: NewsView; isBrief?: boolean }) {
   // Splitting on a group keeps it: odd parts are the words in braces.
   const names = { company: news.companyName ?? '', person: String(news.personName ?? news.data.name ?? '') };
   const parts = withAd(templateOf(news), names).split(/\{(\w+)\}/);
+  // Of what was asked for and did not come, the other side said no.
+  const around = { isRefusal: news.kind === 'pendingCancelled', ...(news.kind === 'setbackSettled' && { ended: news.data.result === 'good' ? 'good' as const : 'bad' as const }) };
+  const said = { marks: news.marks, which: news.id, around };
   return (
     <span className="news-line">
       {headOf(news, parts) ?? <NewsMark id={news.companyId} name={news.companyName} />}
       {parts.map((part, i) => (
         <Fragment key={i}>{i % 2 === 1 ? wordOf(news, part) : part}</Fragment>
       ))}
+      {isBrief ? <TraitHint {...said} /> : <TraitSaid {...said} />}
     </span>
   );
 }

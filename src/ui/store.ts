@@ -1,7 +1,8 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
-import type { CharacterView, CompanyFilter, CompanySort, Header, IdentitiesView, MarksView } from '../engine/viewTypes';
-import type { Command, Day, Id, LeaveHow, LostWhy, PlayerSetup, SavedShape, World } from '../engine/types';
+import type { GainWhy } from '../engine/traits';
+import type { CharacterView, CompanyFilter, CompanySort, Header, IdentitiesView, MarksView, RulesView } from '../engine/viewTypes';
+import type { Command, Day, Id, LeaveHow, LostWhy, PlayerSetup, SavedShape, TraitId, World } from '../engine/types';
 import type { Look } from '../engine/looks';
 import type { WorldSource } from '../engine/worldSource';
 import { readWorld } from '../storage/packs';
@@ -10,7 +11,7 @@ import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
 import type {
-  AnswerAlert, BidAlert, CashAlert, ExecLetAlert, FailedAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
+  AnswerAlert, BidAlert, CashAlert, CourseAlert, ExecLetAlert, FailedAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
 } from '../worker/protocol';
 import { Autosave } from './autosave';
 import type { SaveReport } from './autosave';
@@ -103,6 +104,8 @@ export type WorkNews = {
   | ({ kind: 'failed' } & FailedAlert)
   | ({ kind: 'execLet' } & ExecLetAlert)
   | ({ kind: 'purchase' } & PurchaseAlert)
+  | { kind: 'course'; end: CourseAlert }
+  | { kind: 'trait'; trait: TraitId; why: GainWhy }
 );
 
 /** For how long what is told of a round can be read at least, however fast it closes. */
@@ -170,6 +173,10 @@ interface State {
   marks: Marks | null;
   /** Of the people shown so far: see faces.ts. */
   faces: ReadonlyMap<Id, KnownFace>;
+  /** Where traits count in this game: see reach.ts. Null until it is asked. */
+  traitsReach: RulesView['traits'] | null;
+  /** Of the player; null until somebody asks (`useMySex`). */
+  mySex: 'm' | 'f' | null;
   /** False when only watching. */
   hasPlayer: boolean;
   /** Null until the world exists. */
@@ -288,7 +295,7 @@ const FIRST_RANKINGS: RankingsState = { persons: AT_TOP, companies: AT_TOP, fame
 
 /** What changes from one game to the next. */
 const NO_GAME = {
-  client: null, gameName: '', identities: null, marks: null, faces: new Map() as ReadonlyMap<Id, KnownFace>, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
+  client: null, gameName: '', identities: null, marks: null, faces: new Map() as ReadonlyMap<Id, KnownFace>, traitsReach: null as RulesView['traits'] | null, mySex: null as 'm' | 'f' | null, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
   stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [],
   stoppedForWork: false, offerNews: [], setbackNews: [], workNews: [], rulesNews: false,
   crash: null,
@@ -356,7 +363,7 @@ export const useStore = create<State>()((set, get) => ({
       ...(screen === 'career' && { offerNews: [], workNews: get().workNews.filter((n) => ABOUT_COMPANY.includes(n.kind)) }),
       ...(screen === 'decisions' && { setbackNews: [] }),
       ...(screen === 'company' && {
-        workNews: get().workNews.filter((n) => !(n.kind !== 'overload' && ABOUT_COMPANY.includes(n.kind) && n.companyId === params.companyId)),
+        workNews: get().workNews.filter((n) => !(ABOUT_COMPANY.includes(n.kind) && 'companyId' in n && n.companyId === params.companyId)),
       }),
     });
   },
@@ -729,6 +736,8 @@ async function carryOut(command: Command, { quiet = false }: { quiet?: boolean }
     // The marks already known are not asked for again.
     if (result.ok && command.c === 'setLogo' && marks !== null) set({ marks: withLogo(marks, command.companyId, command.logo) });
     set({ commands: get().commands + 1 });
+    // They have another face from now on.
+    if (result.ok && command.c === 'chooseCharacter') set({ faces: new Map() });
     // That it was short of cash is no longer how it is: its page, where they are, says what the money has changed.
     if (result.ok && command.c === 'addOwnMoney') set({ workNews: get().workNews.filter((n) => !(n.kind === 'shortOfCash' && n.companyId === command.companyId)) });
     // What is done while time is stopped would otherwise wait for the next quarter.
@@ -944,7 +953,7 @@ function stillOpen<T>(before: readonly T[], fresh: T[], idOf: (item: T) => Id, o
   return [...before.filter((b) => !fresh.some((f) => idOf(f) === idOf(b))), ...fresh].filter((item) => open.includes(idOf(item)));
 }
 
-const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'execLet', 'purchaseEnded'];
+const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'execLet', 'purchaseEnded', 'courseEnded', 'traitGained'];
 /** What the page of a company says more of than the notice, and that of the career nothing. */
 const ABOUT_COMPANY: WorkNews['kind'][] = ['shortOfCash', 'failed', 'execLet'];
 /** At most so many are told at once: the rest is in the news. */
@@ -969,6 +978,10 @@ function toldOf(notice: TickNotice): (WorkNews extends infer N ? N extends WorkN
       return notice.people.map((one) => ({ ...one, kind: 'execLet', key: `let ${one.companyId} ${one.area}` }));
     case 'purchaseEnded':
       return notice.purchases.map((purchase) => ({ ...purchase, kind: 'purchase', key: `purchase ${purchase.companyId} ${purchase.targetId}` }));
+    case 'courseEnded':
+      return [{ kind: 'course', end: notice.course, key: 'course' }];
+    case 'traitGained':
+      return [{ kind: 'trait', trait: notice.trait, why: notice.why, key: `trait ${notice.trait}` }];
     default:
       return [];
   }
@@ -978,12 +991,20 @@ function toldOf(notice: TickNotice): (WorkNews extends infer N ? N extends WorkN
 const stopsForWork = (news: ReturnType<typeof toldOf>[number]): boolean =>
   news.kind === 'postLost' || news.kind === 'shortOfCash' || news.kind === 'failed' || (news.kind === 'answer' && news.outcome === 'accepted');
 
-/** The same for the news of their work as for the seats; what stopped time stays until the player goes on. */
+/** The companies whose money is no longer for the player to think of: they have failed, or somebody else leads them from today. */
+const settledToday = (notices: TickNotice[]): Set<Id> => new Set(notices.flatMap((notice) => {
+  if (notice.kind === 'failed') return notice.companies.map(({ companyId }) => companyId);
+  return notice.kind === 'postLost' ? notice.posts.filter(({ post }) => post === 'ceo').map(({ companyId }) => companyId) : [];
+}));
+
+/** The same for the news of their work as for the seats; what stopped time stays until the player goes on, or until it is so no more. */
 function workNewsOf(before: readonly WorkNews[], notices: TickNotice[], autoPaused = false): readonly WorkNews[] {
   const now = Date.now();
-  const fresh = notices.flatMap(toldOf)
+  const settled = settledToday(notices);
+  const holds = (news: ReturnType<typeof toldOf>[number]) => news.kind !== 'shortOfCash' || !settled.has(news.companyId);
+  const fresh = notices.flatMap(toldOf).filter(holds)
     .map((news) => ({ ...news, at: now, stopped: autoPaused && stopsForWork(news) }) as WorkNews);
-  const kept = before.filter((n) => !fresh.some((f) => f.key === n.key) && (n.stopped || now - n.at < LASTING_MS));
+  const kept = before.filter((n) => holds(n) && !fresh.some((f) => f.key === n.key) && (n.stopped || now - n.at < LASTING_MS));
   if (fresh.length === 0 && kept.length === before.length) return before;
   return [...kept, ...fresh].slice(-MAX_WORK_NEWS);
 }

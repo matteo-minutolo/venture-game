@@ -11,6 +11,7 @@ import { App } from '../../src/ui/App';
 import { CompanyMark } from '../../src/ui/components/CompanyMark';
 import { refreshLibrary, useLibrary } from '../../src/ui/library';
 import { forgetLogos } from '../../src/ui/packs';
+import { useCreation } from '../../src/ui/screens/NewGame';
 import { useStore } from '../../src/ui/store';
 import { createPackHandler } from '../../src/worker/packHandler';
 import type { ToPackWorker } from '../../src/worker/packHandler';
@@ -82,7 +83,6 @@ async function openNewGame(): Promise<void> {
 }
 
 async function observe(): Promise<void> {
-  await click(t.next);
   await click(text.newGame.observe);
   await click(text.newGame.start);
   await screen.findByRole('table');
@@ -146,11 +146,12 @@ test('a world takes the place of another, even with an id of its own', async () 
 });
 
 test('going back to the world loses nothing of what has been written', async () => {
+  await useCreation.load();
   await importPack(fileOf(), draw);
   await openNewGame();
   await click(t.next);
   const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
-  const written = { [text.newGame.firstName]: 'Ada', [text.newGame.lastName]: 'Neri', [text.newGame.age]: '41', [text.newGame.seed]: '77' };
+  const written = { [text.newGame.firstName]: 'Ada', [text.newGame.lastName]: 'Neri', [text.newGame.age]: '41' };
   for (const [name, value] of Object.entries(written)) fireEvent.change(field(name), { target: { value } });
   fireEvent.click(screen.getByTestId('start-large').querySelector('input')!);
   // Nothing about files among what is asked of the character.
@@ -261,13 +262,12 @@ test('a game does not start with a file that is gone meanwhile', async () => {
   await importPack(fileOf(), draw);
   await openNewGame();
   fireEvent.click(radio('Mondo di prova'));
-  await click(t.next);
   await removePack('mondo-di-prova');
   await click(text.newGame.observe);
   await click(text.newGame.start);
   expect((await screen.findByRole('alert')).textContent).toBe(t.gone);
   expect(state().client).toBeNull();
-  await click(text.newGame.changeWorld);
+  // What is there to choose is looked at again.
   await waitFor(() => expect(radio(t.invented).checked).toBe(true));
 });
 

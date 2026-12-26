@@ -11,6 +11,8 @@ import { isByIdea, valueOf, valuePerShare } from './ideaWorth';
 import { aiEstimateValue, distributeExit } from './investors';
 import { balance, transfer } from './ledger';
 import { dividendReserve, endCompany } from './lifecycle';
+import { attach } from './marks';
+import type { TraitMark } from './marks';
 import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
 import { onPlayerProceeds } from './playerBooks';
@@ -362,11 +364,13 @@ export function executeAcquisition(
     if (holderId === w.playerId) onPlayerProceeds(w, targetId, 'acquisition', proceeds, shares, acquirerId);
   }
   // While the target still says who was at its top.
+  let marks: TraitMark[] = [];
   if (soldWell) {
-    onCompanyEvent(w, target, 'soldWell');
+    marks = onCompanyEvent(w, target, 'soldWell');
     onSaleOrListing(w, target, acquirerId);
   }
   if (acquirer !== undefined) absorb(w, target, acquirer);
   else takeOver(w, target, acquirerId);
+  attach(w, 'acquired', targetId, marks);
   return true;
 }

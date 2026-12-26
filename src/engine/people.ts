@@ -5,7 +5,7 @@ import { initialFame } from './fame';
 import { freeFirstName } from './identities';
 import { balance, newId, transfer } from './ledger';
 import { ramp } from './longRun';
-import { chance, pick, randInt, randNormal } from './rng';
+import { chance, hash01, pick, randInt, randNormal } from './rng';
 import { withdrawAll } from './rounds';
 import { WORLD } from './types';
 import type { Cents, Family, Id, Past, Person, World } from './types';
@@ -15,6 +15,9 @@ const ADULT_AGE = 18;
 const NEW_ADULT_AGE = [22, 70] as const;
 const NEW_HEIR_AGE = [25, 45] as const;
 const DAYS_PER_YEAR = 365.2425;
+/** Keep what is drawn of the player's relatives apart from the other draws that start from an id. */
+export const KIN_DRAW = 34;
+const DEATH = 0;
 
 /** A birthday that makes someone today between `min` and `max` years old. */
 export function randomBirthDay(w: World, [min, max]: readonly [number, number]): number {
@@ -98,14 +101,16 @@ function yearlyMortality(w: World, years: number): number {
 
 /**
  * Decides who dies this year and returns their ids, ascending. The caller
- * must then call `settleDeath` and `leaveAllPosts` for each. The player does not die.
+ * must then call `settleDeath` and `leaveAllPosts` for each. The player does not die. Their relatives have a draw of
+ * their own: how many of them are left must not change who else dies.
  */
 export function stepPeopleYear(w: World): Id[] {
   const died: Id[] = [];
   const persons = Object.values(w.persons).sort((a, b) => a.id - b.id);
   for (const p of persons) {
     if (p.deathDay !== null || p.isPlayer) continue;
-    if (!chance(w, yearlyMortality(w, age(w, p)))) continue;
+    const probability = yearlyMortality(w, age(w, p));
+    if (isKin(w, p.id) ? hash01(w.seed, p.id, KIN_DRAW, DEATH, w.day) >= probability : !chance(w, probability)) continue;
     p.deathDay = w.day;
     died.push(p.id);
   }

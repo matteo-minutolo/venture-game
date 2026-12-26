@@ -1,0 +1,240 @@
+/* The character of a person: a mark in one line of brass, what it gives and what it costs. */
+.trait-mark,
+.house-mark,
+.school-mark {
+  flex: none;
+  fill: none;
+  stroke: var(--brass);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trait-words {
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  font-size: 12.5px;
+}
+
+.trait-good,
+.trait-bad {
+  position: relative;
+  padding-left: 14px;
+}
+
+.trait-good::before,
+.trait-bad::before {
+  position: absolute;
+  left: 0;
+  font-weight: 700;
+}
+
+.trait-good::before {
+  content: '+' / 'Vantaggio:';
+  color: var(--good);
+}
+
+.trait-bad::before {
+  content: '−' / 'Prezzo:';
+  color: var(--bad);
+}
+
+/* Beside a name, in a list: the mark and its word. */
+.trait-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+}
+
+.trait-badges li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px 1px 5px;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* Under what is beside a face, not under the face. */
+.beside-face .trait-badges {
+  grid-column: 2;
+  margin-top: 3px;
+}
+
+.beside-face:has(.trait-badges) .portrait {
+  grid-row: span 3;
+  align-self: start;
+}
+
+/* On the card of a person each opens on what it means. */
+.person-traits details {
+  border-top: 1px solid var(--line);
+}
+
+.person-traits li:first-child details {
+  border-top: 0;
+}
+
+.person-traits summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.person-traits summary::-webkit-details-marker {
+  display: none;
+}
+
+.person-traits summary strong {
+  flex: 1;
+  font: 17px/1.3 var(--serif);
+}
+
+.person-traits summary > svg:last-child {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 1.5;
+  transition: transform 0.15s;
+}
+
+.person-traits [open] summary > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.person-traits summary:hover strong {
+  color: var(--brass);
+}
+
+.person-trait-more {
+  display: grid;
+  gap: 6px;
+  padding: 0 0 12px 36px;
+}
+
+.person-trait-you {
+  padding: 6px 10px;
+  background: var(--ground);
+  border-left: 2px solid var(--brass);
+  font-size: 13px;
+}
+
+.person-traits + p {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+/* Whom the player knows through their family. */
+.contacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 14px 20px;
+  margin-top: 12px;
+}
+
+.contacts .quiet {
+  font-size: 13px;
+}
+
+.person-origin {
+  margin-top: 6px;
+  color: var(--ink-soft);
+}
+
+.choose-open {
+  margin-top: 12px;
+}
+
+/* Said once, above the rest of the overview. */
+.can-choose {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 10px 16px;
+  background: var(--panel);
+  border-left: 3px solid var(--brass);
+}
+
+.can-choose p {
+  flex: 1;
+}
+
+.panel.to-choose {
+  margin-bottom: 16px;
+}
+
+/* Where the character of the player has counted. */
+.trait-said {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 3px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-style: italic;
+}
+
+.trait-said .trait-mark {
+  flex: none;
+  margin-top: 1px;
+  color: var(--brass);
+}
+
+.trait-said.much {
+  color: var(--ink);
+}
+
+.trait-year {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.trait-year li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.trait-year strong {
+  display: block;
+}
+
+.trait-year .trait-mark {
+  flex: none;
+  color: var(--brass);
+}
+
+.trait-year p {
+  padding-left: 9px;
+  border-left: 2px solid var(--good);
+}
+
+.trait-year p + p {
+  margin-top: 5px;
+}
+
+.trait-year .for-bad {
+  border-color: var(--bad);
+}
+
+.trait-hint {
+  color: var(--brass);
+  vertical-align: -3px;
+}
+
+.study-learner .trait-mark {
+  color: var(--brass);
+  vertical-align: -3px;
+}

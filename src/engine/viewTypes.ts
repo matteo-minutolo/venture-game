@@ -475,7 +475,9 @@ export interface PersonView {
    */
   pastRoles: { companyId: Id | null; companyName: string; kind: RoleKind; area: ExecArea | null; fromIso: string | null; toIso: string }[];
   /** Whom they come from. None of their relatives are told of who has the name of a real person, nor are they told as anybody's: the game invents no kin for them. */
-  family: { id: Id; name: string; relatives: { id: Id; name: string; sex: 'm' | 'f'; tie: KinTie; isDead?: true }[] };
+  /** What they are to the player, who is the one looking; left out for who is nothing to them. */
+  relation?: Relation;
+  family: { id: Id; name: string; relatives: { id: Id; name: string; sex: 'm' | 'f'; tie: Relation; isDead?: true }[] };
   /** Their parts of live companies, as the page of each company tells them; the largest first, none for the dead. */
   owns: { companyId: Id; companyName: string; stake: Estimate | number }[];
   /** Of who is in the league table, what it says; of the others only what their shares are worth (`wealthOf`), null if they have none; the player's own as they know it. Null for the dead. */
@@ -498,8 +500,6 @@ export interface PersonView {
   owes?: LoanView[];
 }
 
-/** What somebody is to the person of the card; `relative`: of the same family, and nobody has said more. */
-export type KinTie = 'parent' | 'partner' | 'child' | 'relative';
 
 /**
  * What happened in a life. Of the others only what everybody could see and the world will remember for as long as it remembers them:
@@ -1471,14 +1471,16 @@ export interface SchoolOffer { school: SchoolId; costY: Cents }
 export interface StudiesOffer { level: SchoolLevel; field: Ability; years: number; cost: Cents; isWished?: true }
 export interface MentorOffer { mentorId: Id; ability: Ability }
 
-/** What a parent can tell of a child: words, until they are old enough for stars. The ids of the words are in the interface (src/i18n/family.ts). */
-export type ChildWord = 'quick' | 'careful' | 'sociable' | 'curious' | 'handy' | 'leader' | 'quiet';
+/** What a child likes to do, for all that can be seen of it: never what they are good at. The words are in the interface (src/i18n/familyPage.ts). */
+export type ChildWord = 'careful' | 'sociable' | 'curious' | 'handy' | 'leader';
 export interface ChildView {
   person: LifePerson;
   age: number;
   /** Null where nobody else is known. */
   otherParent: LifePerson | null;
   words: ChildWord[];
+  /** Of their character all that has formed: nobody has to discover their own children. */
+  traits: TraitId[];
   /** From the age at which it can be told, as a range like anybody's; null before. */
   abilities: AbilityView[] | null;
   upbringing: {
@@ -1511,7 +1513,8 @@ export interface PlaceOffer { post: PostRef; payM: Cents; isEarly: boolean; /** 
 /** `tooGoodFor`: the companies that have a post the player could name them for, and for which they are too good to come, as anybody would be: the page says so. */
 export interface PlacesView { person: LifePerson; block: FamilyBlock | null; offers: (PlaceOffer & { companyName: string })[]; tooGoodFor: { companyId: Id; companyName: string }[] }
 
-export interface FamilyAskView { kind: FamilyAskKind; person: LifePerson; sinceIso: string; untilIso: string }
+/** `mine`: it is about the player. */
+export interface FamilyAskView { kind: FamilyAskKind; person: LifePerson; sinceIso: string; untilIso: string; mine?: true }
 
 /** The page of the family. Null fields are of what there is not; the whole is null where family does not count: in a game begun before characters, until the player has one. */
 export interface FamilyView {

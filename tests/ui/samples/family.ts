@@ -31,7 +31,7 @@ export const FAMILY: FamilyView = {
   },
   children: [
     {
-      person: LEO, age: 18, otherParent: UGO, words: ['careful', 'handy'],
+      person: LEO, age: 18, otherParent: UGO, words: ['handy'], traits: ['leale', 'metodico'],
       abilities: (['lead', 'finance', 'operations', 'commercial', 'product'] as const).map((ability) => ({ ability, range: { low: 1.5, high: 3.5 }, at: 2.5, upTo: 3.5, sureness: 'uncertain' })),
       upbringing: {
         school: 'state', sinceIso: '2037-09-01', mentor: LIA, studies: null, schools: [],
@@ -40,10 +40,10 @@ export const FAMILY: FamilyView = {
       },
     },
     {
-      person: NINA, age: 11, otherParent: BRUNO, words: ['quick', 'sociable'], abilities: null,
+      person: NINA, age: 11, otherParent: BRUNO, words: ['sociable'], traits: ['generoso'], abilities: null,
       upbringing: { school: 'private', sinceIso: '2036-09-01', mentor: null, studies: null, schools: [{ school: 'state', costY: 0 }, { school: 'private', costY: 12_000_00 }, { school: 'abroad', costY: 45_000_00 }], studiesOffers: [], mentors: [] },
     },
-    { person: ZOE, age: 0, otherParent: null, words: [], abilities: null, upbringing: { school: 'state', sinceIso: null, mentor: null, studies: null, schools: [], studiesOffers: [], mentors: [] } },
+    { person: ZOE, age: 0, otherParent: null, words: [], traits: [], abilities: null, upbringing: { school: 'state', sinceIso: null, mentor: null, studies: null, schools: [], studiesOffers: [], mentors: [] } },
   ],
   child: { wants: true, block: null },
   health: [
@@ -97,6 +97,36 @@ export const TREE: TreeView = {
     node(LEO, 'child', -1, { parents: [ME.id, UGO.id] }), node(NINA, 'child', -1, { parents: [ME.id, BRUNO.id] }), node(ZOE, 'child', -1, { parents: [ME.id, BRUNO.id] }),
   ],
 };
+
+const MEN = ['Aldo', 'Bruno', 'Carlo', 'Dino', 'Elio', 'Ferdinando', 'Gino', 'Ivo'], WOMEN = ['Ada', 'Bice', 'Clara', 'Dora', 'Elsa', 'Franca', 'Gemma', 'Margherita'], FAMILIES = ['Bruni', 'De Santis', 'Costa', 'Prati', 'Sala', 'Castelnuovo'];
+const someone = (id: number, sex: 'm' | 'f', generation: number, relation: TreeNode['relation'], more: Partial<TreeNode> = {}): TreeNode => {
+  const born = 2005 - 28 * generation + (id % 5);
+  return { id, name: `${(sex === 'm' ? MEN : WOMEN)[id % 8]} ${FAMILIES[id % 6]}`, sex, bornYear: born, diedYear: born < 1962 ? born + 78 : null, relation, generation, parents: [], partners: [], hasMore: false, ...more };
+};
+/** Four generations of six. */
+export const FOUR_BY_SIX: TreeView = {
+  rootId: 1,
+  nodes: [
+    someone(20, 'm', 2, 'grandparent', { partners: [21] }), someone(21, 'f', 2, 'grandparent', { partners: [20] }), someone(22, 'm', 2, 'grandparent', { partners: [23] }), someone(23, 'f', 2, 'grandparent', { partners: [22] }), someone(24, 'm', 2, 'relative', { partners: [25], hasMore: true }), someone(25, 'f', 2, 'relative', { partners: [24] }),
+    someone(10, 'm', 1, 'parent', { parents: [20, 21], partners: [11] }), someone(11, 'f', 1, 'parent', { parents: [22, 23], partners: [10] }), someone(12, 'f', 1, 'uncle', { parents: [20, 21], partners: [13] }), someone(13, 'm', 1, 'uncle', { partners: [12], hasMore: true }), someone(14, 'm', 1, 'uncle', { parents: [22, 23] }), someone(15, 'f', 1, 'relative', { parents: [24, 25] }),
+    someone(1, 'f', 0, 'self', { parents: [10, 11], partners: [2, 3] }), someone(2, 'm', 0, 'former', { partners: [1] }), someone(3, 'm', 0, 'spouse', { partners: [1], hasMore: true }), someone(4, 'm', 0, 'sibling', { parents: [10, 11] }), someone(5, 'f', 0, 'cousin', { parents: [12, 13] }), someone(6, 'm', 0, 'cousin', { parents: [12, 13] }),
+    someone(30, 'm', -1, 'child', { parents: [1, 2] }), someone(31, 'f', -1, 'child', { parents: [1, 3] }), someone(32, 'm', -1, 'child', { parents: [1, 3] }), someone(33, 'f', -1, 'child', { parents: [1, 3] }), someone(34, 'f', -1, 'nephew', { parents: [4] }), someone(35, 'm', -1, 'nephew', { parents: [4] }),
+  ],
+};
+/** So many descendants of one, with who they married. */
+export function treeOf(count: number): TreeView {
+  const nodes = [someone(1, 'm', 0, 'self')];
+  let id = 2;
+  for (let i = 0; nodes.length < count; i++) {
+    const one = nodes[i]!;
+    if (i > 0 && one.parents.length === 0) continue;
+    const other = someone(id++, one.sex === 'm' ? 'f' : 'm', one.generation, 'childInLaw', { partners: [one.id] });
+    one.partners.push(other.id);
+    nodes.push(other);
+    for (let k = 0; k < 3 && nodes.length < count; k++) nodes.push(someone(id++, k % 2 === 0 ? 'm' : 'f', one.generation - 1, 'descendant', { parents: [one.id, other.id] }));
+  }
+  return { rootId: 1, nodes };
+}
 
 const line = (id: number, kind: NewsView['kind'], about: LifePerson, data: NewsView['data'] = {}): NewsView => ({
   id, dateIso: '2041-05-20', kind, companyId: null, companyName: null, personId: about.id, personName: `${about.firstName} ${about.lastName}`, founders: [], acquirer: null, data, about, concernsPlayer: true,

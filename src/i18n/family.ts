@@ -1,7 +1,7 @@
 /** The words of the family of the player: what somebody is to them, and what the news says of it. */
 import type { CourtshipEnd, FamilyAskKind } from '../engine/household';
 import type { ConditionId, Relation } from '../engine/types';
-import type { NewsView } from '../engine/viewTypes';
+import type { FamilyAskView, NewsView } from '../engine/viewTypes';
 import { fmtMoney } from './format';
 import { fill } from './it';
 
@@ -29,7 +29,7 @@ const courtshipEnds: Record<CourtshipEnd, string> = {
 };
 
 /** What waits for a choice; `{name}` is whom it is about. */
-export const asks: Record<FamilyAskKind, string> = {
+const asks: Record<FamilyAskKind, string> = {
   proposal: '{name} ti chiede di sposarvi.',
   cold: '{name} pensa di lasciarti.',
   name: 'Puoi scegliere il nome di {name}.',
@@ -37,6 +37,9 @@ export const asks: Record<FamilyAskKind, string> = {
   studies: 'C’è da scegliere che cosa studierà {name}.',
   care: 'C’è da scegliere come curare {name}.',
 };
+
+/** Of who waits for that choice: the player is spoken to. */
+export const askText = ({ kind, mine }: Pick<FamilyAskView, 'kind' | 'mine'>, name: string): string => (mine === true && kind === 'care' ? 'C’è da scegliere come curarti.' : fill(asks[kind], { name }));
 
 const bySex = (line: string, sex: 'm' | 'f') => line.replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, him: string, her: string) => (sex === 'f' ? her : him));
 const sharesOf = (n: number) => (n === 1 ? 'le quote di un’azienda' : `le quote di ${n} aziende`);

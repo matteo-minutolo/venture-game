@@ -1,6 +1,7 @@
 /** Clothes, for the styles that model volumes. Points are in heads' units; `P` puts them on the drawing. */
 import type { Anatomy } from './anatomy';
 import { SCALE } from './bust';
+import { childGarment } from './child';
 import type { Point } from './light';
 import { clothOf, hex, mix, ramp, rgb, times } from './palette';
 import type { Rgb } from './palette';
@@ -27,7 +28,7 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
   return { behind, front };
 
   function worn(): Drawing {
-  const f = a.sex === 'f';
+  const f = a.sex === 'f' && a.child === undefined;
   const { main, shirt, accent } = clothOf(a, dress !== 'relaxed', means);
   const at = (points: readonly (readonly [number, number])[]) => points.map(([x, y]) => P(x, y));
   const cloth = shades(main), linen = shades(shirt);
@@ -144,7 +145,7 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
   // Nobody over fifty in a hood; the older, the more often a cardigan.
   const drawn = a.draw('relaxed garment'), elder = a.age >= 50 && drawn >= 0.4 && drawn < (a.age >= 65 ? 0.66 : 0.54);
   if (dress === 'relaxed' && (a.age >= 60 ? elder || a.draw('cardigan') < 0.3 : elder && f)) return cardigan(cloth);
-  const kind = elder ? 0.95 : drawn;
+  const kind = a.child !== undefined ? childGarment(a) : elder ? 0.95 : drawn;
 
   if (dress === 'relaxed') {
     if (kind < 0.14) return [...garment(closed(body), cloth, 'knit', 0.7), ...polo(main)];
@@ -183,7 +184,7 @@ export function clothes(a: Anatomy, { dress, means }: Outfit, body: Point[], P: 
     if (kind < 0.78) return [...necklace(0.45), ...pointed(cloth, 2.0, hex(cloth(0.72)))];
     const neck = round(main, 2.9, 0.06);
     // Under the pullover, the collar of a shirt.
-    const under = kind > 0.88 && !f ? turnover(linen, 1.74) : [];
+    const under = kind > 0.88 && !f && a.child === undefined ? turnover(linen, 1.74) : [];
     return [...under, ...garment(pullover(neck.edge), cloth, 'knit', 0.7), neck.front];
   }
   const other = a.draw('smart garment');

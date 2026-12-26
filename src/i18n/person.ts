@@ -121,11 +121,6 @@ export const personCard = {
   relatives: 'Parenti',
   noRelatives: 'Non si conoscono suoi parenti.',
   noRelativesMine: 'Non hai parenti conosciuti.',
-  /** By who the relative is. */
-  tie: {
-    m: { parent: 'padre', partner: 'marito', child: 'figlio', relative: 'stessa famiglia' },
-    f: { parent: 'madre', partner: 'moglie', child: 'figlia', relative: 'stessa famiglia' },
-  },
   dead: 'non è più in vita',
   moreRelatives: 'Mostra gli altri {n}',
   star: '1 stella',

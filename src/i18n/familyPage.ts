@@ -1,0 +1,219 @@
+/** The words of the page of the family: the home, with who lives in it, and the tree. Sober about illness and death, and without a word on how anybody should live. */
+import type { SchoolId, Care, ConditionId, CourtGesture, FamilyBlock, MeetingPlace } from '../engine/types';
+import type { FamilyAskKind } from '../engine/household';
+import type { ChildWord, Closeness, WeddingAnswer } from '../engine/viewTypes';
+
+type BySex = { m: string; f: string };
+
+export const familyPage = {
+  title: 'Famiglia',
+  /** What the number beside the entry of the menu counts. */
+  badge: 'Scelte che aspettano in famiglia',
+  /** To the page, from a notice and from the page of the decisions. */
+  toFamily: 'Vai alla famiglia',
+  noticeOne: 'In famiglia c’è una scelta da fare.',
+  notices: 'In famiglia ci sono {n} scelte da fare.',
+  hisTree: 'Il suo albero di famiglia',
+  myTree: 'Il tuo albero di famiglia',
+  /** `{name}` is the surname. */
+  of: 'Famiglia {name}',
+  tabs: { label: 'Che cosa guardare', home: 'Casa', tree: 'Albero' },
+  you: 'Tu',
+  age: '{n} anni',
+  ageOne: 'un anno',
+  ageNone: 'meno di un anno',
+  atHome: 'Chi c’è in casa',
+  choose: 'Per avere una famiglia in questa partita, scegli prima il tuo personaggio: bastano un volto e qualche tratto.',
+  waits: 'Da decidere',
+  /** What the button beside each thing that waits says. */
+  see: { proposal: 'Rispondi', cold: 'Vai da {name}', name: 'Scegli il nome', school: 'Scegli la scuola', studies: 'Scegli gli studi', care: 'Scegli le cure' } satisfies Record<FamilyAskKind, string>,
+  until: 'Entro il {date}.',
+  untilCold: 'Se niente cambia, se ne va il {date}.',
+
+  // Together
+  spouse: { m: 'Tuo marito', f: 'Tua moglie' } satisfies BySex,
+  courted: 'Vi frequentate',
+  since: { wed: 'Sposati dal {date}.', courted: 'Vi frequentate dal {date}.' },
+  closeness: {
+    cold: 'Tra voi c’è freddo.', distant: 'Siete un po’ lontani.', close: 'State bene insieme.', inLove: 'Siete molto innamorati.',
+  } satisfies Record<Closeness, string>,
+  together: 'Passate del tempo insieme',
+  togetherHelp: 'Il tempo che dedicate a voi tiene vivo il rapporto. In un mese c’è spazio solo per poche occasioni.',
+  gestures: { evening: 'Una serata insieme', trip: 'Un viaggio', present: 'Un regalo', relatives: 'Una visita ai parenti' } satisfies Record<CourtGesture, string>,
+  gesturePrice: '{cost} e {attention} di attenzione',
+  gestureCheap: '{cost}',
+  gestureSay: {
+    evening: 'Passi una serata con {name}.', trip: 'Parti con {name} per qualche giorno.', present: 'Fai un regalo a {name}.', relatives: 'Vai con {name} a trovare i parenti.',
+  } satisfies Record<CourtGesture, string>,
+  gestureNote: 'L’attenzione che dedichi a voi, per un mese, non la dedichi al lavoro.',
+  gestureDone: {
+    evening: 'Avete passato una serata insieme.', trip: 'Siete partiti insieme.', present: 'Il regalo è stato consegnato.', relatives: 'Siete andati a trovare i parenti.',
+  } satisfies Record<CourtGesture, string>,
+  gestureBlock: { enoughThisMonth: 'Per questo mese basta così.', insufficientCash: 'Non hai abbastanza denaro.' },
+  cost: 'Costo',
+  attention: 'Attenzione',
+
+  wedding: {
+    title: 'Il matrimonio',
+    answer: { yes: 'Se glielo chiedi, direbbe di sì.', soon: 'È ancora presto: prima passate altro tempo insieme.', no: 'Oggi direbbe di no.' } satisfies Record<WeddingAnswer, string>,
+    proposed: '{name} ti ha chiesto di sposarvi.',
+    ask: 'Chiedi a {name} di sposarvi',
+    accept: 'Di’ di sì',
+    text: 'Tu e {name} vi sposate.',
+    note: 'Ognuno resta proprietario di quello che ha. Se un giorno vi separate, si divide una parte di quello che è cresciuto da oggi.',
+    cost: 'Costo della festa',
+    done: 'Tu e {name} vi siete sposati.',
+    refused: 'La risposta è cambiata: per ora non è un sì.',
+  },
+  part: {
+    /** Of who is only courted. */
+    stop: 'Smetti di frequentare {name}', stopText: 'Tu e {name} non vi frequentate più.', stopNote: 'Potrai incontrare altre persone.', stopDone: 'Tu e {name} non vi frequentate più.',
+    open: 'Separarsi',
+    title: 'Separarti da {name}',
+    text: 'Tu e {name} vi separate. Per qualche anno non potrete tornare insieme.',
+    note: 'A {name} va una parte di quello che è cresciuto da quando siete sposati, secondo le stime, e mai più della metà di quello che hai: prima denaro, poi quote. I figli restano figli di tutti e due.',
+    grown: 'Cresciuto dal matrimonio', settlement: 'Va a {name}', cash: 'In denaro', shares: 'In quote',
+    order: 'Quali quote dare per prime', orderHelp: 'Si parte dalla prima, fino a coprire la cifra.', worth: '{name}: {value}', first: 'Dai per prime le quote di {name}',
+    done: 'Tu e {name} vi siete separati.',
+  },
+
+  // Meeting somebody
+  meet: {
+    tab: 'Conoscere qualcuno',
+    title: 'Conoscere qualcuno',
+    lead: 'In ogni posto si incontra gente diversa, che cambia ogni trimestre.',
+    who: 'Chi vuoi incontrare', whom: { f: 'Donne', m: 'Uomini', any: 'Chiunque' },
+    where: 'Dove',
+    places: { friends: 'Tra amici', work: 'Sul lavoro', town: 'In città', charity: 'A una serata di beneficenza' } satisfies Record<MeetingPlace, string>,
+    until: 'Queste persone fino al {date}.',
+    known: 'Lavora già in questo mondo',
+    free: 'Non costa niente',
+    choose: 'Invita {name}', short: 'Invita',
+    text: 'Tu e {name} cominciate a frequentarvi.',
+    note: 'Si frequenta una persona alla volta.',
+    done: 'Tu e {name} avete cominciato a frequentarvi.',
+    gone: 'Il trimestre è cambiato e questa persona non c’è più: guarda chi c’è adesso.',
+    none: 'In questo momento qui non c’è nessuno da incontrare.',
+    traits: 'A prima vista',
+  },
+
+  // Children
+  child: { m: 'Tuo figlio', f: 'Tua figlia' } satisfies BySex,
+  withParent: 'Con {name}',
+  wish: {
+    tab: 'Avere un figlio',
+    title: 'Avere un figlio',
+    lead: 'Un figlio può nascere, se siete sposati, o arrivare con un’adozione. Somiglierà a chi lo mette al mondo; chi arriva con l’adozione porta talenti tutti suoi.',
+    born: 'Aspettare un figlio',
+    on: 'Tu e {name} vorreste un figlio. Può nascere non prima di nove mesi da quando lo avete deciso, e può volerci di più.',
+    off: 'Se lo volete, tu e {name} potete provare ad avere un figlio.',
+    start: 'Provate ad avere un figlio', stop: 'Non provate più',
+    startText: 'Da oggi tu e {name} provate ad avere un figlio.', stopText: 'Tu e {name} non provate più ad avere un figlio.',
+    startNote: 'Un figlio costa ogni mese, secondo il tuo tenore di vita, più la scuola.',
+    startDone: 'Avete deciso: vorreste un figlio.', stopDone: 'Avete deciso di non provare più.',
+    adopt: 'Adottare', adoptLead: 'Quest’anno questi bambini cercano una famiglia.',
+    adoptOne: { m: 'Adotta {name}', f: 'Adotta {name}' } satisfies BySex,
+    adoptText: { m: '{name} entra nella tua famiglia: sarà tuo figlio.', f: '{name} entra nella tua famiglia: sarà tua figlia.' } satisfies BySex,
+    adoptNote: 'Le spese dell’adozione si pagano una volta sola. Nessuno conosce ancora i suoi talenti.',
+    adoptDone: '{name} è a casa.',
+    adoptCost: 'Spese dell’adozione',
+    gone: 'L’anno è cambiato: guarda chi cerca una famiglia adesso.',
+    none: 'Quest’anno non ci sono altri bambini che cercano una famiglia.',
+  },
+  naming: {
+    title: 'Il nome', label: 'Come si chiama', action: 'Dai questo nome',
+    text: 'Puoi dargli un altro nome fino al {date}.', textF: 'Puoi darle un altro nome fino al {date}.',
+    proposal: 'Si chiamerà {name}.', done: 'Si chiama {name}.', keep: 'Se non scegli, resta {name}.',
+  },
+  like: {
+    title: 'Com’è',
+    none: 'È ancora presto per dire com’è.',
+    words: {
+      careful: { m: 'Gli piace contare e mettere in ordine', f: 'Le piace contare e mettere in ordine' }, sociable: { m: 'Cerca sempre compagnia', f: 'Cerca sempre compagnia' },
+      curious: { m: 'Vuole sapere come funzionano le cose', f: 'Vuole sapere come funzionano le cose' }, handy: { m: 'Gli piace fare le cose con le mani', f: 'Le piace fare le cose con le mani' }, leader: { m: 'Gli piace guidare i giochi', f: 'Le piace guidare i giochi' },
+    } satisfies Record<ChildWord, BySex>,
+    stars: 'Crescendo si capirà meglio che cosa sa fare.',
+  },
+  school: {
+    title: 'Scuola',
+    names: { state: 'Scuola pubblica', private: 'Scuola privata', abroad: 'Scuola all’estero' } satisfies Record<SchoolId, string>,
+    help: {
+      state: 'Impara al suo passo.', private: 'Una parte del suo talento si vede prima.', abroad: 'Il suo talento si vede prima che altrove.',
+    } satisfies Record<SchoolId, string>,
+    free: 'Gratuita', year: '{sum} l’anno', now: 'Oggi: {name}, dal {date}.',
+    tooYoung: 'È ancora presto per la scuola.',
+    choose: 'Scegli: {name}',
+    text: '{name}: {school}.', note: 'La scuola cambia quanto del suo talento si vede da giovane, non quanto ne ha.', done: '{name}: {school}.',
+    cost: 'Costo', keeps: 'Se non scegli, resta alla scuola di oggi.',
+  },
+  studies: {
+    title: 'Dopo la scuola', lead: 'Finita la scuola può studiare ancora, oppure cominciare subito a lavorare.',
+    now: '{studies}, fino al {date}.', years: '{n} anni', yearsNone: 'Subito al lavoro', free: 'Gratuiti',
+    text: '{name}: {studies}.', note: 'Si paga tutto subito. L’ambito dice che cosa imparerà di più.', done: '{name}: {studies}.', cost: 'Costo di tutti gli anni',
+    choose: 'Scegli: {studies}',
+    wished: { m: 'È quello che vorrebbe lui.', f: 'È quello che vorrebbe lei.' } satisfies BySex, notWished: { m: 'Lui preferirebbe altro, e se lo ricorderà.', f: 'Lei preferirebbe altro, e se lo ricorderà.' } satisfies BySex,
+    field: 'Ambito', keeps: 'Se non scegli, va avanti come decide da sé.',
+  },
+  mentor: {
+    title: 'Chi gli fa da maestro', titleF: 'Chi le fa da maestro',
+    none: 'Per ora nessuno.', now: '{name} segue i suoi progressi.',
+    lead: 'Può imparare da qualcuno che conosci e che ha stima di te.',
+    noneToAsk: 'Nessuno di quelli che conosci può farlo, per ora: serve chi ha stima di te e sa molto in un campo.',
+    choose: 'Chiedi a {name}', ability: 'Insegna: {ability}', text: '{name} seguirà {child}.', note: 'Imparerà un po’ di più in quel campo. Si può cambiare.', done: '{name} segue {child}.',
+    stop: 'Fallo smettere', stopText: '{name} non seguirà più {child}.', stopDone: '{child} non ha più un maestro.',
+  },
+  work: {
+    title: 'Un posto in una tua azienda',
+    lead: 'Puoi dare un incarico dove hai la maggioranza o guidi tu. Lo stipendio è quello di chiunque altro.',
+    none: 'Oggi non c’è un posto che tu possa dare.',
+    early: 'È presto per questo posto: imparerà in fretta, ma l’azienda ne risentirà e qualcuno ci resterà male.',
+    voted: 'Non decidi da solo: serve un voto.',
+    tooGood: '{name} è troppo in gamba per {companies}: non accetterebbe, nemmeno da te.',
+    unwanted: 'Avrebbe voluto un’altra vita: accetterà, ma se lo ricorderà.',
+    pay: '{sum} al mese', choose: 'Dai questo incarico', chooseName: 'Dai questo incarico: {role}, {company}',
+    text: '{name}: {role} di {company}.', done: 'Hai dato l’incarico a {name}.', doneVoted: 'Hai proposto {name}: ora serve un voto.', cost: 'Stipendio',
+  },
+  /** On the card of a relative. */
+  toYou: 'Per te: {relation}',
+  card: 'Apri la scheda',
+  pick: 'Scegli',
+
+  // Health
+  health: {
+    title: 'Salute', well: 'Stai bene.',
+    names: { tired: 'Stanchezza', ailment: 'Un acciacco', mild: 'Una malattia non grave', serious: 'Una malattia grave', lastStretch: 'Condizioni molto gravi' } satisfies Record<ConditionId, string>,
+    since: 'dal {date}', attention: 'Ti toglie {points} di attenzione.',
+    advice: { tired: 'Fai più di quanto si può: rallentare aiuta.', ailment: null, mild: null, serious: null, lastStretch: null } satisfies Record<ConditionId, string | null>,
+    care: 'Cure', cares: { 0: 'Cure ordinarie', 1: 'Specialisti', 2: 'I migliori centri' } satisfies Record<Care, string>, free: 'Senza costi', month: '{sum} al mese',
+    careText: '{name}: {care}.', careTextMine: 'Per te: {care}.', /** What it buys: of the player to heal sooner, of anybody else more chances. */
+    buys: {
+      time: 'Con cure migliori guarisci prima e ti resta più attenzione.',
+      odds: 'Con cure migliori ha più probabilità di guarire, ma nessuna certezza. Conta ogni mese di cure, non solo l’ultimo.',
+    },
+    takes: 'Ti toglie {points}', takesNone: 'Non ti toglie attenzione',
+    rest: { on: 'Stai lavorando meno, e questo ti aiuta a guarire prima.', off: 'Guarisci prima anche se lavori meno: con non più di {points} di attenzione impegnati. Non costa niente.' },
+    /** Of the last stretch, at home and of the player. */
+    last: 'Non c’è più niente da comprare. Si può passare il tempo insieme.', lastMine: 'Non c’è più niente da comprare. È il momento di stare con chi ami.', careDone: 'Le cure sono cambiate.', now: 'Oggi',
+    choose: 'Scegli: {care}', keeps: 'Se non scegli, restano le cure ordinarie.',
+    apart: 'Chi vive per conto suo',
+  },
+
+  // What it costs
+  costs: {
+    title: 'Le spese di casa', lead: 'Ogni mese', own: 'Il tuo tenore di vita', spouse: 'La vita in due', children: 'I figli', schools: 'Le scuole', care: 'Le cure', total: 'In tutto', month: '{sum} al mese',
+    change: 'Cambia tenore di vita',
+  },
+
+  // The tree
+  tree: {
+    label: 'Albero di famiglia', help: 'Muoviti con le frecce: su verso i genitori, giù verso i figli.',
+    ownOf: 'L’albero di {name}', back: 'Torna al tuo albero', own: 'Il suo albero', open: 'Apri il ramo', close: 'Chiudi il ramo', more: 'Ha altri parenti',
+    born: 'nel {year}', bornIn: { m: 'Nato nel {year}', f: 'Nata nel {year}' } satisfies BySex, lived: '{born}–{died}', only: 'Qui la famiglia comincia da te.', failed: 'Di questa persona non si conoscono parenti.',
+    dead: { m: 'Morto nel {year}', f: 'Morta nel {year}' } satisfies BySex, unknown: 'Un parente',
+  },
+};
+
+/** Where the usual words of a refusal would not be enough. */
+export const familyBlocks: Partial<Record<FamilyBlock, string>> = {
+  notWed: 'Per avere un figlio insieme bisogna essere sposati. Puoi adottare.',
+};

@@ -44,7 +44,7 @@ export function eyeglasses({ a, put }: Head, page: boolean): Shape[] {
 const FREE: readonly CutName[] = ['shorn', 'fade', 'pixie', 'chignon', 'highBun', 'puff', 'tail', 'crown'];
 export function earrings(head: Head, cut: CutName, means: Means): Shape[] {
   const { a } = head;
-  if (a.sex === 'm' || !FREE.includes(cut) || a.draw('earrings') < 0.25) return [];
+  if (a.sex === 'm' || a.child !== undefined || !FREE.includes(cut) || a.draw('earrings') < 0.25) return [];
   const [x, y] = earOf(head, -1).lobe;
   const metal = a.draw('metal') < 0.65 ? '#d9b264' : '#c9ced2', kind = a.draw('earring kind'), U = UNIT / 2.75;
   if (kind < 0.35) return [{ d: disc(x, y, 0.95 * U), fill: means === 'rich' ? '#f2ece2' : metal }, { d: disc(x + 0.3, y - 0.3, 0.3), fill: '#ffffff', opacity: 0.8 }];

@@ -693,6 +693,14 @@ input[aria-invalid='true'] {
   font-size: 15px;
 }
 
+/* On a low window all the entries fit, with the keys under them. */
+@media (max-height: 780px) {
+  .side a {
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+}
+
 .side a:hover {
   background: var(--panel);
 }

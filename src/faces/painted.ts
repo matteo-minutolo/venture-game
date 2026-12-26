@@ -1,6 +1,7 @@
 /** A person on a card or on a page, painted: a solid head in a warm light, its features drawn over it. */
 import type { Anatomy } from './anatomy';
 import { bustOf } from './bust';
+import { inCradle, laid } from './cradle';
 import { browOf, eyeOf, earOf, headOf, mouthAt, ORIGIN, partedAt, place, along, UNIT } from './features';
 import type { Head, Side } from './features';
 import { irisColour, hex, mix, rgb, times } from './palette';
@@ -40,8 +41,7 @@ export function painted(a: Anatomy, size: Large, outfit: Outfit): Drawing {
   const nedge = neckEdge(nfield, nview);
   const { behind, front } = bustOf(a, outfit);
   const lean: Pick<Group, 'turn'> = { turn: [a.roll, ORIGIN[0], ORIGIN[1] + 25] };
-  const picture: Drawing = [
-    ...background(a),
+  const person: Drawing = [
     { ...lean, shapes: hairdo.behind },
     ...behind,
     { clip: closed(nedge), shapes: [neck] },
@@ -60,6 +60,7 @@ export function painted(a: Anatomy, size: Large, outfit: Outfit): Drawing {
       ...hairdo.front,
     ] },
   ];
+  const picture: Drawing = [...background(a), ...(inCradle(a) ? [laid(person)] : person)];
   // Some look the other way: the light of their picture comes from the other side.
   return a.mirrored ? [{ mirror: true, shapes: picture }] : picture;
 }
@@ -105,7 +106,7 @@ function ear(head: Head, side: Side, tone: Tone): Drawing {
 }
 
 function face(head: Head, tone: Tone, hair: Tone, size: Large): Drawing {
-  const { a, put, on, skin } = head, page = size === 'page', { old, form } = a, f = a.sex === 'f';
+  const { a, put, on, skin } = head, page = size === 'page', { old, form } = a, f = a.sex === 'f' && a.child === undefined;
   const all: Drawing[number][] = [];
   const dark = hex(times(tone(0.02), rgb('#b08078')));
   // The nostrils, and the crease around the near wing.
@@ -158,7 +159,8 @@ const glow = (cx: number, cy: number, rx: number, ry: number, colour: Rgb, opaci
 });
 
 function eyePainted(head: Head, side: Side, tone: Tone, hair: Tone, page: boolean): Drawing {
-  const { a } = head, { old } = a, f = a.sex === 'f', skinDark = a.gene.skin / 9;
+  // No lashes to speak of on a child, boy or girl.
+  const { a } = head, { old } = a, f = a.sex === 'f' && a.child === undefined, skinDark = a.gene.skin / 9;
   const eye = eyeOf(head, side), iris = irisColour(a);
   const [ix, iy] = eye.iris, r = eye.radius;
   const white = mix(mix(rgb('#f1e9e0'), rgb('#e2cfae'), 0.3 * old), tone(0.5), 0.1 + 0.12 * skinDark);
@@ -204,7 +206,7 @@ function eyePainted(head: Head, side: Side, tone: Tone, hair: Tone, page: boolea
       const [p, w] = [mid[k]!, mid[k + 1]!], off = (a.draw('brow hairs', i) - 0.5) * profile(t) * 0.75;
       const x = p[0] + (w[0] - p[0]) * (at - k), y = p[1] + (w[1] - p[1]) * (at - k) + off, long = 1.35 * (1.05 - 0.4 * t);
       return line([[x - side * long * 0.35, y + long * (0.5 - 0.75 * t)], [x + side * long * 0.7, y - long * (0.45 - 0.65 * t)]]);
-    }).join(''), stroke: hex(hair(0.12)), width: 0.3, opacity: 0.6 });
+    }).join(''), stroke: hex(hair(0.12)), width: 0.3, opacity: inCradle(a) ? 0.12 : 0.6 });
   }
   return all;
 }

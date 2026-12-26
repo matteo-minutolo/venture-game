@@ -33,7 +33,7 @@ export function paintSkin(a: Anatomy, field: Field, view: View, { step, x0, y0, 
   const pixels = new Uint8Array(3 * cols * rows), known = new Uint8Array(cols * rows);
   const { male, noseY, noseOut, cheek, chinY, eyeX, mouthW } = a.form;
   const lip = mix(LIPS[a.gene.skin]!, rgb('#a87a70'), 0.35 * a.old), dark = a.gene.skin / 9;
-  const lipStrong = a.sex === 'f' ? 0.8 - 0.2 * a.old : 0.5;
+  const lipStrong = a.child !== undefined ? 0.42 : a.sex === 'f' ? 0.8 - 0.2 * a.old : 0.5;
   const red = [1 + 0.02 * (1 - dark), 0.8 + 0.1 * dark, 0.78 + 0.08 * dark] as const;
   const blood = (a.sex === 'f' ? 0.45 : 0.38) + 0.15 * a.young - 0.12 * a.mid;
   /** The brown spots of great age, on the temples and the cheeks. */

@@ -31,8 +31,11 @@ const EXPECTED: readonly [name: string, fingerprint: string][] = [
 ];
 /** What the engine of version 11 (5f1c9a2) makes of its own, whose player has a character: relations and life count there, and still nothing is done by who does nothing. */
 const OF_11 = ['v11-5f1c9a2.vgsave', '2138f9ee3c491717b6e48efa91c32fcc6b189c1d2fd1efd53ca9f982f7222a96'] as const;
-/** And the engine of version 12 (6e023b1, before it was published) of its own, to whom life brings what it brought: cards that nobody answers. */
-const OF_12 = ['v12-6e023b1.vgsave', 'bbaea3b5ced20198d6c2bf0db4a56fd7c7b50cb29485a870526553e89ffb2e97'] as const;
+/**
+ * And what the engine of version 12, not published yet, makes of a save of its own (made with 6e023b1), to whom life brings what it brought: cards that nobody answers. Taken with
+ * 30ebb83, which has the whole of 3C and nothing of families. To be made again, save and fingerprint, from the 3C that is published.
+ */
+const OF_12 = ['v12-6e023b1.vgsave', 'baf63fb29a98e2a6dbbc980240adcaef93762feaa573da675b1976356cb23788'] as const;
 
 it('is held to every save there is', () => {
   const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name));

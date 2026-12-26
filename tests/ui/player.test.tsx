@@ -81,7 +81,7 @@ describe('a new game', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Panoramica');
     const nav = within(screen.getByRole('navigation')).getAllByRole('link').map((a) => a.textContent);
     expect(nav).toEqual([
-      'Panoramica', 'Portafoglio', 'Mercato', 'Settori', 'Operazioni', 'Decisioni', 'Notizie', 'Classifiche', 'Personaggio', 'Carriera',
+      'Panoramica', 'Portafoglio', 'Mercato', 'Settori', 'Operazioni', 'Decisioni', 'Notizie', 'Classifiche', 'Personaggio', 'Famiglia', 'Carriera',
       'Persone', 'Partite',
     ]);
   }, 30_000);

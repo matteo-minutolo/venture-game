@@ -1,0 +1,10 @@
+.family-waiting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 10px 16px;
+  background: var(--panel);
+  border-left: 3px solid var(--brass);
+}

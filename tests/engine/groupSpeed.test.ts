@@ -1,0 +1,111 @@
+/** What is kept of a group so as not to walk it each time is what walking it would say, whatever has happened; and nothing takes longer for how many ways there are through it. */
+import { describe, expect, it } from 'vitest';
+import { holdingsDecidedBy, voiceOf } from '../../src/engine/blocs';
+import { syncBoard } from '../../src/engine/board';
+import { issueShares, ownersAtTop, transferShares } from '../../src/engine/captable';
+import { stepHoldingsMonth } from '../../src/engine/holdingMonth';
+import { checkInvariants } from '../../src/engine/invariants';
+import { endCompany } from '../../src/engine/lifecycle';
+import { hash01 } from '../../src/engine/rng';
+import { layGroup } from '../../src/engine/groups';
+import { deserialize, serialize } from '../../src/engine/save';
+import { advanceDay } from '../../src/engine/tick';
+import type { Id, World } from '../../src/engine/types';
+import { holdingsIn } from '../../src/engine/voices';
+import { addWorldGroups } from '../soak/groups';
+import { addGroups, mkCompany, mkHolding, mkPerson, smallWorld, withPlayer } from './helpers';
+
+/** What each is worked out from anew. */
+function check(w: World): void {
+  for (const c of Object.values(w.companies)) expect(holdingsIn(w, c.id), `${c.id}`).toEqual(w.holdingIds.filter((id) => c.shares[id] !== undefined));
+  const by = new Map<Id, Id[]>();
+  for (const id of w.holdingIds) {
+    const voice = voiceOf(w, id);
+    if (voice !== null) by.set(voice, [...(by.get(voice) ?? []), id]);
+  }
+  for (const id of [w.playerId!, ...by.keys()]) expect(holdingsDecidedBy(w, id)).toEqual(by.get(id) ?? []);
+}
+
+it('what is kept beside the world is right after every day, end, sale and reload', () => {
+  let w = withPlayer('large', { world: smallWorld(871, 0.05) });
+  addGroups(w);
+  check(w);
+  const u = (...key: number[]) => hash01(w.seed, w.day, ...key, 993);
+  for (let day = 0; day < 250; day++) {
+    advanceDay(w);
+    const all = [...w.holdingIds, ...w.companyIds];
+    const c = w.companies[all[Math.floor(u(1) * all.length)]!]!;
+    const from = Object.keys(c.shares).map(Number)[0], to = u(2) < 0.5 ? w.playerId! : w.holdingIds[Math.floor(u(3) * w.holdingIds.length)]!;
+    if (from !== undefined && from !== to && u(4) < 0.4) {
+      try {
+        transferShares(w, c.id, from, to, Math.max(1, Math.floor(c.shares[from]! * (u(5) < 0.5 ? 1 : 0.4))));
+        syncBoard(w, c);
+      } catch (error) {
+        // It would own itself, or be a line too long.
+        expect(String(error)).toMatch(/may not have shares/);
+      }
+    }
+    if (u(6) < 0.03) endCompany(w, all[Math.floor(u(7) * all.length)]!, 'liquidated');
+    check(w);
+    if (day % 60 === 59) {
+      w = deserialize(serialize(w));
+      check(w);
+    }
+  }
+}, 120_000);
+
+it('groups of the world are laid with nothing sold, bought or taxed, and go on', () => {
+  const w = withPlayer('large', { world: smallWorld(872, 0.2) });
+  const tops = addWorldGroups(w, 3, 4);
+  expect(tops).toHaveLength(3);
+  expect(w.holdingIds).toHaveLength(12);
+  expect(checkInvariants(w)).toEqual([]);
+  for (const id of tops) expect([voiceOf(w, id), w.companies[id]!.holding!.taxPaid]).toEqual([w.companies[id]!.ceoId, 0]);
+  for (let day = 0; day < 100; day++) advanceDay(w);
+  expect(checkInvariants(w)).toEqual([]);
+  check(w);
+}, 60_000);
+
+describe('a group where all have a part of all', () => {
+  /** Five levels of eight holdings, each with an eighth of every one below: thirty thousand ways down, for each company at the bottom. */
+  function crossed(): { w: World; me: Id; line: Id[][] } {
+    const w = withPlayer('large'), me = w.playerId!;
+    const line = [Array.from({ length: 8 }, () => {
+      const c = mkCompany(w, { stage: 'growth', ceoId: mkPerson(w).id });
+      issueShares(w, c.id, me, 8_000);
+      return c.id;
+    })];
+    for (let level = 0; level < 5; level++) {
+      const next = Array.from({ length: 8 }, () => mkHolding(w, { ceoId: me, holders: [[me, 8_000]] }).id);
+      for (const id of line[0]!) for (const over of next) transferShares(w, id, me, over, 1_000);
+      line.unshift(next);
+    }
+    return { w, me, line };
+  }
+
+  it('is walked at once by whoever asks: who decides, who is above, whose board follows, and the month', () => {
+    const { w, me, line } = crossed();
+    const start = process.cpuUsage().user;
+    for (let i = 0; i < 20; i++) {
+      const [top, bottom] = [line[0]![i % 8]!, line.at(-1)![i % 8]!];
+      expect(voiceOf(w, line[4]![0]!)).toBe(me);
+      expect(ownersAtTop(w, line[4]![0]!)).toContain(me);
+      expect(holdingsDecidedBy(w, me)).toHaveLength(40);
+      syncBoard(w, w.companies[top]!);
+      transferShares(w, bottom, line[4]![i % 8]!, me, 1);
+      const friend = mkPerson(w).id;
+      issueShares(w, top, friend, 1);
+    }
+    stepHoldingsMonth(w);
+    expect((process.cpuUsage().user - start) / 1000).toBeLessThan(2_000);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('can be laid by a player who founds one over the other', () => {
+    const w = withPlayer('large'), me = w.playerId!;
+    const line = layGroup(w, me, [], { levels: 5, cash: 0 });
+    expect(line).toHaveLength(5);
+    expect(new Set(w.holdingIds.map((id) => w.companies[id]!.name)).size).toBe(5);
+    check(w);
+  });
+});

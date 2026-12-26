@@ -1,0 +1,41 @@
+/**
+ * Worlds with groups in them, before the world makes any by itself (Task H7): so many, of so many levels, over companies there are. For measuring: who has them is made to have
+ * enough of each company, and enough cash to keep them, which nobody gives in a game.
+ */
+import { layGroup } from '../../src/engine/groups';
+import { holdersOf, transferShares } from '../../src/engine/captable';
+import { syncBoard } from '../../src/engine/board';
+import { transfer } from '../../src/engine/ledger';
+import { WORLD } from '../../src/engine/types';
+import type { Id, World } from '../../src/engine/types';
+
+/** Companies directly under the holdings of a group, all together. */
+const COMPANIES = 5;
+/** The part of each that the group has. */
+const PART = 0.6;
+const CASH = 5_000_000_00;
+
+/** Founds that many groups, each of a line of `levels` holdings; says the highest of each. Always the same for the same world. */
+export function addWorldGroups(w: World, groups: number, levels: number): Id[] {
+  const grown = w.companyIds.filter((id) => ['growth', 'mature'].includes(w.companies[id]!.stage) && w.companies[id]!.pendingMotionIds.length === 0);
+  // Here and there in the world, and not the oldest alone.
+  const step = Math.max(1, Math.floor(grown.length / (groups * COMPANIES)));
+  const taken = grown.filter((_, i) => i % step === 0);
+  return Array.from({ length: Math.min(groups, Math.floor(taken.length / COMPANIES)) }, (_, g) => {
+    const companyIds = taken.slice(g * COMPANIES, (g + 1) * COMPANIES);
+    const ownerId = w.companies[companyIds[0]!]!.ceoId;
+    for (const id of companyIds) {
+      const c = w.companies[id]!;
+      let missing = Math.floor(PART * c.sharesOutstanding) - (c.shares[ownerId] ?? 0);
+      for (const { holderId, shares } of holdersOf(w, id)) {
+        const given = Math.min(shares, missing);
+        if (holderId === ownerId || given <= 0) continue;
+        transferShares(w, id, holderId, ownerId, given);
+        missing -= given;
+      }
+      syncBoard(w, c);
+    }
+    transfer(w, WORLD, ownerId, levels * CASH, 'seed');
+    return layGroup(w, ownerId, companyIds, { levels, cash: CASH })[0]!;
+  });
+}

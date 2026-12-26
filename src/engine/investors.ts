@@ -289,12 +289,12 @@ export function chooseTicket(
   const { holderId } = profile;
   const company = companyOf(w, round.companyId);
   const least = Math.max(profile.ticketMin, round.minTicket);
-  const most = Math.min(profile.ticketMax, round.targetAmount, balance(w, holderId));
-  if (most < least) return null;
   const held = company.shares[holderId] ?? 0;
-  // Neither a shareholder nor after such companies: nothing, whatever the price. Said
+  // Neither a shareholder nor after such companies: nothing, whatever the price or their cash. Said
   // at once, since most investors asked about a round are in this case.
   if (held === 0 && least > 0 && !suits(profile, company)) return null;
+  const most = Math.min(profile.ticketMax, round.targetAmount, balance(w, holderId));
+  if (most < least) return null;
 
   const { margin } = w.pack.params.model.investing;
   // What they want on top is a little less, or a little more, by how they are inclined towards a player who leads it; never less than nothing.

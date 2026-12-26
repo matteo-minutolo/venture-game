@@ -93,7 +93,8 @@ export function seatClaims(
 ): SeatClaim[] {
   if (outstanding <= 0) return [];
   const { stakePerSeat } = w.pack.params.team.board;
-  const by = byVoice(w, shares);
+  // Those of today are known without looking through its holders: it is asked of every company each month.
+  const by = shares === c.shares ? blocOf(w, c) : byVoice(w, shares);
   const controller = controllerOf(by, outstanding);
   const standing = new Set(rights.filter((right) => stands(right, shares)).map(({ holderId }) => voiceOf(w, holderId) ?? holderId));
   const claims: SeatClaim[] = [];
@@ -596,12 +597,23 @@ export function sitsThemself(w: World, c: Company, holderId: Id, isSeated: (pers
  */
 export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): boolean {
   const changed = followShares(w, c, o);
-  if (isHolding(c)) for (const id of companiesOf(w, c.id)) syncBoard(w, w.companies[id]!, o);
+  if (isHolding(c)) followBeneath(w, c, o, new Set([c.id]));
   return changed;
 }
 
-/** The board of that company alone. */
-function followShares(w: World, c: Company, o: { direct?: boolean }): boolean {
+/** The boards of all there is under a holding, from the top down, each once however many ways there are to it. */
+function followBeneath(w: World, c: Company, o: { direct?: boolean }, done: Set<Id>): void {
+  for (const id of companiesOf(w, c.id)) {
+    if (done.has(id)) continue;
+    done.add(id);
+    const one = w.companies[id]!;
+    followShares(w, one, o);
+    if (isHolding(one)) followBeneath(w, one, o, done);
+  }
+}
+
+/** The board of that company alone: for what changes nobody's voice. */
+export function followShares(w: World, c: Company, o: { direct?: boolean } = {}): boolean {
   if (c.board === null && !hasOutsideHolder(w, c)) return false;
   const board = boardOf(w, c);
   const player = w.playerId;

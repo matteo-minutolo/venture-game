@@ -109,6 +109,8 @@ export function mayOwn(w: World, ownerId: Id, companyId: Id): OwnBlock | null {
   if (isHolding(owner) ? ownsPartOf(w, companyId, ownerId) : leadsThroughHolding(w, companyId, ownerId)) return 'circle';
   if (isHolding(c) && !isHolding(owner)) return 'worksItself';
   if (isHolding(owner) && foundedOf(w, companyId) !== null && !c.listed && (c.stage === 'idea' || c.stage === 'seed')) return 'stillAnIdea';
+  // Between companies that work no line grows longer by a holding.
+  if (!isHolding(owner) && w.holdings[companyId] === undefined) return null;
   return levelsOver(w, ownerId) + levelsUnder(w, companyId) > w.pack.params.holding.maxLevels ? 'tooManyLevels' : null;
 }
 

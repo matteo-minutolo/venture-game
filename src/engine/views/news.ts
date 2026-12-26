@@ -1,4 +1,5 @@
 /** What is told of the log: which details, and to whom. */
+import { seenOpinion } from '../bonds';
 import { isoFromDay } from '../calendar';
 import { holdersOf, isFounder } from '../captable';
 import { isOfPerson, readMarks } from '../marks';
@@ -6,7 +7,7 @@ import type { Mark } from '../marks';
 import { personName, whoIs } from '../people';
 import { holdsPost } from '../roles';
 import { courseCounts } from '../teamViews';
-import type { Company, Id, Lean, News, NewsKind, World } from '../types';
+import type { Company, Day, Id, Lean, News, NewsKind, World } from '../types';
 import type { LeanView, NewsView, PersonName, LifePerson, MarkView } from '../viewTypes';
 import { acquirerOf } from './common';
 
@@ -154,23 +155,29 @@ export function foundersOf(w: World, c: Company): PersonName[] {
     .map(({ holderId: id }) => ({ id, name: personName(w, id)! }));
 }
 
-/** With their names; nobody the world no longer knows. */
-export const leanViews = (w: World, leans: readonly Lean[]): LeanView[] => leans.flatMap(({ who, way, why }) => {
-  const name = personName(w, who);
-  const named = name ?? w.funds[who]?.name ?? w.companies[who]?.name;
-  return named === undefined ? [] : [{ who: { id: who, name: named, isPerson: name !== null }, way, why }];
+/** Of what they think of the player what weighs most that way, of all that had happened by that day: as they see it now, for the log does not keep it. */
+const reasonOf = (w: World, { who, way, why }: Lean, day: Day): LeanView['reason'] => (why === 'awe' ? undefined
+  : seenOpinion(w, who)?.reasons.find(({ value, day: since }) => (value > 0) === (way === 'helped') && (since === null || since <= day))?.kind);
+
+/** With their names, and why; nobody the world no longer knows. `day`: when it was. */
+export const leanViews = (w: World, leans: readonly Lean[], day = w.day): LeanView[] => leans.flatMap((lean): LeanView[] => {
+  const { who, way, why } = lean, person = whoIs(w, who);
+  const name = person === null ? w.funds[who]?.name ?? w.companies[who]?.name : personName(w, who) ?? undefined;
+  if (name === undefined) return [];
+  const reason = person === null ? undefined : reasonOf(w, lean, day);
+  return [{ who: { id: who, name, isPerson: person !== null, ...(person !== null && { sex: person.sex }) }, way, why, ...(reason !== undefined && { reason }) }];
 });
 
 /** Marks as the pages read them: of the character of the player as they are, of what somebody thinks of them with their name. */
-export const markViews = (w: World, marks: readonly Mark[]): MarkView[] =>
-  marks.flatMap((mark): MarkView[] => (isOfPerson(mark) ? leanViews(w, [mark]).map((view) => ({ ...view, what: mark.what })) : [mark]));
+export const markViews = (w: World, marks: readonly Mark[], day = w.day): MarkView[] =>
+  marks.flatMap((mark): MarkView[] => (isOfPerson(mark) ? leanViews(w, [mark], day).map((view) => ({ ...view, what: mark.what })) : [mark]));
 
 /** One entry, as the observer reads it; whether they do is for `newsView`. */
 export function newsItem(w: World, obs: Id, n: News): NewsView {
   const id = n.companyId;
   const company = id === null ? undefined : (w.companies[id] ?? w.tombstones[id]);
   // About the player's own character, and what others think of them: nobody else reads of it.
-  const marks = obs === w.playerId ? markViews(w, readMarks(n)) : [];
+  const marks = obs === w.playerId ? markViews(w, readMarks(n), n.day) : [];
   return {
     id: n.id,
     dateIso: isoFromDay(n.day),

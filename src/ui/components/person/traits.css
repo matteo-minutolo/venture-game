@@ -238,3 +238,57 @@
   color: var(--brass);
   vertical-align: -3px;
 }
+
+/* The same with the face of who it is about. */
+.person-said .portrait {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -1px;
+}
+
+.person-said a,
+.person-said strong {
+  font-style: normal;
+}
+
+.person-hint .portrait {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  vertical-align: -1px;
+}
+
+/* Before a vote: who may be led by what they think of the player. */
+.leanings {
+  max-width: 74ch;
+  margin: 10px 0;
+  padding: 10px 14px;
+  background: var(--raised);
+}
+
+.leanings h4 {
+  margin: 0 0 6px;
+  font: 600 13px/1.4 var(--sans);
+}
+
+.leanings li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 3px 0 3px 9px;
+  border-left: 2px solid var(--good);
+}
+
+.leanings li + li {
+  margin-top: 5px;
+}
+
+.leanings .for-bad {
+  border-color: var(--bad);
+}
+
+.leanings .quiet {
+  margin-top: 8px;
+  font-size: 13px;
+}

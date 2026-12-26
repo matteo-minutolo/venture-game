@@ -25,7 +25,9 @@ const plain = (text: string | null) => (text ?? '').replaceAll('\u00a0', ' ');
 /** What each lever moves beside an event, and which way for the player when a trait pulls it up. */
 const MOVES: Partial<Record<Lever, [TraitWhat, 'same' | 'opposite' | 'both'][]>> = {
   risk: [['setback', 'both']], bargain: [['price', 'same']], patience: [['price', 'same'], ['wait', 'opposite'], ['offers', 'opposite']],
-  learning: [['course', 'same']], warmth: [['team', 'same'], ['vote', 'same']], loyalty: [['team', 'same']], fameUp: [['fame', 'both']], fameDown: [['fame', 'both']],
+  learning: [['course', 'same']], warmth: [['team', 'same'], ['vote', 'same'], ['price', 'same']], loyalty: [['team', 'same']],
+  // How long what they do is kept in mind: the good and the bad, and all that comes of what others think of them.
+  fade: [['team', 'both'], ['vote', 'both'], ['price', 'both']], fameUp: [['fame', 'both']], fameDown: [['fame', 'both']],
 };
 const marks: TraitMark[] = TRAITS.flatMap(({ id: trait, levers }) => (Object.entries(levers) as [Lever, number][]).flatMap(([lever, pull]) =>
   (MOVES[lever] ?? []).flatMap(([what, how]) => (['helped', 'hurt'] as const)

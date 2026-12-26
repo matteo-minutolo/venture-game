@@ -228,7 +228,7 @@ const LIKELY = 0.1, MOST_TOLD = 5;
 function leaningViews(w: World, obs: Id, m: Motion, counted: boolean): Pick<MotionView, 'leanings' | 'leans'> {
   const c = w.companies[m.companyId];
   if (obs !== w.playerId || !counted) return {};
-  const leans = leanViews(w, m.leans ?? []);
+  const leans = leanViews(w, m.leans ?? [], m.result?.day);
   const told = leans.length === 0 ? {} : { leans };
   if (m.status !== 'open' || c === undefined || sideOf(w, c, m) === 0) return told;
   const waiting = votersOf(w, m).filter(({ voterId }) => m.votes[voterId] === undefined)

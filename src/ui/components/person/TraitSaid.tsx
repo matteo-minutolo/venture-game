@@ -1,4 +1,4 @@
-/** Where the character of the player has really counted: one line, with the mark of the trait. Nothing where it has not. */
+/** Where the character of the player has really counted, and what others think of them: one line for each of the two. Nothing where they have not. */
 import type { CareerView, MarkView, TraitMark as Moved } from '../../../engine/viewTypes';
 import { markText, traitYear as t, yearText } from '../../../i18n/traitMarks';
 import type { Around } from '../../../i18n/traitMarks';
@@ -7,14 +7,23 @@ import { fill } from '../../../i18n/it';
 import { useMySex } from '../../reach';
 import { TraitMark } from '../creation/marks';
 import { Panel } from '../Panel';
+import type { Setting } from '../../../i18n/leanings';
+import { ofPerson, PersonHint, PersonSaid } from './PersonSaid';
 
 /** The first of a trait: what others think of the player, in the same list, has words of its own. */
 const ofTrait = (marks: readonly MarkView[] | undefined): Moved | undefined => marks?.find((mark): mark is Moved => 'trait' in mark);
 
-/** The strongest alone: more than one would be a list, and nobody reads those. `which`: see `markText`. */
-export function TraitSaid({ marks, which, around }: { marks: readonly MarkView[] | undefined; which: number; around?: Around }) {
-  const first = ofTrait(marks);
-  return first === undefined ? null : <Line mark={first} which={which} around={around} />;
+interface Said { marks: readonly MarkView[] | undefined; which: number; around?: Around & Setting }
+
+/** Of each of the two the strongest alone: more than one would be a list, and nobody reads those. `which`: see `markText`. */
+export function TraitSaid({ marks, which, around }: Said) {
+  const first = ofTrait(marks), who = ofPerson(marks);
+  return (
+    <>
+      {first !== undefined && <Line mark={first} which={which} around={around} />}
+      {who !== undefined && <PersonSaid mark={who} which={which} setting={around} />}
+    </>
+  );
 }
 
 function Line({ mark, which, around }: { mark: Moved; which: number; around: Around | undefined }) {
@@ -27,9 +36,14 @@ function Line({ mark, which, around }: { mark: Moved; which: number; around: Aro
 }
 
 /** The same where there is room for the mark alone: the words come to who asks. */
-export function TraitHint({ marks, which, around }: { marks: readonly MarkView[] | undefined; which: number; around?: Around }) {
-  const first = ofTrait(marks);
-  return first === undefined ? null : <Hint mark={first} which={which} around={around} />;
+export function TraitHint({ marks, which, around }: Said) {
+  const first = ofTrait(marks), who = ofPerson(marks);
+  return (
+    <>
+      {first !== undefined && <Hint mark={first} which={which} around={around} />}
+      {who !== undefined && <PersonHint mark={who} which={which} setting={around} />}
+    </>
+  );
 }
 
 function Hint({ mark, which, around }: { mark: Moved; which: number; around: Around | undefined }) {

@@ -12,6 +12,7 @@ import { Link } from '../components/Link';
 import { Acquirer } from '../components/MotionCard';
 import { OpenMotions } from '../components/OpenMotions';
 import { Panel } from '../components/Panel';
+import { LeansSaid } from '../components/person/PersonSaid';
 import { daysLeft } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
 import { Sentence } from '../components/Sentence';
@@ -99,6 +100,7 @@ function RecentMotion({ motion: m, times }: Recent) {
           </span>
         )}
       </p>
+      <LeansSaid leans={m.leans} which={m.id} />
       {m.heldForBoardVote && <p className="quiet">{t.heldForBoardVote}</p>}
       {m.voidWhy !== null && <p className="motion-void">{t.voidWhy[m.voidWhy]}</p>}
     </li>

@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
+import type { PersonView } from '../../src/engine/viewTypes';
 import { personCard } from '../../src/i18n/person';
 import { PersonCard } from '../../src/ui/components/person/PersonCard';
 import { hueOf, initialsOf } from '../../src/ui/components/person/familyLook';
 import { outfitOf } from '../../src/ui/components/person/view';
-import type { PersonCardView } from '../../src/ui/components/person/view';
 import { FACES, FOUNDER_REMEMBERED, MYSELF, NAMES_AT_THE_LIMIT, REAL_NAME, TYCOON, UNKNOWN } from './samples/person';
 
 afterEach(cleanup);
-const show = (person: PersonCardView, faces = FACES) => render(<PersonCard person={person} faces={faces} />).container;
+const show = (person: PersonView, faces = FACES) => render(<PersonCard person={person} faces={faces} />).container;
 const part = (id: string) => screen.getByTestId(id);
 
 describe('the card of a person', () => {
@@ -33,7 +33,6 @@ describe('the card of a person', () => {
     expect(years.slice(0, 3)).toEqual(['1956', '1984', '2001']);
     expect(story.textContent).toContain('Diventa amministratore delegato di Corsanti Tessuti');
     expect(story.textContent).toContain('La sua fama arriva a 3,5 stelle');
-    expect(story.textContent).toContain('Sale al numero 12 fra le persone più ricche');
     expect(story.textContent).toContain('Vede fallire un’azienda di cui non resta il nome');
     expect(within(story).queryByRole('link', { name: 'Filatura Ollona' })).toBeNull();
     expect(within(story).getByRole('link', { name: 'Lanificio Brenta' }).getAttribute('href')).toBe('#/azienda/30');

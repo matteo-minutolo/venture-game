@@ -1,10 +1,7 @@
 /** What the player reads on the card of a person: family, what they own, their life. */
+import type { LifeKind } from '../engine/viewTypes';
 
-/** Something that happened in a life and that everybody could see. */
-export type LifeKind =
-  | 'born' | 'ceo' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'listed' | 'sold' | 'bought' | 'bankrupt' | 'richest' | 'fame' | 'died';
-
-/** {name} is a company; {n} an age, a place in the ranking or, for fame, «3,5 stelle». */
+/** {name} is a company; {n} an age or, for fame, «3,5 stelle». */
 const life: Record<LifeKind, string> = {
   born: 'Nasce',
   ceo: 'Diventa amministratore delegato di {name}',
@@ -14,10 +11,9 @@ const life: Record<LifeKind, string> = {
   founded: 'Fonda {name}',
   left: 'Lascia {name}',
   listed: 'Porta in borsa {name}',
-  sold: 'Vende {name}',
-  bought: 'Compra {name}',
+  sold: 'Vende le ultime quote di {name}',
+  bought: 'Compra le prime quote di {name}',
   bankrupt: 'Vede fallire {name}',
-  richest: 'Sale al numero {n} fra le persone più ricche',
   fame: 'La sua fama arriva a {n}',
   died: 'Muore a {n} anni',
 };
@@ -31,10 +27,9 @@ const myLife: Record<LifeKind, string> = {
   founded: 'Fondi {name}',
   left: 'Lasci {name}',
   listed: 'Porti in borsa {name}',
-  sold: 'Vendi {name}',
-  bought: 'Compri {name}',
+  sold: 'Vendi le ultime quote di {name}',
+  bought: 'Compri le prime quote di {name}',
   bankrupt: 'Vedi fallire {name}',
-  richest: 'Sali al numero {n} fra le persone più ricche',
   fame: 'La tua fama arriva a {n}',
   died: 'Muori a {n} anni',
 };

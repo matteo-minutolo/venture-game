@@ -146,6 +146,13 @@ export function personView(change: Partial<PersonView> = {}): PersonView {
       { companyId: 20, companyName: 'Alfa', kind: 'cLevel', area: 'finance', sinceIso: '2026-03-01' },
       { companyId: 30, companyName: 'Beta', kind: 'director', area: null, sinceIso: '2025-06-01' },
     ],
+    family: { id: 7, name: 'Sala', relatives: [{ id: 303, name: 'Bice Sala', tie: 'relative' }] },
+    owns: [{ companyId: 20, companyName: 'Alfa', stake: 0.02 }],
+    wealth: { low: 900_000_00, high: 1_100_000_00, exact: false },
+    life: [
+      { year: 1983, kind: 'born', companyId: null, name: null }, { year: 2025, kind: 'director', companyId: 30, name: 'Beta' },
+      { year: 2026, kind: 'exec', companyId: 20, name: 'Alfa' },
+    ],
     ...change,
   };
 }

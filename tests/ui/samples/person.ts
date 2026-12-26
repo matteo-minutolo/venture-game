@@ -1,7 +1,7 @@
 /** Sample people, on which the interface is built before the engine can answer: see ../samples.test.ts. */
 import { bornLook } from '../../../src/engine/looks';
 import type { AbilityView, PersonView } from '../../../src/engine/viewTypes';
-import type { FaceFacts, Faces, PersonCardView } from '../../../src/ui/components/person/view';
+import type { FaceFacts, Faces } from '../../../src/ui/components/person/view';
 import { ability, personView } from '../helpers';
 
 /** Seen from outside: good at finance, and still able to go far. */
@@ -36,9 +36,9 @@ const exactly = (value: number) => ({ low: value, high: value, exact: true });
 const MLN = 1_000_000_00;
 
 /** A card on which only what is given differs from that of somebody of whom little is known. */
-const card = (change: Partial<PersonCardView>): PersonCardView => ({
-  ...personView({ abilities: ABILITIES_FROM_OUTSIDE, attention: 0, roles: [] }),
-  family: { id: 7, name: 'Sala', relatives: [] }, owns: [], wealth: null, life: [], ...change,
+const card = (change: Partial<PersonView>): PersonView => ({
+  ...personView({ abilities: ABILITIES_FROM_OUTSIDE, attention: 0, roles: [], owns: [], wealth: null, life: [] }),
+  ...change,
 });
 
 /** Eighty years, four companies, a family. */
@@ -59,7 +59,7 @@ export const TYCOON = card({
   life: [
     { year: 1956, kind: 'born', companyId: null, name: null }, { year: 1984, kind: 'ceo', companyId: 20, name: 'Corsanti Tessuti' },
     { year: 2001, kind: 'listed', companyId: 20, name: 'Corsanti Tessuti' }, { year: 2009, kind: 'director', companyId: null, name: 'Filatura Ollona' }, { year: 2014, kind: 'bankrupt', companyId: null, name: null },
-    { year: 2019, kind: 'richest', companyId: null, name: null, n: 12 }, { year: 2026, kind: 'chair', companyId: 20, name: 'Corsanti Tessuti' },
+    { year: 2026, kind: 'chair', companyId: 20, name: 'Corsanti Tessuti' },
     { year: 2028, kind: 'director', companyId: 30, name: 'Lanificio Brenta' }, { year: 2031, kind: 'director', companyId: 31, name: 'Tessitura Adda' }, { year: 2033, kind: 'fame', companyId: null, name: null, n: 3.5 },
   ],
 });

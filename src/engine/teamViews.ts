@@ -153,7 +153,7 @@ function holderName(w: World, holderId: Id): string {
   return personName(w, holderId) ?? w.funds[holderId]?.name ?? w.companies[holderId]?.name ?? '';
 }
 
-function realNameOf(w: World, { id, familyId }: Pick<Person, 'id' | 'familyId'>): PersonView['realName'] {
+export function realNameOf(w: World, { id, familyId }: Pick<Person, 'id' | 'familyId'>): PersonView['realName'] {
   const { identities } = w;
   if (identities === undefined) return null;
   if (identities.personIds.includes(id)) return 'whole';
@@ -178,11 +178,12 @@ export function heldSince(w: World, { personId, companyId, kind, sinceDay }: Rol
 }
 
 /**
- * The card of a person, alive or remembered, or null for an id that is nobody's. Fame, posts and the
+ * What the card of a person (see views/person.ts) says of who they are, what they can do and their posts; alive or
+ * remembered, or null for an id that is nobody's. Fame, posts and the
  * attention they take are the same for everybody; abilities are estimates as far as
  * the observer can tell, exact only for the player looking at themself.
  */
-export function personView(w: World, obs: Id, personId: Id): PersonView | null {
+export function personFacts(w: World, obs: Id, personId: Id): Omit<PersonView, 'family' | 'owns' | 'wealth' | 'life'> | null {
   const person = whoIs(w, personId);
   if (person === null) return null;
   const past = w.persons[personId] === undefined ? w.past[personId]! : null;

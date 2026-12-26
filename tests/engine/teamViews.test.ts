@@ -20,12 +20,12 @@ import { addPlayer, applyCommand } from '../../src/engine/player';
 import { addRole, seatOf } from '../../src/engine/roles';
 import { commit, openRound } from '../../src/engine/rounds';
 import { deserialize } from '../../src/engine/save';
-import { boardPreviewView, fameRankingView, governanceView, personView } from '../../src/engine/teamViews';
+import { boardPreviewView, fameRankingView, governanceView } from '../../src/engine/teamViews';
 import { advanceDays } from '../../src/engine/tick';
 import { COURSES, PUBLIC, WORLD } from '../../src/engine/types';
 import type { Cents, Company, Id, World } from '../../src/engine/types';
 import {
-  companyView, dealsView, decisionsView, headerView, newsView, overviewView, rulesView,
+  companyView, dealsView, decisionsView, headerView, newsView, overviewView, personView, rulesView,
 } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 import { mkBoard, mkCompany, mkFund, mkPerson, mkTeam, payTeam, PLAYER, runDays, withPlayer, setSkill } from './helpers';

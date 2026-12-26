@@ -1,10 +1,10 @@
 /** A life, year by year: only what everybody could see. */
+import type { LifeLine } from '../../../engine/viewTypes';
 import { fmtNumber, fmtStars } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
 import { personCard as t } from '../../../i18n/person';
 import { Link } from '../Link';
 import { Panel } from '../Panel';
-import type { LifeLine } from './view';
 
 const starsText = (n: number) => (n === 1 ? t.star : fill(t.stars, { n: fmtStars(n) }));
 

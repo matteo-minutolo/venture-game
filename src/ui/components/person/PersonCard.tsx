@@ -1,6 +1,7 @@
 /** The card of a person: who they are, what they do and own, whom they come from, and their life. */
 import { useState } from 'react';
 import type { Ability } from '../../../engine/types';
+import type { PersonView } from '../../../engine/viewTypes';
 import { fmtDate, fmtNumber, fmtStake } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { personCard as t } from '../../../i18n/person';
@@ -17,16 +18,16 @@ import { FamilyMark } from './FamilyMark';
 import { Life } from './Life';
 import { Portrait } from './Portrait';
 import { outfitOf } from './view';
-import type { Faces, PersonCardView } from './view';
+import type { Faces } from './view';
 import './person.css';
 
 const p = it.person;
 
 /** What the posts of a person ask of them. */
-const askedFor = ({ roles }: PersonCardView): Ability[] =>
+const askedFor = ({ roles }: PersonView): Ability[] =>
   roles.flatMap(({ kind, area }) => (kind === 'ceo' ? ['lead' as const] : kind === 'cLevel' && area !== null ? [area] : []));
 
-function Head({ person, faces }: { person: PersonCardView; faces: Faces }) {
+function Head({ person, faces }: { person: PersonView; faces: Faces }) {
   const { id, name, family, isPlayer, diedIso, roles, schooling, fameStars } = person;
   const [first, ...others] = roles;
   const isDead = diedIso !== null;
@@ -75,7 +76,7 @@ function Head({ person, faces }: { person: PersonCardView; faces: Faces }) {
   );
 }
 
-function Posts({ person: { roles, isPlayer, attention, attentionLimit } }: { person: PersonCardView }) {
+function Posts({ person: { roles, isPlayer, attention, attentionLimit } }: { person: PersonView }) {
   const isOver = attention > attentionLimit;
   const side = (
     <span className={isOver ? 'num loss helped' : 'num quiet helped'} title={p.attentionHelp}>
@@ -100,13 +101,13 @@ function Posts({ person: { roles, isPlayer, attention, attentionLimit } }: { per
   );
 }
 
-function stakeText(stake: PersonCardView['owns'][number]['stake']): string {
+function stakeText(stake: PersonView['owns'][number]['stake']): string {
   if (typeof stake === 'number') return fmtStake(stake);
   if (!stake.exact && stake.low < 0.0001) return stake.high < 0.0001 ? fmtStake(stake.high) : t.upTo(fmtStake(stake.high));
   return stake.exact ? fmtStake(stake.low) : fill(t.between, { low: fmtStake(stake.low), high: fmtStake(stake.high) });
 }
 
-function Owned({ person: { owns, isPlayer } }: { person: PersonCardView }) {
+function Owned({ person: { owns, isPlayer } }: { person: PersonView }) {
   return (
     <Panel title={isPlayer ? t.ownsMine : t.owns} side={!isPlayer && owns.length > 0 && <span className="quiet">{t.ownsHelp}</span>} testId="person-owns">
       {owns.length === 0 ? <p className="quiet">{isPlayer ? t.ownsNothingMine : t.ownsNothing}</p> : (
@@ -126,7 +127,7 @@ function Owned({ person: { owns, isPlayer } }: { person: PersonCardView }) {
 /** So many relatives are shown at first: the abilities under them stay in sight. */
 const FIRST_RELATIVES = 8;
 
-function Relatives({ person: { family, isPlayer }, faces }: { person: PersonCardView; faces: Faces }) {
+function Relatives({ person: { family, isPlayer }, faces }: { person: PersonView; faces: Faces }) {
   const [isOpen, setOpen] = useState(false);
   // One left over takes no more room than the button would.
   const shown = isOpen || family.relatives.length <= FIRST_RELATIVES + 1 ? family.relatives : family.relatives.slice(0, FIRST_RELATIVES);
@@ -152,7 +153,7 @@ function Relatives({ person: { family, isPlayer }, faces }: { person: PersonCard
 }
 
 interface Props {
-  person: PersonCardView;
+  person: PersonView;
   /** Of the person and of their relatives, by id: who is not there yet has their place kept. */
   faces: Faces;
   /** What else there is to say under the abilities. */

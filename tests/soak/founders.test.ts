@@ -222,6 +222,15 @@ it.each([['modest', 'least', 30], ['medium', 'most', 20]] as const)('what become
   tell(`hands off, ${start} start`, handsOff({ capital }), seeds, start);
 }, LONG);
 
+it.each([
+  ['somebody able', 'with sense', able, founder], ['somebody able', 'by leaving all to it', able, handsOff],
+  ['somebody famous', 'with sense', famous, founder], ['somebody famous', 'by leaving all to it', famous, handsOff],
+] as const)('what becomes of the company of %s, led %s, five years on', (who, how, arrange, rule) => {
+  const games = playFounders(`founder, ${who}, ${how}`, rule({ capital: 'least' }), soakSeeds(SEEDS), { arrange });
+  tellOfHonest(`founder, ${who}, ${how}`, games);
+  expectTried(games, { founded: 1 });
+}, LONG);
+
 it.each([['modest', 'least'], ['medium', 'most']] as const)('what becomes of who hires for every post on the first day (%s start)', (start, capital) => {
   tell(`hasty founder, ${start} start`, hastyFounder({ capital }), 20, start);
 }, LONG);

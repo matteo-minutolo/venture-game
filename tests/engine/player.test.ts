@@ -24,6 +24,7 @@ import { createWorld } from '../../src/engine/worldgen';
 import {
   closeNow, ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, PLAYER, withPlayer, withoutTraits,
 } from './helpers';
+import { withoutLastPosts } from './playOn';
 
 const pack = loadDataPack(rawFittizioIt);
 const TOTAL = 1_000_000;
@@ -127,7 +128,7 @@ describe('a world without a player', () => {
     delete (w as Partial<World>).bonds;
     delete (w.pack as Partial<World['pack']>).traits;
     for (const part of ['traits', 'creation', 'study'] as const) delete (w.pack.params as Partial<World['pack']['params']>)[part];
-    expect(createHash('sha256').update(JSON.stringify(w)).digest('hex')).toBe(hash);
+    expect(createHash('sha256').update(JSON.stringify(w, withoutLastPosts)).digest('hex')).toBe(hash);
   });
 });
 

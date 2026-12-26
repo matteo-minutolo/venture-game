@@ -7,7 +7,7 @@
  */
 import { closeBondsOf } from './bonds';
 import { meetThoseOf, mostImportant, postOf } from './careers';
-import { companiesOf, stake } from './captable';
+import { companiesOf, rememberFounder, stake } from './captable';
 import { tidyIdentities } from './identities';
 import { estimate, publicNetWorth } from './knowledge';
 import { balance, transfer } from './ledger';
@@ -62,13 +62,14 @@ function postsUntilToday(w: World, personId: Id): PastPost[] {
 
 /** Writes the short record of somebody who has died; to be called while they still hold what they held. */
 export function rememberDeath(w: World, personId: Id, wealth: Wealth, why: Why[], posts = postsUntilToday(w, personId)): Past {
-  const { id, firstName, lastName, sex, birthDay, deathDay, familyId, repIndustry, look, kin } = w.persons[personId]!;
+  const { id, firstName, lastName, sex, birthDay, deathDay, familyId, repIndustry, look, kin, deeds } = w.persons[personId]!;
   if (deathDay === null) throw new Error(`person ${personId} is alive`);
   const past: Past = {
     id, firstName, lastName, sex, birthDay, deathDay, familyId,
     parentIds: [...(kin?.parents ?? [])], spouseIds: [...(kin?.partners ?? [])], childIds: [...(kin?.children ?? [])],
     posts: mostImportant(posts), wealth, fame: Math.round(repIndustry * 100) / 100, why,
     ...(look !== undefined && { look }),
+    ...(deeds !== undefined && { deeds }),
   };
   w.past[id] = past;
   return past;
@@ -95,9 +96,15 @@ export function rememberThoseWhoDied(w: World, died: readonly Id[]): void {
   const rich = new Set(richest.map(([id]) => id));
   const shown = tableOf(w, worthOf);
   for (const id of died) {
+    for (const companyId of companiesOf(w, id)) rememberFounder(w, id, w.companies[companyId]!);
     const why = reasonsToRemember(w, id);
     if (rich.has(id)) why.push('rich');
-    if (why.length === 0) continue;
+    if (why.length === 0) {
+      // Something may name them still, and `prunePeople` then writes their record: by that time they have left what they held.
+      const posts = postsUntilToday(w, id).filter(({ companyId, major }) => major || w.player?.everHeld[companyId] !== undefined);
+      if (posts.length > 0) w.careers[id] = mostImportant(posts);
+      continue;
+    }
     const { low, high } = worth.get(id)!.value;
     rememberDeath(w, id, shown.has(id) ? { low, high } : null, why);
   }

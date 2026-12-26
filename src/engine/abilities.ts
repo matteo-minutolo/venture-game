@@ -219,7 +219,7 @@ export function startCareer(w: World, personId: Id): void {
   const person = w.persons[personId];
   if (person === undefined || person.flat !== undefined || person.abilities !== undefined) return;
   const all = ABILITIES.map((_, index) => withoutCareer(w, person, index));
-  person.abilities = [...all.map(({ now }) => now), ...all.map(({ max }) => max)].map(inTenThousandths);
+  setExtra(person, 'abilities', [...all.map(({ now }) => now), ...all.map(({ max }) => max)].map(inTenThousandths));
 }
 
 /** The ability that neither helps nor holds back a company. */

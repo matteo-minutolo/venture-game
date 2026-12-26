@@ -8,7 +8,7 @@
 import { abilityFor, abilityOf } from './abilities';
 import { isYearStart, monthsBetween, quarterStart, ymd } from './calendar';
 import { chairCandidate, leaveSeat, noteTable, syncBoard, wouldSit } from './board';
-import { holdersOf, issueShares } from './captable';
+import { companiesOf, holdersOf, isFounder, issueShares } from './captable';
 import { bumpFame, fameOf, leadFame } from './fame';
 import { runwayMonths } from './financials';
 import { endLean, foundedOf, keepFunding } from './founded';
@@ -23,6 +23,8 @@ import { giveAway, onPlayerGrant, reportPostLost } from './playerBooks';
 import { chance, drawDistinct, hash01, rand, randInt } from './rng';
 import { addRole, attentionCost, attentionOf, canTake, hasDirectors, removeRole, rolesOf } from './roles';
 import { isRaising } from './rounds';
+import { isNoted } from './careers';
+import { noteDeed } from './deeds';
 import { recordStory } from './story';
 import { ABILITIES, COURSES, WORLD } from './types';
 import type { Company, Course, Day, Exec, ExecArea, Id, LeaveHow, Person, Role, World } from './types';
@@ -349,6 +351,7 @@ export function hireExec(w: World, c: Company, area: ExecArea, personId: Id, gra
   c.execs[area] = exec;
   addRole(w, { personId, companyId: c.id, kind: 'cLevel', area, sinceDay: w.day });
   leaveTalent(w, personId);
+  noteDeed(w, personId, 'hired', c);
   if (grant && !giveFromPool(w, c, personId)) maybeGrant(w, c, personId);
   tellHolders(w, c, 'execHired', personId, { area });
   return exec;
@@ -474,6 +477,7 @@ export function appointCeo(
   else if (troubled) bumpFame(w, outgoing, events.resignedInCrisis);
   rejoinTalent(w, outgoing);
   if (how !== 'founded') {
+    if (!isNoted(w, c) && !companiesOf(w, ceo.id).some((id) => isFounder(w, w.companies[id]!, ceo.id))) noteDeed(w, ceo.id, 'led', c);
     recordStory(w, c.id, 'ceo', { ref: ceo.id });
     const proposed = insteadOf === null ? null : personName(w, insteadOf);
     const data = { name: fullName(ceo), how, ...(proposed !== null && { proposed }) };

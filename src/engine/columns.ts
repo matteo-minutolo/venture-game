@@ -17,7 +17,8 @@ interface HistoryColumns {
   valuation: number[];
 }
 
-type PostRow = [companyId: number, companyName: string, kind: PastPost['kind'], area: PastPost['area'], from: Day, to: Day, major: 0 | 1, card?: [id: Id, until: Day]];
+type PostRow = [companyId: number, companyName: string, kind: PastPost['kind'], area: PastPost['area'], from: Day, to: Day, major: 0 | 1,
+  card?: [id: Id, until: Day] | null, chairSince?: Day];
 
 /** The first of the month after each first of the month asked about so far: the same few hundred for every company. */
 const followers = new Map<Day, Day>();
@@ -58,15 +59,17 @@ function fromColumns({ from, revenue, profit, cash, valuation }: HistoryColumns)
   });
 }
 
-function toRow({ companyId, companyName, kind, area, from, to, major, card }: PastPost): PostRow {
+function toRow({ companyId, companyName, kind, area, from, to, major, card, chairSince }: PastPost): PostRow {
   const row: PostRow = [companyId, companyName, kind, area, from, to, major ? 1 : 0];
   if (card !== undefined) row.push([card.id, card.until]);
+  if (chairSince !== undefined) row.push(...(card === undefined ? [null] : []), chairSince);
   return row;
 }
-const fromRow = ([companyId, companyName, kind, area, from, to, major, card]: PostRow): PastPost => ({
+const fromRow = ([companyId, companyName, kind, area, from, to, major, card, chairSince]: PostRow): PastPost => ({
   companyId, companyName, kind, area, from, to, major: major === 1,
   // What is there and is no pair is left for the checks to refuse.
-  ...(card !== undefined && { card: Array.isArray(card) ? { id: card[0], until: card[1] } : card }),
+  ...(card !== undefined && (card !== null || chairSince === undefined) && { card: Array.isArray(card) ? { id: card[0], until: card[1] } : card as unknown as PastPost['card'] }),
+  ...(chairSince !== undefined && { chairSince }),
 });
 
 const mapped = <T, U>(record: Record<string, T>, f: (value: T) => U): Record<string, U> => {
@@ -85,7 +88,7 @@ const PERSON_KEYS = [
  * the list they are, and so has a person whose abilities do not fit the text.
  */
 export const EXTRA_KEYS = [
-  'schooling', 'flat', 'abilities', 'raises', 'look', 'traits', 'kin', 'origin', 'study', 'studied',
+  'schooling', 'flat', 'abilities', 'raises', 'look', 'traits', 'kin', 'origin', 'study', 'studied', 'deeds',
 ] as const satisfies readonly (keyof Person)[];
 /**
  * Writes one of the fields that few people have, or takes it away: always through here once somebody is in the world, or the keys would be
@@ -118,7 +121,7 @@ const PAST_KEYS = [
 ] as const satisfies readonly (keyof Past)[];
 const RELATIVES = 3;
 /** What the few have, in the order in which the world has it: a new one goes at the end, and rows do not change. */
-const PAST_EXTRA_KEYS = ['look'] as const satisfies readonly (keyof Past)[];
+const PAST_EXTRA_KEYS = ['look', 'deeds'] as const satisfies readonly (keyof Past)[];
 
 /** What an ability is written in: ten-thousandths, as three figures in base 36. */
 const PARTS = 10_000;

@@ -19,12 +19,26 @@ const ADDED: Record<number, { world: string[]; player: string[] }> = {
   11: { world: ['bonds'], player: ['knownTraits'] },
 };
 
+/**
+ * For `JSON.stringify`: leaves out what version 11 keeps of a life, on people, on the dead and on posts, which nothing in the world reads.
+ */
+export const withoutLives = (key: string, value: unknown): unknown => (key === 'deeds' || key === 'chairSince' ? undefined : value);
+
+/**
+ * The same, and leaves out the posts of the dead who are remembered only because something names them: since version 11 the one they held on
+ * their last day is there too. The fingerprints compared with it were taken again with the engine of before (b803518).
+ */
+export function withoutLastPosts(key: string, value: unknown): unknown {
+  const isOnlyNamed = typeof value === 'object' && value !== null && 'why' in value && Array.isArray(value.why) && value.why.length === 0;
+  return isOnlyNamed ? { ...value, posts: [] } : withoutLives(key, value);
+}
+
 /** Everything there is in the world but its data pack, the number of its version, and what came after that version. */
 function fingerprintOf(version: number, w: World): string {
   const added = Object.entries(ADDED).filter(([since]) => Number(since) > version).map(([, fields]) => fields);
   const without = (record: object, fields: string[]) => Object.fromEntries(Object.entries(record).filter(([key]) => !fields.includes(key)));
   const player = w.player === null ? null : without(w.player, added.flatMap((fields) => fields.player));
-  return createHash('sha256').update(JSON.stringify({ ...without(w, added.flatMap((fields) => fields.world)), pack: null, version: 0, player })).digest('hex');
+  return createHash('sha256').update(JSON.stringify({ ...without(w, added.flatMap((fields) => fields.world)), pack: null, version: 0, player }, version < 11 ? withoutLives : undefined)).digest('hex');
 }
 export const fingerprintOf8 = (w: World): string => fingerprintOf(8, w);
 export const fingerprintOf9 = (w: World): string => fingerprintOf(9, w);

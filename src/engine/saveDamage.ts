@@ -9,8 +9,9 @@ import type { AbilityParams } from './datapack';
 import { THRESHOLDS } from './governance';
 import { identityProblems } from './identities';
 import { REST_DAYS } from './jobs';
-import { ABILITIES, FAMILY_KINDS, SCHOOL_LEVELS, TIES } from './types';
-import type { LeaveHow, Motion, RefusalWhy, RoleKind, VoidWhy, World } from './types';
+import { MOST_OF_PLAYER, NAMED } from './deeds';
+import { ABILITIES, DEED_KINDS, FAMILY_KINDS, SCHOOL_LEVELS, TIES } from './types';
+import type { DeedKind, LeaveHow, Motion, RefusalWhy, RoleKind, VoidWhy, World } from './types';
 
 export const isRecord = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -263,6 +264,7 @@ function postsDamage(
     if (!POSTS.includes(post.kind as RoleKind)) problems.push(`${what}.${i}.kind: not a post`);
     if (post.area !== null && !AREAS.includes(post.area as string)) problems.push(`${what}.${i}.area: neither null nor an area`);
     if (post.card !== undefined) numbers(`${what}.${i}.card`, post.card, ['id', 'until']);
+    if (post.chairSince !== undefined && !isPastDay(post.chairSince, today)) problems.push(`${what}.${i}.chairSince: not a day up to today`);
   });
 }
 
@@ -396,6 +398,14 @@ function characterDamage(what: string, person: Record<string, unknown>, w: World
   });
 }
 
+/** What is kept of the life of somebody, living or dead. */
+function deedsDamage(what: string, deeds: unknown, today: number, problems: string[]): void {
+  if (deeds === undefined) return;
+  const isSound = (deed: unknown) => Array.isArray(deed) && (DEED_KINDS as readonly unknown[]).includes(deed[0]) && isPastDay(deed[1], today)
+    && Number.isSafeInteger(deed[2]) && (NAMED.includes(deed[0] as DeedKind) ? deed.length === 4 && typeof deed[3] === 'string' : deed.length === 3);
+  if (!Array.isArray(deeds) || deeds.length > MOST_OF_PLAYER || !deeds.every(isSound)) problems.push(`${what}.deeds: not a list of what they have done`);
+}
+
 /** What people keep in mind of each other, and how many traits of others the player has discovered. That they are alive is for `checkBonds`. */
 function bondDamage(w: World, problems: string[]): void {
   for (const [key, bonds] of Object.entries<unknown>(w.bonds)) {
@@ -480,6 +490,7 @@ export function damageIn(w: World): string[] {
     if (isRecord(past.wealth) && (past.wealth.low as number) > (past.wealth.high as number)) problems.push(`past.${key}.wealth: the least above the most`);
     if ((past.fame as number) < 0 || (past.fame as number) > 1) problems.push(`past.${key}.fame: not a part of 1`);
     postsDamage(`past.${key}.posts`, past.posts, w.day, problems, numbers);
+    deedsDamage(`past.${key}`, past.deeds, w.day, problems);
   }
   for (const [key, posts] of Object.entries<unknown>(w.careers)) postsDamage(`careers.${key}`, posts, w.day, problems, numbers);
   workDamage(w, problems, numbers);
@@ -518,6 +529,7 @@ export function damageIn(w: World): string[] {
     const { deathDay } = person;
     abilityDamage(`persons.${key}`, person, w.pack.params.abilities, problems);
     characterDamage(`persons.${key}`, person, w, problems);
+    deedsDamage(`persons.${key}`, person.deeds, w.day, problems);
     // Not in what has been read, where it would be null: the dead would be alive again.
     if (typeof deathDay === 'number' && !Number.isFinite(deathDay)) problems.push(`persons.${key}.deathDay: not a day`);
   }

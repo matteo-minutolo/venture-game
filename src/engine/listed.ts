@@ -10,6 +10,7 @@ import { cancelPendingOn } from './pending';
 import { onPlayerProceeds, onPlayerPurchase } from './playerBooks';
 import { chance, rand, randNormal } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
+import { noteDeed } from './deeds';
 import { recordStory } from './story';
 import { onSaleOrListing } from './success';
 import { PUBLIC, WORLD } from './types';
@@ -62,6 +63,7 @@ export function executeIpo(w: World, companyId: Id): void {
   // From now on everybody sees what it goes for; what it was worth before is nobody's business.
   for (const p of company.history) p.valuation = 0;
   recordStory(w, companyId, 'ipo');
+  noteDeed(w, company.ceoId, 'listed', company);
   onCompanyEvent(w, company, 'ipo');
   onSaleOrListing(w, company, null);
   addNews(w, { kind: 'ipo', companyId, personId: null, data: { price, shares, raised } });

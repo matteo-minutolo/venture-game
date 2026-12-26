@@ -14,6 +14,7 @@ import { aiEstimateValue } from './investors';
 import { growthTrend, stars } from './knowledge';
 import { balance, newId } from './ledger';
 import { playerOf } from './playerBooks';
+import { isPlayersCare } from './red';
 import { directorsOf, hasDirectors, holdsPost, rolesOf, seatOf } from './roles';
 import { isInOwnHands } from './success';
 import { PUBLIC, WORLD } from './types';
@@ -349,9 +350,16 @@ export function countVotes(w: World, m: Motion, holderId: Id): Omit<MotionResult
   };
 }
 
+/** An increase that has come to nothing is not proposed again for a while, as after a round that found no money. */
+function noteRefusal(w: World, m: Motion): void {
+  const c = w.companies[m.companyId];
+  if (m.kind === 'capitalIncrease' && c !== undefined && isPlayersCare(w, c)) c.lastRefusedRoundDay = w.day;
+}
+
 /** Closes a motion, noting how the vote stood when there is a player who may want to know. */
 function close(w: World, m: Motion, status: 'passed' | 'rejected'): void {
   m.status = status;
+  if (status === 'rejected') noteRefusal(w, m);
   if (w.playerId === null || m.result !== undefined) return;
   m.result = { day: w.day, ...countVotes(w, m, w.playerId) };
 }
@@ -363,6 +371,7 @@ function close(w: World, m: Motion, status: 'passed' | 'rejected'): void {
 export function voidMotion(w: World, m: Motion, why: VoidWhy): void {
   m.status = 'void';
   m.voidWhy = why;
+  if (why !== 'notNeeded') noteRefusal(w, m);
   if (w.playerId === null || m.result !== undefined) return;
   m.result = { day: w.day, ...countVotes(w, m, w.playerId) };
 }

@@ -90,6 +90,17 @@ describe('the card of a person', () => {
     expect(within(part('person-story')).queryByRole('link', { name: 'Gino Riva' })).toBeNull();
   });
 
+  test('of a child tells no fame, posts, money or opinion; of a relative what they are to the player', () => {
+    show(personView({ id: 801, age: 0, relation: 'child', opinion: null, abilities: [] }));
+    expect(part('person-relation').textContent).toMatch(/^Per te: figli[oa]$/);
+    for (const id of ['person-fame', 'person-wealth', 'person-roles', 'person-owns', 'person-opinion']) expect(screen.queryByTestId(id), id).toBeNull();
+    expect(document.body.textContent).toContain('meno di un anno');
+    cleanup();
+    show(personView({ age: 62, relation: 'parent', opinion: null }));
+    expect(screen.queryByTestId('person-opinion')).toBeNull();
+    expect(screen.getByTestId('person-roles')).toBeTruthy();
+  });
+
   test('counts one star as one', () => {
     show({ ...UNKNOWN, life: [{ year: 2030, kind: 'fame', companyId: null, name: null, n: 1 }] });
     expect(part('person-story').textContent).toContain('La sua fama arriva a 1 stella');

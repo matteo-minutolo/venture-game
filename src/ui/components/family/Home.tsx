@@ -17,6 +17,7 @@ import { Closeness, Parting, Together, Wedding } from './Couple';
 import { Health } from './Health';
 import { Meet } from './Meet';
 import { ageText, nameOf } from './words';
+import { Work } from './Work';
 import { Wish } from './Wish';
 
 /** Who, or what, is looked at: somebody by their id, meeting people, a child to come. */
@@ -120,6 +121,7 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
         <>
           {courtship !== null && spouse === null && <Wedding courtship={courtship} say={say} />}
           <Together couple={partner} say={say} />
+          {spouse !== null && <Work personId={spouse.person.id} say={say} isAlone />}
           {spouse !== null && <Parting spouse={spouse} say={say} />}
         </>,
       );

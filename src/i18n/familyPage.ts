@@ -173,6 +173,8 @@ export const familyPage = {
     pay: '{sum} al mese', choose: 'Dai questo incarico', chooseName: 'Dai questo incarico: {role}, {company}',
     text: '{name}: {role} di {company}.', done: 'Hai dato l’incarico a {name}.', doneVoted: 'Hai proposto {name}: ora serve un voto.', cost: 'Stipendio',
   },
+  /** On the card of a relative. */
+  toYou: 'Per te: {relation}',
   card: 'Apri la scheda',
   pick: 'Scegli',
 

@@ -314,9 +314,9 @@
 
 .family-stars {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 4px 28px;
-  max-width: 1000px;
+  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+  gap: 4px 36px;
+  max-width: 1240px;
   margin: 6px 0;
 }
 

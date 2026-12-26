@@ -11,6 +11,7 @@ import { familyPage } from '../../../i18n/familyPage';
 import { personCard as t } from '../../../i18n/person';
 import { schoolingText } from '../../schooling';
 import { Abilities } from '../Abilities';
+import { useFace } from '../../faces';
 import { useRelationsCount } from '../../reach';
 import { MarkedLink } from '../CompanyMark';
 import { EstimateText } from '../EstimateText';
@@ -20,6 +21,7 @@ import { Fact, Panel } from '../Panel';
 import { PersonLink } from '../PersonLink';
 import { RealPersonNote } from '../RealNames';
 import { PastRoles, roleText } from '../RoleList';
+import { ageText } from '../family/words';
 import { FamilyMark } from './FamilyMark';
 import { OpinionPanel } from './Opinion';
 import { Life } from './Life';
@@ -37,8 +39,13 @@ const askedFor = ({ roles }: PersonView): Ability[] =>
 /** The post said beside the name of whoever has many: the one that makes them known. */
 const MATTERS: RoleKind[] = ['ceo', 'chair', 'cLevel', 'director'];
 
+const OF_AGE = 18;
+/** Not grown yet: they have no post, no money and no fame to tell of. */
+const isChild = ({ alive, age }: PersonView): boolean => alive && age < OF_AGE;
+
 function Head({ person }: { person: PersonView }) {
-  const { id, name, family, isPlayer, diedIso, roles, schooling, fameStars } = person;
+  const { id, name, family, relation, isPlayer, diedIso, roles, schooling, fameStars } = person;
+  const sex = useFace(id)?.sex;
   const first = MATTERS.map((kind) => roles.find((role) => role.kind === kind)).find((role) => role !== undefined);
   const isDead = diedIso !== null;
   const wealth = isDead ? person.wealthAtDeath : person.wealth;
@@ -54,9 +61,10 @@ function Head({ person }: { person: PersonView }) {
         <h1>{name}</h1>
         <p className="person-tags">
           {isPlayer && <span className="tag tag-mine">{p.me}</span>}
+          {relation !== undefined && sex !== undefined && <span className="tag" data-testid="person-relation">{fill(familyPage.toYou, { relation: relationWord(relation, sex) })}</span>}
           {person.familyFriend === true && <span className="tag" title={t.familyFriendHelp}>{t.familyFriend}</span>}
           {!isDead ? (
-            <span className="num">{fill(p.age, { n: fmtNumber(person.age) })}</span>
+            <span className="num">{ageText(person.age)}</span>
           ) : (
             <>
               <span className="tag tag-void">{p.dead}</span>
@@ -75,7 +83,7 @@ function Head({ person }: { person: PersonView }) {
             {roles.length > 1 && <span className="quiet"> {roles.length === 2 ? t.morePostsOne : fill(t.morePosts, { n: fmtNumber(roles.length - 1) })}</span>}
           </p>
         )}
-        <dl className="person-sums">
+        {!isChild(person) && <dl className="person-sums">
           <Fact label={p.fame} help={p.fameHelp}>
             <span data-testid="person-fame">
               <Fame stars={fameStars} />
@@ -84,7 +92,7 @@ function Head({ person }: { person: PersonView }) {
           <Fact label={wealthLabel!} help={wealthHelp}>
             <span data-testid="person-wealth">{wealth === null ? t.wealthUnknown : <EstimateText value={wealth} />}</span>
           </Fact>
-        </dl>
+        </dl>}
         {person.origin !== null && (
           <p className="person-origin" data-testid="person-origin">
             {fill(person.origin.trade === null ? t.origin : t.originTrade, {
@@ -196,13 +204,14 @@ export function PersonCard({ person, reach = 'world', note, children }: Props) {
       <Head person={person} />
       <div className="person-body">
         <div>
-          {alive && <Posts person={person} />}
-          {alive && <Owned person={person} />}
+          {alive && !isChild(person) && <Posts person={person} />}
+          {alive && !isChild(person) && <Owned person={person} />}
           <PastRoles roles={person.pastRoles} testId="person-past-roles" />
           <Life id={person.id} lines={person.life} isMine={isPlayer} toldFrom={person.toldFrom} />
         </div>
         <div>
-          <OpinionPanel person={person} />
+          {/* Of a relative who has yet to give the player a reason to think anything nothing is said: they were never strangers. */}
+          {!isChild(person) && (person.relation === undefined || person.opinion !== null) && <OpinionPanel person={person} />}
           <Relatives person={person} />
           {alive && (isPlayer || person.realName !== 'whole') && <TraitsPanel person={person} reach={reach} />}
           {abilities.length > 0 && (

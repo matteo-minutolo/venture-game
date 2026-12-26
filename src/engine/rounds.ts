@@ -15,6 +15,7 @@ import { aiEstimateValue, chooseTicket, investorChoosiness, lookersToday } from 
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
 import { onPlayerPurchase, openOffersTotal } from './playerBooks';
+import { noteRescue } from './remembered';
 import { recordStory } from './story';
 import { hash01 } from './rng';
 import { averageAbility } from './abilities';
@@ -539,7 +540,8 @@ function closeRound(w: World, round: Round): SeatWon | null {
     if (won > 0) issueShares(w, company.id, holderId, won);
     notePaid(w, company.id, holderId, won, paid);
     round.raised += paid;
-    if (won > 0 && holderId !== w.playerId) endLean(w, company.id);
+    if (holderId === w.playerId) noteRescue(w, company, paid);
+    else if (won > 0) endLean(w, company.id);
   }
   round.status = 'closed';
   noteRoundPrice(w, company, round.pricePerShare);

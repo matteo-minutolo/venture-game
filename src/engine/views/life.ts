@@ -1,6 +1,7 @@
 /** What the interface reads about the life of the player: what waits for a choice, what others think of them and why, whom they know, what they have lent. */
-import { gesturesFor, opinionOf, reasonsOf, tieWith } from '../bonds';
+import { seenOpinion, tieWith } from '../bonds';
 import { isoFromDay } from '../calendar';
+import { gesturesFor } from '../gestures';
 import { balance } from '../ledger';
 import { lifeDefOf, lifeGoesOn, lifeRisk, moneyOf, openLifeCards, openOptions } from '../lifeEvents';
 import { personName } from '../people';
@@ -50,14 +51,15 @@ export function loanViews(w: World, obs: Id, personId?: Id): LoanView[] {
 export const busyViews = (w: World, obs: Id): BusyView[] => (stateOf(w, obs)?.lifeBusy ?? [])
   .map(({ points, until, defId, personId }) => ({ points, untilIso: isoFromDay(until), defId, person: personId === null ? null : lifePerson(w, personId) }));
 
-/** What that person thinks of the player who is looking; null for who has never had to do with them. */
+/** What that person thinks of the player who is looking, as far as they may know (R178); null for who has never had to do with them. */
 export function opinionView(w: World, obs: Id, personId: Id): OpinionView | null {
-  if (!isPlaying(w, obs) || personId === obs || w.persons[personId]?.deathDay !== null || !(w.bonds[personId]?.some(({ to }) => to === obs) ?? false)) return null;
+  const opinion = isPlaying(w, obs) ? seenOpinion(w, personId) : null;
+  if (opinion === null) return null;
   const tie = tieWith(w, personId);
   return {
-    value: opinionOf(w, personId, obs),
+    value: opinion.value,
     tie: tie === null ? null : { tie: tie.tie, sinceIso: isoFromDay(tie.since), teaches: tie.teaches ?? null },
-    reasons: reasonsOf(w, personId, obs).map(({ kind, value, day, companyId, cardId }) => ({
+    reasons: opinion.reasons.map(({ kind, value, day, companyId, cardId }) => ({
       kind, value, dateIso: day === null ? null : isoFromDay(day), companyName: nameOf(w, companyId), cardId,
     })),
   };

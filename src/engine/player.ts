@@ -11,6 +11,7 @@ import { companiesOf, isFounder, transferShares } from './captable';
 import { meet } from './careers';
 import { setExtra } from './columns';
 import { characterOf, checkCharacter } from './creation';
+import { noteDeal } from './remembered';
 import { leverOf } from './traits';
 import { addContacts, addParents } from './family';
 import { holdsLockedGift, paidBy } from './founded';
@@ -265,11 +266,15 @@ function resolveOffer(
     cancelOffer(w, offer, 'company');
     return;
   }
-  if (!sellerAccepts(w, offer)) {
+  const { id, companyId, sellerId, shares, pricePerShare } = offer;
+  const accepts = sellerAccepts(w, offer);
+  const company = companyOf(w, companyId);
+  const estimate = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;
+  noteDeal(w, company, sellerId, { shares, had: company.shares[sellerId] ?? 0, pricePerShare, estimate }, 'buys', accepts);
+  if (!accepts) {
     cancelOffer(w, offer, 'refused');
     return;
   }
-  const { id, companyId, sellerId, shares, pricePerShare } = offer;
   const amount = shares * pricePerShare;
   delete state.offers[id];
   meet(w, sellerId);
@@ -338,6 +343,8 @@ function sellListings(w: World, { id: player, state }: { id: Id; state: PlayerSt
     const key = `${buyer.holderId}:${companyId}`;
     spent[key] = (spent[key] ?? 0) + amount;
     delete state.listings[id];
+    const estimate = aiEstimateValue(w, buyer.holderId, companyId) / company.sharesOutstanding;
+    noteDeal(w, company, buyer.holderId, { shares, had: (company.shares[buyer.holderId] ?? 0) + shares, pricePerShare, estimate }, 'sells', true);
     sellPrivate(w, companyId, buyer.holderId, shares, pricePerShare);
     reportTrade(w, companyId, 'sell', shares, pricePerShare);
     syncBoard(w, company);

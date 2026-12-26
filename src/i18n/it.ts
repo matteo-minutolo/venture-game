@@ -1847,6 +1847,13 @@ export const it = {
     courseChanged: '{company} cambia rotta: ora punta {course}.',
     /** About the work of the player; `{role}` is a post. */
     jobOffered: '{company} ti offre un incarico: {role}.',
+    /** New capital that was decided on and never opened, by why. */
+    notOpened: {
+      nobody: '{company} voleva raccogliere nuovo capitale, ma oggi nessun investitore ne metterebbe: potrà riprovare fra tre mesi.',
+      less: '{company} non apre l’aumento di capitale: oggi gli investitori metterebbero meno di quanto era stato deciso. Puoi chiederne subito uno più piccolo.',
+      price: '{company} non apre l’aumento di capitale: oggi gli investitori non pagherebbero più il prezzo deciso. Puoi chiederlo subito a un altro prezzo.',
+      shares: '{company} non apre l’aumento di capitale: nel frattempo il numero delle azioni è cambiato, e chi investe avrebbe avuto una parte diversa. Puoi chiederlo di nuovo.',
+    },
     shortOfCashAlone: '{company} ha soldi per meno di sei mesi: cercherà capitale da sola.',
     /** How a purchase ended that the player had asked for or knew of, by who and why. */
     purchase: {

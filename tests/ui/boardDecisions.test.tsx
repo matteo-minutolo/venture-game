@@ -133,8 +133,8 @@ describe('the decisions of the two bodies', () => {
     const summary = { targetAmount: 100_000_00, pricePerShare: 9_50, newPart: 0.3, stakeAfter: 0.49, losesHalf: 1, founder: 1 };
     await show(decisions({ board: [item({ kind: 'capitalIncrease', summary, myStake: 0.7 })] }));
     const said = screen.getByTestId('motion-card').textContent!.replace(/\s/g, ' ');
-    expect(said).toContain('Parte che va a chi investe30%');
-    expect(said).toContain('La tua parte, se non compri' + 'da 70% a 49%');
+    expect(said).toContain('Parte che va a chi investe30,0%');
+    expect(said).toContain('La tua parte, se non compri' + 'da 70,0% a 49,0%');
     expect(said).toContain('non avrai più la maggioranza. Gli altri soci insieme potranno mettere un altro alla guida');
   });
 

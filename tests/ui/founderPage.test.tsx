@@ -265,7 +265,7 @@ describe('what a founder reads on the page', () => {
 
   test('in the red: how much takes it back above zero, when it fails, and that less than that buys no time', async () => {
     const red = { missing: 10_963_00, failsIso: '2028-01-01' };
-    await open({ ...own, red, founded: { ...own.founded!, addMoney: { ...own.founded!.addMoney!, burnM: 5_000_00, block: null } } });
+    await open({ ...own, red, founded: { ...own.founded!, addMoney: { ...own.founded!.addMoney!, burnM: 5_000_00, cash: -10_963_00, costsAhead: [5_000_00, 10_000_00, 16_000_00, 23_000_00], block: null } } });
     const said = () => screen.getByTestId('founder-desk').textContent!.replaceAll('\u00a0', ' ');
     expect(said()).toContain('La cassa è sotto zero. Per tornare sopra zero servono € 10.963. Se nessuno li mette, il 1 gen 2028 fallisce.');
     fireEvent.click(screen.getByRole('button', { name: 'Metti altri soldi tuoi' }));

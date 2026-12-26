@@ -84,7 +84,7 @@ interface Work {
 function inRed(w: World, companyId: Id): Pick<CompanyAlert, 'red'> {
   const c = w.companies[companyId];
   const red = c === undefined ? null : redOf(w, w.playerId!, c);
-  return red === null ? {} : { red };
+  return red === null ? {} : { red: { missing: red.missing, failsIso: isoFromDay(red.failsDay) } };
 }
 
 /**

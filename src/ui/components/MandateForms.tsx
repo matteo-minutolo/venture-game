@@ -84,9 +84,8 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
   const byAmount = terms?.byAmount;
   // Those of a company valued for its idea are of the amount that is written, and of no other.
   const limits = terms === null || (byAmount !== undefined && target === null) ? null : priceLimits(terms, target ?? terms.maxTarget);
-  const isNone = limits !== null && limits[0] > limits[1];
   const only = limits !== null && limits[0] === limits[1] ? limits[0] : null;
-  const price = isNone ? null : only ?? written;
+  const price = only ?? written;
   const verdict = price === null ? null : verdictOf(price, each, middle);
   const isCheap = verdict === 'below' || verdict === 'lower';
   const isTooSmall = target !== null && price !== null && target < price;
@@ -120,12 +119,11 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
           onValid={setTarget}
         />
         {byAmount !== undefined && limits === null ? <p className="quiet round-price">{t.amountFirst}</p>
-          : isNone ? <p className="refusal round-price" role="alert">{t.noPrice}</p>
-            : only !== null ? (
+          : only !== null ? (
               <div className="round-price" data-testid="only-price">
                 <p><strong className="num">{fill(t.onePrice, { price: fmtExactMoney(only) })}</strong></p>
                 <p className="quiet">
-                  {byAmount !== undefined && fill(t.whyOnePrice, { part: fmtPct(byAmount.partMost) })}{' '}
+                  {byAmount !== undefined && fill(t.whyOnePrice, { part: `${Math.round(100 * byAmount.partMost)}%` })}{' '}
                   {verdict === 'above' ? fill(t.whyAbove, { range: guess }) : fill(t.guess, { range: guess })}
                 </p>
               </div>
@@ -140,7 +138,7 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
               />
             )}
       </div>
-      {only === null && limits !== null && !isNone && <p className="quiet num">{fill(t.guess, { range: guess })}</p>}
+      {only === null && limits !== null && <p className="quiet num">{fill(t.guess, { range: guess })}</p>}
       {verdict !== null && only === null && (
         <p className="mandate-effect">
           {/* Whoever pays for an idea does not mind the most it may cost: it is among the prices they would pay. */}

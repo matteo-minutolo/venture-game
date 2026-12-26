@@ -275,7 +275,7 @@ describe('what they ask for', () => {
   });
 
   const BY_AMOUNT = {
-    ...LED, sharesOutstanding: 10_000,
+    ...LED, sharesOutstanding: 10_000, row: { ...LED.row!, valuation: { low: 52_300_00, high: 60_300_00, exact: false } },
     // At most 30% to whoever invests, and not more than what it counts for.
     roundTerms: {
       ...LED.roundTerms!, estimate: 5_61, minPrice: 21_08, maxPrice: 21_08, minTarget: 20_000_00, maxTarget: 90_327_80,

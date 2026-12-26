@@ -10,7 +10,6 @@ import { isClosing, isDecidingExit, openMotion, pendingMotions, voidLapsed } fro
 import { sectorById } from './datapack';
 import { leadFame } from './fame';
 import { endLean, foundedOf, leanPart, notePaid } from './founded';
-import type { FirstMoney } from './ideaWorth';
 import { firstMoney, hasBackers, isByIdea, noteRoundPrice, putIn } from './ideaWorth';
 import { aiEstimateValue, chooseTicket, investorChoosiness, lookersToday } from './investors';
 import { balance, newId, transfer } from './ledger';
@@ -241,8 +240,9 @@ export interface IdeaRound {
   byAmount: PriceByAmount;
 }
 
-/** What the price of its shares hangs on, by what investors would put in and take it for. */
-function priceByAmount(c: Company, { before, partMost }: FirstMoney): PriceByAmount {
+/** What the price of its shares hangs on, if investors take it for that much before their money comes in. */
+function priceByAmount(w: World, c: Company, before: Cents): PriceByAmount {
+  const { partMost } = w.pack.params.founder.idea.rounds;
   const newMost = Math.floor((c.sharesOutstanding * partMost) / (1 - partMost));
   return { least: 1, before, shares: c.sharesOutstanding, newMost, partMost };
 }
@@ -256,7 +256,7 @@ export function ideaRound(w: World, c: Company, wanted: Cents): IdeaRound | null
   if (!isByIdea(w, c) || moneyLasts(w, c) !== null) return null;
   const money = firstMoney(w, c, wanted, trueValuation(w, c), askCostsM(w, c));
   if (money === null) return null;
-  const byAmount = priceByAmount(c, money);
+  const byAmount = priceByAmount(w, c, money.before);
   const { newMost } = byAmount;
   const most = Math.max(1, Math.floor(money.before / c.sharesOutstanding));
   const target = Math.min(money.target, most * newMost);
@@ -272,9 +272,8 @@ function notAsConfirmed(w: World, c: Company, targetAmount: Cents, pricePerShare
   const money = firstMoney(w, c, targetAmount, trueValuation(w, c), askCostsM(w, c));
   if (money === null) return isBelievedIn(w, c) ? 'less' : 'nobody';
   if (money.target < targetAmount) return 'less';
-  const [low, high] = priceLimits({ minPrice: 1, maxPrice: 1, byAmount: priceByAmount(c, { ...money, before: Math.max(counted, money.before) }) }, targetAmount);
-  // The part that it takes was within the most of that day, too.
-  return (counted === 0 && pricePerShare < low) || pricePerShare > high ? 'price' : null;
+  const [low, high] = priceLimits({ minPrice: 1, maxPrice: 1, byAmount: priceByAmount(w, c, Math.max(counted, money.before)) }, targetAmount);
+  return pricePerShare < low || pricePerShare > high ? 'price' : null;
 }
 
 /** Tells who said yes to a round that it does not open. Only where nobody would come are they not asked again for a while. */

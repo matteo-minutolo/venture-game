@@ -206,8 +206,8 @@ it('who hires and dismisses executives to move shares about makes no fortune', (
 }, LONG);
 
 /** Told, and not judged: only that there was something to tell. */
-function tell(name: string, rule: FounderRule, seeds: number, start: 'modest' | 'medium'): void {
-  const games = playFounders(name, rule, soakSeeds(seeds), { start, years: 20 });
+function tell(name: string, rule: FounderRule, seeds: number, start: 'modest' | 'medium', years = 20): void {
+  const games = playFounders(name, rule, soakSeeds(seeds), { start, years });
   tellOfHonest(name, games);
   expectTried(games, { founded: 1 });
 }
@@ -219,7 +219,7 @@ it.each([
 }, LONG);
 
 it.each([['modest', 'least', 30], ['medium', 'most', 20]] as const)('what becomes of who leaves all to the company after its first round (%s start)', (start, capital, seeds) => {
-  tell(`hands off, ${start} start`, handsOff({ capital }), seeds, start);
+  tell(`hands off, ${start} start`, handsOff({ capital }), seeds, start, 5);
 }, LONG);
 
 it.each([

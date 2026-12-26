@@ -5,6 +5,7 @@
  */
 import { isPlayersTeam, likingSeen } from './bonds';
 import { abilityFor } from './abilities';
+import { isHolding, isPaidBy } from './holdings';
 import { seatFeeM } from './jobs';
 import { abilityStars, averagePersonStars } from './knowledge';
 import { transfer } from './ledger';
@@ -22,10 +23,10 @@ export const EXEC_AREAS: readonly ExecArea[] = ['finance', 'operations', 'commer
 /**
  * What the post pays a month: the figure of the stage, more or less by the stars
  * everybody gives the person in the ability it asks for, and by how much for themself everybody knows them to want. Never by the truth,
- * which pay would otherwise give away; nothing for a post held by nobody.
+ * which pay would otherwise give away; nothing for a post held by nobody, nor from a holding that is not the one that pays them (`isPaidBy`).
  */
 export function salaryFor(w: World, c: Company, personId: Id, post: ExecArea | 'ceo'): Cents {
-  if (w.persons[personId] === undefined) return 0;
+  if (w.persons[personId] === undefined || (post === 'ceo' && isHolding(c) && c.ceoId === personId && !isPaidBy(w, personId, c.id))) return 0;
   const { execSalaryM, ceoPayM, salaryPerStar } = w.pack.params.team;
   const base = (post === 'ceo' ? ceoPayM : execSalaryM)[c.stage];
   const { low, high } = abilityStars(w, WORLD, personId, abilityFor(post));

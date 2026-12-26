@@ -5,6 +5,7 @@ import * as books from '../../src/engine/books';
 import { issueShares, returnShares, transferShares } from '../../src/engine/captable';
 import * as groups from '../../src/engine/groups';
 import { isHoldingId } from '../../src/engine/holdingIds';
+import * as holdingMonth from '../../src/engine/holdingMonth';
 import * as holdings from '../../src/engine/holdings';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
@@ -32,6 +33,7 @@ import { addGroups, mkCompany, mkFund, mkHolding, mkPerson, mkWorld, smallWorld,
 
 vi.mock('../../src/engine/books', { spy: true });
 vi.mock('../../src/engine/groups', { spy: true });
+vi.mock('../../src/engine/holdingMonth', { spy: true });
 vi.mock('../../src/engine/holdings', { spy: true });
 vi.mock('../../src/engine/partners', { spy: true });
 vi.mock('../../src/engine/reshape', { spy: true });
@@ -42,10 +44,14 @@ beforeEach(() => void vi.resetAllMocks());
 function tower(levels: number, cash = 1_000_00): { w: World; me: Id; line: Id[]; works: Id } {
   const w = withPlayer('large');
   const me = w.playerId!;
+  const { holding } = w.pack.params, { maxLevels } = holding;
+  // A real group may come with more than a game would make.
+  holding.maxLevels = levels;
   const works = mkCompany(w, { stage: 'growth', ceoId: mkPerson(w).id }).id;
   issueShares(w, works, me, 1_000);
   const line: Id[] = [];
   for (let level = 0; level < levels; level++) line.unshift(mkHolding(w, { ceoId: me, holders: [[me, 100]], owns: [[line[0] ?? works, 1]], cash }).id);
+  holding.maxLevels = maxLevels;
   return { w, me, line, works };
 }
 
@@ -95,7 +101,7 @@ describe('the commands', () => {
 describe('the hooks', () => {
   it('each day, month, quarter and year, once', () => {
     const w = withPlayer('large', { world: smallWorld(782, 0.03) });
-    const every = [partners.stepHoldingPricesDay, partners.stepPartnersDay, holdings.stepHoldingsMonth, partners.stepHoldingsQuarter, groups.stepGroupsYear];
+    const every = [partners.stepHoldingPricesDay, partners.stepPartnersDay, holdingMonth.stepHoldingsMonth, partners.stepHoldingsQuarter, groups.stepGroupsYear];
     vi.clearAllMocks();
     const calls = () => every.map((step) => vi.mocked(step).mock.calls.length);
     for (let day = 0; day < 366; day++) advanceDay(w);
@@ -303,15 +309,17 @@ const LOOPS: Record<string, [times: number, what: string]> = {
   'board.ts': [1, 'every'],
   'listed.ts': [2, 'works: prices of the day, those of holdings are `stepHoldingPricesDay`; every: shares that split'],
   'team.ts': [2, 'works: people open to a post, and who takes an executive from others'],
-  'holdings.ts': [9, 'every: they are told apart here'],
+  'holdings.ts': [6, 'every: they are told apart here'],
+  'holdingMonth.ts': [1, 'every holding: the month that is theirs'],
   'invariants.ts': [7, 'every'],
+  'pending.ts': [1, 'every holding: a price named to one that ends'],
   'save.ts': [1, 'every holding, for its logo'],
   'saveDamage.ts': [4, 'every'],
 };
 
 it('every loop over companies has said what it does with holdings', () => {
   const root = new URL('../../src/engine/', import.meta.url);
-  const GOES_THROUGH = /w\.companyIds|companiesById\(w|everyCompany\(w|holdingsById\(w|w\.holdingIds|Object\.(values|keys|entries)(<[^>]*>)?\(w\.companies\)|in w\.companies\b/;
+  const GOES_THROUGH = /w\.companyIds|companiesById\(w|everyCompany\(w|holdingsById\(w|w\.holdingIds(?!\.length)|Object\.(values|keys|entries)(<[^>]*>)?\(w\.companies\)|in w\.companies\b/;
   const found = Object.fromEntries(readdirSync(root, { recursive: true }).map(String).filter((name) => name.endsWith('.ts') && !name.startsWith('migrations')).flatMap((name) => {
     const times = readFileSync(new URL(name, root), 'utf8').split('\n').filter((line) => GOES_THROUGH.test(line)).length;
     return times === 0 ? [] : [[name, times]];

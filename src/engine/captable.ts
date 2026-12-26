@@ -8,11 +8,22 @@ import { isNoted } from './careers';
 import { noteDeed } from './deeds';
 import { foundedOf, keepNothing, movePaid, trimPool } from './founded';
 import { isHoldingId } from './holdingIds';
+import { mayOwn } from './holdings';
 import type { Company, Id, World } from './types';
 import { companyOf, insertAscending } from './util';
 
 function assertShareCount(n: number): void {
   if (!Number.isSafeInteger(n) || n <= 0) throw new Error(`invalid number of shares: ${n}`);
+}
+
+/**
+ * The last door against a company that would come to own itself (R204), before anything moves: whoever agrees on a deal has asked `mayOwn` already, before anything was paid,
+ * and refused it in words.
+ */
+function assertMayOwn(w: World, holderId: Id, company: Company): void {
+  if (w.holdingIds.length === 0 || (company.shares[holderId] ?? 0) > 0) return;
+  const block = mayOwn(w, holderId, company.id);
+  if (block !== null) throw new Error(`company ${holderId} may not have shares of ${company.id}: ${block}`);
 }
 
 /** Records that a holder without shares of the company is about to have some. */
@@ -34,6 +45,7 @@ function removeFromIndex(w: World, holderId: Id, companyId: Id): void {
 export function issueShares(w: World, companyId: Id, holderId: Id, n: number): void {
   const company = companyOf(w, companyId);
   assertShareCount(n);
+  assertMayOwn(w, holderId, company);
   const outstanding = company.sharesOutstanding + n;
   if (!Number.isSafeInteger(outstanding)) throw new Error(`too many shares: ${outstanding}`);
   const held = company.shares[holderId] ?? 0;
@@ -48,6 +60,7 @@ export function transferShares(w: World, companyId: Id, from: Id, to: Id, n: num
   if (from === to) throw new Error(`holder ${from} cannot transfer shares to itself`);
   const held = company.shares[from] ?? 0;
   if (n > held) throw new Error(`holder ${from} has ${held} shares, cannot transfer ${n}`);
+  assertMayOwn(w, to, company);
   if (held === n) {
     delete company.shares[from];
     removeFromIndex(w, from, companyId);

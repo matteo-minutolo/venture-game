@@ -19,7 +19,7 @@ import { cancelPendingOn } from './pending';
 import { lastPurchase, tellPurchase } from './purchases';
 import { noteGain } from './remembered';
 import { chance, rand } from './rng';
-import { isHolding } from './holdings';
+import { isHolding, mayOwn } from './holdings';
 import { isRaising, voidRoundsOf } from './rounds';
 import { recordStory } from './story';
 import { hasDirectors } from './roles';
@@ -44,10 +44,10 @@ export function canAfford(w: World, target: Company, acquirerId: Id, pricePerSha
   return balance(w, acquirerId) >= w.pack.params.model.mna.cashCoverage * cost;
 }
 
-/** False for the company itself and for one it has shares in. */
+/** False for the company itself, for one it has shares in, and wherever else a company may not have shares of that one (`mayOwn`): asked before anything is paid. */
 function canBeAcquiredBy(w: World, target: Company, acquirerId: Id): boolean {
   const heldInAcquirer = w.companies[acquirerId]?.shares[target.id] ?? 0;
-  return acquirerId !== target.id && heldInAcquirer === 0;
+  return acquirerId !== target.id && heldInAcquirer === 0 && mayOwn(w, acquirerId, target.id) === null;
 }
 
 /** How deep the crisis of its sector is, 0..1: the strong buy the weak, and for less. */

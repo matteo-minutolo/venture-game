@@ -33,7 +33,7 @@ import { stepPlayerDay, stepPlayerMonth } from './player';
 import { tidyWork } from './commands';
 import { closeBondsOf } from './bonds';
 import { stepGroupsYear } from './groups';
-import { stepHoldingsMonth } from './holdings';
+import { stepHoldingsMonth } from './holdingMonth';
 import { stepHoldingPricesDay, stepHoldingsQuarter, stepPartnersDay } from './partners';
 import { settleReshape } from './reshape';
 import { stepTies } from './gestures';

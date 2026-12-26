@@ -1,8 +1,9 @@
 /** What the player is waiting for: subscriptions, buy offers, listings and bids received, and how they are called off. */
+import { holdingsById } from './holdings';
 import { transfer } from './ledger';
 import { addNews } from './news';
 import { playerOf } from './playerBooks';
-import { withdraw } from './rounds';
+import { withdraw, withdrawAll } from './rounds';
 import { ESCROW } from './types';
 import type { Bid, BuyOffer, Id, Listing, World } from './types';
 
@@ -22,7 +23,8 @@ function report(w: World, companyId: Id, data: Record<string, number | string>):
 /** Closes an offer and gives its cash back. */
 export function refundOffer(w: World, offer: BuyOffer): void {
   const player = playerOf(w)!;
-  transfer(w, ESCROW, player.id, offer.shares * offer.pricePerShare, 'refund');
+  // To whoever had put it there.
+  transfer(w, ESCROW, offer.via ?? player.id, offer.shares * offer.pricePerShare, 'refund');
   delete player.state.offers[offer.id];
 }
 
@@ -57,6 +59,16 @@ export function cancelSubscription(w: World, roundId: Id, reason: CancelReason):
   if (round.status !== 'open' || amount === undefined) return;
   withdraw(w, roundId, playerOf(w)!.id);
   report(w, round.companyId, { what: 'subscription', reason, amount });
+}
+
+/** Closes all that a holding which is about to end has open with others: offers with its cash, its shares for sale, bids for them, money in rounds, and a price named in another holding (R204). */
+export function cancelPendingOf(w: World, holdingId: Id): void {
+  const { offers = {}, listings = {}, bids = {} } = w.player ?? {};
+  for (const offer of Object.values(offers)) if (offer.via === holdingId) cancelOffer(w, offer, 'company');
+  for (const bid of Object.values(bids)) if (bid.via === holdingId) cancelBid(w, bid, 'company');
+  for (const listing of Object.values(listings)) if (listing.via === holdingId) cancelListing(w, listing, 'company');
+  withdrawAll(w, holdingId);
+  for (const { holding } of holdingsById(w)) if (holding.buyout?.byId === holdingId || holding.buyout?.toId === holdingId) holding.buyout = null;
 }
 
 /**

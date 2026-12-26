@@ -444,6 +444,8 @@ export interface Holding {
   paidIn: Cents;
   /** What it has paid in tax so far. */
   taxPaid: Cents;
+  /** What its companies have paid it, and what it has gained by selling, since the last month was closed, tax taken: it becomes the `revenue` of the month (holdingMonth.ts). */
+  earnedM: Cents;
   /** The last day a company of its own paid it a dividend, and the last it paid one. */
   lastReceived: Day | null;
   lastPaidOut: Day | null;
@@ -1483,15 +1485,15 @@ export type PartnerCommand =
   | { c: 'answerBuyout'; holdingId: Id; how: 'buy' | 'sell' };
 
 /**
- * Why the player may not do that with a holding, or through one: they do not decide for it; its holders disagree; it would own itself, or be more levels than there may be; the company is still
+ * Why the player may not do that with a holding, or through one: they do not decide for it; its holders disagree; it would own itself, or be more levels than there may be; a company that works buys no holding, but what is under it; the company is still
  * valued for its idea, or its shares are locked, and only a person holds it; it is no holding, or there it would have to be a company that works; it has paid a dividend, or named a price, too little ago; its board, or its other holders, must say yes and have been
  * asked; there is nobody else in it; and what there is to be listed: too young, with too few companies, too small, too many listed in line.
  */
-export type OwnBlock = 'circle' | 'tooManyLevels' | 'stillAnIdea' | 'ownShares';
+export type OwnBlock = 'circle' | 'tooManyLevels' | 'stillAnIdea' | 'ownShares' | 'worksItself';
 export type ListBlock = 'tooYoung' | 'tooFewCompanies' | 'tooSmall' | 'tooManyListed' | 'listedLately';
 export type HoldingBlock = OwnBlock | ListBlock | 'notInCharge' | 'groupBlocked' | 'notAHolding' | 'isHolding' | 'paidLately' | 'namedLately' | 'nobodyElse';
 export const HOLDING_BLOCKS: readonly HoldingBlock[] = [
-  'circle', 'tooManyLevels', 'stillAnIdea', 'ownShares', 'tooYoung', 'tooFewCompanies', 'tooSmall', 'tooManyListed', 'listedLately', 'notInCharge', 'groupBlocked', 'notAHolding', 'isHolding', 'paidLately',
+  'circle', 'tooManyLevels', 'stillAnIdea', 'ownShares', 'worksItself', 'tooYoung', 'tooFewCompanies', 'tooSmall', 'tooManyListed', 'listedLately', 'notInCharge', 'groupBlocked', 'notAHolding', 'isHolding', 'paidLately',
   'namedLately', 'nobodyElse',
 ];
 

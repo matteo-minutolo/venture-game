@@ -7,6 +7,7 @@ export const holdingBlocks: Record<HoldingBlock, string> = {
   tooManyLevels: 'Ci sono già troppe holding una sopra l’altra: più di così non si può.',
   stillAnIdea: 'È ancora un’idea: finché non cresce la può possedere solo una persona o un investitore.',
   ownShares: 'Una società non può comprare le proprie quote.',
+  worksItself: 'Un’azienda che lavora non può possedere una holding: può comprare le aziende che ci stanno sotto.',
   tooYoung: 'Questa holding è troppo giovane per la borsa.',
   tooFewCompanies: 'Questa holding possiede troppo poche aziende per la borsa.',
   tooSmall: 'Quello che possiede questa holding vale ancora troppo poco per la borsa.',

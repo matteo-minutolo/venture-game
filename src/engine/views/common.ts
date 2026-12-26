@@ -3,7 +3,7 @@ import { isoFromDay, yearsBetween } from '../calendar';
 import { companiesOf, stake } from '../captable';
 import { mostToSubscribe } from '../inside';
 import type { TradesOnceLeft } from '../inside';
-import { estimate, eyesOn, growthTrend, middle } from '../knowledge';
+import { estimate, eyesOn, growthTrend, middle, worthEstimate } from '../knowledge';
 import { personName } from '../people';
 import { waitMarks } from '../player';
 import { lockedShares, playerEscrow, playerOf } from '../playerBooks';
@@ -39,7 +39,7 @@ export function acquirerOf(w: World, id: unknown): AcquirerView | null {
 
 /** What the shares of a company count for in what the observer owns: what they think those would go for, rounded outwards. */
 export function holdingValue(w: World, obs: Id, c: Company): Estimate {
-  const { low, high, exact } = estimate(w, obs, c, 'valuation');
+  const { low, high, exact } = worthEstimate(w, obs, obs, c);
   const part = (total: number) => mulDiv(total, c.shares[obs] ?? 0, c.sharesOutstanding);
   const top = part(high);
   return { low: part(low).quotient, high: top.quotient + (top.remainder > 0 ? 1 : 0), exact };

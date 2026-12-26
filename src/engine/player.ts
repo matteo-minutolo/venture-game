@@ -23,7 +23,7 @@ import { isByIdea } from './ideaWorth';
 import { mayTrade, mostToSubscribe } from './inside';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
 import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
-import { seesFromWithin } from './knowledge';
+import { middle, seesFromWithin, worthEstimate } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { tradeListed } from './listed';
 import { attach, count, isMuchMoney, marksOf, movedBy } from './marks';
@@ -435,7 +435,7 @@ export function stepPlayerDay(w: World): void {
 function believedNetWorth(w: World, player: Id): Cents {
   return companiesOf(w, player).reduce((sum, companyId) => {
     const c = companyOf(w, companyId);
-    const value = Math.round(aiEstimateValue(w, player, companyId));
+    const value = Math.round(middle(worthEstimate(w, player, player, c)));
     return sum + mulDiv(value, c.shares[player]!, c.sharesOutstanding).quotient;
   }, balance(w, player) + playerEscrow(w));
 }

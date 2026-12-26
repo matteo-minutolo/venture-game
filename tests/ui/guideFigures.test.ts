@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { minCapital } from '../../src/engine/founding';
 import { URGENT_RUNWAY_MONTHS } from '../../src/engine/mandate';
+import { MOST_MONTHS_BELOW } from '../../src/engine/rounds';
 import founder from '../../src/datapacks/fittizio-it/founder.json';
 import params from '../../src/datapacks/fittizio-it/params.json';
 import { career } from '../../src/i18n/career';
+import { founding } from '../../src/i18n/founding';
 import { fmtMoney } from '../../src/i18n/format';
 import { it } from '../../src/i18n/it';
 import { withPlayer } from '../engine/helpers';
@@ -32,6 +34,11 @@ describe('the figures of who founds, in the guide', () => {
   test('what it takes to hire', () => {
     expect(guide).toContain(`soldi per ${WORDS[params.team.hireMinRunwayMonths]} mesi`);
   });
+});
+
+test('how long a company may stay below zero', () => {
+  const months = `dopo ${WORDS[MOST_MONTHS_BELOW]} mesi sotto zero fallisce comunque`;
+  for (const text of [founding.red.grace, guide, decisions]) expect(text).toContain(months);
 });
 
 test('the months of money below which time stops, wherever they are said', () => {

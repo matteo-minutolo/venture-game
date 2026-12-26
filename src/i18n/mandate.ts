@@ -30,7 +30,7 @@ const blockOf: Partial<Record<Power, Partial<Record<PowerBlock, string>>>> = {
   course: { cooldown: 'La rotta è stata scelta da poco, o ti hanno detto di no da poco: riprova più avanti.' },
   round: {
     pending: 'C’è già un aumento di capitale in corso, oppure i soci stanno decidendo una vendita o la borsa.',
-    cooldown: 'L’ultimo aumento di capitale non è andato in porto da poco: riprova più avanti.',
+    cooldown: 'L’ultimo aumento di capitale è stato respinto o non ha trovato abbastanza soldi: si può riprovare dopo tre mesi.',
     notReady: 'Per ora nessun investitore metterebbe soldi in questa azienda: riprova più avanti.',
   },
   dividend: {

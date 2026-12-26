@@ -30,6 +30,7 @@ Che cosa provare è in `docs/come-provare.md`.
 - **La scheda del voto dice che cosa perdi**: il prezzo, la parte che va a chi investe, la tua parte dopo, e se non hai più la maggioranza. [R154]
 - **Un'azienda che fondi non chiede capitale da sola** finché non lo decidi tu, con la casella sotto **Chiedi capitale**. [R154]
 - **Quando la cassa va sotto zero il tempo si ferma.** L'avviso dice quanto manca e in che giorno l'azienda fallisce. [R154]
+- **Un voto può rimandare il fallimento una volta sola**: dopo sei mesi sotto zero fallisce comunque. Se il voto dice di no, passano tre mesi prima di poter chiedere ancora capitale. Vale per le aziende che guidi, che hai fondato o di cui hai più di un terzo. [R157]
 - **Se nessuno mette altri soldi, l'azienda fallisce**: il tempo si ferma e leggi quanto hai perso. Vale anche se la guida un altro. [R154]
 
 ### Chi comanda

@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
-import type { JobOffer, LeaveHow, LostWhy, MotionKind, PurchaseEnd, PurchaseWhy, Round } from '../../engine/types';
+import type { JobOffer, LeaveHow, LostWhy, MotionKind, NotOpened, PurchaseEnd, PurchaseWhy, Round } from '../../engine/types';
 import type { SectorPhase } from '../../engine/types';
 import type { NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNames, fmtNumber, fmtShares } from '../../i18n/format';
@@ -43,7 +43,7 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
   if (kind === 'bankrupt' && data.mine !== undefined) return failedText({ founded: data.mine === 'founded', lost: Number(data.lost ?? 0) });
   if (kind === 'liquidated' && data.alone === 1) return it.news.closedByYou;
   // Not even opened, after it had been decided: nobody has been asked.
-  if (kind === 'roundFailed' && data.why !== undefined) return (it.news.notOpened as Record<string, string>)[data.why as string];
+  if (kind === 'roundFailed' && data.why !== undefined) return it.news.notOpened[data.why as NotOpened];
   if (kind === 'shortOfCash' && data.belowZero === 1) return founding.shortOfCash.red;
   if (kind === 'shortOfCash') {
     const [founder, yourVote, nobody] = [data.founder, data.yourVote, data.nobody].map((is) => (is === 1 ? true as const : undefined));

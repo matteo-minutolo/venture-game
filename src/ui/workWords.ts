@@ -21,8 +21,8 @@ export const purchaseWhy = (why: PurchaseWhy | null): string => (why === null ? 
 
 /** What it takes to have the cash of a company above zero again, and when it fails otherwise. */
 export function redText({ missing, failsIso }: NonNullable<CashAlert['red']>): string {
-  const { back, backUnknown, fails } = founding.red;
-  return `${missing === null ? backUnknown : fill(back, { amount: fmtExactMoney(missing) })} ${fill(fails, { date: fmtDate(failsIso) })}`;
+  const { back, backUnknown, fails, grace } = founding.red;
+  return `${missing === null ? backUnknown : fill(back, { amount: fmtExactMoney(missing) })} ${fill(fails, { date: fmtDate(failsIso) })} ${grace}`;
 }
 
 /** That a company they founded, or had more than half of, is no more, and what it cost them. */

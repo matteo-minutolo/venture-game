@@ -106,6 +106,8 @@ export const founding = {
     back: 'Per tornare sopra zero servono {amount}.',
     backUnknown: 'Servono soldi per tornare sopra zero.',
     fails: 'Se nessuno li mette, il {date} fallisce.',
+    /** What may put that day off, and for how long. */
+    grace: 'Un voto su un aumento di capitale può rimandare quel giorno, ma una volta sola: dopo sei mesi sotto zero fallisce comunque.',
     notEnough: '{amount}: non bastano. Per tornare sopra zero servono {missing}.',
     justBack: '{amount}: la cassa torna sopra zero, ma basta per {time}.',
     stillFails: 'Con questi soldi la cassa resta sotto zero, e l’azienda può fallire lo stesso il {date}.',

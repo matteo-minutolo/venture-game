@@ -4,7 +4,7 @@
  */
 import type { CompanySort, SizeClass } from '../engine/viewTypes';
 import type {
-  Course, ErrorCode, ExecArea, MotionKind, NewsKind, PlayerSetup, ProposableKind, ProposalBlock, RoleKind, Round,
+  Course, ErrorCode, ExecArea, MotionKind, NewsKind, NotOpened, PlayerSetup, ProposableKind, ProposalBlock, RoleKind, Round,
   SeatKind, Stage, Tombstone, SectorPhase, Trend,
 } from '../engine/types';
 import { career } from './career';
@@ -1860,7 +1860,7 @@ export const it = {
       closing: '{company} non apre l’aumento di capitale: i soci stanno votando se chiudere l’azienda.',
       price: '{company} non apre l’aumento di capitale: oggi gli investitori non pagherebbero più il prezzo deciso. Puoi chiederlo subito a un altro prezzo.',
       shares: '{company} non apre l’aumento di capitale: nel frattempo il numero delle azioni è cambiato, e chi investe avrebbe avuto una parte diversa. Puoi chiederlo di nuovo.',
-    },
+    } satisfies Record<NotOpened, string>,
     shortOfCashAlone: '{company} ha soldi per meno di sei mesi: cercherà capitale da sola.',
     /** How a purchase ended that the player had asked for or knew of, by who and why. */
     purchase: {

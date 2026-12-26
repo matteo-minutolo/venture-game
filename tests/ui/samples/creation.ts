@@ -20,6 +20,6 @@ export const PREVIEW: CharacterPreview = {
 /** One of each. */
 export const PROBLEMS: CreationProblem[] = [
   { why: 'name' }, { why: 'sex' }, { why: 'place' }, { why: 'look' }, { why: 'age', least: 18, most: 70 }, { why: 'tooYoung', level: 'top', minAge: 25 },
-  { why: 'cannotPay', level: 'top', cost: 100_000_00, cash: 50_000_00 }, { why: 'trade' }, { why: 'howManyTraits', least: 2, most: 4 },
+  { why: 'cannotPay', level: 'top', cost: 150_000_00, cash: 50_000_00 }, { why: 'trade' }, { why: 'howManyTraits', least: 2, most: 4 },
   { why: 'opposites', traits: ['prudente', 'temerario'] }, { why: 'trait', id: 'temprato' },
 ];

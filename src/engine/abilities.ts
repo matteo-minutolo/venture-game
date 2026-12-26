@@ -169,14 +169,17 @@ export interface ChosenOrigin {
 
 /**
  * The five abilities of a player so made on their first day, in the order of `ABILITIES` and as they are written: of no world and
- * without a draw, so that what is shown while choosing is what there will be. Without a trade, what `startCareer` writes of them.
+ * without a draw, so that what is shown while choosing is what there will be. Without a trade, what `startCareer` writes of them, but
+ * for the way ahead of who begins younger or older (`CreationParams.byAge` and `leftByAge`).
  */
-export function chosenAbilities({ abilities }: Params, catalogue: readonly TraitDef[], who: ChosenOrigin): Abilities[] {
+export function chosenAbilities({ abilities, creation: { byAge, leftByAge } }: Params, catalogue: readonly TraitDef[], who: ChosenOrigin): Abilities[] {
   return ABILITIES.map((ability, index) => {
     const born = withinRange(abilities, abilities.birth.mean + schoolPart(abilities, who.schooling, ability) + abilities.player.talent
       + pullOf(catalogue, who.traits, index) + (ability === who.trade ? who.tradeStars / STARS : 0));
-    const { now, max } = atThatAge(abilities, who.schooling, index, born, who.age);
-    return { now: inTenThousandths(now), max: inTenThousandths(max) };
+    const { now, max } = atThatAge({ ...abilities, byAge }, who.schooling, index, born, who.age);
+    // The way still ahead of whoever begins at that age.
+    const upTo = Math.min(abilities.birth.range[1], now + (max - now) * atAge(leftByAge, who.age));
+    return { now: inTenThousandths(now), max: inTenThousandths(upTo) };
   });
 }
 

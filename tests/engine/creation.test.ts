@@ -80,7 +80,7 @@ describe('what may not be', () => {
     ['a degree at 22', setupOf({}, { age: 22 }), [{ why: 'tooYoung', level: 'degree', minAge: 23 }]],
     ['the best school at 24', setupOf({ schooling: { level: 'top', field: 'lead' } }, { age: 24 }), [{ why: 'tooYoung', level: 'top', minAge: 25 }]],
     ['studies the family cannot pay', setupOf({ family: 'unknown', schooling: { level: 'top', field: 'lead' } }),
-      [{ why: 'cannotPay', level: 'top', cost: 100_000_00, cash: 50_000_00 }]],
+      [{ why: 'cannotPay', level: 'top', cost: 150_000_00, cash: 50_000_00 }]],
     ['one trait', setupOf({ traits: ['leale'] }), [{ why: 'howManyTraits', least: 2, most: 4 }]],
     ['five traits', setupOf({ traits: ['leale', 'prudente', 'paziente', 'generoso', 'creativo'] }), [{ why: 'howManyTraits', least: 2, most: 4 }]],
     ['opposites', setupOf({ traits: ['leale', 'spregiudicato', 'creativo'] }), [{ why: 'opposites', traits: ['leale', 'spregiudicato'] }]],
@@ -203,6 +203,22 @@ describe('what each choice is worth', () => {
     expect(better.upTo - plain.upTo).toBeGreaterThanOrEqual(1);
   });
 
+  it('who begins later can do more today, and has less way ahead: nobody gets the years for nothing', () => {
+    const at = (age: number) => {
+      const all = born(setupOf({ traits: ['carismatico', 'studioso'] }, { age })).me.abilities!;
+      return ABILITIES.map((_, i) => ({ now: all[i]!, max: all[ABILITIES.length + i]! }));
+    };
+    const ages = [25, 35, 45, 55, 65].map(at);
+    for (const i of ABILITIES.keys()) {
+      for (const [k, older] of ages.slice(1).entries()) {
+        const younger = ages[k]!;
+        expect(older[i]!.now).toBeGreaterThanOrEqual(younger[i]!.now);
+        expect(older[i]!.max - older[i]!.now).toBeLessThan(0.9 * (younger[i]!.max - younger[i]!.now));
+        expect(older[i]!.max).toBeLessThan(younger[i]!.max);
+      }
+    }
+  });
+
   it('a family is a small advantage in what one can do: half a star at most, today and as far as they may go', () => {
     const exact = (family: FamilyKind, trade: Ability | null, age: number) => born(setupOf({ family, trade }, { age })).me.abilities!.map((x) => 4 * x);
     for (const age of [23, 35, 60]) {
@@ -226,7 +242,7 @@ describe('what each choice is worth', () => {
 
   it('studies are paid with the money of the family', () => {
     const { w, me } = born(setupOf({ schooling: { level: 'top', field: 'lead' } }));
-    expect(balance(w, me.id)).toBe(400_000_00);
+    expect(balance(w, me.id)).toBe(350_000_00);
   });
 });
 
@@ -235,7 +251,8 @@ describe('how easy it is', () => {
 
   it('more of a family, of studies or of years is never said to be harder', () => {
     const rising = (all: number[]) => all.forEach((x, i) => expect(x).toBeGreaterThanOrEqual(all[i - 1] ?? -Infinity));
-    rising(FAMILY_KINDS.map((family) => points({ family, trade: family === 'business' ? 'lead' : null })));
+    // A trade in the family is worth less than money put aside.
+    rising((['unknown', 'business', 'comfortable', 'famous'] as const).map((family) => points({ family, trade: family === 'business' ? 'lead' : null })));
     rising(SCHOOL_LEVELS.map((level) => points({ schooling: { level, field: 'lead' } })));
     rising([18, 25, 35, 45, 60, 70].map((age) => points({}, age)));
     expect(points({}, 45)).toBeGreaterThan(points({}, 23));
@@ -254,8 +271,8 @@ describe('how easy it is', () => {
 
   it('says so in a word, for the ready starts too', () => {
     for (const age of [18, 25, PLAYER.age]) expect(STARTS.map((start) => preview({ ...PLAYER, start, age }).difficulty)).toEqual(['hard', 'normal', 'easy']);
-    // Whoever has nothing but the experience of a lifetime does not begin from the bottom.
-    expect(preview({ ...PLAYER, start: 'modest', age: 60 }).difficulty).toBe('normal');
+    // Years alone do not make it easy: they are paid for with the way ahead.
+    expect(preview({ ...PLAYER, start: 'modest', age: 60 }).difficulty).toBe('hard');
   });
 });
 

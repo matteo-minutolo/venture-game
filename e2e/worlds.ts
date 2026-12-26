@@ -257,8 +257,9 @@ export const WORLDS: Record<string, () => World> = {
   /** 20% of a company whose board, where the player sits, has just approved a capital increase: the round opens tomorrow. */
   approved() {
     const { w, player, privates } = firstDay();
-    // Nobody bids for the player's shares meanwhile: only the round stops time here.
+    // Nobody bids for the player's shares or offers them a post meanwhile: only the round stops time here.
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
+    w.pack.params.jobs.offersPerYear = 0;
     const c = privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.2))!;
     const { id } = openMotion(w, c.id, 'capitalIncrease', null, { targetAmount: 2_000_000_00 });
     for (const { voterId } of votersOf(w, w.motions[id]!)) {
@@ -548,7 +549,7 @@ export const WORLDS: Record<string, () => World> = {
     const { w, player } = firstDay();
     neverStop(w);
     // Few votes are so close: it was found by trying them all. If the numbers of the world change, another is to be found (the test says so).
-    const c = w.companies[9265]!;
+    const c = w.companies[1577]!;
     let wanted = Math.ceil(c.sharesOutstanding * 0.35);
     for (const { holderId, shares } of holdersOf(w, c.id)) {
       const gives = Math.min(wanted, Math.floor(shares * 0.6));

@@ -109,14 +109,14 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
     await openWorld(page, 'friendVotes');
     await go(page, /^Decisioni/);
     const before = page.getByTestId('leanings');
-    await expect(before).toContainText('Cinzia Verga potrebbe votare a tuo favore: ');
+    await expect(before).toContainText('Daria Mariani potrebbe votare a tuo favore: ');
     await expect(before).toContainText('Non è una promessa');
     const recent = page.getByTestId('recent-motion');
     await runTill(page, async () => (await recent.count()) > 0, '2');
-    await expect(recent.getByTestId('person-said')).toContainText('Cinzia Verga ha votato a tuo favore: ');
+    await expect(recent.getByTestId('person-said')).toContainText('Daria Mariani ha votato a tuo favore: ');
     await expect(before).toHaveCount(0);
     await go(page, /^Panoramica/);
-    await expect(page.getByTestId('person-said').first()).toContainText('Cinzia Verga ha votato a tuo favore: ');
+    await expect(page.getByTestId('person-said').first()).toContainText('Daria Mariani ha votato a tuo favore: ');
     // Why, where all of it is said.
     await page.getByTestId('person-said').first().getByRole('link').click();
     await expect(page.getByTestId('person-opinion')).toContainText('Hai messo soldi nella sua azienda quando servivano');

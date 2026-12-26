@@ -261,11 +261,12 @@ describe('what traits do to abilities, in place of a gift nobody could see', () 
 
   it('those of a character of the player come from their choices alone, and are the same in every world', () => {
     const { params, traits: catalogue } = pack;
-    const choice = { age: 30, schooling: { level: 'degree', field: 'finance' }, traits: ['analitico', 'schietto'], trade: null, tradeStars: 0 } as const;
+    // At 35 a character begins as everybody else of that age; younger or older the way ahead of them is another (creation.test.ts).
+    const choice = { age: 35, schooling: { level: 'degree', field: 'finance' }, traits: ['analitico', 'schietto'], trade: null, tradeStars: 0 } as const;
     const all = chosenAbilities(params, catalogue, choice);
     for (const seed of [1, 2]) {
       const w = mkWorld(seed);
-      const p = somebody(w, 30);
+      const p = somebody(w, 35);
       Object.assign(p, { isPlayer: true, schooling: choice.schooling, traits: [...choice.traits] });
       startCareer(w, p.id);
       expect(p.abilities).toEqual([...all.map(({ now }) => now), ...all.map(({ max }) => max)]);

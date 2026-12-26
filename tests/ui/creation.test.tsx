@@ -116,7 +116,7 @@ describe('the five steps', () => {
     goTo(5);
     const story = text(screen.getByTestId('story'));
     expect(story).toContain('impari presto a far funzionare le cose');
-    expect(story).toContain('Oggi hai 44 anni e € 200.000 per cominciare.');
+    expect(story).toContain('Oggi hai 44 anni e € 150.000 per cominciare.');
     expect(story).not.toMatch(/[{}]|undefined/);
     press(t.begin);
     expect(onStart).toHaveBeenCalledExactlyOnceWith({
@@ -270,7 +270,7 @@ describe('what is refused says why', () => {
     goTo(1);
     write('Età', '30');
     goTo(3);
-    expect(text(screen.getByTestId('school-top'))).toContain('Costa € 100.000, più di quello che ha la famiglia (€ 50.000)');
+    expect(text(screen.getByTestId('school-top'))).toContain('Costa € 150.000, più di quello che ha la famiglia (€ 50.000)');
   });
 
   test('every problem there may be has its words, with nothing left to fill in', () => {

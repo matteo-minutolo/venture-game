@@ -4,6 +4,7 @@ import { averageGifts, bornPotential, ownStudies, startCareer } from '../../src/
 import { addMonths, yearsBetween, ymd } from '../../src/engine/calendar';
 import { adoptable, adoptionBlock, bearChild, bornOf, childBlock, childrenCostM, formTrait, stepChildrenMonth } from '../../src/engine/children';
 import { setExtra } from '../../src/engine/columns';
+import { gesturesFor } from '../../src/engine/gestures';
 import { beginWedding, endWedding, familyAsks } from '../../src/engine/household';
 import { checkInvariants } from '../../src/engine/invariants';
 import { isMinor, kinOf, minorsOf } from '../../src/engine/kin';
@@ -599,8 +600,10 @@ describe('a family is nobody else\'s business', () => {
       expect(isMinor(w, id)).toBe(true);
       expect(w.persons[id]!.deathDay).toBeNull();
       expect(w.talent).not.toContain(id);
-      expect([w.roles[id], w.investorProfiles[id], w.holdings[id], w.careers[id], w.player!.met[id]]).toEqual([undefined, undefined, undefined, undefined, undefined]);
-      const named = JSON.stringify([w.companies, w.rounds, w.motions, w.player!.lifeCards, w.player!.jobOffers, w.bonds]);
+      expect([w.roles[id], w.investorProfiles[id], w.holdings[id], w.careers[id]]).toEqual([undefined, undefined, undefined, undefined]);
+      // A card may be about them, and they keep in mind what the player did: that is all they are known for, and nothing is asked of them.
+      expect(gesturesFor(w, id)).toEqual([]);
+      const named = JSON.stringify([w.companies, w.rounds, w.motions, w.player!.jobOffers]);
       expect(named).not.toContain(String(id));
     }
     expect(minorsOf(w)).toEqual([id]);

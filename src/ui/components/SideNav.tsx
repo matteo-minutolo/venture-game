@@ -1,4 +1,5 @@
 import { fmtNumber } from '../../i18n/format';
+import { familyPage } from '../../i18n/familyPage';
 import { it } from '../../i18n/it';
 import { useStore } from '../store';
 import type { Screen } from '../store';
@@ -7,7 +8,7 @@ import { SaveStatus } from './SaveStatus';
 
 /** Screens to come later are left out, not shown as disabled. */
 const PLAYER_ENTRIES = [
-  'overview', 'portfolio', 'market', 'sectors', 'deals', 'decisions', 'news', 'rankings', 'character', 'career', 'people', 'games',
+  'overview', 'portfolio', 'market', 'sectors', 'deals', 'decisions', 'news', 'rankings', 'character', 'family', 'career', 'people', 'games',
 ] as const satisfies readonly Screen[];
 /** Who only watches has no affairs of their own. */
 const OBSERVER_ENTRIES = ['market', 'sectors', 'news', 'rankings', 'games'] as const satisfies readonly Screen[];
@@ -17,8 +18,9 @@ export function SideNav() {
   const gameName = useStore((s) => s.gameName);
   const hasPlayer = useStore((s) => s.hasPlayer);
   const offers = useStore((s) => s.header?.pendingOfferIds.length ?? 0);
-  // The count of all that waits has the offers too: they are answered in the career.
-  const pending = useStore((s) => s.header?.pendingDecisions ?? 0) - offers;
+  const family = useStore((s) => s.header?.pendingFamily ?? 0);
+  // The count of all that waits has these too: they are answered in the career, and at home.
+  const pending = useStore((s) => s.header?.pendingDecisions ?? 0) - offers - family;
   const bids = useStore((s) => s.header?.pendingBidIds.length ?? 0);
   return (
     <nav className="side" aria-label={it.nav.label}>
@@ -44,6 +46,11 @@ export function SideNav() {
               {entry === 'deals' && bids > 0 && (
                 <span className="badge num" title={it.nav.bids}>
                   {fmtNumber(bids)}
+                </span>
+              )}
+              {entry === 'family' && family > 0 && (
+                <span className="badge num" title={familyPage.badge}>
+                  {fmtNumber(family)}
                 </span>
               )}
               {entry === 'career' && offers > 0 && (

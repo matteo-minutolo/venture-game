@@ -14,6 +14,10 @@ import { EXEC_AREAS } from '../src/engine/pay';
 import { note, setTie, tieWith } from '../src/engine/bonds';
 import { gesturesFor } from '../src/engine/gestures';
 import { isFounder } from '../src/engine/captable';
+import { beginWedding } from '../src/engine/household';
+import { kinOf } from '../src/engine/kin';
+import { bringKin } from '../src/engine/people';
+import { broughtUpFrom } from '../src/engine/schooling';
 import { meet } from '../src/engine/careers';
 import { discover } from '../src/engine/traits';
 import { addWorkNews, newWorkId } from '../src/engine/workIds';
@@ -190,6 +194,33 @@ function withLife(defId: string, about: 'friend' | 'rival' | null): World {
   const loan = newWorkId(w);
   me.lifeLoans[loan] = { id: loan, defId: 'prestitoAmico', option: 1, personId: friend, companyId: null, sum: 3_200_00, openedDay: w.day, endDay: w.day + 300 };
   me.lifeBusy = [{ points: 5, until: w.day + 25, defId: null, personId: friend }];
+  return w;
+}
+
+/** At home: married for some years, a boy of sixteen, a girl who changes school, somebody just born, and the other seriously ill; a brother with a child elsewhere. */
+function atHome(): World {
+  const { w, player } = firstDay();
+  neverStop(w);
+  const me = w.persons[player]!, { familyId, lastName } = me;
+  const daysAgo = (years: number) => w.day - Math.round(years * 365.2425);
+  const spouse = bringKin(w, { firstName: 'Elio', lastName: 'Neri', sex: 'm', birthDay: daysAgo(38), familyId: null }).id;
+  beginWedding(w, player, spouse, { jointWorth: 0, warmth: 55 });
+  me.wed!.day = daysAgo(9);
+  w.persons[spouse]!.wed!.day = daysAgo(9);
+  const born = (firstName: string, sex: 'm' | 'f', years: number, parents: Id[]) => {
+    const { id } = bringKin(w, { firstName, lastName, sex, birthDay: daysAgo(years), familyId, kin: { parents, partners: [], children: [] } });
+    for (const parent of parents) setExtra(w.persons[parent]!, 'kin', { ...kinOf(w, parent), children: [...kinOf(w, parent).children, id] });
+    return id;
+  };
+  for (const [name, sex, years] of [['Leo', 'm', 16], ['Nina', 'f', 11], ['Zoe', 'f', 0.05]] as const) {
+    const id = born(name, sex, years, [player, spouse]);
+    const upbringing = broughtUpFrom(w, w.persons[id]!.birthDay);
+    delete upbringing.asks;
+    setExtra(w.persons[id]!, 'upbringing', { ...upbringing, ...(years !== 0.05 && { named: true }), ...(name === 'Nina' && { asks: w.day }) });
+  }
+  const brother = born('Aldo', 'm', 39, kinOf(w, player).parents);
+  born('Ada', 'f', 6, [brother]);
+  setExtra(w.persons[spouse]!, 'ills', [{ id: 'serious', since: w.day, until: w.day + 400, care: 0 }]);
   return w;
 }
 
@@ -540,6 +571,8 @@ export const WORLDS: Record<string, () => World> = {
   life() {
     return withLife('prestitoAmico', 'friend');
   },
+  /** With a family of their own, where some things wait for a choice. */
+  family: atHome,
   /** The same with something about nobody else, and with something about who cannot stand them. */
   lifeAlone() {
     return withLife('compagniDiScuola', null);

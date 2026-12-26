@@ -71,7 +71,7 @@ class Forms {
 /** `rough` leaves out folds and hollows, for pictures too small to show them. */
 export function headField(f: Form, rough = false): Field {
   const { temple, cheek, jaw, chinY, chinW, chinOut, fat, gaunt, brow, eyeX, eyeZ, noseY, noseOut, noseW, bridge, hump, tipR, mouthY, mouthW, lipUp, lipDown, lipOut, old, sag, smile, wry, gap } = f;
-  const gonY = f.gonion, chinR = 1.35;
+  const gonY = f.gonion, chinR = 1.35, low = f.low ?? 1;
   const fold = f.fold, bags = f.bags, wings = noseW - 0.62;
   const lidSoft = 0.5 + 0.5 * f.young, shallow = 0.3 * f.young + 0.12 * (1 - f.male);
   const lipTop = mouthY - lipUp * 0.5 - 0.02 - 0.4 * gap, lipLow = mouthY + lipDown * 0.5 + 0.03 + 0.6 * gap, lipEnd = mouthW - 0.35;
@@ -79,14 +79,14 @@ export function headField(f: Form, rough = false): Field {
   // The forehead, over the skull.
   forms.egg(0, -4.6, 3.6, temple - 1.05, 4.7, 5.35, 1.5);
   // The face below the eyes, and the jaw from under the ear to the chin.
-  forms.egg(0, 2.6, 2.6, cheek - 1.15, 7.4, 6.35, 1.6);
+  forms.egg(0, 2.6 * low, 2.6, cheek - 1.15, 7.4 * low, 6.35, 1.6);
   forms.rod(jaw - 1.3, gonY, 0.9, chinW, chinY - chinR, 7.25, 1.35, chinR, 2.6);
   forms.rod(cheek - 1.35, 1.2, 0.2, jaw - 1.35, gonY - 0.4, 0.8, 1.25, 1.25, 3);
   forms.egg(0, chinY - 1.35, 7.35 + chinOut, chinW + 0.7, 1.35, 1.65, 1.3);
   forms.op(FRONT);
   // Cheekbones, and what covers them; the round of the teeth.
-  forms.egg(cheek - 2.45, 2.5, 5.0, 1.9, 1.5, 2.3, 1.7);
-  forms.egg(3.05, 4.5 + sag, 5.8, 1.9 + 0.65 * fat, 2.3, 1.95 + 0.5 * fat, 1.8);
+  forms.egg(cheek - 2.45, 2.5 * low, 5.0, 1.9, 1.5, 2.3, 1.7);
+  forms.egg(3.05, 4.5 * low + sag, 5.8, 1.9 + 0.65 * fat, 2.3, 1.95 + 0.5 * fat, 1.8);
   if (!rough) forms.egg(0, mouthY - 0.2, 6.7, 2.9, 2.5, 2.75, 1.5);
   forms.zone(-4.9, 3.4, 7.4, () => {
     // The brow, then the hollow where the eye lies, then the ball under its lids.

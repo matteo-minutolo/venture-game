@@ -4,6 +4,7 @@
  */
 import { GENES, readLook } from '../engine/looks';
 import type { GeneId, Look } from '../engine/looks';
+import { asChild, grownMan, OF_AGE } from './child';
 
 export type Sex = 'm' | 'f';
 
@@ -19,11 +20,13 @@ export interface Form {
   /** What the years write: how far the cheeks have slid, the folds, the bags, the slack of the jaw. */
   sag: number; fold: number; marionette: number; bags: number; tear: number; jowl: number; frown: number;
   neckR: number;
+  /** Only of who is not grown yet: how much shorter the face is under the eyes than it will be. */
+  low?: number;
 }
 
 export interface Anatomy {
   sex: Sex;
-  /** 20 to 95, in steps of five years: a face does not change at every birthday. */
+  /** 20 to 95, in steps of five years: a face does not change at every birthday. Under eighteen, their years. */
   age: number;
   /** 0 until thirty-five, three tenths at forty-five, two thirds at sixty-five, 1 at ninety. */
   old: number;
@@ -57,6 +60,8 @@ export interface Anatomy {
   glasses: boolean;
   /** For the clothes, in units of ten centimetres or so. */
   neck: number; shoulders: number;
+  /** Only of who is under eighteen: how far they are from grown, 1 at birth. */
+  child?: number;
 }
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
@@ -99,10 +104,11 @@ export function anatomyOf(look: Look, sex: Sex, years: number, expression: Expre
   });
   // Dark skin and coiled hair often go together, not always.
   if (gene.skin >= 7 && gene.hairKind % 2 === 1) gene.hairKind = 4;
+  const isChild = Number.isFinite(years) && Math.floor(years) < OF_AGE, exact = Math.max(0, Math.floor(years));
   const age = clamp(Math.round((Number.isFinite(years) ? years : 40) / 5) * 5, 20, 95);
   const old = clamp((age - 33) / 58) ** 0.75, young = 1 - smoothstep(20, 42, age);
   const draw = drawsOf(seed);
-  const m = sex === 'm' ? 1 : 0, f = 1 - m;
+  const m = sex === 'm' ? (isChild ? grownMan(exact) : 1) : 0, f = 1 - m;
   const { shape, jaw, cheekbones, eyeSize, eyeSlant, brows, noseLength, noseWidth, mouth, build } = part;
   const late = smoothstep(64, 92, age);
   const mid = smoothstep(33, 46, age) * (1 - smoothstep(50, 68, age));
@@ -148,7 +154,7 @@ export function anatomyOf(look: Look, sex: Sex, years: number, expression: Expre
     bags: 0.02 + 0.03 * middle + 0.06 * mid * (0.5 + draw('bags')) + 0.2 * smoothstep(0.1, 0.9, old) * (0.6 + 0.8 * draw('bags')), tear: 0.16 * old ** 1.5 + 0.045 * mid, jowl: 0.42 * smoothstep(0.3, 1, old) * (0.5 + fat) + 0.1 * filled, frown: 0.12 * smoothstep(0.2, 0.9, old) + 0.05 * mid + 0.05 * keen,
     neckR: 4.05 + 1.7 * m + 0.7 * (fat - 0.4) - 0.5 * late,
   };
-  return {
+  const grown: Anatomy = {
     warm, keen, smile, mirrored: draw('looks away') < 0.4,
     sex, age, old, young, mid, late, gene, part, draw, form,
     yaw: 0.16 + 0.4 * draw('yaw'), pitch: 0.12 * (draw('pitch') - 0.45), roll: 6 * (draw('roll') - 0.5),
@@ -165,4 +171,5 @@ export function anatomyOf(look: Look, sex: Sex, years: number, expression: Expre
     glasses: draw('glasses') < 0.16 || (age >= 45 && draw('glasses') < 0.42),
     neck: 0.34 + 0.13 * m + 0.07 * (fat - 0.4) - 0.03 * smoothstep(70, 92, age), shoulders: 1.66 + 0.24 * m + 0.22 * (fat - 0.4) - 0.08 * old,
   };
+  return isChild ? asChild(grown, exact) : grown;
 }

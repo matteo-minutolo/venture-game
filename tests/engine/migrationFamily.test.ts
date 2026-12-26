@@ -60,8 +60,8 @@ describe(V12, () => {
     expect(w.pack).toEqual({ ...pack, params: withFamilies(params), lifeEvents: [...pack.lifeEvents, ...FAMILY_CARDS_FOR_OLD_GAMES] });
   });
 
-  /** What the engine of version 12 (6e023b1) makes of its own save, with a player who works, founds and studies and to whom life brings what it does: with no reload and with one every 97 days. */
-  const EXPECTED = '291296a2b64a2688b8051b15790892f7c1c70785a710f68dd6c1c4c8be0d8075';
+  /** What the engine of version 12 (30ebb83, which has the whole of 3C and nothing of families) makes of its own save, with a player who works, founds and studies and to whom life brings what it does: with no reload and with one every 97 days. */
+  const EXPECTED = '972a5089e2100195aff2c3b94a24284c1231ff0014d091d53de8446e34059bc9';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V12), 800, reloadEvery, undefined, characterMovesOf);

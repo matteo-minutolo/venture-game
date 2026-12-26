@@ -81,12 +81,24 @@ describe('the card of a person', () => {
       'Entri fra i dirigenti di Bottega Nivale', 'Lasci il consiglio di Bottega Nivale', 'Compri le prime quote di Corsanti Tessuti', 'Vendi le ultime quote di Corsanti Tessuti',
       'Quadrivio entra in borsa', 'La tua fama arriva a 4 stelle', 'Quadrivio viene venduta', 'Seconda Bottega chiude',
       '«Una scuola vuole il tuo nome»', 'Nasce l’amicizia con Lia Sala', 'Comincia la rivalità con Bice Sala', 'Finisce la rivalità con Bice Sala', 'Impari il mestiere da Elio Neri', 'Insegni il mestiere a Gino Riva',
+      'Sposi Sara Conti', 'Diventi genitore di Tea Conti', 'Ti separi da Sara Conti', 'Affronti una malattia grave',
     ]) expect(times(text), text).toBe(1);
     const kinds = new Set([...WHOLE_LIFE.life, ...MY_WHOLE_LIFE.life].map(({ kind }) => kind));
-    expect(kinds.size).toBe(24);
+    expect(kinds.size).toBe(28);
     // Of who is not even remembered only the name is told.
     expect(within(part('person-story')).getByRole('link', { name: 'Lia Sala' }).getAttribute('href')).toBe('#/persona/301');
     expect(within(part('person-story')).queryByRole('link', { name: 'Gino Riva' })).toBeNull();
+  });
+
+  test('of a child tells no fame, posts, money or opinion; of a relative what they are to the player', () => {
+    show(personView({ id: 801, age: 0, relation: 'child', opinion: null, abilities: [] }));
+    expect(part('person-relation').textContent).toMatch(/^Per te: figli[oa]$/);
+    for (const id of ['person-fame', 'person-wealth', 'person-roles', 'person-owns', 'person-opinion']) expect(screen.queryByTestId(id), id).toBeNull();
+    expect(document.body.textContent).toContain('meno di un anno');
+    cleanup();
+    show(personView({ age: 62, relation: 'parent', opinion: null }));
+    expect(screen.queryByTestId('person-opinion')).toBeNull();
+    expect(screen.getByTestId('person-roles')).toBeTruthy();
   });
 
   test('counts one star as one', () => {

@@ -1,0 +1,307 @@
+// @vitest-environment jsdom
+/** The page of the family on its samples: the home, the tree and its arrows, and what leads there. */
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { Command } from '../../src/engine/types';
+import type { FamilyView } from '../../src/engine/viewTypes';
+import { relations } from '../../src/i18n/family';
+import { App } from '../../src/ui/App';
+import { joinBranches } from '../../src/ui/components/family/Tree';
+import { useStore } from '../../src/ui/store';
+import type { Params, Screen } from '../../src/ui/store';
+import { FakeWorker, HEADER, RULES, character, giveSize } from './helpers';
+import { ADOPTION, BRUNO, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FOUR_BY_SIX, LEO, NINA, PARTNERS, PLACES, TREE, treeOf } from './samples/family';
+
+const initial = useStore.getState();
+const ANNA = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
+const TODAY = { ...HEADER, dateIso: '2041-05-25', pendingFamily: 4, pendingDecisions: 4 };
+const quiet = (view: FamilyView): FamilyView => ({ ...view, asks: [] });
+
+beforeEach(() => {
+  FakeWorker.made = [];
+  FakeWorker.header = TODAY;
+  FakeWorker.answers = {
+    companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rankings: { rows: [], me: null, total: 0 }, rules: RULES, character: { ...character(), id: TREE.rootId, name: 'Anna Bruni', age: 45, choose: null }, portfolio: [],
+    overview: { netWorthSeries: [], pending: [], pendingRounds: [], news: [], warnings: [] }, deals: { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [], bids: [] }, faces: [], person: null,
+    family: FAMILY, tree: TREE, partners: PARTNERS, adoption: ADOPTION, places: PLACES,
+  };
+  giveSize(700);
+  vi.stubGlobal('Worker', FakeWorker);
+});
+afterEach(() => {
+  cleanup();
+  FakeWorker.header = HEADER;
+  vi.unstubAllGlobals();
+  useStore.setState(initial, true);
+});
+
+const settle = () => act(async () => new Promise((done) => setTimeout(done)));
+async function play(at: Screen = 'family', params?: Params) {
+  render(<App />);
+  await act(() => useStore.getState().startGame('Prova', 7, ANNA));
+  await act(async () => useStore.getState().go(at, params));
+  await settle();
+  return FakeWorker.made.at(-1)!;
+}
+const click = async (el: HTMLElement) => { await act(async () => fireEvent.click(el)); await settle(); };
+const commands = (w: FakeWorker) => w.posted.flatMap((m) => (m.t === 'command' ? [m.cmd] : []));
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const tab = (name: RegExp) => screen.getByRole('tab', { name });
+/** Presses it, and says yes to what it asks. */
+async function doIt(name: string | RegExp, confirm = 'Conferma') {
+  await click(button(name));
+  await click(within(screen.getByRole('dialog')).getByRole('button', { name: confirm }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+}
+
+describe('the home', () => {
+  test('shows who lives in it, and opens on who waits for an answer', async () => {
+    await play();
+    expect(screen.getByRole('heading', { name: 'Famiglia Bruni' })).toBeTruthy();
+    expect(screen.getAllByRole('tab').map((el) => el.querySelector('.family-frame-name')?.textContent ?? el.textContent)).toEqual(['Anna', 'Bruno', 'Leo', 'Nina', 'Zoe', 'Avere un figlio']);
+    expect(tab(/^Bruno/).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tabpanel').textContent).toContain('Tra voi c’è freddo.');
+    expect(within(screen.getByTestId('family-asks')).getAllByRole('listitem')).toHaveLength(FAMILY_ASKS.length);
+    expect(screen.queryByText(/in arrivo/i)).toBeNull();
+  });
+
+  test('is walked with the arrows, all around', async () => {
+    await play();
+    const press = async (key: string) => { await act(async () => fireEvent.keyDown(document.activeElement!, { key })); await settle(); return document.activeElement!.textContent; };
+    tab(/^Bruno/).focus();
+    expect(await press('ArrowRight')).toContain('Leo');
+    expect(await press('ArrowLeft')).toContain('Bruno');
+    expect(await press('End')).toBe('Avere un figlio');
+    expect(await press('ArrowRight')).toContain('Anna');
+    expect(screen.getByTestId('family-costs').textContent).toMatch(/In tutto€\s12\.300 al mese/);
+  });
+
+  test('leads from what waits to where it is answered', async () => {
+    const w = await play();
+    await click(button('Scegli la scuola'));
+    expect(tab(/^Nina/).getAttribute('aria-selected')).toBe('true');
+    await doIt('Scegli: Scuola pubblica');
+    await click(button('Scegli gli studi'));
+    await doIt(/^Scegli: laurea/);
+    await click(button('Scegli il nome'));
+    fireEvent.change(screen.getByLabelText('Come si chiama'), { target: { value: '  Ada   Maria ' } });
+    await doIt('Dai questo nome');
+    expect(commands(w)).toEqual<Command[]>([
+      { c: 'chooseSchool', personId: NINA.id, school: 'state', costY: 0 },
+      { c: 'chooseStudies', personId: LEO.id, level: 'degree', field: 'finance', cost: 0 },
+      { c: 'nameChild', personId: 3_000_000_007, firstName: 'Ada Maria' },
+    ]);
+  });
+
+  test('every gesture ends with a message, and those that may not be made say why', async () => {
+    FakeWorker.answers.family = quiet(FAMILY);
+    const w = await play();
+    const gestures = within(screen.getByTestId('family-gestures'));
+    expect(gestures.getByRole<HTMLButtonElement>('button', { name: 'Un viaggio' }).disabled).toBe(true);
+    expect(gestures.getByText('Per questo mese basta così.')).toBeTruthy();
+    await doIt('Una serata insieme');
+    expect(screen.getAllByRole('status').some((el) => el.textContent === 'Avete passato una serata insieme.')).toBe(true);
+    await doIt(/^Scegli: I migliori/);
+    expect(screen.getAllByRole('status').some((el) => el.textContent === 'Le cure sono cambiate.')).toBe(true);
+    expect(commands(w)).toEqual<Command[]>([{ c: 'court', gesture: 'evening', cost: 250_00 }, { c: 'chooseCare', personId: 3_000_000_002, care: 2, costM: 15_000_00 }]);
+  });
+
+  test('what care buys is said, of the player and of the others, and that it is chosen even to leave things as they are', async () => {
+    FakeWorker.answers.family = { ...FAMILY, asks: [{ kind: 'care', person: { id: TREE.rootId, firstName: 'Anna', lastName: 'Bruni', sex: 'f' }, sinceIso: '2041-05-01', untilIso: '2041-06-01', mine: true }] };
+    const w = await play();
+    expect(screen.getByTestId('family-asks').textContent).toContain('C’è da scegliere come curarti.');
+    const mine = screen.getByTestId('family-health').textContent!;
+    expect(mine).toContain('guarisci prima');
+    expect(mine).toContain('Guarisci prima anche se lavori meno');
+    expect(mine).toContain('Ti toglie 10 punti di attenzione');
+    // The one of today too, for it waits for an answer.
+    await doIt('Scegli: Specialisti');
+    expect(commands(w)).toEqual<Command[]>([{ c: 'chooseCare', personId: TREE.rootId, care: 1, costM: 3_000_00 }]);
+    await click(tab(/^Bruno/));
+    expect(screen.getByTestId('family-health').textContent).toContain('ma nessuna certezza');
+  });
+
+  test('of the last stretch nothing is sold, and who is ill elsewhere is told of', async () => {
+    const lia = { id: 77, firstName: 'Lia', lastName: 'Bruni', sex: 'f' } as const, one = { sinceIso: '2041-03-01', attention: 0, care: null, rest: null };
+    FakeWorker.answers.family = { ...quiet(FAMILY), health: [{ person: BRUNO, conditions: [{ ...one, condition: 'lastStretch' }] }, { person: lia, conditions: [{ ...one, condition: 'serious' }] }] };
+    await play();
+    expect(within(screen.getByTestId('family-health')).queryByRole('button')).toBeNull();
+    expect(screen.getByTestId('family-health').textContent).toContain('Non c’è più niente da comprare.');
+    await click(tab(/^Anna/));
+    expect(screen.getByTestId('family-apart').textContent).toContain('Lia Bruni: una malattia grave dal');
+  });
+
+  test('a refusal stays in the dialog, in words', async () => {
+    FakeWorker.answers.family = quiet(FAMILY);
+    const w = await play();
+    w.refuse = 'enoughThisMonth';
+    await click(button('Una serata insieme'));
+    await click(button('Conferma'));
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).not.toBe('');
+  });
+
+  test('says what a separation takes before it is done, and lets the shares be put in order', async () => {
+    const share = (companyId: number, companyName: string) => ({ companyId, companyName, shares: 10, value: 20_000_00 });
+    FakeWorker.answers.family = { ...quiet(FAMILY), spouse: { ...FAMILY.spouse!, separation: { ...FAMILY.spouse!.separation, shares: [share(20, 'Alfa'), share(21, 'Beta')] } } };
+    const w = await play();
+    await click(button('Separarsi'));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(screen.getByRole('dialog').textContent).toMatch(/In denaro€\s60\.000/);
+    await click(dialog.getByRole('button', { name: 'Dai per prime le quote di Beta' }));
+    await click(dialog.getByRole('button', { name: 'Separarsi' }));
+    expect(commands(w)).toEqual<Command[]>([{ c: 'separate', settlement: 100_000_00, shares: [21, 20] }]);
+  });
+
+  test('of who has asked to marry, one says yes; and one may stop', async () => {
+    FakeWorker.answers.family = FAMILY_COURTING;
+    const w = await play();
+    expect(screen.queryByRole('button', { name: 'Separarsi' })).toBeNull();
+    await doIt('Di’ di sì');
+    await doIt(/^Smetti di frequentare/);
+    expect(commands(w)).toEqual<Command[]>([{ c: 'marry', cost: 25_000_00 }, { c: 'endCourtship' }]);
+  });
+
+  test('alone, one says whom one would like to meet, and where: nothing is chosen for them', async () => {
+    FakeWorker.answers.family = FAMILY_ALONE;
+    const w = await play();
+    await click(tab(/^Conoscere qualcuno/));
+    expect(button('Chiunque').getAttribute('aria-pressed')).toBe('true');
+    await click(button('Uomini'));
+    await click(button('In città'));
+    const asked = w.posted.flatMap((m) => (m.t === 'query' && m.q === 'partners' ? [m.args] : []));
+    expect(asked[0]).toEqual(['friends', null]);
+    expect(asked.at(-1)).toEqual(['town', 'm']);
+    expect(screen.getAllByTestId('partner')).toHaveLength(3);
+    await doIt('Invita Elio Neri');
+    expect(commands(w)).toEqual<Command[]>([{ c: 'meetSomebody', place: 'town', quarter: PARTNERS.quarter, sex: 'm', index: 0, cost: 150_00 }]);
+  });
+
+  test('anybody may adopt; to have a child together one is married', async () => {
+    FakeWorker.answers.family = FAMILY_ALONE;
+    const w = await play();
+    await click(tab(/^Avere un figlio/));
+    expect(screen.getByTestId('family-wish').textContent).toContain('Puoi adottare.');
+    expect(within(screen.getByTestId('family-wish')).queryByRole('button')).toBeNull();
+    await doIt('Adotta Mina');
+    expect(commands(w)).toEqual<Command[]>([{ c: 'adopt', year: 2041, index: 0, cost: 6_000_00 }]);
+  });
+
+  test('who is grown may be given a post, with what it brings', async () => {
+    FakeWorker.answers.family = { ...quiet(FAMILY), children: [{ ...FAMILY.children[0]!, age: 24, upbringing: null }] };
+    const w = await play();
+    await click(tab(/^Leo/));
+    expect(screen.getByTestId('family-work').textContent).toContain('È presto per questo posto');
+    expect(screen.getByTestId('family-work').textContent).toContain('Leo è troppo in gamba per Beta: non accetterebbe, nemmeno da te.');
+    await doIt(/^Dai questo incarico: Amministratore delegato/);
+    expect(commands(w)).toEqual<Command[]>([{ c: 'putToWork', personId: LEO.id, post: { companyId: 20, kind: 'ceo', area: null }, payM: 8_000_00 }]);
+  });
+
+  test('in a game begun before characters it leads to the choice of one', async () => {
+    FakeWorker.answers.family = null;
+    FakeWorker.answers.character = character({ choose: { pairs: [['leale', 'ambizioso']], howMany: [1, 2] } });
+    await play();
+    expect(screen.getByTestId('family-choose').textContent).toContain('scegli prima il tuo personaggio');
+    expect(screen.queryByRole('tab')).toBeNull();
+  });
+});
+
+describe('the tree', () => {
+  const card = (name: RegExp) => within(screen.getByTestId('family-tree')).getByRole('button', { name });
+  const here = () => document.activeElement!.getAttribute('aria-label')!;
+  const press = async (key: string) => { await act(async () => fireEvent.keyDown(document.activeElement!, { key })); await settle(); return here(); };
+  async function openTree() {
+    const w = await play();
+    await click(button('Albero'));
+    return w;
+  }
+
+  test('the tree is walked with the arrows alone', async () => {
+    await openTree();
+    act(() => card(/^Anna Bruni, Tu/).focus());
+    expect(await press('ArrowUp')).toMatch(/^Rosa Bruni, madre|^Aldo Bruni, padre/);
+    expect(await press('ArrowDown')).toMatch(/^Anna Bruni/);
+    expect(await press('ArrowRight')).toMatch(/^Bruno Costa, marito/);
+    expect(await press('ArrowDown')).toMatch(/^Nina Bruni, figlia/);
+    expect(await press('ArrowLeft')).toMatch(/^Leo Bruni, figlio/);
+    // At the end of a row, and below the last, one stays.
+    expect(await press('ArrowLeft')).toMatch(/^Leo/);
+    expect(await press('ArrowDown')).toMatch(/^Leo/);
+  });
+
+  test('a branch opens where the arrows go, and closes', async () => {
+    const ugo = TREE.nodes.find(({ relation }) => relation === 'former')!;
+    const branch = { rootId: ugo.id, nodes: [{ ...ugo, hasMore: false, parents: [77] }, { ...ugo, id: 77, name: 'Remo Prati', generation: 1, relation: 'relative', parents: [], partners: [], hasMore: false }] };
+    const w = await openTree();
+    act(() => card(/^Ugo Prati, ex marito.*ha altri parenti/).focus());
+    FakeWorker.answers.tree = branch;
+    expect(await press('ArrowUp')).toMatch(/^Remo Prati, parente/);
+    expect(w.posted.some((m) => m.t === 'query' && m.q === 'tree' && m.args[0] === ugo.id)).toBe(true);
+    await press('ArrowDown');
+    await click(button('Chiudi il ramo'));
+    expect(screen.queryByRole('button', { name: /^Remo Prati/ })).toBeNull();
+  });
+
+  test('from anybody to their card and to their own tree, and back', async () => {
+    const w = await openTree();
+    act(() => card(/^Aldo Bruni, padre/).focus());
+    const foot = within(screen.getByTestId('tree-chosen'));
+    expect(foot.getByRole('link', { name: 'Apri la scheda' }).getAttribute('href')).toBe('#/persona/902');
+    FakeWorker.answers.tree = { ...TREE, rootId: 902 };
+    await click(foot.getByRole('button', { name: 'Il suo albero' }));
+    expect(w.posted.flatMap((m) => (m.t === 'query' && m.q === 'tree' ? [m.args[0]] : [])).at(-1)).toBe(902);
+    expect(screen.getByText('L’albero di Aldo Bruni')).toBeTruthy();
+    await click(button('Torna al tuo albero'));
+    expect(w.posted.flatMap((m) => (m.t === 'query' && m.q === 'tree' ? [m.args[0]] : [])).at(-1)).toBe(TREE.rootId);
+  });
+
+  test('five hundred people open in 100 ms, and only those on show are drawn', async () => {
+    FakeWorker.answers.tree = treeOf(500);
+    FakeWorker.answers.character = { ...character(), id: 1, choose: null };
+    await play();
+    const start = performance.now();
+    await click(button('Albero'));
+    const took = performance.now() - start;
+    const drawn = screen.getByTestId('family-tree').querySelectorAll('.tree-card').length;
+    expect(drawn).toBeGreaterThan(4);
+    expect(drawn).toBeLessThan(120);
+    // A hundred in a browser; jsdom on a busy machine is given more, and would take some seconds with them all.
+    expect(took).toBeLessThan(1_000);
+  });
+
+  test('the dead are told by their years', async () => {
+    await openTree();
+    expect(card(/^Aldo Bruni, padre, \d{4}–2036/).className).toContain('dead');
+  });
+
+  test('every relation has a word, for both sexes', () => {
+    for (const words of Object.values(relations)) for (const word of [words.m, words.f]) expect(word).toMatch(/^[a-z ]+$/);
+  });
+
+  test('branches join whatever the order they come in, and once only', () => {
+    const one = (id: number, generation: number, parents: number[] = []) => ({ ...FOUR_BY_SIX.nodes[0]!, id, generation, parents, partners: [], hasMore: true });
+    const tree = { rootId: 1, nodes: [one(1, 0)] }, up = { rootId: 1, nodes: [one(1, 0, [2]), one(2, 1)] }, more = { rootId: 2, nodes: [one(2, 0, [3]), one(3, 1), one(1, -1, [2])] };
+    for (const branches of [[up, more], [more, up]]) {
+      const all = joinBranches(tree, branches);
+      expect(all.map(({ id, generation, parents, hasMore }) => [id, generation, parents, hasMore]).sort()).toEqual([[1, 0, [2], false], [2, 1, [3], false], [3, 2, [], true]]);
+    }
+  });
+});
+
+describe('what leads there', () => {
+  test('the menu counts what waits, and the decisions send home', async () => {
+    FakeWorker.answers.decisions = {
+      open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0.01, pauseOnOffers: true, pauseOnLife: true, life: [],
+    };
+    await play('decisions');
+    const nav = within(screen.getByRole('navigation'));
+    expect(nav.getByRole('link', { name: /^Famiglia/ }).textContent).toBe('Famiglia4');
+    expect(nav.getByRole('link', { name: /^Decisioni/ }).textContent).toBe('Decisioni');
+    await click(within(screen.getByTestId('family-waiting')).getByRole('link', { name: 'Vai alla famiglia' }));
+    expect(useStore.getState().screen).toBe('family');
+  });
+
+  test('the tree of somebody opens from their card', async () => {
+    await play('family', { personId: 902 });
+    expect(button('Albero').getAttribute('aria-pressed')).toBe('true');
+  });
+});

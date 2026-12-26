@@ -6,6 +6,7 @@ import { stepAbilitiesYear } from './abilities';
 import { followRound, removeIndependent, seatIndependent, setChair, syncBoard } from './board';
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
+import { setExtra } from './columns';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
 import { splitGrown, stepFoundingDay } from './founding';
@@ -304,6 +305,8 @@ export function buryDead(w: World, personId: Id): void {
   closeJobsOf(w, { personId });
   closeSetbacksOf(w, { personId });
   closeBondsOf(w, personId);
+  // Whoever settles the course of the day may never come to theirs.
+  setExtra(w.persons[personId]!, 'study', undefined);
   for (const id of [...concerned].sort((a, b) => a - b)) {
     const company = w.companies[id];
     if (company !== undefined) syncBoard(w, company);

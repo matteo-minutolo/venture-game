@@ -377,8 +377,9 @@ function characterDamage(what: string, person: Record<string, unknown>, w: World
     const one = isRecord(study) ? study : {};
     const days = courseDamage(`${what}.study`, one);
     if (!isPastDay(one.from, w.day)) problems.push(`${what}.study.from: not a day up to today`);
-    if (!Number.isSafeInteger(one.until) || (one.until as number) < w.day || (one.until as number) > (one.from as number) + days) {
-      problems.push(`${what}.study.until: not a day from today to the end of the course`);
+    // One that should have ended by now is no damage: a game that is over goes no further, and has to open all the same.
+    if (!Number.isSafeInteger(one.until) || (one.until as number) < (one.from as number) || (one.until as number) > (one.from as number) + days) {
+      problems.push(`${what}.study.until: not a day as far from the first as the course lasts`);
     }
   }
   if (studied === undefined) return;

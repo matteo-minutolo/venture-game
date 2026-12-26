@@ -110,13 +110,15 @@ const PERSON_KEYS_7 = [
   'id', 'firstName', 'lastName', 'sex', 'birthDay', 'deathDay', 'familyId', 'country', 'currency', 'skill', 'repIndustry', 'repPublic', 'isPlayer',
 ];
 /**
- * The same of the dead who are remembered; relatives nobody has, the last three, are not written. The few with a look of their own have it
- * after all the rest, and then their relatives are written in any case.
+ * The same of the dead who are remembered; relatives nobody has, the last three, are not written. What few of them have
+ * follows in a record of what there is, as for people.
  */
 const PAST_KEYS = [
   'id', 'firstName', 'lastName', 'sex', 'birthDay', 'deathDay', 'familyId', 'posts', 'wealth', 'fame', 'why', 'parentIds', 'spouseIds', 'childIds',
 ] as const satisfies readonly (keyof Past)[];
 const RELATIVES = 3;
+/** What the few have, in the order in which the world has it: a new one goes at the end, and rows do not change. */
+const PAST_EXTRA_KEYS = ['look'] as const satisfies readonly (keyof Past)[];
 
 /** What an ability is written in: ten-thousandths, as three figures in base 36. */
 const PARTS = 10_000;
@@ -177,8 +179,9 @@ const packFamily = ({ name, memberIds }: Family): unknown[] => [name, memberIds]
 
 function packPast(past: Past): unknown[] {
   const row = PAST_KEYS.map((key) => (key === 'posts' ? past.posts.map(toRow) : past[key]));
-  if (past.look !== undefined) return [...row, past.look];
-  return row.slice(-RELATIVES).every((list) => (list as Id[]).length === 0) ? row.slice(0, -RELATIVES) : row;
+  const whole = row.slice(-RELATIVES).every((list) => (list as Id[]).length === 0) ? row.slice(0, -RELATIVES) : row;
+  const extra = PAST_EXTRA_KEYS.filter((key) => past[key] !== undefined);
+  return extra.length === 0 ? whole : [...whole, Object.fromEntries(extra.map((key) => [key, past[key]]))];
 }
 
 /** The world as it is written: the same but for the parts above. */
@@ -227,14 +230,18 @@ export function unpackColumns(raw: Record<string, unknown>): void {
     for (const [id, row] of Object.entries(raw.past)) {
       if (isRecord(row)) row.posts = unpackPosts(row.posts);
       if (!Array.isArray(row)) continue;
-      const look: { look?: unknown } = row.length === PAST_KEYS.length + 1 ? { look: row.pop() as unknown } : {};
+      const last: unknown = row.at(-1);
+      const extra = isRecord(last) ? last : null;
+      if (extra !== null) row.pop();
+      const known = PAST_EXTRA_KEYS.filter((key) => extra?.[key] !== undefined);
       const missing = PAST_KEYS.length - row.length;
-      if (missing !== 0 && missing !== RELATIVES) throw new Error(`the record of person ${id} is not written whole`);
+      const isWhole = (missing === 0 || missing === RELATIVES) && (extra === null || (known.length > 0 && known.length === Object.keys(extra).length));
+      if (!isWhole) throw new Error(`the record of person ${id} is not written whole`);
       const whole = [...(row as unknown[]), ...Array.from({ length: missing }, () => [])];
       const written = Object.fromEntries(PAST_KEYS.map((key, i) => [key, whole[i]])) as Record<(typeof PAST_KEYS)[number], unknown>;
       const { posts, wealth, fame, why, ...who } = written;
       // In the order in which the world writes them: a save opened and saved again is the same text.
-      raw.past[id] = { ...who, posts: unpackPosts(posts), wealth, fame, why, ...look };
+      raw.past[id] = { ...who, posts: unpackPosts(posts), wealth, fame, why, ...Object.fromEntries(known.map((key) => [key, extra![key]])) };
     }
   }
   if (isRecord(raw.careers)) for (const id of Object.keys(raw.careers)) raw.careers[id] = unpackPosts(raw.careers[id]);

@@ -14,7 +14,9 @@ import { packColumns, unpackColumns } from './columns';
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
 import { isLogoShape } from './logoShape';
+import { isLook } from './looks';
 import { toFiveAbilities } from './migrations/abilities';
+import { toCharacters } from './migrations/character';
 import { toFounding } from './migrations/founding';
 import { toJobs } from './migrations/jobs';
 import { toLongShape } from './migrations/long';
@@ -225,6 +227,11 @@ export const migrations: Record<number, (raw: any) => any> = {
    * they do not, it goes on as it would have (see `migrations/founding.ts`).
    */
   9: toFounding,
+  /**
+   * 11: people have traits, the player a face, a family and studies of their own, and what somebody thinks of somebody else has a
+   * place. In a game begun before, traits count for the player alone (see `migrations/character.ts`).
+   */
+  10: toCharacters,
 };
 
 /**
@@ -357,6 +364,7 @@ const SHAPE: Record<Exclude<keyof World, 'identities'>, Kind> = {
   attention: 'record',
   nextWorkId: 'integer',
   setbacks: 'record',
+  bonds: 'record',
 };
 
 const IS: Record<Kind, (x: unknown) => boolean> = {
@@ -456,6 +464,7 @@ export function deserialize(json: string): World {
   if (problems.length > 0) throw invalid(problems);
   const w = raw as unknown as World;
   dropBrokenLogos(w);
+  dropBrokenLooks(w);
   return w;
 }
 
@@ -463,5 +472,15 @@ export function deserialize(json: string): World {
 function dropBrokenLogos(w: World): void {
   for (const company of Object.values(w.player?.founded ?? {})) {
     if (company.logo !== undefined && !isLogoShape(company.logo)) delete company.logo;
+  }
+}
+
+/** The same of a face that cannot be drawn: the one they were born with shows. */
+function dropBrokenLooks(w: World): void {
+  for (const people of [w.persons, w.past]) {
+    for (const key in people) {
+      const person = people[key]!;
+      if (person.look !== undefined && !isLook(person.look)) delete person.look;
+    }
   }
 }

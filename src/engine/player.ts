@@ -113,6 +113,7 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     jobOffers: {},
     applications: {},
     delegated: {},
+    knownTraits: {},
   };
   return person.id;
 }

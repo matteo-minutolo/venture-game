@@ -11,10 +11,11 @@ import type { Look } from './looks';
 import type { MoneyMonths } from './moneyAhead';
 import type { PriceByAmount } from './roundPrice';
 import type { RiskWord } from './setbacks';
+import type { CourseEnd, CourseOffer } from './study';
 import type {
-  Ability, Access, Bloc, BoardBlocs, BoardSketch, Cents, Course, CourseBlock, Day, Delegation, ErrorCode, Estimate, ExecArea, Id,
+  Ability, Access, Bloc, BoardBlocs, BoardSketch, Cents, Course, CourseBlock, Day, Delegation, ErrorCode, Estimate, ExecArea, FamilyKind, Id,
   JobOffer, Motion, MotionBody, MotionKind, NewsKind, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy, RoleKind, Round, SavedShape, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind,
-  Tombstone, TradingBlock, Trend, VoidWhy,
+  Tombstone, TradingBlock, TraitId, Trend, VoidWhy,
 } from './types';
 
 export type { InsidePicture } from './inside';
@@ -337,6 +338,8 @@ export interface SeatView {
   /** The seat votes in the observer's right: their own, or that of somebody who sits for them. */
   mine: boolean;
   sinceIso: string;
+  /** As in `CandidateView`. */
+  traits?: TraitId[];
 }
 
 /** Whether the observer may ask the board for a course now and, if not, why. */
@@ -442,13 +445,22 @@ export interface PersonView {
    */
   pastRoles: { companyId: Id | null; companyName: string; kind: RoleKind; area: ExecArea | null; fromIso: string; toIso: string }[];
   /** Whom they come from. None of their relatives are told of who has the name of a real person, nor are they told as anybody's: the game invents no kin for them. */
-  family: { id: Id; name: string; relatives: { id: Id; name: string; tie: 'relative'; isDead?: true }[] };
+  family: { id: Id; name: string; relatives: { id: Id; name: string; tie: KinTie; isDead?: true }[] };
   /** Their parts of live companies, as the page of each company tells them; the largest first, none for the dead. */
   owns: { companyId: Id; companyName: string; stake: Estimate | number }[];
   /** What everybody can tell they are worth, as in the league table; the player's own as they know it. Null for the dead. */
   wealth: Estimate | null;
   life: LifeLine[];
+  /** The traits whoever looks has discovered, in the order they came to know them; all of them for the player's own. None for the dead and for who has the name of a real person. */
+  traits: TraitId[];
+  /** Whether there is more of their character to discover. */
+  moreTraits: boolean;
+  /** Where the player comes from, by the name of the place; null for the others, and for a player who has never chosen. */
+  origin: { family: FamilyKind; trade: Ability | null; place: string } | null;
 }
+
+/** What somebody is to the person of the card; `relative`: of the same family, and nobody has said more. */
+export type KinTie = 'parent' | 'partner' | 'child' | 'relative';
 
 /**
  * What happened in a life and everybody could see. `bought`, `sold` and `fame` are of the player alone, and told to nobody else;
@@ -664,6 +676,11 @@ export interface RulesView {
   fameGetsHarder: boolean;
   /** Sales a young company makes more in a year for being led by somebody of 1 to 5 stars of fame, against one star. */
   fameSalesY: number[];
+  /**
+   * Where traits count: for everybody (`world`), or, in a game begun before them, only for the player and the companies they lead (`player`): there nothing may be
+   * said of what they do to abilities or to the rest of the world.
+   */
+  traits: 'world' | 'player';
 }
 
 /** `TradingBlock` as the interface has it. */
@@ -825,6 +842,8 @@ export interface CharacterView {
   lossCarry: Cents;
   taxPaidTotal: Cents;
   negativeMonths: number;
+  /** Only in a game begun before characters, until they choose (`chooseCharacter`): the traits, two by two, and how many at least and at most. */
+  choose: { pairs: [TraitId, TraitId][]; howMany: [number, number] } | null;
 }
 
 /**
@@ -958,6 +977,8 @@ export interface CareerView {
   /** In half stars, year by year; only of the person who is the player now. `abilities` holds the five of that day. */
   history: { dateIso: string; fameStars: number; abilities: number[] }[];
   schooling: Schooling | null;
+  /** The course they are following: what they may start instead is the query `courses`. */
+  study: StudyView | null;
   /** Posts that ended and are worth telling, the latest first. */
   pastPosts: PersonView['pastRoles'];
   /** What the player is offered, soonest to expire first. */
@@ -973,6 +994,19 @@ export interface CareerView {
   salaryM: { gross: Cents; net: Cents; generic: Cents | null };
   warnings: CareerWarning[];
 }
+
+/** A course being followed: leaving it loses `cost` and the lesson. One of `ability` and `sectorId` is null. */
+export interface StudyView {
+  courseId: string;
+  ability: Ability | null;
+  sectorId: string | null;
+  fromIso: string;
+  untilIso: string;
+  attention: number;
+  cost: Cents;
+}
+
+export type { CourseEnd, CourseOffer };
 
 /** With no `block`, `open` says until when they could go on trading and from when they could again; null if nothing would stop them. */
 export interface TradesOnceLeftView {
@@ -1126,6 +1160,8 @@ export interface CandidateView {
   payM: Cents;
   /** Where they work now, if anywhere. */
   post: { kind: RoleKind; companyId: Id; companyName: string } | null;
+  /** What the player knows of their character; left out if nothing. */
+  traits?: TraitId[];
 }
 
 export interface DecisionsView {

@@ -19,6 +19,7 @@ export const HEADER: Header = {
 export const RULES: RulesView = {
   seed: 2027, taxRate: 0.26, lifestyles: [2_000_00, 4_000_00, 10_000_00], forcedSaleMonths: 3, lastMonth: 12, roundMinFill: 0.5, dealingCost: 0,
   stakePerSeat: 0.2, seatRoundMinPart: 0.25, agendaThreshold: 0.1, attentionLimit: 100, teamCounts: true, fameGetsHarder: true, fameSalesY: [0, 0.1, 0.2, 0.3, 0.5],
+  traits: 'world',
 };
 
 /** Seeks € 10,000 at € 10 a share, with 100,000 shares out. */
@@ -153,6 +154,7 @@ export function personView(change: Partial<PersonView> = {}): PersonView {
       { year: 1983, kind: 'born', companyId: null, name: null }, { year: 2025, kind: 'director', companyId: 30, name: 'Beta' },
       { year: 2026, kind: 'exec', companyId: 20, name: 'Alfa' },
     ],
+    traits: [], moreTraits: false, origin: null,
     ...change,
   };
 }
@@ -165,7 +167,7 @@ export function character(change: Partial<CharacterView> = {}): CharacterView {
   return {
     name: 'Anna Bruni', age: 35, sex: 'f', cash: 100_000_00,
     netWorth: { low: 100_000_00, high: 100_000_00, exact: true }, lifestyle: 1, salaryM: 0,
-    livingM: 4_000_00, lossCarry: 0, taxPaidTotal: 0, negativeMonths: 0, ...change,
+    livingM: 4_000_00, lossCarry: 0, taxPaidTotal: 0, negativeMonths: 0, choose: null, ...change,
   };
 }
 

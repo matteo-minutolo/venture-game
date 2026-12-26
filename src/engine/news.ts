@@ -47,7 +47,7 @@ const MILESTONES: readonly NewsKind[] = [
  * What is about the player in person and is forgotten all the same after those years: who asks for posts all their life
  * has thousands of answers. Not the posts lost, which are part of that life.
  */
-const PASSING: readonly NewsKind[] = ['jobOffered', 'jobOfferClosed', 'applicationAnswered', 'shortOfCash', 'purchaseEnded'];
+const PASSING: readonly NewsKind[] = ['jobOffered', 'jobOfferClosed', 'applicationAnswered', 'shortOfCash', 'purchaseEnded', 'courseEnded'];
 /** Keeps the ids of the yearly entries apart, by year and then company, and all of them from the other news that take none of the world's. */
 const YEAR_SPAN = 2 ** 31, YEAR_NEWS = 2 ** 52 + 2 ** 51;
 

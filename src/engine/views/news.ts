@@ -59,6 +59,8 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   // Of any company, told as widely as the comment on `NewsKind` says.
   setbackOpened: { open: ['def'], money: [] },
   setbackSettled: { open: ['def', 'option', 'result', 'by'], money: [] },
+  courseEnded: { open: ['courseId', 'ability', 'sectorId', 'outcome', 'before', 'after', 'upTo', 'level'], money: [] },
+  traitGained: { open: ['trait', 'why'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
 };
 

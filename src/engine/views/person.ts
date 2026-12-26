@@ -11,9 +11,10 @@ import { publicNetWorth } from '../knowledge';
 import { lookOf } from '../looks';
 import { age, whoIs } from '../people';
 import { rolesOf } from '../roles';
+import { traitsSeen } from '../traits';
 import { heldSince, personFacts, realNameOf } from '../teamViews';
 import type { Company, Day, Id, Past, Person, Role, World } from '../types';
-import type { FacesView, LifeKind, LifeLine, PersonView } from '../viewTypes';
+import type { FacesView, KinTie, LifeKind, LifeLine, PersonView } from '../viewTypes';
 import { byItalian, publicValue, waitingCash } from './common';
 import { knownNetWorth } from './player';
 
@@ -33,7 +34,18 @@ export function personView(w: World, obs: Id, id: Id): PersonView | null {
   const person = whoIs(w, id);
   const facts = personFacts(w, obs, id);
   if (person === null || facts === null) return null;
-  return { ...facts, family: familyOf(w, person), owns: ownsOf(w, person), wealth: wealthOf(w, obs, person), life: lifeOf(w, obs, person) };
+  const isTold = person.deathDay === null && realNameOf(w, person) !== 'whole';
+  const { known, more } = isTold ? traitsSeen(w, obs, id) : { known: [], more: false };
+  return {
+    ...facts, family: familyOf(w, person), owns: ownsOf(w, person), wealth: wealthOf(w, obs, person), life: lifeOf(w, obs, person),
+    traits: known, moreTraits: more, origin: originOf(w, person),
+  };
+}
+
+function originOf(w: World, person: Person | Past): PersonView['origin'] {
+  if (!('origin' in person) || person.origin === undefined) return null;
+  const { family, trade, place } = person.origin;
+  return { family, trade, place: w.pack.params.creation.places[place]! };
 }
 
 /** The living first, then those who are remembered; by name. */
@@ -41,10 +53,13 @@ function familyOf(w: World, person: Person | Past): PersonView['family'] {
   const { id: familyId, name } = w.families[person.familyId] ?? { id: person.familyId, name: person.lastName };
   if (realNameOf(w, person) === 'whole') return { id: familyId, name, relatives: [] };
   const living = (w.families[familyId]?.memberIds ?? []).flatMap((id) => w.persons[id] ?? []);
+  const { parents, partners, children } = 'posts' in person
+    ? { parents: person.parentIds, partners: person.spouseIds, children: person.childIds } : person.kin ?? { parents: [], partners: [], children: [] };
+  const tieTo = (id: Id): KinTie => (parents.includes(id) ? 'parent' : partners.includes(id) ? 'partner' : children.includes(id) ? 'child' : 'relative');
   const relatives = [...living.filter((other) => other.deathDay === null), ...Object.values(w.past).filter((other) => other.familyId === familyId)]
     .filter((other) => other.id !== person.id && realNameOf(w, other) !== 'whole')
     .map((other) => ({
-      id: other.id, name: `${other.firstName} ${other.lastName}`, tie: 'relative' as const, ...(other.deathDay !== null && { isDead: true as const }),
+      id: other.id, name: `${other.firstName} ${other.lastName}`, tie: tieTo(other.id), ...(other.deathDay !== null && { isDead: true as const }),
     }));
   relatives.sort((a, b) => Number('isDead' in a) - Number('isDead' in b) || byItalian(a.name, b.name) || a.id - b.id);
   return { id: familyId, name, relatives };

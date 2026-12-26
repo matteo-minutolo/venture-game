@@ -6,6 +6,7 @@
  * game begun before abilities were five each person has one value for all of them, for ever.
  */
 import { yearsBetween } from './calendar';
+import { setExtra } from './columns';
 import type { ByAge } from './datapack';
 import { hash01 } from './rng';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
@@ -200,7 +201,7 @@ export function raisePotential(w: World, personId: Id, ability: Ability, share =
   const raised = inTenThousandths(max + share * raise * Math.min(1, (1 - max) / 0.5));
   if (raised <= max) return false;
   abilities[index] = raised;
-  person.raises = { n: n + 1, day: w.day };
+  setExtra(person, 'raises', { n: n + 1, day: w.day });
   return true;
 }
 

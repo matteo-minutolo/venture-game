@@ -30,6 +30,7 @@ export const CAREER: CareerView = {
     { dateIso: '2030-01-01', fameStars: 1.5, abilities: [3, 2.5, 2.5, 2.5, 2] },
   ],
   schooling: { level: 'degree', field: 'lead' },
+  study: null,
   pastPosts: [
     { companyId: 40, companyName: 'Gamma', kind: 'director', area: null, fromIso: '2027-04-01', toIso: '2028-02-10' },
   ],

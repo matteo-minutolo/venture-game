@@ -1,6 +1,7 @@
 /** What the player has: the top bar, holdings, their own page and the first page. */
 import { isoFromDay } from '../calendar';
 import { companiesOf, stake } from '../captable';
+import { characterToChoose } from '../creation';
 import { isByIdea } from '../ideaWorth';
 import { FORCED_SALE_MONTHS } from '../insolvency';
 import { incomeM } from '../jobs';
@@ -105,6 +106,7 @@ export function characterView(w: World, obs: Id): CharacterView | null {
     lossCarry,
     taxPaidTotal,
     negativeMonths,
+    choose: characterToChoose(w),
   };
 }
 

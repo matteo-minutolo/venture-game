@@ -7,6 +7,7 @@
 import { learn, startCareer } from './abilities';
 import { dayFromIso, ymd } from './calendar';
 import { meet, meetThoseOf, noteCareer } from './careers';
+import { studyAttention } from './study';
 import { ABILITIES } from './types';
 import type { Ability, Company, Day, ExecArea, Id, Role, RoleKind, Seat, Stage, World } from './types';
 
@@ -243,8 +244,9 @@ export function attentionCost(
   return attention.ceo + attentionPerVacantPost * vacant;
 }
 
+/** The points of all their posts, and of the course they follow. */
 export function attentionOf(w: World, personId: Id): number {
-  return rolesOf(w, personId).reduce((points, role) => points + attentionCost(w, role), 0);
+  return rolesOf(w, personId).reduce((points, role) => points + attentionCost(w, role), studyAttention(w, personId));
 }
 
 /** What the operative posts of the person are worth, 0..1: less beyond the limit, in proportion. */

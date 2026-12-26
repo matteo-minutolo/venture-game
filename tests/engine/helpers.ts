@@ -1,6 +1,6 @@
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { dayFromIso, ymd } from '../../src/engine/calendar';
-import { unpackColumns } from '../../src/engine/columns';
+import { setExtra, unpackColumns } from '../../src/engine/columns';
 import { issueShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import type { SetbackDef } from '../../src/engine/datapack';
@@ -8,6 +8,8 @@ import { stepMotionsDay } from '../../src/engine/governance';
 import { initialMarkets } from '../../src/engine/macro';
 import { salaryFor } from '../../src/engine/pay';
 import { seedRng } from '../../src/engine/rng';
+import { note } from '../../src/engine/bonds';
+import { bornLook } from '../../src/engine/looks';
 import { addRole } from '../../src/engine/roles';
 import { SAVE_VERSION } from '../../src/engine/save';
 import { stepRoundsDay } from '../../src/engine/rounds';
@@ -68,6 +70,7 @@ export function mkWorld(seed: number): World {
     attention: { motionIds: [], bidIds: [] },
     nextWorkId: 1,
     setbacks: {},
+    bonds: {},
   };
 }
 
@@ -80,6 +83,9 @@ export function smallWorld(seed: number, scale: number): World {
   for (const sector of raw.sectors as { marketSize: number }[]) sector.marketSize = Math.round(sector.marketSize * scale);
   return createWorld(loadDataPack(raw), { seed, scale });
 }
+
+/** A sound face, of nobody. */
+export const LOOK = bornLook(717, 1, 2);
 
 export const PLAYER: PlayerSetup = {
   firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35, start: 'medium',
@@ -378,4 +384,27 @@ export function addFounded(w: World): Company {
   };
   w.player!.earlyBuyers = { year: ymd(w.day).y, ids: [mkPerson(w).id] };
   return c;
+}
+
+/** The player has all that a character may have, and a parent who thinks something of them and of whom they know something. */
+export function addCharacter(w: World): { parent: Id } {
+  const me = w.persons[w.playerId!]!;
+  const mine = { parents: [] as Id[], partners: [], children: [] };
+  const extras: Partial<Person> = {
+    look: LOOK, traits: ['prudente', 'leale', 'temprato'], kin: mine, origin: { family: 'business', trade: 'finance', place: 4, points: 45 },
+    study: { courseId: 'breve', ability: 'finance', sectorId: null, from: w.day, until: w.day + 90 },
+    studied: [{ courseId: 'settore', ability: null, sectorId: w.pack.sectors[0]!.id, day: w.day - 30 }, { courseId: 'breve', ability: 'lead', sectorId: null, day: w.day - 5 }],
+  };
+  for (const key of Object.keys(extras) as (keyof typeof extras & 'look')[]) setExtra(me, key, extras[key]);
+  const mother = mkPerson(w, { familyId: me.familyId });
+  const parent = mother.id;
+  setExtra(mother, 'look', bornLook(717, 3, 4));
+  setExtra(mother, 'traits', ['avido', 'paziente']);
+  setExtra(mother, 'kin', { parents: [], partners: [], children: [me.id] });
+  mine.parents.push(parent);
+  note(w, parent, me.id, 'savedCompany', w.companyIds[0]);
+  note(w, parent, me.id, 'familyFriend');
+  Object.assign(w.bonds[parent]![0]!, { tie: 'mentor', tieSince: w.day });
+  w.player!.knownTraits[parent] = 1;
+  return { parent };
 }

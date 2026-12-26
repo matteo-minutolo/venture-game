@@ -453,6 +453,8 @@ describe('views', () => {
       setbackSettled: ['def', 'option', 'result', 'by'],
       chairElected: ['name'],
       seatChanged: ['change', 'seats'],
+      courseEnded: ['courseId', 'ability', 'sectorId', 'outcome', 'before', 'after', 'upTo', 'level'],
+      traitGained: ['trait', 'why'],
     };
     const KEYS = [
       'name', 'roundId', 'label', 'targetAmount', 'raised', 'total', 'perShare', 'price',
@@ -461,6 +463,7 @@ describe('views', () => {
       'paid', 'refunded', 'gross', 'tax', 'net', 'bidId', 'buyerId', 'covers', 'sectorId', 'phase', 'how',
       'change', 'seats', 'from', 'area', 'course', 'year', 'bought', 'sold', 'forced', 'ratio',
       'kind', 'payM', 'offerId', 'def', 'option', 'result', 'by', 'why', 'delegated', 'founder', 'yourVote', 'nobody', 'belowZero', 'mine', 'lost', 'back', 'alone', 'targetId', 'target',
+      'courseId', 'ability', 'before', 'after', 'upTo', 'level', 'trait',
     ];
     const data = Object.fromEntries(KEYS.map((k) => [k, 1]));
     const { w, outsider, priv } = setup();
@@ -611,7 +614,7 @@ describe('the views of the player', () => {
     Object.assign(w.player!, { lossCarry: 7, taxPaidTotal: 8, negativeMonths: 1 });
     expect(characterView(w, player)).toEqual({
       name: 'Anna Bruni', age: 35, sex: 'f', cash: 5_000_000_00, netWorth: headerView(w, player).netWorth,
-      lifestyle: 2, salaryM: 0, livingM: 10_000_00, lossCarry: 7, taxPaidTotal: 8, negativeMonths: 1,
+      lifestyle: 2, salaryM: 0, livingM: 10_000_00, lossCarry: 7, taxPaidTotal: 8, negativeMonths: 1, choose: null,
     });
     expect(characterView(w, WORLD)).toBeNull();
   });

@@ -1,7 +1,8 @@
 /** Messages between the interface and the worker that runs the simulation. */
 import type { SaveErrorCode } from '../engine/save';
-import type { Command, ExecArea, Id, LeaveHow, LostWhy, PlayerSetup, PostRef, PurchaseEnd, PurchaseWhy, RefusalWhy, World } from '../engine/types';
-import type { Header } from '../engine/viewTypes';
+import type { Command, ExecArea, Id, LeaveHow, LostWhy, PlayerSetup, PostRef, PurchaseEnd, PurchaseWhy, RefusalWhy, TraitId, World } from '../engine/types';
+import type { GainWhy } from '../engine/traits';
+import type { CourseEnd, Header } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
 
 /** Game days per real second; 'max' is as many as the machine can. */
@@ -116,7 +117,10 @@ export type TickNotice =
   | { kind: 'applicationAnswered'; answers: AnswerAlert[] }
   | { kind: 'overload'; focus: number }
   | { kind: 'shortOfCash'; companies: CashAlert[] }
-  | { kind: 'purchaseEnded'; purchases: PurchaseAlert[] };
+  | { kind: 'purchaseEnded'; purchases: PurchaseAlert[] }
+  /** Never stops time: a course finished today, with what it has taught; and a trait that life has given the player. */
+  | { kind: 'courseEnded'; course: CourseEnd }
+  | { kind: 'traitGained'; trait: TraitId; why: GainWhy };
 
 /**
  * Why a world is not fit for a save: it would not open as the same world, its save would be too

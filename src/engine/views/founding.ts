@@ -10,7 +10,7 @@ import { balance } from '../ledger';
 import { age } from '../people';
 import { mayGiveShares } from '../team';
 import { isSeenRaising } from '../proposals';
-import { mainPostOf, personRef } from '../teamViews';
+import { mainPostOf, personRef, traitsKnown } from '../teamViews';
 import type { Cents, Company, Id, World } from '../types';
 import type { ClosingAsks, FoundedView, FoundingView, LeaderView } from '../viewTypes';
 import { phaseOf, stateOf } from './common';
@@ -39,7 +39,7 @@ export function leadersView(w: World, obs: Id, sectorId: string): LeaderView[] {
   if (!isPlaying(w, obs)) return [];
   return leadersFor(w, obs, sectorId).map(({ personId, payM, sharesPermille }) => ({
     person: personRef(w, personId), age: age(w, w.persons[personId]!), ability: abilityView(w, obs, personId, 'lead'),
-    payM, sharesPermille, post: mainPostOf(w, personId),
+    payM, sharesPermille, post: mainPostOf(w, personId), ...traitsKnown(w, obs, personId),
   }));
 }
 

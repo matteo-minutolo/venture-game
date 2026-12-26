@@ -10,6 +10,7 @@ import { monthsOfMoney, nameProblem } from '../engine/founding';
 import { addPlayer, applyCommand } from '../engine/player';
 import { profileView } from '../engine/profile';
 import { deserialize, problemsInSave, SaveError, serialize, serializeDamaged } from '../engine/save';
+import { courseOffers } from '../engine/study';
 import { advanceDay } from '../engine/tick';
 import { WORLD } from '../engine/types';
 import type { Cents, ExecArea, Id, NewsKind, PostRef, World } from '../engine/types';
@@ -77,6 +78,7 @@ const QUERIES: Record<string, Query> = {
   fameRanking: (w, obs, [n]) => fameRankingView(w, obs, n as number),
   boardPreview: (w, obs, [companyId, change]) => boardPreviewView(w, obs, companyId as Id, change as BoardPreviewChange),
   career: (w, obs) => careerView(w, obs),
+  courses: (w, obs) => courseOffers(w, obs),
   openPosts: (w, obs, [filter]) => openPostsView(w, obs, (filter ?? null) as OpenPostFilter),
   jobPreview: (w, obs, [post]) => jobPreviewView(w, obs, post as PostRef),
   candidates: (w, obs, [companyId, post]) => candidatesView(w, obs, companyId as Id, post as ExecArea | 'ceo' | 'director'),

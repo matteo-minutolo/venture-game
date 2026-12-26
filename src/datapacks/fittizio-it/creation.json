@@ -1,0 +1,99 @@
+{
+  "creation": {
+    "age": [18, 70],
+    "traits": [2, 4],
+    "families": {
+      "unknown": { "cash": 5000000, "salary": 250000, "lifestyle": 0, "fameStars": 1, "contacts": 0, "tradeStars": 0, "points": 0 },
+      "comfortable": { "cash": 50000000, "salary": 400000, "lifestyle": 1, "fameStars": 1.5, "contacts": 3, "tradeStars": 0, "points": 40 },
+      "business": { "cash": 30000000, "salary": 400000, "lifestyle": 1, "fameStars": 2, "contacts": 6, "tradeStars": 0.25, "points": 45 },
+      "famous": { "cash": 500000000, "salary": 0, "lifestyle": 2, "fameStars": 3, "contacts": 10, "tradeStars": 0, "points": 100 }
+    },
+    "schools": {
+      "basic": { "minAge": 18, "cost": 0, "points": 0 },
+      "diploma": { "minAge": 18, "cost": 0, "points": 5 },
+      "degree": { "minAge": 23, "cost": 0, "points": 10 },
+      "top": { "minAge": 25, "cost": 10000000, "points": 20 }
+    },
+    "pointsPerYear": 0,
+    "difficulty": { "hardUpTo": 25, "easyFrom": 75 },
+    "parents": { "olderBy": [24, 38], "rememberedFrom": 85 },
+    "places": [
+      "Abruzzo",
+      "Basilicata",
+      "Calabria",
+      "Campania",
+      "Emilia-Romagna",
+      "Friuli-Venezia Giulia",
+      "Lazio",
+      "Liguria",
+      "Lombardia",
+      "Marche",
+      "Molise",
+      "Piemonte",
+      "Puglia",
+      "Sardegna",
+      "Sicilia",
+      "Toscana",
+      "Trentino-Alto Adige",
+      "Umbria",
+      "Valle d’Aosta",
+      "Veneto"
+    ],
+    "ready": {
+      "modest": { "place": 3, "family": "unknown", "trade": null, "schooling": { "level": "degree", "field": "lead" }, "traits": ["ambizioso", "istintivo"] },
+      "medium": { "place": 4, "family": "comfortable", "trade": null, "schooling": { "level": "degree", "field": "lead" }, "traits": ["metodico", "diplomatico"] },
+      "large": { "place": 8, "family": "famous", "trade": null, "schooling": { "level": "degree", "field": "lead" }, "traits": ["carismatico", "avido"] }
+    }
+  },
+  "study": {
+    "courses": [
+      {
+        "id": "breve",
+        "months": 3,
+        "cost": 300000,
+        "attention": 10,
+        "teaches": ["lead", "finance", "operations", "commercial", "product"],
+        "lesson": 0.04,
+        "potentialStars": 0,
+        "raisesLevel": false
+      },
+      {
+        "id": "specializzazione",
+        "months": 9,
+        "cost": 1500000,
+        "attention": 15,
+        "teaches": ["lead", "finance", "operations", "commercial", "product"],
+        "lesson": 0.12,
+        "potentialStars": 0,
+        "raisesLevel": false
+      },
+      {
+        "id": "master",
+        "months": 18,
+        "cost": 4500000,
+        "attention": 25,
+        "teaches": ["lead", "finance", "operations", "commercial", "product"],
+        "lesson": 0.2,
+        "potentialStars": 0.25,
+        "raisesLevel": false
+      },
+      {
+        "id": "serale",
+        "months": 36,
+        "cost": 1200000,
+        "attention": 20,
+        "teaches": ["lead", "finance", "operations", "commercial", "product"],
+        "lesson": 0.15,
+        "potentialStars": 0.25,
+        "raisesLevel": true
+      },
+      { "id": "coach", "months": 6, "cost": 6000000, "attention": 10, "teaches": ["lead"], "lesson": 0.12, "potentialStars": 0, "raisesLevel": false },
+      { "id": "settore", "months": 4, "cost": 800000, "attention": 15, "teaches": "sector", "lesson": 0, "potentialStars": 0, "raisesLevel": false }
+    ],
+    "sectorYears": 1,
+    "parts": [1, 0.5],
+    "raiseUntilAge": 40,
+    "lateFromAge": 60,
+    "latePart": 0.5
+  }
+}

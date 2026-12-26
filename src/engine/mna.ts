@@ -4,7 +4,7 @@
  * decides first to make the offer; the shareholders of the target then vote on it.
  */
 import { knowsOfBidFor, noteInsider, syncBoard } from './board';
-import { onProceeds } from './books';
+import { onProceeds, onPurchase } from './books';
 import { companiesOf, holdersOf, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
 import { hasInterestIn, isDecidingExit, openMotion, pendingMotions, voidMotionsOf } from './governance';
@@ -393,6 +393,8 @@ export function executeAcquisition(
     if (holderId === acquirerId) continue;
     const proceeds = shares * pricePerShare;
     transfer(w, acquirerId, holderId, proceeds, 'acquisition');
+    // A holding has the shares from now on, and what they have cost it; whoever absorbs what it buys has none.
+    if (acquirer !== undefined && isHolding(acquirer)) onPurchase(w, acquirerId, targetId, proceeds);
     if (w.funds[holderId] !== undefined) distributeExit(w, holderId, proceeds);
     onProceeds(w, holderId, targetId, 'acquisition', proceeds, shares, acquirerId);
     if (holderId !== w.playerId) noteGain(w, target, holderId, proceeds);

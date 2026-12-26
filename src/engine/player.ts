@@ -34,6 +34,7 @@ import type { TraitMark } from './marks';
 import { addNews } from './news';
 import { wasPaidToday } from './pay';
 import { cancelListing, cancelOffer } from './pending';
+import { isInOwnHands } from './success';
 import { swayOf, WORTH_TELLING } from './sways';
 import { tiltOf } from './bonds';
 import { createPerson } from './people';
@@ -417,7 +418,8 @@ function sellListings(w: World, { id: player, state }: { id: Id; state: PlayerSt
     }
     const company = companyOf(w, companyId);
     const amount = shares * pricePerShare;
-    const pays = (holderId: Id) =>
+    // Nor is what a holding of theirs sells bought cheap by who is in their hands.
+    const pays = (holderId: Id) => (holding === undefined || !isInOwnHands(w, player, holderId)) &&
       buyersPart(w, player, holderId, listingBuyerDiscount) * aiEstimateValue(w, holderId, companyId) / company.sharesOutstanding >= pricePerShare;
     const buyer = isByIdea(w, company) ? buyersOfIdea(w, company, listingBuyerDiscount).find(({ amountMost, value }) =>
       amount <= amountMost && pricePerShare * company.sharesOutstanding <= value) : viewersOf(w, company).find(({ holderId, ticketMax }) => {

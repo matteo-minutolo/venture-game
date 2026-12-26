@@ -454,6 +454,8 @@ export interface Holding {
   /** Of its holders one has named a price, and the other has until that day, not included, to say whether to buy or to sell at it; and the last day one did. */
   buyout: Buyout | null;
   lastBuyout: Day | null;
+  /** By company, the last day on which shares of it came in from who decides for the holding, and that on which they went out to them; absent if none ever did. */
+  dealt?: Record<Id, { in?: Day; out?: Day }>;
   /** The day it was listed; absent if it is not. */
   listedOn?: Day;
   /** The logo that who founded it has given it; absent for the automatic one. */
@@ -1505,10 +1507,10 @@ export type PartnerCommand =
  */
 export type OwnBlock = 'circle' | 'tooManyLevels' | 'stillAnIdea' | 'ownShares' | 'worksItself';
 export type ListBlock = 'tooYoung' | 'tooFewCompanies' | 'tooSmall' | 'tooManyListed' | 'listedLately';
-export type HoldingBlock = OwnBlock | ListBlock | 'notInCharge' | 'groupBlocked' | 'notAHolding' | 'isHolding' | 'paidLately' | 'namedLately' | 'nobodyElse' | 'unfairPrice' | 'hasPrivate' | 'wontJoin';
+export type HoldingBlock = OwnBlock | ListBlock | 'notInCharge' | 'groupBlocked' | 'notAHolding' | 'isHolding' | 'paidLately' | 'namedLately' | 'nobodyElse' | 'unfairPrice' | 'hasPrivate' | 'wontJoin' | 'dealtLately';
 export const HOLDING_BLOCKS: readonly HoldingBlock[] = [
   'circle', 'tooManyLevels', 'stillAnIdea', 'ownShares', 'worksItself', 'tooYoung', 'tooFewCompanies', 'tooSmall', 'tooManyListed', 'listedLately', 'notInCharge', 'groupBlocked', 'notAHolding', 'isHolding', 'paidLately',
-  'namedLately', 'nobodyElse', 'unfairPrice', 'hasPrivate', 'wontJoin',
+  'namedLately', 'nobodyElse', 'unfairPrice', 'hasPrivate', 'wontJoin', 'dealtLately',
 ];
 
 /** What there is to do with a holding, on its page: `list` is to propose its listing. */

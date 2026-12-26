@@ -10,7 +10,8 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
 import { applyCommand } from '../../src/engine/player';
-import { isAllTheirs, leastCapital, publicWorth, settleReshape, termsOf } from '../../src/engine/reshape';
+import { publicWorth } from '../../src/engine/fairPrice';
+import { isAllTheirs, leastCapital, settleReshape, termsOf } from '../../src/engine/reshape';
 import { hash01 } from '../../src/engine/rng';
 import { openRound } from '../../src/engine/rounds';
 import { advanceDay } from '../../src/engine/tick';
@@ -462,7 +463,25 @@ describe('dissolving one', () => {
     expect(applyCommand(w, { c: 'handUp', holdingId: h, companyId: works[0]!, shares: 10 })).toEqual(refused('hasPrivate'));
     const low = found(w, [[works[1]!, 10_007]]);
     transfer(w, low, WORLD, 1_000_001_00, 'costs');
+    // Below zero it is closed only by who pays what is missing.
+    const cash = balance(w, me);
+    transfer(w, me, WORLD, cash - 50, 'costs');
     expect(applyCommand(w, { c: 'dissolveHolding', holdingId: low })).toEqual(refused('insufficientCash'));
+    transfer(w, WORLD, me, 100_000_00, 'seed');
+    expect(applyCommand(w, { c: 'dissolveHolding', holdingId: low })).toEqual(OK);
+    expect([balance(w, me), all(w, me, works[1]!)]).toEqual([50 + 100_000_00 - 1_00, 10_007]);
+  });
+
+  it('what they have brought in they do not take out as a branch within a year, where others are in it', () => {
+    const { w, me, works } = owner();
+    const h = found(w, [[works[0]!, 10_000]], 5_000_000_00);
+    transferShares(w, h, me, mkPerson(w).id, Math.floor(all(w, me, h) * 0.3));
+    expect(applyCommand(w, contribute(w, h, works[1]!, 10_007))).toEqual(OK);
+    agree(w, h);
+    const leave = (subId: Id): Command => ({ c: 'takeBranch', holdingId: h, subId, shares: 1_000 });
+    expect(applyCommand(w, leave(works[1]!))).toEqual(refused('dealtLately'));
+    w.day += 365;
+    expect(applyCommand(w, leave(works[1]!))).toEqual(OK);
   });
 
   it('only who has part of it asks, and only who decides moves what it has', () => {

@@ -23,6 +23,7 @@ import { cancelBid } from './pending';
 import { buyersPart, dealsOf, lockedShares, playerOf, saleBlock, sellPrivate } from './playerBooks';
 import { GROUP_DRAW } from './kinIds';
 import { hash01, pick, rand } from './rng';
+import { isInOwnHands } from './success';
 import { swayOf, WORTH_TELLING } from './sways';
 import { leverOf } from './traits';
 import { WORLD } from './types';
@@ -77,7 +78,8 @@ function maybeBid(w: World, player: Id, state: PlayerState, c: Company, holder: 
   const comes = () => u < usual * (1 - leverOf(w, player, 'patience', c.id, true));
   const came = movedBy(w, () => (comes() ? 1 : 0));
   if (!comes() && came.length === 0) return;
-  const bidders = possibleBidders(w, player, c);
+  // A holding of theirs is not asked for less than a share is worth by who is in their hands: its money would go to them without tax.
+  const bidders = possibleBidders(w, player, c).filter(({ holderId }) => holder === player || !isInOwnHands(w, player, holderId));
   if (bidders.length === 0) return;
   if (!comes()) {
     count(w, 'offers', came);

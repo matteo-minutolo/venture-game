@@ -125,6 +125,8 @@ export interface Wedding {
   day: Day;
   /** What the two were worth that day together, for all the player could tell: what grows from there is what a separation divides. */
   jointWorth?: Cents;
+  /** The part of it that was of the other: what they grow by themselves is theirs already. */
+  theirWorth?: Cents;
   /** 0..100, hidden: how close they are. */
   warmth?: number;
   /** The days, of this month and no older, on which the player has done something for the two of them. */

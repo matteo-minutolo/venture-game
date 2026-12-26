@@ -16,6 +16,7 @@ import {
 import { checkInvariants } from '../../src/engine/invariants';
 import { endCompany } from '../../src/engine/lifecycle';
 import { CHARACTER_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
+import { FAMILY_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/family';
 import { LIFE_EVENTS_FOR_OLD_GAMES, RELATIONS_FOR_OLD_GAMES } from '../../src/engine/migrations/relations';
 import { FOUNDER_FOR_OLD_GAMES } from '../../src/engine/migrations/founding';
 import { addPlayer } from '../../src/engine/player';
@@ -97,7 +98,7 @@ describe(V9, () => {
     expect(JSON.parse(JSON.stringify({ ...w, pack: null, version: null, player: null }, withoutLives))).toEqual({ ...others, pack: null, version: null, player: null, bonds: {}, dynasty: w.dynasty });
     expect(w.player).toEqual({ ...player, knownTraits: {}, ...NO_LIFE });
     const { catalogue: traits, ...character } = CHARACTER_FOR_OLD_GAMES;
-    expect(w.pack).toEqual({ ...pack, params: withFamilies({ ...params, founder: FOUNDER_FOR_OLD_GAMES, ...character, ...RELATIONS_FOR_OLD_GAMES }), setbacks: withTraitChoices(pack.setbacks), traits, lifeEvents: LIFE_EVENTS_FOR_OLD_GAMES });
+    expect(w.pack).toEqual({ ...pack, params: withFamilies({ ...params, founder: FOUNDER_FOR_OLD_GAMES, ...character, ...RELATIONS_FOR_OLD_GAMES }), setbacks: withTraitChoices(pack.setbacks), traits, lifeEvents: [...LIFE_EVENTS_FOR_OLD_GAMES, ...FAMILY_CARDS_FOR_OLD_GAMES] });
     const me = w.playerId!;
     const [job] = w.roles[me]!;
     expect(job).toMatchObject({ kind: 'cLevel' });

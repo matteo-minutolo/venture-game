@@ -92,7 +92,9 @@ function Studies({ child: { person, upbringing }, ask, say }: Props & { ask: Fam
   const { studies, studiesOffers: offers } = upbringing!, s = t.studies, id = useId();
   const fields = [...new Set(offers.map(({ field }) => field))];
   const [chosen, setChosen] = useState<Ability | null>(null);
-  const field = chosen !== null && fields.includes(chosen) ? chosen : fields[0];
+  // What they would like comes first.
+  const wished = offers.find(({ isWished }) => isWished === true)?.field;
+  const field = chosen !== null && fields.includes(chosen) ? chosen : wished ?? fields[0];
   if (studies !== null) {
     return (
       <section className="family-part">
@@ -113,6 +115,7 @@ function Studies({ child: { person, upbringing }, ask, say }: Props & { ask: Fam
           <select id={id} value={field} onChange={(e) => setChosen(e.target.value as Ability)}>
             {fields.map((one) => <option key={one} value={one}>{it.career.schoolField[one]}</option>)}
           </select>
+          {wished !== undefined && <span className={field === wished ? undefined : 'family-note'}>{(field === wished ? s.wished : s.notWished)[person.sex]}</span>}
         </p>
       )}
       <ul className="family-options three">
@@ -178,9 +181,9 @@ export function Work({ personId, say }: { personId: number; say: Say }) {
       <h3>{w.title}</h3>
       <p className="quiet">{offers.length === 0 ? w.none : w.lead}</p>
       <ul className="family-lines">
-        {offers.map(({ post, payM, isEarly, isVoted, companyName }) => {
+        {offers.map(({ post, payM, isEarly, isVoted, isUnwanted, companyName }) => {
           const role = post.area === null ? it.roleKind[post.kind] : `${it.roleKind[post.kind]}, ${lower(it.career.ability[post.area])}`;
-          const notes = [...(isEarly ? [w.early] : []), ...(isVoted ? [w.voted] : [])].join(' ');
+          const notes = [...(isEarly ? [w.early] : []), ...(isUnwanted === true ? [w.unwanted] : []), ...(isVoted ? [w.voted] : [])].join(' ');
           return (
             <li key={`${post.companyId} ${post.kind} ${post.area}`}>
               <span>

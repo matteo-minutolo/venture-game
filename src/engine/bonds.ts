@@ -109,6 +109,9 @@ function tidyNotes(w: World, bond: Bond): void {
 /** Whether that person is a parent of the player: whatever happens, that is what they are to each other. */
 export const isParent = (w: World, personId: Id): boolean => (w.playerId === null ? false : w.persons[w.playerId]?.kin?.parents.includes(personId) ?? false);
 
+/** Whether that person and the player are married: they may part, but are no rivals. */
+const isMarried = (w: World, personId: Id): boolean => w.playerId !== null && w.persons[w.playerId]?.wed?.to === personId;
+
 /** Whether what somebody holds against the player is enough for a quarrel: something so serious that it would do alone, or more than one thing. */
 function isQuarrel(w: World, { notes }: Bond, by: Minds): boolean {
   const against = notes.filter((one) => leftOf(w, one, by) < 0);
@@ -136,7 +139,7 @@ export function note(w: World, from: Id, to: Id, kind: NoteKind, companyId?: Id,
   if (weight === 0 || (event === undefined && Math.sign(weight) !== Math.sign(weights[kind]))) return;
   bond.notes.push([kind, w.day, weight, companyId ?? null, ...(event === undefined ? [] : [event.cardId])] as Note);
   tidyNotes(w, bond);
-  if (to === w.playerId && weight < 0 && bond.tie !== 'rival' && !isParent(w, from) && isQuarrel(w, bond, plain) && opinionOf(w, from, to) <= ties.rivalAt) setTie(w, from, 'rival', 'affront');
+  if (to === w.playerId && weight < 0 && bond.tie !== 'rival' && !isParent(w, from) && !isMarried(w, from) && isQuarrel(w, bond, plain) && opinionOf(w, from, to) <= ties.rivalAt) setTie(w, from, 'rival', 'affront');
 }
 
 // ---- What comes of them
@@ -159,6 +162,10 @@ function affinity(w: World, { theirs, others }: Minds): number {
   const traits = matchOf(w, theirs, others) + Math.sign(leverAmong(w, theirs, 'warmth'));
   return Math.max(-most, Math.min(most, whole(MOST_WEIGHT * leverAmong(w, others, 'warmth') + most * A_TRAIT * traits)));
 }
+
+/** How well the characters of somebody and of the player go together, as far as the player may know: what comes of it is shown (R178). */
+export const seenAffinity = (w: World, personId: Id): number =>
+  (w.playerId === null || !countIn(w) ? 0 : foretelling(w.playerId, () => affinity(w, mindsOf(w, personId, w.playerId!))));
 
 /** What `from` thinks of `to`, with only those traits counted. */
 function opinionWith(w: World, from: Id, to: Id, by: Minds): Opinion {

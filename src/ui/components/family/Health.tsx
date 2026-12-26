@@ -1,6 +1,6 @@
 /** What somebody of the household suffers from, and how they are looked after: what is felt, and nothing of how it will go. */
 import type { Care } from '../../../engine/types';
-import type { ConditionView, LifePerson } from '../../../engine/viewTypes';
+import type { ConditionView, FamilyAskView, LifePerson } from '../../../engine/viewTypes';
 import { familyPage } from '../../../i18n/familyPage';
 import { fmtDate, fmtExactMoney } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
@@ -12,9 +12,11 @@ const t = familyPage.health;
 const CARES: Care[] = [0, 1, 2];
 const priceOf = (cost: number) => (cost === 0 ? t.free : fill(t.month, { sum: fmtExactMoney(cost) }));
 
-export function Health({ person, conditions, isMine, say }: { person: LifePerson; conditions: ConditionView[]; isMine: boolean; say(text: string): void }) {
+interface Props { person: LifePerson; conditions: ConditionView[]; isMine: boolean; /** The choice waits for an answer, be it to leave things as they are. */ ask: FamilyAskView | undefined; say(text: string): void }
+
+export function Health({ person, conditions, isMine, ask, say }: Props) {
   return (
-    <section className="family-part" data-testid="family-health">
+    <section className={`family-part${ask === undefined ? '' : ' family-asked'}`} data-testid="family-health">
       <h3>{t.title}</h3>
       {conditions.map(({ condition, sinceIso, attention, care }, i) => (
         <div key={`${condition} ${i}`} className="family-ill">
@@ -22,12 +24,13 @@ export function Health({ person, conditions, isMine, say }: { person: LifePerson
             <strong>{t.names[condition]}</strong> <span className="quiet num">{fill(t.since, { date: fmtDate(sinceIso) })}</span>
           </p>
           {isMine && attention > 0 && <p>{fill(t.attention, { points: pointsText(attention) })} {t.advice[condition]}</p>}
+          {care !== null && ask !== undefined && <p>{fill(familyPage.until, { date: fmtDate(ask.untilIso) })} {t.keeps}</p>}
           {care !== null && (
             <ul className="family-options three" aria-label={t.care}>
               {CARES.map((level) => {
                 // Promised only where it is so: the player heals whatever the care, and of the last stretch nobody does.
                 const helps = !isMine && condition === 'serious';
-                const cost = care.costsM[level], isNow = care.level === level, words = { name: nameOf(person), care: t.cares[level].toLocaleLowerCase('it') };
+                const cost = care.costsM[level], isNow = care.level === level && ask === undefined, words = { name: nameOf(person), care: t.cares[level].toLocaleLowerCase('it') };
                 return (
                   <li key={level} className={isNow ? 'family-now' : undefined}>
                     <span className="family-option-name">{t.cares[level]}</span>

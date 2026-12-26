@@ -26,7 +26,7 @@ export const familyPage = {
   choose: 'Per avere una famiglia in questa partita, scegli prima il tuo personaggio: bastano un volto e qualche tratto.',
   waits: 'Da decidere',
   /** What the button beside each thing that waits says. */
-  see: { proposal: 'Rispondi', cold: 'Vai da {name}', name: 'Scegli il nome', school: 'Scegli la scuola', studies: 'Scegli gli studi' } satisfies Record<FamilyAskKind, string>,
+  see: { proposal: 'Rispondi', cold: 'Vai da {name}', name: 'Scegli il nome', school: 'Scegli la scuola', studies: 'Scegli gli studi', care: 'Scegli le cure' } satisfies Record<FamilyAskKind, string>,
   until: 'Entro il {date}.',
   untilCold: 'Se niente cambia, se ne va il {date}.',
 
@@ -130,7 +130,7 @@ export const familyPage = {
     none: 'È ancora presto per dire com’è.',
     words: {
       quick: { m: 'Sveglio', f: 'Sveglia' }, careful: { m: 'Attento', f: 'Attenta' }, sociable: { m: 'Cerca sempre compagnia', f: 'Cerca sempre compagnia' },
-      curious: { m: 'Curioso', f: 'Curiosa' }, handy: { m: 'Bravo con le mani', f: 'Brava con le mani' }, leader: { m: 'Gli altri lo seguono', f: 'Gli altri la seguono' },
+      curious: { m: 'Curioso', f: 'Curiosa' }, handy: { m: 'Gli piace fare le cose con le mani', f: 'Le piace fare le cose con le mani' }, leader: { m: 'Gli piace guidare i giochi', f: 'Le piace guidare i giochi' },
       quiet: { m: 'Tranquillo', f: 'Tranquilla' },
     } satisfies Record<ChildWord, BySex>,
     stars: 'Le stelle sono una stima larga: si preciserà crescendo.',
@@ -152,6 +152,7 @@ export const familyPage = {
     now: '{studies}, fino al {date}.', years: '{n} anni', yearsNone: 'Subito al lavoro', free: 'Gratuiti',
     text: '{name}: {studies}.', note: 'Si paga tutto subito. L’ambito dice che cosa imparerà di più.', done: '{name}: {studies}.', cost: 'Costo di tutti gli anni',
     choose: 'Scegli: {studies}',
+    wished: { m: 'È quello che vorrebbe lui.', f: 'È quello che vorrebbe lei.' } satisfies BySex, notWished: { m: 'Lui preferirebbe altro, e se lo ricorderà.', f: 'Lei preferirebbe altro, e se lo ricorderà.' } satisfies BySex,
     field: 'Ambito', keeps: 'Se non scegli, va avanti come decide da sé.',
   },
   mentor: {
@@ -168,6 +169,7 @@ export const familyPage = {
     none: 'Oggi non c’è un posto che tu possa dare.',
     early: 'È presto per questo posto: imparerà in fretta, ma l’azienda ne risentirà e qualcuno ci resterà male.',
     voted: 'Decidono i soci con un voto.',
+    unwanted: 'Avrebbe voluto un’altra vita: accetterà, ma se lo ricorderà.',
     pay: '{sum} al mese', choose: 'Dai questo incarico', chooseName: 'Dai questo incarico: {role}, {company}',
     text: '{name}: {role} di {company}.', done: 'Hai dato l’incarico a {name}.', doneVoted: 'Hai proposto {name}: ora decidono i soci.', cost: 'Stipendio',
   },
@@ -182,7 +184,8 @@ export const familyPage = {
     advice: { tired: 'Fai più di quanto si può: rallentare aiuta.', ailment: null, mild: null, serious: null, lastStretch: null } satisfies Record<ConditionId, string | null>,
     care: 'Cure', cares: { 0: 'Cure ordinarie', 1: 'Specialisti', 2: 'I migliori centri' } satisfies Record<Care, string>, free: 'Senza costi', month: '{sum} al mese',
     careText: '{name}: {care}.', careTextMine: 'Per te: {care}.', careNote: 'Cure migliori aumentano le probabilità di guarire, ma non danno certezze.', careDone: 'Le cure sono cambiate.', now: 'Oggi',
-    choose: 'Scegli: {care}',
+    choose: 'Scegli: {care}', keeps: 'Se non scegli, restano le cure ordinarie.',
+    apart: 'Chi vive per conto suo',
   },
 
   // What it costs

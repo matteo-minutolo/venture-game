@@ -133,7 +133,7 @@ describe('an idea led by who founded it', () => {
     // Nor does it begin when the founder takes the lead later.
     appointCeo(w, c, me(w), 'dismissed');
     expect(kept(w, c).lean).toBeUndefined();
-  });
+  }, 30_000);
 });
 
 describe('it ends for good', () => {

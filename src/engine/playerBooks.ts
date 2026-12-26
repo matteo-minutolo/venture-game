@@ -138,6 +138,31 @@ export function giveAway(w: World, companyId: Id, to: Id, shares: number): void 
   withdrawListings(w, companyId, left);
 }
 
+/** How many shares of the company may go to somebody by right, sale or no sale: all but those that may still have to be given back, and those promised to who leads it. */
+export const mayHandOver = (w: World, c: Company): number =>
+  Math.max(0, (c.shares[w.playerId!] ?? 0) - inAll(unvested(w, c)) - (foundedOf(w, c.id)?.lead?.sharesDue ?? 0));
+
+/**
+ * That many shares go to somebody by right, and nobody pays for them: no gain, no tax and no loss. What they had cost goes with them, so that those the player
+ * keeps are taxed one day as much as they would have been.
+ */
+export function handOver(w: World, companyId: Id, to: Id, shares: number): void {
+  const { id, state } = playerOf(w)!;
+  const c = companyOf(w, companyId);
+  const held = c.shares[id] ?? 0;
+  if (shares > mayHandOver(w, c)) throw new Error(`the player may not hand over ${shares} shares of company ${companyId}`);
+  if (shares === 0) return;
+  // As when they sell: those that came with a post go last.
+  forgetGiven(w, c, Math.max(0, shares - Math.max(0, held - inAll(givenTo(w, c)))));
+  if (shares === held) {
+    delete state.costBasis[companyId];
+    delete state.costDay[companyId];
+    delete state.received[companyId];
+  } else if (state.costBasis[companyId] !== undefined) state.costBasis[companyId] -= mulDiv(state.costBasis[companyId], shares, held).quotient;
+  transferShares(w, companyId, id, to, shares);
+  withdrawListings(w, companyId, held - shares);
+}
+
 /** Which post some news is about; the area only for an executive. */
 export const postData = ({ kind, area }: { kind: PostRef['kind']; area: ExecArea | null }): News['data'] =>
   (area === null ? { kind } : { kind, area });

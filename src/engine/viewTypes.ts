@@ -510,7 +510,7 @@ export type KinTie = 'parent' | 'partner' | 'child' | 'relative';
  */
 export type LifeKind =
   | 'born' | 'ceo' | 'led' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'leftSeat' | 'listed' | 'sold' | 'soldOut' | 'bought' | 'takenOver' | 'closed'
-  | 'bankrupt' | 'fame' | 'friend' | 'rival' | 'mentor' | 'pupil' | 'died'
+  | 'bankrupt' | 'fame' | 'friend' | 'rival' | 'peace' | 'mentor' | 'pupil' | 'died'
   /** Of the player alone: they founded it and led it from the first day; a course finished; a trait that life has given. */
   | 'foundedLed' | 'studied' | 'trait'
   /** The same: something that comes once in a life. */
@@ -1368,9 +1368,9 @@ export interface GestureView extends Omit<Gesture, 'via'> {
   needs?: number;
 }
 /** `esteem`: they will think worse of the player; `talk`: it moves the fame of the player; `trait`: it changes their character for good; `ends`: what the two are to each other is over. */
-export type LifeStake = 'esteem' | 'fame' | 'talk' | 'trait' | 'ends' | 'rival';
-/** What something in their life has really changed: `by` above zero for more. In points of opinion, and in hundredths of a star of fame or of an ability. */
-export type LifeChange = { what: 'esteem' | 'fame'; by: number } | { what: 'learn'; ability: Ability; by: number } | { what: 'trait'; trait: TraitId };
+export type LifeStake = 'esteem' | 'fame' | 'talk' | 'trait' | 'ends' | 'rival' | 'mayRival';
+/** What something in their life has really changed: `by` above zero for more; `close`: between them and who they court or are married to. In points of opinion, and in hundredths of a star of fame or of an ability. */
+export type LifeChange = { what: 'esteem' | 'fame' | 'close'; by: number } | { what: 'learn'; ability: Ability; by: number } | { what: 'trait'; trait: TraitId };
 
 export type PeopleGroup = 'all' | 'friends' | 'rivals' | 'mentors' | 'colleagues' | 'contacts' | 'family';
 export type PeopleSort = 'opinion' | 'name' | 'known';

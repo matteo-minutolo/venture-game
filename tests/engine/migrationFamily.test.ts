@@ -9,7 +9,8 @@ import { loadDataPack } from '../../src/engine/datapack';
 import { familyGoesOn } from '../../src/engine/household';
 import { checkInvariants } from '../../src/engine/invariants';
 import { KIN_FROM } from '../../src/engine/kinIds';
-import { FAMILIES_FOR_OLD_GAMES, NOTES_OF_FAMILIES } from '../../src/engine/migrations/family';
+import rawFamilyCards from '../../src/datapacks/fittizio-it/familyEvents.json';
+import { FAMILIES_FOR_OLD_GAMES, FAMILY_CARDS_FOR_OLD_GAMES, NOTES_OF_FAMILIES } from '../../src/engine/migrations/family';
 import { bringKin } from '../../src/engine/people';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
@@ -56,7 +57,7 @@ describe(V12, () => {
     expect(Object.keys(w)).toEqual([...Object.keys(before), 'dynasty']);
     expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null, dynasty: w.dynasty });
     expect(w.player).toEqual({ ...player, courtship: null });
-    expect(w.pack).toEqual({ ...pack, params: withFamilies(params) });
+    expect(w.pack).toEqual({ ...pack, params: withFamilies(params), lifeEvents: [...pack.lifeEvents, ...FAMILY_CARDS_FOR_OLD_GAMES] });
   });
 
   /** What the engine of version 12 (6e023b1) makes of its own save, with a player who works, founds and studies and to whom life brings what it does: with no reload and with one every 97 days. */
@@ -74,6 +75,7 @@ it('gives old games the numbers of the pack as they were, but for whom they are'
   // While 4A is not published, the two go together: whoever changes family.json changes the copy too.
   const { params: { dynasty, marriage, children, upbringing, placing, health, bonds } } = loadDataPack(rawFittizioIt);
   expect(dynasty.reach).toBe('world');
+  expect(FAMILY_CARDS_FOR_OLD_GAMES).toEqual(rawFamilyCards);
   expect(FAMILIES_FOR_OLD_GAMES).toEqual({ dynasty: { ...dynasty, reach: 'player' }, marriage, children, upbringing, placing, health });
   expect(bonds.weights).toMatchObject(NOTES_OF_FAMILIES.weights);
   expect(bonds.years).toMatchObject(NOTES_OF_FAMILIES.years);

@@ -37,6 +37,23 @@ function Costs({ costs }: { costs: FamilyView['costs'] }) {
   );
 }
 
+/** Of the relatives who live elsewhere, what is known of their health. */
+function Apart({ health }: { health: FamilyView['health'] }) {
+  if (health.length === 0) return null;
+  return (
+    <section className="family-part" data-testid="family-apart">
+      <h3>{t.health.apart}</h3>
+      <ul>
+        {health.map(({ person, conditions }) => (
+          <li key={person.id}>
+            <PersonLink id={person.id} name={nameOf(person)} />: {conditions.map(({ condition, sinceIso }) => `${t.health.names[condition].toLocaleLowerCase('it')} ${fill(t.health.since, { date: fmtDate(sinceIso) })}`).join(', ')}.
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** What waits for a choice, and the way to it. */
 function Waiting({ asks, onSee }: { asks: FamilyAskView[]; onSee(id: Id): void }) {
   if (asks.length === 0) return null;
@@ -88,7 +105,7 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
 
   const child = children.find(({ person }) => person.id === chosen);
   const ills = health.find(({ person }) => person.id === chosen);
-  const illness = ills && <Health person={ills.person} conditions={ills.conditions} isMine={chosen === me.id} say={say} />;
+  const illness = ills && <Health person={ills.person} conditions={ills.conditions} isMine={chosen === me.id} ask={asks.find(({ kind, person }) => kind === 'care' && person.id === chosen)} say={say} />;
   const told = (head: ReactNode, body: ReactNode) => <section className="family-told"><header>{head}</header>{illness}{body}</section>;
   const panel = () => {
     if (chosen === 'meet') return <Meet say={say} />;
@@ -116,7 +133,7 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
         <Child key={child.person.id} child={child} asks={asks} say={say} />,
       );
     }
-    return told(<><h2><PersonLink id={me.id} name={me.name} /></h2>{ills === undefined && <p className="quiet">{t.health.well}</p>}</>, <Costs costs={costs} />);
+    return told(<><h2><PersonLink id={me.id} name={me.name} /></h2>{ills === undefined && <p className="quiet">{t.health.well}</p>}</>, <><Apart health={health.filter(({ person }) => !keys.includes(person.id))} /><Costs costs={costs} /></>);
   };
   return (
     <div className="family-home">

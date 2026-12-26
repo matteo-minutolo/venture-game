@@ -8,6 +8,7 @@ import { unpackColumns } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { lifeGoesOn } from '../../src/engine/lifeEvents';
+import { FAMILY_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/family';
 import { LIFE_EVENTS_FOR_OLD_GAMES, RELATIONS_FOR_OLD_GAMES } from '../../src/engine/migrations/relations';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
@@ -57,7 +58,7 @@ describe(V11, () => {
     const parents = w.persons[w.playerId!]!.kin!.parents.filter((id) => w.persons[id] !== undefined);
     expect(parents.length).toBeGreaterThan(0);
     expect(w.player).toEqual({ ...player, ...NO_LIFE, met: { ...player.met, ...Object.fromEntries(parents.map((id) => [id, w.day])) } });
-    expect(w.pack).toEqual({ ...pack, params: withFamilies({ ...params, ...RELATIONS_FOR_OLD_GAMES }), lifeEvents: LIFE_EVENTS_FOR_OLD_GAMES });
+    expect(w.pack).toEqual({ ...pack, params: withFamilies({ ...params, ...RELATIONS_FOR_OLD_GAMES }), lifeEvents: [...LIFE_EVENTS_FOR_OLD_GAMES, ...FAMILY_CARDS_FOR_OLD_GAMES] });
     expect(Object.keys(w.bonds).length).toBeGreaterThan(0);
   });
 
@@ -92,7 +93,8 @@ it('gives old games the numbers and the cards of the pack as they were', () => {
   const { lifeEvents, params } = loadDataPack(rawFittizioIt);
   // But for the kinds of notes that came with families: version 13 gives them (see migrationFamily.test.ts).
   expect(withFamilies(RELATIONS_FOR_OLD_GAMES)).toMatchObject({ bonds: params.bonds, lifeEvents: params.lifeEvents });
-  expect(LIFE_EVENTS_FOR_OLD_GAMES).toEqual(lifeEvents);
+  // Nor the cards of a family.
+  expect(LIFE_EVENTS_FOR_OLD_GAMES).toEqual(lifeEvents.filter(({ theme }) => theme !== 'family'));
 });
 
 describe('what a save may hold of a life', () => {

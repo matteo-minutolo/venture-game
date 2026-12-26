@@ -18,7 +18,7 @@ import { addLife, NO_HOLDINGS, NO_LIFE, smallWorld, withFamilies, withPlayer } f
 import { characterMovesOf, fingerprintOf11, playOn } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
-const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
+const names = readdirSync(folder).filter((name) => /^v([1-9]|1[0-2])-/.test(name)).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
 /**

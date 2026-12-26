@@ -3,6 +3,7 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { loadDataPack } from '../../src/engine/datapack';
 import { serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
+import { HOLDING_SECTOR } from '../../src/engine/types';
 import { marksView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 
@@ -28,7 +29,8 @@ describe('what draws the marks of the companies', () => {
     const { seed, sectors, companies, ...rest } = marksView(w, 0);
     expect(rest).toEqual({});
     expect(seed).toBe(w.seed);
-    expect(sectors).toEqual(w.pack.sectors.map((s) => s.id));
+    // And the word that takes the place of a sector for who is in none.
+    expect(sectors).toEqual([...w.pack.sectors.map((s) => s.id), HOLDING_SECTOR]);
     for (const [id, sector, name, ...more] of companies) {
       const company = w.companies[id] ?? w.tombstones[id]!;
       expect([sectors[sector], name, more]).toEqual([company.sectorId, company.name, []]);

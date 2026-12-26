@@ -245,8 +245,8 @@ it.each(readdirSync(new URL('../fixtures/', import.meta.url)).map((file) => file
   careerView(w, me);
   expect(serialize(w)).toBe(before);
   expect(before).not.toMatch(/"(face|life)"/);
-  // Only a player who has chosen a character has a face of their own, and their parents one that goes with it.
+  // Only a player who has chosen a character has a face of their own, and their parents, who they married and their children one that goes with it.
   const { kin } = w.persons[me]!;
   const chosen = Object.values({ ...w.past, ...w.persons }).filter(({ look }) => look !== undefined).map(({ id }) => id);
-  expect(chosen).toEqual(kin === undefined ? [] : [me, ...kin.parents].sort((a, b) => a - b));
+  expect(chosen).toEqual(kin === undefined ? [] : [me, ...kin.parents, ...kin.partners, ...kin.children].sort((a, b) => a - b));
 });

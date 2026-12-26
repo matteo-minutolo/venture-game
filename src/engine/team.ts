@@ -618,6 +618,10 @@ function retiresNow(w: World, personId: Id, newYear: boolean): boolean {
   return months >= 1 + Math.floor(hash01(w.seed, personId, RETIRE_DRAW) * RETIRE_SPREAD_MONTHS);
 }
 
+/** However many traits push the same way, somebody goes now and then from anywhere, and nobody has twice the usual turnover. */
+const LEAST_TIMES = 0.25, MOST_TIMES = 2;
+export const timesUsual = (x: number): number => Math.min(MOST_TIMES, Math.max(LEAST_TIMES, x));
+
 /**
  * The chance that somebody at the top of the company goes this month of their own will, where `yearly` is the usual one in a year: by
  * character, and by that of who leads it, whose team stays with them or does not: with the loyal, and with who is easy to work with.
@@ -626,12 +630,12 @@ export function quitChanceM(w: World, c: Company, personId: Id, yearly: number):
   // `warmth` stands in for what people think of who leads them, until they keep it in mind: 3C takes it from here and gives it to opinions.
   const forLeader = personId === c.ceoId ? 0 : leverOf(w, c.ceoId, 'loyalty', c.id) + leverOf(w, c.ceoId, 'warmth', c.id);
   const stays = leverOf(w, personId, 'loyalty', c.id) + forLeader;
-  return (yearly / 12) * (1 - stays);
+  return (yearly / 12) * timesUsual(1 - stays);
 }
 
 /** After how many months who leads the company sends away somebody who does poorly: some find it hard, some do not wait. */
 export function dismissesAfterMonths(w: World, c: Company): number {
-  return w.pack.params.team.fireAfterMonths * (1 + leverOf(w, c.ceoId, 'loyalty', c.id));
+  return w.pack.params.team.fireAfterMonths * timesUsual(1 + leverOf(w, c.ceoId, 'loyalty', c.id));
 }
 
 /** Who goes this month, of those at the top. True if an executive's post was emptied. */
@@ -640,11 +644,10 @@ function stepLeaving(w: World, c: Company): boolean {
   const newYear = isYearStart(w.day);
   // People run by the game decide for themselves when to go; the player does for their own posts.
   const decides = (personId: Id) => personId !== w.playerId;
-  const { loyalty, warmth } = w.pack.params.traits.levers;
   /** Drawn first: only of the few who might go is it asked what they are like. */
   const quits = (personId: Id, yearly: number) => {
     const u = rand(w);
-    return u < (yearly / 12) * (1 + 2 * loyalty + warmth) && u < quitChanceM(w, c, personId, yearly);
+    return u < (yearly / 12) * MOST_TIMES && u < quitChanceM(w, c, personId, yearly);
   };
   const tooOld = (personId: Id) => age(w, w.persons[personId]!) >= t.retireAge && retiresNow(w, personId, newYear);
   const alone = hiresAlone(w, c);
@@ -660,7 +663,7 @@ function stepLeaving(w: World, c: Company): boolean {
     const { personId } = exec;
     if (decides(personId) && tooOld(personId)) vacate(w, c, area, 'retired');
     else if (
-      alone && monthsBetween(exec.sinceDay, w.day) >= t.fireAfterMonths * (1 - loyalty) &&
+      alone && monthsBetween(exec.sinceDay, w.day) >= t.fireAfterMonths * LEAST_TIMES &&
       mid(abilityStars(w, c.ceoId, personId, area)) < t.fireBelowStars && monthsBetween(exec.sinceDay, w.day) >= dismissesAfterMonths(w, c)
     ) vacate(w, c, area, 'dismissed', true);
     else if (decides(personId) && quits(personId, t.quitYearly)) quit(w, c, area);

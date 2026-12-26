@@ -696,12 +696,13 @@ function waitsFor(w: World, c: Company, voterId: Id, isForPlayer: boolean): numb
 }
 
 /**
- * Whether the company has money for so few months that somebody would have it look for more: the careful sooner, the bold later; and
- * sooner if whoever asks for it is easy to follow.
+ * Whether the company has money for so few months that somebody would have it look for more: the careful sooner, and anybody sooner if whoever
+ * asks for it is easy to follow. Never later than most would, be they as bold, or who asks as hard to follow, as can be: by then the game
+ * itself says that the money is about to end, and a no would be against a clear interest.
  */
 export function needsMoney(w: World, c: Company, voterId: Id, askedBy: Id | null | undefined): boolean {
   const tilt = readinessFor(w, askedBy, c.id) - leverOf(w, voterId, 'risk', c.id, askedBy != null && askedBy === w.playerId);
-  return monthsOfCash(w, c) < w.pack.params.roundRunwayTriggerMonths * (1 + tilt);
+  return monthsOfCash(w, c) < w.pack.params.roundRunwayTriggerMonths * (1 + Math.max(0, tilt));
 }
 
 /**

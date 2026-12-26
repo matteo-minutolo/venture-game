@@ -372,6 +372,12 @@ function spreadOf(w: World, c: Company, { good, bad }: SetbackDef['options'][num
   return [...came.map((effect) => times(effect, further)), ...other.map((effect) => times(effect, -further))].filter((effect) => effect !== null);
 }
 
+/** The same with all the money in one sum: a company loses no more than it has, and must not have back a part of what it could not lose. */
+function oneSum(effects: SetbackEffect[]): SetbackEffect[] {
+  const months = effects.reduce((sum, effect) => sum + (effect.k === 'cash' ? effect.monthsOfCosts : 0), 0);
+  return [...effects.filter(({ k }) => k !== 'cash'), ...(months === 0 ? [] : [{ k: 'cash' as const, monthsOfCosts: months }])];
+}
+
 /** Tells who holds shares in the company or works there, and everybody of a listed one. */
 function tell(w: World, c: Company, kind: 'setbackOpened' | 'setbackSettled', data: Record<string, string | number>): void {
   const isTheirs = concernsPlayer(w, c.id, null) || (w.playerId !== null && holdsPost(w, w.playerId, c.id));
@@ -396,7 +402,8 @@ function settle(
   const { growthM: monthly, months } = w.pack.params.setbacks.silence;
   // A company whose head decides nothing loses customers in the wait, whatever is done in the end.
   const waited: SetbackEffect[] = by === 'silence' && monthly !== 0 ? [{ k: 'growth', monthly, months }] : [];
-  for (const effect of [...always, ...(endsWell ? good : bad), ...byCharacter, ...waited]) takeEffect(w, c, effect, deciderId, subject, rejections);
+  const came = oneSum([...(endsWell ? good : bad), ...byCharacter]);
+  for (const effect of [...always, ...came, ...waited]) takeEffect(w, c, effect, deciderId, subject, rejections);
 }
 
 const settledByCeo = (w: World, c: Company, def: SetbackDef, openedDay: Day, rejections?: () => RecentRejections): void =>

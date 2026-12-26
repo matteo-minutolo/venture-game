@@ -155,6 +155,8 @@ describe('the samples of the interface are like the answers of the game', () => 
   function leading() {
     const s = chairing();
     const { w, c, player } = s;
+    // Of its own accord the world may have offered them a post by now, that one included.
+    w.player!.jobOffers = {};
     appointCeo(w, c, player, 'dismissed');
     c.challenge = { sinceDay: w.day - 30, fallsOn: w.day + 400, endsOn: w.day + 900, keep: 0.5, fallen: false, answer: 0 };
     const def = w.pack.setbacks.find(({ needs }) => needs.length === 0)!;

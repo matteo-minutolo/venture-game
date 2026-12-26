@@ -26,7 +26,8 @@ function Born({ family: { child: { wants, block }, spouse }, say }: { family: Fa
   );
 }
 
-function Adoption({ say }: { say(text: string): void }) {
+/** That they are at home is told by the large card of that day. */
+function Adoption() {
   const view = useSimQuery<AdoptionView>('adoption').answer?.value;
   if (view === undefined) return null;
   return (
@@ -41,7 +42,7 @@ function Adoption({ say }: { say(text: string): void }) {
               <p className="family-met-name">{firstName}</p>
               <p className="quiet num">{ageText(age)}</p>
               <ProposalButton
-                label={t.adopt} name={fill(t.adoptOne[sex], { name: firstName })} disabled={view.block !== null} onDone={say}
+                label={t.adopt} name={fill(t.adoptOne[sex], { name: firstName })} disabled={view.block !== null}
                 proposal={{
                   title: fill(t.adoptOne[sex], { name: firstName }), text: fill(t.adoptText[sex], { name: firstName }), note: t.adoptNote, facts: [{ label: t.adoptCost, value: fmtExactMoney(cost) }],
                   command: { c: 'adopt', year: view.year, index, cost }, quiet: true, refusals: { termsChanged: t.gone }, done: fill(t.adoptDone, { name: firstName }),
@@ -62,7 +63,7 @@ export function Wish({ family, mySex, say }: { family: FamilyView; mySex: 'm' | 
       <h2>{mayBear ? t.title : t.alone.title}</h2>
       <p className="quiet">{mayBear ? t.lead : isSame ? t.never : t.alone.lead}</p>
       {mayBear && <Born family={family} say={say} />}
-      <Adoption say={say} />
+      <Adoption />
     </section>
   );
 }

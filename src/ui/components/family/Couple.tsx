@@ -65,7 +65,7 @@ export function Wedding({ courtship, mySex, say }: { courtship: CourtshipView; m
       {hasProposed && reason !== null && <p className="quiet">{reason}</p>}
       <div className="family-actions">
         <ProposalButton
-          label={hasProposed ? w.accept : fill(w.ask, { name })} className="primary" disabled={block !== null || answer !== 'yes'} onDone={say}
+          label={hasProposed ? w.accept : fill(w.ask, { name })} className="primary" disabled={block !== null || answer !== 'yes'}
           proposal={{
             title: w.title, text: fill(w.text, { name: nameOf(person) }), note: fill(w.note, { name }), facts: [{ label: w.cost, value: fmtExactMoney(cost) }], command: { c: 'marry', cost },
             quiet: true, refusals: { notYet: w.refused }, done: fill(coupleText(w.done, mySex, person.sex), { name }),
@@ -90,6 +90,7 @@ function PartDialog({ spouse: { person, separation }, mySex, onCancel, onDone }:
     <Dialog
       title={fill(p.title, { name })} text={fill(p.text, { name: nameOf(person) })} note={fill(p.note, { name })} action={p.open}
       facts={[
+        { label: fill(p.esteem, { name }), value: fill(p.esteemBy, { n: fmtNumber(Math.abs(separation.esteem)) }) },
         { label: p.grown, value: fmtMoney(separation.grown) }, { label: fill(p.settlement, { name }), value: fmtMoney(separation.settlement) },
         ...(separation.settlement > 0 ? [{ label: p.cash, value: fmtMoney(separation.cash) }] : []), ...(separation.released !== undefined ? [{ label: p.released, value: fmtMoney(separation.released) }] : []), ...(inShares > 0 ? [{ label: p.shares, value: fmtMoney(inShares) }] : []),
       ]}

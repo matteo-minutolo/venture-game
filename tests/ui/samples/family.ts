@@ -1,5 +1,5 @@
 /** Samples of the family of the player, on which its pages are built before the engine makes one: see ../samples.test.ts. */
-import type { AdoptionView, FamilyAskView, FamilyView, LifePerson, NewsView, PartnersView, PlacesView, TreeNode, TreeView } from '../../../src/engine/viewTypes';
+import type { AdoptionView, FamilyAskView, FamilyView, GreatDayView, LifePerson, NewsView, PartnersView, PlacesView, TreeNode, TreeView } from '../../../src/engine/viewTypes';
 import { FACES } from './person';
 
 const LOOK = FACES.get(801)!.look!;
@@ -56,6 +56,15 @@ export const FAMILY: FamilyView = {
   costs: { own: 4_000_00, spouse: 1_600_00, children: 2_700_00, schools: 1_000_00, care: 3_000_00, total: 12_300_00 },
   incomeM: 8_500_00, asks: FAMILY_ASKS, greatDays: [],
 };
+
+const great = (newsId: number, kind: GreatDayView['kind'], who: LifePerson, relation: GreatDayView['relation'], more: Partial<GreatDayView> = {}): GreatDayView =>
+  ({ newsId, kind, dateIso: '2041-05-24', person: who, other: null, relation, age: null, how: null, ...more });
+/** One of each of the days that one remembers. */
+export const GREAT_DAYS: GreatDayView[] = [
+  great(501, 'death', person(901, 'Fulvia', 'Marchetti', 'f'), 'parent', { age: 60 }), great(502, 'myWedding', BRUNO, 'spouse'), great(503, 'birth', ZOE, 'child', { other: BRUNO, how: 'born' }),
+  great(504, 'birth', LEO, 'child', { how: 'adopted' }), great(505, 'childWedding', LEO, 'child', { other: LIA }), great(506, 'grandchild', person(77, 'Ingrid', 'Sartori', 'f'), 'grandchild', { other: LEO }),
+  great(507, 'death', BRUNO, 'courted', { age: 41 }),
+];
 
 /** Alone, and courting somebody who has just proposed. */
 export const FAMILY_COURTING: FamilyView = {

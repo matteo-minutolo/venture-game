@@ -4,6 +4,7 @@ import type { Id } from '../../engine/types';
 import type { CharacterView, LifeCardView, LifeOptionView, LifePerson, NewsView, PersonView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNumber } from '../../i18n/format';
 import { fill } from '../../i18n/it';
+import { yourRelation } from '../../i18n/family';
 import { lifeCard as t, lifeCardText, lifeNewsText, pointsText } from '../../i18n/lifeEvents';
 import { myTraitText } from '../../i18n/myTraits';
 import { tieWord } from '../../i18n/relations';
@@ -71,7 +72,7 @@ function MyLikeness() {
 }
 
 /** Who it is about. */
-function Who({ card: { person, tie } }: { card: LifeCardView }) {
+function Who({ card: { person, tie, relation } }: { card: LifeCardView }) {
   if (person === null) {
     return (
       <figure className="life-who">
@@ -85,7 +86,7 @@ function Who({ card: { person, tie } }: { card: LifeCardView }) {
       <Likeness id={person.id} name={nameOf(person)} />
       <figcaption>
         <PersonLink id={person.id} name={nameOf(person)} className="life-name" />
-        {tie !== null && <span className={`life-tie tie-${tie}`}>{tie === 'parent' || tie === 'courted' || tie === 'spouse' || tie === 'child' || tie === 'relative' ? t[tie][person.sex] : tieWord(tie, person.sex)}</span>}
+        {tie !== null && <span className={`life-tie tie-${tie}`}>{relation !== null && tie !== 'courted' ? yourRelation(relation, person.sex) : tie === 'parent' || tie === 'courted' || tie === 'spouse' || tie === 'child' || tie === 'relative' ? t[tie][person.sex] : tieWord(tie, person.sex)}</span>}
       </figcaption>
     </figure>
   );

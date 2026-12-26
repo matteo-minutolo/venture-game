@@ -9,6 +9,7 @@ import { creation } from '../../../i18n/creation';
 import { relationWord } from '../../../i18n/family';
 import { familyPage } from '../../../i18n/familyPage';
 import { personCard as t } from '../../../i18n/person';
+import { moments } from '../../../i18n/relations';
 import { schoolingText } from '../../schooling';
 import { Abilities } from '../Abilities';
 import { useFace } from '../../faces';
@@ -25,6 +26,7 @@ import { ageText } from '../family/words';
 import { FamilyMark } from './FamilyMark';
 import { OpinionPanel } from './Opinion';
 import { Life } from './Life';
+import { MomentList } from './Moments';
 import { PersonFace } from './Portrait';
 import { TraitsPanel } from './Traits';
 import { outfitOf } from './view';
@@ -199,6 +201,7 @@ interface Props {
 
 export function PersonCard({ person, reach = 'world', note, children }: Props) {
   const { abilities, isPlayer, alive } = person;
+  const sex = useFace(person.id)?.sex;
   return (
     <div className="person-card" data-testid="person-page">
       <Head person={person} />
@@ -212,6 +215,7 @@ export function PersonCard({ person, reach = 'world', note, children }: Props) {
         <div>
           {/* Of a relative who has yet to give the player a reason to think anything nothing is said: they were never strangers. */}
           {!isChild(person) && (person.relation === undefined || person.opinion !== null) && <OpinionPanel person={person} />}
+          {person.moments.length > 0 && <Panel title={moments.title} testId="person-moments"><MomentList person={{ firstName: person.name.split(' ')[0]!, lastName: person.name.split(' ').slice(1).join(' '), sex: sex ?? 'm' }} moments={person.moments} /></Panel>}
           <Relatives person={person} />
           {alive && (isPlayer || person.realName !== 'whole') && <TraitsPanel person={person} reach={reach} />}
           {abilities.length > 0 && (

@@ -2437,8 +2437,13 @@ a.bell {
   max-width: calc(100% - 372px - 16px - 2 * var(--gutter));
 }
 
-.notice > :not(p) {
+.notice > :not(p, .notice-lines) {
   flex: none;
+}
+
+.notice-lines {
+  display: grid;
+  gap: 6px;
 }
 
 /* Under the bar at the top: what asks to be closed is at the bottom. It goes by itself, and lets the pointer through. */

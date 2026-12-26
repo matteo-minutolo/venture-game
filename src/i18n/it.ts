@@ -1474,6 +1474,7 @@ export const it = {
       offer: { one: 'un’offerta di lavoro da {company}', many: '{n} offerte di lavoro' },
       life: { one: 'qualcosa nella tua vita', many: '{n} cose nella tua vita' },
       family: { one: 'una scelta in famiglia', many: '{n} scelte in famiglia' },
+      great: { one: 'una notizia in famiglia', many: '{n} notizie in famiglia' },
       setback: { one: 'un imprevisto in {company}', many: '{n} imprevisti' },
       lost: { one: 'un incarico perso in {company}', many: '{n} incarichi persi' },
       hired: { one: 'un sì da {company}', many: '{n} sì alle tue candidature' },

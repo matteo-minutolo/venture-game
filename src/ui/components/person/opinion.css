@@ -125,3 +125,20 @@
   gap: 0 12px;
   font-size: 13px;
 }
+
+/* What the two have lived together, by year. */
+.moments li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 4px;
+  padding: 6px 0;
+}
+
+.moments li + li {
+  border-top: 1px solid var(--line);
+}
+
+.moment-year {
+  color: var(--brass);
+  font-family: var(--serif);
+}

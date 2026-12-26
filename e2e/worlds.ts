@@ -23,6 +23,9 @@ import { meet } from '../src/engine/careers';
 import { discover } from '../src/engine/traits';
 import { addWorkNews, newWorkId } from '../src/engine/workIds';
 import { onPlayerPurchase } from '../src/engine/playerBooks';
+import { letGoOfDead, rememberThoseWhoDied } from '../src/engine/memory';
+import { buryDead } from '../src/engine/tick';
+import type { Moment } from '../src/engine/types';
 import { appointCeo, vacate } from '../src/engine/team';
 import type { Company, Id, MotionKind, World } from '../src/engine';
 import { useStore } from '../src/ui/store';
@@ -602,6 +605,22 @@ export const WORLDS: Record<string, () => World> = {
     return w;
   },
   courting,
+  /** Of all that one remembers something has just happened: a mother has died, a child was born, one who has grown and left has married. */
+  lifeGreatDays() {
+    const w = atHome(), me = w.playerId!, { parents, children } = kinOf(w, me);
+    const grown = bringKin(w, { firstName: 'Vito', lastName: w.persons[me]!.lastName, sex: 'm', birthDay: addMonths(w.day, -12 * 29), familyId: w.persons[me]!.familyId, kin: { parents: [me], partners: [], children: [] } }).id;
+    setExtra(w.persons[me]!, 'kin', { ...kinOf(w, me), children: [...children, grown] });
+    const bride = bringKin(w, { firstName: 'Vera', lastName: 'Conti', sex: 'f', birthDay: addMonths(w.day, -12 * 28), familyId: null }).id;
+    beginWedding(w, grown, bride);
+    const lived = (year: number, defId: string, option: number): Moment => [dayFromIso(`${year}-05-10`), defId, option, 1, 1, 12, null];
+    w.player!.moments = { [children[1]!]: [lived(2021, 'disegnoSulMuro', 0), lived(2023, 'primaBicicletta', 1), lived(2025, 'mezzaStanza', 2)] };
+    tellFamily(w, 'married', grown, { by: 'relative', relation: 'child' }, bride);
+    w.persons[parents[0]!]!.deathDay = w.day;
+    rememberThoseWhoDied(w, [parents[0]!]);
+    buryDead(w, parents[0]!);
+    letGoOfDead(w, [parents[0]!]);
+    return w;
+  },
   /** The same with something about nobody else, and with something about who cannot stand them. */
   lifeAlone() {
     return withLife('compagniDiScuola', null);

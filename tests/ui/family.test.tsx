@@ -13,7 +13,7 @@ import { joinBranches } from '../../src/ui/components/family/Tree';
 import { useStore } from '../../src/ui/store';
 import type { Params, Screen } from '../../src/ui/store';
 import { FakeWorker, HEADER, RULES, character, giveSize, personView } from './helpers';
-import { ADOPTION, BRUNO, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, FOUR_BY_SIX, LEO, NINA, PARTNERS, PLACES, TREE, treeOf } from './samples/family';
+import { ADOPTION, BRUNO, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, FOUR_BY_SIX, GREAT_DAYS, LEO, NINA, PARTNERS, PLACES, TREE, treeOf } from './samples/family';
 
 const initial = useStore.getState();
 const ANNA = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
@@ -150,6 +150,7 @@ describe('the home', () => {
     const w = await play();
     await click(button('Separarsi'));
     const dialog = within(screen.getByRole('dialog'));
+    expect(screen.getByRole('dialog').textContent).toMatch(/Quello che Bruno pensa di tescende di \d+ punti/);
     expect(screen.getByRole('dialog').textContent).toMatch(/In denaro€\s60\.000/);
     // Money that was promised to others comes back first: said before, too.
     expect(screen.getByRole('dialog').textContent).toMatch(/Ripresi prima da offerte e aumenti di capitale€\s15\.000/);
@@ -175,8 +176,12 @@ describe('the home', () => {
       await play();
       expect(screen.getByRole('tabpanel').textContent).toContain(`Siete molto ${close}.`);
       const said = () => screen.getAllByRole('status').map((el) => el.textContent).join(' ');
-      await doIt('Di’ di sì');
-      expect(said()).toContain(`Tu e ${other.firstName} ${married}.`);
+      // The day is told by a card of its own, which takes the focus.
+      await click(button('Di’ di sì'));
+      FakeWorker.answers.family = { ...FAMILY_COURTING, asks: [], courtship: null, spouse: { ...FAMILY.spouse!, person: other }, greatDays: [{ ...GREAT_DAYS[1]!, person: other }] };
+      await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Conferma' }));
+      expect(screen.getByRole('heading', { name: `Tu e ${other.firstName} ${married}.` })).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByTestId('great-day'));
       cleanup();
       FakeWorker.answers.family = { ...FAMILY_COURTING, asks: [], courtship: null, spouse: { ...FAMILY.spouse!, person: other, gestures: FAMILY.spouse!.gestures.map((one) => ({ ...one, block: null })) } };
       await play();
@@ -190,6 +195,63 @@ describe('the home', () => {
       // Of two alike none may be born, and the button does not promise it.
       expect(screen.getByRole('tab', { name: mine === theirs ? 'Adottare un bambino' : 'Avere un figlio' })).toBeTruthy();
     });
+
+  test('a great day has a large card, in few words, until it is put away', async () => {
+    FakeWorker.answers.family = { ...quiet(FAMILY), greatDays: GREAT_DAYS };
+    await play();
+    expect(screen.getAllByTestId('great-day').map((card) => [...card.querySelectorAll('h2, h2 + p')].map((el) => el.textContent))).toEqual([
+      ['È morta tua madre, Fulvia.', 'Aveva 60 anni.'], ['Tu e Bruno vi siete sposati.', 'Da oggi avete una casa in comune, e tutto il resto da decidere insieme.'],
+      ['È nata Zoe, tua figlia.', 'Benvenuta. Per un po’ dormirete poco.'], ['Leo è a casa: è tuo figlio.', 'Benvenuto.'], ['Tuo figlio Leo si è sposato.', 'Lia Sala entra in famiglia.'],
+      ['È nata Ingrid, tua nipote.', 'È figlia di Leo.'], ['È morto Bruno.', 'Vi frequentavate. Aveva 41 anni.'],
+    ]);
+    const [first] = screen.getAllByTestId('great-day');
+    expect(first!.querySelector('.portrait-dead')).toBeTruthy();
+    await click(within(first!).getByRole('button', { name: 'Chiudi' }));
+    expect(screen.queryByText('È morta tua madre, Fulvia.')).toBeNull();
+    // And it does not come back with the page.
+    await act(async () => useStore.getState().go('news'));
+    await act(async () => useStore.getState().go('family'));
+    await settle();
+    expect(screen.getAllByTestId('great-day')).toHaveLength(6);
+  });
+
+  test('time stops for it, a notice says it wherever one is and leads home', async () => {
+    const w = await play('news');
+    const [death, , birth] = GREAT_DAYS;
+    await act(async () => w.onmessage!({ data: { t: 'tick', header: TODAY, autoPaused: true, notices: [{ kind: 'greatDay', days: [death!, birth!], rows: [], stops: true }] } as never }));
+    await settle();
+    expect(useStore.getState().speed).toBe(0);
+    const notice = screen.getByTestId('great-notice');
+    expect(notice.textContent).toContain('È morta tua madre, Fulvia.');
+    expect(notice.textContent).toContain('È nata Zoe, tua figlia.');
+    await click(within(notice).getByRole('link', { name: 'Vai alla famiglia' }));
+    expect(useStore.getState().screen).toBe('family');
+    expect(screen.queryByTestId('great-notice')).toBeNull();
+  });
+
+  test('what a child thinks is said at home in the words of a family, with what was lived together', async () => {
+    const lived = (year: number, cardId: string, option: number, mine: boolean) => ({ year, dateIso: `${year}-03-01`, cardId, option, result: 'good', mine, companyName: null }) as const;
+    const { value, tie, reasons } = { value: 15, tie: null, reasons: [] };
+    FakeWorker.answers.family = quiet(FAMILY);
+    FakeWorker.answers.person = personView({ id: NINA.id, opinion: { value, tie, reasons } as never, moments: [lived(2034, 'disegnoSulMuro', 0, true), lived(2036, 'primaBicicletta', 1, false)] });
+    await play();
+    await click(tab(/^Nina/));
+    expect(screen.getByTestId('family-feels').textContent).toContain('Ti vuole bene, ma fra voi c’è un po’ di distanza.');
+    expect(screen.getByTestId('family-feels').textContent).toContain('+15');
+    const moments = within(screen.getByTestId('moments')).getAllByRole('listitem').map((li) => li.textContent);
+    expect(moments).toHaveLength(2);
+    expect(moments[0]).toMatch(/^2034\S.+/);
+    expect(moments[1]).toContain('Quella volta non hai risposto.');
+  });
+
+  test('who has grown and left stands apart, with who they have married', async () => {
+    const leo = { ...FAMILY.children[0]!, age: 31, upbringing: null, isHome: false, spouse: { id: 78, firstName: 'Vera', lastName: 'Conti', sex: 'f' } as const };
+    FakeWorker.answers.family = { ...quiet(FAMILY), children: [leo, ...FAMILY.children.slice(1)] };
+    await play();
+    expect(screen.getAllByRole('tab').map((el) => el.querySelector('.family-frame-name')?.textContent ?? '')).toEqual(['Anna', 'Bruno', 'Nina', 'Zoe', 'Leo', '']);
+    expect(tab(/^Leo/).dataset.first).toBe('Per conto loro');
+    expect(tab(/^Leo/).textContent).toContain('Con Vera');
+  });
 
   test('nothing that the page says of the two together is left in the masculine alone', () => {
     const said = JSON.stringify([familyPage.closeness, familyPage.since, familyPage.gestureDone, familyPage.wedding, familyPage.part, familyPage.wish]);

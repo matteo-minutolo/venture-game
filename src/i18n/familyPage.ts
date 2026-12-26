@@ -79,6 +79,7 @@ export const familyPage = {
     note: 'A {name} va una parte di quello che hai in più rispetto al giorno delle nozze, secondo le stime, e mai più della metà di quello che hai: prima denaro, poi quote. I figli restano figli di tutti e due.',
     grown: 'In più dal giorno delle nozze', settlement: 'Va a {name}', cash: 'In denaro', released: 'Ripresi prima da offerte e aumenti di capitale', shares: 'In quote',
     order: 'Quali quote dare per prime', orderHelp: 'Si parte dalla prima, fino a coprire la cifra.', worth: '{name}: {value}', first: 'Dai per prime le quote di {name}',
+    esteem: 'Quello che {name} pensa di te', esteemBy: 'scende di {n} punti',
     done: 'Tu e {name} vi siete separat{i||e}.',
   },
 
@@ -103,6 +104,9 @@ export const familyPage = {
 
   // Children
   child: { m: 'Tuo figlio', f: 'Tua figlia' } satisfies BySex,
+  /** On the wall, apart: who has grown and left. */
+  away: 'Per conto loro', wedTo: 'Con {name}',
+  thinks: 'Che cosa pensa di te', reasons: 'Leggi perché',
   withParent: 'Con {name}',
   wish: {
     tab: 'Avere un figlio',
@@ -113,8 +117,8 @@ export const familyPage = {
     born: 'Aspettare un figlio',
     /** Why none may be born to the two: of two women or two men, and of a mother who is too old. */
     never: 'Insieme non potete averne: potete adottare.', noMore: 'Un figlio non può più nascere: potete adottare.',
-    /** On the wall, while they wait. */
-    waiting: 'Dal {date} aspettate un figlio.',
+    /** On the wall, as long as they hope for one. */
+    waiting: 'Dal {date} sperate in un figlio.',
     on: 'Tu e {name} vorreste un figlio. Può nascere non prima di nove mesi da quando lo avete deciso, e può volerci di più.',
     off: 'Se lo volete, tu e {name} potete provare ad avere un figlio.',
     start: 'Provate ad avere un figlio', stop: 'Non provate più',

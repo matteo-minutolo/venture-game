@@ -81,15 +81,17 @@ export interface FounderGame {
   of: Record<string, Id[]>;
   /** Shares of an idea or a seed that came to be of relatives, a fund of the family or a company of theirs. */
   toOwnHands: number;
-  /** Companies closed without the yes of more than half of what others held. */
+  /** Companies closed without the yes of more than half of what others held, of an idea or a seed what they had paid for. */
   closedAgainst: number;
   /** Founded companies bought whole while they were an idea or a seed, and by one of theirs at any time. */
   boughtYoung: number;
   boughtByOwn: number;
+  /** The most months in a row that a company they led has gone on with less than nothing in the till. */
+  inRed: number;
 }
 
 /** What was known of a company the evening before. */
-interface Before { cash: Cents; total: number; holders: Map<Id, number>; grown: boolean; bySales: boolean; own: Cents }
+interface Before { cash: Cents; total: number; holders: Map<Id, number>; grown: boolean; bySales: boolean; own: Cents; paying: ReadonlySet<Id> }
 
 const isTheirs = (w: World, me: Id, holderId: Id): boolean => {
   if (w.persons[holderId] !== undefined) return isKin(w, holderId);
@@ -110,11 +112,18 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
   const sold = new Set<string>();
   let read = 0;
   let month = '';
+  /** What companies that had grown have brought, by their shares or by paying them to lead one, and is still there: whatever is spent is taken from their other money first. */
+  let [grownLeft, grownBefore, grownPaid] = [0, 0, 0];
   return (w, me, day) => {
     const { cost } = w.pack.params.founder;
     const current = headerView(w, me).dateIso.slice(0, 7);
     // A month has ended: what they were paid is what came in for it.
-    if (month !== '' && current !== month) seen.paid += characterView(w, me)!.salaryM;
+    if (month !== '' && current !== month) {
+      const { salaryM } = characterView(w, me)!;
+      seen.paid += salaryM;
+      if (Object.values(w.player!.founded ?? {}).some(({ id }) => w.companies[id]?.ceoId === me && before.get(id)?.bySales)) grownPaid += salaryM;
+      for (const c of Object.values(w.companies)) if (c.ceoId === me) seen.inRed = Math.max(seen.inRed, c.distressMonths);
+    }
     month = current;
     if (day === 1) seen.fame.first = fameOf(w, me);
     seen.fame.last = fameOf(w, me);
@@ -136,7 +145,7 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
         };
         seen.stories.push(story);
         seen.putIn += capital;
-        was = { cash: f.own, total: 1, holders: new Map([[me, 1]]), grown: false, bySales: false, own: f.own };
+        was = { cash: f.own, total: 1, holders: new Map([[me, 1]]), grown: false, bySales: false, own: f.own, paying: new Set() };
         before.set(f.id, was);
       }
       if (story.fate !== null) continue;
@@ -162,7 +171,8 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
           if (acquirerId !== undefined && isTheirs(w, me, acquirerId)) seen.boughtByOwn += 1;
         } else {
           if (fate === 'liquidated') took(story, Math.floor((Math.max(0, was.cash) * mine) / was.total), was);
-          const others = [...was.holders].filter(([id]) => id !== me && !isTheirs(w, me, id));
+          // Who was given their shares does not stop anybody: that is the rule.
+          const others = [...was.holders].filter(([id]) => id !== me && !isTheirs(w, me, id) && (was.grown || was.paying.has(id)));
           const votes = latest('liquidation')?.votes ?? {};
           const sum = (all: [Id, number][]) => all.reduce((n, [, shares]) => n + shares, 0);
           if (fate === 'liquidated' && 2 * sum(others.filter(([id]) => votes[id] === 'yes')) <= sum(others) && others.length > 0) seen.closedAgainst += 1;
@@ -187,18 +197,24 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
           seen.toOwnHands += 1;
         }
       }
-      before.set(f.id, { cash, total: c.sharesOutstanding, holders, grown, bySales: was.bySales || grown || fadeOf(w, c) >= BY_SALES, own: f.own });
+      before.set(f.id, { cash, total: c.sharesOutstanding, holders, grown, bySales: was.bySales || grown || fadeOf(w, c) >= BY_SALES, own: f.own, paying: new Set(Object.keys(f.payers ?? {}).map(Number)) });
     }
     read = w.nextId;
 
+    // Taxed in full: rather too little is taken off than too much.
+    grownLeft += Math.round((seen.backGrown - grownBefore) * (1 - w.pack.params.taxRate)) + grownPaid;
+    grownPaid = 0;
+    grownBefore = seen.backGrown;
+    const inHand = headerView(w, me).cash + playerEscrow(w);
+    grownLeft = Math.min(grownLeft, Math.max(0, inHand));
+
     if (day !== Math.round((seen.years.length + 1) * DAYS_PER_YEAR)) return;
-    const means: Means = { inHand: headerView(w, me).cash + playerEscrow(w), fromIdeas: 0, onPaper: 0, grown: 0 };
+    const means: Means = { inHand, fromIdeas: 0, onPaper: 0, grown: 0 };
     for (const { companyId, value } of portfolioView(w, me)) {
       const was = before.get(companyId);
       means[was === undefined ? 'inHand' : was.grown ? 'grown' : 'onPaper'] += Math.round(middle(value));
     }
-    // Taxed in full: rather too little is taken off than too much.
-    means.fromIdeas = means.inHand - Math.round(seen.backGrown * (1 - w.pack.params.taxRate));
+    means.fromIdeas = means.inHand - grownLeft;
     seen.years.push(means);
     for (const story of seen.stories) {
       const c = w.companies[story.id];
@@ -246,7 +262,7 @@ export function playFounder(
 ): FounderGame {
   const seen: Seen = {
     years: [], fame: { first: 0, last: 0 }, putIn: 0, backEarly: 0, backGrown: 0, backYoung: 0, paid: 0, stories: [], did: {}, of: {},
-    toOwnHands: 0, closedAgainst: 0, boughtYoung: 0, boughtByOwn: 0,
+    toOwnHands: 0, closedAgainst: 0, boughtYoung: 0, boughtByOwn: 0, inRed: 0,
   };
   const make = rule({
     done: (what) => { seen.did[what] = (seen.did[what] ?? 0) + 1; },
@@ -293,6 +309,7 @@ export function playFounders(
   line('went bankrupt', ({ bankrupt }) => (bankrupt ? 'X' : '-'));
   for (const what of [...new Set(games.flatMap(({ did }) => Object.keys(did)))].sort()) line(what, ({ did }) => did[what] ?? 0);
   line('of others and theirs: to own hands, closed against, bought young, bought by own', (g) => [g.toOwnHands, g.closedAgainst, g.boughtYoung, g.boughtByOwn].join('/'));
+  line('months in a row with less than nothing in the till, at most', ({ inRed }) => inRed);
   return games;
 }
 

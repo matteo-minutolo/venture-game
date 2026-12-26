@@ -60,6 +60,11 @@ const isSolid = (w: World, c: Company) =>
   c.stage === 'growth' && c.pendingMotionIds.length === 0 && c.revenueM > c.costsM
   && balance(w, c.id) > 7 * c.costsM;
 
+/** Nobody offers the player a post: time stops, and news come, only for what the test is about. */
+function offerNothing(w: World): void {
+  w.pack.params.jobs.offersPerYear = 0;
+}
+
 /** The same part of the first solid companies that can spare it. */
 function giveSome(w: World, player: Id, companies: Company[], count: number, part: number): Company[] {
   const given: Company[] = [];
@@ -140,6 +145,7 @@ const WORLDS: Record<string, () => World> = {
   small() {
     const w = createWorld(loadDataPack(rawFittizioIt), { seed: SEED, scale: 0.1 });
     addPlayer(w, { ...PLAYER, start: 'medium' });
+    offerNothing(w);
     return w;
   },
 
@@ -217,6 +223,7 @@ const WORLDS: Record<string, () => World> = {
   /** The same with a stake too small to stop time for anything else. */
   smallBid() {
     const { w, player, privates } = firstDay();
+    offerNothing(w);
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 12, perStar: 0 };
     privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.003));
     return w;
@@ -225,6 +232,7 @@ const WORLDS: Record<string, () => World> = {
   /** 20% of a company for whose shares somebody is certain to bid at the next month start. */
   bid() {
     const { w, player, privates } = firstDay();
+    offerNothing(w);
     // Exactly a fifth, and the seat it gives: new shares given to an executive hired meanwhile would cost it before the bid comes.
     w.pack.params.team.grantProbability = 0;
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 12, perStar: 0 };

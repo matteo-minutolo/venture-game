@@ -13,19 +13,23 @@ export interface AnyEngine {
   applyCommand: (w: World, command: Command) => CommandResult;
 }
 
-/** What versions after 8 have added to a world: left out, for it to be compared with one of version 8. */
-const ADDED_TO_WORLD = ['nextWorkId', 'setbacks'];
-const ADDED_TO_PLAYER = ['jobOffers', 'applications', 'delegated'];
+/** What each version has added to a world and to its player: left out, for it to be compared with one of before. */
+const ADDED: Record<number, { world: string[]; player: string[] }> = {
+  9: { world: ['nextWorkId', 'setbacks'], player: ['jobOffers', 'applications', 'delegated'] },
+  11: { world: ['bonds'], player: ['knownTraits'] },
+};
 
-/** Everything there is in the world but its data pack and the number of its version. */
-export const fingerprintOf9 = (w: World): string => createHash('sha256').update(JSON.stringify({ ...w, pack: null, version: 0 })).digest('hex');
-
-/** The same, for a world to be compared with one of version 8. */
-export function fingerprintOf8(w: World): string {
+/** Everything there is in the world but its data pack, the number of its version, and what came after that version. */
+function fingerprintOf(version: number, w: World): string {
+  const added = Object.entries(ADDED).filter(([since]) => Number(since) > version).map(([, fields]) => fields);
   const without = (record: object, fields: string[]) => Object.fromEntries(Object.entries(record).filter(([key]) => !fields.includes(key)));
-  const player = w.player === null ? null : without(w.player, ADDED_TO_PLAYER);
-  return createHash('sha256').update(JSON.stringify({ ...without(w, ADDED_TO_WORLD), pack: null, version: 0, player })).digest('hex');
+  const player = w.player === null ? null : without(w.player, added.flatMap((fields) => fields.player));
+  return createHash('sha256').update(JSON.stringify({ ...without(w, added.flatMap((fields) => fields.world)), pack: null, version: 0, player })).digest('hex');
 }
+export const fingerprintOf8 = (w: World): string => fingerprintOf(8, w);
+export const fingerprintOf9 = (w: World): string => fingerprintOf(9, w);
+/** What versions 9 and 10 have of the world is the same; of founded companies the player has a record only once there is one. */
+export const fingerprintOf10 = (w: World): string => fingerprintOf(10, w);
 
 /** What the player does on the nth day; the answers are part of what is compared. */
 function movesOf(w: World, n: number): Command[] {
@@ -58,6 +62,18 @@ export function workMovesOf(w: World, n: number): Command[] {
   for (const { id, openedDay } of Object.values(w.setbacks)) if (w.day - openedDay >= 3) moves.push({ c: 'answerSetback', setbackId: id, option: id % 2 });
   for (const { id, openedDay } of Object.values(w.player!.jobOffers)) if (w.day - openedDay >= 5) moves.push({ c: 'answerJobOffer', offerId: id, accept: id % 2 === 0 });
   if (n === 500) for (const { companyId, kind, area } of w.roles[w.playerId!] ?? []) if (kind === 'cLevel') moves.push({ c: 'resign', post: { companyId, kind, area } });
+  return moves;
+}
+
+/** What a player who has founded companies does on the nth day, besides working: puts more money in one, tries to change its logo, and lets go of it. */
+export function founderMovesOf(w: World, n: number): Command[] {
+  const moves = workMovesOf(w, n);
+  for (const id of Object.keys(w.player!.founded ?? {}).map(Number)) {
+    if (w.companies[id] === undefined) continue;
+    if (n % 120 === 40) moves.push({ c: 'addOwnMoney', companyId: id, amount: 20_000_00 });
+    if (n === 60) moves.push({ c: 'setLogo', companyId: id, logo: null });
+    if (n === 600) moves.push({ c: 'closeCompany', companyId: id });
+  }
   return moves;
 }
 

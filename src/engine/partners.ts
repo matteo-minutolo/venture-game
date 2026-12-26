@@ -148,11 +148,31 @@ const DISLIKED = -25;
 /** For how long how they have voted says whose side they are on. */
 const SIDES_DAYS = 365;
 
+/** The motions of each holding, oldest first, some of which may be forgotten: asked every day of those with partners, they are a few among tens of thousands. New ones have ever higher ids. */
+const motionsOfHoldings = new WeakMap<World, { last: Id; byHolding: Map<Id, Id[]> }>();
+
+function motionsOf(w: World, holdingId: Id): readonly Id[] {
+  let known = motionsOfHoldings.get(w);
+  if (known === undefined) motionsOfHoldings.set(w, known = { last: -1, byHolding: new Map() });
+  let from = w.motionIds.length;
+  while (from > 0 && w.motionIds[from - 1]! > known.last) from--;
+  for (const id of w.motionIds.slice(from)) {
+    const { companyId } = w.motions[id]!;
+    if (!isHoldingId(companyId)) continue;
+    const theirs = known.byHolding.get(companyId);
+    if (theirs === undefined) known.byHolding.set(companyId, [id]);
+    else theirs.push(id);
+  }
+  known.last = w.motionIds.at(-1) ?? known.last;
+  return known.byHolding.get(holdingId) ?? [];
+}
+
 /** The last time that both have voted on something of the holding, whether they voted otherwise; null if they have not lately. */
 function votedApart(w: World, c: Company, oneId: Id, otherId: Id): boolean | null {
-  for (let i = w.motionIds.length - 1; i >= 0; i--) {
-    const m = w.motions[w.motionIds[i]!]!;
-    if (m.companyId !== c.id || m.body !== 'assembly') continue;
+  const ids = motionsOf(w, c.id);
+  for (let i = ids.length - 1; i >= 0; i--) {
+    const m = w.motions[ids[i]!];
+    if (m === undefined || m.body !== 'assembly') continue;
     if (w.day - m.openedDay >= SIDES_DAYS) return null;
     const [one, other] = [m.votes[oneId], m.votes[otherId]];
     if (one !== undefined && other !== undefined) return one !== other;

@@ -91,14 +91,13 @@ export function recentRejections(w: World): RecentRejections {
   return { has: (companyId, kind) => found.has(`${companyId}:${kind}`) };
 }
 
+const isLateDividend = (w: World, m: Motion): boolean => m.kind === 'dividend' && m.status === 'passed' && w.day - m.openedDay < DIVIDEND_COOLDOWN_DAYS;
+
 /** Whether a dividend was approved in the last year, by the board or the shareholders, whoever proposed it. */
-export function hadDividendLately(w: World, companyId: Id): boolean {
-  return w.motionIds.some((id) => {
-    const m = w.motions[id]!;
-    return m.companyId === companyId && m.kind === 'dividend' && m.status === 'passed'
-      && w.day - m.openedDay < DIVIDEND_COOLDOWN_DAYS;
-  });
-}
+export const hadDividendLately = (w: World, companyId: Id): boolean => w.motionIds.some((id) => w.motions[id]!.companyId === companyId && isLateDividend(w, w.motions[id]!));
+
+/** The companies of which that is so: every motion is read once, for who asks about many. */
+export const lateDividends = (w: World): Set<Id> => new Set(w.motionIds.flatMap((id) => (isLateDividend(w, w.motions[id]!) ? [w.motions[id]!.companyId] : [])));
 
 function hasNewCeo(w: World, c: Company): boolean {
   // Whoever has led it since its foundation replaced nobody.

@@ -436,7 +436,7 @@ export function endCompany(
     noteFailure(w, company);
   }
   // First of all what it has open with others, while it can still be given back its own.
-  cancelPendingOf(w, companyId);
+  if (isHoldingId(companyId)) cancelPendingOf(w, companyId);
   closeJobsOf(w, { companyId, fate });
   closeSetbacksOf(w, { companyId });
   closeLifeOf(w, { companyId });

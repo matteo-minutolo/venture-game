@@ -61,8 +61,19 @@ export function leastCapital(w: World, companies: number): Cents {
 }
 
 /** Whether all of the holding is theirs, by themself or through others that are: nobody else has a part of it, and there is nobody to ask. */
-export const isAllTheirs = (w: World, personId: Id, holdingId: Id): boolean =>
-  Object.keys(companyOf(w, holdingId).shares).map(Number).every((id) => id === personId || (w.companies[id]?.holding !== undefined && isAllTheirs(w, personId, id)));
+export function isAllTheirs(w: World, personId: Id, holdingId: Id): boolean {
+  // Each once, however many ways there are up.
+  const seen = new Set([holdingId]);
+  for (const one of seen) {
+    for (const key in companyOf(w, one).shares) {
+      const id = Number(key);
+      if (id === personId) continue;
+      if (w.companies[id]?.holding === undefined) return false;
+      seen.add(id);
+    }
+  }
+  return true;
+}
 
 /** Why the player may not act for that holding; null if they may. */
 export function chargeBlock(w: World, playerId: Id, holdingId: Id): ErrorCode | null {

@@ -109,6 +109,8 @@ export function mayOwn(w: World, ownerId: Id, companyId: Id): OwnBlock | null {
   if (isHolding(owner) ? ownsPartOf(w, companyId, ownerId) : leadsThroughHolding(w, companyId, ownerId)) return 'circle';
   if (isHolding(c) && !isHolding(owner)) return 'worksItself';
   if (isHolding(owner) && foundedOf(w, companyId) !== null && !c.listed && (c.stage === 'idea' || c.stage === 'seed')) return 'stillAnIdea';
+  // Between companies that work no line grows longer by a holding.
+  if (!isHolding(owner) && w.holdings[companyId] === undefined) return null;
   return levelsOver(w, ownerId) + levelsUnder(w, companyId) > w.pack.params.holding.maxLevels ? 'tooManyLevels' : null;
 }
 
@@ -193,6 +195,9 @@ function paidPost(w: World, personId: Id, c: Company): 'ceo' | 'seat' | null {
  * of several lines where they lead before where they sit, then the largest, then the first there was.
  */
 export function isPaidBy(w: World, personId: Id, holdingId: Id): boolean {
+  // Most have no such post, and nothing else is to be looked at.
+  const c = w.companies[holdingId];
+  if (c === undefined || paidPost(w, personId, c) === null) return false;
   const all = [...new Set(rolesOf(w, personId).flatMap(({ companyId }) => (isHoldingId(companyId) ? [companyId] : [])))].map((id) => w.companies[id]!);
   const paid = all.filter((c) => paidPost(w, personId, c) !== null);
   // Where they have a post above, paid or not, the line pays nothing beneath.

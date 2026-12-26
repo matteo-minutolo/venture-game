@@ -2,7 +2,7 @@
  * Whoever is in a holding with others: relatives who put what they have in it, investors, the market; what they want of it, and what happens when they disagree. Nothing here
  * draws from the generator of the world: whoever plays with no holdings sees nothing move.
  */
-import { byVoice, decidedBy, voiceOf } from './blocs';
+import { blocOf, decidedBy, voiceOf } from './blocs';
 import { controllerOf, syncBoard } from './board';
 import { opinionAtQuarter, opinionOf } from './bonds';
 import { onProceeds, onPurchase } from './books';
@@ -176,12 +176,25 @@ export function isAgainstLeader(w: World, c: Company, holderId: Id): boolean {
   return (c.ceoId === w.playerId && opinionOf(w, who, w.playerId) <= DISLIKED) || isFedUp(w, c, holderId);
 }
 
+/** Who was last seen to have more than half of each holding by themself: asked of all of them every day, and nearly always the same. It is looked at again each time, so nobody has to be told. */
+const majority = new WeakMap<Company, Id>();
+
+/** Whether somebody has more than half of its shares by themself, whoever the others answer to. */
+function hasMajority(c: Company): boolean {
+  const before = majority.get(c);
+  if (before !== undefined && 2 * (c.shares[before] ?? 0) > c.sharesOutstanding) return true;
+  const now = controllerOf(c.shares, c.sharesOutstanding);
+  if (now !== null) majority.set(c, now);
+  return now !== null;
+}
+
 /**
  * Whether the holders disagree so much that nobody decides: none has more than half, and those against who leads are as many as those who are not, neither with more than half
  * of the shares. With more than half they would have another leader; with fewer they lose. Neither the public nor who decides nothing themself is of any side.
  */
 function isSplit(w: World, c: HoldingCompany): boolean {
-  const by = byVoice(w, c.shares);
+  if (hasMajority(c)) return false;
+  const by = blocOf(w, c);
   if (controllerOf(by, c.sharesOutstanding) !== null) return false;
   let [against, others] = [0, 0];
   for (const key in by) {
@@ -309,9 +322,12 @@ const answerDay = (w: World, c: HoldingCompany): Day => {
 
 /** Each day: whose holders disagree, and since when; and the prices that wait for an answer, from who is run by the game, or that have waited too long. */
 export function stepPartnersDay(w: World): void {
-  for (const c of holdingsById(w)) judge(w, c);
+  const all = holdingsById(w);
+  for (const c of all) if (c.holding.blockedSince !== null || !hasMajority(c)) judge(w, c);
+  const named = all.filter(({ holding }) => holding.buyout !== null);
+  if (named.length === 0) return;
   tidyPartners(w);
-  for (const c of holdingsById(w)) {
+  for (const c of named) {
     if (c.holding.buyout === null || c.holding.buyout.toId === w.playerId || w.day < answerDay(w, c)) continue;
     const how = answerFor(w, c);
     if (how === null || !carryOutBuyout(w, c, how)) c.holding.buyout = null;
@@ -376,11 +392,11 @@ function largestOf(w: World, c: Company): Id | null {
 const LEAST_TO_ASK = 0.1;
 
 function askForAnother(w: World, c: HoldingCompany): void {
-  if (pendingMotions(w, c.id).some(({ kind, status }) => kind === 'replaceCeo' && status !== 'rejected') || rejectedLately(w, c.id, 'replaceCeo')) return;
   const asks = Object.keys(c.shares).map(Number)
     .filter((id) => id !== PUBLIC && id !== w.playerId && !isHoldingId(id) && stake(w, c.id, id) >= LEAST_TO_ASK && isFedUp(w, c, id) && id !== c.ceoId)
     .sort((a, b) => c.shares[b]! - c.shares[a]! || a - b)[0];
-  if (asks !== undefined) openMotion(w, c.id, 'replaceCeo', asks);
+  if (asks === undefined || pendingMotions(w, c.id).some(({ kind, status }) => kind === 'replaceCeo' && status !== 'rejected') || rejectedLately(w, c.id, 'replaceCeo')) return;
+  openMotion(w, c.id, 'replaceCeo', asks);
 }
 
 // ---- The market
@@ -396,9 +412,14 @@ function worksUnder(w: World, id: Id, seen = new Set<Id>()): Set<Id> {
 }
 
 /** The listed holdings of the longest line from there, up or down, itself apart. */
-function listedOn(w: World, c: Company, next: (c: Company) => Id[]): Company[] {
-  return next(c).map((id) => companyOf(w, id)).filter(isHolding).map((one) => [...(one.listed ? [one] : []), ...listedOn(w, one, next)])
-    .reduce((most, line) => (line.length > most.length ? line : most), []);
+function listedOn(w: World, c: Company, next: (c: Company) => Id[], known = new Map<Id, Company[]>()): Company[] {
+  // Each once, however many ways there are to it.
+  const before = known.get(c.id);
+  if (before !== undefined) return before;
+  const line = next(c).map((id) => companyOf(w, id)).filter(isHolding).map((one) => [...(one.listed ? [one] : []), ...listedOn(w, one, next, known)])
+    .reduce((most, one) => (one.length > most.length ? one : most), []);
+  known.set(c.id, line);
+  return line;
 }
 
 /** Why the holding may not be listed today; null if it may. */

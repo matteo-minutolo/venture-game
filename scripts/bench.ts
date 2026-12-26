@@ -9,7 +9,8 @@
  *   a simulated year takes less than 1.8 ms for each company alive at its end: the 90 s once
  *   allowed, for the 50,000 companies expected then (births have since come to follow the size of
  *   the world, which holds more of them). Creating it takes no longer, for each company it makes,
- *   than it took the version published before the rules for long games: 100 s for 44,177, on the machines of GitHub.
+ *   than it took the version published before the rules for long games: 100 s for 44,177, on the machines of GitHub;
+ * - thirty groups, of holdings one over the other up to five levels, add no more than a twentieth to a year (see groups.ts).
  *
  * Times are elapsed times, so run it with nothing else running. The time the
  * processor worked is printed next to them: when it is much shorter, the machine was busy.
@@ -20,6 +21,7 @@ import {
   addMonths, advanceDays, checkInvariants, createWorld, loadDataPack, serialize,
 } from '../src/engine';
 import type { World } from '../src/engine';
+import { measureGroups, tell } from './groups';
 
 const SEED = 1;
 const YEARS = 10;
@@ -32,6 +34,8 @@ const TARGET = {
   /** Milliseconds for each company. */
   largeYear: 90_000 / 50_000,
   largeCreation: 100_000 / 44_177,
+  /** How many times a year without them. */
+  groups: 1.05,
 };
 
 const failures: string[] = [];
@@ -130,7 +134,16 @@ function benchLargeScale(): void {
   printSizes(w);
 }
 
+/** Groups are measured by turns with the same world without them: only what they add counts, and not how fast the machine is. */
+function benchGroups(): void {
+  const turns = measureGroups(1, 30, 12, [0, 3, 4, 5], 5);
+  console.log(`\nThirty groups\n${tell(turns)}`);
+  const none = turns[0]!.year;
+  for (const { levels, year } of turns.slice(1)) check(`a year with groups of ${levels} levels ${(year / none).toFixed(3)} times one without, target up to ${TARGET.groups}`, year / none <= TARGET.groups);
+}
+
 benchFullScale();
+benchGroups();
 benchAged();
 benchLargeScale();
 console.log(failures.length === 0 ? '\nAll targets met.' : `\n${failures.length} missed: ${failures.join('; ')}`);

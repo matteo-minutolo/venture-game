@@ -208,7 +208,7 @@ export function heldSince(w: World, { personId, companyId, kind, sinceDay }: Rol
  * attention they take are the same for everybody; abilities are estimates as far as
  * the observer can tell, exact only for the player looking at themself.
  */
-export function personFacts(w: World, obs: Id, personId: Id): Omit<PersonView, 'family' | 'owns' | 'wealth' | 'wealthOf' | 'life' | 'traits' | 'moreTraits' | 'origin' | 'opinion' | 'gestures'> | null {
+export function personFacts(w: World, obs: Id, personId: Id): Omit<PersonView, 'family' | 'owns' | 'wealth' | 'wealthOf' | 'life' | 'traits' | 'moreTraits' | 'origin' | 'opinion' | 'gestures' | 'moments'> | null {
   const person = whoIs(w, personId);
   if (person === null) return null;
   const past = w.persons[personId] === undefined ? w.past[personId]! : null;

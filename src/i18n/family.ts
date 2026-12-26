@@ -4,6 +4,7 @@ import type { ConditionId, Relation } from '../engine/types';
 import type { FamilyAskView, NewsView } from '../engine/viewTypes';
 import { fmtMoney } from './format';
 import { fill } from './it';
+import { traitText } from './traits';
 
 /** What somebody is to somebody else, by their sex. */
 export const relations: Record<Relation, { m: string; f: string }> = {
@@ -13,6 +14,8 @@ export const relations: Record<Relation, { m: string; f: string }> = {
   siblingInLaw: { m: 'cognato', f: 'cognata' }, stepParent: { m: 'patrigno', f: 'matrigna' }, stepChild: { m: 'figliastro', f: 'figliastra' },
   ancestor: { m: 'antenato', f: 'antenata' }, descendant: { m: 'discendente', f: 'discendente' }, relative: { m: 'parente', f: 'parente' },
 };
+/** «tua madre», «tuo nipote». */
+export const yourRelation = (relation: Relation, sex: 'm' | 'f'): string => `${sex === 'm' ? 'tuo' : 'tua'} ${relations[relation][sex]}`;
 export const relationWord = (relation: Relation, sex: 'm' | 'f'): string => relations[relation][sex];
 
 /** Of each condition, what is felt and nothing of how it ends: of `{name}`, and of the player. */
@@ -73,6 +76,12 @@ export function familyNewsText({ kind, about, data }: NewsView): string | null {
       return say('{name} ha diciotto anni.');
     case 'studiesOver':
       return say('{name} ha finito gli studi.');
+    case 'traitFormed': {
+      const trait = traitText(String(data.trait), about.sex);
+      if (trait === null) return null;
+      const why = data.why === 'home' && hasOther ? ' Ha preso da {other}.' : data.why === 'mentor' && hasOther ? ' L’ha imparato da {other}, che {gli|le} insegna.' : data.why === 'card' ? ' È per quello che avete vissuto insieme.' : '';
+      return say(`{name} cresce, e il suo carattere prende forma: è {trait}.${why}`, { trait: trait.name.toLocaleLowerCase('it') });
+    }
     case 'healthChanged': {
       if (!Object.hasOwn(conditions, String(data.condition)) || (data.how !== 'began' && data.how !== 'over')) return null;
       const words = conditions[data.condition as ConditionId];

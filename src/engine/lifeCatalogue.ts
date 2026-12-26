@@ -144,6 +144,8 @@ export interface LifeCardDef {
   needs: LifeNeed[];
   /** What it tells happens once in a life: not even years later does it come again, whoever it would be about. */
   once?: true;
+  /** Whoever it is about lives by themself from then on, however it ends. */
+  leavesHome?: true;
   /** How often it comes, relative to the others that fit. */
   weight: number;
   options: LifeOption[];
@@ -208,6 +210,7 @@ const cardSchema: z.ZodType<LifeCardDef> = z.strictObject({
   fame: z.number().min(1).max(5).optional(),
   needs: z.array(z.enum(LIFE_NEEDS)),
   once: z.literal(true).optional(),
+  leavesHome: z.literal(true).optional(),
   weight: z.number().positive(),
   options: z.array(z.strictObject({
     trait: text.optional(),
@@ -378,6 +381,10 @@ export interface BondParams {
   /** What each kind of note counts for on the day, from -100 to 100; and in how many years it fades to nothing, in a straight line. */
   weights: Record<NoteKind, number>;
   years: Record<NoteKind, number>;
+  /** What being the child of the player, a parent or who they are married to counts for by itself, for as long as they are. */
+  kin: { child: number; parent: number; spouse: number };
+  /** How many times as long what a child and a parent have lived together before the child was of age is kept in mind. */
+  childhood: number;
   /** What the same kind from the same person counts the second time, as a part of the one before; and so on. */
   again: number;
   /** The most that two characters make people like each other, or not. */
@@ -442,6 +449,8 @@ const eachOf = <K extends string, T extends z.ZodType>(keys: readonly K[], of: T
 export const bondParamsSchema: z.ZodType<BondParams> = z.strictObject({
   weights: eachOf(NOTE_KINDS, z.int().min(-100).max(100)),
   years: eachOf(NOTE_KINDS, positive),
+  kin: z.strictObject({ child: z.int().min(0).max(100), parent: z.int().min(0).max(100), spouse: z.int().min(0).max(100) }),
+  childhood: z.number().min(1),
   again: fraction,
   affinity: z.int().min(0).max(100),
   people: whole,

@@ -1,6 +1,6 @@
 /** What the interface reads about the life of the player: what waits for a choice, what others think of them and why, whom they know, what they have lent. */
 import { familyFriendsOf, seenOpinion, tieWith } from '../bonds';
-import { addMonths, isoFromDay } from '../calendar';
+import { addMonths, isoFromDay, ymd } from '../calendar';
 import { companiesOf, holdersOf } from '../captable';
 import { besidePlayer } from '../discovery';
 import { gesturesFor } from '../gestures';
@@ -11,7 +11,7 @@ import { lifeDefOf, lifeGoesOn, lifeRisk, moneyOf, openLifeCards, openOptions } 
 import { age, personName } from '../people';
 import { mainPostOf, personRef } from '../teamViews';
 import type { Id, LifeCard, World } from '../types';
-import type { BusyView, LifeCardView, LifeOptionView, LifeStake, LoanView, OpinionView, PeopleGroup, PeopleSort, PeopleView, PersonView } from '../viewTypes';
+import type { BusyView, LifeCardView, LifeOptionView, LifeStake, LoanView, MomentView, OpinionView, PeopleGroup, PeopleSort, PeopleView, PersonView } from '../viewTypes';
 import { byItalian, stateOf } from './common';
 import { lifePerson } from './news';
 
@@ -57,9 +57,8 @@ function optionView(w: World, card: LifeCard, option: number): LifeOptionView {
 }
 
 /** What of the family of the player they are, which says more than a friendship; null for nobody of it. */
-function kinTieOf(w: World, me: Id, id: Id): LifeCardView['tie'] {
+function kinTieOf(w: World, me: Id, id: Id, relation = relationOf(w, me, id)): LifeCardView['tie'] {
   if (w.player!.courtship?.withId === id) return 'courted';
-  const relation = relationOf(w, me, id);
   return relation === null || relation === 'former' ? null : relation === 'parent' || relation === 'child' || relation === 'spouse' ? relation : 'relative';
 }
 
@@ -68,6 +67,7 @@ export function lifeCardViews(w: World, obs: Id): LifeCardView[] {
     id: card.id, defId: card.defId, theme: lifeDefOf(w, card)!.theme, prudent: lifeDefOf(w, card)!.prudent,
     person: card.personId === null ? null : lifePerson(w, card.personId),
     tie: card.personId === null ? null : kinTieOf(w, obs, card.personId) ?? tieWith(w, card.personId)?.tie ?? null,
+    relation: card.personId === null ? null : relationOf(w, obs, card.personId),
     company: card.companyId === null ? null : { id: card.companyId, name: nameOf(w, card.companyId) ?? '' },
     openedIso: isoFromDay(card.openedDay), deadlineIso: isoFromDay(card.deadlineDay), daysLeft: Math.max(0, card.deadlineDay - w.day),
     options: openOptions(w, card).map((option) => optionView(w, card, option)),
@@ -83,6 +83,11 @@ export function loanViews(w: World, obs: Id, personId?: Id): LoanView[] {
       defId, option, person: who === null ? null : lifePerson(w, who), companyName: nameOf(w, companyId), sum, sinceIso: isoFromDay(openedDay), endIso: isoFromDay(endDay),
     }));
 }
+
+/** What the player and that person have lived together, the oldest first; to nobody else is it told. */
+export const momentViews = (w: World, obs: Id, personId: Id): MomentView[] => (stateOf(w, obs)?.moments?.[personId] ?? []).map(([day, cardId, option, isGood, isMine, , companyId]) => ({
+  year: ymd(day).y, dateIso: isoFromDay(day), cardId, option, result: isGood === 1 ? 'good' : 'bad', mine: isMine === 1, companyName: nameOf(w, companyId),
+}));
 
 export const busyViews = (w: World, obs: Id): BusyView[] => (stateOf(w, obs)?.lifeBusy ?? [])
   .map(({ points, until, defId, personId }) => ({ points, untilIso: isoFromDay(until), defId, person: personId === null ? null : lifePerson(w, personId) }));

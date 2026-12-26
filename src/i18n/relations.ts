@@ -12,7 +12,8 @@ const ties: Record<Tie | 'relative' | 'partnerInBusiness', { m: string; f: strin
 export const tieWord = (tie: Tie | 'relative' | 'partnerInBusiness', sex: 'm' | 'f'): string => ties[tie][sex];
 
 /** Why they think what they think. */
-const reasons: Record<NoteKind | 'fame', string> = {
+const reasons: Record<NoteKind | 'fame' | 'kin', string> = {
+  kin: 'Siete una famiglia',
   familyFriend: 'Conosce la tua famiglia da anni', votedWith: 'Hai votato quello che voleva', votedAgainst: 'Hai votato contro quello che voleva',
   savedCompany: 'Hai messo soldi nella sua azienda quando servivano', hired: 'Da te ha avuto un incarico', dismissed: 'Per causa tua ha perso un incarico',
   gaveShares: 'Da te ha avuto quote di un’azienda', fairDeal: 'Negli affari sei stato generoso sul prezzo', hardDeal: 'Negli affari hai tirato troppo sul prezzo', pushedOut: 'Per causa tua ha perso la sua azienda',

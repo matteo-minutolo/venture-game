@@ -116,15 +116,17 @@ export type FamilyTold = {
   courtshipEnded: { why: CourtshipEnd };
   proposalReceived: Record<string, never>;
   /** Of the player who they have married; of a relative, that they have married `other`: `by` says which. */
-  married: { by: 'player' | 'relative' };
+  married: { by: 'player' | 'relative'; relation?: string };
   /** `paid` in cash, `shares` of so many companies; both only of the player's. */
   parted: { by: 'player' | 'them' | 'relative'; paid?: Cents; shares?: number };
   marriageCold: Record<string, never>;
   /** `personId` is the child, `otherId` the other parent of a child of the player's, if there is one, or the relative whose child it is. */
-  childCame: { how: 'born' | 'adopted' | 'relative' };
+  childCame: { how: 'born' | 'adopted' | 'relative'; relation?: string };
   cameOfAge: Record<string, never>;
   /** Of who has studied after coming of age, and has finished. */
   studiesOver: Record<string, never>;
+  /** Of a child of the player's. `why`: like who lives with them, or who teaches them, who is `otherId`; by themself; or by what they have lived, the card `def`. */
+  traitFormed: { trait: string; why: 'home' | 'mentor' | 'own' | 'card'; def?: string };
   /** `condition` is one of `CONDITIONS`; `mine`: of the player. */
   healthChanged: { condition: string; how: 'began' | 'over'; mine?: 1 };
   /** What they were to the player (`Relation`), and at what age. */
@@ -135,9 +137,11 @@ export type CourtshipEnd = 'player' | 'them' | 'married' | 'died';
 /** Tells the player something of their family: takes no id of the world, and says the name of who else is in it, for they may be forgotten. */
 export function tellFamily<K extends FamilyNews>(w: World, kind: K, personId: Id, data: FamilyTold[K], otherId?: Id): void {
   const other = otherId === undefined ? undefined : w.persons[otherId] ?? w.past[otherId];
+  // What they are to the player on that day: they may be forgotten, or part.
+  const relation = kind === 'married' || kind === 'childCame' ? relationOf(w, w.playerId!, personId) : null;
   addWorkNews(w, {
     kind, companyId: null, personId,
-    data: { ...(data as Record<string, string | number>), ...(other !== undefined && { otherId: other.id, other: `${other.firstName} ${other.lastName}` }) },
+    data: { ...(data as Record<string, string | number>), ...(relation !== null && { relation }), ...(other !== undefined && { otherId: other.id, other: `${other.firstName} ${other.lastName}` }) },
   }, true);
 }
 

@@ -7,6 +7,7 @@ import { addMonths, yearsBetween, ymd } from './calendar';
 import { meet } from './careers';
 import { setExtra } from './columns';
 import { tellFamily } from './household';
+import type { FamilyTold } from './household';
 import { isMinor, kinOf, minorsOf, relativesOf, spouseOf } from './kin';
 import { BIRTH_DRAW, GIFT_DRAW, NAME_DRAW } from './kinIds';
 import { balance, transfer } from './ledger';
@@ -14,7 +15,7 @@ import { bornLook, lookOf, mixLooks, natureOf, NATURES } from './looks';
 import { bringKin } from './people';
 import { hash01 } from './rng';
 import { broughtUpFrom } from './schooling';
-import { discover, growInto, inheritedPull, inheritTraits, traitsOf, traitThatForms } from './traits';
+import { discover, growInto, inheritedPull, inheritTraits, traitsOf, traitsSeen, traitThatForms } from './traits';
 import { WORLD } from './types';
 import type { Cents, ChildCommand, CommandResult, Day, ErrorCode, FamilyBlock, Id, Person, TraitId, World } from './types';
 import type { ChildOffer } from './viewTypes';
@@ -251,7 +252,11 @@ const isMine = (w: World, childId: Id): boolean => w.playerId !== null && kinOf(
 /** What forms at that age, by who is near them. */
 function formAt(w: World, childId: Id, at: number, chance: number, near: readonly Id[]): void {
   const trait = traitThatForms(w, childId, at, chance, near);
-  if (trait !== null) formTrait(w, childId, trait);
+  if (trait === null) return;
+  const { mentorId } = w.persons[childId]!.upbringing ?? {};
+  // Only of a trait of theirs that the player has discovered: it would tell the others.
+  const like = near.find((id) => (id === w.playerId ? traitsOf(w, id) : traitsSeen(w, w.playerId!, id).known).includes(trait));
+  formTrait(w, childId, trait, like === undefined ? { why: 'own' } : { why: like === mentorId ? 'mentor' : 'home', like });
 }
 
 /** Who they grow up beside: their parents, unless they are at a school far from home, and who teaches them. */
@@ -283,8 +288,11 @@ export function stepChildrenMonth(w: World): void {
 }
 
 /** Something that has happened forms the character of somebody who is growing up (of a card, too): nothing if they are the opposite of it, or are already all that one may be. */
-export function formTrait(w: World, childId: Id, trait: TraitId): void {
-  if (growInto(w, childId, trait) && isMine(w, childId)) welcome(w, childId);
+export function formTrait(w: World, childId: Id, trait: TraitId, from?: { why: FamilyTold['traitFormed']['why']; like?: Id; def?: string }): void {
+  if (!growInto(w, childId, trait) || !isMine(w, childId)) return;
+  welcome(w, childId);
+  // What had formed before they came is no news.
+  if (from !== undefined && w.persons[childId]!.upbringing !== undefined) tellFamily(w, 'traitFormed', childId, { trait, why: from.why, ...(from.def !== undefined && { def: from.def }) }, from.like);
 }
 
 /** What the children who live with the player cost a month, but for their school. */

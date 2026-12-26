@@ -90,7 +90,12 @@ function leadsThroughHolding(w: World, fromId: Id, toId: Id): boolean {
 export function ownsPartOf(w: World, ownerId: Id, companyId: Id, seen = new Set<Id>()): boolean {
   if (seen.has(companyId)) return false;
   seen.add(companyId);
-  return (w.companies[companyId]?.shares[ownerId] ?? 0) > 0 || ownersOf(w, companyId).some((id) => ownsPartOf(w, ownerId, id, seen));
+  const shares = w.companies[companyId]?.shares;
+  if (shares === undefined) return false;
+  if ((shares[ownerId] ?? 0) > 0) return true;
+  // Of most companies no other company has a share: asked for each of the news.
+  for (const key in shares) if (w.companies[Number(key)] !== undefined && ownsPartOf(w, ownerId, Number(key), seen)) return true;
+  return false;
 }
 
 /**

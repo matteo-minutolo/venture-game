@@ -4,6 +4,7 @@ import { holdingsDecidedBy, voiceOf } from '../../src/engine/blocs';
 import { syncBoard } from '../../src/engine/board';
 import { issueShares, ownersAtTop, transferShares } from '../../src/engine/captable';
 import { stepHoldingsMonth } from '../../src/engine/holdingMonth';
+import { moneyPart, ownsPartOf } from '../../src/engine/holdings';
 import { checkInvariants } from '../../src/engine/invariants';
 import { endCompany } from '../../src/engine/lifecycle';
 import { balance, totalCash } from '../../src/engine/ledger';
@@ -135,4 +136,12 @@ describe('the cash of holdings', () => {
     w.cash[id!] = 0;
     expect(checkInvariants(w)).toContain(`the cash of holding ${id} is among that of the others`);
   });
+});
+
+it('who has a part of a company, by whatever way, is who some of its money would come to', () => {
+  const w = withPlayer('large', { world: smallWorld(873, 0.05) });
+  addGroups(w);
+  for (let day = 0; day < 40; day++) advanceDay(w);
+  const people = [w.playerId!, ...w.holdingIds.map((id) => w.companies[id]!.ceoId), ...w.holdingIds];
+  for (const c of Object.values(w.companies)) for (const id of people) if (id !== c.id) expect(ownsPartOf(w, id, c.id), `${id} of ${c.id}`).toBe(moneyPart(w, id, c.id) > 0);
 });

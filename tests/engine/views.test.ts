@@ -622,7 +622,7 @@ describe('the views of the player', () => {
     Object.assign(w.player!, { lossCarry: 7, taxPaidTotal: 8, negativeMonths: 1 });
     expect(characterView(w, player)).toEqual({
       id: player, name: 'Anna Bruni', age: 35, sex: 'f', cash: 5_000_000_00, netWorth: headerView(w, player).netWorth,
-      lifestyle: 2, salaryM: 0, livingM: 10_000_00, lossCarry: 7, taxPaidTotal: 8, negativeMonths: 1, choose: null, contacts: [],
+      lifestyle: 2, salaryM: 0, livingM: 10_000_00, livingAtM: [2_000_00, 4_000_00, 10_000_00], lossCarry: 7, taxPaidTotal: 8, negativeMonths: 1, choose: null, contacts: [],
     });
     expect(characterView(w, WORLD)).toBeNull();
   });

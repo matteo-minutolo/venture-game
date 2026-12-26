@@ -188,7 +188,8 @@
   color: var(--ink-soft);
   font-size: 12px;
   white-space: nowrap;
-  content: attr(data-first);
+  /* Not part of the name of who it stands over. */
+  content: attr(data-first) / '';
 }
 
 .family-hope {

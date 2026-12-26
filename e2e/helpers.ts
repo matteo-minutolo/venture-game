@@ -76,6 +76,10 @@ const isStill = async (page: Page) =>
 export async function runTill(page: Page, isOver: () => Promise<boolean>, key: Speed = '3', timeout = 60_000): Promise<void> {
   await expect.poll(async () => {
     if (await isOver()) return true;
+    if (!(await isStill(page))) return false;
+    // Time may have stopped by itself just now, with the reason not yet on the page: pressing at once would run past it.
+    await page.waitForTimeout(150);
+    if (await isOver()) return true;
     if (await isStill(page)) await page.keyboard.press(key);
     return false;
   }, { timeout, intervals: [100] }).toBe(true);

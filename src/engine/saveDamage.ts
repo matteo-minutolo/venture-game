@@ -194,7 +194,8 @@ const isAmount = (x: unknown) => Number.isSafeInteger(x) && (x as number) >= 0;
  */
 function foundingDamage(w: World, problems: string[]): void {
   if (w.player === null) return;
-  const { founded, earlyBuyers }: { founded?: unknown; earlyBuyers?: unknown } = w.player;
+  const { founded, earlyBuyers, inRed }: { founded?: unknown; earlyBuyers?: unknown; inRed?: unknown } = w.player;
+  if (inRed !== undefined && !(Array.isArray(inRed) && inRed.every((id) => Number.isSafeInteger(id)))) problems.push('player.inRed: not a list of companies');
   if (founded !== undefined) {
     for (const [what, { day, sectorId, pool, lead, grown, roundPrice, payers, toldOfCash, lean, ...money }] of entriesById('player.founded', founded, problems)) {
       if (!isPastDay(day, w.day)) problems.push(`${what}.day: not a day up to today`);
@@ -265,7 +266,7 @@ function postsDamage(
 }
 
 const MOTION_STATES: readonly Motion['status'][] = ['open', 'passed', 'rejected', 'void'];
-const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty'];
+const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty', 'notNeeded', 'raising', 'cashChanged'];
 
 /** Which body votes a motion, from when, and what a Chair and the directors may have done to it. */
 function motionDamage(

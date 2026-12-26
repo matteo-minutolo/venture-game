@@ -11,7 +11,7 @@ import { chairCandidate, leaveSeat, noteTable, syncBoard, wouldSit } from './boa
 import { holdersOf, issueShares } from './captable';
 import { bumpFame, fameOf, leadFame } from './fame';
 import { runwayMonths } from './financials';
-import { endLean, foundedOf } from './founded';
+import { endLean, foundedOf, keepFunding } from './founded';
 import { voidFormerCeoMotions } from './governance';
 import { heldForOffer, succession } from './jobs';
 import { abilityStars } from './knowledge';
@@ -260,7 +260,8 @@ function grantRoom(w: World, c: Company): number {
 }
 
 /** Whether the company may pay part of a post with shares: private, and still growing up. */
-const mayGiveShares = (c: Company) => !c.listed && GRANT_STAGES.includes(c.stage) && c.sharesOutstanding > 0;
+/** Whether it may give new shares of its own to who comes to work there. */
+export const mayGiveShares = (c: Company) => !c.listed && GRANT_STAGES.includes(c.stage) && c.sharesOutstanding > 0;
 
 /** The shares that come with a post for that part of the company once issued, as many as it may still give. */
 function sharesFor(w: World, c: Company, part: number): number {
@@ -464,7 +465,10 @@ export function appointCeo(
   c.ceoSinceDay = w.day;
   // A board that was voting on whoever led had kept its seats as they were: it follows the shares again.
   if (voidFormerCeoMotions(w, c)) syncBoard(w, c);
-  if (ceo.id === w.playerId) noteTable(w, c);
+  if (ceo.id === w.playerId) {
+    noteTable(w, c);
+    if (how !== 'founded') keepFunding(w, c.id);
+  }
 
   if (how === 'dismissed') bumpFame(w, outgoing, events.dismissedCeo);
   else if (troubled) bumpFame(w, outgoing, events.resignedInCrisis);

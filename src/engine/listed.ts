@@ -3,7 +3,7 @@ import { syncBoard } from './board';
 import { ymd } from './calendar';
 import { issueShares, multiplyShares, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
-import { isDecidingExit, openMotion, pendingMotions } from './governance';
+import { isClosing, isDecidingExit, openMotion, pendingMotions } from './governance';
 import { balance, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
@@ -28,7 +28,7 @@ export function maybeProposeIpo(w: World, c: Company): Motion | null {
   if (!isReadyToList(w, c)) return null;
   const { mood } = w.markets[c.sectorId]!;
   if (w.macro.sentiment + model.cycle.listings * mood <= 0) return null;
-  if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return null;
+  if (isRaising(w, c.id) || isDecidingExit(w, c.id) || isClosing(w, c.id)) return null;
   if (!chance(w, model.mna.ipoQuarterlyProbability)) return null;
   const motion = openMotion(w, c.id, 'ipo', null);
   cancelPendingOn(w, c.id);

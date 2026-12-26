@@ -13,7 +13,6 @@ import { dividendDue, dividendPerShare } from '../lifecycle';
 import { personName } from '../people';
 import { askedOf, dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from '../proposals';
 import { pausesForOffers, rolesOf } from '../roles';
-import { ideaRound } from '../rounds';
 import { defOf, riskWord, shownOrder, subjectOf, sureCostOf } from '../setbacks';
 import { personRef } from '../teamViews';
 import { COURSES } from '../types';
@@ -120,19 +119,17 @@ function dilutionOf(w: World, obs: Id, c: Company, m: Motion): MotionView['summa
   const { sharesOutstanding: all } = c;
   const mine = c.shares[obs] ?? 0;
   const asked = m.payload.pricePerShare;
-  const round = isByIdea(w, c) ? ideaRound(w, c, m.payload.targetAmount!) : null;
-  if (all === 0 || (isByIdea(w, c) && round === null)) return {};
-  const targetAmount = round?.target ?? m.payload.targetAmount!;
-  const settled = asked ?? round?.price[1];
+  if (all === 0) return {};
+  const targetAmount = m.payload.targetAmount!;
   const { low, high } = estimate(w, obs, c, 'valuation');
-  const [least, most] = settled === undefined ? [low / all, high / all] : [settled, settled];
+  const [least, most] = asked === undefined ? [low / all, high / all] : [asked, asked];
   if (least <= 0) return {};
   const [fewest, newMost] = [Math.floor(targetAmount / most), Math.floor(targetAmount / least)];
   const range = (name: string, low: number, high: number) => (low === high ? { [name]: low } : { [`${name}Low`]: low, [`${name}High`]: high });
   const isHalfLost = 2 * mine > all && 2 * mine <= all + newMost;
   return {
     targetAmount,
-    ...(settled !== undefined && { pricePerShare: settled }),
+    ...(asked !== undefined && { pricePerShare: asked }),
     ...range('newPart', fewest / (all + fewest), newMost / (all + newMost)),
     ...(mine > 0 && range('stakeAfter', mine / (all + newMost), mine / (all + fewest))),
     ...(isHalfLost && { losesHalf: 1, ...(foundedOf(w, c.id) !== null && obs === w.playerId && { founder: 1 }) }),

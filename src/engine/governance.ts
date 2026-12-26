@@ -14,6 +14,7 @@ import { aiEstimateValue } from './investors';
 import { growthTrend, stars } from './knowledge';
 import { balance, newId } from './ledger';
 import { playerOf } from './playerBooks';
+import { isPlayersCare } from './red';
 import { directorsOf, hasDirectors, holdsPost, rolesOf, seatOf } from './roles';
 import { isInOwnHands } from './success';
 import { PUBLIC, WORLD } from './types';
@@ -349,9 +350,16 @@ export function countVotes(w: World, m: Motion, holderId: Id): Omit<MotionResult
   };
 }
 
+/** An increase that has come to nothing is not proposed again for a while, as after a round that found no money. */
+function noteRefusal(w: World, m: Motion): void {
+  const c = w.companies[m.companyId];
+  if (m.kind === 'capitalIncrease' && c !== undefined && isPlayersCare(w, c)) c.lastRefusedRoundDay = w.day;
+}
+
 /** Closes a motion, noting how the vote stood when there is a player who may want to know. */
 function close(w: World, m: Motion, status: 'passed' | 'rejected'): void {
   m.status = status;
+  if (status === 'rejected') noteRefusal(w, m);
   if (w.playerId === null || m.result !== undefined) return;
   m.result = { day: w.day, ...countVotes(w, m, w.playerId) };
 }
@@ -363,6 +371,7 @@ function close(w: World, m: Motion, status: 'passed' | 'rejected'): void {
 export function voidMotion(w: World, m: Motion, why: VoidWhy): void {
   m.status = 'void';
   m.voidWhy = why;
+  if (why !== 'notNeeded') noteRefusal(w, m);
   if (w.playerId === null || m.result !== undefined) return;
   m.result = { day: w.day, ...countVotes(w, m, w.playerId) };
 }
@@ -484,6 +493,30 @@ export function isDecidingExit(w: World, companyId: Id): boolean {
   return pendingMotions(w, companyId).some(
     (m) => (m.kind === 'acquisition' || m.kind === 'ipo') && m.status !== 'rejected',
   );
+}
+
+/** True while the shareholders decide on listing the company, or have said yes and it is still to be done. */
+export function isDecidingListing(w: World, companyId: Id): boolean {
+  return pendingMotions(w, companyId).some((m) => m.kind === 'ipo' && m.status !== 'rejected');
+}
+
+/** True while the shareholders vote on closing the company, or have said yes and it is still to be done: it asks nobody for money then, which they would share out. */
+export function isClosing(w: World, companyId: Id): boolean {
+  return pendingMotions(w, companyId).some((m) => m.kind === 'liquidation' && m.status !== 'rejected');
+}
+
+/**
+ * Whether the shareholders would still close the company on the day it is to be done: whoever agreed is asked again about what is in the
+ * till by now, and what was a yes may have become a no. Only of a company born of an idea do they look at the till at all
+ * (`acceptsClosing`): of any other they agree for how it does, and that is not asked twice.
+ */
+export function closingHolds(w: World, m: Motion): boolean {
+  if (!isByIdea(w, companyOf(w, m.companyId))) return true;
+  const votes = { ...m.votes };
+  for (const { voterId } of votersOf(w, m)) {
+    if (votes[voterId] === 'yes' && aiVote(w, m, voterId) === 'no') votes[voterId] = 'no';
+  }
+  return finalOutcome(w, { ...m, votes }) === 'passed';
 }
 
 /** The open motion with that id; throws if there is none or it is closed. */
@@ -646,8 +679,8 @@ export function poorIsEnough(w: World, c: Company): boolean {
  * too low for that holder, or director: not below the least that could be asked if a share were worth
  * what they think it is.
  */
-export function isFairPrice(w: World, c: Company, { payload: { pricePerShare } }: Pick<Motion, 'payload'>, observerId: Id): boolean {
-  if (pricePerShare === undefined) return true;
+export function isFairPrice(w: World, c: Company, { payload: { pricePerShare, askedBy } }: Pick<Motion, 'payload'>, observerId: Id): boolean {
+  if (pricePerShare === undefined || askedBy === undefined) return true;
   return pricePerShare * c.sharesOutstanding >= w.pack.params.jobs.roundPrice[0] * aiEstimateValue(w, observerId, c.id);
 }
 
@@ -753,7 +786,7 @@ export function namesFormerCeo(c: Company, m: Motion): boolean {
 }
 
 /** Cancels those of the company's motions still awaiting an outcome that have lost their object. */
-function voidLapsed(w: World, c: Company, why: VoidWhy, hasLapsed: (m: Motion) => boolean): boolean {
+export function voidLapsed(w: World, c: Company, why: VoidWhy, hasLapsed: (m: Motion) => boolean): boolean {
   const lapsed = pendingMotions(w, c.id).filter(hasLapsed);
   if (lapsed.length === 0) return false;
   for (const m of lapsed) voidMotion(w, m, why);

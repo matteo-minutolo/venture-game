@@ -75,6 +75,7 @@ describe('an idea led by who founded it', () => {
     expect(usualCostsM(lean.w, lean.c)).toBe(usualCostsM(full.w, full.c));
     expect(Math.abs(askCostsM(lean.w, lean.c) - askCostsM(full.w, full.c))).toBeLessThanOrEqual(2);
     const target = ({ w, c }: typeof lean, cash: number) => {
+      w.player!.delegated = {};
       founderRules(w).idea.rounds.chance = [1, 1, 1, 1, 1];
       founderRules(w).idea.rounds.months = [20, 20, 20, 20, 20];
       transfer(w, c.id, WORLD, balance(w, c.id) - cash, 'costs');

@@ -303,7 +303,7 @@ describe('who asks', () => {
     expect(some.length).toBeGreaterThan(3);
     expect(many.length).toBeGreaterThan(some.length);
     expect(many[0]!.amountMost).toBeGreaterThan(10 * idea(w).askerMost);
-    expect(interest(w, c)).toEqual({ idea: 'grown', expected: 'many', why: null });
+    expect(interest(w, c)).toEqual({ idea: 'grown', expected: 'many', why: 'notYet' });
   });
 
   it('give the founder back what they put in and one gain, all their small companies together, whichever is sold first', () => {
@@ -333,10 +333,11 @@ describe('who asks', () => {
     w.day = dayFromIso('2030-01-01');
     expect(interest(w, founded(w, POOR))).toEqual({ idea: 'weak', expected: 'nobody', why: 'idea' });
     const great = founded(w, GREAT);
-    expect(interest(w, great)).toEqual({ idea: 'strong', expected: 'many', why: null });
+    expect(interest(w, great)).toEqual({ idea: 'strong', expected: 'many', why: 'notYet' });
     expect(interestIn(w, great, [])).toEqual({ idea: 'strong', expected: 'nobody', why: 'sector' });
     for (const { holderId } of ask(w, great)) noteBuyer(w, great, holderId, 10);
-    expect(interest(w, great)).toEqual({ idea: 'strong', expected: 'many', why: 'served' });
+    // Not that those of this year have all come.
+    expect(interest(w, great)).toEqual({ idea: 'strong', expected: 'many', why: 'notYet' });
     const nobody = () => { const v = crowd(); idea(v).askersPerYear = [0, 0, 0, 0, 0]; return v; };
     const known = nobody();
     known.persons[me(known)]!.repIndustry = 0;
@@ -363,18 +364,18 @@ describe('the first money of others', () => {
     });
   };
 
-  it('is about a year of costs for an excellent idea, some months for a good one, little and rarely for an ordinary one, none for a poor one', () => {
-    const months = (quality: number) => over(quality).map((x) => (x?.target ?? 0) / 12_000_00);
-    const found = (quality: number) => months(quality).filter((x) => x > 0).length / 200;
-    expect(new Set(months(GREAT))).toEqual(new Set([12]));
-    expect(Math.max(...months(GOOD))).toBe(6);
-    expect(found(GOOD)).toBeGreaterThan(0.6);
-    expect(Math.max(...months(FAIR))).toBe(2);
-    expect(found(FAIR)).toBeLessThan(0.4);
-    expect(found(POOR)).toBe(0);
+  it('is as many months of costs, and as often, as the numbers say for each star: none for the worst', () => {
+    const { chance, months } = idea(game()).rounds;
+    for (const [star, quality] of [[0, 0], [2, FAIR], [3, GOOD], [4, GREAT]] as const) {
+      const lasts = over(quality).map((x) => (x?.target ?? 0) / 12_000_00);
+      const found = lasts.filter((x) => x > 0);
+      expect(new Set(found)).toEqual(new Set(chance[star] === 0 ? [] : [months[star]]));
+      expect(Math.abs(found.length / 200 - chance[star]!)).toBeLessThan(0.1);
+    }
+    expect(chance[0]).toBe(0);
   });
 
-  it('leaves the founder seven tenths of the company at least, whatever the idea', () => {
+  it('sells no more of the company than the most there may be, whatever the idea', () => {
     for (const quality of [FAIR, GOOD, GREAT]) {
       for (const x of over(quality)) if (x !== null) expect(x.target / (x.target + x.before)).toBeLessThanOrEqual(idea(game()).rounds.partMost);
     }
@@ -383,7 +384,8 @@ describe('the first money of others', () => {
   it('never sells shares below what a buyer would pay the founder for theirs', () => {
     const w = game();
     const c = founded(w, GREAT, 2_000_00, { costsM: 2_000_00 });
-    const x = firstMoney(w, c, WANTED, 1_000_000_00)!;
+    // So little that the most that may be sold does not decide the price.
+    const x = firstMoney(w, c, 20_000_00, 1_000_000_00)!;
     expect(x.before).toBe(worth(w, c));
     expect(offeredValue(w, c, mkPerson(w).id, 1e12)).toBeLessThan(x.before);
   });

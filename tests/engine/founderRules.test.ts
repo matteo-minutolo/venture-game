@@ -252,9 +252,9 @@ describe('a founder who may not sell yet', () => {
 
   it('may not look for a buyer of the whole company, by either door', () => {
     const { w, c } = locked();
-    expect(proposalBlock(w, c.id, me(w), 'seekSale')).toBe('cooldown');
+    expect(proposalBlock(w, c.id, me(w), 'seekSale')).toBe('idea');
     appointCeo(w, c, me(w), 'dismissed');
-    expect(powerBlock(w, me(w), c.id, 'seekSale')).toBe('cooldown');
+    expect(powerBlock(w, me(w), c.id, 'seekSale')).toBe('idea');
     c.stage = 'early';
     expect(proposalBlock(w, c.id, me(w), 'seekSale')).toBeNull();
     expect(powerBlock(w, me(w), c.id, 'seekSale')).toBeNull();

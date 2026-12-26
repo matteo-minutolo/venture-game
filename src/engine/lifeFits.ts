@@ -185,6 +185,12 @@ function isKind(w: World, who: LifeWho, id: Id, companyId: Id | null): boolean {
       return companyId !== null && !isClose(w, id) && (w.companies[companyId]?.shares[id] ?? 0) > 0 && myHoldings(w).some((one) => one.id === companyId);
     case 'groupKin':
       return isRelative(w, id) && isKind(w, 'groupPartner', id, companyId);
+    // Nobody leaves anything to anybody before 4C, which is to say who these are (the rules are at `LifeWho`).
+    case 'coHeir':
+    case 'slighted':
+    case 'retired':
+    case 'pactKin':
+      return false;
     case 'groupLeader':
       return companyId !== null && !isClose(w, id) && myGroup(w).some((one) => one.id === companyId && one.ceoId === id);
     default:
@@ -268,6 +274,11 @@ function lookFor(w: World, who: LifeWho): Subject[] {
     case 'groupPartner':
     case 'groupKin':
       return inThem(myHoldings(w), (c) => peopleWithShares(w, c));
+    case 'coHeir':
+    case 'slighted':
+    case 'retired':
+    case 'pactKin':
+      return [];
     case 'groupLeader':
       return inThem(myGroup(w), ({ ceoId }) => [ceoId]);
     case 'parent':
@@ -331,6 +342,13 @@ function mayTeach(w: World, who: LifeWho, id: Id): boolean {
 function isTrueOfPlayer(w: World, need: LifeNeed): boolean {
   const player = w.playerId!;
   switch (need) {
+    // As with `coHeir`: for 4C to say.
+    case 'noWill':
+    case 'hasWill':
+    case 'afterADeath':
+    case 'gaveToAnother':
+    case 'ledByTheLast':
+      return false;
     case 'post':
       return rolesOf(w, player).length > 0;
     case 'noPost':

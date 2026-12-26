@@ -367,9 +367,10 @@ export interface LifeParams {
   sums: Record<LifeSum, { part: number; least: Cents; most: Cents }>;
   /**
    * What somebody asks for themself: so many months of what they earn, or of the usual way of life if that is more, and never more than this part of what the player
-   * has. With less than `leastMonths` of it to give nobody asks. Whoever is worth more than `worthMonths` of it is not short of money.
+   * has. With less than `leastMonths` of it to give nobody asks. Whoever is worth more than `worthMonths` of it is not short of money. A loan is asked only by who has at hand so little that it is at
+   * least `loanPart` of it: the others would not need it.
    */
-  asked: Record<LifeSum, { months: number; part: number }> & { leastMonths: number; worthMonths: number };
+  asked: Record<LifeSum, { months: number; part: number }> & { leastMonths: number; loanPart: number; worthMonths: number };
 }
 
 const fraction = z.number().min(0).max(1);
@@ -403,6 +404,6 @@ export const lifeParamsSchema: z.ZodType<LifeParams> = z.strictObject({
   sums: z.strictObject({ small: sumSchema, medium: sumSchema, large: sumSchema })
     .refine(({ small, medium, large }) => small.part <= medium.part && medium.part <= large.part && small.least <= medium.least && medium.least <= large.least
       && small.most <= medium.most && medium.most <= large.most, { error: 'a larger sum is smaller' }),
-  asked: z.strictObject({ small: askedSchema, medium: askedSchema, large: askedSchema, leastMonths: positive, worthMonths: positive })
+  asked: z.strictObject({ small: askedSchema, medium: askedSchema, large: askedSchema, leastMonths: positive, loanPart: z.number().nonnegative(), worthMonths: positive })
     .refine(({ small, medium, large }) => small.months <= medium.months && medium.months <= large.months && small.part <= medium.part && medium.part <= large.part, { error: 'a larger sum is smaller' }),
 });

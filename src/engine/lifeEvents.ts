@@ -132,18 +132,23 @@ function drawOne<T>(all: readonly T[], weightOf: (one: T) => number, u: (one: T)
   return first?.one;
 }
 
+type MoneyEffect = Extract<LifeEffect, LifeMoney>;
 /** The money its options take or lend, as the pack says it. */
-const moneyIn = (def: LifeCardDef): LifeMoney[] => def.options.flatMap(({ always }) => always.flatMap((e) => (e.k === 'money' || e.k === 'loan' ? [e] : [])));
+const moneyIn = (def: LifeCardDef): MoneyEffect[] => def.options.flatMap(({ always }) => always.flatMap((e) => (e.k === 'money' || e.k === 'loan' ? [e] : [])));
 
 /** The most money that any of its options may take, but for what somebody asks: that is never much of what the player has. */
 const mostOf = (w: World, def: LifeCardDef, cash: Cents): Cents =>
   Math.max(0, ...moneyIn(def).filter(({ asked }) => asked !== true).map((money) => amountOf(w, { cash }, money)));
 
-/** Whether what the player could give would be of some help to who asks. */
-const isWorthAsking = (w: World, asked: readonly LifeMoney[], cash: Cents, { personId }: Subject): boolean => {
+/** Whether what the player could give would be of some help to who asks; and money lent, a good part of what they have themself (`loanPart`). */
+const isWorthAsking = (w: World, asked: readonly MoneyEffect[], cash: Cents, { personId }: Subject): boolean => {
   if (asked.length === 0) return true;
   const theirM = theirMonth(w, personId!);
-  return asked.every((money) => amountOf(w, { cash, theirM }, money) >= w.pack.params.lifeEvents.asked.leastMonths * theirM);
+  const { leastMonths, loanPart } = w.pack.params.lifeEvents.asked;
+  return asked.every((money) => {
+    const sum = amountOf(w, { cash, theirM }, money);
+    return sum >= leastMonths * theirM && (money.k !== 'loan' || sum >= loanPart * balance(w, personId!));
+  });
 };
 
 /** Whether it has been long enough since the card last came, whoever it was about. */

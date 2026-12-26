@@ -278,6 +278,28 @@ describe('whom it may be about', () => {
     expect([who(w, 'contact'), strangers(w, 'leader')]).toEqual([[], []]);
   });
 
+  it('is not somebody who has twice as much at hand who asks for a loan (R188)', () => {
+    const asks = (theirs: number) => {
+      const w = withPlayer('large', { world: smallWorld(760, 0.02) });
+      transfer(w, WORLD, w.playerId!, 10_000_000_00, 'seed');
+      w.pack.lifeEvents = w.pack.lifeEvents.filter(({ id }) => id === 'prestitoAmico');
+      const friend = known(w, 70, { birthDay: w.day - 40 * 366 });
+      bonds.setTie(w, friend, 'friend', 'card');
+      // Nothing of the rest changes with what they have: the player cannot see it.
+      transfer(w, WORLD, friend, theirs, 'seed');
+      for (let day = 0; day < 200; day++) {
+        w.day += 1;
+        stepLifeDay(w);
+        const [card] = openLifeCards(w);
+        if (card !== undefined) return moneyOf(w, card, 1)!.amount;
+      }
+      return null;
+    };
+    const sum = asks(0)!;
+    expect(sum).toBeGreaterThan(0);
+    expect([asks(Math.floor(1.9 * sum)), asks(Math.ceil(2.1 * sum))]).toEqual([sum, null]);
+  });
+
   it('is not somebody rich who asks for money, nor somebody retired who looks for work; and the player lives simply because they must', () => {
     const { w, me } = scene();
     const [poor, rich] = [known(w), known(w)];

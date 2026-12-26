@@ -15,7 +15,7 @@ import type { FounderGame, Means } from './foundlife';
 import { soakSeeds } from './players';
 
 const LONG = 3_000_000;
-const SEEDS = 10;
+const SEEDS = 30;
 
 /** One and a half times the start after two years and three after five, in every world, as for whoever plays a trick. */
 function expectNoFortune(games: readonly FounderGame[], what: keyof Means = 'inHand'): void {

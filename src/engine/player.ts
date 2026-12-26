@@ -364,7 +364,7 @@ function resolveOffer(
   meet(w, sellerId);
   transfer(w, ESCROW, sellerId, amount, 'purchase');
   if (w.funds[sellerId] !== undefined) distributeExit(w, sellerId, amount);
-  onPurchase(w, holder, companyId, amount);
+  onPurchase(w, holder, companyId, amount, shares);
   transferShares(w, companyId, sellerId, holder, shares);
   reportTrade(w, companyId, 'buy', shares, pricePerShare);
   attach(w, 'playerTrade', companyId, [...marks, ...sways]);

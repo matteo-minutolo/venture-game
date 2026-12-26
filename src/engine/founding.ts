@@ -20,7 +20,7 @@ import { matchingInvestors } from './investors';
 import type { JobPreview } from './jobs';
 import { abilityStars, estimate, eyesOn, middle, nameTarget, throughEstimate, usualEstimate } from './knowledge';
 import { decidedBy, voiceOf } from './blocs';
-import { onMoneyIn } from './books';
+import { onMoneyIn, onPurchase } from './books';
 import { balance, transfer } from './ledger';
 import { bornCompany, endCompany } from './lifecycle';
 import { isLogoShape } from './logoShape';
@@ -29,7 +29,7 @@ import type { MoneyMonths } from './moneyAhead';
 import { addNews } from './news';
 import { EXEC_AREAS } from './pay';
 import { cancelPendingOn } from './pending';
-import { giveAway, onPlayerPurchase } from './playerBooks';
+import { giveAway } from './playerBooks';
 import { proposalBlock } from './proposals';
 import { noteRescue } from './remembered';
 import { hash01 } from './rng';
@@ -375,7 +375,7 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
   transfer(w, playerId, WORLD, spent, 'costs');
   transfer(w, playerId, c.id, net, 'investment');
   // What founding costs is lost, and is no part of what the shares were paid.
-  onPlayerPurchase(w, playerId, c.id, net);
+  onPurchase(w, playerId, c.id, net, rules.shares);
   issueShares(w, c.id, playerId, rules.shares);
   c.nameFactor = nameTarget(w, c);
   const [pool, sharesDue] = [poolPermille, lead?.sharesPermille ?? 0].map((part) => Math.floor((part * rules.shares) / 1000)) as [number, number];
@@ -463,7 +463,7 @@ function addMoney(w: World, playerId: Id, c: Company, amount: Cents): CommandRes
   if (shares === 0) return refuse('belowMinTicket');
   const paid = shares * pricePerShare;
   transfer(w, playerId, c.id, paid, 'investment');
-  onPlayerPurchase(w, playerId, c.id, paid);
+  onPurchase(w, playerId, c.id, paid, shares);
   onMoneyIn(w, c.id, paid);
   putIn(w, c.id, playerId, paid);
   noteRescue(w, c, paid);

@@ -546,7 +546,7 @@ function closeRound(w: World, round: Round): SeatWon | null {
     transfer(w, ESCROW, company.id, paid, 'investment');
     onMoneyIn(w, company.id, paid);
     transfer(w, ESCROW, holderId, amount - paid, 'refund');
-    onPurchase(w, holderId, company.id, paid);
+    onPurchase(w, holderId, company.id, paid, won);
     putIn(w, company.id, holderId, paid);
     if (won > 0) issueShares(w, company.id, holderId, won);
     notePaid(w, company.id, holderId, won, paid);

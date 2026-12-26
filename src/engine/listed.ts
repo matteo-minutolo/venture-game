@@ -188,7 +188,7 @@ export function tradeListed(
 
   transfer(w, buyer, seller, amount, 'purchase');
   if (cost > 0) transfer(w, holderId, WORLD, cost, 'costs');
-  if (side === 'buy') onPurchase(w, holderId, companyId, amount + cost);
+  if (side === 'buy') onPurchase(w, holderId, companyId, amount + cost, shares);
   else onProceeds(w, holderId, companyId, 'sale', amount - cost, shares, PUBLIC);
   transferShares(w, companyId, seller, buyer, shares);
   // A seat follows the stake at once.

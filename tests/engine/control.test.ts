@@ -2,8 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { voiceOf } from '../../src/engine/blocs';
 import { hasOutsideHolder, syncBoard } from '../../src/engine/board';
+import { booksOf, onPurchase } from '../../src/engine/books';
 import { nextQuarterStart } from '../../src/engine/calendar';
-import { issueShares, transferShares } from '../../src/engine/captable';
+import { companiesOf, issueShares, transferShares } from '../../src/engine/captable';
+import { applyCommand } from '../../src/engine/commands';
+import { publicWorth } from '../../src/engine/fairPrice';
 import { isInTrouble, openMotion, votersOf } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
 import { estimate, middle } from '../../src/engine/knowledge';
@@ -11,11 +14,13 @@ import { balance, transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
 import { executeAcquisition } from '../../src/engine/mna';
 import { proposalBlock, proposeMotion } from '../../src/engine/proposals';
+import { termsOf } from '../../src/engine/reshape';
+import { hash01 } from '../../src/engine/rng';
 import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
 import { PUBLIC, RESHAPES, WORLD } from '../../src/engine/types';
-import type { Company, Holding, Id, Motion, World } from '../../src/engine/types';
+import type { Command, Company, Holding, Id, Motion, World } from '../../src/engine/types';
 import { mkCompany, mkFund, mkHolding, mkPerson, setSkill, withPlayer } from './helpers';
 
 const me = (w: World) => w.playerId!;
@@ -284,4 +289,111 @@ it('what nobody buys of a holding that is all the public\'s is not given to who 
   expect(w.companies[a.id]).toBeUndefined();
   expect(b.shares).toEqual({ [partner]: 400 });
   expect(checkInvariants(w)).toEqual([]);
+});
+
+describe('nobody has a cost for a company of which they have no shares themself', () => {
+  /** The player has all of a holding that has all of another, which is below zero and has a company that works; and so much cash in the one above. */
+  function under(above: number) {
+    const w = withPlayer('large');
+    const c = mkCompany(w, { stage: 'growth', ceoId: mkPerson(w).id });
+    issueShares(w, c.id, me(w), 1_000);
+    const low = mkHolding(w, { ceoId: me(w), holders: [[me(w), 100]], owns: [[c.id, 1]] });
+    const top = mkHolding(w, { ceoId: me(w), holders: [[me(w), 100]], owns: [[low.id, 1]], cash: above });
+    transfer(w, low.id, WORLD, 9_000_000_00, 'costs');
+    transfer(w, WORLD, me(w), 1_000_000_000_00, 'seed');
+    return { w, c, low, top };
+  }
+
+  it.each(['dissolveHolding', 'liquidation'] as const)('the one right above pays for the end of one below zero, out of its own cash: %s', (way) => {
+    const ask = (w: World, id: Id) => (way === 'liquidation' ? applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'liquidation' }) : applyCommand(w, { c: 'dissolveHolding', holdingId: id }));
+    // However much the player has.
+    const short = under(8_000_000_00);
+    expect(ask(short.w, short.low.id).ok).toBe(false);
+    // They put it first in the one above, where they have shares: that is what costs them more.
+    const before = short.w.player!.costBasis[short.top.id] ?? 0;
+    expect(applyCommand(short.w, { c: 'addOwnMoney', companyId: short.top.id, amount: 2_000_000_00 })).toEqual({ ok: true });
+    expect(short.w.player!.costBasis[short.top.id]! - before).toBeGreaterThan(1_900_000_00);
+    for (const { w, c, low, top } of [short, under(10_000_000_00)]) {
+      const mine = balance(w, me(w)), cash = balance(w, top.id);
+      expect(ask(w, low.id)).toEqual({ ok: true });
+      for (const id of w.companies[low.id]?.pendingMotionIds ?? []) applyCommand(w, { c: 'castVote', motionId: id, vote: 'yes' });
+      if (way === 'liquidation') advanceDay(w);
+      expect(w.companies[low.id]).toBeUndefined();
+      expect(cash - balance(w, top.id)).toBeGreaterThanOrEqual(9_000_000_00);
+      expect(balance(w, me(w))).toBeGreaterThan(mine - 1_000_000_00);
+      expect(c.shares).toEqual({ [top.id]: 1_000 });
+      expect(w.player!.costBasis[low.id]).toBeUndefined();
+      expect(checkInvariants(w)).toEqual([]);
+      expect(() => deserialize(serialize(w))).not.toThrow();
+    }
+  });
+
+  it('whatever road is taken', () => {
+    const done: Record<string, number> = {};
+    for (let game = 0; game < 40; game++) {
+      const w = withPlayer('large');
+      transfer(w, WORLD, me(w), 100_000_000_000_00, 'seed');
+      const works = Array.from({ length: 4 }, (_, i) => {
+        const c = mkCompany(w, { stage: 'mature', ceoId: mkPerson(w).id, revenueM: 1_000_000_00, listed: i === 3, price: i === 3 ? 10_000_00 : null });
+        for (const [id, n] of [[me(w), 6_000], [mkPerson(w).id, 3_000], ...(i === 3 ? [[PUBLIC, 5_000]] : [])] as [Id, number][]) issueShares(w, c.id, id, n);
+        transfer(w, WORLD, c.id, 50_000_000_00, 'seed');
+        return c.id;
+      });
+      const partner = mkPerson(w).id;
+      transfer(w, WORLD, partner, 1_000_000_000_00, 'seed');
+      for (let step = 0; step < 40; step++) {
+        const u = (n: number) => hash01(211, game, step, n);
+        const pick = <T>(all: readonly T[], n: number): T => all[Math.floor(u(n) * all.length)]!;
+        const h = pick(w.holdingIds, 1), other = pick(w.holdingIds.filter((id) => id !== h), 2) ?? h;
+        const theirs = pick(other === undefined ? [] : companiesOf(w, other), 11) ?? works[0]!;
+        const one = pick([...works, ...w.holdingIds].filter((id) => w.companies[id] !== undefined), 3);
+        if (one === undefined) break;
+        const some = (holderId: Id, id: Id) => Math.max(1, Math.floor((w.companies[id]?.shares[holderId] ?? 0) * (u(4) < 0.3 ? 1 : u(5))));
+        const price = (id: Id) => Math.max(1, Math.round(publicWorth(w, w.companies[id]!) / w.companies[id]!.sharesOutstanding));
+        const roads: Record<string, () => Command | null> = {
+          foundHolding: () => (w.holdingIds.length > 5 ? null : { c: 'foundHolding', name: `Gruppo ${game} ${step}`, capital: 20_000_000_00, shares: [[one, some(me(w), one)]], logo: null }),
+          contribute: () => ({ c: 'contribute', holdingId: h, companyId: one, shares: some(me(w), one), newShares: termsOf(w, h, one, some(me(w), one)) }),
+          contributeVia: () => ({ c: 'contribute', holdingId: h, companyId: theirs, shares: some(other, theirs), newShares: termsOf(w, h, theirs, some(other, theirs)), via: other }),
+          handUp: () => ({ c: 'handUp', holdingId: h, companyId: one, shares: some(h, one) }),
+          merge: () => ({ c: 'mergeHoldings', fromId: h, intoId: other }),
+          dissolve: () => ({ c: 'dissolveHolding', holdingId: h }),
+          branch: () => ({ c: 'takeBranch', holdingId: h, subId: one, shares: some(me(w), h) }),
+          sellTo: () => ({ c: 'offerBuyPrivate', companyId: one, sellerId: me(w), shares: some(me(w), one), pricePerShare: price(one), via: h }),
+          buyFrom: () => ({ c: 'offerBuyPrivate', companyId: theirs, sellerId: other, shares: some(other, theirs), pricePerShare: price(theirs), via: h }),
+          market: () => ({ c: 'tradeListed', companyId: works[3]!, side: u(6) < 0.5 ? 'buy' : 'sell', shares: 5, via: h }),
+          addOwnMoney: () => ({ c: 'addOwnMoney', companyId: h, amount: 3_000_000_00 }),
+          dividend: () => ({ c: 'proposeMotion', companyId: h, kind: 'dividend' }),
+          liquidation: () => ({ c: 'proposeMotion', companyId: h, kind: 'liquidation' }),
+        };
+        const road = pick(Object.keys(roads), 7);
+        // Now and then somebody else has a part, or it is short.
+        if (h !== undefined && u(8) < 0.15 && (w.companies[h]!.shares[me(w)] ?? 0) > 1) {
+          transferShares(w, h, me(w), partner, 1);
+          syncBoard(w, w.companies[h]!);
+        }
+        if (h !== undefined && u(9) < 0.2) transfer(w, h, WORLD, Math.max(0, balance(w, h)) + 1_000_000_00, 'costs');
+        const cmd = h === undefined && road !== 'foundHolding' ? null : roads[road]!();
+        if (cmd === null) continue;
+        if (applyCommand(w, cmd).ok) {
+          done[road] = (done[road] ?? 0) + 1;
+          for (const id of [...w.motionIds]) if (w.motions[id]!.status === 'open') applyCommand(w, { c: 'castVote', motionId: id, vote: 'yes' });
+          if (u(10) < 0.5) advanceDay(w);
+        }
+        expect(checkInvariants(w), `${game} ${step} ${road}`).toEqual([]);
+      }
+      expect(() => deserialize(serialize(w))).not.toThrow();
+    }
+    expect(Object.keys(done).sort()).toEqual(['addOwnMoney', 'branch', 'buyFrom', 'contribute', 'contributeVia', 'dissolve', 'dividend', 'foundHolding', 'handUp', 'liquidation', 'market', 'merge', 'sellTo']);
+  }, 120_000);
+
+  it('and money paid by who gets none of it is written nowhere', () => {
+    const { w, low } = under(1_00);
+    const h = mkHolding(w, { ceoId: me(w), holders: [[me(w), 100]], cash: 1_00 });
+    for (const holderId of [me(w), h.id]) {
+      onPurchase(w, holderId, low.id, 5_00, 0);
+      expect(booksOf(w, holderId)!.costBasis[low.id]).toBeUndefined();
+      onPurchase(w, holderId, low.id, 5_00, 1);
+      expect(booksOf(w, holderId)!.costBasis[low.id]).toBe(5_00);
+    }
+  });
 });

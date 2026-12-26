@@ -217,10 +217,16 @@ export function playGroup(rule: GroupRule, { seed, start = 'medium', years = 10,
   return { seed, start: first, reached: { gain: Math.round(gain), tax }, bankrupt: ends.at(-1)!.bankrupt, ...seen, holdings: world.holdingIds.length, levels, partners: partners.end(world) };
 }
 
-/** Plays it in each of those worlds, and prints what came of it. */
+/** The games of each name: the same others stand beside more than one. */
+const played = new Map<string, GroupGame[]>();
+
+/** Plays it in each of those worlds, and prints what came of it. A name is for one rule, and one beginning: whoever asks again for it has the same games. */
 export function playGroups(name: string, rule: GroupRule, seeds: readonly number[], options: GroupOptions = {}): GroupGame[] {
+  const before = played.get(name);
+  if (before !== undefined) return before;
   const { start = 'medium', years = 10, endowment = 0 } = options;
   const games = seeds.flatMap((seed) => game(`${now.file()} > "${name}" with a group, ${start} start + ${endowment}, ${years} years, seed ${seed}`, () => playGroup(rule, { seed, ...options })) ?? []);
+  played.set(name, games);
   if (games.length > 0) tellOf(name, games, years);
   return games;
 }

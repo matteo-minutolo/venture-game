@@ -1191,8 +1191,8 @@ dd .rule-stuck,
   list-style: disc;
 }
 
-.holding-short .add-money > .control {
-  width: auto;
+.holding-short .add-money {
+  justify-items: start;
 }
 
 .buyout-form {

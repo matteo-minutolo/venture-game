@@ -1,6 +1,7 @@
 /** What happens to a player out of cash for too long: forced sales and, in the end, game over. */
 import { syncBoard } from './board';
 import { companiesOf, holdersOf } from './captable';
+import { payTheirOwner } from './holdingMoney';
 import { livingCostM } from './household';
 import { mostToTake } from './ideaWorth';
 import { aiEstimateValue, matchingInvestors } from './investors';
@@ -159,12 +160,16 @@ function endGame(w: World, state: PlayerState): void {
 export function settleShortfall(w: World): void {
   const { id: player, state } = playerOf(w)!;
   releaseEscrow(w, state);
+  // What is theirs in a holding comes before what they would sell at half price.
+  payTheirOwner(w, () => stillNeeded(w), false);
   const held = companiesOf(w, player).map((id) => companyOf(w, id));
   const sales = held.filter((c) => c.listed).map((c) => sellListed(w, player, c));
   for (const c of held.filter((x) => !x.listed)) {
     sales.push(sellPrivately(w, player, c));
     trimListings(w, player, state, c);
   }
+  // And whatever is in it before they lose the game.
+  if (playerShortfall(w) > 0 && state.negativeMonths >= LAST_MONTH - 1) payTheirOwner(w, () => stillNeeded(w), true);
   report(w, sales);
   if (playerShortfall(w) === 0) {
     state.negativeMonths = 0;

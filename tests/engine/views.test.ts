@@ -437,7 +437,7 @@ describe('views', () => {
       playerYear: ['year', 'net', 'tax', 'bought', 'sold', 'forced'],
       pendingCancelled: ['what', 'reason', 'amount', 'shares'],
       playerAllotment: ['roundId', 'label', 'outcome', 'shares', 'paid', 'refunded'],
-      playerDividend: ['gross', 'tax', 'net'],
+      playerDividend: ['gross', 'tax', 'net', 'forced'],
       bidReceived: ['bidId', 'buyerId', 'shares', 'pricePerShare'],
       doubled: ['name'],
       sectorPhase: ['sectorId', 'phase'],

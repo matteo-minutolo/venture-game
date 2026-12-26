@@ -48,6 +48,7 @@ export * from './holdingPack';
 export * from './holdingIds';
 export * from './holdings';
 export * from './holdingMonth';
+export * from './holdingMoney';
 export * from './books';
 export * from './blocs';
 export * from './through';

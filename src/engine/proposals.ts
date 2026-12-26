@@ -7,6 +7,8 @@ import { decidedBy } from './blocs';
 import { nextQuarterStart } from './calendar';
 import { castVote, canPropose, isConflicted, isDecidingExit, isDecidingListing, knowsItem, openMotion, pendingMotions, weightOf } from './governance';
 import { founderLock } from './founded';
+import { payOutBlock } from './holdingMoney';
+import { hasPrivateFor, isHolding } from './holdings';
 import { dividendOf, dividendPerShare, dividendReserve } from './lifecycle';
 import { balance } from './ledger';
 import { isRaising, isRoundOpen } from './rounds';
@@ -201,7 +203,11 @@ function blockOfKind(
   if (kind === 'seekSale' && holderId === w.playerId && isByIdea(w, company)) return 'idea';
   // Whoever may not sell their shares yet may not look for who buys them all either.
   if (kind === 'seekSale' && holderId === w.playerId && founderLock(w, company) !== null) return 'cooldown';
-  if (kind === 'dividend') {
+  if (kind === 'liquidation' && isHolding(company) && hasPrivateFor(w, company)) return 'hasPrivate';
+  if (kind === 'dividend' && isHolding(company)) {
+    const block = payOutBlock(w, company);
+    if (block !== null) return block === 'paidLately' ? 'cooldown' : 'cashBelowReserve';
+  } else if (kind === 'dividend') {
     if (hadDividendLately(w, companyId)) return 'cooldown';
     if (profitToShare(company) < company.sharesOutstanding) return 'noProfit';
     if (proposedDividend(w, company) === 0) return 'cashBelowReserve';

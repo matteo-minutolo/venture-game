@@ -440,7 +440,7 @@ export interface Books {
  */
 export interface Holding {
   books: Books;
-  /** Cash that its holders have put in and not yet had back: it returns untaxed, after the profits. */
+  /** What its holders have put in and not yet had back, in cash and in shares at what these had cost: it returns after the profits, and untaxed up to what it cost each of them. */
   paidIn: Cents;
   /** What it has paid in tax so far. */
   taxPaid: Cents;
@@ -760,11 +760,11 @@ export type ProposableKind = Extract<
  * it and it waits for a meeting, one was rejected, the CEO changed
  * or a dividend was approved too recently, there is no profit to pay out, there is one but
  * paying it would leave less cash than the reserve, or the company is being sold, listed or
- * financed at a price that counts on the cash it has; or it is still an idea, which nobody buys whole.
+ * financed at a price that counts on the cash it has; or it is still an idea, which nobody buys whole; or, to close a listed holding, it has shares that are not listed.
  */
 export type ProposalBlock =
   | 'ended' | 'belowThreshold' | 'alreadyOpen' | 'alreadyAsked' | 'cooldown' | 'noProfit' | 'cashBelowReserve'
-  | 'dealPending' | 'idea';
+  | 'dealPending' | 'idea' | 'hasPrivate';
 
 /**
  * Why a shareholder may not ask the board for a course now: the stake is too small, no

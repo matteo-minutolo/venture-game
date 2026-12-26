@@ -15,8 +15,13 @@ export interface HoldingParams {
   attention: number;
   /** From what there is under it, the size of a holding: `early` below the first, `growth`, `mature` from the second. Its board and what it pays follow it as those of any company. */
   sizes: [growth: Cents, mature: Cents];
-  /** By how much its shares go for less than what is under it: always, for each level beneath, if who decides has less than half of the money, without a dividend for so many years; and at most. */
-  discount: { base: number; perLevel: number; minority: number; noDividend: number; years: number; most: number };
+  /** Months of its costs that whatever leaves it must leave there. */
+  reserveMonths: number;
+  /**
+   * By how much its shares go for less than what is under it: always, for each level beneath, if who decides has less than half of the money, without a dividend for so many years; and at most.
+   * `leastPaid`: the part of what is under it from which what it pays counts as a dividend.
+   */
+  discount: { base: number; perLevel: number; minority: number; noDividend: number; years: number; leastPaid: number; most: number };
   /** Of a holding, what it pays on a dividend, and on a gain if it had so much of the company for so many days; as a person otherwise. */
   tax: { dividend: number; sale: number; leastPart: number; leastDays: number };
   /** The part of what is under it from which a purchase or a sale goes to its board, where others have shares of it. */
@@ -36,8 +41,9 @@ export const holdingSchema = z.strictObject({
   maxLevels: z.int().min(1).max(5),
   foundingCost: cents, costY: cents, perCompanyY: cents,
   attention: z.int().min(0).max(100),
+  reserveMonths: whole,
   sizes: z.tuple([cents, cents]).refine(([growth, mature]) => growth < mature, { error: 'sizes are not ascending' }),
-  discount: z.strictObject({ base: part, perLevel: part, minority: part, noDividend: part, years: whole, most: z.number().min(0).max(0.9) })
+  discount: z.strictObject({ base: part, perLevel: part, minority: part, noDividend: part, years: whole, leastPaid: part, most: z.number().min(0).max(0.9) })
     .refine(({ base, most }) => base <= most, { error: 'the least discount is above the most' }),
   tax: z.strictObject({ dividend: part, sale: part, leastPart: part, leastDays: whole }),
   boardPart: part,

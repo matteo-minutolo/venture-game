@@ -621,6 +621,7 @@ const proposalBlock: Record<Exclude<ProposalBlock, 'cooldown' | 'cashBelowReserv
   alreadyAsked: 'Lo hai già chiesto al consiglio: aspetta la sua decisione.',
   noProfit: 'Non c’è un utile da distribuire.',
   idea: 'È ancora un’idea: nessuno compra un’azienda intera così presto.',
+  hasPrivate: 'Questa holding è in borsa: prima di chiuderla deve vendere o spostare le aziende che non sono quotate.',
   dealPending: 'Prima deve chiudersi la vendita, la quotazione o l’aumento di capitale in corso.',
 };
 
@@ -1889,6 +1890,7 @@ export const it = {
       forced: 'vendite forzate per {forced}',
     },
     dividendReceived: 'Ricevi da {company} {net} di dividendi, tolte le imposte.',
+    dividendForNeed: 'Eri senza soldi: {company}, che è tutta tua, ti paga {net}, tolte le imposte.',
     traitGained: {
       plain: 'Quello che hai vissuto ti ha cambiato il carattere.',
       told: 'Il tuo carattere è cambiato {why}: ora sei anche {name}. {good} {bad}',

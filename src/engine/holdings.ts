@@ -11,7 +11,7 @@ import { foundedOf } from './founded';
 import { isHoldingId } from './holdingIds';
 import { balance } from './ledger';
 import { hasDirectors, rolesOf, seatOf } from './roles';
-import { HOLDING_SECTOR } from './types';
+import { HOLDING_SECTOR, PUBLIC } from './types';
 import type { Cents, Company, Holding, Id, OwnBlock, Stage, World } from './types';
 import { companiesById, companyOf } from './util';
 
@@ -161,6 +161,9 @@ export function worthTo(w: World, holderId: Id, c: Company, valueOf: (c: Company
   if (mayDissolveAlone(w, holderId, c)) return throughValue(w, c.id, valueOf);
   return c.listed && c.price !== null ? c.price * c.sharesOutstanding : priceOfHolding(w, c, valueOf);
 }
+
+/** Whether the public has shares of the holding, and this has shares that are not listed: it is not closed before they are sold, or moved (R204). */
+export const hasPrivateFor = (w: World, c: Company): boolean => (c.shares[PUBLIC] ?? 0) > 0 && companiesOf(w, c.id).some((id) => !w.companies[id]!.listed);
 
 /** What a holding costs a month, for itself and for each company directly under it; who leads it and sits on its board is paid besides. */
 export function holdingCostsM(w: World, companies: number): Cents {

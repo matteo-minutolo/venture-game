@@ -9,7 +9,7 @@ import { balance } from '../ledger';
 import { tradableToday } from '../listed';
 import { sharesForSale } from '../pending';
 import { age } from '../people';
-import { redOf } from '../red';
+import { redView } from './red';
 import { hash01 } from '../rng';
 import { governanceView } from '../teamViews';
 import { PUBLIC } from '../types';
@@ -102,7 +102,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
   const eyes = eyesOn(w, obs, c);
   const employees = employeesSeen(w, eyes, c);
   const row = rowOf(w, obs, c);
-  const red = redOf(w, obs, c);
+  const red = redView(w, obs, c);
   return {
     status: 'live',
     row,
@@ -157,7 +157,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
     asked: askedViews(w, obs, [c.id]),
     ...mandateView(w, obs, c),
     founded: foundedView(w, obs, c),
-    ...(red !== null && { red: { missing: red.missing, failsIso: isoFromDay(red.failsDay) } }),
+    ...(red !== null && { red }),
   };
 }
 

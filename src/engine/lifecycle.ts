@@ -3,7 +3,7 @@ import { isMajor } from './careers';
 import { cancelAllShares, holdersOf, issueShares } from './captable';
 import { sectorById } from './datapack';
 import { onCompanyEvent } from './fame';
-import { keepNothing } from './founded';
+import { foundedOf, keepNothing } from './founded';
 import { drawnNameOf, forgetIdentity, freeCompanyName, shownNames } from './identities';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { closeJobsOf } from './jobs';
@@ -18,7 +18,7 @@ import { chance, pick, randInt, randNormal } from './rng';
 import { addRole, clearCompanyRoles, rolesOf } from './roles';
 import { tellOfferLost } from './purchases';
 import { mineIs } from './red';
-import { isRaising, voidRoundsOf } from './rounds';
+import { isSpared, noteSavingVote, voidRoundsOf } from './rounds';
 import { closeSetbacksOf } from './setbacks';
 import { forgetStory, recordStory } from './story';
 import { onBankruptcy } from './success';
@@ -357,7 +357,8 @@ export function endCompany(
   // Asked now: the shares are about to be cancelled.
   const mine = mineIs(w, company);
   const aboutPlayer = concernsPlayer(w, companyId, null) || mine !== null;
-  const paid = w.player?.costBasis[companyId] ?? 0;
+  // With what founding it cost, if they did: all they have put in and not had back by selling.
+  const paid = (w.player?.costBasis[companyId] ?? 0) + (foundedOf(w, companyId)?.cost ?? 0);
   const isAlone = w.playerId !== null && company.shares[w.playerId] === company.sharesOutstanding;
 
   // While the company still says who was at its top.
@@ -399,14 +400,16 @@ export function endCompany(
 
 /**
  * Counts the months in a row with negative cash; after the grace period the
- * company goes bankrupt, unless it is still raising capital.
+ * company goes bankrupt, unless new capital may still come (`isSpared`). The months are counted all the same.
  */
 export function stepDistressMonth(w: World, c: Company): void {
   if (balance(w, c.id) >= 0) {
     c.distressMonths = 0;
+    delete c.savedByVote;
     return;
   }
   c.distressMonths += 1;
-  if (c.distressMonths < w.pack.params.distressGraceMonths || isRaising(w, c.id)) return;
+  noteSavingVote(w, c);
+  if (c.distressMonths < w.pack.params.distressGraceMonths || isSpared(w, c)) return;
   endCompany(w, c.id, 'bankrupt');
 }

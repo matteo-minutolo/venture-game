@@ -7,6 +7,7 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
 import { roundTerms } from '../../src/engine/mandate';
 import { applyCommand } from '../../src/engine/player';
+import { isSeenRaising } from '../../src/engine/proposals';
 import { priceLimits } from '../../src/engine/roundPrice';
 import { isRaising, maybeProposeRound, openDecidedRound } from '../../src/engine/rounds';
 import { deserialize, serialize } from '../../src/engine/save';
@@ -16,7 +17,7 @@ import { WORLD } from '../../src/engine/types';
 import type { Company, World } from '../../src/engine/types';
 import { companyView } from '../../src/engine/views/company';
 import { motionView } from '../../src/engine/views/motions';
-import { addFounded, mkPerson, smallWorld, withPlayer } from './helpers';
+import { addFounded, mkBoard, mkPerson, smallWorld, withPlayer } from './helpers';
 
 const me = (w: World) => w.playerId!;
 /** Made once: every test plays in a copy of it. */
@@ -107,6 +108,20 @@ describe('a round opens as it was confirmed', () => {
   });
 });
 
+describe('investors stand by what they were asked', () => {
+  it('though its costs have come down a little by the day the vote ends', () => {
+    const { w, c } = game({ hired: true });
+    const motion = maybeProposeRound(w, c)!;
+    c.history.forEach((month) => { month.profit *= 0.98; });
+    c.costsM *= 0.98;
+    // For less than it would ask for by now, so that the need is no reason.
+    const { pricePerShare, targetAmount, ofShares, counted } = motion.payload as Record<string, number>;
+    const amount = Math.floor(targetAmount! / 2);
+    expect(openDecidedRound(structuredClone(w), c, amount, pricePerShare, ofShares)).toBeNull();
+    expect(openDecidedRound(w, c, amount, pricePerShare, ofShares, counted)).toMatchObject({ pricePerShare, targetAmount: amount });
+  });
+});
+
 describe('a proposal for money that is needed no more', () => {
   it('is withdrawn when the founder puts in enough, and starts no days of waiting', () => {
     const { w, c } = game({ hired: true });
@@ -127,12 +142,36 @@ describe('a proposal for money that is needed no more', () => {
   it('is withdrawn the day after whatever other money has come, and not while it is still short', () => {
     const { w, c } = game({ hired: true });
     const motion = maybeProposeRound(w, c)!;
-    setCash(w, c, 5 * COSTS);
+    const { askBelowMonths } = founderRules(w).idea.rounds;
+    setCash(w, c, (askBelowMonths - 1) * COSTS);
     advanceDay(w);
     expect(motion.status).toBe('open');
-    setCash(w, c, 7 * COSTS);
+    setCash(w, c, (askBelowMonths + 1) * COSTS);
     advanceDay(w);
     expect(motion).toMatchObject({ status: 'void', voidWhy: 'notNeeded' });
+  });
+});
+
+describe('a request that a board is discussing in secret', () => {
+  /** What a founder with a small part reads of the company, `seated` on its board or not, once other money has come: with the request on the table, or not. */
+  function told(isAsked: boolean, seated = false) {
+    const { w, c } = game({ hired: true });
+    const others = [mkPerson(w).id, mkPerson(w).id, mkPerson(w).id];
+    issueShares(w, c.id, others[0]!, 8 * c.sharesOutstanding);
+    mkBoard(w, c, seated ? [...others, me(w)] : others);
+    w.day += 1;
+    const from = w.news.length;
+    const m = isAsked ? openMotion(w, c.id, 'capitalIncrease', null, { targetAmount: 90_000_00 }) : null;
+    if (m !== null) expect([m.body, isSeenRaising(w, c.id, me(w))]).toEqual(['board', seated]);
+    setCash(w, c, 20 * COSTS);
+    advanceDay(w);
+    if (m !== null) expect(m).toMatchObject({ status: 'void', voidWhy: 'notNeeded' });
+    return w.news.slice(from).filter(({ companyId }) => companyId === c.id).map(({ kind, data }) => ({ kind, data }));
+  }
+
+  it('is withdrawn without a word to a founder with no seat, and with one to who sits there', () => {
+    expect(told(true)).toEqual(told(false));
+    expect(told(true, true).map(({ kind }) => kind)).toContain('capitalNotNeeded');
   });
 });
 
@@ -169,12 +208,14 @@ describe('a company whose founder leads it', () => {
     return { w, c: w.companies[w.companyIds.at(-1)!]! };
   };
 
-  it('asks for no capital by itself until they say so', () => {
+  it('hires nobody, sends nobody away and asks for no capital by itself until they say so', () => {
     const { w, c } = found(true);
-    expect(companyView(w, me(w), c.id).delegation).toEqual({ hiring: true, funding: false });
+    expect(companyView(w, me(w), c.id).delegation).toEqual({ hiring: false, funding: false });
     setCash(w, c, 1_000_00);
     expect(maybeProposeRound(w, c)).toBeNull();
     expect(applyCommand(w, { c: 'setDelegation', companyId: c.id, what: 'funding', on: true })).toEqual({ ok: true });
+    expect(companyView(w, me(w), c.id).delegation).toEqual({ hiring: false, funding: true });
+    expect(applyCommand(w, { c: 'setDelegation', companyId: c.id, what: 'hiring', on: true })).toEqual({ ok: true });
     expect(companyView(w, me(w), c.id).delegation).toEqual({ hiring: true, funding: true });
     expect(checkInvariants(w)).toEqual([]);
   });
@@ -183,7 +224,7 @@ describe('a company whose founder leads it', () => {
     const { w, c } = found(false);
     expect(w.player!.delegated).toEqual({});
     appointCeo(w, c, me(w), 'dismissed');
-    expect(companyView(w, me(w), c.id).delegation).toEqual({ hiring: true, funding: false });
+    expect(companyView(w, me(w), c.id).delegation).toEqual({ hiring: false, funding: false });
     const other = Object.values(w.companies).find(({ id, listed }) => id !== c.id && !listed)!;
     appointCeo(w, other, me(w), 'dismissed');
     expect(companyView(w, me(w), other.id).delegation).toEqual({ hiring: true, funding: true });

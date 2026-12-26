@@ -10,12 +10,12 @@ const block: Record<PowerBlock, string> = {
   pending: 'Lo hai già chiesto, o se ne sta già discutendo: aspetta la risposta.',
   cooldown: 'È passato troppo poco tempo dall’ultima volta: riprova più avanti.',
   noCash: 'L’azienda non ha abbastanza soldi in cassa.',
-  hireMonths: 'Per assumere servono soldi per nove mesi di spese.',
+  hireMonths: 'Per assumere servono in cassa più mesi di spese di quanti ce ne sono ora.',
   idea: 'È ancora un’idea: nessuno compra un’azienda intera così presto.',
   closing: 'I soci stanno votando se chiudere l’azienda: prima si aspetta la loro risposta.',
   noProfit: 'Non c’è un utile da distribuire: nell’ultimo anno l’azienda non ha guadagnato.',
   conflict: 'Riguarda i tuoi interessi, quindi non puoi deciderlo tu.',
-  moneyLasts: 'L’azienda ha ancora soldi per almeno sei mesi: gli investitori ti ascolteranno quando ne resteranno meno di sei.',
+  moneyLasts: 'L’azienda ha ancora abbastanza soldi: gli investitori ti ascolteranno quando staranno per finire.',
   notReady: 'L’azienda non ha ancora quello che serve.',
   outOfRange: 'Questa cifra è troppo lontana da quella che ci si aspetta.',
   inDecline: 'L’azienda è in calo: finché è così non compra altre aziende.',
@@ -29,8 +29,8 @@ const blockOf: Partial<Record<Power, Partial<Record<PowerBlock, string>>>> = {
   },
   course: { cooldown: 'La rotta è stata scelta da poco, o ti hanno detto di no da poco: riprova più avanti.' },
   round: {
-    pending: 'C’è già un aumento di capitale in corso, oppure i soci stanno decidendo una vendita o la borsa.',
-    cooldown: 'L’ultimo aumento di capitale non ha trovato abbastanza soldi: riprova più avanti.',
+    pending: 'C’è già un aumento di capitale in corso o su cui si deve votare, oppure i soci stanno decidendo una vendita o la borsa.',
+    cooldown: 'L’ultimo aumento di capitale è stato respinto o non ha trovato abbastanza soldi: si può riprovare dopo tre mesi.',
     notReady: 'Per ora nessun investitore metterebbe soldi in questa azienda: riprova più avanti.',
   },
   dividend: {
@@ -102,6 +102,7 @@ export const mandate = {
     dismissAlone: 'Se lasci le assunzioni all’azienda, cercherà lei qualcun altro.',
     dismissDone: '{name} non lavora più qui.',
     alone: 'Lascia che l’azienda assuma e mandi via da sola',
+    needsMonths: 'Per assumere servono in cassa soldi per {time} di spese, e ora bastano per meno.',
     aloneHelp: 'Utile se non vuoi pensarci: puoi comunque decidere tu quando vuoi.',
   },
   candidates: {
@@ -119,6 +120,10 @@ export const mandate = {
     text: '{name} comincia oggi a {company}, area {area}. Il compenso lo paga l’azienda ogni mese.',
     /** In a private company that is not yet mature. */
     mayGiveShares: 'Un’azienda ancora giovane a volte dà anche qualche azione nuova a chi arriva: in quel caso la quota di tutti scende un po’.',
+    /** In one they founded, with shares kept for this. */
+    fromYours: 'Riceve anche una parte delle quote che hai messo da parte. Sono tue: scende solo la tua quota, non quella degli altri.',
+    startsBoard: 'Non sarai più l’unico socio, e nasce un consiglio: da quel giorno rotta e capitale li decide lui, non più tu da solo. Si riunisce ogni tre mesi: una richiesta di capitale può aspettare fino ad allora, se i soldi bastano ancora per almeno sei mesi.',
+    mayStartBoard: 'Se riceve azioni non sarai più l’unico socio, e nasce un consiglio: da quel giorno rotta e capitale li decide lui, non più tu da solo. Si riunisce ogni tre mesi: una richiesta di capitale può aspettare fino ad allora, se i soldi bastano ancora per almeno sei mesi.',
     gone: 'Adesso non si può: forse quella persona non è più disponibile, o il posto è stato preso.',
     done: '{name} lavora ora per l’azienda.',
   },
@@ -131,9 +136,13 @@ export const mandate = {
     askConfirm: 'Chiedi la rotta «{course}»?',
   },
   round: {
+    /** In place of the reason, where the shareholders are voting on it already. */
+    toVote: 'Si sta già votando un aumento di capitale, e manca il tuo voto: lo trovi in questa pagina e in Decisioni.',
     title: 'Nuovo capitale',
     open: 'Chiedi capitale',
     lead: 'L’azienda crea nuove azioni e le vende a chi vuole investire. I soldi vanno in cassa, e la parte di chi non compra diventa più piccola.',
+    /** What the fields hold at first, by the rules of the game. */
+    usual: 'Le aziende chiedono di solito quanto basta per circa {months} mesi, a un prezzo vicino alla stima. Più chiedi e più alto è il prezzo, più è facile che nessuno risponda: dopo un no passano {days} giorni.',
     target: 'Quanto raccogliere',
     price: 'Prezzo per azione',
     /** `{price}` compared with the player's own estimate. */
@@ -152,8 +161,18 @@ export const mandate = {
     /** In the confirmation. */
     cheap: 'A questo prezzo potrai comprare solo la tua parte.',
     from: 'Per comprare più della tua parte chiedi almeno {price}.',
+    /** ...where nobody would pay that much. */
+    fromTooDear: 'A questo prezzo potrai comprare solo la tua parte. Per comprarne di più dovresti chiedere almeno {least}, ma oggi chi investe non paga più di {most}.',
     /** What is asked for must stay between two figures. */
     between: 'Deve stare tra {min} e {max}.',
+    fromTo: 'da {min} a {max}',
+    guess: 'La tua stima di oggi: {range}.',
+    /** Of a company valued for its idea, the limits of the price depend on how much is asked. */
+    amountFirst: 'Scrivi prima quanto raccogliere: il prezzo possibile dipende da quello.',
+    lessForLess: 'Chi investe paga fino a {price} per azione, qualunque cifra chiedi: se chiedi meno soldi, cedi una parte più piccola.',
+    onePrice: 'Il prezzo è {price} per azione.',
+    whyOnePrice: 'Per questa cifra è l’unico possibile: a meno, chi investe avrebbe più del {part} dell’azienda, e di più non pagherebbe.',
+    whyAbove: 'È più della tua stima di oggi ({range}) perché chi investe paga anche quello che l’idea può diventare.',
     tooSmall: 'Deve bastare per almeno un’azione.',
     submit: 'Continua',
     confirm: 'Chiedi questo capitale?',

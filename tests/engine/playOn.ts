@@ -16,7 +16,8 @@ export interface AnyEngine {
 /** What each version has added to a world and to its player: left out, for it to be compared with one of before. */
 const ADDED: Record<number, { world: string[]; player: string[] }> = {
   9: { world: ['nextWorkId', 'setbacks'], player: ['jobOffers', 'applications', 'delegated'] },
-  11: { world: ['bonds'], player: ['knownTraits'] },
+  // `worked` came while version 10 was not published yet, after its first save was taken.
+  11: { world: ['bonds'], player: ['knownTraits', 'worked'] },
 };
 
 /** Everything there is in the world but its data pack, the number of its version, and what came after that version. */

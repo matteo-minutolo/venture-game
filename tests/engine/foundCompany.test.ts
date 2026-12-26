@@ -16,9 +16,13 @@ import { addFounded, mkFund, mkInvestor, mkPerson, smallWorld, withPlayer } from
 type Founding = Extract<FoundingCommand, { c: 'foundCompany' }>;
 const LOGO: SavedShape = [2, 'linea', 100, 'ff0000', [['c', 50, 50, [1, 2]]]];
 const me = (w: World) => w.playerId!;
+/** What it takes in that sector, and something more. */
+const CAPITAL = minCapital(withPlayer('medium'), 'software') + 15_000_00;
+/** Opening costs a twentieth. */
+const SPENT = CAPITAL / 20;
 const game = (seed = 3) => withPlayer('medium', { world: smallWorld(seed, 0.05) });
 const order = (changes: Partial<Founding> = {}): Founding => ({
-  c: 'foundCompany', sectorId: 'software', name: 'Prova Nuova', capital: 40_000_00, lead: null, poolPermille: 0, logo: null, ...changes,
+  c: 'foundCompany', sectorId: 'software', name: 'Prova Nuova', capital: CAPITAL, lead: null, poolPermille: 0, logo: null, ...changes,
 });
 function found(w: World, changes: Partial<Founding> = {}): Company {
   const result = applyCommand(w, order(changes));
@@ -42,13 +46,13 @@ describe('founding a company', () => {
     const quality = ideaQuality(w, me(w), 'software');
     const c = found(w, { name: '  Prova Nuova ', poolPermille: 100, logo: LOGO });
     expect(c).toMatchObject({ name: 'Prova Nuova', sectorId: 'software', stage: 'idea', ceoId: me(w), quality, sharesOutstanding: 10_000, shares: { [me(w)]: 10_000 } });
-    expect(balance(w, me(w))).toBe(balance(before, me(w)) - 40_000_00);
-    expect(balance(w, c.id)).toBe(38_000_00);
+    expect(balance(w, me(w))).toBe(balance(before, me(w)) - CAPITAL);
+    expect(balance(w, c.id)).toBe(CAPITAL - SPENT);
     expect(totalCash(w)).toBe(totalCash(before));
     expect(w.player!.founded).toEqual({
-      [c.id]: { id: c.id, day: w.day, sectorId: 'software', logo: LOGO, pool: 1_000, paidIn: 38_000_00, own: 38_000_00, taken: 0, worked: 0, lean: true },
+      [c.id]: { id: c.id, day: w.day, sectorId: 'software', logo: LOGO, pool: 1_000, paidIn: CAPITAL - SPENT, own: CAPITAL - SPENT, taken: 0, worked: 0, cost: SPENT, lean: true },
     });
-    expect(w.player!.costBasis[c.id]).toBe(38_000_00);
+    expect(w.player!.costBasis[c.id]).toBe(CAPITAL - SPENT);
     expect(w.news.at(-1)).toMatchObject({ kind: 'founded', companyId: c.id, concernsPlayer: true });
     expect(checkInvariants(w)).toEqual([]);
     // Everything that is not theirs is as it was, the generator included.
@@ -96,7 +100,7 @@ describe('what is refused', () => {
   it.each<[string, Partial<Founding>, string]>([
     ['a sector that does not exist', { sectorId: 'magia' }, 'notFound'],
     ['no name', { name: '  ' }, 'invalidName'],
-    ['cents that are not whole', { capital: 40_000_00.5 }, 'invalidAmount'],
+    ['cents that are not whole', { capital: CAPITAL + 0.5 }, 'invalidAmount'],
     ['too little', { capital: 1_000_00 }, 'belowMinCapital'],
     ['more than they have', { capital: 900_000_000_00 }, 'insufficientCash'],
     ['too much kept for executives', { poolPermille: 201 }, 'invalidAmount'],
@@ -138,7 +142,7 @@ describe('the shares of who leads', () => {
     expect(w.heldSince[`${lead.personId}:${c.id}`]).toBe(c.foundedDay + 1);
     expect(c.board).not.toBeNull();
     expect(w.player!.founded![c.id]!.lead).toEqual({ personId: lead.personId, payM: lead.payM });
-    expect(w.player!.costBasis[c.id]).toBe(38_000_00);
+    expect(w.player!.costBasis[c.id]).toBe(CAPITAL - SPENT);
     expect(w.player!.lossCarry).toBe(lossCarry);
     expect(checkInvariants(w)).toEqual([]);
   });
@@ -202,7 +206,7 @@ describe('closing', () => {
     expect(w.companies[c.id]).toBeUndefined();
     expect(w.tombstones[c.id]).toMatchObject({ fate: 'liquidated', name: 'Prova Nuova' });
     // Opening and closing is never free.
-    expect(balance(w, me(w))).toBe(cash - 2_000_00);
+    expect(balance(w, me(w))).toBe(cash - SPENT);
     expect(w.player!.founded![c.id]).toMatchObject({ logo: LOGO });
     expect(w.player!.founded![c.id]).not.toHaveProperty('pool');
     expect(checkInvariants(w)).toEqual([]);

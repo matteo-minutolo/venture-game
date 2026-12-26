@@ -23,7 +23,7 @@ export async function newGame(page: Page, { start }: { start: 'modest' | 'medium
 }
 
 /** Opens one of the worlds of worlds.ts, on the overview. */
-export async function openWorld(page: Page, name: string, date = '1 gen 2027'): Promise<void> {
+export async function openWorld(page: Page, name: string, date: string | RegExp = '1 gen 2027'): Promise<void> {
   await page.goto(`http://localhost:${DEV_PORT}/?fixture=${name}`);
   await expect(page.getByTestId('date')).toHaveText(date, { timeout: 60_000 });
 }

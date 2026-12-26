@@ -2,14 +2,14 @@
  * What the interface reads to found a company, and of a company the player has founded. How good an idea would be is
  * said nowhere; once the company is there it is seen in stars, as that of any other, and what outsiders make of it is told in words.
  */
-import { addMoneyTerms, closingOf, costsAhead, founderRules, ideaCostsM, interestIn, leadersFor, leadPreview, mayChangeLogo, minCapital, outsideInvestors, sectorYears } from '../founding';
+import { isRoundOpen } from '../rounds';
+import { addMoneyTerms, burnSeen, closingOf, costsAhead, founderRules, ideaCostsM, interestIn, leadersFor, leadPreview, mayChangeLogo, minCapital, outsideInvestors, sectorYears } from '../founding';
 import { foundedOf } from '../founded';
 import { isByIdea } from '../ideaWorth';
 import { abilityView, estimate, eyesOn } from '../knowledge';
 import { balance } from '../ledger';
 import { age } from '../people';
 import { mayGiveShares } from '../team';
-import { isSeenRaising } from '../proposals';
 import { mainPostOf, personRef, traitsKnown } from '../teamViews';
 import type { Cents, Company, Id, World } from '../types';
 import type { ClosingAsks, FoundedView, FoundingView, LeaderView } from '../viewTypes';
@@ -43,13 +43,6 @@ export function leadersView(w: World, obs: Id, sectorId: string): LeaderView[] {
   }));
 }
 
-/** What the company loses a month, by what its page tells the observer of its accounts; before its first month, what one like it spends in that. */
-function burnSeen(w: World, obs: Id, c: Company): Cents {
-  const { low, high } = estimate(w, eyesOn(w, obs, c), c, 'profitY');
-  if (low === 0 && high === 0 && c.revenueM === 0) return ideaCostsM(w, c.sectorId, foundedOf(w, c.id)?.lean) + c.ceoPayM;
-  return Math.max(0, Math.round(-(low + high) / 2 / 12));
-}
-
 /** What it has in the till, as far as the observer can tell. */
 function cashSeen(w: World, obs: Id, c: Company): Cents {
   const { low, high } = estimate(w, eyesOn(w, obs, c), c, 'cash');
@@ -76,7 +69,7 @@ export function foundedView(w: World, obs: Id, c: Company): FoundedView | null {
   const interest = interestIn(w, c, outsideInvestors(w, c));
   return {
     close: closingOf(w, obs, c),
-    ...(isSeenRaising(w, c.id, obs) && { closeBlock: 'raising' as const }),
+    ...(isRoundOpen(w, c.id) && { closeBlock: 'raising' as const }),
     mayChangeLogo: mayChangeLogo(w, obs, c),
     ...(isByIdea(w, c) && { byIdea: true as const }),
     ...(interest !== null && { interest }),

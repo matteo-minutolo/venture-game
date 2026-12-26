@@ -8,8 +8,8 @@ import { syncBoard } from './board';
 import { addMonths, monthsBetween, ymd } from './calendar';
 import { issueShares, multiplyShares } from './captable';
 import type { FounderParams, Sector } from './datapack';
-import { monthlyCosts, wantedStaff } from './financials';
-import { dearestPaid, foundedOf, keepFunding } from './founded';
+import { monthlyBurn, monthlyCosts, runwayMonths, wantedStaff } from './financials';
+import { dearestPaid, foundedOf, keepPowers } from './founded';
 import { pendingMotions } from './governance';
 import { nameKey, shownNames } from './identities';
 import { askersOf, isByIdea, putIn } from './ideaWorth';
@@ -26,9 +26,9 @@ import { addNews } from './news';
 import { EXEC_AREAS } from './pay';
 import { cancelPendingOn } from './pending';
 import { giveAway, onPlayerPurchase } from './playerBooks';
-import { isSeenRaising, proposalBlock } from './proposals';
+import { proposalBlock } from './proposals';
 import { hash01 } from './rng';
-import { hasOpenRound, openRoundPrice, withdrawNeedless } from './rounds';
+import { hasOpenRound, isRoundOpen, openRoundPrice, withdrawNeedless } from './rounds';
 import { attentionOf, focusOf, rolesOf } from './roles';
 import { studiedYears } from './study';
 import { isInOwnHands } from './success';
@@ -176,6 +176,15 @@ export function monthsOfMoney(w: World, sectorId: string, capital: Cents, payM: 
   return monthsPaid(summed(costsFromBirth(w, sector, payM, MONTHS_TOLD_MOST)), capital - Math.round(capital * rules.cost));
 }
 
+/** What the company loses a month, by what its page tells the observer of its accounts; before its first month, what one like it spends in that. */
+export function burnSeen(w: World, obs: Id, c: Company): Cents {
+  const { low, high } = estimate(w, eyesOn(w, obs, c), c, 'profitY');
+  if (low === 0 && high === 0 && c.revenueM === 0) return ideaCostsM(w, c.sectorId, foundedOf(w, c.id)?.lean) + c.ceoPayM;
+  // Who sees its accounts sees the last months too.
+  if (low === high && c.history.length > 0) return Math.round(monthlyBurn(c));
+  return Math.max(0, Math.round(-(low + high) / 2 / 12));
+}
+
 /**
  * What a founded company will have spent in all at the end of each of the next months (`monthsPaid`), if it loses `burnM` a month today:
  * that, and for an idea the costs of when it begins to sell, by the same count as before founding. Empty if it loses nothing.
@@ -189,6 +198,13 @@ export function costsAhead(w: World, c: Company, burnM: Cents): Cents[] {
   const lived = Math.min(minAgeMonths, monthsBetween(c.foundedDay, w.day));
   const born = costsFromBirth(w, sector, c.ceoId === w.playerId ? null : c.ceoPayM, lived + months);
   return summed(born.slice(lived).map((cost, i) => (lived + i < minAgeMonths ? burnM : Math.max(burnM, cost))));
+}
+
+/** For how many months the money of a company lasts: of one valued for its idea, the whole months it is told to last wherever it is told. Infinity if it loses nothing. */
+export function monthsOfCash(w: World, c: Company): number {
+  if (!isByIdea(w, c)) return runwayMonths(w, c);
+  const ahead = costsAhead(w, c, c.history.length === 0 ? c.costsM : Math.round(monthlyBurn(c)));
+  return ahead.length === 0 ? Infinity : monthsPaid(ahead, Math.max(0, balance(w, c.id))).months;
 }
 
 /** What leading a company founded today would change for the player, as `jobPreview` says it of a company there is: all its posts are empty. */
@@ -283,11 +299,11 @@ export function checkFounded(w: World, report: (problem: string) => void): void 
   }
 }
 
-/** How the player may end a company they founded: at once if it is all theirs, by a vote if they may ask for one; null otherwise, as while it raises capital. */
+/** How the player may end a company they founded: at once if it is all theirs, by a vote if they may ask for one; null otherwise, as while a round is open. */
 export function closingOf(w: World, playerId: Id, c: Company): 'now' | 'vote' | null {
   const held = c.shares[playerId] ?? 0;
   if (foundedOf(w, c.id) === null || held === 0) return null;
-  if (isSeenRaising(w, c.id, playerId)) return null;
+  if (isRoundOpen(w, c.id)) return null;
   if (held === c.sharesOutstanding) return 'now';
   return proposalBlock(w, c.id, playerId, 'liquidation') === null ? 'vote' : null;
 }
@@ -354,19 +370,19 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
   c.nameFactor = nameTarget(w, c);
   const [pool, sharesDue] = [poolPermille, lead?.sharesPermille ?? 0].map((part) => Math.floor((part * rules.shares) / 1000)) as [number, number];
   (w.player!.founded ??= {})[c.id] = {
-    id: c.id, day: w.day, sectorId, paidIn: net, own: net, taken: 0, worked: 0,
+    id: c.id, day: w.day, sectorId, paidIn: net, own: net, taken: 0, worked: 0, ...(spent > 0 && { cost: spent }),
     ...(logo !== null && { logo: structuredClone(logo) }),
     ...(pool > 0 && { pool }),
     ...(lead === null && { lean: true as const }),
     ...(lead !== null && { lead: { personId: ceoId, payM: lead.payM, ...(sharesDue > 0 && { sharesDue }) } }),
   };
-  if (lead === null) keepFunding(w, c.id);
+  if (lead === null) keepPowers(w, c.id);
   addNews(w, { kind: 'founded', companyId: c.id, personId: null, data: { name: c.name } });
   return { ok: true, companyId: c.id };
 }
 
 function close(w: World, playerId: Id, c: Company): CommandResult {
-  if (closingOf(w, playerId, c) !== 'now') return refuse(isSeenRaising(w, c.id, playerId) ? 'raising' : 'notAllowed');
+  if (closingOf(w, playerId, c) !== 'now') return refuse(isRoundOpen(w, c.id) ? 'raising' : 'notAllowed');
   endCompany(w, c.id, 'liquidated');
   return { ok: true };
 }

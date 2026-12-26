@@ -140,7 +140,7 @@ function leading(): { w: World; player: Id; c: Company } {
 const highPrice = (w: World, player: Id, c: Company) =>
   Math.round(companyView(w, player, c.id).row!.valuation.high / c.sharesOutstanding);
 
-const WORLDS: Record<string, () => World> = {
+export const WORLDS: Record<string, () => World> = {
   /** A tenth of the usual companies, for what depends on saving and not on the world. */
   small() {
     const w = createWorld(loadDataPack(rawFittizioIt), { seed: SEED, scale: 0.1 });
@@ -492,6 +492,22 @@ const WORLDS: Record<string, () => World> = {
     syncBoard(w, c);
     const motion = openMotion(w, c.id, 'replaceCeo', null);
     for (const { voterId } of votersOf(w, motion)) if (voterId !== player) motion.votes[voterId] = 'yes';
+    return w;
+  },
+
+  /**
+   * Leading a company they founded, still an idea, that investors would put money in today: it has cash for less than six months. In a
+   * world where they do so more readily than usual, or it would take many tries to find one.
+   */
+  wantedIdea() {
+    const { w, player } = firstDay();
+    Object.assign(w.pack.params.founder.idea.rounds, { chance: [1, 1, 1, 1, 1], months: [12, 12, 15, 15, 20] });
+    w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
+    const founded = applyCommand(w, { c: 'foundCompany', sectorId: 'software', name: 'Verde Oro', capital: 100_000_00, lead: null, poolPermille: 0, logo: null });
+    const c = Object.values(w.companies).find(({ name }) => name === 'Verde Oro');
+    if (!founded.ok || c === undefined) throw new Error('the player cannot found a company');
+    for (let days = 0; days < 400 && companyView(w, player, c.id).mandate?.round !== null; days++) advanceDays(w, 1);
+    if (companyView(w, player, c.id).mandate?.round !== null) throw new Error('nobody would put money in the idea of the player');
     return w;
   },
 

@@ -3,7 +3,7 @@ import { abilityFor } from '../abilities';
 import { isoFromDay } from '../calendar';
 import { fameOf, fameStars } from '../fame';
 import { ifWorkLeft, limitsOfPost } from '../inside';
-import { applicationBlock, hasLedOnlyNewborn, incomeM, jobPreview, moneySeen, payFor, resignPreview, REST_DAYS, seatFeeM } from '../jobs';
+import { applicationBlock, hasLedOnlyNewborn, hasWorked, incomeM, jobPreview, moneySeen, payFor, resignPreview, REST_DAYS, seatFeeM } from '../jobs';
 import { abilityView } from '../knowledge';
 import { EXEC_AREAS, salaryFor } from '../pay';
 import { age } from '../people';
@@ -134,6 +134,7 @@ export function careerView(w: World, obs: Id): CareerView | null {
     pastPosts: me.pastRoles,
     offers,
     ledOnlyNewborn: hasLedOnlyNewborn(w, obs),
+    offeredNoLead: !hasWorked(w),
     applications: applicationViews(w, obs, state),
     salaryM: incomeM(w, obs),
     warnings: [

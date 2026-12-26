@@ -4,9 +4,9 @@
  * and resolution; outcomes are not applied here: the daily tick does that with the
  * motions returned by `stepMotionsDay`. Everybody, the player included, votes the same way.
  */
+import { monthsOfCash } from './founding';
 import { nextQuarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, isFounder, stake } from './captable';
-import { runwayMonths } from './financials';
 import { fameOf } from './fame';
 import { foundedOf, paidBy } from './founded';
 import { isByIdea } from './ideaWorth';
@@ -14,6 +14,7 @@ import { aiEstimateValue } from './investors';
 import { growthTrend, stars } from './knowledge';
 import { balance, newId } from './ledger';
 import { playerOf } from './playerBooks';
+import { isPlayersCare } from './red';
 import { directorsOf, hasDirectors, holdsPost, rolesOf, seatOf } from './roles';
 import { isInOwnHands } from './success';
 import { PUBLIC, WORLD } from './types';
@@ -349,9 +350,16 @@ export function countVotes(w: World, m: Motion, holderId: Id): Omit<MotionResult
   };
 }
 
+/** An increase that has come to nothing is not proposed again for a while, as after a round that found no money. */
+function noteRefusal(w: World, m: Motion): void {
+  const c = w.companies[m.companyId];
+  if (m.kind === 'capitalIncrease' && c !== undefined && isPlayersCare(w, c)) c.lastRefusedRoundDay = w.day;
+}
+
 /** Closes a motion, noting how the vote stood when there is a player who may want to know. */
 function close(w: World, m: Motion, status: 'passed' | 'rejected'): void {
   m.status = status;
+  if (status === 'rejected') noteRefusal(w, m);
   if (w.playerId === null || m.result !== undefined) return;
   m.result = { day: w.day, ...countVotes(w, m, w.playerId) };
 }
@@ -363,6 +371,7 @@ function close(w: World, m: Motion, status: 'passed' | 'rejected'): void {
 export function voidMotion(w: World, m: Motion, why: VoidWhy): void {
   m.status = 'void';
   m.voidWhy = why;
+  if (why !== 'notNeeded') noteRefusal(w, m);
   if (w.playerId === null || m.result !== undefined) return;
   m.result = { day: w.day, ...countVotes(w, m, w.playerId) };
 }
@@ -626,7 +635,7 @@ function acceptsClosing(w: World, c: Company, holderId: Id): boolean {
   const { own, taken } = foundedOf(w, c.id)!;
   const partOf = (id: Id) => (Math.max(0, balance(w, c.id)) * (c.shares[id] ?? 0)) / c.sharesOutstanding;
   if (partOf(w.playerId!) > own - taken) return false;
-  return partOf(holderId) >= paidBy(w, c.id, holderId)!.paid || runwayMonths(w, c) < LAST_MONTHS;
+  return partOf(holderId) >= paidBy(w, c.id, holderId)!.paid || monthsOfCash(w, c) < LAST_MONTHS;
 }
 
 /**
@@ -691,7 +700,7 @@ export function holderFavours(w: World, c: Company, m: Pick<Motion, 'kind' | 'pa
       return offer >= aiEstimateValue(w, holderId, c.id) * (1 + attachment);
     }
     case 'capitalIncrease': {
-      const needsMoney = runwayMonths(w, c) < w.pack.params.roundRunwayTriggerMonths;
+      const needsMoney = monthsOfCash(w, c) < w.pack.params.roundRunwayTriggerMonths;
       return needsMoney && isFairPrice(w, c, m, holderId) && !(stake(w, c.id, holderId) > 0.5 && annualProfit(c) > 0);
     }
     case 'ipo':

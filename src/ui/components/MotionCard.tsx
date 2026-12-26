@@ -229,7 +229,9 @@ function Terms({ motion, holding }: { motion: MotionView; holding: PortfolioRow 
           </Fact>
           {motion.payers?.map(({ holderId, name, paid, back }) => (
             <Fact key={holderId} label={name}>
-              <Sentence template={founding.payerBack} words={{ paid: <Money value={paid} />, back: <EstimateText value={roughly(back.low, back.high)} /> }} />
+              <span className="payer">
+                <Sentence template={founding.payerBack} words={{ paid: <Money value={paid} />, back: <EstimateText value={roughly(back.low, back.high)} /> }} />
+              </span>
             </Fact>
           ))}
         </dl>
@@ -414,7 +416,8 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
             {decidedWithoutMe !== null && (
               <p className="decides">{(isBoard ? t.decidedWithoutMeBoard : t.decidedWithoutMe)[decidedWithoutMe]}</p>
             )}
-            <p className="quiet">{myVote === null ? t.notYet : t.canChange}</p>
+            {/* Alone, it has been said above. */}
+            {!(myVote === null && !isBoard && motion.myStake === 1) && <p className="quiet">{myVote === null ? t.notYet : t.canChange}</p>}
             <p className="quiet num">
               {fill(deadline, { date: fmtDate(motion.deadlineIso), left: daysLeft(motion.daysLeft) })}
             </p>

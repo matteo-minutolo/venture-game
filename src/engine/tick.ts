@@ -30,7 +30,7 @@ import { stepPlayerDay, stepPlayerMonth } from './player';
 import { tidyWork } from './commands';
 import { closeBondsOf } from './bonds';
 import { closeJobsOf, stepJobsDay, stepJobsMonth, succession } from './jobs';
-import { stepStudyDay } from './study';
+import { closeStudyOf, stepStudyDay } from './study';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
 import { stepRedDay } from './red';
 import { isSeenRaising } from './proposals';
@@ -263,7 +263,6 @@ function stepDay(w: World, boards: Set<Id>): void {
   stepPlayerDay(w);
   stepJobsDay(w);
   stepSetbacksDay(w);
-  stepStudyDay(w);
 }
 
 function stepMonth(w: World): void {
@@ -304,6 +303,7 @@ export function buryDead(w: World, personId: Id): void {
   closeJobsOf(w, { personId });
   closeSetbacksOf(w, { personId });
   closeBondsOf(w, personId);
+  closeStudyOf(w, personId);
   for (const id of [...concerned].sort((a, b) => a - b)) {
     const company = w.companies[id];
     if (company !== undefined) syncBoard(w, company);
@@ -361,6 +361,8 @@ export function advanceDay(w: World): void {
     });
   }
   if (isYearStart(w.day)) stepYear(w);
+  // After the month: a course weighs on as many as it lasts.
+  stepStudyDay(w);
   thawBoards(w, voting);
   tidyWork(w);
   stepRedDay(w);

@@ -23,7 +23,7 @@ vi.mock('../../src/engine/traits', { spy: true });
 beforeEach(() => void vi.resetAllMocks());
 
 const COURSES: StudyCommand[] = [
-  { c: 'startCourse', courseId: 'breve', ability: 'finance', sectorId: null, cost: 3_000_00 },
+  { c: 'startCourse', courseId: 'breve', ability: 'finance', sectorId: null, cost: 3_000_00, part: 1, raises: false },
   { c: 'leaveCourse' },
 ];
 const CHOICE: CharacterCommand = { c: 'chooseCharacter', look: LOOK, traits: ['prudente', 'leale'] };

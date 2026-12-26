@@ -109,3 +109,25 @@ test('from the first step to the game with the keyboard alone', async ({ page })
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('date')).toHaveText('1 gen 2027', { timeout: 60_000 });
 });
+
+test('in a hurry: from the world to the game in one press, and the card seen before is who they are after', async ({ page }) => {
+  test.setTimeout(90_000);
+  await toCreation(page);
+  const stars = (where: string) => page.locator(`${where} .stars-text`).allTextContents();
+  const [name, cash] = [(await page.getByTestId('card-name').textContent())!, (await page.getByTestId('card-cash').textContent())!];
+  // The five abilities, then fame.
+  const before = await stars('[data-testid=card-abilities]');
+  const traits = (await page.locator('.creation-card .card-traits li').allTextContents()).map((text) => text.trim());
+  await page.getByRole('button', { name: 'Inizia subito' }).click();
+  await expect(page.getByTestId('date')).toHaveText('1 gen 2027', { timeout: 60_000 });
+  await expect(page.getByTestId('cash')).toHaveText(cash);
+  await page.getByRole('link', { name: 'Personaggio', exact: true }).click();
+  await page.getByRole('link', { name: 'La tua scheda' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+  expect((await page.getByTestId('person-traits').locator('summary').allTextContents()).map((text) => text.trim())).toEqual(traits);
+  expect(await page.getByTestId('person-fame').innerText()).toBe(before[5]);
+  const after = await stars('[data-testid=abilities]');
+  expect([...after].sort()).toEqual(before.slice(0, 5).sort());
+  // Two parents, with a face.
+  await expect(page.getByTestId('person-relatives').getByText('genitore')).toHaveCount(2);
+});

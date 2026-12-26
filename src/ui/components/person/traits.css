@@ -61,6 +61,17 @@
   white-space: nowrap;
 }
 
+/* Under what is beside a face, not under the face. */
+.beside-face .trait-badges {
+  grid-column: 2;
+  margin-top: 3px;
+}
+
+.beside-face:has(.trait-badges) .portrait {
+  grid-row: span 3;
+  align-self: start;
+}
+
 /* On the card of a person each opens on what it means. */
 .person-traits details {
   border-top: 1px solid var(--line);
@@ -131,17 +142,8 @@
   margin-top: 12px;
 }
 
-.contacts .beside-face .portrait {
-  grid-row: span 3;
-  align-self: start;
-}
-
 .contacts .quiet {
   font-size: 13px;
-}
-
-.contacts .trait-badges {
-  margin-top: 3px;
 }
 
 .person-origin {

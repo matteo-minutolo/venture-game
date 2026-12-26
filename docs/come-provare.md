@@ -7,11 +7,74 @@ Una partita cominciata prima tiene i numeri di allora.
 
 [DA COMPLETARE DOPO LA TARATURA: come è cambiato l'equilibrio con i fondatori, in due righe.]
 
-## Novità da provare per prima: fonda la tua azienda
+## Novità da provare per prima: crea chi sei
+
+Ora scegli **chi sei**: volto, famiglia, studi e carattere. Anche gli altri hanno un carattere, che scopri frequentandoli, e da adulto puoi seguire dei corsi.
+
+I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
+
+### 1. Crea il tuo personaggio
+
+1. Premi **Nuova partita**. Prima il mondo: tieni «Mondo inventato» o carica il tuo file di nomi reali. Premi **Avanti**.
+2. **Se hai fretta**, premi subito **Inizia subito**: hai già un nome, un volto e un carattere. Con i tre riquadri in alto cambi partenza: «Con lo stipendio», «Con un'eredità», «Con un patrimonio».
+3. **Chi sei.** Scrivi il nome, o premi il dado per averne un altro. Muovi l'età e guarda il volto invecchiare.
+4. **Il volto.** Scegline uno fra gli otto, o premi **Altri volti**. Poi cambialo a mano: viso, occhi, naso, capelli, taglio, barba.
+5. **Famiglia.** Decide con quanti soldi cominci, quanto sei già famoso e chi conosci.
+6. **Studi.** Sotto ogni scelta vedi in stelle che cosa sai fare il primo giorno e fin dove potrai arrivare.
+7. **Carattere.** Prendi da due a quattro tratti. Ognuno ha un vantaggio e un prezzo.
+8. **Riepilogo.** Leggi la tua storia e premi **Inizia la partita**.
+
+La scheda a destra cambia a ogni scelta. Una freccia segna che cosa è cambiato da quando hai aperto il passo. **Annulla** torna indietro di una scelta alla volta.
+
+### 2. Guarda che cosa ne è uscito
+
+1. Apri *Personaggio* e premi **La tua scheda**. Trovi il volto che hai scelto, i tuoi genitori, che ti somigliano, e il tuo carattere. Premi un tratto per leggere che cosa fa.
+2. In *Personaggio* ci sono anche **I conoscenti di famiglia**, se la tua famiglia ne ha. Di ognuno conosci già un tratto. Per ora non fanno altro: conteranno con la prossima consegna.
+
+### 3. Scopri il carattere degli altri
+
+1. Prendi un incarico o un posto in un consiglio. Il giorno dopo, nella pagina dell'azienda, accanto ai nomi compare un tratto di ognuno. Ne scopri uno in più ogni anno passato insieme.
+2. Apri la scheda di uno di loro e premi il tratto: sotto **Per te** leggi che cosa aspettarti.
+3. Se guidi un'azienda, premi **Scegli chi assumere**: vedi un tratto di chi verrebbe.
+
+### 4. Segui un corso
+
+1. Apri *Carriera*, scendi a **Studi da adulto** e premi **Vedi i corsi**.
+2. Scegli un corso e una materia. Leggi quanto costa, quanto dura, quanta attenzione prende e quanto ti insegna.
+3. Premi **Iscriviti**. Il corso breve dura tre mesi*: fallo passare e leggi l'avviso alla fine. Un corso breve spesso muove meno di mezza stella: è normale.
+
+### 5. In una partita già iniziata
+
+Apri una tua partita di prima. In *Personaggio* trovi **Dai un volto e un carattere al tuo personaggio**. Si sceglie una volta sola, quando vuoi o mai.
+
+Dimmi soprattutto:
+
+- creare il personaggio è divertente, o c'è troppo da leggere?
+- il volto ti somiglia abbastanza, se ci provi?
+- fra due tratti opposti sei indeciso, o uno è sempre meglio?
+- quando scopri il carattere di qualcuno, cambi idea su di lui?
+- un corso vale i soldi che costa?
+
+Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-3b.md`.
+
+## Volti e schede delle persone
+
+- **Ogni persona ha un volto disegnato dal gioco**, anche nelle partite già iniziate. Lo vedi accanto al nome in classifiche, squadra, candidati, consiglio e votazioni. I parenti si somigliano e tutti invecchiano. Chi porta il nome di una persona vera ha solo le iniziali.
+- **Premi un nome per aprire la scheda**: parenti, incarichi, quote, patrimonio stimato, capacità e vita anno per anno.
+
+Prova così: *Classifiche* → premi il primo nome → premi un suo parente → **Indietro**.
+
+- **Il patrimonio si conosce solo per le prime cento persone della classifica.** Degli altri leggi quanto valgono le quote.
+- **La vita degli altri per ora è breve**: solo gli incarichi da amministratore delegato e da dirigente, nelle aziende importanti o in quelle dove hai avuto quote.
+- **I volti non cambiano più**: li hai approvati.
+
+Le scelte sono in `docs/decisioni-strato-3a.md`.
+
+## Fonda la tua azienda
 
 Ora puoi **fondare un'azienda, disegnarne il logo, guidarla o affidarla a qualcuno, e chiuderla**. Funziona anche nelle partite già iniziate.
 
-Comincia una **partita nuova**, a 35 anni, con la partenza **media**.
+Comincia una **partita nuova**, a 35 anni, con la partenza **Con un'eredità**.
 
 ### 1. Fonda e guida tu
 
@@ -91,10 +154,9 @@ Scelte e misure di queste due consegne: `docs/decisioni-strato-2b.md`.
 
 ## Cominciare
 
-1. Premi **Nuova partita** e scrivi nome, cognome, sesso ed età.
-2. Scegli da dove parti. Le tre partenze mostrano capitale, stipendio e spese.
-3. Il **«Numero del mondo»** ricrea sempre lo stesso mondo. Non serve annotarlo: dopo l'inizio lo ritrovi in *Personaggio* e in *Partite*, con un pulsante per copiarlo.
-4. Premi **Inizia**.
+1. Premi **Nuova partita** e scegli il mondo. Qui dai anche un nome alla partita e puoi scegliere **Osserva soltanto**, per guardare senza un personaggio.
+2. Il **«Numero del mondo»** ricrea sempre lo stesso mondo. Non serve annotarlo: dopo l'inizio lo ritrovi in *Personaggio* e in *Partite*, con un pulsante per copiarlo.
+3. Premi **Avanti** e crea il personaggio (vedi sopra), oppure premi **Inizia subito**.
 
 ## Il tempo
 
@@ -125,8 +187,8 @@ In *Decisioni* ci sono due caselle: una per le offerte di lavoro, una per tutto 
 - **Decisioni**: le riunioni dei consigli in cui siedi, le votazioni dei soci che ti aspettano, ciò che hai chiesto a un consiglio, gli imprevisti da affrontare e le decisioni appena concluse.
 - **Notizie**: che cosa succede nel mondo. Filtra «Fallimenti e chiusure» per vedere quante aziende spariscono, «Crescita» per vedere chi raddoppia il fatturato in un anno, «Settori» per sapere quando un settore cambia momento.
 - **Classifiche**: le persone più ricche, le più famose e le aziende più grandi.
-- **Personaggio**: i tuoi conti, il tenore di vita, che decide quanto spendi ogni mese.
-- **Carriera**: il pulsante per fondare un'azienda, le offerte di lavoro, le candidature, i tuoi incarichi e quanto ti pagano, l'attenzione che usano, le tue capacità, la tua fama e come sono cambiate negli anni.
+- **Personaggio**: i tuoi conti, il tenore di vita, che decide quanto spendi ogni mese, e i conoscenti di famiglia.
+- **Carriera**: il pulsante per fondare un'azienda, le offerte di lavoro, le candidature, i tuoi incarichi e quanto ti pagano, l'attenzione che usano, le tue capacità, i corsi che puoi seguire, la tua fama e come sono cambiate negli anni.
 - **Partite**: salvare, caricare, esportare, importare.
 
 ## Investire
@@ -238,7 +300,7 @@ Nei primi trent'anni di gioco non cambia nulla. Poi, poco alla volta:
 
 Non puoi ancora fare debiti. Il tuo personaggio invecchia ma non muore. Arrivano con gli strati seguenti:
 
-3. **Personaggi**: caratteri, rapporti, creazione completa.
+3. **Personaggi, ultima parte**: opinioni, amici, rivali, maestri ed eventi di vita.
 4. **Dinastia**: famiglia, eredi, successione.
 5. **Popolarità pubblica**: media, social, trattamento VIP.
 6. **Mondo reale**: aziende, marchi e persone vere, e cura grafica.
@@ -253,7 +315,7 @@ Non puoi ancora fare debiti. Il tuo personaggio invecchia ma non muore. Arrivano
 - **Partite lunghissime.** Il salvataggio che si bloccava nell'anno 2155 è corretto, e una partita ora arriva all'anno 300 senza problemi: circa 29 MB di salvataggio, da 3 a 4 secondi di calcolo per ogni anno di gioco. Dal trentesimo anno entrano poco alla volta alcune regole nuove, spiegate qui sopra. Se una partita si danneggia, un riquadro rosso lo dice: puoi tornare all’ultimo salvataggio buono, o scaricare una copia da mandare a chi deve esaminarla.
 - Nelle partite cominciate prima che esistessero il Profilo e i conti sulle offerte, la Storia di un'azienda riporta solo ciò che il gioco ricordava ancora (non gli aumenti di capitale di molti anni fa), e per le azioni che avevi già il rendimento annuo è «non disponibile»: il gioco non sapeva quando le avevi comprate, e non inventa una data. Per quelle che compri da ora in poi c'è.
 
-L'elenco completo delle scelte fatte e dei difetti minori è in `docs/decisioni-strato-3a.md`, `docs/decisioni-strato-2c.md`, `docs/decisioni-strato-2b.md` e `docs/decisioni-strato-2a.md`.
+L'elenco completo delle scelte fatte e dei difetti minori è in `docs/decisioni-strato-3b.md`, `docs/decisioni-strato-3a.md`, `docs/decisioni-strato-2c.md`, `docs/decisioni-strato-2b.md` e `docs/decisioni-strato-2a.md`.
 
 ## Segnalare un problema
 

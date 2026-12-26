@@ -2549,7 +2549,7 @@ a.bell {
   margin-top: 8px;
 }
 
-.gov-seats li {
+.gov-seats > li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -2557,7 +2557,7 @@ a.bell {
   padding: 7px 0;
 }
 
-.gov-seats li + li {
+.gov-seats > li + li {
   border-top: 1px solid var(--line);
 }
 
